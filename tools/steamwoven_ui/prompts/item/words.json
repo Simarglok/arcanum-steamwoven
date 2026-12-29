@@ -70,7 +70,17 @@
   "device-metal": "worked metal of a 19th-century instrument maker: each metal looks its own, brass olive yellow and mottled with brown tarnish, copper warm and rosy with brown stains, steel cold grey, cast iron rough and pitted; every part has thickness, crisp edges and its own small shadow on the part behind it; small dents, specks and worn bright edges in short broken marks; glass is clear, with crisp narrow reflections. No long hair-like polishing strokes, no blurred white cloud, no chrome, no plastic, no glow, no added rivets, seams, screws, gold lines or ornament.",
   "device-rust": "a machine of an inventor's workshop, used and weathered: warm brown rusty iron with fine orange, tan and dark brown specks, steel cold blue-grey with crisp lights, brass dull; every plate, ring, tooth and rib is a real part with thickness, a lit edge, a shaded side and its own small shadow on the part behind it; the mottling is fine and dense, as in the ORIGINAL. No long hair-like polishing strokes, no blurred white cloud, no chrome, no plastic, no glow, no added rivets, seams, screws, gold lines or ornament.",
   "staff-wood": "wood is dry and matt with long fine grain along the shaft, small knots and dark worn places, never short pale hairs, never fur; metal rings, wire and fittings keep their own surface with crisp small lights and their own shadow on the wood; leather straps and cord are separate flat turns with a visible cut edge and thickness, each with a dark gap to the next, dull and never glowing. No long hair-like polishing strokes, no blurred white cloud, no chrome, no plastic, no glow, no added rivets, seams, screws, gold lines or ornament.",
-  "staff-magic": "a wizard's staff: old carved wood, horn or bone, dry and matt, with long fine grain or rings along its form, fine cracks and dark grime in the recesses, crisp carved edges with a lit and a shaded side; never short pale hairs, never fur, never plastic. Only the stones that shine in the ORIGINAL shine, clear and deep inside; no other glow, no halo, no signs, no added gold."
+  "staff-magic": "a wizard's staff: old carved wood, horn or bone, dry and matt, with long fine grain or rings along its form, fine cracks and dark grime in the recesses, crisp carved edges with a lit and a shaded side; never short pale hairs, never fur, never plastic. Only the stones that shine in the ORIGINAL shine, clear and deep inside; no other glow, no halo, no signs, no added gold.",
+  "picture": "the frame is old carved and gilded wood: worn high places, dark grime in the hollows, small chips; the painting is oil on canvas under old varnish: small visible brush strokes, soft folds, a fine net of cracks, matt, clear small shapes, no blur. No long hair-like polishing strokes, no blurred white cloud, no plastic, no glow, no added rivets, seams, studs, gold lines or ornament.",
+  "curio-metal": "old worked metal with a visible thickness: every edge a crisp plane of its own, small dents, pits and worn bright edges in short broken marks, tarnish in the recesses, crisp small lights. No long hair-like polishing strokes, no blurred white cloud, no plastic, no glow, no added rivets, seams, studs, gold lines or ornament.",
+  "curio-stone": "old carved stone, matt and dry: fine dense grain, small pits, chipped worn edges, grime in the cuts; every cut has a lit and a shaded side; no shine. No long hair-like polishing strokes, no blurred white cloud, no plastic, no glow, no added rivets, seams, studs, gold lines or ornament.",
+  "curio-glass": "real hand-blown glass one can look into: the far wall and the far rim are seen through the near one, the edges are darker and sharp, reflections are narrow and crisp; nothing milky, nothing blurred. No long hair-like polishing strokes, no blurred white cloud, no plastic, no glow, no added rivets, seams, studs, gold lines or ornament.",
+  "curio-wood": "old dry matt wood: long fine grain along each piece, a few knots, saw marks and worn corners; every board has a visible thickness and its own small shadow on the board behind it; never short pale hairs, never fur. No long hair-like polishing strokes, no blurred white cloud, no plastic, no glow, no added rivets, seams, studs, gold lines or ornament.",
+  "curio-paper": "matt paper and thin card with soft folded edges and small creases, printed colours a little rubbed at the edges; no metal, no shine, no bright line along an edge. No long hair-like polishing strokes, no blurred white cloud, no plastic, no glow, no added rivets, seams, studs, gold lines or ornament.",
+  "curio-leather": "thick old leather with a visible cut edge, fine pores, small creases and rubbed corners, dull; straps lie on the leather with their own small shadow; buckles are cold worn steel with thickness. No long hair-like polishing strokes, no blurred white cloud, no plastic, no glow, no added rivets, seams, studs, gold lines or ornament.",
+  "old-boot": "old worn smooth-grained calf leather of a real antique boot, dry and dusty, plainly leather and not cloth: a firm closed skin with fine irregular cracks that run across every bend, sharp creases, scuffs and small abrasions; it still has a low dull sheen, a soft broken pale highlight where the ORIGINAL is light, interrupted by cracks and scuffs. Never woven, never fibrous, no denim, no suede, no felt, no even speckle or sprinkled dots over the surface, no rust-coloured spots; never wet, never oiled, no glossy smooth plastic, rubber or vinyl. No long hair-like polishing strokes, no blurred white cloud, no plastic, no glow, no added rivets, seams, studs, gold lines or ornament.",
+  "dry-vine": "dry dead wood and bark, matt, brittle and rough: knots, stubs, splits and peeling bark drawn one by one. Never a rope from a ropewalk, never even laid strands, never a steel cable, no shine, no fur. No long hair-like polishing strokes, no blurred white cloud, no plastic, no glow, no added rivets, seams, studs, gold lines or ornament.",
+  "curio-bone": "old dry bone from a museum shelf: matt, finely porous, with thin sutures, hairline cracks and warm brown age stains; clean and dry. No long hair-like polishing strokes, no blurred white cloud, no plastic, no glow, no added rivets, seams, studs, gold lines or ornament."
  },
  "kinds": {
   "sword": {
@@ -3088,6 +3098,194 @@
    "subject": "a wizard's staff with a carved horned beast's head of bone, lying at a slant, the head at the upper left, the foot at the lower right, seen in perspective so that the head is near and big",
    "details": "the head: a long bony dragon-like goat skull of grey-brown bone seen from the side, the muzzle down; one small bright red eye; two big curved ringed horns: one to the left, bending down to a point, one to the right, bending over and down to a point; several thin thorns behind and below the head; behind the cheek a round black, blue-violet polished stone inside a ring of curved bone, a smaller blue-violet stone with a small light below it at the neck; the shaft: a string of grey-brown bone knots like a backbone, nearly black between them, and round it a thin dark red cord that winds down the whole shaft in many turns; at the foot a small round clear blue stone and a pointed brass tip. Only the red eye and the blue stone at the foot have strong colour. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
    "surface": "staff-magic"
+  },
+  "inventory:i_bean.art": {
+   "subject": "one single fresh green bean seed, big and plump",
+   "details": "one bean seed standing upright, bent like a kidney: the narrow rounded end on top, the hollow side at the left, the thicker lower end curving out to the lower left; pale yellow-green, brightest as a broad soft light on the lower right belly, dark moss green along the hollow left side and at the right rim, dull grey-green on top with two or three small ochre spots there; a thin waxy skin with very fine wrinkles and pores, one faint line along the hollow side. One seed only, no pod, no stalk, no leaf.",
+   "surface": "nature",
+   "ground": "magenta"
+  },
+  "inventory:i_wisp-essence.art": {
+   "subject": "a small round ball of clear thin glass that holds the light of a will-o'-the-wisp",
+   "details": "a perfectly round glass ball, grey-lilac and clear at its sides with fine cloudy veils inside; in its upper middle an upright flame-like body of light, pure white in the middle, violet and pink at its torn edges, with a few tiny sparks round it; at the lower right rim one small bright cyan-blue light; the glass wall is seen as a thin crisp dark blue-grey edge at the right and below. The light stays inside the ball, no halo outside it.",
+   "surface": "curio-glass"
+  },
+  "inventory:i_boot_buckle.art": {
+   "subject": "an old boot buckle on its short strap of brown leather, an antique",
+   "details": "a short bent strap of dark red-brown leather runs from the left, a little up, and then down to the lower right; at the left it ends in a small narrow metal end piece, at the lower right in a wider rounded metal end cap; over the left half of the strap lies the buckle: one flat open rectangular frame, tilted, of old worn warm-toned silver with a golden brown tarnish, bright pale gold along its lower edge, thin at the top; the strap passes through it and shows dark inside; the end pieces are of the same metal, with one soft bright light each. No prong is seen, no engraving.",
+   "surface": "curio-metal"
+  },
+  "inventory:i_bracelet.art": {
+   "subject": "a rather plain old bronze bracelet, a wide flat band, seen from the front and a little from above",
+   "details": "one closed round band of dull brown bronze, as wide as a finger, seen as a flat ellipse: the near wall outside, the far wall inside behind it, a small narrow opening between them where the ground shows; the rim is a thin raised edge, below it runs one dark level groove round the band; on the near wall at the left one short dark upright worn patch, on the far wall inside at the right another one; on the front a few faded scratchings, barely visible, red-brown, that form no letters and no signs; tan where the light falls, dark brown at the left and right ends, a thin light along the lower edge. No stones, no engraving, no polish.",
+   "surface": "curio-metal"
+  },
+  "inventory:i_mnura_coin.art": {
+   "subject": "an old thick round coin of pale grey-white metal with a round hole in the middle",
+   "details": "a round coin, seen straight from the front: a smooth raised outer rim, bright pinkish white at the top, dark at the bottom; inside it a thin dark groove and a flat ring with a worn raised pattern all round the hole: small irregular humps and short bars in low relief with dark hollows between them, warm cream lights at the top, one small bright square hump at the right of the hole and one at the left; round the hole a low raised lip. The hole is open and shows the ground. Cold grey silver with blue-grey shade. The pattern is only worn relief, no letters, no numbers, no portrait.",
+   "surface": "curio-metal"
+  },
+  "inventory:i_strange_glass_device.art": {
+   "subject": "a strange key made of deep blue-violet glass, standing upright",
+   "details": "five thin round glass rods stand close side by side at the top, of uneven height; in the middle they hold a big round ball of clear blue-violet glass with a soft bright blue light in its upper left part, nearly black violet at its lower right; two thicker curved glass rods leave the top, bend out round the ball at the left and at the right like the sides of a lyre and come together again below; the right one is bright violet-blue along its length, the left one dark violet; below the ball three glass rods run down close together to a flat end, the middle one pure bright blue; dark deep gaps between the rods, one very small opening at the lower left of the ball. Everything is clear coloured glass one can look into, saturated blue and violet, with crisp narrow lights. No metal.",
+   "surface": "curio-glass"
+  },
+  "inventory:bandages.art": {
+   "subject": "a small upright cardboard box of bandages from an old chemist's shop",
+   "details": "the front of the box is dull olive-ochre card with one plain dark red cross of two equal bars, printed flat and a little tilted with the box, its edges a little rubbed; the front leans back slightly and narrows below; at the right the narrow side of the box is bright white paper, a long thin wedge; on top a flat lid of pale grey-brown card, seen as a thin strip; a few tiny dark specks on the front, soft folded edges, small dents at the corners. No writing.",
+   "surface": "curio-paper"
+  },
+  "inventory:i_parcel.art": {
+   "subject": "a small parcel in brown wrapping paper, tied crosswise with string",
+   "details": "a flat, softly rounded parcel lying at a slant, seen from above: the top side warm brown, matt, coarse wrapping paper with fine fibres, small creases and folds; one dark thin string runs from the upper right to the lower left and one from the upper left to the lower right; they cross a little above the middle; the paper bulges softly beside the string, the string presses into it and goes down over the front edge; the low front sides below are in shade, darker brown, with one fold of the paper. The string is thin twisted twine, dark brown; no bow, no label, no stamp, no wax, no writing.",
+   "surface": "curio-paper"
+  },
+  "inventory:i_match_box.art": {
+   "subject": "a small old box of matches with a printed label, half pushed open",
+   "details": "a flat box lying at a slant, its open end towards the lower left; the sleeve carries a coloured printed picture that fills the top: a blue-grey strip of sky along the upper left side, in the middle a small inn with a red roof and ochre walls between small dark trees, along the lower right side a strip of bright green meadow with a cream path; round the picture a thin cream border; the inner tray sticks out at the lower left: its end wall is a bright cream-white wedge, and behind it one row of five dark red match heads lies in the black shade of the tray; the long side of the sleeve at the lower right is nearly black. The picture is a rubbed cheap colour print. No writing.",
+   "surface": "curio-paper",
+   "text": "blank"
+  },
+  "inventory:i_match_book.art": {
+   "subject": "an old matchbook of a gentleman's club, its cover open",
+   "details": "the black cover stands open above, at a slant: a thin black card seen from below left, with a thin brown cut edge along its lower side, its top side matt black with a faint worn grey shine in two short rows; below it lies the book itself, pointing to the lower left: a cream-yellow border like a flat frame round a dark brown striking strip at the lower left end, then a row of flat paper matches lying side by side towards the upper right, dull teal green with thin pale lines between them, seven of them; at the right end, under the cover, the dark red match heads are just seen; everything between cover and matches lies in black shade.",
+   "surface": "curio-paper",
+   "text": "blank"
+  },
+  "inventory:i_poison_empty.art": {
+   "subject": "an empty round-bellied glass flask with an old warning mark painted on it",
+   "details": "a flask of thin grey-green clear glass standing upright: a small round lip on top, open, no cork; a straight neck; a belly that widens to a broad flat base; empty: the far wall and the round of the base are seen through the glass, only a faint thin film is left at the bottom; one narrow white light down the neck and shoulder, a short bright white light at the middle left of the belly, a small wide white light at the base, dark crisp edges at both sides; right of the middle, tilted, painted in dull red-brown paint on the outside and following the round of the glass, the old warning sign of a small skull with two crossed bones behind it, two eye holes; the paint is worn at its edges. No liquid, no writing.",
+   "surface": "curio-glass"
+  },
+  "inventory:i_statue.art": {
+   "subject": "a very small old statuette carved of pale stone, a museum piece: a standing wizard-like figure with a bald head",
+   "details": "a stylised archaic figure like an ancient votive carving, seen straight from the front, dull ivory-grey stone: a bald domed head with a lined forehead, deep dark closed eye slits under a heavy brow, big pointed ears that stand off, a short nose, a firm mouth and chin; a short neck; square broad shoulders; the arms run straight down behind the body and are lost at the back; a flat carved chest and belly with simple level grooves; the lower body is one plain carved block with a shallow V-shaped groove, no anatomy; two legs close together with a dark groove between them, narrowing to two small rounded feet. Warm tan light on the forehead, pale grey lights on shoulders and legs. Worn stone of a museum shelf, nothing added. The stone is one continuous body with round, softly worn forms and an even curved outline: the squares of the ORIGINAL are only its pixels, no square cells, no tiles, no grid, no mosaic, no steps anywhere on the surface or the edge; no knob on the head.",
+   "surface": "curio-stone"
+  },
+  "inventory:i_vase.art": {
+   "subject": "a small footed vase of streaked blue-green stone with two brass rings",
+   "details": "a turned vase of polished stone, seen level from the front: on top a thick rounded brass rim, bright cream at the middle left; below it the upper body, a drum that bulges a little, blue-green with level wavy streaks of pale mint, dark teal and a few ochre stains, a deep blue band just above the ring; round the widest place a thin sharp projecting brass ring; under it the lower body tapers like a cup, darker blue-green with fine ochre specks and streaks; a narrow waist, then a stepped round foot, bright mint light at its middle. Light on the left third, the right side dark. The veins of the stone run level, irregular, like marbled serpentine.",
+   "surface": "curio-stone",
+   "ground": "magenta"
+  },
+  "inventory:i_candle_stick.art": {
+   "subject": "an old brass candlestick with a short white candle",
+   "details": "on top a short thick candle of grey-white tallow with a thin black burnt wick, not lit; it stands in a shallow drip pan of dull brass whose rim has a few small upright points; below it a dark narrow neck, a flat round brass disc, then a small ball of grey-green mottled cast metal; then a slim plain smooth shaft of warm brown brass that widens below to a bell with one bright cream light; at the bottom a broad domed foot of grey-olive mottled cast metal, worn relief of small leaves and scrolls with pale cream glints and dark hollows. Ball and foot are of the same grey-olive metal, pan, disc and shaft of warm brass.",
+   "surface": "curio-metal"
+  },
+  "inventory:i_wine_glass.art": {
+   "subject": "an empty wine glass of dusky smoky glass with a gilded rim",
+   "details": "a deep round cup of clear glass with a faint smoky mauve tint: seen a little from above, so the open mouth is a flat ellipse, its rim a thin line of old gold, brightest at the upper left and at the right; the far rim is seen behind the near rim; the near and far wall are both seen, two narrow upright white lights and two small round bright lights near the bottom of the cup; the empty round bottom is crisp; a straight plain stem of darker smoky glass; a broad flat round foot, dark mauve-brown clear glass, with a thin gold rim that shines along its lower front edge and a small pale light where the stem stands. No wine.",
+   "surface": "curio-glass"
+  },
+  "inventory:i_big_cup.art": {
+   "subject": "an ancient tall chalice of dark old yellow metal with thin scrolled handles",
+   "details": "a tall bell-shaped cup of dark olive-golden metal, nearly black at both sides, one narrow upright yellow light right of its middle; three thin raised level rings round its upper part, one more below; the cup ends below in a round step and stands on a thin straight stem with small rings; at the left and at the right a pair of thin flat wire arms hangs from the upper part of the cup: each pair is two parallel thin curved arms like a lyre, open between them, that sweep down and curl in to the stem with small scrolls; a round sloping foot with a bright yellow light at its front edge. The ground shows between the arms and the cup. Smooth old metal with fine tarnish, no stones, no engraving.",
+   "surface": "curio-metal"
+  },
+  "inventory:i_rope.art": {
+   "subject": "a small loose coil of a makeshift rope of dry wild vines, made in the forest",
+   "details": "two or three thin woody vine stems, twisted loosely round each other by hand, laid in five or six loose round loops, one over another, wide and flat, exactly the loops and crossings of the ORIGINAL; one short end stands up at the top: it is broken, woody and frayed, its split fibres seen; a small opening in the upper middle and narrow gaps between the loops show the ground. Each stem is a real dry stick-like tendril of uneven thickness: thicker at the knots, thinner between them, with a swollen knot every few turns, short broken stubs of side twigs, small scars, long loose strips and curls of peeling grey bark, and dark cracks where the bark has split; here and there one stem leaves the others a little and a narrow dark gap opens between them, so that the turns are irregular and never two alike. Weathered silver-grey wood, neutral grey as in the ORIGINAL, pale grey along the upper left side, dark grey on the other side, each loop with its own shadow on the loop below. No leaves, no even strands.",
+   "surface": "dry-vine"
+  },
+  "inventory:i_tool_pouch.art": {
+   "subject": "a locksmith's tool roll of brown leather, rolled up and buckled",
+   "details": "a thick roll of red-brown leather lying level, seen from the front; a flap covers its upper half and ends in a dark seam line; from the top three narrow straps come down over the front, each into its own square buckle of worn grey steel: three big upright steel frames side by side in the middle, each with a small steel prong, the short dark strap end hangs out below; at the left end and at the right end one more strap goes round the roll with a smaller dark iron buckle low down; the left end is a wider leather collar, the right end is rounded; warm copper-brown light on the upper half, dark brown below, the underside in deep shade. Three bright buckles and two small dark ones, no more. No tools are seen.",
+   "surface": "curio-leather"
+  },
+  "inventory:i_drum.art": {
+   "subject": "the pinned iron drum of an ancient dwarven music machine, on its axle",
+   "details": "a thick iron cylinder lying level, seen from the side, dark metal with a violet, plum-coloured patina, like the pinned barrel of a music box; at its left end and right end a thin projecting round flange, one more flange a little right of the middle, a deep dark groove beside each; between the flanges the drum is set with about fifteen small irregularly placed pins: short round studs of dull brass that stand out, each with a lit side and a small dark shadow at its lower right, some stand up along the top outline and two along the bottom; at each side a thin round axle, the left one with a small thick end, the right one longer with a square end; one bright lilac light on the left flange and level broken lights on the drum. Pits and scale of old iron.",
+   "surface": "curio-metal"
+  },
+  "inventory:i_toy_train.art": {
+   "subject": "a simple old wooden toy train, a locomotive and one waggon, seen exactly from the side",
+   "details": "two separate pieces with a gap between them. The locomotive at the left: one sawn block of pale brown wood with a slanting front cowcatcher at the left, a low bonnet, then a tall square cab with a darker flat roof; one short round wooden chimney peg stands on the cab; two round wheels. The waggon at the right: a longer box of the same wood with one dark level joint between two boards and a thin dark roof board on top, two round wheels. All four wheels are plain solid wooden discs painted teal green, the paint half rubbed off so that thin streaks of brown wood show, with small pinkish worn places. Warm tan wood with fine level grain and small dark flecks, matt. No windows, no rails, no string, no faces.",
+   "surface": "curio-wood"
+  },
+  "inventory:i_religious_artifact.art": {
+   "subject": "an old bronze ritual vessel with a small horned beast on its lid, a museum piece",
+   "details": "below a wide flat round bowl of golden brown bronze like a lens, finely hammered all over with tiny dimples, a row of small bright glints along its widest edge, the underside nearly black; on its shoulder at the left and at the right a flat shield-like darker field, and from each rises a slim curved horn of bright pale gold like a flame, that bends in and out to a thin tip; in the middle a round turned collar of bright bronze, a dark neck; on it stands a dark brown bronze statuette: a slim twisted column with a small horned animal head on top that looks to the right with an open snout, a thin pale tail or snake winds round the column, free of it at the right so that two small gaps show the ground, and a small curled loop lower at the right. Dark brown bronze with thin gold-coloured worn edges.",
+   "surface": "curio-metal"
+  },
+  "inventory:i_bessiesboot.art": {
+   "subject": "an old, worn, dirty woman's boot of about 1870, of thin black leather, that lay lost for many years in an abandoned mine, like an excavated boot in a museum case",
+   "details": "one lace-up ankle boot seen from the side, the toe at the lower left, the heel at the right. The leather is thin, dry and brittle, black once and now faded to an even dull blue-grey; the dots of the ORIGINAL are only the coarse pixels of smooth leather, not spots. Fine irregular cracks run across the bends behind the toe cap, over the instep and around the ankle; grey-brown dirt lies only in the folds, along the seams and along the sole. The slack shaft has crumpled in on itself: its wide open top is limp, the thin cut edge of the leather is seen along it, a little torn and curled outwards, with a strip of worn cloth lining behind it; a sharp dry fold falls across the shaft from the upper right, with small broken creases beside it. The front opening runs from the top down to the instep: along the shaft a row of six small round dull metal eyelets, tarnished, with old thin frayed laces of thread in small crosses, dusty, one end broken and loose; below on the instep three short level pairs of dull brown thread lace. A stitched seam with visible small old stitches runs level from the instep back to the heel; there the lighter grey dusty foot part meets the darker shaft. The long pointed toe has a toe cap with a stitched edge and hard sharp creases behind it; the toe and the heel are scuffed through to the dull brown rough under-layer of the leather; on the toe cap a dull broken pale highlight and along the instep a second long one, exactly where the ORIGINAL is lightest: the low sheen of old leather, broken by cracks and scuffs. A small curved heel of stacked leather layers, dark at its front; a thin worn sole; dried pale clay sticks to the sole, the heel and the lower edge. No buttons, no ornament, no embroidery, no writing.",
+   "surface": "old-boot"
+  },
+  "inventory:i_olivebranch.art": {
+   "subject": "a living branch of an olive tree, broken off at the lower end",
+   "details": "a thick twisted brown branch rises from the lower right end to the left, bends, and goes up to the upper right; warm brown bark, tan and pinkish on the lit side, ochre and dark brown in the lower part, with long twisted fibres; the lower end is a rough natural break; a short twig leaves it at the lower right with one cluster of leaves; at the left a short twig with a second cluster; higher up the branch forks: one arm goes straight up into a cluster at the top, the other arches over to the right into a cluster that hangs down; the leaves are small, slim, lance-shaped olive leaves, some with a pale silvery grey-green underside, others deep green, a few bright green, each one its own leaf with a midrib and a pointed tip, turned different ways, with small dark gaps; the ground shows between the leaves; two or three tiny ochre olives.",
+   "surface": "nature",
+   "ground": "magenta"
+  },
+  "inventory:dwarventablet.art": {
+   "subject": "a broken slab of grey stone with four lines of worn dwarven runes cut into it",
+   "details": "a thick slab of rough grey stone standing upright, narrower on top, its left edge nearly straight, its right edge broken at a slant, wider below; the thickness of the slab is seen as a dark side at the left and a mossy olive-brown broken edge along the bottom; four lines of worn carved runes run across it, falling a little to the right: angular signs made only of short upright and slanting chisel cuts, close together, exactly at the places of the dark strokes of the ORIGINAL: about six signs in the first line, seven in the second, five in the third with a gap, seven in the fourth; every cut has a dark side and a pale lower right lip; between the second and the third line a crack runs in from the left edge, with a lit lower lip; another short crack at the lower right end of the fourth line. The signs are strange runes of an invented people: never Latin letters, never words, never numbers.",
+   "surface": "curio-stone"
+  },
+  "inventory:i_shovel.art": {
+   "subject": "a plain old digging shovel with a triangular handle",
+   "details": "the shovel lies at a slant, the blade at the upper right, the handle at the lower left: a broad iron blade with rounded corners and a blunt point at the right, worn rusty brown-grey iron with fine dense pits and specks, lighter grey-pink above, darker red-brown below, a soft bent ridge from the socket to the point; a tapered socket of the same iron, forged in one piece with the blade, runs over it as a long narrow cone; the straight round wooden shaft goes into the socket: the iron edge lies over the wood with a small shadow, no gap; the shaft is plain red-brown wood with fine long grain; at the lower left it ends in a triangular grip: two flat arms of grey-brown iron spread from the end of the shaft, joined by a round wooden bar across their ends; the triangle inside is open. No rivets.",
+   "surface": "curio-metal"
+  },
+  "inventory:i_goldbars.art": {
+   "subject": "an open travelling chest of red leather with brass mounts, filled with gold bars",
+   "details": "the chest stands open, seen from the front and a little from the left, the lid leans back: the front edge of the lid is a curved band with two fields of bright red leather between three mounts of mottled old brass; the inside of the lid is dark blue cloth, nearly black at the right, its right side wall is seen inside, dark red; in the chest five thick gold bars lie side by side, each a plain block with sloping sides, a pale bright top end and a dull ochre-gold front, dark gaps and dark blue lining between them, more bars dim behind them; the front of the chest: dull red leather, framed by brass edges and corner mounts, one thin dark level joint across its lower third; in the middle a big brass lock plate, straight on top and round below, with a round worn relief and a small dark keyhole; at the left and at the right of it a hanging curved brass handle on two small brass eyes, each with a dark shadow below; the narrow left side is dark red with brass edges and a small brass ring handle at the far left. The relief of the mounts is only worn scrollwork.",
+   "surface": "mixed"
+  },
+  "inventory:i_treasure_chest.art": {
+   "subject": "an open travelling chest of red leather with brass mounts, full of old treasures, an heirloom strongbox",
+   "details": "the chest stands open, seen from the front and a little from the left, the lid leans back: the front edge of the lid is a curved band with two fields of bright red leather between three mounts of mottled old brass; the inside of the lid is dark blue cloth, nearly black at the right, its right side wall dark red; in the chest a heap of old treasures: at the right a big golden bell-shaped lidded vessel with a pointed knob and thin level rings; left of it a dark diagonal dagger-like scabbard or rod that leans on the back; in the middle an upright pale ivory-gold candlestick or carved handle with two small purple stones; a string of bright purple amethyst beads lies in front, from the left middle to the right, about fifteen round beads; at the left small golden cups and coins, one small blue stone, dark gaps; the front of the chest: dull red leather, framed by brass edges and corner mounts, a dark blue-black level band across its lower third; in the middle a big brass lock plate, straight on top and round below, with a round worn relief and a small dark keyhole; at the left and at the right of it a hanging curved brass handle on two small brass eyes; the narrow left side is dark red with brass edges and a small brass ring handle at the far left.",
+   "surface": "mixed",
+   "ground": "green"
+  },
+  "inventory:i_wine_crate.art": {
+   "subject": "an old wooden slat crate full of glass ale bottles",
+   "details": "a crate of rough weathered grey-brown boards, seen from the front and a little from the left and above; above its rim stand the necks and shoulders of eight glass bottles, in the order of the ORIGINAL from the left: two clear, one taller pale green, two pale green, one clear with another clear one close behind it, one clear, and with a gap one green at the right; open mouths, no corks, no labels; clear glass one can look into, with narrow bright white lights down the necks; the crate: a thick front board on top, then open gaps through which the green and clear bottle bodies are seen in the dark inside, a thin slat, a wide board, a wide bottom board, all nailed to corner posts; the ends of the side boards stick out at the left; the boards slant a little up to the right; knots, splits and chipped ends; dull grey wood, no paint.",
+   "surface": "curio-wood",
+   "ground": "magenta"
+  },
+  "inventory:i_golden_idol.art": {
+   "subject": "an ancient tribal mother idol cast in dark old gold, a museum piece, squat and stern, like an old Central American stone deity",
+   "details": "the figure is seen straight from the front, crouching: a very big head like a mask, twice as wide as the neck, with a tall rounded brow and a smooth cap, one bright gold line along the edge of the cap; on the forehead a raised round sign like a third eye with small curls over it; two round staring eyes with a bright gold dot, a short nose, a wide open mouth with two rows of big square teeth, rings of worn relief round eyes and mouth, small ears; a heavy dark mane falls behind the head to the shoulders; the short thick arms hang back at the sides; a plain archaic torso as in the ORIGINAL, worn, stylised and dark, with a simple raised collar ornament of a few bright strokes; below, between the two thick block-like legs with a bright worn patch on each knee, sits a second small round mask-like head with the same worn relief of eyes and brow, a bright gold light on the edge above it. The gold is nearly black-brown and olive, only the worn raised places shine bright yellow. An archaic religious carving, still and solemn, nothing emphasised, nothing added.",
+   "surface": "curio-metal"
+  },
+  "inventory:i_heirloomstatue.art": {
+   "subject": "an old weathered dwarven statuette of green-patinated stone, a family heirloom and museum piece",
+   "details": "a stylised archaic figure like an ancient votive carving, seen straight from the front: a round heavy head sunk between the shoulders, without hair, features worn nearly flat: a deep dark level eye band, a small nose, a wide shaded mouth, a broad chin or beard band; broad square shoulders; the arms run down close behind the body and are lost; a flat carved chest and belly with simple level grooves; the lower body is one plain worn block with a shallow V-shaped groove, no anatomy; two thick legs pressed together with a dark groove between them, narrowing to a blunt base. Olive yellow-green stone with fine dark pits and specks, pale yellow-green worn lights on the chest and the thighs, nearly black-green in the hollows. Nothing emphasised, nothing added.",
+   "surface": "curio-stone",
+   "ground": "magenta"
+  },
+  "inventory:skull.art": {
+   "subject": "an old skull prepared for study, partly painted, from a scholar's shelf",
+   "details": "one clean dry skull seen from the front and turned a little to the left: the face, the brow and the chin are cream-white, the back part of the head, the temple and the hinge of the jaw at the right are painted plain orange-brown to show the parts, with a clear border; dark empty eye sockets, dark nose opening, two even rows of white teeth, a dark opening behind the cheek bone and one behind the jaw. Matt bone with fine grain, dry and clean.",
+   "surface": "curio-bone"
+  },
+  "inventory:i_two_skulls.art": {
+   "subject": "two old skulls from a museum collection, clean dry bone brown with age",
+   "details": "two separate skulls: the left one higher, seen straight from the front, without the lower jaw, with a high round brow, a broad pale light on it, dark empty sockets, its right side in deep shade; the right one lower, turned to the right in three-quarter view, also without the lower jaw, a pale light on its brow, thin sutures and fine pits. Grey-brown old bone, ochre in the face, matt, dry and clean.",
+   "surface": "curio-bone"
+  },
+  "inventory:i_eye_balls.art": {
+   "subject": "a pair of preserved eyes, an old anatomical preparation from a medical cabinet",
+   "details": "two separate preserved eyes lying side by side at a slant, each a round ball with its long narrow nerve to the upper right; at the lower left of each ball a round brown clouded iris with a dark pupil at its lower edge and a curved white light round it; the ball is covered with thin dried strands of dark red and pale grey that run together into the nerve, a few small violet strands among them; thin loose strands at the edge. Dry and clean, no fluid.",
+   "surface": "nature"
+  },
+  "inventory:i_lizard_leg.art": {
+   "subject": "a haunch of a big animal from another world, its hide still on, brought as food",
+   "details": "a thick cone-shaped joint lying level, the wide cut end at the left, the narrow end at the right; the outside is dark, nearly black-brown ribbed hide with about sixteen fine raised ridges that run round it one behind another, faint olive-brown lights on them; at the left the flat cut face is seen as a narrow dark red ellipse, plain and dry; at the right end the pale grey clean end of the bone stands out, with a small knuckle.",
+   "surface": "nature"
+  },
+  "inventory:i_fraimed_painting.art": {
+   "subject": "an old master painting in a heavy carved frame, a treasure of a rich house",
+   "details": "the frame: a broad outer moulding of carved wood with a worn rosy bronze coat, deeply carved all round with flowing leaves, waves and shells, pale pink-cream worn lights and nearly black hollows, its outer edge uneven with the carving; a thin smooth pale pink step inside it; then a flat inner fillet of mottled old gold leaf, bright yellow-gold at the right and below, deep olive shade at the left, a deep black shadow under the top. The picture inside is an oil painting of about 1500 in the manner of an old Venetian or Lombard master, dark with old varnish, with fine cracks: a dense crowd of small figures, exactly at the places of the colour patches of the ORIGINAL: a blue sky with pale grey cloud along the top, a round dark green hill at the upper left, dark green trees right of the middle, a tall grey-violet stone building with a pale edge at the upper right; a bare round ochre-brown hill rises from the left to the middle, its left part in deep brown shade; behind it, in the upper middle, small people in red, blue and white and men in pale steel armour with helmets; at the right a tall figure in blue-grey armour with a white scarf who bends to the left; before the hill, in the lower half, about eight people crowded together: at the lower left a kneeling person in an orange-red robe, beside them a pale standing figure in the shade, in the middle a woman in a blue hood and a person in a deep blue hat, a woman in a pale rose dress with a white collar and a pale round shape in her arms, a grey-haired man in a red coat and dark cloak, heads and green and red clothes along the lower edge, a person in blue and ochre; at the lower right bare brown ground. Every figure is a clear little person with head, hands and folded clothes, faces only suggested with two or three strokes, no known person. The figures are fully dressed. No writing, no signature.",
+   "surface": "picture"
+  },
+  "inventory:i_head_stone.art": {
+   "subject": "a tall carved gravestone of an ancient cult, dark grey stone",
+   "details": "a tall upright monument seen straight from the front. On top a wavy crest with one round upright knob in the middle and two rounded shoulders, hollow and dark inside its raised border; at the left and at the right one curved horn that rises outside the arch, open to the inside, and lower down at each side a drooping leaf-like lobe with a raised border; all these belong to the same slab. The arch: a round-headed door frame of twenty-six small square blocks, nine in the left column, eight round the arch, nine in the right column, each block with a raised border and a deep dark square niche. Inside the arch a deep smooth panel, its right side and top in black shade; on it a round wheel in raised relief: a thick round rim, eight thin straight spokes and between them fine worn curls; below it a frame with a flat top and slanting shoulders like a small door, and in it a tall panel with interlaced carving: thin raised bands that knot and weave, with a small worn round shape in the upper middle, left and right alike, pale rosy-grey lights on the bands. Below a concave base with two rows of raised interlaced knots, a smooth ledge above it; at both sides a lower stepped plinth, dark at the left, pale grey-cream rough stone at the right; at the bottom a row of seven plain square stones. The carving is ornament only: no letters, no names, no dates, no words.",
+   "surface": "curio-stone"
   }
  },
  "workshop_pictures_of_other_items": [
