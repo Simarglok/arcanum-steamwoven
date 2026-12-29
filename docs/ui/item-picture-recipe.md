@@ -212,7 +212,7 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Axes, part 2 ([#6206](https://github.com/Simarglok/arcanum-steamwoven/issues/6206)) | 16, all drawn | none; no word is seen on the Harrow 95 in the original, so it has none |
 | Rings and amulets, part 1 ([#6199](https://github.com/Simarglok/arcanum-steamwoven/issues/6199)) | 20 and further colours of 2707 (2) and 2708 (1): 2701 by the pilot, 18 drawn, the medallion 2805 and the colours by script | the letters G and B of the signet ring 2702 |
 | Rings and amulets, part 2 ([#6200](https://github.com/Simarglok/arcanum-steamwoven/issues/6200)) | 20 and two further colours of 2824: 2821, 2822 and 2824 drawn, the medallions 2806 to 2820, the diamond necklace 2825, the worn 2821 and the colours by script | none |
-| Quest items and curios, part 1 ([#6216](https://github.com/Simarglok/arcanum-steamwoven/issues/6216)) | 19: 17 drawn; the Golden Idol of Kree 9095 refused, not drawn ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)); the statue of Geshtianna 9124 not asked for, it keeps the original's picture | none; the title of the painting 9077 is not in the picture |
+| Quest items and curios, part 1 ([#6216](https://github.com/Simarglok/arcanum-steamwoven/issues/6216)) | 19: 17 drawn; the Golden Idol of Kree 9095 refused, not drawn ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)); the statue of the goddess Geshtianna 9124 not asked for, by the coordinator's decision, it keeps the original's picture | none; the title of the painting 9077 is not in the picture |
 | Quest items and curios, part 2 ([#6217](https://github.com/Simarglok/arcanum-steamwoven/issues/6217)) | 18, all drawn | none; two worn grey rows on the matchbook 9173 stand for its words, which cannot be read at that slant |
 
 Common to the first three groups:
@@ -355,7 +355,7 @@ Rings and amulets:
 
 Quest items and curios:
 
-- **Requests**: 35 for 36 pictures, five of them for two or three small pictures on one sheet; four were repeats: the statuette 9002 came with the pixel grid of the original on it, the vine rope 9091 and the boot 9068 (twice) were sent back by the owner. **Moderation** refused one, the idol 9095 (reason `sexual`).
+- **Requests**: 35 for 36 pictures, four of them for two or three small pictures on one sheet; four were repeats: the statuette 9002 came with the pixel grid of the original on it, the vine rope 9091 and the boot 9068 (twice) were sent back by the owner. **Moderation** refused one, the idol 9095 (reason `sexual`).
 - **Say what a worn material is and what it is not.** The boot 9068 came first as textured rubber (long soft lights), then as denim (an even rusty speckle, which the words had asked for with "mottled and speckled as the dots of the ORIGINAL"). What gave leather: "a firm closed skin with fine irregular cracks that run across every bend, a low dull sheen interrupted by cracks and scuffs", dirt only in folds, seams and along the sole, "no denim, no suede, no even speckle".
 - **The dots of the original are pixels, not spots.** Never ask for them as a surface.
 - **A grain laid over by script turns leather into cloth**, and cracks drawn by script come out as dots at four pixels a unit. A wrong material is drawn again, not repaired.
