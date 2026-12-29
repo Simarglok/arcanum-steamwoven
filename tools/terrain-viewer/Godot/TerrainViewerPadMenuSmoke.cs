@@ -72,6 +72,7 @@ public partial class ViewerToolsApp
                 // Writing over it and deleting it ask first.
                 await Presses(JoyButton.Start, JoyButton.A);
                 await Until(() => SaveListOpen, $"{look}: the list to save is open again");
+                // frames: counts presses, one row of the list each, not time
                 for (var i = 0; i < saves.List().Entries.Count && _saveList!.SelectedEntry is not { IsAuto: false }; i++) await press(JoyButton.DpadDown);
                 var chosen = _saveList!.SelectedEntry!;
                 await press(JoyButton.A);
@@ -191,6 +192,13 @@ public partial class ViewerToolsApp
             using var image = GetViewport().GetTexture().GetImage();
             require(image.SavePng($"{prefix}-{part}.png") == Error.Ok, "saved " + part);
         }
+        // The same window without the pad's interface.
+        async Task Before(string part)
+        {
+            _gameSettings = _gameSettings with { Pad = PadScheme.Off }; ConfigureControllers();
+            await Shot(part + "-before");
+            _gameSettings = _gameSettings with { Pad = PadScheme.Direct }; ConfigureControllers();
+        }
         try
         {
             _saveLibraryForSelfTest = new(folder);
@@ -204,8 +212,9 @@ public partial class ViewerToolsApp
             for (long until = 0; !SaveListOpen && SmokeWaiting(ref until);) await frames(1);
             require(SaveListOpen, "the list of saves is open");
             await Shot("saves");
-            await press(JoyButton.X); await Shot("delete");
-            await press(JoyButton.B); await press(JoyButton.Start);
+            await press(JoyButton.X); await Shot("delete"); await Before("delete");
+            await press(JoyButton.LeftStick); await press(JoyButton.B); await press(JoyButton.B); await Before("menu");
+            await press(JoyButton.LeftStick); await press(JoyButton.Start);
         }
         finally
         {
