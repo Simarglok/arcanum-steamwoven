@@ -37,6 +37,7 @@ class Requests(unittest.TestCase):
                 self.assertIn(record["title"], text)
                 self.assertIn(record["companion"]["text"], text)
                 self.assertEqual(record["samples"], pairs["samples"])
+                self.assertEqual("\nDETAIL = " in text, record.get("attach_item", True))       # an emblem has no item to show
                 for name in [record["companion"]["picture"], *record.get("detail", [])]:
                     self.assertFalse(Path(name).is_absolute() or ".." in Path(name).parts, name)
 

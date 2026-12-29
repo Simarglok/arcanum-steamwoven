@@ -26,7 +26,7 @@ ROOM = (60, 896, 1026, 1398)             # the second picture stays inside this 
 SEAM = (-40, 82)                         # rows round the lower edge of the upper field, of 1448, in which the empty ground between the objects must lie
 SEAM_LEAST = 6                           # rows of empty ground that divide them
 SEAM_NOISE = 60                          # RGB distance from the ground that is still ground
-DETAIL = "the finished colour pictures of the upper object in the game: what its parts are and what they are made of. Take no place, size, angle or colour from it. {item}"
+DETAIL = "DETAIL = the finished colour pictures of the upper object in the game: what its parts are and what they are made of. Take no place, size, angle or colour from it. {item}\n"
 
 
 def load(folder: Path = other.FOLDER) -> dict:
@@ -42,7 +42,7 @@ def merged(art: int, pairs: dict, records: dict) -> dict:
 
 def compose(record: dict, folder: Path = other.FOLDER) -> str:
     text = (folder / "pair.txt").read_text(encoding="utf-8").format(
-        title=record["title"], what=record["what"], detail=DETAIL.format(item=record["item"]), upper=f"{FIELD / SIZE[1]:.2f}",
+        title=record["title"], what=record["what"], detail=DETAIL.format(item=record["item"]) if record.get("attach_item", True) else "", upper=f"{FIELD / SIZE[1]:.2f}",
         parts="\n".join(f"({n}) {part}" for n, part in enumerate(record["parts"], 1)), surface=record["surface"], companion=record["companion"]["text"])
     if not text.isascii():
         raise ValueError("the prompt is not plain ASCII")
@@ -120,13 +120,13 @@ def build_inbox(batch: str, art: int, context: Path, local_root: Path) -> Path:
     template, _, _ = schematic_run.common_page(local_root, schematic_run.schematic_arts())
     original = other.cleaned(schematic_run.load_rgb(schematic_run.frame_path(local_root, art)), template)
     detail = [local(name) for name in record.get("detail", [])]
-    if not detail:                       # no accepted picture yet: the game's own small ones
+    if not detail and record.get("attach_item", True):       # no accepted picture yet: the game's own small ones
         raw = local_root / other.RAW / str(art)
         detail = [p for place in ("inventory", "paper", "schematic") if place not in record.get("skip", []) for p in sorted(raw.glob(f"item-product-*-{place}-1x.png"))]
     names = other.masters()
     pictures = [
         ("LAYOUT", "layout.png", layout(original, Image.open(local(record["companion"]["picture"])), record["companion"].get("turn", 0))),
-        ("DETAIL", "detail.png", other.item_sheet(detail)),
+        *([("DETAIL", "detail.png", other.item_sheet(detail))] if detail else []),
         ("STYLE", "style.png", other.style_sheet([local_root / "masters" / f"{names[s]}.png" for s in record["samples"]])),
         ("CONTEXT", "context.png", Image.open(context).convert("RGB")),
     ]

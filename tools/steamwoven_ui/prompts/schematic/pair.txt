@@ -4,8 +4,7 @@ Draw 2 separate objects on one upright picture (3:4), one in the UPPER FIELD and
 
 References, with their roles:
 LAYOUT = the two old drawings on one sheet with the same two fields, enlarged: the truth for place, size, angle, outline and for light and dark of both objects. Its white is empty background. The upper one is an old file of only 295 x 225 pixels: its stepped edges and grains are pixels, not shapes.
-DETAIL = {detail}
-STYLE = three finished drawings of other objects from the same book, each whole above and as an enlarged piece below. Copy only their hand: how pen strokes, hatching, scratches and wash model metal, wood and glass. Take no object from them, and not their white background.
+{detail}STYLE = three finished drawings of other objects from the same book, each whole above and as an enlarged piece below. Copy only their hand: how pen strokes, hatching, scratches and wash model metal, wood and glass. Take no object from them, and not their white background.
 CONTEXT = other things of the same game: they show the world this book belongs to. Do not draw any of them, and take no shape, part or colour from them.
 
 Geometry is strict: your picture has the format of LAYOUT and corresponds exactly to it. Laid over each other, every outline of your two objects lies on the outline in LAYOUT: the same place, size, angle and view. Do not centre, enlarge, straighten, turn or mirror an object, even where it comes near the edge of the picture. Add no part and leave none out. Keep the line weight of LAYOUT: wires, springs, rods, strings and thin arms are exactly as thick as they are there, never thinner. Draw straight edges straight and rings round. Where an old drawing is very pale or its outline breaks off, the object is lit strongly there: it goes on, so draw it pale with a thin complete outline. Empty ground lies between the two fields; draw no line there.
