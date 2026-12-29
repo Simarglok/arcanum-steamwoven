@@ -122,9 +122,9 @@ public static class AreaOptionTable
         new(AreaOption.RightDeadzone, AreaOptionsPage.Controls, 6, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "right stick deadzone", StickTuning.Middle, null, Project: true),
         new(AreaOption.RightSensitivity, AreaOptionsPage.Controls, 7, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "right stick sensitivity", StickTuning.Middle, null, Project: true),
         // The page Controls is full.
-        new(AreaOption.PadGait, AreaOptionsPage.Video, 7, AreaOptionKind.List, 1, 1, PadGaits, "pad gait", (int)PadGaitChoice.Tilt, null, Project: true),
+        new(AreaOption.PadGait, AreaOptionsPage.Video, 6, AreaOptionKind.List, 1, 1, PadGaits, "pad gait", (int)PadGaitChoice.Tilt, null, Project: true),
         // With the times of the texts.
-        new(AreaOption.AnswersWait, AreaOptionsPage.Video, 6, AreaOptionKind.List, 2, 2, AnswersWaits, "answers wait", (int)PadAnswersWait.Quarter, null, Project: true),
+        new(AreaOption.AnswersWait, AreaOptionsPage.Video, 7, AreaOptionKind.List, 2, 2, AnswersWaits, "answers wait", (int)PadAnswersWait.Quarter, null, Project: true),
     });
 
     public static AreaOptionControl Of(AreaOption option) => All[(int)option];

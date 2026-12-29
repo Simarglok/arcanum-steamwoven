@@ -223,7 +223,7 @@ public partial class ViewerToolsApp
             for (long until = 0; _mainMenu is not null && SmokeWaiting(ref until);) await frames(1);
             require(_mainMenu is null, "the quick save of the menu is made");
             await press(JoyButton.Start); await press(JoyButton.DpadDown); await Shot("menu");
-            await press(JoyButton.DpadDown); await press(JoyButton.DpadDown); await press(JoyButton.A); await press(JoyButton.LeftShoulder); await Shot("options");
+            await press(JoyButton.DpadDown); await press(JoyButton.DpadDown); await press(JoyButton.A); await press(JoyButton.LeftShoulder); await Shot("options"); await press(JoyButton.LeftShoulder); await press(JoyButton.LeftShoulder); await Shot("options-video");
             await press(JoyButton.B); await press(JoyButton.DpadUp); await press(JoyButton.DpadUp); await press(JoyButton.DpadUp); await press(JoyButton.A);
             for (long until = 0; !SaveListOpen && SmokeWaiting(ref until);) await frames(1);
             require(SaveListOpen, "the list of saves is open");

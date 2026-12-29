@@ -192,7 +192,7 @@ public partial class ViewerToolsApp
             // The evidence log's line is the Video page's last (ARC-UI-1737; ARC-UI-1797: the log and its task marker are one line, Off, On, Task 1 to 8).
             Key(Godot.Key.V, 'v');
             Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls()[1] == "Text Duration: 6/10" && Controls()[5] == "Evidence Log: Off", "the Video page holds Text Duration and the evidence log's one line: " + string.Join("|", Controls()));
-            Require(Controls()[^1] == "Walk and Run: By tilt", "and the gait of the pad: " + Controls()[^1]);
+            Require(Controls()[^2] == "Walk and Run: By tilt", "and the gait of the pad: " + Controls()[^2]);
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } videoCapture)
             {
                 await Frames(2);
