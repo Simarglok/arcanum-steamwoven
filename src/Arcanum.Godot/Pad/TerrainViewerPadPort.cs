@@ -1,4 +1,7 @@
+using Arcanum.Data.Area;
+using Arcanum.Data.Terrain;
 using Arcanum.Input;
+using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
 using Arcanum.World;
 using GamepadLab.Core;
@@ -31,6 +34,35 @@ public partial class TerrainViewerApp : IViewerPadPort
     Vector2 IViewerPadPort.ViewSize => GetViewport().GetVisibleRect().Size;
     void IViewerPadPort.AddLayer(CanvasLayer layer) => AddChild(layer);
     void IViewerPadPort.SyncPointer() => SyncPointer();
+
+    AreaHoverIndex? IViewerPadWorldPort.HoverIndex() => HoverIndex();
+    TerrainCanvas? IViewerPadWorldPort.WorldCanvas => _canvas;
+    IAreaPickLive IViewerPadWorldPort.Pick => new PickLive(this);
+    IReadOnlyList<AreaDrawCommand>? IViewerPadWorldPort.AreaMovingCommands() => AreaMovingCommands();
+    byte IViewerPadWorldPort.AreaAlphaAt(AreaDrawCommand body, Transform2D transform, int x, int y) => AreaAlphaAt(body, AreaFrames(), transform, x, y);
+    bool IViewerPadWorldPort.InPick(AreaDrawCommand body) => !AreaTakenByPc(body) && _areaCompanions?.Absent.Contains(body.Identity!.Value) != true && _canvas?.AreaWallFadeOf(body) is null or AreaWallFade.None;
+    bool IViewerPadWorldPort.AreaRoofHit(Vector2 screen) => AreaRoofHit(screen);
+    bool IViewerPadWorldPort.AcceptsCreature(AreaObjectKey creature, ulong mask) => AreaPointerPick.Settle(creature, _areaSession, ShownCastMapNow(), null, mask, _ => false) is not null;
+    (long X, long Y)? IViewerPadWorldPort.ActorCell() => _areaSession is null ? null : ActorCell();
+    int IViewerPadWorldPort.HeroFacing => _worldActor.State.Facing;
+    TerrainRect? IViewerPadWorldPort.HeroBody => _readyActor?.Destination;
+    PadHeroMotion IViewerPadWorldPort.HeroMotion => _stickHeld ? PadHeroMotion.Steered : _worldRoute is { Status: Arcanum.Simulation.Navigation.RouteFollowStatus.Following } ? PadHeroMotion.Sent : PadHeroMotion.Stands;
+    AreaObjectPress IViewerPadWorldPort.ObjectPress => _objectPress;
+    bool IViewerPadWorldPort.AnotherHasTheTurn => HeroCombat.AnotherHasTheTurn;
+    bool IViewerPadWorldPort.IsOpenDoor(AreaObjectKey key) => _areaPortals is { } portals && _areaSession is { } session && portals.TryGet(key, out var portal) && portals.Frame(session, portal) != 0;
+    bool IViewerPadWorldPort.IsFoe(AreaObjectKey key) => _areaSession is { } session && ((IObjectPressPort)this).Foe(key) is { } target && (AreaHeroAttackerClick.AttacksHero(session, target.Entity) || _aiHost?.HostileToHero(target.Entity) == true);
+    bool IViewerPadWorldPort.Examine(AreaObjectKey key)
+    {
+        if (_hoverIndex is not { } index || !index.Contains(key) || !ExamineObjectAllows(key, index.Row(key))) return false;
+        if (AreaHoverWindow.Kind(index.Row(key).Type) == AreaHoverWindowKind.Scenery && index.Name(key) is { Length: > 0 } name) MarkTownMapByScenery(index.Row(key), name);
+        return true;
+    }
+    (AreaMessageEntry, (AreaLife, bool)?)? IViewerPadWorldPort.ObjectText(AreaObjectKey key) =>
+        _hoverIndex is { } index && index.Contains(key) && AreaHoverWindow.Kind(index.Row(key).Type) is not AreaHoverWindowKind.None and var kind && index.Name(key) is { Length: > 0 } name
+            && ObjectWindow(key, index.Row(key), kind, name) is { Entry: { } entry } window ? (entry, kind == AreaHoverWindowKind.Critter && !window.Dead ? HoverLife(key) : null) : null;
+    void IViewerPadWorldPort.StopHero() { HeroRequests.Apply(new StopRequest(null)); RefreshAreaStatus(); }
+    IEnumerable<Rect2> IViewerPadWorldPort.SpeechBoxes() => _floaters is { Bubbles.Count: > 0 } layer ? layer.LayOutBubbles().Select(bubble => bubble.Rect) : [];
+    Rect2 IViewerPadWorldPort.WorldView() => GetViewport().GetVisibleRect() is var view && _gameBarPanel is { Visible: true } ? AreaGameBarPanel.FreeRect(view.Size) : view;
 
     /// <summary>The only place that hides the system's pointer: under the black cover of a rest and over the pad's canvas.</summary>
     private protected void SyncPointer() => Godot.Input.MouseMode = _restHidesCursor || _pad.HidesPointer ? Godot.Input.MouseModeEnum.Hidden : Godot.Input.MouseModeEnum.Visible;

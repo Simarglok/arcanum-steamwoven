@@ -39,6 +39,9 @@ public sealed class PadLayer
     /// <summary>This screen has no layer of its own yet: the original's picture stays, with the focus it gives the pad, and gets the presses as before.</summary>
     public bool OriginalWindow { get; init; }
 
+    /// <summary>The Menu button opens the game menu here, or closes it. Off where the game waits for an answer.</summary>
+    public bool MenuActs { get; init; } = true;
+
     /// <summary>A row of a layer.</summary>
     public static PromptEntry Row(string id, string text, ControllerButtons button, string? heldId = null, string? heldText = null) =>
         new(id, PromptContext.Modal, text, button, HeldId: heldId, HeldText: heldText);
@@ -56,8 +59,8 @@ public readonly record struct PadBox(double X, double Y, double Width, double He
     public double CentreY => Y + Height / 2;
 }
 
-/// <summary>What an element is; the sizes of its text go by it (docs/ui/console-interface/rules.md).</summary>
-public enum PadElementKind { Panel, Label, Entry, Reading, Title }
+/// <summary>What an element is, a ring being the mark on the ground around a thing in the world; the sizes of its text go by it (docs/ui/console-interface/rules.md).</summary>
+public enum PadElementKind { Panel, Label, Entry, Reading, Title, Ring }
 
 /// <summary>
 /// One element of a layer. The canvas draws this list, the focus walks over it and the size check measures it, so the three never differ. Elements of one

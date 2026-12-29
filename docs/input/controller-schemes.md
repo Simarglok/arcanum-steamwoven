@@ -331,7 +331,7 @@ Settings.Preferences.Holds, context, target)` and asks `Started`, `Active` and `
 ### The gamepad interface behind "A Direct" (ARC-GPAD-6592)
 
 "A Direct" switches the unfinished gamepad interface of [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417) on; the prompt line says "unfinished". Its frame
-is built; no screen of the game has a layer of its own yet. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
+is built and [the world](#the-target-in-the-world-arc-gpad-6595) has the first layer of its own. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
 `src/Arcanum.Presentation/Pad`:
 
 - **A layer is data** (`PadLayer`): its rows (`PromptEntry`: button, word, action), first focus, whether it covers and whether it stops the world. Of two rows on one button the first that can act takes the press.
@@ -363,6 +363,21 @@ is built; no screen of the game has a layer of its own yet. All of it but `Viewe
 
 - **NOT READY:** the pad's interface is to use the whole window always, never a 4:3 picture (owner decision 2026-12-29, [#6646](https://github.com/Simarglok/arcanum-steamwoven/issues/6646)); until then the Original look keeps its picture. The original's strips stay in the world until the HUD of the pad ([#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599)). A prompt is not a touch target yet.
 - **Check:** `./arcanum smoke pr --stages pad`; `--env ARC_PAD_CAPTURE=PREFIX` saves pictures of a sample layer.
+
+#### The target in the world (ARC-GPAD-6595)
+
+- **What shows:** the thing the hero faces has a plate with its name, the word of what A does, and under it the lines of the game's hover window; a ring on the ground, open at the back, marks it. The ring under the mouse stays the original's and
+  never shows together with it. An examine script that keeps a thing silent keeps the name and the lines away; the ring and the word stay.
+- **Buttons:** A acts when it is let go; D-pad left and right take the previous and the next target; B stops a hero who walks by himself, else it drops the target, which stays dropped until he moves.
+- **No rule of its own.** `ViewerPadWorld` (`src/Arcanum.Godot/Pad`) reads `PadNear`, lets `PadTarget` choose, asks `AreaObjectPress.WouldDo` for the word (`PadTargetWords`) and presses with `PressByKey`. When the answer changed since the word was drawn, the
+  press does nothing and the new word shows. Under a finger on A and under the question the target does not change.
+- **A at the dead in combat mode** goes with Alt, so it searches; nothing else gets Alt. What the click refuses is said in grey ("a companion, no attack", "not your turn"), and A does nothing.
+- **An attack on somebody who is no foe** (he neither fights the hero nor is hostile to him) is asked first, with the focus on the harmless answer; once in a fight for each person. This question is the pad's; the mouse asks nothing.
+- **A covered target** stays for 0.5 s after another body hides it (`PadTargetWeights.CoveredSeconds`); one that is gone, dead, hidden or out of reach is lost at once.
+- **The plate** (`PadPlate`) covers neither the target, the hero, a text over a head nor the places of the pad's HUD (`PadWorldPage.HudPlaces`), and keeps its side while that fits: over the target, over what stands there, under it, right, left.
+- **Cost** in a debug build in the town: 0.04 to 0.1 ms a frame. The word is asked again every 0.1 s and at once when the target, his death, the combat mode or the turn changes, because at a body the question takes 0.4 to 0.6 ms.
+- **NOT READY:** the bags, the slots, the menu of the target and the rest of the world's buttons have no row yet.
+- **Check:** `./arcanum smoke pr --stages pad-target`; `--env ARC_PAD_TARGET_CAPTURE=PREFIX` saves pictures, `ARC_PAD_TARGET_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_TARGET_HD=1` draws its interface in HD.
 
 ## 5. Test protocol (human test)
 

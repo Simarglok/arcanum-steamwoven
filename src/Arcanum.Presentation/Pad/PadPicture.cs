@@ -5,11 +5,12 @@ namespace Arcanum.Presentation.Pad;
 /// <summary>A colour of the pad's interface.</summary>
 public readonly record struct PadColour(byte R, byte G, byte B, byte A = 255);
 
-/// <summary>What a mark is: the whole view in one colour, a filled box, its frame, a frame of dashes, one line of text, the sign of a button.</summary>
-public enum PadMarkKind { Cover, Fill, Frame, Dashes, Text, Sign }
+/// <summary>What a mark is: the whole view in one colour, a filled box, its frame, a frame of dashes, one line of text, the sign of a button, a ring that
+/// lies on the ground and is open at the back, where the thing it goes around stands.</summary>
+public enum PadMarkKind { Cover, Fill, Frame, Dashes, Text, Sign, Ring }
 
 /// <summary>One thing the canvas draws, in units of 1920 × 1080.</summary>
-/// <param name="Size">Of a text and a sign the height of the letters from the top of a tall one to the bottom of a hanging one; of a frame the width of its line.</param>
+/// <param name="Size">Of a text and a sign the height of the letters from the top of a tall one to the bottom of a hanging one; of a frame and a ring the width of its line.</param>
 /// <param name="Radius">How round the corners of a box are.</param>
 public sealed record PadMark(PadMarkKind Kind, PadBox Box, PadColour Colour, double Size = 0, string Text = "", bool Heavy = false, double Radius = 0);
 
@@ -33,7 +34,7 @@ public static class PadPicture
     public static readonly PadColour Page = new(0x26, 0x26, 0x26), Plate = new(0x20, 0x20, 0x20), Border = new(0x6a, 0x6a, 0x6a), Light = new(0xf2, 0xf2, 0xf2), Dark = new(0x11, 0x11, 0x11),
         Dim = new(0xc4, 0xc4, 0xc4), Off = new(0xa6, 0xa6, 0xa6), OffDark = new(0x50, 0x50, 0x50), Shade = new(0, 0, 0, 115);
 
-    private const double FocusGap = 4, FocusLine = 4, Margin = 4, PromptText = 22, SignHeight = 40, PromptGap = 12;
+    private const double FocusGap = 4, FocusLine = 4, Margin = 4, PromptText = 22, SignHeight = 40, PromptGap = 12, RingLine = 5;
     private const string Cut = "…";
 
     /// <summary>Where the 1920 × 1080 of the layers lie in a view: as large as they fit, in its middle. A view of 16:10 has a free strip above and below.</summary>
@@ -83,6 +84,13 @@ public static class PadPicture
     private static void Element(List<PadMark> marks, PadElement element, bool focus, bool top, bool plated, GlyphFamily family, PadMeasure measure)
     {
         var box = element.Box;
+        if (element.Kind == PadElementKind.Ring)
+        {
+            // Dark around light, so it is seen on snow and at night.
+            marks.Add(new(PadMarkKind.Ring, box, Dark, RingLine + 4));
+            marks.Add(new(PadMarkKind.Ring, box, Light, RingLine));
+            return;
+        }
         var on = focus && top;
         // The frame of the focus lies on a dark ground of its own, so it stands out from a light world as well.
         const double outside = FocusGap + FocusLine;
@@ -144,6 +152,13 @@ public static class PadPicture
             marks.Add(new(PadMarkKind.Text, new(x + 4 + width + 8, line.CentreY - PromptText / 2, widths[i] - width - 28, PromptText), Light, PromptText, words[i]));
             x += widths[i] + PromptGap;
         }
+    }
+
+    /// <summary>How wide the plate of a text is that a button's sign stands before; without a button only its text.</summary>
+    public static double PlateWidth(string text, double size, ControllerButtons button, GlyphFamily family, PadMeasure measure)
+    {
+        ArgumentNullException.ThrowIfNull(measure);
+        return Math.Ceiling(2 * Padding + (button == ControllerButtons.None ? 0 : Sign(ControllerGlyphs.Label(family, button), 0, 0, Light, measure).Width + 10) + measure(text, size, false)) + 1;
     }
 
     // One letter stands in a circle, a longer name in a round box as wide as it needs; a drawn sign takes the place of a circle.

@@ -47,14 +47,22 @@ internal sealed partial class PadCanvas : CanvasLayer
     /// <param name="opacity">Less than 1 while a rest darkens the screen.</param>
     public void Show(PadStack layers, GlyphFamily family, PadHoldMode holds, float opacity)
     {
-        var size = GetViewport().GetVisibleRect().Size;
-        var resized = size != _size;
-        if (resized) { (_size, _place) = (size, PadPicture.Place(size.X, size.Y)); _widths.Clear(); }
+        var resized = Fit();
         var marks = PadPicture.Draw(layers, family, holds, Measure);
         if (resized || !marks.SequenceEqual(Marks)) { Marks = marks; _view.QueueRedraw(); }
         _view.Modulate = new(1, 1, 1, opacity);
         Visible = true;
         CoverHint(marks.Any(mark => mark.Kind == PadMarkKind.Cover));
+    }
+
+    // True when the view has another size than before.
+    private bool Fit()
+    {
+        var size = GetViewport().GetVisibleRect().Size;
+        if (size == _size) return false;
+        (_size, _place) = (size, PadPicture.Place(size.X, size.Y));
+        _widths.Clear();
+        return true;
     }
 
     /// <summary>Takes the picture away; the original interface stands there again.</summary>
@@ -99,8 +107,10 @@ internal sealed partial class PadCanvas : CanvasLayer
     // Rounded up, so a text is never smaller than its page asks for.
     private int FontSize(double size) => Math.Max(1, (int)Math.Ceiling(size * _place.Scale / _letters - .01));
 
-    private double Measure(string text, double size, bool heavy)
+    /// <summary>How wide a text is, in units.</summary>
+    public double Measure(string text, double size, bool heavy)
     {
+        if (_place.Scale == 0) Fit(); // a page may ask before anything was shown
         var key = (text, FontSize(size), heavy);
         if (!_widths.TryGetValue(key, out var width))
         {
@@ -137,6 +147,7 @@ internal sealed partial class PadCanvas : CanvasLayer
                 case PadMarkKind.Dashes: Dashes(On(mark.Box), colour, Line(mark.Size)); break;
                 case PadMarkKind.Text: Text(mark.Text, On(mark.Box).Position, mark.Size, mark.Heavy, colour); break;
                 case PadMarkKind.Sign: Sign(mark, colour); break;
+                case PadMarkKind.Ring: Ring(mark, colour); break;
             }
         }
     }
@@ -148,6 +159,21 @@ internal sealed partial class PadCanvas : CanvasLayer
         style.SetBorderWidthAll(width);
         style.SetCornerRadiusAll((int)Math.Round(Length(radius)));
         _view.DrawStyleBox(style, box);
+    }
+
+    // An ellipse without its back part, which would be drawn over the legs of the one who stands in it.
+    private void Ring(PadMark mark, Color colour)
+    {
+        const int parts = 48;
+        const double open = 1.0;
+        var (x, y, a, b) = (_place.X + mark.Box.CentreX * _place.Scale, _place.Y + mark.Box.CentreY * _place.Scale, Length(mark.Box.Width / 2), Length(mark.Box.Height / 2));
+        var points = new Vector2[parts + 1];
+        for (var i = 0; i <= parts; i++)
+        {
+            var angle = -Math.PI / 2 + open + (2 * Math.PI - 2 * open) * i / parts;
+            points[i] = new((float)(x + a * Math.Cos(angle)), (float)(y + b * Math.Sin(angle)));
+        }
+        _view.DrawPolyline(points, colour, Math.Max(1.5f, Length(mark.Size)), true);
     }
 
     private void Dashes(Rect2 box, Color colour, int width)

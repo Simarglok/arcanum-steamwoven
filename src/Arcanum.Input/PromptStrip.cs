@@ -16,6 +16,8 @@ public sealed record PromptEntry(string Id, PromptContext Context, string Text, 
 {
     /// <summary>The seconds after which the held action starts. The rules bound it (docs/ui/console-interface/rules.md, holds).</summary>
     public double HeldAfter { get; init; } = PadActions.HeldAfter;
+    /// <summary>The action starts when the button is let go, also without a held action. With <see cref="PadHoldMode.Toggle"/> it starts at the press.</summary>
+    public bool AtRelease { get; init; }
     public bool HasPadInput => Button != ControllerButtons.None || Trigger != PromptTrigger.None;
     public bool SameInput(PromptEntry other) => Button == other.Button && Trigger == other.Trigger;
 }

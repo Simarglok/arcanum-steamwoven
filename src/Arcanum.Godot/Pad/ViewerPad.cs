@@ -8,7 +8,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPad"/> asks of the client.</summary>
-internal interface IViewerPadPort
+internal interface IViewerPadPort : IViewerPadWorldPort
 {
     ControlSchemeSettings Controls { get; }
     bool AutomatedVisualRun { get; }
@@ -51,11 +51,15 @@ internal sealed class ViewerPad
 {
     private readonly ViewerScene _scene;
     private readonly IViewerPadPort _client;
+    internal readonly ViewerPadWorld _world;
+    private readonly PadWorldPage _worldPage;
 
     public ViewerPad(ViewerScene scene, IViewerPadPort client)
     {
         (_scene, _client) = (scene, client);
-        Layers = new(PadOriginalPage.Pages(() => _client.DialogLetsOut, () => _client.LeaveChoice()));
+        _world = new(scene, client, this);
+        _worldPage = new(_world);
+        Layers = new(PadOriginalPage.Pages(() => _client.DialogLetsOut, () => _client.LeaveChoice(), _worldPage));
     }
 
     /// <summary>The layers of the pad's interface.</summary>
@@ -107,8 +111,10 @@ internal sealed class ViewerPad
     /// <summary>The pad plays by the layers: "A Direct" is chosen and a pad is in hand.</summary>
     public bool Plays => Controllers is { Device: ActiveDevice.Pad, Settings.Pad: PadScheme.Direct };
 
-    /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes. Null when nothing is left.</summary>
+    /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes, in the world all but the layer's own buttons.
+    /// Null when nothing is left.</summary>
     public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || !Plays ? intent
+        : Layers.Top == _worldPage ? intent with { Confirm = false, Cancel = false }
         : !Layers.LeavesInputToOriginal ? null : Layers.TakesBack ? intent with { Cancel = false } : intent;
 
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>
@@ -214,19 +220,41 @@ internal sealed class ViewerPad
         Layers.Follow(Screen);
     }
 
+    /// <summary>The world has moved in this frame: the target in it is read, and its name stands where the target is drawn now.</summary>
+    internal void FollowWorld(double seconds)
+    {
+        var world = Plays && Layers.Layers[0] == _worldPage;
+        _world.Update(world, Layers.Top == _worldPage, (_now.Buttons & ControllerButtons.A) != 0, ControllerNow, seconds);
+        if (Layers.Top == _worldPage.Question && !_worldPage.Question.Asked) _world.Ask(false);
+        if (world) ShowCanvas();
+    }
+
+    /// <summary>The map on screen goes away.</summary>
+    internal void LeaveMap() { _world.Ask(false); _world.Clear(); }
+
+    /// <summary>The question before an attack on somebody who is no foe comes or goes. The harmless answer has the focus.</summary>
+    internal void AskAttack(bool open)
+    {
+        if (!open) { Layers.Close(_worldPage.Question.Layer.Id); return; }
+        Layers.Open(_worldPage.Question);
+        Layers.SetFocus(PadQuestionPage.Second);
+    }
+
     /// <summary>What the pad's layers are drawn on; null until the first one is.</summary>
     internal PadCanvas? Canvas { get; private set; }
+
+    internal PadCanvas EnsureCanvas()
+    {
+        if (Canvas is null) _client.AddLayer(Canvas = new());
+        return Canvas;
+    }
 
     // The picture follows the device in hand: with the pad the layers stand there, with the mouse, a key or a finger the original interface, and so it does on a
     // screen without a layer of its own. Nothing opens or closes by it. True while the layers are drawn, with their prompts.
     private bool ShowCanvas()
     {
         var (shown, shows) = (HidesPointer, Plays && !Layers.LeavesInputToOriginal);
-        if (shows)
-        {
-            if (Canvas is null) _client.AddLayer(Canvas = new());
-            Canvas.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, 1 - _client.RestCover);
-        }
+        if (shows) EnsureCanvas().Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, 1 - _client.RestCover);
         else Canvas?.Clear();
         if (shown != shows) _client.SyncPointer();
         return shows;
