@@ -68,6 +68,7 @@ X, Y, RB and RT are slots 1 to 4. LT brings slots 5 to 10 to X, Y, RB, RT, A and
 
 - **Good at:** the shortest way to every ability, one or two presses; the eyes stay on the fight; the world is nearly free of boxes. The pages are tables without levels: all 80 spells on one page, stats, skills and crafts on another.
   The bag is shown twice, as a list that is walked and as the grid that shows where the item lies, so no small item is lost between two large ones.
+  Since [#6576](https://github.com/Simarglok/arcanum-steamwoven/issues/6576) the prototype walks the grid as well.
 - **Costs to build:** the display of the buttons with its layer, names written at the objects without covering each other, the table pages. No wheel and no panel; fewer parts than the other two.
 - **Keeps of the original:** dialogue as it is, the line over the speaker and the answers in a band; the text under the mouse, which comes by itself for the target in focus; the weapon made ready first and then used.
 - **Weak:** it has to be learned. In calm play nothing shows which slot lies where until LT is touched, and under LT even A and B mean slots. The menu of the target takes two presses (D-pad up, X), and in a turn LT before them. The companions' health is not always in
@@ -129,6 +130,8 @@ Six changes mend its weak sides. They are part of the decision, but **the layout
 5. A second tap on LT closes the layer that a tap has opened. B is a slot while the layer is open, so the display says how to close it.
 6. The list of nearby things of concept 1 stands beside the names when more than six are in reach or their names would cover each other.
 
+After the owner had played the prototype (2026-12-28) a seventh came: the focus walks the things in the bag's grid too, not the list alone ([how](prototype.md#the-bag-list-and-grid)). The layouts do not show it either.
+
 The world covered by concept 3 grows with the first two changes; the numbers above are those of the layouts as drawn.
 
 ## Measured
@@ -151,7 +154,7 @@ Not met or not shown:
 
 - The [88 px wanted](rules.md#touch) for answers, tabs and the buttons of a box are not reached: most answers are 56 to 60 px high, tabs 50 to 56, the buttons of a box 60. The 48 px that hold for everything are.
 - Lines stand 1.1 to 1.4 of the letter size apart, not 1.5. Text at 125 and 150 % was not drawn.
-- A real pad and the handheld itself were not tried here. Keys, touch and a simulated pad were, in Chrome.
+- A real pad and the handheld itself were not tried with these layouts, only keys, touch and a simulated pad in Chrome. The [prototype](prototype.md) was played on the handheld.
 
 ## What the prototype has to settle
 
