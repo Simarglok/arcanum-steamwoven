@@ -6,8 +6,8 @@ gates of task S13 (haggle) of the skills plan. A dialog reply `b:` ends the talk
 with the speaker as merchant; the hero sells its items and buys the merchant's for the original's prices, and a generous trade moves a
 loving merchant's reaction. Rules: `TradeRules` in [`Arcanum.Simulation.Items`](../../src/Arcanum.Simulation/Items/TradeRules.cs); buy
 lists: `InventorySourceBuyRules` in [`Arcanum.Data.Characters`](../../src/Arcanum.Data/Characters/InventorySourceBuyRules.cs) and the
-merchant's price multiplier (NPC field 0x125, `CombatNpcFields.RetailPriceMultiplier`); session: `BarterBuy`, `BarterSell` and
-`QueryHeroHaggle` in [`GameSessionBarter.cs`](../../src/Arcanum.Session/Items/GameSessionBarter.cs); dialog: the `b:` reply through
+merchant's price multiplier (NPC field 0x125, `CombatNpcFields.RetailPriceMultiplier`); session: `BarterBuy` and `BarterSell` in
+[`BarterTrades.cs`](../../src/Arcanum.Session/Items/BarterTrades.cs), `QueryHeroHaggle` in [`GameSessionBarter.cs`](../../src/Arcanum.Session/Items/GameSessionBarter.cs); dialog: the `b:` reply through
 `IDialogBarterPort` ([dialog runtime](../scripting/dialog-conversation-runtime.md)); viewer: [barter window](../rendering/terrain-viewer.md#barter-window-arc-ui-050).
 ARC-WORLD-090 (merchant stock, first slice) adds the merchant's **substitute container** (NPC field 0x126): the window shows and fills the
 container, its coins move onto the merchant at the open, the dealer test tries the container's buy list second, and the open identifies the
@@ -410,6 +410,9 @@ unit price × count (the exe skips the move block under flag 0x10, ARC-UI-2215: 
 check's own draw replaces it for the next bet, and the roll is part of the snapshot (schema 101). A refused move or payment (no room for the won item, a script, too few coins for
 the units staked, won or lost), like Cancel and 0, leaves the roll, the generator and the fate as they were in Steamwoven; under the Original rules the bet is thrown at the release and they are used up
 (`ItemRuleProfile.UnsettledBetUsesRoll`, [R6496-1](../research/ledger/ARC-SCRIPT-6496.md)).
+
+The merchant's own coins have the price 0, so under the Original rules they pass the gate and are staked by count: a win takes them, a loss costs nothing. In Steamwoven the merchant refuses them with its line for a thing it
+does not sell (`GambleRefusal.Coins`, `ItemRuleProfile.MerchantCoinsAreAFreeBet`, [R6545-1](../research/ledger/ARC-UI-6545.md)).
 
 ### Gambling in the opening shop (ARC-UI-1806)
 

@@ -38,6 +38,36 @@ public partial class ViewerToolsApp
         Require(learned.Disposition == GameSessionDisposition.Changed, "the character learns Gambling: " + learned.Failure);
         _barter = new AreaBarter(owner, shop.Inventory, _barterData!.Value.Data!, shown.Merchant, () => 50, _ => true, (item, _) => shop.Inventory.Name(item, _hoverNames?.Catalog),
             merchantGambling: () => new(Skill.Gambling, 3, 3, 0, SkillTraining.None));
+        // The merchant's own coins, those she paid it (ledger R6545-1): refused in Steamwoven, staked by count in Original. The installed merchant shows its container, so here it shows its own list.
+        async Task CoinsAsync()
+        {
+            _barter = new AreaBarter(owner, shop.Inventory, _barterData!.Value.Data!, shown.Merchant with { Container = null }, () => 50, _ => true, (item, _) => shop.Inventory.Name(item, _hoverNames?.Catalog),
+                merchantGambling: () => new(Skill.Gambling, 3, 3, 0, SkillTraining.None)) { Lines = shown.Lines };
+            SyncAreaBarter(force: true);
+            await Frames(2);
+            var box = new Vector2(AreaBarterArtLayout.GambleBox.X + 4, AreaBarterArtLayout.GambleBox.Y + 4);
+            foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+            {
+                _areaSession!.SelectRules(rules.With(mode)); owner.SelectRules(mode);
+                var pile = panel.ArtView!.LootGrid.FirstOrDefault(item => item.Kind.Type == SessionItemType.Gold);
+                Require(pile is not null && AreaBarterArtLayout.ItemRect(pile, area.LootScroll) is not null, $"[{mode}] the merchant's own coins are shown");
+                var rect = AreaBarterArtLayout.ItemRect(pile!, area.LootScroll)!.Value;
+                var (hers, its) = (owner.QueryGold(), owner.QueryNpcGold(shown.Merchant.Entity) ?? 0);
+                area.PressAt(new(rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f));
+                Require(area.Held is { Partner: true }, $"[{mode}] the coins are on the cursor");
+                area.TrackGambleAt(box);
+                Require(area.GambleArtNow == (mode == RuleMode.Original ? AreaBarterArtLayout.GambleOnArt : AreaBarterArtLayout.GambleRefusedArt), $"[{mode}] the bet box: {area.BarterFrame!.Quote}");
+                await Capture($"coins-{mode}".ToLowerInvariant());
+                area.ReleaseAt(box);
+                // frames: a release reaches the app by a deferred call, within a few frames
+                for (var frame = 0; frame < 8 && !panel.Asking; frame++) await Frames(1);
+                Require(panel.Asking == (mode == RuleMode.Original && its > 1), $"[{mode}] a pile of {its} asks how many: {panel.Asking}");
+                if (panel.Asking) { panel.PressQuantity(QuantityAction.Up); panel.AcceptQuantity(); await Frames(2); }
+                var moved = owner.QueryGold() - hers;
+                Require(moved == its - (owner.QueryNpcGold(shown.Merchant.Entity) ?? 0) && (moved == 0 || mode == RuleMode.Original && moved == 1), $"[{mode}] {moved} coins moved");
+                GD.Print($"ARC-UI-6545 native-smoke shop bet coins mode={mode} pile={its} moved={moved} said={_barterText.Quote}");
+            }
+        }
         try
         {
             var view = _barter.View();
@@ -79,6 +109,7 @@ public partial class ViewerToolsApp
             Require(!panel.Asking && (Left() == pair.Line.Count - 1 && owner.QueryGold() == coins || Left() == pair.Line.Count && owner.QueryGold() == coins - pair.Line.Quote.Price),
                 $"one unit is staked: {Left()} of {pair.Line.Count} left, {coins} to {owner.QueryGold()}: {_barterText.Message}");
             await Capture("bet-one-after");
+            await CoinsAsync();
             GD.Print($"ARC-UI-6516 native-smoke shop bet question PASS stack={pair.Line.Text} price={pair.Line.Quote.Price} said={_barterText.Quote}");
         }
         finally
