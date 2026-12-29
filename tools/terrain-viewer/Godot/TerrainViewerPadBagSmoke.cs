@@ -99,7 +99,7 @@ public partial class ViewerToolsApp
         var answer = layers.Notice!();
         await Go("bag " + things["weapon"]); await Go(said!.Value.Id);
         require(answer is { Length: > 0 } && answer != said.Value.Words && layers.Notice!() == answer, $"{look}: the answer to an act stays: '{answer}' '{layers.Notice!()}'");
-        // The clock of this smoke runs with the presses; the right stick does nothing here.
+        // frames: the clock of this smoke steps with each press, so the presses count its seconds; the right stick does nothing here
         for (var i = 0; i < 20 && layers.Notice!() == answer; i++) await press(JoyButton.RightStick);
         await frames(2);
         require(layers.Focus == said.Value.Id && layers.Notice!() == said.Value.Words, $"{look}: then the thing has its words: {layers.Focus} '{layers.Notice!()}'");
