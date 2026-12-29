@@ -57,6 +57,7 @@ body { font-family: Arial, "Liberation Sans", Helvetica, sans-serif; color: #f2f
 .t34 { font-size: 38px; line-height: 1.15; font-weight: 700; }
 .d { color: #c4c4c4; }
 .off { color: #a6a6a6; }
+.dim { background: #1f1f1f; border: 2px solid #3a3a3a; }
 .n { white-space: nowrap; }
 .bo { font-weight: 700; }
 .g { display: inline-flex; align-items: center; justify-content: center; height: 40px; min-width: 40px; border: 3px solid currentColor; border-radius: 20px; font-size: 24.2px; font-weight: 700; line-height: 1; flex: none; }
@@ -266,7 +267,7 @@ const QUESTIONS = [
   ['Path and points', 'In your turn: do you know what a step costs before you take it, and what is left after it?', 'fight'],
   ['The end of the turn', 'LB asks while points are left. The question opens on "Go on", a second LB ends the turn. Did a turn ever end that you did not want to end?', 'fight'],
   ['Trade', 'Two lists, one for each side, and your bag between them. Is it clear what a thing costs, and why he refuses?', 'trade'],
-  ['The bag', 'The list is walked, the shaped bag shows the place. Do you miss walking in the bag itself?', 'bag'],
+  ['The bag', 'Right from the list leads into the bag itself, and the right stick pressed takes a thing up. Does a step go where you expect? Which of the two do you use?', 'bag'],
   ['Answers in a talk', 'A new line takes no press for a quarter of a second. Too short, too long? The option "Answers wait" changes it.', 'talk'],
   ['Leaving a talk', 'As in the game, only an answer ends a talk: B goes to the last one, A gives it. Is that clear, or do you want B to do more?', 'talk'],
   ['A buys at once', 'A buys or sells one thing without a question, only a pile asks how many. Is that too quick? A sale cannot be taken back.', 'trade'],
@@ -541,7 +542,7 @@ const wide = (s, px = 26.4, bold = true) => {
 };
 
 // ---- elements that take the focus ----
-// o: u d l r = key of the neighbour where the place on the screen is not enough, st = style.
+// o: u d l r = key of the neighbour where the place on the screen is not enough, st = style, at = more attributes.
 function F(key, x, y, w, h, c, inner = '', o = {}) {
   const l = Draw.layer,
     on = l.focus === key;
@@ -550,18 +551,19 @@ function F(key, x, y, w, h, c, inner = '', o = {}) {
     .filter(k => o[k])
     .map(k => `data-${k}="${o[k]}"`)
     .join(' ');
-  return bx(x, y, w, h, `${c} ${on ? (Draw.top ? 'fo' : 'was') : ''}`, inner, o.st ?? '', `data-f="${key}" ${near}`);
+  return bx(x, y, w, h, `${c} ${on ? (Draw.top ? 'fo' : 'was') : ''}`, inner, o.st ?? '', `data-f="${key}" ${near} ${o.at ?? ''}`);
 }
 // A list that scrolls with its focus and goes round at its ends. rows: [{ key, html, c }]. Rows out of sight are known to the focus, too.
-function list(name, rows, { x, y, w, h = 54, gap = 8, show = 12, c = 'pl' }) {
+// chosen: the row that stays marked and in sight while the focus is beside the list.
+function list(name, rows, { x, y, w, h = 54, gap = 8, show = 12, c = 'pl', chosen }) {
   const l = Draw.layer,
     keys = rows.map(r => r.key),
-    at = keys.indexOf(l.focus),
+    at = keys.indexOf(chosen ?? l.focus),
     last = Math.max(0, rows.length - show);
   let top = clamp(l.tops[name] ?? 0, 0, last);
   if (at >= 0) {
     top = clamp(top, Math.max(0, at - show + 1), Math.min(at, last));
-    l.marks[name] = l.focus;
+    l.marks[name] = keys[at];
   }
   l.tops[name] = top;
   for (const k of keys) if (!l.all.includes(k)) l.all.push(k);
@@ -569,7 +571,7 @@ function list(name, rows, { x, y, w, h = 54, gap = 8, show = 12, c = 'pl' }) {
     pitch = h + gap;
   let s = each(rows.slice(top, top + show), (r, i) => {
     const a = top + i;
-    return F(r.key, x, y + i * pitch, w, h, `r sp pad ${r.c ?? c} ${at < 0 && l.marks[name] === r.key ? 'was' : ''}`, r.html, {
+    return F(r.key, x, y + i * pitch, w, h, `r sp pad ${r.c ?? c} ${l.focus !== r.key && l.marks[name] === r.key ? 'was' : ''}`, r.html, {
       u: keys[(a + n - 1) % n],
       d: keys[(a + 1) % n],
       l: r.l,
@@ -601,7 +603,8 @@ const spot = (k, a, b, x, y, c = 'pl') =>
   );
 
 // ---- items ----
-function bagGrid(x, y, c, { focus, lift, names = true, tap = false, land } = {}) {
+// lit: the things that take the focus here, each with the key g:id; the others are dim. Without it the grid is a picture.
+function bagGrid(x, y, c, { focus, lift, names = true, lit, land } = {}) {
   let s = bx(
     x,
     y,
@@ -615,16 +618,13 @@ function bagGrid(x, y, c, { focus, lift, names = true, tap = false, land } = {})
     if (b === lift) continue;
     const it = ITEMS[b.k],
       label = !names ? '' : it.w >= 2 ? it.name : b.n > 1 ? b.n : '';
-    s += bx(
-      x + b.i * c + 2,
-      y + b.j * c + 2,
-      it.w * c - 4,
-      it.h * c - 4,
-      'x r ce',
-      label === '' ? '' : `<span class="t22 nm">${label}</span>`,
-      b.id === focus ? 'border:6px solid #f2f2f2' : '',
-      tap ? `data-tap="cell:${b.id}"` : '',
-    );
+    const place = [x + b.i * c + 2, y + b.j * c + 2, it.w * c - 4, it.h * c - 4],
+      on = lit?.includes(b),
+      dim = lit && !on,
+      inner = label === '' ? '' : `<span class="t22 nm ${dim ? 'off' : ''}">${label}</span>`,
+      st = b.id === focus ? 'border:6px solid #f2f2f2' : '',
+      at = lit ? `data-tap="cell:${b.id}"` : '';
+    s += on ? F('g:' + b.id, ...place, 'x r ce', inner, { st, at }) : bx(...place, dim ? 'dim r ce' : 'x r ce', inner, st, at);
   }
   if (land) s += bx(x + land[0] * c + 1, y + land[1] * c + 1, land[2] * c - 2, land[3] * c - 2, '', '', 'border:5px dashed #f2f2f2');
   return s;
@@ -860,7 +860,7 @@ addEventListener('pointerdown', e => {
 // ==== 5 Focus and layers ========================================================================================================================
 // The screens lie over each other as layers. Only the top one takes presses and shows a focus. A layer is an entry of LAYERS:
 //   full    covers the world       draw(l)  returns its HTML            first(l)  the key that has the focus at the start
-//   on      presses by button      off      releases                    nav(dir, l) own movement, true when done
+//   on      presses by button      off      releases                    nav(dir, l, again) own movement, true when done; again: held
 //   stick   takes the left stick   tick     every frame                 leave(l)  true when it asks something first
 // A focus is never lost: when its element is gone, the next of the same list takes it.
 
@@ -922,7 +922,7 @@ function dispatch(b, again) {
   const h = d.on?.[b];
   if (h) h(l, again);
   else if (b in DIRS) {
-    if (!d.nav?.(DIRS[b], l)) moveFocus(l, DIRS[b]);
+    if (!d.nav?.(DIRS[b], l, again)) moveFocus(l, DIRS[b]);
   } else if (again) return;
   else if (b === 'B') {
     if (!d.leave?.(l, () => close(l))) close(l);
@@ -931,7 +931,7 @@ function dispatch(b, again) {
 }
 
 // The next element in a direction: a neighbour named by the element, else the nearest one whose place lies there.
-function moveFocus(l, dir) {
+function moveFocus(l, dir, among = () => true) {
   const root = $('#hud').lastElementChild,
     from = root?.querySelector(`[data-f="${l.focus}"]`);
   if (!from) return;
@@ -947,7 +947,7 @@ function moveFocus(l, dir) {
   let best = null,
     low = Infinity;
   for (const e of root.querySelectorAll('[data-f]')) {
-    if (e === from) continue;
+    if (e === from || !among(e.dataset.f)) continue;
     const b = box(e),
       mid = v => (v[o] + v[o + 2]) / 2;
     if ((mid(b) - mid(a)) * s <= 4) continue;
@@ -3274,24 +3274,145 @@ const partOf = l => (MEMORY[l.name + ':part'] ??= { at: 0, focus: {} }).at;
 const panel = (x, y, w, h) => bx(x, y, w, h, 'pl');
 const facts = (x, y, w, rows, h = 48) => each(rows, ([a, b], i) => bx(x, y + i * h, w, h, 'r sp', t(24, a, 'd n') + t(24, b, 'bo n'), 'border-top:2px solid #4a4a4a'));
 
-// ---- inventory: the list is walked, the shaped bag shows the place ----
+// ---- inventory: the list or the body at the left, the shaped bag beside it; the focus walks both ----
 const CELL = 62,
   GRID = [600, 198];
-const bagRows = l => S.bag.filter(b => FILTERS[partOf(l) - 1][1](ITEMS[b.k].kind));
-const inFocus = l => S.bag.find(b => 'b:' + b.id === l.focus);
+// The way from thing to thing in the grid. A step goes to the nearest thing that lies wholly on the pressed side: what lies aside counts as three cells further for each cell aside.
+// things: { id, i, j, w, h }. Returns { id: { l, r, u, d } }, the id each step leads to, or undefined where nothing lies on that side.
+function gridWalk(things) {
+  const n = things.length,
+    cost = (a, b, dir) => {
+      const side = dir === 'l' || dir === 'r',
+        [p, len, q, wide_] = side ? ['i', 'w', 'j', 'h'] : ['j', 'h', 'i', 'w'],
+        ahead = dir === 'r' || dir === 'd' ? b[p] - a[p] - a[len] : a[p] - b[p] - b[len],
+        aside = Math.max(b[q] - a[q] - a[wide_], a[q] - b[q] - b[wide_]) + 1;
+      return ahead < 0 ? Infinity : ahead + Math.max(0, aside) * 3 + Math.abs(b[q] + b[wide_] / 2 - a[q] - a[wide_] / 2) * 0.35;
+    };
+  const go = things.map(a => {
+    const to = {};
+    for (const dir of 'lrud') {
+      let low = Infinity;
+      things.forEach((b, k) => {
+        const c = b === a ? Infinity : cost(a, b, dir);
+        if (c < low) [low, to[dir]] = [c, k];
+      });
+    }
+    return to;
+  });
+  // What can be reached from the first thing, or (back) from where the first thing can be reached.
+  const met = back => {
+    const into = things.map(() => []);
+    go.forEach((to, a) => Object.values(to).forEach(b => (back ? into[b].push(a) : into[a].push(b))));
+    const seen = new Set([0]);
+    for (const a of seen) for (const b of into[a]) seen.add(b);
+    return seen;
+  };
+  // Rarely a thing is the nearest of none, or no step leads out of a corner. Then the step that costs least more is turned there, if nothing else is lost by it.
+  for (const back of n ? [false, true] : [])
+    for (let seen = met(back); seen.size < n; seen = met(back)) {
+      const turns = [];
+      for (let a = 0; a < n; a++)
+        for (let b = 0; b < n; b++)
+          if (seen.has(a) !== back && seen.has(b) === back)
+            for (const dir of 'lrud') {
+              const c = cost(things[a], things[b], dir);
+              if (c < Infinity) turns.push([c - cost(things[a], things[go[a][dir]], dir), a, dir, b]);
+            }
+      const other = met(!back).size;
+      const turn = turns
+        .sort((x, y) => x[0] - y[0])
+        .find(([, a, dir, b]) => {
+          const was = go[a][dir];
+          go[a][dir] = b;
+          if (met(back).size > seen.size && met(!back).size >= other) return true;
+          go[a][dir] = was;
+        });
+      if (!turn) break;
+    }
+  return Object.fromEntries(things.map((a, k) => [a.id, Object.fromEntries(Object.entries(go[k]).map(([dir, b]) => [dir, things[b].id]))]));
+}
+const bagPart = () => (MEMORY['Inventory:part'] ??= { at: 1, focus: {} });
+const bagRows = l => S.bag.filter(b => !partOf(l) || FILTERS[partOf(l) - 1][1](ITEMS[b.k].kind));
+// The thing in focus: b:id is its row in the list, g:id its place in the grid. w:place is a place on the body.
+const inFocus = l => S.bag.find(b => ['b:' + b.id, 'g:' + b.id].includes(l.focus));
+const boxOf = b => ({ id: b.id, i: b.i, j: b.j, w: ITEMS[b.k].w, h: ITEMS[b.k].h });
+// Where the focus goes in the grid: to the thing chosen last, or to the one nearest to where that lay.
+function inGrid(things, { last }) {
+  const same = things.find(b => b.id === last.id),
+    away = b => {
+      const q = boxOf(b),
+        [x, y] = [last.i + last.w / 2, last.j + last.h / 2];
+      return Math.hypot(Math.max(q.i - x, 0, x - q.i - q.w), Math.max(q.j - y, 0, y - q.j - q.h));
+    };
+  return same ?? things.reduce((a, b) => (a && away(a) <= away(b) ? a : b), null);
+}
+let Walk = {};
+function walkOf(things) {
+  const boxes = things.map(boxOf),
+    key = JSON.stringify(boxes);
+  if (Walk.key !== key) Walk = { key, to: gridWalk(boxes) };
+  return Walk.to;
+}
+// Before the page is drawn: which of the two places has the focus, and which thing is the chosen one. A thing that has gone hands the focus on where it lay.
+function settle(l) {
+  const m = bagPart(),
+    things = bagRows(l),
+    b = things.includes(inFocus(l)) ? inFocus(l) : null;
+  m.last ??= { i: 0, j: 0, w: 1, h: 1 };
+  if (b && (partOf(l) || l.focus[0] === 'g')) {
+    m.grid = l.focus[0] === 'g';
+    m.last = boxOf(b);
+  } else if (!partOf(l) && l.focus?.[0] === 'w') {
+    m.grid = false;
+    m.body = l.focus;
+  } else if (m.grid) {
+    const next = inGrid(things, m);
+    // Nothing here: render() gives the focus to the empty row or the body, and the next part with things leads into the grid again.
+    if (next) {
+      l.focus = 'g:' + next.id;
+      m.last = boxOf(next);
+    }
+  }
+}
+// The next filter. The focus stays in the grid when it is there, else each filter keeps its own row.
+function turnBag(l, d) {
+  const m = bagPart(),
+    was = l.focus;
+  turnPart(l, d, FILTERS.length + 1);
+  if (m.grid) l.focus = was;
+  else if (!m.at) l.focus = m.body;
+  else l.focus = l.focus?.replace('g:', 'b:');
+}
+// Taken up: every thing is shown while it is moved, and afterwards the page is as it was.
+function takeUp(l, b) {
+  const m = bagPart();
+  l.data.back = [m.at, l.focus];
+  m.at = 1;
+  l.data.lift = b;
+  l.data.at = [b.i, b.j];
+  l.focus = 'lift';
+  still();
+}
+function layDown(l) {
+  l.data.lift = null;
+  [bagPart().at, l.focus] = l.data.back;
+}
 const itemHead = (k, x, y, w) =>
   bx(x, y, w, 46, 'r', t(34, cut(ITEMS[k].name))) + bx(x, y + 48, w, 34, 'r', t(24, kindLine(k), 'd n')) + bx(x, y + 92, w, 116, '', t(26, ITEMS[k].text));
 const mainOf = k => (ITEMS[k].slot ? 'Wear' : ITEMS[k].use ? 'Use' : ITEMS[k].read ? 'Read' : '');
 page('Inventory', {
   first: l => (partOf(l) ? null : 'w:Weapon'),
   draw(l) {
-    MEMORY['Inventory:part'] ??= { at: 1, focus: {} };
+    bagPart();
     const at = partOf(l),
       lift = l.data.lift,
+      things = bagRows(l);
+    if (!lift) settle(l);
+    const grid = l.focus?.[0] === 'g',
       names = ['Worn ' + Object.values(S.worn).filter(Boolean).length, ...FILTERS.map(([n, f]) => `${n} ${S.bag.filter(b => f(ITEMS[b.k].kind)).length}`)];
     const b = lift ?? inFocus(l),
-      place = !at && l.focus?.slice(2),
-      k = at || lift ? b?.k : S.worn[place],
+      place = !at && !b && l.focus?.slice(2),
+      k = b ? b.k : S.worn[place],
       [gx, gy] = GRID;
     let s = strip(96, 130, 1124, 'LT', names, 'RT', at);
     if (!at)
@@ -3308,23 +3429,22 @@ page('Inventory', {
         ),
       );
     else if (!lift) {
-      const rows = bagRows(l);
-      s += rows.length
+      s += things.length
         ? list(
             'bag' + at,
-            rows.map(q => ({ key: 'b:' + q.id, html: row(ITEMS[q.k].name + (q.n > 1 ? `, ${q.n}` : ''), ITEMS[q.k].weight * q.n) })),
-            { x: 96, y: 198, w: 458 },
+            things.map(q => ({ key: 'b:' + q.id, html: row(ITEMS[q.k].name + (q.n > 1 ? `, ${q.n}` : ''), ITEMS[q.k].weight * q.n) })),
+            { x: 96, y: 198, w: 458, chosen: grid && b ? 'b:' + b.id : undefined },
           )
         : nothing(96, 198, 458, 'Nothing of this kind');
     } else
       s +=
         panel(96, 198, 458, 240) +
         bx(116, 214, 418, 200, '', t(26, 'Move it with the D-pad or the stick, one cell at a time. A puts it down, B lays it back where it was.'));
-    s += bagGrid(gx, gy, CELL, { focus: at ? b?.id : null, lift, tap: !lift }) + (lift ? lifted(l, gx, gy) : '') + panel(1252, 130, 572, 812);
+    s += bagGrid(gx, gy, CELL, { focus: b?.id, lift, lit: lift ? undefined : things }) + (lift ? lifted(l, gx, gy) : '') + panel(1252, 130, 572, 812);
     if (k)
       s +=
         itemHead(k, 1276, 146, 524) +
-        (at || lift
+        (b
           ? ITEMS[k].slot
             ? compare(k, 1276, 370, 524)
             : ''
@@ -3338,13 +3458,13 @@ page('Inventory', {
             ));
     else
       s +=
-        bx(1276, 146, 524, 46, 'r', t(34, at ? 'Nothing here' : place)) + bx(1276, 200, 524, 80, '', t(26, at ? '' : 'You wear nothing there. A shows what would fit.'));
+        bx(1276, 146, 524, 46, 'r', t(34, place || 'Nothing here')) + bx(1276, 200, 524, 80, '', t(26, place ? 'You wear nothing there. A shows what would fit.' : ''));
     if (lift) {
       const why = blockers(l);
       s += bx(1276, 690, 524, 80, 'r', t(26, why.length ? `✕ In the way: ${ITEMS[why[0].k].name}` : '✓ It fits here', 'bo'));
     }
     s += load(1276, 806, 524);
-    const can = !at ? (k ? 'Take off' : 'Show what fits') : k && mainOf(k);
+    const can = place ? (k ? 'Take off' : 'Show what fits') : k && mainOf(k);
     return frame(
       'Inventory',
       s,
@@ -3354,12 +3474,27 @@ page('Inventory', {
             ['A', 'Put down'],
             ['B', 'Lay back'],
           ]
-        : [can && ['A', can], (k || at) && ['X', 'More'], k && at && (ITEMS[k].use || ITEMS[k].slot) && ['Y', 'To button'], ['B', 'Back']],
+        : [b && ['R3', 'Take up'], can && ['A', can], (k || at) && ['X', 'More'], b && (ITEMS[k].use || ITEMS[k].slot) && ['Y', 'To button'], ['B', 'Back']],
     );
   },
-  nav(dir, l) {
-    const L = l.data.lift;
-    if (!L) return false;
+  // From the list or the body right leads into the grid, left at the grid's edge leads back. A direction that is held stops there.
+  nav(dir, l, again) {
+    const L = l.data.lift,
+      m = bagPart();
+    if (!L && l.focus[0] === 'g') {
+      const b = inFocus(l),
+        to = walkOf(bagRows(l))[b.id][dir];
+      if (to !== undefined) l.focus = 'g:' + to;
+      else if (dir === 'l' && !again) l.focus = m.at ? 'b:' + b.id : (m.body ?? 'w:Weapon');
+      return true;
+    }
+    if (!L) {
+      const was = l.focus;
+      moveFocus(l, dir, k => k[0] !== 'g');
+      const b = dir === 'r' && !again && l.focus === was && inGrid(bagRows(l), m);
+      if (b) l.focus = 'g:' + b.id;
+      return true;
+    }
     const it = ITEMS[L.k],
       d = { l: [-1, 0], r: [1, 0], u: [0, -1], d: [0, 1] }[dir];
     l.data.at = [clamp(l.data.at[0] + d[0], 0, COLS - it.w), clamp(l.data.at[1] + d[1], 0, ROWS - it.h)];
@@ -3367,32 +3502,29 @@ page('Inventory', {
   },
   leave(l) {
     if (!l.data.lift) return false;
-    const id = l.data.lift.id;
-    l.data.lift = null;
-    l.focus = 'b:' + id;
+    layDown(l);
     return true;
   },
   tap(l, kind, id) {
     if (kind !== 'cell') return;
-    MEMORY['Inventory:part'].at = 1;
-    l.focus = 'b:' + id;
+    if (!bagRows(l).some(b => b.id === id)) bagPart().at = 1;
+    l.focus = 'g:' + id;
   },
   on: {
-    LT: l => l.data.lift || turnPart(l, -1, FILTERS.length + 1),
-    RT: l => l.data.lift || turnPart(l, 1, FILTERS.length + 1),
+    LT: l => l.data.lift || turnBag(l, -1),
+    RT: l => l.data.lift || turnBag(l, 1),
     A(l) {
       if (l.data.lift) {
         if (blockers(l).length) return say('It does not fit here');
         [l.data.lift.i, l.data.lift.j] = l.data.at;
-        l.focus = 'b:' + l.data.lift.id;
-        l.data.lift = null;
+        layDown(l);
         S.before = null;
         return;
       }
-      if (!partOf(l)) {
+      if (l.focus[0] === 'w') {
         const p = l.focus.slice(2);
         if (S.worn[p]) return takeOff(p);
-        turnPart(l, p === 'Weapon' ? 2 : 3, FILTERS.length + 1);
+        turnBag(l, p === 'Weapon' ? 2 : 3);
         return;
       }
       const b = inFocus(l);
@@ -3401,13 +3533,17 @@ page('Inventory', {
     X(l) {
       if (l.data.lift) return;
       const b = inFocus(l);
-      if (partOf(l)) return itemMenu(l, b);
+      if (l.focus[0] !== 'w') return itemMenu(l, b);
       const p = l.focus.slice(2);
       if (S.worn[p]) open('list', { title: ITEMS[S.worn[p]].name, items: [{ name: 'Take off', run: () => takeOff(p) }, ...sortEntries()] });
     },
     Y(l) {
       const b = inFocus(l);
-      if (b && !l.data.lift && partOf(l) && (ITEMS[b.k].use || ITEMS[b.k].slot)) assign(ITEMS[b.k].use ?? 'item:' + b.k);
+      if (b && !l.data.lift && (ITEMS[b.k].use || ITEMS[b.k].slot)) assign(ITEMS[b.k].use ?? 'item:' + b.k);
+    },
+    R3(l, again) {
+      const b = inFocus(l);
+      if (b && !l.data.lift && !again) takeUp(l, b);
     },
   },
 });
@@ -3480,13 +3616,7 @@ function itemMenu(l, b) {
       {
         name: 'Move in the bag',
         note: 'by hand, cell by cell',
-        run: () => {
-          MEMORY['Inventory:part'].at = 1;
-          l.data.lift = b;
-          l.data.at = [b.i, b.j];
-          l.focus = 'lift';
-          still();
-        },
+        run: () => takeUp(l, b),
       },
       {
         name: 'Split the pile',
@@ -4929,7 +5059,7 @@ LAYERS.look = {
 // prettier-ignore
 const LEFTHAND = [['LT', 'Six more slots, last used', 'Six more slots, last used', 'Part before, other side'], ['LB', 'Weapon ready or away', 'End the turn, asks', 'Page before'], ['LS', 'Walk, a full push runs', 'Move the marker', 'Move the focus'], ['L3', 'Sneak, or run and walk', 'Marker back to you', '–'], ['Du', 'Names of what is near', 'Aim higher; LT: names', 'Up'], ['Dlr', 'Target before, next', 'Foe before, next', 'Left, right'], ['Dd', 'Companions', 'Aim lower; LT: companions', 'Down'], ['View', 'Pages', 'Pages', 'Back to the world']];
 // prettier-ignore
-const RIGHTHAND = [['RT', 'Slot 4', 'Slot 4', 'Next part, other side'], ['RB', 'Slot 3', 'Slot 3', 'Next page'], ['Y', 'Slot 2', 'Slot 2', 'To button, or as said below'], ['X', 'Slot 1', 'Slot 1', 'More, or as said below'], ['B', 'Drop the target', 'Drop the foe or the way', 'Back'], ['A', 'Act; held: menu', 'Walk, attack; held: menu', 'Do it'], ['RS', 'Camera; press: zoom', 'Camera; press: zoom', '–'], ['Menu', 'Game menu', 'Game menu', 'Game menu']];
+const RIGHTHAND = [['RT', 'Slot 4', 'Slot 4', 'Next part, other side'], ['RB', 'Slot 3', 'Slot 3', 'Next page'], ['Y', 'Slot 2', 'Slot 2', 'To button, or as said below'], ['X', 'Slot 1', 'Slot 1', 'More, or as said below'], ['B', 'Drop the target', 'Drop the foe or the way', 'Back'], ['A', 'Act; held: menu', 'Walk, attack; held: menu', 'Do it'], ['RS', 'Camera; press: zoom', 'Camera; press: zoom', 'Press: take up in the bag'], ['Menu', 'Game menu', 'Game menu', 'Game menu']];
 LAYERS.buttons = {
   full: true,
   forget: true,
