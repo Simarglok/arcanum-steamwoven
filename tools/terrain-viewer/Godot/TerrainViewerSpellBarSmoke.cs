@@ -23,10 +23,11 @@ public partial class ViewerToolsApp
         // Another college first, so the click on the spell's college is seen to select it.
         var college = spell / SpellPaneRules.Ranks;
         _spellCollege = college == 0 ? 1 : 0;
+        RestPointerOnStrip();
         ShowSpellPane();
         await frames(3);
         var view = _spellBarView;
-        Require(view is { Visible: true } && _messageLog.PaneMode && _spellPane is { Shown: true, ListInStrip: true }, "M shows the pane in the bottom strip");
+        Require(view is { Visible: true } && _messageLog.PaneMode && _spellPane is { Shown: true, ListInStrip: true }, $"M shows the pane in the bottom strip (the pane has the message window: {_messageLog.PaneMode})");
         Require(view!.BackgroundForSelfTest() == Art(SpellPaneRules.BackgroundArt)?[0], "the pane draws the background art 8");
         // ARC-UI-1200: the opt-in window-art part (ARC_AREA_WINDOW_ART): the pane's background draws as the mode under test says.
         if (WindowArtSmokeRequested) { await PaneArtSmokeAsync("spell-pane", () => view!.BackgroundForSelfTest(), SpellPaneRules.BackgroundArt); await frames(3); }
@@ -50,7 +51,7 @@ public partial class ViewerToolsApp
         await click(view!.CollegeCentreForSelfTest(college)!.Value);
         await frames(1);
         var spells = SpellPaneRules.ShownSpells(ranks, college);
-        Require(_spellCollege == college && view!.ShownSpellsForSelfTest().SequenceEqual(spells), $"the click selected college {college}: {string.Join(",", view!.ShownSpellsForSelfTest())}");
+        Require(_spellCollege == college && view!.ShownSpellsForSelfTest().SequenceEqual(spells), $"the click selected college {college}: chosen {_spellCollege}, shown {string.Join(",", view!.ShownSpellsForSelfTest())} (the pane has the message window: {_messageLog.PaneMode})");
         Require(Art(SpellPaneRules.CollegeButtonArt(college)!.Value) is { Length: 3 } collegeFrames && view!.CollegeArtForSelfTest(college) == collegeFrames[1], "the selected college is drawn down");
         Require(_gameBarSoundsForSelfTest.Select(s => s.Id).SequenceEqual([AreaGameBarLayout.PressSound, AreaGameBarLayout.ReleaseSound]),
             "the college button played 3000 then 3001: " + string.Join(",", _gameBarSoundsForSelfTest.Select(s => s.Id)));
@@ -78,5 +79,17 @@ public partial class ViewerToolsApp
         _spellPane!.HidePane();
         await frames(2);
         GD.Print($"ARC-UI-053 native-smoke spell-pane PASS spell={spell} colleges={string.Join(",", colleges)} college={college} spells={string.Join(",", spells)}");
+    }
+
+    /// <summary>Brings the pointer to rest on the bottom strip before a stage opens the spells or skills pane there. A step before may have left it above the strip with its rest not told yet; told 36 ms after that move, when the
+    /// pane is open, the rest gives the pane's window to the log, as in play (0x54B7C0, ML8). A stage that opens a pane and then lets frames pass calls this first, unless its last pointer move was on the strip or its rest was told.</summary>
+    private void RestPointerOnStrip()
+    {
+        var panel = _gameBarPanel is { Visible: true } bars ? bars : throw new InvalidOperationException("SMOKE_STRIP_HIDDEN");
+        var strip = panel.StripRectForSelfTest(AreaBarStrip.Bottom).Position + new Vector2(400, 20) * panel.Factor;
+        GetViewport().PushInput(new InputEventMouseMotion { Position = strip, GlobalPosition = strip });
+        if (panel.RestForSelfTest()) return;
+        GD.Print("ARC-DEV-6631 smoke FAIL the pointer did not come to rest on the bottom strip");
+        throw new InvalidOperationException("SMOKE_STRIP_NO_REST");
     }
 }
