@@ -454,13 +454,15 @@ replaced while they played: `RESULT SKIP`);
   `logs/godot.log` of an incident survives later launches ([#2285](https://github.com/Simarglok/arcanum-steamwoven/issues/2285)).
 - **HD text fonts** (ARC-UI-4283, ARC-UI-4332): the build copies the five fonts of the launcher's "HD text font" line from
   `assets/fonts/<id>/` (`alegreya`, `cantora`, `yrsa`, `gentium`, `grenze`; each font as `<id>-....bin`, so Godot does not
-  import it, and its `OFL.txt` as `<id>-OFL.txt`) into the extracted project's `hd-text/`, and both package presets export
+  import it, and its `OFL.txt` as `<id>-OFL.txt`) into the extracted project's `hd-text/`, and every package preset exports
   that folder (`include_filter`), so every licence ships with its font in every package. The viewer reads
   `res://hd-text/<name>.bin` and, in a source run, the file under `assets/`; with neither, HD text falls back to the bitmap
   font. EB Garamond (`ebgaramond`, ARC-UI-6533) goes the same way for two fonts of [the interface's places](../ui/steamwoven-interface-fonts.md#the-fonts-of-the-places-arc-ui-6533) (`AreaHdFontPlaces.ProjectFiles`),
   and so do the 18 files (17 folders, 2.6 MiB; ARC-UI-6554) of the other fonts the player may choose for a place. A commit without a font's folder builds without it; one with the font but no licence fails. The names the viewer
   reads are `AreaHdTextFontSpec`'s; `tools/local_dev/test_package.py` compares them with the build's list and the committed
   files with their SHA-256 in `tools/font_pilot/candidates.json`.
+  The list and the copying are `tools/local_dev/text_fonts.py`, which the [export gates](local-development.md) use too (ARC-DEV-6587): their build
+  of the tool project gets the same `hd-text/`, so its self-test checks the fonts a player's build offers.
 - **App icon** (ARC-DEV-3457): `project.godot` sets `config/icon.steamwoven_package="res://app-icon.png"`. The build
   copies `assets/app-icon/steamwoven-icon-1024.png` of the packaged commit to that name inside the extracted project
   only (the checkout gets no second copy), and fails if the commit sets the icon but lacks the picture; a commit from

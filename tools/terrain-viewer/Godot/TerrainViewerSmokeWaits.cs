@@ -18,4 +18,23 @@ public partial class ViewerToolsApp
         if (giveUpAt == 0) giveUpAt = now + boundMs;
         return now < giveUpAt;
     }
+
+    /// <summary>
+    /// Waits until <paramref name="needed"/> voices of the sound output are free; a check that counts started sounds calls it before what it asks for. The smokes open windows, post messages and
+    /// drop items faster than a player can, so their one-shots can hold every voice and the next sound is refused (<see cref="ViewerAudioStatus.VoiceLimit"/>). The wait only ends early by its bound: voices that never end
+    /// still fail the caller's check, which names them with <see cref="BusyVoices"/> (ARC-DEV-6119, ARC-DEV-6308).
+    /// </summary>
+    private async Task FreeVoicesAsync(int needed = 1)
+    {
+        for (long until = 0; _audio is { } audio && ViewerAudioBackend.MaxVoices - audio.ActiveVoices < needed && SmokeWaiting(ref until, 10_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+    }
+
+    /// <summary>The voices of the sound output busy now, grouped by bus and length: how many, whether they loop and how far they have played.</summary>
+    private string BusyVoices()
+    {
+        var players = GetTree().Root.FindChildren("*", nameof(AudioStreamPlayer), true, false).OfType<AudioStreamPlayer>().Where(player => player.Stream is not null).ToArray();
+        return $"; {_audio?.ActiveVoices} of {ViewerAudioBackend.MaxVoices} voices busy: " + string.Join("; ", players
+            .GroupBy(player => $"{player.Bus} {player.Stream.GetLength():0.00} s{(player.Stream is AudioStreamWav { LoopMode: not AudioStreamWav.LoopModeEnum.Disabled } or AudioStreamMP3 { Loop: true } ? " loop" : "")}")
+            .Select(group => $"{group.Count()} x {group.Key} at {string.Join(", ", group.Select(player => player.GetPlaybackPosition().ToString("0.00")))}"));
+    }
 }
