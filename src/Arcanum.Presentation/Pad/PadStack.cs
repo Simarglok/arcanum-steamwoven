@@ -30,7 +30,7 @@ public sealed class PadStack
     private readonly PadActions _actions = new();
     private readonly PadSteps _steps = new();
     private IPadPage _screen;
-    private IPadPage? _question;
+    private IPadPage? _question, _top;
     // What the pad held at the end of the last frame; null when that is not known.
     private PadFrame? _last;
 
@@ -153,8 +153,14 @@ public sealed class PadStack
     /// <summary>What was pressed until now starts nothing any more; the layers and their focus stay. For another device in hand.</summary>
     public void Changed() { _actions.Reset(); _steps.Reset(); _last = null; }
 
-    // The same for another layer, where the next press counts at once.
-    private void Drop() { _actions.Drop(); _steps.Drop(); }
+    // The same for another layer, where the next press counts at once unless its page waits.
+    private void Drop()
+    {
+        _actions.Drop(); _steps.Drop();
+        if (ReferenceEquals(_top, Top)) return;
+        _top = Top;
+        _top.OnTop();
+    }
 
     /// <summary>The prompts of the top layer, from the rows its buttons act by.</summary>
     public IReadOnlyList<PadPrompt> Prompts(GlyphFamily family, PadHoldMode holds = PadHoldMode.Hold)
