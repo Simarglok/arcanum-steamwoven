@@ -134,6 +134,15 @@ public sealed class LauncherSettingsTests
         var windowed = LauncherSettings.Defaults with { Display = LauncherDisplay.Default with { WindowMode = LauncherWindowMode.Windowed } };
         Assert.AreEqual(LauncherWindowMode.Windowed, Read(LauncherSettingsCodec.Serialize(windowed)).Display.WindowMode, "a stored window is kept");
         Assert.AreEqual(LauncherWindowMode.Windowed, Read("""{"schema":1,"display":{"window":"windowed","monitor":-1,"uiScale":100}}""").Display.WindowMode);
+        // The kind of fullscreen: absent in an older file and by default, kept with a window too; a word of a later build is the system's own. (ARC-UI-6650)
+        Assert.IsNull(JsonNode.Parse(LauncherSettingsCodec.Serialize(LauncherSettings.Defaults))!["display"]!["fullscreenKind"]);
+        Assert.IsNull(Read("""{"schema":1,"display":{"window":"fullscreen","monitor":-1}}""").Display.Kind);
+        Assert.AreEqual(LauncherDisplay.Default, Read("""{"schema":1,"display":{"window":"fullscreen","monitor":-1,"fullscreenKind":"other"}}""").Display);
+        foreach (var kind in Enum.GetValues<LauncherFullscreenKind>())
+        {
+            var chosen = windowed with { Display = windowed.Display with { Kind = kind } };
+            Assert.AreEqual(chosen.Display, Read(LauncherSettingsCodec.Serialize(chosen)).Display);
+        }
         Assert.AreEqual(LauncherSettings.Defaults, Read(LauncherSettingsCodec.Serialize(LauncherSettings.Defaults)));
         Assert.AreEqual(LauncherSettings.Defaults, Read("""{"schema":1}"""), "missing keys take their defaults");
         var bare = new GameFolderIdentity(null, null, null, false, []);
