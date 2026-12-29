@@ -73,7 +73,9 @@ public sealed partial class GameSessionOwner
         try
         {
             // ARC-UI-2215: a lost bet (flags 0x11) skips the move block of 0x578EA0 and only pays; the item stays with the merchant.
-            move = won ? BarterBuy(Version, bet.Npc, bet.Item, bet.Count, 0, bet.NewStackKind, bet.PileKind, heroInsert, npcInsert, scripts, bet.Container,
+            // The merchant's coins are no ware: a win takes the count from the pile named (0x464830).
+            move = won && bet.NewStackKind.Type == SessionItemType.Gold ? TakeGoldFromNpc(Version, bet.Npc, bet.Count, bet.Item, scripts)
+                : won ? BarterBuy(Version, bet.Npc, bet.Item, bet.Count, 0, bet.NewStackKind, bet.PileKind, heroInsert, npcInsert, scripts, bet.Container,
                 wornItem: bet.WornItem, npcWearer: bet.NpcWearer)
                 : PayForStakedItem(bet.Npc, bet.Item, bet.Count, bet.UnitPrice, bet.PileKind, npcInsert, bet.Container);
         }

@@ -411,6 +411,9 @@ check's own draw replaces it for the next bet, and the roll is part of the snaps
 the units staked, won or lost), like Cancel and 0, leaves the roll, the generator and the fate as they were in Steamwoven; under the Original rules the bet is thrown at the release and they are used up
 (`ItemRuleProfile.UnsettledBetUsesRoll`, [R6496-1](../research/ledger/ARC-SCRIPT-6496.md)).
 
+The merchant's own coins have the price 0, so under the Original rules they pass the gate and are staked by count: a win takes them, a loss costs nothing. In Steamwoven the merchant refuses them with its line for a thing it
+does not sell (`GambleRefusal.Coins`, `ItemRuleProfile.MerchantCoinsAreAFreeBet`, [R6545-1](../research/ledger/ARC-UI-6545.md)).
+
 ### Gambling in the opening shop (ARC-UI-1806)
 
 The opening shop's docked window (ARC-UI-069) runs the same bet box in the same inventory window mode, so the box, the hover gate, the release rule, the

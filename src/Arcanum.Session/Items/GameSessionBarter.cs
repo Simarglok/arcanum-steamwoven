@@ -298,7 +298,7 @@ public sealed partial class GameSessionOwner
     /// ARC-UI-2215 (a lost bet, flags 0x11 of 0x579B60 → 0x578EA0, ledger GB3, GB6): the hero pays <c>count × unitPrice</c> to the NPC for a staked item
     /// and the item stays where it is. The move block of 0x578EA0 is skipped under bit 0x10; the payment through 0x464830 (<see cref="GiveGoldToNpc"/>)
     /// still runs. <see cref="BarterBuy"/>'s input checks apply, plus a stake the holder (the NPC, or the shown container) really lists
-    /// (<see cref="GameSessionFailure.ItemNotAvailable"/>) and, for an ammunition stack, units enough (<see cref="GameSessionFailure.AmmoShort"/>); no room test for the hero, no item scripts. A total of 0 pays nothing and still counts
+    /// (<see cref="GameSessionFailure.ItemNotAvailable"/>) and, for an ammunition stack, units enough (<see cref="GameSessionFailure.AmmoShort"/>), or for the NPC's own coins, coins enough (<see cref="GameSessionFailure.GoldShort"/>); no room test for the hero, no item scripts. A total of 0 pays nothing and still counts
     /// as one change (the caller's roll, draws and fate stand in this revision); a payment's refusals leave everything as it was.
     /// </summary>
     private InventoryMutationResult PayForStakedItem(string npc, string item, int count, int unitPrice, SessionItemKind pileKind, SessionInsertCheck npcInsert, string? container)
@@ -308,8 +308,10 @@ public sealed partial class GameSessionOwner
         if (!KnownNpc(npc)) return RejectItem(GameSessionFailure.UnknownHolder);
         if (container is not null && !ShownContainer(container)) return RejectItem(GameSessionFailure.UnknownHolder);
         var source = (container is null ? NpcStacks(npc) : ContainerStacks(container)).Select(pair => pair.Stack).Cast<SessionAmmoRecord?>().FirstOrDefault(pair => pair!.Value.Entity == item);
-        var stack = source is not null;
+        var coins = container is null ? HolderPiles(npc, SessionHolderKind.Npc, ownList: true).Where(pile => pile.Entity == item).Sum(pile => pile.Quantity) : 0;
+        var stack = source is not null || coins > 0;
         if (!stack && count != 1) return RejectItem(GameSessionFailure.InvalidItem);
+        if (coins > 0 && coins < count) return RejectItem(GameSessionFailure.GoldShort);
         if (source is { } units && units.Units < count) return RejectItem(GameSessionFailure.AmmoShort);
         if (!stack && QueryHolderItems(container ?? npc)?.Any(listed => listed.Entity == item) != true) return RejectItem(GameSessionFailure.ItemNotAvailable);
         var total = (long)unitPrice * count;
