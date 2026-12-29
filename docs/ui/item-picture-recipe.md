@@ -173,7 +173,7 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/`, `archive/ARC-UI-6209/` and `archive/ARC-UI-6211/` (chemicals, materials and traps), those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/`, `archive/ARC-UI-6202/` (with #6203 and #6204), `archive/ARC-UI-6209/` and `archive/ARC-UI-6211/` (chemicals, materials and traps), those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
@@ -201,6 +201,9 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Chemicals ([#6211](https://github.com/Simarglok/arcanum-steamwoven/issues/6211)) | 22, all drawn | Monroe's Cleaner 4027, Doolittle's Glyceride 4041, ammonia 4043, Nimm's tincture 4046, unknown compound 9170 |
 | Materials and traps ([#6210](https://github.com/Simarglok/arcanum-steamwoven/issues/6210)) | 20: 19 drawn; the Vendigrothian sheet metal 9169 shows the mithril 9058 | none |
 | Pistols ([#6201](https://github.com/Simarglok/arcanum-steamwoven/issues/6201)) | 26: the revolver 126 by the pilot (both views); 5 refused, 18 not asked for, the inventory 129 waits for 128, whose recolour it is | none |
+| Maces and hammers, part 1 ([#6202](https://github.com/Simarglok/arcanum-steamwoven/issues/6202)) | 16: 14 drawn, the worn 102 by script from the worn 101, the worn 109 from its twin | none |
+| Maces and hammers, part 2 ([#6203](https://github.com/Simarglok/arcanum-steamwoven/issues/6203)) | 15, all drawn | none |
+| Bows ([#6204](https://github.com/Simarglok/arcanum-steamwoven/issues/6204)) | 24: 14 drawn, the worn 165 and the inventory 163 from their twins; refused and not made: worn 161, 164, 170, inventory 160, 161, 164, 166, 170 ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
 
 Common to the first three groups:
 
@@ -261,6 +264,18 @@ Helmets, hats, glasses, boots, shields and gloves:
 - **Round shields** follow the steps of the original's pixels: the radius of the outline was smoothed over the angle by a script (2300, 2302).
 - **The recolour rule leaves rainbow patches on polished metal** (2506 from 2505). There the light and shade came from the new picture and the colours, smoothed over about one unit, from the game's own picture.
 - **Matt leather**: hairs, pale seams and stitches off, the shine pulled to the original, then fine pores of about half a master pixel. Coarser grain passes the check too, but looks like wool.
+
+Maces, hammers and bows:
+
+- **Requests**: 59 for 55 pictures. **Moderation** refused 14: two of 31 maces and hammers (worn 102, 109), the second request for two more (worn 101, 114, where the first painting was repaired instead), and ten of 24 bows. A bow refused in one view passed in the other for 160, 163, 165 and 166; 161, 164 and 170 were refused in both.
+- **A bow seldom has a twin**: the worn 165 and the inventory 163 passed the limits; the inventory 160 (overlap 0.68) and 166 (0.83) did not.
+- **The worn 102 is the model of the worn 101** in the original, rusted and with studs of its own. A script of the task took the studs off the new 101, turned it, laid the rust of the new inventory 102 along the rod and set the studs again. The owner refused its first handle, which was not the rusted iron of the inventory view.
+- **Studs are raised half-balls, not pits** (101, 102): dark and light dots of the original read both ways. Look at the side of the light before writing the words, and say "raised round studs, lit at the upper left".
+- **A handle goes into the head**: the first worn 105 looked like two things laid side by side (owner). Name the joint and the shade the head throws on the handle.
+- **Handles come out too thick.** Trim them to the original's width along their whole length and fade the trim out at both ends; a trim between two fixed rows leaves a step, and one of them cut a ring.
+- **Turns of cord and wire have a slope**: say which side is higher, count the turns and look at both views side by side.
+- **The string of a bow** comes thick, wavy or coloured by the rim repair. A script draws it anew as one thin straight cord between the original's two end points; the rim repair then works on the body alone.
+- **Wood is not fur**: the painter's short strokes on limbs were calmed to the broad light, and a few long uneven grain lines were laid along the curve of the limb.
 
 Machine and gun parts, gems and ores:
 
