@@ -169,6 +169,52 @@ public sealed class PadStackTests
     }
 
     [TestMethod]
+    public void A_row_that_can_only_be_held_does_nothing_at_a_tap_and_leaves_its_button_to_the_next_row()
+    {
+        var (use, sort) = (PadLayer.Row("use", "Use", A, "more", "More"), PadLayer.Row("sort", "Sort", A));
+        foreach (var holds in new[] { PadHoldMode.Hold, PadHoldMode.Toggle })
+        {
+            var hold = holds == PadHoldMode.Hold;
+            var page = new TestPage(new("bag", use), Entry("a", 100, 100)); page.Cannot.Add("use");
+            var driver = new PadDriver(new PadStack(new PadPages(screen => new PadOriginalPage(screen), page)), holds); driver.Stack.Follow("bag");
+            Assert.AreEqual(hold ? "Hold A More, B Back" : "B Back", string.Join(", ", driver.Stack.Prompts(GlyphFamily.Xbox, holds).Select(prompt => prompt.Line)));
+            driver.Press(A).Hold(A, .5);
+            CollectionAssert.AreEqual(hold ? new[] { "more a" } : [], page.Done, holds.ToString());
+
+            page = new TestPage(new("bag", use, sort), Entry("a", 100, 100)); page.Cannot.Add("use");
+            driver = new PadDriver(new PadStack(new PadPages(screen => new PadOriginalPage(screen), page)), holds); driver.Stack.Follow("bag");
+            driver.Press(A).Hold(A, .5);
+            CollectionAssert.AreEqual(hold ? new[] { "sort a", "more a" } : ["sort a", "sort a"], page.Done, holds.ToString());
+        }
+    }
+
+    [TestMethod]
+    public void A_press_that_closed_a_window_of_the_original_does_not_act_on_the_screen_behind_it()
+    {
+        var left = 0; var stack = new PadStack(PadOriginalPage.Pages(() => true, () => left++));
+        var (choice, b, none) = (PadPages.Of(InterfaceMode.SkillTarget), new PadFrame(B), default(PadFrame));
+        void Play(string screen, params PadFrame[] changes) => stack.Play(screen, changes, changes.Length > 0 ? changes[^1] : none, PadHoldMode.Hold, .016);
+        Play(choice); Play(PadPages.OutsidePanel);
+        Play(choice, b); // the menu took the press at its event and is gone
+        Assert.AreEqual(0, left);
+        stack.Play(choice, [], b, PadHoldMode.Hold, .016); Play(choice, none);
+        Assert.AreEqual(0, left, "nor while the button stays down");
+        Play(choice, b, none);
+        Assert.AreEqual(1, left, "a press shorter than a frame counts");
+    }
+
+    [TestMethod]
+    public void A_press_in_a_long_frame_is_not_older_than_the_frame()
+    {
+        var page = List("bag", "a"); var stack = new PadStack(new PadPages(screen => new PadOriginalPage(screen), page)); var a = new PadFrame(A);
+        stack.Play("bag", [], default, PadHoldMode.Hold, 0); stack.Play("bag", [], default, PadHoldMode.Hold, 0);
+        stack.Play("bag", [a], a, PadHoldMode.Hold, .25); stack.Play("bag", [], a, PadHoldMode.Hold, .25);
+        Assert.IsEmpty(page.Done, "held for 0.25 s");
+        stack.Play("bag", [], a, PadHoldMode.Hold, .25);
+        CollectionAssert.AreEqual(new[] { "more a" }, page.Done);
+    }
+
+    [TestMethod]
     public void A_row_on_the_D_pad_keeps_its_direction_from_the_focus()
     {
         var page = new TestPage(new("hud", PadLayer.Row("list", "List", DpadUp)), Entry("a", 100, 100, "l"), Entry("b", 100, 170, "l"));

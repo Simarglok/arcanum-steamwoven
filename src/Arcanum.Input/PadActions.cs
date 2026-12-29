@@ -43,10 +43,11 @@ public sealed class PadActions
 
     /// <summary>One frame of the pad in hand. Only the rows of <paramref name="context"/> act, and with <paramref name="target"/> those of the world target
     /// before them on the same input. A held action whose row no longer acts goes off.</summary>
-    public void Update(PromptBindings bindings, PadFrame frame, PadHoldMode holds, PromptContext context, bool target = false)
+    /// <param name="seconds">Since the last frame; a row with a <see cref="PromptEntry.HeldId"/> needs it.</param>
+    public void Update(PromptBindings bindings, PadFrame frame, PadHoldMode holds, PromptContext context, bool target = false, double seconds = 0)
     {
         ArgumentNullException.ThrowIfNull(bindings);
-        Update(bindings.Entries.Where(row => Acts(row, bindings, context, target)), frame, holds, 0);
+        Update(bindings.Entries.Where(row => Acts(row, bindings, context, target)), frame, holds, seconds);
     }
 
     /// <summary>One frame, <paramref name="seconds"/> after the last one, for the rows that can act now. Of two rows on one input the first acts.</summary>

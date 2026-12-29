@@ -338,7 +338,7 @@ is built and shows no picture of its own yet ([#6639](https://github.com/Simargl
 - **The stack** (`PadStack`) follows the interface's mode stack and opens no window itself. Over the screen lie the pad's own layers (a question, a menu). Only the top one takes presses; a press or direction from before
   it opened does nothing until it is let go. B goes one layer back; in a choice of a target, which knew no way back on the pad, it drops the choice.
 - **The focus** (`PadFocus`) is never lost: when its element goes, the next of the same list takes it. A list in one line goes round at a press, a grid and a held direction do not. Held, it repeats after 400 ms every 100 ms (`PadSteps`).
-- **A row with a held action** (`PromptEntry.HeldId`) acts when it is let go and starts the held action after 0.45 s. With Pad Holds on Toggle nothing has to be held: it acts at the press, so the held action needs a row of its own.
+- **A row with a held action** (`PromptEntry.HeldId`) acts when it is let go and starts the held action after 0.45 s. With Pad Holds on Toggle nothing has to be held: it acts at the press, so the held action needs a row of its own. A row that can only be held now names its held action alone and leaves the tap to the next row on the button.
 - **Tests** play the layers with `PadDriver` and measure them by the [rules](../ui/console-interface/rules.md) with `PadLayerCheck` (`tests/Arcanum.Presentation.Tests/Pad`). A new page adds its way and its measuring there.
 
 ## 5. Test protocol (human test)

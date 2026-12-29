@@ -129,6 +129,7 @@ internal sealed class ViewerPad
     /// tells the world of its simulated pads through <c>WorldConnectionChanged</c> itself.</summary>
     internal void MachinePadConnectionChanged(long id, bool connected)
     {
+        if (!connected && id == _pad) ForgetPad(); // no release comes for what it held
         if (!_client.AutomatedVisualRun) _client.ConnectionChanged(id, connected);
     }
 
@@ -142,7 +143,6 @@ internal sealed class ViewerPad
         var controllers = Controllers;
         var now = ControllerNow;
         if (input is InputEventMouseButton { Pressed: true } or InputEventScreenTouch { Pressed: true }) _client.EndStickFollow();
-        ObservePad(input);
         switch (input)
         {
             case InputEventJoypadButton { Pressed: true } button: controllers.Observe(DeviceSignal.PadButton(now, button.Device)); break;
@@ -153,6 +153,7 @@ internal sealed class ViewerPad
             case InputEventScreenTouch { Pressed: true } touch: controllers.Observe(DeviceSignal.Touch(now, new Vec2(touch.Position.X, touch.Position.Y))); break;
             case InputEventScreenDrag drag: controllers.Observe(DeviceSignal.Touch(now, new Vec2(drag.Position.X, drag.Position.Y))); break;
         }
+        ObservePad(input);
     }
 
     /// <summary>Once a frame: a device change that stood for the hysteresis shows, and the prompt line follows the device in hand.</summary>
@@ -179,11 +180,12 @@ internal sealed class ViewerPad
         PlacePromptStrip();
     }
 
-    // The pad's own state, from its events. Another pad starts afresh.
+    // The state of the pad in hand, from its events. Another one takes its place by a press or a clear move, as the tracker has it; its drift does nothing.
     private void ObservePad(InputEvent input)
     {
         if (input is not (InputEventJoypadButton or InputEventJoypadMotion)) return;
-        if (input.Device != _pad) { ForgetPad(); _pad = input.Device; }
+        if (Controllers.PadDeviceId != _pad) { ForgetPad(); _pad = Controllers.PadDeviceId; }
+        if (input.Device != _pad) return;
         var raw = _adapter.Map(input, true);
         var frame = new PadFrame(raw.ControllerButtons, raw.LeftTrigger, raw.RightTrigger) { LeftStick = raw.LeftStick, RightStick = raw.RightStick };
         if (frame.Buttons != _now.Buttons && _frames.Count < MostFrames) _frames.Add(frame);
@@ -204,17 +206,14 @@ internal sealed class ViewerPad
         var plays = Plays && _client.WindowFocused;
         if (plays != _played) { _played = plays; if (plays) { Layers.Changed(); _frames.Clear(); } else ForgetPad(); }
         if (!plays) { _frames.Clear(); return; }
-        Layers.Follow(Screen);
-        var holds = Controllers.Settings.Preferences.Holds;
-        foreach (var frame in _frames) Layers.Step(frame, holds, 0);
+        Layers.Play(Screen, _frames, _now, Controllers.Settings.Preferences.Holds, seconds);
         _frames.Clear();
-        Layers.Step(_now, holds, seconds);
         Layers.Follow(Screen);
     }
 
     // The prompts of the top layer as the line of the original's font; empty when the layers do not play or name no button.
     private string LayerPrompts() => !Plays ? string.Empty
-        : string.Join(" | ", Layers.Prompts(Controllers.PadFamily, Controllers.Settings.Preferences.Holds).Select(prompt => $"{(prompt.Lasts ? "Hold " : "")}{prompt.Sign} {prompt.Text}"));
+        : string.Join(" | ", Layers.Prompts(Controllers.PadFamily, Controllers.Settings.Preferences.Holds).Select(prompt => prompt.Line));
 
     /// <summary>ARC-UI-2615: while the bars show, the line lies inside the bottom strip's message window, along its lower edge (not across the window's frame), and is unseen while the quantity window asks
     /// there or in the opening shop; without the bars it stands at the screen's bottom.</summary>

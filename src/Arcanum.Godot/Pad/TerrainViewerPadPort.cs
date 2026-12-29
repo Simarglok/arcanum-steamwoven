@@ -14,7 +14,8 @@ public partial class TerrainViewerApp : IViewerPadPort
     bool IViewerPadPort.WindowFocused => _worldFocused;
     void IViewerPadPort.ConnectionChanged(long id, bool connected) => WorldConnectionChanged(id, connected);
     void IViewerPadPort.EndStickFollow() => _camera?.EndStickFollow(); // the walk it orders is not followed
-    string IViewerPadPort.Screen => !IsWorld || PanelOutsideStackOpen || QuitAsking || _hdPackProblemPanel is { IsOpen: true } ? PadPages.OutsidePanel : PadPages.Of(_interfaceWindows.Stack.Current);
+    // A change of place that waits for its fade takes no press either, as HandleWorldPulse has it.
+    string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || PanelOutsideStackOpen || QuitAsking || _hdPackProblemPanel is { IsOpen: true } ? PadPages.OutsidePanel : PadPages.Of(_interfaceWindows.Stack.Current);
     bool IViewerPadPort.DialogLetsOut => _conversationPanel is { LeaveOffered: true };
     void IViewerPadPort.LeaveChoice() => CancelTargetModes("the pad went back");
     PadPauseSurface IViewerPadPort.PauseSurfaces => AreaPadPause.Surfaces(_interfaceWindows.Stack.Current, AnyWindowOpen || MainMenuOpen || FateOpen,

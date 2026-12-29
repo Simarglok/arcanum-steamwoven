@@ -74,11 +74,12 @@ public partial class ViewerToolsApp
         var settings = _gameSettings; var clock = 2000.0; const int pad = MachinePadIdCount;
         void Hand(InputEvent input) { ObserveControllerInput(input); clock += .3; SyncControllerPrompts(); }
         void Button(JoyButton button, bool down) => Hand(new InputEventJoypadButton { ButtonIndex = button, Pressed = down, Device = pad });
-        // The events' two ways: the layers see them once a frame, the original's windows get the pulse.
+        // In the order of the client: the event, its pulse to the original's windows, then the frame of the layers.
         void PressB()
         {
-            Button(JoyButton.B, true);
+            ObserveControllerInput(new InputEventJoypadButton { ButtonIndex = JoyButton.B, Pressed = true, Device = pad });
             HandleWorldPulse(new(default, default, false, true, false, false, false, false, false, 0, 0, InputMethod.Gamepad, true, "ARC-GPAD-6592 smoke") { SourceDeviceId = pad }, true);
+            clock += .3; SyncControllerPrompts();
             Button(JoyButton.B, false);
         }
         ResetControllersForSelfTest();
@@ -111,6 +112,10 @@ public partial class ViewerToolsApp
             require(PromptStripForSelfTest == "B Back", "the choice names the way back: " + PromptStripForSelfTest);
             Hand(new InputEventKey { Keycode = Key.Shift, Pressed = true }); PressB();
             require(TargetModeOpen(InterfaceMode.SkillTarget), "the press that takes the pad in hand does not drop the choice");
+            OpenMainMenu(MainMenuTexts(_arguments ?? _launchArguments!), AreaMenuWindow.InPlay); SyncControllerPrompts();
+            require(MainMenuOpen && TargetModeOpen(InterfaceMode.SkillTarget), "the game menu lies over the choice");
+            PressB();
+            require(!MainMenuOpen && TargetModeOpen(InterfaceMode.SkillTarget), $"B closes the menu ({!MainMenuOpen}) and leaves the choice behind it: {StackText()}");
             PressB();
             require(!TargetModeOpen(InterfaceMode.SkillTarget), "B drops the choice: " + StackText());
             _gameSettings = _gameSettings with { Pad = PadScheme.Pointer }; ConfigureControllers();
