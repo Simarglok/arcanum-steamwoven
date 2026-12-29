@@ -274,8 +274,9 @@ Machine and gun parts, gems and ores:
 
 Chemicals, materials and traps:
 
-- **Requests**: 45 for 41 pictures; moderation refused none, the acids, the nitroglycerin and the traps included. Every prompt began by saying that it is one prop of a fantasy game, painted as a still life. Eleven pictures were asked for twice.
+- **Requests**: 46 for 41 pictures; moderation refused none, the acids, the nitroglycerin and the traps included. Every prompt began by saying that it is one prop of a fantasy game, painted as a still life. Eleven pictures were asked for more than once.
 - **Learn the thing before the words**: the texts of the game (dialogues, `schematic_text.mes`, the drawing of the schematic) named the copper coil of the acid 4020, the museum's fake pelt 9072 and the mithril 9058, which the pixels alone do not tell.
+- **Ribs on a brown cylinder are pressed tin, not hoops**: the stearic acid 9115 was drawn as a wooden keg and the owner sent it back as a tin can. Where the pixels leave the material open, a chemical of this age comes in a tin; an accepted can (4043) as a reference showed the painter the metal.
 - **One view for the whole vessel**: rim, surface of the liquid, its foot, label and writing are seen from the same height. The owner sent back an electrolyte 4025 whose rim was seen from the side, and words that ran straight across a round tin. A blank label bends too (9185). The sheet shows the arc of the rim beside the arc of the words.
 - **The sentence of a surface is copied into the picture**: "coarse uneven stitches" in the sentence for leather gave stitches to straps that have none (9053). An item that differs gets a surface sentence of its own.
 - **Marks of a worn pattern need the pattern**: the gold dashes of the jar 9101, painted one by one, gave a fish and a plus sign. The words that passed name one worn vine, of which only pieces still shine, at the places of the marks.

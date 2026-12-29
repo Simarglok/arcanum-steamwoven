@@ -2091,9 +2091,9 @@
    "surface": "sacking"
   },
   "inventory:i_stearicacid.art": {
-   "subject": "a small round keg of dull brown stained wood with ribs round it",
-   "details": "straight walls, no visible lid; from the top: a dark band with grey-green worn paint in its middle, a narrow rounded rib, a wide brown band with a soft tan light in its middle and faint dark mottling, a thick double rib with a thin tan light, a lower band with grey-green worn paint; everything dark brown at both sides; it is built like a barrel from about nine upright oak staves: thin dark joints between the staves run straight down through every band, wide apart in the middle and close together towards both sides; the ribs are split wooden hoops; the grey-green is old flat paint, chipped along the grain so that brown wood shows; matt and rubbed, not metal, no rust. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
-   "surface": "wood"
+   "subject": "a small cylindrical can of old tinplate, tarnished brown, of about 1880",
+   "details": "sheet metal through and through: straight thin walls, a rolled rim at the top and at the foot, ribs pressed into the metal; seen from the side and very slightly from above, so that only a thin sliver of the flat metal lid shows behind the top rim, and the rims and all ribs are gentle arcs of one perspective, lowest in the middle; from the top: a dark brown band with worn grey-green paint in its middle, one narrow rounded pressed rib, a wide smooth brown band with a soft tan upright light in its middle, faint dark tarnish spots above that light, a pressed double rib with a thin tan light between two dark grooves, a lower band with worn grey-green paint; everything runs evenly dark brown to both sides as on a round metal wall; the grey-green is the rest of thin old paint, worn off in small irregular flakes down to brown metal; brown tarnish and a little fine rust along the ribs and rims; no writing, no label, no handle, no rivets; no wood at all: no staves, no upright joints, no grain, no hoops, no nails. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "tin"
   },
   "inventory:i_liquidsoap.art": {
    "subject": "a tall round bottle of amber-brown glass with a blank yellow label on its lower half",
