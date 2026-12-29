@@ -302,11 +302,14 @@ internal sealed class ViewerPad
     /// <summary>The question before an attack is open.</summary>
     internal bool AsksAttack => Layers.Layers.Contains(_worldPage.Question);
 
-    /// <summary>The question before an attack on somebody who is no foe comes or goes. The harmless answer has the focus.</summary>
-    internal void AskAttack(bool open)
+    /// <summary>The question before an attack on somebody who is no foe comes or goes.</summary>
+    internal void AskAttack(bool open) => Ask(_worldPage.Question, open);
+
+    /// <summary>A question of the pad's own comes over the page on screen or goes. The harmless answer has the focus.</summary>
+    internal void Ask(PadQuestionPage question, bool open)
     {
-        if (!open) { Layers.Close(_worldPage.Question.Layer.Id); return; }
-        Layers.Open(_worldPage.Question);
+        if (!open) { Layers.Close(question.Layer.Id); return; }
+        Layers.Open(question);
         Layers.SetFocus(PadQuestionPage.Second);
     }
 

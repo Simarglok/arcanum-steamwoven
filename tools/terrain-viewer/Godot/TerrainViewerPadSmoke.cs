@@ -159,9 +159,9 @@ public partial class ViewerToolsApp
         {
             open(); await frames(2);
             require(WindowOpen(mode), $"{mode} opened: {StackText()}");
-            // The pages of the frame name its buttons too; the bag, the logbook and the reading have their own picture.
+            // The pages of the frame name its buttons too; the bag, the logbook, the reading and the rest have their own picture.
             var page = PadPageFrame.TabOf(PadPages.Of(mode)) is not null;
-            require(mode is InterfaceMode.Inventory or InterfaceMode.Logbook or InterfaceMode.Book ? _pad.Canvas is { Visible: true } && PromptStripForSelfTest.Length == 0
+            require(mode is InterfaceMode.Inventory or InterfaceMode.Logbook or InterfaceMode.Book or InterfaceMode.Sleep ? _pad.Canvas is { Visible: true } && PromptStripForSelfTest.Length == 0
                 : PromptStripForSelfTest == (page ? "B Back | LB Previous page | RB Next page | View Close" : "B Back") && _pad.Canvas is not { Visible: true }, $"{mode} names the way back: '{PromptStripForSelfTest}'");
             await press(JoyButton.B);
             require(!AnyWindowOpen, $"B closed {mode}: {StackText()}");

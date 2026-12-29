@@ -5,6 +5,7 @@ using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
+using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.World;
 using GamepadLab.Core;
@@ -36,6 +37,8 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
     AreaInventoryPanel? IViewerPadPagesHost.Bag => _inventoryPanel;
     ViewerHeroItems IViewerPadPagesHost.HeroItems => _heroItems;
     SessionGridArrangement? IViewerPadPagesHost.Arranged => _arranged;
+    (AreaSleepPanel Window, AreaRestFlow Flow, ClockSnapshot Clock)? IViewerPadPagesHost.Rest => SleepOpen && _sleepPanel is { } window && _areaSession is { } session ? (window, RestFlow, session.QueryClockSnapshot()) : null;
+    FateWindow IViewerPadPagesHost.Fate => _fate;
     Texture2D? IViewerPadPagesHost.ItemPicture(string item) => InventoryItemArt(item);
 
     void IViewerPadPagesHost.PressButton(AreaBarButton button) => RunBarButton(button, new([], button, false));

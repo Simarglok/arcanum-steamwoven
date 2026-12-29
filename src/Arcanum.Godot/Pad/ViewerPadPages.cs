@@ -2,6 +2,8 @@ using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Clock;
 using Arcanum.World;
 using Godot;
 
@@ -30,6 +32,9 @@ internal interface IViewerPadPagesHost
     AreaLogbookView? Logbook { get; }
     void ChooseLogbookTab(AreaLogbookTab tab);
     AreaMessageLog MessageLog { get; }
+    /// <summary>The open window of the rest, what it runs, and the clock of the game; null while it is closed.</summary>
+    (AreaSleepPanel Window, AreaRestFlow Flow, ClockSnapshot Clock)? Rest { get; }
+    FateWindow Fate { get; }
     /// <summary>The window that asks how many of a pile go, and what the pile is.</summary>
     (IAreaQuantityHost Host, string Name)? AskingPile { get; }
     /// <summary>The window of the bag; null before it was opened for the first time.</summary>
@@ -41,20 +46,22 @@ internal interface IViewerPadPagesHost
     Texture2D? ItemPicture(string item);
 }
 
-/// <summary>The frame of the pages, the logbook and the quantity box for the pad. Every order goes the way of a key or a click.</summary>
-internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmountPort
+/// <summary>The frame of the pages, the logbook, the rest, the fate points and the quantity box for the pad. Every order goes the way of a key or a click.</summary>
+internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestPort, IPadFatePort, IPadAmountPort
 {
     // Set by the pad when it takes the pages as a part of it, before anything is asked.
     private ViewerPad _pad = null!;
     private readonly IViewerPadPagesHost _client;
     private readonly PadAmountPage _amount;
     private readonly ViewerPadBag _bag;
+    private readonly PadFatePage _fate;
 
     public ViewerPadPages(IViewerPadPagesHost client)
     {
         _client = client;
         (Frame, _amount) = (new(this), new(this));
         _bag = new(client, Frame) { Seconds = () => Seconds };
+        _fate = new(this, Frame, () => _pad.Layers.Held(PadPageFrame.ScreenOf(PadTab.Fate)));
     }
 
     internal void PartOf(ViewerPad pad) => _pad = pad;
@@ -71,13 +78,15 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
     {
         get
         {
-            var logbook = PadPageFrame.ScreenOf(PadTab.Logbook);
+            var (logbook, rest) = (PadPageFrame.ScreenOf(PadTab.Logbook), PadPageFrame.ScreenOf(PadTab.Rest));
             return
             [
                 new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
                 new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers),
                 new PadBagPage(_bag, Frame, choice: true, () => _pad.Layers),
                 new PadReadingPage(new ViewerPadReading(_pad, _client), () => Frame.Return(PadTab.Inventory)),
+                new PadRestPage(this, Frame, () => _pad.Layers.Held(rest)),
+                _fate,
             ];
         }
     }
@@ -128,6 +137,15 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
     public void Choose(AreaLogbookTab tab) => _client.ChooseLogbookTab(tab);
     public IReadOnlyList<AreaMessageEntry> Messages => _client.MessageLog.History;
     public int MessagesKept => _client.MessageLog.Kept;
+
+    public PadRest? Rest => _client.Rest is not var (window, flow, clock) || flow.Run is not { } run ? null
+        : new(window._labels, run, flow.Bed is not null, clock.GameTimestampMs, clock.Year - clock.DayIndex / ClockCalendar.YearDays);
+    public void PressLength(int length) => _client.Rest?.Window.Press(length);
+
+    public FateState? Fate => _client.Fate.Fate;
+    public string FateName(FateKind kind) => _client.Fate.Content!.Texts.Line((int)kind);
+    public void PressFate(FateKind kind) => _client.Fate.Press(kind);
+    public void AskHealing(bool open) => _pad.Ask(_fate.Question, open);
 
     PadAmount? IPadAmountPort.Amount => _client.AskingPile is { } asking && asking.Host.Quantity is { } count ? new(asking.Name, count) : null;
     // As the original's buttons and keys of the question (GB12).
