@@ -46,9 +46,10 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort
     (long X, long Y)? IViewerPadWorldPort.ActorCell() => _areaSession is null ? null : ActorCell();
     int IViewerPadWorldPort.HeroFacing => _worldActor.State.Facing;
     TerrainRect? IViewerPadWorldPort.HeroBody => _readyActor?.Destination;
-    PadHeroMotion IViewerPadWorldPort.HeroMotion => _stickHeld ? PadHeroMotion.Steered : _worldRoute is { Status: Arcanum.Simulation.Navigation.RouteFollowStatus.Following } ? PadHeroMotion.Sent : PadHeroMotion.Stands;
+    PadHeroMotion IViewerPadWorldPort.HeroMotion => _stickHeld ? PadHeroMotion.Steered : HeroWalking ? PadHeroMotion.Sent : PadHeroMotion.Stands;
     ObjectPressAnswer IViewerPadWorldPort.WouldDo(AreaObjectKey key, ObjectPressKeys keys) => _objectPress.WouldDo(key, keys);
     ObjectPressOutcome IViewerPadWorldPort.PressByKey(AreaObjectKey key, ObjectPressKeys keys) => _objectPress.PressByKey(key, keys);
+    bool IViewerPadWorldPort.PressHeld => _worldActor.Session is null || !WorldClickInputOpen || AreaTransferPending || TargetChoiceOpen || _followerPortraits is { MenuShown: true };
     bool IViewerPadWorldPort.AnotherHasTheTurn => HeroCombat.AnotherHasTheTurn;
     bool IViewerPadWorldPort.IsOpenDoor(AreaObjectKey key) => _areaPortals is { } portals && _areaSession is { } session && portals.TryGet(key, out var portal) && portals.Frame(session, portal) != 0;
     bool IViewerPadWorldPort.IsFoe(AreaObjectKey key) => _areaSession is { } session && ((IObjectPressPort)this).Foe(key) is { } target && (AreaHeroAttackerClick.AttacksHero(session, target.Entity) || _aiHost?.HostileToHero(target.Entity) == true);

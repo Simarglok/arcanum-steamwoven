@@ -77,6 +77,7 @@ public sealed class PadTarget(PadTargetWeights? weights = null)
         // The rest of a step the hero had begun is no move of the player's.
         if (_droppedAt is { } dropped && dropped != hero) _droppedAt = motion == PadHeroMotion.Stands ? hero : null;
         var present = At(near) is var at and >= 0 ? near[at] : (PadNearThing?)null;
+        var hidden = present is null;
         if (present is { } seen) (_coveredFor, _dead) = (0, seen.Dead);
         else if (covered is not null && At(covered) is var behind and >= 0 && covered[behind].Dead == _dead && (_coveredFor += seconds) <= _weights.CoveredSeconds) present = covered[behind];
         if (present is null) Set(null, false, hero);
@@ -87,10 +88,13 @@ public sealed class PadTarget(PadTargetWeights? weights = null)
 
         PadNearThing? best = null;
         var lowest = double.PositiveInfinity;
-        foreach (var thing in near)
+        foreach (var thing in near) Weigh(thing);
+        // Covered for a moment it still stands against the others, as the one who covers it does.
+        if (hidden && present is { } covers) Weigh(covers);
+        void Weigh(PadNearThing thing)
         {
             double distance = Distance(thing.Cell, hero), angle = Angle(thing.Cell, hero, facing);
-            if (distance > _weights.FacedDistance || angle > _weights.FacedAngle && distance > _weights.CloseDistance) continue;
+            if (distance > _weights.FacedDistance || angle > _weights.FacedAngle && distance > _weights.CloseDistance) return;
             var cost = distance + angle * _weights.AngleCost + (thing.Follower || thing.After ? _weights.LaterCost : 0) - (thing.Key == Key ? _weights.ClearlyBetter : 0);
             if (cost < lowest) { lowest = cost; best = thing; }
         }

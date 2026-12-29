@@ -372,7 +372,7 @@ public partial class TerrainViewerApp : Node
         lap.Step("canvas");
         _canvas!.ClearScene();
         lap.Step("art");
-        RetireHoverRing(); _pad.LeaveMap();
+        RetireHoverRing(); _pad.LeaveMap(windowMove);
         RetireSceneryArt();
         RetireTraitBodies();
         RetireWispGlow();

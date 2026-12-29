@@ -52,6 +52,17 @@ public sealed class PadWorldPageTests
 
     private static PadElement? Part(Port port, string id) => port.Page!.Elements().FirstOrDefault(element => element.Id == id);
 
+    // A bed with somebody in it: the press strikes the sleeper, so the question names him.
+    [TestMethod]
+    public void An_attack_on_a_bed_asks_about_the_sleeper()
+    {
+        var (port, pad) = World();
+        (port.Target, port.Word, port.AttacksNoFoe) = (Shown("Bed") with { Person = false }, new("Attack", true), true);
+        pad.Press(ControllerButtons.A);
+        Assert.AreEqual(0, port.Done.Count);
+        Assert.IsTrue(port.Page!.Question.Elements().Any(element => element.Text == "The one who sleeps here is no foe of yours."));
+    }
+
     // A press that does nothing and has no reason to tell: the click rules answer so at a plain thing.
     [TestMethod]
     public void A_target_without_a_word_still_has_its_name()
@@ -267,6 +278,15 @@ public sealed class PadTargetWordsTests
             press.PressByKey(Thing, keys);
             Assert.AreEqual(word.Acts ? word.Text : null, world.Did, $"{kind}, combat mode {mode}: the press does what the word says");
         }
+    }
+
+    [TestMethod]
+    public void What_holds_every_press_back_comes_before_what_the_press_would_do()
+    {
+        ObjectPressAnswer talk = new(ObjectPressBranch.Talk, HeroClickGoal.Talk);
+        Assert.AreEqual(new("Talk", true), PadTargetWords.Now(false, false, talk));
+        Assert.AreEqual(new("not your turn", false), PadTargetWords.Now(false, true, talk));
+        Assert.AreEqual(new("not now", false), PadTargetWords.Now(true, true, talk));
     }
 
     [TestMethod]

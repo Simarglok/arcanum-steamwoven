@@ -180,6 +180,23 @@ public sealed class PadTargetTests
         Assert.AreEqual(.5, PadTargetWeights.Default.CoveredSeconds);
     }
 
+    // The one who covers it is in the list himself: he takes over only when he is clearly better, as beside a target in view.
+    [TestMethod]
+    public void Somebody_who_steps_before_the_target_does_not_become_it()
+    {
+        var both = Things("3,0 2,1");
+        var target = new PadTarget();
+        Assert.AreEqual(1, Frame(target, both[..1], []));
+        for (var i = 0; i < 4; i++) Assert.AreEqual(1, Frame(target, both[1..], both[..1]), $"frame {i}");
+        for (var i = 0; i < 2; i++) _ = Frame(target, both[1..], both[..1]);
+        Assert.AreEqual(2, Frame(target, both[1..], both[..1]), "the time is over");
+
+        var nearer = Things("4,0 1,0");
+        target = new PadTarget();
+        Assert.AreEqual(1, Frame(target, nearer[..1], []));
+        Assert.AreEqual(2, Frame(target, nearer[1..], nearer[..1]), "clearly better: at once");
+    }
+
     [TestMethod]
     public void A_covered_target_that_is_gone_or_dies_is_lost_at_once()
     {

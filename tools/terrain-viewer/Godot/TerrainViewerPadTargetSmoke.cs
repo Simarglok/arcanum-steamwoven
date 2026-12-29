@@ -137,6 +137,15 @@ public partial class ViewerToolsApp
             await Named("talker", talker.Key, "Talk");
             Costs("talker", talker.Key);
 
+            // What holds every press back holds the word back too: here coins on the cursor.
+            Require(HoldItemOnGameCursor(SessionHeroGrid.GoldEntity, "pad-target") is null && _gameCursorItem is not null, "coins are on the cursor");
+            await Frames(2);
+            Require(world.Word == PadTargetWords.NotNow, "with coins on the cursor A says: " + world.Word);
+            await Press(JoyButton.A);
+            Require(ShownHeroRunsHost?.TalkRun is null && !ConversationOpen && _gameCursorItem is not null, "and does nothing");
+            PutBackGameCursorItem("pad-target"); await Frames(2);
+            Require(_gameCursorItem is null && world.Word.Text == "Talk", "the coins are back and the word too: " + world.Word);
+
             // B drops the target; it stays dropped until the hero moves, and the D-pad brings one back.
             await Press(JoyButton.B); await Frames(4);
             Require(world.Target is null && _pad.Canvas!.Marks.All(mark => mark.Kind != PadMarkKind.Ring), "B dropped the target");
@@ -167,9 +176,10 @@ public partial class ViewerToolsApp
                     if (_stickHeld) Require(((IViewerPadWorldPort)this).HeroMotion == PadHeroMotion.Steered, "the stick steers him");
                     _pad.FollowWorld(.1);
                 }
+                AreaSmokeFrame();
+                Require(((IViewerPadWorldPort)this).HeroMotion == PadHeroMotion.Stands, "as soon as it is let go he stands, also while he ends his step");
                 for (var i = 0; i < 12; i++) AreaSmokeFrame();
                 Look(); await Frames(1);
-                Require(((IViewerPadWorldPort)this).HeroMotion == PadHeroMotion.Stands, "let go, he stands");
                 GD.Print($"pad-target stick {way}: from {origin} to {ActorCell()}, faces {_worldActor.State.Facing}, gate open {_worldGate.IsOpen}, held {_stickHeld}, {world.WhyForSelfTest(talker.Key)}");
             }
             Require(before == 0 && world.Target is not null && ActorCell() != origin, "walking brings a target again");
@@ -195,8 +205,16 @@ public partial class ViewerToolsApp
                 await Press(JoyButton.A);
                 Require(_pad.Layers.Top is PadQuestionPage && _pad.Layers.Focus == PadQuestionPage.Second && _attack is null, "the question stands before the attack");
                 if (answer == JoyButton.A) await Picture("question");
+                // The stick moves the focus and not the hero, also when it is still pushed after the answer.
+                var stands = ActorCell();
+                void Push(Vec2 way) { TickAreaClock(_talkSmokeHostMs += 100); WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(way) }, .1, true, SimulationTime.At(++_areaSmokeTime)); }
+                for (var i = 0; i < 3; i++) Push(default);
+                for (var i = 0; i < 4; i++) { Push(new(1, 0)); Require(!_stickHeld, "under the question the stick does not walk the hero"); }
                 await Press(answer);
                 Require(_pad.Layers.Top is PadWorldPage && _attack is null && world.Target?.Key == talker.Key, $"{answer} lets him be and keeps him the target");
+                Push(new(1, 0));
+                Require(!_stickHeld && ActorCell() == stands, "a stick that is still pushed walks him only after it was let go");
+                Push(default);
             }
             ToggleCombatMode(); Settle();
 
@@ -260,7 +278,7 @@ public partial class ViewerToolsApp
             if (HeroInCombatMode) ToggleCombatMode();
             if (ConversationOpen) EndConversation();
             if (InventoryOpen) EndInventory();
-            _pad.LeaveMap();
+            _pad.LeaveMap(windowMove: false);
             _turnBasedSetting = turnBased; _aiForSmoke = ai; RetireAiHost(); _aiHostStamp = null;
             _gameSettings = settings;
             ReleaseSimulatedPadForSelfTest(); ResetControllersForSelfTest(); _worldFocusSimulationForSelfTest = simulated; _worldFocused = focused; RestoreWorldTestTime(testTime);

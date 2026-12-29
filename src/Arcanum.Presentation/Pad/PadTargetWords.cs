@@ -20,10 +20,17 @@ public enum PadTargetThing { Other, Body, OpenDoor }
 public static class PadTargetWords
 {
     /// <summary>Another one in the round has the turn.</summary>
-    public static PadTargetWord NotNow { get; } = new("not your turn", false);
+    public static PadTargetWord NotYourTurn { get; } = new("not your turn", false);
+
+    /// <summary>Something else holds every press on the world back: a cast, an open choice, a change of place.</summary>
+    public static PadTargetWord NotNow { get; } = new("not now", false);
 
     /// <summary>What goes with the press: Alt at the dead in combat mode, which searches the body there. Never at anything else, where Alt means attack.</summary>
     public static ObjectPressKeys Keys(bool combatMode, bool dead) => new(Alt: combatMode && dead);
+
+    /// <summary>The word now: what holds every press back comes before what the press would do.</summary>
+    public static PadTargetWord Now(bool held, bool anotherHasTheTurn, ObjectPressAnswer answer, PadTargetThing thing = PadTargetThing.Other) =>
+        held ? NotNow : anotherHasTheTurn ? NotYourTurn : Of(answer, thing);
 
     public static PadTargetWord Of(ObjectPressAnswer answer, PadTargetThing thing = PadTargetThing.Other) => answer switch
     {

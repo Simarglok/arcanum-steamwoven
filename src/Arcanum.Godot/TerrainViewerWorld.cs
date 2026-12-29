@@ -536,7 +536,7 @@ public partial class TerrainViewerApp
         // connected device plus the keyboard.
         var keyboardIntent = WithOriginalScroll(_worldReducer.Reduce(keyboard, context with { AdvanceTime = priorActive is null }, provenance), keyboard, context);
         var intents = new List<IntentFrame> { keyboardIntent };
-        foreach (var raw in controllers) intents.Add(_worldReducer.Reduce(raw, context with { AdvanceTime = raw.DeviceId == priorActive }, provenance));
+        foreach (var raw in controllers) intents.Add(_pad.Sticks(_worldReducer.Reduce(raw, context with { AdvanceTime = raw.DeviceId == priorActive }, provenance)));
         _worldReducer.EndFrame();
         if (priorActive != _worldReducer.ActiveDevice) QuarantineWorld();
         for (var i = 0; i < intents.Count; i++)

@@ -8,7 +8,11 @@ namespace Arcanum.Presentation.Pad;
 /// <summary>The target as it is drawn now, in units of 1920 × 1080.</summary>
 /// <param name="Name">The name the game shows; empty when the examine script keeps it silent.</param>
 /// <param name="Body">Its picture, and <paramref name="Ground"/> the ellipse on the ground around the place it stands on.</param>
-public sealed record PadWorldTarget(AreaObjectKey Key, string Name, IReadOnlyList<(string Text, string Detail)> Lines, PadBox Body, PadBox Ground);
+public sealed record PadWorldTarget(AreaObjectKey Key, string Name, IReadOnlyList<(string Text, string Detail)> Lines, PadBox Body, PadBox Ground)
+{
+    /// <summary>The thing is a person itself, and not a bed with one in it.</summary>
+    public bool Person { get; init; } = true;
+}
 
 /// <summary>What the page of the world asks of the running game and orders there.</summary>
 public interface IPadWorldPort
@@ -61,7 +65,7 @@ public sealed class PadWorldPage(IPadWorldPort port) : IPadPage
 
     /// <summary>The question before an attack on somebody who is no foe. The harmless answer has the focus.</summary>
     public PadQuestionPage Question { get; } = new("attack", firstLoses: true, () => port is { Target: { } target, AttacksNoFoe: true }
-        ? new("Attack?", (target.Name.Length > 0 ? target.Name : "This one") + " is no foe of yours.", "Attack", "Let be") : null, yes =>
+        ? new("Attack?", (!target.Person ? "The one who sleeps here" : target.Name.Length > 0 ? target.Name : "This one") + " is no foe of yours.", "Attack", "Let be") : null, yes =>
     {
         port.Ask(false);
         if (yes) port.Press();

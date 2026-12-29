@@ -117,6 +117,18 @@ internal sealed class ViewerPad
         : Layers.Top == _worldPage ? intent with { Confirm = false, Cancel = false }
         : !Layers.LeavesInputToOriginal ? null : Layers.TakesBack ? intent with { Cancel = false } : intent;
 
+    // A stick pushed while a layer lay over the world does nothing there until it was let go.
+    private bool _stickWaits;
+
+    /// <summary>What the world gets of the pad's sticks: nothing while a layer of the pad lies over it, such as a question, whose focus they move.</summary>
+    public IntentFrame Sticks(IntentFrame intent)
+    {
+        if (intent.SourceDeviceId < 0) return intent;
+        if (Plays && Layers.Top != _worldPage && !Layers.LeavesInputToOriginal) _stickWaits = true;
+        else if (!Plays || intent.SourceDeviceId == _pad && !intent.ActorActive && !intent.CameraActive) _stickWaits = false;
+        return _stickWaits ? intent with { Movement = default, CameraPan = default, ActorActive = false, CameraActive = false } : intent;
+    }
+
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>
     internal int[]? _hostPadsForSelfTest;
 
@@ -229,8 +241,15 @@ internal sealed class ViewerPad
         if (world) ShowCanvas();
     }
 
-    /// <summary>The map on screen goes away.</summary>
-    internal void LeaveMap() { _world.Ask(false); _world.Clear(); }
+    /// <summary>The scene on screen goes away, for another window of the same map or for another map.</summary>
+    internal void LeaveMap(bool windowMove)
+    {
+        if (windowMove) { _world.WindowMoved(); return; }
+        _world.Ask(false); _world.Clear();
+    }
+
+    /// <summary>The question before an attack is open.</summary>
+    internal bool AsksAttack => Layers.Layers.Contains(_worldPage.Question);
 
     /// <summary>The question before an attack on somebody who is no foe comes or goes. The harmless answer has the focus.</summary>
     internal void AskAttack(bool open)
