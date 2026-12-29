@@ -417,9 +417,10 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     /// retargeted, kept (a repeat on the run's own tile re-marks it) or newly started, and the planner then plans every segment of the run as a straight line. The original's first press of a held button marks nothing;
     /// the stick has no first press that picks a tile, so its first request is already marked (Steamwoven's decision). The mark is the hero's walk run's only: the original's stale-handle slip (a refused starter
     /// marks the last run any start or find touched, GT109) is not modelled.
+    /// <paramref name="slows"/>: the walk under way loses its run flag, the walk of a stick that chose to walk (<see cref="WalkRequest.Runs"/>). The original has no such request.
     /// </summary>
     [OriginalFunction(0x433C80, OriginalFunctionScope.Partial)]
-    public HeroWalkRunResult Walk(CellCoord destination, bool run, bool held = false)
+    public HeroWalkRunResult Walk(CellCoord destination, bool run, bool held = false, bool slows = false)
     {
         if (!_viewer.MayStart()) return HeroWalkRunResult.Refused;
         var goal = run ? GoalType.RunToTile : GoalType.MoveToTile;
@@ -435,6 +436,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
             };
             // ARC-WORLD-5393 (0x433DEA): the found run runs from now on, the same tile included; a walk click (0x433640) touches no flag.
             if (run && retargeted != HeroWalkRunResult.Refused && MayTurnRunning) _session.TurnOnRunFlags(running.Handle, GoalRunFlags.Running);
+            if (slows && retargeted != HeroWalkRunResult.Refused) _session.SlowRun(running.Handle);
             // (The mark is refused only inside a table pass or a goal step, where this starter is never called from; the next repeat marks it again.)
             if (held && retargeted != HeroWalkRunResult.Refused) _session.TurnOnRunFlags(running.Handle, GoalRunFlags.Flight);
             return retargeted;

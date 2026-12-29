@@ -16,6 +16,8 @@ public sealed record PromptEntry(string Id, PromptContext Context, string Text, 
 {
     /// <summary>The seconds after which the held action starts. The rules bound it (docs/ui/console-interface/rules.md, holds).</summary>
     public double HeldAfter { get; init; } = PadActions.HeldAfter;
+    /// <summary>The row acts but no prompt names it, such as a press of a stick in the world.</summary>
+    public bool Quiet { get; init; }
     public bool HasPadInput => Button != ControllerButtons.None || Trigger != PromptTrigger.None;
     public bool SameInput(PromptEntry other) => Button == other.Button && Trigger == other.Trigger;
 }

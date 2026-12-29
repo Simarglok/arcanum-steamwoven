@@ -8,7 +8,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPad"/> asks of the client.</summary>
-internal interface IViewerPadPort
+internal interface IViewerPadPort : IPadWorldHost
 {
     ControlSchemeSettings Controls { get; }
     bool AutomatedVisualRun { get; }
@@ -55,7 +55,17 @@ internal sealed class ViewerPad
     public ViewerPad(ViewerScene scene, IViewerPadPort client)
     {
         (_scene, _client) = (scene, client);
-        Layers = new(PadOriginalPage.Pages(() => _client.DialogLetsOut, () => _client.LeaveChoice()));
+        Layers = new(PadOriginalPage.Pages(() => _client.DialogLetsOut, () => _client.LeaveChoice(),
+            new PadWorldPage(client, _gait, () => Controllers.Settings.Preferences.Gait)));
+    }
+
+    private readonly PadGait _gait = new();
+
+    /// <summary>Whether the left stick, pushed this far, asks to run; null while the pad's interface does not play or the stick rests, when the game's option decides.</summary>
+    internal bool? StickRuns(double tilt)
+    {
+        var runs = _gait.Runs(Plays ? tilt : 0, Controllers.Settings.Preferences.Gait);
+        return Plays && tilt > 0 ? runs : null;
     }
 
     /// <summary>The layers of the pad's interface.</summary>
@@ -105,7 +115,7 @@ internal sealed class ViewerPad
     internal bool PadPauseHeld => Controllers.HoldsPause(_client.PauseSurfaces | (Plays && Layers.StopsWorld ? PadPauseSurface.Radial : PadPauseSurface.None), _client.InTurnBasedRound);
 
     /// <summary>The pad plays by the layers: "A Direct" is chosen and a pad is in hand.</summary>
-    public bool Plays => Controllers is { Device: ActiveDevice.Pad, Settings.Pad: PadScheme.Direct };
+    public bool Plays => Controllers.PadInterfacePlays;
 
     /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes. Null when nothing is left.</summary>
     public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || !Plays ? intent

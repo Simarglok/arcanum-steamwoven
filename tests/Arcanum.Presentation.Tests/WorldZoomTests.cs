@@ -58,6 +58,20 @@ public sealed class WorldZoomTests
         Near(1.000001,WorldZoomPolicy.Absolute(1,1.000001));
     }
     [TestMethod]
+    [DataRow(1, 0, 2)]
+    [DataRow(1.5, 0, 2)]
+    [DataRow(2, 0, 4)]
+    [DataRow(4, 0, 1)]
+    [DataRow(8, 0, 1)]
+    [DataRow(4, 2, 2)]
+    [DataRow(4, 4, 0)]
+    public void APressGoesToTheNextStepAndRoundAndNeverToOneTheMapCannotShow(double shown, double floor, double next)
+        => Assert.AreEqual(next, WorldZoomPolicy.NextStep(shown, WorldZoomPolicy.PadSteps, floor) ?? 0);
+
+    [TestMethod]
+    public void WhereOneStepIsOfferedAPressChangesNothing() => Assert.IsNull(WorldZoomPolicy.NextStep(1, SteamwovenWorldZoom.Steps(1), 0));
+
+    [TestMethod]
     public void StrictSeparatePreferenceCodecUsesLiteralFallbackAndExactValues()
     {
         foreach (var json in new[] { null,"","bad","null","[]","{}","{\"zoom\":3}","{\"version\":2,\"zoom\":3}",
@@ -86,6 +100,7 @@ public sealed class WorldZoomTests
         Near(0,reducer.Reduce(neutral with {RightTrigger=1},context with {AdvanceTime=false}).ZoomDrive);
         Near(0,reducer.Reduce(neutral with {RightTrigger=1},context with {Modal=true}).ZoomDrive);
         Near(0,reducer.Reduce(neutral with {DeviceId=9,RightTrigger=1},context).ZoomDrive);
+        Near(0,reducer.Reduce(neutral with {RightTrigger=1},context with {TriggersZoom=false}).ZoomDrive);
         Assert.AreEqual(InputMethod.Gamepad,reducer.Method);
         reducer.FocusChanged(false); Assert.IsFalse(reducer.Reduce(pad,context).Accepted);
         reducer.Reduce(neutral,context); reducer.Reduce(pad,context); reducer.Reduce(neutral,context);

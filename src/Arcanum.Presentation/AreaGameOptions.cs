@@ -22,7 +22,7 @@ public enum AreaOption
     Brightness, TextDuration, Floats, FloatSpeed, CombatTaunts,
     Effects, Voice, Music,
     Rules, ControlScheme, PromptStyle, EvidenceLog,
-    PadPause, PadHolds, LeftDeadzone, LeftSensitivity, RightDeadzone, RightSensitivity,
+    PadPause, PadHolds, LeftDeadzone, LeftSensitivity, RightDeadzone, RightSensitivity, PadGait,
 }
 
 /// <param name="Max">The original's highest value (a slider's 10 unless its record says otherwise, a list's last message number; a
@@ -78,7 +78,7 @@ public static class AreaOptionTable
     /// <summary>ARC-GPAD-1374, ARC-GPAD-1463: the controller scheme controls' values (project lists, no game file): <see cref="ControlChoice"/> (the
     /// Controls line) and <see cref="Arcanum.Input.PromptStyle"/> in their order, the pad pause off and on, and <see cref="PadHoldMode"/> in its order.</summary>
     public const string ControlSchemes = "project:control scheme", PromptStyles = "project:prompt style",
-        PadPauses = "project:pad pause", PadHoldModes = "project:pad holds";
+        PadPauses = "project:pad pause", PadHoldModes = "project:pad holds", PadGaits = "project:pad gait";
 
     /// <summary>Every control of the original's table (0x5CCD78, three pages of eight slots; OP2).</summary>
     public static IReadOnlyList<AreaOptionControl> All { get; } = Array.AsReadOnly(new AreaOptionControl[]
@@ -121,6 +121,8 @@ public static class AreaOptionTable
         new(AreaOption.LeftSensitivity, AreaOptionsPage.Controls, 5, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "left stick sensitivity", StickTuning.Middle, null, Project: true),
         new(AreaOption.RightDeadzone, AreaOptionsPage.Controls, 6, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "right stick deadzone", StickTuning.Middle, null, Project: true),
         new(AreaOption.RightSensitivity, AreaOptionsPage.Controls, 7, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "right stick sensitivity", StickTuning.Middle, null, Project: true),
+        // The page Controls is full.
+        new(AreaOption.PadGait, AreaOptionsPage.Video, 7, AreaOptionKind.List, 1, 1, PadGaits, "pad gait", (int)PadGaitChoice.Tilt, null, Project: true),
     });
 
     public static AreaOptionControl Of(AreaOption option) => All[(int)option];
@@ -159,6 +161,7 @@ public sealed record AreaGameOptions(int Difficulty, int CombatMode, bool AutoAt
         AreaOption.PromptStyle => (int)Schemes.Prompts,
         AreaOption.PadPause => Schemes.Preferences.PauseRealTime ? 1 : 0,
         AreaOption.PadHolds => (int)Schemes.Preferences.Holds,
+        AreaOption.PadGait => (int)Schemes.Preferences.Gait,
         AreaOption.LeftDeadzone => Schemes.Preferences.LeftStick.Deadzone,
         AreaOption.LeftSensitivity => Schemes.Preferences.LeftStick.Sensitivity,
         AreaOption.RightDeadzone => Schemes.Preferences.RightStick.Deadzone,
@@ -387,6 +390,7 @@ public sealed class AreaOptionsTexts
         [AreaOption.PadPause] = "Pad Pause", [AreaOption.PadHolds] = "Pad Holds",
         [AreaOption.LeftDeadzone] = "Left Deadzone", [AreaOption.LeftSensitivity] = "Left Speed",
         [AreaOption.RightDeadzone] = "Right Deadzone", [AreaOption.RightSensitivity] = "Right Speed",
+        [AreaOption.PadGait] = "Walk and Run",
     };
     private static readonly IReadOnlyDictionary<string, string[]> ProjectControlValues = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
@@ -396,6 +400,7 @@ public sealed class AreaOptionsTexts
         [AreaOptionTable.PromptStyles] = ["Auto", "Xbox", "PlayStation", "Nintendo", "Steam Deck"],
         [AreaOptionTable.PadPauses] = ["Off", "On"],
         [AreaOptionTable.PadHoldModes] = ["Hold", "Toggle"],
+        [AreaOptionTable.PadGaits] = ["By tilt", "By switch"],
     };
     private readonly Func<string, int, string?> _original;
 
