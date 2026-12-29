@@ -92,11 +92,29 @@ public sealed record InterfaceRuleProfile
     /// </summary>
     public bool EscapeLeavesAskingShop { get; init; }
 
+    /// <summary>
+    /// Ledger HK16 (ARC-UI-6588): a click on a quick slot has no turn test in the original (its key has one, HK8), so in a turn-based round it uses the slot's item on another critter's turn, and for no action points.
+    /// Steamwoven refuses that use as the key and the inventory window do (doubtful behaviour, owner rule 2026-12-27); Original keeps it.
+    /// </summary>
+    public bool QuickSlotClickIgnoresTurn { get; init; }
+
+    /// <summary>
+    /// Ledger IA4 (ARC-UI-6588): an item whose spell takes an item of the pack for its target, used from a quick slot with the inventory window closed, puts its cursor over the game view, where nothing can be picked.
+    /// Steamwoven opens the inventory window under the cursor, as the original does for the spell itself (0x57BC70; doubtful behaviour, owner rule 2026-12-27); Original keeps the window closed.
+    /// </summary>
+    public bool QuickSlotPackTargetUnseen { get; init; }
+
+    /// <summary>
+    /// The original tells the chance of an action before it is made only on its combat panel (0x554830). Steamwoven tells it for each action the rules give a number for, on the
+    /// screens of the pad (<see cref="ActionChances"/>, a Steamwoven addition, owner decision 2026-12-29); Original keeps to the panel.
+    /// </summary>
+    public bool ActionChancesHidden { get; init; }
+
     /// <summary>The original with every recorded fix and addition; the default setting.</summary>
     public static readonly InterfaceRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
-    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true, HeldListPressRepeats = true, QuantityAskedInHiddenBar = true, EscapeLeavesAskingShop = true, FollowerCycleButtonsSilent = true };
+    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true, HeldListPressRepeats = true, QuantityAskedInHiddenBar = true, EscapeLeavesAskingShop = true, ActionChancesHidden = true, FollowerCycleButtonsSilent = true, QuickSlotClickIgnoresTurn = true, QuickSlotPackTargetUnseen = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<InterfaceRuleProfile> All { get; } = new[] { Steamwoven, Original };

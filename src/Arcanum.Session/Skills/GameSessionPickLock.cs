@@ -72,12 +72,7 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(target);
         if (_hero is null || HeroDead()) return RejectPickLock(GameSessionFailure.PickLockUnavailable);
-        if (!ValidPickLockTarget(target)) return RejectPickLock(GameSessionFailure.InvalidOpenable);
-        if (lockpick is not null)
-        {
-            if (LockpickRefusal(lockpick) is var refusal && refusal != GameSessionFailure.None) return RejectPickLock(refusal);
-            if (!_inventory.Hero.InPack(lockpick.Entity)) return RejectPickLock(GameSessionFailure.ItemNotAvailable);
-        }
+        if (PickLockRefusal(target, lockpick, hero: true) is var refusal && refusal != GameSessionFailure.None) return RejectPickLock(refusal);
         if (!IsCurrent(expected)) return RejectPickLock(GameSessionFailure.StaleVersion);
 
         SessionCombatResult? charge = null;
@@ -96,6 +91,18 @@ public sealed partial class GameSessionOwner
         }
         return PickLockStep(target, lockpick, HeroSkillRequest(Skill.PickLocks, LockpickCondition(lockpick))) with { Charge = charge };
     }
+
+    // Why a user cannot try this lock with these lockpicks: the hero's own lie in its pack, an NPC's do not.
+    private GameSessionFailure PickLockRefusal(SessionPickLockTarget target, SessionLockpick? lockpick, bool hero) =>
+        !ValidPickLockTarget(target) ? GameSessionFailure.InvalidOpenable
+        : lockpick is null ? GameSessionFailure.None
+        : LockpickRefusal(lockpick) is var refusal && refusal != GameSessionFailure.None ? refusal
+        : _inventory.Hero.InPack(lockpick.Entity) != hero ? GameSessionFailure.ItemNotAvailable : GameSessionFailure.None;
+
+    SessionAttemptCheck IActionChancePort.PickLock(SessionNpcSkillUser? user, SessionPickLockTarget target, SessionLockpick? lockpick) =>
+        PickLockRefusal(target, lockpick, hero: user is null) is var refusal && refusal != GameSessionFailure.None ? new(refusal)
+        : SkillUserRequest(user, Skill.PickLocks, LockpickCondition(lockpick)) is not { } request ? new(GameSessionFailure.PickLockUnavailable)
+        : new(GameSessionFailure.None, WithLockFacts(request, target, lockpick));
 
     // The target's bounds: a portal or container the session knows, its lock difficulty and the light at it.
     private bool ValidPickLockTarget(SessionPickLockTarget target) =>

@@ -960,29 +960,40 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(target);
         if (_hero is null || QueryHeroAttack() is not { } hero) return null;
-        if (Resolve(target.Target, out var record, out var facts, out _) != GameSessionFailure.None) return null;
+        if (Resolve(target.Target, out var record, out var facts, out _) != GameSessionFailure.None || targetLight is < 0 or > AttackRules.MaxLightLevel) return null;
         BoomerangHero(ref hero);
-        var status = LifeRules.Evaluate(record.State, facts!);
-        var defending = Levelled(target);
-        try
-        {
-            if (targetLight is < 0 or > AttackRules.MaxLightLevel) return null;
-            var defender = defending.Combatant(status, record.State, _rules.Combat) with { LightLevel = targetLight };
-            return AttackChanceRules.Preview(new AttackRequest
-            {
-                Attacker = hero.Combatant,
-                Target = defender,
-                Weapon = hero.Weapon,
-                Skill = hero.Skill,
-                SkillLevel = hero.SkillLevel,
-                Training = hero.Training,
-                Distance = distance,
-                CoverRating = lineOfFire?.Cost ?? 0,
-                LineOfFireBlocked = lineOfFire?.Blocked ?? false,
-                Difficulty = _difficulty,
-            });
-        }
+        var attack = new SessionAttack(target) { Distance = distance, LineOfFire = lineOfFire, TargetLight = targetLight };
+        if (StrikeDefender(attack, target, record, facts!) is not { } defender) return null;
+        try { return AttackChanceRules.Preview(StrikeRequest(attack, hero, defender, null, null, null)); }
         catch (ArgumentException) { return null; }
+    }
+
+    // The attack's own request with the refusals a player can be told; the reach is left out, since a planned blow is struck after the way to the foe.
+    SessionAttemptStrike IActionChancePort.Blow(SessionAttack attack)
+    {
+        if (_hero is null || QueryHeroAttack() is not { } hero || !HeroActs()) return new(GameSessionFailure.AttackUnavailable);
+        if (Resolve(attack.Target.Target, out var record, out var facts, out _) is var resolved && resolved != GameSessionFailure.None) return new(resolved);
+        if (HeroStrikes(attack, ref hero, out var thrown) is var refusal && refusal != GameSessionFailure.None) return new(refusal);
+        if (LifeRules.Evaluate(record.State, facts!).IsDead && hero.Skill != CombatSkill.Throwing) return new(GameSessionFailure.InvalidLifeTarget);
+        if (attack.TargetLight is < 0 or > AttackRules.MaxLightLevel || StrikeDefender(attack, attack.Target, record, facts!) is not { } defender) return new(GameSessionFailure.InvalidAttack);
+        var request = StrikeRequest(attack, hero, defender, null, null, thrown);
+        return request.AmmunitionShort ? new(GameSessionFailure.AmmoShort) : new(GameSessionFailure.None, request);
+    }
+
+    AttackChance? IActionChancePort.PanelChance(SessionAttack attack) =>
+        QueryHeroAttackChance(attack.Target, attack.Distance, attack.LineOfFire, attack.TargetLight ?? AttackRules.MaxLightLevel);
+
+    private bool HeroActs() => _life.Hero is { } life && LifeRules.Evaluate(life.State, HeroLifeFacts(life.State)).IsActive;
+
+    // The hero as a wielded weapon strikes: ARC-COMBAT-019: the attack start refuses while the hero's boomerang is away (0x434B00, attacker field 219 bit 0x4);
+    // ARC-COMBAT-017: a thrown weapon is checked with the throwing skill and its thrown range (RH1).
+    private GameSessionFailure HeroStrikes(SessionAttack attack, ref SessionHeroAttack hero, out string? thrown)
+    {
+        thrown = null;
+        if (HeroBoomerangAway()) return GameSessionFailure.WeaponInFlight;
+        if (ThrowingHero(ref hero, attack.Throw, attack.Flight, out thrown) is var failure && failure != GameSessionFailure.None) return failure;
+        if (thrown is null) BoomerangHero(ref hero);
+        return hero.Supported ? GameSessionFailure.None : GameSessionFailure.AttackUnsupported;
     }
 
     /// <summary>
@@ -1107,15 +1118,9 @@ public sealed partial class GameSessionOwner
             attack.LineOfFire is { Cost: < 0 or > AttackResolver.MaxMagnitude } || attack.TargetCell is { } cell && !DropCellFits(cell) ||
             attack.TargetLight is < 0 or > AttackRules.MaxLightLevel)
             return RejectAttack(GameSessionFailure.InvalidAttack);
-        // ARC-COMBAT-019: the attack start refuses while the hero's boomerang is away (0x434B00, attacker field 219 bit 0x4).
-        // ARC-COMBAT-023: the throw starter (0x434F80) makes no such test.
-        if (pending is null && pack is null && HeroBoomerangAway()) return RejectAttack(GameSessionFailure.WeaponInFlight);
-        // ARC-COMBAT-017: the reach is the weapon's (RH1); a thrown weapon is then checked with the throwing skill and its thrown range.
+        // ARC-COMBAT-023: the throw starter (0x434F80) makes none of the wielded weapon's tests.
         var thrown = pack?.Item;
-        if (pending is null && pack is null && ThrowingHero(ref hero, attack.Throw, attack.Flight, out thrown) is var throwFailure && throwFailure != GameSessionFailure.None)
-            return RejectAttack(throwFailure);
-        if (pending is null && thrown is null) BoomerangHero(ref hero);
-        if (pending is null && !hero.Supported) return RejectAttack(GameSessionFailure.AttackUnsupported);
+        if (pending is null && pack is null && HeroStrikes(attack, ref hero, out thrown) is var strikes && strikes != GameSessionFailure.None) return RejectAttack(strikes);
         // ARC-COMBAT-018: a missed throw scatters from its target location (RH2).
         var scatterFrom = thrown is null ? null : pack?.Target ?? attack.Throw!.Target ?? attack.TargetCell;
         if (thrown is not null && (scatterFrom is not { } from || !DropCellFits(from))) return RejectAttack(GameSessionFailure.InvalidAttack);
@@ -1180,9 +1185,11 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-1483 (CP1–CP3): the hit's combat-point scripts run before the damage step (0x4B3770), at the landing for a shot that flew.
         // ARC-SCRIPT-4204: a miss resolved at once asks for the weapon's miss script here too.
         // ARC-SCRIPT-2841 (TQ31): a critical miss's self-hit asks them too, before its damage step, but only where the attack is resolved at once: a shot or a throw that flies runs no hit step on the self-hit (the projectile ends on the attacker's own tile).
-        if (attack.HitScripts is { } hitScripts && HitScriptEventOf(resolution, !(pending is null && attack.Flight), !(attack.Flight || throwing),
+        if (attack.HitScripts is { } hitScripts && HitScriptSteps.HitScriptEventOf(resolution, !(pending is null && attack.Flight), !(attack.Flight || throwing),
                 new(pending is null ? WieldedEntity() : pending.WeaponItem, false, pending is not null, pending?.Thrown is not null)) is { } hitEvent)
             hitScripts(hitEvent);
+        var left = HitScriptSteps.TargetLeft(this, target.Target, resolution);
+        if (!HitScriptSteps.AsksDamageScript(this, left == HitTargetLeft.Standing)) attack = attack with { TakingDamage = null };
         // ARC-DEV-261 (GT198): the victim's script comes before the invulnerable gate, so a prevented damage asks it too; its answer cannot change the outcome.
         if (resolution.Refusal == AttackRefusal.None && resolution.Damage is { Prevented: not DamagePrevention.None } blocked) attack.TakingDamage?.Invoke(blocked.Recipient);
         if (resolution.Refusal != AttackRefusal.None || LifeDamage.FromAttack(resolution) is not { } damage)
@@ -1190,23 +1197,18 @@ public sealed partial class GameSessionOwner
                 GameSessionFailure.None, resolution, null, null, null, null, GameSessionFailure.None, Version) { Ammunition = ammunition, Shots = flying, Scatter = scatter };
 
         var recipient = resolution.Damage!.Recipient;
-        // ARC-MAGIC-5736 (PF17; 0x4B4390, dead test 0x4B4784), Original: a shot that met a corpse asks the victim's script, whose answer changes nothing, and leaves before every write.
-        if (pending is not null && recipient == DamageRecipient.Target && request.Target.Conditions.HasFlag(CombatantConditions.Dead))
-        {
-            attack.TakingDamage?.Invoke(recipient);
-            return new(GameSessionDisposition.NoChange, GameSessionFailure.None, resolution, null, null, null, null, GameSessionFailure.None, Version) { Corpse = true };
-        }
         // ARC-MAGIC-023: the hero's worn items and the context's weapon (0x4B2210: the wielded weapon, or the projectile's item) for the
         // damage step's item events, as they are before the step.
         var heroWorn = _equipment.Worn.Values.OrderBy(item => item.Slot).Select(item => item.Entity).ToArray();
         var contextWeapon = pending is null ? WieldedEntity() : pending.WeaponItem;
         // ARC-DEV-261 (GT198–GT199): the victim's taking-damage script comes first in the damage apply; a veto ends the whole step (the rolls and the ammunition stay spent).
-        if (attack.TakingDamage is { } asks && !asks(recipient))
+        // ARC-MAGIC-5736 (PF17; dead test 0x4B4784): so does a target that is dead or destroyed by now, whatever its script answers.
+        if (attack.TakingDamage is { } asks && !asks(recipient) || left != HitTargetLeft.Standing)
             return new(resolution.Fate != FateUse.None && pending is null || concealmentEnded || spent || throwing ? GameSessionDisposition.Changed : GameSessionDisposition.NoChange,
-                GameSessionFailure.None, resolution, recipient, null, null, null, GameSessionFailure.None, Version)
-            { Ammunition = ammunition, Shots = flying, Scatter = scatter, Vetoed = true };
+                GameSessionFailure.None, resolution, left == HitTargetLeft.Dead ? null : recipient, null, null, null, GameSessionFailure.None, Version)
+            { Ammunition = ammunition, Shots = flying, Scatter = scatter, Vetoed = left != HitTargetLeft.Dead, Corpse = left == HitTargetLeft.Dead };
         // ARC-SCRIPT-2828 (0x4B47F8): the victim's worn armour runs its critical-hit script after the victim's own and before the hit points are written.
-        NotifyArmourCritical(attack.ArmourScripts, resolution, recipient == DamageRecipient.Target ? attack.TargetWorn : attack.HeroWorn,
+        HitScriptSteps.NotifyArmourCritical(attack.ArmourScripts, resolution, recipient == DamageRecipient.Target ? attack.TargetWorn : attack.HeroWorn,
             QueryLife(recipient == DamageRecipient.Target ? target.Target : SessionLifeTarget.Hero).View?.Status);
         // ARC-DEV-312: the hero is the killer of a target it kills (its critical self-hit has none).
         var applied = ApplyDamage(Version, recipient == DamageRecipient.Target ? target.Target : SessionLifeTarget.Hero, damage, killer: recipient == DamageRecipient.Target ? SessionSpellCaster.Hero : null);

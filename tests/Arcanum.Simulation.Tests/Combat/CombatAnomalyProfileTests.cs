@@ -29,6 +29,8 @@ public sealed class CombatAnomalyProfileTests
         Assert.AreEqual((false, true), (steamwoven.HeroAttacksBackAtOwnFollowers, original.HeroAttacksBackAtOwnFollowers));
         // ARC-COMBAT-3665: ATB8's switch.
         Assert.AreEqual((false, true), (steamwoven.OwnFollowerAttackTakesTurn, original.OwnFollowerAttackTakesTurn));
+        // The start of a turn-based fight by a foe in sight.
+        Assert.AreEqual((false, true), (steamwoven.TurnBasedFightWaitsForBlow, original.TurnBasedFightWaitsForBlow));
         // ARC-COMBAT-3861: ATB24's switch.
         Assert.AreEqual((false, true), (steamwoven.WineFidgetRefusesAttackBack, original.WineFidgetRefusesAttackBack));
         // ARC-AI-3976: ATB27's switch.
@@ -42,6 +44,7 @@ public sealed class CombatAnomalyProfileTests
         Assert.AreEqual((false, true), (steamwoven.ActionFramePastLastNeverHits, original.ActionFramePastLastNeverHits));
         // ARC-MAGIC-5714: PF16's switch.
         Assert.AreEqual((false, true), (steamwoven.ShotStrikesGoneTarget, original.ShotStrikesGoneTarget));
+        Assert.AreEqual((false, true), (steamwoven.GoneTargetAsksDamageScript, original.GoneTargetAsksDamageScript));
         Assert.AreEqual((false, true), (steamwoven.BlockedAttackerStandsStill, original.BlockedAttackerStandsStill));
         Assert.AreEqual((false, true), (steamwoven.OrderedAttackOnUnbreakableNeverEnds, original.OrderedAttackOnUnbreakableNeverEnds));
         CollectionAssert.AreEqual(new[] { steamwoven, original }, CombatAnomalyProfile.All.ToArray());

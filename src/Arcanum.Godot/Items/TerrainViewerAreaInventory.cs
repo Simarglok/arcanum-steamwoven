@@ -423,19 +423,22 @@ public partial class TerrainViewerApp
                // the hero's doll toggle is set.
                HeroRatings = _combatHost?.HeroDollRatings(_areaSession!) };
 
+    /// <summary>The words of an item's use: in the window when it is open, else (a quick slot) on the map's status line.</summary>
+    private void TellItemUse(string message)
+    {
+        _inventoryStatus = message;
+        if (InventoryOpen) _inventoryPanel!.Render(InventoryView(_inventoryPanel.Holder), message);
+        else { _portalNotice = message; RefreshAreaStatus(); }
+    }
+
     private void HealCritter(string item, string target, bool charged = false) => ItemAimHost.HealCritter(item, target, charged);
 
     /// <summary>ARC-SKILLS-006: lockpicks chosen in the window: it closes and the next left press on a door or window picks its
     /// lock (the original's use of lockpicks on an object, 0x571CB0); a press elsewhere cancels.</summary>
     private protected void ArmLockpick(string item)
     {
-        if (!InventoryOpen || !InventoryActive) return;
-        if (_inventoryHost!.Lockpick(_areaSession!, item, _areaKitLockpicks) is null)
-        {
-            _inventoryStatus = "not used: not lockpicks the hero holds";
-            _inventoryPanel!.Render(InventoryView(_inventoryPanel.Holder), _inventoryStatus);
-            return;
-        }
+        if (!InventoryActive) return;
+        if (_inventoryHost!.Lockpick(_areaSession!, item, _areaKitLockpicks) is null) { TellItemUse("not used: not lockpicks the hero holds"); return; }
         // ARC-DEV-110 (MIG16 S3): the lockpicks are the item target mode (16). The original's opener (0x571AA0) closes the inventory
         // and pops it when the item's target mask has no inventory bit (a lock is not an inventory item): the window closes through its
         // End routine, then the mode takes the base; a target or pick pocket armed before it is left first (the mode replaces it).
@@ -589,10 +592,10 @@ public partial class TerrainViewerApp
                 TakeFromBody(item, drop.Quick);
                 return;
             case AreaInventoryDropKind.Plant:
-                // ARC-UI-065: the hero's item released on the victim's grid in the steal window, or a right release on the hero's item, is one plant
-                // attempt (0x575100, IW35; PROJECT: a planted item goes to the victim's first free place, not the released cell).
-                GD.Print($"ARC-UI-065 steal drag plant item={item} location={drop.GridSlot?.ToString() ?? "-"}");
-                if (holder is not null && holder == _pickPocketVictim) { PickPocketAttempt(Arcanum.Simulation.Skills.PickPocketDirection.Plant, item, drop.Quick); return; }
+                // ARC-UI-065: the hero's item released on the victim's side in the steal window, or a right release on the hero's item, is one plant
+                // attempt (0x575100, IW35); the planted item goes to the victim's first free place, not the released one. A slot of the victim's doll must take the item first.
+                GD.Print($"ARC-UI-065 steal drag plant item={item} location={drop.Slot?.ToString() ?? drop.GridSlot?.ToString() ?? "-"}");
+                if (holder is not null && holder == _pickPocketVictim && (drop.Slot is not { } onto || AreaHolderWear.Takes(session, _inventoryHost, holder, _inventoryHost.Wearable(session, item, _areaKitWear), onto))) { PickPocketAttempt(Arcanum.Simulation.Skills.PickPocketDirection.Plant, item, drop.Quick); return; }
                 message = $"{name} went back to its place";
                 break;
             case AreaInventoryDropKind.Give:

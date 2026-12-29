@@ -106,7 +106,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     public int Unlaunched;
 
     private long? _npcShotLaunching;
-    private Action? _thrownScriptAfterStrike;
+    private Action? _missScriptAfterStrike;
 
     /// <summary>
     /// ARC-MAGIC-5631, ARC-COMBAT-5823 (ledger PF1, PF2): the row of a flight's shooter, thrower or target by its session entity: the shown map's own, else that of a critter standing here which the shown map does not list
@@ -443,17 +443,17 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
                 goalEnd: turn != BoomerangTurnEnd.EndsWithScripts);
             return turn == BoomerangTurnEnd.Flies ? ProjectileCrossResult.Turned : ProjectileCrossResult.Ended;
         }
-        EndOnTile(projectile, hit ? Arcanum.Scripting.Scr.ScrPoint.Hit : Arcanum.Scripting.Scr.ScrPoint.Miss, target, afterStrike: true);
+        EndOnTile(projectile, hit ? Arcanum.Scripting.Scr.ScrPoint.Hit : Arcanum.Scripting.Scr.ScrPoint.Miss, target, afterMiss: !hit);
         return ProjectileCrossResult.Ended;
     }
 
     /// <summary>ARC-COMBAT-017: a shot ends on the tile the projectile is on: a thrown item lands there (0x4B2690, flag 0x40) and the
     /// ground is drawn again; any other shot is gone (after a strike the session holds it no more).</summary>
     /// <summary>
-    /// <paramref name="scriptPoint"/> (ARC-MAGIC-042, ledger TI4): the thrown item's script point (7 hit, 8 miss) to run where it landed; null for the goal's own end, which asks no item event (GT53). With <paramref name="afterStrike"/>
-    /// the run waits for the end of the strike (<see cref="RunThrownItemScriptAfterStrike"/>: the victim's own hit handling goes first, the original resolves the hit before the item's script); otherwise it runs at once.
+    /// <paramref name="scriptPoint"/> (ARC-MAGIC-042, ledger TI4): the thrown item's script point (7 hit, 8 miss) to run where it landed; null for the goal's own end, which asks no item event (GT53). It runs at once: the hit's
+    /// before the damage step (0x4B2F60, ledger R6517-1). With <paramref name="afterMiss"/> a strike that hit nothing keeps the miss script back until the strike's end (<see cref="RunMissScriptAfterStrike"/>).
     /// </summary>
-    public void EndOnTile(AreaProjectile projectile, int? scriptPoint = null, string? scriptTarget = null, bool afterStrike = false)
+    public void EndOnTile(AreaProjectile projectile, int? scriptPoint = null, string? scriptTarget = null, bool afterMiss = false)
     {
         live.ProjectileHostOrNull?.Finish(projectile);
         var owner = projectile.Owner;
@@ -467,15 +467,15 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         // ARC-MAGIC-042 (TI4): the item's hit or miss script runs where it landed (the hero's throw; a failed landing runs nothing).
         if (scriptPoint is not { } point || landed.Disposition == GameSessionDisposition.Rejected) return;
         var tile = projectile.Flight.Tile;
-        if (afterStrike) _thrownScriptAfterStrike = () => live.RunThrownItemScript(projectile, thrown.Item, tile, point, scriptTarget);
+        if (afterMiss) _missScriptAfterStrike = () => live.RunThrownItemScript(projectile, thrown.Item, tile, point, scriptTarget);
         else live.RunThrownItemScript(projectile, thrown.Item, tile, point, scriptTarget);
     }
 
-    /// <summary>Runs the thrown item's script a strike kept back (ARC-MAGIC-042): called at the end of <see cref="Strike"/>, after the victim's hit handling and the shot's end event.</summary>
-    public void RunThrownItemScriptAfterStrike()
+    /// <summary>Runs the thrown item's miss script a strike that hit nothing kept back (ARC-MAGIC-042): called at the end of <see cref="Strike"/>, after the shot's end event.</summary>
+    public void RunMissScriptAfterStrike()
     {
-        var run = _thrownScriptAfterStrike;
-        _thrownScriptAfterStrike = null;
+        var run = _missScriptAfterStrike;
+        _missScriptAfterStrike = null;
         run?.Invoke();
     }
 
@@ -653,7 +653,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         }
         var end = HeroStrike(projectile, kind, struck);
         FireShotEnd(projectile, events);
-        RunThrownItemScriptAfterStrike();
+        RunMissScriptAfterStrike();
         return end;
     }
 
@@ -683,7 +683,6 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
             else TrapShotSounds(trap.Value.Shooter, struck);
         }
         FireShotEnd(projectile, events);
-        RunThrownItemScriptAfterStrike();
         return end;
     }
 

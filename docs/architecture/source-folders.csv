@@ -242,6 +242,7 @@ World,MapResidentRows.cs,Maps
 World,ObjectMark.cs,Residency
 World,OriginalHomeKey.cs,Input
 World,OriginalScroll.cs,Input
+World,Pad*.cs,Pad
 World,PerfProbe.cs,Diagnostics
 World,PickHideRules.cs,Interface
 World,RecordResolver.cs,Maps
@@ -325,7 +326,6 @@ Session,FollowerTeaching.cs,Skills
 Session,GameSessionFollowerSkills.cs,Skills
 Session,GameSessionFollowers.cs,Party
 Session,GameSessionFrameClocks.cs,Clock
-Session,GameSessionGambling.cs,Skills
 Session,GameSessionGeneratedOnce.cs,Items
 Session,GameSessionGeneratorItems.cs,Ai
 Session,GameSessionGenerators.cs,Ai
@@ -447,6 +447,7 @@ Session,GameSessionWear.cs,Equipment
 Session,GogInstallerUnpacker.cs,Launcher
 Session,HdTextFontChoice.cs,Launcher
 Session,HeroDropRemoval.cs,Items
+Session,HitScriptSteps.cs,Combat
 Session,InventoryDomain*.cs,Items
 Session,ISpellMissileCaster.cs,Magic
 Session,ItemRefusalMessages.cs,Items
@@ -481,6 +482,11 @@ Session,SessionTraitArt.cs,Magic
 Session,SoundRuleProfile.cs,Sound
 Session,SpellRunDomain*.cs,Magic
 Session,StaleGoldHandles.cs,Items
+Session,BarterTrades.cs,Items
+Session,GambleDomain.cs,Skills
+Session,ActionChances.cs,Skills
+Session,GameSessionHolderStocks.cs,Items
+Session,HolderStocks.cs,Items
 Session,Steam*.cs,Launcher
 Session,Story.cs,Story
 Godot,AreaActionPointGaugeView.cs,Hud

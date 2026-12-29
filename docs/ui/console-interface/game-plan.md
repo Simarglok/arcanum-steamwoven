@@ -53,17 +53,19 @@ Issue [#6602](https://github.com/Simarglok/arcanum-steamwoven/issues/6602). In a
 Owner decision 2026-12-29: «Если проценты есть в коде игры то добавляем их, это полезное оказуаливание». What the rules work out as a number before the roll is shown, from the same function that then rolls. **Steamwoven shows all of the table; Original only what the original shows, the chance of a
 blow on its combat panel**, by a named switch of its own in [rule modes](../../world/rule-modes.md) (the split is the coordinator's decision). [#6601](https://github.com/Simarglok/arcanum-steamwoven/issues/6601) is the one place that answers; the screens only ask it.
 
-The common check is `SkillCheckRules.Run` (R `Skills/SkillCheckRules.cs`): a roll of 1 to 100 plus the difficulty must not go over the effectiveness, so the chance is the effectiveness less the difficulty, from 0 to 100. A fate point armed for the skill makes it sure.
+The common check is `SkillCheckRules.Run` (R `Skills/SkillCheckRules.cs`): a roll of 1 to 100 plus the difficulty must not go over the effectiveness, so the chance is the effectiveness less the difficulty, from 0 to 100. A fate point armed for the skill makes it sure. The place to ask is `GameSessionOwner.Chances` (S `Skills/ActionChances.cs`), for a spell
+`SessionSpellCaster.ResistChance` (S `Magic/SessionSpellCasterChances.cs`); both answer nothing under the Original rules but the panel's number for a blow. The fate point "spell at maximum" makes no spell sure: the target can still
+resist, so the answer stays a percentage that counts what the point changes.
 
 | Action | Is there a number before the roll | What the pad shows |
 | --- | --- | --- |
 | Pick a lock | **Yes, and it can be asked:** `QueryPickLockScore` (S `Skills/GameSessionFollowerSkills.cs`), hero and companion. A companion picks with his own lockpicks, so he is asked with them and not with the hero's, as the choice of the best does | The percentage |
 | Disarm a known trap | **Yes, and it can be asked:** `QueryDisarmScore` (same file). A master who fails without a critical failure rolls once more (`TrapRules.DisarmCase`), which the score leaves out | The percentage with the second roll |
-| Pick a pocket, plant | **Yes, but not to be asked yet:** the request is built inside `PickPocketStep` (S `Skills/GameSessionPickPocket.cs`) against the victim's perception, with the size of the thing | The percentage for each thing |
+| Pick a pocket, plant | **Yes, asked by `Chances.PickPocket`:** the request is `PocketRequest` (S `Skills/GameSessionPickPocket.cs`) against the victim's perception, with the size of the thing | The percentage for each thing |
 | To be noticed at it | **Yes:** `PickPocketRules.Detection`: a critical failure always, any other only for the untrained, against the victim's perception out of 20; a master who plants never | A second percentage |
-| Stake coins | **Yes, not to be asked yet:** `ThrowBet` (S `Skills/GameSessionGambling.cs`) against the merchant's level. The roll itself is **saved**, so the pad shows the chance and never whether this stake would win | The percentage |
-| Heal with a healing thing | **Yes, not to be asked yet:** `HealStep` (S `Skills/GameSessionHeal.cs`) | The percentage |
-| Throw | **Yes, not to be asked yet:** the check of the throwing skill in `ThrowHeroItem` (S `Combat/GameSessionHeroThrow.cs`) | The percentage; none for a throw at a thing, which always hits |
+| Stake coins | **Yes, asked by `Chances.Stake`:** `GambleDomain.StakeRequest` (S `Skills/GambleDomain.cs`) against the merchant's level. The roll itself is **saved**, so the pad shows the chance and never whether this stake would win | The percentage |
+| Heal with a healing thing | **Yes, asked by `Chances.Heal`:** `HealStep` (S `Skills/GameSessionHeal.cs`) | The percentage |
+| Throw | **Yes, asked by `Chances.Throw`:** the check of the throwing skill in `ThrowHeroItem` (S `Combat/GameSessionHeroThrow.cs`) | The percentage; none for a throw at a thing, which always hits |
 | Blow or shot at a creature | **Yes, shown today:** `QueryHeroAttackChance`. It counts neither an aimed part nor the foe's dodge nor a machine that fails | The panel's number; in Steamwoven with the aimed part |
 | Blow or shot at a door, a chest, a thing | **No chance:** it always hits (`AttackResolver.Resolve`, R `Combat/`); only a machine that fails can spoil it | Nothing |
 | Spell on somebody who can resist | **Yes, in two rolls:** `SpellResistanceRules.Resist` (R `Magic/`), 100 against the resistance, then 20 against a save. The forecast of the AI, `FailChance`, rolls itself and cannot be asked | The percentage that it is resisted, counted over both rolls; for a spell that then still works, because it does damage or is kept up, the word is "resisted in part" (less damage, or a dearer upkeep). Like the chance of a blow it lets the player guess at the foe's defence, no more |

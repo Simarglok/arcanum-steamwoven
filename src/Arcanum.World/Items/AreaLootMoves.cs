@@ -42,7 +42,7 @@ public static class AreaLootMoves
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(host);
         InventoryMutationResult back = new(GameSessionDisposition.Rejected, GameSessionFailure.InvalidEquipment, null, null, session.Version);
-        if (wearable is null || AreaHolderWear.Refusal(session, host, body, wearable, slot) != EquipmentRefusal.None || AreaHolderWear.Filled(session, body, slot)) return back;
+        if (wearable is null || !AreaHolderWear.Takes(session, host, body, wearable, slot)) return back;
         // A sale for nothing is this move: the item goes into the body's list and its worn record names it, in one revision.
         return session.NoteHeroTransferRefusal(session.BarterSellWorn(session.Version, body, item, slot, wearable, 0, wearable.Kind, host.NpcSlotInsertCheck?.Invoke(body) ?? AreaInventoryHost.DiagnosticInsertCheck,
             scripts: host.ItemScripts(session), npcWearer: host.NpcWearer?.Invoke(AreaHolderWear.MapOf(session, body), body), triggers: triggers));
@@ -73,7 +73,7 @@ public static class AreaLootMoves
 
     // The insert check of the shown holder (0x466510): the weight and the room of a body, dead or alive, the room alone of a container or a junk pile. A body the host has no combat values of answers its room.
     // A key for a critter that holds a key ring needs neither (0x4631A0).
-    private static SessionInsertCheck HolderCheck(GameSessionOwner session, AreaInventoryHost host, string holder)
+    internal static SessionInsertCheck HolderCheck(GameSessionOwner session, AreaInventoryHost host, string holder)
     {
         if (host.NpcGridInsertCheck?.Invoke(holder) is not { } critter)
             return item => session.QueryHolderRoom(holder, item) ? SessionInsertVerdict.Accepted : SessionInsertVerdict.NoRoom;

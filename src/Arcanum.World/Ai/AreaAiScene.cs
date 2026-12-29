@@ -95,6 +95,8 @@ public sealed record AreaAiScene
     public required Func<SessionCombatModeContext> HeroCombatMode { get; init; }
     /// <summary>ARC-COMBAT-3667: whether the turn-based option is on (the combat-mode entry then starts no fidget, ledger ATB10).</summary>
     public required Func<bool> HeroTurnBased { get; init; }
+    /// <summary>Whether the player is in the world, so that a foe going over to the attack may begin a turn-based fight: no rest window, no travel map and no pending map change or load.</summary>
+    public required Func<bool> FightMayBegin { get; init; }
     /// <summary>ARC-COMBAT-3609: the "auto attack" option (0x4B8230), which an attacked hero reads before it attacks back.</summary>
     public required Func<bool> HeroAutoAttack { get; init; }
     /// <summary>ARC-RENDER-038: the ART an NPC's body has for a request (its animation, weapon part and shield: an attack, a skill, a throw, the crouch), by the art id it has now, whether or not the shown window holds the NPC;
