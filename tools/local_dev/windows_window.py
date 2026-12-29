@@ -97,7 +97,7 @@ def main():
     p = argparse.ArgumentParser(); p.add_argument("game", type=Path); p.add_argument("out", type=Path); a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     user = a.out.resolve().parent / "settings"; user.mkdir(exist_ok=True)
-    os.environ["LAUNCHER_SETTINGS_TEST_PATH"] = str(user / "launcher.json")
+    os.environ["LAUNCHER_SETTINGS_TEST_PATH"] = str(user / "arcanum.cfg")
     set_screen(1920, 1080)
     runs = 0
 
@@ -111,7 +111,7 @@ def main():
         while time.time() < end and not windows():
             time.sleep(.2)
 
-    game = start(); wait()
+    game = start(); wait(); print("window after start:", windows(), flush=True)
     for i in range(3):
         time.sleep(1.5 if i else .3); state(f"first {i}", a.out)
     time.sleep(6); state("first settled", a.out)
@@ -119,12 +119,12 @@ def main():
     key(0x7A); state("after f11", a.out)
     game.kill(); game.wait()
     for f in user.rglob("*"):
-        if f.is_file() and f.suffix == ".json": print(f.name, f.read_text(errors="replace")[:600])
+        if f.is_file() and f.suffix == ".cfg": print(f.name, f.read_text(errors="replace")[:600])
     folder = a.out.resolve().parent / "synthetic-game"
     game_folder(folder)
     for thread in (False, True):
         settings = {"schema": 1, "gameRoot": str(folder), "gameSource": "other", "display": {"window": "fullscreen", "monitor": -1}, "separateRenderThread": thread}
-        (user / "launcher.json").write_text(json.dumps(settings))
+        (user / "arcanum.cfg").write_text("launcher=" + json.dumps(settings) + "\n")
         game = start(); wait(); time.sleep(4); state(f"play launcher thread {thread}", a.out)
         key(0x0D); time.sleep(12); state(f"play started thread {thread}", a.out)
         for _, pid in windows(): subprocess.run(["taskkill", "/F", "/PID", str(pid)], check=False)
