@@ -107,7 +107,7 @@ public sealed class PadSchematicsPage(IPadSchematicsPort game, PadPageFrame fram
         }
         if (skills.Length == 0) yield return Fact("Skill", "none needed", null);
         yield return Fact("Who builds it", npc ?? "You", null);
-        yield return new("open says", PadElementKind.Label, new(left, top + SaysTop, width, 80), sheet.ButtonText is { Length: > 0 } why ? why : State(sheet), TextSize) { Ink = sheet.Button == AssemblyButton.CanAssemble ? PadPicture.Green : PadPicture.Red };
+        yield return new("open says", PadElementKind.Label, new(left, top + SaysTop, width, 80), sheet.Button == AssemblyButton.CanAssemble ? CanBeBuilt : sheet.ButtonText is { Length: > 0 } why ? why : State(sheet), TextSize) { Ink = sheet.Button == AssemblyButton.CanAssemble ? PadPicture.Green : PadPicture.Red };
 
         PadElement Thing(string id, int at, AreaSchematicSlot slot, string detail, PadColour? ink) =>
             new(id, PadElementKind.Label, new(left, top + PartsTop + at * PartPitch, width, PartHeight), game.NameOf(slot), TextSize) { Detail = detail, Ink = ink, Picture = PictureOf(slot) };

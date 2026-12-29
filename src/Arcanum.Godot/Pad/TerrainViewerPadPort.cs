@@ -33,8 +33,8 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
     void IViewerPadPagesHost.ChooseLogbookTab(AreaLogbookTab tab) => SelectLogbookTab(tab);
     AreaMessageLog IViewerPadPagesHost.MessageLog => _messageLog;
     Texture2D? IViewerPadPagesHost.ItemPicture(string item) => InventoryItemArt(item);
-    (GameSessionOwner Session, AreaSchematicData? Data, SessionNpcCrafter? Crafter)? IViewerPadSchematicsHost.Schematics => SchematicsOpen && _areaSession is { } session ? (session, _schematicData?.Data, _schematicCrafter) : null;
-    SessionCraftLookup IViewerPadSchematicsHost.CraftItems => SchematicItems;
+    (ObjectMark Session, long Revision, AreaSchematicData? Data, SessionNpcCrafter? Crafter)? IViewerPadSchematicsHost.Schematics => SchematicsOpen && _areaSession is { } session ? (ObjectMark.Of(session), session.Version.Revision, _schematicData?.Data, _schematicCrafter) : null;
+    AreaSchematicsBook? IViewerPadSchematicsHost.ReadSchematics() => AreaSchematics.Book(_areaSession!, _schematicData?.Data, SchematicItems, AreaHoverIndex.TextProfile, _schematicCrafter);
     string IViewerPadSchematicsHost.ItemName(int description) => AreaSchematics.Name(description, _hoverNames?.Catalog);
     string IViewerPadSchematicsHost.NpcName(string npc) => ParticipantName(SessionCombatant.Critter(npc));
     Texture2D? IViewerPadSchematicsHost.PrototypePicture(int prototype) => SchematicPicture(prototype);

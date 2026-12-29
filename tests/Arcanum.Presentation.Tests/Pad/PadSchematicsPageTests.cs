@@ -87,7 +87,7 @@ public sealed class PadSchematicsPageTests
     {
         var (_, _, page, _, pad) = Open(() => Book);
         Assert.AreEqual(("Sheet 2000", "Herbs", "How it is made."), (The(page, "open title").Text, The(page, "open title").Detail, The(page, "open text").Text));
-        Assert.AreEqual(("thing 100", "in the bag: 3", "comes out, 5 of them", "can be built"), (The(page, "part 1 needed").Text, The(page, "part 1 needed").Detail, The(page, "comes out").Detail, The(page, "open says").Text));
+        Assert.AreEqual(("thing 100", "in the bag: 3", "comes out, 5 of them", "Can be built"), (The(page, "part 1 needed").Text, The(page, "part 1 needed").Detail, The(page, "comes out").Detail, The(page, "open says").Text));
         CollectionAssert.AreEqual(new[] { "Skill: none needed", "Who builds it: You" }, Facts(page));
         Turn(pad); Turn(pad); Turn(pad);
         CollectionAssert.AreEqual(new[] { "Skill in Electricity: 40, needs 30", "Who builds it: You" }, Facts(page));

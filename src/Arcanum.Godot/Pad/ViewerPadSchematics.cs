@@ -9,9 +9,9 @@ namespace Arcanum.TerrainViewer;
 /// <summary>What <see cref="ViewerPadSchematics"/> asks of the client.</summary>
 internal interface IViewerPadSchematicsHost
 {
-    /// <summary>The session, the data (null while they are read) and the NPC who builds, null for the hero; null while the window is closed.</summary>
-    (GameSessionOwner Session, AreaSchematicData? Data, SessionNpcCrafter? Crafter)? Schematics { get; }
-    SessionCraftLookup CraftItems { get; }
+    /// <summary>What the sheets are read from: the session and its revision, the data (null while they are read) and the NPC who builds, null for the hero; null while the window is closed.</summary>
+    (ObjectMark Session, long Revision, AreaSchematicData? Data, SessionNpcCrafter? Crafter)? Schematics { get; }
+    AreaSchematicsBook? ReadSchematics();
     string ItemName(int description);
     string NpcName(string npc);
     /// <summary>The picture a thing of this prototype has in the bag.</summary>
@@ -33,9 +33,8 @@ internal sealed class ViewerPadSchematics(IViewerPadSchematicsHost client, PadMe
     {
         get
         {
-            if (client.Schematics is not var (session, data, crafter)) { (_read, _book) = (null, null); return null; }
-            var now = (ObjectMark.Of(session), session.Version.Revision, data, crafter);
-            if (!Equals(_read, now)) (_read, _book) = (now, AreaSchematics.Book(session, data, client.CraftItems, AreaHoverIndex.TextProfile, crafter));
+            var now = client.Schematics;
+            if (!Equals(_read, now)) (_read, _book) = (now, now is null ? null : client.ReadSchematics());
             return _book;
         }
     }
