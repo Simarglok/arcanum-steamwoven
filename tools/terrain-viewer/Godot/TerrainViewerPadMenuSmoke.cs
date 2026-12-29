@@ -118,6 +118,50 @@ public partial class ViewerToolsApp
                 ends.Clear();
             }
 
+            // The press that takes the pad in hand opens nothing, the palette neither; with another scheme the button and the boxes are what they were.
+            await mouse();
+            await press(JoyButton.Start);
+            require(!PaletteOpen && !MainMenuOpen && _pad.Plays, "the first press only takes the pad in hand");
+            _gameSettings = _gameSettings with { Pad = PadScheme.Pointer }; ConfigureControllers();
+            await press(JoyButton.Start);
+            require(PaletteOpen && !MainMenuOpen, "with another scheme the button opens the palette");
+            ToggleWorldSettings();
+            HandleCloseRequest(); await frames(2);
+            require(QuitAsking && _quitPanel!._dialog.GetParent<Control>().Modulate.A == 1 && _pad.Canvas is not { Visible: true }, "and the box of the quit question is seen");
+            await press(JoyButton.B);
+            require(!QuitAsking && ends.Count == 0, "and takes B itself");
+            _gameSettings = _gameSettings with { Pad = PadScheme.Direct }; ConfigureControllers();
+            await press(JoyButton.LeftStick);
+
+            // The mouse in hand: the original's box is on screen, so it answers the first press.
+            await mouse();
+            HandleCloseRequest(); await frames(2);
+            require(QuitAsking && !_pad.Plays, "the question is asked with the mouse in hand");
+            await press(JoyButton.B);
+            require(!QuitAsking && ends.Count == 0, "the first press answers the box that is seen");
+            await press(JoyButton.LeftStick);
+
+            // A quick save the game refuses says why in the menu.
+            await Presses(JoyButton.Start, JoyButton.DpadDown);
+            _worldResetPending = true;
+            try { MainMenuCommand(() => _mainMenu!.Confirm()); } finally { _worldResetPending = false; }
+            require(MainMenuOpen && _mainMenu!.Notice is { Length: > 0 }, "a refused quick save leaves the menu and says why");
+            await press(JoyButton.Start);
+
+            // The bug report over a question: the pad answers nothing behind it.
+            await Presses(JoyButton.Start, JoyButton.A);
+            await Until(() => SaveListOpen, "the list to save is open under the report");
+            await press(JoyButton.X);
+            require(_saveList!.Prompt == AreaSavePrompt.ConfirmDelete, "a save is to be deleted");
+            var listed = saves.List().Entries.Count;
+            await PadReportAsync(frames);
+            require(BugReportOpen, "the bug report is open");
+            await Presses(JoyButton.LeftStick, JoyButton.A);
+            require(_saveList.Prompt == AreaSavePrompt.ConfirmDelete && saves.List().Entries.Count == listed && _pad.Canvas is not { Visible: true }, "the pad answers no question behind the report");
+            EndBugReport("pad smoke");
+            await Presses(JoyButton.LeftStick, JoyButton.B, JoyButton.Start);
+            require(!SaveListOpen && _mainMenu is null, "after it the question is there again: " + StackText());
+
             // A load goes the way of the list too.
             await Presses(JoyButton.Start, JoyButton.DpadDown, JoyButton.DpadDown, JoyButton.A);
             require(SaveListOpen && _saveList!.Mode == AreaSaveListMode.Load && _pad.Layers.Prompts(GlyphFamily.Xbox).Any(prompt => prompt.Line == "A Load"), "the list to load is open");
@@ -127,6 +171,7 @@ public partial class ViewerToolsApp
         }
         finally
         {
+            if (BugReportOpen) EndBugReport("pad smoke");
             if (SaveListOpen) EndSaveList();
             EndMainMenu("pad smoke"); _quitPanel?.Dismiss(); _hdPackProblemPanel?.CloseView();
             (_saveLibraryForSelfTest, _quitForSelfTest, _hdPackProblemQuitForSelfTest) = (library, wanted, null);
@@ -149,8 +194,10 @@ public partial class ViewerToolsApp
         try
         {
             _saveLibraryForSelfTest = new(folder);
-            QuickSave();
             SaveGame(null, "Before the bridge", null, "pad smoke ");
+            await press(JoyButton.Start); await press(JoyButton.DpadDown); await press(JoyButton.A);
+            for (long until = 0; _mainMenu is not null && SmokeWaiting(ref until);) await frames(1);
+            require(_mainMenu is null, "the quick save of the menu is made");
             await press(JoyButton.Start); await press(JoyButton.DpadDown); await Shot("menu");
             await press(JoyButton.DpadDown); await press(JoyButton.DpadDown); await press(JoyButton.A); await press(JoyButton.LeftShoulder); await Shot("options");
             await press(JoyButton.B); await press(JoyButton.DpadUp); await press(JoyButton.DpadUp); await press(JoyButton.DpadUp); await press(JoyButton.A);
@@ -167,6 +214,12 @@ public partial class ViewerToolsApp
             _saveLibraryForSelfTest = library; _quickKeys.Reset();
             if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, recursive: true);
         }
+    }
+
+    private async Task PadReportAsync(Func<int, Task> frames)
+    {
+        foreach (var pressed in new[] { true, false }) GetViewport().PushInput(new InputEventKey { Keycode = Key.B, PhysicalKeycode = Key.B, CtrlPressed = true, Pressed = pressed });
+        await frames(3);
     }
 
     private bool MenuInputBlockedForSmoke => _transitionScreen.Covering;

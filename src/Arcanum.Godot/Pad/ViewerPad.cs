@@ -111,7 +111,8 @@ internal sealed class ViewerPad
 
     /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes, never its Menu button, which the layers have on
     /// every screen. Null when nothing is left.</summary>
-    public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || !Plays ? intent
+    public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || Controllers.Settings.Pad != PadScheme.Direct ? intent
+        : !Plays ? intent with { Settings = false } // the press that takes the pad in hand
         : !Layers.LeavesInputToOriginal ? null : intent with { Settings = false, Cancel = intent.Cancel && !Layers.TakesBack };
 
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>
@@ -201,10 +202,10 @@ internal sealed class ViewerPad
     // Without a running game there is no world to play in, only the menus.
     private string Screen => _client.Screen is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves) ? screen : PadPages.OutsidePanel;
 
-    /// <summary>A box that owns every button gives the pad's to the layers, which show its question. False: the box answers by itself, as with another scheme.</summary>
+    /// <summary>A box that owns every button gives the pad's to the layers, which show its question. False: the box is the one on screen and answers by itself.</summary>
     internal bool TakesPress(InputEvent input)
     {
-        if (Controllers.Settings.Pad != PadScheme.Direct) return false;
+        if (!Plays) return false;
         if (!IgnoredHostPadEvent(input)) ObserveControllerInput(input);
         return true;
     }
@@ -237,7 +238,7 @@ internal sealed class ViewerPad
         if (shows)
         {
             if (Canvas is null) _client.AddLayer(Canvas = new());
-            Canvas.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, 1 - _client.RestCover);
+            Canvas.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1);
         }
         else Canvas?.Clear();
         if (shown != shows) _client.SyncPointer();

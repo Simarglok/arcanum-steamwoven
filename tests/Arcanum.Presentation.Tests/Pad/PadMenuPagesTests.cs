@@ -80,7 +80,7 @@ public sealed class PadMenuPagesTests
         Entry(GameSaveLibrary.AutoName, "Auto-Save"), Entry("save2", "Before the bridge"), Entry("save1", "Tarant"),
     ];
 
-    private static GameSaveEntry Entry(string name, string description) => 
+    private static GameSaveEntry Entry(string name, string description) =>
         new(name, name == GameSaveLibrary.AutoName, 10, DateTime.UnixEpoch, GameSaveDetails.Present, new(description, "Virgil", 3, "Tarant", 1, new(1885, 1, 1, 9, 0, 0), 0, null), false);
 
     private static string Focused(AreaMainMenu menu) => menu.Texts.Text(menu.Shown[menu.Focus].Message);

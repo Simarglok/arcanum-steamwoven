@@ -16,10 +16,12 @@ public partial class TerrainViewerApp : IViewerPadPort
     void IViewerPadPort.ConnectionChanged(long id, bool connected) => WorldConnectionChanged(id, connected);
     void IViewerPadPort.EndStickFollow() => _camera?.EndStickFollow(); // the walk it orders is not followed
     // A change of place that waits for its fade takes no press either, as HandleWorldPulse has it.
-    string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || HeroDeathCovering || MovieCovering || BugReportOpen || OwnerQaOpen || PaletteOpen ? PadPages.OutsidePanel
+    string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || HeroDeathCovering || MovieCovering || ReportWindowOpen || PaletteOpen ? PadPages.OutsidePanel
         : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? MainMenuOpen && PadMenuPage.Shows(menu.Window) ? PadPages.Menu : PadPages.OutsidePanel : PadPages.Of(_interfaceWindows.Stack.Current);
-    AreaMainMenu? IViewerPadMenuHost.Menu => MainMenuOpen ? _mainMenu : null;
-    AreaSaveList? IViewerPadMenuHost.Saves => SaveListOpen ? _saveList : null;
+    // The menu and the list behind them ask the pad nothing.
+    private bool ReportWindowOpen => BugReportOpen || OwnerQaOpen;
+    AreaMainMenu? IViewerPadMenuHost.Menu => MainMenuOpen && !ReportWindowOpen ? _mainMenu : null;
+    AreaSaveList? IViewerPadMenuHost.Saves => SaveListOpen && !ReportWindowOpen ? _saveList : null;
     void IViewerPadMenuHost.RunMenu(Func<AreaMenuCommand> step) => MainMenuCommand(step);
     void IViewerPadMenuHost.RunSaves(Func<AreaSaveCommand> step) => SaveListCommand(step);
     void IViewerPadMenuHost.LeaveSaves() => CancelSaveList();
@@ -38,8 +40,8 @@ public partial class TerrainViewerApp : IViewerPadPort
     {
         if (_quitPanel is { } quit) quit.StandsBack = on;
         if (_hdPackProblemPanel is { } hd) hd.StandsBack = on;
-        if (_saveListPanel is { } saves) saves.QuestionStandsBack = on;
-        if (_mainMenuPanel is { } panel) panel.QuestionStandsBack = on;
+        if (_saveListPanel is { } saves) saves.QuestionStandsBack = on && !ReportWindowOpen;
+        if (_mainMenuPanel is { } panel) panel.QuestionStandsBack = on && !ReportWindowOpen;
         if (_mainMenu is not { } menu || menu.PadInHand == on) return;
         menu.PadInHand = on;
         if (MainMenuOpen) RenderMainMenu();
