@@ -83,7 +83,9 @@ public partial class ViewerToolsApp
         foreach (var item in new[] { weapon, things["boots"] }) { await Go("mine " + item); await press(JoyButton.A); }
         try
         {
-            session.AttachItemArtSizes((entity, kind) => entity == things["boots"] ? (320u, 384u) : InventoryItemArtSize(session, entity, kind));
+            session.AttachItemArtSizes((entity, kind) => entity == things["boots"] ? (320u, (InventoryGridRules.CritterRows + 1) * 32u) : InventoryItemArtSize(session, entity, kind));
+            // The page asks again only after a change of the session, and the size of a thing is none in the game.
+            session.GiveGoldToHero(session.Version, 1);
             panel.Render(InventoryView(holder), ""); await frames(2);
             await Go("theirs " + things["boots"]);
             require(The(PadExchangePage.Answer).Text == "No room in your bag" && The("theirs " + things["boots"]) is { Grey: true, Detail: "no room" } && layers.Top.Elements().All(element => element.Id != PadExchangePage.Room),
@@ -120,32 +122,42 @@ public partial class ViewerToolsApp
         _padBagThings = null;
     }
 
-    // A speaker near the start as the hero's companion; false when none joins.
-    private (AreaConversationHost Host, string Entity, int Index)? PadCompanion()
+    // Up to two speakers near the start whose belongings open, as companions of the hero, one who already follows among them; PadCompanionsLeave sends them away.
+    private List<(AreaConversationHost Host, string Entity, int Index)> PadCompanions()
     {
-        if (_conversationHost is not { } host) return null;
-        for (var index = 0; index < host.Speakers.Count; index++)
+        var joined = new List<(AreaConversationHost, string, int)>();
+        if (_conversationHost is not { } host) return joined;
+        for (var index = 0; index < host.Speakers.Count && joined.Count < 2; index++)
         {
             var entity = AreaConversationState.EntityId(host.Speakers[index].Row);
-            if (BarterModel(host, entity, index, substitute: false, "pad smoke").Barter is null) continue;
-            if (_areaSession!.QueryCompanion(entity).LedByPc || _areaSession.ForceJoinParty(_areaSession.Version, entity).Disposition != GameSessionDisposition.Rejected) return (host, entity, index);
+            var standing = _areaSession!.QueryCompanion(entity).Standing;
+            if (standing == CompanionStanding.Waiting || SpeakerDead(host.Speakers[index]) || BarterModel(host, entity, index, substitute: false, "pad smoke").Barter is null) continue;
+            if (standing == CompanionStanding.Following || _areaSession.ForceJoinParty(_areaSession.Version, entity).Disposition != GameSessionDisposition.Rejected) joined.Add((host, entity, index));
         }
-        return null;
+        BindAreaCompanions();
+        return joined;
     }
 
-    private async Task PadOpenBelongingsAsync(Action<bool, string> require, Func<int, Task> frames)
+    private void PadCompanionsLeave(IEnumerable<(AreaConversationHost Host, string Entity, int Index)> joined)
     {
-        var companion = PadCompanion();
-        require(companion is not null, "a companion with belongings");
-        QueueDialogBarter(companion!.Value.Host, (companion.Value.Entity, companion.Value.Index)); TakeDialogBarter(); await frames(2);
+        foreach (var (_, entity, _) in joined) _areaSession!.LeaveParty(_areaSession.Version, entity, new PartyLeave(Force: true));
+        BindAreaCompanions();
+    }
+
+    private async Task<List<(AreaConversationHost Host, string Entity, int Index)>> PadOpenBelongingsAsync(Action<bool, string> require, Func<int, Task> frames)
+    {
+        var joined = PadCompanions();
+        require(joined.Count > 0, "a companion with belongings");
+        QueueDialogBarter(joined[0].Host, (joined[0].Entity, joined[0].Index)); TakeDialogBarter(); await frames(2);
         require(BarterOpen && _barter!.Merchant.Follower && _pad.Layers.Top is PadExchangePage && _pad.Canvas is { Visible: true }, "the belongings have their page: " + StackText());
+        return joined;
     }
 
     // A companion's belongings: a thing there and back, coins that ask both ways, and the names of the companions.
     private async Task PadBelongingsAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press)
     {
         var (session, things, layers) = (_areaSession!, PadBagThings(require), _pad.Layers);
-        await PadOpenBelongingsAsync(require, frames);
+        var joined = await PadOpenBelongingsAsync(require, frames);
         var who = _barter!.Merchant.Entity;
         async Task Go(string id) { layers.SetFocus(id); await frames(2); require(layers.Focus == id, $"{look}: the focus is on {id}: {layers.Focus}"); }
         bool Has(string item) => session.QueryNpcHolder(who)!.Value.Holder.Items.Any(held => held.Entity == item);
@@ -168,10 +180,12 @@ public partial class ViewerToolsApp
         // The names stand there when there is more than one, and RB leads where the window's own button does.
         IReadOnlyList<PadExchangeCompanion> all = ((IViewerPadPagesHost)this).Companions;
         var opens = all.Count(one => one.Opens);
+        require(all.Count >= joined.Count && opens > 0, $"{look}: the companions who joined have their names: {all.Count} of {joined.Count}, {opens} open");
         await press(JoyButton.RightShoulder); await frames(2);
         require(BarterOpen && layers.Top is PadExchangePage && (opens > 1) == (_barter!.Merchant.Entity != who), $"{look}: RB leads to the next of {opens} of {all.Count}: {_barter?.Merchant.Entity}");
         await press(JoyButton.B);
         require(PadWorldShown(), $"{look}: B leaves the belongings: {StackText()}");
+        PadCompanionsLeave(joined);
         GD.Print($"pad belongings {look}: companions={all.Count} open={opens}");
     }
 
@@ -188,17 +202,23 @@ public partial class ViewerToolsApp
         await Go("theirs " + things["weapon"]); await save("search");
         await press(JoyButton.X); await save("search-menu"); await press(JoyButton.B);
         await PadTriggerAsync(JoyAxis.TriggerRight, frames); await save("search-bag");
+        await press(JoyButton.B);
+        OpenContainerContents(SteamwovenLootTarget()!); await frames(2); await save("contents"); await press(JoyButton.B);
+        await PadOpenSearchAsync(require, frames);
         try
         {
-            session.AttachItemArtSizes((entity, kind) => entity == things["boots"] ? (320u, 384u) : InventoryItemArtSize(session, entity, kind));
+            session.AttachItemArtSizes((entity, kind) => entity == things["boots"] ? (320u, (InventoryGridRules.CritterRows + 1) * 32u) : InventoryItemArtSize(session, entity, kind));
+            // The page asks again only after a change of the session, and the size of a thing is none in the game.
+            session.GiveGoldToHero(session.Version, 1);
             _inventoryPanel!.Render(InventoryView(holder), "");
             await Go("theirs " + things["boots"]); await press(JoyButton.Y); await save("search-no-room");
         }
         finally { session.AttachItemArtSizes((entity, kind) => InventoryItemArtSize(session, entity, kind)); _inventoryPanel!.Render(InventoryView(holder), ""); }
         await press(JoyButton.Y); await press(JoyButton.B);
-        await PadOpenBelongingsAsync(require, frames);
+        var joined = await PadOpenBelongingsAsync(require, frames);
         await Go("mine " + things["ring"]); await press(JoyButton.A); await Go("theirs " + things["ring"]); await save("belongings");
         await press(JoyButton.A); await press(JoyButton.B);
+        PadCompanionsLeave(joined);
         foreach (var item in things.Values) session.DestroyItem(session.Version, item, new ItemCondition(20, 0, 0, false));
         _padBagThings = null;
     }
