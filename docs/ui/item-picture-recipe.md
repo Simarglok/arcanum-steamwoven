@@ -26,7 +26,7 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 - **A blade has even edges that taper to the point.** Say so in the `details`: the painter follows the original's coarse steps as notches and blunt tips. A lacquered or painted handle stays matt, with only the few pale points of the original.
 - **What the frame cuts off gets a natural end.** Where the original's outline is straight only because its frame or its coarse pixels end there, the drawing ends as the thing would (a leaf tip, a cork), inside the same frame. The owner refused a coca leaf cut straight.
 - **The painter invents letters.** An item whose original shows writing has `"text": "blank"` in `words.json`: the painter leaves the place empty (the empty plate of the tea 4074 is named in its `details`). See [Writing](#writing).
-- **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26). The owner lifted this once, for the seven pictures of #6367 only ([the wording that passed](#the-wording-that-passed)).
+- **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26). The owner lifted this twice, each time for named pictures of #6367 and one request each: the first seven ([the wording that passed](#the-wording-that-passed)) and, on 2026-12-29, the last try for refused weapons and gun parts ([lessons](#groups-drawn)).
 
 ## Steps of a group
 
@@ -198,7 +198,7 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Leather armour, part 1 ([#6189](https://github.com/Simarglok/arcanum-steamwoven/issues/6189)) | 16: 9 drawn, 7 by rule | none |
 | Leather armour, part 2 ([#6190](https://github.com/Simarglok/arcanum-steamwoven/issues/6190)) | 16 and a second colour of 12: 10 drawn, the rest by rule | none |
 | Chain mail, part 1 ([#6191](https://github.com/Simarglok/arcanum-steamwoven/issues/6191)) | 20: 4 by the pilot, 7 drawn, 9 by rule or script; a second colour of the pilot's four, three more of the four magic ones | none |
-| Machine and gun parts ([#6209](https://github.com/Simarglok/arcanum-steamwoven/issues/6209)) | 28: the gear 9027 by the pilot, 25 drawn; the gun chassis 9045 and the broken flintlock 9117 refused, not drawn ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
+| Machine and gun parts ([#6209](https://github.com/Simarglok/arcanum-steamwoven/issues/6209)) | 28: the gear 9027 by the pilot, 25 drawn; the gun chassis 9045 and the broken flintlock 9117 refused at first, drawn in [#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367) | none |
 | Gems, ores, essences ([#6212](https://github.com/Simarglok/arcanum-steamwoven/issues/6212)) | 19, all drawn; the essences 9187 and 9188 show the crystal ball 9082 | none |
 | Chemicals ([#6211](https://github.com/Simarglok/arcanum-steamwoven/issues/6211)) | 22, all drawn | Monroe's Cleaner 4027, Doolittle's Glyceride 4041, ammonia 4043, Nimm's tincture 4046, unknown compound 9170 |
 | Materials and traps ([#6210](https://github.com/Simarglok/arcanum-steamwoven/issues/6210)) | 20: 19 drawn; the Vendigrothian sheet metal 9169 shows the mithril 9058 | none |
@@ -207,8 +207,8 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Staffs ([#6208](https://github.com/Simarglok/arcanum-steamwoven/issues/6208)) | 16, all drawn: 8 staffs in both views | none |
 | Maces and hammers, part 1 ([#6202](https://github.com/Simarglok/arcanum-steamwoven/issues/6202)) | 16: 14 drawn, the worn 102 by script from the worn 101, the worn 109 from its twin | none |
 | Maces and hammers, part 2 ([#6203](https://github.com/Simarglok/arcanum-steamwoven/issues/6203)) | 15, all drawn | none |
-| Bows ([#6204](https://github.com/Simarglok/arcanum-steamwoven/issues/6204)) | 24: 14 drawn, the worn 165 and the inventory 163 from their twins; refused and not made: worn 161, 164, 170, inventory 160, 161, 164, 166, 170 ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
-| Axes, part 1 ([#6205](https://github.com/Simarglok/arcanum-steamwoven/issues/6205)) | 15: 12 drawn, the inventory 85 by script from the inventory 81; the inventory 80 and the only picture of 84 refused, not drawn ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
+| Bows ([#6204](https://github.com/Simarglok/arcanum-steamwoven/issues/6204)) | 24: 14 drawn, the worn 165 and the inventory 163 from their twins; refused at first and drawn in [#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367): inventory 160, 161, 164, 166, 170 and worn 170; the worn 164 by script from its inventory picture; the worn 161 refused twice, not drawn | none |
+| Axes, part 1 ([#6205](https://github.com/Simarglok/arcanum-steamwoven/issues/6205)) | 15: 12 drawn, the inventory 85 by script from the inventory 81; the inventory 80 and the only picture of 84 refused at first, drawn in [#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367) | none |
 | Axes, part 2 ([#6206](https://github.com/Simarglok/arcanum-steamwoven/issues/6206)) | 16, all drawn | none; no word is seen on the Harrow 95 in the original, so it has none |
 | Rings and amulets, part 1 ([#6199](https://github.com/Simarglok/arcanum-steamwoven/issues/6199)) | 20 and further colours of 2707 (2) and 2708 (1): 2701 by the pilot, 18 drawn, the medallion 2805 and the colours by script | the letters G and B of the signet ring 2702 |
 | Rings and amulets, part 2 ([#6200](https://github.com/Simarglok/arcanum-steamwoven/issues/6200)) | 20 and two further colours of 2824: 2821, 2822 and 2824 drawn, the medallions 2806 to 2820, the diamond necklace 2825, the worn 2821 and the colours by script | none |
@@ -363,3 +363,15 @@ Quest items and curios:
 - **A redrawn picture is checked for its construction again**: the third boot had the right leather but a shallower opening and a strip of lining the original does not have.
 - **Look at heaps for faces**: a gold lump in the strongbox 9081 was painted as an animal skull. A script of the task made it a plain block again.
 - **Two items with one chest** (9004 and 9081) were asked for one after the other, the second with the accepted picture of the first as a reference that shows the chest only.
+
+The last try for refused bows, axes and gun parts ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)):
+
+- **Requests**: 12 for 12 pictures on 2026-12-29, one each, the owner's decision; a second refusal is final. Ten passed; the worn bows 161 and 164 were refused again (reason `violence`). The worn 164 was then made by script, 161 waits for another service.
+- **The way**: two cells, the refused item and one accepted item of the game (watch 9050, amulet 2801, necklace 2821, staff 269 or 271), the first paragraph of [the wording that passed](#the-wording-that-passed) in the plural, a context sheet of accepted pictures, and no workshop drawing. Each item keeps its name in the game and is called a fantasy game prop. The workshop drawing is read by the author and told in words, only as far as the original shows it: the rods of the axe 84 end in ball pivots, the ends of the short bow 164 are bound with wire.
+- **An upright canvas for long items**: with 1086 x 1448 a bow of 188 units gets 6 source px a unit in half of the picture, with 1448 x 1086 only 4.
+- **`refused` sets the accepted second item aside too**: take its row and folder out of the list again.
+- **A string is drawn by script** (166 and both views of 170): the painter's one was broken, doubled or beside the original's line. One straight twisted cord on the line of the original, thinner and darker at both ends; what is left of the old string beside the limb goes first.
+- **A thin twin**: the worn 164 is the inventory picture turned, but a limb five pixels wide fails the overlap by a shift of half a pixel (0.777, limit 0.85; outline 1.25). A script of the task moved the limb after the turn onto the middle line of the worn original (0.24 units on average, 0.72 at most) and drew the string on its own line: outline 0.79. The worn 161 is seen from another side (far side 0.587, outline 1.52) and was left alone.
+- **Both views of one item are laid side by side before the sheet**: the plain ring under the grip of the bow 170 came as a knot in the worn view. It was taken from the inventory view, turned, in one resampling.
+- **A pull to the original's colour makes pale clouds on thin dark metal** (170), because the light pixels spread to the edge. Leave it out there.
+- **What the painter left out**: two of the four tape bands of the bow 161, set by script. What it added: a screw on 9045, rust specks on 80, navy blue in the shade of 84.

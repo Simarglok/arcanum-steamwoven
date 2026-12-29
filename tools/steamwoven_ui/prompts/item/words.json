@@ -1849,7 +1849,7 @@
    "surface": "part"
   },
   "inventory:i_gun_chassis.art": {
-   "subject": "the bare chassis of an old double-hammer pistol without its grip: barrel, fore-end and lock",
+   "subject": "a Gun Chassis, the bare unfinished frame of an old pistol without its grip, a part for a gunsmith's bench, an antique piece as in a museum case, a fantasy game prop, seen from its side: tube, wooden bed and lock",
    "details": "the thick grey iron barrel that points to the lower right, mottled and pitted with cloudy pale patches, its round muzzle with a pale lip and a dark bore; along its lower left side a fore-end of matt orange-brown wood with grain lines along its length, its upper end cut open and showing the wood; two narrow brass bands across the wood near the middle, cream pink at their lower ends; at the upper left the rough grey iron lock with one tall upright hammer spur and one shorter hammer beside it with a white glint; a small dark iron ring as the trigger guard; under the muzzle a small iron ball and a small worn brass knob.",
    "surface": "part",
    "alone": true
@@ -1913,7 +1913,7 @@
    "surface": "part"
   },
   "inventory:i_brokenflintlock.art": {
-   "subject": "the loose parts of a broken old flintlock pistol, laid out apart from each other",
+   "subject": "a Broken Flintlock Pistol: the loose parts of a broken old pistol, laid out apart from each other like finds in a museum case, a fantasy game prop",
    "details": "eight separate pieces with ground between them: at the upper left the curved butt of dark metal with a gold engraved collar at its upper end, a bright steel light along its bend and a gold cap at its foot; at the upper right a short tapering tube of matt black iron with small grey glints; across the lower right a long slanting barrel of dark iron covered with worn gold ornament, thicker in its lower half; in the middle a small black iron lock plate with a hole, a hammer and the open ring of the trigger guard; right of it a small black hammer with a curved foot and a thin upright pin; two tiny black pins; at the lower left a small black iron piece with two white glints. The gold is broken into small irregular glints, it forms no letters.",
    "surface": "part",
    "alone": true
@@ -2517,8 +2517,8 @@
    "surface": "worn-steel"
   },
   "inventory:i_bow02.art": {
-   "subject": "a simple fantasy hunting bow of green-yellow wood, standing upright, its belly to the left, its string at the right",
-   "details": "the limbs are slender round wood, olive-yellow with fine darker fibres, thin at the tips; above the grip the limb is dark and scorched, red-brown with black flecks and a few cream lines; the grip: ten thick level turns of red-brown cord with black gaps, their ends stand out a little at both sides; below the grip the limb is pale green-yellow with a light along its left and it bends; at each tip a small oblong red-brown binding, and beyond it a tiny dark hooked twig curled to the left. The string is one thin, perfectly straight, taut black line of even width from the foot of the upper binding to the foot of the lower binding; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "subject": "a Bow, a simple bow of green-yellow wood, a fantasy game prop, standing upright, its belly to the left, its string at the right",
+   "details": "the limbs are slender round wood, olive-yellow with fine darker fibres, thin at the ends; above the grip the limb is dark and scorched, red-brown with black flecks and a few cream lines; the grip: ten thick level turns of red-brown cord with black gaps, their ends stand out a little at both sides; below the grip the limb is pale green-yellow with a light along its left and it bends; at each tip a small oblong red-brown binding, and beyond it a tiny dark hooked twig curled to the left. The string is one thin, perfectly straight, taut black line of even width from the foot of the upper binding to the foot of the lower binding; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
    "surface": "bow-wood"
   },
   "paper:p_bow02.art": {
@@ -2527,13 +2527,13 @@
    "surface": "bow-wood"
   },
   "inventory:i_bow01.art": {
-   "subject": "a mechanical fantasy compound bow of wood and dark iron with a pulley wheel at each end, standing upright, its strings at the right",
+   "subject": "a Compound Bow, a mechanical bow of wood and dark iron with a pulley wheel from a boat's rigging at each end, a fantasy game prop, standing upright, its strings at the right",
    "details": "the limbs: flat olive-tan wood, widest near the middle, with long grain lines and one paler tan strip along the inner edge, tapering to thin round ends wound with bands of black-grey tape, two bands on each; at the top end a round pulley wheel from the rigging of a boat, thin grey steel: one rim, spokes that leave three open holes, the ground shows through them; at the bottom end a smaller pulley of pale steel seen from its side with two round holes; above the grip a dark iron plate with ONE large round hole and ONE small round hole beside it, both open, and one small pointed corner at its lower left; the iron bends down into the grip: seven slanting turns of dark red-brown leather over black; below it a small iron clamp, and from it one thin straight black iron rod that runs level to the right edge; below that a pale steel joint, from which one curved steel hook goes to the left and up like a horn. Two thin straight black strings run from the upper pulley to the lower one, crossing the rod, a narrow gap of free ground between them. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
    "surface": "bow-wood",
    "ground": "green"
   },
   "paper:p_bow01.art": {
-   "subject": "a mechanical fantasy compound bow of dark wood and blue-grey steel with a pulley at each end, lying at a slant, its strings at the right",
+   "subject": "a Compound Bow, a mechanical bow of dark wood and blue-grey steel with a pulley from a boat's rigging at each end, a fantasy game prop, lying at a slant, its strings at the right",
    "details": "the limbs: dark brown wood with grain lines and a thin pale steel strip along the inner edge, tapering to round ends; at the top end a pulley of pale blue steel: an open round ring at the left and a bright white-blue rounded cam with one black round hole at the right, a small steel foot below; at the bottom end a pale blue steel pulley seen from its side; from the upper limb one curved steel hook goes to the left like a horn, white light on it; a dark iron joint; a small white steel clamp and from it one thin steel rod that runs slanting to the right, across the strings, with white lights; the short grip wound with orange-brown leather, about six turns, bright copper lights; below it an iron bracket that stands out to the left with a white upper edge and a small hole. Two thin straight black strings run close beside each other from the upper pulley to the lower one. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
    "surface": "bow-wood",
    "ground": "green"
@@ -2561,14 +2561,14 @@
    "surface": "bow-wood"
   },
   "inventory:i_shortbow.art": {
-   "subject": "a short fantasy bow of grey-brown wood with green-grey metal ends, standing upright, its string at the right",
-   "details": "the limbs: slender round grey-brown wood, matt with fine grain, a dull light along the left, black at the right, with one soft double bend; in the middle the wood swells a little to the right as the grip; at each end a small oblong cap of dull green-grey bronze, the upper one with two dark grooves round it and a short stub of wood above it, the lower one with a pale spot. The string is one thin, perfectly straight, taut golden-brown line of even width from the upper metal cap to the lower metal cap; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "subject": "a Short Bow of grey-brown wood, a fantasy game prop, standing upright, its string at the right",
+   "details": "the limbs: slender round grey-brown wood, matt with fine grain, a dull light along the left, black at the right, with one soft double bend; in the middle the wood swells a little to the right as the grip; at each end a small binding of dull green-grey bronze wire, two or three thick turns with a dark groove between them, and beyond it a short stub of the wood; the upper binding is oblong and its stub stands up, the lower one has a pale spot. The string is one thin, perfectly straight, taut golden-brown line of even width from the upper binding to the lower binding; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
    "surface": "bow-wood",
    "ground": "magenta"
   },
   "paper:p_shortbow.art": {
-   "subject": "a short fantasy bow of grey-brown wood with green-grey metal ends, lying at a slant, its string from the upper left to the lower right",
-   "details": "the limbs: slender round grey-brown wood, matt with fine grain, the upper limb with a pale light, black in the shade at the upper right, with one soft double bend; in the middle the wood swells a little as the grip; at each end a small round cap of dull green-grey bronze with small pale lights and a tiny stub beyond it. The string is one thin, perfectly straight, taut golden-brown line of even width from the upper metal cap to the end of the lower limb; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "subject": "a Short Bow of grey-brown wood, a fantasy game prop, lying at a slant, its string from the upper left to the lower right",
+   "details": "the limbs: slender round grey-brown wood, matt with fine grain, the upper limb with a pale light, black in the shade at the upper right, with one soft double bend; in the middle the wood swells a little as the grip; at each end a small binding of dull green-grey bronze wire, two or three thick turns with a dark groove between them, and beyond it a short stub of the wood; small pale lights on both bindings. The string is one thin, perfectly straight, taut golden-brown line of even width from the upper binding to the end of the lower limb; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
    "surface": "bow-wood",
    "ground": "magenta"
   },
@@ -2585,7 +2585,7 @@
    "ground": "magenta"
   },
   "inventory:i_pyrotechnic_bow.art": {
-   "subject": "a mechanical fantasy fire bow standing upright: the upper limb a ladder of two copper rods, a small brass lock box in the middle, the lower limb of pale green patinated bronze, its string at the right",
+   "subject": "a Pyrotechnic Bow, a mechanical bow, a fantasy game prop, standing upright: the upper limb a ladder of two copper rods, a small brass box in the middle, the lower limb of pale green patinated bronze, its string at the right",
    "details": "the upper limb: two thin round copper-red rods that run side by side in one big curve like a question mark, joined by seven thin dark cross wires with the ground free between them, and joined into one at the top, where a small pointed copper tip stands up; the rods come down straight into the box; the box is the housing of a small oil burner: an upright oblong brown copper frame round a dull gold plate that is covered with small worn dark relief, no letters, one round steel knob with a white light on its lower half; at its right side a small steel thumbscrew; from its lower left a jointed copper arm: down to the left to a small round hinge, then up to the left with a small steel end; the lower limb: flat pale green-grey bronze, split above into two bars with a narrow open slot between them, one square corner at the left, then one long curve that sweeps to the right and ends in a pale, nearly white blade and a small round steel ball. The string is one thin, perfectly straight, taut dark grey line of even width from the top to the steel ball; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
    "surface": "bow-metal",
    "ground": "magenta"
@@ -2633,12 +2633,12 @@
    "ground": "green"
   },
   "inventory:i_magick_bow.art": {
-   "subject": "an arcane fantasy bow of old dark bronze standing upright, twisted like a living root round an open grip, its string at the right",
+   "subject": "an Arcane Bow of old dark bronze, a fantasy game prop, standing upright, twisted like a living root round an open grip, its string at the right",
    "details": "old dark bronze, deep brown-black in the shade with many small crisp yellow-gold lights on the ridges; from the top: a small knob; a thin stem; a slender limb that thickens to the lower left into a pointed leaf shape; there it splits: at the left one thin rod runs down in a curve to a smooth spindle-shaped swelling, at the right a thick smooth bulge, below it a cluster of small knobbly rings; from it a slim arm goes to the right, bends back at a knobbly elbow and returns to the left; between the rod and the arm the ground shows through two long openings; both meet below the spindle in thin twisted roots; a raised ring; a smooth thick swelling; a slender limb that narrows and curves to the right and down; a thin stem and a small knob. The string is one thin, perfectly straight, taut dark grey line of even width from the upper stem to the lower stem; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
    "surface": "bow-metal"
   },
   "paper:p_magick_bow.art": {
-   "subject": "an arcane fantasy bow of old dark bronze lying at a slant, twisted like a living root round an open grip, its string from the upper left to the lower right",
+   "subject": "an Arcane Bow of old dark bronze, a fantasy game prop, lying at a slant, twisted like a living root round an open grip, its string from the upper left to the lower right",
    "details": "old dark bronze, deep brown-black in the shade with small crisp yellow-gold lights on the ridges; from the top left: a small knob; a thin stem; a slender limb with one long pale light that thickens into a pointed leaf shape; there it splits: at the left one thin rod runs down in a curve to a smooth spindle-shaped swelling, at the right a thick smooth bulge, below it a cluster of small knobbly rings; from it a slim arm goes level to the right, bends at a knobbly elbow and returns to the lower left; between them the ground shows through one long opening; both meet in thin twisted roots; a raised ring with a gold light; a smooth thick swelling; a slender limb that narrows and runs to the right with small lights, a tiny forked tip. The string is one thin, perfectly straight, taut dark grey line of even width from the upper limb to the lower right tip; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
    "surface": "bow-metal"
   },
@@ -2655,7 +2655,7 @@
    "ground": "magenta"
   },
   "inventory:i_axe01.art": {
-   "subject": "a strange heavy fantasy axe of black iron, standing upright, the blade to the left, with a double-bent flat iron handle like an S",
+   "subject": "a Power Axe, a strange heavy axe of black iron, a fantasy game prop, standing upright, the broad side to the left, with a double-bent flat iron handle like an S",
    "details": "the blade: a broad crescent, its two horns turn back to the right; along its whole left edge runs a wide bevel like a band, pale silver at the upper part, white at the upper left curve, grey in the middle and nearly black along the lower part; inside the bevel the dark iron face; under the upper horn a small round bite of the ground with a pointed barb beside it, under the middle a second small round bite and the long thin lower horn ending in a point at the lower right; on the middle of the blade sits a big smooth egg-shaped iron boss, dark and mottled, with one white glint at its upper left; right of it a short thick coil of five or six close iron rings round a short round neck, tiny pale blue lights in the lower part of the rings; under the boss a small pale blue glint on the iron; from the coil a thin iron arm bends down to the right and widens into a flat iron plate, a rounded triangle with a large round hole in its upper right part, the ground shows through it; the plate narrows down to the left into the grip: a flat band with six close slanting turns of thin iron wire that go down to the right, below them the flat foot that flares slightly to a straight lower end. Everything is black iron, matt and mottled with grey, brown and a little blue, with fine rough forged grain; not wood. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
    "surface": "axe-iron"
   },
@@ -2695,8 +2695,8 @@
    "surface": "axe-iron"
   },
   "inventory:i_ultralite_axe.art": {
-   "subject": "a dwarven fantasy axe of light skeleton build standing upright, the blade to the left: a crescent steel blade held away from the handle by two straight polished steel rods, on a slim bent oak handle",
-   "details": "the blade: a crescent of dark grey ore steel, mottled and pitted, a pale rounded patch in its middle left and pale grey towards the lower horn; the upper horn has a thin white lit rim above and along its inner side, the lower horn a broad white lit inner bevel; inside the crescent stand two short curved steel jaws, one above, one below, parted from the blade by a narrow slit of the ground on their left side and nearly touching each other in the middle; from the jaws two straight round polished steel rods run level to the right, the upper one bright white with a small gold light at its right end, the lower one bright white, each with a thin dark lower side; between the rods lies a flat steel tongue in the shape of a long pointed V, its two edges lit white, its point to the right. The head block at the right: a flat plate of mottled grey ore steel, its top a point like a gable, its right side with two blunt corners and a waist between them; two round dark pivot bolts sit on it, one at the end of each rod, with a black shadow between them. Under the lower bolt a slim oak handle curves down to the left and then a little to the right: its front side is smooth pinkish-tan oak with fine long grain, its left side a grey shaded edge; it widens gently to a slanting cut foot. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "subject": "a Feather-Weight Axe, a light skeleton-built axe from a dwarven workshop, a fantasy game prop, standing upright, the crescent to the left, held away from the handle by two straight polished steel rods, on a slim bent oak handle",
+   "details": "the blade: a crescent of dark grey ore steel, mottled and pitted, a pale rounded patch in its middle left and pale grey towards the lower horn; the upper horn has a thin white lit rim above and along its inner side, the lower horn a broad white lit inner bevel; inside the crescent stand two short curved steel jaws, one above, one below, parted from the blade by a narrow slit of the ground on their left side and nearly touching each other in the middle; from the jaws two straight round polished steel rods run level to the right, the upper one bright white with a small gold light at its right end, the lower one bright white, each with a thin dark lower side; between the rods lies a flat steel tongue in the shape of a long narrow V, its two edges lit white, its narrow end to the right, a part of the two jaws. The head block at the right: a flat plate of mottled grey ore steel, its top a point like a gable, its right side with two blunt corners and a waist between them; two round dark iron balls sit on it as pivots, bulging towards the viewer, one at the end of each rod, with a black shadow between them. Under the lower ball a slim oak handle curves down to the left and then a little to the right: its front side is smooth pinkish-tan oak with fine long grain, its left side a grey shaded edge; it widens gently to a slanting cut foot. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
    "surface": "axe-machine"
   },
   "inventory:i_rusted_generic_axe.art": {
