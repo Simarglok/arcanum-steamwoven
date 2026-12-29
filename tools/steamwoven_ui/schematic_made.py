@@ -164,6 +164,36 @@ def shade(cutout, parts: list[dict]):
     return out
 
 
+def calm(cutout, parts: list[dict], seed: int):
+    """The drawing with the grain of the named parts taken back: metal bands drawn like boards. A part is a strip (`along`: points in units, `width`). Its fine lines keep `keep` of
+    their strength (default 0.4), and irregular dark patches, pits and short pen strokes in every direction, as on worn metal, take their place. `spare` keeps discs [x, y, radius]
+    (rivets) as they are drawn."""
+    import numpy as np
+    import schematic_core as core
+    from PIL import Image, ImageDraw
+    from scipy import ndimage as ndi
+    out, random = cutout.copy(), np.random.default_rng(seed)
+    alpha = cutout[..., 3:] / 255
+    fine = cutout[..., :3] - ndi.gaussian_filter(cutout[..., :3] * alpha, (4, 4, 0)) / np.maximum(ndi.gaussian_filter(alpha, (4, 4, 0)), 0.05)
+    noise = lambda sigma: (lambda z: z / z.std())(ndi.gaussian_filter(random.standard_normal(cutout.shape[:2]), sigma))
+    strokes = Image.new("L", (core.MW, core.MH))
+    draw = ImageDraw.Draw(strokes)
+    for x, y, angle, length, dark in random.random((core.MW * core.MH // 120, 5)):
+        x, y, reach = x * core.MW, y * core.MH, 2 + 4 * length
+        dx, dy = reach * np.cos(np.pi * angle), reach * np.sin(np.pi * angle)
+        draw.line([x - dx, y - dy, x + dx, y + dy], fill=round(12 + 26 * dark * dark), width=2)
+    patches = -14 * np.clip(noise(7) + 0.6 * noise(3) - 0.5, 0, 2) - np.asarray(strokes) + 8
+    for part in parts:
+        mask = Image.new("L", (core.MW, core.MH))
+        ImageDraw.Draw(mask).line([tuple(v * core.K for v in point) for point in part["along"]], fill=255, width=round(part["width"] * core.K), joint="curve")
+        for x, y, radius in part.get("spare", []):
+            ImageDraw.Draw(mask).ellipse([(v + r) * core.K for r, v in ((-radius, x), (-radius, y), (radius, x), (radius, y))], fill=0)
+        weight = ndi.gaussian_filter(np.asarray(mask) / 255, 1.2)[..., None]
+        out[..., :3] += weight * (patches[..., None] - (1 - part.get("keep", 0.4)) * fine)
+    out[..., :3] = np.clip(out[..., :3], 0, 255)
+    return out
+
+
 def shape_of(cell) -> tuple:
     """(ink, silhouette) of a layout at 295 x 225, as `schematic_core.register` and the checks take them."""
     import numpy as np
@@ -194,6 +224,7 @@ def build(records: list[tuple[int, Path]], local_root: Path, out: Path) -> int:
         cutout, report = core.cut(pngio.read(folder / "drawing.png"), "border")
         fitted = core.register(cutout, ink, mask)
         cutout = core.warp(cutout, (fitted["sx"], fitted["sy"], fitted["tx"], fitted["ty"]))
+        cutout = calm(cutout, record_of(data, art).get("calm", []), art)
         tone = int(record_of(data, art).get("tone_art", art))        # whose ink: the original record's own, unless its tones cannot carry the new thing
         picture = schematic_run.load_rgb(schematic_run.frame_path(local_root, tone, arts[tone]))
         tones, colour = core.recolour(shade(cutout, record_of(data, art).get("shade", [])), picture, template, core.silhouette(picture, template), gain=(1.0, 1.0))

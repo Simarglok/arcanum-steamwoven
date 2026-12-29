@@ -71,6 +71,16 @@ class Layout(unittest.TestCase):
         self.assertAlmostEqual(out[600, 500, 0], 200, 1)
         self.assertEqual(out[100, 500, 3], 200)
 
+    def test_the_grain_of_a_calmed_strip_is_weaker_and_the_rest_stays(self):
+        cutout = np.full((core.MH, core.MW, 4), 160.0)
+        cutout[::4, :, :3] = 60
+        cutout[..., 3] = 255
+        out = made.calm(cutout, [{"name": "band", "along": [[50, 50], [200, 50]], "width": 20}], 1)
+        rows = lambda z, y: float(z[y - 24:y + 24, 300:600, 0].mean(1).std())
+        self.assertLess(rows(out, 180), 0.6 * rows(cutout, 180))
+        self.assertTrue((out[500:] == cutout[500:]).all())
+        self.assertTrue((out[..., 3] == 255).all())
+
     def test_the_upper_cell_is_four_to_three(self):
         page = Image.new("RGB", (1086, 1448))
         page.paste((9, 9, 9), (0, 820, 1086, 1448))
