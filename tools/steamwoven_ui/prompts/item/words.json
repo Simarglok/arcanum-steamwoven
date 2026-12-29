@@ -40,7 +40,19 @@
   "pistol-blued": "blued steel shows deep blue-black planes with crisp narrow lights with clear borders and cool blue between them; gilt brass is worn, ochre and brown with small bright rubbed corners; every part has thickness and its own small shadow on the part behind it; small dents and specks in short broken marks; no long hair-like polishing strokes, no chrome, no plastic, no blurred white cloud, no added rivets, letters, scrolls or ornament. Wood is oiled with long fine grain along the grip, never short pale hairs. The grip sits tight in its metal mount: the metal overlaps the wood, a thin contact shadow, no gap.",
   "pistol-bright": "polished pale steel shows crisp bright planes with clear borders, cool blue-grey shade and nearly black reflections beside them, as on a well kept old piece; small specks, tiny dents and faint cloudy tarnish; the brightest lights are nearly white but keep an edge and a form; no long hair-like polishing strokes, no plastic, no blurred white cloud, no added rivets, letters, scrolls or ornament. Wood is red-brown, oiled, with long fine grain along the grip, never short pale hairs. The grip sits tight in its metal frame: the metal overlaps the wood, a thin contact shadow, no gap.",
   "pistol-rust": "old iron covered all over with even dull reddish brown rust: fine matt grain, small darker pits and a few rubbed spots where duller metal shows, crisp edges in spite of the rust; no orange paint, no flakes, no long hair-like strokes, no shine like plastic, no added rivets, letters or ornament. The old wood of the grip is dry, grey-brown and rubbed, with long fine grain, never short pale hairs. The grip sits tight in its metal frame, no gap.",
-  "pistol-bronze": "old bronze and brass, dark olive green and brown with verdigris in the recesses and turquoise patina in cloudy, sharp-edged spots; engraving is shallow, worn and broken, never letters; every part has thickness, crisp worn edges and its own small shadow; no long hair-like strokes, no fresh gold, no plastic, no blurred white cloud, no added rivets or ornament. The grip sits tight in its mount, no gap."
+  "pistol-bronze": "old bronze and brass, dark olive green and brown with verdigris in the recesses and turquoise patina in cloudy, sharp-edged spots; engraving is shallow, worn and broken, never letters; every part has thickness, crisp worn edges and its own small shadow; no long hair-like strokes, no fresh gold, no plastic, no blurred white cloud, no added rivets or ornament. The grip sits tight in its mount, no gap.",
+  "pharmacy": "real hand-blown pharmacy and laboratory glass of about 1890: thick and a little uneven, thicker and darker at the foot and the edges, a few small bubbles, narrow broken reflections; the contents have one definite level; never a glowing magic potion, never a plastic bottle.",
+  "tin": "old tinplate and sheet iron: seams, soldered edges, small dents, grey tarnish, a little brown rust and dull broken lights; fine mottling in short marks; no long hair-like scratches, no added rivets, no chrome.",
+  "board": "plain brown pasteboard and printed paper: matt, with tiny short fibres and flecks lying in all directions, rubbed fold edges, no shine at all, no bright line along an edge, not metal, not leather.",
+  "sacking": "coarse woven sackcloth: the threads cross each other and can be seen, soft uneven outline, folds, loose threads, worn printing ink that lets the weave through; matt, no shine.",
+  "mineral": "a real broken lump: flat fracture faces that meet in sharp irregular edges, pits, grains, cracks and thin veins, matt where the ORIGINAL is matt and glittering only where the ORIGINAL has its light spots; never a smooth pebble, never melted metal, never glass or candy.",
+  "rolled": "thick sheet metal from the rolling mill: a visible cut edge with its own thickness, one lit and one dark side of it, uneven mill scale, cloudy grey patches, small pits and dents in short broken marks; no long hair-like scratches, no mirror, no chrome, not paper, not cloth.",
+  "coal": "hard black coal: sharp flat breaks, thin parallel layers, glossy facets beside matt sooty faces, crisp edges; never soft, never blurred, never a pebble, never lichen or crumpled cloth.",
+  "fur": "a real old animal hide: dense shaggy hair in many short tufts that lie along the body and the limbs and overlap like thatch, each with a lighter tip and a dark root; claws, teeth and antlers are dull bone with fine lengthwise cracks; never wet, never smooth like clay, never plush.",
+  "ironwork": "old iron parts: small dents, brown rust in the corners, dull worn edges with short broken lights, dark grime where parts meet; no long hair-like scratches, no added rivets.",
+  "strapping": "thick vegetable-tanned harness leather in sharp focus: a crisp fine grain with tiny pores and short irregular wrinkles, small scuffs, a clean cut edge with its own thickness, pale and burnished on the corner, dark on the side; plain edges without any stitches, seams, holes, dots or ticks; no long parallel strokes, no hair, no fur, not silk, not rubber, not metal, never blurred.",
+  "copper-plate": "real sheared copper plate: straight hard cut edges, crisp metallic lights, brown oxide with small cloudy pink and tan patches, a few short scratches and tiny pits; every plate of the stack has its own sharp bright edge and a dark gap below it; never wood, never stone, never soft or blurred.",
+  "horn-surface": "natural polished cow horn: fine lengthwise fibres, a faint cloudy mottling, small nicks and darker stains; the cord is plain twisted leather."
  },
  "kinds": {
   "sword": {
@@ -2098,6 +2110,227 @@
    "details": "the big curved grip of engraved brown bronze with cloudy turquoise patina in its upper right part, a smooth dark bronze strip with pale lights along its back, a black shaded underside; one brass scroll where the grip meets the frame; a small crooked brass hammer at the upper left; the drum of dull yellow brass with a pale steel ring at its upper end, about five long raised ribs with dark lines between them, brown at both sides, two dark collar lines at its lower end; a slim blunt curved arm of dark bronze that points to the upper left; the dark olive bronze frame with a shallow worn engraved pattern and a few tiny brass glints; two open loops at the right: above, a thin angular trigger guard of dark bronze with a short trigger, below, a thicker half ring of pale steel, the ground shows through both; the round barrel of dark green bronze going down to the lower left, a brown-green angular part above it, a slightly wider round end; right of it two short slim steel tubes with pale lights and slightly wider bright ends. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
    "surface": "pistol-bronze",
    "ground": "magenta"
+  },
+  "inventory:i_acid.art": {
+   "subject": "a round glass bowl with a flat black rim and a wound handle below it, an old laboratory vessel half full of a dull olive-green liquid",
+   "details": "the wide flat dark grey metal rim at the top with two thin paler blue-grey lines round it; the clear empty glass below it, nearly black-olive; the slanting level of the liquid as a thin pale yellow-green line, thicker and brighter at the left; the dull olive-green liquid with a few faint brighter green marks in its middle and one small bright green spot on the level line; one soft pale mint light at the lower right of the round bottom; a short dark steel neck under the bowl with one small bright white light; the handle: a close winding of copper-tan wire, about eleven even turns, light in the middle and dark at both sides; a short steel tip at the bottom end. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "pharmacy"
+  },
+  "inventory:i_brewers_yeast.art": {
+   "subject": "a carton of brown pasteboard with a colour-printed square label, one corner to the viewer",
+   "details": "the narrow left side with its folded flap: one pale slanting crease from the upper left to the middle and one dark slanting cut line below it; the wide front, plain warm brown board with fine flecks; a thin dark gap under the lid along the top; the label glued on the front, square, following the slant of the box, its background dark violet-blue at the top corners and dull sea green at the bottom corners; on it a round yellow dish, bright lemon yellow at the upper right, paler olive-yellow at the lower right, with a very thin green line round it, full of a heap of dry crumbled yeast: irregular broken crumbs, flakes and dust of very different sizes, from big torn angular lumps to fine crumbs, with rough edges, in dark brown with ochre and orange-brown lights and black hollows at the places of the ORIGINAL; NEVER round beads, never equal grains, not caviar, not berries; one pale curved flake at the upper left of the heap and one ochre crumb with a dark hollow right of its middle; the whole label is a colour print of about 1890 in flat slightly worn inks; a wavy pale yellow ribbon over the dish at the upper left corner of the label. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "board"
+  },
+  "inventory:i_carbolic_acid.art": {
+   "subject": "a long-necked chemist's flask of dark smoky glass with a thin bent tube in its stopper",
+   "details": "the thin brown metal tube that rises from the stopper and bends to the right, its end grey; the small conical dark stopper with a flat ring, one white and one pale blue glint on it; the long straight dark neck with a brown-grey light down its middle; sloping shoulders, a slanting pale blue-grey light on the left shoulder; the body widens to a broad rounded foot; the level of the liquid as a thin straight pale olive line; one upright soft cream-white light in the middle, brightest where it crosses the level and fading out below; the liquid very dark olive-brown and quiet; one small bright mint-green light at the lower right corner of the foot. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "pharmacy"
+  },
+  "inventory:i_electrolyte_solution.art": {
+   "subject": "an open chemist's glass beaker with a pouring lip, two thirds full of clear emerald green liquid, seen a little from above",
+   "details": "a plain lipped laboratory beaker of about 1890, OPEN, with no lid, no cap and no cover; at the top the round rim of thick glass seen from above as a complete narrow ellipse, front edge and back edge both visible, the short pouring lip pointing to the left; inside the ellipse one looks into the empty upper part and sees the inner side of the back wall, dark grey smoky glass with one or two tiny pale glints on the rim: this is the dark oval of the ORIGINAL; under the front edge the clear grey glass of the wall; the surface of the liquid is a second ellipse of the same perspective, lying flat about a third of the way down, a little lighter and paler green than the liquid below, with a thin bright line where it touches the glass; the liquid below clear emerald green, brighter at the left and right walls, in its middle at the left a soft darker cloudy reflection without straight edges; one upright pale mint-white light right of the middle, strongest near the bottom; straight walls, a rounded thick foot that bows like the rim. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "pharmacy",
+   "ground": "magenta",
+   "alone": true
+  },
+  "inventory:i_household_cleaner.art": {
+   "subject": "a round tub of pale cream pasteboard with a wide lid and a printed paper band round it",
+   "details": "the tall flat lid, wider than the tub, with a thin red line round its top edge and a broader bright red line round its lower edge; the plain cream board of the body with its fine grain, yellowish and light in the middle, olive-grey at the right; the paper band round the middle: at its top a cobalt blue stripe, plain and EMPTY; below it at the left an ochre-orange wedge that runs out thin to the right; the wide cream field under it EMPTY; a thin ochre line along the lower edge of the band; six thin upright pale creases in the paper band, at even distances, through all its colours; the wide foot ring with one thin red line round its upper edge and one round the bottom. The big letters and the small print of the ORIGINAL are left out: empty paper there. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "board",
+   "text": "blank"
+  },
+  "inventory:i_sulfur.art": {
+   "subject": "a small square tin canister of dark mottled sheet iron with a short round neck, one corner to the viewer",
+   "details": "the short round pale steel neck on the top; the thin bright white upper edge of the front, copper-brown at its left end; the front of blackened tin with rusty brown and grey mottling; one raised straight rib, pale silver, from the upper right corner to the lower left corner of the front; a second thinner and dimmer rib from its middle down to the lower right corner; the thin bright lower edge with a copper-brown part at the left; the narrow right side in deep blue-black steel with a paler blue-grey upright light. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "tin"
+  },
+  "inventory:i_glyceride.art": {
+   "subject": "a low round box of apple-green enamelled tin with a stepped lid and a small printed paper label",
+   "details": "seen from the side and a little from above; a very small pale metal knob that is cut by the top of the picture; the flat round top of the lid in pale sage green inside a thin dark ring; the sloping shoulder of the lid in bright lime green at the left, olive with a few tiny warm glints in the middle; a thin silver-grey metal line round the edge where the lid ends; the green side of the box, dark at the left, mid green at the right; the rectangular tan paper label on the front that follows the curve: a dark thin line along its top, its field EMPTY, at its right end a narrow upright band of pale grey, white and dark blue lines and a cream strip; a silver-grey rim line round the foot with one white glint at the right. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "tin",
+   "text": "blank",
+   "ground": "magenta"
+  },
+  "inventory:i_lavatory_cleaner.art": {
+   "subject": "a round tin can with a pressed lid and a plain yellow paper label, old and rusty",
+   "details": "the flat lid seen from above, dark brown-grey with cloudy paler patches; two bright rounded rims under it and a second pair of rims a little lower, with silver and small copper-coloured lights at the right; the tin side: icy blue-white strong lights at the left, a deep black reflection in the middle; a rusty brown stain at the lower left with a dark speckled middle and a smaller rust spot above it; the yellow label at the right that is cut by the edge of the can: strong yellow, brighter at the right, a dark violet upright line along its left edge, its field plain and EMPTY; three or four ribs round the foot, silver at the right, rusty at the left. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "tin",
+   "text": "blank"
+  },
+  "inventory:i_phosphorous.art": {
+   "subject": "a round ribbed tin canister lying on its side with a blue printed picture label",
+   "details": "the canister lies level, its flat end at the left and its rounded shoulder at the right; the upper half silver-grey, the lower half nearly black; from the left: three bright narrow ribs, a wider plain part with cloudy white mottling, two more ribs, then the label; right of the label four narrow ribs, thinner and darker towards the right, with faint brown lights; the label is a rectangle of printed paper wrapped round the tin: a thin cream border at the top, left and right with a small cream corner piece at each upper corner, a light teal-blue sky at the top, deep blue below; near the top the field stays EMPTY; in the lower middle a small old tan steamship seen from the side with a short dark red stripe on its hull, on dark blue water, two small pale clouds at its sides; the label fades into the black shade at the bottom. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "tin",
+   "text": "blank"
+  },
+  "inventory:i_black_powder.art": {
+   "subject": "an old powder horn: a curved cow horn on a dark leather cord",
+   "details": "the smooth curved horn, narrow at the top, bending to the lower right, wide at the bottom; honey-tan with one long cream light along its middle and dark brown shade along its left outer side; the small dark red-brown wooden stopper and dark ring at the narrow top end; the flat brown cap of the wide end, set at a slant, with a tiny pale steel glint at its lowest corner; the thin dark brown leather cord that starts under the stopper, hangs in one wide open loop to the right and is tied with a small knot at the wide end; the ground is seen through the loop. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "horn-surface",
+   "alone": true
+  },
+  "inventory:i_oxidizer.art": {
+   "subject": "a slim stoppered glass tube of pale magnesium powder",
+   "details": "a thin bent dark wire at the very top; the small silver cone of the stopper; the flat dark steel collar, wider than the tube, with a pale blue-grey line; the upper third of the tube: a plain dull brown-grey band of smoked glass; the lower part full of fine white metal powder, bright white at the left and in the middle, grey at the right, with a tiny grain; a narrow blue-grey edge of glass along the right side and a small pale blue light at the lower right corner; a flat foot. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "pharmacy",
+   "alone": true
+  },
+  "inventory:i_coal.art": {
+   "subject": "one lump of bituminous coal, as in a photograph of house coal of about 1890",
+   "details": "a hard angular block broken off a seam: flat fracture faces that meet in thin sharp edges, straight parallel layers and right-angled cleat steps like a small staircase, thin bands of glossy black beside bands of matt sooty black, a few very small crisp glints on the glossy facets; the outline follows the ORIGINAL but is made of short straight broken edges and corners, not a round pebble; the grey ridges of the ORIGINAL are broken faces turned to the light, at the same places and equally bright: a long slanting one from the upper right to the lower left, a shorter one below it to the right, and at the lower left end one more small angular broken face of the same lump, without any crack line across it; everything else deep neutral black; no soft blotches, no round patches, nothing that lies on the lump. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "coal",
+   "alone": true
+  },
+  "inventory:i_bromide.art": {
+   "subject": "a tall round earthenware jar of rough salmon-pink clay with a dark iron lid and two iron hoops",
+   "details": "the domed black iron lid with a small knob; at both sides of the lid a thin dark iron catch that stands off from the neck, a small slit of ground seen through it; the thick rounded lip in smoother orange-pink; the sloping shoulder and the body of coarse clay, mottled with pink, tan, cream and dark brown pits; the first broad dark iron hoop at the shoulder, the second one three quarters down, each made of two rounded ridges with a dull grey light in the middle, a little wider than the jar; between them the rough clay with short dark slanting gouges, palest in the middle; below the second hoop a smoother, redder pink foot, brown at the left. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "clay"
+  },
+  "inventory:i_potasimchoride.art": {
+   "subject": "a broad shouldered canister of rough grey sheet metal with a short narrow neck, riveted at the sides",
+   "details": "the short neck with a flat copper-pink lip; the dark sloping shoulders; under them a wide cream-pink dusty light patch across the whole front that ends below in a ragged grainy edge; the plain violet-grey metal of the body with a fine granular speckle like a salty crust; a pale level seam line across the whole width at two thirds of the height with a dark line under it; the darker grey-brown lower third with faint rusty flecks; one upright row of very small pale rivet heads at even distances down the left edge and one down the right edge, a few along the bottom; matt. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "tin"
+  },
+  "inventory:i_saltpeter.art": {
+   "subject": "a small round pharmacy jar of dark blue glazed porcelain with gold ornament",
+   "details": "the wide flat lid rim and the short neck in dark blue with a thin gold line; the round body in deep ultramarine blue with one soft upright pale blue light a little right of the middle; one thick bright gold line round the whole middle, a thin broken one under the neck; a hand-painted gilt ornament of thin leafy vines, badly worn, so that only pieces of it still shine and the rest is a faint dull-gold trace on the blue: above the middle line a horizontal vine whose brightest leaves are at the places of the gold dashes of the ORIGINAL; at the left edge two square gold scrolls one above the other, seen from the side and therefore narrow, close to the outline; below the line a second vine with one large bright pointed leaf with a middle vein left of the middle, a small four-petalled flower at the right on its stem and a scroll at the bottom right; every gold mark is clearly a part of a vine, none is a loose dash, a fish or a plus sign; glazed porcelain with fine cracks in the glaze, the gold rubbed off in places; the ornaments are plain leaves and lines and no letters. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "clay"
+  },
+  "inventory:i_nitroglycerin.art": {
+   "subject": "a small upright glazed pharmacy jar, its upper part salmon red and its lower part white",
+   "details": "the flat rust-brown rim and a narrow groove under it; the short sloping shoulder and the upper third in salmon red glaze, brightest in the middle, dark brown-red at both sides; a thin dark straight line where the red ends; the lower part white with a faint pink tinge: one broad upright white light a little left of the middle, pinkish at its sides, grey-brown in the shade at both edges; glazed stoneware, slightly uneven, a few tiny pits. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "clay"
+  },
+  "inventory:i_charcoal.art": {
+   "subject": "a loose low heap of broken charcoal",
+   "details": "about twenty-five separate chunks of charred wood of different sizes thrown together: short broken sticks and angular lumps that overlap and lie at all angles, the bigger ones in front; the outline of the heap is made by the ends of the chunks themselves, an irregular natural edge of points and rounded corners; the outline of the ORIGINAL is only coarse pixels: no straight cut sides, no square steps, no rectangle; charred wood: matt black, wood grain and cross cracks on the faces, dull dark grey edges, black hollows between the chunks; the lights are only dark grey and neutral; no shine, no brown, no glow. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "mineral",
+   "alone": true
+  },
+  "inventory:i_fertalizer.art": {
+   "subject": "a square stuffed sack of coarse cloth with a worn round printed picture",
+   "details": "the top edge gathered and sewn, wavy, its two corners standing out like small ears; the cloth grey-brown and dark at the left, warm cream and white at the right; soft slanting folds at the right and along the bottom; the large round picture printed on the cloth: a round yellow dish, bright yellow at the upper right, a pale cream light at its right, worn away at the left; the same printed picture as in the reference DISH, larger and worn; in it a heap of dark brown and black earth in rough lumps of different sizes, painted as irregular broken clods and crumbs with lit and dark sides, never as beads, rows of equal dots or squares, with ochre and tan lights in the upper half, black hollows below, one pale curved flake at the upper left of the heap and one tan clod with a dark hollow right of its middle; thin brown curved lines of the dish's edge below the heap; the ink lets the weave through. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "sacking"
+  },
+  "inventory:i_stearicacid.art": {
+   "subject": "a small cylindrical can of old tinplate, tarnished brown, of about 1880",
+   "details": "sheet metal through and through: straight thin walls, a rolled rim at the top and at the foot, ribs pressed into the metal; seen from the side and very slightly from above, so that only a thin sliver of the flat metal lid shows behind the top rim, and the rims and all ribs are gentle arcs of one perspective, lowest in the middle; from the top: a dark brown band with worn grey-green paint in its middle, one narrow rounded pressed rib, a wide smooth brown band with a soft tan upright light in its middle, faint dark tarnish spots above that light, a pressed double rib with a thin tan light between two dark grooves, a lower band with worn grey-green paint; everything runs evenly dark brown to both sides as on a round metal wall; the grey-green is the rest of thin old paint, worn off in small irregular flakes down to brown metal; brown tarnish and a little fine rust along the ribs and rims; no writing, no label, no handle, no rivets; no wood at all: no staves, no upright joints, no grain, no hoops, no nails. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "tin"
+  },
+  "inventory:i_liquidsoap.art": {
+   "subject": "a tall round bottle of amber-brown glass with a blank yellow label on its lower half",
+   "details": "the small amber glass stopper with a flat ring and tiny yellow lights; the thin neck with an orange glint; long sloping shoulders that end in a sharp edge; the straight round body in warm orange-brown, darker at both sides, with one white-yellow light at the upper right shoulder that fades downward; the label on the lower half that follows the foot: olive-yellow paper with a brighter yellow border at the top, right and bottom, its middle darker brown as if soaked with soap, one small tan glint near its lower edge; no print on it. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "pharmacy"
+  },
+  "inventory:i_unknown_chemical_compound.art": {
+   "subject": "an old square metal caddy with a stepped pyramid lid, green with verdigris, with a torn paper label, one corner to the viewer",
+   "details": "the lid in three square steps with dark brown mouldings between them, blue-green copper rust on its right faces, the lowest step with one bright pale mint light; the left side of the caddy in nearly black green shade with a tiny pale rivet near its top and bottom; the front at the right: verdigris green, mottled brown at the top; the big torn label of brown paper that covers the front's middle and bottom, its upper edge torn in a slant that rises to the right, its right edge ragged, its field EMPTY, darker at the top, paler tan at the bottom; the paper's lower part folded over once and lit; at the left edge of the label a small dark iron clasp with a bent hook and ochre lights; at the right edge a small dark brass catch; along the foot a thin ochre line, a dark blue line and a dark moulding. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "tin",
+   "text": "blank"
+  },
+  "inventory:i_kerosene.art": {
+   "subject": "a small round tin can with a dark lid and a plain grey paper label",
+   "details": "the flat nearly black lid, thick, with an olive-brown edge; the tin side: a strong white light at the upper left and a grey one at the lower left; the plain square label of mid grey paper on the front, left of the middle, without any print; right of it brown-olive metal that goes dark; near the right edge one upright row of five small gold-brown spots of rubbed brass; the foot rounded. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "tin"
+  },
+  "inventory:i_bear_trap.art": {
+   "subject": "an old rusty iron trap that lies open, with two toothed half-rings, a round plate in the middle and two dark coil springs",
+   "details": "rusty copper-brown iron; the front half-ring at the bottom as a thick double band with thirteen upright triangular teeth in one row, the big ones in the middle, the small ones close together at the left; at the upper left its turned end with six small upright teeth; the back half-ring at the top right with sixteen narrow upright teeth side by side, dark to the right; the ends of both half-rings with small round eyes and bent links; the flat round plate in the middle seen at a slant, with a paler rim, and two thin rods that hold it; the two short thick springs of dark blue-grey steel wire, one left of the plate, one at the lower right; the ground is seen through every gap. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "ironwork"
+  },
+  "inventory:i_spike_trap01.art": {
+   "subject": "a round iron frame like a wire spider web, with an upright rod in the middle and coil springs along its sides",
+   "details": "the oval web of dark blue-grey iron wire seen at a slant: twelve thin straight spokes from the middle to the outer ring and seven thin rings round the middle; the paler steel light along the front of the outer ring; two thick dark coil springs that cross the web side by side with it from the corner in front to the corner at the right and from the left corner to the back; a third coil spring outside the web from the left corner down to the front corner; four small bent copper-pink brackets at the back, the right, the front and the left, the front one a long upright bar; one thick black iron rod that stands up from the middle and leaves the frame at the top, with a small white light at its foot; small gaps in the web show the ground. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "ironwork"
+  },
+  "inventory:i_trap_spring01.art": {
+   "subject": "a mechanic's hand tool with a coil spring between two round knobs, a brass half gear and a two-pronged fork",
+   "details": "at the left the upright coil spring of steel wire, about nineteen close thin turns, each with a pale light; above it a round dark steel disc with a grey rim and a small worn brass middle with a dark hole; below it the same disc with a polished steel middle and white lights round a dark hole; from each disc a flat grey steel arm with one elbow goes to the right; the brass half gear, a ring open to the right with ten small square teeth on its outer side, yellow brass, browner at the lower end; two dark struts from it to the round dark steel ball in the middle with a grey ring and one white light; from the ball two thin straight parallel copper-brown prongs to the right with a gap between them, each ending in a small notch. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "ironwork"
+  },
+  "inventory:i_metal_plates.art": {
+   "subject": "a small stack of narrow copper-coloured metal plates, lying at a slant",
+   "details": "one narrow straight bar shape from the lower left to the upper right with square ends; pinkish copper-bronze, grainy, with tiny cream and gold flecks; brown and darker at the lower left, one white light on the lower edge near the upper right end; five thin plates lie exactly on each other: along the whole lower long side their five straight parallel edges are seen, bright copper lines with dark gaps between them, and the same five edges at the lower left end; the long sides are dead straight as cut by shears, the corners sharp. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "copper-plate"
+  },
+  "inventory:i_leather_strap.art": {
+   "subject": "a bundle of thick red-brown harness leather straps with a steel ring and a small steel buckle",
+   "details": "an upper bundle: one wide strap that comes from the left, bends over and goes dark red-brown at its right end, with a second and a third narrower strap under it; a lower bundle of three narrow straps that starts at the left with straight cut ends and runs down to the right; every strap is a stiff band about as thick as a coin: its cut edge is seen all along as a narrow band of its own, a thin pale burnished line on the corner and a darker brown side below it, then a black gap to the next strap; the light on the leather is a long warm cream sheen that runs along the strap and fades to red-brown on both sides, broken by the fine grain and a few short cross creases at the bend, never a white cloud; where the upper straps end their bright part a small round steel ring holds them, seen from the side as two bright pieces above each other; between the bundles a straight steel buckle bar at a slant; below its lower end the last strap goes through a small dark leather keeper loop and its end curls up in a small hook; the steel is clear and hard, with one sharp white reflection and a dark line beside it; everything in sharp focus. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "strapping"
+  },
+  "inventory:i_metal_shavings.art": {
+   "subject": "a handful of curled steel shavings from a lathe, hanging in one tangled chain",
+   "details": "thin curled ribbons and wires of bright steel: a short bent curl at the top; a twisted white ribbon below it with small hooks to the right; a wide flat curl with a grey inside and a white edge that turns to the left; a dark triangular loop at the upper left; thin wires and an open loop in the middle, with the ground seen through; a small ring at the right; a tight coil of about three turns at the lower right; a dull flat strip at the lower left with a dark tail that ends at the bottom; short hooked ends; strong white lights and black shades, neutral grey steel with sharp thin edges. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "tin",
+   "alone": true
+  },
+  "inventory:i_dwarven_ore.art": {
+   "subject": "a lump of dark ore with copper-pink metal in it",
+   "details": "a rough broken lump, wider than high; the upper side with many small ledges of dusky pink copper ore, white glittering faces at the left and along the top, a dark red-brown middle; one row of pink and white lights along the edge below them with a small slate-blue face in its middle; the lower half black rock with a few dull violet-grey faces; a small pink point at the right end. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "mineral"
+  },
+  "inventory:i_dwarven_sheet_metal.art": {
+   "subject": "a large thin sheet of silvery metal, slightly curved, lying at a slant",
+   "details": "mithril, a very light, very strong silvery metal: one large four-sided thin sheet, wider than high, its upper edge a shallow hollow curve, its right corner drawn out to a point; cloudy grey surface with many soft paler and darker brown-grey patches as in the ORIGINAL; along the whole lower edge the cut thickness of the sheet as a bright line, white in places and pinkish cream in others; a small white light in the upper left corner and one along the left edge; the shade is deepest near the right corner. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "rolled"
+  },
+  "inventory:i_fine_guard_and_hilt.art": {
+   "subject": "the handle and the cross guard of a fine sword, without a blade, lying level with the handle to the left",
+   "details": "the round flared pommel at the left, half brass and half bright steel; the slim grip bound with fine twisted silver wire, olive-grey with pale lights along the upper and lower side; the straight upright brass cross guard with a small ball of steel at each end; a square bright steel block where grip and guard meet; to the right of the guard a long narrow leaf-shaped piece of chased silver that runs out into a thin point, and two thin curved branches, one above and one below, bent like horns to the right; no blade. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "jewel",
+   "alone": true
+  },
+  "inventory:i_iron_ore.art": {
+   "subject": "a lump of iron ore with bright silvery crystal faces",
+   "details": "a rough lump of black rock with big broken metallic faces: a cluster of white glittering faces at the upper left, bluish at its lower edge; small white and pale blue faces along the top; one long white and pinkish face right of the middle; rusty brown stone in the middle and at the right side; a square white face at the bottom left of the middle; one pale blue face with a brown part at the lower right; deep black hollows between them all; the bright faces are flat faces of metal crystals like polished steel: on each a run from white on its upper left side to middle grey on its lower right side, fine parallel growth lines in it, crisp straight edges with a dark side face beside it; only the two or three brightest are white at one corner, the others are light grey or blue-grey; never blank white paper, never torn scraps. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "mineral"
+  },
+  "inventory:i_pure_ore.art": {
+   "subject": "a lump of pure grey ore with jagged points on its top",
+   "details": "a wide lump with four jagged pointed splinters that stand up along its top, the last one at the right the sharpest; dark olive-grey and black native metal, folded and torn while hot, in thin curved layers with crisp hard ridges: each ridge has a narrow sharp light and a black hollow behind it; one tan-pink long splinter in the middle with pale grey faces at its foot; a white shining bare metal face at the left, two more at the upper right, each a polished facet of a fold, with sharp irregular borders and grey half-tones round it; two pale curved ledges across the lower half; one slate-blue face at the bottom left of the middle and a tan one at the bottom right; black hollows. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "mineral"
+  },
+  "inventory:i_sheet_metal.art": {
+   "subject": "a bent sheet of stained yellowish metal",
+   "details": "one wide sheet with hollow curved upper and lower edges, narrower at the top; brass-tan metal with a rough brown stain and a cream spot at the left, one bright cream upright light left of the middle, a dark red rusty stain in the lower middle and small red specks, coarse ochre and olive mottling at the right; a bluish silver light along the right edge; along the whole lower edge the cut thickness as a bright yellow-cream line; the upper left corner bent dark. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "rolled"
+  },
+  "inventory:i_steel.art": {
+   "subject": "a thick bent plate of steel",
+   "details": "one short wide plate, bent like a shallow saddle, its lower right corner turned down to a point; bright white steel at the left corner and along the right side, a dark olive-grey hollow in the middle with fine even mottling, a small cream-yellow light at the lower left corner; the cut thickness seen along the lower edge as a grey-green band with a paler line on its upper side. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "rolled"
+  },
+  "inventory:i_bunny_trap_empty_inv.art": {
+   "subject": "an empty wooden animal cage: a low square box with a high rounded cage of thin wooden bars, a rusty handle on top",
+   "details": "seen from above at one corner; the low plank box with a paler top edge and bevelled corners, a dark slanting groove on its left side and a small worn latch at the top of its right side; the bars: seven bent bars that rise from the left edge and seven from the right edge, bend at two corners over the top and cross each other there like a lattice; the small round lid on top, grey-brown, with an orange-red rusty patch at the right, and a thin bent metal handle on it, copper-bright at the left; inside a dark small house-like shelter, curved bars and their shadows on the plank floor; the cage is empty; the ground is seen through the gaps where the ORIGINAL shows it. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "wood"
+  },
+  "inventory:i_bunny_trap_full_inv.art": {
+   "subject": "a wooden animal cage: a low square box with a high rounded cage of thin wooden bars, a rusty handle on top, and a pale blue-grey rabbit sitting inside",
+   "details": "the cage exactly as in the reference EMPTY: the low plank box with a paler top edge, the bent bars that cross over the top, the small round lid with an orange-red rusty patch and the thin bent metal handle; inside a calm healthy fluffy rabbit whose whole fur is pale blue, as if dyed, with a longer narrower head than usual, sits behind the bars: its head at the left front, looking to the left, one small dark red eye, one long ear laid back with a rose-pink inside, the other ear upright and pale behind the bars at the left; the round back, the hind leg and the front paws at the right; the bars pass in front of it. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "wood"
+  },
+  "inventory:i_pelt_real.art": {
+   "subject": "a folded hide of a horned snow giant, a trophy with antlers, a mask-like head and clawed paws",
+   "details": "two brown antlers at the top, each with two branches, the outer one short and thick; the small square head with a heavy pale brow, two dark empty eye slits and a wide mouth with two long curved white tusks and small teeth; the folded furry body in dark red-brown with a pinkish light on the upper left of the chest and a dark fold across its middle; long shaggy hair along the body; a paw at the left with two rows of long cream claws, a paw at the right with four long cream claws, the big foot at the lower right with four claws; reddish and pale strands of hair on the big foot; dry old hide, no blood. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "fur",
+   "alone": true
+  },
+  "inventory:i_pelt_fake.art": {
+   "subject": "a clumsy museum fake of a horned giant hide, sewn together from old moth-eaten bear skins, with cheap antlers glued to the head and clawed paws",
+   "details": "the same pose as in the reference REAL: two brown antlers at the top, the small square head with a pale brow, two long white tusks; but dull flat grey-brown bear fur without any red, worn thin in places; NO eyes at all, only a flat brow with one small crooked black stitch and a pale thread end in its middle; and rough seams: a coarse pale thread in big uneven stitches that runs from the left shoulder in a curve over the chest to its left side, and four or five big pale cross stitches down the big foot at the lower right; the fur left and right of a seam lies in different directions and in slightly different greys; the paw at the right hangs a little loose; cream claws. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "fur",
+   "alone": true
+  },
+  "inventory:i_fire_obstruction.art": {
+   "subject": "a small device of two upright canisters side by side, joined by a pipe with a coil on top",
+   "details": "at the left a slim dark brown copper cylinder with rounded ribs at the top, near the bottom and at its foot and soft copper lights; next to it a thin upright blue-grey steel pipe; at the right a wider dark smoked glass jar with a flat black lid, half full: the level and the walls of the contents drawn as a pale olive-green line, the contents dark green-brown; a dark bent pipe from one to the other over the top, on it a thick winding of bright copper-yellow wire, about eight turns. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "apparatus"
+  },
+  "inventory:i_rag.art": {
+   "subject": "a crumpled white linen rag",
+   "details": "a torn strip of old white cloth in loose folds: a long thin end that points to the upper right, a thick twisted fold in the middle with a dark hollow under it, a lower fold that lies like an arch and ends at the right; frayed edges and loose threads at the left and the top; white and light grey, neutral grey shades, two tiny dark brown stains left of the middle and a faint yellowish line on the lower fold; plain woven linen, matt. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "cloth"
   }
  },
  "workshop_pictures_of_other_items": [60, 61, 62, 65, 68, 72, 73, 79, 140]
