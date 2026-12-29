@@ -158,7 +158,7 @@ internal sealed partial class PadCanvas : CanvasLayer
                 case PadMarkKind.Dashes: Dashes(On(mark.Box), colour, Line(mark.Size)); break;
                 case PadMarkKind.Text: Text(mark.Text, On(mark.Box).Position, mark.Size, mark.Heavy, colour); break;
                 case PadMarkKind.Sign: Sign(mark, colour); break;
-                case PadMarkKind.Picture: if (_pictures[picture++] is { } thing) _view.DrawTextureRect(thing, Within(On(mark.Box), thing.GetSize()), false); break;
+                case PadMarkKind.Picture: if (_pictures[picture++] is { } thing) _view.DrawTextureRect(thing, Within(On(mark.Box), thing.GetSize()), false, colour); break;
                 case PadMarkKind.Tail: var tail = On(mark.Box); _view.DrawColoredPolygon([tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)], colour); break;
             }
         }

@@ -29,6 +29,9 @@ public sealed class PadPages
     /// <summary>The pages the game knows no mode for: the Fate Points window, and the pane of spells while the pad opened it as a page.</summary>
     public const string Fate = "fate", Spells = "spells";
 
+    /// <summary>The bag while a spell or an item waits for a thing in it.</summary>
+    public const string BagChoice = "bag choice";
+
     /// <summary>The id of a mode's screen.</summary>
     public static string Of(InterfaceMode mode) => mode == InterfaceMode.Game ? PadLayer.World : "mode " + mode;
 

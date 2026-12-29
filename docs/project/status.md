@@ -79,7 +79,7 @@ One line per component; the full row (merged scope, implementation and contract 
 | Interface bars | [Viewer, rendering, HD and input](status/viewer.md) | ARC-UI-018, ARC-UI-023, ARC-UI-1111 |
 | WORLD diagnostic integration | [Viewer, rendering, HD and input](status/viewer.md) | ARC-INPUT-001 |
 | Human presentation | [Viewer, rendering, HD and input](status/viewer.md) | — |
-| Gamepad interface, frame | [Viewer, rendering, HD and input](status/viewer.md) | ARC-GPAD-6592, ARC-GPAD-6639, ARC-GPAD-6597, ARC-GPAD-6598, ARC-GPAD-6646, ARC-GPAD-6603 |
+| Gamepad interface, frame | [Viewer, rendering, HD and input](status/viewer.md) | ARC-GPAD-6592, ARC-GPAD-6639, ARC-GPAD-6597, ARC-GPAD-6598, ARC-GPAD-6646, ARC-GPAD-6603, ARC-GPAD-6604 |
 | Input/camera/zoom | [Viewer, rendering, HD and input](status/viewer.md) | ARC-DEV-032, ARC-INPUT-003 |
 | Display UI lab | [Viewer, rendering, HD and input](status/viewer.md) | — |
 | DLG reader | [Dialog and scripting](status/scripting.md) | ARC-DATA-017 |

@@ -20,7 +20,7 @@ public partial class TerrainViewerApp : IViewerPadPort
     string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || HeroDeathCovering || MovieCovering || ReportWindowOpen || PaletteOpen ? PadPages.OutsidePanel
         : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? MainMenuOpen && PadMenuPage.Shows(menu.Window) ? PadPages.Menu : PadPages.OutsidePanel : WindowScreen;
     // The quantity box is a question over the window that asked, and the Fate Points window is no mode of the stack.
-    private string WindowScreen => _interfaceWindows.Stack.Modes is var modes && modes[^1] == InterfaceMode.QuantityPicker ? PadPages.Of(modes[^2])
+    private string WindowScreen => _inventoryPanel is { IsOpen: true, TargetPicking: true, Holder: null } ? PadPages.BagChoice : _interfaceWindows.Stack.Modes is var modes && modes[^1] == InterfaceMode.QuantityPicker ? PadPages.Of(modes[^2])
         : modes[^1] == InterfaceMode.Game && FateOpen ? PadPages.Fate : PadPages.Of(modes[^1]);
     (IAreaQuantityHost Host, string Name)? IViewerPadPagesHost.AskingPile => _interfaceWindows.Stack.Current == InterfaceMode.QuantityPicker && !MainMenuOpen && !SaveListOpen && !ReportWindowOpen
         && AskingQuantityHost is { Quantity: not null } host && _quantityMove is { } move ? (host, move.Name) : null;
@@ -28,6 +28,8 @@ public partial class TerrainViewerApp : IViewerPadPort
     AreaLogbookView? IViewerPadPagesHost.Logbook => LogbookOpen ? _logbookPanel?._view : null;
     void IViewerPadPagesHost.ChooseLogbookTab(AreaLogbookTab tab) => SelectLogbookTab(tab);
     AreaMessageLog IViewerPadPagesHost.MessageLog => _messageLog;
+    AreaInventoryPanel? IViewerPadPagesHost.Bag => _inventoryPanel;
+    ViewerHeroItems IViewerPadPagesHost.HeroItems => _heroItems;
     Texture2D? IViewerPadPagesHost.ItemPicture(string item) => InventoryItemArt(item);
 
     void IViewerPadPagesHost.PressButton(AreaBarButton button) => RunBarButton(button, new([], button, false));

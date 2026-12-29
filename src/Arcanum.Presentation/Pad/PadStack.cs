@@ -11,12 +11,24 @@ public sealed record PadPrompt(string Id, string Sign, string Text, string? Held
     public string Line => Text.Length == 0 ? $"Hold {Sign} {HeldText}" : $"{(Lasts ? "Hold " : "")}{Sign} {Text}";
 }
 
+/// <summary>What a page may ask of the layers: the focus of its own layer, and to lay one over it.</summary>
+public interface IPadLayers
+{
+    /// <summary>The element of a layer that had the focus when the layer was shown last.</summary>
+    string? Held(string layer);
+    /// <summary>Puts the focus of a layer on an element, at the latest when it is shown next.</summary>
+    void SetFocus(string layer, string id);
+    void Open(IPadPage page);
+    /// <summary>Takes a layer of the pad away, with those over it.</summary>
+    void Close(string id);
+}
+
 /// <summary>
 /// The layers of the pad. The lowest is the page of the screen the game shows now (<see cref="Follow"/>), and over it lie the pad's own layers, such as a
 /// question or a menu of a target. Only the top one takes presses and moves its focus. Which window is open is known to the interface's mode stack alone:
 /// this class follows it and opens or closes none. No Godot, no clock.
 /// </summary>
-public sealed class PadStack
+public sealed class PadStack : IPadLayers
 {
     /// <summary>The most prompts a layer shows (docs/ui/console-interface/rules.md).</summary>
     public const int MostPrompts = 5;

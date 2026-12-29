@@ -1,5 +1,6 @@
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
@@ -174,6 +175,31 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
 
     /// <summary>ARC-UI-052: the open window's view (null when closed).</summary>
     public AreaInventoryView? CurrentView => IsOpen ? _view : null;
+
+    /// <summary>The texts of the window's lines, and what it told last.</summary>
+    internal AreaInventoryTexts Texts => _look?.Texts ?? AreaInventoryTexts.Project("no look");
+    internal string Status => _message.Text;
+
+    /// <summary>An order of the pad: the request the same act makes with the mouse, or with its button of the diagnostic window.</summary>
+    internal void Order(PadBagOrder order, string item, EquipmentSlot? slot)
+    {
+        if (!IsOpen) return;
+        switch (order)
+        {
+            // An occupant comes onto the cursor of the window; the pad has none, so it is put back at once.
+            case PadBagOrder.Wear: DropRequested?.Invoke(new(AreaInventoryDropKind.Wear, new(item, null, 0), Slot: slot)); PutBackHeld(); break;
+            case PadBagOrder.TakeOff: DropRequested?.Invoke(new(AreaInventoryDropKind.TakeOffTo, new(item, slot, 0))); break;
+            case PadBagOrder.Use: UseRequested?.Invoke(item); break;
+            case PadBagOrder.Aim: DropRequested?.Invoke(new(AreaInventoryDropKind.UseIcon, new(item, slot, 0))); break;
+            case PadBagOrder.Read: ReadRequested?.Invoke(item); break;
+            case PadBagOrder.PickLock: PickRequested?.Invoke(item); break;
+            case PadBagOrder.Repair: RepairRequested?.Invoke(item); break;
+            case PadBagOrder.Choose: ItemPicked?.Invoke(item); break;
+        }
+    }
+
+    /// <summary>B while a spell or an item waits for a thing: the right press on no thing.</summary>
+    internal void CancelPick() => PickCancelled?.Invoke();
 
     /// <summary>ARC-UI-051: sets the original look the window can show (null: the diagnostic window only).</summary>
     public void SetArtLook(AreaInventoryArtLook? look)
