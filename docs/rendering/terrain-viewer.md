@@ -2664,12 +2664,12 @@ No button and the N key do the same; under Original the death resets without the
 another hero's save the box does not ask. Native smoke on the original data, map mode on the start map
 with `--main-menu true`: `ARC_AREA_MAP_SMOKE_ONLY=death` prints `ARC-UI-026 native-smoke death PASS` and
 `ARC-UI-028 native-smoke death load PASS` (a new game as the first pre-made hero saved into a temporary save folder,
-the hero killed through the session, the death after 5 s on the wall clock, the installed default slide's 800 × 600
+the hero killed through the session, the death after 5 s of frame time, the installed default slide's 800 × 600
 picture with the slides' music and its voice; ARC-WORLD-120: a newer save of another hero is written first, and the
 original's dialog box asks over the slide with the hero's own save, the pointer over the check lights it and a left click
 on it loads the save, which fades in with its hero alive; the loaded hero killed under Original,
 Escape ending the show, the start map loaded again with a fresh session and the main menu reopened, without the box). `ARC_AREA_DEATH_CAPTURE=PATH.png` saves the shown
-slide with the box (original art: never into git). Not done: script-queued slides, the end-game and credits slides, the hero in a monster body plays 17–19 only where its species has the file (ARC-COMBAT-1865; the human bodies play them by the killing blow, ARC-COMBAT-1793). Since ARC-COMBAT-1741 the dying goal (31) lasts while the hero's fall plays and the death's 5 s count from its end (`IAreaDeathHost.HeroDying`).
+slide with the box (original art: never into git). The stage's waits are bounded by the frames' time, on which the death's timers run, not by the wall clock (ARC-DEV-6666); `ARC_AREA_DEATH_PLANT=slow` makes each frame take 300 ms more and must pass, `ARC_AREA_DEATH_PLANT=stop` stops the death's tick in the slide's fade in and must fail. Not done: script-queued slides, the end-game and credits slides, the hero in a monster body plays 17–19 only where its species has the file (ARC-COMBAT-1865; the human bodies play them by the killing blow, ARC-COMBAT-1793). Since ARC-COMBAT-1741 the dying goal (31) lasts while the hero's fall plays and the death's 5 s count from its end (`IAreaDeathHost.HeroDying`).
 
 
 ### Slide shows: end game and credits (ARC-RENDER-1171)
