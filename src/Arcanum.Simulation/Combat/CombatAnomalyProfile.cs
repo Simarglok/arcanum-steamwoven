@@ -163,6 +163,12 @@ public sealed record CombatAnomalyProfile
     public bool OwnFollowerAttackTakesTurn { get; init; }
 
     /// <summary>
+    /// A turn-based fight begins only with the first blow or shot of a foe that comes up in real time (0x4A9AD0, ATB7). Steamwoven begins it as soon as a foe that the hero or a living, conscious follower sees goes over to
+    /// attack the party, before it walks or strikes, and gives that foe the first turn (owner decision 2026-12-29).
+    /// </summary>
+    public bool TurnBasedFightWaitsForBlow { get; init; }
+
+    /// <summary>
     /// ATB16 (ARC-COMBAT-3833; 0x4B3F80 → 0x4B71E0, then 0x4B6E70 on the PC; a gameplay bug of the original): a hero entering turn-based combat mode takes the turn of the new round only after the round's start has
     /// given the head of the order a truncated subturn: an NPC there runs its heartbeat and one AI pass, the turn set to the PC then cuts what the interrupt at level 3 can end, before any node of a run the pass started
     /// (a cast's goal too), and what the heartbeat and the pass wrote stays. In Steamwoven the hero holds the new round from its first subturn and nobody acts before it (coordinator's decision for the owner, 2026-12-03). The reading is static,
@@ -368,6 +374,7 @@ public sealed record CombatAnomalyProfile
         RangedBlockerHitNotifiesAimedTarget = true,
         HeroAttacksBackAtOwnFollowers = true,
         OwnFollowerAttackTakesTurn = true,
+        TurnBasedFightWaitsForBlow = true,
         CombatEntryRunsHeadSubturn = true,
         WineFidgetRefusesAttackBack = true,
         TimedFidgetChainNeverRestarts = true,

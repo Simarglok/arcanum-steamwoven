@@ -105,6 +105,7 @@ public sealed partial class AreaAiHost
         BreakHeldJumps();
         SettleMovers();
         ObserveLeaves();
+        LookForFoes();
         ObserveRound();
         GoalStepClosed();
         ObserveHeroMode();
@@ -244,6 +245,11 @@ public sealed partial class AreaAiHost
             return null;
         }
         ObserveLeaves();
+        if (FoeBeginsFight(npc))
+        {
+            _passChoices.Remove(npc); _passSounds.Remove(npc);
+            return null;
+        }
         var danger = _session.QueryDanger(npc);
         var target = danger.Source is { } source ? Id(source) : null;
         var current = RunOf(npc);

@@ -79,6 +79,7 @@ public sealed partial class AreaAiHost
         };
         var result = _session.SetDangerState(_session.Version, request);
         Trace(npc).Setter = $"{state} {target ?? "-"} {result.Disposition} {result.Failure} {result.Transition?.Rule}";
+        if (result.Transition is { Applied: DangerState.CombatFocus }) NoteFoe(npc);
         // ARC-UI-2079 (ledger TB28): the setter's fleeing line (0x413EA0) when the NPC takes a fleeing or surrendered state it was not in; the listener is the requested target (null: none).
         if (result.Transition is { FleeLine: true }) Bark(npc, FleeBarkLines, target);
         return result;

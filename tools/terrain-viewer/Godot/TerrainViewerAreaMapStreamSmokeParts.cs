@@ -95,6 +95,7 @@ public partial class ViewerToolsApp
         "bar",
         "ai",
         "ai-turn-based",
+        "foe-begins",
         "ai-follower",
         "premade",
         "life",
