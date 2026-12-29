@@ -12,8 +12,8 @@ The original's keys, the key-release actions of its windows and the held button 
 
 ## Left
 
-The game cannot be played with a gamepad yet: only the foundation is built; the three schemes are [#1371](https://github.com/Simarglok/arcanum-steamwoven/issues/1371) with [#1378](https://github.com/Simarglok/arcanum-steamwoven/issues/1378) to [#1385](https://github.com/Simarglok/arcanum-steamwoven/issues/1385) and [#1389](https://github.com/Simarglok/arcanum-steamwoven/issues/1389), the human test [#1391](https://github.com/Simarglok/arcanum-steamwoven/issues/1391).
+The game cannot be played with a gamepad yet: only the foundation is built. The interface is planned in [the plan](../../ui/console-interface/game-plan.md) and built in the issues under [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417), which take the place of the three schemes.
 
 ## Documents
 
-[The original's controls](../original-keyboard-mouse.md), [gamepad presets](../../input/gamepad-presets.md), [Controller schemes experiment](../../input/controller-schemes.md) (epic #1371).
+[The original's controls](../original-keyboard-mouse.md), [gamepad presets](../../input/gamepad-presets.md), [Controller schemes experiment](../../input/controller-schemes.md) (epic #1371, closed), [the gamepad interface](../../ui/console-interface/README.md) (epic [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417)).
