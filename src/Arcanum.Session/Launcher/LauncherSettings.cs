@@ -11,13 +11,21 @@ public enum GameSource { Other, Gog }
 
 public enum LauncherWindowMode { Windowed, Fullscreen }
 
+/// <summary>The kind of fullscreen: the engine's exclusive one, or a window without borders over the whole screen, "Fullscreen (Windowed)", which lets
+/// the system's own bars and overlays through. (ARC-UI-6650)</summary>
+public enum LauncherFullscreenKind { Exclusive, Borderless }
+
 /// <summary>The display the game starts with: window or fullscreen (fullscreen by default, ARC-UI-2771) and the monitor
 /// (<see cref="LauncherMonitor.System"/> by default, ARC-UI-5789). A UI scale was stored here until ARC-UI-5789; nothing read it.</summary>
 public sealed record LauncherDisplay(LauncherWindowMode WindowMode, LauncherMonitor Monitor)
 {
     public static readonly LauncherDisplay Default = new(LauncherWindowMode.Fullscreen, LauncherMonitor.System);
 
-    public bool Valid => Enum.IsDefined(WindowMode) && Monitor is { Valid: true };
+    /// <summary>The kind chosen last, kept while the game is in a window; null, as in every older file, is the system's own
+    /// (the client knows it). (ARC-UI-6650)</summary>
+    public LauncherFullscreenKind? Kind { get; init; }
+
+    public bool Valid => Enum.IsDefined(WindowMode) && (Kind is not { } kind || Enum.IsDefined(kind)) && Monitor is { Valid: true };
 }
 
 /// <summary>ARC-DEV-046: the launcher's settings (research ARC-RES-074, "Configuration file"), stored as the <c>launcher</c> line of the one settings file (<c>arcanum.cfg</c>, ARC-UI-1130; <c>launcher_v1.json</c> before it):
@@ -93,7 +101,7 @@ public sealed record LauncherSettingsRead(LauncherSettingsReadStatus Status, Lau
 /// <summary>The text of the <c>launcher</c> line (once <c>launcher_v1.json</c>): a JSON object with <c>schema</c> 1, <c>gameRoot</c> (a path or null),
 /// <c>gameSource</c> (<c>gog</c>, <c>other</c>), <c>gameIdentity</c> (null or <c>version</c>, <c>exeBytes</c>, <c>exeSha256</c>,
 /// <c>gog</c>, <c>archives</c>: <c>[{"name","bytes"}]</c> in mount order), <c>showAtStart</c>, <c>rules</c>
-/// (<c>{"active":"steamwoven"|"original"}</c>, and <c>options</c> with the numbers of <see cref="RuleOptions"/> that differ from the standard ones: <c>{"kill-experience":200}</c>), <c>display</c> (<c>window</c>: <c>windowed</c>/<c>fullscreen</c>, <c>monitor</c>: -1 for the system's
+/// (<c>{"active":"steamwoven"|"original"}</c>, and <c>options</c> with the numbers of <see cref="RuleOptions"/> that differ from the standard ones: <c>{"kill-experience":200}</c>), <c>display</c> (<c>window</c>: <c>windowed</c>/<c>fullscreen</c>, <c>fullscreenKind</c>: <c>exclusive</c>/<c>borderless</c>, absent is the system's own, <c>monitor</c>: -1 for the system's
 /// choice, else the number with <c>monitorName</c>, <c>monitorX</c> and <c>monitorY</c>, ARC-UI-5789; an older file's <c>uiScale</c> is ignored and not written again) and <c>debugMode</c> (ARC-DEV-050; absent is off, so an older build's file reads as before) <c>holdToQuit</c> (ARC-DEV-2270; absent is on), <c>separateRenderThread</c> (ARC-RENDER-3420; absent is off) <c>skipStartupMovies</c> (ARC-UI-3453; absent is off) and <c>hdTextFont</c> (ARC-UI-4332: <c>alegreya</c>, <c>cantora</c>, <c>yrsa</c>, <c>gentium</c>, <c>grenze</c>, <c>old</c>; absent or unknown is <c>alegreya</c>), <c>lookForUpdates</c> (ARC-DEV-6399; absent is on) and <c>updateFound</c> (ARC-DEV-6423: <c>answered</c> and <c>build</c>, in the form of <c>build.json</c>; only there while a newer build is known). <c>gameRoot</c> must be a full path of this system. Reading never throws: see <see cref="LauncherSettingsReadStatus"/>.</summary>
 public static class LauncherSettingsCodec
 {
@@ -105,7 +113,7 @@ public static class LauncherSettingsCodec
     public const int MaxVersionLength = GameFolderLocator.MaxVersionLength;
 
     private static readonly string[] KnownKeys = ["schema", "gameRoot", "gameSource", "gameIdentity", "showAtStart", "rules", "display", "debugMode", "holdToQuit", "separateRenderThread", "skipStartupMovies", "hdTextFont", "hdPlaceFonts", "lookForUpdates", "updateFound"];
-    private static readonly string[] DisplayKeys = ["window", "monitor", "monitorName", "monitorX", "monitorY", "uiScale"];
+    private static readonly string[] DisplayKeys = ["window", "fullscreenKind", "monitor", "monitorName", "monitorX", "monitorY", "uiScale"];
 
     public static LauncherSettingsRead Deserialize(string? json)
     {
@@ -271,6 +279,7 @@ public static class LauncherSettingsCodec
             root["display"]!["monitorName"] = monitor.Name;
             if (monitor.X is { } x && monitor.Y is { } y) (root["display"]!["monitorX"], root["display"]!["monitorY"]) = (x, y);
         }
+        if (settings.Display.Kind is { } kind) root["display"]!["fullscreenKind"] = kind == LauncherFullscreenKind.Exclusive ? "exclusive" : "borderless";
         if (kept?["display"] is JsonObject unknownDisplay)
             foreach (var property in unknownDisplay) root["display"]![property.Key] = property.Value?.DeepClone();
         if (kept is not null)
@@ -316,7 +325,10 @@ public static class LauncherSettingsCodec
         if (node is not JsonObject display) return null;
         var mode = Text(display["window"]) switch { "windowed" => LauncherWindowMode.Windowed, "fullscreen" => LauncherWindowMode.Fullscreen, _ => (LauncherWindowMode?)null };
         if (mode is null || Integer(display["monitor"]) is not (>= LauncherMonitor.SystemNumber and <= LauncherMonitor.MaxNumber and var number)) return null;
-        return new(mode.Value, Monitor(display, (int)number) ?? LauncherMonitor.System);
+        return new(mode.Value, Monitor(display, (int)number) ?? LauncherMonitor.System)
+        {
+            Kind = Text(display["fullscreenKind"]) switch { "exclusive" => LauncherFullscreenKind.Exclusive, "borderless" => LauncherFullscreenKind.Borderless, _ => null },
+        };
     }
 
     /// <summary>The stored monitor; null for a name or a place that cannot be one (the window mode beside it still counts).</summary>
