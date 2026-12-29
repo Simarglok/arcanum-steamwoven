@@ -239,14 +239,15 @@ public partial class ViewerToolsApp
             Require(Controls()[0] == "Brightness: 0/9", "the Brightness slider starts at 0: " + Controls()[0]);
             Key(Godot.Key.C, 'c');
             Require(PromptStripForSelfTest.Length == 0 && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options, "the mouse shows no strip and no window was reset");
-            // A pad in hand (the second simulated one, a DualSense: never device 0): after the hysteresis the strip names it with its family, over the open window.
+            // A pad in hand (the second simulated one, a DualSense: never device 0): after the hysteresis the prompts of the pad's layer stand over the open window with the signs of its family.
             var clock = 1000.0;
             _controllerClockForSelfTest = () => clock;
             _padIdentityForSelfTest = _ => new Arcanum.Input.PadIdentity("DualSense Wireless Controller", "030000004c050000e60c000000000000");
             ObserveControllerInput(new InputEventJoypadButton { Device = SimulatedOtherPadId, ButtonIndex = JoyButton.A, Pressed = true });
             clock += .3; await Frames(2);
-            Require(PromptStripForSelfTest == "PlayStation pad - A Direct, unfinished" && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options,
-                "a pad in hand shows its family over the open window: " + PromptStripForSelfTest);
+            Require(PromptStripForSelfTest.Length == 0 && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options && _pad.Canvas is { Visible: true } prompts
+                && new[] { "Cross", "Circle", "L1", "R1" }.All(sign => prompts.Marks.Any(mark => mark.Kind == Arcanum.Presentation.Pad.PadMarkKind.Sign && mark.Text == sign)),
+                "a pad in hand shows the signs of its family over the open window: " + PromptStripForSelfTest + string.Join(",", _pad.Canvas?.Marks.Select(mark => mark.Text) ?? []));
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } padCapture)
             {
                 using var image = GetViewport().GetTexture().GetImage();
@@ -255,7 +256,7 @@ public partial class ViewerToolsApp
             }
             ObserveControllerInput(new InputEventKey { Keycode = Godot.Key.A, PhysicalKeycode = Godot.Key.A, Pressed = true });
             clock += .3; await Frames(2);
-            Require(PromptStripForSelfTest.Length == 0, "a key takes the strip away: " + PromptStripForSelfTest);
+            Require(PromptStripForSelfTest.Length == 0 && _pad.Canvas is { Visible: false }, "a key takes the prompts away: " + PromptStripForSelfTest);
             _controllerClockForSelfTest = null; _padIdentityForSelfTest = null;
             panel.ChangeForSelfTest(1, 1); panel.ChangeForSelfTest(1, 1); panel.ChangeForSelfTest(1, 1);
             Require(_gameSettings.Prompts == Arcanum.Input.PromptStyle.Auto, "the prompt style wrapped back to Auto: " + Controls()[1]);

@@ -13,6 +13,8 @@ internal sealed partial class PadCanvas : CanvasLayer
 {
     // Over the bars, the windows and what goes with the pointer (9), under the panels that own the input (19 and up).
     private const int Number = 10;
+    // A question of the game lies over those too, as its own boxes do (22).
+    private const int OverAll = 23;
     private const int Weight = 500, HeavyWeight = 750, Probe = 200, MostMeasured = 4096;
 
     private readonly Control _view = new() { Name = "PadView", MouseFilter = Control.MouseFilterEnum.Ignore, TextureFilter = CanvasItem.TextureFilterEnum.Linear };
@@ -51,6 +53,7 @@ internal sealed partial class PadCanvas : CanvasLayer
         var marks = PadPicture.Draw(layers, family, holds, Measure);
         if (resized || !marks.SequenceEqual(Marks)) { Marks = marks; _view.QueueRedraw(); }
         _view.Modulate = new(1, 1, 1, opacity);
+        Layer = layers.Question is null ? Number : OverAll;
         Visible = true;
         CoverHint(marks.Any(mark => mark.Kind == PadMarkKind.Cover));
     }

@@ -331,7 +331,7 @@ Settings.Preferences.Holds, context, target)` and asks `Started`, `Active` and `
 ### The gamepad interface behind "A Direct" (ARC-GPAD-6592)
 
 "A Direct" switches the unfinished gamepad interface of [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417) on; the prompt line says "unfinished". Its frame
-is built, and the [talk](#the-talk-arc-gpad-6597) is the first screen with a layer of its own. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
+is built, and the [talk](#the-talk-arc-gpad-6597) and the [menus, saves and questions](#menus-saves-and-questions-arc-gpad-6598) are the first screens with layers of their own. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
 `src/Arcanum.Presentation/Pad`:
 
 - **A layer is data** (`PadLayer`): its rows (`PromptEntry`: button, word, action), first focus, whether it covers and whether it stops the world. Of two rows on one button the first that can act takes the press.
@@ -392,6 +392,19 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
   appears before the player's eyes at the sides. What the hero notices, who acts and which sectors live do not read the view.
 - **Not the pad's:** the launcher keeps the window's own pixels.
 - **Check:** the stage `pad` at 1920 × 1080 and 1280 × 800, HD on and off; `--env ARC_PAD_WINDOW_CAPTURE=PREFIX` saves the world, a window, the map, the menu, a talk, the loading picture and a movie with both devices.
+
+#### Menus, saves and questions (ARC-GPAD-6598)
+
+- **The Menu button** is a row of the frame (`PadStack.Menu`), so every screen has it without a row of its own. It opens what Escape opens, by the same function and the same refusals (`InPlayMenuMayOpen`, `OpenInPlayMenuOverWindows`), and closes the menu from any window of it,
+  the list of saves included. It does nothing in a question, on the death screen, in a movie and in the main menu (`PadLayer.MenuActs`). With "A Direct" the diagnostic palette has no button of the pad any more, and a press that only takes the pad in hand opens nothing; the other schemes keep theirs.
+- **Menu, options and saves keep the original's picture** (`PadMenuPage`, `PadSavesPage`). Their layers draw only prompts, and the focus is the one the window has: a page takes the directions itself (`IPadPage.Move`), so there is no second focus.
+- **Options:** up and down choose, left and right change, LB and RB turn the page. Held, a slider goes on, a list changes once. B leads back to the menu, though the original's window has no Escape; options the O key opened alone end with B.
+- **Quick save:** the in-play menu has the line "Quick Save" while the pad plays by its layers (`AreaMainMenu.PadInHand`). It saves as F7 does, after a frame without the menu, so the preview shows the game. The short menu (talk, trade, map, another's turn) has no line to save, as in the original.
+- **Saves:** A saves or loads, X deletes, B goes back. A new save needs no name; typing one is [#6623](https://github.com/Simarglok/arcanum-steamwoven/issues/6623).
+- **A question of the game is one layer over all others** (`PadQuestionPage`, `ViewerPadMenu.Question`): to the main menu, out of the program, over a save, of a save to delete, and the box of an unusable HD pack. A chooses, B gives the second answer. It opens on the first answer, and on the second when the first loses something (a save, play that is not saved): `firstLoses`. The original's box stays open
+  but unseen, and is there again with the mouse in hand; then it answers a press of the pad itself, but an A that would lose something only takes the pad in hand. Behind the bug report and the owner checks nothing is asked. **A new question is one entry of `PadMenuQuestions.All`.**
+- **NOT READY:** the main menu's other windows, the new character and the death screen take the pad as before ([#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624)).
+- **Check:** `./arcanum smoke pr --stages pad`, `PadMenuPagesTests`.
 
 ## 5. Test protocol (human test)
 

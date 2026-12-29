@@ -58,6 +58,7 @@ public partial class ViewerToolsApp
             await PadTalkAsync(Require, Frames, Press, Mouse, Shift, Drawn);
             seen.Add(nameof(InterfaceMode.Dialog));
             await PadTargetChoiceAsync(Require, Frames, Press, Shift);
+            await PadMenusAsync(Require, Frames, Press, Mouse);
             await PadCanvasAsync(Require, Frames, Press, Stick, Mouse, Shift, Drawn);
             var hands = new PadHands(Require, Frames, Press, Shift, async seconds => { await Frames(1); clock += seconds; await Frames(2); });
             await PadWholeWindowAsync(hands);
@@ -220,6 +221,7 @@ public partial class ViewerToolsApp
                     _pad.Layers.Close(pages[0].Layer.Id);
                 }
                 await PadTalkCaptureAsync(require, frames, press, mouse, Save);
+                await PadMenuCapturesAsync(System.IO.Path.GetFullPath($"{prefix}-{name}"), frames, press, require);
             }
         }
         finally

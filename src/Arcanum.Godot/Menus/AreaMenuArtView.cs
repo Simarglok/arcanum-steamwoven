@@ -99,6 +99,8 @@ public partial class AreaMenuArtView : Control
         // move takes it over again.
         if (opened) { _hovered = focus; _pointer = -1; _pressed = -1; }
         else if (focus != _focus) _hovered = focus;
+        // The line of the pad came or went: a place held by the mouse is another label now.
+        if (labels.Count != _labels.Count) _pressed = -1;
         (_window, _focus, _background, _labels) = (window, focus, background, labels);
         _buttons = [.. labels.Select((label, slot) => AreaMenuArtLayout.Button(window, slot, _font.Font.Measure(label)))];
         if (_hovered >= _buttons.Count) _hovered = -1;

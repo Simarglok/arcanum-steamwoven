@@ -758,6 +758,7 @@ Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerFallenBodies.cs,Animation
 Godot,ViewerHeroThrow.cs,Combat
 Godot,ViewerPad.cs,Pad
+Godot,ViewerPadMenu.cs,Pad
 Godot,ViewerPadTalk.cs,Pad
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher

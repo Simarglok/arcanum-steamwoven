@@ -55,6 +55,13 @@ public sealed class AreaSaveList
     public AreaSavePrompt Prompt { get; private set; }
     /// <summary>The description typed for a save (save mode).</summary>
     public string Description { get; set; } = "";
+    /// <summary>The question alone, without the keys that answer it; null when none is asked.</summary>
+    public string? Question => SelectedEntry is not { } entry ? null : Prompt switch
+    {
+        AreaSavePrompt.ConfirmOverwrite => $"Overwrite \"{Quoted(entry.DisplayDescription)}\"?",
+        AreaSavePrompt.ConfirmDelete => $"Delete \"{Quoted(entry.DisplayDescription)}\"?",
+        _ => null,
+    };
     /// <summary>The question being asked; the window says nothing else of its own (the original's results are <see cref="AreaSaveMessages"/>).</summary>
     public string? Notice { get; private set; }
 
@@ -121,7 +128,7 @@ public sealed class AreaSaveList
             return SelectedEntry is { } load ? new(AreaSaveCommandKind.Load, load.Name, "") : AreaSaveCommand.Nothing;
         if (SelectedEntry is null) return new(AreaSaveCommandKind.SaveNew, null, TypedDescription);
         Prompt = AreaSavePrompt.ConfirmOverwrite;
-        Notice = $"Overwrite \"{Quoted(SelectedEntry.DisplayDescription)}\"? Return or Yes overwrites, Escape or No keeps it";
+        Notice = $"{Question} Return or Yes overwrites, Escape or No keeps it";
         return AreaSaveCommand.Nothing;
     }
 
@@ -136,7 +143,7 @@ public sealed class AreaSaveList
     {
         if (Prompt != AreaSavePrompt.None || SelectedEntry is not { } entry) return AreaSaveCommand.Nothing;
         Prompt = AreaSavePrompt.ConfirmDelete;
-        Notice = $"Delete \"{Quoted(entry.DisplayDescription)}\"? Return or Yes deletes, Escape or No keeps it";
+        Notice = $"{Question} Return or Yes deletes, Escape or No keeps it";
         return AreaSaveCommand.Nothing;
     }
 

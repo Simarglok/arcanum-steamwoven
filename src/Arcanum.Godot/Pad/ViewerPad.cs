@@ -8,7 +8,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPad"/> asks of the client.</summary>
-internal interface IViewerPadPort
+internal interface IViewerPadPort : IViewerPadMenuHost
 {
     ControlSchemeSettings Controls { get; }
     bool AutomatedVisualRun { get; }
@@ -53,11 +53,13 @@ internal sealed class ViewerPad
 {
     private readonly ViewerScene _scene;
     private readonly IViewerPadPort _client;
+    private readonly ViewerPadMenu _menu;
 
     public ViewerPad(ViewerScene scene, IViewerPadPort client)
     {
         (_scene, _client) = (scene, client);
-        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id))));
+        _menu = new(client);
+        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), [new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages])) { Menu = client.PressMenu };
     }
 
     /// <summary>The layers of the pad's interface.</summary>
@@ -114,9 +116,14 @@ internal sealed class ViewerPad
     /// <summary>The game takes the whole window, never a 4:3 picture: the layers play, and have for as long as <see cref="PadWindow.Settles"/>.</summary>
     public bool WholeWindow => _window.Whole;
 
-    /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes. Null when nothing is left.</summary>
-    public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || !Plays ? intent
-        : !Layers.LeavesInputToOriginal ? null : Layers.TakesBack ? intent with { Cancel = false } : intent;
+    /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes, never its Menu button, which the layers have on
+    /// every screen. Null when nothing is left.</summary>
+    public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || Controllers.Settings.Pad != PadScheme.Direct ? intent
+        : !Plays ? intent with { Settings = false, Confirm = intent.Confirm && !OnlyWakes } // the press that takes the pad in hand
+        : !Layers.LeavesInputToOriginal ? null : intent with { Settings = false, Cancel = intent.Cancel && !Layers.TakesBack };
+
+    // The mouse or a key is in hand and the box on screen asks for something that would be lost: A by habit is no answer, it only takes the pad in hand.
+    private bool OnlyWakes => !Plays && Controllers.Settings.Pad == PadScheme.Direct && _menu.Question is { FirstLoses: true };
 
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>
     internal int[]? _hostPadsForSelfTest;
@@ -172,6 +179,7 @@ internal sealed class ViewerPad
         controllers.Update(ControllerNow);
         _window.Update(Plays, ControllerNow);
         PlayLayers();
+        _client.PadPlays(Plays);
         // Set before a talk opens too, so with the pad in hand it is never seen in the original's window first. Behind a screen without a layer that window stands there.
         if (_client.Talk is { } talk) talk.StandsBack = Plays && (!talk.IsOpen || Layers.Layers[0] is PadTalkPage);
         if (controllers.PauseChanged(PadPauseHeld && !_client.WorldMenuPause) is { } paused) _client.RecordPadPause(paused);
@@ -205,7 +213,15 @@ internal sealed class ViewerPad
     }
 
     // Without a running game there is no world to play in, only the menus.
-    private string Screen => _scene.Session is null ? PadPages.OutsidePanel : _client.Screen;
+    private string Screen => _client.Screen is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves) ? screen : PadPages.OutsidePanel;
+
+    /// <summary>A box that owns every button gives the pad's to the layers, which show its question. False: the box is the one on screen and answers by itself, but for an A that would lose something.</summary>
+    internal bool TakesPress(InputEvent input)
+    {
+        if (!Plays && !(OnlyWakes && input is InputEventJoypadButton { ButtonIndex: JoyButton.A })) return false;
+        if (!IgnoredHostPadEvent(input)) ObserveControllerInput(input);
+        return true;
+    }
 
     private void ForgetPad() { _adapter.Clear(); _frames.Clear(); _now = default; Layers.Changed(); }
 
@@ -217,11 +233,12 @@ internal sealed class ViewerPad
         _stepped = now;
         var plays = Plays && _client.WindowFocused;
         if (plays != _played) { _played = plays; if (plays) { Layers.Changed(); _frames.Clear(); } else ForgetPad(); }
-        // Without the window's focus nothing is pressed, but the picture still belongs to the screen the game shows now.
-        if (!plays) { _frames.Clear(); if (Plays) Layers.Follow(Screen); return; }
-        Layers.Play(Screen, _frames, _now, Controllers.Settings.Preferences.Holds, seconds);
+        // Without the window's focus or with the mouse in hand nothing is pressed, but the layers still follow the screen and the question of the game, so a new
+        // question never meets the focus of the last one.
+        if (!plays) { _frames.Clear(); if (Controllers.Settings.Pad == PadScheme.Direct) Layers.Follow(Screen, _menu.Question); return; }
+        Layers.Play(Screen, _frames, _now, Controllers.Settings.Preferences.Holds, seconds, _menu.Question);
         _frames.Clear();
-        Layers.Follow(Screen);
+        Layers.Follow(Screen, _menu.Question);
     }
 
     /// <summary>What the pad's layers are drawn on; null until the first one is.</summary>
@@ -238,7 +255,7 @@ internal sealed class ViewerPad
     private bool ShowCanvas()
     {
         var (shown, shows) = (HidesPointer, Plays && !Layers.LeavesInputToOriginal);
-        if (shows) EnsureCanvas().Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, 1 - _client.RestCover);
+        if (shows) EnsureCanvas().Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1);
         else Canvas?.Clear();
         if (shown != shows) _client.SyncPointer();
         return shows;

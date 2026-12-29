@@ -113,7 +113,7 @@ public partial class TerrainViewerApp
     {
         if (_hdPackProblemPanel is null)
         {
-            _hdPackProblemPanel = new HdPackProblemPanel(); AddChild(_hdPackProblemPanel);
+            _hdPackProblemPanel = new HdPackProblemPanel { PadPress = _pad.TakesPress }; AddChild(_hdPackProblemPanel);
             _hdPackProblemPanel.ContinueRequested += () => { _hdPackProblemPanel.CloseView(); if (IsWorld && _worldInitialized) QuarantineWorld(); /* the held button is no fresh press for the menu */ GD.Print("ARC-DEV-350 hd pack problem box: continue with Legacy graphics"); };
             _hdPackProblemPanel.CloseGameRequested += () =>
             {

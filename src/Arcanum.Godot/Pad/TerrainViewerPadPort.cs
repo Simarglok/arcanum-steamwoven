@@ -1,4 +1,5 @@
 using Arcanum.Input;
+using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.World;
@@ -16,7 +17,37 @@ public partial class TerrainViewerApp : IViewerPadPort
     void IViewerPadPort.ConnectionChanged(long id, bool connected) => WorldConnectionChanged(id, connected);
     void IViewerPadPort.EndStickFollow() => _camera?.EndStickFollow(); // the walk it orders is not followed
     // A change of place that waits for its fade takes no press either, as HandleWorldPulse has it.
-    string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || PanelOutsideStackOpen || QuitAsking || _hdPackProblemPanel is { IsOpen: true } ? PadPages.OutsidePanel : PadPages.Of(_interfaceWindows.Stack.Current);
+    string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || HeroDeathCovering || MovieCovering || ReportWindowOpen || PaletteOpen ? PadPages.OutsidePanel
+        : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? MainMenuOpen && PadMenuPage.Shows(menu.Window) ? PadPages.Menu : PadPages.OutsidePanel : PadPages.Of(_interfaceWindows.Stack.Current);
+    // The menu and the list behind them ask the pad nothing.
+    private bool ReportWindowOpen => BugReportOpen || OwnerQaOpen;
+    AreaMainMenu? IViewerPadMenuHost.Menu => MainMenuOpen && !ReportWindowOpen ? _mainMenu : null;
+    AreaSaveList? IViewerPadMenuHost.Saves => SaveListOpen && !ReportWindowOpen ? _saveList : null;
+    void IViewerPadMenuHost.RunMenu(Func<AreaMenuCommand> step) => MainMenuCommand(step);
+    void IViewerPadMenuHost.RunSaves(Func<AreaSaveCommand> step) => SaveListCommand(step);
+    void IViewerPadMenuHost.LeaveSaves() => CancelSaveList();
+    AreaQuitPanel? IViewerPadMenuHost.QuitBox => _quitPanel;
+    HdPackProblemPanel? IViewerPadMenuHost.HdPackBox => _hdPackProblemPanel;
+
+    void IViewerPadMenuHost.PressMenu()
+    {
+        if (_mainMenu is null && !SaveListOpen) { if (InPlayMenuMayOpen("the Menu button")) OpenInPlayMenuOverWindows(optionsWindow: false); return; }
+        if (SaveListInputBlocked || _mainMenu is { Root: AreaMenuWindow.Main }) return;
+        if (SaveListOpen) EndSaveList();
+        EndMainMenu("the Menu button");
+    }
+
+    void IViewerPadMenuHost.PadPlays(bool on)
+    {
+        if (_quitPanel is { } quit) quit.StandsBack = on;
+        if (_hdPackProblemPanel is { } hd) hd.StandsBack = on;
+        if (_saveListPanel is { } saves) saves.QuestionStandsBack = on && !ReportWindowOpen;
+        if (_mainMenuPanel is { } panel) panel.QuestionStandsBack = on && !ReportWindowOpen;
+        if (_mainMenu is not { } menu || menu.PadInHand == on) return;
+        menu.PadInHand = on;
+        if (MainMenuOpen) RenderMainMenu();
+    }
+
     AreaConversationPanel? IViewerPadPort.Talk => _conversationPanel;
     Vector2? IViewerPadPort.TalkSpeaker => DialogBubbleOwner() is { } speaker && TextAnchor(speaker) is { } at ? at - new Vector2(0, TextBubbleRules.OverHead * AreaGameBarPanel.ScreenScale(GetViewport().GetVisibleRect().Size)) : null;
     void IViewerPadPort.LeaveChoice() => CancelTargetModes("the pad went back");

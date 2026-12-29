@@ -20,7 +20,10 @@ public sealed class PadPages
         foreach (var page in pages) if (!_pages.TryAdd(page.Layer.Id, page)) throw new ArgumentException($"two pages for '{page.Layer.Id}'", nameof(pages));
     }
 
-    /// <summary>The menu, the save list and the other panels that are no mode of the interface. What B does differs between them, so no prompt names it.</summary>
+    /// <summary>The game menu with its options, and the list of saves. They lie outside the interface's modes.</summary>
+    public const string Menu = "game menu", Saves = "saves";
+
+    /// <summary>The main menu's other windows and the other panels that are no mode of the interface. What B does differs between them, so no prompt names it.</summary>
     public const string OutsidePanel = "panel";
 
     /// <summary>The id of a mode's screen.</summary>
@@ -46,7 +49,7 @@ public sealed class PadPages
 /// <param name="leave">Goes back where the original's window does not do it itself.</param>
 public sealed class PadOriginalPage(string screen, Func<bool>? canLeave = null, Action? leave = null) : IPadPage
 {
-    public PadLayer Layer { get; } = new(screen) { OriginalWindow = true, StickMovesFocus = false };
+    public PadLayer Layer { get; } = new(screen) { OriginalWindow = true, StickMovesFocus = false, MenuActs = screen != PadPages.OutsidePanel };
     public bool TakesBack => leave is not null;
     public IReadOnlyList<PadElement> Elements() => [];
     public bool Can(string action, string? focus) => canLeave?.Invoke() ?? true;
