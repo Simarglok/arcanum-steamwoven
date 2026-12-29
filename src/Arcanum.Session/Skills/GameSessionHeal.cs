@@ -284,7 +284,7 @@ public sealed partial class GameSessionOwner
         | (conditions.HasFlag(LifeConditions.CrippledLegsBoth) ? SkillSourceInjuries.CrippledLegsBoth : 0);
 
     // A skill use's draws from a trial copy of the session generator: the check's two d100 and, for a heal, the amount.
-    private sealed class SkillRolls(SeededRandom trial) : ISkillCheckRolls, IHealRolls
+    internal sealed class SkillRolls(SeededRandom trial) : ISkillCheckRolls, IHealRolls
     {
         internal SeededRandom Trial { get; } = trial;
 
