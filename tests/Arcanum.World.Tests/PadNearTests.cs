@@ -266,4 +266,19 @@ public sealed class PadNearTests
         Assert.AreEqual(1, near.Read(World(Row(1, Food, 51, 50))).Count);
         Assert.AreEqual(0, near.Read(World()).Count);
     }
+
+    // A choice of a target asks the same list: as far as the view goes, only what its own test passes, and it sees through what the choice spares.
+    [TestMethod]
+    public void A_choice_reaches_the_whole_view_and_lists_only_what_its_test_passes()
+    {
+        var live = World(Row(1, Npc, 53, 50), Row(2, Container, 50, 51), Row(3, Npc, 70, 50), Row(4, Npc, 50, 95));
+        CollectionAssert.AreEqual(new[] { 1, 3 }, new PadNear().Read(live, new(PadNearAsk.WholeView, null, key => key.SourceIndex != 2)).Select(t => t.Key.SourceIndex).ToArray(), "no chest, and nobody beyond any view");
+        CollectionAssert.AreEqual(new[] { 2, 1 }, Listed(live), "what is near is as before");
+        // Two bodies on the same pixels: the hind one has a name only when the pick sees through the fore one.
+        Live Stacked() => new([Row(1, Npc, 52, 50), Row(2, Npc, 52, 50)], [Body(Row(1, Npc, 52, 50)), Body(Row(2, Npc, 52, 50))]);
+        int[] Asked(Func<AreaObjectKey, bool>? spared) => [.. new PadNear().Read(Stacked(), new(PadNearAsk.WholeView, spared, key => spared?.Invoke(key) != true)).Select(t => t.Key.SourceIndex)];
+        var fore = Asked(null);
+        Assert.AreEqual(1, fore.Length, "one covers the other");
+        CollectionAssert.AreEqual(new[] { 3 - fore[0] }, Asked(key => key.SourceIndex == fore[0]));
+    }
 }

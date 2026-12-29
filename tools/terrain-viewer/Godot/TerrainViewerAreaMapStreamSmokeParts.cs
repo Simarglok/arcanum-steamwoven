@@ -160,6 +160,7 @@ public partial class ViewerToolsApp
         "scenery-use",
         "door-talk",
         "press-key",
+        "pad-choice",
         "pad-target",
         "press-ladder",
         "weapon-hit",

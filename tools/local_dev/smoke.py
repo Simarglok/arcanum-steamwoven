@@ -206,6 +206,7 @@ STAGE_PASS = {
     "scenery-use": "ARC-SCRIPT-3930 native-smoke scenery-use PASS",
     "door-talk": "ARC-SCRIPT-3934 native-smoke door-talk PASS",
     "press-key": "native-smoke press-key PASS",
+    "pad-choice": "native-smoke pad-choice PASS",
     "pad-target": "native-smoke pad-target PASS",
     "press-ladder": "native-smoke press-ladder PASS",
     "weapon-hit": "ARC-RENDER-1990 native-smoke weapon-hit PASS",
@@ -348,6 +349,7 @@ HERO_STAGES = frozenset({
     "npc-wander",
     "object-art",
     "pad",
+    "pad-choice",
     "pad-target",
     "perf",
     "pickpocket",
@@ -448,6 +450,7 @@ ALONE_STAGES = frozenset({
     "object-art",
     "options",
     "pad",
+    "pad-choice",
     "pad-target",
     "perf",
     "perf-menu",
@@ -656,6 +659,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "surround": _needs(map=CAVE),  # ARC-RENDER-3179: the water around the cave's one sector; SKIP on a map with no neighbour to generate
     "container-click": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # ~675 s
     "press-key": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # every kind of target in one window; kills one NPC
+    "pad-choice": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the choice of a target with a simulated pad and with the mouse; casts and throws
     "pad-target": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the same targets with a simulated pad; kills one NPC
     "press-ladder": _needs(map=SEWERS),  # an exit that is a ladder
     "door-talk": _needs(**_MAIN_ONLY, sector=DOORS, only_sector=True, own=True),  # ARC-SCRIPT-3934: ends with the conversation closed and the hero moved

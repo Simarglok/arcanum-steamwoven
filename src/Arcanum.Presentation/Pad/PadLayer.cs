@@ -66,8 +66,8 @@ public readonly record struct PadBox(double X, double Y, double Width, double He
     public double CentreY => Y + Height / 2;
 }
 
-/// <summary>What an element is, a ring being the mark on the ground around a thing in the world; the sizes of its text go by it (docs/ui/console-interface/rules.md).</summary>
-public enum PadElementKind { Panel, Label, Entry, Reading, Title, Scroll, Gauge, Ring }
+/// <summary>What an element is, a ring being the mark on the ground around a thing in the world and a ground a part of the ground itself, one cell or a square of them; the sizes of its text go by it (docs/ui/console-interface/rules.md).</summary>
+public enum PadElementKind { Panel, Label, Entry, Reading, Title, Scroll, Gauge, Ring, Ground }
 
 /// <summary>
 /// One element of a layer. The canvas draws this list, the focus walks over it and the size check measures it, so the three never differ. Elements of one
@@ -145,6 +145,9 @@ public interface IPadPage
     /// focus of the layer moves.</summary>
     /// <param name="again">The direction is held and repeats.</param>
     bool Move(PadDirection direction, bool again) => false;
+
+    /// <summary>The left stick in this state of the pad, for a page that moves something finer than a focus with it.</summary>
+    void Stick(GamepadLab.Core.Vec2 stick, double seconds) { }
 
     /// <summary>B was pressed: true when the page went back by itself (closed its window, asked first). Otherwise the stack takes the layer away.</summary>
     bool GoBack() => false;

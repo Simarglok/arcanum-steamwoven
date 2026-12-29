@@ -161,6 +161,7 @@ public sealed class PadStack
         if (_actions.Started(PagesRow.Id)) { OpenPages?.Invoke(); return; }
         var own = page.Layer.Rows.Entries.Aggregate(ControllerButtons.None, (all, row) => all | row.Button);
         if (_steps.Update(frame, Directions & ~own, page.Layer.StickMovesFocus, seconds, out var again) is var step and not PadDirection.None && !page.Move(step, again)) focus.Move(step, again);
+        page.Stick(frame.LeftStick, seconds);
         Shown(page);
     }
 
