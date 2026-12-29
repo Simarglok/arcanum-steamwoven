@@ -92,7 +92,7 @@ public partial class ViewerToolsApp
         await press(JoyButton.B); await frames(2);
         require(!InventoryOpen && Hud(), "B leads back to the HUD");
         require(OpenTargetMode(InterfaceMode.SkillTarget), "a choice of a target opened"); await frames(2);
-        require(Hud() && !Strips() && PromptStripForSelfTest == "B Back", $"the HUD stays in the choice of a target: \"{PromptStripForSelfTest}\"");
+        require(Hud() && !Strips() && PadPrompts.Contains("B Back"), $"the HUD stays in the choice of a target: \"{string.Join(" | ", PadPrompts)}\"");
         await press(JoyButton.B); await frames(2);
         require(!TargetModeOpen(InterfaceMode.SkillTarget) && Hud(), "B drops the choice");
         await PadHudAsideAsync(require, frames, press, mouse, shift);
