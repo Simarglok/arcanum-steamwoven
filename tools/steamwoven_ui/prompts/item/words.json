@@ -2046,7 +2046,7 @@
   "inventory:woodring.art": {
    "subject": "a broad wooden finger ring, turned from one piece of light striped wood and polished",
    "details": "the even ellipse of a broad band with a wide open middle, two clean ellipses with thickness between them; honey brown and pale tan wood with darker brown streaks; the grain runs slantwise round the ring from the lower left to the upper right, the same streaks go over the edge into the inner wall; the inside nearly black at the upper left, light tan and orange at the upper right; the front pale at the lower left, nearly black at the lower right; a narrow rounded edge turned on the lathe catches a thin light; tiny pores and fine year rings, a dull polish of oil and wear, a small knot; no metal, no ornament. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
-   "surface": "ring",
+   "surface": "wood",
    "alone": true
   },
   "inventory:diamondring.art": {
