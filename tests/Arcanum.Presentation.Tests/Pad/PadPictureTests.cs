@@ -147,6 +147,25 @@ public sealed class PadPictureTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_row_names_its_own_time_and_a_button_let_go_early_empties_its_prompt(bool tapOfAnotherRow)
+    {
+        var held = PadLayer.Row("use", "Use", A, "destroy", "Destroy") with { HeldAfter = 1.5 };
+        var page = new TestPage(tapOfAnotherRow ? new("bag", held, PadLayer.Row("look", "Look", A)) : new("bag", held), Entry("a", 100));
+        if (tapOfAnotherRow) page.Cannot.Add("use");
+        var driver = new PadDriver(Open(page)).Wait(0).Down(A).Wait(.75);
+        Assert.AreEqual(.5, driver.Stack.Prompts(GlyphFamily.Xbox)[0].Held, .02);
+        driver.Up(A).Wait(0);
+        Assert.AreEqual(0d, driver.Stack.Prompts(GlyphFamily.Xbox)[0].Held);
+        CollectionAssert.AreEqual(new[] { tapOfAnotherRow ? "look a" : "use a" }, page.Done);
+        driver.Hold(A, 1.4);
+        Assert.IsFalse(page.Done.Contains("destroy a"));
+        driver.Hold(A, 1.6);
+        Assert.AreEqual("destroy a", page.Done[^1]);
+    }
+
+    [TestMethod]
     [DataRow(1920, 1080, 1, 0, 0)]
     [DataRow(1280, 800, 2 / 3d, 0, 40)]
     [DataRow(1280, 720, 2 / 3d, 0, 0)]

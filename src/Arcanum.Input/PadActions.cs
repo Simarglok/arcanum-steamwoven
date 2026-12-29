@@ -20,12 +20,12 @@ public sealed class PadActions
 {
     /// <summary>A trigger counts as pressed from this deflection and as released below the lower one, so a trembling finger presses once.</summary>
     public const double TriggerPress = .5, TriggerRelease = .3;
-    /// <summary>A held action starts after this many seconds.</summary>
+    /// <summary>A held action starts after this many seconds, unless its row names another time.</summary>
     public const double HeldAfter = .45;
 
     private readonly HashSet<string> _started = new(StringComparer.Ordinal), _ended = new(StringComparer.Ordinal), _active = new(StringComparer.Ordinal);
-    // The rows with a held action whose button is down since a press of theirs: the seconds so far, or -1 once the held action started.
-    private readonly Dictionary<string, double> _pressed = new(StringComparer.Ordinal);
+    // The rows with a held action whose button is down since a press of theirs: the seconds so far, or -1 once the held action started, and its time.
+    private readonly Dictionary<string, (double Seconds, double After)> _pressed = new(StringComparer.Ordinal);
     private ControllerButtons _down;
     private bool _left, _right;
     // After a reset an input that is still down belongs to what was before: it presses nothing until it is let go.
@@ -39,7 +39,7 @@ public sealed class PadActions
     public bool Ended(string id) => _ended.Contains(id);
 
     /// <summary>How far the button of a row with a held action is on its way to it, 0 to 1.</summary>
-    public double HeldProgress(string id) => _pressed.TryGetValue(id, out var seconds) && seconds > 0 ? Math.Min(1, seconds / HeldAfter) : 0;
+    public double HeldProgress(string id) => _pressed.TryGetValue(id, out var held) && held.Seconds > 0 ? Math.Min(1, held.Seconds / held.After) : 0;
 
     /// <summary>One frame of the pad in hand. Only the rows of <paramref name="context"/> act, and with <paramref name="target"/> those of the world target
     /// before them on the same input. A held action whose row no longer acts goes off.</summary>
@@ -92,15 +92,15 @@ public sealed class PadActions
     // A row with a held action, from its press on: true while its button stays down. The tap starts at the release, the held action at its time.
     private bool Wait(PromptEntry row, bool down, bool press, double seconds)
     {
-        var held = press ? 0 : _pressed[row.Id];
+        var held = press ? 0 : _pressed[row.Id].Seconds;
         if (!down)
         {
             if (held >= 0) _started.Add(row.Id);
             return false;
         }
         if (held >= 0 && !press) held += seconds;
-        if (held >= HeldAfter - 1e-9 && row.HeldId is { } other) { _started.Add(other); held = -1; }
-        _pressed[row.Id] = held;
+        if (held >= row.HeldAfter - 1e-9 && row.HeldId is { } other) { _started.Add(other); held = -1; }
+        _pressed[row.Id] = (held, row.HeldAfter);
         return true;
     }
 
