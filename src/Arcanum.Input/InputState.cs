@@ -38,6 +38,8 @@ public sealed record InputContext(
     /// <summary>The player's sensitivity of each physical stick; keys on the same domain keep their speed.</summary>
     public double LeftStickFactor { get; init; } = 1;
     public double RightStickFactor { get; init; } = 1;
+    /// <summary>The triggers zoom the world. The gamepad interface takes them for itself.</summary>
+    public bool TriggersZoom { get; init; } = true;
 }
 
 public sealed record IntentFrame(
@@ -49,6 +51,8 @@ public sealed record IntentFrame(
     // MenuDirection remains a level for the lab's timed repeat policy.
     public int MenuPressedDirection { get; init; }
     public double ZoomDrive { get; init; }
+    /// <summary>How far the left stick is pushed, 0 to 1 from the edge of its deadzone; its sensitivity does not count.</summary>
+    public double StickTilt { get; init; }
     public Arcanum.Input.ControllerButtons ControllerDown { get; init; }
     public Arcanum.Input.ControllerButtons ControllerPressed { get; init; }
     public Arcanum.Input.ControllerButtons ControllerReleased { get; init; }
@@ -201,7 +205,8 @@ public sealed class InputStateReducer
             MenuPressedDirection = menuUp ? -1 : menuDown ? 1 : 0,
             ActorActive = left.Length > 0 || raw.KeyboardActorHeld || raw.KeyboardActor.Length > 0,
             CameraActive = right.Length > 0 || raw.KeyboardCameraHeld || raw.KeyboardCamera.Length > 0,
-            ZoomDrive = context.WorldZoomEnabled && isJoy && context.AdvanceTime
+            StickTilt = isJoy ? Math.Min(1, left.Length) : 0,
+            ZoomDrive = context.WorldZoomEnabled && context.TriggersZoom && isJoy && context.AdvanceTime
                 ? EffectiveTrigger(raw.RightTrigger) - EffectiveTrigger(raw.LeftTrigger) : 0,
             ControllerDown = physicalDown, ControllerPressed = physicalPressed, ControllerReleased = physicalReleased,
             RadialSelection = right,
@@ -210,8 +215,8 @@ public sealed class InputStateReducer
         };
         if (!context.Modal) return result;
         return context.ScrollUnderModal
-            ? result with { Movement = default, ActorActive = false, ZoomDrive = 0 }
-            : result with { CameraPan = default, Movement = default, ActorActive = false, CameraActive = false, ZoomDrive = 0 };
+            ? result with { Movement = default, StickTilt = 0, ActorActive = false, ZoomDrive = 0 }
+            : result with { CameraPan = default, Movement = default, StickTilt = 0, ActorActive = false, CameraActive = false, ZoomDrive = 0 };
     }
 
     private static Vec2 Normalize(Vec2 value) => value.Length > 0 ? value.Normalized() : default;

@@ -1,3 +1,4 @@
+using Arcanum.Input;
 using Arcanum.Presentation;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
@@ -19,7 +20,7 @@ public partial class ViewerToolsApp
     private async Task RunAreaGaitSmokeAsync()
     {
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
-        var numLock = _numLockRun; var option = _alwaysRunOption;
+        var numLock = _numLockRun; var option = _alwaysRunOption; var settings = _gameSettings;
         _worldFocusSimulationForSelfTest = true;
         var events = new List<MovementEvent>();
         try
@@ -172,7 +173,7 @@ public partial class ViewerToolsApp
             // ARC-DEV-147 (MIG13 S10c): a held stick is a held walk of the table: a goal 3 run of the pc marked as a flight (a straight line), asked for again every 250 ms, stepped by the table on the hero's body in the
             // stick's direction; its release ends the run and the step under way finishes. The first of the eight directions that walks at least three cells is the one measured.
             _numLockRun = false; _alwaysRunOption = false;
-            var stickWalked = 0; var stickAsks = 0; var stickAfterRelease = 0; var stickGap = 0.0;
+            var stickWay = default(Vec2); var stickWalked = 0; var stickAsks = 0; var stickAfterRelease = 0; var stickGap = 0.0;
             foreach (var stick in new Vec2[] { new(-1, 0), new(1, 0), new(0, 1), new(0, -1), new(1, 1), new(-1, -1), new(1, -1), new(-1, 1) })
             {
                 events.Clear();
@@ -197,6 +198,7 @@ public partial class ViewerToolsApp
                 var stickTo = State().CommittedCell;
                 stickWalked = Math.Max(Math.Abs(stickTo.X - stickFrom.X), Math.Abs(stickTo.Y - stickFrom.Y));
                 if (stickWalked < 3) continue;
+                stickWay = stick;
                 Require(tableWalk && flight, $"the stick is a goal 3 run of the table marked as a flight (0x400): table {tableWalk} flight {flight}");
                 Require(stickEvents.Length >= 3 && stickEvents.Select(e => e.Assessment!.Key.Direction).Distinct().Count() == 1 && stickEvents.All(e => Gait(e.Assessment!, MovementGait.Walk)),
                     $"every step of the stick walk is one direction at the walk time: {string.Join(",", stickEvents.Select(e => e.Assessment!.Key.Direction))}");
@@ -211,6 +213,28 @@ public partial class ViewerToolsApp
                 break;
             }
             Require(stickWalked >= 3, "the stick walked the hero at least three cells in some direction: " + stickWalked);
+            // The gamepad interface: back the same way, a light push walks, a full one runs and a light one walks again, all in one run of the table and without a stand between the steps; Always Run has no say.
+            events.Clear(); _alwaysRunOption = true;
+            _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ResetControllersForSelfTest(); ConfigureControllers();
+            Controllers.Observe(DeviceSignal.PadButton(1, SimulatedPadId)); Controllers.Update(2);
+            Require(_pad.Plays, "the pad has the interface");
+            Arcanum.Simulation.Goals.GoalHandle? stickRun = null;
+            foreach (var (push, gait) in new[] { (.6, MovementGait.Walk), (1.0, MovementGait.Run), (.6, MovementGait.Walk) })
+            {
+                var way = stickWay.Normalized() * -push; var before = Permits().Length;
+                for (var frames = 0; frames < 20 && (Permits().Length == before || !Gait(Permits()[^1], gait)); frames++)
+                {
+                    _areaSmokeTime++; TickAreaClock(runHostMs += 100);
+                    WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(way) }, .1, true, SimulationTime.At(_areaSmokeTime, 10));
+                    if (ShownHeroRunsHost?.WalkRun is not { } now) continue;
+                    stickRun ??= now.Handle;
+                    Require(now.Handle == stickRun, $"push {push}: the gait changes in the run under way");
+                }
+                Require(Permits() is { Length: > 0 } permits && permits.Length > before && Gait(permits[^1], gait), $"push {push}: {gait}, gait {_worldGait} flags {ShownHeroRunsHost?.WalkRun?.Flags} cell {State().CommittedCell}");
+            }
+            var tiltSteps = Permits().Length; var tiltGap = IdleGap();
+            Require(tiltGap <= IdleGapLimitSeconds, $"no idle gap where the gait changes: {tiltGap:F3} s");
+            _gameSettings = settings; ResetControllersForSelfTest(); _alwaysRunOption = false; Settle();
             var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_RUN_CAPTURE");
             if (!string.IsNullOrWhiteSpace(capture))
             {
@@ -222,11 +246,12 @@ public partial class ViewerToolsApp
                 Start = map.Chart.ToWorld(start), Goal = map.Chart.ToWorld(far),
                 Run = new { Steps = runPermits.Length, Seconds = Math.Round(Seconds(runPermits), 3), Frames = ran.Frames, IdleGap = Math.Round(runGap, 3) },
                 Walk = new { Steps = walkPermits.Length, Seconds = Math.Round(Seconds(walkPermits), 3), Frames = walked.Frames, IdleGap = Math.Round(walkGap, 3) },
-                NumLockSteps = lockPermits.Length, NumLockIdleGap = Math.Round(lockGap, 3), Stick = new { Cells = stickWalked, Asks = stickAsks, AfterRelease = stickAfterRelease, IdleGap = Math.Round(stickGap, 3) }, Parity = "NOT_VERIFIED (ART-average step time, research ARC-RES-047)" }));
+                NumLockSteps = lockPermits.Length, NumLockIdleGap = Math.Round(lockGap, 3), Stick = new { Cells = stickWalked, Asks = stickAsks, AfterRelease = stickAfterRelease, TiltSteps = tiltSteps, IdleGap = Math.Round(stickGap, 3) }, Parity = "NOT_VERIFIED (ART-average step time, research ARC-RES-047)" }));
         }
         finally
         {
             _worldAdvanceObserverForSelfTest = null;
+            if (_gameSettings != settings) { _gameSettings = settings; ResetControllersForSelfTest(); }
             _areaSmokeTime = (_areaSmokeTime + 9) / 10; // back to whole seconds for the next stages
             _numLockRun = numLock; _alwaysRunOption = option; _worldGait = MovementGait.Walk;
             ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;

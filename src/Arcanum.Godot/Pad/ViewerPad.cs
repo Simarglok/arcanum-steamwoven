@@ -10,7 +10,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPad"/> asks of the client.</summary>
-internal interface IViewerPadPort : IViewerPadMenuHost
+internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost
 {
     ControlSchemeSettings Controls { get; }
     bool AutomatedVisualRun { get; }
@@ -61,8 +61,13 @@ internal sealed class ViewerPad
     {
         (_scene, _client) = (scene, client);
         _menu = new(client);
-        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), [new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages])) { Menu = client.PressMenu };
+        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), [new PadWorldPage(client, _gait, () => Controllers.Settings.Preferences.Gait), new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages])) { Menu = client.PressMenu };
     }
+
+    private readonly PadGait _gait = new();
+
+    /// <inheritdoc cref="PadGait.Chosen"/>
+    internal bool? StickRuns(double tilt) => _gait.Chosen(tilt, Controllers.Settings);
 
     /// <summary>The layers of the pad's interface.</summary>
     public PadStack Layers { get; }
@@ -111,7 +116,7 @@ internal sealed class ViewerPad
     internal bool PadPauseHeld => Controllers.HoldsPause(_client.PauseSurfaces | (Plays && Layers.StopsWorld ? PadPauseSurface.Radial : PadPauseSurface.None), _client.InTurnBasedRound);
 
     /// <summary>The pad plays by the layers: "A Direct" is chosen and a pad is in hand.</summary>
-    public bool Plays => Controllers is { Device: ActiveDevice.Pad, Settings.Pad: PadScheme.Direct };
+    public bool Plays => Controllers.PadInterfacePlays;
 
     private readonly PadWindow _window = new();
 

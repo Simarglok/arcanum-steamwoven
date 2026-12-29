@@ -406,6 +406,17 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **NOT READY:** the main menu's other windows, the new character and the death screen take the pad as before ([#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624)).
 - **Check:** `./arcanum smoke pr --stages pad`, `PadMenuPagesTests`.
 
+#### The sticks in the world (ARC-GPAD-6596)
+
+- **Walk and run.** A push up to the border walks, beyond it runs: from 0.8 of the way between the deadzone and the edge, and a walk again below 0.7 (`PadGait`). The stick's speed setting does not move the border. It holds from the first push on, also when the mouse was used last.
+  The option **Walk and Run** (`pad gait`: `tilt` or `switch`) makes it a switch on the left stick instead, which walks at first. It stands on the page Video, because the page Controls is full. The choice goes into
+  the hero's held walk ([gait](../world/gait-runtime.md)); what he then does is the game's.
+- **Left stick pressed:** the skill bar's Prowling button, or the switch.
+- **Right stick:** it pans. Pressed it shows the next step of the zoom, after the last the first: the whole steps of the Steamwoven look, else 1, 2 and 4 times. Held it centres the view on the hero, as the key Home does. With Pad Holds on Toggle
+  nothing is held, so it only zooms; the view goes back to the hero when he walks.
+- **The triggers** do not zoom while the interface plays. With another choice on the line Controls all of this is as it was.
+- **Code:** `PadWorldPage` holds the two sticks as quiet rows, which act and are named by no prompt. The other buttons of the world still go to the original; a new action of the world is a row there.
+
 ## 5. Test protocol (human test)
 
 **Devices.** P: Mac + Xbox Series pad (owner's) — schemes A, B. H: Steam Deck — schemes A, B, C

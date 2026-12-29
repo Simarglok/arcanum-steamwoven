@@ -54,6 +54,7 @@ public partial class ViewerToolsApp
             _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             await Press(JoyButton.LeftStick);
             Require(PromptStripForSelfTest.EndsWith("A Direct, unfinished", StringComparison.Ordinal) && !Drawn(), $"the world has no layer yet: '{PromptStripForSelfTest}'");
+            await PadSticksAsync(Require, Frames, Press, async seconds => { for (var i = 0; i < seconds / .2; i++) { clock += .2; await Frames(1); } });
             var seen = await PadWindowsAsync(Require, Frames, Press);
             await PadTalkAsync(Require, Frames, Press, Mouse, Shift, Drawn);
             seen.Add(nameof(InterfaceMode.Dialog));
@@ -79,6 +80,61 @@ public partial class ViewerToolsApp
             ReleaseSimulatedPadForSelfTest(); ResetControllersForSelfTest();
             await Frames(1);
         }
+    }
+
+    // The sticks pressed in the world, and the triggers, which zoom only without the pad's interface.
+    private async Task PadSticksAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<double, Task> wait)
+    {
+        var settings = _gameSettings; var concealed = HeroConcealed;
+        await press(JoyButton.LeftStick);
+        require(HeroConcealed != concealed, "the left stick pressed prowls: " + _skillBarOutcome);
+        await press(JoyButton.LeftStick);
+        require(HeroConcealed == concealed, "and ends it: " + _skillBarOutcome);
+        _gameSettings = settings with { PadPreferences = settings.PadPreferences with { Gait = PadGaitChoice.Switch } }; ConfigureControllers();
+        require(_pad.StickRuns(1) == false, "by the switch a full push walks at first");
+        await press(JoyButton.LeftStick);
+        require(HeroConcealed == concealed && _pad.StickRuns(.1) == true, "the left stick is the switch then and does not prowl");
+        _gameSettings = settings; ConfigureControllers();
+        foreach (var hd in new[] { true, false })
+        {
+            _gameSettings = settings with { HdInterface = hd }; SyncInterfaceHd(); await frames(2);
+            var look = hd ? "HD" : "Original look"; var steps = SteamwovenWorldZoomActive ? SteamwovenWorldZoom.Steps(SteamwovenWorldScale()) : WorldZoomPolicy.PadSteps;
+            var start = _camera!.State.Zoom; var shown = new List<double>();
+            for (var i = 0; i < steps.Count; i++)
+            {
+                var next = WorldZoomPolicy.NextStep(_camera.State.Zoom, steps, _camera.ZoomFloor(WorldViewport) / _camera.ZoomScale) ?? _camera.State.Zoom;
+                await press(JoyButton.RightStick);
+                require(Math.Abs(_camera.State.Zoom - next) < 1e-6, $"{look}: the right stick pressed zooms to {next}: {_camera.State.Zoom}");
+                shown.Add(next);
+            }
+            require(shown.Distinct().Count() == steps.Count, $"{look}: it goes through every step: {string.Join(",", shown)}");
+            void Level(double trigger) => WorldObservation(() => ApplyWorldObservedFrame(.1, true, new(-1, default), new[] { new RawInputFrame(SimulatedPadId, default) { RightTrigger = trigger } }, "pad smoke: a trigger"));
+            // A small window offers the HD look one step only, so there is nothing to zoom to.
+            foreach (var (scheme, zooms) in steps.Count == 1 ? [] : new[] { (PadScheme.Direct, false), (PadScheme.Pointer, true) })
+            {
+                SetPreferredWorldZoom(1); _gameSettings = _gameSettings with { Pad = scheme }; ConfigureControllers();
+                for (var i = 0; i < 4; i++) Level(0);
+                require(_worldGate.IsOpen, $"{look}, {scheme}: the world listens to the pad");
+                var before = _camera.State.Zoom;
+                for (var i = 0; i < 12; i++) Level(1);
+                require(_camera.State.Zoom > before == zooms, $"{look}, {scheme}: the trigger zooms ({zooms}): {before} to {_camera.State.Zoom}");
+                Level(0);
+            }
+            SetPreferredWorldZoom(start);
+        }
+        _gameSettings = settings; ConfigureControllers(); SyncInterfaceHd(); await frames(2);
+        ((IPadWorldHost)this).CentreView();
+        var centre = (_camera!.State.X, _camera.State.Y);
+        _camera.UpdateWorld(WorldAnchor, new(120, 60), false, true, WorldViewport);
+        require((_camera.State.X, _camera.State.Y) != centre, "the view went away from the hero");
+        var zoom = _camera.State.Zoom;
+        for (var i = 0; i < 3; i++) WorldObservation(() => ApplyWorldObservedFrame(.1, true, new(-1, default), new[] { new RawInputFrame(SimulatedPadId, default) }, "pad smoke: at rest"));
+        GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = JoyButton.RightStick, Pressed = true, Device = SimulatedPadId });
+        await wait(.8);
+        require((_camera.State.X, _camera.State.Y) == centre, $"the right stick held centres the view: {_camera.State.X},{_camera.State.Y} for {centre}");
+        GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = JoyButton.RightStick, Pressed = false, Device = SimulatedPadId });
+        await wait(.2);
+        require(_camera.State.Zoom == zoom, "and does not zoom when it is let go");
     }
 
     // Every window mode this map can open. The pocket of a victim is the loot window in another mode.

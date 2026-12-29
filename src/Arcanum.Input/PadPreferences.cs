@@ -8,6 +8,9 @@ public enum PadHoldMode { Hold, Toggle }
 /// <summary>How long after a new line of a talk its answers take no press of the pad, so that a second press meant for the last line gives none.</summary>
 public enum PadAnswersWait { Off, Quarter, Half }
 
+/// <summary>How the left stick chooses between walking and running: a light push walks and a full one runs, or a press of the stick changes it.</summary>
+public enum PadGaitChoice { Tilt, Switch }
+
 /// <summary>One stick's deadzone and sensitivity as sliders of 0 to 10. The middle is the normal value, each step is 10 %, so an end is half as much or
 /// half as much again (concept §0.7: ±50 %).</summary>
 public sealed record StickTuning(int Deadzone = StickTuning.Middle, int Sensitivity = StickTuning.Middle)
@@ -39,7 +42,7 @@ public sealed record PadPreferences(bool PauseRealTime = true, PadHoldMode Holds
 
     public PadAnswersWait AnswersWait { get; init; } = PadAnswersWait.Quarter;
     public double AnswersWaitSeconds => AnswersWait switch { PadAnswersWait.Off => 0, PadAnswersWait.Half => .5, _ => .25 };
-
+    public PadGaitChoice Gait { get; init; } = PadGaitChoice.Tilt;
     public StickTuning LeftStick { get; init; } = StickTuning.Default;
     public StickTuning RightStick { get; init; } = StickTuning.Default;
 
@@ -47,6 +50,7 @@ public sealed record PadPreferences(bool PauseRealTime = true, PadHoldMode Holds
     {
         Holds = Enum.IsDefined(Holds) ? Holds : PadHoldMode.Hold,
         AnswersWait = Enum.IsDefined(AnswersWait) ? AnswersWait : PadAnswersWait.Quarter,
+        Gait = Enum.IsDefined(Gait) ? Gait : PadGaitChoice.Tilt,
         LeftStick = LeftStick.Validated(),
         RightStick = RightStick.Validated(),
     };
