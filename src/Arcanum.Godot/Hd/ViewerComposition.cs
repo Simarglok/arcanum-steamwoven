@@ -91,6 +91,7 @@ internal sealed class ViewerComposition
         var stands = screen != Vector2I.Zero;
         var changed = factor != Factor || hd != Hd || screen != _size;
         var kept = window.ContentScaleMode == Window.ContentScaleModeEnum.Viewport && window.ContentScaleAspect == aspect && window.ContentScaleSize == screen;
+        if (wide && !Wide) _zoomBefore = now.Camera?.State.Zoom; // before the new size, which reaches the camera at once
         if (changed || stands && !kept)
         {
             window.ContentScaleMode = stands ? Window.ContentScaleModeEnum.Viewport : Window.ContentScaleModeEnum.Disabled;
@@ -105,7 +106,6 @@ internal sealed class ViewerComposition
             // The two pictures have one middle and one scale, so a place in the one is the same place in the other but for the border.
             Vector2? moved = now.Whole != _whole && factor == Factor ? (Vector2)(Shown(screen, size) - Shown(_size, size)) / 2 : null;
             var (left, wideSize) = (Wide && !wide, _size);
-            if (wide && !Wide) _zoomBefore = now.Camera?.State.Zoom;
             (Factor, Hd, Wide, _size) = (factor, hd, wide, screen);
             if (left) ZoomBack(now, wideSize);
             now.Changed(moved);
