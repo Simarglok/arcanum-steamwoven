@@ -101,6 +101,7 @@ public partial class TerrainViewerApp
     private bool RouteSkillKey(WorldKeyDecision decision)
     {
         if (decision.Key != WorldKey.K || _areaSession?.QueryHero() is null) return false;
+        _pad.Hud.StepAside();
         if (decision.Pressed || decision.Echo) return true;
         // The original refuses only the main menu (0x541680, no bars then); like the button, the key works over the windows the bars stay over.
         if (!_worldFocused || WorldUiFocus) _gameBarNotice = "K ignored: palette, dialog or UI focus owns input";

@@ -331,7 +331,7 @@ Settings.Preferences.Holds, context, target)` and asks `Started`, `Active` and `
 ### The gamepad interface behind "A Direct" (ARC-GPAD-6592)
 
 "A Direct" switches the unfinished gamepad interface of [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417) on; the prompt line says "unfinished". Its frame
-is built, and the [talk](#the-talk-arc-gpad-6597) and the [menus, saves and questions](#menus-saves-and-questions-arc-gpad-6598) are the first screens with layers of their own. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
+is built; [the world](#the-target-in-the-world-arc-gpad-6595) with the [HUD](#the-hud-arc-gpad-6599) over it, the [talk](#the-talk-arc-gpad-6597), the [menus, saves and questions](#menus-saves-and-questions-arc-gpad-6598) and the [frame of the pages](#the-pages-the-list-the-quantity-box-the-logbook-arc-gpad-6603) have layers of their own. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
 `src/Arcanum.Presentation/Pad`:
 
 - **A layer is data** (`PadLayer`): its rows (`PromptEntry`: button, word, action), first focus, whether it covers and whether it stops the world. Of two rows on one button the first that can act takes the press.
@@ -364,7 +364,7 @@ With HD Off the text is drawn in the virtual screen and reduced with it: 18 unit
 | 1280 × 800 | 12.9 px | 14.9 px | 17.9 px |
 
 - **The window:** no 4:3 picture, see [the whole window](#the-whole-window-arc-gpad-6646).
-- **NOT READY:** the original's strips stay in the world until the HUD of the pad ([#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599)). A prompt is not a touch target yet.
+- **NOT READY:** a prompt is not a touch target yet.
 - **Check:** `./arcanum smoke pr --stages pad`; `--env ARC_PAD_CAPTURE=PREFIX` saves pictures of a sample layer and of a talk.
 
 #### The talk (ARC-GPAD-6597)
@@ -406,6 +406,21 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **NOT READY:** the main menu's other windows, the new character and the death screen take the pad as before ([#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624)).
 - **Check:** `./arcanum smoke pr --stages pad`, `PadMenuPagesTests`.
 
+#### The target in the world (ARC-GPAD-6595)
+
+- **What shows:** the thing the hero faces has a plate with its name, the word of what A does, and under it the lines of the game's hover window; a ring on the ground, open at the back, marks it. The ring under the mouse stays the original's and
+  never shows together with it. An examine script that keeps a thing silent keeps the name and the lines away; the ring and the word stay.
+- **Buttons:** A acts when it is let go; D-pad left and right take the previous and the next target; B stops a hero who walks by himself, else it drops the target, which stays dropped until he moves.
+- **No rule of its own.** `ViewerPadWorld` (`src/Arcanum.Godot/Pad`) reads `PadNear`, lets `PadTarget` choose, asks `AreaObjectPress.WouldDo` for the word (`PadTargetWords`) and presses with `PressByKey`. When the answer changed since the word was drawn, the
+  press does nothing and the new word shows. Under a finger on A and under the question the target does not change.
+- **A at the dead in combat mode** goes with Alt, so it searches; nothing else gets Alt. What the click refuses is said in grey ("a companion, no attack", "not your turn", and "not now" during a cast or with a thing on the cursor), and A does nothing.
+- **An attack on somebody who is no foe** (he neither fights the hero nor is hostile to him) is asked first, with the focus on the harmless answer; once in a fight for each person. A bed with somebody asleep counts as him. While a question or another layer lies over the world, the sticks move its focus and neither the hero nor the view, until they were let go. This question is the pad's; the mouse asks nothing.
+- **A covered target** stays for 0.5 s after another body hides it (`PadTargetWeights.CoveredSeconds`), unless the hero, steered by the stick, faces another that is clearly better, as beside a target in view; one that is gone, dead, hidden or out of reach is lost at once.
+- **The plate** (`PadPlate`) covers neither the target, the hero, a text over a head nor the pad's HUD (its usual places, `PadWorldPage.HudPlaces`, and what it shows now) nor what a refused page tells, and keeps its side while that fits: over the target, over what stands there, under it, right, left.
+- **Cost** in a debug build in the town: 0.04 to 0.1 ms a frame. The word is asked again every 0.1 s and at once when the target, his death, the combat mode or the turn changes, because at a body the question takes 0.4 to 0.6 ms.
+- **NOT READY:** the bags, the slots, the menu of the target and the rest of the world's buttons have no row yet.
+- **Check:** `./arcanum smoke pr --stages pad-target`; `--env ARC_PAD_TARGET_CAPTURE=PREFIX` saves pictures, `ARC_PAD_TARGET_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_TARGET_HD=1` draws its interface in HD.
+
 #### The sticks in the world (ARC-GPAD-6596)
 
 - **Walk and run.** A push up to the border walks, beyond it runs: from 0.8 of the way between the deadzone and the edge, and a walk again below 0.7 (`PadGait`). The stick's speed setting does not move the border. It holds from the first push on, also when the mouse was used last.
@@ -415,7 +430,52 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **Right stick:** it pans. Pressed it shows the next step of the zoom, after the last the first: the whole steps of the Steamwoven look, else 1, 2 and 4 times. Held it centres the view on the hero, as the key Home does. With Pad Holds on Toggle
   nothing is held, so it only zooms; the view goes back to the hero when he walks.
 - **The triggers** do not zoom while the interface plays. With another choice on the line Controls all of this is as it was.
-- **Code:** `PadWorldPage` holds the two sticks as quiet rows, which act and are named by no prompt. The other buttons of the world still go to the original; a new action of the world is a row there.
+- **Code:** `PadWorldPage` holds the two sticks as quiet rows, which act and are named by no prompt, beside the rows of the [target](#the-target-in-the-world-arc-gpad-6595). A, B and the D-pad left and right are the target's; the other buttons of the world still go to the original, and a new action of the world is a row there.
+
+#### The pages, the list, the quantity box, the logbook (ARC-GPAD-6603)
+
+- **The frame** (`PadPageFrame`): Inventory, Character, Spells, Schematics, Logbook, Map, Rest, Fate. View opens the last page that was open, LB and RB go round through all eight, View and B lead back to the world. Which page is open is told by the interface's mode stack; the frame remembers the last one and,
+  since the pane of spells is no mode, that the pad opened it as a page. A pane opened with the mouse is no page.
+- **Opening** goes through the function of the bar button or key (`ViewerPadPages.Open`), so refusals, sounds and scripts are the game's. A page that refuses is told beside the prompts for five seconds (in the world behind the values of the HUD), in the words of the game's own message where it posts one, and the frame goes on to the next. When all others refuse, the page that was open is opened again (when it now refuses too, the world is left with the notice). In the turn of another no page opens and the open one stays, as with the keys; the quantity box then takes no press either. The map waits
+  for the hero to end the step, as with its key: the world stands there until it opens by itself.
+- **A page that is not built** shows the original's window (for Spells the pane in the lower strip); the prompt line names LB, RB, View and B. **A page is built** by one entry in `ViewerPadPages.Pages`: its layer comes from `PadPageFrame.Layer`, its two lines of tabs from `PadPageFrame.Elements`, LT and RT from `PadParts`, which keeps the focus of each part. The signs of these
+  buttons stand at the tabs, so `PadLayer.Unnamed` keeps them out of the prompts.
+- **The list** (`PadList`): rows of 60 units, scrolled with the focus; rows out of sight are elements too (`PadElement.Hidden`). It goes round at a press, not while a direction is held; an empty one says so in a row that has the focus. The row chosen last stays marked while the focus is beside the list. A row of a thing carries its picture
+  (`PadListRow.Picture`, the item's own from the bag, HD or original), all in one column and in their own proportions.
+- **The quantity box** (`PadAmountPage`) answers the game's own question (interface mode 13, `QuantityBar`) over any window that asks: left and right by one, up and down by ten, Y all, from 0 to the pile. It opens on 0, as the game's does. A page starts the move, nothing more.
+- **The logbook** (`PadLogbookPage`): the seven parts of `AreaLogbook` and the last ten messages, the newest first. Order, colours and struck lines are those of `AreaLogbook`; beside each colour or line stands the quest's state or a word ("blessing", "curse", "settled", "healed"). The page and the original's book have one open part.
+- **NOT READY:** the game keeps no lines of a talk that were said before, so the logbook does not hold them and the talk has no button for them.
+- **Check:** the stage `pad` goes through the pages in both rule modes, with HD on and off; `PadPageFrameTests`, `PadListTests`, `PadLogbookPageTests`.
+
+#### The HUD (ARC-GPAD-6599)
+
+With the pad in hand the values of the original's two strips stand over the world as small plates, and the strips do not. `PadHud` lays them out as elements, `PadHudFacts` reads them from the running game, `PadHudMessages` keeps the
+messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`src/Arcanum.Godot/Pad`) decides when they stand.
+
+| Today on the strips | In the HUD |
+| --- | --- |
+| Health and fatigue with their numbers, poison | Left below: a column with word and number over it. Below 20 % the word is "Health, low"; poison has a plate with its number and turns the column green |
+| Counter beside the weapon | Left, over the health: "Bullets 24", "Mana 50" or "Gold 312", what the strip counts |
+| Fate points | Right above, beside the clock, with the number of armed ones, which the strip does not tell |
+| Clock with sun and moon | Right above: "Day, 14:05", "Night, 23:10" (day from 6 to 18). The date is still only on the original's clock, under the pointer |
+| Lit buttons of character, logbook, bag, map | Right: "New: level up, logbook, bag, map", until the window was opened |
+| Places of the kept-up spells | Right: one plate for each, "Kept up: ...". Empty and closed places are not told |
+| Message window | Left above: each new message of the log for 4 seconds and one more for every 18 letters, three at once; also the lines it shows and does not keep (a script's line, the note of a save, a refusal). Explanations of what lies under the pointer are not shown |
+| Frames of the followers (not on the strips) | Left, over the values: name, health as a number, columns of health and fatigue; only while one is hurt, poisoned or down, or a fight goes on. "!" is low health, "down" is dead or unconscious |
+| Lamps of the points in a round | "Your turn: 14 points", or who acts. Cost, order of the turns and the button to end it come with [#6615](https://github.com/Simarglok/arcanum-steamwoven/issues/6615) |
+| Combat button | The sign "Combat" while the hero is in combat mode or a round runs |
+| (told nowhere on the strips) | The sign "Prowling" |
+| Ten hotkeys | Come with [#6611](https://github.com/Simarglok/arcanum-steamwoven/issues/6611); their place right below is free |
+| Buttons of windows, spells, skills, sleep | No values; the pages and slots of the pad take their work |
+| Experience strip | Only on the sheet ([plan](../ui/console-interface/game-plan.md)) |
+| Lamp of the hotkeys (Shift is held) | Nothing: it belongs to the keyboard |
+
+- **When it stands:** on every screen whose layer has `ShowsHud`: the world and the choice of a target. A page for one of them sets it. It goes with a window of the original, a typed order or an open menu of a follower, which need the strips; the strips do not
+  flash up behind a fade, a question over the world, a movie or the cover of a death. K and Enter work on the strips: they bring them back at once, before the keyboard counts as the device in hand.
+- **The pointer** is hidden in the world, beside the HUD and the target, and explains nothing; a trackpad or the gyro shows it while it moves, without the floating text.
+- **What is hidden with the strips:** the vials, the lamp panel with the list of turns, the frames of the followers and, when the player hid the bar with F10, its small windows. F10 itself is not touched: `InterfaceBarVisibility` keeps its state for mouse and keyboard.
+- **Its canvas** is a second `PadCanvas` on layer 0, under the texts over the heads, the numbers of damage and the bars of life (layer 1), so no plate covers them. The pad's own layers stay on layer 10.
+- **Size:** in calm play the plates cover about 2 % of the world, with room for the four near slots under the 11 % of the prototype; the test measures it. The middle stays free.
 
 ## 5. Test protocol (human test)
 

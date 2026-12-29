@@ -23,12 +23,15 @@ public sealed class PadFocus(string? first)
         ArgumentNullException.ThrowIfNull(elements);
         var before = _elements;
         _elements = elements.Where(element => element.TakesFocus).ToArray();
-        if (_asked is { } asked && Find(asked) is not null) (Current, _asked) = (asked, null);
+        // A page that shows nothing is closing: the focus stays where it was for the next time.
+        if (elements.Count == 0) { (_asked, Current) = (_asked ?? Current, null); return; }
+        if (_asked is { } asked && Find(asked) is not null) Current = asked;
+        _asked = null;
         if (Current is not null && Find(Current) is not null) return;
         Current = Heir(before) ?? (first is not null && Find(first) is not null ? first : _elements.Count > 0 ? _elements[0].Id : null);
     }
 
-    /// <summary>Puts the focus on an element, at the latest when it is shown next.</summary>
+    /// <summary>Puts the focus on an element when the layer is shown next; an element that is not there then changes nothing.</summary>
     public void Set(string id) => _asked = id;
 
     /// <summary>One step. A list in one line goes round at its end, a grid does not, and neither does a direction that is held.</summary>

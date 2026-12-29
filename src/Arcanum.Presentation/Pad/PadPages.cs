@@ -26,6 +26,9 @@ public sealed class PadPages
     /// <summary>The main menu's other windows and the other panels that are no mode of the interface. What B does differs between them, so no prompt names it.</summary>
     public const string OutsidePanel = "panel";
 
+    /// <summary>The pages the game knows no mode for: the Fate Points window, and the pane of spells while the pad opened it as a page.</summary>
+    public const string Fate = "fate", Spells = "spells";
+
     /// <summary>The id of a mode's screen.</summary>
     public static string Of(InterfaceMode mode) => mode == InterfaceMode.Game ? PadLayer.World : "mode " + mode;
 
@@ -42,26 +45,34 @@ public sealed class PadPages
 }
 
 /// <summary>
-/// The page of a screen that is not built yet, the world among them: the original's picture stands there and takes the presses as it always did, B too. A choice
+/// The page of a screen that is not built yet: the original's picture stands there and takes the presses as it always did, B too. A choice
 /// of a target is no window and knew no way back on the pad, so its page is given one.
 /// </summary>
 /// <param name="canLeave">Whether the window lets B out now; null when it always does.</param>
 /// <param name="leave">Goes back where the original's window does not do it itself.</param>
-/// <param name="rows">What the pad does here beside the original's window.</param>
-public class PadOriginalPage(string screen, Func<bool>? canLeave = null, Action? leave = null, params IReadOnlyList<PromptEntry> rows) : IPadPage
+/// <param name="frame">The frame of the pages when the screen is one of them: LB, RB and View act over the original's window too.</param>
+public sealed class PadOriginalPage(string screen, Func<bool>? canLeave = null, Action? leave = null, PadPageFrame? frame = null) : IPadPage
 {
-    public PadLayer Layer { get; } = new(screen, rows) { OriginalWindow = true, StickMovesFocus = false, MenuActs = screen != PadPages.OutsidePanel };
+    public PadLayer Layer { get; } = new(screen, frame is null ? [] : PadPageFrame.Rows)
+    {
+        OriginalWindow = true, StickMovesFocus = false, MenuActs = screen != PadPages.OutsidePanel, StopsWorld = screen == PadPages.Spells,
+        // The choice of a target lies in the world; the pages of the frame need the original's strips or cover the world.
+        ShowsHud = leave is not null && frame is null,
+    };
     public bool TakesBack => leave is not null;
     public IReadOnlyList<PadElement> Elements() => [];
-    public virtual bool Can(string action, string? focus) => canLeave?.Invoke() ?? true;
-    public virtual void Do(string action, string? focus) { }
+    public bool Can(string action, string? focus) => canLeave?.Invoke() ?? true;
+    public void Do(string action, string? focus) => frame?.Do(action);
     public bool GoBack() { leave?.Invoke(); return true; }
 
     /// <summary>The registry with the original's picture for every screen that is not in <paramref name="pages"/>.</summary>
     /// <param name="leaveChoice">Drops the choice of a target.</param>
-    public static PadPages Pages(Action leaveChoice, params IEnumerable<IPadPage> pages)
+    /// <param name="frame">The frame of the pages; null where there is none.</param>
+    public static PadPages Pages(Action leaveChoice, PadPageFrame? frame, params IEnumerable<IPadPage> pages)
     {
         string[] choices = [.. new[] { InterfaceMode.SpellTarget, InterfaceMode.SkillTarget, InterfaceMode.ItemTarget, InterfaceMode.FollowerOrder }.Select(PadPages.Of)];
-        return new(screen => new PadOriginalPage(screen, screen == PadPages.OutsidePanel ? () => false : null, choices.Contains(screen) ? leaveChoice : null), pages);
+        // The Fate Points window and the pane of spells do not hear B themselves.
+        return new(screen => new PadOriginalPage(screen, screen == PadPages.OutsidePanel ? () => false : null,
+            choices.Contains(screen) ? leaveChoice : screen is PadPages.Fate or PadPages.Spells ? frame is null ? null : frame.Leave : null, PadPageFrame.TabOf(screen) is null ? null : frame), pages);
     }
 }

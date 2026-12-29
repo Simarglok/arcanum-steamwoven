@@ -209,7 +209,7 @@ public partial class TerrainViewerApp
         _worldMapPanel.HintRequested += text =>
         {
             if (text is null) { _messageLog.ClearHover(); _gameBarPanel?.MessageLog.Render(); }
-            else PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, text), "hover");
+            else PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, text), "hover", ofPointer: true);
         };
     }
 

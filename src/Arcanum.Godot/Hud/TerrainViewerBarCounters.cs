@@ -57,15 +57,20 @@ public partial class TerrainViewerApp
     /// the mode-8 item's charges.</summary>
     private AreaBarCounterLook BarCountersLook(GameSessionOwner session, string? modeItem)
     {
-        var weapon = session.QueryEquipment().Worn.FirstOrDefault(worn => worn.Slot == EquipmentSlot.Weapon);
-        var ammoType = weapon?.Item.Weapon?.AmmoType;
-        var ammo = ammoType is { } type ? session.QueryHeroAmmo().Where(stack => stack.AmmoType == type).Select(stack => stack.Units).FirstOrDefault() : 0;
-        var manaStore = ammoType is null && weapon is not null ? WieldedManaStore(session, weapon) : 0;
-        var counter3 = BarCounterRules.Counter3(session.QueryHero() is not null, ammoType, ammo, manaStore, session.QueryGold());
+        var counter3 = HeroCounter3(session);
         string? counter4 = null;
         if (modeItem is not null && SpellCasterNow()?.ItemPane(modeItem) is { } pane)
             counter4 = BarCounterRules.Text(BarCounterRules.Counter4(pane.Gauge.Kind != ItemSpellGaugeKind.Unknown,
                 pane.Gauge.Kind == ItemSpellGaugeKind.Unlimited ? -1 : pane.Gauge.Charges), BarCounterRules.Counter4Digits);
         return new(counter3.Icon is { } icon ? Art(icon) : null, BarCounterRules.Text(counter3.Value, BarCounterRules.Counter3Digits), counter4, IconArt: counter3.Icon);
+    }
+
+    private BarCounter3 HeroCounter3(GameSessionOwner session)
+    {
+        var weapon = session.QueryEquipment().Worn.FirstOrDefault(worn => worn.Slot == EquipmentSlot.Weapon);
+        var ammoType = weapon?.Item.Weapon?.AmmoType;
+        var ammo = ammoType is { } type ? session.QueryHeroAmmo().Where(stack => stack.AmmoType == type).Select(stack => stack.Units).FirstOrDefault() : 0;
+        var manaStore = ammoType is null && weapon is not null ? WieldedManaStore(session, weapon) : 0;
+        return BarCounterRules.Counter3(session.QueryHero() is not null, ammoType, ammo, manaStore, session.QueryGold());
     }
 }

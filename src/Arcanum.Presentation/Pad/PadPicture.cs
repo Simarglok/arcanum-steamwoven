@@ -6,11 +6,12 @@ namespace Arcanum.Presentation.Pad;
 public readonly record struct PadColour(byte R, byte G, byte B, byte A = 255);
 
 /// <summary>What a mark is: the whole view in one colour, a filled box, its frame, a frame of dashes, one line of text, the sign of a button, a filled triangle that
-/// points down.</summary>
-public enum PadMarkKind { Cover, Fill, Frame, Dashes, Text, Sign, Tail }
+/// points down, the picture of a thing by its name in <see cref="PadMark.Text"/>, as large as its box allows and in its own proportions,
+/// a ring that lies on the ground and is open at the back, where the thing it goes around stands.</summary>
+public enum PadMarkKind { Cover, Fill, Frame, Dashes, Text, Sign, Tail, Picture, Ring }
 
 /// <summary>One thing the canvas draws, in units of 1920 × 1080.</summary>
-/// <param name="Size">Of a text and a sign the height of the letters from the top of a tall one to the bottom of a hanging one; of a frame the width of its line.</param>
+/// <param name="Size">Of a text and a sign the height of the letters from the top of a tall one to the bottom of a hanging one; of a frame and a ring the width of its line.</param>
 /// <param name="Radius">How round the corners of a box are.</param>
 public sealed record PadMark(PadMarkKind Kind, PadBox Box, PadColour Colour, double Size = 0, string Text = "", bool Heavy = false, double Radius = 0);
 
@@ -28,15 +29,18 @@ public static class PadPicture
     public static PadBox PromptLine { get; } = new(96, 978, 1728, 48);
     /// <summary>The distance from one line of a text to the next, as a part of its height.</summary>
     public const double LinePitch = 1.45;
+    /// <summary>How high what the pad tells beside the prompts reaches with its two lines.</summary>
+    public static double NoticeTop => PromptLine.Y - PromptText * LinePitch;
     /// <summary>The free space beside the text of an entry or a plate.</summary>
     public const double Padding = 18;
     /// <summary>How far the tail of a plate reaches down.</summary>
     public const double Tail = 26;
 
     public static readonly PadColour Page = new(0x26, 0x26, 0x26), Plate = new(0x20, 0x20, 0x20), Border = new(0x6a, 0x6a, 0x6a), Light = new(0xf2, 0xf2, 0xf2), Dark = new(0x11, 0x11, 0x11),
-        Dim = new(0xc4, 0xc4, 0xc4), Off = new(0xa6, 0xa6, 0xa6), OffDark = new(0x50, 0x50, 0x50), Shade = new(0, 0, 0, 115);
+        Dim = new(0xc4, 0xc4, 0xc4), Off = new(0xa6, 0xa6, 0xa6), OffDark = new(0x50, 0x50, 0x50), Shade = new(0, 0, 0, 115),
+        Blue = new(0x9c, 0xc4, 0xff), Green = new(0x8c, 0xd9, 0x9a), Red = new(0xff, 0xa5, 0x9c);
 
-    private const double FocusGap = 4, FocusLine = 4, Margin = 4, PromptText = 22, SignHeight = 40, PromptGap = 12;
+    private const double FocusGap = 4, FocusLine = 4, Margin = 4, PromptText = 22, SignHeight = 40, PromptGap = 12, PictureWidth = 88, NoticeWidth = 800, RingLine = 5;
     private const string Cut = "…";
 
     /// <summary>Where the 1920 × 1080 of the layers lie in a view: as large as they fit, in its middle. A view of 16:10 has a free strip above and below.</summary>
@@ -47,7 +51,8 @@ public static class PadPicture
     }
 
     /// <summary>The marks of the layers that show now, in the order they are drawn. Empty while the original's screen is on top.</summary>
-    public static IReadOnlyList<PadMark> Draw(PadStack stack, GlyphFamily family, PadHoldMode holds, PadMeasure measure)
+    /// <param name="lineFrom">Where the line of prompts is free from; what the pad tells there begins behind it.</param>
+    public static IReadOnlyList<PadMark> Draw(PadStack stack, GlyphFamily family, PadHoldMode holds, PadMeasure measure, double lineFrom = 0)
     {
         ArgumentNullException.ThrowIfNull(stack);
         ArgumentNullException.ThrowIfNull(measure);
@@ -64,18 +69,33 @@ public static class PadPicture
             var elements = page.Elements();
             var focus = stack.FocusOn(page);
             // The focus is drawn last, so its frame lies over the neighbours.
-            foreach (var element in elements) if (element.Id != focus) Element(marks, element, false, false, Plated(page, elements, element), family, measure);
+            foreach (var element in elements) if (element.Id != focus && !element.Hidden) Element(marks, element, false, false, Plated(page, elements, element), family, measure);
             if (elements.FirstOrDefault(element => element.Id == focus) is { } held) Element(marks, held, true, ReferenceEquals(page, stack.Top), true, family, measure);
         }
-        Prompts(marks, stack.Prompts(family, holds), measure);
+        var free = Prompts(marks, stack.Prompts(family, holds), measure);
+        if (stack.Notice?.Invoke() is { Length: > 0 } notice) Notice(marks, notice, Math.Max(PromptLine.X, lineFrom), free, measure);
+        return marks;
+    }
+
+    /// <summary>The marks of the HUD, which lies over the world on a canvas of its own and never has the focus.</summary>
+    public static IReadOnlyList<PadMark> DrawHud(IReadOnlyList<PadElement> elements, PadMeasure measure)
+    {
+        ArgumentNullException.ThrowIfNull(elements);
+        ArgumentNullException.ThrowIfNull(measure);
+        var marks = new List<PadMark>();
+        foreach (var element in elements) Element(marks, element, false, false, OnOwnPlate(elements, element), GlyphFamily.Xbox, measure);
         return marks;
     }
 
     // Text over the world or over another layer lies on a plate of its own when no panel is under it.
     private static bool Plated(IPadPage page, IReadOnlyList<PadElement> elements, PadElement element) => element.Kind == PadElementKind.Entry
-        || !page.Layer.CoversWorld && element.Kind != PadElementKind.Panel && HasText(element) && !elements.Any(panel => panel.Kind == PadElementKind.Panel && Holds(panel.Box, element.Box));
+        || !page.Layer.CoversWorld && OnOwnPlate(elements, element);
+
+    private static bool OnOwnPlate(IReadOnlyList<PadElement> elements, PadElement element) => element.Kind != PadElementKind.Panel && HasText(element) && !elements.Any(panel => panel.Kind == PadElementKind.Panel && Holds(panel.Box, element.Box));
 
     private static bool HasText(PadElement element) => element.Text.Length > 0 || element.Detail.Length > 0;
+
+    private static bool HasSign(PadElement element) => element.Button != ControllerButtons.None || element.Trigger != PromptTrigger.None;
 
     private static bool Holds(PadBox outer, PadBox inner) => outer.X <= inner.X && outer.Y <= inner.Y && outer.Right >= inner.Right && outer.Bottom >= inner.Bottom;
 
@@ -86,6 +106,26 @@ public static class PadPicture
     private static void Element(List<PadMark> marks, PadElement element, bool focus, bool top, bool plated, GlyphFamily family, PadMeasure measure)
     {
         var box = element.Box;
+        if (element.Kind == PadElementKind.Scroll)
+        {
+            marks.Add(new(PadMarkKind.Fill, box, Dark));
+            marks.Add(new(PadMarkKind.Fill, element.Thumb, Dim));
+            return;
+        }
+        if (element.Kind == PadElementKind.Gauge)
+        {
+            marks.Add(new(PadMarkKind.Fill, box, Dark));
+            if (element.Part > 0) marks.Add(new(PadMarkKind.Fill, box with { Width = box.Width * element.Part }, element.Colour));
+            marks.Add(new(PadMarkKind.Frame, box, Border, 1));
+            return;
+        }
+        if (element.Kind == PadElementKind.Ring)
+        {
+            // Dark around light, so it is seen on snow and at night.
+            marks.Add(new(PadMarkKind.Ring, box, Dark, RingLine + 4));
+            marks.Add(new(PadMarkKind.Ring, box, Light, RingLine));
+            return;
+        }
         var on = focus && top;
         // The frame of the focus lies on a dark ground of its own, so it stands out from a light world as well.
         const double outside = FocusGap + FocusLine;
@@ -94,27 +134,32 @@ public static class PadPicture
         {
             marks.Add(new(PadMarkKind.Fill, box, on ? Light : Plate));
             // What cannot act now is told by its dashes as well as by its grey.
-            marks.Add(new(element.Grey ? PadMarkKind.Dashes : PadMarkKind.Frame, box, on ? element.Grey ? OffDark : Light : focus ? Light : Border, 2));
+            marks.Add(new(element.Grey ? PadMarkKind.Dashes : PadMarkKind.Frame, box, on ? element.Grey ? OffDark : Light : focus || element.Marked ? Light : Border, 2));
         }
         // It begins inside the lower border, so the plate and its tail are one shape.
         if (element.Tail is { } tail) marks.Add(new(PadMarkKind.Tail, new(tail - 22, box.Bottom - 2, 44, Tail), Plate));
         if (on) marks.Add(new(PadMarkKind.Frame, Around(box, outside), Light, FocusLine));
-        if (!HasText(element) && element.Button == ControllerButtons.None) return;
-        var ink = on ? element.Grey ? OffDark : Dark : element.Grey ? Off : Light;
+        if (!HasText(element) && !HasSign(element) && element.Picture is null) return;
+        var ink = on ? element.Grey ? OffDark : Dark : element.Grey ? Off : element.Ink ?? Light;
         var side = plated || element.Kind == PadElementKind.Panel ? Padding : 0;
         var (left, right) = (box.X + side, box.Right - side);
-        if (element.Button != ControllerButtons.None)
+        if (HasSign(element))
         {
-            var (sign, width) = Sign(ControllerGlyphs.Label(family, element.Button), left, box.CentreY, ink, measure);
+            var (sign, width) = Sign(PromptStrip.PadInputLabel(family, new(element.Id, PromptContext.Modal, string.Empty, element.Button, element.Trigger)), left, box.CentreY, ink, measure);
             marks.Add(sign);
             left += width + 10;
         }
-        var (size, heavy) = (element.TextSize, on || element.Kind == PadElementKind.Title);
+        if (element.Picture is { } picture)
+        {
+            if (picture.Length > 0) marks.Add(new(PadMarkKind.Picture, new(left, box.Y + Margin, PictureWidth, box.Height - 2 * Margin), Light, Text: picture));
+            left += PictureWidth + 14;
+        }
+        var (size, heavy) = (element.TextSize, on || element.Kind == PadElementKind.Title || element.Marked);
         if (element.Detail.Length > 0)
         {
             var detail = Short(element.Detail, right - left, size, heavy, measure);
             var width = measure(detail, size, heavy);
-            marks.Add(new(PadMarkKind.Text, new(right - width, box.CentreY - size / 2, width, size), on ? ink : element.Grey ? Off : Dim, size, detail, heavy));
+            marks.Add(new(PadMarkKind.Text, new(right - width, box.CentreY - size / 2, width, size), on ? ink : element.Grey ? Off : element.Ink ?? Dim, size, detail, heavy));
             right -= width + 14;
         }
         if (element.Text.Length == 0 || right <= left) return;
@@ -125,18 +170,22 @@ public static class PadPicture
         foreach (var line in lines)
         {
             var width = measure(line, size, heavy);
-            marks.Add(new(PadMarkKind.Text, new(element.Centred ? (left + right - width) / 2 : left, y, width, size), ink, size, line, heavy));
+            var from = element.Centred ? (left + right - width) / 2 : left;
+            marks.Add(new(PadMarkKind.Text, new(from, y, width, size), ink, size, line, heavy));
+            if (element.Struck && line.Length > 0) marks.Add(new(PadMarkKind.Fill, new(from, y + size * .58, width, 2), ink));
             y += pitch;
         }
     }
 
-    private static void Prompts(List<PadMark> marks, IReadOnlyList<PadPrompt> prompts, PadMeasure measure)
+    // The left end of the prompts comes back: what is before it is free.
+    private static double Prompts(List<PadMark> marks, IReadOnlyList<PadPrompt> prompts, PadMeasure measure)
     {
         var words = prompts.Select(prompt => prompt.Text.Length == 0 ? "Hold: " + prompt.HeldText
             : (prompt.Lasts ? "Hold: " : "") + prompt.Text + (prompt.HeldText is null ? "" : $", hold: {prompt.HeldText}")).ToArray();
         var widths = prompts.Select((prompt, i) => 4 + Sign(prompt.Sign, 0, 0, Light, measure).Width + 8 + measure(words[i], PromptText, false) + 16).ToArray();
         var line = PromptLine;
         var x = Math.Max(line.X, line.Right - widths.Sum() - PromptGap * Math.Max(0, widths.Length - 1));
+        var free = x - PromptGap;
         for (var i = 0; i < prompts.Count; i++)
         {
             var pill = new PadBox(x, line.Y, widths[i], line.Height);
@@ -149,6 +198,29 @@ public static class PadPicture
             marks.Add(new(PadMarkKind.Text, new(x + 4 + width + 8, line.CentreY - PromptText / 2, widths[i] - width - 28, PromptText), Light, PromptText, words[i]));
             x += widths[i] + PromptGap;
         }
+        return free;
+    }
+
+    // What the pad tells stands at the left end of the line of prompts, in one or two lines that grow upwards.
+    private static void Notice(List<PadMark> marks, string text, double from, double free, PadMeasure measure)
+    {
+        var line = PromptLine;
+        var width = Math.Min(NoticeWidth, free - from);
+        if (width < 4 * Padding) return;
+        var lines = Lines(text, width - 2 * Padding, PromptText, false, 2, measure);
+        var pitch = PromptText * LinePitch;
+        var height = line.Height + (lines.Count - 1) * pitch;
+        var box = new PadBox(from, line.Bottom - height, lines.Max(part => measure(part, PromptText, false)) + 2 * Padding, height);
+        marks.Add(new(PadMarkKind.Fill, box, Plate));
+        marks.Add(new(PadMarkKind.Frame, box, Border, 2));
+        for (var i = 0; i < lines.Count; i++) marks.Add(new(PadMarkKind.Text, new(box.X + Padding, box.Y + (line.Height - PromptText) / 2 + i * pitch, measure(lines[i], PromptText, false), PromptText), Light, PromptText, lines[i]));
+    }
+
+    /// <summary>How wide the plate of a text is that a button's sign stands before; without a button only its text.</summary>
+    public static double PlateWidth(string text, double size, ControllerButtons button, GlyphFamily family, PadMeasure measure)
+    {
+        ArgumentNullException.ThrowIfNull(measure);
+        return Math.Ceiling(2 * Padding + (button == ControllerButtons.None ? 0 : Sign(ControllerGlyphs.Label(family, button), 0, 0, Light, measure).Width + 10) + measure(text, size, false)) + 1;
     }
 
     // One letter stands in a circle, a longer name in a round box as wide as it needs; a drawn sign takes the place of a circle.

@@ -144,6 +144,28 @@ public sealed class PadNearTests
     }
 
     [TestMethod]
+    public void What_only_another_body_hides_is_told_apart_from_what_nobody_could_name()
+    {
+        static (int[] Listed, int[] Covered) Read(Live live)
+        {
+            var near = new PadNear();
+            var listed = near.Read(live).Select(thing => thing.Key.SourceIndex).ToArray();
+            return (listed, [.. near.Covered.Select(thing => thing.Key.SourceIndex)]);
+        }
+        var (behind, front) = (Row(1, Npc, 51, 50), Row(2, Npc, 51, 50));
+        Live Both() => World(behind, front);
+        var (seen, covered) = Read(Both());
+        CollectionAssert.AreEqual(new[] { 2 }, seen, string.Join(",", seen));
+        CollectionAssert.AreEqual(new[] { 1 }, covered, "the one in front hides it: " + string.Join(",", covered));
+        var roofed = Both(); roofed.Roof = (_, _) => true;
+        Assert.AreEqual(0, Read(roofed).Covered.Length, "under a roof nobody could name it");
+        var unseen = Both(); unseen.Unseen.Add(behind.Key);
+        Assert.AreEqual(0, Read(unseen).Covered.Length, "nor an unseen one");
+        var away = Both(); away.View = new(0, 0, 1, 1);
+        Assert.AreEqual(0, Read(away).Covered.Length, "nor one off the screen");
+    }
+
+    [TestMethod]
     public void A_wading_body_covers_what_it_is_drawn_over()
     {
         // The creature's place ends where the thing's begins; it wades and is drawn lower, over the thing.

@@ -1,7 +1,10 @@
+using Arcanum.Data.Area;
+using Arcanum.Data.Terrain;
 using Arcanum.Input;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
+using Arcanum.Session;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.World;
 using GamepadLab.Core;
@@ -10,7 +13,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 // The client's side of the pad: what ViewerPad asks back, and the old names, which only pass on to it. New code goes into that class or into a page of Arcanum.Presentation.Pad.
-public partial class TerrainViewerApp : IViewerPadPort
+public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IViewerPadHudPort, IViewerPadPagesHost
 {
     ControlSchemeSettings IViewerPadPort.Controls => _gameSettings.Controls;
     bool IViewerPadPort.AutomatedVisualRun => AutomatedVisualRun;
@@ -19,7 +22,27 @@ public partial class TerrainViewerApp : IViewerPadPort
     void IViewerPadPort.EndStickFollow() => _camera?.EndStickFollow(); // the walk it orders is not followed
     // A change of place that waits for its fade takes no press either, as HandleWorldPulse has it.
     string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || HeroDeathCovering || MovieCovering || ReportWindowOpen || PaletteOpen ? PadPages.OutsidePanel
-        : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? MainMenuOpen && PadMenuPage.Shows(menu.Window) ? PadPages.Menu : PadPages.OutsidePanel : PadPages.Of(_interfaceWindows.Stack.Current);
+        : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? MainMenuOpen && PadMenuPage.Shows(menu.Window) ? PadPages.Menu : PadPages.OutsidePanel : WindowScreen;
+    // The quantity box is a question over the window that asked, and the Fate Points window is no mode of the stack.
+    private string WindowScreen => _interfaceWindows.Stack.Modes is var modes && modes[^1] == InterfaceMode.QuantityPicker ? PadPages.Of(modes[^2])
+        : modes[^1] == InterfaceMode.Game && FateOpen ? PadPages.Fate : PadPages.Of(modes[^1]);
+    (IAreaQuantityHost Host, string Name)? IViewerPadPagesHost.AskingPile => _interfaceWindows.Stack.Current == InterfaceMode.QuantityPicker && !MainMenuOpen && !SaveListOpen && !ReportWindowOpen
+        && AskingQuantityHost is { Quantity: not null } host && _quantityMove is { } move ? (host, move.Name) : null;
+    bool IViewerPadPagesHost.SpellsShown => _spellPane is { Shown: true };
+    AreaLogbookView? IViewerPadPagesHost.Logbook => LogbookOpen ? _logbookPanel?._view : null;
+    void IViewerPadPagesHost.ChooseLogbookTab(AreaLogbookTab tab) => SelectLogbookTab(tab);
+    AreaMessageLog IViewerPadPagesHost.MessageLog => _messageLog;
+    Texture2D? IViewerPadPagesHost.ItemPicture(string item) => InventoryItemArt(item);
+
+    void IViewerPadPagesHost.PressButton(AreaBarButton button) => RunBarButton(button, new([], button, false));
+    void IViewerPadPagesHost.PressSpells(bool open) => TurnSpellPane(open);
+    string? IViewerPadPagesHost.SpellsRefusal => AreaGameBarRules.SpellsRefusal(SpellMapActive && _areaSession?.QueryHero() is not null, BarSurfaces());
+    string? IViewerPadPagesHost.BarNotice => _gameBarNotice;
+    bool IViewerPadPagesHost.WindowOpen(InterfaceMode mode) => WindowOpen(mode);
+    bool IViewerPadPagesHost.FateOpen => FateOpen;
+    bool IViewerPadPagesHost.MapComes => _worldMapPress is not null;
+    bool IViewerPadPagesHost.AnotherHasTheTurn => AnotherHasTheTurn;
+    (bool Dead, bool Unconscious) IViewerPadPagesHost.HeroDown => HeroDownState();
     // The menu and the list behind them ask the pad nothing.
     private bool ReportWindowOpen => BugReportOpen || OwnerQaOpen;
     AreaMainMenu? IViewerPadMenuHost.Menu => MainMenuOpen && !ReportWindowOpen ? _mainMenu : null;
@@ -73,6 +96,51 @@ public partial class TerrainViewerApp : IViewerPadPort
     Vector2 IViewerPadPort.ViewSize => GetViewport().GetVisibleRect().Size;
     void IViewerPadPort.AddLayer(CanvasLayer layer) => AddChild(layer);
     void IViewerPadPort.SyncPointer() => SyncPointer();
+    bool IViewerPadHudPort.HudFits => _readyArea is not null && _readyMode == TerrainViewerMode.Area && _areaSession?.QueryHero() is not null && !(PaletteOpen || AnyWindowOpen || SaveListOpen || MainMenuOpen) && !_orderLine.IsOpen && _followerPortraits is not { MenuShown: true }
+        && (!ViewerAutomatedStorage.Automated || _gameBarForSelfTest);
+    bool IViewerPadHudPort.HudWaits => TransitionFadePending || ReportModalOpen || HeroDeathCovering || MovieCovering;
+    void IViewerPadHudPort.HudChanged() { if (_readyArea is null) return; SyncGameBar(); RefreshFollowerPortraits(); }
+    AreaBarLights IViewerPadHudPort.BarLights => _gameBar.Lights;
+    BarCounter3 IViewerPadHudPort.HeroCounter(GameSessionOwner session) => HeroCounter3(session);
+    IReadOnlyList<PadHudCompanion> IViewerPadHudPort.HudCompanions(GameSessionOwner session) => _areaCompanions is not { } group ? []
+        : [.. session.QueryParty().Followers.Select(follower => group.Companions.FirstOrDefault(c => c.Entity == follower.Entity)).OfType<AreaCompanion>()
+            .Select(c => CompanionLife(c) is { } life ? new PadHudCompanion(CompanionName(c), life) : null).OfType<PadHudCompanion>()];
+    AreaMessageLog IViewerPadHudPort.MessageLog => _messageLog;
+    Vector2 IViewerPadHudPort.ViewSize => GetViewport().GetVisibleRect().Size;
+    void IViewerPadHudPort.AddLayer(CanvasLayer layer) => AddChild(layer);
+    string IViewerPadHudPort.CombatantName(SessionCombatant who) => ParticipantName(who);
+    string IViewerPadHudPort.SpellName(int spell) { AdoptSpellData(); return AreaSpellsPage.SpellName(_spellData?.Data, spell); }
+
+    AreaHoverIndex? IViewerPadWorldPort.HoverIndex() => HoverIndex();
+    TerrainCanvas? IViewerPadWorldPort.WorldCanvas => _canvas;
+    IAreaPickLive IViewerPadWorldPort.Pick => new PickLive(this);
+    IReadOnlyList<AreaDrawCommand>? IViewerPadWorldPort.AreaMovingCommands() => AreaMovingCommands();
+    byte IViewerPadWorldPort.AreaAlphaAt(AreaDrawCommand body, Transform2D transform, int x, int y) => AreaAlphaAt(body, AreaFrames(), transform, x, y);
+    bool IViewerPadWorldPort.InPick(AreaDrawCommand body) => !AreaTakenByPc(body) && _areaCompanions?.Absent.Contains(body.Identity!.Value) != true && _canvas?.AreaWallFadeOf(body) is null or AreaWallFade.None;
+    bool IViewerPadWorldPort.AreaRoofHit(Vector2 screen) => AreaRoofHit(screen);
+    bool IViewerPadWorldPort.AcceptsCreature(AreaObjectKey creature, ulong mask) => AreaPointerPick.Settle(creature, _areaSession, ShownCastMapNow(), null, mask, _ => false) is not null;
+    (long X, long Y)? IViewerPadWorldPort.ActorCell() => _areaSession is null ? null : ActorCell();
+    int IViewerPadWorldPort.HeroFacing => _worldActor.State.Facing;
+    TerrainRect? IViewerPadWorldPort.HeroBody => _readyActor?.Destination;
+    PadHeroMotion IViewerPadWorldPort.HeroMotion => _stickHeld ? PadHeroMotion.Steered : HeroWalking ? PadHeroMotion.Sent : PadHeroMotion.Stands;
+    ObjectPressAnswer IViewerPadWorldPort.WouldDo(AreaObjectKey key, ObjectPressKeys keys) => _objectPress.WouldDo(key, keys);
+    ObjectPressOutcome IViewerPadWorldPort.PressByKey(AreaObjectKey key, ObjectPressKeys keys) => _objectPress.PressByKey(key, keys);
+    bool IViewerPadWorldPort.PressHeld => _worldActor.Session is null || !WorldClickInputOpen || AreaTransferPending || TargetChoiceOpen || _followerPortraits is { MenuShown: true };
+    bool IViewerPadWorldPort.AnotherHasTheTurn => HeroCombat.AnotherHasTheTurn;
+    bool IViewerPadWorldPort.IsOpenDoor(AreaObjectKey key) => _areaPortals is { } portals && _areaSession is { } session && portals.TryGet(key, out var portal) && portals.Frame(session, portal) != 0;
+    bool IViewerPadWorldPort.IsFoe(AreaObjectKey key) => _areaSession is { } session && ((IObjectPressPort)this).Foe(key) is { } target && (AreaHeroAttackerClick.AttacksHero(session, target.Entity) || _aiHost?.HostileToHero(target.Entity) == true);
+    bool IViewerPadWorldPort.Examine(AreaObjectKey key)
+    {
+        if (_hoverIndex is not { } index || !index.Contains(key) || !ExamineObjectAllows(key, index.Row(key))) return false;
+        if (AreaHoverWindow.Kind(index.Row(key).Type) == AreaHoverWindowKind.Scenery && index.Name(key) is { Length: > 0 } name) MarkTownMapByScenery(index.Row(key), name);
+        return true;
+    }
+    (AreaMessageEntry, (AreaLife, bool)?)? IViewerPadWorldPort.ObjectText(AreaObjectKey key) =>
+        _hoverIndex is { } index && index.Contains(key) && AreaHoverWindow.Kind(index.Row(key).Type) is not AreaHoverWindowKind.None and var kind && index.Name(key) is { Length: > 0 } name
+            && ObjectWindow(key, index.Row(key), kind, name) is { Entry: { } entry } window ? (entry, kind == AreaHoverWindowKind.Critter && !window.Dead ? HoverLife(key) : null) : null;
+    void IViewerPadWorldPort.StopHero() { HeroRequests.Apply(new StopRequest(null)); RefreshAreaStatus(); }
+    IEnumerable<Rect2> IViewerPadWorldPort.SpeechBoxes() => _floaters is { Bubbles.Count: > 0 } layer ? layer.LayOutBubbles().Select(bubble => bubble.Rect) : [];
+    Rect2 IViewerPadWorldPort.WorldView() => GetViewport().GetVisibleRect() is var view && _gameBarPanel is { Visible: true } ? AreaGameBarPanel.FreeRect(view.Size) : view;
 
     /// <summary>The only place that hides the system's pointer: under the black cover of a rest and over the pad's canvas.</summary>
     private protected void SyncPointer() => Godot.Input.MouseMode = _restHidesCursor || _pad.HidesPointer ? Godot.Input.MouseModeEnum.Hidden : Godot.Input.MouseModeEnum.Visible;

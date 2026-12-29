@@ -47,9 +47,11 @@ public partial class TerrainViewerApp : IObjectPressPort
     bool IObjectPressPort.ThrowsByDefault => HeroTakesDefaultThrow();
     HeroClickFacts IObjectPressPort.ClickFacts(string target, bool alt, bool shift) => HeroRequests.ClickFactsOf(target, alt, shift);
     bool IObjectPressPort.WorldHoldsPress() => WorldPressHeld(false);
+    /// <summary>A thing on the cursor, a cast or an open choice of a target takes the next press.</summary>
+    private bool TargetChoiceOpen => _gameCursorItem is not null || _spellTargeting is not null || _spellGoal is not null || _pendingOrder is not null || ItemTargetOpen || PickPocketArmed || DisarmArmed;
     bool IObjectPressPort.ChoiceHoldsPress()
     {
-        if (_gameCursorItem is null && _spellTargeting is null && _spellGoal is null && _pendingOrder is null && !ItemTargetOpen && !PickPocketArmed && !DisarmArmed) return false;
+        if (!TargetChoiceOpen) return false;
         DropWorldClick("ignored (a choice of a target or a cast is open)"); RefreshReadyStatus();
         return true;
     }

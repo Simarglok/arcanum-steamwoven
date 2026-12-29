@@ -6,8 +6,4 @@ A thing is listed only when the pointer's own pick would find it on one of the p
 
 One reading in a release build, alone on the Mac (`--kind solo`), at the 40 most crowded places of a map with every creature counted as moved: median 0.01 to 0.07 ms, 99 % within 0.03 to 0.20 ms, the slowest 0.29 ms, on `crash site cave`, `bates mansion lev 1`, `caladon-castle main floor` and `bmc` (up to 94 bodies within reach); the limit is 0.2 ms (`PadNearOriginalTests`, opt-in). Roofs, followers and the session's flags were not part of it.
 
-## Left
-
-The time with the client's own answers behind the port is measured when it is wired.
-
-The client does not ask them yet: the name, the mark and the button A are [#6595](https://github.com/Simarglok/arcanum-steamwoven/issues/6595).
+The client asks them since [#6595](https://github.com/Simarglok/arcanum-steamwoven/issues/6595), which also measured the time with its own answers behind the port ([there](FR-PRODUCT-002.ARC-GPAD-6595.md)).

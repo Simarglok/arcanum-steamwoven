@@ -13,7 +13,7 @@ public readonly record struct PadFrame(ControllerButtons Buttons, double LeftTri
 /// Turns the pad's buttons into the actions of a scheme's table (<see cref="PromptBindings"/>), so the input and the prompt come from the same row and a remap
 /// moves both. A row has one button or one trigger, never a chord. A row marked as held is on while its input is down or, with
 /// <see cref="PadHoldMode.Toggle"/>, from one press to the next; any other row starts once at the press. A row with a held action starts when its button is let
-/// go, unless the held action started first; with <see cref="PadHoldMode.Toggle"/> nothing has to be held, so it starts at the press and its held action needs
+/// go, unless the held action started first, and so does a row that asks for it (<see cref="PromptEntry.AtRelease"/>); with <see cref="PadHoldMode.Toggle"/> nothing has to be held, so it starts at the press and its held action needs
 /// another row.
 /// </summary>
 public sealed class PadActions
@@ -72,7 +72,7 @@ public sealed class PadActions
                 PromptTrigger.Right => (right, rightPressed),
                 _ => ((frame.Buttons & row.Button) != 0, (pressed & row.Button) != 0),
             };
-            if (_pressed.ContainsKey(row.Id) || (press && row.HeldId is not null && holds == PadHoldMode.Hold))
+            if (_pressed.ContainsKey(row.Id) || (press && (row.HeldId is not null || row.AtRelease) && holds == PadHoldMode.Hold))
             {
                 if (Wait(row, down, press, seconds)) waiting.Add(row.Id);
                 continue;
@@ -98,7 +98,7 @@ public sealed class PadActions
             if (held >= 0) _started.Add(row.Id);
             return false;
         }
-        if (held >= 0 && !press) held += seconds;
+        if (held >= 0 && !press && row.HeldId is not null) held += seconds;
         if (held >= row.HeldAfter - 1e-9 && row.HeldId is { } other) { _started.Add(other); held = -1; }
         _pressed[row.Id] = (held, row.HeldAfter);
         return true;

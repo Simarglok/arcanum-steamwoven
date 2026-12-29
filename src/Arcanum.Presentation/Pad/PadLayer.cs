@@ -36,6 +36,8 @@ public sealed class PadLayer
     public bool CoversWorld { get; init; }
     /// <summary>Real time stands still while the layer is open, as the option Pad Pause allows. What lies behind it is shaded.</summary>
     public bool StopsWorld { get; init; }
+    /// <summary>The values of the hero stand at the edges of the world behind this screen (<see cref="PadHud"/>) and the original's strips do not.</summary>
+    public bool ShowsHud { get; init; }
     /// <summary>The left stick moves the focus as the D-pad does. Off where the stick walks or moves a mark.</summary>
     public bool StickMovesFocus { get; init; } = true;
     /// <summary>This screen has no layer of its own yet: the original's picture stays, with the focus it gives the pad, and gets the presses as before.</summary>
@@ -43,6 +45,9 @@ public sealed class PadLayer
 
     /// <summary>The Menu button opens the game menu here, or closes it. Off where the game waits for an answer.</summary>
     public bool MenuActs { get; init; } = true;
+
+    /// <summary>The rows whose buttons have their sign on the page itself, such as LB and RB at the tabs. No prompt names them.</summary>
+    public IReadOnlyCollection<string> Unnamed { get; init; } = [];
 
     /// <summary>A row of a layer.</summary>
     public static PromptEntry Row(string id, string text, ControllerButtons button, string? heldId = null, string? heldText = null) =>
@@ -61,8 +66,8 @@ public readonly record struct PadBox(double X, double Y, double Width, double He
     public double CentreY => Y + Height / 2;
 }
 
-/// <summary>What an element is; the sizes of its text go by it (docs/ui/console-interface/rules.md).</summary>
-public enum PadElementKind { Panel, Label, Entry, Reading, Title }
+/// <summary>What an element is, a ring being the mark on the ground around a thing in the world; the sizes of its text go by it (docs/ui/console-interface/rules.md).</summary>
+public enum PadElementKind { Panel, Label, Entry, Reading, Title, Scroll, Gauge, Ring }
 
 /// <summary>
 /// One element of a layer. The canvas draws this list, the focus walks over it and the size check measures it, so the three never differ. Elements of one
@@ -79,10 +84,28 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public string Detail { get; init; } = string.Empty;
     /// <summary>The button whose sign stands before the text, such as LB at a row of tabs or A at a thing in the world.</summary>
     public ControllerButtons Button { get; init; }
+    /// <summary>The same for a trigger.</summary>
+    public PromptTrigger Trigger { get; init; }
     /// <summary>The text stands in the middle of the box, not at its left edge.</summary>
     public bool Centred { get; init; }
+    /// <summary>The element is out of sight, further along its list. The focus can go there, and the list then moves it into sight.</summary>
+    public bool Hidden { get; init; }
+    /// <summary>The colour of the text where it tells something; a word beside it tells the same. In focus the text is dark, whatever its colour.</summary>
+    public PadColour? Ink { get; init; }
+    /// <summary>A line goes through the text.</summary>
+    public bool Struck { get; init; }
+    /// <summary>The element stays marked while the focus is elsewhere: the tab that is open, the row chosen in the other list.</summary>
+    public bool Marked { get; init; }
+    /// <summary>The thing whose own picture stands before the text; empty: room for a picture is kept, null: none.</summary>
+    public string? Picture { get; init; }
+    /// <summary>The part of a <see cref="PadElementKind.Scroll"/> that is in sight.</summary>
+    public PadBox Thumb { get; init; }
     /// <summary>The plate points down here, at the one who speaks: the place on the x axis.</summary>
     public double? Tail { get; init; }
+
+    /// <summary>How full a gauge is, 0 to 1, and in which colour.</summary>
+    public double Part { get; init; }
+    public PadColour Colour { get; init; }
 
     /// <summary>The neighbours by name, where the nearest one by place would be wrong.</summary>
     public string? Up { get; init; }

@@ -22,7 +22,7 @@ public sealed class PadStack
     public const int MostPrompts = 5;
     private const ControllerButtons Directions = ControllerButtons.DpadUp | ControllerButtons.DpadDown | ControllerButtons.DpadLeft | ControllerButtons.DpadRight;
 
-    private static readonly PromptEntry MenuRow = PadLayer.Row(PadLayer.Menu, "Menu", ControllerButtons.Menu);
+    private static readonly PromptEntry MenuRow = PadLayer.Row(PadLayer.Menu, "Menu", ControllerButtons.Menu), PagesRow = PadLayer.Row("pages", "Pages", ControllerButtons.View);
 
     private readonly PadPages _pages;
     private readonly List<IPadPage> _own = [];
@@ -42,6 +42,12 @@ public sealed class PadStack
 
     /// <summary>What the Menu button does on every layer that lets it through.</summary>
     public Action? Menu { get; init; }
+
+    /// <summary>What the View button does in the world: it opens the pages. No prompt names it.</summary>
+    public Action? OpenPages { get; init; }
+
+    /// <summary>What the pad tells for some seconds beside the prompts of any layer; null when nothing.</summary>
+    public Func<string?>? Notice { get; init; }
 
     /// <summary>The question the game asks now. It lies over every other layer until it has its answer.</summary>
     public IPadPage? Question => _question;
@@ -63,8 +69,17 @@ public sealed class PadStack
     /// <summary>The screen on top is the original's and takes the presses itself.</summary>
     public bool LeavesInputToOriginal => Top.Layer.OriginalWindow;
 
+    /// <summary>The values of the hero stand over the world now, also under a layer of the pad that leaves the world in view.</summary>
+    public bool ShowsHud => _screen.Layer.ShowsHud && !_own.Any(page => page.Layer.CoversWorld);
+
     /// <summary>The original's screen on top gets the presses except B, which the pad's own way back takes.</summary>
     public bool TakesBack => Top is PadOriginalPage { TakesBack: true };
+
+    /// <summary>The element of a layer that had the focus when the layer was shown last. A page asks it while it is laid out, so it does not lay the page out again.</summary>
+    public string? Held(string layer) => _focus.TryGetValue(layer, out var focus) ? focus.Current : null;
+
+    /// <summary>Puts the focus of a layer on an element, at the latest when it is shown next.</summary>
+    public void SetFocus(string layer, string id) { if (_focus.TryGetValue(layer, out var focus)) focus.Set(id); }
 
     /// <summary>What the game shows now: its screen and the question it asks over it. Another screen takes the pad's own layers of the last one away; a question
     /// leaves them, and always opens on its first focus.</summary>
@@ -132,8 +147,9 @@ public sealed class PadStack
         var page = Top;
         var focus = Shown(page);
         var rows = Acting(page, focus.Current, holds);
-        // The row of the Menu button comes last, so a layer may use the button itself.
+        // The rows of View and Menu come last, so a layer may use the buttons itself.
         var pressed = rows.Select(entry => entry.Row);
+        if (OpenPages is not null && page.Layer.Id == PadLayer.World) pressed = pressed.Append(PagesRow);
         _actions.Update(Menu is not null && page.Layer.MenuActs ? pressed.Append(MenuRow) : pressed, frame, holds, seconds);
         foreach (var action in rows.SelectMany(entry => new[] { entry.Taps ? entry.Row.Id : null, entry.Row.HeldId }).OfType<string>().Where(_actions.Started).ToArray())
         {
@@ -142,6 +158,7 @@ public sealed class PadStack
             if (!ReferenceEquals(page, Top)) return;
         }
         if (_actions.Started(PadLayer.Menu)) { Menu?.Invoke(); return; }
+        if (_actions.Started(PagesRow.Id)) { OpenPages?.Invoke(); return; }
         var own = page.Layer.Rows.Entries.Aggregate(ControllerButtons.None, (all, row) => all | row.Button);
         if (_steps.Update(frame, Directions & ~own, page.Layer.StickMovesFocus, seconds, out var again) is var step and not PadDirection.None && !page.Move(step, again)) focus.Move(step, again);
         Shown(page);
@@ -167,7 +184,7 @@ public sealed class PadStack
     {
         var page = Top;
         var focus = Shown(page).Current;
-        return Acting(page, focus, holds).Where(entry => !entry.Row.Quiet).OrderBy(entry => Order(entry.Row)).Take(MostPrompts)
+        return Acting(page, focus, holds).Where(entry => !entry.Row.Quiet && !page.Layer.Unnamed.Contains(entry.Row.Id)).OrderBy(entry => Order(entry.Row)).Take(MostPrompts)
             .Select(entry => new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Taps ? page.Word(entry.Row, focus) : string.Empty,
                 entry.Row.HeldId is null ? null : entry.Row.HeldText, _actions.HeldProgress(entry.Row.Id), entry.Row.Hold && holds == PadHoldMode.Hold)).ToArray();
     }

@@ -161,4 +161,55 @@ public sealed class PadTargetTests
         target.Drop((1, 1)); target.Clear();
         Assert.AreEqual(1, Faced(target, near, hero: (1, 1), facing: NeighborDirection.YMinus), "another map remembers no drop");
     }
+
+    // One frame of a tenth of a second with a target that others may cover.
+    private static int Frame(PadTarget target, PadNearThing[] near, PadNearThing[] covered, PadHeroMotion motion = PadHeroMotion.Steered) =>
+        target.Update(near, Origin, East, motion, covered, .1)?.SourceIndex ?? 0;
+
+    [TestMethod]
+    public void A_target_that_somebody_covers_stays_half_a_second_and_no_longer()
+    {
+        var target = new PadTarget(new() { CoveredSeconds = .45 });
+        var one = Things("2,0");
+        Assert.AreEqual(1, Frame(target, one, []));
+        for (var i = 0; i < 4; i++) Assert.AreEqual(1, Frame(target, [], one), $"frame {i}");
+        Assert.AreEqual(1, Frame(target, one, []), "it comes back into view");
+        for (var i = 0; i < 4; i++) Assert.AreEqual(1, Frame(target, [], one), $"and has the whole time again, frame {i}");
+        Assert.AreEqual(0, Frame(target, [], one), "the time is over");
+        Assert.AreEqual(0, Frame(target, [], one), "and it does not come back by being covered");
+        Assert.AreEqual(.5, PadTargetWeights.Default.CoveredSeconds);
+    }
+
+    // The one who covers it is in the list himself: he takes over only when he is clearly better, as beside a target in view.
+    [TestMethod]
+    public void Somebody_who_steps_before_the_target_does_not_become_it()
+    {
+        var both = Things("3,0 2,1");
+        var target = new PadTarget();
+        Assert.AreEqual(1, Frame(target, both[..1], []));
+        for (var i = 0; i < 4; i++) Assert.AreEqual(1, Frame(target, both[1..], both[..1]), $"frame {i}");
+        for (var i = 0; i < 2; i++) _ = Frame(target, both[1..], both[..1]);
+        Assert.AreEqual(2, Frame(target, both[1..], both[..1]), "the time is over");
+
+        var nearer = Things("4,0 1,0");
+        target = new PadTarget();
+        Assert.AreEqual(1, Frame(target, nearer[..1], []));
+        Assert.AreEqual(2, Frame(target, nearer[1..], nearer[..1]), "clearly better: at once");
+    }
+
+    [TestMethod]
+    public void A_covered_target_that_is_gone_or_dies_is_lost_at_once()
+    {
+        var one = Things("2,0");
+        var gone = new PadTarget();
+        Assert.AreEqual(1, Frame(gone, one, []));
+        Assert.AreEqual(0, Frame(gone, [], []), "gone, hidden or too far: neither list has it");
+        var dies = new PadTarget();
+        Assert.AreEqual(1, Frame(dies, one, []));
+        Assert.AreEqual(0, Frame(dies, [], [one[0] with { Dead = true }]));
+        var body = new PadTarget();
+        PadNearThing[] dead = [one[0] with { Dead = true }];
+        Assert.AreEqual(1, Frame(body, dead, []));
+        Assert.AreEqual(1, Frame(body, [], dead), "a body that is covered for a moment stays");
+    }
 }

@@ -34,6 +34,9 @@ public sealed record PadTargetWeights
 
     /// <summary>A target chosen by hand is kept until the hero is this far from where he chose it.</summary>
     public double ByHandDistance { get; init; } = 3;
+
+    /// <summary>A target that another body covers stays this many seconds, so a passer-by does not take it away.</summary>
+    public double CoveredSeconds { get; init; } = .5;
 }
 
 /// <summary>What moves the hero now.</summary>
@@ -55,6 +58,8 @@ public sealed class PadTarget(PadTargetWeights? weights = null)
     private readonly PadTargetWeights _weights = weights ?? PadTargetWeights.Default;
     private (long X, long Y) _chosenAt;
     private (long X, long Y)? _droppedAt;
+    private double _coveredFor;
+    private bool _dead;
 
     /// <summary>The faced thing, or null.</summary>
     public AreaObjectKey? Key { get; private set; }
@@ -63,12 +68,18 @@ public sealed class PadTarget(PadTargetWeights? weights = null)
     public bool ByHand { get; private set; }
 
     /// <summary>One frame: <paramref name="near"/> is the list of <see cref="PadNear"/> with the hero on <paramref name="hero"/>.</summary>
-    public AreaObjectKey? Update(IReadOnlyList<PadNearThing> near, (long X, long Y) hero, NeighborDirection facing, PadHeroMotion motion)
+    /// <param name="covered">What only another body keeps out of the list (<see cref="PadNear.Covered"/>).</param>
+    /// <param name="seconds">Since the last frame.</param>
+    public AreaObjectKey? Update(IReadOnlyList<PadNearThing> near, (long X, long Y) hero, NeighborDirection facing, PadHeroMotion motion,
+        IReadOnlyList<PadNearThing>? covered = null, double seconds = 0)
     {
         ArgumentNullException.ThrowIfNull(near);
         // The rest of a step the hero had begun is no move of the player's.
         if (_droppedAt is { } dropped && dropped != hero) _droppedAt = motion == PadHeroMotion.Stands ? hero : null;
         var present = At(near) is var at and >= 0 ? near[at] : (PadNearThing?)null;
+        var hidden = present is null;
+        if (present is { } seen) (_coveredFor, _dead) = (0, seen.Dead);
+        else if (covered is not null && At(covered) is var behind and >= 0 && covered[behind].Dead == _dead && (_coveredFor += seconds) <= _weights.CoveredSeconds) present = covered[behind];
         if (present is null) Set(null, false, hero);
         // Dropped: nothing takes its place before the hero moves.
         if (_droppedAt is not null) return Key;
@@ -77,14 +88,17 @@ public sealed class PadTarget(PadTargetWeights? weights = null)
 
         PadNearThing? best = null;
         var lowest = double.PositiveInfinity;
-        foreach (var thing in near)
+        foreach (var thing in near) Weigh(thing);
+        // Covered for a moment it still stands against the others, as the one who covers it does.
+        if (hidden && present is { } covers) Weigh(covers);
+        void Weigh(PadNearThing thing)
         {
             double distance = Distance(thing.Cell, hero), angle = Angle(thing.Cell, hero, facing);
-            if (distance > _weights.FacedDistance || angle > _weights.FacedAngle && distance > _weights.CloseDistance) continue;
+            if (distance > _weights.FacedDistance || angle > _weights.FacedAngle && distance > _weights.CloseDistance) return;
             var cost = distance + angle * _weights.AngleCost + (thing.Follower || thing.After ? _weights.LaterCost : 0) - (thing.Key == Key ? _weights.ClearlyBetter : 0);
             if (cost < lowest) { lowest = cost; best = thing; }
         }
-        if (best is { } found) { if (found.Key != Key) Set(found.Key, false, hero); }
+        if (best is { } found) { if (found.Key != Key) Set(found.Key, false, hero); _dead = found.Dead; }
         else if (present is { } old && Distance(old.Cell, hero) > _weights.KeptDistance) Set(null, false, hero);
         return Key;
     }
@@ -103,7 +117,9 @@ public sealed class PadTarget(PadTargetWeights? weights = null)
         if (near.Count == 0) return false;
         var at = At(near);
         if (at < 0 && by < 0) at = 0;
-        Choose(near[(int)((((long)at + by) % near.Count + near.Count) % near.Count)].Key, hero);
+        var next = near[(int)((((long)at + by) % near.Count + near.Count) % near.Count)];
+        Choose(next.Key, hero);
+        _dead = next.Dead;
         return true;
     }
 
@@ -121,7 +137,7 @@ public sealed class PadTarget(PadTargetWeights? weights = null)
         _droppedAt = null;
     }
 
-    private void Set(AreaObjectKey? key, bool byHand, (long X, long Y) hero) => (Key, ByHand, _chosenAt) = (key, byHand, hero);
+    private void Set(AreaObjectKey? key, bool byHand, (long X, long Y) hero) => (Key, ByHand, _chosenAt, _coveredFor) = (key, byHand, hero, 0);
 
     private int At(IReadOnlyList<PadNearThing> near)
     {

@@ -13,7 +13,8 @@ internal sealed class PadSamplePage(PadLayer layer, IReadOnlyList<PadElement> el
     public void Do(string action, string? focus) => Done.Add(action + " " + focus);
 
     /// <summary>A list beside a text, over the whole screen.</summary>
-    public static PadSamplePage List()
+    /// <param name="pictures">The things whose pictures stand before the rows; without any the list keeps no room for them.</param>
+    public static PadSamplePage List(params IReadOnlyList<string> pictures)
     {
         (string Name, string Detail)[] rows = [("Boarding axe", "120"), ("Oilskin coat", "60"), ("Red tonic", "3 x 25"), ("Sealed letter", "he will not buy it"), ("Coil rifle", "320"), ("Clear spirits", "11"), ("Bitter root", "2 x 4")];
         string[] tabs = ["Inventory", "Character", "Spells", "Schematics", "Logbook", "Map"];
@@ -22,7 +23,7 @@ internal sealed class PadSamplePage(PadLayer layer, IReadOnlyList<PadElement> el
             new("previous", PadElementKind.Label, new(96, 54, 60, 56), TextSize: 22) { Button = ControllerButtons.LB },
             .. tabs.Select((tab, i) => new PadElement("tab " + i, i == 0 ? PadElementKind.Title : PadElementKind.Label, new(200 + i * 250, 54, 240, 56), tab, i == 0 ? 34 : 24) { Centred = true }),
             new("next", PadElementKind.Label, new(1764, 54, 60, 56), TextSize: 22) { Button = ControllerButtons.RB },
-            .. rows.Select((row, i) => new PadElement("row " + i, PadElementKind.Entry, new(112, 150 + i * 78, 840, 60), row.Name, 24, "rows") { Detail = row.Detail, Grey = i == 3 }),
+            .. rows.Select((row, i) => new PadElement("row " + i, PadElementKind.Entry, new(112, 150 + i * 78, 840, 60), row.Name, 24, "rows") { Detail = row.Detail, Grey = i == 3, Picture = pictures.Count == 0 ? null : pictures.ElementAtOrDefault(i) ?? "" }),
             new("panel", PadElementKind.Panel, new(1000, 142, 824, 560)),
             new("name", PadElementKind.Title, new(1024, 162, 776, 50), "Oilskin coat", 34) { Detail = "Weight 120" },
             new("text", PadElementKind.Reading, new(1024, 236, 776, 340), "Keeps the rain out and the smell in. The left pocket was sewn shut by somebody who knew what was in it, and the lining has been turned twice.\nWorn over the armour it takes nothing from it.", 26),
