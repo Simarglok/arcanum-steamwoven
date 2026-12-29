@@ -94,4 +94,14 @@ public sealed class SchematicAssemblyRulesTests
         Assert.IsNull(UseUnits(0, 1));
         Assert.AreEqual((3, false), UseUnits(3, 0));
     }
+
+    [TestMethod]
+    public void The_count_takes_what_the_search_takes_and_ammunition_by_its_units()
+    {
+        CraftItem[] inventory = [new("a", 120, 0), new("worn", 120, 1004), new("broken", 120, 0, Broken: true), new("other", 120, 0, DescriptionChanged: true), new("kept", 120, 2003), new("b", 121, 0),
+            new("shots", 122, 0, Ammunition: true, Units: 7), new("none", 122, 0, Ammunition: true)];
+        Assert.AreEqual((2, 1, 7, 0), (SchematicAssemblyRules.Count(inventory, 120), SchematicAssemblyRules.Count(inventory, 121), SchematicAssemblyRules.Count(inventory, 122), SchematicAssemblyRules.Count(inventory, 123)));
+        var gate = SchematicAssemblyRules.Gate([100], inventory, new int[8], _ => new(0, 0), new HashSet<string> { "a", "kept" });
+        Assert.AreEqual((false, 2), (gate.Found, gate.Held), "both are taken by the other component, and the crafter has them");
+    }
 }

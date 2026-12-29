@@ -194,6 +194,17 @@ public partial class TerrainViewerApp
         SyncAreaSchematics(force: true);
     }
 
+    /// <summary>Opens the window at a sheet and presses its assemble button.</summary>
+    /// <returns>What the window says to that; null when the sheet is not there any more.</returns>
+    private string? AssembleSheet(AreaSchematicsView sheet)
+    {
+        if (!SchematicsOpen) return null;
+        (_schematicTab, _schematicTabState[(int)sheet.Tab], _schematicMessage) = (sheet.Tab, (sheet.Discipline, sheet.Page), null);
+        Render();
+        if (_schematicsPanel!.View is { } shown && shown.Record == sheet.Record) AssembleSchematic();
+        return _schematicMessage;
+    }
+
     private protected void Render()
     {
         if (BuildSchematics().View is { } view) _schematicsPanel!.Render(view, _schematicMessage);

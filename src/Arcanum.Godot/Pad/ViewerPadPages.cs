@@ -7,7 +7,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPadPages"/> asks of the client.</summary>
-internal interface IViewerPadPagesHost
+internal interface IViewerPadPagesHost : IViewerPadSchematicsHost
 {
     /// <summary>A press on a window's button of the bar: it opens the window by the function its key uses, and closes an open one.</summary>
     void PressButton(AreaBarButton button);
@@ -40,11 +40,13 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
     private ViewerPad _pad = null!;
     private readonly IViewerPadPagesHost _client;
     private readonly PadAmountPage _amount;
+    private readonly ViewerPadSchematics _schematics;
 
     public ViewerPadPages(IViewerPadPagesHost client)
     {
         _client = client;
         (Frame, _amount) = (new(this), new(this));
+        _schematics = new(client, Measure);
     }
 
     internal void PartOf(ViewerPad pad) => _pad = pad;
@@ -52,14 +54,16 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
     public PadPageFrame Frame { get; }
 
     /// <summary>The picture of a thing for the canvas.</summary>
-    public Texture2D? Picture(string item) => _client.ItemPicture(item);
+    public Texture2D? Picture(string item) => PadSchematicsPage.PrototypeOf(item) is { } prototype ? _client.PrototypePicture(prototype) : _client.ItemPicture(item);
 
     public IReadOnlyList<IPadPage> Pages
     {
         get
         {
             var logbook = PadPageFrame.ScreenOf(PadTab.Logbook);
-            return [new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id))];
+            var schematics = PadPageFrame.ScreenOf(PadTab.Schematics);
+            return [new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
+                new PadSchematicsPage(_schematics, Frame, () => _pad.Layers.Held(schematics), id => _pad.Layers.SetFocus(schematics, id))];
         }
     }
 

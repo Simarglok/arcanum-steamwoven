@@ -444,8 +444,11 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
   (`PadListRow.Picture`, the item's own from the bag, HD or original), all in one column and in their own proportions.
 - **The quantity box** (`PadAmountPage`) answers the game's own question (interface mode 13, `QuantityBar`) over any window that asks: left and right by one, up and down by ten, Y all, from 0 to the pile. It opens on 0, as the game's does. A page starts the move, nothing more.
 - **The logbook** (`PadLogbookPage`): the seven parts of `AreaLogbook` and the last ten messages, the newest first. Order, colours and struck lines are those of `AreaLogbook`; beside each colour or line stands the quest's state or a word ("blessing", "curse", "settled", "healed"). The page and the original's book have one open part.
+- **The schematics** (`PadSchematicsPage`, ARC-GPAD-6619): the part "Can be built" and one for each of the eight crafts, each sheet with its picture, learned or found, and its state, which is that of the game's button (`AssemblyButton`): can be built, part missing, skill too low (the skill comes first, as in the game). `AreaSchematics.Book` reads all sheets at once by the
+  function that makes a page of the window. The sheet in focus tells its two parts with how many of them the builder has that would serve (`SchematicAssemblyRules.Count`: not worn, broken or changed, ammunition by its units), what comes out, the skill, who builds, and the game's word on it. A opens the window at that sheet and presses its button (`AssembleSheet`): it builds at once, or the game's
+  refusal is told beside the prompts. The builder is not chosen; when a talk or a script opened the window for an NPC, the page shows the sheets, parts and name of that one. A record of the data that does not read has no row (the window shows an empty sheet).
 - **NOT READY:** the game keeps no lines of a talk that were said before, so the logbook does not hold them and the talk has no button for them.
-- **Check:** the stage `pad` goes through the pages in both rule modes, with HD on and off; `PadPageFrameTests`, `PadListTests`, `PadLogbookPageTests`.
+- **Check:** the stage `pad` goes through the pages in both rule modes, with HD on and off; `PadPageFrameTests`, `PadListTests`, `PadLogbookPageTests`, `PadSchematicsPageTests`; in the stage also that no text of the installed schematics is cut.
 
 #### The HUD (ARC-GPAD-6599)
 

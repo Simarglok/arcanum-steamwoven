@@ -33,6 +33,12 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
     void IViewerPadPagesHost.ChooseLogbookTab(AreaLogbookTab tab) => SelectLogbookTab(tab);
     AreaMessageLog IViewerPadPagesHost.MessageLog => _messageLog;
     Texture2D? IViewerPadPagesHost.ItemPicture(string item) => InventoryItemArt(item);
+    (GameSessionOwner Session, AreaSchematicData? Data, SessionNpcCrafter? Crafter)? IViewerPadSchematicsHost.Schematics => SchematicsOpen && _areaSession is { } session ? (session, _schematicData?.Data, _schematicCrafter) : null;
+    SessionCraftLookup IViewerPadSchematicsHost.CraftItems => SchematicItems;
+    string IViewerPadSchematicsHost.ItemName(int description) => AreaSchematics.Name(description, _hoverNames?.Catalog);
+    string IViewerPadSchematicsHost.NpcName(string npc) => ParticipantName(SessionCombatant.Critter(npc));
+    Texture2D? IViewerPadSchematicsHost.PrototypePicture(int prototype) => SchematicPicture(prototype);
+    string? IViewerPadSchematicsHost.Assemble(AreaSchematicsView sheet) => AssembleSheet(sheet);
 
     void IViewerPadPagesHost.PressButton(AreaBarButton button) => RunBarButton(button, new([], button, false));
     void IViewerPadPagesHost.PressSpells(bool open) => TurnSpellPane(open);

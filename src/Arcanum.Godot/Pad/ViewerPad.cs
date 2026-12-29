@@ -56,7 +56,7 @@ internal sealed class ViewerPad
     private readonly ViewerScene _scene;
     private readonly IViewerPadPort _client;
     private readonly ViewerPadMenu _menu;
-    private readonly ViewerPadPages _pages;
+    internal readonly ViewerPadPages _pages;
     internal readonly ViewerPadWorld _world;
     private readonly PadWorldPage _worldPage;
 
