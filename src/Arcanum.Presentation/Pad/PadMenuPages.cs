@@ -63,23 +63,25 @@ public sealed class PadMenuPage(IPadMenuPort game) : IPadPage
 }
 
 /// <summary>The list of saves, to save or to load. As with the menu the picture and the chosen row are the original's window's.</summary>
-public sealed class PadSavesPage(IPadMenuPort game) : IPadPage
+public sealed class PadSavesPage(IPadMenuPort game, PadSaveName name) : IPadPage
 {
-    public const string Choose = "choose", Delete = "delete";
+    public const string Choose = "choose", Delete = "delete", Name = "name";
 
-    public PadLayer Layer { get; } = new(PadPages.Saves, PadLayer.Row(Choose, "Load", ControllerButtons.A), PadLayer.Row(Delete, "Delete", ControllerButtons.X), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B));
+    public PadLayer Layer { get; } = new(PadPages.Saves, PadLayer.Row(Choose, "Load", ControllerButtons.A), PadLayer.Row(Delete, "Delete", ControllerButtons.X),
+        PadLayer.Row(Name, "Type a name", ControllerButtons.Y), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B));
 
     private AreaSaveList? Open => game.Saves is { Prompt: AreaSavePrompt.None } saves ? saves : null;
 
     public IReadOnlyList<PadElement> Elements() => [];
 
-    public bool Can(string action, string? focus) => Open is { } saves && action switch { Choose => saves.Selected >= 0, Delete => saves.SelectedEntry is not null, _ => true };
+    public bool Can(string action, string? focus) => Open is { } saves && action switch { Choose => saves.Selected >= 0, Delete => saves.SelectedEntry is not null, Name => name.CanBegin, _ => true };
 
     public string Word(PromptEntry row, string? focus) => row.Id == Choose && Open is { Mode: AreaSaveListMode.Save } ? "Save" : row.Text;
 
     public void Do(string action, string? focus)
     {
-        if (Open is { } saves) game.Run(action == Delete ? saves.RequestDelete : saves.Confirm);
+        if (action == Name) name.Begin();
+        else if (Open is { } saves) game.Run(action == Delete ? saves.RequestDelete : saves.Confirm);
     }
 
     public bool Move(PadDirection direction, bool again)

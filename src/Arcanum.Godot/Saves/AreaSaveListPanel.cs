@@ -125,7 +125,7 @@ public partial class AreaSaveListPanel : CanvasLayer
         _detail = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(.1f, .1f, .1f), CustomMinimumSize = new Vector2(220, 0) };
         side.AddChild(_preview); side.AddChild(_detail);
         body.AddChild(_rows); body.AddChild(side);
-        _description = new LineEdit { Name = "Description", PlaceholderText = "description (empty: the slot name)", MaxLength = 80, FocusMode = Control.FocusModeEnum.All };
+        _description = new LineEdit { Name = "Description", PlaceholderText = "description (empty: the slot name)", MaxLength = AreaSaveList.DescriptionLength, FocusMode = Control.FocusModeEnum.All };
         _description.TextChanged += text => { if (!_binding) DescriptionChanged?.Invoke(text); };
         var buttons = new HBoxContainer();
         _buttons = buttons;
@@ -239,6 +239,8 @@ public partial class AreaSaveListPanel : CanvasLayer
         var save = list.Mode == AreaSaveListMode.Save;
         _header.Text = (save ? "Save game" : "Load game") + $" | {list.Entries.Count} save{(list.Entries.Count == 1 ? "" : "s")}";
         _description.Visible = save;
+        // Typed with the pad: the keyboard goes on behind it.
+        if (_description.Text != list.Description) { _binding = true; _description.Text = list.Description; _description.CaretColumn = list.Description.Length; _binding = false; }
         // The field has the keyboard on the new-save row only (an overwrite keeps the listed save's description), so on a listed
         // save Delete and Backspace delete.
         _description.Editable = save && list.Selected == 0;
