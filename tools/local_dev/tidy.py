@@ -257,6 +257,9 @@ ARCHIVE_REL = "local/steamwoven-ui/archive"
 MASTERS_REL = "local/steamwoven-ui/masters"
 KEEP_PREFIXES = ("backup",)
 ITEM_MASTER = re.compile(r"^(?:[a-z]-)?(?:inventory|paper)-\d+(?:-p[0-3])?(?:-[0-9a-f]{8})?\.png$")  # as hd_pack.py items-plan reads them
+# ARC-DEV-6644: the same with a free word before or after (`paper-161-bands.png`). It only tells an item picture from a part of the
+# kit, whose place is the shared masters/; that the picture is kept is proved by its content. No kit part has such a name.
+ITEM_FREE_NAME = re.compile(r"^(?:[a-z]+-)?(?:inventory|paper)-\d+(?:-[0-9A-Za-z]+)*\.png$")
 CANDIDATE_PREFIXES = ("masters", "baked")  # a task's own candidate set (ARC-DEV-5388)
 SHOWN_REFUSALS = 20
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff"}
@@ -374,8 +377,11 @@ class _Archive:
         if accepted:
             if not any(self.holds(row) for row in accepted):
                 return False, "is accepted (final) by the task, and no file of its archive holds it as final (missing, changed or never added)"
-            if any(row.get("kind") == "master" and ITEM_MASTER.match(Path(row["file"]).name) and self.holds(row) for row in accepted):
+            items = [name for row in accepted if row.get("kind") == "master" and ITEM_FREE_NAME.match(name := Path(row["file"]).name) and self.holds(row)]
+            if any(ITEM_MASTER.match(name) for name in items):
                 return True, "the task's archive holds it as an accepted item picture; the HD pack takes it from there"
+            if items:
+                return True, f"the task's archive holds it as an accepted item picture under the free name {items[0]}; hd_pack.py items-plan does not read that name"
             answers = [self._replacement(row) for row in accepted if self.holds(row)]
             return next((a for a in answers if a[0]), next((a for a in answers if "noted" in a[1]), answers[0]))
         if any(row.get("status") == "rejected" and self.holds(row) for row in own):
