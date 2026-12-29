@@ -5,6 +5,6 @@ those coins over the bet box.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
-| 1 | Steamwoven rules: hold the merchant's coins over the bet box. | The merchant says that they are not for sale; the box shows its refusing picture. Released, the coins go back. | open |
+| 1 | Steamwoven rules: hold the merchant's coins over the bet box. | The merchant says that it keeps them or does not sell them (it has several such lines); the box shows its refusing picture. Released, the coins go back. | open |
 | 2 | Original rules: hold the same coins over the box. | The box accepts them; the merchant names a loss of 0 coins. | open |
 | 3 | Original rules: release them, choose a part and accept. | The quantity window opens. A win gives you the chosen coins, a loss costs nothing. | open |
