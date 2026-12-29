@@ -162,10 +162,10 @@ public partial class ViewerToolsApp
         await save("reading-book");
         await press(JoyButton.X); await frames(2);
         await save("reading-picture");
-        await press(JoyButton.B); await press(JoyButton.Back);
+        await press(JoyButton.B); require(PadWorldShown(), $"after the picture comes the world: {StackText()}");
         await Read(WrittenSubtype.Telegram, 400, "Telegram"); await press(JoyButton.LeftStick);
         await save("reading-telegram");
-        await press(JoyButton.B); await press(JoyButton.Back);
+        await press(JoyButton.B); require(PadWorldShown(), $"after the picture comes the world: {StackText()}");
         await press(JoyButton.LeftStick);
     }
 }
