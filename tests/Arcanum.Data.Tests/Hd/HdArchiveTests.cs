@@ -180,6 +180,16 @@ public sealed class HdArchiveTests
         Refused(HdArchiveStatus.Refused, Archive(new(files, StringComparer.Ordinal) { [Packs + "Interface"] = some }), "a file and a folder of one name");
         Refused(HdArchiveStatus.Refused, Archive(files, list: l => l[0]!["bytes"] = 0L, head: h => h["files"]!["bytes"] = 5), "other sums");
 
+        // The directory at the end claims, or holds, far more than the description says.
+        void Patched(string why, Action<byte[]> patch) { var data = (byte[])whole.Clone(); patch(data); Refused(HdArchiveStatus.Refused, Raw(data), why); }
+        Patched("a count of 60,000", data => BitConverter.TryWriteBytes(data.AsSpan(data.Length - 12), (ushort)60_000));
+        var many = Archive(files, entries: e => { for (var i = 0; i < 5000; i++) e.Add(new($"x{i}", [])); });
+        Refused(HdArchiveStatus.Refused, many, "thousands of foreign entries");
+        var hidden = File.ReadAllBytes(many);
+        BitConverter.TryWriteBytes(hidden.AsSpan(hidden.Length - 12), (ushort)(files.Count + 2));
+        Refused(HdArchiveStatus.Refused, Raw(hidden), "and with a count that hides them");
+        Refused(HdArchiveStatus.Damaged, Raw([.. whole, 1, 2, 3]), "more bytes after the end");
+
         var gone = new SortedDictionary<string, byte[]>(files, StringComparer.Ordinal);
         gone.Remove(picture);
         Refused(HdArchiveStatus.DoesNotFit, Archive(gone), "a picture of the manifest is not in the list");
@@ -207,6 +217,26 @@ public sealed class HdArchiveTests
             if (after == 0) cancel.Cancel();
             Assert.AreEqual(HdArchiveStatus.Cancelled, Installer().Install(archive, (_, _) => { if (++files == after) cancel.Cancel(); }, cancel: cancel.Token).Status);
             AssertInstalled(old, "after " + after);
+        }
+    }
+
+    /// <summary>A cloud file whose provider stops giving data after some bytes.</summary>
+    private sealed class Withheld(byte[] data, int given) : MemoryStream(data)
+    {
+        // The span overload of a derived stream comes here too.
+        public override int Read(byte[] buffer, int offset, int count) => Position >= given ? throw new IOException("the cloud file provider is not running") : base.Read(buffer, offset, (int)Math.Min(count, given - Position));
+    }
+
+    [TestMethod]
+    public void A_file_that_opens_but_does_not_read_is_told_apart_from_a_folder_that_does_not_write()
+    {
+        var old = Files("old");
+        Install(Archive(old));
+        var whole = File.ReadAllBytes(Archive(Files("new")));
+        foreach (var given in new[] { 0, 100, whole.Length / 2 })
+        {
+            Assert.AreEqual(HdArchiveStatus.Unreadable, Install("x", new(_user, _ => null, _ => null) { Open = _ => new Withheld(whole, given) }).Status, $"{given}");
+            AssertInstalled(old);
         }
     }
 

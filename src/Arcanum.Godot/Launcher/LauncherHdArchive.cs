@@ -17,14 +17,14 @@ internal sealed class LauncherHdArchive
     private readonly HdArchiveInstaller _installer;
     private readonly LauncherHdArchiveScreen _screen = new(OperatingSystem.IsWindows());
     private readonly Action _release;
-    private readonly Func<IReadOnlyList<string>> _installed;
+    private readonly Func<HdArchiveDescription, IReadOnlyList<string>> _installed;
     private CancellationTokenSource? _work;
     private long _done, _all;
     private volatile bool _exchanging;
 
     /// <param name="release">Lets go of every picture and font of the HD the launcher holds.</param>
     /// <param name="installed">Turns HD on with the pack source Auto and tells what the player should know about what the game reads now.</param>
-    public LauncherHdArchive(LauncherPanel panel, HdArchiveInstaller installer, HdArchiveRepair repair, Action release, Func<IReadOnlyList<string>> installed)
+    public LauncherHdArchive(LauncherPanel panel, HdArchiveInstaller installer, HdArchiveRepair repair, Action release, Func<HdArchiveDescription, IReadOnlyList<string>> installed)
     {
         (_panel, _installer, _release, _installed) = (panel, installer, release, installed);
         panel.HdArchivePressed += Press;
@@ -96,7 +96,17 @@ internal sealed class LauncherHdArchive
         GD.Print($"ARC-DEV-6658 HD install status={end?.Status.ToString() ?? "OnlineOnly"} created={end?.Archive?.Created.ToString("O") ?? "none"} files={end?.Archive?.Files ?? 0} bytes={end?.Archive?.Bytes ?? 0} ms={clock.ElapsedMilliseconds} detail={end?.Detail ?? "none"}");
         if (!GodotObject.IsInstanceValid(_panel)) return;
         if (end is null) _screen.OnlineOnly();
-        else _screen.Ended(end, end.Status == HdArchiveStatus.Installed ? _installed() : null);
+        else
+        {
+            IReadOnlyList<string> notes = [];
+            try { if (end is { Status: HdArchiveStatus.Installed, Archive: { } archived }) notes = _installed(archived); }
+            catch (Exception error)
+            {
+                GD.PrintErr($"ARC-DEV-6658 after the install FAILED: {error.GetType().Name}: {error.Message}");
+                notes = ["The game's HD settings could not be changed: start the game again and look at the HD rows."];
+            }
+            _screen.Ended(end, notes);
+        }
         Show();
     }
 }
@@ -106,6 +116,7 @@ internal sealed class LauncherHdArchive
 internal static class InstalledHd
 {
     private static HdArchiveRepair _repair;
+    private static long _askAgain;
     private static HdArchiveInstaller? _installer;
 
     public static HdArchiveInstaller Installer => _installer ??= InstallerFor(OS.GetUserDataDir());
@@ -123,8 +134,12 @@ internal static class InstalledHd
     {
         get
         {
+            // Several readers ask in a row at a start, and each try waits for the folder's user.
+            if (_repair == HdArchiveRepair.NotYet && System.Environment.TickCount64 < _askAgain) return false;
             var repair = Installer.Repair();
+            if (repair == HdArchiveRepair.NotYet) _askAgain = System.Environment.TickCount64 + 5000;
             if (repair != HdArchiveRepair.Nothing) GD.Print($"ARC-DEV-6658 half-done HD exchange: {_repair = repair}");
+            else if (_repair == HdArchiveRepair.NotYet) _repair = HdArchiveRepair.Nothing; // the other copy of the game has finished
             return repair != HdArchiveRepair.NotYet;
         }
     }

@@ -149,6 +149,34 @@ public static class HdArchive
     // The pack's portable names, with capitals (INDEX.md). ASCII first: lowering maps some other letters to ASCII ones.
     private static bool IsPortable(string relative) => Ascii.IsValid(relative) && HdPackPath.IsValid(relative.ToLowerInvariant());
 
+    /// <summary>Compares the zip's own directory with the count of the description before it is read as a whole: a made-up one with millions of entries would fill the memory.</summary>
+    internal static void CheckDirectory(Stream file, int entries)
+    {
+        const int end = 22, locator = 20, end64 = 56, entryBytes = 1024; // an entry's header with a name of 200 characters is far smaller
+        byte[] At(long position, int size)
+        {
+            var bytes = new byte[size];
+            if (position < 0 || position > file.Length - size) throw new InvalidDataException("no directory at the end");
+            file.Position = position;
+            return file.ReadAtLeast(bytes, size, throwOnEndOfStream: false) == size ? bytes : throw new InvalidDataException("no directory at the end");
+        }
+        var last = file.Length - end;
+        var record = At(last, end);
+        // The command writes no comment, so the record is the file's last bytes.
+        if (!record.AsSpan(0, 4).SequenceEqual("PK\u0005\u0006"u8)) throw new InvalidDataException("no directory at the end");
+        ulong count = BinaryPrimitives.ReadUInt16LittleEndian(record.AsSpan(10)), start = BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(16));
+        if (count == ushort.MaxValue || start == uint.MaxValue || BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(12)) == uint.MaxValue)
+        {
+            var where = At(last - locator, locator);
+            if (!where.AsSpan(0, 4).SequenceEqual("PK\u0006\u0007"u8)) throw new InvalidDataException("no Zip64 directory");
+            var large = At((long)Math.Min(BinaryPrimitives.ReadUInt64LittleEndian(where.AsSpan(8)), long.MaxValue), end64);
+            if (!large.AsSpan(0, 4).SequenceEqual("PK\u0006\u0006"u8)) throw new InvalidDataException("no Zip64 directory");
+            (count, start) = (BinaryPrimitives.ReadUInt64LittleEndian(large.AsSpan(32)), BinaryPrimitives.ReadUInt64LittleEndian(large.AsSpan(48)));
+        }
+        // Whatever the count says, no more entries can be read than lie between the directory's start and the end of the file.
+        if (count > (ulong)entries + 1 || start > (ulong)last || (ulong)last - start > (ulong)entries * entryBytes + 4096) throw new HdFormatException(HdFormatError.TooManyEntries, "more entries than the description says");
+    }
+
     /// <summary>The upper half of an entry's attributes is its Unix mode; a link could lead a later entry out of the folder.</summary>
     public static bool IsLink(ZipArchiveEntry entry)
     {

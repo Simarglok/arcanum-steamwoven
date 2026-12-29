@@ -622,7 +622,7 @@ characters, no Windows device name), but capitals are allowed (`INDEX.md`); no t
 
 1. The description must be that of schema 1 (`OtherVersion` otherwise) with the four steps and a pack id that is a folder name; the list must have its size and SHA-256, its count and its
    sum of bytes. Every name must lie below `hd-packs/<id>/` or one of the four sets and be portable (above); two names that are one on Windows, or a name that is a file and a folder, refuse the archive.
-2. Before the first file is written every entry of the zip is compared with the list: a foreign, repeated or renamed entry or a link is `Refused`, a missing one or another size is `Damaged`.
+2. The zip's directory may not be larger than the description's count allows. Before the first file is written every entry of the zip is compared with the list: a foreign, repeated or renamed entry or a link is `Refused`, a missing one or another size is `Damaged`.
 3. There must be room for all files (each with a cluster of 4 KB) and 256 MB more. The files go into `.hd-install/new/` in the user folder, each hashed once while it is written.
 4. The unpacked pack must open, and its manifest and its font list must name exactly the files of the list; the four sets must read whole (`SteamwovenKitCheck`). Whole but not readable by this build is `DoesNotFit`.
 5. Only now the installed HD is touched: a mark `.hd-install/exchange` is written to the disk, the old pack, the old kit and the old note `hd-installed.json` are renamed into `.hd-install/old/`,
@@ -637,7 +637,7 @@ kit, so it never draws a mix. `.hd-install.lock` keeps two installs, and a start
 An installed pack beside a folder `hd-pack-backups` is maintained by [`tools/hd_pack`](../workflow/hd-pack.md) entry by entry, and a whole new folder would drop that work: the
 installer refuses it (`KeptByTools`). So the button does nothing to the pack on the owner's Mac.
 
-Limits: a folder that is a link is refused, not followed. The files are not forced to the disk one by one, so a power cut within seconds after an install may leave damaged files; the pack's own
+Limits: a second copy of the game that is already being played keeps the manifests it has read and may meet new files; close it before an install. A folder that is a link is refused, not followed. The files are not forced to the disk one by one, so a power cut within seconds after an install may leave damaged files; the pack's own
 checks then draw the original for them, and a new install repairs them.
 
 ## Device budget file

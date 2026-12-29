@@ -193,10 +193,20 @@ public sealed record HdPackSourceChoice(HdDiscoveredPack? Chosen, string Source,
         ? $"{Source}, {pack.Id}" + (Skipped.Count == 0 ? "" : $" (fallback: {string.Join(" | ", Skipped)})")
         : $"no pack ({(Skipped.Count == 0 ? "nothing found" : string.Join(" | ", Skipped))})";
 
+    /// <summary>Whether a <see cref="Notice"/> names exactly this pack from this source.</summary>
+    public static bool Names(string notice, string source, string packId)
+    {
+        ArgumentNullException.ThrowIfNull(notice);
+        var named = $"{NoticeStart}{source}, {packId}";
+        return notice.StartsWith(named, StringComparison.Ordinal) && (notice.Length == named.Length || notice[named.Length] is ';' or ' ');
+    }
+
+    private const string NoticeStart = "HD pack after a restart: ";
+
     /// <summary>What the launcher screen says after a change: null when the source has nothing to explain.</summary>
     public string Notice() => Chosen?.Result.Pack is { } pack
-        ? $"HD pack after a restart: {Source}, {pack.Id}" + (Skipped.Count == 0 ? "" : "; " + string.Join("; ", Skipped))
-        : "HD pack after a restart: none; " + (Skipped.Count == 0 ? "no pack found" : string.Join("; ", Skipped));
+        ? $"{NoticeStart}{Source}, {pack.Id}" + (Skipped.Count == 0 ? "" : "; " + string.Join("; ", Skipped))
+        : NoticeStart + "none; " + (Skipped.Count == 0 ? "no pack found" : string.Join("; ", Skipped));
 }
 
 /// <summary>ARC-DEV-350: chooses the active HD pack from the player's setting. The chain is tried in order and the first pack that opens, is

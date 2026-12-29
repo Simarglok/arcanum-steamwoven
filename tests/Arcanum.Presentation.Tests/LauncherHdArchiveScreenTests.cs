@@ -80,6 +80,14 @@ public sealed class LauncherHdArchiveScreenTests
         StringAssert.Contains(Found(null, null, HdArchiveRepair.NotYet).Message, "without HD");
     }
 
+    [TestMethod]
+    public void The_note_on_the_pack_names_the_installed_one_only()
+    {
+        bool Names(string notice) => HdPackSourceChoice.Names(notice, HdPackSourceResolver.GameLabel, "redraw");
+        Assert.IsTrue(Names("HD pack after a restart: game folder, redraw") && Names("HD pack after a restart: game folder, redraw; iCloud copy: no pack found"));
+        Assert.IsFalse(Names("HD pack after a restart: game folder, redraw-old") || Names("HD pack after a restart: iCloud copy, redraw") || Names("HD pack after a restart: none; no pack found"));
+    }
+
     /// <summary>The archive of <c>./arcanum hd-archive --out</c> into an empty folder. ARC_HD_ARCHIVE: the archive; ARC_HD_ARCHIVE_SOURCE_PACK and _KIT: what it was made of;
     /// ARC_HD_ARCHIVE_USER: a new folder on the disk to measure, removed at the end.</summary>
     [TestMethod, TestCategory("RealData")]

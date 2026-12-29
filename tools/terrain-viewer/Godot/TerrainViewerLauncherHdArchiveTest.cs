@@ -71,7 +71,7 @@ public partial class ViewerToolsApp
 
         panel.HdForSelfTest(false);
         panel.HdPackForSelfTest(HdPackSourceMode.GameFolder);
-        require(_launcherHd!.ArchiveInstalled().Count == 0 && _gameSettings is { HdInterface: true, HdPackSource: HdPackSourceMode.Auto }
+        require(_launcherHd!.ArchiveInstalled(Archive(29)).Count == 0 && _gameSettings is { HdInterface: true, HdPackSource: HdPackSourceMode.Auto }
             && System.IO.File.ReadAllText(settingsPath).Contains("hd=1", StringComparison.Ordinal), "after an install HD is On with the pack source Auto, and saved");
         panel.HdPackForSelfTest(HdPackSourceMode.GameFolder);
         panel.HdArchive = null;

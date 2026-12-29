@@ -67,7 +67,7 @@ public sealed class LauncherHdSettings
     }
 
     /// <summary>The installed HD is in force from this start on: HD On, the pack source Auto. Tells where the game reads another copy than the installed one.</summary>
-    internal IReadOnlyList<string> ArchiveInstalled()
+    internal IReadOnlyList<string> ArchiveInstalled(HdArchiveDescription archive)
     {
         SteamwovenKitStore.Rescan();
         _port.ChooseHd(true);
@@ -76,9 +76,11 @@ public sealed class LauncherHdSettings
         Saved();
         if (_port.Automated) return [];
         var notes = new List<string>();
-        // The text of the choice, not the choice again: it looks at every file of the pack.
-        if (!_packNote.Contains(HdPackSourceResolver.GameLabel + ",", StringComparison.Ordinal) || _packNote.Contains(HdPackSourceResolver.DefaultLabel + ",", StringComparison.Ordinal))
-            notes.Add("With HD pack Auto the game reads another copy first (see below); choose Game to use the installed one.");
+        // The text of the choice, not the choice again: that looks at every file of the pack.
+        if (!HdPackSourceChoice.Names(_packNote, HdPackSourceResolver.GameLabel, archive.PackId))
+            notes.Add(_packNote.Contains($": {HdPackSourceResolver.GameLabel}, ", StringComparison.Ordinal)
+                ? "Another HD pack lies in the game's own folder and is read before it (see below): move that one away."
+                : "With HD pack Auto the game reads another copy first (see below); choose Game to use the installed one.");
         if (SteamwovenKitStore.Root is not { } kit || !Under(kit, InstalledHd.KitFolder)) notes.Add("The parts of the windows come from another folder in this run.");
         return notes;
     }

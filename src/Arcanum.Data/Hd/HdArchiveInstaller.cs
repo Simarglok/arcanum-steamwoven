@@ -52,6 +52,7 @@ public sealed class HdArchiveInstaller(string userFolder, Func<string, long?> fr
     private const string MarkName = "exchange";
     private const long SpareBytes = 256L * 1024 * 1024;
     private const int ClusterBytes = 4096;
+    private static readonly TimeSpan RepairWait = TimeSpan.FromSeconds(1); // on the main thread of a start
 
     private sealed record Place(string Target, string Fresh, string Old);
 
@@ -70,6 +71,9 @@ public sealed class HdArchiveInstaller(string userFolder, Func<string, long?> fr
     /// <summary>Whether an exchange is half done: the pack and the kit must not be read until <see cref="Repair"/> has put them back.</summary>
     public bool HalfDone => File.Exists(Mark);
 
+    /// <summary>Tests: another way to the archive's bytes.</summary>
+    internal Func<string, Stream> Open { get; init; } = path => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+
     private Place[] Places(string packId) =>
     [
         new(Path.Combine(_user, HdArchive.PacksFolder, packId), Path.Combine(Fresh, HdArchive.PacksFolder, packId), Path.Combine(Work, "old", "pack")),
@@ -87,19 +91,19 @@ public sealed class HdArchiveInstaller(string userFolder, Func<string, long?> fr
         try
         {
             if (Directory.Exists(Path.Combine(_user, ToolBackups))) return new(HdArchiveStatus.KeptByTools);
-            FileStream file;
+            Stream file;
             // Held open for reading only until the end: no other program can write into it between the check and the unpacking.
-            try { file = new FileStream(archive, FileMode.Open, FileAccess.Read, FileShare.Read); }
+            try { file = Open(archive); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return new(HdArchiveStatus.Unreadable, null, error.GetType().Name); }
             using (file)
             {
-                (var head, description) = HdArchive.ReadDescription(file, Limits);
+                (var head, description) = HdArchive.ReadDescription(new Reading(file), Limits);
                 if (description is null) return new(head switch { HdArchiveHead.Empty => HdArchiveStatus.Empty, HdArchiveHead.OtherVersion => HdArchiveStatus.OtherVersion, _ => HdArchiveStatus.NotAnArchive });
                 Directory.CreateDirectory(_user);
                 if (TakeLock() is not { } own) return new(HdArchiveStatus.Busy, description);
                 using (own)
                 {
-                    if (HalfDone && !PutBack()) return new(HdArchiveStatus.HalfDone, description);
+                    if (HalfDone && !PutBack(MoveWait)) return new(HdArchiveStatus.HalfDone, description);
                     try { return Install(file, description, progress, exchanging, cancel); }
                     finally { if (!HalfDone) Delete(Work); }
                 }
@@ -114,7 +118,7 @@ public sealed class HdArchiveInstaller(string userFolder, Func<string, long?> fr
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return new(HdArchiveStatus.CannotWrite, description, error.GetType().Name); }
     }
 
-    private HdArchiveResult Install(FileStream file, HdArchiveDescription description, Action<long, long>? progress, Action? exchanging, CancellationToken cancel)
+    private HdArchiveResult Install(Stream file, HdArchiveDescription description, Action<long, long>? progress, Action? exchanging, CancellationToken cancel)
     {
         Delete(Work); // what an interrupted install left
         if (Directory.Exists(Work)) return new(HdArchiveStatus.CannotWrite, description, "the work folder cannot be cleared");
@@ -138,10 +142,12 @@ public sealed class HdArchiveInstaller(string userFolder, Func<string, long?> fr
     private static bool IsFull(IOException error) => (error.HResult & 0xFFFF) is 112 or 39 && OperatingSystem.IsWindows() || !OperatingSystem.IsWindows() && error.HResult == 28;
 
     /// <summary>Writes every file of the list under <see cref="Fresh"/>, and none that the list does not name.</summary>
-    private Dictionary<string, HdArchive.Entry> Unpack(FileStream file, HdArchiveDescription description, Action<long, long>? progress, CancellationToken cancel)
+    private Dictionary<string, HdArchive.Entry> Unpack(Stream file, HdArchiveDescription description, Action<long, long>? progress, CancellationToken cancel)
     {
-        file.Position = 0;
-        using var zip = new ZipArchive(new Reading(file), ZipArchiveMode.Read, leaveOpen: true);
+        var reading = new Reading(file);
+        HdArchive.CheckDirectory(reading, description.Files + 2);
+        reading.Position = 0;
+        using var zip = new ZipArchive(reading, ZipArchiveMode.Read, leaveOpen: true);
         var entries = zip.Entries;
         if (entries.Count < 2 || entries[0].FullName != HdArchive.HeadFile || entries[1].FullName != HdArchive.ListFile || entries[1].Length != description.ListBytes)
             throw new InvalidDataException("no list of files");
@@ -210,10 +216,10 @@ public sealed class HdArchiveInstaller(string userFolder, Func<string, long?> fr
             foreach (var place in places)
             {
                 Step?.Invoke(step++);
-                if (Path.Exists(place.Target)) Move(place.Target, place.Old);
+                if (Path.Exists(place.Target)) Move(place.Target, place.Old, MoveWait);
                 Step?.Invoke(step++);
                 Directory.CreateDirectory(Path.GetDirectoryName(place.Target)!);
-                Move(place.Fresh, place.Target);
+                Move(place.Fresh, place.Target, MoveWait);
             }
             Step?.Invoke(step);
             File.Delete(Mark);
@@ -221,12 +227,12 @@ public sealed class HdArchiveInstaller(string userFolder, Func<string, long?> fr
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            return new(PutBack() ? HdArchiveStatus.InUse : HdArchiveStatus.HalfDone, description, error.GetType().Name);
+            return new(PutBack(MoveWait) ? HdArchiveStatus.InUse : HdArchiveStatus.HalfDone, description, error.GetType().Name);
         }
     }
 
     /// <summary>Undoes a half-done exchange from any point of it: what is new and in place goes back to the work folder, what is old comes back. True when the old state is whole again.</summary>
-    private bool PutBack()
+    private bool PutBack(TimeSpan wait)
     {
         try
         {
@@ -236,8 +242,8 @@ public sealed class HdArchiveInstaller(string userFolder, Func<string, long?> fr
                 if (!HdPackPath.IsValid(id) || id.Contains('/')) return false;
                 foreach (var place in Places(id).Reverse())
                 {
-                    if (!Path.Exists(place.Fresh) && Path.Exists(place.Target)) Move(place.Target, place.Fresh);
-                    if (Path.Exists(place.Old) && !Path.Exists(place.Target)) Move(place.Old, place.Target);
+                    if (!Path.Exists(place.Fresh) && Path.Exists(place.Target)) Move(place.Target, place.Fresh, wait);
+                    if (Path.Exists(place.Old) && !Path.Exists(place.Target)) Move(place.Old, place.Target, wait);
                     if (Path.Exists(place.Old)) return false; // something else took the place meanwhile
                 }
             }
@@ -247,9 +253,9 @@ public sealed class HdArchiveInstaller(string userFolder, Func<string, long?> fr
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    private void Move(string from, string to)
+    private static void Move(string from, string to, TimeSpan wait)
     {
-        var limit = DateTime.UtcNow + MoveWait;
+        var limit = DateTime.UtcNow + wait;
         while (true)
         {
             try
@@ -269,7 +275,7 @@ public sealed class HdArchiveInstaller(string userFolder, Func<string, long?> fr
         {
             using var own = TakeLock();
             if (own is null) return HdArchiveRepair.NotYet; // the exchange is under way in another copy of the game
-            return !HalfDone ? HdArchiveRepair.Nothing : PutBack() ? HdArchiveRepair.Restored : HdArchiveRepair.NotYet;
+            return !HalfDone ? HdArchiveRepair.Nothing : PutBack(MoveWait < RepairWait ? MoveWait : RepairWait) ? HdArchiveRepair.Restored : HdArchiveRepair.NotYet;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return HdArchiveRepair.NotYet; }
     }
@@ -320,7 +326,7 @@ public sealed class HdArchiveInstaller(string userFolder, Func<string, long?> fr
     private sealed class ReadFailedException(string message) : Exception(message);
 
     /// <summary>The archive's own stream: a read that fails is told apart from a write that does.</summary>
-    private sealed class Reading(FileStream file) : Stream
+    private sealed class Reading(Stream file) : Stream
     {
         public override bool CanRead => true;
         public override bool CanSeek => true;
