@@ -17,7 +17,7 @@ internal readonly record struct CompositionNow(Window Window, bool Plain, bool W
 /// Which part of the window the game is drawn in. Two looks stand in the centred 4:3 composition with black around it, by the window's content scale (viewport mode, aspect keep), which also maps the pointer:
 /// the Original look on a virtual screen of 800 n × 600 n pixels that the engine reduces to the window (<see cref="OriginalComposition"/>), and HD with the screen "Original 4:3" at the composition's own
 /// pixels (<see cref="HdScreenComposition"/>). HD at full width and the launcher keep the window as it is.
-/// With the pad in hand there is no 4:3: HD stands at full width whatever its screen setting says, and the Original look keeps its scale and its place and runs on to the window's edges. (ARC-UI-2936, ARC-UI-6535, ARC-GPAD-6646)
+/// With the pad in hand there is no 4:3: HD stands at full width whatever its screen setting says, and the Original look keeps its scale and the hero's place and runs on to the window's edges. (ARC-UI-2936, ARC-UI-6535, ARC-GPAD-6646)
 /// </summary>
 internal sealed class ViewerComposition
 {
@@ -29,6 +29,7 @@ internal sealed class ViewerComposition
 
     private Vector2I _size;
     private bool _whole;
+    private double? _zoomBefore; // the zoom setting the 4:3 picture had when the wide one took its place
 
     /// <summary>The Original look's whole factor, 0 while it does not stand.</summary>
     internal int Factor { get; private set; }
@@ -103,12 +104,25 @@ internal sealed class ViewerComposition
             RenderingServer.SetDefaultClearColor(stands ? Colors.Black : (Color)ProjectSettings.GetSetting("rendering/environment/defaults/default_clear_color", new Color(0.3f, 0.3f, 0.3f)));
             // The two pictures have one middle and one scale, so a place in the one is the same place in the other but for the border.
             Vector2? moved = now.Whole != _whole && factor == Factor ? (Vector2)(Shown(screen, size) - Shown(_size, size)) / 2 : null;
+            var (left, wideSize) = (Wide && !wide, _size);
+            if (wide && !Wide) _zoomBefore = now.Camera?.State.Zoom;
             (Factor, Hd, Wide, _size) = (factor, hd, wide, screen);
+            if (left) ZoomBack(now, wideSize);
             now.Changed(moved);
             GD.Print($"ARC-UI-2936 original composition factor={factor} window={size.X}x{size.Y}" + (hd is null ? "" : $" hd={hd.Width}x{hd.Height}") + (wide ? $" whole={screen.X}x{screen.Y}" : ""));
         }
         _whole = now.Whole;
         Aim(now);
+    }
+
+    // A wide picture may not be zoomed out as far as the 4:3 one at the edge of what is loaded: a zoom that only this limit raised goes back.
+    private void ZoomBack(in CompositionNow now, Vector2I wide)
+    {
+        if (_zoomBefore is { } before && now is { Camera: { } camera, Actor: { } actor } && before < camera.State.Zoom && Math.Abs(camera.State.Zoom - camera.ZoomFloor(wide) / camera.ZoomScale) < 1e-9)
+            camera.SetWorldZoom(before, actor, Shown(_size, now.Viewport));
+        _zoomBefore = null;
+
+        static Vector2 Shown(Vector2I size, Vector2 viewport) => size == Vector2I.Zero ? viewport : size;
     }
 
     private static Vector2I Shown(Vector2I screen, Vector2I window) => screen == Vector2I.Zero ? window : screen;

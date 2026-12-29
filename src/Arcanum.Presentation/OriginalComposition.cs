@@ -5,7 +5,7 @@ namespace Arcanum.Presentation;
 /// <summary>
 /// ARC-UI-2936 (epic #2446, owner decision 2026-11-19): the Original look (HD interface option off, Legacy art) is one centred 4:3 composition of the original's 800 × 600 screen, scaled to the window with
 /// <c>s = min(W / 800, H / 600)</c> device pixels per original pixel, the same rule as the Steamwoven column. It differs from the Steamwoven look in three ways: the sides (and above and below a window narrower than
-/// 4:3) are black, never the world, so the play view shows exactly the original's 800 × 400 area; the Legacy art is scaled sharply: the screen is drawn at the next whole factor <c>n = ceil(s)</c> (a virtual screen of
+/// 4:3) are black, never the world (but with the pad in hand, <see cref="WholeWindow"/>), so the play view shows exactly the original's 800 × 400 area; the Legacy art is scaled sharply: the screen is drawn at the next whole factor <c>n = ceil(s)</c> (a virtual screen of
 /// 800 n × 600 n pixels, so every pixel of the art is a whole n × n block) and that picture is then smoothly reduced to <c>s</c>; at a whole <c>s</c> it is exactly the nearest-pixel picture. The viewer asks Godot for the virtual
 /// screen (the window's content scale, viewport mode, aspect keep), so every interface part keeps its whole-factor placement at <c>n</c>. Godot-free: the plan, the black rectangles, the pointer mapping and the original's
 /// fixed 800 × 400 out-of-sight window are checked as plain numbers.

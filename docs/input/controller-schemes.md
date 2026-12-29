@@ -374,7 +374,7 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **When.** `PadWindow` follows "A Direct is chosen and a pad is in hand", but only after the device stayed for `PadWindow.Settles` (0.75 s, the one delay, after the tracker's 0.25 s). Two devices touched in turn change nothing. No setting is written.
 - **HD On.** The game stands as with the screen "Full width", whatever the launcher's Screen line says.
 - **HD Off.** The Original look keeps its scale and its place; its virtual screen runs on to the window's edges (`OriginalComposition.WholeWindow`: 2134 × 1200 for 1920 × 1080, 1920 × 1200 for 1280 × 800). So the hero, the strips and an open window
-  stay where they are on the screen and only the border is new. The art stays the original's.
+  stay where they are on the screen and only the border is new; in a window narrower than 4:3 the strips move to its upper and lower edge. A zoom that only the wider view's limit raised goes back with the picture. The art stays the original's.
 - **With the mouse or a key** the picture of the settings is back. An open window, an item in the hand and the pointer's place on the screen are kept both ways.
 - **What depends on the wider view:** the out-of-sight tests of the monster generators, of the restock and of its merchant search take the shown view, as in a wide HD window; the Original look's fixed 800 × 400 holds only in its 4:3 picture. So nothing
   appears before the player's eyes at the sides. What the hero notices, who acts and which sectors live do not read the view.

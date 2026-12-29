@@ -28,8 +28,9 @@ public partial class ViewerToolsApp
         var (mode, aspect, content, factor) = (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize, window.ContentScaleFactor);
         try
         {
-            foreach (var size in new[] { new Vector2I(1920, 1080), new Vector2I(1280, 800) })
-                foreach (var hd in new[] { false, true })
+            // At the third size a wide view of the Original look may not be zoomed out as far as the 4:3 one.
+            foreach (var (size, looks) in new[] { (new Vector2I(1920, 1080), new[] { false, true }), (new Vector2I(1280, 800), [false, true]), (new Vector2I(2560, 1440), [false]) })
+                foreach (var hd in looks)
                 {
                     var tag = $"[{size.X}x{size.Y} HD {(hd ? "on" : "off")}]";
                     void Require(bool value, string why) => hands.Require(value, tag + " " + why);
@@ -70,6 +71,17 @@ public partial class ViewerToolsApp
                     Require(_gameCursorItem?.Item == SessionHeroGrid.GoldEntity, "the coins are still on the cursor");
                     PutBackGameCursorItem("pad smoke");
                     WorldPointerForSelfTest(null);
+                    if (size.X == 2560)
+                    {
+                        var zoom = _camera.State.Zoom;
+                        _camera.SetWorldZoom(CameraPolicy.MinimumZoom, WorldAnchor, WorldViewport);
+                        var far = _camera.State.Zoom;
+                        await ToPad();
+                        Require(_camera.State.Zoom > far, $"the wide view is limited: {far} -> {_camera.State.Zoom}");
+                        await hands.Keyboard(); await Laid(before.View);
+                        Require(_camera.State.Zoom == far, $"the zoom is back: {far} -> {_camera.State.Zoom}");
+                        _camera.SetWorldZoom(zoom, WorldAnchor, WorldViewport);
+                    }
 
                     OpenInventory(); await hands.Frames(2);
                     var held = new AreaInventoryHeld(_inventoryPanel!._area._view!.Grid[0].Entity, null, 0);
