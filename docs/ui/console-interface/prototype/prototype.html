@@ -3277,7 +3277,7 @@ const facts = (x, y, w, rows, h = 48) => each(rows, ([a, b], i) => bx(x, y + i *
 // ---- inventory: the list or the body at the left, the shaped bag beside it; the focus walks both ----
 const CELL = 62,
   GRID = [600, 198];
-// The way from thing to thing in the grid. A step goes to the nearest thing that lies wholly on the pressed side: what lies straight ahead comes first.
+// The way from thing to thing in the grid. A step goes to the nearest thing that lies wholly on the pressed side: what lies aside counts as three cells further for each cell aside.
 // things: { id, i, j, w, h }. Returns { id: { l, r, u, d } }, the id each step leads to, or undefined where nothing lies on that side.
 function gridWalk(things) {
   const n = things.length,
@@ -3367,8 +3367,11 @@ function settle(l) {
     m.body = l.focus;
   } else if (m.grid) {
     const next = inGrid(things, m);
-    l.focus = next && 'g:' + next.id;
-    if (next) m.last = boxOf(next);
+    // Nothing here: render() gives the focus to the empty row or the body, and the next part with things leads into the grid again.
+    if (next) {
+      l.focus = 'g:' + next.id;
+      m.last = boxOf(next);
+    }
   }
 }
 // The next filter. The focus stays in the grid when it is there, else each filter keeps its own row.

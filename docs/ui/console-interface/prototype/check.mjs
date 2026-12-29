@@ -240,6 +240,17 @@ async function grid(page) {
     const bad = found.flatMap((r, part) => r.bad.map(b => `part ${part}: ${b}`));
     report(`the grid, ${name}`, !bad.length && found[1].things > 0, bad.length ? '\n       ' + bad.slice(0, 8).join('\n       ') : `${found.map(r => r.things).join(', ')} things reached in the seven parts`);
   }
+  // From the grid into a part with nothing in it, and the last thing gone from under the focus: the focus stays on the page, and the next part with things leads into the grid again.
+  const empty = async (name, code, again) => {
+    const bad = await page.run(`(() => { try { proto.startAgain(); proto.S.bag = proto.S.bag.filter(b => b.k === 'lamp'); proto.openPage('Inventory'); proto.render(); proto.tap('DR'); ${code}
+      for (const k of ['', 'DU', 'DD', 'DL', 'DR', 'A', 'Y', 'R3', 'X', 'B']) { if (k) proto.tap(k); proto.onTop().guard = 0; const f = test.focusFault(); if (f) return (k || 'at once') + ': ' + f; }
+      proto.tap('B'); proto.openPage('Inventory'); proto.render(); const f = test.focusFault(); if (f) return 'opened again: ' + f;
+      ${again} return ''; } catch (e) { return e.message; } })()`);
+    report(`the grid, ${name}`, !bad, bad);
+  };
+  await empty('into an empty part', `proto.tap('RT');`, `for (let i = 0; i < 3; i++) proto.tap('RT'); if (!proto.focusName().startsWith('g:')) return 'not in the grid again: ' + proto.focusName();`);
+  await empty('the last thing gone', `proto.S.bag = []; proto.render();`, '');
+  await empty('the last thing gone, worn', `proto.tap('LT'); proto.S.bag = []; proto.render();`, '');
   const plant = async (name, code) => {
     const bad = (await page.run(`(() => { const L = proto.LAYERS.Inventory, nav = L.nav; L.nav = ${code}; try { return ${inBag('', 1)}; } finally { L.nav = nav; } })()`)).bad;
     report(`planted fault, ${name}`, !!bad.length, bad[0] ? `found: ${bad[0]}` : 'not found');
@@ -604,7 +615,7 @@ async function play(page, half) {
     want('layer', await top(), 'Rest');
     const m = await is('proto.S.min');
     await h.hit('A');
-    want('rested', await is(`proto.S.min - ${m}`), 480);
+    want('rested', await is(`Math.round(proto.S.min - ${m})`), 480);
     await h.hit('RB', 'DD', 'A');
     want('armed', await is('proto.S.armed'), [1]);
     await h.hit('B');

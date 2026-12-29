@@ -92,7 +92,7 @@ game's rules know no taking back of a sale, so a thing bought by mistake costs t
 The focus has two places on the page Inventory: the list (or the body, in the part Worn) at the left and the grid beside it. The chosen thing is one and the same: in focus here, framed there, described at the right.
 
 - **Between them.** Right leads into the grid, onto the thing chosen in the list; left, where nothing lies further left, leads back to its row or to the last place on the body. From the body, right goes into the grid from its right edge. The page remembers which place was used last, also when it was closed.
-- **From thing to thing.** A step goes to the nearest thing that lies wholly on the pressed side, never cell by cell; empty cells are passed over. What lies straight ahead comes before what lies aside. When nothing lies on that side the focus stays. The same press on the same thing
+- **From thing to thing.** A step goes to the nearest thing that lies wholly on the pressed side, never cell by cell; empty cells are passed over. What lies straight ahead comes before what lies aside, unless that is much nearer (a cell aside counts as three ahead). When nothing lies on that side the focus stays. The same press on the same thing
   always leads to the same place, whatever way one came.
 - **Nothing is left out.** By that rule alone about one bag in 200 has a thing that is the nearest of none. Then the one step that has to change least is turned to it. Some 53,000 bags made by chance, full and thinly lit, had no thing out of reach.
 - **Held.** The stick and the D-pad repeat as in the lists; a held direction stops at the border of the two places, a new press crosses it.
@@ -146,7 +146,7 @@ It needs Node 22 or later and Chrome or Edge, no package. It is run by hand and 
 | Text outside 96 px at the sides and 54 px above and below, cut, covered or on the bare world; targets over each other | 0 | 0 |
 | Elements reached with the D-pad | all 652 | [focus](rules.md#focus) |
 | Screens from which B leads back to the world; in a talk B leads to the last answer and A ends it | all 66 | |
-| The grid: own bag, four full ones with a one-cell thing between two large ones, a bag with one thing, each in all seven parts: every lit thing reached from every other, every step to the pressed side | pass | |
+| The grid: own bag, four full ones with a one-cell thing between two large ones, a bag with one thing, each in all seven parts: every lit thing reached from every other, every step to the pressed side; the focus stays when a part is empty or the last thing goes | pass | |
 | Planted faults: a dead direction, a dead B, a lost focus; in the grid a dead direction and a wrong one | all 5 found | |
 | Presses by chance, three runs of 2,000 | no error, no state without a focus | |
 | All tasks of the issue played with a simulated pad; keys and touch at 1280 × 800 | pass | |
