@@ -23,8 +23,8 @@ src/Arcanum.Godot/Animation/ViewerBodiesWorn.cs	SyncWornBodies	row	2	right	the w
 src/Arcanum.Presentation/Scenario/QuestWorld.cs	EntityAt	row	1	never	kit helper: names an NPC by the cell its map data stores
 src/Arcanum.Presentation/Scenario/QuestWorld.cs	EntityAt	seed-holder	1	never	kit helper: names an NPC by the cell its map data stores
 src/Arcanum.Presentation/Scenario/QuestWorldBodies.cs	BodyVisualOf	row	1	right	the map row, else the companion and created bodies the kit keeps
-src/Arcanum.Presentation/Scenario/QuestWorldCompanionCarry.cs	JoinLedNpc	row	1	never	kit helper: finds an NPC on its own home map before it joins
-src/Arcanum.Presentation/Scenario/QuestWorldCompanionCarry.cs	JoinLedNpc	seed-holder	1	never	kit helper: finds an NPC on its own home map before it joins
+src/Arcanum.Presentation/Scenario/QuestWorldCompanionCarry.cs	LedCandidate	row	1	never	kit helper: finds an NPC on its own home map before it joins
+src/Arcanum.Presentation/Scenario/QuestWorldCompanionCarry.cs	LedCandidate	seed-holder	1	never	kit helper: finds an NPC on its own home map before it joins
 src/Arcanum.Presentation/Scenario/QuestWorldContainers.cs	Containers	entity-of-key	1	never	the containers of the map
 src/Arcanum.Presentation/Scenario/QuestWorldHooks.cs	ScriptCodeOfCast	row	1	never	a door, container, scenery object or trap of the cast map
 src/Arcanum.Presentation/Scenario/QuestWorldSave.cs	HeartbeatNpc	row	1	never	kit helper: names an NPC of the map with a heartbeat script
