@@ -37,6 +37,7 @@ public partial class ViewerToolsApp
             .Where(offer => AreaHolderWear.Takes(session, _inventoryHost!, victim, _inventoryHost!.Wearable(session, offer.Entity, _areaKitWear), offer.slot) == takes)
             .OrderByDescending(offer => _inventoryHost!.Wearable(session, offer.Entity, _areaKitWear) is not null)
             .Cast<(string, EquipmentSlot?, EquipmentSlot)?>().FirstOrDefault();
+        var driven = 0;
         var parts = new List<string>();
         try
         {
@@ -49,7 +50,8 @@ public partial class ViewerToolsApp
                 await SavePlantViewAsync("refused");
                 Require(_lastPickPocket is null && !_pickPocketTrying && HeroRunsHost() is { SkillRun: null } && session.Version == version && InventoryOpen, $"{wrong.Slot} does not take {wrong.Item}: no attempt, revision {version.Revision} -> {session.Version.Revision}, {_inventoryStatus}");
                 RequireHeardItemSounds("a slot of the victim that refuses the thing", $"drop {wrong.Item}");
-                parts.Add($"{wrong.Slot} refused {wrong.Item}");
+                parts.Add($"{(AreaHolderWear.Filled(session, victim, wrong.Slot) ? "filled" : "unfit")} {wrong.Slot} refused {wrong.Item}");
+                driven++;
             }
             if (Find(takes: true) is not { } fits) parts.Add("a fitting slot not driven (the victim can wear nothing of the hero's on an empty slot)");
             else
@@ -62,9 +64,11 @@ public partial class ViewerToolsApp
                 Require(_lastPickPocket is { Result: { FateUsed: true, Moved: 1 } }, $"a release on {fits.Slot} is one plant: {_inventoryStatus}");
                 Require(victimHolds(fits.Item) && !Lying(fits.Item).Facts.Worn, $"{fits.Item} lies in the victim's grid, not on {fits.Slot}");
                 parts.Add($"{fits.Slot} planted from {fits.Worn?.ToString() ?? "grid"}, not worn");
+                driven++;
             }
         }
         finally { grid.SetBodyDoll(false); grid.SetHeroDoll(false); }
+        Require(driven > 0, "neither a refused nor a fitting slot was found: " + string.Join("; ", parts));
         return "PASS " + string.Join("; ", parts);
     }
 

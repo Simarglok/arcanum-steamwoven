@@ -1,6 +1,8 @@
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Skills;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
@@ -113,5 +115,27 @@ public sealed partial class AreaLootMovesTests
         Assert.AreEqual((version, 0), (loot.Session.Version, loot.Read().Length), "asking changes nothing and says nothing");
         Assert.AreEqual(GameSessionDisposition.Changed, AreaLootMoves.GiveOnSlot(loot.Session, Dressing(loot), loot.Body, "kit:1", EquipmentSlot.Weapon, Sword, null).Disposition);
         Assert.IsFalse(Takes(EquipmentSlot.Weapon, Sword), "a filled slot");
+    }
+
+    // A fated attempt succeeds, so only the victim's insert check is left to answer (0x461CA0, 0x466510): the item stays, nobody notices and the hero reads why.
+    [TestMethod]
+    [DataRow("kit:4", 0, SessionInsertVerdict.TooHeavy, GameSessionOwner.TooHeavyMessage)]
+    [DataRow("kit:2", 12, SessionInsertVerdict.NoRoom, GameSessionOwner.NoRoomMessage)]
+    [DataRow("kit:2", 0, SessionInsertVerdict.Accepted, 0)]
+    public void A_plant_the_victim_cannot_carry_fails_unnoticed_and_the_hero_reads_why(string item, int filledRows, SessionInsertVerdict verdict, int line)
+    {
+        using var loot = OpenBody(Thing(Plain), dead: false, filledRows > 0 ? [("kit:1", filledRows)] : []);
+        SessionPickPocketResult Plant(string what)
+        {
+            Assert.AreEqual(GameSessionDisposition.Changed, loot.Session.GrantHeroFatePoint(loot.Session.Version).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, loot.Session.ArmHeroFate(loot.Session.Version, FateKind.PickPocket).Disposition);
+            return AreaPickPocket.Attempt(loot.Session, loot.Host, new(loot.Body), PickPocketDirection.Plant, what, default, null, null);
+        }
+        if (filledRows > 0) Assert.AreEqual(1, Plant("kit:1").Moved, "the slab fills the victim's grid");
+        var fits = verdict == SessionInsertVerdict.Accepted;
+        var result = Plant(item);
+        Assert.AreEqual((GameSessionDisposition.Changed, true, fits ? 1 : 0, false, (SessionInsertVerdict?)verdict), (result.Disposition, result.Check!.Success, result.Moved, result.Noticed, result.Move!.Value.Verdict));
+        Assert.AreEqual(!fits, loot.Session.QueryHeroKit().Any(held => held.Entity == item), "a refused item stays with the hero");
+        CollectionAssert.AreEqual(fits ? Array.Empty<int>() : [line], loot.Read());
     }
 }
