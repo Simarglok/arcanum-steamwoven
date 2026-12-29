@@ -156,6 +156,29 @@ public sealed class ResidencyStateTests
         CollectionAssert.AreEqual(new[] { Flame }, In(owner, 0, 0));
     }
 
+    // A dead companion stays in the party order, but its body is the AI host's, whose record (npc.pos) is its place when no companion cell is recorded (ARC-COMBAT-6537).
+    [TestMethod]
+    public void ADeadCompanionWithoutACompanionCellLiesOnItsWalkedPlaceAndALivingOneOnItsRow()
+    {
+        using var owner = Owner();
+        CellCoord pulled = new(200, 20), companionCell = new(5, 5);
+        void Stands(CellCoord cell, string why)
+        {
+            Assert.AreEqual(cell, Of(owner, Guard).Cell, why);
+            Assert.AreEqual(cell, owner.QueryResidentNpcCell(Exterior, Guard, out var away), why);
+            Assert.IsFalse(away, why);
+        }
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Guard).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.RecordNpcPlace(owner.Version, Exterior, Guard, pulled, NeighborDirection.XPlus).Disposition);
+        Stands(GuardCell, "alive");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, SessionLifeTarget.Critter(Guard, new LifeFacts(), default)).Disposition);
+        Assert.IsTrue(owner.QueryCompanion(Guard).LedByPc, "the party order keeps it");
+        Stands(pulled, "dead");
+        CollectionAssert.AreEqual(new[] { Guard }, In(owner, 3, 0), "in the sector of that place");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetMapChange(owner.Version, Exterior, MapChangeKey.ForEntity(Guard, "npc.cell"), SessionNpcPlacement.Encode(companionCell, NeighborDirection.XPlus)).Disposition);
+        Stands(companionCell, "dead with a companion cell");
+    }
+
     [TestMethod]
     public void AVisitorStandsWhereItsCellIsRecordedOnTheOpenMap()
     {
