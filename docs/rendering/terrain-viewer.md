@@ -255,6 +255,9 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   at start" and the debug mode (`debugMode`, which turns the run's debug mode on, as `--debug-mode` does), then starts map mode on the main map with the main menu from that folder, as a start without the screen
   does. A save the file refuses (a newer build's or an unreadable file) does not stop the start: the choices apply to
   it and the file is kept.
+- **Screen** (ARC-UI-6535): with HD On the HD row has a list before the monitor's: "Full width" (the default) or
+  "Original 4:3", saved at once as the settings line `hd screen`
+  ([what it does](../ui/steamwoven-interface-trd.md#hd-with-the-originals-43-screen-arc-ui-6535)).
 - **Monitor** (ARC-UI-5789): with two or more monitors attached the HD row ends in a list of "The system's choice" (the
   default) and the monitors by name; with one it is hidden, there is nothing to choose. The number of a monitor is not
   stable, so the `display` object stores `monitor` (the number, -1 for the system's choice), `monitorName` and
@@ -1118,7 +1121,7 @@ FR-UI-002: the in-game panel's art after the [interface bars](#interface-bars-ar
   technical). The numbers are drawn in the original's font (art 229, white; ARC-UI-2795).
 - **Follower frames** (CH9, PA6). The [follower portraits](../world/companion-orders-runtime.md#area-viewer) are the
   original's frames: up to six 40 × 49 frames (art 503) at 11, 50 + 62 × slot of the 800 × 600 screen, scaled by the
-  bars' whole factor with the screen centred and its top at the window's top (with or without the bars), each with the
+  bars' scale with the screen centred and its top at the window's top (with or without the bars), each with the
   follower's portrait at 4, 4 scaled to 32 × 32, the health bar (505, 616 while poisoned) at 3, 39 and the fatigue bar
   (504) at 3, 44, cropped to the percent (under the HD option, with a pack, the three bars are fills by value in the Legacy frames' row colours, every edge on a whole device pixel, ARC-UI-3060), and pure red added over the portrait below 20 % health. A follower's portrait
   is its stored field 0xE7 (critter slot 49 of its map record), its image the portrait catalogue's small `.bmp`
@@ -1254,7 +1257,8 @@ floating lines, so above the objects and below the numbers) in the original's fo
   font's text height. The anchor is the owner's tile centre + (40, 20) on the screen (no draw offset yet); the box takes one of eight
   slots around it (above, then clockwise): the first of the anchor's region order whose box lies in the view, chosen once when first
   drawn and kept (the region constants of the original's 800 × 600 view are taken from the view's centre here, so a larger window
-  behaves as the original does at its centre). The table holds eight bubbles; a ninth takes the oldest non-persistent one. A new scene
+  behaves as the original does at its centre). The Original look and HD's screen "Original 4:3" count the regions from the middle of the 800 × 600 screen, and the box must lie between the strips while they show and on the whole screen while they are hidden, as in the original (ledger R6568-1, ARC-UI-6568, ARC-UI-6572). With HD On at full width the camera looks at the window's middle instead of the middle between the strips, so there (`AreaBubbleSpace`, ARC-UI-6562)
+  the regions are counted from the camera's middle taken as the original's (400, 241), and the shown replies' band is taken. The table holds eight bubbles; a ninth takes the oldest non-persistent one. A new scene
   drops every bubble. The text keeps the screen's pixels at any zoom (the original has no zoom either).
 - **Removal by the object's end** (ARC-UI-2034, ledger TB16, TB27). A script's fade (action 103) empties the table (every fade run, whatever its operands, as the original's clear-all runs first); an object the session destroyed or switched off (off flag 0x2), or a created critter the session no longer holds, loses its bubble (`TextBubbleGoneWatch` reads the state each frame; a bubble made over an object that is already gone stays, as the original removes only at the change). Death, moves and the hero's own bubble are untouched. Limits (TB27): a created critter's off flag is not read, a companion carried from another map is never read as gone, and the state is polled once a frame.
 - **Speaker's turn** (ARC-UI-2029, ARC-UI-2055, ARC-UI-2049, ledger TB26): every speech display with a listener turns an NPC speaker to it (`AreaAiHost.FaceListener`) when the rotate starter's gates let it (ARC-AI-5401: able to act, the current participant in a round, no main run, a held fidget included): the dialog's NPC lines (the line hook, and `SpeakFinalLine` for a dialog that ends at its start), the generic greeting, float lines and barks; the talk smoke requires the ask for each started or ended-at-once dialog.
@@ -3131,8 +3135,8 @@ Without an `area` session F10 stays [reserved](#reserved-key-hint-arc-input-003)
 While F10 has hidden the bar, a message the [message log](#message-log-arc-ui-023) draws (a stored entry, also a repeat, and a
 posted hint under the log's own tests) shows in the original's popup
 ([ledger IB7, IB9–IB11](../research/ledger/ui-audio.md#interface-bar-toggle-arc-ui-3623)): a 385 × 84 box at (210, 479) of the
-800 × 600 screen, filled (5, 5, 5) and outlined (9, 9, 9), placed as the [compact panel](#panel-art-arc-ui-024) (whole factor,
-centred, at the window's bottom, in both layouts), with the entry's icon and texts in the original's fonts 21 px above their
+800 × 600 screen, filled (5, 5, 5) and outlined (9, 9, 9), placed as the [compact panel](#panel-art-arc-ui-024) (on the
+screen's place: with HD On at the strips' scale, else the whole factor, centred, at the window's bottom; ARC-UI-6558), with the entry's icon and texts in the original's fonts 21 px above their
 places in the bar, no background art and no scroll areas. It goes after 3 s of real time, at once when F10 shows the bar or a
 window mode brings it back, when a dialog starts, and under the main menu, the save list or the palette; a message posted during
 a dialog never shows it. It takes the pointer over its rectangle. **Technical fix, both rule modes:** the original's timer cancel

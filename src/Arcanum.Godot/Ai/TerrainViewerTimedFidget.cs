@@ -39,7 +39,7 @@ public partial class TerrainViewerApp
     {
         if (_readyArea is null || _canvas is null) return null;
         var view = GetViewport().GetVisibleRect();
-        var down = OriginalCompositionFactor > 0 ? (float)(OriginalComposition.PlayViewCentreY / OriginalComposition.ScreenHeight) : .5f;
+        var down = _composition.PlayViewCentred ? (float)(OriginalComposition.PlayViewCentreY / OriginalComposition.ScreenHeight) : .5f;
         var middle = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * new Vector2(view.Position.X + view.Size.X / 2, view.Position.Y + view.Size.Y * down);
         var chart = _readyArea.Plan.Chart;
         return AreaFidgetCells.AroundViewMiddle(new Vec2(middle.X, middle.Y), OriginalComposition.PlayViewCentreY, chart.OriginX, chart.OriginY);

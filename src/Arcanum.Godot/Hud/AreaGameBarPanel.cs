@@ -153,8 +153,8 @@ public partial class AreaGameBarPanel : CanvasLayer
     }
 
     /// <summary>ARC-UI-2510: where the original's 800 × 600 screen lies for what hangs from its top strip (the follower portraits and their buttons): the screen's top left, the strips' scale, and
-    /// the window y of the bottom strip's bottom edge (the screen's bottom edge). Null while the layout is not the Steamwoven one or the bars are hidden: the whole-factor screen centred at the
-    /// window's top stands. <see cref="ScreenFrame"/> is the same screen with its origin counted from the bottom strip (for what sits on that strip).</summary>
+    /// the window y of the bottom strip's bottom edge (the screen's bottom edge). Null while the layout is not the Steamwoven one or the bars are hidden:
+    /// <see cref="AreaOverWorldScreen"/> stands. <see cref="ScreenFrame"/> is the same screen with its origin counted from the bottom strip (for what sits on that strip).</summary>
     public static (Vector2 Origin, float Scale, float BottomEdge)? TopScreen { get; private set; }
 
     /// <summary>ARC-UI-2890 (AC4): the frame in the column mode (the world is drawn over all of it; the strips cover only the column), else null.</summary>
@@ -199,8 +199,8 @@ public partial class AreaGameBarPanel : CanvasLayer
         return (new Vector2(ScreenLeft(size, factor) + screenX * factor, screenY * factor), factor);
     }
 
-    /// <summary>ARC-UI-2510: the scale the original's screen pixels (floating lines, text bubbles, the follower portraits) are drawn at: the strips' scale in the Steamwoven layout, else the whole factor.</summary>
-    public static float ScreenScale(Vector2 size) => TopScreen?.Scale ?? ScreenFactor(size);
+    /// <summary>ARC-UI-2510: the scale the original's screen pixels (floating lines, text bubbles, the follower portraits) are drawn at: the strips' scale in the Steamwoven layout, the bars shown or hidden, else the whole factor.</summary>
+    public static float ScreenScale(Vector2 size) => TopScreen?.Scale ?? AreaOverWorldScreen.Scale(size);
 
     /// <summary>The whole factor at which the original's 800 × 600 screen fits a window of <paramref name="size"/> (at least 1).</summary>
     public static int ScreenFactor(Vector2 size) => AreaUiScale.ScreenFactor(size.X, size.Y);

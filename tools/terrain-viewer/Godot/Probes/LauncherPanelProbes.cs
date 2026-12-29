@@ -32,6 +32,8 @@ internal static class LauncherPanelProbes
         "Steam status: " + self._steamStatus.Text, self._steamTargetLabel.Text, "Steam remark: " + self._steamRemark.Text,
         // ARC-UI-5789: appended, so the numbers above stay; hidden with one monitor attached.
         "Monitor: " + (self._monitor.Visible ? self._monitor.GetItemText(self._monitor.Selected) : "hidden"),
+        // Appended, so the numbers above stay; shown only with HD On. (ARC-UI-6535)
+        "Screen: " + (self._screen.IsVisibleInTree() ? self._screen.GetItemText(self._screen.Selected) : "hidden"),
     ];
 
     internal static void HdTextFontForSelfTest(this LauncherPanel self, HdTextFontChoice choice) => self._fonts.AskForSelfTest(screen => screen.SetHdTextFont(choice));

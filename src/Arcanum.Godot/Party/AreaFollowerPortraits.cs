@@ -227,7 +227,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
     public override void _EnterTree()
     {
         AreaGameBarPanel.TopScreenChanged += ScreenMoved;
-        InterfaceHd.Changed += LayFrames;
+        InterfaceHd.Changed += Place;
         InterfaceHd.Changed += LayMenuPanel;
     }
 
@@ -466,7 +466,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
         if (_root is null) return;
         // ARC-UI-2284: the strip's bottom is the window's bottom, so the buttons stand a table's distance above it, not at the table's y from the top.
         // ARC-UI-2510: in the Steamwoven layout the screen hangs from the top strip and ends at the bottom strip's bottom edge, not at the window's bottom.
-        var bottom = AreaGameBarPanel.TopScreen?.BottomEdge ?? GetViewport().GetVisibleRect().Size.Y;
+        var bottom = AreaGameBarPanel.TopScreen?.BottomEdge ?? AreaOverWorldScreen.Edges(GetViewport().GetVisibleRect().Size).Bottom;
         var heightUnits = (bottom - _root.Position.Y) / _root.Scale.Y;
         foreach (var (button, rect) in new[] { (_toggle, AreaFollowerPanelRules.ToggleRectFor(barsDrawn)), (_up, AreaFollowerPanelRules.UpRectFor(barsDrawn)), (_down, AreaFollowerPanelRules.DownRectFor(barsDrawn)) })
             if (button is not null) button.Position = new Vector2(rect.X, AreaFollowerPanelRules.AnchoredY(rect.Y, heightUnits));
@@ -585,7 +585,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
         GetViewport().SizeChanged -= Resized;
         AreaGameBarPanel.InsetsChanged -= PlaceChrome;
         AreaGameBarPanel.TopScreenChanged -= ScreenMoved;
-        InterfaceHd.Changed -= LayFrames;
+        InterfaceHd.Changed -= Place;
         InterfaceHd.Changed -= LayMenuPanel;
     }
 
@@ -593,7 +593,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
     {
         if (_root is null) return;
         var size = GetViewport().GetVisibleRect().Size;
-        // ARC-UI-2510: where the strips put the 800 × 600 screen (the Steamwoven layout: its top left under the top band's strip, at the strips' scale), else the whole factor centred at the window's top.
+        // ARC-UI-2510: where the strips put the 800 × 600 screen (the Steamwoven layout: its top left under the top band's strip, at the strips' scale), else, the bars hidden or HD off, where they would put it, its top at the game's top.
         // ARC-UI-2925 (owner decision 2026-11-20): the whole follower group (portraits, scroll arrows, show/hide button) stays in the column on the original's places, counted from the composition's left edge at its scale, so the button
         // stands at the top left corner of the bottom strip as in the original at every window size; nothing is carried to the window's edge.
         if (AreaGameBarPanel.TopScreen is { } screen)
@@ -604,10 +604,10 @@ public partial class AreaFollowerPortraits : CanvasLayer
         }
         else
         {
-            var factor = AreaGameBarPanel.ScreenFactor(size);
-            _root.Position = new(AreaGameBarPanel.ScreenLeft(size, factor), 0);
-            _root.Scale = new(factor, factor);
-            _root.TextureFilter = CanvasItem.TextureFilterEnum.Nearest;
+            var (origin, scale) = AreaOverWorldScreen.Frame(size);
+            _root.Position = new(origin.X, AreaOverWorldScreen.Edges(size).Top);
+            _root.Scale = new(scale, scale);
+            _root.TextureFilter = AreaOverWorldScreen.Filter(scale);
         }
         PlaceChrome();
         PlaceMenu();

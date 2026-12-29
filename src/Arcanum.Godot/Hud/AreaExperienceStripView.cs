@@ -138,7 +138,7 @@ public partial class AreaExperienceStripView : Control
             if (piece.WidthPercent >= 100 && texture is HdInterfaceTexture { IsHd: true })
             {
                 _drawnDevice = AreaThinBarDraw.Device(this);
-                var region = AreaExperienceStripLayout.PackRegion(width, texture.GetHeight(), _drawnDevice.Scale.X);
+                var region = AreaExperienceStripLayout.PackRegion(width, texture.GetHeight(), _drawnDevice.Scale.X, AreaExperienceStripLayout.PackRightEdge(piece.Art));
                 DrawTextureRectRegion(texture, new Rect2(piece.X + region.X, piece.Y + region.Y, region.Width, region.Height), new Rect2(region.X, region.Y, region.Width, region.Height));
                 // The light runs on over the edges left out, one device row at a time, on the strip's own art.
                 var row = 1 / _drawnDevice.Scale.Y;
@@ -146,7 +146,7 @@ public partial class AreaExperienceStripView : Control
                 {
                     var light = new Color(Color.Color8(AreaExperienceStripLayout.EdgeLightRgb >> 16, AreaExperienceStripLayout.EdgeLightRgb >> 8 & 0xFF, AreaExperienceStripLayout.EdgeLightRgb & 0xFF), AreaExperienceStripLayout.EdgeLight(y + row / 2));
                     DrawRect(new Rect2(piece.X, piece.Y + y, region.X, row), light);
-                    DrawRect(new Rect2(piece.X + width - region.X, piece.Y + y, region.X, row), light);
+                    DrawRect(new Rect2(piece.X + region.X + region.Width, piece.Y + y, width - region.X - region.Width, row), light);
                 }
                 drawn.Add((piece, width));
                 continue;

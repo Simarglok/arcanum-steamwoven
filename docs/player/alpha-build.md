@@ -155,6 +155,9 @@ rows for an HD pack you have built or copied yourself, and with HD On a **World 
 Options window) and the tabs **HD effects** and **HD fonts**; each choice is saved at once, **Reset settings** leaves them alone,
 and the pack source applies from the next start.
 
+**Screen** shows on the HD row with HD On. "Full width" (the default) fills the window with the world; "Original 4:3" shows
+the original's screen in the middle with black bars around it. The choice is saved at once.
+
 **Monitor** shows on the HD row when two or more monitors are attached. Pick the one the game should open on and press
 **Play**; "The system's choice" is the default. If that monitor is not attached at a later start, the game opens where the
 system puts it and uses your monitor again once it is back. **Reset settings** keeps this choice.

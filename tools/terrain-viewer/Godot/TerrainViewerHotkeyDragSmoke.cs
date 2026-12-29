@@ -143,7 +143,7 @@ public partial class ViewerToolsApp
                     // The looks: as built, as it was (a spell's or skill's icon centred under the cursor art; an item the same as built) and the original's reading of 0x57E5D0 (one 800 x 600 surface, so the cursor scales with it).
                     void Pose()
                     {
-                        var original = _originalCompositionForced == true;
+                        var original = _composition._forced == true;
                         var now = AreaKitFlatFaces.SuppressedForSelfTest.Contains(HotkeyBarRules.SlotArt);
                         view._pointerForSelfTest = view.GetGlobalTransformWithCanvas() * pointer;
                         var centred = now && !item;
