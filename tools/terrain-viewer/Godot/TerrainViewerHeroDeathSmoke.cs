@@ -1,4 +1,5 @@
 using Arcanum.Session;
+using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -6,7 +7,7 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // Native observation (ARC_AREA_MAP_SMOKE_ONLY=death, map mode on the start map with --main-menu true), on the wall clock: the windowed stub of the stage (ARC-DEV-4419).
+    // Native observation (ARC_AREA_MAP_SMOKE_ONLY=death, map mode on the start map with --main-menu true), on the frames' time: the windowed stub of the stage (ARC-DEV-4419).
     // After a new game as the first pre-made hero, the hero dies (killed through the session). Five seconds after the dying animation the screen fades to black, the installed
     // rules\slide.mes gives the default death slide, whose picture (slide\death.bmp, 800 × 600) fades in while the slides' music plays, then its voice. ARC-UI-028: the new game was
     // saved first (into a temporary save folder), so under the Steamwoven setting the original's dialog box (DialogueBox art, Lil_Accept and Lil_Cancel) asks over the faded-in slide
@@ -14,6 +15,8 @@ public partial class ViewerToolsApp
     // hero alive, fades in. What is game state moved to the headless QuestScenarioHeroDeathRealDataTests: the 5 s count, the picture's size and the voice from the installed data, the
     // box offering this hero's save although another hero's is newer, the Yes loading a living hero, the loaded hero dying again, and the Original setting's decision to reset without a box on Escape (the reset's own effects are the slides stage's, the Escape key's mapping the viewer's). The fall animation, the
     // drawing, the sound and the cover's frozen frame stay here. ARC_AREA_DEATH_CAPTURE=PATH.png saves the shown slide with the box (original art: keep it out of git).
+    // ARC-DEV-6666: the waits are bounded by the frames' time, on which the death runs (FrameTimeWait). ARC_AREA_DEATH_PLANT=slow makes every frame of the stage take 300 ms more (it must
+    // still pass), ARC_AREA_DEATH_PLANT=stop stops the viewer's own frame, and with it the death's tick, once the slide fades in (it must fail in SlideIn).
     private async Task RunAreaHeroDeathSmokeAsync()
     {
         static void Require(bool value, string why) { if (!value) { GD.Print("ARC-UI-026 death smoke FAIL " + why); throw new InvalidOperationException("ARC-UI-026 death smoke: " + why); } }
@@ -22,8 +25,10 @@ public partial class ViewerToolsApp
         var saves = ViewerAutomatedStorage.TempFolder("arc-ui-028-");
         _saveLibraryForSelfTest = new(saves);
         var savedInterfaceHd = _gameSettings.HdInterface;
+        var plant = System.Environment.GetEnvironmentVariable("ARC_AREA_DEATH_PLANT") ?? "";
         try
         {
+            Require(plant is "" or "slow" or "stop", "ARC_AREA_DEATH_PLANT is slow or stop: " + plant);
             // ARC-UI-144: ARC_AREA_DEATH_HD_VERIFY=1 shows the box with the HD interface art of ARC_HD_PACK (the bar and sheet smokes' switch), for a native look at
             // the round buttons (a straight-alpha texture on the box's premultiplied canvas drew a square behind each); the setting is restored below.
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_DEATH_HD_VERIFY") == "1")
@@ -37,19 +42,24 @@ public partial class ViewerToolsApp
             {
                 for (var i = 0; i < count; i++)
                 {
+                    if (plant == "slow") System.Threading.Thread.Sleep(300);
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 }
             }
-            async Task<long> Until(Func<bool> done, int seconds, string what)
+            // The frame time (ms) until `done`: the death's timers run on it, and GetProcessDeltaTime is what the frame just drawn gave them.
+            async Task<double> Until(Func<bool> done, int seconds, string what)
             {
-                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var clock = System.Diagnostics.Stopwatch.StartNew(); var wait = new FrameTimeWait(seconds * 1000d);
+                string Passed() => wait.Passed(clock.Elapsed.TotalMilliseconds);
                 while (!done())
                 {
-                    Require(clock.Elapsed.TotalSeconds < seconds, $"{what} within {seconds} s (stage {_heroDeath.Stage}, {_heroDeathStatus})");
+                    Require(wait.MayGoOn(clock.Elapsed.TotalMilliseconds), $"{what} within {seconds} s of frame time (stage {_heroDeath.Stage}, {_heroDeathStatus}; {Passed()})");
                     await Frames(1);
+                    wait.Frame(GetProcessDeltaTime() * 1000);
                 }
-                return clock.ElapsedMilliseconds;
+                GD.Print($"ARC-DEV-6666 death smoke wait: {what}: {Passed()}");
+                return wait.FrameMs;
             }
             void Click(Vector2 at)
             {
@@ -87,10 +97,10 @@ public partial class ViewerToolsApp
             // ARC-COMBAT-1741: the 5 s count from the end of the dying animation (the dying goal 31 plays the hero's fall); the death does not wait before it.
             // The smoke runs no world frames: the animation clock and the hero's fall are moved by hand while the dying goal plays.
             var dyingMs = await Until(() => { _areaAmbient?.AdvanceMilliseconds(50, AmbientSector()); ProcessHeroKnockdown(); return _heroDeath.Stage == AreaDeathStage.Waiting; }, 30, "the death waits (after the dying animation)");
-            Require(_heroDeathHost is not { HeroDying: true } && !(ShownHeroRunsHost?.DownRun is { Bottom.Goal: Arcanum.Simulation.Goals.GoalType.Dying }), $"the death waits only once the dying goal is over ({dyingMs} ms of dying)");
-            GD.Print($"ARC-COMBAT-1741 hero dying animation lasted {dyingMs} ms before the death's 5 s began");
+            Require(_heroDeathHost is not { HeroDying: true } && !(ShownHeroRunsHost?.DownRun is { Bottom.Goal: Arcanum.Simulation.Goals.GoalType.Dying }), $"the death waits only once the dying goal is over ({dyingMs:0} ms of dying)");
+            GD.Print($"ARC-COMBAT-1741 hero dying animation lasted {dyingMs:0} ms before the death's 5 s began");
             var waited = await Until(() => _heroDeath.Stage != AreaDeathStage.Waiting, 8, "the death came");
-            Require(waited >= AreaHeroDeath.DeathDelay - 200 && _heroDeath.Stage == AreaDeathStage.FadeOut && WorldModal, $"after 5 s the screen fades to black ({waited} ms)");
+            Require(waited >= AreaHeroDeath.DeathDelay - 200 && _heroDeath.Stage == AreaDeathStage.FadeOut && WorldModal, $"after 5 s the screen fades to black ({waited:0} ms of frame time)");
             // ARC-DEV-126 (MIG12 S7, TL25): the cover and its slide show are frozen frames, not a pause: the production tick at literal stamps observes none,
             // so no clock of the session moves, and the session holds no pause for it.
             var coverGame = game.QueryClockSnapshot().GameTimestampMs; var coverReal = game.QueryFrameClocks().RealMs;
@@ -104,6 +114,7 @@ public partial class ViewerToolsApp
             var slide = _heroDeath.Slide;
             Require(_heroDeathPanel!.PictureSizeForSelfTest() == new Vector2I(800, 600) && _deathMusic is not null && slide is { Id: AreaHeroDeath.DefaultSlide },
                 $"the 800 × 600 death picture shows with the slides' music ({_heroDeathPanel!.PictureSizeForSelfTest()})");
+            if (plant == "stop") SetProcess(false);
             await Until(() => _heroDeath.Stage == AreaDeathStage.Asking, 4, "the slide faded in and the box asks");
             Require(HeroDeathFadeSnap is null, "the screen's fade and the death's timer agree: " + HeroDeathFadeSnap);
             Require(_heroDeathPanel!.Veil == 0, $"clear after the fade in (veil {_heroDeathPanel!.Veil:R}, stage {_heroDeath.Stage})");
@@ -134,13 +145,14 @@ public partial class ViewerToolsApp
 
             Require(HeroDeathFadeSnap is null, "the screen's fade and the death's timer agreed to the end: " + HeroDeathFadeSnap);
             GD.Print("ARC-UI-026 native-smoke death PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                Start = start, Waited = waited, Slides = slides.Detail, Slide = slide!.Image, slide.Voice, VoiceStarted = voice, Box = _dialogBoxContent?.Detail,
+                Start = start, Waited = Math.Round(waited), Slides = slides.Detail, Slide = slide!.Image, slide.Voice, VoiceStarted = voice, Box = _dialogBoxContent?.Detail,
                 LoadedSave = saved, Revision = _areaSession!.Version.Revision }));
             GD.Print("ARC-UI-028 native-smoke death load PASS " + System.Text.Json.JsonSerializer.Serialize(new { Saved = saved,
                 Rules = "steamwoven asks in the original's dialog box over the slide, this hero's save only (the Original reset: QuestScenarioHeroDeathRealDataTests)" }));
         }
         finally
         {
+            if (plant == "stop") SetProcess(true);
             // A smoke that failed part-way must not leave a covering death for a later stage.
             if (HeroDeathCovering) { GD.Print($"ARC-UI-026 death smoke: dropped a death at stage {_heroDeath.Stage}"); StopHeroDeath(); }
             _heroDeathForSelfTest = false;
