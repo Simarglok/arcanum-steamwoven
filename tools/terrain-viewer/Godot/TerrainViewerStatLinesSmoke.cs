@@ -101,6 +101,7 @@ public partial class ViewerToolsApp
             if (!sided)
             {
                 // A pane mode (Skills): the pointer writes only the title; the press brings the message mode back (0x5506C0 with 0).
+                if (_gameBarPanel is { Visible: true }) RestPointerOnStrip();
                 ToggleSkillsPane();
                 await StatFrames(3);
                 if (_messageLog.PaneMode)
