@@ -71,6 +71,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly DropPlacement _drops;
     private readonly MapPileDecay _mapPiles;
     private readonly StaleGoldHandles _staleGold;
+    private readonly HolderStocks _stocks;
     private readonly RestockPlans _restockPlans;
     private readonly RestockDomain _restocks;
     /// <summary>A raised NPC's return to its leader; the host binds its side here.</summary>
@@ -99,6 +100,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _drops = new(_core, inventory, this);
         _mapPiles = new(_core, inventory, this);
         _staleGold = new(_core, inventory, Dropped);
+        _stocks = new(_core, inventory, party, _staleGold, this);
         _restockPlans = new(inventory, hero, limits, this);
         _restocks = new(_core, clock, frame, events, inventory, _restockPlans, this);
         _frame = frame;
@@ -1264,21 +1266,6 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         // ARC-SCRIPT-1987 (WL3): the transfer tests no worn state of its source (0x461CA0), and the removal it runs (0x466E00 → 0x467860) takes a worn item off its slot (wield-off 25, then remove-item 28), so a
         // worn item of the NPC goes as the loot of a body does (`unwield`), over the NPC's own wield context when the host gives it.
         return Take(seed, found, npc, insertCheck, scripts, map, unwield: true, toFeet: true, npcWearer: npcWearer);
-    }
-
-    /// <summary>
-    /// ARC-DEV-194: the current list of an NPC or container holder (the list its inventory window shows: the seed items still in it, then the made or sold-in items), found on the
-    /// actor's map first, else on the other attached maps in runtime-map order (a companion carried here lists on its home map). Null when no attached seed lists the holder.
-    /// Throws for an invalid entity id.
-    /// </summary>
-    public IReadOnlyList<SessionInventoryItem>? QueryHolderItems(string holder)
-    {
-        ThrowIfDisposed();
-        if (!SessionValidation.Entity(holder)) throw new ArgumentException("Invalid entity id.", nameof(holder));
-        foreach (var (map, seed) in _inventory.Seeds.OrderBy(pair => pair.Key == _actor.Map ? 0 : 1).ThenBy(pair => pair.Key.RuntimeMap))
-            if (seed.Holders.TryGetValue(holder, out var row))
-                return Array.AsReadOnly(_inventory.Current(seed, row, entry => DroppedCell(map, seed, entry)).ToArray());
-        return null;
     }
 
     /// <summary>

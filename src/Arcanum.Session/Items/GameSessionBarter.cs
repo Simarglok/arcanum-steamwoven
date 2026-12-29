@@ -446,10 +446,6 @@ public sealed partial class GameSessionOwner
     private static bool ValidContainer(string? container, string npc) => container is null ||
         SessionValidation.Entity(container) && !container.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal) && container != npc;
 
-    // ARC-WORLD-090: a container of the actor's map seed that is not spilled, the shown side of a barter window.
-    private bool ShownContainer(string container) => _inventory.Seeds.TryGetValue(_actor.Map, out var seed) &&
-        seed.Holders.TryGetValue(container, out var row) && row.Kind == SessionHolderKind.Container && SpillCell(_actor.Map, seed, container) is null;
-
     // ARC-WORLD-090: an item or units of a stack out of the container's current list to the hero (TakeItemFromNpc's and TakeAmmoFromNpc's
     // rules with the container as holder).
     private InventoryMutationResult TakeFromContainer(string container, string item, bool stack, int count, SessionItemKind newStackKind,
