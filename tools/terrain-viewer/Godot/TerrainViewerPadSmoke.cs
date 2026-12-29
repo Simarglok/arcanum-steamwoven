@@ -13,7 +13,7 @@ public partial class ViewerToolsApp
 {
     /// <summary>
     /// The stage "pad" (--hero, the main map): "A Direct" with a simulated pad, whose button and stick events go the way of a real one. B leads back once out of each window the original draws and out of a choice of a target;
-    /// a talk is played by its own layer in both rule modes, with HD on and off. A sample layer is drawn on the canvas, hides the open window behind it, goes when a mouse or a key is in hand, leaves the window as it was, and comes back with its focus.
+    /// the eight pages are gone through both ways, with the logbook and the quantity box in the pad's own picture; a talk is played by its own layer in both rule modes, with HD on and off. A sample layer is drawn on the canvas, hides the open window behind it, goes when a mouse or a key is in hand, leaves the window as it was, and comes back with its focus.
     /// The window is <see cref="PadWholeWindowAsync"/>'s. Another scheme gets no canvas. ARC_PAD_CAPTURE=PREFIX (with a window) saves the canvas at 1920 x 1080 and 1280 x 800.
     /// </summary>
     private async Task RunPadStageAsync()
@@ -57,6 +57,7 @@ public partial class ViewerToolsApp
             var seen = await PadWindowsAsync(Require, Frames, Press);
             await PadTalkAsync(Require, Frames, Press, Mouse, Shift, Drawn);
             seen.Add(nameof(InterfaceMode.Dialog));
+            await PadPagesAsync(Require, Frames, Press, Mouse, Shift, Drawn);
             await PadTargetChoiceAsync(Require, Frames, Press, Shift);
             await PadMenusAsync(Require, Frames, Press, Mouse);
             await PadCanvasAsync(Require, Frames, Press, Stick, Mouse, Shift, Drawn);
@@ -97,7 +98,10 @@ public partial class ViewerToolsApp
         {
             open(); await frames(2);
             require(WindowOpen(mode), $"{mode} opened: {StackText()}");
-            require(PromptStripForSelfTest == "B Back" && _pad.Canvas is not { Visible: true }, $"{mode} is the original's and names the way back: '{PromptStripForSelfTest}'");
+            // The pages of the frame name its buttons too; the logbook has its own picture.
+            var page = PadPageFrame.TabOf(PadPages.Of(mode)) is not null;
+            require(mode == InterfaceMode.Logbook ? _pad.Canvas is { Visible: true } && PromptStripForSelfTest.Length == 0
+                : PromptStripForSelfTest == (page ? "B Back | LB Previous page | RB Next page | View Close" : "B Back") && _pad.Canvas is not { Visible: true }, $"{mode} names the way back: '{PromptStripForSelfTest}'");
             await press(JoyButton.B);
             require(!AnyWindowOpen, $"B closed {mode}: {StackText()}");
             seen.Add(mode.ToString());
@@ -139,7 +143,7 @@ public partial class ViewerToolsApp
             var look = $"{(hd ? "HD" : "Original look")}, rules {rules}";
             OpenInventory(); await frames(2);
             require(WindowOpen(InterfaceMode.Inventory) && !drawn(), $"{look}: the inventory is the original's");
-            var page = PadSamplePage.List();
+            var page = PadSamplePage.List([.. PadThings(require)]);
             // A layer that was open before has the focus where it was left.
             _pad.Layers.Open(page); await frames(1);
             require(_pad.Layers.Focus == (first ? "row 1" : "row 2"), $"{look}: the focus is where it was left: {_pad.Layers.Focus}");
@@ -148,7 +152,8 @@ public partial class ViewerToolsApp
             var canvas = _pad.Canvas!;
             require(drawn() && _pad.Layers.Focus == "row 3" && PromptStripForSelfTest.Length == 0, $"{look}: the layer is drawn and D-pad and stick moved its focus: {_pad.Layers.Focus} '{PromptStripForSelfTest}'");
             require(canvas.Marks[0].Kind == PadMarkKind.Cover && canvas.Marks[0].Colour.A == 255 && canvas.Layer > _inventoryPanel!.Layer && canvas.Layer > _gameBarPanel!.Layer, $"{look}: it covers the bars and the window");
-            require(canvas.OwnFont && canvas.Writes("Abcxyz 0189 …—·×% Привет, щёголь! Ёжъ"), "the font of the project draws Latin and Cyrillic");
+            require(canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Picture && canvas.Picture(mark.Text) is not null), $"{look}: a row of a thing has its picture");
+            require(canvas.OwnFont && canvas.Writes("Abcxyz 0189 …—−·×% Привет, щёголь! Ёжъ"), "the font of the project draws Latin and Cyrillic");
             require(!canvas.Marks.Any(mark => mark.Text == "Sell"), "a prompt without an effect is not shown");
             await press(JoyButton.Y);
             require(page.Done.Count == 0, "and its button does nothing: " + string.Join(",", page.Done));
@@ -183,10 +188,18 @@ public partial class ViewerToolsApp
             await press(JoyButton.B);
             require(_pad.Layers.Top == page, $"{look}: B takes the question away");
             await press(JoyButton.B);
-            require(!drawn() && InventoryOpen && PromptStripForSelfTest == "B Back", $"{look}: B takes the layer away and the window is there: '{PromptStripForSelfTest}'");
+            require(!drawn() && InventoryOpen && PromptStripForSelfTest.StartsWith("B Back", StringComparison.Ordinal), $"{look}: B takes the layer away and the window is there: '{PromptStripForSelfTest}'");
             await press(JoyButton.B);
             require(!InventoryOpen, $"{look}: B closed the window");
         }
+    }
+
+    // Things the hero has whose picture the canvas finds, for a list with pictures.
+    private string[] PadThings(Action<bool, string> require)
+    {
+        string[] things = [.. _areaSession!.QueryHeroGrid().Items.Select(entry => entry.Entity).Where(item => _pad.EnsureCanvas().Picture(item) is not null).Take(7)];
+        require(things.Length > 0, "a thing of the hero has a picture");
+        return things;
     }
 
     // The sizes of the handhelds, over the whole window.
@@ -213,13 +226,14 @@ public partial class ViewerToolsApp
                     var path = System.IO.Path.GetFullPath($"{prefix}-{name}-{part}.png");
                     require(image.SavePng(path) == Error.Ok, "saved " + path);
                 }
-                foreach (var (part, pages) in new (string, PadSamplePage[])[] { ("list", [PadSamplePage.List()]), ("question", [PadSamplePage.List(), PadSamplePage.Question()]), ("world", [PadSamplePage.OverWorld()]) })
+                foreach (var (part, pages) in new (string, PadSamplePage[])[] { ("list", [PadSamplePage.List([.. PadThings(require)])]), ("question", [PadSamplePage.List(), PadSamplePage.Question()]), ("world", [PadSamplePage.OverWorld()]) })
                 {
                     foreach (var page in pages) _pad.Layers.Open(page);
                     await press(JoyButton.LeftStick);
                     await Save(part);
                     _pad.Layers.Close(pages[0].Layer.Id);
                 }
+                await PadPageCapturesAsync(require, frames, press, Save);
                 await PadTalkCaptureAsync(require, frames, press, mouse, Save);
                 await PadMenuCapturesAsync(System.IO.Path.GetFullPath($"{prefix}-{name}"), frames, press, require);
             }

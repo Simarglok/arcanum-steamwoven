@@ -183,7 +183,8 @@ public sealed class PadPictureTests
     [TestMethod]
     public void Every_text_and_border_has_the_contrast_of_the_rules()
     {
-        foreach (var (ink, ground) in new[] { (PadPicture.Light, PadPicture.Page), (PadPicture.Light, PadPicture.Plate), (PadPicture.Dim, PadPicture.Page), (PadPicture.Off, PadPicture.Page), (PadPicture.Dark, PadPicture.Light), (PadPicture.OffDark, PadPicture.Light), (PadPicture.Light, PadPicture.OffDark) })
+        foreach (var (ink, ground) in new[] { (PadPicture.Light, PadPicture.Page), (PadPicture.Light, PadPicture.Plate), (PadPicture.Dim, PadPicture.Page), (PadPicture.Off, PadPicture.Page), (PadPicture.Dark, PadPicture.Light), (PadPicture.OffDark, PadPicture.Light), (PadPicture.Light, PadPicture.OffDark),
+            (PadPicture.Blue, PadPicture.Plate), (PadPicture.Green, PadPicture.Plate), (PadPicture.Red, PadPicture.Plate) })
             Assert.IsGreaterThanOrEqualTo(4.5, Contrast(ink, ground), $"{ink} on {ground}");
         Assert.IsGreaterThanOrEqualTo(3, Contrast(PadPicture.Border, PadPicture.Plate));
     }

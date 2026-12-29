@@ -191,7 +191,7 @@ public sealed class PadStackTests
     [TestMethod]
     public void A_press_that_closed_a_window_of_the_original_does_not_act_on_the_screen_behind_it()
     {
-        var left = 0; var stack = new PadStack(PadOriginalPage.Pages(() => left++));
+        var left = 0; var stack = new PadStack(PadOriginalPage.Pages(() => left++, null));
         var (choice, b, none) = (PadPages.Of(InterfaceMode.SkillTarget), new PadFrame(B), default(PadFrame));
         void Play(string screen, params PadFrame[] changes) => stack.Play(screen, changes, changes.Length > 0 ? changes[^1] : none, PadHoldMode.Hold, .016);
         Play(choice); Play(PadPages.OutsidePanel);
@@ -257,7 +257,7 @@ public sealed class PadStackTests
     public void Every_mode_without_a_page_shows_the_original_and_B_leads_back(InterfaceMode mode, string back)
     {
         var left = 0;
-        var driver = new PadDriver(new PadStack(PadOriginalPage.Pages(() => left++)));
+        var driver = new PadDriver(new PadStack(PadOriginalPage.Pages(() => left++, null)));
         driver.Stack.Follow(PadPages.Of(mode)); driver.Wait(0);
         Assert.IsTrue(driver.Stack.LeavesInputToOriginal, "the original's picture takes the presses");
         Assert.AreEqual(mode == InterfaceMode.Game ? "" : "B Back", driver.Prompts);
@@ -277,7 +277,7 @@ public sealed class PadStackTests
     [TestMethod]
     public void All_layers_keep_the_sizes_and_the_way_back()
     {
-        var pages = PadOriginalPage.Pages(() => { });
+        var pages = PadOriginalPage.Pages(() => { }, null);
         foreach (var mode in Enum.GetValues<InterfaceMode>()) _ = pages[PadPages.Of(mode)];
         _ = pages[PadPages.OutsidePanel];
         Assert.IsEmpty(pages.All.SelectMany(PadLayerCheck.Faults).ToArray());

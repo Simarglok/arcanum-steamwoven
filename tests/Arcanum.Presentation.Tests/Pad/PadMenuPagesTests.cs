@@ -27,7 +27,7 @@ public sealed class PadMenuPagesTests
         public Game()
         {
             _questions = PadMenuQuestions.All(this, (() => null, _ => { }), (() => null, _ => { }));
-            Pad = new(new PadStack(PadOriginalPage.Pages(() => { }, new PadMenuPage(this), new PadSavesPage(this)))
+            Pad = new(new PadStack(PadOriginalPage.Pages(() => { }, null, new PadMenuPage(this), new PadSavesPage(this)))
             {
                 Menu = () => { Presses++; if (Menu is null) Open(AreaMenuWindow.InPlay); else (Menu, Saves) = (null, null); Follow(); }
             });

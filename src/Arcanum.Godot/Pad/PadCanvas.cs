@@ -33,6 +33,12 @@ internal sealed partial class PadCanvas : CanvasLayer
         ReadFont();
     }
 
+    /// <summary>The picture of a thing by the name a page gives it; null while it has none.</summary>
+    public Func<string, Texture2D?> Picture { get; set; } = _ => null;
+
+    // The pictures of what is drawn: they change without the marks when the interface goes from HD to the original look, or when one is read later.
+    private Texture2D?[] _pictures = [];
+
     /// <summary>What is drawn now.</summary>
     internal IReadOnlyList<PadMark> Marks { get; private set; } = [];
 
@@ -51,7 +57,8 @@ internal sealed partial class PadCanvas : CanvasLayer
     {
         var resized = Fit();
         var marks = PadPicture.Draw(layers, family, holds, Measure);
-        if (resized || !marks.SequenceEqual(Marks)) { Marks = marks; _view.QueueRedraw(); }
+        Texture2D?[] pictures = [.. marks.Where(mark => mark.Kind == PadMarkKind.Picture).Select(mark => Picture(mark.Text))];
+        if (resized || !marks.SequenceEqual(Marks) || !pictures.SequenceEqual(_pictures)) { (Marks, _pictures) = (marks, pictures); _view.QueueRedraw(); }
         _view.Modulate = new(1, 1, 1, opacity);
         Layer = layers.Question is null ? Number : OverAll;
         Visible = true;
@@ -139,6 +146,7 @@ internal sealed partial class PadCanvas : CanvasLayer
 
     private void Draw()
     {
+        var picture = 0;
         foreach (var mark in Marks)
         {
             var colour = Of(mark.Colour);
@@ -150,9 +158,17 @@ internal sealed partial class PadCanvas : CanvasLayer
                 case PadMarkKind.Dashes: Dashes(On(mark.Box), colour, Line(mark.Size)); break;
                 case PadMarkKind.Text: Text(mark.Text, On(mark.Box).Position, mark.Size, mark.Heavy, colour); break;
                 case PadMarkKind.Sign: Sign(mark, colour); break;
+                case PadMarkKind.Picture: if (_pictures[picture++] is { } thing) _view.DrawTextureRect(thing, Within(On(mark.Box), thing.GetSize()), false); break;
                 case PadMarkKind.Tail: var tail = On(mark.Box); _view.DrawColoredPolygon([tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)], colour); break;
             }
         }
+    }
+
+    // As large as the box allows, in the middle of it, with its own proportions.
+    private static Rect2 Within(Rect2 box, Vector2 size)
+    {
+        var fitted = size * Math.Min(box.Size.X / size.X, box.Size.Y / size.Y);
+        return new((box.Position + (box.Size - fitted) / 2).Round(), fitted);
     }
 
     private void Box(Rect2 box, Color? fill, Color? line, int width, double radius)

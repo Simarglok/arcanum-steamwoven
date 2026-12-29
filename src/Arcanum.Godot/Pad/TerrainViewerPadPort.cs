@@ -18,7 +18,27 @@ public partial class TerrainViewerApp : IViewerPadPort
     void IViewerPadPort.EndStickFollow() => _camera?.EndStickFollow(); // the walk it orders is not followed
     // A change of place that waits for its fade takes no press either, as HandleWorldPulse has it.
     string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || HeroDeathCovering || MovieCovering || ReportWindowOpen || PaletteOpen ? PadPages.OutsidePanel
-        : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? MainMenuOpen && PadMenuPage.Shows(menu.Window) ? PadPages.Menu : PadPages.OutsidePanel : PadPages.Of(_interfaceWindows.Stack.Current);
+        : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? MainMenuOpen && PadMenuPage.Shows(menu.Window) ? PadPages.Menu : PadPages.OutsidePanel : WindowScreen;
+    // The quantity box is a question over the window that asked, and the Fate Points window is no mode of the stack.
+    private string WindowScreen => _interfaceWindows.Stack.Modes is var modes && modes[^1] == InterfaceMode.QuantityPicker ? PadPages.Of(modes[^2])
+        : modes[^1] == InterfaceMode.Game && FateOpen ? PadPages.Fate : PadPages.Of(modes[^1]);
+    (IAreaQuantityHost Host, string Name)? IViewerPadPagesHost.AskingPile => _interfaceWindows.Stack.Current == InterfaceMode.QuantityPicker && !MainMenuOpen && !SaveListOpen && !ReportWindowOpen
+        && AskingQuantityHost is { Quantity: not null } host && _quantityMove is { } move ? (host, move.Name) : null;
+    bool IViewerPadPagesHost.SpellsShown => _spellPane is { Shown: true };
+    AreaLogbookView? IViewerPadPagesHost.Logbook => LogbookOpen ? _logbookPanel?._view : null;
+    void IViewerPadPagesHost.ChooseLogbookTab(AreaLogbookTab tab) => SelectLogbookTab(tab);
+    AreaMessageLog IViewerPadPagesHost.MessageLog => _messageLog;
+    Texture2D? IViewerPadPagesHost.ItemPicture(string item) => InventoryItemArt(item);
+
+    void IViewerPadPagesHost.PressButton(AreaBarButton button) => RunBarButton(button, new([], button, false));
+    void IViewerPadPagesHost.PressSpells(bool open) { if (open) PaneKey(true, ShowSpellPane); else PaneKey(false, () => { _spellPane?.HidePane(); _spellNotice = null; }); }
+    string? IViewerPadPagesHost.SpellsRefusal => AreaGameBarRules.SpellsRefusal(SpellMapActive && _areaSession?.QueryHero() is not null, BarSurfaces());
+    string? IViewerPadPagesHost.BarNotice => _gameBarNotice;
+    bool IViewerPadPagesHost.WindowOpen(InterfaceMode mode) => WindowOpen(mode);
+    bool IViewerPadPagesHost.FateOpen => FateOpen;
+    bool IViewerPadPagesHost.MapComes => _worldMapPress is not null;
+    bool IViewerPadPagesHost.AnotherHasTheTurn => AnotherHasTheTurn;
+    (bool Dead, bool Unconscious) IViewerPadPagesHost.HeroDown => HeroDownState();
     // The menu and the list behind them ask the pad nothing.
     private bool ReportWindowOpen => BugReportOpen || OwnerQaOpen;
     AreaMainMenu? IViewerPadMenuHost.Menu => MainMenuOpen && !ReportWindowOpen ? _mainMenu : null;

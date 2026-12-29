@@ -1,0 +1,187 @@
+using Arcanum.Input;
+using Arcanum.World;
+
+namespace Arcanum.Presentation.Pad;
+
+/// <summary>The pages of the pad in the order of their tabs.</summary>
+public enum PadTab { Inventory, Character, Spells, Schematics, Logbook, Map, Rest, Fate }
+
+/// <summary>What became of the wish to open a page.</summary>
+public enum PadOpening
+{
+    Opened,
+    /// <summary>The game opens it by itself in a moment, such as the map when the hero has ended the step.</summary>
+    Waits,
+    Refused,
+}
+
+/// <summary>What the frame of the pages asks of the game and orders it.</summary>
+public interface IPadPagesPort
+{
+    /// <summary>Opens the page's window through the opener its key uses; no other page is open then.</summary>
+    /// <returns>With a refusal the reason in words; empty when the game gives none.</returns>
+    (PadOpening Opening, string Why) Open(PadTab tab);
+    /// <summary>Closes the page's window as its key does.</summary>
+    void Close(PadTab tab);
+    /// <summary>The pane of spells is shown. It is no mode of the interface, so the frame asks.</summary>
+    bool SpellsShown { get; }
+    /// <summary>A running clock.</summary>
+    double Seconds { get; }
+    double Measure(string text, double size, bool heavy);
+}
+
+/// <summary>
+/// The frame of the pages: the tabs, LB and RB through them, View to leave. Which page is open is the game's to know (<see cref="Screen"/>); the frame remembers only
+/// the last one for the next time. A page that refuses says why, and the frame goes on to the next one.
+/// </summary>
+public sealed class PadPageFrame(IPadPagesPort game)
+{
+    public const string Before = "page before", After = "page after", Close = "close", PartBefore = "part before", PartAfter = "part after";
+
+    /// <summary>The text of the tabs and of the parts.</summary>
+    public const double TabText = 24;
+    /// <summary>Where the parts of a page and the page itself begin; the line of prompts is below <see cref="Bottom"/>.</summary>
+    public const double PartsTop = 130, Top = 208, Bottom = 946;
+    private const double Left = 96, Width = 1728, TabsTop = 54, TabHeight = 56, SignWidth = 68, NoticeSeconds = 5;
+    private const int Tabs = 8;
+
+    private static readonly string[] Screens =
+    [
+        PadPages.Of(InterfaceMode.Inventory), PadPages.Of(InterfaceMode.Character), PadPages.Spells, PadPages.Of(InterfaceMode.Schematic), PadPages.Of(InterfaceMode.Logbook),
+        PadPages.Of(InterfaceMode.WorldMap), PadPages.Of(InterfaceMode.Sleep), PadPages.Fate,
+    ];
+
+    private PadTab _last;
+    private bool _spells;
+    private string _notice = string.Empty;
+    private double _until;
+
+    /// <summary>The rows of every page: LB, RB and View.</summary>
+    public static IReadOnlyList<PromptEntry> Rows { get; } =
+        [PadLayer.Row(Before, "Previous page", ControllerButtons.LB), PadLayer.Row(After, "Next page", ControllerButtons.RB), PadLayer.Row(Close, "Close", ControllerButtons.View)];
+
+    /// <summary>The rows of a page with parts: LT and RT.</summary>
+    public static IReadOnlyList<PromptEntry> PartRows { get; } =
+        [PadLayer.Row(PartBefore, "Previous part", PromptTrigger.Left), PadLayer.Row(PartAfter, "Next part", PromptTrigger.Right)];
+
+    /// <summary>The layer of a page the pad draws. The signs of the frame stand at its tabs, so no prompt names them.</summary>
+    public static PadLayer Layer(PadTab tab, bool parts, params IReadOnlyList<PromptEntry> rows) => new(ScreenOf(tab), [.. rows, .. Rows, .. parts ? PartRows : []])
+    {
+        CoversWorld = true, StopsWorld = true, Unnamed = [Before, After, Close, PartBefore, PartAfter],
+    };
+
+    public static string ScreenOf(PadTab tab) => Screens[(int)tab];
+
+    /// <summary>The page a screen is; null when it is none.</summary>
+    public static PadTab? TabOf(string screen) => Array.IndexOf(Screens, screen) is >= 0 and var at ? (PadTab)at : null;
+
+    /// <summary>The page that is open, else the last one that was.</summary>
+    public PadTab Last => _last;
+
+    /// <summary>What the last page that refused said, for some seconds; null when nothing.</summary>
+    public string? Notice => _notice.Length > 0 && game.Seconds < _until ? _notice : null;
+
+    /// <summary>The screen the pad shows for the one of the game. The pane of spells lies in the world, so only the frame knows that it is a page now; any window over it ends that.</summary>
+    public string Screen(string screen)
+    {
+        _spells &= game.SpellsShown && screen is PadLayer.World or PadPages.Menu or PadPages.Saves or PadPages.OutsidePanel;
+        if (_spells && screen == PadLayer.World) screen = PadPages.Spells;
+        if (TabOf(screen) is { } tab) _last = tab;
+        return screen;
+    }
+
+    /// <summary>View in the world: the last page.</summary>
+    public void Open() => Go(_last, 1, Tabs);
+
+    /// <summary>View and B on a page: back to the world.</summary>
+    public void Leave() => Shut(_last);
+
+    /// <summary>The buttons of the frame on an open page; false when the action is not one of them.</summary>
+    public bool Do(string action)
+    {
+        switch (action)
+        {
+            case Before: Turn(-1); return true;
+            case After: Turn(1); return true;
+            case Close: Leave(); return true;
+            default: return false;
+        }
+    }
+
+    private void Turn(int step)
+    {
+        Shut(_last);
+        // When every other page refuses, the last try is the page that was open.
+        Go(Next(_last, step), step, Tabs);
+    }
+
+    private static PadTab Next(PadTab tab, int step) => (PadTab)(((int)tab + step + Tabs) % Tabs);
+
+    private void Shut(PadTab tab)
+    {
+        if (tab == PadTab.Spells) _spells = false;
+        game.Close(tab);
+    }
+
+    private void Go(PadTab tab, int step, int tries)
+    {
+        var refusals = new List<string>();
+        for (; tries > 0; tries--, tab = Next(tab, step))
+        {
+            var (opening, why) = game.Open(tab);
+            if (opening == PadOpening.Refused) { refusals.Add($"{tab}: {(why.Length > 0 ? why : "cannot be opened now")}"); continue; }
+            _last = tab;
+            _spells = tab == PadTab.Spells && opening == PadOpening.Opened;
+            break;
+        }
+        // No more than the line can hold; with eight refusals the first two tell enough.
+        (_notice, _until) = (string.Join(" · ", refusals.Take(2)), game.Seconds + NoticeSeconds);
+    }
+
+    /// <summary>The line of the tabs with LB and RB at its ends and, for a page with parts, their line with LT and RT.</summary>
+    /// <param name="parts">The names of the parts; empty for a page without.</param>
+    /// <param name="part">The part that is open.</param>
+    public IReadOnlyList<PadElement> Elements(PadTab tab, IReadOnlyList<string> parts, int part)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        return [.. Strip("tab", TabsTop, Enum.GetNames<PadTab>(), (int)tab, ControllerButtons.LB, ControllerButtons.RB, PromptTrigger.None, PromptTrigger.None),
+            .. parts.Count == 0 ? [] : Strip("part", PartsTop, parts, part, ControllerButtons.None, ControllerButtons.None, PromptTrigger.Left, PromptTrigger.Right)];
+    }
+
+    // The names share the width by their length. The open one is a plate, heavy and with a light border.
+    private IEnumerable<PadElement> Strip(string id, double top, IReadOnlyList<string> names, int open, ControllerButtons before, ControllerButtons after, PromptTrigger left, PromptTrigger right)
+    {
+        const double gap = 6;
+        var widths = names.Select(name => game.Measure(name, TabText, true) + 2 * PadPicture.Padding).ToArray();
+        var free = (Width - 2 * SignWidth - gap * (names.Count + 1) - widths.Sum()) / names.Count;
+        var x = Left;
+        yield return Sign(id + " before", x, before, left);
+        x += SignWidth + gap;
+        for (var i = 0; i < names.Count; i++)
+        {
+            var width = widths[i] + free;
+            yield return new($"{id} {i}", i == open ? PadElementKind.Entry : PadElementKind.Label, new(x, top, width, TabHeight), names[i], TabText) { Centred = true, TakesFocus = false, Marked = i == open };
+            x += width + gap;
+        }
+        yield return Sign(id + " after", x, after, right);
+
+        PadElement Sign(string name, double at, ControllerButtons button, PromptTrigger trigger) => new(name, PadElementKind.Label, new(at, top, SignWidth, TabHeight)) { Button = button, Trigger = trigger };
+    }
+}
+
+/// <summary>The parts of a page on LT and RT: each keeps its own focus.</summary>
+/// <param name="held">The element that has the focus of the page now.</param>
+/// <param name="focus">Puts the focus of the page on an element.</param>
+public sealed class PadParts(Func<string?> held, Action<string> focus)
+{
+    private readonly Dictionary<int, string> _held = [];
+
+    /// <summary>The part <paramref name="step"/> after one of <paramref name="count"/>, round at the ends. Its focus is where it was left.</summary>
+    public int Turn(int from, int step, int count)
+    {
+        if (held() is { } now) _held[from] = now;
+        var to = (from + step + count) % count;
+        if (_held.TryGetValue(to, out var then)) focus(then);
+        return to;
+    }
+}

@@ -25,10 +25,10 @@ internal static class PadLayerCheck
             var box = element.Box;
             if (element.Text.Length > 0 && element.TextSize < SmallestText(element.Kind)) Bad($"'{element.Id}' has text of {element.TextSize}, at least {SmallestText(element.Kind)}");
             if (element.TakesFocus && (box.Width < Touch || box.Height < Touch)) Bad($"'{element.Id}' is {box.Width} x {box.Height}, at least {Touch}");
-            if ((element.TakesFocus || element.Text.Length > 0) && (box.X < Edge || box.Y < Edge || box.Right > Width - Edge || box.Bottom > Height - Edge)) Bad($"'{element.Id}' stands over the edge");
+            if (!element.Hidden && (element.TakesFocus || element.Text.Length > 0) && (box.X < Edge || box.Y < Edge || box.Right > Width - Edge || box.Bottom > Height - Edge)) Bad($"'{element.Id}' stands over the edge");
         }
         foreach (var lost in elements.Where(element => element.TakesFocus).Select(element => element.Id).Except(Reached(page))) Bad($"'{lost}' is never reached");
-        var prompts = elements.Where(element => element.TakesFocus).Select(element => (string?)element.Id).DefaultIfEmpty(null).Max(focus => PadStack.Acting(page, focus, PadHoldMode.Hold).Count);
+        var prompts = elements.Where(element => element.TakesFocus).Select(element => (string?)element.Id).DefaultIfEmpty(null).Max(focus => PadStack.Acting(page, focus, PadHoldMode.Hold).Count(entry => !page.Layer.Unnamed.Contains(entry.Row.Id)));
         if (prompts > PadStack.MostPrompts) Bad($"{prompts} prompts, at most {PadStack.MostPrompts}");
         if (id != PadLayer.World && page.Layer.Rows.Entries.All(row => row.Id != PadLayer.Back || row.Button != ControllerButtons.B)) Bad("B does not lead back");
         return faults;

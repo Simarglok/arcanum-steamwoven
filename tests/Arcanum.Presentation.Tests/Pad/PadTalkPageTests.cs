@@ -50,7 +50,7 @@ public sealed class PadTalkPageTests
         var talk = new Talk();
         talk.Say(line, answers);
         PadStack stack = null!;
-        stack = new PadStack(PadOriginalPage.Pages(() => { }, new PadTalkPage(talk, id => stack.SetFocus(id))));
+        stack = new PadStack(PadOriginalPage.Pages(() => { }, null, new PadTalkPage(talk, id => stack.SetFocus(id))));
         talk.Driver = new PadDriver(stack);
         stack.Follow(PadPages.Of(Arcanum.World.InterfaceMode.Dialog));
         talk.Driver.Wait(0);
