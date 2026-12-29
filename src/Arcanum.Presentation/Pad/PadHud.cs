@@ -78,6 +78,7 @@ public sealed class PadHudMessages
     private const double LeastSeconds = 4, LettersASecond = 18;
 
     private readonly List<(string Text, double Until)> _shown = [];
+    private readonly List<AreaMessageEntry> _told = [];
     private AreaMessageEntry? _newest;
     private int _posts;
 
@@ -86,13 +87,21 @@ public sealed class PadHudMessages
     /// <summary>How long a message stands: time to look up and to read it.</summary>
     public static double SecondsFor(string text) { ArgumentNullException.ThrowIfNull(text); return LeastSeconds + text.Length / LettersASecond; }
 
+    /// <summary>A message the log shows for a moment and does not keep, such as a line of a script or the note of a save; it is taken at the next <see cref="Step"/>. One that is kept comes from the log.</summary>
+    public void Tell(AreaMessageEntry entry) { ArgumentNullException.ThrowIfNull(entry); if (!entry.Stored) _told.Add(entry); }
+
     /// <summary>One frame: takes the new messages of the log and drops those whose time is over.</summary>
     /// <param name="seconds">A clock in real time.</param>
     public void Step(AreaMessageLog log, double seconds)
     {
         ArgumentNullException.ThrowIfNull(log);
         var changed = _shown.RemoveAll(message => message.Until <= seconds) > 0;
-        if (log.Count == 0) { changed |= _shown.Count > 0; _shown.Clear(); (_newest, _posts) = (null, log.Posts); }
+        if (log.Count == 0)
+        {
+            // Only a log that was emptied takes its messages along; what was told stays beside a log that is empty still.
+            if (_newest is not null) { changed |= _shown.Count > 0; _shown.Clear(); }
+            (_newest, _posts) = (null, log.Posts);
+        }
         else if (log.Posts != _posts)
         {
             var (history, posts) = (log.History, log.Posts - _posts);
@@ -101,16 +110,20 @@ public sealed class PadHudMessages
             while (known >= 0 && !ReferenceEquals(history[known], _newest)) known--;
             // The newest again is not stored a second time; it stands anew.
             var from = known == history.Count - 1 ? known : Math.Max(known + 1, history.Count - posts);
-            foreach (var entry in history.Skip(from))
-            {
-                var text = TextOf(entry);
-                _shown.RemoveAll(message => message.Text == text);
-                if (text.Length > 0) _shown.Add((text, seconds + SecondsFor(text)));
-            }
-            if (_shown.Count > Most) _shown.RemoveRange(0, _shown.Count - Most);
+            foreach (var entry in history.Skip(from)) Add(entry, seconds);
             (_newest, changed) = (history[^1], true);
         }
+        foreach (var entry in _told) { Add(entry, seconds); changed = true; }
+        _told.Clear();
+        if (_shown.Count > Most) _shown.RemoveRange(0, _shown.Count - Most);
         if (changed) Shown = [.. _shown.Select(message => message.Text)];
+    }
+
+    private void Add(AreaMessageEntry entry, double seconds)
+    {
+        var text = TextOf(entry);
+        _shown.RemoveAll(message => message.Text == text);
+        if (text.Length > 0) _shown.Add((text, seconds + SecondsFor(text)));
     }
 
     private static string TextOf(AreaMessageEntry entry) => string.Join(" ", new[] { entry.Title, entry.Line, entry.Detail }.Where(part => part.Length > 0));

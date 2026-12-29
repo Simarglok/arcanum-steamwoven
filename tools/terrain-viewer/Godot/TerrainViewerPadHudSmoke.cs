@@ -95,7 +95,71 @@ public partial class ViewerToolsApp
         require(Hud() && !Strips() && PromptStripForSelfTest == "B Back", $"the HUD stays in the choice of a target: \"{PromptStripForSelfTest}\"");
         await press(JoyButton.B); await frames(2);
         require(!TargetModeOpen(InterfaceMode.SkillTarget) && Hud(), "B drops the choice");
+        await PadHudAsideAsync(require, frames, press, mouse, shift);
         GD.Print("ARC-GPAD-6599 native-smoke pad hud PASS " + PadHudTexts);
+    }
+
+    /// <summary>What comes over the HUD for a moment, the keys that need the strips, the pointer, and the messages the log does not keep.</summary>
+    private async Task PadHudAsideAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<Task> shift)
+    {
+        bool Strips() => _gameBarPanel is { Visible: true };
+        void Key(Key key, bool down) => GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down });
+        // A question, a movie and the cover of a death: no strips behind them.
+        HandleCloseRequest(); await frames(3);
+        require(QuitAsking && _pad.Hud.Stands && !Strips(), $"no strips behind the quit question: {_pad.Hud.Stands} {Strips()}");
+        _quitPanel!.PressForSelfTest(false); await frames(2);
+        require(!QuitAsking && _pad.Hud.Stands, "the HUD stands after the answer no");
+        _movieActive = true; // in this frame alone: with no movie in its queue the next one ends it
+        try { SyncControllerPrompts(); require(WorldModal && _pad.Hud.Stands && !Strips(), $"no strips behind a cover of the world: {_pad.Hud.Stands} {Strips()}"); }
+        finally { _movieActive = false; }
+        await press(JoyButton.LeftStick); await frames(2);
+
+        // The first press of a key that works on the strips counts, though the pad was in hand a moment ago.
+        var skills = _gameBar.IsOn(AreaBarButton.Skills);
+        Key(Godot.Key.K, true); Key(Godot.Key.K, false); await frames(2);
+        require(_gameBar.IsOn(AreaBarButton.Skills) != skills && Strips() && !_pad.Hud.Stands, $"K right after the pad works the strip: {_gameBarNotice}");
+        Key(Godot.Key.K, true); Key(Godot.Key.K, false); await frames(2);
+        require(_gameBar.IsOn(AreaBarButton.Skills) == skills, "K again takes it back");
+        await shift(); await press(JoyButton.LeftStick); await frames(2);
+        require(_pad.Hud.Stands, "the HUD is back after the key");
+        Key(Godot.Key.Enter, true); Key(Godot.Key.Enter, false); await frames(2);
+        require(_orderLine.IsOpen && Strips(), "Enter right after the pad opens the typed order in the strip");
+        Key(Godot.Key.Enter, true); Key(Godot.Key.Enter, false); await frames(2);
+        require(!_orderLine.IsOpen && !WorldModal, "Enter closes the empty line");
+
+        // The pointer that the pad hides explains nothing; one that a trackpad moves is seen, and no floating text stands beside the HUD.
+        await mouse(); await frames(2);
+        for (long until = 0; _hoverNames is null && SmokeWaiting(ref until);) await frames(1);
+        var (view, at) = (GetViewport().GetVisibleRect().Size, (Vector2?)null);
+        for (var y = view.Y * .1f; y < view.Y * .8f && at is null; y += 6)
+            for (var x = view.X * .05f; x < view.X * .95f && at is null; x += 6)
+            {
+                if (AreaObjectAtScreen(new(x, y), mask: AreaPointerPick.HoverMask) is null) continue;
+                HoverAtForSelfTest(new(x, y));
+                if (_hoverText is not null) at = new(x, y);
+            }
+        require(at is not null, $"something with a name lies in view {view}: names {_hoverNames?.Status}; over the world {_hoverOverWorld}, pointer {!_pad.HidesPointer}, modal {WorldModal} {MainMenuOpen}, focused {_worldFocused}");
+        await press(JoyButton.LeftStick); await frames(2);
+        HoverAtForSelfTest(at);
+        require(_pad.HidesPointer && _hoverText is null && _hoverPanel is not { Visible: true }, $"the hidden pointer explains nothing: {_hoverText}");
+        GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = JoyButton.LeftStick, Pressed = true, Device = SimulatedPadId });
+        GetViewport().PushInput(new InputEventMouseMotion { Position = at!.Value, GlobalPosition = at.Value, Relative = new(60, 0) });
+        await frames(3);
+        HoverAtForSelfTest(at);
+        require(_pad.Hud.Stands && !_pad.HidesPointer && Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Visible, "a trackpad shows the pointer beside the HUD");
+        require(_hoverText is not null && _hoverPanel is not { Visible: true }, "and no floating text stands at it");
+        for (var i = 0; i < 5; i++) await press(JoyButton.LeftStick);
+        await frames(2);
+        require(_pad.HidesPointer && Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Hidden, "at rest it goes again");
+        HoverReleaseForSelfTest();
+
+        // A line that the log shows and does not keep is a message; the explanation of a thing under the pointer is none.
+        var kept = _messageLog.Keep();
+        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, "A line of a script."), "pad smoke");
+        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, "An explanation."), "pad smoke", ofPointer: true);
+        await frames(2);
+        require(PadHudTexts.Contains("A line of a script.", StringComparison.Ordinal) && !PadHudTexts.Contains("An explanation.", StringComparison.Ordinal), "the line stands, the explanation does not: " + PadHudTexts);
+        kept();
     }
 
     private string PadCompanionJoins(Action<bool, string> require)
@@ -117,18 +181,25 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>The pictures of the HUD: by day and by night, in peace and in a round, with a hurt companion, a kept-up spell, poison and a message. The game is changed for them and not put back.</summary>
-    private async Task PadHudCapturesAsync(string prefix, string size, Func<int, Task> frames, Func<JoyButton, Task> press, Action<bool, string> require)
+    private async Task PadHudCapturesAsync(string prefix, string size, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Action<bool, string> require)
     {
         var session = _areaSession!;
         async Task Shot(string name)
         {
+            await mouse(); await frames(20);
+            require(!_pad.Hud.Stands && _gameBarPanel is { Visible: true }, "the strips stand for the picture " + name);
+            await Save("strips-" + name);
             await press(JoyButton.LeftStick); await frames(20);
             require(_pad.Hud.Stands, "the HUD stands for the picture " + name);
+            await Save("hud-" + name);
+        }
+        async Task Save(string name)
+        {
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var image = GetViewport().GetTexture().GetImage();
-            var path = System.IO.Path.GetFullPath($"{prefix}-{size}-hud-{name}.png");
+            var path = System.IO.Path.GetFullPath($"{prefix}-{size}-{name}.png");
             require(image.SavePng(path) == Error.Ok, "saved " + path);
-            GD.Print($"ARC-GPAD-6599 capture {size}-hud-{name}: {PadHudTexts}");
+            GD.Print($"ARC-GPAD-6599 capture {size}-{name}: {PadHudTexts}");
         }
         async Task Hour(int hour)
         {

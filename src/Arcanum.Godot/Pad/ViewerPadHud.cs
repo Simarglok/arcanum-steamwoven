@@ -1,3 +1,4 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
 using Arcanum.World;
 
@@ -14,7 +15,11 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadPort client)
     // Names and lives of companions are not known at once after a load, and no revision tells when they are.
     private const double AskAgain = .25;
 
+    // Longer than the device in hand takes to change (ActiveDeviceTracker), after which the keyboard's strips stand anyway.
+    private const double Aside = 1;
+
     private readonly PadHudMessages _messages = new();
+    private double _seconds, _asideUntil = double.NegativeInfinity;
     private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Godot.Vector2 View)? _stamp;
 
     /// <summary>The HUD stands in place of the strips, by the last frame.</summary>
@@ -27,15 +32,16 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadPort client)
     internal IReadOnlyList<PadElement> Elements { get; private set; } = [];
 
     /// <summary>Once a frame.</summary>
-    /// <param name="asked">The pad plays and the screen shows the HUD.</param>
+    /// <param name="plays">The pad is in hand and plays by layers.</param>
+    /// <param name="shows">The screen shows the HUD.</param>
     /// <param name="seconds">A clock in real time.</param>
-    public void Sync(bool asked, double seconds, float opacity)
+    public void Sync(bool plays, bool shows, double seconds, float opacity)
     {
+        _seconds = seconds;
         _messages.Step(client.Messages, seconds);
-        // A change of place and the question whether to quit lie over the world for a moment: the strips do not flash up behind them.
-        var stood = Stands;
-        Stands = client.HudFits && (asked || Stands && client.HudWaits);
-        if (Stands != stood) client.HudChanged();
+        if (!plays) _asideUntil = double.NegativeInfinity;
+        // A change of place, a question over the world, a movie and the cover of a death lie over the world for a while: the strips do not flash up behind them.
+        Stand(plays && seconds >= _asideUntil && client.HudFits && (shows || Stands && client.HudWaits));
         if (!Stands || scene.Session is not { } session) { Canvas?.Clear(); return; }
         if (Canvas is null) client.AddLayer(Canvas = new("PadHud", Number));
         var stamp = (ObjectMark.Of(session), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs / 60_000, client.BarLights.LitMask, _messages.Shown, (long)(seconds / AskAgain), client.ViewSize);
@@ -46,5 +52,23 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadPort client)
             Canvas.ShowHud(measure => Elements = facts is null ? [] : PadHud.Elements(facts, _messages.Shown, measure));
         }
         Canvas.Stand(opacity);
+    }
+
+    /// <summary>A key that works on the strips was pressed: they are back at once, before the keyboard counts as the device in hand.</summary>
+    public void StepAside()
+    {
+        if (!Stands) return;
+        _asideUntil = _seconds + Aside;
+        Stand(false);
+    }
+
+    /// <summary>A message the log shows and does not keep.</summary>
+    public void Tell(AreaMessageEntry entry) => _messages.Tell(entry);
+
+    private void Stand(bool stands)
+    {
+        if (Stands == stands) return;
+        Stands = stands;
+        client.HudChanged();
     }
 }

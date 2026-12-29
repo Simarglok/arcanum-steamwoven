@@ -63,7 +63,7 @@ public partial class ViewerToolsApp
             await Press(JoyButton.DpadDown);
             Require(!Drawn(), "another scheme draws no layer");
             _pad.Layers.Close("sample list");
-            if (System.Environment.GetEnvironmentVariable("ARC_PAD_CAPTURE") is { Length: > 0 } prefix) await PadCapturesAsync(prefix, Frames, Press, Require);
+            if (System.Environment.GetEnvironmentVariable("ARC_PAD_CAPTURE") is { Length: > 0 } prefix) await PadCapturesAsync(prefix, Frames, Press, Mouse, Require);
             GD.Print("ARC-GPAD-6639 native-smoke pad PASS " + string.Join(",", seen));
         }
         finally
@@ -203,7 +203,7 @@ public partial class ViewerToolsApp
     }
 
     // The sizes of the handhelds, over the whole window.
-    private async Task PadCapturesAsync(string prefix, Func<int, Task> frames, Func<JoyButton, Task> press, Action<bool, string> require)
+    private async Task PadCapturesAsync(string prefix, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Action<bool, string> require)
     {
         var panel = _gameBarPanel!;
         var (settings, suspended, window, hud) = (_gameSettings with { Pad = PadScheme.Direct }, SteamwovenHud.Suspended, GetWindow(), _hud?.Visible ?? false);
@@ -229,7 +229,7 @@ public partial class ViewerToolsApp
                     require(image.SavePng(path) == Error.Ok, "saved " + path);
                     _pad.Layers.Close(pages[0].Layer.Id);
                 }
-                await PadHudCapturesAsync(prefix, name, frames, press, require);
+                await PadHudCapturesAsync(prefix, name, frames, press, mouse, require);
             }
         }
         finally

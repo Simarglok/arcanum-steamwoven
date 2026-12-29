@@ -167,12 +167,20 @@ public sealed class PadHudTests
         // The explanation of a thing under the pointer is no message.
         log.Post(AreaMessageEntry.Text(AreaMessageKind.Hover, "Inventory"), 60_000); messages.Step(log, 60);
         Assert.IsEmpty(messages.Shown);
+        // A line that the log shows and does not keep is told by the one who posts it; one that it keeps comes from the log alone.
+        messages.Tell(AreaMessageEntry.Text(AreaMessageKind.Hover, "It is too far away.")); messages.Tell(AreaMessageEntry.Text(AreaMessageKind.Message, "Kept.")); messages.Step(log, 61);
+        CollectionAssert.AreEqual(new[] { "It is too far away." }, messages.Shown.ToArray());
+        messages.Step(log, 61 + PadHudMessages.SecondsFor("It is too far away."));
+        Assert.IsEmpty(messages.Shown);
         for (var i = 0; i < 5; i++) Post("Message " + i, 70);
         messages.Step(log, 70);
         CollectionAssert.AreEqual(new[] { "Message 2", "Message 3", "Message 4" }, messages.Shown.ToArray());
         Assert.HasCount(6, log.History);
-        log.Clear(); messages.Step(log, 70.1);
-        Assert.IsEmpty(messages.Shown);
+        // Another game empties the log and tells that it is loaded.
+        log.Clear(); messages.Tell(AreaMessageEntry.Text(AreaMessageKind.Hover, "Loaded.")); messages.Step(log, 70.1);
+        CollectionAssert.AreEqual(new[] { "Loaded." }, messages.Shown.ToArray());
+        messages.Step(log, 71);
+        Assert.HasCount(1, messages.Shown);
     }
 
     [TestMethod]

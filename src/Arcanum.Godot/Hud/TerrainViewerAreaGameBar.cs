@@ -174,7 +174,7 @@ public partial class TerrainViewerApp
         var line = AreaClockText.Line(content.Texts.Text(AreaClockLayout.TimeMessage), content.Texts.Text(AreaClockLayout.DateMessage),
             snapshot.GameTimestampMs, snapshot.ProfileBinding.StartYear, ClockDateOrderForSelfTest ?? _clockDateOrder);
         ClockLineForSelfTest = line;
-        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, line), "clock");
+        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, line), "clock", ofPointer: true);
     }
 
     // ARC-UI-089: frames with an HD key draw their HD redraw while the HD profile is on (InterfaceHd).
@@ -290,7 +290,7 @@ public partial class TerrainViewerApp
     {
         if (ConversationOpen || AnotherHasTheTurn) return;
         if (_gameBar.HoverMessage is { } message && _gameBarContent is { } content)
-            PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, content.Texts.Text(message)), "hover");
+            PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, content.Texts.Text(message)), "hover", ofPointer: true);
         // A rest over the bottom strip gives the window back to the pane whose button is still down (0x54B70B); one above it
         // gives the spells or skills pane's window to the log (0x54B7C0), not the weapon's spells.
         var down = _gameBar.IsOn(AreaBarButton.Spells) || _gameBar.IsOn(AreaBarButton.Skills);

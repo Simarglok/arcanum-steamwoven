@@ -101,7 +101,7 @@ public partial class TerrainViewerApp
 
     private void SchematicHoverEntry(AreaMessageEntry? entry)
     {
-        if (entry is not null) PostMessage(entry, "schematics hover");
+        if (entry is not null) PostMessage(entry, "schematics hover", ofPointer: true);
         else { _messageLog.ClearHover(); _gameBarPanel?.MessageLog.Render(); }
     }
 

@@ -34,9 +34,9 @@ public partial class TerrainViewerApp : IViewerPadPort
     Vector2 IViewerPadPort.ViewSize => GetViewport().GetVisibleRect().Size;
     void IViewerPadPort.AddLayer(CanvasLayer layer) => AddChild(layer);
     void IViewerPadPort.SyncPointer() => SyncPointer();
-    bool IViewerPadPort.HudFits => _readyArea is not null && _readyMode == TerrainViewerMode.Area && _areaSession?.QueryHero() is not null && !WorldModal && !_orderLine.IsOpen && _followerPortraits is not { MenuShown: true }
+    bool IViewerPadPort.HudFits => _readyArea is not null && _readyMode == TerrainViewerMode.Area && _areaSession?.QueryHero() is not null && !(PaletteOpen || AnyWindowOpen || SaveListOpen || MainMenuOpen) && !_orderLine.IsOpen && _followerPortraits is not { MenuShown: true }
         && (!ViewerAutomatedStorage.Automated || _gameBarForSelfTest);
-    bool IViewerPadPort.HudWaits => TransitionFadePending || QuitAsking;
+    bool IViewerPadPort.HudWaits => TransitionFadePending || ReportModalOpen || HeroDeathCovering || MovieCovering;
     void IViewerPadPort.HudChanged() { if (_readyArea is null) return; SyncGameBar(); RefreshFollowerPortraits(); }
     AreaMessageLog IViewerPadPort.Messages => _messageLog;
     AreaBarLights IViewerPadPort.BarLights => _gameBar.Lights;

@@ -240,20 +240,21 @@ internal sealed class ViewerPad
     // screen without a layer of its own. Nothing opens or closes by it. True while the layers are drawn, with their prompts.
     private bool ShowCanvas()
     {
-        var (shown, shows) = (HidesPointer, Plays && !Layers.LeavesInputToOriginal);
-        Hud.Sync(Plays && Layers.ShowsHud, ControllerNow, 1 - _client.RestCover);
+        var shows = Plays && !Layers.LeavesInputToOriginal;
+        Hud.Sync(Plays, Layers.ShowsHud, ControllerNow, 1 - _client.RestCover);
         if (shows)
         {
             if (Canvas is null) _client.AddLayer(Canvas = new());
             Canvas.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, 1 - _client.RestCover);
         }
         else Canvas?.Clear();
-        if (shown != HidesPointer) _client.SyncPointer();
+        var hides = Canvas is { Visible: true } || Hud.Stands && !Controllers.CursorVisible(ControllerNow);
+        if (HidesPointer != hides) { HidesPointer = hides; _client.SyncPointer(); }
         return shows;
     }
 
-    /// <summary>The pointer belongs to the mouse: over the canvas and beside the HUD there is none.</summary>
-    internal bool HidesPointer => Canvas is { Visible: true } || Hud.Stands;
+    /// <summary>The pointer belongs to the mouse: over the canvas there is none, and beside the HUD only while a trackpad or the gyro moves it. By the last frame.</summary>
+    internal bool HidesPointer { get; private set; }
 
     // The prompts of the top layer as the line of the original's font; empty when the layers do not play or name no button.
     private string LayerPrompts() => !Plays ? string.Empty

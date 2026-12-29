@@ -377,7 +377,7 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 | Clock with sun and moon | Right above: "Day, 14:05", "Night, 23:10" (day from 6 to 18). The date is still only on the original's clock, under the pointer |
 | Lit buttons of character, logbook, bag, map | Right: "New: level up, logbook, bag, map", until the window was opened |
 | Places of the kept-up spells | Right: one plate for each, "Kept up: ...". Empty and closed places are not told |
-| Message window | Left above: each new message of the log for 4 seconds and one more for every 18 letters, three at once. Explanations under the pointer are not shown |
+| Message window | Left above: each new message of the log for 4 seconds and one more for every 18 letters, three at once; also the lines it shows and does not keep (a script's line, the note of a save, a refusal). Explanations of what lies under the pointer are not shown |
 | Frames of the followers (not on the strips) | Left, over the values: name, health as a number, columns of health and fatigue; only while one is hurt, poisoned or down, or a fight goes on. "!" is low health, "down" is dead or unconscious |
 | Lamps of the points in a round | "Your turn: 14 points", or who acts. Cost, order of the turns and the button to end it come with [#6615](https://github.com/Simarglok/arcanum-steamwoven/issues/6615) |
 | Combat button | The sign "Combat" while the hero is in combat mode or a round runs |
@@ -388,7 +388,8 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 | Lamp of the hotkeys (Shift is held) | Nothing: it belongs to the keyboard |
 
 - **When it stands:** on every screen whose layer has `ShowsHud`: the world and the choice of a target. A page for one of them sets it. It goes with a window of the original, a typed order or an open menu of a follower, which need the strips; the strips do not
-  flash up behind a fade or the question whether to quit.
+  flash up behind a fade, a question over the world, a movie or the cover of a death. K and Enter work on the strips: they bring them back at once, before the keyboard counts as the device in hand.
+- **The pointer** is hidden beside the HUD and explains nothing; a trackpad or the gyro shows it while it moves, without the floating text.
 - **What is hidden with the strips:** the vials, the lamp panel with the list of turns, the frames of the followers and, when the player hid the bar with F10, its small windows. F10 itself is not touched: `InterfaceBarVisibility` keeps its state for mouse and keyboard.
 - **Its canvas** is a second `PadCanvas` on layer 0, under the texts over the heads, the numbers of damage and the bars of life (layer 1), so no plate covers them. The pad's own layers stay on layer 10.
 - **Size:** in calm play the plates cover about 2 % of the world, with room for the four near slots under the 11 % of the prototype; the test measures it. The middle stays free.
