@@ -175,7 +175,7 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/`, `archive/ARC-UI-6199/` (with those of #6200), `archive/ARC-UI-6202/` (with #6203 and #6204), `archive/ARC-UI-6205/`, `archive/ARC-UI-6206/`, `archive/ARC-UI-6209/` and `archive/ARC-UI-6211/` (chemicals, materials and traps), those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/`, `archive/ARC-UI-6199/` (with those of #6200), `archive/ARC-UI-6202/` (with #6203 and #6204), `archive/ARC-UI-6205/`, `archive/ARC-UI-6206/`, `archive/ARC-UI-6208/`, `archive/ARC-UI-6209/`, `archive/ARC-UI-6211/` (chemicals, materials and traps) and `archive/ARC-UI-6213/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
@@ -203,6 +203,8 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Chemicals ([#6211](https://github.com/Simarglok/arcanum-steamwoven/issues/6211)) | 22, all drawn | Monroe's Cleaner 4027, Doolittle's Glyceride 4041, ammonia 4043, Nimm's tincture 4046, unknown compound 9170 |
 | Materials and traps ([#6210](https://github.com/Simarglok/arcanum-steamwoven/issues/6210)) | 20: 19 drawn; the Vendigrothian sheet metal 9169 shows the mithril 9058 | none |
 | Pistols ([#6201](https://github.com/Simarglok/arcanum-steamwoven/issues/6201)) | 26: the revolver 126 by the pilot (both views); 5 refused, 18 not asked for, the inventory 129 waits for 128, whose recolour it is | none |
+| Devices and keys ([#6213](https://github.com/Simarglok/arcanum-steamwoven/issues/6213)) | 17, all drawn; the key 6000 was in the pilot already and is drawn a second time | none |
+| Staffs ([#6208](https://github.com/Simarglok/arcanum-steamwoven/issues/6208)) | 16, all drawn: 8 staffs in both views | none |
 | Maces and hammers, part 1 ([#6202](https://github.com/Simarglok/arcanum-steamwoven/issues/6202)) | 16: 14 drawn, the worn 102 by script from the worn 101, the worn 109 from its twin | none |
 | Maces and hammers, part 2 ([#6203](https://github.com/Simarglok/arcanum-steamwoven/issues/6203)) | 15, all drawn | none |
 | Bows ([#6204](https://github.com/Simarglok/arcanum-steamwoven/issues/6204)) | 24: 14 drawn, the worn 165 and the inventory 163 from their twins; refused and not made: worn 161, 164, 170, inventory 160, 161, 164, 166, 170 ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
@@ -314,6 +316,18 @@ Pistols:
 - **Ready for that round**: the part lists of all 23 drawings are in `words.json` (surfaces `pistol-*`), prompts and references in `archive/ARC-UI-6201/last-try/`, refused and never sent apart.
 - **One model, several items** in the originals: 121 and 131 (gilt and blued, or plain dark iron; 131 has no wide bell), 128, 129 and 132 (polished, rusted, dark with an engine muffler). The first good picture of a model is the reference for the others.
 - **The worn 129 has a lone black dot** on the empty ground: a slip of the original, not a part.
+
+Devices, keys and staffs:
+
+- **Requests**: 34 for 33 pictures; only the music box 9022 was asked for twice. **Moderation** refused none; the lockpicks were named "thin steel hand tools of a locksmith".
+- **Price**: the last 17 requests (16 staffs and the second music box) took the five-hour limit from 0 to 26 % at the last reading, before the final four, and the weekly one from 15 to 19 %.
+- **A speckled surface needs a named ornament**: "chased silver and brass" gave the lid of the music box black and white swirls. "Rows of little overlapping pointed leaves like scales in low relief" gave metal. Only the lid was taken from the second drawing, the box stayed.
+- **A light growing out of wood is not a set stone**: the growths of the mystic staff 270 came as glass eyes with a rim. A script of the task laid the light of the game there and let it fade into the bark. The words now say "no rim, no ring, not a glass eye".
+- **White dots can be holes**: on the stones of the arcane staff 271 the white pixels of the original are transparent. Look at the original on a dark and on a light ground before a dot is called a glint.
+- **Thin things broken by the pixels** came as thick beads or rings: the rings and rods of the skeleton key 9192, the spark of the shocking staff 263, the thread in the ball of the tesla rod 264. Scripts of the task drew them along the lit points of the original, uneven in width and light: an even white line looked pasted in.
+- **A shaft made straight leaves the outline**: the pixel steps of a leaning shaft are wide, and the pack import refuses a picture with more than 1 % of its ink farther than one original pixel from the outline. The straightened 261 had 1.1 %; its faint edge was trimmed. Measure this before the sheet.
+- **Look what is installed first**: a pilot picture stays in the group's list as `draw`. Compare the list with `interface/items/pictures/` of the pack before the first request; the dry run of the install found the key 6000 too late.
+- **Both views together**: the worn staff was asked for with the accepted inventory picture beside it, and wood, metal and number of rings matched in all eight.
 
 Axes:
 
