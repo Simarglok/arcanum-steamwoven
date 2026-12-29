@@ -28,8 +28,8 @@ internal static class PadLayerCheck
             if ((element.TakesFocus || element.Text.Length > 0) && (box.X < Edge || box.Y < Edge || box.Right > Width - Edge || box.Bottom > Height - Edge)) Bad($"'{element.Id}' stands over the edge");
         }
         foreach (var lost in elements.Where(element => element.TakesFocus).Select(element => element.Id).Except(Reached(page))) Bad($"'{lost}' is never reached");
-        var acting = page.Layer.Rows.Entries.Where(row => page.Can(row.Id, null) || elements.Any(element => element.TakesFocus && page.Can(row.Id, element.Id))).ToArray();
-        if (acting.Length > PadStack.MostPrompts) Bad($"{acting.Length} rows, at most {PadStack.MostPrompts}");
+        var prompts = elements.Where(element => element.TakesFocus).Select(element => (string?)element.Id).DefaultIfEmpty(null).Max(focus => PadStack.Acting(page, focus, PadHoldMode.Hold).Count);
+        if (prompts > PadStack.MostPrompts) Bad($"{prompts} prompts, at most {PadStack.MostPrompts}");
         if (id != PadLayer.World && page.Layer.Rows.Entries.All(row => row.Id != PadLayer.Back || row.Button != ControllerButtons.B)) Bad("B does not lead back");
         return faults;
     }

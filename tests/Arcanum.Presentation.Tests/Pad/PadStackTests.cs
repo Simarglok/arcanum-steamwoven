@@ -296,7 +296,7 @@ public sealed class PadStackTests
         Fault("over the edge", new("bag"), Entry("a", 20, 100));
         Fault("two elements 'a'", new("bag"), Entry("a", 100, 100), Entry("a", 100, 200));
         Fault("'b' is never reached", new("bag"), Entry("a", 100, 100) with { Down = "c" }, Entry("b", 105, 103), Entry("c", 100, 300) with { Up = "a" });
-        Fault("6 rows, at most 5", new("bag", PadLayer.Row("1", "1", A), PadLayer.Row("2", "2", X), PadLayer.Row("3", "3", Y), PadLayer.Row("4", "4", LB), PadLayer.Row("5", "5", RB)));
+        Fault("6 prompts, at most 5", new("bag", PadLayer.Row("1", "1", A), PadLayer.Row("2", "2", X), PadLayer.Row("3", "3", Y), PadLayer.Row("4", "4", LB), PadLayer.Row("5", "5", RB)));
         Fault("B does not lead back", new("bag", PadLayer.Row(PadLayer.Back, "Back", X)));
     }
 

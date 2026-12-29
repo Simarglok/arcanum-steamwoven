@@ -154,7 +154,7 @@ public sealed class PadStack
 
     // The rows that can act now, one for each button. Taps is false when only the held action can. A row whose held action cannot act, or need not be held
     // (Toggle), is a plain one, which acts at the press; one with nothing but its held action lends that to the next plain row on the button.
-    private static List<(PromptEntry Row, bool Taps)> Acting(IPadPage page, string? focus, PadHoldMode holds)
+    internal static List<(PromptEntry Row, bool Taps)> Acting(IPadPage page, string? focus, PadHoldMode holds)
     {
         var acting = new List<(PromptEntry Row, bool Taps)>();
         foreach (var row in page.Layer.Rows.Entries)
