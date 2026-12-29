@@ -64,6 +64,14 @@ def unkeyed(picture):
     return Image.fromarray(rgba, "RGBA")
 
 
+def spline(points: list):
+    """A smooth curve (n, 2) through the points."""
+    import numpy as np
+    p = np.array([points[0], *points, points[-1]], float)
+    return np.concatenate([[0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for t in np.linspace(0, 1, 60)]
+                           for a, b, c, d in zip(p, p[1:], p[2:], p[3:])])
+
+
 def cord(size: tuple[int, int], lines: list, width: float):
     """Twisted cords along smooth curves through the given points (units)."""
     import numpy as np
@@ -72,9 +80,7 @@ def cord(size: tuple[int, int], lines: list, width: float):
     draw = ImageDraw.Draw(out)
     wide = width * SCALE
     for points in lines:
-        p = np.array([points[0], *points, points[-1]], float)
-        curve = np.concatenate([[0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for t in np.linspace(0, 1, 60)]
-                                for a, b, c, d in zip(p, p[1:], p[2:], p[3:])])
+        curve = spline(points)
         curve = curve * SCALE + (10, 0)
         for x, y in curve:
             draw.ellipse([x - wide / 2, y - wide / 2, x + wide / 2, y + wide / 2], fill=(70, 46, 20, 255))
@@ -166,7 +172,7 @@ def shade(cutout, parts: list[dict]):
 
 def calm(cutout, parts: list[dict], seed: int):
     """The drawing with the grain of the named parts taken back: metal bands drawn like boards. A part is a strip (`along`: points in units, `width`). Its fine lines keep `keep` of
-    their strength (default 0.4), and irregular dark patches, pits and short pen strokes in every direction, as on worn metal, take their place. `spare` keeps discs [x, y, radius]
+    their strength (default 0.4), and irregular dark patches, pits and short pen strokes in every direction, as on worn metal, take their place (`wear` 0: none, for cloth). `spare` keeps discs [x, y, radius]
     (rivets) as they are drawn."""
     import numpy as np
     import schematic_core as core
@@ -178,19 +184,71 @@ def calm(cutout, parts: list[dict], seed: int):
     noise = lambda sigma: (lambda z: z / z.std())(ndi.gaussian_filter(random.standard_normal(cutout.shape[:2]), sigma))
     strokes = Image.new("L", (core.MW, core.MH))
     draw = ImageDraw.Draw(strokes)
-    for x, y, angle, length, dark in random.random((core.MW * core.MH // 120, 5)):
+    for x, y, angle, length, dark in random.random((core.MW * core.MH // 240, 5)):
         x, y, reach = x * core.MW, y * core.MH, 2 + 4 * length
         dx, dy = reach * np.cos(np.pi * angle), reach * np.sin(np.pi * angle)
         draw.line([x - dx, y - dy, x + dx, y + dy], fill=round(12 + 26 * dark * dark), width=2)
-    patches = -14 * np.clip(noise(7) + 0.6 * noise(3) - 0.5, 0, 2) - np.asarray(strokes) + 8
+    patches = -14 * np.clip(noise(7) + 0.6 * noise(3) - 0.5, 0, 2) - ndi.gaussian_filter(np.asarray(strokes, float), 0.7) + 8
     for part in parts:
         mask = Image.new("L", (core.MW, core.MH))
         ImageDraw.Draw(mask).line([tuple(v * core.K for v in point) for point in part["along"]], fill=255, width=round(part["width"] * core.K), joint="curve")
         for x, y, radius in part.get("spare", []):
             ImageDraw.Draw(mask).ellipse([(v + r) * core.K for r, v in ((-radius, x), (-radius, y), (radius, x), (radius, y))], fill=0)
         weight = ndi.gaussian_filter(np.asarray(mask) / 255, 1.2)[..., None]
-        out[..., :3] += weight * (patches[..., None] - (1 - part.get("keep", 0.4)) * fine)
+        out[..., :3] += weight * (part.get("wear", 1) * patches[..., None] - (1 - part.get("keep", 0.4)) * fine)
     out[..., :3] = np.clip(out[..., :3], 0, 255)
+    return out
+
+
+def wires(cutout, parts: list[dict]):
+    """Thin round wires the returned drawing lost or left too faint: `along` (master px), `width` px; a dark edge, a brown body and a pale line towards the light."""
+    import numpy as np
+    import schematic_core as core
+    from PIL import Image, ImageDraw
+    zoom = 4
+    body = Image.fromarray(np.clip(np.rint(cutout), 0, 255).astype(np.uint8), "RGBA")
+    layer = Image.new("RGBA", (core.MW * zoom, core.MH * zoom), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    for part in parts:
+        curve = spline(part["along"])
+        for colour, share, shift in (((52, 34, 18), 1.0, 0.0), ((150, 108, 66), 0.6, -0.06), ((246, 224, 182), 0.26, -0.14)):
+            r = part["width"] * share * zoom / 2
+            for x, y in (curve + shift * part["width"]) * zoom:
+                draw.ellipse([x - r, y - r, x + r, y + r], fill=(*colour, 255))
+    body.alpha_composite(layer.resize(body.size, Image.LANCZOS))
+    return np.asarray(body).astype(float)
+
+
+def cross_hatch(cutout, parts: list[dict], seed: int):
+    """A face hatched one way only, which reads as fur: inside `polygon` (master px) its large pale bands keep `even` of their strength, its fine lines `keep`, and broken pen strokes
+    at `angles` (degrees) go across; `lift` levels lighten it."""
+    import numpy as np
+    import schematic_core as core
+    from PIL import Image, ImageDraw
+    from scipy import ndimage as ndi
+    out, random = cutout.copy(), np.random.default_rng(seed)
+    for part in parts:
+        mask = Image.new("L", (core.MW, core.MH))
+        ImageDraw.Draw(mask).polygon([tuple(p) for p in part["polygon"]], fill=255)
+        inside = ndi.gaussian_filter((np.asarray(mask) > 0).astype(float), 1.0)
+        weight = inside[..., None]
+        blur = lambda z, sigma: ndi.gaussian_filter(z * weight, (sigma, sigma, 0)) / np.maximum(ndi.gaussian_filter(weight, (sigma, sigma, 0)), 0.02)
+        rgb = out[..., :3]
+        near, far = blur(rgb, 5), blur(rgb, 45)
+        face = far + (near - far) * part["even"] + (rgb - near) * part["keep"] + part.get("lift", 0)
+        zoom = 3
+        ink = Image.new("L", (core.MW * zoom, core.MH * zoom))
+        draw = ImageDraw.Draw(ink)
+        xs, ys = zip(*part["polygon"])
+        for _ in range(round((max(xs) - min(xs)) * (max(ys) - min(ys)) * part["density"])):
+            x, y = random.uniform(min(xs), max(xs)), random.uniform(min(ys), max(ys))
+            angle, reach = np.radians(random.choice(part["angles"]) + random.normal(0, 4)), random.uniform(5, 16)
+            dx, dy = reach * np.cos(angle), reach * np.sin(angle)
+            steps = [(x + dx * t + 1.2 * dy / reach * (1 - t * t), y + dy * t - 1.2 * dx / reach * (1 - t * t)) for t in np.linspace(-1, 1, 7)]
+            draw.line([(u * zoom, v * zoom) for u, v in steps], fill=int(random.integers(90, 200)), width=int(random.integers(3, 6)))
+        strokes = np.asarray(ink.resize((core.MW, core.MH), Image.LANCZOS)).astype(float) / 255
+        face = face * (1 - 0.6 * strokes[..., None])
+        out[..., :3] = np.clip(rgb * (1 - weight) + face * weight, 0, 255)
     return out
 
 
@@ -212,7 +270,7 @@ def finish_vials(cutout, vials: list[dict], seed: int):
     body = Image.fromarray(np.clip(np.rint(cutout), 0, 255).astype(np.uint8), "RGBA").resize(size, Image.LANCZOS)
     solid, layer = (Image.new("RGBA", size, (0, 0, 0, 0)) for _ in range(2))      # the lips; the strokes, which never thin what lies under them
     shapes, draw = ImageDraw.Draw(solid), ImageDraw.Draw(layer)
-    dark, brown, pale, tan = (58, 40, 22), (96, 68, 38), (244, 222, 178), (190, 150, 98)
+    dark, brown, pale, tan = (40, 27, 14), (62, 42, 22), (244, 222, 178), (190, 150, 98)
 
     def stroke(x0, y0, x1, y1, colour, width, strength=255, bend=0.0):
         """One pen line that swells and thins; `bend` px sideways in its middle."""
@@ -230,12 +288,11 @@ def finish_vials(cutout, vials: list[dict], seed: int):
         shapes.ellipse(box(a, top + 9 - ry, b, top + 9 + ry), fill=(*dark, 255))
         shapes.rectangle(box(a, rise, b, top + 9), fill=(*dark, 255))
         shapes.ellipse(box(a, rise - ry, b, rise + ry), fill=(*brown, 255), outline=(*dark, 255), width=4)
-        for k in range(34):                                      # the ring's side: short upright strokes, light at the left third
-            x = a + 2 + (b - a - 4) * k / 33
-            near = np.exp(-(((x - a) / (b - a) - 0.3) / 0.14) ** 2)
-            if random.random() < 0.35 + near:
-                sag = ry * np.sqrt(max(1 - ((2 * x - a - b) / (b - a)) ** 2, 0))
-                stroke(x, rise + sag + 2, x + random.uniform(-1, 1), top + 7 + sag * 0.8, pale if near > 0.6 else tan, 1.3, round(60 + 150 * near))
+        for _ in range(60):                                      # the ring's side: the slanting hatching of the neck goes on, lightest at the left third
+            t = random.uniform(0.05, 0.95)
+            lit = np.exp(-((t - 0.36) / 0.2) ** 2)
+            x, y = a + (b - a) * t, rise + ry * np.sqrt(1 - (2 * t - 1) ** 2) + random.uniform(1.5, 9)
+            stroke(x - 2.2, y + 1.6, x + 2.2, y - 1.6, tan if lit < 0.6 else pale, 1.1, round(45 + 150 * lit))
         for k in range(9):                                       # the closed top: a few flat strokes
             y = rise + random.uniform(-0.6, 0.6) * ry
             half = 0.8 * (b - a) / 2 * np.sqrt(max(1 - ((y - rise) / ry) ** 2, 0))
@@ -251,18 +308,24 @@ def finish_vials(cutout, vials: list[dict], seed: int):
             x1 = min(x + reach, g1 - 2)
             stroke(x, y, x1, y - lean * reach * 1.2, dark, 1.3, round(70 + 110 * share ** 4))
         # the pale upright reflection: broken strokes side by side, a second narrow one beside it
-        wide = l1 - l0
-        for offset, share, count in ((0.13, 0.10, 46), (0.29, 0.025, 9)):
+        wide, high = l1 - l0, floor - level
+        for offset, share, count in ((random.uniform(0.12, 0.17), random.uniform(0.07, 0.12), int(random.integers(34, 50))), (random.uniform(0.28, 0.34), 0.03, int(random.integers(5, 10)))):
+            first, last = level + high * random.uniform(0.06, 0.14), level + high * random.uniform(0.6, 0.78)
             for _ in range(count):
-                x = l0 + wide * (offset + share * random.uniform(-0.5, 0.5))
-                y = random.uniform(level + 16, floor - 70)
-                stroke(x, y, x + random.uniform(-0.6, 0.6), min(y + random.uniform(18, 60), floor - 22), pale if random.random() < 0.7 else tan, random.uniform(1.0, 2.1), random.integers(130, 230))
+                y = random.uniform(first, last)
+                fade = 1 - 0.55 * (y - first) / (last - first)            # weaker towards the floor
+                x = l0 + wide * (offset + share * fade * random.uniform(-0.5, 0.5))
+                stroke(x, y, x + random.uniform(-1.6, 1.6), y + random.uniform(10, 34), pale if random.random() < 0.45 else tan, random.uniform(0.7, 1.7), round(fade * random.integers(90, 215)), random.uniform(-0.8, 0.8))
+            for _ in range(count // 2):                          # the liquid's hatching goes on through it
+                x, y = l0 + wide * (offset + share * random.uniform(-0.7, 0.7)), random.uniform(first, last + 20)
+                stroke(x - 4, y + 4, x + 4, y - 4, brown, 1.0, 190)
         for x in (g0 + 7, g0 + 10):                              # the lit outer wall at the left
             stroke(x, level + 4, x, floor - 30 * random.random(), pale, 1.7, 200)
         # the level: a thin bright line, dark under it
-        for shift, colour, width in ((3.4, dark, 2.2), (0.0, pale, 1.9)):
-            for t0, t1 in ((0.0, 0.62), (0.55, 1.0)):
-                stroke(l0 - 4 + (wide + 6) * t0, level + shift + 3 * np.sin(np.pi * t0), l0 - 4 + (wide + 6) * t1, level + shift + 3 * np.sin(np.pi * t1), colour, width, 235)
+        for shift, colour, width in ((3.2, dark, 1.8), (0.0, pale, 1.5)):
+            for t0, t1 in ((0.0, 0.2), (0.17, 0.4), (0.37, 0.58), (0.64, 0.82), (0.86, 1.0)):
+                rise0, rise1 = (3 * np.sin(np.pi * t) for t in (t0, t1))
+                stroke(l0 - 3 + (wide + 4) * t0, level + shift + rise0, l0 - 3 + (wide + 4) * t1, level + shift + rise1, colour, width, 215)
     body.alpha_composite(solid)
     body.alpha_composite(layer)
     return np.asarray(body.resize((core.MW, core.MH), Image.LANCZOS)).astype(float)
@@ -300,7 +363,9 @@ def build(records: list[tuple[int, Path]], local_root: Path, out: Path) -> int:
         cutout = core.warp(cutout, (fitted["sx"], fitted["sy"], fitted["tx"], fitted["ty"]))
         if record_of(data, art).get("vials"):
             cutout = finish_vials(cutout, record_of(data, art)["vials"], art)
-        cutout = calm(cutout, record_of(data, art).get("calm", []), art)
+        cutout = cross_hatch(calm(cutout, record_of(data, art).get("calm", []), art), record_of(data, art).get("cross_hatch", []), art)
+        if record_of(data, art).get("wires"):
+            cutout = wires(cutout, record_of(data, art)["wires"])
         tone = int(record_of(data, art).get("tone_art", art))        # whose ink: the original record's own, unless its tones cannot carry the new thing
         picture = schematic_run.load_rgb(schematic_run.frame_path(local_root, tone, arts[tone]))
         tones, colour = core.recolour(shade(cutout, record_of(data, art).get("shade", [])), picture, template, core.silhouette(picture, template), gain=(1.0, 1.0))

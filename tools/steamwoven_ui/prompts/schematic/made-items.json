@@ -1,5 +1,5 @@
 {
- "note": "ARC-UI-6174: record pictures that show the item their schematic makes, where the original's picture shows another one (docs/ui/schematic-picture-differences.md). Read by schematic_made.py. 'item' and 'layout.picture' are accepted pictures below local/steamwoven-ui; 'places' puts a piece of the layout picture ('from', its pixels; default: all of it) with its centre and height in units of the 295 x 225 record; 'cord' is a line drawn over them (points in units, width); 'shade' darkens parts of the returned drawing (boxes in units); 'vials' finishes the glass and the necks of returned vials (master px, `finish_vials`); 'calm' takes the grain of metal parts back (strips in units); 'tone_art' takes the ink tones of another record.",
+ "note": "ARC-UI-6174: record pictures that show the item their schematic makes, where the original's picture shows another one (docs/ui/schematic-picture-differences.md). Read by schematic_made.py. 'item' and 'layout.picture' are accepted pictures below local/steamwoven-ui; 'places' puts a piece of the layout picture ('from', its pixels; default: all of it) with its centre and height in units of the 295 x 225 record; 'cord' is a line drawn over them (points in units, width); 'shade' darkens parts of the returned drawing (boxes in units); 'vials' finishes the glass and the necks of returned vials (master px, `finish_vials`); 'wires' draws thin wires over it and 'cross_hatch' breaks a one-way hatching (both master px); 'calm' takes the grain of metal parts back (strips in units); 'tone_art' takes the ink tones of another record.",
  "companion": "outbox/ARC-UI-4240-r1a/art-536.png",
  "style": ["picture.inv_mag_hat_scheme", "picture.magic_detector_scheme", "picture.s_vivifier", "picture.perception_booster_scheme", "picture.s_goggled_helmet", "picture.s_electro_armor"],
  "strokes": "refs-extra/4240/style-pen-wash.png",
@@ -18,8 +18,13 @@
   "533": {
    "item": "archive/ARC-UI-6192/final/inventory-2077.png",
    "places": [{"center": [147.5, 112.5], "height": 126}],
+   "wires": [
+    {"name": "rod at the right, outer", "along": [[817, 328], [802, 378], [789, 424], [777, 468]], "width": 5.5},
+    {"name": "rod at the right, inner", "along": [[809, 333], [801, 352], [793, 392], [781, 436]], "width": 5},
+    {"name": "loop at the left", "along": [[204, 411], [188, 422], [178, 437], [175, 452], [178, 468], [188, 481], [203, 490]], "width": 6.5},
+    {"name": "cross wire of the loop", "along": [[177, 452], [205, 453], [238, 455]], "width": 5}],
    "subject": "the Regenerative Jacket of the game: a short sleeveless leather corset with crossed straps and round devices, lying empty, without a wearer, seen from the front.",
-   "details": "(1) TWO SHOULDER FLAPS of thick leather that stand out to the left and to the right and end in points at the edges, each with a small round metal disc on a thin bent wire above it. (2) FOUR BROAD LEATHER STRAPS that cross the chest like an X and meet at a ring; each has a square metal buckle beside the ring; the two lower ones run round the sides and hang down as a curved tongue at the left and at the right. (3) THE RING in the middle: a round metal device, a pale thick rim, a dark ring in it and a small round lens in the centre. (4) THE BODY: worn leather panels with seams; below the ring two short horizontal belts one under the other, each with one square buckle. (5) THIN COPPER WIRES in loose loops: three small loops at the upper right beside the strap, one loop at each outer side, two wide loops low on the belts. Dark openings under the shoulder flaps. Leather is creased, scuffed, with short strokes in several directions, never fur; every strap has thickness and a stitched edge; the wires are thin, even and unbroken. No sleeves, no collar, no coat tails, no skirt."
+   "details": "(1) TWO SHOULDER FLAPS of thick leather that stand out to the left and to the right and end in points at the edges, each with a small round metal disc on a thin bent wire above it. (2) FOUR BROAD LEATHER STRAPS that cross the chest like an X and meet at a ring; each has a square metal buckle beside the ring; the two lower ones run round the sides and hang down as a curved tongue at the left and at the right. (3) THE RING in the middle: a round metal device, a pale thick rim, a dark ring in it and a small round lens in the centre. (4) THE BODY, with two thin parallel copper rods at its right edge: worn leather panels with seams; below the ring two short horizontal belts one under the other, each with one square buckle. (5) THIN COPPER WIRES in loose loops: three small loops at the upper right beside the strap, one loop at each outer side, two wide loops low on the belts. Dark openings under the shoulder flaps. Leather is creased, scuffed, with short strokes in several directions, never fur; every strap has thickness and a stitched edge; the wires are thin, even and unbroken. No sleeves, no collar, no coat tails, no skirt."
   },
   "553": {
    "item": "archive/ARC-UI-6189/final/paper-2063.png",
@@ -56,6 +61,12 @@
   },
   "709": {
    "item": "archive/ARC-UI-6218/final/inventory-9139.png",
+   "tone_art": 619,
+   "calm": [
+    {"name": "ribbon, left side", "along": [[86.9, 70.8], [90.3, 111.1], [97.8, 166.7], [103.3, 181.9]], "width": 15.0, "keep": 0.55, "wear": 0},
+    {"name": "ribbon, top left", "along": [[91.7, 66.7], [111.1, 58.9], [130.6, 55.0]], "width": 9.4, "keep": 0.55, "wear": 0}],
+   "cross_hatch": [
+    {"name": "right face, left of the ribbon", "polygon": [[497, 402], [678, 306], [668, 420], [676, 556], [700, 470], [716, 420], [735, 345], [800, 270], [802, 240], [880, 210], [797, 556], [503, 782]], "even": 0.35, "keep": 0.75, "lift": 14, "density": 0.015, "angles": [28, 32, -78]}],
    "places": [{"center": [147.5, 113], "height": 212}],
    "subject": "a gift box with a ribbon and a big bow, which the game calls the Time Bomb because it is a trick present; only the wrapped box is seen.",
    "details": "(1) THE BOX: a cube in wrapping paper, seen from above at a corner, so that the top, the left front side and the right front side are seen; the right side lies in deep shadow, drawn as dense cross-hatching with the paper's folds just to be read. (2) THE PAPER: slightly creased, folded at the edges, thin fold lines, not wood and no boards. (3) THE RIBBON: one flat band over the top and down the left side, a second one across it and down the right side with a loose end; darker than the paper on the light sides. (4) THE BOW on the middle of the top: six or seven full loops of ribbon round a knot, each loop with its dark inside and a light on its fold. Nothing else: no clock, no wires, no tag, no letters."

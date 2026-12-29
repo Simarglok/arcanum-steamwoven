@@ -90,6 +90,16 @@ class Layout(unittest.TestCase):
         light = out[480:640, :, 0].mean(0)
         self.assertGreater(light[252:260].mean(), 1.3 * light[300:335].mean())
 
+    def test_a_wire_and_a_cross_hatch_stay_in_their_places(self):
+        cutout = np.full((core.MH, core.MW, 4), 150.0)
+        cutout[..., 3] = 255
+        wired = made.wires(cutout, [{"name": "rod", "along": [[100, 100], [100, 200]], "width": 8}])
+        self.assertGreater(wired[150, 98:101, 0].max(), 200)
+        self.assertTrue((wired[:, 120:, 0] == 150).all())
+        hatched = made.cross_hatch(cutout, [{"name": "face", "polygon": [[300, 300], [500, 300], [500, 500], [300, 500]], "even": 1, "keep": 1, "density": 0.02, "angles": [30, -60]}], 1)
+        self.assertGreater(hatched[320:480, 320:480, 0].std(), 5)
+        self.assertTrue(np.allclose(hatched[600:, :, 0], 150))
+
     def test_the_upper_cell_is_four_to_three(self):
         page = Image.new("RGB", (1086, 1448))
         page.paste((9, 9, 9), (0, 820, 1086, 1448))
