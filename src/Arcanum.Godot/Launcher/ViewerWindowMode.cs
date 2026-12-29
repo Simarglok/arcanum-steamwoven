@@ -25,4 +25,16 @@ public static class ViewerWindowMode
         Set(window, fullscreen);
         return fullscreen;
     }
+
+    /// <summary>The window as the system has it, for the log: what a player's log must say about a title bar or a taskbar in sight. (ARC-UI-6650)</summary>
+    public static string Describe(Window window)
+    {
+        var id = window.GetWindowId();
+        var screen = DisplayServer.WindowGetCurrentScreen(id);
+        var usable = DisplayServer.ScreenGetUsableRect(screen);
+        return $"os={OS.GetName()} mode={DisplayServer.WindowGetMode(id)} position={DisplayServer.WindowGetPosition(id)} size={DisplayServer.WindowGetSize(id)} "
+               + $"frame={DisplayServer.WindowGetPositionWithDecorations(id)}+{DisplayServer.WindowGetSizeWithDecorations(id)} focused={DisplayServer.WindowIsFocused(id)} "
+               + $"screen={screen + 1}/{DisplayServer.GetScreenCount()} at={DisplayServer.ScreenGetPosition(screen)}+{DisplayServer.ScreenGetSize(screen)} "
+               + $"usable={usable.Position}+{usable.Size} scale={DisplayServer.ScreenGetScale(screen).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} dpi={DisplayServer.ScreenGetDpi(screen)}";
+    }
 }
