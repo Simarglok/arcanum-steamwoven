@@ -43,13 +43,26 @@ public interface IPadWorldPort
     void Ask(bool open);
 }
 
+/// <summary>What <see cref="PadWorldPage"/> orders of the game beside the target.</summary>
+public interface IPadWorldHost
+{
+    /// <summary>The skill bar's Prowling button.</summary>
+    void Prowl();
+    void NextZoom();
+    /// <summary>What the key Home does.</summary>
+    void CentreView();
+}
+
 /// <summary>
 /// The world with the pad: the target with its name, what the game tells of it, its mark on the ground and what A does. D-pad left and right take the next one, B stops
-/// a hero who walks by himself and else drops the target. The bags, the slots and the rest of the world's buttons have no row yet.
+/// a hero who walks by himself and else drops the target. The left stick pressed prowls or, when the player chose so, switches between walking and running;
+/// the right one goes to the next step of the zoom and, held, centres the view. The bags, the slots and the rest of the world's buttons have no row yet.
 /// </summary>
-public sealed class PadWorldPage(IPadWorldPort port) : IPadPage
+/// <param name="gait">What the switch changes.</param>
+/// <param name="choice">How the player chooses the gait now.</param>
+public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait gait, Func<PadGaitChoice> choice) : IPadPage
 {
-    public const string Act = "act", Previous = "previous target", Next = "next target";
+    public const string Act = "act", Previous = "previous target", Next = "next target", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre";
 
     private const double NameSize = 24, LineSize = 22, Row = 48, Gap = 8, LineHeight = 34, Side = 14;
 
@@ -60,7 +73,9 @@ public sealed class PadWorldPage(IPadWorldPort port) : IPadPage
     private AreaObjectKey? _placed;
 
     public PadLayer Layer { get; } = new(PadLayer.World, PadLayer.Row(Act, "Act", ControllerButtons.A) with { AtRelease = true },
-        PadLayer.Row(PadLayer.Back, "Drop target", ControllerButtons.B), PadLayer.Row(Previous, "Previous", ControllerButtons.DpadLeft), PadLayer.Row(Next, "Next", ControllerButtons.DpadRight))
+        PadLayer.Row(PadLayer.Back, "Drop target", ControllerButtons.B), PadLayer.Row(Previous, "Previous", ControllerButtons.DpadLeft), PadLayer.Row(Next, "Next", ControllerButtons.DpadRight),
+        PadLayer.Row(Prowl, "Prowl", ControllerButtons.L3) with { Quiet = true }, PadLayer.Row(Gait, "Walk or run", ControllerButtons.L3) with { Quiet = true },
+        PadLayer.Row(Zoom, "Zoom", ControllerButtons.R3, Centre, "Centre") with { Quiet = true })
     { StickMovesFocus = false };
 
     /// <summary>The question before an attack on somebody who is no foe. The harmless answer has the focus.</summary>
@@ -105,6 +120,9 @@ public sealed class PadWorldPage(IPadWorldPort port) : IPadPage
         Act => port.Target is not null && port.Word.Acts,
         PadLayer.Back => port.HeroWalks || port.Target is not null,
         Previous or Next => port.HasOthers,
+        Prowl => choice() == PadGaitChoice.Tilt,
+        Gait => choice() == PadGaitChoice.Switch,
+        Zoom or Centre => true,
         _ => false,
     };
 
@@ -122,6 +140,10 @@ public sealed class PadWorldPage(IPadWorldPort port) : IPadPage
             case Act: port.Press(); break;
             case Previous: port.Step(-1); break;
             case Next: port.Step(1); break;
+            case Prowl: host.Prowl(); break;
+            case Gait: gait.Switch(); break;
+            case Zoom: host.NextZoom(); break;
+            case Centre: host.CentreView(); break;
         }
     }
 

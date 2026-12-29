@@ -18,6 +18,8 @@ public sealed record PromptEntry(string Id, PromptContext Context, string Text, 
     public double HeldAfter { get; init; } = PadActions.HeldAfter;
     /// <summary>The action starts when the button is let go, also without a held action. With <see cref="PadHoldMode.Toggle"/> it starts at the press.</summary>
     public bool AtRelease { get; init; }
+    /// <summary>The row acts but no prompt names it, such as a press of a stick in the world.</summary>
+    public bool Quiet { get; init; }
     public bool HasPadInput => Button != ControllerButtons.None || Trigger != PromptTrigger.None;
     public bool SameInput(PromptEntry other) => Button == other.Button && Trigger == other.Trigger;
 }

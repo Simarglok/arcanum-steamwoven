@@ -379,6 +379,17 @@ is built and [the world](#the-target-in-the-world-arc-gpad-6595) has the first l
 - **NOT READY:** the bags, the slots, the menu of the target and the rest of the world's buttons have no row yet.
 - **Check:** `./arcanum smoke pr --stages pad-target`; `--env ARC_PAD_TARGET_CAPTURE=PREFIX` saves pictures, `ARC_PAD_TARGET_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_TARGET_HD=1` draws its interface in HD.
 
+#### The sticks in the world (ARC-GPAD-6596)
+
+- **Walk and run.** A push up to the border walks, beyond it runs: from 0.8 of the way between the deadzone and the edge, and a walk again below 0.7 (`PadGait`). The stick's speed setting does not move the border. It holds from the first push on, also when the mouse was used last.
+  The option **Walk and Run** (`pad gait`: `tilt` or `switch`) makes it a switch on the left stick instead, which walks at first. It stands on the page Video, because the page Controls is full. The choice goes into
+  the hero's held walk ([gait](../world/gait-runtime.md)); what he then does is the game's.
+- **Left stick pressed:** the skill bar's Prowling button, or the switch.
+- **Right stick:** it pans. Pressed it shows the next step of the zoom, after the last the first: the whole steps of the Steamwoven look, else 1, 2 and 4 times. Held it centres the view on the hero, as the key Home does. With Pad Holds on Toggle
+  nothing is held, so it only zooms; the view goes back to the hero when he walks.
+- **The triggers** do not zoom while the interface plays. With another choice on the line Controls all of this is as it was.
+- **Code:** `PadWorldPage` holds the two sticks as quiet rows, which act and are named by no prompt, beside the rows of the [target](#the-target-in-the-world-arc-gpad-6595). The other buttons of the world still go to the original; a new action of the world is a row there.
+
 ## 5. Test protocol (human test)
 
 **Devices.** P: Mac + Xbox Series pad (owner's) — schemes A, B. H: Steam Deck — schemes A, B, C

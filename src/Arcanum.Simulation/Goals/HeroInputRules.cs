@@ -158,11 +158,12 @@ public static class HeroInputRules
     /// ARC-DEV-147: one frame of the stick's held walk. <paramref name="direction"/> is the stick's resolved direction (null: neutral, or a gate of the frame holds the hero), <paramref name="held"/> whether the stick was
     /// held in the frame before, <paramref name="askedDirection"/> and <paramref name="elapsedMs"/> the direction of its last ask and the time since (null: none yet). A neutral stick that was held releases; a stick
     /// that was not held, or turned, asks at once; a held stick asks again once more than <see cref="HeldRepeatMs"/> ms have passed (<see cref="HeldRepeatDue"/>), and at once when the clock went back.
+    /// <paramref name="gaitChanged"/>: the stick asks for another gait than its last request did, which is asked at once.
     /// </summary>
-    public static HeldStickAction HeldStick(NeighborDirection? direction, bool held, NeighborDirection? askedDirection, double? elapsedMs)
+    public static HeldStickAction HeldStick(NeighborDirection? direction, bool held, NeighborDirection? askedDirection, double? elapsedMs, bool gaitChanged = false)
     {
         if (direction is not { } d) return held ? HeldStickAction.Release : HeldStickAction.None;
-        if (!held || askedDirection != d || elapsedMs is not { } elapsed || elapsed < 0) return HeldStickAction.Ask;
+        if (!held || gaitChanged || askedDirection != d || elapsedMs is not { } elapsed || elapsed < 0) return HeldStickAction.Ask;
         return HeldRepeatDue(elapsed) ? HeldStickAction.Ask : HeldStickAction.None;
     }
 

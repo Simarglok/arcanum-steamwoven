@@ -204,6 +204,13 @@ public sealed record GoalRun
     public int Depth => Frames.Length;
 
     /// <summary>
+    /// The run as a walk: without the run flag, and with goal 3 in place of goal 4, whose extra first node would set the flag again at the next plan. Goal 3 has
+    /// the other nodes one place earlier, so the walk goes on where it is.
+    /// </summary>
+    public GoalRun Slowed() => (Flags & GoalRunFlags.Running) == 0 && Frames.All(frame => frame.Goal != GoalType.RunToTile) ? this : WithFrames([.. Frames.Select(frame => frame.Goal == GoalType.RunToTile ? frame with { Goal = GoalType.MoveToTile, Node = Math.Max(1, frame.Node - 1) } : frame)])
+        with { Flags = Flags & ~GoalRunFlags.Running };
+
+    /// <summary>
     /// The run with another goal stack (the stepper's push and pop): 1..8 goals, each with a descriptor. The original reads the descriptor of the current goal in every
     /// rule and has no way to start goal 13 or 22 (Q5 asks whether the door goals push 13), so the model keeps no such goal on a stack: the interrupt rule always has a descriptor to read.
     /// </summary>

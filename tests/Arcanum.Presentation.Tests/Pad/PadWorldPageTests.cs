@@ -14,7 +14,7 @@ public sealed class PadWorldPageTests
 {
     private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string('b', 64), 100);
 
-    private sealed class Port : IPadWorldPort
+    internal sealed class Port : IPadWorldPort, IPadWorldHost
     {
         public readonly List<string> Done = [];
         public PadStack? Stack;
@@ -28,6 +28,9 @@ public sealed class PadWorldPageTests
         public PadBox Free { get; set; } = new(96, 54, 1728, 912);
         public GlyphFamily Family => GlyphFamily.Xbox;
         public double Measure(string text, double size, bool heavy) => text.Length * size * .5;
+        public void Prowl() => Done.Add("prowl");
+        public void NextZoom() => Done.Add("zoom");
+        public void CentreView() => Done.Add("centre");
         public void Press() => Done.Add("press");
         public void Step(int by) => Done.Add(by > 0 ? "next" : "previous");
         public void Drop() { Done.Add("drop"); Target = null; }
@@ -44,7 +47,7 @@ public sealed class PadWorldPageTests
     private static (Port Port, PadDriver Pad) World(PadHoldMode holds = PadHoldMode.Hold)
     {
         var port = new Port();
-        port.Page = new PadWorldPage(port);
+        port.Page = new PadWorldPage(port, port, new PadGait(), () => PadGaitChoice.Tilt);
         port.Stack = new PadStack(PadOriginalPage.Pages(() => true, () => { }, port.Page));
         // A pad that is just taken in hand presses nothing until it was seen at rest.
         return (port, new PadDriver(port.Stack, holds).Wait(.1));

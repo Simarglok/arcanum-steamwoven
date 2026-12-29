@@ -8,7 +8,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPad"/> asks of the client.</summary>
-internal interface IViewerPadPort
+internal interface IViewerPadPort : IPadWorldHost
 {
     ControlSchemeSettings Controls { get; }
     bool AutomatedVisualRun { get; }
@@ -58,9 +58,14 @@ internal sealed class ViewerPad
     {
         (_scene, _client, _world) = (scene, client, world);
         _world.PartOf(this);
-        _worldPage = new(_world);
+        _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait);
         Layers = new(PadOriginalPage.Pages(() => _client.DialogLetsOut, () => _client.LeaveChoice(), _worldPage));
     }
+
+    private readonly PadGait _gait = new();
+
+    /// <inheritdoc cref="PadGait.Chosen"/>
+    internal bool? StickRuns(double tilt) => _gait.Chosen(tilt, Controllers.Settings);
 
     /// <summary>The layers of the pad's interface.</summary>
     public PadStack Layers { get; }
@@ -109,7 +114,7 @@ internal sealed class ViewerPad
     internal bool PadPauseHeld => Controllers.HoldsPause(_client.PauseSurfaces | (Plays && Layers.StopsWorld ? PadPauseSurface.Radial : PadPauseSurface.None), _client.InTurnBasedRound);
 
     /// <summary>The pad plays by the layers: "A Direct" is chosen and a pad is in hand.</summary>
-    public bool Plays => Controllers is { Device: ActiveDevice.Pad, Settings.Pad: PadScheme.Direct };
+    public bool Plays => Controllers.PadInterfacePlays;
 
     /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes, in the world all but the layer's own buttons.
     /// Null when nothing is left.</summary>
@@ -126,7 +131,7 @@ internal sealed class ViewerPad
         if (intent.SourceDeviceId < 0) return intent;
         if (Plays && Layers.Top != _worldPage && !Layers.LeavesInputToOriginal) _stickWaits = true;
         else if (!Plays || intent.SourceDeviceId == _pad && !intent.ActorActive && !intent.CameraActive) _stickWaits = false;
-        return _stickWaits ? intent with { Movement = default, CameraPan = default, ActorActive = false, CameraActive = false } : intent;
+        return _stickWaits ? intent with { Movement = default, StickTilt = 0, CameraPan = default, ActorActive = false, CameraActive = false } : intent;
     }
 
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>

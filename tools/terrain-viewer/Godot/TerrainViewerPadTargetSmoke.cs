@@ -132,7 +132,7 @@ public partial class ViewerToolsApp
             }
 
             bool Living(AreaObjectRecord o) => o.Type == AreaHoverIndex.NpcType && combat.Target(session, o.Key) is { Dead: false, Follower: false, Build.Combat: not null };
-            await Press(JoyButton.LeftStick);
+            await Press(JoyButton.Misc1);
             var talker = await Find("talker", o => Living(o) && PresentSpeaker(o.Key) is { } speaker && !_conversationHost!.Greeters.Holds(speaker));
             await Named("talker", talker.Key, "Talk");
             Costs("talker", talker.Key);
@@ -153,7 +153,7 @@ public partial class ViewerToolsApp
             Require(_pad.HidesPointer, "no pointer with the pad");
             clock += 2.5; await Send(new InputEventMouseMotion { Position = new(400, 300), GlobalPosition = new(400, 300), Relative = new(40, 0) });
             Require(!_pad.HidesPointer && _pad.Canvas is { Visible: false } && world.Target is null, $"with the mouse nothing of the pad is drawn: device {_pad.Controllers.Device}, pointer hidden {_pad.HidesPointer}, canvas {_pad.Canvas?.Visible}, target {world.Target?.Name}");
-            await Press(JoyButton.LeftStick);
+            await Press(JoyButton.Misc1);
 
             // The stick: he walks toward the talker, faces him and keeps him when it is let go.
             Require(await Choose(talker.Key), "the D-pad brings the talker back");

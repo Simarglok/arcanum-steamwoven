@@ -69,12 +69,12 @@ public static class ViewerSettingsConfig
     public const string PadSchemeLine = "pad scheme";
     public const string TouchSchemeLine = "touch scheme";
     public const string PromptStyleLine = "prompt style";
-    /// <summary>The pad schemes' switches: the pause 0 or 1, the holds <c>hold</c> or <c>toggle</c>, the sticks 0 to 10 with 5 as the normal value.</summary>
-    public const string PadPauseLine = "pad pause", PadHoldsLine = "pad holds", LeftDeadzoneLine = "left stick deadzone", LeftSensitivityLine = "left stick sensitivity",
+    /// <summary>The pad schemes' switches: the pause 0 or 1, the holds <c>hold</c> or <c>toggle</c>, the gait by <c>tilt</c> or <c>switch</c>, the sticks 0 to 10 with 5 as the normal value.</summary>
+    public const string PadPauseLine = "pad pause", PadHoldsLine = "pad holds", PadGaitLine = "pad gait", LeftDeadzoneLine = "left stick deadzone", LeftSensitivityLine = "left stick sensitivity",
         RightDeadzoneLine = "right stick deadzone", RightSensitivityLine = "right stick sensitivity";
 
     private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, HdScreenLine, WorldZoom, StripGlow, GlowStrength, GlowLamps, GlowHealth, GlowFatigue, GlowSmooth, GroundLight, ObjectLight, PeopleLight, HdPack, HdPackPath, PadSchemeLine, TouchSchemeLine, PromptStyleLine,
-        PadPauseLine, PadHoldsLine, LeftDeadzoneLine, LeftSensitivityLine, RightDeadzoneLine, RightSensitivityLine];
+        PadPauseLine, PadHoldsLine, PadGaitLine, LeftDeadzoneLine, LeftSensitivityLine, RightDeadzoneLine, RightSensitivityLine];
     private static readonly string[] AudioLines = [EffectsVolume, VoiceVolume, MusicVolume];
 
     private static int? Int(ArcanumConfigRead read, string name, int minimum, int maximum)
@@ -139,6 +139,7 @@ public static class ViewerSettingsConfig
             Prompts = Choice(read, PromptStyleLine, defaults.Prompts),
             PadPreferences = new(Flag(read, PadPauseLine) ?? defaults.PadPreferences.PauseRealTime, Choice(read, PadHoldsLine, defaults.PadPreferences.Holds))
             {
+                Gait = Choice(read, PadGaitLine, defaults.PadPreferences.Gait),
                 LeftStick = Stick(read, LeftDeadzoneLine, LeftSensitivityLine),
                 RightStick = Stick(read, RightDeadzoneLine, RightSensitivityLine),
             },
@@ -187,7 +188,7 @@ public static class ViewerSettingsConfig
             .. EffectChanges(settings.HdEffects),
             new(HdPack, HdPackSourceResolver.ModeName(settings.HdPackSource)), new(HdPackPath, path),
             new(PadSchemeLine, Choice(settings.Controls.Pad)), new(TouchSchemeLine, Choice(settings.Controls.Touch)), new(PromptStyleLine, Choice(settings.Controls.Prompts)),
-            new(PadPauseLine, Flag(pad.PauseRealTime)), new(PadHoldsLine, Choice(pad.Holds)),
+            new(PadPauseLine, Flag(pad.PauseRealTime)), new(PadHoldsLine, Choice(pad.Holds)), new(PadGaitLine, Choice(pad.Gait)),
             new(LeftDeadzoneLine, Number(pad.LeftStick.Deadzone)), new(LeftSensitivityLine, Number(pad.LeftStick.Sensitivity)),
             new(RightDeadzoneLine, Number(pad.RightStick.Deadzone)), new(RightSensitivityLine, Number(pad.RightStick.Sensitivity)),
         ];
