@@ -16,7 +16,7 @@ public partial class ViewerToolsApp
     /// <summary>
     /// The part of the stage "pad" for typing: the name of a save, of a new hero and the note of a map, each with the pad and then with a key of a keyboard into the same field. In both rule modes, with HD on and off, on saves of its own.
     /// </summary>
-    private async Task PadTypingAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> shift)
+    private async Task PadTypingAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> shift, Func<Task> twice)
     {
         var folder = ViewerAutomatedStorage.TempFolder("pad-typing-");
         var library = _saveLibraryForSelfTest;
@@ -70,8 +70,13 @@ public partial class ViewerToolsApp
                     await press(button);
                     require(PadTypes("Hv|") && _mainMenu.Focus == row, $"{look}: {button} only brings the letters of the hero's name back");
                 }
+                // The second of two quick presses does not reach the window behind, whose row would open the name anew; a later one does.
+                _pad.Layers.SetFocus(PadTypingPage.Done); await frames(2);
+                await twice();
+                require(_mainMenu.Creation is { TypingName: false } named && named.NameText() == "Hv" && _pad.Layers.Top is not PadTypingPage && _mainMenu.Focus == row, $"{look}: Done ends the typing, and a second quick A does nothing");
+                await press(JoyButton.A);
+                require(_mainMenu.Creation is { TypingName: true } && PadTypes("|"), $"{look}: an A after the wait opens the name again, empty as a click does: typing {_mainMenu.Creation?.TypingName}, row {_mainMenu.Focus}, name '{_mainMenu.Creation?.NameText()}', top {_pad.Layers.Top.Layer.Id}, refuses {_pad.Layers.RefusesA}");
                 await On(PadTypingPage.Done);
-                require(_mainMenu.Creation is { TypingName: false } named && named.NameText() == "Hv" && _pad.Layers.Top is not PadTypingPage, $"{look}: Done ends the typing");
                 EndMainMenu("pad smoke"); await frames(2);
 
                 if (await PadNoteAsync(frames, require))
@@ -129,6 +134,9 @@ public partial class ViewerToolsApp
         }
         for (long until = 0; _mainMenu!.Window != AreaMenuWindow.NewCharacter && SmokeWaiting(ref until);) await frames(1);
         require(_mainMenu.Window == AreaMenuWindow.NewCharacter, "the window of a new character is open: " + _mainMenu.Notice);
+        // The window's own focus on the row of the name, where a press of A opens it.
+        for (var i = 0; i < 10 && _mainMenu.Focus != 4; i++) MainMenuCommand(() => { _mainMenu.Move(1); return AreaMenuCommand.Nothing; });
+        require(_mainMenu.Focus == 4, "the row of the name has the focus: " + _mainMenu.Focus);
         MainMenuCommand(() => { _mainMenu.BeginName(); return AreaMenuCommand.Nothing; }); await frames(2);
     }
 

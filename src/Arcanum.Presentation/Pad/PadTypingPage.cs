@@ -130,6 +130,8 @@ public sealed class PadTypingPage(params IReadOnlyList<IPadTextField> fields) : 
         Press when focus is Capitals or Alphabet or Done or Delete => "Choose", Done => Field?.DoneWord ?? row.Text, _ => row.Text
     };
 
+    public bool Quick(string action, string? focus) => action == Press && focus != Done;
+
     public void Do(string action, string? focus)
     {
         if (Field is not { } field) return;

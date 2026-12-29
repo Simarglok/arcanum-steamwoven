@@ -72,6 +72,48 @@ public sealed class PadReadingPageTests
     private static AreaReadingArtDocument Picture() => new(WrittenSubtype.Picture, 700, false, [], [], [], "");
     private static AreaReadingArtDocument Long(int paragraphs = 60) => Book([.. Enumerable.Range(1, paragraphs).Select(i => Say($"Paragraph {i}"))]);
 
+    // A bag of one letter, which A reads, and the letter's page.
+    private static (Desk Desk, PadDriver Pad, Action Follow, List<string> Read) Bag()
+    {
+        var desk = new Desk();
+        var frame = new PadPageFrame(desk.Game);
+        var read = new List<string>();
+        var bag = new TestPage(new(PadPageFrame.ScreenOf(PadTab.Inventory), PadLayer.Row("read", "Read", A)), new PadElement("letter", PadElementKind.Entry, new(100, 100, 300, 72), "A letter", 24))
+        {
+            OnDo = _ => { read.Add("read"); desk.Read(Note("Dear friend"), "A letter", true); },
+        };
+        var stack = new PadStack(PadOriginalPage.Pages(() => { }, frame, bag, new PadReadingPage(desk, () => { read.Add("closed"); frame.Return(PadTab.Inventory); }))) { OpenPages = frame.Open };
+        void Follow() => stack.Follow(frame.Screen(desk.Game.Window));
+        desk.Game.Window = PadPageFrame.ScreenOf(PadTab.Inventory);
+        Follow();
+        return (desk, new PadDriver(stack).Wait(.05), Follow, read);
+    }
+
+    internal static IEnumerable<Func<PadScene>> Scenes()
+    {
+        yield return () => Scene(false);
+        yield return () => Scene(true);
+
+        static PadScene Scene(bool open)
+        {
+            var (_, pad, follow, read) = Bag();
+            if (open) { pad.Press(A); follow(); pad.Wait(.5); }
+            return new(open ? "letter" : "letter in the bag", pad, () => string.Join(", ", read), follow);
+        }
+    }
+
+    [TestMethod]
+    public void Two_quick_presses_open_a_letter_once_and_close_it_once()
+    {
+        var (_, pad, follow, read) = Bag();
+        void Twice() { pad.Quick(A); follow(); pad.Quick(A); follow(); }
+        Twice();
+        Assert.AreEqual((PadPages.Of(InterfaceMode.Book), "read"), (pad.Top, string.Join(", ", read)), "it is not closed unread");
+        pad.Wait(.3);
+        Twice();
+        Assert.AreEqual((PadPageFrame.ScreenOf(PadTab.Inventory), "read, closed"), (pad.Top, string.Join(", ", read)), "it is not read again");
+    }
+
     [TestMethod]
     public void A_letter_of_the_bag_stands_on_the_sheet_and_A_or_B_leads_back_to_the_bag()
     {
