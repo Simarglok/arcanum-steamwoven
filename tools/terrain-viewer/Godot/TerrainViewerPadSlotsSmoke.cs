@@ -250,6 +250,8 @@ public partial class ViewerToolsApp
                     var name = $"{size.X}x{size.Y}";
                     clock += 60; await World(); await Picture(name + "-near");
                     await Hold(); await Picture(name + "-held"); await Release();
+                    _gameSettings = _gameSettings with { PadPreferences = PadPreferences.Default with { NearSlots = PadNearSlots.Fight } }; ConfigureControllers(); await Picture(name + "-hidden");
+                    _gameSettings = _gameSettings with { PadPreferences = PadPreferences.Default }; ConfigureControllers();
                     await Slot(0); await Picture(name + "-choice"); await Press(JoyButton.B); Settle(); await World();
                     await Slot(3); await Picture(name + "-empty"); clock += 60; await World();
                     Put(3, HotkeyEntry.ForSpell(dear)); Tire();
