@@ -187,7 +187,6 @@ public sealed class AreaCompanionLoyaltyTests
         Assert.AreEqual(0, group.Loyalty(session, pc.State, SimulationTime.At(150), Facts).Count);
     }
 
-    // ARC-MAGIC-1189 (ledger TT10, SP2): a companion's own follow walk asks the group's trap check before each step, with its entity and the world cell of the tile.
     // The original asks 0x423300 before the step (ledger OL18): the first run whose bottom goal has no no-interrupt flag. The spread out order leaves goal 69 on the follower for as long as the hero stands near.
     [TestMethod]
     [DataRow(GoalType.SpreadOut, true)]
@@ -222,6 +221,7 @@ public sealed class AreaCompanionLoyaltyTests
         public bool IsDestroyed(string owner) => false;
     }
 
+    // ARC-MAGIC-1189 (ledger TT10, SP2): a companion's own follow walk asks the group's trap check before each step, with its entity and the world cell of the tile.
     [TestMethod]
     public void A_companions_own_walk_refuses_a_step_onto_a_tile_where_it_spots_a_trap()
     {

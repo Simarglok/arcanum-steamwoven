@@ -213,7 +213,7 @@ public sealed partial class GoalRunTable
         return null;
     }
 
-    /// <summary>The test of 0x423300 on one run: its bottom goal lacks the no-interrupt flag, whatever its current goal is.</summary>
+    /// <summary>The test of <see cref="MainRunOf"/> on one run: its bottom goal lacks the no-interrupt flag, whatever its current goal is.</summary>
     public static bool IsMainRun(GoalRun run)
     {
         ArgumentNullException.ThrowIfNull(run);

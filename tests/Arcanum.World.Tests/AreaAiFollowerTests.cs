@@ -3006,6 +3006,19 @@ public sealed class AreaAiFollowerTests
         Assert.AreEqual((Arcanum.Simulation.Magic.SpellRunFlags)0, magic.Flags & Arcanum.Simulation.Magic.SpellRunFlags.Free, "no free flag for a companion the hero leads");
     }
 
+    // The queue test of the cast (0x455C30) reads the first run only in the original, so a spread out in a lower slot would start the cast beside the one that plays (ledger R6693-5).
+    [TestMethod]
+    public void A_cast_queues_under_the_playing_one_with_a_spread_out_in_the_lower_slot()
+    {
+        var (session, host, _, _, companion) = Open(healer: true, spells: true);
+        Leftover(host, companion, GoalType.SpreadOut);
+        Assert.IsTrue(host.HealerCast(companion, AreaHealerCastTests.Spell, free: true));
+        Assert.IsTrue(host.HealerCast(companion, AreaHealerCastTests.Spell, free: true));
+        CollectionAssert.AreEqual(new[] { 1, 2 }, session.QueryGoals().RunsOf(companion).Select(r => r.Frames.Length).ToArray(), host.TraceOf(companion)?.Cast);
+        Assert.AreEqual(GoalType.SpreadOut, session.QueryGoals().FirstRunOf(companion)!.Bottom.Goal);
+        Assert.AreEqual(2, host.RunOf(companion)!.Frames.Count(f => f.Goal == GoalType.CastSpell));
+    }
+
     [TestMethod]
     public void The_healer_talk_asks_the_price_of_a_free_companion()
     {

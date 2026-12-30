@@ -18,9 +18,9 @@ public sealed partial class AreaAiHost
     // The AI pre-check (0x4A8570, GS20) reads the priority of the main run's bottom goal (0x4233D0: the first run that is not an overlay; 0 with none).
     public int AnimationPriority(string npc) => _session.QueryGoals().MainRunPriority(npc);
 
-    // GT35: the original's gate asks whether the NPC's first run is the stun (goal 57); here its main run, so an overlay in a lower slot hides no stun. The stun's own animation keeps its stunned bit.
+    // GT35: the original's gate asks whether the NPC's first run is the stun (goal 57); here its main run in both settings, so an overlay in a lower slot hides no stun (a technical bug of the original, ledger R6693-5). The stun's own animation keeps its stunned bit.
     public bool StunAnimationRunning(string npc) => RunOf(npc) is { Bottom.Goal: GoalType.AnimateStunned };
-    /// <summary>Whether the NPC has a main run (0x423300): the end of its subturn (TH3) and the loyalty step (OL18) ask it. A spread out (69) or an effect on the NPC is none; an eye candy with the destroy
+    /// <summary>Whether the NPC has a main run (<see cref="GoalRunTable.MainRunOf"/>): the end of its subturn (TH3) and the loyalty step (OL18) ask it. A spread out (69) or an effect on the NPC is none; an eye candy with the destroy
     /// (goal 32) under it is one, until its end destroys the NPC.</summary>
     public bool AnimationRunning(string npc) => _session.QueryGoals().MainRunOf(npc) is not null;
 

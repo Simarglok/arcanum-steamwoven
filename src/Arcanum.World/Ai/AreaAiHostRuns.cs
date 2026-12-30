@@ -12,7 +12,7 @@ namespace Arcanum.World;
 // The goal runs of the NPCs: starting, stepping by the frame, interrupting and ending them, and the perform stage that starts them.
 public sealed partial class AreaAiHost
 {
-    /// <summary>The NPC's main run now (0x423300, <see cref="GoalRunTable.MainRunOf"/>), or null: an overlay in a lower slot, a spell's eye candy or a spread out (69), does not hide the attack, cast or walk beside it
+    /// <summary>The NPC's main run now (<see cref="GoalRunTable.MainRunOf"/>), or null: an overlay in a lower slot, a spell's eye candy or a spread out (69), does not hide the attack, cast or walk beside it
     /// (GS4's first-run shadowing is the table's).</summary>
     public GoalRun? RunOf(string npc) => _session.QueryGoals().MainRunOf(npc);
 
