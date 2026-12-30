@@ -186,7 +186,7 @@ public sealed partial class GoalRunTable
 
     /// <summary>
     /// The runs of <paramref name="owner"/> in slot order (0x44D2F0 and its next-run partner 0x44D340): a run that is free, done or empty is skipped. This is the set
-    /// every query below reads, except that "runs goal N" and the idle test look at the first run only.
+    /// every query below reads, except that "runs goal N", the idle test and "the first run attacks" look at one run only (<see cref="ReadRunOf"/>).
     /// </summary>
     [OriginalFunction(0x44D2F0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x44D340, OriginalFunctionScope.Full)]
