@@ -1,3 +1,4 @@
+using Arcanum.Data.Content;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
@@ -132,17 +133,20 @@ public partial class LauncherPanel : CanvasLayer
         _backdrop = new ColorRect { Name = "LauncherBackdrop", Color = new Color(.06f, .05f, .04f, 1f), MouseFilter = Control.MouseFilterEnum.Stop };
         AddChild(_backdrop);
         _backdrop.AddChild(ViewerBuild.MakeLabel()); // ARC-DEV-047: which build this is
+        MakePadLine();
         _panel = new PanelContainer { Name = "Launcher", MouseFilter = Control.MouseFilterEnum.Stop };
-        _panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        var paper = new StyleBoxFlat
         {
             BgColor = new Color(232 / 255f, 222 / 255f, 196 / 255f, .98f),
             ContentMarginLeft = 24, ContentMarginRight = 24, ContentMarginTop = PanelMarginY, ContentMarginBottom = PanelMarginY,
-        });
+        };
+        _panel.AddThemeStyleboxOverride("panel", paper);
         AddChild(_panel);
+        MakeFolderPage(paper);
         // Both directions scroll (the default modes), so a row wider than a narrow viewport does not push the panel out of it.
         // Every control takes the focus (the engine's default), so Tab, the arrows and a gamepad's cross reach it and Enter, Space or the pad's lower
         // button presses it; the lines scroll along.
-        _scroll = new ScrollContainer { Name = "Scroll", FollowFocus = true, Theme = FocusTheme() };
+        _scroll = new ScrollContainer { Name = "Scroll", FollowFocus = true, Theme = FocusTheme(_focusFrame) };
         _panel.AddChild(_scroll);
         var contents = _contents = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; _scroll.AddChild(contents);
         var dark = new Color(.15f, .1f, .05f);
@@ -150,7 +154,7 @@ public partial class LauncherPanel : CanvasLayer
         _pages = new LauncherPages("Arcanum Steamwoven", dark);
         _reason = Line(dark); _file = Line(new Color(.3f, .3f, .3f)); _folder = Line(new Color(.1f, .1f, .1f));
         _candidates = new VBoxContainer { Name = "Candidates" };
-        _choose = MakeButton("ChooseFolder", "Choose folder…", () => OpenDialog(_dialog));
+        _choose = MakeButton("ChooseFolder", "Choose folder…", () => OpenDialog(_dialog, _knownFolder, fits: folder => GameFolderLocator.Choose(folder).Ready));
         // ARC-DEV-074: the GOG offline installer, unpacked with innoextract into a folder the player picks; Cancel shows while it runs.
         _install = MakeButton("InstallFromInstaller", "Install from GOG installer…", () => InstallRequested?.Invoke());
         _install.CustomMinimumSize = new Vector2(220, 30);
@@ -235,7 +239,7 @@ public partial class LauncherPanel : CanvasLayer
         actions.AddChild(_play);
         _reset = MakeButton("Reset", "Reset settings", () => ResetRequested?.Invoke());
         actions.AddChild(_reset);
-        actions.AddChild(MakeButton("Quit", "Quit", () => QuitRequested?.Invoke()));
+        actions.AddChild(_quit = MakeButton("Quit", "Quit", () => QuitRequested?.Invoke()));
         AddUpdateLine(actions, dark);
         _notice = Line(new Color(.45f, .1f, .05f));
         _notice.Visible = false;
@@ -277,7 +281,7 @@ public partial class LauncherPanel : CanvasLayer
         {
             _installerPath = path;
             // Deferred: the next native dialog opens after this one has closed.
-            Callable.From(() => OpenDialog(_targetDialog)).CallDeferred();
+            Callable.From(() => OpenDialog(_targetDialog, System.IO.Path.GetDirectoryName(path), "Arcanum", _askedInList, folder => GogInstallerUnpacker.CheckTarget(folder) is null)).CallDeferred();
         };
         _installerDialog.Canceled += () => DialogOpen = false; // a picked file leaves it set: the folder dialog follows
         _targetDialog.Canceled += () => DialogOpen = false;
@@ -291,17 +295,11 @@ public partial class LauncherPanel : CanvasLayer
     /// <summary>A file or folder dialog of the screen is open: no Steam import starts by itself behind it (ARC-DEV-3519).</summary>
     public bool DialogOpen { get; internal set; }
 
-    private void OpenDialog(FileDialog dialog)
-    {
-        DialogOpen = true;
-        dialog.PopupCentered(new Vector2I(720, 480));
-    }
-
     /// <summary>Opens the installer file dialog, then the folder dialog; <see cref="InstallChosen"/> follows both choices.</summary>
     public void PickInstaller()
     {
         _installerPath = null;
-        OpenDialog(_installerDialog);
+        OpenDialog(_installerDialog, Downloads());
     }
 
     /// <summary>A label and one toggle button for each choice (like the Rules row); pressing one asks for its index.</summary>
@@ -401,6 +399,7 @@ public partial class LauncherPanel : CanvasLayer
             _reason.Text = screen.ReasonText;
             _file.Text = screen.FileText;
             _folder.Text = screen.FolderText;
+            _knownFolder = screen.Folder?.Path ?? screen.Candidates.FirstOrDefault()?.Path;
             foreach (var child in _candidates.GetChildren()) { _candidates.RemoveChild(child); child.QueueFree(); }
             for (var i = 0; i < screen.Candidates.Count; i++)
             {
@@ -439,6 +438,7 @@ public partial class LauncherPanel : CanvasLayer
 
     public void CloseView()
     {
+        DropFolderPage();
         Hide();
         Closed?.Invoke();
         foreach (var child in _candidates.GetChildren()) { _candidates.RemoveChild(child); child.QueueFree(); }
@@ -455,8 +455,9 @@ public partial class LauncherPanel : CanvasLayer
         var height = Math.Max(1, Math.Min(_contents.GetCombinedMinimumSize().Y + 2 * PanelMarginY, size.Y - 2 * ScreenMargin));
         _panel.Size = new(width, height);
         _panel.Position = new((size.X - width) / 2, Math.Max(ScreenMargin, (size.Y - height) / 2));
+        _folderPage.Place(size, ScreenMargin);
     }
 
-    public override void _Process(double delta) { if (IsOpen) ResizePanel(); }
+    public override void _Process(double delta) { if (IsOpen) { ResizePanel(); SyncPad(); } }
     public override void _ExitTree() { GetViewport().SizeChanged -= ResizePanel; PadAccepts(false); }
 }

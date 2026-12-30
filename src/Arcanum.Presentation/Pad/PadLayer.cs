@@ -44,6 +44,9 @@ public sealed class PadLayer
     /// <summary>This screen has no layer of its own yet: the original's picture stays, with the focus it gives the pad, and gets the presses as before.</summary>
     public bool OriginalWindow { get; init; }
 
+    /// <summary>The prompts stand over everything the game draws, a movie too.</summary>
+    public bool Topmost { get; init; }
+
     /// <summary>The Menu button opens the game menu here, or closes it. Off where the game waits for an answer.</summary>
     public bool MenuActs { get; init; } = true;
 
@@ -89,6 +92,23 @@ public enum PadElementKind
     Grid,
 }
 
+/// <summary>What a finger on an element does where that is neither the focus and A nor the button whose sign it shows: one of the three.</summary>
+/// <param name="Element">The finger is on this element of the layer, whose mark or name it touched.</param>
+/// <param name="Action">An action of the page, given with the touched element in place of the focus.</param>
+/// <param name="Button">This button, or <paramref name="Trigger"/>, so many <paramref name="Times"/>.</param>
+public sealed record PadTap(string? Element = null, string? Action = null, ControllerButtons Button = ControllerButtons.None, PromptTrigger Trigger = PromptTrigger.None, int Times = 1);
+
+/// <summary>What became of a finger on a place that no element takes.</summary>
+public enum PadTouched
+{
+    /// <summary>The page has nothing there.</summary>
+    Nothing,
+    /// <summary>Something is chosen now, and nothing was ordered.</summary>
+    Chose,
+    /// <summary>An order was given.</summary>
+    Did,
+}
+
 /// <summary>
 /// One element of a layer. The canvas draws this list, the focus walks over it and the size check measures it, so the three never differ. Elements of one
 /// <paramref name="List"/> hand the focus to each other when one goes.
@@ -132,6 +152,9 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     /// <summary>How full a gauge is, 0 to 1, and in which colour; of an entry how far its held button is.</summary>
     public double Part { get; init; }
     public PadColour Colour { get; init; }
+
+    /// <summary>What a finger does here; null: the focus and A on what takes the focus, else the button whose sign stands here.</summary>
+    public PadTap? Tap { get; init; }
 
     /// <summary>The neighbours by name, where the nearest one by place would be wrong.</summary>
     public string? Up { get; init; }
@@ -180,6 +203,12 @@ public interface IPadPage
 
     /// <summary>The left stick in this state of the pad, on a layer whose focus it does not move (<see cref="PadLayer.StickMovesFocus"/>), for a page that moves something finer with it.</summary>
     void Stick(Vec2 stick, double seconds) { }
+
+    /// <summary>A finger let go of a place on the screen, in units of 1920 × 1080, where neither an element nor a prompt stands (<see cref="PadTouch"/>).</summary>
+    PadTouched Touch(double x, double y) => PadTouched.Nothing;
+
+    /// <summary>Which of its windows a page shows that stands for several, so that a double tap ends with the window it began in; null for one.</summary>
+    object? Window => null;
 
     /// <summary>B was pressed: true when the page went back by itself (closed its window, asked first). Otherwise the stack takes the layer away.</summary>
     bool GoBack() => false;

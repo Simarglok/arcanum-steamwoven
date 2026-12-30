@@ -1,6 +1,6 @@
 ## ARC-GPAD-6596 — walk and run with the stick, prowl, zoom and centre (2026-12-29)
 
-With Controls on "A Direct" and a pad in hand the push of the left stick chooses walking or running, and both sticks can be pressed. The original has no gamepad, so the prototype is the measure.
+With Controls on "Pad Interface" and a pad in hand the push of the left stick chooses walking or running, and both sticks can be pressed. The original has no gamepad, so the prototype is the measure.
 
 | # | Step | Expected, as in the prototype | Status |
 | --- | --- | --- | --- |

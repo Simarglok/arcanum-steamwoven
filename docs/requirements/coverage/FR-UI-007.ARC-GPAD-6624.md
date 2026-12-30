@@ -1,0 +1,7 @@
+# [FR-UI-007](FR-UI-007.md), ARC-GPAD-6624
+
+The launcher takes the pad in every line and names its buttons ([how it is built](../../input/controller-schemes.md#from-the-start-to-the-end-arc-gpad-6624)). Evidence: `PadMenuPagesTests`, the launcher part of the self-test and, on original data, the smoke stage `pad-start`.
+
+## Left
+
+A person has not yet held the pad: the steps are in [the owner's check](../../project/owner-rechecks/ARC-GPAD-6624.md).

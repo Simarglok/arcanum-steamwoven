@@ -39,6 +39,8 @@ public interface IPadPagesPort
 public sealed class PadPageFrame(IPadPagesPort game)
 {
     public const string Before = "page before", After = "page after", Close = "close", PartBefore = "part before", PartAfter = "part after";
+    // The action of a finger on a tab, with its number.
+    private const string Tab = "tab ";
 
     /// <summary>The text of the tabs and of the parts.</summary>
     public const double TabText = 24;
@@ -102,6 +104,9 @@ public sealed class PadPageFrame(IPadPagesPort game)
     /// <summary>View and B on a page: back to the world.</summary>
     public void Leave() => Shut(_last);
 
+    /// <summary>The action leaves the page: a button of the frame, or a finger on a tab.</summary>
+    public static bool Leads(string action) { ArgumentNullException.ThrowIfNull(action); return action is Before or After or Close || action.StartsWith(Tab, StringComparison.Ordinal); }
+
     /// <summary>The buttons of the frame on an open page; false when the action is not one of them.</summary>
     public bool Do(string action)
     {
@@ -110,7 +115,10 @@ public sealed class PadPageFrame(IPadPagesPort game)
             case Before: Turn(-1); return true;
             case After: Turn(1); return true;
             case Close: Leave(); return true;
-            default: return false;
+            default:
+                if (!action.StartsWith(Tab, StringComparison.Ordinal) || !int.TryParse(action.AsSpan(Tab.Length), out var tab)) return false;
+                To((PadTab)tab);
+                return true;
         }
     }
 
@@ -123,6 +131,18 @@ public sealed class PadPageFrame(IPadPagesPort game)
         Go(Next(_last, step), step, TabCount);
     }
 
+    // A finger on a tab: that page and no other. When it refuses, the open one stays with the reason.
+    private void To(PadTab tab)
+    {
+        if (tab == _last || Refused()) return;
+        var before = _last;
+        Shut(before);
+        if (Go(tab, 1, 1)) return;
+        var why = _notice;
+        Go(before, 1, 1);
+        Tell(why);
+    }
+
     private static PadTab Next(PadTab tab, int step) => (PadTab)(((int)tab + step + TabCount) % TabCount);
 
     private void Shut(PadTab tab)
@@ -131,7 +151,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
         game.Close(tab);
     }
 
-    private void Go(PadTab tab, int step, int tries)
+    private bool Go(PadTab tab, int step, int tries)
     {
         var refusals = new List<string>();
         for (; tries > 0; tries--, tab = Next(tab, step))
@@ -145,6 +165,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
         }
         // No more than the line can hold; with eight refusals the first two tell enough.
         Tell(string.Join(" · ", refusals.Take(2)));
+        return tries > 0;
     }
 
     private bool Refused()
@@ -167,7 +188,8 @@ public sealed class PadPageFrame(IPadPagesPort game)
     }
 
     /// <summary>The line of the tabs alone.</summary>
-    public IEnumerable<PadElement> Tabs(PadTab tab) => Strip("tab", new(Left, TabsTop, Width, TabHeight), Enum.GetNames<PadTab>(), (int)tab, ControllerButtons.LB, ControllerButtons.RB, PromptTrigger.None, PromptTrigger.None, game.Measure);
+    public IEnumerable<PadElement> Tabs(PadTab tab) => Strip("tab", new(Left, TabsTop, Width, TabHeight), Enum.GetNames<PadTab>(), (int)tab, ControllerButtons.LB, ControllerButtons.RB, PromptTrigger.None, PromptTrigger.None, game.Measure)
+        .Select((element, i) => i == 0 || i > TabCount ? element : element with { Tap = new(Action: Tab + (i - 1)) });
 
     /// <summary>The line of the parts alone.</summary>
     public IEnumerable<PadElement> Parts(IReadOnlyList<string> parts, int part) => Strip("part", new(Left, PartsTop, Width, TabHeight), parts, part, ControllerButtons.None, ControllerButtons.None, PromptTrigger.Left, PromptTrigger.Right, game.Measure);
@@ -177,7 +199,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
     public IReadOnlyList<PadElement> Names(IReadOnlyList<(string Name, bool Grey)> names, int open) =>
         [.. Strip("name", new(Left, PartsTop, Width, TabHeight), [.. names.Select(one => one.Name)], open, ControllerButtons.LB, ControllerButtons.RB, PromptTrigger.None, PromptTrigger.None, game.Measure, i => names[i].Grey)];
 
-    // One line of names with a button at each end. The names share the width by their length. The open one is a plate, heavy and with a light border.
+    // One line of names with a button at each end; a finger on a name is as many presses of its button as it is away, those that cannot be opened being passed over. The names share the width by their length. The open one is a plate, heavy and with a light border.
     internal static IEnumerable<PadElement> Strip(string id, PadBox line, IReadOnlyList<string> names, int open, ControllerButtons before, ControllerButtons after, PromptTrigger left, PromptTrigger right, PadMeasure measure, Func<int, bool>? grey = null)
     {
         const double gap = 6;
@@ -189,7 +211,9 @@ public sealed class PadPageFrame(IPadPagesPort game)
         for (var i = 0; i < names.Count; i++)
         {
             var width = widths[i] + free;
-            yield return new($"{id} {i}", i == open ? PadElementKind.Entry : PadElementKind.Label, new(x, line.Y, width, line.Height), names[i], TabText) { Centred = true, TakesFocus = false, Marked = i == open, Grey = grey?.Invoke(i) == true };
+            var (off, back) = (grey?.Invoke(i) == true, i < open);
+            var times = off ? 0 : Enumerable.Range(Math.Min(i, open), Math.Abs(i - open)).Select(at => back ? at : at + 1).Count(at => grey?.Invoke(at) != true);
+            yield return new($"{id} {i}", i == open ? PadElementKind.Entry : PadElementKind.Label, new(x, line.Y, width, line.Height), names[i], TabText) { Centred = true, TakesFocus = false, Marked = i == open, Grey = off, Tap = times == 0 ? null : new(Button: back ? before : after, Trigger: back ? left : right, Times: times) };
             x += width + gap;
         }
         yield return Sign(id + " after", x, after, right);

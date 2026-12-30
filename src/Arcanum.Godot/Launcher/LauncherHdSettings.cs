@@ -208,29 +208,36 @@ public sealed class LauncherHdSettings
         if (mode == HdPackSourceMode.Custom) AskPackFolder();
     }
 
-    /// <summary>The system folder dialog for the Custom source (a pack folder, or a folder of packs); where there is none the note names the setting.</summary>
+    /// <summary>The system folder dialog for the Custom source (a pack folder, or a folder of packs), with the gamepad the launcher's own list; where there is none the note names the setting.</summary>
     private void AskPackFolder()
     {
+        var start = _port.Settings().HdPackPath is { } saved && System.IO.Directory.Exists(saved) ? saved
+            : System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
+        const string title = "HD pack: a pack folder or a folder of packs";
+        if (!_port.Automated && _panel.PadPicks) { _panel.PickFromList(new(title, Fits: HoldsPack), start, path => PackFolderChosen(path ?? "")); return; }
         if (_port.Automated || DisplayServer.GetName() == "headless" || !DisplayServer.HasFeature(DisplayServer.Feature.NativeDialogFile))
         {
             _packNote += " | no folder dialog here: the folder is the hdPackPath of the game settings file";
             Show();
             return;
         }
-        var start = _port.Settings().HdPackPath is { } saved && System.IO.Directory.Exists(saved) ? saved
-            : System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
-        var failure = DisplayServer.FileDialogShow("HD pack: a pack folder or a folder of packs", start, "", false, DisplayServer.FileDialogMode.OpenDir, [],
+        var failure = DisplayServer.FileDialogShow(title, start, "", false, DisplayServer.FileDialogMode.OpenDir, [],
             Callable.From<bool, string[], int>((ok, paths, _) =>
             {
                 var folder = ok && paths.Length > 0 ? paths[0] : "";
                 Callable.From(() => PackFolderChosen(folder)).CallDeferred();
             }));
+        _panel.DialogOpen = failure == Error.Ok;
         if (failure != Error.Ok) Problem("the folder dialog did not open (" + failure + ")");
     }
+
+    /// <summary>A pack folder, or a folder with one directly in it.</summary>
+    private static bool HoldsPack(string folder) => System.IO.Directory.EnumerateDirectories(folder).Prepend(folder).Any(at => System.IO.File.Exists(System.IO.Path.Combine(at, HdPack.ManifestFile)));
 
     /// <summary>The folder the dialog returned, empty when it was cancelled. While Play is under way or after the screen closed the setting stays as it is.</summary>
     internal void PackFolderChosen(string folder)
     {
+        _panel.DialogOpen = false;
         if (folder.Length == 0 || _port.Closed()) return;
         if (folder.Length > AreaGameSettingsCodec.MaxPath || !ArcanumConfig.ValidValue(folder) || !System.IO.Directory.Exists(folder)) { Problem("that folder cannot be used"); return; }
         _port.Save(_port.Settings() with { HdPackSource = HdPackSourceMode.Custom, HdPackPath = folder });

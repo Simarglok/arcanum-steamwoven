@@ -8,6 +8,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Hotkeys;
+using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
@@ -101,10 +102,10 @@ public partial class ViewerToolsApp
         }
         // The warnings at the target are the answers of the cast itself: with one the cast begins nothing, without one it does.
         string? Warned() => Texts().FirstOrDefault(text => text is "No clear line" or PadChoicePage.TooFar or "Not enough strength for it" or "It would fail there");
-        async Task Cast(string what)
+        async Task Cast(string what, Func<Task>? by = null)
         {
             var (warned, count, runs) = (Warned(), _spellCasts, session.QuerySpellRuns().Runs.Select(run => run.Id).ToHashSet());
-            await Press(JoyButton.A);
+            await (by is null ? Press(JoyButton.A) : by());
             PadChoiceRequire(_spellCasts == count + 1 && _spellTargeting is not null && _pad.Layers.Top is PadChoicePage, $"{what}: A cast it and the choice stays open: " + State());
             PadChoiceRequire(session.QuerySpellRuns().Runs.Any(run => !runs.Contains(run.Id)) == warned is null, $"{what}: '{warned ?? "no warning"}' is what the cast answers: " + State());
         }
@@ -114,7 +115,7 @@ public partial class ViewerToolsApp
             ResetControllersForSelfTest();
             (_controllerClockForSelfTest, _worldFocusSimulationForSelfTest, _worldFocused, _turnBasedSetting, _aiForSmoke) = (() => clock, true, true, false, true);
             SelectSimulatedPadForSelfTest();
-            _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             _gameBarForSelfTest = true;
             for (long until = 0; _gameBarPanel is not { Visible: true } && SmokeWaiting(ref until);) await Frames(1);
             if (!string.IsNullOrEmpty(capture) && _hud is not null) _hud.Visible = false;
@@ -166,7 +167,10 @@ public partial class ViewerToolsApp
                 costs.Add($"frame {Median(() => _pad.FollowWorld(.01))} ms, list {Median(choice.ReadForSelfTest)} ms, {choice.ThingsForSelfTest.Count} things");
             }
             PadChoiceRequire(await Choose(victim.Key), "the person again: " + State());
-            await Cast("harm");
+            // A finger on him is the choice and A at once.
+            var on = PadPointOf(victim.Key);
+            PadChoiceRequire(on is not null, "the person can be touched");
+            await Cast("harm", () => PadFingerAsync(on!.Value.X, on.Value.Y, Frames, () => PadChoiceRequire(_spellCasts == casts, "nothing is cast while the finger is down")));
             PadChoiceRequire(session.QuerySpellRuns().Runs.Any(run => run is not null && run.Target?.Id == SpellPickId(victim.Key)), "at the person who was meant");
             PadChoiceRequire(!PadPauseHeld, "the cast plays although the choice stays open");
             await Press(JoyButton.B);
@@ -196,8 +200,19 @@ public partial class ViewerToolsApp
             var cell = _pad._world.GroundBox(choice.AimForSelfTest.Mark!.Value);
             PadChoiceRequire(choice.View!.Area is [var square] && Math.Abs(square.Width - 5 * cell.Width) < .01 && Math.Abs(square.CentreX - cell.CentreX) < .01, "the area is five cells wide, by the spell's own record");
             await Picture("area");
+            // A finger on another cell brings the mark there, a second one casts it.
+            var other = Enumerable.Range(1, 5).SelectMany(far => new[] { (X: from.X - far, Y: from.Y - far), (X: from.X + far, Y: from.Y + far), (X: from.X - far, Y: from.Y + far) }).Cast<(long X, long Y)?>().FirstOrDefault(at =>
+                choice.AimForSelfTest.Mark != (at!.Value.X, at.Value.Y) && _pad._world.InView(new(at.Value.X, at.Value.Y)) && _pad._world.GroundBox(new(at.Value.X, at.Value.Y)) is var ground && _pad._world.SeenAt(ground.CentreX, ground.CentreY).Count == 0 && !_pad._world.HeroAt(ground.CentreX, ground.CentreY, from));
+            PadChoiceRequire(other is not null, "a cell with nothing on it");
+            var himself = _pad._world.HeroBox(from);
+            var unspent = _spellCasts;
+            await PadFingerAsync(himself.CentreX, himself.CentreY, Frames);
+            PadChoiceRequire(_spellCasts == unspent, "what can go to the ground is not cast at the hero by one touch: " + State());
+            var spot = _pad._world.GroundBox(new(other!.Value.X, other.Value.Y));
+            await PadFingerAsync(spot.CentreX, spot.CentreY, Frames);
+            PadChoiceRequire(_spellCasts == unspent && choice.AimForSelfTest.Mark == (other.Value.X, other.Value.Y), "the first finger brings the mark and casts nothing: " + State());
             var tile = choice.AimForSelfTest.Mark!.Value;
-            await Cast("area");
+            await Cast("area", () => PadFingerAsync(spot.CentreX, spot.CentreY, Frames));
             PadChoiceRequire(session.QuerySpellRuns().Runs.Any(run => run.Spell == area2 && (run.TargetTile.X, run.TargetTile.Y) == ((uint)tile.X, (uint)tile.Y)), "at the cell of the mark");
             Settle(); done.Add("area");
 
@@ -244,6 +259,53 @@ public partial class ViewerToolsApp
             PadChoiceRequire(_pad.Layers.Top is PadWorldPage, "and the choice is over: " + State());
             Settle(); done.Add("throw");
 
+            // ---- a thing of the bag whose use is a throw ----
+            {
+                var bomb = PadThrownThing(data, PadChoiceRequire);
+                bool InBag() => session.QueryHeroGrid().Items.Any(item => item.Entity == bomb);
+                async Task FromBag(string what)
+                {
+                    OpenInventory();
+                    // frames: the page follows its window in the next ones
+                    for (var i = 0; i < 40 && _pad.Layers.Top is not PadBagPage; i++) await Frames(1);
+                    PadChoiceRequire(_pad.Layers.Top is PadBagPage, $"{what}: the bag on the pad: " + State());
+                    _pad.Layers.SetFocus("bag " + bomb);
+                    await Frames(2);
+                    PadChoiceRequire(_pad.Layers.Focus == "bag " + bomb && _pad.Layers.Top.Word(PadLayer.Row(PadBagPage.Main, "Use", ControllerButtons.A), _pad.Layers.Focus) == PadBagPage.ThrowWord, $"{what}: A throws {bomb}: " + State());
+                }
+                await FromBag("menu");
+                await Press(JoyButton.X);
+                PadChoiceRequire(_pad.Layers.Top is PadShortListPage && _pad.Layers.Focus == "do " + PadBagPage.ThrowWord, "the menu begins with the throw: " + State());
+                await Picture("bag-menu");
+                var (revision, lay) = (session.Version.Revision, session.QueryHeroGrid().Items.Single(item => item.Entity == bomb).Slot);
+                await Press(JoyButton.A);
+                PadChoiceRequire(!InventoryOpen && _gameCursorItem?.Item == bomb, "the page closes and the thing is in hand: " + State());
+                await Opened("bag throw", PadChoiceFor.Throw, "Throw");
+                PadChoiceRequire(await Choose(victim.Key) && Texts().Contains("Chance"), "somebody to throw it at, with the chance: " + State());
+                PadChoiceRequire(!Texts().Any(text => text.StartsWith("You cannot", StringComparison.Ordinal)), "nothing is told as refused: " + State());
+                await Picture("bag-throw");
+                await Press(JoyButton.B);
+                PadChoiceRequire(_gameCursorItem is null && _pad.Layers.Top is PadWorldPage && session.Version.Revision == revision && session.QueryHeroGrid().Items.Single(item => item.Entity == bomb).Slot == lay,
+                    $"B puts it back into cell {lay} and nothing is spent: " + State());
+                await FromBag("throw");
+                await Press(JoyButton.A);
+                await Opened("bag throw", PadChoiceFor.Throw, "Throw");
+                PadChoiceRequire(await Choose(victim.Key), "the same one: " + State());
+                _lastHeldThrowForSelfTest = null;
+                // Two presses in one frame: the first throws, and the second must not become another throw or a click in the world behind.
+                IPadChoicePort thrown = choice;
+                thrown.Press();
+                PadChoiceRequire(HeroRunsHost()?.ThrowRun?.Bottom.Item == bomb, "A begins the throw: " + State());
+                _worldRouteClick = "none";
+                thrown.Press();
+                PadChoiceRequire(_worldRouteClick == "none", $"the second press does nothing: {_worldRouteClick} " + State());
+                await Frames(2);
+                PadChoiceRequire(HeroRunsHost()?.ThrowRun?.Bottom.Item == bomb && _pad.Layers.Top is PadWorldPage, "A begins the throw and the choice is over: " + State());
+                for (var i = 0; i < 200 && _lastHeldThrowForSelfTest is null; i++) AreaSmokeFrame();
+                PadChoiceRequire(_lastHeldThrowForSelfTest is not null && !InBag() && _gameCursorItem is null, "it is thrown once and gone from the bag: " + State());
+                Settle(); done.Add("bag throw");
+            }
+
             // ---- a used thing that takes a place ----
             var device = TechSmokeGive(data, 15100);
             OpenInventory(); UseHeroItem(device, AreaItemUseSource.UseIcon, shift: false);
@@ -272,6 +334,7 @@ public partial class ViewerToolsApp
             PadChoiceRequire(choice.ThingsForSelfTest.All(thing => ((IViewerPadChoicePort)this).LockOf(thing.Key!.Value) is not null), "only what has a lock is in the list: " + State());
             PadChoiceRequire(await Choose(chest!.Key), "the chest: " + State());
             PadChoiceRequire(Texts().Contains("Chance"), "the chance of the pick: " + State());
+            PadChoiceRequire(!Texts().Contains("Takes"), "outside a round no points are told: " + State());
             await Picture("lock");
             await Press(JoyButton.A);
             PadChoiceRequire(_lockpickArmed is null && (HeroRunsHost()?.SkillRun is not null || _followerSkills.LastHandOver is not null) && _pad.Layers.Top is PadWorldPage, "A begins the pick: " + State());
@@ -286,6 +349,12 @@ public partial class ViewerToolsApp
             PadChoiceRequire(choice.ThingsForSelfTest.All(thing => thing.Key != chest.Key), "a trap nobody knows of is not told: " + State());
             await Press(JoyButton.B);
             PadChoiceRequire(session.MarkTrapSpotted(session.Version, AreaUseScriptHost.Trapped(chest), host.TrapBaseline(chest)!.Value, TrapObserver.Player).Disposition == GameSessionDisposition.Changed, "it is found");
+            // ---- the same in a round, where the plate tells the points ----
+            var here = session.QueryActor().Cell;
+            await PadChoiceInRoundAsync(session, map, chest, victim, harm, picks, Frames, Press, Push, Choose, Picture, Look, Settle, State);
+            AreaSmokePlace(map, map.Chart.ToChart(new(here.X, here.Y))); Look();
+            done.Add("round");
+
             ActivateHotkey(HotkeyEntry.ForSkill(SkillBarButton.DisarmTraps), "smoke");
             await Opened("trap", PadChoiceFor.Trap, "Disarm");
             PadChoiceRequire(await Choose(chest.Key) && Texts().Contains("Chance"), "the chest with its chance: " + State());
@@ -389,6 +458,26 @@ public partial class ViewerToolsApp
             seen++;
         }
         GD.Print($"pad-choice {what}: {seen} of {choice.ThingsForSelfTest.Count} in the list are what the mouse's cursor takes there");
+    }
+
+    // A thing of the game whose use is a throw, a grenade, in the hero's bag.
+    private string PadThrownThing(AreaSchematicData data, Action<bool, string> require)
+    {
+        var session = _areaSession!;
+        for (var number = 15000; number < 16000; number++)
+        {
+            if (data.Kind(number) is not { Type: SessionItemType.Generic }) continue;
+            var item = TechSmokeGive(data, number);
+            if (_inventoryHost!.UseFacts(session, item, _areaKitUse) is { CanUseBox: true, UseIsThrow: true, Wearable: false } && session.QueryHeroGrid().Items.Any(placed => placed.Entity == item))
+            {
+                GD.Print($"pad thrown thing {number} {item}");
+                SyncAreaInventory();
+                return item;
+            }
+            session.DestroyItem(session.Version, item, new ItemCondition(20, 0, 0, false));
+        }
+        require(false, "the game has a thing whose use is a throw");
+        return string.Empty;
     }
 
     // A key as the keyboard sends it: Godot's own state of the keys and the client's input see it.

@@ -2,7 +2,7 @@
 lines	GameSessionOwner	38783
 lines	TerrainViewerApp	31876
 files	GameSessionOwner	181
-files	TerrainViewerApp	173
+files	TerrainViewerApp	172
 long-file	Arcanum.Godot/AreaInventoryGridArea.cs	1
 long-file	Arcanum.Godot/AreaWorldMapArtView.cs	1
 long-file	Arcanum.Godot/TerrainViewerAttack.cs	1

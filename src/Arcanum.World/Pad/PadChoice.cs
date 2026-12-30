@@ -73,6 +73,25 @@ public sealed class PadChoice
         return true;
     }
 
+    /// <summary>Means one of the things, the hero himself without a key; false when it is none of them.</summary>
+    public bool Choose(AreaObjectKey? key)
+    {
+        if (_things.FindIndex(thing => thing.Key == key) is not (>= 0 and var at)) return false;
+        Take(at);
+        return true;
+    }
+
+    /// <summary>Means the first of the things that lies on the cell; false when none does.</summary>
+    public bool ChooseOn((long X, long Y) cell)
+    {
+        if (_things.FindIndex(thing => thing.Key is not null && thing.Cell == cell) is not (>= 0 and var at)) return false;
+        Take(at);
+        return true;
+    }
+
+    /// <summary>Puts the mark on a cell.</summary>
+    public void PutMark((long X, long Y) cell) => (_onGround, _mark, _chosen, _key) = (true, cell, false, null);
+
     /// <summary>Moves the mark one cell. From a thing the mark begins at its cell.</summary>
     /// <param name="hero">Where the mark begins with nothing chosen.</param>
     /// <param name="allowed">Whether the mark may stand on a cell: it stays in the view.</param>
@@ -82,7 +101,7 @@ public sealed class PadChoice
         var from = Aim.Cell ?? hero;
         var to = (from.X + by.X, from.Y + by.Y);
         if (!allowed(to)) return false;
-        (_onGround, _mark, _chosen, _key) = (true, to, false, null);
+        PutMark(to);
         return true;
     }
 

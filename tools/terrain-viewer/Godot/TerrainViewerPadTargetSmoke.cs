@@ -64,7 +64,7 @@ public partial class ViewerToolsApp
             ResetControllersForSelfTest();
             (_controllerClockForSelfTest, _worldFocusSimulationForSelfTest, _worldFocused, _turnBasedSetting) = (() => clock, true, true, false);
             SelectSimulatedPadForSelfTest();
-            _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             _gameBarForSelfTest = true;
             for (long until = 0; _gameBarPanel is not { Visible: true } && SmokeWaiting(ref until);) await Frames(1);
             if (!string.IsNullOrEmpty(capture) && _hud is not null) _hud.Visible = false;
@@ -230,6 +230,8 @@ public partial class ViewerToolsApp
             ToggleCombatMode(); Settle();
 
             // The world as a whole: the target, the HUD and the pages.
+            talker = await Find("talker", o => o.Key == talker.Key);
+            await PadTouchWorldAsync(talker.Key, Frames, Settle, Require);
             talker = await Find("talker", o => o.Key == talker.Key);
             await PadWorldTogetherAsync(talker.Key, Choose, Send, Frames, Press, Picture, Require);
             done.Add("world and pages"); Settle();

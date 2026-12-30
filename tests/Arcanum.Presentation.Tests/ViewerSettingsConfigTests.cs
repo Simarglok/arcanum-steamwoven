@@ -28,7 +28,7 @@ public sealed class ViewerSettingsConfigTests
     private static readonly AreaGameSettings Chosen = new(2, true, false)
     {
         FastTurnBased = true, Floats = 0, FloatSpeed = 9, CombatTaunts = false, AutoSwitchWeapons = true, FollowerSkills = false, ViolenceFilter = true, Brightness = 5, TextDuration = 3, HdInterface = true, HdScreen = HdScreen.Original, HdEffects = new() { Glow = true, Strength = StripGlowStrength.Strong, Lamps = false, HealthColumn = false, FatigueColumn = false, SmoothLevels = false, GroundLight = RelitLook.Brighter, ObjectLight = RelitLook.Softer, PeopleLight = RelitLook.Brighter }, HdPackSource = HdPackSourceMode.Custom, HdPackPath = "/Volumes/Packs/HD pack",
-        Pad = PadScheme.Pointer, Touch = TouchScheme.Off, Prompts = PromptStyle.SteamDeck,
+        Control = ControlChoice.Original, CombatModeChosen = true, Prompts = PromptStyle.SteamDeck,
     };
 
     [TestMethod]
@@ -94,7 +94,7 @@ public sealed class ViewerSettingsConfigTests
     public void The_game_settings_round_trip_as_lines_and_a_missing_file_reads_the_defaults()
     {
         var text = ArcanumConfig.Format(ViewerSettingsConfig.GameChanges(Chosen).Select(change => new ArcanumConfigEntry(change.Name, change.Value!)));
-        Assert.AreEqual("difficulty=2\nturn-based=1\nfast turn-based=1\nauto attack=0\ntext floaters=0\nfloat speed=9\ncombat taunts=0\nauto switch=1\nfollower skills=0\nviolence filter=1\nbrightness=5\ntext duration=3\nhd=1\nhd screen=original\nworld zoom=auto\nstrip glow=1\nstrip glow strength=strong\nstrip glow lamps=0\nstrip glow health=0\nstrip glow fatigue=0\nstrip glow smooth=0\nhd light ground=c\nhd light objects=b\nhd light people=c\nhd pack=custom\nhd pack path=/Volumes/Packs/HD pack\npad scheme=pointer\ntouch scheme=off\nprompt style=steamdeck\n"
+        Assert.AreEqual("difficulty=2\nturn-based=1\nfast turn-based=1\nauto attack=0\ntext floaters=0\nfloat speed=9\ncombat taunts=0\nauto switch=1\nfollower skills=0\nviolence filter=1\nbrightness=5\ntext duration=3\nhd=1\nhd screen=original\nworld zoom=auto\nstrip glow=1\nstrip glow strength=strong\nstrip glow lamps=0\nstrip glow health=0\nstrip glow fatigue=0\nstrip glow smooth=0\nhd light ground=c\nhd light objects=b\nhd light people=c\nhd pack=custom\nhd pack path=/Volumes/Packs/HD pack\ncombat mode chosen=1\ncontrols=original\nprompt style=steamdeck\n"
             + "pad pause=1\npad holds=hold\npad gait=tilt\nanswers wait=quarter\nnear slots=always\nleft stick deadzone=5\nleft stick sensitivity=5\nright stick deadzone=5\nright stick sensitivity=5\n", text);
         var read = Lines(text);
         Assert.AreEqual(Chosen, ViewerSettingsConfig.ReadGame(read));
@@ -121,28 +121,58 @@ public sealed class ViewerSettingsConfigTests
     }
 
     [TestMethod]
-    public void The_controller_scheme_lines_default_to_off_and_a_bad_word_takes_that_lines_default_alone()
+    public void The_line_controls_is_the_pads_interface_unless_it_says_original_and_an_old_scheme_is_never_carried_over()
     {
-        var defaults = ViewerSettingsConfig.ReadGame(ArcanumConfigRead.Empty(ArcanumConfigReadStatus.Missing));
-        Assert.AreEqual((PadScheme.Off, TouchScheme.Off, PromptStyle.Auto), (defaults.Pad, defaults.Touch, defaults.Prompts));
-        var read = ViewerSettingsConfig.ReadGame(Lines("pad scheme=Direct\ntouch scheme=1\nprompt style=gamecube\ndifficulty=2\n"));
-        Assert.AreEqual((PadScheme.Direct, TouchScheme.Off, PromptStyle.Auto, 2), (read.Pad, read.Touch, read.Prompts, read.Difficulty), "words are case-insensitive, a number or an unknown word is the default");
-        Assert.AreEqual(PadScheme.Off, ViewerSettingsConfig.ReadGame(Lines("pad scheme=off,direct\n")).Pad, "no list of values");
-        Assert.IsTrue(ViewerSettingsConfig.HasGame(Lines("pad scheme=off\n")), "a controller line alone is a saved game setting");
+        static (ControlChoice, PromptStyle) Read(string text) { var read = ViewerSettingsConfig.ReadGame(Lines(text)); return (read.Controls.Choice, read.Controls.Prompts); }
+        Assert.AreEqual((ControlChoice.Gamepad, PromptStyle.Auto), Read(""));
+        Assert.AreEqual((ControlChoice.Original, PromptStyle.Auto), Read("controls=Original\nprompt style=gamecube\n"), "words are case-insensitive, an unknown word is the default of its line");
+        foreach (var word in new[] { "gamepad", "pointer", "1", "original,gamepad" }) Assert.AreEqual(ControlChoice.Gamepad, Read($"controls={word}\n").Item1, word);
+        foreach (var old in new[] { "pad scheme=off\ntouch scheme=off\n", "pad scheme=direct\n", "pad scheme=pointer\n", "touch scheme=touchpad\n" }) Assert.AreEqual(ControlChoice.Gamepad, Read(old).Item1, old);
+        Assert.IsTrue(ViewerSettingsConfig.HasGame(Lines("controls=original\n")), "the line alone is a saved game setting");
         // An out-of-range value in a record never reaches the file: it is written as the default.
-        var bad = ViewerSettingsConfig.GameChanges(AreaGameSettings.Defaults with { Pad = (PadScheme)9, Prompts = (PromptStyle)9 });
-        Assert.AreEqual("off", bad.Single(change => change.Name == ViewerSettingsConfig.PadSchemeLine).Value);
+        var bad = ViewerSettingsConfig.GameChanges(AreaGameSettings.Defaults with { Control = (ControlChoice)9, Prompts = (PromptStyle)9 });
+        Assert.AreEqual("gamepad", bad.Single(change => change.Name == ViewerSettingsConfig.ControlsLine).Value);
         Assert.AreEqual("auto", bad.Single(change => change.Name == ViewerSettingsConfig.PromptStyleLine).Value);
-        // Saved through the one file at once and read back after a restart.
-        var path = Path.Combine(_root, "user", ArcanumConfig.FileName);
-        Assert.AreEqual(ArcanumConfigSaveStatus.Saved, ArcanumConfig.Save(path, ViewerSettingsConfig.GameChanges(AreaGameSettings.Defaults with { Pad = PadScheme.Direct, Prompts = PromptStyle.Nintendo })));
-        var saved = ViewerSettingsConfig.ReadGame(ArcanumConfig.Read(path));
-        Assert.AreEqual((PadScheme.Direct, TouchScheme.Off, PromptStyle.Nintendo), (saved.Pad, saved.Touch, saved.Prompts));
-        Assert.AreEqual(ControlSchemeSettings.CurrentVersion, saved.Controls.Version);
-        // A file with both a pad scheme and the touch scheme on is C alone (the one Controls line shows C; the pad scheme beside it is dropped).
-        var both = ViewerSettingsConfig.ReadGame(Lines("pad scheme=direct\ntouch scheme=touchpad\n"));
-        Assert.AreEqual((PadScheme.Off, TouchScheme.TouchPad), (both.Controls.Pad, both.Controls.Touch));
-        Assert.IsTrue(saved.Controls.OriginalActive, "the original mouse and keyboard stay live whatever the lines hold");
+        // Saved through the one file at once and read back after a restart; the old lines stay as they are.
+        var path = Path.Combine(_root, ArcanumConfig.FileName);
+        File.WriteAllText(path, "pad scheme=pointer\n");
+        Assert.AreEqual(ArcanumConfigSaveStatus.Saved, ArcanumConfig.Save(path, ViewerSettingsConfig.GameChanges(AreaGameSettings.Defaults with { Control = ControlChoice.Original, Prompts = PromptStyle.Nintendo })));
+        var saved = ArcanumConfig.Read(path);
+        Assert.AreEqual((ControlChoice.Original, PromptStyle.Nintendo, "pointer"), (ViewerSettingsConfig.ReadGame(saved).Control, ViewerSettingsConfig.ReadGame(saved).Prompts, saved.Get(ViewerSettingsConfig.PadSchemeLine)));
+    }
+
+    [TestMethod]
+    [DataRow("", false, DisplayName = "no file")]
+    [DataRow("always run=1\nmusic volume=3\n", false, DisplayName = "a file without the setting")]
+    [DataRow("turn-based=0\n", true, DisplayName = "a file from before the mark")]
+    [DataRow("turn-based=1\n", true, DisplayName = "the same, turn-based")]
+    [DataRow("turn-based=0\ncombat mode chosen=0\n", false, DisplayName = "written with every other setting")]
+    [DataRow("turn-based=0\ncombat mode chosen=1\n", true, DisplayName = "chosen")]
+    [DataRow("turn-based=0\ncombat mode chosen=yes\n", true, DisplayName = "a bad mark takes no value of the player")]
+    public void The_mark_tells_a_combat_mode_the_player_chose(string text, bool chosen)
+    {
+        var read = ViewerSettingsConfig.ReadGame(Lines(text));
+        Assert.AreEqual(chosen, read.CombatModeChosen);
+        // A save of another setting keeps it.
+        var path = Path.Combine(_root, ArcanumConfig.FileName);
+        Assert.AreEqual(ArcanumConfigSaveStatus.Saved, ArcanumConfig.Save(path, ViewerSettingsConfig.GameChanges(read with { Brightness = 3 })));
+        Assert.AreEqual(read with { Brightness = 3 }, ViewerSettingsConfig.ReadGame(ArcanumConfig.Read(path)));
+    }
+
+    [TestMethod]
+    public void A_new_game_with_a_pad_in_hand_is_turn_based_until_the_player_chose_a_mode()
+    {
+        var fresh = AreaGameSettings.Defaults;
+        Assert.AreSame(fresh, fresh.ForNewGame(padInHand: false));
+        var started = fresh.ForNewGame(padInHand: true);
+        Assert.AreEqual(fresh with { TurnBased = true }, started, "normal turn-based, and still no choice of the player");
+        Assert.AreEqual(started, started.ForNewGame(padInHand: true));
+        foreach (var mode in new[] { 0, 1, 2 })
+        {
+            var chosen = started.ChooseCombatMode(mode);
+            Assert.AreEqual((mode, true), (AreaGameSettings.CombatMode(chosen.TurnBased, chosen.FastTurnBased), chosen.CombatModeChosen));
+            Assert.AreSame(chosen, chosen.ForNewGame(padInHand: true), "mode " + mode);
+        }
     }
 
     [TestMethod]
@@ -270,7 +300,7 @@ public sealed class ViewerSettingsConfigTests
         Assert.AreEqual(ArcanumConfigSaveStatus.Saved, ArcanumConfig.Save(path, ViewerSettingsMigration.Import(legacy)));
         var read = ArcanumConfig.Read(path);
         // The old file knew no controller lines and no combat taunts line (ARC-AI-1527) and no violence filter or brightness line (ARC-UI-1737): they come in at their defaults (Off, Off, Auto; taunts on; filter off; brightness 0).
-        Assert.AreEqual(Chosen with { HdScreen = HdScreen.Full, HdEffects = HdEffects.Defaults, FastTurnBased = false, Pad = PadScheme.Off, Touch = TouchScheme.Off, Prompts = PromptStyle.Auto, CombatTaunts = true, ViolenceFilter = false, Brightness = 0, TextDuration = 6, AutoSwitchWeapons = false, FollowerSkills = true }, ViewerSettingsConfig.ReadGame(read));
+        Assert.AreEqual(Chosen with { HdScreen = HdScreen.Full, HdEffects = HdEffects.Defaults, FastTurnBased = false, Control = ControlChoice.Gamepad, Prompts = PromptStyle.Auto, CombatTaunts = true, ViolenceFilter = false, Brightness = 0, TextDuration = 6, AutoSwitchWeapons = false, FollowerSkills = true }, ViewerSettingsConfig.ReadGame(read));
         Assert.AreEqual(new AudioVolumes(4, 0, 10), ViewerSettingsConfig.ReadAudio(read));
         Assert.IsTrue(ViewerSettingsConfig.ReadAlwaysRun(read));
         Assert.IsTrue(ViewerSettingsConfig.ReadHd(read), "the game file hdInterface is the HD value");

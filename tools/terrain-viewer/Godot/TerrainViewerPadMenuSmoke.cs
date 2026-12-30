@@ -131,19 +131,19 @@ public partial class ViewerToolsApp
                 ends.Clear();
             }
 
-            // The press that takes the pad in hand opens nothing, the palette neither; with another scheme the button and the boxes are what they were.
+            // The press that takes the pad in hand opens nothing, the palette neither; with the original's windows the button and the boxes are what they were.
             await mouse();
             await press(JoyButton.Start);
             require(!PaletteOpen && !MainMenuOpen && _pad.Plays, "the first press only takes the pad in hand");
-            _gameSettings = _gameSettings with { Pad = PadScheme.Pointer }; ConfigureControllers();
+            _gameSettings = _gameSettings with { Control = ControlChoice.Original }; ConfigureControllers();
             await press(JoyButton.Start);
-            require(PaletteOpen && !MainMenuOpen, "with another scheme the button opens the palette");
+            require(PaletteOpen && !MainMenuOpen, "with the original's windows the button opens the palette");
             ToggleWorldSettings();
             HandleCloseRequest(); await frames(2);
             require(QuitAsking && _quitPanel!._dialog.GetParent<Control>().Modulate.A == 1 && _pad.Canvas is not { Visible: true }, "and the box of the quit question is seen");
             await press(JoyButton.B);
             require(!QuitAsking && ends.Count == 0, "and takes B itself");
-            _gameSettings = _gameSettings with { Pad = PadScheme.Direct }; ConfigureControllers();
+            _gameSettings = _gameSettings with { Control = ControlChoice.Gamepad }; ConfigureControllers();
             await press(JoyButton.LeftStick);
 
             // The mouse in hand: the original's box is on screen, so it answers the first press.
@@ -211,9 +211,9 @@ public partial class ViewerToolsApp
         // The same window without the pad's interface.
         async Task Before(string part)
         {
-            _gameSettings = _gameSettings with { Pad = PadScheme.Off }; ConfigureControllers();
+            _gameSettings = _gameSettings with { Control = ControlChoice.Original }; ConfigureControllers();
             await Shot(part + "-before");
-            _gameSettings = _gameSettings with { Pad = PadScheme.Direct }; ConfigureControllers();
+            _gameSettings = _gameSettings with { Control = ControlChoice.Gamepad }; ConfigureControllers();
         }
         try
         {

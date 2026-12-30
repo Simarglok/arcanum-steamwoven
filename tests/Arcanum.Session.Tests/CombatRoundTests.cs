@@ -477,6 +477,26 @@ public sealed class CombatRoundTests
         Assert.IsTrue(after is null || after.Bottom.Count <= before - 3, $"the skipped hero's countdown fell from {before} to {after?.Bottom.Count}");
     }
 
+    // The round itself reaches a stunned hero and a stunned wolf, each with the glow of a kept spell in a lower slot: their skipped turns end both stuns (ledger R6708).
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ARoundFreesAStunnedHeroAndAStunnedNpcWithTheGlowOfAKeptSpell(bool hero)
+    {
+        using var owner = Owner();
+        var world = Fight();
+        var entity = hero ? "pc" : Wolf.Entity!;
+        var target = hero ? SessionLifeTarget.Hero : SessionLifeTarget.Critter(entity, new LifeFacts(), LifeState.Unharmed);
+        Assert.IsTrue(owner.StartGoal(new(entity, GoalStarters.NoInterrupt, new GoalFrame(GoalType.EyeCandy)), new OpenPorts()).Started);
+        Ok(owner.StartCombatRound(owner.Version, world), owner);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyDamage(owner.Version, target, new LifeDamage { Effects = CriticalHitEffects.Stun }).Disposition);
+        bool Stunned() => owner.QueryGoals().RunsOf(entity).Any(run => run.Bottom.Goal == GoalType.AnimateStunned);
+        Assert.IsTrue(Stunned());
+        for (var turn = 0; turn < 40 && Stunned(); turn++) owner.EndCombatTurn(owner.Version, owner.QueryCombatRound()!.Actor, world);
+        Assert.IsFalse(Stunned(), "the skipped turns ended the stun");
+        Assert.AreEqual(GoalType.EyeCandy, owner.QueryGoals().RunsOf(entity).Single().Bottom.Goal, "the glow plays on");
+    }
+
     [TestMethod]
     public void AHeroKilledOnItsSubturnDoesNotHoldTheRound()
     {

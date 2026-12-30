@@ -1,6 +1,6 @@
 ## ARC-GPAD-6620 — the map of the land with the gamepad (2026-12-30)
 
-On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. Stand on the open land, not in a town: there the map opens on [the town](ARC-GPAD-6621.md).
+On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: Pad Interface. Stand on the open land, not in a town: there the map opens on [the town](ARC-GPAD-6621.md).
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

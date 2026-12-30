@@ -26,13 +26,37 @@ public partial class LauncherPanel
     /// <summary>The update to show; set again after every change of it.</summary>
     public LauncherUpdateScreen? Update { get => _update; set { _update = value; RenderUpdate(); } }
 
-    /// <summary>A dark frame inside the control that has the focus: the engine's pale one is lost on this paper and at the edge of the lines.</summary>
-    private static Theme FocusTheme()
+    private static readonly Color FocusRed = new(.45f, .1f, .05f), FocusDark = new(.05f, .03f, .02f);
+    private readonly StyleBoxFlat _focusFrame = MakeFocusFrame(ofPad: false);
+
+    /// <summary>The frame inside the control that has the focus: a thin one for the keys, and for the pad a thick one that stands out from the buttons and the paper on a small screen.</summary>
+    private static StyleBoxFlat MakeFocusFrame(bool ofPad)
+    {
+        var frame = new StyleBoxFlat { DrawCenter = false };
+        frame.SetCornerRadiusAll(3);
+        DressFocus(frame, ofPad);
+        return frame;
+    }
+
+    private static void DressFocus(StyleBoxFlat frame, bool ofPad)
+    {
+        var width = ofPad ? 4 : 2;
+        if (frame.BorderWidthTop == width) return;
+        frame.BorderColor = ofPad ? FocusDark : FocusRed;
+        frame.SetBorderWidthAll(width);
+    }
+
+    /// <summary>The pad's frame around a fill of its own, for the rows of the list of folders.</summary>
+    internal static Theme FilledFocusTheme()
+    {
+        var frame = MakeFocusFrame(ofPad: true);
+        (frame.DrawCenter, frame.BgColor) = (true, FocusRed);
+        return FocusTheme(frame);
+    }
+
+    private static Theme FocusTheme(StyleBoxFlat frame)
     {
         var theme = new Theme();
-        var frame = new StyleBoxFlat { DrawCenter = false, BorderColor = new Color(.45f, .1f, .05f) };
-        frame.SetBorderWidthAll(2);
-        frame.SetCornerRadiusAll(3);
         foreach (var type in new[] { nameof(Button), nameof(CheckBox), nameof(OptionButton) }) theme.SetStylebox("focus", type, frame);
         return theme;
     }
@@ -63,17 +87,19 @@ public partial class LauncherPanel
         _updateMessage = new Label { Name = "UpdateMessage", AutowrapMode = TextServer.AutowrapMode.WordSmart };
     }
 
-    private static readonly StringName Accept = "ui_accept";
+    private static readonly StringName Accept = "ui_accept", Cancel = "ui_cancel";
     private readonly InputEventJoypadButton _padAccept = new() { ButtonIndex = JoyButton.A, Device = -1 };
+    private readonly InputEventJoypadButton _padCancel = new() { ButtonIndex = JoyButton.B, Device = -1 };
     private bool _padAccepts;
 
-    /// <summary>While the screen is open the gamepad's lower button (of any pad) presses what has the focus, in an open list too; the engine gives it only to the
+    /// <summary>While the screen is open the gamepad's lower button (of any pad) presses what has the focus, in an open list too, and the right one closes the list; the engine gives it only to the
     /// keys, and the game's own windows read the pad themselves.</summary>
     private void PadAccepts(bool on)
     {
         if (on == _padAccepts || on && InputMap.ActionHasEvent(Accept, _padAccept)) return;
         _padAccepts = on;
-        if (on) InputMap.ActionAddEvent(Accept, _padAccept); else InputMap.ActionEraseEvent(Accept, _padAccept);
+        if (on) { InputMap.ActionAddEvent(Accept, _padAccept); InputMap.ActionAddEvent(Cancel, _padCancel); }
+        else { InputMap.ActionEraseEvent(Accept, _padAccept); InputMap.ActionEraseEvent(Cancel, _padCancel); }
     }
 
     /// <summary>Puts the focus on Play, or on the choice of a folder while there is nothing to play, unless a control of the screen has it.</summary>

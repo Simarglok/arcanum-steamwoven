@@ -173,6 +173,8 @@ public partial class ViewerToolsApp
             // ARC-DEV-147 (MIG13 S10c): a held stick is a held walk of the table: a goal 3 run of the pc marked as a flight (a straight line), asked for again every 250 ms, stepped by the table on the hero's body in the
             // stick's direction; its release ends the run and the step under way finishes. The first of the eight directions that walks at least three cells is the one measured.
             _numLockRun = false; _alwaysRunOption = false;
+            // With the original's windows the game's option says how he goes; by the gamepad interface the tilt does, below.
+            _gameSettings = settings with { Control = ControlChoice.Original }; ResetControllersForSelfTest(); ConfigureControllers();
             var stickWay = default(Vec2); var stickWalked = 0; var stickAsks = 0; var stickAfterRelease = 0; var stickGap = 0.0;
             foreach (var stick in new Vec2[] { new(-1, 0), new(1, 0), new(0, 1), new(0, -1), new(1, 1), new(-1, -1), new(1, -1), new(-1, 1) })
             {
@@ -215,7 +217,7 @@ public partial class ViewerToolsApp
             Require(stickWalked >= 3, "the stick walked the hero at least three cells in some direction: " + stickWalked);
             // The gamepad interface: back the same way, a light push walks, a full one runs and a light one walks again, all in one run of the table and without a stand between the steps; Always Run has no say.
             events.Clear(); _alwaysRunOption = true;
-            _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ResetControllersForSelfTest(); ConfigureControllers();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ResetControllersForSelfTest(); ConfigureControllers();
             Controllers.Observe(DeviceSignal.PadButton(1, SimulatedPadId)); Controllers.Update(2);
             Require(_pad.Plays, "the pad has the interface");
             Arcanum.Simulation.Goals.GoalHandle? stickRun = null;

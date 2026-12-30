@@ -1,6 +1,6 @@
 ## ARC-GPAD-6685 — what the page of the bag tells after an act (2026-12-30)
 
-On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. A game with a weapon to wear, gold and a damaged thing in the bag. The words stand beside the prompts at the lower edge.
+On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: Pad Interface. A game with a weapon to wear, gold and a damaged thing in the bag. The words stand beside the prompts at the lower edge.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

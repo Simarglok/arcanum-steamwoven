@@ -1,6 +1,6 @@
 ## ARC-GPAD-6608 — trade, stakes, services and the opening shop (2026-12-30)
 
-On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. A merchant, some gold, a few things to sell, arrows or bullets.
+On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: Pad Interface. A merchant, some gold, a few things to sell, arrows or bullets.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

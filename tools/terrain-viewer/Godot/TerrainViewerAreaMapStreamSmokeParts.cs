@@ -162,6 +162,7 @@ public partial class ViewerToolsApp
         "press-key",
         "pad-choice",
         "pad-slots",
+        "pad-start",
         "pad-turn",
         "pad-target",
         "pad-target-menu",

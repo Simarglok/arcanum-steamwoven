@@ -181,6 +181,21 @@ public sealed class AreaItemUseTests
         Assert.AreEqual(used.Message, new AreaItemAimHost(live).UseInHand("thing", AreaItemUseSource.RightClick, shift: false).Message, "the same without a screen that asks");
     }
 
+    [TestMethod]
+    [DataRow(true, AreaUseEnd.Choosing, DisplayName = "own window")]
+    [DataRow(false, AreaUseEnd.NotUsed, DisplayName = "a window on another's things")]
+    public void AThrowGoesOnWithItsTarget(bool ownWindow, AreaUseEnd end)
+    {
+        using var session = HeroSession();
+        var live = System.Reflection.DispatchProxy.Create<IItemAimLive, LiveProxy>();
+        var set = ((LiveProxy)(object)live).Set;
+        set["Session"] = session;
+        set["UseFacts"] = new AreaItemUseFacts("thing", AreaItemUseFacts.GenericType, AreaItemUseFacts.CanUseBoxFlag | AreaItemUseFacts.UseIsThrowFlag, 0, false, false);
+        var answers = new AreaMoveAnswers();
+        Assert.AreEqual(AreaItemUseGate.Throw, new AreaItemAimHost(live) { Answers = answers }.UseInHand("thing", AreaItemUseSource.UseIcon, shift: false, ownWindow).Gate);
+        Assert.AreEqual(end, answers.Used?.End);
+    }
+
     private static GameSessionOwner HeroSession()
     {
         var hero = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0,

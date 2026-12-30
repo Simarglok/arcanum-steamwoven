@@ -1,3 +1,4 @@
+using Arcanum.Input;
 using Arcanum.Data.Hd;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Audio;
@@ -37,7 +38,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-014 rules {RuleModeNames.Name(_ruleMode)} options=[{_scene.ChosenRules.Options}] from {(LauncherSettingsPath() is null ? "default (automated run)" : "launcher settings")}");
         ConfigureControllers(); // ARC-GPAD-1374: the controller scheme choice of the same file
         ApplyDisplayOptions(); // ARC-UI-1737: the brightness and the violence filter apply at the start
-        GD.Print($"ARC-UI-013 game settings difficulty={_gameSettings.Difficulty} turnBased={_gameSettings.TurnBased} fastTurnBased={_gameSettings.FastTurnBased} autoAttack={_gameSettings.AutoAttack} floats={_gameSettings.Floats} floatSpeed={_gameSettings.FloatSpeed} hdInterface={_gameSettings.HdInterface} hdPack={HdPackSourceResolver.ModeName(_gameSettings.HdPackSource)} hdPackPath={(_gameSettings.HdPackPath is null ? "none" : "set")} pad={_gameSettings.Pad} touch={_gameSettings.Touch} prompts={_gameSettings.Prompts} from={_gameSettingsOrigin}");
+        GD.Print($"ARC-UI-013 game settings difficulty={_gameSettings.Difficulty} turnBased={_gameSettings.TurnBased} fastTurnBased={_gameSettings.FastTurnBased} autoAttack={_gameSettings.AutoAttack} floats={_gameSettings.Floats} floatSpeed={_gameSettings.FloatSpeed} hdInterface={_gameSettings.HdInterface} hdPack={HdPackSourceResolver.ModeName(_gameSettings.HdPackSource)} hdPackPath={(_gameSettings.HdPackPath is null ? "none" : "set")} controls={_gameSettings.Control} prompts={_gameSettings.Prompts} from={_gameSettingsOrigin}");
     }
 
     /// <summary>The values the options window shows: the host's settings as they are now.</summary>
@@ -95,7 +96,7 @@ public partial class TerrainViewerApp
                     else _turnBasedSetting = turnBased;
                 }
                 if (_turnBasedSetting != turnBased) refused = _turnBasedNotice;
-                else SaveGameSettings(_gameSettings.WithCombatMode(value));
+                else SaveGameSettings(_gameSettings.ChooseCombatMode(value));
                 break;
             case AreaOptionRoute.AlwaysRun: SetAlwaysRun(value == 1); break;
             case AreaOptionRoute.Volume:
@@ -113,6 +114,12 @@ public partial class TerrainViewerApp
         }
         GD.Print($"ARC-UI-013 option {option}={value} {(refused is null ? "applied" : "refused: " + refused)}");
         return refused;
+    }
+
+    /// <summary>A new game begins: which fight it starts with, by the device in hand (<see cref="AreaGameSettings.ForNewGame"/>).</summary>
+    private void ChooseNewGameCombat()
+    {
+        if (_gameSettings.ForNewGame(Controllers.Device == ActiveDevice.Pad) is var mode && mode != _gameSettings) { _turnBasedSetting = mode.TurnBased; SaveGameSettings(mode); }
     }
 
     /// <summary>What the next start will read for the saved HD pack source (the launcher screen's note, ARC-UI-143).</summary>
@@ -134,6 +141,8 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-UI-013 difficulty {_gameSettings.SessionDifficulty} refused by the session");
         if (session.SelectRules(_scene.ChosenRules) == GameSessionDisposition.Changed)
             GD.Print($"ARC-UI-014 rules {session.Rules.Name} options=[{session.Rules.Options}]");
+        // The options open over the map too.
+        if (session.Rules.Interface.MapQuillUnreachable) _worldMapPanel?.LeaveQuill();
     }
 
     /// <summary>What the launcher's HD lines ask of the client. (ARC-UI-6534)</summary>
@@ -161,7 +170,7 @@ public partial class TerrainViewerApp
         ApplyDisplayOptions();
         var saved = _gameSettingsStore?.Save(settings) == true;
         _gameSettingsOrigin = saved ? "saved setting" : _gameSettingsStore?.Persistent == true ? "not saved" : "this run only";
-        GD.Print($"ARC-UI-013 game settings difficulty={settings.Difficulty} turnBased={settings.TurnBased} fastTurnBased={settings.FastTurnBased} autoAttack={settings.AutoAttack} floats={settings.Floats} floatSpeed={settings.FloatSpeed} hdInterface={settings.HdInterface} hdPack={HdPackSourceResolver.ModeName(settings.HdPackSource)} hdPackPath={(settings.HdPackPath is null ? "none" : "set")} pad={settings.Pad} touch={settings.Touch} prompts={settings.Prompts} saved={saved}");
+        GD.Print($"ARC-UI-013 game settings difficulty={settings.Difficulty} turnBased={settings.TurnBased} fastTurnBased={settings.FastTurnBased} autoAttack={settings.AutoAttack} floats={settings.Floats} floatSpeed={settings.FloatSpeed} hdInterface={settings.HdInterface} hdPack={HdPackSourceResolver.ModeName(settings.HdPackSource)} hdPackPath={(settings.HdPackPath is null ? "none" : "set")} controls={settings.Control} prompts={settings.Prompts} saved={saved}");
     }
 }
 

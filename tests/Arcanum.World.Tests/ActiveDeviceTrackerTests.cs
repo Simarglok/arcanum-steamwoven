@@ -154,6 +154,23 @@ public sealed class ActiveDeviceTrackerTests
     }
 
     [TestMethod]
+    public void AFingerOnTheInterfaceInHandAndItsEchoesChangeNoDevice()
+    {
+        var t = new ActiveDeviceTracker(initial: ActiveDevice.Pad);
+        t.Touched(1, P(5, 5));
+        Assert.IsTrue(t.IsEcho(1.2));
+        t.Observe(DeviceSignal.MouseClick(1.01, P(5, 5)));
+        t.Touched(4, P(5, 5)); // the finger is lifted after a long time, and the echo comes only then
+        t.Observe(DeviceSignal.MouseMotion(4.1, P(60, 5), P(55, 0)));
+        t.Observe(DeviceSignal.MouseClick(4.1, P(60, 5)));
+        t.Update(6);
+        Assert.AreEqual(ActiveDevice.Pad, t.Active);
+        Assert.IsFalse(t.IsEcho(6));
+        t.Observe(DeviceSignal.MouseClick(6, P(5, 5))); t.Update(6.3);
+        Assert.AreEqual(ActiveDevice.KeyboardMouse, t.Active, "a click after that is the mouse");
+    }
+
+    [TestMethod]
     public void AChangeThatStoodLongEnoughSurvivesALateUpdate()
     {
         var t = new ActiveDeviceTracker();

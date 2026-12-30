@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>
-    /// The stage "pad" (--hero, the main map): "A Direct" with a simulated pad, whose button and stick events go the way of a real one. B leads back once out of each window the original draws and out of a choice of a target;
+    /// The stage "pad" (--hero, the main map): the gamepad interface with a simulated pad, whose button and stick events go the way of a real one. B leads back once out of each window the original draws and out of a choice of a target;
     /// the eight pages are gone through both ways, with the logbook and the quantity box in the pad's own picture; a talk is played by its own layer in both rule modes, with HD on and off. A sample layer is drawn on the canvas, hides the open window behind it, goes when a mouse or a key is in hand, leaves the window as it was, and comes back with its focus.
     /// The window is <see cref="PadWholeWindowAsync"/>'s. Another scheme gets no canvas. ARC_PAD_CAPTURE=PREFIX (with a window) saves the canvas at 1920 x 1080 and 1280 x 800.
     /// </summary>
@@ -28,7 +28,7 @@ public partial class ViewerToolsApp
         var settings = _gameSettings; var (focused, simulated, scripted) = (_worldFocused, _worldFocusSimulationForSelfTest, _smokeTakesScriptedConversations);
         var rules = _areaSession.Rules.Mode; var bars = _gameBarForSelfTest; // an automated run shows the bars only on request
         var (clock, step) = (3000.0, .3); const int pad = SimulatedPadId;
-        async Task Frames(int count) { for (var i = 0; i < count; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        async Task Frames(int count) { for (var i = 0; i < count; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (i > 0) PadScreenHolds(Require); } } // the first frame is the one before
         // An event as the machine sends it, and the frames in which the device in hand changes and the layers get it.
         async Task Send(InputEvent input) { GetViewport().PushInput(input); clock += step; await Frames(2); }
         async Task Press(JoyButton button)
@@ -53,7 +53,7 @@ public partial class ViewerToolsApp
             for (long until = 0; _gameBarPanel is not { Visible: true } && SmokeWaiting(ref until);) await Frames(1);
             Require(_gameBarPanel is { Visible: true }, "the bars show");
             SelectSimulatedPadForSelfTest();
-            _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             await Press(JoyButton.LeftStick);
             Require(PromptStripForSelfTest.Length == 0 && Drawn() && _pad.Layers.Top is PadWorldPage, $"the world has its layer: '{PromptStripForSelfTest}'");
             await PadSticksAsync(Require, Frames, Press, async seconds => { for (var i = 0; i < seconds / .2; i++) { clock += .2; await Frames(1); } });
@@ -68,19 +68,22 @@ public partial class ViewerToolsApp
             await PadOrdersAsync(Require, Frames, Press, Shift);
             await PadMenusAsync(Require, Frames, Press, Mouse);
             await PadTypingAsync(Require, Frames, Press, Shift, Twice);
+            await PadTouchPagesAsync(Require, Frames, async seconds => { clock += seconds; await Frames(2); }, Press);
             await PadCanvasAsync(Require, Frames, Press, Stick, Mouse, Shift, Drawn);
             var hands = new PadHands(Require, Frames, Press, Shift, async seconds => { await Frames(1); clock += seconds; await Frames(2); });
             await PadWholeWindowAsync(hands);
             if (System.Environment.GetEnvironmentVariable("ARC_PAD_WINDOW_CAPTURE") is { Length: > 0 } pictures) await PadWindowCapturesAsync(pictures, hands);
-            _gameSettings = _gameSettings with { Pad = PadScheme.Pointer }; ConfigureControllers();
+            _gameSettings = _gameSettings with { Control = ControlChoice.Original }; ConfigureControllers();
             _pad.Layers.Open(PadSamplePage.List());
             await Press(JoyButton.DpadDown);
-            Require(!Drawn(), "another scheme draws no layer");
+            Require(!Drawn(), "with the original's windows no layer is drawn");
             _pad.Layers.Close("sample list");
             if (System.Environment.GetEnvironmentVariable("ARC_PAD_CAPTURE") is { Length: > 0 } prefix) await PadCapturesAsync(prefix, Frames, Press, Mouse, Shift, Require);
-            _gameSettings = _gameSettings with { Pad = PadScheme.Direct }; ConfigureControllers();
+            _gameSettings = _gameSettings with { Control = ControlChoice.Gamepad }; ConfigureControllers();
             await PadPocketsAsync(Require, Frames, Press, save: null);
             seen.Add(nameof(InterfaceMode.Steal));
+            foreach (var screen in new[] { PadLayer.World, PadPages.Of(InterfaceMode.Dialog), PadPages.Of(InterfaceMode.Book), PadPages.Choice, PadPages.Menu }) Require(_padScreens.Contains(screen), $"the layer {screen} was seen over the world: {string.Join(", ", _padScreens)}");
+            GD.Print("ARC-GPAD-6719 nothing of the original's behind " + string.Join(", ", _padScreens));
             GD.Print("ARC-GPAD-6639 native-smoke pad PASS " + string.Join(",", seen));
         }
         finally
@@ -121,9 +124,9 @@ public partial class ViewerToolsApp
             require(shown.Distinct().Count() == steps.Count, $"{look}: it goes through every step: {string.Join(",", shown)}");
             void Level(double trigger) => WorldObservation(() => ApplyWorldObservedFrame(.1, true, new(-1, default), new[] { new RawInputFrame(SimulatedPadId, default) { RightTrigger = trigger } }, "pad smoke: a trigger"));
             // A small window offers the HD look one step only, so there is nothing to zoom to.
-            foreach (var (scheme, zooms) in steps.Count == 1 ? [] : new[] { (PadScheme.Direct, false), (PadScheme.Pointer, true) })
+            foreach (var (scheme, zooms) in steps.Count == 1 ? [] : new[] { (ControlChoice.Gamepad, false), (ControlChoice.Original, true) })
             {
-                SetPreferredWorldZoom(1); _gameSettings = _gameSettings with { Pad = scheme }; ConfigureControllers();
+                SetPreferredWorldZoom(1); _gameSettings = _gameSettings with { Control = scheme }; ConfigureControllers();
                 for (var i = 0; i < 4; i++) Level(0);
                 require(_worldGate.IsOpen, $"{look}, {scheme}: the world listens to the pad");
                 var before = _camera.State.Zoom;
@@ -191,12 +194,12 @@ public partial class ViewerToolsApp
         require(!MainMenuOpen && TargetModeOpen(InterfaceMode.SkillTarget), "B closes the menu and leaves the choice behind it: " + StackText());
         await press(JoyButton.B);
         require(!TargetModeOpen(InterfaceMode.SkillTarget), "B drops the choice: " + StackText());
-        _gameSettings = _gameSettings with { Pad = PadScheme.Pointer }; ConfigureControllers();
+        _gameSettings = _gameSettings with { Control = ControlChoice.Original }; ConfigureControllers();
         require(OpenTargetMode(InterfaceMode.SkillTarget), "the choice opened again");
         await press(JoyButton.B);
-        require(TargetModeOpen(InterfaceMode.SkillTarget), "with another scheme B does there what it did before: nothing");
+        require(TargetModeOpen(InterfaceMode.SkillTarget), "with the original's windows B does there what it did before: nothing");
         CancelTargetModes("pad smoke");
-        _gameSettings = _gameSettings with { Pad = PadScheme.Direct }; ConfigureControllers();
+        _gameSettings = _gameSettings with { Control = ControlChoice.Gamepad }; ConfigureControllers();
     }
 
     private async Task PadCanvasAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<float, Task> stick, Func<Task> mouse, Func<Task> shift, Func<bool> drawn)
@@ -274,7 +277,7 @@ public partial class ViewerToolsApp
     private async Task PadCapturesAsync(string prefix, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<Task> shift, Action<bool, string> require)
     {
         var panel = _gameBarPanel!;
-        var (settings, suspended, window, hud) = (_gameSettings with { Pad = PadScheme.Direct }, SteamwovenHud.Suspended, GetWindow(), _hud?.Visible ?? false);
+        var (settings, suspended, window, hud) = (_gameSettings with { Control = ControlChoice.Gamepad }, SteamwovenHud.Suspended, GetWindow(), _hud?.Visible ?? false);
         var (mode, aspect, content, factor) = (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize, window.ContentScaleFactor);
         if (_hud is not null) _hud.Visible = false;
         _gameSettings = settings; ConfigureControllers();

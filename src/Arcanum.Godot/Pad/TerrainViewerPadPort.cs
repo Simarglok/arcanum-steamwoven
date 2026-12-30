@@ -26,10 +26,12 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     bool IViewerPadPort.AutomatedVisualRun => AutomatedVisualRun;
     bool IViewerPadPort.WindowFocused => _worldFocused;
     void IViewerPadPort.ConnectionChanged(long id, bool connected) => WorldConnectionChanged(id, connected);
+    void IViewerPadPort.PlayerActs() => NotePacingActivity();
     void IViewerPadPort.EndStickFollow() => _camera?.EndStickFollow(); // the walk it orders is not followed
     // A change of place that waits for its fade takes no press either, as HandleWorldPulse has it.
-    string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || HeroDeathCovering || MovieCovering || ReportWindowOpen || PaletteOpen ? PadPages.OutsidePanel
-        : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? ((IViewerPadPagesHost)this).TradeWith(shop: true) is not null ? PadPages.Shop : !MainMenuOpen ? PadPages.OutsidePanel : PadMenuPage.Shows(menu.Window) ? PadPages.Menu : menu is { Window: AreaMenuWindow.CharacterEditor, QuitPending: false } ? PadPages.NewCharacter : PadPages.OutsidePanel : WindowScreen;
+    string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || ReportWindowOpen || PaletteOpen ? PadPages.OutsidePanel
+        : MovieCovering ? PadPages.Movie : HeroDeathCovering ? PadPages.Slides
+        : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? ((IViewerPadPagesHost)this).TradeWith(shop: true) is not null ? PadPages.Shop : !MainMenuOpen || BarterOpen ? PadPages.OutsidePanel : PadMenuPage.Shows(menu.Window) ? PadPages.Menu : menu is { Window: AreaMenuWindow.CharacterEditor, QuitPending: false } ? PadPages.NewCharacter : PadPages.OutsidePanel : WindowScreen;
     // The quantity box is a question over the window that asked, and the Fate Points window is no mode of the stack.
     private string WindowScreen => _inventoryPanel is { IsOpen: true, TargetPicking: true, Holder: null } ? PadPages.BagChoice : _interfaceWindows.Stack.Modes is var modes && modes[^1] == InterfaceMode.QuantityPicker ? ScreenOf(modes[^2])
         : modes[^1] == InterfaceMode.WorldMap && _worldMapPanel is { ArtMode: true, ArtView.Kind: AreaWorldMapKind.Town } ? PadPages.TownMap
@@ -133,12 +135,21 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     private bool ReportWindowOpen => BugReportOpen || OwnerQaOpen;
     AreaMainMenu? IViewerPadMenuHost.Menu => MainMenuOpen && !ReportWindowOpen ? _mainMenu : null;
     AreaSaveList? IViewerPadMenuHost.Saves => SaveListOpen && !ReportWindowOpen ? _saveList : null;
-    void IViewerPadMenuHost.RunMenu(Func<AreaMenuCommand> step) => MainMenuCommand(step);
+    void IViewerPadMenuHost.RunMenu(Func<AreaMenuCommand> step, bool cancels) => MainMenuCommand(step, cancels);
     void IViewerPadMenuHost.RunSaves(Func<AreaSaveCommand> step) => SaveListCommand(step);
     void IViewerPadMenuHost.LeaveSaves() => CancelSaveList();
     MapNoteEntry? IPadNotePort.Note => WorldMapOpen && _mapNote.IsOpen && _worldMapPanel is { EditingNote: true } && !MainMenuOpen && !SaveListOpen && !ReportWindowOpen ? _mapNote : null;
     void IPadNotePort.EndNote(bool accept) => EndMapNote(accept);
     AreaQuitPanel? IViewerPadMenuHost.QuitBox => _quitPanel;
+    string? IViewerPadMenuHost.DeathQuestion => ReportWindowOpen ? null : _heroDeathPanel?.Asks;
+    void IViewerPadMenuHost.AnswerDeath(bool load) => AnswerHeroDeath(load, "controller");
+    // The loading picture is no movie: it stays as long as the loading takes.
+    bool IViewerPadMenuHost.MovieRuns => MovieCovering && !_pictureShowing && _moviePlayback is not null;
+    bool IViewerPadMenuHost.SlideRuns => _heroDeath.Stage == AreaDeathStage.Slide;
+    void IViewerPadMenuHost.EndMovie() => _moviePlayback?.Skip();
+    void IViewerPadMenuHost.EndSlide(bool all) { if (_heroDeathHost is { } host) _heroDeath.Input(all, host); }
+    // A movie without a session plays before the first menu.
+    bool IViewerPadPort.BeforeGame => _mainMenu is { Root: AreaMenuWindow.Main } || MovieCovering && _areaSession is null;
     HdPackProblemPanel? IViewerPadMenuHost.HdPackBox => _hdPackProblemPanel;
 
     void IViewerPadMenuHost.PressMenu()
@@ -153,15 +164,21 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     {
         if (_quitPanel is { } quit) quit.StandsBack = on;
         if (_hdPackProblemPanel is { } hd) hd.StandsBack = on;
+        if (_heroDeathPanel is { } death) death.QuestionStandsBack = on && !ReportWindowOpen;
         if (_saveListPanel is { } saves) saves.QuestionStandsBack = on && !ReportWindowOpen;
         if (_mainMenuPanel is { } panel) panel.QuestionStandsBack = on && !ReportWindowOpen;
         if (_mainMenu is not { } menu || menu.PadInHand == on) return;
         menu.PadInHand = on;
-        if (MainMenuOpen) RenderMainMenu();
+        if (MainMenuOpen) { RenderMainMenu(); if (on) _mainMenuPanel!.LightFocus(); }
     }
+
+    void IViewerPadMenuHost.LightMenuFocus() { if (MainMenuOpen) _mainMenuPanel?.LightFocus(); }
 
     AreaConversationPanel? IViewerPadPort.Talk => _conversationPanel;
     Vector2? IViewerPadPort.TalkSpeaker => DialogBubbleOwner() is { } speaker && TextAnchor(speaker) is { } at ? at - new Vector2(0, TextBubbleRules.OverHead * AreaGameBarPanel.ScreenScale(GetViewport().GetVisibleRect().Size)) : null;
+    (Vector2 Hero, Vector2 Speaker)? IViewerPadPort.TalkFeet => DialogBubbleOwner() is { } speaker && TextAnchor(speaker) is { } at && TextAnchor(HeroFloater) is { } hero ? (hero, at) : null;
+    double IViewerPadPort.WorldLift { get => _camera?.Lift ?? 0; set => _camera?.SetLift(value); }
+    double IViewerPadPort.WorldLiftRoom => _camera?.LiftRoom(WorldViewport) ?? 0;
     void IViewerPadPort.LeaveChoice() => _pad._choice.Leave();
     bool IPadWorldHost.WeaponReady => HeroInCombatMode;
     bool IPadWorldHost.MayTurnWeapon => CombatModeActive && _areaSession?.QueryHero() is not null && HeroDownState() is (false, false);
@@ -179,7 +196,6 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     bool IViewerPadPort.InTurnBasedRound => InTurnBasedRound;
     bool IViewerPadPort.WorldMenuPause => WorldMenuPause;
     void IViewerPadPort.RecordPadPause(bool on) => RecordPadPause(on);
-    bool IViewerPadPort.WindowOverWorld => !IsWorld || WorldModal;
     AreaTextFonts? IViewerPadPort.TextFonts() => TextFonts();
     AreaGameBarPanel? IViewerPadPort.GameBar => _gameBarPanel;
     bool IViewerPadPort.QuantityAskedInStrip => (_gameBarPanel is { Visible: true } || _barterInShop) && AskingQuantityHost is { Quantity: not null };
@@ -187,7 +203,8 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     Vector2 IViewerPadPort.ViewSize => GetViewport().GetVisibleRect().Size;
     void IViewerPadPort.AddLayer(CanvasLayer layer) => AddChild(layer);
     void IViewerPadPort.SyncPointer() => SyncPointer();
-    bool IViewerPadHudPort.HudFits => _readyArea is not null && _readyMode == TerrainViewerMode.Area && _areaSession?.QueryHero() is not null && !(PaletteOpen || AnyWindowOpen || SaveListOpen || MainMenuOpen) && !_orderLine.IsOpen && _followerPortraits is not { MenuShown: true }
+    bool IViewerPadHudPort.WindowOpen => AnyWindowOpen || SaveListOpen || MainMenuOpen;
+    bool IViewerPadHudPort.StripsMayGo => _readyArea is not null && _readyMode == TerrainViewerMode.Area && _areaSession?.QueryHero() is not null && !PaletteOpen && !_orderLine.IsOpen && _followerPortraits is not { MenuShown: true }
         && (!ViewerAutomatedStorage.Automated || _gameBarForSelfTest);
     bool IViewerPadHudPort.HudWaits => TransitionFadePending || ReportModalOpen || HeroDeathCovering || MovieCovering;
     void IViewerPadHudPort.HudChanged() { if (_readyArea is null) return; SyncGameBar(); RefreshFollowerPortraits(); }
@@ -257,6 +274,8 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     IReadOnlyList<AreaDrawCommand>? IViewerPadWorldPort.AreaMovingCommands() => AreaMovingCommands();
     byte IViewerPadWorldPort.AreaAlphaAt(AreaDrawCommand body, Transform2D transform, int x, int y) => AreaAlphaAt(body, AreaFrames(), transform, x, y);
     bool IViewerPadWorldPort.InPick(AreaDrawCommand body) => !AreaTakenByPc(body) && _areaCompanions?.Absent.Contains(body.Identity!.Value) != true && _canvas?.AreaWallFadeOf(body) is null or AreaWallFade.None;
+    AreaObjectKey? IViewerPadWorldPort.PointedAt(Vector2 screen, Func<AreaObjectKey, bool>? spared) => AreaObjectAtScreen(screen, spared: spared ?? (_ => false));
+    CellCoord? IViewerPadWorldPort.CellUnder(Vector2 screen) => PressedCell(screen);
     bool IViewerPadWorldPort.AreaRoofHit(Vector2 screen) => AreaRoofHit(screen);
     bool IViewerPadWorldPort.AcceptsCreature(AreaObjectKey creature, ulong mask) => AreaPointerPick.Settle(creature, _areaSession, ShownCastMapNow(), null, mask, _ => false) is not null;
     (long X, long Y)? IViewerPadWorldPort.ActorCell() => _areaSession is null ? null : ActorCell();

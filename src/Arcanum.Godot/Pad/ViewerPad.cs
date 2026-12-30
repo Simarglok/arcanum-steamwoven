@@ -14,10 +14,14 @@ namespace Arcanum.TerrainViewer;
 internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNotePort, IViewerPadSlotsPort, IViewerPadTurnPort, IViewerPadCompanionsHost
 {
     ControlSchemeSettings Controls { get; }
+    /// <summary>The main menu, with the windows and movies that belong to it: the player has no game yet.</summary>
+    bool BeforeGame { get; }
     bool AutomatedVisualRun { get; }
     bool WindowFocused { get; }
     void ConnectionChanged(long id, bool connected);
     void EndStickFollow();
+    /// <summary>An event the game does not see was the player's: the frame rate does not rest.</summary>
+    void PlayerActs();
 
     /// <summary>The screen the game shows now, as <see cref="PadPages"/> names it.</summary>
     string Screen { get; }
@@ -25,6 +29,11 @@ internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNoteP
     AreaConversationPanel? Talk { get; }
     /// <summary>The place over the head of the one who speaks in the open talk, in pixels of the view.</summary>
     Vector2? TalkSpeaker { get; }
+    /// <summary>Where the hero and the one who speaks in the open talk stand, in pixels of the view; null when they are not both on the shown map.</summary>
+    (Vector2 Hero, Vector2 Speaker)? TalkFeet { get; }
+    /// <summary>How far the picture of the world stands higher than the view says, in pixels, and how far it can.</summary>
+    double WorldLift { get; set; }
+    double WorldLiftRoom { get; }
     /// <summary>Drops the choice of a target or of an order.</summary>
     void LeaveChoice();
 
@@ -33,7 +42,6 @@ internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNoteP
     bool WorldMenuPause { get; }
     void RecordPadPause(bool on);
 
-    bool WindowOverWorld { get; }
     AreaTextFonts? TextFonts();
     AreaGameBarPanel? GameBar { get; }
     /// <summary>The quantity question stands where the prompt line would.</summary>
@@ -48,8 +56,8 @@ internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNoteP
 /// <summary>
 /// The pad in the client: which device is in hand, the pad's layers (<see cref="PadStack"/>) and the prompt line. Every input event of any pad (never assumed to
 /// be device 0), the mouse, the keyboard and the touch screen goes to the active-device tracker ("last meaningful input wins", 250 ms hysteresis). While the
-/// mouse or keyboard is in hand the line is empty and the layers get nothing, so the original controls are unchanged (KM-01). With "A Direct" on the line
-/// Controls of the Options window and a pad in hand the layers take its presses (docs/input/controller-schemes.md); a screen without a layer of its own
+/// mouse or keyboard is in hand the line is empty and the layers get nothing, so the original controls are unchanged (KM-01). With a pad in hand the layers
+/// take its presses, unless the line Controls of the Options window keeps the original's windows (docs/input/controller-schemes.md); a screen without a layer of its own
 /// leaves them to the original's window. What has a layer is drawn by <see cref="PadCanvas"/>.
 /// </summary>
 internal sealed class ViewerPad
@@ -61,6 +69,7 @@ internal sealed class ViewerPad
     internal readonly ViewerPadWorld _world;
     private readonly PadWorldPage _worldPage;
     private readonly PadTypingPage _typing;
+    private readonly ViewerPadTalk _talk;
     internal readonly ViewerPadChoice _choice;
     private readonly PadChoicePage _choicePage;
     private readonly PadNamesPage _names;
@@ -73,9 +82,9 @@ internal sealed class ViewerPad
     {
         (_scene, _client, _world, Hud, _pages) = (scene, client, world, hud, pages);
         _slots = new(_bar = new(scene, client, choice.Client, choice, this, world), () => Layers!, () => Controllers.Settings.Preferences.Holds);
-        _choicePage = new(_choice = new(choice, world), _slots);
         Turn = new(scene, client, choice.Client, world);
         _companionsPage = new(Companions = new(scene, client, client, choice.Client, this), () => Layers!);
+        _choicePage = new(_choice = new(choice, world, Turn), _slots);
         _menu = new(client);
         _typing = new([.. _menu.Fields, new PadNoteText(client)]);
         _pages.PartOf(this);
@@ -84,13 +93,18 @@ internal sealed class ViewerPad
         _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait, _slots);
         _names = new(_world, _worldPage, () => Layers!.Held(PadNamesPage.Id), id => Layers!.SetFocus(id), () => Layers!.Close(PadNamesPage.Id));
         _turnPage = new(Turn, _world, client, _worldPage, _slots, () => Layers!);
-        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, _turnPage, _choicePage, new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
+        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, _turnPage, _choicePage, new PadTalkPage(_talk = new(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
         {
             Menu = client.PressMenu, OpenPages = _pages.Frame.Open, Notice = () => _pages.Frame.Notice,
         };
     }
 
     internal ViewerScene Scene => _scene;
+    internal IViewerPadPort Client => _client;
+    internal void EndStickFollow() => _client.EndStickFollow();
+
+    /// <summary>The finger on the layers; null until they were shown.</summary>
+    internal ViewerPadTouch? Touch { get; private set; }
 
     private readonly PadGait _gait = new();
 
@@ -145,7 +159,7 @@ internal sealed class ViewerPad
         {
             if (_controllers is not null) return _controllers;
             _controllers = new ControllerFoundation(PadIdentityOf, HostIsSteamDeck, _client.Controls);
-            GD.Print($"ARC-GPAD-1374 controllers pad={_controllers.Settings.Pad} touch={_controllers.Settings.Touch} prompts={_controllers.Settings.Prompts} steamDeckHost={HostIsSteamDeck}");
+            GD.Print($"ARC-GPAD-1374 controllers controls={_controllers.Settings.Choice} prompts={_controllers.Settings.Prompts} steamDeckHost={HostIsSteamDeck}");
             return _controllers;
         }
     }
@@ -156,8 +170,14 @@ internal sealed class ViewerPad
     // The six other slots stop a fight, and calm play goes on under them.
     internal bool PadPauseHeld => Controllers.HoldsPause(_client.PauseSurfaces | (Plays && (Layers.StopsWorld || _slots.IsOpen && _client.WeaponReady) ? PadPauseSurface.Radial : PadPauseSurface.None), _client.InTurnBasedRound);
 
-    /// <summary>The pad plays by the layers: "A Direct" is chosen and a pad is in hand.</summary>
-    public bool Plays => Controllers.PadInterfacePlays;
+    // The option that chooses the interface cannot be reached without a pad that works in the main menu.
+    private bool LayersRule => Controllers.Settings.Choice == ControlChoice.Gamepad || _client.BeforeGame;
+
+    /// <summary>The pad plays by the layers: a pad is in hand, and the original's windows are not chosen or the game has not begun.</summary>
+    public bool Plays => Controllers.Device == ActiveDevice.Pad && LayersRule;
+
+    /// <summary>The layers had the pad in the last frame too: the press that takes it in hand is not theirs.</summary>
+    internal bool Played => _played;
 
     private readonly PadWindow _window = new();
 
@@ -165,10 +185,10 @@ internal sealed class ViewerPad
     public bool WholeWindow => _window.Whole;
 
     /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes, in the world all but the layer's own buttons, never its Menu
-    /// button, which the layers have on every screen. Null when nothing is left.</summary>
-    public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || Controllers.Settings.Pad != PadScheme.Direct ? intent
+    /// button, which the layers have on every screen, nor B at the first window of the main menu, where Escape may end the program; a show over that window has it. Null when nothing is left.</summary>
+    public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || !LayersRule ? intent
         : !Plays && Types ? null // the letters come back, whatever is pressed
-        : !Plays ? intent with { Settings = false, Confirm = intent.Confirm && !OnlyWakes } // the press that takes the pad in hand
+        : !Plays ? intent with { Settings = false, Confirm = intent.Confirm && !OnlyWakes, Cancel = intent.Cancel && !(Screen == PadPages.Menu && _menu.Menu is { Window: AreaMenuWindow.Main }) } // the press that takes the pad in hand
         : Layers.Top == _worldPage ? intent with { Settings = false, Confirm = false, Cancel = false }
         : !Layers.LeavesInputToOriginal ? null : intent with { Settings = false, Confirm = intent.Confirm && !Layers.RefusesA, Cancel = intent.Cancel && !Layers.TakesBack };
 
@@ -179,7 +199,7 @@ internal sealed class ViewerPad
 
     // The mouse or a key is in hand and the box on screen asks for something that would be lost, or a talk waits for an answer: A by habit is no answer, it only
     // takes the pad in hand.
-    private bool OnlyWakes => !Plays && Controllers.Settings.Pad == PadScheme.Direct && (_menu.Question is { } question ? question.FirstLoses : TalkWaits);
+    private bool OnlyWakes => !Plays && LayersRule && (_menu.Question is { } question ? question.FirstLoses : TalkWaits);
     private bool Types => _menu.Question is null && _pages.Amount is null && _typing.Asked;
     private bool TalkWaits => Screen == PadPages.Of(InterfaceMode.Dialog) && _client.Talk is { IsOpen: true, Conversation.Phase: DialogConversationPhase.AwaitingSelection };
 
@@ -231,6 +251,8 @@ internal sealed class ViewerPad
         var controllers = Controllers;
         var now = ControllerNow;
         if (input is InputEventMouseButton { Pressed: true } or InputEventScreenTouch { Pressed: true }) _client.EndStickFollow();
+        // The engine's own mouse of a finger comes before the finger itself, which tells what is needed.
+        if (input is InputEventMouse && input.Device == InputEvent.DeviceIdEmulation) return;
         switch (input)
         {
             case InputEventJoypadButton { Pressed: true } button: controllers.Observe(DeviceSignal.PadButton(now, button.Device)); break;
@@ -238,6 +260,9 @@ internal sealed class ViewerPad
             case InputEventKey { Pressed: true, Echo: false }: controllers.Observe(DeviceSignal.Key(now)); break;
             case InputEventMouseMotion motion: controllers.Observe(DeviceSignal.MouseMotion(now, new Vec2(motion.Position.X, motion.Position.Y), new Vec2(motion.Relative.X, motion.Relative.Y))); break;
             case InputEventMouseButton { Pressed: true } click: controllers.Observe(DeviceSignal.MouseClick(now, new Vec2(click.Position.X, click.Position.Y))); break;
+            // A finger uses the layers as they stand there and takes the pad from nobody's hand.
+            case InputEventScreenTouch touch when Plays: controllers.Touched(now, new Vec2(touch.Position.X, touch.Position.Y)); break;
+            case InputEventScreenDrag drag when Plays: controllers.Touched(now, new Vec2(drag.Position.X, drag.Position.Y)); break;
             case InputEventScreenTouch { Pressed: true } touch: controllers.Observe(DeviceSignal.Touch(now, new Vec2(touch.Position.X, touch.Position.Y))); break;
             case InputEventScreenDrag drag: controllers.Observe(DeviceSignal.Touch(now, new Vec2(drag.Position.X, drag.Position.Y))); break;
         }
@@ -257,9 +282,7 @@ internal sealed class ViewerPad
         if (_client.Talk is { } talk) talk.StandsBack = Plays && (!talk.IsOpen || Layers.Layers[0] is PadTalkPage);
         if (_pages.Reading is { } document) document.StandsBack = Plays && (!document.IsOpen || Layers.Layers[0] is PadReadingPage { ShowsPicture: false });
         if (controllers.PauseChanged(PadPauseHeld && !_client.WorldMenuPause) is { } paused) _client.RecordPadPause(paused);
-        // The bottom line of every open window, else the plain play line; the near-target prompt waits for a scheme's target highlight.
-        var context = _client.WindowOverWorld ? PromptContext.Modal : PromptContext.Play;
-        var text = ShowCanvas() ? string.Empty : LayerPrompts() is { Length: > 0 } prompts ? prompts : controllers.Strip(context);
+        var text = ShowCanvas() ? string.Empty : LayerPrompts();
         PlacePromptStrip();
         // The fonts are read once a module and only when a strip shows (a start with the mouse in hand reads nothing).
         var fonts = text.Length == 0 ? null : _client.TextFonts();
@@ -294,7 +317,7 @@ internal sealed class ViewerPad
     }
 
     // Without a running game there is no world to play in, only the menus.
-    private string Screen => _pages.Frame.Screen(_client.Screen) is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves or PadPages.NewCharacter)
+    private string Screen => _pages.Frame.Screen(_client.Screen) is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves or PadPages.NewCharacter or PadPages.Movie or PadPages.Slides)
         ? screen == PadLayer.World && Turn.InRound ? PadPages.Turn : screen : PadPages.OutsidePanel;
 
     /// <summary>What the game waits for now: the answer to a box of the menu, else how many of a pile go, else a text.</summary>
@@ -320,9 +343,13 @@ internal sealed class ViewerPad
         if (plays != _played) { _played = plays; if (plays) { Layers.Changed(); _frames.Clear(); } else ForgetPad(); }
         // Without the window's focus or with the mouse in hand nothing is pressed, but the layers still follow the screen and the question of the game, so a new
         // question never meets the focus of the last one.
-        if (!plays) { _frames.Clear(); if (Controllers.Settings.Pad == PadScheme.Direct) Layers.Follow(Screen, Question); return; }
+        if (!plays) Touch?.Forget();
+        if (!plays) { _frames.Clear(); if (LayersRule) Layers.Follow(Screen, Question); return; }
         Layers.Play(Screen, _frames, _now, Controllers.Settings.Preferences.Holds, seconds, Question);
         _frames.Clear();
+        Layers.Follow(Screen, Question);
+        if (Touch is null) _client.AddLayer(Touch = new(this));
+        Touch.Play(now);
         Layers.Follow(Screen, Question);
     }
 
@@ -413,13 +440,14 @@ internal sealed class ViewerPad
         return Canvas;
     }
 
-    // The picture follows the device in hand: with the pad the layers stand there, with the mouse, a key or a finger the original interface, and so it does on a
+    // The picture follows the device in hand: with the pad the layers stand there, with the mouse or a key the original interface (a finger keeps the pad in hand), and so it does on a
     // screen without a layer of its own. Nothing opens or closes by it. True while the layers are drawn, with their prompts.
     private bool ShowCanvas()
     {
         var shows = Plays && !Layers.LeavesInputToOriginal;
         Canvas?.InGame(Arcanum.World.ObjectMark.Of(_scene.Session));
-        Hud.Sync(Plays, Layers.ShowsHud, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage) ? NearSlots() : [], Controllers.PadFamily);
+        Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage) ? NearSlots() : [], Controllers.PadFamily);
+        _talk.LiftWorld(Plays, shows && Layers.Layers[0] is PadTalkPage);
         if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1, Hud.LineEnd); }
         else Canvas?.Clear();
         _pages.LandMap.StandBack(shows && Layers.Layers[0] is PadLandMapPage or PadTownMapPage);

@@ -1,6 +1,6 @@
 ## ARC-GPAD-6607 — reading with the gamepad (2026-12-30)
 
-On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. Books, letters, telegrams, newspapers and inscriptions stand as large text on a plain sheet; the original's picture is one button away.
+On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: Pad Interface. Books, letters, telegrams, newspapers and inscriptions stand as large text on a plain sheet; the original's picture is one button away.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

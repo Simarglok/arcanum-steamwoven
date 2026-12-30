@@ -14,7 +14,7 @@ public partial class ViewerToolsApp
     /// synthetic Godot InputEvents, not native OS delivery or a physical keyboard.</summary>
     internal void WorldPaletteChordMatrixForSelfTest()
     {
-        RequireExplicitTest();
+        RequireExplicitTest(); OriginalWindowsForSelfTest();
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("WORLD palette chord: " + why); }
         var none = new RawInputFrame(-1, default);
         void Frame() => WorldFrameForSelfTest(none, new[] { SimulatedPadLevel() }, .1);

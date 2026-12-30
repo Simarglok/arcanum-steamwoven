@@ -227,6 +227,9 @@ public partial class AreaWorldMapPanel : CanvasLayer
     /// <summary>Q (ARC-UI-106, ARC-UI-110): the note quill of the town map, the map view and the continent view on or off (the Steamwoven rules; the original has none, WM126).</summary>
     public bool ToggleQuill() => ArtMode && _artView.ToggleQuill();
 
+    /// <summary>Puts the quill away, as when the rules chosen over the open map have none.</summary>
+    public void LeaveQuill() { if (ArtMode) _artView.LeaveQuill(); }
+
     /// <summary>True while the quill is the tool.</summary>
     public bool QuillActive => ArtMode && _artView.QuillActive;
 
@@ -241,6 +244,7 @@ public partial class AreaWorldMapPanel : CanvasLayer
     public void SetNoteText(string text) { if (ArtMode) _artView.SetNoteText(text); }
     public Func<int>? NoteMarkerType { get => _artView.NoteMarkerType; set => _artView.NoteMarkerType = value; }
     public Func<bool>? NoteEntryAvailable { get => _artView.NoteEntryAvailable; set => _artView.NoteEntryAvailable = value; }
+    public Func<bool>? QuillInReach { get => _artView.QuillInReach; set => _artView.QuillInReach = value; }
 
     /// <summary>Z (ARC-UI-083, WM22): the art window's other view kind, not while travelling.</summary>
     public void ToggleKind() { if (ArtMode) _artView.ToggleKind(); }

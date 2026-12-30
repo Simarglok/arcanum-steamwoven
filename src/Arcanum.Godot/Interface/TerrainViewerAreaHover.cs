@@ -196,7 +196,7 @@ public partial class TerrainViewerApp
         var stamp = (screen, AreaDrawItem.RasterTransform(GetViewport()), GetViewport().GetVisibleRect().Size, index, visible, open,
             _worldActor.Session is AreaGridSession session ? session.State.CommittedCell : (Arcanum.Simulation.Movement.CellCoord?)null,
             _canvas.AreaHidden, _areaCompanions?.Companions.FirstOrDefault()?.Grid.State, ObjectMark.Of(_areaCompanions),
-            (HeroInCombatMode, LeftAltHeld, Godot.Input.IsKeyPressed(Key.Alt), _areaSession?.Version.Revision, _scene.ActiveRules, _gameBarPanel?.Visible == true || _pad.Hud.Stands),
+            (HeroInCombatMode, LeftAltHeld, Godot.Input.IsKeyPressed(Key.Alt), _areaSession?.Version.Revision, _scene.ActiveRules, _gameBarPanel?.Visible == true || _pad.Hud.HasScreen),
             (_spellTargeting?.Spell, _spellTargeting?.Mask, _maintainMark.Key),
             // ARC-INPUT-1937: the armed cursors and skills keep their own pick mask (see PressPickSpared).
             (_itemAiming is not null, _lockpickArmed is not null, PickPocketArmed, DisarmArmed),
@@ -290,7 +290,7 @@ public partial class TerrainViewerApp
         if (_canvas is not null) _canvas.AreaHighlight = HoveredKeyNow is { } lit && _hoverIndex is { } rows && rows.Contains(lit) && AreaHoverWindow.Highlighted(rows.Row(lit)) ? lit : null;
         // ARC-UI-057: with the interface bars drawn the object is described in the message window, as the original does, and ARC-UI-3912:
         // over a bar F10 hid in the compact popup (the original has no floating text); the floating tooltip is the viewer's without any bars.
-        var inBars = _gameBarPanel is { Visible: true } || MessagePopupBarHidden || _pad.Hud.Stands;
+        var inBars = _gameBarPanel is { Visible: true } || MessagePopupBarHidden || _pad.Hud.HasScreen;
         if (_hoverPanel is not null)
         {
             if (text is null || screen is not { } at || inBars) _hoverPanel.Visible = false;

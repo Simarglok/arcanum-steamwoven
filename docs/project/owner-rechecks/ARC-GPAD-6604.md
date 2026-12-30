@@ -1,6 +1,6 @@
 ## ARC-GPAD-6604 — the bag with the gamepad (2026-12-30)
 
-On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. A game with some things in the bag, among them a ring, a letter and a potion. Moving, dropping and the button that sorts come with [#6605](https://github.com/Simarglok/arcanum-steamwoven/issues/6605).
+On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: Pad Interface. A game with some things in the bag, among them a ring, a letter and a potion. Moving, dropping and the button that sorts come with [#6605](https://github.com/Simarglok/arcanum-steamwoven/issues/6605).
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

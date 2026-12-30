@@ -95,7 +95,7 @@ public sealed partial class QuestWorld
         public AreaCompanionGroup? CompanionGroup => world._bodies.Group;
         public AreaAiHost? BuiltAi => world._ai;
         public bool TurnBasedSetting { get => world.TurnBasedSetting; set => world.TurnBasedSetting = value; }
-        public void SaveTurnBasedSetting(bool value) { }
+        public void SaveTurnBasedSetting(bool value, bool chosen) { }
         public ISessionCombatWorld World() => world.RoundWorld();
         public AreaAiHost? Ai() => world.NpcsAct ? world._ai : null; // held AI steps: no AI host, as an automated viewer run
         public SessionCombatExit CombatExit() => new() { AttemptingAttack = AttackPlaying, Threats = world.ThreatsNow() };

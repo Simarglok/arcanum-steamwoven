@@ -94,6 +94,17 @@ public sealed record HeroItemUse(AreaItemUseGate Gate, AiItemUseStep? Step, stri
     public Action? After { get; init; }
 }
 
+/// <summary>What the use of the cursor's item would take of the hero's turn.</summary>
+/// <param name="WalksTo">The tile he first walks up beside, unless he stands there already; null when he uses it from where he stands.</param>
+/// <param name="Cost">The points of the use itself.</param>
+public readonly record struct AreaItemAimForecast(CellCoord? WalksTo, int Cost)
+{
+    /// <summary>The tile itself is meant and no object on it.</summary>
+    public bool OnGround { get; init; }
+    /// <summary>The object is a door or a window.</summary>
+    public bool Portal { get; init; }
+}
+
 /// <summary>
 /// ARC-DEV-4455 (viewer rules slice S1b; ARC-DEV-365 T-g, ledger IA1–IA16): the item aiming cursor's host, moved out of the viewer so the quest kit runs the same code. An item the hero uses with no target and with
 /// OIF_NEEDS_TARGET opens the item target mode (16) with the mask of <see cref="AreaItemAiming.Mask"/>; a press picks and applies (the use at once or the item-use goals 39 and 41), a right press cancels (IA5), a
@@ -261,11 +272,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         var name = live.ItemName(aim.Item);
         if (target is not null)
         {
-            var inRange = true;
-            if (aim.Charged && aim.Spell is { } spell && live.Records is { } records && caster.Facts(SessionSpellCaster.Hero)?.Location is { } from && caster.Facts(target)?.Location is { } there)
-                inRange = Math.Max(Math.Abs((long)from.X - there.X), Math.Abs((long)from.Y - there.Y)) <= records[spell].Data.Range;
-            // ARC-UI-1127 (E8-g, IA14): a healing kit aimed at another critter is the heal skill goal 33 of the original (range 1: walk next to the target, then heal); Steamwoven walks with goal 39 (the same approach and range, IA14).
-            var decision = AreaItemAiming.ApplyOnObject(aim.Charged, inRange, aim.Facts.NoRangedUse, healsAnother: aim.Facts.HealingKit && !aim.Charged && target != AiSchedulerRules.Pc && caster.LifeTarget(target) is not null);
+            var (decision, inRange) = OnObject(aim, target, caster);
             live.Log($"ARC-DEV-365 aim-apply item={aim.Item} object={target} in-range={inRange} decision={decision}");
             if (decision == AreaItemAimObject.UseNow) { Notice(Use(aim.Item, aim.Facts, target, null)); return; }
             var request = live.Requests.Apply(new UseItemRequest(aim.Item, target, ctrl, shift));
@@ -283,6 +290,41 @@ public sealed class AreaItemAimHost(IItemAimLive live)
                 break;
             default: Notice($"not used: {name} thrown at a tile with the item cursor is NOT READY"); break;
         }
+    }
+
+    private (AreaItemAimObject Decision, bool InRange) OnObject(AreaItemAim aim, string target, SessionSpellCaster caster)
+    {
+        var inRange = true;
+        if (aim.Charged && aim.Spell is { } spell && live.Records is { } records && caster.Facts(SessionSpellCaster.Hero)?.Location is { } from && caster.Facts(target)?.Location is { } there)
+            inRange = Math.Max(Math.Abs((long)from.X - there.X), Math.Abs((long)from.Y - there.Y)) <= records[spell].Data.Range;
+        // ARC-UI-1127 (E8-g, IA14): a healing kit aimed at another critter is the heal skill goal 33 of the original (range 1: walk next to the target, then heal); Steamwoven walks with goal 39 (the same approach and range, IA14).
+        return (AreaItemAiming.ApplyOnObject(aim.Charged, inRange, aim.Facts.NoRangedUse, healsAnother: aim.Facts.HealingKit && !aim.Charged && target != AiSchedulerRules.Pc && caster.LifeTarget(target) is not null), inRange);
+    }
+
+    /// <summary>What <see cref="Apply"/> would do with the cursor's item there, as far as the hero's points go; null where it does nothing. Nothing is done.</summary>
+    /// <param name="target">The object; null for the tile.</param>
+    public AreaItemAimForecast? Forecast(AreaItemAim aim, string? target, SpellLocation tile)
+    {
+        ArgumentNullException.ThrowIfNull(aim);
+        if (live.Session is null || live.Caster is not { } caster) return null;
+        var cost = CostOf(aim);
+        if (target is null) return AreaItemAiming.ApplyOnTile(aim.Charged, aim.Facts.TrapDevice) switch
+        {
+            AreaItemAimTile.UseNow => new(null, cost), AreaItemAimTile.TrapGoal => new(new(checked((int)tile.X), checked((int)tile.Y)), cost) { OnGround = true }, _ => null,
+        };
+        if (OnObject(aim, target, caster).Decision == AreaItemAimObject.UseNow) return new(null, cost);
+        return caster.Facts(target) is { Location: var at, Type: var type } && at != SpellLocation.None ? new(new(checked((int)at.X), checked((int)at.Y)), cost) { Portal = type == PortalType } : null;
+    }
+
+    // As the use charges (AiExecutorRules.UseItemNow): a trap device takes nothing, magic is paid by each cast it begins, everything else takes the points of a use.
+    // The casts are told as one payment; no installed item that opens the cursor begins two.
+    private int CostOf(AreaItemAim aim)
+    {
+        if (aim.Facts.TrapDevice) return 0;
+        if (!aim.Charged) return TurnBasedRules.UseItemCost;
+        var (spells, records) = (SpellsOf(aim.Item), live.Records);
+        return TurnBasedRules.CastSpellCost * spells.TakeWhile(spell => spell != ItemSpellTriggerRules.NoSpell).Where((spell, slot) => records is not null && spell >= 0 && spell < records.Length
+            && (records[spell].Data.ItemTriggers is var triggers && triggers == 0 ? slot == 0 : (triggers & ItemSpellTriggerRules.ItemUsed) != 0)).Count();
     }
 
     /// <summary>The use at once (0x462CC0 with a target, 0x462FC0 with a tile) with the hero as user and the item's facts; the message is the use's.</summary>
@@ -314,7 +356,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         var name = Answers is null ? string.Empty : live.ItemName(item);
         (_end, _scripted) = (null, false);
         var used = InHand(item, source, shift, ownWindow);
-        NoteEnd(item, name, used.Step is { } step ? EndOf(step) : used.Gate == AreaItemUseGate.NotHeroTurn ? AreaUseEnd.NotYourTurn : AreaUseEnd.NotUsed);
+        NoteEnd(item, name, used.Step is { } step ? EndOf(step) : used.Gate switch { AreaItemUseGate.NotHeroTurn => AreaUseEnd.NotYourTurn, AreaItemUseGate.Throw when ownWindow => AreaUseEnd.Choosing, _ => AreaUseEnd.NotUsed });
         // ARC-DEV-336: the log says whether the item's facts read (an item whose facts do not read is refused with the same gate as one without the use flag).
         if (used.Step is null) live.Log($"ARC-UI-025 use item={item} source={source} gate={used.Gate} facts={(used.FactsRead ? "read" : "missing")}");
         return used;

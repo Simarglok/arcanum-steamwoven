@@ -67,14 +67,25 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     /// <summary>The hero has the turn and does nothing else: the pad may order.</summary>
     public bool Acts => InRound && !client.Combat.AnotherHasTheTurn && client.Combat.HeroIdle && !game.PressHeld;
 
+    /// <summary>What a throw takes of the hero's turn: he throws from where he stands.</summary>
+    public PadTurnFromHere Throw => InRound && scene.Session is { } session ? new(true, client.PlanTurn(world.Unseen).Here(session.QueryHeroThrowCost())) : default;
+
+    /// <summary>The plan of an act as it may be told, in the hero's turn of a round; else null.</summary>
+    internal PadTurnPlan? Told(Func<PadTurn, AreaObjectPress, PadTurnPlan?> ask)
+    {
+        if (!InRound) return null;
+        var turn = client.PlanTurn(world.Unseen);
+        return ask(turn, client.ObjectPress) is { } plan ? turn.AsSeen(plan, again => ask(again, client.ObjectPress)) : null;
+    }
+
     /// <summary>What the turn knows of the orders of a thing's menu.</summary>
     /// <param name="asSeen">The plans as they may be told, else those the hero goes by.</param>
     internal PadTurnMenu MenuOf(PadNearThing thing, bool asSeen)
     {
         if (_turn is not { } turn || world.Meant is not { Answer: var answer } meant || meant.Thing.Key != thing.Key) return default;
         var (press, key, combat) = (client.ObjectPress, thing.Key, client.Combat);
-        PadTurnPlan? Told(PadTurnPlan? plan) => asSeen && plan is not null ? turn.AsSeen(plan, world.ChartCell(thing.Cell), beside: true, run: true) : plan;
-        PadTurnPlan? Attack()
+        PadTurnPlan? Told(Func<PadTurn, PadTurnPlan?> ask) => ask(turn) is { } plan ? asSeen ? turn.AsSeen(plan, ask) : plan : null;
+        PadTurnPlan? Attack(PadTurn turn)
         {
             // A refused press, as on a companion, is an attack too, but the menu has one of its own.
             if (answer is { Branch: ObjectPressBranch.Attack, Goal: not HeroClickGoal.None }) return null;
@@ -84,8 +95,14 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
             return !press.FromHere(key, ViewerPadTargetMenu.AttackKeys) ? null
                 : (own.Throws ? scene.Session!.QueryHeroThrowCost() : combat.OrderCost(AreaHoverAction.Attack, client.RowOf(key), null, client.AlwaysRun, walks: false)) is { } cost ? turn.Here(cost) : null;
         }
-        return new(asSeen ? Choice.Drawn : Choice.True, Told(Attack()), Told(client.LockOf(key) is { } name ? turn.UseSkill(name) : null), Told(turn.Steal(key)),
+        return new(asSeen ? Choice.Drawn : Choice.True, Told(Attack), Told(client.LockOf(key) is { } name ? turn => turn.UseSkill(name) : _ => null), Told(turn => turn.Steal(key)),
             client.KnownTrapOf(key) is null ? null : turn.Here(TurnBasedRules.UseSkillCost));
+    }
+
+    /// <summary>What an entry of the menu does whose way is not free as it was told.</summary>
+    internal void GoNearer(PadTurnMenu told, PadTargetOrder order)
+    {
+        if (_turn is { } turn && told.Refuses(order) is null && told.PlanOf(order) is { } plan) Choice.GoNearer(turn, plan);
     }
 
     /// <summary>How many cells are shaded; -1 while the search goes on.</summary>
@@ -188,6 +205,24 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         else { world.Drop(); (Choice.Marker, _living) = (cell, null); }
     }
 
+    public bool PointAt(double x, double y)
+    {
+        if (!Acts || game.ActorCell() is not { } hero) return false;
+        var seen = world.SeenAt(x, y);
+        if (seen.Select(key => world.Things.FirstOrDefault(thing => thing.Key == key)).FirstOrDefault(thing => thing.Name is not null && world.TakesPress(thing)) is { Name: not null } found)
+        {
+            if (world.Meant?.Thing.Key == found.Key) return true;
+            world.Choose(found, hero);
+            Choice.Marker = null;
+            return false;
+        }
+        if (world.CellAt(x, y) is not { } cell || !world.InView(cell)) return false;
+        if (world.Target is null && Choice.Marker == cell) return true;
+        Drop();
+        if (cell != hero) Choice.Marker = cell;
+        return false;
+    }
+
     public void Aim(int by) => Choice.Aim(by);
     public void SwitchGait() => Choice.SwitchGait();
     public void Drop() { world.Drop(); (Choice.Marker, _living) = (null, null); }
@@ -205,7 +240,11 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         : new(meant.Answer.Branch == ObjectPressBranch.Attack && client.ObjectPress.StruckBy(meant.Thing.Key) is { } struck ? struck : meant.Thing.Key, meant.Thing.Cell, meant.Answer, client.ObjectPress.NameOf(meant.Thing.Key, meant.Answer.Branch), world.Word);
     CellCoord IPadTurnWorld.Chart((long X, long Y) cell) => world.ChartCell(cell);
     // What a click on the ground does, with the gait the player chose for the turn.
-    void IPadTurnWorld.WalkTo(CellCoord cell, bool run)
+    void IPadTurnWorld.WalkTo(CellCoord cell, bool run) => WalkTo(cell, run);
+
+    /// <summary>What a click on the ground does.</summary>
+    /// <param name="run">The gait; null: as the click chooses it.</param>
+    internal void WalkTo(CellCoord cell, bool? run)
     {
         if (!client.MayWalk) return;
         client.EndOrders("the pad ordered a walk");

@@ -100,6 +100,9 @@ public sealed class PadStack : IPadLayers
     /// <summary>The values of the hero stand over the world now, also under a layer of the pad that leaves the world in view.</summary>
     public bool ShowsHud => _screen.Layer.ShowsHud && !_own.Any(page => page.Layer.CoversWorld);
 
+    /// <summary>The pad draws the screen itself and leaves the world in view: neither is the screen under its layers one of the original's, nor does a layer cover the world. Nothing of the original's stands there.</summary>
+    public bool OverWorld => !_screen.Layer.OriginalWindow && !Layers.Any(page => page.Layer.CoversWorld);
+
     /// <summary>The original's screen on top gets the presses except B, which the pad's own way back takes.</summary>
     public bool TakesBack => Top is PadOriginalPage { TakesBack: true };
 
@@ -211,6 +214,39 @@ public sealed class PadStack : IPadLayers
         var own = page.Layer.Rows.Entries.Aggregate(ControllerButtons.None, (all, row) => all | row.Button);
         if (_steps.Update(frame, Directions & ~own, page.Layer.StickMovesFocus, seconds, out var again) is var step and not PadDirection.None && !page.Move(step, again)) focus.Move(step, again);
         Shown(page);
+    }
+
+    /// <summary>A finger on the sign of a button: what the button does pressed and let go. Where only its held action can act, the finger gives that; nothing has to be held.</summary>
+    /// <param name="again">The finger was in the same place a moment ago, so neither an order on A nor a second way back is meant (<see cref="PadTouch"/>).</param>
+    /// <returns>Something was done.</returns>
+    public bool Touch(ControllerButtons button, PromptTrigger trigger, PadHoldMode holds, bool again = false)
+    {
+        var page = Top;
+        var focus = Shown(page).Current;
+        foreach (var (row, taps) in Acting(page, focus, holds))
+        {
+            if (row.Button != button || row.Trigger != trigger) continue;
+            var action = taps ? row.Id : row.HeldId!;
+            // Many layers have the sign of B in the same place: a double tap leads back once.
+            if (again && (action == PadLayer.Back || button == ControllerButtons.A && !page.Quick(action, focus))) return false;
+            if (action == PadLayer.Back) GoBack(); else page.Do(action, focus);
+            return true;
+        }
+        var step = button switch
+        {
+            ControllerButtons.DpadUp => PadDirection.Up, ControllerButtons.DpadDown => PadDirection.Down, ControllerButtons.DpadLeft => PadDirection.Left, ControllerButtons.DpadRight => PadDirection.Right, _ => PadDirection.None,
+        };
+        return step != PadDirection.None && (page.Move(step, false) || FocusOf(page).Move(step));
+    }
+
+    /// <summary>A finger on an element with an action of its own (<see cref="PadTap.Action"/>).</summary>
+    public bool Touch(string action, string element)
+    {
+        var page = Top;
+        Shown(page);
+        if (!page.Can(action, element)) return false;
+        page.Do(action, element);
+        return true;
     }
 
     public double Filled(string row) => _actions.HeldProgress(row);

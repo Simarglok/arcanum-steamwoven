@@ -1,6 +1,6 @@
 ## ARC-GPAD-6595 — the target in the world: name, mark and A (2026-12-30)
 
-Options, Controls, Controls: A Direct. Load a game in a town and press a pad button. The hero walks with the left stick.
+Options, Controls, Controls: Pad Interface. Load a game in a town and press a pad button. The hero walks with the left stick.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

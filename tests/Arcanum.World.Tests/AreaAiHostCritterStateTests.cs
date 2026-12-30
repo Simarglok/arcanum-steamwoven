@@ -345,6 +345,21 @@ public sealed class AreaAiHostCritterStateTests
         Assert.IsTrue(host.StunAnimationRunning(f.A), "the first run is the stun: the gate does not clear its bit (GT35)");
     }
 
+    // The original reads the first run only and so frees a stunned critter that spreads out (ledger R6693-5): a technical bug, fixed in both settings.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void ASpreadOutThatBeganBeforeTheStunDoesNotHideItFromTheAiGate(RuleMode mode)
+    {
+        var (f, host, target, _) = Open((_, animation) => animation == 23 ? new(3, 10) : null);
+        using var fixture = f;
+        Assert.AreNotEqual(GameSessionDisposition.Rejected, f.Session.SelectRules(mode));
+        Assert.IsTrue(f.Session.StartGoal(new(f.A, GoalStarters.NoInterrupt, new GoalFrame(GoalType.SpreadOut)), new OverlayPorts()).Started);
+        f.Session.ApplyDamage(f.Session.Version, target, new LifeDamage { Effects = CriticalHitEffects.Stun });
+        Assert.AreEqual(GoalType.SpreadOut, f.Session.QueryGoals().FirstRunOf(f.A)!.Bottom.Goal, "the stun's interrupt leaves it in the lower slot");
+        Assert.IsTrue(host.StunAnimationRunning(f.A));
+    }
+
     [TestMethod]
     public void AnNpcWithNoGoalShowsWhatItsLifeSaysAndAStaleDyingArtGoesWhenItLives()
     {

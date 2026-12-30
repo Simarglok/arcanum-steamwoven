@@ -23,7 +23,10 @@ public sealed class PadPages
     /// <summary>The game menu with its options, and the list of saves. They lie outside the interface's modes.</summary>
     public const string Menu = "game menu", Saves = "saves";
 
-    /// <summary>The main menu's other windows and the other panels that are no mode of the interface. What B does differs between them, so no prompt names it.</summary>
+    /// <summary>A movie, and the slides of the hero's death, of the end of the game and of the credits (<see cref="PadShowPage"/>).</summary>
+    public const string Movie = "movie", Slides = "slides";
+
+    /// <summary>The panels that are no mode of the interface and no page. What B does differs between them, so no prompt names it.</summary>
     public const string OutsidePanel = "panel";
 
     /// <summary>The pages the game knows no mode for: the Fate Points window, and the pane of spells while the pad opened it as a page.</summary>

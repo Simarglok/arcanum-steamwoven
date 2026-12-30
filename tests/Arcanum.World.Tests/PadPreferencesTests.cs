@@ -9,19 +9,15 @@ namespace Arcanum.World.Tests;
 public sealed class PadPreferencesTests
 {
     private static ControlSchemeSettings Scheme(ControlChoice choice, bool pause = true) =>
-        new ControlSchemeSettings { Preferences = new(PauseRealTime: pause) }.WithChoice(choice);
+        new(choice) { Preferences = new(PauseRealTime: pause) };
 
     [TestMethod]
     [DataRow(ControlChoice.Original, ActiveDevice.Pad, false)]
     [DataRow(ControlChoice.Original, ActiveDevice.Touch, false)]
-    [DataRow(ControlChoice.Direct, ActiveDevice.Pad, true)]
-    [DataRow(ControlChoice.Direct, ActiveDevice.Touch, false)]
-    [DataRow(ControlChoice.Pointer, ActiveDevice.Pad, true)]
-    [DataRow(ControlChoice.Pointer, ActiveDevice.KeyboardMouse, false)]
-    [DataRow(ControlChoice.TouchPad, ActiveDevice.Pad, true)]
-    [DataRow(ControlChoice.TouchPad, ActiveDevice.Touch, true)]
-    [DataRow(ControlChoice.TouchPad, ActiveDevice.KeyboardMouse, false)]
-    public void Every_open_surface_pauses_only_for_the_device_of_a_chosen_scheme(ControlChoice choice, ActiveDevice device, bool pauses)
+    [DataRow(ControlChoice.Gamepad, ActiveDevice.Pad, true)]
+    [DataRow(ControlChoice.Gamepad, ActiveDevice.Touch, false)]
+    [DataRow(ControlChoice.Gamepad, ActiveDevice.KeyboardMouse, false)]
+    public void Every_open_surface_pauses_only_for_a_pad_with_its_interface(ControlChoice choice, ActiveDevice device, bool pauses)
     {
         foreach (var open in new[] { PadPauseSurface.Radial, PadPauseSurface.TargetPick, PadPauseSurface.Window, PadPauseSurface.Window | PadPauseSurface.TargetPick })
         {
@@ -33,14 +29,12 @@ public sealed class PadPreferencesTests
     }
 
     [TestMethod]
-    public void The_foundation_pauses_for_its_radial_and_lets_go_when_the_mouse_is_taken()
+    public void The_foundation_pauses_for_a_surface_and_lets_go_when_the_mouse_is_taken()
     {
-        var foundation = new ControllerFoundation(_ => default, settings: Scheme(ControlChoice.Pointer));
+        var foundation = new ControllerFoundation(_ => default, settings: Scheme(ControlChoice.Gamepad));
         foundation.Observe(DeviceSignal.PadButton(1, 4)); foundation.Update(1.3);
         Assert.IsFalse(foundation.HoldsPause(PadPauseSurface.None, false));
-        foundation.RadialOpen = true;
-        Assert.IsTrue(foundation.HoldsPause(PadPauseSurface.None, false));
-        foundation.RadialOpen = false;
+        Assert.IsTrue(foundation.HoldsPause(PadPauseSurface.Radial, false));
         Assert.IsTrue(foundation.HoldsPause(PadPauseSurface.Window, false));
         foundation.Observe(DeviceSignal.Key(5)); foundation.Update(5.3);
         Assert.IsFalse(foundation.HoldsPause(PadPauseSurface.Window, false));
@@ -84,18 +78,15 @@ public sealed class PadPreferencesTests
     }
 
     [TestMethod]
-    public void The_world_takes_the_stick_settings_only_with_a_scheme()
+    public void The_world_takes_the_stick_settings_only_with_the_pads_interface()
     {
         var plain = new InputContext(CameraDeadzone: .31, ActorDeadzone: .27);
         var settings = new ControlSchemeSettings { Preferences = new() { LeftStick = new(0, 10), RightStick = new(10, 0) } };
-        ControllerFoundation With(ControlChoice choice) => new(_ => default, settings: settings.WithChoice(choice));
+        ControllerFoundation With(ControlChoice choice) => new(_ => default, settings: settings with { Choice = choice });
         Assert.AreEqual(plain, With(ControlChoice.Original).Tune(plain));
-        foreach (var choice in new[] { ControlChoice.Direct, ControlChoice.Pointer, ControlChoice.TouchPad })
-        {
-            var tuned = With(choice).Tune(plain);
-            Assert.AreEqual((.10, 1.5), (Math.Round(tuned.ActorDeadzone, 9), tuned.LeftStickFactor), choice.ToString());
-            Assert.AreEqual((.30, .5), (Math.Round(tuned.CameraDeadzone, 9), tuned.RightStickFactor), choice.ToString());
-        }
+        var tuned = With(ControlChoice.Gamepad).Tune(plain);
+        Assert.AreEqual((.10, 1.5), (Math.Round(tuned.ActorDeadzone, 9), tuned.LeftStickFactor));
+        Assert.AreEqual((.30, .5), (Math.Round(tuned.CameraDeadzone, 9), tuned.RightStickFactor));
     }
 
     [TestMethod]
@@ -222,19 +213,8 @@ public sealed class PadPreferencesTests
     }
 
     [TestMethod]
-    public void A_remap_moves_the_input_and_its_prompt_and_a_chord_is_refused()
+    public void A_chord_is_refused()
     {
-        var moved = Rows.Remapped(new Dictionary<string, ControllerButtons> { ["reveal"] = ControllerButtons.X });
-        var actions = new PadActions();
-        actions.Update(moved, default, PadHoldMode.Hold, PromptContext.Play);
-        actions.Update(moved, new(ControllerButtons.LB), PadHoldMode.Hold, PromptContext.Play);
-        Assert.IsFalse(actions.Active("reveal"));
-        actions.Update(moved, new(ControllerButtons.X), PadHoldMode.Hold, PromptContext.Play);
-        Assert.IsTrue(actions.Active("reveal"));
-        string Line(PadHoldMode holds) => PromptStrip.Compose(ActiveDevice.Pad, GlyphFamily.Xbox,
-            Scheme(ControlChoice.Pointer) with { Preferences = new(Holds: holds) }, PromptContext.Play, moved, PromptBindings.Empty);
-        StringAssert.StartsWith(Line(PadHoldMode.Hold), "Hold X Reveal | Hold RT Force walk | A Act");
-        StringAssert.StartsWith(Line(PadHoldMode.Toggle), "X Reveal | RT Force walk | A Act");
         Assert.ThrowsExactly<ArgumentException>(() => new PromptBindings([new("x", PromptContext.Play, "X", ControllerButtons.A | ControllerButtons.LB)]));
         Assert.ThrowsExactly<ArgumentException>(() => new PromptBindings([new("x", PromptContext.Play, "X", ControllerButtons.A, PromptTrigger.Left)]));
     }

@@ -1,3 +1,4 @@
+using Arcanum.Input;
 using Arcanum.Presentation.Pad;
 using Arcanum.Presentation;
 using Arcanum.Simulation.Ai;
@@ -21,7 +22,7 @@ public partial class ViewerToolsApp
     {
         if (_areaSession is not { } session || session.QueryHero() is null) return;
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
-        var numLock = _numLockRun; var option = _alwaysRunOption;
+        var numLock = _numLockRun; var option = _alwaysRunOption; var settings = _gameSettings;
         _worldFocusSimulationForSelfTest = true;
         var events = new List<MovementEvent>();
         var priorRules = session.Rules.Mode;
@@ -105,7 +106,9 @@ public partial class ViewerToolsApp
 
             // A held stick with Num Lock run is one walk: its repeats retarget it, and each hands the count on and counts one step more (ARC-COMBAT-5395).
             // ARC-COMBAT-006: the first stick direction that runs at least one charge of steps on this map (a wall may stop one).
+            // With the gamepad interface the tilt chooses the gait, so the lock is measured with the original's windows.
             _numLockRun = true;
+            _gameSettings = settings with { Control = ControlChoice.Original }; ResetControllersForSelfTest(); ConfigureControllers();
             var stickSteps = 0; var stickCharged = 0;
             foreach (var stick in new Vec2[] { new(1, -1), new(-1, 1), new(1, 1), new(-1, -1), new(1, 0), new(-1, 0), new(0, 1), new(0, -1) })
             {
@@ -156,6 +159,7 @@ public partial class ViewerToolsApp
         {
             _worldAdvanceObserverForSelfTest = null;
             _areaSmokeTime = (_areaSmokeTime + 9) / 10;
+            if (_gameSettings != settings) { _gameSettings = settings; ResetControllersForSelfTest(); }
             _numLockRun = numLock; _alwaysRunOption = option; _worldGait = MovementGait.Walk;
             _attackAimForSelfTest = null; session.SelectRules(priorRules);
             ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
