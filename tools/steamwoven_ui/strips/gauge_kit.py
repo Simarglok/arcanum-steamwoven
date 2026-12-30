@@ -210,8 +210,8 @@ def note_of(part: str, frames: int = 1) -> str:
     """The manifest note of a part of the batch (what it is made of, and what the original's frame sequence becomes)."""
     how = coverage()[part]
     if part == "gauge.loadindicator":
-        return ("Codex collage gauge-watch, frame 0 of the original's 30; not drawn: owner decision 2026-12-31 (ARC-UI-6768), the load screen draws the HD pack's 601: "
-                "the pack's dial and hands in this part's case (watch_build.py)")
+        return ("Codex collage gauge-watch, frame 0 of the original's 30; not drawn: owner decision 2026-12-31 (ARC-UI-6768), the load screen draws hardware.loadwatch: "
+                "the HD pack's dial and hands in this part's case (watch_build.py)")
     if part in RULE_PARTS:
         folder, frame, axis = RULE_PARTS[part]
         text = ("the original's flat colour of the last damage frame; the nine frames are a linear ramp the runtime draws from the value" if axis == "flat"

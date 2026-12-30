@@ -293,17 +293,17 @@ public partial class AreaHeroGauges : CanvasLayer
         StripGlow.Changed += LevelsAtOnce;
         _root.AddChild(_health); _root.AddChild(_fatigue); _root.AddChild(_compact);
         _root.AddChild(_healthNumber); _root.AddChild(_fatigueNumber); _root.AddChild(_poison);
-        GetViewport().SizeChanged += Place;
-        AreaGameBarPanel.InsetsChanged += Place;
-        InterfaceHd.Changed += Place;
+        GetViewport().SizeChanged += LookChanged;
+        AreaGameBarPanel.InsetsChanged += LookChanged;
+        InterfaceHd.Changed += LookChanged;
         Hide();
     }
 
     public override void _ExitTree()
     {
-        GetViewport().SizeChanged -= Place;
-        AreaGameBarPanel.InsetsChanged -= Place;
-        InterfaceHd.Changed -= Place;
+        GetViewport().SizeChanged -= LookChanged;
+        AreaGameBarPanel.InsetsChanged -= LookChanged;
+        InterfaceHd.Changed -= LookChanged;
         StripGlow.Changed -= LevelsAtOnce;
     }
 
@@ -343,20 +343,33 @@ public partial class AreaHeroGauges : CanvasLayer
         _of = of;
         _life = value;
         _bars = bars;
-        var healthArt = value.Poisoned ? AreaGameBarLayout.PoisonedVialArt : AreaGameBarLayout.HealthVialArt;
-        var screen = GetViewport().GetVisibleRect().Size;
-        Texture2D? Art(int number) => bars is null ? null : AreaKitGauges.Texture(number, screen) ?? bars.ArtFrame(number);
-        var empty = Art(AreaGameBarLayout.EmptyVialArt);
-        _health.Set(LifeBarRules.GaugeFill(value.Health, value.MaxHealth, LifeBarRules.GaugeHeight), healthArt, Art(healthArt), empty,
-            value.Poisoned ? AreaLifeBar.PoisonedHealthColor : AreaLifeBar.HealthColor, atOnce);
-        _fatigue.Set(LifeBarRules.GaugeFill(value.Fatigue, value.MaxFatigue, LifeBarRules.GaugeHeight), AreaGameBarLayout.FatigueVialArt,
-            Art(AreaGameBarLayout.FatigueVialArt), empty, AreaLifeBar.FatigueColor, atOnce);
+        Vials(atOnce);
         _healthNumber.Text = LifeBarRules.GaugeNumber(value.Health);
         _fatigueNumber.Text = LifeBarRules.GaugeNumber(value.Fatigue);
         _poison.Text = value.Poisoned ? LifeBarRules.GaugeNumber(value.Poison) : "";
         _compact.Set(value);
         _compact.MouseFilter = barHidden ? Control.MouseFilterEnum.Stop : Control.MouseFilterEnum.Ignore;
         Show();
+        Place();
+    }
+
+    // The vials' values and pictures: the kit's of the window's own step while the Steamwoven look is on, else the bars' frames.
+    private void Vials(bool atOnce)
+    {
+        var healthArt = _life.Poisoned ? AreaGameBarLayout.PoisonedVialArt : AreaGameBarLayout.HealthVialArt;
+        var screen = GetViewport().GetVisibleRect().Size;
+        Texture2D? Art(int number) => _bars is null ? null : AreaKitGauges.Texture(number, screen) ?? _bars.ArtFrame(number);
+        var empty = Art(AreaGameBarLayout.EmptyVialArt);
+        _health.Set(LifeBarRules.GaugeFill(_life.Health, _life.MaxHealth, LifeBarRules.GaugeHeight), healthArt, Art(healthArt), empty,
+            _life.Poisoned ? AreaLifeBar.PoisonedHealthColor : AreaLifeBar.HealthColor, atOnce);
+        _fatigue.Set(LifeBarRules.GaugeFill(_life.Fatigue, _life.MaxFatigue, LifeBarRules.GaugeHeight), AreaGameBarLayout.FatigueVialArt,
+            Art(AreaGameBarLayout.FatigueVialArt), empty, AreaLifeBar.FatigueColor, atOnce);
+    }
+
+    // Another look or window size: the shown vials take its pictures at once, not with the next change of the hero.
+    private void LookChanged()
+    {
+        if (Visible) Vials(atOnce: false);
         Place();
     }
 

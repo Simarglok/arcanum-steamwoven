@@ -40,8 +40,8 @@ class WatchTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.frames = b.pictures([pack_frame(n) for n in range(b.FRAMES)], cut())
 
-    def test_thirty_frames_of_the_packs_size(self) -> None:
-        self.assertEqual([f.shape for f in self.frames], [(200, 160, 4)] * 30)
+    def test_thirty_frames_of_the_kits_size(self) -> None:
+        self.assertEqual([f.shape for f in self.frames], [(180, 144, 4)] * 30)
 
     def test_the_dial_and_the_case_stand_still(self) -> None:
         worst, moved = b.steadiness(self.frames)
@@ -50,23 +50,24 @@ class WatchTests(unittest.TestCase):
 
     def test_the_hands_stand_at_the_originals_angles(self) -> None:
         with tempfile.TemporaryDirectory() as t:
-            for n, frame in enumerate(self.frames):
-                Image.fromarray(np.rint(frame).astype(np.uint8), "RGBA").save(Path(t) / f"f{n:03d}.png")
-            self.assertEqual(b.check(Path(t)), [])
-            Image.fromarray(np.rint(self.frames[3]).astype(np.uint8), "RGBA").save(Path(t) / "f012.png")      # another frame's hands
-            self.assertTrue(b.check(Path(t)))
+            def saved(frames: list[np.ndarray]) -> Path:
+                Image.fromarray(np.rint(b.sheet_of(frames)).astype(np.uint8), "RGBA").save(Path(t) / f"{b.PART}.png")
+                return Path(t)
+            self.assertEqual(b.check(saved(self.frames)), [])
+            self.assertEqual(b.read(Path(t) / f"{b.PART}.png").shape, (900, 864, 4))
+            self.assertTrue(b.check(saved([*self.frames[:12], self.frames[3], *self.frames[13:]])))      # another frame's hands
 
     def test_the_case_is_an_even_circle(self) -> None:
         alpha = self.frames[0][..., 3]
-        yy, xx = np.mgrid[:200, :160] + 0.5
-        far = np.hypot(xx / 4 - b.AXIS[0], yy / 4 - b.AXIS[1])
-        below = yy > 100
+        yy, xx = np.mgrid[:180, :144] + 0.5
+        far = np.hypot(xx / 3.6 - b.AXIS[0], yy / 3.6 - b.AXIS[1])
+        below = yy > 90
         self.assertEqual(alpha[below & (far < b.OUTER - 0.3)].min(), 255)
         self.assertEqual(alpha[below & (far > b.OUTER + 0.3)].max(), 0)
 
     def test_the_case_is_bright_above_and_dark_below(self) -> None:
         light = self.frames[0][..., :3] @ b.LUMA
-        self.assertGreater(light[42:52, 60:70].mean(), 2 * light[190:197, 76:84].mean())
+        self.assertGreater(light[38:46, 54:63].mean(), 2 * light[171:177, 68:76].mean())
 
     def test_a_moved_dial_is_found(self) -> None:
         dx, dy = b.shift_to(np.roll(pack_frame(7), (1, -1), (0, 1)), pack_frame(7))

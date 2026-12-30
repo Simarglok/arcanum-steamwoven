@@ -17,7 +17,11 @@ public sealed class KitGaugesTests
         while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "Arcanum.Steamwoven.sln"))) folder = folder.Parent;
         using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder!.FullName, "tools", "steamwoven_ui", "kit.json")));
         var parts = manifest.RootElement.GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
-        foreach (var (art, spec) in KitGauges.Parts)
+        // The watch is a part of its own beside its art's: all frames in one picture, whole cells at every step.
+        var watch = KitGauges.Parts[KitGauges.WatchArt];
+        Assert.AreEqual(KitGauges.WatchFrames, parts[watch.Part].GetProperty("frames").GetInt32());
+        Assert.AreEqual((0, 0), (watch.MasterWidth / KitGauges.WatchColumns % 6, watch.MasterHeight / (KitGauges.WatchFrames / KitGauges.WatchColumns) % 6));
+        foreach (var (art, spec) in KitGauges.Parts.Where(pair => pair.Key != KitGauges.WatchArt))
         {
             Assert.AreEqual(art.ToString(CultureInfo.InvariantCulture), parts[spec.Part].GetProperty("source_arts")[0].GetString(), spec.Part);
             Assert.AreEqual((spec.MasterWidth, spec.MasterHeight), (parts[spec.Part].GetProperty("size")[0].GetInt32(), parts[spec.Part].GetProperty("size")[1].GetInt32()), spec.Part);

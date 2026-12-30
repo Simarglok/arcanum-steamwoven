@@ -7,7 +7,7 @@
 
 The pack redrew each of the 30 frames alone, so its dial moves by a pixel and its case has the original's pixel steps. Here one dial is made of two of its frames (each gives what the other's hands cover), and one case from the large
 cut of the kit's `gauge.loadindicator`, in the original's gold: bright above, in shadow below, with true circles for its edges. Of each frame only the hands are taken, brought to the common axis.
-PACK is the folder of the pack's 30 frames (`f000.png` ..). The frames made here are for the HD pack (`tools/hd_pack/hd_pack.py`), derived from its pictures and never in git.
+PACK is the folder of the pack's 30 frames (`f000.png` ..). They become one part of the local kit, `hardware.loadwatch`: the pack itself would cut the even edge back to the original's pixel steps. Derived from its pictures, never in git.
 """
 from __future__ import annotations
 
@@ -26,8 +26,10 @@ if str(ROOT) not in sys.path:
 from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
 FRAMES = 30
+PART, COLUMNS = "hardware.loadwatch", 6      # the kit part: all frames in one picture
 UNITS = (40, 50)
 SCALE = 4                              # px a unit of the pack's frames
+MASTER = 3.6                           # px a unit of the kit's master
 FINE = 4                               # samples a pixel and side
 LUMA = np.array([0.299, 0.587, 0.114])
 AXIS = (20.0, 30.0)                    # units: the hands' axis and the case's middle (art 601)
@@ -58,8 +60,8 @@ def gold(value: np.ndarray) -> np.ndarray:
 
 def grid() -> tuple[np.ndarray, np.ndarray]:
     """Units of the samples."""
-    n = SCALE * FINE
-    yy, xx = np.mgrid[:UNITS[1] * n, :UNITS[0] * n] + 0.5
+    n = MASTER * FINE
+    yy, xx = np.mgrid[:round(UNITS[1] * n), :round(UNITS[0] * n)] + 0.5
     return xx / n, yy / n
 
 
@@ -123,7 +125,7 @@ def case(cut: np.ndarray, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.
     size = cut.shape[1]
     scale = CASE_RADIUS * size / OUTER
     ax, ay = CASE_AXIS[0] * size, CASE_AXIS[1] * cut.shape[0]
-    soft = ndi.gaussian_filter(np.where(cut[..., 3:] > 128, cut, 0), (scale / SCALE / FINE / 2, scale / SCALE / FINE / 2, 0))
+    soft = ndi.gaussian_filter(np.where(cut[..., 3:] > 128, cut, 0), (scale / MASTER / FINE / 2, scale / MASTER / FINE / 2, 0))
     seen = sample(soft, (x - AXIS[0]) * scale + ax, (y - AXIS[1]) * scale + ay, 1)
     radius, turn = np.hypot(x - AXIS[0], y - AXIS[1]), np.degrees(np.arctan2(np.abs(x - AXIS[0]), AXIS[1] - y))
     ring = (radius <= OUTER) & (radius >= INNER)
@@ -191,19 +193,27 @@ def read(path: Path) -> np.ndarray:
     return np.asarray(Image.open(path).convert("RGBA"), float)
 
 
-def build(root: Path, pack: Path, out: Path) -> list[Path]:
+def sheet_of(frames: list[np.ndarray]) -> np.ndarray:
+    """The frames as one picture, `COLUMNS` in a row; each lies on whole pixels at every step of the kit."""
+    return np.vstack([np.hstack(frames[n:n + COLUMNS]) for n in range(0, FRAMES, COLUMNS)])
+
+
+def frames_of(sheet: np.ndarray) -> list[np.ndarray]:
+    return [cell for row in np.vsplit(sheet, FRAMES // COLUMNS) for cell in np.hsplit(row, COLUMNS)]
+
+
+def build(root: Path, pack: Path, out: Path) -> Path:
     made = pictures([read(pack / f"f{n:03d}.png") for n in range(FRAMES)], read(root / CASE))
     out.mkdir(parents=True, exist_ok=True)
-    paths = [out / f"f{n:03d}.png" for n in range(FRAMES)]
-    for path, picture in zip(paths, made, strict=True):
-        Image.fromarray(np.rint(picture).astype(np.uint8), "RGBA").save(path)
-    return paths
+    path = out / f"{PART}.png"
+    Image.fromarray(np.rint(sheet_of(made)).astype(np.uint8), "RGBA").save(path)
+    return path
 
 
 def steadiness(frames: list[np.ndarray]) -> tuple[float, float]:
     """The largest change of a channel between frames away from the hands, and the share of pixels whose alpha changes."""
-    n = SCALE
-    yy, xx = np.mgrid[:UNITS[1] * n, :UNITS[0] * n] + 0.5
+    n = MASTER
+    yy, xx = np.mgrid[:round(UNITS[1] * n), :round(UNITS[0] * n)] + 0.5
     worst, moved = 0.0, 0.0
     free = [near_hands(xx / n, yy / n, k, HAND[0] + 0.5, 0.01) == 0 for k in range(len(frames))]
     for k in range(1, len(frames)):
@@ -216,13 +226,13 @@ def steadiness(frames: list[np.ndarray]) -> tuple[float, float]:
 def hand_angles(frame: np.ndarray, dial: np.ndarray, at: float = 9.0) -> np.ndarray:
     """How dark the ring at `at` units is against the dial, by degree."""
     turn = np.radians(np.arange(360))
-    x, y = ((AXIS[0] + at * np.sin(turn)) * SCALE, (AXIS[1] - at * np.cos(turn)) * SCALE)
+    x, y = ((AXIS[0] + at * np.sin(turn)) * MASTER, (AXIS[1] - at * np.cos(turn)) * MASTER)
     dark = sample(((dial - frame)[..., :3] @ LUMA)[..., None], x[None], y[None], 1)[0, :, 0]
     return dark
 
 
 def check(folder: Path) -> list[str]:
-    frames = [read(folder / f"f{n:03d}.png") for n in range(FRAMES)]
+    frames = frames_of(read(folder / f"{PART}.png"))
     worst, moved = steadiness(frames)
     problems = [] if worst <= 1 and moved == 0 else [f"the dial or the case moves: {worst:.0f} of 255, alpha {moved:.4f}"]
     dial = np.max(frames, 0)
@@ -259,7 +269,7 @@ def main(argv: list[str] | None = None) -> int:
     if root.resolve() not in args.out.resolve().parents:
         print("the output must lie below the ignored local/steamwoven-ui folder", file=sys.stderr)
         return 2
-    print(f"{len(build(root, args.pack, args.out))} frames in {args.out}")
+    print(build(root, args.pack, args.out))
     return 0
 
 

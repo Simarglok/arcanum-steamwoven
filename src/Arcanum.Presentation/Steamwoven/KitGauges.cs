@@ -18,6 +18,9 @@ public static class KitGauges
     /// <summary>The size of a hover bar's art.</summary>
     public const int HoverBarWidth = 235, HoverBarHeight = 11;
 
+    /// <summary>The load screen's watch: all frames of its art in one part, so many in a row. (Owner decision 2026-12-31)</summary>
+    public const int WatchArt = AreaTransitionScreen.IndicatorArt, WatchFrames = 30, WatchColumns = 6;
+
     public static IReadOnlyDictionary<int, SteamwovenKitFlatSpec> Parts { get; } = new Dictionary<int, SteamwovenKitFlatSpec>
     {
         [AreaClockLayout.NeedleArt] = new("gauge.timepnts", 18, 102),
@@ -30,6 +33,7 @@ public static class KitGauges
         [AreaGameBarLayout.PoisonedVialArt] = new("gauge.yelovial", 102, 348),
         [AreaGameBarLayout.FatigueVialArt] = new("gauge.bluvial", 102, 348),
         [AreaGameBarLayout.EmptyVialArt] = new("gauge.clrvial", 120, 324),
+        [WatchArt] = new("hardware.loadwatch", 864, 900),
         [HealthFull] = new("gauge.meshealthbar_full", 846, 42),
         [HealthEmpty] = new("gauge.meshealthbar_empty", 846, 42),
         [FatigueFull] = new("gauge.mesfatiguebar_full", 846, 42),

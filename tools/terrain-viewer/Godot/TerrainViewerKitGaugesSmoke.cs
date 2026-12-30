@@ -34,6 +34,37 @@ public partial class ViewerToolsApp
         require(panel._clock.NeedleForSelfTest, $"[{tag}] the clock has its needle");
         Same("the clock's needle", panel._clock._kitNeedle._items, (AreaClockLayout.NeedleArt, new Rect2(60, 1, 5, 29), null));
 
+        // The load screen's watch: the frame of the moment, at the art's own place and size.
+        EnsureTransitionClock();
+        var cover = TransitionPanel();
+        require(cover.HasClockArt, $"[{tag}] the load screen has its watch");
+        var load = new AreaTransitionScreen();
+        load.BeginLoad();
+        try
+        {
+            Rect2? place = null;
+            foreach (var frame in new[] { 0, 7, 29 })
+            {
+                while (load.IndicatorFrame(30, 15) != frame) load.Advance(10);
+                // The host clears the cover every frame; the picture is taken from this one.
+                cover.Apply(load);
+                var at = new Rect2(cover._clock.Position, cover._clock.Size);
+                place ??= at;
+                require(cover.ClockFrame == frame && cover._clock.Visible && at == place && Math.Abs(at.Size.X / at.Size.Y - 40f / 50f) < .001f, $"[{tag}] the watch's frame {frame} stands at the art's place: {at}");
+                var cell = cover._clock.Texture as AtlasTexture;
+                require(kit ? cell is not null && SteamwovenKitStore.PartOf(cell.Atlas) == "hardware.loadwatch" && cell.Region == new Rect2(new Vector2(frame % 6, frame / 6) * cell.Atlas.GetSize() / new Vector2(6, 5), cell.Atlas.GetSize() / new Vector2(6, 5)) : cell is null,
+                    $"[{tag}] the watch's frame {frame} is {(kit ? "the kit's own cell" : "the art's")}: {cell?.Region}");
+            }
+        }
+        finally { cover.Apply(new AreaTransitionScreen()); }
+        if (System.Environment.GetEnvironmentVariable("ARC_AREA_BAR_CAPTURE") is { Length: > 0 })
+        {
+            // The picture is of the host's own load screen, which it draws by itself every frame.
+            _transitionScreen.BeginLoad();
+            try { await CaptureHudAsync($"gauges-{tag}-watch", frames); }
+            finally { _transitionScreen.Clear(); await frames(2); }
+        }
+
         // The hero's vials: the liquids and the empty glass, all of one source, at the art's own cut.
         if (_heroGauges is { } gauges)
         {
@@ -196,7 +227,24 @@ public partial class ViewerToolsApp
         {
             foreach (var size in SteamwovenSizes())
             {
+                var gauges = _heroGauges!;
+                // The vials follow the window's size and the option by themselves: nothing shows them anew here.
+                void Own(string when, bool kit)
+                {
+                    foreach (var (gauge, liquid) in new[] { (gauges._health, AreaGameBarLayout.HealthVialArt), (gauges._fatigue, AreaGameBarLayout.FatigueVialArt) })
+                        foreach (var (held, art) in new[] { (gauge._fillArt, liquid), (gauge._emptyArt, AreaGameBarLayout.EmptyVialArt) })
+                            require(held is not null && (kit ? AreaKitGauges.Texture(art, panel.GetViewport().GetVisibleRect().Size) is { } wanted && SteamwovenKitStore.PartOf(held) == SteamwovenKitStore.PartOf(wanted) && held.GetSize() == wanted.GetSize() : held == panel.ArtFrame(art)), $"[{size.X}x{size.Y}] {when} the {gauge.Name} holds the {(kit ? "kit's" : "art's own")} picture of {art}");
+                }
+                gauges.Show(new AreaLife(50, 100, 50, 100, 0), panel, false, (null, -8000));
                 await EnterSteamwovenSizeAsync(panel, window, size, frames, require);
+                Own("after the window changed", kit: true);
+                foreach (var hd in new[] { false, true })
+                {
+                    _gameSettings = settings with { HdInterface = hd };
+                    SyncInterfaceHd();
+                    await frames(2);
+                    Own($"with the HD option switched {(hd ? "on" : "off")}", kit: hd);
+                }
                 foreach (var look in new[] { "kit", "pack", "off" })
                 {
                     if (look == "kit") AreaKitGauges.SuppressedForSelfTest.Clear(); else AreaKitGauges.SuppressedForSelfTest.UnionWith(arts);
@@ -206,6 +254,7 @@ public partial class ViewerToolsApp
                     await WaitFramesResampledAsync(frames);
                     await CheckKitGaugesAsync($"{size.X}x{size.Y}-{look}", panel, frames, require, kit: look == "kit");
                 }
+                AreaKitGauges.SuppressedForSelfTest.Clear();
                 _gameSettings = settings; SyncInterfaceHd(); await frames(3);
             }
         }

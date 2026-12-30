@@ -2888,7 +2888,7 @@ Strip places (ARC-UI-5885, ARC-UI-6148, ARC-UI-5339, ARC-UI-5880): the variant `
 What every window draws from (ARC-UI-6762): the variant `ARC_STEAMWOVEN_VARIANTS=sources` of the `bar` stage, alone, with `ARC_AREA_BAR_STEAMWOVEN=1`, `ARC_AREA_BAR_CAPTURE=<prefix>`, `ARC_HD_PACK=<pack>`, `ARC_STEAMWOVEN_KIT=<kit>`, one `ARC_STEAMWOVEN_SIZES` and `ARC_AREA_SOURCES=<file>.json` (absolute paths), opens the windows, pages and pop-ups of the [interface census](../ui/steamwoven-interface-census.md) one after another, writes a picture of each and
 the readings of the source overlay (Ctrl+U) at each: kit, stand-in, HD pack or Legacy, with the art. It fails when a window of the walk does not open, has no kit background or draws a stand-in, and only records what comes from the HD pack. It ends the stage after the walk, so it is not the `bar` stage.
 
-Kit gauges (ARC-UI-6768): the variant `ARC_STEAMWOVEN_VARIANTS=gauges` of the `bar` stage, with `ARC_AREA_BAR_STEAMWOVEN=1`, `ARC_HD_PACK=<pack>` and `ARC_STEAMWOVEN_KIT=<kit>`, shows the needle, the aptitude pointer, the list thumb and arrows, the skill gauges, the options sliders and the hover bars from the kit, from the pack and with HD off, checks which art each view drew, its place and its cut, and with `ARC_AREA_BAR_CAPTURE=<prefix>` writes `<prefix>-hud-gauges-<size>-<look>-<window>.png`. The `kit` variant does the same check over its synthetic set and, in that set without the gauges, that the pack's pictures stay.
+Kit gauges (ARC-UI-6768): the variant `ARC_STEAMWOVEN_VARIANTS=gauges` of the `bar` stage, with `ARC_AREA_BAR_STEAMWOVEN=1`, `ARC_HD_PACK=<pack>` and `ARC_STEAMWOVEN_KIT=<kit>`, shows the needle, the aptitude pointer, the list thumb and arrows, the skill gauges, the options sliders and the hover bars, the vials and the load watch from the kit, from the pack and with HD off, checks which art each view drew, its place and its cut, and with `ARC_AREA_BAR_CAPTURE=<prefix>` writes `<prefix>-hud-gauges-<size>-<look>-<window>.png`. The `kit` variant does the same check over its synthetic set and, in that set without the gauges, that the pack's pictures stay.
 
 Small parts drawn as clean shapes (ARC-UI-6768), with the private venv of `schematic.py`, `<dir>` below `local/steamwoven-ui`:
 
@@ -2896,7 +2896,7 @@ Small parts drawn as clean shapes (ARC-UI-6768), with the private venv of `schem
 "$SCHEM_PY" -B tools/steamwoven_ui/strips/pointer_build.py build --out <dir>               # gauge.timepnts, gauge.mt_apt, gauge.scrllslidet, gauge.scrllslideb; the only writer of the four
 "$SCHEM_PY" -B tools/steamwoven_ui/strips/pointer_build.py compare <dir>                   # light and colour distance against the original
 "$SCHEM_PY" -B tools/steamwoven_ui/strips/slider_end.py build --out <dir>                  # gauge.skilgauge and hardware.optionslider without the dark band at the level's left end
-"$SCHEM_PY" -B tools/steamwoven_ui/strips/watch_build.py build --pack <frames> --out <dir>  # the 30 frames of art 601 for the HD pack: the pack's dial and hands in one even case
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/watch_build.py build --pack <frames> --out <dir>  # hardware.loadwatch, the 30 frames of art 601 in one picture: the pack's dial and hands in one even case; <frames>: the pack's loadindicator folder
 "$SCHEM_PY" -B tools/steamwoven_ui/strips/watch_build.py check <dir>                       # dial and case still in all frames, hands at the original's angles
 ```
 
