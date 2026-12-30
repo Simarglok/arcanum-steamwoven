@@ -347,6 +347,7 @@ public partial class ViewerToolsApp
         await Go("bag " + things["weapon"]); await press(JoyButton.A); await save("bag-worn");
         await Go("bag " + SessionHeroGrid.GoldEntity); await press(JoyButton.X); await Go("do Drop"); await press(JoyButton.A);
         await press(JoyButton.DpadUp); await press(JoyButton.A); await save("bag-dropped");
+        await Go("bag " + things["food"]); await press(JoyButton.A); await save("bag-used");
         await mouse(); await frames(2); await save("bag-mouse");
         PadWearAgain(atStart, require);
         await press(JoyButton.LeftStick); await press(JoyButton.B);

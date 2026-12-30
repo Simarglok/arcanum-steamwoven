@@ -39,6 +39,7 @@ public partial class ViewerToolsApp
                 var look = $"{mode}, {(hd ? "HD" : "Original look")}";
                 require(session.SelectRules(mode) != GameSessionDisposition.Rejected, look + " chosen");
                 _gameSettings = _gameSettings with { HdInterface = hd }; SyncInterfaceHd(); await frames(3);
+                await PadSchematicWordsAsync(look, require, press);
                 foreach (var (item, leave) in new[] { (book, JoyButton.A), (note, JoyButton.B) })
                 {
                     await PadGoToAsync(PadTab.Inventory, require, press);
@@ -59,7 +60,6 @@ public partial class ViewerToolsApp
                     await press(JoyButton.Back);
                     require(PadWorldShown(), $"{look}: View leaves the bag: {StackText()}");
                 }
-                await PadSchematicWordsAsync(look, require, press);
                 await PadSlotReadingAsync(look, note, require, frames, press, drawn);
                 await PadScriptReadingAsync(look, require, frames, press, drawn);
             }
