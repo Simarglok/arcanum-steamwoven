@@ -199,6 +199,7 @@ the coordinator, 2026-12-30). The walk of the mouse and its held button are as t
   under a slanted stick), or stands (a wall he pushes at squarely, a corner). No step loses ground, so he enters no cell
   twice; after a step straight aside he keeps to that side until he won ground, and waits if somebody shuts it. A step aside crosses no window and no closed door and enters no known trap and no fire.
 - **A door.** He goes round no closed door: with one on the pushed edge, or on either edge of a diagonal push, he stays.
+  A look runs no unlock script (`AreaPortals.Seen`): a closed door that has one counts as shut; only the step he takes asks it.
 - **When it asks** (`HeldStickWalk`): at a push, a turn or a change of the gait, every 250 ms, at each cell where the way
   turns, and, while he stands, 100 ms after the last look when a step is free. So a walk that a refused step, a script or
   a window ended starts again by itself.

@@ -173,6 +173,10 @@ public sealed class AreaPortals
         return new LivePassages(this, session, walker);
     }
 
+    /// <summary>ARC-GPAD-6790: the hero's passages for a look that is no attempt to open (the held stick's way round an obstacle, asked many times a second): a closed portal with an unlock script counts as shut and its script, which may have effects, is not run.
+    /// The walk he then takes asks <see cref="Passages(GameSessionOwner)"/> as ever.</summary>
+    public IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage> Seen(GameSessionOwner session) => new LivePassages(this, session, AreaHeroRunsHost.Hero, runsScripts: false);
+
     /// <summary>ARC-DEV-138 (MIG13 S7): the closed portals a started step crosses and may pass, in the order the step lists them; nothing is written. The caller starts each
     /// portal's own run (<see cref="AreaDoorHost.Open"/>), whose steps open it in the session. A portal that cannot open (one frame) is not listed.</summary>
     public IReadOnlyList<AreaPortal> CrossedClosed(GameSessionOwner session, AreaStepAssessment step) =>
@@ -272,7 +276,7 @@ public sealed class AreaPortals
 
     public SessionOpenable Openable(AreaPortal portal) => new(Map, portal.Entity);
 
-    private AreaPortalPassage Passage(GameSessionOwner session, AreaPortal portal, string walker)
+    private AreaPortalPassage Passage(GameSessionOwner session, AreaPortal portal, string walker, bool runsScripts)
     {
         var state = session.QueryOpenable(Openable(portal), portal.Baseline);
         // ARC-COMBAT-008: a door an attack destroyed is gone.
@@ -282,6 +286,7 @@ public sealed class AreaPortals
         // ARC-AI-4169 (ledger DN1): a walker that cannot handle portals meets every closed one as a wall (path flag 0x2, 0x43FE00 mode 0x1).
         if (!MayHandle(session, walker)) return AreaPortalPassage.Blocked;
         // ARC-SCRIPT-2860 (UL3): the step test asks the unlock script for the walker before the lock test; 0 blocks the step, a run that did not finish (or no host) leaves the portal's T0 rule.
+        if (portal.UnlockScript && !runsScripts) return AreaPortalPassage.Blocked;
         if (portal.UnlockScript)
             switch (UnlockScripts?.Invoke(portal.Entity, walker))
             {
@@ -297,7 +302,7 @@ public sealed class AreaPortals
         };
     }
 
-    private sealed class LivePassages(AreaPortals owner, GameSessionOwner session, string walker) : IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>
+    private sealed class LivePassages(AreaPortals owner, GameSessionOwner session, string walker, bool runsScripts = true) : IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>
     {
         public AreaPortalPassage this[AreaObjectKey key] => TryGetValue(key, out var value) ? value : throw new KeyNotFoundException();
         public IEnumerable<AreaObjectKey> Keys => owner._portals.Keys;
@@ -307,7 +312,7 @@ public sealed class AreaPortals
         public bool TryGetValue(AreaObjectKey key, out AreaPortalPassage value)
         {
             if (!owner._portals.TryGetValue(key, out var portal)) { value = default; return false; }
-            value = owner.Passage(session, portal, walker); return true;
+            value = owner.Passage(session, portal, walker, runsScripts); return true;
         }
         public IEnumerator<KeyValuePair<AreaObjectKey, AreaPortalPassage>> GetEnumerator() =>
             Keys.Select(key => new KeyValuePair<AreaObjectKey, AreaPortalPassage>(key, this[key])).GetEnumerator();

@@ -218,6 +218,21 @@ public sealed class AreaUnlockScriptTests
         Assert.AreEqual(AreaPortalPassage.Unresolved, portals.Passages(session)[door.Key]);
     }
 
+    // ARC-GPAD-6790: the held stick looks for its way many times a second.
+    [TestMethod]
+    public void A_look_takes_a_closed_portal_with_a_script_for_shut_and_does_not_run_it()
+    {
+        using var session = ConversationSessionFixture.Create();
+        var portals = AreaPortals.Of(new(1), [Portal("oid:door", 10, 0), Portal("oid:busted", 20, LockRules.BustedBit), Portal("oid:plain", 30, 0, script: false)]);
+        var asked = 0;
+        portals.UnlockScripts = (_, _) => { asked++; return false; };
+        AreaPortalPassage Seen(string entity) => portals.Seen(session)[portals.All.Single(p => p.Entity == entity).Key];
+        Assert.AreEqual(AreaPortalPassage.Blocked, Seen("oid:door"));
+        Assert.AreEqual(AreaPortalPassage.Open, Seen("oid:busted"));
+        Assert.AreEqual(AreaPortalPassage.Open, Seen("oid:plain"));
+        Assert.AreEqual(0, asked);
+    }
+
     // ARC-SCRIPT-2888 (UL3, 0x4257E0): step flag 1 skips the open attempt, so a walker that cannot handle portals never runs the unlock script.
     [TestMethod]
     public void A_walker_that_cannot_handle_portals_blocks_at_a_closed_portal_without_running_its_script()

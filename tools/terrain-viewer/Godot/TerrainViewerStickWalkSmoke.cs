@@ -182,7 +182,7 @@ public partial class ViewerToolsApp
                 {
                     var toward = DiagnosticGridActor.Resolve(stick)!.Value; var source = RouteSourceFor(grid());
                     string Open(int turn) => string.Concat(new[] { turn, -turn }.Distinct().Select(t => (NeighborDirection)(((int)toward + t + 8) % 8)).Select(d => source.Assess(here, d) == RouteStepVerdict.Open ? "o" : "x"));
-                    var main = _areaSession?.QueryGoals().MainRunOf(AreaHeroRunsHost.Hero); var looked = System.Diagnostics.Stopwatch.GetTimestamp(); var round = HeldWay.Next(source, here, toward); slowest = Math.Max(slowest, System.Diagnostics.Stopwatch.GetElapsedTime(looked).TotalMilliseconds);
+                    var main = _areaSession?.QueryGoals().MainRunOf(AreaHeroRunsHost.Hero); var looked = System.Diagnostics.Stopwatch.GetTimestamp(); new HeldStickWalk(StickGround).Frame(new(toward, false, null, here, false, false), 0); slowest = Math.Max(slowest, System.Diagnostics.Stopwatch.GetElapsedTime(looked).TotalMilliseconds); var round = HeldWay.Next(source, here, toward);
                     var cause = !_worldGate.IsOpen ? "the world's gate waits for the stick to rest" : HeroLyingDown ? "he lies" : _areaSession?.QueryCombatRound() is not null ? "a round" : WorldModal ? "a window"
                         : !source.Contains(RoutePlanner.Neighbor(here, toward)) ? "the end of the loaded ground" : Open(0) == "o" ? "NO REASON: the step ahead is open" : round is not null ? "an obstacle he could go round" : "a wall, a corner or a door";
                     causes[cause] = causes.GetValueOrDefault(cause) + 1;
@@ -190,7 +190,7 @@ public partial class ViewerToolsApp
                 }
                 if (stood >= 12)
                 {
-                    // Only a rest opens the gate, so the run goes on after one.
+                    // frames: a rest of up to three frames opens a gate that waits for the stick, so the long run goes on after it.
                     for (var rest = 0; rest < 3 && !_worldGate.IsOpen; rest++) await frame(default);
                     way = (way + 3) % 8; stood = 0;
                 }

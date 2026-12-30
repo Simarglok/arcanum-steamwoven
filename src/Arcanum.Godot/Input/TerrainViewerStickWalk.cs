@@ -29,10 +29,11 @@ public partial class TerrainViewerApp
         return state.Segment is { } segment ? state.Phase == MovementPhase.Returning ? segment.From : segment.To : state.CommittedCell;
     }
 
-    private HeldStickGround StickGround()
+    private protected HeldStickGround StickGround()
     {
         var grid = (AreaGridSession)_worldActor.Session!;
-        var source = RouteSourceFor(grid);
+        // A look, not a step: no door's unlock script runs for it.
+        var source = RouteSourceFor(grid, () => _areaSession is { } session ? _areaPortals?.Seen(session) : null);
         return new(source, (from, way) => source.ShutDoorOn(from, way, step => _areaSession is { } session && _areaPortals?.CrossedClosed(session, step, open: true).Count > 0));
     }
 
@@ -68,9 +69,9 @@ public partial class TerrainViewerApp
                 _stickRequests++;
                 if (answer.Turned) GD.Print($"ARC-DEV-147 stick held walk direction={d} target={target} run={result.Run} outcome={result.Outcome}");
             }
-            else if (answer.Turned)
+            else if (answer.Turned || host?.WalkRun is not null)
             {
-                // The stick turned toward the map's edge (no tile ahead): the walk it asked for before must not go on in the old direction.
+                // No tile ahead (the map's edge): the walk asked for before, in the old direction or aside, must not go on.
                 var ended = HeroRequests.Apply(new ReleaseWalkRequest());
                 GD.Print($"ARC-DEV-147 stick held walk direction={d} has no tile ahead; the old walk ended={ended.Outcome}");
             }

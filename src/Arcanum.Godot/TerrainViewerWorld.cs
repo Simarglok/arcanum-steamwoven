@@ -837,8 +837,8 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The same live occupancy, portals, critter rule and death state for route planning and object approach selection.</summary>
-    private protected AreaRouteSource RouteSourceFor(AreaGridSession area) => new(area.Snapshot, area.Chart, area.Occupancy,
-        () => area.Portals?.Invoke(), () => !HeroInCombatMode, AreaCritterDeadNow, area.KnownTraps, area.Fires);
+    private protected AreaRouteSource RouteSourceFor(AreaGridSession area, Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, Arcanum.Data.Traversal.AreaPortalPassage>?>? portals = null) => new(area.Snapshot, area.Chart, area.Occupancy,
+        portals ?? (() => area.Portals?.Invoke()), () => !HeroInCombatMode, AreaCritterDeadNow, area.KnownTraps, area.Fires);
 
     // ARC-DEV-323: set while the steal window's close quarantines the input gate: the route stops, the hero's goal runs (a walking theft) are not interrupted.
     private bool _quarantineKeepsRuns;
