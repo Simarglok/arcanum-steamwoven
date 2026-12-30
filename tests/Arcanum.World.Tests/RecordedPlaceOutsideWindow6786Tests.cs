@@ -7,7 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-WORLD-6786: the hero comes back to the main map by an exit that opens another window than the one the fight was in, and the place where an NPC fell or stands lies in a sector the new window does not hold. A host built
+/// The hero comes back to the main map by an exit that opens another window than the one the fight was in, and the place where an NPC fell or stands lies in a sector the new window does not hold. A host built
 /// then (after a map change, a load) stands the NPC there and not on its map data's cell. Invented sectors of the rebind tests (64 × 64 open cells), no original data.
 /// </summary>
 [TestClass]
