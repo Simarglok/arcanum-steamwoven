@@ -62,7 +62,7 @@ public sealed class PadPocketPage(IPadPocketPort pocket, PadPageFrame frame, Fun
         ArgumentNullException.ThrowIfNull(line);
         if (refused is not null || pocket.Chance(line.Entity, PickPocketDirection.Steal) is not { Chance: { } chance }) return base.DetailOf(view, line, refused);
         // Only a number is short enough to stand beside the word that he wears it.
-        var brief = chance.Word == ActionChanceWord.SureWithFate ? "sure" : PadChanceWords.Of(chance);
+        var brief = chance.Word == ActionChanceWord.SureWithFate ? "sure" : PadChance.Of(chance);
         return view.BodyDoll.Any(slot => slot.Entity == line.Entity) ? "worn, " + brief : brief;
     }
 
@@ -70,8 +70,8 @@ public sealed class PadPocketPage(IPadPocketPort pocket, PadPageFrame frame, Fun
     {
         if (pocket.Chance(item, Way(mine)) is not { Chance: { } chance } told) yield break;
         var (x, width, top) = (room.X + 24, room.Width - 48, room.Bottom - 2 * LineHeight - 6);
-        yield return new(Chance, PadElementKind.Label, new(x, top, width, LineHeight), "Chance: " + PadChanceWords.Of(chance), 28) { Marked = true };
-        if (told.Noticed is { } noticed) yield return new(Noticed, PadElementKind.Label, new(x, top + LineHeight, width, LineHeight), "To be noticed: " + PadChanceWords.Of(noticed), Text);
+        yield return new(Chance, PadElementKind.Label, new(x, top, width, LineHeight), "Chance: " + PadChance.Of(chance), 28) { Marked = true };
+        if (told.Noticed is { } noticed) yield return new(Noticed, PadElementKind.Label, new(x, top + LineHeight, width, LineHeight), "To be noticed: " + PadChance.Of(noticed), Text);
     }
 
     protected override (string Words, bool Good) Answers(string item, bool mine, AreaExchangeForecast? forecast)

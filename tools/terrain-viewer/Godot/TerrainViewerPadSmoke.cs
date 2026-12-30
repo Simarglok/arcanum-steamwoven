@@ -173,12 +173,14 @@ public partial class ViewerToolsApp
         return seen;
     }
 
+    private string[] PadPrompts => [.. _pad.Layers.Prompts(_pad.Controllers.PadFamily, _pad.Controllers.Settings.Preferences.Holds).Select(prompt => prompt.Line)];
+
     // The skill's choice stands for the four: each leaves through CancelTargetModes.
     private async Task PadTargetChoiceAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> shift)
     {
         require(OpenTargetMode(InterfaceMode.SkillTarget), "a choice of a target opened");
         await frames(2);
-        require(PromptStripForSelfTest == "B Back", $"the choice names the way back: '{PromptStripForSelfTest}'");
+        require(PromptStripForSelfTest.Length == 0 && PadPrompts.Contains("B Back"), $"the choice names the way back on the canvas: '{string.Join(" | ", PadPrompts)}'");
         await shift(); await press(JoyButton.B);
         require(TargetModeOpen(InterfaceMode.SkillTarget), "the press that takes the pad in hand does not drop the choice");
         OpenMainMenu(MainMenuTexts(_arguments ?? _launchArguments!), AreaMenuWindow.InPlay); await frames(2);

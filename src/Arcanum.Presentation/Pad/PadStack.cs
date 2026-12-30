@@ -186,6 +186,7 @@ public sealed class PadStack : IPadLayers
         var pressed = rows.Select(entry => entry.Row);
         if (OpenPages is not null && page.Layer.Id == PadLayer.World) pressed = pressed.Append(PagesRow);
         _actions.Update(Menu is not null && page.Layer.MenuActs ? pressed.Append(MenuRow) : pressed, frame, holds, seconds);
+        _steps.See(frame);
         var started = from entry in rows from id in new[] { entry.Taps ? entry.Row.Id : null, entry.Row.HeldId } where id is not null && _actions.Started(id) select (id, entry.Row);
         foreach (var (action, row) in started.ToArray())
         {
@@ -202,6 +203,7 @@ public sealed class PadStack : IPadLayers
         if (_actions.Started(PagesRow.Id)) { OpenPages?.Invoke(); return; }
         var own = page.Layer.Rows.Entries.Aggregate(ControllerButtons.None, (all, row) => all | row.Button);
         if (_steps.Update(frame, Directions & ~own, page.Layer.StickMovesFocus, seconds, out var again) is var step and not PadDirection.None && !page.Move(step, again)) focus.Move(step, again);
+        page.Stick(frame.LeftStick, seconds);
         Shown(page);
     }
 

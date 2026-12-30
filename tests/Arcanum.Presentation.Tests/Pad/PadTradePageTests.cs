@@ -26,7 +26,7 @@ public sealed class PadTradePageTests
         public int HeroGold { get; set; } = 100;
         public int MerchantGold { get; set; } = 60;
         public SkillTraining Training { get; set; }
-        public (bool, string, string?) Stake { get; set; } = (true, "It costs you 40 if you lose.", "45 %");
+        public (bool, string, string?) Stake { get; set; } = (true, "It costs you 40 if you lose.", "45%");
         public bool Open { get; set; } = true;
         public bool Dealt { get; set; }
         public int Opening => 1;
@@ -176,7 +176,7 @@ public sealed class PadTradePageTests
         pad.Press(X);
         CollectionAssert.AreEqual(new[] { "Buy|", "Stake coins for it|", "Wear at once|taken by The sabre" }, stack.Top.Elements().Where(element => element.List is not null).Select(element => $"{element.Text}|{element.Detail}").ToArray());
         pad.Press(DpadDown, A);
-        Assert.AreEqual((PadQuestionPage.Second, "It costs you 40 if you lose.\nThe chance to win: 45 %"), (stack.Focus, The(stack.Top, "text").Text));
+        Assert.AreEqual((PadQuestionPage.Second, "It costs you 40 if you lose.\nThe chance to win: 45%"), (stack.Focus, The(stack.Top, "text").Text));
         pad.Press(A);
         Assert.AreEqual(("ask axe", true), (Orders(game), stack.Top == page), "two quick presses stake nothing");
         pad.Press(X, DpadDown, A, DpadLeft, A);

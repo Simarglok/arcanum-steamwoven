@@ -107,6 +107,8 @@ public sealed class PadPreferencesTests
             Assert.AreEqual(pick ? PadPauseSurface.TargetPick : PadPauseSurface.None, AreaPadPause.Surfaces(mode, false, false), mode.ToString());
             Assert.IsTrue(AreaPadPause.Surfaces(mode, true, false).HasFlag(PadPauseSurface.Window));
             Assert.AreEqual(PadPauseSurface.None, AreaPadPause.Surfaces(mode, true, true));
+            Assert.AreEqual(PadPauseSurface.TargetPick, AreaPadPause.Surfaces(mode, false, false, thingInHand: true), "a thing to throw waits for its place");
+            Assert.AreEqual(PadPauseSurface.None, AreaPadPause.Surfaces(mode, false, true, thingInHand: true));
         }
     }
 

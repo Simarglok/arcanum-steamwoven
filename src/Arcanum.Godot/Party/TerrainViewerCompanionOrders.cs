@@ -406,8 +406,7 @@ public partial class TerrainViewerApp
             IssueAreaOrder("portrait", new(CompanionOrderType.Attack, CompanionOrderAddressing.Portrait, [], entity, attackLabel) { Target = OrderTarget(AreaObjectAtScreen(screen)) });
             return true;
         }
-        var chart = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
-        if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is not { } cell) { _companionNotice = "walk: no tile there"; RefreshReadyStatus(); return true; }
+        if (PressedCell(screen) is not { } cell) { _companionNotice = "walk: no tile there"; RefreshReadyStatus(); return true; }
         if (PortraitOrderLabel(FollowerMenuItem.Walk) is not { } walkLabel)
         {
             _companionNotice = $"walk: order not sent (no message for the row in {AreaFollowerMenuTexts.MesPath})"; RefreshReadyStatus(); return true;

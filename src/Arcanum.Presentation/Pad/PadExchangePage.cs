@@ -334,18 +334,18 @@ public class PadExchangePage(IPadExchangePort exchange, PadPageFrame frame, bool
 
     private void Ask(string title, string? focus)
     {
-        layers().Open(new PadChoicePage(Menu, title, () => Entries(focus), layers()));
+        layers().Open(new PadShortListPage(Menu, title, () => Entries(focus), layers()));
         if (Entries(focus) is [var first, ..]) layers().SetFocus(Menu, first.Row.Id);
     }
 
     /// <summary>What can be done with their thing besides, for its menu.</summary>
-    protected virtual IEnumerable<PadChoice> Besides(string item) => [];
+    protected virtual IEnumerable<PadShortListEntry> Besides(string item) => [];
 
     // The menu of a thing: what A does, wearing their thing at once, and the order of the hero's bag.
-    private IReadOnlyList<PadChoice> Entries(string? id)
+    private IReadOnlyList<PadShortListEntry> Entries(string? id)
     {
         if (exchange.View is not { Contents: false } view || ThingAt(view, id) is not { } item) return [];
-        var (entries, mine) = (new List<PadChoice>(), IsMine(id));
+        var (entries, mine) = (new List<PadShortListEntry>(), IsMine(id));
         var why = WhyNot(item, mine) ?? string.Empty;
         void Add(string name, string detail, bool grey, Action act) => entries.Add(new(new("do " + name, name) { Detail = detail, Grey = grey }, act));
         Add(MoveWord(mine), why, why.Length > 0, () => Move(view, item, mine));

@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Input;
 using Arcanum.Input.Godot;
 using Arcanum.Presentation;
@@ -60,16 +61,21 @@ internal sealed class ViewerPad
     internal readonly ViewerPadWorld _world;
     private readonly PadWorldPage _worldPage;
     private readonly PadTypingPage _typing;
+    internal readonly ViewerPadChoice _choice;
+    private readonly PadChoicePage _choicePage;
+    private readonly PadNamesPage _names;
 
-    public ViewerPad(ViewerScene scene, IViewerPadPort client, ViewerPadWorld world, ViewerPadHud hud, ViewerPadPages pages)
+    public ViewerPad(ViewerScene scene, IViewerPadPort client, ViewerPadWorld world, ViewerPadChoiceAsks choice, ViewerPadHud hud, ViewerPadPages pages)
     {
         (_scene, _client, _world, Hud, _pages) = (scene, client, world, hud, pages);
+        _choicePage = new(_choice = new(choice, world));
         _menu = new(client);
         _typing = new([.. _menu.Fields, new PadNoteText(client)]);
         _pages.PartOf(this);
         _world.PartOf(this);
         _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait);
-        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
+        _names = new(_world, _worldPage, () => Layers!.Held(PadNamesPage.Id), id => Layers!.SetFocus(id), () => Layers!.Close(PadNamesPage.Id));
+        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, _choicePage, new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
         {
             Menu = client.PressMenu, OpenPages = _pages.Frame.Open, Notice = () => _pages.Frame.Notice,
         };
@@ -152,15 +158,17 @@ internal sealed class ViewerPad
     private bool TalkWaits => Screen == PadPages.Of(InterfaceMode.Dialog) && _client.Talk is { IsOpen: true, Conversation.Phase: DialogConversationPhase.AwaitingSelection };
 
     // A stick pushed while a layer lay over the world does nothing there until it was let go.
-    private bool _stickWaits;
+    private bool _stickWaits, _viewWaits;
 
     /// <summary>What the world gets of the pad's sticks: nothing while a layer of the pad lies over it, such as a question, whose focus they move, or while a page is open, also the pane of spells, which leaves the world free.</summary>
     public IntentFrame Sticks(IntentFrame intent)
     {
         if (intent.SourceDeviceId < 0) return intent;
-        if (Plays && Layers.Top != _worldPage && (!Layers.LeavesInputToOriginal || PadPageFrame.TabOf(Layers.Top.Layer.Id) is not null)) _stickWaits = true;
-        else if (!Plays || intent.SourceDeviceId == _pad && !intent.ActorActive && !intent.CameraActive) _stickWaits = false;
-        return _stickWaits ? intent with { Movement = default, StickTilt = 0, CameraPan = default, ActorActive = false, CameraActive = false } : intent;
+        if (Plays && Layers.Top != _worldPage && (!Layers.LeavesInputToOriginal || PadPageFrame.TabOf(Layers.Top.Layer.Id) is not null)) (_stickWaits, _viewWaits) = (true, Layers.Top != _names && Layers.Top != _choicePage);
+        else if (!Plays || intent.SourceDeviceId == _pad && !intent.ActorActive && !(_viewWaits && intent.CameraActive)) (_stickWaits, _viewWaits) = (false, false);
+        // Under the names the right stick still moves the view, and they go with it; so it does over the choice of a target, who may stand out of the view. It goes on when they close.
+        return !_stickWaits ? intent : !_viewWaits ? intent with { Movement = default, StickTilt = 0, ActorActive = false }
+            : intent with { Movement = default, StickTilt = 0, CameraPan = default, ActorActive = false, CameraActive = false };
     }
 
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>
@@ -289,15 +297,20 @@ internal sealed class ViewerPad
     {
         var world = Plays && Layers.Layers[0] == _worldPage;
         _world.Update(world, Layers.Top == _worldPage, (_now.Buttons & ControllerButtons.A) != 0, ControllerNow, seconds);
-        if (Layers.Top == _worldPage.Question && !_worldPage.Question.Asked) _world.Ask(false);
-        if (world) ShowCanvas();
+        if (Layers.Top == _worldPage.Question && !_worldPage.Question.Asked) _world.Ask(null);
+        if (TargetMenuOpen && _world.Target is null) OpenTargetMenu(false);
+        // With the mouse or a key in hand the player goes on without them.
+        if (!Plays) Layers.Close(PadNamesPage.Id);
+        var choice = Plays && Layers.Layers[0] == _choicePage;
+        _choice.Update(choice, ControllerNow);
+        if (world || choice) ShowCanvas();
     }
 
     /// <summary>The scene on screen goes away, for another window of the same map or for another map.</summary>
     internal void LeaveMap(bool windowMove)
     {
-        if (windowMove) { _world.WindowMoved(); return; }
-        _world.Ask(false); _world.Clear();
+        if (windowMove) { _world.WindowMoved(); _choice.WindowMoved(); return; }
+        _world.Ask(null); OpenTargetMenu(false); Layers.Close(PadNamesPage.Id); _world.Clear(); _choice.Close();
     }
 
     /// <summary>The question before an attack is open.</summary>
@@ -309,6 +322,25 @@ internal sealed class ViewerPad
         if (!open) { Layers.Close(_worldPage.Question.Layer.Id); return; }
         Layers.Open(_worldPage.Question);
         Layers.SetFocus(PadQuestionPage.Second);
+    }
+
+    /// <summary>The menu of the target is open, also under the question before an attack.</summary>
+    internal bool TargetMenuOpen => Layers.Layers.Contains(_worldPage.Menu);
+
+    /// <summary>The menu of the target comes or goes.</summary>
+    internal void OpenTargetMenu(bool open)
+    {
+        if (open) Layers.Open(_worldPage.Menu); else Layers.Close(_worldPage.Menu.Layer.Id);
+    }
+
+    /// <summary>The names of what is near while they lie over the world; null otherwise.</summary>
+    internal PadNamesPage? Names => Layers.Layers.Contains(_names) ? _names : null;
+
+    /// <summary>The names come, with the focus on the target.</summary>
+    internal void OpenNames(AreaObjectKey? target)
+    {
+        Layers.Open(_names);
+        _names.Begin(target);
     }
 
     /// <summary>What the pad's layers are drawn on; null until the first one is.</summary>

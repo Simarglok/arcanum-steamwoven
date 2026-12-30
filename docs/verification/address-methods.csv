@@ -698,6 +698,7 @@ Arcanum.TerrainViewer,CrouchArt,,exempt,host
 Arcanum.TerrainViewer,DescribeHotkey,,pending,
 Arcanum.TerrainViewer,DescribeItem,,pending,
 Arcanum.TerrainViewer,DescribeObject,,exempt,host
+Arcanum.TerrainViewer,DisarmByFollower,,exempt,host
 Arcanum.TerrainViewer,DoorUseScriptStops,,exempt,reference
 Arcanum.TerrainViewer,DrawBar,,exempt,reference
 Arcanum.TerrainViewer,DropQueuedFloaters,,exempt,host
@@ -761,6 +762,7 @@ Arcanum.TerrainViewer,LeaveBloodPoolsForNewDeaths,,pending,
 Arcanum.TerrainViewer,LeaveInterfaceForHeroTeleport,,exempt,reference
 Arcanum.TerrainViewer,LiesFlat,,exempt,reference
 Arcanum.TerrainViewer,LockMovieSound,,exempt,host
+Arcanum.TerrainViewer,LockUser,,exempt,host
 Arcanum.TerrainViewer,LoneRelease,AreaCharacterSheetArtView,exempt,reference
 Arcanum.TerrainViewer,LoneRelease,AreaSchematicWindowView,exempt,reference
 Arcanum.TerrainViewer,MaintainSlotEntered,,pending,

@@ -414,11 +414,11 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **No rule of its own.** `ViewerPadWorld` (`src/Arcanum.Godot/Pad`) reads `PadNear`, lets `PadTarget` choose, asks `AreaObjectPress.WouldDo` for the word (`PadTargetWords`) and presses with `PressByKey`. When the answer changed since the word was drawn, the
   press does nothing and the new word shows. Under a finger on A and under the question the target does not change.
 - **A at the dead in combat mode** goes with Alt, so it searches; nothing else gets Alt. What the click refuses is said in grey ("a companion, no attack", "not your turn", and "not now" during a cast or with a thing on the cursor), and A does nothing.
-- **An attack on somebody who is no foe** (he neither fights the hero nor is hostile to him) is asked first, with the focus on the harmless answer; once in a fight for each person. A bed with somebody asleep counts as him. While a question or another layer lies over the world, the sticks move its focus and neither the hero nor the view, until they were let go. This question is the pad's; the mouse asks nothing.
+- **An attack on somebody who is no foe** (he neither fights the hero nor is hostile to him) is asked first, with the focus on the harmless answer; once in a fight for each person. A bed with somebody asleep counts as him. While a question or another layer lies over the world, the sticks move its focus and neither the hero nor the view, until they were let go; only under [the names](#the-names-of-everything-near-arc-gpad-6600) and over [the choice of a target](#the-choice-of-a-target-arc-gpad-6610) the right one still moves the view. This question is the pad's; the mouse asks nothing.
 - **A covered target** stays for 0.5 s after another body hides it (`PadTargetWeights.CoveredSeconds`), unless the hero, steered by the stick, faces another that is clearly better, as beside a target in view; one that is gone, dead, hidden or out of reach is lost at once.
 - **The plate** (`PadPlate`) covers neither the target, the hero, a text over a head nor the pad's HUD (its usual places, `PadWorldPage.HudPlaces`, and what it shows now) nor what a refused page tells, and keeps its side while that fits: over the target, over what stands there, under it, right, left.
 - **Cost** in a debug build in the town: 0.04 to 0.1 ms a frame. The word is asked again every 0.1 s and at once when the target, his death, the combat mode or the turn changes, because at a body the question takes 0.4 to 0.6 ms.
-- **NOT READY:** the bags, the slots, the menu of the target and the rest of the world's buttons have no row yet.
+- **NOT READY:** the bags, the slots and the rest of the world's buttons have no row yet.
 - **Check:** `./arcanum smoke pr --stages pad-target`; `--env ARC_PAD_TARGET_CAPTURE=PREFIX` saves pictures, `ARC_PAD_TARGET_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_TARGET_HD=1` draws its interface in HD.
 
 #### Typing (ARC-GPAD-6623)
@@ -441,6 +441,50 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **Orders typed to companions** stay with the keyboard.
 - **NOT READY:** the original's list of saves has no Cyrillic letters, so it leaves them out of a name ([#6678](https://github.com/Simarglok/arcanum-steamwoven/issues/6678)); the pad cannot open the note of a map itself ([#6621](https://github.com/Simarglok/arcanum-steamwoven/issues/6621)); the rest of the new character's window is [#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624).
 - **Check:** `PadTypingPageTests`, `./arcanum smoke pr --stages pad`.
+
+#### The choice of a target (ARC-GPAD-6610)
+
+- **One layer for all** (`PadChoicePage`): a spell, a thing used on something, lockpicks, the skills Pick Pocket and Disarm Traps, a throw, a follower's orders Attack and Walk. The game's own mode opens it and closes it, whichever way that mode was entered, so nothing has to open the page. The world, its HUD and the camera of the right stick stay.
+- **Buttons:** the D-pad goes to the previous and the next thing; the left stick moves a mark over the ground cell by cell, on while it is held (where the act takes no ground it goes through the things). A acts, B leaves, as the right button does. LB spares the party or strikes it too, only at a spell that harms.
+  Where nothing but ground fits, the D-pad moves the mark as well.
+- **What may be meant** is what the mouse's press there would take: `ViewerPadChoiceAsks.Fits` asks the spell's and the item's own pick (`PickTarget` with the mask, `PickAt`), the throw's, the lock's, the trap's, the pocket's and the order's own test. "Myself" is an entry where the spell or thing takes the hero.
+- **Which is first** (`PadChoice.Order`): a foe for what harms, a throw and an attack; a friend for what helps, himself after the others; else the nearest. Whoever goes away or dies gives his place to another of the wanted side, never to somebody else, and A presses only the one that was meant, in the choice that was drawn: once an act has closed it, a second press in the same frame does nothing.
+- **The mark** starts at the nearest foe that is in view and allowed, else at the hero or beside him. When the right stick moves the view away it stays at the edge of the view. The ground the act reaches is drawn from the record of the spell (`SpellTargetRules.Form`): a radius, the line of a wall, or one cell; a thrown thing that casts where it lands shows that spell's.
+- **The plate** has the name, the word of A, the [chance](../world/rule-modes.md) and what would refuse the act: "Too far", "No clear line", "Not enough strength for it". A spell asks `SessionSpellCaster.ForecastCast`, the checks of the cast itself without its costs; a throw its own range. They are told and never keep A back. The Original rules tell none of it (`ActionChancesHidden`).
+- **The press** goes the mouse's own way: `WorldRouteClick` with an aim (`ViewerPressAim`) where the pointer's pick would be asked, so every guard, message and cancel is the mouse's. After a spell the choice stays open, as the game's cursor does; an item, a skill, a throw and an order close it.
+- **Shift and Alt** are parameters of `ActivateSpell`; the keys still set them for the mouse. All 564 activations of the spells with each of their four states are compared in the stage.
+- **The pause** of the scheme does not hold the world while the last cast plays or its missile flies; a thing in hand for a throw counts as a choice (`AreaPadPause`).
+- **Code:** a new kind of choice gets its value in `PadChoiceFor` and its line in each method of `ViewerPadChoiceAsks`; the page and the drawing need nothing.
+- **Cost** in a debug build in the town: 0.06 ms a frame, 4.9 ms for a new list of 13 things, every 0.25 s.
+- **NOT READY:** over an open inventory or loot window the choice is still the original's ([#6612](https://github.com/Simarglok/arcanum-steamwoven/issues/6612)). A thing without a name is not offered; the mark reaches its cell. A pocket has no chance before its window opens, and an item tells neither reach nor sight, because the hero walks to its target.
+- **Check:** `./arcanum smoke pr --stages pad-choice`; `--env ARC_PAD_CHOICE_CAPTURE=PREFIX` saves pictures, `ARC_PAD_CHOICE_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_CHOICE_HD=1` draws its interface in HD. Without Godot: `PadChoicePageTests`, `PadChoiceTests`.
+
+#### The menu of a target (ARC-GPAD-6602)
+
+- **Buttons:** A held for 0.45 s opens it, with the share so far in the prompt "More", and then does not do what A alone does; X opens it only at the [names](#the-names-of-everything-near-arc-gpad-6600) (D-pad up, then X), so nothing has to be held; in the world X is the first of the slots ([#6611](https://github.com/Simarglok/arcanum-steamwoven/issues/6611)) and does nothing until they are there. With Pad Holds on Toggle nothing is held, so the names are the only way. Up and down choose, A orders, B goes back. The world's sticks rest while it is open. It closes when its target goes.
+- **Entries** (`PadTargetMenu`), each only where it has a place: what A does, look closely, pick the pocket, pick the lock (the hero holds lockpicks), disarm the trap (the party knows it), attack, draw it nearer, without walking up. What cannot be done now is grey with the reason. Look closely shows the lines of the hover window in the
+  same place and nothing more.
+- **No rule of its own.** `ViewerPadTargetMenu` (`src/Arcanum.Godot/Pad`) asks the game for every entry and orders through the functions behind the mouse's press: `PickPocketOn`, `PickLockOn` and `DisarmOn` take the key of the thing, and `AreaObjectPress` attacks (`AttackByKey`) or presses with Shift (`FromHere` tells whether that reaches). An
+  order whose entry has gone or turned grey since does nothing.
+- **Who acts:** with Follower Skills on, the entry names the better follower and tells his chance; "Pick it myself" and "Disarm it myself" keep the job for the hero, as Ctrl does with the mouse. The [chance](../ui/console-interface/game-plan.md#chances) is `GameSessionOwner.Chances`, so the Original rules show none (`PadChance`). The pocket never tells one: it
+  differs with each thing. The game refuses the pocket of somebody the hero does not see (0x572370: he turns to them, then sight 0x4AF260: a free line and the reach of his Perception), the mouse too; the entry says which it is, for the picture may show them.
+- **Its place** is that of the plate. A menu that has room on no side slides along the target, and covers a part of the HUD before the hero and never the target (`PadPlate`).
+- **The lock** stands at every door, window and container and does not tell whether it is locked.
+- **An attack** readies the weapon first. On somebody who is no foe, or on a companion, it asks first, with the question of the target in the world; "Let be" leads back into the menu.
+- **In a round** the entries stay and show their points, as the game counts them for the pointer, the way included; "without walking up" counts the act alone. A follower's pick is grey then, because the game refuses his start in the hero's turn. In another's turn all but the look is grey.
+- **NOT READY:** the orders to companions ([#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617)).
+- **Check:** `./arcanum smoke pr --stages pad-target-menu` (the variables of `pad-target` work here too), `PadTargetMenuTests`, `AreaObjectPressTests`.
+
+#### The names of everything near (ARC-GPAD-6600)
+
+- **What shows:** D-pad up lays the names of what is near over the world, those of the list of `PadNear`, nearest first. Up to six stand over their things; a name that would cover another, the HUD or a spoken text goes up, at most as far as the plate of a target does
+  (`PadNamePlaces`). More than six, or names that moving up does not part, are a list at the right with the steps to each thing. It becomes one also while it is open, and then stays one until it is closed, so it does not jump back and forth. A line below the names tells which one has the focus.
+- **The thing in focus is the marked target** in place of the faced one: the ring of the target is at it, beside the list also its plate. So a name costs nothing of the game's: only the thing in focus is examined, as when the pointer enters it. One whose script keeps it silent then reads "Something".
+- **Buttons:** the D-pad and the left stick move the focus; LB and RB go to the next name, in the list to the next filter (all, people, things, doors and chests; the rest, such as scenery, is under "all" alone). A does what A does in the world with that thing, the question before an attack included, and
+  closes the names; B closes them and leaves the target as it was, and so they go when the mouse or a key is used. X opens the [menu](#the-menu-of-a-target-arc-gpad-6602) of the one in focus, who is the target then; B leads from it into the world.
+- **The world goes on.** The names follow the things and the view, which the right stick still moves; the hero does not walk by the stick meanwhile. What is gone, hidden or out of reach loses its name at once, the thing in focus after the 0.5 s of a covered target, and the next one gets the focus.
+- **Code:** `PadNamesPage` (`src/Arcanum.Presentation/Pad`) over `PadList` and the strip of `PadPageFrame`; `ViewerPadWorld` answers it.
+- **Check:** the stage `pad-target` with the pictures `names` and `names-list`.
 
 #### The sticks in the world (ARC-GPAD-6596)
 
@@ -485,7 +529,7 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **Drop** in the menu is the window's sign of dropping: the game asks how many of gold and ammunition, and what came of it, or why a thing cannot be dropped, stands beside the prompts. The menu opens at its first entry each time, never at the last one used.
 - **In order:** the button under the body, beside the lowest cells, asks what the release of the window's own button asks, with its sound (`ArrangeHeroGrid`, its two layouts in turn), at one press of A; what the mouse still held goes back first; the left stick pushed in does so after 1.5 seconds (`PadBagPage.SortAfter`), while its prompt and the button fill. Let go early, both empty and nothing happens. With Pad Holds on Toggle one press
   starts the filling and a second one stops it (`PromptEntry.HeldToggles`). The focus stays on its thing. A stick that is pushed in moves no focus, nor afterwards until it is back in the middle (`PadSteps`). The game keeps no old order and splits no pile, so neither is here.
-- **NOT READY:** throwing and the choice of a target in the world ([#6610](https://github.com/Simarglok/arcanum-steamwoven/issues/6610)); a thing on a button ([#6613](https://github.com/Simarglok/arcanum-steamwoven/issues/6613)).
+- **NOT READY:** throwing a thing from the bag ([#6684](https://github.com/Simarglok/arcanum-steamwoven/issues/6684)); a thing on a button ([#6613](https://github.com/Simarglok/arcanum-steamwoven/issues/6613)).
 - **Check:** the stage `pad` in both rule modes, with HD on and off; `PadBagPageTests`, `PadWalkTests`, `PadBagPlacesTests` (pad and mouse save the same places).
 
 #### The exchange screen (ARC-GPAD-6606)
@@ -509,7 +553,8 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **A** asks before each attempt, with both chances, the part of a pile one attempt moves (100 coins, 20 units) and the points in a round. The focus is on the answer that tries nothing.
 - **The attempt** is the right button on the thing (`PadExchangeOrder.Take`, `Plant`), so what has no weight or room is refused before the hero moves. Then he walks up and tries: until that is over the page takes no other order. Its layer does not stop the world (`StopsWorld` is false); the pause of an open window does, and that one waits for the attempt.
 - **What came of it** (`PadPocketWords`) is read from the session's answer. After an unnoticed failure the page stays and the same thing can be tried again; a noticed one closes the window, and the notice stands in the world. B leaves at any time; an attempt under way is then still made, as with the mouse, and told.
-- **NOT READY:** the way there by the menu of a person comes with [#6602](https://github.com/Simarglok/arcanum-steamwoven/issues/6602); without it the skill is armed and a person pressed. The hero's worn things are not on this screen.
+- **The way there** is the entry "Pick the pocket" in the menu of a person ([the menu of a target](#the-menu-of-a-target-arc-gpad-6602)), or the armed skill and the choice of a person.
+- **NOT READY:** the hero's worn things are not on this screen.
 - **Check:** the stage `pad` steals and plants by the pad and steals by the right button, in both rule modes, with HD on and off, and compares what both sides hold; then it tries until an attempt is noticed. `PadPocketPageTests`.
 
 #### Trade, stakes, services and the opening shop (ARC-GPAD-6608)

@@ -89,13 +89,13 @@ public sealed class PadPocketPageTests
     public void Each_attempt_is_asked_about_with_both_chances_and_the_harmless_answer_first()
     {
         var (game, page, stack, pad) = Open();
-        Assert.AreEqual(("Chance: 45 %", "To be noticed: 12 %"), (The(page, PadPocketPage.Chance).Text, The(page, PadPocketPage.Noticed).Text));
-        CollectionAssert.AreEqual(new[] { "45 %", "45 %", "worn, 5 %", "cannot go", "too heavy" }, page.Elements().Where(element => element.Id.StartsWith("theirs ", StringComparison.Ordinal)).Select(element => element.Detail).ToArray());
+        Assert.AreEqual(("Chance: 45%", "To be noticed: 12%"), (The(page, PadPocketPage.Chance).Text, The(page, PadPocketPage.Noticed).Text));
+        CollectionAssert.AreEqual(new[] { "45%", "45%", "worn, 5%", "cannot go", "too heavy" }, page.Elements().Where(element => element.Id.StartsWith("theirs ", StringComparison.Ordinal)).Select(element => element.Detail).ToArray());
         pad.Press(A).Wait(.3);
         Assert.IsInstanceOfType<PadQuestionPage>(stack.Top);
         Assert.AreEqual(PadQuestionPage.Second, stack.Focus);
         var text = The(stack.Top, "text").Text!;
-        Assert.IsTrue(text.Contains("The chance: 45 %", StringComparison.Ordinal) && text.Contains("To be noticed: 12 %", StringComparison.Ordinal), text);
+        Assert.IsTrue(text.Contains("The chance: 45%", StringComparison.Ordinal) && text.Contains("To be noticed: 12%", StringComparison.Ordinal), text);
         pad.Press(A).Wait(.3);
         Assert.AreEqual((page, 0), (stack.Top, game.Orders.Count), "the harmless answer orders nothing");
         pad.Press(A).Wait(.3); Answer(stack, pad, yes: true);

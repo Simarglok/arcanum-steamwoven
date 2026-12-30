@@ -119,7 +119,7 @@ public sealed class PadTradePage(IPadTradePort trade, PadPageFrame frame, bool s
         else base.Move(before, item, mine);
     }
 
-    protected override IEnumerable<PadChoice> Besides(string item) => [new(new("do stake", "Stake coins for it"), () => AskStake(item))];
+    protected override IEnumerable<PadShortListEntry> Besides(string item) => [new(new("do stake", "Stake coins for it"), () => AskStake(item))];
 
     private void AskStake(string item)
     {

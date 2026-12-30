@@ -54,7 +54,7 @@ internal sealed class ViewerPadTrade(IViewerPadPagesHost client, PadPageFrame fr
     {
         if (Open is not { } open) return (false, string.Empty, null);
         var check = open.Panel.AskBet(open.Model, open.Text, item);
-        return (check.Allowed, check.Text, check.Allowed && open.Model.StakeChance() is { Chance: { } chance } ? PadChanceWords.Of(chance) : null);
+        return (check.Allowed, check.Text, check.Allowed && open.Model.StakeChance() is { Chance: { } chance } ? PadChance.Of(chance) : null);
     }
 
     public override void Order(PadExchangeOrder order, string item, Func<AreaInventoryView, AreaMoveAnswers, string> words, EquipmentSlot? slot = null)

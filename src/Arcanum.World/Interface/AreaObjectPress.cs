@@ -71,6 +71,10 @@ public interface IObjectPressPort
     AreaHeroObjectClick ThingAttack(AreaObjectKey key);
     /// <summary>The weapon in hand is one that is thrown by default.</summary>
     bool ThrowsByDefault { get; }
+    /// <summary>The goal of a press would act on this name from where the hero stands, without a step.</summary>
+    bool ActsFromHere(HeroClickGoal goal, string target);
+    /// <summary>The weapon in hand would strike the object from where the hero stands.</summary>
+    bool StrikesFromHere(AreaObjectRecord target);
     /// <summary>The names under which the click rules know the object, by branch; null when it has no such side now.</summary>
     string? TalkTarget(AreaObjectKey key);
     string? UseTarget(AreaObjectKey key);
@@ -88,6 +92,8 @@ public interface IObjectPressPort
     void EndDoorWalk();
     /// <summary>A target that already attacks the hero takes him into combat mode; true when it did.</summary>
     bool EnterCombatMode(AreaObjectKey key, ObjectPressKeys keys);
+    /// <summary>The hero readies his weapon, as by its key; that may begin a round.</summary>
+    void ReadyWeapon();
     bool AnotherHasTheTurn { get; }
     /// <summary>Says that the press waits for the hero's turn.</summary>
     void WaitForTurn();
@@ -121,12 +127,42 @@ public sealed class AreaObjectPress
     /// <summary>The whole press of a device without a pointer: the world's guards, then <see cref="Press"/>. An open choice of a target is not answered here.</summary>
     public ObjectPressOutcome PressByKey(AreaObjectKey key, ObjectPressKeys keys)
     {
-        if (_port.WorldHoldsPress() || _port.ChoiceHoldsPress()) return ObjectPressOutcome.Held;
-        if (!_port.Stands(key)) return ObjectPressOutcome.NotTaken;
-        _port.EndDoorWalk();
+        if (Refused(key) is { } refused) return refused;
         var outcome = Press(key, keys);
         if (outcome == ObjectPressOutcome.WaitsForTurn) _port.WaitForTurn();
         return outcome;
+    }
+
+    /// <summary>The attack on an object by its key: the hero readies his weapon first when he has not. <paramref name="keys"/> say what a click would have to hold (<see cref="WouldAttack"/>).</summary>
+    public ObjectPressOutcome AttackByKey(AreaObjectKey key, ObjectPressKeys keys)
+    {
+        if (Refused(key) is { } refused) return refused;
+        if (!_port.HeroInCombatMode)
+        {
+            _port.ReadyWeapon();
+            if (!_port.HeroInCombatMode) return ObjectPressOutcome.Held;
+            if (_port.AnotherHasTheTurn) { _port.WaitForTurn(); return ObjectPressOutcome.WaitsForTurn; }
+        }
+        return _port.Attack(key, keys) ? ObjectPressOutcome.Taken : ObjectPressOutcome.NotTaken;
+    }
+
+    /// <summary>A skill on an object by its key, with what goes before a press of an armed skill: the world's guards, the walk to a door and the attack that end.</summary>
+    public ObjectPressOutcome SkillByKey(AreaObjectKey key, Action skill)
+    {
+        ArgumentNullException.ThrowIfNull(skill);
+        if (Refused(key) is { } refused) return refused;
+        _port.EndAttack();
+        skill();
+        return ObjectPressOutcome.Taken;
+    }
+
+    // What holds a press by a key back; when nothing does, the walk to a door has ended.
+    private ObjectPressOutcome? Refused(AreaObjectKey key)
+    {
+        if (_port.WorldHoldsPress() || _port.ChoiceHoldsPress()) return ObjectPressOutcome.Held;
+        if (!_port.Stands(key)) return ObjectPressOutcome.NotTaken;
+        _port.EndDoorWalk();
+        return null;
     }
 
     /// <summary>The press itself: the attacker's combat mode, then attack, talk, use, door, inventory; the first that takes the press ends it.</summary>
@@ -164,6 +200,34 @@ public sealed class AreaObjectPress
             return _port.ExitClosed(key) ? new(ObjectPressBranch.Use, Refusal: ObjectPressRefusal.ExitClosed) : Decided(ObjectPressBranch.Use, used, false, keys.Shift);
         if (_port.DoorTarget(key) is { } door) return Decided(ObjectPressBranch.Door, door, keys.Alt && _port.HeroInCombatMode, keys.Shift);
         return _port.InventoryTarget(key) is { } item ? Decided(ObjectPressBranch.Inventory, item, keys.Alt, keys.Shift) : default;
+    }
+
+    /// <summary>What an attack on the object would be, the weapon ready or not; the default for what is not attacked: a body, a thing on the ground, a trap, a map without fights.</summary>
+    public ObjectPressAnswer WouldAttack(AreaObjectKey key, ObjectPressKeys keys)
+    {
+        if (!_port.Stands(key) || !_port.CombatMap) return default;
+        if (!_port.HeroActing) return new(ObjectPressBranch.Attack, Refusal: ObjectPressRefusal.HeroCannotAct);
+        return _port.Foe(key) is { } foe ? foe.Dead ? default : Fight(foe, keys, false) : Break(key, keys) ?? default;
+    }
+
+    /// <summary>An attack on the object strikes a living creature: itself, or the sleeper of a bed.</summary>
+    public bool StrikesSomebody(AreaObjectKey key) => _port.Foe(key) is { Dead: false };
+
+    /// <summary>What <see cref="WouldDo"/> answers would be done from where the hero stands, so that the press with Shift, which takes no step, does it.</summary>
+    public bool FromHere(AreaObjectKey key, ObjectPressKeys keys)
+    {
+        var answer = WouldDo(key, keys);
+        if (answer.Branch == ObjectPressBranch.Attack)
+        {
+            if (answer.Goal == HeroClickGoal.None) return false;
+            return answer.Throws || (_port.Foe(key)?.Row ?? (_port.ThingAttack(key) is var thing ? thing.Target?.Row ?? thing.Wall : null)) is { } row && _port.StrikesFromHere(row);
+        }
+        var name = answer.Branch switch
+        {
+            ObjectPressBranch.Talk => _port.TalkTarget(key), ObjectPressBranch.Use => _port.UseTarget(key), ObjectPressBranch.Door => _port.DoorTarget(key),
+            ObjectPressBranch.Inventory => _port.InventoryTarget(key), _ => null,
+        };
+        return name is not null && _port.ActsFromHere(answer.Goal, name);
     }
 
     private ObjectPressAnswer Fight(AreaCombatTarget foe, ObjectPressKeys keys, bool enters)

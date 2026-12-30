@@ -17,8 +17,8 @@ public static class PadPocketWords
         List<string> lines = ["One attempt."];
         if (kind != PickPocketItemKind.Item && PickPocketRules.Amount(kind, Math.Max(0, units)) is var most && most < units) lines[0] = string.Create(CultureInfo.InvariantCulture, $"One attempt, for {most} of {units}.");
         if (points is { } cost) lines[0] += string.Create(CultureInfo.InvariantCulture, $" It takes {cost} points, the way there more.");
-        if (chance?.Chance is { } success) lines.Add($"The chance: {PadChanceWords.Of(success)}");
-        if (chance?.Noticed is { } noticed) lines.Add($"To be noticed: {PadChanceWords.Of(noticed)}");
+        if (chance?.Chance is { } success) lines.Add($"The chance: {PadChance.Of(success)}");
+        if (chance?.Noticed is { } noticed) lines.Add($"To be noticed: {PadChance.Of(noticed)}");
         if (chance?.Noticed is not { Word: ActionChanceWord.Never }) lines.Add("If it is noticed, it may come to a fight.");
         return string.Join("\n", lines);
     }

@@ -111,10 +111,10 @@ public partial class ViewerToolsApp
         require(layers.Prompts(Arcanum.Input.GlyphFamily.Xbox).All(prompt => prompt.Text != "Take all"), $"{look}: there is no Take all");
         var chance = ((IPadPocketPort)new ViewerPadPocket(this, new ViewerPadPages(this).Frame) { Seconds = () => 0 }).Chance(item, PickPocketDirection.Steal);
         require(mode == RuleMode.Original ? chance is null && Text(PadPocketPage.Chance) is null
-            : chance is { Chance: { } told, Noticed: { } noticed } && Text(PadPocketPage.Chance) == "Chance: " + PadChanceWords.Of(told) && Text(PadPocketPage.Noticed) == "To be noticed: " + PadChanceWords.Of(noticed),
+            : chance is { Chance: { } told, Noticed: { } noticed } && Text(PadPocketPage.Chance) == "Chance: " + PadChance.Of(told) && Text(PadPocketPage.Noticed) == "To be noticed: " + PadChance.Of(noticed),
             $"{look}: the chances stand there where the rules tell them: '{Text(PadPocketPage.Chance)}' '{Text(PadPocketPage.Noticed)}'");
         PadPocketFated(require); await frames(1);
-        require(mode == RuleMode.Original || Text(PadPocketPage.Chance) == "Chance: sure, it takes the fate point", $"{look}: an armed fate point is told: '{Text(PadPocketPage.Chance)}'");
+        require(mode == RuleMode.Original || Text(PadPocketPage.Chance) == "Chance: sure, takes the fate point", $"{look}: an armed fate point is told: '{Text(PadPocketPage.Chance)}'");
         var start = Sides();
         await Try("theirs " + item);
         require(!Has(victim) && _lastPickPocket is { Result: { Moved: 1, Noticed: false } } && layers.Notice!()?.StartsWith("Nobody noticed: you took ", StringComparison.Ordinal) == true, $"{look}: taken by the pad: '{layers.Notice!()}' {_inventoryStatus}");
@@ -137,7 +137,7 @@ public partial class ViewerToolsApp
         await Try("mine " + item);
         await press(JoyButton.B);
         require(!InventoryOpen && PadWorldShown(), $"{look}: B leaves the pocket: {StackText()}");
-        GD.Print($"ARC-GPAD-6609 pad pocket {look}: chance={(chance?.Chance is { } shown ? PadChanceWords.Of(shown) : "untold")} noticed={(chance?.Noticed is { } seen ? PadChanceWords.Of(seen) : "untold")}");
+        GD.Print($"ARC-GPAD-6609 pad pocket {look}: chance={(chance?.Chance is { } shown ? PadChance.Of(shown) : "untold")} noticed={(chance?.Noticed is { } seen ? PadChance.Of(seen) : "untold")}");
     }
 
     // Attempts without fate: first with training, where only a critical failure is noticed, until one fails unnoticed and leaves the page as it is; then without it, until one is noticed.
