@@ -73,14 +73,16 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// ARC-DEV-137 (GT27, 0x427000 called by the round's participant test 0x4B7580): a round that reaches an NPC which cannot act skips its turn, and a stunned NPC whose first run is the stun
-    /// takes 3 off its countdown; at 0 or below the run is interrupted at level 6 (its end node clears the stunned bit and stands the critter), and that turn is still skipped. Out of a round the
+    /// ARC-DEV-137 (GT27, 0x427000 called by the round's participant test 0x4B7580): a round that reaches an NPC which cannot act skips its turn, and a stunned one takes 3 off the
+    /// countdown of its stun run; at 0 or below the run is interrupted at level 6 (its end node clears the stunned bit and stands the critter), and that turn is still skipped. Out of a round the
     /// animation's own plays count (<see cref="AiExecutorRules"/>' stun node). A run being stepped keeps its count (the call is refused then, as any frame replacement is).
+    /// The original's finder (0x44E830) reads the critter's first run only, so there an effect that plays on it from a lower slot hides the stun and no skipped turn ever counts. That is a technical bug, fixed in both
+    /// rule modes (ledger R6708-2): the stun is found wherever it stands among the runs.
     /// </summary>
     [OriginalFunction(0x427000, OriginalFunctionScope.Partial)]
     internal void CountStunnedTurn(string entity)
     {
-        if (_goals.FirstRunOf(entity) is not { } run || run.Bottom.Goal != GoalType.AnimateStunned) return;
+        if (_goals.RunsOf(entity).FirstOrDefault(r => r.Bottom.Goal == GoalType.AnimateStunned) is not { } run) return;
         var count = run.Bottom.Count - AiExecutorRules.StunTurnCost;
         if (count > 0)
         {

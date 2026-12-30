@@ -1,0 +1,27 @@
+# The stun countdown of a round under a kept spell (ARC-COMBAT-6708)
+
+Sources: the decompiled exports of the retail 1.0.7.4 executable, read 2026-12-30; one reader, no oracle (F1). An **overlay** is a run whose
+goal has the no-interrupt flag, as in [GT5](../../architecture/goal-table.md).
+
+| ID | Subject | Finding | Verdict |
+|---|---|---|---|
+| R6708-1 | the countdown 0x427000, called by the participant test 0x4B7580 for who cannot act | In a round, for the current participant with the stunned bit: the finder 0x44E830 is asked for goal 57, 3 leave the count of the found run's current goal, and at 0 or below the run is interrupted at level 6. | Original (confirms GT27, VC2) |
+| R6708-2 | the finder 0x44E830 over 0x44D2F0 | It takes the critter's **first** run in slot order and compares only that run's bottom goal (GT3, GS4). A kept spell's glow (goal 45) that began before the stun stands in a lower slot, and the stun's interrupt (level 4) leaves it. So the stun is not found, no skipped turn counts, and the stun node 0x426F60 does not count in a round either: the critter loses every turn until the glow or the round ends. The AI tick 0x4A8570, which clears an orphaned stunned bit, stops before that for who is not the current participant (GT35). | Bug of the original, technical: the length of a stun hangs on the order of two table slots and the fight cannot be left. Fixed in both rule modes, no switch: the stun is found wherever it stands |
+
+## The other readers of the first run
+
+| Reader in Steamwoven | Original | With an overlay in front |
+|---|---|---|
+| `AreaHeroRunsHost.AppendWalk`, a further waypoint of the town route | 0x433A00, 0x434030, 0x44E830 | The walk is not found and the waypoint starts a fresh walk: the hero goes straight to the last waypoint. In the original too. [#6709](https://github.com/Simarglok/arcanum-steamwoven/issues/6709) |
+| `GoalRunTable.FirstRunAttacks` (`AreaHeroAttackerClick`), a press on an NPC that attacks the hero | 0x44E940 | The attack is not seen and the press does not enter combat mode. In the original too. #6709 |
+| `GoalRunTable.IsIdle` (`HeroAttackBackRules`), the hero strikes back | 0x423470 | A hero who plays an idle animation counts as busy and does not strike back. In the original too. #6709 |
+| `AreaHeroRunsHost.Walk`, `AreaAiHost.StartRouteWalk`, `ScriptWalk`, `RetargetRunToTile`: a new destination for a walk | 0x433640, 0x433C80, 0x4341C0, 0x434400, 0x44E830 | The walk is not retargeted; a new one starts and ends it (level 2 or 3). The walker still goes there. In the original too; kept. |
+| `AreaAiHost.CombatModeChanged`, `HeroStartContext.FidgetMain`: a held fidget | 0x4B3F80, 0x54ED30, 0x44E830 | R6690-7: kept. |
+| `HeroAttackBackRules.ArtCountsAsIdle`, the wine fidget (ATB24) | none (Steamwoven's own) | A hero in the wine fidget does not strike back, as in Original. #6709 |
+
+The hero's knock-down, stun, get-up and dying runs (`AreaHeroRunsHost.DownRun`, `StunRun`), an NPC's dying run and the fall that
+`StartCritterStates` asks for are looked up over all runs; the AI gate's stun (`StunAnimationRunning`) and an NPC's own run leave the eye candies out
+([#6693](https://github.com/Simarglok/arcanum-steamwoven/issues/6693) has the other overlays). None of these is hidden by the glow of a spell.
+
+Tests: `CritterStateGoalTests.TheGlowOfAKeptSpellBeforeTheStunLeavesTheCountOfTheSkippedTurnsAsItIs`,
+`CombatRoundTests.ARoundFreesAStunnedHeroAndAStunnedNpcWithTheGlowOfAKeptSpell`.

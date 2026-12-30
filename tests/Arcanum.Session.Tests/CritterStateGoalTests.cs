@@ -178,9 +178,36 @@ public sealed class CritterStateGoalTests
         owner.CountStunnedTurn(Wolf);
         Assert.AreEqual(0, Runs(owner).Length, "at 0 the run was interrupted at level 6");
         Assert.AreEqual(GoalType.AnimateStunned, owner.DrainGoalEnds().Single().Run.Bottom.Goal);
-        // A critter whose first run is not the stun is left alone.
+        // A critter without a stun run is left alone.
         owner.CountStunnedTurn(Wolf);
         Assert.AreEqual(0, Runs(owner).Length);
+    }
+
+    // The glow of a kept spell stands in a lower slot than the stun: the skipped turns still find the stun (ledger R6708), and the glow plays on.
+    [TestMethod]
+    [DataRow(Wolf, RuleMode.Steamwoven)]
+    [DataRow(Wolf, RuleMode.Original)]
+    [DataRow(Hero, RuleMode.Steamwoven)]
+    [DataRow(Hero, RuleMode.Original)]
+    public void TheGlowOfAKeptSpellBeforeTheStunLeavesTheCountOfTheSkippedTurnsAsItIs(string entity, RuleMode rules)
+    {
+        int SkippedTurns(int glows)
+        {
+            using var owner = HeroSession();
+            owner.SelectRules(rules);
+            for (var i = 0; i < glows; i++) Assert.IsTrue(owner.StartGoal(new(entity, GoalStarters.NoInterrupt, new GoalFrame(GoalType.EyeCandy)), new Ports()).Started);
+            var stun = new LifeDamage { Effects = CriticalHitEffects.Stun };
+            if (entity == Hero) HitHero(owner, stun); else Hit(owner, stun, entity);
+            CollectionAssert.AreEqual(Enumerable.Repeat(GoalType.EyeCandy, glows).Append(GoalType.AnimateStunned).ToArray(), Goals(owner, entity));
+            var turns = 0;
+            while (Goals(owner, entity).Contains(GoalType.AnimateStunned) && turns < 100) { owner.CountStunnedTurn(entity); turns++; }
+            Assert.AreEqual(glows, Runs(owner, entity).Length, "only the stun ended");
+            Assert.AreEqual(GoalType.AnimateStunned, owner.DrainGoalEnds().Single().Run.Bottom.Goal, "the host runs its end node, which clears the stunned bit");
+            return turns;
+        }
+        var without = SkippedTurns(0);
+        Assert.IsTrue(without is > 0 and < 100, $"{without} skipped turns end the stun");
+        Assert.AreEqual(without, SkippedTurns(2));
     }
 
     [TestMethod]
