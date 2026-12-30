@@ -971,8 +971,9 @@ severity in its docstring; `fail` fails, `warn` is named only:
 | `repeated-refused-talk` | warn | 3 | the same `dialog start refused` reason for one script |
 | `dialog-without-node` | fail | 1 | a dialog window opened with phase Ended or Failed |
 | `swallowed-host-error` | warn | 1 | an error of a host (a script, a sink, a notice) the session caught and went on from: one hit per hook, place in the session, kind of error and method that threw |
+| `engine-fence-timeout` | fail | 1 | the engine error `timeout waiting for fence`: Godot's Metal driver went on without the GPU, so pictures and textures after it cannot be trusted (#6722) |
 
-The lines of the last rule come from `SessionHostErrors` in `src/Arcanum.Session`, the one helper of the session's catches around a
+The lines of `swallowed-host-error` come from `SessionHostErrors` in `src/Arcanum.Session`, the one helper of the session's catches around a
 host's call: the answer of the call is the same as without it, only the log line `ARC-DEV-5903 host-error hook=... in=... error=... at=...
 message=...` is added. A host may refuse by throwing, so a hit is read before it is called a defect. `SessionHostErrorTests` fails
 for a new catch in the session that can take a host's plain bug and does not use the helper. The tests print the same lines into
@@ -984,7 +985,8 @@ their output, and `./arcanum smoke data-checks` lists them ([the regular run](co
 The smoke runner applies the rules to the log of every step: each hit is printed as `watchdog: STEP: ...` after the step and
 again in the summary, and a fail hit turns a passed step into a failure (exit 4, reason `log watchdog: RULE xN`). A rule that
 hits on clean main is lowered to `warn` in `WARN_ONLY` with its issue until the defect is fixed. The playtest triage runs it
-on every owner log ([triage](owner-checks.md#triage-both-channels-together)). Tests: `python3 -B -m unittest tools.local_dev.test_log_watchdog`.
+on every owner log ([triage](owner-checks.md#triage-both-channels-together)). A step whose only fail hits are
+`engine-fence-timeout` runs once more (a loaded GPU may cause one): the summary names both runs, and a second hit fails the step. Tests: `python3 -B -m unittest tools.local_dev.test_log_watchdog`.
 
 **Whole-session counters in a report (ARC-DEV-4315).** A Ctrl+B report's `log.txt` holds only the last 120 s, and the full
 `godot.log` rotates away, so a pattern from earlier in the session was invisible to the watchdog. The viewer therefore runs the
@@ -996,7 +998,8 @@ twice. One source of truth: `tools/local_dev/log_watchdog_rules.json` holds the 
 Python rules read it and the viewer embeds it. Drift is prevented by `log_watchdog_vectors.json` (synthetic sessions with the
 expected rule, severity and count), which `test_log_watchdog.py` and the viewer's `SessionWatchdogTests` both judge, and by a
 test that the section row the viewer writes is the row the Python parser reads. A new rule needs its JSON entry, its Python check
-and its `SessionWatchdog` counter (a test fails for a rule without one) and a vector. The counters reset like the Python rules
+and its `SessionWatchdog` counter (a test fails for a rule without one) and a vector. A rule over the engine's own errors, which the
+game's counters do not see, goes into `LOG_RULES` of `log_watchdog.py` instead and not into the JSON (ARC-DEV-6725). The counters reset like the Python rules
 (a process start or a built AI host); a save load does not reset them (the limit above). The vectors compare the set of rule, severity
 and count; the game counts `dialog-without-node` as one row (the first line's detail), the Python rule lists one hit per line.
 
