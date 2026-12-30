@@ -42,6 +42,8 @@ The quantity window asks in barter and for junk piles, a worn item can be staked
 
 ## Left
 
+The HD town maps of Bates Mansion Lev 2 and Tulla Interior - Main Floor show black roofs over their rooms ([#6765](https://github.com/Simarglok/arcanum-steamwoven/issues/6765)); the other 112 are whole (ARC-UI-6762).
+
 The follower panel forgets after a restart whether it was hidden and how far it was scrolled (no issue, FP2).
 
 The Steamwoven interface's windows are the HD epics' ([#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446)).

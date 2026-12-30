@@ -665,6 +665,9 @@ Since ARC-WORLD-063 a junk pile is drawn in place of its items ([junk piles](#ju
 What lies on the ground without a row of map data (a made, created or kit item, a junk pile, a created scenery) gets a row from its prototype (`AreaGroundRows`), so the hover, the
 pad's plate and a spell's target read it as any object; its name is the prototype's ([R6672-1, R6672-2](../research/ledger/ARC-WORLD-6672.md)).
 
+An item has one name wherever it is shown ([R6682-1](../research/ledger/ARC-WORLD-6682.md)): `AreaHoverIndex.Text` names it by its row and `AreaItemNames` by the prototype it is a copy of, both with
+the session's identification mark (`QueryItemIdentified`). `AreaHoverIndex.Name` asks the mark at every call, and `AreaInventoryHost.ItemName` gives the same name to the windows and the text lines.
+
 A busted window has its busted ART since ARC-RENDER-5758 ([object damage](object-damage-runtime.md#not-ready)). The items' decay is in since ARC-WORLD-062 (the event pump redraws the ground).
 
 ## Evidence

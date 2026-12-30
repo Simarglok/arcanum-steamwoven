@@ -4,4 +4,4 @@ The tool of the schematic record pictures ([as built](../../ui/steamwoven-interf
 
 ## Left
 
-The other 113 record pictures: [#4240](https://github.com/Simarglok/arcanum-steamwoven/issues/4240) to [#4244](https://github.com/Simarglok/arcanum-steamwoven/issues/4244); record 510: [#4494](https://github.com/Simarglok/arcanum-steamwoven/issues/4494).
+Nothing of the record pictures: the other 113 ([#4240](https://github.com/Simarglok/arcanum-steamwoven/issues/4240) to [#4244](https://github.com/Simarglok/arcanum-steamwoven/issues/4244)) and record 510 ([#4494](https://github.com/Simarglok/arcanum-steamwoven/issues/4494)) are done.

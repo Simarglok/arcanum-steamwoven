@@ -58,7 +58,7 @@ public sealed class AreaCarriedCompanionPickPocketTests
         Assert.IsNotNull(host.HolderItemWearable(session, torch, kind), "a drop on the hero's doll reads its wear facts");
         Assert.AreEqual(torchRow, host.KnownRow(torch), "its own row gives its art");
         CollectionAssert.AreEqual(new[] { torch }, host.View(session, null, shown, npc).Loot.Select(line => line.Entity).ToArray(), "an item switched off in its data is not shown");
-        Assert.AreNotEqual("[unknown object]", host.Name(torch, null));
+        Assert.AreNotEqual("[unknown object]", host.Name(session, torch, null));
     }
 
     [TestMethod]
