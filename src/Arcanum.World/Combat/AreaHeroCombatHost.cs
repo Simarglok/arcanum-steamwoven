@@ -468,11 +468,11 @@ public sealed class AreaHeroCombatHost
 
     // ---- combat mode ----
 
-    /// <summary>The original Ready/Unready key (R) and the right release's toggle.</summary>
-    public void ToggleCombatMode()
+    /// <summary>The original Ready/Unready key (R) and the right release's toggle. The answer is why the game's rules refused it.</summary>
+    public SessionCombatModeRefusal ToggleCombatMode()
     {
-        if (_live.Session is not { } session) return;
-        if (session.QueryHero() is null) { _live.CombatModeNotice("combat mode needs a hero (start with --hero)"); _live.Refresh(); return; }
+        if (_live.Session is not { } session) return default;
+        if (session.QueryHero() is null) { _live.CombatModeNotice("combat mode needs a hero (start with --hero)"); _live.Refresh(); return default; }
         // ARC-COMBAT-005: an attack animation playing keeps the hero in combat mode (the exit gate's attempt-attack test).
         // ARC-COMBAT-020: with the turn-based setting on, entering starts a round and leaving ends it.
         // ARC-COMBAT-1935 (ledger VC59, VC60): and the NPCs near the hero that fight it or its followers keep it in combat mode too (the gate's NPC threat scan).
@@ -493,6 +493,7 @@ public sealed class AreaHeroCombatHost
         });
         _live.Log($"ARC-COMBAT-004 combat-mode disposition={result.Disposition} refusal={result.Refusal} failure={result.Failure} on={result.InCombatMode}");
         _live.Refresh();
+        return result.Refusal;
     }
 
     /// <summary>
@@ -503,7 +504,7 @@ public sealed class AreaHeroCombatHost
     {
         if (_live.Session is not { } session) return null;
         var released = AreaRightRelease.Apply(session, _live.Lying, HeroIdle, _live.Fidgeting,
-            action => _live.Log($"ARC-COMBAT-022 right-release action={action}"), ToggleCombatMode,
+            action => _live.Log($"ARC-COMBAT-022 right-release action={action}"), () => ToggleCombatMode(),
             () =>
             {
                 var result = session.ToggleHeroConcealment(session.Version);

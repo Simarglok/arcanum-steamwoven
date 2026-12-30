@@ -212,6 +212,8 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
     public PadTurnPlan AsSeen(PadTurnPlan plan, CellCoord to, bool beside, bool run)
     {
         ArgumentNullException.ThrowIfNull(plan);
+        // What is done from where he stands goes past nobody, and a way for it would tell that somebody is there.
+        if (beside && plan.Way.IsEmpty && plan.End is not (PadTurnEnd.NoWay or PadTurnEnd.Blocked or PadTurnEnd.Held or PadTurnEnd.CannotStrike)) return plan;
         if (Hidden() is not { Count: > 0 } hidden || Begin() is not { } turn) return plan;
         if (beside && plan.Way is [.., var last]) (to, beside) = (last, false);
         var (from, source) = (Grid.State.CommittedCell, Seen(hidden));

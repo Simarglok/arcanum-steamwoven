@@ -149,6 +149,48 @@ public sealed class PadTurnPageTests
     }
 
     [TestMethod]
+    public void The_LB_that_ends_the_last_turn_does_not_put_the_weapon_away()
+    {
+        var (world, turn, _, pad) = Opened();
+        (world.WeaponReady, world.MayTurnWeapon, turn.View) = (true, true, Foe with { Points = 0 });
+        pad.Wait(Settled).Down(LB);
+        Assert.AreEqual("end", Done(world));
+        pad.Stack.Follow(PadLayer.World);
+        pad.Wait(1).Up(LB).Wait(.1);
+        Assert.AreEqual("", Done(world), "the button is still held from the turn");
+        pad.Stack.Follow(PadPages.Turn);
+        (turn.View, world.WeaponReady) = (Foe, true);
+        pad.Wait(Settled).Press(LB).Wait(.5).Quick(LB);
+        Assert.AreEqual("end", Done(world), "through the question too");
+        pad.Stack.Follow(PadLayer.World);
+        pad.Wait(.05).Quick(LB);
+        Assert.AreEqual("", Done(world), "a second quick press was meant for the turn");
+        pad.Wait(PadWorldPage.Settles).Press(LB);
+        Assert.AreEqual("weapon", Done(world));
+    }
+
+    [TestMethod]
+    public void B_puts_the_weapon_away_only_where_nothing_is_meant_and_nobody_fights()
+    {
+        var (world, turn, _, pad) = Opened();
+        turn.View = AtHero;
+        pad.Wait(Settled).Press(B);
+        Assert.AreEqual("", Done(world), "somebody fights the hero");
+        Assert.IsFalse(pad.Prompts.Contains("Weapon away", StringComparison.Ordinal));
+        turn.View = Foe with { MayLeave = true };
+        StringAssert.Contains(pad.Prompts, "B Let be");
+        pad.Press(B);
+        Assert.AreEqual("let be", Done(world));
+        turn.View = AtHero with { MayLeave = true };
+        pad.Quick(B);
+        Assert.AreEqual("", Done(world), "a second quick press was meant for the target");
+        pad.Wait(Settled);
+        StringAssert.Contains(pad.Prompts, "B Weapon away");
+        pad.Press(B);
+        Assert.AreEqual("weapon", Done(world));
+    }
+
+    [TestMethod]
     public void The_picture_shows_the_reach_the_way_the_target_and_the_points()
     {
         var (_, turn, page, pad) = Opened();

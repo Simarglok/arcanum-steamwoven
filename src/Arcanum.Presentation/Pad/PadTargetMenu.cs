@@ -5,8 +5,8 @@ using Arcanum.World;
 
 namespace Arcanum.Presentation.Pad;
 
-/// <summary>What the player can order at a target. <see cref="Act"/> is what A does alone; "myself" keeps a job for the hero that a better follower would do (the left Ctrl of the keyboard).</summary>
-public enum PadTargetOrder { Act, Look, PickPocket, PickLock, PickLockMyself, Disarm, DisarmMyself, Attack, Pull, FromHere }
+/// <summary>What the player can order at a target. <see cref="Act"/> is what A does alone; <see cref="Orders"/> leads to the page of the companions; "myself" keeps a job for the hero that a better follower would do (the left Ctrl of the keyboard).</summary>
+public enum PadTargetOrder { Act, Look, PickPocket, PickLock, PickLockMyself, Disarm, DisarmMyself, Attack, Pull, FromHere, Orders }
 
 /// <summary>One entry of the menu of a target. A grey one says in <paramref name="Detail"/> why it cannot be done now.</summary>
 public sealed record PadTargetEntry(PadTargetOrder Order, string Text, string Detail = "", bool Grey = false);
@@ -28,6 +28,8 @@ public sealed record PadTargetFacts(ObjectPressAnswer Answer)
     public bool Tells { get; init; }
     /// <summary>What A takes from the hero in his turn of a round, the way to the target included.</summary>
     public int? Points { get; init; }
+    /// <summary>The target follows the hero and is one of those who take orders.</summary>
+    public bool TakesOrders { get; init; }
     public PadTargetSkill? Pocket { get; init; }
     public PadTargetSkill? Lock { get; init; }
     public PadTargetSkill? LockMyself { get; init; }
@@ -76,6 +78,8 @@ public static class PadTargetMenu
         else if (word.Text.Length > 0) Add(PadTargetOrder.Act, "What A does", word.Text);
         // To look needs neither the turn nor a free hand.
         entries.Add(new(PadTargetOrder.Look, "Look closely", facts.Tells ? string.Empty : "nothing to tell", !facts.Tells));
+        // The page tells itself what cannot be ordered now.
+        if (facts.TakesOrders) entries.Add(new(PadTargetOrder.Orders, "Give an order"));
         Skill(PadTargetOrder.PickPocket, "Pick the pocket", facts.Pocket);
         Skill(PadTargetOrder.PickLock, "Pick the lock", facts.Lock);
         Skill(PadTargetOrder.PickLockMyself, "Pick it myself", facts.LockMyself);
