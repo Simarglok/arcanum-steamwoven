@@ -174,21 +174,26 @@ public partial class ViewerToolsApp
             ToggleCombatMode();
             var host = 29_500_000L;
             bool Heros() => session.QueryCombatRound() is { Actor.IsHero: true } && _worldGate.IsOpen;
-            var waited = false;
-            // frames: the turns before the hero's own, each step on the stage's own clock
-            for (var i = 0; i < 120 && !Heros(); i++)
+            bool Another() => session.QueryCombatRound() is { Actor.IsHero: false };
+            void Step()
             {
-                if (session.QueryCombatRound() is { Actor.IsHero: false } && _pad.Companions.Facts(one).Orders().All(entry => entry.Why.Length > 0)) waited = true;
                 if (session.QueryRealStep(SessionRealStep.TurnBasedStep) is not null) TickAreaClock(host += 50);
                 WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .1, true, SimulationTime.At(++_areaSmokeTime));
             }
+            // frames: the turns before the hero's own, each step on the stage's own clock
+            for (var i = 0; i < 120 && !Heros(); i++) Step();
             require(Heros(), $"the hero's turn: {session.QueryCombatRound()?.Actor}");
             await frames(8);
             await order(one, nameof(FollowerMenuItem.SpreadOut));
             require(session.QueryCompanion(one).SpreadOut && Heros(), "an order works in the hero's turn: " + all());
             await order(null, nameof(FollowerMenuItem.StayClose));
             require(!session.QueryCompanion(one).SpreadOut && Heros(), "and one to everyone: " + all());
-            GD.Print($"pad orders in a round: another's turn seen={waited}");
+            HeroCombat.EndSubturn();
+            for (var i = 0; i < 40 && !Another(); i++) Step();
+            require(Another(), "the companion has a turn too: " + all());
+            await frames(1); _pad.OpenCompanions(one);
+            require(Another() && _pad.Layers.Top is PadCompanionsPage && _pad.Layers.Top.Elements().Where(element => element.List == "orders").All(element => element is { Grey: true, Detail: "not your turn" }), "in another's turn every order is grey: " + all());
+            _pad.Layers.Close(PadCompanionsPage.Id);
         }
         finally { if (HeroInCombatMode) ToggleCombatMode(); session.EndCombatRound(session.Version); (_turnBasedSetting, _aiForSmoke) = (turns, ai); await frames(2); }
     }
