@@ -109,7 +109,13 @@ internal sealed class ViewerPad
     private readonly PadGait _gait = new();
 
     /// <inheritdoc cref="PadGait.Chosen"/>
-    internal bool? StickRuns(double tilt) => _gait.Chosen(tilt, Controllers.Settings);
+    internal bool? StickRuns(double tilt) { StickPushed = tilt > 0; return _gait.Chosen(tilt, Controllers.Settings); }
+
+    /// <summary>A pad's stick moves the hero in this frame, not the keyboard.</summary>
+    internal bool StickPushed { get; private set; }
+
+    /// <summary>The stick at a door.</summary>
+    internal StickDoorPush Doors { get; } = new();
 
     /// <summary>The hero's turn of a round.</summary>
     internal ViewerPadTurn Turn { get; }

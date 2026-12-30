@@ -255,6 +255,9 @@ public partial class ViewerToolsApp
                         // ARC-RENDER-3063: the town-map render's capture (ARC_TOWNCAP names its job; the door-close stage selects the run).
                         if (TownCaptureJob(only!) is { } towncap) await RunTownCaptureAsync(towncap);
                         if (Stage("door-close") && !_townCaptured) RunAreaDoorCloseSmoke();
+                        // Only when named: the stick leads the hero through a shut door, in the town and on an interior map.
+                        if (only?.Contains("stick-door") == true) RunStickDoorSmoke("stick-door");
+                        if (only?.Contains("stick-door-inside") == true) RunStickDoorSmoke("stick-door-inside");
                         // ARC-UI-057: the hovered object's highlight and message-window description alone (the map battery runs it too).
                         if (Stage("hover")) await RunAreaHoverWindowSmokeAsync();
                         // ARC-DEV-051: the bug report alone (the map battery runs it last).
