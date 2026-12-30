@@ -69,8 +69,6 @@ internal interface IViewerPadChoicePort : IViewerPadWorldPort
     AreaAiHost? Ai { get; }
     AreaCombatHost? Combat { get; }
     string? CritterOf(AreaObjectKey key);
-    /// <summary>The name the hero's goal knows a body by that can be searched.</summary>
-    string? BodyOf(AreaObjectKey key);
     bool OrderTakes(AreaObjectKey key);
     string NameOf(string follower);
 }
@@ -195,9 +193,10 @@ internal sealed class ViewerPadChoiceAsks(ViewerScene scene, IViewerPadChoicePor
     }
 
     /// <summary>What the act takes of the hero's turn, the walk to it included, and whether that walk runs; no plan for what takes nothing of his. A throw has its own (<see cref="ViewerPadTurn.Throw"/>).</summary>
-    /// <param name="ran">The hero's last walk ran.</param>
-    public (PadTurnPlan? Plan, bool Runs) Plan(ViewerPadChoiceOpen open, PadTurn turn, bool ran, AreaObjectKey? key, (long X, long Y) cell)
+    /// <param name="objects">Knows the name a body is searched by.</param>
+    public (PadTurnPlan? Plan, bool Runs) Plan(ViewerPadChoiceOpen open, PadTurn turn, AreaObjectPress objects, AreaObjectKey? key, (long X, long Y) cell)
     {
+        var ran = turn.LastWalkRan;
         switch (open.For)
         {
             case PadChoiceFor.Spell when Pick(open, key, key is null ? cell : null) is not null: return (turn.Here(TurnBasedRules.CastSpellCost), ran);
@@ -208,7 +207,7 @@ internal sealed class ViewerPadChoiceAsks(ViewerScene scene, IViewerPadChoicePor
             // Whoever disarms it, the hero pays.
             case PadChoiceFor.Trap when key is { } trapped && client.TrapOf(trapped) is not null: return (turn.Here(TurnBasedRules.UseSkillCost), ran);
             // To look into a pocket takes nothing: told is one theft, as in the menu of a target. A body is searched.
-            case PadChoiceFor.Pocket when key is { } victim: return (PocketOf(victim) == PickPocketOpen.Loot ? client.BodyOf(victim) is { } body ? turn.Use(body, HeroClickGoal.UseContainer, ran) : null : turn.Steal(victim, ran), ran);
+            case PadChoiceFor.Pocket when key is { } victim: return (PocketOf(victim) == PickPocketOpen.Loot ? objects.NameOf(victim, ObjectPressBranch.Inventory) is { } body ? turn.Use(body, HeroClickGoal.UseContainer, ran) : null : turn.Steal(victim, ran), ran);
             default: return default;
         }
     }

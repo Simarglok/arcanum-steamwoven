@@ -253,7 +253,6 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     AreaAiHost? IViewerPadChoicePort.Ai => AreaAiHostNow();
     AreaCombatHost? IViewerPadChoicePort.Combat => _combatHost;
     string? IViewerPadChoicePort.CritterOf(AreaObjectKey key) => KnownObjects()?.CritterOf(key);
-    string? IViewerPadChoicePort.BodyOf(AreaObjectKey key) => _objectPress.NameOf(key, ObjectPressBranch.Inventory);
     bool IViewerPadChoicePort.OrderTakes(AreaObjectKey key) => OrderTarget(key) is not null;
     string IViewerPadChoicePort.NameOf(string follower) => ((IFollowerSkillsPort)this).NameOf(follower);
 
@@ -305,7 +304,6 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     void IViewerPadTurnPort.MoveView(Vector2 by) => _camera?.UpdateWorld(WorldAnchor, new(-by.X, -by.Y), actorActive: false, manualActive: true, WorldViewport);
     bool IViewerPadTurnPort.MayWalk => !WorldPressHeld(false) && !TargetChoiceOpen;
     void IViewerPadTurnPort.EndOrders(string why) { CancelPortalApproach(why, keepArmed: true); CancelAreaAttack(why); }
-    bool IViewerPadTurnPort.LastWalkRan => _worldGait == MovementGait.Run;
     void IViewerPadTurnPort.Walk(WalkRequest walk) { HeroRequests.Apply(walk); RefreshReadyStatus(); }
     bool IViewerPadWorldPort.Examine(AreaObjectKey key)
     {

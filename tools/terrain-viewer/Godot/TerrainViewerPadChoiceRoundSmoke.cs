@@ -53,6 +53,8 @@ public partial class ViewerToolsApp
             PadChoiceRequire(_pad.Layers.Top is PadChoicePage && await choose(chest.Key), $"{what}: the chest is meant: {state()}");
             await frames(12);
         }
+        // Before the rules change: under the Original ones no way so long is found. The hero stands beside the chest.
+        var (beside, nearVictim) = (map.Chart.ToChart(new(session.QueryActor().Cell.X, session.QueryActor().Cell.Y)), AreaSmokeStandable(map, SmokeChartCellOf(victim), 3));
         _turnBasedSetting = true;
         try
         {
@@ -62,19 +64,25 @@ public partial class ViewerToolsApp
                 await Fresh($"{by}");
                 PadTurnPlan? way = null;
                 var at = SmokeChartCellOf(chest);
-                foreach (var (dx, dy) in new[] { (4, 0), (0, 4), (4, 4), (0, -4), (-4, 0), (-4, -4), (4, -4), (-4, 4) })
+                // From beside the chest he reaches the cells of its room.
+                AreaSmokePlace(map, beside); look();
+                await Fresh($"{by}: beside the chest");
+                var far = (((IViewerPadTurnPort)this).PlanTurn(() => []).Reach()?.Running.Keys ?? []).Where(cell => Math.Max(Math.Abs(cell.X - at.X), Math.Abs(cell.Y - at.Y)) >= 3)
+                    .OrderBy(cell => Math.Max(Math.Abs(cell.X - at.X), Math.Abs(cell.Y - at.Y))).ThenBy(cell => (cell.X, cell.Y)).Take(16).ToArray();
+                foreach (var cell in far)
                 {
-                    CellCoord cell;
-                    try { cell = AreaSmokeStandable(map, new(at.X + dx, at.Y + dy), 1); } catch (InvalidOperationException) { continue; }
                     AreaSmokePlace(map, cell); look();
+                    await Until(() => Round() is null || Round() is { Actor.IsHero: true } && HeroCombat.HeroIdle && _worldGate.IsOpen);
+                    if (Round() is not { Actor.IsHero: true }) await Fresh($"{by}: beside the chest");
                     ArmLockpick(picks);
                     await frames(4);
-                    if (choice.ThingsForSelfTest.Any(thing => thing.Key == chest.Key)) way = turn.Told((plan, ran) => choice.AsksForSelfTest.Plan(choice.OpenForSelfTest!, plan, ran, chest.Key, (chest.WorldX!.Value, chest.WorldY!.Value)), (chest.WorldX!.Value, chest.WorldY!.Value));
+                    if (choice.ThingsForSelfTest.Any(thing => thing.Key == chest.Key)) way = turn.Told((plan, objects) => choice.AsksForSelfTest.Plan(choice.OpenForSelfTest!, plan, objects, chest.Key, (chest.WorldX!.Value, chest.WorldY!.Value)), (chest.WorldX!.Value, chest.WorldY!.Value));
+                    GD.Print($"pad-choice round {by}: from {cell.X - at.X},{cell.Y - at.Y} the chest is in the list {choice.ThingsForSelfTest.Any(thing => thing.Key == chest.Key)}, armed {_lockpickArmed is not null}, {HeroHolds()}, {way}");
                     settle();
                     if (way is { Order: PadTurnOrder.Act, WayCost: >= 2, ExertsAt: null }) break;
                     way = null;
                 }
-                PadChoiceRequire(way is not null, $"{by}: a cell some steps from the chest: {state()}");
+                PadChoiceRequire(way is not null, $"{by}: one of {far.Length} cells some steps from the chest: {state()}");
                 var (takes, stands) = (way!.WayCost + way.BlowCost, session.QueryActor().Cell);
 
                 // Enough points: what is told is what the round takes.
@@ -123,6 +131,8 @@ public partial class ViewerToolsApp
                 points = Round()!.ActionPoints;
                 var device = TechSmokeGive(await TechSmokeDataAsync(), 15100);
                 OpenInventory(); UseHeroItem(device, AreaItemUseSource.UseIcon, shift: false);
+                // The world takes a press some frames after a window closed.
+                PadChoiceRequire(await Until(() => _worldGate.IsOpen), $"{by}: the world is open again: {state()}");
                 await frames(4);
                 PadChoiceRequire(choice.OpenForSelfTest?.For == PadChoiceFor.Item, $"{by}: the device asks for its target: {state()}");
                 // frames: each round is one push of the stick, a cell further
@@ -135,7 +145,7 @@ public partial class ViewerToolsApp
 
                 // A spell, from where he stands.
                 Back();
-                AreaSmokePlace(map, AreaSmokeStandable(map, SmokeChartCellOf(victim), 3)); look();
+                AreaSmokePlace(map, nearVictim); look();
                 await Fresh($"{by} spell");
                 points = Round()!.ActionPoints;
                 ActivateSpell(spell, null, alt: false, shift: false);

@@ -133,6 +133,9 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
 
     private readonly Dictionary<(CellCoord From, NeighborDirection Direction), (bool Open, bool Window)> _steps = [];
 
+    /// <summary>The hero's last walk ran. The walk of a thing's use, of a search under the pick pocket cursor and of a theft keeps that gait.</summary>
+    public bool LastWalkRan => hero.StepGait == MovementGait.Run;
+
     /// <summary>A walk to <paramref name="cell"/>; null when it is not the hero's turn to act.</summary>
     public PadTurnPlan? Walk(CellCoord cell, bool run)
     {
