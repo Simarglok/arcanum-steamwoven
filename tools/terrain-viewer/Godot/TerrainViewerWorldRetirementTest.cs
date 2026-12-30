@@ -199,7 +199,7 @@ public partial class ViewerToolsApp
             && !_worldGate.IsOpen && _worldPreferredZoom == 3,
             "reinitialization duplicated or lost ownership or bypassed quarantine");
         var settingsButton = _hud!.GetNode<VBoxContainer>("TerrainDiagnosticPanel/DiagnosticContents")
-            .GetChildren().OfType<Button>().Single(button => button.Text == "Diagnostic palette (Ctrl+Shift+F9 / Start)");
+            .GetChildren().OfType<Button>().Single(button => button.Text == "Diagnostic palette (Ctrl+Shift+F9)");
         settingsButton.EmitSignal(BaseButton.SignalName.Pressed);
         Require(successorPanel.IsOpen, "reowned HUD settings subscription absent or duplicated");
         settingsButton.EmitSignal(BaseButton.SignalName.Pressed);

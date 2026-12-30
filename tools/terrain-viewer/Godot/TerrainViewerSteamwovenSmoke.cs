@@ -817,17 +817,19 @@ public partial class ViewerToolsApp
             await CaptureHudAsync("steamwoven-" + tag + "-" + name + "-rows", frames);
             RequireFrame("with the debug switch on");
             require(!Block().IsVisibleInTree(), $"[{tag}] the {name} window's original look has no debug block");
-            if (panel.Visible && !asks)
+            if (panel.Visible)
             {
-                // Over a window without a page of the pad the line names the way back (after the tracker's hysteresis): it lies inside the message window.
+                // Over a window without a page of the pad the line names the way back (after the tracker's hysteresis): it lies inside the message window, and is never seen while a quantity is asked there.
                 ObserveControllerInput(new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = JoyButton.LeftStick, Pressed = true });
                 _pad.Layers.Open(new Arcanum.Presentation.Pad.PadOriginalPage(Arcanum.Presentation.Pad.PadPages.PlainWindow));
-                for (long until = 0; _promptPanel is not { Visible: true } && SmokeWaiting(ref until);) await frames(1);
+                // The window's own page of the pad may have told the words of the thing under the cursor: they end by themselves, and the plain page never stands over it in a game.
+                for (long until = 0; (asks ? !_pad.Plays : _promptPanel is not { Visible: true } || _pad.Layers.Notice?.Invoke() is { Length: > 0 }) && SmokeWaiting(ref until);) await frames(1);
                 await frames(2);
-                require(_promptPanel is { Visible: true } && MessageWindow().Encloses(_promptPanel.GetGlobalRect()) && _promptPanel.Modulate.A == 1,
+                if (asks) require(_pad.Plays && _promptPanel is not { Visible: true, Modulate.A: > 0 }, $"[{tag}] the controller line is unseen under the question of {name}: \"{PromptStripForSelfTest}\"");
+                else require(_promptPanel is { Visible: true } && MessageWindow().Encloses(_promptPanel.GetGlobalRect()) && _promptPanel.Modulate.A == 1,
                     $"[{tag}] the controller line lies inside the message window {MessageWindow()}, shown: {_promptPanel?.GetGlobalRect()} (\"{PromptStripForSelfTest}\")");
                 // ARC-UI-4914: the line's text art is drawn (not a plain rectangle: the glyph textures its draw uses stay alive while other views draw at other scales).
-                if (_promptPanel is not null)
+                if (!asks && _promptPanel is not null)
                 {
                     using var shot = GetViewport().GetTexture().GetImage();
                     var box = _promptPanel.GetGlobalRect().Grow(-6); // inside the panel's own edge

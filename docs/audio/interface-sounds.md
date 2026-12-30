@@ -35,7 +35,7 @@ that is set again stays silent here.
 
 ## Volume settings
 
-The palette (Ctrl+Shift+F9 / Start) has **Effects volume**, **Voice volume** and **Music volume**,
+The palette (Ctrl+Shift+F9) has **Effects volume**, **Voice volume** and **Music volume**,
 0–10 each (the original's three bars, SN9), after the sound test. A change (SN7, SN8):
 
 - is saved at once to the volume lines of `user://arcanum.cfg` (outside game saves; an automated run saves only

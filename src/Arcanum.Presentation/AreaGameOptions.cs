@@ -114,7 +114,7 @@ public static class AreaOptionTable
         // so the two lines became one: Off, On, then Task 1 to 8 (the log and the task marker at once). It left the full Video page to a line the player needs.
         new(AreaOption.EvidenceLog, AreaOptionsPage.Sound, 3, AreaOptionKind.List, 1 + TestTaskCount, 1 + TestTaskCount, EvidenceLogValues, "evidence log", 0, null, Project: true),
         // ARC-UI-146: the HD graphics, HD interface and HD pack lines (ARC-UI-089, ARC-UI-095, ARC-DEV-350) moved to the launcher screen (ARC-UI-143).
-        // The switches of the pad schemes; a stick's slider in the middle is the normal value.
+        // The switches of the pad; a stick's slider in the middle is the normal value.
         new(AreaOption.PadPause, AreaOptionsPage.Controls, 2, AreaOptionKind.List, 1, 1, PadPauses, "pad pause", 1, null, Project: true),
         new(AreaOption.PadHolds, AreaOptionsPage.Controls, 3, AreaOptionKind.List, 1, 1, PadHoldModes, "pad holds", (int)PadHoldMode.Hold, null, Project: true),
         new(AreaOption.LeftDeadzone, AreaOptionsPage.Controls, 4, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "left stick deadzone", StickTuning.Middle, null, Project: true),

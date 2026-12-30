@@ -1,7 +1,6 @@
 ## ARC-GPAD-1375 — the world waits while a pad player looks at a window (2026-12-27)
 
-With Controls: Pad Interface, an open window or a target pick stops real time while the pad is in hand. The mouse and keyboard play as before. The schemes have no
-buttons of their own yet, so open the windows with the keyboard and then press a pad button to take the pad in hand.
+With Controls: Pad Interface, an open window or a target pick stops real time while the pad is in hand. The mouse and keyboard play as before.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
