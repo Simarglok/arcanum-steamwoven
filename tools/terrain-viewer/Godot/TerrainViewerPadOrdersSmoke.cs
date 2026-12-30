@@ -272,7 +272,9 @@ public partial class ViewerToolsApp
         {
             foreach (var (size, hd) in new[] { new Vector2I(1920, 1080), new Vector2I(1280, 800) }.SelectMany(size => new[] { (size, true), (size, false) }))
             {
-                await HdScreenAsync(_gameBarPanel!, frames, require, size, HdScreen.Full, hd);
+                await HdScreenAsync(_gameBarPanel!, frames, require, size, HdScreen.Full);
+                // With the pad the game keeps the whole window without HD too.
+                if (!hd) { _gameSettings = _gameSettings with { HdInterface = false }; SyncInterfaceHd(); await frames(4); }
                 place(body().Grid.State.CommittedCell); await frames(4);
                 async Task Save(string part)
                 {

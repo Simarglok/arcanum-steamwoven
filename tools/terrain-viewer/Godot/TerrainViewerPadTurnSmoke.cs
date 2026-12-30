@@ -125,7 +125,9 @@ public partial class ViewerToolsApp
                 sized = true;
                 if (_hud is not null) _hud.Visible = false;
                 var size = System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_SIZE")?.Split('x').Select(int.Parse).ToArray() ?? [1280, 800];
-                await HdScreenAsync(_gameBarPanel!, Go, PadTurnRequire, new(size[0], size[1]), HdScreen.Full, System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_HD") != "0");
+                await HdScreenAsync(_gameBarPanel!, Go, PadTurnRequire, new(size[0], size[1]), HdScreen.Full, true);
+                // With the pad the game keeps the whole window without HD too.
+                if (System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_HD") == "0") { _gameSettings = _gameSettings with { HdInterface = false }; SyncInterfaceHd(); await Go(4); }
             }
             session.AssignHotkey(session.Version, 0, HotkeyEntry.ForSpell(15)); session.AssignHotkey(session.Version, 1, HotkeyEntry.ForSkill(SkillBarButton.Prowling));
             foreach (var (by, fast) in new[] { (RuleMode.Steamwoven, false), (RuleMode.Original, true), (RuleMode.Original, false), (RuleMode.Steamwoven, true) })
