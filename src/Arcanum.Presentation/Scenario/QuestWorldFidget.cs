@@ -99,7 +99,7 @@ public sealed partial class QuestWorld
     {
         var at = Chart.ToChart(new(pointer.X, pointer.Y));
         // ARC-DEV-4726: with the combat round host started the release is its own, the viewer's composition with the round's toggle.
-        if (_round is { } round) return round.RightRelease(at);
+        if (_round is { } round) return round.RightRelease(at, () => round.ToggleCombatMode());
         return AreaRightRelease.Apply(Session, Actions.Lying, HeroIdle(), Actions.Runs.FidgetRun is not null, _ => { },
             () => ToggleCombatMode(), () => Session.ToggleHeroConcealment(Session.Version), () => Actions.Requests.Apply(new StopRequest(at)));
     }

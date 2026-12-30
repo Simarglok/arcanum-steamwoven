@@ -81,7 +81,8 @@ incompatible version" and the next F7 overwrites it. No host kept combat mode be
   `combat mode: ON (real time)` or `off` with the hero's fatigue. Without `--hero` it says combat mode needs a hero.
 - ARC-COMBAT-022: a right click in the world (its release, under the world press's guards, on the hero's own subturn in a
   round) leaves combat mode for a hero that stands (not walking, attacking or casting) and is active and not knocked down;
-  under attack it is refused with "cannot leave combat mode when under attack" (the original's message 24); it never enters
+  under attack it is refused, for the key R, the Combat button and the release alike, with line 24 of `mes\intgame.mes` in the message
+  window (type 6: no sound, not stored, 0x54EBF0; the pad tells the line beside its prompts instead); it never enters
   combat mode. Out of combat mode it ends the idle hero's prowling. A right press that closed the spell cursor or was a macOS
   Ctrl+click (on every platform a Ctrl+right press, ARC-WORLD-020), an armed targeting (lockpicks, pick pocket, a
   follower's walk order or its open menu) and a window or bar that took the press take the release instead. After the release (ARC-DEV-145,
