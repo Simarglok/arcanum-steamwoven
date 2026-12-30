@@ -90,10 +90,10 @@ internal sealed partial class PadCanvas : CanvasLayer
     }
 
     /// <summary>Draws the HUD, laid out by the widths of this canvas's font.</summary>
-    public void ShowHud(Func<PadMeasure, IReadOnlyList<PadElement>> layOut)
+    public void ShowHud(Func<PadMeasure, IReadOnlyList<PadElement>> layOut, GlyphFamily family)
     {
         var resized = Fit();
-        var marks = PadPicture.DrawHud(layOut(Measure), Measure);
+        var marks = PadPicture.DrawHud(layOut(Measure), Measure, family);
         if (resized || !marks.SequenceEqual(Marks)) { Marks = marks; _view.QueueRedraw(); }
     }
 
