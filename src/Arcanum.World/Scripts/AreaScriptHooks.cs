@@ -25,7 +25,7 @@ public interface IScriptHooksLive
     /// <summary>What a live side takes of a run whose caller shows nothing else of it (awards, float lines, printed lines, creations).</summary>
     AreaScriptedUse Taken(AreaUseScriptHost host, AreaScriptedUse ran);
 
-    /// <summary>The dialog flow that holds a heartbeat's pending conversation.</summary>
+    /// <summary>The dialog flow that tests and holds the talk a script asked for.</summary>
     AreaDialogFlow Flow { get; }
 
     /// <summary>Whether a conversation is open now.</summary>
@@ -36,9 +36,6 @@ public interface IScriptHooksLive
 
     /// <summary>A missed swing or instant shot's weapon scripts, run through the path of the shot ends; <paramref name="label"/> starts its trace lines.</summary>
     void WeaponMissScripts(IReadOnlyList<int> points, ScrObjectRef weapon, ScrObjectRef attacker, ScrObjectRef victim, string label);
-
-    /// <summary>A use script's run may have asked for a dialog (the live side queues it).</summary>
-    void QueueTalk(AreaScriptedUse ran);
 
     /// <summary>A trace line. <paramref name="once"/> is a key a live side that dedups its log records (null: always).</summary>
     void Trace(string? once, string line);
@@ -172,6 +169,7 @@ public sealed partial class AreaScriptHooks(IScriptHooksLive live)
         if (ran.Run is null && ran.Outcome == AreaScriptedUseOutcome.NoTeleport) return false;
         var stops = AreaUseScriptHost.UseStops(ran);
         live.DoorScriptRan(door, opener, hero, ran, stops);
+        if (ran.Dialog is { } talk) live.Flow.AskTalk(talk);
         return stops;
     }
 }
