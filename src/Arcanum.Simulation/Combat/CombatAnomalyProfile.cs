@@ -285,7 +285,7 @@ public sealed record CombatAnomalyProfile
 
     /// <summary>
     /// The damage step of a hit whose own scripts (7, 34, 26) killed, destroyed or transformed the struck object still runs that object's taking-damage script (23), since its dead and destroyed tests come after the call (ledger R6517-3,
-    /// 0x4B4390). Steamwoven asks a gone object nothing. Doubtful behaviour (owner rule 2026-12-27).
+    /// 0x4B4390), and a transform there makes one more critter (ledger R6633-1). Steamwoven asks a gone object nothing. Doubtful behaviour (owner rule 2026-12-27).
     /// </summary>
     public bool GoneTargetAsksDamageScript { get; init; }
 

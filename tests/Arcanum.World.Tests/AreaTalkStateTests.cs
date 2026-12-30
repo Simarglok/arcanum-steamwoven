@@ -1325,6 +1325,48 @@ public sealed class AreaTalkStateTests
         });
     }
 
+    // Ledger ARC-SCRIPT-6633 (0x447220 case 0x28, 0x43CCA0, 0x4B4390): the next damages of the blow ask the script of the critter that is gone. The map forgets the row of a critter the session removed, as the game's does.
+    [TestMethod]
+    [DataRow(RuleMode.Original, 3)]
+    [DataRow(RuleMode.Steamwoven, 1)]
+    public void A_gone_critter_asked_again_by_the_same_blow_makes_one_more_critter_in_original_only(RuleMode mode, int critters)
+    {
+        WithContent(content =>
+        {
+            var (ended, made, shares) = (new List<string>(), new List<string>(), new List<(string, int, int)>());
+            Talk? known = null;
+            AreaUseScriptHost? host = null;
+            var (talk, entity, _) = CreatedCritter(content, (ScrPoint.TakingDamage, 826), world => world with
+            {
+                CreatedRow = code => known is null || known.Session.QueryCreatedObject(code) is not null ? world.CreatedRow(code) : null,
+                CritterCell = _ => null, Vitals = code => known!.Session.QueryCreatedObject(code) is null ? null : new AreaScriptVitals(10, 40, 15, 20, 0), NpcFacing = code => known!.Session.QueryCreatedObject(code) is null ? null : NeighborDirection.XPlusYMinus,
+                ObjectDestroyed = obj => ended.Add(obj.Code), CritterMade = made.Add, CarryVitals = (code, hitPoints, fatigue) => { shares.Add((code, hitPoints, fatigue)); return true; },
+                ScriptDamage = (_, _, _, _) => "damaged", ScriptDamageAsk = code => { host!.RunTakingDamage(code, null, known!.Session.Rules.Scripts); return true; },
+            });
+            using var owned = talk;
+            (known, host) = (talk, talk.Use);
+            talk.Session.SelectRules(mode);
+            var rules = talk.Session.Rules.Scripts;
+            var first = host.RunTakingDamage(entity, null, rules);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, first.Outcome, first.Detail);
+            var cell = talk.Session.QueryCreatedObject(made.Single())!.Cell;
+
+            host.ApplyScriptDamage(new(ScrObjectStateChange.Damage, new(Map, entity), 5));   // the hit script's next damage
+            var blow = host.RunTakingDamage(entity, host.Pc, rules);                          // the blow's own
+
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, blow.Outcome, blow.Detail);
+            Assert.AreEqual(mode == RuleMode.Original, host.TakingDamageStops(blow, entity), "Steamwoven runs no script for it");
+            Assert.AreEqual(critters, made.Distinct().Count());
+            foreach (var one in made)
+            {
+                Assert.AreEqual((27388, cell), (talk.Session.QueryCreatedObject(one)!.Prototype, talk.Session.QueryCreatedObject(one)!.Cell), "all on the old tile");
+                Assert.AreEqual(NeighborDirection.XPlusYMinus, talk.Session.QueryNpcPlace(one)?.Facing);
+            }
+            CollectionAssert.AreEqual(made.Select(one => (one, 25, 75)).ToArray(), shares, "each with the old shares");
+            CollectionAssert.AreEqual(new[] { entity }, ended, "the destroy happens once");
+        });
+    }
+
     // ARC-SCRIPT-3941: a script destroy (68) of a created critter removes it from the session, not only a map change (installed: 1525, 1338).
     [TestMethod]
     public void A_created_critter_that_destroys_itself_is_removed_from_the_session()
