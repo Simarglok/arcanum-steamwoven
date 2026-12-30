@@ -280,7 +280,7 @@ public partial class LauncherPanel : CanvasLayer
         {
             _installerPath = path;
             // Deferred: the next native dialog opens after this one has closed.
-            Callable.From(() => OpenDialog(_targetDialog, System.IO.Path.GetDirectoryName(path), "Arcanum")).CallDeferred();
+            Callable.From(() => OpenDialog(_targetDialog, System.IO.Path.GetDirectoryName(path), "Arcanum", _askedInList)).CallDeferred();
         };
         _installerDialog.Canceled += () => DialogOpen = false; // a picked file leaves it set: the folder dialog follows
         _targetDialog.Canceled += () => DialogOpen = false;

@@ -7,14 +7,14 @@ namespace Arcanum.TerrainViewer;
 public partial class LauncherFolderPage : PanelContainer
 {
     /// <summary>The sizes at 1920x1080; the text never goes below the floor.</summary>
-    private const int Text = 24, TitleText = 30, TextFloor = 18, RowHeight = 56, PageWidth = 1400, PageRows = 10;
+    private const int Text = 24, TitleText = 30, TextFloor = 18, RowHeight = 56, PageWidth = 1400, PageRows = 10, DragSlack = 24;
     private readonly Label _title, _where, _remark;
     private readonly ScrollContainer _scroll;
     private readonly VBoxContainer _rows = new() { Name = "FolderRows", SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly Button _cancel;
     private LauncherFolderList? _list;
     private Action<string?>? _done;
-    private float _scale;
+    private float _scale, _dragged;
 
     public LauncherFolderPage() : this(new Theme(), new StyleBoxEmpty()) { }
 
@@ -45,6 +45,18 @@ public partial class LauncherFolderPage : PanelContainer
         (_list, _done) = (list, done);
         Show();
         Fill();
+    }
+
+    /// <summary>A finger that moves over the rows moves the list: a button keeps the finger from the scroll box, and the engine scrolls by touch only on some systems.</summary>
+    public override void _Input(InputEvent input)
+    {
+        if (_list is null) return;
+        if (input is InputEventScreenDrag { Index: 0 } drag && (_dragged != 0 || _scroll.GetGlobalRect().HasPoint(drag.Position)))
+        {
+            _dragged += Math.Abs(drag.Relative.Y);
+            if (_dragged > DragSlack * _scale) _scroll.ScrollVertical -= (int)Math.Round(drag.Relative.Y);
+        }
+        else if (input is InputEventScreenTouch { Pressed: true, Index: 0 } or InputEventJoypadButton { Pressed: true } or InputEventKey { Pressed: true }) _dragged = 0;
     }
 
     /// <summary>One level up; from the top the page closes.</summary>
@@ -101,8 +113,8 @@ public partial class LauncherFolderPage : PanelContainer
         {
             var (row, index) = (list.Rows[at], at);
             var entry = row.Kind is LauncherFolderRowKind.Folder or LauncherFolderRowKind.File;
-            // Deferred: the new list frees the button that was pressed.
-            var button = LauncherPanel.MakeButton("FolderRow" + at, row.Text, () => Callable.From(() => Choose(index)).CallDeferred());
+            // Deferred: the new list frees the button that was pressed. The finger that dragged the list opens nothing where it is lifted.
+            var button = LauncherPanel.MakeButton("FolderRow" + at, row.Text, () => { if (_dragged <= DragSlack * _scale) Callable.From(() => Choose(index)).CallDeferred(); });
             (button.Alignment, button.ClipText, button.TextOverrunBehavior) = (HorizontalAlignment.Left, true, TextServer.OverrunBehavior.TrimEllipsis);
             // A name of the disk says what it is by its end: a folder has the stroke.
             if (entry && row.Kind == LauncherFolderRowKind.Folder && list.Folder is not null) button.Text += "/";

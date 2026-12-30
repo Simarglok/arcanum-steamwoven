@@ -15,7 +15,7 @@ public partial class ViewerToolsApp
     /// </summary>
     private async Task LauncherFoldersForSelfTest(Action<bool, string> require)
     {
-        var root = System.IO.Path.TrimEndingDirectorySeparator(System.IO.Directory.CreateTempSubdirectory("arcanum-launcher-folders-").FullName);
+        var root = System.IO.Path.TrimEndingDirectorySeparator(ViewerAutomatedStorage.TempFolder("launcher-folders"));
         string At(params string[] parts) => System.IO.Path.Combine([root, .. parts]);
         foreach (var folder in new[] { At("Games", "Arcanum", "modules"), At("Games", "Other"), At("Downloads", "depot_500811") }) System.IO.Directory.CreateDirectory(folder);
         for (var at = 0; at < 30; at++) System.IO.Directory.CreateDirectory(At("Many", $"Folder {at:00}"));
@@ -42,7 +42,9 @@ public partial class ViewerToolsApp
         string Focus() => viewport.GuiGetFocusOwner() is Button button ? button.Text : "none";
         async Task Go(string text)
         {
+            // frames: each turn is one press, at most as many as the longest list has rows
             for (var at = 0; at < 40 && Focus() != text; at++) await Press(JoyButton.DpadUp);
+            // frames: each turn is one press, at most as many as the longest list has rows
             for (var at = 0; at < 40 && Focus() != text; at++) await Press(JoyButton.DpadDown);
             require(Focus() == text, $"the cross reaches '{text}', not only '{Focus()}'");
             await Press(JoyButton.A);
@@ -74,15 +76,15 @@ public partial class ViewerToolsApp
             require(Focus() == "Folder 20/" && seen.Encloses(row), $"RB goes ten rows on and the row is seen: {Focus()}, {row} in {seen}");
             var line = panel._padLine.GetGlobalRect();
             require(!line.Intersects(seen) && line.End.Y <= viewport.Size.Y && ((Button)viewport.GuiGetFocusOwner()).GetThemeFontSize("font_size") >= 18, $"the line lies under the list, the text is readable: {line}");
-            await Send(down => new InputEventKey { Keycode = Key.Escape, Pressed = down });
-            await Press(JoyButton.B); await Press(JoyButton.B);
-            require(!panel._folderPage.Visible, "Escape goes up too");
+            await Drag("Folder 20/");
+            await Press(JoyButton.B); await Press(JoyButton.B); await Press(JoyButton.B);
+            require(!panel._folderPage.Visible, "B closes from the places");
 
             await Ask("InstallFromInstaller");
             require(!panel._folderPage.List!.Rows.Any(entry => entry.Text is "readme.txt" or "Use this folder"), "only the installer's kind of file is shown");
             await Shots("file");
-            await Go("setup_arcanum.exe"); await Frames(2);
-            require(panel._folderPage.List is { } next && next.Folder == At("Downloads") && next.Title.Contains("unpack", StringComparison.Ordinal), "the folder to unpack into is asked next");
+            await Click("setup_arcanum.exe"); await Frames(2);
+            require(panel._folderPage.List is { } next && next.Folder == At("Downloads") && next.Title.Contains("unpack", StringComparison.Ordinal), "the folder to unpack into is asked next, in the list too when a finger or the mouse took the file");
             await Go("Use a new folder here: Arcanum");
             require(picked[^1] == $"install {At("Downloads", "setup_arcanum.exe")} {At("Downloads", "Arcanum")}" && !System.IO.Directory.Exists(At("Downloads", "Arcanum")), "the installer and its folder are picked, nothing is made: " + picked[^1]);
 
@@ -114,6 +116,20 @@ public partial class ViewerToolsApp
         {
             var place = panel.FindChildren("*", "Button", true, false).OfType<Button>().First(button => button.IsVisibleInTree() && button.Text == text).GetGlobalRect().GetCenter();
             await Send(down => new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = place, GlobalPosition = place });
+        }
+
+        // A finger with the mouse's echo of it, as the engine sends them: up over the rows from a row, and lifted over another one's place.
+        async Task Drag(string text)
+        {
+            var scroll = (ScrollContainer)panel._folderPage.FindChild("FolderScroll", true, false);
+            var (before, folder, at) = (scroll.ScrollVertical, panel._folderPage.List!.Folder, ((Control)viewport.GuiGetFocusOwner()).GetGlobalRect().GetCenter());
+            InputEventMouseButton Echo(bool down) => new() { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at, Device = (int)InputEvent.DeviceIdEmulation };
+            viewport.PushInput(new InputEventScreenTouch { Pressed = true, Position = at }); viewport.PushInput(Echo(true));
+            for (var step = 0; step < 10; step++) { at += new Vector2(0, 12); viewport.PushInput(new InputEventScreenDrag { Position = at, Relative = new(0, 12) }); await Frames(1); }
+            at = ((Control)viewport.GuiGetFocusOwner()).GetGlobalRect().GetCenter();
+            viewport.PushInput(Echo(false)); viewport.PushInput(new InputEventScreenTouch { Pressed = false, Position = at });
+            await Frames(2);
+            require(scroll.ScrollVertical < before - 60 && panel._folderPage.List!.Folder == folder && Focus() == text, $"a finger drags the list and opens nothing: {before} to {scroll.ScrollVertical}, {panel._folderPage.List!.Folder}, {Focus()}");
         }
 
         async Task Shots(string name)

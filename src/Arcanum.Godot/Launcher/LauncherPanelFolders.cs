@@ -9,6 +9,7 @@ public partial class LauncherPanel
     internal LauncherFolderPage _folderPage = null!;
     // The device of the last press: the pad in hand is known only a moment after its first press, which may be the one on the button.
     private bool? _pressedByPad;
+    private bool _askedInList;
     private Control? _askedFrom;
     private string? _knownFolder, _knownTarget;
 
@@ -39,9 +40,11 @@ public partial class LauncherPanel
 
     /// <param name="start">The best folder known for the launcher's own list.</param>
     /// <param name="newFolder">The name of a folder to be made by who gets the path.</param>
-    private void OpenDialog(FileDialog dialog, string? start = null, string? newFolder = null)
+    /// <param name="inList">The second question of a pair is asked where the first was, whatever answered that.</param>
+    private void OpenDialog(FileDialog dialog, string? start = null, string? newFolder = null, bool? inList = null)
     {
-        if (!PadPicks) { DialogOpen = true; OpenSystemWindow(dialog); return; }
+        _askedInList = inList ?? PadPicks;
+        if (!_askedInList) { DialogOpen = true; OpenSystemWindow(dialog); return; }
         // A filter reads "*.exe;GOG offline installer".
         var extension = dialog.FileMode == FileDialog.FileModeEnum.OpenFile ? dialog.Filters[0].Split(';')[0].Trim().TrimStart('*') : null;
         PickFromList(new(dialog.Title, extension, newFolder), start, path =>

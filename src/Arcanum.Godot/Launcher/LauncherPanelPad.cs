@@ -54,7 +54,7 @@ public partial class LauncherPanel
         if (IsOpen && _folderPage.List is not null)
         {
             if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder or JoyButton.RightShoulder } leap) _folderPage.Leap(leap.ButtonIndex == JoyButton.LeftShoulder ? -1 : 1);
-            else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B } or InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) _folderPage.Back();
+            else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) _folderPage.Back();
             else return;
             GetViewport().SetInputAsHandled();
             return;
