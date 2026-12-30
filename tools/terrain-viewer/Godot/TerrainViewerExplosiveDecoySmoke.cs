@@ -12,12 +12,12 @@ public partial class ViewerToolsApp
 {
     // Part of the stage "created-critter": the Explosive Decoy in the client. It is drawn and hosted as any created critter under its own prototype; killed among others it goes off in the frames that follow, the grenade is on no
     // ground afterwards, and its body lies there as the spent one. The throw, the draw, the chain and the save are QuestScenarioExplosiveDecoyRealDataTests'. ARC_AREA_DECOY_CAPTURE=PREFIX saves PREFIX-item|decoy|blast|spent.png.
-    private async Task ExplosiveDecoyGoesOffAsync(GameSessionOwner session, CellCoord hero, Func<Task> settle, Action<bool, string> require)
+    private async Task ExplosiveDecoyGoesOffAsync(GameSessionOwner session, CellCoord hero, int watcher, Func<Task> settle, Action<bool, string> require)
     {
-        const int Watcher = 27411, Grenade = 15152;
+        const int Grenade = 15152;
         var map = new SessionMapId(CurrentAreaMap);
         var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_DECOY_CAPTURE") is { Length: > 0 } prefix ? prefix : null;
-        var at = new CellCoord(hero.X - 3, hero.Y);
+        var at = new CellCoord(hero.X + 4, hero.Y);
         var item = session.CreateGroundItem(session.Version, PrototypeItems()!.Item(OwnPrototypes.ExplosiveDecoyItem)!.Kind, map, at, AreaDropMapNow()!, DropOwner.PcSide).Item;
         require(item is not null, "the item lies on the ground");
         await settle();
@@ -25,7 +25,7 @@ public partial class ViewerToolsApp
         require(session.DestroyLyingItem(session.Version, item!).Disposition == GameSessionDisposition.Changed, "the item is gone");
         SessionCreatedObject Make(int prototype, int dx, int dy) => session.CreateObject(session.Version, SessionCreatedKind.Critter, prototype, map, new(at.X + dx, at.Y + dy)).Object!;
         var decoy = Make(OwnPrototypes.ExplosiveDecoy, 0, 0);
-        var around = new[] { Make(Watcher, 1, 1), Make(Watcher, -1, 1), Make(Watcher, 0, -2) };
+        var around = new[] { Make(watcher, 2, -1), Make(watcher, -1, 2), Make(watcher, -1, -1) };
         try
         {
             await settle();
@@ -35,10 +35,11 @@ public partial class ViewerToolsApp
             var life = AreaTargetOf(npc!.Row.Key)!.Build.Combat!.Target;
             var log = SpellCasterNow()!.Log.Count;
             require(session.ApplyDamage(session.Version, life, new LifeDamage { HitPoints = 10_000 }, new SessionDamageParties(SessionSpellCaster.Hero, SessionSpellCaster.Hero)).Outcome?.Events.HasFlag(LifeEvents.Died) == true, "the decoy dies");
-            // Nothing is fired here: the client's own frames set the charge off.
-            for (var frame = 0; frame < 8; frame++) TechSmokeFrame();
+            // Nothing is fired here: the client's own event pass, which a stage's clock drives, sets the charge off.
+            for (var frame = 0; frame < 12; frame++) await Frame();
             await Capture("blast");
-            for (var frame = 0; frame < 200; frame++) TechSmokeFrame();
+            for (long until = 0; (_fallenBodies.ContainsKey(npc.Row.Key) is false || session.QuerySpellRuns().Runs.Any()) && SmokeWaiting(ref until);) await Frame();
+            if (capture is not null) for (var frame = 0; frame < 300; frame++) await Frame();
             await settle();
             var hurt = SpellCasterNow()!.Log.Skip(log).Where(e => e.Kind == SpellCastEventKind.Damaged && e.Object is not null).Select(e => e.Object!).Distinct().ToArray();
             require(around.Any(near => hurt.Contains(near.Entity)) && !hurt.Contains(SessionSpellCaster.Hero), $"the blast hurts those around it, not the hero: {string.Join(",", hurt)}");
@@ -53,9 +54,16 @@ public partial class ViewerToolsApp
             await settle();
         }
 
+        async Task Frame()
+        {
+            SpellSmokeTick();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+
         async Task Capture(string name)
         {
             if (capture is null) return;
+            _camera!.ResetWorld(WorldAnchor, WorldViewport, 2);
             var hud = _hud?.Visible ?? false;
             if (_hud is not null) _hud.Visible = false;
             for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);

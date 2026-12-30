@@ -8,7 +8,7 @@ namespace Arcanum.Session;
 public sealed record SessionDeathCharge(SessionItemKind Item, int Spent);
 
 /// <summary>
-/// The death charge of a created creature (docs/world/death-charges.md; the Explosive Decoy): the first time the creature lies dead while the run rules are idle, it becomes its spent prototype (so it goes off once, also after a raise), a real item is laid
+/// The death charge of a created creature (docs/formats/own-prototypes.md; the Explosive Decoy): the first time the creature lies dead while the run rules are idle, it becomes its spent prototype (so it goes off once, also after a raise), a real item is laid
 /// on its tile and that item attacks the location as one the hero threw there does (<see cref="ItemTriggerEvent.ParentAttacksLocation"/>), so damage, reach, anger and credit are that item's own.
 /// What is due is read from the session (a dead creature that is not spent), never kept: a kill inside a spell run or an event pass goes off after it, a save between the two goes off after the load. The item is there only while its event
 /// runs: one that no run uses up is destroyed at once.
