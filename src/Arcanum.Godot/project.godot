@@ -6,9 +6,13 @@ config/name="Arcanum Terrain Viewer"
 config/name.steamwoven_package="Arcanum Steamwoven"
 config/use_custom_user_dir.steamwoven_package=true
 config/custom_user_dir_name.steamwoven_package="Arcanum Steamwoven Game"
+config/icon="res://ProjectArt/icon.png"
 config/icon.steamwoven_package="res://app-icon.png"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/bg_color=Color(0.06, 0.05, 0.04, 1)
+boot_splash/stretch_mode=1
+boot_splash/image="res://ProjectArt/splash.png"
 
 [debug]
 
