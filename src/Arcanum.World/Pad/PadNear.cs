@@ -59,6 +59,15 @@ public interface IPadNearLive
     bool RoofAt(int x, int y);
 }
 
+/// <summary>What is asked of the list besides what a pointer could name: how far it reaches, what the pick sees through, and which of the things are wanted.</summary>
+/// <param name="Spared">What the pick of the open choice sees through; null: nothing.</param>
+/// <param name="Fits">The test of the open choice, asked before the pixels.</param>
+public sealed record PadNearAsk(int Reach, Func<AreaObjectKey, bool>? Spared, Func<AreaObjectKey, bool> Fits)
+{
+    /// <summary>Farther than any view shows a cell from the hero, so the view alone is the limit.</summary>
+    public const int WholeView = 40;
+}
+
 /// <summary>
 /// The things around the hero that a pointer could name now, nearest first. It has no rule of its own about what may be named: a thing is in the list when the pointer's pick would find it on
 /// at least one of the pixels tried (<see cref="AreaHoverIndex"/>, <see cref="AreaPickSparing"/>, <see cref="AreaPointerPick"/>). So what nobody can see never gets a name here.
@@ -82,13 +91,33 @@ public sealed class PadNear
     private readonly List<AreaDrawCommand> _front = [], _movingNear = [];
     private readonly HashSet<int> _frontSeen = [];
     private AreaHoverIndex? _index;
+    private (long X, long Y) _hero;
     private Dictionary<(int X, int Y), List<int>> _byCell = [], _byBlock = [];
 
     /// <summary>What <see cref="Read"/> left out only because other bodies stand before it: a pointer could name it but for them.</summary>
     public IReadOnlyList<PadNearThing> Covered => _covered;
 
+    /// <summary>The list of the last <see cref="Read"/>, and in its own place this thing also while only other bodies cover it.</summary>
+    public IReadOnlyList<PadNearThing> With(AreaObjectKey? key)
+    {
+        if (_covered.FindIndex(thing => thing.Key == key) is not (>= 0 and var covered)) return _things;
+        var things = new List<PadNearThing>(_things.Count + 1);
+        things.AddRange(_things);
+        var at = things.FindIndex(thing => Compare(thing, _covered[covered], _hero) > 0);
+        things.Insert(at < 0 ? things.Count : at, _covered[covered]);
+        return things;
+    }
+
+    /// <summary>The body by which a listed or covered thing was found; null for any other.</summary>
+    public AreaDrawCommand? Body(AreaObjectKey key)
+    {
+        foreach (var (thing, body, _) in _candidates) if (thing.Key == key) return body;
+        return null;
+    }
+
     /// <summary>The list as it is now. The returned list is used again by the next call.</summary>
-    public IReadOnlyList<PadNearThing> Read(IPadNearLive live)
+    /// <param name="ask">What an open choice of a target asks; null: what is near.</param>
+    public IReadOnlyList<PadNearThing> Read(IPadNearLive live, PadNearAsk? ask = null)
     {
         ArgumentNullException.ThrowIfNull(live);
         Bind(live.Index);
@@ -96,15 +125,16 @@ public sealed class PadNear
         var pick = live.Pick;
         var moving = live.Moving ?? [];
         // The list is asked as with Alt held, so the dead and the followers stay in it in combat mode.
-        var spared = AreaPickSparing.Spared(pick, altHeld: true);
-        var hero = live.HeroCell;
+        var spared = ask is null ? AreaPickSparing.Spared(pick, altHeld: true) : ask.Spared;
+        var reach = ask?.Reach ?? Reach;
+        var hero = _hero = live.HeroCell;
         foreach (var body in moving) if (body.Identity is { } moved) _moved.Add(moved);
 
         var followers = pick.FollowerTree();
         var combat = pick.AttackMapActive && pick.HeroInCombatMode;
-        foreach (var body in moving) if (Steps((body.MapX, body.MapY), hero) <= Reach + DrawnAway && Pickable(live, body)) Consider(body, -1);
-        for (var y = hero.Y - Reach - DrawnAway; y <= hero.Y + Reach + DrawnAway; y++)
-            for (var x = hero.X - Reach - DrawnAway; x <= hero.X + Reach + DrawnAway; x++)
+        foreach (var body in moving) if (Steps((body.MapX, body.MapY), hero) <= reach + DrawnAway && Pickable(live, body)) Consider(body, -1);
+        for (var y = hero.Y - reach - DrawnAway; y <= hero.Y + reach + DrawnAway; y++)
+            for (var x = hero.X - reach - DrawnAway; x <= hero.X + reach + DrawnAway; x++)
                 if (_byCell.TryGetValue(((int)x, (int)y), out var bodies))
                     foreach (var order in bodies)
                         if (!_moved.Contains(live.Index.Bodies[order].Identity!.Value)) Consider(live.Index.Bodies[order], order);
@@ -128,7 +158,7 @@ public sealed class PadNear
             // A creature counts where it stands, not where its step is drawn; anything else lies where it is drawn, as its row may still name the place it had.
             var cell = person ? pick.LiveCell(row) : (body.MapX, body.MapY);
             var steps = Steps(cell, hero);
-            if (steps > Reach || !live.InPick(body) || !live.Shown(body) || live.Index.Name(key) is not { } name || string.IsNullOrWhiteSpace(name)) return;
+            if (steps > reach || !live.InPick(body) || !live.Shown(body) || live.Index.Name(key) is not { } name || string.IsNullOrWhiteSpace(name) || ask?.Fits(key) == false) return;
             var target = person ? pick.Target(key) : null;
             var dead = target?.Dead == true;
             var follower = pick.IsCompanion(key) || target is { } known && followers.Contains(known.Entity);

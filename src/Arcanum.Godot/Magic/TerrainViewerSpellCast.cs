@@ -332,7 +332,11 @@ public partial class TerrainViewerApp
 
     /// <summary>A spell pressed in the pane (0x57BC70); ARC-UI-016: with <paramref name="item"/> the item is the cast's source and its
     /// holder, the hero, the caster.</summary>
-    private protected void ActivateSpell(int spell, string? item = null)
+    private protected void ActivateSpell(int spell, string? item = null) => ActivateSpell(spell, item, Godot.Input.IsKeyPressed(Key.Alt), Godot.Input.IsKeyPressed(Key.Shift));
+
+    /// <param name="alt">An aggressive spell may pick the hero's party (the Alt keys).</param>
+    /// <param name="shift">A spell that may be cast at the hero is, at once (the Shift keys).</param>
+    private protected void ActivateSpell(int spell, string? item, bool alt, bool shift)
     {
         if (_spellTargeting is not null) CancelSpellTargeting(null);
         if (_areaSession is not { } owner || SpellCasterNow() is null || _spellRecords is not { } records || spell < 0 || spell >= records.Length)
@@ -343,8 +347,7 @@ public partial class TerrainViewerApp
         // ARC-MAGIC-1128 (SU3): the inventory bit opens the caster's inventory before the cursor's tests; the cursor then stands over the window.
         var inventory = active && record.Data.Enabled && SpellUiRules.TargetsInventory(begin);
         if (inventory && !OpenInventoryForSpell()) { RefreshAreaStatus(); return; }
-        var activation = SpellUiRules.Activate(active, record.Data.Enabled, begin, record.Resist.Aggressive, Godot.Input.IsKeyPressed(Key.Alt),
-            Godot.Input.IsKeyPressed(Key.Shift), owner.QueryActionPointCheck(SessionCombatant.Hero, TurnBasedRules.CastSpellCost));
+        var activation = SpellUiRules.Activate(active, record.Data.Enabled, begin, record.Resist.Aggressive, alt, shift, owner.QueryActionPointCheck(SessionCombatant.Hero, TurnBasedRules.CastSpellCost));
         // ARC-MAGIC-1128: the quick cast at the hero (Shift) would skip the pick's area test, which refuses the hero for an inventory spell (it is no item in an inventory): the cursor opens instead.
         if (inventory && activation.Kind == SpellActivationKind.CastAtPlayer) activation = new(SpellActivationKind.Target, activation.Mask);
         GD.Print($"ARC-MAGIC-015 activate spell={spell} kind={activation.Kind} mask=0x{activation.Mask:X}" + (item is null ? "" : " item=" + item));
@@ -477,15 +480,14 @@ public partial class TerrainViewerApp
     private SpellLocation? PointedTile(Vector2 screen)
     {
         if (_canvas is null || _worldActor.Session is not AreaGridSession grid) return null;
-        var chart = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
-        return AreaCellPicking.Pick(new(chart.X, chart.Y)) is { } cell && grid.Chart.ToWorld(cell) is { X: >= 0 and <= uint.MaxValue, Y: >= 0 and <= uint.MaxValue } at ? new SpellLocation((uint)at.X, (uint)at.Y) : null;
+        return PressedCell(screen) is { } cell && grid.Chart.ToWorld(cell) is { X: >= 0 and <= uint.MaxValue, Y: >= 0 and <= uint.MaxValue } at ? new SpellLocation((uint)at.X, (uint)at.Y) : null;
     }
 
     /// <summary>What the cursor would cast at under the screen point (ARC-MAGIC-021: the pick 0x4F28A0's order, SU15–SU19): the object
     /// the screen pick finds there (seeing through what the mask spares), else the objects on the tile under the point (the hero
     /// first, then the map's rows), else the tile; an object that fails stands for its own tile once more. Null when the cursor is
     /// closed or there is no cast host; with no tile under the point only the object is tried.</summary>
-    private (string? Object, SpellLocation Tile, SpellTargetTest Test)? SpellTargetAt(Vector2 screen)
+    private protected (string? Object, SpellLocation Tile, SpellTargetTest Test)? SpellTargetAt(Vector2 screen)
     {
         if (_spellTargeting is not { } targeting || SpellCasterNow() is not { } caster || _spellCastMap is null || _canvas is null || _worldActor.Session is not AreaGridSession) return null;
         var at = AreaObjectAtScreen(screen, spared: SpellPickSpared(), mask: 0) is { } found ? SpellPickId(found) : null;

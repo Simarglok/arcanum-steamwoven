@@ -352,4 +352,24 @@ public sealed class SpellTargetRulesTests
     {
         public int Roll(SpellRollPurpose purpose, int min, int max) => throw new AssertFailedException("no roll");
     }
+
+    // The pad draws the area before the cast: the form must be the very cells the collection gathers on open ground.
+    [TestMethod]
+    public void TheFormOfAnAreaIsWhatTheCollectionGathersOnOpenGround()
+    {
+        var middle = new SpellLocation(110, 100);
+        for (var facing = 0; facing < 8; facing++)
+            foreach (var (mask, radius) in new[] { (TileRadius, 0), (TileRadius, 2), (Wall, 0), (Wall, 3), (Cone, 2), (Tile, 4) })
+            {
+                var world = new World { Facing = facing };
+                var context = new SpellTargetContext(new(mask, Radius: radius), Mage, Mage, Here, TargetTile: middle);
+                var gathered = SpellTargetRules.Collect(context, world, MagicAnomalyProfile.Steamwoven).Entries.Select(e => ((long)e.Tile.X - middle.X, (long)e.Tile.Y - middle.Y)).Distinct().Order().ToArray();
+                var form = SpellTargetRules.Form(context.Area, facing);
+                var told = new List<(long, long)>();
+                for (var y = -form.Radius; y <= form.Radius; y++)
+                    for (var x = -form.Radius; x <= form.Radius; x++)
+                        if (form.Wall is not { } way || Enumerable.Range(-form.Radius, 2 * form.Radius + 1).Any(i => (x, y) == (i * way.X, i * way.Y))) told.Add((x, y));
+                CollectionAssert.AreEqual(gathered, told.Order().ToArray(), $"{mask:x} radius {radius} facing {facing}");
+            }
+    }
 }

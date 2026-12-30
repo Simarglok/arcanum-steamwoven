@@ -1,0 +1,226 @@
+using Arcanum.Data.Area;
+using Arcanum.Input;
+using Arcanum.World;
+
+namespace Arcanum.Presentation.Pad;
+
+/// <summary>One thing near the hero as the pad names it.</summary>
+/// <param name="Body">Its picture where it is drawn now, in units of 1920 × 1080.</param>
+public sealed record PadNamed(AreaObjectKey Key, string Name, PadNearKind Kind, int Steps, PadBox Body)
+{
+    public bool Dead { get; init; }
+    public bool Follower { get; init; }
+}
+
+/// <summary>What <see cref="PadNamesPage"/> asks of the running game.</summary>
+public interface IPadNamesPort
+{
+    /// <summary>What is near the hero, nearest first; null while the map on screen is changed for another and nothing is known.</summary>
+    IReadOnlyList<PadNamed>? Near { get; }
+    /// <summary>The thing in focus as the target that is marked, by the last frame.</summary>
+    PadWorldTarget? Target { get; }
+    /// <summary>What the pad's HUD shows now.</summary>
+    IReadOnlyList<PadBox> Hud { get; }
+    /// <summary>The texts over heads.</summary>
+    IReadOnlyList<PadBox> Speech { get; }
+    /// <summary>The part of the screen where the world shows.</summary>
+    PadBox Free { get; }
+
+    double Measure(string text, double size, bool heavy);
+    /// <summary>The marked thing becomes the target the player chose.</summary>
+    void Choose();
+}
+
+/// <summary>Where names stand at their things: over them, and one that would cover another or the HUD farther up.</summary>
+public static class PadNamePlaces
+{
+    /// <summary>The height of a name.</summary>
+    public const double Height = 48;
+    // Room for the frame of the focus between two names.
+    private const double Space = 14;
+
+    /// <summary>The places in the order of the things; null when moving up does not part them.</summary>
+    /// <param name="keep">What no name may cover.</param>
+    /// <param name="free">The part of the screen where they may stand.</param>
+    public static IReadOnlyList<PadBox>? Of(IReadOnlyList<(double Width, PadBox Body)> things, IReadOnlyList<PadBox> keep, PadBox free)
+    {
+        ArgumentNullException.ThrowIfNull(things);
+        ArgumentNullException.ThrowIfNull(keep);
+        var places = new List<PadBox>(things.Count);
+        foreach (var (width, body) in things)
+        {
+            var from = Math.Round(PadPlate.Clamp(body.Y - PadPlate.Gap - Height, free.Y, free.Bottom - Height));
+            var box = new PadBox(Math.Round(PadPlate.Clamp(body.CentreX - width / 2, free.X, free.Right - width)), from, width, Height);
+            // Each step goes over what stands lowest in the way, so the name stays as near to its thing as it can.
+            while (keep.Concat(places).Where(other => PadPlate.Meet(PadPlate.Around(box, Space), other)).Select(other => (double?)other.Y).Max() is { } top)
+            {
+                box = box with { Y = top - Space - Height };
+                if (box.Y < free.Y || from - box.Y > PadPlate.MostOver) return null;
+            }
+            places.Add(box);
+        }
+        return places;
+    }
+}
+
+/// <summary>
+/// The names of everything near the hero. Up to six stand at their things; more, or names that moving up does not part, are a list with filters, and it stays one until it is closed. The thing in focus
+/// is the marked target of the world below, so A does here what it does there, and X opens the menu of it, which the world has under A held.
+/// </summary>
+/// <param name="world">The page below, whose A acts and whose menu of the target X opens.</param>
+/// <param name="held">The element that has the focus of this layer.</param>
+/// <param name="focus">Puts the focus of this layer on an element.</param>
+/// <param name="close">Takes this layer away.</param>
+public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<string?> held, Action<string> focus, Action close) : IPadPage
+{
+    public const string Id = "names", Act = "act", More = "more", Before = "name before", After = "name after", KindBefore = "kind before", KindAfter = "kind after";
+
+    /// <summary>The most names that stand at their things.</summary>
+    public const int Most = 6;
+
+    private const double NameSize = 24, MostWide = 620, ListLeft = 1120, ListWidth = 704, ListTop = 166, Side = 12, TitleHeight = 46, TabHeight = 56;
+
+    /// <summary>The filters with their words, in the order of LB and RB.</summary>
+    private static readonly (string Word, PadNearKind? Kind)[] Kinds = [("All", null), ("People", PadNearKind.Person), ("Things", PadNearKind.Thing), ("Doors, chests", PadNearKind.DoorOrChest)];
+
+    // An element is named by the number its thing got when it was first shown, so the focus stays with the thing.
+    private readonly Dictionary<AreaObjectKey, string> _ids = [];
+    private readonly Dictionary<string, AreaObjectKey> _keys = new(StringComparer.Ordinal);
+    private PadList? _list;
+    private PadBox _rows, _panel;
+    private bool _listed;
+    private int _kind;
+
+    public PadLayer Layer { get; } = new(Id, PadLayer.Row(Act, "Act", ControllerButtons.A), PadLayer.Row(More, "More", ControllerButtons.X),
+        PadLayer.Row(Before, "Previous", ControllerButtons.LB), PadLayer.Row(After, "Next", ControllerButtons.RB),
+        PadLayer.Row(KindBefore, "Previous filter", ControllerButtons.LB), PadLayer.Row(KindAfter, "Next filter", ControllerButtons.RB))
+    { Unnamed = [Before, After, KindBefore, KindAfter] };
+
+    /// <summary>The thing in focus; null while none is.</summary>
+    public AreaObjectKey? Marked => KeyOf(held());
+
+    /// <summary>Where the list stands; null while the names stand at their things.</summary>
+    public PadBox? ListBox => _listed ? _panel : null;
+
+    /// <summary>The layer was opened: everything is shown, with the focus on the target or, without one, on the nearest thing.</summary>
+    public void Begin(AreaObjectKey? target)
+    {
+        _ids.Clear(); _keys.Clear();
+        (_list, _listed, _kind) = (null, false, 0);
+        if (port.Near is not { Count: > 0 } near) return;
+        focus(IdOf((near.FirstOrDefault(thing => thing.Key == target) ?? near[0]).Key));
+    }
+
+    public IReadOnlyList<PadElement> Elements()
+    {
+        // Another window of the map comes in a moment: the focus waits for it.
+        if (port.Near is not { } near) return [];
+        if (!_listed && near.Count <= Most && AtThings(near) is { } names) return names;
+        _listed = true;
+        return List(near);
+    }
+
+    private List<PadElement>? AtThings(IReadOnlyList<PadNamed> near)
+    {
+        // One line tells which name has the focus and how far its thing is. Right of what the HUD has at the left edge.
+        var line = new PadBox(750, port.Free.Bottom - 60, 700, 60);
+        double Wide(string name) => Math.Min(MostWide, Math.Ceiling(port.Measure(name, NameSize, true)) + 2 * PadPicture.Padding + 1);
+        (double, PadBox)[] things = [.. near.Select(thing => (Wide(thing.Name), thing.Body))];
+        PadBox[] keep = [.. PadWorldPage.HudPlaces, .. port.Hud, line];
+        // A text that somebody speaks stays free where that can be, but it comes and goes: for it the names become no list.
+        if ((PadNamePlaces.Of(things, [.. keep, .. port.Speech], port.Free) ?? PadNamePlaces.Of(things, keep, port.Free)) is not { } places) return null;
+        var elements = new List<PadElement>();
+        if (near.Count == 0) elements.Add(new("nothing", PadElementKind.Entry, line, "Nothing is near", NameSize) { Centred = true, Grey = true });
+        for (var i = 0; i < near.Count; i++) elements.Add(new(IdOf(near[i].Key), PadElementKind.Entry, places[i], near[i].Name, NameSize, Id) { Centred = true });
+        if (At(near, Marked) is not (>= 0 and var at)) return elements;
+        elements.Add(new("line", PadElementKind.Panel, line));
+        var turns = near.Count > 1;
+        if (turns)
+        {
+            elements.Add(new("line before", PadElementKind.Label, new(line.X + 8, line.Y, 68, line.Height)) { Button = ControllerButtons.LB });
+            elements.Add(new("line after", PadElementKind.Label, new(line.Right - 76, line.Y, 68, line.Height)) { Button = ControllerButtons.RB });
+        }
+        elements.Add(new("line text", PadElementKind.Label, new(line.X + 84, line.Y, line.Width - 168, line.Height), near[at].Name, NameSize)
+        { Detail = (turns ? $"{at + 1} of {near.Count}, " : "") + About(near[at]) });
+        return elements;
+    }
+
+    private List<PadElement> List(IReadOnlyList<PadNamed> near)
+    {
+        // Under what the HUD has in the upper right corner, which grows with the signs and the spells kept up.
+        var top = port.Hud.Where(box => box.Right > ListLeft && box.Y < PadPicture.Height / 2).Select(box => box.Bottom + Side).Append(ListTop).Max();
+        _panel = new(ListLeft, top, ListWidth, port.Free.Bottom - top);
+        var (x, wide) = (_panel.X + Side, _panel.Width - 2 * Side);
+        var from = top + Side + TitleHeight + Side + TabHeight + Side;
+        // The bar that tells how far the list is scrolled stands at its right.
+        var rows = new PadBox(x, from, wide - 16, _panel.Bottom - Side - from);
+        if (_list is null || _rows != rows) (_list, _rows) = (new("near", rows, "Nothing of this kind is near", held), rows);
+        var shown = Kinds[_kind].Kind is { } kind ? near.Where(thing => thing.Kind == kind) : near;
+        return
+        [
+            new("panel", PadElementKind.Panel, _panel),
+            new("title", PadElementKind.Title, new(x + 6, top + Side, wide - 12, TitleHeight), "Nearby", 34) { Detail = Count(near.Count, "thing") },
+            .. PadPageFrame.Strip("kind", new(x, top + Side + TitleHeight + Side, wide, TabHeight), [.. Kinds.Select(entry => entry.Word)], _kind, ControllerButtons.LB, ControllerButtons.RB, PromptTrigger.None, PromptTrigger.None, port.Measure),
+            .. _list.Elements([.. shown.Select(thing => new PadListRow(IdOf(thing.Key), thing.Name) { Detail = About(thing) })]),
+        ];
+    }
+
+    private static string About(PadNamed thing) => (thing.Dead ? "dead, " : thing.Follower ? "companion, " : "") + Count(thing.Steps, "step");
+
+    private static string Count(int count, string what) => count == 1 ? "1 " + what : $"{count} {what}s";
+
+    public bool Can(string action, string? focus) => action switch
+    {
+        // The mark follows the focus with the next frame; a press before that would act on the thing marked before.
+        Act or More => KeyOf(focus) is { } key && port.Target?.Key == key && world.Can(Below(action), null),
+        Before or After => !_listed && port.Near is { Count: > 1 },
+        KindBefore or KindAfter => _listed,
+        _ => true,
+    };
+
+    public string Word(PromptEntry row, string? focus)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.Id == Act ? world.Word(world.Layer.Rows.Entries.First(below => below.Id == PadWorldPage.Act), null) : row.Text;
+    }
+
+    public void Do(string action, string? focus)
+    {
+        switch (action)
+        {
+            case Act or More:
+                port.Choose();
+                close();
+                world.Do(Below(action), null);
+                break;
+            case Before: Turn(-1, focus); break;
+            case After: Turn(1, focus); break;
+            case KindBefore or KindAfter: _kind = (_kind + (action == KindAfter ? 1 : Kinds.Length - 1)) % Kinds.Length; break;
+        }
+    }
+
+    // What the world does for it.
+    private static string Below(string action) => action == More ? PadWorldPage.More : PadWorldPage.Act;
+
+    private void Turn(int by, string? from)
+    {
+        if (port.Near is not { Count: > 0 } near) return;
+        focus(IdOf(near[(Math.Max(0, At(near, KeyOf(from))) + by + near.Count) % near.Count].Key));
+    }
+
+    private static int At(IReadOnlyList<PadNamed> near, AreaObjectKey? key)
+    {
+        for (var i = 0; i < near.Count; i++) if (near[i].Key == key) return i;
+        return -1;
+    }
+
+    private AreaObjectKey? KeyOf(string? id) => id is not null && _keys.TryGetValue(id, out var key) ? key : null;
+
+    private string IdOf(AreaObjectKey key)
+    {
+        if (_ids.TryGetValue(key, out var id)) return id;
+        _ids.Add(key, id = $"thing {_ids.Count + 1}");
+        _keys.Add(id, key);
+        return id;
+    }
+}

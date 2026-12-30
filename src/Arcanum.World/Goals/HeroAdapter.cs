@@ -678,6 +678,11 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         if (Grid is not { } grid || Ports.ObjectTarget(target) is not { } known) return false;
         return ReachStepClear(_live.RouteSource(grid), grid.State.CommittedCell, Chart(grid, known.Tile), known.Portal);
     }
+    /// <summary>The goal a click builds on <paramref name="target"/> would act from the hero's cell, without a step (<see cref="AiExecutorRules.HeroActsFrom"/>).</summary>
+    public bool ActsFromHere(HeroClickGoal goal, string target) => Grid is { } grid && Ports.ObjectTarget(target) is { } there && goal switch
+    {
+        HeroClickGoal.Talk => GoalType.Talk, HeroClickGoal.Pickup => GoalType.PickupItem, HeroClickGoal.UseObject => GoalType.UseObject, HeroClickGoal.UseContainer => GoalType.UseContainer, _ => (GoalType?)null,
+    } is { } built && AiExecutorRules.HeroActsFrom(built, WorldTile(grid, grid.State.CommittedCell), there, () => StepTowardClear(target));
     public IAiDoorWorld? Doors => Ports.Doors;
     public string? ClosedDoorOn(CellCoord from, CellCoord next) => Ports.ClosedDoorOn(from, next);
     public bool WindowOn(CellCoord from, CellCoord next) => Ports.WindowOn(from, next);

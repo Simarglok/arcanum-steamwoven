@@ -20,7 +20,8 @@ public partial class ViewerToolsApp
     /// goes through his targets by the D-pad, drops one by B, talks, opens a door, takes a thing and searches a body by A, and is asked before he attacks somebody who is no foe. The word beside the name is what A then does; with
     /// the mouse in hand nothing of it shows. ARC_PAD_TARGET_CAPTURE=PREFIX (with a window) saves the pictures, ARC_PAD_TARGET_SIZE=WxH lays the game out for that size and ARC_PAD_TARGET_HD=1 draws its interface in HD.
     /// </summary>
-    private async Task RunPadTargetStageAsync()
+    /// <param name="menuAlone">The stage "pad-target-menu" instead (<see cref="PadTargetMenuAsync"/>).</param>
+    private async Task RunPadTargetStageAsync(bool menuAlone = false)
     {
         static void Require(bool value, string why)
         {
@@ -133,7 +134,9 @@ public partial class ViewerToolsApp
 
             bool Living(AreaObjectRecord o) => o.Type == AreaHoverIndex.NpcType && combat.Target(session, o.Key) is { Dead: false, Follower: false, Build.Combat: not null };
             await Press(JoyButton.Misc1);
-            var talker = await Find("talker", o => Living(o) && PresentSpeaker(o.Key) is { } speaker && !_conversationHost!.Greeters.Holds(speaker));
+            bool Talks(AreaObjectRecord o) => Living(o) && PresentSpeaker(o.Key) is { } speaker && !_conversationHost!.Greeters.Holds(speaker);
+            if (menuAlone) { await PadTargetMenuAsync(new(map, Find, Choose, Send, Frames, Press, Picture, Settle, Require), Talks); return; }
+            var talker = await Find("talker", Talks);
             await Named("talker", talker.Key, "Talk");
             Costs("talker", talker.Key);
 
@@ -144,23 +147,24 @@ public partial class ViewerToolsApp
             Require(world.Target is not null && world.TargetByHandForSelfTest, "and a window move keeps it");
             Require(await Choose(talker.Key), "the talker is the target again");
 
-            // What holds every press back holds the word back too: here coins on the cursor.
+            // Coins on the cursor wait for the place they are thrown at: the choice of a target stands there instead of the world's target, and B puts them back.
             Require(HoldItemOnGameCursor(SessionHeroGrid.GoldEntity, "pad-target") is null && _gameCursorItem is not null, "coins are on the cursor");
             await Frames(2);
-            Require(world.Word == PadTargetWords.NotNow, "with coins on the cursor A says: " + world.Word);
-            await Press(JoyButton.A);
-            Require(ShownHeroRunsHost?.TalkRun is null && !ConversationOpen && _gameCursorItem is not null, "and does nothing");
-            PutBackGameCursorItem("pad-target"); await Frames(2);
-            Require(_gameCursorItem is null && world.Word.Text == "Talk", "the coins are back and the word too: " + world.Word);
+            Require(_pad._choice.OpenForSelfTest is { For: PadChoiceFor.Throw } && _pad.Layers.Top.Layer.Id == PadPages.Choice, "the coins ask for their place: " + _pad.Layers.Top.Layer.Id);
+            await Press(JoyButton.B); await Frames(2);
+            Require(_gameCursorItem is null && ShownHeroRunsHost?.TalkRun is null && !ConversationOpen && world.Word.Text == "Talk", "the coins are back and the word too: " + world.Word);
 
             // B drops the target; it stays dropped until the hero moves, and the D-pad brings one back.
             await Press(JoyButton.B); await Frames(4);
             Require(world.Target is null && _pad.Canvas!.Marks.All(mark => mark.Kind != PadMarkKind.Ring), "B dropped the target");
             // The mouse: nothing of the pad stands there and its pointer works.
             Require(_pad.HidesPointer, "no pointer with the pad");
+            await Press(JoyButton.DpadUp);
+            Require(_pad.Names is not null, "the names lie over the world when the mouse comes");
             clock += 2.5; await Send(new InputEventMouseMotion { Position = new(400, 300), GlobalPosition = new(400, 300), Relative = new(40, 0) });
             Require(!_pad.HidesPointer && _pad.Canvas is { Visible: false } && world.Target is null, $"with the mouse nothing of the pad is drawn: device {_pad.Controllers.Device}, pointer hidden {_pad.HidesPointer}, canvas {_pad.Canvas?.Visible}, target {world.Target?.Name}");
             await Press(JoyButton.Misc1);
+            Require(_pad.Names is null && _pad.Layers.Top is PadWorldPage && world.Target is null, "the names went with the pad and do not come back with it: " + _pad.Layers.Top.Layer.Id);
 
             // The stick: he walks toward the talker, faces him and keeps him when it is let go.
             Require(await Choose(talker.Key), "the D-pad brings the talker back");
@@ -229,6 +233,14 @@ public partial class ViewerToolsApp
             talker = await Find("talker", o => o.Key == talker.Key);
             await PadWorldTogetherAsync(talker.Key, Choose, Send, Frames, Press, Picture, Require);
             done.Add("world and pages"); Settle();
+
+            // The names of everything near.
+            await PadNamesAsync(talker.Key, rows, row =>
+            {
+                try { AreaSmokePlace(map, AreaSmokeStandable(map, SmokeChartCellOf(row), 3)); } catch (InvalidOperationException) { return false; }
+                Look(); return true;
+            }, Frames, Press, Picture, Require);
+            done.Add("names"); Settle();
 
             // A door: opened, it says so.
             var door = await Find("door", o => portals.TryGet(o.Key, out var portal) && portals.Frame(session, portal) == 0 && portals.Decide(session, portal) == AreaPortalUse.Opened);

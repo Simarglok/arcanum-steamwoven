@@ -306,30 +306,30 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
     }
 
     // Nearly every use in the game asks for a target. Food and what heals go to the hero at once, as by the right button; a scroll or a device could harm him, so it asks.
-    // A thing whose use is a throw waits for the choice of a target.
+    // A thing whose use is a throw has no entry yet (#6684).
     private (string Word, Action Do)? UseOf(string item) => bag.UseFacts(item) is not { CanUseBox: true, UseIsThrow: false } facts ? null
         : ("Use", () => bag.Order(Asks(facts) ? PadBagOrder.Aim : PadBagOrder.Use, item));
 
     private static bool Asks(AreaItemUseFacts facts) => facts.Wearable || facts.NeedsTarget && facts is not ({ Type: AreaItemUseFacts.FoodType } or { HealingKit: true });
 
     // The list begins at its first entry each time, not where it was left: that could be Drop.
-    private void Ask(string title, Func<IReadOnlyList<PadChoice>> choices)
+    private void Ask(string title, Func<IReadOnlyList<PadShortListEntry>> choices)
     {
-        layers().Open(new PadChoicePage(Menu, title, choices, layers()));
+        layers().Open(new PadShortListPage(Menu, title, choices, layers()));
         if (choices() is [var first, ..]) layers().SetFocus(Menu, first.Row.Id);
     }
 
     private void AskHand(string item) => Ask("On which hand?", () => bag.View is not { } view || view.Pc.FirstOrDefault(line => line.Entity == item) is not { } ring ? []
-        : [.. ring.WearSlots.Select(slot => new PadChoice(new("hand " + slot, Body.First(place => place.Slot == slot).Name)
+        : [.. ring.WearSlots.Select(slot => new PadShortListEntry(new("hand " + slot, Body.First(place => place.Slot == slot).Name)
         {
             Detail = view.Doll.FirstOrDefault(worn => worn.Slot == slot)?.Entity is { } there ? NameOf(view, there) : "nothing there",
         }, () => bag.Order(PadBagOrder.Wear, item, slot)))]);
 
     // The menu of a thing: what A does and the rest the game can do with it here.
-    private IReadOnlyList<PadChoice> Entries(string? id)
+    private IReadOnlyList<PadShortListEntry> Entries(string? id)
     {
         if (bag.View is not { } view || ThingAt(view, id) is not { } item) return [];
-        var entries = new List<PadChoice>();
+        var entries = new List<PadShortListEntry>();
         void Add(string name, string detail, bool grey, Action act) => entries.Add(new(new("do " + name, name) { Detail = detail, Grey = grey }, act));
         if (MainOf(view, id) is { } main) Add(main.Word, string.Empty, false, main.Do);
         var facts = bag.UseFacts(item);

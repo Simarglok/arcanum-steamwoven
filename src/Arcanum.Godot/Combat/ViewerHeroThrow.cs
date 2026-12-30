@@ -56,6 +56,8 @@ internal interface IHeroThrowPort
     TerrainCanvas? Canvas { get; }
     /// <summary>The object under a point of the screen.</summary>
     AreaObjectKey? AreaObjectAtScreen(Vector2 screen);
+    /// <summary>The cell of the chart under a point of the screen; null off the chart.</summary>
+    CellCoord? PressedCell(Vector2 screen);
     /// <summary>Whether the object is a companion of the hero.</summary>
     bool IsAreaCompanion(AreaObjectKey key);
     /// <summary>The tile an NPC stands on now.</summary>
@@ -116,17 +118,29 @@ internal sealed class ViewerHeroThrow(ViewerScene scene, IHeroThrowPort client, 
     /// <summary>What a press at the screen point throws at (TT2, TT6): the tile of the object under the pointer, named unless it is a wall (an occupied bed as its sleeper, <see cref="AreaProjectileFlights.ThrowPress"/>), else the pointed tile; null off the chart.</summary>
     internal (CellCoord Tile, AreaObjectKey? Pressed)? HeldThrowPressAt(Vector2 screen, AreaGridSession grid)
     {
-        // ARC-MAGIC-5630: a critter the session created has no row in the map's snapshot; the projectile rules find it by its key.
-        if (_client.AreaObjectAtScreen(screen) is { } key && _client.Flights.PressedRow(_scene.Session!, key) is { } row
-            && (AreaHeldThrowPress.AimsAtLiveCell(row.Type, _client.IsAreaCompanion(row.Key), row.WorldX is not null && row.WorldY is not null) ? _client.NpcCell(row) : _client.LiveCell(_scene.Session!, row)) is { } at)
-            // TT6 (ARC-COMBAT-2425): the press on an object stores the object as the throw goal's target. ARC-SCRIPT-4483 (IAT42): every pressed object but a wall is an
-            // object press (a door or scenery too), so a lift that left the hero down puts nothing back; a critter is rolled for (AreaProjectileFlights.HeroThrowStruck), any other object hit at once (HeroThrowThing).
-            return _client.Flights.ThrowPress(at, AreaHeldThrowPress.NamesObject(row.Type) ? key : null);
-        var chart = _client.Canvas!.GetGlobalTransformWithCanvas().AffineInverse() * screen;
-        if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is not { } cell) return null;
+        if (_client.AreaObjectAtScreen(screen) is { } key && HeldThrowPressOn(key) is { } on) return on;
+        if (_client.PressedCell(screen) is not { } cell) return null;
         var world = grid.Chart.ToWorld(cell);
         return (new(checked((int)world.X), checked((int)world.Y)), null);
     }
+
+    /// <summary>What a press on an object throws at; null for one that stands nowhere.</summary>
+    private (CellCoord Tile, AreaObjectKey? Pressed)? HeldThrowPressOn(AreaObjectKey key)
+    {
+        // ARC-MAGIC-5630: a critter the session created has no row in the map's snapshot; the projectile rules find it by its key.
+        return _client.Flights.PressedRow(_scene.Session!, key) is { } row
+            && (AreaHeldThrowPress.AimsAtLiveCell(row.Type, _client.IsAreaCompanion(row.Key), row.WorldX is not null && row.WorldY is not null) ? _client.NpcCell(row) : _client.LiveCell(_scene.Session!, row)) is { } at
+            // TT6 (ARC-COMBAT-2425): the press on an object stores the object as the throw goal's target. ARC-SCRIPT-4483 (IAT42): every pressed object but a wall is an
+            // object press (a door or scenery too), so a lift that left the hero down puts nothing back; a critter is rolled for (AreaProjectileFlights.HeroThrowStruck), any other object hit at once (HeroThrowThing).
+            ? _client.Flights.ThrowPress(at, AreaHeldThrowPress.NamesObject(row.Type) ? key : null) : null;
+    }
+
+    /// <summary>The throw that a press on the object, or else on the tile of the map, would ask for with the thing on the cursor; null with none there or for an object that stands nowhere.</summary>
+    internal AreaHeroThrow? WouldThrow(AreaObjectKey? key, CellCoord tile) => _held._gameCursorItem is { } held && (key is { } on ? HeldThrowPressOn(on) : (tile, null)) is { } press
+        ? new(held.Item, press.Tile, held.Count, held.StackKind, press.Pressed) : null;
+
+    /// <summary>The chance of that throw, and whether it would start at all.</summary>
+    internal AreaProjectileFlights Flights => _client.Flights;
 
     /// <summary>
     /// The press of the held item at <paramref name="tile"/> (TT2, TT6; ARC-DEV-182, MIG13 S12b): the refusals that leave the item on the cursor (a companion on the tile, a boomerang still away, a hero that cannot act), then
