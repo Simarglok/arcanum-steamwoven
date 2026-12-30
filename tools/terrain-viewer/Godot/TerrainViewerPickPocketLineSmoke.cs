@@ -1,3 +1,4 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
@@ -10,10 +11,15 @@ namespace Arcanum.TerrainViewer;
 // The result line of an attempt at a pocket (ledger R6645-4) in the stages "pickpocket" and "pad": the message window's text and the line over the hero.
 public partial class ViewerToolsApp
 {
+    private int _refusalsBeforePocketLine;
+
     /// <summary>Forgets the lines over the hero and answers what the message window was given last, for <see cref="RequirePocketLine"/> after the attempt.</summary>
     private AreaMessageEntry? WatchPocketLine()
     {
         _floaters?.Field.Remove(HeroFloater);
+        // A stored message keeps a hover text out of the window for 3 s (ML2): the lines of the steps before are over.
+        _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
+        _refusalsBeforePocketLine = _itemRefusalMessagesPosted;
         return _messageLog.LastPosted;
     }
 
@@ -32,6 +38,8 @@ public partial class ViewerToolsApp
         var text = _gameBarContent!.Texts.SkillLine(number);
         var colour = number == PickPocketRules.SuccessLine ? FloaterColor.White : FloaterColor.Red;
         require(_messageLog.LastPosted is { Kind: AreaMessageKind.Hover } posted && !ReferenceEquals(posted, before) && posted.Title == text, $"the attempt is told in the message window: {seen}");
+        // What the move itself had to say, such as no room, is stored before it and keeps the window, as in the original.
+        require(ReferenceEquals(_messageLog.Shown, _messageLog.LastPosted) != (_itemRefusalMessagesPosted > _refusalsBeforePocketLine), $"the message window shows the line: '{_messageLog.Shown?.Title}', {seen}");
         require(HeroLines.Count(line => line.Text == text && line.Color == colour) == 1, $"the attempt is told once over the hero: {seen}");
         GD.Print($"ARC-UI-6758 native-smoke pocket-line line={number} window=\"{text}\" hero={colour} open={InventoryOpen}");
     }
@@ -86,6 +94,8 @@ public partial class ViewerToolsApp
     {
         if (System.Environment.GetEnvironmentVariable("ARC_POCKET_LINE_CAPTURE") is not { Length: > 0 } prefix) return;
         _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+        // A line begins below its box and fades in while it rises.
+        for (long until = 0; HeroLines.Count > 0 && !_floaters!.DrawnForSelfTest().Any(line => line.Owner == HeroFloater && line.Alpha > 200) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         using var shot = GetViewport().GetTexture().GetImage();
         require(shot.SavePng($"{prefix}-{name}.png") == Error.Ok, "the view was not saved: " + name);

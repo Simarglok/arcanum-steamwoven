@@ -157,7 +157,7 @@ public partial class ViewerToolsApp
                 Require(!InventoryOpen, "the attempt opened no window: " + _inventoryStatus);
                 Require(!measured || _itemSounds.Count == 0, "the attempt itself moves its item silently");
                 RequirePocketLine(before, Require);
-                await SavePocketLineViewAsync(_lastPickPocket is { Result.Moved: > 0 } ? "success" : "failure", Require);
+                if (ReferenceEquals(_messageLog.Shown, _messageLog.LastPosted)) await SavePocketLineViewAsync(_lastPickPocket is { Result.Moved: > 0 } ? "success" : "failure", Require);
             }
             // The next attempt needs the window again: the skill is used on the victim anew, once the run of the last one is over.
             void Reopen()

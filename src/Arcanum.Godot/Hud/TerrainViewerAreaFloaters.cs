@@ -90,7 +90,7 @@ public partial class TerrainViewerApp
         layer.Redraw();
     }
 
-    /// <summary>A line of text over <paramref name="owner"/> in the damage lines' own queue (0x4D5450), at any "text floaters" level: that level is the attacks' own test.</summary>
+    /// <summary>A line of text over <paramref name="owner"/> in the damage lines' own queue (0x4D5450). No level is asked here, as only the attacks do; at the "text floaters" level 0 the draw shows none of them (0x4D5310).</summary>
     private protected void FloatText(string owner, string text, FloaterColor color)
     {
         if (_readyMode != TerrainViewerMode.Area || _readyArea is null || text.Length == 0) return;
