@@ -17,9 +17,15 @@ Places are shares of the picture's width (x, from the left) and height (y, from 
 {parts}
 
 STYLE
-A 19th-century engineering drawing in pen and wash, made by hand with a steel pen, brown ink and a nearly dry brush. All in brown ink tones, from nearly black to very pale, no other colours. The form of every part is modelled by VISIBLE SEPARATE STROKES: hatching that follows the form, ink lines that swell and break, dry brush marks, small blots. Metal is worn, with scratches, dents and broken highlights; wood shows its grain as drawn lines. Pale surfaces have a few strokes too.
+The hand of image {style}: a 19th-century engraving in warm sepia, soft wash below and fine pen lines above. NOT a comic book, not a graphic novel.
+Soft sepia wash carries the form: from deep brown through many middle tones to pale tan. Most of the surface is middle brown. The lightest tone is pale tan, only as narrow bands and thin lines of light; no white patches, no black patches, no torn edges between light and dark.
+Each material has its own strokes:
+- METAL is smooth and hard: long, thin, straight lines that run along a tube or a plate, a calm band of light, a few tiny pits and fine scratches. No short dashes, no cracks, no grain: metal must never look like wood or bark.
+- WOOD alone has grain: short, slightly curved lines along the piece.
+- LEATHER and CLOTH are matt, with folds and stitches; GLASS is clear, with one or two thin lights.
+No outline round the object: its edge is where the brown tone ends, with a thin line of light on the upper side. All in one warm sepia brown; no grey, no pure black, no other colour.
 Here: {surface}
-NOT wanted: smooth gradients, airbrush, surfaces like plastic or porcelain, a 3D render, a photograph, gloss.
+NOT wanted: hard black contour, flat patches of tone, airbrush without lines, plastic, a 3D render, a photograph.
 
 LIGHT
 The light falls from the upper left. Keep the large light and dark areas where LAYOUT has them: pale parts stay pale, dark parts stay dark. No shadow of the object on the background.
