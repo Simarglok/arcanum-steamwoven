@@ -32,8 +32,8 @@ public partial class LauncherPanel
     {
         row.AddChild(new Control { CustomMinimumSize = new Vector2(8, 0) });
         _hdArchive = MakeButton("HdArchive", "", () => HdArchivePressed?.Invoke());
-        _hdArchive.CustomMinimumSize = new Vector2(190, 30);
-        _hdArchiveProgress = MakeProgress("HdArchiveProgress", 72);
+        _hdArchive.CustomMinimumSize = new Vector2(208, 30); // the date's text has the margins of its neighbours
+        _hdArchiveProgress = MakeProgress("HdArchiveProgress", 54);
         _hdArchiveLine = new Label { Name = "HdArchiveLine", Modulate = dark, VerticalAlignment = VerticalAlignment.Center, CustomMinimumSize = new Vector2(0, 30), ClipText = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         foreach (var control in new Control[] { _hdArchive, _hdArchiveProgress, _hdArchiveLine }) row.AddChild(control);
         _hdArchiveDialog = new FileDialog

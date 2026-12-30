@@ -27,11 +27,12 @@ public enum HdArchiveLookStatus
 /// <param name="File">The file the status speaks of.</param>
 /// <param name="Archive">What it says of itself, when it was read.</param>
 /// <param name="Changed">The file's own time, for one that could not be read: a hint, never a reason to offer it.</param>
-public sealed record HdArchiveLookResult(HdArchiveLookStatus Status, string? File = null, HdArchiveDescription? Archive = null, DateTimeOffset? Changed = null);
+/// <param name="Place">Where the file of a <see cref="HdArchiveLookStatus.Newer"/> is; not here means that only the description beside it was read.</param>
+public sealed record HdArchiveLookResult(HdArchiveLookStatus Status, string? File = null, HdArchiveDescription? Archive = null, DateTimeOffset? Changed = null, HdFilePlace Place = HdFilePlace.Here);
 
 /// <summary>
 /// Looks for a newer <see cref="HdArchive"/> in one folder. Of a file whose bytes are here it reads the description and the end of the zip, some kilobytes; any other file is only
-/// named, never opened, because a read would fetch gigabytes. Whether an archive is newer is decided by its description. (ARC-DEV-6659)
+/// named, never opened, because a read would fetch gigabytes; the small description beside it tells what it is, when there is one. Whether an archive is newer is decided by its description. (ARC-DEV-6659)
 /// </summary>
 public static class HdArchiveLook
 {
@@ -58,7 +59,8 @@ public static class HdArchiveLook
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return new(HdArchiveLookStatus.NoFolder); }
         // Only the newest counts: when that is the installed HD again, the ones before it are no news.
-        var newest = seen.Where(look => look.Archive is not null && look.Status == HdArchiveLookStatus.Newer).MaxBy(look => look.Archive!.Created);
+        var newest = seen.Where(look => look.Archive is not null && look.Status == HdArchiveLookStatus.Newer)
+            .OrderByDescending(look => look.Archive!.Created).ThenBy(look => look.Place != HdFilePlace.Here).FirstOrDefault();
         if (newest is not null && !IsNewer(newest.Archive!, installed)) newest = newest with { Status = HdArchiveLookStatus.Current };
         if (newest is { Status: HdArchiveLookStatus.Newer }) return newest;
         foreach (var status in new[] { HdArchiveLookStatus.Unfinished, HdArchiveLookStatus.CloudOnly, HdArchiveLookStatus.CannotTell })
@@ -92,9 +94,12 @@ public static class HdArchiveLook
         if (entry is not FileInfo info || IsPartial(entry.Name)) return Say(HdArchiveLookStatus.Unfinished);
         switch (place(entry.FullName))
         {
-            case HdFilePlace.CloudOnly: return Say(HdArchiveLookStatus.CloudOnly);
-            case HdFilePlace.Unknown: return Say(HdArchiveLookStatus.CannotTell);
+            case HdFilePlace.CloudOnly: return Beside(HdFilePlace.CloudOnly) ?? Say(HdArchiveLookStatus.CloudOnly);
+            case HdFilePlace.Unknown: return Beside(HdFilePlace.Unknown) ?? Say(HdArchiveLookStatus.CannotTell);
         }
+        // The description may arrive before its archive: until the sizes agree the archive is not the one it speaks of.
+        HdArchiveLookResult? Beside(HdFilePlace where) => !ours || HdArchive.ReadBeside(entry.FullName, limits) is not { } beside ? null
+            : beside.ArchiveBytes != info.Length ? Say(HdArchiveLookStatus.Unfinished) : new(HdArchiveLookStatus.Newer, entry.FullName, beside.Description, null, where);
         if (info.Length == 0) return Say(HdArchiveLookStatus.Unfinished);
         try
         {

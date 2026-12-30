@@ -24,8 +24,8 @@ public partial class ViewerToolsApp
         void Old(LauncherHdArchiveScreen screen) => screen.Installed(Archive(20), null, HdArchiveRepair.Nothing);
 
         var watched = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Steamwoven");
-        LauncherHdArchiveScreen Looked(HdArchiveLookStatus status) => Screen(Old, screen => screen.Look(watched), screen => screen.Looked(status is HdArchiveLookStatus.Newer or HdArchiveLookStatus.Current
-            ? new(status, System.IO.Path.Combine(watched, "steamwoven-hd.zip"), Archive(30))
+        LauncherHdArchiveScreen Looked(HdArchiveLookStatus status, HdFilePlace place = HdFilePlace.Here) => Screen(Old, screen => screen.Look(watched), screen => screen.Looked(status is HdArchiveLookStatus.Newer or HdArchiveLookStatus.Current
+            ? new(status, System.IO.Path.Combine(watched, "steamwoven-hd.zip"), Archive(30), null, place)
             : new(status, System.IO.Path.Combine(watched, "steamwoven-hd.zip"), null, new(2026, 12, 30, 12, 0, 0, TimeSpan.Zero))));
 
         panel.HdPackForSelfTest(HdPackSourceMode.Auto);
@@ -44,6 +44,8 @@ public partial class ViewerToolsApp
                      ("hd-7-damaged", Screen(Old, Begin, screen => screen.Ended(new(HdArchiveStatus.Damaged))), true),
                      ("hd-9-none-watched", Screen(Old, screen => screen.Look(null)), true),
                      ("hd-10-newer", Looked(HdArchiveLookStatus.Newer), true),
+                     ("hd-18-newer-maybe-cloud", Looked(HdArchiveLookStatus.Newer, HdFilePlace.Unknown), true),
+                     ("hd-19-newer-cloud", Looked(HdArchiveLookStatus.Newer, HdFilePlace.CloudOnly), true),
                      ("hd-11-cloud", Looked(HdArchiveLookStatus.CloudOnly), true),
                      ("hd-12-no-telling", Looked(HdArchiveLookStatus.CannotTell), true),
                      ("hd-13-unfinished", Looked(HdArchiveLookStatus.Unfinished), true),
@@ -58,6 +60,7 @@ public partial class ViewerToolsApp
             require(panel._hdArchive.Visible && panel._hdArchive.Text == screen.Button && panel._hdArchive.Disabled != enabled && panel._hdArchiveLine.Text == screen.Line
                 && panel._hdArchiveMessage.Visible == screen.Message.Length > 0, $"the archive's part of the row shows ({name})");
             require(panel.PlayEnabledForSelfTest == (play && !screen.Working) && panel.HdEnabledForSelfTest() == !screen.Working, $"no Play and no other choice of HD during an install ({name})");
+            require(panel._hdArchive.GetThemeFont("font").GetStringSize(panel._hdArchive.Text, fontSize: panel._hdArchive.GetThemeFontSize("font_size")).X + 16 <= panel._hdArchive.Size.X, $"the button's text has margins ({name})");
             require(panel._hdFolder.Visible && panel._hdFolderLine.Text == screen.FolderLine && panel._hdFolderChoose.Disabled == screen.Working && panel._hdFolderForget.Visible == screen.HasFolder, $"the row of the folder shows ({name})");
             await HdArchiveFits(name, require);
             if (enabled)

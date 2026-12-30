@@ -132,7 +132,7 @@ class HdArchiveTests(unittest.TestCase):
             self.assertEqual((code, made.call_count), (0, 1), said)
             first = (self.one / ha.FILE_NAME).read_bytes()
             self.assertEqual(first, (self.two / ha.FILE_NAME).read_bytes())
-            self.assertEqual(sorted(os.listdir(self.one)), ["note.txt", ha.FILE_NAME])
+            self.assertEqual(sorted(os.listdir(self.one)), ["note.txt", ha.NOTE_NAME, ha.FILE_NAME])
             code, said = self.publish()
             self.assertEqual((code, made.call_count, said.count("up to date")), (0, 1, 2), said)
             (self.two / ha.FILE_NAME).unlink()
@@ -150,6 +150,60 @@ class HdArchiveTests(unittest.TestCase):
         code, said = self.publish()
         self.assertEqual((code, said.count("holds the same files"), (self.one / ha.FILE_NAME).stat().st_mtime_ns), (0, 2, before), said)
         self.assertEqual(self.publish()[1].count("is the installed HD"), 2)
+
+    def test_the_description_beside_the_archive_speaks_of_it(self):
+        self.publish()
+        for folder in (self.one, self.two):
+            note = json.loads((folder / ha.NOTE_NAME).read_text())
+            self.assertEqual(note, {"schema": 1, "kind": ha.NOTE_KIND, "archive": {"file": ha.FILE_NAME, "bytes": (folder / ha.FILE_NAME).stat().st_size}, "description": ha.read_head(folder / ha.FILE_NAME)})
+        self.assertEqual(self.run_it("--status")[1].count(f"{ha.NOTE_NAME} fits it"), 2)
+
+    def test_an_archive_that_is_there_only_gets_its_description(self):
+        self.publish()
+        before = (self.one / ha.FILE_NAME).stat()
+        right = (self.one / ha.NOTE_NAME).read_text()
+        with mock.patch.object(ha, "write_archive", side_effect=AssertionError("the archive is not made again")):
+            for wrong in (None, "{", "[]", right.replace('"bytes"', '"other"', 1), right.replace("Z", "", 1), "x" * 70_000):
+                (self.one / ha.NOTE_NAME).unlink()
+                if wrong is not None:
+                    (self.one / ha.NOTE_NAME).write_text(wrong)
+                self.assertIn("missing or of another archive", self.run_it("--status")[1])
+                self.assertIn(f"One: would get {ha.NOTE_NAME}", self.publish("--dry-run")[1])
+                code, said = self.publish()
+                self.assertEqual((code, (self.one / ha.NOTE_NAME).read_text(), said.count("beside the archive")), (0, right, 1), said)
+            (self.one / ha.NOTE_NAME).unlink()
+            with mock.patch.object(ha, "DATALESS", -1), mock.patch.object(ha, "read_head", side_effect=AssertionError("read")):
+                if getattr(before, "st_flags", 0):
+                    self.assertEqual(self.publish()[0], 1)
+            (self.one / ha.NOTE_NAME).mkdir()
+            code, said = self.publish()
+            self.assertEqual((code, said.count("not a plain file")), (1, 1), said)
+            (self.one / ha.NOTE_NAME).rmdir()
+        now = (self.one / ha.FILE_NAME).stat()
+        self.assertEqual((now.st_ino, now.st_mtime_ns), (before.st_ino, before.st_mtime_ns))
+
+    def test_the_description_comes_after_its_archive(self):
+        real, seen = os.replace, []
+        def replace(source, target):
+            if Path(target).parent == self.one:
+                seen.append(Path(target).name)
+            real(source, target)
+        with mock.patch.object(ha.os, "replace", replace):
+            self.publish()
+        self.assertEqual(seen, [ha.FILE_NAME, ha.NOTE_NAME])
+        old = (self.one / ha.NOTE_NAME).read_text()
+        (self.pack / "INDEX.md").write_text("newer")
+        def refused(source, target):
+            if Path(target).name == ha.NOTE_NAME:
+                raise PermissionError(1, "Operation not permitted", str(target))
+            real(source, target)
+        with mock.patch.object(ha.os, "replace", refused):
+            code, said = self.publish()
+        self.assertEqual((code, (self.one / ha.NOTE_NAME).read_text(), said.count("FAIL ")), (1, old, 3), said)
+        self.assertNotIn(str(self.tmp), said)
+        with mock.patch.object(ha, "write_archive", side_effect=AssertionError("only the description is missing")):
+            self.assertEqual(self.publish()[0], 0)
+        self.assertEqual(sorted(os.listdir(self.one)), sorted([ha.NOTE_NAME, ha.FILE_NAME]))
 
     def test_a_target_that_fails_is_named_and_the_others_are_served(self):
         blocked = self.tmp / "cloud3" / "Steamwoven"
@@ -183,7 +237,7 @@ class HdArchiveTests(unittest.TestCase):
         for broken, reason in ((torn, "differs from the archive"), (refused, "Operation not permitted")):
             with mock.patch.object(ha.shutil, "copyfile", broken):
                 code, said = self.publish()
-            self.assertEqual((code, (self.one / ha.FILE_NAME).read_bytes(), os.listdir(self.one)), (1, old, [ha.FILE_NAME]), said)
+            self.assertEqual((code, (self.one / ha.FILE_NAME).read_bytes(), sorted(os.listdir(self.one))), (1, old, sorted([ha.FILE_NAME, ha.NOTE_NAME])), said)
             self.assertIn(reason, said)
             self.assertNotIn(str(self.tmp), said)
         self.assertEqual(self.publish()[0], 0)
@@ -197,7 +251,7 @@ class HdArchiveTests(unittest.TestCase):
             return mock.Mock(free=ha.SPARE + size - left)
         with mock.patch.object(ha.shutil, "disk_usage", usage):
             code, said = self.publish()
-        self.assertEqual((code, os.listdir(self.one)), (0, [ha.FILE_NAME]), said)
+        self.assertEqual((code, sorted(os.listdir(self.one))), (0, sorted([ha.FILE_NAME, ha.NOTE_NAME])), said)
 
     def test_notes_that_cannot_be_kept_or_read_stop_no_target(self):
         real = hp.atomic_write

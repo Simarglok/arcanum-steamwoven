@@ -47,7 +47,7 @@ reopens it, and the build/import tooling ARC-DEV-003 stays deferred ([decision](
 | Traced interface fonts (ARC-DEV-355) | `local/hd-font/out/<art>-<name>/` (frames, `font.json`, `receipt.json`) | **no** | local 4× coverage glyph frames from the player's own fonts, written by [`tools/hd_font`](hd-font.md); built into a **separate staging pack** `local/res095/pack-out/interface-fonts/` and added to the installed pack only by `apply --add-new` ([below](#traced-fonts-in-the-pack-arc-dev-361)), never by a rebuild of the pack |
 | Backups of every change | `~/Library/Application Support/Arcanum Steamwoven Game/hd-pack-backups/<TASK>-<old manifest sha12>/` | no | the old manifest, the replaced files, `RECEIPT.json` |
 | iCloud copy (ARC-DEV-349) | `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Arcanum Steamwoven/hd_pack/` (reached as the one symlink `local/hd-packs`; the folder keeps its own name `hd_pack`, the pack is `hd_pack/interface-redraw-4x`) | no | cross-device store inside the owner's Obsidian vault; a **mirror of the installed pack**, never a build target ([below](#icloud-copy-arc-dev-349)). It replaced the Google Drive copy (`~/Library/CloudStorage/GoogleDrive-<account>/My Drive/Steamwoven/hd_pack/`), which stays untouched, is no longer updated and is deleted only with the owner's say-so |
-| HD archive for other devices (ARC-DEV-6660) | `steamwoven-hd.zip` in the target folders of `local/hd-archive/targets.json` (today a folder `Steamwoven` in Google Drive and one in iCloud Drive) | no | pack, fonts and baked kit in one file, written only by `./arcanum hd-archive --publish` ([below](#the-hd-archive-in-the-cloud-folders-arc-dev-6660)) |
+| HD archive for other devices (ARC-DEV-6660) | `steamwoven-hd.zip` and its description `steamwoven-hd.json` in the target folders of `local/hd-archive/targets.json` (today a folder `Steamwoven` in Google Drive and one in iCloud Drive) | no | pack, fonts and baked kit in one file, written only by `./arcanum hd-archive --publish` ([below](#the-hd-archive-in-the-cloud-folders-arc-dev-6660)) |
 | Cold sources: the player's own installation | `/Applications/Arcanum/modules/Arcanum.dat` | no | the importer reads it, nothing writes it |
 
 `local/hd-packs` is **not a local folder**: it is a symlink into the Obsidian vault in iCloud. A path under it reaches the
@@ -398,7 +398,7 @@ One file, `steamwoven-hd.zip`, carries the whole HD to another device: the insta
 
 ```sh
 ./arcanum hd-archive --publish --dry-run    # what each target would get
-./arcanum hd-archive --publish              # make the archive once, put it into every target
+./arcanum hd-archive --publish              # make the archive once, put it into every target, its description beside it
 ./arcanum hd-archive --status               # date, "the installed HD" or not, upload
 ./arcanum hd-archive --out FILE.zip         # only the archive, as a new file
 ```
@@ -409,7 +409,8 @@ publishes once, not after each (coordinator's decision, 2026-12-29: 3.4 GB go to
 next `--publish` serves it. The `mirror` stays: the game on the Mac reads the loose files, never the archive.
 
 - **Standing permission** (owner, 2026-12-29, relayed by the coordinator, [#6660](https://github.com/Simarglok/arcanum-steamwoven/issues/6660)): «И доработай скрипты и правила - нужно чтобы пак после обновления собирался в архив на Google Drive + iCloud Drive».
-  It covers the file `steamwoven-hd.zip` in the two target folders, the player's fonts inside it included. Nothing else in those folders is changed or deleted, and the
+  It covers the file `steamwoven-hd.zip` in the two target folders, the player's fonts inside it included, and since 2026-12-30 the small file `steamwoven-hd.json` beside it
+  (owner, [#6659](https://github.com/Simarglok/arcanum-steamwoven/issues/6659): «да, принимаю вид и файл с описанием рядом с архивом»). Nothing else in those folders is changed or deleted, and the
   archive goes nowhere else: it holds derived art and fonts that may not be passed on.
 - **Targets.** `local/hd-archive/targets.json` of the main checkout, ignored by git, because a cloud path may hold an account; no path, address or account goes
   into git, an issue or a PR, and the command prints only the names:
@@ -423,6 +424,8 @@ next `--publish` serves it. The `mirror` stays: the game on the Mac reads the lo
 - **What a run does.** It waits up to 15 minutes for the locks of the pack's and the kit's installs and holds them while it reads. Every file is read and hashed once and
   compared with the pack's and the kit's manifests; a file that changed meanwhile, a damaged one or a name Windows cannot hold stops it. The archive is built in
   `local/hd-archive/` (3.4 GB, gone afterwards), copied beside the old one in each target, read again, compared by its SHA-256 and only then renamed over it.
+- **The description beside it** ([format](../formats/hd-pack.md#the-description-beside-the-archive-arc-dev-6659)) is taken from the archive that lies in the target and written after it, by a temporary file and a
+  rename. A target whose archive is up to date but has no fitting description gets only that: the archive is neither made nor copied again. `--status` says whether it fits the archive.
 - **Nothing to do.** When no file of pack and kit has another size or time than at the last run, the target is left alone; when only times differ, the archive is made, and a
   target that holds the same files is still left alone.
 - **`--status`** hashes the installed files only when their times differ from the last run. The upload is what macOS says of the file; for a folder it does not know as a cloud folder, `upload unknown`.

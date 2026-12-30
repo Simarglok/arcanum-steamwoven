@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Arcanum.Data.Hd;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -84,6 +85,68 @@ public sealed partial class HdArchiveTests
         Assert.AreEqual(HdArchiveLookStatus.Unfinished, Look().Status);
         Put(Archive(Files("two")), "steamwoven-hd (1).zip");
         Assert.AreEqual(HdArchiveLookStatus.Newer, Look().Status, "a whole newer one beside it");
+    }
+
+    /// <summary>The description beside the archive as <c>./arcanum hd-archive --publish</c> writes it, with whatever a test spoils.</summary>
+    private string Beside(string archive, Action<JsonObject>? spoil = null)
+    {
+        var note = new JsonObject
+        {
+            ["schema"] = 1, ["kind"] = HdArchive.NoteKind, ["archive"] = new JsonObject { ["file"] = "steamwoven-hd.zip", ["bytes"] = new FileInfo(archive).Length },
+            ["description"] = JsonNode.Parse(HdArchive.ReadDescription(archive).Description!.Raw),
+        };
+        spoil?.Invoke(note);
+        var path = Path.Combine(Watched, HdArchive.HeadFile);
+        File.WriteAllText(path, note.ToJsonString());
+        return path;
+    }
+
+    [TestMethod]
+    public void The_description_beside_an_archive_that_may_not_be_opened_tells_what_it_is()
+    {
+        var file = Put(Archive(Files("one")));
+        var installed = HdArchive.ReadDescription(file).Description!;
+        Beside(file);
+        Assert.AreEqual(HdArchiveLookStatus.Current, Look(installed, HdFilePlace.Unknown).Status, "the installed HD");
+        Put(Archive(Files("two"), created: "2026-12-30T08:00:00Z"));
+        var newer = Beside(file);
+        using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) // an open of the archive would fail
+            foreach (var place in new[] { HdFilePlace.CloudOnly, HdFilePlace.Unknown })
+            {
+                var found = Look(installed, place);
+                Assert.AreEqual((HdArchiveLookStatus.Newer, file, new DateTimeOffset(2026, 12, 30, 8, 0, 0, TimeSpan.Zero), place), (found.Status, found.File, found.Archive!.Created, found.Place));
+            }
+        Assert.AreEqual(HdFilePlace.Here, Look(installed).Place);
+        foreach (var bytes in new[] { 1, new FileInfo(file).Length + 1 })
+        {
+            Beside(file, note => note["archive"]!["bytes"] = bytes);
+            Assert.AreEqual(HdArchiveLookStatus.Unfinished, Look(installed, HdFilePlace.Unknown).Status, "the description came before its archive");
+        }
+        File.Delete(newer);
+        Assert.AreEqual(HdArchiveLookStatus.CannotTell, Look(installed, HdFilePlace.Unknown).Status, "no description beside it");
+    }
+
+    [TestMethod]
+    public void A_wrong_description_beside_the_archive_is_as_none()
+    {
+        var file = Put(Archive(Files("one")));
+        foreach (var (name, spoil) in new (string, Action<JsonObject>)[]
+                 {
+                     ("kind", note => note["kind"] = "other"), ("schema", note => note["schema"] = 2), ("a field more", note => note["more"] = 1), ("no archive", note => note.Remove("archive")),
+                     ("another file", note => note["archive"]!["file"] = "../other.zip"), ("size", note => note["archive"]!["bytes"] = -1), ("size as text", note => note["archive"]!["bytes"] = "5"),
+                     ("date", note => note["description"]!["createdUtc"] = "soon"), ("pack", note => note["description"]!["pack"]!["id"] = "../x"), ("too large", note => note["kind"] = new string('x', 70_000)),
+                 })
+        {
+            Beside(file, spoil);
+            Assert.AreEqual(HdArchiveLookStatus.CloudOnly, Look(place: HdFilePlace.CloudOnly).Status, name);
+        }
+        var path = Beside(file);
+        foreach (var text in new[] { "", "{", "[]", "null" })
+        {
+            File.WriteAllText(path, text);
+            Assert.AreEqual(HdArchiveLookStatus.CannotTell, Look(place: HdFilePlace.Unknown).Status, text);
+        }
+        Assert.AreEqual(HdArchiveLookStatus.Newer, Look().Status, "an archive that is here speaks for itself");
     }
 
     [TestMethod]

@@ -79,7 +79,8 @@ public sealed class LauncherHdArchiveScreen(bool windows)
         var changed = result.Changed is { } date ? $" ({Date(date)})" : "";
         FolderLine = _folder + ": " + result.Status switch
         {
-            HdArchiveLookStatus.Newer => (InstalledDate is null ? "HD of " : "newer HD of ") + Date(result.Archive!.Created),
+            HdArchiveLookStatus.Newer => (InstalledDate is null ? "HD of " : "newer HD of ") + Date(result.Archive!.Created)
+                + result.Place switch { HdFilePlace.Here => "", HdFilePlace.CloudOnly => ", but only in the cloud", _ => ", may still be in the cloud" },
             HdArchiveLookStatus.Current => "no newer HD",
             HdArchiveLookStatus.CloudOnly => $"{file}{changed} is only in the cloud",
             HdArchiveLookStatus.CannotTell => $"{file}{changed} may be only in the cloud",

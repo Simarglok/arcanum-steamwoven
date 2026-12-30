@@ -84,7 +84,7 @@ internal sealed class LauncherHdArchive
         }
         if (!Mine()) return;
         // No name of a folder or a file is printed: a cloud program puts the account into them.
-        GD.Print($"ARC-DEV-6659 look for an HD archive status={result.Status} created={result.Archive?.Created.ToString("O") ?? "none"} installed={installed?.Created.ToString("O") ?? "none"} ms={clock.ElapsedMilliseconds}");
+        GD.Print($"ARC-DEV-6659 look for an HD archive status={result.Status} place={result.Place} created={result.Archive?.Created.ToString("O") ?? "none"} installed={installed?.Created.ToString("O") ?? "none"} ms={clock.ElapsedMilliseconds}");
         _screen.Looked(result);
         Show();
         bool Mine() => _look == own && !own.IsCancellationRequested && GodotObject.IsInstanceValid(_panel);

@@ -59,6 +59,8 @@ public sealed class LauncherHdArchiveScreenTests
         foreach (var (result, line) in new (HdArchiveLookResult, string)[]
                  {
                      (new(HdArchiveLookStatus.Newer, file, Archive), "newer HD of 2026-12-29"),
+                     (new(HdArchiveLookStatus.Newer, file, Archive, null, HdFilePlace.Unknown), "newer HD of 2026-12-29, may still be in the cloud"),
+                     (new(HdArchiveLookStatus.Newer, file, Archive, null, HdFilePlace.CloudOnly), "newer HD of 2026-12-29, but only in the cloud"),
                      (new(HdArchiveLookStatus.Current, file, Archive), "no newer HD"),
                      (new(HdArchiveLookStatus.CloudOnly, file, null, changed), "steamwoven-hd.zip (2026-12-30) is only in the cloud"),
                      (new(HdArchiveLookStatus.CannotTell, file, null, changed), "steamwoven-hd.zip (2026-12-30) may be only in the cloud"),
