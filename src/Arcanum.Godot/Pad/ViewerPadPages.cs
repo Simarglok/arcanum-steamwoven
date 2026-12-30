@@ -81,7 +81,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
         _client = client;
         (Frame, _amount, LandMap) = (new(this), new(this), new(client, () => client.MessageLog));
         TownMap = new(client, LandMap);
-        _bag = new(client, Frame) { Seconds = () => Seconds, ThrowNow = () => _pad.Turn.Throw };
+        _bag = new(client, Frame) { Seconds = () => Seconds, ThrowNow = () => _pad.Turn.Throw, GivingNow = item => _pad._choice.Giving(item) };
         (_search, _belongings) = (new(client, Frame, companions: false) { Seconds = () => Seconds }, new(client, Frame, companions: true) { Seconds = () => Seconds });
         (_trade, _shop) = (new(client, Frame, shop: false) { Seconds = () => Seconds }, new(client, Frame, shop: true) { Seconds = () => Seconds });
         _service = new(client, Frame) { Seconds = () => Seconds };
@@ -134,8 +134,8 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
                 new PadReadingPage(new ViewerPadReading(_pad, _client), () => Frame.Return(PadTab.Inventory)),
                 new PadRestPage(this, Frame, () => _pad.Layers.Held(rest)),
                 _fate,
-                new PadLandMapPage(LandMap, Frame, () => _pad.Layers, Measure),
-                new PadTownMapPage(TownMap, Frame, () => _pad.Layers, Measure),
+                new PadLandMapPage(LandMap, Frame, () => _pad.Layers, Measure, () => _pad.Look),
+                new PadTownMapPage(TownMap, Frame, () => _pad.Layers, Measure, () => _pad.Look),
                 new PadSchematicsPage(_schematics, Frame, () => _pad.Layers.Held(schematics), id => _pad.Layers.SetFocus(schematics, id)),
                 new PadSpellsPage(new ViewerPadSpells(_pad.Scene, _client, Measure), Frame, () => _pad.Layers.Held(PadPages.Spells), id => _pad.Layers.SetFocus(id), _pad.Put),
             ];
@@ -146,7 +146,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     public PadAmountPage? Amount => _amount.Asked ? _amount : null;
 
     public double Seconds => _pad.ControllerNow;
-    public double Measure(string text, double size, bool heavy) => _pad.EnsureCanvas().Measure(text, size, heavy);
+    public double Measure(string text, double size, bool heavy) => _pad.Measure(text, size, heavy);
 
     public (PadOpening Opening, string Why) Open(PadTab tab)
     {

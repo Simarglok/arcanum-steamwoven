@@ -63,9 +63,13 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
     /// <summary>For so many seconds after the hero can act a press gives no order: it was meant for what was before.</summary>
     public const double Settles = .25;
 
-    private const double LampsX = 388, LampsY = 922, LampsWide = 584, LampsHigh = 48, LampGap = 5;
+    private const double LampsY = 922, LampsHigh = 48, LampGap = 5;
     private const int MostLamps = 24;
     private static readonly PadColour Lamp = new(0x8c, 0xd9, 0x9a);
+
+    // Between the values of the hero, which grow with the text, and the slots.
+    private double LampsX => PadHud.Beside(world.Look);
+    private double LampsWide => PadSlots.X - 12 - LampsX;
 
     private readonly PadTargetPlate _plate = new();
     private readonly PadStickSteps _marker = new();
@@ -94,6 +98,8 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
     // The hero can act, and has for long enough that a press is meant for it.
     private PadTurnView? Mine => _mine >= Settles ? port.View : null;
 
+    public bool FitsText => true;
+
     public IReadOnlyList<PadElement> Elements()
     {
         if (port.View is not { } view) { _plate.Forget(); return []; }
@@ -103,7 +109,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
         if (!view.AtHero) elements.Add(new("mark", view.OnGround ? PadElementKind.Ground : PadElementKind.Ring, view.Target.Ground));
         // The menu names the target itself, and at the names his stands there already.
         if (!world.MenuOpen && !world.NamesStand && !slots.IsOpen)
-            elements.AddRange(_plate.Elements(view.Target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, world.KeepInView, world.Free, world.Family, world.Measure));
+            elements.AddRange(_plate.Elements(view.Target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, world.KeepInView, world.Free, world.Family, world.Measure, world.Look));
         var lamps = Math.Min(MostLamps, view.Points);
         var wide = (LampsWide - 2 * 12 + LampGap) / MostLamps;
         if (lamps > 0) elements.Add(new("lamps", PadElementKind.Panel, new(LampsX, LampsY, 2 * 12 + lamps * wide - LampGap, LampsHigh)));

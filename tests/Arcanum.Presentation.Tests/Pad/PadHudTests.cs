@@ -19,7 +19,7 @@ public sealed class PadHudTests
 
     private static PadHudFacts Calm => new(new(52, 60, 41, 50, 0), new(2, 0), new(24, BarCounterRules.AmmoIcons[1]), 14 * Hour + 5 * 60_000);
 
-    private static PadHudFacts Full => Calm with
+    internal static PadHudFacts Full => Calm with
     {
         Life = new(9, 60, 3, 50, 35), Fate = new(100, 0b101), Prowls = true, Fights = true, Points = 14, News = ["level up", "logbook", "bag", "map"],
         Spells = ["Shield of Protection", "Agility of Fire", "Invisibility", "Familiar", "Hasten"],

@@ -199,20 +199,29 @@ public static class PadHud
 
     private static bool Down(AreaLife life) => life.Health <= 0 || life.Fatigue <= 0;
 
-    public static IReadOnlyList<PadElement> Elements(PadHudFacts facts, IReadOnlyList<string> messages, PadMeasure measure)
+    /// <summary>Where the place beside the values of the hero begins.</summary>
+    public static double Beside(PadLook look) { ArgumentNullException.ThrowIfNull(look); return Left + VitalWidth * look.Text + 12; }
+
+    /// <param name="measure">The widths of the look (<see cref="PadLook.Widths"/>).</param>
+    public static IReadOnlyList<PadElement> Elements(PadHudFacts facts, IReadOnlyList<string> messages, PadMeasure measure, PadLook? look = null)
     {
+        var larger = (look ?? PadLook.Usual).Text;
+        // What larger letters add to the height of a line, and the sizes that go with them.
+        var add = Text * (larger - 1);
+        var (plate, vital, column, step, message) = (Math.Max(Plate, Text * larger + 14), VitalWidth * larger, CompanionWidth * larger, CompanionWidth * larger + CompanionStep - CompanionWidth, MessageWidth * larger);
         ArgumentNullException.ThrowIfNull(facts);
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(measure);
         var elements = new List<PadElement>();
         double Wide(string text, double size) => Math.Ceiling(measure(text, size, false)) + Padding + 2;
-        PadElement Label(string id, string text, double x, double y, double size = Text, double height = Plate) => new(id, PadElementKind.Label, new(x, y, Wide(text, size), height), text, size);
+        PadElement Label(string id, string text, double x, double y, double size = Text, double height = 0) => new(id, PadElementKind.Label, new(x, y, Wide(text, size), height > 0 ? height : plate), text, size);
 
         var life = facts.Life;
-        Vital("fatigue", "Fatigue", 986, life.Fatigue, life.MaxFatigue, Fatigue, false);
-        Vital("health", "Health", 938, life.Health, life.MaxHealth, life.Poisoned ? Poison : Health, true);
-        var low = 938d;
-        var counter = Label("stock", $"{Stock(facts.Counter)} {facts.Counter.Value}", Left, low - Gap - Plate);
+        var lowest = 986 - add;
+        var low = lowest - 48 - add;
+        Vital("fatigue", "Fatigue", lowest, life.Fatigue, life.MaxFatigue, Fatigue, false);
+        Vital("health", "Health", low, life.Health, life.MaxHealth, life.Poisoned ? Poison : Health, true);
+        var counter = Label("stock", $"{Stock(facts.Counter)} {facts.Counter.Value}", Left, low - Gap - plate);
         elements.Add(counter);
         if (life.Poisoned) elements.Add(Label("poison", $"Poison {life.Poison}", counter.Box.Right + Gap, counter.Box.Y));
         if (ShowsCompanions(facts)) Companions(counter.Box.Y - Gap);
@@ -225,16 +234,19 @@ public static class PadHud
         var rightFrom = Right - width - Gap - Wide(fate, Head);
         elements.Add(Label("fate", fate, rightFrom, Top, Head, Clock));
         var y = Top + Clock + Gap;
+        // Beside the values; larger, it would have no room there between the prompts, the slots and what a choice asks, and stands under the clock.
+        var turn = facts.Points is { } points ? $"Your turn: {points} {(points == 1 ? "point" : "points")}" : facts.Acting is { } acting ? acting + " acts" : string.Empty;
+        if (larger > 1 && turn.Length > 0) RightLine([turn], "turn");
         RightLine([.. facts.Fights ? ["Combat"] : Array.Empty<string>(), .. facts.Prowls ? ["Prowling"] : Array.Empty<string>()], "sign");
         if (facts.News.Count > 0) RightLine(["New: " + string.Join(", ", facts.News)], "news");
         for (var i = 0; i < facts.Spells.Count; i++) RightLine(["Kept up: " + facts.Spells[i]], "spell " + i);
 
-        if (facts.Points is { } points) elements.Add(Label("turn", $"Your turn: {points} {(points == 1 ? "point" : "points")}", 388, 978, Head, Clock));
-        else if (facts.Acting is { } acting) elements.Add(Label("turn", acting + " acts", 388, 978, Head, Clock));
+        if (larger == 1 && turn.Length > 0) elements.Add(Label("turn", turn, Beside(PadLook.Usual), 978, Head, Clock));
 
         // A name is cut only where all of them would not fit between the messages and the clock.
-        const double middle = 1020;
-        var room = 2 * Math.Min(middle - 582, rightFrom - Gap - middle);
+        // Larger, they have the whole line before the clock, and the messages begin below it.
+        var middle = larger == 1 ? 1020 : (Left + rightFrom - Gap) / 2;
+        var room = larger == 1 ? 2 * Math.Min(middle - 582, rightFrom - Gap - middle) : rightFrom - Gap - Left;
         var more = facts.OrderMore > 0 ? Wide("+" + facts.OrderMore, Text) + Gap : 0;
         double[] wide = [.. facts.Order.Select(row => Math.Min(Wide(row.Name, Text), Math.Floor((room - more) / facts.Order.Count) - Gap))];
         var at = Math.Round(middle - (wide.Sum(name => name + Gap) + more - Gap) / 2);
@@ -242,11 +254,11 @@ public static class PadHud
             elements.Add(new("order " + (i + 1), PadElementKind.Label, new(at, Top, wide[i], Clock), facts.Order[i].Name, Text) { Centred = true, Marked = facts.Order[i].Acts, Ink = facts.Order[i].Acts ? null : PadPicture.Dim });
         if (facts.OrderMore > 0) elements.Add(Label("order more", "+" + facts.OrderMore, at, Top, Text, Clock));
 
-        var top = Top;
+        var top = larger > 1 && facts.Order.Count > 0 ? Top + Clock + Gap : Top;
         for (var i = 0; i < messages.Count; i++)
         {
-            var lines = PadPicture.Lines(messages[i], MessageWidth - Padding, Head, false, int.MaxValue, measure).Count;
-            var box = new PadBox(Left, top, MessageWidth, (lines - 1) * Head * PadPicture.LinePitch + Clock);
+            var lines = PadPicture.Lines(messages[i], message - Padding, Head, false, int.MaxValue, measure).Count;
+            var box = new PadBox(Left, top, message, (lines - 1) * Head * larger * PadPicture.LinePitch + Clock);
             elements.Add(new("message " + i, PadElementKind.Label, box, messages[i], Head));
             top = box.Bottom + Gap;
         }
@@ -255,25 +267,27 @@ public static class PadHud
         // The number stands over its column, so the column is only its picture.
         void Vital(string id, string word, double at, int now, int most, PadColour colour, bool warns)
         {
-            elements.Add(new(id, PadElementKind.Panel, new(Left, at, VitalWidth, Plate)));
-            elements.Add(new(id + " number", PadElementKind.Label, new(Left + 12, at + 3, VitalWidth - 24, 24), warns && Low(life) ? word + ", low" : word, Text) { Detail = $"{now} of {most}" });
-            elements.Add(Gauge(id + " column", new(Left + 12, at + 29, VitalWidth - 24, 7), now, most, colour));
+            elements.Add(new(id, PadElementKind.Panel, new(Left, at, vital, Plate + add)));
+            elements.Add(new(id + " number", PadElementKind.Label, new(Left + 12, at + 3, vital - 24, 24 + add), warns && Low(life) ? word + ", low" : word, Text) { Detail = $"{now} of {most}" });
+            elements.Add(Gauge(id + " column", new(Left + 12, at + 29 + add, vital - 24, 7), now, most, colour));
         }
 
         void Companions(double bottom)
         {
+            var row = Math.Min(InARow, (int)((PadSlots.X - Left) / step));
+            if (larger == 1) row = InARow;
             for (var i = 0; i < facts.Companions.Count; i++)
             {
                 var (name, state) = (facts.Companions[i].Name, facts.Companions[i].Life);
-                var height = state.Poisoned ? 114 : 88;
-                var (x, at) = (Left + i % InARow * CompanionStep, bottom - i / InARow * (114 + Gap) - height);
-                elements.Add(new("companion " + i, PadElementKind.Panel, new(x, at, CompanionWidth, height)));
-                elements.Add(new($"companion {i} name", PadElementKind.Label, new(x + 6, at + 5, CompanionWidth - 12, 24), name, Text) { Centred = true });
+                var height = state.Poisoned ? 114 + 3 * add : 88 + 2 * add;
+                var (x, at) = (Left + i % row * step, bottom - i / row * (114 + 3 * add + Gap) - height);
+                elements.Add(new("companion " + i, PadElementKind.Panel, new(x, at, column, height)));
+                elements.Add(new($"companion {i} name", PadElementKind.Label, new(x + 6, at + 5, column - 12, 24 + add), name, Text) { Centred = true });
                 var number = $"{state.Health}/{state.MaxHealth}";
-                elements.Add(new($"companion {i} number", PadElementKind.Label, new(x + 6, at + 33, CompanionWidth - 12, 24), Down(state) ? "down" : Low(state) ? "! " + number : number, Text) { Centred = true });
-                elements.Add(Gauge($"companion {i} health", new(x + 6, at + 62, CompanionWidth - 12, 10), state.Health, state.MaxHealth, state.Poisoned ? Poison : Health));
-                elements.Add(Gauge($"companion {i} fatigue", new(x + 6, at + 76, CompanionWidth - 12, 6), state.Fatigue, state.MaxFatigue, Fatigue));
-                if (state.Poisoned) elements.Add(new($"companion {i} poison", PadElementKind.Label, new(x + 6, at + 86, CompanionWidth - 12, 24), "poison", Text) { Centred = true });
+                elements.Add(new($"companion {i} number", PadElementKind.Label, new(x + 6, at + 33 + add, column - 12, 24 + add), Down(state) ? "down" : Low(state) ? "! " + number : number, Text) { Centred = true });
+                elements.Add(Gauge($"companion {i} health", new(x + 6, at + 62 + 2 * add, column - 12, 10), state.Health, state.MaxHealth, state.Poisoned ? Poison : Health));
+                elements.Add(Gauge($"companion {i} fatigue", new(x + 6, at + 76 + 2 * add, column - 12, 6), state.Fatigue, state.MaxFatigue, Fatigue));
+                if (state.Poisoned) elements.Add(new($"companion {i} poison", PadElementKind.Label, new(x + 6, at + 86 + 2 * add, column - 12, 24 + add), "poison", Text) { Centred = true });
             }
         }
 
@@ -287,7 +301,7 @@ public static class PadHud
                 elements.Add(Label(texts.Count == 1 && id != "sign" ? id : id + " " + texts[i], texts[i], x, y));
                 x -= Gap;
             }
-            if (texts.Count > 0) y += Plate + Gap;
+            if (texts.Count > 0) y += plate + Gap;
         }
     }
 

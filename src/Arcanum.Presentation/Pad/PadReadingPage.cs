@@ -4,7 +4,7 @@ using Arcanum.World;
 namespace Arcanum.Presentation.Pad;
 
 /// <summary>What the page of a document asks of the game and orders it.</summary>
-public interface IPadReadingPort
+public interface IPadReadingPort : IPadLookPort
 {
     /// <summary>The open document; null while none is open.</summary>
     AreaReadingView? View { get; }
@@ -32,10 +32,12 @@ public sealed class PadReadingPage(IPadReadingPort reading, Action toBag) : IPad
 {
     public const string Close = "close", Other = "other", Before = "page before", After = "page after";
     public const double TextSize = 28;
-    private const double TitleSize = 34, Pitch = TextSize * PadPicture.LinePitch, ScrollWidth = 8;
+    private const double TitleSize = 34, ScrollWidth = 8;
     private const int Step = 3;
     private static readonly PadBox Sheet = new(460, 130, 1000, 820), Title = new(510, 160, 900, 50), Text = new(510, 236, 900, 590), Button = new(810, 840, 300, 88);
-    private static readonly int Shown = (int)((Text.Height + Pitch - TextSize) / Pitch);
+    private double Size => TextSize * reading.Look.Text;
+    private double Pitch => Size * PadPicture.LinePitch;
+    private int Shown => (int)((Text.Height + Pitch - Size) / Pitch);
 
     private sealed record Line(string Text, PadReadingPart Part, int Number);
 
@@ -56,6 +58,8 @@ public sealed class PadReadingPage(IPadReadingPort reading, Action toBag) : IPad
     /// <summary>Over the original's picture the layer draws its prompts alone.</summary>
     public PadLayer Layer => ShowsPicture ? Original : Plain;
 
+    public bool FitsText => true;
+
     /// <summary>The original's picture is shown, not the sheet.</summary>
     public bool ShowsPicture { get { Follow(); return _picture || _text.Parts.Count == 0; } }
 
@@ -69,11 +73,11 @@ public sealed class PadReadingPage(IPadReadingPort reading, Action toBag) : IPad
         var pages = (_lines.Count + Shown - 1) / Shown;
         // At the end of the text the page is the last one, though it shows lines of the one before.
         var page = last > 0 ? $"{(_top == last ? pages : _top / Shown + 1)} / {pages}" : string.Empty;
-        if (title.Length + page.Length > 0) elements.Add(new("title", PadElementKind.Title, Title, title, TitleSize) { Detail = page });
+        if (title.Length + page.Length > 0) elements.Add(new("title", PadElementKind.Title, Title with { Height = Math.Max(Title.Height, TitleSize * reading.Look.Text + 4) }, title, TitleSize) { Detail = page });
         for (var i = _top; i < Math.Min(_lines.Count, _top + Shown); i++)
         {
             var (text, part, _) = _lines[i];
-            if (text.Length > 0) elements.Add(new("line " + i, PadElementKind.Reading, new(Text.X, Text.Y + (i - _top) * Pitch, Text.Width, TextSize), text, TextSize) { Centred = part.Centred, Marked = part.Heavy, Ink = part.Picture ? PadPicture.Dim : null });
+            if (text.Length > 0) elements.Add(new("line " + i, PadElementKind.Reading, new(Text.X, Text.Y + (i - _top) * Pitch, Text.Width, Size), text, TextSize) { Centred = part.Centred, Marked = part.Heavy, Ink = part.Picture ? PadPicture.Dim : null });
         }
         if (last > 0)
         {

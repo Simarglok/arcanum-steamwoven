@@ -27,7 +27,7 @@ public partial class ViewerToolsApp
     /// <summary>
     /// The native stage "pad-turn" (only when named, with a hero, on a map with a monstrous NPC): a whole turn-based fight with a simulated pad, in both rule modes, normal and fast. The marker goes by cells and the hero to it for the
     /// points that were told, a way that is too long ends on the last cell they pay for and the turn goes on, the D-pad chooses the foe and the part of the body, A strikes, LB asks and ends the turn, in another's turn A does nothing,
-    /// and the foe falls. After them a fight without rounds (<see cref="PadFightWithoutRoundsAsync"/>). ARC_PAD_TURN_CAPTURE=PREFIX (with a window) saves the pictures of the sizes of the handhelds; ARC_PAD_TURN_HD=0 draws them without HD.
+    /// and the foe falls. After them a fight without rounds (<see cref="PadFightWithoutRoundsAsync"/>). ARC_PAD_TURN_CAPTURE=PREFIX (with a window) saves the pictures of the sizes of the handhelds; ARC_PAD_TURN_HD=0 draws them without HD, ARC_PAD_LOOK=150-tv at a size of the text and with the margin of a television.
     /// </summary>
     private async Task RunPadTurnStageAsync()
     {
@@ -91,6 +91,9 @@ public partial class ViewerToolsApp
         async Task End(string look)
         {
             await Go(8);
+            // The game may have ended the fight meanwhile, and the turn with it: it begins again.
+            if (Round() is null) { if (!HeroInCombatMode) ToggleCombatMode(); await MyTurn(look); await Go(8); }
+            PadTurnRequire(Round() is not null, $"{look}: a turn to end: {State()}");
             var (starts, points) = (session.QueryCombatSubturnStarts(), Round()!.ActionPoints);
             await Press(JoyButton.LeftShoulder);
             if (points > 0)
@@ -107,7 +110,7 @@ public partial class ViewerToolsApp
             ResetControllersForSelfTest();
             (_controllerClockForSelfTest, _worldFocusSimulationForSelfTest, _worldFocused, _turnBasedSetting, _aiForSmoke) = (() => clock, true, true, true, true);
             SelectSimulatedPadForSelfTest();
-            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadLookForCaptures(PadPreferences.Default) }; ConfigureControllers();
             _gameBarForSelfTest = true;
             // Alone the stage begins under the live clock, which no frame may fall behind, nor behind what the world has seen of it (a slow start leaves many seconds there).
             static int Whole(SimulationTime? time) => time is { } at ? (int)(at.Value.Numerator / at.Value.Denominator) : 0;
@@ -170,6 +173,12 @@ public partial class ViewerToolsApp
                     lives.Add(other.Combat!.Target);
                     session.ApplyDamage(session.Version, other.Combat.Target, new LifeDamage { HitPoints = 1000 });
                 }
+                // A critical miss of the last fight may have left his weapon there: with the thing below it would become a pile.
+                foreach (var lies in session.QueryPlacedItems().Where(placed => placed.Map == new SessionMapId(map.RuntimeMap) && placed.Cell == session.QueryActor().Cell).ToArray())
+                {
+                    PadTurnRequire(session.PickUpItem(session.Version, lies.Entity, _ => SessionInsertVerdict.Accepted).Disposition == GameSessionDisposition.Changed, $"{look}: the hero takes back {lies.Entity}");
+                    GD.Print($"pad-turn {look}: the hero takes back {lies.Entity}");
+                }
                 // Whether the map has a thing to take in view goes by the size of the view, so one of the hero's own lies at his feet.
                 var own = TechSmokeGive(await TechSmokeDataAsync(), 15100);
                 PadTurnRequire(_inventoryHost.GridMoveItem(session, own, _areaKitGridMove) is { } facts
@@ -205,6 +214,7 @@ public partial class ViewerToolsApp
                     PadTurnRequire(turn.Choice.Marker is null && turn.View is { AtHero: true }, $"{look}: B brings the marker back: {State()}");
                 }
                 PadTurnRequire(turn.Choice is { Marker: { } first, True: { Order: PadTurnOrder.Walk, Walked: 1 } } && Math.Max(Math.Abs(first.X - hero.X), Math.Abs(first.Y - hero.Y)) == 1, $"{look}: the marker stands one cell away: {State()}");
+                PadTurnRequire(PadGroundUnderHud(), $"{look}: the reach and the way lie under the HUD: {State()}");
                 await Picture($"{by}-{(fast ? "fast" : "normal")}-1-marker".ToLowerInvariant());
                 var (goal, left) = (turn.Choice.Marker!.Value, turn.Choice.True!.Left);
                 if (fast)
@@ -212,7 +222,7 @@ public partial class ViewerToolsApp
                     // The same with a finger: the first one moves the marker, the second does it.
                     await Press(JoyButton.B); await Go(8);
                     var place = _pad._world.GroundBox(goal);
-                    PadTurnRequire(_pad._world.CellAt(place.CentreX, place.CentreY) == goal && !_pad.Hud.Elements.Any(element => Meet(element.Box, place)), $"{look}: a finger can reach {goal}");
+                    PadTurnRequire(_pad._world.CellAt(place.CentreX, place.CentreY) == goal && !_pad.Hud.Elements.Any(element => Meet(element.Box, new(place.CentreX - 1, place.CentreY - 1, 2, 2))), $"{look}: a finger can reach {goal}");
                     await PadFingerAsync(place.CentreX, place.CentreY, Go, () => PadTurnRequire(turn.Choice.Marker is null, $"{look}: nothing acts while the finger is down"));
                     PadTurnRequire(turn.Choice.Marker == goal && ActorCell() == hero && Mine(), $"{look}: the first finger moves the marker to {goal}: {State()}");
                     await Go(8);
@@ -394,6 +404,13 @@ public partial class ViewerToolsApp
                     await MyTurn(look);
                     if (Round() is null) { if (!HeroInCombatMode) ToggleCombatMode(); await MyTurn(look); }
                 }
+                // A thing of the bag as the target of a spell and of a scroll, once for a rule mode.
+                if (!fast) await PadBagChoiceInRoundAsync(look, session, Go, Press, Until, Picture, State, async () =>
+                {
+                    if (Round() is { Actor.IsHero: true }) await End(look);
+                    await MyTurn(look);
+                    if (Round() is null) { if (!HeroInCombatMode) ToggleCombatMode(); await MyTurn(look); }
+                });
                 var second = PadThrownThing(await TechSmokeDataAsync(), PadTurnRequire);
                 PadTurnRequire(session.AssignHotkey(session.Version, 2, HotkeyEntry.ForItem(second)).Disposition == GameSessionDisposition.Changed, $"{look}: another one lies on RB");
                 await FromBag();
@@ -408,6 +425,7 @@ public partial class ViewerToolsApp
                 var hands = Round()!.ActionPoints;
                 PadTurnRequire(_pad._choice.View?.Word == new PadTargetWord("Throw", true) && Texts().Contains("Takes", StringComparison.Ordinal) == cost > 0 && !Texts().Contains("You cannot", StringComparison.Ordinal), $"{look}: the plate tells the points: {State()}");
                 await Picture($"{by}-{(fast ? "fast" : "normal")}-8-throw".ToLowerInvariant());
+                PadTurnRequire(PadGroundUnderHud(), $"{look}: the area of the throw lies under the HUD: {State()}");
                 _lastHeldThrowForSelfTest = null;
                 await Press(JoyButton.A);
                 // While he throws, the slot is refused, and the player is told.
@@ -419,6 +437,11 @@ public partial class ViewerToolsApp
                 // While it flies the game does not end the fight.
                 PadTurnRequire(await Until(() => ProjectileHost().Count == 0 && HeroRunsHost()?.ThrowRun is null, 300), $"{look}: it lands: {State()}");
                 session.ClearHotkey(session.Version, 2);
+                // A miss lands on any cell around, also where the next fight lays a thing at his feet.
+                if (!session.IsItemDestroyed(bomb))
+                    PadTurnRequire(session.DestroyItem(session.Version, bomb, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false)).Disposition == GameSessionDisposition.Changed
+                        && session.QueryPlacedItems().All(placed => placed.Entity != bomb), $"{look}: the thrown thing goes: {State()}");
+                GD.Print($"pad-turn {look}: the thrown {bomb} is gone: {session.IsItemDestroyed(bomb)}");
                 // A slot takes another thing of its kind first, so none is left for the next fight.
                 session.DestroyItem(session.Version, second, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false));
                 await Go(10);

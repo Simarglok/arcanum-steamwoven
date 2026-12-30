@@ -5,7 +5,7 @@ using Arcanum.Simulation.Hotkeys;
 namespace Arcanum.Presentation.Pad;
 
 /// <summary>What <see cref="PadPutPage"/> asks of the game and orders it.</summary>
-public interface IPadPutPort
+public interface IPadPutPort : IPadLookPort
 {
     /// <summary>The ten slots, as the world shows them.</summary>
     IReadOnlyList<PadSlot> Slots { get; }
@@ -34,7 +34,13 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
 {
     public const string Id = "put on a button", Put = "put", Empty = "empty", Six = "six more", Title = "Put on a button";
 
-    private const double Left = 64, Top = 250, Width = 1792, Height = 520, Side = 24, FarLeft = Left + Width - Side - HalfWidth, HalfWidth = 840, SlotWidth = 276, SlotHeight = 96, SlotsTop = Top + 206, Text = 22, Head = 26;
+    private const double Top = 250, Height = 520, HalfWidth = 840, SlotWidth = 276, SlotHeight = 96, SlotsTop = Top + 206, Text = 22, Head = 26;
+
+    private double Left => Math.Max(64, port.Look.Side);
+    // The two halves need all of the width beside the margin of a television.
+    private double Side => port.Look.Television ? 8 : 24;
+    private double Width => PadPicture.Width - 2 * Left;
+    private double FarLeft => Left + Width - Side - HalfWidth;
 
     private static readonly PadSlotWhy Worn = new("take it off first", "What you wear cannot lie on a button. Take it off first."), Money = new("not possible", "Gold and ammunition cannot lie on a button."),
         Gone = new("not possible", "You do not have it."), Turn = new("not your turn", "Another one has the turn."), NoSlots = new("not possible", "There are no buttons to put it on here.");

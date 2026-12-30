@@ -79,6 +79,8 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
     /// <summary>For so many seconds after the last turn of a round LB does nothing: a second quick press was meant for that turn, where LB ended it.</summary>
     public const double Settles = .25;
 
+    public bool FitsText => true;
+
     /// <inheritdoc cref="PadTargetPlate.HudPlaces"/>
     public static IReadOnlyList<PadBox> HudPlaces => PadTargetPlate.HudPlaces;
 
@@ -118,7 +120,7 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
         // With the six others A is one of them.
         var word = slots is { IsOpen: true } ? default : port.Word;
         var button = word.Acts ? Layer.Rows.Entries.First(row => row.Id == Act).Button : ControllerButtons.None;
-        elements.AddRange(_plate.Elements(target, word, button, port.KeepInView, port.Free, port.Family, port.Measure));
+        elements.AddRange(_plate.Elements(target, word, button, port.KeepInView, port.Free, port.Family, port.Measure, port.Look));
         return elements;
     }
 
