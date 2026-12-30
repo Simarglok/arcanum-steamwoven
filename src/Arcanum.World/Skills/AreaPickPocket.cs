@@ -56,7 +56,7 @@ public static class AreaPickPocket
         return new(PickPocketRules.Open(facts), $"sight={sight.Excess}/{sight.Reason} flags=0x{critter.Flags:X8} flags2=0x{critter.Flags2:X8} dead={target.Dead}") { Sight = sight.Reason };
     }
 
-    /// <summary>The hero, turned toward the critter or body, sees it: at most his perception (1 to 10) in tiles, with nothing in between (0x4AF260).</summary>
+    /// <summary>The hero, turned toward the critter or body, sees it: at most his perception (1 to 10) in tiles, with nothing in between (<see cref="AreaAiHost.SeeToward"/>).</summary>
     public static bool Sees(AreaAiHost ai, string npc)
     {
         ArgumentNullException.ThrowIfNull(ai);
@@ -64,13 +64,13 @@ public static class AreaPickPocket
     }
 
     /// <summary>
-    /// What the skill bar still asks between a body's use script and the window (0x57A320): a hero in another shape (spell flag 0x20000) and a body that is still falling end the press silently. Asked where the
+    /// What the skill bar still asks between a body's use script and the window (ledger R6718-5): a hero in another shape and a body with a running goal (it still falls, or a blow pushes it) end the press silently. Asked where the
     /// window opens without a walk (<see cref="Arcanum.Simulation.Items.ItemRuleProfile.PickPocketCursorOpensBodyFromAfar"/>).
     /// </summary>
     public static bool BodyLetsOpen(GameSessionOwner session, AreaAiHost ai, string body)
     {
         ArgumentNullException.ThrowIfNull(ai);
-        return !AreaSpellHolds.HeroForms(session).Polymorphed && !ai.DyingRunning(body);
+        return !AreaSpellHolds.HeroForms(session).Polymorphed && ai.RunOf(body) is null;
     }
 
     /// <summary>Whether a press on what <paramref name="start"/> was asked of opens a window: a pocket or a body, a body only while the hero sees it where nobody walks to it.</summary>

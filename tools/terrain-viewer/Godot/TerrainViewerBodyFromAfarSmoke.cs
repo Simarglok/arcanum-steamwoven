@@ -64,8 +64,8 @@ public partial class ViewerToolsApp
             }
             Require(found is not null, "somebody of the map with things, a cell he is seen from and one he is not");
             var (body, entity, from, away) = found!.Value;
-            for (var i = 0; i < 900 && ai.DyingRunning(entity); i++) Step();
-            Require(session.QueryNpcKilled(entity) && !ai.DyingRunning(entity), $"the body lies: killed {session.QueryNpcKilled(entity)}, falling {ai.DyingRunning(entity)}");
+            for (var i = 0; i < 900 && ai.RunOf(entity) is not null; i++) Step();
+            Require(session.QueryNpcKilled(entity) && ai.RunOf(entity) is null, $"the body lies: killed {session.QueryNpcKilled(entity)}, falling {ai.RunOf(entity)?.Bottom.Goal}");
 
             void Press(CellCoord cell)
             {
