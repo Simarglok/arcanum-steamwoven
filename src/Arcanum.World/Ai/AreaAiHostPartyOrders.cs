@@ -357,13 +357,14 @@ public sealed partial class AreaAiHost
     internal PartyMutationResult? UnwaitUnforced(string npc) =>
         LeaderUnwaitFacts(npc) is { } facts ? _session.UnwaitNpcLed(_session.Version, npc, facts) : null;
 
-    // The setter's facts of the NPC: invulnerable (or nigh-invulnerable), NO_FLEE (the stored flag ORed with the session bit), the
+    // The setter's facts of the NPC: invulnerable (or nigh-invulnerable), NO_FLEE (the stored flag ORed with the session bit), the stored NO_ATTACK, the
     // direct leader's extraordinary charisma (0x4AABE0 → 0x45DE00 → 0x4B0EE0: a PC or NPC leader, stat 7 at 20 or more). ARC-WORLD-2130: the charisma is read only where the setter reads it (a FLEE
     // that NO_FLEE did not turn into COMBAT_FOCUS, or a SURRENDER, after the invulnerable test), through the facts' lazy read.
     private DangerSetterFacts SetterFacts(string npc)
     {
         var critter = Find(npc);
         return new(Invulnerable: critter is { Invulnerable: true } or { NighInvulnerable: true }, NoFlee: critter?.NoFlee ?? false,
-            FloatsLine: AiBarks is not null && Active(npc), ReadLeaderCharisma: () => LeaderCharisma(npc) >= FollowConsentRules.ExtraordinaryCharisma);
+            FloatsLine: AiBarks is not null && Active(npc), ReadLeaderCharisma: () => LeaderCharisma(npc) >= FollowConsentRules.ExtraordinaryCharisma,
+            NoAttack: Fields(npc) is { Npc: { } stored } && (stored.Flags & NoAttackNpc) != 0);
     }
 }

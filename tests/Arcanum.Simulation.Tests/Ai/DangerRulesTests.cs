@@ -84,6 +84,12 @@ public sealed class DangerRulesTests
         Assert.AreEqual((DangerState.None, DangerSetterRule.NoAttack, DangerFlags.NoAttack), (stopped.Applied, stopped.Rule, stopped.Flags));
         Assert.IsFalse(stopped.WritesFocus || stopped.WritesFleeingFrom);
         Assert.IsNull(stopped.Script, "not fighting: no exit hook");
+        // The record's own NO_ATTACK, with no bit of the session: neither a fight nor a flight.
+        foreach (var asked in new[] { DangerState.CombatFocus, DangerState.Flee })
+        {
+            var stored = Set(DangerFlags.None, asked, new(NoFlee: true, NoAttack: true));
+            Assert.AreEqual((DangerState.None, DangerSetterRule.NoAttack, DangerFlags.None), (stored.Applied, stored.Rule, stored.Flags));
+        }
     }
 
     [TestMethod]

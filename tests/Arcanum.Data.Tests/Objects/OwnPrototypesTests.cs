@@ -1,5 +1,6 @@
 using Arcanum.Data.Characters;
 using Arcanum.Data.Combat;
+using Arcanum.Data.Lighting;
 using Arcanum.Data.Objects;
 using Arcanum.Data.Tests.Characters;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -12,13 +13,18 @@ public sealed class OwnPrototypesTests
 {
     private const int Item = OwnPrototypes.ExplosiveDecoyItem, Creature = OwnPrototypes.ExplosiveDecoy, Spent = OwnPrototypes.ExplosiveDecoySpent;
     private const int ModelItem = 15136, ModelCreature = 27411, Grenade = 15152, Generic = 14, Npc = 16;
+    private const int Lit = OwnPrototypes.IlluminatedDecoy, LitItem = OwnPrototypes.IlluminatedDecoyItem, FollowerItem = 15086, Follower = 28480, Lamp = 15090;
 
     private static Dictionary<int, byte[]> Installed() => new()
     {
         [Item] = PremadeHeroTests.Prototype(Item, Generic, new Dictionary<int, object> { [21] = 5600, [22] = 15171 }),
         [ModelItem] = PremadeHeroTests.Prototype(ModelItem, Generic, new Dictionary<int, object> { [21] = 5600, [22] = 15116, [31] = new Dictionary<int, int> { [7] = 29017, [8] = 29017 }, [36] = 0x80000, [59] = 0x20 }),
-        [ModelCreature] = PremadeHeroTests.Prototype(ModelCreature, Npc, new Dictionary<int, object> { [21] = 6719, [22] = 27391, [58] = 27391, [74] = 340 }),
+        [ModelCreature] = PremadeHeroTests.Prototype(ModelCreature, Npc, new Dictionary<int, object> { [21] = 6719, [22] = 27391, [31] = new Dictionary<int, int> { [9] = 29018 }, [36] = 0x24002000, [38] = new Dictionary<int, int> { [0] = 7, [17] = 5 }, [58] = 27391, [69] = 0x1000, [71] = 20, [74] = 340 }),
         [Grenade] = PremadeHeroTests.Prototype(Grenade, Generic),
+        [LitItem] = PremadeHeroTests.Prototype(LitItem, Generic, new Dictionary<int, object> { [21] = 5600, [22] = 15170 }),
+        [FollowerItem] = PremadeHeroTests.Prototype(FollowerItem, Generic, new Dictionary<int, object> { [21] = 5600, [22] = 15066, [31] = new Dictionary<int, int> { [7] = 1022, [8] = 1022 }, [36] = 0x80000, [59] = 0x20 }),
+        [Follower] = PremadeHeroTests.Prototype(Follower, Npc, new Dictionary<int, object> { [21] = 6400, [22] = 28460, [31] = new Dictionary<int, int> { [9] = 1023 }, [38] = new Dictionary<int, int> { [0] = 13, [17] = 20 }, [71] = 2 }),
+        [Lamp] = PremadeHeroTests.Prototype(Lamp, Generic, new Dictionary<int, object> { [36] = 0x1000 }),
     };
 
     private static Func<int, PrototypeFile> Lookup(Dictionary<int, byte[]> files) =>
@@ -57,6 +63,40 @@ public sealed class OwnPrototypesTests
         Assert.IsNull(OwnPrototypes.Creature(lookup, Spent)!.DeathCharge);
         Assert.IsNull(OwnPrototypes.Creature(lookup, ModelCreature));
         Assert.AreEqual(0, OwnPrototypes.Clashes(lookup).Count);
+    }
+
+    /// <summary>The Illuminated Decoy: the decoy's body with the ways of the following creature and the lamp's light, that never fights.</summary>
+    [TestMethod]
+    public void The_lit_creature_follows_as_its_follower_and_shines_as_its_lamp()
+    {
+        var lookup = Lookup(Installed());
+        var item = Read(Installed(), LitItem)!;
+        CollectionAssert.AreEqual(new long[] { 1022, 1022 }, item.Fields[31].Elements.Select(e => e.Words[^1]).ToArray(), "hit and miss");
+        Assert.AreEqual((0x80000L, 0x20L, 15170L), (item.Fields[36].Number!.Value, item.Fields[59].Number!.Value, item.Fields[22].Number!.Value));
+        Assert.AreEqual(Lit, OwnPrototypes.Made(lookup, LitItem, Follower));
+        Assert.AreEqual(Follower, OwnPrototypes.Made(lookup, FollowerItem, Follower), "the follower's own item makes the follower");
+
+        var made = Read(Installed(), Lit)!;
+        long Number(int slot) => made.Fields[slot].Number!.Value;
+        Assert.AreEqual((6400L, 15170L, 15170L, 340L, 2L), (Number(21), Number(22), Number(58), Number(74), Number(71)), "not the name 6719 the AI takes for a decoy");
+        Assert.AreEqual(1023L, made.Fields[31].Elements.Single().Words[^1], "the follower's scripts");
+        CollectionAssert.AreEqual(new long[] { 7, 20 }, new[] { 0, 17 }.Select(stat => made.Fields[38].Elements.Single(e => e.Key == stat).Words[0]).ToArray(), "the decoy's strength, the follower's Speed");
+        Assert.AreEqual((0x2C002000L, 0x20001000L), (Number(36), Number(69)), "NO_FLEE and NO_ATTACK beside the model's flags");
+        Assert.IsNull(OwnPrototypes.Creature(lookup, Lit)!.DeathCharge);
+
+        var light = ObjectLightReader.CritterPrimary(CreatedObjectRows.Critter(lookup, Lit, "oid:critter:1", 1, 2, 3).Row!)!;
+        Assert.AreEqual((CarriedLightRules.ArtNumber, CarriedLightRules.Color(CarriedLightSize.ExtraLarge), StationaryLightFlags.None), (light.ArtNumber, light.Color, light.Flags));
+    }
+
+    /// <summary>Without the follower, its item, the lamp or a light in it there is no creature, and the item stays what the data makes it.</summary>
+    [TestMethod]
+    [DataRow(FollowerItem), DataRow(Follower), DataRow(Lamp), DataRow(ModelCreature), DataRow(0)]
+    public void Without_what_it_is_made_of_the_lit_creature_is_not_there(int missing)
+    {
+        var files = Installed();
+        if (missing == 0) files[Lamp] = PremadeHeroTests.Prototype(Lamp, Generic); else files.Remove(missing);
+        Assert.AreEqual(0, Read(files, LitItem)!.Fields[31].Elements.Count);
+        Assert.AreEqual(Follower, OwnPrototypes.Made(Lookup(files), LitItem, Follower));
     }
 
     /// <summary>An item the player's data gives a script keeps it, and what that script makes.</summary>

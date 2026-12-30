@@ -93,7 +93,7 @@ public static class InventorySourceRules
         }
         if (values.Count < 1) return new(InventorySourceStatus.Malformed, null);
         var items = values.Skip(1).Select(pair => new InventorySourceEntry(pair.First, pair.Second)).ToArray();
-        return new(InventorySourceStatus.Parsed, new(set, values[0].First, values[0].Second, Array.AsReadOnly(items)));
+        return new(InventorySourceStatus.Parsed, new(set, values[0].First, values[0].Second, Fixes.InventoryStockFix.Apply(set, Array.AsReadOnly(items), prototypeExists)));
     }
 
     /// <summary>
