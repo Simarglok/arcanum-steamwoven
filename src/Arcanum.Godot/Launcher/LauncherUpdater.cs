@@ -133,7 +133,7 @@ internal sealed class LauncherUpdater
         using var work = _work = new CancellationTokenSource();
         (_bytes, _unpacking) = (0, false);
         Show();
-        _secondPress.Began();
+        _secondPress.Turned();
         GD.Print($"ARC-DEV-6399 download build={build.Tag}");
         (LauncherUpdateStatus Status, string? Detail) end;
         try
@@ -158,6 +158,7 @@ internal sealed class LauncherUpdater
         GD.Print($"ARC-DEV-6399 install status={end.Status} detail={end.Detail ?? "none"}");
         _screen.Ended(end.Status);
         Show();
+        _secondPress.Turned();
     }
 
     /// <summary>Hands over to the helper and quits; it puts the new build in place once this program has ended.</summary>

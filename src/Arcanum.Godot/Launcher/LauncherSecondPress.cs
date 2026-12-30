@@ -1,16 +1,16 @@
 namespace Arcanum.TerrainViewer;
 
-/// <summary>A press that begins an install turns the same button into Cancel, so the second press of a double click, a double tap or a double A would cancel it
-/// at once. Every such button drops the presses of this first moment, whatever they came from. (ARC-DEV-6724)</summary>
+/// <summary>A press that begins an install turns the same button into Cancel, and the end of the install turns it back; the second press of a double click, a double
+/// tap or a double A would undo the first. Every such button drops the presses of the first moment after it turned, whatever they came from. (ARC-DEV-6724)</summary>
 internal sealed class LauncherSecondPress(TimeProvider clock)
 {
     /// <summary>A little more than the longest double click a system lets the player set (0.9 s on Windows).</summary>
     public static readonly TimeSpan Moment = TimeSpan.FromSeconds(1);
-    private long? _began;
+    private long? _turned;
 
-    /// <summary>The install began and the button shows Cancel.</summary>
-    public void Began() => _began = clock.GetTimestamp();
+    /// <summary>The button means something else from now on: the install began, or it ended.</summary>
+    public void Turned() => _turned = clock.GetTimestamp();
 
-    /// <summary>A press now still belongs to the one that began the install.</summary>
-    public bool IsNow => _began is { } began && clock.GetElapsedTime(began) < Moment;
+    /// <summary>A press now still belongs to the one before the turn.</summary>
+    public bool IsNow => _turned is { } turned && clock.GetElapsedTime(turned) < Moment;
 }

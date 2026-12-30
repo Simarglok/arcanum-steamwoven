@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// The buttons of the launcher that turn into Cancel, pressed twice at once: the install goes on, and a later press cancels it, by the mouse, a finger, a key
+// The buttons of the launcher that turn into Cancel, pressed twice at once: the install goes on, and a later press cancels it and begins no other, by the mouse, a finger, a key
 // and the pad. On a launcher panel of its own, with installs that run until they are cancelled and a clock moved by hand. (ARC-DEV-6724)
 public partial class ViewerToolsApp
 {
@@ -82,7 +82,10 @@ public partial class ViewerToolsApp
                 clock.Pass(LauncherSecondPress.Moment / 2);
                 await Push(by, at, second: false);
                 await LauncherWaitForSelfTest(ended, $"a later press on {what} cancels ({by})", require);
-                require(begun() == expected, $"{what} began one install ({by}): {begun() - expected + 1}");
+                clock.Pass(LauncherSecondPress.Moment / 2);
+                await Push(by, at, second: true);
+                require(ended() && begun() == expected, $"the second press of a double one that cancels on {what} begins nothing ({by}): {begun() - expected}");
+                clock.Pass(LauncherSecondPress.Moment / 2);
             }
         }
 

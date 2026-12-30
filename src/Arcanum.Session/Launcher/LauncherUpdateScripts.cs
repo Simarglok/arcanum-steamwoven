@@ -117,7 +117,7 @@ internal static class LauncherUpdateScripts
         function Write-Answer([string]$Text) {
             [IO.File]::WriteAllText("$Answer.part", $Text)
             [IO.File]::Delete($Answer)
-            [IO.File]::Move("$Answer.part", $Answer)
+            Move-Entry "$Answer.part" $Answer 40
         }
         # Not Start-Process: it reads brackets in a folder's name as a pattern.
         function Start-Build {
@@ -173,7 +173,7 @@ internal static class LauncherUpdateScripts
                 catch { $reason = "$reason; and the old build could not be put back, it lies in $Previous" }
             }
             try { if ([IO.Directory]::GetFileSystemEntries($Previous).Length -eq 0) { [IO.Directory]::Delete($Previous) } } catch { }
-            Write-Answer $reason
+            try { Write-Answer $reason } catch { }
             try { Start-Build } catch { }
             exit 1
         }

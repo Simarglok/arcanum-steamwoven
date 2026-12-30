@@ -137,7 +137,7 @@ internal sealed class LauncherHdArchive
         (_done, _all, _exchanging) = (0, 0, false);
         _release();
         Show();
-        _secondPress.Began();
+        _secondPress.Turned();
         var clock = Stopwatch.StartNew();
         HdArchiveResult? end;
         try
@@ -176,6 +176,7 @@ internal sealed class LauncherHdArchive
             _screen.Ended(end, notes);
         }
         Show();
+        _secondPress.Turned();
         if (end is { Status: HdArchiveStatus.Installed, Archive: { } now })
         {
             (_here, _hereKnown) = (now, true);
