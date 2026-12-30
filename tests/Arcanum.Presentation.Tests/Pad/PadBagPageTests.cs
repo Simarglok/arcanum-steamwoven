@@ -550,7 +550,7 @@ public sealed class PadBagPageTests
         var (bag, page, stack, _) = Open();
         var pad = new PadDriver(stack, PadHoldMode.Toggle).Wait(.05);
         double Sign() => stack.Filled(PadBagPage.SortRow);
-        Assert.AreEqual((L3, PadBagPage.SortWord), (The(page, PadBagPage.Sort).Button, The(page, PadBagPage.Sort).Text), "the sign stands on the button of the page");
+        Assert.AreEqual((L3, PadBagPage.SortWord, "hold"), (The(page, PadBagPage.Sort).Button, The(page, PadBagPage.Sort).Text, The(page, PadBagPage.Sort).Detail), "the sign stands on the button of the page");
         pad.Press(L3).Wait(1);
         Assert.IsTrue(Sign() is > .6 and < .75 && The(page, PadBagPage.Sort).Part > .6);
         pad.Press(L3).Wait(2);

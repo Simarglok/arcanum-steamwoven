@@ -40,7 +40,7 @@ public sealed class PadPutPageTests
         public void Tell(string text) => Told.Add(text);
     }
 
-    private static (Bar Bar, PadPutPage Page, TestPage Below, PadDriver Pad) Opened(HotkeyEntry entry, PadHoldMode holds = PadHoldMode.Hold, Action<Bar>? set = null)
+    private static (Bar Bar, PadPutPage Page, TestPage Below, PadDriver Pad) Opened(HotkeyEntry entry, PadHoldMode holds = PadHoldMode.Hold, Action<Bar>? set = null, bool quick = false)
     {
         var bar = new Bar();
         set?.Invoke(bar);
@@ -51,7 +51,7 @@ public sealed class PadPutPageTests
         stack = new(new PadPages(screen => new PadOriginalPage(screen), below));
         stack.Follow("page");
         below.OnDo = action => { if (action == "y") page.Open(entry); };
-        var pad = new PadDriver(stack, holds).Wait(.05).Press(Y);
+        var pad = new PadDriver(stack, holds).Wait(.05).Press(Y).Wait(quick ? .02 : .3);
         below.Done.Clear();
         return (bar, page, below, pad);
     }
@@ -174,10 +174,29 @@ public sealed class PadPutPageTests
         Assert.AreEqual("clear 2", string.Join(",", bar.Done));
         pad.Press(X);
         Assert.AreEqual("put spell 33 1", bar.Done[^1]);
-        (bar, _, _, pad) = Opened(Harm, set: bar => { Fill(bar); bar.AnothersTurn = false; });
-        bar.AnothersTurn = true;
-        pad.Stack.SetFocus("slot 2"); pad.Wait(.05).Hold(X, .6);
-        Assert.IsFalse(bar.Done.Any(done => done.StartsWith("clear", StringComparison.Ordinal)), "not in the turn of another");
+        (bar, _, _, pad) = Opened(Harm, set: Fill);
+        pad.Stack.SetFocus("slot 2"); pad.Wait(.05).Press(R3);
+        Assert.AreEqual("clear 2", string.Join(",", bar.Done), "the way without a hold");
+
+        // In the turn of another a thing of the bag may be laid on a slot, but nothing is taken off.
+        foreach (var holds in new[] { PadHoldMode.Hold, PadHoldMode.Toggle })
+        {
+            (bar, _, _, pad) = Opened(HotkeyEntry.ForItem("potion"), holds, bar => { Fill(bar); bar.AnothersTurn = true; });
+            pad.Stack.SetFocus("slot 2"); pad.Wait(.05).Press(R3);
+            Assert.AreEqual((PadPutPage.Id, "slot 2", 0), (pad.Top, pad.Stack.Focus, bar.Done.Count));
+            pad.Hold(X, .6);
+            Assert.AreEqual("put potion 1", string.Join(",", bar.Done), "X is the first slot alone");
+        }
+    }
+
+    [TestMethod]
+    public void Two_quick_presses_of_Y_open_the_choice_and_lay_nothing()
+    {
+        var (bar, _, _, pad) = Opened(Harm, set: bar => bar.Entries[1] = Prowl, quick: true);
+        pad.Press(Y);
+        Assert.AreEqual((PadPutPage.Id, 0), (pad.Top, bar.Done.Count));
+        pad.Wait(PadStack.QuietAfterA).Press(Y);
+        Assert.AreEqual("put spell 33 2", bar.Done.Single());
     }
 
     [TestMethod]

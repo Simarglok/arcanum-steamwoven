@@ -251,7 +251,7 @@ public partial class TerrainViewerApp
         _hotkeyDragsItem = shown.Kind == HotkeyKind.Item;
         var (picture, hot) = HotkeyBarRules.DragPicture(shown, First(HotkeyIcon(shown)), InventoryItemArt, texture => (texture.GetWidth(), texture.GetHeight()));
         view.SetDrag(true, picture, new Vector2(hot.X, hot.Y));
-        GD.Print($"ARC-UI-027 hotkey-drag start {kind} entry={entry} {Describe(shown)}");
+        GD.Print($"ARC-UI-027 hotkey-drag start {kind} entry={entry} {shown.Describe()}");
     }
 
     private void HotkeyDragReleased(MouseButton button, Vector2I point, bool compact = false)

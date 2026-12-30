@@ -45,7 +45,7 @@ public partial class TerrainViewerApp
                 : null;
             _hotkeyNotice = result is not { } done ? "no recent action to put on the bar" : $"hotkey {KeyName(slot)}: {done.Disposition} {done.Failure}";
             GD.Print($"ARC-UI-022 hotkey-set slot={slot} disposition={result?.Disposition.ToString() ?? "-"} failure={result?.Failure.ToString() ?? "-"} "
-                + $"entry={Describe(session.QueryHotkeys().Entries[slot])}");
+                + $"entry={session.QueryHotkeys().Entries[slot].Describe()}");
             RefreshAreaStatus();
             return true;
         }
@@ -104,7 +104,7 @@ public partial class TerrainViewerApp
     {
         if (_areaSession is not { } session || session.QueryHero() is null) return;
         var result = session.RecordHotkeyAction(session.Version, action);
-        if (result.Disposition == GameSessionDisposition.Rejected) GD.Print($"ARC-UI-022 recent-refused {Describe(action)} failure={result.Failure}");
+        if (result.Disposition == GameSessionDisposition.Rejected) GD.Print($"ARC-UI-022 recent-refused {action.Describe()} failure={result.Failure}");
     }
 
     /// <summary>ARC-UI-2068 (DB2, 0x54FCF0, 0x551A80(0)): a hotkey that acts while the dialog is open ends it first, through the dialog's leave case
@@ -156,7 +156,7 @@ public partial class TerrainViewerApp
                 break;
         }
         _hotkeyNotice = $"hotkey {key}: {outcome}";
-        GD.Print($"ARC-UI-022 hotkey-activate key={key} entry={Describe(entry)} outcome={outcome}");
+        GD.Print($"ARC-UI-022 hotkey-activate key={key} entry={entry.Describe()} outcome={outcome}");
         RefreshAreaStatus();
         return outcome;
     }
@@ -246,20 +246,11 @@ public partial class TerrainViewerApp
 
     private static string KeyName(int slot) => slot == 9 ? "0" : (slot + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    private static string Describe(HotkeyEntry entry) => entry.Kind switch
-    {
-        HotkeyKind.None => "-",
-        HotkeyKind.Item => "item " + entry.Item,
-        HotkeyKind.Skill => ((SkillBarButton)entry.Index).ToString(),
-        HotkeyKind.Spell => "spell " + entry.Index,
-        _ => $"spell {entry.Index} of {entry.Item}",
-    };
-
     private string HotkeyStatus()
     {
         if (!HotkeysActive) return "";
         var bar = _areaSession!.QueryHotkeys();
-        var set = Enumerable.Range(0, HotkeyRules.Entries).Where(i => !bar.Entries[i].IsEmpty).Select(i => $"{KeyName(i)} {Describe(bar.Entries[i])}");
-        return $" | hotkeys [{string.Join(", ", set)}] A {Describe(bar.Recent[0])}" + (_hotkeyNotice is null ? "" : ": " + _hotkeyNotice);
+        var set = Enumerable.Range(0, HotkeyRules.Entries).Where(i => !bar.Entries[i].IsEmpty).Select(i => $"{KeyName(i)} {bar.Entries[i].Describe()}");
+        return $" | hotkeys [{string.Join(", ", set)}] A {bar.Recent[0].Describe()}" + (_hotkeyNotice is null ? "" : ": " + _hotkeyNotice);
     }
 }

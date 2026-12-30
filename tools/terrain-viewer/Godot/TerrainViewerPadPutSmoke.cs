@@ -43,11 +43,9 @@ public partial class ViewerToolsApp
         require(At(free).IsEmpty && InGrid(thing) && layers.Top is PadPutPage, $"{look}: X held empties the place in focus and the thing comes back: {State()}");
         await press(JoyButton.B);
         require(layers.Top is PadBagPage && layers.Top.Elements().Any(element => element.Id == "bag " + thing), $"{look}: B leads back to the bag, where it lies: {State()}");
-        if (session.QueryEquipment().Worn.Any(worn => worn.Slot == EquipmentSlot.Weapon))
-        {
-            await Go("worn Weapon"); await press(JoyButton.Y);
-            require(layers.Top is PadBagPage && Told("Take it off first"), $"{look}: a worn thing is refused with the reason: {State()}");
-        }
+        require(session.QueryEquipment().Worn.Any(worn => worn.Slot == EquipmentSlot.Weapon), $"{look}: the hero holds a weapon");
+        await Go("worn Weapon"); await press(JoyButton.Y);
+        require(layers.Top is PadBagPage && Told("Take it off first"), $"{look}: a worn thing is refused with the reason: {State()}");
         _pad.Put.Open(HotkeyEntry.ForSkill(SkillBarButton.Repair)); await frames(2); await press(JoyButton.A);
         require(At(free) == HotkeyEntry.ForSkill(SkillBarButton.Repair), $"{look}: a skill goes there as well: {State()}");
 

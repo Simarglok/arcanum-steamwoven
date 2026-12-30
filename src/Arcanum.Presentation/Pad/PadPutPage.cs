@@ -28,7 +28,7 @@ public interface IPadPutPort
 
 /// <summary>
 /// Puts a spell, a thing or a skill on one of the ten buttons: the slots as they lie under the thumb, the four near ones at the left, those with LT at the right. A lays it on the place in focus, or
-/// the button itself is pressed, with LT held or tapped for the other six. X held empties the place in focus; X alone is the first slot, so where nothing has to be held the right stick pushed in does it.
+/// the button itself is pressed, with LT held or tapped for the other six. X held empties the place in focus, and so does the right stick pushed in, for whoever holds nothing; X alone is the first slot.
 /// </summary>
 public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<PadHoldMode> holds) : IPadPage
 {
@@ -45,6 +45,8 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
     // The other six are meant; LT is down since it brought them, for how long, and whether a slot was used meanwhile.
     private bool _far, _down;
     private double _held;
+    // The seconds since it opened: Y opens it and is a slot too, and two quick presses are one.
+    private double _open;
 
     public PadLayer Layer { get; } = new(Id,
     [
@@ -68,7 +70,7 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
     public void Open(HotkeyEntry entry)
     {
         if (Refusal(entry) is { } why) { port.Tell(why.Told); return; }
-        (_entry, _far, _down) = (entry, false, false);
+        (_entry, _far, _down, _open) = (entry, false, false, 0);
         // Where it lies, else the one place the game leaves to its kind, else the first empty one.
         var empty = Enumerable.Range(0, PadSlots.All).Where(place => port.Slots[place].Empty).Select(place => (int?)place).FirstOrDefault();
         _begin = PadSlots.IdOf(port.PlaceOf(entry) ?? KindAt() ?? empty ?? 0);
@@ -93,7 +95,7 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
             new("title", PadElementKind.Title, new(Left + Side, Top + 20, Width - 2 * Side, 56), $"{Title}: {port.NameOf(_entry)}", 34) { Centred = true },
             new("note", PadElementKind.Label, new(Left + Side, Top + 82, Width - 2 * Side, 40), note, 24) { Centred = true },
             new("near", PadElementKind.Label, new(Left + Side, SlotsTop - 62, HalfWidth, 48), "Straight on the button", Head) { Marked = !_far, Ink = _far ? PadPicture.Dim : null },
-            new("far", PadElementKind.Label, new(FarLeft, SlotsTop - 62, HalfWidth, 48), !_far ? "and one of these" : _down ? "held: one of these" : "one of these now", Head) { Trigger = PromptTrigger.Left, Marked = _far, Ink = _far ? null : PadPicture.Dim },
+            new("far", PadElementKind.Label, new(FarLeft, SlotsTop - 62, HalfWidth, 48), !_far ? "and one of these" : _down && holds() == PadHoldMode.Hold ? "held: one of these" : "one of these now", Head) { Trigger = PromptTrigger.Left, Marked = _far, Ink = _far ? null : PadPicture.Dim },
             .. Enumerable.Range(0, PadSlots.All).Select(place => Slot(place, place == lies)),
         ];
     }
@@ -107,6 +109,7 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
 
     public void Watch(PadFrame frame, double seconds)
     {
+        _open += seconds;
         if (!_down) return;
         if (frame.LeftTrigger >= PadActions.TriggerRelease) { _held += seconds; return; }
         _down = false;
@@ -118,7 +121,7 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
         Six => true,
         Put or PadLayer.Back => !_far,
         First => holds() == PadHoldMode.Hold && Can(Empty, focus),
-        Empty or EmptyToo => !_far && Filled(focus) is not null && !port.Locked(null) && (action == Empty || holds() == PadHoldMode.Toggle),
+        Empty or EmptyToo => !_far && Filled(focus) is not null && !port.Locked(null),
         _ => PadSlots.PlaceOf(action) is { } place && place >= PadSlots.Near == _far,
     };
 
@@ -142,7 +145,7 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
                 break;
             case First: Lay(0); break;
             case Put when focus is not null && PadSlots.PlaceOf(focus) is { } place: Lay(place); break;
-            default: if (PadSlots.PlaceOf(action) is { } pressed) Lay(pressed); break;
+            default: if (PadSlots.PlaceOf(action) is { } pressed && (PadSlots.ThumbOf(pressed).Button != ControllerButtons.Y || _open >= PadStack.QuietAfterA - 1e-9)) Lay(pressed); break;
         }
     }
 
