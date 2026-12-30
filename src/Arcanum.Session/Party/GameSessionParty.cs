@@ -126,6 +126,8 @@ internal sealed class PartyDomain
     /// <summary>The hero's followers in join order.</summary>
     internal IReadOnlyList<string> Order => _order;
     internal IReadOnlyDictionary<string, SessionCompanion> Records => _records;
+    /// <summary>Counts the changes of the party, for a reader that asks each frame whether it changed; it is no state of the game and is not saved.</summary>
+    internal long Revision { get; private set; }
 
     internal SessionCompanion Get(string entity) =>
         _records.TryGetValue(entity, out var record) ? record : new(entity, CompanionStanding.Free, false, false, false);
@@ -133,6 +135,7 @@ internal sealed class PartyDomain
     /// <summary>Stores a record, keeping the follower array: a follower is (re)appended at the end, others leave it.</summary>
     internal void Put(SessionCompanion record, bool append)
     {
+        Revision++;
         if (append || record.Standing != CompanionStanding.Following) _order.Remove(record.Entity);
         if (append) _order.Add(record.Entity);
         if (record.IsBaseline) _records.Remove(record.Entity);
@@ -153,6 +156,7 @@ internal sealed class PartyDomain
     /// <summary>Appends a follower at the end of its NPC leader's array (the caller has removed any earlier link).</summary>
     internal void PutNpcLed(SessionNpcFollower record)
     {
+        Revision++;
         if (!_npcArrays.TryGetValue(record.Leader, out var array)) _npcArrays[record.Leader] = array = [];
         array.Add(record.Entity);
         _npcLed[record.Entity] = record;
@@ -162,6 +166,7 @@ internal sealed class PartyDomain
     internal bool RemoveNpcLed(string entity)
     {
         if (!_npcLed.Remove(entity, out var record)) return false;
+        Revision++;
         var array = _npcArrays[record.Leader];
         array.Remove(entity);
         if (array.Count == 0) _npcArrays.Remove(record.Leader);

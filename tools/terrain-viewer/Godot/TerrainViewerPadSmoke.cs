@@ -80,7 +80,7 @@ public partial class ViewerToolsApp
             _pad.Layers.Close("sample list");
             if (System.Environment.GetEnvironmentVariable("ARC_PAD_CAPTURE") is { Length: > 0 } prefix) await PadCapturesAsync(prefix, Frames, Press, Mouse, Shift, Require);
             _gameSettings = _gameSettings with { Control = ControlChoice.Gamepad }; ConfigureControllers();
-            await PadPocketsAsync(Require, Frames, Press, save: null);
+            await PadPocketsAsync(Require, Frames, Press, save: null, Mouse);
             seen.Add(nameof(InterfaceMode.Steal));
             foreach (var screen in new[] { PadLayer.World, PadPages.Of(InterfaceMode.Dialog), PadPages.Of(InterfaceMode.Book), PadPages.Choice, PadPages.Menu }) Require(_padScreens.Contains(screen), $"the layer {screen} was seen over the world: {string.Join(", ", _padScreens)}");
             GD.Print("ARC-GPAD-6719 nothing of the original's behind " + string.Join(", ", _padScreens));

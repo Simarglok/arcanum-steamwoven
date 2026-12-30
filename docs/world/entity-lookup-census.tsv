@@ -4,7 +4,6 @@ src/Arcanum.Godot/Items/TerrainViewerAreaContainerLoot.cs	CloseContainer	row	1	n
 src/Arcanum.Godot/Hud/TerrainViewerAreaFloaters.cs	BubbleOwnerGone	row	1	right	an object of the map by its row, every other one by IAreaKnownObjects.Gone
 src/Arcanum.Godot/Hud/TerrainViewerAreaFloaters.cs	FloaterPlace	row	1	right	asked after the companion group and the movers; a body that left keeps the last place of its text
 src/Arcanum.Godot/Items/TerrainViewerAreaInventoryArt.cs	InventoryItemRow	row	1	right	falls to the inventory host, which knows the item by identity
-src/Arcanum.Godot/Items/TerrainViewerAreaShopBarter.cs	OpenShopSession	row	1	never	the container of a shop; a follower opens no shop
 src/Arcanum.Godot/Animation/ViewerFallenBodies.cs	FallenVisitorsHere	record-of-map	1	right	the cell recorded on the map the body lies on
 src/Arcanum.Godot/Animation/ViewerFallenBodies.cs	FallenVisitorsHere	row	1	right	takes the rows of the shown map out of the bodies that came from elsewhere
 src/Arcanum.Godot/Combat/TerrainViewerAttack.cs	NpcRowOf	row	2	right	null for a carried one by design: the caller BodyVisualOf asks the companion and the body that lies here next

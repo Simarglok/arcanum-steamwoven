@@ -13,24 +13,24 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>The "hover" stage's part for the things without a row of map data (ARC-WORLD-6672): the hero drops an item that was made, then another on the same tile, which makes a junk pile; the pointer rests on each and the
-    /// message window names it as the game's description table does. Both items are destroyed again. Returns the summary, or "none" without a hero.</summary>
+    /// message window names it as the game's description table does. Before them a magickal item lies there: the pointer gives its unknown description until it is marked identified, then its own, in the message window and in the text area of the open skills pane, as the text lines do. All are destroyed again. Returns the summary, or "none" without a hero.</summary>
     private async Task<string> GroundHoverStageAsync(GameSessionOwner session, Action<bool, string> require, string? capture)
     {
         if (session.QueryHero() is null || !InventoryActive || _readyArea is not { } area || _inventoryHost is not { } inventory || _worldActor.Session is not AreaGridSession grid) return "none (no hero)";
-        const int First = 15195, Second = 15100;
+        const int First = 15195, Second = 15100, Magickal = 6062;
         var data = await TechSmokeDataAsync();
         var given = new List<string>();
         string Expected(int description) => HoverIndex()!.Catalog!.Find(description).Message is { } message ? MesText.Decode(message, AreaHoverIndex.TextProfile).Text ?? "" : "";
         string Drop(int prototype)
         {
-            var thing = TechSmokeGive(data, prototype);
+            var thing = TechSmokeGive(data, prototype, PrototypeItems()?.Item(prototype)?.Kind);
             given.Add(thing);
             require(inventory.GridMoveItem(session, thing, _areaKitGridMove) is { } facts
                 && session.DropHeroItem(session.Version, thing, facts, inventory.ItemScripts(session), ItemTriggersNow()) is { Disposition: GameSessionDisposition.Changed, DeclinedBy: null }, $"ground: the hero drops {thing}");
             SyncAreaInventory(); PublishWorldSelection();
             return thing;
         }
-        async Task<string> Hover(string entity, AreaHoverWindowKind kind, string expected)
+        async Task<string> Hover(string entity, AreaHoverWindowKind kind, string expected, string? shown = null)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var (key, lying) = _groundOnly.SingleOrDefault(pair => pair.Value.Entity == entity);
@@ -52,12 +52,12 @@ public partial class ViewerToolsApp
             if (!string.IsNullOrWhiteSpace(capture))
             {
                 using var shot = GetViewport().GetTexture().GetImage();
-                require(shot.SavePng($"{capture}-ground-{kind}.png") == Error.Ok, "ground: capture saved");
+                require(shot.SavePng($"{capture}-ground-{shown ?? kind.ToString()}.png") == Error.Ok, "ground: capture saved");
             }
             var name = HoverIndex()!.Name(key);
             GD.Print($"ARC-WORLD-6672 ground-hover entity={entity} type={lying.Row!.Type} prototype={lying.Row.PrototypeNumber} name='{name}' window='{HoverWindowForSelfTest?.Title}' lock='{HoverWindowForSelfTest?.Line}'");
             require(expected.Length > 0 && name == expected && AreaHoverWindow.Kind(lying.Row.Type) == kind, $"ground: {entity} is named '{name}', the table says '{expected}'");
-            require(HoverKeyForSelfTest == key && HoverWindowForSelfTest?.Title == expected, $"ground: the window names {entity}: {HoverWindowForSelfTest}");
+            require(HoverKeyForSelfTest == key && (_messageLog.PaneMode ? _messageLog.PaneName?.Name : HoverWindowForSelfTest?.Title) == expected, $"ground: the window names {entity}: {HoverWindowForSelfTest} {_messageLog.PaneName}");
             HoverAtForSelfTest(null);
             return name!;
         }
@@ -77,6 +77,27 @@ public partial class ViewerToolsApp
         AreaSmokePlace(map, open);
         try
         {
+            var magickal = Drop(Magickal);
+            var fields = PrototypeItems()!.Fields(Magickal)!;
+            var (unknown, own) = (Expected(fields.Item!.UnknownDescription), Expected(fields.Object.Description));
+            require(unknown != own, $"ground: prototype {Magickal} has a name of its own once it is identified");
+            async Task Named(string expected, string state)
+            {
+                await Hover(magickal, AreaHoverWindowKind.Item, expected, state);
+                require(inventory.ItemName(session, magickal, _hoverNames?.Catalog) == expected, $"ground: a text line names the item {state} as the pointer does");
+                ToggleSkillsPane();
+                for (long until = 0; !_messageLog.PaneMode && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                require(_messageLog.PaneMode, "ground: the skills pane is open");
+                try { await Hover(magickal, AreaHoverWindowKind.Item, expected, state + "-pane"); }
+                finally { ToggleSkillsPane(); }
+                for (long until = 0; _messageLog.PaneMode && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+            await Named(unknown, "unidentified");
+            require(session.MarkItemIdentified(session.Version, magickal).Disposition == GameSessionDisposition.Changed, "ground: the item is identified where it lies");
+            await Named(own, "identified");
+            require(session.PickUpItem(session.Version, magickal, inventory.InsertCheck, inventory.ItemScripts(session), ItemTriggersNow()).Disposition == GameSessionDisposition.Changed, "ground: the hero takes the item");
+            require(session.DestroyItem(session.Version, magickal, new ItemCondition(20, 0, 0, false)).Disposition == GameSessionDisposition.Changed, "ground: the item is gone");
+            SyncAreaInventory(); PublishWorldSelection();
             var item = Drop(First);
             var one = await Hover(item, AreaHoverWindowKind.Item, Expected(data.Kind(First)!.Value.Description));
             Drop(Second);

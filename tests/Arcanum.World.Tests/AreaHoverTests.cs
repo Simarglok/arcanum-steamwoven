@@ -118,6 +118,28 @@ public sealed class AreaHoverTests
     }
 
     [TestMethod]
+    public void AnItemOfTheMapIsNamedByItsOwnDescriptionOnceTheSessionMarkedItIdentified()
+    {
+        AreaObjectRecord Item(int index, int complexity, int flags) => Row(index, 14, 0, Field(ObjectDisplayName.DescriptionSlot, 102), Field(ObjectDisplayName.ItemUnknownDescriptionSlot, 101),
+            Field(ObjectDisplayName.ItemComplexitySlot, complexity), Field(ObjectDisplayName.ItemFlagsSlot, flags));
+        var rows = new[] { Item(0, 5, 0), Item(1, 5, (int)ObjectDisplayName.IdentifiedItemFlag), Item(2, -5, 0), Row(3, 2, 0, Field(ObjectDisplayName.DescriptionSlot, 100)) };
+        var marked = new HashSet<string>();
+        var asked = new List<string>();
+        var index = new AreaHoverIndex(rows, [], Catalog) { Identified = entity => { asked.Add(entity); return marked.Contains(entity); } };
+        Assert.AreEqual("Synthetic Stranger", index.Name(Key(0)), "a magickal item nobody identified");
+        Assert.AreEqual("Synthetic Hermit", index.Name(Key(1)), "its own flag says it");
+        Assert.AreEqual("Synthetic Hermit", index.Name(Key(2)), "nothing to identify");
+        marked.Add(AreaConversationState.EntityId(rows[0]));
+        Assert.AreEqual("Synthetic Hermit", index.Name(Key(0)), "at the next hover");
+        marked.Clear();
+        Assert.AreEqual("Synthetic Stranger", index.Name(Key(0)));
+        Assert.AreSame(asked[0], asked[^1], "the entity is built once");
+        asked.Clear();
+        Assert.AreEqual("Synthetic Crate", index.Name(Key(3)));
+        Assert.AreEqual(0, asked.Count, "only an item is asked");
+    }
+
+    [TestMethod]
     public void NamesFollowTheExamineChainAndWallsShowNothing()
     {
         var rows = new[]
