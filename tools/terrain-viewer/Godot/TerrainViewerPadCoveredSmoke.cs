@@ -58,6 +58,7 @@ public partial class ViewerToolsApp
         {
             foreach (var down in new[] { true, false }) { GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = button, Pressed = down, Device = SimulatedPadId }); await Go(2); }
         }
+        // frames: the clock of this stage steps with each frame, and what is waited for goes by that clock
         async Task<bool> Until(Func<bool> what, int frames) { for (var i = 0; i < frames && !what(); i++) await Go(1); return what(); }
         async Task Picture(string name)
         {
