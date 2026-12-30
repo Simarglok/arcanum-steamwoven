@@ -30,7 +30,7 @@ All three are one page to open in a browser, with no network: [launcher-layouts.
 - **An installation has the screen to itself:** what is done, the bar with numbers, the steps, what becomes of the game, and Cancel with what it leaves behind. The other pages wait. Only the download of a build leaves Play usable, as today; Play then stops the download.
 - **Cancel asks first**, in every installation: "Stop the installation? The HD you have stays." with the focus on "Go on". A press counts only when it began 250 ms after the screen or the box came, so two quick presses of the A that began an installation cannot end it.
 - **Help is one or two lines about the thing in focus** and replaces the seven lines of today.
-- **B leads to Play** from every page ("To Play") and from there to Quit, which it does not press. From a page below another (HD effects, HD fonts, Steam, the list of folders) it leads to that page first ("To HD", "To Game"). It never loses a choice, because every choice is saved at once. Reset asks first.
+- **B leads to Play** from every page ("To Play") and from there to Quit, which it does not press. From a page below another (HD effects, HD fonts, Steam, the list of folders) it leads first to whoever opened it ("To HD", "To Game"). It never loses a choice, because every choice is saved at once. Reset asks first.
 - **The prompts say what a button does now:** "A Play", "A Install it", "A Change", "A Open". One that does nothing is not shown: no LB on the first page, no RB on the last, no A on a choice that is taken already. They stand at the bottom right in the order of [rules](rules.md#prompts), for the device in hand only; with a mouse or a finger there are none.
 - **Help names a key only while mouse or keys are in hand** (H, F11, Shift, Alt+F4, W). The pad has no way of its own to the original look (H), so with it that sentence is left out. This screen at a start is opened by Shift, and with the pad by View once [#6737](https://github.com/Simarglok/arcanum-steamwoven/issues/6737) is built.
 - What does not fit scrolls, with a bar that is always seen; the line in focus is always whole in view. The name of the build moves to the bottom left.
@@ -92,6 +92,7 @@ Every part of the launcher on `main` at e833868f8 and its place. The place is th
 | HD pack Auto, Game, Custom, and the note on what the next start reads | HD, "HD source"; the note is its help. Custom asks for the folder, as today |
 | Install from archive…, Install HD of DATE, the date, progress, Cancel | HD, "Installed HD"; a newer HD is a sentence on the first page; the progress is the installation's own screen |
 | HD archives: folder, what was found, Choose folder… or Change…, Forget | HD, "HD archives". What is only in the cloud, not whole or for another build is named in this line |
+| The installed HD does not fit this build; the last HD install was cut off (both found when the screen opens) | A sentence on the first page with "Install HD…" |
 | How an HD install ended | The help of the line after it; a failure is a sentence on the first page |
 | Tab HD effects: nine rows, sample, Back to defaults | The page "HD effects" below HD |
 | Tab HD fonts: nine rows with samples, Back to defaults | The page "HD fonts" below HD |
@@ -115,7 +116,8 @@ Every part of the launcher on `main` at e833868f8 and its place. The place is th
 | Title "Arcanum Steamwoven" | Top right in layouts 1 and 2; layout 3 has none |
 | Line of prompts, tabs | The prompts at the bottom right, the pages above |
 
-**What the build has to change below the screen:** today the folder, the rules, the monitor, "show at start", the movies, the thread and debug mode are stored by Play; here every choice is stored when it is made. The folder is the one exception: Play confirms it, as today.
+**What the build has to change below the screen:** today the folder, the rules, the monitor, "show at start", the movies, the thread, "hold to quit" and debug mode are stored by Play; here every choice is stored when it is made. The folder is the one exception: Play confirms it, as today.
+Reset has to keep the stored game folder too: today it writes the defaults without it, and only the open screen still holds it for Play, so Reset and then Quit makes the next start a first run.
 
 **World zoom stays.** The owner's «убери масштаб» of 2026-12-25 was about `uiScale`, a size of the interface that was stored and never used; it is gone since [#5789](https://github.com/Simarglok/arcanum-steamwoven/issues/5789). World zoom is another setting, the owner's own choice of 2026-11-20
 ([#2937](https://github.com/Simarglok/arcanum-steamwoven/issues/2937), option C). Whether it is still wanted in the launcher is a question of its own for the owner.

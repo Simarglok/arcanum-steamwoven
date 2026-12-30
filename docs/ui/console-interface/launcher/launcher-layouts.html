@@ -128,7 +128,7 @@ const Rows = {
   ],
   folders: [
     { id: 'f0', name: '..', kind: 'do', value: () => 'Up one level', btns: ['Up'], go: ['say:One level up.'], help: 'D:\\GOG Games. The list begins at the folder that is in use.' },
-    { id: 'f1', name: 'This folder', kind: 'do', value: () => 'D:\\GOG Games\\Arcanum', btns: ['Use it'], go: ['page:game'], help: 'The launcher’s own list for the pad. With mouse, keys or a finger the system’s window opens as today.' },
+    { id: 'f1', name: 'This folder', kind: 'do', value: () => asked()[1], btns: ['Use it'], go: ['use'], help: 'The launcher’s own list for the pad. With mouse, keys or a finger the system’s window opens as today.' },
     ...['data', 'modules', 'Players'].map((n, i) => ({ id: 'f' + (i + 2), name: n + '\\', kind: 'do', value: () => 'folder', btns: ['Open'], go: ['say:Opened ' + n + '.'], help: 'A folder.' })),
   ],
   advanced: [
@@ -169,7 +169,7 @@ const q = new URLSearchParams(location.hash.slice(1));
 const m = { v: +(q.get('v') || 1), k: +(q.get('k') || 1), w: +(q.get('w') || 1920), dev: q.get('d') || 'pad', cap: q.get('cap') !== '0', later: +(q.get('later') || 0), focus: null, say: '', pick: null,
   val: { window: +(q.get('win') || 0), hd: +(q.get('hd') ?? 1), strength: 1, lamps: 1, health: 1, fatigue: 1, smooth: 1, glow: 1, look: 1 } };
 function scene(s) {
-  m.scene = s; m.say = ''; m.pick = null; m.focus = null; m.from = null;
+  m.scene = s; m.say = ''; m.pick = null; m.focus = null; m.from = null; m.trail = [];
   m.job = /^(job|stop):/.test(s) ? s.slice(s.indexOf(':') + 1) : null;
   if (s.startsWith('stop:')) m.pick = 'stop';
   if (s in Notices) m.play = s; else m.play ??= 'ready';
@@ -179,7 +179,11 @@ function scene(s) {
 }
 const rows = () => (Rows[m.page] || []).filter(r => !r.when || r.when(m));
 const row = id => Object.values(Rows).flat().find(r => r.id === id);
-const topPage = () => Sub[m.page]?.[0] || m.page;
+// A page below another remembers who opened it: [page, control], the last opener at the end; without one its place in Sub counts.
+const opener = () => m.trail?.at(-1) || [Sub[m.page][0], { effects: 'effects', fonts: 'fonts', steam: 'steamrow', folders: 'folder' }[m.page]];
+const topPage = () => { if (!Sub[m.page]) return m.page; const root = m.trail?.[0]?.[0]; return root && root !== 'play' ? root : Sub[m.page][0]; };
+// What the list of folders is asked for, by the line that opened it.
+const asked = () => ({ archfolder: ['Choose the folder of the HD archives', 'D:\\Downloads'], pack: ['Choose the folder of the HD', 'D:\\HD'], s4: ['Choose a new or empty folder', 'C:\\Users\\Player\\Games'], s5: ['Choose the downloaded folder', 'D:\\Steam\\depot_500811'] }[opener()[1]?.split(/[:!]/)[0]] || [Sub.folders[1], 'D:\\GOG Games\\Arcanum']);
 const val = r => m.val[r.id] ?? 0;
 const why = r => r.off?.(m) || '';
 const fit = r => r.opts.map((_, i) => i).filter(i => !r.bar?.includes(i));
@@ -219,7 +223,7 @@ function verb() {
   return sign === '!' || r.btns.length === 1 ? plain(r.btns[+at || 0]) : 'Choices';
 }
 /** Where B leads. */
-const backTo = () => m.pick === 'stop' ? 'Go on' : m.pick ? 'Close' : m.job ? (m.focus === 'cancel' ? '' : 'To Cancel') : m.v === 2 && /^\w+[:!]\d/.test(m.focus || '') ? 'To the list' : Sub[m.page] && m.back !== 'play' && m.game ? 'To ' + Pages.find(p => p[0] === topPage())[1] : m.page !== 'play' ? 'To Play' : m.focus === 'quit' ? '' : 'To Quit';
+const backTo = () => m.pick === 'stop' ? 'Go on' : m.pick ? 'Close' : m.job ? (m.focus === 'cancel' ? '' : 'To Cancel') : m.v === 2 && /^\w+[:!]\d/.test(m.focus || '') ? 'To the list' : Sub[m.page] && opener()[0] !== 'play' ? 'To ' + (Pages.find(p => p[0] === opener()[0])?.[1] || 'the steps') : m.page !== 'play' ? 'To Play' : m.focus === 'quit' ? '' : 'To Quit';
 const pageAt = () => Pages.findIndex(p => p[0] === topPage());
 const canTurn = by => !m.pick && !m.job && (m.page === 'folders' || Pages[pageAt() + by] !== undefined);
 const prompts = () => {
@@ -231,7 +235,7 @@ const foot = () => `<div class="foot s"><div class="d build">alpha · 2026-12-20
 // Beside the pages; the first page has none before it, the last none after it, and the place stays.
 const sideSign = (sign, by) => m.dev !== 'pad' || m.job ? '' : m.page !== 'folders' && Pages[pageAt() + by] ? G(sign) : `<span style="visibility:hidden">${G(sign)}</span>`;
 const tabs = () => `<div class="row" style="gap:8px">${sideSign('LB', -1)}${Pages.map(([id, n]) => m.job ? `<div class="tab off">${n}</div>` : F('tab:' + id, 'tab' + (topPage() === id ? ' at' : ''), n + (id === 'play' && topPage() !== 'play' && Notices[m.play].length ? ' (!)' : ''))).join('')}${sideSign('RB', 1)}</div>`;
-const title = () => Sub[m.page]?.[1];
+const title = () => m.page === 'folders' ? asked()[0] : Sub[m.page]?.[1];
 const overlay = () => {
   if (m.pick === 'ask') return `<div class="over"><div class="box"><div class="t">Reset the settings?</div><div class="h">The game folder, the monitor and the choices of HD stay.</div>${F('ask:no', 'btn', 'Keep them')}${F('ask:yes', 'btn', 'Reset')}</div></div>`;
   if (m.pick === 'stop') return `<div class="over"><div class="box"><div class="t">${Jobs[m.job].ask}</div><div>${say(Jobs[m.job].cancel)}</div>${F('stop:no', 'btn', 'Go on')}${F('stop:yes', 'btn', 'Stop')}</div></div>`;
@@ -331,11 +335,12 @@ function draw() {
   c.innerHTML = `<b>Layout</b>${['1 Rows', '2 List and details', '3 Rail and tiles'].map((n, i) => `<button data-c="v${i + 1}" style="${m.v === i + 1 ? 'background:#ddd;color:#000' : ''}">${n}</button>`).join('')}<b>State</b><select data-c="s">${Scenes.map(([s, n]) => `<option value="${s}"${s === m.scene ? ' selected' : ''}>${n}</option>`).join('')}</select><button data-c="k">Text ${m.k * 100} %</button><button data-c="w">${m.w === 1920 ? '1920 x 1080' : '1280 x 800'}</button><button data-c="d">In hand: ${m.dev}</button><span>Keys: arrows, Enter, Esc, Q, E; 1 2 3; , .; T W D C L M</span>`;
   if (!m.quiet) history.replaceState(null, '', `#v=${m.v}&s=${m.scene}&k=${m.k}&w=${m.w}&d=${m.dev}&hd=${m.val.hd}&cap=${+m.cap}${m.later ? '&later=1' : ''}`);
 }
-const go = (page, focus = null) => { m.page = page; m.job = null; m.pick = null; m.say = ''; m.focus = focus; if (page === 'play') m.scene = m.play; else m.scene = page; draw(); };
+const go = (page, focus = null) => { if (!Sub[page]) m.trail = []; m.page = page; m.job = null; m.pick = null; m.say = ''; m.focus = focus; if (page === 'play') m.scene = m.play; else m.scene = page; draw(); };
 function run(what, from) {
   const [k, x] = [what.split(':')[0], what.slice(what.indexOf(':') + 1)];
   if (k === 'job') scene('job:' + x);
-  else if (k === 'page') { m.back = m.page; go(x); }
+  else if (k === 'page') below(x, from);
+  else if (k === 'use') { const what = asked()[1]; up(); m.say = 'Chosen: ' + what + '.'; draw(); }
   else if (k === 'row') { go('game'); m.focus = m.v === 1 ? x + ':0' : x; draw(); }
   else if (k === 'ask') { m.from = from; m.pick = 'ask'; m.focus = null; draw(); }
   else { m.pick = null; m.say = x; m.focus = m.from || from; m.from = null; draw(); }
@@ -355,9 +360,9 @@ function choose(id) {
   const n = Notices[m.play].find(n => n[0] === id); if (n) return run(n[3], id);
   const [, name, sign, at] = id.match(/^(\w+?)(?:([:!])(\d+))?$/), r = row(name);
   if (why(r)) return draw();
-  const act = i => r.kind === 'open' ? go(r.id) : run(r.go[i], m.pick ? r.id : id);
+  const act = i => r.kind === 'open' ? below(r.id, id) : run(r.go[i], m.pick ? r.id : id);
   if (sign === '!') return act(+at);
-  if (sign === ':' && r.skip?.includes(+at)) { m.val[name] = +at; m.back = m.page; return go('folders'); }
+  if (sign === ':' && r.skip?.includes(+at)) { m.val[name] = +at; return below('folders', m.pick || m.v === 2 ? name : id); }
   if (sign === ':') { m.val[name] = +at; const back = m.pick || m.v === 2; m.pick = null; m.focus = back ? name : id; return draw(); }
   if (r.opts) {
     if (m.v === 2) m.focus = name + ':' + val(r);
@@ -369,13 +374,16 @@ function choose(id) {
   if (m.v === 2) m.focus = name + '!0'; else { m.pick = name; m.focus = null; }
   draw();
 }
+/** Opens a page below another, or goes back to whoever opened this one. */
+function below(page, from) { if (Sub[page]) (m.trail ??= []).push([m.page, from]); go(page); }
+function up() { let [page, line] = opener(); if (!m.trail?.length && m.v === 1 && line) line += '!0'; m.trail?.pop(); go(page, line); }
 /** B: one step back, never an end and never a lost choice. */
 function back() {
   m.say = '';
   if (m.pick) { m.focus = m.pick === 'ask' ? m.from : m.pick === 'stop' ? 'cancel' : m.pick; m.pick = null; return draw(); }
   if (m.job) m.focus = 'cancel';
   else if (m.v === 2 && /^\w+[:!]\d/.test(m.focus)) m.focus = m.focus.split(/[:!]/)[0];
-  else if (Sub[m.page]) return m.back === 'play' || !m.game ? go('play') : go(Sub[m.page][0], m.v === 1 ? { effects: 'effects!0', fonts: 'fonts!0', steam: 'steamrow!0', folders: 'folder!0' }[m.page] : { steam: 'steamrow', folders: 'folder' }[m.page] || m.page);
+  else if (Sub[m.page]) return up();
   else if (m.page !== 'play') return go('play');
   else m.focus = 'quit';
   draw();
