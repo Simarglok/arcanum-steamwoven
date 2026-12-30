@@ -75,7 +75,6 @@ public sealed class PadBagPageTests
         public AreaItemUseFacts? UseFacts(string item) => Of(item) is { } thing ? new(item, (int)thing.Type, thing.Flags, 0, false, thing.Slots.Length > 0) : null;
         public SessionRepairForecast? RepairForecast(string item) => Forecast;
         public bool Fits(string item) => Fitting.Contains(item);
-        public bool Waits => Choosing;
         public void CancelChoice() { Orders.Add("cancel"); Choosing = false; }
         public void Order(PadBagOrder order, string item, EquipmentSlot? slot = null, int? cell = null, Func<AreaInventoryView, AreaMoveAnswers, string>? words = null)
         {

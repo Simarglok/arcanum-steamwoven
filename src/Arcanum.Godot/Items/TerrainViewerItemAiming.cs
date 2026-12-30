@@ -48,8 +48,8 @@ public partial class TerrainViewerApp
     /// </summary>
     private void ItemAimInventoryPick(AreaItemAim aim, string item)
     {
-        if (HeroLyingDown || AnotherHasTheTurn || AreaTransferPending) { ItemAimNotice("the hero cannot act now"); return; }
-        if (SpellCasterNow() is not { } caster || aim.Spell is not { } spell) { ItemAimNotice("not a valid target"); return; }
+        if (HeroLyingDown || AnotherHasTheTurn || AreaTransferPending) { _heroItems.Answers.Note(AreaChoiceEnd.NotNow); ItemAimNotice("the hero cannot act now"); return; }
+        if (SpellCasterNow() is not { } caster || aim.Spell is not { } spell) { _heroItems.Answers.Note(AreaChoiceEnd.Unfit); ItemAimNotice("not a valid target"); return; }
         var pick = caster.PickTarget(SessionSpellCaster.Hero, spell, aim.Mask, item, null);
         GD.Print($"ARC-MAGIC-1128 inventory-pick item-cursor={aim.Item} item={item} passes={pick.Test.Passes} reason=0x{pick.Test.Reason:X}");
         if (!pick.Test.Passes) { ItemAimRefused(pick); return; }

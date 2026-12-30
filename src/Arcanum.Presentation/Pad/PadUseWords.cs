@@ -14,7 +14,7 @@ public static class PadUseWords
         ArgumentNullException.ThrowIfNull(answers);
         var used = answers.Used ?? new(name, AreaUseEnd.NotUsed);
         // What a script printed says it better than that nothing came of it.
-        if (answers.Printed.Count > 0 && used.End is AreaUseEnd.Nothing or AreaUseEnd.Reading) return string.Empty;
+        if (answers.Printed.Count > 0 && used.End is AreaUseEnd.Nothing or AreaUseEnd.Scripted or AreaUseEnd.Reading) return string.Empty;
         return used.End switch
         {
             AreaUseEnd.Reading => $"You cannot read {used.Name}",
@@ -27,14 +27,21 @@ public static class PadUseWords
     public static string Closed(AreaMoveAnswers answers)
     {
         ArgumentNullException.ThrowIfNull(answers);
-        return answers.Used is not { } used || used.End == AreaUseEnd.Reading ? string.Empty : used.End == AreaUseEnd.Nothing && answers.Printed.Count > 0 ? string.Empty : Told(used);
+        return answers.Used is not { } used || used.End == AreaUseEnd.Reading ? string.Empty : used.End is AreaUseEnd.Nothing or AreaUseEnd.Scripted && answers.Printed.Count > 0 ? string.Empty : Told(used);
     }
 
-    /// <summary>A spell or a thing that waits for a thing of the bag was given one, and the bag is still open.</summary>
-    /// <param name="waits">It still waits: the choice was refused.</param>
-    /// <param name="fits">It takes such a thing.</param>
-    public static string Chosen(AreaMoveAnswers answers, string name, bool waits, bool fits) =>
-        !waits ? Closed(answers) : fits ? "You cannot do that now" : $"You cannot choose {name} for this";
+    /// <summary>A spell or a thing that waits for a thing of the bag was given one, and the bag is still open: a spell goes on waiting for the next one after its cast.</summary>
+    public static string Chosen(AreaMoveAnswers answers, string name)
+    {
+        ArgumentNullException.ThrowIfNull(answers);
+        return answers.Chosen switch
+        {
+            AreaChoiceEnd.Unfit => $"You cannot choose {name} for this",
+            AreaChoiceEnd.NotNow => "You cannot do that now",
+            AreaChoiceEnd.Cast => $"You cast the spell on {name}",
+            _ => Closed(answers),
+        };
+    }
 
     private static string Told(AreaUseAnswer used) => used.End switch
     {
@@ -44,7 +51,7 @@ public static class PadUseWords
         AreaUseEnd.NoActionPoints => $"You have too few action points to use {used.Name}",
         AreaUseEnd.TooHard => $"You are not intelligent enough to use {used.Name}",
         AreaUseEnd.Nothing => $"You used {used.Name}, but nothing happened" + UsedUp(used),
-        AreaUseEnd.Used => $"You used {used.Name}" + UsedUp(used),
+        AreaUseEnd.Used or AreaUseEnd.Scripted => $"You used {used.Name}" + UsedUp(used),
         AreaUseEnd.SchematicLearned => used.Said ?? "You learned a new schematic",
         AreaUseEnd.SchematicKnown => used.Said ?? "You know this schematic already",
         AreaUseEnd.TrapSet => $"You set {used.Name}",
@@ -60,7 +67,7 @@ public static class PadUseWords
     {
         // The skill may heal more than there was to heal.
         var points = heal.Life is { } life ? life.Before.HitPointDamage - life.After.HitPointDamage : 0;
-        var cured = heal.Life is { Changed: true } && heal.Heal is { Cure: true };
+        var cured = heal.Life is { } healed && (healed.Before.Conditions != healed.After.Conditions || healed.Before.Scars != healed.After.Scars);
         var what = heal.Check is not { Success: true } ? $"You used {used.Name}, but it healed nothing"
             : points > 0 ? string.Create(CultureInfo.InvariantCulture, $"You healed {points} hit point{(points == 1 ? string.Empty : "s")}{(used.HealsAnother ? " of another" : string.Empty)}") + (cured ? " and an injury" : string.Empty)
             : cured ? "You healed an injury" : "There was nothing to heal";

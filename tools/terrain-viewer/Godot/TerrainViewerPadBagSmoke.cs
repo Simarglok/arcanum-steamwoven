@@ -129,9 +129,10 @@ public partial class ViewerToolsApp
             $"{look}: a scroll for a thing asks for it and tells nothing old: {_itemAiming} {StackText()} '{layers.Notice!()}'");
         await press(JoyButton.B);
         require(_itemAiming is null && PadPageShown() == PadTab.Inventory, $"{look}: B leads back to the bag: {StackText()}");
+        var food = _inventoryHost!.ItemName(session, things["food"], _hoverNames?.Catalog);
         await Go("bag " + things["food"]); await press(JoyButton.A);
         require(_lastItemUse is { } used && used.Item == things["food"] && used.Gate == AreaItemUseGate.Use, $"{look}: A uses the food: {_lastItemUse}");
-        require(Named("You used ", things["food"]) && !_inventoryStatus.StartsWith("You ", StringComparison.Ordinal), $"{look}: the page tells of the use, the window keeps its line: '{layers.Notice!()}' '{_inventoryStatus}'");
+        require(layers.Notice!() is { } eaten && eaten.StartsWith("You used " + food, StringComparison.Ordinal) && !_inventoryStatus.StartsWith("You ", StringComparison.Ordinal), $"{look}: the page tells of the use, the window keeps its line: '{layers.Notice!()}' '{_inventoryStatus}'");
 
         await PadBagPlacesAsync(look, things, require, frames, press);
         await PadBagDropAsync(look, things["ring"], require, frames, press);
@@ -286,7 +287,9 @@ public partial class ViewerToolsApp
                 .Where(item => SpellCasterNow()!.PickTarget(SessionSpellCaster.Hero, 9, _spellTargeting!.Mask, item, null).Test.Passes).ToArray();
             require(lit.Length > 0 && lit.Order().SequenceEqual(fits.Order()), $"{look}: what fits is lit: {string.Join(",", lit)} / {string.Join(",", fits)}");
             var casts = _spellCasts;
+            var given = layers.Top.Elements().First(element => element.Id == layers.Focus).Picture!;
             await press(JoyButton.A);
+            require(Named("You cast the spell on ", given), $"{look}: the page tells of the cast: '{layers.Notice!()}'");
             require(_spellCasts == casts + 1, $"{look}: A gives the thing to the spell: {_spellNotice}");
             CancelSpellCast("pad smoke"); await frames(2);
             if (!AnyWindowOpen) { ActivateSpell(9, wand); await frames(3); }

@@ -512,7 +512,7 @@ public partial class TerrainViewerApp
     private void InventoryItemPicked(string item)
     {
         // The game view's guards of a press (WorldRouteClick): a hero lying down, another participant's turn in a round, a map transfer under way.
-        if (HeroLyingDown || AnotherHasTheTurn || AreaTransferPending) { _spellNotice = "the hero cannot act now"; RefreshAreaStatus(); return; }
+        if (HeroLyingDown || AnotherHasTheTurn || AreaTransferPending) { _heroItems.Answers.Note(AreaChoiceEnd.NotNow); _spellNotice = "the hero cannot act now"; RefreshAreaStatus(); return; }
         if (_itemAiming is { } aim && TargetModeOpen(InterfaceMode.ItemTarget) && SpellUiRules.TargetsInventory(aim.Mask)) { ItemAimInventoryPick(aim, item); return; }
         if (_spellTargeting is not { } targeting || !SpellUiRules.TargetsInventory(targeting.Mask) || SpellCasterNow() is not { } caster) return;
         var pick = caster.PickTarget(SessionSpellCaster.Hero, targeting.Spell, targeting.Mask, item, null);
@@ -530,6 +530,7 @@ public partial class TerrainViewerApp
                 PostSpellMessage(message);
             }
             else _spellNotice = "not a valid target";
+            _heroItems.Answers.Note(AreaChoiceEnd.Unfit);
             GD.Print($"ARC-MAGIC-015 target-refused spell={targeting.Spell} reason=0x{test.Reason:X}");
             RefreshAreaStatus();
             return;
@@ -547,7 +548,7 @@ public partial class TerrainViewerApp
         HeroCast.SeeSession();
         // ARC-DEV-244: a script's cast by the PC (script) starts the run through the script entry point (no cost test, the free and unresistable flags) and then plays the same casting goal.
         var attempt = script is null ? caster.CastAt(SessionSpellCaster.Hero, spell, target, tile, item) : script(caster);
-        _spellCasts++;
+        _spellCasts++; _heroItems.Answers.Note(attempt is { Outcome: SpellCastAttemptOutcome.Started, RunId: not null } ? AreaChoiceEnd.Cast : AreaChoiceEnd.NotNow);
         GD.Print($"ARC-MAGIC-015 cast spell={spell} target={target ?? $"tile {tile.X},{tile.Y}"}{(item is null ? "" : " item=" + item)} outcome={attempt.Outcome} message={attempt.Message}"
             + $" creation={attempt.Run?.Creation?.Status} check={attempt.Run?.Creation?.Check} failure={attempt.Run?.Failure}");
         if (attempt.Outcome != SpellCastAttemptOutcome.Started || attempt.RunId is not { } run)

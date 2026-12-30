@@ -145,8 +145,6 @@ internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client)
     public IReadOnlyList<EquipmentSlot> HolderWearSlots(string item) =>
         _scene.Session is { } session && _client.InventoryHost is { } host && KindOf(item) is { } kind ? AreaInventoryHost.WearSlots(host.HolderItemWearable(session, item, kind)) : [];
 
-    public bool Choosing => _client.ChoiceOfThing is not null;
-
     private readonly Dictionary<string, bool> _fits = new(StringComparer.Ordinal);
     private (GameSessionVersion, int, ulong)? _fitsOf;
 

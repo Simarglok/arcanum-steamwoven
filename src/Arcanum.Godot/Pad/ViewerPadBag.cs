@@ -22,7 +22,6 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
     }
 
     public bool Fits(string item) => Client.HeroItems.Fits(item);
-    public bool Waits => Client.HeroItems.Choosing;
 
     public void Order(PadBagOrder order, string item, EquipmentSlot? slot = null, int? cell = null, Func<AreaInventoryView, AreaMoveAnswers, string>? words = null)
     {

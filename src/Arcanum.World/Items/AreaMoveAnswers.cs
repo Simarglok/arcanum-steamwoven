@@ -32,11 +32,14 @@ public sealed class AreaMoveAnswers
     /// <summary>What came of the last use of a thing; null when none was asked or it did not get that far.</summary>
     public AreaUseAnswer? Used { get; private set; }
 
+    /// <summary>What became of the last thing that was chosen; null when none was, or when the use that asked for it answers.</summary>
+    public AreaChoiceEnd? Chosen { get; private set; }
+
     /// <summary>A new act begins.</summary>
     public void Begin()
     {
         _printed.Clear();
-        (OnTile, Refused, Moved, Placed, Repaired, Arranged, Used) = (false, false, null, null, null, null, null);
+        (OnTile, Refused, Moved, Placed, Repaired, Arranged, Used, Chosen) = (false, false, null, null, null, null, null, null);
     }
 
     public void Note(InventoryMutationResult result)
@@ -58,6 +61,8 @@ public sealed class AreaMoveAnswers
     public void Note(SessionGridArrangement result) => Arranged = result;
 
     public void Note(AreaUseAnswer answer) => Used = answer;
+
+    public void Note(AreaChoiceEnd end) => Chosen = end;
 
     /// <summary>The thing that is read was a schematic.</summary>
     /// <param name="said">What the game says of it in the words of its files; null when they are not read.</param>

@@ -30,6 +30,7 @@ public sealed class PadUseWordsTests
     [DataRow(AreaUseEnd.Nothing, false, "You used Bread, but nothing happened")]
     [DataRow(AreaUseEnd.Nothing, true, "You used Bread, but nothing happened. It is used up")]
     [DataRow(AreaUseEnd.Used, false, "You used Bread")]
+    [DataRow(AreaUseEnd.Scripted, false, "You used Bread")]
     [DataRow(AreaUseEnd.Used, true, "You used Bread. It is used up")]
     [DataRow(AreaUseEnd.Choosing, false, "")]
     [DataRow(AreaUseEnd.Reading, false, "You cannot read Bread")]
@@ -81,18 +82,19 @@ public sealed class PadUseWordsTests
     }
 
     [TestMethod]
-    public void A_choice_tells_why_it_was_refused()
+    public void A_choice_tells_what_became_of_it()
     {
-        Assert.AreEqual("You cannot choose Sword for this", PadUseWords.Chosen(new(), "Sword", waits: true, fits: false));
-        Assert.AreEqual("You cannot do that now", PadUseWords.Chosen(new(), "Sword", waits: true, fits: true));
-        Assert.AreEqual("", PadUseWords.Chosen(new(), "Sword", waits: false, fits: true));
-        Assert.AreEqual("You used Bread. It is used up", PadUseWords.Chosen(Answers(AreaUseEnd.Used, spent: true), "Sword", waits: false, fits: true), "the thing that asked, not the one chosen");
+        string Told(AreaChoiceEnd? end, AreaMoveAnswers? answers = null) { answers ??= new(); if (end is { } what) answers.Note(what); return PadUseWords.Chosen(answers, "Sword"); }
+        Assert.AreEqual("You cannot choose Sword for this", Told(AreaChoiceEnd.Unfit));
+        Assert.AreEqual("You cannot do that now", Told(AreaChoiceEnd.NotNow));
+        Assert.AreEqual("You cast the spell on Sword", Told(AreaChoiceEnd.Cast), "a spell goes on waiting after its cast");
+        Assert.AreEqual("You used Bread. It is used up", Told(null, Answers(AreaUseEnd.Used, spent: true)), "the thing that asked, not the one chosen");
     }
 
     [TestMethod]
     [DataRow(true, 9, 4, false, 3, false, "You healed 5 hit points. Bread can be used 3 more times")]
     [DataRow(true, 1, 0, false, 1, false, "You healed 1 hit point. Bread can be used 1 more time")]
-    [DataRow(true, 9, 4, true, 0, false, "You healed 5 hit points and an injury. Bread is used up")]
+    [DataRow(true, 9, 4, true, 0, false, "You healed 5 hit points. Bread is used up")]
     [DataRow(true, 0, 0, false, 3, false, "There was nothing to heal. Bread can be used 3 more times")]
     [DataRow(false, 9, 9, false, 3, true, "You used Bread, but it healed nothing. Bread can be used 3 more times. Your fate point is spent")]
     public void Healing_tells_what_was_healed_and_what_is_left(bool success, int before, int after, bool cure, int left, bool fate, string words)
@@ -103,5 +105,9 @@ public sealed class PadUseWordsTests
         var answers = new AreaMoveAnswers();
         answers.Note(new AreaUseAnswer("Bread", AreaUseEnd.Healing) { Heal = heal, Spent = left == 0 });
         Assert.AreEqual(words, PadUseWords.Of(answers, "Bread"));
+        if (heal.Life is not { } life) return;
+        var scarred = new AreaMoveAnswers();
+        scarred.Note(new AreaUseAnswer("Bread", AreaUseEnd.Healing) { Heal = heal with { Life = life with { Before = life.Before with { Scars = 1 } } } });
+        StringAssert.Contains(PadUseWords.Of(scarred, "Bread"), "an injury", "only a cure that took something away is told");
     }
 }

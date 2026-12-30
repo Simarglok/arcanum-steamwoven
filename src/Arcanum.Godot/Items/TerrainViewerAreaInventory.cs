@@ -439,7 +439,7 @@ public partial class TerrainViewerApp
     private protected void ArmLockpick(string item)
     {
         if (!InventoryActive) return;
-        if (_inventoryHost!.Lockpick(_areaSession!, item, _areaKitLockpicks) is null) { TellItemUse("not used: not lockpicks the hero holds"); return; }
+        if (_inventoryHost!.Lockpick(_areaSession!, item, _areaKitLockpicks) is null) { _heroItems.Answers.Note(new AreaUseAnswer(_inventoryHost.ItemName(_areaSession!, item, _hoverNames?.Catalog), AreaUseEnd.NotUsed)); TellItemUse("not used: not lockpicks the hero holds"); return; }
         // ARC-DEV-110 (MIG16 S3): the lockpicks are the item target mode (16). The original's opener (0x571AA0) closes the inventory
         // and pops it when the item's target mask has no inventory bit (a lock is not an inventory item): the window closes through its
         // End routine, then the mode takes the base; a target or pick pocket armed before it is left first (the mode replaces it).
@@ -459,7 +459,7 @@ public partial class TerrainViewerApp
         }
         if (!OpenTargetMode(InterfaceMode.ItemTarget, _ => _lockpickArmed = null))
         {
-            _portalNotice = "pick a lock: not ready (the interface mode did not open)";
+            _portalNotice = "pick a lock: not ready (the interface mode did not open)"; _heroItems.Answers.Note(new AreaUseAnswer(_inventoryHost.ItemName(_areaSession, item, _hoverNames?.Catalog), AreaUseEnd.NotUsed));
             RefreshAreaStatus();
             return;
         }

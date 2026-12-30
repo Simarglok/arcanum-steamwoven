@@ -55,8 +55,6 @@ public interface IPadBagPort : IPadThingsPort
     SessionRepairForecast? RepairForecast(string item);
     /// <summary>The spell or the item that waits for a thing takes this one.</summary>
     bool Fits(string item);
-    /// <summary>A spell or an item still waits for a thing.</summary>
-    bool Waits { get; }
     /// <param name="words">What the player is told, from what the window shows after the act and what the session answered; without it the line the act wrote stands there.</param>
     void Order(PadBagOrder order, string item, EquipmentSlot? slot = null, int? cell = null, Func<AreaInventoryView, AreaMoveAnswers, string>? words = null);
     /// <summary>Drops the choice of a thing.</summary>
@@ -261,7 +259,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
     private void Use(AreaInventoryView before, PadBagOrder order, string item)
     {
         var name = _panel.NameOf(before, item);
-        bag.Order(order, item, words: (_, answers) => order == PadBagOrder.Choose ? PadUseWords.Chosen(answers, name, bag.Waits, bag.Fits(item)) : PadUseWords.Of(answers, name, order == PadBagOrder.Read));
+        bag.Order(order, item, words: (_, answers) => order == PadBagOrder.Choose ? PadUseWords.Chosen(answers, name) : PadUseWords.Of(answers, name, order == PadBagOrder.Read));
     }
 
     // What A does with the thing at an element, and its word; null when the game has no one act for it.

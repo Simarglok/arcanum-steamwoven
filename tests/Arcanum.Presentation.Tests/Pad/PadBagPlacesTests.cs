@@ -71,7 +71,6 @@ public sealed class PadBagPlacesTests
         public AreaItemUseFacts? UseFacts(string item) => null;
         public SessionRepairForecast? RepairForecast(string item) => null;
         public bool Fits(string item) => false;
-        public bool Waits => false;
         public void CancelChoice() { }
     }
 

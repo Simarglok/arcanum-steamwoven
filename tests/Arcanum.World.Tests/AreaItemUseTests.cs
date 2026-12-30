@@ -159,11 +159,12 @@ public sealed class AreaItemUseTests
     [DataRow(AreaItemUseFacts.GenericType, AreaItemUseFacts.CanUseBoxFlag, 0u, false, null, false, AreaUseEnd.Nothing, "nothing: Thing does nothing when used", DisplayName = "no use")]
     [DataRow(AreaItemUseFacts.GenericType, 0u, 0u, false, null, false, AreaUseEnd.NotUsed, "not used: Thing cannot be used from the inventory", DisplayName = "not usable")]
     [DataRow(AreaItemUseFacts.FoodType, AreaItemUseFacts.CanUseBoxFlag, 0u, false, null, true, AreaUseEnd.NotYourTurn, "not used: another critter has the turn", DisplayName = "another's turn")]
-    [DataRow(AreaItemUseFacts.FoodType, AreaItemUseFacts.CanUseBoxFlag, 0u, true, "its use script stopped the use", false, AreaUseEnd.Nothing, "its use script stopped the use", DisplayName = "script stopped")]
+    [DataRow(AreaItemUseFacts.FoodType, AreaItemUseFacts.CanUseBoxFlag, 0u, true, "its use script stopped the use", false, AreaUseEnd.Scripted, "its use script stopped the use", DisplayName = "script stopped")]
     [DataRow(AreaItemUseFacts.FoodType, AreaItemUseFacts.CanUseBoxFlag, 0u, true, "not used: its use script was refused", false, AreaUseEnd.NotUsed, "not used: its use script was refused", DisplayName = "script refused")]
     [DataRow(AreaItemUseFacts.FoodType, AreaItemUseFacts.CanUseBoxFlag | AreaItemUseFacts.MagicalFlag, 0u, false, null, false, AreaUseEnd.NotUsed, "not used: the item's magic needs the map's cast host", DisplayName = "no cast host")]
     [DataRow(AreaItemUseFacts.WrittenType, AreaItemUseFacts.CanUseBoxFlag, 0u, false, null, false, AreaUseEnd.Reading, "used Thing", DisplayName = "written")]
     [DataRow(AreaItemUseFacts.GenericType, AreaItemUseFacts.CanUseBoxFlag, AreaItemUseFacts.TrapDeviceFlag, false, null, false, AreaUseEnd.NotUsed, "not used: the trap device needs the map's cast host", DisplayName = "trap device")]
+    [DataRow(AreaItemUseFacts.GenericType, AreaItemUseFacts.CanUseBoxFlag, 0u, true, null, false, AreaUseEnd.Scripted, "nothing: Thing does nothing when used", DisplayName = "script did it all")]
     public void TheEndOfAUseIsNotedBesideTheStatusLine(int type, uint flags, uint generic, bool script, string? stopped, bool round, AreaUseEnd end, string line)
     {
         using var session = HeroSession();

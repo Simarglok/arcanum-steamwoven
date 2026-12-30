@@ -105,6 +105,8 @@ public sealed class AreaItemAimHost(IItemAimLive live)
     private string? _healMessage;
     // How the running use ended where a step of it knows better than the use's last step.
     private AreaUseEnd? _end;
+    // The use script of the running use ran.
+    private bool _scripted;
     private (string Item, string? Target, CellCoord? Tile)? _pending;
 
     /// <summary>The open cursor, or null.</summary>
@@ -187,11 +189,12 @@ public sealed class AreaItemAimHost(IItemAimLive live)
                 return;
             case AreaItemAimBegin.UseAtOwnTile:
                 if (caster.Facts(SessionSpellCaster.Hero)?.Location is { } own && own != SpellLocation.None) Apply(new(item, facts, mask, spell, charged), null, own, false, false);
-                else Notice($"not used: {name}: the hero's tile is not known here");
+                else { Answers?.Note(new AreaUseAnswer(name, AreaUseEnd.NotUsed)); Notice($"not used: {name}: the hero's tile is not known here"); }
                 return;
         }
         if (!live.OpenCursor(overInventory: false))
         {
+            Answers?.Note(new AreaUseAnswer(name, AreaUseEnd.NotUsed));
             Notice($"not used: {name}: the interface mode did not open");
             return;
         }
@@ -208,6 +211,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
     /// <summary>The refusal of a pick: the "not damaged" style message of the area test's reason, else "not a valid target".</summary>
     public void Refused(SpellPick pick)
     {
+        Answers?.Note(AreaChoiceEnd.Unfit);
         if (SpellUiRules.NoTargetMessage(pick.Test.Reason) is { } message && live.PostNoTarget(message) is { } text) Notice(text);
         else Notice("not a valid target");
     }
@@ -273,7 +277,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
     {
         var name = live.ItemName(item);
         if (NotReady(item, facts) is { } notReady) { Answers?.Note(new AreaUseAnswer(name, AreaUseEnd.NotUsed)); return notReady; }
-        (_healMessage, _end) = (null, null);
+        (_healMessage, _end, _scripted) = (null, null, false);
         var world = new HeroUse(this, facts);
         var used = tile is { } at ? AiExecutorRules.UseItemOnTileNow(world, AiSchedulerRules.Pc, item, at) : AiExecutorRules.UseItemNow(world, AiSchedulerRules.Pc, item, target);
         var message = world.Message ?? StepText(used, name);
@@ -295,7 +299,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
     public HeroItemUse UseInHand(string item, AreaItemUseSource source, bool shift, bool ownWindow = true)
     {
         var name = Answers is null ? string.Empty : live.ItemName(item);
-        _end = null;
+        (_end, _scripted) = (null, false);
         var used = InHand(item, source, shift, ownWindow);
         NoteEnd(item, name, used.Step is { } step ? EndOf(step) : used.Gate == AreaItemUseGate.NotHeroTurn ? AreaUseEnd.NotYourTurn : AreaUseEnd.NotUsed);
         // ARC-DEV-336: the log says whether the item's facts read (an item whose facts do not read is refused with the same gate as one without the use flag).
@@ -304,7 +308,11 @@ public sealed class AreaItemAimHost(IItemAimLive live)
     }
 
     // Before what follows the use: a cursor, a heal or a reading notes its own end over this one.
-    private void NoteEnd(string item, string name, AreaUseEnd end) => Answers?.Note(new AreaUseAnswer(name, _end ?? end) { Spent = live.Session?.IsItemDestroyed(item) == true });
+    private void NoteEnd(string item, string name, AreaUseEnd end)
+    {
+        end = _end ?? end;
+        Answers?.Note(new AreaUseAnswer(name, end == AreaUseEnd.Nothing && _scripted ? AreaUseEnd.Scripted : end) { Spent = live.Session?.IsItemDestroyed(item) == true });
+    }
 
     private static AreaUseEnd EndOf(AiItemUseStep step) => step switch
     {
@@ -533,6 +541,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         public bool RunUseScript(string user, string item, string? target)
         {
             if (!facts.UseScript) return true;
+            host._scripted = true;
             // ARC-SCRIPT-2789: a written item's use (the use icon, a double click) is its reading, so a refused script lets it go on as the Read button does.
             if (Live.ItemUseScript(item, facts.Type == AreaItemUseFacts.WrittenType, target) is not { } stopped) return true;
             Message = stopped;

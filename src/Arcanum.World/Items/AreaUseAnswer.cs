@@ -16,6 +16,8 @@ public enum AreaUseEnd
     /// <summary>The use ran and did nothing: its script stopped it, its magic did not start, or the thing has no use.</summary>
     Nothing,
     Used,
+    /// <summary>The use script ran and nothing else did: what it did only its own lines tell.</summary>
+    Scripted,
     /// <summary>The use goes on with a choice of its target.</summary>
     Choosing,
     /// <summary>The use goes on with the reading: that opens a window, or the thing stays unread.</summary>
@@ -30,6 +32,17 @@ public enum AreaUseEnd
     TrapThere,
     /// <summary>A healing item was used; <see cref="AreaUseAnswer.Heal"/> holds what came of it.</summary>
     Healing,
+}
+
+/// <summary>What became of a thing given to the spell or the item that waits for one.</summary>
+public enum AreaChoiceEnd
+{
+    /// <summary>It does not take such a thing.</summary>
+    Unfit,
+    /// <summary>The hero cannot act now, or the cast did not start.</summary>
+    NotNow,
+    /// <summary>The cast at the thing started; the choice may stay open for the next one.</summary>
+    Cast,
 }
 
 /// <summary>What came of the use of a thing of the hero.</summary>
