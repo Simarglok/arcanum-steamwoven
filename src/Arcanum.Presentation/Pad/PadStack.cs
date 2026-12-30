@@ -63,7 +63,7 @@ public sealed class PadStack : IPadLayers
     /// <summary>What the Menu button does on every layer that lets it through.</summary>
     public Action? Menu { get; init; }
 
-    /// <summary>What the View button does in the world: it opens the pages. No prompt names it.</summary>
+    /// <summary>What the View button does in the world and in a round: it opens the pages. No prompt names it.</summary>
     public Action? OpenPages { get; init; }
 
     /// <summary>What the pad tells for some seconds beside the prompts of any layer; null when nothing.</summary>
@@ -190,7 +190,7 @@ public sealed class PadStack : IPadLayers
         var rows = Acting(page, focus.Current, holds);
         // The rows of View and Menu come last, so a layer may use the buttons itself.
         var pressed = rows.Select(entry => entry.Row);
-        if (OpenPages is not null && page.Layer.Id == PadLayer.World) pressed = pressed.Append(PagesRow);
+        if (OpenPages is not null && page.Layer.Id is PadLayer.World or PadPages.Turn) pressed = pressed.Append(PagesRow);
         _actions.Update(Menu is not null && page.Layer.MenuActs ? pressed.Append(MenuRow) : pressed, frame, holds, seconds);
         _steps.See(frame);
         var started = from entry in rows from id in new[] { entry.Taps ? entry.Row.Id : null, entry.Row.HeldId } where id is not null && _actions.Started(id) select (id, entry.Row);

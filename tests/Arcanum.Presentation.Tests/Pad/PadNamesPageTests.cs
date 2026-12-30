@@ -33,6 +33,7 @@ public sealed class PadNamesPageTests
             Pad = new PadDriver(Stack).Wait(.1);
         }
 
+        public bool OnlyChooses { get; set; }
         public IReadOnlyList<PadNamed>? Near { get; set; }
         public PadWorldTarget? Target => World.Target;
         public IReadOnlyList<PadBox> Hud { get; set; } = [];
@@ -177,6 +178,18 @@ public sealed class PadNamesPageTests
         game.World.Word = new("dead", false);
         game.Press(ControllerButtons.DpadUp, ControllerButtons.A);
         Assert.IsTrue(game.Open && game.World.Done.Count == 1, "what A cannot do it does not do here either");
+    }
+
+    [TestMethod]
+    public void In_the_turn_of_a_round_A_only_chooses()
+    {
+        var game = new Game(Row(3)) { OnlyChooses = true };
+        game.World.Word = new("too few points", false);
+        game.Press(ControllerButtons.DpadUp, ControllerButtons.DpadRight);
+        var focus = game.Focus;
+        StringAssert.StartsWith(game.Pad.Prompts, "A Choose");
+        game.Press(ControllerButtons.A);
+        Assert.AreEqual((false, focus, 0), (game.Open, game.Near!.First(thing => thing.Key == game.Chosen).Name, game.World.Done.Count), "chosen, and nothing ordered");
     }
 
     [TestMethod]

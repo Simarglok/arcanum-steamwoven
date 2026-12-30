@@ -34,7 +34,7 @@ internal interface IViewerPadTargetMenuPort
 internal sealed class ViewerPadTargetMenu(ViewerScene scene, IViewerPadTargetMenuPort client)
 {
     // What a click would have to hold to attack anything: Alt for a thing, the left Alt for a companion.
-    private static readonly ObjectPressKeys AttackKeys = new(Alt: true, LeftAlt: true);
+    internal static readonly ObjectPressKeys AttackKeys = new(Alt: true, LeftAlt: true);
 
     /// <param name="answer">What A would do.</param>
     /// <param name="held">What holds every press back; null when nothing does.</param>

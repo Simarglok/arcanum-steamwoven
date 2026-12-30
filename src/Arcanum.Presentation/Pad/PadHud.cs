@@ -22,6 +22,10 @@ public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Coun
     public int? Points { get; init; }
     /// <summary>Who has the turn when it is not the hero; null at any other time.</summary>
     public string? Acting { get; init; }
+    /// <summary>The order of the turns, from the one who acts where it is long; empty without a round and where the rules show none.</summary>
+    public IReadOnlyList<(string Name, bool Acts)> Order { get; init; } = [];
+    /// <summary>How many more there are in the order.</summary>
+    public int OrderMore { get; init; }
     /// <summary>The names of the spells that are kept up, in the order of their places.</summary>
     public IReadOnlyList<string> Spells { get; init; } = [];
     /// <summary>What the lit buttons of the original top strip say is new.</summary>
@@ -41,12 +45,14 @@ public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Coun
         if (session.QueryHeroLife() is not { } life) return null;
         var round = session.QueryCombatRound();
         var runs = session.QuerySpellRuns();
+        var (order, more) = round is null || session.Rules.Interface.TurnOrderListHidden ? ([], 0) : TurnOrderRules.Window(round.Participants.Count, round.Current);
         return new(AreaLife.From(life), session.QueryHeroFate() ?? FateState.None, counter, session.QueryClockSnapshot().GameTimestampMs)
         {
             Prowls = session.IsConcealed(SessionCombatant.Hero),
             Fights = round is not null || session.QueryCombatMode(SessionCombatant.Hero),
             Points = round is { Actor.IsHero: true } ? round.ActionPoints : null,
             Acting = round is { Actor.IsHero: false } ? name(round.Actor) : null,
+            Order = [.. order.Select(row => (name(round!.Participants[row.Index]), row.Current))], OrderMore = more,
             Spells = [.. AreaMaintainBarLayout.Looks(session.QueryMaintainBar(), session.QueryMaintainBarOpenSlots(), run => runs[run]?.Spell)
                 .Where(look => look.Kind == AreaMaintainSlotKind.Run).Select(look => spell(look.Spell))],
             News = NewsOf(lights),
@@ -134,7 +140,7 @@ public sealed class PadHudMessages
 /// <summary>
 /// The HUD of the pad as elements: small plates at the edges, the middle stays free. At the left below the values of the hero, over them the companions; at the
 /// right above the clock and what holds now; at the left above the messages. Whatever a colour tells stands there as a word or a number too.
-/// At the right below stand the slots (<see cref="PadSlots"/>). Free for later: the points of a turn in the middle below, the order of the turns in the middle above.
+/// At the right below stand the slots (<see cref="PadSlots"/>). The order of the turns stands in the middle above, whose turn it is in the middle below.
 /// </summary>
 public static class PadHud
 {
@@ -189,7 +195,8 @@ public static class PadHud
         elements.Add(Label("clock", clock, Right - width, Top, Head, Clock));
         var armed = System.Numerics.BitOperations.PopCount((uint)facts.Fate.Armed);
         var fate = $"Fate {facts.Fate.Points}" + (armed > 0 ? $", {armed} armed" : "");
-        elements.Add(Label("fate", fate, Right - width - Gap - Wide(fate, Head), Top, Head, Clock));
+        var rightFrom = Right - width - Gap - Wide(fate, Head);
+        elements.Add(Label("fate", fate, rightFrom, Top, Head, Clock));
         var y = Top + Clock + Gap;
         RightLine([.. facts.Fights ? ["Combat"] : Array.Empty<string>(), .. facts.Prowls ? ["Prowling"] : Array.Empty<string>()], "sign");
         if (facts.News.Count > 0) RightLine(["New: " + string.Join(", ", facts.News)], "news");
@@ -197,6 +204,16 @@ public static class PadHud
 
         if (facts.Points is { } points) elements.Add(Label("turn", $"Your turn: {points} {(points == 1 ? "point" : "points")}", 388, 978, Head, Clock));
         else if (facts.Acting is { } acting) elements.Add(Label("turn", acting + " acts", 388, 978, Head, Clock));
+
+        // A name is cut only where all of them would not fit between the messages and the clock.
+        const double middle = 1020;
+        var room = 2 * Math.Min(middle - 582, rightFrom - Gap - middle);
+        var more = facts.OrderMore > 0 ? Wide("+" + facts.OrderMore, Text) + Gap : 0;
+        double[] wide = [.. facts.Order.Select(row => Math.Min(Wide(row.Name, Text), Math.Floor((room - more) / facts.Order.Count) - Gap))];
+        var at = Math.Round(middle - (wide.Sum(name => name + Gap) + more - Gap) / 2);
+        for (var i = 0; i < wide.Length; at += wide[i++] + Gap)
+            elements.Add(new("order " + (i + 1), PadElementKind.Label, new(at, Top, wide[i], Clock), facts.Order[i].Name, Text) { Centred = true, Marked = facts.Order[i].Acts, Ink = facts.Order[i].Acts ? null : PadPicture.Dim });
+        if (facts.OrderMore > 0) elements.Add(Label("order more", "+" + facts.OrderMore, at, Top, Text, Clock));
 
         var top = Top;
         for (var i = 0; i < messages.Count; i++)

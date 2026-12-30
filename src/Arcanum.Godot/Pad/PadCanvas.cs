@@ -17,12 +17,17 @@ internal sealed partial class PadCanvas : CanvasLayer
     private const int OverAll = 23;
     private const int Weight = 500, HeavyWeight = 750, Probe = 200, MostMeasured = 4096;
 
+    // What lies on the ground and under everything this canvas and those above it draw.
+    private readonly Control _ground = new() { Name = "PadGround", MouseFilter = Control.MouseFilterEnum.Ignore };
+    private PadMark[] _reach = [];
     private readonly Control _view = new() { Name = "PadView", MouseFilter = Control.MouseFilterEnum.Ignore, TextureFilter = CanvasItem.TextureFilterEnum.Linear };
     private readonly Dictionary<(string Text, int Size, bool Heavy), float> _widths = [];
     private Font _plain = null!, _heavy = null!;
     // The top of a tall letter over the base line and the height down to the bottom of a hanging one, as parts of the em.
     private double _tall, _letters;
     private (double Scale, double X, double Y) _place;
+    private (double, double, double) _shadedAt;
+    private PadCanvas? _below;
     private Vector2 _size;
 
     // The canvas of the HUD lies under the windows and covers no hint.
@@ -31,7 +36,8 @@ internal sealed partial class PadCanvas : CanvasLayer
     public PadCanvas(string name = "PadCanvas", int number = LayersNumber)
     {
         (Name, Layer, Visible, _overWindows) = (name, number, false, number == LayersNumber);
-        AddChild(_view);
+        AddChild(_ground); AddChild(_view);
+        _ground.Draw += () => { foreach (var mark in _reach) Reach(mark.Box, mark.Reach!, Of(mark.Colour), Math.Max(1.5f, Length(mark.Size))); };
         _view.Draw += Draw;
         ReadFont();
     }
@@ -50,6 +56,9 @@ internal sealed partial class PadCanvas : CanvasLayer
 
     // The pictures of what is drawn: they change without the marks when the interface goes from HD to the original look, or when one is read later.
     private Texture2D?[] _pictures = [];
+
+    /// <summary>The canvas below that takes the shaded ground, so that it lies under what stands there too; null: this one.</summary>
+    public PadCanvas? Below { get => _below; set { if (_below != value) _below?.Shade([]); _below = value; } }
 
     /// <summary>What is drawn now.</summary>
     internal IReadOnlyList<PadMark> Marks { get; private set; } = [];
@@ -72,11 +81,21 @@ internal sealed partial class PadCanvas : CanvasLayer
         var marks = PadPicture.Draw(layers, family, holds, Measure, lineFrom);
         Texture2D?[] pictures = [.. marks.Where(mark => mark.Kind == PadMarkKind.Picture).Select(mark => Picture(mark.Text))];
         if (resized || !marks.SequenceEqual(Marks) || !pictures.SequenceEqual(_pictures)) { (Marks, _pictures) = (marks, pictures); _view.QueueRedraw(); }
+        PadMark[] reach = [.. marks.Where(mark => mark is { Kind: PadMarkKind.Reach, Reach.Count: > 0 })];
+        Below?.Shade(reach);
+        Shade(Below is null ? reach : []);
         // A page that covers the world goes to black itself: through a clear one the original's window under it would be seen.
-        _view.Modulate = marks.Any(mark => mark.Kind == PadMarkKind.Cover && mark.Colour.A == 255) ? new(opacity, opacity, opacity) : new(1, 1, 1, opacity);
+        _view.Modulate = _ground.Modulate = marks.Any(mark => mark.Kind == PadMarkKind.Cover && mark.Colour.A == 255) ? new(opacity, opacity, opacity) : new(1, 1, 1, opacity);
         Layer = layers.Question is null ? LayersNumber : OverAll;
         Visible = true;
         CoverHint(marks.Any(mark => mark.Kind == PadMarkKind.Cover));
+    }
+
+    private void Shade(PadMark[] reach)
+    {
+        if (reach.SequenceEqual(_reach) && _shadedAt == _place) return;
+        (_reach, _shadedAt) = (reach, _place);
+        _ground.QueueRedraw();
     }
 
     // True when the view has another size than before.
@@ -98,10 +117,10 @@ internal sealed partial class PadCanvas : CanvasLayer
     }
 
     /// <summary>The picture drawn last stands there.</summary>
-    public void Stand(float opacity) { _view.Modulate = new(1, 1, 1, opacity); Visible = true; }
+    public void Stand(float opacity) { _view.Modulate = _ground.Modulate = new(1, 1, 1, opacity); Visible = true; }
 
     /// <summary>Takes the picture away; the original interface stands there again.</summary>
-    public void Clear() { Visible = false; if (_overWindows) CoverHint(false); }
+    public void Clear() { Visible = false; Below?.Shade([]); if (_overWindows) CoverHint(false); }
 
     // The hint at the resting pointer is the one part of the original's windows that lies over this canvas.
     private void CoverHint(bool covered)
@@ -219,6 +238,16 @@ internal sealed partial class PadCanvas : CanvasLayer
     {
         Vector2 At(double x, double y) => new((float)(_place.X + x * _place.Scale), (float)(_place.Y + y * _place.Scale));
         return [At(box.CentreX, box.Y), At(box.Right, box.CentreY), At(box.CentreX, box.Bottom), At(box.X, box.CentreY)];
+    }
+
+    // Each row of cells is one shape, so that no seam shows, and the line around all of them is drawn at once.
+    private void Reach(PadBox origin, PadGroundArea area, Color colour, float width)
+    {
+        Vector2 At(double x, double y) => PadGroundArea.At(origin, x, y) is var at ? new((float)(_place.X + at.X * _place.Scale), (float)(_place.Y + at.Y * _place.Scale)) : default;
+        foreach (var (y, from, to) in area.Rows) _ground.DrawColoredPolygon([At(from - .5, y - .5), At(to + .5, y - .5), At(to + .5, y + .5), At(from - .5, y + .5)], colour);
+        var lines = new Vector2[area.Edges.Count * 2];
+        for (var i = 0; i < area.Edges.Count; i++) (lines[2 * i], lines[2 * i + 1]) = (At(area.Edges[i].X1, area.Edges[i].Y1), At(area.Edges[i].X2, area.Edges[i].Y2));
+        _ground.DrawMultiline(lines, colour with { A = .75f }, width);
     }
 
     // An ellipse without its back part, which would be drawn over the legs of the one who stands in it.

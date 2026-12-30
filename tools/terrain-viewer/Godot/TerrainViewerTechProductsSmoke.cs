@@ -187,7 +187,7 @@ public partial class ViewerToolsApp
             TechSmokeEnsurePoints(session, Math.Max(0, intelligenceNeed) + 8);
             OpenSheet();
             TechProductsRequire(SheetOpen, "the sheet opens for the electric degrees: " + _sheetStatus);
-            for (var i = 0; i < intelligenceNeed; i++) PressStat(6, spend: true);
+            for (var i = 0; i < intelligenceNeed; i++) PressSheet(AreaSheetPage.Stat, 6, spend: true);
             TechProductsRequire(Stat(CharacterStat.Intelligence) >= 17, $"the stats page's + raised intelligence to 17 ({Stat(CharacterStat.Intelligence)})");
             TechProductsRequire(TechSmokeBuyDegree(TechDisciplineChemistry) == 1, "the tech page's + buys Chemistry degree 2");
             TechProductsRequire(TechSmokeBuyDegree(TechDisciplineExplosives) == 1, "the tech page's + buys Explosives degree 1");

@@ -32,6 +32,16 @@ public sealed record HotkeyEntry(HotkeyKind Kind, string? Item = null, int Index
         HotkeyKind.ItemSpell => !string.IsNullOrEmpty(Item) && Index >= 0,
         _ => false,
     };
+
+    /// <summary>The entry in the words of the log and the status line.</summary>
+    public string Describe() => Kind switch
+    {
+        HotkeyKind.None => "-",
+        HotkeyKind.Item => "item " + Item,
+        HotkeyKind.Skill => ((SkillBarButton)Index).ToString(),
+        HotkeyKind.Spell => "spell " + Index,
+        _ => $"spell {Index} of {Item}",
+    };
 }
 
 /// <summary>What an item entry does (0x54FCF0's type-1 branch): nothing, the item use (0x462CC0) on the PC or with no target, the hotkey

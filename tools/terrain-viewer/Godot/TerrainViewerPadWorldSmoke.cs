@@ -19,7 +19,7 @@ public partial class ViewerToolsApp
         static bool Meet(PadBox a, PadBox b) => a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
         void Apart(string when)
         {
-            require(_pad.Layers.Top is PadWorldPage && _pad.Hud.Stands && _pad.Hud.Canvas is { Visible: true } && _gameBarPanel is not { Visible: true }, $"{when}: the world has its target and its HUD, not the strips");
+            require(_pad.Layers.Top is PadWorldPage or PadTurnPage && _pad.Hud.Stands && _pad.Hud.Canvas is { Visible: true } && _gameBarPanel is not { Visible: true }, $"{when}: the world has its target and its HUD, not the strips");
             var hud = _pad.Hud.Elements.Select(element => element.Box).ToArray();
             var plate = _pad.Layers.Top.Elements().Where(element => element.Kind is PadElementKind.Label or PadElementKind.Panel).Select(element => element.Box).ToArray();
             var line = _pad.Canvas!.Marks.Where(mark => mark.Kind == PadMarkKind.Fill && mark.Box.Bottom == PadPicture.PromptLine.Bottom).Select(mark => mark.Box).ToArray();
@@ -73,8 +73,8 @@ public partial class ViewerToolsApp
             if (Heros(false))
             {
                 await frames(3);
-                require(!Heros(false) || PadHudTexts.Contains(" acts", StringComparison.Ordinal) && world.Word is { Acts: false }, $"in the turn of another the HUD says who acts and A does nothing: {PadHudTexts}, {world.Word}");
-                if (Heros(false)) GD.Print($"pad-target another's turn: {PadHudTexts}, {world.Word}");
+                require(!Heros(false) || PadHudTexts.Contains(" acts", StringComparison.Ordinal) && _pad.Turn.View is null, $"in the turn of another the HUD says who acts and A does nothing: {PadHudTexts}, {_pad.Turn.View?.Word}");
+                if (Heros(false)) GD.Print($"pad-target another's turn: {PadHudTexts}");
             }
             else GD.Print($"pad-target another's turn: not seen, {session.QueryCombatRound()?.Actor} acts");
         }

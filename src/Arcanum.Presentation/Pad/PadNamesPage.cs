@@ -27,6 +27,8 @@ public interface IPadNamesPort
     PadBox Free { get; }
 
     double Measure(string text, double size, bool heavy);
+    /// <summary>In a turn A only makes it the target, whose way and points the player sees before he orders anything.</summary>
+    bool OnlyChooses { get; }
     /// <summary>The marked thing becomes the target the player chose.</summary>
     void Choose();
 }
@@ -172,7 +174,7 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
     public bool Can(string action, string? focus) => action switch
     {
         // The mark follows the focus with the next frame; a press before that would act on the thing marked before.
-        Act or More => KeyOf(focus) is { } key && port.Target?.Key == key && world.Can(Below(action), null),
+        Act or More => KeyOf(focus) is { } key && port.Target?.Key == key && (port.OnlyChooses && action == Act || world.Can(Below(action), null)),
         Before or After => !_listed && port.Near is { Count: > 1 },
         KindBefore or KindAfter => _listed,
         _ => true,
@@ -181,13 +183,17 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
     public string Word(PromptEntry row, string? focus)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return row.Id == Act ? world.Word(world.Layer.Rows.Entries.First(below => below.Id == PadWorldPage.Act), null) : row.Text;
+        return row.Id == Act ? port.OnlyChooses ? "Choose" : world.Word(world.Layer.Rows.Entries.First(below => below.Id == PadWorldPage.Act), null) : row.Text;
     }
 
     public void Do(string action, string? focus)
     {
         switch (action)
         {
+            case Act when port.OnlyChooses:
+                port.Choose();
+                close();
+                break;
             case Act or More:
                 port.Choose();
                 close();
