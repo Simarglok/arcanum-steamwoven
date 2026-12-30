@@ -186,7 +186,7 @@ public sealed partial class GoalRunTable
 
     /// <summary>
     /// The runs of <paramref name="owner"/> in slot order (0x44D2F0 and its next-run partner 0x44D340): a run that is free, done or empty is skipped. This is the set
-    /// every query below reads, except that "runs goal N" and the idle test look at the first run only.
+    /// every query below reads, except that "runs goal N", the idle test and "the first run attacks" look at one run only (<see cref="ReadRunOf"/>).
     /// </summary>
     [OriginalFunction(0x44D2F0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x44D340, OriginalFunctionScope.Full)]
@@ -227,12 +227,10 @@ public sealed partial class GoalRunTable
 
     /// <summary>
     /// "Runs goal N" (0x44E830): the owner's <b>first</b> run when its bottom goal is <paramref name="goal"/> or one of its aliases, else null. Because an overlay takes any
-    /// free slot, an eye-candy run in a lower slot than a critter's walk hides the walk from this query (the first-run shadowing of GS4).
+    /// free slot, an eye-candy run in a lower slot than a critter's walk hides the walk from this query (the first-run shadowing of GS4) when
+    /// <paramref name="overlayHides"/>; else the main run is asked (<see cref="ReadRunOf"/>).
     /// </summary>
     [OriginalFunction(0x44E830, OriginalFunctionScope.Full)]
-    public GoalRun? RunRunningGoal(string owner, GoalType goal) => RunRunningGoal(owner, goal, overlayHides: true);
-
-    /// <summary>The same question to the run <see cref="ReadRunOf"/> gives.</summary>
     public GoalRun? RunRunningGoal(string owner, GoalType goal, bool overlayHides) =>
         ReadRunOf(owner, overlayHides) is { } read && GoalDescriptors.IsSameActivity(goal, read.Bottom.Goal) ? read : null;
 

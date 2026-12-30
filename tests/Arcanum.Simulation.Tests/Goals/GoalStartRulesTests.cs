@@ -247,7 +247,7 @@ public sealed class GoalStartRulesTests
 
     // The walk starters' first step: the running walk of the owner's first run, retargeted in place.
     private static GoalRetargetResult Retarget(GoalRunTable table, string owner, GoalType walk, CellCoord destination) =>
-        table.RunRunningGoal(owner, walk) is { } run ? table.RetargetDestination(run.Handle, destination) : new(table, GoalRetargetOutcome.NoRun, null);
+        table.RunRunningGoal(owner, walk, overlayHides: true) is { } run ? table.RetargetDestination(run.Handle, destination) : new(table, GoalRetargetOutcome.NoRun, null);
 
     private static GoalRunTable Walking(string owner, GoalType goal, CellCoord to)
     {
