@@ -12,12 +12,15 @@ public sealed class PointerRestTests
     {
         var rest = new PointerRest();
         Assert.IsNull(rest.Take(1000), "no move yet");
+        Assert.IsNull(rest.MovedAt);
         rest.Move(1000, 5, 7);
         Assert.IsNull(rest.Take(1035));
         rest.Move(1035, 6, 8);
+        Assert.AreEqual(1035, rest.MovedAt);
         Assert.IsNull(rest.Take(1070), "the move began the wait again");
         Assert.AreEqual((6, 8), rest.Take(1071));
         Assert.IsNull(rest.Take(2000), "told once");
+        Assert.IsNull(rest.MovedAt, "no rest is waited for any more");
         rest.Move(3000, 1, 2);
         Assert.AreEqual((1, 2), rest.Take(3500), "a late frame tells it all the same");
         rest.Move(4000, 1, 2); rest.Reset();
