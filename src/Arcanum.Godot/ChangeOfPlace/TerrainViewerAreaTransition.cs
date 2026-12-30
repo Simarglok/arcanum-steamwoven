@@ -234,7 +234,7 @@ public partial class TerrainViewerApp
         var submitted = owner.RequestHeroChangeOfPlace(Arcanum.Simulation.ChangeOfPlace.ChangeOfPlaceCaller.Script, pending.ToMap,
             new(checked((int)pending.Arrival.X), checked((int)pending.Arrival.Y)), Arcanum.Simulation.ChangeOfPlace.ChangeOfPlaceFlags.None, 0,
             map => _areaTransitions.Maps.Contains(map));
-        var host = new CaveChangeHost(this, session);
+        var host = new CaveChangeHost(this);
         var run = submitted.Accepted ? owner.ProcessChangeOfPlace(host) : null;
         if (run is not null) LogChangeOfPlace(run);
         if (run?.Status != ChangeOfPlaceRunStatus.Completed)
@@ -259,7 +259,7 @@ public partial class TerrainViewerApp
         var target = _areaTransitions.Current;
         var area = transition.ToMap == _caveLoad!.Area.Snapshot.RuntimeMap ? _caveLoad.Area : _exteriorArea!;
         _readyArea = area;
-        ConfigureAreaActor(target, transition.ArrivalChartCell, session.State.Facing);
+        ConfigureAreaActor(target, transition.ArrivalChartCell, _worldActor.StandingDirection);
         _camera!.SetAreaPlan(area.Plan, WorldViewport, window: false); // the pinned Crash Site and cave (not map mode)
         RebindAreaMapAmbient();
         EnterAreaMapSound(area.Snapshot.CatalogueMap);

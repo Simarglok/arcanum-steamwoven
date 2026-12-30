@@ -50,8 +50,8 @@ public sealed class QuestScenarioHeroAttackRealDataTests
         return false;
     }
 
-    // A cell next to the wall with a clear swing; the hero is left standing on it (no approach route is asked, the wall's tile takes none).
-    private static bool StandByWall(QuestWorld world, AreaObjectRecord wall)
+    // A cell next to the wall (or thing) with a clear swing; the hero is left standing on it (no approach route is asked, the wall's tile takes none).
+    private static bool StandBy(QuestWorld world, AreaObjectRecord wall)
     {
         var at = World(wall);
         foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1) })
@@ -114,6 +114,7 @@ public sealed class QuestScenarioHeroAttackRealDataTests
         for (var frames = 0; frames < 4000 && world.HeroAttack is not null && goal.Attacks < 40; frames++) world.Frames(1);
         world.Frames(1);
         Assert.AreNotEqual(stood, world.HeroCell, "the Alt-click walked to the object");
+        Assert.AreEqual(LineOfFireRules.Rotation(world.HeroCell, World(target.Row)), world.Hero.StandingFacing, "the hero goes on facing what he struck");
         var after = session.QueryObject(target.Object!);
         Assert.IsTrue(goal.Attacks > 0 && session.Version.Revision > revision, $"the attack hit through the session (attacks {goal.Attacks})");
         Assert.IsTrue(after.Damage > before.Damage || after.Condition != before.Condition, "the hits changed the object's damage or condition");
@@ -134,7 +135,7 @@ public sealed class QuestScenarioHeroAttackRealDataTests
         if (Open() is not { } world) return;
         var walls = world.Area.Snapshot.Objects.Where(row => row.Type == 0 && row.Scope == AreaScope.Core && row.WorldX is not null && row.WorldY is not null)
             .OrderBy(row => Chebyshev(World(row), world.HeroCell)).ThenBy(row => row.Key.SourceIndex).Take(40).ToArray();
-        var wall = walls.FirstOrDefault(row => StandByWall(world, row));
+        var wall = walls.FirstOrDefault(row => StandBy(world, row));
         Assert.IsNotNull(wall, $"a wall of {walls.Length} with a cell to swing from");
         world.Frames(3);
         Assert.AreEqual(AreaHeroObjectClickKind.Attack, world.AttackClick(wall.Key).Kind);
@@ -144,5 +145,24 @@ public sealed class QuestScenarioHeroAttackRealDataTests
         Assert.IsTrue(run is not null && run.Frames.Any(f => f.Goal is GoalType.Attack or GoalType.AttemptAttack), "the wall's attack is a run of the attack goal");
         for (var frames = 0; frames < 4000 && world.HeroAttack is not null && goal.Attacks == 0; frames++) world.Frames(1);
         Assert.IsTrue(goal.Attacks > 0, "the hero's swing reached the wall");
+    }
+
+    // The hero looks away, strikes from where he stands, and goes on looking at what he struck; a save and a load keep it.
+    [TestMethod, TestCategory("RealData")]
+    public void The_hero_goes_on_facing_what_he_struck_and_a_save_keeps_it()
+    {
+        if (Open() is not { } world) return;
+        var target = Candidates(world).Take(8).FirstOrDefault(t => StandBy(world, t.Row));
+        Assert.IsNotNull(target, "an attackable object within reach");
+        world.Frames(3);
+        var stood = world.HeroCell;
+        var toward = LineOfFireRules.Rotation(stood, World(target.Row));
+        world.Hero.TurnInPlace((toward + 4) % 8);
+        Assert.AreEqual(AreaHeroObjectClickKind.Attack, world.AttackClick(target.Row.Key).Kind);
+        for (var frames = 0; frames < 4000 && world.HeroAttack is not null; frames++) world.Frames(1);
+        world.Frames(1);
+        Assert.AreEqual((stood, toward), (world.HeroCell, world.Hero.StandingFacing), "he struck without a step and did not turn back");
+        world.SaveAndLoad();
+        Assert.AreEqual((toward, (NeighborDirection)toward), (world.Hero.StandingFacing, world.Session.QueryActor().Facing), "the loaded hero looks the same way");
     }
 }

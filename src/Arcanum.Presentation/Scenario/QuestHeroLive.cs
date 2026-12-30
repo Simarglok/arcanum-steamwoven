@@ -131,7 +131,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     private void WriteLocation(AreaGridSession grid)
     {
         var world = grid.Chart.ToWorld(grid.State.CommittedCell);
-        var placement = new ActorPlacement(_session.QueryActor().Map, new(checked((int)world.X), checked((int)world.Y)), grid.State.Facing);
+        var placement = new ActorPlacement(_session.QueryActor().Map, new(checked((int)world.X), checked((int)world.Y)), _actor.StandingDirection);
         if (_session.QueryActor() != placement) _session.PlaceActor(_session.Version, placement);
     }
 

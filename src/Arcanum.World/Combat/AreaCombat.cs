@@ -809,18 +809,9 @@ public sealed class AreaCombatHost : IAreaEventObjects
         return build;
     }
 
-    /// <summary>The direction the hero faces when it attacks from <paramref name="from"/> toward <paramref name="to"/>: the
-    /// neighbour direction of a step toward it, or null on the same cell.</summary>
-    public static NeighborDirection? Facing(CellCoord from, CellCoord to)
-    {
-        var dx = Math.Sign((long)to.X - from.X); var dy = Math.Sign((long)to.Y - from.Y);
-        return (dx, dy) switch
-        {
-            (-1, -1) => NeighborDirection.XMinusYMinus, (-1, 0) => NeighborDirection.XMinus, (-1, 1) => NeighborDirection.XMinusYPlus,
-            (0, 1) => NeighborDirection.YPlus, (1, 1) => NeighborDirection.XPlusYPlus, (1, 0) => NeighborDirection.XPlus,
-            (1, -1) => NeighborDirection.XPlusYMinus, (0, -1) => NeighborDirection.YMinus, _ => null,
-        };
-    }
+    /// <summary>The direction a critter on <paramref name="from"/> turns to toward <paramref name="to"/>, near or far (0x4B8D50, <see cref="LineOfFireRules.Rotation"/>: diagonal only when twice the minor
+    /// distance reaches the major one), or null on the same cell.</summary>
+    public static NeighborDirection? Facing(CellCoord from, CellCoord to) => from == to ? null : (NeighborDirection)LineOfFireRules.Rotation(from, to);
 
     /// <summary>One log fragment for the critical effects of an attack (ARC-COMBAT-009): the table's effects and each item step.</summary>
     public static string Criticals(AttackResolution? resolution, IReadOnlyList<SessionCriticalStep> steps)

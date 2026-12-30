@@ -63,6 +63,19 @@ public sealed class DiagnosticGridActor
     /// facing (the fidget, the stun) reads this, so a facing written under it is drawn.</summary>
     public int StandingFacing => Session?.State is { } state ? (TurnedFacing is { } turned && state.Phase == MovementPhase.Settled && state.Facing == turned.From
         ? turned.Octant : RenderState(state).Facing) : State.Facing;
+    /// <summary><see cref="StandingFacing"/> as the rules' direction: what a location, a save or a change of place writes. The original keeps one rotation, that of the critter's current art, whatever turned it.</summary>
+    public NeighborDirection StandingDirection => (NeighborDirection)StandingFacing;
+    /// <summary>Turns the settled actor to <paramref name="octant"/> where it stands; it keeps that facing, under any pose and after it, until it moves or is turned again. A moving actor faces its step.</summary>
+    public void TurnInPlace(int octant)
+    {
+        if (Session?.State is { Phase: MovementPhase.Settled } state) TurnedFacing = (octant, state.Facing);
+    }
+    /// <summary>The turn of an act (attack, throw, skill) toward the cell <paramref name="toward"/> of the actor's grid: at once, the actor's own tile giving direction 5. Neither the act's end nor its interrupt turns
+    /// the actor back (ledger R6782).</summary>
+    public void TurnToward(CellCoord toward)
+    {
+        if (Session?.State is { } state) TurnInPlace(Arcanum.Simulation.Combat.LineOfFireRules.Rotation(state.CommittedCell, toward));
+    }
     // ARC-RENDER-2539: a stealth-walk step of a body without the stealth ART is drawn with the walk ART (MA1 pair 3 to 1); its plan and frames are keyed by the Walk action,
     // while the step's timeline keeps the stealth rate (the raw action).
     private ActorDiagnosticAction Draw(ActorDiagnosticAction action) => action == ActorDiagnosticAction.Sneak && Profile.Sneak is null ? ActorDiagnosticAction.Walk : action;

@@ -670,6 +670,10 @@ public partial class TerrainViewerApp
     // ARC-DEV-317: <paramref name="replay"/> is a restored swing played again from its first frame: it was paid at its start before the save, so nothing is charged, and its start sound is not played again.
     private Arcanum.Simulation.Ai.AiAttackSwing? BeginAttackAnimation(AttackGoal goal, SessionHeroAttack hero, bool replay = false)
     {
+        // The turn comes first (0x42C0F0, node 3 of goal 19): an attack that is then refused has turned the hero too, and the facing stays after the swing.
+        var (tx, ty) = LiveWorldCell(goal.Row);
+        _worldActor.TurnToward(((AreaGridSession)_worldActor.Session!).Chart.ToChart(new(tx, ty)));
+        goal.Octant = _worldActor.StandingFacing;
         // ARC-RENDER-039: the attack, low attack or throw (WA4); a body without that ART does not attack (the original's goal fails, WA5).
         var animation = HeroAttackArt.Animation(_areaSession, hero.Skill, goal.Row, goal.Entity, LyingAnimation(goal));
         if (HeroAttackArt.Clip(_worldActor.Profile, animation) is not var (action, art, rateTable))
@@ -688,11 +692,6 @@ public partial class TerrainViewerApp
             art.RawFramesPerSecond);
         var clip = AttackClip.Of(art.FramesPerGroup, art.ActionFrame, RealTimeCombatRules.AttackFramePauseMs(rate, hero.WeaponSpeed), weapon, _areaSession!.Rules.Combat);
         var sound = replay ? new SessionRollResult(null, GameSessionFailure.None) : _areaSession!.Roll("combat.AttackSound", 1, RealTimeCombatRules.AttackSoundSides);
-        var session = (AreaGridSession)_worldActor.Session!;
-        var (tx, ty) = LiveWorldCell(goal.Row);
-        var targetCell = session.Chart.ToChart(new(tx, ty));
-        goal.Octant = AreaCombatHost.Facing(session.State.CommittedCell, targetCell) is { } facing ? DiagnosticGridActor.Octant(facing)
-            : DiagnosticGridActor.RenderState(session.State).Facing;
         goal.Player = new AreaAttackPlayer(clip, WorldMilliseconds());
         goal.Animation = animation; goal.Action = action;
         _worldActor.AttackPose = (action, goal.Octant, 0);

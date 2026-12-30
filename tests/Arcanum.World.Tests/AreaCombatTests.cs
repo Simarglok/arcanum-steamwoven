@@ -28,6 +28,9 @@ public sealed class AreaCombatTests
         Assert.AreEqual(NeighborDirection.XMinusYMinus, AreaCombatHost.Facing(from, new(9, 9)));
         Assert.AreEqual(NeighborDirection.YPlus, AreaCombatHost.Facing(from, new(10, 14)), "the direction of a step toward it");
         Assert.AreEqual(NeighborDirection.XPlusYMinus, AreaCombatHost.Facing(from, new(12, 8)));
+        Assert.AreEqual(NeighborDirection.XPlus, AreaCombatHost.Facing(from, new(20, 11)), "a far target one tile to the side is straight ahead (0x4B8D50)");
+        Assert.AreEqual(NeighborDirection.YMinus, AreaCombatHost.Facing(from, new(8, 1)));
+        Assert.AreEqual(NeighborDirection.XPlusYPlus, AreaCombatHost.Facing(from, new(14, 12)), "twice the minor distance reaches the major one");
         Assert.IsNull(AreaCombatHost.Facing(from, from));
     }
 

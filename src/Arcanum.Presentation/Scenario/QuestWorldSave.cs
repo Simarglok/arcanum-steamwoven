@@ -71,7 +71,7 @@ public sealed partial class QuestWorld
         var waiting = AreaQuickSave.SettleHeldWork(Session, () => Frames(1), () => AreaQuickSave.HostWaiting(createdInventory: false, npcTeleport: _ai is { NpcChangeOfPlaceWaits: true }, tileScript: _ai is { HasEnteredNotices: true }));
         if (waiting is not null) throw new InvalidOperationException("QUEST_SAVE_WAITING " + waiting);
         var cell = HeroCell;
-        var placement = new ActorPlacement(new(MapNumber), new(cell.X, cell.Y), ((AreaGridSession)Hero.Session!).State.Facing);
+        var placement = new ActorPlacement(new(MapNumber), new(cell.X, cell.Y), Hero.StandingDirection);
         AreaHeroOffset.Record(Session, Hero, ShownKnockbacks);
         var slot = GameSessionSaveSlot.QuickSave(directory);
         var saved = AreaQuickSave.Save(Session, placement, slot);
@@ -121,7 +121,7 @@ public sealed partial class QuestWorld
         foreach (var (frame, @event) in Log.Events) next.Log.Add(frame, @event);
         next.FrameCount = FrameCount;
         var cell = next.HeroCell;
-        var placement = new ActorPlacement(new(next.MapNumber), cell, ((AreaGridSession)next.Hero.Session!).State.Facing);
+        var placement = new ActorPlacement(new(next.MapNumber), cell, next.Hero.StandingDirection);
         if (next.Session.QueryActor() != placement) next.Session.PlaceActor(next.Session.Version, placement);
         next.Note(new("window-moved", mapName, $"{cell.X},{cell.Y}"));
         if (slot.Host is null) return next;
@@ -157,7 +157,7 @@ public sealed partial class QuestWorld
             Talk = hosts.Talk!;
             Session = loaded;
             ForgetSessionState();
-            Hero.Configure(Steps, SimulationTime.At(FrameCount, 20), chart: Chart, start: Chart.ToChart(new(cell.X, cell.Y)));
+            Hero.Configure(Steps, SimulationTime.At(FrameCount, 20), chart: Chart, start: Chart.ToChart(new(cell.X, cell.Y)), facing: loaded.QueryActor().Facing);
             AreaHeroOffset.Restore(loaded, Hero);
             BindSession();
         });

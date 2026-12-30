@@ -132,7 +132,10 @@ public sealed partial class QuestWorld
 
         public AiAttackSwing? HeroBeginAttack(string target)
         {
-            if (Goal(target) is null) return null;
+            if (Goal(target) is not { } goal) return null;
+            // The attack turns the hero to its target first, as the viewer's.
+            var at = Live.NpcCell(goal.Row);
+            world.Hero.TurnToward(Grid.Chart.ToChart(new(at.X, at.Y)));
             // ARC-DEV-4726: the attack's start charges its action points in a round, as the viewer's.
             if (world._round is { } round && world.Session.QueryHeroAttack() is { } hero && !round.ChargeAttack(hero, throws: false)) return null;
             return new(AttackSwingMs, AttackSwingMs);

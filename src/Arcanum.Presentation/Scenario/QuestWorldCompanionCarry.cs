@@ -85,7 +85,7 @@ public sealed partial class QuestWorld
     {
         var start = WorldData.StartRuntime;
         if (MapNumber != start) throw new InvalidOperationException("QUEST_LANDING_OFF_THE_START_MAP_NOT_MODELLED");
-        var facing = ((AreaGridSession)Hero.Session!).State.Facing;
+        var facing = Hero.StandingDirection;
         var landed = AreaMapChange.Land(Session, ChangeOfPlaceCaller.WorldMapLanding, AreaChangeOfPlace.LandingFlags, start, new(checked((int)landing.X), checked((int)landing.Y)), facing, Live,
             _ => { }, _ => { }, run => Note(new("change-of-place", "hero", run.Status.ToString())), (_, _) => ChangeOfPlaceReadiness.Failed);
         if (landed.Status != AreaMapChange.SubmitStatus.Completed) throw new InvalidOperationException("QUEST_LANDING_REFUSED " + landed.Refusal);

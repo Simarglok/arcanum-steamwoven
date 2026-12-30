@@ -555,8 +555,7 @@ public sealed class AreaCompanionGroup
         var grid = companion.Grid;
         var state = grid.State;
         if (state.Phase != MovementPhase.Settled || state.CommittedCell == toward) return;
-        var facing = RoutePlanner.Toward(state.CommittedCell, toward);
-        if (facing == state.Facing) return;
+        if (AreaCombatHost.Facing(state.CommittedCell, toward) is not { } facing || facing == state.Facing) return;
         companion.Grid = Rebuilt(grid, state.Time, state.CommittedCell, facing);
         companion.Cycle.Turn();
     }
