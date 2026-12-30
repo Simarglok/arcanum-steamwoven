@@ -43,6 +43,11 @@ public partial class ViewerToolsApp
             foreach (var (what, rect) in new[] { ("health", health), ("fatigue", fatigue), ("the lamps", lamps), ("the line", line) }) require(Differ(one, other, rect) > 0, $"[{size}] {what} moves");
             foreach (var (what, rect) in GlowKept()) require(Differ(still, one, rect) == 0 && Differ(one, other, rect) == 0, $"[{size}] {what} keeps its pixels");
             require(Differ(one, other, new Rect2(211, 58, 380, 4)) == 0, $"[{size}] no light of the line reaches the message window's frame");
+            // Where the movement begins anew nothing jumps.
+            using var before = await At(StripMotionRules.Loop - 0.0002);
+            using var after = await At(StripMotionRules.Loop + 0.0002);
+            var jump = before.GetData().Zip(after.GetData()).Max(pair => Math.Abs(pair.First - pair.Second));
+            require(jump <= 6, $"[{size}] the movement comes back without a jump: {jump}");
             // An empty column has no liquid, no light and no movement.
             GlowShow(panel, strip, new(0, 45, 0, 39, 0), 41, atOnce: true);
             using var empty = await At(12);

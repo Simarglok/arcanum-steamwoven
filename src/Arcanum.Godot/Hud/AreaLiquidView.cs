@@ -160,7 +160,8 @@ internal sealed partial class AreaLiquidView : Control
     {
         float width = AreaGameBarLayout.HealthGauge.Width, from = MathF.Max(0, _top - Above), height = LifeBarRules.GaugeHeight - from;
         if (_art is null) { DrawRect(new Rect2(0, from, width, height), _plain); return; }
-        // The rows of the art under its surface, from its bottom up, so no row of the surface is under a wave.
-        DrawTextureRectRegion(_art, new Rect2(0, from, width, height), new Rect2(0, LifeBarRules.GaugeLip + from, Math.Min(width, _art.GetWidth()), height));
+        // The rows of the art under its surface, from its bottom up, so no row of the surface is under a wave. The picture may have any number of pixels a unit.
+        var unit = _art.GetHeight() / (float)(LifeBarRules.GaugeHeight + LifeBarRules.GaugeLip);
+        DrawTextureRectRegion(_art, new Rect2(0, from, width, height), new Rect2(0, (LifeBarRules.GaugeLip + from) * unit, Math.Min(width * unit, _art.GetWidth()), height * unit));
     }
 }
