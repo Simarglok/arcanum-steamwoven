@@ -197,6 +197,26 @@ public sealed partial class PadTurnTests
         }
     }
 
+    // Nobody is given away by a way the shot does not have, and the plate, the menu and A tell the same.
+    [TestMethod]
+    public void A_shot_past_somebody_unseen_is_told_without_a_way()
+    {
+        foreach (var (rules, fast) in Rounds)
+        {
+            var name = $"{rules} fast={fast}";
+            using var fight = new Fight(rules, foe: Cells(10), run: true, fast: fast, bow: true, range: 20) { Hidden = Cells(5) };
+            var player = new Player(fight);
+            player.Pad.Press(DpadRight);
+            var shot = player.Choice.True!;
+            Assert.AreEqual((PadTurnOrder.Act, 0), (shot.Order, shot.Way.Length), $"{name}: the bow shoots from here");
+            Assert.AreEqual((new PadTargetWord("Attack", true), $"{shot.BlowCost} of 8 points"), (player.View!.Word, player.View.Target.Lines.First(line => line.Text == "Takes").Detail), name);
+            var seen = fight.Plan.AsSeen(shot, Cells(10), beside: true, run: true);
+            Assert.AreEqual((false, PadTurnWords.Points(shot.BlowCost)), Told(Entry(PadTargetOrder.Act, new(seen))), name);
+            player.Pad.Press(A);
+            Assert.AreEqual("strike", string.Join(", ", player.Orders), name);
+        }
+    }
+
     [TestMethod]
     public void A_thing_takes_the_way_to_it_and_its_own_points()
     {
