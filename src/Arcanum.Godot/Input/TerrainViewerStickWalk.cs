@@ -1,5 +1,6 @@
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
 using Arcanum.World;
 using Godot;
 
@@ -22,19 +23,13 @@ public partial class TerrainViewerApp
     /// <summary>The stick requests the table's walk made (a smoke and the diagnostic line read it).</summary>
     internal int StickWalkRequests => _stickRequests;
 
-    /// <summary>The chart cell the hero stands on or its step under way enters (a step that began is not cancelled, so the walk goes on from where the body will be).</summary>
-    private static CellCoord HeroStepCell(AreaGridSession grid)
-    {
-        var state = grid.State;
-        return state.Segment is { } segment ? state.Phase == MovementPhase.Returning ? segment.From : segment.To : state.CommittedCell;
-    }
-
     private protected HeldStickGround StickGround()
     {
         var grid = (AreaGridSession)_worldActor.Session!;
         // A look, not a step: no door's unlock script runs for it.
         var source = RouteSourceFor(grid, () => _areaSession is { } session ? _areaPortals?.Seen(session) : null);
-        return new(source, (from, way) => source.ShutDoorOn(from, way, step => _areaSession is { } session && _areaPortals?.CrossedClosed(session, step, open: true).Count > 0));
+        return new(source, (from, way) => source.ShutDoorOn(from, way, step => _areaSession is { } session && _areaPortals?.CrossedClosed(session, step, open: true).Count > 0),
+            way => _pad.StickPushed ? _pad.Doors.Before(grid, _areaDoors, way, source.Contains) : source.Contains);
     }
 
     /// <summary>
@@ -46,21 +41,27 @@ public partial class TerrainViewerApp
         var walk = _stickWalk ??= new(StickGround);
         // A new hero host (a quick load, a carried session) is a new hold: the stick asks at once.
         var host = HeroRunsHost();
-        if (!ReferenceEquals(_stickHost, ObjectMark.Of(host))) { _stickHost = ObjectMark.Of(host); walk.Forget(); }
-        var now = (double)time.Value.Numerator / (double)time.Value.Denominator * 1000.0;
-        var answer = walk.Frame(new(direction, _stickHeld, runs, HeroStepCell(grid), host?.WalkRun is not null, _areaSession?.QueryCombatRound() is not null), now);
+        if (!ReferenceEquals(_stickHost, ObjectMark.Of(host))) { _stickHost = ObjectMark.Of(host); walk.Forget(); _pad.Doors.Release(); }
         if (direction is not { } d)
         {
-            if (answer.Action != HeroInputRules.HeldStickAction.Release) return;
+            _pad.Doors.Release();
+            if (walk.Frame(new(null, _stickHeld, runs, default, false, false), 0).Action != HeroInputRules.HeldStickAction.Release) return;
             // (A knockdown clears _stickHeld itself after StopWorldRoute interrupted the table's runs, so it asks no release.)
             _stickHeld = false;
             var released = HeroRequests.Apply(new ReleaseWalkRequest());
             GD.Print($"ARC-DEV-147 stick released held walk={released.Outcome}");
             return;
         }
-        // The stick takes over at once: what the hero was walking to or doing is replaced, as a click replaces it.
-        CancelAreaUseApproach("the stick took over"); CancelTalkApproach("the stick took over"); CancelInventoryApproach("the stick took over"); CancelAreaAttack("the stick took over");
-        if (answer.Turned) CancelPortalApproach("the stick took over", keepArmed: true);
+        // The stick takes over at once: what the hero was walking to or doing is replaced, as a click replaces it. Only the use of the door he is pushed at goes on.
+        var uses = _pad.StickPushed && _pad.Doors.Uses(host);
+        if (!uses) { CancelAreaUseApproach("the stick took over"); CancelInventoryApproach("the stick took over"); }
+        CancelTalkApproach("the stick took over"); CancelAreaAttack("the stick took over");
+        // The door he is pushed at comes first; where there is none the held walk looks for its way.
+        var push = _pad.StickPushed && host is not null ? _pad.Doors.Follow(grid, _areaDoors, host, HeroRequests, d, time) : default;
+        var now = (double)time.Value.Numerator / (double)time.Value.Denominator * 1000.0;
+        var answer = push.Move == StickDoorMove.Stands ? walk.Stand(d, _stickHeld)
+            : walk.Frame(new(d, _stickHeld, runs, StickDoorPush.StepCell(grid), host?.WalkRun is not null, _areaSession?.QueryCombatRound() is not null, push.Move == StickDoorMove.Through ? push.Way : null), now);
+        if (answer.Turned && !uses) CancelPortalApproach("the stick took over", keepArmed: true);
         if (answer.Action == HeroInputRules.HeldStickAction.Ask)
         {
             if (answer.Target is { } target)

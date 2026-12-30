@@ -167,6 +167,8 @@ STAGE_PASS = {
     "npc-tile": "ARC-DEV-206 native-smoke npc-tile PASS",
     "npc-wander": "ARC-AI-1313 native-smoke npc-wander PASS",
     "door-close": "ARC-DEV-138 native-smoke door-close PASS",
+    "stick-door": "native-smoke stick-door PASS",
+    "stick-door-inside": "native-smoke stick-door-inside PASS",
     "tile-ghost": "ARC-DEV-298 native-smoke tile-ghost PASS",
     "surround": "ARC-RENDER-3179 native-smoke surround PASS",
     "container-click": "ARC-DEV-299 native-smoke container-click PASS",
@@ -383,6 +385,8 @@ HERO_STAGES = frozenset({
     "slot-use",
     "soak",
     "soak-moves",
+    "stick-door",
+    "stick-door-inside",
     "stick-walk",
     "stream",
     "stun-stand",
@@ -492,6 +496,8 @@ ALONE_STAGES = frozenset({
     "slot-use",
     "soak",
     "soak-moves",
+    "stick-door",
+    "stick-door-inside",
     "stun-stand",
     "summon-flash",
     "summon-undead",
@@ -571,6 +577,7 @@ RUINS = "elven ruins"
 SEWERS = "tarant sewers-02"  # a container with two items (`junk`) and a ladder (`press-ladder`)
 LIGHT_MAP = "tulla interior - battle - conveyance"  # an NPC there carries a light (`critter-light`; NONE on the main map, town, ruins, cave)
 GUARD_MAP = "tarant-city hall downstairs"  # guards and notify NPCs within 10 tiles of containers and doors (`guard-witness`)
+INN = "roseborough inn2"  # shut doors that are not locked (`stick-door-inside`)
 SCENE_MAP = "crematorium-lev 1"  # a map that is not the start map: `scene` offers a new game only there
 
 
@@ -667,6 +674,8 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "report": _needs(portable=True),
     "hover": _needs(),
     "door-close": _needs(sector=TOWN, only_sector=True),
+    "stick-door": _needs(sector=TOWN, only_sector=True),  # the gamepad's stick at a door of the town; places the hero and walks a few steps
+    "stick-door-inside": _needs(map=INN, not_maps=(MAIN_MAP, SCENE_MAP, LIGHT_MAP)),  # the same at a door of an interior
     "dead-window": _needs(**_MAIN_ONLY, only_sector=True),  # ends with the hero dead in a moved window; NONE after `stream` (the viewer runs it after the cheap stages, ARC-DEV-5513)
     "follower-far": _needs(**_MAIN_ONLY, debug=True),
     "teleport-follow": _needs(**_MAIN_ONLY),

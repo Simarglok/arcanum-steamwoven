@@ -408,6 +408,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public bool StartUse(string target, bool container, bool run, bool noWalk) => Begin("ROUTE_REPLACED_BY_USE", host => host.Use(target, container, run, noWalk));
 
+    public bool StartOpenDoor(string door) => Begin("ROUTE_REPLACED_BY_USE", host => host.OpenDoor(door));
+
     // ARC-COMBAT-1949 (VC62): the start branch's reads of the hero's runs, the repeated attack queued beneath the main run and the click's flags on the existing main run.
     public HeroStartContext StartContext(HeroClickGoal goal, string? target, string? item = null, AreaObjectKey? pressed = null)
     {

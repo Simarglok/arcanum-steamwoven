@@ -564,6 +564,15 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         return started.Started;
     }
 
+    /// <summary>The door goal 11 at a door the hero stands before, started as a use is (<see cref="Use"/>), with neither a walk nor a turn: what the original's walk pushes on its next step (0x4284F0). False when the gate or a run's refusal stopped it.</summary>
+    public bool OpenDoor(string door)
+    {
+        if (!MayTalk) return false;
+        var started = StartHeroGoal(new(Hero, GoalStarters.Generic, AiExecutorRules.OpenDoorFrame(door)), _ports);
+        foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_USE");
+        return started.Started;
+    }
+
     /// <summary>
     /// ARC-DEV-175 (MIG13 S11c, GS26 and GS27): the object click's pickup goal 15, started as the talk and the use are (<see cref="Talk"/>): the movement gate, the generic starter 0x44D4E0 (a level-3 interrupt of the hero's
     /// runs, so a repeated click restarts the run), the run flag on. False when the gate or a run's refusal stopped it.

@@ -112,6 +112,8 @@ public partial class ViewerToolsApp
         "report",
         "hover",
         "door-close",
+        "stick-door",
+        "stick-door-inside",
         "dead-window",
         "inv-ui",
         "follower-home",

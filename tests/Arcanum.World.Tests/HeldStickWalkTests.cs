@@ -62,6 +62,41 @@ public sealed class HeldStickWalkTests
         }
     }
 
+    [TestMethod]
+    public void Before_a_shut_door_he_asks_for_nothing_and_for_a_walk_at_once_when_it_is_open()
+    {
+        var ground = new Ground(Bush);
+        var stick = new HeldStickWalk(() => new(ground, ground.Door));
+        Assert.AreEqual(HeroInputRules.HeldStickAction.Ask, stick.Frame(new(NeighborDirection.XPlus, false, true, new(2, 1), false, false), 1000).Action);
+        var stands = stick.Stand(NeighborDirection.XPlus, held: true);
+        Assert.AreEqual((HeroInputRules.HeldStickAction.None, false), (stands.Action, stands.Turned), "the same push");
+        Assert.IsTrue(stick.Stand(NeighborDirection.YPlus, held: true).Turned);
+        var goes = stick.Frame(new(NeighborDirection.YPlus, true, true, new(2, 1), false, false), 1010);
+        Assert.AreEqual((HeroInputRules.HeldStickAction.Ask, false), (goes.Action, goes.Turned), "still the same push, 10 ms after the last ask");
+    }
+
+    [TestMethod]
+    public void Through_an_open_door_he_goes_one_step_and_then_the_way_of_the_stick()
+    {
+        var ground = new Ground(Bush);
+        var stick = new HeldStickWalk(() => new(ground, ground.Door));
+        var step = stick.Frame(new(NeighborDirection.XPlusYPlus, false, true, new(2, 1), false, false, NeighborDirection.XPlus), 1000);
+        Assert.AreEqual((new CellCoord(3, 1), true), (step.Target, step.Turned));
+        Assert.AreEqual(HeroInputRules.HeldStickAction.None, stick.Frame(new(NeighborDirection.XPlusYPlus, true, true, new(2, 1), true, false, NeighborDirection.XPlus), 1050).Action);
+        var on = stick.Frame(new(NeighborDirection.XPlusYPlus, true, true, new(3, 1), true, false), 1100);
+        Assert.AreEqual((HeroInputRules.HeldStickAction.Ask, NeighborDirection.XPlusYPlus, false), (on.Action, RoutePlanner.Toward(new(3, 1), on.Target!.Value), on.Turned));
+    }
+
+    [TestMethod]
+    public void A_walk_is_asked_for_no_cell_beyond_the_reach()
+    {
+        var ground = new Ground(Bush);
+        var stick = new HeldStickWalk(() => new(ground, ground.Door, way => cell => ground.Contains(cell) && cell.X <= 4));
+        Assert.AreEqual(new CellCoord(4, 1), stick.Frame(new(NeighborDirection.XPlus, false, true, new(2, 1), false, false), 1000).Target);
+        var none = stick.Frame(new(NeighborDirection.XPlus, true, true, new(4, 1), true, false), 1300);
+        Assert.AreEqual((HeroInputRules.HeldStickAction.Ask, (CellCoord?)null), (none.Action, none.Target));
+    }
+
     private static readonly string[] Bush = ["....................", "....................", "......#.............", "....................", "...................."];
 
     [TestMethod]
