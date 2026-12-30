@@ -49,8 +49,7 @@ def download(package: str, seconds: float, call: Run, clock: Callable[[], float]
 def install(package: str, call: Run = run, mirrors: Path = MIRRORS, clock: Callable[[], float] = time.monotonic,
             which: Callable[[str], str | None] = shutil.which) -> int:
     listed = mirrors.read_text(encoding="utf-8") if mirrors.is_file() else None
-    tries = ((3, True), (4, False), (3, True)) if package == "ffmpeg" else ((3, True), (2, False), (2, True))  # planted fault
-    for number, (seconds, slow) in enumerate(tries, 1):
+    for number, (seconds, slow) in enumerate(TRIES, 1):
         if listed is not None and number > 1:
             call(("tee", str(mirrors)), 5, listed if slow else without_slow(listed))
         start = clock()
