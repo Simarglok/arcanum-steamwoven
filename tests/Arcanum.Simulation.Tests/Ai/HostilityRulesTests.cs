@@ -43,7 +43,8 @@ public sealed class HostilityRulesTests
 
         public HostilityCritter? Find(string id) => Critters.GetValueOrDefault(id);
         public int Distance(string from, string to) => Math.Abs(X[from] - X[to]);
-        public bool ComesToBlows(string npc, string target) => !NoBlow.Contains((npc, target));
+        public int BlowsAsked;
+        public bool ComesToBlows(string npc, string target) { BlowsAsked++; return !NoBlow.Contains((npc, target)); }
         public bool FactionSame(string a, string b) => Factions.Contains((a, b));
         public int HostilityReaction(string npc, string pc) => Reactions.GetValueOrDefault((npc, pc), 50);
         public bool AllowsKillOnSight(string npc, string candidate) => !Vetoes.Contains((npc, candidate));
@@ -387,7 +388,14 @@ public sealed class HostilityRulesTests
         world.Same("wolf", "sheep");
         world.Squares["wolf"] = ["sheep"];
         world.Dangers["sheep"] = new(DangerState.Flee, "beast", null, null, []);
+        world.Add("lamb", HostilityKind.Npc, 2);
+        world.Sees("wolf", "lamb");
+        world.Same("wolf", "lamb");
+        world.Squares["wolf"] = ["sheep", "lamb"];
+        world.Dangers["lamb"] = world.Dangers["sheep"];
+        world.BlowsAsked = 0;
         Assert.IsNull(HostilityRules.FindTarget(world, "wolf", Steamwoven).Target);
+        Assert.AreEqual(1, world.BlowsAsked, "one scan asks once for a foe of two allies");
         world.NoBlow.Clear();
         Assert.AreEqual(new ScanResult("beast", ScanStep.AllyHelp, KillOnSight.No, null), HostilityRules.FindTarget(world, "wolf", Steamwoven));
     }

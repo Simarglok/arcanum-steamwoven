@@ -65,7 +65,7 @@ public sealed partial class AreaAiHost
         return way.Outcome == RouteOutcome.Found ? way : plan;
     }
 
-    // Whether a blow from the centre of a cell beside the target's tile lands on it: nothing but the target itself stands in the line.
+    // Whether a blow or a shot from the centre of a cell gets to the target: nothing but the target itself stands in the line.
     private bool StrikesFrom(CellCoord cell, CellCoord to, AreaObjectRecord? row, ILineOfFireMap<AreaObjectRecord> map)
     {
         var trace = LineOfFireRules.ReachTrace(cell, 0, 0, to, map, _session.Rules.Combat);
@@ -73,14 +73,16 @@ public sealed partial class AreaAiHost
     }
 
     /// <summary>
-    /// Steamwoven (ledger R6739-3): whether an attack of <paramref name="npc"/> on <paramref name="target"/> comes to a blow, from where it stands or at the end of the walk the attack takes
-    /// (<see cref="AttackRoute"/>). Living critters in the way do not count: they move. True while there is no map to judge by.
+    /// Steamwoven (ledger R6739-3): whether <paramref name="npc"/> has a clear line to <paramref name="target"/> from where it stands (it may shoot or cast), or a blow or a shot at it from some cell of the walk
+    /// the attack takes (<see cref="AttackRoute"/>). Living critters in the way of the walk do not count: they move. True while there is no map to judge by.
     /// </summary>
     public bool ComesToBlows(string npc, string target)
     {
-        if (Tile(npc) is not { } from || Tile(target) is not { } to || _scene.LineOfFire() is not { } map || AiExecutorRules.InReach(Reach(npc, target))) return true;
+        if (Tile(npc) is not { } from || Tile(target) is not { } to || _scene.LineOfFire() is not { } map || Reach(npc, target) is not { ClearLine: false } reach) return true;
         var way = PlanFrom(npc, new AiPathRequest(AiPathKind.Attack, target, null, 1, false, false), from, to, passes: true, asksPassing: false);
-        return way is { Steps: [.., var end] } && StrikesFrom(end, to, TargetRow(target), map);
+        if (way is null) return false;
+        var row = TargetRow(target);
+        return way.Steps.Any(cell => AiExecutorRules.InReach(reach with { Distance = AiExecutorRules.Distance(cell, to), ClearLine = true }) && StrikesFrom(cell, to, row, map));
     }
 
     public int AttackCost(string id) => id == Pc

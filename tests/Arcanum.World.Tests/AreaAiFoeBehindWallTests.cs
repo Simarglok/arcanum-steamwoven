@@ -19,13 +19,13 @@ public sealed class AreaAiFoeBehindWallTests
     private static readonly CellCoord Beside = new(59, 10);
 
     // The wall for the lines of sight and fire: every tile of the column but the gap.
-    private sealed class Walled(AreaObjectRecord wall, int? gap) : ILineOfFireMap<AreaObjectRecord>
+    private sealed class Walled(AreaObjectRecord wall, int? gap, bool low) : ILineOfFireMap<AreaObjectRecord>
     {
         private readonly AreaAiHostSneakTests.OpenMap _open = new();
         public bool Contains(CellCoord tile) => _open.Contains(tile);
         public CellCoord? Step(CellCoord from, int rotation) => _open.Step(from, rotation);
         public IEnumerable<LineOfFirePiece<AreaObjectRecord>> Edge(CellCoord tile, int edge) => [];
-        public IEnumerable<LineOfFireObject<AreaObjectRecord>> Objects(CellCoord tile) => tile.X == WallX && tile.Y != gap ? [new(wall, false, 0)] : [];
+        public IEnumerable<LineOfFireObject<AreaObjectRecord>> Objects(CellCoord tile) => !low && tile.X == WallX && tile.Y != gap ? [new(wall, false, 0)] : [];
     }
 
     // The same wall for the steps.
@@ -38,17 +38,17 @@ public sealed class AreaAiFoeBehindWallTests
         return new(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "walled"), 1, [(0, 0)], terrain, new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(), new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
     }
 
-    private static (AreaAiHostRebindTests.Fixture Fixture, AreaAiHost Host) Stage(int? gap, RuleMode rules = RuleMode.Steamwoven)
+    private static (AreaAiHostRebindTests.Fixture Fixture, AreaAiHost Host) Stage(int? gap, RuleMode rules = RuleMode.Steamwoven, bool low = false)
     {
         var f = AreaAiHostRebindTests.Open(changeB: row => row with { WorldX = Beside.X, WorldY = Beside.Y });
         if (rules != RuleMode.Steamwoven) f.Session.SelectRules(rules);
         var scene = f.Scene(0, Steps(gap), [AreaAiHostRebindTests.NpcA(f), new AreaAiNpc(f.B, f.RowB, Beside)]);
-        scene = scene with { HeroCell = () => new(5, 60), LineOfFire = () => new Walled(f.RowB with { Key = f.RowB.Key with { SourceIndex = 99 }, Type = 0 }, gap), Shared = scene.Shared with { Parameters = AreaAiFollowerTests.CalmTable() } };
+        scene = scene with { HeroCell = () => new(5, 60), LineOfFire = () => new Walled(f.RowB with { Key = f.RowB.Key with { SourceIndex = 99 }, Type = 0 }, gap, low), Shared = scene.Shared with { Parameters = AreaAiFollowerTests.CalmTable() } };
         var host = f.Build(scene);
         var asked = f.Session.SetDangerState(f.Session.Version, new() { Entity = f.B, State = DangerState.CombatFocus, Target = SessionCombatant.Critter(f.A) });
         Assert.AreEqual(DangerState.CombatFocus, f.Session.QueryDanger(f.B).State, $"B is after A: {asked.Failure}");
         Assert.IsTrue(host.Hear(f.A, f.B, Loudness.Normal).Perceived, "A hears B");
-        Assert.IsFalse(host.SeeToward(f.A, f.B).Perceived, "and does not see it");
+        Assert.AreEqual(low, host.SeeToward(f.A, f.B).Perceived, "and sees it only over something low");
         return (f, host);
     }
 
@@ -70,6 +70,17 @@ public sealed class AreaAiFoeBehindWallTests
         host.UpdateDanger(f.A);
         Assert.AreEqual(DangerState.CombatFocus, host.ReadDanger(f.A), host.TraceOf(f.A)?.Danger);
         Assert.AreEqual(f.B, host.Danger(f.A).Focus);
+    }
+
+    /// <summary>Water or a low fence: no way on foot, but a clear line, over which a caster or a shooter fights.</summary>
+    [TestMethod]
+    public void A_foe_with_a_clear_line_and_no_way_to_it_is_fought()
+    {
+        var (f, host) = Stage(gap: null, low: true);
+        using var _ = f;
+        Assert.IsFalse(AiExecutorRules.InReach(host.Reach(f.A, f.B)), "out of reach of a blow");
+        host.UpdateDanger(f.A);
+        Assert.AreEqual(f.B, host.Danger(f.A).Focus, host.TraceOf(f.A)?.Danger);
     }
 
     [TestMethod]
