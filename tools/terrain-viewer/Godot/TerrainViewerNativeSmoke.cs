@@ -20,8 +20,12 @@ public partial class ViewerToolsApp
 
     private protected override Task? RunToolLauncherSmokeAsync() => RunLauncherSmokeAsync();
 
-    private protected override Task? RunToolSmokeAsync(TerrainViewerArguments arguments, TerrainLoadResult result) =>
-        RunNativeSmokeStagesAsync(result);
+    private protected override Task? RunToolSmokeAsync(TerrainViewerArguments arguments, TerrainLoadResult result)
+    {
+        // The stages compare pictures: the bottom strip stands still and has no glow, unless a stage that looks at it turns them on. (ARC-UI-6780)
+        _gameSettings = _gameSettings with { HdEffects = _gameSettings.HdEffects with { Glow = false } };
+        return RunNativeSmokeStagesAsync(result);
+    }
 
     private protected override bool CensusLoadFailed(string frontier) => CensusRecordFailure(frontier);
 
