@@ -34,7 +34,7 @@ public partial class ViewerToolsApp
         if (InventoryOpen) EndInventory();
         var map = AreaRuntimes()[CurrentAreaMap];
         var mapId = new SessionMapId(map.RuntimeMap);
-        var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
+        var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime; var bars = _gameBarForSelfTest;
         _worldFocusSimulationForSelfTest = true;
         _aiForSmoke = true;
         try
@@ -313,7 +313,7 @@ public partial class ViewerToolsApp
         {
             if (InventoryOpen) EndInventory();
             CancelPickPocket("the smoke ends");
-            _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null;
+            _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null; _gameBarForSelfTest = bars;
             _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; RestoreWorldTestTime(testTime);
             PublishWorldSelection();
         }

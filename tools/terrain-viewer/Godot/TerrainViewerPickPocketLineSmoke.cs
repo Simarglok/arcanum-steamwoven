@@ -79,14 +79,16 @@ public partial class ViewerToolsApp
         _itemSounds.Clear();
     }
 
-    // The window, the bars and the hidden palette for the pictures below; without them the stage runs as it always did.
+    // The bars, whose content holds the texts of the lines; for the pictures below also the size of the window and no palette.
     private async Task PreparePocketLineViewAsync()
     {
-        if (System.Environment.GetEnvironmentVariable("ARC_POCKET_LINE_CAPTURE") is not { Length: > 0 }) return;
-        GetWindow().Size = new(1280, 800);
         _gameBarForSelfTest = true;
-        if (_hud is not null) _hud.Visible = false;
-        for (long until = 0; _gameBarPanel is not { Visible: true } && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (System.Environment.GetEnvironmentVariable("ARC_POCKET_LINE_CAPTURE") is { Length: > 0 })
+        {
+            GetWindow().Size = new(1280, 800);
+            if (_hud is not null) _hud.Visible = false;
+        }
+        for (long until = 0; (_gameBarPanel is not { Visible: true } || _gameBarContent is null) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }
 
     // ARC_POCKET_LINE_CAPTURE=PREFIX saves the view at 1280 x 800 while the line stands over the hero, the bars shown and the diagnostic palette hidden.
