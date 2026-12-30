@@ -115,6 +115,7 @@ public partial class LauncherPanel
         {
             // Another page, another folder, a question: what is still held does nothing there until it is let go.
             (_heldOn, _held) = (on, null);
+            _steps.See(new PadFrame(_cross)); // also what went down in this very frame
             _steps.Drop();
         }
         var way = _steps.Update(new PadFrame(_cross) { LeftStick = new(_stick.X, _stick.Y) }, PadDirections, stick: true, seconds, out var again);
