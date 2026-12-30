@@ -10,7 +10,9 @@ TC6 and TC11 are rejected in both modes; verified in the exe by two readers (SD1
 
 checked against the exe (SK1–SK4) and on 68 notes; the tabs of learned and found ones are shown by the schematics window in the viewer (ARC-TECHNOLOGY-005) Scripts and the training dialog grant schematics too.
 
-Evidence: `SchematicKnowledgeStateTests`, `ScrSchematicTests`, `WrittenSchematicRealDataTests`.
+The Medical Arachnid made from schematic 5040 is the working one in both rule modes ([DF8](../../formats/data-fixes.md#schematic-products-df8), ARC-TECHNOLOGY-6774).
+
+Evidence: `SchematicKnowledgeStateTests`, `ScrSchematicTests`, `WrittenSchematicRealDataTests`, `SchematicProductFixTests`, `QuestScenarioCraftedArachnidRealDataTests`.
 
 ## Left
 

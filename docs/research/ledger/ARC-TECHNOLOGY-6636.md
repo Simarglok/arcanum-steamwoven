@@ -21,7 +21,7 @@ There are **two** Medical Arachnids in the original. The one Hieronymous Maxim h
 | R6636-2 | Mechanized Arachnid 15086 | Script 1022: critter 28480, follows the hero without the follower limit. | data, TI6 |
 | R6636-3 | Clockwork Decoy 15136 | Script 29017: critter 27411 (name 6719, which the AI treats as a decoy), draws everyone in the vicinity on itself. | data, TI6 |
 | R6636-4 | Medical Arachnid of Maxim, 15232 | Script 30300: critter 28487, follows. Its talk script 30301 turns it back into 15232. Its heartbeat 30302 gives it the scroll 11162 (name 4006, spell 191, one charge) whenever it has none. | data |
-| R6636-5 | how it heals | The AI heal step 0x4A8940 takes itself, its leader, then the leader's other followers. The scroll is on the light healing list: a target at 89 % or less is healed when there is no danger, at 69 % or less in a fight (0x4A8AA0). Mechanical targets are skipped, so never itself. Each scroll heals 20 hit points and is spent; the heartbeat makes the next one. | exe, data |
+| R6636-5 | how it heals | The AI heal step 0x4A8940 takes itself, its leader, then the leader's other followers. The scroll is on the light healing list: a target at 89 % or less is healed when there is no danger, at 69 % or less in a fight (0x4A8AA0). In a fight a roll of 1 to 100 above the healer's AI parameter 14 leaves only targets at 30 % or less ([SP1, SP2](npc-ai.md)). Mechanical targets are skipped, so never itself. Each scroll heals 20 hit points and is spent; the heartbeat makes the next one. | exe, data |
 | R6636-6 | Medical Arachnid of schematic 5040, 15196 | No script, no spell. The same picture as 15232, price 4200 (15232: 4000). Thrown, it is an ordinary object that lands and lies there. | exe, data |
 | R6636-7 | Illuminated Decoy 15190, Explosive Decoy 15191 | No script, no spell, no light; the numbers and the picture of the Clockwork Decoy. Thrown, they land and lie there. No critter prototype and no script file fits either by name. | exe, data |
 
@@ -36,8 +36,9 @@ replaces them. The schematics table comes from `arcanum4.dat`.
 | R6636-9 | 5050 Illuminated Decoy | base 15176 too, a slip: the decoy is 15170 | 14134: **nowhere**. No map object, container, stock list, encounter, script or dialog holds it | nowhere |
 | R6636-10 | 5060 Explosive Decoy | base 15171, as named | 14135: one, in a barrel in the Wheel Clan | nowhere, only made |
 
-In the whole table 5050 is the only schematic whose product is an item of another name; 5040 names an item of the right name, but the dead one. Three more found schematics have no paper anywhere: 4020 (Clockwork Physician), 4440 (Noise Maker
-Decoy) and 5070 (Automaton Gunner).
+In the whole table 5050 is the only schematic that makes the item of another schematic while an item of its own exists; 5040 names an item of the right name, but the dead one. Six more found schematics have a paper that lies nowhere: 4010
+(Reanimator), 4020 (Clockwork Physician), 4440 (Bellringer, which makes the Noise Maker Decoy), 4870 (Schreck's Multi-Barreled Pistol), 5070 (Automaton Gunner) and 5200 (Wheel Clan Spectacles). Five have no paper at all: 4810, 4900, 5270,
+5280 and 5430 ([placement census](../technology-evidence.md)).
 
 ## Comparison
 
@@ -70,6 +71,11 @@ The author of the Extra Pack is quoted as saying that the game has schematics an
 4. **The paper of 5050 can be found**: at the inventors with rate 10, as the paper of 5040 is today. Only together with or after 3.
 
 The table correction for 5050 alone is not worth a task: nobody can get the paper, and the decoy does nothing.
+
+## Decided
+
+The owner, 2026-12-30: item 1 is built, in Original too ("для Original тоже исправить"), as data fix [DF8](../../formats/data-fixes.md#schematic-products-df8)
+([#6774](https://github.com/Simarglok/arcanum-steamwoven/issues/6774)). The tables above describe the game before it.
 
 ## Open
 
