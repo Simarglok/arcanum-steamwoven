@@ -2,6 +2,7 @@ using Arcanum.Data.Area;
 using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Skills;
 using Arcanum.World;
@@ -14,7 +15,7 @@ public partial class ViewerToolsApp
     // Native observation (ARC-SKILLS-010, ARC_AREA_MAP_SMOKE_ONLY=pickpocket, map mode with --hero): the AI turns on (the start reads the
     // hero's sight and the victim's view through its host), the hero stands next to a living free NPC that holds a plain item, the palette's
     // Pick pocket arms the skill and the start opens the window in steal mode. A fated theft moves the item to the hero, a fated plant moves
-    // it back, then plain thefts run until one is noticed or ten are done; a noticed failure closes the window after its consequences. A critter
+    // it back, then plain thefts run until one is noticed or ten are done; each started attempt closes the window (GT144) and the stage opens it again, one that cannot start leaves it open. A critter
     // the flags refuse floats the refusal. NONE without a living NPC with such an item that the hero sees from a cell next to it.
     // ARC-UI-065: with the game's art the steal window shows the loot frame without Take all (IW30), the theft is a press on the victim's
     // grid released on the hero's, the plant the reverse (IW35), and the first plain theft a right release on the victim's item (IW36);
@@ -131,13 +132,32 @@ public partial class ViewerToolsApp
             var dragged = "-";
             // A drop is queued deferred: wait a few frames for its attempt (a capture's post-draw await can skip one flush).
             var attemptDistance = int.MaxValue;
-            async Task Attempted()
+            async Task Made()
             {
-                // ARC-DEV-184/186: the attempt is goal 86's node on the table (after the walk of goal 33 with the window open), asked for at the frame's safe point: the frames tick the area clock until it ran.
+                // frames: a release is a deferred call
+                for (var frame = 0; frame < 8 && _lastPickPocket is null && !_pickPocketTrying && InventoryOpen; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (dragged == "-" && System.Environment.GetEnvironmentVariable("ARC_AREA_STEAL_STARTED_CAPTURE") is { Length: > 0 } started)
+                {
+                    for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    using var shot = GetViewport().GetTexture().GetImage();
+                    Require(shot.SavePng(started) == Error.Ok, "the view after the start was not saved");
+                }
+                Require(!InventoryOpen && _pickPocketVictim is null, "the started attempt closed the steal window: " + _inventoryStatus);
+                // ARC-DEV-184/186: the attempt is goal 86's node on the table (after the walk of goal 33 in the open map), asked for at the frame's safe point: the frames tick the area clock until it ran.
                 // frames: each iteration steps the synthetic world clock
                 for (var frame = 0; frame < 600 && _lastPickPocket is null; frame++) { AreaSmokeFrame(); ProcessPickPocketPending(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
                 attemptDistance = HeroDistance() ?? int.MaxValue;
+                Require(!InventoryOpen, "the attempt opened no window: " + _inventoryStatus);
             }
+            // The next attempt needs the window again: the skill is used on the victim anew, once the run of the last one is over.
+            void Reopen()
+            {
+                // frames: the skill run ends on the area clock
+                for (var frame = 0; frame < 60 && HeroRunsHost() is { SkillRun: not null }; frame++) AreaSmokeFrame();
+                StartPickPocket(victim);
+                Require(InventoryOpen && _pickPocketVictim == victim, "the steal window opens again: " + _inventoryStatus);
+            }
+            async Task Attempted() { await Made(); if (_lastPickPocket is { Result.Noticed: false }) Reopen(); }
             async Task Steal(string entity)
             {
                 if (art && VictimPoint(entity) is { } from)
@@ -153,8 +173,8 @@ public partial class ViewerToolsApp
                 else { TakeFromBody(entity); await Attempted(); }
             }
 
-            // ARC-DEV-186 (GT144): when the window opened with the hero out of reach, the first fated theft is the skill goal 33 that walks
-            // within reach 1 (goal 8, the window open) before goal 86 makes the attempt.
+            // ARC-DEV-186: when the window opened with the hero out of reach, the first fated theft is the skill goal 33 that walks
+            // within reach 1 (goal 8, the window closed) before goal 86 makes the attempt.
             int? HeroDistance() => inventory.Row(victim) is { } row && HeroWorldCell() is { } hero && LiveWorldCell(row) is var (vx, vy)
                 ? (int)Math.Max(Math.Abs(vx - hero.X), Math.Abs(vy - hero.Y)) : null;
             var far = openedFar;
@@ -162,11 +182,12 @@ public partial class ViewerToolsApp
             Fated();
             var alignment = session.QueryHero()!.Alignment;
             _lastPickPocket = null;
+            RefusedStartKeepsWindow(session, victim, item, Require);
             await Steal(item);
             // The victim may step on in the frame after the attempt (the world runs): one cell of slack, the attempt itself needs reach 1.
             Require(!far || attemptDistance <= AreaInventoryHost.Reach + 1, $"the attempt walked the hero within reach 1 of the victim: {attemptDistance}, {_inventoryStatus}");
             Require(_lastPickPocket is { Result: { Disposition: GameSessionDisposition.Changed, Moved: 1, FateUsed: true, Noticed: false } }, "a fated theft: " + _inventoryStatus);
-            Require(HeroHolds(item) && !VictimHolds(item) && InventoryOpen, "the item moved to the hero and the window stays: " + _inventoryStatus);
+            Require(HeroHolds(item) && !VictimHolds(item) && InventoryOpen, "the item moved to the hero: " + _inventoryStatus);
             var stolenAlignment = _lastPickPocket!.Value.Result.Alignment;
             if (art) await StealWithoutRoomStepAsync(session, victim, item, plant: true, null, Require);
             Fated();
@@ -226,20 +247,21 @@ public partial class ViewerToolsApp
                 if (art && attempts == 0 && VictimPoint(steal) is { } point)
                 {
                     grid.RightReleaseAt(point);
-                    await Attempted();
+                    await Made();
                     dragged += "+right";
                 }
-                else { TakeFromBody(steal); await Attempted(); }
+                else { TakeFromBody(steal); await Made(); }
                 Require(_lastPickPocket is not null, "the attempt ran: " + _inventoryStatus);
                 attempts++;
                 var (result, consequences, _, _) = _lastPickPocket!.Value;
                 Require(result.Disposition == GameSessionDisposition.Changed, $"an attempt runs: {result.Failure}");
-                if (result.Moved > 0) { successes++; Require(HeroHolds(steal), "a successful theft moved the item"); continue; }
+                if (result.Moved > 0) { successes++; Require(HeroHolds(steal), "a successful theft moved the item"); Reopen(); continue; }
                 failed = result; caught = consequences;
                 Require(VictimHolds(steal), "a failure moves nothing");
-                Require(result.Noticed == (consequences is not null) && result.Noticed == !InventoryOpen, "a noticed failure ran its consequences and closed the window");
+                Require(result.Noticed == (consequences is not null), "a noticed failure ran its consequences");
                 clips.Add(await FailedTheftClipAsync(session, Require));
                 if (result.Noticed) break;
+                Reopen();
             }
             if (InventoryOpen) EndInventory();
             Require(_pickPocketVictim is null, "closing the window ends steal mode");
@@ -319,11 +341,21 @@ public partial class ViewerToolsApp
         finally { session.AttachItemArtSizes((entity, kind) => InventoryItemArtSize(session, entity, kind)); }
     }
 
+    // A hero who cannot act starts no attempt: the steal window stays open (0x4C7010 and 0x4C6FD0 queue nothing, GT144).
+    private void RefusedStartKeepsWindow(GameSessionOwner session, string victim, string item, Action<bool, string> require)
+    {
+        var fatigue = session.QueryHeroLife()!.Status.Fatigue + 1;
+        require(session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = fatigue }).Disposition == GameSessionDisposition.Changed && !HeroActing(session), "the hero is out cold");
+        TakeFromBody(item);
+        require(InventoryOpen && _pickPocketVictim == victim && !_pickPocketTrying && _lastPickPocket is null && HeroRunsHost() is { SkillRun: null }, "an attempt that cannot start leaves the window open: " + _inventoryStatus);
+        require(session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Fatigue = fatigue }).Disposition == GameSessionDisposition.Changed && HeroActing(session), "the hero can act again");
+        GD.Print($"ARC-UI-6645 native-smoke refused-start PASS status=\"{_inventoryStatus}\"");
+    }
+
     // A failed theft plays the skill clip on the hero's body once the attempt is made, in the order of its frames, and leaves it standing; a round that started with it ends the run and shows none.
     private async Task<string> FailedTheftClipAsync(GameSessionOwner session, Action<bool, string> require)
     {
         var capture = System.Environment.GetEnvironmentVariable("ARC_SKILL_CLIP_CAPTURE");
-        if (capture is { Length: > 0 } && InventoryOpen) EndInventory(); // the window hides the hero; closing it ends no goal
         async Task Shot(string name)
         {
             if (capture is not { Length: > 0 }) return;
@@ -402,11 +434,13 @@ public partial class ViewerToolsApp
             require(session.GrantHeroFatePoint(session.Version).Disposition == GameSessionDisposition.Changed && session.ArmHeroFate(session.Version, FateKind.PickPocket).Disposition == GameSessionDisposition.Changed, "the pick-pocket fate armed");
             _lastPickPocket = null;
             TakeFromBody(item);
+            require(!InventoryOpen, "the started theft closed the window: " + _inventoryStatus);
             // frames: each iteration steps the synthetic world clock
             for (var frame = 0; frame < 600 && _lastPickPocket is null; frame++) { AreaSmokeFrame(); ProcessPickPocketPending(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             require(_lastPickPocket is { Result: { Disposition: GameSessionDisposition.Changed, Moved: 1, Noticed: false } }, "the fated theft from the visitor: " + _inventoryStatus);
             require(session.QueryPcInventory().Any(i => i.Entity == item && i.Origin == listed.Value.Map) && session.QueryNpcHolder(entity)!.Value.Holder.Items.All(i => i.Entity != item), "the item left the visitor and keeps its home map as its origin");
-            require(InventoryOpen && _inventoryPanel.ViewForSelfTest!.Pc.Single(line => line.Entity == item).Text.Contains("[unknown object]", StringComparison.Ordinal) == false, "the window stays and names the stolen item in the hero's list");
+            OpenInventory(null);
+            require(InventoryOpen && _inventoryPanel.ViewForSelfTest!.Pc.Single(line => line.Entity == item).Text.Contains("[unknown object]", StringComparison.Ordinal) == false, "the hero's window names the stolen item");
             // ARC-WORLD-5810: the stolen item has its own row, icon and, laid down here, its own ground art and name.
             require(ItemMapRow(item) is { } stolen && stolen.Key.RuntimeMap == listed.Value.Map.RuntimeMap && Number(stolen, CurrentArtSlot) is not null, "the stolen item reads its home row");
             require(inventory.GridMoveItem(session, item, _areaKitGridMove) is { } facts && session.DropHeroItem(session.Version, item, facts, inventory.ItemScripts(session), ItemTriggersNow()).Disposition == GameSessionDisposition.Changed, "the stolen item is laid down");
@@ -436,8 +470,7 @@ public partial class ViewerToolsApp
         }
     }
 
-    // ARC-DEV-321 (MIG14 S9e): the pick pocket saved on its walk. The steal window opens three cells from the victim, a fated theft is pressed (the skill goal 33 walks within reach 1), the F7 save while it walks and the window is open
-    // (ARC-DEV-323: the key closes the window, which ends no goal); the live attempt moves the item without a window; F8 loads the save, which shows none (the interface is not saved): the restored run walks on and makes its attempt without the window, as
+    // ARC-DEV-321 (MIG14 S9e): the pick pocket saved on its walk. The steal window opens three cells from the victim, a fated theft is pressed (the skill goal 33 walks within reach 1), which closes the window (GT144), and the F7 save comes while it walks; the live attempt moves the item without a window; F8 loads the save, which shows none (the interface is not saved): the restored run walks on and makes its attempt without the window, as
     // the original's goal 86 does (GT204), with the same outcome (the fate point and the random stream are the saved ones). Last in the stage, since the load replaces the session.
     private async Task SavedPickPocketAsync(AreaMapRuntime map, string? victim, Func<SessionInventoryItem, bool> plain, Action<bool, string> require)
     {
@@ -476,12 +509,10 @@ public partial class ViewerToolsApp
             require(Stealing(session), "the theft is the skill goal on the table: " + _inventoryStatus);
             AreaSmokeFrame();
             require(Stealing(session) && _lastPickPocket is null, "the theft still walks");
-            // ARC-DEV-323 (SL12): F7 over the open steal window goes through the production key route: the original's double pop closes the window (0x573440) and saves, and the close ends no goal.
-            require(InventoryOpen && InterfaceModes.QuickSaveClosesWindow(_interfaceWindows.Stack.Current), "the steal window is the top mode before F7: " + StackText());
+            require(!InventoryOpen && _pickPocketVictim is null && !AnyWindowOpen && StackText() == "Game", "the started theft closed the steal window (stack " + StackText() + ")");
             QuickKey(Key.F7);
-            require(_quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) == true, "F7 saved the hero walking to steal over the open window: " + _quickSaveStatus);
-            require(!InventoryOpen && _pickPocketVictim is null && !AnyWindowOpen && StackText() == "Game", "F7 closed the steal window (stack " + StackText() + ")");
-            require(Stealing(session) && _lastPickPocket is null, "closing the window ended no goal: the theft still walks");
+            require(_quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) == true, "F7 saved the hero walking to steal: " + _quickSaveStatus);
+            require(Stealing(session) && _lastPickPocket is null, "the save ended no goal: the theft still walks");
             require(session.Capture().Goals.Runs.Any(r => r.Owner == AreaHeroRunsHost.Hero && r.Bottom.Goal == Arcanum.Simulation.Goals.GoalType.UseSkill && r.Bottom.Item == item), "the save holds the theft with its item");
             // frames: each iteration steps the synthetic world clock
             for (var frame = 0; frame < 600 && _lastPickPocket is null; frame++) { AreaSmokeFrame(); ProcessPickPocketPending(); if (frame % 50 == 49) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }

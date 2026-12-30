@@ -65,11 +65,11 @@ public partial class ViewerToolsApp
         return null;
     }
 
-    // The world runs until the attempt was made.
-    private async Task PadPocketMadeAsync(Func<int, Task> frames)
+    // The world runs until the attempt was made. The people of the open map draw from the same dice while the hero walks up, so dice chosen for the attempt are laid right before it, with no frame of the engine between.
+    private async Task PadPocketMadeAsync(Func<int, Task> frames, Action? dice = null)
     {
         // frames: each one steps the synthetic world clock
-        for (var frame = 0; frame < 600 && _lastPickPocket is null; frame++) { AreaSmokeFrame(); ProcessPickPocketPending(); await frames(1); }
+        for (var frame = 0; frame < 600 && _lastPickPocket is null; frame++) { AreaSmokeFrame(); dice?.Invoke(); ProcessPickPocketPending(); if (dice is null || frame % 50 == 49) await frames(1); }
         await frames(2);
     }
 
@@ -101,11 +101,19 @@ public partial class ViewerToolsApp
             layers.SetFocus(PadQuestionPage.First); await frames(1);
             _lastPickPocket = null;
             await press(JoyButton.A);
-            require(layers.Top is PadPocketPage && _pickPocketTrying && !_pad.PadPauseHeld && Text(PadExchangePage.Answer) == "You are trying it", $"{look}: he tries, and the world goes on: trying={_pickPocketTrying} pause={_pad.PadPauseHeld} {_inventoryStatus}");
-            foreach (var button in new[] { JoyButton.A, JoyButton.X, JoyButton.Y }) await press(button);
-            require(layers.Top is PadPocketPage && _lastPickPocket is null, $"{look}: no second attempt while he tries: {layers.Top.Layer.Id}");
+            require(!InventoryOpen && PadWorldShown() && _pickPocketTrying && !_pad.PadPauseHeld, $"{look}: he tries in the open map, and the world goes on: trying={_pickPocketTrying} pause={_pad.PadPauseHeld} {StackText()} {_inventoryStatus}");
             await PadPocketMadeAsync(frames);
             require(_lastPickPocket is not null && !_pickPocketTrying, $"{look}: the attempt was made: {_inventoryStatus}");
+            require(!InventoryOpen && PadWorldShown(), $"{look}: the attempt opened no window: {StackText()}");
+        }
+
+        // Each attempt closed the pocket: it is opened anew.
+        async Task Again()
+        {
+            // frames: the run of the attempt before ends on the area clock
+            for (var frame = 0; frame < 60 && HeroRunsHost() is { SkillRun: not null }; frame++) AreaSmokeFrame();
+            StartPickPocket(victim); await frames(2);
+            require(layers.Top is PadPocketPage, $"{look}: the pocket opens again: {StackText()} {_inventoryStatus}");
         }
 
         await Go("theirs " + item);
@@ -120,12 +128,14 @@ public partial class ViewerToolsApp
         await Try("theirs " + item);
         require(!Has(victim) && _lastPickPocket is { Result: { Moved: 1, Noticed: false } } && layers.Notice!()?.StartsWith("Nobody noticed: you took ", StringComparison.Ordinal) == true, $"{look}: taken by the pad: '{layers.Notice!()}' {_inventoryStatus}");
         var taken = Sides();
+        await Again();
         PadPocketFated(require); await frames(1);
         await Try("mine " + item);
         require(Has(victim) && layers.Notice!()?.StartsWith("Nobody noticed: you planted ", StringComparison.Ordinal) == true, $"{look}: planted by the pad: '{layers.Notice!()}' {_inventoryStatus}");
         require(Sides() == start, $"{look}: both sides are as before: {Sides()} / {start}");
 
         // The same theft by the right button on the window behind the page.
+        await Again();
         PadPocketFated(require); _lastPickPocket = null;
         var panel = _inventoryPanel!;
         panel._area.SetBodyDoll(false);
@@ -134,14 +144,16 @@ public partial class ViewerToolsApp
         panel._area.RightReleaseAt(new(AreaLootArtLayout.GridX + (location % 10 + .5f) * AreaLootArtLayout.CellPixels, AreaLootArtLayout.GridY + (location / 10 - panel._area.LootScroll + .5f) * AreaLootArtLayout.CellPixels));
         await PadPocketMadeAsync(frames);
         require(Sides() == taken, $"{look}: the right button takes the same: {Sides()} / {taken}");
+        await Again();
         PadPocketFated(require); await frames(1);
         await Try("mine " + item);
+        await Again();
         await press(JoyButton.B);
         require(!InventoryOpen && PadWorldShown(), $"{look}: B leaves the pocket: {StackText()}");
         GD.Print($"ARC-GPAD-6609 pad pocket {look}: chance={(chance?.Chance is { } shown ? PadChance.Of(shown) : "untold")} noticed={(chance?.Noticed is { } seen ? PadChance.Of(seen) : "untold")}");
     }
 
-    // Attempts without fate: first with training, where only a critical failure is noticed, until one fails unnoticed and leaves the page as it is; then without it, until one is noticed.
+    // Attempts without fate: first with training, where only a critical failure is noticed, until one fails unnoticed, after which the thing can be tried again; then without it, until one is noticed.
     private async Task PadPocketNoticedAsync(string victim, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press)
     {
         var (session, layers) = (_areaSession!, _pad.Layers);
@@ -176,6 +188,8 @@ public partial class ViewerToolsApp
         // frames: counts attempts
         for (var attempt = 0; attempt < 60; attempt++)
         {
+            // frames: the run of the attempt before ends on the area clock
+            for (var frame = 0; frame < 60 && HeroRunsHost() is { SkillRun: not null }; frame++) AreaSmokeFrame();
             if (!InventoryOpen) StartPickPocket(victim);
             await frames(2);
             require(layers.Top is PadPocketPage, "the pocket opens again: " + _inventoryStatus);
@@ -184,9 +198,9 @@ public partial class ViewerToolsApp
             layers.SetFocus(id); await frames(2);
             _lastPickPocket = null;
             await press(JoyButton.A); layers.SetFocus(PadQuestionPage.First); await frames(1);
-            if (unnoticed == 0) FailsUnnoticed();
-            await press(JoyButton.A);
-            await PadPocketMadeAsync(frames);
+            layers.Top.Do(PadQuestionPage.Choose, PadQuestionPage.First); // the press itself lets the engine's frames run, in which the attempt could be made with other dice
+            require(!InventoryOpen && _pickPocketTrying, "the attempt started: " + _inventoryStatus);
+            await PadPocketMadeAsync(frames, unnoticed == 0 ? FailsUnnoticed : null);
             require(_lastPickPocket is not null, "the attempt was made: " + _inventoryStatus);
             var result = _lastPickPocket!.Value.Result;
             var notice = layers.Notice!();
@@ -200,8 +214,7 @@ public partial class ViewerToolsApp
             }
             if (result.Moved > 0) { moved++; continue; }
             unnoticed++;
-            require(InventoryOpen && layers.Top is PadPocketPage && layers.Focus == id && layers.Top.Can(PadExchangePage.Main, id) && notice?.StartsWith("It did not work, and nobody noticed", StringComparison.Ordinal) == true,
-                $"after an unnoticed failure the thing can be tried again: {StackText()} {layers.Focus} '{notice}'");
+            require(!InventoryOpen && notice?.StartsWith("It did not work, and nobody noticed", StringComparison.Ordinal) == true, $"an unnoticed failure is told in the world: {StackText()} '{notice}'");
             if (unnoticed == 1) Train(SkillTraining.None);
         }
         require(false, $"no attempt of 60 was noticed: moved={moved} unnoticed={unnoticed}");

@@ -15,8 +15,8 @@ namespace Arcanum.TerrainViewer;
 // (PP1): a stoned target or the hero itself is refused, a "no pickpocket" or mechanical critter floats skill_ui.mes line 525, a dead one
 // is looted (ARC-SKILLS-6728: at once under Original, after a walk in Steamwoven), and a living one the hero sees opens the inventory window in steal mode. There each Steal button and each
 // Plant button is one attempt through the session (4 action points in the hero's subturn); a noticed failure runs the victim's
-// catching-thief script, and unless it or the victim's leadership stops it, the attack event of the hero on the victim, and closes the
-// window. As the original, the press opens the window at sight distance and each drag or button press walks to range 1 (ARC-DEV-186).
+// catching-thief script, and unless it or the victim's leadership stops it, the attack event of the hero on the victim, which closes
+// a window opened meanwhile. As the original, the press opens the window at sight distance, and each drag or button press closes it and walks to range 1 (ARC-DEV-186, GT144).
 public partial class TerrainViewerApp
 {
     // ARC-DEV-110 (MIG16 S3): the armed skill is interface mode 2 (skill target) on the viewer's stack, read as PickPocketArmed.
@@ -190,19 +190,21 @@ public partial class TerrainViewerApp
 
     private string SkillLine(int number) => (_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).SkillLine(number);
 
-    /// <summary>A Steal or Plant press in the steal window: one attempt through the session.</summary>
+    /// <summary>A Steal or Plant press in the steal window: one attempt through the session. A started one closes the window before the walk and the roll (0x575100, 0x575180 → 0x574F9F → 0x573440, GT144), which ends no goal; one that cannot start leaves it open.</summary>
     private void PickPocketAttempt(PickPocketDirection direction, string item, bool rightRelease = false)
     {
         if (!InventoryOpen || _pickPocketVictim is not { } npc || _inventoryPanel!.Holder != npc || _areaSession is not { } session) return;
         var kind = item == SessionHeroGrid.GoldEntity ? GoldPileKind() : InventoryItemKind(session, item);
         if (AreaPickPocket.RefusedBeforeLift(session, _inventoryHost!, npc, direction, item, kind, rightRelease) is { } refused)
         { _sound.MoveAnswered(item, refused); RenderPickPocket(AreaPickPocket.RefusedText(refused, direction, _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog))); return; }
-        if (HeroRunsHost() is null) { PerformPickPocket(direction, item); return; }
-        // ARC-DEV-184/186: the press is the skill goal 33: it walks within reach 1 (goal 8) with the window open (the world runs under it, GT144) and turns; the attempt is made when goal 86's node asks for it.
+        if (HeroRunsHost() is null) { EndInventory(); PerformPickPocket(direction, item, npc); return; }
+        // ARC-DEV-184/186: the press is the skill goal 33: it walks within reach 1 (goal 8) in the open map and turns; the attempt is made when goal 86's node asks for it.
         if (PickPocketRowOf(PickPocketTargetOf(npc)) is null) { RenderPickPocket("pick pocket: the victim is gone"); return; }
         var started = HeroRequests.Apply(new PickPocketRequest(npc, item, direction == PickPocketDirection.Plant, _followerSkills.EitherCtrlHeld()));
-        if (started.Outcome == HeroRequestOutcome.Done) _pickPocketTrying = true;
-        RenderPickPocket(started.Outcome == HeroRequestOutcome.Done ? "pick pocket: trying" : "pick pocket: the skill did not start");
+        if (started.Outcome != HeroRequestOutcome.Done) { RenderPickPocket("pick pocket: the skill did not start"); return; }
+        _pickPocketTrying = true;
+        EndInventory();
+        RenderPickPocket("pick pocket: trying");
     }
 
     /// <summary>The attempt itself, once goal 86 asked for it (or at once without a table): one try through the session.</summary>
