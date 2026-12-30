@@ -22,6 +22,7 @@ public partial class ViewerToolsApp
         {
             if (PadPocketVictim(session, map) is not { } found) { GD.Print($"ARC-GPAD-6609 pad pockets NONE map={_readyMapName} (nobody near whose pocket opens)"); require(false, "somebody whose pocket opens"); return; }
             if (save is not null) { await PadPocketCapturesAsync(found, require, frames, press, save); return; }
+            if (mouse is not null) await PadPocketHandedOverAsync(found.Victim, found.Item, require, frames, press, mouse);
             foreach (var (mode, hd) in new[] { (RuleMode.Steamwoven, true), (RuleMode.Original, false), (RuleMode.Steamwoven, false), (RuleMode.Original, true) })
             {
                 require(session.SelectRules(mode) != GameSessionDisposition.Rejected, $"the rules {mode} are chosen");
@@ -29,7 +30,6 @@ public partial class ViewerToolsApp
                 await PadPocketAsync($"{mode}, {(hd ? "HD" : "Original look")}", mode, found.Victim, found.Item, require, frames, press);
             }
             session.SelectRules(RuleMode.Steamwoven);
-            if (mouse is not null) await PadPocketHandedOverAsync(found.Victim, found.Item, require, frames, press, mouse);
             await PadPocketNoticedAsync(found.Victim, require, frames, press);
         }
         finally
@@ -67,11 +67,11 @@ public partial class ViewerToolsApp
         return null;
     }
 
-    // The world runs until the attempt was made. The people of the open map draw from the same dice while the hero walks up, so dice chosen for the attempt are laid right before it, with no frame of the engine between.
+    // The world runs until the attempt was made. The people of the open map draw from the same dice while the hero walks up, so dice chosen for the attempt are laid right before it, and before a frame that may make it when he stands at the victim already, with no frame of the engine between.
     private async Task PadPocketMadeAsync(Func<int, Task> frames, Action? dice = null)
     {
         // frames: each one steps the synthetic world clock
-        for (var frame = 0; frame < 600 && _lastPickPocket is null; frame++) { AreaSmokeFrame(); dice?.Invoke(); ProcessPickPocketPending(); if (dice is null || frame % 50 == 49) await frames(1); }
+        for (var frame = 0; frame < 600 && _lastPickPocket is null; frame++) { dice?.Invoke(); AreaSmokeFrame(); dice?.Invoke(); ProcessPickPocketPending(); if (dice is null || frame % 50 == 49) await frames(1); }
         await frames(2);
     }
 
