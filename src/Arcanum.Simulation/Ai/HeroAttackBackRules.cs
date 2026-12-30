@@ -24,17 +24,17 @@ public enum HeroAttackStart
 public static class HeroAttackBackRules
 {
     /// <summary>
-    /// ATB3–ATB4: no turn-based round and the "auto attack" option on (0x4B8230), and the hero's goals allow it: it has no main run (0x423300), or its first run is idle (0x423470,
+    /// ATB3–ATB4: no turn-based round and the "auto attack" option on (0x4B8230), and the hero's goals allow it: it has no main run (0x423300), or its first run (in Steamwoven the main run, <see cref="CombatAnomalyProfile.OverlayHidesRun"/>) is idle (0x423470,
     /// <see cref="GoalRunTable.IsIdle"/>; <paramref name="artAnimationIsIdle"/>: the hero's art is in animation 0). The original also refuses while a first run attacks (goal 19 or an alias), which no
     /// hero that passed the goal test can hold, so nothing here reads it.
     /// </summary>
-    public static bool AttacksBack(GoalRunTable goals, bool artAnimationIsIdle, bool autoAttackOption, bool inRound) =>
-        CritterAttacksBack(goals, AiSchedulerRules.Pc, artAnimationIsIdle, autoAttackOption, inRound);
+    public static bool AttacksBack(CombatAnomalyProfile profile, GoalRunTable goals, bool artAnimationIsIdle, bool autoAttackOption, bool inRound) =>
+        CritterAttacksBack(profile, goals, AiSchedulerRules.Pc, artAnimationIsIdle, autoAttackOption, inRound);
 
     /// <summary>
     /// ATB20, ATB24 (ARC-COMBAT-3861): the art test the idle test is given. Animation 0 is idle. In the original nothing else is, so a critter attacked while the timed random fidget plays animation 23
     /// on it under a Wine run (<see cref="TimedFidgetRules"/>) keeps that art in combat mode and is refused its response (<see cref="CombatAnomalyProfile.WineFidgetRefusesAttackBack"/>);
-    /// in Steamwoven animation 23 under a first run that is the fidget (goal 2) counts as idle too. The stun goal (57) is not idle in either setting.
+    /// in Steamwoven animation 23 under a run that is the fidget (goal 2) counts as idle too. The stun goal (57) is not idle in either setting.
     /// </summary>
     public static bool ArtCountsAsIdle(CombatAnomalyProfile profile, GoalRunTable goals, string owner, int artAnimation)
     {
@@ -42,16 +42,17 @@ public static class HeroAttackBackRules
         ArgumentNullException.ThrowIfNull(goals);
         ArgumentNullException.ThrowIfNull(owner);
         if (artAnimation == TimedFidgetRules.StandAnimation) return true;
-        return !profile.WineFidgetRefusesAttackBack && artAnimation == AiExecutorRules.StunAnimation && goals.FirstRunOf(owner) is { Bottom.Goal: GoalType.Fidget };
+        return !profile.WineFidgetRefusesAttackBack && artAnimation == AiExecutorRules.StunAnimation && goals.ReadRunOf(owner, profile.OverlayHidesRun) is { Bottom.Goal: GoalType.Fidget };
     }
 
     /// <summary>ARC-COMBAT-3848: the same tests (type-neutral, BR9) for any critter <paramref name="owner"/> whose boomerang is back.</summary>
     [OriginalFunction(0x4A9AD0, OriginalFunctionScope.Partial)]
-    public static bool CritterAttacksBack(GoalRunTable goals, string owner, bool artAnimationIsIdle, bool autoAttackOption, bool inRound)
+    public static bool CritterAttacksBack(CombatAnomalyProfile profile, GoalRunTable goals, string owner, bool artAnimationIsIdle, bool autoAttackOption, bool inRound)
     {
+        ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(goals);
         ArgumentNullException.ThrowIfNull(owner);
-        return !inRound && autoAttackOption && (goals.MainRunOf(owner) is null || goals.IsIdle(owner, artAnimationIsIdle));
+        return !inRound && autoAttackOption && (goals.MainRunOf(owner) is null || goals.IsIdle(owner, artAnimationIsIdle, profile.OverlayHidesRun));
     }
 
     /// <summary>

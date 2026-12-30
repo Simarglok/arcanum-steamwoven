@@ -230,8 +230,17 @@ public sealed partial class GoalRunTable
     /// free slot, an eye-candy run in a lower slot than a critter's walk hides the walk from this query (the first-run shadowing of GS4).
     /// </summary>
     [OriginalFunction(0x44E830, OriginalFunctionScope.Full)]
-    public GoalRun? RunRunningGoal(string owner, GoalType goal) =>
-        FirstRunOf(owner) is { } first && GoalDescriptors.IsSameActivity(goal, first.Bottom.Goal) ? first : null;
+    public GoalRun? RunRunningGoal(string owner, GoalType goal) => RunRunningGoal(owner, goal, overlayHides: true);
+
+    /// <summary>The same question to the run <see cref="ReadRunOf"/> gives.</summary>
+    public GoalRun? RunRunningGoal(string owner, GoalType goal, bool overlayHides) =>
+        ReadRunOf(owner, overlayHides) is { } read && GoalDescriptors.IsSameActivity(goal, read.Bottom.Goal) ? read : null;
+
+    /// <summary>
+    /// The run a rule reads that asks what the owner does: the first run, as the original's finders do, so that an overlay in a lower slot hides the one it asks for
+    /// (<see cref="Arcanum.Simulation.Combat.CombatAnomalyProfile.OverlayHidesRun"/>, ledger R6709), or the main run.
+    /// </summary>
+    public GoalRun? ReadRunOf(string owner, bool overlayHides) => overlayHides ? FirstRunOf(owner) : MainRunOf(owner);
 
     /// <summary>
     /// "An equal goal is queued" (0x44E710, the duplicate test of the attack, throw and follow starters in the table and of the spread-out starter in the executor): the first of the owner's runs, in slot order,
@@ -260,14 +269,14 @@ public sealed partial class GoalRunTable
     }
 
     /// <summary>
-    /// "The first run attacks" (0x44E940): the owner's first run has the attack goal (18 or its alias 19) as its bottom goal and attacks <paramref name="target"/>. A null
+    /// "The first run attacks" (0x44E940): the owner's first run has the attack goal (18 or its alias 19) as its bottom goal and attacks <paramref name="target"/> (<paramref name="overlayHides"/>: <see cref="ReadRunOf"/>). A null
     /// target matches any attack. The two targets are compared through their leader (<paramref name="leaderOf"/>, the original's 0x45DDA0: an object's leader, else itself).
     /// The original's party-wide branch (a target that is a player character matches when the run's target is one of its group) is not modelled.
     /// </summary>
     [OriginalFunction(0x44E940, OriginalFunctionScope.Partial)]
-    public GoalRun? FirstRunAttacks(string owner, string? target, Func<string, string?>? leaderOf = null)
+    public GoalRun? FirstRunAttacks(string owner, string? target, bool overlayHides, Func<string, string?>? leaderOf = null)
     {
-        if (FirstRunOf(owner) is not { } first || !GoalDescriptors.IsSameActivity(GoalType.Attack, first.Bottom.Goal)) return null;
+        if (ReadRunOf(owner, overlayHides) is not { } first || !GoalDescriptors.IsSameActivity(GoalType.Attack, first.Bottom.Goal)) return null;
         if (target is null) return first;
         var lead = leaderOf ?? (_ => null);
         var runTarget = first.Bottom.Target;
@@ -276,13 +285,13 @@ public sealed partial class GoalRunTable
     }
 
     /// <summary>
-    /// The idle test (0x423470) on the owner's <b>first</b> run: a stack of one goal whose goal is animate (0), animate loop (1) or fidget (2), and the object's art
+    /// The idle test (0x423470) on the owner's <b>first</b> run (<paramref name="overlayHides"/>: <see cref="ReadRunOf"/>): a stack of one goal whose goal is animate (0), animate loop (1) or fidget (2), and the object's art
     /// is in animation 0 (<paramref name="artAnimationIsIdle"/>, the original's 0x503E20 of the art id, the caller's). An owner with no run is not idle (the original reads
     /// memory before the table there; not shown to be reachable). Its caller is the PC victim's response 0x4A9AD0 (<see cref="Arcanum.Simulation.Ai.HeroAttackBackRules"/>).
     /// </summary>
     [OriginalFunction(0x423470, OriginalFunctionScope.Partial)]
-    public bool IsIdle(string owner, bool artAnimationIsIdle) =>
-        FirstRunOf(owner) is { Depth: 1 } run && run.Top.Goal is GoalType.Animate or GoalType.AnimateLoop or GoalType.Fidget && artAnimationIsIdle;
+    public bool IsIdle(string owner, bool artAnimationIsIdle, bool overlayHides) =>
+        ReadRunOf(owner, overlayHides) is { Depth: 1 } run && run.Top.Goal is GoalType.Animate or GoalType.AnimateLoop or GoalType.Fidget && artAnimationIsIdle;
 
     /// <summary>
     /// The significant goals of the round (TL39): the goals on the stacks of runs whose current goal is not "not counted", of priority 2 or more and no no-interrupt

@@ -466,7 +466,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     /// ARC-DEV-311 (WM108, 0x433A00 in single player, GT14): one further waypoint of the town route. The route is <b>one run</b> of the table: the first waypoint's walk is the ground click's (<see cref="Walk"/>), and every
     /// further waypoint is a goal-3 walk put at the bottom of that run (0x44DBE0 through 0x44D9B0, <see cref="GameSessionOwner.InsertGoalAtBottom"/>), so the walks play in order, the one that arrives pops and the next one
     /// plans from where the hero stands. The finder takes the hero's walk run by goal 3 (aliases 7 and 4, so a running first waypoint is found too, the run keeps its gait); a bottom walk that already goes to the tile
-    /// changes nothing. Like the original's finder it sees only the hero's first qualifying run (GS4): an overlay run in a lower slot hides the walk run, and the caller then starts a fresh walk. The gait is the run's; <paramref name="run"/> (the always-run rule at this waypoint) takes the original's path for a runner, 0x434030, which turns the
+    /// changes nothing. The original's finder sees only the hero's first run (GS4): an overlay in a lower slot, the glow of a kept spell, hides the walk run, and the caller then starts a fresh walk; Steamwoven looks past it (<c>CombatAnomalyProfile.OverlayHidesRun</c>). The gait is the run's; <paramref name="run"/> (the always-run rule at this waypoint) takes the original's path for a runner, 0x434030, which turns the
     /// found run's run flag on, the same tile included (ARC-WORLD-5393, WM122: with no load test in the original, <c>NavigationRuleProfile.OverloadedRunnerRunsOn</c>).
     /// </summary>
     [OriginalFunction(0x433A00, OriginalFunctionScope.Partial)]
@@ -474,7 +474,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     public HeroWalkAppendResult AppendWalk(CellCoord destination, bool run = false)
     {
         if (!_viewer.MayStart()) return HeroWalkAppendResult.Refused;
-        if (_session.QueryGoals().RunRunningGoal(Hero, GoalType.MoveToTile) is not { } running) return HeroWalkAppendResult.NoRun;
+        if (_session.QueryGoals().RunRunningGoal(Hero, GoalType.MoveToTile, _session.Rules.Combat.OverlayHidesRun) is not { } running) return HeroWalkAppendResult.NoRun;
         if (run && MayTurnRunning) _session.TurnOnRunFlags(running.Handle, GoalRunFlags.Running);
         if (running.Bottom.Tile == destination) return HeroWalkAppendResult.Same;
         var inserted = _session.InsertGoalAtBottom(running.Handle, new GoalFrame(GoalType.MoveToTile, tile: destination));

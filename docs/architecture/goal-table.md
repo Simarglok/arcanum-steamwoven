@@ -71,7 +71,8 @@ in S2. The 15 no-interrupt types start without any interrupt, run beside the mai
 **Queries.** The table answers what the original's helpers answer, each on the set of runs the original reads: the main run of an object and its bottom goal's priority, "runs goal N" and
 the idle test on the first run only, "an equal goal is queued" over every run with the alias rule, "a busy run" (carry flag), "the first run attacks", the **significant goal count** of the round
 (TL39) and an owner's runs in slot order (GS4, GS20). Because overlays take any free slot, the first-run shadowing of GS4 is reproduced (an eye-candy run in a lower slot hides the walk from "runs
-goal N"); it is a rule of the original and S2 keeps it as a named test.
+goal N"); it is a rule of the original and S2 keeps it as a named test
+(four readers ask the main run in Steamwoven, `OverlayHidesRun`, [R6709](../research/ledger/ARC-COMBAT-6709.md)).
 
 ### 3.2 Goals on the animation clock
 
