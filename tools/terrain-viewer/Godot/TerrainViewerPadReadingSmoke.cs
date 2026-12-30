@@ -4,6 +4,8 @@ using Arcanum.Data.Written;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Hotkeys;
+using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Technology;
 using Arcanum.World;
 using Godot;
 
@@ -37,6 +39,7 @@ public partial class ViewerToolsApp
                 var look = $"{mode}, {(hd ? "HD" : "Original look")}";
                 require(session.SelectRules(mode) != GameSessionDisposition.Rejected, look + " chosen");
                 _gameSettings = _gameSettings with { HdInterface = hd }; SyncInterfaceHd(); await frames(3);
+                await PadSchematicWordsAsync(look, require, press);
                 foreach (var (item, leave) in new[] { (book, JoyButton.A), (note, JoyButton.B) })
                 {
                     await PadGoToAsync(PadTab.Inventory, require, press);
@@ -68,6 +71,26 @@ public partial class ViewerToolsApp
             CloseOtherInterfaceWindows();
             session.SelectRules(rules); _gameSettings = settings; SyncInterfaceHd();
         }
+    }
+
+    // A schematic opens no window: the bag stays and tells what the hero learned, in the words of the game's files; a second one of the same tells that it is known.
+    private async Task PadSchematicWordsAsync(string look, Action<bool, string> require, Func<JoyButton, Task> press)
+    {
+        var (session, data) = (_areaSession!, _schematicData!.Data!);
+        var prototype = _readingData!.Data!.Prototypes.Where(entry => entry.Value is { Subtype: (int)WrittenSubtype.Schematic, UseScript: false, ItemSpell: false }).Min(entry => entry.Key);
+        var number = Enumerable.Range(1, 5000).First(n => data.Catalog.Read(n).Record is not null && session.QueryHeroFoundSchematics()?.Contains(n) != true);
+        await PadGoToAsync(PadTab.Inventory, require, press);
+        foreach (var known in new[] { false, true })
+        {
+            var item = TechSmokeGive(data, prototype, new SessionItemKind(SessionItemType.Written, prototype, 0, 0));
+            require(session.SetItemWrittenStart(session.Version, item, number).Disposition == GameSessionDisposition.Changed, $"{look}: the document has a schematic");
+            SyncAreaInventory(); _inventoryPanel!.Render(InventoryView(null), "");
+            _pad.Layers.SetFocus("bag " + item); await press(JoyButton.A);
+            var said = AreaReading.SchematicMessage(known ? SchematicReading.AlreadyKnown : SchematicReading.Registered, number, data, AreaHoverIndex.TextProfile);
+            require(_pad.Layers.Top is PadBagPage && _pad.Layers.Notice?.Invoke() == said && _readingStatus == said, $"{look}: the page tells of the schematic: '{_pad.Layers.Notice?.Invoke()}' / '{said}' '{_readingStatus}'");
+            if (!session.IsItemDestroyed(item)) session.DestroyItem(session.Version, item, new ItemCondition(20, 0, 0, false));
+        }
+        await press(JoyButton.Back);
     }
 
     // The sheet stands there with text and the original's window is open but not drawn.

@@ -57,8 +57,6 @@ internal interface IViewerPadPagesHost : IViewerPadMenuHost, IViewerPadLandMapHo
     ViewerPocket Pocket { get; }
     /// <summary>What an attempt on this person would meet now; null while the map's AI host does not know them.</summary>
     SessionPickPocketVictim? PocketVictim(string npc);
-    /// <summary>What came of the last time the bag was put in order.</summary>
-    SessionGridArrangement? Arranged { get; }
     /// <summary>The picture a thing has in the bag, in HD or as the original drew it.</summary>
     Texture2D? ItemPicture(string item);
 }

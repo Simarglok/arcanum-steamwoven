@@ -439,7 +439,7 @@ public partial class TerrainViewerApp
     private protected void ArmLockpick(string item)
     {
         if (!InventoryActive) return;
-        if (_inventoryHost!.Lockpick(_areaSession!, item, _areaKitLockpicks) is null) { TellItemUse("not used: not lockpicks the hero holds"); return; }
+        if (_inventoryHost!.Lockpick(_areaSession!, item, _areaKitLockpicks) is null) { _heroItems.Answers.Note(new AreaUseAnswer(_inventoryHost.ItemName(_areaSession!, item, _hoverNames?.Catalog), AreaUseEnd.NotUsed)); TellItemUse("not used: not lockpicks the hero holds"); return; }
         // ARC-DEV-110 (MIG16 S3): the lockpicks are the item target mode (16). The original's opener (0x571AA0) closes the inventory
         // and pops it when the item's target mask has no inventory bit (a lock is not an inventory item): the window closes through its
         // End routine, then the mode takes the base; a target or pick pocket armed before it is left first (the mode replaces it).
@@ -452,14 +452,14 @@ public partial class TerrainViewerApp
         var mask = AreaItemAiming.Mask(false, false, null);
         if (AreaItemAiming.Begin(mask, true, false, _areaSession!.QueryActionPointCheck(SessionCombatant.Hero, TurnBasedRules.UseItemCost)) == AreaItemAimBegin.NoActionPoints)
         {
-            _portalNotice = "pick a lock: not enough action points";
+            _portalNotice = "pick a lock: not enough action points"; _heroItems.Answers.Note(new AreaUseAnswer(_inventoryHost.ItemName(_areaSession, item, _hoverNames?.Catalog), AreaUseEnd.NoActionPoints));
             GD.Print("ARC-INPUT-1123 lockpicks refused: not enough action points");
             RefreshAreaStatus();
             return;
         }
         if (!OpenTargetMode(InterfaceMode.ItemTarget, _ => _lockpickArmed = null))
         {
-            _portalNotice = "pick a lock: not ready (the interface mode did not open)";
+            _portalNotice = "pick a lock: not ready (the interface mode did not open)"; _heroItems.Answers.Note(new AreaUseAnswer(_inventoryHost.ItemName(_areaSession, item, _hoverNames?.Catalog), AreaUseEnd.NotUsed));
             RefreshAreaStatus();
             return;
         }
@@ -542,6 +542,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-019 drop kind={drop.Kind} item={item} from={drop.Held.Worn?.ToString() ?? "grid"} grid-slot={drop.GridSlot?.ToString() ?? "-"} " +
             $"slot={drop.Slot?.ToString() ?? "-"} disposition={result?.Disposition.ToString() ?? "-"} failure={result?.Failure.ToString() ?? "-"} " +
             $"verdict={result?.Verdict?.ToString() ?? "-"} displaced={result?.Displaced ?? "-"} grid={session.QueryHeroGrid().Items.Count} worn={session.QueryEquipment().Worn.Count}");
+        if (result is { } answered) _heroItems.Answers.Note(answered);
         _inventoryStatus = message;
         _inventoryPanel.Render(InventoryView(holder), message);
         _sound.PlayReleasedItemSounds(item, drop.Kind, result);
@@ -614,7 +615,6 @@ public partial class TerrainViewerApp
 
     // ARC-DEV-339 (B54): the layout the arrange button's next press uses (the original's flag 0x6814F0: 0 row by row, 1 column by column).
     private protected InventoryArrangeLayout _arrangeLayout;
-    private SessionGridArrangement? _arranged;
 
     /// <summary>ARC-DEV-339 (B54): the arrange button's release (0x573AA5..0x573B2D, ledger IW37): the hero's items are laid out again in the
     /// current layout (<see cref="GameSessionOwner.ArrangeHeroGrid"/>: sorted by size, no insert check, no event, no action points), then the flag
@@ -624,7 +624,7 @@ public partial class TerrainViewerApp
     private string ArrangeHero(GameSessionOwner session, string? companion = null)
     {
         var layout = _arrangeLayout;
-        var result = _arranged = session.ArrangeHeroGrid(session.Version, layout);
+        var result = session.ArrangeHeroGrid(session.Version, layout);
         var partner = companion is null ? null : session.ArrangeHolderGrid(session.Version, companion, layout);
         _arrangeLayout = layout == InventoryArrangeLayout.Horizontal ? InventoryArrangeLayout.Vertical : InventoryArrangeLayout.Horizontal;
         GD.Print($"ARC-DEV-339 arrange layout={layout} disposition={result.Disposition} failure={result.Failure} no-room={result.NoRoom} moved={result.Moved} " +
@@ -632,7 +632,7 @@ public partial class TerrainViewerApp
         if (partner is not null)
             GD.Print($"ARC-UI-3198 arrange companion={companion} layout={layout} disposition={partner.Disposition} failure={partner.Failure} no-room={partner.NoRoom} moved={partner.Moved} " +
                 $"grid={string.Join(' ', (session.QueryHolderItems(companion!) ?? []).Select(item => $"{item.Entity}@{item.Facts.InventoryLocation}"))}");
-        _heroItems.Answers.NoteArranged(result.Disposition != GameSessionDisposition.Rejected && !result.NoRoom);
+        _heroItems.Answers.Note(result);
         var how = layout == InventoryArrangeLayout.Horizontal ? "row by row" : "column by column";
         var text = result.Disposition == GameSessionDisposition.Rejected ? $"not arranged: {result.Failure}" : result.NoRoom ? "not arranged: an item finds no place"
             : result.Moved == 0 ? $"items already lie {how}" : $"arranged {result.Moved} item(s) {how}";

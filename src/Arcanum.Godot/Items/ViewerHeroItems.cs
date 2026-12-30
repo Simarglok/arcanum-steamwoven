@@ -39,9 +39,6 @@ internal interface IHeroItemsPort : IInventoryWindowPort
     SessionItemKind? KindOf(GameSessionOwner session, string item);
     /// <summary>The spell, of the hero or of an item, that waits for a thing of the bag; null when none does.</summary>
     (SessionSpellCaster Caster, int Spell, ulong Mask)? ChoiceOfThing { get; }
-    /// <summary>What the cursor that waits for a thing noted last; it has no line in the window.</summary>
-    string ChoiceNotice { get; }
-    void ForgetChoiceNotice();
 }
 
 /// <summary>What a page of the pad asks about the things in the open window: of the running game (<see cref="ViewerHeroItems"/>) or of the shop before a new one (<see cref="ViewerShopItems"/>).</summary>
@@ -70,7 +67,7 @@ internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client) 
     /// <summary>What the last <see cref="Repair"/> answered; null when it asked nothing.</summary>
     internal SessionRepairResult? LastRepair { get; private set; }
 
-    /// <summary>What the session answered to the last act in a window with two sides; the window's moves note it.</summary>
+    /// <summary>What the session answered to the last act in the open window; the window's moves note it.</summary>
     internal AreaMoveAnswers Answers { get; } = new();
 
     private bool Ready => _client.InventoryOpen && _client.InventoryActive;
@@ -89,6 +86,7 @@ internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client) 
         else
         {
             var result = LastRepair = session.RepairWithSkill(session.Version, item, baseline);
+            Answers.Note(result);
             message = result.Disposition == GameSessionDisposition.Rejected ? $"not repaired: {result.Failure}"
                 : (result.Repair == Arcanum.Simulation.Items.ItemRepairStatus.NothingToRepair ? "nothing to repair"
                     : result.Amount > 0 ? $"repaired {result.Amount} hit point(s)" : "the repair restored nothing")
@@ -158,12 +156,6 @@ internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client) 
 
     public IReadOnlyList<EquipmentSlot> HolderWearSlots(string item) =>
         _scene.Session is { } session && _client.InventoryHost is { } host && KindOf(item) is { } kind ? AreaInventoryHost.WearSlots(host.HolderItemWearable(session, item, kind)) : [];
-
-    /// <inheritdoc cref="IHeroItemsPort.ChoiceNotice"/>
-    public string ChoiceNotice => _client.ChoiceNotice;
-    public void ForgetChoiceNotice() => _client.ForgetChoiceNotice();
-
-    public bool Choosing => _client.ChoiceOfThing is not null;
 
     private readonly Dictionary<string, bool> _fits = new(StringComparer.Ordinal);
     private (GameSessionVersion, int, ulong)? _fitsOf;

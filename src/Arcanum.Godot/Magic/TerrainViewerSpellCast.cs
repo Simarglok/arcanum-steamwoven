@@ -46,7 +46,6 @@ public partial class TerrainViewerApp
     // The weapon pane last built and what it was built from (the session's revision, the weapon, open, the spell data).
     private protected ((ObjectMark, long, string, bool, object?) Stamp, AreaWeaponSpellPane? Pane)? _weaponPaneCache;
     private protected string? _spellNotice;
-    private protected void ForgetSpellNotice() => _spellNotice = null;
     // The Alt keys held, left and right apart (the original adds the non-party bit back only when the last one is released).
     private bool _spellAltLeft, _spellAltRight;
     private protected int _spellLogSeen;
@@ -519,7 +518,7 @@ public partial class TerrainViewerApp
     private void InventoryItemPicked(string item)
     {
         // The game view's guards of a press (WorldRouteClick): a hero lying down, another participant's turn in a round, a map transfer under way.
-        if (HeroLyingDown || AnotherHasTheTurn || AreaTransferPending) { _spellNotice = "the hero cannot act now"; RefreshAreaStatus(); return; }
+        if (HeroLyingDown || AnotherHasTheTurn || AreaTransferPending) { _heroItems.Answers.Note(AreaChoiceEnd.NotNow); _spellNotice = "the hero cannot act now"; RefreshAreaStatus(); return; }
         if (_itemAiming is { } aim && TargetModeOpen(InterfaceMode.ItemTarget) && SpellUiRules.TargetsInventory(aim.Mask)) { ItemAimInventoryPick(aim, item); return; }
         if (_spellTargeting is not { } targeting || !SpellUiRules.TargetsInventory(targeting.Mask) || SpellCasterNow() is not { } caster) return;
         var pick = caster.PickTarget(SessionSpellCaster.Hero, targeting.Spell, targeting.Mask, item, null);
@@ -537,6 +536,7 @@ public partial class TerrainViewerApp
                 PostSpellMessage(message);
             }
             else _spellNotice = "not a valid target";
+            _heroItems.Answers.Note(AreaChoiceEnd.Unfit);
             GD.Print($"ARC-MAGIC-015 target-refused spell={targeting.Spell} reason=0x{test.Reason:X}");
             RefreshAreaStatus();
             return;
@@ -547,7 +547,7 @@ public partial class TerrainViewerApp
     // ---- the cast and its goal ----
 
     /// <summary>The cast at a target (0x57C110) and, when the run starts, its casting goal's start (0x429B50).</summary>
-    /// <returns>A run began.</returns>
+    /// <returns>A run began and its casting goal plays or waits.</returns>
     private protected bool CastSpell(int spell, string? target, SpellLocation tile, string? item = null, Func<SessionSpellCaster, SpellCastAttempt>? script = null)
     {
         if (SpellCasterNow() is not { } caster) return false;
@@ -555,7 +555,7 @@ public partial class TerrainViewerApp
         HeroCast.SeeSession();
         // ARC-DEV-244: a script's cast by the PC (script) starts the run through the script entry point (no cost test, the free and unresistable flags) and then plays the same casting goal.
         var attempt = script is null ? caster.CastAt(SessionSpellCaster.Hero, spell, target, tile, item) : script(caster);
-        _spellCasts++;
+        _spellCasts++; _heroItems.Answers.Note(AreaChoiceEnd.NotNow);
         GD.Print($"ARC-MAGIC-015 cast spell={spell} target={target ?? $"tile {tile.X},{tile.Y}"}{(item is null ? "" : " item=" + item)} outcome={attempt.Outcome} message={attempt.Message}"
             + $" creation={attempt.Run?.Creation?.Status} check={attempt.Run?.Creation?.Check} failure={attempt.Run?.Failure}");
         if (attempt.Outcome != SpellCastAttemptOutcome.Started || attempt.RunId is not { } run)
@@ -570,8 +570,11 @@ public partial class TerrainViewerApp
             RefreshAreaStatus();
             return false;
         }
-        HeroCast.Cast(caster, run, spell, target, tile, byPlayer: script is null);
-        return true;
+        // The goal asks for its action points when it starts, some frames later, and under the Original rules it says nothing when they do not suffice.
+        var points = _areaSession!.QueryActionPointCheck(SessionCombatant.Hero, TurnBasedRules.UseItemCost);
+        var plays = HeroCast.Cast(caster, run, spell, target, tile, byPlayer: script is null);
+        if (plays && points) _heroItems.Answers.Note(AreaChoiceEnd.Cast);
+        return plays;
     }
 
     /// <summary>

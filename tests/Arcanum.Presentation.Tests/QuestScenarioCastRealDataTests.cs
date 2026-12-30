@@ -284,6 +284,23 @@ public sealed class QuestScenarioCastRealDataTests
     }
 
     [TestMethod, TestCategory("RealData")]
+    public void A_cast_the_full_queue_refuses_is_answered_as_not_taken()
+    {
+        if (Root() is not { } root) return;
+        var stage = Open(root);
+        using var world = stage.World;
+        var spell = Pick(stage, Damaging);
+        stage.Restore();
+        // One plays, the queue takes what it holds, the next one is freed.
+        for (var i = 0; i <= SpellUiRules.QueueRefusedFromDepth; i++)
+            Assert.IsTrue(world.HeroCast(spell.Data.Number, stage.Npc, default, byScript: true).Started, $"cast {i}");
+        var refused = world.HeroCast(spell.Data.Number, stage.Npc, default, byScript: true);
+        Assert.IsFalse(refused.Started, "the queue is full");
+        Assert.AreEqual(SpellUiRules.QueueRefusedFromDepth, world.HeroCastState.Queue.Count);
+        Assert.IsNull(stage.Session.QuerySpellRuns()[refused.Run!.Value], "its run is freed");
+    }
+
+    [TestMethod, TestCategory("RealData")]
     public void A_weapons_spell_pays_a_charge_and_no_fatigue()
     {
         if (Root() is not { } root) return;

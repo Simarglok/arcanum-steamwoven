@@ -72,7 +72,6 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     Texture2D? IViewerPadSpellsHost.InterfacePicture(int art) { ReadHotkeyArt(); return First(Art(art)); }
     AreaInventoryPanel? IViewerPadPagesHost.Bag => _inventoryPanel;
     ViewerHeroItems IViewerPadPagesHost.HeroItems => _heroItems;
-    SessionGridArrangement? IViewerPadPagesHost.Arranged => _arranged;
     ViewerPocket IViewerPadPagesHost.Pocket => new(_areaSession?.Chances, _pickPocketVictim, _pickPocketTrying, _lastPickPocket is { } last ? new(last.Result, last.Item, last.Plant) : null, InTurnBasedRound);
     SessionPickPocketVictim? IViewerPadPagesHost.PocketVictim(string npc) => AreaAiHostNow() is { } ai ? AreaPickPocket.Victim(ai, npc) : null;
     (AreaSleepPanel Window, AreaRestFlow Flow, ClockSnapshot Clock)? IViewerPadPagesHost.Rest => SleepOpen && _sleepPanel is { } window && _areaSession is { } session ? (window, RestFlow, session.QueryClockSnapshot()) : null;
