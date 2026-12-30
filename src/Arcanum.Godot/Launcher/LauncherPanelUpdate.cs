@@ -26,13 +26,37 @@ public partial class LauncherPanel
     /// <summary>The update to show; set again after every change of it.</summary>
     public LauncherUpdateScreen? Update { get => _update; set { _update = value; RenderUpdate(); } }
 
-    /// <summary>A dark frame inside the control that has the focus: the engine's pale one is lost on this paper and at the edge of the lines.</summary>
-    private static Theme FocusTheme()
+    private static readonly Color FocusRed = new(.45f, .1f, .05f), FocusDark = new(.05f, .03f, .02f);
+    private readonly StyleBoxFlat _focusFrame = MakeFocusFrame(ofPad: false);
+
+    /// <summary>The frame inside the control that has the focus: a thin one for the keys, and for the pad a thick one that stands out from the buttons and the paper on a small screen.</summary>
+    private static StyleBoxFlat MakeFocusFrame(bool ofPad)
+    {
+        var frame = new StyleBoxFlat { DrawCenter = false };
+        frame.SetCornerRadiusAll(3);
+        DressFocus(frame, ofPad);
+        return frame;
+    }
+
+    private static void DressFocus(StyleBoxFlat frame, bool ofPad)
+    {
+        var width = ofPad ? 4 : 2;
+        if (frame.BorderWidthTop == width) return;
+        frame.BorderColor = ofPad ? FocusDark : FocusRed;
+        frame.SetBorderWidthAll(width);
+    }
+
+    /// <summary>The pad's frame around a fill of its own, for the rows of the list of folders.</summary>
+    internal static Theme FilledFocusTheme()
+    {
+        var frame = MakeFocusFrame(ofPad: true);
+        (frame.DrawCenter, frame.BgColor) = (true, FocusRed);
+        return FocusTheme(frame);
+    }
+
+    private static Theme FocusTheme(StyleBoxFlat frame)
     {
         var theme = new Theme();
-        var frame = new StyleBoxFlat { DrawCenter = false, BorderColor = new Color(.45f, .1f, .05f) };
-        frame.SetBorderWidthAll(2);
-        frame.SetCornerRadiusAll(3);
         foreach (var type in new[] { nameof(Button), nameof(CheckBox), nameof(OptionButton) }) theme.SetStylebox("focus", type, frame);
         return theme;
     }

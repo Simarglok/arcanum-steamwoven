@@ -5,7 +5,7 @@ On the ROG Ally X or with a pad at the Mac. No setting is needed ([ARC-GPAD-6626
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
 | 1 | Launcher (hold Shift while the game starts, or "Show this screen at every start"). D-pad through all lines, A on a list, B. | A line under the panel names the buttons. B closes the list, then leads to Quit and does not quit. LB and RB turn the pages. | open |
-| 2 | Launcher, focus on "Choose folder…". | The line says that the system's window takes no gamepad. | open |
+| 2 | Launcher, focus on "Choose folder…". | A opens the launcher's own list of folders: [ARC-GPAD-6707](ARC-GPAD-6707.md). | open |
 | 3 | Play, and at the start-up movies one press of A or B each. | One press skips one movie; the main menu opens and nothing in it is chosen by that press. | open |
 | 4 | Main menu: B. Then Single Player, New Game, the ready heroes with the D-pad, B. | B at the first window does nothing. The line in focus is lit. The heroes turn both ways. | open |
 | 5 | New character: left and right in each row, A on the name, letters, Accept, points, "Go on", the shop, Y. | Values go both ways, the name is typed with the pad, points are spent and things bought, and the game begins. | open |

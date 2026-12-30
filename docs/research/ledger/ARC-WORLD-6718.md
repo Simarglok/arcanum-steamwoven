@@ -14,4 +14,5 @@ Sources: the decompiled exports of the retail 1.0.7.4 executable and the goal no
 
 The slip in ours: only the hero's own walk (goals 3 and 4) gave its run flag to the body. The way to an item's target, a pocket or a body kept the gait of the walk before it, and in a round its price of 1 or 2 points a cell. Now every
 walk of the hero's table gives its own (`IAiHeroWalkWorld.WalkGait`). Tests: `HeroRequestsTests`, `AreaHeroRunsHostTests`, `HeroOrderGaitTests` (the part of `PadTurnTests` over the grid and the round host); the gait part of the Crash Site smoke, a hero who
-prowls included.
+prowls included. The plates of the gamepad
+(`PadTurn`) ask the same rule for what an order will take.

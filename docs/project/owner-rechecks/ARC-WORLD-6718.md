@@ -11,3 +11,4 @@ On the way to the target of an item, to a lock or to a pocket the hero kept the 
 | 5 | Steamwoven rules, Always Run on: set a trap device on a tile a few cells away. | The hero runs there. Under the Original rules a walk. | open |
 | 6 | Prowling, Always Run on: steps 1 and 3. | The hero sneaks, unless a master of prowling. | open |
 | 7 | Always Run off, auto attack on, real-time fight: somebody hits the hero from a few cells away while the hero stands idle. | The hero walks up to hit back; with Always Run on a run. As in the original. | open |
+| 8 | Gamepad, a turn-based fight, Always Run off, then on: choose a lock or a pocket a few cells away in the menu of a target. | The points told are the points taken: 2 a cell with the option off, 1 with it on. | open |

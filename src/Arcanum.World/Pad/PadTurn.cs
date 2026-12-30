@@ -133,6 +133,9 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
 
     private readonly Dictionary<(CellCoord From, NeighborDirection Direction), (bool Open, bool Window)> _steps = [];
 
+    // The gait of a skill's walk, the pad's presses having no Ctrl (HeroRequestHost asks the same for the order).
+    private bool RunsBySetting => hero.Options().Runs(ctrl: false);
+
     /// <summary>A walk to <paramref name="cell"/>; null when it is not the hero's turn to act.</summary>
     public PadTurnPlan? Walk(CellCoord cell, bool run)
     {
@@ -172,14 +175,25 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         return Price(turn, route, adapter.ActsFromHere(goal, name) ? PadTurnEnd.Strikes : WalkBeside(route, name, range), cost, run: true);
     }
 
-    /// <summary>What the lockpicks do at a lock: he walks up beside it and tries, which takes its own points. Null as for <see cref="Use"/>.</summary>
+    /// <summary>What the lockpicks do at a lock: he walks up beside it, or runs by the always-run rule, and tries, which takes its own points. Null as for <see cref="Use"/>.</summary>
     /// <param name="name">The name the hero's skill goal knows the target by.</param>
     public PadTurnPlan? UseSkill(string name)
     {
         if (Begin() is not { } turn || adapter.ObjectTarget(name) is not { } there) return null;
         var (route, at) = (new Route(Grid.State.CommittedCell), World(Grid.State.CommittedCell));
         var here = Math.Max(Math.Abs(at.X - there.Tile.X), Math.Abs(at.Y - there.Tile.Y)) <= AiExecutorRules.HeroSkillRange;
-        return Price(turn, route, here ? PadTurnEnd.Strikes : WalkBeside(route, name, AiExecutorRules.HeroSkillRange), TurnBasedRules.UseSkillCost, run: true);
+        return Price(turn, route, here ? PadTurnEnd.Strikes : WalkBeside(route, name, AiExecutorRules.HeroSkillRange), TurnBasedRules.UseSkillCost, RunsBySetting);
+    }
+
+    /// <summary>A thing used on somebody, on something or on a place: he walks up beside it first, or uses it from where he stands. Null when it is not his turn to act.</summary>
+    public PadTurnPlan? UseItem(AreaItemAimForecast use)
+    {
+        if (use.WalksTo is not { } there) return Here(use.Cost);
+        if (Begin() is not { } turn) return null;
+        var (route, range) = (new Route(Grid.State.CommittedCell), AiExecutorRules.HeroItemUseRange);
+        var run = use.OnGround ? RunsBySetting && hero.Session?.Rules.Navigation.TileUseWalks != true : !use.Skill || RunsBySetting;
+        return Price(turn, route, AiExecutorRules.Distance(World(Grid.State.CommittedCell), there) <= range ? PadTurnEnd.Strikes
+            : WalkUp(route, use.OnGround ? adapter.ApproachCell(Grid, there.X, there.Y, range) : adapter.ReachCell(Grid, there.X, there.Y, range, use.Portal)), use.Cost, run);
     }
 
     /// <summary>One theft from a pocket. To look into it takes no step and no points, but each theft walks up and takes its own.</summary>
@@ -189,9 +203,11 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
     public PadTurnPlan? Here(int cost) => Begin() is { } turn ? Price(turn, new Route(Grid.State.CommittedCell), PadTurnEnd.Strikes, cost, run: true) : null;
 
     // The walk of the hero's goals up to a thing they know by its name.
-    private PadTurnEnd WalkBeside(Route route, string name, int range)
+    private PadTurnEnd WalkBeside(Route route, string name, int range) => WalkUp(route, adapter.ApproachTile(name, range) is { } beside ? Grid.Chart.ToChart(new(beside.X, beside.Y)) : null);
+
+    private PadTurnEnd WalkUp(Route route, CellCoord? beside)
     {
-        var end = adapter.ApproachTile(name, range) is { } beside ? Walk(route, Grid.Chart.ToChart(new(beside.X, beside.Y)), ownWalk: false, stopsAt: null) : PadTurnEnd.NoWay;
+        var end = beside is { } cell ? Walk(route, cell, ownWalk: false, stopsAt: null) : PadTurnEnd.NoWay;
         return end == PadTurnEnd.Arrives ? PadTurnEnd.Strikes : end;
     }
 
@@ -205,32 +221,39 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
     }
 
     /// <summary>
-    /// The plan as it may be drawn. Where a creature the player does not see stands in the way, the true plan goes round it and would give it away: then this is the way as if it were not there, with its points.
+    /// The plan as it may be drawn. The true one goes round a creature the player does not see, or ends before it, and would give it away: this is what the same order would be if nobody unseen stood on the map, with its way, its points, its end and its chance.
     /// </summary>
-    /// <param name="to">The cell meant, of the chart.</param>
-    /// <param name="beside">The way ends beside it.</param>
-    public PadTurnPlan AsSeen(PadTurnPlan plan, CellCoord to, bool beside, bool run)
+    /// <param name="plan">The true plan, also the answer when nobody is unseen.</param>
+    /// <param name="ask">Asks for the same order again.</param>
+    public PadTurnPlan AsSeen(PadTurnPlan plan, Func<PadTurn, PadTurnPlan?> ask)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        // What is done from where he stands goes past nobody, and a way for it would tell that somebody is there.
-        if (beside && plan.Way.IsEmpty && plan.End is not (PadTurnEnd.NoWay or PadTurnEnd.Blocked or PadTurnEnd.Held or PadTurnEnd.CannotStrike)) return plan;
-        if (Hidden() is not { Count: > 0 } hidden || Begin() is not { } turn) return plan;
-        if (beside && plan.Way is [.., var last]) (to, beside) = (last, false);
-        var (from, source) = (Grid.State.CommittedCell, Seen(hidden));
-        var found = beside ? RoutePlanner.PlanApproach(source, from, to) : RoutePlanner.Plan(source, from, to);
-        if (found.Outcome != RouteOutcome.Found) return plan;
-        var cells = hidden.Select(creature => creature.Cell).ToHashSet();
-        var route = new Route(from);
-        var met = false;
-        foreach (var cell in found.Cells)
-        {
-            // A diagonal step is refused by who stands beside it as well.
-            met |= cells.Contains(cell) || cells.Contains(new(route.At.X, cell.Y)) || cells.Contains(new(cell.X, route.At.Y));
-            route.Legs.Add(new(cell, route.Legs.Count % AiExecutorRules.SegmentSteps == 0, Grid.JumpsWindow(route.At, cell, RoutePlanner.Toward(route.At, cell)), false));
-            route.At = cell;
-        }
-        return met ? Price(turn, route, plan.BlowCost > 0 || plan.End == PadTurnEnd.Strikes ? PadTurnEnd.Strikes : PadTurnEnd.Arrives, plan.BlowCost, run) with { Chance = plan.Chance } : plan;
+        ArgumentNullException.ThrowIfNull(ask);
+        return Seen(() => plan, turn => ask(turn) ?? plan);
     }
+
+    /// <summary>The cell <see cref="Nearer"/> would find if nobody unseen stood on the map, with the points of the walk to it: what is told of a way that is too long. Null as for <see cref="Nearer"/>.</summary>
+    public (CellCoord Cell, int Takes)? NearerAsSeen(ImmutableArray<CellCoord> way, bool run)
+    {
+        return Seen(() => Told(this), Told);
+
+        (CellCoord, int)? Told(PadTurn turn) => turn.Nearer(way, run) is { } cell && turn.Walk(cell, run) is { } walk ? (cell, walk.WayCost) : null;
+    }
+
+    private T Seen<T>(Func<T> whole, Func<PadTurn, T> ask)
+    {
+        if (Hidden() is not { Count: > 0 } hidden || Begin() is null) return whole();
+        var grid = Grid;
+        grid.PlannedOver = Known(hidden);
+        _notThere = hidden.Select(creature => creature.Key).ToHashSet();
+        try { return ask(this); }
+        finally { grid.PlannedOver = null; _notThere = null; _steps.Clear(); }
+    }
+
+    // Who is taken off the map while a plan is asked for as the player sees it.
+    private HashSet<AreaObjectKey>? _notThere;
+
+    private AreaLineOfFire? LineOfFire() => strikes.HeroLineOfFire() is { } map ? _notThere is { } gone ? map.Without(gone) : map : null;
 
     /// <summary>Every cell a walk or a run ends on that the points left pay for, without fatigue in their place. Null when it is not the hero's turn to act.</summary>
     public PadTurnReach? Reach()
@@ -284,10 +307,12 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
 
     private IReadOnlyCollection<(AreaObjectKey Key, CellCoord Cell)> Hidden() => unseen?.Invoke() ?? [];
 
-    // The ground as the player knows it: whoever he does not see is not there.
+    // Who stands on the ground as the player knows it: whoever he does not see is not there.
+    private AreaOccupancy Known(IReadOnlyCollection<(AreaObjectKey Key, CellCoord Cell)> hidden) => (Grid.Occupancy?.Invoke() ?? AreaOccupancy.None).Without(hidden);
+
     private AreaRouteSource Seen(IReadOnlyCollection<(AreaObjectKey Key, CellCoord Cell)> hidden)
     {
-        var occupancy = (Grid.Occupancy?.Invoke() ?? AreaOccupancy.None).Without(hidden);
+        var occupancy = Known(hidden);
         return new(Grid.Snapshot, Grid.Chart, () => occupancy, () => Grid.Portals?.Invoke(), dead: Grid.Dead, knownTraps: Grid.KnownTraps, fires: Grid.Fires);
     }
 
@@ -331,7 +356,7 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         var session = hero.Session!;
         var ranged = AreaHeroBlows.RangedPath(weapon);
         var at = strikes.NpcCell(foe);
-        bool InReach(CellCoord cell) => AreaHeroAttackSteps.InReach(strikes, session, foe, World(cell), weapon);
+        bool InReach(CellCoord cell) => AreaHeroAttackSteps.InReach(strikes, session, foe, World(cell), weapon, LineOfFire);
         for (var walks = 0; !InReach(route.At); walks++)
         {
             if (walks == AreaHeroAttackSteps.Approaches) return PadTurnEnd.NoShot;
@@ -519,7 +544,7 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
     {
         var session = hero.Session!;
         var from = World(route.At);
-        var line = AreaHeroBlows.RangedPath(weapon) ? AreaHeroStrikes.ShotLine(AreaHeroStrikes.Trace(strikes, session, from, foe.Row), foe.Row) : null;
+        var line = AreaHeroBlows.RangedPath(weapon) ? AreaHeroStrikes.ShotLine(AreaHeroStrikes.Trace(strikes, session, from, foe.Row, LineOfFire()), foe.Row) : null;
         var attack = AreaHeroAttackRequests.Critter(strikes, session, foe, aim, (int)AreaHeroBlows.Distance(strikes, foe.Row, from), line);
         if (route.Legs.Any(leg => !leg.Refused)) attack = attack with { Backstab = null };
         return session.Chances.Blow(attack with { Flight = strikes.ShotFlight(weapon) is not null });

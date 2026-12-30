@@ -66,6 +66,15 @@ public sealed class AreaLineOfFire : ILineOfFireMap<AreaObjectRecord>
         foreach (var (cell, row) in liveActors) Add(_live, cell, row);
     }
 
+    private AreaLineOfFire(AreaLineOfFire map, IReadOnlySet<AreaObjectKey> without)
+    {
+        (_steps, _moved, _dead, _portalOpen, _rows, _created, _live) = (map._steps, map._moved, map._dead, map._portalOpen, map._rows, map._created, map._live);
+        _gone = row => without.Contains(row.Key) || map._gone(row);
+    }
+
+    /// <summary>The same map as if these objects were not on it.</summary>
+    public AreaLineOfFire Without(IReadOnlySet<AreaObjectKey> objects) => new(this, objects);
+
     private static Placed Place(IEnumerable<AreaObjectRecord> rows)
     {
         var placed = new Placed([], []);

@@ -121,7 +121,11 @@ public readonly record struct HeroFacts(CellCoord? Cell, int Facing, bool Active
 
 /// <summary>The hero's input settings the always-run rule reads.</summary>
 /// <param name="AutoAttack">ARC-COMBAT-1949: the "auto attack" option (0x4B8230), which the click's start branch reads outside a round.</param>
-public readonly record struct HeroInputOptions(bool AlwaysRunOption, bool NumLockRun, bool AutoAttack = false);
+public readonly record struct HeroInputOptions(bool AlwaysRunOption, bool NumLockRun, bool AutoAttack = false)
+{
+    /// <summary>The always-run rule (0x4304C0) at a press, as the starters of a skill (0x4350F0, 0x4352C0) and of an item use (0x435450) ask it for a player character.</summary>
+    public bool Runs(bool ctrl) => HeroInputRules.AlwaysRun(AlwaysRunOption, ctrl, NumLockRun);
+}
 
 /// <summary>
 /// ARC-COMBAT-1949 (VC62): what the click's start branch reads of the hero's runs for the goal it is about to start.
@@ -219,8 +223,7 @@ public sealed class HeroRequestHost
     {
         // GT107: after the can-act test a Shift key (scan codes 0x2A, 0x36) returns at once: no walk, no run choice, no held flag.
         if (request.Shift) return new(HeroRequestOutcome.Ignored);
-        var options = _hero.Options();
-        var run = request.Runs ?? HeroInputRules.AlwaysRun(options.AlwaysRunOption, request.Ctrl, options.NumLockRun);
+        var run = request.Runs ?? _hero.Options().Runs(request.Ctrl);
         return new(_hero.SetWalkTarget(request.Tile, run, request.Held, slows: request.Runs == false) ? HeroRequestOutcome.Done : HeroRequestOutcome.Unchanged, run);
     }
 
@@ -251,7 +254,7 @@ public sealed class HeroRequestHost
         // The starter 0x435450 asks the start gate (its cost holds no player character back) and for no main run: the hero's own action, a walk of the round too, gives way to the level-3 interrupt.
         if (!_hero.Facts().Active) return new(HeroRequestOutcome.Ignored);
         // The starter takes the always-run rule, and without Shift the item cursor (0x571CB0) turns running on after it. The original misses the right Ctrl there, with Always Run and Num Lock both on: ledger R6718-1.
-        var run = !request.Skill && !request.Shift || RunsBySetting(request.Ctrl);
+        var run = !request.Skill && !request.Shift || _hero.Options().Runs(request.Ctrl);
         return new(_hero.StartUseItem(request.Item, request.Target, run, request.Shift && !request.Skill) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run);
     }
 
@@ -259,16 +262,13 @@ public sealed class HeroRequestHost
     {
         // The starter 0x4355F0: as the use on a target.
         if (!_hero.Facts().Active) return new(HeroRequestOutcome.Ignored);
-        return new(_hero.StartUseItemOnTile(request.Item, request.Tile, RunsBySetting(request.Ctrl)) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused);
+        return new(_hero.StartUseItemOnTile(request.Item, request.Tile, _hero.Options().Runs(request.Ctrl)) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused);
     }
-
-    // 0x4304C0 at the press, as the skill starters 0x4350F0 and 0x4352C0 and the item use's 0x435450 ask it for a player character.
-    private bool RunsBySetting(bool ctrl) => _hero.Options() is var options && HeroInputRules.AlwaysRun(options.AlwaysRunOption, ctrl, options.NumLockRun);
 
     private HeroRequestResult Lockpick(LockpickRequest request)
     {
         if (!_hero.Facts().Active) return new(HeroRequestOutcome.Ignored);
-        var run = RunsBySetting(request.Ctrl);
+        var run = _hero.Options().Runs(request.Ctrl);
         return new(_hero.StartLockpick(request.Portal, request.Item, run) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run);
     }
 
@@ -277,7 +277,7 @@ public sealed class HeroRequestHost
         // The skill starter's gate 0x4348E0 (GT141): a thief that can act; in a round only the critter whose turn it is.
         var facts = _hero.Facts();
         if (!facts.Active) return new(HeroRequestOutcome.Ignored);
-        var run = RunsBySetting(request.Ctrl);
+        var run = _hero.Options().Runs(request.Ctrl);
         return new(_hero.StartPickPocket(request.Victim, request.Item, request.Plant, run) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run);
     }
 

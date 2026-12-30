@@ -1,6 +1,8 @@
 using Arcanum.Data.Area;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
@@ -151,7 +153,7 @@ internal sealed class ViewerPadChoiceAsks(ViewerScene scene, IViewerPadChoicePor
         PadChoiceFor.Throw => heroThrow.WouldThrow(key, default) is { } ask && heroThrow.Flights.ThrowStartRefusal(ask.Item, ask.Tile, ask.Pressed) == AreaHeroThrowRefusal.None,
         PadChoiceFor.Lock => client.LockOf(key) is not null,
         PadChoiceFor.Trap => client.TrapOf(key) is not null,
-        PadChoiceFor.Pocket => client.CritterOf(key) is { } npc && scene.Session is { } session && client.Ai is { } ai && AreaPickPocket.Start(session, ai, client.Combat?.Fields(npc), npc).Open is PickPocketOpen.Steal or PickPocketOpen.Loot,
+        PadChoiceFor.Pocket => PocketOf(key) is PickPocketOpen.Steal or PickPocketOpen.Loot,
         PadChoiceFor.Attack => client.OrderTakes(key),
         _ => false,
     };
@@ -190,6 +192,28 @@ internal sealed class ViewerPadChoiceAsks(ViewerScene scene, IViewerPadChoicePor
         return record is { Areas: [var begin, ..] } ? SpellTargetRules.Form(begin, client.CastMap?.Direction(Location(hero), Location(cell)) ?? 0) : default;
     }
 
+    /// <summary>What the act takes of the hero's turn, the walk to it included; no plan for what takes nothing of his. A throw has its own (<see cref="ViewerPadTurn.Throw"/>).</summary>
+    /// <param name="objects">Knows the name a body is searched by.</param>
+    public PadTurnPlan? Plan(ViewerPadChoiceOpen open, PadTurn turn, AreaObjectPress objects, AreaObjectKey? key, (long X, long Y) cell)
+    {
+        switch (open.For)
+        {
+            case PadChoiceFor.Spell when Pick(open, key, key is null ? cell : null) is not null: return turn.Here(TurnBasedRules.CastSpellCost);
+            case PadChoiceFor.Item when Pick(open, key, key is null ? cell : null) is { } pick && client.ItemAim.Current is { } aim && client.ItemAim.Forecast(aim, pick.Object?.Id, pick.Tile) is { } use:
+                return turn.UseItem(use);
+            // A follower does not pick it in the hero's turn.
+            case PadChoiceFor.Lock when key is { } door && client.LockOf(door) is { } target && client.LockpickFollower(target) is null: return turn.UseSkill(target);
+            // Whoever disarms it, the hero pays.
+            case PadChoiceFor.Trap when key is { } trapped && client.TrapOf(trapped) is not null: return turn.Here(TurnBasedRules.UseSkillCost);
+            // To look into a pocket takes nothing: told is one theft, as in the menu of a target. A body is searched.
+            case PadChoiceFor.Pocket when key is { } victim: return PocketOf(victim) == PickPocketOpen.Loot ? objects.NameOf(victim, ObjectPressBranch.Inventory) is { } body ? turn.Use(body, HeroClickGoal.UseContainer) : null : turn.Steal(victim);
+            default: return null;
+        }
+    }
+
+    private PickPocketOpen? PocketOf(AreaObjectKey key) =>
+        client.CritterOf(key) is { } npc && scene.Session is { } session && client.Ai is { } ai ? AreaPickPocket.Start(session, ai, client.Combat?.Fields(npc), npc).Open : null;
+
     /// <summary>The chance at the object or on the cell, and what the act would be refused for, as lines of the plate. Under the Original rules each of the functions that are asked tells nothing.</summary>
     public IEnumerable<(string Text, string Detail)> Told(ViewerPadChoiceOpen open, AreaObjectKey? key, (long X, long Y) cell, (long X, long Y) hero)
     {
@@ -208,6 +232,7 @@ internal sealed class ViewerPadChoiceAsks(ViewerScene scene, IViewerPadChoicePor
                 break;
             case PadChoiceFor.Lock when key is { } door && client.LockOf(door) is { } target && client.LockTarget(target) is { } aim:
                 var picker = client.LockpickFollower(target);
+                if (picker is not null && session.QueryCombatRound() is not null) yield return (string.Empty, client.NameOf(picker.Loaded.Entity) + ViewerPadTargetMenu.NotInYourTurn);
                 foreach (var line in Attempt(session.Chances.PickLock(picker, aim, picker is null ? client.Lockpick(open.Item!) : LockpickOf(session, picker.Loaded.Entity)), picker)) yield return line;
                 break;
             case PadChoiceFor.Trap when key is { } trapped && client.TrapOf(trapped) is { } trap && client.Traps?.DisarmScoreInputs(trap) is { } inputs:

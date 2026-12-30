@@ -1,5 +1,6 @@
 using Arcanum.Simulation;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -19,6 +20,8 @@ public sealed partial class PadTurnTests
     [DataRow("healing", false, 2)]
     [DataRow("item", true, 1)]
     [DataRow("item", false, 1)]
+    [DataRow("body", true, 1)]
+    [DataRow("body", false, 1)]
     public void TheWayToATargetIsPaidByTheGaitOfTheOrder(string order, bool alwaysRun, int cell)
     {
         // Ctrl turns the setting round for one walk, so the last walk went the other way.
@@ -27,7 +30,14 @@ public sealed partial class PadTurnTests
         fight.Finish();
         Assert.AreEqual(new CellCoord(21, 20), fight.At);
         fight.Charges.Clear();
-        Assert.AreEqual(HeroRequestOutcome.Done, fight.Order(order switch
+        // The plate of the pad tells the gait he will go at, not the one he went at.
+        var told = order switch
+        {
+            "theft" or "lock" => fight.Plan.UseSkill("thing"), "body" => fight.Plan.Use("thing", HeroClickGoal.UseContainer), _ => fight.Plan.UseItem(new(new(24, 20), 0) { Skill = order == "healing" }),
+        };
+        Assert.AreEqual((2 * cell, 2), (told!.WayCost, told.Walked));
+        if (order == "body") fight.SearchThing();
+        else Assert.AreEqual(HeroRequestOutcome.Done, fight.Order(order switch
         {
             "theft" => new PickPocketRequest("thing", "kit:7", Plant: false),
             "lock" => new LockpickRequest("thing", "kit:7"),

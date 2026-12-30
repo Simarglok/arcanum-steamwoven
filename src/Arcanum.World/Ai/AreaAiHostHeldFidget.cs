@@ -178,7 +178,8 @@ public sealed partial class AreaAiHost
         HoldAutoAnimatorFidget(id);
     }
 
-    // A run of the owner other than overlays and a held fidget: what the callers that asked for a running animation before the fidgets were held still ask.
+    // A run of the owner this host steps, other than a held fidget. No reader of it stands for the main run 0x423300, so the no-interrupt flag is not asked: a spread out (69) walks the NPC, so it holds the companion's own
+    // walk (Holds) and keeps the NPC with the host (Rebind, DropLedOut), while the overlay host steps the eye candies and goal 32 without the NPC.
     private bool RunsBeyondFidget(string id) =>
         _session.QueryGoals().RunsOf(id).Any(r => !AiExecutorRules.IsOverlayRunGoal(r.Bottom.Goal) && r.Bottom.Goal != GoalType.Fidget);
 

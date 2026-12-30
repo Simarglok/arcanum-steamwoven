@@ -385,7 +385,12 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         _wordFor = null;
         if (_thing is not { } thing) return;
         if (order == PadTargetOrder.Orders) { if (_pad.Companions.EntityOf(thing.Key) is { } who) _pad.OpenCompanions(who); return; }
-        if (OnlyChooses && _pad.Turn.MenuOf(thing, asSeen: false).Refuses(order) is not null) return;
+        if (OnlyChooses && _pad.Turn.MenuOf(thing, asSeen: false).Refuses(order) is not null)
+        {
+            // An entry that is lit only because the player does not see who stands in the way: he goes as near as he can, as with A.
+            if (PadTargetMenu.Holds(Entries, EntriesOf(thing), order)) _pad.Turn.GoNearer(_pad.Turn.MenuOf(thing, asSeen: true), order);
+            return;
+        }
         ObjectPressOutcome outcome;
         var attacks = Attacks(order, thing);
         if (order == PadTargetOrder.Act)

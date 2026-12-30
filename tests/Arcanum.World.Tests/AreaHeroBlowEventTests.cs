@@ -29,6 +29,8 @@ public sealed class AreaHeroBlowEventTests
         internal AreaAiHost? Ai;
         internal AreaCombatHost? Combat;
         internal AreaLineOfFire? Line;
+        /// <summary>The line of fire where it changes; null: <see cref="Line"/>.</summary>
+        internal Func<AreaLineOfFire?>? Lines;
         internal Dictionary<AreaObjectKey, CellCoord> Cells = [];
         internal Func<AreaObjectKey, AreaCombatTarget?> Critter = _ => null;
         internal readonly List<string> Stopped = [];
@@ -49,7 +51,7 @@ public sealed class AreaHeroBlowEventTests
                 case nameof(IHeroStrikeLive.ShotPending): Struck = (SessionAttackResult)args![0]!; Outcome = Struck.Resolution?.Outcome; return null;
                 case nameof(IHeroStrikeLive.CritterStruck): Struck = args!.OfType<SessionAttackResult>().Single(); return null;
                 case "get_Combat": return Combat;
-                case nameof(IHeroStrikeLive.HeroLineOfFire): return Line;
+                case nameof(IHeroStrikeLive.HeroLineOfFire): return Lines is null ? Line : Lines();
                 case nameof(IHeroStrikeLive.TargetOf): return Critter((AreaObjectKey)args![0]!);
                 case nameof(IHeroStrikeLive.NpcCell): return Cells[((AreaObjectRecord)args![0]!).Key];
                 case nameof(IHeroStrikeLive.CellLight): return AttackRules.MaxLightLevel;

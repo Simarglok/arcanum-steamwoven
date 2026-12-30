@@ -319,7 +319,7 @@ public sealed class SteamDepotImporter
     }
 
     /// <summary>A target that is a file, is not empty, or is new without an existing parent is refused (null when it can be used).</summary>
-    private static SteamImportResult? CheckTarget(string target)
+    public static SteamImportResult? CheckTarget(string target)
     {
         try
         {

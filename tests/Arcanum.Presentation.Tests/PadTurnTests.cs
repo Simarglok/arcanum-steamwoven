@@ -76,8 +76,9 @@ public sealed partial class PadTurnTests
         public bool HeroTurn => Session.QueryCombatRound() is { Actor.IsHero: true };
         public int Points => Session.QueryCombatRound()!.ActionPoints;
         public AreaObjectKey FoeKey => _f.RowA.Key;
+        private AreaObjectKey HiddenKey => FoeKey with { SourceIndex = 999 };
 
-        public Fight(RuleMode rules = RuleMode.Steamwoven, Ground? ground = null, CellCoord? foe = null, bool run = false, bool fast = false, int spent = 0, int? fatigue = null, bool bow = false, int range = 10, bool quick = false)
+        public Fight(RuleMode rules = RuleMode.Steamwoven, Ground? ground = null, CellCoord? foe = null, bool run = false, bool fast = false, int spent = 0, int? fatigue = null, bool bow = false, int range = 10, bool quick = false, bool shots = false)
         {
             FoeCell = foe ?? new(60, 60);
             _f = AreaAiHostRebindTests.Open(heroEdit: quick ? h => h with { Stats = [8, 16, 8, 8, 8, 8, 8, 8, 0, 0] } : null);
@@ -89,6 +90,8 @@ public sealed partial class PadTurnTests
             _actor.Configure(ground.Steps(), SimulationTime.At(0), StepDuration.Of(1, 4), chart: new AreaChart(0, 0, Start, "TEST"), start: Start);
             _live = new QuestHeroLive(Session, _actor, name => name == "thing" ? Cells(4) : name == _f.A ? FoeCell : null, _ => false, advance => { if (!fast) Round!.ObserveRunSteps(advance); }) { AttackPorts = this, AttackGoal = () => _goal, FastTurnBased = fast };
             _live.UseGait(run ? MovementGait.Run : MovementGait.Walk);
+            // Num Lock leaves a walk with Ctrl what it is, a run.
+            _live.Input = new(false, NumLockRun: run);
             _step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => null), null, null, null, null, null, () => _live.Runs) };
             _world = new(AreaAiHostRebindTests.Map, () => AreaCombatScan.Order([new(SessionCombatant.Hero, Start, 0, null), new(Foe, Cells(2), 0, FoeKey)]),
                 entity => entity == Foe.Entity ? new SessionCombatantFacts { Speed = 7, Life = new LifeFacts() } : null);
@@ -106,7 +109,9 @@ public sealed partial class PadTurnTests
             blows.Combat = _f.Combat;
             blows.Cells = new() { [FoeKey] = FoeCell };
             blows.Critter = key => key == FoeKey ? Target : null;
-            Plan = new(_live, _live.Adapter, _strikes, () => FoeUnseen ? [(FoeKey, FoeCell)] : Hidden is { } cell ? [(FoeKey with { SourceIndex = 999 }, cell)] : []);
+            // The line of a shot, which whoever stands on it stops.
+            if (shots) blows.Lines = () => new(ground.Steps(), [], new HashSet<AreaObjectKey>(), Hidden is { } at ? [new(FoeCell, _f.RowA), new(at, _f.RowA with { Key = HiddenKey })] : [new(FoeCell, _f.RowA)], _ => false, _ => false, _ => null);
+            Plan = new(_live, _live.Adapter, _strikes, () => FoeUnseen ? [(FoeKey, FoeCell)] : Hidden is { } cell ? [(HiddenKey, cell)] : []);
 
             Session.SetCombatMode(Session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
             Assert.AreEqual(GameSessionDisposition.Changed, Session.StartCombatRound(Session.Version, _world).Disposition);
@@ -171,6 +176,19 @@ public sealed partial class PadTurnTests
         {
             _goal = new(Target, Target.Build.Combat!, null);
             Assert.IsTrue(_live.Runs.Attack(_goal.Name, run: true));
+            UntilStill();
+        }
+
+        /// <summary>The search of a body, as a press on it orders it.</summary>
+        public void SearchThing() => Assert.IsTrue(_live.Runs.Use("thing", container: true, run: true));
+
+        /// <summary>The walk of a thing's use up to the thing.</summary>
+        public void UseOnThing(bool run)
+        {
+            _live.UseGait(run ? MovementGait.Run : MovementGait.Walk);
+            Grid.Timing = new(new(20, 20, 40, 20, 40), new(20, 20, 40, 20, 40), GaitTiming.BaseSpeed);
+            _actor.AreaGaitTiming = Grid.Timing;
+            Assert.IsTrue(_live.Runs.UseItem("kit", "thing", run, noWalk: false));
             UntilStill();
         }
 
