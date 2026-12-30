@@ -33,6 +33,7 @@ public sealed class PadNamesPageTests
             Pad = new PadDriver(Stack).Wait(.1);
         }
 
+        public bool OnlyChooses { get; set; }
         public IReadOnlyList<PadNamed>? Near { get; set; }
         public PadWorldTarget? Target => World.Target;
         public IReadOnlyList<PadBox> Hud { get; set; } = [];

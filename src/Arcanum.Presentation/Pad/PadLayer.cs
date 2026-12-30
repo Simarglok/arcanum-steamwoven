@@ -79,6 +79,8 @@ public readonly record struct PadBox(double X, double Y, double Width, double He
 public enum PadElementKind
 {
     Panel, Label, Entry, Reading, Title, Scroll, Gauge, Ring, Ground,
+    /// <summary>Many cells of the ground as one faint shape (<see cref="PadElement.Reach"/>) around the cell whose rhomb is the box.</summary>
+    Reach,
     /// <summary>A thing by its own picture, as large as the box allows: its count in the lower corner (<see cref="PadElement.Text"/>), the name of its place above it (<see cref="PadElement.Detail"/>).
     /// <see cref="PadElement.Ink"/> tints the picture; grey: dim.</summary>
     Thing,
@@ -117,6 +119,8 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public string? Picture { get; init; }
     /// <summary>How many columns and rows a <see cref="PadElementKind.Grid"/> has.</summary>
     public (int Columns, int Rows) Cells { get; init; }
+    /// <summary>The cells of a <see cref="PadElementKind.Reach"/>.</summary>
+    public PadGroundArea? Reach { get; init; }
     /// <summary>The part of a <see cref="PadElementKind.Scroll"/> that is in sight.</summary>
     public PadBox Thumb { get; init; }
     /// <summary>The plate points down here, at the one who speaks: the place on the x axis.</summary>

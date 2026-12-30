@@ -10,7 +10,7 @@ public sealed class PadSlotsPageTests
 {
     private static readonly PadSlotWhy Tired = new("too tired", "Not enough strength for it.");
 
-    private sealed class Port : IPadSlotsPort
+    internal sealed class Port : IPadSlotsPort
     {
         public readonly List<string> Done = [];
         public PadHoldMode Holds;

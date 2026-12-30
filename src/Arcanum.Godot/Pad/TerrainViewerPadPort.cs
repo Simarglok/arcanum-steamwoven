@@ -192,6 +192,14 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     void IViewerPadTargetMenuPort.PickLock(AreaObjectKey key, string lockpicks, bool myself) { if (PickLockOn(key, lockpicks, myself)) SetObjectApproachGait(); }
     AreaObjectRecord? IViewerPadTargetMenuPort.KnownTrapOf(AreaObjectKey key) => KnownTrapOf(key);
     void IViewerPadTargetMenuPort.Disarm(AreaObjectKey key, bool myself) => DisarmOn(key, null, myself);
+    PadTurn IViewerPadTurnPort.PlanTurn(Func<IReadOnlyCollection<(AreaObjectKey, CellCoord)>> unseen) { var adapter = HeroAdapter; return new(_heroLive!, adapter, HeroAttackPorts, unseen); }
+    void IViewerPadTurnPort.WalkTo(CellCoord cell, bool run)
+    {
+        if (WorldPressHeld(false) || TargetChoiceOpen) return;
+        CancelPortalApproach("the pad ordered a walk", keepArmed: true); CancelAreaAttack("the pad ordered a walk");
+        HeroRequests.Apply(new WalkRequest(cell, Ctrl: false, Runs: run));
+        RefreshReadyStatus();
+    }
     bool IViewerPadWorldPort.Examine(AreaObjectKey key)
     {
         if (_hoverIndex is not { } index || !index.Contains(key) || !ExamineObjectAllows(key, index.Row(key))) return false;

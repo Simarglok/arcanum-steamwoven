@@ -208,6 +208,7 @@ STAGE_PASS = {
     "press-key": "native-smoke press-key PASS",
     "pad-choice": "native-smoke pad-choice PASS",
     "pad-slots": "native-smoke pad-slots PASS",
+    "pad-turn": "native-smoke pad-turn PASS",
     "pad-target": "native-smoke pad-target PASS",
     "pad-target-menu": "native-smoke pad-target-menu PASS",
     "press-ladder": "native-smoke press-ladder PASS",
@@ -353,6 +354,7 @@ HERO_STAGES = frozenset({
     "pad",
     "pad-choice",
     "pad-slots",
+    "pad-turn",
     "pad-target",
     "pad-target-menu",
     "perf",
@@ -456,6 +458,7 @@ ALONE_STAGES = frozenset({
     "pad",
     "pad-choice",
     "pad-slots",
+    "pad-turn",
     "pad-target",
     "pad-target-menu",
     "perf",
@@ -666,6 +669,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "container-click": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # ~675 s
     "press-key": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # every kind of target in one window; kills one NPC
     "pad-choice": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the choice of a target with a simulated pad and with the mouse; casts and throws
+    "pad-turn": _needs(),  # a whole turn-based fight with a simulated pad, in both rule modes, normal and fast; heals who fell
     "pad-slots": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the ten slots and the last actions with a simulated pad; casts, prowls, drinks potions
     "pad-target": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the same targets with a simulated pad; kills one NPC
     "pad-target-menu": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the menu of a target there; traps a chest, attacks one NPC

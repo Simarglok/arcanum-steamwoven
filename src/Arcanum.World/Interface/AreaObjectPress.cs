@@ -222,13 +222,15 @@ public sealed class AreaObjectPress
             if (answer.Goal == HeroClickGoal.None) return false;
             return answer.Throws || (_port.Foe(key)?.Row ?? (_port.ThingAttack(key) is var thing ? thing.Target?.Row ?? thing.Wall : null)) is { } row && _port.StrikesFromHere(row);
         }
-        var name = answer.Branch switch
-        {
-            ObjectPressBranch.Talk => _port.TalkTarget(key), ObjectPressBranch.Use => _port.UseTarget(key), ObjectPressBranch.Door => _port.DoorTarget(key),
-            ObjectPressBranch.Inventory => _port.InventoryTarget(key), _ => null,
-        };
-        return name is not null && _port.ActsFromHere(answer.Goal, name);
+        return NameOf(key, answer.Branch) is { } name && _port.ActsFromHere(answer.Goal, name);
     }
+
+    /// <summary>The name the hero's goal knows the object by; null for an attack, which goes by the object itself.</summary>
+    public string? NameOf(AreaObjectKey key, ObjectPressBranch branch) => branch switch
+    {
+        ObjectPressBranch.Talk => _port.TalkTarget(key), ObjectPressBranch.Use => _port.UseTarget(key), ObjectPressBranch.Door => _port.DoorTarget(key),
+        ObjectPressBranch.Inventory => _port.InventoryTarget(key), _ => null,
+    };
 
     private ObjectPressAnswer Fight(AreaCombatTarget foe, ObjectPressKeys keys, bool enters)
     {
