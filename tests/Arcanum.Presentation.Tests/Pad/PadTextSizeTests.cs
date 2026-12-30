@@ -167,6 +167,30 @@ public sealed class PadTextSizeTests
         Assert.AreEqual("", string.Join("\n", wrong.Distinct().Take(40)) + (wrong.Count > 0 ? "\n faults" : ""));
     }
 
+    // The foe close beside the hero in the middle, the HUD of a round and the slots around them.
+    [TestMethod]
+    public void The_plate_of_a_foe_is_as_large_as_it_can_stand_free()
+    {
+        var facts = PadHudTests.Full with { Points = 8, Companions = [], News = [] };
+        var target = new PadWorldTarget(default, "Ailing Wolf", [("Takes", "5 of 8 points"), ("Chance", "41%"), ("Aimed at", "body"), ("Reaction: 0 (Hatred)", "Level: 1"), ("Health", "100%"), ("Fatigue", "100%")], new(1000, 456, 68, 68), new(985, 500, 98, 48));
+        var sizes = new List<double>();
+        foreach (var look in new[] { PadLook.Usual, new PadLook(1.25, false), new PadLook(1.5, false) }) TestLook.With(look, () =>
+        {
+            PadMeasure measure = look.Widths(Measure);
+            PadBox[] keep = [new(925, 470, 70, 120), .. PadHud.Elements(facts, [], measure, look).Concat(PadSlots.NearElements(new PadSlotsPageTests.Port())).Select(element => element.Box)];
+            var plate = new PadTargetPlate();
+            IReadOnlyList<PadElement> Now() => [.. PadGrowth.Sized(plate.Elements(target, new("Attack", true), ControllerButtons.A, keep, new(32, 32, 1856, 930), GlyphFamily.Xbox, measure, look), false, new(look, Measure, GlyphFamily.Xbox))];
+            var elements = Now();
+            foreach (var element in elements) Assert.IsFalse(keep.Any(other => PadPlate.Meet(element.Box, other)), $"{look.Text}: {element.Id} {element.Box}");
+            Assert.IsFalse(PadPicture.DrawHud(elements, Measure, look: look).Any(mark => mark.Text.EndsWith('…')), $"{look.Text}: cut");
+            CollectionAssert.AreEqual(elements.ToArray(), Now().ToArray(), "it stands still");
+            sizes.Add(elements.Single(element => element.Id == "line 1").TextSize);
+        });
+        Assert.AreEqual(22, sizes[0]);
+        Assert.IsTrue(sizes[1] >= 22 && sizes[2] >= 22, string.Join(" ", sizes));
+        Console.WriteLine("sizes " + string.Join(" ", sizes));
+    }
+
     // The rule of the Steam Deck: 9 pixels at the least, 12 are advised.
     [TestMethod]
     public void At_1280_x_800_every_text_is_above_the_floor_of_the_rules()

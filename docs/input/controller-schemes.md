@@ -372,7 +372,7 @@ With HD Off the text is drawn in the virtual screen and reduced with it: 18 unit
 - **A page names the usual size of a text, never the larger one.** `Measure` of its port takes the usual size and gives the width the text has now. Then one of two holds:
   - `PadGrowth` lays the page out for the larger text by itself: a box grows with its text and pushes what lies below it, a question grows around its middle, a column that no longer fits scrolls with the focus, and one without a focus with the right stick or a finger on "Right stick: more". The tabs share their line and shrink, at most to the usual size.
   - A page with `FitsText` lays itself out with the look of its port: the world, the turn, the choice of a target and its menu, the slots, the talk, reading.
-- **Prompts** stay in one line at every size. Where they have no room they are smaller than chosen, never smaller than 22.
+- **Prompts** stay in one line at every size. Where they have no room they are smaller than chosen, never smaller than 22. So is the plate of a target that would lie on the HUD, the slots or the hero: it takes the largest size at which it stands free, at the least the usual one, and keeps it while the same target is named.
 - **The margin** of a television moves what stood nearer to the edge: the talk and the page that puts a thing on a button. The other pages and the HUD keep 96 and 54 with either margin.
 - **On a television** the [rules](../ui/console-interface/rules.md) ask for 26 for labels too. Labels have 22 at 100 %, so choose 125 % there (27.5).
 - **Not changed by the options:** the original's windows, and the main menu, the ready heroes, the new character, the options and the saves, which keep the original's pictures.

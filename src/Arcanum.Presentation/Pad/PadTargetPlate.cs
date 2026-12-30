@@ -12,10 +12,12 @@ public sealed class PadTargetPlate
     public static readonly IReadOnlyList<PadBox> HudPlaces = [new(96, 886, 300, 140), new(96, 772, 640, 114), new(1474, 54, 350, 100), new(96, 54, 470, 150)];
 
     private readonly PadPlate _plate = new();
-    private AreaObjectKey? _placed;
+    private (AreaObjectKey Key, double Chosen)? _placed;
+    // How large the plate of this target stands, since it had no room in the player's size; it does not grow back while he is named.
+    private double _larger = double.PositiveInfinity;
 
     /// <summary>Nothing is named now: the next plate chooses its side anew.</summary>
-    public void Forget() { _placed = null; _plate.Forget(); }
+    public void Forget() { (_placed, _larger) = (null, double.PositiveInfinity); _plate.Forget(); }
 
     /// <param name="button">The sign before the word; none for a word that only tells why A does nothing.</param>
     /// <param name="keep">What the plate must not cover besides the target and the HUD.</param>
@@ -23,29 +25,41 @@ public sealed class PadTargetPlate
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(measure);
-        var larger = (look ?? PadLook.Usual).Text;
-        var (most, pitch) = (Widest * larger, LineHeight * larger);
-        if (_placed != target.Key) { _placed = target.Key; _plate.Forget(); }
-        var elements = new List<PadElement>();
-        double Wide(string text, double size, ControllerButtons sign) => text.Length == 0 ? 0 : PadPicture.PlateWidth(text, size, sign, family, measure);
-        var (name, act) = (Math.Min(Wide(target.Name, NameSize, ControllerButtons.None), most), Wide(word.Text, LineSize, button));
-        var head = name + act + (name > 0 && act > 0 ? Gap : 0);
-        var lines = target.Lines.Count == 0 ? 0 : Math.Min(most, target.Lines.Max(line => 2 * Side + measure(line.Text, LineSize, false) + measure(line.Detail, LineSize, false)
-            + (line.Text.Length > 0 && line.Detail.Length > 0 ? 24 : 0) + 2));
-        if (head == 0 && lines == 0) return elements;
-        var top = head > 0 ? Row + (lines > 0 ? Gap : 0) : 0;
-        var box = _plate.Place(Math.Max(head, lines), top + (lines > 0 ? target.Lines.Count * pitch + 12 : 0), target.Body, [.. keep, .. HudPlaces], free);
-        var x = Math.Round(box.CentreX - head / 2);
-        var y = Math.Round(box.Y);
-        if (name > 0) elements.Add(new("name", PadElementKind.Label, new(x, y, name, Row), target.Name, NameSize) { Centred = true, Tap = button == ControllerButtons.None ? null : new(Button: button) });
-        if (act > 0) elements.Add(new("word", PadElementKind.Label, new(x + head - act, y, act, Row), word.Text, LineSize) { Button = button, Grey = !word.Acts });
-        if (lines > 0)
+        var chosen = (look ?? PadLook.Usual).Text;
+        if (_placed != (target.Key, chosen)) { Forget(); _placed = (target.Key, chosen); }
+        PadBox[] kept = [.. keep, .. HudPlaces];
+        // Larger, it gets smaller as far as it must to stand free, at most to the usual size; the text goes with its box.
+        for (_larger = Math.Min(_larger, chosen); ; _larger = Math.Max(1, _larger - .125))
         {
-            var panel = new PadBox(Math.Round(box.CentreX - lines / 2), y + top, lines, target.Lines.Count * pitch + 12);
-            elements.Add(new("look", PadElementKind.Panel, panel));
-            for (var i = 0; i < target.Lines.Count; i++)
-                elements.Add(new("line " + (i + 1), PadElementKind.Label, new(panel.X + Side, panel.Y + 6 + i * pitch, lines - 2 * Side, pitch), target.Lines[i].Text, LineSize) { Detail = target.Lines[i].Detail });
+            var larger = _larger;
+            var elements = At(larger, (text, size, heavy) => measure(text, size * larger / chosen, heavy), out var box);
+            if (larger == 1 || !kept.Any(other => PadPlate.Meet(box, other))) return elements;
         }
-        return elements;
+
+        IReadOnlyList<PadElement> At(double larger, PadMeasure measure, out PadBox box)
+        {
+            var (most, pitch) = (Widest * larger, LineHeight * larger);
+            var elements = new List<PadElement>();
+            double Wide(string text, double size, ControllerButtons sign) => text.Length == 0 ? 0 : PadPicture.PlateWidth(text, size, sign, family, measure);
+            var (name, act) = (Math.Min(Wide(target.Name, NameSize, ControllerButtons.None), most), Wide(word.Text, LineSize, button));
+            var head = name + act + (name > 0 && act > 0 ? Gap : 0);
+            var lines = target.Lines.Count == 0 ? 0 : Math.Min(most, target.Lines.Max(line => 2 * Side + measure(line.Text, LineSize, false) + measure(line.Detail, LineSize, false)
+                + (line.Text.Length > 0 && line.Detail.Length > 0 ? 24 : 0) + 2));
+            if (head == 0 && lines == 0) { box = default; return elements; }
+            var top = head > 0 ? Row + (lines > 0 ? Gap : 0) : 0;
+            box = _plate.Place(Math.Max(head, lines), top + (lines > 0 ? target.Lines.Count * pitch + 12 : 0), target.Body, kept, free);
+            var x = Math.Round(box.CentreX - head / 2);
+            var y = Math.Round(box.Y);
+            if (name > 0) elements.Add(new("name", PadElementKind.Label, new(x, y, name, Row), target.Name, NameSize) { Centred = true, Tap = button == ControllerButtons.None ? null : new(Button: button) });
+            if (act > 0) elements.Add(new("word", PadElementKind.Label, new(x + head - act, y, act, Row), word.Text, LineSize) { Button = button, Grey = !word.Acts });
+            if (lines > 0)
+            {
+                var panel = new PadBox(Math.Round(box.CentreX - lines / 2), y + top, lines, target.Lines.Count * pitch + 12);
+                elements.Add(new("look", PadElementKind.Panel, panel));
+                for (var i = 0; i < target.Lines.Count; i++)
+                    elements.Add(new("line " + (i + 1), PadElementKind.Label, new(panel.X + Side, panel.Y + 6 + i * pitch, lines - 2 * Side, pitch), target.Lines[i].Text, LineSize) { Detail = target.Lines[i].Detail });
+            }
+            return elements;
+        }
     }
 }
