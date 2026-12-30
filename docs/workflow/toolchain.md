@@ -383,7 +383,7 @@ history held about 500 runs of such copies of one template).
 - **Smoke zones (ARC-DEV-396).** Option A of the smoke speed diagnosis (ARC-DEV-384, deleted),
   in `tools/local_dev/smoke_zones.py`. A zone is a set of stages a change can break together: `core` is every cheap stage (every
   stage no heavy zone holds, so a stage the viewer gains lands there until a heavy zone claims it; grouped by configuration into
-  23 processes, ARC-DEV-5513), and the heavy zones are `walk` (the stage `walk`, a stub of about 5 seconds since ARC-DEV-4445, with or without `--all`; the whole route is the headless `QuestScenarioWindowWalkRealDataTests`, ARC-DEV-4490), `container-click`
+  24 processes, ARC-DEV-5513), and the heavy zones are `walk` (the stage `walk`, a stub of about 5 seconds since ARC-DEV-4445, with or without `--all`; the whole route is the headless `QuestScenarioWindowWalkRealDataTests`, ARC-DEV-4490), `container-click`
   (the stage of that name, under a minute as a sample since ARC-DEV-4417, about 10 with `--all`), `crash-site` (the Crash Site smoke, not a stage) and `census` (the stage `census`, a windowed sample of three maps; the whole catalogue runs headless in `AreaMapCensusRealDataTests`, opt-in `DAT_ROOT`, ARC-DEV-4416).
   `--zones core,walk` runs those; `complete` stands for all of them and runs what `./arcanum smoke complete` runs: the Crash Site
   smoke and the batteries of `full`, then every stage but `map` and `resources` (the batteries vouch for those) grouped as
