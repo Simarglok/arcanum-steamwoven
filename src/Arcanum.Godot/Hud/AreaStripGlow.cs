@@ -174,9 +174,9 @@ internal sealed class AreaStripGlow
             _tubes[i] = burns;
         }
         if (!changed) return;
-        // A moving strip has its shader; only the lamps' numbers go there.
-        if (Alive && _strip.Material is not null && _burning == (StripGlow.Effects.Lamps && _tubes.Any(burns => burns > 0))) _material!.SetShaderParameter(TubeLightName, _tubes);
-        else Write();
+        // The flicker of a moving strip writes the lamps' numbers alone, and nothing while the lamps give no light.
+        if (!Alive || _burning != (StripGlow.Effects.Lamps && _tubes.Any(burns => burns > 0))) Write();
+        else if (_burning) _material!.SetShaderParameter(TubeLightName, _tubes);
     }
 
     private bool _burning;
@@ -262,6 +262,8 @@ internal sealed class AreaStripGlow
             material.SetShaderParameter("view_scale", device.Scale.X);
             view.Material = material;
         }
+        // The light of this moment, not a frame of the still one.
+        if (Alive) Move(StripMotionRules.Place(Life.Now), 0);
     }
 
     private static Godot.Collections.Array<Vector4> Vectors(IEnumerable<Vector4> values) => [.. values];

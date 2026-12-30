@@ -85,7 +85,7 @@ public partial class AreaVialGauge : Control
     internal void Beat(double now, double light, double boil, double liquid) => _liquid?.Beat(now, light, boil, liquid);
 
     // The living liquid at the present height; green for the poisoned hero, whatever its art.
-    private void Pour() => _liquid?.Fill(_level.Shown, _fillArt, _fallback, _fallback == AreaLifeBar.FatigueColor ? new(.35f, .45f, 1) : _fallback == AreaLifeBar.PoisonedHealthColor ? new(.5f, 1, .3f) : new(1, .35f, .25f));
+    private void Pour() => _liquid?.Fill(_level.Shown, _fillArt, _fallback, _fallback == AreaLifeBar.FatigueColor ? new(.35f, .45f, 1) : _fallback == AreaLifeBar.PoisonedHealthColor ? new(.5f, 1, .3f) : new(1, .35f, .25f), _fallback == AreaLifeBar.PoisonedHealthColor);
 
     /// <summary>The drawn height moved on.</summary>
     internal event Action? Moved;

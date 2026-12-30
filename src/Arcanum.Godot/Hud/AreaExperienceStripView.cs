@@ -134,6 +134,7 @@ public partial class AreaExperienceStripView : Control
         if (_living is null) return;
         _living.SetShaderParameter(OriginName, Glow!.At.Origin);
         _living.SetShaderParameter(UnitName, Glow.At.Unit);
+        Shine(StripMotionRules.Place(Glow.Life.Now), 0); // the first picture has its lamps and its line too
     }
 
     /// <summary>The way of the line and the lamps, for the self-test.</summary>
@@ -143,10 +144,18 @@ public partial class AreaExperienceStripView : Control
     private void Beat(double now, double delta)
     {
         if (!Alive || !IsVisibleInTree()) return;
-        var (parts, lamps, drawn) = (StripGlow.Effects, _run.Lamps, _burning.Count(section => section.Shown > 0));
+        var (lamps, drawn) = (_run.Lamps, _burning.Count(section => section.Shown > 0));
         _run.Step(delta);
         foreach (var section in _burning) section.Step(delta);
         if (lamps != _run.Lamps) Burn(false);
+        Shine(now, delta);
+        if (lamps != _run.Lamps || drawn != _burning.Count(section => section.Shown > 0)) QueueRedraw();
+    }
+
+    // Gives the shaders the lamps and the line as they stand.
+    private void Shine(double now, double delta)
+    {
+        var parts = StripGlow.Effects;
         for (var i = 0; i < _lamps.Length; i++)
             _lamps[i] = (float)(_burning[i].Shown * StripMotionRules.Strike(_run.Struck(i), parts.LampFlicker) * StripMotionRules.Lamp(now, i, parts.LampFlicker));
         _living!.SetShaderParameter(LampName, _lamps);
@@ -158,7 +167,6 @@ public partial class AreaExperienceStripView : Control
         _living.SetShaderParameter(EndName, _run.Growing ? device : MathF.Round(device));
         _current.Beat(now, delta, _run, LineFrom, end, LineFrom + LineLength, unit, parts.Current);
         Glow.Tubes(_lamps);
-        if (lamps != _run.Lamps || drawn != _burning.Count(section => section.Shown > 0)) QueueRedraw();
     }
 
     private void Burn(bool atOnce)

@@ -88,13 +88,13 @@ public partial class ViewerToolsApp
             using var image = await at(time);
             require(image.SavePng(System.IO.Path.Combine(folder, name + ".png")) == Error.Ok, "a frame is saved");
         }
-        foreach (var (name, life, poisoned) in new[] { ("full", GlowFull, false), ("quarter", new AreaLife(11, 45, 10, 39, 0), false), ("tenth", new AreaLife(5, 45, 4, 39, 0), false), ("poisoned", new AreaLife(11, 45, 4, 39, 25), true), ("gain", GlowFull, false) })
+        foreach (var (name, life, count) in new[] { ("full", GlowFull, 100), ("quarter", new AreaLife(11, 45, 10, 39, 0), 100), ("tenth", new AreaLife(5, 45, 4, 39, 0), 100), ("poisoned", new AreaLife(11, 45, 4, 39, 25), 100), ("poisoned-full", new(45, 45, 39, 39, 25), 1), ("poisoned-tenth", new(5, 45, 4, 39, 25), 1), ("gain", GlowFull, 140) })
         {
             await alive(false);
             GlowShow(panel, strip, life, 223, atOnce: true);
             await Save("still-" + name, 30);
             await alive(true);
-            for (var frame = 0; frame < (poisoned ? 1 : name == "gain" ? 140 : 100); frame++)
+            for (var frame = 0; frame < count; frame++)
             {
                 // The gain passes the third lamp and leaves the line at 32 percent.
                 if (name == "gain" && frame == 20) GlowShow(panel, strip, life, 302, atOnce: false);

@@ -16,7 +16,7 @@ internal sealed partial class AreaLiquidView : Control
         const vec2 GLASS = vec2(28.0, 88.0);      // units, as VERTEX
         uniform float now = 0.0;
         uniform float px = 1.0;                   // device pixels a unit
-        uniform float fill_top = 0.0;             // where the still liquid would end
+        uniform float fill_top = 0.0;             // the still surface
         uniform float liquid = 1.0;               // the strengths, 1 for 100 %
         uniform float boil = 0.0;
         uniform float light = 1.0;                // what the column's light is multiplied by
@@ -59,6 +59,7 @@ internal sealed partial class AreaLiquidView : Control
             return fill_top + s * smoothstep(0.0, 2.5, fill_top);
         }
         // One layer of bubbles: the glass is cut into columns of cells that rise at their own speeds, and a cell holds at most one bubble, whole inside it. A bubble comes in at the bottom and goes at the surface.
+        float square(float v) { return v * v; }
         vec3 bubbles(float cell, float from, int columns, vec2 speed, vec2 radii, float share, int kind) {
             int column = int(floor((at.x - from) / cell));
             if (share <= 0.0 || column < 0 || column >= columns) return vec3(0.0);
@@ -78,14 +79,14 @@ internal sealed partial class AreaLiquidView : Control
             float shown = clamp((centre.y - surface(centre.x)) / radius, 0.0, 1.0) * clamp((GLASS.y - centre.y) / radius - 0.5, 0.0, 1.0);
             vec2 d = at - centre;
             float off = length(d);
-            float ring = exp(-pow((off - radius) / thin, 2.0)) * 0.17 / thin;
+            float ring = exp(-square((off - radius) / thin)) * 0.17 / thin;
             vec2 spot = d + 0.4 * radius;
-            float shine = exp(-dot(spot, spot) / (wide * wide)) * pow(0.5 * radius / wide, 2.0);
+            float shine = exp(-dot(spot, spot) / (wide * wide)) * square(0.5 * radius / wide);
             return vec3(ring, shine, clamp(1.0 - off / radius, 0.0, 1.0)) * shown;
         }
         void fragment() {
             float top = surface(at.x);
-            float round_glass = sqrt(max(1.0 - pow(at.x / GLASS.x * 2.0 - 1.0, 2.0), 0.0));
+            float round_glass = sqrt(max(1.0 - square(at.x / GLASS.x * 2.0 - 1.0), 0.0));
             float inside = clamp((at.y - top) * px + 0.5, 0.0, 1.0);
             vec3 body = COLOR.rgb;
             if (inside > 0.0) {
@@ -105,12 +106,12 @@ internal sealed partial class AreaLiquidView : Control
             float drops = 0.0;
             if (boil > 0.0 && inside < 1.0 && top - at.y < 9.0) {
                 float size = max(0.28, 0.5 / px);
-                for (int q = 0; q < 12; q++) {
-                    float there = clamp(12.0 * boil - float(q), 0.0, 1.0);
+                for (int q = 0; q < 6; q++) {
+                    float there = clamp(6.0 * boil - float(q), 0.0, 1.0);
                     if (there <= 0.0) break;
                     float way = fract(now / LOOP * (48.0 + floor(hash(q, 1, 50) * 49.0)) + hash(q, 2, 50)) / 0.45;
                     if (way >= 1.0) continue;
-                    vec2 place = vec2(mix(0.15, 0.85, hash(q, 3, 50)) * GLASS.x + (hash(q, 4, 50) * 2.0 - 1.0) * 1.9 * way, fill_top - 4.0 * way * (1.0 - way) * mix(1.7, 5.0, hash(q, 5, 50)) * min(boil, 1.0));
+                    vec2 place = vec2(mix(0.15, 0.85, hash(q, 3, 50)) * GLASS.x + (hash(q, 4, 50) * 2.0 - 1.0) * 1.9 * way, fill_top - 4.0 * way * (1.0 - way) * mix(1.7, 4.0, hash(q, 5, 50)) * min(boil, 1.0));
                     vec2 d = at - place;
                     drops += there * exp(-dot(d, d) / (size * size)) * 0.0784 / (size * size);
                 }
@@ -129,17 +130,20 @@ internal sealed partial class AreaLiquidView : Control
     private readonly ShaderMaterial _material = new() { Shader = _shader ??= new Shader { Code = Code } };
     private Texture2D? _art;
     private Color _plain;
-    private float _top;
+    // The still surface, and the row of the art at it, in units.
+    private float _top, _row;
 
     public AreaLiquidView() => (Name, MouseFilter, Material, Visible) = ("Liquid", MouseFilterEnum.Ignore, _material, false);
 
-    /// <summary>The liquid <paramref name="level"/> units high in its art, or in a plain colour without one.</summary>
-    internal void Fill(double level, Texture2D? art, Color plain, Vector3 tint)
+    /// <summary>The liquid <paramref name="level"/> units high in its art, or in a plain colour without one; <paramref name="froth"/>: the art's rows over the fill line are a pale layer of the liquid (the poison's), not glass.</summary>
+    internal void Fill(double level, Texture2D? art, Color plain, Vector3 tint, bool froth)
     {
         Visible = level > 0;
         if (!Visible) return;
         var scale = Math.Max(GetGlobalTransformWithCanvas().Scale.Y, 0.01f);
-        (_art, _plain, _top) = (art, plain, Math.Clamp(LifeBarRules.GaugeHeight - MathF.Round((float)level * scale) / scale, 0, LifeBarRules.GaugeHeight));
+        var line = Math.Clamp(LifeBarRules.GaugeHeight - MathF.Round((float)level * scale) / scale, 0, LifeBarRules.GaugeHeight);
+        (_art, _plain, _top) = (art, plain, froth && art is not null ? Math.Max(0, line - LifeBarRules.GaugeLip) : line);
+        _row = _top - line + LifeBarRules.GaugeLip;
         _material.SetShaderParameter(TopName, _top);
         _material.SetShaderParameter(PxName, scale);
         _material.SetShaderParameter(TintName, tint);
@@ -158,10 +162,13 @@ internal sealed partial class AreaLiquidView : Control
 
     public override void _Draw()
     {
-        float width = AreaGameBarLayout.HealthGauge.Width, from = MathF.Max(0, _top - Above), height = LifeBarRules.GaugeHeight - from;
-        if (_art is null) { DrawRect(new Rect2(0, from, width, height), _plain); return; }
-        // The rows of the art under its surface, from its bottom up, so no row of the surface is under a wave. The picture may have any number of pixels a unit.
+        float width = AreaGameBarLayout.HealthGauge.Width, from = MathF.Max(0, _top - Above), height = LifeBarRules.GaugeHeight - _top;
+        if (_art is null) { DrawRect(new Rect2(0, from, width, LifeBarRules.GaugeHeight - from), _plain); return; }
+        // The picture may have any number of pixels a unit.
         var unit = _art.GetHeight() / (float)(LifeBarRules.GaugeHeight + LifeBarRules.GaugeLip);
-        DrawTextureRectRegion(_art, new Rect2(0, from, width, height), new Rect2(0, (LifeBarRules.GaugeLip + from) * unit, Math.Min(width * unit, _art.GetWidth()), height * unit));
+        var across = Math.Min(width * unit, _art.GetWidth());
+        // Below the still surface the art as the gauge draws it; what a wave lifts over it has the colour of the art's first rows there.
+        if (_top > from) DrawTextureRectRegion(_art, new Rect2(0, from, width, _top - from), new Rect2(0, (_row + 1) * unit, across, unit));
+        DrawTextureRectRegion(_art, new Rect2(0, _top, width, height), new Rect2(0, _row * unit, across, height * unit));
     }
 }

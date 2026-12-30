@@ -83,6 +83,7 @@ public sealed class StripMotionTests
     [DataRow(223, 560, 6, 16)] // several
     [DataRow(850, 120, 1, 32)] // a new level
     [DataRow(850, 0, 0, 0)]    // a new level and nothing over
+    [DataRow(1000, 20, 0, 22)] // from a line that stands at its end
     public void A_gain_past_a_lamp_runs_once_to_the_end_then_once_from_the_left(int from, int to, int lamps, int line)
     {
         var run = new StripLineRun();

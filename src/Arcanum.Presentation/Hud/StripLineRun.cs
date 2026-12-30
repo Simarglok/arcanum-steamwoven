@@ -91,7 +91,8 @@ public sealed class StripLineRun
 
     private void Go(double to)
     {
-        (_from, _to, _age, Growing) = (Line, to, 0, to != Line);
+        // A line that is full already (progress 1000) still arrives at the end, or the lamps would never change.
+        (_from, _to, _age, Growing) = (Line, to, 0, to != Line || _passes);
         _takes = ShortSeconds + (LongSeconds - ShortSeconds) * Math.Abs(to - Line) / Full;
     }
 

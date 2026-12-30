@@ -33,7 +33,7 @@ internal sealed partial class AreaLineCurrentView : Control
             if (line.y > line.x) {
                 vec2 d = (at.x - clots) / 6.6;
                 float clot = exp(-d.x * d.x) + exp(-d.y * d.y);
-                light += clot * 0.34 * exp(-pow(beside / 0.8, 2.0)) * along * vec3(0.6, 0.9, 1.0);
+                light += clot * 0.34 * exp(-beside * beside / 0.64) * along * vec3(0.6, 0.9, 1.0);
                 light += (0.05 + 0.18 * clot + 0.14 * grows) * exp(-max(beside - HALF, 0.0)) * along * vec3(1.0, 0.55, 0.15);
                 vec2 tip = at - vec2(line.y, MIDDLE);
                 light += exp(-dot(tip, tip) / mix(1.5, 5.2, grows)) * (0.22 + 0.06 * sin(TAU * fract(now * 1.4)) + 0.55 * grows) * vec3(1.0, 0.8, 0.5);
