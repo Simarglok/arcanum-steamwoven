@@ -1,6 +1,4 @@
-using Arcanum.Data.Messages;
 using Arcanum.Input;
-using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.World;
@@ -12,12 +10,13 @@ public interface IPadCharacterPort
 {
     /// <summary>Another value whenever the open sheet may have changed; null while none is open.</summary>
     object? Stamp { get; }
-    /// <summary>The session whose hero the sheet shows, with its editor open: the game's or the draft of a new character. Null for another person's sheet.</summary>
-    GameSessionOwner? Hero { get; }
+    /// <summary>The sheet of the hero or of the draft of a new character; null for another person's.</summary>
+    PadHeroPages? Hero { get; }
+    /// <summary>What one step more or back would answer now, by the rules of the points; nothing changes. Null for another person's sheet.</summary>
+    PointChange? Point(AdvancementTrack track, int index, bool spend);
     /// <summary>Another person's sheet, only to look at.</summary>
     AreaNpcSheetPages? Person { get; }
     AreaCharacterSheetTexts Texts { get; }
-    SkillTexts? SkillTexts { get; }
     AreaSpellsPageView? College(int college);
     /// <summary>A press on the + or − of a line, by the function the original's button uses.</summary>
     void Press(AreaSheetPage page, int row, bool spend);
@@ -196,8 +195,8 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
         }
     }
 
-    private PadChoicePage? _schemes;
+    private PadShortListPage? _schemes;
 
-    private IReadOnlyList<PadChoice> SchemeRows() => Sheet is not { Schemes: { } schemes } ? []
-        : [.. schemes.Entries.Select(entry => new PadChoice(new($"scheme {entry.Number}", entry.Name) { Detail = entry.Number == schemes.Scheme ? "chosen" : string.Empty, Grey = game.Person is not null }, () => game.Choose(entry.Number)))];
+    private IReadOnlyList<PadShortListEntry> SchemeRows() => Sheet is not { Schemes: { } schemes } ? []
+        : [.. schemes.Entries.Select(entry => new PadShortListEntry(new($"scheme {entry.Number}", entry.Name) { Detail = entry.Number == schemes.Scheme ? "chosen" : string.Empty, Grey = game.Person is not null }, () => game.Choose(entry.Number)))];
 }

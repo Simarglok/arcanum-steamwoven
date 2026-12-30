@@ -6,6 +6,7 @@ using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -34,7 +35,16 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     AreaReadingPanel? IViewerPadPagesHost.Reading => _readingPanel;
     AreaLogbookView? IViewerPadPagesHost.Logbook => LogbookOpen ? _logbookPanel?._view : null;
     void IViewerPadPagesHost.ChooseLogbookTab(AreaLogbookTab tab) => SelectLogbookTab(tab);
-    GameSessionOwner? IViewerPadSheetHost.SheetSession => SheetOpen ? _areaSession : null;
+    private GameSessionOwner? PadSheetSession => SheetOpen ? _areaSession : null;
+    object? IViewerPadSheetHost.SheetStamp => PadSheetSession is { } session ? (session, session.Version.Revision) : null;
+    PadHeroPages? IViewerPadSheetHost.SheetPages => PadSheetSession is { } session ? PadHeroPages.Of(session, _sheetArtContent?.Texts ?? NoSheetTexts, _skillTexts?.Texts) : null;
+    PointChange? IViewerPadSheetHost.SheetPoint(AdvancementTrack track, int index, bool spend) => PadSheetSession?.QueryHeroPoint(track, index, spend);
+    AreaSpellsPageView? IViewerPadSheetHost.SheetCollege(int college)
+    {
+        AdoptSpellData();
+        return PadSheetSession is not { } session ? null
+            : _sheetNpc is { } person ? person.Spells(_spellData?.Data, college, session.AutoLevel?.SpellWillpower ?? AutoLevelRules.DefaultSpellWillpower) : AreaSpellsPage.Build(session, _spellData?.Data, college);
+    }
     AreaNpcSheetPages? IViewerPadSheetHost.SheetPerson => _sheetNpc;
     AreaCharacterSheetTexts IViewerPadSheetHost.SheetTexts => _sheetArtContent?.Texts ?? NoSheetTexts;
     private static readonly AreaCharacterSheetTexts NoSheetTexts = AreaCharacterSheetTexts.Project("no game folder");

@@ -1,7 +1,6 @@
 using Arcanum.Data.Messages;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
-using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.World;
 
@@ -10,8 +9,13 @@ namespace Arcanum.TerrainViewer;
 /// <summary>What <see cref="ViewerPadCharacter"/> asks of the client.</summary>
 internal interface IViewerPadSheetHost
 {
-    /// <summary>The session while the hero's own sheet or another person's is open; else null.</summary>
-    GameSessionOwner? SheetSession { get; }
+    /// <summary>Changes with the session while the hero's own sheet or another person's is open; else null.</summary>
+    object? SheetStamp { get; }
+    PadHeroPages? SheetPages { get; }
+    /// <summary>What a step on the open sheet would answer now; nothing changes.</summary>
+    PointChange? SheetPoint(AdvancementTrack track, int index, bool spend);
+    /// <summary>The page of a college of the hero or of the person whose sheet is open.</summary>
+    AreaSpellsPageView? SheetCollege(int college);
     AreaNpcSheetPages? SheetPerson { get; }
     AreaCharacterSheetTexts SheetTexts { get; }
     SkillTexts? SheetSkillTexts { get; }
@@ -29,16 +33,14 @@ internal interface IViewerPadSheetHost
 internal sealed class ViewerPadCharacter(IViewerPadSheetHost client, PadMeasure measure, bool creation) : IPadCharacterPort
 {
     private AreaCreationEditor? Editor => creation && client.AnyMenu is { Window: AreaMenuWindow.CharacterEditor, QuitPending: false, Editor: { Disposed: false } editor } ? editor : null;
-    private GameSessionOwner? Session => creation ? Editor?.Draft : client.SheetSession;
+    private object? Revision => !creation ? client.SheetStamp : Editor is { } editor ? (editor.Draft, editor.Draft.Version.Revision) : null;
 
-    public object? Stamp => Session is { } session ? (session, session.Version.Revision, Person, client.SheetTexts, client.SheetSkillTexts, client.SheetSpells) : null;
-    public GameSessionOwner? Hero => Person is null ? Session : null;
+    public object? Stamp => Revision is { } revision ? (revision, Person, client.SheetTexts, client.SheetSkillTexts, client.SheetSpells) : null;
+    public PadHeroPages? Hero => Person is not null ? null : !creation ? client.SheetPages : Editor is { } editor ? PadHeroPages.Of(editor.Draft, Texts, client.SheetSkillTexts) : null;
+    public PointChange? Point(AdvancementTrack track, int index, bool spend) => Person is not null ? null : creation ? Editor?.Draft.QueryHeroPoint(track, index, spend) : client.SheetPoint(track, index, spend);
     public AreaNpcSheetPages? Person => creation ? null : client.SheetPerson;
     public AreaCharacterSheetTexts Texts => client.SheetTexts;
-    public SkillTexts? SkillTexts => client.SheetSkillTexts;
-    public AreaSpellsPageView? College(int college) => Session is not { } session ? null
-        : Person is { } person ? person.Spells(client.SheetSpells?.Data, college, session.AutoLevel?.SpellWillpower ?? AutoLevelRules.DefaultSpellWillpower)
-        : AreaSpellsPage.Build(session, client.SheetSpells?.Data, college);
+    public AreaSpellsPageView? College(int college) => !creation ? client.SheetCollege(college) : Editor is { } editor ? AreaSpellsPage.Build(editor.Draft, client.SheetSpells?.Data, college) : null;
 
     public void Press(AreaSheetPage page, int row, bool spend)
     {

@@ -77,7 +77,7 @@ public partial class ViewerToolsApp
         var scheme = session.QueryHero()!.Advancement.AutoLevelScheme;
         await press(JoyButton.Y); await frames(1);
         var rows = layers.Top.Elements().Where(element => element.List is not null).ToArray();
-        require(layers.Top is PadChoicePage && rows.Length == _sheetArtContent!.Texts.SchemeNumbers().Count && rows.Single(entry => entry.Detail.Length > 0).Id == $"scheme {scheme}", $"{look}: Y lists the {rows.Length} schemes");
+        require(layers.Top is PadShortListPage && rows.Length == _sheetArtContent!.Texts.SchemeNumbers().Count && rows.Single(entry => entry.Detail.Length > 0).Id == $"scheme {scheme}", $"{look}: Y lists the {rows.Length} schemes");
         Uncut();
         layers.SetFocus(rows[1].Id); await press(JoyButton.A);
         require($"scheme {session.QueryHero()!.Advancement.AutoLevelScheme}" == rows[1].Id && layers.Top is PadCharacterPage, $"{look}: A chooses one");

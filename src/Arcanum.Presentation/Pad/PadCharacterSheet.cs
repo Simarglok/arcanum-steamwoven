@@ -1,3 +1,4 @@
+using Arcanum.Data.Messages;
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
@@ -34,6 +35,20 @@ public sealed record PadSheetLine(string Id, string Name, string Value, string T
 /// <summary>Lines under a heading, in a column of a part of the page.</summary>
 public sealed record PadSheetGroup(int Part, int Column, string Heading, IReadOnlyList<PadSheetLine> Lines);
 
+/// <summary>The pages of the hero's own sheet as the original's window shows them.</summary>
+/// <param name="FloorPoints">The unspent points when the sheet opened; null while no point can be moved.</param>
+public sealed record PadHeroPages(AreaCharacterSheetView View, AreaStatsPageView Stats, AreaSkillsPageView Skills, AreaTechPageView Crafts, AreaSchemesPageView? Schemes, int? FloorPoints)
+{
+    /// <summary>The pages of a session's hero or of the draft of a new one; null without a hero.</summary>
+    public static PadHeroPages? Of(GameSessionOwner session, AreaCharacterSheetTexts texts, SkillTexts? skillTexts)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return AreaCharacterSheet.Build(session).View is { } view && AreaStatsPage.Build(session) is { } stats
+            && AreaSkillsPage.Build(session, skillTexts, AreaHoverIndex.TextProfile) is { } skills && AreaTechPage.Build(session) is { } crafts
+            ? new(view, stats, skills, crafts, AreaSchemesPage.BuildForHero(session, texts), session.QueryHeroEditorFloor()?.UnspentPoints) : null;
+    }
+}
+
 /// <summary>
 /// The character sheet as lines for the pad, from the pages the original's sheet is built from. Every value, cost and refusal is the game's (<see cref="GameSessionOwner.QueryHeroPoint"/>,
 /// <see cref="AreaSheetRefusals"/>); only the words between them are the pad's.
@@ -41,12 +56,12 @@ public sealed record PadSheetGroup(int Part, int Column, string Heading, IReadOn
 public sealed class PadCharacterSheet
 {
     private readonly IPadCharacterPort _game;
-    private readonly GameSessionOwner? _hero;
+    private readonly int? _floorPoints;
     private readonly AreaCharacterSheetTexts _texts;
 
-    private PadCharacterSheet(IPadCharacterPort game, AreaCharacterSheetView view, AreaStatsPageView stats, AreaSkillsPageView skills, AreaTechPageView crafts, AreaSchemesPageView? schemes)
+    private PadCharacterSheet(IPadCharacterPort game, AreaCharacterSheetView view, AreaStatsPageView stats, AreaSkillsPageView skills, AreaTechPageView crafts, AreaSchemesPageView? schemes, int? floorPoints)
     {
-        (_game, _hero, _texts) = (game, game.Hero, game.Texts);
+        (_game, _floorPoints, _texts) = (game, floorPoints, game.Texts);
         (View, Schemes) = (view, schemes);
         Groups =
         [
@@ -65,16 +80,14 @@ public sealed class PadCharacterSheet
     public IEnumerable<PadSheetLine> Lines => Groups.SelectMany(group => group.Lines);
 
     /// <summary>The points spent since the sheet opened; 0 when no step can be taken back.</summary>
-    public int Spent => _hero?.QueryHeroEditorFloor() is { } floor && Lines.Any(line => line.Bought > 0) ? Math.Max(1, floor.UnspentPoints - View.UnspentPoints) : 0;
+    public int Spent => _floorPoints is { } floor && Lines.Any(line => line.Bought > 0) ? Math.Max(1, floor - View.UnspentPoints) : 0;
 
     /// <summary>The sheet that is open; null while none is.</summary>
     public static PadCharacterSheet? Of(IPadCharacterPort game)
     {
         ArgumentNullException.ThrowIfNull(game);
-        if (game.Person is { } person) return new(game, person.View, person.Stats, person.Skills, person.Tech, AreaSchemesPage.Build(game.Texts, person.AutoLevelScheme));
-        return game.Hero is { } hero && AreaCharacterSheet.Build(hero).View is { } view && AreaStatsPage.Build(hero) is { } stats
-            && AreaSkillsPage.Build(hero, game.SkillTexts, AreaHoverIndex.TextProfile) is { } skills && AreaTechPage.Build(hero) is { } crafts
-            ? new(game, view, stats, skills, crafts, AreaSchemesPage.BuildForHero(hero, game.Texts)) : null;
+        if (game.Person is { } person) return new(game, person.View, person.Stats, person.Skills, person.Tech, AreaSchemesPage.Build(game.Texts, person.AutoLevelScheme), null);
+        return game.Hero is { } hero ? new(game, hero.View, hero.Stats, hero.Skills, hero.Crafts, hero.Schemes, hero.FloorPoints) : null;
     }
 
     private PadSheetLine Attribute(AreaStatRow row, AreaCharacterSheetView view)
@@ -146,7 +159,7 @@ public sealed class PadCharacterSheet
     {
         facts = [.. facts.Where(fact => fact.Length > 0)];
         var (track, index) = TrackOf(page, row);
-        if (_hero?.QueryHeroPoint(track, index, spend: true) is not { } more || _hero.QueryHeroPoint(track, index, spend: false) is not { } less) return line with { Points = (page, row), Facts = facts };
+        if (_game.Point(track, index, spend: true) is not { } more || _game.Point(track, index, spend: false) is not { } less) return line with { Points = (page, row), Facts = facts };
         if (more.Changed) cost = more.Points;
         var missing = more.Changed ? null : Refusal(page, row, more, spend: true);
         var most = more.Status == PointChangeStatus.AtMaximum;
@@ -164,7 +177,7 @@ public sealed class PadCharacterSheet
     {
         if (change.Status == PointChangeStatus.AtMaximum && page is AreaSheetPage.Tech or AreaSheetPage.Spell) return "This is the most there is";
         var words = change.Status == PointChangeStatus.NotEnoughPoints ? "Not enough points" : spend ? "It cannot be raised now" : "It cannot be taken back now";
-        return AreaSheetRefusals.Message(_texts, page, spend, new(GameSessionDisposition.Rejected, GameSessionFailure.PointRefused, change, _hero!.Version), words,
+        return AreaSheetRefusals.Message(_texts, page, spend, new(GameSessionDisposition.Rejected, GameSessionFailure.PointRefused, change, default), words,
             page == AreaSheetPage.Stat && row >= 2 ? AreaStatsPage.StatOrder[row - 2] : null) ?? words;
     }
 
