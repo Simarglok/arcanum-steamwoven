@@ -862,6 +862,7 @@ Arcanum.TerrainViewer,UnmovedArmedBodies,,exempt,host
 Arcanum.TerrainViewer,UpdateRoundView,AreaReadingPanel,exempt,reference
 Arcanum.TerrainViewer,UpdateRoundView,AreaSchematicsPanel,pending,
 Arcanum.TerrainViewer,UseSlotItem,,exempt,host
+Arcanum.TerrainViewer,ViewerHoverRing#SyncHighlight,,exempt,host
 Arcanum.TerrainViewer,WantedSceneryArts,,exempt,host
 Arcanum.TerrainViewer,WeaponBarButtonReleased,,exempt,host
 Arcanum.TerrainViewer,WeaponBarSlotEntered,,exempt,host
