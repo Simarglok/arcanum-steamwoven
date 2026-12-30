@@ -10,7 +10,7 @@ public sealed class PadSlotsPageTests
 {
     private static readonly PadSlotWhy Tired = new("too tired", "Not enough strength for it.");
 
-    private sealed class Port : IPadSlotsPort
+    internal sealed class Port : IPadSlotsPort
     {
         public readonly List<string> Done = [];
         public PadHoldMode Holds;
@@ -143,7 +143,7 @@ public sealed class PadSlotsPageTests
         (port.Set[0], port.Set[1], port.Set[10]) = (PadSlot.Nothing, new("Harm", "5 fatigue", Tired), PadSlot.Nothing);
         pad.Press(ControllerButtons.X, ControllerButtons.Y);
         Tap(pad).Press(ControllerButtons.DpadLeft);
-        CollectionAssert.AreEqual(new[] { "tell " + PadSlots.HowToFill, "use 2", "tell " + PadSlots.NothingYet }, port.Done);
+        CollectionAssert.AreEqual(new[] { "tell " + PadSlots.HowToFill(GlyphFamily.Xbox), "use 2", "tell " + PadSlots.NothingYet }, port.Done);
         Assert.IsTrue(Shown(page.Near).StartsWith("Empty | slot 1 | Harm | too tired | Name 3", StringComparison.Ordinal), Shown(page.Near));
         Assert.IsTrue(page.Near.Where(element => element.Id is "slot 1" or "slot 2" or "slot 2 name").All(element => element.Grey) && !page.Near.Any(element => element.Id.StartsWith("slot 3", StringComparison.Ordinal) && element.Grey));
     }
@@ -194,7 +194,7 @@ public sealed class PadSlotsPageTests
         kept.OnUse = place => { if (place != 2) kept.Own = place; goes.Stack.Follow(PadPages.Choice); };
         kept.Set[1] = PadSlot.Nothing;
         Tap(goes).Press(ControllerButtons.X).Press(ControllerButtons.RB).Press(ControllerButtons.Y).Press(ControllerButtons.X);
-        Assert.AreEqual(("use 5,use 3,tell " + PadSlots.HowToFill, 1), (string.Join(",", kept.Done), still.Done.Count), "a slot that opens no choice leaves the one of the slot 5 to X");
+        Assert.AreEqual(("use 5,use 3,tell " + PadSlots.HowToFill(GlyphFamily.Xbox), 1), (string.Join(",", kept.Done), still.Done.Count), "a slot that opens no choice leaves the one of the slot 5 to X");
         var (half, _, meant, _, at) = Opened();
         half.OnUse = place => { half.Own = place; at.Stack.Follow(PadPages.Choice); };
         at.Triggers(1, 0).Wait(.5).Triggers(.4, 0).Wait(.05).Press(ControllerButtons.X).Press(ControllerButtons.X);

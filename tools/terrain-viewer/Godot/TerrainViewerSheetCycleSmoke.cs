@@ -113,6 +113,8 @@ public partial class ViewerToolsApp
                 Require(art!.PointerArtsForSelfTest().Hovered == number && art!.RegionForSelfTest is null, $"the pointer lights art {number} and writes no text");
             }
 
+            await PadSheetCycleAsync(order, Require);
+
             // 2. A waiting follower is outside the array: no arrows on its sheet, and the others do not come to it.
             Require(session.WaitParty(session.Version, order[1]).Disposition == GameSessionDisposition.Changed, "the second follower waits");
             BindAreaCompanions();

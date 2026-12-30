@@ -1,4 +1,5 @@
 using Arcanum.Input;
+using Arcanum.Simulation.Hotkeys;
 using Arcanum.World;
 
 namespace Arcanum.Presentation.Pad;
@@ -43,6 +44,8 @@ public interface IPadSpellsPort
     /// <summary>The same for a spell of the held thing.</summary>
     string? CastHeld(int slot);
     void End(int run);
+    /// <summary>What a slot of the bar holds for a spell of the held thing; null when it is gone.</summary>
+    HotkeyEntry? HeldEntry(int slot);
     double Measure(string text, double size, bool heavy);
 }
 
@@ -52,10 +55,11 @@ public interface IPadSpellsPort
 /// </summary>
 /// <param name="held">The element that has the focus of the page now.</param>
 /// <param name="focus">Puts the focus of the page on an element.</param>
-public sealed class PadSpellsPage(IPadSpellsPort spells, PadPageFrame frame, Func<string?> held, Action<string> focus) : IPadPage
+/// <param name="put">Lays a spell on one of the ten buttons; null where that is not asked.</param>
+public sealed class PadSpellsPage(IPadSpellsPort spells, PadPageFrame frame, Func<string?> held, Action<string> focus, PadPutPage? put = null) : IPadPage
 {
     /// <summary>The actions of A, each for one kind of row.</summary>
-    public const string Cast = "cast", End = "end", Enter = "enter";
+    public const string Cast = "cast", End = "end", Enter = "enter", ToButton = "to a button";
 
     private const double Left = 96, Right = 1824, Top = 134, CollegeWidth = 380, Gap = 32, MiddleWidth = 710, Head = 44, Side = 32, TitleSize = 34, FactSize = 24, FactPitch = 40;
     private const double MiddleLeft = Left + CollegeWidth + Gap, PanelLeft = MiddleLeft + MiddleWidth + Gap, Pitch = PadList.RowHeight + PadList.Gap;
@@ -76,7 +80,7 @@ public sealed class PadSpellsPage(IPadSpellsPort spells, PadPageFrame frame, Fun
     private string? _seen;
 
     public PadLayer Layer { get; } = PadPageFrame.Layer(PadTab.Spells, parts: false,
-        PadLayer.Row(Cast, "Cast", ControllerButtons.A), PadLayer.Row(End, "End it", ControllerButtons.A), PadLayer.Row(Enter, "To its spells", ControllerButtons.A), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B));
+        PadLayer.Row(Cast, "Cast", ControllerButtons.A), PadLayer.Row(End, "End it", ControllerButtons.A), PadLayer.Row(Enter, "To its spells", ControllerButtons.A), PadLayer.Row(ToButton, "To a button", ControllerButtons.Y), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B));
 
     /// <summary>The page opens for the first time on the first spell of the college the game remembers, or on the college itself when the hero knows none of it.</summary>
     public void OnTop()
@@ -194,6 +198,7 @@ public sealed class PadSpellsPage(IPadSpellsPort spells, PadPageFrame frame, Fun
             : Number(focus, Held) is { } slot && spells.Held?.Spells.Any(row => row.Slot == slot && row.Activates) == true),
         End => !spells.Locked && Number(focus, Kept) is { } run && spells.Kept.Any(entry => entry.Run == run && !entry.Ending),
         Enter => Number(focus, College) is not null,
+        ToButton => put is not null && !spells.Locked && EntryOf(focus) is not null,
         _ => true,
     };
 
@@ -203,12 +208,17 @@ public sealed class PadSpellsPage(IPadSpellsPort spells, PadPageFrame frame, Fun
         switch (action)
         {
             case Enter when spells.Book is { } book: focus(Spell + book.Spells[0].Spell); break;
+            case ToButton when EntryOf(focused) is { } entry: put!.Open(entry); break;
             case End when Number(focused, Kept) is { } run: spells.End(run); break;
             // The page goes first: what the game opens then, the choice of a target or the bag, stands alone.
             case Cast when Number(focused, Spell) is { } spell: frame.Leave(); Told(spells.Cast(spell)); break;
             case Cast when Number(focused, Held) is { } slot: frame.Leave(); Told(spells.CastHeld(slot)); break;
         }
     }
+
+    // As the pane of the original, which lists the known spells, and that of the held thing, which lets all of them be dragged.
+    private HotkeyEntry? EntryOf(string? focus) => Number(focus, Spell) is { } spell ? spells.Book?.Spells.Any(row => row.Spell == spell && row.State == AreaSpellState.Known) == true ? HotkeyEntry.ForSpell(spell) : null
+        : Number(focus, Held) is { } slot ? spells.HeldEntry(slot) : null;
 
     private void Told(string? refusal) { if (refusal is { Length: > 0 }) frame.Tell(refusal); }
 

@@ -64,19 +64,19 @@ public partial class TerrainViewerApp
             _sheetPanel.HeldListPressRepeats = () => _areaSession?.Rules.Interface.HeldListPressRepeats == true;
             _sheetPanel.CloseRequested += EndSheet;
             _sheetPanel.CycleRequested += SheetCycle;
-            _sheetPanel.SkillSpendRequested += row => PressSkill(row, spend: true);
-            _sheetPanel.SkillRefundRequested += row => PressSkill(row, spend: false);
+            _sheetPanel.SkillSpendRequested += row => PressSheet(AreaSheetPage.Skill, row, spend: true);
+            _sheetPanel.SkillRefundRequested += row => PressSheet(AreaSheetPage.Skill, row, spend: false);
             _sheetPanel.CollegeSelected += SelectCollege;
             _sheetPanel.SchemeChosen += PressScheme;
-            _sheetPanel.SpellLearnRequested += college => PressSpell(college, learn: true);
-            _sheetPanel.SpellUnlearnRequested += college => PressSpell(college, learn: false);
-            _sheetPanel.StatSpendRequested += row => PressStat(row, spend: true);
-            _sheetPanel.StatRefundRequested += row => PressStat(row, spend: false);
+            _sheetPanel.SpellLearnRequested += college => PressSheet(AreaSheetPage.Spell, college, spend: true);
+            _sheetPanel.SpellUnlearnRequested += college => PressSheet(AreaSheetPage.Spell, college, spend: false);
+            _sheetPanel.StatSpendRequested += row => PressSheet(AreaSheetPage.Stat, row, spend: true);
+            _sheetPanel.StatRefundRequested += row => PressSheet(AreaSheetPage.Stat, row, spend: false);
             _sheetPanel.HoverTextRequested += SheetHover;
             _sheetPanel.HoverEntryRequested += SheetHoverEntry;
             _sheetPanel.SpellEntry = SheetSpellEntry;
-            _sheetPanel.TechSpendRequested += discipline => PressTech(discipline, spend: true);
-            _sheetPanel.TechRefundRequested += discipline => PressTech(discipline, spend: false);
+            _sheetPanel.TechSpendRequested += discipline => PressSheet(AreaSheetPage.Tech, discipline, spend: true);
+            _sheetPanel.TechRefundRequested += discipline => PressSheet(AreaSheetPage.Tech, discipline, spend: false);
             _sheetPanel.MessageRequested += text => PostMessage(AreaMessageEntry.Text(AreaMessageKind.Message, text), "sheet");
             _sheetPanel.SoundRequested += id => PlayBarSound(id, "sheet button");
         }
@@ -193,54 +193,15 @@ public partial class TerrainViewerApp
         if (AreaCharacterSheet.Build(_areaSession!).View is { } view) _sheetPanel!.Render(view, BuildSkillsPage(), BuildSpellsPage(), AreaStatsPage.Build(_areaSession!), AreaTechPage.Build(_areaSession!), BuildSchemesPage());
     }
 
-    /// <summary>A + or − press on the spells page: one call of the session's point pool, its message, and the sheet rebuilt.</summary>
-    private void PressSpell(int college, bool learn)
+    /// <summary>A + or − press on a page of the hero's sheet: one call of the session's point pool, its message, and the sheet rebuilt at once.</summary>
+    private protected void PressSheet(AreaSheetPage page, int row, bool spend)
     {
         if (!SheetOpen || !SheetActive || _sheetNpc is not null) return;
-        AdoptSpellData();
-        var data = _spellData?.Data;
-        var press = learn ? AreaSpellsPage.Learn(_areaSession!, college, data) : AreaSpellsPage.Unlearn(_areaSession!, college, data);
-        _sheetPanel!.ShowSkillMessage(press.Message, SheetPressText(AreaSheetPage.Spell, learn, press.Result, press.Message));
+        if (page == AreaSheetPage.Spell) AdoptSpellData();
+        var press = ViewerSheetPress.Do(_areaSession!, page, row, spend, _spellData?.Data);
+        _sheetPanel!.ShowSkillMessage(press.Message, SheetPressText(page, spend, press.Result, press.Message, press.Stat));
         if (press.Changed) SheetHover(null); // a step taken clears the text (0x550720); it comes back with the pointer's next rest
-        GD.Print($"ARC-MAGIC-008 spell {(learn ? "learn" : "unlearn")} college={college} changed={press.Changed} failure={press.Result.Failure} " +
-            $"status={press.Result.Change?.Status}");
-        SyncAreaSheet();
-    }
-
-    /// <summary>A + or − press on the skills page: one call of the session's point pool, its message on the page, and the sheet
-    /// rebuilt at once.</summary>
-    private void PressSkill(int row, bool spend)
-    {
-        if (!SheetOpen || !SheetActive || _sheetNpc is not null) return;
-        var press = spend ? AreaSkillsPage.Spend(_areaSession!, row) : AreaSkillsPage.Refund(_areaSession!, row);
-        _sheetPanel!.ShowSkillMessage(press.Message, SheetPressText(AreaSheetPage.Skill, spend, press.Result, press.Message));
-        if (press.Changed) SheetHover(null); // a step taken clears the text (0x550720); it comes back with the pointer's next rest
-        GD.Print($"ARC-UI-009 skill {(spend ? "spend" : "refund")} row={row} changed={press.Changed} failure={press.Result.Failure} " +
-            $"status={press.Result.Change?.Status} points={press.Result.Change?.Points}");
-        SyncAreaSheet();
-    }
-
-    /// <summary>ARC-UI-034: a + or − press on the stats page: one call of the session's point pool, its message, and the sheet rebuilt.</summary>
-    private protected void PressStat(int row, bool spend)
-    {
-        if (!SheetOpen || !SheetActive || _sheetNpc is not null) return;
-        var press = spend ? AreaStatsPage.Spend(_areaSession!, row) : AreaStatsPage.Refund(_areaSession!, row);
-        _sheetPanel!.ShowSkillMessage(press.Message, SheetPressText(AreaSheetPage.Stat, spend, press.Result, press.Message, row >= 2 ? AreaStatsPage.StatOrder[row - 2] : null));
-        if (press.Changed) SheetHover(null); // a step taken clears the text (0x550720); it comes back with the pointer's next rest
-        GD.Print($"ARC-UI-034 stat {(spend ? "spend" : "refund")} row={row} changed={press.Changed} failure={press.Result.Failure} " +
-            $"status={press.Result.Change?.Status} points={press.Result.Change?.Points}");
-        SyncAreaSheet();
-    }
-
-    /// <summary>ARC-UI-076: a + or − press on the tech page: one call of the session's point pool (the technology lane), its message, and the sheet rebuilt.</summary>
-    private protected void PressTech(int discipline, bool spend)
-    {
-        if (!SheetOpen || !SheetActive || _sheetNpc is not null) return;
-        var press = spend ? AreaTechPage.Spend(_areaSession!, discipline) : AreaTechPage.Refund(_areaSession!, discipline);
-        _sheetPanel!.ShowSkillMessage(press.Message, SheetPressText(AreaSheetPage.Tech, spend, press.Result, press.Message));
-        if (press.Changed) SheetHover(null); // a step taken clears the text (0x550720); it comes back with the pointer's next rest
-        GD.Print($"ARC-UI-076 tech {(spend ? "spend" : "refund")} discipline={discipline} changed={press.Changed} failure={press.Result.Failure} " +
-            $"status={press.Result.Change?.Status} points={press.Result.Change?.Points}");
+        GD.Print(press.Log);
         SyncAreaSheet();
     }
 

@@ -211,7 +211,7 @@ public partial class ViewerToolsApp
                 PadSlotsRequire(HeroConcealed == prowls, $"{look}: and ends it");
                 var revision = session.Version.Revision;
                 await Slot(3);
-                PadSlotsRequire(Texts().Concat(_pad.Hud.Elements.Select(element => element.Text)).Any(text => PadSlots.HowToFill.StartsWith(text, StringComparison.Ordinal) && text.Length > 10) && session.Version.Revision == revision,
+                PadSlotsRequire(Texts().Concat(_pad.Hud.Elements.Select(element => element.Text)).Any(text => PadSlots.HowToFill(_pad._bar.Family).StartsWith(text, StringComparison.Ordinal) && text.Length > 10) && session.Version.Revision == revision,
                     $"{look}: slot 4 says how it is filled and changes nothing: {State()}");
 
                 // LT held: the six others, and the world goes on under them.
@@ -282,6 +282,16 @@ public partial class ViewerToolsApp
                 done.Add(look);
             }
 
+            // Things laid on the slots with the pad. After the looks above: the person they aim at walks on while the pages are read.
+            foreach (var (hd, by) in new[] { (true, RuleMode.Steamwoven), (false, RuleMode.Original), (true, RuleMode.Original), (false, RuleMode.Steamwoven) })
+            {
+                _gameSettings = _gameSettings with { HdInterface = hd }; SyncInterfaceHd(); session.SelectRules(by); await World();
+                var alike = Enumerable.Range(0, 2).Select(_ => TechSmokeGive(data, 15101)).ToArray();
+                await PadPutAsync($"{(hd ? "HD" : "Original look")}, rules {by}", alike[0], alike[1], PadSlotsRequire, Frames, Press, value => Pull(JoyAxis.TriggerLeft, value, 0));
+                foreach (var item in alike) session.DestroyItem(session.Version, item, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false));
+            }
+            done.Add("put on a button"); await World();
+
             // The mouse in hand: the bar of the original, no slot of the pad; its entries are the same records.
             await Tap();
             PadSlotsRequire(SixOpen(), "the six are open: " + State());
@@ -307,6 +317,9 @@ public partial class ViewerToolsApp
                     Put(3, HotkeyEntry.ForSpell(dear)); Tire();
                     await World(); await Picture(name + "-tired"); Put(3, HotkeyEntry.Empty);
                     Rest(); await World();
+                    var shown = TechSmokeGive(data, 15101);
+                    await PadPutPicturesAsync(shown, PadSlotsRequire, Frames, Press, value => Pull(JoyAxis.TriggerLeft, value, 0), what => Picture($"{name}-{what}"));
+                    session.DestroyItem(session.Version, shown, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false)); await World();
                 }
             }
             GD.Print("native-smoke pad-slots PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Done = done }));

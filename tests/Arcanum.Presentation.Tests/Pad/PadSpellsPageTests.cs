@@ -3,6 +3,7 @@ using Arcanum.Data.Magic;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Magic;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -43,6 +44,7 @@ public sealed class PadSpellsPageTests
         public bool Locked { get; set; }
         public string? Cast(int spell) { Asked.Add($"cast {spell}, page {(Game.Pane ? "open" : "closed")}"); return Refuses; }
         public string? CastHeld(int slot) { Asked.Add($"cast held {slot}, page {(Game.Pane ? "open" : "closed")}"); return Refuses; }
+        public HotkeyEntry? HeldEntry(int slot) => Held?.Spells.FirstOrDefault(spell => spell.Slot == slot) is { } spell ? HotkeyEntry.ForItemSpell("staff", spell.Spell) : null;
         public void End(int run) { Asked.Add($"end {run}"); Up.RemoveAll(kept => kept.Run == run); }
         public double Measure(string text, double size, bool heavy) => Game.Measure(text, size, heavy);
         public void Keep(int run, int spell, bool ending = false) => Up.Add(new(run, spell, $"Kept {spell}", ending, Picture(spell)));
@@ -51,6 +53,8 @@ public sealed class PadSpellsPageTests
     private sealed class Play
     {
         public Mage Mage { get; } = new();
+        public PadPutPageTests.Bar Bar { get; } = new();
+        public PadPutPage Put { get; }
         public PadStack Stack { get; }
         public PadSpellsPage Page { get; }
         public PadDriver Pad { get; }
@@ -62,7 +66,7 @@ public sealed class PadSpellsPageTests
             hero?.Invoke(Mage);
             _frame = new(Mage.Game);
             PadStack stack = null!;
-            Page = new(Mage, _frame, () => stack.Held(PadPages.Spells), id => stack.SetFocus(id));
+            Page = new(Mage, _frame, () => stack.Held(PadPages.Spells), id => stack.SetFocus(id), Put = new(Bar, () => stack, () => Arcanum.Input.PadHoldMode.Hold));
             Stack = stack = new(PadOriginalPage.Pages(() => { }, _frame, Page)) { OpenPages = _frame.Open, Notice = () => _frame.Notice };
             Pad = new PadDriver(stack).Wait(.05); // the pad at rest first, as in the client
             Mage.Game.Pane = false;
@@ -114,6 +118,32 @@ public sealed class PadSpellsPageTests
         var far = new Play(mage => mage.College = 13);
         Assert.AreEqual("spell 65", far.Stack.Focus);
         Assert.IsFalse(far.The("college 13").Hidden, "also while the focus is on its spells");
+    }
+
+    [TestMethod]
+    public void Y_puts_a_known_spell_or_one_of_the_held_thing_on_a_button()
+    {
+        var play = new Play(mage => mage.Held = new("Staff", "7 charges", [new(0, 3, "Harm", true, "icon 3"), new(2, 9, "Ward", false, "icon 9")]));
+        StringAssert.Contains(play.Pad.Prompts, "Y To a button");
+        play.Press(Y, RB);
+        Assert.AreEqual((HotkeyEntry.ForSpell(15), PadPages.Spells), (play.Bar.Entries[2], play.Pad.Top), "RB is a slot there and no other page");
+        foreach (var (focus, entry) in new[] { ("held 0", HotkeyEntry.ForItemSpell("staff", 3)), ("held 2", HotkeyEntry.ForItemSpell("staff", 9)) })
+        {
+            play.Stack.SetFocus(focus); play.Pad.Wait(.05);
+            play.Press(Y, X);
+            Assert.AreEqual(entry, play.Bar.Entries[0], "the pane of a thing lets every spell of it be dragged");
+        }
+        foreach (var focus in new[] { "spell 17", "college 3" })
+        {
+            play.Stack.SetFocus(focus); play.Pad.Wait(.05);
+            play.Press(Y);
+            Assert.AreEqual(PadPages.Spells, play.Pad.Top, focus);
+        }
+        play.Stack.SetFocus("spell 15"); play.Pad.Wait(.05);
+        play.Mage.Locked = true;
+        play.Press(Y);
+        Assert.AreEqual(PadPages.Spells, play.Pad.Top, "the turn of another");
+        Assert.IsEmpty(play.Mage.Asked);
     }
 
     [TestMethod]
@@ -233,7 +263,7 @@ public sealed class PadSpellsPageTests
         CollectionAssert.AreEqual(new[] { "Harm/", "Glow/acts by itself grey" }, play.List("held"));
         Assert.IsGreaterThan(play.The("kept 4").Box.Bottom, play.The("held 0").Box.Y);
         for (var i = 0; i < 7; i++) play.Press(DpadDown);
-        Assert.AreEqual(("held 2", "B Back"), (play.Stack.Focus, play.Pad.Prompts));
+        Assert.AreEqual(("held 2", "Y To a button, B Back"), (play.Stack.Focus, play.Pad.Prompts));
         play.Press(DpadUp, A);
         CollectionAssert.AreEqual(new[] { "cast held 0, page closed" }, play.Mage.Asked);
     }

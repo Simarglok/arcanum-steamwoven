@@ -153,7 +153,7 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
         ArgumentNullException.ThrowIfNull(entry);
         var lines = new List<(string Text, string Detail)>();
         void Add(string text, string detail = "") { if (text.Length > 0 || detail.Length > 0) lines.Add((text, detail)); }
-        if (entry.CombatPanel is { } panel) Add(panel.Label, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{panel.Percent}%"));
+        if (entry.CombatPanel is { } panel) Add("Chance", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{panel.Percent}%"));
         Add(entry.SecondLine, entry.SecondValue);
         if (life is { } shown)
         {

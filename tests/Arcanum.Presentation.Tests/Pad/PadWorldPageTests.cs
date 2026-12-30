@@ -317,7 +317,7 @@ public sealed class PadWorldPageTests
     public void The_lines_are_those_of_the_hover_window()
     {
         var critter = new AreaMessageEntry(AreaMessageKind.Object, "Virgil") { SecondLine = "Reaction: 60", SecondValue = "Level: 1", CombatPanel = new(45, 0, "To Hit:") };
-        CollectionAssert.AreEqual(new[] { ("To Hit:", "45%"), ("Reaction: 60", "Level: 1"), ("Health", "20/40"), ("Fatigue", "30/30") }, PadWorldPage.Lines(critter, (new(20, 40, 30, 30, 0), true)).ToArray());
+        CollectionAssert.AreEqual(new[] { ("Chance", "45%"), ("Reaction: 60", "Level: 1"), ("Health", "20/40"), ("Fatigue", "30/30") }, PadWorldPage.Lines(critter, (new(20, 40, 30, 30, 0), true)).ToArray());
         CollectionAssert.AreEqual(new[] { ("Reaction: 60", "Level: 1"), ("Health", "50%"), ("Fatigue", "100%") },
             PadWorldPage.Lines(critter with { CombatPanel = null }, (new(20, 40, 30, 30, 0), false)).ToArray(), "a stranger's in percent, as the game shows them");
         CollectionAssert.AreEqual(new[] { ("Locked", "10/10") }, PadWorldPage.Lines(new(AreaMessageKind.Object, "Chest", "Locked") { Value = "10/10" }, null).ToArray());
