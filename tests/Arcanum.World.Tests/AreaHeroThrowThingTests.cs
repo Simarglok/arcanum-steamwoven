@@ -19,9 +19,10 @@ public sealed class AreaHeroThrowThingTests
         internal AreaObjectRecord[] Rows = [];
         internal AreaLineOfFire Line = null!;
         internal AreaObjectTargets Objects = null!;
+        internal AreaSpellCastMap? Casts;
         protected override object? Invoke(MethodInfo? method, object?[]? args) => method!.Name switch
         {
-            "get_Session" => Session, "get_Combat" => Combat, "get_Rows" => Rows, "get_Map" => 1, "HeroLineOfFire" => Line, "get_ObjectTargets" => Objects,
+            "get_Session" => Session, "get_Combat" => Combat, "get_Rows" => Rows, "get_Map" => 1, "HeroLineOfFire" => Line, "get_ObjectTargets" => Objects, "get_CastMap" => Casts,
             _ => method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null,
         };
     }
