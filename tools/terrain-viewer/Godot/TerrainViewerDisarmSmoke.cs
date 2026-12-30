@@ -79,6 +79,7 @@ public partial class ViewerToolsApp
             var (revision, draws) = (session.Version.Revision, session.QueryRandom().Draws);
             Require(_gameBarContent is { Texts.GameSkillLineCount: 8 }, "the game's file gives every line of a skill's outcome");
             var told = WatchSkillLine();
+            await SaveSkillLineViewAsync("before", Require);
             WorldRouteClick(point);
             RequireSkillLine(told, SkillResultLines.TrapFailure, "unknown trap", Require);
             Require(!DisarmArmed && !TargetModeOpen(InterfaceMode.SkillTarget), "the press left the cursor mode");
@@ -104,7 +105,6 @@ public partial class ViewerToolsApp
             ActivateHotkey(hotkey, "smoke");
             Require(DisarmArmed, "armed for the press");
             told = WatchSkillLine();
-            await SaveSkillLineViewAsync("before", Require);
             WorldRouteClick(point);
             RequireSkillLine(told, SkillResultLines.TrapSuccess, "disarm", Require);
             await SaveSkillLineViewAsync("disarm", Require);

@@ -283,9 +283,9 @@ public partial class ViewerToolsApp
             require(at(PadTargetOrder.DisarmMyself)!.Detail == "sure, takes the fate point", "the armed fate is told: " + all());
             var told = WatchSkillLine();
             await order(PadTargetOrder.DisarmMyself);
-            // The line floats over him, so the HUD does not repeat it.
-            RequireSkillLine(told, Arcanum.Simulation.Skills.SkillResultLines.TrapSuccess, "disarm with the pad", require);
-            require(_pad.Hud.Values.All(element => element.Text != SkillText(Arcanum.Simulation.Skills.SkillResultLines.TrapSuccess)), "the HUD of the pad does not repeat the line over the hero");
+            // The HUD tells it, so nothing floats over him, where the plate of the target would cover it.
+            RequireSkillLine(told, Arcanum.Simulation.Skills.SkillResultLines.TrapSuccess, "disarm with the pad", require, floats: false);
+            require(_pad.Hud.Values.Count(element => element.Text == SkillText(Arcanum.Simulation.Skills.SkillResultLines.TrapSuccess)) == 1, "the HUD of the pad tells it once");
             await SaveSkillLineViewAsync("pad", require);
             require(_followerSkills.LastHandOver is null && _lastDisarm is { Rejected: false, Roll.Check: { Success: true, Critical: true } } && host.TrapState(chest) is { Removed: true }, $"the hero disarmed it himself: {_lastDisarm?.Describe()}, {_areaUseStatus}");
             endRuns(); await kit.Frames(4);

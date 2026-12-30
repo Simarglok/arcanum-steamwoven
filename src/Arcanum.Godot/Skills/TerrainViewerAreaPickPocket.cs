@@ -271,15 +271,14 @@ public partial class TerrainViewerApp
         if (!padTells) FloatText(HeroFloater, SkillLine(line), line == PickPocketRules.SuccessLine ? FloaterColor.White : FloaterColor.Red);
     }
 
-    /// <summary>The line of a repair, a lock or a trap (<see cref="AreaSkillLines"/>) in the message window and over the one who acted, after all the work did; null tells nothing. With the pad in hand the HUD does not repeat what
-    /// floats in the open world. <paramref name="padTells"/>: a notice of the pad tells it, in full and alone.</summary>
+    /// <summary>The line of a repair, a lock or a trap (<see cref="AreaSkillLines"/>) in the message window and over the one who acted, after all the work did; null tells nothing. With the pad in hand its HUD alone tells it, as the plate
+    /// of the target would cover a line over the head. <paramref name="padTells"/>: a notice of the pad tells it, in full and alone.</summary>
     private void TellSkill(int? told, string actor = HeroFloater, bool padTells = false)
     {
         if (told is not { } line) return;
         FlushLevelUps(TimeSpan.Zero);
-        var floats = !padTells && _gameSettings.Floats > 0 && FloaterPlace(actor) is not null;
-        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, SkillLine(line)), "skill", toldByPad: padTells || floats && _pad.Plays && _pad.Hud.Stands);
-        if (!padTells) FloatText(actor, SkillLine(line), SkillResultLines.Good(line) ? FloaterColor.White : FloaterColor.Red);
+        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, SkillLine(line)), "skill", toldByPad: padTells);
+        if (!padTells && !_pad.Plays) FloatText(actor, SkillLine(line), SkillResultLines.Good(line) ? FloaterColor.White : FloaterColor.Red);
     }
 
     void IHeroItemsPort.TellRepair(SessionRepairResult result) => TellSkill(AreaSkillLines.Repair(result), padTells: _pad.TellsRepair);
