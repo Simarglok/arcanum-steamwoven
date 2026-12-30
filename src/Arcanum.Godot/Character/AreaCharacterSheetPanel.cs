@@ -474,7 +474,7 @@ public partial class AreaCharacterSheetPanel : CanvasLayer
         _panel.Position = new(AreaGameBarPanel.FreeLeft + (size.X - width) / 2, top + Math.Max(24, (size.Y - height) / 2));
     }
 
-    private readonly PointerRest _pointerRest = new();
+    internal readonly PointerRest _pointerRest = new();
 
     /// <summary>The polled mouse goes to the sheet and its page wherever the pointer is (ledger R6473-1).</summary>
     public override void _Input(InputEvent input)
