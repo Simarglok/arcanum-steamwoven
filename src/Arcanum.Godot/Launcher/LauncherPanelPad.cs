@@ -24,11 +24,15 @@ public partial class LauncherPanel
 
     private bool OnSystemWindow(Control? focus) => focus is not null && (focus == _choose || focus == _install || focus == _steamChooseSource || focus == _steamChooseTarget);
 
+    private bool SystemWindowOpen => DialogOpen && DisplayServer.HasFeature(DisplayServer.Feature.NativeDialogFile);
+
     private LauncherStep PadBack(Control? focus) => LauncherPadWords.Back(_busy, _steamGuide.Visible, _pages.Shown, focus == (_busy ? _cancelInstall : _quit));
 
     private void SyncPad()
     {
         _openList = GetViewport().GuiGetFocusOwner() is OptionButton button && button.GetPopup().Visible ? button : null;
+        // The window of the system lies over this screen: no press of the pad may act behind it.
+        PadAccepts(!SystemWindowOpen);
         var family = Pad();
         _padLine.Visible = family is not null;
         if (family is not { } signs) return;
@@ -47,7 +51,7 @@ public partial class LauncherPanel
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (!IsOpen || input is not InputEventJoypadButton { Pressed: true } press) return;
+        if (!IsOpen || SystemWindowOpen || input is not InputEventJoypadButton { Pressed: true } press) return;
         if (press.ButtonIndex is JoyButton.LeftShoulder or JoyButton.RightShoulder && _openList is null) _pages.Step(press.ButtonIndex == JoyButton.LeftShoulder ? -1 : 1);
         else if (press.ButtonIndex == JoyButton.B) StepBack();
         else return;

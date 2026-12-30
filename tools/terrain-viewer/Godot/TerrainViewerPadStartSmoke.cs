@@ -58,6 +58,23 @@ public partial class ViewerToolsApp
         var stamp = 41_000_000L;
         void World(float x) { TickAreaClock(stamp += 50); WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(new Vec2(x, 0)) }, .05); }
         async Task Stick(float x) { World(x); await Frames(1); }
+        // To an element of the page with the cross alone, as a player goes there.
+        async Task Walk(string id)
+        {
+            PadBox Box(string? of) => layers.Top.Elements().Single(element => element.Id == of).Box;
+            var (last, across) = ((string?)null, false);
+            // frames: counts presses of the cross
+            for (var i = 0; i < 60 && layers.Focus != id; i++)
+            {
+                var (at, to) = (Box(layers.Focus), Box(id));
+                var (x, y) = (to.CentreX - at.CentreX, to.CentreY - at.CentreY);
+                // The longer way first; the other one when that press moved nothing.
+                across = layers.Focus == last ? !across : Math.Abs(x) > Math.Abs(y);
+                last = layers.Focus;
+                await Press(across ? x > 0 ? JoyButton.DpadRight : JoyButton.DpadLeft : y > 0 ? JoyButton.DpadDown : JoyButton.DpadUp);
+            }
+            Require(layers.Focus == id, $"the cross reaches {id}, not {layers.Focus}: {State()}");
+        }
         ResetControllersForSelfTest();
         try
         {
@@ -83,6 +100,23 @@ public partial class ViewerToolsApp
 
             // One press, one movie; the menu under them hears none of it.
             (_moviesForSelfTest, _movieSourceForSelfTest, _movieTableForSelfTest, _moviePathForSelfTest) = (true, new PadStillMovie(), AreaMovieTable.From(_ => "00000.bik", "synthetic table"), (_, _) => "still");
+            // The start-up movies play before the world's frames run: the first press of the pad skips one of them, and a held or later button no other.
+            await Mouse();
+            var (startupDone, skipSource, loads) = (_startupMoviesDone, _startupMoviesSkip, 0);
+            (_startupMoviesDone, _startupMoviesSkip) = (false, null);
+            Require(PlayStartupMovies(() => { loads++; return Task.CompletedTask; }), "the start-up movies start: " + MovieRefusal());
+            await Until(() => _moviePlayback is { FramesShown: > 0 }, "a start-up movie plays");
+            Require(!_pad.Plays && loads == 0, "the loading has not begun: " + State());
+            var skipped = _moviesSkipped;
+            await Button(JoyButton.A, true); await Frames(5);
+            Require(_moviesSkipped == skipped + 1 && _pad.Plays, $"the first press skips one movie ({_moviesSkipped - skipped}): {State()}");
+            await Button(JoyButton.A, false); await Frames(5);
+            Require(_moviesSkipped == skipped + 1 && MovieCovering, "its release skips none");
+            for (long until = 0; MovieCovering && SmokeWaiting(ref until);) if (((IViewerPadMenuHost)this).MovieRuns) await Press(JoyButton.A); else await Frames(1);
+            Require(!MovieCovering && loads == 1, $"every movie is skipped and the loading ran once ({loads})");
+            (_startupMoviesDone, _startupMoviesSkip) = (startupDone, skipSource);
+            Shows(AreaMenuWindow.Main, "A Choose");
+
             Require(PlayMovies([1, 7], 0, () => { RenderMainMenu(); }, "pad smoke"), "the movies start: " + MovieRefusal());
             _mainMenuPanel!.CloseView();
             var played = _moviesSkipped;
@@ -130,23 +164,23 @@ public partial class ViewerToolsApp
             foreach (var letter in new[] { "D", "a" })
             {
                 var key = layers.Top.Elements().First(element => element.TakesFocus && string.Equals(element.Text, letter, StringComparison.OrdinalIgnoreCase));
-                layers.SetFocus(key.Id); await Frames(2); await Press(JoyButton.A);
+                await Walk(key.Id); await Press(JoyButton.A);
             }
-            layers.SetFocus(PadTypingPage.Done); await Frames(2); await Press(JoyButton.A);
+            await Walk(PadTypingPage.Done); await Press(JoyButton.A);
             Require(!creation.TypingName && string.Equals(creation.NameText(), "Da", StringComparison.OrdinalIgnoreCase), "the name is typed: " + creation.NameText());
             await Press(JoyButton.DpadDown); Shows(AreaMenuWindow.NewCharacter, "A Choose, B Back");
             await Press(JoyButton.A);
             Require(_mainMenu.Window == AreaMenuWindow.CharacterEditor && layers.Top is PadCharacterPage, "the editor is the page of the character: " + State());
-            layers.SetFocus("stat 2"); await Frames(2); await Press(JoyButton.A);
+            await Walk("stat 2"); await Press(JoyButton.A);
             Require(creation.Presses.Count == 1, "a point is spent: " + State());
             await Picture("editor");
-            layers.SetFocus(PadCharacterPage.Accept); await Frames(2); await Press(JoyButton.A);
+            await Walk(PadCharacterPage.Accept); await Press(JoyButton.A);
             Require(_mainMenu.Window == AreaMenuWindow.Shop, "the opening shop: " + State());
             await Until(() => layers.Top is PadTradePage { Layer.Id: PadPages.Shop }, "the shop is the trade screen");
             await Picture("shop");
             await Press(JoyButton.Y);
             Require(layers.Top is PadQuestionPage, "the start asks: " + State());
-            layers.SetFocus(PadQuestionPage.First); await Frames(2); await Press(JoyButton.A);
+            await Walk(PadQuestionPage.First); await Press(JoyButton.A);
             await Until(() => !MainMenuOpen && _mainMenu is null && _areaSession?.QueryHero() is not null, "the game begins");
             await Frames(3);
 
@@ -169,7 +203,7 @@ public partial class ViewerToolsApp
         {
             if (MovieCovering) AbortMovies();
             if (HeroDeathCovering) StopHeroDeath();
-            _heroDeathForSelfTest = false;
+            _heroDeathForSelfTest = false; _mainMenuExitForSelfTest = null;
             if (_mainMenu is not null) EndMainMenu("pad-start smoke end");
             (_moviesForSelfTest, _movieSourceForSelfTest, _movieTableForSelfTest, _moviePathForSelfTest) = (forTest, sourceFor, tableFor, pathFor);
             (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize) = (mode, aspect, content);
@@ -203,6 +237,21 @@ public partial class ViewerToolsApp
                 Shows(AreaMenuWindow.Main, "A Choose");
                 await Press(JoyButton.B);
                 Shows(AreaMenuWindow.Main, "A Choose");
+                // B as the very press that takes the pad in hand, polled as the machine's pads are, at a menu that Escape would leave for the desktop.
+                await Mouse();
+                var ends = 0;
+                _mainMenuExitForSelfTest = () => ends++;
+                World(0);
+                TickAreaClock(stamp += 50);
+                WorldFrameForSelfTest(new(-1, default), new[] { new RawInputFrame(pad, default, Cancel: true) }, .05);
+                Require(_mainMenu!.Reopened && ends == 0, $"B with the mouse in hand does not end the program ({ends})");
+                World(0);
+                _mainMenuExitForSelfTest = null;
+                // And a ready hero begins the game.
+                await Press(JoyButton.LeftStick, JoyButton.A, JoyButton.A, JoyButton.A);
+                Shows(AreaMenuWindow.PickCharacter, "A Start, B Back");
+                await Press(JoyButton.A);
+                await Until(() => _mainMenu is null && !MainMenuOpen && _areaSession?.QueryHeroLife()?.Status.IsDead == false, "the game begins with a ready hero");
                 return;
             }
             await Until(() => _heroDeath.Stage == AreaDeathStage.Asking, "the question");

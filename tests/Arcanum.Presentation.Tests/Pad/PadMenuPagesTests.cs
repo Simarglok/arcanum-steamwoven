@@ -510,7 +510,8 @@ public sealed class PadMenuPagesTests
     [TestMethod]
     public void The_launcher_names_its_buttons_and_B_never_quits_by_itself()
     {
-        Assert.AreEqual(LauncherStep.CloseSteam, LauncherPadWords.Back(false, true, 1, false));
+        Assert.AreEqual(LauncherStep.CloseSteam, LauncherPadWords.Back(false, true, 0, false));
+        Assert.AreEqual(LauncherStep.FirstPage, LauncherPadWords.Back(false, true, 1, false), "the steps lie on the first page, unseen from another");
         Assert.AreEqual(LauncherStep.FirstPage, LauncherPadWords.Back(false, false, 2, true));
         Assert.AreEqual(LauncherStep.ToQuit, LauncherPadWords.Back(false, false, 0, false));
         Assert.AreEqual(LauncherStep.None, LauncherPadWords.Back(false, false, 0, true), "a second B on Quit does nothing");

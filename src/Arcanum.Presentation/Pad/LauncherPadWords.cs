@@ -13,7 +13,7 @@ public static class LauncherPadWords
     /// <param name="onLast">The focus is already on the button B would lead to.</param>
     public static LauncherStep Back(bool busy, bool steamOpen, int page, bool onLast) =>
         busy ? onLast ? LauncherStep.None : LauncherStep.ToCancel
-        : steamOpen ? LauncherStep.CloseSteam : page > 0 ? LauncherStep.FirstPage : onLast ? LauncherStep.None : LauncherStep.ToQuit;
+        : page > 0 ? LauncherStep.FirstPage : steamOpen ? LauncherStep.CloseSteam : onLast ? LauncherStep.None : LauncherStep.ToQuit;
 
     /// <summary>The line of prompts.</summary>
     /// <param name="listOpen">A drop-down list is open.</param>
