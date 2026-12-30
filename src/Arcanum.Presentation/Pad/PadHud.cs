@@ -114,7 +114,8 @@ public sealed class PadHudMessages
         for (var i = 0; !stands && i < _shown.Count; i++) if (_shown[i].Seen) _shown[i] = _shown[i] with { Until = _shown[i].Until + seconds - _last };
         _last = seconds;
         changed |= _shown.RemoveAll(message => message.Until <= seconds) > 0;
-        void Take(AreaMessageEntry entry) { if (waits || _waiting.Count > 0) Wait(entry); else Add(TextOf(entry), seconds); }
+        // Nor does what comes under a window take the place of what is kept for the HUD.
+        void Take(AreaMessageEntry entry) { if (waits || _waiting.Count > 0 || !stands && _shown.Any(message => message.Seen)) Wait(entry); else Add(TextOf(entry), seconds); }
         if (log.Count == 0) (_newest, _posts) = (null, log.Posts);
         else if (log.Posts != _posts)
         {

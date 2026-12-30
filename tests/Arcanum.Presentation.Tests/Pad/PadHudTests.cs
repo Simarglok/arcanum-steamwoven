@@ -257,6 +257,14 @@ public sealed class PadHudTests
         CollectionAssert.AreEqual(new[] { "Before.", "You gain 90 experience." }, messages.Shown.ToArray());
         messages.Step(log, 300.1 + PadHudMessages.SecondsFor("You gain 90 experience."));
         Assert.IsEmpty(messages.Shown);
+        string[] three = ["One.", "Two.", "Three."];
+        foreach (var text in three) log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, text), 350_000);
+        messages.Step(log, 350, stands: false, waits: true); messages.Step(log, 350.1);
+        log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, "You are burdened."), 351_000); messages.Step(log, 351, stands: false); messages.Step(log, 352);
+        CollectionAssert.AreEqual(three, messages.Shown.ToArray(), "what comes in the trade takes no place from what the talk told");
+        messages.Step(log, 360);
+        CollectionAssert.AreEqual(new[] { "You are burdened." }, messages.Shown.ToArray());
+        messages.Step(log, 399);
         // With the mouse in hand the original's window tells it, and its time runs.
         log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, "Another."), 400_000); messages.Step(log, 400);
         messages.Step(log, 401, stands: false); messages.Forget(); messages.Step(log, 430, stands: false); messages.Step(log, 431);
