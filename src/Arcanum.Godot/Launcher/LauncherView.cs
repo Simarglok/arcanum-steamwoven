@@ -349,7 +349,7 @@ public partial class LauncherView : Control
         // The first line shows what stands above it too.
         if (scroll == _list && row == _rows[_left].Find(line => line._button.FocusMode != FocusModeEnum.None)) { scroll.ScrollVertical = 0; if (inside.End.Y + room <= scroll.Size.Y) return; }
         if (inside.Position.Y - room < scroll.ScrollVertical) scroll.ScrollVertical = (int)Math.Floor(inside.Position.Y - room);
-        else if (inside.End.Y + room > scroll.ScrollVertical + scroll.Size.Y) scroll.ScrollVertical = (int)Math.Ceiling(inside.End.Y + room - scroll.Size.Y);
+        else if (inside.End.Y + room > scroll.ScrollVertical + scroll.Size.Y) scroll.ScrollVertical = (int)Math.Min(Math.Ceiling(inside.End.Y + room - scroll.Size.Y), Math.Floor(inside.Position.Y)); // the room below never cuts the top of a line as high as the list
     }
 
     /// <summary>Details longer than their place are read with the right stick; the focus stays where it is.</summary>

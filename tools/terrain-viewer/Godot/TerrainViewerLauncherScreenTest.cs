@@ -153,6 +153,7 @@ public partial class ViewerToolsApp
             await LauncherPressesAreCounted(stage, () => Show(Ready(), monitors: 2), require);
             await LauncherValuesAndPresses(stage, screen => Show(screen ?? Ready(), monitors: 2, archive: ExampleArchive()), require);
             await LauncherWorkHasTheScreen(stage, () => Show(Ready(), archive: ExampleArchive(30)), require);
+            await LauncherTallLineIsWhole(stage, () => Show(Ready()), require);
             await LauncherScreenShots(stage, Show, Ready, require);
 
             // Every page whole and reached, in the states that change what stands on them.
@@ -510,6 +511,18 @@ public partial class ViewerToolsApp
             return bottom ? top + text.FontGetGlyphSize(font, size, glyph).Y : top;
         }
         return (Edge('p', true) - Edge('l', false)) / 100;
+    }
+
+    /// <summary>A line that just fits its list stands whole in it: the room kept below a line does not push its top out. (ARC-UI-6756)</summary>
+    private static async Task LauncherTallLineIsWhole(LauncherStage stage, Action show, Action<bool, string> require)
+    {
+        show();
+        stage.Panel.Open(LauncherPage.Game); await stage.Frames(5);
+        var (list, row) = (stage.Panel._view._list, stage.Panel._view.Rows.First(row => row.Key.Spot == LauncherSpot.Line));
+        row.CustomMinimumSize = new(0, MathF.Floor(list.Size.Y) - 1);
+        await stage.Frames(5);
+        require(row.Focused && row.Size.Y <= list.Size.Y && list.GetGlobalRect().Grow(1).Encloses(row.GetGlobalRect()), $"a line as high as its list is whole in view: {row.GetGlobalRect()} in {list.GetGlobalRect()}");
+        show(); await stage.Frames(5);
     }
 
     /// <summary>With the cross alone: down the list, into the values and presses of each line and back, up to the pages and along them.</summary>

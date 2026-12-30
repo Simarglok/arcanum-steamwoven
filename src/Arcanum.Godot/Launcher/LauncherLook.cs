@@ -25,7 +25,7 @@ internal sealed record LauncherLook(float Scale, float Text, bool Television = f
     /// <summary>The free edge at the sides, where the tabs begin, how high the strip of the prompts is and how much lies under it.</summary>
     public float Edge => Television ? 96 : 32;
     public float Top => Television ? 54 : 24;
-    public float Strip => !Television ? 80 : Text > 1.25f ? 78 : 60; // beside the largest prompts the build's name takes two lines
+    public float Strip => !Television ? 74 : Text > 1.25f ? 78 : 60; // beside the largest prompts the build's name takes two lines
     public float Under => Television ? 54 : 0;
     public float Foot => Strip + Under;
 
