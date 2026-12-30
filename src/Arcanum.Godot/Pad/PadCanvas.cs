@@ -86,7 +86,7 @@ internal sealed partial class PadCanvas : CanvasLayer
         Shade(Below is null ? reach : []);
         // A page that covers the world goes to black itself: through a clear one the original's window under it would be seen.
         _view.Modulate = _ground.Modulate = marks.Any(mark => mark.Kind == PadMarkKind.Cover && mark.Colour.A == 255) ? new(opacity, opacity, opacity) : new(1, 1, 1, opacity);
-        Layer = layers.Question is null ? LayersNumber : OverAll;
+        Layer = layers.Question is null && !layers.Top.Layer.Topmost ? LayersNumber : OverAll;
         Visible = true;
         CoverHint(marks.Any(mark => mark.Kind == PadMarkKind.Cover));
     }

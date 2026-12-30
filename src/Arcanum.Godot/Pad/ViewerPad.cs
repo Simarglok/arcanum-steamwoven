@@ -14,6 +14,8 @@ namespace Arcanum.TerrainViewer;
 internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNotePort, IViewerPadSlotsPort, IViewerPadTurnPort
 {
     ControlSchemeSettings Controls { get; }
+    /// <summary>The main menu, with the windows and movies that belong to it: the player has no game yet.</summary>
+    bool BeforeGame { get; }
     bool AutomatedVisualRun { get; }
     bool WindowFocused { get; }
     void ConnectionChanged(long id, bool connected);
@@ -150,8 +152,14 @@ internal sealed class ViewerPad
 
     internal bool PadPauseHeld => Controllers.HoldsPause(_client.PauseSurfaces | (Plays && Layers.StopsWorld ? PadPauseSurface.Radial : PadPauseSurface.None), _client.InTurnBasedRound);
 
-    /// <summary>The pad plays by the layers: "A Direct" is chosen and a pad is in hand.</summary>
-    public bool Plays => Controllers.PadInterfacePlays;
+    // The option that chooses the interface cannot be reached without a pad that works in the main menu.
+    private bool LayersRule => Controllers.Settings.Pad == PadScheme.Direct || _client.BeforeGame;
+
+    /// <summary>The pad plays by the layers: a pad is in hand, and "A Direct" is chosen or the game has not begun.</summary>
+    public bool Plays => Controllers.Device == ActiveDevice.Pad && LayersRule;
+
+    /// <summary>The layers had the pad in the last frame too: the press that takes it in hand is not theirs.</summary>
+    internal bool Played => _played;
 
     private readonly PadWindow _window = new();
 
@@ -160,7 +168,7 @@ internal sealed class ViewerPad
 
     /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes, in the world all but the layer's own buttons, never its Menu
     /// button, which the layers have on every screen. Null when nothing is left.</summary>
-    public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || Controllers.Settings.Pad != PadScheme.Direct ? intent
+    public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || !LayersRule ? intent
         : !Plays && Types ? null // the letters come back, whatever is pressed
         : !Plays ? intent with { Settings = false, Confirm = intent.Confirm && !OnlyWakes } // the press that takes the pad in hand
         : Layers.Top == _worldPage ? intent with { Settings = false, Confirm = false, Cancel = false }
@@ -173,7 +181,7 @@ internal sealed class ViewerPad
 
     // The mouse or a key is in hand and the box on screen asks for something that would be lost, or a talk waits for an answer: A by habit is no answer, it only
     // takes the pad in hand.
-    private bool OnlyWakes => !Plays && Controllers.Settings.Pad == PadScheme.Direct && (_menu.Question is { } question ? question.FirstLoses : TalkWaits);
+    private bool OnlyWakes => !Plays && LayersRule && (_menu.Question is { } question ? question.FirstLoses : TalkWaits);
     private bool Types => _menu.Question is null && _pages.Amount is null && _typing.Asked;
     private bool TalkWaits => Screen == PadPages.Of(InterfaceMode.Dialog) && _client.Talk is { IsOpen: true, Conversation.Phase: DialogConversationPhase.AwaitingSelection };
 
@@ -288,7 +296,7 @@ internal sealed class ViewerPad
     }
 
     // Without a running game there is no world to play in, only the menus.
-    private string Screen => _pages.Frame.Screen(_client.Screen) is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves or PadPages.NewCharacter)
+    private string Screen => _pages.Frame.Screen(_client.Screen) is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves or PadPages.NewCharacter or PadPages.Movie or PadPages.Slides)
         ? screen == PadLayer.World && Turn.InRound ? PadPages.Turn : screen : PadPages.OutsidePanel;
 
     /// <summary>What the game waits for now: the answer to a box of the menu, else how many of a pile go, else a text.</summary>
@@ -314,7 +322,7 @@ internal sealed class ViewerPad
         if (plays != _played) { _played = plays; if (plays) { Layers.Changed(); _frames.Clear(); } else ForgetPad(); }
         // Without the window's focus or with the mouse in hand nothing is pressed, but the layers still follow the screen and the question of the game, so a new
         // question never meets the focus of the last one.
-        if (!plays) { _frames.Clear(); if (Controllers.Settings.Pad == PadScheme.Direct) Layers.Follow(Screen, Question); return; }
+        if (!plays) { _frames.Clear(); if (LayersRule) Layers.Follow(Screen, Question); return; }
         Layers.Play(Screen, _frames, _now, Controllers.Settings.Preferences.Holds, seconds, Question);
         _frames.Clear();
         Layers.Follow(Screen, Question);

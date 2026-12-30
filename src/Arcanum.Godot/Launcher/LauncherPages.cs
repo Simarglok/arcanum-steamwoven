@@ -66,6 +66,18 @@ public partial class LauncherPages : VBoxContainer
         _pages[Shown].Content.CustomMinimumSize = new Vector2(0, first.GetCombinedMinimumSize().Y);
     }
 
+    /// <summary>More than one page is offered.</summary>
+    internal bool Several => _buttons.Visible;
+
+    /// <summary>The offered page before or after the one shown, and the focus on its button.</summary>
+    internal void Step(int by)
+    {
+        var offered = Enumerable.Range(0, _pages.Count).Where(at => _hd || !_pages[at].OfHd).ToArray();
+        if (offered.Length < 2) return;
+        Turn(offered[Math.Clamp(Array.IndexOf(offered, Shown) + by, 0, offered.Length - 1)]);
+        _pages[Shown].Button.GrabFocus();
+    }
+
     private void Render()
     {
         var offered = _pages.Count(page => _hd || !page.OfHd);

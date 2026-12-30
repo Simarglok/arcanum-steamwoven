@@ -374,17 +374,20 @@ public sealed class AreaMainMenu
             if (all > 0 && direction != 0) OptionsFocus = OptionsFocus < 0 ? 0 : ((OptionsFocus + Math.Sign(direction)) % all + all) % all;
             return;
         }
-        var count = Window == AreaMenuWindow.PickCharacter || QuitPending ? 0 : Window switch
-        {
-            AreaMenuWindow.NewCharacter => CreationRows, AreaMenuWindow.CharacterEditor or AreaMenuWindow.Shop => EditorRows, _ => Shown.Count,
-        };
+        var count = Rows;
         if (count == 0 || direction == 0) return;
         Focus = Focus < 0 ? 0 : ((Focus + Math.Sign(direction)) % count + count) % count;
     }
 
+    // The rows the focus goes over outside the options.
+    private int Rows => Window == AreaMenuWindow.PickCharacter || QuitPending ? 0 : Window switch
+    {
+        AreaMenuWindow.NewCharacter => CreationRows, AreaMenuWindow.CharacterEditor or AreaMenuWindow.Shop => EditorRows, _ => Shown.Count,
+    };
+
     private bool AtEnd(int direction)
     {
-        var (at, count) = Window == AreaMenuWindow.Options ? (OptionsFocus, Controls.Count + Shown.Count) : (Focus, Shown.Count);
+        var (at, count) = Window == AreaMenuWindow.Options ? (OptionsFocus, Controls.Count + Shown.Count) : (Focus, Rows);
         return at >= 0 && (direction < 0 ? at == 0 : at == count - 1);
     }
 
@@ -529,18 +532,36 @@ public sealed class AreaMainMenu
         return true;
     }
 
+    /// <summary>The row of the new character's window with its name, and the one of its Accept.</summary>
+    public const int NameRow = 4, AcceptRow = 5;
+
+    /// <summary>The previous or the next value of the focused row of the new character's window, as its two arrows give it; false on a row without them.</summary>
+    public bool TurnCreationRow(int direction)
+    {
+        if (QuitPending || Window != AreaMenuWindow.NewCharacter || Creation is null || direction == 0) return false;
+        var next = direction > 0;
+        AreaNewCharacterButton? button = Focus switch
+        {
+            0 => next ? AreaNewCharacterButton.GenderNext : AreaNewCharacterButton.GenderPrevious,
+            1 => next ? AreaNewCharacterButton.RaceNext : AreaNewCharacterButton.RacePrevious,
+            2 => next ? AreaNewCharacterButton.BackgroundNext : AreaNewCharacterButton.BackgroundPrevious,
+            3 => next ? AreaNewCharacterButton.PortraitNext : AreaNewCharacterButton.PortraitPrevious,
+            _ => null,
+        };
+        if (button is not { } press) return false;
+        PressCreation(press, Rules);
+        return true;
+    }
+
     /// <summary>ARC-UI-030: the controller's Confirm in the new-character window: a row's next button (gender, race, background,
     /// portrait), the name field (begins typing, or ends it as Enter does), Accept or Cancel.</summary>
     private AreaMenuCommand ConfirmCreation()
     {
         switch (Focus)
         {
-            case 0: PressCreation(AreaNewCharacterButton.GenderNext, Rules); return AreaMenuCommand.Nothing;
-            case 1: PressCreation(AreaNewCharacterButton.RaceNext, Rules); return AreaMenuCommand.Nothing;
-            case 2: PressCreation(AreaNewCharacterButton.BackgroundNext, Rules); return AreaMenuCommand.Nothing;
-            case 3: PressCreation(AreaNewCharacterButton.PortraitNext, Rules); return AreaMenuCommand.Nothing;
-            case 4: if (!NameKey(backspace: false)) BeginName(); return AreaMenuCommand.Nothing;
-            case 5: return Accept();
+            case >= 0 and < NameRow: TurnCreationRow(1); return AreaMenuCommand.Nothing;
+            case NameRow: if (!NameKey(backspace: false)) BeginName(); return AreaMenuCommand.Nothing;
+            case AcceptRow: return Accept();
             case 6: Back(); return AreaMenuCommand.Nothing;
             default: return AreaMenuCommand.Nothing;
         }

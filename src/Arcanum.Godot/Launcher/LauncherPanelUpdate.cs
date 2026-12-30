@@ -64,17 +64,19 @@ public partial class LauncherPanel
         _updateMessage = new Label { Name = "UpdateMessage", AutowrapMode = TextServer.AutowrapMode.WordSmart };
     }
 
-    private static readonly StringName Accept = "ui_accept";
+    private static readonly StringName Accept = "ui_accept", Cancel = "ui_cancel";
     private readonly InputEventJoypadButton _padAccept = new() { ButtonIndex = JoyButton.A, Device = -1 };
+    private readonly InputEventJoypadButton _padCancel = new() { ButtonIndex = JoyButton.B, Device = -1 };
     private bool _padAccepts;
 
-    /// <summary>While the screen is open the gamepad's lower button (of any pad) presses what has the focus, in an open list too; the engine gives it only to the
+    /// <summary>While the screen is open the gamepad's lower button (of any pad) presses what has the focus, in an open list too, and the right one closes the list; the engine gives it only to the
     /// keys, and the game's own windows read the pad themselves.</summary>
     private void PadAccepts(bool on)
     {
         if (on == _padAccepts || on && InputMap.ActionHasEvent(Accept, _padAccept)) return;
         _padAccepts = on;
-        if (on) InputMap.ActionAddEvent(Accept, _padAccept); else InputMap.ActionEraseEvent(Accept, _padAccept);
+        if (on) { InputMap.ActionAddEvent(Accept, _padAccept); InputMap.ActionAddEvent(Cancel, _padCancel); }
+        else { InputMap.ActionEraseEvent(Accept, _padAccept); InputMap.ActionEraseEvent(Cancel, _padCancel); }
     }
 
     /// <summary>Puts the focus on Play, or on the choice of a folder while there is nothing to play, unless a control of the screen has it.</summary>

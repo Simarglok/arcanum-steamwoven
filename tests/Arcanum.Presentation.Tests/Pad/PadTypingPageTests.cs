@@ -31,7 +31,7 @@ public sealed class PadTypingPageTests
         }
 
         public void Follow() => Pad.Stack.Follow(Saves is not null ? PadPages.Saves : Menu is not null ? PadPages.OutsidePanel : PadPages.Of(InterfaceMode.WorldMap), Page.Asked ? Page : null);
-        public void Run(Func<AreaMenuCommand> step) => step();
+        public void Run(Func<AreaMenuCommand> step, bool cancels = false) => step();
         public void Run(Func<AreaSaveCommand> step) { if (step() is { Kind: not AreaSaveCommandKind.None } command) { Done.Add($"{command.Kind} {command.Name}:{command.Description}"); Saves = null; } }
         public void LeaveSaves() => Saves = null;
         public void EndNote(bool accept) { Done.Add($"{(accept ? "accept" : "leave")} {Entry.Text}"); Entry.Close(); }

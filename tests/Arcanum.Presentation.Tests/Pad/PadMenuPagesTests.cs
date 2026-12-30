@@ -26,7 +26,7 @@ public sealed class PadMenuPagesTests
 
         public Game()
         {
-            _questions = PadMenuQuestions.All(this, (() => Close, yes => { Close = null; Done.Add("close " + yes); }), (() => Pack, yes => { Pack = null; Done.Add("pack " + yes); }));
+            _questions = PadMenuQuestions.All(this, (() => Close, yes => { Close = null; Done.Add("close " + yes); }), (() => Pack, yes => { Pack = null; Done.Add("pack " + yes); }), (() => Death, yes => { Death = null; Done.Add("death " + yes); }));
             Pad = new(new PadStack(PadOriginalPage.Pages(() => { }, null, new PadMenuPage(this), new PadSavesPage(this, new PadSaveName(this))))
             {
                 Menu = () => { Presses++; if (Menu is null) Open(AreaMenuWindow.InPlay); else (Menu, Saves) = (null, null); Follow(); }
@@ -35,7 +35,7 @@ public sealed class PadMenuPagesTests
         }
 
         /// <summary>The boxes of the closed window and of the HD pack, which stand by themselves.</summary>
-        public string? Close, Pack;
+        public string? Close, Pack, Death;
         public PadQuestionPage? Question => _questions.FirstOrDefault(question => question.Asked);
 
         // What the client tells the layers after each frame.
@@ -49,7 +49,7 @@ public sealed class PadMenuPagesTests
             return Menu;
         }
 
-        public void Run(Func<AreaMenuCommand> step)
+        public void Run(Func<AreaMenuCommand> step, bool cancels = false)
         {
             var command = step();
             switch (command.Kind)
@@ -336,11 +336,12 @@ public sealed class PadMenuPagesTests
         var safe = new Dictionary<string, string>
         {
             ["question close the program"] = "Go on", ["question HD pack"] = "Continue", ["question a save"] = "Keep it", ["question leave the game"] = "Go on",
+            ["question the hero's death"] = "Load",
         };
         var game = new Game();
         var given = new List<bool>();
-        string? close = null, pack = null;
-        var questions = PadMenuQuestions.All(game, (() => close, given.Add), (() => pack, given.Add));
+        string? close = null, pack = null, death = null;
+        var questions = PadMenuQuestions.All(game, (() => close, given.Add), (() => pack, given.Add), (() => death, given.Add));
         CollectionAssert.AreEquivalent(safe.Keys, questions.Select(question => question.Layer.Id).ToArray());
         CollectionAssert.AreEqual(new[] { AreaSavePrompt.None, AreaSavePrompt.ConfirmOverwrite, AreaSavePrompt.ConfirmDelete }, Enum.GetValues<AreaSavePrompt>(), "a new question over a save is judged below too");
         void Holds(string id, bool answer)
@@ -359,6 +360,7 @@ public sealed class PadMenuPagesTests
         }
         close = "Quit?"; Holds("question close the program", false); close = null;
         pack = "The pack cannot be used."; Holds("question HD pack", true); pack = null;
+        death = "You have died."; Holds("question the hero's death", true); death = null;
         game.Open(AreaMenuWindow.InPlay);
         game.Press(DpadUp, DpadUp, A); Holds("question leave the game", false);
         game.Press(DpadDown, DpadDown, A, DpadDown);
@@ -393,5 +395,123 @@ public sealed class PadMenuPagesTests
             Assert.AreEqual(times, opened, screen);
         }
         CollectionAssert.AreEqual(new[] { "mine" }, own.Done);
+    }
+
+    // The main menu on the way to a new character, as the client opens its windows.
+    private static (Game Game, AreaMainMenu Menu) NewCharacter()
+    {
+        var game = new Game();
+        var menu = game.Open(AreaMenuWindow.Main);
+        game.Press(A).Press(A).Press(DpadDown, A);
+        Assert.AreEqual("OpenNewCharacter", game.Done.Single(), menu.Window.ToString());
+        menu.OpenNewCharacter(new AreaNewCharacter(AreaNewCharacterTests.Generic()));
+        game.Follow();
+        return (game, menu);
+    }
+
+    [TestMethod]
+    public void B_leads_back_through_the_main_menu_and_does_nothing_at_its_first_window()
+    {
+        foreach (var reopened in new[] { false, true })
+        {
+            var game = new Game { Menu = new(AreaMainMenuTexts.Project("test"), null, reopened: reopened) { PadInHand = true } };
+            game.Follow();
+            Assert.AreEqual("A Choose", game.Pad.Prompts, "no way back is offered");
+            game.Press(B).Press(B);
+            Assert.AreEqual((0, AreaMenuWindow.Main), (game.Done.Count, game.Menu!.Window), "the program does not end by B");
+            game.Press(A).Press(A);
+            Assert.AreEqual(AreaMenuWindow.NewGame, game.Menu.Window);
+            Assert.AreEqual("A Choose, B Back", game.Pad.Prompts);
+            game.Press(B); Assert.AreEqual(AreaMenuWindow.SinglePlayer, game.Menu.Window);
+            game.Press(B); Assert.AreEqual(AreaMenuWindow.Main, game.Menu.Window);
+        }
+    }
+
+    [TestMethod]
+    public void The_ready_heroes_turn_with_every_direction_and_A_starts()
+    {
+        var game = new Game();
+        var menu = game.Open(AreaMenuWindow.Main);
+        game.Press(A).Press(A).Press(A);
+        Assert.AreEqual(AreaMenuWindow.PickCharacter, menu.Window);
+        Assert.AreEqual("A Start, B Back", game.Pad.Prompts);
+        game.Press(DpadRight); Assert.AreEqual(1, menu.Hero);
+        game.Press(DpadDown); Assert.AreEqual(2, menu.Hero);
+        game.Press(DpadLeft, DpadUp); Assert.AreEqual(0, menu.Hero);
+        game.Press(A);
+        Assert.AreEqual("StartNewGame", game.Done.Single());
+    }
+
+    [TestMethod]
+    public void The_window_of_a_new_character_goes_through_its_values_both_ways()
+    {
+        var (game, menu) = NewCharacter();
+        var creation = menu.Creation!;
+        Assert.AreEqual("A Next, B Back", game.Pad.Prompts);
+        var (gender, race) = (creation.Gender, creation.Race);
+        game.Press(DpadDown, DpadRight);
+        var next = creation.Race;
+        Assert.AreNotEqual(race, next);
+        game.Press(DpadLeft); Assert.AreEqual(race, creation.Race, "left goes back");
+        game.Press(DpadLeft); Assert.AreNotEqual(next, creation.Race, "and the other way round");
+        game.Press(DpadRight, A); Assert.AreEqual(next, creation.Race, "A goes on as right does");
+        Assert.AreEqual(gender, creation.Gender);
+        game.Press(DpadDown, DpadDown, DpadDown);
+        Assert.AreEqual(AreaMainMenu.NameRow, menu.Focus);
+        Assert.AreEqual("A Type a name, B Back", game.Pad.Prompts);
+        game.Press(DpadRight); Assert.IsFalse(creation.TypingName, "the name has no other value");
+        game.Press(A); Assert.IsTrue(creation.TypingName);
+        menu.PressOutsideName();
+        game.Press(DpadDown); Assert.AreEqual("A Choose, B Back", game.Pad.Prompts);
+        game.Press(B);
+        Assert.AreEqual((AreaMenuWindow.NewGame, null), (menu.Window, menu.Creation));
+    }
+
+    [TestMethod]
+    public void A_held_direction_stops_at_the_ends_of_the_new_character()
+    {
+        var (_, menu) = NewCharacter();
+        for (var i = 0; i < 20; i++) menu.Move(1, round: false);
+        Assert.AreEqual(AreaMainMenu.CreationRows - 1, menu.Focus);
+        for (var i = 0; i < 20; i++) menu.Move(-1, round: false);
+        Assert.AreEqual(0, menu.Focus);
+    }
+
+    [TestMethod]
+    public void A_show_goes_on_with_A_and_is_left_with_B_while_a_press_does_something()
+    {
+        var (runs, done) = (true, new List<bool>());
+        var slides = new PadShowPage(PadPages.Slides, "Next", "Leave", () => runs, done.Add);
+        var movie = new PadShowPage(PadPages.Movie, "Skip", null, () => runs, done.Add);
+        var opened = 0;
+        var driver = new PadDriver(new PadStack(new PadPages(screen => new PadOriginalPage(screen), slides, movie)) { Menu = () => opened++ });
+        driver.Stack.Follow(PadPages.Slides); driver.Wait(0);
+        Assert.AreEqual("A Next, B Leave", driver.Prompts);
+        driver.Press(A).Press(B).Press(Menu);
+        CollectionAssert.AreEqual(new[] { false, true }, done);
+        driver.Stack.Follow(PadPages.Movie); driver.Wait(0);
+        Assert.AreEqual("A Skip", driver.Prompts);
+        driver.Press(B); Assert.AreEqual(3, done.Count, "B skips too");
+        runs = false;
+        Assert.AreEqual("", driver.Prompts, "between two parts no button is named");
+        driver.Press(A).Press(B);
+        Assert.AreEqual((3, 0), (done.Count, opened));
+    }
+
+    [TestMethod]
+    public void The_launcher_names_its_buttons_and_B_never_quits_by_itself()
+    {
+        Assert.AreEqual(LauncherStep.CloseSteam, LauncherPadWords.Back(false, true, 1, false));
+        Assert.AreEqual(LauncherStep.FirstPage, LauncherPadWords.Back(false, false, 2, true));
+        Assert.AreEqual(LauncherStep.ToQuit, LauncherPadWords.Back(false, false, 0, false));
+        Assert.AreEqual(LauncherStep.None, LauncherPadWords.Back(false, false, 0, true), "a second B on Quit does nothing");
+        Assert.AreEqual(LauncherStep.ToCancel, LauncherPadWords.Back(true, true, 1, false), "what runs is ended by its own button");
+        string Line(LauncherStep back = LauncherStep.ToQuit, bool pages = false, bool list = false, bool system = false, bool found = false) =>
+            LauncherPadWords.Line(GlyphFamily.Xbox, back, pages, list, system, found);
+        Assert.AreEqual("A Choose   B To Quit", Line());
+        Assert.AreEqual("A Choose   B Back   LB RB Pages", Line(LauncherStep.FirstPage, pages: true));
+        Assert.AreEqual("A Choose   B Close", Line(list: true, pages: true));
+        StringAssert.Contains(Line(system: true), "takes no gamepad");
+        StringAssert.EndsWith(Line(system: true, found: true), "or choose a folder found above.");
     }
 }

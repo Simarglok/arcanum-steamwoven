@@ -132,6 +132,7 @@ public partial class LauncherPanel : CanvasLayer
         _backdrop = new ColorRect { Name = "LauncherBackdrop", Color = new Color(.06f, .05f, .04f, 1f), MouseFilter = Control.MouseFilterEnum.Stop };
         AddChild(_backdrop);
         _backdrop.AddChild(ViewerBuild.MakeLabel()); // ARC-DEV-047: which build this is
+        MakePadLine();
         _panel = new PanelContainer { Name = "Launcher", MouseFilter = Control.MouseFilterEnum.Stop };
         _panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
@@ -234,7 +235,7 @@ public partial class LauncherPanel : CanvasLayer
         actions.AddChild(_play);
         _reset = MakeButton("Reset", "Reset settings", () => ResetRequested?.Invoke());
         actions.AddChild(_reset);
-        actions.AddChild(MakeButton("Quit", "Quit", () => QuitRequested?.Invoke()));
+        actions.AddChild(_quit = MakeButton("Quit", "Quit", () => QuitRequested?.Invoke()));
         AddUpdateLine(actions, dark);
         _notice = Line(new Color(.45f, .1f, .05f));
         _notice.Visible = false;
@@ -454,6 +455,6 @@ public partial class LauncherPanel : CanvasLayer
         _panel.Position = new((size.X - width) / 2, Math.Max(ScreenMargin, (size.Y - height) / 2));
     }
 
-    public override void _Process(double delta) { if (IsOpen) ResizePanel(); }
+    public override void _Process(double delta) { if (IsOpen) { ResizePanel(); SyncPad(); } }
     public override void _ExitTree() { GetViewport().SizeChanged -= ResizePanel; PadAccepts(false); }
 }
