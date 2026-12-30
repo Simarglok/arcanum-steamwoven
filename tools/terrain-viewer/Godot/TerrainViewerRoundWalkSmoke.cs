@@ -96,104 +96,120 @@ public partial class ViewerToolsApp
             Calm(); ForgetNpcPlacesForSmoke(session, map.RuntimeMap); TickAreaClock(hostMs);
             Require(AreaAiHostNow() is not null, "the AI host is built");
             var lines = new List<string>();
+            // Every case is looked at; each failed one has printed its line.
+            var failed = new List<string>();
             foreach (var (by, fast, how) in new[] { (RuleMode.Steamwoven, false, "sight"), (RuleMode.Steamwoven, false, "switch"), (RuleMode.Steamwoven, false, "alarm"), (RuleMode.Steamwoven, true, "sight"), (RuleMode.Original, false, "blow"), (RuleMode.Original, true, "switch") })
             {
                 var look = $"{by} {(fast ? "fast" : "ordinary")} {how}";
-                Calm();
-                Require(session.SelectRules(by) != GameSessionDisposition.Rejected, look + ": the rules are chosen");
-                _gameSettings = _gameSettings with { FastTurnBased = fast }; _turnBasedSetting = false;
-                // The hero some cells from a foe in his sight that the follower fights, an animal first.
-                var host = AreaAiHostNow()!;
-                CellCoord? stand = null;
-                foreach (var npc in npcs.Where(n => !Casts(n.Row)))
+                try
                 {
-                    if (host.Tile(npc.Entity) is not { } live || !host.Active(npc.Entity) || HostilityRules.Upset(host, follower, npc.Entity, AiSchedulerRules.Pc, session.Rules.Combat) != UpsetReason.None) continue;
-                    if (npcs.Any(n => Casts(n.Row) && host.Tile(n.Entity) is { } mage && FollowDistanceRules.Distance(mage, live) <= 20)) continue;
-                    var lair = map.Chart.ToChart(new(live.X, live.Y));
-                    foreach (var (dx, dy) in new[] { (4, 0), (-4, 0), (0, 4), (0, -4), (3, 3), (-3, -3) })
+                    Calm();
+                    Require(session.SelectRules(by) != GameSessionDisposition.Rejected, look + ": the rules are chosen");
+                    _gameSettings = _gameSettings with { FastTurnBased = fast }; _turnBasedSetting = false;
+                    // The hero some cells from a foe in his sight that the follower fights, an animal first.
+                    var host = AreaAiHostNow()!;
+                    CellCoord? stand = null;
+                    foreach (var npc in npcs.Where(n => !Casts(n.Row)))
                     {
-                        if (!map.Chart.Contains(new(lair.X + dx, lair.Y + dy))) continue;
-                        CellCoord cell;
-                        try { cell = AreaSmokeStandable(map, new(lair.X + dx, lair.Y + dy), 1); } catch (InvalidOperationException) { continue; }
-                        AreaSmokePlace(map, cell);
-                        host = AreaAiHostNow()!;
-                        if (host.SeeToward(AiSchedulerRules.Pc, npc.Entity).Excess != 0) continue;
-                        (foe, stand) = (npc.Entity, cell); lives.Add(npc.Combat!.Target);
-                        break;
+                        if (host.Tile(npc.Entity) is not { } live || !host.Active(npc.Entity) || HostilityRules.Upset(host, follower, npc.Entity, AiSchedulerRules.Pc, session.Rules.Combat) != UpsetReason.None) continue;
+                        if (npcs.Any(n => Casts(n.Row) && host.Tile(n.Entity) is { } mage && FollowDistanceRules.Distance(mage, live) <= 20)) continue;
+                        var lair = map.Chart.ToChart(new(live.X, live.Y));
+                        foreach (var (dx, dy) in new[] { (4, 0), (-4, 0), (0, 4), (0, -4), (3, 3), (-3, -3) })
+                        {
+                            if (!map.Chart.Contains(new(lair.X + dx, lair.Y + dy))) continue;
+                            CellCoord cell;
+                            try { cell = AreaSmokeStandable(map, new(lair.X + dx, lair.Y + dy), 1); } catch (InvalidOperationException) { continue; }
+                            AreaSmokePlace(map, cell);
+                            host = AreaAiHostNow()!;
+                            if (host.SeeToward(AiSchedulerRules.Pc, npc.Entity).Excess != 0) continue;
+                            (foe, stand) = (npc.Entity, cell); lives.Add(npc.Combat!.Target);
+                            break;
+                        }
+                        if (stand is not null) break;
                     }
-                    if (stand is not null) break;
-                }
-                if (stand is null) { GD.Print($"round-walk native-smoke NO-TARGET map={map.RuntimeMap} {look}"); return; }
-                Rescale();
-                _camera!.ResetWorld(WorldAnchor, WorldViewport, 1); PublishWorldSelection();
-                SendBack();
-                for (var i = 0; i < 100 && !Walking(); i++) Frame();
-                // The arts his body is drawn with on the way: none of them may be drawn while he stands.
-                var walkArts = new HashSet<AreaEntryIdentity>();
-                for (var i = 0; i < 3; i++) { Frame(); if (Walking()) walkArts.Add(Drawn()); }
-                Require(Walking() && session.QueryCombatRound() is null, $"{look}: the follower is on its way: {_areaCompanions!.Status()}");
-                Require(walkArts.Count > 0, look + ": his walk is drawn");
-                _turnBasedSetting = true;
-                if (how == "switch") ToggleCombatMode();
-                // By sight or with a blow the foe goes over by itself and no follower knows of it yet; the alarm (the hero's attack) sets the followers on it first, so the AI host holds them when the round begins.
-                else if (how is "sight" or "blow")
-                    Require(session.SetDangerState(session.Version, new SessionDangerRequest
+                    if (stand is null) { GD.Print($"round-walk native-smoke NO-TARGET map={map.RuntimeMap} {look}"); return; }
+                    Rescale();
+                    _camera!.ResetWorld(WorldAnchor, WorldViewport, 1); PublishWorldSelection();
+                    // The arts his body is drawn with on the way: none of them may be drawn while he stands.
+                    var walkArts = new HashSet<AreaEntryIdentity>();
+                    // The round may begin just as he ends a step: then the case is set up again a frame later in his step.
+                    var caught = false;
+                    for (var attempt = 0; attempt < 6 && !caught; attempt++)
                     {
-                        Entity = foe!, State = DangerState.CombatFocus, Target = SessionCombatant.Hero,
-                        Reaction = new SessionDangerReaction(new(50, CharacterRace.Human, false, false), new(CharacterRace.Human, 0, 0, [], [], [], false), 0),
-                    }).Failure == GameSessionFailure.None, look + ": the foe goes over to the fight");
-                else host.HeroAttacked(foe!);
-                for (var i = 0; i < 1200 && session.QueryCombatRound() is null; i++)
-                {
-                    // The foe of the Original comes up in real time: the follower is sent back until its blow falls.
-                    if (how == "blow" && !Walking() && Behind() <= FollowDistanceRules.StartDistance) SendBack();
-                    Frame();
-                }
-                Require(session.QueryCombatRound() is not null, $"{look}: the round began (hero at {session.QueryActor().Cell}, foe at {host.Tile(foe!)}, {session.QueryDanger(foe!)}): {host.TraceOf(foe!)?.Perform} {host.TraceOf(foe!)?.Step}");
-                var caught = Walking();
-                // A follower the alarm or the fight in real time already took up may have ended his step just then.
-                Require(caught || how is "blow" or "alarm", look + ": the round caught the follower in a step");
-                if (capture is { Length: > 0 } && lines.Count == 0)
-                {
-                    var body = AreaMovingCommands()!.First(c => c.Identity == template.Key).Destination;
-                    _camera.ResetWorld(new GamepadLab.Core.Vec2(body.X + body.Width / 2d, body.Y + body.Height / 2d), WorldViewport, 2);
-                }
-                int others = 0, foes = 0, standing = 0, foeStanding = 0, shots = 0, spot = 0, drawnWalking = 0;
-                // frames: the counted turns of the others; only a wanted view waits, for its drawing
-                for (var i = 0; i < 400 && standing < 60 && session.QueryCombatRound() is { } round; i++)
-                {
-                    if (round.Actor.Entity == follower) { others = 0; Frame(); continue; }
-                    var (stood, at) = (!Walking(), Follower().Grid.State.Anchor);
-                    Frame();
-                    if (session.QueryCombatRound()?.Actor.Entity == follower) continue;
-                    others++;
-                    var foesTurn = !round.Actor.IsHero;
-                    if (foesTurn) foes++;
-                    if (!stood && Walking() && Follower().Grid.State.Anchor == at) { spot++; if (walkArts.Contains(Drawn())) drawnWalking++; }
-                    if (stood && !Walking())
-                    {
-                        standing++; if (foesTurn) foeStanding++;
-                        Require(!walkArts.Contains(Drawn()), $"{look}: the standing follower is drawn with his walk art {Drawn()} in the turn of {round.Actor}");
+                        if (attempt > 0) { Calm(); _turnBasedSetting = false; }
+                        SendBack();
+                        for (var i = 0; i < 100 && !Walking(); i++) Frame();
+                        for (var i = 0; i < 3 + attempt; i++) { Frame(); if (Walking()) walkArts.Add(Drawn()); }
+                        Require(Walking() && session.QueryCombatRound() is null, $"{look}: the follower is on its way: {_areaCompanions!.Status()}");
+                        Require(walkArts.Count > 0, look + ": his walk is drawn");
+                        // A foe of the case before may have struck the hero in real time meanwhile: nobody fights when the case begins, and the host sees it for a frame.
+                        Calm(); Frame();
+                        _turnBasedSetting = true;
+                        if (how == "switch") ToggleCombatMode();
+                        // By sight or with a blow the foe goes over by itself and no follower knows of it yet; the alarm (the hero's attack) sets the followers on it first, so the AI host holds them when the round begins.
+                        else if (how is "sight" or "blow")
+                            Require(session.SetDangerState(session.Version, new SessionDangerRequest
+                            {
+                                Entity = foe!, State = DangerState.CombatFocus, Target = SessionCombatant.Hero,
+                                Reaction = new SessionDangerReaction(new(50, CharacterRace.Human, false, false), new(CharacterRace.Human, 0, 0, [], [], [], false), 0),
+                            }).Failure == GameSessionFailure.None, look + ": the foe goes over to the fight");
+                        else host.HeroAttacked(foe!);
+                        for (var i = 0; i < 1200 && session.QueryCombatRound() is null; i++)
+                        {
+                            // The foe of the Original comes up in real time: the follower is sent back until its blow falls.
+                            if (how == "blow" && !Walking() && Behind() <= FollowDistanceRules.StartDistance) SendBack();
+                            Frame();
+                        }
+                        Require(session.QueryCombatRound() is not null, $"{look}: the round began (hero at {session.QueryActor().Cell}, foe at {host.Tile(foe!)}, {session.QueryDanger(foe!)}): {host.TraceOf(foe!)?.Perform} {host.TraceOf(foe!)?.Step}");
+                        caught = Walking();
+                        if (how is "blow" or "alarm") break;
                     }
-                    if (capture is { Length: > 0 } && lines.Count == 0 && (i is 20 or 23 or 26 or 29))
+                    // A follower the alarm or the fight in real time already took up may have ended his step just then.
+                    Require(caught || how is "blow" or "alarm", look + ": the round caught the follower in a step");
+                    if (capture is { Length: > 0 } && lines.Count + failed.Count == 0)
                     {
-                        if (_hud is not null) _hud.Visible = false;
-                        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                        using var image = GetViewport().GetTexture().GetImage();
-                        GD.Print($"round-walk view {shots} frame {i} turn of {round.Actor}");
-                        Require(image.SavePng($"{capture}-{shots++}.png") == Error.Ok, "the view was saved");
-                        if (_hud is not null) _hud.Visible = hudWas;
+                        var body = AreaMovingCommands()!.First(c => c.Identity == template.Key).Destination;
+                        _camera.ResetWorld(new GamepadLab.Core.Vec2(body.X + body.Width / 2d, body.Y + body.Height / 2d), WorldViewport, 2);
                     }
+                    int others = 0, foes = 0, standing = 0, foeStanding = 0, shots = 0, spot = 0, drawnWalking = 0;
+                    // frames: the counted turns of the others; only a wanted view waits, for its drawing
+                    for (var i = 0; i < 400 && standing < 60 && session.QueryCombatRound() is { } round; i++)
+                    {
+                        if (round.Actor.Entity == follower) { others = 0; Frame(); continue; }
+                        var (stood, at) = (!Walking(), Follower().Grid.State.Anchor);
+                        Frame();
+                        if (session.QueryCombatRound()?.Actor.Entity == follower) continue;
+                        others++;
+                        var foesTurn = !round.Actor.IsHero;
+                        if (foesTurn) foes++;
+                        if (!stood && Walking() && Follower().Grid.State.Anchor == at) { spot++; if (walkArts.Contains(Drawn())) drawnWalking++; }
+                        if (stood && !Walking())
+                        {
+                            standing++; if (foesTurn) foeStanding++;
+                            Require(!walkArts.Contains(Drawn()), $"{look}: the standing follower is drawn with his walk art {Drawn()} in the turn of {round.Actor}");
+                        }
+                        if (capture is { Length: > 0 } && lines.Count + failed.Count == 0 && (i is 20 or 23 or 26 or 29))
+                        {
+                            if (_hud is not null) _hud.Visible = false;
+                            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                            using var image = GetViewport().GetTexture().GetImage();
+                            GD.Print($"round-walk view {shots} frame {i} turn of {round.Actor}");
+                            Require(image.SavePng($"{capture}-{shots++}.png") == Error.Ok, "the view was saved");
+                            if (_hud is not null) _hud.Visible = hudWas;
+                        }
+                    }
+                    Require(spot == 0, $"{look}: the follower is in a step and does not move for {spot} frames, {drawnWalking} of them drawn with his walk art, of the others' turns ({foes} in a foe's): {_areaCompanions!.Status()}");
+                    // The foe that came into sight has the first turn; a fast one is over within a frame.
+                    Require(standing > 0 && (fast || how != "sight" || foeStanding > 0), $"{look}: the follower stood in another's turn: {standing} frames, {foeStanding} of {foes} in a foe's");
+                    Calm(); _turnBasedSetting = false;
+                    if (Behind() <= FollowDistanceRules.StartDistance) SendBack();
+                    for (var i = 0; i < 600 && Behind() > FollowDistanceRules.StartDistance; i++) Frame();
+                    Require(Behind() <= FollowDistanceRules.StartDistance, $"{look}: after the fight the follower walks again: {_areaCompanions!.Status()}");
+                    lines.Add($"{look} caught={caught} standing={standing} foeTurn={foeStanding}/{foes}");
                 }
-                Require(spot == 0, $"{look}: the follower is in a step and does not move for {spot} frames, {drawnWalking} of them drawn with his walk art, of the others' turns ({foes} in a foe's): {_areaCompanions!.Status()}");
-                // A fast turn of the foe is over within a frame.
-                Require(standing > 0 && (fast || how is not ("sight" or "alarm") || foeStanding > 0), $"{look}: the follower stood in another's turn: {standing} frames, {foeStanding} of {foes} in a foe's");
-                Calm(); _turnBasedSetting = false;
-                if (Behind() <= FollowDistanceRules.StartDistance) SendBack();
-                for (var i = 0; i < 600 && Behind() > FollowDistanceRules.StartDistance; i++) Frame();
-                Require(Behind() <= FollowDistanceRules.StartDistance, $"{look}: after the fight the follower walks again: {_areaCompanions!.Status()}");
-                lines.Add($"{look} caught={caught} standing={standing} foeTurn={foeStanding}/{foes}");
+                catch (InvalidOperationException) { failed.Add(look); }
             }
+            Require(failed.Count == 0, "cases " + string.Join(", ", failed));
             GD.Print($"round-walk native-smoke PASS map={map.RuntimeMap} follower={template.Speaker.Row.PrototypeNumber} cases: {string.Join("; ", lines)}");
         }
         finally
