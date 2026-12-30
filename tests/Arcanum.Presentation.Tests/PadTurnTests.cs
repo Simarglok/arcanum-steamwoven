@@ -160,6 +160,8 @@ public sealed partial class PadTurnTests
 
         public GoalType? Main => Session.QueryGoals().MainRunOf(SessionSpellCaster.Hero)?.Bottom.Goal;
 
+        public CellCoord? MainTile => Session.QueryGoals().MainRunOf(SessionSpellCaster.Hero)?.Bottom.Tile;
+
         public void FoeEnds() => Assert.AreEqual(GameSessionDisposition.Changed, Session.EndCombatTurn(Session.Version, Foe, _world).Disposition);
 
         public void Attack()

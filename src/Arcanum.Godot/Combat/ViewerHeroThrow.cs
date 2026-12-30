@@ -162,7 +162,7 @@ internal sealed class ViewerHeroThrow(ViewerScene scene, IHeroThrowPort client, 
             _held._gameCursorItem = null;
             return PerformHeroThrow(held, tile, pressed) is not null;
         }
-        var result = _client.HeroRequests.Apply(new ThrowRequest(held.Item, tile, OnObject: pressed is not null));
+        var result = _client.HeroRequests.Apply(new ThrowRequest(held.Item, tile, pressed));
         if (result.Outcome != HeroRequestOutcome.Done) { _held.SetHeldThrowNotice("the throw was refused"); _client.RefreshAreaStatus(); return false; }
         _throwPressed = pressed; // the goal's nodes read it from the next step on; a refused press leaves that of the throw that is queued
         return true;

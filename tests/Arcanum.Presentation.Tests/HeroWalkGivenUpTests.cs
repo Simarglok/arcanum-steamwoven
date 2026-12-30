@@ -9,7 +9,7 @@ namespace Arcanum.Presentation.Tests;
 public sealed partial class PadTurnTests
 {
     private static readonly HeroRequest[] GivesUpTheWalk =
-        [new UseItemRequest("kit:7", "thing", false, false), new UseItemOnTileRequest("kit:7", new(22, 20)), new ThrowRequest("kit:7", new(22, 20), OnObject: false)];
+        [new UseItemRequest("kit:7", "thing", false, false), new UseItemOnTileRequest("kit:7", new(22, 20)), new ThrowRequest("kit:7", new(22, 20), null)];
 
     [TestMethod]
     [DataRow(0, GoalType.UseItem, false)]
@@ -41,9 +41,27 @@ public sealed partial class PadTurnTests
         using var fight = new Fight();
         fight.Order(new WalkRequest(new(24, 20), Ctrl: false));
         fight.UntilStepFrom(new(21, 20));
-        Assert.AreEqual(HeroRequestOutcome.Ignored, fight.Order(new ThrowRequest("kit:7", new(22, 20), OnObject: true)));
+        Assert.AreEqual(HeroRequestOutcome.Ignored, fight.Order(new ThrowRequest("kit:7", new(22, 20), fight.FoeKey)));
         Assert.AreEqual(GoalType.MoveToTile, fight.Main);
         fight.Finish();
         Assert.AreEqual(new CellCoord(24, 20), fight.At);
+    }
+
+    // 0x44E710 compares the target, not the tile: a throw pressed on an object is no equal of one at a tile.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AQueuedThrowGivesWayToOnePressedOnSomethingElse(bool objectFirst)
+    {
+        using var fight = new Fight();
+        var (tile, foe) = (new ThrowRequest("kit:7", new(22, 20), null), new ThrowRequest("kit:7", new(23, 20), fight.FoeKey));
+        Assert.AreEqual(HeroRequestOutcome.Done, fight.Order(objectFirst ? foe : tile));
+        if (objectFirst)
+        {
+            Assert.AreEqual(HeroRequestOutcome.Done, fight.Order(tile), "the press on the ground replaces the one on the foe");
+            Assert.AreEqual(new CellCoord(22, 20), fight.MainTile);
+        }
+        Assert.AreEqual(HeroRequestOutcome.Ignored, fight.Order(tile with { Tile = new(24, 20) }), "the same item at another tile is an equal throw");
+        Assert.AreEqual(new CellCoord(22, 20), fight.MainTile);
     }
 }

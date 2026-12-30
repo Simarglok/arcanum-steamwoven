@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 
@@ -47,8 +48,8 @@ public sealed record FaceRequest(CellCoord Toward) : HeroRequest
 }
 
 /// <summary>ARC-DEV-182: the press in the game view with an item on the cursor (TT2, TT6): the hero throws <paramref name="Item"/> at <paramref name="Tile"/> (goal 37, no approach).</summary>
-/// <param name="OnObject">The press was on an object, which takes the click's start branch (0x54ED30); false for a press on a tile or a wall and for a weapon that is thrown by default, which take the throw starter (0x434F80).</param>
-public sealed record ThrowRequest(string Item, CellCoord Tile, bool OnObject) : HeroRequest;
+/// <param name="Pressed">The object the press was on, which takes the click's start branch (0x54ED30); null for a press on a tile or a wall and for a weapon that is thrown by default, which take the throw starter (0x434F80).</param>
+public sealed record ThrowRequest(string Item, CellCoord Tile, AreaObjectKey? Pressed) : HeroRequest;
 
 /// <summary>ARC-DEV-183: a cast of the hero's spell whose magic run <paramref name="Run"/> the cast host built (0x57C110): the casting goal 26 starts with it.</summary>
 public sealed record CastRequest(int Run, string? Target) : HeroRequest;
@@ -161,10 +162,10 @@ public interface IHeroActions
     bool StartAttack(string target, bool run) => false;
     /// <summary>ARC-DEV-270: starts the hero's attempt attack goal 19 at <paramref name="target"/> with the run flag 0x100 (the click had Shift, GS27): the hero swings from where it stands and walks no approach; false when the movement gate or a run's refusal stopped it.</summary>
     bool StartAttemptAttack(string target) => false;
-    /// <summary>ARC-DEV-182: starts the hero's throw goal 37 of <paramref name="item"/> at <paramref name="tile"/>; false when the movement gate or a run's refusal stopped it.</summary>
-    bool StartThrow(string item, CellCoord tile) => false;
-    /// <summary>ARC-COMBAT-1949: what the start branch reads of the hero's runs for <paramref name="goal"/> at <paramref name="target"/> (the item: <paramref name="item"/> for a throw).</summary>
-    HeroStartContext StartContext(HeroClickGoal goal, string? target, string? item = null) => default;
+    /// <summary>ARC-DEV-182: starts the hero's throw goal 37 of <paramref name="item"/> at <paramref name="tile"/>, pressed on the object <paramref name="pressed"/> or on none; false when the movement gate or a run's refusal stopped it.</summary>
+    bool StartThrow(string item, CellCoord tile, AreaObjectKey? pressed) => false;
+    /// <summary>ARC-COMBAT-1949: what the start branch reads of the hero's runs for <paramref name="goal"/> at <paramref name="target"/> (for a throw the item <paramref name="item"/> and the object it is pressed on, <paramref name="pressed"/>).</summary>
+    HeroStartContext StartContext(HeroClickGoal goal, string? target, string? item = null, AreaObjectKey? pressed = null) => default;
     /// <summary>ARC-COMBAT-1949: queues the click's goal <paramref name="goal"/> at <paramref name="target"/> beneath the hero's main run (0x44DBE0 -> 0x44D9B0); false when there is no such run or the table refused (nothing changed).</summary>
     bool QueueGoal(HeroClickGoal goal, string target) => false;
     /// <summary>ARC-COMBAT-1949: applies the click's run flags to the hero's existing main run (label 0x54FB19): Shift sets the no-walk flag 0x100, otherwise running 0x40 (refused at encumbrance 4); <paramref name="nearOccupied"/> (use 38 and 81) adds 0x4000. No-op with no main run in the table.</summary>
@@ -283,17 +284,17 @@ public sealed class HeroRequestHost
         var facts = _hero.Facts();
         // TT2: a hero that cannot act puts the item back (the viewer does that).
         if (!facts.Active) return new(HeroRequestOutcome.Ignored);
-        var context = _hero.StartContext(HeroClickGoal.None, null, request.Item);
-        if (!request.OnObject)
+        var context = _hero.StartContext(HeroClickGoal.None, null, request.Item, request.Pressed);
+        if (request.Pressed is null)
         {
-            // The starter 0x434F80 asks for no main run, but refuses an equal throw that is queued: one of the same item, at whatever tile.
+            // The starter 0x434F80 asks for no main run, but refuses an equal throw that is queued: one of the same item at a tile, whichever tile.
             if (context.EqualGoalQueued) return new(HeroRequestOutcome.Ignored);
-            return new(_hero.StartThrow(request.Item, request.Tile) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused);
+            return new(_hero.StartThrow(request.Item, request.Tile, request.Pressed) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused);
         }
         // ARC-COMBAT-1949: the press on an object takes the click's start branch (an equal throw already queued is ignored with the option on; its flags are the keyboard's at the press, which the request does not carry).
         var start = HeroClickRules.ClickStartOf(_hero.Options().AutoAttack, facts.InRound, facts.HasMainRun, context.EqualGoalQueued, false, context.MainDepth, context.MainTopIdle, context.FidgetMain);
         if (start is HeroClickStart.Ignored or HeroClickStart.FlagsOnly or HeroClickStart.QueueBeneath) return new(HeroRequestOutcome.Ignored, Start: start);
-        return new(_hero.StartThrow(request.Item, request.Tile) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, Start: start);
+        return new(_hero.StartThrow(request.Item, request.Tile, request.Pressed) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, Start: start);
     }
 
     /// <summary>ARC-COMBAT-1943: the click facts the rules would read for a press on <paramref name="target"/> now (the smoke reads the hero's spell flags through them).</summary>
