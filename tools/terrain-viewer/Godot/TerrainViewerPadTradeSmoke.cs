@@ -224,7 +224,7 @@ public partial class ViewerToolsApp
         {
             (_controllerClockForSelfTest, _worldFocusSimulationForSelfTest, _worldFocused) = (() => clock, true, true);
             SelectSimulatedPadForSelfTest();
-            _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             var shop = await open();
             await Press(JoyButton.LeftStick);
             var layers = _pad.Layers;

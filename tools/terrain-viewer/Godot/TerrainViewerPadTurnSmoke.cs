@@ -107,7 +107,7 @@ public partial class ViewerToolsApp
             ResetControllersForSelfTest();
             (_controllerClockForSelfTest, _worldFocusSimulationForSelfTest, _worldFocused, _turnBasedSetting, _aiForSmoke) = (() => clock, true, true, true, true);
             SelectSimulatedPadForSelfTest();
-            _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             _gameBarForSelfTest = true;
             // Alone the stage begins under the live clock, which no frame may fall behind, nor behind what the world has seen of it (a slow start leaves many seconds there).
             static int Whole(SimulationTime? time) => time is { } at ? (int)(at.Value.Numerator / at.Value.Denominator) : 0;

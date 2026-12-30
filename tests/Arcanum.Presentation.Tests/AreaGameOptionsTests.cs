@@ -247,26 +247,25 @@ public sealed class AreaGameOptionsTests
         foreach (var control in new[] { scheme, prompts })
         {
             Assert.IsTrue(control.Project && control.Shown && control.Kind == AreaOptionKind.List && control.LabelMessage is null, control.Option + " is a shown project list");
-            Assert.AreEqual(0, control.Default, control.Option + " defaults to the first value (Original, Auto)");
+            Assert.AreEqual(0, control.Default, control.Option + " defaults to the first value (the pad's interface, Auto)");
         }
         Assert.AreEqual((Enum.GetValues<ControlChoice>().Length - 1, Enum.GetValues<PromptStyle>().Length - 1), (scheme.Max, prompts.Max), "one value per enum value");
         Assert.AreNotEqual(scheme.Setting, prompts.Setting);
         var texts = AreaOptionsTexts.Project("test");
         CollectionAssert.AreEqual(new[] { "Controls", "Prompt style" }, new[] { scheme, prompts }.Select(texts.Label).ToArray());
-        CollectionAssert.AreEqual(new[] { "Original", "A Direct", "B Pointer", "C Touch+pad" }, Enumerable.Range(0, 4).Select(v => texts.Value(scheme, v)).ToArray());
+        CollectionAssert.AreEqual(new[] { "Pad Interface", "Original Windows" }, Enumerable.Range(0, 2).Select(v => texts.Value(scheme, v)).ToArray());
         CollectionAssert.AreEqual(new[] { "Auto", "Xbox", "PlayStation", "Nintendo", "Steam Deck" }, Enumerable.Range(0, 5).Select(v => texts.Value(prompts, v)).ToArray());
         // A game file never names them: the same texts with a game that answers everything.
         var game = AreaOptionsTexts.From((_, _) => "game text", "test");
         Assert.AreEqual("Controls", game.Label(scheme));
-        Assert.AreEqual("A Direct", game.Value(scheme, 1));
-        // The value shown comes from the host's choice; a touch scheme wins over a pad scheme (an old file with both reads as C).
+        Assert.AreEqual("Original Windows", game.Value(scheme, 1));
+        // The value shown comes from the host's choice.
         Assert.AreEqual((0, 0), (Values.Value(AreaOption.ControlScheme), Values.Value(AreaOption.PromptStyle)));
-        var chosenValue = Values with { Controls = new ControlSchemeSettings(Pad: PadScheme.Pointer, Prompts: PromptStyle.SteamDeck) };
-        Assert.AreEqual((2, 4), (chosenValue.Value(AreaOption.ControlScheme), chosenValue.Value(AreaOption.PromptStyle)));
-        Assert.AreEqual(3, (Values with { Controls = new ControlSchemeSettings(Pad: PadScheme.Direct, Touch: TouchScheme.TouchPad) }).Value(AreaOption.ControlScheme));
+        var chosenValue = Values with { Controls = new ControlSchemeSettings(ControlChoice.Original, PromptStyle.SteamDeck) };
+        Assert.AreEqual((1, 4), (chosenValue.Value(AreaOption.ControlScheme), chosenValue.Value(AreaOption.PromptStyle)));
         // A value change is a command and the list wraps (ARC-UI-013 OP3).
         Assert.AreEqual(new AreaMenuCommand(AreaMenuCommandKind.ChangeOption, Option: AreaOption.ControlScheme, Value: 1), menu.Change(0, 1));
-        Assert.AreEqual(new AreaMenuCommand(AreaMenuCommandKind.ChangeOption, Option: AreaOption.ControlScheme, Value: 3), menu.Change(0, -1), "the list wraps back to its last value");
+        Assert.AreEqual(new AreaMenuCommand(AreaMenuCommandKind.ChangeOption, Option: AreaOption.ControlScheme, Value: 1), menu.Change(0, -1), "the list wraps back to its last value");
         Assert.AreEqual(new AreaMenuCommand(AreaMenuCommandKind.ChangeOption, Option: AreaOption.PromptStyle, Value: 1), menu.Change(1, 1));
         menu.Type('v');
         Assert.AreEqual(new AreaMenuCommand(AreaMenuCommandKind.ChangeOption, Option: AreaOption.CombatTaunts, Value: 0), menu.Change(4, 1), "the combat taunts line is on by default; On wraps to Off");
@@ -279,7 +278,7 @@ public sealed class AreaGameOptionsTests
         menu.Type('c');
         var texts = AreaOptionsTexts.From((_, _) => "game text", "test");
         var settings = AreaGameSettings.Defaults;
-        CollectionAssert.AreEqual(new[] { "Controls: Original", "Prompt style: Auto", "Pad Pause: On", "Pad Holds: Hold", "Left Deadzone: 5/10", "Left Speed: 5/10", "Right Deadzone: 5/10", "Right Speed: 5/10" },
+        CollectionAssert.AreEqual(new[] { "Controls: Pad Interface", "Prompt style: Auto", "Pad Pause: On", "Pad Holds: Hold", "Left Deadzone: 5/10", "Left Speed: 5/10", "Right Deadzone: 5/10", "Right Speed: 5/10" },
             menu.Controls.Select(control => texts.Label(control) + ": " + texts.Value(control, (Values with { Controls = settings.Controls }).Value(control.Option)!.Value)).ToArray());
         foreach (var (option, value) in new[] { (AreaOption.PadPause, 0), (AreaOption.PadHolds, 1), (AreaOption.PadGait, 1), (AreaOption.LeftDeadzone, 1), (AreaOption.LeftSensitivity, 2), (AreaOption.RightDeadzone, 8), (AreaOption.RightSensitivity, 10) })
         {

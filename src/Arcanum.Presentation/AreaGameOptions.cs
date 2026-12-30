@@ -75,7 +75,7 @@ public static class AreaOptionTable
     public const int TestTaskCount = 8;
     /// <summary>ARC-UI-1797: the original registers "text duration" 6 (OP5); the Video page shows it and the settings file keeps it.</summary>
     public const int TextDurationDefault = 6, TextDurationMax = 10;
-    /// <summary>ARC-GPAD-1374, ARC-GPAD-1463: the controller scheme controls' values (project lists, no game file): <see cref="ControlChoice"/> (the
+    /// <summary>ARC-GPAD-1374, ARC-GPAD-1463: the pad controls' values (project lists, no game file): <see cref="ControlChoice"/> (the
     /// Controls line) and <see cref="Arcanum.Input.PromptStyle"/> in their order, the pad pause off and on, and <see cref="PadHoldMode"/> in its order.</summary>
     public const string ControlSchemes = "project:control scheme", PromptStyles = "project:prompt style",
         PadPauses = "project:pad pause", PadHoldModes = "project:pad holds", PadGaits = "project:pad gait", AnswersWaits = "project:answers wait", NearSlotsShown = "project:near slots";
@@ -102,11 +102,11 @@ public static class AreaOptionTable
         new(AreaOption.Music, AreaOptionsPage.Sound, 2, AreaOptionKind.Slider, 10, 10, null, "music volume", 5, null),
         // ARC-UI-014: the rule mode (owner decision D8: the settings menu may switch it in play), after the original's eight Game slots.
         new(AreaOption.Rules, AreaOptionsPage.Game, 8, AreaOptionKind.List, 1, 1, RuleModes, "rules", (int)RuleMode.Steamwoven, null, Project: true),
-        // ARC-GPAD-1463 (concept docs/input/controller-schemes.md §0.1, owner request 2026-11-12): one Controls line, the original or one of the three
-        // experimental schemes, switching at run time and saved with the game settings. The original mouse and keyboard are live in every value.
+        // ARC-GPAD-1463 (concept docs/input/controller-schemes.md §0.1, owner request 2026-11-12): one Controls line: what a pad in hand plays
+        // with, switching at run time and saved with the game settings. The original mouse and keyboard are live in every value.
         // ARC-GPAD-1374: the prompt style (the glyph family override) sits beside it. ARC-UI-1737: the Game page holds the original's eight slots (the
         // seven original lines it shows or will show, and Rules), so the two lines left it; they are the first of the page Controls.
-        new(AreaOption.ControlScheme, AreaOptionsPage.Controls, 0, AreaOptionKind.List, 3, 3, ControlSchemes, "control scheme", (int)ControlChoice.Original, null, Project: true),
+        new(AreaOption.ControlScheme, AreaOptionsPage.Controls, 0, AreaOptionKind.List, 1, 1, ControlSchemes, "controls", (int)ControlChoice.Gamepad, null, Project: true),
         new(AreaOption.PromptStyle, AreaOptionsPage.Controls, 1, AreaOptionKind.List, 4, 4, PromptStyles, "prompt style", (int)Arcanum.Input.PromptStyle.Auto, null, Project: true),
         // ARC-GPAD-1376: the opt-in evidence log of the controller test (concept §0.8) and the marker of the test script's task (concept §5: the log's task
         // start and end lines, so the summariser can time it); off at every start, never saved. ARC-UI-1737: the original's Violence Filter needs a Game page
@@ -144,7 +144,7 @@ public sealed record AreaGameOptions(int Difficulty, int CombatMode, bool AutoAt
     RuleMode Rules = RuleMode.Steamwoven, int Floats = FloaterRules.DefaultLevel, int FloatSpeed = FloaterRules.DefaultSpeed, bool EvidenceLog = false, int TestTask = 0,
     ControlSchemeSettings? Controls = null, bool CombatTaunts = true, bool ViolenceFilter = false, int Brightness = 0, bool AutoSwitchWeapons = false, bool FollowerSkills = true, int TextDuration = AreaOptionTable.TextDurationDefault)
 {
-    /// <summary>ARC-GPAD-1374: the controller scheme choice the three lines show (the defaults when the host passes none).</summary>
+    /// <summary>ARC-GPAD-1374: the pad's settings the page Controls shows (the defaults when the host passes none).</summary>
     public ControlSchemeSettings Schemes => Controls ?? ControlSchemeSettings.Default;
 
     /// <summary>A shown control's value; null for a hidden one.</summary>
@@ -238,16 +238,14 @@ public sealed record AreaGameSettings
     /// <summary>ARC-DEV-350: the folder the player chose for <see cref="HdPackSourceMode.Custom"/> (a pack or a folder of packs); null until chosen.</summary>
     public string? HdPackPath { get; init; }
 
-    /// <summary>ARC-GPAD-1374: the experimental controller scheme choice (concept §0.1): the pad scheme, the touch scheme and the prompt glyph
-    /// family; all default to Off/Off/Auto. The original mouse and keyboard stay live whatever they hold.</summary>
-    public PadScheme Pad { get; init; }
-    public TouchScheme Touch { get; init; }
+    /// <summary>What a pad in hand plays with, the options line Controls.</summary>
+    public ControlChoice Control { get; init; }
     public PromptStyle Prompts { get; init; }
-    /// <summary>The pause, hold and stick switches of the pad schemes, the options window's page Controls.</summary>
+    /// <summary>The pause, hold and stick switches of the pad, the options window's page Controls.</summary>
     public PadPreferences PadPreferences { get; init; } = PadPreferences.Default;
 
-    /// <summary>The three as the foundation core's record (a value outside its enum reads as its default there; a file with both a pad and the touch scheme on is C alone, as the Controls line shows it).</summary>
-    public ControlSchemeSettings Controls { get { var raw = new ControlSchemeSettings(ControlSchemeSettings.CurrentVersion, Pad, Touch, Prompts) { Preferences = PadPreferences }.Validated(); return raw.WithChoice(raw.Choice); } }
+    /// <summary>The settings of the pad as the foundation's record; a value outside its enum reads as its default there.</summary>
+    public ControlSchemeSettings Controls => new ControlSchemeSettings(Control, Prompts) { Preferences = PadPreferences }.Validated();
 
     /// <summary>The "text floaters" level (<see cref="FloaterRules.Never"/>, messages, numbers).</summary>
     public int Floats
@@ -290,6 +288,15 @@ public sealed record AreaGameSettings
         get => _floatSpeed;
         init => _floatSpeed = value is < 0 or > FloaterRules.MaxSpeed ? throw new ArgumentOutOfRangeException(nameof(value)) : value;
     }
+
+    /// <summary>The player chose the combat mode, by Default Combat Mode or by the key of the mode; a value that came with a loaded round or a new game is no choice.</summary>
+    public bool CombatModeChosen { get; init; }
+
+    /// <summary>The settings with a combat mode the player chose.</summary>
+    public AreaGameSettings ChooseCombatMode(int mode) => WithCombatMode(mode) with { CombatModeChosen = true };
+
+    /// <summary>The settings a new game starts with: turn-based when a pad is in hand and the player never chose the mode (owner, 2026-12-28), else as they are. Not a choice by itself.</summary>
+    public AreaGameSettings ForNewGame(bool padInHand) => padInHand && !CombatModeChosen ? WithCombatMode(1) : this;
 
     public static AreaGameSettings Defaults { get; } = new(1, RealTimeCombatRules.TurnBasedDefault, RealTimeCombatRules.AutoAttackDefault);
 
@@ -403,7 +410,7 @@ public sealed class AreaOptionsTexts
     {
         [AreaOptionTable.RuleModes] = ["Steamwoven", "Original"],
         [AreaOptionTable.EvidenceLogValues] = ["Off", "On", "Task 1", "Task 2", "Task 3", "Task 4", "Task 5", "Task 6", "Task 7", "Task 8"],
-        [AreaOptionTable.ControlSchemes] = ["Original", "A Direct", "B Pointer", "C Touch+pad"],
+        [AreaOptionTable.ControlSchemes] = ["Pad Interface", "Original Windows"],
         [AreaOptionTable.PromptStyles] = ["Auto", "Xbox", "PlayStation", "Nintendo", "Steam Deck"],
         [AreaOptionTable.PadPauses] = ["Off", "On"],
         [AreaOptionTable.PadHoldModes] = ["Hold", "Toggle"],

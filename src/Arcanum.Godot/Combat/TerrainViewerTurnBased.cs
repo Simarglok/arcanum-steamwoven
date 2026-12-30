@@ -106,7 +106,7 @@ public partial class TerrainViewerApp
         public AreaCompanionGroup? CompanionGroup => app._areaCompanions;
         public AreaAiHost? BuiltAi => app._aiHost;
         public bool TurnBasedSetting { get => app._turnBasedSetting; set => app._turnBasedSetting = value; }
-        public void SaveTurnBasedSetting(bool value) => app.SaveGameSettings(app._gameSettings with { TurnBased = value });
+        public void SaveTurnBasedSetting(bool value, bool chosen) => app.SaveGameSettings(app._gameSettings with { TurnBased = value, CombatModeChosen = chosen || app._gameSettings.CombatModeChosen });
         public ISessionCombatWorld World() => app.AreaCombatWorldNow();
         public AreaAiHost? Ai() => app.AreaAiHostNow();
         public SessionCombatExit CombatExit() => app.CombatExitFacts();

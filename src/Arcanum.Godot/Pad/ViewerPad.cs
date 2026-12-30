@@ -37,7 +37,6 @@ internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNoteP
     bool WorldMenuPause { get; }
     void RecordPadPause(bool on);
 
-    bool WindowOverWorld { get; }
     AreaTextFonts? TextFonts();
     AreaGameBarPanel? GameBar { get; }
     /// <summary>The quantity question stands where the prompt line would.</summary>
@@ -52,8 +51,8 @@ internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNoteP
 /// <summary>
 /// The pad in the client: which device is in hand, the pad's layers (<see cref="PadStack"/>) and the prompt line. Every input event of any pad (never assumed to
 /// be device 0), the mouse, the keyboard and the touch screen goes to the active-device tracker ("last meaningful input wins", 250 ms hysteresis). While the
-/// mouse or keyboard is in hand the line is empty and the layers get nothing, so the original controls are unchanged (KM-01). With "A Direct" on the line
-/// Controls of the Options window and a pad in hand the layers take its presses (docs/input/controller-schemes.md); a screen without a layer of its own
+/// mouse or keyboard is in hand the line is empty and the layers get nothing, so the original controls are unchanged (KM-01). With a pad in hand the layers
+/// take its presses, unless the line Controls of the Options window keeps the original's windows (docs/input/controller-schemes.md); a screen without a layer of its own
 /// leaves them to the original's window. What has a layer is drawn by <see cref="PadCanvas"/>.
 /// </summary>
 internal sealed class ViewerPad
@@ -154,7 +153,7 @@ internal sealed class ViewerPad
         {
             if (_controllers is not null) return _controllers;
             _controllers = new ControllerFoundation(PadIdentityOf, HostIsSteamDeck, _client.Controls);
-            GD.Print($"ARC-GPAD-1374 controllers pad={_controllers.Settings.Pad} touch={_controllers.Settings.Touch} prompts={_controllers.Settings.Prompts} steamDeckHost={HostIsSteamDeck}");
+            GD.Print($"ARC-GPAD-1374 controllers controls={_controllers.Settings.Choice} prompts={_controllers.Settings.Prompts} steamDeckHost={HostIsSteamDeck}");
             return _controllers;
         }
     }
@@ -166,9 +165,9 @@ internal sealed class ViewerPad
     internal bool PadPauseHeld => Controllers.HoldsPause(_client.PauseSurfaces | (Plays && (Layers.StopsWorld || _slots.IsOpen && _client.WeaponReady) ? PadPauseSurface.Radial : PadPauseSurface.None), _client.InTurnBasedRound);
 
     // The option that chooses the interface cannot be reached without a pad that works in the main menu.
-    private bool LayersRule => Controllers.Settings.Pad == PadScheme.Direct || _client.BeforeGame;
+    private bool LayersRule => Controllers.Settings.Choice == ControlChoice.Gamepad || _client.BeforeGame;
 
-    /// <summary>The pad plays by the layers: a pad is in hand, and "A Direct" is chosen or the game has not begun.</summary>
+    /// <summary>The pad plays by the layers: a pad is in hand, and the original's windows are not chosen or the game has not begun.</summary>
     public bool Plays => Controllers.Device == ActiveDevice.Pad && LayersRule;
 
     /// <summary>The layers had the pad in the last frame too: the press that takes it in hand is not theirs.</summary>
@@ -277,9 +276,7 @@ internal sealed class ViewerPad
         if (_client.Talk is { } talk) talk.StandsBack = Plays && (!talk.IsOpen || Layers.Layers[0] is PadTalkPage);
         if (_pages.Reading is { } document) document.StandsBack = Plays && (!document.IsOpen || Layers.Layers[0] is PadReadingPage { ShowsPicture: false });
         if (controllers.PauseChanged(PadPauseHeld && !_client.WorldMenuPause) is { } paused) _client.RecordPadPause(paused);
-        // The bottom line of every open window, else the plain play line; the near-target prompt waits for a scheme's target highlight.
-        var context = _client.WindowOverWorld ? PromptContext.Modal : PromptContext.Play;
-        var text = ShowCanvas() ? string.Empty : LayerPrompts() is { Length: > 0 } prompts ? prompts : controllers.Strip(context);
+        var text = ShowCanvas() ? string.Empty : LayerPrompts();
         PlacePromptStrip();
         // The fonts are read once a module and only when a strip shows (a start with the mouse in hand reads nothing).
         var fonts = text.Length == 0 ? null : _client.TextFonts();

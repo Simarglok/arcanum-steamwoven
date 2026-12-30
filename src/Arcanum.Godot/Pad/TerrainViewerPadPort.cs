@@ -191,7 +191,6 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     bool IViewerPadPort.InTurnBasedRound => InTurnBasedRound;
     bool IViewerPadPort.WorldMenuPause => WorldMenuPause;
     void IViewerPadPort.RecordPadPause(bool on) => RecordPadPause(on);
-    bool IViewerPadPort.WindowOverWorld => !IsWorld || WorldModal;
     AreaTextFonts? IViewerPadPort.TextFonts() => TextFonts();
     AreaGameBarPanel? IViewerPadPort.GameBar => _gameBarPanel;
     bool IViewerPadPort.QuantityAskedInStrip => (_gameBarPanel is { Visible: true } || _barterInShop) && AskingQuantityHost is { Quantity: not null };

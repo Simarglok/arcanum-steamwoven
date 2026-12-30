@@ -19,7 +19,7 @@ public enum EvidenceCommand
 /// a command the game turned down; <see cref="Cancelled"/> a started pick or radial that was dropped.</summary>
 public enum EvidenceOutcome { Ok, Cancelled, Refused, WrongTarget }
 
-/// <summary>The control scheme in force: the original mouse and keyboard alone, or the experimental scheme chosen in Options.</summary>
+/// <summary>The controls in force: the original's, or <see cref="Direct"/>, the gamepad interface. No new line has the other two; logs of the three schemes do.</summary>
 public enum EvidenceScheme { Original, Direct, Pointer, TouchPad }
 
 /// <summary>One evidence line. <paramref name="Millis"/> is time since the session started (no wall-clock time, no date).

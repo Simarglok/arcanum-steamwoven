@@ -37,10 +37,10 @@ public partial class ViewerToolsApp
         _controllerClockForSelfTest = () => clock;
         try
         {
-            _gameSettings = settings with { Pad = PadScheme.Pointer, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default };
-            Window(false, "a scheme with the mouse in hand");
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default };
+            Window(false, "the mouse in hand");
             Hand(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = MachinePadIdCount });
-            Window(true, "scheme B with the pad in hand");
+            Window(true, "the pad in hand");
             InventoryKey(Key.I); production(16);
             require(InventoryOpen && paused(), "the open inventory stops the world again");
             var trying = _pickPocketTrying;
@@ -54,14 +54,10 @@ public partial class ViewerToolsApp
             require(_interfaceWindows.Close(InterfaceMode.SpellTarget), "the target pick closed");
             production(16);
             require(!paused() && WorldMilliseconds() - pick == 16, "the end of the pick resumes");
-            Controllers.RadialOpen = true; production(16);
-            require(paused(), "a radial stops the world");
-            Controllers.RadialOpen = false; production(16);
-            require(!paused(), "the closed radial resumes");
             _gameSettings = _gameSettings with { PadPreferences = new(PauseRealTime: false) }; Controllers.Apply(_gameSettings.Controls);
             Window(false, "the setting off");
-            _gameSettings = _gameSettings with { Pad = PadScheme.Off, PadPreferences = PadPreferences.Default }; Controllers.Apply(_gameSettings.Controls);
-            Window(false, "the original controls");
+            _gameSettings = _gameSettings with { Control = ControlChoice.Original, PadPreferences = PadPreferences.Default }; Controllers.Apply(_gameSettings.Controls);
+            Window(false, "the original's windows with the pad in hand");
         }
         finally { _gameSettings = settings; ResetControllersForSelfTest(); }
         GD.Print("ARC-GPAD-1375 native-smoke pad pause PASS");

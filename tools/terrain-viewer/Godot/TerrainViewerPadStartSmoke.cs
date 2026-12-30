@@ -82,7 +82,7 @@ public partial class ViewerToolsApp
             _saveLibraryForSelfTest = new(saves);
             (_controllerClockForSelfTest, _worldFocusSimulationForSelfTest, _worldFocused) = (() => clock, true, true);
             SelectSimulatedPadForSelfTest();
-            _gameSettings = settings with { Pad = PadScheme.Off, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default, HdInterface = System.Environment.GetEnvironmentVariable("ARC_PAD_START_HD") == "1" };
+            _gameSettings = AreaGameSettings.Defaults with { HdInterface = System.Environment.GetEnvironmentVariable("ARC_PAD_START_HD") == "1" };
             ConfigureControllers(); SyncInterfaceHd();
             if (System.Environment.GetEnvironmentVariable("ARC_PAD_START_SIZE")?.Split('x').Select(int.Parse).ToArray() is [var wide, var high])
                 (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize) = (Window.ContentScaleModeEnum.Viewport, Window.ContentScaleAspectEnum.Ignore, new(wide, high));
@@ -95,6 +95,9 @@ public partial class ViewerToolsApp
             Shows(AreaMenuWindow.Main, "A Choose");
             Require(_mainMenuPanel!._art._hovered == _mainMenu!.Focus, "the line in focus is lit, though the mouse had moved: " + _mainMenuPanel._art._hovered);
             await Picture("main-menu");
+            _gameSettings = _gameSettings with { Control = ControlChoice.Original }; ConfigureControllers(); await Frames(2);
+            Shows(AreaMenuWindow.Main, "A Choose");
+            _gameSettings = _gameSettings with { Control = ControlChoice.Gamepad }; ConfigureControllers();
             await Press(JoyButton.B, JoyButton.Start);
             Shows(AreaMenuWindow.Main, "A Choose");
 
@@ -184,8 +187,9 @@ public partial class ViewerToolsApp
             await Until(() => !MainMenuOpen && _mainMenu is null && _areaSession?.QueryHero() is not null, "the game begins");
             await Frames(3);
 
-            // Without "A Direct" the game itself is played as before; the first step goes with the stick.
-            Require(!_pad.Plays && layers.LeavesInputToOriginal | layers.Top is PadWorldPage && Prompts() == "none", "no layer in the game: " + State());
+            // No setting was touched: the pad has its page of the world, and the new game is turn-based though nobody chose it.
+            Require(_pad.Plays && layers.Top is PadWorldPage, "the page of the world: " + State());
+            Require(_turnBasedSetting && _gameSettings is { TurnBased: true, FastTurnBased: false, CombatModeChosen: false }, $"the new game is turn-based: {_turnBasedSetting}, {_gameSettings}");
             var from = ActorCell();
             _worldTestTime = WorldTime; // to the end of this process: the frames below run ahead of the live clock, which may not go back
             // The world takes the stick only after it has seen it at rest.
@@ -213,10 +217,8 @@ public partial class ViewerToolsApp
             catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException) { GD.Print("pad-start smoke: temporary saves not removed: " + exception.GetType().Name); }
         }
 
-        // The game is played with the pad's interface now, as after the choice of "A Direct".
         async Task Die(RuleMode rules)
         {
-            _gameSettings = _gameSettings with { Pad = PadScheme.Direct }; ConfigureControllers();
             await Press(JoyButton.LeftStick);
             var game = _areaSession!;
             Require(game.SelectRules(rules) != GameSessionDisposition.Rejected, $"the rules {rules}");

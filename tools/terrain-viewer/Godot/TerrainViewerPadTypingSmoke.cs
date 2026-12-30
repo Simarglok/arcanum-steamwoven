@@ -170,9 +170,9 @@ public partial class ViewerToolsApp
         var (library, folder) = (_saveLibraryForSelfTest, ViewerAutomatedStorage.TempFolder("pad-typing-"));
         async Task Shot(string part)
         {
-            foreach (var (scheme, name) in new[] { (PadScheme.Off, "-before"), (PadScheme.Direct, "") })
+            foreach (var (scheme, name) in new[] { (ControlChoice.Original, "-before"), (ControlChoice.Gamepad, "") })
             {
-                _gameSettings = _gameSettings with { Pad = scheme }; ConfigureControllers();
+                _gameSettings = _gameSettings with { Control = scheme }; ConfigureControllers();
                 await frames(2);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 using var image = GetViewport().GetTexture().GetImage();

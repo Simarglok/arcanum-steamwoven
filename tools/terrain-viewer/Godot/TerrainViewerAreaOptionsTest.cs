@@ -161,51 +161,45 @@ public partial class ViewerToolsApp
             void Hand(InputEvent input) { ObserveControllerInput(input); clock += .3; SyncControllerPrompts(); }
             Hand(new InputEventJoypadButton { Device = SimulatedOtherPadId, ButtonIndex = JoyButton.A, Pressed = true });
             Require(Controllers.Device == ActiveDevice.Pad && Controllers.PadDeviceId == SimulatedOtherPadId && Controllers.Family == GlyphFamily.PlayStation
-                && PromptStripForSelfTest.StartsWith("PlayStation pad", StringComparison.Ordinal) && PromptStripForSelfTest.Contains("original controls", StringComparison.Ordinal),
+                && PromptStripForSelfTest.Length == 0 && _pad.Canvas is { Visible: true },
                 "the other pad is in hand, PlayStation glyphs: " + PromptStripForSelfTest);
             Require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options, "a change of device resets no window");
             // ARC-UI-2968: the strip is art text in the original's text font (a synthetic face here), never a Godot Label; without the font it draws nothing.
             var cell = new AreaInterfaceFrame(5, 8, Enumerable.Repeat((byte)255, 5 * 8 * 4).ToArray(), 6);
             TextFontsForSelfTest = new AreaTextFonts(new AreaArtFontFace(Enumerable.Repeat(cell, 225).ToArray()), new AreaArtFontFace(Enumerable.Repeat(cell, 225).ToArray()));
+            // A window without a page of the pad has the line; the layer stands for one here.
+            _pad.Layers.Open(new Arcanum.Presentation.Pad.PadOriginalPage(Arcanum.Presentation.Pad.PadPages.PlainWindow));
             clock += .3; SyncControllerPrompts();
             try
             {
-            Require(PromptStripDrawnForSelfTest && PromptArtForSelfTest is { Items.Count: 1 } && PromptArtForSelfTest.Items[0].Lines.Sum(line => line.Glyphs.Count) > 10
-                && PromptStripForSelfTest.StartsWith("PlayStation pad", StringComparison.Ordinal), "the strip draws art text with the font: " + PromptStripForSelfTest);
+            Require(PromptStripDrawnForSelfTest && PromptArtForSelfTest is { Items.Count: 1 } && PromptArtForSelfTest.Items[0].Lines.Sum(line => line.Glyphs.Count) >= 10
+                && PromptStripForSelfTest == "Circle Back", "the strip draws art text with the font: " + PromptStripForSelfTest);
             }
             finally { TextFontsForSelfTest = null; }
             clock += .3; SyncControllerPrompts();
-            Require(!PromptStripDrawnForSelfTest && PromptStripForSelfTest.StartsWith("PlayStation pad", StringComparison.Ordinal), "without the font the strip draws nothing");
+            Require(!PromptStripDrawnForSelfTest && PromptStripForSelfTest == "Circle Back", "without the font the strip draws nothing");
+            _pad.Layers.Close(Arcanum.Presentation.Pad.PadPages.PlainWindow);
             panel.ChangeForSelfTest(1, 1);
             Require(_gameSettings.Prompts == PromptStyle.Xbox && Controls()[1] == "Prompt style: Xbox" && Controllers.Family == GlyphFamily.Xbox, "the override wins: " + Controls()[1]);
             panel.ChangeForSelfTest(1, -1); panel.ChangeForSelfTest(1, -1);
             Require(_gameSettings.Prompts == PromptStyle.SteamDeck && Controls()[1] == "Prompt style: Steam Deck", "a list wraps back to its last value");
             panel.ChangeForSelfTest(1, 1);
             Require(_gameSettings.Prompts == PromptStyle.Auto && Controllers.Family == GlyphFamily.PlayStation, "Auto follows the pad again");
-            Require(_mainMenu!.Page == AreaOptionsPage.Controls && Controls()[0] == "Controls: Original", "the page holds the Controls line before the prompt style: " + string.Join("|", Controls()));
-            panel.ChangeForSelfTest(0, 1);
-            Require(_gameSettings.Pad == PadScheme.Direct && _gameSettings.Touch == TouchScheme.Off && Controls()[0] == "Controls: A Direct" && Controllers.Settings.Pad == PadScheme.Direct,
-                "Controls: A Direct at once: " + Controls()[0]);
+            Require(_mainMenu!.Page == AreaOptionsPage.Controls && Controls()[0] == "Controls: Pad Interface", "the page holds the Controls line before the prompt style: " + string.Join("|", Controls()));
             clock += .3; SyncControllerPrompts();
-            Require(PromptStripForSelfTest.Length == 0 && _pad.Canvas is { Visible: true } prompts && prompts.Marks.Any(mark => mark.Text == "Cross"),
-                "the prompts of the pad's own layer take the strip's place: " + PromptStripForSelfTest);
+            Require(PromptStripForSelfTest.Length == 0 && _pad.Canvas is { Visible: true } prompts && prompts.Marks.Any(mark => mark.Text == "Cross"), "the pad's own layer has the prompts, with no setting touched: " + PromptStripForSelfTest);
             panel.ChangeForSelfTest(0, 1);
-            Require(_gameSettings.Pad == PadScheme.Pointer && Controls()[0] == "Controls: B Pointer", "B Pointer");
+            Require(_gameSettings.Control == ControlChoice.Original && Controls()[0] == "Controls: Original Windows" && Controllers.Settings.Choice == ControlChoice.Original, "Original Windows at once: " + Controls()[0]);
+            clock += .3; SyncControllerPrompts();
+            Require(PromptStripForSelfTest.Length == 0, "no line names a choice: " + PromptStripForSelfTest);
             Hand(new InputEventScreenTouch { Index = 0, Position = new(100, 100), Pressed = true });
-            Require(Controllers.Device == ActiveDevice.Touch && PromptStripForSelfTest.StartsWith("Touch", StringComparison.Ordinal) && PromptStripForSelfTest.Contains("original controls", StringComparison.Ordinal),
-                "a touch is in hand: " + PromptStripForSelfTest);
-            panel.ChangeForSelfTest(0, 1);
-            Require(_gameSettings.Touch == TouchScheme.TouchPad && _gameSettings.Pad == PadScheme.Off && Controls()[0] == "Controls: C Touch+pad", "Controls: C Touch+pad (no pad scheme beside it)");
-            clock += .3; SyncControllerPrompts();
-            Require(PromptStripForSelfTest == "Touch - C Touch+pad", "touch line: " + PromptStripForSelfTest);
-            foreach (var shown in new[] { "mouse", "keyboard", "click", "Esc" })
-                Require(!PromptStripForSelfTest.Contains(shown, StringComparison.OrdinalIgnoreCase), "no mouse or keyboard glyph on touch: " + PromptStripForSelfTest);
+            Require(Controllers.Device == ActiveDevice.Touch && PromptStripForSelfTest.Length == 0, "a touch is in hand and has no line: " + PromptStripForSelfTest);
             Hand(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = new(300, 300) });
             clock += 1; Hand(new InputEventKey { Keycode = Key.A, PhysicalKeycode = Key.A, Pressed = true });
-            Require(Controllers.Device == ActiveDevice.KeyboardMouse && PromptStripForSelfTest.Length == 0, "the mouse takes the strip away: " + PromptStripForSelfTest);
+            Require(Controllers.Device == ActiveDevice.KeyboardMouse && PromptStripForSelfTest.Length == 0, "nor have the mouse and the keyboard: " + PromptStripForSelfTest);
             Require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options, "the window stayed open through every device change");
             panel.ChangeForSelfTest(0, 1);
-            Require(_gameSettings.Pad == PadScheme.Off && _gameSettings.Touch == TouchScheme.Off && Controls()[0] == "Controls: Original", "the list wraps back to Original");
+            Require(_gameSettings.Control == ControlChoice.Gamepad && Controls()[0] == "Controls: Pad Interface", "the list wraps back to Pad Interface");
 
             // Every pad switch of the page changes at once and reaches the foundation.
             foreach (var (line, step) in new[] { (2, 1), (3, 1), (4, -1), (5, 1), (6, 1), (7, -1) }) panel.ChangeForSelfTest(line, step);
