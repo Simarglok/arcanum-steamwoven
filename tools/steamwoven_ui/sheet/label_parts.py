@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """ARC-UI-3299: the character sheet's permanent labels as kit parts, cut out of the player's own HD frame of the sheet.
 
-    python3 -B tools/steamwoven_ui/label_parts.py list
-    python3 -B tools/steamwoven_ui/label_parts.py build --hd-frame HD_char_maint.png --original-frame ORIG_char_maint.png [--out DIR] [--only ID,...]
-    python3 -B tools/steamwoven_ui/label_parts.py self-test
+    python3 -B tools/steamwoven_ui/sheet/label_parts.py list
+    python3 -B tools/steamwoven_ui/sheet/label_parts.py build --hd-frame HD_char_maint.png --original-frame ORIG_char_maint.png [--out DIR] [--only ID,...]
+    python3 -B tools/steamwoven_ui/sheet/label_parts.py self-test
 
 The sheet's art 22 bakes in the eight stat names (ST CN DX BE, IN WP PE CH) and the alignment dial's "E&G" with its two curls. The kit surface carries none of them (ARC-UI-3165), so the sheet needs them back
 in the old HD version's look: light silvery letters with their embossed edge and shadow, in the heading typeface (owner decision 2026-11-25, option "v", #3299). The game's own fonts do not give that look and cannot
@@ -30,12 +30,9 @@ from dataclasses import dataclass
 from operator import mul
 from pathlib import Path
 
-try:
-    from . import fixtures, pngio
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import fixtures  # type: ignore
-    import pngio  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import fixtures
+from tools.steamwoven_ui.shared import pngio
 
 HD = 4  # HD frame pixels per original unit (the pack's 4x art)
 ALPHA_FLOOR = 0.12  # a layer pixel fainter than this is the rebuild's residue, not lettering

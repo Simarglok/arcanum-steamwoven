@@ -9,7 +9,7 @@ outline (`outline_mask`, the original's fitted drawing `small_kit.INK_PATH`: the
 the shift d that makes the original's ink map, moved by d, match the kit's, by Gauss-Newton on the sum of squared differences of the two maps blurred by `BLUR` units (Lucas-Kanade): a *gradient* fit, linear in a small shift of the ink, with no grid
 and no peak to flatten. A reading of the ink-weighted centroids was tried first and fails on the real frames (it reads 0.5 to 1.5 units where the fit reads 0.0 to 0.1: the paper's texture inside the mask outweighs the faint ink), so it is not offered.
 
-**Bound (`python3 -B tools/steamwoven_ui/idle_centre.py --self-test`).** Arrows of both sides are drawn from the kit's own outline as faint 8-bit ink (45 luma levels on a flat page; jittered 32 x 32 supersampling with a seeded generator: no grid bias, deterministic, but the 0.03 margin at 1920 x 1080 is partly that noise) at 2560 x 1440,
+**Bound (`python3 -B tools/steamwoven_ui/checks/idle_centre.py --self-test`).** Arrows of both sides are drawn from the kit's own outline as faint 8-bit ink (45 luma levels on a flat page; jittered 32 x 32 supersampling with a seeded generator: no grid bias, deterministic, but the 0.03 margin at 1920 x 1080 is partly that noise) at 2560 x 1440,
 1920 x 1080 and 1024 x 768 scale (2.4, 1.8 and 1.28 px per unit), planted shifts of 0.1 to 0.2 unit in x, y and both, five pixel phases; the fit returns the planted shift within `SIZE_BOUND`: 0.03 unit (the AC of ARC-UI-5008) at 2560 and 1920,
 **0.035 unit at 1024 x 768** (measured worst 0.033): the stroke there is 1.28 px wide and the sampling of so thin a stroke limits the reading. This is the measured limit of the method, not of the kit. What the method cannot see: when the kit's
 ink and the original's differ in *shape* the fit settles between them, and *where* depends on the weighting. Measured on the real frames of the installed kit (ARC-UI-5008, left arrow idle at 2560, `REACH` 0.6 to 1.2 and `BLUR` 0.7 to 1.4):
@@ -53,12 +53,9 @@ from array import array
 from operator import mul
 from pathlib import Path
 
-if __package__ in (None, ""):
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import pngio
-    import small_kit
-else:
-    from . import pngio, small_kit
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.controls import small_kit
 
 SIZES = {"2560x1440": 2.4, "1920x1080": 1.8, "1024x768": 1.28}
 BOX_UNITS = (18, 22)

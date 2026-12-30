@@ -3,12 +3,12 @@
 of discs whose frames are NOT square and whose dome does not sit in the middle of the frame (the brass crescent beside it makes the frame wider and taller than the disc). Same rule as the round buttons (`round_kit.py`, rule E of slice 1):
 a generated plate per family and size, and the glyph, the state overlays BY RULE from the original's own frames.
 
-    python3 -B tools/steamwoven_ui/disc_kit.py refs   [--family KEY,...] [--frames DIR] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/disc_kit.py place  [--family KEY,...] [--source FILE] [--out FILE] [--local-root DIR]   (the generated dome -> the master's canvas at the original's place, with the derived provenance record; needs ImageMagick)
-    python3 -B tools/steamwoven_ui/disc_kit.py gloss  [--family KEY,...] [--ring FILE] [--fitted-dir DIR] [--out DIR] [--dry-run] [--frames DIR] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/disc_kit.py build  [--family KEY,...] [--out DIR] [--only NAME,...] [--dry-run] [--frames DIR] [--local-root DIR] [--plate-dir DIR]
-    python3 -B tools/steamwoven_ui/disc_kit.py sheet  --out FILE [--family KEY,...] [--zoom N] [--plate-dir DIR] ...   (before / after composite with English labels, needs ImageMagick)
-    python3 -B tools/steamwoven_ui/disc_kit.py self-test
+    python3 -B tools/steamwoven_ui/controls/disc_kit.py refs   [--family KEY,...] [--frames DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/controls/disc_kit.py place  [--family KEY,...] [--source FILE] [--out FILE] [--local-root DIR]   (the generated dome -> the master's canvas at the original's place, with the derived provenance record; needs ImageMagick)
+    python3 -B tools/steamwoven_ui/controls/disc_kit.py gloss  [--family KEY,...] [--ring FILE] [--fitted-dir DIR] [--out DIR] [--dry-run] [--frames DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/controls/disc_kit.py build  [--family KEY,...] [--out DIR] [--only NAME,...] [--dry-run] [--frames DIR] [--local-root DIR] [--plate-dir DIR]
+    python3 -B tools/steamwoven_ui/controls/disc_kit.py sheet  --out FILE [--family KEY,...] [--zoom N] [--plate-dir DIR] ...   (before / after composite with English labels, needs ImageMagick)
+    python3 -B tools/steamwoven_ui/controls/disc_kit.py self-test
 
 The parts of arts 32, 33, 201, 283 and 284, so of every button here (ARC-UI-5932), are made by `menu_backdrop.py` (`Disc.here`, owner 2026-12-25, ARC-UI-2934): the piece of ring painted into them is one pixel off the ring it covers, a slip of the pixels
 and no shape. Their faces are clean domes, and the even ring under them is a part of its own (`hardware.delete_ring`, `hardware.portrait_ring`).
@@ -42,16 +42,11 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import button_kit, pinned_source, pngio, prompt_library, round_kit
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import button_kit  # type: ignore
-    import pinned_source  # type: ignore
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
-    import round_kit  # type: ignore
+UI_TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.controls import button_kit, round_kit
+from tools.steamwoven_ui.shared import pinned_source, pngio
+from tools.steamwoven_ui.codex import prompt_library
 
 TOOL_VERSION = 1
 VOTE_DE = 4.0            # two frames agree on a plate cell when this close (CIE76)
@@ -696,7 +691,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
 
 def self_test() -> int:
     """The unit tests, run as the package module (they import this tool relatively, so not in this process when it runs as a script)."""
-    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.test_disc_kit"], cwd=HERE.parents[1]).returncode
+    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.controls.test_disc_kit"], cwd=UI_TOOLS.parents[1]).returncode
     print("DISC KIT self-test " + ("PASS" if code == 0 else "FAIL"))
     return 0 if code == 0 else 1
 

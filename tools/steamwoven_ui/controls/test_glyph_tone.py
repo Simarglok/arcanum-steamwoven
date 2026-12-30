@@ -8,7 +8,8 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from . import glyph_tone, pngio, tone_check
+from tools.steamwoven_ui.controls import glyph_tone
+from tools.steamwoven_ui.shared import pngio, tone_check
 
 DOME = (40, 50, 30)
 BRIGHT = (200, 150, 60)

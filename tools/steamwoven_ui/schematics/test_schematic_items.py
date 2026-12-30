@@ -5,8 +5,8 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import schematic_items as items  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.schematics import schematic_items as items  # noqa: E402
 
 LISTED, REAL = "i_elixir_of_hypnotic_suggestion.ART", "i_elixr_of_hypnotic_suggestion.ART"
 

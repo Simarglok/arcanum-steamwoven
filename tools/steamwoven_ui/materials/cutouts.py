@@ -7,10 +7,10 @@ Codex only makes the wood tile, as input of the strip method study #2457 (`tiles
 `tile-check` compares a returned tile with the ORIGINAL material (mean L*, chroma and the spread of brightness as in `tone_check`) and measures the seam ratio.
 Standard library only, on `pngio` and `tone_check`. Images stay under the ignored `local/` (SWI-PRV-1); only the list of rectangles and the prompts are in git.
 
-    python3 -B tools/steamwoven_ui/cutouts.py check
-    python3 -B tools/steamwoven_ui/cutouts.py cut [--local-root DIR]
-    python3 -B tools/steamwoven_ui/cutouts.py tiles-inbox [--local-root DIR]
-    python3 -B tools/steamwoven_ui/cutouts.py tile-check [--local-root DIR] [--results DIR] [--json]
+    python3 -B tools/steamwoven_ui/materials/cutouts.py check
+    python3 -B tools/steamwoven_ui/materials/cutouts.py cut [--local-root DIR]
+    python3 -B tools/steamwoven_ui/materials/cutouts.py tiles-inbox [--local-root DIR]
+    python3 -B tools/steamwoven_ui/materials/cutouts.py tile-check [--local-root DIR] [--results DIR] [--json]
 """
 from __future__ import annotations
 
@@ -21,15 +21,11 @@ import math
 import sys
 from pathlib import Path
 
-try:
-    from . import pngio, tone_check
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import pngio  # type: ignore
-    import tone_check  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import pngio, tone_check
 
-HERE = Path(__file__).resolve().parent
-PROMPTS = HERE / "prompts"
+UI_TOOLS = Path(__file__).resolve().parents[1]
+PROMPTS = UI_TOOLS / "prompts"
 CUTOUTS_FILE = PROMPTS / "cutouts.json"
 TILE_PROMPTS = PROMPTS / "tiles"  # not in prompts/ itself: prompt_library.py check lists every *.txt there as a library prompt
 LAYOUT_W, LAYOUT_H = 800, 600
@@ -52,7 +48,7 @@ def sha256_file(path: Path) -> str:
 
 
 def default_local_root() -> Path:
-    from prompt_library import default_local_root as root  # noqa: PLC0415  (same folder rule as the library)
+    from tools.steamwoven_ui.codex.prompt_library import default_local_root as root  # noqa: PLC0415  (same folder rule as the library)
     return root()
 
 

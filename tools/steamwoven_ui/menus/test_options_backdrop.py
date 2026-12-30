@@ -14,11 +14,11 @@ from unittest import mock
 import numpy as np
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_kit  # noqa: E402
-import options_backdrop as ob  # noqa: E402
-import plank  # noqa: E402
-from test_plank import wood  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import build_kit  # noqa: E402
+from tools.steamwoven_ui.menus import options_backdrop as ob  # noqa: E402
+from tools.steamwoven_ui.materials import plank  # noqa: E402
+from tools.steamwoven_ui.materials.test_plank import wood  # noqa: E402
 
 
 def scene() -> tuple[np.ndarray, np.ndarray]:
@@ -166,7 +166,7 @@ class OptionsTests(unittest.TestCase):
         for x, y in ob.FIELDS:
             self.assertTrue(ob.TOP < y and y + ob.FIELD[1] < ob.BOTTOM and x + ob.FIELD[0] < 800)
         self.assertEqual(ob.PART, build_kit.OPTIONS_PLATE)
-        kit = json.loads((Path(ob.__file__).parent / "kit.json").read_text())
+        kit = json.loads((Path(ob.__file__).parents[1] / "kit.json").read_text())
         rows = {part["id"]: part for part in kit["parts"]}
         self.assertEqual((rows[ob.PART]["status"], tuple(rows[ob.PART]["size"])), ("master", ob.SIZE))
         for name in build_kit.UNDRAWN_PLATES:

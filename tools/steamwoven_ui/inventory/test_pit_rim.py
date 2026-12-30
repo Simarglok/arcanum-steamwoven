@@ -5,7 +5,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.steamwoven_ui import fixtures, pit_rim, pngio, window_parts
+from tools.steamwoven_ui.kit import fixtures
+from tools.steamwoven_ui.inventory import pit_rim, window_parts
+from tools.steamwoven_ui.shared import pngio
 
 PIT = pit_rim.Pit("synthetic", "none", (10, 10, 70, 60), 4, 4, 80, 64)  # 8 px per unit
 ORIGINAL = {"rim": {"left": (120.0, 95.0, 50.0), "top": (125.0, 100.0, 50.0), "right": (156.0, 115.0, 66.0), "bottom": (160.0, 120.0, 70.0)}, "darkening": 0.12}

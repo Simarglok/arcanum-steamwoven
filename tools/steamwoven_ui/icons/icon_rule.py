@@ -13,9 +13,9 @@ Two jobs, both writing the `<art>-fNNN.png` frames and the `<art>.assembly.json`
 
 Frames are derived from the player's own art: write them only under `local/` (never committed). The tool refuses an output folder inside the checkout other than `local/`.
 
-    python3 -B tools/steamwoven_ui/icon_rule.py check  --frames FRAMES --pack PACK ART...
-    python3 -B tools/steamwoven_ui/icon_rule.py ghost  --frames FRAMES --pack PACK --out DIR ART...
-    python3 -B tools/steamwoven_ui/icon_rule.py upscale --frames FRAMES --out DIR [--mode square|smooth] ART...
+    python3 -B tools/steamwoven_ui/icons/icon_rule.py check  --frames FRAMES --pack PACK ART...
+    python3 -B tools/steamwoven_ui/icons/icon_rule.py ghost  --frames FRAMES --pack PACK --out DIR ART...
+    python3 -B tools/steamwoven_ui/icons/icon_rule.py upscale --frames FRAMES --out DIR [--mode square|smooth] ART...
 
 `FRAMES` is the census frame folder (`<art number or x>-<name>/f<N>.png`), `PACK` the installed (or staged) pack folder whose `index.tsv` names the pack's frames,
 `ART` a census art name.
@@ -29,16 +29,12 @@ import math
 import sys
 from pathlib import Path
 
-try:
-    from tools.steamwoven_ui import census, pngio
-    from tools.steamwoven_ui.pngio import Image
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import census  # type: ignore[no-redef]
-    import pngio  # type: ignore[no-redef]
-    from pngio import Image  # type: ignore[no-redef]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import census
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.shared.pngio import Image
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[3]
 SCALE = 4
 DARK = 14.0  # an original pixel darker than this (luma 0..255) is background black (the audit's rule)
 GHOST_LIGHT = 30.0  # a pack pixel lighter than this inside the black is a ghost
@@ -337,10 +333,7 @@ def cmd_upscale(args: argparse.Namespace) -> int:
 
 def _warn_out(tool: str, *paths) -> None:
     """ARC-DEV-3277: warn when an output folder is inside a worktree or a temp folder (the images are lost there)."""
-    try:
-        from tools.steamwoven_ui import image_archive
-    except ImportError:
-        import image_archive  # type: ignore
+    from tools.steamwoven_ui import image_archive
     for path in paths:
         image_archive.warn_if_ephemeral(path, tool)
 

@@ -5,7 +5,9 @@ import json
 import unittest
 from pathlib import Path
 
-from tools.steamwoven_ui import board_build, build_kit, fit, pngio
+from tools.steamwoven_ui.strips import board_build
+from tools.steamwoven_ui.kit import build_kit
+from tools.steamwoven_ui.shared import fit, pngio
 
 
 def bar(height: int) -> pngio.Image:
@@ -44,7 +46,7 @@ class BoardBuildTests(unittest.TestCase):
         self.assertEqual((board_build.TOP_H, board_build.BOTTOM_H), (build_kit.STRIP_HEIGHT["top"], build_kit.STRIP_HEIGHT["bottom"]))
 
     def test_manifest_rows_of_the_batch(self):
-        parts = {p["id"]: p for p in json.loads((Path(__file__).parent / "kit.json").read_text(encoding="utf-8"))["parts"]}
+        parts = {p["id"]: p for p in json.loads((Path(__file__).parents[1] / "kit.json").read_text(encoding="utf-8"))["parts"]}
         for part in list(board_build.STRIPS) + list(board_build.CAPS):
             self.assertEqual(parts[part]["batch"], "B-BOARD", part)
             self.assertEqual(parts[part]["status"], "master", part)

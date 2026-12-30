@@ -8,16 +8,14 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-import census
-import pngio
-import schematic_core as core
-import schematic_context
-import schematic_sheet as sheet
-from schematic_core import InputError
+from tools.steamwoven_ui.kit import census
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.schematics import schematic_core as core, schematic_context, schematic_sheet as sheet
+from tools.steamwoven_ui.schematics.schematic_core import InputError
 
 DEFAULT_PACK = Path.home() / "Library/Application Support/Arcanum Steamwoven Game/hd-packs/interface-redraw-4x"
 WINDOW_ART = 365
-RECORDS = Path(__file__).resolve().parent / "prompts" / "schematic" / "records.json"
+RECORDS = Path(__file__).resolve().parents[1] / "prompts" / "schematic" / "records.json"
 MIN_RECORDS = 20                         # fewer records cannot show what is common to them
 
 

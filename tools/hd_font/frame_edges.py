@@ -19,7 +19,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "research"), str(HERE.parents[1])]
 import artfont  # noqa: E402
-from tools.steamwoven_ui import pngio  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
 
 PACK = Path.home() / "Library/Application Support/Arcanum Steamwoven Game/hd-packs/interface-redraw-4x"
 FOLDER = "interface/fonts/"

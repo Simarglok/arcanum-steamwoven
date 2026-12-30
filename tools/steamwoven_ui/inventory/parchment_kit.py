@@ -3,10 +3,10 @@
 (ILL 348, 347, 346) states, as kit parts by the owner's PACK-FIRST rule (2026-11-25, TRD SWI-KIT-5 "Pack-first"): when the old generated HD pack (`local/hd-packs/interface-redraw-4x`, ARC-RES-095) has a good frame of a part, the part is that
 frame with an analytic alpha; generation (Codex, rule E, rule F) is only for parts the pack lacks. The pack's frames of these nine arts are good (a painted hand, dice with their dots, the brass ring, green and red corners): nothing is generated.
 
-    python3 -B tools/steamwoven_ui/parchment_kit.py build [--out DIR] [--only NAME,...] [--dry-run] [--local-root DIR]    (the nine parts -> masters/ and provenance/rule/)
-    python3 -B tools/steamwoven_ui/parchment_kit.py pages [--out DIR] [--only NAME,...] [--dry-run] [--local-root DIR]    (ARC-UI-3310: the page-turn arrows and the bookmark buttons, 24 parts -> masters/ and provenance/rule/)
-    python3 -B tools/steamwoven_ui/parchment_kit.py sheet --out FILE [--zoom N] [--local-root DIR]                       (original | the new part on a wood stand-in, English labels; needs ImageMagick)
-    python3 -B tools/steamwoven_ui/parchment_kit.py self-test
+    python3 -B tools/steamwoven_ui/inventory/parchment_kit.py build [--out DIR] [--only NAME,...] [--dry-run] [--local-root DIR]    (the nine parts -> masters/ and provenance/rule/)
+    python3 -B tools/steamwoven_ui/inventory/parchment_kit.py pages [--out DIR] [--only NAME,...] [--dry-run] [--local-root DIR]    (ARC-UI-3310: the page-turn arrows and the bookmark buttons, 24 parts -> masters/ and provenance/rule/)
+    python3 -B tools/steamwoven_ui/inventory/parchment_kit.py sheet --out FILE [--zoom N] [--local-root DIR]                       (original | the new part on a wood stand-in, English labels; needs ImageMagick)
+    python3 -B tools/steamwoven_ui/inventory/parchment_kit.py self-test
 
 The parts (TRD SWI-KIT-5; all at the face's size, 288 x 156 px, the 80 x 43 unit frame at 3.6 px per unit snapped to the 6 px grid):
 
@@ -43,14 +43,10 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import pngio, prompt_library, school_kit
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
-    import school_kit  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.codex import prompt_library
+from tools.steamwoven_ui.sheet import school_kit
 
 TOOL_VERSION = 3
 UNITS = (80, 43)                 # the original frame, in units

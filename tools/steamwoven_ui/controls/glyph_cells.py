@@ -14,10 +14,10 @@ picture and not a dither to smooth away. The kit's glyph keeps that and redraws 
 * **tone** per state against the plate by numbers: the glyph is then shifted as one (the L*a*b* mean over its cells) so that its brightness over the kit plate's dome equals the ORIGINAL's
   over its own dome (`glyph_tone.py`, `--stat mean` because the cells are drawn now).
 
-    python3 -B tools/steamwoven_ui/glyph_cells.py mask FRAME.png [--json]
-    python3 -B tools/steamwoven_ui/glyph_cells.py cells FRAME.png OUT.png [--look flat|bevel] [--scale 4] [--mask-frame FRAME.png[:RADIUS]]... [--round-holes] [--plate PLATE_CANVAS.png --dome-frame IDLE_FRAME.png]
-    python3 -B tools/steamwoven_ui/glyph_cells.py plate PLATE_MASTER.png OUT.png [--scale 4] [--plate-units 38.6] [--shadow 0] [--edge-dark 0.4]
-    python3 -B tools/steamwoven_ui/glyph_cells.py pressed IDLE_PLATE_CANVAS.png OUT.png [--scale 4] [--plate-units 38.6]
+    python3 -B tools/steamwoven_ui/controls/glyph_cells.py mask FRAME.png [--json]
+    python3 -B tools/steamwoven_ui/controls/glyph_cells.py cells FRAME.png OUT.png [--look flat|bevel] [--scale 4] [--mask-frame FRAME.png[:RADIUS]]... [--round-holes] [--plate PLATE_CANVAS.png --dome-frame IDLE_FRAME.png]
+    python3 -B tools/steamwoven_ui/controls/glyph_cells.py plate PLATE_MASTER.png OUT.png [--scale 4] [--plate-units 38.6] [--shadow 0] [--edge-dark 0.4]
+    python3 -B tools/steamwoven_ui/controls/glyph_cells.py pressed IDLE_PLATE_CANVAS.png OUT.png [--scale 4] [--plate-units 38.6]
 
 `mask` prints the glyph's mask (rows of # and .) and its centroid in units; `cells` writes the glyph canvas, the whole 39-unit frame at `--scale` px per unit (alpha is the
 silhouette, nothing else is drawn), so a layout places it at 0,0 and the glyph lies where the ORIGINAL's does; `plate` writes the kit plate master centred on a 39-unit canvas
@@ -31,14 +31,10 @@ import math
 import sys
 from pathlib import Path
 
-try:
-    from . import assemble, glyph_tone, pngio, tone_check
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import assemble  # type: ignore
-    import glyph_tone  # type: ignore
-    import pngio  # type: ignore
-    import tone_check  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import assemble
+from tools.steamwoven_ui.controls import glyph_tone
+from tools.steamwoven_ui.shared import pngio, tone_check
 
 GRID = 39
 DOME_RADIUS = 15.5  # units from the frame's centre: inside the plate's rim (its rim starts at about 16.5)

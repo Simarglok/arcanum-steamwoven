@@ -1,15 +1,15 @@
 """ARC-UI-4229: the schematic record constructor (TRD "Schematic record constructor (ARC-UI-3152)").
 
-    python3 -B tools/steamwoven_ui/schematic.py build --record ART=DRAWING.png [--record ...] [--out DIR] [--local-root DIR] [--pack DIR] [--key border|#RRGGBB] [--ground key|parchment] [--regions FILE] [--note ART=TEXT ...]
-    python3 -B tools/steamwoven_ui/schematic.py plank --out DIR [--local-root DIR]
-    python3 -B tools/steamwoven_ui/schematic.py tab-shadow --masters DIR --out DIR
-    python3 -B tools/steamwoven_ui/schematic.py page-tail --masters DIR --out DIR
-    python3 -B tools/steamwoven_ui/schematic.py surface --wood WOOD.png --paper PAPER.png [--tone original|accepted] [--out DIR] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/schematic.py inbox --batch NAME (--arts ART,ART | --edit-base ART=BASE.png --edit EDIT.json) [--local-root DIR] [--pack DIR]
-    python3 -B tools/steamwoven_ui/schematic.py edit-check --base BASE.png --result RESULT.png --edit EDIT.json
-    python3 -B tools/steamwoven_ui/schematic.py refused --arts ART,ART [--batch NAME]
-    python3 -B tools/steamwoven_ui/schematic.py items --arts ART,ART [--out DIR]
-    python3 -B tools/steamwoven_ui/schematic.py self-test
+    python3 -B tools/steamwoven_ui/schematics/schematic.py build --record ART=DRAWING.png [--record ...] [--out DIR] [--local-root DIR] [--pack DIR] [--key border|#RRGGBB] [--ground key|parchment] [--regions FILE] [--note ART=TEXT ...]
+    python3 -B tools/steamwoven_ui/schematics/schematic.py plank --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematics/schematic.py tab-shadow --masters DIR --out DIR
+    python3 -B tools/steamwoven_ui/schematics/schematic.py page-tail --masters DIR --out DIR
+    python3 -B tools/steamwoven_ui/schematics/schematic.py surface --wood WOOD.png --paper PAPER.png [--tone original|accepted] [--out DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematics/schematic.py inbox --batch NAME (--arts ART,ART | --edit-base ART=BASE.png --edit EDIT.json) [--local-root DIR] [--pack DIR]
+    python3 -B tools/steamwoven_ui/schematics/schematic.py edit-check --base BASE.png --result RESULT.png --edit EDIT.json
+    python3 -B tools/steamwoven_ui/schematics/schematic.py refused --arts ART,ART [--batch NAME]
+    python3 -B tools/steamwoven_ui/schematics/schematic.py items --arts ART,ART [--out DIR]
+    python3 -B tools/steamwoven_ui/schematics/schematic.py self-test
 
 `build` takes the generated drawing of each record (a painted object on a flat key ground, magenta or green, 4:3 over the picture plus 2.5 units on each side) and writes,
 only into an ignored `local/` folder: per record the cut-out (`<art>/cutout.png`), the ink layer (`<art>/ink.png`, a multiply layer, white = nothing) and a preview, plus
@@ -30,14 +30,15 @@ import venv
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[1]
-LOCK = HERE / "schematic.requirements.lock"
+UI_TOOLS = HERE.parent
+REPO = UI_TOOLS.parents[1]
+LOCK = UI_TOOLS / "schematic.requirements.lock"
 IN_VENV = "ARCANUM_SCHEMATIC_IN_VENV"
 
-sys.path.insert(0, str(HERE))
-import prompt_library  # noqa: E402
-import venv_guard  # noqa: E402
-import schematic_context  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
+from tools.steamwoven_ui.shared import venv_guard  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic_context  # noqa: E402
 
 
 def _deps_ready() -> bool:
@@ -116,8 +117,7 @@ def parse_item(text: str) -> tuple[int, tuple[int, ...]]:
 
 
 def surface_command(args: argparse.Namespace) -> int:
-    import schematic_run
-    import schematic_surface
+    from tools.steamwoven_ui.schematics import schematic_run, schematic_surface
     try:
         local_root = Path(args.local_root).expanduser() if args.local_root else prompt_library.default_local_root()
         out = checked_out_dir(Path(args.out) if args.out else local_root / "work" / "schematic-surface")
@@ -131,8 +131,8 @@ def surface_command(args: argparse.Namespace) -> int:
 
 
 def plank_command(args: argparse.Namespace) -> int:
-    import plank
-    import schematic_surface
+    from tools.steamwoven_ui.materials import plank
+    from tools.steamwoven_ui.schematics import schematic_surface
     try:
         local_root = Path(args.local_root).expanduser() if args.local_root else prompt_library.default_local_root()
         record = schematic_surface.plank_background(local_root, checked_out_dir(Path(args.out)))
@@ -144,7 +144,7 @@ def plank_command(args: argparse.Namespace) -> int:
 
 
 def tab_shadow_command(args: argparse.Namespace) -> int:
-    import schematic_surface
+    from tools.steamwoven_ui.schematics import schematic_surface
     try:
         out = checked_out_dir(Path(args.out))
         record = schematic_surface.shade_masters(Path(args.masters), out)
@@ -156,7 +156,7 @@ def tab_shadow_command(args: argparse.Namespace) -> int:
 
 
 def page_tail_command(args: argparse.Namespace) -> int:
-    import schematic_surface
+    from tools.steamwoven_ui.schematics import schematic_surface
     try:
         out = checked_out_dir(Path(args.out))
         record = schematic_surface.clear_page_tail(Path(args.masters), out)
@@ -169,9 +169,7 @@ def page_tail_command(args: argparse.Namespace) -> int:
 
 def batch_command(args: argparse.Namespace) -> int:
     """`inbox`, `refused`, `edit-check` and `items`."""
-    import schematic_batch
-    import schematic_items
-    import schematic_run
+    from tools.steamwoven_ui.schematics import schematic_batch, schematic_items, schematic_run
     try:
         local_root = Path(args.local_root).expanduser() if args.local_root else prompt_library.default_local_root()
         game_root = Path(args.game_root).expanduser() if getattr(args, "game_root", None) else Path("/Applications/Arcanum")
@@ -297,7 +295,7 @@ def main(argv: list[str] | None = None) -> int:
         return page_tail_command(args)
     if args.command in ("inbox", "refused", "edit-check", "items"):
         return batch_command(args)
-    import schematic_run
+    from tools.steamwoven_ui.schematics import schematic_run
     try:
         local_root = Path(args.local_root).expanduser() if args.local_root else prompt_library.default_local_root()
         out = checked_out_dir(Path(args.out) if args.out else local_root / "work" / "schematic")

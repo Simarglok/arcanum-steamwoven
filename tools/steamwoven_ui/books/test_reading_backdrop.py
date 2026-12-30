@@ -11,10 +11,10 @@ from unittest import mock
 import numpy as np
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_kit  # noqa: E402
-import cast_shadow  # noqa: E402
-import reading_backdrop as rb  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import build_kit  # noqa: E402
+from tools.steamwoven_ui.materials import cast_shadow  # noqa: E402
+from tools.steamwoven_ui.books import reading_backdrop as rb  # noqa: E402
 
 WOOD, PAPER = np.array([40.0, 30.0, 25.0]), np.array([200.0, 190.0, 160.0])
 
@@ -134,7 +134,7 @@ class SheetTests(unittest.TestCase):
 
 class TableTests(unittest.TestCase):
     def test_the_manifest_holds_every_piece_at_its_size(self):
-        parts = {p["id"]: p for p in json.loads((Path(rb.__file__).parent / "kit.json").read_text())["parts"]}
+        parts = {p["id"]: p for p in json.loads((Path(rb.__file__).parents[1] / "kit.json").read_text())["parts"]}
         for ident, (_x, _y, width, height) in rb.PIECES.items():
             self.assertEqual((parts[ident]["size"], parts[ident]["status"]), ([width, height], "master"), ident)
         for ident, sheet in rb.SHEETS.items():

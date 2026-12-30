@@ -15,12 +15,12 @@ Two sources (`--source`), by size:
 Every part is cut by an ANALYTIC round alpha (an even smoothed edge, the colour outside it carried outwards so nothing of an old background is mixed in). The soft shadow under a round button is the run-time layer's (`AreaKitRoundParts`, #3249 and
 #3288) and is not baked.
 
-    python3 -B tools/steamwoven_ui/ring_button_kit.py codex-inbox --stage idle|states [--only NAME,...]                     (inbox/B-BUTTONS-3269: prompts and references; run it with codex_batch.py)
-    python3 -B tools/steamwoven_ui/ring_button_kit.py codex-place [--only NAME,...]                                         (the generated pictures -> work/B-BUTTONS-3269/placed)
-    python3 -B tools/steamwoven_ui/ring_button_kit.py build [--source codex|pack] [--dome smooth|pack|olive] [--only NAME,...] [--out DIR] [--dry-run]   (the parts -> masters/ and provenance/rule/)
-    python3 -B tools/steamwoven_ui/ring_button_kit.py check [--source codex|pack] [--dome smooth|pack|olive] [--only NAME,...]     (every input is there and has the right size)
-    python3 -B tools/steamwoven_ui/ring_button_kit.py sheet --out FILE [--only NAME,...] [--zoom N] [--across]              (rows original | old pack frame | after, columns the states, English labels)
-    python3 -B tools/steamwoven_ui/ring_button_kit.py self-test
+    python3 -B tools/steamwoven_ui/controls/ring_button_kit.py codex-inbox --stage idle|states [--only NAME,...]                     (inbox/B-BUTTONS-3269: prompts and references; run it with codex_batch.py)
+    python3 -B tools/steamwoven_ui/controls/ring_button_kit.py codex-place [--only NAME,...]                                         (the generated pictures -> work/B-BUTTONS-3269/placed)
+    python3 -B tools/steamwoven_ui/controls/ring_button_kit.py build [--source codex|pack] [--dome smooth|pack|olive] [--only NAME,...] [--out DIR] [--dry-run]   (the parts -> masters/ and provenance/rule/)
+    python3 -B tools/steamwoven_ui/controls/ring_button_kit.py check [--source codex|pack] [--dome smooth|pack|olive] [--only NAME,...]     (every input is there and has the right size)
+    python3 -B tools/steamwoven_ui/controls/ring_button_kit.py sheet --out FILE [--only NAME,...] [--zoom N] [--across]              (rows original | old pack frame | after, columns the states, English labels)
+    python3 -B tools/steamwoven_ui/controls/ring_button_kit.py self-test
 
 The parts of a button follow the runtime's convention (`SteamwovenKitComposer.ButtonLayers`): `plate.<name>` the idle face, `glyph.<name>` EMPTY (the symbol is in the frame), `plate.<name>_hover` and `_pressed` the other states laid over the face (a state
 the art has no frame for has no part). An indicator art holds the two wells side by side: one `picture.<name>` of two discs, transparent between them.
@@ -42,21 +42,17 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import button_kit, pinned_source, pngio, prompt_library, school_kit
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import button_kit  # type: ignore
-    import pinned_source  # type: ignore
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
-    import school_kit  # type: ignore
+UI_TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.controls import button_kit
+from tools.steamwoven_ui.shared import pinned_source, pngio
+from tools.steamwoven_ui.codex import prompt_library
+from tools.steamwoven_ui.sheet import school_kit
 
 Image = pngio.Image
 Circle = school_kit.Circle
 TOOL_VERSION = 1
-MANIFEST = HERE / "kit.json"
+MANIFEST = UI_TOOLS / "kit.json"
 OLIVE_PLATE = "combat_button_3202"      # `pinned_source`: the accepted olive round face of #3202 (glossy arc baked in), 138 x 138 px
 OLIVE_EXTRUDE_PX = 1.5                  # px of the olive master: the colour inside this far from its edge is carried outwards
 DOMES = ("smooth", "pack", "olive")     # the dome of the wide button (51 units): the pack's frames with the face's grain smoothed off (#3365); `pack` the frames as they are; `olive` the variant built from the #3202 plate
@@ -976,7 +972,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
 
 def self_test() -> int:
     """The unit tests, run as the package module (they import this tool relatively, so not in this process when it runs as a script)."""
-    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.test_ring_button_kit"], cwd=HERE.parents[1]).returncode
+    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.controls.test_ring_button_kit"], cwd=UI_TOOLS.parents[1]).returncode
     print("RING BUTTON KIT self-test " + ("PASS" if code == 0 else "FAIL"))
     return 0 if code == 0 else 1
 

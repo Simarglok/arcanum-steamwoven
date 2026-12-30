@@ -1,7 +1,7 @@
 """ARC-UI-5793 (batch BD-D, second slice): the pictures a script or a written item shows in the reading window, as sheets on the kit's one desk.
 
-    python3 -B tools/steamwoven_ui/reading_picture.py check [--masters DIR] [--local-root DIR] [--only ART ...]
-    python3 -B tools/steamwoven_ui/reading_picture.py self-test
+    python3 -B tools/steamwoven_ui/books/reading_picture.py check [--masters DIR] [--local-root DIR] [--only ART ...]
+    python3 -B tools/steamwoven_ui/books/reading_picture.py self-test
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). It reads the masters and writes nothing.
 
@@ -27,9 +27,9 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import family_backdrop as fb  # noqa: E402
-import plank as pk  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.inventory import family_backdrop as fb  # noqa: E402
+from tools.steamwoven_ui.materials import plank as pk  # noqa: E402
 
 UNITS = (668, 400)
 SHEET_PX = (2406, 1440)
@@ -226,7 +226,7 @@ def check(local_root: Path, masters: Path, only: set[int] | None = None) -> dict
 
 def self_test() -> int:
     import unittest
-    import test_reading_picture
+    from tools.steamwoven_ui.books import test_reading_picture
     result = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromModule(test_reading_picture))
     return 0 if result.wasSuccessful() else 1
 

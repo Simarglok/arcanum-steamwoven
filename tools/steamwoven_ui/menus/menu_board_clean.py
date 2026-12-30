@@ -1,7 +1,7 @@
 """ARC-UI-6007: the wood of the menu screens' top strip, `board.charcreatetopbar` (art 336), without what was left drawn on it.
 
-    python3 -B tools/steamwoven_ui/menu_board_clean.py build --out DIR --plates DIR [--local-root DIR]
-    python3 -B tools/steamwoven_ui/menu_board_clean.py self-test
+    python3 -B tools/steamwoven_ui/menus/menu_board_clean.py build --out DIR --plates DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/menus/menu_board_clean.py self-test
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). It reads the board of ARC-UI-3260 from `<local root>/masters` or, once the new one is installed, from
 `<local root>/backup-pre-ARC-UI-6007/masters`, and the wood it was made of (batch B-BOARD), all pinned by hash; it writes only below the ignored `local/steamwoven-ui`. `--plates` holds the two iron
@@ -27,8 +27,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import prompt_library  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
 BOARD = "board.charcreatetopbar"
 K, WIDTH, HEIGHT, UNITS = 3.6, 2880, 150, (800, 41)          # master px a unit; the strip's rows are drawn over 41 units
@@ -222,7 +222,7 @@ def build(local_root: Path, plates: Path, out: Path) -> dict:
 
 def self_test() -> int:
     import unittest
-    import test_menu_board_clean
+    from tools.steamwoven_ui.menus import test_menu_board_clean
     return 0 if unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromModule(test_menu_board_clean)).wasSuccessful() else 1
 
 

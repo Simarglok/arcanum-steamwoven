@@ -8,7 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tools.steamwoven_ui import kit_check, pngio, ring_centre, socket_check
+from tools.steamwoven_ui.kit import kit_check
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.checks import ring_centre, socket_check
 
 SIZE = 378          # the ring master, 3.6 px a unit
 PX_UNIT = SIZE / ring_centre.ring_units()

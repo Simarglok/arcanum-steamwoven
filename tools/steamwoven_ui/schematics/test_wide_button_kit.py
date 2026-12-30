@@ -7,14 +7,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-try:
-    from . import pngio, surface_compose, wide_button_kit as wb
-except ImportError:  # run as a script
-    import pngio  # type: ignore
-    import surface_compose  # type: ignore
-    import wide_button_kit as wb  # type: ignore
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.materials import surface_compose
+from tools.steamwoven_ui.schematics import wide_button_kit as wb
 
-SPEC = Path(__file__).parent / "zone_specs" / "ctx-schematic.json"
+SPEC = Path(__file__).parents[1] / "zone_specs" / "ctx-schematic.json"
 
 
 def synthetic_pack() -> pngio.Image:

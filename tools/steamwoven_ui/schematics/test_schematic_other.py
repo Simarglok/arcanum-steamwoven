@@ -1,4 +1,4 @@
-"""ARC-UI-6178: the requests for another image service and the way back, on synthetic pictures. No game byte. In the locked venv: `python3 -B tools/steamwoven_ui/schematic.py self-test`."""
+"""ARC-UI-6178: the requests for another image service and the way back, on synthetic pictures. No game byte. In the locked venv: `python3 -B tools/steamwoven_ui/schematics/schematic.py self-test`."""
 from __future__ import annotations
 
 import re
@@ -11,11 +11,9 @@ from unittest import mock
 import numpy as np
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-import schematic  # noqa: E402
-import schematic_other as other  # noqa: E402
-import schematic_run  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic, schematic_other as other, schematic_run  # noqa: E402
 
 BOX = re.compile(r"x (\d\.\d+) to (\d\.\d+), y (\d\.\d+) to (\d\.\d+)")
 POINT = re.compile(r"\((\d\.\d+), (\d\.\d+)\)")
@@ -66,7 +64,7 @@ class Requests(unittest.TestCase):
 
 class Sheets(unittest.TestCase):
     def test_the_layout_loses_paper_and_grid_and_keeps_the_object_at_its_place(self):
-        from test_schematic import template
+        from tools.steamwoven_ui.schematics.test_schematic import template
         page = template()
         drawn = page.copy()
         drawn[60:120, 100:200] *= 0.4
@@ -90,7 +88,7 @@ class Sheets(unittest.TestCase):
 
 class Pack(unittest.TestCase):
     def test_a_second_pack_keeps_results_and_a_prompt_changed_by_hand(self):
-        from test_schematic import template
+        from tools.steamwoven_ui.schematics.test_schematic import template
         page, data = template(), other.load()
         art = 520
         with tempfile.TemporaryDirectory() as folder:

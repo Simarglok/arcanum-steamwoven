@@ -1,7 +1,7 @@
 """ARC-UI-6347: a refused schematic record beside an accepted peaceful picture of the game in one request, and the way back.
 
-    python3 -B tools/steamwoven_ui/schematic_pair.py inbox --batch NAME --art ART --context FILE [--local-root DIR]
-    python3 -B tools/steamwoven_ui/schematic_pair.py cut --batch NAME --art ART --out DRAWING.png [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematics/schematic_pair.py inbox --batch NAME --art ART --context FILE [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematics/schematic_pair.py cut --batch NAME --art ART --out DRAWING.png [--local-root DIR]
 
 `inbox` writes `inbox/<batch>/` for `codex_batch.py run`: an upright picture (3:4) with two fields, the record above on the constructor's own 4:3 canvas, the second picture below,
 from `prompts/schematic/pair.json`, `pair.txt` and the parts in `other-service.json`. Nothing is sent. `cut` takes the upper field out of the result as the drawing for
@@ -14,11 +14,9 @@ import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import batch_folder  # noqa: E402
-import prompt_library  # noqa: E402
-import schematic  # noqa: E402
-import schematic_other as other  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.codex import batch_folder, prompt_library  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic, schematic_other as other  # noqa: E402
 
 SIZE = (1086, 1448)                      # what the generator returns for 3:4
 FIELD = 814                              # the upper field, 1086 x 814: the constructor's 4:3 canvas at 3.62 px a unit, a little more than the master's 3.6
@@ -115,8 +113,7 @@ def upper_field(picture):
 
 
 def build_inbox(batch: str, art: int, context: Path, local_root: Path) -> Path:
-    import schematic_batch
-    import schematic_run
+    from tools.steamwoven_ui.schematics import schematic_batch, schematic_run
     from PIL import Image
     record = merged(art, load(), other.load())
     local = lambda name: schematic_batch.local_file(local_root, name)

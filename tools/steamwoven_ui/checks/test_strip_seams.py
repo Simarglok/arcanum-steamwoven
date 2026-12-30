@@ -7,7 +7,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tools.steamwoven_ui import pngio, strip_seams as ss
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.checks import strip_seams as ss
 
 SOURCE = ss.COMPOSER.read_text(encoding="utf-8")
 

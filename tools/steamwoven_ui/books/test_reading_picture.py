@@ -14,10 +14,9 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_kit  # noqa: E402
-import census  # noqa: E402
-import reading_picture as rp  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import build_kit, census  # noqa: E402
+from tools.steamwoven_ui.books import reading_picture as rp  # noqa: E402
 
 SIZE = (120, 80)                                 # units of the synthetic pictures
 BIG = (SIZE[0] * 4, SIZE[1] * 4)

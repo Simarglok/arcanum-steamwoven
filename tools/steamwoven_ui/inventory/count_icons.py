@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """ARC-UI-3315: the five count signs of the inventory windows (coins, arrows, bullets, charges, fuel) as one set in one hand.
 
-    python3 -B tools/steamwoven_ui/count_icons.py build --out DIR [--local-root DIR]
-    python3 -B tools/steamwoven_ui/count_icons.py measure MASTER.png [--local-root DIR]
-    python3 -B tools/steamwoven_ui/count_icons.py fit [--local-root DIR]
-    python3 -B tools/steamwoven_ui/count_icons.py self-test
+    python3 -B tools/steamwoven_ui/inventory/count_icons.py build --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/inventory/count_icons.py measure MASTER.png [--local-root DIR]
+    python3 -B tools/steamwoven_ui/inventory/count_icons.py fit [--local-root DIR]
+    python3 -B tools/steamwoven_ui/inventory/count_icons.py self-test
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Everything is written only into an ignored `local/` folder.
 
@@ -32,10 +32,10 @@ from PIL import Image
 from scipy import ndimage as ndi
 from scipy import optimize
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import family_backdrop as fb  # noqa: E402
-import fixtures  # noqa: E402
-import plank  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.inventory import family_backdrop as fb  # noqa: E402
+from tools.steamwoven_ui.kit import fixtures  # noqa: E402
+from tools.steamwoven_ui.materials import plank  # noqa: E402
 
 IDENT = "fixture.count_icons"
 ART, ART_X = "221-Inventor", 358                 # the art and its left edge in the window
@@ -305,7 +305,7 @@ def box_of(change: np.ndarray, left: int, first: int, level: float = 30.0) -> li
 
 def self_test() -> int:
     import unittest
-    import test_count_icons
+    from tools.steamwoven_ui.inventory import test_count_icons
     result = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromModule(test_count_icons))
     return 0 if result.wasSuccessful() else 1
 

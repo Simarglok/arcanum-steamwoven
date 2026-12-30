@@ -10,8 +10,8 @@ from unittest import mock
 import numpy as np
 from PIL import Image
 
-from tools.steamwoven_ui import sheet_tab_signs as st
-from tools.steamwoven_ui import strip_details as sd
+from tools.steamwoven_ui.sheet import sheet_tab_signs as st
+from tools.steamwoven_ui.strips import strip_details as sd
 
 GREEN = (40, 39, 12)
 RED, GOLD = ((110, 28, 32), (75, 25, 28)), ((100, 96, 24), (70, 55, 24))

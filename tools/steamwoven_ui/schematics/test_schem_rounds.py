@@ -10,9 +10,9 @@ from unittest import mock
 
 import numpy as np
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-import schem_rounds as rounds  # noqa: E402
+UI_TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.schematics import schem_rounds as rounds  # noqa: E402
 
 BRASS = np.array([118.0, 88.0, 40.0])
 
@@ -55,7 +55,7 @@ class SchemRoundsTests(unittest.TestCase):
         self.assertGreater(at(5, 5), 0.8)
 
     def test_the_tab_fits_the_viewers_cut(self):
-        source = (HERE.parents[1] / "src" / "Arcanum.Presentation" / "AreaKitRoundParts.cs").read_text(encoding="utf-8")
+        source = (UI_TOOLS.parents[1] / "src" / "Arcanum.Presentation" / "AreaKitRoundParts.cs").read_text(encoding="utf-8")
         x, y, radius = map(float, re.search(r"ListTabArt\] = new\(39, 38, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f\)", source).groups())
         self.assertEqual((x, y), (rounds.TAB.x, rounds.TAB.y))
         self.assertLessEqual(rounds.TAB.radius, radius + 0.4 + 1e-6)

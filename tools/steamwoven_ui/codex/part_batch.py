@@ -7,9 +7,9 @@ frames side by side as the cells of one sheet) or a file of the local folder (a 
 `codex_batch.py run`. It sends nothing. Paths are relative to the local root (`local/steamwoven-ui/` of the main checkout) and stay inside it; images stay
 under the ignored `local/` (SWI-PRV-1). Standard library only, on `pngio`.
 
-    python3 -B tools/steamwoven_ui/part_batch.py check DESC.json [--local-root DIR]    (the description, the kinds, the sizes and every source file)
-    python3 -B tools/steamwoven_ui/part_batch.py build DESC.json [--local-root DIR]    (the inbox, written fresh: a rebuild gives the same bytes)
-    python3 -B tools/steamwoven_ui/part_batch.py self-test
+    python3 -B tools/steamwoven_ui/codex/part_batch.py check DESC.json [--local-root DIR]    (the description, the kinds, the sizes and every source file)
+    python3 -B tools/steamwoven_ui/codex/part_batch.py build DESC.json [--local-root DIR]    (the inbox, written fresh: a rebuild gives the same bytes)
+    python3 -B tools/steamwoven_ui/codex/part_batch.py self-test
 
 Description (`tools/steamwoven_ui/prompts/batches/*.json` for those kept in git; text only, no pictures):
 
@@ -32,12 +32,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-try:
-    from . import pngio, prompt_library as lib
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import pngio  # type: ignore
-    import prompt_library as lib  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.codex import prompt_library as lib
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 KEYS_PART = {"id", "kind", "note", "size", "title", "prompt", "references"}

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """ARC-UI-5992: the brass ring round the menu strip's Back and Next buttons (`hardware.menu_ring`), made from the original's own picture.
 
-    PY -B tools/steamwoven_ui/menu_ring_build.py build --out DIR [--local-root DIR]       # PY: the private venv of schematic.py (numpy, scipy, Pillow)
-    PY -B tools/steamwoven_ui/menu_ring_build.py compare PICTURE [--local-root DIR]       # mean colour of the band, whole and by quarters: the original's and a 258 px picture's
-    PY -B tools/steamwoven_ui/menu_ring_build.py self-test
+    PY -B tools/steamwoven_ui/menus/menu_ring_build.py build --out DIR [--local-root DIR]       # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/menus/menu_ring_build.py compare PICTURE [--local-root DIR]       # mean colour of the band, whole and by quarters: the original's and a 258 px picture's
+    PY -B tools/steamwoven_ui/menus/menu_ring_build.py self-test
 
 One part is drawn at both places, and the original paints the same ring at both (art 335), so the mean of the two is taken with the buttons in them. `hud_ring_build.unrolled` finds the light of a true circle whose means over the
 original's pixels are those pixels: the yellow glint at the upper left, the reddish inner lip, the dark groove of the lower half and the lit outer edge under it (light from the upper left, SWI-KIT-8). `ring` gives it the common wear
@@ -24,11 +24,14 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import brass, hud_ring_build, prompt_library, school_kit  # noqa: E402
+from tools.steamwoven_ui.materials import brass  # noqa: E402
+from tools.steamwoven_ui.strips import hud_ring_build  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
+from tools.steamwoven_ui.sheet import school_kit  # noqa: E402
 
 PART = "hardware.menu_ring"
 STRIP = "335-CharCreateBottomBar"
@@ -117,7 +120,7 @@ def build(local_root: Path, out: Path) -> Path:
 
 def self_test() -> int:
     import unittest
-    from tools.steamwoven_ui import test_menu_ring_build
+    from tools.steamwoven_ui.menus import test_menu_ring_build
     return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromModule(test_menu_ring_build)).wasSuccessful() else 1
 
 

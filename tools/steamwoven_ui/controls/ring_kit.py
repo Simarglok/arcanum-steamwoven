@@ -19,13 +19,13 @@ viewer puts the dome's centre on the socket's centre and casts no shadow for it 
 
 Every ring but the thin one of the plus and minus, which has the original's own light and brass (`THIN_RELIEF`, `THIN_BRASS`, ARC-UI-5975), is brought to the accepted brass (`BRASS`, #3259 and #3260, `hardware_build.brass_match`); the dome inside is not recoloured.
 
-    python3 -B tools/steamwoven_ui/ring_kit.py codex-inbox                                       (the inbox of batch B-BUTTONS-RING: prompt and references)
-    python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS-RING                             (the owner's Codex subscription: one sheet)
-    python3 -B tools/steamwoven_ui/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   (the parts -> masters/ and provenance/rule/)
-    python3 -B tools/steamwoven_ui/ring_kit.py steps [--only NAME,...] [--masters DIR] [--dry-run]   (the cycle arrows' own per-size pictures, STEP_REFLECTION_GAIN, into DIR/steps/)
-    python3 -B tools/steamwoven_ui/ring_kit.py check [--only NAME,...]                           (every input of every state is there; the circles lie in the arts)
-    python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  (original | new, with the shadow except under a part in a socket; --real: all buttons at their size on a 2560 x 1440 screen; English labels)
-    python3 -B tools/steamwoven_ui/ring_kit.py self-test
+    python3 -B tools/steamwoven_ui/controls/ring_kit.py codex-inbox                                       (the inbox of batch B-BUTTONS-RING: prompt and references)
+    python3 -B tools/steamwoven_ui/codex/codex_batch.py run B-BUTTONS-RING                             (the owner's Codex subscription: one sheet)
+    python3 -B tools/steamwoven_ui/controls/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   (the parts -> masters/ and provenance/rule/)
+    python3 -B tools/steamwoven_ui/controls/ring_kit.py steps [--only NAME,...] [--masters DIR] [--dry-run]   (the cycle arrows' own per-size pictures, STEP_REFLECTION_GAIN, into DIR/steps/)
+    python3 -B tools/steamwoven_ui/controls/ring_kit.py check [--only NAME,...]                           (every input of every state is there; the circles lie in the arts)
+    python3 -B tools/steamwoven_ui/controls/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  (original | new, with the shadow except under a part in a socket; --real: all buttons at their size on a 2560 x 1440 screen; English labels)
+    python3 -B tools/steamwoven_ui/controls/ring_kit.py self-test
 
 The parts of a button (TRD SWI-KIT-5; all at the plate's size, the manifest row `plate.<name>`):
 
@@ -54,12 +54,15 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import bake, button_kit, fit, hardware_build, marker_kit, pngio, prompt_library, school_kit
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE.parents[1]))
-    from tools.steamwoven_ui import bake, button_kit, fit, hardware_build, marker_kit, pngio, prompt_library, school_kit  # type: ignore
+UI_TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import bake
+from tools.steamwoven_ui.controls import button_kit
+from tools.steamwoven_ui.shared import fit, pngio
+from tools.steamwoven_ui.strips import hardware_build
+from tools.steamwoven_ui.maps import marker_kit
+from tools.steamwoven_ui.codex import prompt_library
+from tools.steamwoven_ui.sheet import school_kit
 
 Image = pngio.Image
 TOOL_VERSION = 2            # 1 was the pack-first build of all sixteen (superseded by the owner on 2026-11-26)
@@ -1346,7 +1349,7 @@ def real_sheet(work: Path, out: Path, rings: list[Ring], frames: Path, part) -> 
 
 
 def self_test() -> int:
-    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.test_ring_kit"], cwd=HERE.parents[1]).returncode
+    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.controls.test_ring_kit"], cwd=UI_TOOLS.parents[1]).returncode
     print("RING KIT self-test " + ("PASS" if code == 0 else "FAIL"))
     return code
 

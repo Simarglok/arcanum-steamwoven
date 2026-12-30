@@ -1,10 +1,10 @@
 """ARC-RES-6176: the census of the HD item pictures (docs/ui/item-pictures.md): one row per number of `item_inven.mes` and `item_paper.mes`, the drawing groups and
 their contact sheets, read from the player's installed game at run time only. Nothing of the pictures themselves goes into git: numbers, file names and item names may.
 
-    python3 -B tools/steamwoven_ui/item_census.py table  --game DIR --out docs/ui/item-pictures.tsv     # writes the table (deterministic)
-    python3 -B tools/steamwoven_ui/item_census.py check  --game DIR                                    # the tracked table is what the game gives
-    python3 -B tools/steamwoven_ui/item_census.py lists  --out DIR                                     # one issue list per group, from the tracked table
-    python3 -B tools/steamwoven_ui/item_census.py sheets --game DIR --out DIR [--group G]             # 4x contact sheets of the groups"""
+    python3 -B tools/steamwoven_ui/items/item_census.py table  --game DIR --out docs/ui/item-pictures.tsv     # writes the table (deterministic)
+    python3 -B tools/steamwoven_ui/items/item_census.py check  --game DIR                                    # the tracked table is what the game gives
+    python3 -B tools/steamwoven_ui/items/item_census.py lists  --out DIR                                     # one issue list per group, from the tracked table
+    python3 -B tools/steamwoven_ui/items/item_census.py sheets --game DIR --out DIR [--group G]             # 4x contact sheets of the groups"""
 from __future__ import annotations
 
 import argparse
@@ -14,18 +14,18 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-import item_sources as sources  # noqa: E402
-import schematic_items as items  # noqa: E402
+UI_TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.items import item_sources as sources  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic_items as items  # noqa: E402
 
-TABLE = HERE.parents[1] / "docs/ui/item-pictures.tsv"
+TABLE = UI_TOOLS.parents[1] / "docs/ui/item-pictures.tsv"
 COLUMNS = ("number", "set", "file", "kind", "group", "make", "master", "width", "height", "palettes", "palettes_used", "size", "wearer", "partners", "items", "reach", "reason")
 SETS = ("inventory", "paper")
 BROKEN = 10000                       # numbers from here on name the pictures of broken items; no code asks for them (0x4EC290 leaves the destroyed bit out)
 QUANTITY_ICONS = (1000, 1001, 1002, 1003, 3000)          # the worn numbers the quantity pane draws (0x551210): ammunition kinds and gold
 SAME_MASK, SAME_LIGHT = 0.995, 0.80                      # a recolour: the same outline and the same light and shade
-RULES = HERE / "item_rules.tsv"                          # which sizes a rule makes from which (measured by `item_batch.py sizes`, then looked at), and what looks like a recolour but is drawn
+RULES = UI_TOOLS / "item_rules.tsv"                          # which sizes a rule makes from which (measured by `item_batch.py sizes`, then looked at), and what looks like a recolour but is drawn
 ARMOUR_FLAGS = 59                                        # 1, 2, 4 small, medium, large; 8 men only, 16 women only
 MOST_ITEMS = 6
 
@@ -240,7 +240,7 @@ def build_rows(tables: dict[str, dict[int, str]], found: "sources.Sources", name
 
 def load(folder: Path):
     """(tables, sources, description names, pictures, problems) of the installed game."""
-    sys.path.insert(0, str(HERE.parent / "hd_font"))
+    sys.path.insert(0, str(UI_TOOLS.parent / "hd_font"))
     try:
         import artfont
     finally:
@@ -431,7 +431,7 @@ SHEET_WIDTH, SHEET_ZOOM, SHEET_GROUND = 2400, 4, (112, 104, 92)
 def contact_sheet(rows: list[dict], name: str, picture):
     """The originals of a group at 4x nearest with their numbers; `picture(file, palette)` gives an RGBA image. Every used palette is shown."""
     from PIL import Image, ImageDraw
-    import schematic_sheet
+    from tools.steamwoven_ui.schematics import schematic_sheet
     font, bar, gap = schematic_sheet.font(20), 30, 16
     cells = []
     for row in sorted((r for r in rows if r["group"] == name and r["make"] != "same"), key=lambda r: (r["number"], r["set"])):

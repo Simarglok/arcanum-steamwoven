@@ -10,8 +10,9 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from tools.steamwoven_ui import assemble, census, pack_plan, pngio
-from tools.steamwoven_ui.pngio import Image
+from tools.steamwoven_ui.kit import assemble, census, pack_plan
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.shared.pngio import Image
 
 SCALE = 4
 UNITS = (10, 8)  # the synthetic original frame

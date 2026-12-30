@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from . import idle_frames as f
+from tools.steamwoven_ui.checks import idle_frames as f
 
 
 class RecipeTests(unittest.TestCase):

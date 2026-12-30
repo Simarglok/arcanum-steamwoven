@@ -1,12 +1,11 @@
-"""ARC-UI-4481: tests of the menu strips' two round buttons (tools/steamwoven_ui/menu_dome.py) on synthetic frames (no art)."""
+"""ARC-UI-4481: tests of the menu strips' two round buttons (tools/steamwoven_ui/menus/menu_dome.py) on synthetic frames (no art)."""
 from __future__ import annotations
 
 import math
 import unittest
 
-from . import big_button_kit as bk
-from . import menu_dome as md
-from . import pngio
+from tools.steamwoven_ui.menus import big_button_kit as bk, menu_dome as md
+from tools.steamwoven_ui.shared import pngio
 
 MASTER = (222, 222)
 FACE, SHADED = (60, 70, 20), (30, 35, 10)

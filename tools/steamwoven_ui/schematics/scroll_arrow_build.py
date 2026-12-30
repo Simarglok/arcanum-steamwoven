@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """ARC-UI-5977: the two green triangles that scroll the schematics list (`plate.scrllup`, `plate.scrlldwn`, arts 317 and 318, idle, hover and pressed), with the original's bevel.
 
-    PY -B tools/steamwoven_ui/scroll_arrow_build.py build --out DIR [--local-root DIR]      # PY: the private venv of schematic.py (numpy, scipy, Pillow)
-    PY -B tools/steamwoven_ui/scroll_arrow_build.py compare DIR [--local-root DIR]          # each side's bevel and the glass against the original, luma
-    PY -B tools/steamwoven_ui/scroll_arrow_build.py self-test
+    PY -B tools/steamwoven_ui/schematics/scroll_arrow_build.py build --out DIR [--local-root DIR]      # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/schematics/scroll_arrow_build.py compare DIR [--local-root DIR]          # each side's bevel and the glass against the original, luma
+    PY -B tools/steamwoven_ui/schematics/scroll_arrow_build.py self-test
 
 The original's brass edge is a bevel of two facets: an outer one that falls away to the ground and a wider inner one, bright at the left and the top, brown at the right and at the foot. `fitted` lays straight facets on the
 outline the kit had (place and size stay) and finds the colours whose means over the original's pixels are those pixels; so width, light and tone are the original's and its pixel steps are not. The facets take the common brass wear
@@ -21,11 +21,13 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import brass, prompt_library, small_kit  # noqa: E402
+from tools.steamwoven_ui.materials import brass  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
+from tools.steamwoven_ui.controls import small_kit  # noqa: E402
 
 LUMA = np.array([0.299, 0.587, 0.114])
 STATES = {"idle": "", "pressed": "_pressed", "hover": "_hover"}
@@ -218,7 +220,7 @@ def zones(arrow: Arrow, rgba: np.ndarray) -> dict[str, float]:
 
 def self_test() -> int:
     import unittest
-    from tools.steamwoven_ui import test_scroll_arrow_build
+    from tools.steamwoven_ui.schematics import test_scroll_arrow_build
     return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromModule(test_scroll_arrow_build)).wasSuccessful() else 1
 
 

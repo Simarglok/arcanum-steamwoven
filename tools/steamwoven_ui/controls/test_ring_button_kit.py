@@ -1,4 +1,4 @@
-"""ARC-UI-3269: tests of the brass-ringed button, wide-button dome and indicator kit tool (tools/steamwoven_ui/ring_button_kit.py) on synthetic frames (no art)."""
+"""ARC-UI-3269: tests of the brass-ringed button, wide-button dome and indicator kit tool (tools/steamwoven_ui/controls/ring_button_kit.py) on synthetic frames (no art)."""
 from __future__ import annotations
 
 import contextlib
@@ -11,10 +11,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from . import pinned_source, pngio
-from . import ring_button_kit as rk
-from . import school_kit
-from .test_pinned_source import plant
+from tools.steamwoven_ui.shared import pinned_source, pngio
+from tools.steamwoven_ui.controls import ring_button_kit as rk
+from tools.steamwoven_ui.sheet import school_kit
+from tools.steamwoven_ui.shared.test_pinned_source import plant
 
 INSIDE, OUTSIDE = (200, 30, 30), (30, 200, 30)
 COLOURS = {0: INSIDE, 1: (30, 30, 200), 2: (200, 200, 30)}

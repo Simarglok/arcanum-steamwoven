@@ -9,12 +9,10 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-import batch_folder
-import pngio
-import prompt_library
-import schematic_core as core
-import schematic_run
-from schematic_core import InputError
+from tools.steamwoven_ui.codex import batch_folder, prompt_library
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.schematics import schematic_core as core, schematic_run
+from tools.steamwoven_ui.schematics.schematic_core import InputError
 
 FOLDER = prompt_library.PROMPTS / "schematic"
 CANVAS = (1200, 900)                     # a reference: the picture enlarged 4 times with the generator's side padding (2.5 units, 10 px)
@@ -147,7 +145,7 @@ def set_aside(art: int, local_root: Path, pack: Path, game=None, batch: str | No
     if game is None:
         notes.append("no item pictures: the installed game was not read")
     else:
-        import schematic_items
+        from tools.steamwoven_ui.schematics import schematic_items
         try:
             rows = game.listing(art, named)
             schematic_items.save_pictures(game, rows, folder)

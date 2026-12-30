@@ -5,10 +5,10 @@ The batch is `local/steamwoven-ui/inbox/<batch>/batch.json` (written by `prompt_
 `codex exec resume <thread_id>` from the same working directory, strictly in order. The image comes from Codex's built-in `image_gen` tool (no API
 key, no API fallback). Standard library only. Never writes into the inbox, never touches git.
 
-    python3 -B tools/steamwoven_ui/codex_batch.py check
-    python3 -B tools/steamwoven_ui/codex_batch.py run BATCH --dry-run [--only ID,ID]
-    python3 -B tools/steamwoven_ui/codex_batch.py run BATCH [--only ID,ID] [--timeout SECONDS] [--overwrite] [--crop-band] [--local-root DIR] [--codex PATH] [--model M]
-    python3 -B tools/steamwoven_ui/codex_batch.py crop IMAGE --size WxH --out OUT.png [--aspect W:H] [--fuzz PERCENT]
+    python3 -B tools/steamwoven_ui/codex/codex_batch.py check
+    python3 -B tools/steamwoven_ui/codex/codex_batch.py run BATCH --dry-run [--only ID,ID]
+    python3 -B tools/steamwoven_ui/codex/codex_batch.py run BATCH [--only ID,ID] [--timeout SECONDS] [--overwrite] [--crop-band] [--local-root DIR] [--codex PATH] [--model M]
+    python3 -B tools/steamwoven_ui/codex/codex_batch.py crop IMAGE --size WxH --out OUT.png [--aspect W:H] [--fuzz PERCENT]
 
 A batch whose `batch.json` has a `"hold": "<reason>"` is prepared but not released: only `--dry-run` works on it (ARC-UI-6177).
 
@@ -39,12 +39,9 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-try:
-    from tools.steamwoven_ui import band_crop, image_archive, prompt_library
-except ImportError:  # run as a script from its own folder
-    import band_crop  # type: ignore[no-redef]
-    import image_archive  # type: ignore[no-redef]
-    import prompt_library  # type: ignore[no-redef]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.codex import band_crop, prompt_library
+from tools.steamwoven_ui import image_archive
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 REAL_REFUSAL = re.compile(r"polic|refus|moderat|safety|not allowed|disallow|forbidden|violat", re.I)  # ARC-DEV-3351: a reason that says Codex declined to generate

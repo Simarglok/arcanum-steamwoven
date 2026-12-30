@@ -9,7 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.steamwoven_ui import kit_check, marker_kit, pngio
+from tools.steamwoven_ui.kit import kit_check
+from tools.steamwoven_ui.maps import marker_kit
+from tools.steamwoven_ui.shared import pngio
 
 Image = pngio.Image
 CLEAR = (0, 0, 0, 0)

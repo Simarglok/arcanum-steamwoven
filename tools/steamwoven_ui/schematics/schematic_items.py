@@ -10,7 +10,7 @@ import struct
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+UI_TOOLS = Path(__file__).resolve().parents[1]
 PROTOTYPE_OFFSET = 20                    # a base's prototype number (docs/formats/schematics.md)
 PLACES = {"inventory": "art/item/item_inven.mes", "ground": "art/item/item_ground.mes", "paper": "art/item/item_paper.mes", "schematic": "art/item/item_schematic.mes"}
 # the one name of item_inven.mes that is not its file's in the installed game (number 4064); the client corrects the same one name (`AreaObjectArt.CorrectedItemFile`)
@@ -154,12 +154,12 @@ class Game:
     """The installed game's records, prototypes and item art, read on demand."""
 
     def __init__(self, folder: Path):
-        sys.path.insert(0, str(HERE.parent / "hd_font"))
+        sys.path.insert(0, str(UI_TOOLS.parent / "hd_font"))
         try:
             import artfont
         finally:
             sys.path.pop(0)
-        import schematic_context
+        from tools.steamwoven_ui.schematics import schematic_context
         self._artfont = artfont
         self.records = schematic_context.load(folder)
         if not self.records:
@@ -191,7 +191,7 @@ class Game:
 def sheet(game: Game, art: int, original, rows: list[dict]):
     """The schematic original and every item picture beside it, 4x nearest, labelled in English."""
     from PIL import Image, ImageDraw
-    import schematic_sheet
+    from tools.steamwoven_ui.schematics import schematic_sheet
     font = schematic_sheet.font(18)
     cells = [(f"SCHEMATIC art {art}", original.convert("RGBA").resize((original.width * 4, original.height * 4), Image.NEAREST))]
     for row in rows:

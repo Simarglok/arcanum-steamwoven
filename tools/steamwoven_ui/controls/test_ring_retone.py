@@ -4,7 +4,8 @@ from __future__ import annotations
 import math
 import unittest
 
-from tools.steamwoven_ui import pngio, ring_retone as rr
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.controls import ring_retone as rr
 
 S = rr.PER_UNIT
 

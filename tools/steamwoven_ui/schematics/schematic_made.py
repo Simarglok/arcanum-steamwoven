@@ -1,8 +1,8 @@
 """ARC-UI-6174: record pictures that show the item their schematic makes, where the original's picture shows another one (docs/ui/schematic-picture-differences.md).
 
-    python3 -B tools/steamwoven_ui/schematic_made.py inbox --batch NAME --art ART [--local-root DIR]
-    python3 -B tools/steamwoven_ui/schematic_made.py build --record ART=DRAWING.png [...] --out DIR [--local-root DIR]
-    python3 -B tools/steamwoven_ui/schematic_made.py draw-over --art ART --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematics/schematic_made.py inbox --batch NAME --art ART [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematics/schematic_made.py build --record ART=DRAWING.png [...] --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematics/schematic_made.py draw-over --art ART --out DIR [--local-root DIR]
 
 The original cannot be the layout of such a drawing, so `prompts/schematic/made-items.json` says how the accepted HD picture of the item lies in the place of the old drawing.
 `inbox` writes one Codex batch: one tall picture of two cells, the drawing and below it an accepted drawing of the same book (`made-item.txt`), or with `alone` the drawing by itself
@@ -17,10 +17,9 @@ import os
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-import prompt_library  # noqa: E402
-import schematic  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic  # noqa: E402
 
 FOLDER = prompt_library.PROMPTS / "schematic"
 SCALE = 4                                # px per unit of the layout
@@ -136,7 +135,7 @@ def references(data: dict, art: int, local_root: Path) -> list[tuple]:
 
 
 def inbox(batch: str, art: int, local_root: Path) -> Path:
-    import batch_folder
+    from tools.steamwoven_ui.codex import batch_folder
     data = load()
     return batch_folder.write_batch(local_root, batch, lambda root: [batch_folder.write_item(
         root, batch, f"art-{art}", f"schematic record {art} with the item it makes", compose(data, art), references(data, art, local_root), CELL if record_of(data, art).get("alone") else CANVAS, ValueError)], error=ValueError)
@@ -236,7 +235,7 @@ def calm(cutout, parts: list[dict], seed: int):
     their strength (default 0.4), and irregular dark patches, pits and short pen strokes in every direction, as on worn metal, take their place (`wear` 0: none, for cloth). `spare` keeps discs [x, y, radius]
     (rivets) as they are drawn."""
     import numpy as np
-    import schematic_core as core
+    from tools.steamwoven_ui.schematics import schematic_core as core
     from PIL import Image, ImageDraw
     from scipy import ndimage as ndi
     out, random = cutout.copy(), np.random.default_rng(seed)
@@ -264,7 +263,7 @@ def calm(cutout, parts: list[dict], seed: int):
 def wires(cutout, parts: list[dict]):
     """Thin round wires the returned drawing lost or left too faint: `along` (master px), `width` px; a dark edge, a brown body and a pale line towards the light."""
     import numpy as np
-    import schematic_core as core
+    from tools.steamwoven_ui.schematics import schematic_core as core
     from PIL import Image, ImageDraw
     zoom = 4
     body = Image.fromarray(np.clip(np.rint(cutout), 0, 255).astype(np.uint8), "RGBA")
@@ -284,7 +283,7 @@ def cross_hatch(cutout, parts: list[dict], seed: int):
     """A face hatched one way only, which reads as fur: inside `polygon` (master px) its large pale bands keep `even` of their strength, its fine lines `keep`, and broken pen strokes
     at `angles` (degrees) go across; `lift` levels lighten it."""
     import numpy as np
-    import schematic_core as core
+    from tools.steamwoven_ui.schematics import schematic_core as core
     from PIL import Image, ImageDraw
     from scipy import ndimage as ndi
     out, random = cutout.copy(), np.random.default_rng(seed)
@@ -316,7 +315,7 @@ def cross_hatch(cutout, parts: list[dict], seed: int):
 def shape_of(cell) -> tuple:
     """(ink, silhouette) of a layout at 295 x 225, as `schematic_core.register` and the checks take them."""
     import numpy as np
-    import schematic_core as core
+    from tools.steamwoven_ui.schematics import schematic_core as core
     rgba = np.asarray(cell).astype(float)[:, 10:-10]
     alpha = core.box(rgba[..., 3], core.UW, core.UH) / 255
     light = core.box(rgba[..., :3] * rgba[..., 3:] / 255, core.UW, core.UH) @ core.LUMW / 255
@@ -326,9 +325,8 @@ def shape_of(cell) -> tuple:
 def build(records: list[tuple[int, Path]], local_root: Path, out: Path) -> int:
     import numpy as np
     from PIL import Image
-    import pngio
-    import schematic_core as core
-    import schematic_run
+    from tools.steamwoven_ui.shared import pngio
+    from tools.steamwoven_ui.schematics import schematic_core as core, schematic_run
     data, arts = load(), schematic_run.schematic_arts()
     template, window, _ = schematic_run.common_page(local_root, arts)
     page = core.Page(window, template)

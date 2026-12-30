@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 import tools.local_dev  # noqa: F401  ARC-DEV-3829: drops a caller's GIT_DIR before a test makes a repository
-from tools.steamwoven_ui import prompt_library as lib
+from tools.steamwoven_ui.codex import prompt_library as lib
 
 
 def fake_png(width: int, height: int) -> bytes:

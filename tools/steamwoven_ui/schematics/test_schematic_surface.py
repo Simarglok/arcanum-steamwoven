@@ -1,14 +1,14 @@
-"""ARC-UI-2933: tests of schematic_surface.py on synthetic arrays only (no original art). Run with `python3 -B tools/steamwoven_ui/schematic.py self-test` (private venv)."""
+"""ARC-UI-2933: tests of schematic_surface.py on synthetic arrays only (no original art). Run with `python3 -B tools/steamwoven_ui/schematics/schematic.py self-test` (private venv)."""
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import numpy as np  # noqa: E402
 
-import schematic_surface as s  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic_surface as s  # noqa: E402
 
 
 class SchematicSurfaceTests(unittest.TestCase):
@@ -62,7 +62,7 @@ class SchematicSurfaceTests(unittest.TestCase):
         self.assertGreater(s.seam_ratio(flat, 20), 10)
 
     def test_the_background_of_the_plank_is_the_plank_with_the_strips_shade_and_the_tabs_shadow(self):
-        import plank
+        from tools.steamwoven_ui.materials import plank
         wood = np.full((1440, 2880, 3), 80.0)
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(plank, "load", return_value=wood), \
                 mock.patch.object(s, "kit_screen", return_value=np.full((2160, 2880, 3), 50.0)):

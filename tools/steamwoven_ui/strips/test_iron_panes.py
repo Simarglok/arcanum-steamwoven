@@ -8,10 +8,10 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import fit  # noqa: E402
-import iron_panes as ip  # noqa: E402
-import popup_kit  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import fit  # noqa: E402
+from tools.steamwoven_ui.strips import iron_panes as ip  # noqa: E402
+from tools.steamwoven_ui.controls import popup_kit  # noqa: E402
 
 IRON, BRASS, RED = np.array([46.0, 44.0, 47.0]), np.array([150.0, 115.0, 50.0]), np.array([165.0, 0.0, 24.0])
 

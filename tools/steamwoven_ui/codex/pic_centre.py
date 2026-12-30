@@ -6,8 +6,8 @@ cross-correlated over whole-pixel shifts; the peak, refined by a parabola, is th
 says nothing for an icon (the parchment fills it), this does. `PIC_SHIFT` in `small_kit.py` holds the shifts that were applied; run this on the built masters and every
 residual must be within 0.05 units. `self-test` plants a known shift and reads it back.
 
-    schematic-venv/bin/python tools/steamwoven_ui/pic_centre.py measure --masters DIR [--local-root DIR]
-    schematic-venv/bin/python tools/steamwoven_ui/pic_centre.py self-test
+    schematic-venv/bin/python tools/steamwoven_ui/codex/pic_centre.py measure --masters DIR [--local-root DIR]
+    schematic-venv/bin/python tools/steamwoven_ui/codex/pic_centre.py self-test
 
 Needs numpy (the ignored `local/steamwoven-ui/schematic-venv`) and ImageMagick. Nothing is written.
 """
@@ -18,17 +18,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
 try:
     import numpy as np
 except ImportError:  # the system python has none
     np = None  # type: ignore[assignment]
-try:
-    from . import prompt_library, small_kit
-except ImportError:
-    sys.path.insert(0, str(HERE))
-    import prompt_library  # type: ignore
-    import small_kit  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.codex import prompt_library
+from tools.steamwoven_ui.controls import small_kit
 
 LIMIT = 0.05
 

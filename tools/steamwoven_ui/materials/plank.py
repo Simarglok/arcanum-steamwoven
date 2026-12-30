@@ -1,8 +1,8 @@
 """ARC-UI-5833: the one wooden plank of the original's windows, whole and in high resolution.
 
-    python3 -B tools/steamwoven_ui/plank.py bare --out PLANK.png [--local-root DIR]
-    python3 -B tools/steamwoven_ui/plank.py build --out PLANE.png [--local-root DIR]
-    python3 -B tools/steamwoven_ui/plank.py self-test
+    python3 -B tools/steamwoven_ui/materials/plank.py bare --out PLANK.png [--local-root DIR]
+    python3 -B tools/steamwoven_ui/materials/plank.py build --out PLANE.png [--local-root DIR]
+    python3 -B tools/steamwoven_ui/materials/plank.py self-test
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Everything is written only into an ignored `local/` folder.
 
@@ -35,8 +35,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import family_backdrop as fb  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.inventory import family_backdrop as fb  # noqa: E402
 
 K = 3.6                                          # master px per unit
 UNITS = (800, 400)
@@ -297,7 +297,7 @@ def likeness(image: np.ndarray, bare: np.ndarray, where: np.ndarray | None = Non
 
 def self_test() -> int:
     import unittest
-    import test_plank
+    from tools.steamwoven_ui.materials import test_plank
     result = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromModule(test_plank))
     return 0 if result.wasSuccessful() else 1
 

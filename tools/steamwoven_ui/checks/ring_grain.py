@@ -1,7 +1,7 @@
 """ARC-UI-4405: the lens ring's brass grain, measured, and whether an installed kit holds the rings' own step pictures.
 
-    python3 -B tools/steamwoven_ui/ring_grain.py measure MASTER.png [STEP.png ...] [--radii U,...] [--sigma U] [--issue-metric]
-    python3 -B tools/steamwoven_ui/ring_grain.py delivered [--baked DIR]
+    python3 -B tools/steamwoven_ui/checks/ring_grain.py measure MASTER.png [STEP.png ...] [--radii U,...] [--sigma U] [--issue-metric]
+    python3 -B tools/steamwoven_ui/checks/ring_grain.py delivered [--baked DIR]
 
 `measure` (pictures of the whole ring, `hardware.lens_ring` at any step; the first one is what the others are compared with), per quarter of the ring (TL 180..270 degrees, TR 270..360, BR 0..90, BL 90..180, image
 coordinates): the luma (0.299, 0.587, 0.114) of the straight colour is sampled bilinearly on circles of the radii (interface units; the canvas is 105 units, so px per unit = width / 105; centre at (width - 1) / 2 in pixel
@@ -19,11 +19,13 @@ import math
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import bake, pngio, prompt_library  # noqa: E402
+from tools.steamwoven_ui.kit import bake  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
 CANVAS_UNITS = 105.0
 QUARTERS = {"TL": 180.0, "TR": 270.0, "BR": 0.0, "BL": 90.0}

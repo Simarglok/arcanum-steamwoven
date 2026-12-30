@@ -11,12 +11,12 @@ figures: not recomputed, no cell added, no ornament). Per art:
   each channel is moved by a smooth quantile mapping (the pack's own colour distribution onto the original frame's), which keeps every stroke and texel of the pack frame and moves only its colour. `--tone pack` keeps the pack's colours
   (the alternative of the owner's composite).
 
-    python3 -B tools/steamwoven_ui/flat_button_kit.py measure [--only NAME,...]          (mean colour per region of the original and the pack, the original's outline mask against the fitted shape)
-    python3 -B tools/steamwoven_ui/flat_button_kit.py check   [--only NAME,...]
-    python3 -B tools/steamwoven_ui/flat_button_kit.py build   [--out DIR] [--tone matched|pack] [--only NAME,...] [--dry-run]   (the parts -> DIR (default masters/) and DIR/records or provenance/rule/)
-    python3 -B tools/steamwoven_ui/flat_button_kit.py centres [--masters DIR] [--only NAME,...]   (per state the centre of the symbol or paper and of the outline against the original's, units)
-    python3 -B tools/steamwoven_ui/flat_button_kit.py sheet --out FILE [--only NAME,...] [--zoom N] [--masters DIR]
-    python3 -B tools/steamwoven_ui/flat_button_kit.py self-test
+    python3 -B tools/steamwoven_ui/controls/flat_button_kit.py measure [--only NAME,...]          (mean colour per region of the original and the pack, the original's outline mask against the fitted shape)
+    python3 -B tools/steamwoven_ui/controls/flat_button_kit.py check   [--only NAME,...]
+    python3 -B tools/steamwoven_ui/controls/flat_button_kit.py build   [--out DIR] [--tone matched|pack] [--only NAME,...] [--dry-run]   (the parts -> DIR (default masters/) and DIR/records or provenance/rule/)
+    python3 -B tools/steamwoven_ui/controls/flat_button_kit.py centres [--masters DIR] [--only NAME,...]   (per state the centre of the symbol or paper and of the outline against the original's, units)
+    python3 -B tools/steamwoven_ui/controls/flat_button_kit.py sheet --out FILE [--only NAME,...] [--zoom N] [--masters DIR]
+    python3 -B tools/steamwoven_ui/controls/flat_button_kit.py self-test
 
 The parts follow the runtime's convention (`SteamwovenKitComposer.ButtonLayers`): `plate.<name>` the idle face, `plate.<name>_pressed` and `_hover` the other states' whole faces (laid over the idle face they replace it), and for the two buttons
 `glyph.<name>` EMPTY (the symbol is in the frame). The scrolls carry no glyph. Fate's second frame is its lit look and is the `_pressed` part (a two-frame art has no hover). Nothing here holds art: every picture is read from and written to the
@@ -37,16 +37,13 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import big_button_kit, button_kit, pngio, prompt_library, school_kit
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import big_button_kit  # type: ignore
-    import button_kit  # type: ignore
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
-    import school_kit  # type: ignore
+UI_TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.menus import big_button_kit
+from tools.steamwoven_ui.controls import button_kit
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.codex import prompt_library
+from tools.steamwoven_ui.sheet import school_kit
 
 Image = pngio.Image
 TOOL_VERSION = 1
@@ -731,7 +728,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
 
 
 def self_test() -> int:
-    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.test_flat_button_kit"], cwd=HERE.parents[1]).returncode
+    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.controls.test_flat_button_kit"], cwd=UI_TOOLS.parents[1]).returncode
     print("FLAT BUTTON KIT self-test " + ("PASS" if code == 0 else "FAIL"))
     return 0 if code == 0 else 1
 

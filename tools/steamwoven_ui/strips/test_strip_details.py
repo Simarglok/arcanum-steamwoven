@@ -9,8 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from tools.steamwoven_ui import gauge_kit
-from tools.steamwoven_ui import strip_details as sd
+from tools.steamwoven_ui.strips import gauge_kit, strip_details as sd
 
 GREEN, GLOSS, INK = (40, 39, 12), (220, 220, 180), ((110, 28, 32), (80, 28, 32))
 
@@ -157,7 +156,7 @@ class HousingTests(unittest.TestCase):
                 self.assertLess(np.abs(np.median(plane.out[solid][:, :3], axis=0) - (150, 140, 130)).max(), 12)
 
     def test_the_lamps_place_is_the_games(self) -> None:
-        text = (Path(sd.__file__).resolve().parents[2] / "src/Arcanum.Presentation/SteamwovenKitComposer.cs").read_text(encoding="utf-8")
+        text = (Path(sd.__file__).resolve().parents[3] / "src/Arcanum.Presentation/SteamwovenKitComposer.cs").read_text(encoding="utf-8")
         x, y = re.search(r"LampSocketX = ([\d.]+), LampSocketY = ([\d.]+)", text).groups()
         self.assertEqual((float(x), float(y)), sd.LAMP_SOCKET)
         self.assertIn('new("hardware.hud_gem", %d, %d)' % sd.CANVAS["lamp"][0], text)

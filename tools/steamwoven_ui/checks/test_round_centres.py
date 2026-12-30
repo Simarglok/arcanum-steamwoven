@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.steamwoven_ui import round_centres
+from tools.steamwoven_ui.checks import round_centres
 
 
 def row(art=340, offset=(0.0, 0.0), shadow=(0.0, 0.0), proof=(0.0, 0.0), **more):

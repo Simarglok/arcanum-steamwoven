@@ -10,7 +10,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from . import cutouts, pngio
+from tools.steamwoven_ui.materials import cutouts
+from tools.steamwoven_ui.shared import pngio
 
 
 def solid(w: int, h: int, rgb: tuple[int, int, int]) -> pngio.Image:

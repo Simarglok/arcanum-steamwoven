@@ -9,7 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from . import pngio, surface_compose
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.materials import surface_compose
 
 
 class SurfaceComposeTests(unittest.TestCase):
@@ -68,7 +69,7 @@ class SurfaceComposeTests(unittest.TestCase):
         self.assertGreater(surface_compose.tone_check._pixel_lab(*out.data[0:3])[0], mean + 7)   # weight 1: lighter by about the shift
 
     def test_join_rows_are_the_zone_edges_of_the_study(self):
-        from . import surface_study
+        from tools.steamwoven_ui.materials import surface_study
         zones = list(surface_study.ZONES.values())
         self.assertEqual(surface_compose.JOINS, (zones[1][1], zones[2][1]))
 
@@ -446,7 +447,7 @@ class SurfaceComposeTests(unittest.TestCase):
 
     def test_the_five_surfaces_open_one_lens_each_and_carry_no_ring_disc(self):
         for name in ("character", "inventory", "logbook", "reading", "schematic"):
-            spec = surface_compose.load_spec(Path(__file__).parent / "zone_specs" / f"ctx-{name}.json")
+            spec = surface_compose.load_spec(Path(__file__).parents[1] / "zone_specs" / f"ctx-{name}.json")
             self.assertEqual(len(spec.lens_holes), 1, name)
             _x0, _y0, _x1, _y1, cx, cy, hole, ring = spec.lens_holes[0]
             self.assertEqual((hole, ring), (159, 171), name)                       # the radii of the ARC-UI-3296 ring (159 to 171), kept for the baked shadow; the part is wider since ARC-UI-4408
@@ -462,7 +463,7 @@ class SurfaceComposeTests(unittest.TestCase):
                 surface_compose.load_spec(path)
 
     def test_the_committed_specs_load_and_their_discs_lie_in_the_master(self):
-        for path in sorted((Path(__file__).parent / "zone_specs").glob("ctx-*.json")):
+        for path in sorted((Path(__file__).parents[1] / "zone_specs").glob("ctx-*.json")):
             spec = surface_compose.load_spec(path)
             for box in spec.halo_boxes + tuple(p[:4] for p in spec.part_boxes) + tuple(d[:4] for d in spec.disc_boxes + spec.lens_holes):
                 self.assertTrue(box[2] <= 2880 and box[3] <= 2160, msg=f"{path.name} {box}")
@@ -680,7 +681,7 @@ class SurfaceComposeTests(unittest.TestCase):
             self.assertFalse((root / "out.png").exists())
 
     def test_the_committed_zone_specs_load_and_their_boxes_lie_in_the_window_zone(self):
-        folder = Path(__file__).parent / "zone_specs"
+        folder = Path(__file__).parents[1] / "zone_specs"
         names = sorted(p.name for p in folder.glob("*.json"))
         self.assertEqual(names, ["ctx-character.json", "ctx-inventory.json", "ctx-logbook.json", "ctx-reading.json", "ctx-schematic.json"])
         for name in names:

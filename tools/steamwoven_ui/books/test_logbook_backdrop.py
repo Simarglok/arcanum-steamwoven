@@ -1,19 +1,19 @@
-"""ARC-UI-2930: tests of logbook_backdrop.py on synthetic arrays only (no original art). Run with `python3 -B tools/steamwoven_ui/logbook_backdrop.py self-test` (private venv of schematic.py)."""
+"""ARC-UI-2930: tests of logbook_backdrop.py on synthetic arrays only (no original art). Run with `python3 -B tools/steamwoven_ui/books/logbook_backdrop.py self-test` (private venv of schematic.py)."""
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import numpy as np  # noqa: E402
 
-import logbook_backdrop as b  # noqa: E402
+from tools.steamwoven_ui.books import logbook_backdrop as b  # noqa: E402
 
 
 class LogbookBackdropTests(unittest.TestCase):
     def test_pieces_match_the_kit_manifest_and_tile_the_zone(self):
-        parts = {p["id"]: p for p in json.loads((Path(__file__).resolve().parent / "kit.json").read_text())["parts"]}
+        parts = {p["id"]: p for p in json.loads((Path(__file__).resolve().parents[1] / "kit.json").read_text())["parts"]}
         for ident, size in {**{k: v[2:] for k, v in b.PIECES.items()}, b.FRAME: b.FRAME_PX}.items():
             self.assertEqual(tuple(parts[ident]["size"]), size, ident)
             self.assertEqual((parts[ident]["batch"], parts[ident]["status"]), ("BD-C", "master"), ident)
@@ -21,8 +21,7 @@ class LogbookBackdropTests(unittest.TestCase):
         self.assertEqual((side[2], book[0] + book[2]), (book[0], b.ZONE[0]))
 
     def test_build_kit_lists_the_same_ids(self):
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-        from tools.steamwoven_ui import build_kit
+        from tools.steamwoven_ui.kit import build_kit
         self.assertEqual(set(b.PIECES), set(build_kit.LOGBOOK_PIECES))
         self.assertEqual(b.FRAME, build_kit.LOGBOOK_FRAME)
 

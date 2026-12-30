@@ -7,9 +7,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-import item_lettering as lettering  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.items import item_lettering as lettering  # noqa: E402
 
 try:
     import numpy as np

@@ -20,7 +20,10 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.steamwoven_ui import big_button_kit, centring_check, pngio, school_kit, socket_check, tab_render_check
+from tools.steamwoven_ui.menus import big_button_kit
+from tools.steamwoven_ui.checks import centring_check, socket_check, tab_render_check
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.sheet import school_kit
 
 BUTTONS = {"play": (137, 137, 470, 471, 472, 473), "new-character": (321, 323)}   # what the capture of a window holds: the arts of the held buttons
 REACH = 2              # px round its place in which the face is looked for

@@ -1,6 +1,6 @@
 """ARC-UI-5980: two iron panes of the bottom strip's message window rebuilt from the original's own pictures, by rule, nothing generated.
 
-    PY -B tools/steamwoven_ui/iron_panes.py --out DIR [--local-root DIR]          # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/strips/iron_panes.py --out DIR [--local-root DIR]          # PY: the private venv of schematic.py (numpy, scipy, Pillow)
 
 Writes `hardware.privmes_window` (art 642, the private message window, 1476 x 384 px), `hardware.multimove_base` (art 298, the quantity pane, 1500 x 402 px) and `multimove_base-f000` (1664 x 448 px, the quantity pane for the HD
 pack: the game draws that one). The measure is the original:
@@ -29,10 +29,9 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import brass  # noqa: E402
-import message_frame_build as mf  # noqa: E402
-import top_strip_build as ts  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.materials import brass  # noqa: E402
+from tools.steamwoven_ui.strips import message_frame_build as mf, top_strip_build as ts  # noqa: E402
 
 PRIVATE, QUANTITY, PACK = "hardware.privmes_window", "hardware.multimove_base", "multimove_base-f000"
 ARTS = {PRIVATE: ("642-*/f0.png", (410, 107)), QUANTITY: ("298-*/f0.png", (416, 112))}
@@ -482,7 +481,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--local-root", type=Path, default=None)
     args = parser.parse_args(argv)
     if args.local_root is None:
-        import fit
+        from tools.steamwoven_ui.shared import fit
         args.local_root = fit.default_local_root()
     record = build(args.local_root, args.out)
     (args.out / "iron_panes.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

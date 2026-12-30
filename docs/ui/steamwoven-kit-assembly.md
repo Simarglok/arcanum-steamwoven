@@ -1,7 +1,7 @@
 # Kit assembly tool: a clean base plus placed details, baked into the HD frame (ARC-DEV-2972)
 
 Status: **tool, 2026-11-19** ([#2972](https://github.com/Simarglok/arcanum-steamwoven/issues/2972), epic
-[#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446)). `tools/steamwoven_ui/assemble.py`, standard library only
+[#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446)). `tools/steamwoven_ui/kit/assemble.py`, standard library only
 (`pngio.py` reads and writes the PNGs; no imaging package). Requirement touched: [FR-UI-007](../requirements/ui-media-lifecycle.md#fr-ui-007)
 (status unchanged). Nothing here holds or produces original art: the pictures it reads and writes are local files.
 
@@ -27,8 +27,8 @@ unrelated generations. The tool takes the pictures it is given; the rule that de
 ## Use
 
 ```sh
-python3 -B tools/steamwoven_ui/assemble.py LAYOUT.json --dry-run          # compose, bake, run the alpha gates, print the plan, write nothing
-python3 -B tools/steamwoven_ui/assemble.py LAYOUT.json --out DIR [--json]  # write <art>-fNNN.png per frame and <art>.assembly.json
+python3 -B tools/steamwoven_ui/kit/assemble.py LAYOUT.json --dry-run          # compose, bake, run the alpha gates, print the plan, write nothing
+python3 -B tools/steamwoven_ui/kit/assemble.py LAYOUT.json --out DIR [--json]  # write <art>-fNNN.png per frame and <art>.assembly.json
 ```
 
 Exit 0 and `ASSEMBLE PASS` or `ASSEMBLE DRY-RUN PASS`; exit 1 and `ASSEMBLE FAIL: <reason>` on the first problem, and nothing is written
@@ -116,7 +116,7 @@ base and the glyph.
 alpha masks next to them ([#3077](https://github.com/Simarglok/arcanum-steamwoven/issues/3077), requirement FR-UI-007, status unchanged):
 
 ```sh
-python3 -B tools/steamwoven_ui/pack_plan.py DIR [--out PLANDIR] [--pack-id ID] [--masks auto|always|never] [--art-name ART=File.ART] [--dry-run]
+python3 -B tools/steamwoven_ui/kit/pack_plan.py DIR [--out PLANDIR] [--pack-id ID] [--masks auto|always|never] [--art-name ART=File.ART] [--dry-run]
 ```
 
 It prints the **art map** (`470 -> Combat_Button.ART`, the name from the census or `--art-name`) and then the `hd_pack.py stage` command that follows. Per frame one `ready` item with `lock` false;
@@ -126,7 +126,7 @@ a `masked` or `legacy` frame (and a record that does not say) also gets a grey `
 
 ## Checks and limits
 
-- Tests: `python3 -B -m unittest tools.steamwoven_ui.test_assemble` (synthetic pictures only: PNG round trip, exact unit-to-pixel maps,
+- Tests: `python3 -B -m unittest tools.steamwoven_ui.kit.test_assemble` (synthetic pictures only: PNG round trip, exact unit-to-pixel maps,
   a detail placed five times is pixel-identical (equal scales and 3.6 to 4), PNG filters, palette and colour keys decoded from hand-built files, a synthetic three-frame button with states, size and alpha gates for all three modes,
   refusals, the dry run); they also run in the batched `tools/local_dev/run_tests.py`.
 - **The kit manifest** (`tools/steamwoven_ui/kit.json`, [#2454](https://github.com/Simarglok/arcanum-steamwoven/issues/2454)) is the vocabulary:

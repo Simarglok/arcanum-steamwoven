@@ -1,7 +1,7 @@
 """ARC-UI-2935: the options window's full-screen plate (census BD-H, art 556, `backdrop.optionsmenuback`), the only plate of its batch that the game shows with HD on and that had no kit part.
 
-    python3 -B tools/steamwoven_ui/options_backdrop.py build [--out DIR] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/options_backdrop.py self-test
+    python3 -B tools/steamwoven_ui/menus/options_backdrop.py build [--out DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/menus/options_backdrop.py self-test
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Everything is written only into an ignored `local/` folder.
 
@@ -33,9 +33,9 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import family_backdrop as fb  # noqa: E402
-import plank  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.inventory import family_backdrop as fb  # noqa: E402
+from tools.steamwoven_ui.materials import plank  # noqa: E402
 
 PART, ART = "backdrop.optionsmenuback", "556-OptionsMenuBack"
 K, LUMA = plank.K, plank.LUMA
@@ -515,7 +515,7 @@ def build(local_root: Path, out: Path) -> dict:
 
 def self_test() -> int:
     import unittest
-    import test_options_backdrop
+    from tools.steamwoven_ui.menus import test_options_backdrop
     result = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromModule(test_options_backdrop))
     return 0 if result.wasSuccessful() else 1
 

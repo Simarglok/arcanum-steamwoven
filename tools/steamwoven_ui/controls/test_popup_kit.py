@@ -10,7 +10,8 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from tools.steamwoven_ui import popup_kit, pngio
+from tools.steamwoven_ui.controls import popup_kit
+from tools.steamwoven_ui.shared import pngio
 
 BRASS = {"tone": [140.0, 106.0, 58.0], "grain_sd": 3.0, "sha256": {}}
 

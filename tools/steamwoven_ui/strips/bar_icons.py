@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """ARC-UI-5928: the five pictures of the bottom strip's counter (gold, arrows, bullets, charges, fuel: arts 474 and 250 to 253, 37 x 24 units) in the hand of the inventory's count signs.
 
-    PY -B tools/steamwoven_ui/bar_icons.py build --out DIR [--local-root DIR]          # PY: the private venv of schematic.py (numpy, scipy, Pillow)
-    PY -B tools/steamwoven_ui/bar_icons.py fit [--local-root DIR]
+    PY -B tools/steamwoven_ui/strips/bar_icons.py build --out DIR [--local-root DIR]          # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/strips/bar_icons.py fit [--local-root DIR]
 
 The objects are the two pinned sheets of `count_icons.py` (#3315), nothing is generated. Each is laid where it fits the counter's own art best (`fit` searches the places, they are kept in `PLACES`), then its hue and its broad light are
 brought to that art by the rule of `count_icons.corrected`. The ground is the art's plain black, opaque as in the original, so there is no shadow. The mana store (art 469) has no drawing on the sheets and keeps the HD pack's frame.
@@ -19,9 +19,9 @@ import numpy as np
 from PIL import Image
 from scipy import optimize
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import count_icons as ci  # noqa: E402
-import plank  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.inventory import count_icons as ci  # noqa: E402
+from tools.steamwoven_ui.materials import plank  # noqa: E402
 
 UNITS, SIZE = (37, 24), (132, 84)
 # part -> the art's folder and the signs of `count_icons.SIGNS` in it

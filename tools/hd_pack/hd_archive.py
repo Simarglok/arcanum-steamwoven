@@ -30,8 +30,9 @@ import zlib
 
 from tools.hd_pack import hd_pack, pack_fonts
 from tools.hd_pack.hd_pack import PackError
-from tools.steamwoven_ui import kit_install, prompt_library
-from tools.steamwoven_ui.kit_copies import InstallError
+from tools.steamwoven_ui.kit import kit_install
+from tools.steamwoven_ui.codex import prompt_library
+from tools.steamwoven_ui.kit.kit_copies import InstallError
 
 KIND, LIST_KIND, SETTINGS_KIND = "arcanum-steamwoven-hd-archive", "arcanum-steamwoven-hd-archive-files", "arcanum-steamwoven-hd-archive-targets"
 HEAD, LIST = "steamwoven-hd.json", "steamwoven-hd-files.json"  # the first two entries

@@ -9,8 +9,9 @@ from contextlib import redirect_stderr, redirect_stdout
 from fractions import Fraction
 from pathlib import Path
 
-from tools.steamwoven_ui import assemble, pngio
-from tools.steamwoven_ui.pngio import Image
+from tools.steamwoven_ui.kit import assemble
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.shared.pngio import Image
 
 
 def solid(w: int, h: int, rgba) -> Image:

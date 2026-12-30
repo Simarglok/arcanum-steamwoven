@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.steamwoven_ui import weapon_ring as w
+from tools.steamwoven_ui.strips import weapon_ring as w
 
 
 def original() -> np.ndarray:

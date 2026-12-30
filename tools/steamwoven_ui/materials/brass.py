@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The kit's common brass surface (ARC-UI-2934, owner 2026-12-25; TRD SWI-KIT-9): the wear every brass part shares, laid over a part's own form, light and tone.
 
-    import brass
+    from tools.steamwoven_ui.materials import brass
     picture = brass.worn(picture, cover, at=(x, y))      # float RGB, 3.6 px a unit; cover 0..1: where the brass is; at: the picture's corner, px
-    python3 -B tools/steamwoven_ui/brass.py self-test
+    python3 -B tools/steamwoven_ui/materials/brass.py self-test
 
 The measure is the brass the owner accepted: the bracket of `backdrop.mapmain` and the frame of `hardware.trap_rot`. The wear is made by rule, so no picture is needed: a soft unevenness of the metal, a fine
 grain, small dark spots and fine scratches with a lit lip. It multiplies the light, so form and colour stay the part's own, and over any place of about `KEEP` px the part keeps its mean colour. An edge that

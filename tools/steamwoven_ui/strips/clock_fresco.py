@@ -1,6 +1,6 @@
 """ARC-UI-5921: the sky of the top strip's clock window as one Victorian fresco: the day strip (art 207) and the eight night pieces with the moon (arts 208 to 215) without a visible join.
 
-    python3 -B tools/steamwoven_ui/clock_fresco.py --out DIR [--local-root DIR] [--check]
+    python3 -B tools/steamwoven_ui/strips/clock_fresco.py --out DIR [--local-root DIR] [--check]
 
 (with the private venv of `schematic.py`: numpy, scipy, Pillow). The game shows day | night | day in a circle, so there are two joins. Both are painted, not levelled:
 
@@ -27,8 +27,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import fit  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import fit  # noqa: E402
 
 K = 10                                                 # working px of a unit
 DAY, NIGHT, HIGH = 384, 128, 29                        # units

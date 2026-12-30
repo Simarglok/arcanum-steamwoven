@@ -9,8 +9,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-import fit
-import pngio
+from tools.steamwoven_ui.shared import fit, pngio
 
 UW, UH = 295, 225                       # the record picture, units
 K = 3.6                                 # master px per unit

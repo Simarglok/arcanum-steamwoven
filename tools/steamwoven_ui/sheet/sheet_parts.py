@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """ARC-UI-3321: the character sheet's solid fixtures as kit parts, cut out of the player's own HD frame of the sheet.
 
-    python3 -B tools/steamwoven_ui/sheet_parts.py list
-    python3 -B tools/steamwoven_ui/sheet_parts.py build --hd-frame HD_char_maint.png [--needle-dir DIR] [--out DIR] [--only ID,...]
-    python3 -B tools/steamwoven_ui/sheet_parts.py self-test
+    python3 -B tools/steamwoven_ui/sheet/sheet_parts.py list
+    python3 -B tools/steamwoven_ui/sheet/sheet_parts.py build --hd-frame HD_char_maint.png [--needle-dir DIR] [--out DIR] [--only ID,...]
+    python3 -B tools/steamwoven_ui/sheet/sheet_parts.py self-test
 
 Since ARC-UI-5989 `sheet_sockets.py` makes the stat oval and the two discs from the original itself (`REMADE`): here only their boxes and sockets are kept, `list` and `build` leave them out.
 
@@ -44,14 +44,11 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-try:
-    from . import fixtures, image_archive, label_parts, pngio
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import fixtures  # type: ignore
-    import image_archive  # type: ignore
-    import label_parts  # type: ignore
-    import pngio  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import fixtures
+from tools.steamwoven_ui import image_archive
+from tools.steamwoven_ui.sheet import label_parts
+from tools.steamwoven_ui.shared import pngio
 
 HD = label_parts.HD  # HD frame pixels per original unit
 READ_MARGIN = 10  # units read around a part's box: the ring of unshadowed wood the shadow is measured against

@@ -9,9 +9,9 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import fit  # noqa: E402
-import follower_frame as ff  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import fit  # noqa: E402
+from tools.steamwoven_ui.strips import follower_frame as ff  # noqa: E402
 
 PLACES = {"window": (ff.WINDOW[0] + ff.UNDER, ff.WINDOW[1] + ff.UNDER, ff.WINDOW[2] - ff.UNDER, ff.WINDOW[3] - ff.UNDER), "slot 1": ff.SLOTS[0], "slot 2": ff.SLOTS[1]}
 
@@ -39,7 +39,7 @@ class FrameTests(unittest.TestCase):
                 self.assertLessEqual(abs(got - want), 0.05, name)
 
     def test_the_viewers_portrait_and_bars_lie_in_the_openings(self) -> None:
-        source = (Path(__file__).resolve().parents[2] / "src/Arcanum.Presentation/AreaPanelArt.cs").read_text(encoding="utf-8")
+        source = (Path(__file__).resolve().parents[3] / "src/Arcanum.Presentation/AreaPanelArt.cs").read_text(encoding="utf-8")
         for line in ("ImageX = 4, ImageY = 4, PortraitSize = 32", "BarX = 3, HealthBarY = 39, FatigueBarY = 44", "BarWidth = 34, BarHeight = 3"):
             self.assertIn(line, source)      # the bars stand one unit below the slots' tops, as the original's draw call has them (0x56B290)
         self.assertEqual([s[0] for s in ff.SLOTS], [3, 3])
@@ -147,7 +147,7 @@ class FrameTests(unittest.TestCase):
             self.assertEqual(ff.on_screen(marked, scale)[0].max(), 0, scale)
 
     def test_the_manifest_row(self) -> None:
-        part = next(p for p in json.loads((Path(__file__).resolve().parent / "kit.json").read_text(encoding="utf-8"))["parts"] if p["id"] == ff.PART)
+        part = next(p for p in json.loads((Path(__file__).resolve().parents[1] / "kit.json").read_text(encoding="utf-8"))["parts"] if p["id"] == ff.PART)
         self.assertEqual((part["status"], part["provenance"], part["size"]), ("master", "rule:follower_frame:" + ff.PART, list(ff.SIZE)))
 
 

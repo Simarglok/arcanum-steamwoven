@@ -13,7 +13,8 @@ try:
 except ImportError:  # the system python has neither
     np = None
 
-from tools.steamwoven_ui import centring_check, school_kit, socket_check
+from tools.steamwoven_ui.checks import centring_check, socket_check
+from tools.steamwoven_ui.sheet import school_kit
 
 PLATE = socket_check.Socketed("plate.lilgrnbut", (23, 23), None, True, 137)
 RING = "hardware.hud_top_ring"
@@ -72,7 +73,7 @@ class PressedCentreTests(unittest.TestCase):
 
     def frame(self, face_px=(0.0, 0.0), pressed=True, drop=()):
         """The rendered crop of one held button, the face moved by `face_px` from the ring's middle, and its capture; the rows of one button."""
-        from tools.steamwoven_ui import pressed_centre, tab_render_check as t
+        from tools.steamwoven_ui.checks import pressed_centre, tab_render_check as t
         ring_at = (CORNER[0] + 20, CORNER[1] + 20)
         face_at = (ring_at[0] + RING_PX / 2 - SIDE / 2, ring_at[1] + RING_PX / 2 - SIDE / 2)
         ys, xs = np.mgrid[0:112, 0:112]
@@ -127,7 +128,7 @@ class PressedCentreTests(unittest.TestCase):
         self.assertIn("hardware.hud_top_ring is not drawn", self.frame(drop=(RING,)).note)
         (self.root / "pressed" / "one.png").unlink()
         (self.root / "pressed" / "play-2560x1440.json").unlink()
-        from tools.steamwoven_ui import pressed_centre
+        from tools.steamwoven_ui.checks import pressed_centre
         found = pressed_centre.rows(self.root, self.kit, {PLATE.name: PLATE})
         self.assertEqual([(window, size) for window in ("play", "new-character") for size in centring_check.SIZES], [(row.window, row.size) for row in found])
         self.assertTrue(all(not row.passed and "no capture of the held buttons" in row.note and math.isinf(row.distance) for row in found))
@@ -159,7 +160,7 @@ class MenuButtonTests(unittest.TestCase):
         return layer(colours, (28.0 - np.hypot(xs - 28.5, ys - 28.05)) * self.UNIT + 0.5)
 
     def measure(self, painted=(28.44, 27.86), move=(0, 0), roll=0, shown="_pressed", label="plate.backbut_pressed"):
-        from tools.steamwoven_ui import pressed_centre, tab_render_check as t
+        from tools.steamwoven_ui.checks import pressed_centre, tab_render_check as t
         faces = {"": self.face((70, 72, 30), (28.5, 28.05)), "_pressed": np.roll(self.face((45, 40, 22), painted), roll, axis=1)}
         ys, xs = np.mgrid[0:self.RING_SIDE, 0:self.RING_SIDE] + 0.5
         # The ring's opening stands on the socket: the button's corner is (29, 30) px in the ring's rectangle, so the opening's middle is (86, 86.1).

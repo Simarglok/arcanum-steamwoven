@@ -11,9 +11,10 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from tools.steamwoven_ui import fixtures, sheet_parts, sheet_sockets as ss  # noqa: E402
+from tools.steamwoven_ui.kit import fixtures  # noqa: E402
+from tools.steamwoven_ui.sheet import sheet_parts, sheet_sockets as ss  # noqa: E402
 
 
 def synthetic_sheet() -> np.ndarray:

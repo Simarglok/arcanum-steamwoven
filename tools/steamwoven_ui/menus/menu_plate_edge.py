@@ -1,7 +1,7 @@
 """ARC-UI-5988 (#6004): the edges of the two iron plates of the menu screens' top strip, `hardware.menu_plate_left` and `_right`, as art 336 has them.
 
-    python3 -B tools/steamwoven_ui/menu_plate_edge.py build --out DIR [--local-root DIR]
-    python3 -B tools/steamwoven_ui/menu_plate_edge.py self-test
+    python3 -B tools/steamwoven_ui/menus/menu_plate_edge.py build --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/menus/menu_plate_edge.py self-test
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). It reads the plates of ARC-UI-3260 from `<local root>/masters` or, once the new ones are installed, from
 `<local root>/backup-pre-ARC-UI-5988/masters`, pinned by hash, and writes only below the ignored `local/steamwoven-ui`. The canvas and so the place of both parts stay.
@@ -24,8 +24,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import prompt_library  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
 K = 3.6                                          # master px a unit
 UNIT_ROWS = 150 / 41                             # master rows a unit: the strip's 150 rows are drawn over 41 units
@@ -130,7 +130,7 @@ def build(local_root: Path, out: Path) -> None:
 
 def self_test() -> int:
     import unittest
-    import test_menu_plate_edge
+    from tools.steamwoven_ui.menus import test_menu_plate_edge
     return 0 if unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromModule(test_menu_plate_edge)).wasSuccessful() else 1
 
 

@@ -7,10 +7,9 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import iron_fill  # noqa: E402
-import page_plate as p  # noqa: E402
-import page_sockets  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.materials import iron_fill  # noqa: E402
+from tools.steamwoven_ui.sheet import page_plate as p, page_sockets  # noqa: E402
 
 
 def plate(height=80, width=90, seed=1) -> np.ndarray:

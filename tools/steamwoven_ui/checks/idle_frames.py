@@ -5,7 +5,7 @@ One queued smoke run per size (`./arcanum smoke pr --stages bar`, the launch que
 the `-own` pictures (`ARC_STEAMWOVEN_VARIANTS=kit,own` aborts the smoke, so it is not set). The kit's look step is `SteamwovenGrid.StepFor`: x2-3 at 2560x1440,
 x1-2 at 1920x1080 and at 1024x768. The `*faces-previous*` and `*faces-next*` files of each size are copied to `FRAMES/TAG-WxH/`, then `idle_centre.measure` reads them.
 
-    python3 -B tools/steamwoven_ui/idle_frames.py --kit BAKED_FOLDER --pack INTERFACE_HD_PACK --out WORK_FOLDER [--tag now] [--sizes 2560x1440,...]
+    python3 -B tools/steamwoven_ui/checks/idle_frames.py --kit BAKED_FOLDER --pack INTERFACE_HD_PACK --out WORK_FOLDER [--tag now] [--sizes 2560x1440,...]
 
 `--kit` defaults to `$ARC_STEAMWOVEN_KIT` and `--pack` to `$ARC_HD_PACK`; no path is kept in git. Frames and captures stay in `--out` (a local, ignored folder), never in the
 repository. A candidate kit is baked first with `kit_install.py --masters COPY --out WORK/baked-X`. `--table-only` skips the smoke and reads `OUT/frames` again;
@@ -21,13 +21,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-if __package__ in (None, ""):
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import idle_centre
-else:
-    from . import idle_centre
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.checks import idle_centre
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[3]
 STEP = {"2560x1440": "x2-3", "1920x1080": "x1-2", "1024x768": "x1-2"}     # SteamwovenGrid.StepFor at each size
 SIDES = ("previous", "next")
 

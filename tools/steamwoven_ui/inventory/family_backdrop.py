@@ -1,7 +1,7 @@
 """The window backgrounds of the inventory family (census BD-A: inventory, loot, barter, steal, identify and repair) as bare wood: the original's own plank (ARC-UI-2928, wood ARC-UI-5847).
 
-    python3 -B tools/steamwoven_ui/family_backdrop.py build [--out DIR] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/family_backdrop.py self-test
+    python3 -B tools/steamwoven_ui/inventory/family_backdrop.py build [--out DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/inventory/family_backdrop.py self-test
 
 Run both with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only into an ignored `local/` folder, the eight BD-A masters and `family.json`:
 
@@ -28,8 +28,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import schematic_surface as ss  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.schematics import schematic_surface as ss  # noqa: E402
 
 ZONE = ss.ZONE                      # 2880 x 1440 px
 K = ss.K                            # master px per unit
@@ -76,7 +76,7 @@ class FamilyError(Exception):
 def plank_plane(plank: np.ndarray, strips: np.ndarray, shade=None) -> tuple[np.ndarray, dict]:
     """The original's plank (`plank.load`) under the upper strip's shade, its own light kept to the last row (ARC-UI-5925), and the seam ratios of the joins as numbers without a bound;
     `shade` is an art's own light by row where it differs from `plank.TOP_SHADE`."""
-    import plank as pk                            # plank.py takes this module's zone
+    from tools.steamwoven_ui.materials import plank as pk  # plank.py takes this module's zone
     out = np.clip(np.rint(pk.shaded(plank, pk.TOP_SHADE if shade is None else shade)), 0, 255)
     return out, {"seams": ss.seams_in(strips, out)}
 
@@ -111,7 +111,7 @@ def save_rgba(array: np.ndarray, path: Path) -> None:
 
 
 def build(local_root: Path, out: Path) -> dict:
-    import plank as pk                            # plank.py takes this module's zone
+    from tools.steamwoven_ui.materials import plank as pk  # plank.py takes this module's zone
     bare = pk.bare_plank(local_root)
     wood, strips = pk.load(local_root, bare), ss.kit_screen(local_root)
     tones = {}
@@ -140,7 +140,7 @@ def build(local_root: Path, out: Path) -> dict:
 
 def self_test() -> int:
     import unittest
-    import test_family_backdrop
+    from tools.steamwoven_ui.inventory import test_family_backdrop
     result = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromModule(test_family_backdrop))
     return 0 if result.wasSuccessful() else 1
 
@@ -173,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
     if root.resolve() not in out.resolve().parents:
         print("the output folder must lie below the ignored local/steamwoven-ui folder", file=sys.stderr)
         return 2
-    import plank as pk                            # as a script this module is not the one plank.py takes its error from
+    from tools.steamwoven_ui.materials import plank as pk  # as a script this module is not the one plank.py takes its error from
     try:
         record = build(root, out)
     except (FamilyError, pk.PlankError, ss.SurfaceError) as error:

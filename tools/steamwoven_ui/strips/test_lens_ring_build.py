@@ -9,7 +9,8 @@ from unittest import mock
 import numpy as np
 from PIL import Image
 
-from tools.steamwoven_ui import bake, lens_ring_build as b
+from tools.steamwoven_ui.kit import bake
+from tools.steamwoven_ui.strips import lens_ring_build as b
 
 
 def lit(picture_side: int = b.LENS + 2 * b.PAD) -> np.ndarray:

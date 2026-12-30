@@ -9,11 +9,8 @@ from itertools import accumulate
 from operator import mul
 from pathlib import Path
 
-try:
-    from . import pngio
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import pngio  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import pngio
 
 REDUCE = 8            # repetition is read on the luma plane reduced by this factor (keeps the pure-Python cost low and ignores pixel noise)
 HIGH_PASS_RADIUS = 3  # radius (reduced pixels) of the box blur removed before the autocorrelation: drops the macro tone, keeps the texture

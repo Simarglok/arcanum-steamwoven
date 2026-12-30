@@ -1,6 +1,6 @@
 """ARC-DEV-2460: tests of the Steamwoven kit bake on synthetic masters (no game file, no original art).
 
-    python3 -B -m unittest tools.steamwoven_ui.test_bake
+    python3 -B -m unittest tools.steamwoven_ui.kit.test_bake
 """
 from __future__ import annotations
 
@@ -13,7 +13,8 @@ import tempfile
 import unittest
 import zlib
 
-from tools.steamwoven_ui import bake, pngio
+from tools.steamwoven_ui.kit import bake
+from tools.steamwoven_ui.shared import pngio
 
 
 def rows_image(width: int, height: int, rows: list[bytes]) -> pngio.Image:

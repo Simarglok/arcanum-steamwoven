@@ -10,8 +10,8 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import spell_icon_edge as se  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.icons import spell_icon_edge as se  # noqa: E402
 
 LIGHT, DARK, STONE = (120.0, 118.0, 120.0), (17.0, 17.0, 18.0), (40.0, 60.0, 90.0)
 

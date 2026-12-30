@@ -1,15 +1,15 @@
 """ARC-UI-6177: HD pictures of the inventory items, from a list to the owner's sheet (docs/ui/item-picture-recipe.md).
 
-    python3 -B tools/steamwoven_ui/item_batch.py inbox --list LIST.tsv --batch NAME [--only SET:N,... | --group G] [--accepted DIR] [--hold REASON] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/item_batch.py build --batch NAME [--only SHEET,...] [--out DIR] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/item_batch.py variants --list LIST.tsv --masters DIR [--only SET:N,... | --group G] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/item_batch.py sizes [--part N/M]
-    python3 -B tools/steamwoven_ui/item_batch.py sheet --list LIST.tsv --masters DIR --only SET:N[:PALETTE],... --out SHEET.png [--decide TEXT]
-    python3 -B tools/steamwoven_ui/item_batch.py refused --batch NAME [--only SHEET,...]
-    python3 -B tools/steamwoven_ui/item_batch.py twin --list LIST.tsv --only SET:N,... --accepted DIR --out DIR
-    python3 -B tools/steamwoven_ui/item_batch.py edge --list LIST.tsv --only SET:N,... --masters DIR [--out DIR]
-    python3 -B tools/steamwoven_ui/item_batch.py study [--part N/M]
-    python3 -B tools/steamwoven_ui/item_batch.py self-test
+    python3 -B tools/steamwoven_ui/items/item_batch.py inbox --list LIST.tsv --batch NAME [--only SET:N,... | --group G] [--accepted DIR] [--hold REASON] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/items/item_batch.py build --batch NAME [--only SHEET,...] [--out DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/items/item_batch.py variants --list LIST.tsv --masters DIR [--only SET:N,... | --group G] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/items/item_batch.py sizes [--part N/M]
+    python3 -B tools/steamwoven_ui/items/item_batch.py sheet --list LIST.tsv --masters DIR --only SET:N[:PALETTE],... --out SHEET.png [--decide TEXT]
+    python3 -B tools/steamwoven_ui/items/item_batch.py refused --batch NAME [--only SHEET,...]
+    python3 -B tools/steamwoven_ui/items/item_batch.py twin --list LIST.tsv --only SET:N,... --accepted DIR --out DIR
+    python3 -B tools/steamwoven_ui/items/item_batch.py edge --list LIST.tsv --only SET:N,... --masters DIR [--out DIR]
+    python3 -B tools/steamwoven_ui/items/item_batch.py study [--part N/M]
+    python3 -B tools/steamwoven_ui/items/item_batch.py self-test
 
 `LIST.tsv` is the census table of the item pictures (#6176) or any table with its columns `number`, `set`, `file`, `kind`. `inbox` writes `inbox/<batch>/` for `codex_batch.py run`: only
 rows of `make` = `draw`; small items share a picture. `build` cuts the results into masters (4 px a unit, exactly the original's frame) with numbers and failed checks in `metrics.json`;
@@ -28,10 +28,9 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-import batch_folder  # noqa: E402
-import prompt_library  # noqa: E402
-import schematic  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.codex import batch_folder, prompt_library  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic  # noqa: E402
 
 PROMPTS = prompt_library.PROMPTS / "item"
 ASIDE = Path("work") / "ARC-UI-6175" / "other-service"
@@ -123,7 +122,7 @@ def compose(data: dict, rows: list, key: str, canvas: tuple[int, int], grid: tup
 
 def plan(rows: list, originals: dict, data: dict) -> list[dict]:
     """The sheets: a large item, and every item moderation may refuse, has a picture of its own; small ones of one ground share one, up to the fullest grid all of them allow."""
-    import item_core as core
+    from tools.steamwoven_ui.items import item_core as core
     sheets, small = [], {}
     for row in rows:
         original = originals[row.ident]
@@ -158,8 +157,8 @@ def own_details(data: dict, row, found: list) -> list:
 
 
 def build_inbox(batch: str, rows: list, pictures, local_root: Path, accepted: Path | None = None, hold: str | None = None, folder: Path = PROMPTS, say=print) -> Path:
-    import item_core as core
-    import schematic_batch
+    from tools.steamwoven_ui.items import item_core as core
+    from tools.steamwoven_ui.schematics import schematic_batch
     data = words(folder)
     if not rows:
         raise ValueError("no row to draw")
@@ -237,7 +236,7 @@ def write_metrics(out: Path, new: dict) -> None:
 def build(batch: str, local_root: Path, out: Path, only: str | None = None, say=print, inside: bool = False) -> int:
     """Every result of the batch into masters. A sheet without a result is named, never skipped quietly."""
     from PIL import Image
-    import item_core as core
+    from tools.steamwoven_ui.items import item_core as core
     root, sheets = read_layout(local_root, batch, only)
     out.mkdir(parents=True, exist_ok=True)
     metrics, failed = {}, 0
@@ -296,7 +295,7 @@ def make_variants(rows: list, chosen: list, pictures, masters: Path, say=print) 
     """Rows `size` and `recolour`, and the further palettes of every row that has a master: `<set>-<number>[-p<palette>].png` in the folder of the masters. What is made from a
     master that failed fails too: a rule repairs nothing."""
     from PIL import Image
-    import item_core as core
+    from tools.steamwoven_ui.items import item_core as core
     known = {row.ident: row for row in rows}
     metrics, failed, made = read_metrics(masters), 0, 0
     new = {}
@@ -364,8 +363,7 @@ def make_twins(chosen: list, pictures, accepted: Path, out: Path, say=print) -> 
     """`<set>-<number>.png` from the accepted master of the item's other view, one row after the other. Where the two originals are two drawings no picture is
     written, and one of an earlier run is taken away; a picture this command did not make is never touched."""
     from PIL import Image
-    import item_core as core
-    import item_twin
+    from tools.steamwoven_ui.items import item_core as core, item_twin
     if out.resolve() == accepted.resolve():
         raise ValueError(f"--out is the folder of the accepted masters, {accepted}: give another")
     earlier = read_metrics(out)
@@ -408,8 +406,7 @@ def make_twins(chosen: list, pictures, accepted: Path, out: Path, say=print) -> 
 def fit_edges(chosen: list, pictures, masters: Path, out: Path | None, reach: float | None = None, say=print) -> int:
     """What the HD pack's import would clear from each master (every palette of the row that has one), and with `out` the master with its edge brought inside, checked like any other."""
     from PIL import Image
-    import item_core as core
-    import item_edge
+    from tools.steamwoven_ui.items import item_core as core, item_edge
     if out is not None and out.resolve() == masters.resolve():
         raise ValueError(f"--out is the folder of the accepted masters, {masters}: give another")
     failed = 0
@@ -443,8 +440,8 @@ def fit_edges(chosen: list, pictures, masters: Path, out: Path | None, reach: fl
 
 def size_survey(pictures, part: int = 0, parts: int = 1, say=print) -> int:
     """Which smaller size of a garment (`_L`, `_M`, `_S`) a rule makes from which larger one: tab-separated, measured on the originals themselves."""
-    import item_core as core
-    import schematic_items
+    from tools.steamwoven_ui.items import item_core as core
+    from tools.steamwoven_ui.schematics import schematic_items
     pairs = {}
     for place in ("inventory", "paper"):
         names = {name.lower(): name for name in pictures.game.tables[place].values()}
@@ -469,7 +466,7 @@ def size_survey(pictures, part: int = 0, parts: int = 1, say=print) -> int:
 
 def with_palettes(rows: list, only: str) -> list[tuple]:
     """(row, palette) of `SET:N` or `SET:N:PALETTE`, in the order given."""
-    import item_source
+    from tools.steamwoven_ui.items import item_source
     out = []
     for name in (part.strip() for part in only.split(",") if part.strip()):
         match = re.fullmatch(r"([a-z]+:\d+)(?::([0-3]))?", name)
@@ -485,8 +482,7 @@ def with_palettes(rows: list, only: str) -> list[tuple]:
 
 def owner_sheet(rows: list, pictures, masters: Path, local_root: Path, out: Path, decide: str, notes: dict | None = None) -> None:
     from PIL import Image
-    import item_core as core
-    import item_sheet
+    from tools.steamwoven_ui.items import item_core as core, item_sheet
     metrics = read_metrics(masters)
     items = []
     for row, palette in rows:
@@ -577,10 +573,10 @@ def parser() -> argparse.ArgumentParser:
 
 
 def run(args: argparse.Namespace) -> int:
-    import item_source
-    import schematic_items
+    from tools.steamwoven_ui.items import item_source
+    from tools.steamwoven_ui.schematics import schematic_items
     if args.command == "study":
-        import item_study
+        from tools.steamwoven_ui.items import item_study
         rows = item_study.study(*part_of(args.part), say=lambda row: print(json.dumps(row), flush=True))
         print(f"item study: {len(rows)} cases")
         return 0
@@ -625,9 +621,8 @@ def main(argv: list[str] | None = None) -> int:
         suite = unittest.defaultTestLoader.discover(str(HERE), pattern="test_item_*.py", top_level_dir=str(HERE))
         result = unittest.TextTestRunner(verbosity=1).run(suite)
         return 0 if result.wasSuccessful() and result.testsRun else 1
-    import item_core
-    import item_source
-    import schematic_items
+    from tools.steamwoven_ui.items import item_core, item_source
+    from tools.steamwoven_ui.schematics import schematic_items
     try:
         return run(args)
     except (ValueError, OSError, KeyError, batch_folder.BatchError, item_core.ItemPictureError, item_source.SourceError, schematic_items.ItemError) as error:

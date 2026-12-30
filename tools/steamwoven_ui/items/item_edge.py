@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-import item_core as core
+from tools.steamwoven_ui.items import item_core as core
 
 FAINT = 24                              # alpha up to this may stay outside: the import clears it and nobody sees it
 SCREEN = 0.6                            # screen pixels a master pixel at 2560x1440 (2.4 a unit)

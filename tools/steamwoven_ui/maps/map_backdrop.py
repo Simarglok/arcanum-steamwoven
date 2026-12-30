@@ -1,7 +1,7 @@
 """ARC-UI-2932 (batch BD-E, with ARC-UI-3112): the world map window's frame `backdrop.mapmain` (art 138), no new generated picture in it.
 
-    python3 -B tools/steamwoven_ui/map_backdrop.py build [--out DIR] [--local-root DIR] [--pack DIR]
-    python3 -B tools/steamwoven_ui/map_backdrop.py self-test
+    python3 -B tools/steamwoven_ui/maps/map_backdrop.py build [--out DIR] [--local-root DIR] [--pack DIR]
+    python3 -B tools/steamwoven_ui/maps/map_backdrop.py self-test
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only into an ignored `local/` folder, `backdrop.mapmain.png` (2880 x 1440 px, 3.6 px a unit) and `map.json`:
 
@@ -29,12 +29,12 @@ from PIL import Image
 from scipy import ndimage as ndi
 from scipy.interpolate import make_interp_spline
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import family_backdrop as fb  # noqa: E402
-from cast_shadow import polygon_cover  # noqa: E402
-import plank as pk  # noqa: E402
-import reading_backdrop as rb  # noqa: E402
-import schematic_surface as ss  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.inventory import family_backdrop as fb  # noqa: E402
+from tools.steamwoven_ui.materials.cast_shadow import polygon_cover  # noqa: E402
+from tools.steamwoven_ui.materials import plank as pk  # noqa: E402
+from tools.steamwoven_ui.books import reading_backdrop as rb  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic_surface as ss  # noqa: E402
 
 IDENT = "backdrop.mapmain"
 K = ss.K                                         # master px per unit
@@ -617,7 +617,7 @@ def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
 
 def self_test() -> int:
     import unittest
-    import test_map_backdrop
+    from tools.steamwoven_ui.maps import test_map_backdrop
     result = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromModule(test_map_backdrop))
     return 0 if result.wasSuccessful() else 1
 

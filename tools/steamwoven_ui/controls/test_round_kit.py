@@ -10,9 +10,8 @@ from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from . import button_kit as bk
-from . import pngio
-from . import round_kit as rk
+from tools.steamwoven_ui.controls import button_kit as bk, round_kit as rk
+from tools.steamwoven_ui.shared import pngio
 
 N = rk.ROUND_UNITS
 M = rk.ROUND_MASTER

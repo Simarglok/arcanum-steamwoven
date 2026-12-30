@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """ARC-UI-4615: the brass rim and the shadow of the item grids' pits, measured on the original's frames.
 
-    python3 -B tools/steamwoven_ui/pit_rim.py list
-    python3 -B tools/steamwoven_ui/pit_rim.py measure --frames CENSUS_FRAMES_DIR
-    python3 -B tools/steamwoven_ui/pit_rim.py build --masters DIR --frames CENSUS_FRAMES_DIR [--out DIR] [--only ID,...]
-    python3 -B tools/steamwoven_ui/pit_rim.py self-test
+    python3 -B tools/steamwoven_ui/inventory/pit_rim.py list
+    python3 -B tools/steamwoven_ui/inventory/pit_rim.py measure --frames CENSUS_FRAMES_DIR
+    python3 -B tools/steamwoven_ui/inventory/pit_rim.py build --masters DIR --frames CENSUS_FRAMES_DIR [--out DIR] [--only ID,...]
+    python3 -B tools/steamwoven_ui/inventory/pit_rim.py self-test
 
 `window_parts.py` cuts the pits (`fixture.pack_pit`, `fixture.holder_pit_loot`, `fixture.holder_pit_barter`) from the player's old HD frames, whose brass rim is 3.1 units thick, grown outward from the original's
 black ground, with a cast shadow lower right that the original does not have. The original's frames (arts 221, 234 and 235; `local/steamwoven-ui/census/frames/<art>-<name>/f0.png`) are read here, at their own
@@ -25,13 +25,10 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-try:
-    from . import fixtures, image_archive, pngio
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import fixtures  # type: ignore
-    import image_archive  # type: ignore
-    import pngio  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import fixtures
+from tools.steamwoven_ui import image_archive
+from tools.steamwoven_ui.shared import pngio
 
 RIM = 2.0  # units: the original's brass rim (two pixels of its art)
 SHADOW_ROWS = 6  # units below the bottom rim that the original's art holds (the art ends there)

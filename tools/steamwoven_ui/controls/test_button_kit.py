@@ -8,8 +8,8 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from . import button_kit as bk
-from . import pngio
+from tools.steamwoven_ui.controls import button_kit as bk
+from tools.steamwoven_ui.shared import pngio
 
 BASE = (46, 45, 19)
 LINE = (92, 90, 38)

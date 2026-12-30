@@ -7,8 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(1, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 try:
     import numpy as np
     from PIL import Image
@@ -17,9 +16,9 @@ except ImportError:
     np = None
 ROOT = None
 if np is not None:
-    import fit
-    import marker_faces as mf
-    from tools.steamwoven_ui import ring_kit
+    from tools.steamwoven_ui.shared import fit
+    from tools.steamwoven_ui.maps import marker_faces as mf
+    from tools.steamwoven_ui.controls import ring_kit
     ROOT = fit.default_local_root()
 
 

@@ -1,7 +1,9 @@
 """ARC-UI-4716, ARC-UI-5995: the places of the follower barter's plate (`follower_plate.py`)."""
 import unittest
 
-from tools.steamwoven_ui import fixtures, follower_plate, ring_kit
+from tools.steamwoven_ui.kit import fixtures
+from tools.steamwoven_ui.inventory import follower_plate
+from tools.steamwoven_ui.controls import ring_kit
 
 
 class FollowerPlateTests(unittest.TestCase):

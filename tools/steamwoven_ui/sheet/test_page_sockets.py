@@ -12,9 +12,9 @@ from unittest import mock
 import numpy as np
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from tools.steamwoven_ui import page_sockets as ps  # noqa: E402
+from tools.steamwoven_ui.sheet import page_sockets as ps  # noqa: E402
 
 VIEW = "internal static readonly Vector2 SchemesTabFaceShift = new({}f, {}f);"
 

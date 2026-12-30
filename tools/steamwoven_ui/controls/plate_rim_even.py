@@ -1,6 +1,6 @@
 """ARC-UI-4390: gives a round top-strip plate (`plate.lilgrnbut`, `plate.lilgrnbut_pressed`) an even brass rim all round.
 
-    python3 -B tools/steamwoven_ui/plate_rim_even.py IN.png OUT.png [--report]
+    python3 -B tools/steamwoven_ui/controls/plate_rim_even.py IN.png OUT.png [--report]
 
 The plate's art has a brass rim that is 1.5 px wide at the upper left and about 5 master px wide at the right (a crescent), so the visible dome sits
 0.6 unit off the plate's alpha circle and a ring laid over it shows an uneven gap. For every direction this measures the rim's width (the run of
@@ -17,11 +17,11 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import pngio  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
 
 # One resampling moves the dome's centre only about two thirds of the way to the alpha circle's (the new edge is read off a rim that the move changes) and a
 # bigger move would push the dome past the plate's edge, so the plate is resampled `PASSES` times, each time with the dome read again.
@@ -66,7 +66,7 @@ def _sample(image: pngio.Image, x: float, y: float) -> tuple[float, float, float
 
 def dome_circle(image: pngio.Image) -> tuple[float, float, float]:
     """The visible dome's circle (x, y, r) in master px, read off the idle plate (`centring_check.visible_dome`)."""
-    from tools.steamwoven_ui import centring_check
+    from tools.steamwoven_ui.checks import centring_check
     fit = centring_check.visible_dome(image)
     if fit is None:
         raise ValueError("no dome found")

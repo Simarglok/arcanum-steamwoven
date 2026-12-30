@@ -1,6 +1,6 @@
 """ARC-UI-4226: clears what is left of the original's socket arc around the round buttons of a strip board (`board.intbotom`).
 
-    python3 -B tools/steamwoven_ui/socket_arc_clean.py IN.png OUT.png [--report]
+    python3 -B tools/steamwoven_ui/strips/socket_arc_clean.py IN.png OUT.png [--report]
 
 The board's openings under the four round buttons were cut and the wood around them repainted, but a dark curve of the original's own socket
 shadow stays at some of them, beyond the brass ring that the strip lays over the opening (at the lower right of Schematics, fainter at Combat),
@@ -22,11 +22,11 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import pngio  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
 
 MASTER_PER_UNIT = 3.6
 # Centres of the four round buttons of the bottom strip, in original units from the strip's corner (the 39-unit art's middle).

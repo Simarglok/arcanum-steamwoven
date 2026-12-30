@@ -1,6 +1,6 @@
 """ARC-UI-4405: the lens ring's grain measure and delivery check on synthetic pictures (no game file).
 
-    python3 -B -m unittest tools.steamwoven_ui.test_ring_grain
+    python3 -B -m unittest tools.steamwoven_ui.checks.test_ring_grain
 """
 from __future__ import annotations
 
@@ -12,7 +12,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tools.steamwoven_ui import bake, pngio, ring_grain
+from tools.steamwoven_ui.kit import bake
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.checks import ring_grain
 
 
 def waves(amplitude: float, size: int = 378) -> pngio.Image:

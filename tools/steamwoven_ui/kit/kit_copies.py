@@ -19,7 +19,7 @@ import subprocess
 import sys
 import time
 
-from tools.steamwoven_ui import bake
+from tools.steamwoven_ui.kit import bake
 
 KIT_FOLDERS = ("masters", "baked", "provenance")  # what an install may write, and what is compared before and after
 FULL_NAME = re.compile(r"backup-full-(\d{4}-\d{2}-\d{2})")

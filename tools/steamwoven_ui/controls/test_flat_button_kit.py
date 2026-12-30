@@ -1,4 +1,4 @@
-"""ARC-UI-3311: tests of the Fate / End Turn / choose-scroll kit tool (tools/steamwoven_ui/flat_button_kit.py) on synthetic frames (no art)."""
+"""ARC-UI-3311: tests of the Fate / End Turn / choose-scroll kit tool (tools/steamwoven_ui/controls/flat_button_kit.py) on synthetic frames (no art)."""
 from __future__ import annotations
 
 import contextlib
@@ -9,9 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from . import flat_button_kit as fk
-from . import pngio
-from . import school_kit
+from tools.steamwoven_ui.controls import flat_button_kit as fk
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.sheet import school_kit
 
 
 def solid(w: int, h: int, colour: tuple[int, int, int], alpha: int = 255) -> pngio.Image:
@@ -64,7 +64,7 @@ class TableTests(unittest.TestCase):
         self.assertEqual(len(fk.coverage()), 10)
 
     def test_every_part_is_a_master_row_of_the_manifest_with_the_tools_provenance(self):
-        rows = {p["id"]: p for p in json.loads((Path(fk.__file__).parent / "kit.json").read_text(encoding="utf-8"))["parts"]}
+        rows = {p["id"]: p for p in json.loads((Path(fk.__file__).parents[1] / "kit.json").read_text(encoding="utf-8"))["parts"]}
         for ident in fk.coverage():
             self.assertIn(ident, rows)
             self.assertEqual(rows[ident]["status"], "master", ident)
@@ -72,7 +72,7 @@ class TableTests(unittest.TestCase):
             self.assertEqual(rows[ident]["note"], fk.note_of(ident), ident)
 
     def test_the_masters_sizes_are_the_idle_rows(self):
-        rows = {p["id"]: p for p in json.loads((Path(fk.__file__).parent / "kit.json").read_text(encoding="utf-8"))["parts"]}
+        rows = {p["id"]: p for p in json.loads((Path(fk.__file__).parents[1] / "kit.json").read_text(encoding="utf-8"))["parts"]}
         for b in fk.BUTTONS:
             self.assertEqual(tuple(rows[fk.ident_of(b, "idle")]["size"]), b.master, b.name)
             self.assertAlmostEqual(b.master[0] / b.size[0], 3.6, delta=0.15, msg=b.name)

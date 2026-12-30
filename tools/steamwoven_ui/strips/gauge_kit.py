@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """ARC-UI-2483 (batch B-GAUGES): the Steamwoven masters of gauges and readouts, 56 parts (TRD SWI-KIT-6).
 
-    python3 -B tools/steamwoven_ui/gauge_kit.py plan
-    python3 -B tools/steamwoven_ui/gauge_kit.py refs   [--only ID,...] [--frames DIR] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/gauge_kit.py cut    [--only ID,...] [--dry-run] [--local-root DIR]      (the Codex results -> fitted masters, composites included)
-    python3 -B tools/steamwoven_ui/gauge_kit.py rule   [--only PART,...] [--dry-run] [--local-root DIR]      (the parts made by rule from the original frames, no Codex)
-    python3 -B tools/steamwoven_ui/gauge_kit.py sheet  --out FILE [--local-root DIR]                           (before / after composite with English labels, needs ImageMagick)
-    python3 -B tools/steamwoven_ui/gauge_kit.py self-test
+    python3 -B tools/steamwoven_ui/strips/gauge_kit.py plan
+    python3 -B tools/steamwoven_ui/strips/gauge_kit.py refs   [--only ID,...] [--frames DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/strips/gauge_kit.py cut    [--only ID,...] [--dry-run] [--local-root DIR]      (the Codex results -> fitted masters, composites included)
+    python3 -B tools/steamwoven_ui/strips/gauge_kit.py rule   [--only PART,...] [--dry-run] [--local-root DIR]      (the parts made by rule from the original frames, no Codex)
+    python3 -B tools/steamwoven_ui/strips/gauge_kit.py sheet  --out FILE [--local-root DIR]                           (before / after composite with English labels, needs ImageMagick)
+    python3 -B tools/steamwoven_ui/strips/gauge_kit.py self-test
 
 Two ways make a master (TRD SWI-GEN-4; the owner's rules: the muted palette of the original, no added ornament, no synthetic stains):
 
@@ -39,14 +39,10 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import fit, pngio, prompt_library
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import fit  # type: ignore
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
+UI_TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import fit, pngio
+from tools.steamwoven_ui.codex import prompt_library
 
 TOOL_VERSION = 1
 BATCH = "B-GAUGES"
@@ -172,7 +168,7 @@ AMMO_PARTS = {f"gauge.amocnt_{n}": f"pic_{n}" for n in AMMO_PICTURES}
 
 
 def load_manifest() -> dict:
-    return json.loads((HERE / "kit.json").read_text(encoding="utf-8"))
+    return json.loads((UI_TOOLS / "kit.json").read_text(encoding="utf-8"))
 
 
 def parts_of_batch(manifest: dict | None = None) -> dict[str, dict]:

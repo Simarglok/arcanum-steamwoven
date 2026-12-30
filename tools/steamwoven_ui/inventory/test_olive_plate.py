@@ -5,7 +5,7 @@ import unittest
 
 import numpy as np
 
-from tools.steamwoven_ui import olive_plate as op
+from tools.steamwoven_ui.inventory import olive_plate as op
 
 FACE, LIT, DARK, BAND = (42, 39, 10), (78, 76, 43), (14, 14, 1), (31, 29, 7)
 SHEET = np.full((460, 1751, 3), 60.0)

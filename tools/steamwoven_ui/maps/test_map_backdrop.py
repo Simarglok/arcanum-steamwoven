@@ -8,11 +8,11 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_kit  # noqa: E402
-import map_backdrop as mb  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import build_kit  # noqa: E402
+from tools.steamwoven_ui.maps import map_backdrop as mb  # noqa: E402
 
-LAYOUT = Path(__file__).resolve().parents[2] / "src" / "Arcanum.Presentation" / "AreaWorldMapArt.cs"
+LAYOUT = Path(__file__).resolve().parents[3] / "src" / "Arcanum.Presentation" / "AreaWorldMapArt.cs"
 WOOD, BRASS, RED = (60.0, 48.0, 42.0), (190.0, 145.0, 70.0), (180.0, 25.0, 20.0)
 GOLD = (170.0, 130.0, 50.0)                      # the original's brass, which the pack's takes
 K, P = mb.K, mb.PACK_K

@@ -1,6 +1,6 @@
 """ARC-UI-3182: the centres of the black sockets in the character sheet's page masters, for the kit faces of the pages' round buttons.
 
-    python3 -B tools/steamwoven_ui/page_sockets.py --masters DIR [--check]
+    python3 -B tools/steamwoven_ui/sheet/page_sockets.py --masters DIR [--check]
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). The three page masters (`sheet.skills_window`, `sheet.disciplines_window`, `sheet.char_spells`, 846 x 1170 px, 3.6 px a unit)
 carry a black disc under each round button of the page (`page_plate.py`, always hidden by the button). Its centre is found by a least squares fit of a disc with a soft edge (`sockets`). The viewer puts each kit face there
@@ -20,7 +20,7 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 K = 3.6
-SRC = Path(__file__).resolve().parents[2] / "src" / "Arcanum.Presentation" / "AreaKitRoundParts.cs"
+SRC = Path(__file__).resolve().parents[3] / "src" / "Arcanum.Presentation" / "AreaKitRoundParts.cs"
 # art -> (master, the button's top left in page units, the table's dome centre in the art's units, the art size)
 SKILL_TABS = [(21, 17), (75, 17), (129, 17), (185, 17)]
 DISCIPLINE_TABS = [(8, 7), (34, 29), (61, 7), (88, 28), (116, 7), (142, 29), (171, 7), (198, 29)]
@@ -147,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
     bad = [art for art in found if art not in table or abs(table[art][0] - found[art][0]) > .02 or abs(table[art][1] - found[art][1]) > .02]
     for art in bad:
         print(f"MISMATCH art {art}: source {table.get(art)} master ({found[art][0]:.2f}, {found[art][1]:.2f})")
-    view = (Path(__file__).resolve().parents[2] / "src" / "Arcanum.Godot" / "Character/AreaCharacterSheetArtView.cs").read_text(encoding="utf-8")
+    view = (Path(__file__).resolve().parents[3] / "src" / "Arcanum.Godot" / "Character/AreaCharacterSheetArtView.cs").read_text(encoding="utf-8")
     wrong = wrong or tab_finding(tab, view)
     if wrong:
         print(wrong)

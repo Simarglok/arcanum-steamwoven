@@ -1,7 +1,7 @@
 """ARC-UI-2929 (batch BD-B): the character sheet's window background and its four right-hand pages, with no kit part in them.
 
-    python3 -B tools/steamwoven_ui/sheet_backdrop.py build [--out DIR] [--local-root DIR] [--pack DIR]
-    python3 -B tools/steamwoven_ui/sheet_backdrop.py self-test
+    python3 -B tools/steamwoven_ui/sheet/sheet_backdrop.py build [--out DIR] [--local-root DIR] [--pack DIR]
+    python3 -B tools/steamwoven_ui/sheet/sheet_backdrop.py self-test
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only into an ignored `local/` folder, the seven masters and `sheet.json`:
 
@@ -31,12 +31,12 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import family_backdrop as fb  # noqa: E402
-import page_plate  # noqa: E402
-import plank as pk  # noqa: E402
-import schematic_surface as ss  # noqa: E402
-from cast_shadow import Shadow, shadow_of  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.inventory import family_backdrop as fb  # noqa: E402
+from tools.steamwoven_ui.sheet import page_plate  # noqa: E402
+from tools.steamwoven_ui.materials import plank as pk  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic_surface as ss  # noqa: E402
+from tools.steamwoven_ui.materials.cast_shadow import Shadow, shadow_of  # noqa: E402
 
 K = 3.6
 ZONE = fb.ZONE
@@ -404,8 +404,7 @@ def default_local_root() -> Path:
 
 def self_test() -> int:
     import unittest
-    import test_page_plate
-    import test_sheet_backdrop
+    from tools.steamwoven_ui.sheet import test_page_plate, test_sheet_backdrop
     load = unittest.defaultTestLoader.loadTestsFromModule
     result = unittest.TextTestRunner(verbosity=1).run(unittest.TestSuite([load(test_sheet_backdrop), load(test_page_plate)]))
     return 0 if result.wasSuccessful() else 1

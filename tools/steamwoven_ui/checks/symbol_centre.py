@@ -21,7 +21,12 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage as ndi
 
-from tools.steamwoven_ui import bake, button_kit, centring_check, disc_kit, pngio, round_kit, sheet_tab_signs, strip_details, tab_render_check
+from tools.steamwoven_ui.kit import bake
+from tools.steamwoven_ui.controls import button_kit, disc_kit, round_kit
+from tools.steamwoven_ui.checks import centring_check, tab_render_check
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.sheet import sheet_tab_signs
+from tools.steamwoven_ui.strips import strip_details
 
 FULL_STEP = "x1"
 BOUND_UNITS = 0.01

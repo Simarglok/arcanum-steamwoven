@@ -1,6 +1,6 @@
 """ARC-DEV-2454: validator of the Steamwoven kit manifest `tools/steamwoven_ui/kit.json` (TRD SWI-KIT-1..3, SWI-VER-2).
 
-    python3 -B tools/steamwoven_ui/kit_check.py [--manifest PATH] [--census-tsv PATH] [--census-md PATH] [--no-census] [--masters DIR | --no-masters]
+    python3 -B tools/steamwoven_ui/kit/kit_check.py [--manifest PATH] [--census-tsv PATH] [--census-md PATH] [--no-census] [--masters DIR | --no-masters]
 
 Checks the manifest alone (unique ids, known kinds including the strip's end cap `cap`, master sizes that are multiples of 6, layers that
 name existing parts and make no cycle, known windows, kind rules of the 4:3 composition) and, unless `--no-census`, against the census of
@@ -28,13 +28,13 @@ import re
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import census as census_mod  # noqa: E402
+from tools.steamwoven_ui.kit import census as census_mod  # noqa: E402
 
-MANIFEST = Path(__file__).resolve().parent / "kit.json"
+MANIFEST = Path(__file__).resolve().parents[1] / "kit.json"
 SCHEMA = 1
 
 # The asset kit's kinds (TRD "Asset kit"): `board` is the strip art (2880 px wide), `backdrop` a window background (inside the 2880 x 1440
@@ -420,7 +420,7 @@ def ground_pixels(data: bytes | bytearray, width: int | None = None) -> list[int
 
 def check_masters(manifest: dict, masters: Path) -> tuple[list[str], int, int]:
     """(problems, checked, missing): the masters of the parts that are masters or baked, looked at for a leaked ground colour."""
-    from tools.steamwoven_ui import pngio  # noqa: PLC0415
+    from tools.steamwoven_ui.shared import pngio  # noqa: PLC0415
     errors: list[str] = []
     checked = missing = 0
     for part in manifest["parts"]:
@@ -447,19 +447,20 @@ def check_masters(manifest: dict, masters: Path) -> tuple[list[str], int, int]:
 
 def check_sockets(manifest: dict, masters: Path):
     """ARC-DEV-4214: the centre and the alpha edge of the manifest's socketed parts that are on disk (`socket_check.Report`)."""
-    from tools.steamwoven_ui import socket_check  # noqa: PLC0415  (its tools import this module)
+    from tools.steamwoven_ui.checks import socket_check  # noqa: PLC0415  (its tools import this module)
     return socket_check.check_folder(masters, {part["id"] for part in manifest["parts"]})
 
 
 def check_lens_rings(masters: Path):
     """ARC-UI-4795: the painted lens rings of the masters, their step folders and the baked steps (`ring_centre.Report`)."""
-    from tools.steamwoven_ui import ring_centre  # noqa: PLC0415
+    from tools.steamwoven_ui.checks import ring_centre  # noqa: PLC0415
     return ring_centre.check_masters(masters)
 
 
 def check_backgrounds(masters: Path) -> tuple[int, list[str]]:
     """ARC-UI-4407: (window backgrounds looked at, what is painted into them), by `painted_controls.py` in its private venv. What it could not compare is printed."""
-    from tools.steamwoven_ui import painted_controls, schematic  # noqa: PLC0415
+    from tools.steamwoven_ui.checks import painted_controls  # noqa: PLC0415
+    from tools.steamwoven_ui.schematics import schematic  # noqa: PLC0415
     count = len(list(masters.glob("backdrop.*.png")))
     if not count:
         return 0, []
@@ -511,7 +512,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.no_masters:
         masters = args.masters
         if masters is None:
-            from tools.steamwoven_ui import fit  # noqa: PLC0415
+            from tools.steamwoven_ui.shared import fit  # noqa: PLC0415
             masters = fit.default_local_root() / "masters"
         if masters.is_dir():
             problems, checked, absent = check_masters(manifest, masters)

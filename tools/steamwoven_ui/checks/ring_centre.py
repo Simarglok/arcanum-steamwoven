@@ -1,6 +1,6 @@
 """ARC-UI-4795: the lens ring's painted circle is centred in its picture (TRD SWI-VER-11).
 
-    python3 -B tools/steamwoven_ui/ring_centre.py [--root DIR] [--all]
+    python3 -B tools/steamwoven_ui/checks/ring_centre.py [--root DIR] [--all]
 
 `--root` is the kit's local root (default `local/steamwoven-ui` of the main checkout). Looked at: `hardware.lens_ring` and `hardware.lens_ring_filled` in the masters folder
 (`masters/`), in every step folder of it (`masters/steps/<step>/`) and in every baked step (`baked/<step>/`), whichever of the two files a folder holds. Nothing is written.
@@ -20,11 +20,12 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import hardware_kit, pngio  # noqa: E402
+from tools.steamwoven_ui.controls import hardware_kit  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
 
 RINGS = ("hardware.lens_ring", "hardware.lens_ring_filled")
 CENTRE_LIMIT = 0.05      # original units, as SWI-VER-8 (the 126 px step resolves about 0.03 units, measured 2026-12-18: a smaller error is not seen there, a new resampler may need a look)
@@ -195,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root = args.root
     if root is None:
-        from tools.steamwoven_ui import fit  # noqa: PLC0415
+        from tools.steamwoven_ui.shared import fit  # noqa: PLC0415
         root = fit.default_local_root()
     lines: list[str] = []
     report = check_masters(root / "masters", lines if args.all else None)

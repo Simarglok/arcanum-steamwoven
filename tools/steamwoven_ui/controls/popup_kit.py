@@ -4,10 +4,10 @@
 rectangle at the kit's 3.6 scale; art 128 is unused and no part, #3307). An art with a frame of its own in the old HD pack is that frame resampled plus an analytic alpha (`pack_master`, 9 arts); an art whose frame the pack
 does not hold in a fitting form is COMPOSED from other pack frames (`compose_frame`, 4 arts: 291, 292, 565, 826). ARC-UI-3279 adds the option control's plates (671, 688, `optionminibackground`). The rule build (`render`) is no kit part any more, it only makes the composite's alternative.
 
-    python3 -B tools/steamwoven_ui/popup_kit.py plan
-    python3 -B tools/steamwoven_ui/popup_kit.py build [--only ID,...] [--dry-run] [--pack DIR] [--alt-dir DIR] [--tone pack|original] [--frames DIR] [--local-root DIR]   (the masters, their records; --alt-dir: the rule build of the arts, for the composite)
-    python3 -B tools/steamwoven_ui/popup_kit.py sheet --out FILE [--only ID,...] [--zoom N] [--alt-dir DIR] [--frames DIR] [--local-root DIR]    (composite original | kit master | alternative, English labels, needs ImageMagick)
-    python3 -B tools/steamwoven_ui/popup_kit.py self-test
+    python3 -B tools/steamwoven_ui/controls/popup_kit.py plan
+    python3 -B tools/steamwoven_ui/controls/popup_kit.py build [--only ID,...] [--dry-run] [--pack DIR] [--alt-dir DIR] [--tone pack|original] [--frames DIR] [--local-root DIR]   (the masters, their records; --alt-dir: the rule build of the arts, for the composite)
+    python3 -B tools/steamwoven_ui/controls/popup_kit.py sheet --out FILE [--only ID,...] [--zoom N] [--alt-dir DIR] [--frames DIR] [--local-root DIR]    (composite original | kit master | alternative, English labels, needs ImageMagick)
+    python3 -B tools/steamwoven_ui/controls/popup_kit.py self-test
 
 Each art is an iron plate with brass frames, dark text windows, recessed slots and rows, and round sockets. The rule build rebuilds every one of them at the master's resolution (TRD SWI-KIT, the owner's rules of #3259: opaque details, the light from the
 top left, thin dark slot frames, the fill visible through a window, the muted original palette, nothing added):
@@ -41,20 +41,15 @@ from dataclasses import dataclass
 from itertools import accumulate
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import fit, pinned_source, pngio
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import fit  # type: ignore
-    import pinned_source  # type: ignore
-    import pngio  # type: ignore
+UI_TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import fit, pinned_source, pngio
 
 TOOL_VERSION = 2
 BATCH = "B-HARDWARE"
 GRID = 6
 LABEL_FONT = "/System/Library/Fonts/Supplemental/Arial.ttf"   # the labels of a composite are English (project rule)
-MANIFEST = HERE / "kit.json"
+MANIFEST = UI_TOOLS / "kit.json"
 
 IRON_FLOOR = 14.0         # the kit's iron is never darker than 17 (the bevel and the noise are kept above 14)
 IRON_MEAN = 47.0          # the kit's iron (HUD top plate: mean 46, sd 9 in all): blotches sd 6.5, mid grain 3.2, fine grain 4.2

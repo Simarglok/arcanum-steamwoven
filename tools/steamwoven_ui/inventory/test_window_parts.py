@@ -7,10 +7,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tools.steamwoven_ui import build_kit, fixtures, pngio, window_parts
+from tools.steamwoven_ui.kit import build_kit, fixtures
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.inventory import window_parts
 
-VIEWER = Path(__file__).resolve().parents[1] / "terrain-viewer"
-CLIENT = Path(__file__).resolve().parents[2] / "src" / "Arcanum.Godot"
+VIEWER = Path(__file__).resolve().parents[2] / "terrain-viewer"
+CLIENT = Path(__file__).resolve().parents[3] / "src" / "Arcanum.Godot"
 STAND_INS = CLIENT / "Hd/AreaKitStandIns.cs"
 
 

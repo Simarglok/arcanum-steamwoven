@@ -11,15 +11,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 
-import item_batch  # noqa: E402
-import item_core as core  # noqa: E402
-import item_twin as twin  # noqa: E402
-from item_source import Row  # noqa: E402
+from tools.steamwoven_ui.items import item_batch, item_core as core, item_twin as twin  # noqa: E402
+from tools.steamwoven_ui.items.item_source import Row  # noqa: E402
 
 SIZE = (24, 70)                         # units of the twin: a dagger that stands, its guard longer on the right
 

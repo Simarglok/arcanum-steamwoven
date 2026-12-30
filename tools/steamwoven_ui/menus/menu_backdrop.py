@@ -1,9 +1,9 @@
 """ARC-UI-2934: the window backgrounds of the two-strip menu screens (census BD-G: save and load, pre-made characters, new character, race, portrait and name), the save preview's cover and the socket rings.
 
-    python3 -B tools/steamwoven_ui/menu_backdrop.py inputs --out DIR [--local-root DIR]
-    python3 -B tools/steamwoven_ui/menu_backdrop.py build [--out DIR] [--shown DIR] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/menu_backdrop.py buttons --out DIR [--local-root DIR]
-    python3 -B tools/steamwoven_ui/menu_backdrop.py self-test
+    python3 -B tools/steamwoven_ui/menus/menu_backdrop.py inputs --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/menus/menu_backdrop.py build [--out DIR] [--shown DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/menus/menu_backdrop.py buttons --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/menus/menu_backdrop.py self-test
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Everything is written only into an ignored `local/` folder.
 
@@ -36,12 +36,12 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import family_backdrop as fb  # noqa: E402
-from brass import worn  # noqa: E402
-import disc_kit  # noqa: E402
-import plank  # noqa: E402
-import schematic_surface as ss  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.inventory import family_backdrop as fb  # noqa: E402
+from tools.steamwoven_ui.materials.brass import worn  # noqa: E402
+from tools.steamwoven_ui.controls import disc_kit  # noqa: E402
+from tools.steamwoven_ui.materials import plank  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic_surface as ss  # noqa: E402
 
 K, UNITS, ZONE, LUMA = plank.K, plank.UNITS, plank.ZONE, plank.LUMA
 FRAMES = {322: "322-CharRace_Base", 333: "333-PortName_Base", 745: "745-SaveLoadBackground", 765: "765-CreateCharacterBase", 766: "766-PreGenCharacterBase"}
@@ -739,7 +739,7 @@ def build(local_root: Path, out: Path, shown: Path | None) -> dict:
 
 def self_test() -> int:
     import unittest
-    import test_menu_backdrop
+    from tools.steamwoven_ui.menus import test_menu_backdrop
     result = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromModule(test_menu_backdrop))
     return 0 if result.wasSuccessful() else 1
 

@@ -86,8 +86,8 @@ class SourceScanTests(unittest.TestCase):
             "tools/local_dev/run_queue.py": {"os.killpg(pid, number)", "os.kill(pid, 0)", "holder.kill()"},
             "tools/terrain-viewer/Godot/tools/world_validate.py": {"os.killpg(child.pid, signal.SIGTERM)", "os.killpg(child.pid, signal.SIGKILL)"},
             "tools/hd_pack/hd_pack.py": {"os.kill(pid, 0)"},
-            "tools/steamwoven_ui/bake.py": {"os.kill(pid, 0)"},
-            "tools/steamwoven_ui/codex_batch.py": {"os.killpg(process.pid, signal.SIGKILL)"},
+            "tools/steamwoven_ui/kit/bake.py": {"os.kill(pid, 0)"},
+            "tools/steamwoven_ui/codex/codex_batch.py": {"os.killpg(process.pid, signal.SIGKILL)"},
             "tools/local_dev/daily.py": {"os.killpg(child.pid, number)"},
             "tools/local_dev/temp_folders.py": {"os.kill(pid, 0)"},  # whether the maker of a temporary folder lives (ARC-DEV-6400)
             "tools/local_dev/smoke_pair.py": {"child.send_signal(number)"},

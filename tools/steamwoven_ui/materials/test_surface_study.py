@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from . import method_c, surface_study
+from tools.steamwoven_ui.materials import method_c, surface_study
 
 
 class SurfaceStudyTests(unittest.TestCase):

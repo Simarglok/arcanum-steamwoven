@@ -1,6 +1,6 @@
 """ARC-UI-3189, ARC-UI-5925: the edges of the window backgrounds at the interface strips, against the original's (TRD SWI-VER-5).
 
-    python3 -B tools/steamwoven_ui/strip_seams.py [--masters DIR] [--originals DIR] [--bare] [--json OUT.json]
+    python3 -B tools/steamwoven_ui/checks/strip_seams.py [--masters DIR] [--originals DIR] [--bare] [--json OUT.json]
 
 For every kit window (`SteamwovenKitTable.Windows`) and two-strip screen (`Screens`) this lays the strip masters with their hardware layers above and
 below the window's own background masters (150 + 1440 + 570 rows, SWI-LAY-10). The layouts are read from `SteamwovenKitComposer.cs`, so a window wired
@@ -28,13 +28,14 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import pngio, surface_metrics  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
+from tools.steamwoven_ui.materials import surface_metrics  # noqa: E402
 
-KIT = Path(__file__).with_name("kit.json")
+KIT = Path(__file__).resolve().parents[1] / "kit.json"
 COMPOSER = ROOT / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs"
 EDGE_UNITS, WOOD_BOUND = 2, 0.1
 K = 3.6                                # master px per unit
@@ -282,7 +283,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", type=Path, default=None)
     args = parser.parse_args(argv)
     if args.masters is None or args.originals is None:
-        from tools.steamwoven_ui import fit
+        from tools.steamwoven_ui.shared import fit
         args.masters = args.masters or fit.default_local_root() / "masters"
         args.originals = args.originals or fit.default_local_root() / "census" / "frames"
     masters = Masters(args.masters)

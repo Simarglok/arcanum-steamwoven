@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """ARC-UI-3309 (batch B-BUTTONS, slice 5b): the logbook's SEVEN NOTE TABS (arts 265 to 271, 46 x 41 units, two frames each) as kit parts, PACK FIRST (rule P).
 
-    python3 -B tools/steamwoven_ui/note_tab_kit.py rule [--pack-root DIR] [--dry-run] [--out DIR] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/note_tab_kit.py self-test
+    python3 -B tools/steamwoven_ui/books/note_tab_kit.py rule [--pack-root DIR] [--dry-run] [--out DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/books/note_tab_kit.py self-test
 
 What the original's frames hold (measured, all seven): a paper flag with a painted symbol, and under and beside it the book's own cover strip and the table's shadow, the same pixels in both frames of a tab. Only the flag
 is the tab: so the part is the FLAG alone (paper, shaded left edge, symbol), cut by an analytic outline with a tent-filtered alpha, and the cover strip and the shadow are the kit background's. The flag is cut by a top edge
@@ -29,14 +29,10 @@ import math
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import pngio, prompt_library, tab_kit
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
-    import tab_kit  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.codex import prompt_library
+from tools.steamwoven_ui.schematics import tab_kit
 
 TOOL_VERSION = 2               # 2: the nudge table corrected, the idle flag's full shade kept (ARC-UI-5209)
 PACK_NAME = "interface-redraw-4x"

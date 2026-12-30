@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import unittest
 
-from tools.steamwoven_ui import pngio, socket_arc_clean as sac
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.strips import socket_arc_clean as sac
 
 S = sac.MASTER_PER_UNIT
 CENTRE = (60.0, 40.0)   # units, in a board of 160 x 90 units

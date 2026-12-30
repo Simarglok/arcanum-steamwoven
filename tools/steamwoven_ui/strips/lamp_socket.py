@@ -1,7 +1,7 @@
 """ARC-UI-5240: empties the lens place of the lamp housing `hardware.hud_gem` and measures its socket.
 
-    python3 -B tools/steamwoven_ui/lamp_socket.py measure IN.png
-    python3 -B tools/steamwoven_ui/lamp_socket.py clean IN.png OUT.png
+    python3 -B tools/steamwoven_ui/strips/lamp_socket.py measure IN.png
+    python3 -B tools/steamwoven_ui/strips/lamp_socket.py clean IN.png OUT.png
 
 The housing at the right end of the hot key panel was generated with a lit red lens painted in, as the original's strip has one. The game draws the lamp's own art over
 that place (the unlit lens 182; with ARC-UI-5240 also the lit one 183), so a lens in the background shows as a red rim wherever the lamp's octagon does not cover it.
@@ -21,11 +21,11 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import pngio  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
 
 MASTER_PER_UNIT = 3.6
 PLACE = (2184, 6)          # master px: the housing's corner on `board.intbotom` (the runtime table's place)

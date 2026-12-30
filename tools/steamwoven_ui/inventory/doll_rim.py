@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """ARC-UI-5443: the brass rims, the shadow and the grid of the paper doll's three frames, measured on the original's art 223.
 
-    python3 -B tools/steamwoven_ui/doll_rim.py list
-    python3 -B tools/steamwoven_ui/doll_rim.py build --masters DIR --frames CENSUS_FRAMES_DIR [--out DIR] [--only ID,...]
+    python3 -B tools/steamwoven_ui/inventory/doll_rim.py list
+    python3 -B tools/steamwoven_ui/inventory/doll_rim.py build --masters DIR --frames CENSUS_FRAMES_DIR [--out DIR] [--only ID,...]
 
 `window_parts.py` cuts `fixture.doll_pit`, `fixture.weapon_frame` and `fixture.shield_frame` from the player's old HD frame, whose rims are about 3 units thick (grown inward on the right side), duller than the original's, and whose cast
 shadow ends in hard black notches. Like `pit_rim.py` for the item grids, this tool re-rules the cut masters to what the original's own frame shows (`local/steamwoven-ui/census/frames/223-PDoll/f0.png`):
@@ -26,13 +26,10 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-try:
-    from . import fixtures, image_archive, pngio
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import fixtures  # type: ignore
-    import image_archive  # type: ignore
-    import pngio  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import fixtures
+from tools.steamwoven_ui import image_archive
+from tools.steamwoven_ui.shared import pngio
 
 FRAME = "223-PDoll"  # the census folder of the original's art
 HALF = 0.95  # units: half the wire's thickness on the straight sides (the original's is two pixels of its art, the outer one a little darker)

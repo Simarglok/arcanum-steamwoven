@@ -1,6 +1,6 @@
 """ARC-UI-4287: where the kit's round parts are drawn against their sockets, read from rendered frames (TRD SWI-VER-13).
 
-    python3 -B tools/steamwoven_ui/round_centres.py FOLDER [--before FOLDER] [--sizes WxH,...] [--out TABLE.md]
+    python3 -B tools/steamwoven_ui/checks/round_centres.py FOLDER [--before FOLDER] [--sizes WxH,...] [--out TABLE.md]
 
 `FOLDER` holds the JSON files the kit smoke wrote with `ARC_STEAMWOVEN_ROUND_CENTRES` (one per window and size). For each round part it has the centre of a synthetic ring drawn through the part's own node less the centre of the same ring
 drawn at the socket by the item that holds the socket, the same for the part's shadow, and `proof`: how far a ring moved by a known quarter of a device pixel was read from where it went. A row fails when its part or its shadow stands more
@@ -15,7 +15,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 TABLE = ROOT / "src/Arcanum.Presentation/AreaKitRoundParts.cs"
 LIMIT, RESOLUTION = 0.05, 0.02
 SIZES = ("2560x1440", "1920x1080")

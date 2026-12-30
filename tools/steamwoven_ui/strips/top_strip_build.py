@@ -1,6 +1,6 @@
 """ARC-UI-3189: the board of the play screen's top strip rebuilt from the original's own picture (art 185 with 188 to 192 and 628 to 632), by rule, nothing generated.
 
-    python3 -B tools/steamwoven_ui/top_strip_build.py --out DIR [--local-root DIR] [--masters DIR]
+    python3 -B tools/steamwoven_ui/strips/top_strip_build.py --out DIR [--local-root DIR] [--masters DIR]
 
 (with the private venv of `schematic.py`: numpy, scipy, Pillow). Owner 2026-12-25: the measure is the original. Writes `board.inttop`, the two iron ends
 `hardware.hud_plate_left` and `hud_plate_right`, the five open slots `hardware.splslt1..5` and the five plugs `hardware.sp_plugged1..5`. They are cuts of
@@ -32,7 +32,7 @@ from PIL import Image
 from scipy import ndimage as ndi
 from scipy.optimize import least_squares
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 UNITS = (800, 41)
 SIZE = (2880, 150)
@@ -541,7 +541,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--masters", type=Path, default=None, help="the board and plates whose openings are kept (default <local root>/masters)")
     args = parser.parse_args(argv)
     if args.local_root is None:
-        import fit
+        from tools.steamwoven_ui.shared import fit
         args.local_root = fit.default_local_root()
     record = build(args.local_root, args.masters or args.local_root / "masters", args.out)
     print(f"TOP STRIP {len(record['files'])} parts in {args.out}, curves {record['curves']}")

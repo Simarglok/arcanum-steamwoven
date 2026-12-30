@@ -1,4 +1,4 @@
-"""ARC-UI-3271: tests of the large and special round button kit tool (tools/steamwoven_ui/big_button_kit.py) on synthetic frames (no art)."""
+"""ARC-UI-3271: tests of the large and special round button kit tool (tools/steamwoven_ui/menus/big_button_kit.py) on synthetic frames (no art)."""
 from __future__ import annotations
 
 import contextlib
@@ -10,9 +10,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from . import big_button_kit as bk
-from . import pngio
-from . import school_kit
+from tools.steamwoven_ui.menus import big_button_kit as bk
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.sheet import school_kit
 
 DOME, RING, OLD = (60, 70, 20), (10, 10, 4), (200, 40, 200)
 

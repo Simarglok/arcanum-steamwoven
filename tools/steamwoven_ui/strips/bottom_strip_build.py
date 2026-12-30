@@ -1,6 +1,6 @@
 """ARC-UI-5836: the board of the play screen's bottom strip rebuilt from the original's own picture (art 184), by rule, nothing generated.
 
-    python3 -B tools/steamwoven_ui/bottom_strip_build.py --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/strips/bottom_strip_build.py --out DIR [--local-root DIR]
 
 (with the private venv of `schematic.py`: numpy, scipy, Pillow). The way of the accepted top strip (`top_strip_build.py`, #3189): the measure is the original.
 
@@ -26,8 +26,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import top_strip_build as ts  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.strips import top_strip_build as ts  # noqa: E402
 
 UNITS = (800, 159)
 SIZE = (2880, 570)
@@ -369,7 +369,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--local-root", type=Path, default=None)
     args = parser.parse_args(argv)
     if args.local_root is None:
-        import fit
+        from tools.steamwoven_ui.shared import fit
         args.local_root = fit.default_local_root()
     record = build(args.local_root, args.out)
     (args.out / "bottom_strip.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

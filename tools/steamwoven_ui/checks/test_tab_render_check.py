@@ -16,7 +16,7 @@ try:
 except ImportError:  # the system python has none of them
     np = None
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 SIZES = ((2560, 1440), (1920, 1080), (1024, 768))
 UNIT = 3.6                 # master px a unit
@@ -54,7 +54,7 @@ def drawn(frame, layer, place, size):
 @unittest.skipIf(np is None, "numpy, scipy and Pillow are needed (private venv)")
 class TabRenderCheckTests(unittest.TestCase):
     def test_a_part_drawn_at_a_fractional_place_is_found_to_a_twentieth_of_a_pixel(self):
-        import tab_render_check as t
+        from tools.steamwoven_ui.checks import tab_render_check as t
         rng = np.random.default_rng(1)
         master = np.zeros((60, 60, 4))
         yy, xx = np.mgrid[0:60, 0:60]
@@ -73,7 +73,7 @@ class TabRenderCheckTests(unittest.TestCase):
 
     def test_a_ring_and_a_dome_with_known_shifts_are_measured_inside_the_stated_bound(self):
         """AC2 of ARC-UI-4559: from the frame to the three figures, at the three sizes, all in original units."""
-        import tab_render_check as t
+        from tools.steamwoven_ui.checks import tab_render_check as t
         rng = np.random.default_rng(4559)
         self.assertLess(max(t.BOUND_UNITS, t.ORIGINAL_BOUND_UNITS), 0.05)
         worst: dict[tuple, float] = {}
@@ -138,7 +138,7 @@ class TabRenderCheckTests(unittest.TestCase):
                 print(f"{size[0]}x{size[1]} {key}: worst {value:.4f} units")
 
     def test_a_frame_without_the_part_is_an_error_and_not_a_number(self):
-        import tab_render_check as t
+        from tools.steamwoven_ui.checks import tab_render_check as t
         layer = np.full((40, 40, 4), 255.0)
         everywhere = lambda u, v: np.ones_like(u, dtype=bool)  # noqa: E731
         frame = np.full((100, 100, 4), 60.0)
@@ -150,7 +150,7 @@ class TabRenderCheckTests(unittest.TestCase):
             t.brass_circle(np.full((60, 60, 3), 60.0), (30.0, 30.0), 1.0)
 
     def test_geometry_is_the_zone_of_the_verification_sizes(self):
-        import tab_render_check as t
+        from tools.steamwoven_ui.checks import tab_render_check as t
         self.assertEqual((2.4, 320.0, 98), t.geometry((2560, 1440)))
         self.assertEqual((1.8, 240.0, 74), t.geometry((1920, 1080)))
         scale, x, y = t.geometry((1024, 768))
@@ -159,13 +159,13 @@ class TabRenderCheckTests(unittest.TestCase):
 
     def test_the_constants_are_the_composers(self):
         import re
-        import tab_render_check as t
-        source = (Path(__file__).resolve().parents[2] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text()
+        from tools.steamwoven_ui.checks import tab_render_check as t
+        source = (Path(__file__).resolve().parents[3] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text()
         found = dict(re.findall(r"(SheetTabRingOpening[XY]) = ([\d.]+)", source))
         self.assertEqual(t.RING_OPENING, (float(found["SheetTabRingOpeningX"]), float(found["SheetTabRingOpeningY"])))
         shift = dict(re.findall(r"(SheetTabGlyphShift[XY]) = (-?[\d.]+)", source))
         self.assertEqual(t.GLYPH_SHIFT, (float(shift["SheetTabGlyphShiftX"]), float(shift["SheetTabGlyphShiftY"])))
-        from tools.steamwoven_ui import sheet_tab_kit
+        from tools.steamwoven_ui.sheet import sheet_tab_kit
         self.assertEqual(sheet_tab_kit.SOCKETS, tuple((t.SOCKET_CENTRE[0] + t.TABS[art][1] - t.TABS[34][1], t.SOCKET_CENTRE[1]) for art in (34, 35, 36)))
 
 

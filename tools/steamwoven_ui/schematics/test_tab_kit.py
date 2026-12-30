@@ -3,11 +3,8 @@ from __future__ import annotations
 
 import unittest
 
-try:
-    from . import pngio, tab_kit as tk
-except ImportError:  # run as a script
-    import pngio  # type: ignore
-    import tab_kit as tk  # type: ignore
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.schematics import tab_kit as tk
 
 
 def synthetic_pack(wood: bool = True) -> pngio.Image:

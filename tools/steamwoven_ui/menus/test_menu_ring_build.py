@@ -8,7 +8,9 @@ from pathlib import Path
 try:
     import numpy as np
     from PIL import Image
-    from tools.steamwoven_ui import centring_check, fit, menu_dome, menu_ring_build as build, pngio
+    from tools.steamwoven_ui.checks import centring_check
+    from tools.steamwoven_ui.shared import fit, pngio
+    from tools.steamwoven_ui.menus import menu_dome, menu_ring_build as build
 except ImportError as error:
     raise unittest.SkipTest(f"needs the private venv: {error}") from error
 

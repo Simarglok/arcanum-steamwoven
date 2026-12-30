@@ -1,7 +1,7 @@
 """ARC-DEV-2454: make the kit manifest `tools/steamwoven_ui/kit.json` from the census of docs/ui (identifiers, sizes and verdicts only).
 
-    python3 -B tools/steamwoven_ui/build_kit.py            write kit.json
-    python3 -B tools/steamwoven_ui/build_kit.py --check    fail when kit.json differs from what the census gives
+    python3 -B tools/steamwoven_ui/kit/build_kit.py            write kit.json
+    python3 -B tools/steamwoven_ui/kit/build_kit.py --check    fail when kit.json differs from what the census gives
 
 Rules (TRD SWI-KIT-1..3, SWI-BDR-8, SWI-LAY-7):
 - One part per original art file; arts that are one file (same name and size, such as `cncl_big` 32 and 202) are one part whose
@@ -21,34 +21,22 @@ from pathlib import Path
 import re
 import sys
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import button_kit  # noqa: E402
-from tools.steamwoven_ui import census as census_mod  # noqa: E402
-from tools.steamwoven_ui import doll_rim, fixtures, follower_plate, label_parts, sheet_parts, window_parts  # noqa: E402
-from tools.steamwoven_ui import fit  # noqa: E402
-from tools.steamwoven_ui import gauge_kit  # noqa: E402
-from tools.steamwoven_ui import hardware_build  # noqa: E402
-from tools.steamwoven_ui import hardware_kit  # noqa: E402
-from tools.steamwoven_ui import marker_kit  # noqa: E402
-from tools.steamwoven_ui import popup_kit  # noqa: E402
-from tools.steamwoven_ui import ring_kit  # noqa: E402
-from tools.steamwoven_ui import wide_button_kit  # noqa: E402
-from tools.steamwoven_ui import disc_kit  # noqa: E402
-from tools.steamwoven_ui import parchment_kit  # noqa: E402
-from tools.steamwoven_ui import big_button_kit  # noqa: E402
-from tools.steamwoven_ui import flat_button_kit  # noqa: E402
-from tools.steamwoven_ui import ring_button_kit  # noqa: E402
-from tools.steamwoven_ui import round_kit  # noqa: E402
-from tools.steamwoven_ui import school_kit  # noqa: E402
-from tools.steamwoven_ui import small_kit  # noqa: E402
-from tools.steamwoven_ui import tab_kit  # noqa: E402
-from tools.steamwoven_ui import note_tab_kit  # noqa: E402
-from tools.steamwoven_ui import kit_check  # noqa: E402
+from tools.steamwoven_ui.controls import button_kit, hardware_kit, popup_kit, ring_kit, disc_kit, flat_button_kit, ring_button_kit, round_kit, small_kit  # noqa: E402
+from tools.steamwoven_ui.kit import census as census_mod, fixtures, kit_check  # noqa: E402
+from tools.steamwoven_ui.inventory import doll_rim, follower_plate, window_parts, parchment_kit  # noqa: E402
+from tools.steamwoven_ui.sheet import label_parts, sheet_parts, school_kit  # noqa: E402
+from tools.steamwoven_ui.shared import fit  # noqa: E402
+from tools.steamwoven_ui.strips import gauge_kit, hardware_build  # noqa: E402
+from tools.steamwoven_ui.maps import marker_kit  # noqa: E402
+from tools.steamwoven_ui.schematics import wide_button_kit, tab_kit  # noqa: E402
+from tools.steamwoven_ui.menus import big_button_kit  # noqa: E402
+from tools.steamwoven_ui.books import note_tab_kit  # noqa: E402
 
-MANIFEST = Path(__file__).resolve().parent / "kit.json"
+MANIFEST = Path(__file__).resolve().parents[1] / "kit.json"
 
 # ARC-UI-2485 (B-ICONS, owner decision 2026-11-24): the pictures the pack cannot serve are made BY RULE from the original's own frames (`icon_rule.py upscale`, no Codex),
 # so these parts are masters: the eight map indicators (jump, turn-based, waypoint, scroll lines in the iso and top-down looks) and the nine arts the pack has no frame for

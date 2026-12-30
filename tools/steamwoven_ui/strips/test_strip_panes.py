@@ -9,11 +9,10 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import fit  # noqa: E402
-import iron_panes as ip  # noqa: E402
-import popup_kit  # noqa: E402
-import strip_panes as sp  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import fit  # noqa: E402
+from tools.steamwoven_ui.strips import iron_panes as ip, strip_panes as sp  # noqa: E402
+from tools.steamwoven_ui.controls import popup_kit  # noqa: E402
 
 IRON, BRASS = np.array([46.0, 44.0, 47.0]), np.array([150.0, 115.0, 50.0])
 
@@ -86,7 +85,7 @@ class StripPaneTests(unittest.TestCase):
             self.assertLess(self.pictures[sp.NOTE][radius < at.dome - 0.5][:, :3].max(), 12)
 
     def test_the_viewer_lays_the_rings_at_the_same_middles(self) -> None:
-        source = (Path(sp.__file__).resolve().parents[2] / "src/Arcanum.Presentation/Hud/StripPaneParts.cs").read_text(encoding="utf-8")
+        source = (Path(sp.__file__).resolve().parents[3] / "src/Arcanum.Presentation/Hud/StripPaneParts.cs").read_text(encoding="utf-8")
         for ring, middles, corners in (("BigRing", sp.PANES[sp.NOTE].sockets, ((85, 57), (200, 58), (315, 58))), ("SmallRing", sp.PANES[sp.NOTE].rings, ((17, 17), (17, 44), (17, 71)))):
             found = re.search(ring + r" \{ get; \} = \(([\d.]+), ([\d.]+)\);", source)
             for at, (x, y) in zip(middles, corners):
@@ -94,14 +93,14 @@ class StripPaneTests(unittest.TestCase):
                 self.assertAlmostEqual(y + float(found[2]), at.y, delta=0.005)
 
     def test_a_spells_icon_stands_in_the_middle_of_its_well(self) -> None:
-        source = (Path(sp.__file__).resolve().parents[2] / "src/Arcanum.Presentation/Hud/SpellPane.cs").read_text(encoding="utf-8")
+        source = (Path(sp.__file__).resolve().parents[3] / "src/Arcanum.Presentation/Hud/SpellPane.cs").read_text(encoding="utf-8")
         xs = [int(v) for v in re.search(r"SpellButtonX \{ get; \} = \[([\d, ]+)\]", source)[1].split(",")]
         left, top, y, side = (int(re.search(name + r" = (\d+)", source)[1]) for name in ("BackgroundX", "BackgroundY", "SpellButtonY", "SpellButtonSize"))
         self.assertEqual([(x - left + side / 2, y - top + side / 2, side) for x in xs],
                          [((a + c) / 2, (b + d) / 2, c - a - 2 * sp.SUNK) for a, b, c, d in sp.PANES[sp.SPELL].wells])
 
     def test_a_skills_plate_stands_in_the_middle_of_its_well(self) -> None:
-        root = Path(sp.__file__).resolve().parents[2] / "src/Arcanum.Presentation/Hud"
+        root = Path(sp.__file__).resolve().parents[3] / "src/Arcanum.Presentation/Hud"
         source = (root / "SkillPane.cs").read_text(encoding="utf-8")
         xs = [int(v) for v in re.search(r"ButtonX \{ get; \} = \[([\d, ]+)\]", source)[1].split(",")]
         left, top, y = (int(re.search(name + r" = (\d+)", source)[1]) for name in ("BackgroundX", "BackgroundY", "ButtonY"))

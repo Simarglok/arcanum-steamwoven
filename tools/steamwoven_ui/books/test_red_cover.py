@@ -3,10 +3,10 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import numpy as np  # noqa: E402
 
-import red_cover as rc  # noqa: E402
+from tools.steamwoven_ui.books import red_cover as rc  # noqa: E402
 
 K = 4
 UNITS = (355, 561)

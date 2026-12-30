@@ -14,9 +14,9 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_kit  # noqa: E402
-import menu_backdrop as mb  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import build_kit  # noqa: E402
+from tools.steamwoven_ui.menus import menu_backdrop as mb  # noqa: E402
 
 BRASS = np.array([150.0, 110.0, 45.0])
 
@@ -38,7 +38,7 @@ class PlaceTests(unittest.TestCase):
             self.assertEqual(parts[ident]["status"], "master", ident)
 
     def test_the_viewer_draws_the_rings_at_their_places_and_sizes(self):
-        source = (Path(__file__).resolve().parents[2] / "src/Arcanum.Presentation/SteamwovenMenuParts.cs").read_text(encoding="utf-8")
+        source = (Path(__file__).resolve().parents[3] / "src/Arcanum.Presentation/SteamwovenMenuParts.cs").read_text(encoding="utf-8")
         names = {"DeleteRing": mb.DELETE, "PortraitRing": mb.PORTRAIT, "BarRing": mb.BAR}
         found = {(names[name], float(x), float(y)) for name, x, y in re.findall(r"new\((\w+Ring), \d+, ([\d.]+), BodyTop \+ ([\d.]+)\)", source)}
         drawn = {(ring.part, ring.x, ring.y) for ring in mb.RINGS if ring.part != mb.CHOICE and (ring.part != mb.PORTRAIT or ring.art == 766)}      # the portrait's rings of art 765 agree within 0.02

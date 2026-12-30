@@ -1,6 +1,6 @@
 """ARC-UI-4488, ARC-UI-4559: where the sheet tabs' dome and ring really stand in a game render (a screenshot of the kit smoke), by template matching.
 
-    python3 -B tools/steamwoven_ui/tab_render_check.py CAPTURE.png --masters DIR --size 2560x1440 [--tab 34 | --all] [--state idle|hover|pressed] [--json OUT.json]
+    python3 -B tools/steamwoven_ui/checks/tab_render_check.py CAPTURE.png --masters DIR --size 2560x1440 [--tab 34 | --all] [--state idle|hover|pressed] [--json OUT.json]
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). A capture is a screenshot of the viewer at a verification size with the kit's parts drawn (the kit smoke's `ARC_AREA_BAR_CAPTURE` pictures, a real render: the engine
 places the window and the parts on whole device pixels, which a layout number cannot say). For each tab the face (plate, symbol and the overlay of the state, 39 units) and the ring (`hardware.sheet_tab_ring`, 55 x 53 units) are matched against
@@ -26,9 +26,10 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.steamwoven_ui import centring_check, pngio  # noqa: E402
-from tools.steamwoven_ui.idle_frames import STEP  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.checks import centring_check  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
+from tools.steamwoven_ui.checks.idle_frames import STEP  # noqa: E402
 
 TABS = {34: ("char_common_skills", 527.0, 11.0), 35: ("char_tech_skills", 595.0, 11.0), 36: ("char_spells_skills", 663.0, 11.0)}
 SOCKET_SHIFT = (0.5, 0.0)          # the dome's centre minus the art's middle, original units (SteamwovenKitTable.SheetTabRings)

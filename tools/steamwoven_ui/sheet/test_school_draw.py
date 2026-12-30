@@ -14,9 +14,10 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.steamwoven_ui import pngio, school_align, school_draw, school_kit  # noqa: E402
-from tools.steamwoven_ui.school_symbols import SYMBOLS, Pen  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
+from tools.steamwoven_ui.sheet import school_align, school_draw, school_kit  # noqa: E402
+from tools.steamwoven_ui.sheet.school_symbols import SYMBOLS, Pen  # noqa: E402
 
 GLASS, GOLD, DARK, INK = (60, 80, 170), (190, 145, 70), (30, 24, 16), (12, 12, 14)
 

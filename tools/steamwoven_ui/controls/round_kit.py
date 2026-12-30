@@ -2,11 +2,11 @@
 """ARC-UI-3202 (batch B-BUTTONS, slice 2): the round buttons of the bottom strip (Combat 470, Schematics 471, Skills 472, Spells 473; 39 x 39 units, three frames: idle 0, pressed 1, hover 2) and the Fate Points / Sleep ball
 (art 137, 23 x 23 units, two frames: idle 0, pressed 1) as kit parts: a generated plate per family, and the glyph, the state overlays BY RULE from the original's own frames (rule E of slice 1, `button_kit.py`).
 
-    python3 -B tools/steamwoven_ui/round_kit.py refs   [--frames DIR] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/round_kit.py gloss  [--fitted-dir DIR] [--out DIR] [--dry-run] [--frames DIR] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/round_kit.py build  [--out DIR] [--only NAME,...] [--dry-run] [--frames DIR] [--local-root DIR] [--plate-dir DIR]
-    python3 -B tools/steamwoven_ui/round_kit.py sheet  --out FILE [--zoom N] [--plate-dir DIR] ...   (before / after composite with English labels, needs ImageMagick)
-    python3 -B tools/steamwoven_ui/round_kit.py self-test
+    python3 -B tools/steamwoven_ui/controls/round_kit.py refs   [--frames DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/controls/round_kit.py gloss  [--fitted-dir DIR] [--out DIR] [--dry-run] [--frames DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/controls/round_kit.py build  [--out DIR] [--only NAME,...] [--dry-run] [--frames DIR] [--local-root DIR] [--plate-dir DIR]
+    python3 -B tools/steamwoven_ui/controls/round_kit.py sheet  --out FILE [--zoom N] [--plate-dir DIR] ...   (before / after composite with English labels, needs ImageMagick)
+    python3 -B tools/steamwoven_ui/controls/round_kit.py self-test
 
 The parts (TRD SWI-KIT-5; the runtime's convention `SteamwovenKitComposer.ButtonLayers`: the face, over it the glyph, over both the overlay `<face>_hover` or `<face>_pressed`; all parts of a button are at the face's size):
 
@@ -39,16 +39,11 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import button_kit, fit, glyph_cells, pngio, prompt_library
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import button_kit  # type: ignore
-    import fit  # type: ignore
-    import glyph_cells  # type: ignore
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
+UI_TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.controls import button_kit, glyph_cells
+from tools.steamwoven_ui.shared import fit, pngio
+from tools.steamwoven_ui.codex import prompt_library
 
 TOOL_VERSION = 1
 ROUND_UNITS = 39               # the frame of the round buttons, in original units
@@ -625,7 +620,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
 
 def self_test() -> int:
     """The unit tests, run as the package module (they import this tool relatively, so not in this process when it runs as a script)."""
-    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.test_round_kit"], cwd=HERE.parents[1]).returncode
+    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.controls.test_round_kit"], cwd=UI_TOOLS.parents[1]).returncode
     print("ROUND KIT self-test " + ("PASS" if code == 0 else "FAIL"))
     return 0 if code == 0 else 1
 

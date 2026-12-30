@@ -1,9 +1,9 @@
 """ARC-DEV-2459: the fit tool of the Steamwoven kit (TRD SWI-GEN-4, SWI-KIT-2, SWI-KIT-4, SWI-VER-3): a generated image -> the kit master of a manifest part.
 
-    python3 -B tools/steamwoven_ui/fit.py fit PART_ID (--batch B --prompt ID | --source FILE [--provenance FILE | --no-provenance]) [--size WxH] [--crop X,Y,W,H]
+    python3 -B tools/steamwoven_ui/shared/fit.py fit PART_ID (--batch B --prompt ID | --source FILE [--provenance FILE | --no-provenance]) [--size WxH] [--crop X,Y,W,H]
                                              [--key none|border|#RRGGBB] [--material wood,brass] [--lock-strength S] [--lock-reach DE] [--force-lock] [--min-speck N] [--soft-shadow] [--halo-limits MEAN,P95]
                                              [--despill] [--date D] [--local-root DIR] [--masters DIR] [--replace] [--dry-run] [--json]
-    python3 -B tools/steamwoven_ui/fit.py self-test
+    python3 -B tools/steamwoven_ui/shared/fit.py self-test
 
 `--dry-run` does the whole fit and prints the report and the plan; it writes nothing (run it first). Standard library only (`pngio.py`); the same inputs give the same bytes.
 
@@ -67,16 +67,12 @@ from itertools import repeat
 from operator import add, itemgetter, mul
 from pathlib import Path
 
-try:
-    from . import kit_guard, pngio, tone_check
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import kit_guard  # type: ignore
-    import pngio  # type: ignore
-    import tone_check  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import kit_guard
+from tools.steamwoven_ui.shared import pngio, tone_check
 
-HERE = Path(__file__).resolve().parent
-MANIFEST = HERE / "kit.json"
+UI_TOOLS = Path(__file__).resolve().parents[1]
+MANIFEST = UI_TOOLS / "kit.json"
 TOOL_VERSION = 1
 GRID = 6
 APPROVED_SHEET_SHA256 = "4d5fb9c01fcec386d13a55a7deb133d99c86c93dd693dc23e9a8140ea555ab06"  # TRD SWI-GEN-11
@@ -227,10 +223,7 @@ def delta_e(a: tuple[float, float, float], b: tuple[float, float, float]) -> flo
 
 
 def default_local_root() -> Path:
-    try:
-        from . import prompt_library  # noqa: PLC0415
-    except ImportError:
-        import prompt_library  # type: ignore  # noqa: PLC0415
+    from tools.steamwoven_ui.codex import prompt_library  # noqa: PLC0415
     return prompt_library.default_local_root()
 
 
@@ -1232,7 +1225,7 @@ def provenance_record(part: dict, source_path: Path, source: pngio.Image, genera
         shown = str(source_path.resolve().relative_to(local_root.resolve()))
     except ValueError:
         shown = source_path.name
-    record: dict = {"record": f"fit:{part['id']}", "tool": "tools/steamwoven_ui/fit.py", "tool_version": TOOL_VERSION, "date": date,
+    record: dict = {"record": f"fit:{part['id']}", "tool": "tools/steamwoven_ui/shared/fit.py", "tool_version": TOOL_VERSION, "date": date,
                     "part": part["id"], "kind": part.get("kind"),
                     "master": {"file": rel_master, "size": [master.w, master.h], "sha256": sha256_bytes(master_bytes), "pixel_sha256": sha256_bytes(bytes(master.data))},
                     "source": {"file": shown, "sha256": sha256_bytes(source_path.read_bytes()), "size": [source.w, source.h], "crop": report["crop"],

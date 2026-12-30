@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The three faces of the magick weapon's button (`plate.magickweapon_butt`, `_hover`, `_pressed`, art 563) with a ring of their own (ARC-UI-6256).
 
-    PY -B tools/steamwoven_ui/weapon_ring.py build --out DIR [--local-root DIR]          # PY: the private venv of schematic.py (numpy, scipy, Pillow)
-    PY -B tools/steamwoven_ui/weapon_ring.py compare DIR [--local-root DIR]              # the ring's mean luma by sector, original | DIR
-    PY -B tools/steamwoven_ui/weapon_ring.py self-test
+    PY -B tools/steamwoven_ui/strips/weapon_ring.py build --out DIR [--local-root DIR]          # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/strips/weapon_ring.py compare DIR [--local-root DIR]              # the ring's mean luma by sector, original | DIR
+    PY -B tools/steamwoven_ui/strips/weapon_ring.py self-test
 
 `big_button_kit.py` cuts the button from the old HD pack's frames. The pack drew the ring with a torn silvery edge at the lower right and at the left, where the original's brass is dull. Here the dome, its glint and the sign stay the
 pack's, pixel by pixel, and so does the cut; the ring round them is made anew: its light by radius and angle is read from the original's frame of the same state (`hud_ring_build.unrolled`, so the steps of the original's pixels do not come
@@ -20,11 +20,14 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import big_button_kit, brass, hud_ring_build, prompt_library  # noqa: E402
+from tools.steamwoven_ui.menus import big_button_kit  # noqa: E402
+from tools.steamwoven_ui.materials import brass  # noqa: E402
+from tools.steamwoven_ui.strips import hud_ring_build  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
 BUTTON = next(button for button in big_button_kit.BUTTONS if button.art == 563)
 CENTRE = (BUTTON.circle.cx, BUTTON.circle.cy)       # units from the art's corner
@@ -126,7 +129,7 @@ def compare(local_root: Path, folder: Path) -> None:
 
 def self_test() -> int:
     import unittest
-    from tools.steamwoven_ui import test_weapon_ring
+    from tools.steamwoven_ui.strips import test_weapon_ring
     return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromModule(test_weapon_ring)).wasSuccessful() else 1
 
 

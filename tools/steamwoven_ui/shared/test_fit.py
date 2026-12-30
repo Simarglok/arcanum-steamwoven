@@ -1,6 +1,6 @@
 """ARC-DEV-2459: tests of the fit tool on synthetic images (no game file, no original art).
 
-    python3 -B -m unittest tools.steamwoven_ui.test_fit
+    python3 -B -m unittest tools.steamwoven_ui.shared.test_fit
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tools.steamwoven_ui import fit, pngio, tone_check
+from tools.steamwoven_ui.shared import fit, pngio, tone_check
 
 
 def solid(w: int, h: int, rgba: tuple[int, int, int, int], alpha_source: bool = True) -> pngio.Image:

@@ -8,10 +8,9 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_kit  # noqa: E402
-import schematic_surface as ss  # noqa: E402
-import slot_overlay as so  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import build_kit  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic_surface as ss, slot_overlay as so  # noqa: E402
 
 PAPER = np.array([244.0, 220.0, 166.0])
 LINE = np.array([190.0, 130.0, 20.0])

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """ARC-UI-5881: the ring of the bottom strip's four round buttons (`hardware.hud_ring`: Combat, Skills, Spells, Schematics), made from the original's own picture.
 
-    PY -B tools/steamwoven_ui/hud_ring_build.py build [--local-root DIR] --out DIR       # PY: the private venv of schematic.py (numpy, scipy, Pillow)
-    PY -B tools/steamwoven_ui/hud_ring_build.py compare PICTURE X Y SCALE [--local-root DIR]
-    PY -B tools/steamwoven_ui/hud_ring_build.py self-test
+    PY -B tools/steamwoven_ui/strips/hud_ring_build.py build [--local-root DIR] --out DIR       # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/strips/hud_ring_build.py compare PICTURE X Y SCALE [--local-root DIR]
+    PY -B tools/steamwoven_ui/strips/hud_ring_build.py self-test
 
 The original paints one ring four times into art 184, the same but for a few pixels at its outer edge, so the middle value of the four has no wood in it. The ring is round about `CENTRE`. `unrolled` finds the light by radius and angle that, laid down as a round
 ring and averaged over each original pixel, gives the original's pixels back: the pixels cut the circle at every phase, so contours finer than a pixel come out (the double groove at the lower right, the near-white glint at the upper left),
@@ -22,11 +22,12 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import brass, prompt_library  # noqa: E402
+from tools.steamwoven_ui.materials import brass  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
 PART = "hardware.hud_ring"
 STRIP, FACE = "184-IntBotom", "472-Skills_Button"
@@ -134,7 +135,7 @@ def build(local_root: Path, out: Path) -> Path:
 
 def self_test() -> int:
     import unittest
-    from tools.steamwoven_ui import test_hud_ring_build
+    from tools.steamwoven_ui.strips import test_hud_ring_build
     return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromModule(test_hud_ring_build)).wasSuccessful() else 1
 
 

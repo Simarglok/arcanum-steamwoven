@@ -5,7 +5,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.steamwoven_ui import build_kit, doll_rim, fixtures, pngio, window_parts
+from tools.steamwoven_ui.kit import build_kit, fixtures
+from tools.steamwoven_ui.inventory import doll_rim, window_parts
+from tools.steamwoven_ui.shared import pngio
 
 WOOD, BRASS, BLACK = (74, 57, 49), (150, 108, 55), (0, 0, 0)
 SHIELD = doll_rim.BY_ID["fixture.shield_frame"]

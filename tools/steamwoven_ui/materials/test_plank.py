@@ -12,8 +12,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import plank as pk  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.materials import plank as pk  # noqa: E402
 
 
 def wood(seed: int = 1) -> np.ndarray:

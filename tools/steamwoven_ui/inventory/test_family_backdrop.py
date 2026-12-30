@@ -1,26 +1,25 @@
-"""ARC-UI-2928: tests of family_backdrop.py on synthetic arrays only (no original art). Run with `python3 -B tools/steamwoven_ui/family_backdrop.py self-test` (private venv of schematic.py)."""
+"""ARC-UI-2928: tests of family_backdrop.py on synthetic arrays only (no original art). Run with `python3 -B tools/steamwoven_ui/inventory/family_backdrop.py self-test` (private venv of schematic.py)."""
 import json
 import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import numpy as np  # noqa: E402
 
-import family_backdrop as f  # noqa: E402
+from tools.steamwoven_ui.inventory import family_backdrop as f  # noqa: E402
 
 
 class FamilyBackdropTests(unittest.TestCase):
     def test_pieces_match_the_kit_manifest(self):
-        kit = json.loads((Path(__file__).resolve().parent / "kit.json").read_text())
+        kit = json.loads((Path(__file__).resolve().parents[1] / "kit.json").read_text())
         sizes = {p["id"]: tuple(p["size"]) for p in kit["parts"] if p.get("size")}
         for ident, (_x, _y, width, height) in f.PIECES.items():
             self.assertEqual(sizes[ident], (width, height), ident)
             self.assertEqual(next(p for p in kit["parts"] if p["id"] == ident)["batch"], "BD-A")
 
     def test_build_kit_lists_the_same_pieces(self):
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-        from tools.steamwoven_ui import build_kit
+        from tools.steamwoven_ui.kit import build_kit
         self.assertEqual(set(f.PIECES), set(build_kit.FAMILY_BACKDROPS))
 
     def test_the_two_halves_tile_the_zone(self):

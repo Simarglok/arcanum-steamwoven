@@ -8,7 +8,8 @@ import unittest
 from pathlib import Path
 
 import tools.local_dev  # noqa: F401  ARC-DEV-3829: drops a caller's GIT_DIR before a test makes a repository
-from tools.steamwoven_ui import part_batch as pb, pngio, prompt_library as lib
+from tools.steamwoven_ui.codex import part_batch as pb, prompt_library as lib
+from tools.steamwoven_ui.shared import pngio
 
 
 def frame(path: Path, w: int, h: int, colour: tuple[int, int, int, int]) -> None:

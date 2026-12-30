@@ -7,7 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.steamwoven_ui import build_kit, fixtures, label_parts, pngio, sheet_parts
+from tools.steamwoven_ui.kit import build_kit, fixtures
+from tools.steamwoven_ui.sheet import label_parts, sheet_parts
+from tools.steamwoven_ui.shared import pngio
 
 
 def frame_with_parts() -> pngio.Image:

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """ARC-UI-5838: the ring round the hero's round view (`hardware.lens_ring`, `hardware.lens_ring_filled`), made from the original's own picture.
 
-    PY -B tools/steamwoven_ui/lens_ring_build.py build --out DIR [--local-root DIR]       # PY: the private venv of schematic.py (numpy, scipy, Pillow)
-    PY -B tools/steamwoven_ui/lens_ring_build.py compare PICTURE [--local-root DIR]       # the original's and a 378 px picture's light, by angle and radius
-    PY -B tools/steamwoven_ui/lens_ring_build.py self-test
+    PY -B tools/steamwoven_ui/strips/lens_ring_build.py build --out DIR [--local-root DIR]       # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/strips/lens_ring_build.py compare PICTURE [--local-root DIR]       # the original's and a 378 px picture's light, by angle and radius
+    PY -B tools/steamwoven_ui/strips/lens_ring_build.py self-test
 
 The original paints one ring into the arts of its windows: a piece in the lens art and the rest in the art under it. `original` puts it together over six windows and takes the middle value, so the wood goes and the ring stays.
 `hud_ring_build.unrolled` finds the light of a true circle whose means over the original's pixels are those pixels. That light holds the whole bevel: the white glint at the upper left, reddish brass at the right, a yellow glint at
@@ -22,11 +22,15 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import bake, brass, hud_ring_build, pngio, prompt_library  # noqa: E402
+from tools.steamwoven_ui.kit import bake  # noqa: E402
+from tools.steamwoven_ui.materials import brass  # noqa: E402
+from tools.steamwoven_ui.strips import hud_ring_build  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
 PART, FILLED = "hardware.lens_ring", "hardware.lens_ring_filled"
 WINDOWS = (("138-mapmain", 25, 24), ("234-Loot", 16, 17), ("263-Book_Side", 25, 24), ("264-LogBooks_Side", 25, 24), ("365-Schematic_Base", 50, 26), ("494-WritenSideBar", 25, 24))   # the art and its lens hole's corner, units
@@ -110,7 +114,7 @@ def build(local_root: Path, out: Path) -> list[Path]:
 
 def self_test() -> int:
     import unittest
-    from tools.steamwoven_ui import test_lens_ring_build
+    from tools.steamwoven_ui.strips import test_lens_ring_build
     return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromModule(test_lens_ring_build)).wasSuccessful() else 1
 
 

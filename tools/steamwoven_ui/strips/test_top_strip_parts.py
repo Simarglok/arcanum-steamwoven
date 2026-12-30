@@ -12,10 +12,9 @@ from unittest import mock
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import fit  # noqa: E402
-import top_strip_build  # noqa: E402
-import top_strip_parts as tp  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import fit  # noqa: E402
+from tools.steamwoven_ui.strips import top_strip_build, top_strip_parts as tp  # noqa: E402
 
 
 def face(symbol: tuple[int, int, int, int]) -> np.ndarray:
@@ -184,7 +183,7 @@ class CommandTests(unittest.TestCase):
 
 class ManifestTests(unittest.TestCase):
     def test_the_manifest_names_this_rule_for_every_part_it_writes(self) -> None:
-        rows = json.loads((Path(__file__).parent / "kit.json").read_text(encoding="utf-8"))["parts"]
+        rows = json.loads((Path(__file__).parents[1] / "kit.json").read_text(encoding="utf-8"))["parts"]
         named = {p["id"] for p in rows if str(p.get("provenance")).startswith("rule:top_strip_parts:")}
         self.assertEqual(42, len(named))
         self.assertEqual(set(fit.TOP_STRIP_SMALL), named)

@@ -8,10 +8,10 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bottom_strip_build as bs  # noqa: E402
-import build_kit  # noqa: E402
-import fit  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.strips import bottom_strip_build as bs  # noqa: E402
+from tools.steamwoven_ui.kit import build_kit  # noqa: E402
+from tools.steamwoven_ui.shared import fit  # noqa: E402
 
 WOOD, BAR, BRASS, METAL = np.array([70.0, 55.0, 42.0]), np.array([40.0, 32.0, 26.0]), np.array([190.0, 170.0, 120.0]), np.array([230.0, 60.0, 200.0])
 
@@ -109,7 +109,7 @@ class StripTests(unittest.TestCase):
 
 class ManifestTests(unittest.TestCase):
     def test_the_manifest_names_the_one_writer_of_every_part(self) -> None:
-        manifest = json.loads((Path(__file__).parent / "kit.json").read_text(encoding="utf-8"))
+        manifest = json.loads((Path(__file__).parents[1] / "kit.json").read_text(encoding="utf-8"))
         rows = {p["id"]: p for p in manifest["parts"]}
         self.assertEqual(set(fit.BOTTOM_STRIP_PARTS), set(build_kit.BOTTOM_STRIP_NOTES))
         for part, tool in fit.BOTTOM_STRIP_PARTS.items():

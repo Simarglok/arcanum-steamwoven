@@ -5,12 +5,9 @@ import json
 import unittest
 from pathlib import Path
 
-try:
-    from . import build_kit, pngio, note_tab_kit as nk
-except ImportError:  # run as a script
-    import build_kit  # type: ignore
-    import pngio  # type: ignore
-    import note_tab_kit as nk  # type: ignore
+from tools.steamwoven_ui.kit import build_kit
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.books import note_tab_kit as nk
 
 
 def synthetic_pack(index: int, holes: int = 0) -> pngio.Image:
@@ -172,7 +169,7 @@ class BuildTests(unittest.TestCase):
 
 class ManifestTests(unittest.TestCase):
     def test_the_fourteen_rows_are_masters_with_a_rule_record(self):
-        rows = {p["id"]: p for p in json.loads((Path(__file__).resolve().parent / "kit.json").read_text(encoding="utf-8"))["parts"]}
+        rows = {p["id"]: p for p in json.loads((Path(__file__).resolve().parents[1] / "kit.json").read_text(encoding="utf-8"))["parts"]}
         for ident in nk.all_part_ids():
             part = rows[ident]
             self.assertEqual(part["status"], "master", ident)

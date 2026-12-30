@@ -10,9 +10,10 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from . import build_kit, pinned_source, pngio
-from . import small_kit as sk
-from .test_pinned_source import plant
+from tools.steamwoven_ui.kit import build_kit
+from tools.steamwoven_ui.shared import pinned_source, pngio
+from tools.steamwoven_ui.controls import small_kit as sk
+from tools.steamwoven_ui.shared.test_pinned_source import plant
 
 BASE = (60, 60, 40)
 RIM = (200, 150, 60)

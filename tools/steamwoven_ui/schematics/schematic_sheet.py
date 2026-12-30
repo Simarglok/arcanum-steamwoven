@@ -8,8 +8,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as ndi
 
-import schematic_context
-import schematic_core as core
+from tools.steamwoven_ui.schematics import schematic_context, schematic_core as core
 
 SCREENS = ((1.8, "1920x1080"), (2.4, "2560x1440"))   # px per unit
 BACK, TEXT, NOTE, BAD, GOOD = (60, 60, 64), (230, 230, 230), (255, 205, 130), (255, 120, 110), (150, 230, 150)

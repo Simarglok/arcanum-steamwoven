@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """ARC-UI-4331 (batch B-BUTTONS): the schematic window's eight DISCIPLINE TABS (arts 355, 356, 361 to 364, 368, 369) as kit parts, PACK FIRST (rule P).
 
-    python3 -B tools/steamwoven_ui/tab_kit.py rule [--pack-root DIR] [--dry-run] [--out DIR] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/tab_kit.py self-test
+    python3 -B tools/steamwoven_ui/schematics/tab_kit.py rule [--pack-root DIR] [--dry-run] [--out DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematics/tab_kit.py self-test
 
 Each tab art is a 27 x 40 unit rectangle: the paper flag, the glyph, and the dark wood and shadow the original baked into the frame's lower right corner (the part under the flag's slanted bottom edge). Over the kit's own
 wood that baked wood shows as a hard dark block, and the old HD pack's 4x frame (the same rectangle, opaque) shows the slanted bottom edge as a saw: a ladder of 4 px teeth and a dark outline (owner remark on #2933, 2026-12-09).
@@ -23,14 +23,9 @@ import math
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import pinned_source, pngio, prompt_library
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import pinned_source  # type: ignore
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import pinned_source, pngio
+from tools.steamwoven_ui.codex import prompt_library
 
 TOOL_VERSION = 1
 PAGE_SOURCE = "schem_page_3474"     # the page the rail's lightness is brought to (`pinned_source.py`, ARC-UI-6101)

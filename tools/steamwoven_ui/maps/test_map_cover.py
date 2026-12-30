@@ -8,11 +8,10 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_kit  # noqa: E402
-import map_backdrop as mb  # noqa: E402
-import map_cover as mc  # noqa: E402
-from test_map_backdrop import BRASS, LAYOUT, WOOD, original_art, pack_frame  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import build_kit  # noqa: E402
+from tools.steamwoven_ui.maps import map_backdrop as mb, map_cover as mc  # noqa: E402
+from tools.steamwoven_ui.maps.test_map_backdrop import BRASS, LAYOUT, WOOD, original_art, pack_frame  # noqa: E402
 
 K = mb.K
 

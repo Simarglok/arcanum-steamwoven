@@ -13,9 +13,9 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from tools.steamwoven_ui import toggle_kit as tk  # noqa: E402
+from tools.steamwoven_ui.menus import toggle_kit as tk  # noqa: E402
 
 
 def frame(number: int) -> np.ndarray:

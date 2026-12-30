@@ -1,21 +1,21 @@
-"""ARC-UI-2929: tests of sheet_backdrop.py on synthetic arrays only (no original art). Run with `python3 -B tools/steamwoven_ui/sheet_backdrop.py self-test` (private venv of schematic.py)."""
+"""ARC-UI-2929: tests of sheet_backdrop.py on synthetic arrays only (no original art). Run with `python3 -B tools/steamwoven_ui/sheet/sheet_backdrop.py self-test` (private venv of schematic.py)."""
 import json
 import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
-import sheet_backdrop as s  # noqa: E402
+from tools.steamwoven_ui.sheet import sheet_backdrop as s  # noqa: E402
 
 SMALL = (72, 36)     # a 20 x 10 unit plane at 3.6 px per unit
 
 
 class SheetBackdropTests(unittest.TestCase):
     def test_pages_match_the_kit_manifest(self):
-        kit = json.loads((Path(__file__).resolve().parent / "kit.json").read_text())
+        kit = json.loads((Path(__file__).resolve().parents[1] / "kit.json").read_text())
         rows = {p["id"]: p for p in kit["parts"]}
         for ident in list(s.PAGE_FILES) + [s.BACKDROP]:
             self.assertEqual(rows[ident]["batch"], "BD-B", ident)
@@ -25,8 +25,7 @@ class SheetBackdropTests(unittest.TestCase):
         self.assertEqual(tuple(rows[s.BACKDROP]["size"]), s.ZONE)
 
     def test_build_kit_lists_the_same_parts(self):
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-        from tools.steamwoven_ui import build_kit
+        from tools.steamwoven_ui.kit import build_kit
         self.assertEqual(set(s.PAGE_FILES), set(build_kit.SHEET_PAGES))
         self.assertEqual(s.BACKDROP, build_kit.SHEET_BACKDROP)
 

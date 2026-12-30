@@ -10,9 +10,9 @@ the mean L* (brightness), the mean chroma C* (saturation), the L* standard devia
   counters) is a rectangle of `exclude`, and the HUD's world rows are left out; text on paper falls out by its colour;
 - the blur is normalised over the material pixels only (a masked average), so text, black fields and content do not pull the tone of the paper or the wood.
 
-    python3 -B tools/steamwoven_ui/tone_check.py compare ORIGINAL.png RESULT.png [--json]
-    python3 -B tools/steamwoven_ui/tone_check.py batch --originals DIR --results DIR [--ids ctx-hud,...] [--json]
-    python3 -B tools/steamwoven_ui/tone_check.py fit SCREEN ORIGINAL.png RESULT.png OUTPUT.png --material paper
+    python3 -B tools/steamwoven_ui/shared/tone_check.py compare ORIGINAL.png RESULT.png [--json]
+    python3 -B tools/steamwoven_ui/shared/tone_check.py batch --originals DIR --results DIR [--ids ctx-hud,...] [--json]
+    python3 -B tools/steamwoven_ui/shared/tone_check.py fit SCREEN ORIGINAL.png RESULT.png OUTPUT.png --material paper
 
 `compare` is the plain whole-image check (no masks). `batch` pairs `DIR_ORIGINALS/<id>-800x600.png` with `DIR_RESULTS/<id>.png` and applies the masks of the id.
 `fit` is the region tone fit (a fallback after a regeneration): inside one material it shifts L* and scales the chroma of the result to the mean of the ORIGINAL.
@@ -28,11 +28,8 @@ from itertools import accumulate, chain
 from operator import mul, sub
 from pathlib import Path
 
-try:
-    from . import pngio
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import pngio  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import pngio
 
 TARGET_W, TARGET_H = 800, 600
 BLUR_RADIUS = 6  # px at 800 x 600
@@ -46,7 +43,7 @@ LIMITS = {
 
 
 CONTRAST_FLOOR = 2.0  # L* points: the blurred std of one material is small (2-8), so a ratio alone would fail a 0.5 L* difference
-MASKS_FILE = Path(__file__).resolve().parent / "prompts" / "tone_masks.json"
+MASKS_FILE = Path(__file__).resolve().parents[1] / "prompts" / "tone_masks.json"
 HALF_W, HALF_H, HALF_RADIUS = TARGET_W // 2, TARGET_H // 2, BLUR_RADIUS // 2  # masked comparison works at 400 x 300 (radius 3 cells = 6 px at 800 x 600)
 MIN_CELLS = 80  # a material needs this many measured 400 x 300 cells (about 0.07 % of the screen), else it is reported as absent
 FIT_RADIUS, FIT_LOW, FIT_HIGH = 8, 0.2, 0.5  # region tone fit weight: blur radius (px at 800 x 600) and the stretch of the blurred mask

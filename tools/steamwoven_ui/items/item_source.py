@@ -10,13 +10,13 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-import schematic_items
+from tools.steamwoven_ui.schematics import schematic_items
 
-HERE = Path(__file__).resolve().parent
+UI_TOOLS = Path(__file__).resolve().parents[1]
 SETS = ("inventory", "paper")
 NEEDED = ("number", "set", "file", "kind")
 MAKES = ("draw", "size", "recolour", "same", "none")
-KIT = HERE / "kit.json"
+KIT = UI_TOOLS / "kit.json"
 
 
 class SourceError(Exception):

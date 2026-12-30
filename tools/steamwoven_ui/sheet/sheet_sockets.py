@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """ARC-UI-5989: the character sheet's stat oval and its health and fatigue discs (`fixture.stat_oval`, `fixture.health_disc`, `fixture.fatigue_disc`), made from the original's own picture.
 
-    PY -B tools/steamwoven_ui/sheet_sockets.py build [--local-root DIR] --out DIR [--only ID,...]      # PY: the private venv of schematic.py (numpy, scipy, Pillow)
-    PY -B tools/steamwoven_ui/sheet_sockets.py compare PICTURE X Y SCALE [--local-root DIR]            # the sheet's corner in a picture of the game, px, and px a unit
-    PY -B tools/steamwoven_ui/sheet_sockets.py self-test
+    PY -B tools/steamwoven_ui/sheet/sheet_sockets.py build [--local-root DIR] --out DIR [--only ID,...]      # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/sheet/sheet_sockets.py compare PICTURE X Y SCALE [--local-root DIR]            # the sheet's corner in a picture of the game, px, and px a unit
+    PY -B tools/steamwoven_ui/sheet/sheet_sockets.py self-test
 
 Art 22 paints one oval eight times and one disc twice, each time on other wood, so the middle value of the copies is the brass and the pixels where the copies differ are wood. A part is a few bands of metal bent round true curves (`oval`,
 `disc`): the socket of each button, the frame, the lobe behind the socket. `solved` finds the light of every band, by its depth and by the place along it, that averaged over each original pixel gives the original's pixels back (the way
@@ -25,11 +25,14 @@ from scipy import ndimage as ndi
 from scipy import sparse
 from scipy.sparse import linalg
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import brass, fixtures, prompt_library, sheet_parts  # noqa: E402
+from tools.steamwoven_ui.materials import brass  # noqa: E402
+from tools.steamwoven_ui.kit import fixtures  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
+from tools.steamwoven_ui.sheet import sheet_parts  # noqa: E402
 
 SHEET = "22-char_maint"
 OVAL, HEALTH, FATIGUE = "fixture.stat_oval", "fixture.health_disc", "fixture.fatigue_disc"
@@ -338,7 +341,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "self-test":
         import unittest
-        from tools.steamwoven_ui import test_sheet_sockets
+        from tools.steamwoven_ui.sheet import test_sheet_sockets
         return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromModule(test_sheet_sockets)).wasSuccessful() else 1
     root = args.local_root or prompt_library.default_local_root()
     if args.command == "compare":

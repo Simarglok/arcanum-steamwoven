@@ -8,9 +8,8 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import small_kit  # noqa: E402
-import stone_sign as ss  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.controls import small_kit, stone_sign as ss  # noqa: E402
 
 LIGHT, DARK, STONE = (255.0, 120.0, 120.0), (150.0, 0.0, 24.0), (45.0, 44.0, 46.0)
 
@@ -121,7 +120,7 @@ class PanelTests(unittest.TestCase):
 
 class ManifestTests(unittest.TestCase):
     def test_the_buttons_agree_with_the_kit(self):
-        parts = {part["id"]: part for part in json.loads((Path(ss.__file__).parent / "kit.json").read_text())["parts"]}
+        parts = {part["id"]: part for part in json.loads((Path(ss.__file__).parents[1] / "kit.json").read_text())["parts"]}
         for b in ss.BUTTONS:
             self.assertEqual(parts[f"plate.{b.name}"]["size"], list(b.master))
             self.assertEqual((small_kit.button_named(b.name).units, small_kit.button_named(b.name).folder), (b.units, b.folder))

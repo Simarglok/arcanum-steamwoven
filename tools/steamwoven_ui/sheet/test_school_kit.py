@@ -8,11 +8,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from . import big_button_kit as bbk
-from . import pngio
-from . import ring_kit as rk
-from . import school_kit as sk
-from . import socket_check
+from tools.steamwoven_ui.menus import big_button_kit as bbk
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.controls import ring_kit as rk
+from tools.steamwoven_ui.sheet import school_kit as sk
+from tools.steamwoven_ui.checks import socket_check
 
 TAB = sk.TABS[0]            # art 11, 24 x 24 units, master 84 x 84
 HD = 96                     # pack pixels (4 per unit)
@@ -412,7 +412,7 @@ class ViewerTableTests(unittest.TestCase):
     def test_the_viewers_round_faces_are_this_tools_buttons_art_for_art(self):
         """ARC-UI-3320: `SteamwovenKitTable.RoundFaces` (the composer) names the plate of each of the 28 arts as this tool's table and the manifest do."""
         import re
-        source = (sk.HERE.parents[1] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
+        source = (sk.UI_TOOLS.parents[1] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
         block = source[source.index("RoundFaces { get; }"):]
         block = block[:block.index("};")]
         viewer = {int(art): name for art, name in re.findall(r'\[(\d+)\] = "plate\.([a-z_]+)"', block)}

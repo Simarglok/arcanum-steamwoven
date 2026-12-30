@@ -1,5 +1,5 @@
 """ARC-UI-4480 (with #4251 to #4254): synthetic-picture tests of the schematic tool's shape, cut and tone rules, the parchment ground, the region table and the Codex batch.
-No game byte. In the locked venv: `python3 -B tools/steamwoven_ui/schematic.py self-test`."""
+No game byte. In the locked venv: `python3 -B tools/steamwoven_ui/schematics/schematic.py self-test`."""
 from __future__ import annotations
 
 import json
@@ -13,18 +13,12 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-import batch_folder  # noqa: E402
-import pngio  # noqa: E402
-import prompt_library  # noqa: E402
-import schematic  # noqa: E402
-import schematic_batch  # noqa: E402
-import schematic_core as core  # noqa: E402
-import schematic_items  # noqa: E402
-import schematic_run  # noqa: E402
-import schematic_sheet  # noqa: E402
-from test_schematic import BROWN, PAPER, blob, drawing, master_of, original, template  # noqa: E402
+from tools.steamwoven_ui.codex import batch_folder, prompt_library  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic, schematic_batch, schematic_core as core, schematic_items, schematic_run, schematic_sheet  # noqa: E402
+from tools.steamwoven_ui.schematics.test_schematic import BROWN, PAPER, blob, drawing, master_of, original, template  # noqa: E402
 
 GREEN = (0, 255, 0)
 

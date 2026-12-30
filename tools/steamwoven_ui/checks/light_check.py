@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """ARC-UI-5838: one light from the upper left (TRD SWI-KIT-8): the direction of the light edge and of the shadow of every kit part, beside the original's.
 
-    PY -B tools/steamwoven_ui/light_check.py check [--masters DIR ...] [--local-root DIR] [--out TABLE.tsv] [--only ID,...] [--all]     # PY: the private venv of schematic.py (numpy, scipy, Pillow)
-    PY -B tools/steamwoven_ui/light_check.py shadows ORIGINAL KIT --at X,Y,RADIUS ...     # the shadow the game draws round a button (800 x 600 units), in two captures of the same window
-    PY -B tools/steamwoven_ui/light_check.py self-test
+    PY -B tools/steamwoven_ui/checks/light_check.py check [--masters DIR ...] [--local-root DIR] [--out TABLE.tsv] [--only ID,...] [--all]     # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/checks/light_check.py shadows ORIGINAL KIT --at X,Y,RADIUS ...     # the shadow the game draws round a button (800 x 600 units), in two captures of the same window
+    PY -B tools/steamwoven_ui/checks/light_check.py self-test
 
 A later `--masters` folder goes over an earlier one, so candidates of other tasks are measured without a copy of the kit (default: `masters/` of the local root). Prints the failing parts by part of the screen (`--all`: every part).
 Exit 0 = no part fails, 1 = some do, 2 = an input could not be used. Reads local files only.
@@ -32,13 +32,16 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import fit, marker_faces, menu_ring_build, prompt_library  # noqa: E402
+from tools.steamwoven_ui.shared import fit  # noqa: E402
+from tools.steamwoven_ui.maps import marker_faces  # noqa: E402
+from tools.steamwoven_ui.menus import menu_ring_build  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
-MANIFEST = Path(__file__).resolve().parent / "kit.json"
+MANIFEST = Path(__file__).resolve().parents[1] / "kit.json"
 LUMA = np.array([0.299, 0.587, 0.114])
 UNIT = 3.6                                       # master px a unit, where the art's size does not say it
 BAND = 2.6                                       # units inside the outline
@@ -379,7 +382,7 @@ HEAD = ("part", "group", "edge original", "edge kit", "shadow original", "shadow
 
 def self_test() -> int:
     import unittest
-    from tools.steamwoven_ui import test_light_check
+    from tools.steamwoven_ui.checks import test_light_check
     return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromModule(test_light_check)).wasSuccessful() else 1
 
 

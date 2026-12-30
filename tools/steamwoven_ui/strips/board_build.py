@@ -1,10 +1,10 @@
 """ARC-UI-2927: the B-BOARD batch of the Steamwoven kit: the four strip masters and the four end caps (TRD SWI-LAY-12, SWI-BDR-4).
 
-    python3 -B tools/steamwoven_ui/board_build.py refs   [--frames DIR] [--local-root DIR]   (--frames: the census frames, default <local root>/census/frames, for every command)
-    python3 -B tools/steamwoven_ui/board_build.py crop   [--local-root DIR]
-    python3 -B tools/steamwoven_ui/board_build.py strips [--window-source IMG] [--local-root DIR] [--bevel lighten|original] [--reuse] [--dry-run]
-    python3 -B tools/steamwoven_ui/board_build.py caps   [--local-root DIR] [--variant plain|rivets] [--dry-run]
-    python3 -B tools/steamwoven_ui/board_build.py self-test
+    python3 -B tools/steamwoven_ui/strips/board_build.py refs   [--frames DIR] [--local-root DIR]   (--frames: the census frames, default <local root>/census/frames, for every command)
+    python3 -B tools/steamwoven_ui/strips/board_build.py crop   [--local-root DIR]
+    python3 -B tools/steamwoven_ui/strips/board_build.py strips [--window-source IMG] [--local-root DIR] [--bevel lighten|original] [--reuse] [--dry-run]
+    python3 -B tools/steamwoven_ui/strips/board_build.py caps   [--local-root DIR] [--variant plain|rivets] [--dry-run]
+    python3 -B tools/steamwoven_ui/strips/board_build.py self-test
 
 The strip master heights are the grid ones, 150 and 570 px (decided by this batch; the units 147.6 / 572.4 are not multiples of 6 px, so only these bake to the four
 steps exactly): 150 + 1440 + 570 = 2160, so the three zones still tile the composition. The strip art is made by the owner's method A (one Codex item per strip at the
@@ -25,16 +25,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import band_crop, fit as kit_fit, pngio, prompt_library, surface_metrics
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import band_crop  # type: ignore
-    import fit as kit_fit  # type: ignore
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
-    import surface_metrics  # type: ignore
+UI_TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.codex import band_crop, prompt_library
+from tools.steamwoven_ui.shared import fit as kit_fit, pngio
+from tools.steamwoven_ui.materials import surface_metrics
 
 MASTER_W = 2880
 TOP_H, WINDOW_H, BOTTOM_H = 150, 1440, 570
@@ -285,7 +280,7 @@ def cmd_strips(args) -> int:
         spec.write_text(json.dumps(spec_for(pair)) + "\n", encoding="utf-8")
         out = pwork / "built.png"
         prov = local / "provenance" / "surface" / f"board-{pair}.json"
-        command = [sys.executable, "-B", str(HERE / "surface_compose.py"), "build", "--original", str(original), "--a", str(a_comp), "--out", str(out), "--work", str(pwork / "w"),
+        command = [sys.executable, "-B", str(UI_TOOLS / "materials" / "surface_compose.py"), "build", "--original", str(original), "--a", str(a_comp), "--out", str(out), "--work", str(pwork / "w"),
                    "--spec", str(spec), "--bevel", args.bevel, "--provenance", str(prov)]
         fresh = False   # the record names the hashes of the original and of method A it was made from: the composed pair is kept only for the same inputs
         if out.is_file() and prov.is_file():
@@ -324,7 +319,7 @@ def cmd_strips(args) -> int:
             run(["magick", str(out), "-crop", f"{w}x{h}+0+{y}", "+repage", "-alpha", "off", str(strip)])
             upscale_strip(args.frames / folder / "f0.png", w, h, alpha, with_alpha=True)
             run(["magick", str(strip), str(alpha), "-alpha", "off", "-compose", "CopyOpacity", "-composite", str(final)])
-            fit = [sys.executable, "-B", str(HERE / "fit.py"), "fit", part, "--source", str(final), "--size", f"{w}x{h}", "--key", "none", "--replace"]
+            fit = [sys.executable, "-B", str(UI_TOOLS / "shared" / "fit.py"), "fit", part, "--source", str(final), "--size", f"{w}x{h}", "--key", "none", "--replace"]
             fit += ["--provenance", str(derived_record(local, part, args.frames / folder / "f0.png", final, prov, pwork))]
             if args.dry_run:
                 fit.append("--dry-run")
@@ -379,7 +374,7 @@ def cmd_caps(args) -> int:
                           "shadow": {"rgb": list(SHADOW_RGB), "alpha_at_bar": SHADOW_ALPHA, "profile": "cosine"}}
         record = work / f"{prompt_id(part)}-{args.variant}.provenance.json"
         record.write_text(json.dumps(gen, indent=2) + "\n", encoding="utf-8")
-        fit = [sys.executable, "-B", str(HERE / "fit.py"), "fit", part, "--source", str(out), "--size", f"{CAP_W}x{height}", "--key", "none", "--replace", "--soft-shadow", "--provenance", str(record)]
+        fit = [sys.executable, "-B", str(UI_TOOLS / "shared" / "fit.py"), "fit", part, "--source", str(out), "--size", f"{CAP_W}x{height}", "--key", "none", "--replace", "--soft-shadow", "--provenance", str(record)]
         if args.dry_run:
             fit.append("--dry-run")
         proc = subprocess.run(fit, capture_output=True, text=True)

@@ -1,7 +1,7 @@
 """ARC-UI-5981: the four small olive plates: minus and plus of the quantity pane (arts 804, 805) and the follower page arrows (827, 828).
 
-    PY -B tools/steamwoven_ui/olive_plate.py build --out DIR [--local-root DIR] [--scale master|pack]     # PY: the private venv of schematic.py (numpy, scipy, Pillow)
-    PY -B tools/steamwoven_ui/olive_plate.py compare DIR [--local-root DIR]
+    PY -B tools/steamwoven_ui/inventory/olive_plate.py build --out DIR [--local-root DIR] [--scale master|pack]     # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/inventory/olive_plate.py compare DIR [--local-root DIR]
 
 `build` writes the twelve plates (idle, `_pressed`, `_hover`) at the kit's master size into DIR, a folder of the ignored local root; the empty `glyph.` layers stay those of `small_kit.py`.
 `--scale pack` writes them at the HD pack's 4 px a unit instead, for a preview through a copy of the pack: the quantity pane draws 804 and 805 from the pack, not yet from the kit.
@@ -24,11 +24,11 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import prompt_library  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
 SAMPLES = 8                                      # each pixel is the mean of 8 x 8 points: even edges
 SHEET = "small-sheets/ol.png"
@@ -171,7 +171,7 @@ def barred(plate: np.ndarray, art: np.ndarray, p: Plate, state: str) -> np.ndarr
 
 def wedged(plate: np.ndarray, art: np.ndarray, p: Plate, texture: np.ndarray, state: str) -> np.ndarray:
     """The triangle of the frame, straight-edged (the kit's own fit), as paint on the metal."""
-    from tools.steamwoven_ui import small_kit
+    from tools.steamwoven_ui.controls import small_kit
     rgba = np.dstack([art, np.full(art.shape[:2], 255.0)]).astype(np.uint8)
     layer = small_kit.wedge_layer(small_kit.fit_wedge(small_kit.Image(*p.units, bytearray(rgba.tobytes()))), p.units, p.master)
     data = np.frombuffer(bytes(layer.data), np.uint8).reshape(p.master[1], p.master[0], 4).astype(float)

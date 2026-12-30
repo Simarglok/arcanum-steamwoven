@@ -1,6 +1,6 @@
 """ARC-UI-5836: the housings of the health and the fatigue column (`hardware.hud_vial`, `hardware.hud_vial_r`) from the original's own pictures of them (art 184).
 
-    python3 -B tools/steamwoven_ui/column_kit.py --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/strips/column_kit.py --out DIR [--local-root DIR]
 
 (with the private venv of `schematic.py`: numpy, scipy, Pillow). In the original the two are the same column, lit from the upper left both times, not mirrored: 739 units apart, each with
 nozzles of its own (health: two at the right, one low at the left; fatigue: one at the left, two at the right).
@@ -23,9 +23,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bottom_strip_build as bs  # noqa: E402
-import top_strip_build as ts  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.strips import bottom_strip_build as bs, top_strip_build as ts  # noqa: E402
 
 PICTURE = "outbox/ARC-UI-5836-columns/columns.png"
 PICTURE_SHA = "097def248353a9c897d1392db3a10b52a38da4623169d9811d33f540937bccb6"
@@ -160,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--local-root", type=Path, default=None)
     args = parser.parse_args(argv)
     if args.local_root is None:
-        import fit
+        from tools.steamwoven_ui.shared import fit
         args.local_root = fit.default_local_root()
     record = build(args.local_root, args.out)
     (args.out / "columns.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

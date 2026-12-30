@@ -7,9 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bottom_strip_build as bs  # noqa: E402
-import column_kit as ck  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.strips import bottom_strip_build as bs, column_kit as ck  # noqa: E402
 
 GROUND = (255.0, 0.0, 255.0)
 

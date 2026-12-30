@@ -11,9 +11,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import schematic  # noqa: E402
-import venv_guard  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.schematics import schematic  # noqa: E402
+from tools.steamwoven_ui.shared import venv_guard  # noqa: E402
 
 
 class FakeBuilder:

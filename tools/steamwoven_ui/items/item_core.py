@@ -13,9 +13,8 @@ from PIL import Image
 from scipy import ndimage as ndi
 from scipy import optimize
 
-import fit
-import pngio
-import schematic_core
+from tools.steamwoven_ui.shared import fit, pngio
+from tools.steamwoven_ui.schematics import schematic_core
 
 K = 4                                   # master px a unit: the scale of an HD pack; a 4K screen shows 3.6
 WORK = 8                                # px a unit of the cut-out before the one resampling to the master

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """ARC-UI-5997, ARC-UI-6000: the wood of the menu strip's board (`board.charcreatebottombar`, art 335) from the original's own picture.
 
-    PY -B tools/steamwoven_ui/menu_socket_build.py build --out DIR [--local-root DIR]       # PY: the private venv of schematic.py (numpy, scipy, Pillow)
-    PY -B tools/steamwoven_ui/menu_socket_build.py compare BOARD [--local-root DIR]                        # the wood's mean colour by fields and round the rings by eight sectors: the original's and a board's
-    PY -B tools/steamwoven_ui/menu_socket_build.py self-test
+    PY -B tools/steamwoven_ui/menus/menu_socket_build.py build --out DIR [--local-root DIR]       # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/menus/menu_socket_build.py compare BOARD [--local-root DIR]                        # the wood's mean colour by fields and round the rings by eight sectors: the original's and a board's
+    PY -B tools/steamwoven_ui/menus/menu_socket_build.py self-test
 
 The board is made whole. Under the message window (`WINDOW`) it is the plain black that the original shows round the window's frame; the frame is a layer of its own (`hardware.menu_window`,
 `message_frame_build.py`, ARC-UI-6003). The way is that of the play screen's strip
@@ -29,14 +29,14 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-ROOT = Path(__file__).resolve().parents[2]
-for entry in (str(ROOT), str(ROOT / "tools" / "steamwoven_ui")):
-    if entry not in sys.path:
-        sys.path.insert(0, entry)
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
 
-import bottom_strip_build as bs  # noqa: E402
-import plank  # noqa: E402
-from tools.steamwoven_ui import menu_ring_build as mr, prompt_library, school_kit  # noqa: E402
+from tools.steamwoven_ui.strips import bottom_strip_build as bs  # noqa: E402
+from tools.steamwoven_ui.materials import plank  # noqa: E402
+from tools.steamwoven_ui.menus import menu_ring_build as mr  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
+from tools.steamwoven_ui.sheet import school_kit  # noqa: E402
 
 PART = "board.charcreatebottombar"
 KX, KY, UNITS, SIZE = bs.KX, bs.KY, bs.UNITS, bs.SIZE
@@ -308,7 +308,7 @@ def compared(local_root: Path, picture: Path) -> np.ndarray:
 
 def self_test() -> int:
     import unittest
-    from tools.steamwoven_ui import test_menu_socket_build
+    from tools.steamwoven_ui.menus import test_menu_socket_build
     return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromModule(test_menu_socket_build)).wasSuccessful() else 1
 
 

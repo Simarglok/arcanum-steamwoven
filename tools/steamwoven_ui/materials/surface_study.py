@@ -15,8 +15,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-COMMON = HERE / "prompts" / "common.txt"
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+UI_TOOLS = Path(__file__).resolve().parents[1]
+COMMON = UI_TOOLS / "prompts" / "common.txt"
 MASTER = (2880, 2160)
 # the zones of the inventory composition (master pixels): top strip 41 units, window 400 units, bottom strip 159 units, at 3.6 px per unit
 ZONES = {"top-strip": (0, 0, 2880, 148, "the top strip (800 x 41 units)"),
@@ -60,8 +62,7 @@ def run(command: list[str]) -> None:
 
 
 def default_local_root() -> Path:
-    sys.path.insert(0, str(HERE))
-    from prompt_library import default_local_root as root  # noqa: PLC0415
+    from tools.steamwoven_ui.codex.prompt_library import default_local_root as root  # noqa: PLC0415
     return root()
 
 
@@ -178,10 +179,7 @@ def blend(original: Path, results: Path, out: Path, work: Path) -> dict:
 
 def _warn_out(tool: str, *paths) -> None:
     """ARC-DEV-3277: warn when an output folder is inside a worktree or a temp folder (the images are lost there)."""
-    try:
-        from tools.steamwoven_ui import image_archive
-    except ImportError:
-        import image_archive  # type: ignore
+    from tools.steamwoven_ui import image_archive
     for path in paths:
         image_archive.warn_if_ephemeral(path, tool)
 

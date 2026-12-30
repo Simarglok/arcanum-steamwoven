@@ -4,7 +4,7 @@ A recipe that read such a picture from `masters/` changed its own accepted parts
 a missing file or another content is refused, so a new brass is a decision (a new entry, a new look for the owner), never a side effect. Only names and hashes are here; the pictures stay in the ignored
 `local/steamwoven-ui/archive/ARC-UI-5942/master/` and `archive/ARC-UI-6101/master/`, folders of their own: a `final/` copy moves to `superseded/` when its picture is replaced (TRD SWI-PRV-6), so it is no place to pin.
 
-    python3 -B tools/steamwoven_ui/pinned_source.py [--local-root DIR]      every pinned picture is there and is the one the recipes were accepted with
+    python3 -B tools/steamwoven_ui/shared/pinned_source.py [--local-root DIR]      every pinned picture is there and is the one the recipes were accepted with
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import hashlib
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -62,7 +62,7 @@ def path(local_root: Path, key: str, error: type[Exception] = PinnedError) -> Pa
 
 
 def main(argv: list[str] | None = None) -> int:
-    from tools.steamwoven_ui import prompt_library
+    from tools.steamwoven_ui.codex import prompt_library
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--local-root", type=Path, default=None)
     args = parser.parse_args(argv)

@@ -1,10 +1,10 @@
 """ARC-UI-3207: the kit parts of B-BUTTONS slice 7: the map markers (arts 141 to 144, 204 to 206, 814) and the covers of the empty worn slots (241 to 249).
 
-    python3 -B tools/steamwoven_ui/marker_kit.py plan
-    python3 -B tools/steamwoven_ui/marker_kit.py codex-inbox                       the two Codex batches (inboxes, prompts, references)
-    python3 -B tools/steamwoven_ui/marker_kit.py build [--only NAMES] [--out DIR] [--dry-run]
-    python3 -B tools/steamwoven_ui/marker_kit.py sheet --out PNG [--parts DIR]      the composite original | new
-    python3 -B tools/steamwoven_ui/marker_kit.py self-test
+    python3 -B tools/steamwoven_ui/maps/marker_kit.py plan
+    python3 -B tools/steamwoven_ui/maps/marker_kit.py codex-inbox                       the two Codex batches (inboxes, prompts, references)
+    python3 -B tools/steamwoven_ui/maps/marker_kit.py build [--only NAMES] [--out DIR] [--dry-run]
+    python3 -B tools/steamwoven_ui/maps/marker_kit.py sheet --out PNG [--parts DIR]      the composite original | new
+    python3 -B tools/steamwoven_ui/maps/marker_kit.py self-test
 
 Where each part comes from is the owner's pick (2026-11-26):
   pack    the covers of the helmet, boots, gauntlets, medallion and both rings: the old HD pack's frame with its baked grid lines and black ground removed;
@@ -31,15 +31,10 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import button_kit, kit_check, pngio, small_kit
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import button_kit  # type: ignore
-    import kit_check  # type: ignore
-    import pngio  # type: ignore
-    import small_kit  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.controls import button_kit, small_kit
+from tools.steamwoven_ui.kit import kit_check
+from tools.steamwoven_ui.shared import pngio
 
 Image = pngio.Image
 TOOL_VERSION = 4
@@ -1057,10 +1052,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "self-test":
             return self_test()
         if args.local_root is None:
-            try:
-                from . import fit
-            except ImportError:
-                import fit  # type: ignore
+            from tools.steamwoven_ui.shared import fit
             args.local_root = fit.default_local_root()
         return {"plan": cmd_plan, "codex-inbox": cmd_codex_inbox, "build": cmd_build, "sheet": cmd_sheet}[args.command](args)
     except (MarkerError, small_kit.SmallError, button_kit.ButtonError, pngio.PngError) as error:

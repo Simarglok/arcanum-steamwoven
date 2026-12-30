@@ -1,6 +1,6 @@
 """ARC-DEV-3475: installs the accepted Steamwoven masters into the baked sets the game reads, and says what is missing.
 
-    python3 -B tools/steamwoven_ui/kit_install.py [--masters DIR] [--out DIR] [--kit FILE] [--dry-run]
+    python3 -B tools/steamwoven_ui/kit/kit_install.py [--masters DIR] [--out DIR] [--kit FILE] [--dry-run]
 
 The HD task or group that installed accepted masters runs it after its merge (playbook, "Running an HD task in Orca"); no package or daily build
 does (ARC-DEV-6220). Defaults: `local/steamwoven-ui/masters` and `.../baked` of the main checkout.
@@ -43,17 +43,15 @@ import sys
 import tempfile
 import time
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import bake  # noqa: E402
+from tools.steamwoven_ui.kit import bake, kit_copies, kit_guard  # noqa: E402
 from tools.steamwoven_ui import image_archive  # noqa: E402
-from tools.steamwoven_ui import kit_copies  # noqa: E402
-from tools.steamwoven_ui import kit_guard  # noqa: E402
-from tools.steamwoven_ui.kit_copies import InstallError, file_hash, tree  # noqa: E402
-from tools.steamwoven_ui import prompt_library  # noqa: E402
-from tools.steamwoven_ui import socket_check  # noqa: E402
+from tools.steamwoven_ui.kit.kit_copies import InstallError, file_hash, tree  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
+from tools.steamwoven_ui.checks import socket_check  # noqa: E402
 
 HD_PACK_ART = "rule:icon_rule:"  # the provenance of a part whose frames go into the HD pack (`pack_plan.py`), never into the masters folder
 INSTALLED = ("master", "baked")

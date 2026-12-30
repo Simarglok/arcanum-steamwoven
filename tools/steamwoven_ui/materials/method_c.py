@@ -9,12 +9,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-try:
-    from . import pngio, tone_check
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import pngio  # type: ignore
-    import tone_check  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import pngio, tone_check
 
 SCREEN = "ctx-inventory"
 LAYOUT = (800, 600)

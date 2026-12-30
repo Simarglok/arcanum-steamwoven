@@ -13,6 +13,8 @@ import urllib.request
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
 K = 4                                   # master px a unit
 FINE = 3                                # the letters are drawn at this many times the master's pixels
 LOST = 0.1                              # a line that loses more of its ink than this past the label or the item is refused
@@ -286,7 +288,7 @@ def fetch(folder: Path, say=print) -> None:
 
 
 def default_folder() -> Path:
-    import prompt_library
+    from tools.steamwoven_ui.codex import prompt_library
     return prompt_library.default_local_root() / "item-fonts"
 
 

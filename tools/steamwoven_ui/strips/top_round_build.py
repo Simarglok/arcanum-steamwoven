@@ -1,6 +1,6 @@
 """ARC-UI-5869: the top strip's round button (art 137: Fate Points and Sleep) and its ring, made from the original's own picture.
 
-    PY -B tools/steamwoven_ui/top_round_build.py [--local-root DIR] --out DIR          # PY: the private venv of schematic.py (numpy, Pillow)
+    PY -B tools/steamwoven_ui/strips/top_round_build.py [--local-root DIR] --out DIR          # PY: the private venv of schematic.py (numpy, Pillow)
 
 Three masters: `hardware.hud_top_ring` (108 x 108, the ring alone), `plate.lilgrnbut` (84 x 84, the dome alone, no rim of its own) and `plate.lilgrnbut_pressed` (84 x 84, what a press changes: the dome darkens, the ring's inner edge lights up).
 
@@ -20,11 +20,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import prompt_library  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
 PER_UNIT = 3.6
 RING_SIDE, PLATE_SIDE = 108, 84

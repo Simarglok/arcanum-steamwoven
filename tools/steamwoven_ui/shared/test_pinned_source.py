@@ -10,7 +10,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tools.steamwoven_ui import disc_kit, pinned_source, pngio, popup_kit, ring_button_kit, small_kit, tab_kit
+from tools.steamwoven_ui.controls import disc_kit, popup_kit, ring_button_kit, small_kit
+from tools.steamwoven_ui.shared import pinned_source, pngio
+from tools.steamwoven_ui.schematics import tab_kit
 
 
 def plant(local: Path, pictures: dict[str, pngio.Image]) -> dict[str, pinned_source.Source]:

@@ -4,12 +4,12 @@ Prompts are text only (TRD SWI-GEN-3, docs/ui/steamwoven-interface-trd.md); imag
 `local/steamwoven-ui/` (SWI-PRV-1). Codex image generation runs through the owner's subscription Codex CLI (SWI-GEN-7): this tool prepares the batch inbox,
 `codex_batch.py` runs it and writes the outbox with its provenance records (SWI-GEN-6); `provenance` below records an outbox the owner filled by hand. Standard library only; the layout references use ImageMagick `magick`.
 
-    python3 -B tools/steamwoven_ui/prompt_library.py check
-    python3 -B tools/steamwoven_ui/prompt_library.py show ID [--part-id P --part-note N --width W --height H]
-    python3 -B tools/steamwoven_ui/prompt_library.py refs [--shots DIR] [--out DIR]
-    python3 -B tools/steamwoven_ui/prompt_library.py inbox BATCH [--local-root DIR]
-    python3 -B tools/steamwoven_ui/prompt_library.py provenance BATCH --generator NAME --generator-version V [--run-by owner] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/prompt_library.py self-test
+    python3 -B tools/steamwoven_ui/codex/prompt_library.py check
+    python3 -B tools/steamwoven_ui/codex/prompt_library.py show ID [--part-id P --part-note N --width W --height H]
+    python3 -B tools/steamwoven_ui/codex/prompt_library.py refs [--shots DIR] [--out DIR]
+    python3 -B tools/steamwoven_ui/codex/prompt_library.py inbox BATCH [--local-root DIR]
+    python3 -B tools/steamwoven_ui/codex/prompt_library.py provenance BATCH --generator NAME --generator-version V [--run-by owner] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/codex/prompt_library.py self-test
 """
 from __future__ import annotations
 
@@ -25,17 +25,15 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-PROMPTS = HERE / "prompts"
+UI_TOOLS = Path(__file__).resolve().parents[1]
+PROMPTS = UI_TOOLS / "prompts"
 
-try:
-    from . import kit_guard
-except ImportError:  # run as a script
-    import kit_guard  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import kit_guard
 
 kit_guard.install()
 
-ROOT = HERE.parents[1]
+ROOT = UI_TOOLS.parents[1]
 TRD = ROOT / "docs" / "ui" / "steamwoven-interface-trd.md"
 
 KINDS = ("material", "board", "backdrop", "cap", "hardware", "plate", "glyph", "state", "sheet", "grid", "fixture", "picture", "gauge", "decor", "cursor")
@@ -251,7 +249,7 @@ def reference_files(local_root: Path, prompt_id: str, slot: str, batches: dict) 
 def write_batch_files(inbox: Path, batch: str, after: str | None, items: list[dict], local_root: Path) -> None:
     """`batch.json` and `README.txt` of an inbox (shared by the library batches and the part batches of part_batch.py, ARC-DEV-3075)."""
     (inbox / "batch.json").write_text(json.dumps({"batch": batch, "after": after, "items": items}, indent=2) + "\n", encoding="utf-8")
-    lines = [f"Batch {batch}: {len(items)} image(s). Run it with: python3 -B tools/steamwoven_ui/codex_batch.py run {batch} (the owner's Codex subscription, SWI-GEN-7).", "",
+    lines = [f"Batch {batch}: {len(items)} image(s). Run it with: python3 -B tools/steamwoven_ui/codex/codex_batch.py run {batch} (the owner's Codex subscription, SWI-GEN-7).", "",
              "By hand instead: for each item give Codex the prompt text and the listed reference images, then save the result as the outbox file name.",
              f"The results go into {local_root / 'outbox' / batch}/.", ""]
     for item in items:

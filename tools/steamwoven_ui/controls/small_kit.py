@@ -15,10 +15,10 @@ ARC-UI-3272: the schematics skill button and arrows and the follower cycle arrow
 * `codex` (804, 805, 317, 318, 506 to 509, 257, 258): generated. One sheet of cells per family (the original frames enlarged and the neighbouring pack frames as the style sample are the input; the sheet is generated large), each cell cut by equal
   division and reduced to the master size; the olive plus and minus, the follow scrolls and the skill-point buttons are opaque, the scroll arrows (a triangle on a flat magenta ground) are cut from the ground.
 
-    python3 -B tools/steamwoven_ui/small_kit.py plan   [--pack DIR]
-    python3 -B tools/steamwoven_ui/small_kit.py build  [--only NAME,...] [--out DIR] [--dry-run] [--pack DIR] [--local-root DIR] [--sheets DIR] [--sp-variant sp-a|sp-b]
-    python3 -B tools/steamwoven_ui/small_kit.py sheet  --out FILE [--only NAME,...] [--zoom N] ...   (the composite original idle, pressed | new idle, hover, pressed, English labels, needs ImageMagick)
-    python3 -B tools/steamwoven_ui/small_kit.py self-test
+    python3 -B tools/steamwoven_ui/controls/small_kit.py plan   [--pack DIR]
+    python3 -B tools/steamwoven_ui/controls/small_kit.py build  [--only NAME,...] [--out DIR] [--dry-run] [--pack DIR] [--local-root DIR] [--sheets DIR] [--sp-variant sp-a|sp-b]
+    python3 -B tools/steamwoven_ui/controls/small_kit.py sheet  --out FILE [--only NAME,...] [--zoom N] ...   (the composite original idle, pressed | new idle, hover, pressed, English labels, needs ImageMagick)
+    python3 -B tools/steamwoven_ui/controls/small_kit.py self-test
 
 Per button (TRD SWI-KIT-5; the runtime's convention `SteamwovenKitComposer.ButtonLayers`: face, over it the glyph, over both the overlay `<face>_hover` or `<face>_pressed`):
 
@@ -43,20 +43,15 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import button_kit, fit, pinned_source, pngio, prompt_library
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import button_kit  # type: ignore
-    import fit  # type: ignore
-    import pinned_source  # type: ignore
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
+UI_TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.controls import button_kit
+from tools.steamwoven_ui.shared import fit, pinned_source, pngio
+from tools.steamwoven_ui.codex import prompt_library
 
 Image = pngio.Image
 TOOL_VERSION = 3
-MANIFEST = HERE / "kit.json"
+MANIFEST = UI_TOOLS / "kit.json"
 PACK_ROOT = Path.home() / "Library" / "Application Support" / "Arcanum Steamwoven Game" / "hd-packs" / "interface-redraw-4x"   # the installed pack (read, never written)
 PACK_SCALE = 4               # an HD pack frame is this many times the original
 LABEL_FONT = button_kit.LABEL_FONT

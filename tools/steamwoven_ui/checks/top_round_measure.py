@@ -1,6 +1,6 @@
 """ARC-UI-5869: where the top strip's two round buttons and their rings stand in rendered frames, each fitted by itself.
 
-    PY -B tools/steamwoven_ui/top_round_measure.py CAPTURES --kit BAKED [--limit 0.05]          # PY: the private venv of schematic.py (numpy, Pillow)
+    PY -B tools/steamwoven_ui/checks/top_round_measure.py CAPTURES --kit BAKED [--limit 0.05]          # PY: the private venv of schematic.py (numpy, Pillow)
 
 `CAPTURES` is the folder of the smoke's variant `toprounds` (`*-top-*.json` and its pictures), `BAKED` the kit of that run. In every kit picture (idle, hover, pressed; both buttons; every size) the baked ring and the baked dome, the textures the
 game draws, are laid at places of their own and moved until they match the pixels best (least squares, bilinear as the engine samples): the ring with a width and a height of its own, so an oval one shows (in the pressed picture it is held where the idle one shows it: the pressed part covers most of it). The two middles are compared in original
@@ -16,11 +16,11 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import top_round_build as build  # noqa: E402
+from tools.steamwoven_ui.strips import top_round_build as build  # noqa: E402
 
 STEPS = {2560: "x2-3", 1920: "x1-2", 1366: "x1-2", 1024: "x1-2"}   # the step the viewer picks: the smallest that is not enlarged
 RESIDUAL = 6.0           # levels (0 to 255): the root mean square of what the fitted parts leave

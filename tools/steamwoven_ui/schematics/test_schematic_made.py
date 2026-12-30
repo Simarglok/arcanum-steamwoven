@@ -1,4 +1,4 @@
-"""ARC-UI-6174: the requests and the layout of record pictures that show the made item, on synthetic pictures. No game byte. In the locked venv: `python3 -B tools/steamwoven_ui/schematic.py self-test`."""
+"""ARC-UI-6174: the requests and the layout of record pictures that show the made item, on synthetic pictures. No game byte. In the locked venv: `python3 -B tools/steamwoven_ui/schematics/schematic.py self-test`."""
 from __future__ import annotations
 
 import sys
@@ -9,11 +9,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-import schematic_core as core  # noqa: E402
-import schematic_made as made  # noqa: E402
-import schematic_run  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic_core as core, schematic_made as made, schematic_run  # noqa: E402
 
 
 class Requests(unittest.TestCase):

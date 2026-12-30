@@ -11,9 +11,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tools.steamwoven_ui import fit, hardware_build as hb, pngio
+from tools.steamwoven_ui.shared import fit, pngio
+from tools.steamwoven_ui.strips import hardware_build as hb
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+ROOT = Path(__file__).resolve().parents[3]
 COMPOSER = ROOT / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs"
 
 

@@ -12,7 +12,7 @@ import numpy as np
 from scipy import ndimage as ndi
 from scipy import optimize
 
-import item_core as core
+from tools.steamwoven_ui.items import item_core as core
 
 ANGLES = 24                             # directions tried, each plain and mirrored
 KEEP = 4                                # of them that go on to the fine fit

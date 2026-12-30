@@ -10,9 +10,9 @@ the hover frame's dome is lit by the glow, the kit's plate is not).
 The glyph's place on the original's 39 x 39 grid is its master alpha placed at the layout's centre (units) at the master scale (3.6 px per unit by default) and sampled 4 x 4 per unit pixel; a pixel
 counts as glyph when at least 0.9 of it is covered and as plate (dome) when none is and it lies within 13 units of the frame's centre (the plate's rim is left out).
 
-    python3 -B tools/steamwoven_ui/glyph_tone.py measure ORIGINAL_FRAME.png GLYPH_MASTER.png --centre X,Y [--stat bright|mean] [--dome-frame IDLE_FRAME.png] [--plate PLATE_MASTER.png] [--json]
-    python3 -B tools/steamwoven_ui/glyph_tone.py fit ORIGINAL_FRAME.png GLYPH_MASTER.png OUT.png --centre X,Y [--strength S] [--stat bright|mean] [--dome-frame IDLE_FRAME.png] [--plate PLATE_MASTER.png]
-    python3 -B tools/steamwoven_ui/glyph_tone.py report ORIGINAL_FRAME.png RESULT_FRAME.png GLYPH_MASTER.png --centre X,Y [--stat bright|mean] [--dome-frame IDLE_FRAME.png]
+    python3 -B tools/steamwoven_ui/controls/glyph_tone.py measure ORIGINAL_FRAME.png GLYPH_MASTER.png --centre X,Y [--stat bright|mean] [--dome-frame IDLE_FRAME.png] [--plate PLATE_MASTER.png] [--json]
+    python3 -B tools/steamwoven_ui/controls/glyph_tone.py fit ORIGINAL_FRAME.png GLYPH_MASTER.png OUT.png --centre X,Y [--strength S] [--stat bright|mean] [--dome-frame IDLE_FRAME.png] [--plate PLATE_MASTER.png]
+    python3 -B tools/steamwoven_ui/controls/glyph_tone.py report ORIGINAL_FRAME.png RESULT_FRAME.png GLYPH_MASTER.png --centre X,Y [--stat bright|mean] [--dome-frame IDLE_FRAME.png]
 
 `measure` prints the mean L*a*b* of the ORIGINAL's glyph and dome pixels and of the master. `fit` writes the master with the shift (`--strength` 0..1 scales it). With `--plate` (the kit's plate master the glyph will sit on) the target is the
 ORIGINAL's glyph brightness *relative to its plate*: the master's mean L* goes to the plate's dome L* plus the ORIGINAL's (glyph - dome) L*, a* and b* go to the ORIGINAL glyph's (the plate stays as it is, the owner's rule); without it the target is the ORIGINAL's absolute mean. `report` compares an assembled frame
@@ -26,12 +26,8 @@ import math
 import sys
 from pathlib import Path
 
-try:
-    from . import pngio, tone_check
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import pngio  # type: ignore
-    import tone_check  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import pngio, tone_check
 
 GRID = 39
 SUPER = 4

@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import icon_rim as ir  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.icons import icon_rim as ir  # noqa: E402
 
 BRASS, STONE = (110.0, 98.0, 70.0), (60.0, 60.0, 60.0)
 

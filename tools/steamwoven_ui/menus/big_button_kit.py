@@ -3,11 +3,11 @@
 parts, PACK FIRST (rule P, owner 2026-11-25; not NextBut and BackBut, below): the old HD pack has a 4x frame of every state of every one of these arts, so a part is that frame + an ANALYTIC alpha (the runtime's soft shadow is the round-part layer's, not baked); nothing is generated and the
 symbol of a frame is the pack's own (it is not recomputed, redrawn or recoloured).
 
-    python3 -B tools/steamwoven_ui/big_button_kit.py measure [--only NAME,...]                       (the circle of each art on the original and on the pack frames: the numbers the table below holds)
-    python3 -B tools/steamwoven_ui/big_button_kit.py check   [--only NAME,...]
-    python3 -B tools/steamwoven_ui/big_button_kit.py build   [--out DIR] [--only NAME,...] [--dry-run]    (the parts -> DIR (default masters/) and DIR/records or provenance/rule/)
-    python3 -B tools/steamwoven_ui/big_button_kit.py sheet --out FILE [--only NAME,...] [--zoom N] [--masters DIR]   (rows original | old pack frame | after, columns the states, English labels)
-    python3 -B tools/steamwoven_ui/big_button_kit.py self-test
+    python3 -B tools/steamwoven_ui/menus/big_button_kit.py measure [--only NAME,...]                       (the circle of each art on the original and on the pack frames: the numbers the table below holds)
+    python3 -B tools/steamwoven_ui/menus/big_button_kit.py check   [--only NAME,...]
+    python3 -B tools/steamwoven_ui/menus/big_button_kit.py build   [--out DIR] [--only NAME,...] [--dry-run]    (the parts -> DIR (default masters/) and DIR/records or provenance/rule/)
+    python3 -B tools/steamwoven_ui/menus/big_button_kit.py sheet --out FILE [--only NAME,...] [--zoom N] [--masters DIR]   (rows original | old pack frame | after, columns the states, English labels)
+    python3 -B tools/steamwoven_ui/menus/big_button_kit.py self-test
 
 Two cuts, by the art:
 
@@ -39,22 +39,19 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import bake, button_kit, menu_dome, pngio, prompt_library, school_kit
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import button_kit  # type: ignore
-    import bake  # type: ignore
-    import menu_dome  # type: ignore
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
-    import school_kit  # type: ignore
+UI_TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import bake
+from tools.steamwoven_ui.controls import button_kit
+from tools.steamwoven_ui.menus import menu_dome
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.codex import prompt_library
+from tools.steamwoven_ui.sheet import school_kit
 
 Image = pngio.Image
 Circle = school_kit.Circle
 TOOL_VERSION = 2
-MANIFEST = HERE / "kit.json"
+MANIFEST = UI_TOOLS / "kit.json"
 PACK_PX = 4                    # px per unit of the pack's frames
 SMOOTH_MEDIAN, SMOOTH_SIGMA = 0.75, 0.5      # units: the median window and the Gaussian of the grain smoothing (the wide button's dome, #3365, `ring_button_kit.py`)
 SMOOTH_FACE = (23.4, 24.4)                  # units: full smoothing inside the first radius, none from the second (the wide button's is (20.8, 22.0) on its 25.0 dome; here the thin ring and the rim dots lie just outside 24)
@@ -820,7 +817,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
 
 
 def self_test() -> int:
-    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.test_big_button_kit"], cwd=HERE.parents[1]).returncode
+    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.menus.test_big_button_kit"], cwd=UI_TOOLS.parents[1]).returncode
     print("BIG BUTTON KIT self-test " + ("PASS" if code == 0 else "FAIL"))
     return 0 if code == 0 else 1
 

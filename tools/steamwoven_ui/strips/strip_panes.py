@@ -1,6 +1,6 @@
 """ARC-UI-5803: five panes of the bottom strip's message window rebuilt from the original's own pictures, by rule, nothing generated.
 
-    PY -B tools/steamwoven_ui/strip_panes.py --out DIR [--local-root DIR]          # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/strips/strip_panes.py --out DIR [--local-root DIR]          # PY: the private venv of schematic.py (numpy, scipy, Pillow)
 
 Writes the round buttons' ring `hardware.pane_ring` (192 x 192 px) and `hardware.mpwt_rot` (art 200, the map note), `hardware.skill_rot` (274, the skills), `plate.spell_ro` (art 8, the spells, ARC-UI-6386), `hardware.broadcast_rot` (291, the order line) and `hardware.magickweapon_rot` (564, the magick weapon), 1476 x 384 px each. The measure is
 the original:
@@ -29,11 +29,9 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import brass  # noqa: E402
-import iron_panes as ip  # noqa: E402
-import message_frame_build as mf  # noqa: E402
-import top_strip_build as ts  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.materials import brass  # noqa: E402
+from tools.steamwoven_ui.strips import iron_panes as ip, message_frame_build as mf, top_strip_build as ts  # noqa: E402
 
 UNITS, SIZE = (410, 107), (1476, 384)
 K = SIZE[0] / UNITS[0]
@@ -310,7 +308,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--local-root", type=Path, default=None)
     args = parser.parse_args(argv)
     if args.local_root is None:
-        import fit
+        from tools.steamwoven_ui.shared import fit
         args.local_root = fit.default_local_root()
     record = build(args.local_root, args.out)
     (args.out / "strip_panes.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

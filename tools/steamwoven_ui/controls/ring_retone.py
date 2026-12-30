@@ -1,8 +1,8 @@
 """ARC-UI-4226: re-tones a round button's brass ring to the original's radial profile (band width, dark gap, one contour).
 
-    python3 -B tools/steamwoven_ui/ring_retone.py target STRIP.png OUT.json [--centres X,Y;X,Y;...]
-    python3 -B tools/steamwoven_ui/ring_retone.py rim PLATE.png OUT.png
-    python3 -B tools/steamwoven_ui/ring_retone.py make RING.png TARGET.json OUT.png [--factor F] [--gap-darken D]
+    python3 -B tools/steamwoven_ui/controls/ring_retone.py target STRIP.png OUT.json [--centres X,Y;X,Y;...]
+    python3 -B tools/steamwoven_ui/controls/ring_retone.py rim PLATE.png OUT.png
+    python3 -B tools/steamwoven_ui/controls/ring_retone.py make RING.png TARGET.json OUT.png [--factor F] [--gap-darken D]
 
 `target` reads a picture of the original's bottom strip at 3.6 px per original unit with the four round buttons drawn in, fits each ring's centre by its dark gap (the circle of the darkest mean luma at 18.6 to 19.8 units) and
 writes the mean luma by radius (0.1-unit bins, 18.6 to 27 units) of the four, as JSON. The file is a local measurement and stays out of git with the picture it came from.
@@ -21,11 +21,11 @@ import math
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import pngio  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
 
 PER_UNIT = 3.6
 OPENING = (98.70822951519898, 95.93617854346124)   # px in hardware.hud_ring (measured on its master: the enclosed transparent pocket)

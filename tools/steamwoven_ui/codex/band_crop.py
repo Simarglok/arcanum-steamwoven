@@ -11,7 +11,7 @@ module turns such a canvas into the band and resizes it to the zone:
 3. the band's aspect must be within 1 % of the asked one (SWI-GEN-8), else the crop is refused (`CropError`) and the item stays `wrong-aspect`;
 4. the band is resized to the zone size with a Lanczos filter (when a zone size is given).
 
-The geometry (`plan`) is pure Python; the pixels go through ImageMagick (`magick`), as in the sibling tools of this folder (`surface_compose.py`, `method_c.py`).
+The geometry (`plan`) is pure Python; the pixels go through ImageMagick (`magick`), as in the other interface tools (`surface_compose.py`, `method_c.py`).
 Reads and writes local files only; no art in git.
 """
 from __future__ import annotations

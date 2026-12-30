@@ -9,8 +9,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tools.steamwoven_ui import build_kit, kit_check
-from tools.steamwoven_ui import census as cn
+from tools.steamwoven_ui.kit import build_kit, kit_check, census as cn
 
 
 def window(anchor: str = "zone") -> dict:
@@ -367,7 +366,7 @@ class MasterGroundTests(unittest.TestCase):
 
     @staticmethod
     def _write(folder: Path, part: str, pixels: list[tuple[int, int, int, int]], width: int) -> None:
-        from tools.steamwoven_ui import pngio
+        from tools.steamwoven_ui.shared import pngio
         folder.mkdir(parents=True, exist_ok=True)
         data = bytearray(b"".join(bytes(p) for p in pixels))
         pngio.write(folder / f"{part}.png", pngio.Image(width, len(pixels) // width, data))

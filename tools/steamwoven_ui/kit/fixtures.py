@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """ARC-UI-3098: the kit's fixtures, the required parts that the old window arts painted into themselves (pits, fields, dials, discs, ruler, gears, signs, cell wells).
 
-    python3 -B tools/steamwoven_ui/fixtures.py list
-    python3 -B tools/steamwoven_ui/fixtures.py build [--out DIR] [--only ID,...]
-    python3 -B tools/steamwoven_ui/fixtures.py self-test
+    python3 -B tools/steamwoven_ui/kit/fixtures.py list
+    python3 -B tools/steamwoven_ui/kit/fixtures.py build [--out DIR] [--only ID,...]
+    python3 -B tools/steamwoven_ui/kit/fixtures.py self-test
 
 Owner decision 2026-11-24 (#3098, option A): these parts are kit parts, not a layer of the window's old art. All but seven (the item cell, drawn here; the count signs, `count_icons.py`; made from the original's own pictures the sheet's stat oval and two discs, `sheet_sockets.py`, ARC-UI-5989, the assemble channel, `schem_rounds.py`, ARC-UI-5742, and the follower barter's plate, `follower_plate_build.py`, ARC-UI-5995) are cut from the player's own HD pack (rule P, pack first): the character sheet's by `label_parts.py`
 (ARC-UI-3299) and `sheet_parts.py` (ARC-UI-3321), the inventory family's and the schematic window's by `window_parts.py` (ARC-UI-3474). One is drawn here by rule, deterministically, with no pixel of the original: the item grids'
@@ -18,13 +18,10 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-try:
-    from . import image_archive, pngio, prompt_library
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import image_archive  # type: ignore
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui import image_archive
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.codex import prompt_library
 
 
 def default_out() -> Path:
@@ -33,7 +30,7 @@ def default_out() -> Path:
     try:
         return prompt_library.default_local_root() / "masters"
     except Exception:  # not inside a git checkout: the old default next to the tools
-        return Path(__file__).resolve().parents[2] / "local" / "steamwoven-ui" / "masters"
+        return Path(__file__).resolve().parents[3] / "local" / "steamwoven-ui" / "masters"
 
 
 GRID = 6

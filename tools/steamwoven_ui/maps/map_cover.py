@@ -1,7 +1,7 @@
 """ARC-UI-5674: the world map's lower brass cover `hardware.nav_cvr` (art 217), the upper half of the bracket whose lower half is in `backdrop.mapmain`.
 
-    python3 -B tools/steamwoven_ui/map_cover.py build [--out DIR] [--local-root DIR] [--pack DIR]
-    python3 -B tools/steamwoven_ui/map_cover.py self-test
+    python3 -B tools/steamwoven_ui/maps/map_cover.py build [--out DIR] [--local-root DIR] [--pack DIR]
+    python3 -B tools/steamwoven_ui/maps/map_cover.py self-test
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only into an ignored `local/` folder, `hardware.nav_cvr.png` (744 x 126 px, 3.6 px a unit, its corner at the art's place (294, 341) of the window) and `cover.json`.
 
@@ -21,10 +21,10 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import family_backdrop as fb  # noqa: E402
-import map_backdrop as mb  # noqa: E402
-import reading_backdrop as rb  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.inventory import family_backdrop as fb  # noqa: E402
+from tools.steamwoven_ui.maps import map_backdrop as mb  # noqa: E402
+from tools.steamwoven_ui.books import reading_backdrop as rb  # noqa: E402
 
 IDENT = "hardware.nav_cvr"
 ART = "217-Nav_Cvr"
@@ -207,7 +207,7 @@ def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
 
 def self_test() -> int:
     import unittest
-    import test_map_cover
+    from tools.steamwoven_ui.maps import test_map_cover
     result = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromModule(test_map_cover))
     return 0 if result.wasSuccessful() else 1
 

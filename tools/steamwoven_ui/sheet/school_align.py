@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ARC-UI-4224: the brass ring and the dome painted into the round school buttons (`school_kit`'s 28 arts), measured against the button's circle.
 
-    python3 -B tools/steamwoven_ui/school_align.py measure [--masters DIR] [--only NAME,...] [--limit UNITS] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/sheet/school_align.py measure [--masters DIR] [--only NAME,...] [--limit UNITS] [--local-root DIR]
 
 Finds the ring's inner edge (gold against the dark groove round the dome) and the dome's own edge in every direction and prints their centres against the circle, their radii and how far they leave a true circle, in original units:
 of finished masters (`--masters`; with `--limit` a ring further off fails), or of the old HD pack's frames. The three states count one by one for the ring, together for the dome (one state alone shows its edge too weakly).
@@ -18,14 +18,10 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import pngio, prompt_library, school_kit
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
-    import school_kit  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.codex import prompt_library
+from tools.steamwoven_ui.sheet import school_kit
 
 Image = pngio.Image
 ANGLES = 360

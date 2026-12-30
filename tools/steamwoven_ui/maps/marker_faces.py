@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The faces of the map note's marker buttons (arts 145, 146, 148, `plate.mmb_chest`, `_note`, `_skull`) at the original's places. (ARC-UI-6170)
 
-    PY -B tools/steamwoven_ui/marker_faces.py --out DIR [--local-root DIR]          # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/maps/marker_faces.py --out DIR [--local-root DIR]          # PY: the private venv of schematic.py (numpy, scipy, Pillow)
 
 A face fills the pane's small ring (`StripPaneParts.SmallRing`), but the original's dome does not stand in the ring's middle: it lies about a unit up and left of it, and the space it leaves at the lower right is a
 crescent of brass, dim at rest and lit when pressed. So a face is one circle about the ring's middle with, inside it:
@@ -25,12 +25,12 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(1, str(Path(__file__).resolve().parents[2]))
-import brass  # noqa: E402
-import fit  # noqa: E402
-import menu_backdrop as mb  # noqa: E402
-from tools.steamwoven_ui import ring_kit, school_kit  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.materials import brass  # noqa: E402
+from tools.steamwoven_ui.shared import fit  # noqa: E402
+from tools.steamwoven_ui.menus import menu_backdrop as mb  # noqa: E402
+from tools.steamwoven_ui.controls import ring_kit  # noqa: E402
+from tools.steamwoven_ui.sheet import school_kit  # noqa: E402
 
 UNITS, MASTER = 23, 84                             # the art's side and the master's
 K = MASTER / UNITS                                 # master px a unit

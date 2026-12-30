@@ -1,11 +1,11 @@
 """ARC-UI-2481: the hardware of the kit strips (batch B-HARDWARE, slice 1: the two HUD strips, arts 185 and 184).
 
-    python3 -B tools/steamwoven_ui/hardware_build.py refs  [--sheet hud-bottom|hud-top|hud-top-parts] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/hardware_build.py cut [--sheet NAME]   # the details out of the generated sheets, placements.json
-    python3 -B tools/steamwoven_ui/hardware_build.py strips            # the strip arts without the original's metal, the preview with the parts laid
-    python3 -B tools/steamwoven_ui/hardware_build.py fit [--only ID]   # fit gates of the parts
-    python3 -B tools/steamwoven_ui/hardware_build.py art               # fit gates of the two strip arts
-    python3 -B tools/steamwoven_ui/hardware_build.py self-test
+    python3 -B tools/steamwoven_ui/strips/hardware_build.py refs  [--sheet hud-bottom|hud-top|hud-top-parts] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/strips/hardware_build.py cut [--sheet NAME]   # the details out of the generated sheets, placements.json
+    python3 -B tools/steamwoven_ui/strips/hardware_build.py strips            # the strip arts without the original's metal, the preview with the parts laid
+    python3 -B tools/steamwoven_ui/strips/hardware_build.py fit [--only ID]   # fit gates of the parts
+    python3 -B tools/steamwoven_ui/strips/hardware_build.py art               # fit gates of the two strip arts
+    python3 -B tools/steamwoven_ui/strips/hardware_build.py self-test
 
 The strip art of the kit (`board.*`, ARC-UI-2927) is wood and the original's openings; its metal, rings, sockets and housings were the original's own pixels as stand-ins. This
 batch makes them kit parts (TRD SWI-LAY-12: hardware is a separate layer over the strip). Each detail is drawn ONCE (a repeated one, such as the ten hotkey slot frames, the four
@@ -23,16 +23,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent.parent
-try:
-    from . import fit as kit_fit, pngio, prompt_library, tone_check
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import fit as kit_fit  # type: ignore
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
-    import tone_check  # type: ignore
+UI_TOOLS = Path(__file__).resolve().parents[1]
+ROOT = UI_TOOLS.parent.parent
+sys.path.insert(0, str(ROOT))
+from tools.steamwoven_ui.shared import fit as kit_fit, pngio, tone_check
+from tools.steamwoven_ui.codex import prompt_library
 
 MASTER_W = 2880
 GRID = 6
@@ -813,7 +808,7 @@ def cmd_fit(args) -> int:
         sheet = SHEETS[PARTS[PARTS[part_id].get("mirror_of", part_id)]["sheet"]]
         canvas = work / "parts" / f"{part_id}.png"
         record = derived_record(root, part_id, sheet, canvas)
-        command = [sys.executable, "-B", str(HERE / "fit.py"), "fit", part_id, "--source", str(canvas), "--size", f"{info['size'][0]}x{info['size'][1]}", "--key", "none", "--replace",
+        command = [sys.executable, "-B", str(UI_TOOLS / "shared" / "fit.py"), "fit", part_id, "--source", str(canvas), "--size", f"{info['size'][0]}x{info['size'][1]}", "--key", "none", "--replace",
                    "--provenance", str(record)]
         if args.material:   # the colour lock to the approved sheet is off by default: the tone is fitted to the ORIGINAL detail by `cut` (tone_fit)
             command += ["--material", args.material, "--lock-strength", str(args.lock_strength)]
@@ -851,7 +846,7 @@ def cmd_art(args) -> int:
                                    "strip_art_sha256": gen["board_image_sha256"], "hardware_parts": sorted(layers_of(strip))}
         record = art.with_suffix(".provenance.json")
         record.write_text(json.dumps(gen, indent=2) + "\n", encoding="utf-8")
-        command = [sys.executable, "-B", str(HERE / "fit.py"), "fit", strip, "--source", str(art), "--size", f"{MASTER_W}x{height}", "--key", "none", "--replace", "--provenance", str(record)]
+        command = [sys.executable, "-B", str(UI_TOOLS / "shared" / "fit.py"), "fit", strip, "--source", str(art), "--size", f"{MASTER_W}x{height}", "--key", "none", "--replace", "--provenance", str(record)]
         if args.dry_run:
             command.append("--dry-run")
         proc = subprocess.run(command, capture_output=True, text=True)

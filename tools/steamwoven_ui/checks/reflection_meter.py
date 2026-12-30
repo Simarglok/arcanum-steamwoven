@@ -20,11 +20,12 @@ import math
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import pngio, ring_kit  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
+from tools.steamwoven_ui.controls import ring_kit  # noqa: E402
 
 LIMIT = 8.0                                   # luma: |kit - original| of the brightest spot
 SIZES = ("2560x1440", "1920x1080", "1024x768")

@@ -1,6 +1,6 @@
 """ARC-UI-5834: the frame of the bottom strip's message window (art 354 `DialogueWindow`) rebuilt from the original's own picture, by rule, nothing generated.
 
-    python3 -B tools/steamwoven_ui/message_frame_build.py --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/strips/message_frame_build.py --out DIR [--local-root DIR]
 
 (with the private venv of `schematic.py`: numpy, scipy, Pillow). Writes `hardware.dialoguewindow` (1476 x 384 px, the kit's master) and `dialoguewindow-f000` (1640 x 428 px, the same frame for the HD pack,
 whose own frame holds two frames, one inside a blurred copy of the other), and `hardware.menu_window` (ARC-UI-6003): the menu screens' strip (art 335) has the same frame painted in, 196 units right and 51 down,
@@ -27,9 +27,9 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import brass  # noqa: E402
-import top_strip_build as ts  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.materials import brass  # noqa: E402
+from tools.steamwoven_ui.strips import top_strip_build as ts  # noqa: E402
 
 ART, UNITS = "354-*/f0.png", (410, 107)
 SIZES = {"hardware.dialoguewindow": (1476, 384), "dialoguewindow-f000": (1640, 428)}
@@ -171,7 +171,7 @@ def frame(art: np.ndarray, iron_fine: np.ndarray, size: tuple[int, int], forge: 
     if forge is None:
         iron = ts.sharp_iron(art[..., :3], known, grain, size)
     else:
-        import iron_panes  # noqa: PLC0415  (it imports this module)
+        from tools.steamwoven_ui.strips import iron_panes  # noqa: PLC0415  (it imports this module)
         iron = iron_panes.forged(iron_panes.calm(art, known)[..., :3], known, forge, size, iron_panes.FORGE_AT)
     x, y = np.broadcast_arrays((np.arange(size[0]) + 0.5) / kx, ((np.arange(size[1]) + 0.5) / ky)[:, None])
     grain = np.clip(grain / grain.std(), -2.5, 2.5)
@@ -216,7 +216,7 @@ def with_originals_alpha(picture: np.ndarray, art: np.ndarray) -> np.ndarray:
 
 
 def build(local_root: Path, out: Path) -> dict:
-    import iron_panes  # noqa: PLC0415  (it imports this module)
+    from tools.steamwoven_ui.strips import iron_panes  # noqa: PLC0415  (it imports this module)
     source = local_root / ts.IRON
     if not source.is_file() or ts.sha256(source) != ts.IRON_SHA:
         raise FrameError(f"{source} is not the iron this rule was measured on")
@@ -248,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--local-root", type=Path, default=None)
     args = parser.parse_args(argv)
     if args.local_root is None:
-        import fit
+        from tools.steamwoven_ui.shared import fit
         args.local_root = fit.default_local_root()
     record = build(args.local_root, args.out)
     (args.out / "message_frame.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

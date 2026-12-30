@@ -1,6 +1,6 @@
 """ARC-UI-6148, ARC-UI-6255: the rims of the message window's icons for the HD pack's frames: the hint (arts 438 and 444, one picture in the original), the exclamation mark (442) and the question mark (443).
 
-    python3 -B tools/steamwoven_ui/icon_rim.py --out FILE.png [--art 444|442|443] [--local-root DIR] [--pack DIR]
+    python3 -B tools/steamwoven_ui/icons/icon_rim.py --out FILE.png [--art 444|442|443] [--local-root DIR] [--pack DIR]
 
 (with the private venv of `schematic.py`: numpy, scipy, Pillow). The pack's frame `character-sheet/icons/levelupicon-f000.png` (256 x 256, 4 px a unit) lost the rim: a thin line at the left, the top and the right, none at the bottom, cut lower corners. The
 original's rim is two units wide on all four sides, its corners are round (the steps of the original's px are no shape), and the stone lies in the rim's shadow under its top and its left. The rim is drawn by rule: form and broad tone from the original, the metal's fine
@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 K, SIDE = 4, 256                       # px a unit, px of the frame
 RIM = 2.0                              # units: the rim's width
@@ -141,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pack", type=Path, default=PACK)
     args = parser.parse_args(argv)
     if args.local_root is None:
-        import fit
+        from tools.steamwoven_ui.shared import fit
         args.local_root = fit.default_local_root()
     if args.out.resolve().is_relative_to(args.pack.resolve()):
         print("icon_rim: the installed pack is only read; its frames change through tools/hd_pack/hd_pack.py", file=sys.stderr)

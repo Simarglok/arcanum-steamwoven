@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-import iron_fill
+from tools.steamwoven_ui.materials import iron_fill
 
 K = 3.6
 SIZE = (235, 325)

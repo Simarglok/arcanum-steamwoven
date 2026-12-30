@@ -7,9 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import item_census as census  # noqa: E402
-import item_sources as sources  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.items import item_census as census, item_sources as sources  # noqa: E402
 
 word = lambda value: struct.pack("<I", value)
 IDENTITY = lambda number: struct.pack("<h6xi12x", 1, number)

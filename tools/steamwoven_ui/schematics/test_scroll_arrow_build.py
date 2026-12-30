@@ -12,7 +12,8 @@ from unittest import mock
 import numpy as np
 from PIL import Image
 
-from tools.steamwoven_ui import fit, scroll_arrow_build as b
+from tools.steamwoven_ui.shared import fit
+from tools.steamwoven_ui.schematics import scroll_arrow_build as b
 
 GOLD, BROWN, DARK, GREEN = (150, 105, 50), (75, 50, 25), (35, 24, 14), (60, 95, 5)
 PANES = {"idle": (25, 40, 3), "pressed": GREEN, "hover": (90, 150, 10)}

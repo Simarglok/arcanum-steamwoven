@@ -17,9 +17,11 @@ try:
 except ImportError:  # the system python has none
     np = None
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from tools.steamwoven_ui import kit_check, painted_controls as pc, schematic  # noqa: E402
+from tools.steamwoven_ui.kit import kit_check  # noqa: E402
+from tools.steamwoven_ui.checks import painted_controls as pc  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic  # noqa: E402
 
 BOOK = "backdrop.book_main"
 COMPOSER = "src/Arcanum.Presentation/SteamwovenKitComposer.cs"

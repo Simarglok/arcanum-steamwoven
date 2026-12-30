@@ -8,10 +8,10 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bar_icons as bi  # noqa: E402
-import count_icons as ci  # noqa: E402
-import fit  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.strips import bar_icons as bi  # noqa: E402
+from tools.steamwoven_ui.inventory import count_icons as ci  # noqa: E402
+from tools.steamwoven_ui.shared import fit  # noqa: E402
 
 
 class BarIconTests(unittest.TestCase):

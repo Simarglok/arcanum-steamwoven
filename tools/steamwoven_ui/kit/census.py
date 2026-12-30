@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import re
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 CENSUS_TSV = ROOT / "docs" / "ui" / "steamwoven-interface-census-arts.tsv"
 CENSUS_MD = ROOT / "docs" / "ui" / "steamwoven-interface-census.md"
 

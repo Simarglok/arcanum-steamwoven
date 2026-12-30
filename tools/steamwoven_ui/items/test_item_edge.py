@@ -9,14 +9,11 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import numpy as np  # noqa: E402
 
-import item_batch  # noqa: E402
-import item_core as core  # noqa: E402
-import item_edge as edge  # noqa: E402
-from item_source import Row  # noqa: E402
+from tools.steamwoven_ui.items import item_batch, item_core as core, item_edge as edge  # noqa: E402
+from tools.steamwoven_ui.items.item_source import Row  # noqa: E402
 
 K = core.K
 

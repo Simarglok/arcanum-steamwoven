@@ -12,8 +12,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.steamwoven_ui import band_crop, pngio
-from tools.steamwoven_ui import codex_batch as cb
+from tools.steamwoven_ui.codex import band_crop, codex_batch as cb
+from tools.steamwoven_ui.shared import pngio
 
 FAKE = r'''#!{python}
 import json, os, re, struct, sys, time, zlib

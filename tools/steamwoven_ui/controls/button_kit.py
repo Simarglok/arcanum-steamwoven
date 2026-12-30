@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """ARC-UI-2482 (batch B-BUTTONS, slice 1): the square HUD buttons of the top strip as kit parts: a generated plate, and the glyph, the state overlays and the lit faces BY RULE from the original's own frames.
 
-    python3 -B tools/steamwoven_ui/button_kit.py refs   [--frames DIR] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/button_kit.py flatten [--source PNG] [--out PNG] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/button_kit.py build  [--look crisp|sharp|cells|smooth] [--out DIR] [--only NAME,...] [--dry-run] [--frames DIR] [--local-root DIR] [--plate-dir DIR]
-    python3 -B tools/steamwoven_ui/button_kit.py sheet  --out FILE [--look crisp|sharp|cells|smooth] ...        (before / after composite with English labels, needs ImageMagick)
-    python3 -B tools/steamwoven_ui/button_kit.py self-test
+    python3 -B tools/steamwoven_ui/controls/button_kit.py refs   [--frames DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/controls/button_kit.py flatten [--source PNG] [--out PNG] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/controls/button_kit.py build  [--look crisp|sharp|cells|smooth] [--out DIR] [--only NAME,...] [--dry-run] [--frames DIR] [--local-root DIR] [--plate-dir DIR]
+    python3 -B tools/steamwoven_ui/controls/button_kit.py sheet  --out FILE [--look crisp|sharp|cells|smooth] ...        (before / after composite with English labels, needs ImageMagick)
+    python3 -B tools/steamwoven_ui/controls/button_kit.py self-test
 
 The five buttons (Character 169, Inventory 186, Logbook 187, Map of the town 193, World map 194) are 34 x 34 unit squares: the same frame (brass lines, a dark step, a flat olive inset) with a
 painted symbol in it, three frames each (idle 0, pressed 1, hover 2) and a lit art each (561, 559, 560, 558, 195: frame 0 idle and hover, frame 1 pressed; Character has one). Their kit parts
@@ -43,14 +43,10 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import pngio, prompt_library, tone_check
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
-    import tone_check  # type: ignore
+UI_TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import pngio, tone_check
+from tools.steamwoven_ui.codex import prompt_library
 
 TOOL_VERSION = 1
 UNITS = 34                    # the frame of the square HUD buttons, in original units
@@ -622,7 +618,7 @@ def sheet_into(args: argparse.Namespace, frames: Path, plate_dir: Path, parts: d
 
 def self_test() -> int:
     """The unit tests, run as the package module (they import this tool relatively, so not in this process when it runs as a script)."""
-    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.test_button_kit"], cwd=HERE.parents[1]).returncode
+    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.controls.test_button_kit"], cwd=UI_TOOLS.parents[1]).returncode
     print("BUTTON KIT self-test " + ("PASS" if code == 0 else "FAIL"))
     return 0 if code == 0 else 1
 

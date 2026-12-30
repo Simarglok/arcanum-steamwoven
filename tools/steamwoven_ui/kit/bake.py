@@ -1,8 +1,8 @@
 """ARC-DEV-2460: the bake of the Steamwoven kit (TRD SWI-RUN-1, SWI-VER-4): masters -> the four step sets x1, x2/3, x1/2, x1/3.
 
-    python3 -B tools/steamwoven_ui/bake.py bake   [--masters DIR] [--out DIR] [--steps x1,x2-3,x1-2,x1-3] [--only ID,...] [--prune] [--dry-run] [--no-kit]
-    python3 -B tools/steamwoven_ui/bake.py verify [--masters DIR] [--out DIR] [--steps ...]
-    python3 -B tools/steamwoven_ui/bake.py self-test
+    python3 -B tools/steamwoven_ui/kit/bake.py bake   [--masters DIR] [--out DIR] [--steps x1,x2-3,x1-2,x1-3] [--only ID,...] [--prune] [--dry-run] [--no-kit]
+    python3 -B tools/steamwoven_ui/kit/bake.py verify [--masters DIR] [--out DIR] [--steps ...]
+    python3 -B tools/steamwoven_ui/kit/bake.py self-test
 
 A master is a PNG (RGBA, 8 bit, sRGB, straight alpha, sides multiples of 6 px; `pngio.py`) at `<masters>/<part id>.png`; the baked set of a
 step is `<out>/<step>/<part id>.png` plus `<out>/<step>/manifest.json`. Defaults: `local/steamwoven-ui/masters` and `local/steamwoven-ui/baked` of the
@@ -31,14 +31,14 @@ import sys
 import tempfile
 from dataclasses import dataclass, field
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import pngio  # noqa: E402
-from tools.steamwoven_ui import prompt_library  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
-KIT = Path(__file__).resolve().parent / "kit.json"
+KIT = Path(__file__).resolve().parents[1] / "kit.json"
 BAKE_VERSION = 1  # bump with any change of the resample or the PNG writer: reused files of an older version are rebaked
 MANIFEST_SCHEMA = 1
 STEPS = {"x1": (1, 1), "x2-3": (2, 3), "x1-2": (1, 2), "x1-3": (1, 3)}  # name -> (a, b): the step is a / b
@@ -540,7 +540,7 @@ def main(argv: list[str] | None = None) -> int:
         report = verify(masters, out, args.steps)
     else:
         if not args.dry_run and out.resolve() == (local / "baked").resolve() and out.is_dir():  # ARC-DEV-6405: the shared kit is written with its copies made first
-            print(f"BAKE bake FAIL: {out} is the shared kit; it is written only by tools/steamwoven_ui/kit_install.py, which copies what it replaces")
+            print(f"BAKE bake FAIL: {out} is the shared kit; it is written only by tools/steamwoven_ui/kit/kit_install.py, which copies what it replaces")
             return 1
         only = {t.strip() for t in args.only.split(",") if t.strip()} if args.only else None
         report = bake(masters, out, args.steps, only, args.prune, args.dry_run, not args.no_kit)

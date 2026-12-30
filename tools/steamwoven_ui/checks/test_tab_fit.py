@@ -11,7 +11,7 @@ try:
 except ImportError:  # the system python has none
     np = None
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 
 @unittest.skipIf(np is None, "numpy, scipy and Pillow are needed (private venv)")
@@ -28,7 +28,7 @@ class TabFitTests(unittest.TestCase):
         return np.stack([luma] * 3, axis=2)
 
     def test_the_circle_fit_finds_a_centre_and_radius(self) -> None:
-        from tools.steamwoven_ui import tab_fit as t
+        from tools.steamwoven_ui.checks import tab_fit as t
         angles = np.linspace(0, 2 * math.pi, 100, endpoint=False)
         points = np.c_[30.25 + 20 * np.cos(angles), 41.5 + 20 * np.sin(angles)]
         x, y, r = t.circle(points)
@@ -37,7 +37,7 @@ class TabFitTests(unittest.TestCase):
         self.assertAlmostEqual(r, 20.0, places=6)
 
     def test_the_brass_edge_fit_follows_the_ring_when_it_moves(self) -> None:
-        from tools.steamwoven_ui import tab_fit as t
+        from tools.steamwoven_ui.checks import tab_fit as t
         a = t.edge_fit(self.render(70.0, 70.0, 2.56), (70.5, 69.5), 2.56)
         b = t.edge_fit(self.render(70.5, 70.25, 2.56), (70.0, 70.0), 2.56)
         self.assertAlmostEqual((b[0] - a[0]) / 2.56, 0.5 / 2.56, delta=0.03)
@@ -45,7 +45,7 @@ class TabFitTests(unittest.TestCase):
         self.assertAlmostEqual(a[2], b[2], delta=0.03)
 
     def test_the_shift_between_two_pictures_is_found(self) -> None:
-        from tools.steamwoven_ui import tab_fit as t
+        from tools.steamwoven_ui.checks import tab_fit as t
         base = self.render(70.0, 70.0, 2.56)
         moved = self.render(70.75, 69.5, 2.56)
         dx, dy = t.shift(base, moved, (70.0, 70.0), 2.56, units=22.0)

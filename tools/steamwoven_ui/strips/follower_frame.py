@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ARC-UI-5677: the iron frame of a follower's portrait (art 503, 40 x 49) rebuilt from the original's own picture, by rule, nothing generated.
 
-    python3 -B tools/steamwoven_ui/follower_frame.py --out DIR [--local-root DIR] [--size W H]
+    python3 -B tools/steamwoven_ui/strips/follower_frame.py --out DIR [--local-root DIR] [--size W H]
 
 (with the private venv of `schematic.py`: numpy, scipy, Pillow). Writes `hardware.followerframe`. The original is the measure of form, place, light and
 colour (TRD SWI-KIT-8, look rules L1 to L6): a flat iron plate with a light bevel on its left and top edge and a dark one on the right and bottom edge,
@@ -28,8 +28,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import top_strip_build as strip  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.strips import top_strip_build as strip  # noqa: E402
 
 PART = "hardware.followerframe"
 UNITS = (40, 49)
@@ -332,7 +332,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--size", type=int, nargs=2, default=SIZE, metavar=("W", "H"))
     args = parser.parse_args(argv)
     if args.local_root is None:
-        import fit
+        from tools.steamwoven_ui.shared import fit
         args.local_root = fit.default_local_root()
     for key, value in build(args.local_root, args.out, tuple(args.size)).items():
         print(f"{key}: {value}")

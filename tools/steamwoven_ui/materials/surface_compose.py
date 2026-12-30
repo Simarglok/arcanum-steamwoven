@@ -4,7 +4,7 @@ ORIGINAL's mask, as a stand-in for the kit parts; the wood of the Codex result i
 bevel lines are put back, notches of the wood mask are filled, the white chip at the right plate's tip is removed (ARC-UI-3104), and its tone is fitted to the
 ORIGINAL's wood (mean L*, contrast, chroma). Needs ImageMagick (`magick`). Local files only, no art in git.
 
-    python3 -B tools/steamwoven_ui/surface_compose.py compose --original O.png --a A.png --out OUT.png --work DIR [--bevel lighten|original] [--donor WOOD.png]
+    python3 -B tools/steamwoven_ui/materials/surface_compose.py compose --original O.png --a A.png --out OUT.png --work DIR [--bevel lighten|original] [--donor WOOD.png]
 """
 from __future__ import annotations
 
@@ -21,14 +21,9 @@ from bisect import bisect_left, bisect_right
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-try:
-    from . import method_c, pngio, surface_metrics, tone_check
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import method_c  # type: ignore
-    import pngio  # type: ignore
-    import surface_metrics  # type: ignore
-    import tone_check  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.materials import method_c, surface_metrics
+from tools.steamwoven_ui.shared import pngio, tone_check
 
 SPECK_THRESHOLD = 12      # 0..255: a pixel this much darker than the median of its 9 px horizontal neighbours is a speck candidate
 SPECK_MAX_PIXELS = 8      # ARC-UI-3104: only a COMPACT candidate (at most this many pixels, in a box of at most SPECK_MAX_SIDE) is a speck; grain strokes are kept
@@ -1074,10 +1069,7 @@ def describe(info: dict) -> str:
 
 def _warn_out(tool: str, *paths) -> None:
     """ARC-DEV-3277: warn when an output folder is inside a worktree or a temp folder (the images are lost there)."""
-    try:
-        from tools.steamwoven_ui import image_archive
-    except ImportError:
-        import image_archive  # type: ignore
+    from tools.steamwoven_ui import image_archive
     for path in paths:
         image_archive.warn_if_ephemeral(path, tool)
 
@@ -1114,8 +1106,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def default_provenance_path(spec: ZoneSpec) -> Path:
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from prompt_library import default_local_root  # noqa: PLC0415
+    from tools.steamwoven_ui.codex.prompt_library import default_local_root  # noqa: PLC0415
     return default_local_root() / "provenance" / "surface" / f"{spec.id}.json"
 
 

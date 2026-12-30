@@ -5,7 +5,7 @@ namespace Arcanum.Presentation.Tests;
 [TestClass]
 public sealed class FollowerFramePixelsTests
 {
-    /// <summary>The numbers <c>screen_layout</c> of <c>tools/steamwoven_ui/follower_frame.py</c> prints at the scales of 2560 x 1440, 1920 x 1080 and 1024 x 768. (ARC-UI-5940)</summary>
+    /// <summary>The numbers <c>screen_layout</c> of <c>tools/steamwoven_ui/strips/follower_frame.py</c> prints at the scales of 2560 x 1440, 1920 x 1080 and 1024 x 768. (ARC-UI-5940)</summary>
     [TestMethod]
     [DataRow(2.4, "0,0,96,118 10,10,86,86 8,8,88,88 8,91,88,98 8,103,88,110 8,93,88,100 8,105,88,112")]
     [DataRow(1.8, "0,0,72,88 7,7,65,65 5,5,67,67 5,69,67,74 5,78,67,83 5,71,67,76 5,80,67,85")]

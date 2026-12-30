@@ -1,6 +1,6 @@
 """ARC-UI-5993: clean faces of OK, Cancel and the arrow of the quantity pane (arts 33, 32, 299), by rule from the original's own pictures, nothing generated.
 
-    PY -B tools/steamwoven_ui/pane_faces.py --out DIR [--local-root DIR]          # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/inventory/pane_faces.py --out DIR [--local-root DIR]          # PY: the private venv of schematic.py (numpy, scipy, Pillow)
 
 Writes the HD pack's nine frames `done_big-f000..2`, `cncl_big-f000..2` (152 x 148 px) and `sm_rightarrow-f000..2` (92 x 92 px; 0 idle, 1 pressed, 2 hover), and the kit's `plate.sm_rightarrow`, `_pressed`, `_hover` (84 x 84 px).
 The game draws OK and Cancel from the pack (also as Delete of the save window and on the map note's pane, arts 202 and 203 are the same files) and the arrow from the kit.
@@ -24,9 +24,9 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import disc_kit  # noqa: E402
-import menu_backdrop as mb  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.controls import disc_kit  # noqa: E402
+from tools.steamwoven_ui.menus import menu_backdrop as mb  # noqa: E402
 
 BIG_AT, BIG_RADIUS, BIG_PX = (16.65, 17.20), 18.0, (152, 148)       # units of arts 32 and 33: the middle of the pane's ring (iron_panes.ROUNDS less the button's place) and the reach of the dome's black
 EDGE = 1.4                                          # units: that soft passage
@@ -198,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"PANE FACES laid into {args.staging}; next: hd_pack.py refresh")
         return 0
     if args.local_root is None:
-        import fit
+        from tools.steamwoven_ui.shared import fit
         args.local_root = fit.default_local_root()
     record = build(args.local_root, args.out)
     (args.out / "pane_faces.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")

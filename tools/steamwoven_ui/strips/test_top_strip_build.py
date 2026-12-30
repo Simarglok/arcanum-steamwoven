@@ -7,9 +7,9 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_kit  # noqa: E402
-import top_strip_build as ts  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import build_kit  # noqa: E402
+from tools.steamwoven_ui.strips import top_strip_build as ts  # noqa: E402
 
 WOOD, IRON = np.array([60.0, 45.0, 35.0]), np.array([50.0, 48.0, 52.0])
 
@@ -204,7 +204,7 @@ class RustTests(unittest.TestCase):
 class ManifestTests(unittest.TestCase):
     def test_the_manifest_names_this_rule_for_every_part_it_writes(self) -> None:
         self.assertEqual(13, len(build_kit.TOP_STRIP_PARTS))
-        manifest = __import__("json").loads((Path(__file__).parent / "kit.json").read_text(encoding="utf-8"))
+        manifest = __import__("json").loads((Path(__file__).parents[1] / "kit.json").read_text(encoding="utf-8"))
         named = {p["id"] for p in manifest["parts"] if str(p.get("provenance")).startswith("rule:top_strip_build:")}
         self.assertEqual(set(build_kit.TOP_STRIP_PARTS), named)
 

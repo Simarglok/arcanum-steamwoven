@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """ARC-UI-5675: the round info button of the save and load windows (art 747 `TextToggle`, 33 x 33 units, two frames), made from the original's own picture.
 
-    PY -B tools/steamwoven_ui/toggle_kit.py build [--local-root DIR] --out DIR       # PY: the private venv of schematic.py (numpy, scipy, Pillow)
-    PY -B tools/steamwoven_ui/toggle_kit.py compare [--local-root DIR] --masters DIR
-    PY -B tools/steamwoven_ui/toggle_kit.py self-test
+    PY -B tools/steamwoven_ui/menus/toggle_kit.py build [--local-root DIR] --out DIR       # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/menus/toggle_kit.py compare [--local-root DIR] --masters DIR
+    PY -B tools/steamwoven_ui/menus/toggle_kit.py self-test
 
 `hardware.texttoggle` is frame 0 (the save's info is on show: the sign burns red) and `hardware.texttoggle_down` frame 1 (the button is down, the info hidden: the sign is dark, the ring's
 right and lower side goes out, the dome's upper left is a little lighter). Each is the whole button: the brass ring, the dark groove, the brass dome and the sign, on the art's own 33-unit frame.
@@ -31,11 +31,12 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import brass, prompt_library  # noqa: E402
+from tools.steamwoven_ui.materials import brass  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
 PARTS = ("hardware.texttoggle", "hardware.texttoggle_down")  # frame 0, frame 1
 FOLDER, UNITS, MASTER = "747-TextToggle", 33, 120
@@ -238,7 +239,7 @@ def compare(local_root: Path, masters: Path) -> float:
 
 def self_test() -> int:
     import unittest
-    from tools.steamwoven_ui import test_toggle_kit
+    from tools.steamwoven_ui.menus import test_toggle_kit
     return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromModule(test_toggle_kit)).wasSuccessful() else 1
 
 

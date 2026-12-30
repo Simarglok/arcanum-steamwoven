@@ -1,7 +1,7 @@
 """ARC-UI-5835: the small parts of the play screen's top strip after the original's own picture: the five window buttons with their frames, the counter with the infinity sign, the
 hourglass, the rivet, the day window's frame.
 
-    python3 -B tools/steamwoven_ui/top_strip_parts.py --out DIR [--local-root DIR] [--masters DIR] [--only NAME,...]
+    python3 -B tools/steamwoven_ui/strips/top_strip_parts.py --out DIR [--local-root DIR] [--masters DIR] [--only NAME,...]
 
 (with the private venv of `schematic.py`: numpy, scipy, Pillow). The measure is the original (owner 2026-12-25), light from the upper left:
 
@@ -30,7 +30,7 @@ from PIL import Image
 from scipy import ndimage as ndi
 from scipy.interpolate import PchipInterpolator
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 K = 3.6                                               # master px of a unit in a hardware layer
 SS = 4                                                # the drawing is made this much larger and brought down
@@ -482,7 +482,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--only", default="", help="names or beginnings of names, by comma")
     args = parser.parse_args(argv)
     if args.local_root is None:
-        import fit
+        from tools.steamwoven_ui.shared import fit
         args.local_root = fit.default_local_root()
     masters = args.masters or args.local_root / "masters"
     try:

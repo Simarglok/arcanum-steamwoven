@@ -3,9 +3,9 @@
 (owner rule 2026-11-25): the old HD pack has a good 4x frame of the art (`interface/schematics/panels/schematic_base-f000.png`), so the part is that frame's brass + an ANALYTIC alpha + the surfaces' shared soft
 shadow (#3249); nothing is generated.
 
-    python3 -B tools/steamwoven_ui/wide_button_kit.py rule [--pack FILE] [--dry-run] [--out FILE] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/wide_button_kit.py outline [--pack FILE] --out FILE          (the analytic outlines over the pack frame at 3x, a check picture)
-    python3 -B tools/steamwoven_ui/wide_button_kit.py self-test
+    python3 -B tools/steamwoven_ui/schematics/wide_button_kit.py rule [--pack FILE] [--dry-run] [--out FILE] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematics/wide_button_kit.py outline [--pack FILE] --out FILE          (the analytic outlines over the pack frame at 3x, a check picture)
+    python3 -B tools/steamwoven_ui/schematics/wide_button_kit.py self-test
 
 The part (master px of the 2880 x 2160 composition, one 600 x 354 canvas laid at (66, 1230) of the schematic surface): the pack frame is resampled to the master's scale (the master is 3.6 px per unit, the pack 4, so 0.9; Lanczos 3)
 and kept where the analytic shape is: a STADIUM (the bar: a rectangle with a half disc at each end) united with the DISC of the brass ring round the dome, minus three round HOLES (the dome and the two wells), whose
@@ -26,14 +26,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import hardware_kit, pngio, prompt_library
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import hardware_kit  # type: ignore
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
+UI_TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.controls import hardware_kit
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.codex import prompt_library
 
 TOOL_VERSION = 1
 PART = "plate.schematic_wide_button"
@@ -350,7 +347,7 @@ def cmd_outline(args: argparse.Namespace) -> int:
 
 
 def cmd_self_test(args: argparse.Namespace) -> int:
-    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.test_wide_button_kit"], cwd=HERE.parents[1]).returncode
+    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.schematics.test_wide_button_kit"], cwd=UI_TOOLS.parents[1]).returncode
     print("WIDE BUTTON KIT self-test " + ("PASS" if code == 0 else "FAIL"))
     return 0 if code == 0 else 1
 

@@ -4,7 +4,8 @@ from __future__ import annotations
 import math
 import unittest
 
-from tools.steamwoven_ui import lamp_socket as ls, pngio
+from tools.steamwoven_ui.strips import lamp_socket as ls
+from tools.steamwoven_ui.shared import pngio
 
 LENS, METAL = 25.2, 26.6   # master px: the painted lens and the inner edge of the metal
 

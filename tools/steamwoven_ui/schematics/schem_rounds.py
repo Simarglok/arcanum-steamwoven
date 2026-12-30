@@ -2,8 +2,8 @@
 """The round brass of the schematic window (ARC-UI-5743, ARC-UI-5742; TRD SWI-KIT-8 and 9): the list tab (art 6, two states) and the bar of the assemble button (`fixture.schem_channel`).
 
     PY=local/steamwoven-ui/schematic-venv/bin/python
-    $PY -B tools/steamwoven_ui/schem_rounds.py build --local-root DIR --out DIR        (the five masters)
-    $PY -B tools/steamwoven_ui/schem_rounds.py check --local-root DIR --masters DIR    (circles, centres and tone against the original, a table)
+    $PY -B tools/steamwoven_ui/schematics/schem_rounds.py build --local-root DIR --out DIR        (the five masters)
+    $PY -B tools/steamwoven_ui/schematics/schem_rounds.py check --local-root DIR --masters DIR    (circles, centres and tone against the original, a table)
 
 Both are made from the original's own pixels, read in the window as it is put together (art 365 with arts 6 and 357 in their places). A brass edge is unrolled along its own line (round a circle, along the bar's
 outline) and smoothed only along it, so a step of one pixel leaves no trace and the light keeps its place; outlines are analytic, and the surface is the common wear of `brass.py`.
@@ -26,8 +26,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import brass  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.materials import brass  # noqa: E402
 
 LUMA = brass.LUMA
 IDENTS = ("plate.bgrn_but", "plate.bgrn_but_pressed", "fixture.schem_channel", "plate.combinebutt", "plate.combinebutt_pressed")
@@ -124,7 +124,9 @@ def turned(image: np.ndarray, circle: Circle, low: float, high: float, light: fl
 
 def dome_of(local_root: Path, x: np.ndarray, y: np.ndarray) -> np.ndarray:
     """The accepted dome of #3269, from the picture of its Codex batch (its idle face): RGB at the places (x, y), units from its middle."""
-    import pngio, ring_button_kit as kit, school_kit  # noqa: E401
+    from tools.steamwoven_ui.shared import pngio  # noqa: E401
+    from tools.steamwoven_ui.controls import ring_button_kit as kit  # noqa: E401
+    from tools.steamwoven_ui.sheet import school_kit  # noqa: E401
     button = kit.coverage()["plate.bgrn_but"]
     picture = kit.codex_dirs(local_root)[1] / f"{kit.codex_item(button, 'idle')}.png"
     if not picture.is_file():
@@ -279,7 +281,8 @@ def bar(local_root: Path) -> np.ndarray:
 
 def assemble_dome(local_root: Path, down: int) -> np.ndarray:
     """The dome of art 357 as `ring_button_kit.py` makes it, with an even rim: the original's own rim turned about the middle, where the pack's frame has a jagged one."""
-    import ring_button_kit as kit, school_kit  # noqa: E401
+    from tools.steamwoven_ui.controls import ring_button_kit as kit  # noqa: E401
+    from tools.steamwoven_ui.sheet import school_kit  # noqa: E401
     window = Image.fromarray(np.uint8(bare(local_root))).convert("RGBA")
     window.alpha_composite(frame(local_root, f"357-CombineButt/f{down}.png"), ASSEMBLE_AT)
     button = kit.DOME

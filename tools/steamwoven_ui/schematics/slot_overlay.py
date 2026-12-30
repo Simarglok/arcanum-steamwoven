@@ -1,7 +1,7 @@
 """ARC-UI-5676: the schematic window's two component overlays, `hardware.schem_no_item` (art 830, red) and `hardware.schem_have_item` (art 831, green).
 
-    python3 -B tools/steamwoven_ui/slot_overlay.py build [--out DIR] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/slot_overlay.py self-test
+    python3 -B tools/steamwoven_ui/schematics/slot_overlay.py build [--out DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematics/slot_overlay.py self-test
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only into an ignored `local/` folder, the two masters (354 x 240 px, opaque) and `slot_overlay.json`.
 
@@ -26,9 +26,9 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import family_backdrop as fb  # noqa: E402
-import schematic_surface as ss  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.inventory import family_backdrop as fb  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic_surface as ss  # noqa: E402
 
 PARTS = {"hardware.schem_no_item": "830-Schem_NO_Item", "hardware.schem_have_item": "831-Schem_Have_Item"}
 SHEET = "fixture.schem_paper"
@@ -169,7 +169,7 @@ def build(local_root: Path, out: Path) -> dict:
 
 def self_test() -> int:
     import unittest
-    import test_slot_overlay
+    from tools.steamwoven_ui.schematics import test_slot_overlay
     result = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromModule(test_slot_overlay))
     return 0 if result.wasSuccessful() else 1
 

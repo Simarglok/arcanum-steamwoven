@@ -5,7 +5,8 @@ import unittest
 
 import numpy as np
 
-from tools.steamwoven_ui import fixtures, follower_plate as places, follower_plate_build as b
+from tools.steamwoven_ui.kit import fixtures
+from tools.steamwoven_ui.inventory import follower_plate as places, follower_plate_build as b
 
 LINE, FACE, GROUND = np.array([250.0, 240.0, 130.0]), np.array([110.0, 82.0, 42.0]), np.array([66.0, 49.0, 42.0])
 

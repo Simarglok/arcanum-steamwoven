@@ -1,6 +1,6 @@
 """ARC-DEV-4216: where the game draws each socketed kit part against the original art's socket (TRD SWI-VER-10).
 
-    python3 -B tools/steamwoven_ui/centring_check.py CAPTURES --kit BAKED [--symbols FRAMES] [--pressed] [--out TABLE.md]
+    python3 -B tools/steamwoven_ui/checks/centring_check.py CAPTURES --kit BAKED [--symbols FRAMES] [--pressed] [--out TABLE.md]
 
 `CAPTURES` is the folder the kit smoke wrote with `ARC_STEAMWOVEN_CENTRING` (one JSON file per window and size: the kit parts drawn over the kit, and the original arts drawn with no kit, rectangles in viewport pixels).
 `BAKED` is the folder that run's `ARC_STEAMWOVEN_KIT` named (`x1`, `x1-2`, ...). Nothing in either is changed and no picture is written. Exit 0 = pass, 1 = a part failed, 2 = an input could not be used.
@@ -51,11 +51,14 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import button_kit, pngio, reflection_meter, school_kit, socket_check  # noqa: E402
+from tools.steamwoven_ui.controls import button_kit  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
+from tools.steamwoven_ui.checks import reflection_meter, socket_check  # noqa: E402
+from tools.steamwoven_ui.sheet import school_kit  # noqa: E402
 
 LIMIT = socket_check.CENTRE_LIMIT
 
@@ -908,7 +911,7 @@ def main(argv: list[str] | None = None) -> int:
         symbols, symbol_text = [], ""
         if args.symbols:
             try:
-                from tools.steamwoven_ui import symbol_centre  # noqa: PLC0415  (numpy, scipy and Pillow only for this)
+                from tools.steamwoven_ui.checks import symbol_centre  # noqa: PLC0415  (numpy, scipy and Pillow only for this)
             except ImportError as error:
                 raise CentringError(f"--symbols needs the private venv of schematic.py: {error}") from error
             if not args.symbols.is_dir():
@@ -918,7 +921,7 @@ def main(argv: list[str] | None = None) -> int:
         pressed: list[RingRow] = []
         if args.pressed:
             try:
-                from tools.steamwoven_ui import pressed_centre  # noqa: PLC0415  (as above)
+                from tools.steamwoven_ui.checks import pressed_centre  # noqa: PLC0415  (as above)
             except ImportError as error:
                 raise CentringError(f"--pressed needs the private venv of schematic.py: {error}") from error
             pressed = pressed_centre.rows(args.captures, args.kit)

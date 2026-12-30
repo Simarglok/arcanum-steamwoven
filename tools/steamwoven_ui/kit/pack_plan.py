@@ -6,7 +6,7 @@
 replace. This tool writes that plan and, for a frame assembled in the `masked` alpha mode, the grey alpha mask of the assembled plate
 (so the plate keeps its own shape and not the rim and corners of the original frame), from the assembly records alone:
 
-    python3 -B tools/steamwoven_ui/pack_plan.py DIR_OR_RECORD... [--out DIR] [--pack-id ID] [--masks auto|always|never] [--dry-run]
+    python3 -B tools/steamwoven_ui/kit/pack_plan.py DIR_OR_RECORD... [--out DIR] [--pack-id ID] [--masks auto|always|never] [--dry-run]
 
 Per frame one `ready` item with `"lock": false` (an assembled frame is final: the importer's shading lock would pull it back to the
 original's tone); the tile names the ART file (`Schematics_Button.ART`) found from the art number in the census
@@ -26,11 +26,9 @@ import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-try:
-    from tools.steamwoven_ui import census, pngio
-except ImportError:  # run as a script: python3 tools/steamwoven_ui/pack_plan.py
-    import census  # type: ignore[no-redef]
-    import pngio  # type: ignore[no-redef]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import census
+from tools.steamwoven_ui.shared import pngio
 
 PLAN_KIND = "arcanum-steamwoven-hd-interface-plan"  # the importer's kind (HdInterfacePlan.Kind)
 ALPHA_MODES = ("legacy", "legacySmooth", "masked")
@@ -39,7 +37,7 @@ DEFAULT_PACK_ID = "interface-redraw-4x"
 PLAN_NAME = "plan.json"
 MASK_DIR = "masks"
 RECORD_SUFFIX = ".assembly.json"
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[3]
 _PACK_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _ART_FILE = re.compile(r"[A-Za-z0-9_.-]{1,80}")
 _FRAME_FILE = re.compile(r"[A-Za-z0-9_.-]{1,96}\.png")
@@ -319,10 +317,7 @@ def art_map_lines(plan: Plan) -> list[str]:
 
 def _warn_out(tool: str, *paths) -> None:
     """ARC-DEV-3277: warn when an output folder is inside a worktree or a temp folder (the images are lost there)."""
-    try:
-        from tools.steamwoven_ui import image_archive
-    except ImportError:
-        import image_archive  # type: ignore
+    from tools.steamwoven_ui import image_archive
     for path in paths:
         image_archive.warn_if_ephemeral(path, tool)
 

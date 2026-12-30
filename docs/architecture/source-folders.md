@@ -14,6 +14,9 @@ All three projects are moved. The move is one command,
 it also rewrites the cited paths, and it is run again
 after a merge conflict, once the conflicting files are resolved and added.
 
+The tools of the interface have folders of their own:
+[folders of the interface tools](../ui/steamwoven-tool-folders.md).
+
 ## Choosing a folder
 
 1. The folder is the behaviour a player or a maintainer would name, not the kind

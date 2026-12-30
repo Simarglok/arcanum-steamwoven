@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from . import idle_centre as ic
-from . import pngio
+from tools.steamwoven_ui.checks import idle_centre as ic
+from tools.steamwoven_ui.shared import pngio
 
 
 class PlantedShiftTests(unittest.TestCase):

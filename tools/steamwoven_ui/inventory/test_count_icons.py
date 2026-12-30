@@ -11,9 +11,9 @@ from unittest import mock
 import numpy as np
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import count_icons as ci  # noqa: E402
-import fixtures  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.inventory import count_icons as ci  # noqa: E402
+from tools.steamwoven_ui.kit import fixtures  # noqa: E402
 
 GROUND = (255.0, 0.0, 255.0)
 

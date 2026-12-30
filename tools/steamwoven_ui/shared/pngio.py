@@ -6,10 +6,7 @@ from itertools import accumulate
 import struct
 import zlib
 
-try:
-    from . import kit_guard
-except ImportError:  # run as a script
-    import kit_guard  # type: ignore
+from tools.steamwoven_ui.kit import kit_guard
 
 kit_guard.install()
 from dataclasses import dataclass

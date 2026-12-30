@@ -6,10 +6,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from . import fit
-from . import gauge_kit as gk
-from . import kit_check
-from . import pngio
+from tools.steamwoven_ui.shared import fit, pngio
+from tools.steamwoven_ui.strips import gauge_kit as gk
+from tools.steamwoven_ui.kit import kit_check
 
 
 def solid(w: int, h: int, rgba: tuple[int, int, int, int]) -> pngio.Image:
@@ -32,7 +31,7 @@ class PlanTests(unittest.TestCase):
                         seen[c.part] = g.gid
 
     def test_every_group_has_a_prompt_in_the_library(self) -> None:
-        from . import prompt_library
+        from tools.steamwoven_ui.codex import prompt_library
         library = prompt_library.load()
         ids = {p["id"] for p in library["prompts"]}
         self.assertTrue({g.gid for g in gk.GROUPS} <= ids)
@@ -299,7 +298,7 @@ class LitSectionTests(unittest.TestCase):
             self.assertEqual((full[0], full[-1]), (left, right - 1), n + 1)
 
     def test_the_viewer_lays_the_sections_at_the_same_places(self) -> None:
-        text = (Path(gk.__file__).resolve().parents[2] / "src/Arcanum.Presentation/SteamwovenKitComposer.cs").read_text(encoding="utf-8")
+        text = (Path(gk.__file__).resolve().parents[3] / "src/Arcanum.Presentation/SteamwovenKitComposer.cs").read_text(encoding="utf-8")
         manifest = gk.load_manifest()
         for n in range(1, 11):
             w, h = gk.master_of(f"gauge.xp_pip{n}", manifest)

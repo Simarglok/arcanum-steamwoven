@@ -1,8 +1,8 @@
 """ARC-UI-2931 (batch BD-D, first slice): the reading window's bare desk and the six sheets that lie on it, with no kit part in them.
 
-    python3 -B tools/steamwoven_ui/reading_backdrop.py build [--out DIR] [--local-root DIR] [--pack DIR]
-    python3 -B tools/steamwoven_ui/reading_backdrop.py shade SHEET.png --out SHADED.png [--local-root DIR]
-    python3 -B tools/steamwoven_ui/reading_backdrop.py self-test
+    python3 -B tools/steamwoven_ui/books/reading_backdrop.py build [--out DIR] [--local-root DIR] [--pack DIR]
+    python3 -B tools/steamwoven_ui/books/reading_backdrop.py shade SHEET.png --out SHADED.png [--local-root DIR]
+    python3 -B tools/steamwoven_ui/books/reading_backdrop.py self-test
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Writes, only into an ignored `local/` folder, eight masters and `reading.json`:
 
@@ -30,14 +30,13 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(1, str(Path(__file__).resolve().parents[2]))
-import family_backdrop as fb  # noqa: E402
-import logbook_backdrop as lb  # noqa: E402
-import plank as pk  # noqa: E402
-import schematic_surface as ss  # noqa: E402
-from cast_shadow import Shadow, book_outline, pages_shade, polygon_cover, shadow_of  # noqa: E402
-from cover_foot import Foot, even_foot  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.inventory import family_backdrop as fb  # noqa: E402
+from tools.steamwoven_ui.books import logbook_backdrop as lb  # noqa: E402
+from tools.steamwoven_ui.materials import plank as pk  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic_surface as ss  # noqa: E402
+from tools.steamwoven_ui.materials.cast_shadow import Shadow, book_outline, pages_shade, polygon_cover, shadow_of  # noqa: E402
+from tools.steamwoven_ui.books.cover_foot import Foot, even_foot  # noqa: E402
 
 PACK_K = 4                                       # the HD pack's px per unit
 UNITS = (668, 400)                               # a sheet's art
@@ -243,7 +242,7 @@ def build(local_root: Path, pack_dir: Path, out: Path) -> dict:
 
 def self_test() -> int:
     import unittest
-    import test_reading_backdrop
+    from tools.steamwoven_ui.books import test_reading_backdrop
     result = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromModule(test_reading_backdrop))
     return 0 if result.wasSuccessful() else 1
 

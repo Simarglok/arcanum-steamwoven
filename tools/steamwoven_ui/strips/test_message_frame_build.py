@@ -9,11 +9,10 @@ from unittest import mock
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import fit  # noqa: E402
-import iron_panes  # noqa: E402
-import message_frame_build as mf  # noqa: E402
-import popup_kit  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import fit  # noqa: E402
+from tools.steamwoven_ui.strips import iron_panes, message_frame_build as mf  # noqa: E402
+from tools.steamwoven_ui.controls import popup_kit  # noqa: E402
 
 IRON, SIZE = np.array([60.0, 58.0, 60.0]), mf.SIZES["hardware.dialoguewindow"]
 TONES = np.array([[140.0, 108, 46], [240, 205, 100], [135, 105, 45], [190, 152, 68], [220, 180, 80]])     # from the outer edge inward

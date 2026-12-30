@@ -14,7 +14,9 @@ try:
 except ImportError:  # the system python has neither
     np = None
 
-from tools.steamwoven_ui import button_kit, centring_check, pngio
+from tools.steamwoven_ui.controls import button_kit
+from tools.steamwoven_ui.checks import centring_check
+from tools.steamwoven_ui.shared import pngio
 
 UNITS, MASTER = button_kit.UNITS, button_kit.MASTER
 OLIVE = (52, 48, 20)
@@ -70,10 +72,10 @@ class SymbolCentreTests(unittest.TestCase):
 
     def layers(self, shift=(0.0, 0.0), step_shift=None, seed=0):
         """The layer the rule makes of made-up symbol `seed`, moved by `shift` units, at the full size and baked at x2-3."""
-        from tools.steamwoven_ui import symbol_centre as s
+        from tools.steamwoven_ui.checks import symbol_centre as s
         whole = s.symbols()[f"glyph.{button_kit.BUTTONS[seed].name}"]
         rule = s.rule_layer(self.root / "frames", whole)
-        from tools.steamwoven_ui import bake
+        from tools.steamwoven_ui.kit import bake
         total = s.summed(s.finer(s.tab_render_check.premultiplied(rule)))
         for step, by in (("x1", shift), ("x2-3", step_shift or shift)):
             picture = rule
@@ -85,7 +87,7 @@ class SymbolCentreTests(unittest.TestCase):
             pngio.write(path, bake.resample(pngio.read(path), step))
 
     def rows(self, dx=0.0, scale=2.4, glyphs=None, art=None):
-        from tools.steamwoven_ui import symbol_centre
+        from tools.steamwoven_ui.checks import symbol_centre
         side = UNITS * scale
         kit = [{"label": name, "x": 100.4 + dx * scale, "y": 4.8, "w": side, "h": side} for name in (glyphs if glyphs is not None else [self.glyph])]
         capture = {"schema": 1, "window": "play", "size": [2560, 1440], "step": "x2-3", "kit": kit, "art": [{"label": art or f"art {self.button.art} #2", "x": 100.4, "y": 4.8, "w": side, "h": side}]}
@@ -93,7 +95,7 @@ class SymbolCentreTests(unittest.TestCase):
         return symbol_centre.rows([capture], self.root / "baked", self.root / "frames", table)
 
     def test_a_known_shift_is_read_inside_the_stated_bound(self):
-        from tools.steamwoven_ui import symbol_centre as s
+        from tools.steamwoven_ui.checks import symbol_centre as s
         self.assertLess(s.BOUND_UNITS, centring_check.LIMIT / 2)
         rng = np.random.default_rng(4263)
         plate = frame_of(np.zeros((UNITS, UNITS, 3)), np.zeros((UNITS, UNITS), dtype=bool))
@@ -121,7 +123,7 @@ class SymbolCentreTests(unittest.TestCase):
         self.assertAlmostEqual(0.08, row.offset[1], delta=0.012)
 
     def test_006_units_off_fails_every_way_on_the_layer_and_on_the_place(self):
-        from tools.steamwoven_ui import symbol_centre as s
+        from tools.steamwoven_ui.checks import symbol_centre as s
         self.layers()
         self.assertFalse(self.rows(dx=0.06)[0].passed)
         self.assertFalse(self.rows(dx=-0.06)[0].passed)
@@ -133,7 +135,7 @@ class SymbolCentreTests(unittest.TestCase):
                 self.assertAlmostEqual(shift[k], row.offset[k], delta=s.BOUND_UNITS, msg=str(shift))
 
     def test_the_rules_layer_is_the_kit_tools(self):
-        from tools.steamwoven_ui import symbol_centre as s
+        from tools.steamwoven_ui.checks import symbol_centre as s
         for b in button_kit.BUTTONS[:1]:
             for k in (1, 2):
                 save(self.root / "frames" / b.folder / f"f{k}.png", frame_of(*painted(20 + k)))
@@ -143,7 +145,7 @@ class SymbolCentreTests(unittest.TestCase):
 
     def test_a_rule_that_puts_the_symbol_off_the_originals_place_is_no_reference(self):
         from unittest import mock
-        from tools.steamwoven_ui import symbol_centre as s
+        from tools.steamwoven_ui.checks import symbol_centre as s
         self.layers(shift=(0.2, 0.0))
         moved = s.tab_render_check.read(self.root / "baked" / "x1" / f"{self.glyph}.png")
         with mock.patch.object(s, "rule_layer", lambda frames, symbol: moved):
@@ -153,8 +155,8 @@ class SymbolCentreTests(unittest.TestCase):
 
     def test_the_strips_four_signs_have_a_wider_limit_of_their_own(self):
         from unittest import mock
-        from tools.steamwoven_ui import strip_details
-        from tools.steamwoven_ui import symbol_centre as s
+        from tools.steamwoven_ui.strips import strip_details
+        from tools.steamwoven_ui.checks import symbol_centre as s
         self.layers()
         for signs, off, stands in (({self.button.name: None}, 0.3, True), ({self.button.name: None}, 0.5, False), ({}, 0.3, False)):
             with self.subTest(signs=signs, off=off), mock.patch.object(strip_details, "SIGNS", signs), mock.patch.object(s, "symbol_shift", lambda *_: (off, 0.0)), \
@@ -184,8 +186,8 @@ class SymbolCentreTests(unittest.TestCase):
 
     def test_the_covers_of_empty_slots_are_no_symbols(self):
         import re
-        from tools.steamwoven_ui import symbol_centre
-        source = (Path(__file__).resolve().parents[2] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
+        from tools.steamwoven_ui.checks import symbol_centre
+        source = (Path(__file__).resolve().parents[3] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
         block = source[source.index("SlotCovers { get; }"):]
         self.assertEqual(symbol_centre.SLOT_COVERS, set(re.findall(r'\[\d+\] = "(glyph\.\w+)"', block[:block.index("};")])))
         arts = source[source.index("MapMarkers { get; }"):]
@@ -199,8 +201,8 @@ class SymbolCentreTests(unittest.TestCase):
 
     def test_the_symbols_are_those_the_composer_names(self):
         import re
-        from tools.steamwoven_ui import symbol_centre
-        source = (Path(__file__).resolve().parents[2] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
+        from tools.steamwoven_ui.checks import symbol_centre
+        source = (Path(__file__).resolve().parents[3] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
         block = source[source.index("ButtonGlyphs { get; }"):source.index("SharedArtGlyphs { get; }")]
         named = {name: int(art) for art, name in re.findall(r'\[(\d+)\] = "(glyph\.\w+)"', block)}
         known = symbol_centre.symbols()

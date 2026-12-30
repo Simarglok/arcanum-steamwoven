@@ -9,12 +9,12 @@ Owner decision 2026-11-25: the kit parts are the player's own HD-pack frames of 
 per state, cut to the circle of the ring by an ANALYTIC round alpha (an even smoothed edge: no corners of the old background, no staircase). The soft shadow under round parts is the run-time layer's (`AreaKitRoundParts`, #3249 and #3288: the
 disc moved 13 px down and right, sigma 16 px, strength 0.7 of a 3.6 px unit), cast from the very same circle, so it fits the part. Nothing of the symbol, the dome or the ring is recalculated; no Codex item is used.
 
-    python3 -B tools/steamwoven_ui/school_kit.py build --out DIR [--only NAME,...] [--dry-run]                 (the pack's frames as parts, for comparison)
-    python3 -B tools/steamwoven_ui/school_kit.py check [--only NAME,...]                                       (every button has its three pack frames; the circles lie inside the frames)
-    python3 -B tools/steamwoven_ui/school_kit.py codex-inbox --stage idle|states [--only NAME,...]            (the Codex batch B-BUTTONS-FIX for the three symbols the pack reads wrongly: the inbox, prompts and references)
-    python3 -B tools/steamwoven_ui/school_kit.py codex-place [--only NAME,...]                               (the generated frames registered onto the pack frames' geometry -> work/B-BUTTONS-FIX/placed)
-    python3 -B tools/steamwoven_ui/school_kit.py sheet --out FILE [--only NAME,...] [--zoom N] [--columns N]   (original | idle | hover | pressed over a wood ground with the run-time shadow, English labels)
-    python3 -B tools/steamwoven_ui/school_kit.py self-test
+    python3 -B tools/steamwoven_ui/sheet/school_kit.py build --out DIR [--only NAME,...] [--dry-run]                 (the pack's frames as parts, for comparison)
+    python3 -B tools/steamwoven_ui/sheet/school_kit.py check [--only NAME,...]                                       (every button has its three pack frames; the circles lie inside the frames)
+    python3 -B tools/steamwoven_ui/sheet/school_kit.py codex-inbox --stage idle|states [--only NAME,...]            (the Codex batch B-BUTTONS-FIX for the three symbols the pack reads wrongly: the inbox, prompts and references)
+    python3 -B tools/steamwoven_ui/sheet/school_kit.py codex-place [--only NAME,...]                               (the generated frames registered onto the pack frames' geometry -> work/B-BUTTONS-FIX/placed)
+    python3 -B tools/steamwoven_ui/sheet/school_kit.py sheet --out FILE [--only NAME,...] [--zoom N] [--columns N]   (original | idle | hover | pressed over a wood ground with the run-time shadow, English labels)
+    python3 -B tools/steamwoven_ui/sheet/school_kit.py self-test
 
 The parts of a button (TRD SWI-KIT-5; the runtime's convention `SteamwovenKitComposer.ButtonLayers`: the face, over it the glyph, over both the overlay `<face>_hover` or `<face>_pressed`; all parts of a button are at the face's size, the
 manifest row `plate.<name>`):
@@ -49,19 +49,16 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import button_kit, pngio, prompt_library
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import button_kit  # type: ignore
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
+UI_TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.controls import button_kit
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.codex import prompt_library
 
 Image = pngio.Image
 TOOL_VERSION = 2            # 1 was the first, rule-F build (the coloured dome and the symbol rebuilt; rejected 2026-11-25)
-MANIFEST = HERE / "kit.json"
-ROUND_PARTS_SOURCE = HERE.parents[1] / "src" / "Arcanum.Presentation" / "AreaKitRoundParts.cs"   # the viewer's table of the round parts (the circle of each art) and the shadow's numbers
+MANIFEST = UI_TOOLS / "kit.json"
+ROUND_PARTS_SOURCE = UI_TOOLS.parents[1] / "src" / "Arcanum.Presentation" / "AreaKitRoundParts.cs"   # the viewer's table of the round parts (the circle of each art) and the shadow's numbers
 PACK_DIR = "hd-packs/interface-redraw-4x"   # under `local/`
 STATE_FRAMES = {"idle": 0, "hover": 2, "pressed": 1}   # the pack's frame of each state (the original's order: f0 idle, f1 pressed, f2 hover)
 OVERSHOOT = 0.5             # units: how far the cut's circle may lie beyond the art's rectangle (the ring of a few arts touches the frame's edge; the frame cuts it there, as at run time)
@@ -168,7 +165,7 @@ def _art_number(name: str) -> int:
     if owner not in _ART_NAMES:
         raise SchoolError(f"AreaKitRoundParts: the art {name} is named by a class school_kit does not know")
     try:
-        found = re.search(rf"\bconst int (?:[^;]*, )?{re.escape(constant)} = (\d+)[,;]", (HERE.parents[1] / _ART_NAMES[owner]).read_text(encoding="utf-8"))
+        found = re.search(rf"\bconst int (?:[^;]*, )?{re.escape(constant)} = (\d+)[,;]", (UI_TOOLS.parents[1] / _ART_NAMES[owner]).read_text(encoding="utf-8"))
     except OSError as error:
         raise SchoolError(f"AreaKitRoundParts: the number of {name} cannot be read: {error}") from error
     if found is None:
@@ -931,7 +928,7 @@ def cmd_sheet(args: argparse.Namespace) -> int:
 
 def self_test() -> int:
     """The unit tests, run as the package module (they import this tool relatively, so not in this process when it runs as a script)."""
-    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.test_school_kit"], cwd=HERE.parents[1]).returncode
+    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.sheet.test_school_kit"], cwd=UI_TOOLS.parents[1]).returncode
     print("SCHOOL KIT self-test " + ("PASS" if code == 0 else "FAIL"))
     return 0 if code == 0 else 1
 

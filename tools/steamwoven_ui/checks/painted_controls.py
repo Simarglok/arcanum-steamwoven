@@ -1,6 +1,6 @@
 """ARC-DEV-5356, ARC-UI-4407: no kit window background has a control (button, arrow, tab) or a piece of hardware (lens ring, socket ring, brass fitting) painted in (TRD SWI-VER-12).
 
-    python3 -B tools/steamwoven_ui/painted_controls.py [--masters DIR] [--faces DIR] [--frames DIR] [--backdrop ID ...]
+    python3 -B tools/steamwoven_ui/checks/painted_controls.py [--masters DIR] [--faces DIR] [--frames DIR] [--backdrop ID ...]
 
 Runs in the private venv of `schematic.py` (numpy, scipy, Pillow; made on first use); `kit_check.py` runs it over the masters it checks. `--masters` holds the backgrounds to judge and `--faces` the kit's parts (default for both: `masters/` of
 the main checkout's `local/steamwoven-ui`; without `--faces` a part that lies beside the judged backgrounds is compared as well); `--frames` holds the original's frames as `<art>-<name>/f<n>.png` at one pixel a unit (default `census/frames` there, left out when absent). Nothing is
@@ -42,7 +42,7 @@ try:
 except ImportError:  # the system python has none: main() continues in the private venv, the tables stay importable
     np = None  # type: ignore[assignment]
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -124,13 +124,13 @@ WORLD_MAP = "src/Arcanum.Presentation/AreaWorldMapArt.cs"
 SAVE_LIST = "src/Arcanum.Presentation/AreaSaveListArt.cs"
 PREMADE = "src/Arcanum.Presentation/AreaPremadeBrowserArt.cs"
 NEW_CHARACTER = "src/Arcanum.Presentation/AreaNewCharacterArt.cs"
-MENU_BACKDROP = "tools/steamwoven_ui/menu_backdrop.py"
+MENU_BACKDROP = "tools/steamwoven_ui/menus/menu_backdrop.py"
 KIT_LENS = "src/Arcanum.Presentation/AreaKitLens.cs"
 LENS_PLACE = "src/Arcanum.World/Interface/AreaLensPlace.cs"
 COMPOSER = "src/Arcanum.Presentation/SteamwovenKitComposer.cs"
 STAND_INS = "src/Arcanum.Godot/Hd/AreaKitStandIns.cs"
 MENU = "src/Arcanum.Presentation/AreaMenuArt.cs"
-WIDE_BUTTON = "tools/steamwoven_ui/wide_button_kit.py"
+WIDE_BUTTON = "tools/steamwoven_ui/schematics/wide_button_kit.py"
 
 # Where the places below come from: the viewer's layout files and the text that holds them (test_painted_controls.py fails when a file no longer says so).
 SOURCES: dict[str, tuple[str, ...]] = {
@@ -567,7 +567,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--frames", type=Path, help="the original's frames, <art>-<name>/f<n>.png")
     parser.add_argument("--backdrop", action="append", metavar="ID", help="look at this background only (repeatable)")
     args = parser.parse_args(argv)
-    from tools.steamwoven_ui import fit  # noqa: PLC0415
+    from tools.steamwoven_ui.shared import fit  # noqa: PLC0415
     root = fit.default_local_root()
     masters, frames = args.masters or root / "masters", args.frames or root / "census" / "frames"
     if not frames.is_dir() and not args.frames:
@@ -595,7 +595,7 @@ def main(argv: list[str] | None = None) -> int:
 if __name__ == "__main__":
     if np is None:
         import os  # noqa: PLC0415
-        from tools.steamwoven_ui import schematic  # noqa: PLC0415
+        from tools.steamwoven_ui.schematics import schematic  # noqa: PLC0415
         python = schematic.venv_python()
         os.execv(str(python), [str(python), "-B", str(Path(__file__).resolve()), *sys.argv[1:]])
     raise SystemExit(main())

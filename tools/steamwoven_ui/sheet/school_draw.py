@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """ARC-UI-4224: the 16 college tabs and 12 skill-school buttons drawn from the ORIGINAL's own frames (owner decision 2026-12-26, "C"; it replaces the old HD pack's frames of ARC-UI-3204).
 
-    python3 -B tools/steamwoven_ui/school_draw.py build --out DIR [--only NAME,...] [--local-root DIR]      (plate.<name>, _hover, _pressed; records/)
-    python3 -B tools/steamwoven_ui/school_draw.py check [--masters DIR] [--only NAME,...] [--local-root DIR]   (the masters, by default the kit's, are what this tool draws)
+    python3 -B tools/steamwoven_ui/sheet/school_draw.py build --out DIR [--only NAME,...] [--local-root DIR]      (plate.<name>, _hover, _pressed; records/)
+    python3 -B tools/steamwoven_ui/sheet/school_draw.py check [--masters DIR] [--only NAME,...] [--local-root DIR]   (the masters, by default the kit's, are what this tool draws)
 
 No pack frame and no generated picture is used. Per button and state, from the census frame of that state:
 
@@ -30,9 +30,11 @@ from PIL import Image
 from scipy.interpolate import RBFInterpolator
 from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.steamwoven_ui import brass, prompt_library, school_kit  # noqa: E402
-from tools.steamwoven_ui.school_symbols import FINE, SYMBOLS, Pen  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.materials import brass  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
+from tools.steamwoven_ui.sheet import school_kit  # noqa: E402
+from tools.steamwoven_ui.sheet.school_symbols import FINE, SYMBOLS, Pen  # noqa: E402
 
 TOOL_VERSION = 1
 LUMA = np.array([0.299, 0.587, 0.114])

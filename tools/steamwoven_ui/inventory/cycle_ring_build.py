@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """ARC-UI-5976: the ring round the two cycle buttons of the follower's barter window (`hardware.cycle_ring`), made from the original's own picture.
 
-    PY -B tools/steamwoven_ui/cycle_ring_build.py build --out DIR [--local-root DIR]     # PY: the private venv of schematic.py (numpy, scipy, Pillow)
-    PY -B tools/steamwoven_ui/cycle_ring_build.py compare PICTURE [--local-root DIR]     # the original's and a 108 px picture's light, by angle and radius
-    PY -B tools/steamwoven_ui/cycle_ring_build.py self-test
+    PY -B tools/steamwoven_ui/inventory/cycle_ring_build.py build --out DIR [--local-root DIR]     # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/inventory/cycle_ring_build.py compare PICTURE [--local-root DIR]     # the original's and a 108 px picture's light, by angle and radius
+    PY -B tools/steamwoven_ui/inventory/cycle_ring_build.py self-test
 
 The original paints the ring twice into art 825, the same pixels both times but for the plate round it. `hud_ring_build.unrolled` finds the light of a true circle whose means over the original's pixels are those pixels: near-white and yellow
 at the upper left, dark brass at the lower right (light from the upper left, SWI-KIT-8). `ring` lays the common brass (SWI-KIT-9) on it. The canvas, the middle, the opening and the outer edge are those of the ring before
@@ -20,11 +20,16 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import bake, brass, follower_plate, hud_ring_build, lens_ring_build, pngio, prompt_library  # noqa: E402
+from tools.steamwoven_ui.kit import bake  # noqa: E402
+from tools.steamwoven_ui.materials import brass  # noqa: E402
+from tools.steamwoven_ui.inventory import follower_plate  # noqa: E402
+from tools.steamwoven_ui.strips import hud_ring_build, lens_ring_build  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
 PART = follower_plate.RING
 WINDOW, FACES = "825-Barter_Follower", (("757-MPCycleLeftButton", 155, 55), ("758-MPCycleRightButton", 253, 55))     # the art; each button and its corner in it, units
@@ -125,7 +130,7 @@ def as_seen(part: np.ndarray, around: np.ndarray) -> np.ndarray:
 
 def self_test() -> int:
     import unittest
-    from tools.steamwoven_ui import test_cycle_ring_build
+    from tools.steamwoven_ui.inventory import test_cycle_ring_build
     return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromModule(test_cycle_ring_build)).wasSuccessful() else 1
 
 

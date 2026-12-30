@@ -16,7 +16,8 @@ import time
 import unittest
 from unittest import mock
 
-from tools.steamwoven_ui import bake, fixtures, kit_copies, kit_guard, kit_install, pngio
+from tools.steamwoven_ui.kit import bake, fixtures, kit_copies, kit_guard, kit_install
+from tools.steamwoven_ui.shared import pngio
 
 
 class KitInstallTests(unittest.TestCase):

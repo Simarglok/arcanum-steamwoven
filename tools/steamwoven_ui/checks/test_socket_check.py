@@ -9,7 +9,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tools.steamwoven_ui import big_button_kit, kit_check, kit_install, pngio, ring_kit, school_kit, socket_check
+from tools.steamwoven_ui.menus import big_button_kit
+from tools.steamwoven_ui.kit import kit_check, kit_install
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.controls import ring_kit
+from tools.steamwoven_ui.sheet import school_kit
+from tools.steamwoven_ui.checks import socket_check
 
 BODY = (120, 120, 120)
 CIRCLE = school_kit.Circle(24, 24, 12.0, 12.0, 10.0, 0.4)
@@ -137,7 +142,7 @@ class FolderTests(unittest.TestCase):
 
     def test_the_lens_ring_is_judged_without_its_shadow(self) -> None:
         """ARC-UI-4388: the lens ring part holds its translucent shadow down and right of the band; the face judged is the ring's inner half."""
-        from tools.steamwoven_ui import hardware_kit
+        from tools.steamwoven_ui.controls import hardware_kit
         material = {"grain": [[0.0] * hardware_kit.BRASS_ROWS for _ in range(1300)], "tone": [99.0, 77.0, 43.0], "sha256": {}}
         ring = hardware_kit.render_ring(44.5, material, hardware_kit.LENS_WHOLE)
         shadowed = hardware_kit.with_shadow(ring, 44.5)
@@ -253,8 +258,8 @@ class FolderTests(unittest.TestCase):
 class DomePlateTests(unittest.TestCase):
     def test_the_sheet_tab_plates_are_judged_by_their_visible_dome_not_their_alpha(self) -> None:
         """ARC-UI-4944 (option A): a tab plate whose dome stands on the canvas' middle passes with its alpha circle off the middle; one whose alpha is centred and whose dome is off fails."""
-        from tools.steamwoven_ui.test_sheet_tab_kit import plate
-        from tools.steamwoven_ui import sheet_tab_kit
+        from tools.steamwoven_ui.sheet.test_sheet_tab_kit import plate
+        from tools.steamwoven_ui.sheet import sheet_tab_kit
 
         def folder_of(image: pngio.Image) -> Path:
             root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -265,7 +270,7 @@ class DomePlateTests(unittest.TestCase):
         centred_alpha = sheet_tab_kit.clip_circle(plate(offset=0.8, size=70), 34.6)
         ids = {f"plate.{n}" for n in sheet_tab_kit.NAMES}
         before = [f.value for f in socket_check.check_folder(folder_of(centred_alpha), ids).findings if f.check == "centre"]
-        from tools.steamwoven_ui import round_kit
+        from tools.steamwoven_ui.controls import round_kit
         dx = sheet_tab_kit.dome_offset(centred_alpha)
         moved = round_kit.translated(centred_alpha, -dx[0], -dx[1])
         after = [f.value for f in socket_check.check_folder(folder_of(moved), ids).findings if f.check == "centre"]

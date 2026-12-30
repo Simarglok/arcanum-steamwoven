@@ -8,7 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.steamwoven_ui import centring_check, pngio, reflection_meter as rm
+from tools.steamwoven_ui.checks import centring_check, reflection_meter as rm
+from tools.steamwoven_ui.shared import pngio
 
 W, H = 800, 600        # 1 px a unit: the square is one pixel, the cell grid is the pixel grid
 SIZE = "800x600"

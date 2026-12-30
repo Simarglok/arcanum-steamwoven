@@ -1,6 +1,6 @@
 """ARC-UI-2933: the schematic window's background layers (TRD "Schematic record constructor (ARC-UI-3152)", layers 1 and 3).
 
-    python3 -B tools/steamwoven_ui/schematic.py surface --wood WOOD.png --paper PAPER.png [--tone original|accepted] [--out DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematics/schematic.py surface --wood WOOD.png --paper PAPER.png [--tone original|accepted] [--out DIR] [--local-root DIR]
 
 Writes, only into an ignored `local/` folder:
 
@@ -28,9 +28,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-import pinned_source
-import schematic_run
-import tab_kit
+from tools.steamwoven_ui.shared import pinned_source
+from tools.steamwoven_ui.schematics import schematic_run, tab_kit
 
 K = 3.6                                        # master px per unit
 ZONE = (2880, 1440)
@@ -268,7 +267,7 @@ def backdrop(wood: Image.Image, window: np.ndarray, window_alpha: np.ndarray, st
 
 def plank_background(local_root: Path, out: Path) -> dict:
     """ARC-UI-5833: `backdrop.schematic_base` of the original's own plank (`plank.py`) under the upper strip's shade, its own light kept to the last row (ARC-UI-5925), with the tabs' cast shadow of `tab_shadow`."""
-    import plank
+    from tools.steamwoven_ui.materials import plank
     strips = kit_screen(local_root)
     zone = np.clip(np.rint(plank.shaded(plank.load(local_root))), 0, 255)
     seams = seams_in(strips, zone)

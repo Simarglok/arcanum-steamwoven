@@ -1,4 +1,4 @@
-"""ARC-UI-4229: synthetic-picture tests of the schematic record constructor. No game byte. Run inside the locked venv: `python3 -B tools/steamwoven_ui/schematic.py self-test`
+"""ARC-UI-4229: synthetic-picture tests of the schematic record constructor. No game byte. Run inside the locked venv: `python3 -B tools/steamwoven_ui/schematics/schematic.py self-test`
 (a missing numpy, scipy or Pillow is a failed run, never a skip)."""
 from __future__ import annotations
 
@@ -15,15 +15,10 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-import fit  # noqa: E402
-import pngio  # noqa: E402
-import schematic  # noqa: E402
-import schematic_context  # noqa: E402
-import schematic_core as core  # noqa: E402
-import schematic_run  # noqa: E402
-import schematic_sheet  # noqa: E402
+from tools.steamwoven_ui.shared import fit, pngio  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic, schematic_context, schematic_core as core, schematic_run, schematic_sheet  # noqa: E402
 
 MAGENTA, BROWN = (255, 0, 255), (120, 80, 40)
 PAPER = np.array([230.0, 210.0, 170.0])
@@ -553,7 +548,7 @@ class OwnerLines(unittest.TestCase):
     """The sheet rules of 2026-12-10: the first line says what the owner decides, the list says it is reference, a row label is only what needs his eye."""
 
     def test_headline_is_the_first_line_and_grows_the_sheet(self):
-        import schematic_sheet as sheet
+        from tools.steamwoven_ui.schematics import schematic_sheet as sheet
         image = Image.new("RGB", (800, 200), (60, 60, 64))
         out = sheet.headline(image, "DECIDE: is it acceptable?")
         self.assertGreater(out.height, image.height)
@@ -563,7 +558,7 @@ class OwnerLines(unittest.TestCase):
         self.assertEqual(np.asarray(out)[-1, 5].tolist(), np.asarray(image)[-1, 5].tolist())
 
     def test_a_failing_row_stays_marked_and_a_quiet_one_has_no_label(self):
-        import schematic_sheet as sheet
+        from tools.steamwoven_ui.schematics import schematic_sheet as sheet
         passing, failing = {"art": 510, "numbers": {"failures": []}}, {"art": 514, "numbers": {"failures": ["shape: x"]}}
         self.assertEqual(sheet.row_labels(passing), [])
         self.assertEqual(sheet.row_labels(failing), [sheet.FAILED_LABEL])
@@ -583,7 +578,7 @@ class OwnerLines(unittest.TestCase):
         self.assertIn("names an art no --record builds", err.getvalue())
 
     def test_the_wording_constants(self):
-        import schematic_sheet as sheet
+        from tools.steamwoven_ui.schematics import schematic_sheet as sheet
         self.assertTrue(sheet.LIST_LINE.startswith("REFERENCE"))
         self.assertIn("nothing to decide", sheet.LIST_LINE)
         self.assertIn("nothing to decide", sheet.REFERENCE_LINE)

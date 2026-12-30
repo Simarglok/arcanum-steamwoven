@@ -6,7 +6,7 @@ at the original coordinates, and the result is baked into the HD frame of the sa
 frame, with the ART's size and alpha geometry (the pack's `legacy`, `legacySmooth` or `masked` rule). The layout file
 (JSON, below) names the images; nothing here holds or produces original art, the images and outputs are local files.
 
-    python3 -B tools/steamwoven_ui/assemble.py LAYOUT.json --out DIR [--dry-run] [--json]
+    python3 -B tools/steamwoven_ui/kit/assemble.py LAYOUT.json --out DIR [--dry-run] [--json]
 
 `--dry-run` does everything (reads the images, composes, bakes, runs the alpha gates, prints the plan) and writes nothing.
 Standard library only.
@@ -22,12 +22,9 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
 
-try:
-    from tools.steamwoven_ui import pngio
-    from tools.steamwoven_ui.pngio import Image
-except ImportError:  # run as a script: python3 tools/steamwoven_ui/assemble.py
-    import pngio  # type: ignore[no-redef]
-    from pngio import Image  # type: ignore[no-redef]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.shared.pngio import Image
 
 KIND = "arcanum-steamwoven-kit-layout"
 VERSION = 1
@@ -486,7 +483,7 @@ def bake_alpha(color: Image, legacy: Image, scale: int, mode: str) -> tuple[Imag
 
 # --- the kit manifest (tools/steamwoven_ui/kit.json, ARC-DEV-2454) ---------------------------------------------------------
 
-DEFAULT_MANIFEST = Path(__file__).resolve().parent / "kit.json"
+DEFAULT_MANIFEST = Path(__file__).resolve().parents[1] / "kit.json"
 KIT_MASTER_SCALE = Fraction(18, 5)  # 3.6 master px per original unit (TRD "Master")
 
 
@@ -684,10 +681,7 @@ def assemble(layout: Layout, out_dir: Path | None = None, manifest: dict[str, di
 
 def _warn_out(tool: str, *paths) -> None:
     """ARC-DEV-3277: warn when an output folder is inside a worktree or a temp folder (the images are lost there)."""
-    try:
-        from tools.steamwoven_ui import image_archive
-    except ImportError:
-        import image_archive  # type: ignore
+    from tools.steamwoven_ui import image_archive
     for path in paths:
         image_archive.warn_if_ephemeral(path, tool)
 

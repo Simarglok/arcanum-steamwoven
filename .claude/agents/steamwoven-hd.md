@@ -32,7 +32,7 @@ can decide.
   stroke share of a dome or well, shadow darkening. Use short `python3` scripts
   that write only to a scratch folder (`mktemp -d`, never a worktree or the main
   checkout). The system `python3` has no Pillow: read and write PNG with
-  `tools/steamwoven_ui/pngio.py` (pure Python) or ImageMagick `magick`.
+  `tools/steamwoven_ui/shared/pngio.py` (pure Python) or ImageMagick `magick`.
   Original behaviour (which frame a state shows, when a control is visible) comes from the executable exports; when the
   issue needs a reading you cannot settle in a few functions, return and ask the
   caller to run `arc-exe-reader`; the caller continues you with `SendMessage`
@@ -43,7 +43,7 @@ can decide.
 - **Codex** only as `.claude/skills/steamwoven-codex-images/SKILL.md` says (read it
   and follow it with Bash: the runner `codex_batch.py` and its pinned model); the
   batch name carries the task number and its inbox folder must not exist yet.
-- **Kit parts**: `tools/steamwoven_ui/` tools, a `kit.json` row, `kit_check.py`,
+- **Kit parts**: `tools/steamwoven_ui/` tools ([their folders](../../docs/ui/steamwoven-tool-folders.md)), a `kit.json` row, `kit_check.py`,
   unit tests beside the tool. A part reaches the game only after install
   (`kit_install.py parts`, never a script of the task); confirm it in the
   viewer's start-up `kit:` line and its skip lines. **Every smoke run and run

@@ -7,8 +7,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
-import item_core as core
-import schematic_sheet
+from tools.steamwoven_ui.items import item_core as core
+from tools.steamwoven_ui.schematics import schematic_sheet
 
 GAME = 2.4                              # px a unit at 2560x1440
 CELL = 32                               # units of a cell of the item grids

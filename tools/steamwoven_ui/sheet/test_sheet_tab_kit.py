@@ -6,8 +6,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.steamwoven_ui import centring_check, pngio, ring_retone, sheet_tab_kit as stk
-from tools.steamwoven_ui.test_ring_retone import synthetic
+from tools.steamwoven_ui.checks import centring_check
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.controls import ring_retone
+from tools.steamwoven_ui.sheet import sheet_tab_kit as stk
+from tools.steamwoven_ui.controls.test_ring_retone import synthetic
 
 
 def plate(offset: float = 0.0, size: int = 138) -> pngio.Image:   # 138 px is the master; a smaller one keeps the proportions (the tests are pure Python)

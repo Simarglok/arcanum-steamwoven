@@ -11,7 +11,9 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from tools.steamwoven_ui import centring_check, pngio, ring_kit, socket_check
+from tools.steamwoven_ui.checks import centring_check, socket_check
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.controls import ring_kit
 
 # A part whose socket is the middle of its frame, with overlay states (the bar's round button, 39 units).
 PART = next(p for p in socket_check.socketed() if p.name == "plate.combat_button")
@@ -368,7 +370,7 @@ class RingTest(unittest.TestCase):
                 self.assertIsNone(centring_check.ring_socket_shift("barter-follower", part, original, arts))
 
     def test_the_ring_sockets_are_the_viewers(self):
-        text = (Path(__file__).resolve().parents[2] / "src/Arcanum.Presentation/SteamwovenMenuParts.cs").read_text(encoding="utf-8")
+        text = (Path(__file__).resolve().parents[3] / "src/Arcanum.Presentation/SteamwovenMenuParts.cs").read_text(encoding="utf-8")
         for (_, art), sockets in centring_check.RING_SOCKETS.items():
             side = "Left" if art == 757 else "Right"
             rows = re.findall(rf"Cycle{side}Art, (\d+), (\d+)\)\] = new\(BarRing, \d+, ([\d.]+), BodyTop \+ ([\d.]+)\)", text)
@@ -584,7 +586,7 @@ class MenuRingTest(unittest.TestCase):
     def test_the_domes_are_the_composers_discs(self):
         """The numbers of the check and of `SteamwovenKitTable` (the composer puts the ring on them) are one."""
         import re
-        source = (Path(centring_check.__file__).resolve().parents[2] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text()
+        source = (Path(centring_check.__file__).resolve().parents[3] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text()
         found = {name: (float(x), float(y)) for name, x, y in re.findall(r"(MenuBackDisc|MenuNextDisc) = \((-?[\d.]+), (-?[\d.]+)\)", source)}
         self.assertEqual({"MenuBackDisc": centring_check.BUTTON_DOMES[323], "MenuNextDisc": centring_check.BUTTON_DOMES[321]}, found)
 
@@ -757,7 +759,7 @@ class SheetTabPlateTest(unittest.TestCase):
         self.assertTrue(all(not row.passed for row in off.values()), off)
 
     def test_the_socket_shift_is_the_sheet_tab_kits(self):
-        from tools.steamwoven_ui import sheet_tab_kit
+        from tools.steamwoven_ui.sheet import sheet_tab_kit
         self.assertEqual(centring_check.TAB_SOCKET_SHIFT, sheet_tab_kit.socket_offset())
         self.assertLessEqual(centring_check.TAB_PLATES, centring_check.DARK_DISC_PLATES)
 

@@ -5,7 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.steamwoven_ui import build_kit, fixtures, kit_check, pngio
+from tools.steamwoven_ui.kit import build_kit, fixtures, kit_check
+from tools.steamwoven_ui.shared import pngio
 
 
 class FixtureTests(unittest.TestCase):

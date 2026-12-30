@@ -68,7 +68,7 @@ def load(game_dir: Path | None) -> dict[int, dict]:
     """Every record's context from the installed game, or {} when it cannot be read (never an error: the sheets still build)."""
     if game_dir is None:
         return {}
-    hd_font = str(Path(__file__).resolve().parents[1] / "hd_font")
+    hd_font = str(Path(__file__).resolve().parents[2] / "hd_font")
     sys.path.insert(0, hd_font)
     try:
         import artfont

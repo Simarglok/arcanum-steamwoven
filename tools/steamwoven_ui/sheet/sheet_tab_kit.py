@@ -1,11 +1,11 @@
 """ARC-UI-4488: the character sheet's three tabs (arts 34, 35, 36) as ringless domes and their one ring part, `hardware.sheet_tab_ring`.
 
-    python3 -B tools/steamwoven_ui/sheet_tab_kit.py target --out TARGET.json [--local-root DIR]
-    python3 -B tools/steamwoven_ui/sheet_tab_kit.py ring   --pre RING.png --target TARGET.json --out RING.png [--factor F] [--gap-darken D]
-    python3 -B tools/steamwoven_ui/sheet_tab_kit.py plates --masters DIR --out DIR [--report]
-    python3 -B tools/steamwoven_ui/sheet_tab_kit.py pressed-rim --masters DIR --out DIR [--local-root DIR]
-    python3 -B tools/steamwoven_ui/sheet_tab_kit.py to-socket --masters DIR --out DIR
-    python3 -B tools/steamwoven_ui/sheet_tab_kit.py measure --masters DIR
+    python3 -B tools/steamwoven_ui/sheet/sheet_tab_kit.py target --out TARGET.json [--local-root DIR]
+    python3 -B tools/steamwoven_ui/sheet/sheet_tab_kit.py ring   --pre RING.png --target TARGET.json --out RING.png [--factor F] [--gap-darken D]
+    python3 -B tools/steamwoven_ui/sheet/sheet_tab_kit.py plates --masters DIR --out DIR [--report]
+    python3 -B tools/steamwoven_ui/sheet/sheet_tab_kit.py pressed-rim --masters DIR --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/sheet/sheet_tab_kit.py to-socket --masters DIR --out DIR
+    python3 -B tools/steamwoven_ui/sheet/sheet_tab_kit.py measure --masters DIR
 
 The owner's rule of 2026-12-11 (#2929, playbook rule 7): a round button or tab in a brass-ringed socket has one ring, drawn by a separate hardware part as on the bottom strip (#4226); the background holds none and the
 button part is a dome without a ring of its own.
@@ -36,11 +36,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import centring_check, pngio, plate_rim_even, prompt_library, ring_retone, round_kit  # noqa: E402
+from tools.steamwoven_ui.checks import centring_check  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
+from tools.steamwoven_ui.controls import plate_rim_even, ring_retone, round_kit  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
 TOOL_VERSION = 1
 NAMES = ("char_common_skills", "char_tech_skills", "char_spells_skills")

@@ -9,9 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from . import pngio
-from . import school_align as sa
-from . import school_kit as sk
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.sheet import school_align as sa, school_kit as sk
 
 TAB = sk.TABS[0]            # art 11, 24 x 24 units, master 84 x 84
 HD = 96                     # pack pixels (4 per unit)

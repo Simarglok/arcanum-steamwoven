@@ -1,7 +1,7 @@
 """ARC-UI-5961: the signs of the character sheet's three round tabs (arts 34, 35, 36) by rule E, at rest, under the pointer and pressed.
 
-    python3 -B tools/steamwoven_ui/sheet_tab_signs.py build --masters DIR --out DIR [--local-root DIR]
-    python3 -B tools/steamwoven_ui/sheet_tab_signs.py measure DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/sheet/sheet_tab_signs.py build --masters DIR --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/sheet/sheet_tab_signs.py measure DIR [--local-root DIR]
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). `build` writes nine layers into DIR (an ignored `local/` folder): the glyph and the hover and pressed overlays of each tab.
 `measure` prints the share of the original's light and dark contrast each lit sign keeps, reduced to the original's cells, beside the bottom strip's.
@@ -26,9 +26,9 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import strip_details as sd  # noqa: E402
-from tab_render_check import GLYPH_SHIFT  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.strips import strip_details as sd  # noqa: E402
+from tools.steamwoven_ui.checks.tab_render_check import GLYPH_SHIFT  # noqa: E402
 
 FACE, S = sd.FACE, sd.S
 SHIELD_TOP = [(11.0, 9.0), (30.0, 9.0), (30.0, 17.0), (18.9, 17.0), (17.6, 15.6), (15.9, 14.2), (13.7, 13.3), (11.0, 13.0)]
@@ -195,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--local-root", type=Path)
     args = parser.parse_args(argv)
     if args.local_root is None:
-        import fit
+        from tools.steamwoven_ui.shared import fit
         args.local_root = fit.default_local_root()
     masters, folder = args.masters or args.local_root / "masters", args.out or args.folder
     if folder is None:

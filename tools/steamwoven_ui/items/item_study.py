@@ -1,6 +1,6 @@
 """ARC-UI-6177: synthetic items for the item tools, and the study of how many small ones one generated picture may hold (docs/ui/item-picture-recipe.md).
 
-    python3 -B tools/steamwoven_ui/item_batch.py study [--part N/M]
+    python3 -B tools/steamwoven_ui/items/item_batch.py study [--part N/M]
 
 Nothing of the game is read. An item is drawn by rule (outline, material with scratches, one thin part, light from the upper left) at any scale: at 1 px a unit with a dark rim it
 stands for the original, at the sheet's scale on the flat ground, moved and scaled a little, for what a generator returns. So the study measures the layout, the cut and the
@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-import item_core as core
+from tools.steamwoven_ui.items import item_core as core
 
 SHAPES = ("flask", "ring", "blade", "gear")
 FINE = 16                               # px a unit of the drawn truth

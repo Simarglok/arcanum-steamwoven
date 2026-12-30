@@ -1,7 +1,7 @@
 """ARC-UI-3356: the lit signs of the small stone buttons by rule E: Add and Remove (arts 647, 648) and the follower panel's buttons (501, 502, 506 to 509).
 
-    python3 -B tools/steamwoven_ui/stone_sign.py build --out DIR [--local-root DIR] [--pack DIR] [--scale master|pack]
-    python3 -B tools/steamwoven_ui/stone_sign.py compare DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/controls/stone_sign.py build --out DIR [--local-root DIR] [--pack DIR] [--scale master|pack]
+    python3 -B tools/steamwoven_ui/controls/stone_sign.py compare DIR [--local-root DIR]
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). `build` writes the fourteen plates into DIR, an ignored `local/` folder: at the kit's master size,
 or (`--scale pack`) at the HD pack's 4 px a unit, for a preview in the game. `compare` prints the mean colours of the light cells, the dark cells and the stone, the original's beside each plate's, reduced to the original's cells.
@@ -25,8 +25,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import family_backdrop as fb  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.inventory import family_backdrop as fb  # noqa: E402
 
 SAMPLES = 8                                       # each pixel is the mean of 8 x 8 points: the edges of shape and cells are even
 SLAB = ("small-sheets/plate-schem-slab.png", 35.0, (60, 60))   # the slab of art 568: px a unit it is read at, and the corner it is read from

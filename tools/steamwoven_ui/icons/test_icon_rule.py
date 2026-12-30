@@ -8,8 +8,10 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from tools.steamwoven_ui import icon_rule, pack_plan, pngio
-from tools.steamwoven_ui.pngio import Image
+from tools.steamwoven_ui.icons import icon_rule
+from tools.steamwoven_ui.kit import pack_plan
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.shared.pngio import Image
 
 S = icon_rule.SCALE
 
@@ -121,7 +123,7 @@ class FilesTests(unittest.TestCase):
             icon_rule.check_out_dir(Path(tmp))
 
     def test_written_frames_become_a_plan(self) -> None:
-        from tools.steamwoven_ui import census
+        from tools.steamwoven_ui.kit import census
         art = census.CensusArt("679", "scroll-0", (3, 2), 1, "picture", "B-ICONS", (), "drawn")
         original = solid(3, 2, (9, 9, 9, 255))
         with tempfile.TemporaryDirectory() as tmp:
@@ -133,7 +135,7 @@ class FilesTests(unittest.TestCase):
             self.assertEqual(len(plan.document["items"]), 1)
 
     def test_a_frame_of_the_wrong_size_is_refused_by_the_plan(self) -> None:
-        from tools.steamwoven_ui import census
+        from tools.steamwoven_ui.kit import census
         art = census.CensusArt("679", "scroll-0", (3, 2), 1, "picture", "B-ICONS", (), "drawn")
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)

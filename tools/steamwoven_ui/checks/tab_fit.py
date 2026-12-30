@@ -1,6 +1,6 @@
 """ARC-UI-4488: the sheet tabs' centring in real kit renders, measured two ways and against the original drawn by the game's own scale.
 
-    python3 -B tools/steamwoven_ui/tab_fit.py --captures DIR --prefix c-hud-steamwoven-kit-2560x1440 --masters DIR --size 2560x1440 [--local-root DIR] [--json OUT.json]
+    python3 -B tools/steamwoven_ui/checks/tab_fit.py --captures DIR --prefix c-hud-steamwoven-kit-2560x1440 --masters DIR --size 2560x1440 [--local-root DIR] [--json OUT.json]
 
 Run with the private venv of `schematic.py` (numpy, scipy, Pillow). Per tab (34, 35, 36) and state (idle, hover, pressed), in original units:
 
@@ -22,8 +22,9 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.steamwoven_ui import prompt_library, tab_render_check as trc  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
+from tools.steamwoven_ui.checks import tab_render_check as trc  # noqa: E402
 
 STATES = ("idle", "hover", "pressed")
 FRAME = {"idle": 0, "pressed": 1, "hover": 2}           # the original art's frame order

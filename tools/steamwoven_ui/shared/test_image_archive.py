@@ -13,7 +13,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from tools.steamwoven_ui import fixtures, image_archive as ia
+from tools.steamwoven_ui.kit import fixtures
+from tools.steamwoven_ui import image_archive as ia
 
 
 def fake_png(width: int, height: int, tag: int = 0) -> bytes:

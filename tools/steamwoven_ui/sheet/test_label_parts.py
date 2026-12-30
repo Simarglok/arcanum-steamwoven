@@ -5,7 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.steamwoven_ui import build_kit, doll_rim, fixtures, label_parts, pngio, follower_plate, sheet_parts, window_parts
+from tools.steamwoven_ui.kit import build_kit, fixtures
+from tools.steamwoven_ui.inventory import doll_rim, follower_plate, window_parts
+from tools.steamwoven_ui.sheet import label_parts, sheet_parts
+from tools.steamwoven_ui.shared import pngio
 
 
 def frame_with_letters() -> pngio.Image:

@@ -1,7 +1,7 @@
 """ARC-UI-6178: the ready folder of the schematic record pictures that Codex moderation refused, for another image service, and the way back.
 
-    python3 -B tools/steamwoven_ui/schematic_other.py pack [--arts ART,ART] [--new-prompts] [--out DIR] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/schematic_other.py return [--arts ART,ART] [--results DIR] [--out DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematics/schematic_other.py pack [--arts ART,ART] [--new-prompts] [--out DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematics/schematic_other.py return [--arts ART,ART] [--results DIR] [--out DIR] [--local-root DIR]
 
 `pack` makes `<local root>/other-service/` from the raw folders of `schematic.py refused`, `prompts/schematic/other-service.json` and `other-service.txt`: per record
 `attach/` (the pictures to send, numbered as the prompt names them), `prompt.txt`, `more/` (every other source picture) and `refused/` (the refused prompt and the answers),
@@ -19,10 +19,9 @@ import shutil
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-import prompt_library  # noqa: E402
-import schematic  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic  # noqa: E402
 
 FOLDER = prompt_library.PROMPTS / "schematic"
 RAW = Path("work") / "ARC-UI-2486" / "other-service"
@@ -66,7 +65,7 @@ def cleaned(picture, template):
     """The record picture on white without its paper and grid, in brown ink tones, on the generator's 4:3 canvas."""
     import numpy as np
     from PIL import Image
-    import schematic_core as core
+    from tools.steamwoven_ui.schematics import schematic_core as core
     ink = np.clip((core.original_ink(picture, template) - LAYOUT_HAZE) / (1 - LAYOUT_HAZE), 0, 1)
     light = (1 - ink) ** LAYOUT_CONTRAST
     tones = Image.fromarray(np.rint(np.stack([light ** 0.8, light, light ** 1.4], -1) * 255).astype(np.uint8))
@@ -116,14 +115,13 @@ def style_sheet(paths: list[Path]):
 
 def masters() -> dict[int, str]:
     """Art number -> kit part of every record picture."""
-    import schematic_run
+    from tools.steamwoven_ui.schematics import schematic_run
     return {art: f"picture.{name.lower().replace('.', '_')}" for art, name in schematic_run.schematic_arts().items()}
 
 
 def write_record(data: dict, art: int, local_root: Path, out: Path, template, new_prompts: bool = False) -> Path:
     from PIL import Image
-    import schematic_batch
-    import schematic_run
+    from tools.steamwoven_ui.schematics import schematic_batch, schematic_run
     record, raw = data["records"][str(art)], local_root / RAW / str(art)
     if not raw.is_dir():
         raise ValueError(f"art {art}: no folder {raw} (schematic.py refused --arts {art})")
@@ -161,7 +159,7 @@ def list_rows(data: dict) -> list[tuple[str, str, str, str]]:
 
 
 def pack(arts: set[int], local_root: Path, out: Path, new_prompts: bool = False) -> int:
-    import schematic_run
+    from tools.steamwoven_ui.schematics import schematic_run
     data = load()
     known = {int(a) for a in data["records"]}
     if arts - known:

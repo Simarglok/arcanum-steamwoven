@@ -11,9 +11,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from tools.steamwoven_ui import centring_check, fit, hud_ring_build as hr, pngio  # noqa: E402
+from tools.steamwoven_ui.checks import centring_check  # noqa: E402
+from tools.steamwoven_ui.shared import fit, pngio  # noqa: E402
+from tools.steamwoven_ui.strips import hud_ring_build as hr  # noqa: E402
 
 
 def frames(root: Path) -> Path:

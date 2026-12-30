@@ -8,7 +8,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 import tempfile
 
-from . import pngio, surface_metrics
+from tools.steamwoven_ui.shared import pngio
+from tools.steamwoven_ui.materials import surface_metrics
 
 
 def from_luma(w: int, h: int, fn) -> pngio.Image:

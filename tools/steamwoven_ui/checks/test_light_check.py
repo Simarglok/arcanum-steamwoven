@@ -14,7 +14,9 @@ from unittest import mock
 import numpy as np
 from PIL import Image
 
-from tools.steamwoven_ui import follower_plate, hud_ring_build, light_check as lc, strip_details
+from tools.steamwoven_ui.inventory import follower_plate
+from tools.steamwoven_ui.strips import hud_ring_build, strip_details
+from tools.steamwoven_ui.checks import light_check as lc
 
 
 def button(size: int, light: float | None, scale: float = 1.0, shadow: float | None = None, glint: float = 90.0) -> np.ndarray:

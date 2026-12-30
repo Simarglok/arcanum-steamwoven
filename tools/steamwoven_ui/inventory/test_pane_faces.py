@@ -7,8 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(1, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 try:
     import numpy as np
     from PIL import Image
@@ -16,10 +15,10 @@ try:
 except ImportError:
     np = None
 if np is not None:
-    import fit
-    import iron_panes as ip
-    import pane_faces as pf
-    from tools.steamwoven_ui import socket_check
+    from tools.steamwoven_ui.shared import fit
+    from tools.steamwoven_ui.strips import iron_panes as ip
+    from tools.steamwoven_ui.inventory import pane_faces as pf
+    from tools.steamwoven_ui.checks import socket_check
 
 
 def circle(alpha, k):

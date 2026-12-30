@@ -6,11 +6,11 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 try:
     import numpy as np
-    import cover_foot
+    from tools.steamwoven_ui.books import cover_foot
 except ImportError as error:                     # the private venv of schematic.py
     raise unittest.SkipTest(f"needs numpy and scipy: {error}")
 

@@ -1,4 +1,4 @@
-"""ARC-UI-6347: the two-field request of a refused schematic record and the way back, on synthetic pictures. No game byte. In the locked venv: `python3 -B tools/steamwoven_ui/schematic.py self-test`."""
+"""ARC-UI-6347: the two-field request of a refused schematic record and the way back, on synthetic pictures. No game byte. In the locked venv: `python3 -B tools/steamwoven_ui/schematics/schematic.py self-test`."""
 from __future__ import annotations
 
 import sys
@@ -8,10 +8,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-import schematic_other as other  # noqa: E402
-import schematic_pair as pair  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic_other as other, schematic_pair as pair  # noqa: E402
 
 GREEN, BROWN = (0, 255, 0), (120, 80, 40)
 WIDTH, HEIGHT = pair.SIZE

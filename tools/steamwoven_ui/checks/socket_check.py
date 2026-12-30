@@ -1,6 +1,6 @@
 """ARC-DEV-4214: the centre and the alpha edge of every kit face that stands in a socket (TRD SWI-VER-8 and SWI-VER-9).
 
-    python3 -B tools/steamwoven_ui/socket_check.py [--masters DIR] [--only NAME,...] [--ground R,G,B] [--all]
+    python3 -B tools/steamwoven_ui/checks/socket_check.py [--masters DIR] [--only NAME,...] [--ground R,G,B] [--all]
 
 `--masters` names any folder of `<part id>.png` files: the masters (default `local/steamwoven-ui/masters` of the main checkout) or one baked step (`local/steamwoven-ui/baked/<step>`). `kit_check.py` runs the same check;
 `kit_install.py` prints its findings as warnings. Nothing is written and no picture is kept. Exit 0 = pass, 1 = a part failed, 2 = an input could not be used.
@@ -41,11 +41,14 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import big_button_kit, hardware_kit, pngio, ring_button_kit, ring_kit, round_kit, school_kit, small_kit  # noqa: E402
+from tools.steamwoven_ui.menus import big_button_kit  # noqa: E402
+from tools.steamwoven_ui.controls import hardware_kit, ring_button_kit, ring_kit, round_kit, small_kit  # noqa: E402
+from tools.steamwoven_ui.shared import pngio  # noqa: E402
+from tools.steamwoven_ui.sheet import school_kit  # noqa: E402
 
 CENTRE_LIMIT = 0.05      # original units (the owner's accepted bound, HD playbook "How a look is approved")
 EDGE_LOW = 16            # below this alpha nobody sees the pixel
@@ -264,7 +267,7 @@ DOME_PLATES = frozenset({"plate.char_common_skills", "plate.char_tech_skills", "
 
 def dome_offset(part: Socketed, idle: pngio.Image) -> tuple[float, float] | None:
     """(dx, dy) in original units from the canvas' middle to the visible dome of the idle face, None when it cannot be fitted."""
-    from tools.steamwoven_ui import centring_check  # noqa: PLC0415  (it imports this module)
+    from tools.steamwoven_ui.checks import centring_check  # noqa: PLC0415  (it imports this module)
     fit = centring_check.visible_dome(idle)
     return None if fit is None else ((fit[0] - idle.w / 2.0) * part.units[0] / idle.w, (fit[1] - idle.h / 2.0) * part.units[1] / idle.h)
 
@@ -375,7 +378,7 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("--ground takes R,G,B of 0 to 255")
         folder = args.masters
         if folder is None:
-            from tools.steamwoven_ui import fit  # noqa: PLC0415
+            from tools.steamwoven_ui.shared import fit  # noqa: PLC0415
             folder = fit.default_local_root() / "masters"
         if not folder.is_dir():
             raise ValueError(f"no folder {folder}")

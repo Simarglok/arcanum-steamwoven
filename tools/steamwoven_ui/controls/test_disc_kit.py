@@ -10,11 +10,9 @@ from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from . import button_kit as bk
-from . import disc_kit as dk
-from . import pinned_source, pngio
-from . import round_kit as rk
-from .test_pinned_source import plant
+from tools.steamwoven_ui.controls import button_kit as bk, disc_kit as dk, round_kit as rk
+from tools.steamwoven_ui.shared import pinned_source, pngio
+from tools.steamwoven_ui.shared.test_pinned_source import plant
 
 W, H = 24, 22
 FAM = dk.Family("test", "plate-test", (W, H), (84, 78), (10.0, 10.0), 10.0, (1, 1),

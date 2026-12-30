@@ -7,10 +7,9 @@ from pathlib import Path
 import unittest
 from unittest import mock
 
-from . import bake
-from . import build_kit
-from . import hardware_kit as hk
-from . import pngio
+from tools.steamwoven_ui.kit import bake, build_kit
+from tools.steamwoven_ui.controls import hardware_kit as hk
+from tools.steamwoven_ui.shared import pngio
 
 
 def lens_art(size: int = 89, wood: tuple[int, int, int] = (60, 45, 30)) -> pngio.Image:

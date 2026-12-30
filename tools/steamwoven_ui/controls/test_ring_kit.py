@@ -12,14 +12,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from . import bake
-from . import big_button_kit as bbk
-from . import fit
-from . import marker_kit as mk
-from . import pngio
-from . import ring_kit as rk
-from . import school_kit as sk
-from . import tone_check
+from tools.steamwoven_ui.kit import bake
+from tools.steamwoven_ui.menus import big_button_kit as bbk
+from tools.steamwoven_ui.shared import fit, pngio, tone_check
+from tools.steamwoven_ui.maps import marker_kit as mk
+from tools.steamwoven_ui.controls import ring_kit as rk
+from tools.steamwoven_ui.sheet import school_kit as sk
 
 PACKED = rk.ring_named("lil_accept")     # art 823, 28 x 29 units, master 102 x 102, three frames, from the pack
 TWO = rk.ring_named("tiny_butt")         # art 340, two frames, from the pack
@@ -696,7 +694,7 @@ class SheetTests(unittest.TestCase):
 class ViewerTableTests(unittest.TestCase):
     def test_the_viewers_ringed_buttons_are_this_tools_arts_with_their_circles(self):
         """ARC-UI-3347: `SteamwovenKitTable.RingFaces` names the plate of each ringed button outside the sheet's sockets, and `AreaKitRoundParts` holds its circle, as this tool's table does."""
-        source = (sk.HERE.parents[1] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
+        source = (sk.UI_TOOLS.parents[1] / "src" / "Arcanum.Presentation" / "SteamwovenKitComposer.cs").read_text(encoding="utf-8")
         block = source[source.index("RingFaces { get; }"):]
         block = block[:block.index("};")]
         viewer = {int(art): name for art, name in re.findall(r'\[(\d+)\] = "plate\.([a-z_]+)"', block)}

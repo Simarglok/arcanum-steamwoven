@@ -5,13 +5,12 @@ import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-for entry in (str(ROOT), str(ROOT / "tools" / "steamwoven_ui")):
-    if entry not in sys.path:
-        sys.path.insert(0, entry)
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
 try:
     import numpy as np
-    from tools.steamwoven_ui import menu_socket_build as ms, message_frame_build
+    from tools.steamwoven_ui.menus import menu_socket_build as ms
+    from tools.steamwoven_ui.strips import message_frame_build
 except ImportError as error:
     raise unittest.SkipTest("the private venv of schematic.py is needed") from error
 

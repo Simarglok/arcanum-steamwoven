@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """ARC-UI-3474: the fixtures of the inventory family and the schematic window as kit parts, cut out of the player's own HD frames of those windows.
 
-    python3 -B tools/steamwoven_ui/window_parts.py list
-    python3 -B tools/steamwoven_ui/window_parts.py build --pack HD_PACK_DIR [--out DIR] [--only ID,...]
-    python3 -B tools/steamwoven_ui/window_parts.py self-test
+    python3 -B tools/steamwoven_ui/inventory/window_parts.py list
+    python3 -B tools/steamwoven_ui/inventory/window_parts.py build --pack HD_PACK_DIR [--out DIR] [--only ID,...]
+    python3 -B tools/steamwoven_ui/inventory/window_parts.py self-test
 
 Arts 221, 223, 234, 235 and 365 bake in the pits and their brass rims, the figured frames of the name plate, the paper doll and the weapon and shield slots, the arrange legend, the blueprint page, the assemble
 channel and the two gears. The rule-drawn stand-ins of ARC-UI-3098 are flat shapes beside the earlier generative HD version the owner likes, so each part is cut from that HD frame (rule P, pack first; the method of
@@ -33,15 +33,11 @@ import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-try:
-    from . import fixtures, image_archive, label_parts, pngio, sheet_parts
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import fixtures  # type: ignore
-    import image_archive  # type: ignore
-    import label_parts  # type: ignore
-    import pngio  # type: ignore
-    import sheet_parts  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import fixtures
+from tools.steamwoven_ui import image_archive
+from tools.steamwoven_ui.sheet import label_parts, sheet_parts
+from tools.steamwoven_ui.shared import pngio
 
 HD = label_parts.HD  # HD frame pixels per original unit
 READ_MARGIN = sheet_parts.READ_MARGIN

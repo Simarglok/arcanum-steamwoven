@@ -5,13 +5,11 @@ import sys
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
-import item_core as core  # noqa: E402
-import item_study as study  # noqa: E402
+from tools.steamwoven_ui.items import item_core as core, item_study as study  # noqa: E402
 
 CANVAS = core.GRID_CANVAS
 

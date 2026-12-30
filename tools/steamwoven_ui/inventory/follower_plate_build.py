@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """ARC-UI-5995: the brass plate of the follower's barter window (`fixture.follower_plate`), made from the original's own picture.
 
-    PY -B tools/steamwoven_ui/follower_plate_build.py build --out DIR [--local-root DIR]     # PY: the private venv of schematic.py (numpy, scipy, Pillow)
-    PY -B tools/steamwoven_ui/follower_plate_build.py compare PICTURE [--local-root DIR]     # the light of each side and the face, original and picture, a pixel a unit
-    PY -B tools/steamwoven_ui/follower_plate_build.py self-test
+    PY -B tools/steamwoven_ui/inventory/follower_plate_build.py build --out DIR [--local-root DIR]     # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/inventory/follower_plate_build.py compare PICTURE [--local-root DIR]     # the light of each side and the face, original and picture, a pixel a unit
+    PY -B tools/steamwoven_ui/inventory/follower_plate_build.py self-test
 
 A frame round the picture box and a round lobe with a socket on each side (`follower_plate.py` holds the places). The original's light lies on narrow chamfers with sharp borders: near-white yellow at the top and upper left, a dimmer
 line at the left, dark at the lower right (light from the upper left, SWI-KIT-8), and the inner edge of the frame lit at the bottom and right. The frame's chamfers are the original's own pixel rows with the half-covered outer row left
@@ -21,11 +21,14 @@ from PIL import Image
 from scipy import ndimage as ndi
 from scipy.optimize import lsq_linear
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import brass, fixtures, follower_plate as places, prompt_library  # noqa: E402
+from tools.steamwoven_ui.materials import brass  # noqa: E402
+from tools.steamwoven_ui.kit import fixtures  # noqa: E402
+from tools.steamwoven_ui.inventory import follower_plate as places  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
 PART, ART = places.PLATE, "825-Barter_Follower"
 LUMA = np.array([0.299, 0.587, 0.114])
@@ -265,7 +268,7 @@ def measures(part: np.ndarray, art: np.ndarray) -> list[tuple[str, np.ndarray, n
 
 def self_test() -> int:
     import unittest
-    from tools.steamwoven_ui import test_follower_plate_build
+    from tools.steamwoven_ui.inventory import test_follower_plate_build
     return 0 if unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromModule(test_follower_plate_build)).wasSuccessful() else 1
 
 

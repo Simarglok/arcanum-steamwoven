@@ -19,10 +19,7 @@ from __future__ import annotations
 
 import math
 
-try:
-    from . import pngio
-except ImportError:  # run as a script's sibling
-    import pngio  # type: ignore
+from tools.steamwoven_ui.shared import pngio
 
 Image = pngio.Image
 Colour = tuple[float, float, float]

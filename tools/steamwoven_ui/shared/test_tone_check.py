@@ -8,7 +8,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from . import pngio, tone_check
+from tools.steamwoven_ui.shared import pngio, tone_check
 
 
 def banded(w: int, h: int, colors: list[tuple[int, int, int]], noise: int = 0) -> pngio.Image:
@@ -155,7 +155,7 @@ class ToneCheckTest(unittest.TestCase):
 
     def test_masks_file_matches_the_library_and_the_classes(self) -> None:
         masks = tone_check.load_masks()
-        library = json.loads((Path(tone_check.__file__).resolve().parent / "prompts" / "library.json").read_text(encoding="utf-8"))
+        library = json.loads((Path(tone_check.__file__).resolve().parents[1] / "prompts" / "library.json").read_text(encoding="utf-8"))
         self.assertEqual(sorted(masks["screens"]), sorted(library["context_screens"]))
         rects = list(masks["strip_counters"])
         for spec in masks["screens"].values():

@@ -11,9 +11,9 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import clock_fresco as cf  # noqa: E402
-import fit  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.strips import clock_fresco as cf  # noqa: E402
+from tools.steamwoven_ui.shared import fit  # noqa: E402
 
 
 def circle(step: float = 0.0) -> np.ndarray:
@@ -105,7 +105,7 @@ class PaintTests(unittest.TestCase):
 
 class OwnerTests(unittest.TestCase):
     def test_the_manifest_names_the_one_writer_and_fit_refuses_the_parts(self):
-        rows = {p["id"]: p for p in json.loads((Path(cf.__file__).parent / "kit.json").read_text(encoding="utf-8"))["parts"]}
+        rows = {p["id"]: p for p in json.loads((Path(cf.__file__).parents[1] / "kit.json").read_text(encoding="utf-8"))["parts"]}
         self.assertEqual(len(fit.CLOCK_SKY), 9)
         with tempfile.TemporaryDirectory() as folder:
             for part in sorted(fit.CLOCK_SKY):

@@ -2,11 +2,11 @@
 """ARC-UI-3261 (batch B-HARDWARE, slice 3): the small hardware of the windows BY RULE from the original's own frames (no Codex): the lens rings, the hotkey slot insets, the wood of the maintain slots and
 their plugs, and three small selection frames (arts 198 222 231 232 233 367 670 746, 172 to 181, 188 to 192, 628 to 632, 646, 332, 314; 31 arts, 33 parts: the whole lens ring and its filled look are two parts of their own).
 
-    python3 -B tools/steamwoven_ui/hardware_kit.py plan
-    python3 -B tools/steamwoven_ui/hardware_kit.py rule  [--only PART,...] [--dry-run] [--frames DIR] [--local-root DIR]    (the masters and their rule records)
-    python3 -B tools/steamwoven_ui/hardware_kit.py shadow [--dry-run] [--out DIR] [--local-root DIR]                        (ARC-UI-4388: the whole lens rings of the masters get their shadow, 354 -> 378 px)
-    python3 -B tools/steamwoven_ui/hardware_kit.py sheet --out FILE [--zoom N] [--frames DIR] [--local-root DIR]            (before / after composite with English labels, needs ImageMagick)
-    python3 -B tools/steamwoven_ui/hardware_kit.py self-test
+    python3 -B tools/steamwoven_ui/controls/hardware_kit.py plan
+    python3 -B tools/steamwoven_ui/controls/hardware_kit.py rule  [--only PART,...] [--dry-run] [--frames DIR] [--local-root DIR]    (the masters and their rule records)
+    python3 -B tools/steamwoven_ui/controls/hardware_kit.py shadow [--dry-run] [--out DIR] [--local-root DIR]                        (ARC-UI-4388: the whole lens rings of the masters get their shadow, 354 -> 378 px)
+    python3 -B tools/steamwoven_ui/controls/hardware_kit.py sheet --out FILE [--zoom N] [--frames DIR] [--local-root DIR]            (before / after composite with English labels, needs ImageMagick)
+    python3 -B tools/steamwoven_ui/controls/hardware_kit.py self-test
 
 The rules (TRD SWI-KIT, the owner's rules: the original's muted palette and lighting, no added ornament; the old art's wood in a corner is NOT part of a hardware part, SWI-LAY-12 / #3101):
 
@@ -40,22 +40,17 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-try:
-    from . import bake, fit, pinned_source, pngio, prompt_library
-except ImportError:  # run as a script
-    sys.path.insert(0, str(HERE))
-    import bake  # type: ignore
-    import fit  # type: ignore
-    import pinned_source  # type: ignore
-    import pngio  # type: ignore
-    import prompt_library  # type: ignore
+UI_TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.kit import bake
+from tools.steamwoven_ui.shared import fit, pinned_source, pngio
+from tools.steamwoven_ui.codex import prompt_library
 
 TOOL_VERSION = 3
 BATCH = "B-HARDWARE"
 GRID = 6
 LABEL_FONT = "/System/Library/Fonts/Supplemental/Arial.ttf"   # the labels of a composite are English (project rule)
-MANIFEST = HERE / "kit.json"
+MANIFEST = UI_TOOLS / "kit.json"
 
 # the lens ring
 RING_WIDTH_MAX = 3.8          # the widest gold band the part's canvas holds beyond the dark line (LENS_PAD master px round the circle); a trial build (`rule --ring-width`) goes from 1 up to it
@@ -902,7 +897,7 @@ def cmd_shadow(args: argparse.Namespace) -> int:
 
 
 def cmd_self_test(args: argparse.Namespace) -> int:
-    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.test_hardware_kit"], cwd=HERE.parents[1]).returncode
+    code = subprocess.run([sys.executable, "-B", "-m", "unittest", "tools.steamwoven_ui.controls.test_hardware_kit"], cwd=UI_TOOLS.parents[1]).returncode
     print("HARDWARE KIT self-test " + ("PASS" if code == 0 else "FAIL"))
     return 0 if code == 0 else 1
 

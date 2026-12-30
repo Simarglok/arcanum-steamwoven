@@ -1,7 +1,7 @@
 """ARC-UI-6416: the button edge of the 80 spell icons (32 x 32 units, raised and pressed) for the HD pack's frames.
 
-    python3 -B tools/steamwoven_ui/spell_icon_edge.py measure [--local-root DIR] [--pack DIR]
-    python3 -B tools/steamwoven_ui/spell_icon_edge.py build --out DIR [--local-root DIR] [--pack DIR]
+    python3 -B tools/steamwoven_ui/icons/spell_icon_edge.py measure [--local-root DIR] [--pack DIR]
+    python3 -B tools/steamwoven_ui/icons/spell_icon_edge.py build --out DIR [--local-root DIR] [--pack DIR]
 
 (with the private venv of `schematic.py`: numpy, scipy, Pillow). The original's icon is a button with an edge one unit wide: raised, it is light at the left and the top and dark at the right and the bottom; pressed, it is dark on all four sides.
 The pack's frames `character-sheet/spells/s_*-f00N.png` (128 x 128, 4 px a unit) have a worn plate with round chipped corners there instead, no light at the left, and on many icons a grey line at the right. The edge is drawn by rule: its place, tone and
@@ -19,8 +19,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import brass  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.materials import brass  # noqa: E402
 
 UNITS, K = 32, 4                       # units of an icon's side, px a unit
 SIDE = UNITS * K
@@ -143,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pack", type=Path, default=PACK)
     args = parser.parse_args(argv)
     if args.local_root is None:
-        import fit
+        from tools.steamwoven_ui.shared import fit
         args.local_root = fit.default_local_root()
     if args.command == "build":
         if args.out is None:

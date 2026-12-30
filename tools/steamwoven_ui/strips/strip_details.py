@@ -1,7 +1,7 @@
 """ARC-UI-5889: the small parts of the play screen's bottom strip after the original (art 184, the button arts 470 to 473, the lamp arts 182 and 183).
 
-    python3 -B tools/steamwoven_ui/strip_details.py build --out DIR [--local-root DIR]
-    python3 -B tools/steamwoven_ui/strip_details.py batch [--local-root DIR]            (writes the Codex batch the picture came from)
+    python3 -B tools/steamwoven_ui/strips/strip_details.py build --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/strips/strip_details.py batch [--local-root DIR]            (writes the Codex batch the picture came from)
 
 (with the private venv of `schematic.py`: numpy, scipy, Pillow). The measure is the original; every part is lit from the upper left (SWI-KIT-8) and none is a mirror.
 
@@ -27,10 +27,9 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bottom_strip_build as bs  # noqa: E402
-import brass  # noqa: E402
-import column_kit as ck  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.strips import bottom_strip_build as bs, column_kit as ck  # noqa: E402
+from tools.steamwoven_ui.materials import brass  # noqa: E402
 
 BATCH = "ARC-UI-5889-details"
 SHEET, ZOOM = (112, 96), 12                           # units, px a unit
@@ -714,7 +713,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--local-root", type=Path, default=None)
     args = parser.parse_args(argv)
     if args.local_root is None:
-        import fit
+        from tools.steamwoven_ui.shared import fit
         args.local_root = fit.default_local_root()
     if args.command == "batch":
         print(write_batch(args.local_root))

@@ -8,8 +8,8 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage as ndi
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import rag_paper as paper  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.steamwoven_ui.materials import rag_paper as paper  # noqa: E402
 
 SHAPE = (360, 480)
 
