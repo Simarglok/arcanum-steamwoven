@@ -27,7 +27,7 @@ public partial class ViewerToolsApp
     // A window that went away under its question, and is opened again, tells nothing of it; and the lines printed before are gone, with the mouse too.
     private async Task PadForgetsAsync(string look, Action<bool, string> require, Func<int, Task> frames, Action close, Func<Task> open)
     {
-        var answers = _heroItems.Answers;
+        var answers = ((IViewerPadPagesHost)this).HeroItems.Answers;
         require(_pad.Layers.Top is PadAmountPage && answers.Asked, $"{look}: a question to leave open: {StackText()}");
         answers.Print([new(0, 0, 0, "pad smoke: a line of the act before")]);
         close(); await frames(2);
