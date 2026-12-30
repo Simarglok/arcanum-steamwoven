@@ -501,6 +501,13 @@ public partial class ViewerToolsApp
             StartPickPocket(victim);
             if (!InventoryOpen || _inventoryPanel!.Holder != victim || session.QueryCombatRound() is not null)
             { GD.Print($"ARC-DEV-321 native-smoke saved-pickpocket NONE (no steal window on the other candidate or a round runs: {_inventoryStatus})"); return; }
+            // ARC-DEV-323 (SL12): F7 over the open steal window goes through the production key route: the original's double pop closes the window (0x573440) and saves.
+            require(InterfaceModes.QuickSaveClosesWindow(_interfaceWindows.Stack.Current), "the steal window is the top mode before F7: " + StackText());
+            QuickKey(Key.F7);
+            require(_quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) == true && !InventoryOpen && _pickPocketVictim is null && StackText() == "Game", $"F7 closed the steal window and saved: {_quickSaveStatus} (stack {StackText()})");
+            _quickSaveStatus = null;
+            StartPickPocket(victim);
+            require(InventoryOpen && _pickPocketVictim == victim, "the steal window opens again: " + _inventoryStatus);
             require(session.GrantHeroFatePoint(session.Version).Disposition == GameSessionDisposition.Changed
                 && session.ArmHeroFate(session.Version, FateKind.PickPocket).Disposition == GameSessionDisposition.Changed, "a fate point armed for the theft");
             _lastPickPocket = null;

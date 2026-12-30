@@ -104,9 +104,8 @@ lying on another map. Tests: `AreaCarriedCompanionScriptTests` (in the companion
 - **Walk per attempt (ARC-DEV-186):** as the original, the press opens the window at any distance the thief sees (no walk, GT144) and
   each Steal or Plant that could start closes it and is the skill goal 33, which walks to range 1 in the open map before goal 86
   makes the attempt (ARC-UI-6645, [R6645-1](../research/ledger/ARC-UI-6645.md)). A victim that moves on is followed by the goal's replan; a victim who cannot be reached ends the run
-  ("the attempt did not happen"). Not modelled: the close of the window by a click elsewhere (the window is modal in the viewer). Viewer limits of the walk under
-  the modal window: an exit tile transfer, a scripted dialog or an input-device change ends the run ("the attempt did not happen"), the
-  camera does not follow the hero meanwhile, and a victim that steps off between the goal's range test and the attempt is still robbed
+  ("the attempt did not happen"). Not modelled: the close of the window by a click elsewhere (the window is modal in the viewer). Viewer limits of the walk:
+  an exit tile transfer, a scripted dialog or an input-device change ends the run ("the attempt did not happen"), and a victim that steps off between the goal's range test and the attempt is still robbed
   (one cell of slack, as the smoke tolerates).
 - **The thief's own script** (point 33) is not run for the hero thief: the viewer's hero carries no scripts. An NPC thief's (script action 115, ARC-DEV-246; its base alignment drops by the theft's step as the hero's does, ARC-AI-2624, `AreaAiHost.LowerThiefAlignment`) runs through `AreaAiScene.CaughtThief` → `AreaUseScriptHost.RunCaughtThief` (ARC-SCRIPT-2858: the thief attached, the victim the triggerer, answer ignored) before the victim's point 11. A victim's catching-thief script that the
   script host cannot run (an action outside its admission set, no content) stops the consequences as Not ready, with nothing applied.
