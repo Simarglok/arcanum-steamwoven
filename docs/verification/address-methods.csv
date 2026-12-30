@@ -712,6 +712,7 @@ Arcanum.TerrainViewer,EndSpellRunsLeavingMap,,pending,
 Arcanum.TerrainViewer,Entered,ViewerMaintainBar,pending,
 Arcanum.TerrainViewer,ExamineAllows,,pending,
 Arcanum.TerrainViewer,EyeCandyStand,,exempt,host
+Arcanum.TerrainViewer,FloatText,,exempt,host
 Arcanum.TerrainViewer,FollowerAimItem,,exempt,reference
 Arcanum.TerrainViewer,FollowerAimLockpick,,exempt,reference
 Arcanum.TerrainViewer,FollowerAimPickPocket,,exempt,reference

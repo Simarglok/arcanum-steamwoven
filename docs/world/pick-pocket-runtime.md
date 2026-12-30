@@ -64,8 +64,10 @@ dead target is looted: under the Original rules its window opens at once when th
 in Steamwoven the click's use goal 81 walks the hero to reach 1 first. The steal window lists the victim's current items with **Steal:** buttons (no Take
 all, no quantity window) and the hero's with **Plant:** buttons; each press is one attempt, and one that started closes the window in both rule modes (`PickPocketAttempt`; one that cannot start leaves it open), with the AI host's victim facts
 (`AreaPickPocket.Victim`: effective perception and alignment, unconscious, asleep or stunned, unaware when out of combat mode and
-neither seeing nor hearing the hero at normal loudness) and the round's world in a turn-based round. The status shows `skill_ui.mes`
-line 500 or 501 (the project's text when the file does not read). A noticed failure runs `AreaPickPocket.Caught`: the victim's
+neither seeing nor hearing the hero at normal loudness) and the round's world in a turn-based round. `skill_ui.mes`
+line 500 or 501 (the project's text when the file does not read) goes to the message window and floats over the hero, white or red, whatever window is open
+(`AreaPickPocket.ResultLine`, [R6758-1](../research/ledger/ARC-UI-6758.md)); a refused attempt shows neither. An attempt ordered with the gamepad is told by the pad's notice alone. A started attempt
+plays the item's lift and put-down sounds once each, for a drag and for a right release (R6758-2). A noticed failure runs `AreaPickPocket.Caught`: the victim's
 catching-thief script through the use-script host (`RunCatchingThief`, its slot kept as `scr11.*` map changes), the leader test and
 the AI host's attack event of the hero on the victim, then a steal window opened again meanwhile closes. Since ARC-UI-065 the window shows the original's steal
 window with the game's art (the loot frame without Take all; [steal window](../rendering/terrain-viewer.md#inventory-window-pickup-and-loot-arc-ui-004)):
@@ -117,18 +119,18 @@ lying on another map. Tests: `AreaCarriedCompanionScriptTests` (in the companion
   `AMasterStealsAWornItemOffTheVictimAndTheInsertCheckSeesItUnwielded`.
 - **Built (ARC-AI-5088, save schema 112):** the PC victim's "item stolen" mark (critter flags 2 bit 0x01, PP6): a script's NPC thief that moved coins sets `SessionHeroState.ItemStolen`, the next open of the inventory, loot, barter or item-service window clears it and posts line 7 of the inventory message file as a message; an NPC victim's mark has no reader and is not kept.
 - **Not modelled:** the plant, item and ammunition variants for an NPC thief (none is reached: script action 115, PP8, SX5, steals gold only, PP15), summoned
-  victims (the viewer has none), the floating text over the thief (the status line shows it), the skill bar's button and the hotkey
+  victims (the viewer has none), the floating refusal line 525 (the status line shows it; [#6770](https://github.com/Simarglok/arcanum-steamwoven/issues/6770)), the skill bar's button and the hotkey
   bar's recent entry, the window's behaviour after a caught thief (the viewer closes it; the original's was not read), the
   multiplayer packets.
 
 ## Checks
 
 `tests/Arcanum.Simulation.Tests/Skills/PickPocketRulesTests.cs` (start order, amounts, the detection table, the alignment bounds, the
-caught order), `tests/Arcanum.Session.Tests/PickPocketStateTests.cs` (a theft in one revision with its alignment, the summoned
+caught order), `tests/Arcanum.World.Tests/AreaPickPocketLineTests.cs` (which line an attempt has), `tests/Arcanum.Session.Tests/PickPocketStateTests.cs` (a theft in one revision with its alignment, the summoned
 victim, 100 coins and 20 units, plants, the perception die and the critical failure, a trained failure and a master's plant never
 noticed, the fate, a refused insertion, the turn-based charge, refusals before any roll), the viewer self-test (the palette's control
 count) and the native smoke `ARC_AREA_MAP_SMOKE_ONLY=pickpocket` with `--hero` (only when named; marker
 `ARC-SKILLS-010 native-smoke pickpocket PASS`): the AI host on, the hero next to a living free NPC with a plain item (not gold, ammunition, a key, a script item, a worn one, nor a weapon, armour or generic item, which the running AI may wield before the attempt: ARC-DEV-1330), the palette arms,
-the start opens the steal window, an attempt of a hero out cold leaves it open and each started one closes it (ARC-UI-6645), a fated theft and a fated plant move the item, then up to ten plain thefts until one is noticed
+the start opens the steal window, an attempt of a hero out cold leaves it open and each started one closes it (ARC-UI-6645), a fated theft and a fated plant move the item, then up to ten plain thefts until one is noticed, each with its line in the message window and over the hero and its item sounds, while an attempt refused at its charge tells nothing (ARC-UI-6758)
 (the stage opens the window again for each); a critter the flags refuse floats the refusal. With the game's art the
 theft and the plant are drags in the original look and the first plain theft a right release (ARC-UI-065).
