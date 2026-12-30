@@ -136,11 +136,6 @@ public partial class TerrainViewerApp
         return (world.X, world.Y);
     }
 
-    /// <summary>The dialog NPC that is the frontmost pickable object under the screen point, if any (ARC-UI-005 pick:
-    /// an NPC behind another opaque, not click-through sprite is not clicked through it).</summary>
-    private AreaSpeaker? SpeakerAtScreen(Vector2 screen) =>
-        !TalkMapActive || AreaObjectAtScreen(screen) is not { } identity ? null : PresentSpeaker(identity);
-
     /// <summary>The speaker of the object <paramref name="identity"/> standing in the shown map's world: one of the map's own dialog NPCs, a
     /// critter the session created there that holds a dialog script (ARC-SCRIPT-4626), (ARC-DEV-081, MIG5) a companion carried here from
     /// another map, listed by the one host as it is asked for, or (ARC-SCRIPT-6390) an NPC without a dialog script, which answers with the generic greeting; null for anything else.</summary>
@@ -222,10 +217,12 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>
-    /// A guarded left press (see <c>WorldRouteClick</c>): true when it hit a dialog NPC and the click rules (GS26) made it a talk. ARC-DEV-169 (MIG13 S11a): the click is an <see cref="ObjectClickRequest"/>; the hero's talk is goal 21 of the
+    /// A press (<see cref="AreaObjectPress.Press"/>): true when it hit a dialog NPC and the click rules (GS26) made it a talk. ARC-DEV-169 (MIG13 S11a): the click is an <see cref="ObjectClickRequest"/>; the hero's talk is goal 21 of the
     /// goal table (<see cref="AreaHeroRunsHost.Talk"/>): its steps test the range, walk the hero next to the NPC (goal 8) and ask for the dialog in the last node (<see cref="ViewerHeroPorts.OpenDialog"/>). There is no walk-to-talk intent any more.
     /// </summary>
-    private bool TryAreaTalk(Vector2 screen, bool shift = false) => SpeakerAtScreen(screen) is { } speaker && TryAreaTalk(speaker, shift);
+    bool IObjectPressPort.Talk(AreaObjectKey key, ObjectPressKeys keys) => TalkMapActive && PresentSpeaker(key) is { } speaker && TryAreaTalk(speaker, keys.Shift);
+
+    string? IObjectPressPort.TalkTarget(AreaObjectKey key) => TalkMapActive && !ConversationOpen && ActorCell() is not null && PresentSpeaker(key) is { } speaker ? TalkTargetOf(speaker) : null;
 
     /// <summary>The talk click on one speaker (ARC-DEV-280: a press on the object, or the release on a follower's portrait, 0x54ED30 either way).</summary>
     private protected bool TryAreaTalk(AreaSpeaker speaker, bool shift = false)

@@ -64,10 +64,7 @@ public sealed partial class GameSessionOwner
     public SessionPointResult SpendHeroPoint(GameSessionVersion expected, AdvancementTrack track, int index)
     {
         ThrowIfDisposed();
-        if (PointPrecheck(expected, track, index) is { } refused) return refused;
-        var hero = _hero!;
-        return CommitPoint(CharacterPointRules.Spend(AdvancementDomain.HeroSheet(hero.State), PointModifiers(), track, index, SpellWillpower(),
-            PointLane(track), SessionAdvancementLimits.MaxHeroPoolPoints), track);
+        return PointPrecheck(expected, track, index) ?? CommitPoint(PointStep(track, index, spend: true, default), track);
     }
 
     /// <summary>
@@ -79,11 +76,15 @@ public sealed partial class GameSessionOwner
         SkillRefundClick click = SkillRefundClick.UntilLevelChanges)
     {
         ThrowIfDisposed();
-        if (PointPrecheck(expected, track, index, click) is { } refused) return refused;
-        var hero = _hero!;
-        return CommitPoint(CharacterPointRules.Refund(AdvancementDomain.HeroSheet(hero.State), _editorFloor!, PointModifiers(), track, index, click,
-            SpellWillpower(), PointLane(track)), track);
+        return PointPrecheck(expected, track, index, click) ?? CommitPoint(PointStep(track, index, spend: false, click), track);
     }
+
+    /// <summary>What <see cref="SpendHeroPoint"/> or <see cref="RefundHeroPoint"/> would answer now; nothing changes.</summary>
+    public PointChange? QueryHeroPoint(AdvancementTrack track, int index, bool spend) { ThrowIfDisposed(); return PointPrecheck(Version, track, index) is null ? PointStep(track, index, spend, SkillRefundClick.UntilLevelChanges) : null; }
+
+    private PointChange PointStep(AdvancementTrack track, int index, bool spend, SkillRefundClick click) => spend
+        ? CharacterPointRules.Spend(AdvancementDomain.HeroSheet(_hero!.State), PointModifiers(), track, index, SpellWillpower(), PointLane(track), SessionAdvancementLimits.MaxHeroPoolPoints)
+        : CharacterPointRules.Refund(AdvancementDomain.HeroSheet(_hero!.State), _editorFloor!, PointModifiers(), track, index, click, SpellWillpower(), PointLane(track));
 
     /// <summary>
     /// The lane of a track the pool does not buy itself: spell ranks (<see cref="AdvancementTrack.College"/>) are the spell book's
@@ -104,8 +105,7 @@ public sealed partial class GameSessionOwner
         if (_editorFloor is null) return RejectPoint(GameSessionFailure.HeroEditorClosed);
         if (!Enum.IsDefined(track) || index < 0 || index >= CharacterPointRules.Indices(track) || !Enum.IsDefined(click))
             return RejectPoint(GameSessionFailure.InvalidPointTarget);
-        if (!IsCurrent(expected)) return RejectPoint(GameSessionFailure.StaleVersion);
-        return null;
+        return IsCurrent(expected) ? null : RejectPoint(GameSessionFailure.StaleVersion);
     }
 
     private SessionPointResult CommitPoint(PointChange change, AdvancementTrack track)

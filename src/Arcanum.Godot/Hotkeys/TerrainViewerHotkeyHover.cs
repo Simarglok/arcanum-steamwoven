@@ -58,7 +58,7 @@ public partial class TerrainViewerApp
         var hint = hover.Kind == AreaHotkeyHoverKind.Skill
             ? AreaHoverDescriptions.SkillHint(_skillTexts?.Texts, content.Texts, hover.Index)
             : AreaHoverDescriptions.SpellHint(hover.Index, AreaHoverDescriptions.SpellRow(session, data, hover.Index), data, content.Texts);
-        PostMessage(hint, hover.Kind == AreaHotkeyHoverKind.Skill ? "skill hint" : "spell hint");
+        PostMessage(hint, hover.Kind == AreaHotkeyHoverKind.Skill ? "skill hint" : "spell hint", ofPointer: true);
     }
 
     /// <summary>The weapon's spells replaced the spells or the other way round: the old mode's name goes (0x5506C0's mode build).</summary>
@@ -78,20 +78,27 @@ public partial class TerrainViewerApp
     /// is described as well as the hero's own, an open window's and the barter panel's.</summary>
     private void DescribeItem(GameSessionOwner session, string item)
     {
-        // ARC-UI-2766: the hero's gold pile is named by the gold prototype's description (not the grid's empty kind) and holds the hero's coins.
-        var kind = item == SessionHeroGrid.GoldEntity ? GoldPileKind() : InventoryItemKind(session, item) ?? PlacedItemKind(session, item) ?? RowlessItemKind(session, item);
-        if (kind is null && ItemMapRow(item) is null) return;
-        if (!ItemExamineAllows(session, item, out var row)) return;
-        var catalog = _hoverNames?.Catalog;
-        var fallback = row is not null && _inventoryHost is { } host ? host.Name(item, catalog) : AreaInventoryHost.KindName(kind!.Value, catalog);
-        var described = _hotkeyItemIcons?.Describe(kind ?? default, row, session.QueryItemIdentified(item), catalog, fallback, ItemWindowContext(session, item) is { } window ? window with { GoldCoins = GoldCoinsOf(session, item) } : null, session.QueryItemWeight(item))
-            ?? new AreaItemDescription(null, fallback, AreaMessageColour.White);
+        if (DescriptionOf(session, item, examine: true) is not { } described) return;
         var shown = _messageLog.PaneMode ? _messageLog.ShowPaneName(MessagePaneMode, described.Name, item: true)
             : _messageLog.ShowItem(AreaHoverDescriptions.ItemWindow(described));
         if (!shown) return;
         _gameBarPanel?.MessageLog.Render();
         // ARC-UI-3912: over a bar F10 hid the description goes to the popup.
         if (_messageLog.PaneMode) DrawMessagePopupPane(); else if (_messageLog.Shown is { } drawn) DrawMessagePopup(drawn);
+    }
+
+    /// <summary>What the item window says of an item; null when it says nothing. <paramref name="examine"/>: its examine script runs first and may decline.</summary>
+    private AreaItemDescription? DescriptionOf(GameSessionOwner session, string item, bool examine)
+    {
+        // ARC-UI-2766: the hero's gold pile is named by the gold prototype's description (not the grid's empty kind) and holds the hero's coins.
+        var kind = item == SessionHeroGrid.GoldEntity ? GoldPileKind() : InventoryItemKind(session, item) ?? PlacedItemKind(session, item) ?? RowlessItemKind(session, item);
+        if (kind is null && ItemMapRow(item) is null) return null;
+        var row = ItemMapRow(item);
+        if (examine && !ItemExamineAllows(session, item, out row)) return null;
+        var catalog = _hoverNames?.Catalog;
+        var fallback = row is not null && _inventoryHost is { } host ? host.Name(item, catalog) : AreaInventoryHost.KindName(kind!.Value, catalog);
+        return _hotkeyItemIcons?.Describe(kind ?? default, row, session.QueryItemIdentified(item), catalog, fallback, ItemWindowContext(session, item) is { } window ? window with { GoldCoins = GoldCoinsOf(session, item) } : null, session.QueryItemWeight(item))
+            ?? new AreaItemDescription(null, fallback, AreaMessageColour.White);
     }
 
     /// <summary>ARC-UI-2766: the coins of a gold pile the item window describes: the hero's counter for the hero's pile, else the quantity of the loot or barter

@@ -1,8 +1,8 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
-lines	GameSessionOwner	38894
+lines	GameSessionOwner	38783
 lines	TerrainViewerApp	31876
 files	GameSessionOwner	181
-files	TerrainViewerApp	174
+files	TerrainViewerApp	173
 long-file	Arcanum.Godot/AreaInventoryGridArea.cs	1
 long-file	Arcanum.Godot/AreaWorldMapArtView.cs	1
 long-file	Arcanum.Godot/TerrainViewerAttack.cs	1
@@ -13,7 +13,6 @@ long-file	Arcanum.Scripting/ScrDispatchTypes.cs	1
 long-file	Arcanum.Scripting/ScrInterpreter.cs	1
 long-file	Arcanum.Session/GameSessionAttack.cs	1
 long-file	Arcanum.Session/GameSessionItemScripts.cs	1
-long-file	Arcanum.Session/GameSessionNpcTransfer.cs	1
 long-file	Arcanum.Session/GameSessionOwner.cs	1
 long-file	Arcanum.Session/GameSessionSnapshotCodec.cs	1
 long-file	Arcanum.Session/SessionSpellCaster.cs	1
@@ -47,7 +46,6 @@ field-written-elsewhere	GameSessionOwner._difficulty	1
 field-written-elsewhere	GameSessionOwner._durability	1
 field-written-elsewhere	GameSessionOwner._foundSchematics	1
 field-written-elsewhere	GameSessionOwner._frame	1
-field-written-elsewhere	GameSessionOwner._gamblingRoll	2
 field-written-elsewhere	GameSessionOwner._generators	1
 field-written-elsewhere	GameSessionOwner._goals	1
 field-written-elsewhere	GameSessionOwner._heroOffset	1
@@ -62,7 +60,7 @@ field-written-elsewhere	GameSessionOwner._passRealSteps	1
 field-written-elsewhere	GameSessionOwner._passWorld	1
 field-written-elsewhere	GameSessionOwner._pendingHistory	3
 field-written-elsewhere	GameSessionOwner._pendingMade	5
-field-written-elsewhere	GameSessionOwner._random	16
+field-written-elsewhere	GameSessionOwner._random	15
 field-written-elsewhere	GameSessionOwner._recentActions	1
 field-written-elsewhere	GameSessionOwner._reputationCatalog	1
 field-written-elsewhere	GameSessionOwner._reservedMade	2
@@ -94,7 +92,6 @@ field-written-elsewhere	TerrainViewerApp._conversationHost	2
 field-written-elsewhere	TerrainViewerApp._conversationNotice	1
 field-written-elsewhere	TerrainViewerApp._createdPrototypeNumbers	1
 field-written-elsewhere	TerrainViewerApp._createdPrototypeRead	1
-field-written-elsewhere	TerrainViewerApp._cursorReapply	1
 field-written-elsewhere	TerrainViewerApp._dragging	2
 field-written-elsewhere	TerrainViewerApp._endGameAsked	1
 field-written-elsewhere	TerrainViewerApp._extraArt	1
@@ -127,7 +124,7 @@ field-written-elsewhere	TerrainViewerApp._humanActorFrames	1
 field-written-elsewhere	TerrainViewerApp._identifySheetPending	1
 field-written-elsewhere	TerrainViewerApp._installCancel	1
 field-written-elsewhere	TerrainViewerApp._inventoryItemIcons	1
-field-written-elsewhere	TerrainViewerApp._inventoryStatus	11
+field-written-elsewhere	TerrainViewerApp._inventoryStatus	9
 field-written-elsewhere	TerrainViewerApp._itemPaneItem	3
 field-written-elsewhere	TerrainViewerApp._lastCritterAttackForSelfTest	2
 field-written-elsewhere	TerrainViewerApp._lastGroundDrop	1
@@ -167,7 +164,6 @@ field-written-elsewhere	TerrainViewerApp._portraitModule	2
 field-written-elsewhere	TerrainViewerApp._prepareTask	1
 field-written-elsewhere	TerrainViewerApp._pressFromInput	1
 field-written-elsewhere	TerrainViewerApp._pressSpared	1
-field-written-elsewhere	TerrainViewerApp._prototypeItems	1
 field-written-elsewhere	TerrainViewerApp._prowlNotice	1
 field-written-elsewhere	TerrainViewerApp._quantityMove	1
 field-written-elsewhere	TerrainViewerApp._quarantineKeepsRuns	1

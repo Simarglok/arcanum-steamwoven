@@ -76,6 +76,7 @@ public partial class ViewerToolsApp
             Require(_groundOnly.TryGetValue(sceneryKey, out var picked) && picked.Entity == scenery.Entity && picked.Row.Type == SceneryType && picked.Row.PrototypeNumber == scenery.Prototype, "the scenery is picked under its row");
             Require(!_groundOnly.ContainsKey(candyKey), "the eye-candy object is not picked");
             Require(HoverIndex() is { } index && index.Contains(sceneryKey) && !index.Contains(candyKey), "the hover index holds the scenery's row and not the eye-candy object's");
+            Require(HoverIndex()!.Name(sceneryKey)?.Contains("FieldUnresolved", StringComparison.Ordinal) != true, "the scenery has its prototype's name, or none: " + HoverIndex()!.Name(sceneryKey));
             Require(AreaInventoryTargetOf(sceneryKey) is null, "a click on the scenery is no pickup");
             var directory = session.QueryObject(scenery.Entity);
             Require(directory is { Origin: SessionObjectOrigin.Scenery, Place: SessionObjectPlace.Ground } && directory.Cell == scenery.Cell && directory.Map == map, "the directory finds the scenery");

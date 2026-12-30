@@ -90,14 +90,14 @@ public sealed partial class GameSessionOwner
         try
         {
             // A session that threw no roll draws it now, before the check's own draws (as Gamble's).
-            var stored = _gamblingRoll ?? rolls.D100(SkillCheckRoll.Check);
+            var stored = _gambling.Roll ?? rolls.D100(SkillCheckRoll.Check);
             var request = NpcSkillRequest(user, Skill.Gambling, record, null);
             request = request with { Effectiveness = request.Effectiveness with { OpponentValue = opponentLevel }, GamblingRoll = stored };
             check = SkillCheckRules.Run(request, rolls, _rules.Combat.InvocationModifierCountedTwice);
         }
         catch (SkillRolls.ExhaustedException) { return RejectNpcSkillRoll(GameSessionFailure.RandomExhausted); }
         _random = rolls.Trial;
-        _gamblingRoll = check.NextGamblingRoll;
+        _gambling.Keep(check.NextGamblingRoll);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, check, check.Success, false, Version);
     }

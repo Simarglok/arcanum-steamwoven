@@ -74,11 +74,13 @@ One line per component; the full row (merged scope, implementation and contract 
 | Main menu | [Viewer, rendering, HD and input](status/viewer.md) | ARC-UI-011, ARC-UI-012 |
 | New-character window | [Viewer, rendering, HD and input](status/viewer.md) | ARC-UI-030, ARC-UI-033 |
 | Scene flow | [Viewer, rendering, HD and input](status/viewer.md) | ARC-UI-012 |
-| Launcher screen | [Viewer, rendering, HD and input](status/viewer.md) | ARC-UI-014, ARC-DEV-074, ARC-DEV-069, ARC-DEV-082, ARC-DEV-3515, ARC-DEV-6399, ARC-DEV-6423 |
+| Launcher screen | [Viewer, rendering, HD and input](status/viewer.md) | ARC-UI-014, ARC-DEV-074, ARC-DEV-069, ARC-DEV-082, ARC-DEV-3515, ARC-DEV-6399, ARC-DEV-6423, ARC-DEV-6658 |
 | Debug mode | [Viewer, rendering, HD and input](status/viewer.md) | ARC-DEV-050 |
 | Interface bars | [Viewer, rendering, HD and input](status/viewer.md) | ARC-UI-018, ARC-UI-023, ARC-UI-1111 |
 | WORLD diagnostic integration | [Viewer, rendering, HD and input](status/viewer.md) | ARC-INPUT-001 |
 | Human presentation | [Viewer, rendering, HD and input](status/viewer.md) | — |
+| Gamepad interface, frame | [Viewer, rendering, HD and input](status/viewer.md) | ARC-GPAD-6592, ARC-GPAD-6639, ARC-GPAD-6597, ARC-GPAD-6598, ARC-GPAD-6646, ARC-GPAD-6596, ARC-GPAD-6603, ARC-GPAD-6595, ARC-GPAD-6604, ARC-GPAD-6605, ARC-GPAD-6607, ARC-GPAD-6618, ARC-GPAD-6623, ARC-GPAD-6610, ARC-GPAD-6600, ARC-GPAD-6622, ARC-GPAD-6620, ARC-GPAD-6619, ARC-GPAD-6612, ARC-GPAD-6611, ARC-GPAD-6685, ARC-GPAD-6686, ARC-GPAD-6621, ARC-GPAD-6615 |
+| Gamepad interface, HUD | [Viewer, rendering, HD and input](status/viewer.md) | ARC-GPAD-6599 |
 | Input/camera/zoom | [Viewer, rendering, HD and input](status/viewer.md) | ARC-DEV-032, ARC-INPUT-003 |
 | Display UI lab | [Viewer, rendering, HD and input](status/viewer.md) | — |
 | DLG reader | [Dialog and scripting](status/scripting.md) | ARC-DATA-017 |
@@ -250,7 +252,7 @@ State of 2026-12-23 (main `9e70655`), checked against the code by ARC-RES-5366. 
 - The check that the game can be completed: every quest and scripted scene headless ([#4341](https://github.com/Simarglok/arcanum-steamwoven/issues/4341)).
 - Gaps a player notices, among them silent spells, a walk that Speed and overload do not change, no body animation for skills, and ground traps of the hero that never fire.
 - The Steamwoven interface ([#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446)) and the world drawing in HD ([#3538](https://github.com/Simarglok/arcanum-steamwoven/issues/3538)).
-- Performance ([#3377](https://github.com/Simarglok/arcanum-steamwoven/issues/3377)), stability on macOS ([#3541](https://github.com/Simarglok/arcanum-steamwoven/issues/3541)), controller schemes ([#1371](https://github.com/Simarglok/arcanum-steamwoven/issues/1371)), and the validation on Windows, Linux and handhelds ([#1174](https://github.com/Simarglok/arcanum-steamwoven/issues/1174)).
+- Performance ([#3377](https://github.com/Simarglok/arcanum-steamwoven/issues/3377)), stability on macOS ([#3541](https://github.com/Simarglok/arcanum-steamwoven/issues/3541)), the gamepad interface ([#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417)), and the validation on Windows, Linux and handhelds ([#1174](https://github.com/Simarglok/arcanum-steamwoven/issues/1174)).
 - The network game ([#3868](https://github.com/Simarglok/arcanum-steamwoven/issues/3868)), a second module and mods: deferred by the owner.
 
 This is not yet a playable game. The [missing systems plan](missing-systems-plan.md) describes the order of the unbuilt systems; the [mechanics order](mechanics-order.md) orders the open mechanics backlog by foundation layers (ARC-DEV-4828); the [vision](vision.md) describes accepted direction. Requirements/product completeness and milestone scope need their own decisions.

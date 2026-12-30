@@ -37,7 +37,7 @@ public partial class TerrainViewerApp
     private protected IReadOnlyList<SessionWearItem?>? _areaKitDurability => _scene.Kit.Durability;
     private IReadOnlyList<SessionItemSpells?>? _areaKitItemSpells => _scene.Kit.ItemSpells;
     private protected IReadOnlyList<SessionWearableItem?>? _areaKitWear { get => _scene.Kit.Wear; set => _scene.Kit.Wear = value; }
-    private protected IReadOnlyList<SessionGridMoveItem?>? _areaKitGridMove => _scene.Kit.GridMove;
+    private protected IReadOnlyList<SessionGridMoveItem?>? _areaKitGridMove { get => _scene.Kit.GridMove; set => _scene.Kit.GridMove = value; }
     private protected IReadOnlyList<AreaItemUseFacts?>? _areaKitUse => _scene.Kit.Use;
     private protected (ObjectMark Session, long Revision, int Map, SessionObjectStandingStamp Standing)? _inventoryHiddenStamp;
     private protected IReadOnlySet<AreaObjectKey>? _inventoryHidden;
@@ -225,12 +225,8 @@ public partial class TerrainViewerApp
     // What the canvas does not draw is not picked, on a map without an inventory host too.
     private protected bool AreaTakenByPc(AreaDrawCommand command) => command.Identity is { } key && _canvas?.AreaHidden?.Contains(key) == true;
 
-    /// <summary>The pickup or loot target that is the frontmost pickable object under the screen point, if any.</summary>
-    private AreaInventoryTarget? InventoryTargetAt(Vector2 screen)
-    {
-        if (!InventoryActive || AreaObjectAtScreen(screen) is not { } key) return null;
-        return AreaInventoryTargetOf(key);
-    }
+    /// <summary>The pickup or loot target the pressed object is, if any.</summary>
+    private protected AreaInventoryTarget? PressedInventoryTarget(AreaObjectKey key) => InventoryActive ? AreaInventoryTargetOf(key) : null;
 
     private protected long Chebyshev(AreaObjectRecord row, (long X, long Y) cell)
     {
@@ -242,14 +238,14 @@ public partial class TerrainViewerApp
     private protected (long X, long Y) LiveWorldCell(AreaObjectRecord row) => AreaLiveCell.Of(row, _areaCompanions, _aiHost);
 
     /// <summary>
-    /// A guarded left press (see <c>WorldRouteClick</c>) on a ground item, a container, a junk pile or a dead NPC: true when it was one. ARC-DEV-175 (MIG13 S11c, GS26 and GS27): the click is an <see cref="ObjectClickRequest"/>; the click
+    /// A press (<see cref="AreaObjectPress.Press"/>) on a ground item, a container, a junk pile or a dead NPC: true when it was one. ARC-DEV-175 (MIG13 S11c, GS26 and GS27): the click is an <see cref="ObjectClickRequest"/>; the click
     /// rules make it the pickup goal 15 for an item (the hero walks onto its tile through goal 8 with range 0, then goal 16 takes it) or the use goal 81 for a container or a body (S11b: range 1, then the loot window). There is no walk-to-pick-up
     /// intent any more; the act is applied at the frame's next safe point (<see cref="ProcessUsePending"/>). ARC-INPUT-1946: Alt is passed as pressed; out of combat mode it is the immediate action 0x4445A0 (<see cref="AreaHeroPull"/>), which builds no goal and replaces nothing the hero does.
     /// </summary>
-    private bool TryAreaInventoryClick(Vector2 screen, bool alt, bool shift, out bool immediate)
+    private bool TryAreaInventoryClick(AreaObjectKey key, bool alt, bool shift, out bool immediate)
     {
         immediate = false;
-        if (InventoryOpen || ActorCell() is null || InventoryTargetAt(screen) is not { } target) return false;
+        if (InventoryOpen || ActorCell() is null || PressedInventoryTarget(key) is not { } target) return false;
         // ARC-INPUT-1946 (0x4445A0): the Alt action builds no goal, so it cancels no approach and starts no run; it moves the item or body at once.
         if (alt && HeroRequests.ClickGoalOf(InventoryTargetOf(target.Row.Key), alt, false) == Arcanum.Simulation.Goals.HeroClickGoal.Immediate)
         {
@@ -274,6 +270,11 @@ public partial class TerrainViewerApp
         return true;
     }
 
+    bool IObjectPressPort.TakeOrSearch(AreaObjectKey key, ObjectPressKeys keys, out bool atOnce) => TryAreaInventoryClick(key, keys.Alt, keys.Shift, out atOnce);
+
+    string? IObjectPressPort.InventoryTarget(AreaObjectKey key) =>
+        !InventoryOpen && ActorCell() is not null && PressedInventoryTarget(key) is { } target ? InventoryTargetOf(target.Row.Key) : null;
+
     private protected void ActOnInventoryTarget(AreaInventoryTarget target)
     {
         // ARC-COMBAT-020: in a turn-based round a pickup costs 1 action point and a body's loot (an object's use) 2 (ledger CT3).
@@ -285,8 +286,9 @@ public partial class TerrainViewerApp
         // ARC-SCRIPT-4205: a body's window first runs its use script; a junk pile the session made opens directly.
         if (target.Kind == AreaInventoryTargetKind.DeadNpc) { OpenBody(target); return; }
         if (!pickup) { _containerLootSession = null; OpenInventory(target.Entity); return; }
-        var result = _inventoryHost!.PickUp(_areaSession!, target.Entity);
-        var name = _inventoryHost.Name(target.Entity, _hoverNames?.Catalog);
+        // Asked before the move: coins and a stack that joins the hero's are gone after it.
+        var name = _inventoryHost!.ItemName(_areaSession!, target.Entity, _hoverNames?.Catalog);
+        var result = _inventoryHost.PickUp(_areaSession!, target.Entity);
         _inventoryStatus = AreaInventoryHost.Moved(result)
             ? $"picked up {name}{AreaInventoryHost.Printed(result)}" : $"pickup refused: {AreaInventoryHost.NotMoved(result)}";
         if (AreaInventoryHost.Moved(result)) _sound.PlayPickupSound(target.Entity);
@@ -423,19 +425,22 @@ public partial class TerrainViewerApp
                // the hero's doll toggle is set.
                HeroRatings = _combatHost?.HeroDollRatings(_areaSession!) };
 
+    /// <summary>The words of an item's use: in the window when it is open, else (a quick slot) on the map's status line.</summary>
+    private void TellItemUse(string message)
+    {
+        _inventoryStatus = message;
+        if (InventoryOpen) _inventoryPanel!.Render(InventoryView(_inventoryPanel.Holder), message);
+        else { _portalNotice = message; RefreshAreaStatus(); }
+    }
+
     private void HealCritter(string item, string target, bool charged = false) => ItemAimHost.HealCritter(item, target, charged);
 
     /// <summary>ARC-SKILLS-006: lockpicks chosen in the window: it closes and the next left press on a door or window picks its
     /// lock (the original's use of lockpicks on an object, 0x571CB0); a press elsewhere cancels.</summary>
     private protected void ArmLockpick(string item)
     {
-        if (!InventoryOpen || !InventoryActive) return;
-        if (_inventoryHost!.Lockpick(_areaSession!, item, _areaKitLockpicks) is null)
-        {
-            _inventoryStatus = "not used: not lockpicks the hero holds";
-            _inventoryPanel!.Render(InventoryView(_inventoryPanel.Holder), _inventoryStatus);
-            return;
-        }
+        if (!InventoryActive) return;
+        if (_inventoryHost!.Lockpick(_areaSession!, item, _areaKitLockpicks) is null) { _heroItems.Answers.Note(new AreaUseAnswer(_inventoryHost.ItemName(_areaSession!, item, _hoverNames?.Catalog), AreaUseEnd.NotUsed)); TellItemUse("not used: not lockpicks the hero holds"); return; }
         // ARC-DEV-110 (MIG16 S3): the lockpicks are the item target mode (16). The original's opener (0x571AA0) closes the inventory
         // and pops it when the item's target mask has no inventory bit (a lock is not an inventory item): the window closes through its
         // End routine, then the mode takes the base; a target or pick pocket armed before it is left first (the mode replaces it).
@@ -448,14 +453,14 @@ public partial class TerrainViewerApp
         var mask = AreaItemAiming.Mask(false, false, null);
         if (AreaItemAiming.Begin(mask, true, false, _areaSession!.QueryActionPointCheck(SessionCombatant.Hero, TurnBasedRules.UseItemCost)) == AreaItemAimBegin.NoActionPoints)
         {
-            _portalNotice = "pick a lock: not enough action points";
+            _portalNotice = "pick a lock: not enough action points"; _heroItems.Answers.Note(new AreaUseAnswer(_inventoryHost.ItemName(_areaSession, item, _hoverNames?.Catalog), AreaUseEnd.NoActionPoints));
             GD.Print("ARC-INPUT-1123 lockpicks refused: not enough action points");
             RefreshAreaStatus();
             return;
         }
         if (!OpenTargetMode(InterfaceMode.ItemTarget, _ => _lockpickArmed = null))
         {
-            _portalNotice = "pick a lock: not ready (the interface mode did not open)";
+            _portalNotice = "pick a lock: not ready (the interface mode did not open)"; _heroItems.Answers.Note(new AreaUseAnswer(_inventoryHost.ItemName(_areaSession, item, _hoverNames?.Catalog), AreaUseEnd.NotUsed));
             RefreshAreaStatus();
             return;
         }
@@ -463,81 +468,6 @@ public partial class TerrainViewerApp
         _portalNotice = "pick a lock: press a door or window";
         GD.Print($"ARC-SKILLS-006 lockpicks armed item={item}");
         RefreshAreaStatus();
-    }
-
-    /// <summary>ARC-SKILLS-007: the hero repairs one of its items with the Repair skill (the original's skill-bar repair, which
-    /// charges no action points and makes the hero the repairer).</summary>
-    private protected SessionRepairResult? _lastRepair;
-
-    private protected void RepairItem(string item)
-    {
-        _lastRepair = null;
-        if (!InventoryOpen || !InventoryActive) return;
-        var holder = _inventoryPanel!.Holder;
-        string message;
-        if (_inventoryHost!.RepairBaseline(_areaSession!, item, _areaKitDurability) is not { } baseline) message = "not repaired: no condition for this item";
-        else
-        {
-            var result = _areaSession!.RepairWithSkill(_areaSession.Version, item, baseline);
-            _lastRepair = result;
-            message = result.Disposition == GameSessionDisposition.Rejected ? $"not repaired: {result.Failure}"
-                : (result.Repair == Arcanum.Simulation.Items.ItemRepairStatus.NothingToRepair ? "nothing to repair"
-                    : result.Amount > 0 ? $"repaired {result.Amount} hit point(s)" : "the repair restored nothing")
-                + (result.FateUsed ? " (fate point)" : string.Empty);
-            GD.Print($"ARC-SKILLS-007 repair item={item} disposition={result.Disposition} failure={result.Failure} status={result.Repair} amount={result.Amount} " +
-                $"damage={result.Condition?.Damage} broken={result.Condition?.Broken}");
-        }
-        _inventoryStatus = message;
-        _inventoryPanel.Render(InventoryView(holder), message);
-        RefreshReadyStatus();
-    }
-
-    /// <summary>
-    /// ARC-UI-015: puts a PC item into a wear slot through the session (the original's drop of a held item on a doll slot, ledger IW3):
-    /// the wear check and the occupant's no-drop flag and insert check refuse with a message, an occupant goes back to the pack. The art lookup is
-    /// the hero's body art's (ARC-RENDER-5417). Moving, wearing and taking off cost
-    /// no action points, in a turn-based round too (IW8). The item's scripts run through the item script host; its item spells through
-    /// the cast host's triggers when the map has one.
-    /// </summary>
-    private protected void WearItem(string item, EquipmentSlot slot)
-    {
-        if (!InventoryOpen || !InventoryActive) return;
-        var holder = _inventoryPanel!.Holder;
-        var session = _areaSession!;
-        var name = _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
-        string message;
-        if (_inventoryHost.Wearable(session, item, _areaKitWear) is not { } wearable) message = $"not worn: {name} has no wear values here";
-        else
-        {
-            // The triggers first: building them may rebuild the cast host, which can end a spell goal and change the session.
-            var triggers = ItemTriggersNow();
-            var result = HeroWear(session, item, slot, wearable, triggers);
-            message = AreaInventoryHost.WearText(result, name, slot, false, entity => _inventoryHost.ItemName(session, entity, _hoverNames?.Catalog));
-            GD.Print($"ARC-UI-015 wear item={item} slot={slot} disposition={result.Disposition} failure={result.Failure} refusal={result.Refusal} " +
-                $"displaced={result.Displaced ?? "-"} rolled-back={result.RolledBack} scripts={result.Scripts.Count} spells={result.ItemSpells.Count} worn={session.QueryEquipment().Worn.Count}");
-        }
-        _inventoryStatus = message;
-        _inventoryPanel.Render(InventoryView(holder), message);
-        RefreshReadyStatus();
-    }
-
-    /// <summary>ARC-UI-015: takes a worn item off into the pack (the original's drop of a worn item on the grid, ledger IW4); the insert
-    /// check (a Technophobia hero's technological item) and the item's no-drop flag refuse with a message.</summary>
-    private protected void TakeOffItem(EquipmentSlot slot)
-    {
-        if (!InventoryOpen || !InventoryActive) return;
-        var holder = _inventoryPanel!.Holder;
-        var session = _areaSession!;
-        var worn = session.QueryEquipment().Worn.FirstOrDefault(item => item.Slot == slot);
-        var name = worn is null ? AreaInventoryHost.SlotName(slot) : _inventoryHost!.ItemName(session, worn.Entity, _hoverNames?.Catalog);
-        var triggers = ItemTriggersNow();
-        var result = session.Unequip(session.Version, slot, _inventoryHost!.InsertCheck, _inventoryHost.ItemScripts(session), triggers);
-        var message = AreaInventoryHost.WearText(result, name, slot, true, entity => _inventoryHost.ItemName(session, entity, _hoverNames?.Catalog));
-        GD.Print($"ARC-UI-015 take-off slot={slot} disposition={result.Disposition} failure={result.Failure} refusal={result.Refusal} " +
-            $"scripts={result.Scripts.Count} spells={result.ItemSpells.Count} worn={session.QueryEquipment().Worn.Count}");
-        _inventoryStatus = message;
-        _inventoryPanel.Render(InventoryView(holder), message);
-        RefreshReadyStatus();
     }
 
     /// <summary>
@@ -571,7 +501,7 @@ public partial class TerrainViewerApp
             case AreaInventoryDropKind.TakeOffTo:
                 var triggers = ItemTriggersNow();
                 result = session.Unequip(session.Version, drop.Held.Worn!.Value, _inventoryHost.InsertCheck, _inventoryHost.ItemScripts(session), triggers, drop.GridSlot);
-                message = AreaInventoryHost.GridText(result.Value, name, drop.GridSlot!.Value);
+                message = drop.GridSlot is { } cell ? AreaInventoryHost.GridText(result.Value, name, cell) : AreaInventoryHost.WearText(result.Value, name, drop.Held.Worn.Value, true, NameOf);
                 break;
             case AreaInventoryDropKind.Wear:
                 if (_inventoryHost.Wearable(session, item, _areaKitWear) is not { } wearable) { message = $"not worn: {name} has no wear values here"; break; }
@@ -589,10 +519,10 @@ public partial class TerrainViewerApp
                 TakeFromBody(item, drop.Quick);
                 return;
             case AreaInventoryDropKind.Plant:
-                // ARC-UI-065: the hero's item released on the victim's grid in the steal window, or a right release on the hero's item, is one plant
-                // attempt (0x575100, IW35; PROJECT: a planted item goes to the victim's first free place, not the released cell).
-                GD.Print($"ARC-UI-065 steal drag plant item={item} location={drop.GridSlot?.ToString() ?? "-"}");
-                if (holder is not null && holder == _pickPocketVictim) { PickPocketAttempt(Arcanum.Simulation.Skills.PickPocketDirection.Plant, item, drop.Quick); return; }
+                // ARC-UI-065: the hero's item released on the victim's side in the steal window, or a right release on the hero's item, is one plant
+                // attempt (0x575100, IW35); the planted item goes to the victim's first free place, not the released one. A slot of the victim's doll must take the item first.
+                GD.Print($"ARC-UI-065 steal drag plant item={item} location={drop.Slot?.ToString() ?? drop.GridSlot?.ToString() ?? "-"}");
+                if (holder is not null && holder == _pickPocketVictim && (drop.Slot is not { } onto || AreaHolderWear.Takes(session, _inventoryHost, holder, _inventoryHost.Wearable(session, item, _areaKitWear), onto))) { PickPocketAttempt(Arcanum.Simulation.Skills.PickPocketDirection.Plant, item, drop.Quick); return; }
                 message = $"{name} went back to its place";
                 break;
             case AreaInventoryDropKind.Give:
@@ -613,6 +543,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-019 drop kind={drop.Kind} item={item} from={drop.Held.Worn?.ToString() ?? "grid"} grid-slot={drop.GridSlot?.ToString() ?? "-"} " +
             $"slot={drop.Slot?.ToString() ?? "-"} disposition={result?.Disposition.ToString() ?? "-"} failure={result?.Failure.ToString() ?? "-"} " +
             $"verdict={result?.Verdict?.ToString() ?? "-"} displaced={result?.Displaced ?? "-"} grid={session.QueryHeroGrid().Items.Count} worn={session.QueryEquipment().Worn.Count}");
+        if (result is { } answered) _heroItems.Answers.Note(answered);
         _inventoryStatus = message;
         _inventoryPanel.Render(InventoryView(holder), message);
         _sound.PlayReleasedItemSounds(item, drop.Kind, result);
@@ -674,9 +605,10 @@ public partial class TerrainViewerApp
         // A right release asks the hero's weight and room before it lifts anything (R6490-2). A gold pile or an ammunition stack then goes the stack path, whole and without a question (R5773-1).
         var refused = rightRelease ? AreaLootMoves.TakeRefusedBeforeLift(_areaSession!, _inventoryHost!, holder, item) : null;
         if (refused is null && TakeStackFromBody(holder, item)) return;
-        var result = refused ?? AreaLootMoves.Take(_areaSession!, _inventoryHost!, holder, item);
-        _sound.MoveAnswered(item, result);
-        var message = AreaLootMoves.TakenText(result, _inventoryHost!.Name(item, _hoverNames?.Catalog));
+        var name = _inventoryHost!.ItemName(_areaSession!, item, _hoverNames?.Catalog);
+        var result = refused ?? AreaLootMoves.Take(_areaSession!, _inventoryHost, holder, item);
+        _sound.MoveAnswered(item, result); _heroItems.Answers.Note(result);
+        var message = AreaLootMoves.TakenText(result, name);
         GD.Print($"ARC-UI-004 loot disposition={result.Disposition} failure={result.Failure} pc={_areaSession!.QueryPcInventory().Count}{InsertScriptLog(result)}");
         _inventoryStatus = message;
         _inventoryPanel.Render(InventoryView(holder), message);
@@ -702,6 +634,7 @@ public partial class TerrainViewerApp
         if (partner is not null)
             GD.Print($"ARC-UI-3198 arrange companion={companion} layout={layout} disposition={partner.Disposition} failure={partner.Failure} no-room={partner.NoRoom} moved={partner.Moved} " +
                 $"grid={string.Join(' ', (session.QueryHolderItems(companion!) ?? []).Select(item => $"{item.Entity}@{item.Facts.InventoryLocation}"))}");
+        _heroItems.Answers.Note(result);
         var how = layout == InventoryArrangeLayout.Horizontal ? "row by row" : "column by column";
         var text = result.Disposition == GameSessionDisposition.Rejected ? $"not arranged: {result.Failure}" : result.NoRoom ? "not arranged: an item finds no place"
             : result.Moved == 0 ? $"items already lie {how}" : $"arranged {result.Moved} item(s) {how}";
@@ -726,7 +659,7 @@ public partial class TerrainViewerApp
         {
             var sounding = taken == 0 ? _sound.DropSoundFacts(line.Entity) : null;
             // ARC-UI-029: Take all moves a dead NPC's (ARC-WORLD-101: or a container's; ARC-UI-1328: or a junk pile's) gold pile whole without asking (the original's flag 0x20, QW1).
-            var result = AreaLootMoves.TakeOfAll(_areaSession!, _inventoryHost!, holder, line);
+            var result = AreaLootMoves.TakeOfAll(_areaSession!, _inventoryHost!, holder, line); _heroItems.Answers.Note(result);
             GD.Print($"ARC-UI-004 loot-all-item disposition={result.Disposition} failure={result.Failure}{InsertScriptLog(result)}");
             // One drop sound for the whole take (the first item's); the original asks for one per item in the same frame (0x579770).
             if (AreaInventoryHost.Moved(result)) { if (taken++ == 0) _sound.PlayItemSound(line.Entity, sounding, ItemSoundAction.Drop); printed.Append(AreaInventoryHost.Printed(result)); }

@@ -299,8 +299,7 @@ The source is never modified (the copy reads each file once more and refuses one
 changed size or hash since the check). The installation is not consulted at import: frames are
 checked against it when bound, so a pack imported onto a device with a modded or other
 game version still works for every frame whose Legacy bytes match, and the rest draw
-Legacy with a reason. Archives (`.zip`) are not read; ARC-DEV-003's `hd-import` may
-unpack one into a folder first.
+Legacy with a reason. It reads folders; the archive of a whole HD has [an installer of its own](#installing-the-archive-arc-dev-6658).
 
 ## recipe.json
 
@@ -536,7 +535,7 @@ The inventory pictures of items (`art/item/<file>`) are ordinary sprite entries 
 | --- | --- |
 | key | the sprite key: SHA-256 of the ART file, its length as the view, group 0, frame 0 and the **effective palette** (0 to 3, bits 4 and 5 of the item's art id). Two palettes of one file are two entries with their own Legacy hash. |
 | `legacy` | size and SHA-256 of the RGBA the game decodes with that palette. Another file or other pixels (a mod, another version) have no entry and draw the original. |
-| HD file | exactly `Scale` × the original's size (4 px per original pixel) under the rule `masked`: ink at most one original pixel outside the original's outline. The importer clears what lies further out and refuses a picture that loses more than 1 % of its ink. |
+| HD file | exactly `Scale` × the original's size (4 px per original pixel) under the rule `masked`: ink at most one original pixel outside the original's outline. The importer clears what lies further out. It refuses a picture that loses more than 1 % of its ink, and one where the cut would show as a step: a connected patch of cleared ink, at least half opaque, that is one original pixel (4 picture pixels) or more long. The message names the picture, the place and the length. |
 | place | staged as `interface/item-<file>-f0[-pP]-<hash>.png`, laid out as `interface/items/pictures/item-<file>-f000[-pP].png`; no row of `layout-map.tsv` is needed. |
 | device cache | left out, like the town maps: a picture is decoded on a worker when the game reads the item. |
 
@@ -584,6 +583,62 @@ collection, no web font), at most 64 tables, each inside the file and named once
 Only the reader is here; which text is drawn in which font is the viewer's
 ([#6533](https://github.com/Simarglok/arcanum-steamwoven/issues/6533)). Installing: [workflow](../workflow/hd-pack.md#font-files-in-the-pack-arc-ui-6531).
 `HdPackImport` copies only what the manifest lists, so it brings no fonts.
+
+## Archive of the installed HD (ARC-DEV-6660)
+
+One zip carries the HD of one device to another: the installed pack with every file of its folder (the [fonts](#font-files-arc-ui-6531) and the pictures outside the
+manifest too) and the four baked sets of the Steamwoven kit. `./arcanum hd-archive` writes it ([workflow](../workflow/hd-pack.md#the-hd-archive-in-the-cloud-folders-arc-dev-6660)). It is local like the pack: never in git, never distributed.
+
+| Entry | What it is |
+| --- | --- |
+| `steamwoven-hd.json` | the description, always the first entry, under 64 KB |
+| `steamwoven-hd-files.json` | the list of files, always the second entry |
+| `hd-packs/<pack id>/...` | the pack folder |
+| `steamwoven-ui/baked/<step>/...` | the baked sets `x1`, `x1-2`, `x1-3`, `x2-3` |
+
+The folders are those of the game's user folder. All entries are stored, not compressed (PNG gains nothing), there are no entries for folders, and the zip is a
+Zip64 one (more than 65,535 entries). So the description can be read from the first 64 KB of the file, without its directory at the end.
+
+`steamwoven-hd.json`:
+
+| Field | Value |
+| --- | --- |
+| `schema`, `kind` | `1`, `arcanum-steamwoven-hd-archive` |
+| `createdUtc` | when the archive was made, `yyyy-MM-ddTHH:mm:ssZ`: the date of the HD that the player sees |
+| `pack` | `id`; `manifestSha256`, the pack's identity; `fontsSha256` of `fonts/fonts.json`, or null without fonts |
+| `kit` | `steps`: for each step in the order above `step` and the `manifestSha256` of its `manifest.json`; `sha256`, the kit's identity: SHA-256 of the lines `<step> <manifestSha256>\n` |
+| `files` | `list`, `listBytes`, `listSha256`: the second entry; `count` and `bytes` of the files it lists |
+
+`steamwoven-hd-files.json` has `schema` 1, `kind` `arcanum-steamwoven-hd-archive-files` and `files`, one row `{"file", "bytes", "sha256"}` for every other entry, sorted by
+name. It holds no date, so the same HD gives the same `listSha256` whenever the archive is made.
+
+Names below the pack folder and the kit folder follow the pack's portable paths (ASCII letters, digits, `_`, `-` and inner dots, at most 8 segments of 64 and 200
+characters, no Windows device name), but capitals are allowed (`INDEX.md`); no two differ only in capitals. At most 200,000 files and 16 GiB.
+
+### Installing the archive (ARC-DEV-6658)
+
+`HdArchive` reads the format, `HdArchiveInstaller` installs it into the game's user folder; both are Godot-free
+([`src/Arcanum.Data/Hd`](../../src/Arcanum.Data/Hd)). `HdArchive.ReadDescription` needs only the first 64 KB. The archive is untrusted:
+
+1. The description must be that of schema 1 (`OtherVersion` otherwise) with the four steps and a pack id that is a folder name; the list must have its size and SHA-256, its count and its
+   sum of bytes. Every name must lie below `hd-packs/<id>/` or one of the four sets and be portable (above); two names that are one on Windows, or a name that is a file and a folder, refuse the archive.
+2. The zip's directory may not be larger than the description's count allows. Before the first file is written every entry of the zip is compared with the list: a foreign, repeated or renamed entry or a link is `Refused`, a missing one or another size is `Damaged`.
+3. There must be room for all files (each with a cluster of 4 KB) and 256 MB more. The files go into `.hd-install/new/` in the user folder, each hashed once while it is written.
+4. The unpacked pack must open, and its manifest and its font list must name exactly the files of the list; the four sets must read whole (`SteamwovenKitCheck`). Whole but not readable by this build is `DoesNotFit`.
+5. Only now the installed HD is touched: a mark `.hd-install/exchange` is written to the disk, the old pack, the old kit and the old note `hd-installed.json` are renamed into `.hd-install/old/`,
+   the new ones take their places, and the mark goes. A rename that fails for five seconds puts everything back (`InUse`).
+
+A cancel is heard until step 5. An archive that is refused, cancelled or cut off in steps 1 to 4 leaves the installed HD byte for byte; the work folder goes at once, or, after a killed game, with the
+next start of the launcher or the next install. A start that finds the mark first puts the old folders back (`Repair`); while it cannot, the game reads neither the installed pack nor the installed
+kit, so it never draws a mix. `.hd-install.lock` keeps two installs, and a start beside an install, apart.
+
+`hd-installed.json` is the archive's description: the launcher shows its date as long as the installed pack still has its manifest, and says when this build no longer reads the pack or the kit.
+
+An installed pack beside a folder `hd-pack-backups` is maintained by [`tools/hd_pack`](../workflow/hd-pack.md) entry by entry, and a whole new folder would drop that work: the
+installer refuses it (`KeptByTools`). So the button does nothing to the pack on the owner's Mac.
+
+Limits: a second copy of the game that is already being played keeps the manifests it has read and may meet new files; close it before an install. A folder that is a link is refused, not followed. The files are not forced to the disk one by one, so a power cut within seconds after an install may leave damaged files; the pack's own
+checks then draw the original for them, and a new install repairs them.
 
 ## Device budget file
 

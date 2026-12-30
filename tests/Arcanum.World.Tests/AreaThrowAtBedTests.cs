@@ -15,7 +15,7 @@ namespace Arcanum.World.Tests;
 public sealed class AreaThrowAtBedTests
 {
     // The seat moves a sleeper one tile off the bed's own (SWB15).
-    private static readonly CellCoord BedCell = new(57, 15), Lies = new(58, 16);
+    internal static readonly CellCoord BedCell = new(57, 15), Lies = new(58, 16);
     private static readonly SessionItemKind Kind = new(SessionItemType.Weapon, 10073, 7013, 10073);
     private static readonly AreaObjectRecord Bed = new(new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, 5, 500L, new string('f', 64), 100), 0, 3, 9999, "p", "p", "r", "s", AreaScope.Core, null,
         BedCell.X, BedCell.Y, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], [], true, true, true);
@@ -26,7 +26,7 @@ public sealed class AreaThrowAtBedTests
         Weapon = new EquipmentWeapon { Skill = CombatSkill.Throwing, Range = 15, Damage = DamageRanges.None with { Normal = new(2, 2) }, SpeedFactor = 15 },
     };
 
-    private sealed class Night : IDisposable
+    internal sealed class Night : IDisposable
     {
         public readonly Flown World;
         public readonly AreaBedOccupancy Beds = new();
@@ -65,7 +65,7 @@ public sealed class AreaThrowAtBedTests
     }
 
     // The first throw with the wanted result: each attempt spends one more roll before it.
-    private static (Night Night, AreaHeroThrowOutcome Thrown) Until(bool hit)
+    internal static (Night Night, AreaHeroThrowOutcome Thrown) Until(bool hit)
     {
         string? last = null;
         for (var attempt = 0; attempt < 300; attempt++)

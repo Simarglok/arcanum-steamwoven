@@ -20,6 +20,8 @@ public enum GambleRefusal
     NeedsExpert,
     /// <summary>A "won't sell" item below Master Gambling (category 6).</summary>
     NeedsMaster,
+    /// <summary>The merchant's coins, which cost nothing to lose: the window's refusal under the Steamwoven rules (<see cref="ItemRuleProfile.MerchantCoinsAreAFreeBet"/>), never the gate's.</summary>
+    Coins,
 }
 
 /// <summary>

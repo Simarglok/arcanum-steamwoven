@@ -3,6 +3,9 @@ namespace Arcanum.Simulation.Clock;
 /// <summary>The calendar of a game time: 30-day months, 12-month years from the profile's start year.</summary>
 public static class ClockCalendar
 {
+    /// <summary>The days of a year.</summary>
+    public const int YearDays = 360;
+
     // Shared by bootstrap and advance, and since ARC-UI-008 by the logbook's dates. Extended startYear is an arithmetic
     // capacity seam, not a supported public profile or owner construction range.
     [OriginalFunction(0x45AB40, OriginalFunctionScope.Partial)]
@@ -24,7 +27,7 @@ public static class ClockCalendar
         var day = timestampMs / 86_400_000;
         var ms = timestampMs % 86_400_000;
         long year;
-        try { year = checked(startYear + day / 360); }
+        try { year = checked(startYear + day / YearDays); }
         catch (OverflowException) { return ClockFailure.CalendarOverflow; }
         var hour = (int)(ms / 3_600_000);
         calendar = new(day, ms, hour, (int)(ms / 60_000 % 60), (int)(ms / 1_000 % 60),

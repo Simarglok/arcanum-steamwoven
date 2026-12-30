@@ -122,6 +122,9 @@ public sealed class AreaNewCharacter
         _nameBefore = Name; Name = []; TypingName = true;
     }
 
+    /// <summary>Whether the name field knows a character: it has a byte in the game's encoding and is no control character.</summary>
+    public static bool Takes(char typed) => MesText.Encode(typed.ToString(), AreaHoverIndex.TextProfile) is [var b] && CharacterNameRules.Accepts(b);
+
     /// <summary>A typed character while the field is being typed into: its byte in the game's encoding at the field's end. Null when
     /// it acted, else why it was refused (a character the encoding lacks, a control character or a full field; nothing changed).</summary>
     public string? TypeName(char typed)

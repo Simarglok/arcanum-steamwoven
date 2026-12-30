@@ -38,6 +38,8 @@ public partial class TerrainViewerApp
     private protected bool _startLoadLazy;
     /// <summary>ARC-DEV-387: a save chosen in the menu loads its own map; the menu waits, saying so, and takes no input.</summary>
     private protected bool _menuLoadingSave;
+    /// <summary>For the smoke: runs the read of a save chosen before any scene, so a stage decides when it ends (null in play: a worker thread runs it).</summary>
+    private protected Func<Func<AreaSaveLaunchResult>, Task<AreaSaveLaunchResult>>? _saveReadForSelfTest;
     /// <summary>For the smoke: it opened the New Game window itself (the route of a player's first press) to start the lazy load, and the menu goes back to the main window once the scene is there.</summary>
     private bool _smokeStartedLoadFromMenu;
 
@@ -197,7 +199,9 @@ public partial class TerrainViewerApp
     private async Task LoadSaveSceneFlowAsync(SceneFlowRequest flow, TerrainViewerArguments launch, GameSessionSaveSlot slot)
     {
         AreaSaveLaunchResult resolved;
-        try { resolved = await Task.Run(() => AreaSaveLaunch.Resolve(launch, slot)); }
+        AreaSaveLaunchResult Read() => AreaSaveLaunch.Resolve(launch, slot);
+        // A small damaged save can be refused before this await: the rest then runs inside the press that chose it.
+        try { resolved = await (_saveReadForSelfTest is { } read ? read(Read) : Task.Run(Read)); }
         catch (Exception error) when (error is not OutOfMemoryException) { resolved = new(null, "the save's map could not be found: " + error.GetType().Name); }
         if (_exiting || !ReferenceEquals(_sceneFlow, flow)) return;
         if (resolved.Arguments is not { } next)

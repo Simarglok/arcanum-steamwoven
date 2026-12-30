@@ -7,13 +7,15 @@
     python3 -B tools/steamwoven_ui/item_batch.py sheet --list LIST.tsv --masters DIR --only SET:N[:PALETTE],... --out SHEET.png [--decide TEXT]
     python3 -B tools/steamwoven_ui/item_batch.py refused --batch NAME [--only SHEET,...]
     python3 -B tools/steamwoven_ui/item_batch.py twin --list LIST.tsv --only SET:N,... --accepted DIR --out DIR
+    python3 -B tools/steamwoven_ui/item_batch.py edge --list LIST.tsv --only SET:N,... --masters DIR [--out DIR]
     python3 -B tools/steamwoven_ui/item_batch.py study [--part N/M]
     python3 -B tools/steamwoven_ui/item_batch.py self-test
 
 `LIST.tsv` is the census table of the item pictures (#6176) or any table with its columns `number`, `set`, `file`, `kind`. `inbox` writes `inbox/<batch>/` for `codex_batch.py run`: only
 rows of `make` = `draw`; small items share a picture. `build` cuts the results into masters (4 px a unit, exactly the original's frame) with numbers and failed checks in `metrics.json`;
 `variants` makes the rows `recolour` and `size`, the further palettes too, from masters; `sizes` measures which sizes of the game's garments a rule can make; `refused` sets what moderation
-refused aside at once; `twin` makes such a picture from the accepted other view of the same item where both originals are one drawing (`item_twin.py`). Everything is written below the ignored `local/` only. Exit 0 = all passed, 1 = something failed a check (it is still written), 2 = an input could not be used.
+refused aside at once; `twin` makes such a picture from the accepted other view of the same item where both originals are one drawing (`item_twin.py`);
+`edge` measures the steps the HD pack's import would leave in a master's edge and with `--out` brings the edge inside by a smooth shift (`item_edge.py`). Everything is written below the ignored `local/` only. Exit 0 = all passed, 1 = something failed a check (it is still written), 2 = an input could not be used.
 """
 from __future__ import annotations
 
@@ -403,6 +405,42 @@ def make_twins(chosen: list, pictures, accepted: Path, out: Path, say=print) -> 
     return failed
 
 
+def fit_edges(chosen: list, pictures, masters: Path, out: Path | None, reach: float | None = None, say=print) -> int:
+    """What the HD pack's import would clear from each master (every palette of the row that has one), and with `out` the master with its edge brought inside, checked like any other."""
+    from PIL import Image
+    import item_core as core
+    import item_edge
+    if out is not None and out.resolve() == masters.resolve():
+        raise ValueError(f"--out is the folder of the accepted masters, {masters}: give another")
+    failed = 0
+    for row in chosen:
+        for palette in row.palettes:
+            stem = row.stem + (f"-p{palette}" if palette != row.palettes[0] else "")
+            path = masters / f"{stem}.png"
+            if not path.is_file():
+                if palette == row.palettes[0]:
+                    raise ValueError(f"no master {path}")
+                continue
+            original = core.rgba(pictures.picture(row.file, palette))
+            with Image.open(path) as image:
+                master = core.rgba(image).astype("uint8")
+            if master.shape[:2] != (original.shape[0] * core.K, original.shape[1] * core.K):
+                raise ValueError(f"{path}: {master.shape[1]}x{master.shape[0]}, not {core.K} times {original.shape[1]}x{original.shape[0]}")
+            was = item_edge.steps(master, item_edge.imported(master, original))
+            bad = [f"a step of {was['step']} pixels"] if was["step"] >= core.K else []
+            say(f"{stem} {row.file}: {was}" + (" FAILED: " + bad[0] if bad else ""))
+            if out is not None:
+                made, moved = item_edge.fit(master, original, (reach,) if reach else item_edge.REACH)
+                now = item_edge.steps(made, item_edge.imported(made, original))
+                bad = core.check(made.astype(float), original)["gates"] + ([f"a step of {now['step']} pixels"] if now["step"] >= core.K else [])
+                bad += [f"the surface is squeezed to {moved['fold']}"] if moved["fold"] < item_edge.SQUEEZED else []
+                out.mkdir(parents=True, exist_ok=True)
+                core.image(made).save(out / f"{stem}.png")
+                say(f"  fitted: {now} {moved} " + ("ok" if not bad else "FAILED: " + "; ".join(bad)))
+            failed += bool(bad)
+    return failed
+
+
 def size_survey(pictures, part: int = 0, parts: int = 1, say=print) -> int:
     """Which smaller size of a garment (`_L`, `_M`, `_S`) a rule makes from which larger one: tab-separated, measured on the originals themselves."""
     import item_core as core
@@ -505,10 +543,10 @@ def part_of(text: str) -> tuple[int, int]:
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = top.add_subparsers(dest="command", required=True)
-    add = {name: sub.add_parser(name) for name in ("inbox", "build", "variants", "sizes", "sheet", "refused", "twin", "study", "self-test")}
-    for name in ("inbox", "variants", "sheet", "twin"):
+    add = {name: sub.add_parser(name) for name in ("inbox", "build", "variants", "sizes", "sheet", "refused", "twin", "edge", "study", "self-test")}
+    for name in ("inbox", "variants", "sheet", "twin", "edge"):
         add[name].add_argument("--list", required=True, help="the table of the pictures")
-        add[name].add_argument("--only", required=name in ("sheet", "twin"), help="SET:N,SET:N (inventory or paper, the table's number)")
+        add[name].add_argument("--only", required=name in ("sheet", "twin", "edge"), help="SET:N,SET:N (inventory or paper, the table's number)")
     for name in ("inbox", "variants"):
         add[name].add_argument("--group", help="the rows of one group")
     for name in ("inbox", "build", "refused"):
@@ -524,13 +562,16 @@ def parser() -> argparse.ArgumentParser:
     add["sheet"].add_argument("--out", required=True)
     add["twin"].add_argument("--accepted", required=True, help="a folder of accepted masters that holds the item's other view")
     add["twin"].add_argument("--out", required=True, help="the folder of the new masters")
+    add["edge"].add_argument("--masters", required=True, help="the folder of the accepted masters; it is only read")
+    add["edge"].add_argument("--out", help="the folder of the fitted masters; without it the edges are only measured")
+    add["edge"].add_argument("--reach", type=float, help="the least width of the pull in master pixels, wider for a long even edge (default: 7, more where the surface would be squeezed)")
     add["sheet"].add_argument("--decide", default="DECIDE: is each NEW picture the same item as the ORIGINAL, crisp and painted, with no part added or lost?")
     add["sheet"].add_argument("--notes", help="a JSON file {\"inventory-4001\": \"one line under the item: how the new picture differs\"}")
     for name in ("sizes", "study"):
         add[name].add_argument("--part", default="1/1", help="N/M: every M-th case from the N-th")
-    for name in ("inbox", "build", "variants", "sizes", "sheet", "refused", "twin"):
+    for name in ("inbox", "build", "variants", "sizes", "sheet", "refused", "twin", "edge"):
         add[name].add_argument("--local-root", help="default: the main checkout's local/steamwoven-ui")
-    for name in ("inbox", "variants", "sizes", "sheet", "twin"):
+    for name in ("inbox", "variants", "sizes", "sheet", "twin", "edge"):
         add[name].add_argument("--game-root", default=str(GAME), help=f"the player's installed game (default: {GAME})")
     return top
 
@@ -562,6 +603,8 @@ def run(args: argparse.Namespace) -> int:
     chosen = item_source.choose(rows, args.only, getattr(args, "group", None))
     if args.command == "twin":
         return int(make_twins(chosen, pictures, Path(args.accepted).expanduser(), schematic.checked_out_dir(Path(args.out))) > 0)
+    if args.command == "edge":
+        return int(fit_edges(chosen, pictures, masters, schematic.checked_out_dir(Path(args.out)) if args.out else None, args.reach) > 0)
     if args.command == "inbox":
         drawn = [row for row in chosen if row.make == "draw"]
         if args.only and len(drawn) != len(chosen):

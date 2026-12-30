@@ -7,6 +7,9 @@ namespace Arcanum.Simulation.Magic;
 /// </summary>
 public readonly record struct SpellTargetArea(ulong Targets, uint RequiredSpellFlags = 0, uint ExcludedSpellFlags = 0, int Radius = 0, int Count = -1);
 
+/// <summary>The form of an area on the ground: a square of <paramref name="Radius"/> cells each way around its middle or, with <paramref name="Wall"/>, a line of as many cells to both sides. Radius 0 is one cell.</summary>
+public readonly record struct SpellAreaForm(int Radius, (int X, int Y)? Wall);
+
 /// <summary>
 /// One object the target functions read: its id (identity), object type (0 wall, 1 portal, 2 container, 3 scenery, 4 projectile,
 /// 5..14 items, 15 PC, 16 NPC, 17 trap), location, object flags, spell flags, critter flags and flags 2, current hit points
@@ -350,12 +353,25 @@ public static class SpellTargetRules
 
     private static readonly (int X, int Y)[] Steps = [(1, -1), (0, -1), (-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0)];
 
+    // The way a wall runs from its middle for the direction it is cast in, and the opposite way.
+    private static (int X, int Y) WallStep(int direction) => direction is >= 0 and <= 7 ? Steps[direction] : Steps[0];
+
+    /// <summary>
+    /// The form of the area <see cref="Collect"/> gathers around its target, before any test of what stands or lies there: a square of cells, the line of a wall, or the one cell of the target.
+    /// </summary>
+    /// <param name="direction">From the caster to the target, as <see cref="ISpellTargetWorld.Direction"/> counts it; only a wall reads it.</param>
+    public static SpellAreaForm Form(SpellTargetArea area, int direction)
+    {
+        var (lo, hi) = ((uint)area.Targets, (uint)(area.Targets >> 32));
+        var radius = Math.Max(0, area.Radius);
+        return (lo & 0x10) != 0 || (hi & (0x200000 | 0x2000000)) != 0 ? new(radius, null) : (hi & 0x400000) != 0 ? new(radius, WallStep(direction)) : default;
+    }
+
     private static void GatherWall(List<SpellTargetEntry> list, SpellTargetContext c, SpellTargetContext test, ISpellTargetWorld world, MagicAnomalyProfile profile)
     {
         var centre = Centre(c);
         if (centre.IsNone) return;
-        var direction = !c.Origin.IsNone && !c.TargetTile.IsNone ? world.Direction(c.Origin, c.TargetTile) : 0;
-        var (dx, dy) = direction is >= 0 and <= 7 ? Steps[direction] : Steps[0];
+        var (dx, dy) = WallStep(!c.Origin.IsNone && !c.TargetTile.IsNone ? world.Direction(c.Origin, c.TargetTile) : 0);
         var count = c.Area.Count;
         for (var i = 0; i <= c.Area.Radius; i++)
         {

@@ -58,6 +58,9 @@ public sealed class MapNoteEntry
     /// <summary>The text the entry opened with (the copy 0x566E50 keeps for Cancel).</summary>
     public string Saved => _saved;
 
+    /// <summary>No character can be typed at the caret.</summary>
+    public bool Full => _entry.Full;
+
     /// <summary>The caret's position.</summary>
     public int Caret => _entry.Caret;
 

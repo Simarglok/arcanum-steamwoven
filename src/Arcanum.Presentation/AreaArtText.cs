@@ -149,6 +149,8 @@ public static class AreaArtTextRules
         {
             var column = x - left;
             if (column < 0 || column >= glyph.Width || y < 0 || y >= glyph.Height) continue;
+            // A letter past the original's font has no frame here: its whole cell counts.
+            if (AreaArtLetters.Beyond(glyph.Frame)) return true;
             var rgba = frames[glyph.Frame].Rgba;
             var at = (y * glyph.Width + column) * 4;
             if (rgba[at + 3] != 0 && (rgba[at] * 255 + 128) / 256 > 0) return true;
@@ -168,6 +170,7 @@ public static class AreaArtTextRules
         var height = screen.Length / (width * 4);
         foreach (var (gx, glyph) in font.Layout(text))
         {
+            if (AreaArtLetters.Beyond(glyph.Frame)) continue; // no frame of the original's
             var frame = frames[glyph.Frame];
             for (var row = 0; row < frame.Height; row++)
                 for (var column = 0; column < frame.Width; column++)

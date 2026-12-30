@@ -182,56 +182,6 @@ public sealed partial class GameSessionOwner
         .Where(item => item.Kind.Type == SessionItemType.Ammo && item.Kind.Prototype == prototype)
         .Select(item => _inventory.Ammo[item.Entity]).Cast<SessionAmmoRecord?>().FirstOrDefault();
 
-    /// <summary>An NPC's current ammunition stacks in its list order: its seed items still in its list (in every attached seed
-    /// that lists it), then the items the session added to it, each with its tracked or seed units.</summary>
-    private IEnumerable<(SessionAmmoRecord Stack, int Prototype)> NpcStacks(string npc)
-    {
-        foreach (var seed in _inventory.Seeds.Values)
-            if (seed.Holders.TryGetValue(npc, out var holder) && holder.Kind == SessionHolderKind.Npc)
-                foreach (var entity in holder.Items)
-                    if (!_inventory.Taken.Contains(entity) && !Dropped(entity) && seed.Items[entity].Facts is { AmmoType: { } type, Quantity: { } units } facts)
-                        yield return (_inventory.Ammo.TryGetValue(entity, out var tracked) ? tracked : new(entity, type, units), facts.Kind.Prototype);
-        foreach (var item in _inventory.AddedTo(npc))
-            if (item.Kind.Type == SessionItemType.Ammo) yield return (_inventory.Ammo[item.Entity], item.Kind.Prototype);
-    }
-
-    private SessionAmmoRecord? NpcStackOfType(string npc, int ammoType) =>
-        NpcStacks(npc).Select(pair => pair.Stack).Cast<SessionAmmoRecord?>().FirstOrDefault(stack => stack!.Value.AmmoType == ammoType);
-
-    /// <summary>A container of an attached seed (not spilled: a spilled container's items lie on the ground).</summary>
-    private bool KnownContainer(string container) => _inventory.Seeds.Any(pair => pair.Value.Holders.TryGetValue(container, out var holder) &&
-        holder.Kind == SessionHolderKind.Container && SpillCell(pair.Key, pair.Value, container) is null);
-
-    /// <summary>
-    /// ARC-TECHNOLOGY-009: a container's first stack of an ammunition type in its list order (its seed items still in it, with their
-    /// tracked or seed units, then since ARC-WORLD-090 the stacks a barter window sold into it), or null. The original's lookup by type (0x465870, its container branch; marked on
-    /// <see cref="HeroStackOfType"/>) passes the raw prototype number where a handle is compared and never finds one (ledger AM6); under
-    /// <see cref="Arcanum.Simulation.Items.ItemRuleProfile.ContainerStackLookupFails"/> this answers null as there (AMA5).
-    /// </summary>
-    private SessionAmmoRecord? ContainerStackOfType(string container, int ammoType) => _rules.Items.ContainerStackLookupFails ? null
-        : ContainerStacks(container).Select(pair => pair.Stack).Cast<SessionAmmoRecord?>().FirstOrDefault(stack => stack!.Value.AmmoType == ammoType);
-
-    // The stack of a container that units moved into it join: the original makes a new object and its insertion merges it by prototype (0x462930, 0x466640), so the failing lookup by type (AMA5) plays no part.
-    private SessionAmmoRecord? ContainerStackOf(string container, int prototype) =>
-        ContainerStacks(container).Where(pair => pair.Prototype == prototype).Select(pair => pair.Stack).Cast<SessionAmmoRecord?>().FirstOrDefault();
-
-    /// <summary>A container's current ammunition stacks in its list order (not spilled): its seed items still in it, then (ARC-WORLD-090)
-    /// the stacks a barter window sold into it, each with its tracked or seed units. Found by entity, not through the type lookup.</summary>
-    private IEnumerable<(SessionAmmoRecord Stack, int Prototype)> ContainerStacks(string container)
-    {
-        foreach (var (map, seed) in _inventory.Seeds)
-            if (seed.Holders.TryGetValue(container, out var holder) && holder.Kind == SessionHolderKind.Container && SpillCell(map, seed, container) is null)
-            {
-                foreach (var entity in holder.Items)
-                    if (!_inventory.Taken.Contains(entity) && !Dropped(entity) && seed.Items[entity].Facts is { AmmoType: { } type, Quantity: { } units } facts)
-                        yield return (_inventory.Ammo.TryGetValue(entity, out var tracked) ? tracked : new(entity, type, units), facts.Kind.Prototype);
-                if (_inventory.Lists.IsContainer(container))
-                    foreach (var item in _inventory.AddedTo(container))
-                        if (item.Kind.Type == SessionItemType.Ammo) yield return (_inventory.Ammo[item.Entity], item.Kind.Prototype);
-                yield break;
-            }
-    }
-
     /// <summary>A container's power-cell stack as the cell rules see it (null when the lookup finds none).</summary>
     private CellStack? ContainerCells(string container) =>
         ContainerStackOfType(container, SessionAmmoRecord.Cells) is { } stack ? new CellStack(stack.Entity, stack.Units) : null;

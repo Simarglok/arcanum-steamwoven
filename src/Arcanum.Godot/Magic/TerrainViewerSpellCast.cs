@@ -210,18 +210,19 @@ public partial class TerrainViewerApp
         if (decision.Key != WorldKey.M || !SpellMapActive || _areaSession?.QueryHero() is null) return false;
         if (decision.Pressed || decision.Echo) return true;
         if (!_worldFocused || WorldModal || WorldUiFocus) { _spellNotice = "M ignored: palette, dialog, window or UI focus owns input"; RefreshAreaStatus(); return true; }
-        if (_spellPane?.Shown == true) PaneKey(false, () => { _spellPane.HidePane(); _spellNotice = null; });
-        else PaneKey(true, ShowSpellPane);
+        TurnSpellPane(_spellPane?.Shown != true);
         RefreshAreaStatus();
         return true;
     }
+
+    private void TurnSpellPane(bool on) => PaneKey(on, on ? ShowSpellPane : () => { _spellPane?.HidePane(); _spellNotice = null; });
 
     private protected void ShowSpellPane()
     {
         if (_spellPane is null)
         {
             _spellPane = new AreaSpellPane(); AddChild(_spellPane);
-            _spellPane.Activated += PressPaneSpell;
+            _spellPane.Activated += spell => PressPaneSpell(spell);
             _spellPane.WeaponToggled += ToggleWeaponPane;
             _spellPane.ItemActivated += ActivateItemSlot;
             // ARC-UI-027: a right press there starts a drag onto the hotkey bar.
@@ -238,10 +239,11 @@ public partial class TerrainViewerApp
 
     /// <summary>A spell of the pane was pressed (the diagnostic pane's button, or ARC-UI-053's release over its icon in the bottom strip):
     /// ARC-UI-022: the press becomes the latest recent action first (0x57EFA0), then the activation.</summary>
-    private void PressPaneSpell(int spell)
+    /// <returns>As <see cref="ActivateSpell(int, string?, bool, bool)"/>.</returns>
+    private protected bool PressPaneSpell(int spell)
     {
         RecordRecentAction(Arcanum.Simulation.Hotkeys.HotkeyEntry.ForSpell(spell));
-        ActivateSpell(spell);
+        return ActivateSpell(spell);
     }
 
     /// <summary>Per frame: the pane follows the hero's spell book; the casting goal plays; a window, a lost hero or another map
@@ -315,37 +317,42 @@ public partial class TerrainViewerApp
 
     /// <summary>A slot pressed in the weapon's spell pane (0x57C040): the slot's spell is activated for the weapon when it names a spell
     /// without item triggers; otherwise nothing.</summary>
-    private void ActivateItemSlot(int slot)
+    private void ActivateItemSlot(int slot) { if (_itemPaneItem is { } item) ActivateItemSlot(item, slot); }
+
+    private bool ActivateItemSlot(string item, int slot)
     {
-        if (_itemPaneItem is not { } item || SpellCasterNow() is not { } caster || caster.Item(item) is not { } spells || slot < 0 || slot >= spells.Spells.Count)
-            return;
+        if (SpellCasterNow() is not { } caster || caster.Item(item) is not { } spells || slot < 0 || slot >= spells.Spells.Count) return false;
         var spell = spells.Spells[slot];
         var activates = ItemSpellPaneRules.CanActivate(spell, caster.ItemTriggered);
         GD.Print($"ARC-UI-016 item-activate item={item} slot={slot} spell={spell} activates={activates}");
-        if (!activates) return;
-        ActivateSpell(spell, item);
+        return activates && ActivateSpell(spell, item);
     }
 
     // ---- activation and the cursor ----
 
     /// <summary>A spell pressed in the pane (0x57BC70); ARC-UI-016: with <paramref name="item"/> the item is the cast's source and its
     /// holder, the hero, the caster.</summary>
-    private protected void ActivateSpell(int spell, string? item = null)
+    private protected bool ActivateSpell(int spell, string? item = null) => ActivateSpell(spell, item, Godot.Input.IsKeyPressed(Key.Alt), Godot.Input.IsKeyPressed(Key.Shift));
+
+    /// <param name="alt">An aggressive spell may pick the hero's party (the Alt keys).</param>
+    /// <param name="shift">A spell that may be cast at the hero is, at once (the Shift keys).</param>
+    /// <returns>The cursor opened or the cast began; false: the activation was refused, <see cref="_spellNotice"/> says why.</returns>
+    private protected bool ActivateSpell(int spell, string? item, bool alt, bool shift)
     {
         if (_spellTargeting is not null) CancelSpellTargeting(null);
         if (_areaSession is not { } owner || SpellCasterNow() is null || _spellRecords is not { } records || spell < 0 || spell >= records.Length)
-        { _spellNotice = "no spell can be cast here (needs --hero and the spell data)"; RefreshAreaStatus(); return; }
+        { _spellNotice = "no spell can be cast here (needs --hero and the spell data)"; RefreshAreaStatus(); return false; }
         var record = records[spell];
         var begin = record.Areas.Length > 0 ? record.Areas[0].Targets : 0;
         var active = owner.QueryHeroLife() is { Status: { IsDead: false, IsUnconscious: false } };
         // ARC-MAGIC-1128 (SU3): the inventory bit opens the caster's inventory before the cursor's tests; the cursor then stands over the window.
         var inventory = active && record.Data.Enabled && SpellUiRules.TargetsInventory(begin);
-        if (inventory && !OpenInventoryForSpell()) { RefreshAreaStatus(); return; }
-        var activation = SpellUiRules.Activate(active, record.Data.Enabled, begin, record.Resist.Aggressive, Godot.Input.IsKeyPressed(Key.Alt),
-            Godot.Input.IsKeyPressed(Key.Shift), owner.QueryActionPointCheck(SessionCombatant.Hero, TurnBasedRules.CastSpellCost));
+        if (inventory && !OpenInventoryForSpell()) { RefreshAreaStatus(); return false; }
+        var activation = SpellUiRules.Activate(active, record.Data.Enabled, begin, record.Resist.Aggressive, alt, shift, owner.QueryActionPointCheck(SessionCombatant.Hero, TurnBasedRules.CastSpellCost));
         // ARC-MAGIC-1128: the quick cast at the hero (Shift) would skip the pick's area test, which refuses the hero for an inventory spell (it is no item in an inventory): the cursor opens instead.
         if (inventory && activation.Kind == SpellActivationKind.CastAtPlayer) activation = new(SpellActivationKind.Target, activation.Mask);
         GD.Print($"ARC-MAGIC-015 activate spell={spell} kind={activation.Kind} mask=0x{activation.Mask:X}" + (item is null ? "" : " item=" + item));
+        var acts = activation.Kind is not (SpellActivationKind.Nothing or SpellActivationKind.NoActionPoints);
         switch (activation.Kind)
         {
             case SpellActivationKind.Nothing: _spellNotice = "the hero cannot cast now"; break;
@@ -354,7 +361,7 @@ public partial class TerrainViewerApp
                 PostActionPointRefusal(spell);
                 break;
             case SpellActivationKind.CastAtCaster:
-                if (HeroWorldCell() is { } cell) CastSpell(spell, null, AreaSpellCastMap.Location(cell), item);
+                acts = HeroWorldCell() is { } cell && CastSpell(spell, null, AreaSpellCastMap.Location(cell), item);
                 break;
             case SpellActivationKind.Target:
             case SpellActivationKind.CastAtPlayer:
@@ -365,11 +372,12 @@ public partial class TerrainViewerApp
                     _spellNotice = $"{AreaSpellsPage.SpellName(_spellData?.Data, spell)}: left-click a target, right click cancels";
                     _hoverStamp = null;
                 }
-                else if (activation.Kind != SpellActivationKind.CastAtPlayer) break;
-                if (activation.Kind == SpellActivationKind.CastAtPlayer) CastSpell(spell, SessionSpellCaster.Hero, SpellLocation.None, item);
+                else if (activation.Kind != SpellActivationKind.CastAtPlayer) { acts = false; break; }
+                if (activation.Kind == SpellActivationKind.CastAtPlayer) acts = CastSpell(spell, SessionSpellCaster.Hero, SpellLocation.None, item);
                 break;
         }
         RefreshAreaStatus();
+        return acts;
     }
 
     /// <summary>
@@ -475,15 +483,14 @@ public partial class TerrainViewerApp
     private SpellLocation? PointedTile(Vector2 screen)
     {
         if (_canvas is null || _worldActor.Session is not AreaGridSession grid) return null;
-        var chart = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
-        return AreaCellPicking.Pick(new(chart.X, chart.Y)) is { } cell && grid.Chart.ToWorld(cell) is { X: >= 0 and <= uint.MaxValue, Y: >= 0 and <= uint.MaxValue } at ? new SpellLocation((uint)at.X, (uint)at.Y) : null;
+        return PressedCell(screen) is { } cell && grid.Chart.ToWorld(cell) is { X: >= 0 and <= uint.MaxValue, Y: >= 0 and <= uint.MaxValue } at ? new SpellLocation((uint)at.X, (uint)at.Y) : null;
     }
 
     /// <summary>What the cursor would cast at under the screen point (ARC-MAGIC-021: the pick 0x4F28A0's order, SU15–SU19): the object
     /// the screen pick finds there (seeing through what the mask spares), else the objects on the tile under the point (the hero
     /// first, then the map's rows), else the tile; an object that fails stands for its own tile once more. Null when the cursor is
     /// closed or there is no cast host; with no tile under the point only the object is tried.</summary>
-    private (string? Object, SpellLocation Tile, SpellTargetTest Test)? SpellTargetAt(Vector2 screen)
+    private protected (string? Object, SpellLocation Tile, SpellTargetTest Test)? SpellTargetAt(Vector2 screen)
     {
         if (_spellTargeting is not { } targeting || SpellCasterNow() is not { } caster || _spellCastMap is null || _canvas is null || _worldActor.Session is not AreaGridSession) return null;
         var at = AreaObjectAtScreen(screen, spared: SpellPickSpared(), mask: 0) is { } found ? SpellPickId(found) : null;
@@ -511,7 +518,7 @@ public partial class TerrainViewerApp
     private void InventoryItemPicked(string item)
     {
         // The game view's guards of a press (WorldRouteClick): a hero lying down, another participant's turn in a round, a map transfer under way.
-        if (HeroLyingDown || AnotherHasTheTurn || AreaTransferPending) { _spellNotice = "the hero cannot act now"; RefreshAreaStatus(); return; }
+        if (HeroLyingDown || AnotherHasTheTurn || AreaTransferPending) { _heroItems.Answers.Note(AreaChoiceEnd.NotNow); _spellNotice = "the hero cannot act now"; RefreshAreaStatus(); return; }
         if (_itemAiming is { } aim && TargetModeOpen(InterfaceMode.ItemTarget) && SpellUiRules.TargetsInventory(aim.Mask)) { ItemAimInventoryPick(aim, item); return; }
         if (_spellTargeting is not { } targeting || !SpellUiRules.TargetsInventory(targeting.Mask) || SpellCasterNow() is not { } caster) return;
         var pick = caster.PickTarget(SessionSpellCaster.Hero, targeting.Spell, targeting.Mask, item, null);
@@ -529,6 +536,7 @@ public partial class TerrainViewerApp
                 PostSpellMessage(message);
             }
             else _spellNotice = "not a valid target";
+            _heroItems.Answers.Note(AreaChoiceEnd.Unfit);
             GD.Print($"ARC-MAGIC-015 target-refused spell={targeting.Spell} reason=0x{test.Reason:X}");
             RefreshAreaStatus();
             return;
@@ -539,14 +547,15 @@ public partial class TerrainViewerApp
     // ---- the cast and its goal ----
 
     /// <summary>The cast at a target (0x57C110) and, when the run starts, its casting goal's start (0x429B50).</summary>
-    private protected void CastSpell(int spell, string? target, SpellLocation tile, string? item = null, Func<SessionSpellCaster, SpellCastAttempt>? script = null)
+    /// <returns>A run began and its casting goal plays or waits.</returns>
+    private protected bool CastSpell(int spell, string? target, SpellLocation tile, string? item = null, Func<SessionSpellCaster, SpellCastAttempt>? script = null)
     {
-        if (SpellCasterNow() is not { } caster) return;
+        if (SpellCasterNow() is not { } caster) return false;
         // ARC-DEV-318: a restored cast not adopted yet is the playing one; this host has seen the session's casts from now on.
         HeroCast.SeeSession();
         // ARC-DEV-244: a script's cast by the PC (script) starts the run through the script entry point (no cost test, the free and unresistable flags) and then plays the same casting goal.
         var attempt = script is null ? caster.CastAt(SessionSpellCaster.Hero, spell, target, tile, item) : script(caster);
-        _spellCasts++;
+        _spellCasts++; _heroItems.Answers.Note(AreaChoiceEnd.NotNow);
         GD.Print($"ARC-MAGIC-015 cast spell={spell} target={target ?? $"tile {tile.X},{tile.Y}"}{(item is null ? "" : " item=" + item)} outcome={attempt.Outcome} message={attempt.Message}"
             + $" creation={attempt.Run?.Creation?.Status} check={attempt.Run?.Creation?.Check} failure={attempt.Run?.Failure}");
         if (attempt.Outcome != SpellCastAttemptOutcome.Started || attempt.RunId is not { } run)
@@ -559,9 +568,13 @@ public partial class TerrainViewerApp
                 _ => null,
             });
             RefreshAreaStatus();
-            return;
+            return false;
         }
-        HeroCast.Cast(caster, run, spell, target, tile, byPlayer: script is null);
+        // The goal asks for its action points when it starts, some frames later, and under the Original rules it says nothing when they do not suffice.
+        var points = _areaSession!.QueryActionPointCheck(SessionCombatant.Hero, TurnBasedRules.UseItemCost);
+        var plays = HeroCast.Cast(caster, run, spell, target, tile, byPlayer: script is null);
+        if (plays && points) _heroItems.Answers.Note(AreaChoiceEnd.Cast);
+        return plays;
     }
 
     /// <summary>

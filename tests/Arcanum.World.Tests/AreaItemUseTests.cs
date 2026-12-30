@@ -66,6 +66,14 @@ public sealed class AreaItemUseTests
         Assert.AreEqual(AreaItemUseGate.Use, AreaItemUse.Gate(right, usable with { ItemFlags = AreaItemUseFacts.CanUseBoxFlag | AreaItemUseFacts.UseIsThrowFlag }, false, false, false),
             "a right click uses it");
 
+        // A quick slot (HK1): no wear test, the throw is the plan's question, and the turn is asked.
+        var slot = AreaItemUseSource.QuickSlot;
+        Assert.AreEqual(AreaItemUseGate.Use, AreaItemUse.Gate(slot, usable with { Wearable = true, ItemFlags = AreaItemUseFacts.CanUseBoxFlag | AreaItemUseFacts.UseIsThrowFlag }, false, false, false));
+        Assert.AreEqual(AreaItemUseGate.NotUsable, AreaItemUse.Gate(slot, usable with { ItemFlags = 0 }, false, false, false));
+        Assert.AreEqual(AreaItemUseGate.NotHeroTurn, AreaItemUse.Gate(slot, usable, false, inRound: true, heroTurn: false));
+        Assert.AreEqual(AiSchedulerRules.Pc, AreaItemUse.Target(slot, shift: true));
+        Assert.IsNull(AreaItemUse.Target(slot, shift: false));
+
         Assert.AreEqual(AiSchedulerRules.Pc, AreaItemUse.Target(right, shift: false));
         Assert.AreEqual(AiSchedulerRules.Pc, AreaItemUse.Target(icon, shift: true));
         Assert.IsNull(AreaItemUse.Target(icon, shift: false));
@@ -132,6 +140,45 @@ public sealed class AreaItemUseTests
         Assert.AreEqual((GameSessionDisposition.Changed, Entity(1)), (dropped.Disposition, dropped.Item));
         Assert.AreEqual(session.QueryActor().Cell, session.QueryPlacedItems().Single().Cell);
         Assert.IsFalse(host.View(session, null, 1).Pc.Any(line => line.Entity == Entity(1)));
+    }
+
+    // What the host asks of its client: only what a test sets answers.
+    public class LiveProxy : System.Reflection.DispatchProxy
+    {
+        public Dictionary<string, object?> Set { get; } = [];
+        protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args)
+        {
+            var name = method!.Name.Replace("get_", "", StringComparison.Ordinal);
+            if (Set.TryGetValue(name, out var value)) return value;
+            return method.ReturnType == typeof(string) && name == "ItemName" ? "Thing" : method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null;
+        }
+    }
+
+    [TestMethod]
+    [DataRow(AreaItemUseFacts.FoodType, AreaItemUseFacts.CanUseBoxFlag, 0u, false, null, false, AreaUseEnd.Used, "used Thing (used up)", DisplayName = "food")]
+    [DataRow(AreaItemUseFacts.GenericType, AreaItemUseFacts.CanUseBoxFlag, 0u, false, null, false, AreaUseEnd.Nothing, "nothing: Thing does nothing when used", DisplayName = "no use")]
+    [DataRow(AreaItemUseFacts.GenericType, 0u, 0u, false, null, false, AreaUseEnd.NotUsed, "not used: Thing cannot be used from the inventory", DisplayName = "not usable")]
+    [DataRow(AreaItemUseFacts.FoodType, AreaItemUseFacts.CanUseBoxFlag, 0u, false, null, true, AreaUseEnd.NotYourTurn, "not used: another critter has the turn", DisplayName = "another's turn")]
+    [DataRow(AreaItemUseFacts.FoodType, AreaItemUseFacts.CanUseBoxFlag, 0u, true, "its use script stopped the use", false, AreaUseEnd.Nothing, "its use script stopped the use", DisplayName = "food its script kept")]
+    [DataRow(AreaItemUseFacts.GenericType, AreaItemUseFacts.CanUseBoxFlag, 0u, true, "its use script stopped the use", false, AreaUseEnd.Scripted, "its use script stopped the use", DisplayName = "script stopped")]
+    [DataRow(AreaItemUseFacts.FoodType, AreaItemUseFacts.CanUseBoxFlag, 0u, true, "not used: its use script was refused", false, AreaUseEnd.NotUsed, "not used: its use script was refused", DisplayName = "script refused")]
+    [DataRow(AreaItemUseFacts.FoodType, AreaItemUseFacts.CanUseBoxFlag | AreaItemUseFacts.MagicalFlag, 0u, false, null, false, AreaUseEnd.NotUsed, "not used: the item's magic needs the map's cast host", DisplayName = "no cast host")]
+    [DataRow(AreaItemUseFacts.WrittenType, AreaItemUseFacts.CanUseBoxFlag, 0u, false, null, false, AreaUseEnd.Reading, "used Thing", DisplayName = "written")]
+    [DataRow(AreaItemUseFacts.GenericType, AreaItemUseFacts.CanUseBoxFlag, AreaItemUseFacts.TrapDeviceFlag, false, null, false, AreaUseEnd.NotUsed, "not used: the trap device needs the map's cast host", DisplayName = "trap device")]
+    [DataRow(AreaItemUseFacts.GenericType, AreaItemUseFacts.CanUseBoxFlag, 0u, true, null, false, AreaUseEnd.Scripted, "nothing: Thing does nothing when used", DisplayName = "script did it all")]
+    public void TheEndOfAUseIsNotedBesideTheStatusLine(int type, uint flags, uint generic, bool script, string? stopped, bool round, AreaUseEnd end, string line)
+    {
+        using var session = HeroSession();
+        var live = System.Reflection.DispatchProxy.Create<IItemAimLive, LiveProxy>();
+        var set = ((LiveProxy)(object)live).Set;
+        (set["Session"], set["InTurnBasedRound"], set["ItemUseScript"]) = (session, round, stopped);
+        set["UseFacts"] = new AreaItemUseFacts("thing", type, flags, generic, script, false);
+        var answers = new AreaMoveAnswers();
+        var used = new AreaItemAimHost(live) { Answers = answers }.UseInHand("thing", AreaItemUseSource.RightClick, shift: false);
+        Assert.AreEqual(end, answers.Used?.End);
+        Assert.AreEqual("Thing", answers.Used!.Name);
+        if (type != AreaItemUseFacts.FoodType || end != AreaUseEnd.Used) Assert.AreEqual(line, used.Message, "the status line is as it was");
+        Assert.AreEqual(used.Message, new AreaItemAimHost(live).UseInHand("thing", AreaItemUseSource.RightClick, shift: false).Message, "the same without a screen that asks");
     }
 
     private static GameSessionOwner HeroSession()

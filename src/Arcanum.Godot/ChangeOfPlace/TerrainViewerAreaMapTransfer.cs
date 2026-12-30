@@ -167,23 +167,26 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>
-    /// A guarded left press on a map-mode trigger object. ARC-DEV-174 (MIG13 S11b): the click is an <see cref="ObjectClickRequest"/>, the hero's use goal 38 of the goal table (<see cref="StartUseClick"/>): its steps test the range,
+    /// A press on a map-mode trigger object. ARC-DEV-174 (MIG13 S11b): the click is an <see cref="ObjectClickRequest"/>, the hero's use goal 38 of the goal table (<see cref="StartUseClick"/>): its steps test the range,
     /// walk the hero within use range (goal 8) and ask for the use in the last node, which <see cref="ApplyUse"/> applies at the frame's next safe point.
     /// </summary>
-    private bool TryAreaMapUse(Vector2 screen, bool shift = false)
+    private bool MapUseClick(AreaObjectKey hit, bool shift)
     {
-        if (_mapTransfers is null || _worldActor.Session is not AreaGridSession || AreaObjectAtScreen(screen) is not { } hit
-            || !IsAreaTrigger(hit)) return false;
-        CancelTalkApproach("a use click replaced it"); CancelInventoryApproach("a use click replaced it");
         // An exit map mode cannot take is refused at once, without walking there (a scripted use's script names its exit).
-        if (!_mapTransfers.IsBed(hit) && _mapTransfers.Site(hit) is { } site && _mapTransfers.Refusal(site) is { } refusal)
+        if (ExitRefusal(hit) is { } refusal)
         {
+            CancelTalkApproach("a use click replaced it"); CancelInventoryApproach("a use click replaced it");
             CancelAreaUseApproach("a refused use click replaced it");
             _areaUseStatus = $"use refused: {AreaUseOutcome.DestinationUnavailable} {refusal}"; RefreshAreaStatus();
             return true;
         }
-        return StartUseClick(hit, shift);
+        return TriggerUseClick(hit, shift);
     }
+
+    private string? ExitRefusal(AreaObjectKey key) =>
+        _mapTransfers is { } transfers && !transfers.IsBed(key) && transfers.Site(key) is { } site ? transfers.Refusal(site) : null;
+
+    bool IObjectPressPort.ExitClosed(AreaObjectKey key) => ExitRefusal(key) is not null;
 
     /// <summary>A cell from which the use rule accepts a use of the trigger (so a walk-to-use ends where the use runs).</summary>
     private protected Func<CellCoord, bool> UsableFrom(AreaObjectKey trigger)

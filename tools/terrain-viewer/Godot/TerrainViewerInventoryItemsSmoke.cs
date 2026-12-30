@@ -91,9 +91,10 @@ public partial class ViewerToolsApp
             Require(droppables.Length == 2, $"the hero holds two items for the bar (kit {session.QueryHeroKit().Count}, taken {session.QueryPcInventory().Count}, made {session.QueryMadeItems().Count}, grid {session.QueryHeroGrid().Items.Count}, worn {worn.Count})");
             var (droppable, spare) = (droppables[0], droppables[1]);
             const int slotNumber = 7;
-            // Every release below plays the item's drop sound once.
+            // Every release below plays the item's drop sound once, and the press before it, in the same frame, its pickup sound: two voices.
             var dropSounds = _dropSounds;
-            void Dropped(string what) => Require(_audio is null || _dropSounds == ++dropSounds, $"{what} played one drop sound ({_dropSounds}, expected {dropSounds}): {_cueNotice}");
+            void Dropped(string what) => Require(_audio is null || _dropSounds == ++dropSounds, $"{what} played one drop sound ({_dropSounds}, expected {dropSounds}): {_cueNotice}{BusyVoices()}");
+            await FreeVoicesAsync(2);
             Button(CellAt(droppable), MouseButton.Left, true);
             Require(_inventoryPanel.Held is { } held && held.Entity == droppable.Entity, "a press on the item took it onto the cursor");
             var target = view.SlotCentreForSelfTest(slotNumber);
@@ -106,6 +107,7 @@ public partial class ViewerToolsApp
             Dropped("the drop on a hotkey slot");
             // A release over the strip but off the slots puts the item back (the window's own release): the next item stays on the grid.
             var gap = (view.SlotCentreForSelfTest(4) + view.SlotCentreForSelfTest(5)) / 2;
+            await FreeVoicesAsync(2);
             Button(CellAt(spare), MouseButton.Left, true);
             Require(_inventoryPanel.Held is not null, "the next item is pressed");
             GetViewport().PushInput(new InputEventMouseMotion { Position = gap, GlobalPosition = gap });
@@ -114,6 +116,7 @@ public partial class ViewerToolsApp
             Require(_inventoryPanel.Held is null && session.QueryHotkeys().Entries[4].IsEmpty && session.QueryHotkeys().Entries[5].IsEmpty
                 && session.QueryHeroGrid().Items.Any(item => item.Entity == spare.Entity), "a release between the slots changed no entry and put the item back");
             Dropped("the item put back");
+            await FreeVoicesAsync(2);
             Button(CellAt(spare), MouseButton.Left, true);
             Button(CellAt(spare), MouseButton.Left, false);
             await Frames(2);
@@ -157,15 +160,13 @@ public partial class ViewerToolsApp
 
             // B41: the bar's Spells button opens the spell pane with the colleges the hero has a rank in, and shuts it again.
             // The clicks above left the pointer over the windows, and its rest there, told only 36 ms after the last move, gives the pane's window to the log as in play
-            // (0x54B7C0); after other stages that rest was told only 16 ms before the button. So the pointer comes to rest on the strip first, where a player's pointer is for this button.
+            // (0x54B7C0); after other stages that rest was told only 16 ms before the button. So the pointer comes to rest on the strip first (RestPointerOnStrip), where a player's pointer is for this button.
             var rests = new List<string>();
             void Rested(int x, int y) => rests.Add($"({x},{y})");
             _gameBarPanel!.PointerRested += Rested;
             try
             {
-                var strip = _gameBarPanel.StripRectForSelfTest(AreaBarStrip.Bottom).Position + new Vector2(400, 20) * _gameBarPanel.Factor;
-                GetViewport().PushInput(new InputEventMouseMotion { Position = strip, GlobalPosition = strip });
-                Require(_gameBarPanel.RestForSelfTest(), "the pointer rested on the bottom strip");
+                RestPointerOnStrip();
                 rests.Clear();
                 var posts = _messageLog.Posts;
                 _gameBar.SetOn(AreaBarButton.Spells, true);

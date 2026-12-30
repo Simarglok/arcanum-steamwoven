@@ -34,6 +34,7 @@ public partial class LauncherPanel : CanvasLayer
     internal Label _folder = null!;
     private VBoxContainer _candidates = null!;
     internal HBoxContainer _rules = null!;
+    internal HBoxContainer _window = null!;
     internal CheckBox _showAtStart = null!;
     internal CheckBox _debugMode = null!;
     private CheckBox _holdToQuit = null!;
@@ -85,6 +86,8 @@ public partial class LauncherPanel : CanvasLayer
     public event Action<HdScreen>? HdScreenRequested;
     /// <summary>ARC-UI-5789: the monitor list asked for a monitor (stored by Play, which opens the game there).</summary>
     public event Action<LauncherMonitor>? MonitorRequested;
+    /// <summary>The window line asked for fullscreen of a kind, or for a window (null); the host switches the window and stores the choice at once, as F11 does. (ARC-UI-6650)</summary>
+    public event Action<LauncherFullscreenKind?>? WindowRequested;
     /// <summary>ARC-DEV-074: "Install from GOG installer…" pressed; the host checks the tool, then calls <see cref="PickInstaller"/>.</summary>
     public event Action? InstallRequested;
     /// <summary>The installer file and the empty folder to unpack into were picked.</summary>
@@ -164,6 +167,16 @@ public partial class LauncherPanel : CanvasLayer
             button.ToggleMode = true;
             _rules.AddChild(button);
         }
+        // Beside the rules: a line of its own does not fit 1280x800 with HD On. (ARC-UI-6650)
+        _window = MakeChoiceRow("Window", "Window:", dark, ["Fullscreen", "Fullscreen (Windowed)", "Windowed"],
+            index => WindowRequested?.Invoke(index switch { 0 => LauncherFullscreenKind.Exclusive, 1 => LauncherFullscreenKind.Borderless, _ => null }), labelWidth: 64, width: 100);
+        _window.GetChild<Button>(1).TooltipText = "The game alone on the screen; the system's bars stay away.";
+        var borderless = _window.GetChild<Button>(2);
+        borderless.CustomMinimumSize = new Vector2(190, 30);
+        borderless.TooltipText = "A window without borders over the whole screen: the system's bars and overlays can come over the game.";
+        var rulesRow = new HBoxContainer { Name = "RulesRow" };
+        rulesRow.AddThemeConstantOverride("separation", 16);
+        rulesRow.AddChild(_rules); rulesRow.AddChild(_window);
         _showAtStart = new CheckBox { Name = "ShowAtStart", Text = "Show this screen at every start", Modulate = dark };
         _showAtStart.Toggled += on => { if (!_rendering) ShowAtStartRequested?.Invoke(on); };
         // ARC-UI-3453 (owner request 2026-11-27): the original always plays them, so off by default.
@@ -191,6 +204,7 @@ public partial class LauncherPanel : CanvasLayer
         // ARC-UI-143, ARC-UI-2174, ARC-UI-3142: the HD lines (HD, HD pack, world zoom: the saved settings, no longer in the options window since ARC-UI-146), before the game starts.
         _hd1 = MakeChoiceRow("Hd", "HD:", dark, ["Off", "On"], index => HdRequested?.Invoke(index == 1));
         _hdPack = MakeChoiceRow("HdPack", "HD pack:", dark, ["Auto", "Game", "Custom"], index => HdPackRequested?.Invoke((HdPackSourceMode)index));
+        var hdArchiveMessage = MakeHdArchive(_hdPack, dark);
         _hdZoom = MakeChoiceRow("HdWorldZoom", "World zoom:", dark, ["Auto", "1x", "2x", "3x", "4x"], index => HdWorldZoomRequested?.Invoke(index));
         // ARC-UI-5789: the monitor, a drop-down at the end of the HD row (a row of its own does not fit 1280x800 with HD On); hidden with one monitor.
         _monitorLabel = new Label { Text = "Monitor:", Modulate = dark, CustomMinimumSize = new Vector2(80, 30), VerticalAlignment = VerticalAlignment.Center };
@@ -204,7 +218,7 @@ public partial class LauncherPanel : CanvasLayer
         _screenPart = new HBoxContainer { Name = "ScreenPart" };
         _screenPart.AddChild(new Control { CustomMinimumSize = new Vector2(8, 0) });
         _screenPart.AddChild(new Label { Text = "Screen:", Modulate = dark, CustomMinimumSize = new Vector2(56, 30), VerticalAlignment = VerticalAlignment.Center });
-        _screen = new OptionButton { Name = "HdScreen", CustomMinimumSize = new Vector2(136, 30), TooltipText = "Full width: the world fills the window. Original 4:3: the original's screen with black bars." };
+        _screen = new OptionButton { Name = "HdScreen", CustomMinimumSize = new Vector2(136, 30), TooltipText = "Full width: the world fills the window. Original 4:3: the original's screen with black bars. Holds for mouse and keyboard: with the gamepad interface (A Direct) the game always fills the window." };
         foreach (var text in new[] { "Full width", "Original 4:3" }) _screen.AddItem(text);
         _screen.ItemSelected += index => { if (!_rendering) HdScreenRequested?.Invoke((HdScreen)index); };
         _screenPart.AddChild(_screen);
@@ -233,11 +247,12 @@ public partial class LauncherPanel : CanvasLayer
                     + "The game folder is only read, never written; if the original game never ran, the first Play prepares its prototype files (about half a minute). "
                     + "\"Install from GOG installer…\" unpacks setup_arcanum_….exe with the free innoextract tool into a new folder.";
         var settings = new VBoxContainer { Name = "SettingsPage" };
-        foreach (var control in new Control[] { _reason, _file, _folder, _candidates, chooseRow, _steamGuide, _rules, _hd1, _hdPack, _hdZoom, _hdNote, startRow, MakeQuitRow(dark), _renderThread, _debugMode }) settings.AddChild(control);
+        foreach (var control in new Control[] { _reason, _file, _folder, _candidates, chooseRow, _steamGuide, rulesRow, _hd1, _hdPack, hdArchiveMessage, _hdZoom, _hdNote, startRow, MakeQuitRow(dark), _renderThread, _debugMode }) settings.AddChild(control);
         _pages.Add("Settings", "Settings", settings, ofHd: false);
         _pages.Add("HdEffects", "HD effects", _effects, ofHd: true);
         _pages.Add("HdFonts", "HD fonts", _fonts, ofHd: true);
         foreach (var control in new Control[] { _pages, actions, _updateMessage, _notice, new Control { Name = "HintGap", CustomMinimumSize = new Vector2(0, 8) }, hint }) contents.AddChild(control);
+        LinkRow([.. _rules.GetChildren().Concat(_window.GetChildren()).OfType<Button>()]); // the engine's own search leaves the row for a line above
         RenderUpdate();
         _dialog = new FileDialog
         {
@@ -309,7 +324,7 @@ public partial class LauncherPanel : CanvasLayer
     internal static void MarkChoice(HBoxContainer row, int chosen, bool disabled)
     {
         var at = 0;
-        foreach (var button in row.GetChildren().OfType<Button>().Where(button => button is not (OptionButton or CheckBox)))
+        foreach (var button in row.GetChildren().OfType<Button>().Where(button => button is { ToggleMode: true } and not (OptionButton or CheckBox)))
         {
             button.ButtonPressed = at++ == chosen;
             button.Disabled = disabled;
@@ -342,20 +357,22 @@ public partial class LauncherPanel : CanvasLayer
     {
         if (_hd1 is null) return;
         var was = _rendering; _rendering = true;
+        var busy = _busy || HdArchiveWorks;
         try
         {
-            MarkChoice(_hd1, _hd.Hd ? 1 : 0, _busy);
-            MarkChoice(_hdPack, (int)_hd.Pack, _busy);
+            MarkChoice(_hd1, _hd.Hd ? 1 : 0, busy);
+            MarkChoice(_hdPack, (int)_hd.Pack, busy);
+            RenderHdArchive();
             // ARC-UI-3059, ARC-UI-3142: the world zoom is read only with HD On (the Steamwoven interface), so its row shows only then; the steps above the window's cap are not offered (Auto is index 0, step n is index n).
             _hdZoom.Visible = _hd.Hd;
-            MarkChoice(_hdZoom, Math.Clamp(_hd.WorldZoom, 0, SteamwovenWorldZoom.MaxStep), _busy);
+            MarkChoice(_hdZoom, Math.Clamp(_hd.WorldZoom, 0, SteamwovenWorldZoom.MaxStep), busy);
             var zoomIndex = 0;
             foreach (var button in _hdZoom.GetChildren().OfType<Button>().Where(button => button is not CheckBox)) { button.Disabled |= zoomIndex > _hd.WorldZoomCap; zoomIndex++; }
-            _effects.Set(_hd.Effects ?? HdEffects.Defaults, _busy);
-            _pages.OfferHd(_hd.Hd);
+            _effects.Set(_hd.Effects ?? HdEffects.Defaults, busy);
+            _pages.OfferHd(_hd.Hd && !HdArchiveWorks); // their samples would hold files of the old HD
             _screenPart.Visible = _hd.Hd;
             _screen.Select((int)_hd.Screen);
-            _screen.Disabled = _busy;
+            _screen.Disabled = busy;
             // The list of the screen takes its room from the monitor's, so the row keeps the panel's width.
             _monitorGap.CustomMinimumSize = new Vector2(_hd.Hd ? 8 : 32, 0);
             _monitorLabel.CustomMinimumSize = new Vector2(_hd.Hd ? 64 : 80, 30);
@@ -397,6 +414,7 @@ public partial class LauncherPanel : CanvasLayer
                 _candidates.AddChild(button);
             }
             foreach (var button in _rules.GetChildren().OfType<Button>()) button.ButtonPressed = button.Name == screen.Settings.Rules.ToString();
+            MarkChoice(_window, ViewerFullscreen.Line(screen.Settings.Display, OS.GetName()), screen.Busy);
             _showAtStart.ButtonPressed = screen.Settings.ShowAtStart;
             _holdToQuit.ButtonPressed = screen.Settings.HoldToQuit;
             _renderThread.ButtonPressed = screen.Settings.SeparateRenderThread;

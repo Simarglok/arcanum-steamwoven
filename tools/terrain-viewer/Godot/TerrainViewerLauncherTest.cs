@@ -327,6 +327,27 @@ public partial class ViewerToolsApp
         Require(monitorAndFonts.Display.Monitor == two[1].Choice && Stored() == monitorAndFonts && Lines()[19] == "Monitor: DELL U2720Q", "Reset keeps the monitor: " + Lines()[19]);
         GD.Print("ARC-UI-5789 launcher monitors: one hidden, two listed, stored by Play, kept when taken away and by Reset");
 
+        // The window line: the system's own fullscreen by default, each choice shown and stored by Play, Reset gives the default back;
+        // an automated run's own window stays as it is. (ARC-UI-6650)
+        string[] windowLines = ["Window: Fullscreen", "Window: Fullscreen (Windowed)", "Window: Windowed"];
+        var ownLine = windowLines[ViewerFullscreen.Line(LauncherDisplay.Default, OS.GetName())];
+        Require(Lines()[21] == ownLine, "fullscreen is the default: " + Lines()[21]);
+        Require(_launcherPanel.WindowFocusForSelfTest() == ("Window0", nameof(RuleMode.Original)), "keys and the pad reach the line from the rules: " + _launcherPanel.WindowFocusForSelfTest());
+        foreach (var (line, chosen) in new[] { (1, LauncherFullscreenKind.Borderless), (0, LauncherFullscreenKind.Exclusive), (2, LauncherFullscreenKind.Exclusive) })
+        {
+            _launcherPanel.PressWindowForSelfTest(line);
+            Require(Lines()[21] == windowLines[line], "the line shows the choice: " + Lines()[21]);
+            _launcherPanel.ChooseForSelfTest(game);
+            await Play();
+            Require(Stored().Display is { } display && display.Kind == chosen && display.WindowMode == (line == 2 ? LauncherWindowMode.Windowed : LauncherWindowMode.Fullscreen),
+                "Play stored the choice, and a window keeps the kind for F11: " + Stored().Display);
+            await Start(true);
+            Require(Lines()[21] == windowLines[line], "the stored choice is shown: " + Lines()[21]);
+        }
+        _launcherPanel.ResetForSelfTest();
+        Require(Lines()[21] == ownLine && Stored().Display is { WindowMode: LauncherWindowMode.Fullscreen, Kind: null }, "Reset gives the default: " + Lines()[21]);
+        GD.Print("ARC-UI-6650 launcher window line: three choices shown and stored, the system's own fullscreen by default and after Reset");
+
         // ARC-UI-143, ARC-UI-2174: the HD lines on the launcher: defaults Off / Auto / Off, each choice saved at once in the settings file the
         // start reads (the one hd line), shown again by the next launcher, Custom's folder, and Reset leaving them alone. HD Off/On is one value.
         var hdFolder = System.IO.Directory.CreateDirectory(System.IO.Path.Combine(directory, "hd")).FullName;
@@ -350,7 +371,7 @@ public partial class ViewerToolsApp
                 _hdSwitchOffered = false;
                 Require(_launcherPanel.IsOpen && _canvas.VisualGeneration == generation && !_gameSettings.HdInterface && Lines().SequenceEqual(open), "H over the launcher changed nothing: " + string.Join(" | ", Lines()));
             }
-            Require(Lines().Length == 21 && Lines()[20] == "Screen: hidden" && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
+            Require(Lines().Length == 22 && Lines()[20] == "Screen: hidden" && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
                 "the launcher has one HD row, no HD graphics, HD interface or HD lighting line: " + Lines().Length);
             Require(Lines()[15] == "HD text font: hidden", "the HD text font row is hidden while HD is Off: " + Lines()[15]);
             if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_HD_SHOT") is { Length: > 0 } offShot)
@@ -390,6 +411,7 @@ public partial class ViewerToolsApp
             Require(HdLines().SequenceEqual(["HD: On", "HD pack: Game"]) && Lines()[11] == "World zoom: Auto", "the choices show and the world zoom row appears with HD On: " + string.Join(" | ", HdLines()) + " | " + Lines()[11]);
             await Layout("HD On with the world zoom row");
             await LauncherUpdateForSelfTest(settingsPath, Require);
+            await LauncherHdArchiveForSelfTest(gameSettingsPath, Require);
             // ARC-UI-4332: a graphics run names a file (ARC_LAUNCHER_HD_SHOT, smoke only) to keep the screen with HD On, the default choice and the drop-down of the HD text font line open.
             if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_HD_SHOT") is { Length: > 0 } hdShot)
             {

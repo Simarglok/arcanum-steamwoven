@@ -16,6 +16,7 @@ public partial class ViewerToolsApp
     {
         static void Require(bool value, string why) { if (value) return; GD.Print("ARC-UI-044 interface sound smoke: FAIL " + why); throw new InvalidOperationException("ARC-UI-044 interface sound smoke: " + why); }
         Require(_audio is not null && AreaSoundCatalog() is not null && ActorCell() is { } && _worldActor.Session is AreaGridSession, "no backend, catalogue or actor");
+        await FreeVoicesAsync(5);
         var played = _interfaceSoundsPlayed;
         var logbook = "none";
         if (LogbookActive && !LogbookOpen)
@@ -26,17 +27,18 @@ public partial class ViewerToolsApp
             try
             {
                 OpenLogbook();
-                Require(LogbookOpen && _interfaceSoundsPlayed == played + 3, "the logbook opened with its three sounds: " + _cueNotice);
+                Require(LogbookOpen && _interfaceSoundsPlayed == played + 3, "the logbook opened with its three sounds: " + _cueNotice + BusyVoices());
                 SelectLogbookTab(AreaLogbook.Next(_logbookTab));
                 CloseLogbookByPlayer();
-                Require(!LogbookOpen && _interfaceSoundsPlayed == played + 5, "a tab and the close played theirs: " + _cueNotice);
+                Require(!LogbookOpen && _interfaceSoundsPlayed == played + 5, "a tab and the close played theirs: " + _cueNotice + BusyVoices());
                 logbook = "open,tab,close";
             }
             finally { _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; }
+            await FreeVoicesAsync(2);
             played = _interfaceSoundsPlayed;
         }
         foreach (var (id, what) in new[] { (LevelUpSound, "level up"), (QuestCompleteSound, "quest") }) PlayInterfaceSound(id, what);
-        Require(_interfaceSoundsPlayed == played + 2, "the level and quest sounds started: " + _cueNotice);
+        Require(_interfaceSoundsPlayed == played + 2, "the level and quest sounds started: " + _cueNotice + BusyVoices());
         var before = _audioVolumes;
         try
         {

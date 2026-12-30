@@ -435,7 +435,7 @@ class ZonePlanTests(unittest.TestCase):
         self.assertIn("ARC_AREA_MAP_SMOKE_ONLY=ai", alone.command)
 
     def test_the_stages_that_failed_in_the_daily_run_have_the_configuration_they_pass_in(self) -> None:
-        wanted = {"junk": (smoke.RUINS, False), "critter-light": (smoke.LIGHT_MAP, False),
+        wanted = {"junk": (smoke.SEWERS, False), "critter-light": (smoke.LIGHT_MAP, False),
                   "talk-teleport": (smoke.MAIN_MAP, False)}
         for stage, (map_name, own) in wanted.items():
             self.assertEqual((smoke.STAGE_NEEDS[stage].map, smoke.STAGE_NEEDS[stage].own), (map_name, own), stage)

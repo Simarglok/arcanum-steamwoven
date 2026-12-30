@@ -34,6 +34,8 @@ public partial class AreaInventoryGridArea : Control
     public event Action<AreaInventoryDrop>? DropRequested;
     /// <summary>A left press took this item onto the cursor (0x5755A0).</summary>
     public event Action<string>? ItemLifted;
+    /// <summary>The pad took an item up: it sounds as with the mouse, but is not on the cursor.</summary>
+    internal void TellLifted(string item) => ItemLifted?.Invoke(item);
     /// <summary>The held item went back without a release in the window (0x575770): the window closed, its round view or one of its buttons was clicked, a question or another mode came.</summary>
     public event Action<string>? ItemWentBack;
     /// <summary>ARC-UI-025: a right release with nothing held on an item of the doll or the grid (ARC-UI-032: the release, IW5).</summary>
@@ -443,6 +445,9 @@ public partial class AreaInventoryGridArea : Control
 
     /// <summary>The item a resting pointer left remembered, whose cells in the hero's grid are filled dark red in every mode (0x681458; ledger R6396-1): the service window's own memory, which a pad step or a click sets too, else the last item rested on.</summary>
     internal string? Remembered => ServiceLook ? _service!.Selected : _stillItem;
+
+    /// <summary>The focus of the pad came to rest on an item: the pointer's next rest on another one is new, also on the one it reported last.</summary>
+    internal void Rested(string? item) => Remember(item);
 
     private void Remember(string? item) { if (_stillItem == item) return; _stillItem = item; QueueRedraw(); }
 

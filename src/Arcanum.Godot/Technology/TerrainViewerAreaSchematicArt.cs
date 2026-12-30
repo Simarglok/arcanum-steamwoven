@@ -85,13 +85,15 @@ public partial class TerrainViewerApp
     private const int SchematicListTabMessage = 4;
 
     /// <summary>A component slot's item picture: its prototype's inventory art (field 0x5D), at any size, read once per prototype; null when it does not read.</summary>
-    private Texture2D? SchematicSlotPicture(AreaSchematicSlot slot)
+    private Texture2D? SchematicSlotPicture(AreaSchematicSlot slot) => SchematicPicture(slot.Prototype);
+
+    private Texture2D? SchematicPicture(int prototype)
     {
-        if (_schematicPictures.TryGetValue(slot.Prototype, out var known)) return known;
+        if (_schematicPictures.TryGetValue(prototype, out var known)) return known;
         Texture2D? texture = null;
-        if (_schematicData?.Data?.Kind(slot.Prototype) is { } kind && InventoryItemIcons() is { } icons && icons.InventoryFrame(kind, null).Frame is { } frame)
+        if (_schematicData?.Data?.Kind(prototype) is { } kind && InventoryItemIcons() is { } icons && icons.InventoryFrame(kind, null).Frame is { } frame)
             texture = ItemPictures.Texture(frame, premultipliedAlpha: true);
-        _schematicPictures[slot.Prototype] = texture;
+        _schematicPictures[prototype] = texture;
         return texture;
     }
 
@@ -101,7 +103,7 @@ public partial class TerrainViewerApp
 
     private void SchematicHoverEntry(AreaMessageEntry? entry)
     {
-        if (entry is not null) PostMessage(entry, "schematics hover");
+        if (entry is not null) PostMessage(entry, "schematics hover", ofPointer: true);
         else { _messageLog.ClearHover(); _gameBarPanel?.MessageLog.Render(); }
     }
 

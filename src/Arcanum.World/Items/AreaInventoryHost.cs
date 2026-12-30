@@ -908,7 +908,7 @@ public sealed class AreaInventoryHost
         var (image, container) = pile is not null
             ? (AreaLootArtLayout.HolderImage(CombatFieldReader.ContainerType, 0, -1, ObjectDamageRules.JunkPilePrototype), true)
             : HolderLook(runtimeMap, holder);
-        return new(Array.AsReadOnly(pc), holder, pile is not null ? JunkPileTitle : Name(holder, catalog), Array.AsReadOnly(loot))
+        return new(Array.AsReadOnly(pc), holder, pile is not null ? PileName(catalog) : Name(holder, catalog), Array.AsReadOnly(loot))
             { Gold = gold, Doll = doll, Carry = carry, Grid = grid, Unplaced = unplaced, Ammo = ammo, Speed = speed, LootGrid = lootGrid, HolderImage = image, HolderPortrait = pile is not null ? null : HolderPortrait(session, runtimeMap, holder),
               HolderContainer = container, BodyDoll = bodyDoll };
 
@@ -1080,9 +1080,13 @@ public sealed class AreaInventoryHost
     {
         ArgumentNullException.ThrowIfNull(session);
         if (session.QueryHero() is null || session.IsItemDestroyed(entity)) return null;
-        if (MadeFacts(session, entity) is { } made) return SessionEquipmentFacts.Wearable(made.Kind, made.Fields);
-        return HeldRow(entity) is { } row && CombatFieldReader.Read(row).Fields is { } fields ? SessionEquipmentFacts.Wearable(kind, fields) : null;
+        return HolderItemFields(session, entity, kind) is { } fields ? SessionEquipmentFacts.Wearable(kind, fields) : null;
     }
+
+    // An item without a row, made by the session or of the hero's kit, is a copy of its prototype, whoever holds it.
+    // One of a map that is not held has a row of its own that is not known here, so it has no facts.
+    private CombatFields? HolderItemFields(GameSessionOwner session, string entity, SessionItemKind kind) => HeldRow(entity) is { } row ? CombatFieldReader.Read(row).Fields
+        : session.QueryPrototypeItemKind(entity) is not null ? _prototypeFields?.Invoke(kind.Prototype) : null;
 
     /// <summary>
     /// What the wear test (0x464D20) reads of an item another holder shows: <see cref="HolderItemWearable"/>, and for coins, ammunition and every other type without a wear slot (0x4655D0) its complexity
@@ -1093,7 +1097,7 @@ public sealed class AreaInventoryHost
         ArgumentNullException.ThrowIfNull(session);
         if (kind.Type is SessionItemType.Weapon or SessionItemType.Armor or SessionItemType.Generic) return HolderItemWearable(session, entity, kind);
         if (session.QueryHero() is null || session.IsItemDestroyed(entity)) return null;
-        var fields = MadeFacts(session, entity) is { } made ? made.Fields : HeldRow(entity) is { } row ? CombatFieldReader.Read(row).Fields : null;
+        var fields = HolderItemFields(session, entity, kind);
         return new(kind, [], false, new EquipmentItem
         {
             Kind = EquipmentItemKind.Generic,
@@ -1143,7 +1147,8 @@ public sealed class AreaInventoryHost
         entity.StartsWith("kit:", StringComparison.Ordinal) && int.TryParse(entity.AsSpan(4), System.Globalization.NumberStyles.None,
             System.Globalization.CultureInfo.InvariantCulture, out var number) && number >= 1 ? number : null;
 
-    /// <summary>ARC-UI-015: the shown name of an item the PC holds: a kit or made item's by its kind, a taken item's by its row.</summary>
+    /// <summary>ARC-UI-015: the shown name of an item the PC holds: a kit or made item's by its kind, a taken item's by its row.
+    /// Any other item without a row (a made or kit item on the ground or in another's list, one laid here from a map no longer held) is named by the kind the session has of it.</summary>
     public string ItemName(GameSessionOwner session, string entity, ObjectDescriptionCatalog? catalog)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -1153,7 +1158,7 @@ public sealed class AreaInventoryHost
         if (kit.Entity is not null) return KitName(kit, catalog);
         var made = session.QueryMadeItems().FirstOrDefault(item => item.Entity == entity);
         if (made.Entity is not null) return KindName(made.Kind, catalog);
-        return Name(entity, catalog);
+        return HeldRow(entity) is null && (session.QueryPrototypeItemKind(entity) ?? session.QueryPlacedItems().FirstOrDefault(item => item.Entity == entity)?.Kind) is { } kind ? KindName(kind, catalog) : Name(entity, catalog);
     }
 
     /// <summary>ARC-UI-015: a wear slot's shown name.</summary>
@@ -1335,7 +1340,12 @@ public sealed class AreaInventoryHost
     /// identification state is not modelled). No catalog, an absent or undecodable text gives a bracketed label.</summary>
     public static string KitName(SessionKitItem item, ObjectDescriptionCatalog? catalog) => KindName(item.Kind, catalog);
 
-    /// <summary>ARC-WORLD-063: the window title of a junk pile the session made (a project label; the pile has no map row to name it).</summary>
+    /// <summary>The name of a junk pile the session made: the text of its prototype's description number, as any container's; a bracketed label when it does not read.</summary>
+    private static string PileName(ObjectDescriptionCatalog? catalog) =>
+        catalog?.Find(Arcanum.Simulation.Items.JunkPileRules.Description) is { Status: DescriptionLookupStatus.Found, Message: { } message }
+            && MesText.Decode(message, AreaHoverIndex.TextProfile) is { Status: MesDecodeStatus.Decoded, Text: { Length: > 0 } name } ? name : JunkPileTitle;
+
+    /// <summary>ARC-WORLD-063: the label of a junk pile whose name does not read.</summary>
     public const string JunkPileTitle = "[junk pile]";
 
     /// <summary>An item's shown name from its saved kind: the text of its description number, as <see cref="KitName"/>.</summary>

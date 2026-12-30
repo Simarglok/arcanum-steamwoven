@@ -281,6 +281,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     {
         _steps = 0; _ending = null; _steppedThisFrame.Clear(); _lastFrameMs = -1; _frameLengthMs = 16;
         ForgetHeldFidgets();
+        ForgetFoes();
         _droppedByLeave.Clear();
         _traces.Clear();
         _pickupItems.Clear(); _objectOrders.Clear();

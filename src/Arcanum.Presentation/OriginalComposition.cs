@@ -5,7 +5,7 @@ namespace Arcanum.Presentation;
 /// <summary>
 /// ARC-UI-2936 (epic #2446, owner decision 2026-11-19): the Original look (HD interface option off, Legacy art) is one centred 4:3 composition of the original's 800 × 600 screen, scaled to the window with
 /// <c>s = min(W / 800, H / 600)</c> device pixels per original pixel, the same rule as the Steamwoven column. It differs from the Steamwoven look in three ways: the sides (and above and below a window narrower than
-/// 4:3) are black, never the world, so the play view shows exactly the original's 800 × 400 area; the Legacy art is scaled sharply: the screen is drawn at the next whole factor <c>n = ceil(s)</c> (a virtual screen of
+/// 4:3) are black, never the world (but with the pad in hand, <see cref="WholeWindow"/>), so the play view shows exactly the original's 800 × 400 area; the Legacy art is scaled sharply: the screen is drawn at the next whole factor <c>n = ceil(s)</c> (a virtual screen of
 /// 800 n × 600 n pixels, so every pixel of the art is a whole n × n block) and that picture is then smoothly reduced to <c>s</c>; at a whole <c>s</c> it is exactly the nearest-pixel picture. The viewer asks Godot for the virtual
 /// screen (the window's content scale, viewport mode, aspect keep), so every interface part keeps its whole-factor placement at <c>n</c>. Godot-free: the plan, the black rectangles, the pointer mapping and the original's
 /// fixed 800 × 400 out-of-sight window are checked as plain numbers.
@@ -34,6 +34,23 @@ public static class OriginalComposition
         var whole = WholeFactor(width, height);
         return (ScreenWidth * whole, ScreenHeight * whole);
     }
+
+    /// <summary>
+    /// The virtual screen that fills the whole window at the composition's own scale: the 800 n × 600 n screen in its middle, and as much more on two sides as the window has beside it. Both sides are even, so the
+    /// middle stays between the same two pixels and the art as sharp as in the 4:3 picture.
+    /// </summary>
+    public static (int Width, int Height) WholeWindow(int width, int height)
+    {
+        var (own, scale) = (VirtualSize(width, height), Scale(width, height));
+        if (!(scale > 0)) return own;
+        var whole = WholeFactor(width, height);
+        return (Side(width, own.Width), Side(height, own.Height));
+
+        int Side(int device, int least) => Math.Max(least, 2 * (int)Math.Round(device * whole / scale / 2, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>The height of the play view between the strips in a virtual screen of <paramref name="screenHeight"/> pixels.</summary>
+    public static double PlayHeight(int screenHeight, int wholeFactor) => screenHeight - (double)(ScreenHeight - ViewHeight) * wholeFactor;
 
     /// <summary>The drawn composition's rectangle in device pixels (centred; see <see cref="SteamwovenColumnMenu.Fit"/> for the rounding).</summary>
     public static PixelRect Zone(int width, int height) => SteamwovenColumnMenu.Fit(width, height).Zone;

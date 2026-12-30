@@ -52,6 +52,7 @@ public partial class ViewerToolsApp
         // The choice, the failed load of the other map and the load of the shown one again. A smoke's load that fails ends the run, so the run is no smoke meanwhile.
         async Task FailLoad(Action pick, string name, int letters = 0)
         {
+            await FreeVoicesAsync(letters + 1);
             var transfers = _mapTransfers!;
             _mapTransfers = new(transfers.Map, transfers.Transitions, transfers.Destinations.ToDictionary(row => row.Key,
                 row => row.Key == lost.Runtime ? row.Value with { Name = "arc-ui-6272-no-such-map" } : row.Value));
@@ -69,7 +70,7 @@ public partial class ViewerToolsApp
             require(_quickSaveStatus?.Contains("did not load", StringComparison.Ordinal) == true && _mapHandoff is null && ReferenceEquals(session, _areaSession) && Game() == game, $"{name}: the running game goes on whole: {game} -> {Game()}");
             // The log stores a message that repeats its last one no second time.
             require(_messageLog.History.Count(entry => entry.Title == told.Title) >= 1 && log.All(entry => _messageLog.History.Contains(entry)), $"{name}: the log keeps its entries and has the failure: {log.Count} -> {_messageLog.History.Count}");
-            require(_interfaceSoundsPlayed == sounds + letters + 1, $"{name}: the message sounds once, after the press sounds of {letters} typed letters: {_interfaceSoundsPlayed - sounds}");
+            require(_interfaceSoundsPlayed == sounds + letters + 1, $"{name}: the message sounds once, after the press sounds of {letters} typed letters: {_interfaceSoundsPlayed - sounds}; {_cueNotice}{BusyVoices()}");
             GD.Print($"ARC-UI-6272 {name}: list={SaveListOpen} menu={MainMenuOpen} window={_mainMenu?.Window} notice={_mainMenu?.Notice} covering={_transitionScreen.Covering} sounds={_interfaceSoundsPlayed - sounds}");
             require(!_transitionScreen.Covering && !MenuSurfacesCarried && MenuSongStands(), $"{name}: the load screen is gone and the menu's song goes on");
         }

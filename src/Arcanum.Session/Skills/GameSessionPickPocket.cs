@@ -81,46 +81,13 @@ public sealed partial class GameSessionOwner
         ArgumentNullException.ThrowIfNull(insertCheck);
         if (!Enum.IsDefined(direction)) throw new ArgumentOutOfRangeException(nameof(direction));
         if (_hero is null || _life.Hero is null || HeroDead()) return RejectPickPocket(GameSessionFailure.PickPocketUnavailable);
-        if (!SessionValidation.Entity(victim.Npc) || victim.Npc.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal) ||
-            victim.Perception is < -MaxPickPocketStat or > MaxPickPocketStat || victim.Alignment is < SessionHeroLimits.MinAlignment or > SessionHeroLimits.MaxAlignment ||
-            (victim.Conditions & ~AllTargetConditions) != 0)
-            return RejectPickPocket(GameSessionFailure.InvalidPickPocketVictim);
-        if (!SessionValidation.Entity(item)) return RejectPickPocket(GameSessionFailure.InvalidItem);
+        if (PocketRefusal(victim, item) is var refusal && refusal != GameSessionFailure.None) return RejectPickPocket(refusal);
         if (!IsCurrent(expected)) return RejectPickPocket(GameSessionFailure.StaleVersion);
-        // ARC-WORLD-5730: the victim's list is the one of the attached map that lists it, the actor's first (a companion carried here lists on its home map's seed, as the moves below find it); one listed elsewhere must stand here.
-        if (QueryNpcHolder(victim.Npc) is not var (home, holder))
-            return RejectPickPocket(_inventory.Seeds.ContainsKey(_actor.Map) ? GameSessionFailure.InvalidPickPocketVictim : GameSessionFailure.InventoryUnavailable);
-        if (holder.Dead || home != _actor.Map && QueryMapChange(home, MapChangeKey.ForEntity(victim.Npc, EntityAwayProperty)) != _actor.Map.RuntimeMap)
-            return RejectPickPocket(GameSessionFailure.InvalidPickPocketVictim);
-
-        // The item, its kind and quantity, its location and size for the check.
-        PickPocketItemKind kind;
-        int quantity, location, width, height;
-        if (direction == PickPocketDirection.Steal)
-        {
-            if (holder.Items.FirstOrDefault(entry => entry.Entity == item) is not { } listed) return RejectPickPocket(GameSessionFailure.ItemNotAvailable);
-            var facts = listed.Facts;
-            kind = facts.Kind.Type == SessionItemType.Gold ? PickPocketItemKind.Gold : facts.AmmoType is not null ? PickPocketItemKind.Ammunition : PickPocketItemKind.Item;
-            if (kind == PickPocketItemKind.Gold && facts.HasScript(SessionScriptPoint.InsertItem) && scripts is null) return RejectPickPocket(GameSessionFailure.ItemScriptUnsupported);
-            // ARC-DEV-1338 (PP12): the original steals a worn item too (PP3, its slot only raises the difficulty); the move takes it off its slot.
-            // Keys and key rings are not modelled here: the steal inserts the item itself, and a stolen key would fold into the ring (ARC-WORLD-123, KY2) as a taken one does.
-            if (kind == PickPocketItemKind.Item && !InventoryDomain.Admitted(facts.Kind.Type)) return RejectPickPocket(GameSessionFailure.ItemTypeUnsupported);
-            quantity = kind == PickPocketItemKind.Ammunition ? QueryAmmo(item)?.Units ?? facts.Quantity ?? 0 : facts.Quantity ?? 1;
-            location = facts.InventoryLocation;
-            // ARC-UI-055: its inventory art's cells (0x461780) when the art source answers, else the seed's size.
-            (width, height) = GridSize(item);
-        }
-        else
-        {
-            // The hero's coins are the counter's one pile (R5776-1).
-            if ((item != SessionHeroGrid.GoldEntity ? HeldKind(item) : _inventory.Gold > 0 ? SessionHeroGrid.GoldKind : null) is not { } held) return RejectPickPocket(GameSessionFailure.ItemNotAvailable);
-            kind = held.Type switch { SessionItemType.Gold => PickPocketItemKind.Gold, SessionItemType.Ammo => PickPocketItemKind.Ammunition, _ => PickPocketItemKind.Item };
-            quantity = kind switch { PickPocketItemKind.Gold => _inventory.Gold, PickPocketItemKind.Ammunition => QueryAmmo(item)?.Units ?? 0, _ => 1 };
-            if (kind == PickPocketItemKind.Gold && newStackKind.Type != SessionItemType.Gold) return RejectPickPocket(GameSessionFailure.InvalidItem);
-            location = _equipment.SlotOf(item) is { } slot ? (int)slot : 0;
-            // ARC-UI-055: its inventory art's cells (0x461780) when the art source answers, also for a worn or waiting item.
-            (width, height) = ArtCells(item, SeedRow(item)) ?? (_inventory.Grid.TryGetValue(item, out var placed) ? (placed.Width, placed.Height) : GridSize(item));
-        }
+        var failure = FindPocketItem(victim, direction, item, out var pocketed);
+        if (failure != GameSessionFailure.None) return RejectPickPocket(failure);
+        if (pocketed.InsertScript && scripts is null) return RejectPickPocket(GameSessionFailure.ItemScriptUnsupported);
+        var kind = pocketed.Kind;
+        if (kind == PickPocketItemKind.Gold && direction == PickPocketDirection.Plant && newStackKind.Type != SessionItemType.Gold) return RejectPickPocket(GameSessionFailure.InvalidItem);
         if (kind == PickPocketItemKind.Ammunition && newStackKind.Type != SessionItemType.Ammo) return RejectPickPocket(GameSessionFailure.InvalidAmmo);
 
         SessionCombatResult? charge = null;
@@ -135,16 +102,63 @@ public sealed partial class GameSessionOwner
             // Too few action points end the subturn and the check node does not run the check (0x42A359, PP11).
             if (charge.Charge == SessionActionPointUse.Refused) return RejectPickPocket(GameSessionFailure.PickPocketOutOfTurn) with { Charge = charge };
         }
-        return PickPocketStep(victim, direction, item, kind, quantity, location, width, height, newStackKind, insertCheck, scripts, triggers, npcWearer) with { Charge = charge };
+        return PickPocketStep(victim, direction, item, pocketed, newStackKind, insertCheck, scripts, triggers, npcWearer) with { Charge = charge };
     }
 
-    private SessionPickPocketResult PickPocketStep(SessionPickPocketVictim victim, PickPocketDirection direction, string item, PickPocketItemKind kind,
-        int quantity, int location, int width, int height, SessionItemKind newStackKind, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts,
-        ISessionItemTriggers? triggers, SessionNpcWieldScripts? npcWearer)
+    // An item as an attempt finds it: its kind and quantity, its location and size for the check, and whether coins run an insert-item script.
+    private readonly record struct PocketItem(PickPocketItemKind Kind, int Quantity, int Location, int Width, int Height, bool InsertScript);
+
+    private static GameSessionFailure PocketRefusal(SessionPickPocketVictim victim, string item) =>
+        !SessionValidation.Entity(victim.Npc) || victim.Npc.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal) ||
+        victim.Perception is < -MaxPickPocketStat or > MaxPickPocketStat || victim.Alignment is < SessionHeroLimits.MinAlignment or > SessionHeroLimits.MaxAlignment ||
+        (victim.Conditions & ~AllTargetConditions) != 0 ? GameSessionFailure.InvalidPickPocketVictim
+        : !SessionValidation.Entity(item) ? GameSessionFailure.InvalidItem : GameSessionFailure.None;
+
+    private GameSessionFailure FindPocketItem(SessionPickPocketVictim victim, PickPocketDirection direction, string item, out PocketItem found)
     {
-        var hero = _hero!;
+        found = default;
+        // ARC-WORLD-5730: the victim's list is the one of the attached map that lists it, the actor's first (a companion carried here lists on its home map's seed, as the moves below find it); one listed elsewhere must stand here.
+        if (QueryNpcHolder(victim.Npc) is not var (home, holder))
+            return _inventory.Seeds.ContainsKey(_actor.Map) ? GameSessionFailure.InvalidPickPocketVictim : GameSessionFailure.InventoryUnavailable;
+        if (holder.Dead || home != _actor.Map && QueryMapChange(home, MapChangeKey.ForEntity(victim.Npc, EntityAwayProperty)) != _actor.Map.RuntimeMap)
+            return GameSessionFailure.InvalidPickPocketVictim;
+
+        PickPocketItemKind kind;
+        int quantity, location, width, height;
+        var insertScript = false;
+        if (direction == PickPocketDirection.Steal)
+        {
+            if (holder.Items.FirstOrDefault(entry => entry.Entity == item) is not { } listed) return GameSessionFailure.ItemNotAvailable;
+            var facts = listed.Facts;
+            kind = facts.Kind.Type == SessionItemType.Gold ? PickPocketItemKind.Gold : facts.AmmoType is not null ? PickPocketItemKind.Ammunition : PickPocketItemKind.Item;
+            insertScript = kind == PickPocketItemKind.Gold && facts.HasScript(SessionScriptPoint.InsertItem);
+            // ARC-DEV-1338 (PP12): the original steals a worn item too (PP3, its slot only raises the difficulty); the move takes it off its slot.
+            // Keys and key rings are not modelled here: the steal inserts the item itself, and a stolen key would fold into the ring (ARC-WORLD-123, KY2) as a taken one does.
+            if (kind == PickPocketItemKind.Item && !InventoryDomain.Admitted(facts.Kind.Type)) return GameSessionFailure.ItemTypeUnsupported;
+            quantity = kind == PickPocketItemKind.Ammunition ? QueryAmmo(item)?.Units ?? facts.Quantity ?? 0 : facts.Quantity ?? 1;
+            location = facts.InventoryLocation;
+            // ARC-UI-055: its inventory art's cells (0x461780) when the art source answers, else the seed's size.
+            (width, height) = GridSize(item);
+        }
+        else
+        {
+            // The hero's coins are the counter's one pile (R5776-1).
+            if ((item != SessionHeroGrid.GoldEntity ? HeldKind(item) : _inventory.Gold > 0 ? SessionHeroGrid.GoldKind : null) is not { } held) return GameSessionFailure.ItemNotAvailable;
+            kind = held.Type switch { SessionItemType.Gold => PickPocketItemKind.Gold, SessionItemType.Ammo => PickPocketItemKind.Ammunition, _ => PickPocketItemKind.Item };
+            quantity = kind switch { PickPocketItemKind.Gold => _inventory.Gold, PickPocketItemKind.Ammunition => QueryAmmo(item)?.Units ?? 0, _ => 1 };
+            location = _equipment.SlotOf(item) is { } slot ? (int)slot : 0;
+            // ARC-UI-055: its inventory art's cells (0x461780) when the art source answers, also for a worn or waiting item.
+            (width, height) = ArtCells(item, SeedRow(item)) ?? (_inventory.Grid.TryGetValue(item, out var placed) ? (placed.Width, placed.Height) : GridSize(item));
+        }
+        found = new(kind, quantity, location, width, height, insertScript);
+        return GameSessionFailure.None;
+    }
+
+    // The hero's check of one attempt on the item against the victim's perception.
+    private SkillCheckRequest PocketRequest(SessionPickPocketVictim victim, PocketItem item)
+    {
         var request = HeroSkillRequest(Skill.PickPocket, null);
-        request = request with
+        return request with
         {
             Effectiveness = request.Effectiveness with { OpponentValue = victim.Perception },
             Difficulty = request.Difficulty with
@@ -153,12 +167,26 @@ public sealed partial class GameSessionOwner
                 TargetCritter = true,
                 TargetConditions = victim.Conditions,
                 TargetUnaware = victim.Unaware,
-                ItemLocation = location,
+                ItemLocation = item.Location,
                 // A size the art does not give (0x461780 wraps a 0-pixel side) is past any effectiveness; the check's bound is 64.
-                ItemWidth = Math.Clamp(width, 0, MaxPickPocketCells),
-                ItemHeight = Math.Clamp(height, 0, MaxPickPocketCells),
+                ItemWidth = Math.Clamp(item.Width, 0, MaxPickPocketCells),
+                ItemHeight = Math.Clamp(item.Height, 0, MaxPickPocketCells),
             },
         };
+    }
+
+    SessionAttemptCheck IActionChancePort.PickPocket(SessionPickPocketVictim victim, PickPocketDirection direction, string item)
+    {
+        if (_hero is null || _life.Hero is null || HeroDead()) return new(GameSessionFailure.PickPocketUnavailable);
+        if (PocketRefusal(victim, item) is var refusal && refusal != GameSessionFailure.None) return new(refusal);
+        return FindPocketItem(victim, direction, item, out var found) is var failure && failure != GameSessionFailure.None ? new(failure) : new(GameSessionFailure.None, PocketRequest(victim, found));
+    }
+
+    private SessionPickPocketResult PickPocketStep(SessionPickPocketVictim victim, PickPocketDirection direction, string item, PocketItem pocketed,
+        SessionItemKind newStackKind, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts, ISessionItemTriggers? triggers, SessionNpcWieldScripts? npcWearer)
+    {
+        var (hero, kind) = (_hero!, pocketed.Kind);
+        var request = PocketRequest(victim, pocketed);
         var rolls = new SkillRolls(new SeededRandom(_random.Seed, _random.Draws));
         SkillCheckResult check;
         int? die = null;
@@ -178,7 +206,7 @@ public sealed partial class GameSessionOwner
         }
         catch (SkillRolls.ExhaustedException) { return RejectPickPocket(GameSessionFailure.RandomExhausted); }
 
-        var amount = check.Success ? PickPocketRules.Amount(kind, quantity) : 0;
+        var amount = check.Success ? PickPocketRules.Amount(kind, pocketed.Quantity) : 0;
         // The check's draws are spent before the move, whose item scripts and triggers draw after them; a refused move puts them back
         // unless a host's call back into the owner committed state meanwhile (its draws then stay).
         var before = _random;

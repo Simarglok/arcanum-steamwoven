@@ -91,7 +91,7 @@ Read from the client's code; the original's side from the ledger ([IW22](../rese
 | --- | --- | --- |
 | Inventory grid, loot, container, steal, barter, identify, repair | inventory | `AreaInventoryGridArea` (`src/Arcanum.Godot/Items`) |
 | Worn on the doll, the hero's (own size) and the partner's (two thirds) | worn for weapons and armour, as the original ([ARC-UI-6179](../research/ledger/ARC-UI-6179.md)), else inventory | the same, `AreaItemIcons.WornFrame` |
-| Held item | inventory; outside the window as the game cursor, at the original's size | the same, `TerrainViewerCursor` |
+| Held item | inventory; outside the window as the game cursor, at the original's size | the same, `ViewerCursor` |
 | Quick slots | inventory when both sides are at most 32 px, else the icon of the item's type (interface art) | `AreaItemIcons.Icon` |
 | Schematic window, the ingredients | inventory | `TerrainViewerAreaSchematicArt` |
 | Quantity pane | worn, only gold and the ammunition kinds | `TerrainViewerAreaQuantityPane`, `QuantityIcons` |
@@ -165,7 +165,7 @@ contact sheets are in the image archive of ARC-RES-6176 as `ARC-RES-6176-<group>
 | 30 | `swords-2h` | #6207 | 26 | 26 | 0 | 0 | blades: seldom |
 | 31 | `staffs` | #6208 | 16 | 16 | 0 | 0 | - |
 | 32 | `suits` | #6195 | 24 | 5 | 19 | 0 | - |
-| 33 | `pistols` | #6201 | 26 | 25 | 1 | 0 | firearms: likely; set aside at once for another service |
+| 33 | `pistols` | #6201 | 26 | 25 | 1 | 0 | firearms: refused alone, passed on a sheet with a second item (1 of 20 refused) |
 | 34 | `rifles-1` | #6214 | 20 | 18 | 2 | 0 | firearms: likely; set aside at once for another service |
 | 35 | `rifles-2` | #6215 | 20 | 20 | 0 | 0 | firearms: likely; set aside at once for another service |
 | 36 | `curios-1` | #6216 | 19 | 19 | 0 | 0 | the eyeballs, skulls and the carcass |

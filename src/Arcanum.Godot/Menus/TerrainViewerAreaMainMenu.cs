@@ -423,6 +423,11 @@ public partial class TerrainViewerApp
                 _mainMenuPanel!.CloseView(); QuarantineWorld();
                 OpenSaveListAfterDraw(AreaSaveListMode.Save);
                 return;
+            case AreaMenuCommandKind.QuickSave:
+                if (QuickBusyReason() is var busy and not QuickBusy.None) { _mainMenu.Notice = "the game cannot be saved now: " + Describe(busy); break; }
+                _mainMenuPanel!.CloseView(); QuarantineWorld();
+                QuickSaveAfterDraw();
+                return;
             case AreaMenuCommandKind.Continue:
                 EndMainMenu("continue");
                 return;
@@ -763,13 +768,18 @@ public partial class TerrainViewerApp
         if (!_gameMenuEscapeArmed) return true;
         _gameMenuEscapeArmed = false;
         if (_mainMenu is not null) return true;
-        if (!_worldFocused || PanelOutsideStackOpen || WorldUiFocus) { _mainMenuStatus = "Escape ignored: palette, menu or UI focus owns input"; RefreshAreaStatus(); return true; }
-        if (_worldLifecycleSession is not null || _worldResetPending || _worldReloadPending || _mapHandoff is { Kind: not MapHandoffKind.Stream })
-        {
-            _mainMenuStatus = "Escape ignored: a load is in progress"; RefreshAreaStatus(); return true;
-        }
-        OpenInPlayMenuOverWindows(optionsWindow: false);
+        if (InPlayMenuMayOpen("Escape")) OpenInPlayMenuOverWindows(optionsWindow: false);
         return true;
+    }
+
+    /// <summary>Whether the in-play menu may open now for a key or the pad's Menu button; the status says why not.</summary>
+    private bool InPlayMenuMayOpen(string key)
+    {
+        var refused = !QuickKeysActive ? "there is no game" : !_worldFocused || PanelOutsideStackOpen || WorldUiFocus ? "palette, menu or UI focus owns input"
+            : _worldLifecycleSession is not null || _worldResetPending || _worldReloadPending || _mapHandoff is { Kind: not MapHandoffKind.Stream } ? "a load is in progress" : null;
+        if (refused is null) return true;
+        _mainMenuStatus = $"{key} ignored: {refused}"; RefreshAreaStatus();
+        return false;
     }
 
     /// <summary>The in-play menu's start (0x541180), shared by Escape (the in-play window) and the O key (the options window, ARC-UI-2026).</summary>
@@ -810,12 +820,7 @@ public partial class TerrainViewerApp
         if (!_optionsKeyArmed) return consumed;
         _optionsKeyArmed = false;
         if (_mainMenu is not null) return consumed;
-        if (!_worldFocused || PanelOutsideStackOpen || WorldUiFocus) { _mainMenuStatus = "O ignored: palette, menu or UI focus owns input"; RefreshAreaStatus(); return consumed; }
-        if (_worldLifecycleSession is not null || _worldResetPending || _worldReloadPending || _mapHandoff is { Kind: not MapHandoffKind.Stream })
-        {
-            _mainMenuStatus = "O ignored: a load is in progress"; RefreshAreaStatus(); return consumed;
-        }
-        OpenInPlayMenuOverWindows(optionsWindow: true);
+        if (InPlayMenuMayOpen("O")) OpenInPlayMenuOverWindows(optionsWindow: true);
         return consumed;
     }
 

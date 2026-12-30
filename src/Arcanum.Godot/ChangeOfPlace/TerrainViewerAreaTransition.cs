@@ -168,23 +168,21 @@ public partial class TerrainViewerApp
         ForgetSceneTiles(); // the scene's terrain must not outlive it (reload retention check)
     }
 
-    /// <summary>A guarded left press (see <c>WorldRouteClick</c>) on a trigger sprite: the hero's use goal 38 (ARC-DEV-174, <see cref="StartUseClick"/>).
+    /// <summary>A press (<see cref="AreaObjectPress.Press"/>) on a trigger sprite: the hero's use goal 38 (ARC-DEV-174, <see cref="StartUseClick"/>).
     /// Returns true when the click was a use.</summary>
-    private bool TryAreaUse(Vector2 screen, bool shift = false)
+    bool IObjectPressPort.Use(AreaObjectKey key, ObjectPressKeys keys)
     {
-        if (_mapTransfers is not null) return TryAreaMapUse(screen, shift);
-        if (_areaTransitions is null || _readyArea is null || _worldActor.Session is not AreaGridSession) return false;
-        var hit = AreaTriggerAt(screen);
-        if (hit is null) return false;
-        CancelTalkApproach("a use click replaced it"); CancelInventoryApproach("a use click replaced it");
-        return StartUseClick(hit.Value, shift);
+        if (((IObjectPressPort)this).UseTarget(key) is null) return false;
+        return _mapTransfers is not null ? MapUseClick(key, keys.Shift) : TriggerUseClick(key, keys.Shift);
     }
 
-    /// <summary>The trigger object that is the frontmost pickable object under the screen point, if any (ARC-UI-005 pick).</summary>
-    private protected AreaObjectKey? AreaTriggerAt(Vector2 screen)
+    string? IObjectPressPort.UseTarget(AreaObjectKey key) =>
+        (_mapTransfers is not null || _areaTransitions is not null && _readyArea is not null) && _worldActor.Session is AreaGridSession && IsAreaTrigger(key) ? UseTargetOf(key) : null;
+
+    private bool TriggerUseClick(AreaObjectKey key, bool shift)
     {
-        if ((_areaTransitions is null && _mapTransfers is null) || AreaObjectAtScreen(screen) is not { } hit) return null;
-        return IsAreaTrigger(hit) ? hit : null;
+        CancelTalkApproach("a use click replaced it"); CancelInventoryApproach("a use click replaced it");
+        return StartUseClick(key, shift);
     }
 
     /// <summary>A standable cell within use range of the trigger, nearest the actor: admitted, and entered Open from

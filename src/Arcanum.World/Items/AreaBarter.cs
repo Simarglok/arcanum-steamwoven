@@ -548,8 +548,10 @@ public sealed class AreaBarter
         [1] = "You lose and pay %d coins.",
     };
 
+    private const string CoinsFallback = "The merchant does not stake coins.";
+
     /// <summary>ARC-UI-1806: whether <paramref name="text"/> is one of the window's own fallback lines (no generated NPC line was read), with or without a price filled in.</summary>
-    public static bool IsBetFallback(string text) => BetFallbacks.Values.Any(fallback => text == fallback
+    public static bool IsBetFallback(string text) => text == CoinsFallback || BetFallbacks.Values.Any(fallback => text == fallback
         || fallback.Contains("%d", StringComparison.Ordinal) && System.Text.RegularExpressions.Regex.IsMatch(text, "^" + System.Text.RegularExpressions.Regex.Escape(fallback).Replace("%d", @"-?\d+") + "$"));
 
     private string BetLine(int category, int? price = null)
@@ -564,7 +566,8 @@ public sealed class AreaBarter
         // ARC-UI-2139 (0x579840): an item lifted from the merchant's doll is still the merchant's (the gate reads the source holder, not the location) and its location is
         // still 1000..1008, so the gate's Worn fact is true and its price is the buy quote of a worn item (0 below Master haggle, 0x462230).
         var worn = view.WornWares.FirstOrDefault(item => item.Entity == entity);
-        var line = worn ?? view.Wares.FirstOrDefault(item => item.Entity == entity);
+        // Coins stand on no list of the window and have the price 0 (ledger R6545-1).
+        var line = worn ?? Offered(view, entity, sell: false);
         // ARC-UI-1808 (0x579840, 0x579B60 → 0x461F80): the 0-price rule of a follower's window lives in the hover quote (0x578330) alone; the gate and a lost bet price the item
         // with the ordinary buy quote, as for any merchant, so a follower's item is staked at its real price.
         if (line is not null && Merchant.Follower)
@@ -573,7 +576,9 @@ public sealed class AreaBarter
         var price = line?.Quote.Price ?? 0;
         var facts = new GambleFacts(MerchantsItem: line is not null, _merchantGambling?.Invoke()?.Points ?? 0, price, hero.Level, hero.Training, view.HeroGold,
             Worn: worn is not null, WontSell: line is not null && (line.ItemFlags & TradeRules.WontSellFlag) != 0);
-        return (GamblingRules.Gate(facts), line, price);
+        var gate = GamblingRules.Gate(facts);
+        if (gate.Allowed && line!.Kind.Type == SessionItemType.Gold && !_session.Rules.Items.MerchantCoinsAreAFreeBet) gate = new(GambleRefusal.Coins, false);
+        return (gate, line, price);
     }
 
     /// <summary>
@@ -593,6 +598,8 @@ public sealed class AreaBarter
     private AreaBarterGambleCheck CheckGambleText(string entity)
     {
         var (gate, _, price) = BetGate(View(), entity);
+        // No line of a bet speaks of coins: the merchant says of them what it says of any thing it does not sell, as when the pointer rests on them.
+        if (gate.Refusal == GambleRefusal.Coins) return new(gate, price, Say(TradeLineRules.Buy(0, 0, false), null) is { Length: > 0 } said ? said : CoinsFallback);
         if (!gate.Allowed) return new(gate, price, BetLine(GamblingRules.LineCategory(gate.Refusal), gate.Refusal == GambleRefusal.TooPoor ? price : null));
         var warning = gate.Warned ? BetLine(GamblingRules.WarningCategory) + " " : "";
         return new(gate, price, warning + BetLine(GamblingRules.ConfirmCategory, price));
@@ -612,9 +619,10 @@ public sealed class AreaBarter
         var (gate, ware, price) = BetGate(view, entity);
         if (!gate.Allowed || ware is null || Counted(ware, units) is not { } line) return new(gate, null, false, 0, 0, "");
         thrown ??= ThrowBefore();
+        // The coins too are the merchant's own, whatever container is shown.
         // ARC-UI-2139: a worn item is taken off the merchant's slot (0x461CA0 → 0x467860 → 0x467CB0), from the merchant itself, never from a substitute container.
         var worn = view.WornWares.Any(item => item.Entity == entity);
-        var bet = new SessionGambleBet(Merchant.Entity, _merchantGambling?.Invoke()?.Level ?? 0, entity, line.Count, price, line.Kind, GoldKind(), worn ? null : Merchant.Container,
+        var bet = new SessionGambleBet(Merchant.Entity, _merchantGambling?.Invoke()?.Level ?? 0, entity, line.Count, price, line.Kind, GoldKind(), worn || line.Kind.Type == SessionItemType.Gold ? null : Merchant.Container,
             WornItem: worn, NpcWearer: worn ? _inventory.NpcWearer?.Invoke(HolderMap(), Merchant.Entity) : null);
         var result = _session.Gamble(_session.Version, bet, _inventory.InsertCheck, MerchantCoinsInsertCheck, _inventory.ItemScripts(_session), thrown);
         if (!result.Settled)
@@ -641,6 +649,9 @@ public sealed class AreaBarter
         if (change != 0 && !_adjustReaction(change)) change = 0;
         return new(gate, result, result.Won, result.Paid, change, said + PrintedOf(result)) { Line = said };
     }
+
+    /// <summary>The chance to win a stake here, for a player who is told it before (<see cref="ActionChances.Stake"/>); null where the rules tell none.</summary>
+    public SessionActionChance? StakeChance() => _session.Chances.Stake(_merchantGambling?.Invoke()?.Level ?? 0);
 
     /// <summary>
     /// The quantity question of a bet (0x578AEA to 0x578B69, ledger R6496-1): the stack of more than one unit released on the bet box, or null when the bet needs no question or the gate refuses it.
@@ -682,8 +693,9 @@ public sealed class AreaBarter
             change = TradeRules.GiftReaction(amount, ReactionRules.Category(_reaction()));
             if (change != 0 && !_adjustReaction(change)) change = 0;
         }
-        var verb = direction == TradeDirection.PcBuys ? "bought" : "sold";
-        return new(result, line.Count, total, change, $"{verb} {line.Text} for {total}" + AreaInventoryHost.OnTileNote(result, direction == TradeDirection.PcBuys) + (change == 0 ? "" : $" (reaction {change:+0;-0})"));
+        // A companion trades for nothing, so there things are taken and given.
+        var told = Merchant.Follower ? $"{(direction == TradeDirection.PcBuys ? "took" : "gave")} {line.Text}" : $"{(direction == TradeDirection.PcBuys ? "bought" : "sold")} {line.Text} for {total}";
+        return new(result, line.Count, total, change, told + AreaInventoryHost.OnTileNote(result, direction == TradeDirection.PcBuys) + (change == 0 ? "" : $" (reaction {change:+0;-0})"));
     }
 
     /// <summary>ARC-UI-3343: the line for <paramref name="units"/> of a stack (the whole line when none is asked); null for a count of 0 (the request returns before any move, QW5) or one above

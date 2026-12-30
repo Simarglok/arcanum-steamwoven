@@ -89,6 +89,7 @@ public partial class ViewerToolsApp
 
             // A right drag from the spell pane onto slot 2 (the spell's college selected).
             _spellCollege = spell / SpellPaneRules.Ranks;
+            RestPointerOnStrip();
             ShowSpellPane();
             await Frames(3);
             var paneButton = _spellBarView!.SpellCentreForSelfTest(spell);

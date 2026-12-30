@@ -217,17 +217,20 @@ public sealed partial class AreaAiHost
     public IReadOnlyList<SessionCombatThreat> CombatThreats()
     {
         var threats = new List<SessionCombatThreat>();
-        if (Tile(Pc) is not { } pc) return threats;
         // ARC-SCRIPT-4225: the vicinity holds a companion body too (a disbanded one may fight the hero).
         foreach (var id in Bodies.ToArray())
         {
-            if (Tile(id) is not { } at || Math.Abs((at.X - pc.X) - (at.Y - pc.Y)) > ViewHalfTiles || Math.Abs((at.X - pc.X) + (at.Y - pc.Y)) > ViewHalfTiles) continue;
+            if (!NearHero(id)) continue;
             var danger = _session.QueryDanger(id);
             if (danger.State != DangerState.CombatFocus || danger.Focus is not { } focus) continue;
             threats.Add(new(focus, Status(id)?.IsActive ?? false, Fighting: true));
         }
         return threats;
     }
+
+    // The near area of the hero's exit gate (the source's screen-sized vicinity).
+    private bool NearHero(string id) => Tile(Pc) is { } pc && Tile(id) is { } at
+        && Math.Abs((at.X - pc.X) - (at.Y - pc.Y)) <= ViewHalfTiles && Math.Abs((at.X - pc.X) + (at.Y - pc.Y)) <= ViewHalfTiles;
 
     private const int ViewHalfTiles = 10;
 
@@ -272,10 +275,13 @@ public sealed partial class AreaAiHost
     }
 
     /// <summary>ARC-COMBAT-1777 (PL4: the finder 0x462760 returns the first lockpicks in inventory order): the first lockpicks the NPC holds, else null (a follower picks with its own lockpicks if it has any, else without).</summary>
-    public string? FirstLockpicks(string id)
+    public string? FirstLockpicks(string id) => HeldLockpicks(id)?.Entity;
+
+    /// <summary>The facts of the first lockpicks the NPC holds (<see cref="FirstLockpicks"/>), which its own attempt reads.</summary>
+    public SessionLockpick? HeldLockpicks(string id)
     {
         foreach (var listed in _session.QueryHolderItems(id) ?? [])
-            if (_scene.Combat.HeldItemFields(_session, id, listed.Entity) is { } fields && AreaLockpicks.From(listed.Entity, fields) is not null) return listed.Entity;
+            if (_scene.Combat.HeldItemFields(_session, id, listed.Entity) is { } fields && AreaLockpicks.From(listed.Entity, fields) is { } lockpicks) return lockpicks;
         return null;
     }
 

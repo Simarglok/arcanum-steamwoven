@@ -47,12 +47,14 @@ reopens it, and the build/import tooling ARC-DEV-003 stays deferred ([decision](
 | Traced interface fonts (ARC-DEV-355) | `local/hd-font/out/<art>-<name>/` (frames, `font.json`, `receipt.json`) | **no** | local 4× coverage glyph frames from the player's own fonts, written by [`tools/hd_font`](hd-font.md); built into a **separate staging pack** `local/res095/pack-out/interface-fonts/` and added to the installed pack only by `apply --add-new` ([below](#traced-fonts-in-the-pack-arc-dev-361)), never by a rebuild of the pack |
 | Backups of every change | `~/Library/Application Support/Arcanum Steamwoven Game/hd-pack-backups/<TASK>-<old manifest sha12>/` | no | the old manifest, the replaced files, `RECEIPT.json` |
 | iCloud copy (ARC-DEV-349) | `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Arcanum Steamwoven/hd_pack/` (reached as the one symlink `local/hd-packs`; the folder keeps its own name `hd_pack`, the pack is `hd_pack/interface-redraw-4x`) | no | cross-device store inside the owner's Obsidian vault; a **mirror of the installed pack**, never a build target ([below](#icloud-copy-arc-dev-349)). It replaced the Google Drive copy (`~/Library/CloudStorage/GoogleDrive-<account>/My Drive/Steamwoven/hd_pack/`), which stays untouched, is no longer updated and is deleted only with the owner's say-so |
+| HD archive for other devices (ARC-DEV-6660) | `steamwoven-hd.zip` in the target folders of `local/hd-archive/targets.json` (today a folder `Steamwoven` in Google Drive and one in iCloud Drive) | no | pack, fonts and baked kit in one file, written only by `./arcanum hd-archive --publish` ([below](#the-hd-archive-in-the-cloud-folders-arc-dev-6660)) |
 | Cold sources: the player's own installation | `/Applications/Arcanum/modules/Arcanum.dat` | no | the importer reads it, nothing writes it |
 
 `local/hd-packs` is **not a local folder**: it is a symlink into the Obsidian vault in iCloud. A path under it reaches the
 iCloud folder, so a write there syncs to the owner's other devices and to the vault, and macOS may keep a file online-only
 (*Optimize Mac Storage*): hashing a placeholder downloads it, and a sync still running looks like a short or missing file.
-Unlike Google Drive (`Operation not permitted` for the Claude app, a Remote Control session and a Codex worktree), the iCloud
+Google Drive answered `Operation not permitted` to the Claude app, a Remote Control session and a Codex worktree in November 2026; on 2026-12-29 a
+Claude Code session in Orca read and wrote it ([the HD archive](#the-hd-archive-in-the-cloud-folders-arc-dev-6660)). The iCloud
 folder was readable and writable from a Remote Control session when it was set up (ARC-DEV-349); if a path answers
 `Operation not permitted` anyway, that is a permission, not a broken pack: run the command from a terminal that has the access,
 or use the installed folder as the source of truth.
@@ -316,7 +318,10 @@ python3 -B tools/hd_pack/hd_pack.py verify --deep
   pictures the owner accepted: `mirror --dry-run` first, and it names only the installed pictures, `index.tsv`, `INDEX.md`, `layout-map.tsv` and `manifest.json`; then `mirror`; then a second dry run that has nothing to copy. A dry run that names another file stops the step, and the owner is asked.
 - **What the dry run must say**: as many added entries as there are pictures, and no replaced one, unless the task redraws a picture that is installed already.
 - `items-plan` takes the pictures the census table names and lists the other files of the folder; `stage` reads each original from the game, refuses a picture that is not exactly 4 times its size, and cuts what lies outside the original's outline
-  (more than 1 % of the picture outside refuses it).
+  (more than 1 % of the picture outside refuses it, and so does a cut that would leave a visible step). Refusing was chosen over softening the cut (ARC-UI-6635): a softened cut still loses the end of a thin tip, and nobody sees it before the game;
+  the edge is brought inside by [`item_batch.py edge`](../ui/item-picture-recipe.md#an-edge-outside-the-outline) instead. Pictures installed before that rule stay as they are.
+- **What is missing**: `python3 -B tools/hd_pack/hd_pack.py items-missing` (read only) names every used row of `docs/ui/item-pictures.tsv` whose picture the installed pack does not hold and fails when one is not in [`item-pictures-missing.tsv`](../ui/item-pictures-missing.tsv),
+  the known exceptions with their reasons. It asks by the content of the ART file, as the game does: a row whose file equals another's has no entry of its own name (`i_statue`, 9002, is drawn by the entry `i_litani`).
 - `apply` puts them into `interface/items/pictures/`. The device cache does not convert them. After it, bring the [iCloud copy](#icloud-copy-arc-dev-349) up to date: the game may read that one ([source](#hd-pack-source-arc-dev-350)).
 - **For a mod maker.** A picture belongs to the exact original: the file's content, the palette and the pixels. When a mod replaces an item's ART, the game draws the mod's picture as it is, without a word in the log; the other items keep their HD pictures.
   A picture that is missing draws the original too, and a damaged file does so with one line `ARC-UI-6180 ... not usable` in the log.
@@ -383,7 +388,61 @@ copies it by hand if wanted.
 are not re-read; `--deep` hashes every file in both folders), writes `manifest.json` last, and **never deletes**: files only in the destination are
 listed and kept. After it, `status --installed <the iCloud copy> --allow-symlink`
 shows the same manifest sha as the installed pack. Whether a second device has synced is a separate check on that
-device. Importing the copy on another device is `HdPackImport` (the format page), never a copy over a pack.
+device. The whole HD comes to another device as the [archive](#the-hd-archive-in-the-cloud-folders-arc-dev-6660), never as a copy over a pack.
+
+### The HD archive in the cloud folders (ARC-DEV-6660)
+
+One file, `steamwoven-hd.zip`, carries the whole HD to another device: the installed pack with its fonts and the baked kit
+([format](../formats/hd-pack.md#archive-of-the-installed-hd-arc-dev-6660)). The code is
+[`tools/hd_pack/hd_archive.py`](../../tools/hd_pack/hd_archive.py), the tests `python3 -B -m unittest tools.hd_pack.test_hd_archive`.
+
+```sh
+./arcanum hd-archive --publish --dry-run    # what each target would get
+./arcanum hd-archive --publish              # make the archive once, put it into every target
+./arcanum hd-archive --status               # date, "the installed HD" or not, upload
+./arcanum hd-archive --out FILE.zip         # only the archive, as a new file
+```
+
+**The rule.** A task that changed the installed pack or the kit runs `--publish` once at its end: after its last install, after the `mirror` of the loose
+files, and (kit) after the run of `kit_install.py` on the merged main. It reports the last line and `--status`. One task with several installs
+publishes once, not after each (coordinator's decision, 2026-12-29: 3.4 GB go to each cloud every time). A target that failed is named in the report; the
+next `--publish` serves it. The `mirror` stays: the game on the Mac reads the loose files, never the archive.
+
+- **Standing permission** (owner, 2026-12-29, relayed by the coordinator, [#6660](https://github.com/Simarglok/arcanum-steamwoven/issues/6660)): «И доработай скрипты и правила - нужно чтобы пак после обновления собирался в архив на Google Drive + iCloud Drive».
+  It covers the file `steamwoven-hd.zip` in the two target folders, the player's fonts inside it included. Nothing else in those folders is changed or deleted, and the
+  archive goes nowhere else: it holds derived art and fonts that may not be passed on.
+- **Targets.** `local/hd-archive/targets.json` of the main checkout, ignored by git, because a cloud path may hold an account; no path, address or account goes
+  into git, an issue or a PR, and the command prints only the names:
+
+  ```json
+  {"schema": 1, "kind": "arcanum-steamwoven-hd-archive-targets", "targets": [{"name": "iCloud Drive", "folder": "/absolute/folder"}]}
+  ```
+
+  The command makes the last folder of a path when it is missing; the folder above it must be there. `state.json` beside the settings notes what the last run put where; without it the
+  next run only compares or copies again.
+- **What a run does.** It waits up to 15 minutes for the locks of the pack's and the kit's installs and holds them while it reads. Every file is read and hashed once and
+  compared with the pack's and the kit's manifests; a file that changed meanwhile, a damaged one or a name Windows cannot hold stops it. The archive is built in
+  `local/hd-archive/` (3.4 GB, gone afterwards), copied beside the old one in each target, read again, compared by its SHA-256 and only then renamed over it.
+- **Nothing to do.** When no file of pack and kit has another size or time than at the last run, the target is left alone; when only times differ, the archive is made, and a
+  target that holds the same files is still left alone.
+- **`--status`** hashes the installed files only when their times differ from the last run. The upload is what macOS says of the file; for a folder it does not know as a cloud folder, `upload unknown`.
+- **Time** (2026-12-29, 69,099 files, 3.41 GB, two test folders on the internal disk): 28 s to make and hash the archive, 5 s for each copy with its comparison, 4 s when nothing changed.
+
+### Installing the archive on another device (ARC-DEV-6658)
+
+Owner decision 2026-12-29 ([decisions](../architecture/decisions.md)): the launcher installs the HD from the archive; building a pack on the device stays deferred (#2362).
+
+1. Bring `steamwoven-hd.zip` to the device, or make it available offline in the cloud program's folder and wait for the download.
+2. Launcher, row **HD pack**, **Install from archive…**: choose the file. The row shows the progress; **Cancel** stops it, and nothing is changed until everything is unpacked and checked.
+3. The sentence under the row says how it ended. After a success HD is On, the source is Auto, and **Play** of the same start uses the new HD.
+
+What is checked and how the folders change places is on the [format page](../formats/hd-pack.md#installing-the-archive-arc-dev-6658), the row in the
+[launcher's description](../rendering/terrain-viewer.md#launcher-screen-arc-ui-014). The install needs free space for a whole second HD (about 4 GB); the old one goes at the end.
+On a Mac with the iCloud copy of the loose files, Auto reads that copy first, and the launcher says so after the install. On the owner's Mac the button
+refuses: the installed pack there is changed entry by entry by `hd_pack.py`.
+
+Time on the owner's Mac (2026-12-29, 69,099 files, 3.41 GB, internal disk): 9 s into an empty folder, 13 s over an installed HD, of them 3 s for the removal of the old files.
+On Windows it was not measured.
 
 ### Which main-menu PNG the game loads (ARC-DEV-343, ARC-UI-3483)
 
@@ -462,12 +521,8 @@ What the iCloud copy does on another device:
   it is whole (see [HD pack source](#hd-pack-source-arc-dev-350)); otherwise its own `Arcanum Steamwoven Game/hd-packs/`. On Windows or without the
   iCloud folder it reads only its own folder, or the folder a Custom setting names.
 - An **editor-binary run** there (`Godot --path`, rare) reads the checkout's `local/hd-packs/` (the iCloud symlink) in place, but only when its own `user://hd-packs/` has no usable pack (item 2 above) and *HD* is on.
-- **There is no command that installs the iCloud copy as a pack.** `HdPackImport` (the format page) is a library function used by
-  tests only; it copies the manifest, one recipe and the listed entries and **drops every unlisted file, so it never brings
-  the `main-menu-16x9.png`**. `hd_pack.py mirror` refuses a destination inside the game's folder. The way left is a hand copy of the
-  whole `hd_pack/interface-redraw-4x` into an empty `hd-packs/` of the second device (a first install only; then `status` and `verify --deep`
-  there, and never over an existing pack). A follow-up task would add a checked install command; until then do not tell the owner the
-  second device "syncs through iCloud" without saying that this hand copy is meant.
+- **Nothing installs the loose files of the iCloud copy as a pack.** Another device gets its HD from the [archive](#the-hd-archive-in-the-cloud-folders-arc-dev-6660) with the
+  launcher's button ([below](#installing-the-archive-on-another-device-arc-dev-6658)). `hd_pack.py mirror` refuses a destination inside the game's folder.
 - iCloud may keep files online-only; hashing a placeholder downloads it, and a sync still running looks like a short or missing file.
   Whether the second device has finished is read there with `status --installed <its folder> --allow-symlink` (same manifest sha as
   the installed pack) and `verify --deep`.
@@ -697,4 +752,5 @@ PR; the owner's 2026-11-08 instruction for ARC-UI-114 to use only Codex sub-agen
 4. `apply`; `verify --deep`; the new manifest sha and the backup folder name go into the report.
 5. Start the game/viewer, check the changed frames once, and (for a rendering task) the task's smoke stage.
 6. `mirror --dry-run`, then `mirror` to the iCloud copy when the owner uses it.
-7. Handoff: what was changed, the backup folder, the manifest sha before and after, what stays local.
+7. At the end of the task, once: `./arcanum hd-archive --publish` and `--status` ([the HD archive](#the-hd-archive-in-the-cloud-folders-arc-dev-6660)); the result goes into the report.
+8. Handoff: what was changed, the backup folder, the manifest sha before and after, what stays local.

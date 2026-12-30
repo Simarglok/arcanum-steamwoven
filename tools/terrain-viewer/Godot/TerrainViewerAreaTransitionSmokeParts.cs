@@ -118,6 +118,9 @@ public partial class ViewerToolsApp
     // the goal's last node asks for the dialog at its first steps: a few frames, not the click itself.
     private long _talkSmokeHostMs = 80_000_000L;
 
+    /// <summary>The trigger object that is the frontmost pickable object under the screen point, if any.</summary>
+    private Arcanum.Data.Area.AreaObjectKey? AreaTriggerAt(Vector2 screen) => AreaObjectAtScreen(screen) is { } hit && IsAreaTrigger(hit) ? hit : null;
+
     private void AreaSmokeTalkFrame() => AreaSmokeFrame();
 
     private void AreaSmokeFramesUntilConversation(int frames = 40)

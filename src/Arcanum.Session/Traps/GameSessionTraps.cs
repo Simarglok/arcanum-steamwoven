@@ -423,8 +423,7 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         if (_hero is null || HeroDead()) return RejectDisarm(GameSessionFailure.SkillsUnavailable);
-        if (!ValidTrapped(trapped, baseline) || light is < 0 or > SessionPickLockTarget.FullLight || trapDifficulty is < -MaxTrapDifficulty or > MaxTrapDifficulty)
-            return RejectDisarm(GameSessionFailure.InvalidTrap);
+        if (!ValidDisarm(trapped, baseline, trapDifficulty, light)) return RejectDisarm(GameSessionFailure.InvalidTrap);
         if (!IsCurrent(expected)) return RejectDisarm(GameSessionFailure.StaleVersion);
         var state = TrapState(trapped, baseline);
         if (!state.Trapped || !TrapRules.Known(TrapObserver.Player, state.ObjectFlags))
@@ -445,6 +444,18 @@ public sealed partial class GameSessionOwner
         }
         return DisarmStep(expected, trapped, baseline, HeroSkillRequest(Skill.DisarmTraps, null), trapDifficulty, light, TrapObserver.Player, charge);
     }
+
+    SessionAttemptCheck? IActionChancePort.DisarmTrap(SessionNpcSkillUser? user, SessionTrapped trapped, SessionTrapBaseline baseline, int trapDifficulty, int light)
+    {
+        if (SkillUserRequest(user, Skill.DisarmTraps) is not { } request) return new(GameSessionFailure.SkillsUnavailable);
+        if (!ValidDisarm(trapped, baseline, trapDifficulty, light)) return new(GameSessionFailure.InvalidTrap);
+        // What the party knows, also for a companion who by himself would know of more.
+        var state = TrapState(trapped, baseline);
+        return state.Trapped && TrapRules.Known(TrapObserver.Player, state.ObjectFlags) ? new(GameSessionFailure.None, WithTrapFacts(request, baseline, trapDifficulty, light)) : null;
+    }
+
+    private bool ValidDisarm(SessionTrapped trapped, SessionTrapBaseline baseline, int trapDifficulty, int light) =>
+        ValidTrapped(trapped, baseline) && light is >= 0 and <= SessionPickLockTarget.FullLight && trapDifficulty is >= -MaxTrapDifficulty and <= MaxTrapDifficulty;
 
     // The trap's terms of a disarm-traps request (the light at it and, for a trap object only, its difficulty): the check's and the best-follower chooser's score share them.
     private static SkillCheckRequest WithTrapFacts(SkillCheckRequest request, SessionTrapBaseline baseline, int trapDifficulty, int light) =>

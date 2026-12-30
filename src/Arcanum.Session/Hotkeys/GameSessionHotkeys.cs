@@ -55,17 +55,8 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (slot is < 0 or >= HotkeyRules.Entries || entry is null || entry.IsEmpty || !ValidHotkey(entry)) return Reject(GameSessionFailure.InvalidHotkey);
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        if (_hero is null) return Reject(GameSessionFailure.HotkeysUnavailable);
-        if (entry.Item is { } item && (HeldKind(item) is null || entry.Kind == HotkeyKind.Item &&
-            (_equipment.SlotOf(item) is not null || Enumerable.Range(0, HotkeyRules.Entries).Any(i => i != slot && _hotkeys[i].Kind == HotkeyKind.Item && _hotkeys[i].Item == item))))
-            return Reject(GameSessionFailure.ItemNotAvailable);
+        if (QueryHotkeyRefusal(slot, entry) is not HotkeyRefusal.None and var refusal) return Reject(SessionHotkeyFit.Failure(refusal));
         if (_hotkeys[slot] == entry) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
-        if (entry.Kind == HotkeyKind.Item && HeldKind(entry.Item!) is { } kind)
-        {
-            if (kind.Type is SessionItemType.Ammo or SessionItemType.Gold) return Reject(GameSessionFailure.InvalidHotkey);
-            if (Enumerable.Range(0, HotkeyRules.Entries).Any(i => i != slot && _hotkeys[i].Kind == HotkeyKind.Item && HeldKind(_hotkeys[i].Item!)?.Prototype == kind.Prototype))
-                return Reject(GameSessionFailure.ItemNotAvailable);
-        }
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         var before = ItemEntrySlots();
         _hotkeys[slot] = entry;
@@ -73,6 +64,14 @@ public sealed partial class GameSessionOwner
         EmptyEntriesOfMovedItems(before);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
+    }
+
+    /// <summary>Why <see cref="AssignHotkey"/> would refuse a well-formed entry on a slot now; it changes nothing.</summary>
+    public HotkeyRefusal QueryHotkeyRefusal(int slot, HotkeyEntry entry)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(entry);
+        return SessionHotkeyFit.Of(slot, entry, _hero is not null, _hotkeys, HeldKind, item => _equipment.SlotOf(item) is not null);
     }
 
     /// <summary>ARC-UI-022: a drag from entry <paramref name="from"/> to entry <paramref name="to"/> (IP9): the two entries trade places (an

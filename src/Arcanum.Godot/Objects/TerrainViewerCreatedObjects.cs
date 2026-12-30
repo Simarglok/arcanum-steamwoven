@@ -63,10 +63,10 @@ public partial class TerrainViewerApp
             if (made.Kind == SessionCreatedKind.Scenery && session.QueryScriptTrapMarker(made.Map, made.Entity) is not null)
                 only[key] = (made.Entity, made.Cell, CreatedObjectRows.TrapMarker(_createdPrototypeRead, made.Prototype, made.Entity, made.Map.RuntimeMap, made.Cell.X, made.Cell.Y) with { Key = key });
             else if (made.Kind == SessionCreatedKind.Scenery)
-                // ARC-RES-101 (SUM11): the row carries the prototype's object flags, so a click-through scenery (the flash, the walls of fire, force, fog) is drawn and not picked (AreaHoverIndex.ClickThrough).
-                only[key] = (made.Entity, made.Cell, new AreaObjectRecord(key, 0, SceneryType, made.Prototype, "", "", "", "", AreaScope.Core, null, made.Cell.X, made.Cell.Y,
-                    Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
-                    [new AreaFieldValue(AreaHoverIndex.FlagsSlot, AreaPresence.Value, AreaValueOrigin.Prototype, facts.Flags, [], null)], true, true, true));
+                // ARC-RES-101 (SUM11): the row carries the prototype's object flags, so a click-through scenery (the flash, the walls of fire, force, fog) is drawn and not picked (AreaHoverIndex.ClickThrough);
+                // its other fields name it as any scenery (0x441B60).
+                only[key] = (made.Entity, made.Cell, (GroundRows.Scenery(made.Entity, made.Prototype, made.Map.RuntimeMap, made.Cell)
+                    ?? CreatedObjectRows.SceneryOfFlags(unchecked((int)facts.Flags), made.Prototype, made.Entity, made.Map.RuntimeMap, made.Cell.X, made.Cell.Y)) with { Key = key });
         }
     }
 }

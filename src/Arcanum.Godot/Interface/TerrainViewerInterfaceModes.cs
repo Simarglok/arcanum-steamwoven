@@ -31,6 +31,18 @@ public partial class TerrainViewerApp : IFateWindowPort
     /// <summary>The item on the game cursor and the hero's throw; their old names are in TerrainViewerHeldThrowPort.cs.</summary>
     private protected readonly ViewerCursorItem _cursorItem;
     private protected readonly ViewerHeroThrow _heroThrow;
+    /// <summary>The cursor's art and the ring round the hovered object; their old names are in TerrainViewerCursorPort.cs.</summary>
+    private protected readonly ViewerCursor _cursor;
+    private readonly ViewerHoverRing _hoverRing;
+    private readonly ViewerHeroItems _heroItems;
+    /// <summary>The bar of the maintained spells; its old names are in TerrainViewerMaintainBarPort.cs.</summary>
+    private readonly ViewerMaintainBar _maintainBar;
+    /// <summary>Who picks a lock or disarms a trap, the hero or a follower.</summary>
+    private protected readonly ViewerFollowerSkills _followerSkills;
+    /// <summary>The press on an object by its key.</summary>
+    private protected readonly AreaObjectPress _objectPress;
+    /// <summary>The pad and its layers; its old names are in TerrainViewerPadPort.cs.</summary>
+    private protected readonly ViewerPad _pad;
 
     /// <summary>The windows in the common shape (<see cref="IViewerWindow"/>), in their written order. The others are still closed by name.</summary>
     private readonly ViewerWindows _windows;
@@ -46,6 +58,13 @@ public partial class TerrainViewerApp : IFateWindowPort
         _fallen = new(_scene, this);
         _cursorItem = new(_scene, this, _sound);
         _heroThrow = new(_scene, this, _sound, _cursorItem);
+        _cursor = new(_scene, this, _cursorItem);
+        _hoverRing = new(_scene, this);
+        _heroItems = new(_scene, this);
+        _maintainBar = new(_scene, this);
+        _followerSkills = new(_scene, this);
+        _objectPress = new(this);
+        _pad = new(_scene, this, new(_scene, this, new(_scene, this)), new(_scene, this, _cursorItem, _heroThrow), new(_scene, this), new(this));
         _fate = new(_scene, this);
         _windows = new(_fate);
     }
