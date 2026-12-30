@@ -412,8 +412,6 @@ public partial class ViewerToolsApp
                 session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
                 if (Round() is not null) session.EndCombatRound(session.Version);
                 if (HeroInCombatMode) ToggleCombatMode();
-                // With the glow of the kept spell among his runs a stun in the next fight would never end (issue 6708).
-                HeroRunsHost()?.LoseAll("SMOKE_PAD_TURN");
                 await Go(8);
                 PadTurnRequire(_pad.Layers.Top is PadWorldPage, $"{look}: after the fight the world: {State()}");
                 done.Add($"{look}: {shaded} cells shaded, {turns} turns, {blows} blows, {nearer} times nearer, {string.Join(", ", used.Where(use => use.Key.Look == look).Select(use => $"{use.Key.Goal} {use.Value}"))}");
