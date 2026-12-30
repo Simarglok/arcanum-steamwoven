@@ -163,7 +163,7 @@ public sealed class AreaStartingHeroTests
         CollectionAssert.AreEqual(new[] { "Synthetic Knife (weapon) (starting kit)", "Synthetic Coat (armor) (starting kit)", "[armor: unnamed] (armor) (starting kit)" },
             view.Pc.Select(line => line.Text).ToArray());
         Assert.AreEqual(385, view.Gold);
-        Assert.AreEqual("[weapon: name unavailable]", AreaInventoryHost.KitName(session.QueryHeroKit()[0], null));
+        Assert.AreEqual("[weapon: name unavailable]", AreaInventoryHost.KindName(session.QueryHeroKit()[0].Kind, null));
         Assert.AreEqual("hero: half-elf-male level 1 (5 points unspent), gold 385, kit 3, worn 0", AreaStartingHero.Summary(session));
 
         // ARC-WORLD-028 session equipment: a wielded kit item is marked worn.
