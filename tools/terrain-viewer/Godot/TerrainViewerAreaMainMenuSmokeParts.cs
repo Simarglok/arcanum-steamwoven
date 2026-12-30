@@ -300,6 +300,7 @@ public partial class ViewerToolsApp
             Require(_mainMenu!.Window == AreaMenuWindow.CharacterEditor && CharacterEditorShown && _mainMenu.Creation!.Kit is null, "the shop's Back returned to the editor");
             Require(!BarterOpen && firstShop.Owner is null && _mainMenu.Creation.Shop is null, "the shop's Back closed the barter and dropped the shop's session");
             await ShopQuantityEscapeSmokeAsync(ShopBarterAsync);
+            await PadShopAsync(Require, () => { HandleMainMenuKey(new InputEventKey { Pressed = true, Keycode = Key.Enter }); return ShopBarterAsync(); });
             _editorPanel!.StatMinusForSelfTest(7).EmitSignal(BaseButton.SignalName.Pressed);
             var refundedAfterShop = _editorPanel!._statsView is { UnspentPoints: 3 } && _editorPanel._statsView.Rows[7].Value == 8;
             _editorPanel!.StatPlusForSelfTest(7).EmitSignal(BaseButton.SignalName.Pressed);

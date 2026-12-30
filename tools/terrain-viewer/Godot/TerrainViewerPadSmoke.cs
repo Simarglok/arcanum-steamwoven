@@ -76,6 +76,9 @@ public partial class ViewerToolsApp
             Require(!Drawn(), "another scheme draws no layer");
             _pad.Layers.Close("sample list");
             if (System.Environment.GetEnvironmentVariable("ARC_PAD_CAPTURE") is { Length: > 0 } prefix) await PadCapturesAsync(prefix, Frames, Press, Mouse, Shift, Require);
+            _gameSettings = _gameSettings with { Pad = PadScheme.Direct }; ConfigureControllers();
+            await PadPocketsAsync(Require, Frames, Press, save: null);
+            seen.Add(nameof(InterfaceMode.Steal));
             GD.Print("ARC-GPAD-6639 native-smoke pad PASS " + string.Join(",", seen));
         }
         finally
@@ -159,9 +162,9 @@ public partial class ViewerToolsApp
         {
             open(); await frames(2);
             require(WindowOpen(mode), $"{mode} opened: {StackText()}");
-            // The pages of the frame name its buttons too; those that are built and the reading have their own picture.
+            // The pages of the frame name its buttons too; those that are built, a search, trade and the reading have their own picture.
             var page = PadPageFrame.TabOf(PadPages.Of(mode)) is not null;
-            require(mode == InterfaceMode.Book || PadPageShown() is { } tab && PadDraws(tab) ? _pad.Canvas is { Visible: true } && PromptStripForSelfTest.Length == 0
+            require(mode is InterfaceMode.Loot or InterfaceMode.Barter or InterfaceMode.Book || PadPageShown() is { } tab && PadDraws(tab) ? _pad.Canvas is { Visible: true } && PromptStripForSelfTest.Length == 0
                 : PromptStripForSelfTest == (page ? "B Back | LB Previous page | RB Next page | View Close" : "B Back") && _pad.Canvas is not { Visible: true }, $"{mode} names the way back: '{PromptStripForSelfTest}'");
             await press(JoyButton.B);
             require(!AnyWindowOpen, $"B closed {mode}: {StackText()}");

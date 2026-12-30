@@ -4,13 +4,14 @@ using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Clock;
+using Arcanum.Simulation.Items;
 using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPadPages"/> asks of the client.</summary>
-internal interface IViewerPadPagesHost : IViewerPadLandMapHost, IViewerPadSchematicsHost
+internal interface IViewerPadPagesHost : IViewerPadMenuHost, IViewerPadLandMapHost, IViewerPadSchematicsHost
 {
     /// <summary>A press on a window's button of the bar: it opens the window by the function its key uses, and closes an open one.</summary>
     void PressButton(AreaBarButton button);
@@ -37,11 +38,27 @@ internal interface IViewerPadPagesHost : IViewerPadLandMapHost, IViewerPadSchema
     /// <summary>The open window of the rest, what it runs, and the clock of the game; null while it is closed.</summary>
     (AreaSleepPanel Window, AreaRestFlow Flow, ClockSnapshot Clock)? Rest { get; }
     FateWindow Fate { get; }
-    /// <summary>The window that asks how many of a pile go, and what the pile is.</summary>
-    (IAreaQuantityHost Host, string Name)? AskingPile { get; }
+    /// <summary>The window that asks how many of a pile go, and the move it asks for.</summary>
+    (IAreaQuantityHost Host, AreaQuantityMove Move)? AskingPile { get; }
     /// <summary>The window of the bag; null before it was opened for the first time.</summary>
     AreaInventoryPanel? Bag { get; }
+    /// <summary>The window of trade while it shows the belongings of a companion of the hero; else null.</summary>
+    AreaBarterPanel? Belongings { get; }
+    /// <summary>The hero's companions in their order, and who of them shows his belongings.</summary>
+    IReadOnlyList<PadExchangeCompanion> Companions { get; }
+    /// <summary>The window's own button to the next companion, or the one before.</summary>
+    void TurnCompanion(bool next);
     ViewerHeroItems HeroItems { get; }
+    /// <summary>The open window of trade with a merchant, in the world or in the shop before a new game; else null.</summary>
+    ViewerOpenTrade? TradeWith(bool shop);
+    /// <summary>The things in that shop.</summary>
+    ViewerShopItems ShopItems { get; }
+    /// <summary>The open window of a townsperson who identifies or repairs; else null.</summary>
+    (AreaItemServicePanel Panel, AreaItemService Model)? Service { get; }
+    /// <summary>The pocket the hero picks, and his attempts at pockets.</summary>
+    ViewerPocket Pocket { get; }
+    /// <summary>What an attempt on this person would meet now; null while the map's AI host does not know them.</summary>
+    SessionPickPocketVictim? PocketVictim(string npc);
     /// <summary>What came of the last time the bag was put in order.</summary>
     SessionGridArrangement? Arranged { get; }
     /// <summary>The picture a thing has in the bag, in HD or as the original drew it.</summary>
@@ -56,6 +73,10 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     private readonly IViewerPadPagesHost _client;
     private readonly PadAmountPage _amount;
     private readonly ViewerPadBag _bag;
+    private readonly ViewerPadExchange _search, _belongings;
+    private readonly ViewerPadTrade _trade, _shop;
+    private readonly ViewerPadService _service;
+    private readonly ViewerPadPocket _pocket;
     private readonly PadFatePage _fate;
     private readonly ViewerPadSchematics _schematics;
 
@@ -64,11 +85,18 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
         _client = client;
         (Frame, _amount, LandMap) = (new(this), new(this), new(client, () => client.MessageLog, Measure));
         _bag = new(client, Frame) { Seconds = () => Seconds };
+        (_search, _belongings) = (new(client, Frame, companions: false) { Seconds = () => Seconds }, new(client, Frame, companions: true) { Seconds = () => Seconds });
+        (_trade, _shop) = (new(client, Frame, shop: false) { Seconds = () => Seconds }, new(client, Frame, shop: true) { Seconds = () => Seconds });
+        _service = new(client, Frame) { Seconds = () => Seconds };
+        _pocket = new(client, Frame) { Seconds = () => Seconds };
         _fate = new(this, Frame, () => _pad.Layers.Held(PadPageFrame.ScreenOf(PadTab.Fate)));
         _schematics = new(client, Measure);
     }
 
     internal void PartOf(ViewerPad pad) => _pad = pad;
+
+    /// <summary>Once a frame, on every screen: an attempt at a pocket may be made after its window is gone.</summary>
+    internal void Follow() => _pocket.Follow();
 
     /// <inheritdoc cref="IViewerPadPagesHost.Reading"/>
     internal AreaReadingPanel? Reading => _client.Reading;
@@ -90,6 +118,13 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
                 new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
                 new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers),
                 new PadBagPage(_bag, Frame, choice: true, () => _pad.Layers),
+                new PadExchangePage(_search, Frame, companions: false, () => _pad.Layers),
+                new PadExchangePage(_belongings, Frame, companions: true, () => _pad.Layers),
+                new PadTradePage(_trade, Frame, shop: false, () => _pad.Layers),
+                new PadTradePage(_shop, Frame, shop: true, () => _pad.Layers),
+                new PadPocketPage(_pocket, Frame, () => _pad.Layers),
+                new PadServicePage(_service, ItemServiceKind.Identify, () => _pad.Layers),
+                new PadServicePage(_service, ItemServiceKind.Repair, () => _pad.Layers),
                 new PadReadingPage(new ViewerPadReading(_pad, _client), () => Frame.Return(PadTab.Inventory)),
                 new PadRestPage(this, Frame, () => _pad.Layers.Held(rest)),
                 _fate,
@@ -155,7 +190,8 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     public void PressFate(FateKind kind) => _client.Fate.Press(kind);
     public void AskHealing(bool open) => _pad.Ask(_fate.Question, open);
 
-    PadAmount? IPadAmountPort.Amount => _client.AskingPile is { } asking && asking.Host.Quantity is { } count ? new(asking.Name, count) : null;
+    PadAmount? IPadAmountPort.Amount => _client.AskingPile is { } asking && asking.Host.Quantity is { } count
+        ? new(asking.Move.Name, count, asking.Move.BarterSell is { } sell ? _trade.Each(asking.Move.Item, sell) ?? _shop.Each(asking.Move.Item, sell) : null) : null;
     // As the original's buttons and keys of the question (GB12).
     public bool Locked => _client.AnotherHasTheTurn;
     public void Press(QuantityAction action) => _client.AskingPile?.Host.PressQuantity(action);

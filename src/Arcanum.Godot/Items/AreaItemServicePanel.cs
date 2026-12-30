@@ -15,7 +15,7 @@ namespace Arcanum.TerrainViewer;
 /// <see cref="AreaServiceArtLayout"/>): the hero's grid and wear slots, the NPC's image and its quote line, the round view; a resting pointer quotes the item under it and a release on it is the click. In the debug mode a key (AreaDebugBlock) shows
 /// the diagnostic window and back.
 /// </summary>
-public partial class AreaItemServicePanel : CanvasLayer
+public partial class AreaItemServicePanel : CanvasLayer, IPadThingsWindow
 {
     internal PanelContainer _panel = null!;
     private Label _header = null!;
@@ -117,8 +117,24 @@ public partial class AreaItemServicePanel : CanvasLayer
     /// <summary>Opens the window on <paramref name="view"/>; ARC-UI-1765: <paramref name="art"/>, the original look's view and parts (null: the diagnostic window only).</summary>
     public void Open(AreaItemServiceView view, (AreaInventoryView Inventory, AreaServiceFrame Frame)? art = null)
     {
+        _openings++;
         _area.ResetStill(); _area.ResetLoot(); Show(); Render(view, art);
     }
+
+    private int _openings;
+    int IPadThingsWindow.Openings => _openings;
+    bool IPadThingsWindow.Asking => false;
+    AreaInventoryView? IPadThingsWindow.CurrentView => ArtView;
+    AreaInventoryTexts IPadThingsWindow.Texts => _look?.Texts ?? AreaInventoryTexts.Project("no look");
+    string IPadThingsWindow.Told => _message.Text;
+    void IPadThingsWindow.Leave() => CloseRequested?.Invoke();
+
+    /// <summary>The click on a thing that the pad makes.</summary>
+    internal void Click(string item) => ItemClicked?.Invoke(item, false);
+
+    /// <summary>The focus of the pad came to rest on a thing: the window stands as after a rest of the pointer. Its description is the pad's own to tell.</summary>
+    internal void Rested(AreaItemServiceView view) =>
+        Render(view, _art is { } art ? (art.Inventory, art.Frame with { Quote = view.Message, Selected = view.Selected }) : null);
 
     /// <summary>ARC-SCRIPT-3603 (0x575770): the item held on this window's cursor goes back; it never left its place.</summary>
     public void PutBackHeld() => _area.PutBack();

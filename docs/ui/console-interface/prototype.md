@@ -100,7 +100,7 @@ The focus has two places on the page Inventory: the list (or the body, in the pa
 - **With a filter** the things that do not fit are dim and passed over. LT and RT leave the focus in the grid, on the same thing or the nearest one that fits. A finger on a dim thing shows all again.
 - **A thing that goes** (worn, dropped) hands the focus to the one nearest to where it lay.
 
-Trade, loot and stealing keep their two lists; the grid between them is a picture.
+Trade, loot and stealing keep their two lists; the grid between them is a picture. In the game the right list is the bag itself, in the cells of the page Inventory, and the thing in focus stands between the two sides (the owner, 2026-12-29, [#6606](https://github.com/Simarglok/arcanum-steamwoven/issues/6606)).
 
 ## Decided while building
 

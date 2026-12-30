@@ -128,6 +128,8 @@ public partial class ViewerToolsApp
         require(At(PadTargetOrder.PickPocket) is { Grey: false }, "his pocket can be picked: " + All());
         await Order(PadTargetOrder.PickPocket);
         require(InventoryOpen && _pickPocketVictim is { } victim && KnownObjects()!.CritterOf(talker.Key) == victim, $"the steal window opened on him: {_inventoryStatus}");
+        await kit.Frames(2);
+        require(_pad.Layers.Top is PadPocketPage && _pad.Canvas is { Visible: true }, $"and has the page of a pocket: {_pad.Layers.Top.GetType().Name}");
         EndRuns(); await kit.Frames(4);
         done.Add("pocket");
 

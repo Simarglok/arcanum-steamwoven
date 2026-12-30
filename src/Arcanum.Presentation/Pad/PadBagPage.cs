@@ -48,19 +48,8 @@ public static class PadBagReleases
 }
 
 /// <summary>What the page of the bag asks of the game and orders it.</summary>
-public interface IPadBagPort
+public interface IPadBagPort : IPadThingsPort
 {
-    /// <summary>What the hero's own bag shows; null while it is closed.</summary>
-    AreaInventoryView? View { get; }
-    /// <summary>The texts of the window's lines.</summary>
-    AreaInventoryTexts Texts { get; }
-    /// <summary>The kind of a thing; null when it is not known.</summary>
-    SessionItemType? TypeOf(string item);
-    /// <summary>What the game says of a thing; null when it says nothing.</summary>
-    /// <param name="focused">The thing has the focus, which counts as the pointer at rest on it.</param>
-    AreaItemDescription? Describe(string item, bool focused);
-    /// <summary>The focus is on no thing.</summary>
-    void LookAway();
     AreaItemUseFacts? UseFacts(string item);
     /// <summary>What a repair with the skill would do; null when nothing is told ahead.</summary>
     SessionRepairForecast? RepairForecast(string item);
@@ -86,8 +75,8 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
     /// <summary>The row under the body, beside the lowest cells.</summary>
     public static readonly PadBox ButtonRow = new(Left, 888, 3 * PlacePitchX - PlaceGap, 58);
 
-    private const double Left = 96, PlaceGap = 8, PlacePitchX = 158, PlacePitchY = 128, Cell = 61, GridLeft = 596, PanelLeft = 1240, Side = 24, Text = 24;
-    internal const double Small = 22;
+    private const double Left = 96, PlaceGap = 8, PlacePitchX = 158, PlacePitchY = 128, Cell = 61, GridLeft = 596, PanelLeft = 1240, Text = 24;
+    internal const double Small = PadThingPanel.Small;
     private const string InBag = "bag ", OnBody = "worn ";
 
     private static readonly PadBox Grid = new(GridLeft, PadPageFrame.Top, Cell * SessionHeroGrid.Columns, Cell * SessionHeroGrid.Rows), Panel = new(PanelLeft, PadPageFrame.Top, 1824 - PanelLeft, Cell * SessionHeroGrid.Rows);
@@ -106,6 +95,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
     ];
 
     private readonly PadWalk _walk = new();
+    private readonly PadThingPanel _panel = new(bag);
     private int _filter;
     // Where the focus was in the bag last, whether it belongs there, and the place on the body the page itself gave it while nothing in the bag was lit.
     private PadBox _last = Grid with { Width = Cell, Height = Cell };
@@ -136,7 +126,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         switch (action)
         {
             case Main: MainOf(view, focus)?.Do(); break;
-            case More: Ask(NameOf(view, ThingAt(view, focus)!), () => Entries(focus)); break;
+            case More: Ask(_panel.NameOf(view, ThingAt(view, focus)!), () => Entries(focus)); break;
             case Take: TakeUp(InGrid(view, focus)!); break;
             case Sort: bag.Order(PadBagOrder.Arrange, string.Empty); break;
             case PadPageFrame.PartBefore or PadPageFrame.PartAfter: _filter = (_filter + (action == PadPageFrame.PartAfter ? 1 : Filters.Length - 1)) % Filters.Length; break;
@@ -177,12 +167,21 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         if (!choice) elements.Add(Walked(new(Sort, PadElementKind.Entry, ButtonRow, SortWord, Text) { Centred = true, Part = layers().Filled(SortRow) }));
         elements.AddRange(Carried(view));
         elements.Add(new("panel", PadElementKind.Panel, Panel));
-        if (ThingAt(view, Held) is { } open) elements.AddRange(Details(view, open)); else bag.LookAway();
+        if (ThingAt(view, Held) is { } open) elements.AddRange(_panel.Details(view, open, view.Pc.FirstOrDefault(line => line.Entity == open)?.WearSlots ?? [], Panel, 168)); else bag.LookAway();
         return elements;
     }
 
-    internal static PadBox BoxOf(AreaGridItem thing) =>
-        new(GridLeft + thing.Slot % SessionHeroGrid.Columns * Cell + 1, PadPageFrame.Top + thing.Slot / SessionHeroGrid.Columns * Cell + 1, thing.Width * Cell - 2, thing.Height * Cell - 2);
+    internal static PadBox BoxOf(AreaGridItem thing) => BoxOf(Grid, thing.Slot, thing.Width, thing.Height);
+
+    /// <summary>Where a thing lies in a bag drawn with this page's cells.</summary>
+    internal static PadBox BoxOf(PadBox grid, int slot, int width, int height) =>
+        new(grid.X + slot % SessionHeroGrid.Columns * Cell + 1, grid.Y + slot / SessionHeroGrid.Columns * Cell + 1, width * Cell - 2, height * Cell - 2);
+
+    /// <summary>The cells of a bag, as large as here, from another left edge.</summary>
+    internal static PadBox GridAt(double left) => Grid with { X = left };
+
+    /// <summary>The name of a place on the body.</summary>
+    internal static string PlaceName(EquipmentSlot slot) => Body.First(place => place.Slot == slot).Name;
 
     private bool Lit(string item, int filter) => choice ? bag.Fits(item)
         : filter == 0 || Filters[filter].Types.Contains(item == SessionHeroGrid.GoldEntity ? SessionItemType.Gold : bag.TypeOf(item) ?? SessionItemType.Generic);
@@ -227,69 +226,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         ? [new("which", PadElementKind.Title, new(Left, 96, 1728, 56), "Choose a thing", 34)]
         : frame.Elements(PadTab.Inventory, [.. Filters.Select((filter, i) => $"{filter.Name} {view.Grid.Count(thing => Lit(thing.Entity, i))}")], _filter);
 
-    // Gold and ammunition, load and speed, and the two ratings, as the original's window has them.
-    private IEnumerable<PadElement> Carried(AreaInventoryView view)
-    {
-        var lines = bag.Texts.Lines(view.Carry, view.Speed);
-        int Ammo(int type) => type < view.Ammo.Count ? view.Ammo[type] : 0;
-        string[] rows =
-        [
-            string.Create(CultureInfo.InvariantCulture, $"Gold {view.Gold}, arrows {Ammo(0)}, bullets {Ammo(1)}"), string.Create(CultureInfo.InvariantCulture, $"Charges {Ammo(2)}, fuel {Ammo(3)}"),
-            .. lines, view.HeroRatings is { } ratings ? string.Create(CultureInfo.InvariantCulture, $"Damage {ratings.Damage}, armour {ratings.Armour}") : string.Empty,
-            .. view.Unplaced.Count > 0 ? ["No room in the bag: " + string.Join(", ", view.Unplaced)] : Array.Empty<string>(),
-        ];
-        return rows.Where(row => row.Length > 0).Select((row, i) => new PadElement($"carried {i}", PadElementKind.Label, new(Left, 718 + i * 24, ButtonRow.Width, 26), row, Small));
-    }
-
-    private IEnumerable<PadElement> Details(AreaInventoryView view, string item)
-    {
-        var (x, width) = (Panel.X + Side, Panel.Width - 2 * Side);
-        var told = bag.Describe(item, focused: true);
-        yield return new("name", PadElementKind.Title, new(x, Panel.Y + 12, width, 92), NameOf(view, item), 34) { Ink = InkOf(told) };
-        yield return new("kind", PadElementKind.Label, new(x, Panel.Y + 104, width, 32), KindOf(view, item, told), Text);
-        yield return new("picture", PadElementKind.Thing, new(x, Panel.Y + 144, width, 168)) { Picture = item, TakesFocus = false };
-        var beside = (view.Pc.FirstOrDefault(line => line.Entity == item)?.WearSlots ?? []).Select(slot => view.Doll.FirstOrDefault(worn => worn.Slot == slot)?.Entity).OfType<string>().ToArray();
-        var (top, bottom) = (Panel.Y + 324, Panel.Bottom - 12);
-        if (beside.Length == 0) { yield return new("lines", PadElementKind.Reading, new(x, top, width, bottom - top), LinesOf(view, item, told), Text); yield break; }
-        const double gap = 20;
-        var column = (width - gap) / 2;
-        // The lines of both begin in one row, so that like stands beside like.
-        const double under = 68;
-        yield return new("this", PadElementKind.Label, new(x, top, column, 62), "This one", Text) { Marked = true };
-        yield return new("lines", PadElementKind.Reading, new(x, top + under, column, bottom - top - under), LinesOf(view, item, told), Text);
-        var height = (bottom - top) / beside.Length;
-        for (var i = 0; i < beside.Length; i++)
-        {
-            var worn = bag.Describe(beside[i], focused: false);
-            yield return new($"worn name {i}", PadElementKind.Label, new(x + column + gap, top + i * height, column, 62), "Worn: " + NameOf(view, beside[i]), Text) { Marked = true };
-            yield return new($"worn lines {i}", PadElementKind.Reading, new(x + column + gap, top + i * height + under, column, height - under - 6), LinesOf(view, beside[i], worn), Text);
-        }
-    }
-
-    private string NameOf(AreaInventoryView view, string item) => bag.Describe(item, focused: false)?.Name
-        ?? view.Grid.FirstOrDefault(thing => thing.Entity == item)?.Name ?? view.Doll.FirstOrDefault(slot => slot.Entity == item)?.Name ?? string.Empty;
-
-    // The colour the game gives the name; a word below it tells the same.
-    private static PadColour? InkOf(AreaItemDescription? told) => told?.Colour switch { AreaMessageColour.Magick => PadPicture.Blue, AreaMessageColour.Hexed => PadPicture.Red, _ => null };
-
-    private string KindOf(AreaInventoryView view, string item, AreaItemDescription? told)
-    {
-        var kind = (item == SessionHeroGrid.GoldEntity ? SessionItemType.Gold : bag.TypeOf(item)) switch
-        {
-            SessionItemType.Weapon => "Weapon", SessionItemType.Ammo => "Ammunition", SessionItemType.Armor => "Clothes", SessionItemType.Gold => "Money", SessionItemType.Food => "Potion or food",
-            SessionItemType.Scroll => "Scroll", SessionItemType.Key or SessionItemType.KeyRing => "Key", SessionItemType.Written => "Paper", _ => "Thing",
-        };
-        var colour = told?.Colour switch { AreaMessageColour.Magick => "magickal", AreaMessageColour.Hexed => "hexed", _ => null };
-        return string.Join(", ", new[] { kind, colour, view.Grid.Any(thing => thing.Entity == item && thing.Broken) ? "broken" : null }.OfType<string>());
-    }
-
-    // The game's own lines of a thing, each once and none that is empty; of a thing whose script declines them the weight alone, which the load above counts too.
-    private string LinesOf(AreaInventoryView view, string item, AreaItemDescription? told)
-    {
-        var lines = told?.Lines ?? new AreaItemLines(Weight: bag.Describe(item, focused: false)?.Lines?.Weight ?? string.Empty);
-        var heavy = view.HeroRatings is { WeaponTooHeavy: true } ratings && view.Doll.Any(slot => slot.Slot == EquipmentSlot.Weapon && slot.Entity == item) ? bag.Texts.MinimumStrength(ratings.WeaponMinimumStrength) : string.Empty;
-        return string.Join("\n", new[] { lines.Second, lines.Speed, lines.Third, lines.ThirdRight, lines.Weight, lines.HitPoints.Length > 0 ? "Condition: " + lines.HitPoints : string.Empty, heavy }.Where(line => line.Length > 0));
-    }
+    private IEnumerable<PadElement> Carried(AreaInventoryView view) => _panel.Carried(view, ratings: true).Select((row, i) => new PadElement($"carried {i}", PadElementKind.Label, new(Left, 718 + i * 24, ButtonRow.Width, 26), row, Small));
 
     // What A does with the thing at an element, and its word; null when the game has no one act for it.
     private (string Word, Action Do)? MainOf(AreaInventoryView view, string? id)
@@ -320,9 +257,9 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
     }
 
     private void AskHand(string item) => Ask("On which hand?", () => bag.View is not { } view || view.Pc.FirstOrDefault(line => line.Entity == item) is not { } ring ? []
-        : [.. ring.WearSlots.Select(slot => new PadShortListEntry(new("hand " + slot, Body.First(place => place.Slot == slot).Name)
+        : [.. ring.WearSlots.Select(slot => new PadShortListEntry(new("hand " + slot, PlaceName(slot))
         {
-            Detail = view.Doll.FirstOrDefault(worn => worn.Slot == slot)?.Entity is { } there ? NameOf(view, there) : "nothing there",
+            Detail = view.Doll.FirstOrDefault(worn => worn.Slot == slot)?.Entity is { } there ? _panel.NameOf(view, there) : "nothing there",
         }, () => bag.Order(PadBagOrder.Wear, item, slot)))]);
 
     // The menu of a thing: what A does and the rest the game can do with it here.

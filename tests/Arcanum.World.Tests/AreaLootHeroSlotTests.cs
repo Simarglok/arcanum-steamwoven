@@ -56,6 +56,23 @@ public sealed partial class AreaLootMovesTests
     }
 
     [TestMethod]
+    public void A_thing_of_the_hero_s_kit_in_a_chest_has_the_places_and_the_name_of_its_prototype()
+    {
+        using var loot = Open();
+        Assert.AreEqual(GameSessionDisposition.Changed, loot.Give(Chest, "kit:1").Disposition);
+        var kind = loot.Session.QueryHolderItems(Chest)!.Single(item => item.Entity == "kit:1").Facts.Kind;
+        CombatFields facts = new(CombatFieldOrigin.AreaObject, new CombatObjectFields((int)SessionItemType.Weapon, Plain, 0, 0, 0, 0, 0, 10, 0, 0, 4, [0, 0, 0, 0, 0], 0),
+            new CombatItemFields(0, 1, 1, 0, 30, 0, -1, [10000, 10000, 10000, 10000, 10000], 0, 0, 0, 0), null, null, null, null, null, null);
+        var asked = new List<int>();
+        var host = new AreaInventoryHost([], prototypeFields: number => { asked.Add(number); return facts; });
+        host.HolderItemWearable(loot.Session, "kit:1", kind);
+        CollectionAssert.AreEqual(new[] { Plain }, asked, "its prototype is read");
+        Assert.IsNull(host.HolderItemWearable(loot.Session, "oid:elsewhere", kind), "a thing of a map that is not held has facts of its own");
+        CollectionAssert.AreEqual(new[] { Plain }, asked, "and its prototype does not stand in for them");
+        Assert.AreEqual(AreaInventoryHost.KindName(kind, null), host.ItemName(loot.Session, "kit:1", null));
+    }
+
+    [TestMethod]
     public void A_weapon_whose_facts_do_not_read_goes_back_without_a_line()
     {
         using var loot = Open();

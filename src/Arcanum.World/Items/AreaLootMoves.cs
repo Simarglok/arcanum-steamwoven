@@ -66,10 +66,14 @@ public static class AreaLootMoves
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(host);
-        var verdict = HolderCheck(session, host, holder)(new(item, new(kind, 0, 0, -1, null, [])));
+        var verdict = InsertVerdict(session, host, holder, item, kind);
         return verdict == SessionInsertVerdict.Accepted ? null
             : session.NoteHeroTransferRefusal(new(GameSessionDisposition.Rejected, GameSessionFailure.InsertRefused, null, verdict, session.Version));
     }
+
+    /// <summary>The holder's answer to the hero's thing, a pile whole, before anything moves; untold.</summary>
+    internal static SessionInsertVerdict InsertVerdict(GameSessionOwner session, AreaInventoryHost host, string holder, string item, SessionItemKind kind) =>
+        HolderCheck(session, host, holder)(new(item, new(kind, 0, 0, -1, null, [])));
 
     // The insert check of the shown holder (0x466510): the weight and the room of a body, dead or alive, the room alone of a container or a junk pile. A body the host has no combat values of answers its room.
     // A key for a critter that holds a key ring needs neither (0x4631A0).

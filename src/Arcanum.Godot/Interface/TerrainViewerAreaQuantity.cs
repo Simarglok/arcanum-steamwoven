@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
     private bool TakeStackFromBody(string holder, string item)
     {
         if (InventoryView(holder).Loot.FirstOrDefault(line => line.Entity == item) is not { StackKind: { } kind } line) return false;
-        var move = new AreaQuantityMove(item, _inventoryHost!.Name(item, _hoverNames?.Catalog), holder, kind, line.Units);
+        var move = new AreaQuantityMove(item, _inventoryHost!.ItemName(_areaSession!, item, _hoverNames?.Catalog), holder, kind, line.Units);
         MoveQuantity(move, QuantityBar.Ask((int)kind.Type, line.Units, takenFromLoot: true, takeAll: false)!.Value);
         return true;
     }
@@ -154,7 +154,7 @@ public partial class TerrainViewerApp
                 _ => $"not dropped: {DropRefusal(result.Value.Failure)}",
             };
         }
-        if (result is { } answered) _sound.MoveAnswered(move.Item, answered);
+        if (result is { } answered) { _sound.MoveAnswered(move.Item, answered); _heroItems.Answers.Note(answered); }
         _lastQuantityMove = result;
         GD.Print($"ARC-UI-029 quantity-move item={move.Item} kind={move.Kind.Type} count={count} of={move.Units} from={QuantitySource(move)} " +
             $"disposition={result?.Disposition.ToString() ?? "-"} failure={result?.Failure.ToString() ?? "-"} new={result?.Item ?? "-"} gold={session.QueryGold()}");
