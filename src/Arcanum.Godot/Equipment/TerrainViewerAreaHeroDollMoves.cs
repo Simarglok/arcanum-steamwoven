@@ -24,14 +24,14 @@ public partial class TerrainViewerApp
         string Back(string why) => $"{name} went back to its place ({why})";
         // The wear test (the slot, a two-handed weapon against a shield, race and gender of an armour) refuses before anything moves, coins and ammunition too, and the player reads its line.
         var doll = HeroDollOf(session)!;
-        var refusal = doll.Refusal(item, InventoryItemKind(session, item), slot);
+        var refusal = doll.Refusal(session, item, InventoryItemKind(session, item), slot);
         if (refusal is not EquipmentRefusal.None)
         {
             GD.Print($"ARC-UI-1925 take-wear item={item} slot={slot} refused by the wear test: {refusal?.ToString() ?? "no facts"}");
             RenderHeroDollMove(holder, Back(refusal is null ? "no facts" : $"cannot be worn: {refusal}"));
             return;
         }
-        var occupied = doll.Taken(slot);
+        var occupied = doll.Taken(session, slot);
         if (holder == _pickPocketVictim)
         {
             // Mode 3: an occupied slot does nothing (the steal onto it is refused); an empty one is one steal attempt.
@@ -53,13 +53,13 @@ public partial class TerrainViewerApp
 
     /// <summary>The hero's doll of a session: the game's, or the new character's in the shop before a new game, which has rows, kit facts and item scripts of its own; null when that shop is gone.</summary>
     private AreaHeroDoll? HeroDollOf(GameSessionOwner session) =>
-        !ReferenceEquals(session, _areaSession) ? ShopHeroDoll(session) : _inventoryHost is { } host ? new(session, host, _areaKitWear, CritterArtFileExists, host.ItemScripts(session), ItemTriggersNow()) : null;
+        !ReferenceEquals(session, _areaSession) ? ShopHeroDoll(session) : _inventoryHost is { } host ? new(host, _areaKitWear, CritterArtFileExists, host.ItemScripts(session), ItemTriggersNow()) : null;
 
     /// <summary>The wear move of a held-by-the-hero item into a slot through the session, as a release on the hero's doll makes it (IW10..IW13); the result and its message. Coins, ammunition and
     /// whatever else has no slot are asked the wear test too, whose line the player reads (ledger R6514-1); without a result the item's facts do not read.</summary>
     private protected (EquipmentMutationResult? Result, string Message) WearHeroItem(GameSessionOwner session, string item, EquipmentSlot slot, string name)
     {
-        if (HeroDollOf(session) is not { } doll || doll.Wear(item, item == SessionHeroGrid.GoldEntity ? GoldPileKind() : InventoryItemKind(session, item), slot) is not { } result)
+        if (HeroDollOf(session) is not { } doll || doll.Wear(session, item, item == SessionHeroGrid.GoldEntity ? GoldPileKind() : InventoryItemKind(session, item), slot) is not { } result)
             return (null, $"not worn: {name} has no wear values here");
         _heroItems.Answers.Note(result);
         GD.Print($"ARC-UI-1925 wear item={item} slot={slot} disposition={result.Disposition} failure={result.Failure} refusal={result.Refusal} displaced={result.Displaced ?? "-"}");
@@ -119,9 +119,9 @@ public partial class TerrainViewerApp
         var name = doll.Host.ItemName(session, item, _hoverNames?.Catalog);
         if (drop.Kind == AreaInventoryDropKind.BuyWear)
         {
-            var occupied = doll.Taken(slot);
+            var occupied = doll.Taken(session, slot);
             // The wear test refuses coins, ammunition and what has no slot too, with its line (R6514-1); a taken slot is silent.
-            var refusal = doll.Refusal(item, InventoryItemKind(session, item), slot);
+            var refusal = doll.Refusal(session, item, InventoryItemKind(session, item), slot);
             if (refusal is not EquipmentRefusal.None || occupied)
             {
                 GD.Print($"ARC-UI-1925 barter buy-wear item={item} slot={slot} put back (refusal={refusal?.ToString() ?? "no facts"} occupied={occupied})");

@@ -34,11 +34,11 @@ public sealed partial class AreaShopMerchantTests
             {
                 Told(shop);
                 var before = (owner.Version, owner.QueryGold(), shop.Barter.View().Wares.Count);
-                Assert.AreEqual(EquipmentRefusal.WrongType, doll.Refusal(axe.Entity, axe.Kind, slot), $"{mode} the ware on {slot}");
+                Assert.AreEqual(EquipmentRefusal.WrongType, doll.Refusal(shop.Owner!, axe.Entity, axe.Kind, slot), $"{mode} the ware on {slot}");
                 CollectionAssert.AreEqual(new[] { 103 }, Told(shop), $"{mode} the ware on {slot}: the line, once");
                 foreach (var (own, kind) in new[] { ("kit:1", Sword), (SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind) })
                 {
-                    var result = doll.Wear(own, kind, slot)!.Value;
+                    var result = doll.Wear(shop.Owner!, own, kind, slot)!.Value;
                     Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.WearRefused, EquipmentRefusal.WrongType), (result.Disposition, result.Failure, result.Refusal), $"{mode} {own} on {slot}");
                     CollectionAssert.AreEqual(new[] { 103 }, Told(shop), $"{mode} {own} on {slot}: the line, once");
                 }
@@ -52,7 +52,7 @@ public sealed partial class AreaShopMerchantTests
     public void In_the_opening_shop_the_line_of_a_refused_wear_comes_with_the_menu_s_own_messages() => OnShopDoll((shop, doll) =>
     {
         Told(shop);
-        doll.Wear("kit:1", Sword, EquipmentSlot.Helmet);
+        doll.Wear(shop.Owner!, "kit:1", Sword, EquipmentSlot.Helmet);
         Assert.AreEqual(1, AreaScriptMessages.ShopEntries(shop.Owner!, [], () => null).Count);
         Assert.AreEqual(0, AreaScriptMessages.ShopEntries(shop.Owner!, [], () => null).Count, "once");
     });
@@ -61,9 +61,9 @@ public sealed partial class AreaShopMerchantTests
     public void In_the_opening_shop_the_hero_wears_its_own_thing_and_the_start_keeps_it() => OnShopDoll((shop, doll) =>
     {
         var owner = shop.Owner!;
-        Assert.IsFalse(doll.Taken(EquipmentSlot.Weapon));
-        Assert.AreEqual(GameSessionDisposition.Changed, doll.Wear("kit:1", Sword, EquipmentSlot.Weapon)!.Value.Disposition);
-        Assert.IsTrue(doll.Taken(EquipmentSlot.Weapon));
+        Assert.IsFalse(doll.Taken(shop.Owner!, EquipmentSlot.Weapon));
+        Assert.AreEqual(GameSessionDisposition.Changed, doll.Wear(shop.Owner!, "kit:1", Sword, EquipmentSlot.Weapon)!.Value.Disposition);
+        Assert.IsTrue(doll.Taken(shop.Owner!, EquipmentSlot.Weapon));
         Assert.AreEqual(1000, owner.QueryGold(), "a wear costs nothing");
         // The start wields its best only into an empty slot, so what the player chose stays.
         var axe = shop.Barter.View().Wares.Single(line => line.Kind.Prototype == Axe);
@@ -78,13 +78,13 @@ public sealed partial class AreaShopMerchantTests
         var owner = shop.Owner!;
         var axe = shop.Barter.View().Wares.Single(line => line.Kind.Prototype == Axe);
         Told(shop);
-        Assert.AreEqual(EquipmentRefusal.None, doll.Refusal(axe.Entity, axe.Kind, EquipmentSlot.Weapon));
+        Assert.AreEqual(EquipmentRefusal.None, doll.Refusal(shop.Owner!, axe.Entity, axe.Kind, EquipmentSlot.Weapon));
         Assert.IsTrue(shop.Barter.Buy(axe.Entity).Moved);
-        var worn = doll.Wear(axe.Entity, axe.Kind, EquipmentSlot.Weapon)!.Value;
+        var worn = doll.Wear(shop.Owner!, axe.Entity, axe.Kind, EquipmentSlot.Weapon)!.Value;
         Assert.AreEqual((GameSessionDisposition.Changed, (string?)null), (worn.Disposition, worn.Displaced));
         Assert.AreEqual((axe.Entity, 1000 - axe.Quote.Price), (owner.QueryEquipment().Worn.Single().Entity, owner.QueryGold()));
         // The hero's own thing then changes places with it, as in play.
-        Assert.AreEqual(axe.Entity, doll.Wear("kit:1", Sword, EquipmentSlot.Weapon)!.Value.Displaced);
+        Assert.AreEqual(axe.Entity, doll.Wear(shop.Owner!, "kit:1", Sword, EquipmentSlot.Weapon)!.Value.Displaced);
         Assert.AreEqual(0, Told(shop).Length, "nothing was refused");
         shop.Take().Dispose();
         Assert.IsNull(shop.HeroDoll(null, null), "a shop whose session is gone has no doll");
@@ -103,12 +103,14 @@ public sealed partial class AreaShopMerchantTests
         var scripts = AreaContentRoot.OpenScripts(module);
         using var content = scripts.Content;
         Assert.IsNotNull(content, scripts.Detail);
+        var hero = AreaStartingHero.Load(module, AreaStartingHero.NewCharacter);
+        Assert.IsNotNull(hero.Effects, hero.Detail);
         var (seen, spelled, scripted, worn, unread) = (new SortedSet<int>(), new SortedSet<int>(), new SortedSet<int>(), 0, new SortedSet<int>());
         var refusals = new SortedSet<string>();
         for (var opening = 0; opening < 12; opening++)
         {
             var owner = Session(load.Map!);
-            using var shop = AreaShopSession.Open(owner, load.Map!, data, (entity, _) => entity, "merchant", out var refused, scriptContent: () => content) ?? throw new AssertFailedException(refused ?? "refused");
+            using var shop = AreaShopSession.Open(owner, load.Map!, data, (entity, _) => entity, "merchant", out var refused, effects: hero.Effects, scriptContent: () => content) ?? throw new AssertFailedException(refused ?? "refused");
             var doll = shop.HeroDoll(null, null)!;
             foreach (var ware in shop.Barter.View().Wares.Where(line => line.Kind.Type is SessionItemType.Weapon or SessionItemType.Armor or SessionItemType.Generic))
             {
@@ -118,15 +120,16 @@ public sealed partial class AreaShopMerchantTests
                 if (facts.ScriptPoints.Count > 0) scripted.Add(ware.Kind.Prototype);
                 foreach (var slot in AreaInventoryHost.WearSlots(facts).Take(1))
                 {
-                    if (doll.Taken(slot) || doll.Refusal(ware.Entity, ware.Kind, slot) != EquipmentRefusal.None || !shop.Barter.Buy(ware.Entity).Moved) continue;
-                    var result = doll.Wear(ware.Entity, ware.Kind, slot)!.Value;
-                    if (result.Disposition == GameSessionDisposition.Changed) worn++;
+                    if (doll.Taken(shop.Owner!, slot) || doll.Refusal(shop.Owner!, ware.Entity, ware.Kind, slot) != EquipmentRefusal.None || !shop.Barter.Buy(ware.Entity).Moved) continue;
+                    var result = doll.Wear(shop.Owner!, ware.Entity, ware.Kind, slot)!.Value;
+                    if (result is { Disposition: GameSessionDisposition.Changed, Failure: GameSessionFailure.None }) worn++;
                     else refusals.Add($"{ware.Kind.Prototype} on {slot}: {result.Failure} {result.Refusal} {result.Verdict} spells {facts.HasItemSpells} scripts {string.Join(',', facts.ScriptPoints)}");
                 }
             }
         }
         Console.WriteLine($"wares {seen.Count}; worn {worn}; unread {string.Join(' ', unread)}; with spells {string.Join(' ', spelled)}; with scripts {string.Join(' ', scripted)}");
         Console.WriteLine("bought and not worn: " + string.Join("; ", refusals));
+        Assert.AreEqual(0, refusals.Count, "what is bought for a slot is worn, and its item scripts run to their end");
         Assert.AreEqual(0, unread.Count, "every ware's facts read");
         Assert.IsTrue(worn > 0);
     }

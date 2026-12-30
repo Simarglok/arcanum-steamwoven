@@ -61,7 +61,7 @@ public partial class ViewerToolsApp
 
         var doll = ShopHeroDoll(owner)!;
         var clothes = panel.ArtView!.Grid.FirstOrDefault(item => doll.Host.Wearable(owner, item.Entity, doll.KitWear) is { } facts && AreaInventoryHost.WearSlots(facts).Contains(EquipmentSlot.Armor));
-        Require(clothes is not null && !doll.Taken(EquipmentSlot.Armor), "the kit's clothes are in the pack");
+        Require(clothes is not null && !doll.Taken(owner, EquipmentSlot.Armor), "the kit's clothes are in the pack");
         area.SetHeroDoll(true);
         await Save("before");
         var gold = owner.QueryGold();
@@ -71,7 +71,7 @@ public partial class ViewerToolsApp
 
         var view = _barter!.View();
         var choice = view.Wares.Where(ware => Shown(ware.Entity) && ware.Quote.Refusal == Arcanum.Simulation.Items.TradeRefusal.None && ware.Quote.Price <= view.HeroGold && !ware.Stack).OrderBy(ware => ware.Quote.Price)
-            .Select(ware => (Ware: ware, Slot: ((IShopItemsPort)this).WearSlotsInShop(ware.Entity).Cast<EquipmentSlot?>().FirstOrDefault(slot => !doll.Taken(slot!.Value) && doll.Refusal(ware.Entity, ware.Kind, slot.Value) == EquipmentRefusal.None)))
+            .Select(ware => (Ware: ware, Slot: ((IShopItemsPort)this).WearSlotsInShop(ware.Entity).Cast<EquipmentSlot?>().FirstOrDefault(slot => !doll.Taken(owner, slot!.Value) && doll.Refusal(owner, ware.Entity, ware.Kind, slot.Value) == EquipmentRefusal.None)))
             .FirstOrDefault(pair => pair.Slot is not null);
         owner.TakeItemRefusalReceipts();
         if (choice.Slot is { } free)

@@ -251,10 +251,10 @@ public sealed class AreaShopSession : IDisposable
         return fields is null ? null : SessionEquipmentFacts.Wearable(held, fields);
     }
 
-    /// <summary>The hero's doll in this shop (0x545E80 opens the same window, whose release on a slot, 0x574BF7, does not ask for the main menu): the wear moves on the shop's session, with the kit's wear facts by kit number. No spell of
+    /// <summary>The hero's doll in this shop (ledger R6760-1): the wear moves on the shop's session, with the kit's wear facts by kit number. No spell of
     /// an item runs before the game has a map. Null once the session is taken or dropped.</summary>
     public AreaHeroDoll? HeroDoll(IReadOnlyList<SessionWearableItem?>? kitWear, Func<uint, bool>? artExists) =>
-        _owner is { } owner ? new(owner, Inventory, kitWear, artExists, _itemScripts, null) : null;
+        _owner is null ? null : new(Inventory, kitWear, artExists, _itemScripts, null);
 
     /// <summary>
     /// The game's start on this session (0x5412E0 with the new-game flag, OS5): the best weapon and body armour into empty slots, the
