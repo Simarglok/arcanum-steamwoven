@@ -292,12 +292,12 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     AreaObjectRecord? IViewerPadTargetMenuPort.RowOf(AreaObjectKey key) => _hoverIndex is { } index && index.Contains(key) ? index.Row(key) : null;
     AreaPickPocketStart? IViewerPadTargetMenuPort.PocketStart(AreaObjectKey key) =>
         InventoryActive && KnownObjects()?.CritterOf(key) is { } npc && _areaSession is { } session && AreaAiHostNow() is { } ai && _combatHost is { } combat ? AreaPickPocket.Start(session, ai, combat.Fields(npc), npc) : null;
-    void IViewerPadTargetMenuPort.PickPocket(AreaObjectKey key) { PickPocketOn(key); SetObjectApproachGait(); }
+    void IViewerPadTargetMenuPort.PickPocket(AreaObjectKey key) => PickPocketOn(key);
     string? IViewerPadTargetMenuPort.LockOf(AreaObjectKey key) =>
         (_areaPortals is { } portals && portals.TryGet(key, out var portal) ? portal.Entity : PressedInventoryTarget(key) is { Kind: AreaInventoryTargetKind.Container } container ? InventoryTargetOf(container.Row.Key) : null)
             is { } name && AiPickLockTarget(name) is not null ? name : null;
     bool IViewerPadTargetMenuPort.LockpicksPaid => _areaSession?.QueryActionPointCheck(SessionCombatant.Hero, Arcanum.Simulation.Combat.TurnBasedRules.UseItemCost) == true;
-    void IViewerPadTargetMenuPort.PickLock(AreaObjectKey key, string lockpicks, bool myself) { if (PickLockOn(key, lockpicks, myself)) SetObjectApproachGait(); }
+    void IViewerPadTargetMenuPort.PickLock(AreaObjectKey key, string lockpicks, bool myself) => PickLockOn(key, lockpicks, myself);
     AreaObjectRecord? IViewerPadTargetMenuPort.KnownTrapOf(AreaObjectKey key) => KnownTrapOf(key);
     void IViewerPadTargetMenuPort.Disarm(AreaObjectKey key, bool myself) => DisarmOn(key, null, myself);
     PadTurn IViewerPadTurnPort.PlanTurn(Func<IReadOnlyCollection<(AreaObjectKey, CellCoord)>> unseen) { var adapter = HeroAdapter; return new(_heroLive!, adapter, HeroAttackPorts, unseen); }

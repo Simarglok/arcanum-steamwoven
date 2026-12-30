@@ -1,0 +1,15 @@
+# The gait of the hero's way to a target (ARC-WORLD-6718)
+
+Sources: the decompiled exports of the retail 1.0.7.4 executable and the goal node records of its data tables, read 2026-12-30; the item cursor's key tests also in the disassembly. One reader, no oracle (F1).
+
+| ID | Subject | Finding | Verdict |
+|---|---|---|---|
+| R6718-1 | the item cursor on an object that needs a walk (0x571CB0, goal 39 by 0x435450) | For a player character the starter sets the run flag by the always-run rule 0x4304C0. Then, without Shift, the cursor turns it on when the left Ctrl is held or Num Lock is off, and with Num Lock on when the rule says so. So the hero **always runs**, as after a click on an object. One combination walks: Always Run and Num Lock both on and only the right Ctrl held, a key the test at 0x571F80 leaves out. The click on an object (0x54ED30) asks for both. | Original; the right Ctrl is a slip, not repeated in either mode. Confirms IA8 |
+| R6718-2 | the skills: theft (0x4350F0, skill 5), a lock and a healing kit on somebody else (0x462CC0 to 0x4352C0, skills 14 and 10) | The use at once of lockpicks and of a kit starts goal 40, not goal 39, and the cursor's key tests are not reached. Both starters ask 0x4304C0 alone: the way there runs with Always Run on, walks with it off, Ctrl turns that round, Num Lock runs too. Each Steal or Plant asks again (0x575180, 0x575100). | Original |
+| R6718-3 | the item cursor on a tile, goal 41 (0x4355F0) | Sets no flag and asks no rule, and the cursor tests no key after it. No node of goals 41, 7 and 5 sets the run flag, so the hero **always walks** to the tile. | Original keeps it (`NavigationRuleProfile.TileUseWalks`); Steamwoven asks the always-run rule |
+| R6718-4 | who reads the flag (0x42EDC0, 0x430FC0) | The step's animation and its price read the flag of the run under way, whatever its goal: nothing is taken over from an earlier walk. A concealed hero below expert prowling steps the stealth walk, an expert walks, a master runs; without fatigue the flag goes off. The setters of the flag among the goal nodes (0x42B940) belong to goals 4, 23, 25, 55, 56 and 85. | Original |
+| R6718-5 | a body under the pick pocket cursor (0x57A320, 0x4602D0, 0x57CB10, 0x572240) | No goal and no walk: after the use script the loot window opens at once wherever the hero sees the body from. | Ours walks up to it with goal 81, as after a click on the body, and runs ([#6728](https://github.com/Simarglok/arcanum-steamwoven/issues/6728)) |
+
+The slip in ours: only the hero's own walk (goals 3 and 4) gave its run flag to the body. The way to an item's target, a pocket or a body kept the gait of the walk before it, and in a round its price of 1 or 2 points a cell. Now every
+walk of the hero's table gives its own (`IAiHeroWalkWorld.WalkGait`). Tests: `HeroRequestsTests`, `AreaHeroRunsHostTests`, `HeroOrderGaitTests` (the part of `PadTurnTests` over the grid and the round host); the gait part of the Crash Site smoke, a hero who
+prowls included.

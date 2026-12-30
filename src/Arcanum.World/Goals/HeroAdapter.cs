@@ -52,7 +52,7 @@ public interface IHeroLive
     MovementGait StepGait { get; }
     /// <summary>The gait a walk request chose (the run flag of the click, the held stick): the viewer notes it.</summary>
     void NoteGait(bool run, bool held);
-    /// <summary>ARC-WORLD-5393: the gait the table's walk gives the next step (no new move: the run steps go on counting).</summary>
+    /// <summary>ARC-WORLD-5393: the gait a walk of the table gives its next step, whatever the walk is for (no new move: the run steps go on counting).</summary>
     void NoteWalkGait(bool running) { }
 
     // ---- the route (the feet) ----
@@ -395,14 +395,14 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         return true;
     }
 
-    public bool StartLockpick(string portal, string item) => Begin("ROUTE_REPLACED_BY_SKILL", host => host.PickLock(portal, item), gate: false, farGoal: false);
+    public bool StartLockpick(string portal, string item, bool run) => Begin("ROUTE_REPLACED_BY_SKILL", host => host.PickLock(portal, item, run), gate: false, farGoal: false);
 
     public bool StartUseItem(string item, string target, bool run, bool noWalk) => Begin("ROUTE_REPLACED_BY_ITEM_USE", host => host.UseItem(item, target, run, noWalk));
 
-    public bool StartUseItemOnTile(string item, CellCoord tile) => Begin("ROUTE_REPLACED_BY_ITEM_USE", host => host.UseItemOnTile(item, tile));
+    public bool StartUseItemOnTile(string item, CellCoord tile, bool run) => Begin("ROUTE_REPLACED_BY_ITEM_USE", host => host.UseItemOnTile(item, tile, run));
 
-    public bool StartPickPocket(string victim, string item, bool plant) =>
-        Begin("ROUTE_REPLACED_BY_SKILL", host => host.PickPocket(_live.PickPocketTarget(victim), item, plant), gate: false, farGoal: false);
+    public bool StartPickPocket(string victim, string item, bool plant, bool run) =>
+        Begin("ROUTE_REPLACED_BY_SKILL", host => host.PickPocket(_live.PickPocketTarget(victim), item, plant, run), gate: false, farGoal: false);
 
     public bool StartCast(int run, string? target) => Begin("", host => host.Cast(run, target), gate: false, farGoal: false);
 
@@ -518,7 +518,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public bool HeroOutOfFatigue => _live.Session?.QueryHeroLife()?.Status.Fatigue is <= 0;
 
-    public void OwnWalkGait(bool running) => _live.NoteWalkGait(running);
+    public void WalkGait(bool running) => _live.NoteWalkGait(running);
 
     public bool HeroDown => _live.Session is null || !_live.Acting;
 

@@ -132,6 +132,29 @@ public partial class ViewerToolsApp
                 Require(mixed.Length > 0 && mixed.All(p => Gait(p, MovementGait.Run)), $"every step of the retargeted walk ran (run click first: {runFirst})");
             }
 
+            // The way to the target of another goal has the gait of its own order, not of the walk before it (the start alone: no such item is there to be used).
+            int WayTo(CellCoord cell, bool ctrl, MovementGait gait)
+            {
+                Settle(); events.Clear();
+                var grid = (AreaGridSession)_worldActor.Session!;
+                Require(HeroRequests.Apply(new UseItemOnTileRequest("smoke:none", WorldTile(grid, cell), ctrl)).Outcome == HeroRequestOutcome.Done && ShownHeroRunsHost?.ItemUseRun is not null, "the way to a tile started");
+                for (var frames = 0; frames < 60 && Permits().Length < 3; frames++)
+                {
+                    _areaSmokeTime++; TickAreaClock(runHostMs += 100);
+                    WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .1, true, SimulationTime.At(_areaSmokeTime, 10));
+                }
+                var way = Permits();
+                Require(way.Length >= 3 && way.All(p => Gait(p, gait)), $"the way to a target: {gait} wanted, body {_worldGait}, steps {string.Join(",", way.Select(p => p.Provenance))}");
+                ShownHeroRunsHost!.LoseAll("SMOKE_GAIT_WAY");
+                Settle(); events.Clear();
+                return way.Length;
+            }
+            var ordered = _areaSession!.Rules.Navigation.TileUseWalks ? MovementGait.Walk : MovementGait.Run;
+            var waySteps = WayTo(far, ctrl: false, MovementGait.Walk); // the last walk ran
+            Click(start, false); Drive(start);
+            waySteps += WayTo(far, ctrl: true, ordered); // the last walk walked
+            Click(start, false); Drive(start); events.Clear();
+
             InputWorld(new InputEventKey { Keycode = Key.Numlock, PhysicalKeycode = Key.Numlock, Pressed = true });
             InputWorld(new InputEventKey { Keycode = Key.Numlock, PhysicalKeycode = Key.Numlock, Pressed = false });
             Require(_numLockRun, "Num Lock turned the always-run lock on");
@@ -160,6 +183,8 @@ public partial class ViewerToolsApp
                     Require(HeroWalkGoal == start && StepGait() == MovementGait.Sneak, $"a plain click of a concealed hero sneaks: wanted {_worldGait}, steps {StepGait()}");
                     var sneaked = Drive(start);
                     var sneakPermits = Permits(); sneakSteps = sneakPermits.Length; events.Clear();
+                    waySteps += WayTo(far, ctrl: true, MovementGait.Sneak);
+                    Click(start, false); Drive(start); events.Clear();
                     PaletteProwlToggle();
                     Require(!_areaSession.IsConcealed(Arcanum.Session.SessionCombatant.Hero), "prowl off after the stealth walk");
                     Require(sneakSteps > 0 && sneakPermits.All(p => p.Provenance.Contains(GaitTiming.SneakProvenance) && Gait(p, MovementGait.Sneak)), "every step of the concealed hero is a GAIT_SNEAK permit at the stealth time");
@@ -248,7 +273,7 @@ public partial class ViewerToolsApp
                 Start = map.Chart.ToWorld(start), Goal = map.Chart.ToWorld(far),
                 Run = new { Steps = runPermits.Length, Seconds = Math.Round(Seconds(runPermits), 3), Frames = ran.Frames, IdleGap = Math.Round(runGap, 3) },
                 Walk = new { Steps = walkPermits.Length, Seconds = Math.Round(Seconds(walkPermits), 3), Frames = walked.Frames, IdleGap = Math.Round(walkGap, 3) },
-                NumLockSteps = lockPermits.Length, NumLockIdleGap = Math.Round(lockGap, 3), Stick = new { Cells = stickWalked, Asks = stickAsks, AfterRelease = stickAfterRelease, TiltSteps = tiltSteps, IdleGap = Math.Round(stickGap, 3) }, Parity = "NOT_VERIFIED (ART-average step time, research ARC-RES-047)" }));
+                WaySteps = waySteps, NumLockSteps = lockPermits.Length, NumLockIdleGap = Math.Round(lockGap, 3), Stick = new { Cells = stickWalked, Asks = stickAsks, AfterRelease = stickAfterRelease, TiltSteps = tiltSteps, IdleGap = Math.Round(stickGap, 3) }, Parity = "NOT_VERIFIED (ART-average step time, research ARC-RES-047)" }));
         }
         finally
         {

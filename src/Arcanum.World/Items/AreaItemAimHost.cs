@@ -265,10 +265,11 @@ public sealed class AreaItemAimHost(IItemAimLive live)
             if (aim.Charged && aim.Spell is { } spell && live.Records is { } records && caster.Facts(SessionSpellCaster.Hero)?.Location is { } from && caster.Facts(target)?.Location is { } there)
                 inRange = Math.Max(Math.Abs((long)from.X - there.X), Math.Abs((long)from.Y - there.Y)) <= records[spell].Data.Range;
             // ARC-UI-1127 (E8-g, IA14): a healing kit aimed at another critter is the heal skill goal 33 of the original (range 1: walk next to the target, then heal); Steamwoven walks with goal 39 (the same approach and range, IA14).
-            var decision = AreaItemAiming.ApplyOnObject(aim.Charged, inRange, aim.Facts.NoRangedUse, healsAnother: aim.Facts.HealingKit && !aim.Charged && target != AiSchedulerRules.Pc && caster.LifeTarget(target) is not null);
+            var heals = aim.Facts.HealingKit && !aim.Charged && target != AiSchedulerRules.Pc && caster.LifeTarget(target) is not null;
+            var decision = AreaItemAiming.ApplyOnObject(aim.Charged, inRange, aim.Facts.NoRangedUse, heals);
             live.Log($"ARC-DEV-365 aim-apply item={aim.Item} object={target} in-range={inRange} decision={decision}");
             if (decision == AreaItemAimObject.UseNow) { Notice(Use(aim.Item, aim.Facts, target, null)); return; }
-            var request = live.Requests.Apply(new UseItemRequest(aim.Item, target, ctrl, shift));
+            var request = live.Requests.Apply(new UseItemRequest(aim.Item, target, ctrl, shift, Skill: heals && !aim.Facts.NoRangedUse));
             Notice(request.Outcome == HeroRequestOutcome.Done ? $"{name}: walking to the target to use it (goal 39)" : $"not used: {name}: the use was refused ({request.Outcome})");
             return;
         }
@@ -278,7 +279,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         {
             case AreaItemAimTile.UseNow: Notice(Use(aim.Item, aim.Facts, null, tile)); break;
             case AreaItemAimTile.TrapGoal:
-                var started = live.Requests.Apply(new UseItemOnTileRequest(aim.Item, new(checked((int)tile.X), checked((int)tile.Y))));
+                var started = live.Requests.Apply(new UseItemOnTileRequest(aim.Item, new(checked((int)tile.X), checked((int)tile.Y)), ctrl));
                 Notice(started.Outcome == HeroRequestOutcome.Done ? $"{name}: walking to the tile to use it (goal 41)" : $"not used: {name}: the use was refused ({started.Outcome})");
                 break;
             default: Notice($"not used: {name} thrown at a tile with the item cursor is NOT READY"); break;

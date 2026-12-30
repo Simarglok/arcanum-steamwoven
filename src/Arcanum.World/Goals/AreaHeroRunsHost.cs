@@ -51,8 +51,8 @@ public interface IAreaHeroRunsViewer
     int HeroEncumbrance { get; }
     /// <summary>ARC-WORLD-5393: <see cref="IAiHeroWalkWorld.OutOfFatigue"/>.</summary>
     bool HeroOutOfFatigue => false;
-    /// <summary>ARC-WORLD-5393: <see cref="IAiHeroWalkWorld.OwnWalkGait"/>.</summary>
-    void OwnWalkGait(bool running) { }
+    /// <summary>ARC-WORLD-5393: <see cref="IAiHeroWalkWorld.WalkGait"/>.</summary>
+    void WalkGait(bool running) { }
     /// <summary>ARC-DEV-149: the hero is down (falling, unconscious, getting up, dead) and takes no step.</summary>
     bool HeroDown { get; }
     /// <summary>ARC-DEV-302 (GT148): the hero cannot act only because a hold (paralysis, stone) is on it: a walk waits at its step start instead of ending (the other goals read <see cref="HeroDown"/>).</summary>
@@ -641,32 +641,34 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         return _session.ReplaceGoalFrames(held.Handle, frames);
     }
 
+    private static GoalRunFlags RunFlag(bool run) => run ? GoalRunFlags.Running : GoalRunFlags.None;
+
     /// <summary>
-    /// ARC-DEV-184 (MIG13 S12d, GT141): the skill goal 33 for a pick pocket, as the starter 0x4350F0 builds it (the victim, the item, skill 5, the plant flag): the movement gate, the generic starter (a level-3 interrupt of the
-    /// hero's runs). False when the gate or a run's refusal stopped it.
+    /// ARC-DEV-184 (MIG13 S12d, GT141): the skill goal 33 for a pick pocket, as the starter 0x4350F0 builds it (the victim, the item, skill 5, the plant flag, the run flag by the always-run rule): the movement gate, the generic
+    /// starter (a level-3 interrupt of the hero's runs). False when the gate or a run's refusal stopped it.
     /// </summary>
-    public bool PickPocket(string victim, string item, bool plant)
+    public bool PickPocket(string victim, string item, bool plant, bool run = false)
     {
         if (!MayTalk) return false;
         var frame = new GoalFrame(GoalType.UseSkill, victim) { Item = item, Skill = AiExecutorRules.PickpocketSkill, Flags = plant ? GoalFrameFlags.Plant : GoalFrameFlags.None };
-        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.Generic, frame), _ports);
+        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.Generic, frame, RunFlag(run)), _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_SKILL");
         return started.Started;
     }
 
-    /// <summary>ARC-DEV-185 (MIG13 S12e): the skill goal 33 for a lock pick, as the starter 0x4350F0 builds it for skill 14 (the portal, the lockpicks, the skill): the movement gate, the generic starter. False when the gate or a run's refusal stopped it.</summary>
-    public bool PickLock(string portal, string item)
+    /// <summary>ARC-DEV-185 (MIG13 S12e): the skill goal 33 for a lock pick, where the original's press of lockpicks starts goal 40 (0x4352C0: the portal, the lockpicks, the skill, the run flag by the always-run rule): the movement gate, the generic starter. False when the gate or a run's refusal stopped it.</summary>
+    public bool PickLock(string portal, string item, bool run = false)
     {
         if (!MayTalk) return false;
         var frame = new GoalFrame(GoalType.UseSkill, portal) { Item = item, Skill = AiExecutorRules.PickLocksSkill };
-        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.Generic, frame), _ports);
+        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.Generic, frame, RunFlag(run)), _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_SKILL");
         return started.Started;
     }
 
     /// <summary>
     /// ARC-DEV-365 (T-g, ledger IA8, IA11): the item use goal 39 (<paramref name="target"/> an object) or 41 (a tile) the item cursor's apply starts: the movement gate, the generic starter (a level-3 interrupt of the hero's runs),
-    /// the run flag 0x4000 (the starter 0x435450 always sets it), the run flag when the always-run rule turns running on, and the no-walk flag 0x100 for a goal 39 started with Shift (the hero acts from where it stands, IA8). False when the gate or a run's refusal stopped it.
+    /// the run flag 0x4000 (the starter 0x435450 always sets it), the run flag when the press runs, and the no-walk flag 0x100 for a goal 39 started with Shift (the hero acts from where it stands, IA8). False when the gate or a run's refusal stopped it.
     /// </summary>
     public bool UseItem(string item, string target, bool run, bool noWalk)
     {
@@ -677,12 +679,12 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         return started.Started;
     }
 
-    /// <summary>ARC-DEV-365: goal 41 for a trap device on a tile (ledger IA9, IA11): the starter 0x4355F0 sets no run flags.</summary>
+    /// <summary>ARC-DEV-365: goal 41 for a trap device on a tile (ledger IA9, IA11): the starter 0x4355F0 sets no run flags, so the hero walks; Steamwoven runs by the always-run rule (<c>NavigationRuleProfile.TileUseWalks</c>).</summary>
     [OriginalFunction(0x4355F0, OriginalFunctionScope.Partial)]
-    public bool UseItemOnTile(string item, CellCoord tile)
+    public bool UseItemOnTile(string item, CellCoord tile, bool run = false)
     {
         if (!MayTalk) return false;
-        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(GoalType.UseItemOnTile, tile: tile) { Item = item }), _ports);
+        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(GoalType.UseItemOnTile, tile: tile) { Item = item }, RunFlag(run && !_session.Rules.Navigation.TileUseWalks)), _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_ITEM_USE");
         return started.Started;
     }
@@ -998,7 +1000,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public int Encumbrance => host._viewer.HeroEncumbrance;
         public bool OverloadedRunsOn => host._session.Rules.Navigation.OverloadedRunnerRunsOn;
         public bool OutOfFatigue => host._viewer.HeroOutOfFatigue;
-        public void OwnWalkGait(bool running) => host._viewer.OwnWalkGait(running);
+        public void WalkGait(bool running) => host._viewer.WalkGait(running);
         public bool Down => host._viewer.HeroDown;
         public bool HeldOnly => host._viewer.HeroHeldOnly;
         public bool InRound => host._viewer.InRound;

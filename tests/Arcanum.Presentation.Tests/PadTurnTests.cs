@@ -118,6 +118,9 @@ public sealed partial class PadTurnTests
             TurnsBegun = Session.QueryCombatSubturnStarts();
         }
 
+        /// <summary>The hero walks and runs as the client's does with Always Run on or off; without it at the one gait of <c>run</c>.</summary>
+        public bool AlwaysRun { init { _live.GaitFollowsWalk = true; _live.Input = new(value, NumLockRun: false); } }
+
         public AreaCombatTarget Target => _f.Combat.Target(Session, _f.A)!;
 
         private void Wield(CombatSkill skill, int range)

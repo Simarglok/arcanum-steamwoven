@@ -169,7 +169,7 @@ public partial class TerrainViewerApp
         CancelTalkApproach("a use click replaced it"); CancelInventoryApproach("a use click replaced it"); CancelAreaUseApproach("a use click replaced it");
         // ARC-DEV-185 (MIG13 S12e): armed lockpicks on a door or window are the skill goal 33 with skill 14: the hero walks within range 1 (goal 8), turns, and the pick is made at the frame's next safe point (goal 67).
         if (_followerSkills.HandOverLockpick(portal.Entity, PortalName(portal), myself)) return true;
-        var lock_ = HeroRequests.Apply(new LockpickRequest(portal.Entity, pick));
+        var lock_ = HeroRequests.Apply(new LockpickRequest(portal.Entity, pick, _followerSkills.EitherCtrlHeld()));
         _portalNotice = lock_.Outcome == HeroRequestOutcome.Done ? $"{PortalName(portal)}: picking the lock" : $"{PortalName(portal)}: the pick was refused";
         _lockpickTrying = lock_.Outcome == HeroRequestOutcome.Done;
         GD.Print($"ARC-DEV-185 lockpick-click outcome={lock_.Outcome}");
