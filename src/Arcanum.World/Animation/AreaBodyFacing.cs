@@ -14,7 +14,11 @@ public static class AreaBodyFacing
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(entity);
-        if (host is not null && ReferenceEquals(host.Session, session) && host.Scene.RuntimeMap == map && host.FacingOf(entity) is { } now) return now;
+        return host is not null && ReferenceEquals(host.Session, session) && host.Scene.RuntimeMap == map && host.FacingOf(entity) is { } now ? now : Recorded(session, map, entity);
+    }
+
+    internal static NeighborDirection? Recorded(GameSessionOwner session, int map, string entity)
+    {
         var here = new SessionMapId(map);
         if (session.QueryNpcPlace(entity) is { } place && place.Map == here) return place.Facing;
         return session.QueryMapChange(here, AreaCompanionPlacement.Key(entity)) is { } value ? AreaCompanionPlacement.Decode(value)?.Facing : null;

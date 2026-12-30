@@ -71,5 +71,15 @@ public sealed class AreaBodyFacingTests
         using var f = AreaAiHostRebindTests.Open();
         Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ApplyChanges(f.Session.Version, null, [new(new SessionMapId(Map), AreaCompanionPlacement.Key(f.B), AreaCompanionPlacement.Encode(new(5, 6), NeighborDirection.YMinus))]).Disposition);
         Assert.AreEqual(NeighborDirection.YMinus, AreaBodyFacing.Of(null, f.Session, Map, f.B));
+
+        // The group is built anew without the dead one before the host is: the host still lists it, the group no longer knows its stance.
+        var b = new AreaAiNpc(f.B, f.RowB, new CellCoord(5, 6));
+        var walks = new AreaAiRouteTests.Walks(b);
+        var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]);
+        var host = f.Build(scene with { Shared = scene.Shared with { Companions = () => [(f.B, f.RowB.Key, b.Origin)], Followers = walks } });
+        Assert.AreNotEqual(NeighborDirection.YMinus, b.MapFacing, "setup");
+        Assert.AreEqual(NeighborDirection.YMinus, AreaBodyFacing.Of(host, f.Session, Map, f.B));
+        walks.Stood = ((0, 0), NeighborDirection.YPlus);
+        Assert.AreEqual(NeighborDirection.YPlus, AreaBodyFacing.Of(host, f.Session, Map, f.B), "the group's own while it holds it");
     }
 }
