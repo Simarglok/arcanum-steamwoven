@@ -71,6 +71,11 @@ The author of the Extra Pack is quoted as saying that the game has schematics an
 
 The table correction for 5050 alone is not worth a task: nobody can get the paper, and the decoy does nothing.
 
+## Decided
+
+The owner, 2026-12-30: item 1 is built, in Original too ("для Original тоже исправить"), as data fix [DF8](../../formats/data-fixes.md#schematic-products-df8)
+([#6774](https://github.com/Simarglok/arcanum-steamwoven/issues/6774)). The tables above describe the game before it.
+
 ## Open
 
 - The unofficial patches' own pages, to be read by someone whose tools may open them.
