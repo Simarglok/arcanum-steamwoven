@@ -210,7 +210,8 @@ public enum HeroWalkAppendResult
     Same,
     /// <summary>The hero has no walk run to append to (the first waypoint's start was refused or its walk is over): the caller starts a fresh walk.</summary>
     NoRun,
-    /// <summary>The run holds eight goals. The original writes a ninth over the run's own tail and the next slot (never reproduced): the waypoint is dropped.</summary>
+    /// <summary>The run holds seven walks. A run has eight places and the walk under way needs one for its step or for a door on the way; the original writes a ninth goal over the run's own tail and the next slot (never
+    /// reproduced): the waypoint is dropped.</summary>
     StackFull,
     /// <summary>The movement gate or the table refused.</summary>
     Refused,
@@ -484,6 +485,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         if (_session.QueryGoals().RunRunningGoal(Hero, GoalType.MoveToTile, _session.Rules.Combat.OverlayHidesRun) is not { } running) return HeroWalkAppendResult.NoRun;
         if (run && MayTurnRunning) _session.TurnOnRunFlags(running.Handle, GoalRunFlags.Running);
         if (running.Bottom.Tile == destination) return HeroWalkAppendResult.Same;
+        if (running.Frames.Count(f => f.Goal is GoalType.MoveToTile or GoalType.RunToTile) >= GoalRun.MaxFrames - 1) return HeroWalkAppendResult.StackFull;
         var inserted = _session.InsertGoalAtBottom(running.Handle, new GoalFrame(GoalType.MoveToTile, tile: destination));
         if (inserted.Inserted) return HeroWalkAppendResult.Appended;
         return inserted.Outcome == GoalInsertOutcome.StackFull ? HeroWalkAppendResult.StackFull : HeroWalkAppendResult.Refused;

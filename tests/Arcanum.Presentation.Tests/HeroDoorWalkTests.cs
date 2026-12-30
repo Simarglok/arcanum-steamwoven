@@ -123,13 +123,14 @@ public sealed partial class PadTurnTests
     }
 
     [TestMethod]
-    [DataRow(6)]
-    [DataRow(7)] // the walks and the step goal fill the run
-    public void A_route_of_the_town_map_goes_through_the_door(int waypoints)
+    [DataRow(6, 3)]
+    [DataRow(7, 3)] // the walks and the step goal fill the run
+    [DataRow(7, 33)] // the first walk is the route follower's
+    public void A_route_of_the_town_map_goes_through_the_door(int waypoints, int first)
     {
         using var fight = new Fight(ground: Passage).Shut().Peace();
-        fight.Route([.. Enumerable.Range(3, waypoints).Select(Cells)]);
-        Assert.AreEqual((Cells(waypoints + 2), 1), (fight.At, fight.Uses.Count));
+        fight.Route([.. Enumerable.Range(first, waypoints).Select(Cells)]);
+        Assert.AreEqual((Cells(first + waypoints - 1), 1), (fight.At, fight.Uses.Count));
     }
 
     [TestMethod]

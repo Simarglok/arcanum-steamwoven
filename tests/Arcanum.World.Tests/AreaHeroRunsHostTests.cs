@@ -440,16 +440,16 @@ public sealed class AreaHeroRunsHostTests
     }
 
     [TestMethod]
-    public void ARunnersFirstWaypointKeepsItsGaitForTheQueuedWalksAndAFullStackRefusesTheNinthWaypoint()
+    public void ARunnersFirstWaypointKeepsItsGaitForTheQueuedWalksAndTheEighthWaypointIsRefused()
     {
         using var f = new Fixture();
         Assert.AreEqual(HeroWalkRunResult.Started, f.Host.Walk(Wp0, true));
         Assert.AreEqual(HeroWalkAppendResult.Appended, f.Host.AppendWalk(Wp1), "the finder takes a run of goal 4 for goal 3 (aliases)");
         Assert.IsTrue(f.Walk.Flags.HasFlag(GoalRunFlags.Running), "the gait is the run's");
         Assert.AreEqual(GoalType.MoveToTile, f.Walk.Bottom.Goal);
-        for (var i = 0; i < 6; i++) Assert.AreEqual(HeroWalkAppendResult.Appended, f.Host.AppendWalk(new CellCoord(110 + i, 100)));
-        Assert.AreEqual(8, f.Walk.Depth);
-        Assert.AreEqual(HeroWalkAppendResult.StackFull, f.Host.AppendWalk(new CellCoord(120, 100)), "the ninth is refused, not written past the stack");
+        for (var i = 0; i < 5; i++) Assert.AreEqual(HeroWalkAppendResult.Appended, f.Host.AppendWalk(new CellCoord(110 + i, 100)));
+        Assert.AreEqual(7, f.Walk.Depth);
+        Assert.AreEqual(HeroWalkAppendResult.StackFull, f.Host.AppendWalk(new CellCoord(120, 100)), "one place stays free for the step or a door");
         Assert.AreEqual(8, f.Walk.Depth);
         // A run of eight goals with goal 3 on top cannot push goal 5 or the turn: the engine's own guard ends the route.
         f.Run(5000);
