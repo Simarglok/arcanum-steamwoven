@@ -28,21 +28,10 @@ public partial class TerrainViewerApp
         () => _combatHost is not null && _worldActor.Session is AreaGridSession ? AreaCombatWorldNow() : null, RestockHostNow, EncounterHostNow, () => _readingData?.Data?.Texts,
         // ARC-MAGIC-1684: an NPC's best-items wield (its regeneration, the AI gate's re-wield) runs its items' move scripts through the shown map's item script host.
         () => _areaSession is { } session ? _inventoryHost?.ItemScripts(session) : null,
-        // ARC-WORLD-2358 (TT20): the conversation a deferred call's run started waits for the next frame (the original opens it inside the run, the ping applies the run's teleport a frame later).
-        callDialog: dialog => { if (_callDialogs.Count < MaxHeldCallDialogs) _callDialogs.Enqueue(dialog); },
+        // The talk a deferred call's run asks for (TT20): its start is tested at once, as the original's inside the run; its window opens at the next safe point.
+        callDialog: talk => DialogFlow.AskTalk(talk),
         // ARC-SCRIPT-4203: a decayed body's destroy script, through the shown map's use-script host; the frame shows the kept run (ShowDestroyPointRuns).
         bodyMayDestroy: (map, entity) => map.RuntimeMap != CurrentAreaMap || _readyArea is not { } area || UseScriptHost(area.Snapshot) is not { } host || host.DestroyPointAllows(entity));
-
-    private protected readonly Queue<Arcanum.Scripting.Scr.ScrDialogStart> _callDialogs = new();
-    // ARC-SCRIPT-2966: a talk held behind a panel keeps the first of these (a note script that queues itself every 2 s would pile them up; only the first one met can open anyway, the rest drop at an open conversation).
-    private const int MaxHeldCallDialogs = 16;
-
-    /// <summary>ARC-SCRIPT-3914 (ledger TZ47): the conversation a use click's, a door's, a container's or a use component's script run asked for (<see cref="AreaScriptedUse.Dialog"/>) joins the held ones and opens at the next safe point, as a deferred call's does (<see cref="OpenCallDialogs"/>).</summary>
-    private void QueueScriptTalk(AreaScriptedUse? ran)
-    {
-        if (ran?.Dialog is { } talk && _callDialogs.Count < MaxHeldCallDialogs) _callDialogs.Enqueue(talk);
-    }
-    private (int Map, object? Session)? _callDialogsHeldAt;
 
     // MIG12 S8: the host of the real-time steps the frame step hands out (the world-map journey's travel step, the turn-based event, ARC-COMBAT-3979: the timed random fidget).
     private AreaRealStepHost? _realStepHost;

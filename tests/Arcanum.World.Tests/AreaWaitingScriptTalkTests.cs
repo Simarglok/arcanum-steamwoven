@@ -1,4 +1,6 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Content;
+using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
@@ -21,7 +23,7 @@ public sealed class AreaWaitingScriptTalkTests
         private readonly AreaAiHostRebindTests.Fixture _fixture = AreaAiHostRebindTests.Open();
         private long _now = 1_000;
 
-        public Scene(RuleMode mode)
+        public Scene(RuleMode mode, ScriptContent? content = null)
         {
             Assert.AreNotEqual(GameSessionDisposition.Rejected, Session.SelectRules(mode));
             Ai = _fixture.Build(_fixture.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(_fixture)]));
@@ -29,12 +31,13 @@ public sealed class AreaWaitingScriptTalkTests
             var speaker = new AreaSpeaker(0, _fixture.RowA, 7, _fixture.RowA.WorldX!.Value, _fixture.RowA.WorldY!.Value);
             var plan = new AreaSourcePlan(5000, AreaAiHostRebindTests.Map, new AreaSectorCoordinate(0, 0), 0, "maps/waiting-talk", [new AreaInputIdentity(new AreaInputKey(AreaSourceRole.Module), 1, new string('a', 64))], []);
             var snapshot = new AreaSnapshot(new object(), 1, plan, [], [], [_fixture.RowA], [], new AreaReconciliation(1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), []);
-            var host = new AreaConversationHost(snapshot, [speaker], null, Session);
+            var host = new AreaConversationHost(snapshot, [speaker], content, Session);
             Live = new() { Host = host, Map = AreaAiHostRebindTests.Map, CanSpeak = new(() => Session, () => _fixture.Combat, () => Ai, s => Session.QueryNpcDead(AreaConversationState.EntityId(s.Row))) };
             Flow = new(Live);
         }
 
         public GameSessionOwner Session => _fixture.Session;
+        public AreaObjectRecord Row => _fixture.RowA;
         public string Npc => _fixture.A;
         public AreaAiHost Ai { get; }
         public AreaDialogFlowTests.Live Live { get; }
@@ -86,6 +89,59 @@ public sealed class AreaWaitingScriptTalkTests
         Assert.IsTrue(s.Opened);
         Assert.IsNull(s.Flow.AcceptedPartner, "the open window holds the speaker from here on");
         Assert.AreEqual(0, s.Flow.Waiting.Count);
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    public void A_deferred_calls_and_a_used_objects_talk_is_tested_as_the_script_asks(RuleMode mode, bool used)
+    {
+        var root = Directory.CreateTempSubdirectory("arc-script-6734-");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root.FullName, "modules"));
+            Directory.CreateDirectory(Path.Combine(root.FullName, "scr"));
+            File.WriteAllBytes(Path.Combine(root.FullName, "tig.dat"), AreaOwnerFixture.Dat());
+            File.WriteAllBytes(Path.Combine(root.FullName, "modules", "Syn.dat"), AreaOwnerFixture.Dat());
+            File.WriteAllBytes(Path.Combine(root.FullName, "scr", "00794talk.scr"), TalkScript());
+            using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
+            using var s = new Scene(mode, content);
+            if (used)
+            {
+                // The used object is the NPC itself, so a script of one line asks for its talk (an installed door's finds its guard first).
+                var row = s.Row with { EffectiveFields = [.. s.Row.EffectiveFields.Where(f => f.Slot != 31), new(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new(ScrPoint.Use, [0, 0, 794])], null)] };
+                var host = new AreaUseScriptHost(s.Session, AreaAiHostRebindTests.Map, [row], [], content, AreaScriptEmptyWorld.World);
+                new AreaScriptHooks(new AreaScriptHooksCombatTests.Live(s.Session, host, row) { Flow = s.Flow }).DoorUseStops(row, host.Pc, hero: true);
+            }
+            else
+            {
+                var map = new SessionMapId(AreaAiHostRebindTests.Map);
+                var world = new AreaEventWorld(() => null, () => s.Live.Host, callDialog: talk => s.Flow.AskTalk(talk));
+                Assert.IsTrue(world.RunScriptCall(new(794, 0, new(map, SessionEventKinds.PlayerEntity), new(map, s.Npc))), world.LastCallRefusal);
+            }
+            Assert.AreEqual(s.Npc, s.Flow.AcceptedPartner, "tested inside the run");
+            s.Blow();
+            s.Danger(DangerState.CombatFocus);
+            s.Frame();
+            Assert.IsTrue(s.Opened, "neither the run nor the focus that came after refuses it");
+            Assert.IsTrue(s.Flow.TakeAskedOpened());
+            Assert.IsFalse(s.Flow.TakeAskedOpened(), "told once");
+        }
+        finally { root.Delete(true); }
+    }
+
+    // One line: dialog at node 1, then skip default.
+    private static byte[] TalkScript()
+    {
+        var bytes = new byte[64 + 2 * 132];
+        void Int(int at, int value) => System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(at), value);
+        Int(52, 2); Int(56, 2);
+        Int(64 + 44, ScrCatalogue.Action.Dialog);
+        bytes[64 + 48] = (byte)ScrValueKind.Number; Int(64 + 56, 1);
+        Int(64 + 132 + 44, ScrCatalogue.Action.ReturnSkipDefault);
+        return bytes;
     }
 
     [TestMethod]
