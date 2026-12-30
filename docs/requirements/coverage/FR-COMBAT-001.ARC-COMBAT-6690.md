@@ -1,0 +1,3 @@
+# [FR-COMBAT-001](FR-COMBAT-001.md), ARC-COMBAT-6690
+
+An effect that plays on the hero (the loop a foe's Entangle leaves, that of the hero's own Strength of Earth) is no action of the hero: in a round the hero attacks, talks, opens, picks up, throws, uses an item and turns while it plays, with the mouse and the gamepad, and the right button works as without it ([R6690](../../research/ledger/ARC-COMBAT-6690.md)). Tests: `HeroOverlayRunClickTests`, `HeroRequestsTests`; the smoke stage `turn-based` presses a foe, a thing to open and an item under both of these effects. The status does not change.
