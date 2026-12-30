@@ -83,7 +83,15 @@ public partial class ViewerToolsApp
             require(panel.HdArchive is { Working: false, MessageIsProblem: true } && panel._hdArchiveMessage.Text.StartsWith("This is not an archive of the HD", StringComparison.Ordinal), "a wrong file is refused: " + panel._hdArchiveMessage.Text);
             require(!System.IO.Directory.Exists(user), "and nothing was written");
             require(!panel.HdArchive!.HasFolder, "a refused file changes no folder");
-            await HdFolderByPad(folder, host, require);
+            await HdFolderByPad(folder, require);
+            // An install that begins before the start knows the installed HD and is refused: the look still comes to its end. (ARC-DEV-6659)
+            _launcherHd.ArchiveFolder.Set(folder);
+            host = _launcherHd.Archive = new LauncherHdArchive(panel, InstalledHd.InstallerFor(user), HdArchiveRepair.Nothing, _launcherHd.LetGo, _launcherHd.ArchiveInstalled, _launcherHd.ArchiveFolder);
+            await host.InstallAsync(archive);
+            await host.Ready;
+            for (var frame = 0; frame < 600 && panel.HdArchive is { Looking: true }; frame++) await Task.Delay(20);
+            require(panel._hdFolderLine.Text.EndsWith("no HD archive in it", StringComparison.Ordinal) && panel.HdArchive is { Offer: null }, "the look ends after an early install: " + panel._hdFolderLine.Text);
+            _launcherHd.ArchiveFolder.Set(null);
         }
         finally { System.IO.Directory.Delete(folder, recursive: true); }
 
@@ -96,7 +104,7 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>A chosen folder is looked into and stored; the gamepad's cross comes from the pack row down to the folder's buttons, and its lower button forgets the folder. (ARC-DEV-6659)</summary>
-    private async Task HdFolderByPad(string folder, LauncherHdArchive host, Action<bool, string> require)
+    private async Task HdFolderByPad(string folder, Action<bool, string> require)
     {
         var panel = _launcherPanel!;
         async Task Pad(JoyButton button)

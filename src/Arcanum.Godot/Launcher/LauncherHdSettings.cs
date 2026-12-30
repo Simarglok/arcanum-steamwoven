@@ -60,7 +60,8 @@ public sealed class LauncherHdSettings
     /// <summary>The folder of the archives in the launcher's settings; what the file did not take holds for this run. (ARC-DEV-6659)</summary>
     internal HdArchiveFolderPort ArchiveFolder => _archiveFolder ??= new(() => _archives, folder =>
     {
-        if (folder is not null && !LauncherSettingsCodec.SafePath(folder) || folder == _archives) return;
+        if (folder == _archives) return;
+        if (folder is not null && !LauncherSettingsCodec.SafePath(folder)) { Problem("that folder cannot be used"); return; }
         _archives = folder;
         _port.Change(screen => screen.SetHdArchiveFolder(folder));
         var saved = _port.LauncherFile() is { } path ? LauncherSettingsFile.Save(path, LauncherSettingsFile.Load(path).Settings with { HdArchiveFolder = folder }) : (LauncherSettingsSaveStatus?)null;

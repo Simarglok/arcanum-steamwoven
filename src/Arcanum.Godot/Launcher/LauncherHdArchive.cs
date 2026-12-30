@@ -20,6 +20,7 @@ internal sealed class LauncherHdArchive
     private readonly Func<HdArchiveDescription, IReadOnlyList<string>> _installed;
     private readonly HdArchiveFolderPort _folder;
     private HdArchiveDescription? _here;
+    private bool _hereKnown;
     private CancellationTokenSource? _work, _look;
     private long _done, _all;
     private volatile bool _exchanging;
@@ -65,7 +66,7 @@ internal sealed class LauncherHdArchive
         var folder = _folder.Get();
         _screen.Look(folder);
         Show();
-        if (folder is null) return;
+        if (folder is null || !_hereKnown) return; // without the installed HD every archive would seem newer; the start looks when it knows it
         var own = _look = new CancellationTokenSource();
         var (installed, clock) = (_here, Stopwatch.StartNew());
         HdArchiveLookResult result;
@@ -112,13 +113,15 @@ internal sealed class LauncherHdArchive
             var task = Task.Run(() => { _installer.Sweep(); return _installer.Inspect(); });
             _ = ViewerEngineTeardown.Work.Track(task);
             var (installed, problem) = await task;
-            if (_screen.Working || !GodotObject.IsInstanceValid(_panel)) return;
+            if (_hereKnown) return; // an install ended meanwhile and knows better
             _here = installed;
+            if (_screen.Working || !GodotObject.IsInstanceValid(_panel)) return;
             GD.Print($"ARC-DEV-6658 installed HD created={installed?.Created.ToString("O") ?? "none"} problem={problem ?? "none"} repair={repair}");
             _screen.Installed(installed, problem, repair);
             Show();
         }
         catch (Exception error) { GD.PrintErr($"ARC-DEV-6658 installed HD FAILED: {error.GetType().Name}: {error.Message}"); }
+        finally { _hereKnown = true; }
     }
 
     internal async Task InstallAsync(string archive)
@@ -168,7 +171,7 @@ internal sealed class LauncherHdArchive
         Show();
         if (end is { Status: HdArchiveStatus.Installed, Archive: { } now })
         {
-            _here = now;
+            (_here, _hereKnown) = (now, true);
             _folder.Set(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(archive)));
         }
         else if (!_screen.Looking) return;
