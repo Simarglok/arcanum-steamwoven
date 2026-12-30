@@ -15,7 +15,7 @@ public partial class ViewerToolsApp
     {
         static void Require(bool value, string why) { if (value) return; GD.Print("ARC-DEV-2270 quit smoke FAIL: " + why); throw new InvalidOperationException("ARC-DEV-2270 quit smoke: " + why); }
         if (_areaSession is null) { GD.Print("ARC-DEV-2270 native-smoke quit NONE (no game session)"); return; }
-        var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var settings = _launcherSettings;
+        var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var settings = _launcherSettings; var control = _gameSettings.Control;
         _worldFocusSimulationForSelfTest = true;
         var ends = new List<string>();
         long clock = 10_000;
@@ -145,7 +145,7 @@ public partial class ViewerToolsApp
         finally
         {
             if (QuitAsking) { _quitPanel!.Dismiss(); _quitGate.Answered(); }
-            _quitForSelfTest = null; _quitClockForSelfTest = null; _launcherSettings = settings; _gameSettings = _gameSettings with { Control = ControlChoice.Gamepad }; ConfigureControllers();
+            _quitForSelfTest = null; _quitClockForSelfTest = null; _launcherSettings = settings; _gameSettings = _gameSettings with { Control = control }; ConfigureControllers();
             if (IsWorld && _worldInitialized) { QuarantineWorld(); _quickKeys.Reset(); RefreshReadyStatus(); }
             _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
         }

@@ -15,7 +15,7 @@ public partial class ViewerToolsApp
 
     internal AreaArtTextBlock? PromptArtForSelfTest => _promptArt;
 
-    /// <summary>A pad scheme's pause on the production tick: a window and a target pick stop the world and it goes on at the close, with nothing caught up;
+    /// <summary>The pad's pause on the production tick: a window and a target pick stop the world and it goes on at the close, with nothing caught up;
     /// with the mouse in hand, the setting off or the original controls the world runs on.</summary>
     private void RunPadPauseSmoke(Func<long, long> production, Func<bool> paused, Action<bool, string> require)
     {
