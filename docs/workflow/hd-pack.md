@@ -423,9 +423,22 @@ next `--publish` serves it. The `mirror` stays: the game on the Mac reads the lo
   next run only compares or copies again.
 - **What a run does.** It waits up to 15 minutes for the locks of the pack's and the kit's installs and holds them while it reads. Every file is read and hashed once and
   compared with the pack's and the kit's manifests; a file that changed meanwhile, a damaged one or a name Windows cannot hold stops it. The archive is built in
-  `local/hd-archive/` (3.4 GB, gone afterwards), copied beside the old one in each target, read again, compared by its SHA-256 and only then renamed over it.
+  `local/hd-archive/` (3.4 GB, gone afterwards), copied beside the old one in each target, read again, compared by its SHA-256 and only then renamed over it. In
+  Google Drive it is written over the old one instead (next point).
+- **Google Drive: no old copy in its trash (ARC-DEV-6759).** Owner decision 2026-12-30, relayed by the coordinator (the relay rule: PR #4334),
+  [#6759](https://github.com/Simarglok/arcanum-steamwoven/issues/6759): «При установке архива hd пака в Google Drive старые копии нужно удалять безвозвратно, а не в корзину диска, так как сегодня он был переполнен из-за них.»
+  In a target under `CloudStorage/GoogleDrive-…` both files are therefore written over in place: nothing is renamed or deleted, no temporary copy is made there, and the command
+  never touches the Drive's trash. The new archive stays on the Mac until the written file has been read again and compared; a write that breaks off leaves a file whose first bytes
+  are zeros, which neither the launcher nor `--status` takes for an archive, and the next `--publish` writes it again. The old archive is given up when the write begins.
+  - Measured 2026-12-30 with small synthetic files, Drive for desktop 135 (the attribute `com.google.drivefs.item-id#S` before and after, the local `.Trash`, the upload):
+    a rename over the old file puts it in the trash when the Drive already had the new file as an item, and otherwise makes a new version of the old item; a deleted file goes to the
+    trash; a deletion from the local `.Trash` stays gone there; a write into the same file keeps the item and leaves nothing in the trash.
+  - The Drive keeps the content before the last write as an earlier version of the same file, typically for 30 days ([revisions](https://developers.google.com/workspace/drive/api/guides/manage-revisions)).
+    By Google's definition a file's quota is its current version and the earlier ones marked "keep forever" ([`quotaBytesUsed`](https://developers.google.com/workspace/drive/api/reference/rest/v3/files)),
+    and this command marks none. Not seen from the Mac: the trash and the used space in the browser ([owner's step](../project/owner-rechecks/ARC-DEV-6759.md)).
+  - A Google Drive folder in mirror mode (an ordinary folder) is not recognised and is served like iCloud Drive, by the rename.
 - **The description beside it** ([format](../formats/hd-pack.md#the-description-beside-the-archive-arc-dev-6659)) is taken from the archive that lies in the target and written after it, by a temporary file and a
-  rename. A target whose archive is up to date but has no fitting description gets only that: the archive is neither made nor copied again. `--status` says whether it fits the archive.
+  rename (in Google Drive in place). A target whose archive is up to date but has no fitting description gets only that: the archive is neither made nor copied again. `--status` says whether it fits the archive.
 - **Nothing to do.** When no file of pack and kit has another size or time than at the last run, the target is left alone; when only times differ, the archive is made, and a
   target that holds the same files is still left alone.
 - **`--status`** hashes the installed files only when their times differ from the last run. The upload is what macOS says of the file; for a folder it does not know as a cloud folder, `upload unknown`.

@@ -242,6 +242,78 @@ class HdArchiveTests(unittest.TestCase):
             self.assertNotIn(str(self.tmp), said)
         self.assertEqual(self.publish()[0], 0)
 
+    def drive(self):
+        """A target in a folder named as Google Drive's disk is, with things in its trash."""
+        disk = self.tmp / "CloudStorage" / "GoogleDrive-someone"
+        folder = disk / "My Drive" / "Steamwoven"
+        folder.mkdir(parents=True)
+        (disk / ".Trash" / "other").mkdir(parents=True)
+        for name in (ha.FILE_NAME, ha.NOTE_NAME, ha.PART_NAME, "letter.txt", "other/deep.txt"):
+            (disk / ".Trash" / name).write_text("keep " + name)
+        (folder / "mine.txt").write_text("mine")
+        self.targets(Drive=folder)
+        return disk, folder
+
+    def test_google_drive_gets_the_new_content_in_the_same_files_and_nothing_is_deleted(self):
+        disk, folder = self.drive()
+        trash, touched = tree(disk / ".Trash"), []
+        self.assertTrue(ha.in_google_drive(folder))
+        self.assertFalse(ha.in_google_drive(self.one) or ha.in_google_drive(self.tmp / "GoogleDrive-x") or ha.in_google_drive(self.tmp / "CloudStorage" / "Dropbox"))
+        def watched(real):
+            def call(path, *rest, **options):
+                touched.extend(str(p) for p in (path, *rest) if isinstance(p, (str, os.PathLike)) and disk in Path(p).parents)
+                return real(path, *rest, **options)
+            return call
+        with contextlib.ExitStack() as stack:
+            for name in ("unlink", "remove", "rename", "replace", "rmdir"):
+                stack.enter_context(mock.patch.object(os, name, watched(getattr(os, name))))
+            self.assertEqual(self.publish()[0], 0)
+            before = {name: (folder / name).stat().st_ino for name in (ha.FILE_NAME, ha.NOTE_NAME)}
+            for text in ("newer " * 50_000, "short"):  # a longer and a shorter archive
+                (self.pack / "INDEX.md").write_text(text)
+                code, said = self.publish()
+                self.assertEqual((code, {name: (folder / name).stat().st_ino for name in before}), (0, before), said)
+                with zipfile.ZipFile(folder / ha.FILE_NAME) as archive:
+                    self.assertIsNone(archive.testzip())
+                    self.assertEqual(archive.read(f"hd-packs/{hp.PACK_ID}/INDEX.md").decode(), text)
+                self.assertIn("the installed HD, ", self.run_it("--status")[1])
+                self.assertIn("fits it", self.run_it("--status")[1])
+        self.assertEqual(touched, [])
+        self.assertEqual(tree(disk / ".Trash"), trash)
+        self.assertEqual(sorted(os.listdir(folder)), ["mine.txt", ha.NOTE_NAME, ha.FILE_NAME])
+
+    def test_a_write_into_google_drive_that_breaks_off_is_no_archive_and_is_repaired(self):
+        _, folder = self.drive()
+        self.assertEqual(self.publish()[0], 0)
+        copy, sha = ha.shutil.copyfileobj, hp.sha256
+        def full(source, target, length):
+            target.write(b"half")
+            raise OSError(28, "No space left on device", str(folder))
+        def killed(source, target, length):
+            target.write(b"half")
+            target.flush()
+            raise KeyboardInterrupt
+        def misread(path):
+            return "0" * 64 if Path(path).parent == folder else sha(path)
+        for number, (owner, name, broken) in enumerate(((ha.shutil, "copyfileobj", full), (hp, "sha256", misread), (ha.shutil, "copyfileobj", killed))):
+            (self.pack / "INDEX.md").write_text(f"newer {number}")
+            with mock.patch.object(owner, name, broken):
+                if broken is killed:
+                    with self.assertRaises(KeyboardInterrupt):
+                        self.publish()
+                else:
+                    code, said = self.publish()
+                    self.assertEqual((code, said.count("may be unfinished")), (1, 1), said)
+                    self.assertNotIn(str(self.tmp), said)
+            self.assertIsNone(ha.read_head(folder / ha.FILE_NAME))
+            self.assertNotIn("Drive", json.loads((self.settings.parent / "state.json").read_text()))
+            self.assertIn("did not make", self.run_it("--status")[1])
+            code, said = self.publish()
+            self.assertEqual((code, ha.shutil.copyfileobj), (0, copy), said)
+            with zipfile.ZipFile(folder / ha.FILE_NAME) as archive:
+                self.assertIsNone(archive.testzip())
+            self.assertIn("fits it", self.run_it("--status")[1])
+
     def test_what_a_killed_run_left_does_not_count_as_used_space(self):
         size = 50_000
         (self.one / ha.PART_NAME).write_bytes(bytes(size))
