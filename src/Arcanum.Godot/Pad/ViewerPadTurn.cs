@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Arcanum.Data.Area;
 using Arcanum.Presentation.Pad;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 
@@ -69,7 +70,8 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     {
         var press = client.ObjectPress;
         if (_turn is null || world.Meant is not { Answer: var answer } meant || meant.Thing.Key != thing.Key) return default;
-        var attack = answer.Branch == ObjectPressBranch.Attack ? null : press.StruckBy(thing.Key) is { } struck ? _turn.Strike(struck, defaultThrow: press.WouldAttack(thing.Key, ViewerPadTargetMenu.AttackKeys).Throws) : null;
+        // A refused press, as on a companion, is an attack too, but the menu has one of its own.
+        var attack = answer is { Branch: ObjectPressBranch.Attack, Goal: not HeroClickGoal.None } ? null : press.StruckBy(thing.Key) is { } struck ? _turn.Strike(struck, defaultThrow: press.WouldAttack(thing.Key, ViewerPadTargetMenu.AttackKeys).Throws) : null;
         if (asSeen && attack is not null) attack = _turn.AsSeen(attack, world.ChartCell(thing.Cell), beside: true, run: true);
         return new(asSeen ? Choice.Drawn : Choice.True, attack, thing.Steps <= 1, press.FromHere(thing.Key, ViewerPadTargetMenu.AttackKeys));
     }
