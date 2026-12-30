@@ -1,4 +1,3 @@
-using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -34,8 +33,7 @@ public partial class TerrainViewerApp
     {
         var grid = (AreaGridSession)_worldActor.Session!;
         var source = RouteSourceFor(grid);
-        CellCoord World(CellCoord cell) { var at = grid.Chart.ToWorld(cell); return new(checked((int)at.X), checked((int)at.Y)); }
-        return new(source, (from, way) => source.ShutDoorOn(from, way, (at, next) => _aiHost?.ClosedDoorBetween(AiSchedulerRules.Pc, World(at), World(next)) is not null));
+        return new(source, (from, way) => source.ShutDoorOn(from, way, step => _areaSession is { } session && _areaPortals?.CrossedClosed(session, step, open: true).Count > 0));
     }
 
     /// <summary>

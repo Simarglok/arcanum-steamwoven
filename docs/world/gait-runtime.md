@@ -197,11 +197,14 @@ the coordinator, 2026-12-30). The walk of the mouse and its held button are as t
   shortest way of at most 8 steps past the obstacle, each at most 90 degrees off the stick, and then goes straight again.
   Past it means two cells further on, with the next step free. Without such a way he slides along by 45 degrees (a wall
   under a slanted stick), or stands (a wall he pushes at squarely, a corner). No step loses ground, so he enters no cell
-  twice. A step aside crosses no window and no closed door and enters no known trap and no fire.
+  twice; after a step straight aside he keeps to that side until he won ground, and waits if somebody shuts it. A step aside crosses no window and no closed door and enters no known trap and no fire.
 - **A door.** He goes round no closed door: with one on the pushed edge, or on either edge of a diagonal push, he stays.
 - **When it asks** (`HeldStickWalk`): at a push, a turn or a change of the gait, every 250 ms, at each cell where the way
   turns, and, while he stands, 100 ms after the last look when a step is free. So a walk that a refused step, a script or
   a window ended starts again by itself.
+- **No forced tile.** Under the Original rules a retargeted walk goes one more tile straight on
+  (`RetargetWalksOneMoreTile`), and one off its tile's centre begins along the facing. The stick's walk does neither
+  outside a round: that tile may be the bush he turns aside from. The mouse's walk does, as before.
 - **In a round** he goes straight and only the clock asks, since every new way costs a step's points.
 - **The gate of the world's input.** After a break the game makes (the map's window moved, a window closed, another
   program was in front) the buttons, keys and triggers must rest for two frames, a stick need not
@@ -213,6 +216,8 @@ A stick still held does not carry over, as before, after:
 - the start of the hero's turn, where the stick moves the marker;
 - a pad that was connected, lost or taken in hand, a change of the input settings, a reset or reload of the scene;
 - anything else held with it: a button or a trigger held through the break must be let go, the stick not.
+
+After a load, a change of the map and a window of the Original controls it goes on.
 
 Checks: `HeldWayTests`, `HeldStickWalkTests`, `HeldStickRestTests`, the stage `stick-walk`; with `ARC_STICK_WAYS=N` the
 stage holds the stick over long ways and names every stand of more than 0.3 s.

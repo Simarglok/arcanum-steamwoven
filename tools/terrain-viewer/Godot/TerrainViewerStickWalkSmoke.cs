@@ -69,7 +69,16 @@ public partial class ViewerToolsApp
             Controllers.Observe(DeviceSignal.PadButton(1, SimulatedPadId)); Controllers.Update(2);
             if (ways > 0) { _mapStreamSmokeActive = true; await Rest(); await StickWaysAsync(ways, Grid, Frame); GD.Print("native-smoke stick-walk PASS"); return; }
 
-            var bushes = await StickBushesAsync(Grid, Frame, Rest, Require);
+            var bushes = 0; var rules = session.Rules.Mode;
+            try
+            {
+                foreach (var mode in new[] { RuleMode.Original, RuleMode.Steamwoven })
+                {
+                    Require(session.SelectRules(mode) != GameSessionDisposition.Rejected, mode + " chosen");
+                    bushes += await StickBushesAsync(Grid, Frame, Rest, (value, why) => Require(value, $"{mode}: {why}"));
+                }
+            }
+            finally { session.SelectRules(rules); }
 
             // The original's windows: one closes over a stick that is still held.
             _gameSettings = _gameSettings with { Control = ControlChoice.Original }; ConfigureControllers();
@@ -121,7 +130,7 @@ public partial class ViewerToolsApp
         throw new InvalidOperationException("STICK_WALK_SMOKE_NO_FREE_WAY");
     }
 
-    // Bushes, stones and trees near the start: he stands before one, the stick is pushed at it, and he comes to the ground behind it without entering a cell twice.
+    // Bushes, stones and trees near the start: the stick is pushed two cells before one, he walks up to it and comes to the ground behind it without a stand and without entering a cell twice.
     private async Task<int> StickBushesAsync(Func<AreaGridSession> grid, Func<Vec2, Task> frame, Func<Task> rest, Action<bool, string> require)
     {
         var passed = 0; var used = new HashSet<CellCoord>();
@@ -133,18 +142,19 @@ public partial class ViewerToolsApp
                 var (toward, source) = (DiagnosticGridActor.Resolve(stick)!.Value, RouteSourceFor(grid()));
                 var bush = RoutePlanner.Neighbor(from, toward);
                 if (((int)toward & 1) == 0 || used.Any(other => Math.Max(Math.Abs(other.X - bush.X), Math.Abs(other.Y - bush.Y)) < 6) || !source.StepRefusedByObject(from, toward)) continue;
-                var behind = bush;
-                for (var i = 0; i < 2; i++) behind = RoutePlanner.Neighbor(behind, toward);
+                var back = (NeighborDirection)(((int)toward + 4) % 8); var start = RoutePlanner.Neighbor(RoutePlanner.Neighbor(from, back), back);
+                if (source.Assess(from, back) != RouteStepVerdict.Open || source.Assess(start, toward) != RouteStepVerdict.Open) continue;
                 // Small: the cells behind it are free.
                 if (source.Assess(RoutePlanner.Neighbor(bush, toward), toward) != RouteStepVerdict.Open || HeldWay.Next(source, from, toward) is null) continue;
                 used.Add(bush); passed++;
-                AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, grid().Snapshot, grid().Chart), from); await rest();
+                AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, grid().Snapshot, grid().Chart), start); await rest();
                 var step = RoutePlanner.Neighbor(default, toward);
                 int Won() { var at = grid().State.CommittedCell; return (at.X - from.X) * step.X + (at.Y - from.Y) * step.Y; }
-                var cells = new List<CellCoord> { from };
+                var cells = new List<CellCoord> { start }; var (stood, longest) = (0, 0);
                 // frames: 6 s of the stage's own clock, a dozen steps
-                for (var i = 0; i < 120 && Won() < 3; i++) { await frame(stick); if (cells[^1] != grid().State.CommittedCell) cells.Add(grid().State.CommittedCell); }
+                for (var i = 0; i < 160 && Won() < 3; i++) { await frame(stick); longest = Math.Max(longest, stood = grid().State.Phase == MovementPhase.Settled ? stood + 1 : 0); if (cells[^1] != grid().State.CommittedCell) cells.Add(grid().State.CommittedCell); }
                 require(Won() >= 3, $"round the thing at {bush} toward {toward} from {from}: {string.Join(" ", cells.Select(c => $"({c.X},{c.Y})"))}, last {_worldActor.Session!.State.Phase}");
+                require(longest <= 6, $"he stands {longest * 50} ms before the thing at {bush}");
                 require(cells.Distinct().Count() == cells.Count, $"no cell twice round {bush}: {string.Join(" ", cells.Select(c => $"({c.X},{c.Y})"))}");
                 await rest();
                 break;
@@ -156,7 +166,7 @@ public partial class ViewerToolsApp
 
     private async Task StickWaysAsync(int frames, Func<AreaGridSession> grid, Func<Vec2, Task> frame)
     {
-        var (way, stood, cells, steps, moves, last) = (0, 0, 0, 0, _mapWindowMoves, ""); var causes = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        var (way, stood, cells, steps, moves, last) = (0, 0, 0, 0, _mapWindowMoves, ""); var causes = new SortedDictionary<string, int>(StringComparer.Ordinal); var slowest = 0.0;
         AreaStepCell? before = null;
         _worldAdvanceObserverForSelfTest = advance => { foreach (var step in advance.AreaEvidence) last = $"{step.Key.Direction} {step.Assessment.ReasonCode} live {step.Live?.ReasonCode}"; };
         try
@@ -172,7 +182,7 @@ public partial class ViewerToolsApp
                 {
                     var toward = DiagnosticGridActor.Resolve(stick)!.Value; var source = RouteSourceFor(grid());
                     string Open(int turn) => string.Concat(new[] { turn, -turn }.Distinct().Select(t => (NeighborDirection)(((int)toward + t + 8) % 8)).Select(d => source.Assess(here, d) == RouteStepVerdict.Open ? "o" : "x"));
-                    var main = _areaSession?.QueryGoals().MainRunOf(AreaHeroRunsHost.Hero); var round = HeldWay.Next(source, here, toward);
+                    var main = _areaSession?.QueryGoals().MainRunOf(AreaHeroRunsHost.Hero); var looked = System.Diagnostics.Stopwatch.GetTimestamp(); var round = HeldWay.Next(source, here, toward); slowest = Math.Max(slowest, System.Diagnostics.Stopwatch.GetElapsedTime(looked).TotalMilliseconds);
                     var cause = !_worldGate.IsOpen ? "the world's gate waits for the stick to rest" : HeroLyingDown ? "he lies" : _areaSession?.QueryCombatRound() is not null ? "a round" : WorldModal ? "a window"
                         : !source.Contains(RoutePlanner.Neighbor(here, toward)) ? "the end of the loaded ground" : Open(0) == "o" ? "NO REASON: the step ahead is open" : round is not null ? "an obstacle he could go round" : "a wall, a corner or a door";
                     causes[cause] = causes.GetValueOrDefault(cause) + 1;
@@ -188,7 +198,7 @@ public partial class ViewerToolsApp
             }
         }
         finally { _worldAdvanceObserverForSelfTest = null; }
-        GD.Print($"stick-walk summary map={_readyMapName} frames={frames} cells={cells} moves={_mapWindowMoves - moves} stands={causes.Values.Sum()} companions={_areaCompanions?.Companions.Count(c => c.Entity == _smokeCompanion)} end={before}");
+        GD.Print($"stick-walk summary map={_readyMapName} frames={frames} cells={cells} moves={_mapWindowMoves - moves} stands={causes.Values.Sum()} companions={_areaCompanions?.Companions.Count(c => c.Entity == _smokeCompanion)} end={before} slowest look={slowest:F2} ms");
         foreach (var (cause, count) in causes) GD.Print($"stick-walk cause {count} x {cause}");
     }
 }

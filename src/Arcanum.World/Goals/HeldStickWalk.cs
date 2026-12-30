@@ -52,8 +52,8 @@ public sealed class HeldStickWalk(Func<HeldStickGround> ground)
         var before = _looked?.Way;
         var way = frame.InRound ? stick : Way(source, frame.Cell, stick);
         _looked = (frame.Cell, nowMs, way);
-        // Straight on the walk under way goes there by itself. Before something he cannot go round only the clock asks, which turns him to it.
-        if (!asks && (way is null || frame.Walks && way == stick && before == stick)) return new(HeroInputRules.HeldStickAction.None);
+        // Straight on the walk under way goes there by itself. Before something he cannot go round only the clock asks, which turns him to it; but a walk that led him aside ends there.
+        if (!asks && (way is null ? !frame.Walks || before is null || before == stick : frame.Walks && way == stick && before == stick)) return new(HeroInputRules.HeldStickAction.None);
         _asked = (stick, frame.Runs, nowMs);
         return new(HeroInputRules.HeldStickAction.Ask, HeroInputRules.HeldWalkTarget(frame.Cell, way ?? stick, source.Steps.Contains), turned);
     }

@@ -122,6 +122,21 @@ public sealed class HeldStickWalkTests
     }
 
     [TestMethod]
+    public void A_slide_along_a_wall_ends_at_a_door()
+    {
+        // The clock has just asked when he comes to the door, so only the door itself can stop him in time.
+        var ground = new Ground("######D#######", "..............", "..............");
+        var stick = new HeldStickWalk(() => new(ground, ground.Door));
+        CellCoord? Ask(int x, double now) => stick.Frame(new(NeighborDirection.XPlusYMinus, x > 2, true, new(x, 1), x > 2, false), now) is { Action: HeroInputRules.HeldStickAction.Ask } asks ? asks.Target : null;
+        Assert.AreEqual(1, Ask(2, 1000)?.Y, "he slides");
+        for (var x = 3; x < 6; x++) Assert.AreEqual(1, Ask(x, 1000 + 40 * x)?.Y);
+        var door = stick.Frame(new(NeighborDirection.XPlusYMinus, true, true, new(6, 1), true, false), 1240);
+        Assert.AreEqual(HeroInputRules.HeldStickAction.Ask, door.Action, "the slide ends at the door");
+        Assert.AreEqual(new CellCoord(7, 0), door.Target, "he heads for what the stick points at, whose step is shut");
+        Assert.IsNull(Ask(6, 1250), "and only once");
+    }
+
+    [TestMethod]
     public void In_a_round_he_goes_round_nothing_and_only_the_clock_asks()
     {
         var hero = new Hero(new(Bush), new(2, 2)) { InRound = true };
