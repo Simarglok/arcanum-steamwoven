@@ -77,7 +77,11 @@ public partial class ViewerToolsApp
             var line = panel._padLine.GetGlobalRect();
             require(!line.Intersects(seen) && line.End.Y <= viewport.Size.Y && ((Button)viewport.GuiGetFocusOwner()).GetThemeFontSize("font_size") >= 18, $"the line lies under the list, the text is readable: {line}");
             await Drag("Folder 20/");
-            await Press(JoyButton.B); await Press(JoyButton.B); await Press(JoyButton.B);
+            var list = (Control)panel._folderPage.FindChild("FolderScroll", true, false);
+            var shown = panel._folderPage.FindChildren("FolderRow*", "Button", true, false).OfType<Button>().First(button => button.Text.StartsWith("Folder", StringComparison.Ordinal) && list.GetGlobalRect().Encloses(button.GetGlobalRect())).Text;
+            await Click(shown);
+            require(panel._folderPage.List!.Folder == At("Many", shown.TrimEnd('/')), $"a click after the drag opens the row {shown}: {panel._folderPage.List!.Folder}");
+            await Press(JoyButton.B); await Press(JoyButton.B); await Press(JoyButton.B); await Press(JoyButton.B);
             require(!panel._folderPage.Visible, "B closes from the places");
 
             await Ask("InstallFromInstaller");
@@ -129,6 +133,12 @@ public partial class ViewerToolsApp
             at = ((Control)viewport.GuiGetFocusOwner()).GetGlobalRect().GetCenter();
             viewport.PushInput(Echo(false)); viewport.PushInput(new InputEventScreenTouch { Pressed = false, Position = at });
             await Frames(2);
+            var moved = scroll.ScrollVertical;
+            var bar = scroll.GetVScrollBar().GetGlobalRect().GetCenter();
+            viewport.PushInput(new InputEventScreenTouch { Pressed = true, Position = bar });
+            for (var step = 0; step < 5; step++) { bar += new Vector2(0, 12); viewport.PushInput(new InputEventScreenDrag { Position = bar, Relative = new(0, 12) }); await Frames(1); }
+            viewport.PushInput(new InputEventScreenTouch { Pressed = false, Position = bar });
+            require(scroll.ScrollVertical == moved, "a finger on the scroll bar does not move the rows a second time");
             require(scroll.ScrollVertical < before - 60 && panel._folderPage.List!.Folder == folder && Focus() == text, $"a finger drags the list and opens nothing: {before} to {scroll.ScrollVertical}, {panel._folderPage.List!.Folder}, {Focus()}");
         }
 

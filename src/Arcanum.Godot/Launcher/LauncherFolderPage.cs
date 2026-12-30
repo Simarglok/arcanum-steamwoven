@@ -15,6 +15,7 @@ public partial class LauncherFolderPage : PanelContainer
     private LauncherFolderList? _list;
     private Action<string?>? _done;
     private float _scale, _dragged;
+    private bool _fingerOnRows;
 
     public LauncherFolderPage() : this(new Theme(), new StyleBoxEmpty()) { }
 
@@ -51,12 +52,16 @@ public partial class LauncherFolderPage : PanelContainer
     public override void _Input(InputEvent input)
     {
         if (_list is null) return;
-        if (input is InputEventScreenDrag { Index: 0 } drag && (_dragged != 0 || _scroll.GetGlobalRect().HasPoint(drag.Position)))
+        if (input is InputEventScreenDrag { Index: 0 } drag)
         {
+            // The scroll bar moves by itself.
+            if (!_fingerOnRows) return;
             _dragged += Math.Abs(drag.Relative.Y);
             if (_dragged > DragSlack * _scale) _scroll.ScrollVertical -= (int)Math.Round(drag.Relative.Y);
         }
-        else if (input is InputEventScreenTouch { Pressed: true, Index: 0 } or InputEventJoypadButton { Pressed: true } or InputEventKey { Pressed: true }) _dragged = 0;
+        else if (input is InputEventScreenTouch { Pressed: true, Index: 0 } touch) (_dragged, _fingerOnRows) = (0, _scroll.GetGlobalRect().HasPoint(touch.Position) && _rows.GetGlobalRect().HasPoint(touch.Position));
+        // The mouse's echo of a finger may come after its drag and must not count as a new press.
+        else if (input is InputEventJoypadButton { Pressed: true } or InputEventKey { Pressed: true } || input is InputEventMouseButton { Pressed: true } mouse && mouse.Device != (int)InputEvent.DeviceIdEmulation) _dragged = 0;
     }
 
     /// <summary>One level up; from the top the page closes.</summary>
