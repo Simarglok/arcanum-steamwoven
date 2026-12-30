@@ -173,4 +173,23 @@ public sealed class DiagnosticGridActorTests
         var over = new SimulationTime(edge.Value + ExactScalar.Create(1, 20));
         Assert.AreEqual(stageFrame, SelfTestFrameClock.Frame(stageFrame, over, null));
     }
+
+    [TestMethod]
+    public void SmokeStageCountsFromWhatTheWorldHasSeen()
+    {
+        // The measured case: the stage before left the count at 13, the load between the stages put the session at 27.598 s and a quarantine followed at 27.625 s.
+        using var fixture = new GridWireFixture();
+        var session = new DiagnosticGridSession(fixture.Snapshot, new SimulationTime(ExactScalar.Create(27598, 1000)), StepDuration.Of(8));
+        var queue = new GridInputQueue();
+        queue.Observe(session, new SimulationTime(ExactScalar.Create(27625, 1000)), ActorIntent.Neutral);
+        SimulationTime First(int count) => SelfTestFrameClock.Frame(SimulationTime.At(count * 20 + 1, 20), queue.Newest, session.State.Time);
+        Assert.AreEqual("GRID_OBSERVATION_LATE_OR_INVALID", Assert.Throws<InvalidOperationException>(() => queue.Observe(session, First(13), ActorIntent.Neutral)).Message);
+        var count = SelfTestFrameClock.StageStart(13, null, queue.Newest, session.State.Time);
+        Assert.AreEqual(28, count);
+        queue.Observe(session, First(count), ActorIntent.Neutral);
+        // A count that is ahead stays, a whole second is not raised, and an unset or invalid time says nothing.
+        Assert.AreEqual(40, SelfTestFrameClock.StageStart(40, queue.Newest, session.State.Time));
+        Assert.AreEqual(30, SelfTestFrameClock.StageStart(13, SimulationTime.At(30)));
+        Assert.AreEqual(13, SelfTestFrameClock.StageStart(13, null, default(SimulationTime)));
+    }
 }
