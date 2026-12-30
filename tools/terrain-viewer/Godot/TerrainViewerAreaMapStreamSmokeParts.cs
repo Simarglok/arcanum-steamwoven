@@ -143,6 +143,7 @@ public partial class ViewerToolsApp
         "placement-census",
         "inv-carry",
         "take-return",
+        "fallen-place",
         "hold-hero",
         "movement",
         "hd-text",
