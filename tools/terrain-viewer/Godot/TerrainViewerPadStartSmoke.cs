@@ -245,7 +245,17 @@ public partial class ViewerToolsApp
                 TickAreaClock(stamp += 50);
                 WorldFrameForSelfTest(new(-1, default), new[] { new RawInputFrame(pad, default, Cancel: true) }, .05);
                 Require(_mainMenu!.Reopened && ends == 0, $"B with the mouse in hand does not end the program ({ends})");
+                // The credits lie over that window: there the same first press leaves the show.
+                MainMenuCommand(() => new(AreaMenuCommandKind.Credits));
+                await Until(() => _heroDeath.Stage == AreaDeathStage.Slide, "a slide of the credits");
+                await Mouse();
+                World(0); World(0); // the show closed the way to the pad, which opens after two frames at rest
+                TickAreaClock(stamp += 50);
+                WorldFrameForSelfTest(new(-1, default), new[] { new RawInputFrame(pad, default, Cancel: true) }, .05);
+                Require(!_pad.Plays && _heroDeath.Stage != AreaDeathStage.Slide, "B with the mouse in hand leaves the credits: " + State());
                 World(0);
+                await Until(() => MainMenuOpen && _heroDeath.Stage == AreaDeathStage.Watching, "the menu after the credits");
+                Require(ends == 0, "and ends nothing else");
                 _mainMenuExitForSelfTest = null;
                 // And a ready hero begins the game.
                 await Press(JoyButton.LeftStick, JoyButton.A, JoyButton.A, JoyButton.A);

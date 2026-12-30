@@ -167,10 +167,10 @@ internal sealed class ViewerPad
     public bool WholeWindow => _window.Whole;
 
     /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes, in the world all but the layer's own buttons, never its Menu
-    /// button, which the layers have on every screen, nor B at the first window of the main menu, where Escape may end the program. Null when nothing is left.</summary>
+    /// button, which the layers have on every screen, nor B at the first window of the main menu, where Escape may end the program; a show over that window has it. Null when nothing is left.</summary>
     public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || !LayersRule ? intent
         : !Plays && Types ? null // the letters come back, whatever is pressed
-        : !Plays ? intent with { Settings = false, Confirm = intent.Confirm && !OnlyWakes, Cancel = intent.Cancel && _menu.Menu is not { Window: AreaMenuWindow.Main } } // the press that takes the pad in hand
+        : !Plays ? intent with { Settings = false, Confirm = intent.Confirm && !OnlyWakes, Cancel = intent.Cancel && !(Screen == PadPages.Menu && _menu.Menu is { Window: AreaMenuWindow.Main }) } // the press that takes the pad in hand
         : Layers.Top == _worldPage ? intent with { Settings = false, Confirm = false, Cancel = false }
         : !Layers.LeavesInputToOriginal ? null : intent with { Settings = false, Confirm = intent.Confirm && !Layers.RefusesA, Cancel = intent.Cancel && !Layers.TakesBack };
 
