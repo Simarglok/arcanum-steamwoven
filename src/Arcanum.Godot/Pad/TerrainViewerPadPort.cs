@@ -67,7 +67,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     string IViewerPadSpellsHost.ItemName(string item) => ItemAimHost.NameOf(item);
     bool IViewerPadSpellsHost.PressSpell(int spell) => PressPaneSpell(spell);
     bool IViewerPadSpellsHost.PressHeldSpell(string item, int slot) => ActivateItemSlot(item, slot);
-    void IViewerPadSpellsHost.EndKeptUp(int slot) { StopMaintainSlot(_areaSession!, slot, "pad"); RefreshAreaStatus(); }
+    void IViewerPadSpellsHost.EndKeptUp(int slot) { _maintainBar.Stop(slot, "pad"); RefreshAreaStatus(); }
     string? IViewerPadSpellsHost.SpellNotice => _spellNotice;
     Texture2D? IViewerPadSpellsHost.InterfacePicture(int art) { ReadHotkeyArt(); return First(Art(art)); }
     AreaInventoryPanel? IViewerPadPagesHost.Bag => _inventoryPanel;

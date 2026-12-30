@@ -695,7 +695,7 @@ Godot,TerrainViewerItemAiming.cs,Items
 Godot,TerrainViewerKnockback.cs,Combat
 Godot,TerrainViewerLedMapNpcs.cs,Party
 Godot,TerrainViewerLevelMessages.cs,Character
-Godot,TerrainViewerMaintainBar.cs,Magic
+Godot,TerrainViewerMaintainBarPort.cs,Magic
 Godot,TerrainViewerMapNoteEntry.cs,Travel
 Godot,TerrainViewerMessagePopup.cs,Hud
 Godot,TerrainViewerMovement.cs,Movement
@@ -766,6 +766,7 @@ Godot,ViewerHeroItems.cs,Items
 Godot,ViewerFollowerSkills.cs,Skills
 Godot,ViewerHeroThrow.cs,Combat
 Godot,ViewerHoverRing.cs,Interface
+Godot,ViewerMaintainBar.cs,Magic
 Godot,ViewerPad.cs,Pad
 Godot,ViewerPadBag.cs,Pad
 Godot,ViewerPadChoice.cs,Pad

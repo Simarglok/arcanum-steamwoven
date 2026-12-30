@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 // reach or that do not fit (conversation (not under Original: ARC-UI-2024), barter, reading, save list, palette, menu, world map). Automated runs draw no bars unless
 // their smoke asks, so world presses at fixed screen points are not taken by them. ARC-UI-023: the bottom strip's message window draws
 // the message log (ledger ML1–ML8), and the bar's hover names are hover entries of that log. ARC-MAGIC-026: the top strip's maintain bar
-// (TerrainViewerMaintainBar.cs).
+// (ViewerMaintainBar.cs).
 public partial class TerrainViewerApp
 {
     private protected AreaGameBarPanel? _gameBarPanel;
@@ -51,7 +51,7 @@ public partial class TerrainViewerApp
     private protected void SyncGameBar()
     {
         // ARC-MAGIC-026: a drop of the maintain bar's open count ends the closed slots' spells whether the bars show or not.
-        SyncMaintainClosing();
+        _maintainBar.SyncClosing();
         // ARC-UI-1364: the buttons' lights follow the session whether the bars show or not (the original's art words live on).
         SyncBarLights();
         SyncSpellCollege();
@@ -139,7 +139,7 @@ public partial class TerrainViewerApp
         _hud?.SetTopInset(AreaGameBarPanel.TopInset);
         HideHiddenHotkeys();
         SyncHotkeyBar();
-        SyncMaintainBar();
+        _maintainBar.Sync();
         SyncSpellBar();
         SyncWeaponBar();
         SyncBarCounters();
@@ -297,5 +297,5 @@ public partial class TerrainViewerApp
         if (_messageLog.PointerRested(x, y, down, weaponPane: _itemPaneItem is not null)) _gameBarPanel?.MessageLog.Render();
     }
 
-    private string GameBarStatus() => _gameBarPanel is not { Visible: true } ? "" : " | interface bars" + (_gameBarNotice is null ? "" : ": " + _gameBarNotice) + MaintainBarStatus();
+    private string GameBarStatus() => _gameBarPanel is not { Visible: true } ? "" : " | interface bars" + (_gameBarNotice is null ? "" : ": " + _gameBarNotice) + _maintainBar.Status;
 }
