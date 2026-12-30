@@ -56,6 +56,28 @@ public sealed class PadTouchTests
     }
 
     [TestMethod]
+    public void A_finger_on_a_show_goes_on_as_A_does_and_once()
+    {
+        foreach (var (id, leave) in new[] { (PadPages.Movie, (string?)null), (PadPages.Slides, "Leave") })
+        {
+            var (runs, done) = (true, new List<bool>());
+            var stack = new PadStack(new PadPages(screen => new PadOriginalPage(screen), new PadShowPage(id, "Next", leave, () => runs, done.Add)));
+            stack.Follow(id);
+            var finger = new PadFinger(new PadDriver(stack).Wait(.05));
+            finger.Tap(960, 400);
+            CollectionAssert.AreEqual(new[] { false }, done, id);
+            finger.Tap(960, 400);
+            Assert.AreEqual(1, done.Count, "the second touch of a double tap ends no second part");
+            finger.Frames(60); var next = finger.Prompt(PadShowPage.Next);
+            finger.Tap(next.CentreX, next.CentreY);
+            CollectionAssert.AreEqual(new[] { false, false }, done, "the prompt is A");
+            runs = false;
+            finger.Frames(60).Tap(960, 400);
+            Assert.AreEqual((2, 0), (done.Count, finger.Clicks.Count), "between two parts a finger does nothing");
+        }
+    }
+
+    [TestMethod]
     public void On_every_page_a_finger_on_an_element_is_the_focus_and_A()
     {
         var (wrong, acted) = (new List<string>(), 0);

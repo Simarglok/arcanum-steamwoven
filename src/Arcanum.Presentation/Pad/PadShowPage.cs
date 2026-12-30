@@ -22,4 +22,7 @@ public sealed class PadShowPage(string screen, string next, string? leave, Func<
     public bool Can(string action, string? focus) => runs();
     public void Do(string action, string? focus) => go(false);
     public bool GoBack() { go(true); return true; }
+
+    /// <summary>A finger anywhere on the show does what A does.</summary>
+    public PadTouched Touch(double x, double y) { if (!runs()) return PadTouched.Nothing; go(false); return PadTouched.Did; }
 }
