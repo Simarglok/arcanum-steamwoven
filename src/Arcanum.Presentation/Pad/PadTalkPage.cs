@@ -145,8 +145,7 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
         {
             // Larger text has as much wider boxes, so it breaks where the usual one does and the answers stay under the feet of the two (see Lift).
             var (lineWidth, answerWidth) = (Math.Min(pair.Line * talk.Look.Text, Widest), Math.Min(pair.Answers * talk.Look.Text, Widest));
-            // The answer in focus is written heavy, which is wider.
-            var heights = rows.Select(row => Math.Max(LowestAnswer, Height(row.Text, answerWidth, true) + 32)).ToArray();
+            var heights = Heights(rows, answerWidth);
             var top = Bottom - heights.Sum() - Gap * Math.Max(0, heights.Length - 1);
             var height = text.Length == 0 ? 0 : Height(text, lineWidth, false) + PadPicture.Padding;
             var lowest = top - PadPicture.Tail - Gap - height;
@@ -159,7 +158,7 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
                 var free = Bottom - Top - PadPicture.Tail - Gap;
                 height = Math.Min(height, Math.Max(free / 2, free - all));
                 (lowest, top) = (Top, Math.Max(top, Top + height + PadPicture.Tail + Gap));
-                if (all > Bottom - top + 1) return Scrolled(text, lineWidth, height, rows, heights, answerWidth, top);
+                if (all > Bottom - top + 1) return Scrolled(text, lineWidth, height, rows, answerWidth, top);
             }
             var elements = new List<PadElement>();
             if (text.Length > 0) elements.AddRange(Line(text, lineWidth, height, Math.Max(Top, lowest)));
@@ -173,9 +172,14 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
         return [];
     }
 
-    // As many answers as there is room for, by the focus, with a bar beside them.
-    private List<PadElement> Scrolled(string text, double lineWidth, double height, List<(string Id, string Text, bool Grey)> rows, double[] heights, double width, double top)
+    // The answer in focus is written heavy, which is wider.
+    private double[] Heights(List<(string Id, string Text, bool Grey)> rows, double width) => [.. rows.Select(row => Math.Max(LowestAnswer, Height(row.Text, width, true) + 32))];
+
+    // As many answers as there is room for, by the focus, with a bar beside them. The bar makes them narrower, so one may take a row more than without it.
+    private List<PadElement> Scrolled(string text, double lineWidth, double height, List<(string Id, string Text, bool Grey)> rows, double width, double top)
     {
+        var narrower = width - 2 * ScrollWidth;
+        var heights = Heights(rows, narrower);
         var elements = new List<PadElement>();
         if (text.Length > 0) elements.AddRange(Line(text, lineWidth, height, Top));
         var now = held?.Invoke();
@@ -185,7 +189,7 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
         _first = Math.Clamp(Math.Max(_first, 0), Math.Min(at, From(at)), Math.Min(at, From(rows.Count - 1)));
         var (left, y) = ((PadPicture.Width - width) / 2, top - heights.Take(_first).Sum(one => one + Gap));
         for (var i = 0; i < rows.Count; y += heights[i++] + Gap)
-            elements.Add(new(rows[i].Id, PadElementKind.Entry, new(left, y, width - 2 * ScrollWidth, heights[i]), rows[i].Text, TextSize, List) { Grey = rows[i].Grey, Hidden = i < _first || y + heights[i] > Bottom + 1 });
+            elements.Add(new(rows[i].Id, PadElementKind.Entry, new(left, y, narrower, heights[i]), rows[i].Text, TextSize, List) { Grey = rows[i].Grey, Hidden = i < _first || y + heights[i] > Bottom + 1 });
         var (track, sum) = (new PadBox(left + width - ScrollWidth, top, ScrollWidth, Bottom - top), heights.Sum(one => one + Gap));
         elements.Add(new("answers scroll", PadElementKind.Scroll, track) { Thumb = track with { Y = top + track.Height * heights.Take(_first).Sum(one => one + Gap) / sum, Height = track.Height * elements.Where(row => row is { TakesFocus: true, Hidden: false }).Sum(row => row.Box.Height + Gap) / sum } });
         return elements;
