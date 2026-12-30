@@ -1055,8 +1055,9 @@ replaces it. A click beyond the route follower's 32-cell reach is walked along a
   memory, the resident index rows and the first far frame; driver memory per row texture is not measured otherwise. On
   the owner's Mac (2026-10-21) at the Crash Site: 1280 × 800 floor 1/8 (view 10,240 × 6,400, 228 level-3 chunks, 326
   rows, first far frame 13 ms); 2560 × 1440 floor 1/4 (view 10,240 × 5,760, 214 level-2 chunks, 503 rows, 15 ms).
-  Between a floor and the next power of two a continuous trigger zoom can still leave the chunks for one item per tile;
-  on a large view that needs more nearest-index rows than the renderer allowed (8,192) and made the viewer drop the scene
+  Between a floor and the next power of two a continuous trigger zoom left the chunks for one item per tile (since
+  ARC-RENDER-6722 it takes a reduced level that fits, [chunks](area-viewer.md));
+  on a large view that needed more nearest-index rows than the renderer allowed (8,192) and made the viewer drop the scene
   (`AREA_NEAREST_MAPPING_BUDGET`), so the row cap is now 65,536, more than a window's commands
   ([nearest sampling](area-nearest-sampling.md)).
 - **Memory.** One window holds 1,300 to 4,900 visuals and 10 to 26 MB of CPU frames; after a full collection the
