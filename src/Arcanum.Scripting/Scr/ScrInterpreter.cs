@@ -1138,7 +1138,7 @@ internal sealed class ScrInterpreter
                 // PG7: a loop for inside a running loop does nothing (the original logs an error). Otherwise the list is filled once, the line
                 // after the loop for remembered and the first object made the current looped object; an empty list goes on after its loop end.
                 if (_loop is not null) return (Step.Next, 0);
-                var list = Objects(a, 0);
+                var list = WithFarSpeaker(Objects(a, 0), a, line);
                 _loopReturn = line + 1;
                 if (list.Count == 0) return (Step.Jump, ScrAdmission.AfterLoopEnd(_program, line));
                 _loop = list; _loopIndex = 0; _looped = list[0];
@@ -1738,6 +1738,15 @@ internal sealed class ScrInterpreter
             kind == ScrFocusKind.EveryItemInVicinity ? Lying.ItemsInVicinity(centre) : _options.PcFirstInVicinity ? World.CrittersInVicinityPcFirst(centre) : World.CrittersInVicinity(centre))
             ?? throw new InvalidOperationException("SCR_WORLD_VICINITY_NULL");
         return _options.Rules.VicinityListCapped && list.Count > ScrWorld.VicinityListCap ? list.Take(ScrWorld.VicinityListCap).ToArray() : list;
+    }
+
+    // ARC-SCRIPT-6787: the loop of a run after a reply that looks for the next speaker by name and does not have them in its list gets that one critter, when they take part in the talk from afar. Nobody else joins the list.
+    private IReadOnlyList<ScrObjectRef> WithFarSpeaker(IReadOnlyList<ScrObjectRef> list, ScrClause loop, int line)
+    {
+        if (!_options.AfterReply || _options.Rules.FarCompanionMissesHisWord || (ScrFocusKind)loop.Kind(0) != ScrFocusKind.EveryoneInVicinity
+            || _roles.Attachee is not { } centre || ScrNextSpeaker.LookedFor(_program, line) is not { } name || _host is not IScrObjectQueries queries) return list;
+        bool Named(ScrObjectRef obj) => !queries.IsMindControlled(obj) && queries.NameOf(obj) == name;
+        return list.Any(Named) || World.FarSpeakers(centre).Where(Named).Take(1).ToArray() is not [var far] ? list : [.. list, far];
     }
 
     // FK1, FK2 (0x44B4E0 cases 2 and 3 over 0x4411C0): the direct followers of the run's triggerer (field +8, not the attachee), none without a triggerer (the original has no null test; what it does then is not read).

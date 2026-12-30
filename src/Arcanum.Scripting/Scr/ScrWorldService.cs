@@ -67,6 +67,7 @@ public abstract class ScrDelegatingQueries : IScrWorldService
     public virtual IReadOnlyList<ScrObjectRef> SceneryInVicinity(ScrObjectRef centre) => World.SceneryInVicinity(centre);
     public virtual IReadOnlyList<ScrObjectRef> CrittersInVicinity(ScrObjectRef centre) => World.CrittersInVicinity(centre);
     public virtual IReadOnlyList<ScrObjectRef> CrittersInVicinityPcFirst(ScrObjectRef centre) => World.CrittersInVicinityPcFirst(centre);
+    public virtual IReadOnlyList<ScrObjectRef> FarSpeakers(ScrObjectRef centre) => World.FarSpeakers(centre);
     public virtual int Random(int low, int high) => World.Random(low, high);
     public virtual (long X, long Y)? Location(ScrObjectRef obj) => World.Location(obj);
     public virtual bool? IsDead(ScrObjectRef obj) => World.IsDead(obj);

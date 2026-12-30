@@ -169,6 +169,21 @@ public sealed partial class AreaUseScriptHost
     /// <summary>ARC-MAGIC-5646 (VL11): the same list with the PC first of its sector.</summary>
     public IReadOnlyList<ScrObjectRef> CrittersInVicinityPcFirst(ScrObjectRef centre) => VicinityCentre(centre) is not { } at ? [] : CrittersAround(at, pcFirst: true);
 
+    /// <summary>ARC-SCRIPT-6787 (<see cref="ScrRuleProfile.FarCompanionMissesHisWord"/>): the hero's living followers who stand on the shown map, near or far, less a destroyed or switched off one; around a follower also everyone in the hero's vicinity, so
+    /// that the word finds its way back.</summary>
+    public IReadOnlyList<ScrObjectRef> FarSpeakers(ScrObjectRef centre)
+    {
+        if (!OnShownMap(centre)) return [];
+        var carried = _world?.Companions() ?? [];
+        bool Here(ScrObjectRef obj) => Place(obj) is not null
+            && (_npcs.FirstOrDefault(n => n.Entity == obj.Code) is { Row: { } row }
+                ? ((Number(row, ObjectFlagsSlot) ?? 0) & DestroyedObjectFlag) == 0 && !NpcOff(_session, _shownMap, obj.Code, Number(row, ObjectFlagsSlot) ?? 0) && _world?.Gone(row) != true
+                : carried.FirstOrDefault(c => c.Entity == obj.Code) is { Row: { } own } one && ((Number(own, ObjectFlagsSlot) ?? 0) & DestroyedObjectFlag) == 0
+                    && !Destroyed(_session, one.HomeMap, obj.Code) && !NpcOff(_session, one.HomeMap, obj.Code, Number(own, ObjectFlagsSlot) ?? 0));
+        var followers = FollowersOf(Pc).Where(f => !_session.QueryNpcDead(f.Code) && Here(f)).ToArray();
+        return followers.Contains(centre) && Place(Pc) is { } hero ? [.. followers, .. CrittersAround(hero).Except(followers)] : followers;
+    }
+
     private IReadOnlyList<ScrObjectRef> CrittersAround(CellCoord at, bool pcFirst = false)
     {
         static bool Near(CellCoord cell, CellCoord at) => Math.Abs((long)cell.X - at.X) <= ScrWorld.VicinityReach && Math.Abs((long)cell.Y - at.Y) <= ScrWorld.VicinityReach;

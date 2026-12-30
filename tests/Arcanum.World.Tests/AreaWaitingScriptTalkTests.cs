@@ -362,6 +362,19 @@ public sealed class AreaWaitingScriptTalkTests
     }
 
     [TestMethod]
+    public void A_word_a_reply_handed_over_waits_past_the_limit_and_nobodys_script_opens_a_talk_meanwhile()
+    {
+        using var s = new Scene(RuleMode.Steamwoven, foe: true);
+        s.Danger(DangerState.CombatFocus);
+        s.Flow.Waiting.Add(new ScrDialogStart(new(AreaAiHostRebindTests.Map, AreaScriptHost.PcCode), new(AreaAiHostRebindTests.Map, s.Npc), 7, 2, 5), s.Live.CanSpeak.WorldMs, from: s.Foe);
+        Assert.IsTrue(s.Flow.Waiting.WordHanded);
+        s.Flow.AskTalk(new ScrDialogStart(new(AreaAiHostRebindTests.Map, AreaScriptHost.PcCode), new(AreaAiHostRebindTests.Map, s.Foe), 8, 0, 1));
+        Assert.IsNull(s.Flow.HeartbeatDialog, "the one who handed it over does not begin anew");
+        s.Frame(AreaWaitingTalks.LimitMs + 1_000);
+        Assert.IsTrue(s.Flow.Waiting.WordHanded, "the scene cannot go on without him");
+    }
+
+    [TestMethod]
     public void One_talk_waits_for_an_npc_and_a_second_request_renews_it()
     {
         var talks = new AreaWaitingTalks();

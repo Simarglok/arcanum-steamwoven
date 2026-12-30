@@ -12,21 +12,24 @@ public sealed class AreaWaitingTalks
     /// <summary>How long a talk may wait, in world milliseconds: longer than any blow, spell or opened door, too short for a talk whose moment is long gone. Time in which no talk could open at all does not count.</summary>
     public const long LimitMs = 30_000;
 
-    private readonly List<(ScrDialogStart Talk, long AgeMs)> _talks = [];
+    private readonly List<(ScrDialogStart Talk, long AgeMs, string? From)> _talks = [];
     private long _nowMs;
 
     public int Count => _talks.Count;
 
-    /// <summary>The waiting talks, the oldest first (a copy: opening one changes the list).</summary>
-    public IReadOnlyList<(ScrDialogStart Talk, long AgeMs)> All => [.. _talks];
+    /// <summary>The waiting talks, the oldest first (a copy: opening one changes the list), each with the NPC who handed the word over by a reply, or null for a talk a script asked for.</summary>
+    public IReadOnlyList<(ScrDialogStart Talk, long AgeMs, string? From)> All => [.. _talks];
 
-    /// <summary>The talk waits from <paramref name="nowMs"/> on, its age 0.</summary>
-    public void Add(ScrDialogStart talk, long nowMs)
+    /// <summary>A reply handed the word to a companion who cannot take it yet: the scene is in the middle, so nobody's script begins it anew meanwhile.</summary>
+    public bool WordHanded => _talks.Exists(waiting => waiting.From is not null);
+
+    /// <summary>The talk waits from <paramref name="nowMs"/> on, its age 0; <paramref name="from"/> as in <see cref="All"/>.</summary>
+    public void Add(ScrDialogStart talk, long nowMs, string? from = null)
     {
         if (talk.Npc is not { } npc) return;
         Forget(npc.Code);
         if (_talks.Count == 0) _nowMs = nowMs;
-        _talks.Add((talk, 0));
+        _talks.Add((talk, 0, from));
     }
 
     /// <summary>The clock went on to <paramref name="nowMs"/>; the talks grow older by it unless they were <paramref name="held"/> (a fight that holds the hero, an open conversation, a panel).</summary>
