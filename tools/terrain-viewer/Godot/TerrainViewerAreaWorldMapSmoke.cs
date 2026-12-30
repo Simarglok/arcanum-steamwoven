@@ -922,7 +922,9 @@ public partial class ViewerToolsApp
             view.RemoveNote(kind, before[index].Id);
             require(notes.Items.SequenceEqual(before), $"{kind}: the notes stay as they were");
             view.PointerForSelfTest(at + new Vector2(0, 1));
-            require(view._hoverNote == index, $"{kind}: the player's note is read under the Original rules: {view._hoverNote}");
+            // The town map keeps the note under the pointer in a field of its own.
+            var read = kind == AreaWorldMapKind.Town ? view.HoverNoteForSelfTest() : view._hoverNote;
+            require(read == index, $"{kind}: the player's note is read under the Original rules: {read}");
         }
         finally { _ruleMode = chosen; ApplySessionSettings(session); }
         InventoryKey(Key.Q);

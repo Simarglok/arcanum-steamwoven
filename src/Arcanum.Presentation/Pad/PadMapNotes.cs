@@ -78,7 +78,7 @@ internal sealed class PadMapNotes
         _layers().SetFocus(_menu.Layer.Id, Change);
     }
 
-    private IReadOnlyList<PadShortListEntry> Choices() => _port.Notes.FirstOrDefault(note => note.Id == _open) is not { } note ? [] :
+    private IReadOnlyList<PadShortListEntry> Choices() => !Writes || _port.Notes.FirstOrDefault(note => note.Id == _open) is not { } note ? [] :
     [
         new(new(Change, "Change the text"), () => _frame.Tell(_port.Write(note.PixelX, note.PixelY) ?? string.Empty)),
         new(new("remove", "Remove the note"), () => { _port.Remove(note.Id); _frame.Tell(string.Empty); }),

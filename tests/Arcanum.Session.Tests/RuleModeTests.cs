@@ -188,9 +188,9 @@ public sealed class RuleModeTests
         // HK16, IA4: a quick slot's click asks for no turn, and its item for the pack opens no pack, in the original only.
         Assert.IsTrue(GameRules.Original.Interface is { QuickSlotClickIgnoresTurn: true, QuickSlotPackTargetUnseen: true });
         Assert.IsTrue(GameRules.Steamwoven.Interface is { QuickSlotClickIgnoresTurn: false, QuickSlotPackTargetUnseen: false });
-        // ARC-MAGIC-5564: the original refuses a cast for too few action points without a word; the line is a Steamwoven addition.
         Assert.IsTrue(GameRules.Original.Interface.MapQuillUnreachable, "WM126: nothing in the original takes the quill in hand");
         Assert.IsFalse(GameRules.Steamwoven.Interface.MapQuillUnreachable, "WM131: the key Q and the pad's R3 are Steamwoven additions");
+        // ARC-MAGIC-5564: the original refuses a cast for too few action points without a word; the line is a Steamwoven addition.
         Assert.IsTrue(GameRules.Original.Interface.CastActionPointRefusalSilent);
         Assert.IsFalse(GameRules.Steamwoven.Interface.CastActionPointRefusalSilent);
         // ARC-UI-5430 (CHW29): a held degree or spell + buys and sells back in turn in the original; Steamwoven takes one step for a press.
