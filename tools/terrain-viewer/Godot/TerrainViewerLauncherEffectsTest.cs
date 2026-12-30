@@ -36,6 +36,7 @@ public partial class ViewerToolsApp
         }
         require(System.IO.File.ReadAllText(settingsPath).Contains("strip glow strength=strong", StringComparison.Ordinal), "the lines are in the one settings file");
         await LauncherReachForSelfTest(require);
+        await LauncherPadForSelfTest(require);
         var others = new GameSettingsStore(false).Load() with { HdEffects = HdEffects.Defaults };
         await Press("EffectsDefaults");
         require(new GameSettingsStore(false).Load() == others, "Back to defaults resets this tab alone");
@@ -46,6 +47,45 @@ public partial class ViewerToolsApp
         panel.HdForSelfTest(true);
         await Press("TabHdEffects"); await Press("EffectsDefaults"); await Press("TabSettings");
         GD.Print("ARC-UI-6538 self-test launcher tab PASS rows saved, defaults, reach, HD Off");
+    }
+
+    /// <summary>B, LB and RB on the launcher screen, the line of the buttons under it, and the focus that is never lost.</summary>
+    private async Task LauncherPadForSelfTest(Action<bool, string> require)
+    {
+        var (panel, viewport) = (_launcherPanel!, GetViewport());
+        var hand = panel.Pad;
+        async Task Press(JoyButton button)
+        {
+            foreach (var down in new[] { true, false }) { viewport.PushInput(new InputEventJoypadButton { ButtonIndex = button, Pressed = down, Device = SimulatedPadId }); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        }
+        string Focus() => viewport.GuiGetFocusOwner()?.Name.ToString() ?? "none";
+        Control Named(string name) => (Control)panel._contents.FindChild(name, true, false);
+        panel.Pad = () => null; await Press(JoyButton.DpadDown);
+        require(!panel._padLine.Visible, "with the mouse in hand no button is named");
+        panel.Pad = () => Arcanum.Input.GlyphFamily.Xbox;
+        panel._pages.Turn(0);
+        Named("Play").GrabFocus(); await Press(JoyButton.RightShoulder);
+        require(panel._pages.Shown == 1 && Focus() == "TabHdEffects" && panel._padLine.Text == "A Choose   B Back   LB RB Pages", $"RB turns the page: {panel._pages.Shown}, {Focus()}, {panel._padLine.Text}");
+        viewport.GuiReleaseFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        require(Focus() != "none", "the focus is never lost");
+        await Press(JoyButton.B);
+        require(panel._pages.Shown == 0, "B leads back to the first page");
+        await Press(JoyButton.B); await Press(JoyButton.B);
+        require(Focus() == "Quit" && panel.IsOpen, "then to Quit, which it does not press: " + Focus());
+        Named("ChooseFolder").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        require(panel._padLine.Text.Contains("takes no gamepad", StringComparison.Ordinal), "the window of the system is told: " + panel._padLine.Text);
+        Named("InstallFromSteam").GrabFocus(); await Press(JoyButton.A);
+        require(panel._steamGuide.Visible, "A opens the steps for Steam");
+        await Press(JoyButton.B);
+        require(!panel._steamGuide.Visible && Focus() == "InstallFromSteam", "B closes them: " + Focus());
+        panel._screen.GrabFocus(); await Press(JoyButton.A);
+        require(panel._screen.GetPopup().Visible, "A opens a list");
+        await Press(JoyButton.B);
+        require(!panel._screen.GetPopup().Visible && Focus() == "HdScreen" && panel._pages.Shown == 0, "B closes the list and does nothing else: " + Focus());
+        var (line, size) = (panel._padLine.GetGlobalRect(), viewport.GetVisibleRect().Size);
+        require(line.Position.X >= 0 && line.End.X <= size.X && line.End.Y <= size.Y && !line.Intersects(panel._panel.GetGlobalRect()), $"the line lies under the panel, whole: {line}, panel {panel._panel.GetGlobalRect()}");
+        panel.Pad = hand;
+        GD.Print("self-test launcher pad PASS B, pages, lists, prompts, focus");
     }
 
     /// <summary>At 1280x800 nothing of the shown page is cut, and from the tab every control on the screen that takes a choice is reached with the arrows (the gamepad's cross) and with Tab, and lies under its own pointer.</summary>

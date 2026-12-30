@@ -9,6 +9,8 @@ namespace Arcanum.TerrainViewer;
 public partial class LauncherPanel
 {
     private Button _quit = null!;
+    // The drop-down list that was open in the last frame: the B that closed it, or finds it open still, is for it alone.
+    private OptionButton? _openList;
     internal Label _padLine = null!;
 
     /// <summary>The signs of the pad in hand; null while the mouse or the keyboard is.</summary>
@@ -26,13 +28,14 @@ public partial class LauncherPanel
 
     private void SyncPad()
     {
+        _openList = GetViewport().GuiGetFocusOwner() is OptionButton button && button.GetPopup().Visible ? button : null;
         var family = Pad();
         _padLine.Visible = family is not null;
         if (family is not { } signs) return;
         // A button that went away with the focus on it (a folder taken, another page) leaves none, and the engine would then take no direction.
         FocusFirst();
         var focus = GetViewport().GuiGetFocusOwner();
-        _padLine.Text = LauncherPadWords.Line(signs, PadBack(focus), _pages.Several, focus is OptionButton list && list.GetPopup().Visible, OnSystemWindow(focus), _candidates.GetChildCount() > 0);
+        _padLine.Text = LauncherPadWords.Line(signs, PadBack(focus), _pages.Several, _openList is not null, OnSystemWindow(focus), _candidates.GetChildCount() > 0);
         var size = GetViewport().GetVisibleRect().Size;
         _padLine.AddThemeFontSizeOverride("font_size", Math.Max(14, (int)Math.Round(18 * size.Y / 1080)));
         // Centred in the strip under the panel; the build's name has the right corner.
@@ -45,7 +48,7 @@ public partial class LauncherPanel
     public override void _UnhandledInput(InputEvent input)
     {
         if (!IsOpen || input is not InputEventJoypadButton { Pressed: true } press) return;
-        if (press.ButtonIndex is JoyButton.LeftShoulder or JoyButton.RightShoulder) _pages.Step(press.ButtonIndex == JoyButton.LeftShoulder ? -1 : 1);
+        if (press.ButtonIndex is JoyButton.LeftShoulder or JoyButton.RightShoulder && _openList is null) _pages.Step(press.ButtonIndex == JoyButton.LeftShoulder ? -1 : 1);
         else if (press.ButtonIndex == JoyButton.B) StepBack();
         else return;
         GetViewport().SetInputAsHandled();
@@ -53,6 +56,7 @@ public partial class LauncherPanel
 
     private void StepBack()
     {
+        if (_openList is { } list) { list.GetPopup().Hide(); _openList = null; return; }
         switch (PadBack(GetViewport().GuiGetFocusOwner()))
         {
             case LauncherStep.CloseSteam: SteamGuideRequested?.Invoke(); _steam.GrabFocus(); break;

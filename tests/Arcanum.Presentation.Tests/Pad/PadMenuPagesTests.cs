@@ -290,6 +290,15 @@ public sealed class PadMenuPagesTests
             return new(name, game.Pad, () => string.Join(", ", game.Done) + "|" + game.Presses + "|" + game.Saves?.Prompt + "|" + game.Menu?.QuitPending, game.Follow);
         }
         foreach (var window in new[] { AreaMenuWindow.InPlay, AreaMenuWindow.Main }) yield return () => Scene("menu " + window, game => game.Open(window));
+        foreach (var id in new[] { PadPages.Movie, PadPages.Slides })
+            yield return () =>
+            {
+                // One press ends one part, and the next part runs at once.
+                var parts = 0;
+                var pad = new PadDriver(new PadStack(new PadPages(screen => new PadOriginalPage(screen), new PadShowPage(id, "Next", null, () => true, _ => parts++))));
+                pad.Stack.Follow(id); pad.Wait(.5);
+                return new(id, pad, () => parts.ToString(System.Globalization.CultureInfo.InvariantCulture), () => pad.Stack.Follow(id));
+            };
         yield return () => Scene("options", game => game.Open(AreaMenuWindow.InPlay).OpenOptionsWindow());
         yield return () => Scene("question of the closed window", game => game.Close = "Quit?");
         yield return () => Scene("question of the HD pack", game => game.Pack = "The pack cannot be used.");
