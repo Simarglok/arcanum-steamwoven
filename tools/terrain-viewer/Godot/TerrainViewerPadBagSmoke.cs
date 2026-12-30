@@ -203,7 +203,7 @@ public partial class ViewerToolsApp
         require(layers.Top is PadBagPage && layers.Focus == "bag " + item && PadBagState() == start, $"{look}: B leaves the thing where it was: {PadBagState()}");
         var to = cells[true].Last();
         await press(JoyButton.RightStick);
-        // Somebody types on the machine while a button is down: nothing of it reaches an automated run, so the next press of the pad still counts. Without a window there is no gate.
+        // Somebody types on the machine while a button is down: no event of it reaches an automated run, so the next press of the pad still counts. Without a window there is no gate.
         if (DisplayServer.GetName() != "headless")
         {
             var (pressing, dropped) = (press(JoyButton.Misc1), AutomatedPointerGate.Dropped);
@@ -212,6 +212,7 @@ public partial class ViewerToolsApp
             await pressing;
             require(AutomatedPointerGate.Dropped >= dropped + 2, $"{look}: a key of the machine is kept out of the run: {AutomatedPointerGate.Dropped - dropped}");
         }
+        await PadRollAsync(look, () => layers.Top.Elements().Single(element => element.Id == PadBagMovePage.InHand).Box, thing.Slot % 10 + thing.Width < 10, thing.Slot / 10 + thing.Height < 12, require, frames, press);
         await Carry(to); await press(JoyButton.A);
         var moved = PadBagState();
         require(Thing().Slot == to && layers.Focus == "bag " + item && Named("You moved ", item) && _inventoryStatus.StartsWith("moved ", StringComparison.Ordinal), $"{look}: A lays it down at {to}: {_inventoryStatus} '{layers.Notice!()}'");
@@ -239,6 +240,22 @@ public partial class ViewerToolsApp
         require(PadBagState() == rows, $"{look}: the window's button makes the same rows: {PadBagState()} / {rows}");
         await Arrange();
         require(PadBagState() == columns, $"{look}: and the same columns: {PadBagState()} / {columns}");
+    }
+
+    // The thumb rolls over the D-pad: the second direction is pressed and let go while the first is down. Each is one cell; then the thing goes back.
+    private async Task PadRollAsync(string look, Func<PadBox> hand, bool right, bool down, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press)
+    {
+        var (first, second) = (down ? JoyButton.DpadDown : JoyButton.DpadUp, right ? JoyButton.DpadRight : JoyButton.DpadLeft);
+        var from = hand();
+        foreach (var (button, pressed) in new[] { (first, true), (second, true), (second, false), (first, false) })
+        {
+            GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = button, Pressed = pressed, Device = SimulatedPadId });
+            await frames(2);
+        }
+        var to = hand();
+        require(Math.Sign(to.X - from.X) == (right ? 1 : -1) && Math.Sign(to.Y - from.Y) == (down ? 1 : -1), $"{look}: {second} pressed while {first} is held moves the thing too: {from} / {to}");
+        await press(right ? JoyButton.DpadLeft : JoyButton.DpadRight); await press(down ? JoyButton.DpadUp : JoyButton.DpadDown);
+        require(hand() == from, $"{look}: one press each leads back: {from} / {hand()}");
     }
 
     // The left stick pushed in for some seconds.
