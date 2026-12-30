@@ -233,7 +233,8 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         if (client.HeroBody is { } hero) keep.Add(Units(OnView(hero)));
         Speech = [.. client.SpeechBoxes().Select(Units)];
         keep.AddRange(Speech);
-        keep.AddRange(Hud);
+        if (_pad.Hud.Stands) keep.AddRange(_pad.Hud.Elements.Select(element => element.Box));
+        keep.AddRange(_pad.SlotBoxes);
         KeepInView = keep;
         // Not over the edge a television hides, nor over the line of prompts and what is told beside it.
         var free = Units(_view);
@@ -245,7 +246,8 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     private AreaDrawCommand? Body(AreaObjectKey key) => _near.Body(key);
 
     public IReadOnlyList<PadNamed>? Near { get; private set; }
-    public IReadOnlyList<PadBox> Hud => _pad.Hud.Stands ? [.. _pad.Hud.Elements.Select(element => element.Box)] : [];
+    // Without the slots, which go when the names come.
+    public IReadOnlyList<PadBox> Hud => _pad.Hud.Stands ? [.. _pad.Hud.Values.Select(element => element.Box)] : [];
     public IReadOnlyList<PadBox> Speech { get; private set; } = [];
     public bool HasNear => _list.Count > 0;
     public bool NamesStand => _pad.Names is { ListBox: null };

@@ -134,7 +134,7 @@ public sealed class PadHudMessages
 /// <summary>
 /// The HUD of the pad as elements: small plates at the edges, the middle stays free. At the left below the values of the hero, over them the companions; at the
 /// right above the clock and what holds now; at the left above the messages. Whatever a colour tells stands there as a word or a number too.
-/// Free for later: the ten slots at the right below, the points of a turn in the middle below, the order of the turns in the middle above.
+/// At the right below stand the slots (<see cref="PadSlots"/>). Free for later: the points of a turn in the middle below, the order of the turns in the middle above.
 /// </summary>
 public static class PadHud
 {

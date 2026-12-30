@@ -49,6 +49,15 @@ public partial class TerrainViewerApp
             RefreshAreaStatus();
             return true;
         }
+        PressHotkey(entry, dragged);
+        return true;
+    }
+
+    /// <summary>The press itself, the same for a key and for the pad: an entry of the bar, or without one the latest recent action.</summary>
+    /// <returns>What came of it; null when nothing was activated, which <see cref="_hotkeyNotice"/> explains.</returns>
+    private string? PressHotkey(int? entry, bool dragged = false)
+    {
+        var session = _areaSession!;
         // Another critter's turn ends the key handler for the digits (0x54DE50); the character A has no such test (HK8).
         var round = session.QueryCombatRound();
         var otherActs = entry is not null && InTurnBasedRound && round is not null && !round.Actor.IsHero;
@@ -57,10 +66,9 @@ public partial class TerrainViewerApp
         {
             _hotkeyNotice = otherActs ? "hotkey ignored: another critter's turn" : dragged ? $"hotkey {KeyName(entry!.Value)}: being dragged" : $"hotkey {(entry is { } e ? KeyName(e) : "A")}: empty";
             RefreshAreaStatus();
-            return true;
+            return null;
         }
-        ActivateHotkey(target, entry is { } at ? KeyName(at) : "A");
-        return true;
+        return ActivateHotkey(target, entry is { } at ? KeyName(at) : "A");
     }
 
     /// <summary>An item held in the inventory window dropped on entry <paramref name="slot"/> (the window owns every key while open).</summary>
@@ -116,7 +124,8 @@ public partial class TerrainViewerApp
     private bool SpellEndsDialog(int spell) => SpellCasterNow() is not null && _spellRecords is { } records && spell >= 0 && spell < records.Length && records[spell].Data.Enabled;
 
     /// <summary>The activation (0x54FCF0): the PC's test, then the entry's type.</summary>
-    private protected void ActivateHotkey(HotkeyEntry entry, string key)
+    /// <returns>What came of it.</returns>
+    private protected string ActivateHotkey(HotkeyEntry entry, string key)
     {
         var session = _areaSession!;
         var life = session.QueryHeroLife()?.Status;
@@ -149,6 +158,7 @@ public partial class TerrainViewerApp
         _hotkeyNotice = $"hotkey {key}: {outcome}";
         GD.Print($"ARC-UI-022 hotkey-activate key={key} entry={Describe(entry)} outcome={outcome}");
         RefreshAreaStatus();
+        return outcome;
     }
 
     // The type-4 branch: the wielded weapon goes straight to 0x57C080; another item is first wielded into slot 1004. The wield is a move, so

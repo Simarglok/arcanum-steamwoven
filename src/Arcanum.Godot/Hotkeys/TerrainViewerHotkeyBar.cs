@@ -315,9 +315,16 @@ public partial class TerrainViewerApp
         if (WorldMapOpen) return; // ARC-UI-2306
         if (!HotkeysActive || _areaSession is not { } session) return;
         _hotkeyBarClicksForSelfTest++;
+        PressRecentAction(session, index);
+    }
+
+    /// <summary>One of the two recent actions, by its button or by the pad.</summary>
+    /// <returns>What came of it; null for an empty one.</returns>
+    private string? PressRecentAction(GameSessionOwner session, int index)
+    {
         var action = session.QueryHotkeys().Recent[index];
-        if (action.IsEmpty) { _hotkeyNotice = $"recent action {index + 1}: empty"; RefreshAreaStatus(); return; }
-        ActivateHotkey(action, index == 0 ? "A" : "recent 2");
+        if (action.IsEmpty) { _hotkeyNotice = $"recent action {index + 1}: empty"; RefreshAreaStatus(); return null; }
+        return ActivateHotkey(action, index == 0 ? "A" : "recent 2");
     }
 
     /// <summary>The spell pane's spell or the weapon pane's slot under a right press.</summary>

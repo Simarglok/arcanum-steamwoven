@@ -1,0 +1,167 @@
+using Arcanum.Data.Magic;
+using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Pad;
+using Arcanum.Session;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Magic;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+public partial class ViewerToolsApp
+{
+    /// <summary>
+    /// The part of the stage "pad" for the page of spells, in both rule modes with HD on and off: it opens on the college the pane remembers and a college under the focus becomes the pane's; the mouse's pane stands there with
+    /// the same college; A casts and only the choice of a target stands there then; A ends a kept-up spell; a spell of the held weapon is cast from it, and one for a thing opens the bag.
+    /// </summary>
+    private async Task PadSpellsAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> shift, Func<bool> drawn)
+    {
+        var (session, settings) = (_areaSession!, _gameSettings);
+        var (rules, college) = (session.Rules.Mode, _spellCollege);
+        PadElement[] Rows(string list) => [.. _pad.Layers.Top.Elements().Where(element => element.List == list)];
+        string State() => $"{StackText()} focus '{_pad.Layers.Focus}' notice '{_pad.Layers.Notice?.Invoke()}' {_spellNotice}";
+        void Rest() => session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Fatigue = 1000 });
+        async Task Down(string to)
+        {
+            // frames: one press for each row at most, not a wait
+            for (var i = 0; i < 24 && _pad.Layers.Focus != to; i++) await press(JoyButton.DpadDown);
+            require(_pad.Layers.Focus == to, $"the D-pad reaches '{to}': {State()}");
+        }
+        try
+        {
+            for (long until = 0; (_spellData?.Data is null || SpellCasterNow() is null) && SmokeWaiting(ref until);) { AdoptSpellData(); await frames(1); }
+            require(_spellData?.Data is not null && SpellCasterNow() is not null, "the spells are read and the hero can cast");
+            var known = PadSmokeSpell(session, require);
+            var home = known / SpellBookRules.Ranks;
+            foreach (var (mode, hd) in new[] { (RuleMode.Steamwoven, true), (RuleMode.Original, false), (RuleMode.Steamwoven, false), (RuleMode.Original, true) })
+            {
+                var look = $"spells, {mode}, {(hd ? "HD" : "Original look")}";
+                require(session.SelectRules(mode) != GameSessionDisposition.Rejected, look + " chosen");
+                _gameSettings = _gameSettings with { HdInterface = hd }; SyncInterfaceHd(); await frames(3);
+                Rest(); _spellCollege = home;
+                await PadGoToAsync(PadTab.Spells, require, press);
+                require(drawn() && _pad.Layers.Top is PadSpellsPage && _spellCollege == home, $"{look}: the page is the pad's and leaves the college: {State()}");
+
+                // ---- the book ----
+                var spells = AreaSpellCasting.Known(session, _spellData!.Data);
+                var ranks = session.QueryHeroSpellBook()!.Ranks;
+                require(Rows("colleges").Select(row => row.Grey).SequenceEqual(ranks.Select(rank => rank == 0)), $"{look}: the colleges without a spell are dim");
+                foreach (var row in Rows("spells"))
+                {
+                    var number = int.Parse(row.Id["spell ".Length..], System.Globalization.CultureInfo.InvariantCulture);
+                    var one = spells.FirstOrDefault(spell => spell.Spell == number);
+                    require(one is null ? row is { Grey: true, Detail: "not learned" } : !row.Grey && row.Text == one.Name && row.Detail.EndsWith($"{one.Cost} fatigue", StringComparison.Ordinal), $"{look}: '{row.Text}' '{row.Detail}' is as the pane has it");
+                    require(_pad.Canvas!.Picture(row.Picture!) == Art(HotkeyBarRules.SpellIcon(number)!.Value)?[0] && _pad.Canvas.Picture(row.Picture!) is not null, $"{look}: its icon is the pane's");
+                }
+                await press(JoyButton.DpadLeft);
+                // frames: one press for each college at most, not a wait
+                for (var i = 0; i < SpellBookRules.Colleges && _pad.Layers.Focus != $"college {(home + 1) % SpellBookRules.Colleges}"; i++) await press(JoyButton.DpadDown);
+                require(_spellCollege == (home + 1) % SpellBookRules.Colleges && session.QuerySpellCollege() == _spellCollege, $"{look}: the college under the focus is the pane's and the save's: {_spellCollege} {session.QuerySpellCollege()}");
+                await shift();
+                require(!drawn() && _spellPane is { Shown: true }, $"{look}: with a key the original's pane stands there: {State()}");
+                ((IViewerPadSpellsHost)this).SpellCollege = home;
+                await press(JoyButton.LeftStick);
+                require(drawn() && _spellCollege == home && _pad.Layers.Focus == $"college {home}", $"{look}: what the mouse chose stays: {_spellCollege} {State()}");
+
+                // ---- a cast ----
+                await press(JoyButton.DpadRight);
+                await Down($"spell {known}");
+                await press(JoyButton.A);
+                require(_spellPane is { Shown: false } && _spellTargeting?.Spell == known && _spellTargeting.Item is null && _pad.Layers.Top is PadChoicePage, $"{look}: A closes the page and the choice of a target stands there: {State()}");
+                require(session.QueryHotkeys().Recent[0] is { Kind: Arcanum.Simulation.Hotkeys.HotkeyKind.Spell } recent && recent.Index == known, $"{look}: it is the last action, as after a press in the pane");
+                await press(JoyButton.B);
+                require(PadWorldShown(), $"{look}: B leads to the world: {State()}");
+
+                // ---- a kept-up spell ----
+                Rest();
+                if (StartMaintainedSpellForSmoke(session, SessionSpellCaster.Hero, [SessionSpellCaster.Hero]) is { } kept)
+                {
+                    await PadGoToAsync(PadTab.Spells, require, press);
+                    require(Rows("kept") is [{ Grey: false } row] && row.Text == AreaSpellsPage.SpellName(_spellData.Data, kept.Spell.Data.Number), $"{look}: the kept-up spell has its row: {State()}");
+                    await Down($"kept {kept.Run}");
+                    var stops = _maintainStopsForSelfTest;
+                    await press(JoyButton.A);
+                    require(_maintainStopsForSelfTest == stops + 1 && session.QuerySpellRuns()[kept.Run] is null && Rows("kept") is [{ Grey: true }], $"{look}: A ends it: {State()}");
+                    await press(JoyButton.B);
+                }
+                else require(false, look + ": a spell is kept up");
+                await PadHeldSpellsAsync(look, known, require, press, Rest, Rows, Down, State);
+            }
+            GD.Print($"ARC-GPAD-6612 pad spells PASS spell={known}");
+        }
+        finally
+        {
+            CancelTargetModes("pad smoke"); CloseOtherInterfaceWindows(); _spellPane?.HidePane();
+            session.SelectRules(rules); (_gameSettings, _spellCollege) = (settings, college); SyncInterfaceHd();
+        }
+    }
+
+    // The weapon in the hand is lent two spells: one at a person and one at a thing in the bag.
+    private async Task PadHeldSpellsAsync(string look, int aimed, Action<bool, string> require, Func<JoyButton, Task> press, Action rest, Func<string, PadElement[]> rows, Func<string, Task> down, Func<string> state)
+    {
+        const int identify = 9;
+        var weapon = _areaSession!.QueryEquipment().Worn.FirstOrDefault(worn => worn.Slot == EquipmentSlot.Weapon);
+        require(weapon is not null, "the hero holds a weapon");
+        var complexity = Math.Clamp(2 - (SpellCasterNow()?.Facts(SessionSpellCaster.Hero)?.Aptitude ?? 0), 2, EquipmentLimits.MaxMagnitude);
+        (_lentItemSpellsForSelfTest, _weaponPaneCache) = (new(weapon!.Entity, SessionSpellCaster.Hero, 14, [aimed, identify, 10000, 10000, 10000], 7, complexity, ItemSpellPaneRules.IdentifiedFlag), null);
+        try
+        {
+            foreach (var (slot, bag) in new[] { (0, false), (1, true) })
+            {
+                rest();
+                await PadGoToAsync(PadTab.Spells, require, press);
+                require(rows("held").Length == 2 && _pad.Layers.Top.Elements().Single(element => element.Id == "held head").Detail == "7 charges", $"{look}: the weapon's two spells and its charges: {state()}");
+                await down($"held {slot}");
+                await press(JoyButton.A);
+                require(_spellTargeting?.Item == weapon.Entity && _spellPane is { Shown: false } && _itemPaneItem is null, $"{look}: A casts from the weapon: {state()}");
+                require(InventoryOpen == bag && StackText() == (bag ? "Game>Inventory>SpellTarget" : "Game>SpellTarget"), $"{look}: {(bag ? "the bag opens for a spell on a thing" : "the choice of a target")}: {state()}");
+                // frames: B once for the choice and once for the bag, not a wait
+                for (var i = 0; i < 2 && !PadWorldShown(); i++) await press(JoyButton.B);
+                require(PadWorldShown(), $"{look}: B leads to the world from the {(bag ? "bag" : "choice")}: {state()}");
+            }
+        }
+        finally { (_lentItemSpellsForSelfTest, _weaponPaneCache) = (null, null); }
+    }
+
+    // A college spell of the hero's that is cast at a person; without one he learns the first of a college.
+    private int PadSmokeSpell(GameSessionOwner session, Action<bool, string> require)
+    {
+        var spell = LearnSmokeSpell(session, _spellRecords!, record => record.Data is { Enabled: true, IsTechnology: false } && record.Data.Number < SpellRecord.CollegeSpells && record.Areas.Length > 0
+            && (record.Areas[0].Targets & 0x40) != 0 && !SpellUiRules.CastsAtOnce(record.Areas[0].Targets) && !SpellUiRules.TargetsInventory(record.Areas[0].Targets) && (record.Areas[0].Targets & SpellUiRules.DamagedBit) == 0, require);
+        require(spell is not null, "the hero knows a spell for a person");
+        return spell!.Data.Number;
+    }
+
+    // The page with a mage's book, two spells kept up and a staff, for the image archive.
+    private async Task PadSpellsCaptureAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<string, Task> save)
+    {
+        var session = _areaSession!;
+        for (long until = 0; (_spellData?.Data is null || SpellCasterNow() is null) && SmokeWaiting(ref until);) { AdoptSpellData(); await frames(1); }
+        var known = PadSmokeSpell(session, require);
+        session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Fatigue = 1000 });
+        var kept = StartMaintainedSpellForSmoke(session, SessionSpellCaster.Hero, [SessionSpellCaster.Hero]);
+        var weapon = session.QueryEquipment().Worn.First(worn => worn.Slot == EquipmentSlot.Weapon);
+        (_lentItemSpellsForSelfTest, _weaponPaneCache, _spellCollege) = (new(weapon.Entity, SessionSpellCaster.Hero, 14, [known, 9, 10000, 10000, 10000], 7, 60, ItemSpellPaneRules.IdentifiedFlag), null, known / SpellBookRules.Ranks);
+        try
+        {
+            await PadGoToAsync(PadTab.Spells, require, press);
+            await mouse(); await frames(2);
+            await save("spells-mouse");
+            await press(JoyButton.LeftStick); await press(JoyButton.DpadLeft);
+            await save("spells-college");
+            await press(JoyButton.A);
+            await save("spells");
+            await press(JoyButton.DpadDown);
+            await save("spells-not-learned");
+            await press(JoyButton.B);
+        }
+        finally
+        {
+            (_lentItemSpellsForSelfTest, _weaponPaneCache) = (null, null);
+            if (kept is { } run && session.QueryMaintainBar().SlotOf(run.Run) is { } slot) SpellCasterNow()!.StopMaintainedSpell(slot);
+        }
+    }
+}
