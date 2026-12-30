@@ -39,6 +39,13 @@ public sealed record PadSheetGroup(int Part, int Column, string Heading, IReadOn
 /// <param name="FloorPoints">The unspent points when the sheet opened; null while no point can be moved.</param>
 public sealed record PadHeroPages(AreaCharacterSheetView View, AreaStatsPageView Stats, AreaSkillsPageView Skills, AreaTechPageView Crafts, AreaSchemesPageView? Schemes, int? FloorPoints)
 {
+    /// <summary>Another value whenever the pages may have changed. The window opens and closes without a new revision, so the floor of the points belongs to it.</summary>
+    public static object StampOf(GameSessionOwner session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return (session, session.Version.Revision, session.QueryHeroEditorFloor());
+    }
+
     /// <summary>The pages of a session's hero or of the draft of a new one; null without a hero.</summary>
     public static PadHeroPages? Of(GameSessionOwner session, AreaCharacterSheetTexts texts, SkillTexts? skillTexts)
     {
@@ -121,7 +128,7 @@ public sealed class PadCharacterSheet
         return Points(new($"skill {row.Index}", row.Name, $"{row.Level}", row.Name, row.Description ?? string.Empty)
         {
             Button = Enum.GetValues<SkillBarButton>().Where(button => HotkeyBarRules.ButtonSkill((int)button) == row.Index).Select(button => (SkillBarButton?)button).FirstOrDefault(),
-        }, AreaSheetPage.Skill, row.Index, row.Points - row.FloorPoints, 1, $"Level {row.Level} of 20{(row.TrainingName is { } training ? ", " + training : "")}", need);
+        }, AreaSheetPage.Skill, row.Index, row.Points - row.FloorPoints, row.NextPointKeyStat == 0 ? 0 : 1, $"Level {row.Level} of 20{(row.TrainingName is { } training ? ", " + training : "")}", need);
     }
 
     private PadSheetLine Craft(AreaTechRow row)
@@ -133,7 +140,7 @@ public sealed class PadCharacterSheet
         {
             Steps = [.. Enumerable.Range(1, most).Select(degree => new PadSheetStep(string.Join(": ", new[] { _texts.TechDegreeName(degree), _texts.SchematicName(row.Discipline, degree) }.OfType<string>()),
                 degree <= row.Degree ? "known" : $"{minimum}: {AutoLevelRules.DegreeMinimumIntelligence(degree)}", degree <= row.Degree))],
-        }, AreaSheetPage.Tech, row.Discipline, row.Degree - row.FloorDegree, 1, $"{_texts.TechDegreeName(row.Degree)}{(row.CountingDegree < row.Degree ? "; counts as " + _texts.TechDegreeName(row.CountingDegree) : "")}");
+        }, AreaSheetPage.Tech, row.Discipline, row.Degree - row.FloorDegree, row.Degree < most ? 1 : 0, $"{_texts.TechDegreeName(row.Degree)}{(row.CountingDegree < row.Degree ? "; counts as " + _texts.TechDegreeName(row.CountingDegree) : "")}");
     }
 
     private PadSheetLine? College(int college)
@@ -144,7 +151,7 @@ public sealed class PadCharacterSheet
         {
             Steps = [.. page.Spells.Select(spell => new PadSheetStep(spell.Name,
                 spell.State == AreaSpellState.Known ? "known" : $"{_texts.Line(1)}: {spell.MinimumLevel}, {willpower}: {spell.MinimumWillpower}", spell.State == AreaSpellState.Known))],
-        }, AreaSheetPage.Spell, college, page.Rank - page.FloorRank, 1, tab.Mastered ? "Mastered" : "");
+        }, AreaSheetPage.Spell, college, page.Rank - page.FloorRank, page.Rank < AreaSpellsPage.Ranks ? 1 : 0, tab.Mastered ? "Mastered" : "");
     }
 
     private PadSheetLine Plain(string id, string name, string value, int hint) => Hint(hint, name) is var (title, text) ? new(id, name, value, title, text) : throw new InvalidOperationException();
@@ -155,12 +162,15 @@ public sealed class PadCharacterSheet
         AreaSheetPage.Stat => AreaStatsPage.Track(row), AreaSheetPage.Skill => AreaSkillsPage.Track(row), AreaSheetPage.Tech => (AdvancementTrack.TechDiscipline, row), _ => (AdvancementTrack.College, row),
     };
 
+    // A cost of 0 says that the line has no step more.
     private PadSheetLine Points(PadSheetLine line, AreaSheetPage page, int row, int bought, int cost, params string[] facts)
     {
         facts = [.. facts.Where(fact => fact.Length > 0)];
         var (track, index) = TrackOf(page, row);
         if (_game.Point(track, index, spend: true) is not { } more || _game.Point(track, index, spend: false) is not { } less) return line with { Points = (page, row), Facts = facts };
         if (more.Changed) cost = more.Points;
+        // The rules look at the points before the maximum; without a point to spend a full line would name a cost.
+        if (cost == 0 && more.Status == PointChangeStatus.NotEnoughPoints) more = more with { Status = PointChangeStatus.AtMaximum };
         var missing = more.Changed ? null : Refusal(page, row, more, spend: true);
         var most = more.Status == PointChangeStatus.AtMaximum;
         // A step back that something else holds; that nothing was bought needs no word.

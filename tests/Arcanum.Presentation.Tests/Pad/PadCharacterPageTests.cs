@@ -1,4 +1,5 @@
 using System.Text;
+using Arcanum.Data.Characters;
 using Arcanum.Data.Content;
 using Arcanum.Data.Fixes;
 using Arcanum.Data.Messages;
@@ -26,9 +27,9 @@ public sealed class PadCharacterPageTests
         Mes("{7}{Derived}{8}{Resists}{17}{No higher}{18}{Too few points}{21}{Skill is full}{28}{A skill leans on it}{33}{Raise dexterity}{106}{Health\nHow much you can take.}{109}{Strength\nHow hard you hit.}{118}{Load\nWhat you can carry.}{128}{Magick shield\nAgainst spells.}"),
         null, null, gameSchemeNames: Mes("{0}{By hand}{50}{Brawler}"), userSchemeNames: Mes("{1}{My own}"));
 
-    private static GameSessionOwner Hero(int points = 5)
+    private static GameSessionOwner Hero(int points = 5, int stats = 8, int level = 1)
     {
-        var hero = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, points, 0, null, null, 385, []);
+        var hero = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [.. Enumerable.Repeat(stats, 8), 0, 0], level, points, 0, null, null, 385, []);
         var load = new AreaHeroLoad(AreaHeroStatus.Ready, AreaStartingHero.Find("half-elf-male")!, hero, 2352, 0, null, "synthetic");
         return AreaTransitionCoordinator.CreateSession(ConversationSessionFixture.Clock, Guid.NewGuid(), Guid.NewGuid(), AreaGridSession.Cell(AreaGridSession.Spawn), 1, load).Owner!;
     }
@@ -43,7 +44,7 @@ public sealed class PadCharacterPageTests
         public string Screen { get; init; } = PadPageFrame.ScreenOf(PadTab.Character);
         public bool Open => Game.Window == Screen;
 
-        public object? Stamp => Open ? (Session, Session.Version.Revision, Person, Texts) : null;
+        public object? Stamp => Open ? (PadHeroPages.StampOf(Session), Person, Texts) : null;
         public PadHeroPages? Hero => Open && Person is null ? PadHeroPages.Of(Session, Texts, SkillTexts) : null;
         public PointChange? Point(AdvancementTrack track, int index, bool spend) => Open && Person is null ? Session.QueryHeroPoint(track, index, spend) : null;
         public AreaNpcSheetPages? Person { get; set; }
@@ -217,6 +218,48 @@ public sealed class PadCharacterPageTests
         play.Go("stat 4").Press(A).Go("skill 1").Press(A).Go("stat 4");
         StringAssert.EndsWith(play.Facts, "A skill leans on it");
         Assert.DoesNotContain("X ", play.Pad.Prompts);
+    }
+
+    [TestMethod]
+    public void One_step_back_at_a_skill_returns_several_points_when_its_level_stays()
+    {
+        var sheet = new Sheet { Session = Hero(points: 5, stats: 20) };
+        // An effect holds the level at 20, so the game takes points back until it changes: all of them.
+        Assert.AreEqual(GameSessionDisposition.Changed, sheet.Session.AddHeroEffect(sheet.Session.Version, new(120, [new(EffectAttributeKind.BasicSkill, 1, EffectChangeOperator.Add, 20)]), EffectCause.Spell).Disposition);
+        var play = Open(sheet).Go("skill 1").Press(A, A, A);
+        Assert.AreEqual(2, play.Points);
+        play.Press(X);
+        Assert.AreEqual((5, "+Skill 1, +Skill 1, +Skill 1, -Skill 1"), (play.Points, string.Join(", ", play.Sheet.Orders)));
+    }
+
+    [TestMethod]
+    public void A_full_line_names_no_next_step_also_without_a_point_to_spend()
+    {
+        foreach (var (id, words) in new[] { ("skill 1", "Skill is full"), ("college 5", "This is the most there is"), ("craft 0", "This is the most there is") })
+            foreach (var left in new[] { 0, 3 })
+            {
+                var steps = id == "craft 0" ? 7 : 5;
+                var play = Open(new() { Session = Hero(steps + left, stats: 20, level: 50) }).Go(id);
+                for (var i = 0; i < steps; i++) play.Press(A);
+                Assert.AreEqual(left, play.Points, id);
+                StringAssert.Contains(play.Facts, words, $"{id}, {left} points left");
+                Assert.DoesNotContain("next step", play.Facts, $"{id}, {left} points left");
+            }
+    }
+
+    [TestMethod]
+    public void A_sheet_that_was_closed_with_the_mouse_and_opened_again_starts_from_the_kept_points()
+    {
+        var play = Open().Go("stat 2").Press(A);
+        Assert.AreEqual("Strength +1", play.The("stat 2").Text);
+        // The mouse closes and opens the window; the pad's page is not drawn meanwhile and the session has no new revision.
+        play.Sheet.Session.CloseHeroEditor();
+        play.Sheet.Session.OpenHeroEditor();
+        Assert.AreEqual("Strength", play.The("stat 2").Text);
+        play.Pad.Wait(.02);
+        Assert.DoesNotContain("X ", play.Pad.Prompts);
+        play.Press(B);
+        Assert.IsFalse(play.Sheet.Open, "nothing is left to ask about");
     }
 
     [TestMethod]

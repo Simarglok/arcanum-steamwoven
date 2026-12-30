@@ -36,7 +36,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     AreaLogbookView? IViewerPadPagesHost.Logbook => LogbookOpen ? _logbookPanel?._view : null;
     void IViewerPadPagesHost.ChooseLogbookTab(AreaLogbookTab tab) => SelectLogbookTab(tab);
     private GameSessionOwner? PadSheetSession => SheetOpen ? _areaSession : null;
-    object? IViewerPadSheetHost.SheetStamp => PadSheetSession is { } session ? (session, session.Version.Revision) : null;
+    object? IViewerPadSheetHost.SheetStamp => PadSheetSession is { } session ? PadHeroPages.StampOf(session) : null;
     PadHeroPages? IViewerPadSheetHost.SheetPages => PadSheetSession is { } session ? PadHeroPages.Of(session, _sheetArtContent?.Texts ?? NoSheetTexts, _skillTexts?.Texts) : null;
     PointChange? IViewerPadSheetHost.SheetPoint(AdvancementTrack track, int index, bool spend) => PadSheetSession?.QueryHeroPoint(track, index, spend);
     AreaSpellsPageView? IViewerPadSheetHost.SheetCollege(int college)

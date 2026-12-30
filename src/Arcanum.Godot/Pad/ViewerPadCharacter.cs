@@ -33,7 +33,7 @@ internal interface IViewerPadSheetHost
 internal sealed class ViewerPadCharacter(IViewerPadSheetHost client, PadMeasure measure, bool creation) : IPadCharacterPort
 {
     private AreaCreationEditor? Editor => creation && client.AnyMenu is { Window: AreaMenuWindow.CharacterEditor, QuitPending: false, Editor: { Disposed: false } editor } ? editor : null;
-    private object? Revision => !creation ? client.SheetStamp : Editor is { } editor ? (editor.Draft, editor.Draft.Version.Revision) : null;
+    private object? Revision => !creation ? client.SheetStamp : Editor is { } editor ? PadHeroPages.StampOf(editor.Draft) : null;
 
     public object? Stamp => Revision is { } revision ? (revision, Person, client.SheetTexts, client.SheetSkillTexts, client.SheetSpells) : null;
     public PadHeroPages? Hero => Person is not null ? null : !creation ? client.SheetPages : Editor is { } editor ? PadHeroPages.Of(editor.Draft, Texts, client.SheetSkillTexts) : null;
