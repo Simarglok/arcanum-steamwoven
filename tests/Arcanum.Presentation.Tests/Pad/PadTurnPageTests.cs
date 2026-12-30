@@ -1,6 +1,7 @@
 using Arcanum.Input;
 using Arcanum.Presentation.Pad;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using static Arcanum.Input.ControllerButtons;
@@ -196,31 +197,27 @@ public sealed class PadTurnPageTests
         static string Lines(PadTurnPlan plan, HitLocation? aim) => string.Join(", ", PadTurnWords.Lines(plan, aim).Select(line => line.Text + " " + line.Detail));
     }
 
+    private static readonly PadTurnPlan Strikes = new(PadTurnEnd.Strikes) { Way = [new(1, 1)], Walked = 1, WayCost = 1, BlowCost = 5, Points = 8, Left = 2 };
+    private static readonly PadTurnPlan TooFar = new(PadTurnEnd.OutOfPoints) { Way = [new(1, 1), new(2, 1)], Walked = 1, WayCost = 2, BlowCost = 5, Points = 1 };
+
     [TestMethod]
     public void The_menu_has_the_points_of_the_turn_and_does_not_contradict_A()
     {
-        PadTargetEntry[] entries = [new(PadTargetOrder.Act, "Attack", "5 points"), new(PadTargetOrder.Look, "Look closely"), new(PadTargetOrder.PickPocket, "Pick the pocket", "you do not see this one", true), new(PadTargetOrder.FromHere, "From here")];
-        var strikes = new PadTurnPlan(PadTurnEnd.Strikes) { Way = [new(1, 1)], Walked = 1, WayCost = 1, BlowCost = 5, Points = 8, Left = 2 };
-        Assert.AreEqual("6 points", PadTurnWords.Entries(entries, new(strikes))[0].Detail);
-        var tooFar = new PadTurnPlan(PadTurnEnd.OutOfPoints) { Way = [new(1, 1), new(2, 1)], Walked = 1, WayCost = 2, BlowCost = 5, Points = 1 };
-        var far = PadTurnWords.Entries(entries, new(tooFar));
-        Assert.AreEqual((true, "too far for this turn, A goes nearer"), (far[0].Grey, far[0].Detail));
-        Assert.AreEqual((entries[1], entries[2], entries[3]), (far[1], far[2], far[3]), "what walks nowhere, and what is grey already, stay as they are");
+        var facts = new PadTargetFacts(new(ObjectPressBranch.Attack, HeroClickGoal.Attack)) { Points = 5, Tells = true, Pocket = new(Points: 4, Cannot: "you do not see this one"), FromHere = true, FromHerePoints = 5 };
+        string All(PadTurnMenu menu) => string.Join("|", PadTurnWords.Entries(facts, menu).Select(entry => $"{(entry.Grey ? "-" : "")}{entry.Order}:{entry.Detail}"));
+        Assert.AreEqual("Act:6 points|Look:|-PickPocket:you do not see this one|FromHere:5 points", All(new(Strikes, Pocket: Strikes)));
+        Assert.AreEqual("-Act:too far for this turn, A goes nearer|Look:|-PickPocket:you do not see this one|FromHere:5 points", All(new(TooFar)), "what walks nowhere, and what is grey already, stay as they are");
     }
 
     [TestMethod]
-    public void What_would_walk_without_a_plan_is_grey_in_the_menu()
+    public void What_takes_points_and_has_no_plan_is_grey_in_the_menu()
     {
-        PadTargetEntry[] entries = [new(PadTargetOrder.Look, "Look closely"), new(PadTargetOrder.Disarm, "Disarm the trap"), new(PadTargetOrder.Attack, "Attack it", "5 points"), new(PadTargetOrder.Pull, "Draw it nearer")];
-        string Grey(PadTurnMenu menu) => string.Join(", ", PadTurnWords.Entries(entries, menu).Where(entry => entry.Grey).Select(entry => entry.Order + " " + entry.Detail));
-        Assert.AreEqual("Disarm go up to it first, Attack go up to it first", Grey(new(null)));
-        Assert.AreEqual("", Grey(new(null, Beside: true, Strikes: true)));
-        Assert.AreEqual("Disarm go up to it first", Grey(new(null, Strikes: true)), "a bow reaches a thing the hands do not");
+        var facts = new PadTargetFacts(default) { Tells = true, Trap = new(Points: 4), Attack = new(ObjectPressBranch.Attack, HeroClickGoal.Attack), AttackPoints = 5 };
+        string All(PadTurnMenu menu) => string.Join("|", PadTurnWords.Entries(facts, menu).Select(entry => $"{(entry.Grey ? "-" : "")}{entry.Order}:{entry.Detail}"));
+        Assert.AreEqual("Look:|-Disarm:not possible now|-Attack:go up to it first", All(new(null)));
         // Somebody A does not strike, such as a companion, has a plan of the attack alone.
-        var strikes = new PadTurnPlan(PadTurnEnd.Strikes) { Way = [new(1, 1)], Walked = 1, WayCost = 1, BlowCost = 5, Points = 8, Left = 2 };
-        var tooFar = new PadTurnPlan(PadTurnEnd.OutOfPoints) { Way = [new(1, 1), new(2, 1)], Walked = 1, WayCost = 2, BlowCost = 5, Points = 1 };
-        Assert.AreEqual("6 points", PadTurnWords.Entries(entries, new(null, strikes, Beside: true))[2].Detail);
-        Assert.AreEqual("Attack too far for this turn", Grey(new(null, tooFar, Beside: true)));
+        Assert.AreEqual("Look:|-Disarm:not possible now|Attack:6 points", All(new(null, Strikes)));
+        Assert.AreEqual("Look:|-Disarm:not possible now|-Attack:too far for this turn", All(new(null, TooFar)));
         Assert.AreEqual(PadTurnWords.NotNow, new PadTurnMenu(null).Refuses(PadTargetOrder.Act));
     }
 

@@ -164,10 +164,35 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
     {
         if (Begin() is not { } turn || adapter.ObjectTarget(name) is not { } there) return null;
         var route = new Route(Grid.State.CommittedCell);
-        var cost = goal == HeroClickGoal.Pickup ? TurnBasedRules.PickUpCost : TurnBasedRules.UseObjectCost;
-        if (adapter.ActsFromHere(goal, name)) return Price(turn, route, PadTurnEnd.Strikes, cost, run: true);
-        var end = adapter.ApproachTile(name, goal == HeroClickGoal.Pickup ? 0 : there.UseRange) is { } beside ? Walk(route, Grid.Chart.ToChart(new(beside.X, beside.Y)), ownWalk: false, stopsAt: null) : PadTurnEnd.NoWay;
-        return Price(turn, route, end == PadTurnEnd.Arrives ? PadTurnEnd.Strikes : end, cost, run: true);
+        // A word with somebody, also with a body that talks, takes no points.
+        var (cost, range) = goal switch
+        {
+            HeroClickGoal.Pickup => (TurnBasedRules.PickUpCost, 0), HeroClickGoal.Talk => (0, AiExecutorRules.HeroTalkApproachRange), _ => (TurnBasedRules.UseObjectCost, there.UseRange),
+        };
+        return Price(turn, route, adapter.ActsFromHere(goal, name) ? PadTurnEnd.Strikes : WalkBeside(route, name, range), cost, run: true);
+    }
+
+    /// <summary>What the lockpicks do at a lock: he walks up beside it and tries, which takes its own points. Null as for <see cref="Use"/>.</summary>
+    /// <param name="name">The name the hero's skill goal knows the target by.</param>
+    public PadTurnPlan? UseSkill(string name)
+    {
+        if (Begin() is not { } turn || adapter.ObjectTarget(name) is not { } there) return null;
+        var (route, at) = (new Route(Grid.State.CommittedCell), World(Grid.State.CommittedCell));
+        var here = Math.Max(Math.Abs(at.X - there.Tile.X), Math.Abs(at.Y - there.Tile.Y)) <= AiExecutorRules.HeroSkillRange;
+        return Price(turn, route, here ? PadTurnEnd.Strikes : WalkBeside(route, name, AiExecutorRules.HeroSkillRange), TurnBasedRules.UseSkillCost, run: true);
+    }
+
+    /// <summary>One theft from a pocket. To look into it takes no step and no points, but each theft walks up and takes its own.</summary>
+    public PadTurnPlan? Steal(AreaObjectKey victim) => strikes.TargetOf(victim) is { } target ? UseSkill(hero.PickPocketTarget(target.Entity)) : null;
+
+    /// <summary>What is done for so many points without a step, such as disarming a trap, which the game does from any distance.</summary>
+    public PadTurnPlan? Here(int cost) => Begin() is { } turn ? Price(turn, new Route(Grid.State.CommittedCell), PadTurnEnd.Strikes, cost, run: true) : null;
+
+    // The walk of the hero's goals up to a thing they know by its name.
+    private PadTurnEnd WalkBeside(Route route, string name, int range)
+    {
+        var end = adapter.ApproachTile(name, range) is { } beside ? Walk(route, Grid.Chart.ToChart(new(beside.X, beside.Y)), ownWalk: false, stopsAt: null) : PadTurnEnd.NoWay;
+        return end == PadTurnEnd.Arrives ? PadTurnEnd.Strikes : end;
     }
 
     /// <summary>The farthest cell of a way that an own walk to it reaches for points alone; null when they pay for no step.</summary>
@@ -202,7 +227,7 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
             route.Legs.Add(new(cell, route.Legs.Count % AiExecutorRules.SegmentSteps == 0, Grid.JumpsWindow(route.At, cell, RoutePlanner.Toward(route.At, cell)), false));
             route.At = cell;
         }
-        return met ? Price(turn, route, plan.BlowCost > 0 ? PadTurnEnd.Strikes : PadTurnEnd.Arrives, plan.BlowCost, run) with { Chance = plan.Chance } : plan;
+        return met ? Price(turn, route, plan.BlowCost > 0 || plan.End == PadTurnEnd.Strikes ? PadTurnEnd.Strikes : PadTurnEnd.Arrives, plan.BlowCost, run) with { Chance = plan.Chance } : plan;
     }
 
     /// <summary>Every cell a walk or a run ends on that the points left pay for, without fatigue in their place. Null when it is not the hero's turn to act.</summary>
