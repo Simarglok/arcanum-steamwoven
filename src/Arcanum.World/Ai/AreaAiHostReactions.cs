@@ -223,7 +223,7 @@ public sealed partial class AreaAiHost
     /// concealed (0x553F70): the sight check of the NPC toward the hero (0x4AF260), else the smaller of its excess and the hearing check with
     /// the silent loudness (0x4AF470); 0 means seen. A sleeping NPC that would see the hero counts as 1. The excess is the checks' own
     /// (<see cref="AwarenessRules.NotPerceived"/> for an NPC that cannot perceive).</summary>
-    public int SneakExcess(string npc) => HoverSneakExcess(See(npc, Pc).Excess, () => Hear(npc, Pc, Loudness.Silent).Excess, Find(npc)?.Asleep == true);
+    public int SneakExcess(string npc) => HoverSneakExcess(See(npc, Pc).Excess, () => Hear(npc, Pc, Loudness.Silent).Excess, ObserverFound(npc)?.Asleep == true);
 
     /// <summary>The window's combination of the two checks (<see cref="SneakExcess"/>), which reads the hearing check only when the sight check
     /// fails.</summary>

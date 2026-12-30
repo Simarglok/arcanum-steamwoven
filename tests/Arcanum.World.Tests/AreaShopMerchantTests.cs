@@ -20,7 +20,7 @@ namespace Arcanum.World.Tests;
 // merchant search, the shop's session (the clear, the chest's regeneration, the barter open, the restock schedule) and the game's start
 // on it (the bought weapon wielded, the teleport to the start map).
 [TestClass]
-public sealed class AreaShopMerchantTests
+public sealed partial class AreaShopMerchantTests
 {
     private const int KitSword = 4030, Axe = 4040, ShopMap = 14;
 

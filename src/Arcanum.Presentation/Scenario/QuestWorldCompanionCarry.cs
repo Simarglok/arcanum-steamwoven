@@ -23,12 +23,17 @@ public sealed partial class QuestWorld
     private IReadOnlySet<string> LedEntities() => _ledBodies.Entities(Session, MapNumber, Map,
         _ledCovered ??= [.. _ownTemplates.Select(t => t.Entity), .. AreaConversationHost.FindSpeakers(Area.Snapshot).Select(s => AreaConversationState.EntityId(s.Row))]);
 
+    private Func<GameSessionOwner, IReadOnlySet<string>>? _ledEntities;
+
+    // The viewer's SyncLedMapNpcCompanions: an NPC of the shown map, with a dialog or without, joined or left the party outside a dialog.
+    private bool LedPartyChanged() => _ledBodies.Changed(Session, MapNumber, Map, _ownTemplates, Dialog.Open is not null, _ledEntities ??= _ => LedEntities());
+
     // The viewer's LedMapNpcTemplates: they are companions with a body of the shown scene. The set they were built for is recorded as looked at.
     private IReadOnlyList<AreaCompanionTemplate> LedTemplates()
     {
         if (_companions is null) return [];
         var entities = LedEntities();
-        _ledLooked = AreaLedMapNpcBodies.Signature(Session, entities);
+        _ledBodies.Built(Session, MapNumber, entities, _ownTemplates);
         return AreaLedMapNpcBodies.Templates(Session, Area, entities, speaker => _companions.Facts(speaker, out _, Session), line => Note(new("led-npc", "body", line)));
     }
 
