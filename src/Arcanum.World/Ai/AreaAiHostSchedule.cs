@@ -153,7 +153,7 @@ public sealed partial class AreaAiHost
         if (npc != Pc && critter is null) return;
         var combatMode = _session.QueryCombatMode(npc == Pc ? SessionCombatant.Hero : SessionCombatant.Critter(npc));
         // ARC-DEV-134: the run being ended is still in the table until its step closes; it is not the NPC's animation any more.
-        var animating = LiveRuns().Any(r => r.Owner == npc && r.Handle != _ending && !AiExecutorRules.IsOverlayRunGoal(r.Bottom.Goal));
+        var animating = LiveRuns().Any(r => r.Owner == npc && r.Handle != _ending && GoalRunTable.IsMainRun(r));
         if (!AiExecutorRules.FidgetAfterRun(this, npc, combatMode, AutoAnimates(npc), animating, artAllows: true)) return;
         if (_ending is { } open && _session.QueryGoals().TryGet(open, out var ending) && ending.Owner == npc) _fidgetsDue.Add(npc);
         else HoldFidget(npc);
