@@ -343,6 +343,9 @@ public sealed partial class PadTurnTests
             using var spent = new Fight(rules, run: true, fast: fast, spent: 3, fatigue: 1);
             Assert.AreEqual("Takes: 7 points, you have 5; : too far for this turn", Told(spent.Plan.UseSkill("thing")), name);
             Assert.AreEqual("Takes: 6 points, you have 5; : too few points", Told(spent.Plan.Here(6)), name);
+            // The last point pays a slow step with fatigue, and what takes no points itself is done all the same.
+            using var laid = new Fight(rules, fast: fast, spent: 3);
+            Assert.AreEqual("Takes: 6 points, you have 5; Too few points: takes 2 fatigue", Told(laid.Plan.UseItem(new(Cells(4), 0), false)), name);
             using var shut = new Fight(rules, new Ground(Blocked: [.. from x in Enumerable.Range(-1, 3) from y in Enumerable.Range(-1, 3) select new CellCoord(Cells(4).X + x, Cells(4).Y + y)]), run: true, fast: fast);
             StringAssert.EndsWith(Told(shut.Plan.UseItem(new(Cells(4), 4), true)), ": no way there", name);
         }

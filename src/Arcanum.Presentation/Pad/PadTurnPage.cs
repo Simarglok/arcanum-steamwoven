@@ -228,13 +228,19 @@ public static class PadTurnWords
     }
 
     /// <summary>The lines for an act that A orders whatever they say: what it takes with the way to it, and last what the turn does not pay for.</summary>
-    public static IReadOnlyList<(string Text, string Detail)> Warned(PadTurnPlan plan) => Short(plan) is { } why ? [.. Lines(plan, null), (string.Empty, why)] : Lines(plan, null);
+    public static IReadOnlyList<(string Text, string Detail)> Warned(PadTurnPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        // What takes no points itself is done also after a last step that took fatigue.
+        if (plan is { End: PadTurnEnd.Strikes, ExertsAt: not null, Order: not PadTurnOrder.Act }) return [.. Lines(plan, null), ("Too few points", Exertion(plan))];
+        return Short(plan) is { } why ? [.. Lines(plan, null), (string.Empty, why)] : Lines(plan, null);
+    }
 
-    // Why the turn does not bring the act, or only for fatigue on the way; null when it does.
+    // Why the turn does not bring the act; null when it does.
     private static string? Short(PadTurnPlan plan) => plan.Order switch
     {
         PadTurnOrder.Act => null,
-        PadTurnOrder.Nearer when plan.End is PadTurnEnd.Strikes or PadTurnEnd.OutOfPoints or PadTurnEnd.KnockedOut => TooFar,
+        PadTurnOrder.Nearer when plan.End is PadTurnEnd.OutOfPoints or PadTurnEnd.KnockedOut => TooFar,
         _ => Word(plan, default, nearer: false, run: true).Text,
     };
 

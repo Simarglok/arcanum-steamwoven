@@ -317,12 +317,13 @@ public sealed class AreaItemAimHost(IItemAimLive live)
     }
 
     // As the use charges (AiExecutorRules.UseItemNow): a trap device takes nothing, magic is paid by each cast it begins, everything else takes the points of a use.
+    // The casts are told as one payment; no installed item that opens the cursor begins two.
     private int CostOf(AreaItemAim aim)
     {
         if (aim.Facts.TrapDevice) return 0;
         if (!aim.Charged) return TurnBasedRules.UseItemCost;
         var (spells, records) = (SpellsOf(aim.Item), live.Records);
-        return TurnBasedRules.CastSpellCost * spells.Where((spell, slot) => records is not null && spell >= 0 && spell < records.Length
+        return TurnBasedRules.CastSpellCost * spells.TakeWhile(spell => spell != ItemSpellTriggerRules.NoSpell).Where((spell, slot) => records is not null && spell >= 0 && spell < records.Length
             && (records[spell].Data.ItemTriggers is var triggers && triggers == 0 ? slot == 0 : (triggers & ItemSpellTriggerRules.ItemUsed) != 0)).Count();
     }
 

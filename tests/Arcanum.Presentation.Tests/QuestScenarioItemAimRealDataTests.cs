@@ -221,6 +221,17 @@ public sealed class QuestScenarioItemAimRealDataTests
         var barter = world.Barter;
         var kitNumber = Enumerable.Range(6049, 15213 - 6049 + 1).FirstOrDefault(n => barter.Prototype(n) is { } p && AreaItemUseFacts.From("kit", p) is { HealingKit: true, NeedsTarget: true, UseScript: false }
             && AreaHealingItems.From("kit", p) is { } healing && !healing.ScriptPoints.Contains(SessionHealingItem.UseScript) && !healing.ScriptPoints.Contains(SessionHealingItem.DestroyScript));
+        // The points of a use are told as one payment (AreaItemAimHost.Forecast).
+        var (records, magic) = (world.AimLive.Records!, 0);
+        foreach (var n in Enumerable.Range(6049, 15213 - 6049 + 1))
+        {
+            if (barter.Prototype(n) is not { Item: { } item } p || AreaItemUseFacts.From("item", p) is not { NeedsTarget: true, TrapDevice: false }) continue;
+            var casts = item.Spells.TakeWhile(spell => spell != ItemSpellTriggerRules.NoSpell).Where((spell, slot) => spell >= 0 && spell < records.Length
+                && (records[spell].Data.ItemTriggers == 0 ? slot == 0 : (records[spell].Data.ItemTriggers & ItemSpellTriggerRules.ItemUsed) != 0)).Count();
+            Assert.IsTrue(casts <= 1, $"prototype {n} begins {casts} casts");
+            magic += casts;
+        }
+        Assert.IsTrue(magic > 0, "installed things that cast at a target");
         Assert.AreNotEqual(0, kitNumber, "an installed healing item with the target flag and no script");
         var fields = barter.Prototype(kitNumber)!;
         var kit = world.Give(kitNumber, new SessionItemKind(SessionItemType.Generic, kitNumber, fields.Object.Name, fields.Object.Description));
