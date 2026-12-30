@@ -52,8 +52,10 @@ public partial class ViewerToolsApp
     /// <summary>B, LB and RB on the launcher screen, the line of the buttons under it, and the focus that is never lost.</summary>
     private async Task LauncherPadForSelfTest(Action<bool, string> require)
     {
-        var (panel, viewport) = (_launcherPanel!, GetViewport());
-        var hand = panel.Pad;
+        var (panel, viewport) = (_launcherPanel!, (SubViewport)GetViewport());
+        var (hand, was) = (panel.Pad, viewport.Size);
+        viewport.Size = new(1280, 800);
+        for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         async Task Press(JoyButton button)
         {
             foreach (var down in new[] { true, false }) { viewport.PushInput(new InputEventJoypadButton { ButtonIndex = button, Pressed = down, Device = SimulatedPadId }); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
@@ -86,7 +88,8 @@ public partial class ViewerToolsApp
         require(!panel._screen.GetPopup().Visible && Focus() == "HdScreen" && panel._pages.Shown == 0, "B closes the list and does nothing else: " + Focus());
         var (line, size) = (panel._padLine.GetGlobalRect(), viewport.GetVisibleRect().Size);
         require(line.Position.X >= 0 && line.End.X <= size.X && line.End.Y <= size.Y && !line.Intersects(panel._panel.GetGlobalRect()), $"the line lies under the panel, whole: {line}, panel {panel._panel.GetGlobalRect()}");
-        panel.Pad = hand;
+        (panel.Pad, viewport.Size) = (hand, was);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         GD.Print("self-test launcher pad PASS B, pages, lists, prompts, focus");
     }
 
