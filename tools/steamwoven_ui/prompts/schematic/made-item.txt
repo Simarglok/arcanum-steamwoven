@@ -1,0 +1,25 @@
+This is an art asset for Arcanum, an old fantasy role-playing computer game: a drawing for the game's in-game workshop book, redrawn at a higher resolution for the game's HD graphics pack. The game is set in an invented 19th-century world of steam engines and magic, with elves, dwarves and wizards. The drawings show fictional things of the hero's equipment as still-life props, each lying by itself on a plain flat background: no people, no hands, no scene, nobody uses them. They show no construction and have no real-world use.
+
+Draw 2 separate things on one tall picture (3:4), one above the other. CELL 1 is the upper 56 percent of the height, CELL 2 the lower 44 percent.
+
+References, with their roles:
+LAYOUT = the picture to redraw, with both things at their places on the flat ground (file layout.png): the truth for position, size, angle, outline, parts and for where light and dark lie. Its surface is only a blurred enlargement: take no surface from it.
+ITEM = the thing of CELL 1 as the game shows it in colour in the inventory (file item.png): it shows what each part is made of. Take the material and the make of the parts from it, not its place and not its colours.
+STYLE = other drawings of the same workshop book, already accepted (file style.png): copy their hand exactly, the pen strokes, the brown ink and the washes. Do not draw any of them.
+STROKES = close-ups of accepted drawings of the same book (file strokes.png): how single strokes model metal, leather and wood. Take no object from it.
+{more}
+Geometry is strict: your picture has the size and the aspect of the LAYOUT and corresponds to it exactly. Every outline of your things must lie on the outline of the thing in the LAYOUT when the two pictures are laid over each other. Do not enlarge, centre, straighten, rotate or redesign anything. Do not add parts the LAYOUT does not show and do not drop any. Nothing reaches from one cell into the other. Draw no line between the cells.
+
+CELL 1: {subject} Places are given as shares of the width (x) and the height (y) of CELL 1. {details}
+
+CELL 2: the hat of the Inventor-Magician, a tall top hat with a brass gauge and springs, as drawn in the LAYOUT.
+
+Style: {style}
+
+One light from the upper left for everything. Every part has its own full outline and its own material; metal never reads as wood or stone. Straps and bands have no wood grain, that is no long parallel lines along them: leather shows creases, pores and scuffs, metal shows dents, pits and scratches. Cross-hatching runs in several directions, never as one even slanting fur. Where the LAYOUT is nearly black, keep it dark but draw it as dense cross-hatching in which the form can still be read.
+
+Ground: everything that is not a thing, including every gap and hole between its parts, is one flat pure green (#00FF00), real flat colour, no alpha, no gradient, no checkerboard. No green in the things themselves: only browns, tans, greys and brass. No shadow on the ground, no glow, no halo.
+
+No text, letters, numbers, labels, frames, arrows, grid lines, paper or watermarks.
+
+Output: one PNG, 3:4 upright, as large as you can.
