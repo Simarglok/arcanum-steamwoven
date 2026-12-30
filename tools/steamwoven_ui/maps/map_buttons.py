@@ -54,7 +54,7 @@ GROOVE = 17.0                                    # the black groove inside the r
 LAMP = 6.8                                       # the lamp's radius
 LAMP_AT = ((-0.05, 0.02), (-0.27, 0.93))        # the lamp's middle in frame 0 and 1: the pressed lamp lies one unit lower
 ROUND = 0.5                                       # how even the light is along the arc: the groove is no circle about the dome's middle, so less than on art 747
-SHADOW = (0.55, np.radians(50.0), 22.0)          # the ring's contact shadow: strength on the side away from the light, its direction (y down), end in units
+SHADOW = (0.85, np.radians(45.0), 22.4)          # the ring's contact shadow: strength on the side away from the light, its direction (y down), end in units
 RIM_LIT = 0.75                                   # units: the lamp's countersunk wall
 ROWS = int(round(LAST / tk.STEP)) + 2
 
@@ -63,6 +63,7 @@ MAP_WIDTH = 53
 MAP_FIT = (-0.495, -0.069, 6.7045, 6.4640)       # the original's reduction: corner in units, pixels of the 365 px picture a unit (least squares on art 812)
 MAP_TONE = 5.0                                   # units: how broadly the colours are set to the art's
 MAP_CRISP = (1.1, 0.55)
+PAPER = (70, 7)                                  # the bare ground's light: this percentile over so many units
 
 # The magnifying glass, window units of art 811.
 OUTER = (93.57, 19.16, 18.0, 14.6, 20.0)           # the rim's outline: middle, half axes, turn in degrees
@@ -70,7 +71,7 @@ INNER = (93.37, 18.66, 15.6, 10.0, 17.0)           # the glass
 RIM_STEP, RIM_REACH = 0.05, (-0.12, 1.06)        # of the way from the glass to the outline
 LENS = (262.6, 111.5, 2.8)                       # the picture's pixel under the glass's middle (94, 18) and its pixels a unit
 AXIS = ((48.9, 50.9), (77.6, 30.0))              # the handle, from its round end to the collar
-WIDTH = ((-3.6, 0.0), (-3.3, 1.7), (-2.6, 2.75), (-1.4, 3.6), (0.0, 4.0), (3.0, 4.05), (10.0, 3.45), (18.0, 2.95), (26.0, 2.95), (31.0, 3.15), (33.6, 3.1), (34.6, 2.6), (35.0, 1.9))   # units along the axis, half width
+WIDTH = ((-3.45, 0.0), (-3.2, 1.65), (-2.55, 2.72), (-1.4, 3.55), (0.0, 4.0), (3.0, 4.05), (10.0, 3.45), (18.0, 2.95), (26.0, 2.95), (31.0, 3.15), (33.6, 3.1), (34.6, 2.6), (35.0, 1.9))   # units along the axis, half width
 COLLAR = (33.8, 40.5, 1.75)                      # the iron collar between handle and rim: from, to along the axis, half width
 CAST = ((1.6, 2.0), 1.1, 0.70)                   # the glass's shadow on the map: offset, softness (units), strength
 LENS_SOFT = 1.6                                  # units: the glass's own light is read this broadly
@@ -249,7 +250,9 @@ def paper(arts: dict[tuple[int, int], np.ndarray], picture: np.ndarray, art: int
     # the art's colours, broadly: read from art 812, whose map nothing covers
     whole = (arts[812, 0] + arts[812, 1])[:, 53:, :3] / 2
     given = sampled(np.dstack([ndi.gaussian_filter(picture[..., c], big * 2.4) for c in range(3)]), *(p * big for p in map_place(812, *(np.mgrid[:HEIGHT, :MAP_WIDTH][::-1] + np.array([53.5, 0.5])[:, None, None]))))
-    gain = np.dstack([ndi.gaussian_filter(whole[..., c], MAP_TONE, mode="nearest") / ndi.gaussian_filter(given[..., c], MAP_TONE, mode="nearest") for c in range(3)])
+    def ground(plane):                                                          # the paper and the land between the ink, not the mean with it: the art lost most of the fine ink
+        return ndi.gaussian_filter(ndi.percentile_filter(plane, PAPER[0], size=PAPER[1], mode="nearest"), MAP_TONE, mode="nearest")
+    gain = np.dstack([ground(whole[..., c]) / ground(given[..., c]) for c in range(3)])
     sx, sy = reduced(xx)[..., 0], reduced(yy)[..., 0]
     return np.clip(out * sampled(gain, np.clip(sx - left, 0.5, MAP_WIDTH - 0.5), sy), 0, 255), cover
 
