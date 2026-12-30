@@ -1,3 +1,4 @@
+using Arcanum.Input;
 namespace Arcanum.Presentation.Pad;
 
 /// <summary>
@@ -20,7 +21,7 @@ internal sealed class PadGrowth
     private readonly Dictionary<string, Part> _parts = [];
     private readonly HashSet<string> _seen = [];
     private IReadOnlyList<PadElement> _usual = [], _laid = [];
-    private (PadLook Look, string? Focus, double Width)? _for;
+    private (PadLook Look, string? Focus, double Width, GlyphFamily Family)? _for;
     private (string? Focus, PadLook Look)? _last;
     private PadType _type = null!;
     private List<PadElement> _out = [];
@@ -30,7 +31,7 @@ internal sealed class PadGrowth
     public IReadOnlyList<PadElement> Lay(IPadPage page, IReadOnlyList<PadElement> elements, string? focus, PadType type)
     {
         if (type.Look.Text == 1 || elements.Count == 0) return elements;
-        var now = (type.Look, focus, type.Measure("Quick", 100, false));
+        var now = (type.Look, focus, type.Measure("Quick", 100, false), type.Family);
         if (_for == now && _usual.SequenceEqual(elements)) return _laid;
         (_for, _usual, _type, _out) = (now, elements, type, new(elements.Count));
         _seen.Clear();
@@ -50,15 +51,14 @@ internal sealed class PadGrowth
         return element with { TextSize = size, Larger = type.Look.Text };
     });
 
-    /// <summary>The right stick, or a finger on the line under the text, moves what does not fit: the texts, else the rows the focus is in.</summary>
+    /// <summary>The right stick, or a finger on the line under the text, moves the texts that do not fit. Rows alone go with the focus.</summary>
     /// <returns>Something moved.</returns>
     public bool Scroll(double by, bool round = false)
     {
-        var texts = _parts.Any(part => part.Value is { Rows: false, Most: > 0 });
         var moved = false;
         foreach (var (key, part) in _parts.ToArray())
         {
-            if (part.Most <= 0 || part.Rows == texts) continue;
+            if (part.Most <= 0 || part.Rows) continue;
             var to = round && part.Offset >= part.Most - 1 ? 0 : Math.Clamp(part.Offset + by, 0, part.Most);
             moved |= to != part.Offset;
             _parts[key] = part with { Offset = to };
@@ -70,7 +70,7 @@ internal sealed class PadGrowth
     public bool Stick(double y, double seconds) => Math.Abs(y) > Tilt && Scroll(y * Speed * seconds);
 
     /// <summary>One text further, and from its end back to the start.</summary>
-    public bool Turn() => Scroll(_parts.Values.Where(part => part.Most > 0).Select(part => part.View * .8).DefaultIfEmpty(0).Min(), round: true);
+    public bool Turn() => Scroll(_parts.Values.Where(part => part is { Rows: false, Most: > 0 }).Select(part => part.View * .8).DefaultIfEmpty(0).Min(), round: true);
 
     private void Page(IPadPage page, IReadOnlyList<PadElement> elements, string? focus)
     {

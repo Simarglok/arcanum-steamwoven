@@ -81,7 +81,7 @@ public partial class ViewerToolsApp
             Require(MainMenuOpen && WorldModal && _mainMenu!.Window == AreaMenuWindow.Options && _mainMenuPanel!.HeaderForSelfTest() == "Options: Game",
                 "Options opened the options window at the Game page: " + _mainMenuPanel?.HeaderForSelfTest());
             var panel = _mainMenuPanel!;
-            Require(panel.ButtonsForSelfTest().SequenceEqual(["Game  (G)", "Video  (V)", "Sound  (S)", "Controls  (C)", "Done  (D)"]), "page buttons: " + string.Join("|", panel.ButtonsForSelfTest()));
+            Require(panel.ButtonsForSelfTest().SequenceEqual(["Game  (G)", "Video  (V)", "Sound  (S)", "Controls  (C)", "Gamepad  (P)", "Done  (D)"]), "page buttons: " + string.Join("|", panel.ButtonsForSelfTest()));
             Require(Controls().SequenceEqual(["Difficulty: Moderate", "Violence Filter: Off", "Default Combat Mode: Real Time", "Auto Attack: On", "Auto Switch Weapons: Off", "Always Run: Off", "Follower Skills: On", "Rules: Steamwoven"]),
                 "Game page: " + string.Join("|", Controls()));
             Require(!panel.NoteForSelfTest().Contains("Video: ", StringComparison.Ordinal) && !panel.NoteForSelfTest().Contains("Violence Filter: ", StringComparison.Ordinal) && !panel.NoteForSelfTest().Contains("Default Combat Mode: ", StringComparison.Ordinal) && panel.NoteForSelfTest().Contains("Module: ", StringComparison.Ordinal),

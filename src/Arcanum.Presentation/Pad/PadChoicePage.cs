@@ -88,8 +88,8 @@ public sealed class PadChoicePage(IPadChoicePort port, PadSlotsPage? slots = nul
         else _plate.Forget();
         var asks = view.Title.Length == 0 ? view.Asks : $"{view.Title}: {view.Asks}";
         var (x, wide) = (PadHud.Beside(port.Look) + AsksX, PadPicture.PlateWidth(asks, AsksSize, ControllerButtons.None, port.Family, port.Measure));
-        // Larger, it ends before the slots and goes on upwards.
-        wide = Math.Min(port.Look.Text == 1 ? 900 : PadSlots.X - 12 - x, wide);
+        // Larger, it has the line up to the edge, or up to the six slots, and goes on upwards.
+        wide = Math.Min(port.Look.Text == 1 ? 900 : (slots is { IsOpen: true } ? PadSlots.X - 12 : PadPicture.Width - 96) - x, wide);
         var more = port.Look.Text == 1 ? 0 : (PadPicture.TextHeight(asks, wide - 2 * PadPicture.Padding, AsksSize, false, port.Measure) - AsksSize) * port.Look.Text;
         elements.Add(new("asks", PadElementKind.Label, new(x, AsksY - more, wide, AsksHeight + more), asks, AsksSize));
         return elements;

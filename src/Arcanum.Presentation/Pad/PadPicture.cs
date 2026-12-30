@@ -78,7 +78,7 @@ public static class PadPicture
             var focus = stack.FocusOn(page);
             // The focus is drawn last, so its frame lies over the neighbours.
             foreach (var element in elements) if (element.Id != focus && !element.Hidden) Element(marks, element, false, false, Plated(page.Layer.CoversWorld, elements, element), family, measure);
-            if (elements.FirstOrDefault(element => element.Id == focus) is { } held) Element(marks, held, true, ReferenceEquals(page, stack.Top), true, family, measure);
+            if (elements.FirstOrDefault(element => element.Id == focus) is { Hidden: false } held) Element(marks, held, true, ReferenceEquals(page, stack.Top), true, family, measure);
         }
         var free = Prompts(marks, stack.Prompts(family, holds), measure, look, stack.LineFrom);
         if (stack.Notice?.Invoke() is { Length: > 0 } notice) Notice(marks, notice, Math.Max(PromptLine.X, stack.LineFrom), free, measure, look);

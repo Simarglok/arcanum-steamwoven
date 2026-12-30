@@ -34,9 +34,11 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
 {
     public const string Id = "put on a button", Put = "put", Empty = "empty", Six = "six more", Title = "Put on a button";
 
-    private const double Top = 250, Height = 520, Side = 24, HalfWidth = 840, SlotWidth = 276, SlotHeight = 96, SlotsTop = Top + 206, Text = 22, Head = 26;
+    private const double Top = 250, Height = 520, HalfWidth = 840, SlotWidth = 276, SlotHeight = 96, SlotsTop = Top + 206, Text = 22, Head = 26;
 
     private double Left => Math.Max(64, port.Look.Side);
+    // The two halves need all of the width beside the margin of a television.
+    private double Side => port.Look.Television ? 8 : 24;
     private double Width => PadPicture.Width - 2 * Left;
     private double FarLeft => Left + Width - Side - HalfWidth;
 

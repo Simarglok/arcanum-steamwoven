@@ -234,12 +234,14 @@ public static class PadHud
         var rightFrom = Right - width - Gap - Wide(fate, Head);
         elements.Add(Label("fate", fate, rightFrom, Top, Head, Clock));
         var y = Top + Clock + Gap;
+        // Beside the values; larger, it would have no room there between the prompts, the slots and what a choice asks, and stands under the clock.
+        var turn = facts.Points is { } points ? $"Your turn: {points} {(points == 1 ? "point" : "points")}" : facts.Acting is { } acting ? acting + " acts" : string.Empty;
+        if (larger > 1 && turn.Length > 0) RightLine([turn], "turn");
         RightLine([.. facts.Fights ? ["Combat"] : Array.Empty<string>(), .. facts.Prowls ? ["Prowling"] : Array.Empty<string>()], "sign");
         if (facts.News.Count > 0) RightLine(["New: " + string.Join(", ", facts.News)], "news");
         for (var i = 0; i < facts.Spells.Count; i++) RightLine(["Kept up: " + facts.Spells[i]], "spell " + i);
 
-        if (facts.Points is { } points) Turn($"Your turn: {points} {(points == 1 ? "point" : "points")}");
-        else if (facts.Acting is { } acting) Turn(acting + " acts");
+        if (larger == 1 && turn.Length > 0) elements.Add(Label("turn", turn, Beside(PadLook.Usual), 978, Head, Clock));
 
         // A name is cut only where all of them would not fit between the messages and the clock.
         // Larger, they have the whole line before the clock, and the messages begin below it.
@@ -261,9 +263,6 @@ public static class PadHud
             top = box.Bottom + Gap;
         }
         return elements;
-
-        // Beside the values; larger, it would leave too little of the line to the prompts and stands over the lamps of the points, in the line of the stock.
-        void Turn(string text) => elements.Add(Label("turn", text, Beside(look ?? PadLook.Usual), larger == 1 ? 978 : counter.Box.Y, Head, larger == 1 ? Clock : plate));
 
         // The number stands over its column, so the column is only its picture.
         void Vital(string id, string word, double at, int now, int most, PadColour colour, bool warns)

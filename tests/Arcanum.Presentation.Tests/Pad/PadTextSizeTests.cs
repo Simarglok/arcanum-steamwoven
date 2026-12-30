@@ -68,6 +68,9 @@ public sealed class PadTextSizeTests
                 var next = stack.Elements(page);
                 if (next.SequenceEqual(last)) break;
                 words.UnionWith(Words(last = next));
+                // Only where a text stands under the places does the stick leave the focus to read it; rows alone never move without it.
+                foreach (var fault in Faults(next, usual, look, page.Layer.CoversWorld)) bad("after the right stick: " + fault);
+                if (next.FirstOrDefault(element => element.Id == stack.Focus) is { Hidden: true } && !next.Any(element => element.Tap?.Action == PadGrowth.More)) bad("the right stick takes the focus out of sight");
             }
         }
         if (all.Where(word => !words.Contains(word) && !words.Any(part => part.Length > 2 && word.Contains(part, StringComparison.Ordinal))).ToArray() is { Length: > 0 } missing) bad("never seen: " + string.Join(" ", missing.Take(8)));
@@ -165,6 +168,36 @@ public sealed class PadTextSizeTests
             }
         });
         Assert.AreEqual("", string.Join("\n", wrong.Distinct().Take(40)) + (wrong.Count > 0 ? "\n faults" : ""));
+    }
+
+    // What a choice asks and the line of the names stand over the HUD of a round, with a long name whose turn it is and the lamps of the points.
+    [TestMethod]
+    public void The_layers_over_the_world_leave_the_plates_of_the_hud_free()
+    {
+        var checkedPages = 0;
+        foreach (var look in Looks.Where(look => look.Text > 1)) TestLook.With(look, () =>
+        {
+            var measure = look.Widths(Measure);
+            foreach (var turn in new[] { PadHudTests.Full with { Points = 14, Companions = [] }, PadHudTests.Full with { Points = null, Acting = "The Keeper of the Lighthouse", Companions = [] } })
+            {
+                var hud = PadHud.Elements(turn, [], measure, look).Where(element => element.Id is "turn" or "stock" or "poison" || element.Id.EndsWith("health", StringComparison.Ordinal) || element.Id == "fatigue").ToArray();
+                Assert.IsTrue(hud.Any(element => element.Id == "turn"));
+                var near = PadSlots.NearElements(new PadSlotsPageTests.Port());
+                foreach (var element in hud) Assert.IsFalse(near.Any(slot => Cross(slot.Box, element.Box)), $"{look.Text}: {element.Id} meets the slots");
+                foreach (var open in PadChoicePageTests.Scenes().Concat(PadNamesPageTests.Scenes()))
+                {
+                    var scene = open();
+                    scene.Pad.Stack.Type = () => new(look, Measure, GlyphFamily.Xbox);
+                    scene.Pad.Wait(.1);
+                    foreach (var element in scene.Pad.Stack.Elements(scene.Pad.Stack.Top).Where(element => element.Id is "asks" or "line"))
+                    {
+                        checkedPages++;
+                        Assert.IsFalse(hud.Any(plate => Cross(plate.Box, element.Box)), $"{look.Text} {scene.Name}: {element.Id} {element.Box}");
+                    }
+                }
+            }
+        });
+        Assert.IsGreaterThan(8, checkedPages);
     }
 
     // The foe close beside the hero in the middle, the HUD of a round and the slots around them.
