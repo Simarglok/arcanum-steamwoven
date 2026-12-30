@@ -162,7 +162,7 @@ public sealed partial class AreaScriptHooks
         if (target == SessionSpellCaster.Hero || live.Session is not { } owner || live.Use is not { } host) return false;
         var code = live.CastCode(target);
         var ran = live.Awarded(host, host.RunUseScript(code, new ScrObjectRef(live.Map, code), new ScrObjectRef(live.Map, code), owner.Rules.Scripts));
-        live.QueueTalk(ran);
+        if (ran.Dialog is { } talk) live.Flow.AskTalk(talk);
         // True when a script ran and its effects applied (a refused or rejected run is not one).
         var applied = ran.Run is not null && ran.Outcome == AreaScriptedUseOutcome.NoTeleport;
         if (ran.Run is not null) live.Trace(null, $"ARC-MAGIC-048 use-component target={target} outcome={ran.Outcome} run={ran.Run.Outcome} stop={ran.Run.Stop} detail={ran.Detail}");

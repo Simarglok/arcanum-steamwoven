@@ -109,10 +109,11 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
     public int DeadTalkStarts { get; set; }
     /// <summary>The status of the last dead talk's start.</summary>
     public AreaConversationStartStatus? DeadTalkStatus { get; set; }
-    /// <summary>The conversation a heartbeat asked for, opened after the event pump that ran the tick (ARC-SCRIPT-047); <see cref="AskTalk"/> sets it.</summary>
+    /// <summary>The conversation a script asked for (a heartbeat, a deferred call, a used object, a break), opened at the next safe point (ARC-SCRIPT-047); <see cref="AskTalk(ScrDialogStart)"/> sets it.</summary>
     public ScrDialogStart? HeartbeatDialog { get; private set; }
     // The start tests were asked for HeartbeatDialog at the script's own moment and let it go on.
     private bool _accepted;
+    private bool _askedOpened;
     /// <summary>The NPC of a talk whose start was accepted and whose window opens after the pump: the hero's conversation partner already, as in the original, where the dialog is open from the script's call on. Its AI pass starts nothing meanwhile.</summary>
     public string? AcceptedPartner => _accepted ? HeartbeatDialog?.Npc?.Code : null;
     /// <summary>The refused talks that wait for their moment (Steamwoven).</summary>
@@ -309,20 +310,29 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
         live.Refresh();
     }
 
-    // ---- the talk asked inside the event pump ----
+    // ---- the talk a script asked for ----
+
+    /// <summary>As <see cref="AskTalk(ScrDialogStart)"/>, for a use script's run (a used object, a door, a container, a use component); nothing when it asked for none.</summary>
+    public void AskTalk(AreaScriptedUse? ran)
+    {
+        if (ran?.Dialog is { } talk) AskTalk(talk);
+    }
 
     /// <summary>
-    /// A script that ran inside the event pump (a heartbeat, an object's break) asked for a talk. The original opens it in that call (0x447282 calls 0x567460), so its tests are asked here, before anything else of the tick: a
+    /// A script outside a talk (a heartbeat, a deferred call, a used object, a door, a container, an object's break) asked for a talk. The original opens it in that call (0x447282 calls 0x567460), so its tests are asked here, before anything else of the tick: a
     /// companion its script has just sent away has its run ended by the leave and is free now, while the AI pass that follows may give it another run (ledger R6729-1). A talk that may start is kept as
-    /// <see cref="HeartbeatDialog"/> until the pump returned, its NPC the partner already (<see cref="AcceptedPartner"/>); a refused one is lost or waits (<see cref="Waiting"/>). The first of a pump stands: in the original its
+    /// <see cref="HeartbeatDialog"/> until the next safe point, its NPC the partner already (<see cref="AcceptedPartner"/>); a refused one is lost or waits (<see cref="Waiting"/>). The first asked stands: in the original its
     /// dialog is open and refuses the next. The leave of combat mode stays with the opening.
     /// </summary>
     public void AskTalk(ScrDialogStart talk)
     {
         if (HeartbeatDialog is not null) return;
-        // An NPC the host does not list yet (a companion's or a created critter's speaker is admitted at the opening) is judged there.
-        if (talk.Npc?.Map == live.ShownMap && live.Host?.ScriptedTalker(talk.Npc) is { } speaker)
+        // A companion or a created critter the host does not list yet; an NPC that is still none of its speakers is judged at the opening.
+        live.AdmitCompanionSpeakers();
+        if (live.Host?.ScriptedTalker(talk.Npc) is { } speaker)
         {
+            // A companion from another map stands on the shown one.
+            talk = talk with { Npc = new(live.ShownMap, talk.Npc!.Value.Code) };
             var answer = Judge(speaker);
             if (answer == StartAnswer.Free && live.HeroHeldInCombatMode) answer = StartAnswer.NotNow;
             if (answer != StartAnswer.Free) { TakeRefusal(speaker, talk, answer); return; }
@@ -363,6 +373,14 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
         if (Waiting.Count > 0) OpenWaiting();
     }
 
+    /// <summary>Whether an asked talk was taken to its opening (opened, refused or dropped) since the last call: a teleport its script asked for as well is applied a frame later, with the dialog open (ledger TT20).</summary>
+    public bool TakeAskedOpened()
+    {
+        var opened = _askedOpened;
+        _askedOpened = false;
+        return opened;
+    }
+
     private void OpenAsked(ScrDialogStart talk)
     {
         if (talk.Npc?.Map != live.ShownMap)
@@ -383,13 +401,14 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
         if (live.ProgrammaticOpenBlocked) { _accepted = false; return; }
         var accepted = _accepted;
         DropAsked();
+        _askedOpened = true;
         BeginScripted(talk, accepted);
     }
 
     private void DropAsked() { HeartbeatDialog = null; _accepted = false; }
 
     /// <summary>Forgets every talk asked and not opened: another map or another game is shown.</summary>
-    public void ForgetAsked() { DropAsked(); Waiting.Clear(); }
+    public void ForgetAsked() { DropAsked(); _askedOpened = false; Waiting.Clear(); }
 
     // The waiting talks, asked again every frame. One is dropped when its script would not ask any more (another map, the hero farther than a heartbeat reaches, a dead NPC) and when it is too old. A hero held in combat mode
     // is asked first: the can-speak test ends the walk of an NPC that is free to talk.

@@ -1,10 +1,13 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Content;
+using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Movement;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
@@ -21,21 +24,23 @@ public sealed class AreaWaitingScriptTalkTests
         private readonly AreaAiHostRebindTests.Fixture _fixture = AreaAiHostRebindTests.Open();
         private long _now = 1_000;
 
-        public Scene(RuleMode mode)
+        public Scene(RuleMode mode, ScriptContent? content = null, bool foe = false)
         {
             Assert.AreNotEqual(GameSessionDisposition.Rejected, Session.SelectRules(mode));
-            Ai = _fixture.Build(_fixture.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(_fixture)]));
+            Ai = _fixture.Build(_fixture.Scene(0, AreaAiHostRebindTests.Sector(0, 0), foe ? [AreaAiHostRebindTests.NpcA(_fixture), new AreaAiNpc(Foe, _fixture.RowB, new CellCoord(63, 10))] : [AreaAiHostRebindTests.NpcA(_fixture)]));
             Ai.Frame(_now);
             var speaker = new AreaSpeaker(0, _fixture.RowA, 7, _fixture.RowA.WorldX!.Value, _fixture.RowA.WorldY!.Value);
             var plan = new AreaSourcePlan(5000, AreaAiHostRebindTests.Map, new AreaSectorCoordinate(0, 0), 0, "maps/waiting-talk", [new AreaInputIdentity(new AreaInputKey(AreaSourceRole.Module), 1, new string('a', 64))], []);
             var snapshot = new AreaSnapshot(new object(), 1, plan, [], [], [_fixture.RowA], [], new AreaReconciliation(1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), []);
-            var host = new AreaConversationHost(snapshot, [speaker], null, Session);
+            var host = new AreaConversationHost(snapshot, [speaker], content, Session);
             Live = new() { Host = host, Map = AreaAiHostRebindTests.Map, CanSpeak = new(() => Session, () => _fixture.Combat, () => Ai, s => Session.QueryNpcDead(AreaConversationState.EntityId(s.Row))) };
             Flow = new(Live);
         }
 
         public GameSessionOwner Session => _fixture.Session;
+        public AreaObjectRecord Row => _fixture.RowA;
         public string Npc => _fixture.A;
+        public string Foe => _fixture.B;
         public AreaAiHost Ai { get; }
         public AreaDialogFlowTests.Live Live { get; }
         public AreaDialogFlow Flow { get; }
@@ -58,11 +63,23 @@ public sealed class AreaWaitingScriptTalkTests
             Assert.IsNull(Ai.RunOf(Npc));
         }
 
-        public void Danger(DangerState state)
+        /// <summary>The hero enters combat mode with turns and ends the own one; the NPC has the next.</summary>
+        public void Round()
+        {
+            var world = new AreaCombatWorld(1, () => [new(SessionCombatant.Hero, new CellCoord(58, 12), 0, null), new(SessionCombatant.Critter(Npc), new CellCoord(62, 10), 0, null)],
+                _ => new SessionCombatantFacts { Speed = 7, Life = new LifeFacts() });
+            var turns = new SessionCombatModeContext { TurnBased = true, World = world };
+            Live.Gate = (Session, turns, () => new() { Threats = Ai.CombatThreats() });
+            Assert.AreEqual(GameSessionDisposition.Changed, Session.SetCombatMode(Session.Version, SessionCombatant.Hero, true, turns).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, Session.EndCombatTurn(Session.Version, SessionCombatant.Hero, world).Disposition);
+            Assert.AreEqual(SessionCombatant.Critter(Npc), Session.QueryCombatRound()?.Actor);
+        }
+
+        public void Danger(DangerState state, string? who = null)
         {
             var set = Session.SetDangerState(Session.Version, new SessionDangerRequest
             {
-                Entity = Npc, State = state, Target = state == DangerState.None ? null : SessionCombatant.Hero,
+                Entity = who ?? Npc, State = state, Target = state == DangerState.None ? null : SessionCombatant.Hero,
                 Reaction = new(new(60, CharacterRace.Human, false, false), new(CharacterRace.HalfElf, 0, 0, [], [], [], false), 30),
             });
             Assert.AreEqual(GameSessionDisposition.Changed, set.Disposition, set.Failure.ToString());
@@ -86,6 +103,70 @@ public sealed class AreaWaitingScriptTalkTests
         Assert.IsTrue(s.Opened);
         Assert.IsNull(s.Flow.AcceptedPartner, "the open window holds the speaker from here on");
         Assert.AreEqual(0, s.Flow.Waiting.Count);
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    public void A_deferred_calls_and_a_used_objects_talk_is_tested_as_the_script_asks(RuleMode mode, bool used)
+    {
+        var root = Directory.CreateTempSubdirectory("arc-script-6734-");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root.FullName, "modules"));
+            Directory.CreateDirectory(Path.Combine(root.FullName, "scr"));
+            File.WriteAllBytes(Path.Combine(root.FullName, "tig.dat"), AreaOwnerFixture.Dat());
+            File.WriteAllBytes(Path.Combine(root.FullName, "modules", "Syn.dat"), AreaOwnerFixture.Dat());
+            File.WriteAllBytes(Path.Combine(root.FullName, "scr", "00794talk.scr"), TalkScript());
+            using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
+            using var s = new Scene(mode, content);
+            if (used)
+            {
+                // The used object is the NPC itself, so a script of one line asks for its talk (an installed door's finds its guard first).
+                var row = s.Row with { EffectiveFields = [.. s.Row.EffectiveFields.Where(f => f.Slot != 31), new(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new(ScrPoint.Use, [0, 0, 794])], null)] };
+                var host = new AreaUseScriptHost(s.Session, AreaAiHostRebindTests.Map, [row], [], content, AreaScriptEmptyWorld.World);
+                new AreaScriptHooks(new AreaScriptHooksCombatTests.Live(s.Session, host, row) { Flow = s.Flow }).DoorUseStops(row, host.Pc, hero: true);
+            }
+            else
+            {
+                var map = new SessionMapId(AreaAiHostRebindTests.Map);
+                var world = new AreaEventWorld(() => null, () => s.Live.Host, callDialog: talk => s.Flow.AskTalk(talk));
+                Assert.IsTrue(world.RunScriptCall(new(794, 0, new(map, SessionEventKinds.PlayerEntity), new(map, s.Npc))), world.LastCallRefusal);
+            }
+            Assert.AreEqual(s.Npc, s.Flow.AcceptedPartner, "tested inside the run");
+            s.Blow();
+            s.Danger(DangerState.CombatFocus);
+            s.Frame();
+            Assert.IsTrue(s.Opened, "neither the run nor the focus that came after refuses it");
+            Assert.IsTrue(s.Flow.TakeAskedOpened());
+            Assert.IsFalse(s.Flow.TakeAskedOpened(), "told once");
+        }
+        finally { root.Delete(true); }
+    }
+
+    [TestMethod]
+    public void A_companion_named_by_another_map_is_tested_and_held_as_the_shown_maps()
+    {
+        using var s = new Scene(RuleMode.Original);
+        s.Flow.AskTalk(new ScrDialogStart(new(AreaAiHostRebindTests.Map, AreaScriptHost.PcCode), new(AreaAiHostRebindTests.Map + 1, s.Npc), 7, 2, 5));
+        Assert.AreEqual(s.Npc, s.Flow.AcceptedPartner);
+        s.Blow();
+        s.Frame();
+        Assert.IsTrue(s.Opened, "not dropped as a talk of another map");
+    }
+
+    // One line: dialog at node 1, then skip default.
+    private static byte[] TalkScript()
+    {
+        var bytes = new byte[64 + 2 * 132];
+        void Int(int at, int value) => System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(at), value);
+        Int(52, 2); Int(56, 2);
+        Int(64 + 44, ScrCatalogue.Action.Dialog);
+        bytes[64 + 48] = (byte)ScrValueKind.Number; Int(64 + 56, 1);
+        Int(64 + 132 + 44, ScrCatalogue.Action.ReturnSkipDefault);
+        return bytes;
     }
 
     [TestMethod]
@@ -204,6 +285,29 @@ public sealed class AreaWaitingScriptTalkTests
         s.Frame();
         Assert.IsFalse(s.Opened, "the blow that began behind the panel refuses it");
         Assert.AreEqual(1, s.Flow.Waiting.Count);
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    public void A_talk_asked_in_the_npcs_turn_ends_the_round_when_nobody_fights_and_is_refused_while_a_foe_has_the_hero(RuleMode mode, bool fight)
+    {
+        using var s = new Scene(mode, foe: true);
+        if (fight) s.Danger(DangerState.CombatFocus, s.Foe);
+        s.Round();
+        s.Ask();
+        Assert.AreEqual(fight ? null : s.Npc, s.Flow.AcceptedPartner);
+        s.Flow.OpenHeartbeatConversation();
+        Assert.AreEqual(!fight, s.Opened);
+        Assert.AreEqual(fight, s.Session.QueryCombatMode(SessionCombatant.Hero), "the opening leaves combat mode, the refusal does not");
+        Assert.AreEqual(fight, s.Session.QueryCombatRound() is not null);
+        if (!fight) return;
+        Assert.AreEqual(mode == RuleMode.Steamwoven ? 1 : 0, s.Flow.Waiting.Count);
+        s.Danger(DangerState.None, s.Foe);
+        s.Flow.OpenHeartbeatConversation();
+        Assert.AreEqual(mode == RuleMode.Steamwoven, s.Opened, "only Steamwoven keeps it until the fight is over");
     }
 
     [TestMethod]

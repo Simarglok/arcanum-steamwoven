@@ -302,21 +302,23 @@ public partial class ViewerToolsApp
         var offered = host.LastCallDialog;
         GD.Print($"ARC-WORLD-2358 call-dialog ran={ran} script={speaker.ScriptId} offered={(offered is null ? "none" : offered.Script + ":" + offered.Node)} detail={AreaEvents.LastCallRefusal}");
         if (!ran || offered is null) return new { Script = speaker.ScriptId, Result = ran ? "NO-DIALOG" : "REFUSED" };
+        // The start is tested as the call's script asks (0x567460): the NPC is the hero's partner before the window opens.
+        if (DialogFlow.AcceptedPartner != talker.Entity) { GD.Print($"ARC-WORLD-2358 talk-teleport smoke FAIL: the call's talk was not tested at once (partner {DialogFlow.AcceptedPartner ?? "none"}): " + _conversationNotice); throw new InvalidOperationException("AREA_TALK_TELEPORT_SMOKE_FAILED"); }
         AreaSmokeFrame();
         if (!ConversationOpen) { GD.Print("ARC-WORLD-2358 talk-teleport smoke FAIL: the deferred call's conversation did not open: " + _conversationNotice); throw new InvalidOperationException("AREA_TALK_TELEPORT_SMOKE_FAILED"); }
         // ARC-SCRIPT-2966 (0x567460): a second call that asks for a conversation while one is open is refused silently and nothing asks again (the original refuses at its dialog mode 3), the open one stays.
         var secondRan = AreaEvents.RunScriptCall(new(speaker.ScriptId, 0, pc, talker)) && host.LastCallDialog is not null;
         AreaSmokeFrame();
-        if (!secondRan || !ConversationOpen || _callDialogs.Count != 0) { GD.Print($"ARC-SCRIPT-2966 talk-teleport smoke FAIL: a call met an open conversation (ran {secondRan}, open {ConversationOpen}, queued {_callDialogs.Count})"); throw new InvalidOperationException("AREA_TALK_TELEPORT_SMOKE_FAILED"); }
+        if (!secondRan || !ConversationOpen || DialogFlow.HeartbeatDialog is not null) { GD.Print($"ARC-SCRIPT-2966 talk-teleport smoke FAIL: a call met an open conversation (ran {secondRan}, open {ConversationOpen}, asked {DialogFlow.HeartbeatDialog is not null})"); throw new InvalidOperationException("AREA_TALK_TELEPORT_SMOKE_FAILED"); }
         EndConversation();
         // ARC-SCRIPT-2966: a talk a call asked for behind a panel of the viewer (the Esc menu here; the original has none, it opens the dialog over any mode) waits for the panel and opens when it is gone.
         var heldRan = AreaEvents.RunScriptCall(new(speaker.ScriptId, 0, pc, talker)) && host.LastCallDialog is not null;
         OpenMainMenu(MainMenuTexts(_arguments ?? _launchArguments!), AreaMenuWindow.InPlay);
         AreaSmokeFrame();
-        var heldBehind = heldRan && MainMenuOpen && !ConversationOpen && _callDialogs.Count == 1;
+        var heldBehind = heldRan && MainMenuOpen && !ConversationOpen && DialogFlow.HeartbeatDialog is not null;
         EndMainMenu("call-dialog smoke");
         AreaSmokeFrame();
-        if (!heldBehind || !ConversationOpen || _callDialogs.Count != 0) { GD.Print($"ARC-SCRIPT-2966 talk-teleport smoke FAIL: a call's talk behind the Esc menu (held {heldBehind}, open {ConversationOpen}, queued {_callDialogs.Count}): " + _conversationNotice); throw new InvalidOperationException("AREA_TALK_TELEPORT_SMOKE_FAILED"); }
+        if (!heldBehind || !ConversationOpen || DialogFlow.HeartbeatDialog is not null) { GD.Print($"ARC-SCRIPT-2966 talk-teleport smoke FAIL: a call's talk behind the Esc menu (held {heldBehind}, open {ConversationOpen}, asked {DialogFlow.HeartbeatDialog is not null}): " + _conversationNotice); throw new InvalidOperationException("AREA_TALK_TELEPORT_SMOKE_FAILED"); }
         EndConversation();
         return new { Script = speaker.ScriptId, Result = "OPENED", Node = offered.Node, SecondDropped = true, HeldBehindMenu = true };
     }

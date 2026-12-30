@@ -133,7 +133,7 @@ public partial class TerrainViewerApp
     private void NoteLootUseScript(string of, AreaScriptedUse? script)
     {
         if (script is not { } ran) return;
-        QueueScriptTalk(ran);
+        DialogFlow.AskTalk(ran);
         GD.Print($"ARC-WORLD-101 {of} use script outcome={ran.Outcome} run={ran.Run?.Outcome.ToString() ?? "-"} lines={ran.Lines.Count} detail={ran.Detail}");
         if (ran.Trap is { } met) NoteTrapMeeting(met);
     }
