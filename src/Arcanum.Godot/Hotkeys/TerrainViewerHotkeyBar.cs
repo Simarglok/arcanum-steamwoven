@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 // HK10–HK16). The view draws the session's entries with the game's art; a left click on a slot activates its entry (or drops the item the
 // inventory window holds on it), a left click on a recent-action button activates that action, and a right press on a slot or on a spell
 // of the spell pane (or a slot of the weapon's pane) starts a drag whose release decides with HotkeyBarRules.Drop: a move between entries,
-// a put, or an entry dragged off the bar emptied. ARC-UI-032: an item entry shows its inventory art when it fits a slot, else its type
+// a put, an item back to its entry, or another entry dragged off the bar emptied. ARC-UI-032: an item entry shows its inventory art when it fits a slot, else its type
 // icon (HK17, HK18); the slot shows the item's name only when neither reads. ARC-UI-3928: while F10 has hidden the bar the slots stand
 // in a window of their own (ledger IB19), with the same clicks, drags and hover.
 public partial class TerrainViewerApp
@@ -101,7 +101,8 @@ public partial class TerrainViewerApp
         view.LightPressed += () => PlayBarSound(AreaGameBarLayout.PressSound, "hotkey light");
         // The light button has no function in 1.0.7.4 (HK14): its release over it only sounds. What lights it is no press (ARC-UI-5240, ShowLamp).
         view.LightReleased += over => { if (over) PlayBarSound(AreaGameBarLayout.ReleaseSound, "hotkey light"); };
-        view.DragReleased += (button, point) => HotkeyDragReleased(button, point, view.Compact);
+        view.DragReleased += (button, point, at) => HotkeyDragReleased(button, point, at, view.Compact);
+        view.DragPressed = HotkeyDragPressed;
         view.ItemHeld = () => HotkeysActive && HotkeyItemHeld && !ReportModalOpen;
         view.CursorReleased = _cursorItem.GameCursorReleased;
         view.ItemReleased += point => HotkeyItemReleased(point, view.Compact);
@@ -245,7 +246,7 @@ public partial class TerrainViewerApp
         // Only a shown bar can take the release that ends the drag; on another participant's turn the filter takes no right press (GB12).
         if (!HotkeysActive || AnotherHasTheTurn || _areaSession is not { } session || ActiveHotkeyView is not { } view || !view.IsVisibleInTree()) return;
         var empty = kind == HotkeyDragSourceKind.Entry && session.QueryHotkeys().Entries[entry].IsEmpty;
-        if (!HotkeyBarRules.StartsDrag(_hotkeyDrag is not null, HotkeyItemHeld, kind, empty)) return;
+        if (!HotkeyBarRules.StartsDrag(_hotkeyDrag is not null, HotkeyItemHeld || _gameCursorItem is not null, kind, empty)) return;
         _hotkeyDrag = (kind, entry, payload);
         var shown = kind == HotkeyDragSourceKind.Entry ? session.QueryHotkeys().Entries[entry] : payload!;
         _hotkeyDragsItem = shown.Kind == HotkeyKind.Item;
@@ -254,19 +255,21 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-027 hotkey-drag start {kind} entry={entry} {shown.Describe()}");
     }
 
-    private void HotkeyDragReleased(MouseButton button, Vector2I point, bool compact = false)
+    private void HotkeyDragReleased(MouseButton button, Vector2I point, Vector2 at, bool compact = false)
     {
         // ARC-DEV-051: a release over the bug report's shade drops nothing (the bar view sees the mouse before the app).
         if (_hotkeyDrag is not { } drag || _areaSession is not { } session || ReportModalOpen) return;
         var target = HotkeyBarRules.EntryAt(point.X, point.Y, compact);
-        var drop = HotkeyBarRules.Drop(drag.Kind, drag.Entry, target, button == MouseButton.Left, false);
+        var drop = HotkeyBarRules.Drop(drag.Kind, drag.Entry, target, button == MouseButton.Left, _hotkeyDragsItem);
+        // The open inventory window takes a release of a held item with either button first (0x573850) and sounds it itself.
+        if (_hotkeyDragsItem && target is null && InventoryOpen && session.QueryHotkeys().Entries[drag.Entry].Item is { } released && _inventoryPanel!.TakeRelease(released, at)) { HideHotkeyBar(); return; }
         if (drop.Kind == HotkeyDropKind.Continue) return;
         _hotkeyDrag = null;
         _hotkeyBarView?.SetDrag(false, null);
         _hiddenHotkeys?.View.SetDrag(false, null);
         var dragged = drag.Kind == HotkeyDragSourceKind.Entry ? session.QueryHotkeys().Entries[drag.Entry] : drag.Payload!;
-        // ARC-UI-087 (HK15): an item entry dragged off the bar leaves its item on the game cursor (the entry itself is emptied, the fix of the original's lost hidden entry).
-        var heldOff = drop.Kind == HotkeyDropKind.Clear && dragged is { Kind: HotkeyKind.Item, Item: { } offItem } ? offItem : null;
+        // The world gets the same release (0x54DE50): its own action first, then the item goes back to its entry (0x57F260).
+        if (drop.Kind == HotkeyDropKind.PutBack && OnGameView(at)) WorldObservation(() => WorldRightRelease(at));
         GameSessionMutationResult? result = drop.Kind switch
         {
             HotkeyDropKind.Move => session.MoveHotkey(session.Version, drop.Source, drop.Target),
@@ -275,13 +278,28 @@ public partial class TerrainViewerApp
             _ => null,
         };
         _sound.PlayReleasedItemSounds(HotkeyBarRules.DropSoundItem(drop, dragged));
-        _hotkeyNotice = $"hotkey drop {drop.Kind}{(target is { } at ? " on " + KeyName(at) : " off the bar")}{(result is { } done ? $": {done.Disposition} {done.Failure}" : "")}";
-        if (heldOff is not null && result is { Disposition: GameSessionDisposition.Changed })
-            _hotkeyNotice += HoldItemOnGameCursor(heldOff, "hotkey-drag") is { } why ? $"; {why}" : "; the item is on the cursor";
+        _hotkeyNotice = $"hotkey drop {drop.Kind}{(target is { } over ? " on " + KeyName(over) : " off the bar")}{(result is { } done ? $": {done.Disposition} {done.Failure}" : "")}";
         GD.Print($"ARC-UI-027 hotkey-drop {drop.Kind} source={drop.Source} target={drop.Target} disposition={result?.Disposition.ToString() ?? "-"} failure={result?.Failure.ToString() ?? "-"}");
         _hotkeyBarShown = null;
         RefreshAreaStatus();
     }
+
+    /// <summary>A left press in the game view while an item entry is dragged throws the item (0x54DE50, 0x54ED30), which leaves its entry; true when the press was the game view's.</summary>
+    private bool HotkeyDragPressed(InputEventMouseButton press)
+    {
+        if (_hotkeyDrag is not { } drag || !_hotkeyDragsItem || !OnGameView(press.Position) || _areaSession is not { } session
+            || session.QueryHotkeys().Entries[drag.Entry].Item is not { } item) return false;
+        if (!_cursorItem.ThrowDragged(item, () => WorldRouteClick(press.Position, press.CtrlPressed, press.AltPressed, press.ShiftPressed))) return true;
+        HideHotkeyBar();
+        if (GameCursorThrowPending) session.ClearHotkey(session.Version, drag.Entry);
+        return true;
+    }
+
+    // The point is the game view's own: no bar, window or other control takes a button there (the bar's view sees the mouse before them).
+    private bool OnGameView(Vector2 at) => WorldClickInputOpen && GetViewport().GetVisibleRect().HasPoint(at) && !OutsideGameViewWindow(at) && !WindowAboveCovers(this, int.MinValue, at);
+
+    private protected void ShowSameKindOnBar() => PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover,
+        (_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).Text(AreaGameBarTexts.SameKindOnBarMessage)), "same kind on the bar");
 
     /// <summary>ARC-DEV-306 (B31): the inventory window's item was released over the bar: on a slot it goes on that entry (the original's bar
     /// takes the release of a held item, 0x57DC60); anywhere else the window's own release decides.</summary>

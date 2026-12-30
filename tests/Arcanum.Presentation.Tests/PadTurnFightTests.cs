@@ -197,6 +197,26 @@ public sealed partial class PadTurnTests
         }
     }
 
+    // Nobody is given away by a way the shot does not have, and the plate, the menu and A tell the same.
+    [TestMethod]
+    public void A_shot_past_somebody_unseen_is_told_without_a_way()
+    {
+        foreach (var (rules, fast) in Rounds)
+        {
+            var name = $"{rules} fast={fast}";
+            using var fight = new Fight(rules, foe: Cells(10), run: true, fast: fast, bow: true, range: 20) { Hidden = Cells(5) };
+            var player = new Player(fight);
+            player.Pad.Press(DpadRight);
+            var shot = player.Choice.True!;
+            Assert.AreEqual((PadTurnOrder.Act, 0), (shot.Order, shot.Way.Length), $"{name}: the bow shoots from here");
+            Assert.AreEqual((new PadTargetWord("Attack", true), $"{shot.BlowCost} of 8 points"), (player.View!.Word, player.View.Target.Lines.First(line => line.Text == "Takes").Detail), name);
+            var seen = fight.Plan.AsSeen(shot, Cells(10), beside: true, run: true);
+            Assert.AreEqual((false, PadTurnWords.Points(shot.BlowCost)), Told(Entry(PadTargetOrder.Act, new(seen))), name);
+            player.Pad.Press(A);
+            Assert.AreEqual("strike", string.Join(", ", player.Orders), name);
+        }
+    }
+
     [TestMethod]
     public void A_thing_takes_the_way_to_it_and_its_own_points()
     {
@@ -234,7 +254,7 @@ public sealed partial class PadTurnTests
     // The menu of a target whose skills all take four points of their own.
     private static PadTargetEntry Entry(PadTargetOrder order, PadTurnMenu menu, int? act = null) => PadTurnWords.Entries(new(new(ObjectPressBranch.Inventory, HeroClickGoal.UseContainer))
     {
-        Points = act, Lock = new(Points: 4), LockMyself = new(Points: 4), Pocket = new(Points: 4), Trap = new("Virgil", Points: 4), TrapMyself = new(Points: 4), FromHere = true,
+        Points = act, Lock = new(Points: 4), LockMyself = new(Points: 4), Pocket = new(Points: 4), Trap = new("Virgil", Points: 4), TrapMyself = new(Points: 4), FromHere = true, TakesOrders = true,
     }, menu).Single(entry => entry.Order == order);
 
     [TestMethod]
@@ -300,6 +320,7 @@ public sealed partial class PadTurnTests
         Assert.AreEqual((true, "too few points"), Told(Entry(PadTargetOrder.FromHere, new(refused))), "without walking up it is what A does");
         Assert.AreEqual("too few points", new PadTurnMenu(null, Attack: refused).Refuses(PadTargetOrder.Attack));
         Assert.IsNull(new PadTurnMenu(fight.Plan.Use("thing", HeroClickGoal.UseContainer)).Refuses(PadTargetOrder.FromHere));
+        Assert.AreEqual((false, string.Empty), Told(Entry(PadTargetOrder.Orders, new(refused))), "a companion takes an order without points of the hero");
     }
 
     private static (bool, string) Told(PadTargetEntry entry) => (entry.Grey, entry.Detail);

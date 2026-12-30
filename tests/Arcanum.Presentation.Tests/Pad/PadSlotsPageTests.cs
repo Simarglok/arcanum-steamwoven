@@ -25,6 +25,8 @@ public sealed class PadSlotsPageTests
         public void Use(int place) { Done.Add("use " + (place + 1)); OnUse?.Invoke(place); }
         public void Tell(string text) => Done.Add("tell " + text);
         public void OpenNames() => Done.Add("names");
+        public bool HasCompanions { get; set; } = true;
+        public void OpenCompanions() => Done.Add("companions");
     }
 
     private sealed class Choice : IPadChoicePort
@@ -108,6 +110,24 @@ public sealed class PadSlotsPageTests
         // A slot used within the time of a tap is no tap.
         pad.Triggers(1, 0).Wait(.05).Press(ControllerButtons.X).Triggers(0, 0).Wait(.05);
         Assert.AreEqual(PadLayer.World, pad.Top);
+    }
+
+    [TestMethod]
+    public void LT_and_down_brings_the_companions()
+    {
+        var (port, world, _, page, pad) = Opened();
+        Tap(pad).Wait(.3);
+        Assert.IsTrue(Shown(page.Elements()).Contains("Companions", StringComparison.Ordinal));
+        var boxes = page.Elements().Where(element => element.Kind == PadElementKind.Panel).Select(element => element.Box).ToArray();
+        foreach (var box in boxes) Assert.AreEqual(1, boxes.Count(other => other.X < box.Right && box.X < other.Right && other.Y < box.Bottom && box.Y < other.Bottom), "no plate lies on another");
+        pad.Press(ControllerButtons.DpadDown);
+        CollectionAssert.AreEqual(new[] { "companions" }, port.Done);
+        Assert.AreEqual(PadLayer.World, pad.Top, "the slots are gone");
+        port.HasCompanions = false;
+        Tap(pad).Wait(.3).Press(ControllerButtons.DpadDown);
+        Assert.HasCount(1, port.Done);
+        Assert.IsFalse(Shown(page.Elements()).Contains("Companions", StringComparison.Ordinal));
+        Assert.IsEmpty(world.Done);
     }
 
     [TestMethod]

@@ -152,6 +152,22 @@ public sealed class PadMenuPagesTests
         Assert.AreEqual("Quick Save", AreaMainMenuTexts.From(_ => "game text", "test").Text(AreaMainMenuTexts.QuickSaveLine), "the game's file is not asked");
     }
 
+    // The rounds are switched in the options alone: four presses away from the game, and only left, right or A on their own line change them.
+    [TestMethod]
+    public void The_rounds_are_switched_on_their_own_line_of_the_options()
+    {
+        var game = new Game();
+        var menu = game.Open(AreaMenuWindow.InPlay);
+        game.Press(DpadDown, DpadDown, DpadDown, A);
+        Assert.AreEqual("", string.Join(",", game.Done), "on the way there nothing changed");
+        // presses: one line of the page each
+        for (var i = 0; i < 12 && menu.Controls[menu.OptionsFocus].Option != AreaOption.DefaultCombatMode; i++) game.Press(DpadDown);
+        Assert.AreEqual(AreaOption.DefaultCombatMode, menu.Controls[menu.OptionsFocus].Option);
+        Assert.AreEqual("", string.Join(",", game.Done));
+        game.Press(DpadRight);
+        CollectionAssert.AreEqual(new[] { "DefaultCombatMode 1" }, game.Done);
+    }
+
     [TestMethod]
     public void In_the_options_left_and_right_change_and_the_shoulders_turn_the_page()
     {

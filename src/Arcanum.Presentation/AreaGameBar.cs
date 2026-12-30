@@ -230,21 +230,26 @@ public sealed class AreaGameBarTexts
     public const int CostLabel = 59, WillpowerLabel = 73, SecondLabel = 74, SecondsLabel = 75;
     /// <summary>ARC-COMBAT-1943 (0x54ED30): line 25 of <c>intgame.mes</c>, the message bar's line (text kind 6) of a click that would attack while the hero is in Body of Air.</summary>
     public const int BodyOfAirMessage = 25;
+    /// <summary>Line 24 of <c>intgame.mes</c>: the hero cannot leave combat mode while somebody fights him (0x54EBF0, ledger VC59).</summary>
+    public const int UnderAttackMessage = 24;
     /// <summary>ARC-UI-4260 (ledger BU1, 0x57CB10 through 0x557670): line 2000 of <c>intgame.mes</c>, printed in place of the loot window of a dead NPC that holds no item.</summary>
     public const int EmptyBodyMessage = 2000;
     /// <summary>ARC-INPUT-2563 (0x4445A0 → hook 0x4606C0 → 0x557730, argument 0): line 3000 of <c>intgame.mes</c>, the message bar's line (kind 6) of an Alt click on an object more than one tile away; printed only when the file holds it.</summary>
     public const int FarPullMessage = 3000;
+    /// <summary>Line 4000 of <c>intgame.mes</c> (0x57E8D0): the message bar's line (kind 6) of an item that goes back because a hotkey entry already holds one of its prototype.</summary>
+    public const int SameKindOnBarMessage = 4000;
     /// <summary>The first skill-bar button name in <c>skill_ui.mes</c> (the skill bar init 0x579ED5..0x579F1C: 100 + button).</summary>
     public const int FirstSkillButtonName = 100;
     private const int MaxText = 64;
     private static readonly IReadOnlyDictionary<int, string> ProjectText = new Dictionary<int, string>
     {
-        [1000] = "Spells", [1001] = "Skills", [1002] = "Combat Toggle", [1003] = "Schematics", [1004] = "Log Book",
+        [1000] = "Spells", [1001] = "Skills", [1002] = "Combat Toggle", [1003] = "Schematics", [1004] = "Log Book", [SameKindOnBarMessage] = "The hotkey bar already holds an item of this kind.",
         [1005] = "Character Editor", [1006] = "Inventory", [1007] = "Maps", [1008] = "Fate Points", [1009] = "Sleep",
         // ARC-UI-1111 (GB11): the labels of the clock's time and date line.
         [AreaClockLayout.TimeMessage] = "Time", [AreaClockLayout.DateMessage] = "Date",
         [EmptyBodyMessage] = "There is nothing on the body", // the project's words until the game's file reads
         [FarPullMessage] = "That is too far away", // the project's words until the game's file reads
+        [UnderAttackMessage] = "You cannot put the weapon away while you are under attack", // the project's words until the game's file reads
         [BodyOfAirMessage] = "You cannot attack in this form", // the project's words until the game's file reads
         [CostLabel] = "Fatigue cost", [WillpowerLabel] = "Minimum willpower", [SecondLabel] = "second", [SecondsLabel] = "seconds",
         // ARC-UI-107: the lock line of a hovered portal or container (the project's words until the game's file reads).

@@ -312,20 +312,13 @@ public partial class ViewerToolsApp
                 hovers.Add($"item colour={log.FirstTextColourForSelfTest().ToHtml(false)}");
                 Hover(away);
                 Require(log.ShownKindForSelfTest() != AreaMessageKind.Item, "leaving slot 3 takes the item window away");
-                // ARC-UI-087 (HK15, 0x573630): an item entry dragged off the bar leaves its item on the game cursor and the entry empty.
-                await Drag(view.SlotCentreForSelfTest(3), new Vector2(40, 120));
-                var heldOff = GameCursorItemForSelfTest == item;
-                Require(session.QueryHotkeys().Entries[3].IsEmpty && !view.GhostShownForSelfTest() && (heldOff || (_hotkeyNotice ?? "").Contains("not thrown", StringComparison.Ordinal)),
-                    $"the item entry dragged off the bar emptied it and put {item} on the cursor: {_hotkeyNotice}");
-                Require(!heldOff || _gameCursorItem is { Dragged: true }, "it is held as a dragged item");
-                if (heldOff) PutBackGameCursorItem("smoke");
-                GD.Print($"ARC-UI-087 native-smoke hotkey-lift PASS item={item} held={heldOff} notice={_hotkeyNotice}");
+                await SmokeItemOnSlotsAsync(session, view, item, Frames, Button, Require);
                 session.ClearHotkey(session.Version, 3);
                 if (lent is { } slot) Require(WearFromHotkey(session, item, slot) is null, $"{item} worn again");
             }
             else GD.Print("ARC-UI-027 hotkey-bar smoke: the hero holds no item for an item entry");
 
-            // Releases over the bar with something on the game cursor (ledger ARC-UI-6502): coins go back on a slot and beside it, another item only with the right button.
+            // Releases over the bar with something on the game cursor (ledger ARC-UI-6502): coins go back on a slot and beside it, another item beside the slots only with the right button.
             if (session.QueryGold() < 1) session.GiveGoldToHero(session.Version, 5);
             var beside = view.SlotCentreForSelfTest(4) + new Vector2(0, 40) * _gameBarPanel!.Factor;
             foreach (var (name, at) in new[] { ("an empty slot", view.SlotCentreForSelfTest(3)), ("the bar beside the slots", beside) })
