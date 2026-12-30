@@ -3,7 +3,9 @@ using Arcanum.Data.Traversal;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.Simulation.Party;
@@ -186,6 +188,40 @@ public sealed class AreaCompanionLoyaltyTests
     }
 
     // ARC-MAGIC-1189 (ledger TT10, SP2): a companion's own follow walk asks the group's trap check before each step, with its entity and the world cell of the tile.
+    // The original asks 0x423300 before the step (ledger OL18): the first run whose bottom goal has no no-interrupt flag. The spread out order leaves goal 69 on the follower for as long as the hero stands near.
+    [TestMethod]
+    [DataRow(GoalType.SpreadOut, true)]
+    [DataRow(GoalType.EyeCandy, true)]
+    [DataRow(GoalType.RunNear, false)]
+    public void The_loyalty_step_runs_beside_a_spread_out_run_and_not_beside_a_main_run(GoalType goal, bool runs)
+    {
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var group = AreaCompanionGroup.Create([f.Template], f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+        var companion = group.Companions.Single();
+        var pc = new AreaGridSession(f.Steps, SimulationTime.At(0), StepDuration.Of(1)) { Occupancy = group.OccupancyForPc };
+        var state = new AreaConversationState(session, new(1), [companion.Entity], 50);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.JoinParty(session.Version, companion.Entity, Facts(companion)!, false).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.AdjustReaction(session.Version, companion.Entity, state.NpcFactsFor(0), state.PcFacts, -5).Disposition);
+        var combat = new AreaCombatHost(new AreaInventoryHost([]), session: () => session);
+        var scene = AreaAiEmptyScene.On(1, AreaChart.Exterior, f.Steps, [], combat, () => null) with { Shared = AreaAiEmptyScene.Shared with { Followers = new AreaAiFollowers(group, () => group, AreaChart.Exterior) } };
+        var host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null), new AreaCombatWorld(1, () => [], _ => null));
+        Assert.IsTrue(session.StartGoal(new(companion.Entity, GoalStarters.NoInterrupt, new GoalFrame(goal, AiSchedulerRules.Pc)), new OpenPorts()).Started);
+
+        var steps = AreaCompanionFrame.Loyalty(group, session, pc.State, SimulationTime.At(0), state, host);
+
+        Assert.AreEqual(runs ? 1 : 0, steps.Count);
+        Assert.AreEqual(runs ? CompanionLoyalty.None : ReactionMarks, session.QueryCompanion(companion.Entity).Loyalty, "the step settles the marks");
+        Assert.AreEqual(1, session.QueryGoals().RunsOf(companion.Entity).Length, "the run goes on");
+    }
+
+    private sealed class OpenPorts : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
+    }
+
     [TestMethod]
     public void A_companions_own_walk_refuses_a_step_onto_a_tile_where_it_spots_a_trap()
     {

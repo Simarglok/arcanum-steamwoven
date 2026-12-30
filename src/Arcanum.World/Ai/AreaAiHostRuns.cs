@@ -12,10 +12,9 @@ namespace Arcanum.World;
 // The goal runs of the NPCs: starting, stepping by the frame, interrupting and ending them, and the perform stage that starts them.
 public sealed partial class AreaAiHost
 {
-    /// <summary>The NPC's run now, or null: ARC-DEV-134 (MIG13 S4), the first of its runs in the session's goal table in slot order (the host starts one run per NPC;
-    /// the table could hold overlays beside it, which no starter of the host makes yet).</summary>
-    // ARC-DEV-143: the NPC's own runs; an overlay (an eye candy or the hover) beside them is not read as the NPC's goal here, so a spell's eye candy in a lower slot does not hide a held cast or a walk from the host's queries (GS4's first-run shadowing is the table's, kept for MIG15).
-    public GoalRun? RunOf(string npc) => _session.QueryGoals().RunsOf(npc).FirstOrDefault(r => !AiExecutorRules.IsOverlayRunGoal(r.Bottom.Goal));
+    /// <summary>The NPC's main run now (0x423300, <see cref="GoalRunTable.MainRunOf"/>), or null: an overlay in a lower slot, a spell's eye candy or a spread out (69), does not hide the attack, cast or walk beside it
+    /// (GS4's first-run shadowing is the table's).</summary>
+    public GoalRun? RunOf(string npc) => _session.QueryGoals().MainRunOf(npc);
 
     /// <summary>ARC-DEV-136 (MIG13 S5b, GT3): every run of the NPC in the session's table, in slot order: the runs the executor's equal-goal and alias tests read (the original's 0x44E710 walks every run;
     /// the host starts no overlay yet, so this is the one run it makes).</summary>

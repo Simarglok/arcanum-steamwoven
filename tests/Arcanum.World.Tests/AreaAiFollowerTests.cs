@@ -2787,6 +2787,14 @@ public sealed class AreaAiFollowerTests
             host.Session.KillGoals(companion);
             Assert.IsFalse(host.PassMissesLoyalty(companion), $"{goal} is gone");
         }
+        // Every goal with a descriptor: the no-interrupt flag alone decides (0x423300), so goal 32 counts and the spread out does not.
+        foreach (var descriptor in GoalDescriptors.All)
+        {
+            Leftover(host, companion, descriptor.Type);
+            Assert.AreEqual((!descriptor.NoInterrupt, !descriptor.NoInterrupt), (host.PassMissesLoyalty(companion), host.AnimationRunning(companion)), $"{descriptor.Type}");
+            Assert.AreEqual(!descriptor.NoInterrupt, host.RunOf(companion) is not null, $"{descriptor.Type}");
+            host.Session.KillGoals(companion);
+        }
         void Flag(SessionObjectFlagField field, int flag, bool on) => session.WriteObjectFlag(session.Version, companion, field, flag, on);
         Flag(SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag, true);
         Assert.IsFalse(host.PassMissesLoyalty(companion), "the gate lets a paralysed one pass");

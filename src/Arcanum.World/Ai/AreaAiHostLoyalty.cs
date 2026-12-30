@@ -4,6 +4,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Party;
 using Arcanum.Simulation.Skills;
 
@@ -36,7 +37,7 @@ public sealed partial class AreaAiHost
     // The test before the step (0x423300, OL18): a run whose bottom goal is no overlay, a fidget too.
     // ARC-COMBAT-4061: an auto-animator's fidget is a running goal here in the Original setting only (CombatAnomalyProfile.AutoAnimatorNeverWanders).
     private bool LoyaltyGoalRuns(string npc) =>
-        AnimationRunning(npc) && !(_session.QueryGoals().MainRunOf(npc) is { } held && AutoFidgetGivesWay(npc, held) && !RunsBeyondFidget(npc));
+        _session.QueryGoals().RunsOf(npc).Any(r => GoalRunTable.IsMainRun(r) && !AutoFidgetGivesWay(npc, r));
 
     /// <summary>
     /// Whether the AI pass of the hero's follower <paramref name="npc"/> does not come to the loyalty step for a reason this host knows (ledger OL18, OL19; its own walk after the hero is the group's,
