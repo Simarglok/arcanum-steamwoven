@@ -213,6 +213,9 @@ public sealed class AreaObjectPress
     /// <summary>An attack on the object strikes a living creature: itself, or the sleeper of a bed.</summary>
     public bool StrikesSomebody(AreaObjectKey key) => _port.Foe(key) is { Dead: false };
 
+    /// <summary>The living creature an attack on the object strikes: itself, or the sleeper of a bed; null for a thing or a body.</summary>
+    public AreaObjectKey? StruckBy(AreaObjectKey key) => _port.Foe(key) is { Dead: false } foe ? foe.Row.Key : null;
+
     /// <summary>What <see cref="WouldDo"/> answers would be done from where the hero stands, so that the press with Shift, which takes no step, does it.</summary>
     public bool FromHere(AreaObjectKey key, ObjectPressKeys keys)
     {

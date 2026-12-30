@@ -7,6 +7,7 @@ using Arcanum.World;
 namespace Arcanum.Presentation.Pad;
 
 /// <summary>The thing the player means in the turn, with what a press on it would do.</summary>
+/// <param name="Key">The thing itself; for an attack the creature the blow is for, which is not the bed it sleeps in.</param>
 /// <param name="Name">The name the hero's goal knows it by; null for an attack.</param>
 /// <param name="Word">What the press is called, by its own answer.</param>
 public readonly record struct PadTurnMeant(AreaObjectKey Key, (long X, long Y) Cell, ObjectPressAnswer Answer, string? Name, PadTargetWord Word);
@@ -40,7 +41,7 @@ public sealed class PadTurnChoice(IPadTurnWorld world)
     /// <summary>The part as the press on a foe takes it; null for the body as a whole.</summary>
     public HitLocation? Aimed => _part == Whole ? null : Part;
 
-    /// <summary>The hero's own plan; null when nothing is meant or the plan knows nothing of it, such as an exit.</summary>
+    /// <summary>The hero's own plan; null when nothing is meant or no plan can be made for it.</summary>
     public PadTurnPlan? True { get; private set; }
 
     /// <summary>What the player may see of it (<see cref="PadTurn.AsSeen"/>).</summary>
@@ -54,14 +55,14 @@ public sealed class PadTurnChoice(IPadTurnWorld world)
 
     public PadTargetWord Word { get; private set; }
 
-    /// <summary>The press on the target loses no turn, and no fatigue on the way.</summary>
-    public bool MayAct => True is null or { Order: PadTurnOrder.Act };
+    /// <summary>The press on the target loses no turn, and no fatigue on the way. What has no plan is not ordered: its way might be too long.</summary>
+    public bool MayAct => True is { Order: PadTurnOrder.Act };
 
     public void Aim(int by) => _part = Math.Clamp(_part + by, 0, PadTurnWords.Parts.Count - 1);
     public void SwitchGait() => Walks = !Walks;
 
     /// <summary>Another map or game.</summary>
-    public void Clear() => (Marker, _part, True, Drawn, Nearer, NearerTakes, Word) = (null, Whole, null, null, null, 0, default);
+    public void Clear() => (Marker, _part, Walks, True, Drawn, Nearer, NearerTakes, Word) = (null, Whole, false, null, null, null, 0, default);
 
     /// <summary>Asks the plan anew. Nothing is done.</summary>
     public void Plan(PadTurn turn)
@@ -81,7 +82,7 @@ public sealed class PadTurnChoice(IPadTurnWorld world)
             True = turn.Walk(to, run);
         }
         else return;
-        if (True is not { } plan) return;
+        if (True is not { } plan) { if (Word.Acts) Word = new(PadTurnWords.NotNow, false); return; }
         Drawn = turn.AsSeen(plan, to, beside, run);
         if (plan.Order is not (PadTurnOrder.Act or PadTurnOrder.Walk) && turn.Nearer(Drawn.Way, run) is { } nearer) (Nearer, NearerTakes) = (nearer, turn.Walk(nearer, run)?.WayCost ?? 0);
         Word = PadTurnWords.Word(Drawn, Word, Nearer is not null, run);

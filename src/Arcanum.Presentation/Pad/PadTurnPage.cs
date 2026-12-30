@@ -68,7 +68,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
     private double _mine;
     private PadQuestionPage? _question;
 
-    public PadLayer Layer { get; } = new(PadPages.Turn, [PadLayer.Row(Self, string.Empty, ControllerButtons.A, PadWorldPage.Prowl, "Prowl"),
+    public PadLayer Layer { get; } = new(PadPages.Turn, [PadLayer.Row(Self, string.Empty, ControllerButtons.A, PadWorldPage.Prowl, "Prowl") with { HeldToggles = true },
         PadLayer.Row(PadWorldPage.Act, "Act", ControllerButtons.A, PadWorldPage.More, "More") with { AtRelease = true }, PadLayer.Row(PadLayer.Back, "Let be", ControllerButtons.B), PadLayer.Row(End, "End the turn", ControllerButtons.LB),
         PadLayer.Row(PadWorldPage.Next, "Next foe", ControllerButtons.DpadRight), PadLayer.Row(PadWorldPage.Previous, "Previous foe", ControllerButtons.DpadLeft) with { Quiet = true },
         PadLayer.Row(Part, "Aim", ControllerButtons.DpadUp), PadLayer.Row(PartDown, "Aim lower", ControllerButtons.DpadDown) with { Quiet = true },
@@ -162,7 +162,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
 /// <summary>The words of a planned order of the turn. The numbers and the ends are the plan's.</summary>
 public static class PadTurnWords
 {
-    public const string GoNearer = "Go nearer", TooFar = "too far for this turn, A goes nearer";
+    public const string GoNearer = "Go nearer", TooFar = "too far for this turn", NotNow = "not possible now", GoFirst = "go up to it first";
 
     /// <summary>The parts of the body from the head down, as the D-pad goes through them.</summary>
     public static readonly IReadOnlyList<HitLocation> Parts = [HitLocation.Head, HitLocation.Arm, HitLocation.Torso, HitLocation.Leg];
@@ -209,14 +209,32 @@ public static class PadTurnWords
         return lines;
     }
 
-    /// <summary>The menu of a target in the turn: the points are the plan's, and what would walk farther than they pay for is grey.</summary>
-    public static IReadOnlyList<PadTargetEntry> Entries(IReadOnlyList<PadTargetEntry> entries, PadTurnPlan? plan) => plan is null ? entries : [.. entries.Select(entry => entry switch
+    /// <summary>The entries of a target's menu in the hero's turn: each with the points of its plan, and grey what would begin a way that the points do not pay for.</summary>
+    public static IReadOnlyList<PadTargetEntry> Entries(IReadOnlyList<PadTargetEntry> entries, PadTurnMenu menu) => [.. entries.Select(entry =>
+        entry.Grey ? entry : menu.Refuses(entry.Order) is { } why ? entry with { Grey = true, Detail = why }
+        : menu.PlanOf(entry.Order) is { } plan ? entry with { Detail = Points(plan.WayCost + plan.BlowCost) } : entry)];
+}
+
+/// <summary>What the turn knows of the orders of a target's menu before one is given. An order that walks and has no plan is taken only where it needs no way.</summary>
+/// <param name="Act">The plan of A.</param>
+/// <param name="Attack">The plan of the menu's own attack, on somebody A does not strike; null for a thing.</param>
+/// <param name="Beside">The hero stands beside the target or on its cell.</param>
+/// <param name="Strikes">The weapon reaches the target from here.</param>
+public readonly record struct PadTurnMenu(PadTurnPlan? Act, PadTurnPlan? Attack = null, bool Beside = false, bool Strikes = false)
+{
+    /// <summary>The plan whose points an entry tells; null where the entry's own are right.</summary>
+    public PadTurnPlan? PlanOf(PadTargetOrder order) => order switch { PadTargetOrder.Act => Act, PadTargetOrder.Attack => Attack, _ => null };
+
+    /// <summary>Why the order is not given now; null when it may be. To look, to draw a thing nearer and to act without walking up take no step.</summary>
+    public string? Refuses(PadTargetOrder order) => order switch
     {
-        { Grey: true } or { Order: PadTargetOrder.Look or PadTargetOrder.Pull or PadTargetOrder.FromHere } => entry,
-        _ when plan.Order != PadTurnOrder.Act => entry with { Grey = true, Detail = plan.Order == PadTurnOrder.Nearer ? TooFar : "not possible now" },
-        { Order: PadTargetOrder.Act } => entry with { Detail = Points(plan.WayCost + plan.BlowCost) },
-        _ => entry,
-    })];
+        PadTargetOrder.Look or PadTargetOrder.Pull or PadTargetOrder.FromHere => null,
+        PadTargetOrder.Act => Act is null ? PadTurnWords.NotNow : Why(Act, ", A goes nearer"),
+        PadTargetOrder.Attack => Attack is not null ? Why(Attack) : Strikes ? null : PadTurnWords.GoFirst,
+        _ => Act is not null ? Why(Act, ", A goes nearer") : Beside ? null : PadTurnWords.GoFirst,
+    };
+
+    private static string? Why(PadTurnPlan plan, string and = "") => plan.Order switch { PadTurnOrder.Act => null, PadTurnOrder.Nearer => PadTurnWords.TooFar + and, _ => PadTurnWords.NotNow };
 }
 
 /// <summary>A part of the ground as cells around one, for a single shape: its rows of cells and the line around it. X and Y are those of the chart; a cell's corners lie half a cell from its middle.</summary>

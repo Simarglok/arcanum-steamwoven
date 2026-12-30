@@ -201,10 +201,37 @@ public sealed class PadTurnPageTests
     {
         PadTargetEntry[] entries = [new(PadTargetOrder.Act, "Attack", "5 points"), new(PadTargetOrder.Look, "Look closely"), new(PadTargetOrder.PickPocket, "Pick the pocket", "you do not see this one", true), new(PadTargetOrder.FromHere, "From here")];
         var strikes = new PadTurnPlan(PadTurnEnd.Strikes) { Way = [new(1, 1)], Walked = 1, WayCost = 1, BlowCost = 5, Points = 8, Left = 2 };
-        Assert.AreEqual("6 points", PadTurnWords.Entries(entries, strikes)[0].Detail);
-        var far = PadTurnWords.Entries(entries, new(PadTurnEnd.OutOfPoints) { Way = [new(1, 1), new(2, 1)], Walked = 1, WayCost = 2, BlowCost = 5, Points = 1 });
+        Assert.AreEqual("6 points", PadTurnWords.Entries(entries, new(strikes))[0].Detail);
+        var tooFar = new PadTurnPlan(PadTurnEnd.OutOfPoints) { Way = [new(1, 1), new(2, 1)], Walked = 1, WayCost = 2, BlowCost = 5, Points = 1 };
+        var far = PadTurnWords.Entries(entries, new(tooFar));
         Assert.AreEqual((true, "too far for this turn, A goes nearer"), (far[0].Grey, far[0].Detail));
         Assert.AreEqual((entries[1], entries[2], entries[3]), (far[1], far[2], far[3]), "what walks nowhere, and what is grey already, stay as they are");
-        CollectionAssert.AreEqual(entries, PadTurnWords.Entries(entries, null).ToArray());
+    }
+
+    [TestMethod]
+    public void What_would_walk_without_a_plan_is_grey_in_the_menu()
+    {
+        PadTargetEntry[] entries = [new(PadTargetOrder.Look, "Look closely"), new(PadTargetOrder.Disarm, "Disarm the trap"), new(PadTargetOrder.Attack, "Attack it", "5 points"), new(PadTargetOrder.Pull, "Draw it nearer")];
+        string Grey(PadTurnMenu menu) => string.Join(", ", PadTurnWords.Entries(entries, menu).Where(entry => entry.Grey).Select(entry => entry.Order + " " + entry.Detail));
+        Assert.AreEqual("Disarm go up to it first, Attack go up to it first", Grey(new(null)));
+        Assert.AreEqual("", Grey(new(null, Beside: true, Strikes: true)));
+        Assert.AreEqual("Disarm go up to it first", Grey(new(null, Strikes: true)), "a bow reaches a thing the hands do not");
+        // Somebody A does not strike, such as a companion, has a plan of the attack alone.
+        var strikes = new PadTurnPlan(PadTurnEnd.Strikes) { Way = [new(1, 1)], Walked = 1, WayCost = 1, BlowCost = 5, Points = 8, Left = 2 };
+        var tooFar = new PadTurnPlan(PadTurnEnd.OutOfPoints) { Way = [new(1, 1), new(2, 1)], Walked = 1, WayCost = 2, BlowCost = 5, Points = 1 };
+        Assert.AreEqual("6 points", PadTurnWords.Entries(entries, new(null, strikes, Beside: true))[2].Detail);
+        Assert.AreEqual("Attack too far for this turn", Grey(new(null, tooFar, Beside: true)));
+        Assert.AreEqual(PadTurnWords.NotNow, new PadTurnMenu(null).Refuses(PadTargetOrder.Act));
+    }
+
+    [TestMethod]
+    public void Prowling_is_reached_with_holding_switched_off()
+    {
+        var (world, turn, _, _) = Opened();
+        turn.View = AtHero;
+        var pad = new PadDriver(world.Stack!, PadHoldMode.Toggle).Wait(.1);
+        world.Stack!.Follow(PadPages.Turn);
+        pad.Wait(Settled).Press(A).Wait(.6);
+        Assert.AreEqual("prowl", Done(world));
     }
 }

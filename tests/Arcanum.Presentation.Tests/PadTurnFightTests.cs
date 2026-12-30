@@ -23,6 +23,9 @@ public sealed partial class PadTurnTests
         private readonly PadTurnPage _page;
         private bool _foe;
 
+        /// <summary>The foe is meant by a key the fight does not know him by.</summary>
+        public bool Unknown { get; set; }
+
         public PadTurnChoice Choice { get; }
         public PadDriver Pad { get; }
         public List<string> Orders { get; } = [];
@@ -70,7 +73,7 @@ public sealed partial class PadTurnTests
         public void Drop() { _foe = false; Choice.Marker = null; }
         public void EndTurn() { Orders.Add("end"); Choice.Marker = null; _fight.Round.EndSubturn(); }
 
-        PadTurnMeant? IPadTurnWorld.Meant => !_foe ? null : new(_fight.FoeKey, (_fight.FoeCell.X, _fight.FoeCell.Y), new(ObjectPressBranch.Attack, HeroClickGoal.Attack), null, new("Attack", true));
+        PadTurnMeant? IPadTurnWorld.Meant => !_foe ? null : new(Unknown ? default : _fight.FoeKey, (_fight.FoeCell.X, _fight.FoeCell.Y), new(ObjectPressBranch.Attack, HeroClickGoal.Attack), null, new("Attack", true));
         CellCoord IPadTurnWorld.Chart((long X, long Y) cell) => new((int)cell.X, (int)cell.Y);
         void IPadTurnWorld.WalkTo(CellCoord cell, bool run) { Orders.Add((run ? "run " : "walk ") + (cell.X - Start.X)); _fight.PadWalk(cell, run); Choice.Marker = null; }
         void IPadTurnWorld.PressMeant() { Orders.Add("strike"); _fight.Attack(); }
@@ -209,6 +212,23 @@ public sealed partial class PadTurnTests
             using var poor = new Fight(rules, run: true, fast: fast, spent: 6);
             Assert.AreEqual((PadTurnOrder.Nearer, Cells(2)), (poor.Plan.Use("thing", HeroClickGoal.UseObject) is { } far ? far.Order : default, poor.Plan.Nearer(poor.Plan.Use("thing", HeroClickGoal.UseObject)!.Way, true)!.Value));
         }
+    }
+
+    [TestMethod]
+    public void What_has_no_plan_is_not_ordered()
+    {
+        using var fight = new Fight(foe: Cells(20), run: true);
+        var player = new Player(fight) { Unknown = true };
+        player.Pad.Press(DpadRight);
+        Assert.AreEqual((null, false, PadTurnWords.NotNow), (player.Choice.True, player.View!.Word.Acts, player.View.Word.Text));
+        player.Pad.Press(A);
+        Assert.AreEqual((0, 8), (player.Orders.Count, fight.Points), "a way of unknown length is not begun");
+        player.Unknown = false;
+        player.Pad.Press(A);
+        Assert.IsTrue(player.Orders is [var order] && order.StartsWith("run", StringComparison.Ordinal), string.Join(", ", player.Orders));
+        player.SwitchGait();
+        player.Choice.Clear();
+        Assert.IsFalse(player.Choice.Walks, "another game begins with the gait of the game");
     }
 
     [TestMethod]

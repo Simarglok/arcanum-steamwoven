@@ -108,7 +108,7 @@ public partial class ViewerToolsApp
             _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             _gameBarForSelfTest = true;
             // Alone the stage begins under the live clock, which no frame may fall behind.
-            _areaSmokeTime = 20 * Math.Max(_areaSmokeTime, (int)(Time.GetTicksUsec() / 1_000_000) + 2); _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
+            _areaSmokeTime = 20 * Math.Max(_areaSmokeTime, (int)(WorldTime.Value.Numerator / WorldTime.Value.Denominator) + 2); _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
             if (HeroInCombatMode) ToggleCombatMode();
             for (long until = 0; (_gameBarPanel is not { Visible: true } || _hoverNames is null || AreaAiHostNow() is null) && SmokeWaiting(ref until);) { await Go(1); AdoptHoverNames(); }
             PadTurnRequire(AreaAiHostNow() is not null, "the AI host is built");
@@ -197,6 +197,18 @@ public partial class ViewerToolsApp
                 await Press(JoyButton.A);
                 PadTurnRequire(await Until(() => Mine() && ActorCell() == goal, 200) && Round()!.ActionPoints == left && left < points && session.QueryCombatSubturnStarts() == starts, $"{look}: he went to {goal} and has {left} points: {State()}");
 
+                // Whatever A would do something with has a plan, else it could not be ordered.
+                var planned = 0;
+                foreach (var thing in _pad._world.Things.ToArray())
+                {
+                    if (ActorCell() is not { } from) break;
+                    _pad._world.Choose(thing, from);
+                    await Go(2);
+                    if (_pad._world.Meant is not { } meant || !_pad._world.Word.Acts) continue;
+                    planned++;
+                    PadTurnRequire(turn.Choice.True is not null, $"{look}: {thing.Name} {meant.Answer} has a plan: {State()}");
+                }
+                GD.Print($"pad-turn {look}: {planned} things in view with a plan");
                 // What lies and stands around is taken, opened and searched for the points that were told.
                 foreach (var thing in _pad._world.Things.Where(thing => thing.Dead || thing.Kind != PadNearKind.Person).ToArray())
                 {
@@ -282,8 +294,8 @@ public partial class ViewerToolsApp
                         await Press(JoyButton.A);
                         PadTurnRequire(await Until(() => Round() is null || Mine() || Round() is { Actor.IsHero: false }, 600), $"{look}: the order ends: {State()}");
                         PadTurnRequire(Round() is not { Actor.IsHero: true } || (Round()!.ActionPoints, session.QueryCombatSubturnStarts()) != stood, $"{look}: an order that was offered is carried out: {plan}, {State()}");
-                        // A walk that was only to go nearer takes neither the turn nor fatigue for points.
-                        if (plan is { Order: PadTurnOrder.Nearer } && Round() is { ActionPoints: > 0 })
+                        // A walk that was only to go nearer takes neither the turn nor fatigue for points; with the last point the game ends the turn itself.
+                        if (plan is { Order: PadTurnOrder.Nearer } && view.Takes < plan.Points)
                             PadTurnRequire(session.QueryCombatSubturnStarts() == count && session.QueryHeroLife()!.Status.Fatigue >= fatigue - 3, $"{look}: the turn goes on after a way that was too long: {plan}, {State()}");
                         await Go(8);
                     }

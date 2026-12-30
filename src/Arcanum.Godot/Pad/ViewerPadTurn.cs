@@ -45,6 +45,10 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     private PadTurn? _turn;
     private PadTurnSearch? _search;
     private PadGroundArea? _reach;
+    // The cells the search found, and how many of them were looked at for a roof.
+    private CellCoord[]? _found;
+    private int _looked;
+    private readonly List<(int, int)> _shaded = [];
 
     internal PadTurnChoice Choice => _made ??= new(this);
 
@@ -56,14 +60,19 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     /// <summary>The hero has the turn and does nothing else: the pad may order.</summary>
     public bool Acts => InRound && !client.Combat.AnotherHasTheTurn && client.Combat.HeroIdle && !game.PressHeld;
 
-    /// <summary>The plan has a chance of its own.</summary>
-    public bool TellsChance => Choice.Drawn?.Chance?.Chance is not null;
-
-    /// <summary>The plan of the press on a thing; null for another than the one that is meant.</summary>
-    public PadTurnPlan? PlanOf(AreaObjectKey key) => world.Meant?.Thing.Key == key ? Choice.Drawn : null;
+    /// <summary>What the turn knows of the orders of a thing's menu.</summary>
+    /// <param name="asSeen">The plans as they may be told, else those the hero goes by.</param>
+    internal PadTurnMenu MenuOf(PadNearThing thing, bool asSeen)
+    {
+        var press = client.ObjectPress;
+        if (_turn is null || world.Meant is not { Answer: var answer } meant || meant.Thing.Key != thing.Key) return default;
+        var attack = answer.Branch == ObjectPressBranch.Attack ? null : press.StruckBy(thing.Key) is { } struck ? _turn.Strike(struck, defaultThrow: press.WouldAttack(thing.Key, ViewerPadTargetMenu.AttackKeys).Throws) : null;
+        if (asSeen && attack is not null) attack = _turn.AsSeen(attack, world.ChartCell(thing.Cell), beside: true, run: true);
+        return new(asSeen ? Choice.Drawn : Choice.True, attack, thing.Steps <= 1, press.FromHere(thing.Key, ViewerPadTargetMenu.AttackKeys));
+    }
 
     /// <summary>How many cells are shaded; -1 while the search goes on.</summary>
-    internal int ReachForSelfTest => _search is { Done: true } ? _reach?.Count ?? 0 : -1;
+    internal int ReachForSelfTest => _reach?.Count ?? -1;
 
     /// <summary>One frame of the world, after its target was read and before it is drawn.</summary>
     public void Update(bool plays, double now)
@@ -73,8 +82,9 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         if (!plays || !Acts || scene.Session is not { } session || session.QueryCombatRound() is not { } round || game.ActorCell() is not { } hero) { Rest(); return; }
         if (world.Meant is { } meant)
         {
-            if (!meant.Thing.Dead) _living = meant.Thing.Key;
-            else if (_living == meant.Thing.Key) { _living = null; world.Drop(); return; }
+            var fell = meant.Thing.Dead && _living == meant.Thing.Key;
+            _living = meant.Thing.Dead ? null : meant.Thing.Key;
+            if (fell) { world.Drop(); return; }
         }
         if (Choice.Marker is not null && (world.Target is not null || Choice.Marker == hero)) Choice.Marker = null;
         if (now < _goesUntil && world.Target is { Body: var body } && AwayFrom(Roomy, body) is var way && way != default) client.MoveView(world.Ground(way) * (float)Math.Min(1, passed * 12));
@@ -98,13 +108,17 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
 
     private void Search((object, (long X, long Y) Hero, int, long, bool Walks) stamp)
     {
-        if (_reachFor != stamp) (_reachFor, _search, _reach) = (stamp, _turn!.BeginReach(), null);
-        if (_search is not { Done: false } search) return;
+        if (_reachFor != stamp) (_reachFor, _search, _reach, _found) = (stamp, _turn!.BeginReach(), null, null);
+        if (_search is not { } search || _reach is not null) return;
         var began = Stopwatch.GetTimestamp();
-        search.Go(() => Stopwatch.GetElapsedTime(began).TotalMilliseconds < ReachMilliseconds);
+        bool More() => Stopwatch.GetElapsedTime(began).TotalMilliseconds < ReachMilliseconds;
+        if (!search.Go(More)) return;
         var origin = world.ChartCell(stamp.Hero);
+        if (_found is null) { _found = [.. (stamp.Walks ? search.Found.Walking : search.Found.Running).Keys.Append(origin)]; _looked = 0; _shaded.Clear(); }
         // The ground under a closed roof is not shaded: the player sees none.
-        _reach = new((stamp.Walks ? search.Found.Walking : search.Found.Running).Keys.Append(origin).Where(cell => !world.UnderRoof(cell)).Select(cell => (cell.X - origin.X, cell.Y - origin.Y)));
+        for (; _looked < _found.Length && More(); _looked++)
+            if (_found[_looked] is var cell && !world.UnderRoof(cell)) _shaded.Add((cell.X - origin.X, cell.Y - origin.Y));
+        if (_looked == _found.Length) _reach = new(_shaded);
     }
 
     private void Show(int points, (long X, long Y) hero)
@@ -115,7 +129,8 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         var last = plan is { Order: PadTurnOrder.Nearer } && Choice.Nearer is { } nearer ? plan.Way.IndexOf(nearer) + 1 : (int?)null;
         var ground = world.GroundBox(Choice.Marker ?? hero);
         IReadOnlyList<(string, string)> lines = plan is null ? [] : PadTurnWords.Lines(plan, aims ? Choice.Part : null);
-        var target = world.Target is { } thing ? thing with { Lines = [.. lines, .. thing.Lines] } : new PadWorldTarget(default, string.Empty, lines, ground, ground);
+        // The plan tells the chance of the aimed blow from where it is struck, the hover window that of this place: then only the plan's stands.
+        var target = world.Target is { } thing ? thing with { Lines = [.. lines, .. thing.Lines.Where(line => lines.All(own => own.Item1 != line.Text))] } : new PadWorldTarget(default, string.Empty, lines, ground, ground);
         View = new(points, Choice.Word, target)
         {
             OnGround = world.Target is null, AtHero = world.Target is null && Choice.Marker is null, Hero = world.GroundBox(hero), Reach = _reach,
@@ -153,12 +168,12 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         // Who stands there comes before what lies there.
         PadNearThing[] things = [.. world.Things.Where(thing => thing.Cell == cell).OrderBy(thing => thing is { Kind: PadNearKind.Person, Dead: false } ? 0 : 1)];
         if (things.FirstOrDefault(world.TakesPress) is { Name: not null } thing) { world.Choose(thing, hero); Choice.Marker = null; }
-        else { world.Drop(); Choice.Marker = cell; }
+        else { world.Drop(); (Choice.Marker, _living) = (cell, null); }
     }
 
     public void Aim(int by) => Choice.Aim(by);
     public void SwitchGait() => Choice.SwitchGait();
-    public void Drop() { world.Drop(); Choice.Marker = null; }
+    public void Drop() { world.Drop(); (Choice.Marker, _living) = (null, null); }
     public void EndTurn() { if (Acts) client.Combat.EndSubturn(); }
 
     public void Press()
@@ -170,7 +185,7 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
 
     // What the choice asks.
     PadTurnMeant? IPadTurnWorld.Meant => world.Meant is not { } meant ? null
-        : new(meant.Thing.Key, meant.Thing.Cell, meant.Answer, client.ObjectPress.NameOf(meant.Thing.Key, meant.Answer.Branch), world.Word);
+        : new(meant.Answer.Branch == ObjectPressBranch.Attack && client.ObjectPress.StruckBy(meant.Thing.Key) is { } struck ? struck : meant.Thing.Key, meant.Thing.Cell, meant.Answer, client.ObjectPress.NameOf(meant.Thing.Key, meant.Answer.Branch), world.Word);
     CellCoord IPadTurnWorld.Chart((long X, long Y) cell) => world.ChartCell(cell);
     void IPadTurnWorld.WalkTo(CellCoord cell, bool run) => client.WalkTo(cell, run);
     void IPadTurnWorld.PressMeant() => world.Press(PadTargetOrder.Act);

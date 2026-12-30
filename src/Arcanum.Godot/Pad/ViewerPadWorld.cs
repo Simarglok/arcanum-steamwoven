@@ -325,8 +325,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         var revision = scene.Session?.Version.Revision ?? 0;
         if (!_examined || !entered && now - _toldAt < ReadAgain && (revision == _toldRevision || now == _toldAt)) return;
         (_toldAt, _toldRevision) = (now, revision);
-        // The plan of a turn tells the chance of the aimed blow from where it is struck; the number of the hover window is that of this place.
-        _lines = client.ObjectText(key) is { } text ? PadWorldPage.Lines(OnlyChooses && _pad.Turn.TellsChance ? text.Entry with { CombatPanel = null } : text.Entry, text.Life) : [];
+        _lines = client.ObjectText(key) is { } text ? PadWorldPage.Lines(text.Entry, text.Life) : [];
     }
 
     private ObjectPressKeys Keys(PadNearThing thing) => PadTargetWords.Keys(client.Pick.HeroInCombatMode, thing.Dead) with { Aim = OnlyChooses ? _pad.Turn.Choice.Aimed : null };
@@ -335,8 +334,12 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
 
     private PadTargetWord WordOf(PadNearThing thing, ObjectPressAnswer answer) => PadTargetWords.Now(client.PressHeld, client.AnotherHasTheTurn, answer, KindOf(thing));
 
-    private IReadOnlyList<PadTargetEntry> EntriesOf(PadNearThing thing) => PadTurnWords.Entries(PadTargetMenu.Entries(menu.Facts(thing, KindOf(thing), AnswerOf(thing), Keys(thing),
-        client.PressHeld ? PadTargetWords.NotNow : client.AnotherHasTheTurn ? PadTargetWords.NotYourTurn : null, _lines.Count > 0)), OnlyChooses ? _pad.Turn.PlanOf(thing.Key) : null);
+    private IReadOnlyList<PadTargetEntry> EntriesOf(PadNearThing thing)
+    {
+        var entries = PadTargetMenu.Entries(menu.Facts(thing, KindOf(thing), AnswerOf(thing), Keys(thing),
+            client.PressHeld ? PadTargetWords.NotNow : client.AnotherHasTheTurn ? PadTargetWords.NotYourTurn : null, _lines.Count > 0));
+        return OnlyChooses ? PadTurnWords.Entries(entries, _pad.Turn.MenuOf(thing, asSeen: true)) : entries;
+    }
 
     private PadTargetThing KindOf(PadNearThing thing) =>
         thing.Dead ? PadTargetThing.Body : client.IsOpenDoor(thing.Key) ? PadTargetThing.OpenDoor : PadTargetThing.Other;
@@ -357,7 +360,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     {
         // The world may have changed since the word was drawn: then the press does nothing and the new word shows.
         _wordFor = null;
-        if (_thing is not { } thing || OnlyChooses && order is (PadTargetOrder.Act or PadTargetOrder.Attack) && !_pad.Turn.Choice.MayAct) return;
+        if (_thing is not { } thing || OnlyChooses && _pad.Turn.MenuOf(thing, asSeen: false).Refuses(order) is not null) return;
         ObjectPressOutcome outcome;
         var attacks = Attacks(order, thing);
         if (order == PadTargetOrder.Act)
