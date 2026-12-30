@@ -840,6 +840,7 @@ Arcanum.TerrainViewer,StopScriptEyeCandy,,exempt,host
 Arcanum.TerrainViewer,SyncAreaBodyStyles,,exempt,host
 Arcanum.TerrainViewer,SyncClosing,ViewerMaintainBar,pending,
 Arcanum.TerrainViewer,SyncEyeCandyBodies,,pending,
+Arcanum.TerrainViewer,SyncHighlight,ViewerHoverRing,exempt,host
 Arcanum.TerrainViewer,SyncSpellCollege,,exempt,host
 Arcanum.TerrainViewer,TakeSummonEvent,,pending,
 Arcanum.TerrainViewer,TeleportPick,,pending,
@@ -862,7 +863,6 @@ Arcanum.TerrainViewer,UnmovedArmedBodies,,exempt,host
 Arcanum.TerrainViewer,UpdateRoundView,AreaReadingPanel,exempt,reference
 Arcanum.TerrainViewer,UpdateRoundView,AreaSchematicsPanel,pending,
 Arcanum.TerrainViewer,UseSlotItem,,exempt,host
-Arcanum.TerrainViewer,ViewerHoverRing#SyncHighlight,,exempt,host
 Arcanum.TerrainViewer,WantedSceneryArts,,exempt,host
 Arcanum.TerrainViewer,WeaponBarButtonReleased,,exempt,host
 Arcanum.TerrainViewer,WeaponBarSlotEntered,,exempt,host
