@@ -1,11 +1,14 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Locks;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
 
 namespace Arcanum.World;
 
@@ -65,6 +68,21 @@ public sealed class AreaDoorHost : IAiDoorWorld, IGoalStepHost
     /// <summary>The door (no window) of that object that still bars a way: neither destroyed nor broken, and able to open.</summary>
     public AreaPortal? StandingDoor(AreaObjectKey key) =>
         _portals.TryGet(key, out var portal) && portal.Art.Door && portal.OpenFrame != 0 && (State(portal).Flags & LockRules.BustedBit) == 0 && DoorValid(portal.Entity) ? portal : null;
+
+    /// <summary>
+    /// The closed, idle door or window (its entity) on a step of a walker who may take that step (the walker's door test 0x440700 and the node 0x4284F0, for the hero); null when there is none, and when the step is shut to him: he does not try what his way does not lead through.
+    /// <paramref name="source"/> holds his own passages and rule for critters; <paramref name="pastCritters"/>: a creature in the way hides no door.
+    /// </summary>
+    public string? ShutOn(AreaRouteSource source, CellCoord from, CellCoord next, bool pastCritters)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (AiExecutorRules.Distance(from, next) != 1) return null;
+        var direction = RoutePlanner.Toward(from, next);
+        AreaPortal? shut = null;
+        // The doors come first: most steps cross none, and then nothing else is asked.
+        if (!source.ShutDoorOn(from, direction, step => (shut = _portals.CrossedClosed(_session, step, open: true).FirstOrDefault(door => DoorValid(door.Entity) && !DoorBusy(door.Entity))) is not null) || shut is null) return null;
+        return source.Assess(from, direction) == RouteStepVerdict.Open || pastCritters && source.StepPastCritters(from, direction).Open ? shut.Entity : null;
+    }
 
     /// <summary>ARC-AI-4169 (ledger LV4, DN2): whether an opener (the hero too, ARC-AI-4170) stands where its open attempt on the portal counts as leaving a building. Null: never.</summary>
     public Func<string, AreaPortal, bool>? Leaving { get; set; }

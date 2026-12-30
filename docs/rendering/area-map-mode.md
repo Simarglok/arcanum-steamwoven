@@ -743,13 +743,14 @@ the executable as read in
     (ledger LV5), and jammed, magically held and always-locked ones block (the
     a lock opens when the hero's key list holds its key, ARC-WORLD-123);
   - an unlock script keeps the T0 rule.
-- **Opening by a step.** When a started step crosses a closed portal it may
-  pass, the portal gets its own goal run (ARC-DEV-138, MIG13 S7: goal 70 on the
+- **Opening on the way.** Before a step of the hero crosses a closed portal it may
+  pass, his walk uses the portal by his door goal 11 (ARC-WORLD-6794: the trap, the use
+  script, 2 action points in a round), and the portal gets its own goal run (ARC-DEV-138, MIG13 S7: goal 70 on the
   session's table, `AreaDoorHost`): the first open step comes 5 animation
   milliseconds later and the session's frame follows each step, so the portal is
   passable from the first step; the frames play at 1000 / fps ms each, with the
   portal's open sound. The actor does not wait for the animation. A diagonal step
-  opens every passable closed portal on its four legs, the legs the step's
+  opens every passable closed portal on its four legs one after another, the legs the step's
   evidence checks (parity NOT_VERIFIED).
 - **Closing by itself (ARC-DEV-138).** After its last open frame the door waits
   1.5 s (goal 72), then tests its own tile: in a turn-based round, or with a living

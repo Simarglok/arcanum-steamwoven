@@ -612,7 +612,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **Aslant:** a door stands on the edge of a tile, and four of the stick's eight directions, among them straight up on the screen, meet that edge at its corner, where the wall shuts the step. On the tile before the door such a push means the door; aslant it counts from
   that tile on. The hero turns to the door and takes the one step through it, also when it stood open. Farther along the wall the held walk slides him to the door's tile, where the push means the door; where no slide leads there nothing happens.
 - **Once for each push:** a door that stays shut (locked, held, a trap noticed now, a script) tells it once and is left alone until the stick is let go or the hero goes elsewhere. A door whose trap he knows is not tried; A opens it. A window is no door.
-- **Unchanged:** A and its word, the keyboard and the mouse, and the pad's own turn of a round, where the stick moves the marker.
+- **Unchanged:** A and its word, and the pad's own turn of a round, where the stick moves the marker.
 - **Check:** the stages `stick-door` (the town) and `stick-door-inside` (an interior), `StickDoorPushTests`.
 
 #### The pages, the list, the quantity box, the logbook (ARC-GPAD-6603)

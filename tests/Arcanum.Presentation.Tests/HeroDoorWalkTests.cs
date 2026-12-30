@@ -1,0 +1,133 @@
+using Arcanum.Data.Traversal;
+using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Locks;
+using Arcanum.Simulation.Movement;
+using Arcanum.World;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.Presentation.Tests;
+
+/// <summary>
+/// The hero's walks through a shut door (0x4272E0, 0x4284F0): his own door goal opens it before the step, over the grid, the route and the goals the client uses. The door stands across a passage one cell wide, on the edge between
+/// the first and the second cell before him, and no way leads round it.
+/// </summary>
+public sealed partial class PadTurnTests
+{
+    private const string Door = "oid:door";
+    private static CellCoord AtDoor => new(Start.X + 1, Start.Y);
+    private static Ground Passage => new(
+        Blocked: [.. from x in new[] { 1, 2 } from y in Enumerable.Range(0, 64) where y != Start.Y select new CellCoord(Start.X + x, y)],
+        Pieces: [(AtDoor, East, AreaStepEdgeRule.Block)], Passage: AreaPortalPassage.Open);
+
+    private sealed partial class Fight
+    {
+        public AreaDoorHost? Doors { get; private set; }
+        /// <summary>The uses of the door, with the cell the hero stood on.</summary>
+        public List<(CellCoord At, bool Settled)> Uses { get; } = [];
+        public bool Open => Doors!.DoorOpen(Door);
+
+        /// <summary>The piece of the ground is a shut door. <paramref name="stops"/>: its trap or its script stops the use.</summary>
+        public Fight Shut(bool stops = false, int flags = 0)
+        {
+            var portals = AreaPortals.Of(new(Map), [new(Ground.Key(0), Door, new(AtDoor.X, AtDoor.Y), new(OpenableKind.Portal, flags, 0, 0), new(true, 3, 7), 10, false, [])]);
+            Doors = new AreaDoorHost(Session, portals, () => [], (_, _) => { })
+            {
+                HeroUse = _ => Round.ChargeAction(2, "use"),
+                HeroScript = _ => { Uses.Add((At, Grid.State.Phase == MovementPhase.Settled)); return stops; },
+            };
+            _live.Openings = () => (Doors, null);
+            return this;
+        }
+
+        public Fight Peace()
+        {
+            Session.EndCombatRound(Session.Version);
+            Session.SetCombatMode(Session.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
+            return this;
+        }
+    }
+
+    [TestMethod]
+    [DataRow(4, false, false)]
+    [DataRow(4, true, false)]
+    [DataRow(4, false, true)]
+    [DataRow(40, false, false)] // the route follower's walk
+    [DataRow(40, true, false)]
+    public void A_walk_opens_a_shut_door_once_by_the_heros_own_goal_and_goes_on(int away, bool run, bool held)
+    {
+        using var fight = new Fight(ground: Passage, run: run).Shut().Peace();
+        Assert.AreEqual(HeroRequestOutcome.Done, fight.Order(new WalkRequest(Cells(away), Ctrl: false, Held: held)));
+        fight.Finish();
+        Assert.AreEqual(Cells(away), fight.At);
+        CollectionAssert.AreEqual(new[] { (AtDoor, true) }, fight.Uses, "one use, by a hero who stands before the door");
+    }
+
+    [TestMethod]
+    [DataRow(4, true, 0)]
+    [DataRow(40, true, 0)]
+    [DataRow(4, false, LockRules.LockedBit)]
+    [DataRow(40, false, LockRules.LockedBit)]
+    public void A_door_that_stays_shut_ends_the_walk_before_it(int away, bool stops, int flags)
+    {
+        using var fight = new Fight(ground: Passage).Shut(stops, flags).Peace();
+        fight.Order(new WalkRequest(Cells(away), Ctrl: false));
+        fight.Finish();
+        Assert.AreEqual((AtDoor, false, stops ? 1 : 0), (fight.At, fight.Open, fight.Uses.Count));
+        Assert.IsNull(fight.Main, "nothing of the walk is left");
+    }
+
+    [TestMethod]
+    public void A_door_that_opens_already_is_not_used_again()
+    {
+        using var fight = new Fight(ground: Passage).Shut().Peace();
+        Assert.IsTrue(fight.Doors!.OpenNow(fight.Doors.PortalOf(Door)!));
+        fight.Order(new WalkRequest(Cells(4), Ctrl: false));
+        fight.Finish();
+        Assert.AreEqual((Cells(4), 0), (fight.At, fight.Uses.Count));
+    }
+
+    [TestMethod]
+    [DataRow(false, 0)]
+    [DataRow(true, 0)]
+    [DataRow(false, 5)] // the door takes his last points
+    [DataRow(false, 6)] // the door takes fatigue for one that is missing
+    [DataRow(false, 7)]
+    public void The_plan_counts_the_points_of_a_shut_door_on_the_way(bool fast, int spent)
+    {
+        foreach (var rules in Modes)
+        {
+            using var fight = new Fight(rules, Passage, fast: fast, spent: spent).Shut();
+            var (plan, before) = (fight.Plan.Walk(Cells(2), run: false)!, fight.Fatigue);
+            // The row of Original's fast walk asks for a door before its first cell alone (0x4284F0 runs once, before the jump).
+            Assert.AreEqual(2 * 2 + (fast && rules == RuleMode.Original ? 0 : 2), plan.WayCost, $"{rules}: two steps and the door");
+            fight.WalkTo(Cells(2), run: false);
+            Same(fight, plan, before, $"{rules} fast {fast} spent {spent}");
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void The_door_before_him_takes_its_points_in_every_walk(bool fast)
+    {
+        foreach (var rules in Modes)
+        {
+            using var fight = new Fight(rules, Passage, fast: fast).Shut();
+            fight.WalkTo(Cells(1), run: false);
+            var (plan, points) = (fight.Plan.Walk(Cells(2), run: false)!, fight.Points);
+            fight.WalkTo(Cells(2), run: false);
+            Assert.AreEqual((4, 4, Cells(2), 1), (plan.WayCost, points - fight.Points, fight.At, fight.Uses.Count), $"{rules} fast {fast}");
+        }
+    }
+
+    [TestMethod]
+    public void The_cells_in_reach_behind_a_shut_door_cost_its_points()
+    {
+        using var fight = new Fight(ground: Passage).Shut();
+        var reach = fight.Plan.Reach()!.Walking;
+        Assert.AreEqual((2, 6, 8), (reach[Cells(1)], reach[Cells(2)], reach[Cells(3)]));
+        Assert.IsFalse(reach.ContainsKey(Cells(4)));
+    }
+}

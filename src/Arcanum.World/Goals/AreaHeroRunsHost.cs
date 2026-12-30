@@ -130,6 +130,10 @@ public interface IAreaHeroRunsViewer
     bool StepTowardClear(string target) => true;
     /// <summary>ARC-COMBAT-5060: the closed, idle door the hero's step crosses (<see cref="IAiHeroWalkWorld.ClosedDoorOn"/>).</summary>
     string? ClosedDoorOn(CellCoord from, CellCoord next) => null;
+    /// <inheritdoc cref="IAiHeroWalkWorld.ClosedDoorOnRoute"/>
+    string? ClosedDoorOnRoute(CellCoord destination) => null;
+    /// <inheritdoc cref="IAiHeroWalkWorld.HeldWalkerOpensDoor"/>
+    bool HeldWalkerOpensDoor => false;
     /// <summary>ARC-COMBAT-5212: <see cref="IAiHeroWalkWorld.WindowOn"/>.</summary>
     bool WindowOn(CellCoord from, CellCoord next) => false;
 
@@ -369,6 +373,9 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
 
     /// <summary>The hero's walk run on the table now, or null.</summary>
     public GoalRun? WalkRun => _session.QueryGoals().RunsOf(Hero).FirstOrDefault(IsHeroWalk);
+
+    /// <summary>A run of the hero walks by the route follower (a far goal), so the table is asked at every door on the way.</summary>
+    public bool FollowsRoute => _session.QueryGoals().RunsOf(Hero).Any(run => run.Frames.Any(frame => (frame.Flags & GoalFrameFlags.RouteFollow) != 0));
 
     /// <summary>ARC-WORLD-4875 (0x4305D0, run flag 0x80000): whether the hero's walk run is a town-map route travel, whose view follow the run carries (a save keeps it).</summary>
     public bool TravelFollowing => TravelFollows(_session);
@@ -958,7 +965,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         if (stepped.Answer.NextDelayMs is null && stepped.End is not GoalStepperEnd.Finished) RouteEnds++;
         if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null) LastAttackEnd = $"{stepped.End} {stepped.Step?.Reason}";
         // ARC-COMBAT-2633: a Shift click that joined a walking attack run ends it at its next step; the viewer's status line gets the reason as the attack goal's own refusals give it.
-        if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason is AiExecutorReason.NoWalkStep or AiExecutorReason.WindowEndsRun && run.Bottom.Target is { } attacked) _viewer.AttackEnds(attacked, stepped.Step.Reason);
+        if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason is AiExecutorReason.NoWalkStep or AiExecutorReason.WindowEndsRun or AiExecutorReason.DoorStaysShut && run.Bottom.Target is { } attacked) _viewer.AttackEnds(attacked, stepped.Step.Reason);
         // ARC-COMBAT-2736: a Shift use, loot or pickup out of reach ends silently in the original; the status line of the viewer must not keep saying the goal started.
         if ((IsHeroUse(run) || IsHeroPickup(run)) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason == AiExecutorReason.NoWalkStep && run.Bottom.Target is { } clicked) _viewer.HeroClickNoWalkEnds(run.Bottom.Goal, clicked);
         // The same for one that a window jump at the end of its way ended (ledger R6352-3).
@@ -1065,7 +1072,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public bool StepPending(CellCoord from, CellCoord to) => host._viewer.StepPending(from, to);
         public bool FollowRoute(CellCoord destination) => host._viewer.FollowRoute(destination);
         public bool RouteFollowing(CellCoord destination) => host._viewer.Walking(destination);
-        public void StopRoute(CellCoord destination) => host._viewer.StopFarWalk(destination, "ROUTE_STOPPED_BY_NO_WALK");
+        public void StopRoute(CellCoord destination) => host._viewer.StopFarWalk(destination, "ROUTE_STOPPED_BY_RUN_END");
         public AiHeroTarget? ObjectTarget(string target) => host._viewer.ObjectTarget(target);
         public CellCoord? ApproachTile(string target, int range) => host._viewer.ApproachTile(target, range);
         public void OpenDialog(string target) => host._viewer.OpenDialog(target);
@@ -1074,6 +1081,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public void PickUpObject(string target) => host._viewer.PickUpObject(target);
         public IAiDoorWorld? Doors => host._viewer.Doors;
         public string? ClosedDoorOn(CellCoord from, CellCoord next) => host._viewer.ClosedDoorOn(from, next);
+        public string? ClosedDoorOnRoute(CellCoord destination) => host._viewer.ClosedDoorOnRoute(destination);
+        public bool HeldWalkerOpensDoor => host._viewer.HeldWalkerOpensDoor;
         public bool WindowOn(CellCoord from, CellCoord next) => host._viewer.WindowOn(from, next);
         public AiHeroAttackTarget? AttackTarget(string target) => host._viewer.AttackTarget(target);
         public bool AttackPossible(string target) => host._viewer.AttackPossible(target);

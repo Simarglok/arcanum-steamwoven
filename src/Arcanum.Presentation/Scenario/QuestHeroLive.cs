@@ -246,13 +246,12 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public List<string> NoWalkEnds { get; } = [];
     void IHeroPorts.HeroClickNoWalkEnds(GoalType goal, string target) => NoWalkEnds.Add(target);
 
-    // ---- IHeroPorts: the doors and windows on a no-walk run's step, as the viewer's ports; null until the world's AI host stands ----
-    internal Func<(AreaDoorHost Doors, AreaAiHost Ai)?>? Openings { get; set; }
+    // ---- IHeroPorts: the doors and windows on a step, as the viewer's ports; null until the world's AI host stands ----
+    internal Func<(AreaDoorHost Doors, AreaAiHost? Ai)?>? Openings { get; set; }
     IAiDoorWorld? IHeroPorts.Doors => Openings?.Invoke()?.Doors;
     // A door or window of the shown map, named by its session entity, as the viewer's ports and click facts know it.
     private AreaPortal? DoorOf(string target) => Openings?.Invoke()?.Doors.PortalOf(target);
-    string? IHeroPorts.ClosedDoorOn(CellCoord from, CellCoord next) => Openings?.Invoke()?.Ai.ClosedDoorBetween(AiSchedulerRules.Pc, from, next);
-    bool IHeroPorts.WindowOn(CellCoord from, CellCoord next) => Openings?.Invoke()?.Ai.WindowBetween(from, next) == true || AttackPorts?.WindowOn(from, next) == true;
+    bool IHeroPorts.WindowOn(CellCoord from, CellCoord next) => Openings?.Invoke()?.Ai?.WindowBetween(from, next) == true || AttackPorts?.WindowOn(from, next) == true;
 
     // ---- IHeroPorts: the throw goal 37 (ARC-DEV-4552); null until the world asks for a throw ----
     internal Arcanum.Simulation.Ai.AiAttackSwing? ThrowSwing { get; set; }

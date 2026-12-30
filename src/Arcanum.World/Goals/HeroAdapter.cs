@@ -153,7 +153,6 @@ public interface IHeroPorts
     /// <summary>The target's own rule for a use from the hero's cell; null when it has none (<see cref="HeroAdapter.StepTowardClear"/> then tests the step).</summary>
     bool? UsableFromHere(string target) => null;
     IAiDoorWorld? Doors => null;
-    string? ClosedDoorOn(CellCoord from, CellCoord next) => null;
     /// <summary>ARC-COMBAT-5212: <see cref="IAiHeroWalkWorld.WindowOn"/>.</summary>
     bool WindowOn(CellCoord from, CellCoord next) => false;
     AiHeroAttackTarget? AttackTarget(string target) => null;
@@ -702,7 +701,19 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         HeroClickGoal.Talk => GoalType.Talk, HeroClickGoal.Pickup => GoalType.PickupItem, HeroClickGoal.UseObject => GoalType.UseObject, HeroClickGoal.UseContainer => GoalType.UseContainer, _ => (GoalType?)null,
     } is { } built && AiExecutorRules.HeroActsFrom(built, WorldTile(grid, grid.State.CommittedCell), there, () => StepTowardClear(target));
     public IAiDoorWorld? Doors => Ports.Doors;
-    public string? ClosedDoorOn(CellCoord from, CellCoord next) => Ports.ClosedDoorOn(from, next);
+    // By the hero's own route source, so a lock he opened or a creature he walks past hides no door.
+    public string? ClosedDoorOn(CellCoord from, CellCoord next) => Grid is { } grid && Ports.Doors is AreaDoorHost doors
+        ? doors.ShutOn(_live.RouteSource(grid), Chart(grid, from), Chart(grid, next), _live.Session?.Rules.Navigation.MiddleStepPassesCritters == true) : null;
+
+    // The follower is another one after a window move, so each question makes sure that it waits. It waits only for a run that asks.
+    public string? ClosedDoorOnRoute(CellCoord destination)
+    {
+        if (Grid is not { } grid || !Walking(destination) || _live.FollowedRoute is not { } route) return null;
+        route.WaitsBefore ??= (cell, way) => Runs?.FollowsRoute == true && ClosedDoorOn(WorldTile(grid, cell), WorldTile(grid, RoutePlanner.Neighbor(cell, way))) is not null;
+        return grid.State.Phase == MovementPhase.Settled && route.WaitingStep is { } step && step.From == grid.State.CommittedCell ? ClosedDoorOn(WorldTile(grid, step.From), WorldTile(grid, step.To)) : null;
+    }
+
+    public bool HeldWalkerOpensDoor => _live.Session?.Rules.Combat.HeldWalkerOpensDoor == true;
     public bool WindowOn(CellCoord from, CellCoord next) => Ports.WindowOn(from, next);
     public AiHeroAttackTarget? AttackTarget(string target) => Ports.AttackTarget(target);
     public bool AttackPossible(string target) => Ports.AttackPossible(target);
