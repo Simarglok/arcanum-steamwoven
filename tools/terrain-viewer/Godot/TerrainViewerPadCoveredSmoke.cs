@@ -144,6 +144,18 @@ public partial class ViewerToolsApp
                 Require(world.Target?.Key == foe.Key && world.Word == new PadTargetWord("Attack", true), $"{look}: the D-pad finds him and A attacks: {State(foe.Key)}");
                 Require(_pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Ring) && _pad.Canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text.Length > 0 && world.Target!.Name.StartsWith(mark.Text.TrimEnd('…'), StringComparison.Ordinal)),
                     $"{look}: his ring and his name are drawn");
+                if (!rounds)
+                {
+                    // What the list costs a frame with somebody covered in it, and one question about the sight, which is asked four times a second.
+                    double Median(Action what)
+                    {
+                        var times = new double[200];
+                        for (var i = 0; i < times.Length; i++) { var start = System.Diagnostics.Stopwatch.GetTimestamp(); what(); times[i] = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds; }
+                        Array.Sort(times);
+                        return Math.Round(times[times.Length / 2], 3);
+                    }
+                    GD.Print($"pad-covered {look}: near {Median(world.ReadNearForSelfTest)} ms, sight {Median(() => port.HeroSees(foe.Key))} ms");
+                }
                 if (rounds)
                 {
                     await Press(JoyButton.B);
