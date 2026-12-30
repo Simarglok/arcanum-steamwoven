@@ -711,7 +711,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "interface-fonts": _needs(),  # no hero: the installed texts and the HD fonts of the eight places (ARC-UI-6533)
     "hd-text": _needs(),  # no hero: the installed texts and the HD text font (ARC-UI-4283)
     "direct-warm": _needs(**_MAIN_ONLY, own=True),  # ARC-RENDER-3095: resizes the window; SKIP without --env ARC_HD_PACK=...
-    "pad-covered": _needs(map=CAVE, only_map=True),  # foes behind a companion and behind the walls of the cave, with a simulated pad; one joins the hero and leaves again
+    "pad-covered": _needs(map=CAVE, only_map=True),  # foes behind a companion and behind the walls of the cave, with a simulated pad; a made critter joins the hero and goes
     "bed-blow": _needs(map=CAVE, only_map=True),  # ARC-COMBAT-2167: a cave NPC seated in a bed, the hero's blow on it; moves the clock
     "bed": _needs(map=CAVE, only_map=True),  # the cave's one scripted bed: the sleep window through it, kind-2 heal; moves the clock
     "created-scenery": _needs(portable=True),

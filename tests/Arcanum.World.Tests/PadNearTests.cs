@@ -65,7 +65,7 @@ public sealed class PadNearTests
 
         public bool AttackMapActive => true;
         public bool HeroInCombatMode { get; set; }
-        public bool OtherCursorArmed => false;
+        public bool OtherCursorArmed { get; set; }
         public IReadOnlySet<string> FollowerTree() => Tree;
         public PickHideRules.Box? DeadBox() => new(0, 1000, 0, 1000);
         public (long X, long Y) LiveCell(AreaObjectRecord row) => Walked.TryGetValue(row.Key, out var cell) ? cell : (row.WorldX!.Value, row.WorldY!.Value);
@@ -237,6 +237,8 @@ public sealed class PadNearTests
         foreach (var front in new Action<Live>[] { live => live.Companions.Add(Key(2)), live => live.Tree.Add(Entity(2)), live => live.Dead.Add(Key(2)) })
         {
             AreListed(Stacked(true, front), "in combat mode", 1, 2);
+            var armed = Stacked(true, live => { front(live); live.OtherCursorArmed = true; });
+            Assert.IsTrue(new PadNear().Read(armed, new(PadNearAsk.WholeView, null, _ => true)).Any(thing => thing.Key == Key(1)), "for a spell too");
             AreListed(Stacked(false, front), "out of it the press takes the one in front", 2);
         }
         AreListed(Stacked(true, _ => { }), "behind another foe", 2);

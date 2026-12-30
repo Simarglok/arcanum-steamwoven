@@ -1,10 +1,12 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Audio;
 using Arcanum.Input;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -90,12 +92,12 @@ public partial class ViewerToolsApp
         }
         static AreaDrawCommand Moved(AreaDrawCommand body, int x, int y) => body with
         {
-            MapX = x, MapY = y, Destination = body.Destination with { X = body.Destination.X + 40 * (y - body.MapY - (x - body.MapX)), Y = body.Destination.Y + 20 * (y - body.MapY + x - body.MapX) },
+            MapX = x, MapY = y, Destination = new(body.Destination.X + 40 * (y - body.MapY - (x - body.MapX)), body.Destination.Y + 20 * (y - body.MapY + x - body.MapX), body.Destination.Width, body.Destination.Height),
         };
         bool Standable(CellCoord cell, out CellCoord chart)
         {
             chart = map.Chart.ToChart(new(cell.X, cell.Y));
-            try { return map.Chart.Contains(chart) && AreaSmokeStandable(map, chart, 0) == chart; } catch (InvalidOperationException) { return false; }
+            return map.Chart.Contains(chart) && map.Steps.IsAdmitted(new(cell.X, cell.Y));
         }
         void Hold(string npc)
         {
@@ -103,6 +105,22 @@ public partial class ViewerToolsApp
             held.Add(npc);
         }
         void Look() { ResetAreaRoofs(); PublishWorldSelection(); _camera!.ResetWorld(WorldAnchor, WorldViewport, 1); }
+        // The hero himself is in plain sight there and can walk there.
+        bool HeroShows()
+        {
+            if (port.HeroBody is not { } at || ActorCell() is not { } cell) return false;
+            var front = HoverIndex()!.Bodies.Where(other => (other.MapY, other.MapX).CompareTo(((int)cell.Y, (int)cell.X)) > 0).ToArray();
+            var free = 0;
+            for (var i = 0; i < 100; i++)
+                if (!front.Any(other => AreaAlphaAt(other, AreaFrames(), Transform2D.Identity, at.X + at.Width * (i % 10) / 10, at.Y + at.Height * (i / 10) / 10) != 0)) free++;
+            return free >= 80;
+        }
+        CellCoord? Reached(CellCoord cell)
+        {
+            var chart = map.Chart.ToChart(new(cell.X, cell.Y));
+            if (!map.Chart.Contains(chart)) return null;
+            try { return AreaSmokeStandable(map, chart, 1); } catch (InvalidOperationException) { return null; }
+        }
         string State(AreaObjectKey foe) => $"screen {_pad.Layers.Top.Layer.Id}, target {world.Target?.Name}, word '{world.Word}', hero {ActorCell()}, listed {world.Things.Count}, {world.WhyForSelfTest(foe)}, sees {port.HeroSees(foe)}, round {session.QueryCombatRound()?.Actor}";
 
         // The four ways to him, first without rounds and then in one.
@@ -124,7 +142,7 @@ public partial class ViewerToolsApp
                 await Go(20);
                 await Picture($"{what}-{(rounds ? "round" : "real")}".Replace(' ', '-'));
                 Require(world.Target?.Key == foe.Key && world.Word == new PadTargetWord("Attack", true), $"{look}: the D-pad finds him and A attacks: {State(foe.Key)}");
-                Require(_pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Ring) && _pad.Canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text.Length > 0 && world.Target.Name.StartsWith(mark.Text.TrimEnd('…'), StringComparison.Ordinal)),
+                Require(_pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Ring) && _pad.Canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text.Length > 0 && world.Target!.Name.StartsWith(mark.Text.TrimEnd('…'), StringComparison.Ordinal)),
                     $"{look}: his ring and his name are drawn");
                 if (rounds)
                 {
@@ -205,58 +223,78 @@ public partial class ViewerToolsApp
 
             // ---- behind the walls: a cell where the walls alone cover him whole, and a cell the hero sees it from ----
             var walls = HoverIndex()!.Bodies.Where(body => HoverIndex()!.Row(body.Identity!.Value).Type == 0).ToArray();
-            var tried = 0;
+            var (hidden, tried, seen) = (0, 0, 0);
             (CellCoord Foe, CellCoord Hero)? corner = null;
-            foreach (var cell in walls.SelectMany(wall => new[] { (-1, 0), (0, -1), (-1, -1), (-2, -1), (-1, -2), (-2, -2) }.Select(by => new CellCoord(wall.MapX + by.Item1, wall.MapY + by.Item2))).Distinct())
+            foreach (var cell in walls.SelectMany(wall => Enumerable.Range(0, 16).Select(by => new CellCoord(wall.MapX - by % 4, wall.MapY - by / 4))).Distinct())
             {
                 var there = Moved(Body(foe.Key)!, cell.X, cell.Y);
-                if (!Hidden(there, Before(there, other => HoverIndex()!.Row(other.Identity!.Value).Type == 0)) || !Standable(cell, out _)) continue;
+                if (!Hidden(there, Before(there, other => HoverIndex()!.Row(other.Identity!.Value).Type != AreaHoverIndex.NpcType))) continue;
+                hidden++;
+                if (!Standable(cell, out _)) continue;
                 host.PlaceTeleported(foe.Entity, cell);
                 if (host.Tile(foe.Entity) != cell) continue;
-                foreach (var (x, y) in new[] { (3, 0), (0, 3), (-3, 0), (0, -3), (3, 3), (-3, -3), (3, -3), (-3, 3), (2, 0), (0, 2), (-2, 0), (0, -2) })
+                if (Reached(cell) is null) continue;
+                foreach (var (x, y) in new[] { (3, 0), (0, 3), (-3, 0), (0, -3), (3, 3), (-3, -3), (3, -3), (-3, 3), (5, 0), (0, 5), (-5, 0), (0, -5) })
                 {
-                    if (!Standable(new(cell.X + x, cell.Y + y), out var chart)) continue;
+                    if (Reached(new(cell.X + x, cell.Y + y)) is not { } chart) continue;
                     tried++;
                     Place(chart);
                     if (AreaAiHostNow()!.SeeToward(AiSchedulerRules.Pc, foe.Entity).Excess != 0) continue;
+                    seen++;
                     var body = Body(foe.Key)!;
-                    if (!Hidden(body, Before(body, _ => true))) continue;
-                    corner = (cell, new(cell.X + x, cell.Y + y));
+                    if (!HeroShows() || !Hidden(body, Before(body, _ => true))) continue;
+                    corner = (cell, chart);
                     break;
                 }
                 if (corner is not null) break;
             }
-            Require(corner is not null, $"a cell behind the walls that the hero sees ({walls.Length} walls, {tried} places tried)");
-            GD.Print($"pad-covered wall: foe {corner}, body {Body(foe.Key)!.Destination}");
-            await Chosen("wall", (foe.Entity, foe.Life, foe.Key), () => Body(foe.Key) is { } body && Hidden(body, Before(body, _ => true)));
+            GD.Print($"pad-covered wall: {walls.Length} walls, {hidden} cells behind them, {tried} places tried, {seen} with sight, foe {corner}, body {Body(foe.Key)!.Destination}");
+            if (corner is not null) await Chosen("wall", (foe.Entity, foe.Life, foe.Key), () => Body(foe.Key) is { } body && Hidden(body, Before(body, _ => true)));
             Rest();
 
-            // ---- behind a companion: the biggest that joins, and the foe on the cells above him ----
+            // ---- behind a companion: the cave has only small creatures, so a big one is made and joins, and the foe stands on the cell above him ----
             var why = new List<string>();
-            foreach (var friend in people.Reverse().Take(6).Where(friend => friend.Entity != foe.Entity))
+            for (long until = 0; (ExtraArt() is null || _createdPrototypeRead is null) && SmokeWaiting(ref until);) await Go(1);
+            Require(ExtraArt() is not null && _createdPrototypeRead is not null, "the prototypes are read");
+            var (extra, read) = (ExtraArt()!, _createdPrototypeRead!);
+            var big = _createdPrototypeNumbers.Select(number => (Number: number, ObjectSoundReader.ReadPrototype(read, number).Fields)).Where(kind => kind.Fields is { } fields && fields.Type == Arcanum.Data.Combat.CombatFieldReader.NpcType && fields.CurrentArt >> 28 is 2 or 12 && (fields.BlitFlags & AreaBodyStyleRules.AdditiveBlit) == 0)
+                .DistinctBy(kind => kind.Fields!.CurrentArt).Take(60).Select(kind => (kind.Number, Art: AreaCreatedCritterArt.Load(kind.Fields!.CurrentArt, area.ArtSources, extra.MappedName)))
+                .Where(kind => kind.Art is { Status: AreaCreatedCritterArtStatus.Ready, Pose: not null }).Where(kind => kind.Art.Pose!.Frame.Height >= 76).OrderByDescending(kind => kind.Art.Pose!.Frame.Width).Take(12).ToArray();
+            // An open place with no wall in it near the one where he stood before, with the hero in plain sight beside it.
+            var from = map.Chart.ToWorld(corner?.Hero ?? map.Chart.Spawn);
+            CellCoord place = default;
+            foreach (var cell in Enumerable.Range(0, 961).Select(i => new CellCoord((int)from.X + i % 31 - 15, (int)from.Y + i / 31 - 15)).OrderBy(cell => Math.Max(Math.Abs(cell.X - from.X), Math.Abs(cell.Y - from.Y))))
             {
-                if (host.Tile(friend.Entity) is not { } home || session.ForceJoinParty(session.Version, friend.Entity).Disposition == GameSessionDisposition.Rejected) { why.Add($"{friend.Key.SourceIndex} does not join"); continue; }
-                joined.Add(friend.Entity);
-                BindAreaCompanions();
-                try { Place(AreaSmokeStandable(map, map.Chart.ToChart(new(home.X, home.Y)), 3)); } catch (InvalidOperationException) { why.Add("no place beside him"); continue; }
-                await Go(20);
-                host = AreaAiHostNow()!;
-                foreach (var (x, y) in new[] { (-1, -1), (-1, 0), (0, -1) })
-                {
-                    if (Body(friend.Key) is not { } stands || !Standable(new(stands.MapX + x, stands.MapY + y), out _)) continue;
-                    host.PlaceTeleported(foe.Entity, new(stands.MapX + x, stands.MapY + y));
-                    await Go(4);
-                    if (Body(foe.Key) is { } body && Hidden(body, Before(body, other => other.Identity == friend.Key)))
-                    {
-                        GD.Print($"pad-covered companion: {Body(friend.Key)!.MapX},{Body(friend.Key)!.MapY} {Body(friend.Key)!.Destination}, foe {body.MapX},{body.MapY} {body.Destination}");
-                        await Chosen("companion", (foe.Entity, foe.Life, foe.Key), () => Body(foe.Key) is { } now && Hidden(now, Before(now, other => other.Identity == friend.Key)));
-                        break;
-                    }
-                    why.Add($"{friend.Key.SourceIndex} {x},{y}: {Body(friend.Key)?.Destination} before {Body(foe.Key)?.Destination}");
-                }
-                if (done.Contains("companion")) break;
-                session.LeaveParty(session.Version, friend.Entity, new PartyLeave(Force: true)); BindAreaCompanions();
+                if (walls.Any(wall => Math.Max(Math.Abs(wall.MapX - cell.X), Math.Abs(wall.MapY - cell.Y)) <= 2) || !Enumerable.Range(0, 25).All(i => Standable(new(cell.X + i % 5 - 2, cell.Y + i / 5 - 2), out _)) || Reached(cell) is null) continue;
+                Place(map.Chart.ToChart(new(cell.X + 2, cell.Y - 2)));
+                if (!HeroShows()) continue;
+                place = cell;
+                break;
             }
+            Require(place != default, "an open place");
+            foreach (var kind in big)
+            {
+                Place(map.Chart.ToChart(new(place.X + 2, place.Y - 2)));
+                var made = session.CreateObject(session.Version, SessionCreatedKind.Critter, kind.Number, new(map.RuntimeMap), place).Object;
+                Require(made is not null, "a critter is made");
+                Hold(made!.Entity);
+                await Go(4);
+                Require(session.ForceJoinParty(session.Version, made.Entity).Disposition == GameSessionDisposition.Changed, "it joins");
+                joined.Add(made.Entity);
+                SyncCreatedCompanions(session);
+                Require(AreaAiHostNow()!.PlaceTeleported(foe.Entity, new(place.X - 1, place.Y - 1)) is var moved && AreaAiHostNow()!.Tile(foe.Entity) == new CellCoord(place.X - 1, place.Y - 1), "the foe stands above him: " + moved);
+                await Go(4);
+                var friend = _areaCompanions!.Companions.Single(pet => pet.Entity == made.Entity).Key;
+                bool Behind() => Body(foe.Key) is { } body && Hidden(body, Before(body, other => other.Identity == friend));
+                why.Add($"{kind.Number}: {Body(friend)?.Destination} before {Body(foe.Key)?.Destination}");
+                if (Behind()) { GD.Print("pad-covered companion: " + why[^1]); await Chosen("companion", (foe.Entity, foe.Life, foe.Key), Behind); Rest(); }
+                session.LeaveParty(session.Version, made.Entity, new PartyLeave(Force: true)); SyncCreatedCompanions(session);
+                Require(session.DestroyCreatedObject(session.Version, made.Entity).Disposition == GameSessionDisposition.Changed, "the critter is gone");
+                joined.Clear(); held.Remove(made.Entity);
+                await Go(4);
+                if (done.Contains("companion")) break;
+            }
+            Require(corner is not null, "a cell behind the walls that the hero sees");
             Require(done.Contains("companion"), "a companion who covers the foe: " + string.Join("; ", why));
             GD.Print("native-smoke pad-covered PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Done = done }));
         }
@@ -264,8 +302,8 @@ public partial class ViewerToolsApp
         {
             Rest();
             foreach (var npc in held) session.WriteObjectFlag(session.Version, npc, SessionObjectFlagField.Critter, 0x40, false, false);
-            foreach (var npc in joined) if (session.QueryCompanion(npc).LedByPc) session.LeaveParty(session.Version, npc, new PartyLeave(Force: true));
-            BindAreaCompanions();
+            foreach (var npc in joined) { session.LeaveParty(session.Version, npc, new PartyLeave(Force: true)); session.DestroyCreatedObject(session.Version, npc); }
+            SyncCreatedCompanions(session);
             _turnBasedSetting = turnBased;
             if (hotkey.IsEmpty) session.ClearHotkey(session.Version, 0); else session.AssignHotkey(session.Version, 0, hotkey);
             session.SelectRules(rules);

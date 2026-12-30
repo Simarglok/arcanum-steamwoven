@@ -144,8 +144,8 @@ public sealed class PadNear
                         if (!_moved.Contains(live.Index.Bodies[order].Identity!.Value)) Consider(live.Index.Bodies[order], order);
 
         GatherMoving(live, moving);
-        // Null outside combat mode and where the choice sees through the same already.
-        var pressed = ask?.Spared is null ? AreaPickSparing.Spared(pick, altHeld: false) : null;
+        // Also for an open choice: whoever is a target in the fight stays one when a spell is chosen for him.
+        var pressed = AreaPickSparing.InCombat(pick);
         var mask = pick.HeroInCombatMode ? AreaPointerPick.PressMask : AreaPointerPick.HoverMask;
         foreach (var (thing, body, order) in _candidates)
         {
