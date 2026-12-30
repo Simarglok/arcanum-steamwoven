@@ -29,6 +29,11 @@ internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNoteP
     AreaConversationPanel? Talk { get; }
     /// <summary>The place over the head of the one who speaks in the open talk, in pixels of the view.</summary>
     Vector2? TalkSpeaker { get; }
+    /// <summary>Where the hero and the one who speaks in the open talk stand, in pixels of the view; null when they are not both on the shown map.</summary>
+    (Vector2 Hero, Vector2 Speaker)? TalkFeet { get; }
+    /// <summary>How far the picture of the world stands higher than the view says, in pixels, and how far it can.</summary>
+    double WorldLift { get; set; }
+    double WorldLiftRoom { get; }
     /// <summary>Drops the choice of a target or of an order.</summary>
     void LeaveChoice();
 
@@ -64,6 +69,7 @@ internal sealed class ViewerPad
     internal readonly ViewerPadWorld _world;
     private readonly PadWorldPage _worldPage;
     private readonly PadTypingPage _typing;
+    private readonly ViewerPadTalk _talk;
     internal readonly ViewerPadChoice _choice;
     private readonly PadChoicePage _choicePage;
     private readonly PadNamesPage _names;
@@ -87,7 +93,7 @@ internal sealed class ViewerPad
         _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait, _slots);
         _names = new(_world, _worldPage, () => Layers!.Held(PadNamesPage.Id), id => Layers!.SetFocus(id), () => Layers!.Close(PadNamesPage.Id));
         _turnPage = new(Turn, _world, client, _worldPage, _slots, () => Layers!);
-        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, _turnPage, _choicePage, new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
+        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, _turnPage, _choicePage, new PadTalkPage(_talk = new(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
         {
             Menu = client.PressMenu, OpenPages = _pages.Frame.Open, Notice = () => _pages.Frame.Notice,
         };
@@ -440,7 +446,8 @@ internal sealed class ViewerPad
     {
         var shows = Plays && !Layers.LeavesInputToOriginal;
         Canvas?.InGame(Arcanum.World.ObjectMark.Of(_scene.Session));
-        Hud.Sync(Plays, Layers.ShowsHud, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage) ? NearSlots() : [], Controllers.PadFamily);
+        Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage) ? NearSlots() : [], Controllers.PadFamily);
+        _talk.LiftWorld(Plays, shows && Layers.Layers[0] is PadTalkPage);
         if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1, Hud.LineEnd); }
         else Canvas?.Clear();
         _pages.LandMap.StandBack(shows && Layers.Layers[0] is PadLandMapPage or PadTownMapPage);
