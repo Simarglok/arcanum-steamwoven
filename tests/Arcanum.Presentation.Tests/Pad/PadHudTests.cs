@@ -148,6 +148,22 @@ public sealed class PadHudTests
     }
 
     [TestMethod]
+    public void A_message_that_the_notice_beside_the_prompts_tells_does_not_stand_here_too()
+    {
+        var (log, messages) = (new AreaMessageLog(), new PadHudMessages());
+        messages.Step(log, 0);
+        log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, "Another."), 1000);
+        log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, "You cannot travel from here."), 1000);
+        messages.Step(log, 1, "Map: You cannot travel from here.");
+        CollectionAssert.AreEqual(new[] { "Another." }, messages.Shown.ToArray());
+        messages.Step(log, 2);
+        CollectionAssert.AreEqual(new[] { "Another." }, messages.Shown.ToArray(), "nor when the notice is gone");
+        Assert.HasCount(2, log.History);
+        log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, "You cannot travel from here."), 9000); messages.Step(log, 9);
+        CollectionAssert.AreEqual(new[] { "You cannot travel from here." }, messages.Shown.ToArray(), "told by nothing else it stands here");
+    }
+
+    [TestMethod]
     public void A_message_stands_for_its_seconds_and_the_log_keeps_it()
     {
         var (log, messages) = (new AreaMessageLog(), new PadHudMessages());

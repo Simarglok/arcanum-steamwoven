@@ -1,6 +1,7 @@
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
+using Arcanum.Session;
 using Arcanum.Simulation.Items;
 using Arcanum.World;
 using Godot;
@@ -19,6 +20,8 @@ internal interface IViewerPadPagesHost : IViewerPadMenuHost
     /// <summary>What the last press on the bar was refused for; it begins with the name of the button.</summary>
     string? BarNotice { get; }
     bool WindowOpen(InterfaceMode mode);
+    /// <summary>The window of the reading, open or not; null before the first document.</summary>
+    AreaReadingPanel? Reading { get; }
     bool FateOpen { get; }
     /// <summary>The map waits for the hero to end the step, or for its files, and opens by itself.</summary>
     bool MapComes { get; }
@@ -45,6 +48,8 @@ internal interface IViewerPadPagesHost : IViewerPadMenuHost
     ViewerShopItems ShopItems { get; }
     /// <summary>The open window of a townsperson who identifies or repairs; else null.</summary>
     (AreaItemServicePanel Panel, AreaItemService Model)? Service { get; }
+    /// <summary>What came of the last time the bag was put in order.</summary>
+    SessionGridArrangement? Arranged { get; }
     /// <summary>The picture a thing has in the bag, in HD or as the original drew it.</summary>
     Texture2D? ItemPicture(string item);
 }
@@ -73,6 +78,9 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
 
     internal void PartOf(ViewerPad pad) => _pad = pad;
 
+    /// <inheritdoc cref="IViewerPadPagesHost.Reading"/>
+    internal AreaReadingPanel? Reading => _client.Reading;
+
     public PadPageFrame Frame { get; }
 
     /// <summary>The picture of a thing for the canvas.</summary>
@@ -94,6 +102,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
                 new PadTradePage(_shop, Frame, shop: true, () => _pad.Layers),
                 new PadServicePage(_service, ItemServiceKind.Identify, () => _pad.Layers),
                 new PadServicePage(_service, ItemServiceKind.Repair, () => _pad.Layers),
+                new PadReadingPage(new ViewerPadReading(_pad, _client), () => Frame.Return(PadTab.Inventory)),
             ];
         }
     }

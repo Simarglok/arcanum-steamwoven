@@ -614,6 +614,7 @@ public partial class TerrainViewerApp
 
     // ARC-DEV-339 (B54): the layout the arrange button's next press uses (the original's flag 0x6814F0: 0 row by row, 1 column by column).
     private protected InventoryArrangeLayout _arrangeLayout;
+    private SessionGridArrangement? _arranged;
 
     /// <summary>ARC-DEV-339 (B54): the arrange button's release (0x573AA5..0x573B2D, ledger IW37): the hero's items are laid out again in the
     /// current layout (<see cref="GameSessionOwner.ArrangeHeroGrid"/>: sorted by size, no insert check, no event, no action points), then the flag
@@ -623,7 +624,7 @@ public partial class TerrainViewerApp
     private string ArrangeHero(GameSessionOwner session, string? companion = null)
     {
         var layout = _arrangeLayout;
-        var result = session.ArrangeHeroGrid(session.Version, layout);
+        var result = _arranged = session.ArrangeHeroGrid(session.Version, layout);
         var partner = companion is null ? null : session.ArrangeHolderGrid(session.Version, companion, layout);
         _arrangeLayout = layout == InventoryArrangeLayout.Horizontal ? InventoryArrangeLayout.Vertical : InventoryArrangeLayout.Horizontal;
         GD.Print($"ARC-DEV-339 arrange layout={layout} disposition={result.Disposition} failure={result.Failure} no-room={result.NoRoom} moved={result.Moved} " +

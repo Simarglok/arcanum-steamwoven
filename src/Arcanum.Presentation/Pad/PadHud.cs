@@ -92,7 +92,8 @@ public sealed class PadHudMessages
 
     /// <summary>One frame: takes the new messages of the log and drops those whose time is over.</summary>
     /// <param name="seconds">A clock in real time.</param>
-    public void Step(AreaMessageLog log, double seconds)
+    /// <param name="notice">What stands beside the prompts now, such as why a page did not open: a message it tells is not told here again.</param>
+    public void Step(AreaMessageLog log, double seconds, string? notice = null)
     {
         ArgumentNullException.ThrowIfNull(log);
         var changed = _shown.RemoveAll(message => message.Until <= seconds) > 0;
@@ -115,6 +116,7 @@ public sealed class PadHudMessages
         }
         foreach (var entry in _told) { Add(entry, seconds); changed = true; }
         _told.Clear();
+        if (notice is { Length: > 0 }) changed |= _shown.RemoveAll(message => notice.Contains(message.Text, StringComparison.Ordinal)) > 0;
         if (_shown.Count > Most) _shown.RemoveRange(0, _shown.Count - Most);
         if (changed) Shown = [.. _shown.Select(message => message.Text)];
     }

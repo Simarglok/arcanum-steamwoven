@@ -178,12 +178,12 @@ public sealed class PadStackTests
             var page = new TestPage(new("bag", use), Entry("a", 100, 100)); page.Cannot.Add("use");
             var driver = new PadDriver(new PadStack(new PadPages(screen => new PadOriginalPage(screen), page)), holds); driver.Stack.Follow("bag");
             Assert.AreEqual(hold ? "Hold A More, B Back" : "B Back", string.Join(", ", driver.Stack.Prompts(GlyphFamily.Xbox, holds).Select(prompt => prompt.Line)));
-            driver.Wait(0).Press(A).Hold(A, .5);
+            driver.Wait(0).Press(A).Wait(.25).Hold(A, .5);
             CollectionAssert.AreEqual(hold ? new[] { "more a" } : [], page.Done, holds.ToString());
 
             page = new TestPage(new("bag", use, sort), Entry("a", 100, 100)); page.Cannot.Add("use");
             driver = new PadDriver(new PadStack(new PadPages(screen => new PadOriginalPage(screen), page)), holds); driver.Stack.Follow("bag");
-            driver.Wait(0).Press(A).Hold(A, .5);
+            driver.Wait(0).Press(A).Wait(.25).Hold(A, .5);
             CollectionAssert.AreEqual(hold ? new[] { "sort a", "more a" } : ["sort a", "sort a"], page.Done, holds.ToString());
         }
     }

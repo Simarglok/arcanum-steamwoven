@@ -27,8 +27,10 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
     {
         if (Client.Bag is not { } window) return;
         if (order == PadBagOrder.Choose) Client.HeroItems.ForgetChoiceNotice();
+        // The window's line names the layout and counts the things.
+        string Did() => window.Order(order, item, slot, cell) is var told && order == PadBagOrder.Arrange && told.Length > 0 && Client.Arranged is { } arranged ? PadBagPage.WordsOf(arranged) : told;
         // A choice that still waits was refused; its cursor notes why.
-        Act(window, () => window.Order(order, item, slot, cell), order != PadBagOrder.Choose ? null : () => Client.HeroItems.Choosing ? Client.HeroItems.ChoiceNotice : string.Empty);
+        Act(window, Did, order != PadBagOrder.Choose ? null : () => Client.HeroItems.Choosing ? Client.HeroItems.ChoiceNotice : string.Empty);
     }
 
     public void CancelChoice() => Client.Bag?.CancelPick();

@@ -27,10 +27,10 @@ public partial class ViewerToolsApp
         if (_areaSession?.QueryHero() is null) { GD.Print($"ARC-GPAD-6639 native-smoke pad NONE map={_readyMapName} (needs --hero)"); return; }
         var settings = _gameSettings; var (focused, simulated, scripted) = (_worldFocused, _worldFocusSimulationForSelfTest, _smokeTakesScriptedConversations);
         var rules = _areaSession.Rules.Mode; var bars = _gameBarForSelfTest; // an automated run shows the bars only on request
-        var clock = 3000.0; const int pad = SimulatedPadId;
+        var (clock, step) = (3000.0, .3); const int pad = SimulatedPadId;
         async Task Frames(int count) { for (var i = 0; i < count; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         // An event as the machine sends it, and the frames in which the device in hand changes and the layers get it.
-        async Task Send(InputEvent input) { GetViewport().PushInput(input); clock += .3; await Frames(2); }
+        async Task Send(InputEvent input) { GetViewport().PushInput(input); clock += step; await Frames(2); }
         async Task Press(JoyButton button)
         {
             // The frames an automated run does not poll: the pad at rest, after which its next press counts for the original's windows too.
@@ -38,6 +38,8 @@ public partial class ViewerToolsApp
             await Send(new InputEventJoypadButton { ButtonIndex = button, Pressed = true, Device = pad });
             await Send(new InputEventJoypadButton { ButtonIndex = button, Pressed = false, Device = pad });
         }
+        // Two presses of A as a hasty finger gives them.
+        async Task Twice() { step = .03; await Press(JoyButton.A); await Press(JoyButton.A); step = .3; clock += step; await Frames(2); }
         async Task Stick(float y) { await Send(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = y, Device = pad }); await Send(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = 0, Device = pad }); }
         // A motion soon after a press of the pad counts as the pad's own pointer (ActiveDeviceOptions.PointerFromPadWindow).
         Task Mouse() { clock += 2.5; return Send(new InputEventMouseMotion { Position = new(400, 300), GlobalPosition = new(400, 300), Relative = new(40, 0) }); }
@@ -58,10 +60,12 @@ public partial class ViewerToolsApp
             var seen = await PadWindowsAsync(Require, Frames, Press);
             await PadTalkAsync(Require, Frames, Press, Mouse, Shift, Drawn);
             seen.Add(nameof(InterfaceMode.Dialog));
-            await PadPagesAsync(Require, Frames, Press, Mouse, Shift, Drawn);
+            await PadPagesAsync(Require, Frames, Press, Mouse, Shift, Drawn, Twice);
             await PadHudAsync(Require, Frames, Press, Mouse, Shift);
+            await PadReadingAsync(Require, Frames, Press, Mouse, Drawn);
             await PadTargetChoiceAsync(Require, Frames, Press, Shift);
             await PadMenusAsync(Require, Frames, Press, Mouse);
+            await PadTypingAsync(Require, Frames, Press, Shift, Twice);
             await PadCanvasAsync(Require, Frames, Press, Stick, Mouse, Shift, Drawn);
             var hands = new PadHands(Require, Frames, Press, Shift, async seconds => { await Frames(1); clock += seconds; await Frames(2); });
             await PadWholeWindowAsync(hands);
@@ -155,9 +159,9 @@ public partial class ViewerToolsApp
         {
             open(); await frames(2);
             require(WindowOpen(mode), $"{mode} opened: {StackText()}");
-            // The pages of the frame name its buttons too; the bag, a search, trade and the logbook have their own picture.
+            // The pages of the frame name its buttons too; the bag, a search, trade, the logbook and the reading have their own picture.
             var page = PadPageFrame.TabOf(PadPages.Of(mode)) is not null;
-            require(mode is InterfaceMode.Inventory or InterfaceMode.Logbook or InterfaceMode.Loot or InterfaceMode.Barter ? _pad.Canvas is { Visible: true } && PromptStripForSelfTest.Length == 0
+            require(mode is InterfaceMode.Inventory or InterfaceMode.Logbook or InterfaceMode.Loot or InterfaceMode.Barter or InterfaceMode.Book ? _pad.Canvas is { Visible: true } && PromptStripForSelfTest.Length == 0
                 : PromptStripForSelfTest == (page ? "B Back | LB Previous page | RB Next page | View Close" : "B Back") && _pad.Canvas is not { Visible: true }, $"{mode} names the way back: '{PromptStripForSelfTest}'");
             await press(JoyButton.B);
             require(!AnyWindowOpen, $"B closed {mode}: {StackText()}");
@@ -291,9 +295,11 @@ public partial class ViewerToolsApp
                     _pad.Layers.Close(pages[0].Layer.Id);
                 }
                 await PadPageCapturesAsync(require, frames, press, mouse, Save);
+                await PadReadingCapturesAsync(require, frames, press, mouse, Save);
                 await PadTalkCaptureAsync(require, frames, press, mouse, Save);
                 await PadMenuCapturesAsync(System.IO.Path.GetFullPath($"{prefix}-{name}"), frames, press, require);
                 await PadHudCapturesAsync(prefix, name, frames, press, mouse, require);
+                await PadTypingCapturesAsync(System.IO.Path.GetFullPath($"{prefix}-{name}"), frames, press, require);
             }
         }
         finally

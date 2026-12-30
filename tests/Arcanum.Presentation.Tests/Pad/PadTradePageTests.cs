@@ -82,6 +82,22 @@ public sealed class PadTradePageTests
     private static void Go(PadStack stack, PadDriver pad, string id) { stack.SetFocus(id); pad.Wait(.05); Assert.AreEqual(id, stack.Focus); }
     private static string Orders(Shop game) => string.Join("|", game.Orders);
 
+    internal static IEnumerable<Func<PadScene>> Scenes()
+    {
+        static PadScene Scene(string name, bool shop = false, bool service = false, Action<Shop>? set = null, string? on = null, params string[] menu)
+        {
+            var (game, _, stack, pad, _) = Open(shop, set, service);
+            if (on is not null) Go(stack, pad, on);
+            foreach (var entry in menu) { pad.Press(X).Wait(.5); stack.SetFocus(entry); pad.Press(A).Wait(.5); }
+            return new(name, pad, () => Orders(game), () => { });
+        }
+        yield return () => Scene("trade");
+        yield return () => Scene("trade with a poor merchant", set: game => game.MerchantGold = 5);
+        yield return () => Scene("question of a stake", on: "theirs axe", menu: "do stake");
+        yield return () => Scene("opening shop", shop: true, set: game => game.Dealt = true);
+        yield return () => Scene("repair", service: true);
+    }
+
     [TestMethod]
     public void Every_state_of_both_pages_is_read_and_reached()
     {

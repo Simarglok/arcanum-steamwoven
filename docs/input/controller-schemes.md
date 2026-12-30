@@ -331,7 +331,7 @@ Settings.Preferences.Holds, context, target)` and asks `Started`, `Active` and `
 ### The gamepad interface behind "A Direct" (ARC-GPAD-6592)
 
 "A Direct" switches the unfinished gamepad interface of [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417) on; the prompt line says "unfinished". Its frame
-is built; [the world](#the-target-in-the-world-arc-gpad-6595) with the [HUD](#the-hud-arc-gpad-6599) over it, the [talk](#the-talk-arc-gpad-6597), the [menus, saves and questions](#menus-saves-and-questions-arc-gpad-6598) and the [frame of the pages](#the-pages-the-list-the-quantity-box-the-logbook-arc-gpad-6603) have layers of their own. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
+is built; [the world](#the-target-in-the-world-arc-gpad-6595) with the [HUD](#the-hud-arc-gpad-6599) over it, the [talk](#the-talk-arc-gpad-6597), the [menus, saves and questions](#menus-saves-and-questions-arc-gpad-6598), [reading](#reading-arc-gpad-6607) and the [frame of the pages](#the-pages-the-list-the-quantity-box-the-logbook-arc-gpad-6603) have layers of their own. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
 `src/Arcanum.Presentation/Pad`:
 
 - **A layer is data** (`PadLayer`): its rows (`PromptEntry`: button, word, action), first focus, whether it covers and whether it stops the world. Of two rows on one button the first that can act takes the press.
@@ -400,7 +400,7 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **Menu, options and saves keep the original's picture** (`PadMenuPage`, `PadSavesPage`). Their layers draw only prompts, and the focus is the one the window has: a page takes the directions itself (`IPadPage.Move`), so there is no second focus.
 - **Options:** up and down choose, left and right change, LB and RB turn the page. Held, a slider goes on, a list changes once. B leads back to the menu, though the original's window has no Escape; options the O key opened alone end with B.
 - **Quick save:** the in-play menu has the line "Quick Save" while the pad plays by its layers (`AreaMainMenu.PadInHand`). It saves as F7 does, after a frame without the menu, so the preview shows the game. The short menu (talk, trade, map, another's turn) has no line to save, as in the original.
-- **Saves:** A saves or loads, X deletes, B goes back. A new save needs no name; typing one is [#6623](https://github.com/Simarglok/arcanum-steamwoven/issues/6623).
+- **Saves:** A saves or loads, X deletes, B goes back. A new save needs no name; on its row Y [types one](#typing-arc-gpad-6623).
 - **A question of the game is one layer over all others** (`PadQuestionPage`, `ViewerPadMenu.Question`): to the main menu, out of the program, over a save, of a save to delete, and the box of an unusable HD pack. A chooses, B gives the second answer. It opens on the first answer, and on the second when the first loses something (a save, play that is not saved): `firstLoses`. The original's box stays open
   but unseen, and is there again with the mouse in hand; then it answers a press of the pad itself, but an A that would lose something only takes the pad in hand. Behind the bug report and the owner checks nothing is asked. **A new question is one entry of `PadMenuQuestions.All`.**
 - **NOT READY:** the main menu's other windows, the new character and the death screen take the pad as before ([#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624)).
@@ -421,6 +421,27 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **NOT READY:** the bags, the slots, the menu of the target and the rest of the world's buttons have no row yet.
 - **Check:** `./arcanum smoke pr --stages pad-target`; `--env ARC_PAD_TARGET_CAPTURE=PREFIX` saves pictures, `ARC_PAD_TARGET_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_TARGET_HD=1` draws its interface in HD.
 
+#### Typing (ARC-GPAD-6623)
+
+`PadTypingPage` (`src/Arcanum.Presentation/Pad`) lays letters over whatever waits for a text: twelve keys in a row, digits first, then the capitals, the alphabet, space, delete and done. A types, X deletes (held: all of it), Y is the space, the right trigger is done, B goes back.
+The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", which stays, and to "abc".
+
+- **It keeps no text.** A field (`IPadTextField`, `PadTextFields.cs`) reads and changes the game's own. So a keyboard types into the same field at any time: the key takes the keyboard in hand, the letters go and the original's window stands there; with the pad they are back with the text as it is now.
+  The press that takes the pad in hand does nothing else, whichever button it is. **A new field is one entry in `ViewerPad`.**
+- **Length and letters are the field's own rule:** a key it does not take is grey, and Cyrillic is offered only where all of it is taken.
+
+| Field | Opens | Length | Letters | Done | B |
+| --- | --- | ---: | --- | --- | --- |
+| Name of a save (`AreaSaveList.Description`) | Y on the row of the new save; A there saves without a name | 80 | Latin, Cyrillic | saves, as Enter | back to the list, the text stays |
+| Name of a hero (`AreaNewCharacter`) | the game types the name | 22 | code page 1252: no Cyrillic | as Enter | as a click beside the field |
+| Note of a map (`MapNoteEntry`) | the map waits for the note | 49 | one byte a letter: no Cyrillic | keeps the note, as Enter | as Escape |
+
+- **The keyboard of the system.** Godot 4.7.2 has no virtual keyboard on Windows (`DisplayServerWindows::has_feature` does not name `FEATURE_VIRTUAL_KEYBOARD`, and `LineEdit` asks for none without it), so the game opens none. One the player opens sends keys, which count as a keyboard.
+  Not known without the device: whether it opens by itself, and whether the pad's buttons reach the game as well while it is open.
+- **Orders typed to companions** stay with the keyboard.
+- **NOT READY:** the original's list of saves has no Cyrillic letters, so it leaves them out of a name ([#6678](https://github.com/Simarglok/arcanum-steamwoven/issues/6678)); the pad cannot open the note of a map itself ([#6621](https://github.com/Simarglok/arcanum-steamwoven/issues/6621)); the rest of the new character's window is [#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624).
+- **Check:** `PadTypingPageTests`, `./arcanum smoke pr --stages pad`.
+
 #### The sticks in the world (ARC-GPAD-6596)
 
 - **Walk and run.** A push up to the border walks, beyond it runs: from 0.8 of the way between the deadzone and the edge, and a walk again below 0.7 (`PadGait`). The stick's speed setting does not move the border. It holds from the first push on, also when the mouse was used last.
@@ -429,6 +450,7 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **Left stick pressed:** the skill bar's Prowling button, or the switch.
 - **Right stick:** it pans. Pressed it shows the next step of the zoom, after the last the first: the whole steps of the Steamwoven look, else 1, 2 and 4 times. Held it centres the view on the hero, as the key Home does. With Pad Holds on Toggle
   nothing is held, so it only zooms; the view goes back to the hero when he walks.
+- **On a page** neither stick reaches the world, also in the pane of spells, which leaves the world free; after it a stick works again once it was let go.
 - **The triggers** do not zoom while the interface plays. With another choice on the line Controls all of this is as it was.
 - **Code:** `PadWorldPage` holds the two sticks as quiet rows, which act and are named by no prompt, beside the rows of the [target](#the-target-in-the-world-arc-gpad-6595). A, B and the D-pad left and right are the target's; the other buttons of the world still go to the original, and a new action of the world is a row there.
 
@@ -508,7 +530,7 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 | Clock with sun and moon | Right above: "Day, 14:05", "Night, 23:10" (day from 6 to 18). The date is still only on the original's clock, under the pointer |
 | Lit buttons of character, logbook, bag, map | Right: "New: level up, logbook, bag, map", until the window was opened |
 | Places of the kept-up spells | Right: one plate for each, "Kept up: ...". Empty and closed places are not told |
-| Message window | Left above: each new message of the log for 4 seconds and one more for every 18 letters, three at once; also the lines it shows and does not keep (a script's line, the note of a save, a refusal). Explanations of what lies under the pointer are not shown |
+| Message window | Left above: each new message of the log for 4 seconds and one more for every 18 letters, three at once; also the lines it shows and does not keep (a script's line, the note of a save, a refusal). Explanations of what lies under the pointer are not shown, nor what the notice beside the prompts tells already (why a page did not open) |
 | Frames of the followers (not on the strips) | Left, over the values: name, health as a number, columns of health and fatigue; only while one is hurt, poisoned or down, or a fight goes on. "!" is low health, "down" is dead or unconscious |
 | Lamps of the points in a round | "Your turn: 14 points", or who acts. Cost, order of the turns and the button to end it come with [#6615](https://github.com/Simarglok/arcanum-steamwoven/issues/6615) |
 | Combat button | The sign "Combat" while the hero is in combat mode or a round runs |
@@ -524,6 +546,17 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 - **What is hidden with the strips:** the vials, the lamp panel with the list of turns, the frames of the followers and, when the player hid the bar with F10, its small windows. F10 itself is not touched: `InterfaceBarVisibility` keeps its state for mouse and keyboard.
 - **Its canvas** is a second `PadCanvas` on layer 0, under the texts over the heads, the numbers of damage and the bars of life (layer 1), so no plate covers them. The pad's own layers stay on layer 10.
 - **Size:** in calm play the plates cover about 2 % of the world, with room for the four near slots under the 11 % of the prototype; the test measures it. The middle stays free.
+#### Reading (ARC-GPAD-6607)
+
+`PadReadingPage` (`src/Arcanum.Presentation/Pad`) shows the document of the open reading window (interface mode Book) and orders that window through `IPadReadingPort` (`ViewerPadReading` in the client). What is read, its use script, its cost in a round and its sounds are the game's.
+
+- **The sheet:** the whole text at 28 units, with the name of the thing or, for a newspaper and a telegram, the name the document gives itself. Up and down scroll, held line by line; LT, RT, left and right turn a sheet; the title line counts the sheets. Each opening begins with the text at its start.
+- **The text** (`PadReadingText`) is every word of the document in its order. A book's own headings stay heavy and centred. A telegram's message comes before the print of its form. A newspaper has as many of its fillers as the original's columns have room for
+  (`AreaReadingFlow.NewspaperFillers`), but whole. A drawing, which the original writes as a letter of an art font (744 in books, 488 in the newspaper), is "(a drawing)"; the picture shows it. Empty lines in a row and the lines around a newspaper's headings are layout and go.
+- **X** changes to the original's picture and back. There the layer draws its prompts alone, and LT, RT, left and right turn the picture's own pages with their sound. A document without text is its picture alone, without X.
+- **The original's window** is open but not drawn while the sheet stands there (`AreaReadingPanel.StandsBack`); with the mouse or a key, and behind the game menu, it stands there as before.
+- **A and B** close it with the game's sound. After a thing read in the hero's own bag the page Inventory opens again (`PadPageFrame.Return`; the game itself closed the bag for the window). After one read from a quick slot or beside an open chest comes the world, which is where the game leaves the hero. What a script opens ends in the world: its opener ends the window or the talk it came over, as in the original (ledger SA40), so there is no talk to go back to.
+- **Check:** the stage `pad` reads a book, a note, a newspaper and a picture in both rule modes, with HD on and off; `PadReadingPageTests`, with every installed document opt-in (`DAT_ROOT`); `--env ARC_PAD_CAPTURE=PREFIX` saves pictures.
 
 ## 5. Test protocol (human test)
 

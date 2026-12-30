@@ -47,6 +47,8 @@ public sealed class PadBagPageTests
         public int Gold { get; set; } = 120;
         public int GoldSlot { get; set; } = 109;
         public bool Choosing;
+        /// <summary>A scroll opens the choice of a thing.</summary>
+        public bool Asks;
 
         public AreaInventoryView? View => Game.Window == PadPageFrame.ScreenOf(PadTab.Inventory) || Choosing ? new(
             [.. Things.Concat(Worn.Values).Select(thing => new AreaInventoryLine(thing.Entity, "line of " + thing.Entity)
@@ -85,6 +87,7 @@ public sealed class PadBagPageTests
                 Worn[slot.Value] = wears;
             }
             else if (order == PadBagOrder.TakeOff && Worn.Remove(slot!.Value, out var off)) Things.Add(off with { Slot = 61 });
+            else if (order is PadBagOrder.Aim or PadBagOrder.Choose && Asks) Choosing = order == PadBagOrder.Aim;
             else if (order == PadBagOrder.Use) Things.RemoveAll(thing => thing.Entity == item);
         }
     }
@@ -100,6 +103,73 @@ public sealed class PadBagPageTests
         if (choice) { bag.Choosing = true; bag.Game.Window = "choice"; }
         stack.Follow(choice ? PadPages.BagChoice : frame.Screen(bag.Game.Window));
         return (bag, page, stack, new PadDriver(stack).Wait(.05));
+    }
+
+    // The bag with the page of the choice, which a scroll opens.
+    private static (Bag Bag, PadStack Stack, PadDriver Pad, Action Follow) OpenBoth()
+    {
+        var bag = new Bag { Asks = true };
+        bag.Fitting.UnionWith(["ring", "stone", "band"]);
+        var frame = new PadPageFrame(bag.Game);
+        PadStack stack = null!;
+        stack = new(PadOriginalPage.Pages(() => { }, frame, new PadBagPage(bag, frame, false, () => stack), new PadBagPage(bag, frame, true, () => stack))) { OpenPages = frame.Open };
+        void Follow() => stack.Follow(bag.Choosing ? PadPages.BagChoice : frame.Screen(bag.Game.Window));
+        Follow();
+        return (bag, stack, new PadDriver(stack).Wait(.05), Follow);
+    }
+
+    internal static IEnumerable<Func<PadScene>> Scenes()
+    {
+        PadScene Scene(string name, Action<Bag, PadStack, PadDriver, Action>? begin = null)
+        {
+            var (bag, stack, pad, follow) = OpenBoth();
+            begin?.Invoke(bag, stack, pad, follow);
+            return new(name, pad, () => string.Join(", ", bag.Orders), follow);
+        }
+        yield return () => Scene("bag");
+        yield return () => Scene("choice of a thing", (bag, _, pad, follow) => { bag.Choosing = true; follow(); pad.Wait(.5); });
+        yield return () => Scene("hand of a ring", (_, stack, pad, _) => { Go(stack, pad, "bag ring"); pad.Press(A).Wait(.5); });
+        yield return () => Scene("menu of a thing", (_, stack, pad, _) => { Go(stack, pad, "bag sword"); pad.Press(X).Wait(.5); });
+        yield return () => Scene("thing in hand", (_, stack, pad, _) => { Go(stack, pad, "bag potion"); pad.Press(R3).Wait(.5); });
+        yield return () => Scene("thing in hand over another place", (_, stack, pad, _) => { Go(stack, pad, "bag potion"); pad.Press(R3).Stick(0, 1).Wait(.05).Stick(0, 0).Wait(.5); });
+    }
+
+    [TestMethod]
+    [DataRow(GameSessionDisposition.Changed, false, 6, "The bag is in order.")]
+    [DataRow(GameSessionDisposition.NoChange, false, 0, "The bag is in order already.")]
+    [DataRow(GameSessionDisposition.NoChange, true, 0, "There is no room to put the bag in order.")]
+    public void After_the_bag_was_put_in_order_plain_words_say_so(GameSessionDisposition disposition, bool noRoom, int moved, string words)
+        => Assert.AreEqual(words, PadBagPage.WordsOf(new(disposition, GameSessionFailure.None, noRoom, moved, default)));
+
+    [TestMethod]
+    public void Two_quick_presses_on_a_scroll_give_it_no_thing()
+    {
+        var (bag, stack, pad, follow) = OpenBoth();
+        Go(stack, pad, "bag scroll");
+        pad.Quick(A); follow();
+        Assert.AreEqual(PadPages.BagChoice, pad.Top);
+        pad.Quick(A); follow();
+        Assert.AreEqual((PadPages.BagChoice, "Aim scroll"), (pad.Top, string.Join(", ", bag.Orders)), "the second press gives nothing");
+        pad.Press(A); follow();
+        Assert.AreEqual(2, bag.Orders.Count, "a press after the time does");
+        StringAssert.StartsWith(bag.Orders[1], "Choose ");
+    }
+
+    [TestMethod]
+    public void Two_quick_presses_on_a_potion_leave_the_next_thing()
+    {
+        var (bag, _, stack, pad) = Open();
+        Go(stack, pad, "bag potion");
+        pad.Quick(A);
+        Assert.AreNotEqual("bag potion", stack.Focus);
+        pad.Quick(A);
+        CollectionAssert.AreEqual(new[] { "Use potion" }, bag.Orders);
+        Assert.AreNotSame(typeof(PadChoicePage), stack.Top.GetType(), "nor does it open what the next thing has");
+        // The other buttons know no wait.
+        pad.Quick(X);
+        Assert.IsInstanceOfType<PadChoicePage>(stack.Top);
+        pad.Quick(B);
+        Assert.IsInstanceOfType<PadBagPage>(stack.Top);
     }
 
     private static void Turn(PadDriver pad, bool right) => pad.Triggers(right ? 0 : 1, right ? 1 : 0).Wait(.05).Triggers(0, 0).Wait(.05);

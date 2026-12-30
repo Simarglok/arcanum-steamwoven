@@ -72,6 +72,17 @@ public sealed class PadExchangePageTests
     private static PadElement The(IPadPage page, string id) => page.Elements().Single(element => element.Id == id);
     private static void Go(PadStack stack, PadDriver pad, string id) { stack.SetFocus(id); pad.Wait(.05); Assert.AreEqual(id, stack.Focus); }
 
+    internal static IEnumerable<Func<PadScene>> Scenes()
+    {
+        static PadScene Scene(string name, bool companions)
+        {
+            var (game, _, _, pad, _) = Open(companions);
+            return new(name, pad, () => string.Join(", ", game.Orders), () => { });
+        }
+        yield return () => Scene("search", false);
+        yield return () => Scene("belongings", true);
+    }
+
     [TestMethod]
     public void Every_state_of_the_screen_is_read_and_reached()
     {
