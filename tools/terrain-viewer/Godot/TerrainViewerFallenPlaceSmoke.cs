@@ -150,11 +150,11 @@ public partial class ViewerToolsApp
             await Show("back", died[led.Entity]);
             await Show("back-first-cell", led.Origin);
             await Show("back-guest", AreaAiHostNow()!.Tile(guest.Entity)!.Value);
+            var fallen = guests[1].Entity;
+            await Show("back-outside", died[fallen]);
             var after = Lie("after the way back");
             Require(outside && after.FromOutside > 0, $"the window of the way back leaves out the cell the led creature died on ({outside}) and draws a dead one whose first cell is outside it ({after})");
             Lives("after the way back", fromOutside: true);
-            var fallen = guests[1].Entity;
-            await Show("back-outside", died[fallen]);
             await Picked("after the way back", fallen);
             await Picked("after the way back", guest.Entity);
             _saveLibraryForSelfTest = new(saves);
