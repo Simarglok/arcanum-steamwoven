@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Written;
 using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
@@ -13,12 +14,12 @@ namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in scenario of data fix DF8 (<c>DAT_ROOT</c>, the game folder): the Medical Arachnid the hero makes from schematic 5040 is the working one. It is assembled in the bag from the schematic's components, thrown at a free tile,
-/// becomes a critter that follows, and heals the hurt hero, in both rule modes. The crafting windows show the item that is made. What stays out: the drawn window, flight and body.
+/// becomes a critter that follows, and heals the hurt hero, in both rule modes. The page of the crafting window and of the gamepad names the item that is made. What stays out: the drawn window, flight and body.
 /// </summary>
 [TestClass]
 public sealed class QuestScenarioCraftedArachnidRealDataTests
 {
-    private const int Schematic = 5040, Working = 15232, Critter = 28487;
+    private const int Schematic = 5040, Working = 15232, Paper = 14133, Critter = 28487;
     private static readonly AreaSectorCoordinate Town = new(1409, 1314);
 
     [TestMethod, TestCategory("RealData")]
@@ -53,6 +54,13 @@ public sealed class QuestScenarioCraftedArachnidRealDataTests
             while (session.QueryHeroTechnology()!.Value[facts.Discipline].Expertise < -facts.Complexity) Buy(AdvancementTrack.TechDiscipline, facts.Discipline);
         }
         session.CloseHeroEditor();
+
+        // The paper is read from the bag, and the sheet both crafting pages draw names the working one as its product.
+        var paper = session.CreateGroundItem(session.Version, new SessionItemKind(SessionItemType.Written, Paper, 0, 0), new SessionMapId(world.MapNumber), session.QueryActor().Cell, world.DropMap(), DropOwner.PcSide).Item!;
+        Assert.IsTrue(AreaInventoryHost.Moved(world.Inventory.PickUp(session, paper)), "the paper is in the bag");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ReadWrittenItem(session.Version, paper, new((int)WrittenSubtype.Schematic, Schematic)).Disposition);
+        var sheet = AreaSchematics.Book(session, data, _ => new SessionCraftFacts(0), AreaHoverIndex.TextProfile)!.Sheets.Single(page => page.Record == Schematic);
+        Assert.AreEqual(Working, sheet.Product!.Prototype, "the page's product");
 
         foreach (var prototype in new[] { record.Component1.Prototypes[0], record.Component2.Prototypes[0] })
         {
