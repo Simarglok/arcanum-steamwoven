@@ -12,7 +12,7 @@ public sealed class PadTwiceTests
     // Every page as it opens. A new page fails the test below until it has a scene here.
     private static IEnumerable<Func<PadScene>> Scenes() =>
     [
-        .. PadBagPageTests.Scenes(), .. PadReadingPageTests.Scenes(), .. PadTypingPageTests.Scenes(), .. PadMenuPagesTests.Scenes(), .. PadTalkPageTests.Scenes(), .. PadWorldPageTests.Scenes(),
+        .. PadBagPageTests.Scenes(), .. PadExchangePageTests.Scenes(), .. PadReadingPageTests.Scenes(), .. PadTypingPageTests.Scenes(), .. PadMenuPagesTests.Scenes(), .. PadTalkPageTests.Scenes(), .. PadWorldPageTests.Scenes(),
         .. PadListTests.Scenes(), .. PadLogbookPageTests.Scenes(),
     ];
 

@@ -55,7 +55,8 @@ public interface IPadBagPort : IPadThingsPort
     SessionRepairForecast? RepairForecast(string item);
     /// <summary>The spell or the item that waits for a thing takes this one.</summary>
     bool Fits(string item);
-    void Order(PadBagOrder order, string item, EquipmentSlot? slot = null, int? cell = null);
+    /// <param name="words">What the player is told, from what the window shows after the act and what the session answered; without it the line the act wrote stands there.</param>
+    void Order(PadBagOrder order, string item, EquipmentSlot? slot = null, int? cell = null, Func<AreaInventoryView, AreaMoveAnswers, string>? words = null);
     /// <summary>Drops the choice of a thing.</summary>
     void CancelChoice();
 }
@@ -128,7 +129,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
             case Main: MainOf(view, focus)?.Do(); break;
             case More: Ask(_panel.NameOf(view, ThingAt(view, focus)!), () => Entries(focus)); break;
             case Take: TakeUp(InGrid(view, focus)!); break;
-            case Sort: bag.Order(PadBagOrder.Arrange, string.Empty); break;
+            case Sort: Arrange(); break;
             case PadPageFrame.PartBefore or PadPageFrame.PartAfter: _filter = (_filter + (action == PadPageFrame.PartAfter ? 1 : Filters.Length - 1)) % Filters.Length; break;
         }
     }
@@ -201,7 +202,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
     {
         _lifted = thing.Entity;
         bag.Order(PadBagOrder.Lift, thing.Entity);
-        layers().Open(new PadBagMovePage(bag, thing, layers()));
+        layers().Open(new PadBagMovePage(bag, thing, _panel.NameOf(bag.View!, thing.Entity), layers()));
     }
 
     private static AreaDollSlot? WornAt(AreaInventoryView view, string? id) => id is not null && id.StartsWith(OnBody, StringComparison.Ordinal) ? view.Doll.FirstOrDefault(slot => OnBody + slot.Slot == id && slot.Entity is not null) : null;
@@ -228,15 +229,42 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
 
     private IEnumerable<PadElement> Carried(AreaInventoryView view) => _panel.Carried(view, ratings: true).Select((row, i) => new PadElement($"carried {i}", PadElementKind.Label, new(Left, 718 + i * 24, ButtonRow.Width, 26), row, Small));
 
+    private void Arrange() => bag.Order(PadBagOrder.Arrange, string.Empty, words: (_, answers) => PadExchangeWords.Arranged(answers));
+
+    // The names are those of before the act: a thing that went away has none here.
+    private void Wear(AreaInventoryView before, string item, EquipmentSlot slot)
+    {
+        var (name, old) = (_panel.NameOf(before, item), before.Doll.FirstOrDefault(place => place.Slot == slot)?.Entity is { } worn ? _panel.NameOf(before, worn) : string.Empty);
+        bag.Order(PadBagOrder.Wear, item, slot, words: (after, answers) => PadExchangeWords.Dressed(before, after, answers, item, name, slot, old));
+    }
+
+    private void TakeOff(AreaInventoryView before, string item, EquipmentSlot slot)
+    {
+        var name = _panel.NameOf(before, item);
+        bag.Order(PadBagOrder.TakeOff, item, slot, words: (after, answers) => PadExchangeWords.TookOff(after, answers, item, name));
+    }
+
+    private void Drop(AreaInventoryView before, string item, EquipmentSlot? slot)
+    {
+        var name = _panel.NameOf(before, item);
+        bag.Order(PadBagOrder.Drop, item, slot, words: (after, answers) => PadExchangeWords.Dropped(before, after, answers, item, name));
+    }
+
+    private void Repair(AreaInventoryView before, string item)
+    {
+        var name = _panel.NameOf(before, item);
+        bag.Order(PadBagOrder.Repair, item, words: (_, answers) => PadExchangeWords.Repaired(answers, name));
+    }
+
     // What A does with the thing at an element, and its word; null when the game has no one act for it.
     private (string Word, Action Do)? MainOf(AreaInventoryView view, string? id)
     {
-        if (id == Sort) return (SortWord, () => bag.Order(PadBagOrder.Arrange, string.Empty));
+        if (id == Sort) return (SortWord, Arrange);
         if (ThingAt(view, id) is not { } item) return null;
         if (choice) return ("Choose", () => bag.Order(PadBagOrder.Choose, item));
-        if (WornAt(view, id) is { } worn) return ("Take off", () => bag.Order(PadBagOrder.TakeOff, item, worn.Slot));
+        if (WornAt(view, id) is { } worn) return ("Take off", () => TakeOff(view, item, worn.Slot));
         if (view.Pc.FirstOrDefault(line => line.Entity == item) is not { } thing) return null;
-        if (thing.WearSlots is [var only]) return ("Wear", () => bag.Order(PadBagOrder.Wear, item, only));
+        if (thing.WearSlots is [var only]) return ("Wear", () => Wear(view, item, only));
         if (thing.WearSlots.Count > 1) return ("Wear", () => AskHand(item));
         if (thing.Written) return ("Read", () => bag.Order(PadBagOrder.Read, item));
         return thing.Lockpick ? ("Use lockpicks", () => bag.Order(PadBagOrder.PickLock, item)) : UseOf(item);
@@ -260,7 +288,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         : [.. ring.WearSlots.Select(slot => new PadChoice(new("hand " + slot, PlaceName(slot))
         {
             Detail = view.Doll.FirstOrDefault(worn => worn.Slot == slot)?.Entity is { } there ? _panel.NameOf(view, there) : "nothing there",
-        }, () => bag.Order(PadBagOrder.Wear, item, slot)))]);
+        }, () => Wear(view, item, slot)))]);
 
     // The menu of a thing: what A does and the rest the game can do with it here.
     private IReadOnlyList<PadChoice> Entries(string? id)
@@ -280,20 +308,12 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         if (view.Pc.FirstOrDefault(line => line.Entity == item) is { Repairable: true })
         {
             var forecast = bag.RepairForecast(item);
-            Add("Repair", forecast is null ? string.Empty : RepairWords(forecast), forecast is { Cannot: not GameSessionFailure.None }, () => bag.Order(PadBagOrder.Repair, item));
+            Add("Repair", forecast is null ? string.Empty : RepairWords(forecast), forecast is { Cannot: not GameSessionFailure.None }, () => Repair(view, item));
         }
         if (InGrid(view, id) is { } placed) Add("Move in the bag", string.Empty, false, () => TakeUp(placed));
         // How many of a pile, and whether the thing can be dropped at all, the game asks and tells itself.
-        Add("Drop", string.Empty, false, () => bag.Order(PadBagOrder.Drop, item, WornAt(view, id)?.Slot));
+        Add("Drop", string.Empty, false, () => Drop(view, item, WornAt(view, id)?.Slot));
         return entries;
-    }
-
-    /// <summary>What the player is told after the bag was put in order.</summary>
-    public static string WordsOf(SessionGridArrangement arranged)
-    {
-        ArgumentNullException.ThrowIfNull(arranged);
-        return arranged.Disposition == GameSessionDisposition.Rejected ? AreaInventoryHost.Refusal(arranged.Failure) : arranged.NoRoom ? "There is no room to put the bag in order."
-            : arranged.Moved == 0 ? "The bag is in order already." : "The bag is in order.";
     }
 
     private static string RepairWords(SessionRepairForecast forecast) => forecast.Cannot != GameSessionFailure.None ? AreaInventoryHost.Refusal(forecast.Cannot)

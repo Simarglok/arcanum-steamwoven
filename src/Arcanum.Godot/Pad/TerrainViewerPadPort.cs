@@ -43,7 +43,6 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
     AreaMessageLog IViewerPadPagesHost.MessageLog => _messageLog;
     AreaInventoryPanel? IViewerPadPagesHost.Bag => _inventoryPanel;
     ViewerHeroItems IViewerPadPagesHost.HeroItems => _heroItems;
-    SessionGridArrangement? IViewerPadPagesHost.Arranged => _arranged;
     Texture2D? IViewerPadPagesHost.ItemPicture(string item) => InventoryItemArt(item);
 
     void IViewerPadPagesHost.PressButton(AreaBarButton button) => RunBarButton(button, new([], button, false));

@@ -59,7 +59,7 @@ public sealed class PadBagPlacesTests
             Release(AreaInventoryDrag.Release(AreaInventoryDrag.Press(View, At(from))!, At(to)));
         }
 
-        public void Order(PadBagOrder order, string item, EquipmentSlot? slot = null, int? cell = null)
+        public void Order(PadBagOrder order, string item, EquipmentSlot? slot = null, int? cell = null, Func<AreaInventoryView, AreaMoveAnswers, string>? words = null)
         {
             if (order == PadBagOrder.Arrange) Arrange();
             else if (PadBagReleases.Of(order, item, slot, cell) is { } drop) Release(drop);

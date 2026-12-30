@@ -41,8 +41,6 @@ internal interface IViewerPadPagesHost
     /// <summary>The window's own button to the next companion, or the one before.</summary>
     void TurnCompanion(bool next);
     ViewerHeroItems HeroItems { get; }
-    /// <summary>What came of the last time the bag was put in order.</summary>
-    SessionGridArrangement? Arranged { get; }
     /// <summary>The picture a thing has in the bag, in HD or as the original drew it.</summary>
     Texture2D? ItemPicture(string item);
 }

@@ -65,7 +65,7 @@ internal abstract class ViewerPadThings(IViewerPadPagesHost client, PadPageFrame
             // What the game posts while the question stands is no answer to it; what it posts once it is answered is.
             if (_asked && window.Asking) _before = Client.MessageLog.LastPosted;
             else if (_asked) { (_asked, _until) = (false, Seconds() + Answers); frame.Tell(_telling?.Invoke() ?? window.Told); }
-            if (Seconds() < _until && Client.MessageLog.LastPosted is { } posted && !ReferenceEquals(posted, _before)) { (_until, _toldOfLook) = (0, false); frame.Tell(posted.Title); }
+            if (Seconds() < _until && Client.MessageLog.LastPosted is { } posted && !ReferenceEquals(posted, _before)) { (_until, _toldOfLook) = (0, false); frame.Tell(Posted(posted.Title)); }
             if (_words is { } words && Seconds() >= _until && frame.Notice is null) { (_words, _toldOfLook) = (null, true); frame.Tell(words); }
             return view;
         }
@@ -114,6 +114,9 @@ internal abstract class ViewerPadThings(IViewerPadPagesHost client, PadPageFrame
         if (_asked = window.IsOpen && window.Asking) told = string.Empty;
         if (window.IsOpen) frame.Tell(_asked ? string.Empty : words is not null ? words() : told.Length == 0 && instead is not null ? instead() : told);
     }
+
+    /// <summary>What is told when the game posted a message about the last act.</summary>
+    protected virtual string Posted(string message) => message;
 
     /// <summary>What was told of the last act is the answer: no message of the game is awaited for it.</summary>
     protected void Answered() => _until = 0;

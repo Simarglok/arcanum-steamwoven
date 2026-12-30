@@ -53,7 +53,7 @@ internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client)
     /// <summary>What the last <see cref="Repair"/> answered; null when it asked nothing.</summary>
     internal SessionRepairResult? LastRepair { get; private set; }
 
-    /// <summary>What the session answered to the last act in a window with two sides; the window's moves note it.</summary>
+    /// <summary>What the session answered to the last act in the open window; the window's moves note it.</summary>
     internal AreaMoveAnswers Answers { get; } = new();
 
     private bool Ready => _client.InventoryOpen && _client.InventoryActive;
@@ -72,6 +72,7 @@ internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client)
         else
         {
             var result = LastRepair = session.RepairWithSkill(session.Version, item, baseline);
+            Answers.Note(result);
             message = result.Disposition == GameSessionDisposition.Rejected ? $"not repaired: {result.Failure}"
                 : (result.Repair == Arcanum.Simulation.Items.ItemRepairStatus.NothingToRepair ? "nothing to repair"
                     : result.Amount > 0 ? $"repaired {result.Amount} hit point(s)" : "the repair restored nothing")

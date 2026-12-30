@@ -92,6 +92,7 @@ public partial class ViewerToolsApp
         await press(JoyButton.A);
         states.Add(PadBagState());
         require(session.QueryEquipment().Worn.Any(worn => worn.Entity == things["weapon"] && worn.Slot == EquipmentSlot.Weapon) && _inventoryPanel!.Held is null, $"{look}: A wears the weapon: {_inventoryStatus}");
+        require(Named("You now wear ", things["weapon"]) && _inventoryStatus.Contains(" as ", StringComparison.Ordinal), $"{look}: the words are for a player, the window keeps its line: '{layers.Notice!()}' '{_inventoryStatus}'");
         require(layers.Focus!.StartsWith("bag ", StringComparison.Ordinal), $"{look}: the focus goes to the next thing: {layers.Focus}");
         await Go("worn Weapon"); await press(JoyButton.A);
         states.Add(PadBagState());
@@ -118,7 +119,7 @@ public partial class ViewerToolsApp
         require(session.QueryEquipment().Worn.Any(worn => worn.Entity == things["ring"] && worn.Slot == EquipmentSlot.Ring2), $"{look}: the second hand wears the ring: {_inventoryStatus}");
         await Go("worn Ring2"); await press(JoyButton.A);
         var tookOff = layers.Notice!();
-        require(tookOff is { Length: > 0 }, $"{look}: the window's line tells of the taking off");
+        require(Named("You took off ", things["ring"]), $"{look}: the page tells of the taking off: '{tookOff}'");
         // Two quick presses are one, also when the player wants no wait in a talk: the second would spend the scroll on what has the focus in the choice.
         var preferences = _gameSettings.PadPreferences;
         _gameSettings = _gameSettings with { PadPreferences = preferences with { AnswersWait = PadAnswersWait.Off } }; ConfigureControllers();
@@ -143,6 +144,7 @@ public partial class ViewerToolsApp
         require(repair is not null && repair.Detail.Length > 0 != session.Rules.Interface.ActionChancesHidden, $"{look}: the menu tells of the repair: {repair}");
         layers.SetFocus(repair!.Id); await frames(2); await press(JoyButton.A);
         require(_lastRepair is { Disposition: GameSessionDisposition.Changed }, $"{look}: the menu repairs: {_lastRepair} {_inventoryStatus}");
+        require(layers.Notice!()?.StartsWith("You repaired ", StringComparison.Ordinal) == true, $"{look}: the page tells of the repair: '{layers.Notice!()}'");
         for (var i = 0; i < 20 && session.QueryItemCondition(things["boots"], baseline) is not { Broken: true }; i++) session.DamageItem(session.Version, things["boots"], baseline, ItemDurabilityLimits.MaxDamageStep);
         _inventoryPanel.Render(InventoryView(null), "");
         await Go("bag " + things["boots"]); await press(JoyButton.A); await frames(4);
@@ -166,6 +168,9 @@ public partial class ViewerToolsApp
         await PadBagChoiceAsync(look, require, frames, press);
     }
 
+    // The page told of the act in words that begin so and name the thing.
+    private bool Named(string begin, string item) => _pad.Layers.Notice!()?.StartsWith(begin + _inventoryHost!.ItemName(_areaSession!, item, _hoverNames?.Catalog), StringComparison.Ordinal) == true;
+
     // A thing moved by the pad and by the mouse, and the bag put in order by the button, by the left stick and by the mouse: the same places.
     private async Task PadBagPlacesAsync(string look, Dictionary<string, string> things, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press)
     {
@@ -188,7 +193,7 @@ public partial class ViewerToolsApp
         var to = cells[true].Last();
         await press(JoyButton.RightStick); await Carry(to); await press(JoyButton.A);
         var moved = PadBagState();
-        require(Thing().Slot == to && layers.Focus == "bag " + item && layers.Notice!() == _inventoryStatus, $"{look}: A lays it down at {to}: {_inventoryStatus} '{layers.Notice!()}'");
+        require(Thing().Slot == to && layers.Focus == "bag " + item && Named("You moved ", item) && _inventoryStatus.StartsWith("moved ", StringComparison.Ordinal), $"{look}: A lays it down at {to}: {_inventoryStatus} '{layers.Notice!()}'");
         await Drag(to, thing.Slot);
         require(PadBagState() == start, $"{look}: the mouse takes it back: {PadBagState()} / {start}");
         await Drag(thing.Slot, to);
@@ -200,7 +205,7 @@ public partial class ViewerToolsApp
         // The mouse left a thing on its cursor: it goes back, and the bag is put in order all the same.
         _inventoryPanel.Hold(new(item, null, 0));
         layers.SetFocus(PadBagPage.Sort); await frames(2); await press(JoyButton.A);
-        require(layers.Notice!() is "The bag is in order." or "The bag is in order already.", $"{look}: plain words tell of it: '{layers.Notice!()}'");
+        require(layers.Notice!() is "Your bag is in order" or "Your bag is in order already", $"{look}: plain words tell of it: '{layers.Notice!()}'");
         var rows = PadBagState();
         require(_inventoryPanel.Held is null && _arrangeLayout == InventoryArrangeLayout.Vertical, $"{look}: the cursor is empty and the other layout is next: {_inventoryPanel.Held} {_arrangeLayout}");
         layers.SetFocus("bag " + item); await frames(2);
@@ -243,9 +248,10 @@ public partial class ViewerToolsApp
         await Drop(SessionHeroGrid.GoldEntity);
         require(layers.Top is PadAmountPage && session.QueryGold() == gold, $"{look}: the gold asks how many: {StackText()}");
         await press(JoyButton.DpadRight); await press(JoyButton.A);
-        require(session.QueryGold() == gold - 1 && layers.Top is PadBagPage && layers.Notice!() is { Length: > 0 } told && told == _inventoryStatus, $"{look}: one coin is dropped and told: {session.QueryGold()} of {gold} '{layers.Notice!()}' '{_inventoryStatus}'");
+        require(session.QueryGold() == gold - 1 && layers.Top is PadBagPage && layers.Notice!() == "You dropped 1 gold" && _inventoryStatus.StartsWith("dropped 1 of ", StringComparison.Ordinal), $"{look}: one coin is dropped and told: {session.QueryGold()} of {gold} '{layers.Notice!()}' '{_inventoryStatus}'");
+        var ringName = _inventoryHost!.ItemName(session, ring, _hoverNames?.Catalog);
         await Drop(ring);
-        require(layers.Top is PadBagPage && session.QueryHeroGrid().Items.All(placed => placed.Entity != ring) && layers.Notice!() == _inventoryStatus, $"{look}: the ring is dropped at once: '{_inventoryStatus}'");
+        require(layers.Top is PadBagPage && session.QueryHeroGrid().Items.All(placed => placed.Entity != ring) && layers.Notice!() == "You dropped " + ringName && _inventoryStatus == $"dropped {ringName} on the ground", $"{look}: the ring is dropped at once: '{_inventoryStatus}'");
         // A thing of the kit that may not be dropped, by its facts.
         var (facts, kit) = (_areaKitGridMove, session.QueryHeroGrid().Items.First(placed => placed.Entity.StartsWith("kit:", StringComparison.Ordinal)).Entity);
         _areaKitGridMove = [.. facts!.Select((fact, i) => "kit:" + (i + 1) == kit ? fact! with { NoDrop = true } : fact)];
@@ -334,6 +340,9 @@ public partial class ViewerToolsApp
         await press(JoyButton.B);
         await PadStickHeldAsync(.9, frames, () => save("bag-sort-filling"));
         await Go(PadBagPage.Sort); await press(JoyButton.A); await save("bag-sorted");
+        await Go("bag " + things["weapon"]); await press(JoyButton.A); await save("bag-worn");
+        await Go("bag " + SessionHeroGrid.GoldEntity); await press(JoyButton.X); await Go("do Drop"); await press(JoyButton.A);
+        await press(JoyButton.DpadUp); await press(JoyButton.A); await save("bag-dropped");
         await mouse(); await frames(2); await save("bag-mouse");
         PadWearAgain(atStart, require);
         await press(JoyButton.LeftStick); await press(JoyButton.B);

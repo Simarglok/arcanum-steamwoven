@@ -68,6 +68,19 @@ public sealed class PadExchangePageTests
         return (game, page, stack, new PadDriver(stack).Wait(.05), frame);
     }
 
+    internal static IEnumerable<Func<PadScene>> Scenes()
+    {
+        PadScene Scene(string name, bool companions, Action<PadStack, PadDriver>? begin = null)
+        {
+            var (game, page, stack, pad, _) = Open(companions);
+            begin?.Invoke(stack, pad);
+            return new(name, pad, () => string.Join(", ", game.Orders), () => stack.Follow(page.Layer.Id));
+        }
+        yield return () => Scene("search", companions: false);
+        yield return () => Scene("belongings", companions: true);
+        yield return () => Scene("menu of their thing", companions: false, (stack, pad) => { Go(stack, pad, "theirs helmet"); pad.Press(X).Wait(.5); });
+    }
+
     private static void Side(PadDriver pad, bool mine) => pad.Triggers(mine ? 0 : 1, mine ? 1 : 0).Wait(.05).Triggers(0, 0).Wait(.05);
     private static PadElement The(IPadPage page, string id) => page.Elements().Single(element => element.Id == id);
     private static void Go(PadStack stack, PadDriver pad, string id) { stack.SetFocus(id); pad.Wait(.05); Assert.AreEqual(id, stack.Focus); }
@@ -221,13 +234,12 @@ public sealed class PadExchangePageTests
         pad.Press(A);
         Assert.AreEqual("You took The axe", frame.Notice);
         Go(stack, pad, "mine sword");
+        game.Answers.Note(new SessionGridArrangement(GameSessionDisposition.Changed, GameSessionFailure.None, false, 2, default));
         pad.Press(X, DpadDown, A);
         Assert.AreEqual("Your bag is in order", frame.Notice);
-        game.Answers.NoteArranged(false);
-        pad.Press(X, DpadDown, A);
-        Assert.AreEqual("Your bag could not be put in order", frame.Notice);
         game.Answers.Begin();
-        Assert.AreEqual("Your bag is in order", PadExchangeWords.Arranged(game.Answers), "each act begins anew");
+        pad.Press(X, DpadDown, A);
+        Assert.AreEqual("Your bag could not be put in order", frame.Notice, "each act begins anew");
     }
 
     [TestMethod]
