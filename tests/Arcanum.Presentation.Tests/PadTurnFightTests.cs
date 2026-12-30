@@ -418,6 +418,53 @@ public sealed partial class PadTurnTests
         }
     }
 
+    // The word, the lit cells and the lamps of a way that is too long, wherever he stands on it.
+    [TestMethod]
+    public void A_way_that_is_too_long_is_told_as_if_nobody_unseen_stood_in_it()
+    {
+        foreach (var (rules, fast) in Rounds)
+            foreach (var ground in new[] { null, Lane })
+                foreach (var foe in new[] { true, false })
+                {
+                    using var fight = new Fight(rules, ground, foe: foe ? Cells(9) : null, run: true, fast: fast, spent: 2);
+                    var player = new Player(fight);
+                    if (foe) player.Pad.Press(DpadRight); else player.Choice.Marker = (Cells(9).X, Cells(9).Y);
+                    var alone = Read();
+                    Assert.AreEqual((new PadTargetWord(PadTurnWords.GoNearer, true), Cells(6), 6), (alone.Word, alone.Nearer, alone.Takes));
+                    for (var at = 1; at <= 7; at++)
+                    {
+                        fight.Hidden = Cells(at);
+                        Assert.AreEqual(alone, Read(), $"{rules} fast={fast} {(ground is null ? "open" : "lane")} foe={foe} at {at}");
+                    }
+                    fight.Hidden = Cells(3);
+                    player.Choice.Press(fight.Plan);
+                    Assert.IsTrue(fight.HeroTurn && fight.At == Cells(ground is null ? 6 : 2), $"{rules} fast={fast} {(ground is null ? "open" : "lane")} foe={foe}: is at {fight.At}");
+
+                    (PadTargetWord Word, CellCoord? Nearer, int Takes, string Plan) Read()
+                    {
+                        player.Choice.Plan(fight.Plan);
+                        return (player.Choice.Word, player.Choice.Nearer, player.Choice.NearerTakes, All(player.Choice.Drawn!));
+                    }
+                }
+    }
+
+    [TestMethod]
+    public void A_lit_entry_of_the_menu_goes_as_near_as_he_can_where_somebody_unseen_shuts_the_way()
+    {
+        foreach (var (rules, fast) in Rounds)
+        {
+            var name = $"{rules} fast={fast}";
+            using var fight = new Fight(rules, Lane, run: true, fast: fast) { Hidden = Cells(2) };
+            var player = new Player(fight);
+            var lockpick = fight.Plan.UseSkill("thing")!;
+            var told = new PadTurnMenu(null, Lock: fight.Plan.AsSeen(lockpick, plan => plan.UseSkill("thing")));
+            Assert.IsNull(told.Refuses(PadTargetOrder.PickLock), name);
+            Assert.IsNotNull(new PadTurnMenu(null, Lock: lockpick).Refuses(PadTargetOrder.PickLock), name);
+            Assert.IsTrue(player.Choice.GoNearer(fight.Plan, told.PlanOf(PadTargetOrder.PickLock)!), name);
+            Assert.AreEqual((Cells(1), true), (fight.At, fight.HeroTurn), name);
+        }
+    }
+
     [TestMethod]
     public void The_plate_of_a_thing_gives_nobody_away_whom_the_player_does_not_see()
     {

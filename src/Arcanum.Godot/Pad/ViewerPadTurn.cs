@@ -99,6 +99,12 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
             client.KnownTrapOf(key) is null ? null : turn.Here(TurnBasedRules.UseSkillCost));
     }
 
+    /// <summary>What an entry of the menu does whose way is not free as it was told.</summary>
+    internal void GoNearer(PadTurnMenu told, PadTargetOrder order)
+    {
+        if (_turn is { } turn && told.Refuses(order) is null && told.PlanOf(order) is { } plan) Choice.GoNearer(turn, plan);
+    }
+
     /// <summary>How many cells are shaded; -1 while the search goes on.</summary>
     internal int ReachForSelfTest => _reach?.Count ?? -1;
 
