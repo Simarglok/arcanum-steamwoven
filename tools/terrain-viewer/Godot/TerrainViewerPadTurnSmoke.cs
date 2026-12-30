@@ -7,6 +7,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
 using Arcanum.World;
@@ -37,6 +38,7 @@ public partial class ViewerToolsApp
         var (focused, simulated, testTime, turnBased, ai, settings) = (_worldFocused, _worldFocusSimulationForSelfTest, _worldTestTime, _turnBasedSetting, _aiForSmoke, _gameSettings);
         var (bars, palette, suspended, window, rules) = (_gameBarForSelfTest, _hud?.Visible ?? false, SteamwovenHud.Suspended, GetWindow(), session.Rules);
         var (mode, aspect, content, factor) = (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize, window.ContentScaleFactor);
+        var hotkeys = session.QueryHotkeys().Entries.ToArray();
         var heroBefore = session.QueryHeroLife()!.Record.State;
         var capture = System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_CAPTURE");
         var (clock, hostMs, sized) = (9000.0, 41_000_000L, false); const int pad = SimulatedPadId;
@@ -119,6 +121,7 @@ public partial class ViewerToolsApp
                 var size = System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_SIZE")?.Split('x').Select(int.Parse).ToArray() ?? [1280, 800];
                 await HdScreenAsync(_gameBarPanel!, Go, PadTurnRequire, new(size[0], size[1]), HdScreen.Full, true);
             }
+            session.AssignHotkey(session.Version, 0, HotkeyEntry.ForSpell(15)); session.AssignHotkey(session.Version, 1, HotkeyEntry.ForSkill(SkillBarButton.Prowling));
             foreach (var (by, fast) in new[] { (RuleMode.Steamwoven, false), (RuleMode.Original, true), (RuleMode.Original, false), (RuleMode.Steamwoven, true) })
             {
                 var look = $"{by} {(fast ? "fast" : "normal")}";
@@ -289,6 +292,23 @@ public partial class ViewerToolsApp
                 PadTurnRequire(Fell() && blows > 0, $"{look}: the foe fell after {turns} turns and {blows} blows: {State()}");
                 await Go(10);
                 PadTurnRequire(turn.View is null or { AtHero: true }, $"{look}: nobody else is meant after he fell: {State()}");
+                if (Round() is { Actor.IsHero: true, ActionPoints: < 5 }) await End(look);
+                await MyTurn(look);
+                if (Round() is null) { ToggleCombatMode(); await MyTurn(look); }
+                // A slot works in the round: the skill at once, the spell through the choice of its target and for its points.
+                await Go(8);
+                var prowls = HeroConcealed;
+                await Press(JoyButton.Y);
+                PadTurnRequire(HeroConcealed != prowls && _pad.Layers.Top is PadTurnPage, $"{look}: slot 2 makes him prowl: {State()}");
+                await Press(JoyButton.Y);
+                await Go(4);
+                var (casts, before) = (_spellCasts, Round()!.ActionPoints);
+                await Press(JoyButton.X);
+                PadTurnRequire(_pad.Layers.Top is PadChoicePage && _spellCasts == casts, $"{look}: slot 1 asks for the target of the spell: {State()}");
+                await Go(8); await Press(JoyButton.X); await Press(JoyButton.B);
+                PadTurnRequire(await Until(() => Mine() && _spellCasts == casts + 1, 300) && Round()!.ActionPoints < before, $"{look}: the spell is cast for points, {before} before: {State()}");
+                // The spell's effect plays on, and with it every press on a thing would be ignored (#6690): it goes before the next fight.
+                HeroRunsHost()?.LoseAll("SMOKE_PAD_TURN");
                 if (Round() is not null) session.EndCombatRound(session.Version);
                 if (HeroInCombatMode) ToggleCombatMode();
                 await Go(8);
@@ -307,6 +327,8 @@ public partial class ViewerToolsApp
             _turnBasedSetting = turnBased;
             if (HeroInCombatMode) session.SetCombatMode(session.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
             CancelAreaAttack(null); HeroRunsHost()?.LoseAll("SMOKE_PAD_TURN");
+            for (var i = 0; i < 2; i++) { if (hotkeys[i].IsEmpty) session.ClearHotkey(session.Version, i); else session.AssignHotkey(session.Version, i, hotkeys[i]); }
+            if (HeroConcealed) session.ToggleHeroConcealment(session.Version);
             session.SelectRules(rules);
             foreach (var life in lives) session.Heal(session.Version, life, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
             RestoreHeroForSmoke(session, heroBefore);
