@@ -54,7 +54,7 @@ RING_OUT, LAST = 20.5, 20.2                      # the brass ends here; the ligh
 GROOVE = 17.0                                    # the black groove inside the ring ends the brass here
 LAMP = (6.8, 7.45)                               # the lamp's radius in frame 0 and 1: lit, it is larger
 LAMP_AT = ((-0.05, 0.02), (-0.17, 1.0))          # its middle: lit, it lies one unit lower
-SIDE = (21.5, (74.0, 53.0, 28.0))                # units, colour: the brass goes over the edge on the side away from the light
+SIDE = (21.5, (60.0, 46.0, 26.0), -14.0, 40.0)   # units, colour, degrees (y down): on the right alone the brass goes over the edge, so far to both sides of this direction
 ROUND = 0.5                                       # how even the light is along the arc: the groove is no circle about the dome's middle, so less than on art 747
 SHADOW = (0.85, np.radians(45.0), 22.4)          # the ring's contact shadow: strength on the side away from the light, its direction (y down), end in units
 RIM_LIT = 0.75                                   # units: the lamp's countersunk wall
@@ -84,7 +84,7 @@ WIDTH = ((-3.45, 0.0), (-3.2, 1.65), (-2.55, 2.72), (-1.4, 3.55), (0.0, 4.0), (3
 COLLAR = (33.8, 40.5, 1.75)                      # the iron collar between handle and rim: from, to along the axis, half width
 CAST = ((1.6, 2.0), 1.1, 0.70)                   # the glass's shadow on the map: offset, softness (units), strength
 GLASS_PEAK = (185.0, 216.0)                      # the glass's light bends from the first toward the second
-GLINTS = 2.2                                     # how much stronger the wear is on the rim's highlight
+GLINTS, GLINT_PEAK = 1.6, (105.0, 168.0)         # the rim's highlight bends from the first light toward the second;                                     how much stronger the wear is there
 COAST_ART = ((9.0, 95.0), (13.0, 96.0), (17.0, 98.6), (21.0, 100.6), (25.0, 102.3), (29.0, 104.0))      # units: the row and the column of the same line in the art; the glass bends the map to it
 LENS_SOFT = 1.6                                  # units: the glass's own light is read this broadly
 
@@ -238,7 +238,7 @@ def dome(arts: dict[tuple[int, int], np.ndarray], art: int, number: int) -> np.n
     held = reduced(np.clip((lamp - near) * scale + 0.5, 0, 1))[..., 0][..., None]
     small = small * (1 - held) + lattice * held
 
-    side = reduced(np.clip((SIDE[0] - far) * scale + 0.5, 0, 1) * np.clip(0.2 + 1.2 * np.cos(turn - SHADOW[1]), 0, 1))[..., 0] * (1 - face)      # the ring's own dark side
+    side = reduced(np.clip((SIDE[0] - far) * scale + 0.5, 0, 1) * np.clip((SIDE[3] - np.abs((np.degrees(turn) - SIDE[2] + 180) % 360 - 180)) / 14, 0, 1))[..., 0] * (1 - face)      # the ring's own dark side
     whole = face + side
     small, face = (small * face[..., None] + np.array(SIDE[1]) * side[..., None]) / np.maximum(whole, 1e-6)[..., None], whole
     strength, direction, end = SHADOW
@@ -252,6 +252,13 @@ def dome(arts: dict[tuple[int, int], np.ndarray], art: int, number: int) -> np.n
 def map_place(art: int, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """The point of the 365 px picture that lies at a point of the button (units)."""
     return (x - BUTTONS[art][5] - MAP_FIT[0]) * MAP_FIT[2], (y - MAP_FIT[1]) * MAP_FIT[3]
+
+
+def bent(picture: np.ndarray, first: float, last: float) -> np.ndarray:
+    """The light above `first` bent so that it never passes `last`."""
+    light = (picture @ LUMA)[..., None]
+    held = np.where(light > first, first + (last - first) * np.tanh((light - first) / (last - first)), light)
+    return picture * held / np.maximum(light, 1)
 
 
 def crisped(picture: np.ndarray, soft: float, share: float) -> np.ndarray:
@@ -388,9 +395,14 @@ def marked(picture: np.ndarray) -> np.ndarray:
     for (ax, ay), (bx, by) in zip(COAST, COAST[1:]):
         along = np.clip(((xx + x0 - ax) * (bx - ax) + (yy + y0 - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1)
         far = np.minimum(far, np.hypot(xx + x0 - ax - along * (bx - ax), yy + y0 - ay - along * (by - ay)))
-    ink = np.clip((COAST_INK[0] - far) / 1.2 + 0.5, 0, 1)[..., None]
+    def uneven(soft):
+        field = ndi.gaussian_filter(rng.standard_normal(yy.shape), soft * big)
+        return field / field.std()
+    ink = np.clip((COAST_INK[0] + 0.45 * uneven(1.6) + 0.25 * uneven(0.5) - far) / 2.4 + 0.5, 0, 1)[..., None]      # a pen's line soaked into the paper: its width and depth change
     place = np.s_[int(y0 * big):int(y0 * big) + yy.shape[0], int(x0 * big):int(x0 * big) + yy.shape[1]]
-    out[place] = out[place] * (1 - ink) + np.median(out[place], axis=(0, 1)) * COAST_INK[1] * ink
+    depth = COAST_INK[1] * (1 + 0.14 * uneven(2.2) + 0.10 * uneven(0.4))[..., None]
+    drawn = (0.75 * np.median(out[place], axis=(0, 1)) + 0.25 * out[place]) * depth
+    out[place] = out[place] * (1 - ink) + drawn * ink
     return out
 
 
@@ -420,9 +432,7 @@ def glass(art: np.ndarray, picture: np.ndarray, xx: np.ndarray, yy: np.ndarray) 
     light = sampled(tone, xx, yy)
     tint = shown / np.maximum(shown @ LUMA, 1)[..., None]                       # a breath of the map's own colour, as in the art
     out = light * (1 + 0.85 * (ratio - 1))[..., None] * (0.7 + 0.3 * tint / tint.mean((0, 1)))
-    peak, room = (out @ LUMA)[..., None], GLASS_PEAK[1] - GLASS_PEAK[0]
-    held = np.where(peak > GLASS_PEAK[0], GLASS_PEAK[0] + room * np.tanh((peak - GLASS_PEAK[0]) / room), peak)      # the glint no brighter than the art's
-    return np.clip(out * held / np.maximum(peak, 1), 0, 255)
+    return np.clip(bent(out, *GLASS_PEAK), 0, 255)                                 # the glint no brighter than the art's
 
 
 def over(ground: np.ndarray, colour: np.ndarray, cover: np.ndarray) -> np.ndarray:
@@ -461,6 +471,7 @@ def magnifier(arts: dict[tuple[int, int], np.ndarray], picture: np.ndarray, grou
     glint = np.clip((metal @ LUMA - 62) / 40, 0, 1)                                 # the rim's highlight is broken, as rough iron's; its mean stays
     if WORN:
         metal = metal * (1 + GLINTS * glint * (brass.field(glint.shape, (820, 240)) - 1))[..., None]
+    metal = bent(metal, *GLINT_PEAK)
     seen = tk.crisp(reduced(glass(art, picture, xx, yy)))
     out = over(out, metal, reduced(disc)[..., 0])
     out = over(out, seen, reduced(hole)[..., 0])
