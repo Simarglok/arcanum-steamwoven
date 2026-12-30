@@ -301,6 +301,9 @@ the median of the mean errors is 1.50 and the highest 12.86 (Thanatos - LandBrid
 
 The limit of 10 per window is unchanged; these towns keep `window-fail` with this class in [the table](hd-world-town-map-all-towns.md). An HD tile shows the map the player walks on, so ours is the one to install.
 
+**What the comparison does not see (ARC-UI-6762, 2026-12-30).** It measures only the pixels drawn in both pictures. Counted over all 57,522 installed tiles, 112 towns draw at least 98 % of the original's drawn pixels; Bates Mansion Lev 2 draws 2.4 % and
+Tulla Interior - Main Floor 5.5 %: black closed roofs cover their rooms, though the table says `pass` for both ([#6765](https://github.com/Simarglok/arcanum-steamwoven/issues/6765)).
+
 ## World map: one picture, non-generative upscale (AC3)
 
 **Method.** The 64 tiles of 250 × 250 (row-major 8 × 8) are joined into one 2000 × 2000 picture and upscaled x4 (8000 × 8000) with
