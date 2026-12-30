@@ -79,7 +79,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     """) + _in("steamwoven_ui.materials", """
     plank surface_metrics surface_study
     """) + _in("steamwoven_ui.schematics", """
-    schematic schematic_items schematic_made schematic_other schematic_pair schematic_surface schematic_tool
+    schematic schematic_items schematic_made schematic_other schematic_pair schematic_surface schematic_tool schematic_touch
     """) + _in("steamwoven_ui.shared", """
     fit
     """) + _in("steamwoven_ui.sheet", """

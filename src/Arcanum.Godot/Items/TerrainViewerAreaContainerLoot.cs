@@ -48,7 +48,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-RES-1327 contents entity={target.Entity} outcome={open.Outcome} {open.Detail}");
         if (open.Outcome != AreaContainerOpenOutcome.Opened)
         {
-            _inventoryStatus = $"{_inventoryHost.Name(target.Entity, _hoverNames?.Catalog)}: {Refusal(open.Outcome)}";
+            _inventoryStatus = $"{_inventoryHost.Name(_areaSession!, target.Entity, _hoverNames?.Catalog)}: {Refusal(open.Outcome)}";
             RefreshAreaStatus();
             return;
         }
@@ -140,7 +140,7 @@ public partial class TerrainViewerApp
 
     private void ShowLootRefusal(string entity, AreaContainerOpen open)
     {
-        _inventoryStatus = $"{_inventoryHost!.Name(entity, _hoverNames?.Catalog)}: {Refusal(open.Outcome)}" +
+        _inventoryStatus = $"{_inventoryHost!.Name(_areaSession!, entity, _hoverNames?.Catalog)}: {Refusal(open.Outcome)}" +
             (open.UseScript is { Lines.Count: > 0 } said ? " — \"" + string.Join(" / ", said.Lines) + "\"" : "") +
             (open.UseScript?.Trap is { } trap ? $" ({trap.Describe()})" : "");
         RefreshAreaStatus();

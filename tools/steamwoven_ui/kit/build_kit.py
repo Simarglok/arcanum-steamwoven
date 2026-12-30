@@ -562,7 +562,7 @@ SQUARE_HUD_STATES = {f"state.{b.on_name}": b for b in button_kit.BUTTONS}
 GAUGE_PARTS = frozenset(gauge_kit.coverage())
 POPUP_PARTS = frozenset(popup_kit.coverage())    # ARC-UI-3278 (B-HARDWARE slice 4): the pop-up panel bases and frames
 TOP_STRIP_PARTS = fit.TOP_STRIP_PARTS
-SCROLL_ARROW_NOTE = "the original's two-facet bevel in common brass round the Codex sheet's glass (scroll_arrow_build.py, ARC-UI-5977); a state lies over the idle plate, which alone has the shadow; not drawn yet (#5984)"
+SCROLL_ARROW_NOTE = "the original's two-facet bevel in common brass round the Codex sheet's glass (scroll_arrow_build.py, ARC-UI-5977); a state lies over the idle plate, which alone has the shadow; drawn: schemes page (#5984); lists: #6768"
 LENS_RING_NOTE = "the ring round the hero's round view: a true circle with the light of the original's own ring (lens_ring_build.py, ARC-UI-5838), common brass, short soft shadow, no Codex; the art's square plus 30 px each side"
 MENU_RING_NOTE = ("the brass ring round the menu strip's Back and Next buttons, one part at both places, round by construction, its light read from the original's art 335 (menu_ring_build.py, ARC-UI-5992), no Codex; "
                   "a layer over the strip art; open size")

@@ -36,12 +36,12 @@ public partial class ViewerToolsApp
         var learned = owner.SpendHeroPoint(owner.Version, AdvancementTrack.BasicSkill, (int)Skill.Gambling);
         owner.CloseHeroEditor();
         Require(learned.Disposition == GameSessionDisposition.Changed, "the character learns Gambling: " + learned.Failure);
-        _barter = new AreaBarter(owner, shop.Inventory, _barterData!.Value.Data!, shown.Merchant, () => 50, _ => true, (item, _) => shop.Inventory.Name(item, _hoverNames?.Catalog),
+        _barter = new AreaBarter(owner, shop.Inventory, _barterData!.Value.Data!, shown.Merchant, () => 50, _ => true, (item, _) => shop.Inventory.Name(owner, item, _hoverNames?.Catalog),
             merchantGambling: () => new(Skill.Gambling, 3, 3, 0, SkillTraining.None));
         // The merchant's own coins, those she paid it (ledger R6545-1): refused in Steamwoven, staked by count in Original. The installed merchant shows its container, so here it shows its own list.
         async Task CoinsAsync()
         {
-            _barter = new AreaBarter(owner, shop.Inventory, _barterData!.Value.Data!, shown.Merchant with { Container = null }, () => 50, _ => true, (item, _) => shop.Inventory.Name(item, _hoverNames?.Catalog),
+            _barter = new AreaBarter(owner, shop.Inventory, _barterData!.Value.Data!, shown.Merchant with { Container = null }, () => 50, _ => true, (item, _) => shop.Inventory.Name(owner, item, _hoverNames?.Catalog),
                 merchantGambling: () => new(Skill.Gambling, 3, 3, 0, SkillTraining.None)) { Lines = shown.Lines };
             SyncAreaBarter(force: true);
             await Frames(2);

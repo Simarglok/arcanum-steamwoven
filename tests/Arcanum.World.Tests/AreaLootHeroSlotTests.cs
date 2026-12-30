@@ -73,6 +73,59 @@ public sealed partial class AreaLootMovesTests
     }
 
     [TestMethod]
+    [DataRow(SessionItemType.Gold)]
+    [DataRow(SessionItemType.Ammo)]
+    [DataRow(SessionItemType.Food)]
+    [DataRow(SessionItemType.Scroll)]
+    [DataRow(SessionItemType.Written)]
+    public void The_hero_s_own_thing_without_a_slot_released_on_its_doll_goes_back_with_the_line_once(SessionItemType type)
+    {
+        using var loot = OpenWith(new(type == SessionItemType.Gold ? SessionItemType.Food : type, type == SessionItemType.Ammo ? Bullet : Plain, 5600, 100));
+        var (item, kind) = (SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind);
+        if (type != SessionItemType.Gold)
+        {
+            kind = loot.Session.QueryHolderItems(Chest)!.Single().Facts.Kind;
+            Assert.IsTrue(AreaInventoryHost.Moved(loot.Give(Chest, "kit:4")), "the heavy thing, which leaves no strength for another");
+            Assert.IsTrue(AreaInventoryHost.Moved(AreaLootMoves.Take(loot.Session, loot.Host, Chest, "ring")));
+            item = loot.Session.QueryHeroGrid().Items.Single(placed => placed.Entity != SessionHeroGrid.GoldEntity && !Kit.Contains(placed.Entity)).Entity;
+        }
+        loot.Read();
+        Assert.IsNull(loot.Host.Wearable(loot.Session, item, null), "it has no wear facts, so the wear itself is never asked");
+        foreach (var mode in new[] { RuleMode.Original, RuleMode.Steamwoven })
+            foreach (var slot in Enum.GetValues<EquipmentSlot>())
+            {
+                loot.Session.SelectRules(mode);
+                var before = (loot.Session.Version, loot.Session.QueryGold(), loot.Session.QueryAmmo(item), string.Join(' ', loot.Session.QueryHeroGrid().Items));
+                var result = AreaHeroWear.RefusedWithoutSlot(loot.Session, loot.Host, item, kind, slot, (_, _) => true)!.Value;
+                Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.WearRefused, EquipmentRefusal.WrongType), (result.Disposition, result.Failure, result.Refusal), $"{type} {mode} {slot}");
+                CollectionAssert.AreEqual(new[] { WrongSlotMessage }, loot.Read(), $"{type} {mode} {slot}: the line, once");
+                Assert.AreEqual(before, (loot.Session.Version, loot.Session.QueryGold(), loot.Session.QueryAmmo(item), string.Join(' ', loot.Session.QueryHeroGrid().Items)), "it lies where it lay, with its count");
+            }
+    }
+
+    [TestMethod]
+    public void The_hero_s_own_thing_with_a_slot_is_left_to_the_wear_itself()
+    {
+        using var loot = Open();
+        foreach (var type in new[] { SessionItemType.Weapon, SessionItemType.Armor, SessionItemType.Generic })
+            Assert.IsNull(AreaHeroWear.RefusedWithoutSlot(loot.Session, loot.Host, Kit[0], new(type, Plain, 5600, 100), EquipmentSlot.Weapon, (_, _) => true));
+        Assert.AreEqual(0, loot.Read().Length);
+    }
+
+    [TestMethod]
+    public void A_merchant_s_ware_without_a_slot_released_on_the_hero_s_doll_is_refused_before_it_is_bought()
+    {
+        using var loot = OpenBody(Thing(Plain), dead: false, []);
+        Assert.AreEqual(GameSessionDisposition.Changed, AreaLootMoves.GiveStack(loot.Session, loot.Host, loot.Body, SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind, 20).Disposition);
+        loot.Read();
+        var ware = loot.Session.QueryHolderItems(loot.Body)!.Single();
+        var (version, gold) = (loot.Session.Version, loot.Session.QueryGold());
+        Assert.AreEqual(EquipmentRefusal.WrongType, OnHeroSlot(loot, loot.Host, ware, EquipmentSlot.Helmet));
+        CollectionAssert.AreEqual(new[] { WrongSlotMessage }, loot.Read(), "the line, once");
+        Assert.AreEqual((version, gold, ware), (loot.Session.Version, loot.Session.QueryGold(), loot.Session.QueryHolderItems(loot.Body)!.Single()), "nothing is bought");
+    }
+
+    [TestMethod]
     public void A_weapon_whose_facts_do_not_read_goes_back_without_a_line()
     {
         using var loot = Open();

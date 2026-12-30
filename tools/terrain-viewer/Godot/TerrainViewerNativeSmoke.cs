@@ -28,6 +28,7 @@ public partial class ViewerToolsApp
     /// <summary>The native smoke of the load <paramref name="result"/> published (<c>--native-smoke</c>).</summary>
     private async Task RunNativeSmokeStagesAsync(TerrainLoadResult? result)
     {
+        if (InterfaceSourcesRecord.FromEnvironment(() => _gameBarPanel) is { } record) AddChild(record); // What each window draws from, on request
         TerrainViewerSmokeStageSet? stageClock = null; // ARC-DEV-399: ends the running stage's clock when the smoke fails
         try
         {
@@ -309,7 +310,7 @@ public partial class ViewerToolsApp
                 // The left stick held over long ways (only when named, with --hero): it walks the hero away over the windows of the map.
                 if (_readyMapName is not null && only?.Contains("stick-walk") == true) { await ReturnToSmokeBaselineWindowAsync("stick-walk"); await RunStickWalkStageAsync(); }
                 // The follow smoke of the transfer stage in the town window (ARC-DEV-6265), only when named (with --hero, the town): its own NPC, its own view, so a PR meets what the daily town battery would.
-                if (_readyMapName is not null && only?.Contains("follow-town") == true) { await ReturnToSmokeBaselineWindowAsync("follow-town"); await RunAreaMapCompanionSmokeAsync(); await CheckFallenCompanionHomeSmokeAsync(); }
+                if (_readyMapName is not null && only?.Contains("follow-town") == true) { await ReturnToSmokeBaselineWindowAsync("follow-town"); await RunAreaMapCompanionSmokeAsync(); await CheckFallenCompanionHomeSmokeAsync(); await CheckDominatedSpeakerSmokeAsync(); }
                 // ARC-SCRIPT-4144: only when named (with --hero, the town), the first talk with the doctor ends with his walk to the bank.
                 // ARC-DEV-305 (B01, B36): only when named (with --debug-mode and --hero), what the hero took and made survives the window move and a quick load (SM02).
                 if (_readyMapName is not null && only?.Contains("inv-carry") == true) { await ReturnToSmokeBaselineWindowAsync("inv-carry"); await RunAreaInvCarrySmokeAsync(); }
