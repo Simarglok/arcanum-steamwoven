@@ -53,7 +53,7 @@ The hero is the thrower. When he is dead the creature answers for itself and nob
 - **It follows** as the Mechanized Arachnid does and takes no place in the follower limit. The Clockwork Decoy's Speed 5 would leave it behind, so it has the arachnid's 20.
 - **Its light** is written in the creature's own light fields, as the original saves a critter's light: extra large, the lamp's full size. The [carried light](../rendering/area-lighting.md) of a critter draws it on its body, by day and night, on every map and after a load. The installed Electric Light has no charges, so
   nothing is spent, and there is no state to keep. A dead one still shines where it lies, as any critter with a saved light.
-- **It never fights.** The AI host reads NO_ATTACK from the creature's record (`DangerSetterFacts.NoAttack`): a fight or a flight it is asked for ends as no danger, also when the player orders an attack. No installed NPC stores the flag (`NoAttackFlagCensusRealDataTests`).
+- **It never fights.** The AI host reads NO_ATTACK from the creature's record (`DangerSetterFacts.NoAttack`): a fight or a flight it is asked for ends as no danger, also when the player orders an attack. No installed NPC stores the flag (`NoAttackFlagCensusRealDataTests`). The flag does not cover an attack scroll or wand in its own hands, which the AI may use before it is asked for a fight; it has no inventory source and as a mechanical creature picks nothing up, so nothing but a script or a planted item could give it one.
 - **It is no decoy to the AI**: only the internal name 6719 is. Enemies treat it as any follower of the hero, so they may strike it.
 
 ## Limits

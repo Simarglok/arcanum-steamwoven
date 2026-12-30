@@ -1,7 +1,9 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Content;
 using Arcanum.Data.Lighting;
 using Arcanum.Data.Objects;
 using Arcanum.Presentation.Scenario;
+using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
@@ -112,6 +114,26 @@ public sealed class QuestScenarioIlluminatedDecoyRealDataTests
         Assert.IsTrue(world.Session.QueryCompanion(decoy).LedByPc && world.Session.QueryCreatedObject(decoy)!.Prototype == OwnPrototypes.IlluminatedDecoy, "the load keeps it");
         AssertLit(world, decoy, "loaded");
         Console.WriteLine($"illuminated-decoy mode={mode} point={run.Point} hero={hero} decoy={world.CellOf(decoy)}");
+    }
+
+    /// <summary>The item's miss script (point 8: the end of the range, a strike that hit nothing) makes the same follower as its hit script, run by the thrown-item host for an item that landed.</summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(ScrPoint.Hit), DataRow(ScrPoint.Miss)]
+    public void The_hit_and_the_miss_script_make_the_same_follower(int point)
+    {
+        if (Root() is not { } root) return;
+        using var world = QuestWorld.Open(root, Main, default, sector: Town);
+        world.StartAi();
+        world.Frames(2);
+        var (session, at) = (world.Session, new CellCoord(world.HeroCell.X + 1, world.HeroCell.Y));
+        var prototypes = ContentPrototypes.Open(world.Stack);
+        var item = session.CreateGroundItem(session.Version, new AreaPrototypeItems(world.Stack).Item(OwnPrototypes.IlluminatedDecoyItem)!.Kind, new SessionMapId(world.MapNumber), at, world.DropMap(), DropOwner.PcSide).Item!;
+        var thrown = new AreaThrownItemWorld(number => CreatedObjectRows.Critter(prototypes.Read, number + AreaPrototypeItems.PrototypeOffset, SessionCreatedObject.CritterPrefix + "1", world.MapNumber, 0, 0).Row is not null, null, () => world.HeroCell)
+        { Made = (thing, creature) => OwnPrototypes.Made(prototypes.Read, thing, creature) };
+        var run = new AreaThrownItemScripts(session, world.Inventory.ItemScripts(session)!, thrown, world.Use).Run(point, item, at);
+        Assert.IsTrue(run is { Outcome: AreaThrownItemOutcome.Applied, Followed: true, Critter: not null }, $"{run.Outcome} {run.Detail}");
+        Assert.AreEqual(OwnPrototypes.IlluminatedDecoy, session.QueryCreatedObject(run.Critter!)!.Prototype);
+        Assert.IsTrue(session.QueryCompanion(run.Critter!).LedByPc && session.QueryPlacedItems().All(placed => placed.Entity != item));
     }
 
     [TestMethod, TestCategory("RealData")]
