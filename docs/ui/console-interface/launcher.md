@@ -32,7 +32,7 @@ All three are one page to open in a browser, with no network: [launcher-layouts.
 - **Help is one or two lines about the thing in focus** and replaces the seven lines of today.
 - **B leads to Play** from every page ("To Play") and from there to Quit, which it does not press. From a page below another (HD effects, HD fonts, Steam, the list of folders) it leads to that page first ("To HD", "To Game"). It never loses a choice, because every choice is saved at once. Reset asks first.
 - **The prompts say what a button does now:** "A Play", "A Install it", "A Change", "A Open". One that does nothing is not shown: no LB on the first page, no RB on the last, no A on a choice that is taken already. They stand at the bottom right in the order of [rules](rules.md#prompts), for the device in hand only; with a mouse or a finger there are none.
-- **Help names a key only while mouse or keys are in hand** (H, F11, Shift, Alt+F4, W). The pad has no way of its own to the original look (H) or to this screen at a start (Shift), so with it these sentences are left out.
+- **Help names a key only while mouse or keys are in hand** (H, F11, Shift, Alt+F4, W). The pad has no way of its own to the original look (H) or to this screen at a start (Shift; [#6737](https://github.com/Simarglok/arcanum-steamwoven/issues/6737)), so with it these sentences are left out.
 - What does not fit scrolls, with a bar that is always seen; the line in focus is always whole in view. The name of the build moves to the bottom left.
 - One arrangement serves mouse, finger, keys and pad. The folder list of the pad ([#6707](https://github.com/Simarglok/arcanum-steamwoven/issues/6707)) becomes a page like the others; mouse, keys and finger still get the system's window.
 
