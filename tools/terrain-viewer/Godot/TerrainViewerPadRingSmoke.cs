@@ -10,14 +10,15 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    /// <summary>What is wrong with the marks at the target of the pad: a critter or trap has the original's two rings in their art and colour of the moment, any other thing the ring under it in white and the bright draw, and the pad draws no ring of its own.</summary>
+    /// <summary>What is wrong with the marks at the target of the pad: a critter or trap has the original's two rings in their art and colour of the moment, any other thing the lower ring in white over it and the bright draw, and the pad draws no ring of its own.</summary>
     private string? PadRingFault(AreaObjectKey key)
     {
         var (self, canvas) = (key == TerrainCanvas.ActorSentinel, _canvas!);
         var type = self ? AreaHoverRingRules.FirstRingType : HoverIndex()!.Row(key).Type;
         var arts = AreaHoverRingRules.TargetArts(type, HeroInCombatMode);
-        if (HoverRingContent()?.Art(arts.Under) is null) return null;
-        if (_pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Ring)) return "the pad draws a ring of its own";
+        var plain = _pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Ring);
+        if (HoverRingContent()?.Art(arts.Over) is null) return plain ? null : "without the art of the ring the pad draws its own, and there is none";
+        if (plain) return "the pad draws a ring of its own";
         if (canvas.AreaRing is not { } ring || ring.Target != key) return $"the ring is at {canvas.AreaRing?.Target.SourceIndex}, not at {key.SourceIndex}";
         var reaction = type == AreaHoverRingRules.NpcType && HoverEntity(key) is { } entity ? _aiHost?.StandardReaction(entity) : null;
         var colour = AreaHoverRingRules.Colour(type, reaction, HoverRingContent()!.Colours);

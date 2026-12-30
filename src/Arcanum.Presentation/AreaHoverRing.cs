@@ -87,8 +87,8 @@ public static class AreaHoverRingRules
     /// both 555 while the local PC is in combat mode.</summary>
     public static (int Under, int Over) Arts(int type, bool combatMode) => combatMode && type == NpcType ? (AttackArt, AttackArt) : (UnderArt, OverArt);
 
-    /// <summary>The arts for the target of the pad that has no ring in the original (an item, a door, a chest): the ring under it alone, for the one over it is made to stand around a body. The mouse draws none there.</summary>
-    public static (int Under, int Over) TargetArts(int type, bool combatMode) => Applies(type) ? Arts(type, combatMode) : (UnderArt, 0);
+    /// <summary>The arts for the target of the pad that has no ring in the original (an item, a door, a chest): the lower ring alone, on its place on the ground but drawn over the bodies, for a wall with its door or a chest would hide it. The mouse draws none there.</summary>
+    public static (int Under, int Over) TargetArts(int type, bool combatMode) => Applies(type) ? Arts(type, combatMode) : (0, UnderArt);
 
     /// <summary>The ring colour: white; for an NPC with a reaction toward the PC, its reaction category's row of the table (0x43C270).</summary>
     public static (byte R, byte G, byte B) Colour(int type, int? reaction, IReadOnlyList<(byte R, byte G, byte B)>? table)

@@ -13,7 +13,7 @@ internal interface IHoverRingPort
     string? ModulePath { get; }
     /// <summary>The object the pointer is on; null for none.</summary>
     AreaObjectKey? HoveredKeyNow { get; }
-    /// <summary>The pad plays, and the pointer marks nothing.</summary>
+    /// <summary>The pad plays: its target is marked and nothing else, also while a pointer that moved a little is seen for a moment.</summary>
     bool PadMarks { get; }
     /// <summary>The object that is the target of the pad; null for none.</summary>
     AreaObjectKey? PadTarget { get; }
@@ -78,7 +78,7 @@ internal sealed class ViewerHoverRing(ViewerScene scene, IHoverRingPort client)
 
     /// <summary>The rings of the pad's target are drawn at the body, so the pad needs no mark of its own there.</summary>
     internal bool MarksTarget(AreaObjectKey key, bool hasPlace) => hasPlace && _client.HoverIndex is { } index && TypeOf(index, key) is { } type
-        && HoverRingContent()?.Art(AreaHoverRingRules.TargetArts(type, _client.HeroInCombatMode).Under) is { Frames.Count: > 0 };
+        && HoverRingContent()?.Art(AreaHoverRingRules.TargetArts(type, _client.HeroInCombatMode).Over) is { Frames.Count: > 0 };
 
     // The pointer with the mouse, the target with the pad: never both.
     private AreaObjectKey? Marked => _client.PadMarks ? _client.PadTarget : _client.HoveredKeyNow;

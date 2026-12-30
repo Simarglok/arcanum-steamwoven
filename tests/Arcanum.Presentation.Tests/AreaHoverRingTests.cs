@@ -71,12 +71,12 @@ public sealed class AreaHoverRingTests
     private static readonly AreaObjectKey One = new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, 1, 100, new string('b', 64), 100), Other = One with { SourceIndex = 2 };
 
     [TestMethod]
-    public void ThePadsTargetHasTheOriginalsRingsAndAThingTheOneUnderIt()
+    public void ThePadsTargetHasTheOriginalsRingsAndAThingTheLowerOneOverIt()
     {
         foreach (var type in new[] { 15, 16, 17 })
             foreach (var combat in new[] { false, true })
                 Assert.AreEqual(AreaHoverRingRules.Arts(type, combat), AreaHoverRingRules.TargetArts(type, combat), $"type {type}, combat {combat}");
-        foreach (var type in new[] { 1, 2, 3, 5, 14 }) Assert.AreEqual((467, 0), AreaHoverRingRules.TargetArts(type, true), $"type {type}");
+        foreach (var type in new[] { 1, 2, 3, 5, 14 }) Assert.AreEqual((0, 467), AreaHoverRingRules.TargetArts(type, true), $"type {type}");
     }
 
     [TestMethod]
@@ -97,7 +97,7 @@ public sealed class AreaHoverRingTests
         Assert.IsTrue(Decide(Other, true, 1300));
         asked = 0;
         Assert.IsTrue(Decide(One, true, 1310, type: 9));
-        Assert.AreEqual(((467, 0), AreaHoverRingRules.White, 0), (ring.Arts, ring.Colour, asked), "a thing is white and stands to nobody");
+        Assert.AreEqual(((0, 467), AreaHoverRingRules.White, 0), (ring.Arts, ring.Colour, asked), "a thing is white and stands to nobody");
         ring.Clear();
         Assert.IsTrue(Decide(One, true, 1320, type: 9), "after nothing was marked it is new again");
     }
