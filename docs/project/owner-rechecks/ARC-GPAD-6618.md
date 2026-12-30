@@ -11,4 +11,5 @@ On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direc
 | 5 | Press Y and choose a scheme. | The list of the game's schemes; the chosen one is marked the next time. | open |
 | 6 | Open the sheet of a companion; with two of them press RB. | The same page with nothing to change; RB and LB lead to the next companion, B back. | open |
 | 7 | Main menu, new character, on to its points. | The same page. "Go on" leads to the shop; B asks before the character is lost. | open |
-| 8 | Read every text of steps 1 to 7 at arm's length on the Ally X. | All of it is easy to read. Say which is not. | open |
+| 8 | On Prowling, Pick Pocket, Disarm Traps or Repair, with no point spent on it now, press X and choose a button; close the page and press that button in the world. | The choice of the button opens over the page; the skill lies on the button and is used from there. | open |
+| 9 | Read every text of steps 1 to 8 at arm's length on the Ally X. | All of it is easy to read. Say which is not. | open |

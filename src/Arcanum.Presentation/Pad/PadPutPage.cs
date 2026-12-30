@@ -45,7 +45,8 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
     // The other six are meant; LT is down since it brought them, for how long, and whether a slot was used meanwhile.
     private bool _far, _down;
     private double _held;
-    // The seconds since it opened: Y opens it and is a slot too, and two quick presses are one.
+    // The button that opened it is a slot too, and its quick presses are one: the seconds since it opened or since such a press that came too early.
+    private ControllerButtons _opener;
     private double _open;
 
     public PadLayer Layer { get; } = new(Id,
@@ -65,10 +66,11 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
     }
 
     /// <summary>Asks for the button of a spell, a thing or a skill, over the page that is open. What can lie on none is told instead.</summary>
-    public void Open(HotkeyEntry entry)
+    /// <param name="by">The button of the page that opens it.</param>
+    public void Open(HotkeyEntry entry, ControllerButtons by = ControllerButtons.Y)
     {
         if (Refusal(entry) is { } why) { port.Tell(why.Told); return; }
-        (_entry, _far, _down, _open) = (entry, false, false, 0);
+        (_entry, _far, _down, _opener, _open) = (entry, false, false, by, 0);
         // Where it lies, else the one place the game leaves to its kind, else the first empty one.
         var empty = Enumerable.Range(0, PadSlots.All).Where(place => port.Slots[place].Empty).Select(place => (int?)place).FirstOrDefault();
         _begin = PadSlots.IdOf(port.PlaceOf(entry) ?? KindAt() ?? empty ?? 0);
@@ -141,7 +143,10 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
                 port.Tell(port.Clear(place) ? $"{name} is off {PadSlots.NameOf(place, port.Family)}." : "Not possible now.");
                 break;
             case Put when focus is not null && PadSlots.PlaceOf(focus) is { } place: Lay(place); break;
-            default: if (PadSlots.PlaceOf(action) is { } pressed && (PadSlots.ThumbOf(pressed).Button != ControllerButtons.Y || _open >= PadStack.QuietAfterA - 1e-9)) Lay(pressed); break;
+            default:
+                if (PadSlots.PlaceOf(action) is not { } pressed) break;
+                if (_open < PadStack.QuietAfterA - 1e-9 && PadSlots.ThumbOf(pressed).Button == _opener) _open = 0; else Lay(pressed);
+                break;
         }
     }
 

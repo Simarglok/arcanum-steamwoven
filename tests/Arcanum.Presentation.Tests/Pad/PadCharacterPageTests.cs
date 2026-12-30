@@ -221,6 +221,18 @@ public sealed class PadCharacterPageTests
     }
 
     [TestMethod]
+    public void X_pressed_too_often_while_points_are_taken_back_lays_nothing_on_a_button()
+    {
+        var bar = new PadPutPageTests.Bar();
+        var play = Open(bar: bar).Go($"skill {HotkeyBarRules.ButtonSkill(0)}").Press(A);
+        play.Press(X, X, X, X, X, X, X, X);
+        Assert.AreEqual((5, true, 0), (play.Points, play.Stack.Top is PadPutPage, bar.Done.Count), "the point is back, the choice of the button is open");
+        play.Pad.Wait(.3);
+        play.Press(X);
+        Assert.AreEqual((HotkeyEntry.ForSkill(SkillBarButton.Prowling), play.Page), (bar.Entries[0], play.Stack.Top));
+    }
+
+    [TestMethod]
     public void One_step_back_at_a_skill_returns_several_points_when_its_level_stays()
     {
         var sheet = new Sheet { Session = Hero(points: 5, stats: 20) };
@@ -313,7 +325,7 @@ public sealed class PadCharacterPageTests
             var names = Enumerable.Range(0, 4).Any(button => HotkeyBarRules.ButtonSkill(button) == row);
             Assert.AreEqual(names, play.Pad.Prompts.Contains("X To a button", StringComparison.Ordinal), $"skill {row}");
             if (!names) continue;
-            play.Press(X);
+            play.Press(X).Pad.Wait(.3);
             Assert.IsTrue(play.Stack.Top is PadPutPage, $"skill {row}");
             play.Press(A);
             Assert.AreEqual((play.Page, $"skill {row}"), (play.Stack.Top, play.Stack.Focus), "the page is there again");

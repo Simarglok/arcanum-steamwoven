@@ -4,4 +4,4 @@ With a pad in hand the ten entries of the hotkey bar are filled, exchanged and e
 
 ## Left
 
-The page Character, from which a skill goes on a button, is [#6618](https://github.com/Simarglok/arcanum-steamwoven/issues/6618). A person has not yet held the pad: the steps are in [the owner's check](../../project/owner-rechecks/ARC-GPAD-6613.md).
+A person has not yet held the pad: the steps are in [the owner's check](../../project/owner-rechecks/ARC-GPAD-6613.md).

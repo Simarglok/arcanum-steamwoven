@@ -159,7 +159,7 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
         {
             case Add when focus == Accept: finish?.Invoke(true); break;
             case Add or TakeBack: if (At(focus)?.Points is var (page, row)) game.Press(page, row, action == Add); break;
-            case ToButton: if (At(focus)?.Button is { } button) put?.Open(HotkeyEntry.ForSkill(button)); break;
+            case ToButton: if (At(focus)?.Button is { } button) put?.Open(HotkeyEntry.ForSkill(button), ControllerButtons.X); break;
             case Schemes: layers().Open(_schemes ??= new("schemes", "Levelling by itself", SchemeRows, layers())); break;
             case PadPageFrame.PartBefore or PadPageFrame.PartAfter:
                 _part = (_parts ??= new(() => layers().Held(Layer.Id), id => layers().SetFocus(Layer.Id, id))).Turn(_part, action == PadPageFrame.PartBefore ? -1 : 1, PartNames.Length); break;
