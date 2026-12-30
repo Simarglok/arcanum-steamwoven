@@ -1550,6 +1550,14 @@ test places the pointer. The hotkey bar smoke checks
 the gate: a mouse move parsed as the system's while slot 2 shows its hint keeps the hint (without the gate this fails
 every time; with it the cast stage passed 6 of 6 and the bar stage 4 of 4).
 
+The gate keeps the machine's keys out in the same way ([#6778](https://github.com/Simarglok/arcanum-steamwoven/issues/6778)): a key
+event passes only with the test device, so a test that parses a key through `Input.ParseInputEvent` sets `AutomatedPointerGate.TestDevice`
+(events pushed into the viewport do not pass the gate). A key takes the pad out of hand, and the next press of a test's pad then only takes it back:
+one key during `Carry` of the stage `pad` lost exactly one press of the D-pad. Whether a key was behind the failure of 2026-12-30 is not known, since
+its log is gone; the step now names each change of the device in hand when a press moves nothing. The stage parses a key as the machine's and
+checks that the next press counts. In play a press is lost only after the mouse or a key was used, by the rule of
+[the device in hand](../input/controller-schemes.md).
+
 The bar smoke's first button hover (the Character button, `ARC-UI-018 bar smoke FAIL hover: '' frame 0` once in a rolling
 run, ARC-UI-3108) no longer trusts the hover state read right after the move: it waits up to 30 more frames, pushing the same
 motion again (nudged by a pixel and back), and prints `ARC-UI-3108 bar smoke Character hover seen after N extra frames`.

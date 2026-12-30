@@ -183,9 +183,18 @@ public partial class ViewerToolsApp
         var cells = Enumerable.Range(0, SessionHeroGrid.Slots).Where(cell => cell % 10 + thing.Width <= 10 && cell / 10 + thing.Height <= 12 && cell != thing.Slot).ToLookup(cell => AreaInventoryDrag.InTheWay(grid, thing, cell) is null);
         async Task Carry(int to)
         {
+            PadBox Hand() => layers.Top.Elements().Single(element => element.Id == PadBagMovePage.InHand).Box;
+            async Task Step(JoyButton button)
+            {
+                var (from, devices) = (Hand(), new List<string>());
+                void Note(ActiveDevice was, ActiveDevice now) => devices.Add($"{was} to {now}");
+                _pad.Controllers.Tracker.Changed += Note;
+                try { await press(button); } finally { _pad.Controllers.Tracker.Changed -= Note; }
+                require(Hand() != from, $"{look}: {button} moves the thing by one cell on the way to {to}; the device in hand changed: {(devices.Count == 0 ? "no" : string.Join(", ", devices))}");
+            }
             // frames: one press for each cell of the way, not a wait
-            for (var row = Thing().Slot / 10; row != to / 10; row += Math.Sign(to / 10 - row)) await press(to / 10 > row ? JoyButton.DpadDown : JoyButton.DpadUp);
-            for (var column = Thing().Slot % 10; column != to % 10; column += Math.Sign(to % 10 - column)) await press(to % 10 > column ? JoyButton.DpadRight : JoyButton.DpadLeft);
+            for (var row = Thing().Slot / 10; row != to / 10; row += Math.Sign(to / 10 - row)) await Step(to / 10 > row ? JoyButton.DpadDown : JoyButton.DpadUp);
+            for (var column = Thing().Slot % 10; column != to % 10; column += Math.Sign(to % 10 - column)) await Step(to % 10 > column ? JoyButton.DpadRight : JoyButton.DpadLeft);
         }
         layers.SetFocus("bag " + item); await frames(2);
         await press(JoyButton.RightStick); await Carry(cells[false].First()); await press(JoyButton.A);
@@ -193,7 +202,17 @@ public partial class ViewerToolsApp
         await press(JoyButton.B);
         require(layers.Top is PadBagPage && layers.Focus == "bag " + item && PadBagState() == start, $"{look}: B leaves the thing where it was: {PadBagState()}");
         var to = cells[true].Last();
-        await press(JoyButton.RightStick); await Carry(to); await press(JoyButton.A);
+        await press(JoyButton.RightStick);
+        // Somebody types on the machine while a button is down: nothing of it reaches an automated run, so the next press of the pad still counts. Without a window there is no gate.
+        if (DisplayServer.GetName() != "headless")
+        {
+            var (pressing, dropped) = (press(JoyButton.Misc1), AutomatedPointerGate.Dropped);
+            foreach (var down in new[] { true, false }) Godot.Input.ParseInputEvent(new InputEventKey { Keycode = Key.F24, PhysicalKeycode = Key.F24, Pressed = down });
+            Godot.Input.FlushBufferedEvents();
+            await pressing;
+            require(AutomatedPointerGate.Dropped >= dropped + 2, $"{look}: a key of the machine is kept out of the run: {AutomatedPointerGate.Dropped - dropped}");
+        }
+        await Carry(to); await press(JoyButton.A);
         var moved = PadBagState();
         require(Thing().Slot == to && layers.Focus == "bag " + item && Named("You moved ", item) && _inventoryStatus.StartsWith("moved ", StringComparison.Ordinal), $"{look}: A lays it down at {to}: {_inventoryStatus} '{layers.Notice!()}'");
         await Drag(to, thing.Slot);
