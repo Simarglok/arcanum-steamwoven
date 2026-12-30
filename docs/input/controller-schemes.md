@@ -595,7 +595,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **Y** lists the levelling schemes; a choice buys nothing now.
 - **Another person's sheet**, a companion's or one from a talk or a spell, is the same page to look at, with the name in the place of the tabs. LB and RB lead to the next companion, as the arrows of the original.
 - **A new character:** the editor in the main menu is the same page over the draft (`PadPages.NewCharacter`), with "Go on" in the panel for the original's Accept. B goes back and asks first when points were given, since the way back drops the character. The windows before and after it are still the original's ([#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624)).
-- **A skill on a button:** X on prowling, pick pocket, disarm traps and repair, where nothing was spent on it now, opens [the choice of the button](#a-spell-a-thing-or-a-skill-on-a-button-arc-gpad-6613). The draft of a new character and another person's sheet have none.
+- **A skill on a button:** X on prowling, pick pocket, disarm traps and repair, where nothing was spent on it now, opens [the choice of the button](#a-spell-a-thing-or-a-skill-on-a-button-arc-gpad-6613). Where X has just taken a point back it does nothing more until the focus has moved. The draft of a new character and another person's sheet have none.
 - **Check:** the stage `pad` in both rule modes, with HD on and off, with two companions and the editor; `PadCharacterPageTests`.
 
 #### The exchange screen (ARC-GPAD-6606)

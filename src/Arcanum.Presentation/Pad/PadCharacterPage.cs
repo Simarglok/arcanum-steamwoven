@@ -55,6 +55,8 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
     private object? _stamp;
     private PadCharacterSheet? _sheet;
     private int _part;
+    // The line on which X took a point back: there X has no second meaning until the focus has moved, else one press too many would go on to the buttons.
+    private string? _returned;
 
     public PadLayer Layer { get; } = finish is null ? PadPageFrame.Layer(PadTab.Character, parts: true, Rows)
         : new(PadPages.NewCharacter, [.. Rows, .. PadPageFrame.PartRows]) { CoversWorld = true, MenuActs = false, Unnamed = [PadPageFrame.PartBefore, PadPageFrame.PartAfter] };
@@ -145,7 +147,7 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
         Add => focus == Accept || At(focus) is { More.Changed: true },
         TakeBack => At(focus) is { Less.Changed: true },
         // Where nothing was spent now, X is free for the skills that are used by a button.
-        ToButton => put is not null && finish is null && game.Hero is not null && At(focus) is { Button: not null, Bought: 0 },
+        ToButton => put is not null && finish is null && game.Hero is not null && At(focus) is { Button: not null, Bought: 0 } && focus != _returned,
         Schemes => sheet.Schemes is not null,
         PadPageFrame.Before or PadPageFrame.After => game.Person is null || game.CanTurn,
         _ => true,
@@ -158,7 +160,10 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
         switch (action)
         {
             case Add when focus == Accept: finish?.Invoke(true); break;
-            case Add or TakeBack: if (At(focus)?.Points is var (page, row)) game.Press(page, row, action == Add); break;
+            case Add or TakeBack:
+                if (action == TakeBack) _returned = focus;
+                if (At(focus)?.Points is var (page, row)) game.Press(page, row, action == Add);
+                break;
             case ToButton: if (At(focus)?.Button is { } button) put?.Open(HotkeyEntry.ForSkill(button), ControllerButtons.X); break;
             case Schemes: layers().Open(_schemes ??= new("schemes", "Levelling by itself", SchemeRows, layers())); break;
             case PadPageFrame.PartBefore or PadPageFrame.PartAfter:
@@ -167,6 +172,8 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
             default: Leave(() => frame.Do(action)); break;
         }
     }
+
+    public void Watch(PadFrame now, double seconds) { if (layers().Held(Layer.Id) != _returned) _returned = null; }
 
     public bool GoBack()
     {
@@ -180,6 +187,8 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
     // After the sheet closes nothing can be taken back.
     private void Leave(Action go)
     {
+        var leave = go;
+        go = () => { _returned = null; leave(); };
         if (Sheet is not { Spent: > 0 and var spent }) { go(); return; }
         new PadAnswersPage("points", spent == 1 ? "Keep the point you spent?" : $"Keep the {spent} points you spent?", "After this page nothing can be taken back.", layers(),
             ("Keep", go), ("Stay here", null), ("Take back", () => { TakeAllBack(); go(); })).Ask();
