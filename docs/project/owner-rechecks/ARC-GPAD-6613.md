@@ -18,4 +18,4 @@ Options, Controls, Controls: A Direct. Load a game with a mage who has potions, 
 | 12 | Save, load. | Every button has what it had. | open |
 | 13 | Look at it on the handheld from the usual distance. | Names and signs are easy to read. | open |
 
-A skill goes on a button from the page Character, which comes with ARC-GPAD-6618.
+A skill goes on a button from the page Character (step 8 of ARC-GPAD-6618).
