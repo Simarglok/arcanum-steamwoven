@@ -388,7 +388,7 @@ copies it by hand if wanted.
 are not re-read; `--deep` hashes every file in both folders), writes `manifest.json` last, and **never deletes**: files only in the destination are
 listed and kept. After it, `status --installed <the iCloud copy> --allow-symlink`
 shows the same manifest sha as the installed pack. Whether a second device has synced is a separate check on that
-device. Importing the copy on another device is `HdPackImport` (the format page), never a copy over a pack.
+device. The whole HD comes to another device as the [archive](#the-hd-archive-in-the-cloud-folders-arc-dev-6660), never as a copy over a pack.
 
 ### The HD archive in the cloud folders (ARC-DEV-6660)
 
@@ -427,6 +427,22 @@ next `--publish` serves it. The `mirror` stays: the game on the Mac reads the lo
   target that holds the same files is still left alone.
 - **`--status`** hashes the installed files only when their times differ from the last run. The upload is what macOS says of the file; for a folder it does not know as a cloud folder, `upload unknown`.
 - **Time** (2026-12-29, 69,099 files, 3.41 GB, two test folders on the internal disk): 28 s to make and hash the archive, 5 s for each copy with its comparison, 4 s when nothing changed.
+
+### Installing the archive on another device (ARC-DEV-6658)
+
+Owner decision 2026-12-29 ([decisions](../architecture/decisions.md)): the launcher installs the HD from the archive; building a pack on the device stays deferred (#2362).
+
+1. Bring `steamwoven-hd.zip` to the device, or make it available offline in the cloud program's folder and wait for the download.
+2. Launcher, row **HD pack**, **Install from archive…**: choose the file. The row shows the progress; **Cancel** stops it, and nothing is changed until everything is unpacked and checked.
+3. The sentence under the row says how it ended. After a success HD is On, the source is Auto, and **Play** of the same start uses the new HD.
+
+What is checked and how the folders change places is on the [format page](../formats/hd-pack.md#installing-the-archive-arc-dev-6658), the row in the
+[launcher's description](../rendering/terrain-viewer.md#launcher-screen-arc-ui-014). The install needs free space for a whole second HD (about 4 GB); the old one goes at the end.
+On a Mac with the iCloud copy of the loose files, Auto reads that copy first, and the launcher says so after the install. On the owner's Mac the button
+refuses: the installed pack there is changed entry by entry by `hd_pack.py`.
+
+Time on the owner's Mac (2026-12-29, 69,099 files, 3.41 GB, internal disk): 9 s into an empty folder, 13 s over an installed HD, of them 3 s for the removal of the old files.
+On Windows it was not measured.
 
 ### Which main-menu PNG the game loads (ARC-DEV-343, ARC-UI-3483)
 
@@ -505,12 +521,8 @@ What the iCloud copy does on another device:
   it is whole (see [HD pack source](#hd-pack-source-arc-dev-350)); otherwise its own `Arcanum Steamwoven Game/hd-packs/`. On Windows or without the
   iCloud folder it reads only its own folder, or the folder a Custom setting names.
 - An **editor-binary run** there (`Godot --path`, rare) reads the checkout's `local/hd-packs/` (the iCloud symlink) in place, but only when its own `user://hd-packs/` has no usable pack (item 2 above) and *HD* is on.
-- **There is no command that installs the iCloud copy as a pack.** `HdPackImport` (the format page) is a library function used by
-  tests only; it copies the manifest, one recipe and the listed entries and **drops every unlisted file, so it never brings
-  the `main-menu-16x9.png`**. `hd_pack.py mirror` refuses a destination inside the game's folder. The way left is a hand copy of the
-  whole `hd_pack/interface-redraw-4x` into an empty `hd-packs/` of the second device (a first install only; then `status` and `verify --deep`
-  there, and never over an existing pack). A follow-up task would add a checked install command; until then do not tell the owner the
-  second device "syncs through iCloud" without saying that this hand copy is meant.
+- **Nothing installs the loose files of the iCloud copy as a pack.** Another device gets its HD from the [archive](#the-hd-archive-in-the-cloud-folders-arc-dev-6660) with the
+  launcher's button ([below](#installing-the-archive-on-another-device-arc-dev-6658)). `hd_pack.py mirror` refuses a destination inside the game's folder.
 - iCloud may keep files online-only; hashing a placeholder downloads it, and a sync still running looks like a short or missing file.
   Whether the second device has finished is read there with `status --installed <its folder> --allow-symlink` (same manifest sha as
   the installed pack) and `verify --deep`.
