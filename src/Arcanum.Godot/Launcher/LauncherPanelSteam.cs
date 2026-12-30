@@ -62,12 +62,12 @@ public partial class LauncherPanel
             Name = "SteamTarget", Modulate = dark, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ClipText = true,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = Control.MouseFilterEnum.Pass,
         };
-        _steamChooseTarget = MakeButton("SteamChooseTarget", "Change…", () => OpenDialog(_steamTargetDialog));
+        _steamChooseTarget = MakeButton("SteamChooseTarget", "Change…", () => OpenDialog(_steamTargetDialog, System.IO.Path.GetDirectoryName(_knownTarget), "Arcanum"));
         target.AddChild(_steamTargetLabel); target.AddChild(_steamChooseTarget);
         _steamGuide.AddChild(target);
         var import = new HBoxContainer { Name = "SteamImportRow" };
         _steamImport = MakeButton("SteamImport", "Import the download", () => SteamImportRequested?.Invoke());
-        _steamChooseSource = MakeButton("SteamChooseSource", "My download is somewhere else…", () => OpenDialog(_steamSourceDialog));
+        _steamChooseSource = MakeButton("SteamChooseSource", "My download is somewhere else…", () => OpenDialog(_steamSourceDialog, SteamDownload()));
         import.AddChild(_steamImport); import.AddChild(_steamChooseSource);
         _steamGuide.AddChild(import);
 
@@ -106,6 +106,7 @@ public partial class LauncherPanel
         _steamStatus.Modulate = screen.SteamFailed ? SteamRefused : SteamMarked;
         _steamTargetRow.Visible = screen.SteamStage != SteamInstallStage.Done; // the status line names the folder then
         _steamTargetLabel.Text = "Copy into: " + (screen.SteamTarget ?? "choose a new or empty folder");
+        _knownTarget = screen.SteamTarget;
         _steamTargetLabel.TooltipText = screen.SteamTarget ?? "";
     }
 

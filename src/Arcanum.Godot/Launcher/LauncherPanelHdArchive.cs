@@ -49,7 +49,7 @@ public partial class LauncherPanel
         return bar;
     }
 
-    internal void PickHdArchive() => OpenDialog(_hdArchiveDialog);
+    internal void PickHdArchive() => OpenDialog(_hdArchiveDialog, _hdArchiveDialog.CurrentDir);
 
     private void RenderHdArchive()
     {

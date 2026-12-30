@@ -1,0 +1,131 @@
+using Arcanum.Data.Content;
+using Arcanum.Input;
+using Arcanum.Presentation;
+using Arcanum.Presentation.Pad;
+using Arcanum.Session.Launcher;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+public partial class ViewerToolsApp
+{
+    /// <summary>
+    /// The four buttons that ask for a folder or a file, on a launcher of the test's own: with the pad the launcher's list opens and D-pad, A and B pick from it, with mouse and keyboard the system's window
+    /// opens. With ARC_LAUNCHER_FOLDERS_SHOTS=DIR the list is saved at 1280x800 and 1920x1080.
+    /// </summary>
+    private async Task LauncherFoldersForSelfTest(Action<bool, string> require)
+    {
+        var root = System.IO.Path.TrimEndingDirectorySeparator(System.IO.Directory.CreateTempSubdirectory("arcanum-launcher-folders-").FullName);
+        string At(params string[] parts) => System.IO.Path.Combine([root, .. parts]);
+        foreach (var folder in new[] { At("Games", "Arcanum", "modules"), At("Games", "Other"), At("Downloads", "depot_500811") }) System.IO.Directory.CreateDirectory(folder);
+        for (var at = 0; at < 30; at++) System.IO.Directory.CreateDirectory(At("Many", $"Folder {at:00}"));
+        foreach (var file in new[] { At("Downloads", "setup_arcanum.exe"), At("Downloads", "readme.txt") }) System.IO.File.WriteAllText(file, "");
+        var viewport = new SubViewport { Size = new(1280, 800), RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
+        AddChild(viewport);
+        var (windows, picked) = (new List<FileDialog>(), new List<string>());
+        var family = (GlyphFamily?)null;
+        var panel = new LauncherPanel { Pad = () => family, Places = () => [new("Home", root), new("Gone", At("no disk"))], OpenSystemWindow = windows.Add, Downloads = () => At("Downloads"), SteamDownload = () => At("Downloads", "gone") };
+        viewport.AddChild(panel);
+        panel.FolderChosen += path => picked.Add("folder " + path);
+        panel.InstallRequested += panel.PickInstaller;
+        panel.InstallChosen += (installer, target) => picked.Add($"install {installer} {target}");
+        panel.SteamSourceChosen += path => picked.Add("source " + path);
+        panel.SteamTargetChosen += path => picked.Add("target " + path);
+        var screen = new LauncherScreen(LauncherSettingsCodec.Deserialize(LauncherSettingsCodec.Serialize(LauncherSettings.Defaults)),
+            GameFolderStartup.Resolve(LauncherSettings.Defaults, new(GameFolderPlatformKind.MacOS, At("home"), At("Applications"), null, null, _ => null)), LauncherShowReason.FirstRun);
+        screen.ToggleSteamGuide();
+        screen.SetSteamTarget(At("Games", "New"));
+        async Task Frames(int count) { for (var at = 0; at < count; at++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        async Task Send(Func<bool, InputEvent> input) { foreach (var down in new[] { true, false }) { viewport.PushInput(input(down)); await Frames(2); } }
+        Task Press(JoyButton button) => Send(down => new InputEventJoypadButton { ButtonIndex = button, Pressed = down, Device = SimulatedPadId });
+        Button Named(string name) => (Button)panel._contents.FindChild(name, true, false);
+        string Focus() => viewport.GuiGetFocusOwner() is Button button ? button.Text : "none";
+        async Task Go(string text)
+        {
+            for (var at = 0; at < 40 && Focus() != text; at++) await Press(JoyButton.DpadUp);
+            for (var at = 0; at < 40 && Focus() != text; at++) await Press(JoyButton.DpadDown);
+            require(Focus() == text, $"the cross reaches '{text}', not only '{Focus()}'");
+            await Press(JoyButton.A);
+        }
+        async Task Ask(string button) { Named(button).GrabFocus(); await Press(JoyButton.A); require(panel._folderPage.Visible && !panel._panel.Visible && panel.DialogOpen, button + " opens the launcher's own list"); }
+        try
+        {
+            panel.Render(screen);
+            await Frames(4);
+            // The first press of the pad is the one on the button: the pad is not yet the device in hand.
+            await Ask("ChooseFolder");
+            require(windows.Count == 0 && panel._folderPage.List!.Folder is null && Focus() == "Home", "with no folder known it begins at the places: " + Focus());
+            family = GlyphFamily.Xbox; await Frames(1);
+            require(panel._padLine.Visible && panel._padLine.Text == "A Choose   B Close   LB RB Ten rows", "the line names the buttons: " + panel._padLine.Text);
+            await Go("Gone");
+            require(panel._folderPage.List!.Remark.EndsWith("cannot be read.", StringComparison.Ordinal) && panel._folderPage.Visible && Focus() == "Gone", "a disk that is not there says so and the list stays");
+            await Go("Home"); await Go("Games/"); await Go("Arcanum/");
+            await Shots("folder");
+            await Press(JoyButton.B);
+            require(panel._folderPage.List!.Folder == At("Games") && Focus() == "Arcanum/" && panel._padLine.Text.Contains("B Up", StringComparison.Ordinal), "B goes up to the folder one came from: " + Focus());
+            await Go("Arcanum/"); await Go("Use this folder");
+            require(picked.SequenceEqual(["folder " + At("Games", "Arcanum")]) && panel._panel.Visible && !panel._folderPage.Visible && !panel.DialogOpen && Focus() == "Choose folder…", "the folder is picked: " + string.Join(", ", picked) + ", " + Focus());
+
+            await Ask("ChooseFolder"); await Press(JoyButton.B);
+            require(!panel._folderPage.Visible && !panel.DialogOpen && picked.Count == 1 && Focus() == "Choose folder…", "B at the places closes and picks nothing");
+
+            await Ask("ChooseFolder"); await Go("Home"); await Go("Many/"); await Press(JoyButton.RightShoulder); await Press(JoyButton.RightShoulder);
+            var (row, seen) = (viewport.GuiGetFocusOwner().GetGlobalRect(), panel._folderPage.GetGlobalRect());
+            require(Focus() == "Folder 20/" && seen.Encloses(row), $"RB goes ten rows on and the row is seen: {Focus()}, {row} in {seen}");
+            var line = panel._padLine.GetGlobalRect();
+            require(!line.Intersects(seen) && line.End.Y <= viewport.Size.Y && ((Button)viewport.GuiGetFocusOwner()).GetThemeFontSize("font_size") >= 18, $"the line lies under the list, the text is readable: {line}");
+            await Send(down => new InputEventKey { Keycode = Key.Escape, Pressed = down });
+            await Press(JoyButton.B); await Press(JoyButton.B);
+            require(!panel._folderPage.Visible, "Escape goes up too");
+
+            await Ask("InstallFromInstaller");
+            require(!panel._folderPage.List!.Rows.Any(entry => entry.Text is "readme.txt" or "Use this folder"), "only the installer's kind of file is shown");
+            await Shots("file");
+            await Go("setup_arcanum.exe"); await Frames(2);
+            require(panel._folderPage.List is { } next && next.Folder == At("Downloads") && next.Title.Contains("unpack", StringComparison.Ordinal), "the folder to unpack into is asked next");
+            await Go("Use a new folder here: Arcanum");
+            require(picked[^1] == $"install {At("Downloads", "setup_arcanum.exe")} {At("Downloads", "Arcanum")}" && !System.IO.Directory.Exists(At("Downloads", "Arcanum")), "the installer and its folder are picked, nothing is made: " + picked[^1]);
+
+            await Ask("SteamChooseSource"); await Go("depot_500811/"); await Go("Use this folder");
+            require(picked[^1] == "source " + At("Downloads", "depot_500811"), "the download is picked: " + picked[^1]);
+            await Ask("SteamChooseTarget"); await Go("Other/"); await Go("Use this folder");
+            require(picked[^1] == "target " + At("Games", "Other") && picked.Count == 4 && windows.Count == 0, "the folder to copy into is picked: " + picked[^1]);
+
+            // A finger: a tap on a row opens it, one on Cancel leaves.
+            await Ask("ChooseFolder"); await Click("Home"); await Click("Games/"); await Click("Cancel");
+            require(!panel._folderPage.Visible && picked.Count == 4, "a tap opens a row and Cancel leaves");
+
+            // Mouse and keyboard, also while the pad still counts as the device in hand.
+            foreach (var (button, window) in new[] { ("ChooseFolder", "ChooseGameFolder"), ("InstallFromInstaller", "ChooseInstaller"), ("SteamChooseSource", "ChooseSteamDownload"), ("SteamChooseTarget", "ChooseSteamTarget") })
+                foreach (var mouse in new[] { true, false })
+                {
+                    windows.Clear();
+                    if (mouse) await Click(Named(button).Text);
+                    else { Named(button).GrabFocus(); await Send(down => new InputEventKey { Keycode = Key.Enter, Pressed = down }); }
+                    require(windows.Count == 1 && windows[0].Name == window && windows[0].UseNativeDialog && !panel._folderPage.Visible, $"{button} opens the system's window by {(mouse ? "mouse" : "key")}: {windows.Count}");
+                    windows[0].EmitSignal(AcceptDialog.SignalName.Canceled);
+                    require(!panel.DialogOpen, "its cancel is heard");
+                }
+            GD.Print("self-test launcher folders PASS four buttons by pad, B, unreadable, touch, system window by mouse and key");
+        }
+        finally { viewport.QueueFree(); await Frames(1); System.IO.Directory.Delete(root, true); }
+
+        async Task Click(string text)
+        {
+            var place = panel.FindChildren("*", "Button", true, false).OfType<Button>().First(button => button.IsVisibleInTree() && button.Text == text).GetGlobalRect().GetCenter();
+            await Send(down => new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = place, GlobalPosition = place });
+        }
+
+        async Task Shots(string name)
+        {
+            if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_FOLDERS_SHOTS") is not { Length: > 0 } folder) return;
+            foreach (var size in new Vector2I[] { new(1920, 1080), new(1280, 800) })
+            {
+                viewport.Size = size;
+                await Frames(4); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var image = viewport.GetTexture().GetImage();
+                require(image.SavePng(System.IO.Path.Combine(folder, $"{name}-{size.X}x{size.Y}.png")) == Error.Ok, "a picture of the list is saved");
+            }
+        }
+    }
+}

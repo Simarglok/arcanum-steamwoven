@@ -192,18 +192,20 @@ public sealed class LauncherHdSettings
         if (mode == HdPackSourceMode.Custom) AskPackFolder();
     }
 
-    /// <summary>The system folder dialog for the Custom source (a pack folder, or a folder of packs); where there is none the note names the setting.</summary>
+    /// <summary>The system folder dialog for the Custom source (a pack folder, or a folder of packs), with the gamepad the launcher's own list; where there is none the note names the setting.</summary>
     private void AskPackFolder()
     {
+        var start = _port.Settings().HdPackPath is { } saved && System.IO.Directory.Exists(saved) ? saved
+            : System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
+        const string title = "HD pack: a pack folder or a folder of packs";
+        if (!_port.Automated && _panel.PadPicks) { _panel.PickFromList(new(title), start, path => PackFolderChosen(path ?? "")); return; }
         if (_port.Automated || DisplayServer.GetName() == "headless" || !DisplayServer.HasFeature(DisplayServer.Feature.NativeDialogFile))
         {
             _packNote += " | no folder dialog here: the folder is the hdPackPath of the game settings file";
             Show();
             return;
         }
-        var start = _port.Settings().HdPackPath is { } saved && System.IO.Directory.Exists(saved) ? saved
-            : System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
-        var failure = DisplayServer.FileDialogShow("HD pack: a pack folder or a folder of packs", start, "", false, DisplayServer.FileDialogMode.OpenDir, [],
+        var failure = DisplayServer.FileDialogShow(title, start, "", false, DisplayServer.FileDialogMode.OpenDir, [],
             Callable.From<bool, string[], int>((ok, paths, _) =>
             {
                 var folder = ok && paths.Length > 0 ? paths[0] : "";

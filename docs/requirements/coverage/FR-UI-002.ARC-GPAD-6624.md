@@ -4,4 +4,4 @@ The main menu, its windows up to a new game, movies, slides and the question aft
 
 ## Left
 
-The system's folder window is [#6707](https://github.com/Simarglok/arcanum-steamwoven/issues/6707). A person has not yet held the pad: the steps are in [the owner's check](../../project/owner-rechecks/ARC-GPAD-6624.md).
+A person has not yet held the pad: the steps are in [the owner's check](../../project/owner-rechecks/ARC-GPAD-6624.md).

@@ -17,16 +17,19 @@ public static class LauncherPadWords
 
     /// <summary>The line of prompts.</summary>
     /// <param name="listOpen">A drop-down list is open.</param>
-    /// <param name="systemWindow">The focused button opens a window of the system, which takes no pad.</param>
-    /// <param name="found">Folders the launcher found by itself are offered.</param>
-    public static string Line(GlyphFamily family, LauncherStep back, bool pages, bool listOpen, bool systemWindow, bool found)
+    public static string Line(GlyphFamily family, LauncherStep back, bool pages, bool listOpen)
     {
-        string Sign(ControllerButtons button) => PromptStrip.PadInputLabel(family, PadLayer.Row("sign", "", button));
+        string Sign(ControllerButtons button) => LauncherPadWords.Sign(family, button);
         if (listOpen) return $"{Sign(ControllerButtons.A)} Choose   {Sign(ControllerButtons.B)} Close";
-        if (systemWindow)
-            return "The system's window takes no gamepad: use touch or a mouse there" + (found ? ", or a folder found above." : ".");
         var line = $"{Sign(ControllerButtons.A)} Choose";
         if (back != LauncherStep.None) line += $"   {Sign(ControllerButtons.B)} " + back switch { LauncherStep.ToQuit => "To Quit", LauncherStep.ToCancel => "To Cancel", _ => "Back" };
         return pages ? line + $"   {Sign(ControllerButtons.LB)} {Sign(ControllerButtons.RB)} Pages" : line;
     }
+
+    /// <summary>The line of prompts under the launcher's own list of folders.</summary>
+    /// <param name="top">The places are shown, from which B closes the list.</param>
+    public static string FolderLine(GlyphFamily family, bool top) =>
+        $"{Sign(family, ControllerButtons.A)} Choose   {Sign(family, ControllerButtons.B)} {(top ? "Close" : "Up")}   {Sign(family, ControllerButtons.LB)} {Sign(family, ControllerButtons.RB)} Ten rows";
+
+    private static string Sign(GlyphFamily family, ControllerButtons button) => PromptStrip.PadInputLabel(family, PadLayer.Row("sign", "", button));
 }

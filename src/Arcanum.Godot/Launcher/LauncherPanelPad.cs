@@ -23,12 +23,7 @@ public partial class LauncherPanel
         _backdrop.AddChild(_padLine);
     }
 
-    private bool OnSystemWindow(Control? focus) => focus is not null && (focus == _choose || focus == _install || focus == _steamChooseSource || focus == _steamChooseTarget || OnHdWindow(focus));
-
-    /// <summary>The buttons of the HD pack row that open a window of the system: Custom, and the archive while none is being installed (it is Cancel then).</summary>
-    private bool OnHdWindow(Control? focus) => focus is not null && (focus == _hdArchive && !HdArchiveWorks || focus.Name.ToString() == "HdPack" + (int)HdPackSourceMode.Custom);
-
-    private bool SystemWindowOpen => DialogOpen && DisplayServer.HasFeature(DisplayServer.Feature.NativeDialogFile);
+    private bool SystemWindowOpen => DialogOpen && _folderPage.List is null && DisplayServer.HasFeature(DisplayServer.Feature.NativeDialogFile);
 
     private LauncherStep PadBack(Control? focus) => LauncherPadWords.Back(_busy || HdArchiveWorks, _steamGuide.Visible, _pages.Shown, focus == (HdArchiveWorks ? _hdArchive : _busy ? _cancelInstall : _quit));
 
@@ -41,20 +36,29 @@ public partial class LauncherPanel
         _padLine.Visible = family is not null;
         if (family is not { } signs) return;
         // A button that went away with the focus on it (a folder taken, another page) leaves none, and the engine would then take no direction.
-        FocusFirst();
+        if (_folderPage.List is not null) _folderPage.HoldFocus(); else FocusFirst();
         var focus = GetViewport().GuiGetFocusOwner();
-        _padLine.Text = LauncherPadWords.Line(signs, PadBack(focus), _pages.Several, _openList is not null, OnSystemWindow(focus), _candidates.GetChildCount() > 0 && !OnHdWindow(focus));
+        _padLine.Text = _folderPage.List is { } folders ? LauncherPadWords.FolderLine(signs, folders.Folder is null) : LauncherPadWords.Line(signs, PadBack(focus), _pages.Several, _openList is not null);
         var size = GetViewport().GetVisibleRect().Size;
         _padLine.AddThemeFontSizeOverride("font_size", Math.Max(14, (int)Math.Round(18 * size.Y / 1080)));
         // In the strip under the panel, from its left edge; the build's name has the right corner.
         var line = _padLine.GetCombinedMinimumSize();
         _padLine.Size = line;
-        var under = _panel.Position.Y + _panel.Size.Y;
-        _padLine.Position = new(_panel.Position.X, under + Math.Max(0, (Math.Min(size.Y - under, 2 * ScreenMargin) - line.Y) / 2));
+        Control above = _folderPage.List is null ? _panel : _folderPage;
+        var under = above.Position.Y + above.Size.Y;
+        _padLine.Position = new(above.Position.X, under + Math.Max(0, (Math.Min(size.Y - under, 2 * ScreenMargin) - line.Y) / 2));
     }
 
     public override void _UnhandledInput(InputEvent input)
     {
+        if (IsOpen && _folderPage.List is not null)
+        {
+            if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder or JoyButton.RightShoulder } leap) _folderPage.Leap(leap.ButtonIndex == JoyButton.LeftShoulder ? -1 : 1);
+            else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B } or InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) _folderPage.Back();
+            else return;
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (!IsOpen || SystemWindowOpen || input is not InputEventJoypadButton { Pressed: true } press) return;
         if (press.ButtonIndex is JoyButton.LeftShoulder or JoyButton.RightShoulder && _openList is null) _pages.Step(press.ButtonIndex == JoyButton.LeftShoulder ? -1 : 1);
         else if (press.ButtonIndex == JoyButton.B) StepBack();

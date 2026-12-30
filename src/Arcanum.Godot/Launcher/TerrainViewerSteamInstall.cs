@@ -58,6 +58,7 @@ public partial class TerrainViewerApp
             StartSteamWatch(); // an ended import or a cancelled copy stopped it
         };
         panel.SteamImportRequested += LauncherSteamImportRequested;
+        panel.SteamDownload = () => SteamDepot.Candidates(SteamMachine()).FirstOrDefault();
         panel.SteamSourceChosen += source => LauncherSteamImport(source);
         panel.SteamTargetChosen += target => LauncherChange(launcher => launcher.SetSteamTarget(target));
     }

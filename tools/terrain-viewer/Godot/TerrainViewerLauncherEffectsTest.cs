@@ -38,6 +38,7 @@ public partial class ViewerToolsApp
         require(System.IO.File.ReadAllText(settingsPath).Contains("strip glow strength=strong", StringComparison.Ordinal), "the lines are in the one settings file");
         await LauncherReachForSelfTest(require);
         await LauncherPadForSelfTest(require);
+        await LauncherFoldersForSelfTest(require);
         var others = new GameSettingsStore(false).Load() with { HdEffects = HdEffects.Defaults };
         await Press("EffectsDefaults");
         require(new GameSettingsStore(false).Load() == others, "Back to defaults resets this tab alone");
@@ -75,17 +76,11 @@ public partial class ViewerToolsApp
         require(panel._pages.Shown == 0, "B leads back to the first page");
         await Press(JoyButton.B); await Press(JoyButton.B);
         require(Focus() == "Quit" && panel.IsOpen, "then to Quit, which it does not press: " + Focus());
-        Named("ChooseFolder").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        require(panel._padLine.Text.Contains("takes no gamepad", StringComparison.Ordinal), "the window of the system is told: " + panel._padLine.Text);
         var archive = panel.HdArchive;
         panel.HdArchive = new LauncherHdArchiveScreen(false);
-        foreach (var name in new[] { "HdPack2", "HdArchive" })
-        {
-            Named(name).GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            require(Focus() == name && panel._padLine.Text.EndsWith("a mouse there.", StringComparison.Ordinal), $"the windows of the HD pack row are told as well: {Focus()}, {panel._padLine.Text}");
-        }
+        Named("HdArchive").GrabFocus();
         panel.HdArchive.Begin(); panel.HdArchive = panel.HdArchive; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        require(Focus() == "HdArchive" && panel._padLine.Text.StartsWith("A Choose", StringComparison.Ordinal), $"the button that cancels an install opens no window: {Focus()}, {panel._padLine.Text}");
+        require(Focus() == "HdArchive" && panel._padLine.Text.StartsWith("A Choose", StringComparison.Ordinal), $"the button that cancels an install is named like any other: {Focus()}, {panel._padLine.Text}");
         Named("Quit").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         require(panel._padLine.Text.Contains("B To Cancel", StringComparison.Ordinal), "while an archive is unpacked B is named for its Cancel: " + panel._padLine.Text);
         await Press(JoyButton.B);
