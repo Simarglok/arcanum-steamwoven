@@ -86,6 +86,7 @@ public partial class ViewerToolsApp
         {
             session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
             if (session.QueryLife(foe.Life).View?.Status is { HitPoints: > 1 } status) session.ApplyDamage(session.Version, foe.Life, new LifeDamage { HitPoints = status.HitPoints - 1 });
+            // frames: each round is one press of the D-pad
             for (var j = 0; j < 12 && world.Target?.Key != foe.Key && world.HasOthers; j++) await press(JoyButton.DpadRight);
             if (world.Target?.Key == foe.Key && world.Word.Acts) { orders++; await press(JoyButton.A); }
             await until(() => Fell() || HeroCombat.HeroIdle, 200);
@@ -102,7 +103,7 @@ public partial class ViewerToolsApp
         await press(JoyButton.DpadDown); await press(JoyButton.DpadDown); await press(JoyButton.DpadDown); await press(JoyButton.A);
         await go(8);
         PadTurnRequire(_mainMenu is { Window: AreaMenuWindow.Options }, $"{look}: the options are open: {state()}");
-        // presses: one line of the page each
+        // frames: each round is one press, a line of the page further
         for (var i = 0; i < 12 && _mainMenu!.Controls[_mainMenu.OptionsFocus].Option != AreaOption.DefaultCombatMode; i++) await press(JoyButton.DpadDown);
         PadTurnRequire(!_turnBasedSetting && _mainMenu!.Controls[_mainMenu.OptionsFocus].Option == AreaOption.DefaultCombatMode, $"{look}: the line of the rounds has the focus and nothing changed on the way: {state()}");
         await press(JoyButton.DpadRight);
