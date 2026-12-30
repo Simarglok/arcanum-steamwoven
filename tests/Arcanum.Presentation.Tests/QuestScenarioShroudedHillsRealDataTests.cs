@@ -39,7 +39,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     // The chain up to the fight and the heartbeat talk it ends with (both rule modes: the Steamwoven-only rules ahead of it need none of the tails below).
     internal static QuestStep[] Steps(RuleMode mode = RuleMode.Steamwoven, uint? seed = null) => [.. Prefix(seed), .. Payment(mode, FarFromClinic), .. Tail(mode)];
 
-    private static QuestStep[] Prefix(uint? seed = null) =>
+    internal static QuestStep[] Prefix(uint? seed = null) =>
     [
         new("#4142 entering the town: Virgil's new-sector script runs and he says his first-visit line", world =>
         {
@@ -95,7 +95,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     ];
 
     // The hero walks into the bank and is kept whole until the fight is over.
-    private static void Fight(QuestWorld world, Func<bool> over)
+    internal static void Fight(QuestWorld world, Func<bool> over)
     {
         foreach (var cell in Robbers) if (world.EntityAt(cell) is { } robber) world.Name(robber, "robber");
         // Inside the bank the hero steps on the tile of script 1303, which sets flag 2124 (the robbery has begun) before script 1301's timer ends the quest.
