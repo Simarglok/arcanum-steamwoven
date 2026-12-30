@@ -120,6 +120,6 @@ public partial class ViewerToolsApp
         await picture("real-5-leave");
         await press(JoyButton.B);
         PadTurnRequire(!HeroInCombatMode && session.QueryCombatRound() is null && await until(() => _pad.Layers.Top is PadWorldPage, 20), $"{look}: the round is over: {state()}");
-        _pad.Tell(string.Empty); // the next stage has a clock of its own, by which the last words would stand on
+        _pad.Tell(string.Empty); // the last words are not for the next stage
     }
 }
