@@ -163,7 +163,7 @@ public partial class TerrainViewerApp
         ApplySessionSettings(owner); // the shop trades under the player's difficulty (0x404590, ledger R6108-1) and rules
         if (creation.Apply(owner, hero.Effects ?? (_ => null)) is { } applied) { owner.Dispose(); why = applied; return null; }
         var catalog = _hoverNames?.Catalog;
-        var names = new AreaInventoryHost([map.Inventory], prototypeFields: prototype => PrototypeItems()?.Fields(prototype)) { PortraitCatalogueSource = PortraitCatalogueNow };
+        var names = new AreaInventoryHost([map.Inventory], prototypeFields: data.Prototype) { PortraitCatalogueSource = PortraitCatalogueNow };
         // ARC-UI-2283: the session knows its items' art sizes before the shop opens, so the merchant container's regeneration (0x463E20) lays the
         // created wares out by their inventory art (0x461780) and not as 1 x 1 cells drawn over each other; the shop's host rows name their art.
         (_shopInventoryHost, _shopInventorySession) = (names, owner);
@@ -201,6 +201,10 @@ public partial class TerrainViewerApp
         var frame = new AreaBarterFrame(AreaBarterArtLayout.Background(merchant.Follower, owner.QueryParty().Followers.Count), merchant.Name, _barterText.Quote);
         return (inventory, frame);
     }
+
+    /// <summary>The hero's doll of the shop's session, with the kit's wear facts; null for any other session.</summary>
+    private protected AreaHeroDoll? ShopHeroDoll(GameSessionOwner session) =>
+        _mainMenu?.Creation is { Shop: { } shop, Kit: { } kit } && ReferenceEquals(shop.Owner, session) ? shop.HeroDoll(kit.Hero.KitWear, CritterArtFileExists) : null;
 
     /// <summary>ARC-UI-069: the opening shop's window is drawn in its art: its barter window is open in the original look.</summary>
     private bool ShopArtShown => ShopBarterActive && _barterPanel is { IsOpen: true, ArtMode: true };

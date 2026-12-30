@@ -3050,7 +3050,7 @@ teleports the PC to the start map.
   refused start drops the shop's session with its trades and the shop opens anew.
 - **Back** drops the shop's session with its trades (the kit goes too): the next opening makes the kit, the merchant's clear and the
   chest anew, as the original's next refresh redoes them; every point bought before the shop is still free (OS6).
-- **Not built.** The bought wares' facts for the start's wield come from the shop scene's own read, and the shop scene's inventory host has no prototype reader (NOT READY there): in play a ware the regeneration made has its wear and use facts from its prototype in the viewer's host (ARC-DEV-305), and one from a shop row has them only while the shop map's rows are
+- **Not built.** The bought wares' facts for the start's wield come from the shop scene's own read, while the window's own host reads a made ware's facts from its prototype (ARC-UI-6760): in play a ware the regeneration made has its wear and use facts from its prototype in the viewer's host (ARC-DEV-305), and one from a shop row has them only while the shop map's rows are
   held (not after the start). The restock event the barter open schedules on the shop map's chest does nothing when it comes due in play
   (the start scene's restock host does not hold the shop map); after a load, whose session has no shop map seed, it postpones a
   game minute at a time, as for any merchant left behind. The window's drop on the map outside it, which the original skips while the menu is open
