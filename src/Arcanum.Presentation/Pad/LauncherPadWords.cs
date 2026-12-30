@@ -31,5 +31,8 @@ public static class LauncherPadWords
     public static string FolderLine(GlyphFamily family, bool top) =>
         $"{Sign(family, ControllerButtons.A)} Choose   {Sign(family, ControllerButtons.B)} {(top ? "Close" : "Up")}   {Sign(family, ControllerButtons.LB)} {Sign(family, ControllerButtons.RB)} Ten rows";
 
+    /// <summary>The line of prompts under a question: A does what has the focus, B keeps everything as it is.</summary>
+    public static string QuestionLine(GlyphFamily family, string does, string keep) => $"{Sign(family, ControllerButtons.A)} {does}   {Sign(family, ControllerButtons.B)} {keep}";
+
     private static string Sign(GlyphFamily family, ControllerButtons button) => PromptStrip.PadInputLabel(family, PadLayer.Row("sign", "", button));
 }

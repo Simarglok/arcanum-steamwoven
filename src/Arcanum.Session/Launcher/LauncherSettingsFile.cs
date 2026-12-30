@@ -42,6 +42,15 @@ public static class LauncherSettingsFile
         return Write(path, LauncherSettingsCodec.Serialize(settings, current, indented: false), replaceUnreadable: false);
     }
 
+    /// <summary>Stores one choice at once: the file is read again, so what another run stored in it stays. A choice the file already holds writes nothing. (ARC-UI-6743)</summary>
+    public static LauncherSettingsSaveStatus Change(string path, Func<LauncherSettings, LauncherSettings> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        var read = Load(path);
+        var changed = change(read.Settings);
+        return read.Status == LauncherSettingsReadStatus.Read && read.Defaulted.Count == 0 && changed == read.Settings ? LauncherSettingsSaveStatus.Saved : Save(path, changed);
+    }
+
     /// <summary>ARC-UI-014: the player's "reset settings" of the launcher: the defaults replace the launcher line, one of another schema or
     /// a file that cannot be read included (the only write that does), and keep none of its keys. The other settings of the file stay (and what <see cref="LauncherSettings.DefaultsKeeping"/> takes over from <paramref name="now"/>), unless the file cannot be read at all: then the file is replaced, holding the launcher line alone.</summary>
     public static LauncherSettingsSaveStatus Reset(string path, LauncherSettings? now = null)

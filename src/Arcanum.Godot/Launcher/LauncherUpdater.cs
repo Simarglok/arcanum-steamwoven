@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Launcher;
 using Arcanum.Session.Launcher;
 using Godot;
 
@@ -32,8 +33,8 @@ internal sealed class LauncherUpdater
         // The file is read again, so only this choice changes in it.
         panel.LookForUpdatesRequested += on =>
         {
-            changed(launcher => launcher.SetLookForUpdates(on));
-            var saved = settings is null ? (LauncherSettingsSaveStatus?)null : LauncherSettingsFile.Save(settings, LauncherSettingsFile.Load(settings).Settings with { LookForUpdates = on });
+            var saved = settings is null ? (LauncherSettingsSaveStatus?)null : LauncherSettingsFile.Change(settings, stored => stored with { LookForUpdates = on });
+            changed(launcher => { launcher.SetLookForUpdates(on); if (saved is { } answer) launcher.Kept(answer); });
             GD.Print($"ARC-DEV-6399 look for updates={on} save={saved?.ToString() ?? "skipped (automated run)"}");
         };
         if (updates is null) return;
@@ -119,7 +120,7 @@ internal sealed class LauncherUpdater
     private void Act()
     {
         if (_secondPress.IsNow) return;
-        if (_screen.State is LauncherUpdateState.Downloading or LauncherUpdateState.Unpacking) Cancel();
+        if (_screen.State is LauncherUpdateState.Downloading or LauncherUpdateState.Unpacking) _panel.AskStop(LauncherWorkKind.Build, Cancel);
         else if (_screen.State == LauncherUpdateState.Ready) _ = RestartAsync();
         else if (_screen.Begin())
         {

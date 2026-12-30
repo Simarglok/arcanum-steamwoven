@@ -103,6 +103,7 @@ public partial class ViewerToolsApp
             _launcherPanel!.ScrollForSelfTest(false);
         }
 
+        await LauncherStartHoldForSelfTest(Require);
         // First run: no file, no candidate: the screen, without a folder, Play off.
         await Start(false);
         Require(_launcher is { Reason: LauncherShowReason.FirstRun } && _launcherPanel!.IsOpen && !_launcherPanel.PlayEnabledForSelfTest && started is null,
@@ -124,17 +125,23 @@ public partial class ViewerToolsApp
         _launcherPanel.ChooseForSelfTest(game);
         _launcherPanel.RulesForSelfTest(RuleMode.Original);
         _launcherPanel.ShowAtStartForSelfTest(true);
-        // ARC-DEV-050: the debug mode is off until ticked; Play stores it and turns the run's debug mode on.
+        // ARC-DEV-050: the debug mode is off until ticked; it is stored at once and Play turns the run's debug mode on.
         Require(Lines()[6] == "Debug mode: off", "the debug mode is off by default: " + Lines()[6]);
         _launcherPanel.DebugModeForSelfTest(true);
-        // ARC-RENDER-3420: off until ticked; Play stores it (an automated run never restarts for it).
+        // ARC-RENDER-3420: off until ticked; stored at once (an automated run never restarts for it).
         Require(Lines()[12] == "Separate rendering thread: off", "the separate rendering thread is off by default: " + Lines()[12]);
         _launcherPanel.RenderThreadForSelfTest(true);
         Require(Lines()[12] == "Separate rendering thread: on", "the separate rendering thread is ticked: " + Lines()[12]);
-        // ARC-UI-3453: off until ticked; Play stores it and the run skips the start-up movies.
+        // ARC-UI-3453: off until ticked; stored at once, and the run skips the start-up movies.
         Require(Lines()[13] == "Skip start-up movies: off", "the start-up movies play by default: " + Lines()[13]);
         _launcherPanel.SkipStartupMoviesForSelfTest(true);
         Require(Lines()[13] == "Skip start-up movies: on", "the start-up movies option is ticked: " + Lines()[13]);
+        // Every choice is stored when it is made; the folder waits for Play. (ARC-UI-6743)
+        _launcherPanel.HoldToQuitForSelfTest(false);
+        Require(Stored() is { Rules: RuleMode.Original, ShowAtStart: true, DebugMode: true, SeparateRenderThread: true, SkipStartupMovies: true, HoldToQuit: false, GameRoot: null } && !_launcherSettings.HoldToQuit,
+            "each choice is stored at once, and the folder is not: " + Stored());
+        _launcherPanel.HoldToQuitForSelfTest(true);
+        Require(Stored().HoldToQuit, "and changed back at once");
         // ARC-UI-4332: the HD text font is Alegreya SemiBold until chosen; the choice is stored at once and Play keeps it.
         _launcherPanel.HdTextFontForSelfTest(HdTextFontChoice.YrsaSemiBold);
         Require(Stored().HdTextFont == HdTextFontChoice.YrsaSemiBold && Stored().GameRoot is null, "the HD text font is stored at once, and nothing else is: " + Stored());
@@ -291,9 +298,22 @@ public partial class ViewerToolsApp
         _launcherProvisionForSelfTest = null;
 
         _launcherProvisionForSelfTest = (_, _, _) => new(PrototypeProvisionStatus.Present);
+        // Reset keeps the stored game folder: without Play the next start opens the game and is no first run. (ARC-UI-6743)
+        await Start(true);
+        _launcherPanel.DebugModeForSelfTest(true);
+        _launcherPanel.ResetForSelfTest();
+        var kept = Stored();
+        Require(kept is { DebugMode: false, GameRoot: { } left } && System.IO.Path.GetFullPath(left) == System.IO.Path.GetFullPath(game), "Reset leaves the game folder stored: " + kept);
+        _launcher = null; // Quit ends the program with the screen
+        _launcherPanel.CloseView();
+        await Start(false);
+        Require(started is not null && _launcher is null, "the start after Reset and Quit goes straight to the game");
         // Reset replaces even a newer build's file with the defaults.
         System.IO.File.WriteAllText(settingsPath, "launcher={\"schema\":2,\"gameRoot\":\"/x\"}\n");
         await Start(true);
+        _launcherPanel.ShowAtStartForSelfTest(true);
+        Require(Lines()[4] == "Show at every start: on" && Lines()[5].StartsWith("This choice is for this start only", StringComparison.Ordinal) && _launcher!.Trouble == LauncherTrouble.Settings,
+            "a choice the file refuses is named and holds: " + string.Join(" | ", Lines()));
         _launcherPanel.ChooseForSelfTest(game);
         await Play();
         Require(started is not null && System.IO.File.ReadAllText(settingsPath) == "launcher={\"schema\":2,\"gameRoot\":\"/x\"}\n", "Play never overwrites a newer build's launcher object");
@@ -303,7 +323,7 @@ public partial class ViewerToolsApp
         Require(LauncherSettingsFile.Load(settingsPath) is { Status: LauncherSettingsReadStatus.Read } reset && reset.Settings == LauncherSettings.Defaults
                 && Lines()[5] == "Settings reset to the defaults.", "Reset wrote the defaults over it: " + Lines()[5]);
 
-        // ARC-UI-5789: the monitor list is hidden with one monitor, lists two by name, and Play stores the choice; a monitor taken away stays
+        // ARC-UI-5789: the monitor list is hidden with one monitor, lists two by name, and the choice is stored at once; a monitor taken away stays
         // chosen and stored, and Reset keeps it.
         Require(Lines()[19] == "Monitor: hidden", "one monitor: " + Lines()[19]);
         var two = screens = [screens[0], LauncherScreenInfo.Create(1, "DELL U2720Q", 3024, 0, 2, new(3024, 50, 3840, 2110))];
@@ -311,10 +331,10 @@ public partial class ViewerToolsApp
         Require(_launcherPanel.MonitorsForSelfTest().SequenceEqual([LauncherMonitors.SystemText, "Built-in Display", "DELL U2720Q"]) && Lines()[19] == "Monitor: " + LauncherMonitors.SystemText,
             "two monitors: " + string.Join(" | ", _launcherPanel.MonitorsForSelfTest()));
         _launcherPanel.MonitorForSelfTest(2);
-        Require(Lines()[19] == "Monitor: DELL U2720Q" && Stored().Display.Monitor.IsSystem, "the choice shows and waits for Play: " + Lines()[19]);
+        Require(Lines()[19] == "Monitor: DELL U2720Q" && Stored().Display.Monitor == two[1].Choice, "the choice shows and is stored at once: " + Lines()[19]);
         _launcherPanel.ChooseForSelfTest(game);
         await Play();
-        Require(started is not null && Stored().Display.Monitor == two[1].Choice, "Play stored the monitor: " + Stored().Display);
+        Require(started is not null && Stored().Display.Monitor == two[1].Choice, "Play kept the monitor: " + Stored().Display);
         screens = [two[0], LauncherScreenInfo.Create(1, "LG", 3024, 0, 2, new(3024, 50, 3840, 2110))];
         await Start(true);
         Require(Lines()[19] == "Monitor: DELL U2720Q (not attached)", "a monitor taken away stays chosen: " + Lines()[19]);
@@ -324,8 +344,10 @@ public partial class ViewerToolsApp
         await Start(true);
         var monitorAndFonts = LauncherSettings.DefaultsKeeping(Stored());
         _launcherPanel.ResetForSelfTest();
-        Require(monitorAndFonts.Display.Monitor == two[1].Choice && Stored() == monitorAndFonts && Lines()[19] == "Monitor: DELL U2720Q", "Reset keeps the monitor: " + Lines()[19]);
-        GD.Print("ARC-UI-5789 launcher monitors: one hidden, two listed, stored by Play, kept when taken away and by Reset");
+        var afterReset = Stored();
+        Require(afterReset.GameIdentity!.SameAs(monitorAndFonts.GameIdentity), "Reset keeps the identity of the folder"); // two reads give two lists of archives
+        Require(monitorAndFonts.Display.Monitor == two[1].Choice && afterReset with { GameIdentity = null } == monitorAndFonts with { GameIdentity = null } && Lines()[19] == "Monitor: DELL U2720Q", "Reset keeps the monitor: " + Lines()[19]);
+        GD.Print("ARC-UI-5789 launcher monitors: one hidden, two listed, stored at once, kept when taken away and by Reset");
 
         // The window line: the system's own fullscreen by default, each choice shown and stored by Play, Reset gives the default back;
         // an automated run's own window stays as it is. (ARC-UI-6650)
@@ -350,6 +372,8 @@ public partial class ViewerToolsApp
 
         // ARC-UI-143, ARC-UI-2174: the HD lines on the launcher: defaults Off / Auto / Off, each choice saved at once in the settings file the
         // start reads (the one hd line), shown again by the next launcher, Custom's folder, and Reset leaving them alone. HD Off/On is one value.
+        // Without a stored folder, whose long temporary path would take lines of its own from the checks of what fits.
+        Require(LauncherSettingsFile.Save(settingsPath, Stored() with { GameRoot = null, GameIdentity = null }) == LauncherSettingsSaveStatus.Saved, "the folder is taken out of the file");
         var hdFolder = System.IO.Directory.CreateDirectory(System.IO.Path.Combine(directory, "hd")).FullName;
         var gameSettingsPath = System.IO.Path.Combine(hdFolder, "game.cfg");
         OS.SetEnvironment(GameSettingsStore.TestVariable, gameSettingsPath);
@@ -413,6 +437,8 @@ public partial class ViewerToolsApp
             await LauncherUpdateForSelfTest(settingsPath, Require);
             await LauncherHdArchiveForSelfTest(gameSettingsPath, Require);
             await LauncherDoublePressForSelfTest(Require);
+            await LauncherQuestionForSelfTest(Require);
+            LauncherModelForSelfTest(Require);
             // ARC-UI-4332: a graphics run names a file (ARC_LAUNCHER_HD_SHOT, smoke only) to keep the screen with HD On, the default choice and the drop-down of the HD text font line open.
             if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_HD_SHOT") is { Length: > 0 } hdShot)
             {

@@ -117,7 +117,7 @@ public sealed class LauncherHdSettings
         var settings = _port.Settings();
         var note = settings.HdInterface ? _packNote : OffNote;
         _panel.Hd = new LauncherHdLines(settings.HdInterface, settings.HdPackSource, _problem.Length == 0 ? note : note + " | " + _problem,
-            settings.WorldZoomStep, SteamwovenWorldZoom.Cap(_port.WorldScale()), settings.HdEffects, settings.HdScreen);
+            settings.WorldZoomStep, SteamwovenWorldZoom.Cap(_port.WorldScale()), settings.HdEffects, settings.HdScreen, note, _problem);
         Apply();
     }
 

@@ -1,11 +1,12 @@
 using Arcanum.Data.Hd;
 using Arcanum.Presentation;
+using Arcanum.Presentation.Launcher;
 using Arcanum.Session.Launcher;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// The buttons of the launcher that turn into Cancel, pressed twice at once: the install goes on, and a later press cancels it and begins no other, by the mouse, a finger, a key
+// The buttons of the launcher that turn into Cancel, pressed twice at once: the install goes on, and a later press asks, whose Stop cancels it and begins no other, by the mouse, a finger, a key
 // and the pad. On a launcher panel of its own, with installs that run until they are cancelled and a clock moved by hand. (ARC-DEV-6724)
 public partial class ViewerToolsApp
 {
@@ -81,12 +82,35 @@ public partial class ViewerToolsApp
                 require(runs(), $"the second press of a double one on {what} does nothing ({by})");
                 clock.Pass(LauncherSecondPress.Moment / 2);
                 await Push(by, at, second: false);
-                await LauncherWaitForSelfTest(ended, $"a later press on {what} cancels ({by})", require);
+                var box = panel._question;
+                require(runs() && box.Asked is { Keep: "Go on", Do: "Stop" } && box._keep.HasFocus(), $"a later press on {what} asks first, with the focus on Go on ({by}): {box.Asked}");
+                await Push(by, box._do.GetGlobalRect().GetCenter(), second: true);
+                require(runs() && box.Asked is not null, $"the second press of a double one does not answer the question on {what} ({by})");
+                clock.Pass(LauncherQuestion.Quiet);
+                await Push(by, box._keep.GetGlobalRect().GetCenter(), second: false);
+                require(runs() && box.Asked is null && button.HasFocus(), $"Go on leaves {what} at work and the focus where it was ({by})");
+                await Push(by, at, second: true);
+                require(runs() && box.Asked is null, $"the second press of a double Go on does not ask again ({by})");
+                clock.Pass(LauncherQuestion.Quiet);
+                await Push(by, at, second: false);
+                clock.Pass(LauncherQuestion.Quiet);
+                if (by is "key" or "pad") await Aside(by);
+                require(runs() && (by is not ("key" or "pad") || box.OnDo), $"right goes to Stop ({by})");
+                await Push(by, box._do.GetGlobalRect().GetCenter(), second: false);
+                await LauncherWaitForSelfTest(ended, $"Stop cancels {what} ({by})", require);
+                require(box.Asked is null, "the box went with the answer");
                 clock.Pass(LauncherSecondPress.Moment / 2);
                 await Push(by, at, second: true);
                 require(ended() && begun() == expected, $"the second press of a double one that cancels on {what} begins nothing ({by}): {begun() - expected}");
                 clock.Pass(LauncherSecondPress.Moment / 2);
             }
+        }
+
+        async Task Aside(string by)
+        {
+            foreach (var down in new[] { true, false })
+                window.PushInput(by == "key" ? new InputEventKey { Keycode = Key.Right, PhysicalKeycode = Key.Right, Pressed = down } : new InputEventJoypadButton { ButtonIndex = JoyButton.DpadRight, Pressed = down }, inLocalCoords: true);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
 
         async Task Push(string by, Vector2 at, bool second)

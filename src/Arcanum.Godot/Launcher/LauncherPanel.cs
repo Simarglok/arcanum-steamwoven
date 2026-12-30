@@ -1,6 +1,7 @@
 using Arcanum.Data.Content;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Launcher;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.Session;
 using Arcanum.Session.Launcher;
@@ -11,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 /// <summary>ARC-UI-143, ARC-UI-2174: the HD lines of the launcher screen: HD (Off or On: the HD interface art and fonts and the relit lighting together),
 /// the HD pack source (where the interface pack is read from) and the world zoom of the Steamwoven interface (shown only with HD On), with the note
 /// saying what the next start reads. ARC-UI-3142: HD On is the Steamwoven interface and HD Off the Original look; the generated-interface row is retired. The host keeps the settings, the screen only shows and asks.</summary>
-public readonly record struct LauncherHdLines(bool Hd, HdPackSourceMode Pack, string Note, int WorldZoom = 0, int WorldZoomCap = SteamwovenWorldZoom.MaxStep, HdEffects? Effects = null, HdScreen Screen = HdScreen.Full);
+public readonly record struct LauncherHdLines(bool Hd, HdPackSourceMode Pack, string Note, int WorldZoom = 0, int WorldZoomCap = SteamwovenWorldZoom.MaxStep, HdEffects? Effects = null, HdScreen Screen = HdScreen.Full, string Reads = "", string Problem = "");
 
 /// <summary>
 /// ARC-UI-014: the launcher screen before the original main menu (research ARC-RES-074 task 2): why it shows, the settings file's
@@ -72,12 +73,8 @@ public partial class LauncherPanel : CanvasLayer
     /// <summary>The screen was shown with its present state; the screen was closed.</summary>
     internal event Action? Rendered, Closed;
     public event Action<string>? FolderChosen;
-    public event Action<RuleMode>? RulesRequested;
-    public event Action<bool>? ShowAtStartRequested;
-    public event Action<bool>? DebugModeRequested;
-    public event Action<bool>? HoldToQuitRequested;
-    public event Action<bool>? RenderThreadRequested;
-    public event Action<bool>? SkipStartupMoviesRequested;
+    /// <summary>Another value of one of the launcher's own settings (rules, monitor, show at start, movies, drawing thread, hold to quit, debug mode); the host stores it at once. (ARC-UI-6743)</summary>
+    internal event Action<Func<LauncherSettings, LauncherSettings>>? ChoiceRequested;
     /// <summary>ARC-UI-143, ARC-UI-2174: the HD line asked for Off or On (true), the HD pack line for a source. ARC-UI-3142: HD On is the Steamwoven interface; there is no generated-interface line.</summary>
     public event Action<bool>? HdRequested;
     public event Action<HdPackSourceMode>? HdPackRequested;
@@ -85,8 +82,6 @@ public partial class LauncherPanel : CanvasLayer
     public event Action<int>? HdWorldZoomRequested;
     /// <summary>The list beside the monitor asked for a part of the window. (ARC-UI-6535)</summary>
     public event Action<HdScreen>? HdScreenRequested;
-    /// <summary>ARC-UI-5789: the monitor list asked for a monitor (stored by Play, which opens the game there).</summary>
-    public event Action<LauncherMonitor>? MonitorRequested;
     /// <summary>The window line asked for fullscreen of a kind, or for a window (null); the host switches the window and stores the choice at once, as F11 does. (ARC-UI-6650)</summary>
     public event Action<LauncherFullscreenKind?>? WindowRequested;
     /// <summary>ARC-DEV-074: "Install from GOG installer…" pressed; the host checks the tool, then calls <see cref="PickInstaller"/>.</summary>
@@ -108,7 +103,9 @@ public partial class LauncherPanel : CanvasLayer
     public event Action? ResetRequested;
     public event Action? QuitRequested;
     public bool IsOpen => Visible;
-    internal void MonitorForSelfTest(int index) => MonitorRequested?.Invoke(_monitors.Lines[index].Choice);
+    private void Choose(Func<LauncherSettings, LauncherSettings> change) { if (!_rendering) ChoiceRequested?.Invoke(change); }
+    private void ChooseMonitor(int index) => Choose(settings => settings with { Display = settings.Display with { Monitor = _monitors.Lines[index].Choice } });
+    internal void MonitorForSelfTest(int index) => ChooseMonitor(index);
     internal static string Chosen(HBoxContainer row) => row.GetChildren().OfType<Button>().FirstOrDefault(button => button is not CheckBox && button.ButtonPressed)?.Text ?? "none";
     internal void HdWorldZoomForSelfTest(int step) => HdWorldZoomRequested?.Invoke(step);
     internal void HdScreenForSelfTest(HdScreen screen) => HdScreenRequested?.Invoke(screen);
@@ -116,11 +113,12 @@ public partial class LauncherPanel : CanvasLayer
     internal void HdPackForSelfTest(HdPackSourceMode mode) => HdPackRequested?.Invoke(mode);
     internal bool PlayEnabledForSelfTest => !_play.Disabled;
     internal void ChooseForSelfTest(string path) => FolderChosen?.Invoke(path);
-    internal void RulesForSelfTest(RuleMode mode) => RulesRequested?.Invoke(mode);
-    internal void ShowAtStartForSelfTest(bool show) => ShowAtStartRequested?.Invoke(show);
-    internal void DebugModeForSelfTest(bool on) => DebugModeRequested?.Invoke(on);
-    internal void RenderThreadForSelfTest(bool on) => RenderThreadRequested?.Invoke(on);
-    internal void SkipStartupMoviesForSelfTest(bool on) => SkipStartupMoviesRequested?.Invoke(on);
+    internal void RulesForSelfTest(RuleMode mode) => Choose(settings => settings with { Rules = mode });
+    internal void ShowAtStartForSelfTest(bool show) => _showAtStart.ButtonPressed = show;
+    internal void DebugModeForSelfTest(bool on) => _debugMode.ButtonPressed = on;
+    internal void HoldToQuitForSelfTest(bool on) => _holdToQuit.ButtonPressed = on;
+    internal void RenderThreadForSelfTest(bool on) => _renderThread.ButtonPressed = on;
+    internal void SkipStartupMoviesForSelfTest(bool on) => _skipStartupMovies.ButtonPressed = on;
     internal void InstallRequestForSelfTest() => InstallRequested?.Invoke();
     internal void InstallForSelfTest(string installer, string target) => InstallChosen?.Invoke(installer, target);
     internal void CancelInstallForSelfTest() => CancelInstallRequested?.Invoke();
@@ -151,14 +149,14 @@ public partial class LauncherPanel : CanvasLayer
         var contents = _contents = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; _scroll.AddChild(contents);
         var dark = new Color(.15f, .1f, .05f);
         Label Line(Color color) => new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = color };
-        _pages = new LauncherPages("Arcanum Steamwoven", dark);
+        _pages = new LauncherPages(LauncherModel.Title, dark);
         _reason = Line(dark); _file = Line(new Color(.3f, .3f, .3f)); _folder = Line(new Color(.1f, .1f, .1f));
         _candidates = new VBoxContainer { Name = "Candidates" };
         _choose = MakeButton("ChooseFolder", "Choose folder…", () => OpenDialog(_dialog, _knownFolder, fits: folder => GameFolderLocator.Choose(folder).Ready));
         // ARC-DEV-074: the GOG offline installer, unpacked with innoextract into a folder the player picks; Cancel shows while it runs.
         _install = MakeButton("InstallFromInstaller", "Install from GOG installer…", () => InstallRequested?.Invoke());
         _install.CustomMinimumSize = new Vector2(220, 30);
-        _cancelInstall = MakeButton("CancelInstall", "Cancel unpacking", () => CancelInstallRequested?.Invoke());
+        _cancelInstall = MakeButton("CancelInstall", "Cancel unpacking", () => AskStop(null, () => CancelInstallRequested?.Invoke()));
         _cancelInstall.Visible = false;
         var chooseRow = new HBoxContainer { Name = "ChooseRow" };
         chooseRow.AddChild(_choose); chooseRow.AddChild(_install); chooseRow.AddChild(MakeSteamButton()); chooseRow.AddChild(_cancelInstall);
@@ -167,7 +165,7 @@ public partial class LauncherPanel : CanvasLayer
         _rules.AddChild(new Label { Text = "Rules:", Modulate = dark, CustomMinimumSize = new Vector2(120, 30), VerticalAlignment = VerticalAlignment.Center });
         foreach (var mode in Enum.GetValues<RuleMode>())
         {
-            var button = MakeButton(mode.ToString(), mode.ToString(), () => { if (!_rendering) RulesRequested?.Invoke(mode); });
+            var button = MakeButton(mode.ToString(), mode.ToString(), () => Choose(settings => settings with { Rules = mode }));
             button.ToggleMode = true;
             _rules.AddChild(button);
         }
@@ -182,13 +180,13 @@ public partial class LauncherPanel : CanvasLayer
         rulesRow.AddThemeConstantOverride("separation", 16);
         rulesRow.AddChild(_rules); rulesRow.AddChild(_window);
         _showAtStart = new CheckBox { Name = "ShowAtStart", Text = "Show this screen at every start", Modulate = dark };
-        _showAtStart.Toggled += on => { if (!_rendering) ShowAtStartRequested?.Invoke(on); };
+        _showAtStart.Toggled += on => Choose(settings => settings with { ShowAtStart = on });
         // ARC-UI-3453 (owner request 2026-11-27): the original always plays them, so off by default.
         _skipStartupMovies = new CheckBox { Name = "SkipStartupMovies", Text = "Skip the three start-up movies before the main menu", Modulate = dark };
-        _skipStartupMovies.Toggled += on => { if (!_rendering) SkipStartupMoviesRequested?.Invoke(on); };
+        _skipStartupMovies.Toggled += on => Choose(settings => settings with { SkipStartupMovies = on });
         // ARC-DEV-2270: a close request (Cmd+Q, Alt+F4, the window's close button) asks the original's quit question; holding the key quits at once.
         _holdToQuit = new CheckBox { Name = "HoldToQuit", Text = "Hold Cmd+Q (Alt+F4) to quit without the question", Modulate = dark };
-        _holdToQuit.Toggled += on => { if (!_rendering) HoldToQuitRequested?.Invoke(on); };
+        _holdToQuit.Toggled += on => Choose(settings => settings with { HoldToQuit = on });
         // ARC-RENDER-3420: the engine's separate rendering thread; Play restarts the game once to apply it.
         _renderThread = new CheckBox
         {
@@ -197,14 +195,14 @@ public partial class LauncherPanel : CanvasLayer
             Text = RenderThreadRestart.Label(RenderThreadRestart.Ignored(OperatingSystem.IsMacOS(), RenderingServer.GetCurrentRenderingDriverName())),
             Modulate = dark,
         };
-        _renderThread.Toggled += on => { if (!_rendering) RenderThreadRequested?.Invoke(on); };
+        _renderThread.Toggled += on => Choose(settings => settings with { SeparateRenderThread = on });
         // ARC-DEV-050: a development aid, never gameplay; stored, so it stays on until it is turned off here.
         _debugMode = new CheckBox
         {
             Name = "DebugMode", Text = "Debug mode: every world-map area open, teleport from the world map (W); not gameplay",
             Modulate = new Color(.45f, .1f, .05f),
         };
-        _debugMode.Toggled += on => { if (!_rendering) DebugModeRequested?.Invoke(on); };
+        _debugMode.Toggled += on => Choose(settings => settings with { DebugMode = on });
         // ARC-UI-143, ARC-UI-2174, ARC-UI-3142: the HD lines (HD, HD pack, world zoom: the saved settings, no longer in the options window since ARC-UI-146), before the game starts.
         _hd1 = MakeChoiceRow("Hd", "HD:", dark, ["Off", "On"], index => HdRequested?.Invoke(index == 1));
         _hdPack = MakeChoiceRow("HdPack", "HD pack:", dark, ["Auto", "Game", "Custom"], index => HdPackRequested?.Invoke((HdPackSourceMode)index));
@@ -217,7 +215,7 @@ public partial class LauncherPanel : CanvasLayer
             Name = "Monitor", CustomMinimumSize = new Vector2(300, 30), ClipText = true, FitToLongestItem = false,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, TooltipText = "The monitor the game opens on.",
         };
-        _monitor.ItemSelected += index => { if (!_rendering) MonitorRequested?.Invoke(_monitors.Lines[(int)index].Choice); };
+        _monitor.ItemSelected += index => ChooseMonitor((int)index);
         _hd1.AddThemeConstantOverride("separation", 4);
         _screenPart = new HBoxContainer { Name = "ScreenPart" };
         _screenPart.AddChild(new Control { CustomMinimumSize = new Vector2(8, 0) });
@@ -246,8 +244,8 @@ public partial class LauncherPanel : CanvasLayer
         var hint = _hint = Line(new Color(.3f, .3f, .3f));
         hint.AddThemeFontSizeOverride("font_size", HintFontSize);
         hint.Text = "Steamwoven is the original game with the recorded fixes; Original keeps the retail 1.0.7.4 rules, bugs included. The rules can also be switched in play in Options. "
-                    + "HD On is the Steamwoven interface with HD art, fonts and light; H in the game then shows the Original look for comparison, for that run only. HD Off is the pure Original look, and the game cannot switch HD on. "
-                    + "The HD choices are saved at once and apply from this start on (the HD pack from the next one); Reset settings leaves them alone. Hold Shift while the game starts to open this screen again. "
+                    + "HD On is the Steamwoven interface with HD art, fonts and light; H in the game then shows the Original look for that run only. HD Off is the pure Original look, and the game cannot switch HD on. "
+                    + "Every choice is saved at once (the HD pack applies from the next start); Reset settings leaves the game folder, the monitor and HD alone. " + LauncherModel.HowToOpen(LauncherHand.Mouse) + " "
                     + "The game folder is only read, never written; if the original game never ran, the first Play prepares its prototype files (about half a minute). "
                     + "\"Install from GOG installer…\" unpacks setup_arcanum_….exe with the free innoextract tool into a new folder.";
         var settings = new VBoxContainer { Name = "SettingsPage" };
@@ -287,6 +285,7 @@ public partial class LauncherPanel : CanvasLayer
         _targetDialog.Canceled += () => DialogOpen = false;
         _targetDialog.DirSelected += path => { DialogOpen = false; if (_installerPath is { } installer) InstallChosen?.Invoke(installer, path); _installerPath = null; };
         AddChild(_installerDialog); AddChild(_targetDialog);
+        AddChild(_question = new LauncherQuestionBox(paper, _scroll.Theme, Clock));
         GetViewport().SizeChanged += ResizePanel;
         VisibilityChanged += () => PadAccepts(Visible);
         ResizePanel(); Hide();
@@ -396,6 +395,7 @@ public partial class LauncherPanel : CanvasLayer
         try
         {
             Show();
+            _launcherScreen = screen;
             _reason.Text = screen.ReasonText;
             _file.Text = screen.FileText;
             _folder.Text = screen.FolderText;
@@ -439,6 +439,7 @@ public partial class LauncherPanel : CanvasLayer
     public void CloseView()
     {
         DropFolderPage();
+        _question.Close();
         Hide();
         Closed?.Invoke();
         foreach (var child in _candidates.GetChildren()) { _candidates.RemoveChild(child); child.QueueFree(); }
@@ -458,6 +459,6 @@ public partial class LauncherPanel : CanvasLayer
         _folderPage.Place(size, ScreenMargin);
     }
 
-    public override void _Process(double delta) { if (IsOpen) { ResizePanel(); SyncPad(); } }
+    public override void _Process(double delta) { if (IsOpen) { ResizePanel(); _question.Follow(); SyncPad(); } }
     public override void _ExitTree() { GetViewport().SizeChanged -= ResizePanel; PadAccepts(false); }
 }
