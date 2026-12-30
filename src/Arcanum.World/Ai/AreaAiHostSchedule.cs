@@ -44,9 +44,9 @@ public sealed partial class AreaAiHost
                 EndNodes(swept.Steps);
                 foreach (var participant in round.Participants)
                     if (Id(participant) is { } who && who != Pc) InterruptRuns(who, GoalInterruptRules.OrdinaryActions);
-                // A follower's walk after its leader or to an ordered tile is the group's, no run of the table, so the sweep does not reach it; a run the rule kept (an attempted cast) keeps its step.
+                // A follower's walk after its leader or to an ordered tile is the group's, no run of the table, so the sweep does not reach it. A run the rule kept that walks the follower itself (a spread out) keeps its step; a kept cast does not keep the walk.
                 foreach (var follower in _followers.Keys)
-                    if (!RunsBeyondFidget(follower)) _scene.Shared.Followers?.EndWalk(follower);
+                    if (!RunsOf(follower).Any(run => !run.Done && run.Frames.Any(frame => !frame.Path.IsDefaultOrEmpty))) _scene.Shared.Followers?.EndWalk(follower);
             }
         }
         var starts = _session.QueryCombatSubturnStarts();

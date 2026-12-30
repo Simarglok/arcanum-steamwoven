@@ -50,6 +50,7 @@ public partial class ViewerToolsApp
         AreaCompanion Follower() => _areaCompanions!.Companions.Single(c => c.Entity == follower);
         CellCoord HeroCell() => ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
         long Behind() => FollowDistanceRules.Distance(Follower().Grid.State.CommittedCell, HeroCell());
+        AreaEntryIdentity Drawn() => AreaMovingCommands()!.First(c => c.Identity == template.Key).Frame.Entry;
         bool Walking() => Follower().Grid.State.Phase != MovementPhase.Settled;
         void Frame()
         {
@@ -127,8 +128,11 @@ public partial class ViewerToolsApp
                 _camera!.ResetWorld(WorldAnchor, WorldViewport, 1); PublishWorldSelection();
                 SendBack();
                 for (var i = 0; i < 100 && !Walking(); i++) Frame();
-                for (var i = 0; i < 3; i++) Frame();
+                // The arts his body is drawn with on the way: none of them may be drawn while he stands.
+                var walkArts = new HashSet<AreaEntryIdentity>();
+                for (var i = 0; i < 3; i++) { Frame(); if (Walking()) walkArts.Add(Drawn()); }
                 Require(Walking() && session.QueryCombatRound() is null, $"{look}: the follower is on its way: {_areaCompanions!.Status()}");
+                Require(walkArts.Count > 0, look + ": his walk is drawn");
                 _turnBasedSetting = true;
                 if (how == "switch") ToggleCombatMode();
                 // By sight or with a blow the foe goes over by itself and no follower knows of it yet; the alarm (the hero's attack) sets the followers on it first, so the AI host holds them when the round begins.
@@ -147,28 +151,29 @@ public partial class ViewerToolsApp
                 }
                 Require(session.QueryCombatRound() is not null, $"{look}: the round began (hero at {session.QueryActor().Cell}, foe at {host.Tile(foe!)}, {session.QueryDanger(foe!)}): {host.TraceOf(foe!)?.Perform} {host.TraceOf(foe!)?.Step}");
                 var caught = Walking();
-                Require(caught || how == "blow", look + ": the round caught the follower in a step");
+                // A follower the alarm or the fight in real time already took up may have ended his step just then.
+                Require(caught || how is "blow" or "alarm", look + ": the round caught the follower in a step");
                 if (capture is { Length: > 0 } && lines.Count == 0)
                 {
                     var body = AreaMovingCommands()!.First(c => c.Identity == template.Key).Destination;
                     _camera.ResetWorld(new GamepadLab.Core.Vec2(body.X + body.Width / 2d, body.Y + body.Height / 2d), WorldViewport, 2);
                 }
-                int others = 0, foes = 0, standing = 0, foeStanding = 0, shots = 0, spot = 0;
+                int others = 0, foes = 0, standing = 0, foeStanding = 0, shots = 0, spot = 0, drawnWalking = 0;
+                // frames: the counted turns of the others; only a wanted view waits, for its drawing
                 for (var i = 0; i < 400 && standing < 60 && session.QueryCombatRound() is { } round; i++)
                 {
                     if (round.Actor.Entity == follower) { others = 0; Frame(); continue; }
-                    var steps = _npcFootstepsOf.GetValueOrDefault(template.Key);
                     var (stood, at) = (!Walking(), Follower().Grid.State.Anchor);
                     Frame();
                     if (session.QueryCombatRound()?.Actor.Entity == follower) continue;
                     others++;
                     var foesTurn = !round.Actor.IsHero;
                     if (foesTurn) foes++;
-                    if (!stood && Walking() && Follower().Grid.State.Anchor == at) spot++;
+                    if (!stood && Walking() && Follower().Grid.State.Anchor == at) { spot++; if (walkArts.Contains(Drawn())) drawnWalking++; }
                     if (stood && !Walking())
                     {
                         standing++; if (foesTurn) foeStanding++;
-                        Require(_npcFootstepsOf.GetValueOrDefault(template.Key) == steps, $"{look}: the standing follower is drawn with a walk frame in the turn of {round.Actor}");
+                        Require(!walkArts.Contains(Drawn()), $"{look}: the standing follower is drawn with his walk art {Drawn()} in the turn of {round.Actor}");
                     }
                     if (capture is { Length: > 0 } && lines.Count == 0 && (i is 20 or 23 or 26 or 29))
                     {
@@ -180,7 +185,7 @@ public partial class ViewerToolsApp
                         if (_hud is not null) _hud.Visible = hudWas;
                     }
                 }
-                Require(spot == 0, $"{look}: the follower is drawn walking and does not move for {spot} frames of the others' turns ({foes} in a foe's): {_areaCompanions!.Status()}");
+                Require(spot == 0, $"{look}: the follower is in a step and does not move for {spot} frames, {drawnWalking} of them drawn with his walk art, of the others' turns ({foes} in a foe's): {_areaCompanions!.Status()}");
                 // A fast turn of the foe is over within a frame.
                 Require(standing > 0 && (fast || how is not ("sight" or "alarm") || foeStanding > 0), $"{look}: the follower stood in another's turn: {standing} frames, {foeStanding} of {foes} in a foe's");
                 Calm(); _turnBasedSetting = false;

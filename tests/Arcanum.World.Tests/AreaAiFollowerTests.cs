@@ -268,10 +268,14 @@ public sealed class AreaAiFollowerTests
     }
 
     // Ledger TH6: the round's start interrupts every run on the map; a follower's walk behind its leader is the group's, so the host ends it there, once a round, also for a follower the scan did not list.
+    // A cast attempt outlives the start (priority 4), the walk under it does not.
     [TestMethod]
-    public void The_start_of_a_round_ends_the_followers_own_walk_once()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void The_start_of_a_round_ends_the_followers_own_walk_once(bool casting)
     {
         var (session, host, walks, _, companion) = Open();
+        if (casting) Leftover(host, companion, GoalType.AttemptSpell);
         host.ObserveRound();
         Assert.AreEqual(0, walks.Ended.Count, "no round");
         var round = new AreaCombatWorld(1, () => [new(SessionCombatant.Hero, HeroCell, 0, null)], _ => new SessionCombatantFacts { Speed = 10, Life = new LifeFacts() });
@@ -279,6 +283,7 @@ public sealed class AreaAiFollowerTests
         host.ObserveRound();
         host.ObserveRound();
         CollectionAssert.AreEqual(new[] { companion }, walks.Ended);
+        if (casting) Assert.AreEqual(GoalType.AttemptSpell, host.RunOf(companion)?.Top.Goal, "the attempt goes on");
     }
 
     // ARC-COMBAT-5628: the party's walk stands still in a round, so a follower out of danger more than 4 tiles from its leader starts the follow goal in its own turn, outside combat mode.
