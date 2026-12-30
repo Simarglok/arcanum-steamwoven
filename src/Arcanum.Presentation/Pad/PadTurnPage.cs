@@ -227,6 +227,17 @@ public static class PadTurnWords
         return lines;
     }
 
+    /// <summary>The lines for an act that A orders whatever they say: what it takes with the way to it, and last what the turn does not pay for.</summary>
+    public static IReadOnlyList<(string Text, string Detail)> Warned(PadTurnPlan plan) => Short(plan) is { } why ? [.. Lines(plan, null), (string.Empty, why)] : Lines(plan, null);
+
+    // Why the turn does not bring the act, or only for fatigue on the way; null when it does.
+    private static string? Short(PadTurnPlan plan) => plan.Order switch
+    {
+        PadTurnOrder.Act => null,
+        PadTurnOrder.Nearer when plan.End is PadTurnEnd.Strikes or PadTurnEnd.OutOfPoints or PadTurnEnd.KnockedOut => TooFar,
+        _ => Word(plan, default, nearer: false, run: true).Text,
+    };
+
     /// <summary>What A does for an act the hero does from where he stands: its own word, or why the turn does not pay for it.</summary>
     public static PadTargetWord FromHere(PadTurnFromHere turn, PadTargetWord act) => turn.Refusal is { } why ? new(why, false) : act;
 

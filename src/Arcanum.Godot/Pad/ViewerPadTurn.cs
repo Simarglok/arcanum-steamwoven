@@ -21,6 +21,8 @@ internal interface IViewerPadTurnPort : IViewerPadTargetMenuPort
     /// <summary>A new order replaces the walk to a door and the attack.</summary>
     void EndOrders(string why);
     void Walk(WalkRequest walk);
+    /// <summary>The hero's last walk ran. The walk of a thing's use or of a theft keeps that gait.</summary>
+    bool LastWalkRan { get; }
     /// <summary>The game lets the hero leave combat mode now.</summary>
     bool MayLeaveCombat { get; }
 }
@@ -69,6 +71,15 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
 
     /// <summary>What a throw takes of the hero's turn: he throws from where he stands.</summary>
     public PadTurnFromHere Throw => InRound && scene.Session is { } session ? new(true, client.PlanTurn(world.Unseen).Here(session.QueryHeroThrowCost())) : default;
+
+    /// <summary>The plan of an act as it may be told, in the hero's turn of a round; else null.</summary>
+    /// <param name="cell">Where it is done.</param>
+    internal PadTurnPlan? Told(Func<PadTurn, bool, (PadTurnPlan? Plan, bool Runs)> ask, (long X, long Y) cell)
+    {
+        if (!InRound) return null;
+        var turn = client.PlanTurn(world.Unseen);
+        return ask(turn, client.LastWalkRan) is { Plan: { } plan, Runs: var runs } ? turn.AsSeen(plan, world.ChartCell(cell), beside: true, runs) : null;
+    }
 
     /// <summary>What the turn knows of the orders of a thing's menu.</summary>
     /// <param name="asSeen">The plans as they may be told, else those the hero goes by.</param>

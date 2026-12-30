@@ -89,6 +89,7 @@ public sealed class QuestScenarioItemAimRealDataTests
         var spot = tile.Value;
         OpenCursor(world, trap);
         aim.ForgetLast(); aim.ForgetScriptTrap();
+        Assert.AreEqual(new AreaItemAimForecast(spot, 0) { OnGround = true }, aim.Forecast(aim.Current!, null, new SpellLocation(checked((uint)spot.X), checked((uint)spot.Y))), "it is told that he walks up to the tile and pays nothing for the use");
         aim.Press(aim.PickAt(aim.Current!, null, new SpellLocation(checked((uint)spot.X), checked((uint)spot.Y))), false, false);
         Assert.IsTrue(!world.AimLive.CursorIsOpen && aim.Current is null, "the press closed the cursor (IA5)");
         Assert.IsTrue(aim.Last is { } pressed && pressed.Contains("goal 41", StringComparison.Ordinal), $"the press started the tile use, goal 41: {aim.Last}");
@@ -104,6 +105,7 @@ public sealed class QuestScenarioItemAimRealDataTests
         var npc = NearestNpc(world, hurtable: false);
         Assert.IsNotNull(npc.Id, "an NPC with a cell to walk to");
         OpenCursor(world, trap);
+        Assert.IsTrue(aim.Forecast(aim.Current!, npc.Id, SpellLocation.None) is { WalksTo: { } npcTile, Cost: 0, OnGround: false, Portal: false } && Distance(npcTile, WorldOf(npc.Row)) <= 1, "it is told that he walks up to the NPC");
         aim.Apply(aim.Current!, npc.Id, SpellLocation.None, false, false);
         Assert.IsTrue(aim.Current is null && !world.AimLive.CursorIsOpen, "the apply closed the cursor");
         Assert.IsTrue(Distance(WorldOf(npc.Row), world.HeroCell) <= 1 || world.Actions.Runs.ItemUseRun is { Bottom.Goal: GoalType.UseItem }, $"the NPC's press started goal 39: {aim.Last}");
@@ -232,6 +234,8 @@ public sealed class QuestScenarioItemAimRealDataTests
         var hpBefore = session.QueryLife(patient).View!.Status.HitPoints;
         OpenCursor(world, kit);
         aim.ForgetLast();
+        Assert.IsTrue(aim.Forecast(aim.Current!, patientNpc.Id, SpellLocation.None) is { WalksTo: not null, Cost: TurnBasedRules.UseItemCost }, "it is told that he walks up to heal another");
+        Assert.AreEqual(new AreaItemAimForecast(null, TurnBasedRules.UseItemCost), aim.Forecast(aim.Current!, SessionSpellCaster.Hero, SpellLocation.None), "himself he heals where he stands");
         aim.Apply(aim.Current!, patientNpc.Id, SpellLocation.None, false, false);
         Assert.IsTrue(aim.Current is null && !world.AimLive.CursorIsOpen, "the apply closed the cursor");
         Assert.IsTrue(world.Actions.Runs.ItemUseRun is { Bottom.Goal: GoalType.UseItem } || (aim.Last?.Contains("goal 39", StringComparison.Ordinal) ?? false), $"the kit aimed at another critter walks with goal 39: {aim.Last}");

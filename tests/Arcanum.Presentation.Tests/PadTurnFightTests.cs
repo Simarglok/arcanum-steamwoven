@@ -311,6 +311,58 @@ public sealed partial class PadTurnTests
     }
 
     [TestMethod]
+    public void A_thing_used_on_a_target_takes_the_walk_the_round_charges_and_its_own_points()
+    {
+        foreach (var (rules, fast) in Rounds)
+            foreach (var run in new[] { true, false })
+            {
+                var name = $"{rules} fast={fast} run={run}";
+                using var fight = new Fight(rules, run: run, fast: fast);
+                var plan = fight.Plan.UseItem(new(Cells(4), 0), run)!;
+                Assert.AreEqual((PadTurnOrder.Act, run ? 3 : 6, 0), (plan.Order, plan.WayCost, plan.BlowCost), name);
+                Assert.AreEqual(plan.WayCost + 1, fight.Plan.UseItem(new(Cells(4), 1) { OnGround = true }, run) is { } ground ? ground.WayCost + ground.BlowCost : -1, name + ": the ground there");
+                fight.UseOnThing(run);
+                Assert.AreEqual((plan.Way[^1], plan.WayCost, plan.Left), (fight.At, fight.Charges.Sum(charge => charge.Cost), fight.Points), name + ": what was told is what the round took");
+                // Beside it he takes no step, and what works from afar needs none.
+                Assert.AreEqual((0, 4), fight.Plan.UseItem(new(Cells(4), 4), run) is { } beside ? (beside.WayCost, beside.BlowCost) : default, name);
+                Assert.AreEqual((0, 4), fight.Plan.UseItem(new(null, 4), run) is { } afar ? (afar.WayCost, afar.BlowCost) : default, name);
+            }
+    }
+
+    [TestMethod]
+    public void What_the_points_do_not_reach_is_told_before_the_act()
+    {
+        foreach (var (rules, fast) in Rounds)
+        {
+            var name = $"{rules} fast={fast}";
+            static string Told(PadTurnPlan? plan) => string.Join("; ", PadTurnWords.Warned(plan!).Select(line => $"{line.Text}: {line.Detail}"));
+            using var rich = new Fight(rules, run: true, fast: fast);
+            Assert.AreEqual("Takes: 7 of 8 points", Told(rich.Plan.UseSkill("thing")), name);
+            using var tired = new Fight(rules, run: true, fast: fast, spent: 3);
+            Assert.AreEqual("Takes: 7 points, you have 5; Too few points: takes 2 fatigue", Told(tired.Plan.UseSkill("thing")), name);
+            using var spent = new Fight(rules, run: true, fast: fast, spent: 3, fatigue: 1);
+            Assert.AreEqual("Takes: 7 points, you have 5; : too far for this turn", Told(spent.Plan.UseSkill("thing")), name);
+            Assert.AreEqual("Takes: 6 points, you have 5; : too few points", Told(spent.Plan.Here(6)), name);
+            using var shut = new Fight(rules, new Ground(Blocked: [.. from x in Enumerable.Range(-1, 3) from y in Enumerable.Range(-1, 3) select new CellCoord(Cells(4).X + x, Cells(4).Y + y)]), run: true, fast: fast);
+            StringAssert.EndsWith(Told(shut.Plan.UseItem(new(Cells(4), 4), true)), ": no way there", name);
+        }
+    }
+
+    [TestMethod]
+    public void The_plate_of_a_thing_gives_nobody_away_whom_the_player_does_not_see()
+    {
+        foreach (var (rules, fast) in Rounds)
+        {
+            var name = $"{rules} fast={fast}";
+            using var empty = new Fight(rules, run: true, fast: fast);
+            using var fight = new Fight(rules, run: true, fast: fast) { Hidden = Cells(1) };
+            var use = new AreaItemAimForecast(Cells(4), 4);
+            var told = fight.Plan.AsSeen(fight.Plan.UseItem(use, true)!, Cells(4), beside: true, run: true);
+            CollectionAssert.AreEqual(PadTurnWords.Warned(empty.Plan.UseItem(use, true)!).ToArray(), PadTurnWords.Warned(told).ToArray(), name);
+        }
+    }
+
+    [TestMethod]
     public void The_other_orders_of_the_menu_lose_no_turn_either()
     {
         using var fight = new Fight(run: true);

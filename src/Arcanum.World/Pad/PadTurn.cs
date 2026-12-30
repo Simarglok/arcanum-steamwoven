@@ -160,7 +160,7 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
 
     /// <summary>What a press on a thing does, the walk to it included: the item is picked up, the door, the chest or the body used. Null when it is not his turn to act or the thing is gone.</summary>
     /// <param name="name">The name the hero's goal knows the thing by (<see cref="AreaObjectPress.NameOf"/>).</param>
-    public PadTurnPlan? Use(string name, HeroClickGoal goal)
+    public PadTurnPlan? Use(string name, HeroClickGoal goal, bool run = true)
     {
         if (Begin() is not { } turn || adapter.ObjectTarget(name) is not { } there) return null;
         var route = new Route(Grid.State.CommittedCell);
@@ -169,29 +169,43 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         {
             HeroClickGoal.Pickup => (TurnBasedRules.PickUpCost, 0), HeroClickGoal.Talk => (0, AiExecutorRules.HeroTalkApproachRange), _ => (TurnBasedRules.UseObjectCost, there.UseRange),
         };
-        return Price(turn, route, adapter.ActsFromHere(goal, name) ? PadTurnEnd.Strikes : WalkBeside(route, name, range), cost, run: true);
+        return Price(turn, route, adapter.ActsFromHere(goal, name) ? PadTurnEnd.Strikes : WalkBeside(route, name, range), cost, run);
     }
 
     /// <summary>What the lockpicks do at a lock: he walks up beside it and tries, which takes its own points. Null as for <see cref="Use"/>.</summary>
     /// <param name="name">The name the hero's skill goal knows the target by.</param>
-    public PadTurnPlan? UseSkill(string name)
+    /// <param name="run">The gait of the walk.</param>
+    public PadTurnPlan? UseSkill(string name, bool run = true)
     {
         if (Begin() is not { } turn || adapter.ObjectTarget(name) is not { } there) return null;
         var (route, at) = (new Route(Grid.State.CommittedCell), World(Grid.State.CommittedCell));
         var here = Math.Max(Math.Abs(at.X - there.Tile.X), Math.Abs(at.Y - there.Tile.Y)) <= AiExecutorRules.HeroSkillRange;
-        return Price(turn, route, here ? PadTurnEnd.Strikes : WalkBeside(route, name, AiExecutorRules.HeroSkillRange), TurnBasedRules.UseSkillCost, run: true);
+        return Price(turn, route, here ? PadTurnEnd.Strikes : WalkBeside(route, name, AiExecutorRules.HeroSkillRange), TurnBasedRules.UseSkillCost, run);
+    }
+
+    /// <summary>A thing used on somebody, on something or on a place: he walks up beside it first, or uses it from where he stands. Null when it is not his turn to act.</summary>
+    /// <param name="run">The gait of the walk.</param>
+    public PadTurnPlan? UseItem(AreaItemAimForecast use, bool run)
+    {
+        if (use.WalksTo is not { } there) return Here(use.Cost);
+        if (Begin() is not { } turn) return null;
+        var (route, range) = (new Route(Grid.State.CommittedCell), AiExecutorRules.HeroItemUseRange);
+        return Price(turn, route, AiExecutorRules.Distance(World(Grid.State.CommittedCell), there) <= range ? PadTurnEnd.Strikes
+            : WalkUp(route, use.OnGround ? adapter.ApproachCell(Grid, there.X, there.Y, range) : adapter.ReachCell(Grid, there.X, there.Y, range, use.Portal)), use.Cost, run);
     }
 
     /// <summary>One theft from a pocket. To look into it takes no step and no points, but each theft walks up and takes its own.</summary>
-    public PadTurnPlan? Steal(AreaObjectKey victim) => strikes.TargetOf(victim) is { } target ? UseSkill(hero.PickPocketTarget(target.Entity)) : null;
+    public PadTurnPlan? Steal(AreaObjectKey victim, bool run = true) => strikes.TargetOf(victim) is { } target ? UseSkill(hero.PickPocketTarget(target.Entity), run) : null;
 
     /// <summary>What is done for so many points without a step, such as disarming a trap, which the game does from any distance.</summary>
     public PadTurnPlan? Here(int cost) => Begin() is { } turn ? Price(turn, new Route(Grid.State.CommittedCell), PadTurnEnd.Strikes, cost, run: true) : null;
 
     // The walk of the hero's goals up to a thing they know by its name.
-    private PadTurnEnd WalkBeside(Route route, string name, int range)
+    private PadTurnEnd WalkBeside(Route route, string name, int range) => WalkUp(route, adapter.ApproachTile(name, range) is { } beside ? Grid.Chart.ToChart(new(beside.X, beside.Y)) : null);
+
+    private PadTurnEnd WalkUp(Route route, CellCoord? beside)
     {
-        var end = adapter.ApproachTile(name, range) is { } beside ? Walk(route, Grid.Chart.ToChart(new(beside.X, beside.Y)), ownWalk: false, stopsAt: null) : PadTurnEnd.NoWay;
+        var end = beside is { } cell ? Walk(route, cell, ownWalk: false, stopsAt: null) : PadTurnEnd.NoWay;
         return end == PadTurnEnd.Arrives ? PadTurnEnd.Strikes : end;
     }
 

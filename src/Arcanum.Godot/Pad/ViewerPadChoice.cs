@@ -147,7 +147,9 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
         if (_toldFor != (aim, open.Mask) || Math.Abs(_now - _toldAt) >= TellAgain)
         {
             _takes = TakesOf(open);
-            (_told, _toldFor, _toldAt) = ([.. _takes.Lines, .. asks.Told(open, aim.Thing?.Key, cell, _hero)], (aim, open.Mask), _now);
+            var points = open.For == PadChoiceFor.Throw ? _takes.Lines
+                : turn.Told((plan, ran) => asks.Plan(open, plan, ran, aim.Thing?.Key, cell), cell) is { } act ? PadTurnWords.Warned(act) : [];
+            (_told, _toldFor, _toldAt) = ([.. points, .. asks.Told(open, aim.Thing?.Key, cell, _hero)], (aim, open.Mask), _now);
         }
         if (aim.Thing is { Key: { } key } thing && world.Shown(key, thing.Name, _now) is { } shown) return shown with { Lines = [.. _told, .. shown.Lines] };
         return new(aim.Thing is { } known ? known.Key ?? TerrainCanvas.ActorSentinel : default, aim.Thing?.Name ?? string.Empty, _told,

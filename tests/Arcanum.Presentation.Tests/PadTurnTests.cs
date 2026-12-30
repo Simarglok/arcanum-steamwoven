@@ -155,6 +155,16 @@ public sealed partial class PadTurnTests
             UntilStill();
         }
 
+        /// <summary>The walk of a thing's use up to the thing.</summary>
+        public void UseOnThing(bool run)
+        {
+            _live.UseGait(run ? MovementGait.Run : MovementGait.Walk);
+            Grid.Timing = new(new(20, 20, 40, 20, 40), new(20, 20, 40, 20, 40), GaitTiming.BaseSpeed);
+            _actor.AreaGaitTiming = Grid.Timing;
+            Assert.IsTrue(_live.Runs.UseItem("kit", "thing", run, noWalk: false));
+            UntilStill();
+        }
+
         /// <summary>As a push that was cut short leaves him: his walk then begins with a step along his facing, +X.</summary>
         public Fight OffCentre()
         {
