@@ -205,6 +205,7 @@ public partial class ViewerToolsApp
                     PadTurnRequire(turn.Choice.Marker is null && turn.View is { AtHero: true }, $"{look}: B brings the marker back: {State()}");
                 }
                 PadTurnRequire(turn.Choice is { Marker: { } first, True: { Order: PadTurnOrder.Walk, Walked: 1 } } && Math.Max(Math.Abs(first.X - hero.X), Math.Abs(first.Y - hero.Y)) == 1, $"{look}: the marker stands one cell away: {State()}");
+                PadTurnRequire(PadGroundUnderHud(), $"{look}: the reach and the way lie under the HUD: {State()}");
                 await Picture($"{by}-{(fast ? "fast" : "normal")}-1-marker".ToLowerInvariant());
                 var (goal, left) = (turn.Choice.Marker!.Value, turn.Choice.True!.Left);
                 if (fast)
@@ -408,6 +409,7 @@ public partial class ViewerToolsApp
                 var hands = Round()!.ActionPoints;
                 PadTurnRequire(_pad._choice.View?.Word == new PadTargetWord("Throw", true) && Texts().Contains("Takes", StringComparison.Ordinal) == cost > 0 && !Texts().Contains("You cannot", StringComparison.Ordinal), $"{look}: the plate tells the points: {State()}");
                 await Picture($"{by}-{(fast ? "fast" : "normal")}-8-throw".ToLowerInvariant());
+                PadTurnRequire(PadGroundUnderHud(), $"{look}: the area of the throw lies under the HUD: {State()}");
                 _lastHeldThrowForSelfTest = null;
                 await Press(JoyButton.A);
                 // While he throws, the slot is refused, and the player is told.

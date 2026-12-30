@@ -85,6 +85,9 @@ public static class PadPicture
         return marks;
     }
 
+    /// <summary>The mark lies on the ground: it is drawn under every plate, word and prompt, those of the HUD too.</summary>
+    public static bool OnGround(PadMark mark) { ArgumentNullException.ThrowIfNull(mark); return mark.Kind is PadMarkKind.Reach or PadMarkKind.Ground or PadMarkKind.GroundLine or PadMarkKind.Ring; }
+
     /// <summary>The marks of the HUD, which lies over the world on a canvas of its own and never has the focus.</summary>
     public static IReadOnlyList<PadMark> DrawHud(IReadOnlyList<PadElement> elements, PadMeasure measure, GlyphFamily family = GlyphFamily.Xbox, PadLook? look = null)
     {
