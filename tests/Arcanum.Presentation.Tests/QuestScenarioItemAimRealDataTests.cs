@@ -245,7 +245,7 @@ public sealed class QuestScenarioItemAimRealDataTests
         var hpBefore = session.QueryLife(patient).View!.Status.HitPoints;
         OpenCursor(world, kit);
         aim.ForgetLast();
-        Assert.IsTrue(aim.Forecast(aim.Current!, patientNpc.Id, SpellLocation.None) is { WalksTo: not null, Cost: TurnBasedRules.UseItemCost }, "it is told that he walks up to heal another");
+        Assert.IsTrue(aim.Forecast(aim.Current!, patientNpc.Id, SpellLocation.None) is { WalksTo: not null, Cost: TurnBasedRules.UseItemCost, Skill: true }, "it is told that he walks up to heal another");
         Assert.AreEqual(new AreaItemAimForecast(null, TurnBasedRules.UseItemCost), aim.Forecast(aim.Current!, SessionSpellCaster.Hero, SpellLocation.None), "himself he heals where he stands");
         aim.Apply(aim.Current!, patientNpc.Id, SpellLocation.None, false, false);
         Assert.IsTrue(aim.Current is null && !world.AimLive.CursorIsOpen, "the apply closed the cursor");

@@ -215,13 +215,16 @@ public partial class ViewerToolsApp
                 Require(swing is not null && paid == TurnBasedRules.AttackCost(session.QueryHeroAttack()!.WeaponSpeed), $"the attack's start charged its action points: {paid} of {unpaid}");
                 GD.Print($"ARC-COMBAT-020 native-smoke turn-based CT2 PASS map={map.RuntimeMap} charged={paid} of={unpaid}");
             }
-            OverlayClickSmoke(session, Require, () => { Frame(); TickAreaClock(roundHostMs += 50); }, () =>
+            void RoundFrame() { Frame(); TickAreaClock(roundHostMs += 50); }
+            void NextTurn()
             {
                 var passed = Round().Turn;
                 Tap(Key.E);
                 FramesUntil(() => HeroTurn() && Round().Turn > passed && HeroIdleForRound(), 60);
                 Require(HeroTurn() && Round().Turn > passed, "ARC-COMBAT-6690: the hero's next subturn came");
-            });
+            }
+            OverlayClickSmoke(session, Require, RoundFrame, NextTurn);
+            WalkGivenUpSmoke(session, Require, RoundFrame, NextTurn);
             // ARC-COMBAT-5524 (0x42E9B0 with 0x4B8040): with Fast Turn Based the clicked tiles are covered with no step drawn, paid as steps; the view stays where it is, as on any walk ordered with the mouse (ARC-INPUT-6383). The timed walk is the control.
             var settings = _gameSettings; var rulesMode = session.Rules.Mode;
             var fastTiles = 0;

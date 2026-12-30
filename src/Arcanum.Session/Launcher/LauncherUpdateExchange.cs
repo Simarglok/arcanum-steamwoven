@@ -147,7 +147,8 @@ public static class LauncherUpdateExchange
     /// <param name="userFolder">Takes the helper's answer (<see cref="TakeResult"/>).</param>
     public static Task<bool> StartHelperAsync(LauncherUpdatePlace place, string userFolder, int process) => StartHelperAsync(place, userFolder, process, TimeSpan.FromSeconds(20), 60);
 
-    internal static async Task<bool> StartHelperAsync(LauncherUpdatePlace place, string userFolder, int process, TimeSpan begin, int waitSeconds)
+    /// <param name="started">Gets the helper's process number, for a test that waits for its end.</param>
+    internal static async Task<bool> StartHelperAsync(LauncherUpdatePlace place, string userFolder, int process, TimeSpan begin, int waitSeconds, Action<int>? started = null)
     {
         ArgumentNullException.ThrowIfNull(place);
         ArgumentException.ThrowIfNullOrEmpty(userFolder);
@@ -175,6 +176,7 @@ public static class LauncherUpdateExchange
             if (windows) foreach (var option in (string[])["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]) start.ArgumentList.Add(option);
             foreach (var argument in arguments) start.ArgumentList.Add(argument);
             using var helper = Process.Start(start);
+            if (helper is not null) started?.Invoke(helper.Id);
             for (var clock = Stopwatch.StartNew(); clock.Elapsed < begin; await Task.Delay(50).ConfigureAwait(false))
                 if (File.Exists(began)) return true;
             // It may still begin later, when nobody would expect it: it ends itself without its mark.
@@ -191,7 +193,8 @@ public static class LauncherUpdateExchange
         var path = Path.Combine(userFolder, ResultName);
         try
         {
-            if (!File.Exists(path)) return null;
+            // An empty one is still being written, by the helper of a build before this rule: whoever took it away would lose the answer. (ARC-DEV-6648)
+            if (!File.Exists(path) || new FileInfo(path).Length == 0) return null;
             var text = new FileInfo(path).Length <= MaxResultBytes ? File.ReadAllText(path).Trim() : "";
             File.Delete(path);
             return new(text == "updated", text);

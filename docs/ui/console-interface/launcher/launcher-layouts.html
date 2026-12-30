@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launcher, three grey layouts</title>
+<!-- ARC-UI-6736. Grey layouts of our own, no art of the original, example folders and dates. Opens from the disk, needs nothing else.
+     One model (pages, rows, notices, jobs) and three ways to draw it. The address holds the place: #v=1&s=ready&k=1&w=1920&d=pad&hd=1&cap=1
+     The launcher itself: arrows, Enter, Esc, Q and E, or a pad (cross, A, B, LB, RB), a mouse, a finger.
+     The page around it: 1 2 3 layout, comma and full stop state, T size of the text, W window, D device in hand, C caption, L the row of a later task, M measure. -->
+<style>
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #000; }
+/* Arial and Liberation Sans have the same widths, so the text breaks alike on macOS, Windows and Linux. */
+body { font-family: Arial, "Liberation Sans", Helvetica, sans-serif; color: #f2f2f2; }
+#caption { height: 54px; padding: 0 16px; display: flex; gap: 10px; align-items: center; font-size: 16px; white-space: nowrap; overflow: hidden; }
+#caption button, #caption select { font: inherit; padding: 6px 10px; background: #333; color: #fff; border: 1px solid #777; border-radius: 4px; }
+#hold { position: absolute; transform-origin: 0 0; }
+#stage { --k: 1; position: relative; height: 1080px; overflow: hidden; background: #161616; font-size: calc(32px * var(--k)); line-height: 1.2; user-select: none; }
+.s { font-size: calc(26px * var(--k)); } .h { font-size: calc(30px * var(--k)); line-height: 1.3; } .t { font-size: calc(40px * var(--k)); font-weight: 700; } .big { font-size: calc(46px * var(--k)); font-weight: 700; }
+.d { color: #c8c8c8; } .bo { font-weight: 700; }
+.row { display: flex; align-items: center; gap: 16px; } .col { display: flex; flex-direction: column; } .grow { flex: 1; min-width: 0; } .wrap { flex-wrap: wrap; }
+.panel { background: #262626; border: 2px solid #5a5a5a; }
+[data-f] { cursor: pointer; }
+.btn { min-height: 64px; padding: 10px 22px; border: 2px solid #808080; border-radius: 6px; background: #383838; display: flex; align-items: center; justify-content: center; text-align: center; gap: 12px; }
+.on { background: #6a6a6a; border-color: #c8c8c8; font-weight: 700; } .on::before { content: "\2713"; }
+.off { color: #a8a8a8; border-style: dashed; background: transparent; cursor: default; }
+/* The focus has two signs: a bright fill and a frame of 4 px that stands off. */
+.fo { background: #f2f2f2 !important; color: #111 !important; border-color: #f2f2f2 !important; outline: 4px solid #f2f2f2; outline-offset: 4px; }
+.fo * { color: #111 !important; }
+.scroll { overflow-y: auto; overflow-x: hidden; padding: 10px; }
+.scroll::-webkit-scrollbar { width: 16px; } .scroll::-webkit-scrollbar-track { background: #3a3a3a; } .scroll::-webkit-scrollbar-thumb { background: #c8c8c8; border: 2px solid #3a3a3a; }
+.bar { height: 36px; background: #111; border: 2px solid #999; } .bar i { display: block; height: 100%; background: #bdbdbd; }
+.g { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6em; height: 1.6em; padding: 0 .3em; border: 3px solid currentColor; border-radius: .8em; font-weight: 700; line-height: 1; } .g.sh { border-radius: .3em; }
+.foot { position: absolute; left: 32px; right: 32px; bottom: 16px; min-height: 52px; display: flex; justify-content: space-between; align-items: center; gap: 30px; }
+.foot .pr { display: flex; gap: 34px; margin-left: auto; } .foot .pr span { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.sample { background: #101010; border: 2px dashed #8a8a8a; padding: 14px; display: flex; align-items: center; justify-content: center; text-align: center; color: #c8c8c8; }
+/* The prompts stay in sight under a box. */
+.over { position: absolute; inset: 0 0 80px 0; background: #000b; display: flex; align-items: center; justify-content: center; z-index: 5; }
+.box { width: 860px; max-height: 960px; background: #262626; border: 2px solid #aaa; padding: 28px; display: flex; flex-direction: column; gap: 12px; }
+.tab { min-height: 64px; min-width: 150px; padding: 8px 22px; border: 2px solid #5a5a5a; background: #202020; display: flex; align-items: center; justify-content: center; }
+.tab.at { background: #555; border-color: #c8c8c8; text-decoration: underline; text-underline-offset: 8px; }
+/* 1: rows of buttons in the panel in the middle */
+.v1 .main { position: absolute; left: 50%; transform: translateX(-50%); top: 32px; bottom: 84px; width: 1560px; padding: 22px 30px; gap: 14px; }
+.v1 .line { display: flex; align-items: center; gap: 12px 16px; padding: 7px 0; } .v1 .line > .name { width: calc(300px * var(--k)); flex: none; }
+.v1 .notice { justify-content: space-between; padding: 12px 0; border-bottom: 2px solid #4a4a4a; }
+.v1 .help { min-height: calc(92px * var(--k)); border-top: 2px solid #5a5a5a; padding: 12px 10px 0; }
+/* 2: a list and the details of the line in focus */
+.v2 .head { position: absolute; left: 32px; right: 32px; top: 24px; }
+.v2 .main { position: absolute; left: 32px; right: 32px; top: calc(72px + 40px * var(--k)); bottom: 84px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.v2 .li { min-height: 76px; padding: 12px 22px; background: #2a2a2a; border: 2px solid #484848; display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 14px; } .v2 .li > * { min-width: 0; overflow-wrap: anywhere; } .v2 .li > b { flex: none; } .v2 .li.step { background: transparent; border-color: transparent; border-bottom-color: #484848; }
+.v2 .li.cur:not(.fo) { background: #555; border-color: #c8c8c8; } .v2 .li.play { min-height: 120px; }
+.v2 .li > :last-child:not(:first-child) { text-align: right; }
+.v2 .fact { display: flex; justify-content: space-between; gap: 24px; padding: 14px 0; border-bottom: 2px solid #484848; } .v2 .fact > :last-child { text-align: right; overflow-wrap: anywhere; }
+.v2 .det { padding: 30px 34px; gap: 20px; } .v2 .det .btn { justify-content: flex-start; min-height: 72px; }
+/* 3: a rail with Play at the left, tiles at the right */
+.v3 .rail { position: absolute; left: 0; top: 0; bottom: 0; width: calc(270px + 150px * var(--k)); padding: 32px 28px 84px 32px; background: #202020; border-right: 2px solid #5a5a5a; gap: 14px; }
+.v3 .rail .p { min-height: 150px; border: 3px solid #c8c8c8; background: #4a4a4a; } .v3 .rail .p.off { background: transparent; } .v3 .rail .e { min-height: 84px; padding: 8px 20px; border: 2px solid #484848; background: #2a2a2a; display: flex; flex-direction: column; justify-content: center; }
+.v3 .rail .e.at:not(.fo) { background: #555; border-color: #c8c8c8; }
+.v3 .main { position: absolute; left: calc(270px + 150px * var(--k)); right: 0; top: 0; bottom: 84px; padding: 32px 32px 0 32px; gap: 14px; }
+.v3 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(520px * var(--k)), 1fr)); gap: 20px; align-content: start; }
+.v3 .tile { min-height: 132px; padding: 16px 24px; border: 2px solid #808080; border-radius: 10px; background: #303030; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.v3 .wide { grid-column: 1 / -1; } .v3 .two { display: inline-flex; gap: 22px; } .v3 .two b { text-decoration: underline; text-underline-offset: 6px; }
+/* The titles and the help begin where the tiles do. */
+.v3 .main > .big, .v3 .main > .help { padding-left: 10px; }
+.v3 .help { min-height: calc(86px * var(--k)); border-top: 2px solid #5a5a5a; padding-top: 12px; }
+/* The name of the build stands in the rail, so the prompts have the whole width at 150 %. */
+.v3 .foot .build { position: absolute; left: calc(-270px - 150px * var(--k)); white-space: nowrap; }
+.v3 .foot { left: calc(302px + 150px * var(--k)); }
+#out { position: absolute; z-index: 20; left: 40px; top: 80px; right: 40px; max-height: 80%; overflow: auto; background: #000; border: 2px solid #fff; padding: 16px; font: 15px/1.4 monospace; white-space: pre-wrap; }
+</style>
+<div id="caption"></div><div id="hold"><div id="stage"></div></div>
+<script>
+// ---------------------------------------------------------------- the model: what the launcher says and asks, the same for every layout
+const OnOff = ['Off', 'On'], Looks = ['A: near original', 'B: softer', 'C: brighter'];
+// A key is named only while mouse or keys are in hand.
+const byKey = (m, text) => ['keys', 'mouse'].includes(m.dev) ? text : '';
+const needHd = m => m.val.hd ? '' : 'Needs HD On.';
+const glow = m => needHd(m) || (m.val.glow ? '' : 'Needs the glow On.');
+// kind: pick (all choices fit beside each other), list (many or long choices), do (buttons), open (a page below), note (is only read)
+const Rows = {
+  screen: [
+    { id: 'window', name: 'Window', kind: 'pick', opts: ['Fullscreen', 'Fullscreen (Windowed)', 'Windowed'], help: (m, i) => ['The game alone on the screen; the system’s bars stay away.', 'A window without borders over the whole screen; the system’s bars and overlays can come over the game.', 'An ordinary window.'][i] + (m.v === 2 ? ' Takes hold after a short rest on the choice, or with Play.' : ' Changes at once.') + byKey(m, ' F11 does the same in the game.') },
+    { id: 'monitor', name: 'Monitor', kind: 'list', opts: ['The system’s choice', 'Monitor 1', 'Monitor 2'], help: 'The monitor the game opens on. Shown only with two or more monitors.' },
+    { id: 'zoom', name: 'World zoom', kind: 'pick', opts: ['Auto', '1x', '2x', '3x', '4x'], bar: [3, 4], off: needHd, help: 'How large the world is drawn. Auto fits the interface; 3x and 4x need a larger window.' },
+    { id: 'shape', name: 'Picture shape', kind: 'pick', opts: ['Full width', 'Original 4:3'], off: needHd, help: (m, i) => (i ? 'The original’s screen with black bars, for mouse and keyboard.' : 'The world fills the whole window.') + (m.dev === 'pad' ? ' With the gamepad in hand the game always fills the window, never 4:3.' : '') },
+  ],
+  hd: [
+    { id: 'hd', name: 'HD', kind: 'pick', opts: OnOff, help: (m, i) => i ? 'HD pictures, fonts and light.' + byKey(m, ' H in the game shows the original look for comparison.') : 'Only the original look; the game cannot switch HD on.' },
+    { id: 'archive', name: 'Installed HD', kind: 'do', value: m => m.hdDate ? 'of ' + m.hdDate : 'none', btns: ['Install from archive…'], go: ['job:hd'], help: 'Installs the HD from steamwoven-hd.zip, made on another of your devices. The old one stays until the new one is whole.' },
+    { id: 'archfolder', name: 'HD archives', kind: 'do', value: () => 'Downloads: no newer HD', btns: ['Change…', 'Forget'], go: ['page:folders', 'say:The folder is forgotten. The next install remembers its own.'], help: 'The folder where the launcher looks for a newer HD each time it opens. It installs nothing by itself.' },
+    { id: 'pack', name: 'HD source', kind: 'pick', opts: ['Auto', 'Game', 'Custom'], skip: [2], help: ['Takes the installed HD, wherever it is. Read at the next start.', 'Only the HD beside the game. Read at the next start.', 'Opens the list of folders; the HD is read from the one you pick at the next start.'] },
+    { id: 'effects', name: 'HD effects', kind: 'open', value: m => m.val.glow ? 'glow on' : 'glow off', off: needHd, help: 'The glow of the bottom strip and the light of the world, with a live sample.' },
+    { id: 'fonts', name: 'HD fonts', kind: 'open', value: () => 'nine places', off: needHd, help: 'The font of each place of the interface, with a sample of each.' },
+  ],
+  effects: [
+    { id: 'glow', name: 'Glow of the strip', kind: 'pick', opts: OnOff, help: 'Lamps and columns of the bottom strip glow.' },
+    { id: 'strength', name: 'Strength', kind: 'pick', opts: ['Weak', 'Medium', 'Strong'], off: glow, help: 'How strong the glow is.' },
+    { id: 'lamps', name: 'Experience lamps', kind: 'pick', opts: OnOff, off: glow, help: 'The lamps of experience glow.' },
+    { id: 'health', name: 'Health column', kind: 'pick', opts: OnOff, off: glow, help: 'The red column glows.' },
+    { id: 'fatigue', name: 'Fatigue column', kind: 'pick', opts: OnOff, off: glow, help: 'The blue column glows.' },
+    { id: 'smooth', name: 'Smooth levels', kind: 'pick', opts: OnOff, off: glow, help: 'The columns rise and fall smoothly instead of in steps.' },
+    { id: 'lground', name: 'Light: ground', kind: 'pick', opts: Looks, help: 'The light of the world on ground and floors.' },
+    { id: 'lobj', name: 'Light: things', kind: 'pick', opts: Looks, help: 'The light of the world on walls, things and roofs.' },
+    { id: 'lpeople', name: 'Light: people', kind: 'pick', opts: Looks, help: 'The light of the world on people and light sources.' },
+    { id: 'edef', name: 'Defaults', kind: 'do', value: () => 'this page only', btns: ['Back to defaults'], go: ['say:HD effects are back at their defaults.'], help: 'Puts this page back to its defaults and leaves every other page alone.' },
+  ],
+  fonts: [
+    ...[['General text', ['Alegreya SemiBold (default)', 'Cantora One', 'Yrsa SemiBold', 'Gentium Book Plus Bold', 'Grenze SemiBold', 'Old HD font', 'Original font'], 'A quiet road leads north'], ['Titles and names', 0, 'Strength  Level: 12'], ['Menu buttons', 0, 'Single Player'], ['Numbers', 0, '0123456789'], ['Hit chance', 0, '95%  64%'],
+      ['Technology page', 0, 'Herbology'], ['Schematic name', 0, 'Healing Salve'], ['Spell level line', 0, 'Minimum Level: 10'], ['Newspaper articles', 0, 'Large sea creature seen']]
+      .map(([name, opts, sample], i) => ({ id: 'font' + i, name, kind: 'list', opts: opts || ['Redrawn (default)', 'Font file', 'Original font'], sample, help: 'The font of this place while HD is On. Only fonts whose files are here are offered.' })),
+    { id: 'fdef', name: 'Defaults', kind: 'do', value: () => 'this page only', btns: ['Back to defaults'], go: ['say:HD fonts are back at their defaults.'], help: 'Puts this page back to its defaults and leaves every other page alone.' },
+  ],
+  game: [
+    { id: 'folder', name: 'Game folder', kind: 'do', value: m => m.game ? 'D:\\GOG Games\\Arcanum' : 'none found', btns: ['Choose folder…'], go: ['page:folders'], help: m => m.game ? 'Ready: GOG installation, the verified 1.0.7.4 executable. The folder is only read, never written.' : 'Pick the folder of the installed game. It is only read, never written.' },
+    { id: 'found', name: 'Also found', kind: 'do', value: () => 'C:\\Games\\Arcanum (default folder)', btns: ['Use this one'], go: ['say:The game folder is now C:\\Games\\Arcanum.'], when: m => m.game, help: 'Another folder with a game that can be opened. One line for each.' },
+    { id: 'gog', name: 'GOG installer', kind: 'do', value: () => 'setup_arcanum_….exe', btns: ['Unpack it…'], go: ['job:gog'], help: 'Unpacks your GOG installer into a new folder with the free innoextract tool. The installer is not changed.' },
+    { id: 'steamrow', name: 'Steam copy', kind: 'do', value: () => 'your own copy', btns: ['Steps for Steam…'], go: ['page:steam'], help: 'Four steps with the Steam console; the launcher notices the download and copies the game.' },
+    { id: 'rules', name: 'Rules', kind: 'pick', opts: ['Steamwoven', 'Original'], help: ['The original game with the recorded fixes. Can also be changed in the game’s Options.', 'The retail 1.0.7.4 rules, bugs included. Can also be changed in the game’s Options.'] },
+    { id: 'movies', name: 'Start-up movies', kind: 'pick', opts: ['Play', 'Skip'], help: 'The three movies before the main menu. Every other movie plays as before.' },
+    { id: 'balance', name: 'Balance options', kind: 'do', value: () => 'nothing changed', btns: ['Open…'], go: ['say:Later, #6064: a page made from the list of options.'], when: m => m.later, help: 'Later, #6064: a page made from the list of options; only with the Steamwoven rules.' },
+  ],
+  steam: [
+    { id: 's1', name: '1. Open console', kind: 'do', value: () => 'Steam runs, signed in', btns: ['Open'], go: ['say:Asked Steam to open its console.'], help: 'If no console shows, quit Steam and start it with the -console option.' },
+    { id: 's2', name: '2. Copy command', kind: 'do', value: () => 'download_depot 500810 500811', btns: ['Copy'], go: ['say:Copied. Paste it into the Steam console and press Enter.'], help: 'Paste it into the Steam console and press Enter. Steam downloads about 1.2 GB.' },
+    { id: 's3', name: '3. Wait here', kind: 'note', value: () => 'Downloading: 412 of 1144 MB', note: 'Waiting > Downloading > Found > Importing > Done' },
+    { id: 's4', name: '4. Copy into', kind: 'do', value: () => 'C:\\Users\\Player\\Games\\Arcanum', btns: ['Change…'], go: ['page:folders'], help: 'A new or empty folder. The game is copied there by itself when the download is whole.' },
+    { id: 's5', name: 'If nothing happens', kind: 'do', value: () => 'use what is there', btns: ['Import now', 'It is elsewhere…'], go: ['job:steam', 'page:folders'], help: 'Imports the finished download now, or lets you pick the folder the console names.' },
+  ],
+  folders: [
+    { id: 'f0', name: '..', kind: 'do', value: () => 'Up one level', btns: ['Up'], go: ['say:One level up.'], help: 'D:\\GOG Games. The list begins at the folder that is in use.' },
+    { id: 'f1', name: 'This folder', kind: 'do', value: () => asked()[1], btns: ['Use it'], go: ['use'], help: 'The launcher’s own list for the pad. With mouse, keys or a finger the system’s window opens as today.' },
+    ...['data', 'modules', 'Players'].map((n, i) => ({ id: 'f' + (i + 2), name: n + '\\', kind: 'do', value: () => 'folder', btns: ['Open'], go: ['say:Opened ' + n + '.'], help: 'A folder.' })),
+  ],
+  advanced: [
+    { id: 'always', name: 'Show this screen', kind: 'pick', opts: ['When needed', 'At every start'], help: m => 'When needed: at the first start, when something is missing or a new build is out.' + (m.dev === 'touch' ? '' : m.dev === 'pad' ? ' View held at the start always opens it.' : ' Shift held at the start always opens it.') },
+    { id: 'look', name: 'Look for new builds', kind: 'pick', opts: OnOff, help: 'Asks GitHub once at every start. Nothing is downloaded without your press.' },
+    { id: 'buildrow', name: 'This build', kind: 'do', value: () => 'alpha, 2026-12-20: newest', btns: ['Open its page'], go: ['say:The page of the builds opens in the browser.'], help: 'The page of the builds, for an install by hand.' },
+    { id: 'hold', name: 'Hold to quit', kind: 'pick', opts: OnOff, help: m => m.dev === 'pad' || m.dev === 'touch' ? 'For the keyboard: holding the keys that close the window quits without the question.' : 'Holding Alt+F4 (Cmd+Q on a Mac) quits without the question.' },
+    { id: 'thread', name: 'Drawing thread', kind: 'pick', opts: ['Safe', 'Separate'], help: ['The safe way to draw.', 'Faster, but experimental: it may crash. The game restarts once. Not applied on a Mac with Metal.'] },
+    { id: 'debug', name: 'Debug mode', kind: 'pick', opts: OnOff, help: m => 'For testing, not for play: every area of the world map is open.' + byKey(m, ' W travels there.') },
+    { id: 'reset', name: 'Reset settings', kind: 'do', value: () => 'all but HD and monitor', btns: ['Reset…'], go: ['ask'], help: 'Puts the settings back to their defaults. The game folder, the monitor and the choices of HD stay.' },
+  ],
+};
+const Pages = [['play', 'Play'], ['screen', 'Screen'], ['hd', 'HD'], ['game', 'Game'], ['advanced', 'Advanced']];
+const Sub = { effects: ['hd', 'HD effects'], fonts: ['hd', 'HD fonts'], steam: ['game', 'Install from Steam'], folders: ['game', 'Choose the game folder'] };
+// What needs the player, one sentence with one button each.
+const Notices = {
+  ready: [],
+  first: [['nfolder', 'Arcanum was found in D:\\GOG Games\\Arcanum.', 'Another folder…', 'page:game', 'GOG installation, the verified 1.0.7.4 executable. The folder is only read, never written.'], ['nrules', 'Rules: Steamwoven, the original with fixes.', 'Change…', 'row:rules', 'Original keeps the retail 1.0.7.4 rules, bugs included.'], ['nhd', 'No HD yet. The game plays without it.', 'Install HD…', 'job:hd', 'Takes steamwoven-hd.zip, made on another of your devices.']],
+  missing: [['ways1', 'The game is installed on this device.', 'Choose folder…', 'page:folders', 'Pick the folder that holds Arcanum.exe. It is only read, never written.'], ['ways2', 'I have the installer from GOG.', 'Unpack it…', 'job:gog', 'Unpacks setup_arcanum_….exe into a new folder. The installer is not changed.'], ['ways3', 'I own the game on Steam.', 'Steps for Steam…', 'page:steam', 'Four steps with the Steam console; the launcher copies the game when the download is done.']],
+  newer: [['nbuild', 'A new build of 2026-12-29 is out, 214&nbsp;MB.', 'Download it', 'job:build', 'The game restarts only when you say so; the present build is kept beside the new one.'], ['nnewhd', 'A newer HD of 2026-12-28 is in Downloads.', 'Install it', 'job:hd', 'The present HD of 2026-12-20 stays until the new one is whole.']],
+  gone: [['ngone', 'The game folder D:\\GOG Games\\Arcanum is gone.', 'Find it…', 'page:game', 'It may lie on a disk that is not attached. Attach it and open the launcher again, or pick another folder.'], ['nfail', 'The new build was not installed: GitHub did not answer.', 'Try again', 'job:build', 'Nothing was changed. The page of the builds is under Advanced.']],
+  restart: [['nready', 'The build of 2026-12-29 is ready.', 'Restart now', 'say:The launcher restarts as the new build.', 'The present build is kept in the folder “Arcanum Steamwoven previous build”.']],
+};
+const Heads = { ready: 'Ready to play', first: 'Welcome. Everything is ready to play', missing: 'Arcanum is not here yet. Which is true?', newer: 'Ready to play', gone: 'The game cannot start yet', restart: 'Ready to play' };
+// Work under way: its steps, how far it is, what happens to the game, and whether Play stays.
+const Jobs = {
+  hd: { title: 'Installing the HD of 2026-12-28', steps: ['Check the archive', 'Unpack', 'Put in place'], at: 1, share: .44, line: '1.4 of 3.2 GB', word: m => (m.hdDate ? 'The HD you have stays until the new one is whole. ' : '') + 'Play comes back when this ends.', ask: 'Stop the installation?', cancel: m => m.hdDate ? 'The HD you have stays.' : 'The game plays without HD.' },
+  build: { title: 'Downloading the build of 2026-12-29', steps: ['Download', 'Check and unpack', 'Restart when you say so'], at: 0, share: .38, line: '82 of 214 MB', word: 'The game you have stays as it is. You can play now, which stops the download.', ask: 'Stop the download?', cancel: 'The build you have stays.', play: 1 },
+  gog: { title: 'Unpacking the GOG installer', steps: ['Check the installer', 'Verify its checksums', 'Unpack the files', 'Check the game folder'], at: 2, share: .62, line: '3120 of 5034 files, 745 of 1201 MB', word: 'The game goes into C:\\Users\\Player\\Games\\Arcanum and is chosen by itself. The installer is not changed.', ask: 'Stop the unpacking?', cancel: 'The files written so far stay in that folder.' },
+  steam: { title: 'Copying the game from Steam', steps: ['Check the download', 'Copy the files', 'Check the game folder'], at: 1, share: .5, line: '2517 of 5034 files, 572 of 1144 MB', word: 'The game goes into C:\\Users\\Player\\Games\\Arcanum and is chosen by itself. Steam’s own copy stays.', ask: 'Stop the copying?', cancel: 'The files written so far stay in that folder.' },
+  prepare: { title: 'Preparing the game data', steps: ['Check the game data', 'Prepare it from your Arcanum.exe', 'Save it'], at: 1, share: .3, line: '427 of 1423', word: 'Only at the first start, about half a minute. The game starts by itself after it; your folder is not changed.', ask: 'Stop the preparation?', cancel: 'The next Play begins it again.' },
+};
+const Scenes = [['ready', 'Ready to play'], ['first', 'First run, game found'], ['missing', 'First run, no game'], ['newer', 'New build and newer HD'], ['restart', 'New build is ready'], ['gone', 'Folder gone, update failed'], ['job:hd', 'HD install under way'], ['stop:hd', 'Question before a stop'], ['job:build', 'Build download under way'], ['stop:gog', 'Question, GOG installer'], ['job:gog', 'GOG installer under way'], ['job:steam', 'Steam copy under way'], ['job:prepare', 'First start prepares data'],
+  ['screen', 'Page Screen'], ['hd', 'Page HD'], ['effects', 'HD effects'], ['fonts', 'HD fonts'], ['game', 'Page Game'], ['steam', 'Steps for Steam'], ['folders', 'Folder list of the pad'], ['advanced', 'Page Advanced']];
+
+// ---------------------------------------------------------------- the state
+const q = new URLSearchParams(location.hash.slice(1));
+const m = { v: +(q.get('v') || 1), k: +(q.get('k') || 1), w: +(q.get('w') || 1920), dev: q.get('d') || 'pad', cap: q.get('cap') !== '0', later: +(q.get('later') || 0), focus: null, say: '', pick: null,
+  val: { window: +(q.get('win') || 0), hd: +(q.get('hd') ?? 1), strength: 1, lamps: 1, health: 1, fatigue: 1, smooth: 1, glow: 1, look: 1 } };
+function scene(s) {
+  m.scene = s; m.say = ''; m.pick = null; m.focus = null; m.from = null; m.trail = [];
+  m.job = /^(job|stop):/.test(s) ? s.slice(s.indexOf(':') + 1) : null;
+  if (s.startsWith('stop:')) m.pick = 'stop';
+  if (s in Notices) m.play = s; else m.play ??= 'ready';
+  m.page = s in Notices || m.job ? 'play' : s;
+  m.game = !['missing', 'gone'].includes(m.play); m.hdDate = ['first', 'missing'].includes(m.play) ? '' : '2026-12-20';
+  draw();
+}
+const rows = () => (Rows[m.page] || []).filter(r => !r.when || r.when(m));
+const row = id => Object.values(Rows).flat().find(r => r.id === id);
+// A page below another remembers who opened it: [page, control], the last opener at the end; without one its place in Sub counts.
+const opener = () => m.trail?.at(-1) || [Sub[m.page][0], { effects: 'effects', fonts: 'fonts', steam: 'steamrow', folders: 'folder' }[m.page]];
+const topPage = () => { if (!Sub[m.page]) return m.page; const root = m.trail?.[0]?.[0]; return !root || root === 'play' ? Sub[m.page][0] : Sub[root]?.[0] || root; };
+// What the list of folders is asked for, by the line that opened it.
+const asked = () => ({ archfolder: ['Choose the folder of the HD archives', 'D:\\Downloads'], pack: ['Choose the folder of the HD', 'D:\\HD'], s4: ['Choose a new or empty folder', 'C:\\Users\\Player\\Games'], s5: ['Choose the downloaded folder', 'D:\\Steam\\depot_500811'] }[opener()[1]?.split(/[:!]/)[0]] || [Sub.folders[1], 'D:\\GOG Games\\Arcanum']);
+const val = r => m.val[r.id] ?? 0;
+const why = r => r.off?.(m) || '';
+const fit = r => r.opts.map((_, i) => i).filter(i => !r.bar?.includes(i));
+const helpOf = (r, at) => (why(r) ? why(r) + ' ' : '') + (typeof r.help === 'function' ? r.help(m, at ?? val(r)) : Array.isArray(r.help) ? r.help[at ?? val(r)] : r.help || '');
+const say = x => typeof x === 'function' ? x(m) : x;
+const playHelp = () => m.game ? `Starts the game: ${['Steamwoven', 'Original'][m.val.rules ?? 0]} rules, HD ${m.val.hd && m.hdDate ? 'On' : 'Off'}, ${['fullscreen', 'fullscreen (windowed)', 'a window'][m.val.window]}, from D:\\GOG Games\\Arcanum.` : 'Play waits for the game folder.';
+function help() {
+  if (m.say) return m.say;
+  const f = m.focus || '', id = f.split(/[:!]/)[0], n = Notices[m.play].find(n => n[0] === id), r = row(id);
+  if (f === 'play') return playHelp();
+  if (f === 'quit') return 'Closes the launcher. Every choice is saved already.';
+  if (f === 'cancel') return 'Cancel asks first. ' + say(Jobs[m.job].cancel);
+  if (f.startsWith('tab:')) return { play: 'Play, and what needs you.', screen: 'The window, the monitor and how the world is drawn.', hd: 'HD pictures, effects and fonts.', game: 'The game folder, installing it, and the rules.', advanced: 'The launcher itself, testing, reset.' }[f.slice(4)];
+  if (n) return n[4];
+  return r ? helpOf(r, f.includes(':') ? +f.split(':')[1] : undefined) : '';
+}
+
+// ---------------------------------------------------------------- parts
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const F = (id, c, inner, st = '') => `<div data-f="${id}" class="${c}${m.focus === id ? ' fo' : ''}" style="${st}">${inner}</div>`;
+const G = s => `<i class="g ${s.length > 1 ? 'sh' : ''}" style="font-style:normal">${s}</i>`;
+const btns = r => r.kind === 'open' ? ['Open…'] : r.btns;
+const options = (r, c = 'btn') => r.opts.map((o, i) => why(r) || r.bar?.includes(i) ? `<div class="${c} off${i === val(r) ? ' on' : ''}">${o}</div>` : F(r.id + ':' + i, `${c}${i === val(r) ? ' on' : ''}`, o)).join('');
+const progress = j => `<div class="bar"><i style="width:${j.share * 100}%"></i></div><div>${j.line}</div>`;
+/** What A does with the thing in focus; empty when it does nothing. */
+function verb() {
+  const f = m.focus || '', [, id, sign, at] = f.match(/^(\w+?)(?:([:!])(\w+))?$/) || [], n = Notices[m.play].find(n => n[0] === f), r = row(id), plain = t => t.replace('…', '');
+  if (f === 'play') return 'Play'; if (f === 'quit') return 'Quit'; if (f === 'cancel') return 'Cancel';
+  if (id === 'stop') return at === 'yes' ? 'Stop' : 'Go on';
+  if (id === 'ask') return at === 'yes' ? 'Reset' : 'Keep';
+  if (id === 'tab') return m.v === 3 || at === topPage() ? '' : 'Open';
+  if (n) return plain(n[2]);
+  if (!r || why(r)) return '';
+  if (sign === ':') return +at === val(r) && !m.pick && m.v === 1 ? '' : r.skip?.includes(+at) ? 'Open' : 'Choose';
+  if (r.opts) return m.v === 3 && r.opts.length === 2 ? 'Change' : 'Choices';
+  if (r.kind === 'open') return 'Open';
+  return sign === '!' || r.btns.length === 1 ? plain(r.btns[+at || 0]) : 'Choices';
+}
+/** Where B leads. */
+const backTo = () => m.pick === 'stop' ? 'Go on' : m.pick ? 'Close' : m.job ? (m.focus === 'cancel' ? '' : 'To Cancel') : m.v === 2 && /^\w+[:!]\d/.test(m.focus || '') ? 'To the list' : Sub[m.page] && opener()[0] !== 'play' ? 'To ' + (Pages.find(p => p[0] === opener()[0])?.[1] || 'the steps') : m.page !== 'play' ? 'To Play' : m.focus === 'quit' ? '' : 'To Quit';
+const pageAt = () => Pages.findIndex(p => p[0] === topPage());
+const canTurn = by => !m.pick && !m.job && (m.page === 'folders' || Pages[pageAt() + by] !== undefined);
+const prompts = () => {
+  const [a, b, l, r] = { pad: ['A', 'B', 'LB', 'RB'], keys: ['Enter', 'Esc', 'Q', 'E'] }[m.dev] || [], back = backTo(), does = verb(), turns = (canTurn(-1) ? G(l) : '') + (canTurn(1) ? G(r) : '');
+  if (!a) return '';
+  return (does ? `<span>${G(a)} ${does}</span>` : '') + (back ? `<span>${G(b)} ${back}</span>` : '') + (turns ? `<span>${turns} ${m.page === 'folders' ? 'Ten rows' : 'Pages'}</span>` : '');
+};
+const foot = () => `<div class="foot s"><div class="d build">alpha · 2026-12-20</div><div class="pr">${prompts()}</div></div>`;
+// Beside the pages; the first page has none before it, the last none after it, and the place stays.
+const sideSign = (sign, by) => m.dev !== 'pad' || m.job ? '' : m.page !== 'folders' && Pages[pageAt() + by] ? G(sign) : `<span style="visibility:hidden">${G(sign)}</span>`;
+const tabs = () => `<div class="row" style="gap:8px">${sideSign('LB', -1)}${Pages.map(([id, n]) => m.job ? `<div class="tab off">${n}</div>` : F('tab:' + id, 'tab' + (topPage() === id ? ' at' : ''), n + (id === 'play' && topPage() !== 'play' && Notices[m.play].length ? ' (!)' : ''))).join('')}${sideSign('RB', 1)}</div>`;
+const title = () => m.page === 'folders' ? asked()[0] : Sub[m.page]?.[1];
+const overlay = () => {
+  if (m.pick === 'ask') return `<div class="over"><div class="box"><div class="t">Reset the settings?</div><div class="h">The game folder, the monitor and the choices of HD stay.</div>${F('ask:no', 'btn', 'Keep them')}${F('ask:yes', 'btn', 'Reset')}</div></div>`;
+  if (m.pick === 'stop') return `<div class="over"><div class="box"><div class="t">${Jobs[m.job].ask}</div><div>${say(Jobs[m.job].cancel)}</div>${F('stop:no', 'btn', 'Go on')}${F('stop:yes', 'btn', 'Stop')}</div></div>`;
+  if (!m.pick) return '';
+  const r = row(m.pick);
+  return `<div class="over"><div class="box"><div class="t">${r.name}</div>${r.sample ? `<div class="sample">${r.sample}</div>` : ''}<div class="scroll col" style="gap:14px">${r.opts ? options(r) : r.btns.map((b, i) => F(r.id + '!' + i, 'btn', b)).join('')}</div><div class="h d">${helpOf(r)}</div></div></div>`;
+};
+
+// ---------------------------------------------------------------- 1: the present look put in order: pages, rows of buttons, a line of help, Play always below
+function draw1() {
+  const j = Jobs[m.job], line = r => {
+    if (r.kind === 'note') return `<div class="line"><div class="name">${r.name}</div><div class="col" style="gap:6px"><b>${r.value(m)}</b><span class="s d">${esc(r.note)}</span></div></div>`;
+    const right = r.kind === 'pick' ? options(r) : r.kind === 'list' ? F(r.id, 'btn grow', `${r.opts[val(r)]} ▾`, 'flex:0 1 auto') + (r.sample ? `<div class="sample grow">${r.sample}</div>` : '')
+      : `<div class="grow">${r.value(m)}</div>` + btns(r).map((b, i) => why(r) ? `<div class="btn off">${b}</div>` : F(r.id + '!' + i, 'btn', b)).join('');
+    return `<div class="line"><div class="name">${r.name}</div><div class="row wrap grow" style="gap:12px">${right}${why(r) ? `<span class="s d">${why(r)}</span>` : ''}</div></div>`;
+  };
+  const body = j ? `<div class="col" style="gap:26px;padding:30px 0"><div class="big">${j.title}</div>${progress(j)}<div class="d">${j.steps.map((s, i) => i < j.at ? s + ' ✓' : i === j.at ? `<b style="color:#fff">${s}</b>` : s).join(' &gt; ')}</div><div>${say(j.word)}</div></div>`
+    : m.page === 'play' ? `<div class="big" style="padding:30px 0 18px">${Heads[m.play]}</div>` + Notices[m.play].map(n => `<div class="line notice"><div class="grow">${n[1]}</div>${F(n[0], 'btn', n[2], 'min-width:320px')}</div>`).join('')
+    : (title() ? `<div class="t" style="padding:4px 0 8px">${title()}</div>` : '') + (m.page === 'effects' && m.k < 1.25 ? `<div class="row" style="align-items:flex-start"><div class="grow">${rows().map(line).join('')}</div><div class="sample" style="position:sticky;top:0;width:330px;height:400px">Live sample of the bottom strip</div></div>` : rows().map(line).join(''));
+  const play = m.game && !(j && !j.play) ? F('play', 'btn bo', 'Play', 'min-width:360px;min-height:88px') : '<div class="btn off" style="min-width:360px;min-height:88px">Play</div>';
+  return `<div class="main panel col">
+    <div class="row" style="justify-content:space-between">${tabs()}<div class="s d">Arcanum Steamwoven</div></div>
+    ${m.page === 'effects' && m.k >= 1.25 ? '<div class="sample" style="height:90px">Live sample of the bottom strip</div>' : ''}<div class="scroll grow">${body}</div><div class="help h">${esc(help())}</div>
+    <div class="row" style="padding:0 10px 6px">${play}${j ? F('cancel', 'btn', 'Cancel', 'min-width:260px;min-height:88px') : F('quit', 'btn', 'Quit', 'min-width:200px;min-height:88px')}</div></div>${foot()}`;
+}
+// ---------------------------------------------------------------- 2: a list of lines at the left, everything about the line in focus at the right
+function draw2() {
+  const j = Jobs[m.job], id = (m.focus || '').split(/[:!]/)[0], ids = rows().map(r => r.id);
+  if (ids.includes(id)) m.line = id; else if (!ids.includes(m.line)) m.line = ids[0];
+  // The signs stand at the value of the line in focus alone, each only while that way leads somewhere.
+  const sign = (r, by, s) => `<span style="visibility:${step(r, by) === null ? 'hidden' : 'visible'}"><b>${s}</b></span>`;
+  const turnable = r => m.focus === r.id ? `${sign(r, -1, '‹')}&ensp;<b>${r.opts[val(r)]}</b>&ensp;${sign(r, 1, '›')}` : r.opts[val(r)];
+  const li = (id, a, b, c = '') => F(id, 'li ' + c, `<div>${a}</div><div class="d">${b}</div>`);
+  let left, right;
+  if (j) {
+    left = j.steps.map((s, i) => `<div class="li step"><div>${s}</div><div class="d">${i < j.at ? '✓ done' : i === j.at ? 'now' : ''}</div></div>`).join('') + (j.play ? F('play', 'li play', '<div class="big">Play</div>') : '') + F('cancel', 'li', '<div>Cancel</div>');
+    right = `<div class="t">${j.title}</div>${progress(j)}<div>${say(j.word)}</div><div class="h d">Cancel asks first. ${say(j.cancel)}</div>`;
+  } else if (m.page === 'play') {
+    const n = Notices[m.play].find(n => n[0] === m.focus);
+    const list = Notices[m.play].map(n => F(n[0], 'li', `<div>${n[1]}</div><b style="white-space:nowrap">${n[2]} ›</b>`)).join(''), play = m.game ? F('play', 'li play', '<div class="big">Play</div>') : '';
+    left = `<div class="big" style="padding:4px 0 22px">${Heads[m.play]}</div>` + (m.game ? play + list : list) + F('quit', 'li', '<div>Quit</div>');
+    // On Play the panel is a plain table of what will start; nothing in it takes the focus.
+    const facts = m.focus === 'play' && m.game ? '<div class="col" style="gap:0">' + [['Build', 'alpha, 2026-12-20'], ['HD', !m.val.hd ? 'Off' : m.hdDate ? 'On, of ' + m.hdDate : 'not installed'], ['Rules', ['Steamwoven', 'Original'][m.val.rules ?? 0]], ['Window', ['Fullscreen', 'Fullscreen (Windowed)', 'Windowed'][m.val.window]], ['Game folder', 'D:\\GOG Games\\Arcanum']].map(([a, b]) => `<div class="fact"><span class="d">${a}</span><span>${b}</span></div>`).join('') + '</div>' : '';
+    right = `<div class="t">${n ? n[2].replace('…', '') : m.focus === 'quit' ? 'Quit' : m.focus?.startsWith('tab:') ? Pages.find(p => 'tab:' + p[0] === m.focus)[1] : 'Play starts'}</div>${facts && !m.say ? facts : `<div>${esc(help())}</div>`}`;
+  } else {
+    const r = row(m.line);
+    left = rows().map(r => r.kind === 'note' ? `<div class="li"><div>${r.name}</div><div class="d">${r.value(m)}</div></div>` : li(r.id, r.name, why(r) ? why(r) : r.opts ? turnable(r) : r.kind === 'open' ? r.value(m) + ' ›' : r.value(m), (r.id === m.line ? 'cur' : ''))).join('');
+    right = `<div class="t">${r.name}</div><div>${esc(help() || helpOf(r))}</div>${r.sample ? `<div class="sample" style="min-height:90px">${r.sample}</div>` : ''}<div class="col" style="gap:14px;padding:4px">${r.opts ? options(r) : btns(r).map((b, i) => why(r) ? `<div class="btn off">${b}</div>` : F(r.id + '!' + i, 'btn', b)).join('')}</div>${m.page === 'effects' ? '<div class="sample" style="height:130px">Live sample of the bottom strip</div>' : ''}`;
+  }
+  return `<div class="head row" style="justify-content:space-between">${tabs()}<div class="s d">${title() || 'Arcanum Steamwoven'}</div></div>
+    <div class="main"><div class="scroll">${left}</div><div class="det panel col scroll">${right}</div></div>${foot()}`;
+}
+// ---------------------------------------------------------------- 3: Play and the pages in a rail that never leaves, large tiles at the right
+function draw3() {
+  const j = Jobs[m.job], now = { screen: ['Fullscreen', 'Fullscreen (Win.)', 'Windowed'][m.val.window], hd: !m.val.hd ? 'Off' : m.hdDate ? 'of ' + m.hdDate : 'not installed', game: m.game ? 'Steamwoven Original'.split(' ')[m.val.rules ?? 0] : 'not found', advanced: '' };
+  const rail = (m.game && !(j && !j.play) ? F('play', 'btn p', '<span class="big">Play</span>') : `<div class="btn p off"><span class="big">Play</span></div>`)
+    + Pages.slice(1).map(([id, n]) => j ? `<div class="e off">${n}</div>` : F('tab:' + id, 'e' + (topPage() === id ? ' at' : ''), `<div>${n}</div>${now[id] ? `<div class="s d">${now[id]}</div>` : ''}`)).join('') + '<div class="grow"></div>' + (j ? '' : F('quit', 'e', 'Quit', 'min-height:64px'));
+  const tile = r => {
+    const wide = r.kind === 'do' || r.kind === 'note' ? ' wide' : '';
+    if (r.kind === 'note') return `<div class="tile wide" style="border-style:dotted"><div class="s d">${r.name}</div><b>${r.value(m)}</b><span class="s d">${esc(r.note)}</span></div>`;
+    const v = why(r) ? why(r) : r.opts?.length === 2 ? `<span class="two">${r.opts.map((o, i) => i === val(r) ? `<b>✓ ${o}</b>` : `<span class="d">${o}</span>`).join('')}</span>` : r.opts ? `<b>${r.opts[val(r)]} ▾</b>` : `<div class="row" style="justify-content:space-between"><span class="grow">${r.value(m)}</span><b>${btns(r).length > 1 ? 'Choose ▾' : btns(r)[0]}</b></div>`;
+    return F(r.id, 'tile' + wide, `<div class="s d">${r.name}</div><div>${v}</div>${r.sample ? `<div class="s d">${r.sample}</div>` : ''}`);
+  };
+  const body = j ? `<div class="big">${j.title}</div><div class="panel col" style="margin:0 10px;padding:34px;gap:26px">${progress(j)}<div class="d">${j.steps.map((s, i) => i < j.at ? s + ' ✓' : i === j.at ? `<b style="color:#fff">${s}</b>` : s).join(' &gt; ')}</div><div>${say(j.word)}</div></div><div style="padding:14px 10px">${F('cancel', 'btn', 'Cancel', 'min-height:88px;width:360px')}</div>`
+    : m.page === 'play' ? `<div class="big">${Heads[m.play]}</div><div class="scroll grow"><div class="tiles">${Notices[m.play].map(n => F(n[0], 'tile wide', `<div>${n[1]}</div><b>${n[2]}</b>`)).join('')}</div></div>`
+    : `<div class="big">${title() || Pages.find(p => p[0] === m.page)[1]}</div>${m.page === 'effects' ? '<div class="sample" style="height:120px;margin:0 10px">Live sample of the bottom strip</div>' : ''}<div class="scroll grow"><div class="tiles">${rows().map(tile).join('')}</div></div>`;
+  return `<div class="rail col">${rail}</div><div class="main col">${body}${j ? '<div class="grow"></div>' : ''}<div class="help h">${esc(help())}</div></div>${foot()}`;
+}
+
+// ---------------------------------------------------------------- drawing, focus and presses
+const stage = document.getElementById('stage'), hold = document.getElementById('hold'), Draw = [, draw1, draw2, draw3];
+const all = () => [...stage.querySelectorAll(m.pick ? '.over [data-f]' : '[data-f]')];
+/** The control a page begins with: Play when the game is ready, else what is missing; on a page its first line. */
+function first() {
+  if (m.pick === 'ask' || m.pick === 'stop') return m.pick + ':no';
+  if (m.pick) { const r = row(m.pick); return r.opts ? r.id + ':' + val(r) : r.id + '!0'; }
+  if (m.job) return 'cancel';
+  if (m.page === 'play') return m.game ? 'play' : Notices[m.play][0][0];
+  const r = rows()[m.page === 'folders' ? 1 : 0];
+  return m.v !== 1 ? r.id : r.kind === 'pick' ? r.id + ':' + val(r) : r.kind === 'list' ? r.id : r.id + '!0';
+}
+function draw() {
+  const kept = [...stage.querySelectorAll('.scroll')].map(s => s.scrollTop), was = m.drawn;
+  stage.style.width = m.w + 'px'; stage.style.setProperty('--k', m.k); // before the drawing, which scrolls to the focus
+  m.focus ??= first();
+  const html = () => { stage.className = 'v' + m.v; stage.innerHTML = Draw[m.v]() + overlay(); };
+  html();
+  if (!all().some(e => e.dataset.f === m.focus)) { m.focus = first(); html(); }
+  m.drawn = [m.v, m.page, m.job, m.pick].join();
+  if (was !== m.drawn) m.since = performance.now();
+  if (was === m.drawn) stage.querySelectorAll('.scroll').forEach((s, i) => s.scrollTop = kept[i] || 0);
+  const f = stage.querySelector('.fo'), s = f?.closest('.scroll');
+  if (s) { const a = (f.closest('.line') || f).getBoundingClientRect(), b = s.getBoundingClientRect(), z = m.zoom || 1, pad = 14 * z; if (a.top < b.top + pad) s.scrollTop -= (b.top + pad - a.top) / z; if (a.bottom > b.bottom - pad) s.scrollTop += (a.bottom - b.bottom + pad) / z; }
+  const c = document.getElementById('caption'); c.style.display = m.cap ? '' : 'none';
+  const h = m.cap ? 54 : 0; m.zoom = Math.min(innerWidth / m.w, (innerHeight - h) / 1080);
+  hold.style.transform = `translate(${Math.max(0, (innerWidth - m.w * m.zoom) / 2)}px,${h}px) scale(${m.zoom})`; hold.style.top = 0; hold.style.left = 0;
+  c.innerHTML = `<b>Layout</b>${['1 Rows', '2 List and details', '3 Rail and tiles'].map((n, i) => `<button data-c="v${i + 1}" style="${m.v === i + 1 ? 'background:#ddd;color:#000' : ''}">${n}</button>`).join('')}<b>State</b><select data-c="s">${Scenes.map(([s, n]) => `<option value="${s}"${s === m.scene ? ' selected' : ''}>${n}</option>`).join('')}</select><button data-c="k">Text ${m.k * 100} %</button><button data-c="w">${m.w === 1920 ? '1920 x 1080' : '1280 x 800'}</button><button data-c="d">In hand: ${m.dev}</button><span>Keys: arrows, Enter, Esc, Q, E; 1 2 3; , .; T W D C L M</span>`;
+  if (!m.quiet) history.replaceState(null, '', `#v=${m.v}&s=${m.scene}&k=${m.k}&w=${m.w}&d=${m.dev}&hd=${m.val.hd}&cap=${+m.cap}${m.later ? '&later=1' : ''}`);
+}
+const go = (page, focus = null) => { if (!Sub[page]) m.trail = []; m.page = page; m.job = null; m.pick = null; m.say = ''; m.focus = focus; if (page === 'play') m.scene = m.play; else m.scene = page; draw(); };
+function run(what, from) {
+  const [k, x] = [what.split(':')[0], what.slice(what.indexOf(':') + 1)];
+  if (k === 'job') scene('job:' + x);
+  else if (k === 'page') below(x, from);
+  else if (k === 'use') { const what = asked()[1]; up(); m.say = 'Chosen: ' + what + '.'; draw(); }
+  else if (k === 'row') { go('game'); m.focus = m.v === 1 ? x + ':0' : x; draw(); }
+  else if (k === 'ask') { m.from = from; m.pick = 'ask'; m.focus = null; draw(); }
+  else { m.pick = null; m.say = x; m.focus = m.from || from; m.from = null; draw(); }
+}
+/** A press of the player: it counts only when it began 250 ms after this screen or box came, so the second of two quick presses does nothing. */
+function press(id) { if (performance.now() - (m.since || 0) >= 250) choose(id); }
+function choose(id) {
+  if (!all().some(e => e.dataset.f === id)) return;
+  m.focus = id; m.say = '';
+  if (id === 'play') return run('say:The game starts here.', id);
+  if (id === 'quit') return run('say:The launcher closes here.', id);
+  if (id === 'cancel') { m.pick = 'stop'; m.focus = null; return draw(); }
+  if (id === 'stop:no') { m.pick = null; m.focus = 'cancel'; return draw(); }
+  if (id === 'stop:yes') { const j = m.job; scene(m.play); m.say = Jobs[j].title.replace(/^(\w+)/, '$1') + ': stopped. ' + say(Jobs[j].cancel); return draw(); }
+  if (id.startsWith('tab:')) return id === 'tab:play' ? go('play') : go(id.slice(4), m.v === 3 ? id : null);
+  if (id.startsWith('ask:')) return run(id === 'ask:yes' ? 'say:Settings reset to the defaults.' : 'say:Nothing was changed.', m.from);
+  const n = Notices[m.play].find(n => n[0] === id); if (n) return run(n[3], id);
+  const [, name, sign, at] = id.match(/^(\w+?)(?:([:!])(\d+))?$/), r = row(name);
+  if (why(r)) return draw();
+  const act = i => r.kind === 'open' ? below(r.id, id) : run(r.go[i], m.pick ? r.id : id);
+  if (sign === '!') return act(+at);
+  if (sign === ':' && r.skip?.includes(+at)) { m.val[name] = +at; return below('folders', m.pick || m.v === 2 ? name : id); }
+  if (sign === ':') { m.val[name] = +at; const back = m.pick || m.v === 2; m.pick = null; m.focus = back ? name : id; return draw(); }
+  if (r.opts) {
+    if (m.v === 2) m.focus = name + ':' + val(r);
+    else if (m.v === 3 && r.opts.length === 2) m.val[name] = 1 - val(r);
+    else { m.pick = name; m.focus = null; }
+    return draw();
+  }
+  if (r.kind === 'open' || r.btns.length === 1) return act(0);
+  if (m.v === 2) m.focus = name + '!0'; else { m.pick = name; m.focus = null; }
+  draw();
+}
+/** Opens a page below another, or goes back to whoever opened this one. */
+function below(page, from) { if (Sub[page]) (m.trail ??= []).push([m.page, from]); go(page); }
+function up() { let [page, line] = opener(); if (!m.trail?.length && m.v === 1 && line) line += '!0'; m.trail?.pop(); go(page, line); }
+/** B: one step back, never an end and never a lost choice. */
+function back() {
+  m.say = '';
+  if (m.pick) { m.focus = m.pick === 'ask' ? m.from : m.pick === 'stop' ? 'cancel' : m.pick; m.pick = null; return draw(); }
+  if (m.job) m.focus = 'cancel';
+  else if (m.v === 2 && /^\w+[:!]\d/.test(m.focus)) m.focus = m.focus.split(/[:!]/)[0];
+  else if (Sub[m.page]) return up();
+  else if (m.page !== 'play') return go('play');
+  else m.focus = 'quit';
+  draw();
+}
+function turn(by) {
+  if (m.pick || m.job) return;
+  if (m.page === 'folders') { const r = rows()[by < 0 ? 0 : rows().length - 1]; m.focus = r.id + (m.v === 1 ? '!0' : ''); return draw(); } // ten rows at a time in a long list
+  const at = Pages.findIndex(p => p[0] === topPage()), to = Math.min(Pages.length - 1, Math.max(0, at + by)); if (to !== at) go(Pages[to][0]); }
+/** The nearest control that way: one that lies in the same row or column first. */
+function next(dir) {
+  const part = e => e.closest('.rail, .head, .det') || 0, box = e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, e }; };
+  const list = all().map(box), me = list.find(b => b.e.dataset.f === m.focus), side = dir === 'l' || dir === 'r'; let best = null, cost = 1e9;
+  for (const b of list) {
+    if (b === me) continue;
+    const ahead = { l: me.l - b.r, r: b.l - me.r, u: me.t - b.b, d: b.t - me.b }[dir]; if (ahead < -2) continue;
+    const apart = side ? Math.max(0, b.t - me.b, me.t - b.b) : Math.max(0, b.l - me.r, me.l - b.r);
+    if (side && apart > 0 && m.v !== 2 && !(m.v === 3 && part(b.e) !== part(me.e))) continue;
+    if (!side && m.v === 2 && part(b.e) !== part(me.e) && b.e.closest('.det')) continue;
+    if (!side && m.v === 3 && part(b.e) !== part(me.e)) continue;
+    const middle = side ? Math.abs((b.t + b.b) - (me.t + me.b)) / 2 : Math.abs(b.l - me.l), c = side ? ahead * 4 + apart * 3 + middle * .2 : Math.round(Math.max(0, ahead) / 24 / m.zoom) * 9999 + apart * 3 + middle * .2;
+    if (c < cost) { cost = c; best = b; }
+  }
+  return best?.e.dataset.f;
+}
+/** The value beside this one that left or right takes; null at an end. What opens a list of folders or cannot be had is passed over. */
+function step(r, by) { for (let i = val(r) + by; i >= 0 && i < r.opts.length; i += by) if (!r.skip?.includes(i) && !r.bar?.includes(i)) return i; return null; }
+/** Layout 2: left and right change the line in focus, as in the game's options. True when the line is one of values. */
+function change(dir) {
+  const r = row(m.focus);
+  if (m.v !== 2 || m.pick || m.job || !'lr'.includes(dir) || !r?.opts) return false;
+  const to = why(r) ? null : step(r, dir === 'r' ? 1 : -1);
+  if (to !== null) m.val[r.id] = to;
+  m.say = ''; draw(); return true;
+}
+/** Where the focus goes from here; empty at an edge. */
+function aim(dir) {
+  let to = next(dir);
+  // Layout 2: right goes to the details of this line, left back to the line; layout 3: left goes back to the page's own entry in the rail.
+  if (m.v === 2 && !m.pick && !m.job && m.page !== 'play' && !m.focus.startsWith('tab')) { const [id, at] = m.focus.split(/[:!]/); if (dir === 'l' && at !== undefined) to = id; else if ('lr'.includes(dir) && at === undefined) to = null; else if (at !== undefined && to && !to.startsWith(id)) to = null; }
+  if (m.v === 3 && !m.pick && !m.job && dir === 'l' && (to === 'play' || to === 'quit' || to?.startsWith('tab:'))) to = m.page === 'play' ? (m.game ? 'play' : to) : 'tab:' + topPage();
+  return to;
+}
+function move(dir, again = false) {
+  if (m.v === 2 && 'lr'.includes(dir) && row(m.focus)?.opts && !m.pick) { if (!again) change(dir); return; } // held, a value changes once
+  m.say = '';
+  const to = aim(dir);
+  if (!to) return draw();
+  m.focus = to;
+  if (m.v === 3 && !m.job && to.startsWith('tab:') && to.slice(4) !== m.page) return go(to.slice(4), to);
+  if (m.v === 3 && !m.job && to === 'play' && m.page !== 'play') return go('play', 'play');
+  draw();
+}
+stage.addEventListener('click', e => { const f = e.target.closest('[data-f]'); if (f) { m.dev = e.pointerType === 'touch' ? 'touch' : e.pointerType ? 'mouse' : m.dev; press(f.dataset.f); } else if (m.pick && e.target.classList.contains('over')) back(); });
+document.getElementById('caption').addEventListener('click', e => outer(e.target.dataset.c));
+document.getElementById('caption').addEventListener('change', e => { scene(e.target.value); e.target.blur(); });
+function outer(c) {
+  if (!c || c === 's') return;
+  if (c[0] === 'v') { m.v = +c[1]; m.focus = m.pick = null; }
+  if (c === 'k') m.k = { 1: 1.25, 1.25: 1.5, 1.5: 1 }[m.k];
+  if (c === 'w') m.w = m.w === 1920 ? 1728 : 1920; // 1280 x 800 in units of a height of 1080
+  if (c === 'd') m.dev = { pad: 'keys', keys: 'mouse', mouse: 'touch', touch: 'pad' }[m.dev];
+  draw();
+}
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase(), dir = { arrowleft: 'l', arrowright: 'r', arrowup: 'u', arrowdown: 'd' }[k];
+  if (e.target.tagName === 'SELECT' || e.metaKey || e.ctrlKey) return;
+  if (dir || ['enter', 'escape', 'q', 'e'].includes(k)) { m.dev = 'keys'; e.preventDefault(); }
+  if (dir) move(dir, e.repeat); else if (k === 'enter') { if (!e.repeat) press(m.focus); } else if (k === 'escape') back(); else if (k === 'q') turn(-1); else if (k === 'e') turn(1);
+  else if ('123'.includes(k)) outer('v' + k); else if (k === 't') outer('k'); else if (k === 'w' || k === 'd') outer(k); else if (k === 'l') { m.later = 1 - m.later; draw(); }
+  else if (k === 'c') { m.cap = !m.cap; draw(); }
+  else if (k === ',' || k === '.') { const at = Scenes.findIndex(s => s[0] === m.scene); scene(Scenes[(at + (k === '.' ? 1 : -1) + Scenes.length) % Scenes.length][0]); }
+  else if (k === 'm') { const o = document.getElementById('out'); if (o) o.remove(); else document.body.insertAdjacentHTML('beforeend', `<div id="out">${esc(JSON.stringify(measureAll(), null, 1))}</div>`); }
+});
+addEventListener('resize', draw);
+// The pad: a press acts once; a held direction repeats after 400 ms every 100 ms.
+const held = {};
+(function poll(now) {
+  const p = [...(navigator.getGamepads?.() || [])].find(Boolean);
+  if (p) {
+    const b = i => p.buttons[i]?.pressed, x = p.axes[0], y = p.axes[1];
+    const on = { u: b(12) || y < -.6, d: b(13) || y > .6, l: b(14) || x < -.6, r: b(15) || x > .6, a: b(0), b: b(1), lb: b(4), rb: b(5), x: b(2), y: b(3) };
+    for (const [k, v] of Object.entries(on)) {
+      if (!v) { delete held[k]; continue; }
+      if (held[k] !== undefined && !('udlr'.includes(k) && now > held[k])) continue;
+      const again = held[k] !== undefined; held[k] = now + (again ? 100 : 400); m.dev = 'pad';
+      if ('udlr'.includes(k)) move(k, again); else if (k === 'a') press(m.focus); else if (k === 'b') back(); else if (k === 'lb') turn(-1); else if (k === 'rb') turn(1); else if (k === 'y') outer('v' + (m.v % 3 + 1));
+      else { const at = Scenes.findIndex(s => s[0] === m.scene); scene(Scenes[(at + 1) % Scenes.length][0]); }
+    }
+  }
+  requestAnimationFrame(poll);
+})(0);
+
+// ---------------------------------------------------------------- the measurement: every layout, state, size of the text and window
+const lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+const rgb = s => s.match(/[\d.]+/g).map(Number);
+const under = e => { for (; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length < 4 || c[3] === 1) return c.slice(0, 3); } return [0, 0, 0]; };
+function measure() {
+  const z = m.zoom, st = stage.getBoundingClientRect(), bad = [], r = { text: 1e9, contrast: 99, target: 1e9 };
+  for (const e of stage.querySelectorAll('*')) {
+    const own = [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()), b = e.getBoundingClientRect(), box = e.closest('.scroll'), s = box?.getBoundingClientRect();
+    if (box && (box.scrollWidth > box.clientWidth + 1)) bad.push('sideways ' + box.className);
+    if (e.dataset.f) r.target = Math.min(r.target, b.height / z, b.width / z);
+    if (!own) continue;
+    const c = getComputedStyle(e), size = parseFloat(c.fontSize) * .928; // tall letter to hanging letter of Arial
+    if (size < r.text) r.text = size;
+    const [a, d] = [lum(rgb(c.color).slice(0, 3)), lum(under(e))], k = (Math.max(a, d) + .05) / (Math.min(a, d) + .05); if (k < r.contrast) r.contrast = k;
+    if (b.left < st.left + 31 * z || b.right > st.right - 31 * z || !s && (b.top < st.top + 15 * z || b.bottom > st.bottom - 15 * z)) bad.push('edge: ' + e.textContent.slice(0, 40));
+    if (e.scrollWidth > e.clientWidth + 1 && c.display !== 'inline') bad.push('cut: ' + e.textContent.slice(0, 40));
+    if (s && (b.left < s.left - 1 || b.right > s.right + 1)) bad.push('out of its box: ' + e.textContent.slice(0, 40));
+  }
+  const hits = all().map(e => [e.dataset.f, e.getBoundingClientRect(), e.closest('.scroll')]);
+  hits.forEach(([f, a, s], i) => hits.slice(i + 1).forEach(([g, b, t]) => { if (s === t && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) bad.push(`over each other: ${f} ${g}`); }));
+  // Blocks that must not lie over each other: the panel, the head, the line of prompts, and in a column its parts.
+  const foot = stage.querySelector('.foot').getBoundingClientRect(); stage.querySelectorAll('.main, .rail .e, .rail .p').forEach(e => { const b = e.getBoundingClientRect(); if (b.bottom > foot.top + 1 && b.right > foot.left && b.left < foot.right) bad.push('over the prompts'); });
+  const rail = stage.querySelector('.rail'); if (rail && rail.scrollHeight > rail.clientHeight + 1) bad.push('rail too high'); const main = stage.querySelector('.main'); if (main.scrollHeight > main.clientHeight + 1) bad.push('main too high');
+  const head = stage.querySelector('.head'); if (head && head.getBoundingClientRect().bottom > main.getBoundingClientRect().top + 1) bad.push('head over main');
+  const f = stage.querySelector('.fo')?.getBoundingClientRect(), fs = stage.querySelector('.fo')?.closest('.scroll')?.getBoundingClientRect(); if (!f) bad.push('no focus'); else if (fs && (f.top < fs.top - 1 || f.bottom > fs.bottom + 1) && f.height < fs.height) bad.push('focus out of view');
+  return { ...r, bad };
+}
+/** Every control the cross can reach from where the state begins, without a press; the tabs and Play included. */
+function reach() {
+  const s0 = [m.page, m.focus], seen = new Set(), found = new Set(), todo = [s0], page = m.page, start = m.scene, want = all().map(e => e.dataset.f);
+  while (todo.length) {
+    const [p, f] = todo.pop(), key = p + ' ' + f; if (seen.has(key)) continue; seen.add(key);
+    if (p === page || /^(tab:|play$|quit$)/.test(f)) found.add(f); else continue; // the rail of layout 3 turns the page: only the rail counts there
+    m.page = p; m.focus = f; m.line = f.split(/[:!]/)[0]; draw();
+    for (const d of 'udlr') { const to = aim(d); if (to) todo.push([m.v !== 3 || m.job ? p : to === 'play' ? 'play' : to.startsWith('tab:') && to.slice(4) !== topPage() ? to.slice(4) : p, to]); }
+  }
+  [m.page, m.focus] = s0; m.scene = start; draw();
+  return want.filter(f => !found.has(f) && !(m.v === 2 && /^\w+[:!]\d/.test(f))); // layout 2 shows the choices of another line only after its focus
+}
+/** The fewest presses of the pad from the present place until <done>, found by trying all ways, nearest first; only ways over <page>. */
+function count(done, page) {
+  const snap = () => JSON.stringify([m.page, m.focus, m.pick, m.line, m.val]), load = s => { [m.page, m.focus, m.pick, m.line, m.val] = JSON.parse(s); m.job = null; m.say = ''; draw(); };
+  const start = snap(); let edge = [start]; const seen = new Set(edge);
+  for (let n = 1; n < 9; n++) {
+    const on = [];
+    for (const s of edge) for (const k of ['rb', 'a', 'l', 'r', 'u', 'd']) {
+      load(s); if (k === 'a' && !/^(window|hd)\b/.test(m.focus)) continue;
+      if (k === 'rb') turn(1); else if (k === 'a') choose(m.focus); else move(k);
+      if (done()) { load(start); return n; }
+      const t = snap(); if (!seen.has(t) && ['play', 'screen', page].includes(m.page)) { seen.add(t); on.push(t); }
+    }
+    edge = on;
+  }
+  load(start); return null;
+}
+function measureAll(layouts = [1, 2, 3], widths = [1920, 1728]) {
+  m.quiet = true;
+  const keep = { v: m.v, k: m.k, w: m.w, scene: m.scene, dev: m.dev, later: m.later }, sum = {}, faults = [];
+  for (const v of layouts) {
+    const t = sum['layout ' + v] = { shown: 0, text: 1e9, contrast: 99, target: 1e9 };
+    for (const w of widths) for (const k of [1, 1.25, 1.5]) for (const [s] of Scenes) for (const hd of [1, 0]) {
+      Object.assign(m, { v, k, w, dev: 'pad' }); m.val.hd = hd; if (!hd && !['hd', 'screen'].includes(s)) continue; m.play = 'ready'; m.later = s === 'game' ? 1 : 0; scene(s);
+      const r = measure(); t.shown++; for (const n of ['text', 'contrast', 'target']) t[n] = Math.min(t[n], +r[n].toFixed(1));
+      const lost = reach(); new Set(r.bad).forEach(b => faults.push([v, w, k * 100, s, b].join(' '))); if (lost.length) faults.push([v, w, k * 100, s, 'not reached:', ...lost].join(' '));
+    }
+    // The first press of A, and the way to the line Window.
+    Object.assign(m, { v, k: 1, w: 1920, later: 0 }); m.play = 'ready'; scene('ready'); t.readyFocus = m.focus; m.play = 'missing'; scene('missing'); t.missingFocus = m.focus; scene('gone'); t.goneFocus = m.focus;
+    scene('ready'); turn(1); t.windowAfterOneRB = m.focus;
+    m.val.window = 0; scene('ready'); t.pressesToWindowed = count(() => m.val.window === 2, 'screen');
+    m.val.hd = 1; scene('ready'); t.pressesToHdOff = count(() => m.val.hd === 0, 'hd'); m.val.hd = 1; m.val.window = 0;
+  }
+  m.val.hd = 1; Object.assign(m, keep); m.play = 'ready'; m.quiet = false; scene(keep.scene); return { ...sum, faults };
+}
+scene(q.get('s') || 'ready');
+if (q.get('f')) { m.focus = q.get('f'); draw(); }
+// #measure=2&w=1728 measures layout 2 in that window alone and leaves the result as text, for a run without a window; the layouts can run beside each other.
+if (q.has('measure')) { let r; try { r = measureAll([+q.get('measure')], [+(q.get('w') || 1920)]); } catch (e) { r = { faults: [String(e.stack)] }; } document.body.innerHTML = `<pre id="result">${esc(JSON.stringify(r, null, 1))}</pre>`; }
+</script>
+</html>

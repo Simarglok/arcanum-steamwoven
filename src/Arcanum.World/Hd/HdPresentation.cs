@@ -135,13 +135,14 @@ public sealed record HdDomainBudget(long VisibleBytes, int RetainFrames, long Re
     }
     /// <summary>ARC-RENDER-016 AREA terrain chunks: one HD byte limit for visible and kept chunks
     /// (the reserved terrain ceiling, N² × the Legacy 192 MiB chunk cache, i.e. the same 192 chunks)
-    /// and the Legacy chunk count cap (1,024) as the frame count.</summary>
+    /// and <see cref="TerrainChunkCap"/> as the frame count.</summary>
     public static HdDomainBudget Terrain(HdDeviceBudget device)
     {
         ArgumentNullException.ThrowIfNull(device);
         return new(device.TerrainBytes, TerrainChunkCap, device.TerrainBytes, device.TerrainBytes);
     }
-    /// <summary>The Legacy <c>AreaChunkTextureCache</c> chunk count cap.</summary>
+    /// <summary>The kept HD chunks. HD binds full-size chunks only, of which the bytes admit far fewer, so the larger
+    /// Legacy cap (<see cref="AreaChunkLevels.MaxChunks"/>), meant for reduced levels, is not needed here.</summary>
     public const int TerrainChunkCap = 1024;
     /// <summary>WORLD: one HD byte limit for the actor and static textures, visible or kept, and
     /// the Legacy key caps (195 actor + 5 static) as the frame count.</summary>

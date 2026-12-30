@@ -10,7 +10,7 @@ public partial class ViewerToolsApp
 {
     // ARC-UI-4287: where the kit's round parts are DRAWN, read from the rendered frame. With ARC_STEAMWOVEN_ROUND_CENTRES=DIR every window the kit smoke opens is read: each round part is drawn as a red ring on green through its own node, cut and
     // shader, and the same ring is drawn at the part's socket by the canvas item that holds the socket (the window's kit plate, its sheet or the view itself), so both go through the engine's own transforms. The offset is the difference of the two
-    // centroids, in original units. One JSON file per window and size; `tools/steamwoven_ui/round_centres.py` judges them. No game art is in the pictures and none is written.
+    // centroids, in original units. One JSON file per window and size; `tools/steamwoven_ui/checks/round_centres.py` judges them. No game art is in the pictures and none is written.
     private static string? RoundCentresFolder => System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_ROUND_CENTRES") is { Length: > 0 } folder ? folder : null;
 
     private const int RoundRingTexels = 6;        // texels to the unit of the synthetic ring

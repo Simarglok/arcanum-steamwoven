@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation;
@@ -51,7 +52,7 @@ public interface IHeroLive
     MovementGait StepGait { get; }
     /// <summary>The gait a walk request chose (the run flag of the click, the held stick): the viewer notes it.</summary>
     void NoteGait(bool run, bool held);
-    /// <summary>ARC-WORLD-5393: the gait the table's walk gives the next step (no new move: the run steps go on counting).</summary>
+    /// <summary>ARC-WORLD-5393: the gait a walk of the table gives its next step, whatever the walk is for (no new move: the run steps go on counting).</summary>
     void NoteWalkGait(bool running) { }
 
     // ---- the route (the feet) ----
@@ -119,7 +120,7 @@ public interface IHeroLive
     HeroClickFacts ClickFacts(string target, bool alt, bool shift);
     /// <summary>The Alt click's immediate action (a loose item or a body within one tile).</summary>
     HeroImmediateResult ImmediateAction(string target) => HeroImmediateResult.None;
-    /// <summary>The press is the session's first throw the viewer has seen; the lifted count of <paramref name="item"/> rides in the frame (null: none).</summary>
+    /// <summary>The press is the session's first throw the viewer has seen; the lifted count of <paramref name="item"/> rides in the frame (null: none). Asked once the request took the throw and the gate passed: what the throw replaces is dropped here.</summary>
     int? ThrowStarts(string item) => null;
     /// <summary>The entity a pick pocket victim is named by in the table.</summary>
     string PickPocketTarget(string victim) => victim;
@@ -382,24 +383,38 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public bool StartAttemptAttack(string target) => Begin("ROUTE_REPLACED_BY_ATTACK", host => host.AttemptAttack(target));
 
-    public bool StartThrow(string item, CellCoord tile) =>
-        Begin("", host => host.Throw(item, tile, _live.ThrowStarts(item)), farGoal: false);
+    // The object the hero's throw was pressed on, which the original holds as the goal's target. It is not saved: a throw run a load restored throws at the location.
+    private (ObjectMark Session, GoalHandle Run, AreaObjectKey Pressed)? _thrownAt;
 
-    public bool StartLockpick(string portal, string item) => Begin("ROUTE_REPLACED_BY_SKILL", host => host.PickLock(portal, item), gate: false, farGoal: false);
+    private AreaObjectKey? ThrownAt => _thrownAt is { } at && _live.Session is { } session && ReferenceEquals(at.Session, ObjectMark.Of(session)) && Runs?.ThrowRun?.Handle == at.Run ? at.Pressed : null;
+
+    public bool StartThrow(string item, CellCoord tile, AreaObjectKey? pressed)
+    {
+        if (!Begin("", host => host.Throw(item, tile, _live.ThrowStarts(item)), farGoal: false)) return false;
+        _thrownAt = pressed is { } key && _live.Session is { } session && Runs?.ThrowRun is { } run ? (ObjectMark.Of(session)!, run.Handle, key) : null;
+        return true;
+    }
+
+    public bool StartLockpick(string portal, string item, bool run) => Begin("ROUTE_REPLACED_BY_SKILL", host => host.PickLock(portal, item, run), gate: false, farGoal: false);
 
     public bool StartUseItem(string item, string target, bool run, bool noWalk) => Begin("ROUTE_REPLACED_BY_ITEM_USE", host => host.UseItem(item, target, run, noWalk));
 
-    public bool StartUseItemOnTile(string item, CellCoord tile) => Begin("ROUTE_REPLACED_BY_ITEM_USE", host => host.UseItemOnTile(item, tile));
+    public bool StartUseItemOnTile(string item, CellCoord tile, bool run) => Begin("ROUTE_REPLACED_BY_ITEM_USE", host => host.UseItemOnTile(item, tile, run));
 
-    public bool StartPickPocket(string victim, string item, bool plant) =>
-        Begin("ROUTE_REPLACED_BY_SKILL", host => host.PickPocket(_live.PickPocketTarget(victim), item, plant), gate: false, farGoal: false);
+    public bool StartPickPocket(string victim, string item, bool plant, bool run) =>
+        Begin("ROUTE_REPLACED_BY_SKILL", host => host.PickPocket(_live.PickPocketTarget(victim), item, plant, run), gate: false, farGoal: false);
 
     public bool StartCast(int run, string? target) => Begin("", host => host.Cast(run, target), gate: false, farGoal: false);
 
     public bool StartUse(string target, bool container, bool run, bool noWalk) => Begin("ROUTE_REPLACED_BY_USE", host => host.Use(target, container, run, noWalk));
 
     // ARC-COMBAT-1949 (VC62): the start branch's reads of the hero's runs, the repeated attack queued beneath the main run and the click's flags on the existing main run.
-    public HeroStartContext StartContext(HeroClickGoal goal, string? target, string? item = null) => Runs?.StartContext(goal, target, item) ?? default;
+    public HeroStartContext StartContext(HeroClickGoal goal, string? target, string? item = null, AreaObjectKey? pressed = null)
+    {
+        var context = Runs?.StartContext(goal, target, item) ?? default;
+        // 0x44E710 compares the target as well: a throw pressed on an object equals neither one at a tile nor one at another object.
+        return item is not null && context.EqualGoalQueued ? context with { EqualGoalQueued = ThrownAt == pressed } : context;
+    }
     public bool QueueGoal(HeroClickGoal goal, string target) => Runs?.QueueGoal(goal, target) == true;
     public void ApplyClickFlags(bool shift, bool nearOccupied) => Runs?.ApplyClickFlags(shift, nearOccupied);
 
@@ -503,7 +518,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public bool HeroOutOfFatigue => _live.Session?.QueryHeroLife()?.Status.Fatigue is <= 0;
 
-    public void OwnWalkGait(bool running) => _live.NoteWalkGait(running);
+    public void WalkGait(bool running) => _live.NoteWalkGait(running);
 
     public bool HeroDown => _live.Session is null || !_live.Acting;
 

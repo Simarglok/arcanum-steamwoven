@@ -52,11 +52,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import NamedTuple
 
-try:
-    from . import prompt_library
-except ImportError:  # run as a script
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import prompt_library  # type: ignore
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
 KINDS = ("raw-codex", "collage", "master", "composite", "screenshot", "reference", "unknown")
 SHEET_KINDS = ("collage", "composite", "screenshot", "reference")  # pictures that show parts and are none

@@ -27,6 +27,7 @@ ARC-DEV-5808: the macOS packages are Apple Silicon only, and the player's one al
 beside its .app by the same run. An image that cannot be made, checked or unmounted installs nothing.
 
 ARC-DEV-6398: every package holds the licence texts that publishing it needs (licences.py); without one of them nothing is installed.
+ARC-DEV-3472: the macOS packages also hold the app icon as Assets.car, compiled by Xcode's actool from AppIcon.icon.
 """
 from __future__ import annotations
 
@@ -36,6 +37,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import plistlib
 import re
 import shutil
 import signal
@@ -45,6 +47,7 @@ import sys
 import tarfile
 import tempfile
 from typing import Callable, Sequence
+from xml.parsers.expat import ExpatError
 import zipfile
 
 try:  # imported by the launcher modules, or run as a script (python3 package.py)
@@ -79,6 +82,11 @@ INSTRUCTION = Path("docs/player/alpha-build.md")
 # package feature's config/icon names it (res:// cannot reach assets/); Godot converts it to the bundle's and the .exe's icon.
 APP_ICON = Path("assets/app-icon/steamwoven-icon-1024.png")
 PROJECT_ICON = "app-icon.png"
+# ARC-DEV-3472: the Icon Composer document of the macOS packages (the tiles of ARC-DEV-3468); its wheel layer is APP_ICON, copied
+# in at build time. actool compiles it into Assets.car, which macOS 26 and later show in the system's icon styles.
+MAC_ICON = Path("assets/app-icon/AppIcon.icon")
+MAC_ICON_WHEEL = "wheel.png"
+MAC_ICON_MINIMUM = "13.0"  # the oldest macOS of the package; actool then adds plain pictures for the systems before 26
 # The HD text fonts of the package: text_fonts.py, which the export gates use too (ARC-DEV-6587).
 TEXT_FONTS, TEXT_FONT_ROOT, TEXT_FONT_TARGET, text_font_files = text_fonts.TEXT_FONTS, text_fonts.ROOT, text_fonts.TARGET, text_fonts.files
 ICON_SETTING = f'config/icon.{FEATURE}="res://{PROJECT_ICON}"'
@@ -296,6 +304,43 @@ def place_app_icon(source: Path) -> None:
     if not icon.is_file():
         raise PackageError(f"project.godot names the app icon, but the commit has no {APP_ICON}")
     shutil.copyfile(icon, source / PROJECT / PROJECT_ICON)
+
+
+def find_actool(source: Path, environment: dict[str, str], logs: Path, runner: Runner) -> bool:
+    """ARC-DEV-3472, before the long build: whether the commit has the macOS icon document, and then that Xcode's actool is there."""
+    if not (source / MAC_ICON).is_dir():
+        say(f"note: the commit has no {MAC_ICON} (older than ARC-DEV-3472): the app has only Godot's .icns")
+        return False
+    try:
+        step("find-actool", ["/usr/bin/xcrun", "--find", "actool"], source, environment, logs, runner)
+    except PackageError as error:
+        raise PackageError(f"actool is missing: the macOS icon needs Xcode 26 or later, chosen with xcode-select (packaging.md)\n{error}") from error
+    return True
+
+
+def add_mac_icon(product: Path, source: Path, work: Path, environment: dict[str, str], logs: Path, runner: Runner) -> None:
+    """ARC-DEV-3472: Assets.car and its name in Info.plist, before the app is signed. Godot's .icns and its key stay."""
+    icon, compiled = work / "icon" / MAC_ICON.name, work / "icon" / "compiled"
+    try:
+        shutil.copytree(source / MAC_ICON, icon)
+        shutil.copyfile(source / APP_ICON, icon / "Assets" / MAC_ICON_WHEEL)
+        compiled.mkdir()
+        text = step("actool", ["/usr/bin/xcrun", "actool", str(icon), "--compile", str(compiled), "--app-icon", MAC_ICON.stem,
+                               "--output-partial-info-plist", str(work / "icon" / "partial.plist"), "--platform", "macosx",
+                               "--target-device", "mac", "--minimum-deployment-target", MAC_ICON_MINIMUM, "--errors", "--warnings",
+                               "--output-format", "human-readable-text"], source, environment, logs, runner, IMAGE_MINUTES)
+        assets = compiled / "Assets.car"
+        if not assets.is_file():
+            raise PackageError("\n".join(["actool made no Assets.car: the macOS icon needs Xcode 26 or later", *text.splitlines()[-20:]]))
+        shutil.copyfile(assets, product / "Contents" / "Resources" / assets.name)
+        plist = product / "Contents" / "Info.plist"
+        values = plistlib.loads(plist.read_bytes())
+        if not values.get("CFBundleIconFile"):
+            raise PackageError("the export's Info.plist names no .icns (CFBundleIconFile), the icon of the older systems")
+        values["CFBundleIconName"] = MAC_ICON.stem
+        plist.write_bytes(plistlib.dumps(values, sort_keys=False))
+    except (OSError, plistlib.InvalidFileException, ExpatError) as error:
+        raise PackageError(f"no macOS icon: {error}") from error
 
 
 def place_text_font(source: Path) -> None:
@@ -650,6 +695,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             use_arm_template(platform, source, work)
         image_text = image_readme(source / platform.instruction) if platform.image else ""  # before the long build
         place_app_icon(source)
+        mac_icon = platform.key == "mac" and find_actool(source, environment, logs, runner)
         place_text_font(source)
         refuse_restricted_fonts(source)  # what the export packs into the .pck comes from here
         programs = movie_programs(platform.key)  # before the build too
@@ -669,6 +715,8 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
         shutil.copytree(programs, product / MOVIE_FOLDERS[platform.key])
         add_licences(platform, product, source, work, environment, logs, runner)
         refuse_restricted_fonts(product)
+        if mac_icon:
+            add_mac_icon(product, source, work, environment, logs, runner)
         if platform.key == "mac":
             # The added folder is sealed as Godot sealed the .NET folder beside it: the same ad-hoc signature, name and entitlements.
             step("codesign-app", ["/usr/bin/codesign", "--force", "--sign", "-", "--preserve-metadata=identifier,entitlements,flags,runtime", str(product)],

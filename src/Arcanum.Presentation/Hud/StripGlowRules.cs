@@ -19,7 +19,7 @@ public static class StripGlowRules
     /// <summary>The top and the bottom of the tubes.</summary>
     public const float TubeTop = 41, TubeBottom = 45.3f;
 
-    /// <summary>The left and the right end of the ten tubes, in the order of <see cref="AreaExperienceStripLayout.Rows"/> (the kit's tubes, <c>RAIL_TUBES</c> of <c>tools/steamwoven_ui/gauge_kit.py</c>, at 3.6 master pixels a unit).</summary>
+    /// <summary>The left and the right end of the ten tubes, in the order of <see cref="AreaExperienceStripLayout.Rows"/> (the kit's tubes, <c>RAIL_TUBES</c> of <c>tools/steamwoven_ui/strips/gauge_kit.py</c>, at 3.6 master pixels a unit).</summary>
     public static IReadOnlyList<(float Left, float Right)> Tubes { get; } =
         [.. new[] { (802, 852), (942, 991), (1081, 1134), (1224, 1274), (1364, 1415), (1484, 1541), (1624, 1678), (1765, 1818), (1905, 1958), (2046, 2099) }.Select(tube => (tube.Item1 / 3.6f, tube.Item2 / 3.6f))];
 

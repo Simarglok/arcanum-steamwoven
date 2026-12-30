@@ -12,7 +12,7 @@ from typing import Iterable
 
 PAGE = "THIRD-PARTY-NOTICES.md"
 FONTS = "assets/fonts/"
-FFMPEG, ITEM_FONTS = "tools/local_dev/ffmpeg_build.py", "tools/steamwoven_ui/item_lettering.py"
+FFMPEG, ITEM_FONTS = "tools/local_dev/ffmpeg_build.py", "tools/steamwoven_ui/items/item_lettering.py"
 CELLS = 7  # product, author, source, licence, used for, where it lies, limits
 RESTRICTED, FALLBACK = "NON-COMMERCIAL ONLY", "Fallback:"
 COMMENT = re.compile(r"(?s)<!--.*?-->")

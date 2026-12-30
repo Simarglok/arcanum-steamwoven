@@ -25,7 +25,7 @@ public static class SteamwovenMenuParts
 
     public const double LensBlackRadius = 46;
 
-    /// <summary>The sockets by the button's art and its corner on the screen; the middles are the original's rings (<c>RINGS</c> of <c>tools/steamwoven_ui/menu_backdrop.py</c>).</summary>
+    /// <summary>The sockets by the button's art and its corner on the screen; the middles are the original's rings (<c>RINGS</c> of <c>tools/steamwoven_ui/menus/menu_backdrop.py</c>).</summary>
     public static IReadOnlyDictionary<(int Art, int X, int Y), SteamwovenMenuSocket> Sockets { get; } = new Dictionary<(int, int, int), SteamwovenMenuSocket>
     {
         [(AreaSaveListArtLayout.DeleteArt, 115, 396)] = new(DeleteRing, 192, 131.61, BodyTop + 372.10),
@@ -39,7 +39,7 @@ public static class SteamwovenMenuParts
         [(AreaNewCharacterArtLayout.CycleRightArt, 255, 382)] = new(BarRing, 102, 266.44, BodyTop + 351.22),
     };
 
-    /// <summary>The domes drawn as layers (plate, sign, look) by art: the name of the parts, their canvas in units and in master px, and the dome's middle on it (<c>FAMILIES</c> of <c>tools/steamwoven_ui/disc_kit.py</c>).</summary>
+    /// <summary>The domes drawn as layers (plate, sign, look) by art: the name of the parts, their canvas in units and in master px, and the dome's middle on it (<c>FAMILIES</c> of <c>tools/steamwoven_ui/controls/disc_kit.py</c>).</summary>
     public static IReadOnlyDictionary<int, (string Name, int Width, int Height, int MasterWidth, int MasterHeight, double Cx, double Cy)> Domes { get; } = new Dictionary<int, (string, int, int, int, int, double, double)>
     {
         [AreaSaveListArtLayout.DeleteArt] = ("cncl_big", 38, 37, 138, 132, 17.4, 17.7),

@@ -276,11 +276,11 @@ public sealed partial class AreaAiHost
         return result.Kind;
     }
 
-    // 0x433C80 on an object whose first run already walks or runs to a tile (0x44E830 with goal 4 and its aliases): the movement gate, then the same destination is kept and a new one
+    // 0x433C80 on an object whose first run (in Steamwoven the main run, CombatAnomalyProfile.OverlayHidesRun) already walks or runs to a tile (0x44E830 with goal 4 and its aliases): the movement gate, then the same destination is kept and a new one
     // overwrites the run's destination in place (GS14). False: no such run, the caller starts one.
     private bool RetargetRunToTile(string npc, GoalFrame frame, GoalRunFlags flags, CellCoord destination)
     {
-        if (_session.QueryGoals().RunRunningGoal(npc, GoalType.RunToTile) is not { } running) return false;
+        if (_session.QueryGoals().RunRunningGoal(npc, GoalType.RunToTile, _session.Rules.Combat.OverlayHidesRun) is not { } running) return false;
         if (!StartGatePasses(new GoalStartRequest(npc, GoalStarters.Run, frame, flags))) { Trace(npc).Perform = "BackOffRun gate refused"; return true; }
         var retarget = _session.RetargetGoal(running.Handle, destination);
         // The found run is marked running whether or not the destination changed (0x433C80 sets flag 0x40 on it before the same-tile test). ARC-COMBAT-5726: its load test is dead code; Steamwoven tests the load.

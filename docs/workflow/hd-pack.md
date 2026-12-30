@@ -615,14 +615,14 @@ python3 -I -B tools/hd_pack/hd_pack.py rollback BACKUP --dry-run
 ## Kit-assembled frames in the pack (ARC-UI-3077)
 
 The frames of the Steamwoven kit assembly tool ([`assemble.py`](../ui/steamwoven-kit-assembly.md), TRD [pipeline](../ui/steamwoven-interface-trd.md#generation-pipeline) row 6b) are
-`<art>-fNNN.png` files plus `<art>.assembly.json`. `tools/steamwoven_ui/pack_plan.py` (row 6c) turns them into the importer plan, so nobody writes a plan or a mask by hand.
+`<art>-fNNN.png` files plus `<art>.assembly.json`. `tools/steamwoven_ui/kit/pack_plan.py` (row 6c) turns them into the importer plan, so nobody writes a plan or a mask by hand.
 All of it is local: the plan names original ART files and the frames are derived from them, so the tool refuses an output folder inside the checkout other than `local/`.
 A worktree has its own empty `local/`: give the commands the **main checkout's** `local/` paths. Run every command with `--dry-run` first where it has one:
 
 ```sh
-python3 -B tools/steamwoven_ui/assemble.py LAYOUT.json --out local/steamwoven-ui/assembled/<batch>        # the frames and their records
-python3 -B tools/steamwoven_ui/pack_plan.py local/steamwoven-ui/assembled/<batch> --dry-run               # the art map, nothing written
-python3 -B tools/steamwoven_ui/pack_plan.py local/steamwoven-ui/assembled/<batch>                         # plan.json and masks/ next to the frames
+python3 -B tools/steamwoven_ui/kit/assemble.py LAYOUT.json --out local/steamwoven-ui/assembled/<batch>        # the frames and their records
+python3 -B tools/steamwoven_ui/kit/pack_plan.py local/steamwoven-ui/assembled/<batch> --dry-run               # the art map, nothing written
+python3 -B tools/steamwoven_ui/kit/pack_plan.py local/steamwoven-ui/assembled/<batch>                         # plan.json and masks/ next to the frames
 python3 -B tools/hd_pack/hd_pack.py stage --plan local/steamwoven-ui/assembled/<batch>/plan.json --staging local/res095/pack-out/interface-redraw-4x --dry-run
 python3 -B tools/hd_pack/hd_pack.py stage --plan local/steamwoven-ui/assembled/<batch>/plan.json --staging local/res095/pack-out/interface-redraw-4x --fresh
 python3 -B tools/hd_pack/hd_pack.py plan  --staged local/res095/pack-out/interface-redraw-4x --base INSTALLED
@@ -644,19 +644,19 @@ python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interfa
   names an art the census does not. It refuses two arts naming one ART file, different scales in one plan, a frame that differs from its record, and a frame with nothing visible to mask and a `--art-name` for an art that has no record. The census row's frame count and size are checked under `--art-name` too. Files are written whole (a temporary file moved over the old one), the plan last.
 - `--pack-id` (default `interface-redraw-4x`) is the staging pack's id. The plan is replaced only when the existing `plan.json` is an importer plan.
 - Frames the staging build replaces in the installed pack show in `plan` as differing entries; frames the installed pack lacks need `--add-new`. The plan must name exactly the frames the assembly wrote.
-- Checks: `python3 -B -m unittest tools.steamwoven_ui.test_pack_plan` (synthetic frames only; also in the batched `tools/local_dev/run_tests.py`).
+- Checks: `python3 -B -m unittest tools.steamwoven_ui.kit.test_pack_plan` (synthetic frames only; also in the batched `tools/local_dev/run_tests.py`).
 
 ## Icon repairs and arts by rule (ARC-UI-2485)
 
-`tools/steamwoven_ui/icon_rule.py` (standard library only; frames derived from the player's own art stay under `local/`, the tool refuses an output folder inside the checkout) writes
+`tools/steamwoven_ui/icons/icon_rule.py` (standard library only; frames derived from the player's own art stay under `local/`, the tool refuses an output folder inside the checkout) writes
 the same `<art>-fNNN.png` and `<art>.assembly.json` records as the kit assembly, so the whole path is the [kit-assembled path above](#kit-assembled-frames-in-the-pack-arc-ui-3077):
 `icon_rule.py ...` -> `pack_plan.py` -> `hd_pack.py stage --fresh` -> `plan` / `apply --dry-run` with `--base INSTALLED`.
 
 ```sh
 FR=<main checkout>/local/steamwoven-ui/census/frames   # the census frames of the originals (local)
-python3 -B tools/steamwoven_ui/icon_rule.py check   --frames $FR --pack INSTALLED ART...                       # the audit's ghost share per frame, exit 1 at 0.3 % or more
-python3 -B tools/steamwoven_ui/icon_rule.py ghost   --frames $FR --pack INSTALLED --out DIR ART...             # Part A: the pack frame with the original's black restored
-python3 -B tools/steamwoven_ui/icon_rule.py upscale --frames $FR --out DIR --mode square|smooth ART...         # Part B: an art the pack cannot serve, from the original's frames
+python3 -B tools/steamwoven_ui/icons/icon_rule.py check   --frames $FR --pack INSTALLED ART...                       # the audit's ghost share per frame, exit 1 at 0.3 % or more
+python3 -B tools/steamwoven_ui/icons/icon_rule.py ghost   --frames $FR --pack INSTALLED --out DIR ART...             # Part A: the pack frame with the original's black restored
+python3 -B tools/steamwoven_ui/icons/icon_rule.py upscale --frames $FR --out DIR --mode square|smooth ART...         # Part B: an art the pack cannot serve, from the original's frames
 ```
 
 - **Ghost repair.** The pack's redraw of an icon with a black background keeps faint outlines of the redraw sheet's neighbouring icons on that black. Where the original frame is black (luma below 14, an
@@ -672,7 +672,7 @@ python3 -B tools/steamwoven_ui/icon_rule.py upscale --frames $FR --out DIR --mod
   the pack lacks need `--add-new` at `apply`. **Twin names:** the pack names an entry by one of the arts that share its content, so `plan` replaces entries under another name than the one you staged: `hoverover` (468) is the pack's
   `hoverunder` (15 frames) and `BlockedShot` (845) is `magic-tech-penalty`; the audit #3144 looked them up by name, listed them as frameless, and they are not: the pack serves both with a good redraw, so they are no part of this batch. Read the
   plan's replaced paths against what you staged.
-- Tests: `python3 -B -m unittest tools.steamwoven_ui.test_icon_rule` (synthetic frames only; also in the batched `run_tests.py`).
+- Tests: `python3 -B -m unittest tools.steamwoven_ui.icons.test_icon_rule` (synthetic frames only; also in the batched `run_tests.py`).
 
 ## Producing and repairing art (who does what)
 

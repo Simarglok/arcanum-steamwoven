@@ -18,7 +18,7 @@ tile the composition exactly (the owner's one-centred-4:3 rule, no outward backd
 | bottom strip | 800 x 159 | 2880 x 572 | 5.0:1 |
 
 The three aspects are also the owner's extreme-aspect test of the generator (2:1, 5:1, 20:1). Codex is pinned to `gpt-6.1-sol` (SWI-GEN); prompts are the
-library's common rules plus a zone or tile text (`tools/steamwoven_ui/surface_study.py`); the rules say: same palette, brightness and contrast as the ORIGINAL,
+library's common rules plus a zone or tile text (`tools/steamwoven_ui/materials/surface_study.py`); the rules say: same palette, brightness and contrast as the ORIGINAL,
 no ornament, no shine, dull brass, no text.
 
 ## The three methods
@@ -30,7 +30,7 @@ no ornament, no shine, dull brass, no text.
   order with a linear 0 to 1 ramp over the overlap (`surface_study.py blend`; identical tiles reproduced the original exactly when checked by hand, there is no unit test for it). B covers the window only.
 - **C. Seamless material plus macro image.** The wood tile (Codex attempt 2 of #2457, 1254 px, reduced to 432 px per repeat) repeated over the picture; where the
   ORIGINAL is wood (the tone check's wood class, as solid regions) the result is the original's low pass (Gaussian sigma 6 px: plank layout, tone variation) plus
-  the high pass of the tiled texture (`tools/steamwoven_ui/method_c.py`, needs ImageMagick).
+  the high pass of the tiled texture (`tools/steamwoven_ui/materials/method_c.py`, needs ImageMagick).
 
 All three ran on the same input. Method A on the two strips needs a note, below.
 
@@ -49,7 +49,7 @@ refused items are not accepted outputs of the tool (no provenance record); their
 
 ## Metrics
 
-`tools/steamwoven_ui/surface_metrics.py` (standard library; tests in `test_surface_metrics.py`):
+`tools/steamwoven_ui/materials/surface_metrics.py` (standard library; tests in `test_surface_metrics.py`):
 
 - **Seam ratio at a join** (a strip against the window zone, y = 148 and y = 1588; SWI-VER-5): the mean colour step across the join over the mean step between
   neighbouring lines in 24 lines on each side; 1.0 is as smooth as the inside, the gate is 1.5. The band is 24 lines, wider than the 8 px band of the U4 measure that SWI-VER-5 cites
@@ -101,7 +101,7 @@ for the production surfaces, which the composite below already meets with the or
 
 ### A as the player sees it
 
-`tools/steamwoven_ui/surface_compose.py compose` builds the prototype of that composition (local, 2880 x 2160): the Codex wood replaces the ORIGINAL only where
+`tools/steamwoven_ui/materials/surface_compose.py compose` builds the prototype of that composition (local, 2880 x 2160): the Codex wood replaces the ORIGINAL only where
 the original is wood (the wood class as solid regions, a 6 px margin and a 3 px soft edge); everything else, text and fields and metal parts, is the original's
 pixels, the stand-in for the kit parts until the pilot chain delivers them. In the wood: single dark specks (a small compact component, at most 8 pixels in a 4 x 4 box, of pixels more than 12 levels below the 9 px horizontal median) are
 removed pointwise, each pixel and its 1 px halo taking the mean of its row neighbours outside the speck, and only where it is darker than both of them (a pixel beside a
@@ -251,11 +251,11 @@ Owner, 2026-11-25 ([#3299](https://github.com/Simarglok/arcanum-steamwoven/issue
 | `fixture.sheet_stat_names_r` | 255, 108; 55 x 160 | IN WP PE CH |
 | `fixture.sheet_dial_letters` | 25, 146; 65 x 25 | the dial's E&G with its two curls |
 
-The cut (`tools/steamwoven_ui/label_parts.py build --hd-frame PACK/interface/character-sheet/panels/char_maint-f000.png --original-frame census/frames/22-char_maint/f0.png`, standard library): per label box of the 4x frame the letters (brighter than the wood by 40 levels, or darker than the dial's paper) are found, on the wood only inside the place the original's own letters give grown by 3.5 units (the HD wood has bright grain streaks that are no lettering; the original frame says where lettering is, it is not the cut's mask, which is the HD picture's), grown by 2.5 units (1.75 on the dial, which keeps scale ticks near its corners), taken out, and the ground there rebuilt row by row by a straight blend between the clean pixels at the two ends of each gap (the grain runs along the rows); the difference frame (picture minus rebuilt ground, dead zone 8 levels, 5 on the dial; a layer fainter than 0.12 or a speck under 60 HD px is dropped as the rebuild's residue) gives a fill and lit edge where lighter and an embossed shadow where darker, as one layer whose colours are solved so that the layer over the rebuilt ground gives the HD picture back (self-test: within 6 levels on a synthetic frame). The three parts are masters at the 6 px grid of the part's size (`fixtures.snap`) and bake like every other part; they are derived from the player's own pack and never go into git. **Limits:** fixed English text (another language needs its own set of cuts from its own frame; the cut has no text input); the ruler's divisions (75 50 25 0 25 50 75) were text written by the sheet here and are in the ruler part since ARC-UI-3321 (below); the kit surface's dial kept a faint stump of the old needle until the dial's own kit part covers it (ARC-UI-3321).
+The cut (`tools/steamwoven_ui/sheet/label_parts.py build --hd-frame PACK/interface/character-sheet/panels/char_maint-f000.png --original-frame census/frames/22-char_maint/f0.png`, standard library): per label box of the 4x frame the letters (brighter than the wood by 40 levels, or darker than the dial's paper) are found, on the wood only inside the place the original's own letters give grown by 3.5 units (the HD wood has bright grain streaks that are no lettering; the original frame says where lettering is, it is not the cut's mask, which is the HD picture's), grown by 2.5 units (1.75 on the dial, which keeps scale ticks near its corners), taken out, and the ground there rebuilt row by row by a straight blend between the clean pixels at the two ends of each gap (the grain runs along the rows); the difference frame (picture minus rebuilt ground, dead zone 8 levels, 5 on the dial; a layer fainter than 0.12 or a speck under 60 HD px is dropped as the rebuild's residue) gives a fill and lit edge where lighter and an embossed shadow where darker, as one layer whose colours are solved so that the layer over the rebuilt ground gives the HD picture back (self-test: within 6 levels on a synthetic frame). The three parts are masters at the 6 px grid of the part's size (`fixtures.snap`) and bake like every other part; they are derived from the player's own pack and never go into git. **Limits:** fixed English text (another language needs its own set of cuts from its own frame; the cut has no text input); the ruler's divisions (75 50 25 0 25 50 75) were text written by the sheet here and are in the ruler part since ARC-UI-3321 (below); the kit surface's dial kept a faint stump of the old needle until the dial's own kit part covers it (ARC-UI-3321).
 
 ## The sheet's solid fixtures as kit parts (ARC-UI-3321)
 
-Owner, 2026-11-25 ([#3321](https://github.com/Simarglok/arcanum-steamwoven/issues/3321), pack-first rule, follow-up of #3299): beside the cut labels the rule-drawn stand-ins of the stat ovals, the alignment dial, the health and fatigue discs and the magic-technology ruler look poor; the earlier generative HD frame of art 22 has all of them in good quality. **Decision: each is a kit part cut from the HD frame itself** (`tools/steamwoven_ui/sheet_parts.py`, standard library), same ids as the stand-ins (`fixture.sheet_name_box`, `fixture.sheet_derived_box`, `fixture.stat_oval`, `fixture.align_dial`, `fixture.health_disc`, `fixture.fatigue_disc`, `fixture.mt_ruler`) and the new `fixture.align_needle`, same runtime path (`AreaKitFixtures`), new boxes because a part now carries its cast shadow:
+Owner, 2026-11-25 ([#3321](https://github.com/Simarglok/arcanum-steamwoven/issues/3321), pack-first rule, follow-up of #3299): beside the cut labels the rule-drawn stand-ins of the stat ovals, the alignment dial, the health and fatigue discs and the magic-technology ruler look poor; the earlier generative HD frame of art 22 has all of them in good quality. **Decision: each is a kit part cut from the HD frame itself** (`tools/steamwoven_ui/sheet/sheet_parts.py`, standard library), same ids as the stand-ins (`fixture.sheet_name_box`, `fixture.sheet_derived_box`, `fixture.stat_oval`, `fixture.align_dial`, `fixture.health_disc`, `fixture.fatigue_disc`, `fixture.mt_ruler`) and the new `fixture.align_needle`, same runtime path (`AreaKitFixtures`), new boxes because a part now carries its cast shadow:
 
 | Part | Box (corner, size), units | Holds |
 |---|---|---|
@@ -273,16 +273,16 @@ The cut: the part is found in the HD picture by colour (black pit, brass cast, p
 ## Reproduction
 
 ```sh
-python3 -B tools/steamwoven_ui/surface_study.py zones-inbox --original ORIG_2880x2160.png
-python3 -B tools/steamwoven_ui/surface_study.py tiles-inbox --original ORIG_2880x2160.png
-python3 -B tools/steamwoven_ui/codex_batch.py run surface-aspect
-python3 -B tools/steamwoven_ui/codex_batch.py run surface-tiles
-python3 -B tools/steamwoven_ui/surface_study.py blend --original ORIG_2880x2160.png --out B.png --work WORKDIR
-python3 -B tools/steamwoven_ui/method_c.py --original ORIG_2880x2160.png --tile TILE.png --out C.png
-python3 -B tools/steamwoven_ui/method_c.py --original ORIG_2880x2160.png --out MASK.png --mask-only
-python3 -B tools/steamwoven_ui/surface_compose.py compose --original ORIG_2880x2160.png --a A.png --out A_PLAYER.png --work WORKDIR
-python3 -B tools/steamwoven_ui/surface_metrics.py --mask MASK.png --join y=148 --join y=1588 RESULT.png
-python3 -B tools/steamwoven_ui/tone_check.py compare ORIG_2880x2160.png RESULT.png
+python3 -B tools/steamwoven_ui/materials/surface_study.py zones-inbox --original ORIG_2880x2160.png
+python3 -B tools/steamwoven_ui/materials/surface_study.py tiles-inbox --original ORIG_2880x2160.png
+python3 -B tools/steamwoven_ui/codex/codex_batch.py run surface-aspect
+python3 -B tools/steamwoven_ui/codex/codex_batch.py run surface-tiles
+python3 -B tools/steamwoven_ui/materials/surface_study.py blend --original ORIG_2880x2160.png --out B.png --work WORKDIR
+python3 -B tools/steamwoven_ui/materials/method_c.py --original ORIG_2880x2160.png --tile TILE.png --out C.png
+python3 -B tools/steamwoven_ui/materials/method_c.py --original ORIG_2880x2160.png --out MASK.png --mask-only
+python3 -B tools/steamwoven_ui/materials/surface_compose.py compose --original ORIG_2880x2160.png --a A.png --out A_PLAYER.png --work WORKDIR
+python3 -B tools/steamwoven_ui/materials/surface_metrics.py --mask MASK.png --join y=148 --join y=1588 RESULT.png
+python3 -B tools/steamwoven_ui/shared/tone_check.py compare ORIG_2880x2160.png RESULT.png
 ```
 
 The two strip results of A are made from the work folder files by the tool step `codex_batch.py crop IMAGE --size WxH --out OUT.png` (fuzz trim, shave of 2 to 4 px, band aspect check

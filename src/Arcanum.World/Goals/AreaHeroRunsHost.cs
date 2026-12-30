@@ -51,8 +51,8 @@ public interface IAreaHeroRunsViewer
     int HeroEncumbrance { get; }
     /// <summary>ARC-WORLD-5393: <see cref="IAiHeroWalkWorld.OutOfFatigue"/>.</summary>
     bool HeroOutOfFatigue => false;
-    /// <summary>ARC-WORLD-5393: <see cref="IAiHeroWalkWorld.OwnWalkGait"/>.</summary>
-    void OwnWalkGait(bool running) { }
+    /// <summary>ARC-WORLD-5393: <see cref="IAiHeroWalkWorld.WalkGait"/>.</summary>
+    void WalkGait(bool running) { }
     /// <summary>ARC-DEV-149: the hero is down (falling, unconscious, getting up, dead) and takes no step.</summary>
     bool HeroDown { get; }
     /// <summary>ARC-DEV-302 (GT148): the hero cannot act only because a hold (paralysis, stone) is on it: a walk waits at its step start instead of ending (the other goals read <see cref="HeroDown"/>).</summary>
@@ -414,7 +414,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
 
     /// <summary>
     /// The walk starter for a tile click (0x433640, or the run starter 0x433C80 when the always-run rule makes the hero a runner), GT14: the movement gate first; then a run of the hero that walks
-    /// (goals 3, 4 and their aliases, <see cref="GoalRunTable.RunRunningGoal"/>) is retargeted in place, and a run click turns its run flag on, also on the run's own tile, while a walk click leaves the flag as it is (ARC-WORLD-5393, VG4, VG6);
+    /// (goals 3, 4 and their aliases, <see cref="GoalRunTable.RunRunningGoal"/>; Steamwoven looks past the glow of a kept spell, <c>CombatAnomalyProfile.OverlayHidesRun</c>) is retargeted in place, and a run click turns its run flag on, also on the run's own tile, while a walk click leaves the flag as it is (ARC-WORLD-5393, VG4, VG6);
     /// otherwise a new run starts after the level-3 interrupt of every run of the hero (a refusal of a
     /// priority-4 or -5 run stops the start). The ends of the runs the start interrupted need no route stop: the caller sets the route's goal itself.
     /// <paramref name="held"/> (ARC-DEV-147, S10c, GT109/GT111): the walk is a repeat of a held input. The run it found or started is marked as a flight (0x400, the original's mark of its held-button repeats), whether it was
@@ -428,7 +428,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     {
         if (!_viewer.MayStart()) return HeroWalkRunResult.Refused;
         var goal = run ? GoalType.RunToTile : GoalType.MoveToTile;
-        if (_session.QueryGoals().RunRunningGoal(Hero, goal) is { } running)
+        if (_session.QueryGoals().RunRunningGoal(Hero, goal, _session.Rules.Combat.OverlayHidesRun) is { } running)
         {
             // The retarget in place: the run keeps its handle, its flags and its frames; only the bottom destination, the replan flag and (a run click) the run flag change.
             var retarget = _session.RetargetGoal(running.Handle, destination);
@@ -466,7 +466,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     /// ARC-DEV-311 (WM108, 0x433A00 in single player, GT14): one further waypoint of the town route. The route is <b>one run</b> of the table: the first waypoint's walk is the ground click's (<see cref="Walk"/>), and every
     /// further waypoint is a goal-3 walk put at the bottom of that run (0x44DBE0 through 0x44D9B0, <see cref="GameSessionOwner.InsertGoalAtBottom"/>), so the walks play in order, the one that arrives pops and the next one
     /// plans from where the hero stands. The finder takes the hero's walk run by goal 3 (aliases 7 and 4, so a running first waypoint is found too, the run keeps its gait); a bottom walk that already goes to the tile
-    /// changes nothing. Like the original's finder it sees only the hero's first qualifying run (GS4): an overlay run in a lower slot hides the walk run, and the caller then starts a fresh walk. The gait is the run's; <paramref name="run"/> (the always-run rule at this waypoint) takes the original's path for a runner, 0x434030, which turns the
+    /// changes nothing. The original's finder sees only the hero's first run (GS4): an overlay in a lower slot, the glow of a kept spell, hides the walk run, and the caller then starts a fresh walk; Steamwoven looks past it (<c>CombatAnomalyProfile.OverlayHidesRun</c>). The gait is the run's; <paramref name="run"/> (the always-run rule at this waypoint) takes the original's path for a runner, 0x434030, which turns the
     /// found run's run flag on, the same tile included (ARC-WORLD-5393, WM122: with no load test in the original, <c>NavigationRuleProfile.OverloadedRunnerRunsOn</c>).
     /// </summary>
     [OriginalFunction(0x433A00, OriginalFunctionScope.Partial)]
@@ -474,7 +474,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     public HeroWalkAppendResult AppendWalk(CellCoord destination, bool run = false)
     {
         if (!_viewer.MayStart()) return HeroWalkAppendResult.Refused;
-        if (_session.QueryGoals().RunRunningGoal(Hero, GoalType.MoveToTile) is not { } running) return HeroWalkAppendResult.NoRun;
+        if (_session.QueryGoals().RunRunningGoal(Hero, GoalType.MoveToTile, _session.Rules.Combat.OverlayHidesRun) is not { } running) return HeroWalkAppendResult.NoRun;
         if (run && MayTurnRunning) _session.TurnOnRunFlags(running.Handle, GoalRunFlags.Running);
         if (running.Bottom.Tile == destination) return HeroWalkAppendResult.Same;
         var inserted = _session.InsertGoalAtBottom(running.Handle, new GoalFrame(GoalType.MoveToTile, tile: destination));
@@ -641,32 +641,34 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         return _session.ReplaceGoalFrames(held.Handle, frames);
     }
 
+    private static GoalRunFlags RunFlag(bool run) => run ? GoalRunFlags.Running : GoalRunFlags.None;
+
     /// <summary>
-    /// ARC-DEV-184 (MIG13 S12d, GT141): the skill goal 33 for a pick pocket, as the starter 0x4350F0 builds it (the victim, the item, skill 5, the plant flag): the movement gate, the generic starter (a level-3 interrupt of the
-    /// hero's runs). False when the gate or a run's refusal stopped it.
+    /// ARC-DEV-184 (MIG13 S12d, GT141): the skill goal 33 for a pick pocket, as the starter 0x4350F0 builds it (the victim, the item, skill 5, the plant flag, the run flag by the always-run rule): the movement gate, the generic
+    /// starter (a level-3 interrupt of the hero's runs). False when the gate or a run's refusal stopped it.
     /// </summary>
-    public bool PickPocket(string victim, string item, bool plant)
+    public bool PickPocket(string victim, string item, bool plant, bool run = false)
     {
         if (!MayTalk) return false;
         var frame = new GoalFrame(GoalType.UseSkill, victim) { Item = item, Skill = AiExecutorRules.PickpocketSkill, Flags = plant ? GoalFrameFlags.Plant : GoalFrameFlags.None };
-        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.Generic, frame), _ports);
+        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.Generic, frame, RunFlag(run)), _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_SKILL");
         return started.Started;
     }
 
-    /// <summary>ARC-DEV-185 (MIG13 S12e): the skill goal 33 for a lock pick, as the starter 0x4350F0 builds it for skill 14 (the portal, the lockpicks, the skill): the movement gate, the generic starter. False when the gate or a run's refusal stopped it.</summary>
-    public bool PickLock(string portal, string item)
+    /// <summary>ARC-DEV-185 (MIG13 S12e): the skill goal 33 for a lock pick, where the original's press of lockpicks starts goal 40 (0x4352C0: the portal, the lockpicks, the skill, the run flag by the always-run rule): the movement gate, the generic starter. False when the gate or a run's refusal stopped it.</summary>
+    public bool PickLock(string portal, string item, bool run = false)
     {
         if (!MayTalk) return false;
         var frame = new GoalFrame(GoalType.UseSkill, portal) { Item = item, Skill = AiExecutorRules.PickLocksSkill };
-        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.Generic, frame), _ports);
+        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.Generic, frame, RunFlag(run)), _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_SKILL");
         return started.Started;
     }
 
     /// <summary>
     /// ARC-DEV-365 (T-g, ledger IA8, IA11): the item use goal 39 (<paramref name="target"/> an object) or 41 (a tile) the item cursor's apply starts: the movement gate, the generic starter (a level-3 interrupt of the hero's runs),
-    /// the run flag 0x4000 (the starter 0x435450 always sets it), the run flag when the always-run rule turns running on, and the no-walk flag 0x100 for a goal 39 started with Shift (the hero acts from where it stands, IA8). False when the gate or a run's refusal stopped it.
+    /// the run flag 0x4000 (the starter 0x435450 always sets it), the run flag when the press runs, and the no-walk flag 0x100 for a goal 39 started with Shift (the hero acts from where it stands, IA8). False when the gate or a run's refusal stopped it.
     /// </summary>
     public bool UseItem(string item, string target, bool run, bool noWalk)
     {
@@ -677,11 +679,12 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         return started.Started;
     }
 
-    /// <summary>ARC-DEV-365: goal 41 for a trap device on a tile (ledger IA9, IA11): the starter 0x4355F0 sets no run flags.</summary>
-    public bool UseItemOnTile(string item, CellCoord tile)
+    /// <summary>ARC-DEV-365: goal 41 for a trap device on a tile (ledger IA9, IA11): the starter 0x4355F0 sets no run flags, so the hero walks; Steamwoven runs by the always-run rule (<c>NavigationRuleProfile.TileUseWalks</c>).</summary>
+    [OriginalFunction(0x4355F0, OriginalFunctionScope.Partial)]
+    public bool UseItemOnTile(string item, CellCoord tile, bool run = false)
     {
         if (!MayTalk) return false;
-        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(GoalType.UseItemOnTile, tile: tile) { Item = item }), _ports);
+        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(GoalType.UseItemOnTile, tile: tile) { Item = item }, RunFlag(run && !_session.Rules.Navigation.TileUseWalks)), _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_ITEM_USE");
         return started.Started;
     }
@@ -997,7 +1000,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public int Encumbrance => host._viewer.HeroEncumbrance;
         public bool OverloadedRunsOn => host._session.Rules.Navigation.OverloadedRunnerRunsOn;
         public bool OutOfFatigue => host._viewer.HeroOutOfFatigue;
-        public void OwnWalkGait(bool running) => host._viewer.OwnWalkGait(running);
+        public void WalkGait(bool running) => host._viewer.WalkGait(running);
         public bool Down => host._viewer.HeroDown;
         public bool HeldOnly => host._viewer.HeroHeldOnly;
         public bool InRound => host._viewer.InRound;

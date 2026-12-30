@@ -1,6 +1,6 @@
 # HD item pictures: the recipe
 
-How a group of item pictures is drawn, from the list to the owner's sheet ([#6177](https://github.com/Simarglok/arcanum-steamwoven/issues/6177), epic [#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175)). The tool is `tools/steamwoven_ui/item_batch.py`; its input is the [census table](item-pictures.md) of the item pictures, read by column names.
+How a group of item pictures is drawn, from the list to the owner's sheet ([#6177](https://github.com/Simarglok/arcanum-steamwoven/issues/6177), epic [#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175)). The tool is `tools/steamwoven_ui/items/item_batch.py`; its input is the [census table](item-pictures.md) of the item pictures, read by column names.
 
 Status: the pilot [#6219](https://github.com/Simarglok/arcanum-steamwoven/issues/6219) is drawn (18 pictures), 15 more are made by rule, and the owner accepted the look for all item pictures on 2026-12-27 ([decision](../architecture/decisions.md)). All 14 items are accepted, the old gears after they were drawn again. The client draws them from the HD pack ([ARC-UI-6180](../formats/hd-pack.md#item-pictures-arc-ui-6180)).
 
@@ -93,7 +93,7 @@ The limits come from the 18 pictures of the pilot: `misfit` at most 0.1 %, `outl
 
 The owner refused invented letters on 2026-12-27. Writing on a label, letter or paper is real English, spelled correctly, from the game's own texts where it has them, with the maker the game names. The places of the lines, print or handwriting and their strength are those of the original.
 
-The words are set after the painting with `tools/steamwoven_ui/item_lettering.py` in free-licensed fonts (SIL OFL 1.1, one Apache 2.0; `fetch` gets them into the ignored `item-fonts/`, their hashes are fixed in the tool). `clear` takes painted marks off, `letter` sets the lines: a `quad` lays them on a slanting label, a `Drum` bends them round a tin or a bottle ([below](#writing-on-a-round-side)), and the ink takes the light of the paper and is worn in places; a line that loses more than a tenth of its ink at the edge of the label or beside the item is refused; one lost letter of a long line is not. Check at 4x: spelling, no letter cut or at an edge, no seam where marks were taken off. Compare the strength at the size of the game: a heavy font looks darker than the original's marks, a thin one disappears.
+The words are set after the painting with `tools/steamwoven_ui/items/item_lettering.py` in free-licensed fonts (SIL OFL 1.1, one Apache 2.0; `fetch` gets them into the ignored `item-fonts/`, their hashes are fixed in the tool). `clear` takes painted marks off, `letter` sets the lines: a `quad` lays them on a slanting label, a `Drum` bends them round a tin or a bottle ([below](#writing-on-a-round-side)), and the ink takes the light of the paper and is worn in places; a line that loses more than a tenth of its ink at the edge of the label or beside the item is refused; one lost letter of a long line is not. Check at 4x: spelling, no letter cut or at an edge, no seam where marks were taken off. Compare the strength at the size of the game: a heavy font looks darker than the original's marks, a thin one disappears.
 
 ### Writing on a round side
 
@@ -112,7 +112,7 @@ The owner sent back two tins whose words stood straight on a bent label (2026-12
 The worn and the inventory picture of an item are often one rendering, turned, mirrored and seen a little from the side. When moderation refuses one and the other is accepted, `item_batch.py twin` tries the refused one without a generator ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)); each item takes a few seconds:
 
 ```sh
-python3 -B tools/steamwoven_ui/item_batch.py twin --list docs/ui/item-pictures.tsv --only paper:153 --accepted DIR --out DIR
+python3 -B tools/steamwoven_ui/items/item_batch.py twin --list docs/ui/item-pictures.tsv --only paper:153 --accepted DIR --out DIR
 ```
 
 1. **Is it one drawing?** The two originals are laid over each other by a turn with a slight perspective, from 24 directions, plain and mirrored. It is one drawing when they overlap by at least 0.85, the outlines are at most 1.25 units apart (95th percentile) and the far side is not under 0.65 of the near one. Otherwise only the numbers are written: the picture waits for another service. Do not loosen the limits; a stretched twin shows a guard from the wrong side.
@@ -173,8 +173,8 @@ The HD pack keeps ink up to one original pixel outside the original's outline, b
 ([rule](../formats/hd-pack.md#item-pictures-arc-ui-6180), [#6635](https://github.com/Simarglok/arcanum-steamwoven/issues/6635)). Measure an accepted master, and bring its edge inside:
 
 ```sh
-python3 -B tools/steamwoven_ui/item_batch.py edge --list docs/ui/item-pictures.tsv --only inventory:9096 --masters DIR
-python3 -B tools/steamwoven_ui/item_batch.py edge --list docs/ui/item-pictures.tsv --only inventory:9096 --masters DIR --out OTHER_DIR [--reach 34]
+python3 -B tools/steamwoven_ui/items/item_batch.py edge --list docs/ui/item-pictures.tsv --only inventory:9096 --masters DIR
+python3 -B tools/steamwoven_ui/items/item_batch.py edge --list docs/ui/item-pictures.tsv --only inventory:9096 --masters DIR --out OTHER_DIR [--reach 34]
 ```
 
 - **What it says**: `cleared` pixels, the longest `step` in picture pixels (4 or more is refused) and `seen`, the largest patch of screen pixels that changes at 2560x1440 on a dark cell.

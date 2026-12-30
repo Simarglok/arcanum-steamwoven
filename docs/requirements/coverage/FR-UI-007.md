@@ -88,11 +88,11 @@ ARC-UI-2577 (#2577): with the same switch the full-screen menus (main, single pl
 
 unit tests of the plan and hit mapping, menu layout smoke `ARC_AREA_MENU_COLUMN=1` (no code reads the former `ARC_AREA_MENU_STEAMWOVEN`); the Original look is unchanged.
 
-ARC-DEV-2972 ([#2972](https://github.com/Simarglok/arcanum-steamwoven/issues/2972)): the kit assembly tool `tools/steamwoven_ui/assemble.py` lays unique details on a clean base at the original coordinates and bakes the HD frame of the original ART, one frame per original frame with its state, within the pack's alpha gates ([page](../../ui/steamwoven-kit-assembly.md));
+ARC-DEV-2972 ([#2972](https://github.com/Simarglok/arcanum-steamwoven/issues/2972)): the kit assembly tool `tools/steamwoven_ui/kit/assemble.py` lays unique details on a clean base at the original coordinates and bakes the HD frame of the original ART, one frame per original frame with its state, within the pack's alpha gates ([page](../../ui/steamwoven-kit-assembly.md));
 
 local pictures only, nothing drawn in the viewer (the status does not change).
 
-ARC-UI-3077 ([#3077](https://github.com/Simarglok/arcanum-steamwoven/issues/3077)): `tools/steamwoven_ui/pack_plan.py` turns the assembled frames and their records into the pack importer's plan (`ready` items, `lock` false, the ART file names from the census, a grey alpha mask per frame whose alpha the importer would not keep) next to the frames, so `hd_pack.py stage`, `plan` and `apply` follow with no hand-written plan;
+ARC-UI-3077 ([#3077](https://github.com/Simarglok/arcanum-steamwoven/issues/3077)): `tools/steamwoven_ui/kit/pack_plan.py` turns the assembled frames and their records into the pack importer's plan (`ready` items, `lock` false, the ART file names from the census, a grey alpha mask per frame whose alpha the importer would not keep) next to the frames, so `hd_pack.py stage`, `plan` and `apply` follow with no hand-written plan;
 
 local files, synthetic tests (the status does not change).
 
@@ -176,7 +176,7 @@ The reading of the texts on a real 7-inch screen is not checked (no issue).
 
 ## Documents
 
-[Display lab](../../input/display-ui-validation.md), [Controller schemes experiment](../../input/controller-schemes.md) (epic #1371), ARC-UI-2485 (the B-ICONS batch after the pack audit #3144): `tools/steamwoven_ui/icon_rule.py` repaired the ghost outlines of 9 pack icons (installed 2026-11-25, diff-only update) and draws the eight map indicators and the nine arts the pack has no frame for (the scroll cursors) by rule from the original's frames (kit parts, no Codex);
+[Display lab](../../input/display-ui-validation.md), [Controller schemes experiment](../../input/controller-schemes.md) (epic #1371), ARC-UI-2485 (the B-ICONS batch after the pack audit #3144): `tools/steamwoven_ui/icons/icon_rule.py` repaired the ghost outlines of 9 pack icons (installed 2026-11-25, diff-only update) and draws the eight map indicators and the nine arts the pack has no frame for (the scroll cursors) by rule from the original's frames (kit parts, no Codex);
 
 the status does not change.
 

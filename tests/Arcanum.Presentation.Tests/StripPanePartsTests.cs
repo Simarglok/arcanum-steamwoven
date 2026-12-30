@@ -58,7 +58,7 @@ public class StripPanePartsTests
                 var face = StripPaneParts.Button(art, SpellPaneRules.CollegeButtonX[college], SpellPaneRules.CollegeButtonY, frame).Single();
                 faces.Add(face.Part);
                 Assert.IsTrue(required[face.Part] is { MasterWidth: 84, MasterHeight: 84 });
-                // The sockets of the panel are the circles `domes` of tools/steamwoven_ui/strip_panes.py: 17.6 + 24.87 n, 17.9, their ring 12 units out.
+                // The sockets of the panel are the circles `domes` of tools/steamwoven_ui/strips/strip_panes.py: 17.6 + 24.87 n, 17.9, their ring 12 units out.
                 Assert.AreEqual(17.6 + 24.87 * college, face.X + circle.Cx - SpellPaneRules.BackgroundX, 1e-4);
                 Assert.AreEqual(17.9, face.Y + circle.Cy - SpellPaneRules.BackgroundY, 1e-4);
                 Assert.AreEqual((24.0, 24.0), (face.Width, face.Height));

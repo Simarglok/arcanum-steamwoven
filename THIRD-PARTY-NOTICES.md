@@ -63,7 +63,7 @@ All of them draw text of the HD interface: five are the player's choice for the 
 
 | Product | Author | Source | Licence | Used for | Where it lies | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
-| **App icon** (derived from the emblem of the original game) | The emblem: the owners of *Arcanum*; the drawing: made with OpenAI's image generation | [`assets/app-icon/`](assets/app-icon/README.md) | None from this project: not covered by its MIT licence | Icon of the game and of the repository | repository (also `icon.png`), package | The game and its marks belong to their owners; the project cannot give anyone rights to the emblem |
+| **App icon** (derived from the emblem of the original game) | The emblem: the owners of *Arcanum*; the drawing: made with OpenAI's image generation | [`assets/app-icon/`](assets/app-icon/README.md) | None from this project: not covered by its MIT licence | Icon of the game (on macOS on a tile of the project's own drawing) and of the repository, start-up splash | repository (also `icon.png` and the two `ProjectArt/` folders), package | The game and its marks belong to their owners; the project cannot give anyone rights to the emblem |
 | **OpenAI image generation** (through the Codex CLI and ChatGPT) | OpenAI | [Codex](https://github.com/openai/codex) | A service, not a licensed file: [Terms of Use](https://openai.com/policies/row-terms-of-use/), [Europe](https://openai.com/policies/eu-terms-of-use/) ([what they say](#what-openais-terms-say-about-the-pictures)) | Draws pictures of the HD interface from the original's pictures | player's machine (the pictures, in the HD pack or kit); only the app icon is in the repository | The pictures are derived from the game's art, so the project does not pass them on |
 
 ### What OpenAI's terms say about the pictures
@@ -120,7 +120,7 @@ None of these is in the repository or in a package. "Local venv" is a private Py
 
 ### Fonts of the item pictures
 
-[`item_lettering.py`](tools/steamwoven_ui/item_lettering.py) sets the words on the local HD item pictures with these fonts and fetches them from [one fixed commit of Google Fonts](https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317). The font files are not in the repository or in a package; the licences allow use in pictures.
+[`item_lettering.py`](tools/steamwoven_ui/items/item_lettering.py) sets the words on the local HD item pictures with these fonts and fetches them from [one fixed commit of Google Fonts](https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317). The font files are not in the repository or in a package; the licences allow use in pictures.
 
 | Product | Author | Source | Licence | Used for | Where it lies | Limits |
 | --- | --- | --- | --- | --- | --- | --- |

@@ -69,11 +69,11 @@ public sealed partial class AreaAiHost
     }
 
     // The combat-mode entry's last step and the leave branch (0x4B3F80): with the turn-based option off the entry starts the fidget, for a PC or NPC alike; leaving interrupts at level 3 a
-    // critter whose first run is the fidget.
+    // critter whose first run is the fidget (in Steamwoven the main run: CombatAnomalyProfile.OverlayHidesRun).
     private void CombatModeChanged(string id, bool entered, bool turnBased = false)
     {
         if (entered) { if (!turnBased && !_scene.HeroTurnBased()) HoldFidget(id); }
-        else if (_session.QueryGoals().RunRunningGoal(id, GoalType.Fidget) is not null) InterruptRuns(id, FidgetLeaveLevel);
+        else if (_session.QueryGoals().RunRunningGoal(id, GoalType.Fidget, _session.Rules.Combat.OverlayHidesRun) is not null) InterruptRuns(id, FidgetLeaveLevel);
         if (id == Pc && _heroCombat is not null) _heroCombat = entered;
     }
 

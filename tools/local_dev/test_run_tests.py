@@ -63,7 +63,7 @@ class RunTestsTests(unittest.TestCase):
                 os.chdir(previous)
 
     def test_a_short_name_finds_its_folder(self) -> None:
-        self.assertEqual(run_tests.resolve("test_fit"), "tools.steamwoven_ui.test_fit")
+        self.assertEqual(run_tests.resolve("test_fit"), "tools.steamwoven_ui.shared.test_fit")
         self.assertEqual(run_tests.resolve("test_menubar.py"), "tools.local_dev.test_menubar")
 
     def test_a_passing_module_gives_exit_0_and_a_summary_line(self) -> None:

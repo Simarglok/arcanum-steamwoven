@@ -317,14 +317,15 @@ public sealed partial class PadTurnTests
             {
                 var name = $"{rules} fast={fast} run={run}";
                 using var fight = new Fight(rules, run: run, fast: fast);
-                var plan = fight.Plan.UseItem(new(Cells(4), 0), run)!;
+                var plan = fight.Plan.UseItem(new(Cells(4), 0) { Skill = true })!;
                 Assert.AreEqual((PadTurnOrder.Act, run ? 3 : 6, 0), (plan.Order, plan.WayCost, plan.BlowCost), name);
-                Assert.AreEqual(plan.WayCost + 1, fight.Plan.UseItem(new(Cells(4), 1) { OnGround = true }, run) is { } ground ? ground.WayCost + ground.BlowCost : -1, name + ": the ground there");
+                Assert.AreEqual((3, 0), fight.Plan.UseItem(new(Cells(4), 0)) is { } used ? (used.WayCost, used.BlowCost) : default, name + ": no skill, so he runs as after a press on a thing");
+                Assert.AreEqual(run && rules == RuleMode.Steamwoven ? 4 : 7, fight.Plan.UseItem(new(Cells(4), 1) { OnGround = true }) is { } ground ? ground.WayCost + ground.BlowCost : -1, name + ": the ground there");
                 fight.UseOnThing(run);
                 Assert.AreEqual((plan.Way[^1], plan.WayCost, plan.Left), (fight.At, fight.Charges.Sum(charge => charge.Cost), fight.Points), name + ": what was told is what the round took");
                 // Beside it he takes no step, and what works from afar needs none.
-                Assert.AreEqual((0, 4), fight.Plan.UseItem(new(Cells(4), 4), run) is { } beside ? (beside.WayCost, beside.BlowCost) : default, name);
-                Assert.AreEqual((0, 4), fight.Plan.UseItem(new(null, 4), run) is { } afar ? (afar.WayCost, afar.BlowCost) : default, name);
+                Assert.AreEqual((0, 4), fight.Plan.UseItem(new(Cells(4), 4)) is { } beside ? (beside.WayCost, beside.BlowCost) : default, name);
+                Assert.AreEqual((0, 4), fight.Plan.UseItem(new(null, 4)) is { } afar ? (afar.WayCost, afar.BlowCost) : default, name);
             }
     }
 
@@ -344,9 +345,9 @@ public sealed partial class PadTurnTests
             Assert.AreEqual("Takes: 6 points, you have 5; : too few points", Told(spent.Plan.Here(6)), name);
             // The last point pays a slow step with fatigue, and what takes no points itself is done all the same.
             using var laid = new Fight(rules, fast: fast, spent: 3);
-            Assert.AreEqual("Takes: 6 points, you have 5; Too few points: takes 2 fatigue", Told(laid.Plan.UseItem(new(Cells(4), 0), false)), name);
+            Assert.AreEqual("Takes: 6 points, you have 5; Too few points: takes 2 fatigue", Told(laid.Plan.UseItem(new(Cells(4), 0) { Skill = true })), name);
             using var shut = new Fight(rules, new Ground(Blocked: [.. from x in Enumerable.Range(-1, 3) from y in Enumerable.Range(-1, 3) select new CellCoord(Cells(4).X + x, Cells(4).Y + y)]), run: true, fast: fast);
-            StringAssert.EndsWith(Told(shut.Plan.UseItem(new(Cells(4), 4), true)), ": no way there", name);
+            StringAssert.EndsWith(Told(shut.Plan.UseItem(new(Cells(4), 4))), ": no way there", name);
         }
     }
 
@@ -356,7 +357,7 @@ public sealed partial class PadTurnTests
     private static readonly (string Name, Func<PadTurn, Fight, PadTurnPlan?> Ask)[] Acts =
     [
         ("strike", (plan, fight) => plan.Strike(fight.FoeKey)), ("open", (plan, _) => plan.Use("thing", HeroClickGoal.UseContainer)), ("pick up", (plan, _) => plan.Use("thing", HeroClickGoal.Pickup)),
-        ("lock", (plan, _) => plan.UseSkill("thing")), ("item", (plan, _) => plan.UseItem(new(Cells(4), 4), true)), ("item on the ground", (plan, _) => plan.UseItem(new(Cells(4), 4) { OnGround = true }, true)),
+        ("lock", (plan, _) => plan.UseSkill("thing")), ("item", (plan, _) => plan.UseItem(new(Cells(4), 4))), ("item on the ground", (plan, _) => plan.UseItem(new(Cells(4), 4) { OnGround = true })),
         ("walk", (plan, _) => plan.Walk(Cells(4), true)),
     ];
 
@@ -475,8 +476,8 @@ public sealed partial class PadTurnTests
                 using var empty = new Fight(rules, Lane, run: true, fast: fast);
                 using var fight = new Fight(rules, Lane, run: true, fast: fast) { Hidden = at };
                 var use = new AreaItemAimForecast(Cells(4), 4);
-                var told = fight.Plan.AsSeen(fight.Plan.UseItem(use, true)!, plan => plan.UseItem(use, true));
-                CollectionAssert.AreEqual(PadTurnWords.Warned(empty.Plan.UseItem(use, true)!).ToArray(), PadTurnWords.Warned(told).ToArray(), name);
+                var told = fight.Plan.AsSeen(fight.Plan.UseItem(use)!, plan => plan.UseItem(use));
+                CollectionAssert.AreEqual(PadTurnWords.Warned(empty.Plan.UseItem(use)!).ToArray(), PadTurnWords.Warned(told).ToArray(), name);
             }
     }
 

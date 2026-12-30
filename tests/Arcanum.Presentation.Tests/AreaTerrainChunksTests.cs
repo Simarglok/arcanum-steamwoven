@@ -37,6 +37,24 @@ public sealed class AreaTerrainChunksTests
         }
     }
 
+    // The exact level when it fits, else a level whose texel is not larger than a screen pixel, else a coarser one; tiles only when nothing fits.
+    [TestMethod]
+    public void AViewThatDoesNotFitInFullIsDrawnAtAReducedLevel()
+    {
+        Assert.AreEqual(0, AreaChunkLevels.For(189, 0, .1875));
+        Assert.AreEqual(2, AreaChunkLevels.For(190, 0, .1875), "253 chunks at 3/16 were 36,369 tiles");
+        Assert.AreEqual(1, AreaChunkLevels.For(221, 0, .3));
+        Assert.AreEqual(1, AreaChunkLevels.For(221, 0, .5));
+        Assert.AreEqual(1, AreaChunkLevels.For(221, 0, .8));
+        Assert.AreEqual(2, AreaChunkLevels.For(221, 0, .25), "an origin between pixels");
+        Assert.AreEqual(3, AreaChunkLevels.For(221, 0, .125));
+        Assert.AreEqual(2, AreaChunkLevels.For(1000, 1, .5), "a coarser level when the exact one is too large");
+        Assert.AreEqual(3, AreaChunkLevels.For(62 * 35, 3, .125), "3840 x 2160 at the smallest zoom");
+        Assert.IsNull(AreaChunkLevels.For(AreaChunkLevels.MaxChunks + 1, 3, .125));
+        foreach (var level in Enumerable.Range(0, AreaTerrainChunks.MaxLevel + 1))
+            Assert.AreEqual(4L * AreaTerrainChunks.PaddedSide(level) * AreaTerrainChunks.PaddedSide(level), AreaChunkLevels.TextureBytes(level));
+    }
+
     // ARC-RENDER-3438: a chunk with terrain on two light channels is drawn as one texture per channel. Each texel of the
     // whole chunk is in exactly the layer of its winning command's channel, so lighting a layer lights what the
     // per-command draws would light.

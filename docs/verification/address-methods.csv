@@ -1354,7 +1354,6 @@ Arcanum.World,UseInHand,,exempt,host
 Arcanum.World,UseItem,,pending,
 Arcanum.World,UseItemAtOnce,,pending,
 Arcanum.World,UseItemMagic,,pending,
-Arcanum.World,UseItemOnTile,,pending,
 Arcanum.World,UseNpc,,exempt,host
 Arcanum.World,UseObject,,pending,
 Arcanum.World,UseScriptOfCast,,exempt,host

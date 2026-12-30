@@ -7,6 +7,9 @@ namespace Arcanum.TerrainViewer;
 /// <summary>What a run that may look for a newer build looks with: the running build, its place, the user folder (where the last exchange left its answer) and the look itself. (ARC-DEV-6399, ARC-DEV-6423)</summary>
 internal sealed record LauncherUpdateHost(ViewerBuildInfo Running, LauncherUpdatePlace Place, string UserFolder, Func<CancellationToken, Task<LauncherUpdateLook>> Look)
 {
+    /// <summary>The self-test's stand-in for the download and the unpacking.</summary>
+    internal Func<CancellationToken, Task<(LauncherUpdateStatus, string?)>>? PrepareForSelfTest { get; init; }
+
     /// <summary>The host of a player's package; null for a source run, an automated run, a candidate and a profiling package, which are never
     /// exchanged and never ask.</summary>
     public static LauncherUpdateHost? Player()
