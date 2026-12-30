@@ -83,7 +83,7 @@ public partial class ViewerToolsApp
         panel.HdArchive.Look(watched); panel.HdArchive = panel.HdArchive;
         Named("HdArchiveFolderChoose").GrabFocus(); await Press(JoyButton.A);
         require(panel._folderPage.Visible && panel.DialogOpen && panel._folderPage.List?.Folder == watched, $"with the pad the folder of the HD archives is picked in the launcher's own list: {panel._folderPage.List?.Folder}");
-        // Each B goes up one folder, from the places back to the launcher.
+        // frames: each turn is one press of B, which goes up one folder and from the places back to the launcher; no folder lies 40 deep
         for (var up = 0; up < 40 && panel._folderPage.Visible; up++) await Press(JoyButton.B);
         require(!panel._folderPage.Visible && !panel.DialogOpen && Focus() == "HdArchiveFolderChoose", "and B leaves it: " + Focus());
         Named("HdArchive").GrabFocus();
