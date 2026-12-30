@@ -106,7 +106,7 @@ public sealed class StartingHeroTests
             Assert.AreEqual((gold[premade.Index], kit[premade.Index]), (load.Definition.Gold, load.Definition.Kit.Count), premade.Name);
             Assert.AreEqual(premade.Name.EndsWith("-female", StringComparison.Ordinal) ? CharacterGender.Female : CharacterGender.Male, load.Definition.Gender);
             // The inventory window names every kit item from its description number (no bracketed fallback label).
-            Assert.IsTrue(load.Definition.Kit.Select((item, index) => AreaInventoryHost.KitName(new($"kit:{index + 1}", item.Kind), names.Catalog))
+            Assert.IsTrue(load.Definition.Kit.Select((item, index) => AreaInventoryHost.KindName(item.Kind, names.Catalog))
                 .All(name => !name.StartsWith('[')), premade.Name);
         }
         var halfOgre = AreaStartingHero.Load(module, AreaStartingHero.Find("half-ogre-male")!);

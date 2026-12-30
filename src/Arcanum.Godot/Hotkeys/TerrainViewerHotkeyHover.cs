@@ -96,7 +96,7 @@ public partial class TerrainViewerApp
         var row = ItemMapRow(item);
         if (examine && !ItemExamineAllows(session, item, out row)) return null;
         var catalog = _hoverNames?.Catalog;
-        var fallback = row is not null && _inventoryHost is { } host ? host.Name(item, catalog) : AreaInventoryHost.KindName(kind!.Value, catalog);
+        var fallback = _inventoryHost is { } host ? host.ItemName(session, item, catalog, kind) : AreaInventoryHost.KindName(kind!.Value, catalog);
         return _hotkeyItemIcons?.Describe(kind ?? default, row, session.QueryItemIdentified(item), catalog, fallback, ItemWindowContext(session, item) is { } window ? window with { GoldCoins = GoldCoinsOf(session, item) } : null, session.QueryItemWeight(item))
             ?? new AreaItemDescription(null, fallback, AreaMessageColour.White);
     }

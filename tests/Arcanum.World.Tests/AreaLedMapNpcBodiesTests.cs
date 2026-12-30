@@ -40,6 +40,52 @@ public sealed class AreaLedMapNpcBodiesTests
         Assert.AreEqual(led, AreaLedMapNpcBodies.Signature(session, entities), "it joined again");
     }
 
+    // A dialog NPC has its template already: its join and its leave outside a dialog each ask for the group once, and those of an open dialog wait for its end, which builds the group itself.
+    [TestMethod]
+    public void A_dialog_npcs_join_and_leave_ask_for_the_group_once_and_wait_while_a_dialog_is_open()
+    {
+        var own = new[] { AreaVisitorTalkTests.Template() };
+        var npc = own[0].Entity;
+        using var session = ConversationSessionFixture.CreateWithHero(1);
+        var bodies = new AreaLedMapNpcBodies();
+        var none = new HashSet<string>();
+        bool Changed(bool talking = false) => bodies.Changed(session, 1, null, own, talking, _ => none);
+        void Party(bool joins) => Assert.AreEqual(GameSessionDisposition.Changed, joins ? session.ForceJoinParty(session.Version, npc).Disposition : session.LeaveParty(session.Version, npc, new(Force: true)).Disposition);
+
+        Assert.IsFalse(Changed(), "nobody is led");
+        foreach (var joins in new[] { true, false })
+        {
+            Party(joins);
+            Assert.IsTrue(Changed(), "outside a dialog");
+            Assert.IsFalse(Changed(), "it asks once");
+        }
+        foreach (var joins in new[] { true, false })
+        {
+            Party(joins);
+            Assert.IsFalse(Changed(talking: true), "the dialog's end builds the group");
+            bodies.Built(session, 1, none, own);
+            Assert.IsFalse(Changed(), "built at the dialog's end");
+        }
+        Party(true);
+        Assert.IsFalse(Changed(talking: true));
+        Assert.IsTrue(Changed(), "a dialog that ended without a build is caught up with");
+    }
+
+    // The question is asked in every frame.
+    [TestMethod]
+    public void An_unchanged_party_is_answered_without_an_allocation()
+    {
+        var own = new[] { AreaVisitorTalkTests.Template() };
+        using var session = ConversationSessionFixture.CreateWithHero(1);
+        var bodies = new AreaLedMapNpcBodies();
+        Func<GameSessionOwner, IReadOnlySet<string>> led = _ => new HashSet<string>();
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, own[0].Entity).Disposition);
+        Assert.IsTrue(bodies.Changed(session, 1, null, own, false, led));
+        var asked = true;
+        Assert.AreEqual(0L, AllocationProbe.BytesAllocatedBy(() => asked = bodies.Changed(session, 1, null, own, false, led)));
+        Assert.IsFalse(asked);
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference BuildFor(AreaLedMapNpcBodies bodies)
     {
