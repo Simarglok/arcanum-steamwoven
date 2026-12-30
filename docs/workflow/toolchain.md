@@ -986,7 +986,9 @@ The smoke runner applies the rules to the log of every step: each hit is printed
 again in the summary, and a fail hit turns a passed step into a failure (exit 4, reason `log watchdog: RULE xN`). A rule that
 hits on clean main is lowered to `warn` in `WARN_ONLY` with its issue until the defect is fixed. The playtest triage runs it
 on every owner log ([triage](owner-checks.md#triage-both-channels-together)). A step whose only fail hits are
-`engine-fence-timeout` runs once more (a loaded GPU may cause one): the summary names both runs, and a second hit fails the step. Tests: `python3 -B -m unittest tools.local_dev.test_log_watchdog`.
+`engine-fence-timeout` runs once more (a loaded GPU may cause one): the summary names both runs, and a second hit fails the step. A single
+stage that `--retry` runs by itself is not repeated for it. When a stage of the step fails too, the step fails, no stage of that
+process counts as passed for `verify-pr`, and the failure is never called order-dependent. Tests: `python3 -B -m unittest tools.local_dev.test_log_watchdog`.
 
 **Whole-session counters in a report (ARC-DEV-4315).** A Ctrl+B report's `log.txt` holds only the last 120 s, and the full
 `godot.log` rotates away, so a pattern from earlier in the session was invisible to the watchdog. The viewer therefore runs the

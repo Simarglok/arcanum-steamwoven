@@ -292,6 +292,28 @@ class SmokeTests(unittest.TestCase):
         self.assertTrue(any("fence timeout: core" in line and line.endswith("ran once more: PASS") for line in said))
         self.assertTrue(any("watchdog: core: FAIL engine-fence-timeout x1" in line for line in said))
 
+    def test_fence_timeouts_beside_a_failed_stage_credit_nothing_and_are_no_order_dependence(self):
+        first, last = list(smoke.STAGE_PASS)[:2]
+        for fence in ([], [FENCE] * 16):  # without the fence timeouts the same run credits a stage and is order-dependent
+            with self.subTest(fence=bool(fence)), tempfile.TemporaryDirectory() as folder:
+                self.records.clear()
+                said: list[str] = []
+                texts = iter([[*fence, smoke.STAGE_PASS[first]], [smoke.STAGE_PASS[last]]])
+
+                def runner(kind, command, **options):
+                    log = Path(folder) / f"run-{len(self.records) + 1:012d}-window.log"
+                    log.write_text("\n".join(next(texts)))
+                    options["log_sink"](log)
+                    return 0
+
+                step = smoke.Step(name="group", kind="headless", command=("true",), timeout=1.0, requires=(first, last),
+                                  again=lambda stage: smoke.Step(name="alone", kind="headless", command=("true",), timeout=1.0, requires=(stage,)))
+                with mock.patch.object(smoke.smoke_history, "append", side_effect=self.records.append):
+                    code = smoke.execute([step], runner=runner, say=said.append, known=())
+                self.assertEqual(code, 1 if fence else 0)
+                self.assertEqual(self.records[0].get("passed"), None if fence else [first])
+                self.assertEqual("log watchdog: engine-fence-timeout x16" in said[-1], bool(fence))
+
     def test_another_watchdog_failure_is_not_run_again(self):
         self.execute([FENCE, destroyed()] + [heartbeat() for _ in range(5)])
         self.assertEqual(self.runs, 1)
