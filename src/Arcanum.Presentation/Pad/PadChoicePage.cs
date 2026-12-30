@@ -40,6 +40,8 @@ public interface IPadChoicePort
     double Measure(string text, double size, bool heavy);
     void Step(int by);
     void MoveMark(NeighborDirection to);
+    /// <summary>Means what stands at a place, else the ground there where the choice takes ground; true when A is meant with it: at once for a thing, but in a round, and always for the ground, only when it was meant already.</summary>
+    bool PointAt(double x, double y);
     /// <summary>Does what a press of the mouse there does.</summary>
     void Press();
     void SpareParty(bool on);
@@ -140,6 +142,15 @@ public sealed class PadChoicePage(IPadChoicePort port, PadSlotsPage? slots = nul
         if (view.Ground) { if (mark is { } to) port.MoveMark(to); }
         // To the right or straight down is on, everything else back.
         else if (thing is { } by && view.Others) port.Step(by is NeighborDirection.XMinusYPlus or NeighborDirection.YPlus or NeighborDirection.XMinus or NeighborDirection.XPlusYPlus ? 1 : -1);
+    }
+
+    /// <summary>A finger on what can be chosen.</summary>
+    public PadTouched Touch(double x, double y)
+    {
+        if (port.View is null) return PadTouched.Nothing;
+        if (!port.PointAt(x, y)) return PadTouched.Chose;
+        port.Press();
+        return PadTouched.Did;
     }
 
     // LT may have been let go half way: it is held here as long as it was for the slots.

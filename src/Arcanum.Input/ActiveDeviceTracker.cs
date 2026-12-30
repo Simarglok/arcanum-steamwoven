@@ -64,6 +64,18 @@ public sealed class ActiveDeviceTracker
         Update(signal.Time);
     }
 
+    /// <summary>A finger on the interface that is shown already: the device in hand stays, and what the system or the engine sends as the mouse's echo of the finger is known
+    /// as one (<see cref="IsEcho"/>). Told while the finger moves and when it goes too, since an echo may come only then.</summary>
+    public void Touched(double time, Vec2 position)
+    {
+        if (!double.IsFinite(time) || !Finite(position)) return;
+        Update(time);
+        (_mouseAt, _hasMouseAt, _motionSinceClick, _lastTouchTime) = (position, true, false, time);
+    }
+
+    /// <summary>What the mouse does now is the echo of a finger.</summary>
+    public bool IsEcho(double time) => time - _lastTouchTime <= _options.TouchMouseEchoWindow;
+
     /// <summary>Applies a pending change once it has stood for the hysteresis; call with the frame time when no signal arrives.</summary>
     public void Update(double now)
     {
@@ -90,7 +102,7 @@ public sealed class ActiveDeviceTracker
             case DeviceSignalKind.MouseClick:
             {
                 // The engine's mouse emulation echoes a real touch as a click or motion at the same spot: not the mouse.
-                if (s.Time - _lastTouchTime <= _options.TouchMouseEchoWindow) { _mouseAt = s.Position; _hasMouseAt = true; _motionSinceClick = false; return null; }
+                if (IsEcho(s.Time)) { _mouseAt = s.Position; _hasMouseAt = true; _motionSinceClick = false; return null; }
                 var jumped = _options.EmulatedTouchClicks && _hasMouseAt && !_motionSinceClick
                     && Vec2.Distance(_mouseAt, s.Position) > _options.EmulatedTouchJump;
                 _mouseAt = s.Position; _hasMouseAt = true; _motionSinceClick = false;
@@ -105,7 +117,7 @@ public sealed class ActiveDeviceTracker
     private ActiveDevice? Motion(in DeviceSignal s)
     {
         _mouseAt = s.Position; _hasMouseAt = true;
-        if (s.Time - _lastTouchTime <= _options.TouchMouseEchoWindow) return null;
+        if (IsEcho(s.Time)) return null;
         _motionSinceClick = true;
         if (_motion.Count > 0 && s.Time < _motion.Peek().Time) { _motion.Clear(); _motionSum = 0; } // the host clock went backwards
         var pixels = s.Delta.Length;

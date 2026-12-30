@@ -139,11 +139,13 @@ public static class PadSlots
     private static IEnumerable<PadElement> Plate(IPadSlotsPort port, string id, double x, double y, ControllerButtons button, PromptTrigger trigger, string name, string note, bool grey)
     {
         var from = 6 + PadPicture.SignWidth(button, trigger, port.Family, port.Measure) + 8;
-        yield return new(id, PadElementKind.Panel, new(x, y, Wide, High)) { Grey = grey };
-        yield return new(id + " sign", PadElementKind.Label, new(x + 6, y, from - 14, High)) { Button = button, Trigger = trigger, Grey = grey };
+        // The whole plate is the button for a finger.
+        var tap = new PadTap(Button: button, Trigger: trigger);
+        yield return new(id, PadElementKind.Panel, new(x, y, Wide, High)) { Grey = grey, Tap = tap };
+        yield return new(id + " sign", PadElementKind.Label, new(x + 6, y, from - 14, High)) { Button = button, Trigger = trigger, Grey = grey, Tap = tap };
         var alone = note.Length == 0;
-        yield return new(id + " name", PadElementKind.Label, new(x + from, alone ? y + 22 : y + 7, Wide - from - 6, 28), name, Text) { Grey = grey };
-        if (!alone) yield return new(id + " note", PadElementKind.Label, new(x + from, y + 37, Wide - from - 6, 28), note, Text) { Ink = PadPicture.Dim, Grey = grey };
+        yield return new(id + " name", PadElementKind.Label, new(x + from, alone ? y + 22 : y + 7, Wide - from - 6, 28), name, Text) { Grey = grey, Tap = tap };
+        if (!alone) yield return new(id + " note", PadElementKind.Label, new(x + from, y + 37, Wide - from - 6, 28), note, Text) { Ink = PadPicture.Dim, Grey = grey, Tap = tap };
     }
 
     private static readonly PadSlotWhy Dead = new("dead", "The hero is dead."), Unconscious = new("unconscious", "The hero is unconscious."), NotYourTurn = new("not your turn", "Another one has the turn."),

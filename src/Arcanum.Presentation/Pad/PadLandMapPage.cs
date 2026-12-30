@@ -175,7 +175,7 @@ public sealed class PadLandMapPage : IPadPage, IPadCursorMap
         var points = Points(map);
         var listed = Cursor.At is null;
         PadElement[] over = [.. _view.Points(points, listed ? PointOf(focus) : -1), .. map.HasPosition ? _view.Stands("hero", map.Position.X, map.Position.Y) : []];
-        var (marks, names) = _view.Names([.. from area in places let pixel = PixelOf(map, area) select new PadMapName($"{area}", pixel.X, pixel.Y, NameOf(map, area), string.Empty, listed && area == PlaceOf(focus)),
+        var (marks, names) = _view.Names([.. from area in places let pixel = PixelOf(map, area) select new PadMapName($"{area}", pixel.X, pixel.Y, NameOf(map, area), string.Empty, listed && area == PlaceOf(focus)) { Row = PlaceId(area) },
             .. _port.Teleports ? [] : _notes.Names(listed ? _notes.Of(focus)?.Id : Cursor.Note?.Id)], over);
         return [.. map.HasPosition ? _view.Way(map.Position.X, map.Position.Y, points) : [], .. marks, .. names, .. over];
     }
@@ -216,6 +216,14 @@ public sealed class PadLandMapPage : IPadPage, IPadCursorMap
         else if (PointOf(focus) is >= 0 and var point) Remove(map, point);
         else if (PlaceOf(focus) is > 0 and var area) Add(map, () => _port.ChoosePlace(area));
         else if (TargetOf(map, focus) is { } target) Add(map, () => _port.AddPoint(target));
+    }
+
+    /// <summary>A finger on the land beside every mark sets a point there.</summary>
+    public PadTouched Touch(double x, double y)
+    {
+        if (_townless || _port.Map is not { Travelling: false, Walkable: true } map || _port.Teleports || _view.At(x, y) is not { } at) return PadTouched.Nothing;
+        Add(map, () => _port.AddPoint(new((long)Math.Round(at.X), (long)Math.Round(at.Y))));
+        return PadTouched.Did;
     }
 
     private void Turn()

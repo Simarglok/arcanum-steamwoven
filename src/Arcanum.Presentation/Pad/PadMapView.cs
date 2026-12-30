@@ -6,7 +6,11 @@ namespace Arcanum.Presentation.Pad;
 /// <summary>A name that stands beside its mark on the map.</summary>
 /// <param name="Sign">What stands in the mark; empty for a plain one.</param>
 /// <param name="Chosen">It has the focus: its mark is light, and its whole text stands there.</param>
-internal sealed record PadMapName(string Id, double X, double Y, string Text, string Sign, bool Chosen);
+internal sealed record PadMapName(string Id, double X, double Y, string Text, string Sign, bool Chosen)
+{
+    /// <summary>The row of the list that stands for it: a finger on the mark or its name is one on the row.</summary>
+    public string Row { get; init; } = Id;
+}
 
 /// <summary>
 /// The part of a picture of the original's that the page Map shows at its right side: which part, where a pixel of it lies on the page, and the marks over it.
@@ -47,6 +51,10 @@ internal sealed class PadMapView(double scale, PadMeasure measure)
 
     private (double X, double Y) On(double x, double y) => (Box.X + (x - _left) * scale, Box.Y + (y - _top) * scale);
 
+    /// <summary>The pixel of the picture under a place of the page; null beside the map.</summary>
+    public (double X, double Y)? At(double x, double y) =>
+        x < Box.X || x >= Box.Right || y < Box.Y || y >= Box.Bottom ? null : Inside(_left + (x - Box.X) / scale, _top + (y - Box.Y) / scale);
+
     private static bool Fits(double x, double y, double by) => x - by >= Box.X && x + by <= Box.Right && y - by >= Box.Y && y + by <= Box.Bottom;
     private static PadBox Round(double x, double y, double size) => new(x - size / 2, y - size / 2, size, size);
     private static bool Cross(PadBox a, PadBox b) => a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
@@ -77,7 +85,7 @@ internal sealed class PadMapView(double scale, PadMeasure measure)
     public IEnumerable<PadElement> Points(IReadOnlyList<(double X, double Y)> points, int chosen)
     {
         for (var i = 0; i < points.Count; i++)
-            if (On(points[i].X, points[i].Y) is var (x, y) && Fits(x, y, Point / 2)) yield return new($"number {i + 1}", PadElementKind.Spot, Round(x, y, Point), $"{i + 1}", NameSize) { Marked = i == chosen };
+            if (On(points[i].X, points[i].Y) is var (x, y) && Fits(x, y, Point / 2)) yield return new($"number {i + 1}", PadElementKind.Spot, Round(x, y, Point), $"{i + 1}", NameSize) { Marked = i == chosen, Tap = new(PadLandMapPage.PointId(i)) };
     }
 
     /// <summary>The hero, or somebody of his: a wedge that points down at the place.</summary>
@@ -95,7 +103,7 @@ internal sealed class PadMapView(double scale, PadMeasure measure)
         {
             var ((x, y), size) = (On(name.X, name.Y), name.Sign.Length > 0 ? SignSpot : Spot);
             if (!Fits(x, y, size / 2)) continue;
-            marks.Add(new($"spot {name.Id}", PadElementKind.Spot, Round(x, y, size), name.Sign, name.Sign.Length > 0 ? NameSize : 0) { Marked = name.Chosen });
+            marks.Add(new($"spot {name.Id}", PadElementKind.Spot, Round(x, y, size), name.Sign, name.Sign.Length > 0 ? NameSize : 0) { Marked = name.Chosen, Tap = new(name.Row) });
             var width = Math.Min(MostNameWidth, Math.Ceiling(measure(name.Text, NameSize, name.Chosen)) + 2 * PadPicture.Padding);
             // Only the chosen one takes the room for more than a line.
             var height = name.Chosen ? NameHeight - NameSize + Math.Ceiling(PadPicture.TextHeight(name.Text, width - 2 * PadPicture.Padding, NameSize, true, measure)) : NameHeight;
@@ -109,7 +117,7 @@ internal sealed class PadMapView(double scale, PadMeasure measure)
             if (clear < 0 && (!name.Chosen || free.Length == 0)) continue;
             var place = free[Math.Max(0, clear)];
             taken.Add(place);
-            plates.Add(new($"name {name.Id}", PadElementKind.Panel, place, name.Text, NameSize) { Marked = name.Chosen });
+            plates.Add(new($"name {name.Id}", PadElementKind.Panel, place, name.Text, NameSize) { Marked = name.Chosen, Tap = new(name.Row) });
         }
         return (marks, plates);
     }
@@ -211,6 +219,14 @@ public sealed class PadMapCursor : IPadPage
     {
         Shift(direction switch { PadDirection.Left => -Step, PadDirection.Right => Step, _ => 0 }, direction switch { PadDirection.Up => -Step, PadDirection.Down => Step, _ => 0 });
         return true;
+    }
+
+    /// <summary>The cursor goes to the place; a second finger, then on the cursor itself, is A there.</summary>
+    public PadTouched Touch(double x, double y)
+    {
+        if (!_map.Rests || _map.View.At(x, y) is not { } at) return PadTouched.Nothing;
+        _at = at;
+        return PadTouched.Chose;
     }
 
     public void Stick(Vec2 stick, double seconds)

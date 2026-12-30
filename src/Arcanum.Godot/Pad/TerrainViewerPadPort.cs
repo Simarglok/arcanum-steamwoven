@@ -25,6 +25,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     bool IViewerPadPort.AutomatedVisualRun => AutomatedVisualRun;
     bool IViewerPadPort.WindowFocused => _worldFocused;
     void IViewerPadPort.ConnectionChanged(long id, bool connected) => WorldConnectionChanged(id, connected);
+    void IViewerPadPort.PlayerActs() => NotePacingActivity();
     void IViewerPadPort.EndStickFollow() => _camera?.EndStickFollow(); // the walk it orders is not followed
     // A change of place that waits for its fade takes no press either, as HandleWorldPulse has it.
     string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || HeroDeathCovering || MovieCovering || ReportWindowOpen || PaletteOpen ? PadPages.OutsidePanel
@@ -240,6 +241,8 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     IReadOnlyList<AreaDrawCommand>? IViewerPadWorldPort.AreaMovingCommands() => AreaMovingCommands();
     byte IViewerPadWorldPort.AreaAlphaAt(AreaDrawCommand body, Transform2D transform, int x, int y) => AreaAlphaAt(body, AreaFrames(), transform, x, y);
     bool IViewerPadWorldPort.InPick(AreaDrawCommand body) => !AreaTakenByPc(body) && _areaCompanions?.Absent.Contains(body.Identity!.Value) != true && _canvas?.AreaWallFadeOf(body) is null or AreaWallFade.None;
+    AreaObjectKey? IViewerPadWorldPort.PointedAt(Vector2 screen, Func<AreaObjectKey, bool>? spared) => AreaObjectAtScreen(screen, spared: spared ?? (_ => false));
+    CellCoord? IViewerPadWorldPort.CellUnder(Vector2 screen) => PressedCell(screen);
     bool IViewerPadWorldPort.AreaRoofHit(Vector2 screen) => AreaRoofHit(screen);
     bool IViewerPadWorldPort.AcceptsCreature(AreaObjectKey creature, ulong mask) => AreaPointerPick.Settle(creature, _areaSession, ShownCastMapNow(), null, mask, _ => false) is not null;
     (long X, long Y)? IViewerPadWorldPort.ActorCell() => _areaSession is null ? null : ActorCell();

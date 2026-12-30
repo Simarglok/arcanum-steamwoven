@@ -20,6 +20,11 @@ internal interface IViewerPadWorldPort
     /// <summary>The pointer's pick takes the body: it is not taken, away or a faded wall.</summary>
     bool InPick(AreaDrawCommand body);
     bool AreaRoofHit(Vector2 screen);
+    /// <summary>What the pointer's press would find on a pixel of the view.</summary>
+    /// <param name="spared">What the pick sees through.</param>
+    AreaObjectKey? PointedAt(Vector2 screen, Func<AreaObjectKey, bool>? spared);
+    /// <summary>The cell of the drawn chart a click on a pixel means.</summary>
+    CellCoord? CellUnder(Vector2 screen);
     bool AcceptsCreature(AreaObjectKey creature, ulong mask);
     (long X, long Y)? ActorCell();
     int HeroFacing { get; }
@@ -63,6 +68,11 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     private ViewerPad _pad = null!;
 
     private readonly PadNear _near = new();
+    // What a finger chose farther away than what is near, as long as it is the target.
+    private readonly PadNear _farOff = new();
+    private AreaObjectKey? _far;
+    private int _farSteps;
+    private double _now;
     private readonly PadTarget _target = new();
     // The thing in focus among the names. It is marked in place of the target, which stays as it is until the player acts.
     private readonly PadTarget _named = new();
@@ -100,16 +110,16 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     /// <param name="turn">A round runs: the target is the one the player chose for the turn, from the whole view, and it stays when another one has the turn.</param>
     public void Update(bool plays, bool chooses, bool holds, double now, double seconds, bool turn = false)
     {
-        OnlyChooses = turn;
+        (OnlyChooses, _now) = (turn, now);
         if (!SameArea()) return;
         if (!plays) { Target = null; return; }
         if (See() is not { } hero) return;
         if (turn && !_pad.Turn.Acts) { (Target, Near, _thing, _list, _turnListedAt) = (null, null, null, [], double.NegativeInfinity); return; }
         // The whole view takes longer to read, and in the hero's turn nobody else moves.
-        if (!turn) _list = _near.Read(this);
+        if (!turn) _list = WithFar(_near.Read(this));
         else if (Math.Abs(now - _turnListedAt) >= AskAgain) (_list, _turnListedAt) = (_near.Read(this, new(PadNearAsk.WholeView, AreaPickSparing.Spared(client.Pick, altHeld: true), _ => true)), now);
         var motion = holds || !chooses || turn ? PadHeroMotion.Sent : client.HeroMotion;
-        _target.Update(_list, hero, (NeighborDirection)client.HeroFacing, motion, _near.Covered, seconds);
+        _target.Update(_list, hero, (NeighborDirection)client.HeroFacing, motion, Covered, seconds);
         if (_pad.Names is { } names)
         {
             if (names.Marked is { } marked) { if (marked != _named.Key) _named.Choose(marked, hero, Near?.Any(thing => thing.Key == marked && thing.Dead) == true); }
@@ -216,7 +226,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     public void WindowMoved()
     {
         (_area, _list, _thing, _told, _wordFor, _lines, _index, Target, Word, Near) = (null, [], null, null, null, [], null!, null, default, null);
-        _near.Clear();
+        _near.Clear(); _farOff.Clear();
         _turnListedAt = double.NegativeInfinity;
     }
 
@@ -256,7 +266,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     {
         _thing = null;
         if ((_pad.Names is null ? _target : _named).Key is { } key)
-            foreach (var thing in _list.Concat(_near.Covered)) if (thing.Key == key) { _thing = thing; break; }
+            foreach (var thing in _list.Concat(Covered)) if (thing.Key == key) { _thing = thing; break; }
         if (_thing is not { } faced || Body(faced.Key) is not { } body) { (Target, Word, _wordFor, _told) = (null, default, null, null); return; }
         Tell(faced.Key, now);
         var about = (faced.Key, faced.Dead, client.Pick.HeroInCombatMode, client.PressHeld, client.AnotherHasTheTurn);
@@ -288,7 +298,9 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         Free = new(left, top, Math.Min(free.Right, _pad.Names?.ListBox?.X - 12 ?? PadPicture.PromptLine.Right) - left, Math.Min(free.Bottom, bottom) - 12 - top);
     }
 
-    private AreaDrawCommand? Body(AreaObjectKey key) => _near.Body(key);
+    private AreaDrawCommand? Body(AreaObjectKey key) => _near.Body(key) ?? (_far == key ? _farOff.Body(key) : null);
+
+    private IReadOnlyList<PadNearThing> Covered => _far is null || _farOff.Covered.Count == 0 ? _near.Covered : [.. _near.Covered, .. _farOff.Covered.Where(thing => _near.Body(thing.Key) is null)];
 
     public IReadOnlyList<PadNamed>? Near { get; private set; }
     // Without the slots, which go when the names come.
@@ -396,6 +408,67 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     public void Step(int by) { if (client.ActorCell() is { } hero) _target.Step(_list, by, hero); }
     public void Drop() { if (client.ActorCell() is { } hero) _target.Drop(hero); }
     public void StopHero() => client.StopHero();
+
+    // The near things, and the one a finger chose farther away.
+    private IReadOnlyList<PadNearThing> WithFar(IReadOnlyList<PadNearThing> near)
+    {
+        if (_far is not { } key) return near;
+        if (_target.Key != key) { _far = null; _farOff.Clear(); return near; }
+        if (near.Any(thing => thing.Key == key)) return near;
+        // Neither he nor it is more than a few steps away from where they were a frame ago.
+        if (_farOff.Read(this, new(Math.Min(PadNearAsk.WholeView, _farSteps + 4), AreaPickSparing.Spared(client.Pick, altHeld: true), other => other == key)) is not [var far, ..]) return near;
+        _farSteps = far.Steps;
+        return [.. near, far];
+    }
+
+    /// <summary>What a finger on a place means: what the pointer finds there, then what is drawn smaller than a finger and lies under it, the nearest first. Whether it can be named or chosen the asker knows.</summary>
+    /// <param name="spared">What the pick of an open choice sees through; null: what the press on the world does.</param>
+    internal IReadOnlyList<AreaObjectKey> SeenAt(double x, double y, Func<AreaObjectKey, bool>? spared = null)
+    {
+        if (_index is null || client.WorldCanvas is null) return [];
+        var seen = new List<AreaObjectKey>();
+        if (client.PointedAt(Pixels(x, y), spared ?? AreaPickSparing.Spared(client.Pick, altHeld: true)) is { } found) seen.Add(found);
+        const double reach = PadTouch.Least / 2;
+        seen.AddRange(_index.Bodies.Concat(Moving ?? []).Where(body => body.Identity is { } key && _index.Contains(key)).Select(body => (body.Identity!.Value, Box: Units(OnView(Picked(body).Destination))))
+            .Where(body => Under(x, body.Box.CentreX, body.Box.Width) && Under(y, body.Box.CentreY, body.Box.Height) && (body.Box.Width < PadTouch.Least || body.Box.Height < PadTouch.Least))
+            .OrderBy(body => Math.Pow(body.Box.CentreX - x, 2) + Math.Pow(body.Box.CentreY - y, 2)).Select(body => body.Value).Where(key => !seen.Contains(key)));
+        return seen;
+
+        static bool Under(double at, double middle, double size) => Math.Abs(at - middle) <= Math.Max(reach, size / 2);
+    }
+
+    /// <summary>The hero is drawn at the place.</summary>
+    internal bool HeroAt(double x, double y, (long X, long Y) cell) => HeroBox(cell) is var box && x >= box.X && x < box.Right && y >= box.Y && y < box.Bottom;
+
+    /// <summary>The cell of the map a click at the place means.</summary>
+    internal (long X, long Y)? CellAt(double x, double y) => client.WorldCanvas is null || client.CellUnder(Pixels(x, y)) is not { } cell ? null
+        : scene.Actor.Session is AreaGridSession grid ? grid.Chart.ToWorld(cell) is var at ? (at.X, at.Y) : null : (cell.X, cell.Y);
+
+    internal bool InRound => _pad.Turn.InRound;
+
+    public bool ChooseAt(double x, double y)
+    {
+        if (client.ActorCell() is not { } hero || SeenAt(x, y) is not { Count: > 0 } seen) return false;
+        // Everything in view, as in a turn: the pointer reaches farther than what is near.
+        var things = _farOff.Read(this, new(PadNearAsk.WholeView, AreaPickSparing.Spared(client.Pick, altHeld: true), seen.Contains));
+        foreach (var key in seen)
+        {
+            if (things.FirstOrDefault(thing => thing.Key == key) is not { Name: not null } thing || !TakesPress(thing)) continue;
+            (_far, _farSteps, _wordFor) = (key, thing.Steps, null);
+            _target.Choose(key, hero, thing.Dead);
+            if (_list.All(near => near.Key != key)) _list = [.. _list, thing];
+            Show(_now);
+            return true;
+        }
+        return false;
+    }
+
+    public void WalkTo(double x, double y)
+    {
+        if (client.WorldCanvas is null || client.CellUnder(Pixels(x, y)) is not { } cell) return;
+        _pad.EndStickFollow();
+        _pad.Turn.WalkTo(cell, null);
+    }
     public void Ask(PadTargetOrder? attack) { Asked = attack; _pad.AskAttack(attack is not null); }
 
     // What PadNear asks of the shown world.
@@ -422,6 +495,13 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     {
         var view = client.WorldCanvas!.GetViewport().GetVisibleRect().Size;
         return new Vector2((float)way.X, (float)way.Y) * (float)PadPicture.Place(view.X, view.Y).Scale / _transform.Scale;
+    }
+
+    private Vector2 Pixels(double x, double y)
+    {
+        var view = client.WorldCanvas!.GetViewport().GetVisibleRect().Size;
+        var (scale, left, top) = PadPicture.Place(view.X, view.Y);
+        return new((float)(left + x * scale), (float)(top + y * scale));
     }
 
     private PadBox Units(Rect2 pixels)

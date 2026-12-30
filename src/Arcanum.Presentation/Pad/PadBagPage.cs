@@ -73,7 +73,7 @@ public interface IPadBagPort : IPadThingsPort
 /// <param name="holds">Whether what is held has to be held; null: it has.</param>
 public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice, Func<IPadLayers> layers, PadPutPage? put = null, Func<PadHoldMode>? holds = null) : IPadPage
 {
-    public const string Main = "main", More = "more", Take = "take up", ToButton = "to a button", Sort = "sort", SortRow = "sort row", Menu = "bag menu", SortWord = "Put in order";
+    public const string Main = "main", More = "more", Take = "take up", ToButton = "to a button", Sort = "sort", SortRow = "sort row", ShowAll = "show all", Menu = "bag menu", SortWord = "Put in order";
     /// <summary>The seconds the left stick is held until the bag is put in order (the owner, 2026-12-29).</summary>
     public const double SortAfter = 1.5;
     /// <summary>The row under the body, beside the lowest cells.</summary>
@@ -134,6 +134,8 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
             case ToButton: put!.Open(HotkeyEntry.ForItem(ThingAt(view, focus)!)); break;
             case Take: TakeUp(InGrid(view, focus)!); break;
             case Sort: Arrange(); break;
+            // A finger on what the filter passes over.
+            case ShowAll: _filter = 0; layers().SetFocus(Layer.Id, focus!); break;
             case PadPageFrame.PartBefore or PadPageFrame.PartAfter: _filter = (_filter + (action == PadPageFrame.PartAfter ? 1 : Filters.Length - 1)) % Filters.Length; break;
         }
     }
@@ -165,7 +167,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
 
         var elements = new List<PadElement>(Head(view)) { new("grid", PadElementKind.Grid, Grid) { Cells = (SessionHeroGrid.Columns, SessionHeroGrid.Rows) } };
         foreach (var (thing, id, lit, box) in things)
-            elements.Add(Walked(new(id, PadElementKind.Thing, box, thing.Entity == _lifted ? string.Empty : CountOf(view, thing.Entity), Small) { TakesFocus = lit, Grey = !lit, Picture = thing.Entity == _lifted ? null : thing.Entity, Ink = thing.Broken ? PadPicture.Red : null }));
+            elements.Add(Walked(new(id, PadElementKind.Thing, box, thing.Entity == _lifted ? string.Empty : CountOf(view, thing.Entity), Small) { TakesFocus = lit, Grey = !lit, Tap = lit || choice ? null : new(Action: ShowAll), Picture = thing.Entity == _lifted ? null : thing.Entity, Ink = thing.Broken ? PadPicture.Red : null }));
         foreach (var (name, id, box, worn) in places)
             elements.Add(Walked(new(id, PadElementKind.Thing, box) { Detail = name, Picture = worn, TakesFocus = Takes(worn), Grey = !Takes(worn) }));
         if (choice && ways.Length == 0) elements.Add(new("nothing", PadElementKind.Entry, ButtonRow, "Nothing here will do", Text) { Grey = true });
@@ -177,6 +179,8 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
     }
 
     internal static PadBox BoxOf(AreaGridItem thing) => BoxOf(Grid, thing.Slot, thing.Width, thing.Height);
+
+    internal static PadBox BoxOf(int slot, int width, int height) => BoxOf(Grid, slot, width, height);
 
     /// <summary>Where a thing lies in a bag drawn with this page's cells.</summary>
     internal static PadBox BoxOf(PadBox grid, int slot, int width, int height) =>

@@ -133,6 +133,14 @@ public sealed class PadTownMapPage : IPadPage, IPadCursorMap
         }
     }
 
+    /// <summary>A finger on the town beside every mark sets a point there.</summary>
+    public PadTouched Touch(double x, double y)
+    {
+        if (_port.Town is null || _view.At(x, y) is not { } at) return PadTouched.Nothing;
+        Add((long)Math.Round(at.X), (long)Math.Round(at.Y));
+        return PadTouched.Did;
+    }
+
     /// <summary>The page opened, or the cursor over it is gone, whoever took it away.</summary>
     public void OnTop() { Cursor.End(); _seen = null; }
 
