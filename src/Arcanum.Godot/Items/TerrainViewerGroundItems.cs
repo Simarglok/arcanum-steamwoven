@@ -60,23 +60,8 @@ public partial class TerrainViewerApp
         return _extraArt;
     }
 
-    // ARC-WORLD-081: the item prototypes scripts create, read from the same module's content stack on first use.
-    private AreaPrototypeItems? _prototypeItems;
-    private string? _prototypeItemsModule;
-
-    /// <summary>ARC-WORLD-081: the item prototypes of the module the area was read from, opened on first use; null when its content stack
-    /// does not open (said once).</summary>
-    private protected AreaPrototypeItems? PrototypeItems()
-    {
-        var module = _arguments?.ModulePath;
-        if (module is null) return null;
-        if (_prototypeItemsModule == module) return _prototypeItems;
-        _prototypeItems?.Dispose(); _prototypeItems = null; _prototypeItemsModule = module;
-        var found = AreaContentRoot.Discover(module);
-        if (found.Status == AreaContentRootStatus.Ready && ContentStack.OpenShared(found.Plan!) is { Status: ContentStackStatus.Ready, Stack: { } stack }) _prototypeItems = new(stack);
-        GD.Print($"ARC-WORLD-081 prototype-items {(_prototypeItems is null ? "unavailable " + found.Status : "ready")}");
-        return _prototypeItems;
-    }
+    private readonly ViewerPrototypeItems _prototypeItems = new();
+    private protected AreaPrototypeItems? PrototypeItems() => _prototypeItems.Of(_arguments?.ModulePath);
 
     /// <summary>ARC-DEV-099 (MIG8, SA4): attaches the module's prototype script arrays (ARC-SCRIPT-4040: and weight facts) to <paramref name="session"/>, wherever the viewer builds,
     /// carries or restores one (the attachment is not state and is not saved), so a made item reads its prototype's array until its first write
