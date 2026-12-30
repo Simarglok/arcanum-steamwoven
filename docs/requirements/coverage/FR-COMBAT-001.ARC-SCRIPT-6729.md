@@ -1,0 +1,3 @@
+# [FR-COMBAT-001](FR-COMBAT-001.md), ARC-SCRIPT-6729
+
+A talk a script asks for in a fight: its start is tested at the script's own moment, as in the original, so the order an NPC gets afterwards does not refuse it (Doc Roberts' payment after the bank robbery). One refused because the NPC still fights or is in the middle of a blow is lost under the Original rules and waits up to 30 seconds in Steamwoven (`RefusedScriptTalkIsLost`, ledger [R6729-1 to R6729-4](../../research/ledger/ARC-SCRIPT-6729.md)). Tests: `AreaWaitingScriptTalkTests`, `QuestScenarioShroudedHillsRealDataTests`. The status does not change.

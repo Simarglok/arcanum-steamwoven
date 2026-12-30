@@ -9,6 +9,6 @@ namespace Arcanum.World;
 /// </summary>
 public static class AreaAiPartnerRules
 {
-    /// <summary>The partner's entity: the open dialog's speaker, or null (a barter or an item service holds nobody).</summary>
+    /// <summary>The partner's entity: the open dialog's speaker (or the NPC of a talk accepted in this pump, <see cref="AreaDialogFlow.AcceptedPartner"/>), or null (a barter or an item service holds nobody).</summary>
     public static string? Partner(string? dialogSpeaker) => dialogSpeaker;
 }

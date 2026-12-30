@@ -58,6 +58,22 @@ public sealed class AreaCanSpeak(Func<GameSessionOwner?> session, Func<AreaComba
             () => { if (host?.InterruptForTalk(entity) == false) return true; interruptGoals?.Invoke(speaker.Row.Key); return false; }, otherPartner: false);
     }
 
+    /// <summary>The head of the test alone, which ends no run: whether the speaker still can speak at all (not dead, gone, stunned, asleep or unconscious). Asked at the opening of a talk whose whole test was passed before.</summary>
+    public bool StillAble(AreaSpeaker speaker) =>
+        session() is not { } owner || CanSpeakRules.Test(Facts(owner, speaker, AreaConversationState.EntityId(speaker.Row)), skipsActivityTests: true, () => false, () => false, otherPartner: false) == CanSpeakRules.Free;
+
+    /// <summary>Whether the hero is dead: no talk waits for that to pass, as it does for an unconscious hero.</summary>
+    public bool HeroDead => session()?.QueryHeroLife()?.Status.IsDead == true;
+
+    /// <summary>Whether a script's talk the start refused is forgotten at once, as the original does (<see cref="Arcanum.Scripting.Dialog.DialogRuleProfile.RefusedScriptTalkIsLost"/>); so without a session.</summary>
+    public bool RefusedScriptTalkIsLost => session()?.Rules.Dialog.RefusedScriptTalkIsLost ?? true;
+
+    /// <summary>The world milliseconds a waiting talk's age is counted in (the AI host's clock, which stops with the frames); 0 without a host.</summary>
+    public long WorldMs => ai()?.NowMs ?? 0;
+
+    /// <summary>Whether the hero is as near to the NPC as its heartbeat needs (30 tiles, 0x4AD420): beyond it the NPC's script would not ask for the talk any more.</summary>
+    public bool HeartbeatNear(string entity) => ai() is not { } host || AiSchedulerRules.IsNear(dead: false, inRound: false, host.DistanceToPc(entity));
+
     /// <summary>ARC-DEV-304 (GT216): the spoken-with-dead spell flag (0x2000000) of an NPC now: the spells' writes over the stored fields' spell flags.</summary>
     public bool SpokenWithDead(string entity) =>
         session() is { } owner && (owner.QueryObjectFlags(entity).Spell(unchecked((int)(combat()?.Fields(entity)?.Object.SpellFlags ?? 0))) & SessionSpellCaster.SpokenWithDeadSpellFlag) != 0;

@@ -118,9 +118,10 @@ public partial class TerrainViewerApp
         Awarded(host, run);
         foreach (var entry in ScriptLineEntries(run.Printed)) PostMessage(entry, kind + " script line");
         if (run.Dialog is not { } talk) return;
-        var queued = _heartbeatDialog is null;
-        _heartbeatDialog ??= talk;
-        GD.Print($"ARC-SCRIPT-2723 break-run-talk kind={kind} object={entity} script={run.Run?.Script} dialog={talk.Script} line={talk.Line} node={talk.Node} queued={queued}");
+        // The flow logs what became of it: refused, waiting or, for a second one of the pump, nothing.
+        var first = DialogFlow.HeartbeatDialog is null;
+        DialogFlow.AskTalk(talk);
+        GD.Print($"ARC-SCRIPT-2723 break-run-talk kind={kind} object={entity} script={run.Run?.Script} dialog={talk.Script} line={talk.Line} node={talk.Node} first={first}");
     }
 
     /// <summary>ARC-SCRIPT-2620: the shown map's script handle of an object row (null before an area is ready).</summary>

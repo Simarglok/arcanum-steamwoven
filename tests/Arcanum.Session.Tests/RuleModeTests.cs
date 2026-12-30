@@ -86,6 +86,8 @@ public sealed class RuleModeTests
         // An animal without a dialog script says a greeting under Original only.
         Assert.IsTrue(GameRules.Original.Dialog.AnimalsGreetInWords);
         Assert.IsFalse(GameRules.Steamwoven.Dialog.AnimalsGreetInWords);
+        Assert.IsTrue(GameRules.Original.Dialog.RefusedScriptTalkIsLost);
+        Assert.IsFalse(GameRules.Steamwoven.Dialog.RefusedScriptTalkIsLost);
         Assert.AreSame(Arcanum.Data.Written.WrittenRuleProfile.Steamwoven, GameRules.Steamwoven.Written);
         Assert.AreSame(Arcanum.Data.Written.WrittenRuleProfile.Original, GameRules.Original.Written);
         // ARC-WORLD-072: LR4/LR7, a far click does not move under Original.
@@ -112,6 +114,9 @@ public sealed class RuleModeTests
         // A retargeted walk goes one more tile straight on under Original only (R5747-1).
         Assert.IsTrue(GameRules.Original.Navigation.RetargetWalksOneMoreTile);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.RetargetWalksOneMoreTile);
+        // A use on a tile asks no always-run rule under Original only (R6718-3).
+        Assert.IsTrue(GameRules.Original.Navigation.TileUseWalks);
+        Assert.IsFalse(GameRules.Steamwoven.Navigation.TileUseWalks);
         // A Shift order out of reach costs the hero's turn under Original only (R6263).
         Assert.IsTrue(GameRules.Original.Combat.RefusedApproachEndsTurn);
         Assert.IsFalse(GameRules.Steamwoven.Combat.RefusedApproachEndsTurn);

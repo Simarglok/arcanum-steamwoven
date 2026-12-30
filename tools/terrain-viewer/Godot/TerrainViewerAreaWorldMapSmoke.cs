@@ -784,6 +784,8 @@ public partial class ViewerToolsApp
         GD.Print($"ARC-UI-084 native-smoke worldmap-town PASS number={number} name={plan.Entry.Name} whole={plan.Entry.Whole} tiles={plan.Info.Columns}x{plan.Info.Rows} party={party} max={max} wholeLit={wholeLit} fogLit={fogLit} fogDark={fogDark}");
     }
 
+    private const int TownRouteGlow = 309; // the loop of Entangle, an entry that plays until its spell ends
+
     // ARC-UI-092: the town map's waypoints through the view's own mouse path (the list outlives the window, WM89), then Travel.
     private async Task RunTownWaypointSmokeAsync(int number)
     {
@@ -871,10 +873,14 @@ public partial class ViewerToolsApp
         var waypoints = _townWaypoints.Count;
         var routeTiles = _townWaypoints.Items.Select(w => w.Location).ToList();
         Require(routeTiles.Count >= 2, $"a route of several waypoints: {routeTiles.Count}");
+        // The glow of a kept spell that began before the walk stands in front of it in the goal table and must not break the route into single walks.
+        HeroRunsHost()?.Interrupt(Arcanum.Simulation.Goals.GoalInterruptRules.OrdinaryActions, "ARC-UI-092 smoke"); // a held fidget would leave the walk its lower slot
+        Require(EyeCandyHostNow()?.Play(AreaHeroRunsHost.Hero, TownRouteGlow, 0, 0) == true, "a spell's glow plays on the hero");
         StartTownTravel();
         Require(!WorldMapOpen && _townWaypoints.Count == waypoints, "Travel closed the window and kept the list");
         var routeRun = HeroRunsHost()?.WalkRun;
         Require(routeRun is not null, "the PC walks to the first waypoint");
+        Require(_areaSession!.QueryGoals().FirstRunOf(AreaHeroRunsHost.Hero) is { Bottom.Goal: Arcanum.Simulation.Goals.GoalType.EyeCandy }, "the glow stands in front of the walk");
         var legs = routeRun!.Frames.Count(f => f.Goal == Arcanum.Simulation.Goals.GoalType.MoveToTile);
         Require(legs == routeTiles.Count, $"one run holds every waypoint as a walk: {legs} of {routeTiles.Count}");
         // ARC-INPUT-3455 (0x5618B0 sets run flag 0x80000): town travel makes the view follow the hero by jumps; the flag is held on the camera for the length of the walk.
@@ -885,6 +891,8 @@ public partial class ViewerToolsApp
         Require(click == HeroRequestOutcome.Done, $"the click to a neighbouring tile changes the walk: {click}");
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); // one frame: the per-frame check of the world loop runs
         Require(HeroWalking && _camera is { TravelFollow: true }, "a click during town travel keeps the follow while the hero walks");
+        Require(HeroRunsHost()?.WalkRun is { } clicked && clicked.Handle == routeRun.Handle && clicked.Bottom.Tile != routeRun.Bottom.Tile, "the click under the glow changes the last waypoint of the same run");
+        Require(EyeCandyHostNow()?.Remove(AreaHeroRunsHost.Hero, TownRouteGlow, 0, anyTag: true) == 1, "the glow ends with its spell");
         // ARC-WORLD-4875: the follow is a flag of the hero's walk run (0x80000), so a quick save made mid-route and loaded again restores it with the run.
         Require(HeroRunsHost()?.TravelFollowing == true, "the town travel's walk run carries the follow flag");
         _camera!.TravelFollow = false; // the loaded view must take it from the run, not keep the camera's old value

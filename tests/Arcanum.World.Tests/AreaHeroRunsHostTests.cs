@@ -59,6 +59,7 @@ public sealed class AreaHeroRunsHostTests
         public readonly List<(CellCoord From, CellCoord Next)> Steps = [];
         public readonly List<(CellCoord Destination, bool Straight)> Plans = [];
         public bool RouteRefuses;
+        public bool? RanAtRoute;
         public int IdleRestarts;
         public void IdleRestart(GoalHandle ending) => IdleRestarts++;
         public CellCoord? HeroTile => Tile;
@@ -68,7 +69,7 @@ public sealed class AreaHeroRunsHostTests
         public bool? BodyRuns;
         public readonly List<bool> Ran = [];
         public bool HeroOutOfFatigue => Tired;
-        public void OwnWalkGait(bool running) => BodyRuns = running;
+        public void WalkGait(bool running) => BodyRuns = running;
         public bool HeroDown => Down;
         public bool HeroSettled => Settled;
         public bool InRound => Round;
@@ -104,7 +105,7 @@ public sealed class AreaHeroRunsHostTests
         public bool FollowRoute(CellCoord destination)
         {
             if (RouteRefuses) return false;
-            Following = destination;
+            Following = destination; RanAtRoute = BodyRuns;
             return true;
         }
 
@@ -114,6 +115,7 @@ public sealed class AreaHeroRunsHostTests
         public readonly List<string> Dialogs = [];
         public AiHeroTarget? ObjectTarget(string target) => NpcGone ? null : new(Npc, UseRange: 2);
         public bool ApproachOnTarget;
+        public CellCoord? ItemTileApproach(CellCoord tile, int range) => new(tile.X - 1, tile.Y);
         public CellCoord? ApproachTile(string target, int range) => ApproachOnTarget && range == 0 ? Npc : new(Npc.X - 1, Npc.Y);
         public void OpenDialog(string target) => Dialogs.Add(target);
         public readonly List<string> Uses = [];
@@ -526,6 +528,49 @@ public sealed class AreaHeroRunsHostTests
         f.Run(300);
         Assert.IsTrue(f.Feet.Ran.Count > 0 && f.Feet.Ran.All(r => r), "every step after the click runs");
         Assert.AreEqual(true, f.Feet.BodyRuns, "the body follows the flag");
+    }
+
+    // 0x42EDC0 reads the run's own flag, whatever its goal: the way to a target takes nothing over from the hero's last walk. The use on a tile starts without the flag in the original (0x4355F0).
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void TheWayToATargetTakesTheGaitOfItsOwnRunNotOfTheLastWalk(bool runs)
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+            foreach (var (name, start, walksInOriginal) in new (string, Func<AreaHeroRunsHost, bool>, bool)[]
+            {
+                ("use", h => h.UseItem("item:1", "npc:1", runs, noWalk: false), false), ("use on a tile", h => h.UseItemOnTile("item:1", new(130, 100), runs), true), ("theft", h => h.PickPocket("npc:1", "item:1", false, runs), false),
+                ("lock", h => h.PickLock("npc:1", "item:1", runs), false), ("body", h => h.Use("npc:1", container: true, runs), false),
+            })
+            {
+                using var f = new Fixture();
+                f.Session.SelectRules(mode);
+                f.Host.Walk(Goal, !runs);
+                f.Run(250);
+                Assert.AreEqual(!runs, f.Feet.BodyRuns, "the last walk");
+                f.Feet.Ran.Clear();
+                Assert.IsTrue(start(f.Host), name);
+                f.Run(400);
+                var expected = runs && !(walksInOriginal && mode == RuleMode.Original);
+                Assert.IsTrue(f.Feet.Ran.Count > 1 && f.Feet.Ran.All(r => r == expected), $"{name}, {mode}: {string.Join(",", f.Feet.Ran)}");
+                Assert.AreEqual(expected, f.Feet.BodyRuns, $"the body, {name}, {mode}");
+            }
+    }
+
+    // The route follower may take its first step before the goal is asked again.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void TheBodyHasTheGaitOfAFarWayBeforeTheRouteIsFollowed(bool runs)
+    {
+        using var f = new Fixture();
+        f.Host.Walk(Goal, !runs);
+        f.Run(250);
+        f.Feet.Far = true;
+        Assert.IsTrue(f.Host.PickPocket("npc:1", "item:1", false, runs));
+        f.Run(300);
+        Assert.IsNotNull(f.Feet.Following, "the far way is followed");
+        Assert.AreEqual(runs, f.Feet.RanAtRoute);
     }
 
     // ARC-WORLD-5393 (0x433640, VG4): a walk click on a running hero leaves the flag and the gait.

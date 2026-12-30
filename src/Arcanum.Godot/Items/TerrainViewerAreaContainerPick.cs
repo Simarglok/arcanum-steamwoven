@@ -22,7 +22,7 @@ public partial class TerrainViewerApp
         if (ActorCell() is null || PressedInventoryTarget(key) is not { Kind: AreaInventoryTargetKind.Container } target) return false;
         CancelTalkApproach("a use click replaced it"); CancelInventoryApproach("a use click replaced it"); CancelAreaUseApproach("a use click replaced it");
         if (_followerSkills.HandOverLockpick(InventoryTargetOf(target.Row.Key), "container", myself)) return true;
-        var started = HeroRequests.Apply(new LockpickRequest(InventoryTargetOf(target.Row.Key), pick));
+        var started = HeroRequests.Apply(new LockpickRequest(InventoryTargetOf(target.Row.Key), pick, _followerSkills.EitherCtrlHeld()));
         _lockpickTrying = started.Outcome == HeroRequestOutcome.Done;
         _portalNotice = _lockpickTrying ? "container: picking the lock" : "container: the pick was refused";
         GD.Print($"ARC-UI-1127 container lockpick-click outcome={started.Outcome} entity={target.Entity}");

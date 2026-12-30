@@ -428,7 +428,7 @@ public sealed partial class GameSessionOwner
     }
 
     // A companion stands on its companion cell, or on its T0 cell when none is recorded (the placement clears it there): a walked place it was left on before it joined is not its place.
-    // The party order keeps a dead companion, but nobody leads it: its body is the AI host's, which records the cell it is pulled to as a walked place when it has no companion cell (ARC-COMBAT-6537).
+    // The party order keeps a dead companion, but nobody leads it: its body is the AI host's. The host records a pull as the companion cell (ARC-COMBAT-6696); a walked place of a body is one of an older save or of a refused write (ARC-COMBAT-6537).
     private CellCoord? NpcRowCell(SessionMapId map, string entity, SessionResidentRow row) =>
         Placed(map, entity, CompanionCellProperty)
         ?? (Placed(map, entity, SessionNpcPlacement.Property) is { } walked && (!_party.Order.Contains(entity) || QueryNpcDeadByLife(entity)) ? walked : row.Cell);

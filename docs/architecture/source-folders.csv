@@ -24,6 +24,7 @@ World,AreaCastEyeCandy.cs,Animation
 World,AreaCellPicking.cs,Interface
 World,AreaChangeOfPlace.cs,ChangeOfPlace
 World,AreaCharacterSheet*.cs,Character
+World,AreaChunkLevels.cs,Rendering
 World,AreaClockOrder.cs,Clock
 World,AreaCombat*.cs,Combat
 World,AreaCompanion*.cs,Party
@@ -210,6 +211,7 @@ World,AreaTrap*.cs,Traps
 World,AreaUseAnswer.cs,Items
 World,AreaUseScript*.cs,Scripts
 World,AreaWading.cs,ChangeOfPlace
+World,AreaWaitingTalks.cs,Dialog
 World,AreaWallCheck.cs,Rendering
 World,AreaWholeMobile.cs,Maps
 World,AreaWindowJumpTraps.cs,Traps

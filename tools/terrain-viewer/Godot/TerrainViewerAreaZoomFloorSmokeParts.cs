@@ -98,6 +98,17 @@ public partial class ViewerToolsApp
                 }
                 // At a window's floor (a power of two) the terrain stays in its reduced chunks, not one item per tile.
                 Require(!window || !_canvas.AreaTerrainChunksEnabled || _canvas.AreaChunkCount > 0, $"NOT_CHUNKED level {_canvas.AreaChunkLevel}");
+                if (window && _canvas.AreaTerrainChunksEnabled && size.X >= 2560)
+                {
+                    // 3/16, the farthest zoom of the Original look in this window, is no power of two and its chunks do not fit in full: a
+                    // reduced level is drawn. Tile by tile the GPU is busy for seconds and the engine tears the ground (ARC-RENDER-6722).
+                    camera.SetWorldZoom(.1875, WorldAnchor, viewport);
+                    await NextFrameAsync();
+                    Require(_canvas.AreaChunkCount > 0 && _canvas.AreaChunkLevel == 2, $"NOT_REDUCED chunks {_canvas.AreaChunkCount} level {_canvas.AreaChunkLevel}");
+                    GD.Print($"ARC-RENDER-6722 native-smoke far zoom PASS chunks={_canvas.AreaChunkCount} level={_canvas.AreaChunkLevel} bytes={_canvas.AreaChunkResidentBytes}");
+                    camera.SetWorldZoom(CameraPolicy.MinimumZoom, WorldAnchor, viewport);
+                    await NextFrameAsync();
+                }
                 observed.Add(new { Viewport = new { viewport.X, viewport.Y }, Floor = Math.Round(floor, 4), Zoom = Math.Round(zoom, 4),
                     View = new { Width = Math.Round(width), Height = Math.Round(height) }, Inside = inside, Visible = _canvas.AreaVisibleCount,
                     Chunks = _canvas.AreaChunkCount, ChunkLevel = _canvas.AreaChunkLevel, MappingRows = _canvas.AreaMappingRows,

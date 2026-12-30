@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Session;
+using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -63,7 +64,7 @@ public sealed class FallenCompanionCell6228Tests
         Assert.AreEqual(Pulled, Hosted(later, npc, led: false).Tile(f.A), "pulled, then a load");
     }
 
-    // One that died exactly on its stored cell and facing has no companion cell, so a pull is recorded as the host's own place; the session's residency says the same as the host (ARC-COMBAT-6537).
+    // One that died exactly on its stored cell and facing has no companion cell until it is pulled; the session's residency says the same as the host (ARC-COMBAT-6537).
     [TestMethod]
     public void The_residency_has_one_that_died_on_its_stored_cell_where_it_was_pulled()
     {
@@ -79,10 +80,57 @@ public sealed class FallenCompanionCell6228Tests
         Assert.AreEqual(Stored, f.Session.QueryResidentNpcCell(new(Map), f.A, out _), "where it died");
 
         Assert.IsTrue(host.PlaceBody(f.A, Pulled));
-        Assert.IsNull(Recorded(f.Session, f.A).Companion);
+        Assert.AreEqual((SessionNpcPlacement.Encode(Pulled, npc.MapFacing), (long?)null), Recorded(f.Session, f.A), "the pull is the companion's record (ARC-COMBAT-6696)");
         Assert.AreEqual(Pulled, host.Tile(f.A));
         Assert.AreEqual(Pulled, f.Session.QueryResidentNpcCell(new(Map), f.A, out _));
         Assert.AreEqual(Pulled, f.Session.QueryResidents(new(Map)).Residents.Single(r => r.Entity == f.A).Cell);
+    }
+
+    // One map number, two windows: the hero went on to the one without the body's row, in play or by a load, and the game day of its decay passes there (0x45EB50, ledger R6498-1; ARC-COMBAT-6696).
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    public void One_that_died_on_its_stored_cell_and_was_pulled_decays_in_another_window(bool load, bool diedElsewhere)
+    {
+        using var f = Open();
+        var npc = NpcA(f);
+        var died = diedElsewhere ? Died : npc.Origin;
+        Changed(f.Session.ForceJoinParty(f.Session.Version, f.A).Disposition);
+        var host = Hosted(f, npc, led: true);
+        if (diedElsewhere) DiesAndLeavesTheGroup(f, host, npc, Died);
+        else
+        {
+            Changed(f.Session.Kill(f.Session.Version, SessionLifeTarget.Critter(f.A, new LifeFacts(), default)).Disposition);
+            Assert.AreEqual(1, host.Regroup(SceneOf(f, npc, led: false)));
+        }
+        Assert.AreEqual(died, host.Tile(f.A));
+        Assert.IsTrue(host.PlaceBody(f.A, Pulled));
+
+        var own = new AreaInventoryMap(Map, f.Contents.Seed with { Window = true }, new Dictionary<string, AreaObjectRecord> { [f.A] = f.RowA, [f.B] = f.RowB });
+        var shown = new AreaInventoryMap(Map, new([], []) { Window = true }, new Dictionary<string, AreaObjectRecord>());
+        using var loaded = load ? f.Reload() : null;
+        var session = loaded?.Session ?? f.Session;
+        var inventory = new AreaInventoryHost([shown], records: new HomeWindow(own));
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        inventory.AttachFallenHolders(session, Map);
+        var combat = new AreaCombatHost(inventory, session: () => session);
+        AreaAiHost? there = null;
+        var events = new AreaEventWorld(() => combat, () => null, ai: () => there);
+        there = new AreaAiHost(session, f.Scene(64, Sector(1, 0), []), events, new AreaCombatWorld(Map, () => [], _ => null));
+        Assert.IsNull(there.BodyCell(new(Map), f.A), "the host of the other window does not hold it");
+
+        Assert.AreEqual(ClockMutationDisposition.Changed, session.JumpClocks(session.QueryClockSnapshot().Token, BloodPoolRules.CritterDecayDelayMs).Disposition);
+        var fired = session.ProcessEvents(events).BodyDecays.SingleOrDefault(decay => decay.Entity == f.A);
+        Assert.AreEqual(SessionBodyDecayOutcome.Removed, fired?.Outcome);
+        Assert.IsTrue(AreaUseScriptHost.Destroyed(session, Map, f.A));
+        Assert.IsFalse(session.QueryBodyDecays().Any(decay => decay.Entity == f.A));
+    }
+
+    private sealed class HomeWindow(AreaInventoryMap window) : IMapRecordSource
+    {
+        public MapRecordsLoad Load(int runtimeMap, CancellationToken token) => new(null, "the shown window is given");
+        public MapRecordsLoad LoadAround(int runtimeMap, string entity, CancellationToken token) => new(window, string.Empty);
     }
 
     [TestMethod]

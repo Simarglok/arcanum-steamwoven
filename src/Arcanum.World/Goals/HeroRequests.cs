@@ -54,20 +54,24 @@ public sealed record ThrowRequest(string Item, CellCoord Tile, AreaObjectKey? Pr
 /// <summary>ARC-DEV-183: a cast of the hero's spell whose magic run <paramref name="Run"/> the cast host built (0x57C110): the casting goal 26 starts with it.</summary>
 public sealed record CastRequest(int Run, string? Target) : HeroRequest;
 
-/// <summary>ARC-DEV-184: a Steal or Plant of <paramref name="Item"/> in the steal window of the victim named <paramref name="Victim"/>: the skill goal 33 starts with skill 5 (the plant flag ORed in).</summary>
-public sealed record PickPocketRequest(string Victim, string Item, bool Plant) : HeroRequest;
+/// <summary>ARC-DEV-184: a Steal or Plant of <paramref name="Item"/> in the steal window of the victim named <paramref name="Victim"/>: the skill goal 33 starts with skill 5 (the plant flag ORed in).
+/// <paramref name="Ctrl"/> is the Ctrl key at the press (the always-run rule).</summary>
+public sealed record PickPocketRequest(string Victim, string Item, bool Plant, bool Ctrl = false) : HeroRequest;
 
-/// <summary>ARC-DEV-185: a press on a door or window with armed lockpicks: the skill goal 33 starts with skill 14 and the lockpicks (the target is the portal's session entity).</summary>
-public sealed record LockpickRequest(string Portal, string Item) : HeroRequest;
+/// <summary>ARC-DEV-185: a press on a door or window with armed lockpicks: the skill goal 33 starts with skill 14 and the lockpicks (the target is the portal's session entity).
+/// <paramref name="Ctrl"/> is the Ctrl key at the press (the always-run rule).</summary>
+public sealed record LockpickRequest(string Portal, string Item, bool Ctrl = false) : HeroRequest;
 
 /// <summary>
 /// ARC-DEV-365 (T-g, ledger IA8): the item cursor's apply on an object that needs a walk first (out of the spell's range, or an item with <c>OIF_NO_RANGED_USE</c>): the item use goal 39 starts with the item and the target.
-/// <paramref name="Ctrl"/> is the Ctrl key at the press (the always-run rule); <paramref name="Shift"/> sets the no-walk flag (the hero acts from where it stands).
+/// It runs like the click on an object, whatever Ctrl says. <paramref name="Skill"/>: the use is a skill of the original (a healing kit on somebody else), whose walk goes by the always-run rule and <paramref name="Ctrl"/>, the
+/// Ctrl key at the press, and Shift changes nothing. <paramref name="Shift"/> sets the no-walk flag otherwise (the hero acts from where it stands).
 /// </summary>
-public sealed record UseItemRequest(string Item, string Target, bool Ctrl, bool Shift) : HeroRequest;
+public sealed record UseItemRequest(string Item, string Target, bool Ctrl, bool Shift, bool Skill = false) : HeroRequest;
 
-/// <summary>ARC-DEV-365 (T-g, ledger IA9, IA11): the item cursor's apply of a trap device on a tile: the goal 41 starts with the item and the tile (walks next to the tile, then uses the device).</summary>
-public sealed record UseItemOnTileRequest(string Item, CellCoord Tile) : HeroRequest;
+/// <summary>ARC-DEV-365 (T-g, ledger IA9, IA11): the item cursor's apply of a trap device on a tile: the goal 41 starts with the item and the tile (walks next to the tile, then uses the device).
+/// <paramref name="Ctrl"/> is the Ctrl key at the press (the always-run rule, which the original does not ask here: <c>NavigationRuleProfile.TileUseWalks</c>).</summary>
+public sealed record UseItemOnTileRequest(string Item, CellCoord Tile, bool Ctrl = false) : HeroRequest;
 
 /// <summary>ARC-INPUT-1946: what the Alt action 0x4445A0 did to its target.</summary>
 public enum HeroImmediateResult
@@ -117,7 +121,11 @@ public readonly record struct HeroFacts(CellCoord? Cell, int Facing, bool Active
 
 /// <summary>The hero's input settings the always-run rule reads.</summary>
 /// <param name="AutoAttack">ARC-COMBAT-1949: the "auto attack" option (0x4B8230), which the click's start branch reads outside a round.</param>
-public readonly record struct HeroInputOptions(bool AlwaysRunOption, bool NumLockRun, bool AutoAttack = false);
+public readonly record struct HeroInputOptions(bool AlwaysRunOption, bool NumLockRun, bool AutoAttack = false)
+{
+    /// <summary><see cref="HeroInputRules.AlwaysRun"/> at a press, as the original's starters of a skill and of an item use ask it for a player character (ledger R6718-1, R6718-2).</summary>
+    public bool Runs(bool ctrl) => HeroInputRules.AlwaysRun(AlwaysRunOption, ctrl, NumLockRun);
+}
 
 /// <summary>
 /// ARC-COMBAT-1949 (VC62): what the click's start branch reads of the hero's runs for the goal it is about to start.
@@ -174,14 +182,14 @@ public interface IHeroActions
     bool StartInterruptRefused => false;
     /// <summary>ARC-DEV-183: starts the hero's casting goal 26 for the magic run <paramref name="run"/>; false when a run's refusal stopped it.</summary>
     bool StartCast(int run, string? target) => false;
-    /// <summary>ARC-DEV-184: starts the hero's skill goal 33 for a pick pocket (0x4350F0, skill 5); false when the gate or a run's refusal stopped it.</summary>
-    bool StartPickPocket(string victim, string item, bool plant) => false;
-    /// <summary>ARC-DEV-185: starts the hero's skill goal 33 for a lock pick (skill 14); false when the gate or a run's refusal stopped it.</summary>
-    bool StartLockpick(string portal, string item) => false;
+    /// <summary>ARC-DEV-184: starts the hero's skill goal 33 for a pick pocket (0x4350F0, skill 5), running when <paramref name="run"/>; false when the gate or a run's refusal stopped it.</summary>
+    bool StartPickPocket(string victim, string item, bool plant, bool run) => false;
+    /// <summary>ARC-DEV-185: starts the hero's skill goal 33 for a lock pick (skill 14), running when <paramref name="run"/>; false when the gate or a run's refusal stopped it.</summary>
+    bool StartLockpick(string portal, string item, bool run) => false;
     /// <summary>ARC-DEV-365: starts the hero's item use goal 39 on <paramref name="target"/>, running when <paramref name="run"/>, with the no-walk flag when <paramref name="noWalk"/>; false when the gate or a run's refusal stopped it.</summary>
     bool StartUseItem(string item, string target, bool run, bool noWalk) => false;
-    /// <summary>ARC-DEV-365: starts the hero's item use goal 41 of <paramref name="item"/> on <paramref name="tile"/>; false when the gate or a run's refusal stopped it.</summary>
-    bool StartUseItemOnTile(string item, CellCoord tile) => false;
+    /// <summary>ARC-DEV-365: starts the hero's item use goal 41 of <paramref name="item"/> on <paramref name="tile"/>, running when <paramref name="run"/> and the rules let it; false when the gate or a run's refusal stopped it.</summary>
+    bool StartUseItemOnTile(string item, CellCoord tile, bool run) => false;
 }
 
 /// <summary>Applies <see cref="HeroRequest"/>s to the hero through <see cref="IHeroActions"/>.</summary>
@@ -215,8 +223,7 @@ public sealed class HeroRequestHost
     {
         // GT107: after the can-act test a Shift key (scan codes 0x2A, 0x36) returns at once: no walk, no run choice, no held flag.
         if (request.Shift) return new(HeroRequestOutcome.Ignored);
-        var options = _hero.Options();
-        var run = request.Runs ?? HeroInputRules.AlwaysRun(options.AlwaysRunOption, request.Ctrl, options.NumLockRun);
+        var run = request.Runs ?? _hero.Options().Runs(request.Ctrl);
         return new(_hero.SetWalkTarget(request.Tile, run, request.Held, slows: request.Runs == false) ? HeroRequestOutcome.Done : HeroRequestOutcome.Unchanged, run);
     }
 
@@ -246,22 +253,23 @@ public sealed class HeroRequestHost
     {
         // The starter 0x435450 asks the start gate (its cost holds no player character back) and for no main run: the hero's own action, a walk of the round too, gives way to the level-3 interrupt.
         if (!_hero.Facts().Active) return new(HeroRequestOutcome.Ignored);
-        var options = _hero.Options();
-        var run = HeroInputRules.AlwaysRun(options.AlwaysRunOption, request.Ctrl, options.NumLockRun);
-        return new(_hero.StartUseItem(request.Item, request.Target, run, request.Shift) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run);
+        // The starter takes the always-run rule, and without Shift the item cursor (0x571CB0) turns running on after it. The original misses the right Ctrl there, with Always Run and Num Lock both on: ledger R6718-1.
+        var run = !request.Skill && !request.Shift || _hero.Options().Runs(request.Ctrl);
+        return new(_hero.StartUseItem(request.Item, request.Target, run, request.Shift && !request.Skill) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run);
     }
 
     private HeroRequestResult UseItemOnTile(UseItemOnTileRequest request)
     {
         // The starter 0x4355F0: as the use on a target.
         if (!_hero.Facts().Active) return new(HeroRequestOutcome.Ignored);
-        return new(_hero.StartUseItemOnTile(request.Item, request.Tile) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused);
+        return new(_hero.StartUseItemOnTile(request.Item, request.Tile, _hero.Options().Runs(request.Ctrl)) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused);
     }
 
     private HeroRequestResult Lockpick(LockpickRequest request)
     {
         if (!_hero.Facts().Active) return new(HeroRequestOutcome.Ignored);
-        return new(_hero.StartLockpick(request.Portal, request.Item) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused);
+        var run = _hero.Options().Runs(request.Ctrl);
+        return new(_hero.StartLockpick(request.Portal, request.Item, run) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run);
     }
 
     private HeroRequestResult PickPocket(PickPocketRequest request)
@@ -269,7 +277,8 @@ public sealed class HeroRequestHost
         // The skill starter's gate 0x4348E0 (GT141): a thief that can act; in a round only the critter whose turn it is.
         var facts = _hero.Facts();
         if (!facts.Active) return new(HeroRequestOutcome.Ignored);
-        return new(_hero.StartPickPocket(request.Victim, request.Item, request.Plant) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused);
+        var run = _hero.Options().Runs(request.Ctrl);
+        return new(_hero.StartPickPocket(request.Victim, request.Item, request.Plant, run) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run);
     }
 
     private HeroRequestResult Cast(CastRequest request)

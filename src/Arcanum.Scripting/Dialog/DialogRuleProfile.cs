@@ -34,11 +34,18 @@ public sealed record DialogRuleProfile
     /// </summary>
     public bool AnimalsGreetInWords { get; init; }
 
+    /// <summary>
+    /// R6729-3 (0x567460, 0x4AD800, 0x424070): a talk a script asks for is refused silently while the NPC still has its combat focus or flees, while a run of priority 3 (a blow, a spell, a door it opens) does not yield, or while
+    /// the hero may not leave combat mode, and nothing asks again: a script that asks once loses its talk to the moment. Doc Roberts' payment after the Shrouded Hills robbery is asked for while he still has the last robber as
+    /// his focus. In Steamwoven the talk waits until the reason is gone (<c>AreaWaitingTalks</c>). Doubtful behaviour (owner rule 2026-12-27): a quest's talk should not hang on the timing of one blow.
+    /// </summary>
+    public bool RefusedScriptTalkIsLost { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly DialogRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail behaviour.</summary>
-    public static readonly DialogRuleProfile Original = new() { Name = "original", GeneratedLinePickSpansGaps = true, ShortPayerPaysNothing = true, AnimalsGreetInWords = true };
+    public static readonly DialogRuleProfile Original = new() { Name = "original", GeneratedLinePickSpansGaps = true, ShortPayerPaysNothing = true, AnimalsGreetInWords = true, RefusedScriptTalkIsLost = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<DialogRuleProfile> All { get; } = new[] { Steamwoven, Original };
