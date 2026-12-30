@@ -18,6 +18,9 @@ public partial class ViewerToolsApp
         public void Pass(TimeSpan time) => _now += time.Ticks;
     }
 
+    /// <summary>The launcher that is open under a panel of a test: at rest it leaves the focus and the presses to that panel.</summary>
+    private void LauncherUnderneath(bool awake) { if (_launcherPanel is { } under) { under.SetProcess(awake); under.SetProcessInput(awake); } }
+
     private async Task LauncherDoublePressForSelfTest(Action<bool, string> require)
     {
         var window = (SubViewport)GetViewport();
@@ -26,7 +29,8 @@ public partial class ViewerToolsApp
         var clock = new HandClock();
         var panel = new LauncherPanel { Clock = clock };
         AddChild(panel);
-        panel.Layer++; // over the launcher that is open
+        panel.Layer++; // over the launcher that is open, which would keep the focus for itself
+        LauncherUnderneath(false);
         var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "arc-double-press-" + Guid.NewGuid().ToString("N"));
         try
         {
@@ -42,7 +46,7 @@ public partial class ViewerToolsApp
             screen.Looked(new(HdArchiveLookStatus.Newer, System.IO.Path.Combine(folder, "steamwoven-hd.zip"),
                 new(new(2026, 12, 30, 12, 0, 0, TimeSpan.Zero), "p", new('0', 64), null, new('0', 64), 69_099, 3_410_000_000), null, HdFilePlace.Here));
             panel.HdArchive = screen;
-            await Twice("the archive's button", panel._hdArchive, () => screen.State is LauncherHdArchiveState.Checking or LauncherHdArchiveState.Unpacking, () => !screen.Working, () => installs);
+            await Twice("the archive's button", () => panel.SentenceForSelfTest("Install it"), () => screen.State is LauncherHdArchiveState.Checking or LauncherHdArchiveState.Unpacking, () => !screen.Working, () => installs);
 
             var downloads = 0;
             var package = new LauncherUpdatePackageInfo(LauncherUpdateSystem.WindowsX64, "a.zip", 114_000_000, new string('0', 64));
@@ -56,30 +60,38 @@ public partial class ViewerToolsApp
             LauncherUpdater.Attach(panel, null, LauncherSettings.Defaults with { LookForUpdates = true }, updates, _ => { });
             bool Offered() => panel.Update is { State: LauncherUpdateState.Offered };
             await LauncherWaitForSelfTest(Offered, "the update is offered", require);
-            await Twice("the update's button", panel._updateAction, () => panel.Update is { State: LauncherUpdateState.Downloading }, Offered, () => downloads);
+            await Twice("the update's button", () => panel.SentenceForSelfTest("Download it"), () => panel.Update is { State: LauncherUpdateState.Downloading }, Offered, () => downloads);
         }
         finally
         {
+            LauncherUnderneath(true);
             RemoveChild(panel);
             panel.QueueFree();
             window.Size = was;
         }
 
-        async Task Twice(string what, Button button, Func<bool> runs, Func<bool> ended, Func<int> begun)
+        async Task Twice(string what, Func<LauncherFocus?> begins, Func<bool> runs, Func<bool> ended, Func<int> begun)
         {
             var expected = begun();
             foreach (var by in new[] { "mouse", "finger", "key", "pad" })
             {
                 for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                require(begins() is { } sentence && panel._view.Row(sentence) is not null, $"{what} is on the screen ({by}): {begins()} on {panel.PageShown}, only {string.Join(", ", panel._view.Rows.Select(row => row.Key + " " + row.Text.Name))}");
+                var button = panel._view.Row(begins()!.Value)!._button;
                 button.GrabFocus();
-                var at = button.GetGlobalRect().GetCenter();
-                await Push(by, at, second: false);
+                clock.Pass(LauncherQuestion.Quiet);
+                var from = button.GetGlobalRect().GetCenter();
+                await Push(by, from, second: false);
                 expected++;
-                require(runs() && button.Text == "Cancel", $"{what} begins the install ({by}): {button.Text}");
+                for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                button = panel._view.Row(new(LauncherSpot.Cancel))!._button;
+                var at = button.GetGlobalRect().GetCenter();
+                require(runs() && button.HasFocus(), $"{what} begins the install, with the focus on Cancel ({by}): {panel.FocusNow}");
                 await LauncherWaitForSelfTest(() => begun() == expected, $"{what}: the install runs ({by})", require);
                 clock.Pass(LauncherSecondPress.Moment / 2);
+                await Push(by, from, second: true); // the mouse and the finger are where they were
                 await Push(by, at, second: true);
-                require(runs(), $"the second press of a double one on {what} does nothing ({by})");
+                require(runs() && panel._question.Asked is null, $"the second press of a double one on {what} does nothing ({by})");
                 clock.Pass(LauncherSecondPress.Moment / 2);
                 await Push(by, at, second: false);
                 var box = panel._question;
@@ -95,12 +107,14 @@ public partial class ViewerToolsApp
                 await Push(by, at, second: false);
                 clock.Pass(LauncherQuestion.Quiet);
                 if (by is "key" or "pad") await Aside(by);
-                require(runs() && (by is not ("key" or "pad") || box.OnDo), $"right goes to Stop ({by})");
+                require(runs() && (by is not ("key" or "pad") || box.OnDo), $"right goes to Stop ({by}): {box.Asked}, {window.GuiGetFocusOwner()?.GetPath()}");
                 await Push(by, box._do.GetGlobalRect().GetCenter(), second: false);
                 await LauncherWaitForSelfTest(ended, $"Stop cancels {what} ({by})", require);
                 require(box.Asked is null, "the box went with the answer");
                 clock.Pass(LauncherSecondPress.Moment / 2);
-                await Push(by, at, second: true);
+                for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                require(panel._view.Row(begins()!.Value) is { Focused: true }, $"the focus is on {what} again ({by}): {panel.FocusNow}");
+                await Push(by, from, second: true);
                 require(ended() && begun() == expected, $"the second press of a double one that cancels on {what} begins nothing ({by}): {begun() - expected}");
                 clock.Pass(LauncherSecondPress.Moment / 2);
             }

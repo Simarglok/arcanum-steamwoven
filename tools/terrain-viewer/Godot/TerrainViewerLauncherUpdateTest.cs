@@ -1,11 +1,12 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Launcher;
 using Arcanum.Session.Launcher;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// The launcher's update line in the self-test: every state fits the screen, keys and a gamepad reach its button, and turning the look off is stored
-// at once. No request is sent: the states are set by hand. (ARC-DEV-6399)
+// The launcher's update in the self-test: every state is a sentence of the first page, a line of the page Advanced or the screen of an installation, keys and a gamepad press it once, and turning the look off is stored at
+// once. No request is sent: the states are set by hand. (ARC-DEV-6399)
 public partial class ViewerToolsApp
 {
     private int _updatePresses;
@@ -26,91 +27,53 @@ public partial class ViewerToolsApp
         }
         void Begin(LauncherUpdateScreen screen) => require(screen.Begin(), "the download begins");
 
-        require(panel.Update is null && !panel._updateAction.Visible && !panel._updateMessage.Visible, "a source run shows no update line");
+        LauncherLine This() => LauncherModel.Page(LauncherPage.Advanced, panel.State!).Line(new(LauncherLineId.ThisBuild))!;
+        require(panel.Update is null && panel.SentenceForSelfTest("Download it") is null, "a source run offers no build");
         void Count() => _updatePresses++;
         panel.UpdateActionRequested += Count;
-        foreach (var (name, screen, button) in new (string, LauncherUpdateScreen, string?)[]
+        foreach (var (name, screen, button, work) in new (string, LauncherUpdateScreen, string?, bool)[]
                  {
-                     ("1-newest", Screen(build with { Commit = running.Commit! }), null),
-                     ("2-offered", Screen(build), "Download and install"),
-                     ("3-downloading", Screen(build, Begin, screen => screen.Downloaded(47_000_000)), "Cancel"),
-                     ("4-ready", Screen(build, Begin, screen => screen.Ended(LauncherUpdateStatus.Done)), "Restart now"),
-                     ("5-failed", Screen(build, Begin, screen => screen.Ended(LauncherUpdateStatus.CannotWrite)), "Try again"),
+                     ("newest", Screen(build with { Commit = running.Commit! }), null, false),
+                     ("offered", Screen(build), "Download it", false),
+                     ("downloading", Screen(build, Begin, screen => screen.Downloaded(47_000_000)), null, true),
+                     ("ready", Screen(build, Begin, screen => screen.Ended(LauncherUpdateStatus.Done)), "Restart now", false),
+                     ("failed", Screen(build, Begin, screen => screen.Ended(LauncherUpdateStatus.CannotWrite)), "Try again", false),
                  })
         {
+            panel.Open(LauncherPage.Play);
             panel.Update = screen;
-            require(panel._updateAction.Visible == button is not null && (button is null || panel._updateAction.Text == button) && panel._updateLine.Text == screen.Line, $"the update line shows ({name})");
-            await UpdateScreenFits(name, require);
-            if (button is not null) await UpdateButtonIsReached(name, require);
-            await UpdateShot(name, require);
+            require(LauncherModel.Work(panel.State!) is null != work, $"only a download has the screen to itself ({name})");
+            require(work || (button is null ? This().Value.EndsWith(": the newest", StringComparison.Ordinal) : panel.SentenceForSelfTest(button) is not null), $"the state of the update shows ({name})");
+            if (!work) await LauncherFitsForSelfTest(panel, "the update " + name, require, pages: [LauncherPage.Play, LauncherPage.Advanced]);
+            if (work) await PressedOnce(name, () => new(LauncherSpot.Cancel), () => _updatePresses, require);
+            else if (button is not null) await PressedOnce(name, () => panel.SentenceForSelfTest(button)!.Value, () => _updatePresses, require);
         }
         panel.UpdateActionRequested -= Count;
         panel.Update = Screen(build, Begin, screen => screen.Ended(LauncherUpdateStatus.Done), screen => screen.Restarting());
-        require(!panel.PlayEnabledForSelfTest && !panel._updateAction.Visible, "nothing can be played while the launcher hands over");
-        panel.HdForSelfTest(false);
-        panel.Update = Screen(build);
-        await UpdateShot("6-offered-hd-off", require);
-        panel.HdForSelfTest(true);
+        require(!panel.PlayEnabledForSelfTest && LauncherModel.Work(panel.State!) is { CanStop: false, PlayStays: false }, "nothing can be played while the launcher hands over");
         panel.Update = null;
 
-        require(LauncherSettingsFile.Load(settingsPath).Settings.LookForUpdates && panel._lookForUpdates.ButtonPressed, "the look is on by default");
-        panel._lookForUpdates.ButtonPressed = false;
+        require(LauncherSettingsFile.Load(settingsPath).Settings.LookForUpdates && LauncherModel.Page(LauncherPage.Advanced, panel.State!).Line(new(LauncherLineId.LookForBuilds))!.Value == "On", "the look is on by default");
+        panel.LookForUpdatesForSelfTest(false);
         require(!LauncherSettingsFile.Load(settingsPath).Settings.LookForUpdates && _launcher is { Settings.LookForUpdates: false }, "turning the look off is stored at once");
-        panel._lookForUpdates.ButtonPressed = true;
+        panel.LookForUpdatesForSelfTest(true);
         require(LauncherSettingsFile.Load(settingsPath).Settings.LookForUpdates, "and on again");
     }
 
-    /// <summary>From Play the right arrow, then the gamepad's cross, come to the button, and Enter, then the pad's lower button, press it.</summary>
-    private async Task UpdateButtonIsReached(string state, Action<bool, string> require)
+    /// <summary>With the focus on it Enter, then the gamepad's lower button, press the row <paramref name="at"/> once each.</summary>
+    private async Task PressedOnce(string state, Func<LauncherFocus> at, Func<int> presses, Action<bool, string> require)
     {
         var panel = _launcherPanel!;
         foreach (var pad in new[] { false, true })
         {
-            InputEvent Press(bool accept, bool down) => pad
-                ? new InputEventJoypadButton { ButtonIndex = accept ? JoyButton.A : JoyButton.DpadRight, Pressed = down }
-                : new InputEventKey { Keycode = accept ? Key.Enter : Key.Right, PhysicalKeycode = accept ? Key.Enter : Key.Right, Pressed = down };
-            async Task Push(bool accept)
-            {
-                GetViewport().PushInput(Press(accept, true));
-                GetViewport().PushInput(Press(accept, false));
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            }
-            panel._contents.FindChild("Play", owned: false).GetParent().GetChild<Button>(1).GrabFocus(); // Reset: Play may be off
-            for (var step = 0; step < 4; step++) if (!panel._updateAction.HasFocus()) await Push(accept: false);
-            require(panel._updateAction.HasFocus(), $"{(pad ? "the gamepad's cross" : "the arrow key")} reaches the update button ({state}), at {GetViewport().GuiGetFocusOwner()?.Name}");
-            var before = _updatePresses;
-            await Push(accept: true);
-            require(_updatePresses == before + 1, $"{(pad ? "the gamepad's lower button" : "Enter")} presses the update button once ({state}): {_updatePresses - before}");
+            await Task.Delay(LauncherQuestion.Quiet + TimeSpan.FromMilliseconds(20)); // this panel goes by the real clock, and a new screen takes no press at once
+            for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            panel._view.Row(at())!._button.GrabFocus();
+            var before = presses();
+            foreach (var down in new[] { true, false })
+                GetViewport().PushInput(pad ? new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = down } : new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = down });
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            require(presses() == before + 1, $"{(pad ? "the gamepad's lower button" : "Enter")} presses it once ({state}): {presses() - before}");
         }
-    }
-
-    private async Task UpdateScreenFits(string state, Action<bool, string> require)
-    {
-        var panel = _launcherPanel!;
-        var window = (SubViewport)GetViewport();
-        var was = window.Size;
-        window.Size = new(1280, 800);
-        for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        var (_, content, view) = panel.LayoutForSelfTest();
-        // A long explanation may push the end of the help text out of the window; it is never pushed out itself.
-        var message = panel._updateMessage;
-        require(content.X <= view.X + 1 && (content.Y <= view.Y + 1 || message.Visible && message.GetGlobalRect().End.Y <= panel._scroll.GetGlobalRect().End.Y), $"the screen with the update line ({state}) fits 1280x800: lines {content}, shown {view}");
-        var line = panel._updateLine;
-        require(line.GetThemeFont("font").GetStringSize(line.Text, fontSize: line.GetThemeFontSize("font_size")).X <= line.Size.X - LauncherPanel.UpdateLineGap, $"the update line is not cut ({state}): {line.Size.X} wide");
-        window.Size = was;
-    }
-
-    /// <summary>With <c>ARC_LAUNCHER_UPDATE_SHOTS</c> (a folder) writes the screen as a 1920x1080 display shows it: the fixed 1280x800 area at 1.35.</summary>
-    private async Task UpdateShot(string name, Action<bool, string> require)
-    {
-        if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_UPDATE_SHOTS") is not { Length: > 0 } folder) return;
-        var window = (SubViewport)GetViewport();
-        var was = window.Size;
-        (window.Size, window.Size2DOverride, window.Size2DOverrideStretch) = (new(1728, 1080), new(1280, 800), true);
-        for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-        using var image = window.GetTexture().GetImage();
-        require(image.SavePng(System.IO.Path.Combine(folder, name + ".png")) == Error.Ok, "the update line's screenshot was not written");
-        (window.Size, window.Size2DOverride, window.Size2DOverrideStretch) = (was, Vector2I.Zero, false);
     }
 }
