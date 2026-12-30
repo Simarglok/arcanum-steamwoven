@@ -123,6 +123,12 @@ public sealed record ItemRuleProfile
     public bool RefusedRightReleaseStealIsSilent { get; init; }
 
     /// <summary>
+    /// Ledger R6718-5 (0x57A320, 0x57CB10, 0x572370): the pick pocket cursor on a body opens its window at once, from as far as the hero sees it, without a step and without action points, and everything in it can
+    /// be taken from there, as the retail executable does. In Steamwoven the hero walks up to the body, as after a click on it (doubtful behaviour, owner rule 2026-12-27: nobody empties a pack from ten tiles away).
+    /// </summary>
+    public bool PickPocketCursorOpensBodyFromAfar { get; init; }
+
+    /// <summary>
     /// Ledger R6496-1 (0x579B60, 0x578AEA to 0x578B69, 0x578FAE): the bet is thrown at the release on the bet box, before the quantity question and the test of the coins, so a bet that is then cancelled,
     /// answered with 0 or refused has used up the saved roll and an armed fate point: Cancel escapes a loss, and wastes the fate point, as the retail executable does. Steamwoven keeps both until a bet is
     /// settled (doubtful behaviour, owner rule 2026-12-27: a bet that was never made decides nothing).
@@ -141,7 +147,7 @@ public sealed record ItemRuleProfile
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
     public static readonly ItemRuleProfile Original = new() { Name = "original", RepairQuoteCountsDamageTwice = true, ContainerStackLookupFails = true,
-        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true, ServiceClickClearsLine = true, ServiceReplyReleasePays = true, MergedStackKeepsOldDecay = true, StackGivenToPileStays = true, QuotePartsRunTogether = true, RefusedRightReleaseBuyIsSilent = true, RefusedRightReleaseTakeIsSilent = true, RefusedRightReleaseStealIsSilent = true, UnsettledBetUsesRoll = true, MerchantCoinsAreAFreeBet = true };
+        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true, ServiceClickClearsLine = true, ServiceReplyReleasePays = true, MergedStackKeepsOldDecay = true, StackGivenToPileStays = true, QuotePartsRunTogether = true, RefusedRightReleaseBuyIsSilent = true, RefusedRightReleaseTakeIsSilent = true, RefusedRightReleaseStealIsSilent = true, PickPocketCursorOpensBodyFromAfar = true, UnsettledBetUsesRoll = true, MerchantCoinsAreAFreeBet = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ItemRuleProfile> All { get; } = new[] { Steamwoven, Original };
