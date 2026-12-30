@@ -293,8 +293,10 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
     private void Throw(AreaInventoryView before, string item)
     {
         var name = _panel.NameOf(before, item);
-        if (bag.Throw.Refusal is { } why) frame.Tell($"You cannot throw {name}: {why}");
-        else bag.Order(PadBagOrder.Throw, item, words: (_, _) => PadUseWords.NotThrown(name));
+        if (bag.Throw.Refusal is { } why) { frame.Tell($"You cannot throw {name}: {why}"); return; }
+        // What was told of the last act does not go along to the choice of a target.
+        frame.Tell(string.Empty);
+        bag.Order(PadBagOrder.Throw, item, words: (_, _) => PadUseWords.NotThrown(name));
     }
 
     private static bool Asks(AreaItemUseFacts facts) => facts.Wearable || facts.NeedsTarget && facts is not ({ Type: AreaItemUseFacts.FoodType } or { HealingKit: true });

@@ -491,6 +491,10 @@ public sealed class PadBagPageTests
             Assert.AreEqual(refused is null ? 1 : 0, bag.Orders.Count(order => order == "Throw bomb"), detail);
             if (refused is not null) Assert.AreEqual("You cannot throw The bomb: " + refused, stack.Notice!());
             Assert.AreEqual(refused is null ? new PadTargetWord("Throw", true) : new(refused, false), PadTurnWords.FromHere(turn, new("Throw", true)), "the word at the target");
+            if (refused is null) continue;
+            bag.Throw = default;
+            pad.Press(A);
+            Assert.AreEqual(("Throw bomb", (string?)null), (bag.Orders[^1], stack.Notice!()), "the refusal is not told over the choice");
         }
     }
 

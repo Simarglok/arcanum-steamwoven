@@ -379,13 +379,16 @@ public partial class ViewerToolsApp
                 for (var i = 0; i < 4; i++) await Push(1, 0);
                 await Go(4);
                 var hands = Round()!.ActionPoints;
-                PadTurnRequire(_pad._choice.View?.Word == new PadTargetWord("Throw", true) && Texts().Contains("Takes", StringComparison.Ordinal) == cost > 0, $"{look}: the plate tells the points: {State()}");
+                PadTurnRequire(_pad._choice.View?.Word == new PadTargetWord("Throw", true) && Texts().Contains("Takes", StringComparison.Ordinal) == cost > 0 && !Texts().Contains("You cannot", StringComparison.Ordinal), $"{look}: the plate tells the points: {State()}");
                 await Picture($"{by}-{(fast ? "fast" : "normal")}-8-throw".ToLowerInvariant());
                 _lastHeldThrowForSelfTest = null;
                 await Press(JoyButton.A);
                 PadTurnRequire(await Until(() => _lastHeldThrowForSelfTest is not null, 300) && !session.QueryHeroGrid().Items.Any(item => item.Entity == bomb), $"{look}: it is thrown: {State()}");
                 PadTurnRequire(Round() is not { Actor.IsHero: true } now || now.ActionPoints == hands - cost, $"{look}: for {cost} of {hands} points: {State()}");
-                await Until(() => Mine() || Round() is null or { Actor.IsHero: false }, 300);
+                // While it flies the game does not end the fight.
+                PadTurnRequire(await Until(() => ProjectileHost().Count == 0 && HeroRunsHost()?.ThrowRun is null, 300), $"{look}: it lands: {State()}");
+                await Go(10);
+                session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
                 if (Round() is not null) session.EndCombatRound(session.Version);
                 if (HeroInCombatMode) ToggleCombatMode();
                 await Go(8);
