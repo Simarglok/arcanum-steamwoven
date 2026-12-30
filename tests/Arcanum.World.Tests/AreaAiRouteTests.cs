@@ -488,6 +488,18 @@ public sealed class AreaAiRouteTests
 
     private static bool Scripted(Scene scene) => (scene.Host.RunOf(scene.Npc)!.Bottom.Flags & GoalFrameFlags.ScriptWalk) != 0;
 
+    [TestMethod]
+    public void ABodyThatIsPushedOrAHeroInAnotherShapeOpensNoWindowFromAfar()
+    {
+        var pushed = Open(Npc(0, [], 0, (1, 1), (1, 1)), hero: () => new CellCoord(11, 20));
+        Assert.IsTrue(AreaPickPocket.BodyLetsOpen(pushed.Session, pushed.Host, pushed.Npc));
+        Assert.IsTrue(pushed.Session.StartGoal(new(pushed.Npc, GoalStarters.NoInterrupt, new GoalFrame(GoalType.Knockback)), new OpenGate()).Started);
+        Assert.IsFalse(AreaPickPocket.BodyLetsOpen(pushed.Session, pushed.Host, pushed.Npc), "a running goal (0x423300)");
+        var shaped = Open(Npc(0, [], 0, (1, 1), (1, 1)), hero: () => new CellCoord(11, 20));
+        Assert.AreEqual(GameSessionDisposition.Changed, shaped.Session.WriteObjectFlag(shaped.Session.Version, SessionSpellCaster.Hero, SessionObjectFlagField.Spell, 0x20000, on: true).Disposition);
+        Assert.IsFalse(AreaPickPocket.BodyLetsOpen(shaped.Session, shaped.Host, shaped.Npc), "the hero's other shape");
+    }
+
     private sealed class OpenGate : IGoalStartPorts
     {
         public bool GatePasses(GoalStartRequest request) => true;

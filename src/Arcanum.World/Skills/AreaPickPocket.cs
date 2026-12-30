@@ -56,6 +56,31 @@ public static class AreaPickPocket
         return new(PickPocketRules.Open(facts), $"sight={sight.Excess}/{sight.Reason} flags=0x{critter.Flags:X8} flags2=0x{critter.Flags2:X8} dead={target.Dead}") { Sight = sight.Reason };
     }
 
+    /// <summary>The hero, turned toward the critter or body, sees it: at most his perception (1 to 10) in tiles, with nothing in between (<see cref="AreaAiHost.SeeToward"/>).</summary>
+    public static bool Sees(AreaAiHost ai, string npc)
+    {
+        ArgumentNullException.ThrowIfNull(ai);
+        return ai.SeeToward(Pc, npc).Excess == 0;
+    }
+
+    /// <summary>
+    /// What the skill bar still asks between a body's use script and the window (ledger R6718-5): a hero in another shape and a body with a running goal (it still falls, or a blow pushes it) end the press silently. Asked where the
+    /// window opens without a walk (<see cref="Arcanum.Simulation.Items.ItemRuleProfile.PickPocketCursorOpensBodyFromAfar"/>).
+    /// </summary>
+    public static bool BodyLetsOpen(GameSessionOwner session, AreaAiHost ai, string body)
+    {
+        ArgumentNullException.ThrowIfNull(ai);
+        return !AreaSpellHolds.HeroForms(session).Polymorphed && ai.RunOf(body) is null;
+    }
+
+    /// <summary>Whether a press on what <paramref name="start"/> was asked of opens a window: a pocket or a body, a body only while the hero sees it where nobody walks to it.</summary>
+    public static bool Opens(GameSessionOwner session, AreaPickPocketStart start)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(start);
+        return start.Open == PickPocketOpen.Steal || start.Open == PickPocketOpen.Loot && (!session.Rules.Items.PickPocketCursorOpensBodyFromAfar || start.Sight == AwarenessReason.Perceived);
+    }
+
     /// <summary>
     /// The victim's facts for <see cref="GameSessionOwner.PickPocket"/>: the AI host's effective perception and stored alignment of the
     /// critter, its state (unconscious, asleep, stunned; a paralysis the host folds into stunned reads as stunned), and whether it is unaware

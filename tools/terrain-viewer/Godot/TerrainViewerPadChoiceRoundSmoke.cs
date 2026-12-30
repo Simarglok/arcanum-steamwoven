@@ -169,6 +169,28 @@ public partial class ViewerToolsApp
                 settle();
                 GD.Print($"pad-choice round {by}: the device '{walk}', a turn has {points} points");
             }
+
+            // The same pocket on a body: under Original it opens from where he stands for nothing, in Steamwoven the way and the search are told.
+            var corpse = "oid:" + victim.Key.ObjectIdSha256;
+            session.ApplyDamage(session.Version, _combatHost!.Build(session, map.RuntimeMap, corpse).Combat!.Target, new LifeDamage { HitPoints = 10_000, PlainDeath = true });
+            PadChoiceRequire(session.QueryNpcKilled(corpse) && await Until(() => AreaAiHostNow() is { } ai && !ai.DyingRunning(corpse)), $"the body lies: {state()}");
+            foreach (var by in new[] { RuleMode.Steamwoven, RuleMode.Original })
+            {
+                session.SelectRules(by);
+                AreaSmokePlace(map, nearVictim); look();
+                await Fresh($"{by} body");
+                var points = Round()!.ActionPoints;
+                ArmPickPocket();
+                await frames(4);
+                PadChoiceRequire(await choose(victim.Key), $"{by}: the body is a target: {state()}");
+                await frames(12);
+                PadChoiceRequire(Told("Takes").Length > 0 == (by == RuleMode.Steamwoven), $"{by}: the points for a body, '{Told("Takes")}': {state()}");
+                await picture($"round-{by}-body".ToLowerInvariant());
+                if (by == RuleMode.Steamwoven) continue;
+                await press(JoyButton.A);
+                PadChoiceRequire(InventoryOpen && _inventoryPanel!.Holder == corpse && Round()!.ActionPoints == points, $"{by}: A opens the body for no points: {Round()}, {state()}");
+                EndInventory();
+            }
         }
         finally
         {

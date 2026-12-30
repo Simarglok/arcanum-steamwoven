@@ -22,6 +22,8 @@ A critter a spell or a script created is a victim as well (ARC-WORLD-5877).
 
 The hero's coins are planted like any item: min(coins, 100) into the victim's one gold pile, without asking how many (ARC-SKILLS-5776, R5776-1, `PlantCoinsStateTests`).
 
+Under the Original rules the cursor on a body opens it from where the hero sees it, without a walk; in Steamwoven he walks up to it (ARC-SKILLS-6728, [R6718-5](../../research/ledger/ARC-WORLD-6718.md), smoke stage `pickpocket`).
+
 ## Left
 
 NPC thieves take only gold, as the installed scripts ask (PP15).

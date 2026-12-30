@@ -238,7 +238,7 @@ public partial class ViewerToolsApp
                         // ARC-WORLD-114: only when named, the pre-made heroes' heartbeat scripts at the Crash Site (AI on, start map, --hero).
                         if (only?.Contains("premade") == true) await RunAreaPremadeHeroesSmokeAsync(result);
                         // ARC-SKILLS-010: only when named, the pick-pocket skill on a living NPC (AI on for the hero's sight).
-                        if (only?.Contains("pickpocket") == true) await RunAreaPickPocketSmokeAsync();
+                        if (only?.Contains("pickpocket") == true) { await RunAreaPickPocketSmokeAsync(); await RunBodyFromAfarSmokeAsync(); }
                         // ARC-DEV-202 (B03): only when named, a dead NPC's worn items are looted like the others (SM03).
                         if (only?.Contains("loot-worn") == true) await RunAreaLootWornSmokeAsync();
                         // ARC-DEV-333 (B48): only when named, a take without room in the hero's grid is refused and the rest stays in the body.

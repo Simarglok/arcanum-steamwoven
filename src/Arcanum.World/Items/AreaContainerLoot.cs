@@ -15,6 +15,8 @@ public enum AreaContainerOpenOutcome
     EmptyBody,
     /// <summary>ARC-UI-4260 (ledger BU1): a stoned body (spell flag 0x10000): the window hook does nothing, no window and no message.</summary>
     StonedBody,
+    /// <summary>The hero does not see the body the pick pocket cursor was pressed on (0x4AF260 in 0x572370): no window and no message.</summary>
+    UnseenBody,
     /// <summary>The open attempt (0x4AED80) found it locked and the party holds no fitting key (the hero's key list, ARC-WORLD-123).</summary>
     Locked,
     Jammed,
@@ -149,10 +151,11 @@ public static class AreaContainerLoot
     /// container's, with the PC as the triggerer and the body as the attachee. A body that holds no item runs no script and opens no window (0x57CB10, <see cref="AreaContainerOpenOutcome.EmptyBody"/>; ARC-UI-4260) (formerly Steamwoven showed its empty window). A skip default
     /// refuses the open silently (<see cref="AreaContainerOpen.LockedSound"/> is false for a body).
     /// </summary>
+    /// <param name="seen">Turns the hero to the body and tells whether he sees it, asked of a body with items before its script; null for a hero who walked up to it.</param>
     [OriginalFunction(0x572370, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x57CB10, OriginalFunctionScope.Partial)]
     public static AreaContainerOpen Body(GameSessionOwner session, int runtimeMap, string body, Arcanum.Data.Area.AreaObjectRecord row,
-        Func<Arcanum.Data.Area.AreaObjectRecord, AreaScriptedUse>? useScript, bool stoned = false)
+        Func<Arcanum.Data.Area.AreaObjectRecord, AreaScriptedUse>? useScript, bool stoned = false, Func<bool>? seen = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(body);
@@ -163,6 +166,7 @@ public static class AreaContainerLoot
         // ARC-UI-4260 (BU1, 0x57CB10): a stoned target first (nothing at all), then an empty one (line 2000, no window, no script).
         if (stoned) return new(AreaContainerOpenOutcome.StonedBody, null, false, "stoned body: nothing") { Body = true };
         if (holder.Items.Count == 0) return new(AreaContainerOpenOutcome.EmptyBody, null, false, "empty body: line 2000, no window, no use script") { Body = true };
+        if (seen?.Invoke() == false) return new(AreaContainerOpenOutcome.UnseenBody, null, false, "the hero does not see the body: nothing") { Body = true };
         var (ran, stopped) = LootUseScript(row, HasUseScript(row), useScript);
         return stopped is not null ? stopped with { Body = true }
             : new(AreaContainerOpenOutcome.Opened, null, false, ran is null ? "no use script" : "use-script=run-default") { Body = true, UseScript = ran };

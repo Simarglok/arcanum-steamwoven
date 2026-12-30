@@ -6,6 +6,8 @@ using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Simulation.Movement;
 using Arcanum.Session;
+using Arcanum.Simulation.Skills;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -102,6 +104,44 @@ public sealed class AreaBodyUseScriptTests
 
     private static AreaUseScriptHost Host(GameSessionOwner session, ScriptContent content) =>
         new(session, 1, Rows, [], content, AreaScriptEmptyWorld.World);
+
+    [TestMethod]
+    public void AnUnseenBodyOpensNoWindowAndRunsNoScriptAndAnEmptyOneIsNotLookedAt()
+    {
+        var (session, _) = Start();
+        using var owned = session;
+        List<string> asked = [];
+        AreaContainerOpen Press(int index, bool sees, bool stoned = false) => AreaContainerLoot.Body(session, 1, Entity(index), Rows[index], _ => { asked.Add("script"); return new(AreaScriptedUseOutcome.ContentUnavailable, null, [], null, "test"); },
+            stoned, () => { asked.Add("look"); return sees; });
+        Assert.AreEqual(AreaContainerOpenOutcome.UnseenBody, Press(0, sees: false).Outcome);
+        CollectionAssert.AreEqual(new[] { "look" }, asked, "the script waits for the look (0x572370)");
+        asked.Clear();
+        Press(0, sees: true);
+        CollectionAssert.AreEqual(new[] { "look", "script" }, asked);
+        asked.Clear();
+        Assert.AreEqual(AreaContainerOpenOutcome.Opened, Press(4, sees: true).Outcome);
+        CollectionAssert.AreEqual(new[] { "look" }, asked);
+        asked.Clear();
+        Assert.AreEqual(AreaContainerOpenOutcome.EmptyBody, Press(2, sees: false).Outcome, "the line for an empty body asks for no sight (0x57CB10)");
+        Assert.AreEqual(AreaContainerOpenOutcome.StonedBody, Press(4, sees: false, stoned: true).Outcome);
+        Assert.AreEqual(0, asked.Count, "and the hero does not turn");
+    }
+
+    [TestMethod]
+    public void AChoiceTakesABodyOutOfSightOnlyWhereTheHeroWalksToIt()
+    {
+        var (session, _) = Start();
+        using var owned = session;
+        AreaPickPocketStart Of(PickPocketOpen open, AwarenessReason sight) => new(open, "test") { Sight = sight };
+        foreach (var mode in new[] { RuleMode.Original, RuleMode.Steamwoven })
+        {
+            session.SelectRules(mode);
+            Assert.IsTrue(AreaPickPocket.Opens(session, Of(PickPocketOpen.Loot, AwarenessReason.Perceived)));
+            Assert.AreEqual(mode == RuleMode.Steamwoven, AreaPickPocket.Opens(session, Of(PickPocketOpen.Loot, AwarenessReason.State)), mode.ToString());
+            Assert.IsTrue(AreaPickPocket.Opens(session, Of(PickPocketOpen.Steal, AwarenessReason.Perceived)));
+            Assert.IsFalse(AreaPickPocket.Opens(session, Of(PickPocketOpen.NotSeen, AwarenessReason.State)));
+        }
+    }
 
     private static bool Flag(GameSessionOwner session, int flag) =>
         session.Flags.Read(new(new(Guid.NewGuid()), session.FlagVersion, new FlagId(flag))).Value == true;
