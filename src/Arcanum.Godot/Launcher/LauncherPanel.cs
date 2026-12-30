@@ -126,7 +126,7 @@ public partial class LauncherPanel : CanvasLayer
         _view.LeavePressed += Leave;
         // The letters come from a worker: the game may be on its way out by then.
         _fonts.Changed += () => { if (IsInstanceValid(this) && IsInsideTree()) Draw(); };
-        Input.JoyConnectionChanged += PadChanged;
+        global::Godot.Input.JoyConnectionChanged += PadChanged;
         AddChild(_view);
         MakeHdDialogs();
         _dialog = new FileDialog
