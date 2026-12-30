@@ -154,8 +154,9 @@ public partial class ViewerToolsApp
             Require(!_pad.Plays && layers.LeavesInputToOriginal | layers.Top is PadWorldPage && Prompts() == "none", "no layer in the game: " + State());
             var from = ActorCell();
             _worldTestTime = WorldTime; // to the end of this process: the frames below run ahead of the live clock, which may not go back
-            // frames: the clock of these frames steps with each of them. The world takes the stick only after it has seen it at rest; the other way when the first is blocked.
+            // The world takes the stick only after it has seen it at rest.
             for (var i = 0; i < 10; i++) await Stick(0);
+            // frames: the clock of these frames steps with each of them; the other way when the first is blocked
             for (var i = 0; i < 240 && ActorCell() == from; i++) await Stick(i / 60 % 2 == 0 ? 1 : -1);
             var walked = ActorCell();
             for (var i = 0; i < 20; i++) await Stick(0);

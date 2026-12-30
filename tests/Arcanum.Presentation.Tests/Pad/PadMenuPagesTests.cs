@@ -480,9 +480,9 @@ public sealed class PadMenuPagesTests
     public void A_held_direction_stops_at_the_ends_of_the_new_character()
     {
         var (_, menu) = NewCharacter();
-        for (var i = 0; i < 20; i++) menu.Move(1, round: false);
+        for (var i = 0; i < 24; i++) menu.Move(1, round: false);
         Assert.AreEqual(AreaMainMenu.CreationRows - 1, menu.Focus);
-        for (var i = 0; i < 20; i++) menu.Move(-1, round: false);
+        for (var i = 0; i < 24; i++) menu.Move(-1, round: false);
         Assert.AreEqual(0, menu.Focus);
     }
 
