@@ -15,7 +15,7 @@ public partial class TerrainCanvas
 
     /// <summary>
     /// The bodies drawn over the object in the last submission hide its whole picture inside the view; the hero is <see cref="ActorSentinel"/>. False for one that was not drawn. What is seen through hides nothing: an additive, multiplied or
-    /// translucent body, a faded wall and the parts of eye candy. A roof is none of the bodies. It rebuilds nothing.
+    /// translucent body, a faded wall, the rows of a body that stand in water and the parts of eye candy. What a drawn roof covers is not seen either, but a roof alone hides nothing here. It rebuilds nothing.
     /// </summary>
     internal bool AreaBodyHidden(AreaObjectKey key)
     {
@@ -27,9 +27,11 @@ public partial class TerrainCanvas
         for (var i = at + 1; i < _areaDrawnBodies.Length; i++)
             if (_areaDrawnBodies[i] is { Place: AreaPartPlace.Body, Additive: false, Multiply: false, Alpha: 255 } other && other.Identity != key && Rect(other).Intersects(rect) && AreaWallFadeOf(other) == AreaWallFade.None) over.Add(other);
         if (over.Count == 0) return false;
+        var roofs = _areaVisibleCovers.Roofs.Where(roof => Rect(roof).Intersects(rect)).ToList();
         var box = rect.Intersection(_areaDrawnView);
         return PadRingCover.Hidden(new((int)Math.Floor(box.Position.X), (int)Math.Floor(box.Position.Y), (int)Math.Ceiling(box.End.X), (int)Math.Ceiling(box.End.Y)),
-            (x, y) => AreaBodyOpaque(body, x, y), (x, y) => over.Exists(other => AreaBodyOpaque(other, x, y)));
+            (x, y) => AreaBodyOpaque(body, x, y), (x, y) => over.Exists(other => y < other.Destination.Y + other.Destination.Height - other.WadeRows && AreaBodyOpaque(other, x, y)),
+            (x, y) => roofs.Exists(roof => AreaBodyOpaque(roof, x, y)));
 
         static Rect2 Rect(AreaDrawCommand command) => new(command.Destination.X, command.Destination.Y, command.Destination.Width, command.Destination.Height);
     }

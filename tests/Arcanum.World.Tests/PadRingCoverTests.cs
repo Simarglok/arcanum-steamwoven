@@ -39,14 +39,18 @@ public sealed class PadRingCoverTests
     public void A_picture_is_hidden_when_every_tried_point_of_it_is_covered()
     {
         var box = new PadScreenBox(100, 200, 140, 260);
-        bool Hidden(Func<int, int, bool> opaque, Func<int, int, bool> covered) => PadRingCover.Hidden(box, opaque, covered);
+        bool Hidden(Func<int, int, bool> opaque, Func<int, int, bool> covered, Func<int, int, bool>? roofed = null) => PadRingCover.Hidden(box, opaque, covered, roofed ?? ((_, _) => false));
         Assert.IsTrue(Hidden((_, _) => true, (_, _) => true));
         Assert.IsFalse(Hidden((_, _) => true, (_, _) => false));
         Assert.IsFalse(Hidden((_, _) => false, (_, _) => true), "a picture without a pixel");
         Assert.IsFalse(Hidden((_, _) => true, (x, _) => x < 135), "a strip at the right is seen, which only the close net finds");
         Assert.IsTrue(Hidden((x, _) => x < 135, (x, _) => x < 135), "the uncovered part is empty");
         Assert.IsTrue(Hidden((_, _) => true, (x, _) => x < 120 || x >= 120), "two bodies cover it together");
-        Assert.IsFalse(PadRingCover.Hidden(new(5, 5, 5, 9), (_, _) => true, (_, _) => true), "nothing of it in the view");
-        Assert.IsTrue(PadRingCover.Hidden(new(5, 5, 6, 6), (x, y) => (x, y) == (5, 5), (_, _) => true), "one pixel");
+        Assert.IsFalse(PadRingCover.Hidden(new(5, 5, 5, 9), (_, _) => true, (_, _) => true, (_, _) => false), "nothing of it in the view");
+        Assert.IsTrue(PadRingCover.Hidden(new(5, 5, 6, 6), (x, y) => (x, y) == (5, 5), (_, _) => true, (_, _) => false), "one pixel");
+        Assert.IsTrue(Hidden((_, _) => true, (_, y) => y >= 230, (_, y) => y < 230), "a roof over the upper half, a wall before the lower one");
+        Assert.IsFalse(Hidden((_, _) => true, (_, y) => y >= 240, (_, y) => y < 230), "a strip between them is seen");
+        Assert.IsFalse(Hidden((_, _) => true, (_, _) => false, (_, _) => true), "a roof alone");
+        Assert.IsFalse(Hidden((_, _) => true, (_, y) => y < 230, (_, _) => true), "a roof over all of him, and over what stands before him");
     }
 }

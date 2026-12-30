@@ -45,12 +45,13 @@ public sealed class PadRingCover
         return now - _hiddenAt < Hold;
     }
 
-    /// <summary>Every tried point of a picture is covered; false for a picture that has none.</summary>
+    /// <summary>No tried point of a picture is seen, and a body and no roof covers at least one of them: under a roof alone the ring, which roofs cover too, gains nothing.</summary>
     /// <param name="opaque">The picture has a pixel there.</param>
-    /// <param name="covered">Something drawn over it has one there.</param>
-    public static bool Hidden(PadScreenBox box, Func<int, int, bool> opaque, Func<int, int, bool> covered)
+    /// <param name="covered">A body drawn over it has one there.</param>
+    /// <param name="roofed">A drawn roof has one there.</param>
+    public static bool Hidden(PadScreenBox box, Func<int, int, bool> opaque, Func<int, int, bool> covered, Func<int, int, bool> roofed)
     {
-        ArgumentNullException.ThrowIfNull(opaque); ArgumentNullException.ThrowIfNull(covered);
+        ArgumentNullException.ThrowIfNull(opaque); ArgumentNullException.ThrowIfNull(covered); ArgumentNullException.ThrowIfNull(roofed);
         if (box.IsEmpty) return false;
         var any = false;
         foreach (var most in (ReadOnlySpan<int>)[PadPictureNet.Coarse, PadPictureNet.Close])
@@ -61,8 +62,9 @@ public sealed class PadRingCover
                 {
                     var (x, y) = net.At(column, row);
                     if (!opaque(x, y)) continue;
-                    if (!covered(x, y)) return false;
-                    any = true;
+                    var roof = roofed(x, y);
+                    if (!roof && !covered(x, y)) return false;
+                    any |= !roof;
                 }
         }
         return any;
