@@ -1,5 +1,6 @@
 using Arcanum.Data.Content;
 using Arcanum.Presentation;
+using Arcanum.Presentation.Launcher;
 using Arcanum.Session;
 using Arcanum.World;
 using Arcanum.Session.Launcher;
@@ -38,7 +39,7 @@ public partial class ViewerToolsApp
             // The watch's first look comes late, as on a loaded machine: the screen says that it waits long before. (ARC-DEV-5804)
             var (firstLook, looksBefore) = (new TaskCompletionSource(), _steamLooksForSelfTest);
             _steamWatchTask = firstLook.Task;
-            _launcherPanel!.SteamGuideForSelfTest();
+            _launcherPanel!.Open(LauncherPage.Steam);
             require(Lines()[14] == "Steam steps: shown", "Install from Steam shows the steps: " + Lines()[14]);
             await SteamStepsFit("HD Off", require);
             _launcherPanel.SteamConsoleForSelfTest();
@@ -94,7 +95,7 @@ public partial class ViewerToolsApp
             {
                 await Until(() => { if (seen.Count == 0 || seen[^1] != _launcher.SteamStage) seen.Add(_launcher.SteamStage); return _launcher.Busy; }, "the finished download is imported by itself");
                 require(seen.Contains(SteamInstallStage.Found), "the finished download was shown as found: " + string.Join(", ", seen));
-                require(_launcher is { Busy: true, CanPlay: false } && !_launcherPanel.PlayEnabledForSelfTest && _launcherPanel.CancelTextForSelfTest() == "Cancel copying",
+                require(_launcher is { Busy: true, CanPlay: false } && !_launcherPanel.PlayEnabledForSelfTest && LauncherModel.Work(_launcherPanel.State!) is { Kind: LauncherWorkKind.Copy, CanStop: true },
                     "while copying Play is off and Cancel shows: " + string.Join(" | ", Lines()));
                 await Until(() => System.Threading.Volatile.Read(ref imports) == 1, "the import runs");
                 _launcherPanel.SteamImportRequestForSelfTest();
@@ -105,20 +106,20 @@ public partial class ViewerToolsApp
             finally { hold.Set(); }
             await Until(() => !_launcher.Busy, "the copy did not end");
             holdImport = null;
-            require(_launcher is { CanPlay: true, SteamStage: SteamInstallStage.Done } && _launcher.Folder?.Path == target && Lines()[14] == "Steam steps: shown"
-                    && Lines()[16].StartsWith("Steam status: The game folder is now " + target, StringComparison.Ordinal), "the copied folder is chosen: " + string.Join(" | ", Lines()));
+            require(_launcher is { CanPlay: true } && _launcher.Folder?.Path == target && Lines()[14] == "Steam steps: hidden"
+                    && _launcherPanel.PageShown == LauncherPage.Play && _launcherPanel.FocusNow.Spot == LauncherSpot.Play, "the copied folder is chosen and Play is next: " + string.Join(" | ", Lines()));
             await SteamShot(shots, "done", require);
             require(System.IO.File.Exists(System.IO.Path.Combine(game, "tig.dat")), "the download is left as it was");
-            await SteamNoLooksPass(() => imports == 1 && _launcher.SteamStage == SteamInstallStage.Done, "the watch ended with the import", require);
+            await SteamNoLooksPass(() => imports == 1, "the watch ended with the import", require);
             // A Play that fails starts no second import of the same download.
             var provision = _launcherProvisionForSelfTest;
             _launcherProvisionForSelfTest = (_, _, _) => new(PrototypeProvisionStatus.BuildFailed, Detail: "synthetic");
             _launcherPanel.PlayForSelfTest();
             await Until(() => !_launcher.Busy, "the failed start did not end");
             _launcherProvisionForSelfTest = provision;
-            await SteamNoLooksPass(() => imports == 1 && !_launcher.Busy && _launcher.SteamStage == SteamInstallStage.Done && _launcher.Folder?.Path == target, "a failed Play imports nothing again", require);
-            // Copying the command again watches again; the same download is one from before now and waits for the button.
-            _launcherPanel.SteamCopyForSelfTest();
+            await SteamNoLooksPass(() => imports == 1 && !_launcher.Busy && _launcher.Folder?.Path == target, "a failed Play imports nothing again", require);
+            // The page opened again watches again; the same download is one from before now and waits for the button.
+            _launcherPanel.Open(LauncherPage.Steam);
             await Until(() => Lines()[16].StartsWith("Steam status: A download from before", StringComparison.Ordinal), "the earlier download is offered");
             await SteamShot(shots, "found", require);
             require(imports == 1, "an earlier download is not imported unasked");
@@ -136,11 +137,20 @@ public partial class ViewerToolsApp
             _launcherPanel.SteamSourceForSelfTest(wrong);
             await Until(() => !_launcher.Busy && Lines()[16].StartsWith("Steam status: A download from before", StringComparison.Ordinal), "the watch goes on and offers the download");
             await SteamLooksPass(() => !_launcher.Busy && !System.IO.Directory.Exists(System.IO.Path.Combine(directory, "from-steam-2")), "the cancelled import did not start again", require);
-            // Hiding the panel ends the watch, showing it starts one, and Play ends it.
-            _launcherPanel.SteamGuideForSelfTest();
+            // Leaving the page ends the watch, opening it starts one, and Play ends it.
+            _launcherPanel.Open(LauncherPage.Game);
             require(_steamWatchCancel is null or { IsCancellationRequested: true }, "the hidden panel has no watch");
-            _launcherPanel.SteamGuideForSelfTest();
+            _launcherPanel.Open(LauncherPage.Steam);
             require(_steamWatchCancel is { IsCancellationRequested: false }, "the shown panel has a watch");
+            // A copy that failed for good keeps its words when the page is left; opened again the page begins anew.
+            _launcher!.BeginSteamImport(game, target);
+            _steamWatchCancel!.Cancel();
+            _launcher.SteamImportDone(new(SteamImportStatus.NotEnoughSpace));
+            _launcherPanel.Render(_launcher);
+            _launcherPanel.Open(LauncherPage.Play);
+            require(_launcher is { SteamFailed: true, SteamGuideOpen: true }, "the failure stays when the page is left: " + Lines()[16]);
+            _launcherPanel.Open(LauncherPage.Steam);
+            require(_launcher is { SteamFailed: false, SteamGuideOpen: true } && _steamWatchCancel is { IsCancellationRequested: false }, "the page opened again has no failure and a watch: " + Lines()[16]);
             await play();
             require(_steamWatchCancel is null or { IsCancellationRequested: true }, "Play ends the watch");
             require(started()?.GameRoot is { } root && System.IO.Path.GetFullPath(root) == target && LauncherSettingsFile.Load(settingsPath).Settings.GameRoot == root,
@@ -198,14 +208,14 @@ public partial class ViewerToolsApp
         window.Size = was;
     }
 
-    /// <summary>The steps take the help text's place, so the whole screen still fits 1280x800 (ARC-UI-3432).</summary>
+    /// <summary>The page with the steps fits 1280x800 without scrolling.</summary>
     private async Task SteamStepsFit(string state, Action<bool, string> require)
     {
         var window = (SubViewport)GetViewport();
         var was = window.Size;
         window.Size = new(1280, 800);
         for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        var (_, content, view) = _launcherPanel!.LayoutForSelfTest();
+        var (content, view) = _launcherPanel!.KeptForSelfTest();
         require(content.X <= view.X + 1 && content.Y <= view.Y + 1, $"the screen with the Steam steps ({state}) fits 1280x800: lines {content}, shown {view}");
         window.Size = was;
     }

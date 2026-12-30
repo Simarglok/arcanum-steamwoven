@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Launcher;
 using Arcanum.Session.Launcher;
 using Arcanum.World;
 using Godot;
@@ -13,8 +14,8 @@ public partial class ViewerToolsApp
     /// </summary>
     private async Task LauncherFontsForSelfTest(Action<bool, string> require)
     {
-        var panel = _launcherPanel!; var (pages, page) = (panel._pages, panel._fonts);
-        Button Named(string name) => (Button)panel._contents.FindChild(name, true, false);
+        var (panel, page) = (_launcherPanel!, _launcherPanel!._fonts);
+        Button Named(string name) => (Button)page.FindChild(name, true, false);
         OptionButton List(int art) => (OptionButton)Named("HdFont" + art);
         async Task Press(string name) { Named(name).EmitSignal(BaseButton.SignalName.Pressed); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         void Choose(OptionButton list, string font)
@@ -23,10 +24,10 @@ public partial class ViewerToolsApp
             list.Select(at); list.EmitSignal(OptionButton.SignalName.ItemSelected, at);
         }
         var before = _launcher!.Settings;
-        require(Named("TabHdFonts").IsVisibleInTree(), "HD On offers the tab");
-        await Press("TabHdFonts");
-        require(pages.Shown == 2 && page.IsVisibleInTree() && Named("Play").IsVisibleInTree(), "the tab turns the page, Play stays");
-        require(panel._contents.FindChildren("HdTextFont", "OptionButton", true, false).Count == 1 && page._text.IsVisibleInTree(), "the general text has its one list here");
+        panel.PressLineForSelfTest(LauncherPage.Hd, LauncherLineId.HdFonts);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        require(panel.PageShown == LauncherPage.HdFonts && page.IsVisibleInTree(), "the line of the page HD opens it");
+        require(page.FindChildren("HdTextFont", "OptionButton", true, false).Count == 1 && page._text.IsVisibleInTree(), "the general text has its one list here");
         require(page.TextsOffered.SequenceEqual([.. AreaHdTextFontSpec.All.Select(spec => spec.Choice), HdTextFontChoice.OriginalFont]), "the general text has every face with a file and, without a pack, no redrawn one");
         foreach (var place in AreaHdFontPlaces.Standard)
         {
@@ -54,11 +55,8 @@ public partial class ViewerToolsApp
         require(_launcher.Settings == before with { HdTextFont = HdTextFontChoices.Default, HdPlaceFonts = LauncherPlaceFonts.Standard } && List(483).Text == "EB Garamond (default)" && !AreaHdText.Original,
             "Back to defaults resets this tab alone");
         require(File() is { HdTextFont: HdTextFontChoices.Default, HdPlaceFonts.IsStandard: true }, "and the file with it");
-        panel.HdForSelfTest(false);
-        require(pages.Shown == 0 && !Named("TabHdFonts").IsVisibleInTree(), "HD Off takes the tab away");
-        panel.HdForSelfTest(true);
         page.AskForSelfTest(screen => screen.SetHdTextFont(before.HdTextFont));
-        await Press("TabSettings");
+        panel.Open(LauncherPage.Play);
         GD.Print("ARC-UI-6532 self-test launcher fonts PASS lists, choices, stand-in, reach, defaults");
     }
 
@@ -94,11 +92,11 @@ public partial class ViewerToolsApp
                 (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize) = (Window.ContentScaleModeEnum.Viewport, Window.ContentScaleAspectEnum.Ignore, wanted);
                 panel.HdForSelfTest(true);
                 page.AskForSelfTest(screen => screen.ResetHdFonts());
-                panel._pages.Turn(2);
-                require(panel._pages.Shown == 2, "the tab opens");
+                panel.Open(LauncherPage.HdFonts);
+                require(panel.PageShown == LauncherPage.HdFonts, "the tab opens");
                 for (long until = 0; page.SamplesShown.Count < 1 + AreaHdFontPlaces.Standard.Count && SmokeWaiting(ref until);) (await Picture(1)).Dispose();
                 require(page.SamplesShown.Count == 1 + AreaHdFontPlaces.Standard.Count, $"every row has its sample: {page.SamplesShown.Count}");
-                var (_, content, view) = panel.LayoutForSelfTest();
+                var (content, view) = panel.KeptForSelfTest();
                 require(content.X <= view.X && content.Y <= view.Y, $"the tab is not cut at {wanted}: lines {content}, shown {view}");
                 await Shot("fonts");
                 window.GuiEmbedSubwindows = true; // the open list is a window of its own, drawn into the picture only when embedded
@@ -135,7 +133,7 @@ public partial class ViewerToolsApp
             (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize) = scale;
             page.AskForSelfTest(screen => { screen.ResetHdFonts(); screen.SetHdTextFont(settings.HdTextFont); foreach (var (art, id) in settings.HdPlaceFonts.Chosen) screen.SetHdPlaceFont(art, id); });
             _gameSettings = saved with { HdInterface = !saved.HdInterface };
-            panel._pages.Turn(0);
+            panel.Open(LauncherPage.Play);
             panel.HdForSelfTest(saved.HdInterface);
         }
         GD.Print($"ARC-UI-6532 native-smoke launcher fonts PASS samples={shown} pack={InterfaceHd.Pack?.Id ?? "none"}");

@@ -44,7 +44,7 @@ The game records what it drew or did at the place it does it; a probe could not 
 | `AreaSourceOverlayLayer` | `ReadingsForSelfTest` |
 | `TerrainViewerApp` | `ClockLineForSelfTest`, `CursorReappliesForSelfTest`, `HeroThrowSwingsForSelfTest`, `LastIdentifyContentsForSelfTest`, `LastIdentifyDescriptionForSelfTest`, `LastIdentifyObjectForSelfTest`, `LastIdentifySheetForSelfTest`, `LastStatLinesForSelfTest`, `ProjectileStepsForSelfTest`, `ReplyReleaseTargetForSelfTest`, `_creationNoticesForSelfTest`, `_dialogExaminesForSelfTest`, `_examineSkipsForSelfTest`, `_eyeCandyDrawnForSelfTest`, `_gameBarSoundsForSelfTest`, `_heroFaceListenerForSelfTest`, `_heroFaceSpeakerForSelfTest`, `_holdStartsForSelfTest`, `_hotkeyBarClicksForSelfTest`, `_hotkeyDescriptionsForSelfTest`, `_knockbackEndCountForSelfTest`, `_knockbackEndsForSelfTest`, `_lastCritterAttackForSelfTest`, `_lastGuardWitnessesForSelfTest`, `_lastHeldThrowForSelfTest`, `_maintainStopsForSelfTest`, `_movementsForSelfTest`, `_portraitHoversForSelfTest`, `_quantityPanePressesForSelfTest`, `_scriptEyeCandyPlayedForSelfTest`, `_scriptEyeCandyStoppedForSelfTest`, `_scriptEyeCandyTurnedForSelfTest`, `_scriptSpellEyeCandyPlayedForSelfTest`, `_skillBarPressesForSelfTest`, `_speakerFaceCallsForSelfTest`, `_spellBarPressesForSelfTest`, `_spellMissilesDrawnForSelfTest`, `_steamLooksForSelfTest`, `_summonedCrittersForSelfTest`, `_teleportsForSelfTest` |
 
-## Raises the control's own event (33)
+## Raises the control's own event (29)
 
 C# lets only the declaring class raise its event, so the press a test needs stays on the control.
 
@@ -57,7 +57,7 @@ C# lets only the declaring class raise its event, so the press a test needs stay
 | `LauncherHdFontsPage` | `AskForSelfTest` |
 | `AreaSpellPane` | `PressForSelfTest`, `PressItemForSelfTest`, `PressWeaponForSelfTest` |
 | `AreaWorldMapArtView` | `DescribeForSelfTest` |
-| `LauncherPanel` | `CancelInstallForSelfTest`, `ChooseForSelfTest`, `DebugModeForSelfTest`, `HdForSelfTest`, `HdPackForSelfTest`, `HdWorldZoomForSelfTest`, `InstallForSelfTest`, `InstallRequestForSelfTest`, `RenderThreadForSelfTest`, `ResetForSelfTest`, `RulesForSelfTest`, `ShowAtStartForSelfTest`, `SkipStartupMoviesForSelfTest`, `SteamConsoleForSelfTest`, `SteamCopyForSelfTest`, `SteamGuideForSelfTest`, `SteamImportRequestForSelfTest`, `SteamSourceForSelfTest`, `SteamTargetForSelfTest` |
+| `LauncherPanel` | `CancelInstallForSelfTest`, `ChooseForSelfTest`, `ChooseHdFolderForSelfTest`, `HdForSelfTest`, `HdPackForSelfTest`, `HdScreenForSelfTest`, `HdWorldZoomForSelfTest`, `InstallForSelfTest`, `ResetForSelfTest`, `SteamConsoleForSelfTest`, `SteamCopyForSelfTest`, `SteamImportRequestForSelfTest`, `SteamSourceForSelfTest`, `SteamTargetForSelfTest` |
 
 ## Other seams without the suffix
 

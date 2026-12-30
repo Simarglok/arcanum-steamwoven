@@ -244,5 +244,22 @@ public sealed class LauncherModelTests
         foreach (var page in new[] { LauncherPage.Screen, LauncherPage.Hd, LauncherPage.HdEffects, LauncherPage.HdFonts })
             StringAssert.StartsWith(LauncherModel.Page(page, state).Said, "The HD settings could not be saved", page.ToString());
         foreach (var page in new[] { LauncherPage.Game, LauncherPage.Advanced }) Assert.AreEqual("", LauncherModel.Page(page, state).Said, page.ToString());
+        // The monitor is on the page Screen too, and goes into another part of the file.
+        state.Screen.Kept(LauncherSettingsSaveStatus.Failed);
+        var said = LauncherModel.Page(LauncherPage.Screen, state).Said;
+        StringAssert.StartsWith(said, "The HD settings could not be saved. ");
+        StringAssert.EndsWith(said, state.Screen.Notice);
+    }
+
+    [TestMethod]
+    public void The_details_are_named_after_what_has_the_focus()
+    {
+        var state = State(Screen(none: true, reason: LauncherShowReason.FirstRun));
+        var first = LauncherModel.Page(LauncherPage.Play, state);
+        Assert.AreEqual("Choose folder", LauncherModel.TitleOf(first, first.First));
+        Assert.AreEqual("Quit", LauncherModel.TitleOf(first, new(LauncherSpot.Quit)));
+        var game = LauncherModel.Page(LauncherPage.Game, State());
+        Assert.AreEqual("Rules", LauncherModel.TitleOf(game, new(LauncherSpot.Choice, 1, new(LauncherLineId.Rules))));
+        Assert.AreEqual("HD", LauncherModel.TitleOf(game, new(LauncherSpot.Tab, (int)LauncherPage.Hd)));
     }
 }

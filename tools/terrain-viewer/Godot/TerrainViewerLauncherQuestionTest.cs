@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// The question before the unpacking, the copy and the game data are stopped, the way into the launcher at a start, and the model of the pages over the real screen. The buttons of the HD and of the update are pressed in the
+// The question before the unpacking, the copy and the game data are stopped, and the way into the launcher at a start. The buttons of the HD and of the update are pressed in the
 // test of the double press. (ARC-UI-6737, ARC-UI-6743)
 public partial class ViewerToolsApp
 {
@@ -19,10 +19,12 @@ public partial class ViewerToolsApp
         var family = (Arcanum.Input.GlyphFamily?)null;
         var panel = new LauncherPanel { Clock = clock, Pad = () => family };
         AddChild(panel);
-        panel.Layer++; // over the launcher that is open
+        panel.Layer++; // over the launcher that is open, which would keep the focus for itself
+        LauncherUnderneath(false);
         var stops = 0;
         panel.CancelInstallRequested += () => stops++;
         var box = panel._question;
+        Button Cancel() => panel._view.Row(new(LauncherSpot.Cancel))!._button;
         async Task Frames() { for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         async Task Press(Func<bool, InputEvent> input) { foreach (var down in new[] { true, false }) window.PushInput(input(down), inLocalCoords: true); await Frames(); }
         Task Pad(JoyButton button) => Press(down => new InputEventJoypadButton { ButtonIndex = button, Pressed = down, Device = SimulatedPadId });
@@ -53,7 +55,7 @@ public partial class ViewerToolsApp
                 clock.Pass(LauncherSecondPress.Moment);
                 var before = stops;
                 if (kind == LauncherWorkKind.Unpack) await Shot("cancel-before");
-                await Click(panel._cancelInstall);
+                await Click(Cancel());
                 require(stops == before && box.Asked is not null && box.Asked == LauncherModel.Work(panel.State!)!.Question && box._keep.HasFocus() && box.IsVisibleInTree(), $"Cancel of {kind} asks: {box.Asked}");
                 if (kind == LauncherWorkKind.Unpack)
                 {
@@ -61,7 +63,7 @@ public partial class ViewerToolsApp
                     family = Arcanum.Input.GlyphFamily.Xbox;
                     await Frames();
                     await Shot("cancel-asks-pad");
-                    require(panel._padLine.Text == "A Go on   B Go on", "the pad's line names the answers: " + panel._padLine.Text);
+                    require(panel.PromptsForSelfTest() == "A Go on   B Go on", "the prompts name the answers: " + panel.PromptsForSelfTest());
                     family = null;
                 }
                 // Tab and the arrows stay between the answers, and nothing under the box is pressed.
@@ -72,16 +74,16 @@ public partial class ViewerToolsApp
                     require(box._keep.HasFocus() || box._do.HasFocus(), $"the focus stays in the box after {key}: {window.GuiGetFocusOwner()?.Name}");
                 }
                 await Pad(JoyButton.RightShoulder);
-                require(panel._pages.Shown == 0 && box.Asked is not null, "RB turns no page under the box");
+                require(panel.PageShown == LauncherPage.Play && box.Asked is not null, "RB turns no page under the box");
                 // Esc and B are Go on.
                 await Hit(Key.Escape);
                 require(box.Asked is null && stops == before, "Esc goes on");
                 clock.Pass(LauncherQuestion.Quiet);
-                panel._cancelInstall.GrabFocus();
+                Cancel().GrabFocus();
                 await Hit(Key.Enter);
                 clock.Pass(LauncherQuestion.Quiet);
                 await Pad(JoyButton.B);
-                require(box.Asked is null && stops == before && panel._cancelInstall.HasFocus(), "B goes on, with the focus on Cancel again");
+                require(box.Asked is null && stops == before && Cancel().HasFocus(), "B goes on, with the focus on Cancel again");
                 clock.Pass(LauncherQuestion.Quiet);
                 await Pad(JoyButton.A);
                 clock.Pass(LauncherQuestion.Quiet);
@@ -90,7 +92,7 @@ public partial class ViewerToolsApp
                 require(box.Asked is null && stops == before + 1, $"Stop stops {kind}: {stops - before}");
                 // The work ends while the question stands: the box goes, and the press that was meant for it lands on nothing.
                 clock.Pass(LauncherQuestion.Quiet);
-                await Click(panel._cancelInstall);
+                await Click(Cancel());
                 require(box.Asked is not null, "asked again");
                 clock.Pass(LauncherQuestion.Quiet);
                 var played = 0;
@@ -111,27 +113,12 @@ public partial class ViewerToolsApp
         }
         finally
         {
+            LauncherUnderneath(true);
             RemoveChild(panel);
             panel.QueueFree();
             window.Size = was;
         }
         GD.Print("ARC-UI-6743 launcher question: Cancel of the unpacking, the copy and the game data asks, by mouse, keys and pad; Go on, Esc and B leave the work alone, a double press answers nothing, and the box goes with the work");
-    }
-
-    /// <summary>The model gives for the open screen what the screen of today shows. (ARC-UI-6743)</summary>
-    private void LauncherModelForSelfTest(Action<bool, string> require)
-    {
-        var (state, lines) = (_launcherPanel!.State!, _launcherPanel.LinesForSelfTest());
-        string Value(LauncherPage page, LauncherLineId id) => LauncherModel.Page(page, state).Line(new(id))?.Value ?? "hidden";
-        foreach (var (shown, modelled) in new[]
-        {
-            (lines[21], "Window: " + Value(LauncherPage.Screen, LauncherLineId.Window)), (lines[19], "Monitor: " + Value(LauncherPage.Screen, LauncherLineId.Monitor)),
-            (lines[11], "World zoom: " + Value(LauncherPage.Screen, LauncherLineId.WorldZoom)), (_launcherPanel._screen.GetItemText(_launcherPanel._screen.Selected), Value(LauncherPage.Screen, LauncherLineId.PictureShape)),
-            (lines[8], "HD: " + Value(LauncherPage.Hd, LauncherLineId.Hd)), (lines[9], "HD pack: " + Value(LauncherPage.Hd, LauncherLineId.HdSource)),
-        }) require(shown == modelled, $"the model and the screen agree: {shown} / {modelled}");
-        require(lines[3].Contains($"[{Value(LauncherPage.Game, LauncherLineId.Rules)}]", StringComparison.Ordinal), "the rules: " + lines[3]);
-        require(LauncherModel.Page(LauncherPage.Play, state).CanPlay == _launcherPanel.PlayEnabledForSelfTest, "Play is offered by both or by none");
-        require(_launcherPanel._hint.Text.Contains("Shift, or View on a gamepad, held", StringComparison.Ordinal), "the help names both ways to open the screen: " + _launcherPanel._hint.Text);
     }
 
     /// <summary>A start that would pass the launcher over: which held button asks for it, on which pad and when. (ARC-UI-6737)</summary>
