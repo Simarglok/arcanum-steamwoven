@@ -344,8 +344,9 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
             {
                 if (source.Assess(cell, direction) != RouteStepVerdict.Open) continue;
                 var next = RoutePlanner.Neighbor(cell, direction);
-                var (_, window, shut) = Step(cell, direction);
-                var door = shut ? TurnBasedRules.UseObjectCost : 0;
+                var window = Step(cell, direction).Window;
+                // By the ground the player knows, as the step itself.
+                var door = adapter.ClosedDoorOn(source, cell, next) is not null ? TurnBasedRules.UseObjectCost : 0;
                 var cost = paid + door + (free && window ? 0 : step);
                 if (cost > points || costs.TryGetValue(next, out var known) && known.Paid <= cost) continue;
                 costs[next] = (cost, doors + door);

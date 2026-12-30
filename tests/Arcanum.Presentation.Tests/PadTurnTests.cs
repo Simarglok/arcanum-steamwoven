@@ -216,8 +216,9 @@ public sealed partial class PadTurnTests
 
         private void PlayFrame()
         {
-            _step.AdvanceHost(50);
+            _step.AdvanceHost(50 - Late);
             _live.Frame(++_frame);
+            if (Late > 0) _step.AdvanceHost(Late);
         }
 
         public void Dispose() => _f.Dispose();

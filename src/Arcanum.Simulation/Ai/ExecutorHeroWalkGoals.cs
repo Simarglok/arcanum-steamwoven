@@ -271,6 +271,13 @@ public static partial class AiExecutorRules
                     frames[^1] = top with { Node = t.Node };
                     break;
                 case Move.Push:
+                    // A town route may fill the frames with its walks (the original writes past its stack): the door goal then takes the place of the step goal, and the walk plans again when it pops.
+                    if (frames.Count == MaxDepth && top.Goal == GoalType.AttemptMove && t.Frame!.Goal == GoalType.OpenDoor)
+                    {
+                        state.PathFlags |= GoalPathFlags.Replan;
+                        frames[^1] = t.Frame;
+                        break;
+                    }
                     if (frames.Count >= MaxDepth) return new(null, 0, AiRunEnd.Overflow, nodes, reason);
                     frames[^1] = top with { Node = 1 };
                     frames.Add(t.Frame!);

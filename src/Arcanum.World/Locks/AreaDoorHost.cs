@@ -70,7 +70,7 @@ public sealed class AreaDoorHost : IAiDoorWorld, IGoalStepHost
         _portals.TryGet(key, out var portal) && portal.Art.Door && portal.OpenFrame != 0 && (State(portal).Flags & LockRules.BustedBit) == 0 && DoorValid(portal.Entity) ? portal : null;
 
     /// <summary>
-    /// The closed, idle door or window (its entity) on a step of a walker who may take that step (the walker's door test 0x440700 and the node 0x4284F0, for the hero); null when there is none, and when the step is shut to him: he does not try what his way does not lead through.
+    /// The closed, idle door or window (its entity) on a step of the hero who may take that step (the walker's door test 0x440700 and the node 0x4284F0, for the hero); null when there is none, and when the step is shut to him: he does not try what his way does not lead through.
     /// A step uses one door: the original names the first shut one alone (0x43FE00), and when the walker's goal pops that one still stands at its first frame while its run is on, so a second leaf on the same step is not asked.
     /// <paramref name="source"/> holds his own passages and rule for critters; <paramref name="pastCritters"/>: a creature in the way hides no door.
     /// </summary>
@@ -87,8 +87,9 @@ public sealed class AreaDoorHost : IAiDoorWorld, IGoalStepHost
 
     private AreaPortal? FirstShut(AreaStepAssessment step)
     {
-        // The leaf just used has perhaps left its first frame already.
-        foreach (var key in step.Portals) if (_portals.TryGet(key, out var portal) && GoalOf(portal) == GoalType.AnimateDoorOpen) return null;
+        // The leaf he has just used has perhaps left its first frame already; one that somebody else opens is passed over there.
+        foreach (var key in step.Portals)
+            if (_portals.TryGet(key, out var portal) && RunsOf(portal).FirstOrDefault()?.Top is { Goal: GoalType.AnimateDoorOpen, Target: AreaHeroRunsHost.Hero }) return null;
         return _portals.CrossedClosed(_session, step, open: true).FirstOrDefault(door => DoorValid(door.Entity)) is { } first && !DoorBusy(first.Entity) ? first : null;
     }
 

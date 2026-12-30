@@ -42,6 +42,23 @@ public sealed partial class PadTurnTests
             return this;
         }
 
+        /// <summary>The part of a frame, in milliseconds, that the goals get only after the body moved, as the client's short frames do.</summary>
+        public int Late { get; set; }
+
+        public void SomebodyOpens(string leaf)
+        {
+            Assert.IsTrue(Doors!.Open(Doors.PortalOf(leaf)!, "oid:somebody"));
+            for (var i = 0; !Doors.DoorOpen(leaf); i++) { Assert.IsTrue(i < 40); PlayFrame(); }
+        }
+
+        /// <summary>A route of the town map: a walk and the waypoints behind it.</summary>
+        public void Route(params CellCoord[] waypoints)
+        {
+            Order(new WalkRequest(waypoints[0], Ctrl: false));
+            foreach (var next in waypoints[1..]) Assert.AreEqual(HeroWalkAppendResult.Appended, _live.Runs.AppendWalk(next));
+            UntilStill();
+        }
+
         public Fight Peace()
         {
             Session.EndCombatRound(Session.Version);
@@ -88,6 +105,51 @@ public sealed partial class PadTurnTests
         fight.Order(new WalkRequest(Cells(away), Ctrl: false));
         fight.Finish();
         Assert.AreEqual((Cells(away), 1), (fight.At, fight.Uses.Count));
+    }
+
+    [TestMethod]
+    [DataRow(4, false)]
+    [DataRow(40, false)]
+    [DataRow(40, true)]
+    public void The_first_step_of_a_walk_asks_for_the_door_too(int away, bool stops)
+    {
+        using var fight = new Fight(ground: Passage).Shut(stops).Peace();
+        fight.Order(new WalkRequest(AtDoor, Ctrl: false));
+        fight.Finish();
+        fight.Late = 40;
+        fight.Order(new WalkRequest(Cells(away), Ctrl: false));
+        fight.Finish();
+        Assert.AreEqual((stops ? AtDoor : Cells(away), 1), (fight.At, fight.Uses.Count));
+    }
+
+    [TestMethod]
+    [DataRow(6)]
+    [DataRow(7)] // the walks and the step goal fill the run
+    public void A_route_of_the_town_map_goes_through_the_door(int waypoints)
+    {
+        using var fight = new Fight(ground: Passage).Shut().Peace();
+        fight.Route([.. Enumerable.Range(3, waypoints).Select(Cells)]);
+        Assert.AreEqual((Cells(waypoints + 2), 1), (fight.At, fight.Uses.Count));
+    }
+
+    [TestMethod]
+    public void A_leaf_that_somebody_else_opens_leaves_the_other_one_to_the_hero()
+    {
+        using var fight = new Fight(ground: Passage with { Pieces = [.. Passage.Pieces!, (AtDoor, East, AreaStepEdgeRule.Block)] }).Shut(leaves: true).Peace();
+        fight.Order(new WalkRequest(AtDoor, Ctrl: false));
+        fight.Finish();
+        fight.SomebodyOpens(Door);
+        fight.Order(new WalkRequest(Cells(4), Ctrl: false));
+        fight.Finish();
+        Assert.AreEqual((Cells(4), 1), (fight.At, fight.Uses.Count));
+    }
+
+    [TestMethod]
+    public void Somebody_unseen_behind_the_door_does_not_change_the_points()
+    {
+        using var fight = new Fight(ground: Passage) { Hidden = Cells(2) }.Shut();
+        var reach = fight.Plan.Reach()!.Walking;
+        Assert.AreEqual((6, 8, false), (reach[Cells(2)], reach[Cells(3)], reach.ContainsKey(Cells(4))));
     }
 
     [TestMethod]

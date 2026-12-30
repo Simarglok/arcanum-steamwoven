@@ -702,14 +702,19 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     } is { } built && AiExecutorRules.HeroActsFrom(built, WorldTile(grid, grid.State.CommittedCell), there, () => StepTowardClear(target));
     public IAiDoorWorld? Doors => Ports.Doors;
     // By the hero's own route source, so a lock he opened or a creature he walks past hides no door.
-    public string? ClosedDoorOn(CellCoord from, CellCoord next) => Grid is { } grid && Ports.Doors is AreaDoorHost doors
-        ? doors.ShutOn(_live.RouteSource(grid), Chart(grid, from), Chart(grid, next), _live.Session?.Rules.Navigation.MiddleStepPassesCritters == true) : null;
+    public string? ClosedDoorOn(CellCoord from, CellCoord next) => Grid is { } grid ? ClosedDoorOn(_live.RouteSource(grid), Chart(grid, from), Chart(grid, next)) : null;
 
-    // The follower is another one after a window move, so each question makes sure that it waits. It waits only for a run that asks.
+    /// <summary>The same between two cells of the chart, on the ground of <paramref name="source"/>.</summary>
+    public string? ClosedDoorOn(AreaRouteSource source, CellCoord from, CellCoord next) =>
+        (Ports.Doors as AreaDoorHost)?.ShutOn(source, from, next, _live.Session?.Rules.Navigation.MiddleStepPassesCritters == true);
+
+    /// <summary>Whether the route of the hero waits before a step for his door goal (<see cref="RouteFollower.WaitsBefore"/>): only while a run of his asks at the doors.</summary>
+    public bool WaitsAtDoor(CellCoord cell, NeighborDirection way) =>
+        Runs?.FollowsRoute == true && Grid is { } grid && ClosedDoorOn(_live.RouteSource(grid), cell, RoutePlanner.Neighbor(cell, way)) is not null;
+
     public string? ClosedDoorOnRoute(CellCoord destination)
     {
         if (Grid is not { } grid || !Walking(destination) || _live.FollowedRoute is not { } route) return null;
-        route.WaitsBefore ??= (cell, way) => Runs?.FollowsRoute == true && ClosedDoorOn(WorldTile(grid, cell), WorldTile(grid, RoutePlanner.Neighbor(cell, way))) is not null;
         return grid.State.Phase == MovementPhase.Settled && route.WaitingStep is { } step && step.From == grid.State.CommittedCell ? ClosedDoorOn(WorldTile(grid, step.From), WorldTile(grid, step.To)) : null;
     }
 
