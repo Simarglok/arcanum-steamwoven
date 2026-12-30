@@ -47,7 +47,8 @@ public sealed record FaceRequest(CellCoord Toward) : HeroRequest
 }
 
 /// <summary>ARC-DEV-182: the press in the game view with an item on the cursor (TT2, TT6): the hero throws <paramref name="Item"/> at <paramref name="Tile"/> (goal 37, no approach).</summary>
-public sealed record ThrowRequest(string Item, CellCoord Tile) : HeroRequest;
+/// <param name="OnObject">The press was on an object, which takes the click's start branch (0x54ED30); false for a press on a tile or a wall and for a weapon that is thrown by default, which take the throw starter (0x434F80).</param>
+public sealed record ThrowRequest(string Item, CellCoord Tile, bool OnObject) : HeroRequest;
 
 /// <summary>ARC-DEV-183: a cast of the hero's spell whose magic run <paramref name="Run"/> the cast host built (0x57C110): the casting goal 26 starts with it.</summary>
 public sealed record CastRequest(int Run, string? Target) : HeroRequest;
@@ -242,10 +243,8 @@ public sealed class HeroRequestHost
 
     private HeroRequestResult UseItem(UseItemRequest request)
     {
-        // The item use starter 0x435450 passes the start gate with its cost for a hero that can act (a PC passes); the goal starts as a click's does (GS27): at once without a main run, otherwise after the level-3 interrupt.
-        var facts = _hero.Facts();
-        if (!facts.Active) return new(HeroRequestOutcome.Ignored);
-        if (HeroClickRules.StartOf(false, facts.InRound, facts.HasMainRun, false, false) == HeroClickStart.Ignored) return new(HeroRequestOutcome.Ignored);
+        // The starter 0x435450 asks the start gate (its cost holds no player character back) and for no main run: the hero's own action, a walk of the round too, gives way to the level-3 interrupt.
+        if (!_hero.Facts().Active) return new(HeroRequestOutcome.Ignored);
         var options = _hero.Options();
         var run = HeroInputRules.AlwaysRun(options.AlwaysRunOption, request.Ctrl, options.NumLockRun);
         return new(_hero.StartUseItem(request.Item, request.Target, run, request.Shift) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run);
@@ -253,9 +252,8 @@ public sealed class HeroRequestHost
 
     private HeroRequestResult UseItemOnTile(UseItemOnTileRequest request)
     {
-        var facts = _hero.Facts();
-        if (!facts.Active) return new(HeroRequestOutcome.Ignored);
-        if (HeroClickRules.StartOf(false, facts.InRound, facts.HasMainRun, false, false) == HeroClickStart.Ignored) return new(HeroRequestOutcome.Ignored);
+        // The starter 0x4355F0: as the use on a target.
+        if (!_hero.Facts().Active) return new(HeroRequestOutcome.Ignored);
         return new(_hero.StartUseItemOnTile(request.Item, request.Tile) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused);
     }
 
@@ -283,10 +281,16 @@ public sealed class HeroRequestHost
     private HeroRequestResult Throw(ThrowRequest request)
     {
         var facts = _hero.Facts();
-        // TT2: a hero that cannot act puts the item back (the viewer does that); the goal needs no walk, so the start is the click's (GS27): a hero with no main run starts at once, otherwise its runs are interrupted at level 3.
+        // TT2: a hero that cannot act puts the item back (the viewer does that).
         if (!facts.Active) return new(HeroRequestOutcome.Ignored);
-        // ARC-COMBAT-1949: the throw takes the click's start branch too (an equal throw already queued is ignored with the option on; its flags are the keyboard's at the press, which the request does not carry).
         var context = _hero.StartContext(HeroClickGoal.None, null, request.Item);
+        if (!request.OnObject)
+        {
+            // The starter 0x434F80 asks for no main run, but refuses an equal throw that is queued: one of the same item, at whatever tile.
+            if (context.EqualGoalQueued) return new(HeroRequestOutcome.Ignored);
+            return new(_hero.StartThrow(request.Item, request.Tile) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused);
+        }
+        // ARC-COMBAT-1949: the press on an object takes the click's start branch (an equal throw already queued is ignored with the option on; its flags are the keyboard's at the press, which the request does not carry).
         var start = HeroClickRules.ClickStartOf(_hero.Options().AutoAttack, facts.InRound, facts.HasMainRun, context.EqualGoalQueued, false, context.MainDepth, context.MainTopIdle, context.FidgetMain);
         if (start is HeroClickStart.Ignored or HeroClickStart.FlagsOnly or HeroClickStart.QueueBeneath) return new(HeroRequestOutcome.Ignored, Start: start);
         return new(_hero.StartThrow(request.Item, request.Tile) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, Start: start);

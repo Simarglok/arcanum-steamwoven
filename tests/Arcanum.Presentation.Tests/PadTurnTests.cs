@@ -146,6 +146,20 @@ public sealed partial class PadTurnTests
             UntilStill();
         }
 
+        /// <summary>Gives an order; what the hero did before may still go on.</summary>
+        public HeroRequestOutcome Order(HeroRequest request) => _live.Requests.Apply(request).Outcome;
+
+        /// <summary>Plays the frames until the hero is in the middle of a step from <paramref name="cell"/>.</summary>
+        public void UntilStepFrom(CellCoord cell)
+        {
+            for (var from = _frame; At != cell || Grid.State.Phase == MovementPhase.Settled; ) { Assert.IsTrue(_frame < from + 2000, $"the hero walks (at {At})"); PlayFrame(); }
+        }
+
+        /// <summary>Plays the frames until nothing of the hero goes on.</summary>
+        public void Finish() => UntilStill();
+
+        public GoalType? Main => Session.QueryGoals().MainRunOf(SessionSpellCaster.Hero)?.Bottom.Goal;
+
         public void FoeEnds() => Assert.AreEqual(GameSessionDisposition.Changed, Session.EndCombatTurn(Session.Version, Foe, _world).Disposition);
 
         public void Attack()
@@ -167,13 +181,18 @@ public sealed partial class PadTurnTests
 
         private void UntilStill()
         {
-            for (int still = 0, from = _frame; still < 5; _frame++)
+            for (int still = 0, from = _frame; still < 5;)
             {
                 Assert.IsTrue(_frame < from + 2000, $"the order ends (at {At})");
-                _step.AdvanceHost(50);
-                _live.Frame(_frame + 1);
+                PlayFrame();
                 still = Acts || Grid.State.Phase != MovementPhase.Settled ? 0 : still + 1;
             }
+        }
+
+        private void PlayFrame()
+        {
+            _step.AdvanceHost(50);
+            _live.Frame(++_frame);
         }
 
         public void Dispose() => _f.Dispose();

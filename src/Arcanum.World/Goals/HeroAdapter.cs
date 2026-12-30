@@ -119,7 +119,7 @@ public interface IHeroLive
     HeroClickFacts ClickFacts(string target, bool alt, bool shift);
     /// <summary>The Alt click's immediate action (a loose item or a body within one tile).</summary>
     HeroImmediateResult ImmediateAction(string target) => HeroImmediateResult.None;
-    /// <summary>The press is the session's first throw the viewer has seen; the lifted count of <paramref name="item"/> rides in the frame (null: none).</summary>
+    /// <summary>The press is the session's first throw the viewer has seen; the lifted count of <paramref name="item"/> rides in the frame (null: none). Asked once the request took the throw and the gate passed: what the throw replaces is dropped here.</summary>
     int? ThrowStarts(string item) => null;
     /// <summary>The entity a pick pocket victim is named by in the table.</summary>
     string PickPocketTarget(string victim) => victim;

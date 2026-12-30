@@ -515,7 +515,7 @@ public sealed class HeroRequestsTests
     public void AThrowRequestStartsTheThrowGoalAtTheTile()
     {
         var hero = new Hero();
-        var result = new HeroRequestHost(hero).Apply(new ThrowRequest("kit:7", new(14, 10)));
+        var result = new HeroRequestHost(hero).Apply(new ThrowRequest("kit:7", new(14, 10), OnObject: false));
         Assert.AreEqual(HeroRequestOutcome.Done, result.Outcome);
         CollectionAssert.AreEqual(new[] { "throw kit:7 14,10" }, hero.Calls);
     }
@@ -523,11 +523,46 @@ public sealed class HeroRequestsTests
     [TestMethod]
     public void AThrowTheGateRefusesIsARefusalAndAnInactiveHeroIgnoresIt()
     {
-        Assert.AreEqual(HeroRequestOutcome.Refused, new HeroRequestHost(new Hero { TalkStarts = false }).Apply(new ThrowRequest("kit:7", new(14, 10))).Outcome);
+        Assert.AreEqual(HeroRequestOutcome.Refused, new HeroRequestHost(new Hero { TalkStarts = false }).Apply(new ThrowRequest("kit:7", new(14, 10), OnObject: false)).Outcome);
         var down = new Hero { State = new(new CellCoord(10, 10), 0, false, 0, false, false, false) };
-        var result = new HeroRequestHost(down).Apply(new ThrowRequest("kit:7", new(14, 10)));
+        var result = new HeroRequestHost(down).Apply(new ThrowRequest("kit:7", new(14, 10), OnObject: false));
         Assert.AreEqual(HeroRequestOutcome.Ignored, result.Outcome);
         Assert.AreEqual(0, down.Calls.Count);
+    }
+
+    // The starters of the item uses (0x435450, 0x4355F0) and of the throw at a tile (0x434F80) ask for no main run; the press on an object does (0x54ED30).
+    [TestMethod]
+    public void InARoundAWalkingHeroStartsAnItemUseAndAThrowAtATileButNoThrowAtAnObject()
+    {
+        foreach (var (request, call) in new (HeroRequest, string)[]
+        {
+            (new UseItemRequest("kit:3", "npc:2", false, false), "use-item kit:3 npc:2 run=False nowalk=False"), (new UseItemOnTileRequest("kit:3", new(3, 4)), "use-item-tile kit:3 3,4"),
+            (new ThrowRequest("kit:7", new(14, 10), OnObject: false), "throw kit:7 14,10"),
+        })
+        {
+            var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 2, true, InRound: true, IsCurrentParticipant: true), Context = new(false, 1, false, false) };
+            Assert.AreEqual(HeroRequestOutcome.Done, new HeroRequestHost(hero).Apply(request).Outcome, call);
+            CollectionAssert.AreEqual(new[] { call }, hero.Calls);
+        }
+        var press = new Hero { State = new(new CellCoord(10, 10), 5, true, 2, true, InRound: true, IsCurrentParticipant: true), Context = new(false, 1, false, false) };
+        var refused = new HeroRequestHost(press).Apply(new ThrowRequest("kit:7", new(14, 10), OnObject: true));
+        Assert.AreEqual((HeroRequestOutcome.Ignored, (HeroClickStart?)HeroClickStart.FlagsOnly), (refused.Outcome, refused.Start));
+        Assert.AreEqual(0, press.Calls.Count);
+    }
+
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(false, false)]
+    public void AnEqualThrowAtATileThatIsQueuedIsRefusedWhateverTheAutoAttackOptionSays(bool autoAttack, bool round)
+    {
+        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 3, true, round, round), Input = new(false, false, autoAttack), Context = new(true, 0, false, false) };
+        Assert.AreEqual(HeroRequestOutcome.Ignored, new HeroRequestHost(hero).Apply(new ThrowRequest("kit:7", new(14, 10), OnObject: false)).Outcome);
+        Assert.AreEqual(0, hero.Calls.Count);
+        // The press on an object reads the option out of a round: with it off the same order interrupts and starts again.
+        var press = new HeroRequestHost(hero).Apply(new ThrowRequest("kit:7", new(14, 10), OnObject: true));
+        Assert.AreEqual(!round && !autoAttack ? HeroRequestOutcome.Done : HeroRequestOutcome.Ignored, press.Outcome);
     }
 
     // ARC-DEV-183 (MIG13 S12c): the cast request.

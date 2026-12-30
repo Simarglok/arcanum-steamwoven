@@ -248,6 +248,9 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
 
     // ---- IHeroPorts: the throw goal 37 (ARC-DEV-4552); null until the world asks for a throw ----
     internal Arcanum.Simulation.Ai.AiAttackSwing? ThrowSwing { get; set; }
+    /// <summary>What a throw that starts replaces (the viewer's <c>DropWorkForThrow</c>).</summary>
+    internal Action? ThrowDrops { get; set; }
+    public int? ThrowStarts(string item) { ThrowDrops?.Invoke(); return null; }
     internal Func<string, CellCoord, bool>? ThrowAction { get; set; }
     Arcanum.Simulation.Ai.AiAttackSwing? IHeroPorts.HeroBeginThrow(string item, CellCoord tile) => ThrowSwing;
     bool IHeroPorts.HeroThrowItem(string item, CellCoord tile) => ThrowAction?.Invoke(item, tile) ?? false;

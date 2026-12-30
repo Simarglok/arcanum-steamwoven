@@ -73,7 +73,7 @@ public sealed partial class QuestWorld
             Note(new("hero-throw-refused", item, $"{tile.X},{tile.Y} {refused}"));
             return false;
         }
-        CancelAttack();
+        Actions.ThrowDrops = CancelAttack;
         Actions.ThrowSwing = new(ThrowSwingMs, ThrowSwingMs);
         Actions.ThrowAction = (thrown, at) =>
         {
@@ -84,7 +84,7 @@ public sealed partial class QuestWorld
         };
         Actions.ThrowEnds = ended => { if (_defaultThrow.Ends(ended) && _cursorItem == ended) _cursorItem = null; };
         _cursorItem = item;
-        var started = Actions.Requests.Apply(new ThrowRequest(item, tile)).Outcome == HeroRequestOutcome.Done;
+        var started = Actions.Requests.Apply(new ThrowRequest(item, tile, OnObject: pressed is not null)).Outcome == HeroRequestOutcome.Done;
         if (!started) _cursorItem = null;
         return started;
     }

@@ -678,6 +678,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     }
 
     /// <summary>ARC-DEV-365: goal 41 for a trap device on a tile (ledger IA9, IA11): the starter 0x4355F0 sets no run flags.</summary>
+    [OriginalFunction(0x4355F0, OriginalFunctionScope.Partial)]
     public bool UseItemOnTile(string item, CellCoord tile)
     {
         if (!MayTalk) return false;

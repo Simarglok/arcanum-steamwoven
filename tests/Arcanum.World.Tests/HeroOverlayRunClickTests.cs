@@ -95,7 +95,7 @@ public sealed class HeroOverlayRunClickTests
     {
         foreach (var (request, goal) in new (HeroRequest, GoalType)[]
         {
-            (new ThrowRequest("kit:7", new(60, 12)), GoalType.ThrowItem), (new UseItemRequest("kit:7", "obj:1", false, false), GoalType.UseItem), (new UseItemOnTileRequest("kit:7", new(60, 12)), GoalType.UseItemOnTile),
+            (new ThrowRequest("kit:7", new(60, 12), OnObject: false), GoalType.ThrowItem), (new UseItemRequest("kit:7", "obj:1", false, false), GoalType.UseItem), (new UseItemOnTileRequest("kit:7", new(60, 12)), GoalType.UseItemOnTile),
         })
         {
             using var scene = new Scene(round: true);
