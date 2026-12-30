@@ -24,6 +24,18 @@ public partial class ViewerToolsApp
         return target!.Entity;
     }
 
+    // A window that went away under its question, and is opened again, tells nothing of it; and the lines printed before are gone, with the mouse too.
+    private async Task PadForgetsAsync(string look, Action<bool, string> require, Func<int, Task> frames, Action close, Func<Task> open)
+    {
+        var answers = ((IViewerPadPagesHost)this).HeroItems.Answers;
+        require(_pad.Layers.Top is PadAmountPage && answers.Asked, $"{look}: a question to leave open: {StackText()}");
+        answers.Print([new(0, 0, 0, "pad smoke: a line of the act before")]);
+        close(); await frames(2);
+        require(!AnyWindowOpen && PadWorldShown(), $"{look}: the window is gone with its question: {StackText()}");
+        await open(); await frames(2);
+        require(!answers.Asked && answers.Printed.Count == 0 && string.IsNullOrEmpty(_pad.Layers.Notice!()), $"{look}: the next opening tells nothing of it: {answers.Asked} {answers.Printed.Count} '{_pad.Layers.Notice!()}'");
+    }
+
     // A search by the pad beside the same moves by the mouse's own releases.
     private async Task PadSearchAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<bool> drawn)
     {
@@ -73,6 +85,10 @@ public partial class ViewerToolsApp
         require(The(PadExchangePage.Answer).Text == "It joins what you have", $"{look}: the coins join the pile: {The(PadExchangePage.Answer).Text}");
         await press(JoyButton.A);
         require(session.QueryGold() >= gold && layers.Top is PadExchangePage, $"{look}: they come back at once: {session.QueryGold()} of {gold}");
+
+        // The question goes away with its window.
+        await Go("mine " + SessionHeroGrid.GoldEntity); await press(JoyButton.A);
+        await PadForgetsAsync(look, require, frames, EndInventory, async () => await PadOpenSearchAsync(require, frames));
 
         // Worn from the container at once: what was worn there lies in the bag, and the window's cursor is empty.
         var worn = session.QueryEquipment().Worn.ToArray();
@@ -221,6 +237,11 @@ public partial class ViewerToolsApp
         require(layers.Top is PadAmountPage, $"{look}: a companion's coins ask too: {StackText()}");
         await press(JoyButton.B);
         require(layers.Top is PadExchangePage && session.QueryGold() == gold - 10, $"{look}: B takes none");
+        // The window of trade is the same one here, and here it always asks.
+        await Go("mine " + SessionHeroGrid.GoldEntity); await press(JoyButton.A);
+        var (host, index) = (joined[0].Host, joined[0].Index);
+        await PadForgetsAsync(look, require, frames, EndBarter, async () => { QueueDialogBarter(host, (who, index)); TakeDialogBarter(); await frames(2); });
+        require(BarterOpen && _barter!.Merchant.Entity == who && layers.Top is PadExchangePage, $"{look}: the belongings are open again: {StackText()}");
         // The names stand there when there is more than one, and RB leads where the window's own button does.
         IReadOnlyList<PadExchangeCompanion> all = ((IViewerPadPagesHost)this).Companions;
         var opens = all.Count(one => one.Opens);

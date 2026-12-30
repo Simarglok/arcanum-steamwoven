@@ -80,7 +80,7 @@ public partial class TerrainViewerApp
         CentreGameViewOnHolder();
         var view = service.View();
         var art = ServiceArt(view);
-        if (!OpenWindowMode(mode, () => _servicePanel!.Open(view, art), () => _servicePanel!.CloseView()))
+        if (!OpenWindowMode(mode, () => { _heroItems.Answers.Begin(); _servicePanel!.Open(view, art); }, () => _servicePanel!.CloseView()))
         {
             _itemService = null; _serviceSession = null; _serviceMode = null;
             return;
