@@ -45,16 +45,14 @@ internal abstract class ViewerPadThings(IViewerPadPagesHost client, PadPageFrame
     private (GameSessionVersion, GameRules)? _factsOf;
     private (string? Item, int Opening, bool Told) _looked;
     private AreaMessageEntry? _before;
-    private double _until;
     // What the script of the thing in focus printed, until it is told: the answer to an act comes first. And whether what is told now came so: that goes when the focus goes to another thing.
     private string? _words;
     private bool _toldOfLook;
-    // The act asked how many; what came of it is told when the question is gone.
-    private bool _asked;
-    // What the player is told of the last act in place of the status line.
-    private Func<string>? _telling;
 
     protected IViewerPadPagesHost Client { get; } = client;
+
+    // Emptied when a window opens, whichever page is its.
+    private AreaMoveAnswers Acts => Client.HeroItems.Answers;
 
     /// <summary>A running clock.</summary>
     public required Func<double> Seconds { get; init; }
@@ -69,12 +67,12 @@ internal abstract class ViewerPadThings(IViewerPadPagesHost client, PadPageFrame
     {
         get
         {
-            if (Window is not { CurrentView: { } view } window) { (_looked, _words, _asked, _telling) = (default, null, false, null); return null; }
+            if (Window is not { CurrentView: { } view } window) { (_looked, _words) = (default, null); return null; }
             // What the game posts while the question stands is no answer to it; what it posts once it is answered is.
-            if (_asked && window.Asking) _before = Client.MessageLog.LastPosted;
-            else if (_asked) { (_asked, _until) = (false, Seconds() + Answers); frame.Tell(_telling?.Invoke() ?? window.Told); _telling = null; }
-            if (Seconds() < _until && Client.MessageLog.LastPosted is { } posted && !ReferenceEquals(posted, _before)) { (_until, _toldOfLook) = (0, false); frame.Tell(Posted(posted.Title)); }
-            if (_words is { } words && Seconds() >= _until && frame.Notice is null) { (_words, _toldOfLook) = (null, true); frame.Tell(words); }
+            if (Acts.Asked && window.Asking) _before = Client.MessageLog.LastPosted;
+            else if (Acts.Asked) frame.Tell(Acts.Settle(Seconds() + Answers)?.Invoke() ?? window.Told);
+            if (Seconds() < Acts.AwaitedUntil && Client.MessageLog.LastPosted is { } posted && !ReferenceEquals(posted, _before)) { Acts.AwaitNothing(); _toldOfLook = false; frame.Tell(Posted(posted.Title)); }
+            if (_words is { } words && Seconds() >= Acts.AwaitedUntil && frame.Notice is null) { (_words, _toldOfLook) = (null, true); frame.Tell(words); }
             return view;
         }
     }
@@ -114,13 +112,12 @@ internal abstract class ViewerPadThings(IViewerPadPagesHost client, PadPageFrame
     /// <param name="words">What is told in place of the line the act wrote.</param>
     protected void Act(IPadThingsWindow window, Func<string> act, Func<string>? words = null)
     {
-        (_before, _until, _toldOfLook, _words) = (Client.MessageLog.LastPosted, Seconds() + Answers, false, null);
+        (_before, _toldOfLook, _words) = (Client.MessageLog.LastPosted, false, null);
         var told = act();
         // The question stands there itself.
-        if (_asked = window.IsOpen && window.Asking) told = string.Empty;
-        // Kept no longer than the question: the words may hold the window's game.
-        _telling = _asked ? words : null;
-        if (window.IsOpen) frame.Tell(_asked ? string.Empty : words?.Invoke() ?? told);
+        var asks = window.IsOpen && window.Asking;
+        Acts.Acted(asks, words, Seconds() + Answers);
+        if (window.IsOpen) frame.Tell(asks ? string.Empty : words?.Invoke() ?? told);
         // An act that closed the window is told over what comes then, unless the game posted its own message, which stands there itself.
         else if (ReferenceEquals(Client.MessageLog.LastPosted, _before) && words?.Invoke() is { Length: > 0 } last) frame.Tell(last);
     }
@@ -129,7 +126,7 @@ internal abstract class ViewerPadThings(IViewerPadPagesHost client, PadPageFrame
     protected virtual string Posted(string message) => message;
 
     /// <summary>What was told of the last act is the answer: no message of the game is awaited for it.</summary>
-    protected void Answered() => _until = 0;
+    protected void Answered() => Acts.AwaitNothing();
 
     protected (AreaItemDescription? Told, AreaItemUseFacts? Use) Facts(string item)
     {

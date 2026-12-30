@@ -374,7 +374,7 @@ public partial class TerrainViewerApp
                 var arranged = arranging.ArrangeHolderGrid(arranging.Version, holder);
                 GD.Print($"ARC-RES-1410 arrange at open holder={holder} disposition={arranged.Disposition} failure={arranged.Failure} no-room={arranged.NoRoom} moved={arranged.Moved}");
             }
-            _inventoryPanel!.Open(InventoryView(holder));
+            _heroItems.Answers.Begin(); _inventoryPanel!.Open(InventoryView(holder));
         }
         if (!OpenWindowMode(mode, Show, () => _inventoryPanel!.CloseView()))
         {

@@ -7,6 +7,8 @@ namespace Arcanum.World;
 public sealed class AreaMoveAnswers
 {
     private readonly List<string> _printed = [];
+    // Holds the window's game, so it is kept no longer than the question.
+    private Func<string>? _telling;
 
     /// <summary>The lines the scripts of the things printed, in their order.</summary>
     public IReadOnlyList<string> Printed => _printed;
@@ -35,12 +37,36 @@ public sealed class AreaMoveAnswers
     /// <summary>What became of the last thing that was chosen; null when none was, or when the use that asked for it answers.</summary>
     public AreaChoiceEnd? Chosen { get; private set; }
 
-    /// <summary>A new act begins.</summary>
+    /// <summary>The act asked how many go, and what came of it was not told yet.</summary>
+    public bool Asked { get; private set; }
+
+    /// <summary>Until when a message of the game counts as the answer to the act; 0 when none is awaited.</summary>
+    public double AwaitedUntil { get; private set; }
+
+    /// <summary>A new act begins, or a window opens: what was made in the one before, answered or not, is told in no other.</summary>
     public void Begin()
     {
         _printed.Clear();
+        (Asked, _telling, AwaitedUntil) = (false, null, 0);
         (OnTile, Refused, Moved, Placed, Repaired, Arranged, Used, Chosen) = (false, false, null, null, null, null, null, null);
     }
+
+    /// <summary>The act was made in its window.</summary>
+    /// <param name="asks">The question how many stands there now.</param>
+    /// <param name="words">What is told once it is answered; null for the window's own line.</param>
+    public void Acted(bool asks, Func<string>? words, double awaitedUntil) => (Asked, _telling, AwaitedUntil) = (asks, asks ? words : null, awaitedUntil);
+
+    /// <summary>The question how many is gone.</summary>
+    /// <returns>What tells of the act; null for the window's own line.</returns>
+    public Func<string>? Settle(double awaitedUntil)
+    {
+        var telling = _telling;
+        (Asked, _telling, AwaitedUntil) = (false, null, awaitedUntil);
+        return telling;
+    }
+
+    /// <summary>What was told is the answer: no message of the game is awaited.</summary>
+    public void AwaitNothing() => AwaitedUntil = 0;
 
     public void Note(InventoryMutationResult result)
     {

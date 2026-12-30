@@ -58,16 +58,22 @@ public partial class ViewerToolsApp
         var kept = _messageLog.Keep();
         string[] told = ["You gain 90 experience.", "Logbook: the first quest.", "You lose a letter.", "You receive a ring."];
         foreach (var text in told) PostMessage(AreaMessageEntry.Text(AreaMessageKind.Plain, text), "pad smoke");
-        // Longer than any message stands.
-        for (var i = 0; i < 10; i++) await press(JoyButton.Misc1);
+        // The clock of the messages is the pad's, which the presses move on: until then by that clock.
+        async Task Past(double seconds) { var end = _pad.ControllerNow + seconds; for (long until = 0; _pad.ControllerNow < end && SmokeWaiting(ref until);) await press(JoyButton.Misc1); require(_pad.ControllerNow >= end, $"{look}: the clock of the messages goes on"); }
+        var longest = told.Max(PadHudMessages.SecondsFor);
+        await Past(longest);
         // As a trade opens: the talk is over, the pad has seen the world, and in the same frame a window covers it for longer than a message stands.
         EndConversation(); SyncControllerPrompts(); OpenInventory();
-        for (var i = 0; i < 10; i++) await press(JoyButton.Misc1);
+        await Past(longest);
         require(InventoryOpen && !_pad.Hud.Stands, $"{look}: a window after the talk: {StackText()}");
         await press(JoyButton.B); await frames(3);
         require(_pad.Layers.Top is PadWorldPage && _pad.Hud.Stands && told[..PadHudMessages.Most].All(text => PadHudTexts.Contains(text, StringComparison.Ordinal)), $"{look}: what came in the talk is told after it: {PadHudTexts}");
-        for (var i = 0; i < 10; i++) await press(JoyButton.Misc1); // six seconds: the time of the first three, not of the last
-        require(PadHudTexts.Contains(told[^1], StringComparison.Ordinal) && !PadHudTexts.Contains(told[0], StringComparison.Ordinal), $"{look}: the last one had to wait, the first one is not told twice: {PadHudTexts}");
+        bool Told(string text) => PadHudTexts.Contains(text, StringComparison.Ordinal);
+        require(!Told(told[^1]), $"{look}: there is no room for the last one yet: {PadHudTexts}");
+        // The last one begins when the first of the others goes, so it stands when all of them are gone.
+        var end = _pad.ControllerNow + longest;
+        for (long until = 0; told[..PadHudMessages.Most].Any(Told) && _pad.ControllerNow < end && SmokeWaiting(ref until);) await press(JoyButton.Misc1);
+        require(Told(told[^1]) && !told[..PadHudMessages.Most].Any(Told), $"{look}: the last one had to wait, the first ones are not told twice: {PadHudTexts}");
         kept(); await frames(2);
         require(_canvas.GetGlobalTransformWithCanvas().Origin == at, $"{look}: the view is back where it stood");
         _floaters?.Bubbles.Remove(AreaConversationState.EntityId(PadTalker().Speaker.Row));
