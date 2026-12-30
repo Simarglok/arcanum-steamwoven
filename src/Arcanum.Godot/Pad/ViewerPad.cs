@@ -238,6 +238,8 @@ internal sealed class ViewerPad
         var controllers = Controllers;
         var now = ControllerNow;
         if (input is InputEventMouseButton { Pressed: true } or InputEventScreenTouch { Pressed: true }) _client.EndStickFollow();
+        // The engine's own mouse of a finger comes before the finger itself, which tells what is needed.
+        if (input is InputEventMouse && input.Device == InputEvent.DeviceIdEmulation) return;
         switch (input)
         {
             case InputEventJoypadButton { Pressed: true } button: controllers.Observe(DeviceSignal.PadButton(now, button.Device)); break;

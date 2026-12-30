@@ -68,6 +68,7 @@ public partial class ViewerToolsApp
             await PadOrdersAsync(Require, Frames, Press, Shift);
             await PadMenusAsync(Require, Frames, Press, Mouse);
             await PadTypingAsync(Require, Frames, Press, Shift, Twice);
+            await PadTouchPagesAsync(Require, Frames, async seconds => { clock += seconds; await Frames(2); }, Press);
             await PadCanvasAsync(Require, Frames, Press, Stick, Mouse, Shift, Drawn);
             var hands = new PadHands(Require, Frames, Press, Shift, async seconds => { await Frames(1); clock += seconds; await Frames(2); });
             await PadWholeWindowAsync(hands);

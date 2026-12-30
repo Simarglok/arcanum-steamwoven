@@ -111,3 +111,5 @@ sticks, or a stick and the D-pad, at once. Sticks can be set by at least ± 50 %
 
 **We propose** [O]: touch is an addition and nothing depends on it, since the pad reaches everything. So every target is at least **48 px** (3.9 mm), and answers, tabs and the buttons of a box want **88 px** (about 7 mm). This is less than the source asks:
 its 15 mm are about 186 px on this screen, and five answers of that height would take 930 of the 1080 px ([concepts](concepts.md)).
+
+As built: [touch](../../input/controller-schemes.md#touch-arc-gpad-6625).

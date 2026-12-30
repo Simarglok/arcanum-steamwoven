@@ -231,6 +231,8 @@ public partial class ViewerToolsApp
 
             // The world as a whole: the target, the HUD and the pages.
             talker = await Find("talker", o => o.Key == talker.Key);
+            await PadTouchWorldAsync(talker.Key, Frames, Settle, Require);
+            talker = await Find("talker", o => o.Key == talker.Key);
             await PadWorldTogetherAsync(talker.Key, Choose, Send, Frames, Press, Picture, Require);
             done.Add("world and pages"); Settle();
 

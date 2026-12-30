@@ -24,6 +24,20 @@ public sealed class PadChoiceTests
     private static readonly PadChoiceThing[] Mixed = [Self, Thing(1, PadChoiceSide.Other), Thing(2, PadChoiceSide.Friend, 2), Thing(3, PadChoiceSide.Foe, 3), Thing(4, PadChoiceSide.Foe, 4), Thing(5, PadChoiceSide.Friend, 5)];
 
     [TestMethod]
+    public void A_place_the_player_points_at_is_meant()
+    {
+        var choice = Opened(PadChoiceSide.Foe, things: Mixed);
+        Assert.IsTrue(choice.Choose(Key(5)));
+        Assert.AreEqual("thing 5", Meant(choice));
+        Assert.IsTrue(choice.Choose(null));
+        Assert.AreEqual("Myself", Meant(choice));
+        Assert.IsFalse(choice.Choose(Key(77)));
+        Assert.AreEqual("Myself", Meant(choice), "what does not fit changes nothing");
+        choice.PutMark((40, 41));
+        Assert.AreEqual("40,41", Meant(choice));
+    }
+
+    [TestMethod]
     [DataRow(PadChoiceSide.Foe, "3 4 1 2 5 0", "thing 3")]
     [DataRow(PadChoiceSide.Friend, "2 5 0 1 3 4", "thing 2")]
     [DataRow(PadChoiceSide.Other, "1 3 4 2 5 0", "thing 1")]

@@ -353,7 +353,7 @@ is built; [the world](#the-target-in-the-world-arc-gpad-6595) with the [HUD](#th
 - **The focus** has a light fill, heavy dark text and a frame of 4 units on a dark ground. On a layer below it is a light border. What cannot act is grey **and** has a dashed border.
 - **Prompts** stand right-aligned at one place, 48 units high, in the order A, X, Y, B. A held action is named in words and fills its prompt while the button is held.
 - **Which layers show:** all from the topmost that covers the world (`CoversWorld`) up. That one paints the whole view and so hides the strips and windows of the original, which stay open and unchanged behind it. A layer that stops the world without covering it shades what lies behind.
-- **The device in hand:** the pad shows the canvas; the mouse, a key or a finger takes it away, and the original interface stands there with the window that is open. The focus stays with the layer. The pointer is hidden while the canvas shows.
+- **The device in hand:** the pad shows the canvas; the mouse or a key takes it away, and the original interface stands there with the window that is open. A finger keeps the pad in hand ([touch](#touch-arc-gpad-6625)). The focus stays with the layer. The pointer is hidden while the canvas shows.
 - **Sizes** are units of 1920 × 1080 and go with the view: `min(width / 1920, height / 1080)`, in the middle. The font is Alegreya ([file](../../assets/fonts/alegreya/README.md), Latin and Cyrillic); its size is the height from a tall to a hanging letter, as the
   [rules](../ui/console-interface/rules.md) count it, rounded up to a whole pixel.
 
@@ -365,7 +365,7 @@ With HD Off the text is drawn in the virtual screen and reduced with it: 18 unit
 | 1280 × 800 | 12.9 px | 14.9 px | 17.9 px |
 
 - **The window:** no 4:3 picture, see [the whole window](#the-whole-window-arc-gpad-6646).
-- **NOT READY:** a prompt is not a touch target yet.
+- **Touch:** a finger uses the prompts and the elements ([touch](#touch-arc-gpad-6625)).
 - **Check:** `./arcanum smoke pr --stages pad`; `--env ARC_PAD_CAPTURE=PREFIX` saves pictures of a sample layer and of a talk.
 
 #### The talk (ARC-GPAD-6597)
@@ -731,6 +731,22 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 - **What is hidden with the strips:** the vials, the lamp panel with the list of turns, the frames of the followers and, when the player hid the bar with F10, its small windows. F10 itself is not touched: `InterfaceBarVisibility` keeps its state for mouse and keyboard.
 - **Its canvas** is a second `PadCanvas` on layer 0, under the texts over the heads, the numbers of damage and the bars of life (layer 1), so no plate covers them. The pad's own layers stay on layer 10.
 - **Size:** in calm play the plates cover about 2 % of the world, with room for the four near slots under the 11 % of the prototype; the test measures it. The middle stays free.
+#### Touch (ARC-GPAD-6625)
+
+An addition to the pad's interface, not a scheme of its own: while the pad is in hand and A Direct is chosen a finger does what the pad would. With the mouse or a key in hand a finger is the mouse, as before.
+
+- **An element** gets the focus and, a frame later, A. A sign, a tab, the name of a slot and a prompt at the lower edge are their button. What A cannot do is refused with the words the pad gets.
+- **The world:** a finger on the ground is the click's walk (`WalkTo`), one on a thing chooses it as target and presses A on it. The hit is the pointer's own (`AreaPointerPick`), so what it reaches is what the mouse reaches.
+- **In a round and in the choice of a target** the first tap moves the marker and the second, on the same place, does it. In a choice outside a round a tap on something that fits does it at once; one on the ground moves the mark first.
+- **The maps:** a finger on a name, a mark or a point is its row, one beside them sets a point there. In the bag it moves the thing in hand to the square; on a thing dimmed by the filter it shows all again.
+- **When:** nothing acts while the finger is down. It acts at the lift, and not when it slid off, a second finger came, the system took it away or another layer opened. A second tap on the same place within 0.25 s after one that acted does nothing.
+- **Sizes:** what is drawn smaller than 48 units is taken as 48; the drawn box under the finger wins over an enlarged neighbour.
+- **The echo:** the engine sends a mouse of its own before each touch and Windows another one after it. `ViewerPadTouch` swallows both, and neither changes the device in hand.
+- **Windows of the original** under the pad (`OriginalWindow`) get the finger as the mouse. The game menu and the saves show the original's picture with the pad's prompts: there a prompt is its button and the picture a click at the lift.
+- **Only with the pad:** the menu of the target (A held) and the scrolling of a list by a swipe. Nothing needs a long touch: where a prompt has only a held action, a tap gives it.
+- **Code:** `PadTouch` (what lies under the finger, without Godot), `PadElement.Tap` and `IPadPage.Touch` (what a page adds), `ViewerPadTouch` (the events of the engine).
+- **Check:** `PadTouchTests`; `./arcanum smoke pr --stages pad,pad-target,pad-turn` sends touches through the engine, with the echo.
+
 #### Reading (ARC-GPAD-6607)
 
 `PadReadingPage` (`src/Arcanum.Presentation/Pad`) shows the document of the open reading window (interface mode Book) and orders that window through `IPadReadingPort` (`ViewerPadReading` in the client). What is read, its use script, its cost in a round and its sounds are the game's.
