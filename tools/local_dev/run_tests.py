@@ -68,7 +68,7 @@ VENV_MODULES = frozenset(f"tools.steamwoven_ui.{folder}.test_{name}" for folder,
     "maps": "map_backdrop map_buttons map_cover marker_faces",
     "materials": "brass plank rag_paper",
     "menus": "menu_backdrop menu_board_clean menu_plate_edge menu_ring_build menu_socket_build options_backdrop toggle_kit",
-    "schematics": "schem_rounds schematic schematic_made schematic_other schematic_pair schematic_tool schematic_surface scroll_arrow_build slot_overlay",
+    "schematics": "schem_rounds schematic schematic_made schematic_other schematic_pair schematic_tool schematic_surface schematic_touch scroll_arrow_build slot_overlay",
     "sheet": "page_plate page_sockets school_draw sheet_backdrop sheet_sockets sheet_tab_signs",
     "strips": "bar_icons bottom_strip_build clock_fresco column_kit follower_frame hud_ring_build iron_panes lens_ring_build message_frame_build strip_details "
         "strip_panes top_round_build top_strip_build top_strip_parts weapon_ring",

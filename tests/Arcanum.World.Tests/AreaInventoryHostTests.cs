@@ -324,10 +324,11 @@ public sealed class AreaInventoryHostTests
         var npc = Row(4, 16, 102, 14, 20) with { EffectiveFields = [Field(ObjectDisplayName.DescriptionSlot, 102), Field(ObjectDisplayName.CritterUnknownDescriptionSlot, 100)] };
         var rows = Enumerable.Range(0, 8).ToDictionary(Entity, index => index == 4 ? npc : Row(index, index switch { 0 => 9, 1 => 5, 2 => 7, 3 => 16, 6 => 2, _ => 14 }, 100, 10, 20));
         var host = new AreaInventoryHost([new AreaInventoryMap(1, map.Seed, rows)]);
-        Assert.AreEqual("Synthetic Apple", host.Name(Entity(4), Catalog), "no recognition test: never recognized");
-        Assert.AreEqual("Synthetic Apple", host.Name(Entity(4), Catalog, _ => CritterRecognition.NotRecognized));
-        Assert.AreEqual("Synthetic Body", host.Name(Entity(4), Catalog, row => row.Key == npc.Key ? CritterRecognition.Recognized : CritterRecognition.NotRecognized));
-        Assert.AreEqual("Synthetic Apple", host.Name(Entity(0), Catalog, _ => CritterRecognition.Recognized), "recognition reads NPCs only");
+        using var session = ConversationSessionFixture.Create();
+        Assert.AreEqual("Synthetic Apple", host.Name(session, Entity(4), Catalog), "no recognition test: never recognized");
+        Assert.AreEqual("Synthetic Apple", host.Name(session, Entity(4), Catalog, _ => CritterRecognition.NotRecognized));
+        Assert.AreEqual("Synthetic Body", host.Name(session, Entity(4), Catalog, row => row.Key == npc.Key ? CritterRecognition.Recognized : CritterRecognition.NotRecognized));
+        Assert.AreEqual("Synthetic Apple", host.Name(session, Entity(0), Catalog, _ => CritterRecognition.Recognized), "recognition reads NPCs only");
     }
 
     [TestMethod]
@@ -338,6 +339,7 @@ public sealed class AreaInventoryHostTests
         var twice = Enumerable.Range(0, 8).ToDictionary(Entity, index => Row(index == 1 ? 0 : index, 9, 100, 10, 20));
         Assert.ThrowsExactly<ArgumentException>(() => new AreaInventoryMap(1, map.Seed, twice), "one row cannot be two entities");
         Assert.ThrowsExactly<ArgumentException>(() => new AreaInventoryHost([map, Map()]));
-        Assert.AreEqual("[unknown object]", new AreaInventoryHost([map]).Name("oid:none", Catalog));
+        using var session = ConversationSessionFixture.Create();
+        Assert.AreEqual("[unknown object]", new AreaInventoryHost([map]).Name(session, "oid:none", Catalog));
     }
 }

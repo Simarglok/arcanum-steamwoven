@@ -14,15 +14,14 @@ public sealed partial class QuestWorld
 {
     private string _bodiesStamp = "";
     private string _createdPartyLooked = "";
-    private string _ledLooked = "";
 
     private string CreatedPartyNow() => AreaCompanionTemplate.CreatedPartyEntities(Session, new(MapNumber), entity => Combat.Target(Session, entity) is { Dead: true });
 
-    // The viewer's SyncCreatedCompanions, SyncLedMapNpcCompanions, SyncDestroyedCompanions and RebuildGroupOnCompanionDeath: a created critter that joined, left, died or showed itself outside a dialog, a map NPC without a dialog that the hero leads now, a companion that a script destroyed, one that died and one raised on this map change the group in that frame, and the AI host with it: a destroyed one would else be asked for before the next frame.
+    // The viewer's SyncCreatedCompanions, SyncLedMapNpcCompanions, SyncDestroyedCompanions and RebuildGroupOnCompanionDeath: a created critter that joined, left, died or showed itself outside a dialog, a map NPC, with a dialog or without, that joined or left the party outside a dialog, a companion that a script destroyed, one that died and one raised on this map change the group in that frame, and the AI host with it: a destroyed one would else be asked for before the next frame.
     private void SyncCompanions()
     {
         if (_companions is null || _bodies.Group is not { } group) return;
-        if (CreatedPartyNow() == _createdPartyLooked && AreaLedMapNpcBodies.Signature(Session, LedEntities()) == _ledLooked && !group.HoldsDestroyed(Session)
+        if (CreatedPartyNow() == _createdPartyLooked && !LedPartyChanged() && !group.HoldsDestroyed(Session)
             && !_bodies.DeathsChanged(Session, new(MapNumber), CompanionFallen, SpeakerDead)) return;
         CompanionsChanged();
         _bodies.BuiltForDeaths(Session, CompanionFallen);
