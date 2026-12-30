@@ -90,7 +90,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
             return
             [
                 new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
-                new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers, _pad.Put),
+                new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers, _pad.Put, () => _pad.Controllers.Settings.Preferences.Holds),
                 new PadBagPage(_bag, Frame, choice: true, () => _pad.Layers),
                 new PadReadingPage(new ViewerPadReading(_pad, _client), () => Frame.Return(PadTab.Inventory)),
                 new PadRestPage(this, Frame, () => _pad.Layers.Held(rest)),

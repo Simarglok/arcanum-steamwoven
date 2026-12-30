@@ -155,37 +155,30 @@ public sealed class PadPutPageTests
     }
 
     [TestMethod]
-    public void X_held_empties_the_place_in_focus_and_the_right_stick_does_where_nothing_is_held()
+    public void The_right_stick_empties_the_place_in_focus_and_X_is_the_first_slot_however_long()
     {
         void Fill(Bar bar) => (bar.Entries[0], bar.Entries[1]) = (Prowl, Salve);
-        var (bar, _, below, pad) = Opened(Harm, set: Fill);
-        pad.Stack.SetFocus("slot 2"); pad.Wait(.05);
-        StringAssert.Contains(pad.Prompts, "X Slot 1");
-        pad.Hold(X, .5);
-        Assert.AreEqual(("clear 2", PadPutPage.Id, "slot 2"), (string.Join(",", bar.Done), pad.Top, pad.Stack.Focus), "the choice stays, and X alone was not meant");
-        Assert.AreEqual("salve is off Y.", bar.Told.Single());
-        pad.Hold(X, .5).Wait(.1);
-        Assert.AreEqual("clear 2,put spell 33 1", string.Join(",", bar.Done), "with nothing to empty X is the first slot, however long");
-        Assert.IsEmpty(below.Done);
-
-        (bar, _, _, pad) = Opened(Harm, PadHoldMode.Toggle, Fill);
-        pad.Stack.SetFocus("slot 2"); pad.Wait(.05);
-        pad.Press(R3);
-        Assert.AreEqual("clear 2", string.Join(",", bar.Done));
-        pad.Press(X);
-        Assert.AreEqual("put spell 33 1", bar.Done[^1]);
-        (bar, _, _, pad) = Opened(Harm, set: Fill);
-        pad.Stack.SetFocus("slot 2"); pad.Wait(.05).Press(R3);
-        Assert.AreEqual("clear 2", string.Join(",", bar.Done), "the way without a hold");
-
-        // In the turn of another a thing of the bag may be laid on a slot, but nothing is taken off.
         foreach (var holds in new[] { PadHoldMode.Hold, PadHoldMode.Toggle })
         {
+            var (bar, _, below, pad) = Opened(Harm, holds, Fill);
+            pad.Stack.SetFocus("slot 2"); pad.Wait(.05);
+            Assert.AreEqual("A Put it here, B Back, LT Six more, R3 Empty it", pad.Prompts);
+            pad.Press(R3);
+            Assert.AreEqual(("clear 2", PadPutPage.Id, "slot 2"), (string.Join(",", bar.Done), pad.Top, pad.Stack.Focus), "the choice stays");
+            Assert.AreEqual("salve is off Y.", bar.Told.Single());
+            pad.Press(R3);
+            Assert.HasCount(1, bar.Done, "nothing is left there");
+            pad.Stack.SetFocus("slot 1"); pad.Wait(.05).Down(X);
+            Assert.AreEqual(("clear 2,put spell 33 1", "page"), (string.Join(",", bar.Done), pad.Top), "at the press");
+            pad.Wait(.6).Up(X).Wait(.1);
+            Assert.AreEqual((2, 0), (bar.Done.Count, below.Done.Count));
+
+            // In the turn of another a thing of the bag may be laid on a slot, but nothing is taken off.
             (bar, _, _, pad) = Opened(HotkeyEntry.ForItem("potion"), holds, bar => { Fill(bar); bar.AnothersTurn = true; });
             pad.Stack.SetFocus("slot 2"); pad.Wait(.05).Press(R3);
             Assert.AreEqual((PadPutPage.Id, "slot 2", 0), (pad.Top, pad.Stack.Focus, bar.Done.Count));
-            pad.Hold(X, .6);
-            Assert.AreEqual("put potion 1", string.Join(",", bar.Done), "X is the first slot alone");
+            pad.Press(X);
+            Assert.AreEqual("put potion 1", string.Join(",", bar.Done));
         }
     }
 

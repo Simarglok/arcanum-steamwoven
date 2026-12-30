@@ -28,11 +28,11 @@ public interface IPadPutPort
 
 /// <summary>
 /// Puts a spell, a thing or a skill on one of the ten buttons: the slots as they lie under the thumb, the four near ones at the left, those with LT at the right. A lays it on the place in focus, or
-/// the button itself is pressed, with LT held or tapped for the other six. X held empties the place in focus, and so does the right stick pushed in, for whoever holds nothing; X alone is the first slot.
+/// the button itself is pressed, with LT held or tapped for the other six. The right stick pushed in empties the place in focus.
 /// </summary>
 public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<PadHoldMode> holds) : IPadPage
 {
-    public const string Id = "put on a button", Put = "put", Empty = "empty", EmptyToo = "empty by the stick", First = "first slot", Six = "six more", Title = "Put on a button";
+    public const string Id = "put on a button", Put = "put", Empty = "empty", Six = "six more", Title = "Put on a button";
 
     private const double Left = 64, Top = 250, Width = 1792, Height = 520, Side = 24, FarLeft = Left + Width - Side - HalfWidth, HalfWidth = 840, SlotWidth = 276, SlotHeight = 96, SlotsTop = Top + 206, Text = 22, Head = 26;
 
@@ -51,9 +51,7 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
     public PadLayer Layer { get; } = new(Id,
     [
         PadLayer.Row(Put, "Put it here", ControllerButtons.A), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B),
-        // While X can empty the place in focus its prompt says so; else the sign at the slot tells enough.
-        PadLayer.Row(First, "Slot 1", ControllerButtons.X, Empty, "Empty it"),
-        .. PadSlots.Rows(0, PadSlots.All), PadLayer.Row(Six, "Six more", PromptTrigger.Left), PadLayer.Row(EmptyToo, "Empty it", ControllerButtons.R3),
+        .. PadSlots.Rows(0, PadSlots.All), PadLayer.Row(Six, "Six more", PromptTrigger.Left), PadLayer.Row(Empty, "Empty it", ControllerButtons.R3),
     ]) { StopsWorld = true };
 
     /// <summary>Why the entry can lie on no slot now; null when it can.</summary>
@@ -104,7 +102,7 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
     {
         var (at, slot) = (PadSlots.ThumbOf(place), port.Slots[place]);
         return new(PadSlots.IdOf(place), PadElementKind.Entry, new((place < PadSlots.Near ? Left + Side : FarLeft) + at.X, SlotsTop + at.Y, SlotWidth, SlotHeight), slot.Empty ? $"Empty\nslot {place + 1}" : $"{slot.Name}\n{slot.Note}", Text)
-            { Button = at.Button, Trigger = at.Trigger, Marked = lies, Part = PadSlots.IdOf(place) == layers().Held(Id) ? layers().Filled(First) : 0 };
+            { Button = at.Button, Trigger = at.Trigger, Marked = lies };
     }
 
     public void Watch(PadFrame frame, double seconds)
@@ -120,8 +118,7 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
     {
         Six => true,
         Put or PadLayer.Back => !_far,
-        First => holds() == PadHoldMode.Hold && Can(Empty, focus),
-        Empty or EmptyToo => !_far && Filled(focus) is not null && !port.Locked(null),
+        Empty => !_far && Filled(focus) is not null && !port.Locked(null),
         _ => PadSlots.PlaceOf(action) is { } place && place >= PadSlots.Near == _far,
     };
 
@@ -139,11 +136,10 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
         switch (action)
         {
             case Six: (_far, _down, _held) = (!_far, !_far, 0); break;
-            case Empty or EmptyToo when Filled(focus) is { } place:
+            case Empty when Filled(focus) is { } place:
                 var name = port.Slots[place].Name;
                 port.Tell(port.Clear(place) ? $"{name} is off {PadSlots.NameOf(place, port.Family)}." : "Not possible now.");
                 break;
-            case First: Lay(0); break;
             case Put when focus is not null && PadSlots.PlaceOf(focus) is { } place: Lay(place); break;
             default: if (PadSlots.PlaceOf(action) is { } pressed && (PadSlots.ThumbOf(pressed).Button != ControllerButtons.Y || _open >= PadStack.QuietAfterA - 1e-9)) Lay(pressed); break;
         }

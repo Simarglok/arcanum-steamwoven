@@ -16,7 +16,7 @@ public partial class ViewerToolsApp
     /// The part of the stage "pad-slots" that lays things on the slots with the pad, in both looks and rule modes: a thing from the bag leaves the grid and comes back, another of its kind and a worn one are refused with the
     /// reason, a spell from its page goes on a slot with LT held and changes places with what lies on another, a skill comes by the entry the page Character uses. No press reaches the page or the world below.
     /// </summary>
-    private async Task PadPutAsync(string look, string thing, string alike, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<JoyButton, bool, Task> button, Func<float, Task> left)
+    private async Task PadPutAsync(string look, string thing, string alike, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<float, Task> left)
     {
         var (session, layers, casts) = (_areaSession!, _pad.Layers, _spellCasts);
         HotkeyEntry At(int place) => session.QueryHotkeys().Entries[place];
@@ -24,7 +24,6 @@ public partial class ViewerToolsApp
         string State() => $"{StackText()} top '{layers.Top.Layer.Id}' focus '{layers.Focus}' notice '{layers.Notice?.Invoke()}' entries {string.Join(", ", session.QueryHotkeys().Entries)}";
         bool Told(string words) => layers.Notice?.Invoke()?.Contains(words, StringComparison.Ordinal) == true;
         async Task Go(string id) { layers.SetFocus(id); await frames(2); require(layers.Focus == id, $"{look}: the focus is on {id}: {State()}"); }
-        async Task Empty() { await button(JoyButton.X, true); await frames(30); await button(JoyButton.X, false); }
 
         var free = Enumerable.Range(0, PadSlots.All).First(place => At(place).IsEmpty);
         await PadGoToAsync(PadTab.Inventory, require, press); await frames(2);
@@ -39,8 +38,8 @@ public partial class ViewerToolsApp
         var before = session.QueryHotkeys().Entries.ToArray();
         await Go("bag " + alike); await press(JoyButton.Y); await press(JoyButton.X);
         require(layers.Top is PadPutPage && Told("One of its kind") && session.QueryHotkeys().Entries.SequenceEqual(before) && InGrid(alike), $"{look}: another of the kind is refused with the reason: {State()}");
-        await Empty();
-        require(At(free).IsEmpty && InGrid(thing) && layers.Top is PadPutPage, $"{look}: X held empties the place in focus and the thing comes back: {State()}");
+        await press(JoyButton.RightStick);
+        require(At(free).IsEmpty && InGrid(thing) && layers.Top is PadPutPage, $"{look}: the right stick empties the place in focus and the thing comes back: {State()}");
         await press(JoyButton.B);
         require(layers.Top is PadBagPage && layers.Top.Elements().Any(element => element.Id == "bag " + thing), $"{look}: B leads back to the bag, where it lies: {State()}");
         require(session.QueryEquipment().Worn.Any(worn => worn.Slot == EquipmentSlot.Weapon), $"{look}: the hero holds a weapon");

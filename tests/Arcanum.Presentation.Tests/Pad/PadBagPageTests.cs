@@ -93,13 +93,13 @@ public sealed class PadBagPageTests
         }
     }
 
-    private static (Bag Bag, PadBagPage Page, PadStack Stack, PadDriver Pad) Open(bool choice = false, Action<Bag>? set = null, PadPutPageTests.Bar? buttons = null)
+    private static (Bag Bag, PadBagPage Page, PadStack Stack, PadDriver Pad) Open(bool choice = false, Action<Bag>? set = null, PadPutPageTests.Bar? buttons = null, PadHoldMode holds = PadHoldMode.Hold)
     {
         var bag = new Bag();
         set?.Invoke(bag);
         var frame = new PadPageFrame(bag.Game);
         PadStack stack = null!;
-        var page = new PadBagPage(bag, frame, choice, () => stack, buttons is null ? null : new PadPutPage(buttons, () => stack, () => PadHoldMode.Hold));
+        var page = new PadBagPage(bag, frame, choice, () => stack, buttons is null ? null : new PadPutPage(buttons, () => stack, () => holds), () => holds);
         stack = new(PadOriginalPage.Pages(() => { }, frame, page)) { OpenPages = frame.Open };
         if (choice) { bag.Choosing = true; bag.Game.Window = "choice"; }
         stack.Follow(choice ? PadPages.BagChoice : frame.Screen(bag.Game.Window));
@@ -547,10 +547,11 @@ public sealed class PadBagPageTests
     [TestMethod]
     public void With_toggle_one_press_starts_the_filling_and_a_second_one_stops_it()
     {
-        var (bag, page, stack, _) = Open();
+        Assert.AreEqual("hold", The(Open().Page, PadBagPage.Sort).Detail);
+        var (bag, page, stack, _) = Open(holds: PadHoldMode.Toggle);
         var pad = new PadDriver(stack, PadHoldMode.Toggle).Wait(.05);
         double Sign() => stack.Filled(PadBagPage.SortRow);
-        Assert.AreEqual((L3, PadBagPage.SortWord, "hold"), (The(page, PadBagPage.Sort).Button, The(page, PadBagPage.Sort).Text, The(page, PadBagPage.Sort).Detail), "the sign stands on the button of the page");
+        Assert.AreEqual((L3, PadBagPage.SortWord, ""), (The(page, PadBagPage.Sort).Button, The(page, PadBagPage.Sort).Text, The(page, PadBagPage.Sort).Detail), "the sign stands on the button of the page");
         pad.Press(L3).Wait(1);
         Assert.IsTrue(Sign() is > .6 and < .75 && The(page, PadBagPage.Sort).Part > .6);
         pad.Press(L3).Wait(2);
