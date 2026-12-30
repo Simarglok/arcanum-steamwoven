@@ -1,3 +1,4 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.World;
 using Godot;
@@ -76,6 +77,17 @@ public partial class ViewerToolsApp
         require(Focus() == "Quit" && panel.IsOpen, "then to Quit, which it does not press: " + Focus());
         Named("ChooseFolder").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         require(panel._padLine.Text.Contains("takes no gamepad", StringComparison.Ordinal), "the window of the system is told: " + panel._padLine.Text);
+        var archive = panel.HdArchive;
+        panel.HdArchive = new LauncherHdArchiveScreen(false);
+        foreach (var name in new[] { "HdPack2", "HdArchive" })
+        {
+            Named(name).GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            require(Focus() == name && panel._padLine.Text.EndsWith("a mouse there.", StringComparison.Ordinal), $"the windows of the HD pack row are told as well: {Focus()}, {panel._padLine.Text}");
+        }
+        panel.HdArchive.Begin(); panel.HdArchive = panel.HdArchive; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        require(Focus() == "HdArchive" && panel._padLine.Text.StartsWith("A Choose", StringComparison.Ordinal), $"the button that cancels an install opens no window: {Focus()}, {panel._padLine.Text}");
+        panel.HdArchive = archive;
+        Named("ChooseFolder").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var build = ((Control)panel._padLine.GetParent().FindChild("BuildInfo", true, false)).GetGlobalRect();
         require(!panel._padLine.GetGlobalRect().Intersects(build), $"the line leaves the build's name free: {panel._padLine.GetGlobalRect()}, {build}");
         Named("InstallFromSteam").GrabFocus(); await Press(JoyButton.A);

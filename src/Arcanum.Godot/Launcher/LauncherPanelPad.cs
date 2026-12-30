@@ -1,4 +1,5 @@
 using Arcanum.Input;
+using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
 using Godot;
 
@@ -22,7 +23,10 @@ public partial class LauncherPanel
         _backdrop.AddChild(_padLine);
     }
 
-    private bool OnSystemWindow(Control? focus) => focus is not null && (focus == _choose || focus == _install || focus == _steamChooseSource || focus == _steamChooseTarget);
+    private bool OnSystemWindow(Control? focus) => focus is not null && (focus == _choose || focus == _install || focus == _steamChooseSource || focus == _steamChooseTarget || OnHdWindow(focus));
+
+    /// <summary>The buttons of the HD pack row that open a window of the system: Custom, and the archive while none is being installed (it is Cancel then).</summary>
+    private bool OnHdWindow(Control? focus) => focus is not null && (focus == _hdArchive && !HdArchiveWorks || focus.Name.ToString() == "HdPack" + (int)HdPackSourceMode.Custom);
 
     private bool SystemWindowOpen => DialogOpen && DisplayServer.HasFeature(DisplayServer.Feature.NativeDialogFile);
 
@@ -39,7 +43,7 @@ public partial class LauncherPanel
         // A button that went away with the focus on it (a folder taken, another page) leaves none, and the engine would then take no direction.
         FocusFirst();
         var focus = GetViewport().GuiGetFocusOwner();
-        _padLine.Text = LauncherPadWords.Line(signs, PadBack(focus), _pages.Several, _openList is not null, OnSystemWindow(focus), _candidates.GetChildCount() > 0);
+        _padLine.Text = LauncherPadWords.Line(signs, PadBack(focus), _pages.Several, _openList is not null, OnSystemWindow(focus), _candidates.GetChildCount() > 0 && !OnHdWindow(focus));
         var size = GetViewport().GetVisibleRect().Size;
         _padLine.AddThemeFontSizeOverride("font_size", Math.Max(14, (int)Math.Round(18 * size.Y / 1080)));
         // In the strip under the panel, from its left edge; the build's name has the right corner.
