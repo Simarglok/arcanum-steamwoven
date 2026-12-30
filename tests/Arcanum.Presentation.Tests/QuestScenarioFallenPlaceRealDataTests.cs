@@ -99,4 +99,37 @@ public sealed class QuestScenarioFallenPlaceRealDataTests
             }
         }
     }
+
+    [TestMethod, TestCategory("RealData")]
+    public void A_creature_from_outside_the_window_that_joins_is_drawn_by_the_group_and_follows_also_after_a_load()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var world = QuestWorld.Open(root, Map, CrashSite);
+        world.StartRound(); world.StartAi();
+        const int East = 1453, Inner = East * 64 - 6;
+        var guest = world.Ai.Scene.Npcs.Where(n => n.Origin.X >> 6 == East && !world.Session.QueryNpcDeadByLife(n.Entity)).OrderBy(n => n.Origin.X).First().Entity;
+        while (world.Ai.Tile(guest) is { } at && at.X > Inner) world.Ai.BeginCritterUntestedStep(guest, new(at.X - 1, at.Y), true);
+        // The window around the second sector to the west has the creature's first cell in its ring and the cell it stands on inside.
+        var shown = world.StreamWindow(Map, new(East - 2, CrashSite.Y >> 6));
+        var row = new AreaOutsideBodies(shown.Area.Snapshot).Here(shown.Session).Single(body => body.Entity == guest).Row;
+        var stood = shown.Session.QueryNpcPlace(guest)!.Value.World;
+
+        Assert.AreEqual(GameSessionDisposition.Changed, shown.Session.ForceJoinParty(shown.Session.Version, guest).Disposition);
+        shown.BindFollowers();
+        Assert.AreEqual(stood, Led(shown, "joined"), "it joins where it stands");
+        shown.SaveAndLoad(); shown.BindFollowers();
+        Assert.AreEqual(stood, Led(shown, "after a load"));
+        shown.StartRound(); shown.StartAi(); shown.Frames(240);
+        var now = AreaRoundScan.Companions((AreaGridSession)shown.Hero.Session!, shown.Group()).Single(c => c.Entity == guest).World;
+        Assert.IsTrue(Math.Abs(now.X - shown.HeroCell.X) < Math.Abs(stood.X - shown.HeroCell.X), $"it comes to the hero at {shown.HeroCell}: from {stood} to {now}");
+
+        CellCoord Led(QuestWorld at, string when)
+        {
+            var companion = at.Group()?.Companions.SingleOrDefault(c => c.Entity == guest);
+            Assert.IsNotNull(companion, when + ": the group has it");
+            Assert.IsTrue(companion.Template.Commands.Count > 0, when + ": with a body");
+            Assert.IsTrue(companion.Template.Commands.All(c => c.Identity == row.Key), when + ": the one body of its row, so it is not drawn twice");
+            return AreaCompanionPlacement.Where(at.Session, new(at.MapNumber), guest).Placement!.Value.World;
+        }
+    }
 }
