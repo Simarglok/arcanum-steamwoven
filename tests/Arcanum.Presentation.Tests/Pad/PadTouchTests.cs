@@ -333,4 +333,23 @@ public sealed class PadTouchTests
         Assert.HasCount(1, finger.Clicks);
         CollectionAssert.AreEqual(new[] { "choose" }, page.Done);
     }
+
+    [TestMethod]
+    public void A_double_tap_over_a_change_of_menu_and_movie_acts_once()
+    {
+        var (screen, skipped) = (PadPages.Menu, 0);
+        var stack = new PadStack(new PadPages(name => new PadOriginalPage(name), new TestPage(new(PadPages.Menu, PadLayer.Row("choose", "Choose", A))),
+            new PadShowPage(PadPages.Movie, "Skip", null, () => screen == PadPages.Movie, _ => { skipped++; screen = PadPages.Menu; })));
+        stack.Follow(screen);
+        var pad = new PadDriver(stack).Wait(.05);
+        PadFinger finger = null!;
+        // A click on the line of the menu starts the movie.
+        finger = new(pad) { Follow = () => { if (finger.Clicks.Count == 1 && skipped == 0) screen = PadPages.Movie; stack.Follow(screen); } };
+        finger.Tap(700, 300).Tap(700, 300);
+        Assert.AreEqual((1, 0, PadPages.Movie), (finger.Clicks.Count, skipped, stack.Top.Layer.Id), "the second tap does not skip what the first one began");
+        finger.Frames(30).Tap(700, 300).Tap(700, 300);
+        Assert.AreEqual((1, 1, PadPages.Menu), (finger.Clicks.Count, skipped, stack.Top.Layer.Id), "nor does it press the menu that came back");
+        finger.Frames(30).Tap(700, 300).Tap(700, 300);
+        Assert.AreEqual((3, 1), (finger.Clicks.Count, skipped), "on one page both count");
+    }
 }
