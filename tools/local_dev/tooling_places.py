@@ -104,7 +104,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     """) + _in("steamwoven_ui.kit", """
     assemble pack_plan
     """) + _in("steamwoven_ui.maps", """
-    map_backdrop map_cover marker_faces
+    map_backdrop map_buttons map_cover marker_faces
     """) + _in("steamwoven_ui.materials", """
     brass cutouts rag_paper surface_compose
     """) + _in("steamwoven_ui.menus", """

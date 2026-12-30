@@ -2959,6 +2959,16 @@ PY -B tools/steamwoven_ui/menus/toggle_kit.py build --out <dir>            # har
 PY -B tools/steamwoven_ui/menus/toggle_kit.py compare --masters <dir>      # mean light by sector and radius, original -> part
 PY -B tools/steamwoven_ui/menus/toggle_kit.py self-test
 `PY` is the private venv of `schematic.py`. It reads the two census frames of art 747 only; no Codex and no old HD pack.
+## Steamwoven Zoom and Whole map buttons (ARC-UI-6769)
+
+```sh
+PY -B tools/steamwoven_ui/maps/map_buttons.py build --out <dir>            # plate.mapzoombut, plate.mapwholebut and their _pressed, below local/steamwoven-ui
+PY -B tools/steamwoven_ui/maps/map_buttons.py measure --masters <dir>      # the ring's circle, the places of lamp, map, rim and handle, mean colours: original -> part
+PY -B tools/steamwoven_ui/maps/map_buttons.py self-test
+```
+
+`PY` is the private venv of `schematic.py`. It reads the census frames of arts 811 and 812 and the HD continent picture of ARC-RENDER-3065 (`local/hd-maps`). The pictures in the game: the variant `kit` with `--windows map`, `ARC_STEAMWOVEN_BIGBUTTONS=1` and `ARC_STEAMWOVEN_BIGBUTTONS_ONLY='map-(zoom|whole)'`.
+
 ## Steamwoven common brass (ARC-UI-2934)
 
 `tools/steamwoven_ui/materials/brass.py` (private venv of `schematic.py`) holds the wear that every brass part of the kit shares (SWI-KIT-9): `worn(picture, cover, at=(x, y))` lays it over a part's own form and light, `cover` says where the brass is, `at` is the picture's corner on the window in px, so parts that meet share one surface. It keeps the mean colour of every place of about 22 px. Check: `python3 -B tools/steamwoven_ui/materials/brass.py self-test`.

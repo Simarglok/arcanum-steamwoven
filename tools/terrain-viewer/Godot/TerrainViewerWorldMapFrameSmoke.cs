@@ -93,6 +93,8 @@ public partial class ViewerToolsApp
                 if (!kit) continue;
                 RequireLensPlace(tag, name, view, require);
                 require(view._coverFromKit, $"[{tag}] the {name} view's brass cover is the kit's part");
+                var flat = view._faces._items.Select(item => item.Art).Order();
+                require(flat.SequenceEqual([AreaWorldMapArtLayout.ZoomArt, AreaWorldMapArtLayout.WholeArt]), $"[{tag}] the {name} view draws the Zoom and Whole map buttons from the kit (from the kit {string.Join(",", flat)})");
                 require(view.ReadoutForSelfTest() is not null, $"[{tag}] the {name} view writes the readouts");
                 using var image = GetViewport().GetTexture().GetImage();
                 Color Pixel(double x, double y) { var at = view.WindowPointForSelfTest(x, y); return image.GetPixel(Math.Clamp((int)at.X, 0, image.GetWidth() - 1), Math.Clamp((int)at.Y, 0, image.GetHeight() - 1)); }
