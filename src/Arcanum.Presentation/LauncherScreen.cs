@@ -122,6 +122,9 @@ public sealed class LauncherScreen
     /// <summary>Whether a start looks for a newer build. (ARC-DEV-6399)</summary>
     public void SetLookForUpdates(bool on) { Settings = Settings with { LookForUpdates = on }; Notice = null; }
 
+    /// <summary>The folder of the HD archives, null to forget it; stored by the host at once, and kept here so that Play does not write the older one. (ARC-DEV-6659)</summary>
+    public void SetHdArchiveFolder(string? folder) => Settings = Settings with { HdArchiveFolder = folder };
+
     /// <summary>The newer build to remember; stored by the host at once, and kept here so that Play does not write an older memory. (ARC-DEV-6423)</summary>
     public void SetFoundUpdate(LauncherFoundUpdate? found) => Settings = Settings with { FoundUpdate = found };
 

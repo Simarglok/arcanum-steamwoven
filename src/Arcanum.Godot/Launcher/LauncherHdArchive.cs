@@ -12,28 +12,82 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 internal sealed class LauncherHdArchive
 {
-    private static readonly TimeSpan LeaveAlone = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan LeaveAlone = TimeSpan.FromSeconds(5), FolderPatience = TimeSpan.FromSeconds(10);
     private readonly LauncherPanel _panel;
     private readonly HdArchiveInstaller _installer;
     private readonly LauncherHdArchiveScreen _screen = new(OperatingSystem.IsWindows());
     private readonly Action _release;
     private readonly Func<HdArchiveDescription, IReadOnlyList<string>> _installed;
-    private CancellationTokenSource? _work;
+    private readonly HdArchiveFolderPort _folder;
+    private HdArchiveDescription? _here;
+    private bool _hereKnown;
+    private CancellationTokenSource? _work, _look;
     private long _done, _all;
     private volatile bool _exchanging;
 
     /// <param name="release">Lets go of every picture and font of the HD the launcher holds.</param>
     /// <param name="installed">Turns HD on with the pack source Auto and tells what the player should know about what the game reads now.</param>
-    public LauncherHdArchive(LauncherPanel panel, HdArchiveInstaller installer, HdArchiveRepair repair, Action release, Func<HdArchiveDescription, IReadOnlyList<string>> installed)
+    public LauncherHdArchive(LauncherPanel panel, HdArchiveInstaller installer, HdArchiveRepair repair, Action release, Func<HdArchiveDescription, IReadOnlyList<string>> installed, HdArchiveFolderPort folder)
     {
-        (_panel, _installer, _release, _installed) = (panel, installer, release, installed);
+        (_panel, _installer, _release, _installed, _folder) = (panel, installer, release, installed, folder);
         panel.HdArchivePressed += Press;
         panel.HdArchiveChosen += path => _ = InstallAsync(path);
+        panel.HdArchiveFolderChosen += Watch;
         panel.QuitRequested += Cancel;
         panel.TreeExiting += Cancel;
+        panel.TreeExiting += () => _look?.Cancel();
         _screen.Installed(null, null, repair);
+        _screen.Look(folder.Get());
         Show();
-        _ = InspectAsync(repair);
+        Ready = StartAsync(repair);
+    }
+
+    /// <summary>The first look at the installed HD and then into the folder of the archives, for the self-test to await.</summary>
+    internal Task Ready { get; }
+
+    private async Task StartAsync(HdArchiveRepair repair)
+    {
+        await InspectAsync(repair);
+        if (!_screen.Working) await LookAsync(); // else the end of the install looks
+    }
+
+    /// <summary>Another folder to look into, or null for none.</summary>
+    private void Watch(string? folder)
+    {
+        if (_screen.Working) return;
+        _folder.Set(folder);
+        _ = LookAsync();
+    }
+
+    /// <summary>Looks for a newer archive on a worker, which no quit and no Play waits for: a cloud program's disk may hold it as long as it likes.</summary>
+    internal async Task LookAsync()
+    {
+        _look?.Cancel();
+        var folder = _folder.Get();
+        _screen.Look(folder);
+        Show();
+        if (folder is null || !_hereKnown) return; // without the installed HD every archive would seem newer; the start looks when it knows it
+        var own = _look = new CancellationTokenSource();
+        var (installed, clock) = (_here, Stopwatch.StartNew());
+        HdArchiveLookResult result;
+        try
+        {
+            var task = Task.Run(() => HdArchiveLook.In(folder, installed, HdFileProbe.Place, cancel: own.Token));
+            if (await Task.WhenAny(task, Task.Delay(FolderPatience)) != task && Mine()) { _screen.LookWaits(); Show(); }
+            result = await task;
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception error)
+        {
+            GD.PrintErr($"ARC-DEV-6659 look for an HD archive FAILED: {error.GetType().Name}");
+            result = new(HdArchiveLookStatus.NoFolder);
+        }
+        if (!Mine()) return;
+        // No name of a folder or a file is printed: a cloud program puts the account into them.
+        GD.Print($"ARC-DEV-6659 look for an HD archive status={result.Status} place={result.Place} created={result.Archive?.Created.ToString("O") ?? "none"} installed={installed?.Created.ToString("O") ?? "none"} ms={clock.ElapsedMilliseconds}");
+        _screen.Looked(result);
+        Show();
+        bool Mine() => _look == own && !own.IsCancellationRequested && GodotObject.IsInstanceValid(_panel);
     }
 
     private void Cancel() => _work?.Cancel();
@@ -41,7 +95,11 @@ internal sealed class LauncherHdArchive
 
     private void Press()
     {
-        if (!_screen.Working) { _panel.PickHdArchive(); return; }
+        if (!_screen.Working)
+        {
+            if (_screen.Offer?.File is { } found) _ = InstallAsync(found); else _panel.PickHdArchive();
+            return;
+        }
         Cancel();
         _screen.Stop();
         Show();
@@ -55,12 +113,15 @@ internal sealed class LauncherHdArchive
             var task = Task.Run(() => { _installer.Sweep(); return _installer.Inspect(); });
             _ = ViewerEngineTeardown.Work.Track(task);
             var (installed, problem) = await task;
+            if (_hereKnown) return; // an install ended meanwhile and knows better
+            _here = installed;
             if (_screen.Working || !GodotObject.IsInstanceValid(_panel)) return;
             GD.Print($"ARC-DEV-6658 installed HD created={installed?.Created.ToString("O") ?? "none"} problem={problem ?? "none"} repair={repair}");
             _screen.Installed(installed, problem, repair);
             Show();
         }
         catch (Exception error) { GD.PrintErr($"ARC-DEV-6658 installed HD FAILED: {error.GetType().Name}: {error.Message}"); }
+        finally { _hereKnown = true; }
     }
 
     internal async Task InstallAsync(string archive)
@@ -108,8 +169,20 @@ internal sealed class LauncherHdArchive
             _screen.Ended(end, notes);
         }
         Show();
+        if (end is { Status: HdArchiveStatus.Installed, Archive: { } now })
+        {
+            (_here, _hereKnown) = (now, true);
+            _folder.Set(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(archive)));
+        }
+        else if (!_screen.Looking) return;
+        await LookAsync();
     }
 }
+
+/// <summary>Where the launcher keeps the folder of the archives.</summary>
+/// <param name="Get">The folder, null for none.</param>
+/// <param name="Set">Stores another one, or null to forget it.</param>
+internal sealed record HdArchiveFolderPort(Func<string?> Get, Action<string?> Set);
 
 /// <summary>The HD in the game's user folder as every start reads it: after an exchange that was cut off, first the old folders come back; while that is not possible,
 /// neither the pack nor the kit is read, never a mix of two. (ARC-DEV-6658)</summary>
