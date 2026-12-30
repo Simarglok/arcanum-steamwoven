@@ -44,6 +44,9 @@ public sealed class PadLayer
     /// <summary>This screen has no layer of its own yet: the original's picture stays, with the focus it gives the pad, and gets the presses as before.</summary>
     public bool OriginalWindow { get; init; }
 
+    /// <summary>The prompts stand over everything the game draws, a movie too.</summary>
+    public bool Topmost { get; init; }
+
     /// <summary>The Menu button opens the game menu here, or closes it. Off where the game waits for an answer.</summary>
     public bool MenuActs { get; init; } = true;
 

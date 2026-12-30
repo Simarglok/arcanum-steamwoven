@@ -404,8 +404,19 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **Saves:** A saves or loads, X deletes, B goes back. A new save needs no name; on its row Y [types one](#typing-arc-gpad-6623).
 - **A question of the game is one layer over all others** (`PadQuestionPage`, `ViewerPadMenu.Question`): to the main menu, out of the program, over a save, of a save to delete, and the box of an unusable HD pack. A chooses, B gives the second answer. It opens on the first answer, and on the second when the first loses something (a save, play that is not saved): `firstLoses`. The original's box stays open
   but unseen, and is there again with the mouse in hand; then it answers a press of the pad itself, but an A that would lose something only takes the pad in hand. Behind the bug report and the owner checks nothing is asked. **A new question is one entry of `PadMenuQuestions.All`.**
-- **NOT READY:** the main menu's other windows, the new character and the death screen take the pad as before ([#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624)).
 - **Check:** `./arcanum smoke pr --stages pad`, `PadMenuPagesTests`.
+
+#### From the start to the end (ARC-GPAD-6624)
+
+- **Before the game the pad always has its layers:** in the main menu with everything that belongs to it (movies, options, saves, letters, editor, opening shop), whatever the line Controls says, as long as a pad is in hand (`ViewerPad.LayersRule`, `IViewerPadPort.BeforeGame`). Otherwise the option could not be reached.
+  Mouse and keyboard see the original's windows, also with a pad lying plugged in. **In the game itself only "A Direct" does it**, so without it the player makes a hero with the pad's pages and has the old handling from the first step on, until [#6626](https://github.com/Simarglok/arcanum-steamwoven/issues/6626).
+- **Main menu** (`PadMenuPage`): the original's pictures and their own lit line. B leads back and does nothing at the first window, also as the press that takes the pad in hand; the way out is "Exit Game". Escape is unchanged. Ready heroes: every direction turns, A starts. New character: up and down choose the row, left and right go through its values both ways, A goes on to the next one, types the name or accepts.
+  The line in focus is lit again when the pad is taken in hand after the mouse had moved.
+- **Movies and slides** (`PadShowPage`): A or B skips one movie, as a key does; at slides A goes on and B leaves the show. The prompts stand over the movie and only while a press does something, so never over the loading picture. The start-up movies hear the pad before the world's frames run, the press that takes it in hand included.
+- **Death:** by the rules Steamwoven the question to load the newest save is a question of the pad (an entry of `PadMenuQuestions.All`); Original asks nothing and shows only the slide.
+- **Launcher** (`LauncherPanelPad`, `LauncherPadWords`): the engine moves the focus and A presses, as before. B closes an open list, else goes to the first page, else closes the steps for Steam, else goes to Quit, which it does not press; while something is unpacked or copied it goes to Cancel. LB and RB turn the pages. A line under the panel names the buttons while a pad is in hand.
+- **NOT READY:** the windows of the system that pick a folder or a file take no pad; the launcher says so ([#6707](https://github.com/Simarglok/arcanum-steamwoven/issues/6707)). "Install from Steam" needs a command pasted into Steam's console, so a keyboard.
+- **Check:** the way in two parts that meet at the main menu: the stage `launcher` presses Play with A and finds the main menu, `./arcanum smoke pr --stages pad-start` goes on from there (`--env ARC_PAD_START_CAPTURE=PREFIX` saves pictures, `ARC_PAD_START_SIZE=2134x1200` lays the game out for a size, `ARC_PAD_START_HD=1` draws in HD), the launcher part of the self-test, `PadMenuPagesTests`.
 
 #### The target in the world (ARC-GPAD-6595)
 
@@ -440,7 +451,6 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **The keyboard of the system.** Godot 4.7.2 has no virtual keyboard on Windows (`DisplayServerWindows::has_feature` does not name `FEATURE_VIRTUAL_KEYBOARD`, and `LineEdit` asks for none without it), so the game opens none. One the player opens sends keys, which count as a keyboard.
   Not known without the device: whether it opens by itself, and whether the pad's buttons reach the game as well while it is open.
 - **Orders typed to companions** stay with the keyboard.
-- **NOT READY:** the rest of the new character's window is [#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624).
 - **Check:** `PadTypingPageTests`, `./arcanum smoke pr --stages pad`.
 
 #### The choice of a target (ARC-GPAD-6610)
@@ -625,7 +635,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **Leaving** by B, View, LB or RB with points spent asks (`PadAnswersPage`): keep, stay here, take back. It is the pad's question alone: a sheet closed with the mouse, a key or by the game keeps the points silently, and under the game menu the sheet stays open. "Take back" gives back every step the rules allow until none is left.
 - **Y** lists the levelling schemes; a choice buys nothing now.
 - **Another person's sheet**, a companion's or one from a talk or a spell, is the same page to look at, with the name in the place of the tabs. LB and RB lead to the next companion, as the arrows of the original.
-- **A new character:** the editor in the main menu is the same page over the draft (`PadPages.NewCharacter`), with "Go on" in the panel for the original's Accept. B goes back and asks first when points were given, since the way back drops the character. The windows before and after it are still the original's ([#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624)).
+- **A new character:** the editor in the main menu is the same page over the draft (`PadPages.NewCharacter`), with "Go on" in the panel for the original's Accept. B goes back and asks first when points were given, since the way back drops the character. The windows before it keep the original's picture ([the way from the start](#from-the-start-to-the-end-arc-gpad-6624)).
 - **A skill on a button:** X on prowling, pick pocket, disarm traps and repair, where nothing was spent on it now, opens [the choice of the button](#a-spell-a-thing-or-a-skill-on-a-button-arc-gpad-6613). Where X has just taken a point back it does nothing more until the focus has moved. The draft of a new character and another person's sheet have none.
 - **Check:** the stage `pad` in both rule modes, with HD on and off, with two companions and the editor; `PadCharacterPageTests`.
 

@@ -28,8 +28,9 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     void IViewerPadPort.ConnectionChanged(long id, bool connected) => WorldConnectionChanged(id, connected);
     void IViewerPadPort.EndStickFollow() => _camera?.EndStickFollow(); // the walk it orders is not followed
     // A change of place that waits for its fade takes no press either, as HandleWorldPulse has it.
-    string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || HeroDeathCovering || MovieCovering || ReportWindowOpen || PaletteOpen ? PadPages.OutsidePanel
-        : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? ((IViewerPadPagesHost)this).TradeWith(shop: true) is not null ? PadPages.Shop : !MainMenuOpen ? PadPages.OutsidePanel : PadMenuPage.Shows(menu.Window) ? PadPages.Menu : menu is { Window: AreaMenuWindow.CharacterEditor, QuitPending: false } ? PadPages.NewCharacter : PadPages.OutsidePanel : WindowScreen;
+    string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || ReportWindowOpen || PaletteOpen ? PadPages.OutsidePanel
+        : MovieCovering ? PadPages.Movie : HeroDeathCovering ? PadPages.Slides
+        : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? ((IViewerPadPagesHost)this).TradeWith(shop: true) is not null ? PadPages.Shop : !MainMenuOpen || BarterOpen ? PadPages.OutsidePanel : PadMenuPage.Shows(menu.Window) ? PadPages.Menu : menu is { Window: AreaMenuWindow.CharacterEditor, QuitPending: false } ? PadPages.NewCharacter : PadPages.OutsidePanel : WindowScreen;
     // The quantity box is a question over the window that asked, and the Fate Points window is no mode of the stack.
     private string WindowScreen => _inventoryPanel is { IsOpen: true, TargetPicking: true, Holder: null } ? PadPages.BagChoice : _interfaceWindows.Stack.Modes is var modes && modes[^1] == InterfaceMode.QuantityPicker ? ScreenOf(modes[^2])
         : modes[^1] == InterfaceMode.WorldMap && _worldMapPanel is { ArtMode: true, ArtView.Kind: AreaWorldMapKind.Town } ? PadPages.TownMap
@@ -133,12 +134,21 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     private bool ReportWindowOpen => BugReportOpen || OwnerQaOpen;
     AreaMainMenu? IViewerPadMenuHost.Menu => MainMenuOpen && !ReportWindowOpen ? _mainMenu : null;
     AreaSaveList? IViewerPadMenuHost.Saves => SaveListOpen && !ReportWindowOpen ? _saveList : null;
-    void IViewerPadMenuHost.RunMenu(Func<AreaMenuCommand> step) => MainMenuCommand(step);
+    void IViewerPadMenuHost.RunMenu(Func<AreaMenuCommand> step, bool cancels) => MainMenuCommand(step, cancels);
     void IViewerPadMenuHost.RunSaves(Func<AreaSaveCommand> step) => SaveListCommand(step);
     void IViewerPadMenuHost.LeaveSaves() => CancelSaveList();
     MapNoteEntry? IPadNotePort.Note => WorldMapOpen && _mapNote.IsOpen && _worldMapPanel is { EditingNote: true } && !MainMenuOpen && !SaveListOpen && !ReportWindowOpen ? _mapNote : null;
     void IPadNotePort.EndNote(bool accept) => EndMapNote(accept);
     AreaQuitPanel? IViewerPadMenuHost.QuitBox => _quitPanel;
+    string? IViewerPadMenuHost.DeathQuestion => ReportWindowOpen ? null : _heroDeathPanel?.Asks;
+    void IViewerPadMenuHost.AnswerDeath(bool load) => AnswerHeroDeath(load, "controller");
+    // The loading picture is no movie: it stays as long as the loading takes.
+    bool IViewerPadMenuHost.MovieRuns => MovieCovering && !_pictureShowing && _moviePlayback is not null;
+    bool IViewerPadMenuHost.SlideRuns => _heroDeath.Stage == AreaDeathStage.Slide;
+    void IViewerPadMenuHost.EndMovie() => _moviePlayback?.Skip();
+    void IViewerPadMenuHost.EndSlide(bool all) { if (_heroDeathHost is { } host) _heroDeath.Input(all, host); }
+    // A movie without a session plays before the first menu.
+    bool IViewerPadPort.BeforeGame => _mainMenu is { Root: AreaMenuWindow.Main } || MovieCovering && _areaSession is null;
     HdPackProblemPanel? IViewerPadMenuHost.HdPackBox => _hdPackProblemPanel;
 
     void IViewerPadMenuHost.PressMenu()
@@ -153,11 +163,12 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     {
         if (_quitPanel is { } quit) quit.StandsBack = on;
         if (_hdPackProblemPanel is { } hd) hd.StandsBack = on;
+        if (_heroDeathPanel is { } death) death.QuestionStandsBack = on && !ReportWindowOpen;
         if (_saveListPanel is { } saves) saves.QuestionStandsBack = on && !ReportWindowOpen;
         if (_mainMenuPanel is { } panel) panel.QuestionStandsBack = on && !ReportWindowOpen;
         if (_mainMenu is not { } menu || menu.PadInHand == on) return;
         menu.PadInHand = on;
-        if (MainMenuOpen) RenderMainMenu();
+        if (MainMenuOpen) { RenderMainMenu(); if (on) _mainMenuPanel!.LightFocus(); }
     }
 
     AreaConversationPanel? IViewerPadPort.Talk => _conversationPanel;

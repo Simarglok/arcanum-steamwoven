@@ -210,6 +210,7 @@ STAGE_PASS = {
     "press-key": "native-smoke press-key PASS",
     "pad-choice": "native-smoke pad-choice PASS",
     "pad-slots": "native-smoke pad-slots PASS",
+    "pad-start": "native-smoke pad-start PASS",
     "pad-turn": "native-smoke pad-turn PASS",
     "pad-target": "native-smoke pad-target PASS",
     "pad-target-menu": "native-smoke pad-target-menu PASS",
@@ -463,6 +464,7 @@ ALONE_STAGES = frozenset({
     "pad-choice",
     "pad-map",
     "pad-slots",
+    "pad-start",
     "pad-target",
     "pad-target-menu",
     "pad-turn",
@@ -640,6 +642,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "bar": _needs(**_MENU),
     "death": _needs(**_MENU),
     "slides": _needs(**_MENU),
+    "pad-start": _needs(**_MENU),  # the way from the main menu to the first step with a simulated pad alone, then the hero's death
     "perf-menu": _needs(**_MENU),
     "scene": _needs(map=SCENE_MAP, not_maps=(MAIN_MAP,), menu=True, own=True),
     "plants": _needs(**_MAIN_ONLY, sector=WILD, only_sector=True),

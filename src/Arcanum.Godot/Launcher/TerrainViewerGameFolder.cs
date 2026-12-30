@@ -149,7 +149,7 @@ public partial class TerrainViewerApp
         screen.SetWindowMode(_launcherSettings.Display.WindowMode, _launcherSettings.Display.Kind); // F11 works before the screen opens too
         if (_launcherPanel is null)
         {
-            _launcherPanel = new LauncherPanel(); AddChild(_launcherPanel);
+            _launcherPanel = new LauncherPanel { Pad = () => _pad.Controllers is { Device: Arcanum.Input.ActiveDevice.Pad } pad ? pad.PadFamily : null }; AddChild(_launcherPanel);
             _launcherPanel.CandidateRequested += index => LauncherChange(launcher => launcher.UseCandidate(index));
             _launcherPanel.FolderChosen += path => LauncherChange(launcher =>
             {

@@ -118,6 +118,7 @@ public partial class ViewerToolsApp
                         // Only when named, the choice of a target for a spell, an item, a skill, a throw and an order: with the mouse and with a simulated pad (--hero, the town window).
                         if (only?.Contains("pad-choice") == true) await RunPadChoiceStageAsync();
                         // Only when named, a whole turn-based fight with a simulated pad in both rule modes, normal and fast (--hero, a map with a monstrous NPC).
+                        if (only?.Contains("pad-start") == true) await RunPadStartStageAsync();
                         if (only?.Contains("pad-turn") == true) await RunPadTurnStageAsync();
                         // Only when named, the ten slots and the two last actions with a simulated pad (--hero, a whole map).
                         if (only?.Contains("pad-slots") == true) await RunPadSlotsStageAsync();

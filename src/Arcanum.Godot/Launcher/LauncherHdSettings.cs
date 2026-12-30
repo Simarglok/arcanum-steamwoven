@@ -209,12 +209,14 @@ public sealed class LauncherHdSettings
                 var folder = ok && paths.Length > 0 ? paths[0] : "";
                 Callable.From(() => PackFolderChosen(folder)).CallDeferred();
             }));
+        _panel.DialogOpen = failure == Error.Ok;
         if (failure != Error.Ok) Problem("the folder dialog did not open (" + failure + ")");
     }
 
     /// <summary>The folder the dialog returned, empty when it was cancelled. While Play is under way or after the screen closed the setting stays as it is.</summary>
     internal void PackFolderChosen(string folder)
     {
+        _panel.DialogOpen = false;
         if (folder.Length == 0 || _port.Closed()) return;
         if (folder.Length > AreaGameSettingsCodec.MaxPath || !ArcanumConfig.ValidValue(folder) || !System.IO.Directory.Exists(folder)) { Problem("that folder cannot be used"); return; }
         _port.Save(_port.Settings() with { HdPackSource = HdPackSourceMode.Custom, HdPackPath = folder });

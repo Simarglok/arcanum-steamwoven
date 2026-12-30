@@ -1,3 +1,4 @@
+using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.World;
 using Godot;
@@ -36,6 +37,7 @@ public partial class ViewerToolsApp
         }
         require(System.IO.File.ReadAllText(settingsPath).Contains("strip glow strength=strong", StringComparison.Ordinal), "the lines are in the one settings file");
         await LauncherReachForSelfTest(require);
+        await LauncherPadForSelfTest(require);
         var others = new GameSettingsStore(false).Load() with { HdEffects = HdEffects.Defaults };
         await Press("EffectsDefaults");
         require(new GameSettingsStore(false).Load() == others, "Back to defaults resets this tab alone");
@@ -46,6 +48,65 @@ public partial class ViewerToolsApp
         panel.HdForSelfTest(true);
         await Press("TabHdEffects"); await Press("EffectsDefaults"); await Press("TabSettings");
         GD.Print("ARC-UI-6538 self-test launcher tab PASS rows saved, defaults, reach, HD Off");
+    }
+
+    /// <summary>B, LB and RB on the launcher screen, the line of the buttons under it, and the focus that is never lost.</summary>
+    private async Task LauncherPadForSelfTest(Action<bool, string> require)
+    {
+        var (panel, viewport) = (_launcherPanel!, (SubViewport)GetViewport());
+        var (hand, was) = (panel.Pad, viewport.Size);
+        viewport.Size = new(1280, 800);
+        for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        async Task Press(JoyButton button)
+        {
+            foreach (var down in new[] { true, false }) { viewport.PushInput(new InputEventJoypadButton { ButtonIndex = button, Pressed = down, Device = SimulatedPadId }); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        }
+        string Focus() => viewport.GuiGetFocusOwner()?.Name.ToString() ?? "none";
+        Control Named(string name) => (Control)panel._contents.FindChild(name, true, false);
+        panel.Pad = () => null; await Press(JoyButton.DpadDown);
+        require(!panel._padLine.Visible, "with the mouse in hand no button is named");
+        panel.Pad = () => Arcanum.Input.GlyphFamily.Xbox;
+        panel._pages.Turn(0);
+        Named("Play").GrabFocus(); await Press(JoyButton.RightShoulder);
+        require(panel._pages.Shown == 1 && Focus() == "TabHdEffects" && panel._padLine.Text == "A Choose   B Back   LB RB Pages", $"RB turns the page: {panel._pages.Shown}, {Focus()}, {panel._padLine.Text}");
+        viewport.GuiReleaseFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        require(Focus() != "none", "the focus is never lost");
+        await Press(JoyButton.B);
+        require(panel._pages.Shown == 0, "B leads back to the first page");
+        await Press(JoyButton.B); await Press(JoyButton.B);
+        require(Focus() == "Quit" && panel.IsOpen, "then to Quit, which it does not press: " + Focus());
+        Named("ChooseFolder").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        require(panel._padLine.Text.Contains("takes no gamepad", StringComparison.Ordinal), "the window of the system is told: " + panel._padLine.Text);
+        var archive = panel.HdArchive;
+        panel.HdArchive = new LauncherHdArchiveScreen(false);
+        foreach (var name in new[] { "HdPack2", "HdArchive" })
+        {
+            Named(name).GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            require(Focus() == name && panel._padLine.Text.EndsWith("a mouse there.", StringComparison.Ordinal), $"the windows of the HD pack row are told as well: {Focus()}, {panel._padLine.Text}");
+        }
+        panel.HdArchive.Begin(); panel.HdArchive = panel.HdArchive; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        require(Focus() == "HdArchive" && panel._padLine.Text.StartsWith("A Choose", StringComparison.Ordinal), $"the button that cancels an install opens no window: {Focus()}, {panel._padLine.Text}");
+        Named("Quit").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        require(panel._padLine.Text.Contains("B To Cancel", StringComparison.Ordinal), "while an archive is unpacked B is named for its Cancel: " + panel._padLine.Text);
+        await Press(JoyButton.B);
+        require(Focus() == "HdArchive", "and leads there, not to Quit: " + Focus());
+        panel.HdArchive = archive;
+        Named("ChooseFolder").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        var build = ((Control)panel._padLine.GetParent().FindChild("BuildInfo", true, false)).GetGlobalRect();
+        require(!panel._padLine.GetGlobalRect().Intersects(build), $"the line leaves the build's name free: {panel._padLine.GetGlobalRect()}, {build}");
+        Named("InstallFromSteam").GrabFocus(); await Press(JoyButton.A);
+        require(panel._steamGuide.Visible, "A opens the steps for Steam");
+        await Press(JoyButton.B);
+        require(!panel._steamGuide.Visible && Focus() == "InstallFromSteam", "B closes them: " + Focus());
+        panel._screen.GrabFocus(); await Press(JoyButton.A);
+        require(panel._screen.GetPopup().Visible, "A opens a list");
+        await Press(JoyButton.B);
+        require(!panel._screen.GetPopup().Visible && Focus() == "HdScreen" && panel._pages.Shown == 0, "B closes the list and does nothing else: " + Focus());
+        var (line, size) = (panel._padLine.GetGlobalRect(), viewport.GetVisibleRect().Size);
+        require(line.Position.X >= 0 && line.End.X <= size.X && line.End.Y <= size.Y && !line.Intersects(panel._panel.GetGlobalRect()), $"the line lies under the panel, whole: {line}, panel {panel._panel.GetGlobalRect()}");
+        (panel.Pad, viewport.Size) = (hand, was);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        GD.Print("self-test launcher pad PASS B, pages, lists, prompts, focus");
     }
 
     /// <summary>At 1280x800 nothing of the shown page is cut, and from the tab every control on the screen that takes a choice is reached with the arrows (the gamepad's cross) and with Tab, and lies under its own pointer.</summary>
@@ -112,6 +173,14 @@ public partial class ViewerToolsApp
                 await Shot("hd-off");
                 await Effects(HdEffects.Defaults);
                 await Shot("settings");
+                if (folder is { Length: > 0 })
+                {
+                    var hand = panel.Pad; panel.Pad = () => Arcanum.Input.GlyphFamily.Xbox;
+                    await Shot("pad");
+                    ((Control)panel._contents.FindChild("ChooseFolder", true, false)).GrabFocus();
+                    await Shot("pad-folder");
+                    panel.Pad = hand;
+                }
                 panel._pages.Turn(1);
                 require(panel._pages.Shown == 1, "the tab opens");
                 if (SteamwovenKitStore.Root is null) { require(panel._effects.Sample is not { Visible: true }, "no sample without a kit"); await Shot("effects-no-kit"); continue; }

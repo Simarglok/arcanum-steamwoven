@@ -190,6 +190,9 @@ public partial class AreaNewCharacterArtView : Control
         QueueRedraw();
     }
 
+    /// <summary>Lights the focused row again after the pointer had darkened it: the gamepad is in hand.</summary>
+    internal void LightFocus() { _focusLit = true; QueueRedraw(); }
+
     public override void _GuiInput(InputEvent input)
     {
         switch (input)

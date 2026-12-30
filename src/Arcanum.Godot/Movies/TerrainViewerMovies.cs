@@ -331,6 +331,8 @@ public partial class TerrainViewerApp
             return true;
         }
         if (!MovieCovering) return false;
+        // Until the start-up loading begins no pulse of the pad is read, and the layers have it only from the press after the one that took it in hand.
+        if (_startupLoadAwaited && !_pad.Played && input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.A or JoyButton.B }) _moviePlayback?.Skip();
         if (input is InputEventKey { Pressed: true, Echo: false } skip)
         {
             _movieSkipKey = skip.Keycode != Key.None ? skip.Keycode : skip.PhysicalKeycode;
