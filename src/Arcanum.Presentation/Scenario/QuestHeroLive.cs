@@ -274,6 +274,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     CellCoord? IHeroPorts.AttackApproachTile(string target) => AttackPorts?.AttackApproachTile(target);
     bool IHeroPorts.AttackWalkInReach(string target) => AttackPorts?.AttackWalkInReach(target) ?? false;
     Arcanum.Simulation.Ai.AiAttackSwing? IHeroPorts.HeroBeginAttack(string target) => AttackPorts?.HeroBeginAttack(target);
+    void IHeroPorts.HeroFaceAttack(string target) => AttackPorts?.HeroFaceAttack(target);
     void IHeroPorts.HeroAttackHit(string target) => AttackPorts?.HeroAttackHit(target);
     bool IHeroPorts.HeroAttackRepeats(string target) => AttackPorts?.HeroAttackRepeats(target) ?? false;
     void IHeroPorts.AttackEnds(string target, AiExecutorReason reason) => AttackPorts?.AttackEnds(target, reason);

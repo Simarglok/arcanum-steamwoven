@@ -11,8 +11,8 @@ Sources: the decompiled exports of the retail 1.0.7.4 executable, read 2026-12-3
 | R6782-5 | the second turn in the swing (0x432990) | In real time a pistol, rifle or bow that fires on goes back three frames and turns to where the target stands now ([RT9](combat.md)). | Original; the repeated shot is not built, so neither is its turn |
 
 What Steamwoven did: the hero's swing and throw held their direction in the pose alone, so at the pose's end the hero was drawn, and read by the rules, in the direction of his last step. The cast, the skill and the right button's turn
-were kept in the drawing, but the session's place, a save and a change of place took the last step's direction. NPCs and companions were turned for good already. Now `DiagnosticGridActor.TurnToward` is the turn of all the hero's acts and
+were kept in the drawing, but the session's place, a save and a change of place took the last step's direction. NPCs and companions were turned for good already. The hero's turn (`HeroFaceAttack`) now comes before the reach test, so a Shift click on a foe out of reach turns him too. Now `DiagnosticGridActor.TurnToward` is the turn of all the hero's acts and
 `StandingDirection` the one direction the session, a save, a change of place and a window move write. An act at a far target took the direction by the signs of the distance alone (a target ten tiles ahead and one to the side: a diagonal);
 `AreaCombatHost.Facing`, for the hero, companions and NPCs, now follows 0x4B8D50.
 
-Tests: `ActorGaitTests`, `AreaCombatTests`, `QuestScenarioHeroAttackRealDataTests`; the smoke stages `pad-turn` (a blow with the gamepad in a round) and `ranged` (a shot and a throw).
+Tests: `HeroAttackGoalsTests`, `ActorGaitTests`, `AreaCombatTests`, `QuestScenarioHeroAttackRealDataTests`; the smoke stages `pad-turn` (a blow with the gamepad in a round) and `ranged` (a shot and a throw).

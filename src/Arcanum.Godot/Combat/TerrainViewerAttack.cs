@@ -593,6 +593,20 @@ public partial class TerrainViewerApp
         return stops;
     }
 
+    /// <summary>The attempt attack's turn (node 3 of goal 19), before its reach test: the facing stays after the swing, and after an attack that is refused.</summary>
+    internal void HeroFaceAttack(string target)
+    {
+        if (AttackGoalOf(target) is not { } goal || _worldActor.Session is not AreaGridSession) return;
+        FaceAttackTarget(goal);
+        PublishWorldSelection();
+    }
+
+    private void FaceAttackTarget(AttackGoal goal)
+    {
+        var (x, y) = LiveWorldCell(goal.Row);
+        _worldActor.TurnToward(((AreaGridSession)_worldActor.Session!).Chart.ToChart(new(x, y)));
+    }
+
     internal Arcanum.Simulation.Ai.AiAttackSwing? HeroBeginAttack(string target)
     {
         if (AttackGoalOf(target) is not { } goal || _areaSession?.QueryHeroAttack() is not { } hero) return null;
@@ -670,9 +684,8 @@ public partial class TerrainViewerApp
     // ARC-DEV-317: <paramref name="replay"/> is a restored swing played again from its first frame: it was paid at its start before the save, so nothing is charged, and its start sound is not played again.
     private Arcanum.Simulation.Ai.AiAttackSwing? BeginAttackAnimation(AttackGoal goal, SessionHeroAttack hero, bool replay = false)
     {
-        // The turn comes first (0x42C0F0, node 3 of goal 19): an attack that is then refused has turned the hero too, and the facing stays after the swing.
-        var (tx, ty) = LiveWorldCell(goal.Row);
-        _worldActor.TurnToward(((AreaGridSession)_worldActor.Session!).Chart.ToChart(new(tx, ty)));
+        // A restored swing begins here, without the goal's own turn before it.
+        FaceAttackTarget(goal);
         goal.Octant = _worldActor.StandingFacing;
         // ARC-RENDER-039: the attack, low attack or throw (WA4); a body without that ART does not attack (the original's goal fails, WA5).
         var animation = HeroAttackArt.Animation(_areaSession, hero.Skill, goal.Row, goal.Entity, LyingAnimation(goal));

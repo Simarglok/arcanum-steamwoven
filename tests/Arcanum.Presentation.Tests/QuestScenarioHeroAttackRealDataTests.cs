@@ -98,6 +98,8 @@ public sealed class QuestScenarioHeroAttackRealDataTests
         var blocked = BlockedSteps(Grid(world), key, cell);
 
         var stood = world.HeroCell;
+        var toward = LineOfFireRules.Rotation(stood, World(target.Row));
+        world.Hero.TurnInPlace((toward + 4) % 8);
         Assert.AreEqual(AreaHeroObjectClickKind.Attack, world.AttackClick(key, shift: true).Kind);
         Assert.IsTrue(world.HeroAttack is { Object: not null, NoWalk: true }, "the Shift+Alt-click started an object attack with the no-walk flag");
         var run = world.Actions.Runs.AttackRun;
@@ -105,7 +107,7 @@ public sealed class QuestScenarioHeroAttackRealDataTests
             && (run.Flags & GoalRunFlags.NoWalk) != 0, "the run is the attempt attack 19 with run flag 0x100");
         world.Frames(40);
         Assert.IsNull(world.HeroAttack, "the attack ends without a walk");
-        Assert.AreEqual(stood, world.HeroCell, "the hero stays where it stood");
+        Assert.AreEqual((stood, toward), (world.HeroCell, world.Hero.StandingFacing), "the hero stays where it stood, turned to the object before its reach was asked");
 
         var revision = session.Version.Revision;
         Assert.AreEqual(AreaHeroObjectClickKind.Attack, world.AttackClick(key).Kind);
