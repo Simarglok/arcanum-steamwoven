@@ -15,7 +15,7 @@ public static class AreaSheetPlainDomes
     /// <summary>One dome to draw: a square of <see cref="Size"/> units at (<see cref="X"/>, <see cref="Y"/>), taken from the page's art at (<see cref="SourceX"/>, <see cref="SourceY"/>) and cut to the circle <see cref="Cut"/> (the page art's units).</summary>
     public readonly record struct Dome(float X, float Y, float SourceX, float SourceY, float Size, AreaKitRoundParts.Part Cut);
 
-    // The sockets' centres of the page master in row 0, − and + (tools/steamwoven_ui/sheet_backdrop.py, SKILL_DISC_X; the domes' centres of the original's art); the rows are 66 units apart.
+    // The sockets' centres of the page master in row 0, − and + (tools/steamwoven_ui/sheet/sheet_backdrop.py, SKILL_DISC_X; the domes' centres of the original's art); the rows are 66 units apart.
     private static readonly (float X, float Y)[] Sockets = [(31.99f, 98.35f), (205.75f, 98.57f)];
     private const int Rows = 4, RowStep = 66;
 

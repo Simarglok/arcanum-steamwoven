@@ -29,9 +29,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 LOCK = HERE / "requirements.lock"
-sys.path.insert(0, str(REPO / "tools" / "steamwoven_ui"))
-import prompt_library  # noqa: E402  (main_checkout: the shared home of the venv)
-import venv_guard  # noqa: E402
+sys.path.insert(0, str(REPO))
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402  (main_checkout: the shared home of the venv)
+from tools.steamwoven_ui.shared import venv_guard  # noqa: E402
 IN_VENV = "ARCANUM_HD_FONT_IN_VENV"
 TOOL_VERSION = 2
 DEFAULT_GAME_DIR = "/Applications/Arcanum"

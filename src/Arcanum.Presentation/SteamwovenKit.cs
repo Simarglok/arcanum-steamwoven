@@ -7,7 +7,7 @@ namespace Arcanum.Presentation;
 public readonly record struct SteamwovenKitPart(string Id, int Width, int Height);
 
 /// <summary>
-/// ARC-UI-2461 (SWI-RUN-1, SWI-RUN-2): one baked set of the Steamwoven kit, <c>&lt;root&gt;/&lt;step&gt;/manifest.json</c> with <c>&lt;part id&gt;.png</c> beside it, as <c>tools/steamwoven_ui/bake.py</c> writes it.
+/// ARC-UI-2461 (SWI-RUN-1, SWI-RUN-2): one baked set of the Steamwoven kit, <c>&lt;root&gt;/&lt;step&gt;/manifest.json</c> with <c>&lt;part id&gt;.png</c> beside it, as <c>tools/steamwoven_ui/kit/bake.py</c> writes it.
 /// Godot-free: it reads the manifest and checks that every listed file is there and that each baked size is the master size times the step, exactly; the viewer loads the pixels. A set that does not
 /// read is no set (the fallback is drawn: the HD pack's frame, the Legacy art where the pack lacks it, SWI-RUN-3), and a part whose record is broken is left out of it, so the composer sees it as missing.
 /// </summary>

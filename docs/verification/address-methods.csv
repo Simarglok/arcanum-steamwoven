@@ -902,6 +902,7 @@ Arcanum.World,Armed,HeroBody,pending,
 Arcanum.World,ArmourScripts,,exempt,host
 Arcanum.World,Arrange,,pending,
 Arcanum.World,ArtHolds,,exempt,host
+Arcanum.World,AskTalk,,exempt,host
 Arcanum.World,AskUse,,exempt,host
 Arcanum.World,AskUseOnTile,,exempt,host
 Arcanum.World,AtRelease,,exempt,host
@@ -965,6 +966,7 @@ Arcanum.World,DyingRunning,,pending,
 Arcanum.World,DyingStops,,pending,
 Arcanum.World,EdgeCode,,pending,
 Arcanum.World,Encumbrance,,pending,
+Arcanum.World,EndAccepted,,exempt,host
 Arcanum.World,EndBroken,,exempt,reference
 Arcanum.World,EndCast,,pending,
 Arcanum.World,EndHover,,pending,
@@ -1015,6 +1017,7 @@ Arcanum.World,HealSkillUsable,,pending,
 Arcanum.World,HealerCast,,exempt,host
 Arcanum.World,HealerService,,exempt,host
 Arcanum.World,HealingItem,,pending,
+Arcanum.World,HeartbeatNear,,exempt,host
 Arcanum.World,HeroAttacked,,pending,
 Arcanum.World,HeroBlockerAttacked,,exempt,host
 Arcanum.World,HeroBlowOccupant,,exempt,host
@@ -1351,7 +1354,6 @@ Arcanum.World,UseInHand,,exempt,host
 Arcanum.World,UseItem,,pending,
 Arcanum.World,UseItemAtOnce,,pending,
 Arcanum.World,UseItemMagic,,pending,
-Arcanum.World,UseItemOnTile,,pending,
 Arcanum.World,UseNpc,,exempt,host
 Arcanum.World,UseObject,,pending,
 Arcanum.World,UseScriptOfCast,,exempt,host

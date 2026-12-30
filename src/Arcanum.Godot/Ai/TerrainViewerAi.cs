@@ -229,7 +229,7 @@ public partial class TerrainViewerApp
             HeroPush = new AreaHeroPush(new ViewerHeroPush(this)),
             // ARC-DEV-126 (MIG12 S7): a dialog is no pause, so the NPC the hero talks with is the AI gate's conversation partner and stands still (TL: the gate's Conversation stop).
             ConversationPartner = ConversationPartnerEntity, HeroSwitchedOff = () => WorldMapTravelling,
-            ConversationEnded = npc => _conversationEndPending = npc,
+            ConversationEnded = npc => { _conversationEndPending = npc; DialogFlow.EndAccepted(npc); },
             HeroIdle = HeroIdleForRound,
             // ARC-WORLD-102: the spell answers and the casts go through the map's cast host; its eye candy times an NPC's casting goal.
             Spells = SpellCasterNow,
@@ -288,7 +288,7 @@ public partial class TerrainViewerApp
     private protected string? ConversationPartnerEntity()
     {
         // ARC-WORLD-4184 (FG6, FG9, FG13, GT139): only a dialog holds its speaker; the barter and item service windows hold nobody (the dialog ended before they opened).
-        return AreaAiPartnerRules.Partner(ConversationOpen && _conversationSpeaker is { } talking ? AreaConversationState.EntityId(talking.Row) : null);
+        return AreaAiPartnerRules.Partner(ConversationOpen && _conversationSpeaker is { } talking ? AreaConversationState.EntityId(talking.Row) : DialogFlow.AcceptedPartner);
     }
 
     // ARC-DEV-4746: the thief, will-KOS, item, damage, armour, hit, raise, use and leader-killing script hooks are the shared AreaScriptHooks (Arcanum.World).
@@ -480,7 +480,7 @@ public partial class TerrainViewerApp
     private string HealLifeByScript(string victim, int fatigue, int poison) => ScriptWrites.HealLife(victim, fatigue, poison);
 
     // Another game took over: its first frame builds a new host. The old game is gone, so nothing of its host's runs is ended here.
-    private void DropReplacedAiHost() { _aiSlot.Drop(); _aiHostStamp = null; _pcOverlay = null; }
+    private void DropReplacedAiHost() { DialogFlow.ForgetAsked(); _aiSlot.Drop(); _aiHostStamp = null; _pcOverlay = null; }
     /// <summary>ARC-WORLD-102: drops the AI host; one of the current session first ends its runs (<see cref="AreaAiHost.Retire"/>), so a
     /// casting goal's magic run does not outlive it.</summary>
     private protected void RetireAiHost()
@@ -489,7 +489,7 @@ public partial class TerrainViewerApp
         _aiSlot.Drop();
         // ARC-DEV-1426: the caches built over the retired map (its line of fire holds the map's rows and steps) go with the host.
         _aiLineOfFire.Clear(); _pcOverlay = null;
-        _heartbeatDialog = null;
+        DialogFlow.ForgetAsked();
         _npcTilePending.Clear();
     }
 

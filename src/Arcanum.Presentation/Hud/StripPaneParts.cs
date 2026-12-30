@@ -6,7 +6,7 @@ namespace Arcanum.Presentation.Hud;
 /// </summary>
 public static class StripPaneParts
 {
-    /// <summary>The middle of the big ring and of the small one from the button's corner: circles fitted to the original's brass (arts 200 and 298 hold the same rings pixel for pixel; <c>ROUNDS</c> of <c>tools/steamwoven_ui/iron_panes.py</c>).</summary>
+    /// <summary>The middle of the big ring and of the small one from the button's corner: circles fitted to the original's brass (arts 200 and 298 hold the same rings pixel for pixel; <c>ROUNDS</c> of <c>tools/steamwoven_ui/strips/iron_panes.py</c>).</summary>
     public static (double X, double Y) BigRing { get; } = (16.65, 17.20);
     public static (double X, double Y) SmallRing { get; } = (11.55, 11.40);
 
@@ -16,7 +16,7 @@ public static class StripPaneParts
     /// <summary>The master side of the big ring's part; its middle is the ring's.</summary>
     public const int RingMaster = 192;
 
-    /// <summary>The big buttons' domes by art: the parts' name, their canvas in units and in master px, and the dome's middle on it (<c>FAMILIES</c> of <c>tools/steamwoven_ui/disc_kit.py</c>). Arts 202 and 203 are the files of 32 and 33.</summary>
+    /// <summary>The big buttons' domes by art: the parts' name, their canvas in units and in master px, and the dome's middle on it (<c>FAMILIES</c> of <c>tools/steamwoven_ui/controls/disc_kit.py</c>). Arts 202 and 203 are the files of 32 and 33.</summary>
     private static readonly Dictionary<int, (string Name, int Width, int Height, int MasterWidth, int MasterHeight, double Cx, double Cy)> Domes = new()
     {
         [32] = ("cncl_big", 38, 37, 138, 132, 17.4, 17.7), [202] = ("cncl_big", 38, 37, 138, 132, 17.4, 17.7),
@@ -30,7 +30,7 @@ public static class StripPaneParts
     private const int SmallUnits = 23, SmallMaster = 84;
 
     /// <summary>
-    /// The middle of the socket of <paramref name="college"/> from its button's corner: the socket's place in the pane (circles fitted to the original's sixteen rings, <c>domes</c> of <c>tools/steamwoven_ui/strip_panes.py</c>), 24.87 units apart, while the original's buttons stand on whole
+    /// The middle of the socket of <paramref name="college"/> from its button's corner: the socket's place in the pane (circles fitted to the original's sixteen rings, <c>domes</c> of <c>tools/steamwoven_ui/strips/strip_panes.py</c>), 24.87 units apart, while the original's buttons stand on whole
     /// units, about 1.1 above it and up to 0.8 beside. (ARC-UI-6404)
     /// </summary>
     public static (double X, double Y) CollegeSocket(int college) => (SpellPaneRules.BackgroundX + 17.6 + 24.87 * college - SpellPaneRules.CollegeButtonX[college], SpellPaneRules.BackgroundY + 17.9 - SpellPaneRules.CollegeButtonY);

@@ -27,6 +27,10 @@ public partial class ViewerToolsApp
         throw new InvalidOperationException("PAD_CHOICE_SMOKE_FAILED");
     }
 
+    // All that lies on the ground is drawn by the canvas of the HUD, under its plates, and none of it by the canvas of the pages above.
+    private bool PadGroundUnderHud() => _pad is { Canvas: { Visible: true } above, Hud: { Stands: true, Canvas: { Visible: true } hud } } && hud.Layer < above.Layer && above.OnGround.Count == 0
+        && hud.OnGround.Count > 0 && hud.OnGround.SequenceEqual(above.Marks.Where(PadPicture.OnGround));
+
     /// <summary>
     /// The native stage "pad-choice" (only when named, with a hero, on a window with people, a door and a chest): the choice of a target with the mouse and its keys, then with a simulated pad for a spell that harms, one that
     /// heals, one with an area, a wall, a thing in the hand, a used thing, lockpicks, a trap, a pocket and an order. Everything the pad lists is what the pointer's pick names there too, nothing is spent before A, a cast leaves the
@@ -200,6 +204,12 @@ public partial class ViewerToolsApp
             var cell = _pad._world.GroundBox(choice.AimForSelfTest.Mark!.Value);
             PadChoiceRequire(choice.View!.Area is [var square] && Math.Abs(square.Width - 5 * cell.Width) < .01 && Math.Abs(square.CentreX - cell.CentreX) < .01, "the area is five cells wide, by the spell's own record");
             await Picture("area");
+            // Up and then to the right the area comes to the plates of the HUD in the corner, and lies under them.
+            bool AtPlate() => choice.View!.Area.Any(lies => _pad.Hud.Elements.Any(plate => lies.X < plate.Box.Right && plate.Box.X < lies.Right && lies.Y < plate.Box.Bottom && plate.Box.Y < lies.Bottom));
+            // frames: each round is one push of the stick on the stage's own clock, and a mark that meets no plate must end the search
+            for (var i = 0; i < 50 && !AtPlate(); i++) await (i < 10 ? Push(0, 1) : Push(1, 0));
+            await Picture("area-edge");
+            PadChoiceRequire(AtPlate() && PadGroundUnderHud(), "the area lies under the plates of the HUD: " + State());
             // A finger on another cell brings the mark there, a second one casts it.
             var other = Enumerable.Range(1, 5).SelectMany(far => new[] { (X: from.X - far, Y: from.Y - far), (X: from.X + far, Y: from.Y + far), (X: from.X - far, Y: from.Y + far) }).Cast<(long X, long Y)?>().FirstOrDefault(at =>
                 choice.AimForSelfTest.Mark != (at!.Value.X, at.Value.Y) && _pad._world.InView(new(at.Value.X, at.Value.Y)) && _pad._world.GroundBox(new(at.Value.X, at.Value.Y)) is var ground && _pad._world.SeenAt(ground.CentreX, ground.CentreY).Count == 0 && !_pad._world.HeroAt(ground.CentreX, ground.CentreY, from));

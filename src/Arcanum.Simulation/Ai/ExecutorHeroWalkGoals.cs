@@ -39,8 +39,8 @@ public interface IAiHeroWalkWorld
     bool OverloadedRunsOn => false;
     /// <summary>ARC-WORLD-5393 (0x42EDC0): the hero's fatigue is 0 or less: the step that starts so walks and takes the run flag off the run.</summary>
     bool OutOfFatigue => false;
-    /// <summary>ARC-WORLD-5393: the gait the hero's own walk (goal 3 or 4) gives its next step, the run flag as the table reads it: the body follows it.</summary>
-    void OwnWalkGait(bool running) { }
+    /// <summary>The gait of the walk's next step, the run flag as the table reads it: the body follows it, on the hero's own walk and on the way to the target of any other goal.</summary>
+    void WalkGait(bool running) { }
     /// <summary>The hero is down (falling, unconscious, getting up, dead): it takes no step (the hero's own hosts get it up).</summary>
     bool Down { get; }
     /// <summary>ARC-DEV-302 (GT148): the hero is not able to act only because a hold (paralysis, stone) is on it: a walk is not ended as for a hero that is down, its step start waits
@@ -343,7 +343,7 @@ public static partial class AiExecutorRules
         public bool Approach;
         /// <summary>The frame of the goal 8 under which the walk step on top runs (<see cref="ReplanningApproach"/>), null under any other goal.</summary>
         public GoalFrame? Near;
-        /// <summary>ARC-WORLD-5393: the run is the hero's own walk (goal 3 or 4 at the bottom), whose run flag is the body's gait.</summary>
+        /// <summary>ARC-WORLD-5393: the run is the hero's own walk (goal 3 or 4 at the bottom), which plans its first step along the facing (<see cref="IAiHeroWalkWorld.PlanOwnWalk"/>).</summary>
         public bool OwnWalk;
         /// <summary>ARC-WORLD-3899: the current goal is the walk step of a goal 8 approach (<see cref="ReplanningApproach"/>).</summary>
         public bool GoalEightWalk;
@@ -398,13 +398,13 @@ public static partial class AiExecutorRules
     private static bool HeroRunning(HeroWalkState state, IAiHeroWalkWorld world) =>
         (state.Flags & GoalRunFlags.Running) != 0 && (world.OverloadedRunsOn || world.Encumbrance < RunRefusedEncumbrance);
 
-    // ARC-WORLD-5393: the gait of the step about to start (0x42EDC0): a runner out of fatigue walks and loses the run flag, so a later retarget by a walk click does not run again; the body of the hero's own walk takes
-    // the same gait as the table. (The original keeps the flag of a concealed hero below prowling master here; that hero does not run either way.)
+    // ARC-WORLD-5393: the gait of the step about to start (0x42EDC0): a runner out of fatigue walks and loses the run flag, so a later retarget by a walk click does not run again; the body takes
+    // the same gait as the table (0x42EDC0 reads the run's flag, whatever its goal). (The original keeps the flag of a concealed hero below prowling master here; that hero does not run either way.)
     private static bool StepRunning(HeroWalkState state, IAiHeroWalkWorld world)
     {
         if (world.OutOfFatigue) state.Flags &= ~GoalRunFlags.Running;
         var running = HeroRunning(state, world);
-        if (state.OwnWalk) world.OwnWalkGait(running);
+        world.WalkGait(running);
         return running;
     }
 
@@ -463,6 +463,8 @@ public static partial class AiExecutorRules
                 var running = HeroRunning(state, world);
                 var straight = (state.Flags & GoalRunFlags.Flight) != 0;
                 var plan = state.OwnWalk ? world.PlanOwnWalk(tile, running, straight) : world.PlanWalk(tile, running, straight);
+                // The route follower may take its first step before this goal is asked again, so the body gets the gait first.
+                if (plan.Outcome == AiHeroPlanOutcome.Far) StepRunning(state, world);
                 switch (plan.Outcome)
                 {
                     case AiHeroPlanOutcome.Found when !plan.Steps.IsDefaultOrEmpty:
@@ -635,14 +637,13 @@ public static partial class AiExecutorRules
     {
         if (world.Down && !world.HeldOnly || world.Tile() is not { } at) return End(AiExecutorReason.ObjectGone);
         var index = goal.PathIndex;
-        var running = false;
         if (goal.Node == 1)
         {
             if (index >= goal.Path.Length) return End(AiExecutorReason.NoWalkStep);
             // Node 11 (0x4284F0): a window's closed, idle portal is opened first (goal 11, delay 50); goal 14 starts again from its first node when the door goal pops.
             if (world.Doors is not null && world.ClosedDoorOn(index == 0 ? at : goal.Path[index - 1], goal.Path[index]) is { } portal)
                 return new(Move.Push, Frame: OpenDoorFrame(portal), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);
-            var ms = world.BeginStep(index == 0 ? at : goal.Path[index - 1], goal.Path[index], running);
+            var ms = world.BeginStep(index == 0 ? at : goal.Path[index - 1], goal.Path[index], StepRunning(state, world));
             if (ms <= 0) return world.StepUnpaid ? Unpaid(world) : End(AiExecutorReason.StepBlocked);
             return new(Move.Next, 2, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = index + 1 });
         }
@@ -657,7 +658,7 @@ public static partial class AiExecutorRules
         }
         if (goal.Node == 2 && index < goal.Path.Length)
         {
-            var ms = world.BeginStep(at, goal.Path[index], running);
+            var ms = world.BeginStep(at, goal.Path[index], StepRunning(state, world));
             return ms <= 0 ? End(AiExecutorReason.NoWalkStep) : new(Move.Next, 3, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = index + 1 });
         }
         // The run goes on or ends once the tile under way ends: the table's delay may be shorter than the vault.

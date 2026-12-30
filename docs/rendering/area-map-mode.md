@@ -1040,7 +1040,7 @@ replaces it. A click beyond the route follower's 32-cell reach is walked along a
   The camera keeps the view inside those bounds, so the view never reaches past what the window loads and draws; at 1/8
   the screen would otherwise cover 25 to 40 sectors on a large display while the window draws 9. A power of two keeps the
   terrain in its exact reduced chunks ([chunks](area-viewer.md), which only such zooms have); at the exact
-  floor of a 2560 × 1440 view (0.1875) it would fall back to one item per tile. The floor applies to every way the AREA
+  floor of a 2560 × 1440 view (0.1875) it fell back to one item per tile (since ARC-RENDER-6722 to a reduced level that is not exact). The floor applies to every way the AREA
   viewer zooms: LT/RT, the palette's 100/200/300 presets and numeric editor, Fit, a window resize, and every scene reset or
   publication (the wheel and `+`/`-` do not zoom there); the zoom preference other maps open at keeps the value asked, and
   a trigger held at the floor leaves it unchanged. A whole map keeps 1/8. The HUD's window status shows the floor. Zoom is
@@ -1055,8 +1055,9 @@ replaces it. A click beyond the route follower's 32-cell reach is walked along a
   memory, the resident index rows and the first far frame; driver memory per row texture is not measured otherwise. On
   the owner's Mac (2026-10-21) at the Crash Site: 1280 × 800 floor 1/8 (view 10,240 × 6,400, 228 level-3 chunks, 326
   rows, first far frame 13 ms); 2560 × 1440 floor 1/4 (view 10,240 × 5,760, 214 level-2 chunks, 503 rows, 15 ms).
-  Between a floor and the next power of two a continuous trigger zoom can still leave the chunks for one item per tile;
-  on a large view that needs more nearest-index rows than the renderer allowed (8,192) and made the viewer drop the scene
+  Between a floor and the next power of two a continuous trigger zoom left the chunks for one item per tile (since
+  ARC-RENDER-6722 it takes a reduced level that fits, [chunks](area-viewer.md));
+  on a large view that needed more nearest-index rows than the renderer allowed (8,192) and made the viewer drop the scene
   (`AREA_NEAREST_MAPPING_BUDGET`), so the row cap is now 65,536, more than a window's commands
   ([nearest sampling](area-nearest-sampling.md)).
 - **Memory.** One window holds 1,300 to 4,900 visuals and 10 to 26 MB of CPU frames; after a full collection the

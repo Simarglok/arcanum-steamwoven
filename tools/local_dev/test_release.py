@@ -363,7 +363,7 @@ class PackageCheckTests(unittest.TestCase):
         files = {data / "Arcanum.TerrainViewer.dll": self.COMMIT.encode() + b" /var/folders/x", data / "System.Private.CoreLib.dll": b"built in /Users/runner/work by a@b.com",
                  self.pck: self.packed({}), **{licences.FOLDERS[key] / name: b"text, mail author@example.org" for name in licences.needed(key)},
                  package.MOVIE_FOLDERS[key] / "SOURCE.txt": b"x"}
-        files |= ({Path("Contents/Info.plist"): b"x", Path("Contents/MacOS") / package.PLAYER_NAME: b"x"} if key == "mac" else {Path(f"{package.PLAYER_NAME}.exe"): b"x"})
+        files |= ({Path("Contents/Info.plist"): b"x", Path("Contents/Resources/Assets.car"): b"x", Path("Contents/MacOS") / package.PLAYER_NAME: b"x"} if key == "mac" else {Path(f"{package.PLAYER_NAME}.exe"): b"x"})
         for path, content in files.items():
             (product / path).parent.mkdir(parents=True, exist_ok=True)
             (product / path).write_bytes(content)
@@ -371,7 +371,7 @@ class PackageCheckTests(unittest.TestCase):
 
     @staticmethod
     def packed(more: dict[str, bytes]) -> bytes:
-        return pack({"project.binary": b"x", "Ai/Some.cs": b"\n", "hd-text/yrsa-wght.bin": b"\0\1\0\0x@example.org", "hd-text/yrsa-OFL.txt": b"mail@example.org", **more})
+        return pack({"project.binary": b"x", "ProjectArt/splash.png": b"x", "Ai/Some.cs": b"\n", "hd-text/yrsa-wght.bin": b"\0\1\0\0x@example.org", "hd-text/yrsa-OFL.txt": b"mail@example.org", **more})
 
     def findings(self, product: Path, key: str) -> list[str]:
         return release_check.check_product(product, key, self.COMMIT, NOBODY)

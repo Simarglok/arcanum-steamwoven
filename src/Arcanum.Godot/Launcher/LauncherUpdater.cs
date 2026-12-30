@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Launcher;
 using Arcanum.Session.Launcher;
 using Godot;
 
@@ -18,6 +19,7 @@ internal sealed class LauncherUpdater
     private LauncherFoundUpdate? _found;
     private readonly LauncherUpdateScreen _screen;
     private readonly string _userFolder;
+    private readonly LauncherSecondPress _secondPress;
     private CancellationTokenSource? _work;
     private bool _looked;
     private long _bytes;
@@ -31,8 +33,8 @@ internal sealed class LauncherUpdater
         // The file is read again, so only this choice changes in it.
         panel.LookForUpdatesRequested += on =>
         {
-            changed(launcher => launcher.SetLookForUpdates(on));
-            var saved = settings is null ? (LauncherSettingsSaveStatus?)null : LauncherSettingsFile.Save(settings, LauncherSettingsFile.Load(settings).Settings with { LookForUpdates = on });
+            var saved = settings is null ? (LauncherSettingsSaveStatus?)null : LauncherSettingsFile.Change(settings, stored => stored with { LookForUpdates = on });
+            changed(launcher => { launcher.SetLookForUpdates(on); if (saved is { } answer) launcher.Kept(answer); });
             GD.Print($"ARC-DEV-6399 look for updates={on} save={saved?.ToString() ?? "skipped (automated run)"}");
         };
         if (updates is null) return;
@@ -54,6 +56,7 @@ internal sealed class LauncherUpdater
             GD.Print("ARC-DEV-6399 last exchange " + result.Detail);
             _screen.LastExchange(result);
         }
+        _secondPress = new(panel.Clock);
         panel.UpdateActionRequested += Act;
         panel.UpdatePageRequested += () => OS.ShellOpen(LauncherUpdateSource.Page);
         panel.PlayRequested += Cancel; // the game would go on over a download nobody sees
@@ -116,7 +119,8 @@ internal sealed class LauncherUpdater
 
     private void Act()
     {
-        if (_screen.State is LauncherUpdateState.Downloading or LauncherUpdateState.Unpacking) Cancel();
+        if (_secondPress.IsNow) return;
+        if (_screen.State is LauncherUpdateState.Downloading or LauncherUpdateState.Unpacking) _panel.AskStop(LauncherWorkKind.Build, Cancel);
         else if (_screen.State == LauncherUpdateState.Ready) _ = RestartAsync();
         else if (_screen.Begin())
         {
@@ -130,13 +134,14 @@ internal sealed class LauncherUpdater
         using var work = _work = new CancellationTokenSource();
         (_bytes, _unpacking) = (0, false);
         Show();
+        _secondPress.Turned();
         GD.Print($"ARC-DEV-6399 download build={build.Tag}");
         (LauncherUpdateStatus Status, string? Detail) end;
         try
         {
             using var source = new LauncherUpdateSource();
             // Tracked, so a quit waits a moment for it: the disk image is unmounted then.
-            var task = Task.Run(() => LauncherUpdateExchange.PrepareAsync(source, build, _place, bytes => Volatile.Write(ref _bytes, bytes), () => _unpacking = true, work.Token));
+            var task = Task.Run(() => _updates.PrepareForSelfTest is { } stand ? stand(work.Token) : LauncherUpdateExchange.PrepareAsync(source, build, _place, bytes => Volatile.Write(ref _bytes, bytes), () => _unpacking = true, work.Token));
             _ = ViewerEngineTeardown.Work.Track(task);
             // The worker only leaves its numbers; the screen is drawn from here, on the main thread.
             while (await Task.WhenAny(task, Task.Delay(100)) != task)
@@ -154,6 +159,7 @@ internal sealed class LauncherUpdater
         GD.Print($"ARC-DEV-6399 install status={end.Status} detail={end.Detail ?? "none"}");
         _screen.Ended(end.Status);
         Show();
+        _secondPress.Turned();
     }
 
     /// <summary>Hands over to the helper and quits; it puts the new build in place once this program has ended.</summary>

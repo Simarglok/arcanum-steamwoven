@@ -19,7 +19,7 @@ public partial class LauncherPanel
 
     private void MakePadLine()
     {
-        _padLine = new Label { Name = "PadLine", Modulate = new Color(.91f, .87f, .77f), MouseFilter = Control.MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Center, Visible = false };
+        _padLine = new Label { Name = "PadLine", Modulate = new Color(.91f, .87f, .77f), MouseFilter = Control.MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Center, Visible = false, ZIndex = 1 }; // in sight under a question too
         _backdrop.AddChild(_padLine);
     }
 
@@ -39,7 +39,7 @@ public partial class LauncherPanel
         // A button that went away with the focus on it (a folder taken, another page) leaves none, and the engine would then take no direction.
         if (_folderPage.List is not null) _folderPage.HoldFocus(); else FocusFirst();
         var focus = GetViewport().GuiGetFocusOwner();
-        _padLine.Text = _folderPage.List is { } folders ? LauncherPadWords.FolderLine(signs, folders.Folder is null) : LauncherPadWords.Line(signs, PadBack(focus), _pages.Several, _openList is not null);
+        _padLine.Text = _question.Asked is { } asked ? LauncherPadWords.QuestionLine(signs, _question.OnDo ? asked.Do : asked.Keep, asked.Keep) : _folderPage.List is { } folders ? LauncherPadWords.FolderLine(signs, folders.Folder is null) : LauncherPadWords.Line(signs, PadBack(focus), _pages.Several, _openList is not null);
         var size = GetViewport().GetVisibleRect().Size;
         _padLine.AddThemeFontSizeOverride("font_size", Math.Max(14, (int)Math.Round(18 * size.Y / 1080)));
         // In the strip under the panel, from its left edge; the build's name has the right corner.
@@ -52,6 +52,12 @@ public partial class LauncherPanel
 
     public override void _UnhandledInput(InputEvent input)
     {
+        if (_question.Asked is not null)
+        {
+            // The box has taken what is its own; no other button of the pad reaches what lies under it.
+            if (input is InputEventJoypadButton) GetViewport().SetInputAsHandled();
+            return;
+        }
         if (IsOpen && _folderPage.List is not null)
         {
             if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder or JoyButton.RightShoulder } leap) _folderPage.Leap(leap.ButtonIndex == JoyButton.LeftShoulder ? -1 : 1);

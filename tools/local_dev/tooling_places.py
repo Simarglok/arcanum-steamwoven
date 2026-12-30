@@ -31,7 +31,7 @@ ALSO_DAILY = {
     "tools.local_dev.test_package": "lockf",
     "tools.local_dev.test_run_tests": "lockf",
     "tools.local_dev.test_sleep_state": "macOS's clocks",
-    "tools.steamwoven_ui.test_kit_install": "lockf",
+    "tools.steamwoven_ui.kit.test_kit_install": "lockf",
 }
 # The Mac only: module -> why not GitHub's Linux.
 MAC_ONLY = {
@@ -62,31 +62,71 @@ PLACES: dict[str, tuple[str, ...]] = {
     area_full_comparator area_metadata area_runner area_validation bar_windows clean_dev copy_hang_reports crash_report daily data_checks entity_lookup_census ffmpeg_build focus_guard follow_main
     foreign_kill_guard gamepad_export_gates gamepad_matrix_authority git_env github_compare github_tests godot_uids grid_authority grid_dev human_dev
     il_compare kit_copies_tidy launcher_bytecode local_audit local_dev log_watchdog memory_state merge_turn merge_turn_order move_sources notices owner_checks perf_correlate port_report qa release render007_dev sdk session_trace smoke smoke_history
-    smoke_pair smoke_verify smoke_waits smoke_zones start_check structure_check temp_folders tidy universal_dev viewer_projects viewer_tests windowserver_report world_clock_sync
+    smoke_pair smoke_verify smoke_waits smoke_zones start_check structure_check temp_folders tidy ui_tool_folders universal_dev viewer_projects viewer_tests windowserver_report world_clock_sync
     world_dev world_runner world_zoom_dev
-    """) + _in("steamwoven_ui", """
-    bake button_kit codex_batch disc_kit fit fixtures follower_plate gauge_kit glyph_cells glyph_tone hardware_kit idle_centre idle_frames kit_check
-    label_parts lamp_socket marker_kit painted_controls plank plate_rim_even ring_button_kit ring_centre ring_grain ring_retone
-    round_centres schematic schematic_items schematic_made schematic_other schematic_pair schematic_surface schematic_tool sheet_backdrop sheet_tab_kit small_kit socket_arc_clean strip_seams surface_metrics surface_study
-    tab_fit
+    """) + _in("steamwoven_ui.checks", """
+    idle_centre idle_frames painted_controls ring_centre ring_grain round_centres strip_seams tab_fit
+    """) + _in("steamwoven_ui.codex", """
+    codex_batch
+    """) + _in("steamwoven_ui.controls", """
+    button_kit disc_kit glyph_cells glyph_tone hardware_kit plate_rim_even ring_button_kit ring_retone small_kit
+    """) + _in("steamwoven_ui.inventory", """
+    follower_plate
+    """) + _in("steamwoven_ui.kit", """
+    bake fixtures kit_check
+    """) + _in("steamwoven_ui.maps", """
+    marker_kit
+    """) + _in("steamwoven_ui.materials", """
+    plank surface_metrics surface_study
+    """) + _in("steamwoven_ui.schematics", """
+    schematic schematic_items schematic_made schematic_other schematic_pair schematic_surface schematic_tool
+    """) + _in("steamwoven_ui.shared", """
+    fit
+    """) + _in("steamwoven_ui.sheet", """
+    label_parts sheet_backdrop sheet_tab_kit
+    """) + _in("steamwoven_ui.strips", """
+    gauge_kit lamp_socket socket_arc_clean
     """),
-    UI: _in("steamwoven_ui", """
-    assemble bar_icons big_button_kit board_build bottom_strip_build brass centring_check clock_fresco column_kit count_icons cover_foot cutouts cycle_ring_build doll_rim
-    family_backdrop flat_button_kit follower_frame follower_plate_build hardware_build hud_ring_build icon_rim icon_rule image_archive iron_panes item_batch item_census item_core item_edge item_lettering item_twin lens_ring_build
-    light_check logbook_backdrop map_backdrop map_cover marker_faces menu_backdrop menu_board_clean menu_dome menu_plate_edge menu_ring_build menu_socket_build
-    message_frame_build note_tab_kit olive_plate options_backdrop pack_plan page_plate page_sockets pane_faces parchment_kit part_batch pinned_source pit_rim popup_kit pressed_centre
-    prompt_library rag_paper reading_backdrop reading_picture red_cover reflection_meter ring_kit round_kit schem_rounds school_align school_draw school_kit
-    scroll_arrow_build sheet_parts sheet_sockets sheet_tab_signs slot_overlay socket_check spell_icon_edge stone_sign strip_details strip_panes surface_compose symbol_centre tab_kit
-    tab_render_check toggle_kit tone_check top_round_build top_strip_build top_strip_parts venv_guard weapon_ring wide_button_kit window_parts
+    UI: _in("steamwoven_ui.books", """
+    cover_foot logbook_backdrop note_tab_kit reading_backdrop reading_picture red_cover
+    """) + _in("steamwoven_ui.checks", """
+    centring_check light_check pressed_centre reflection_meter socket_check symbol_centre tab_render_check
+    """) + _in("steamwoven_ui.codex", """
+    part_batch prompt_library
+    """) + _in("steamwoven_ui.controls", """
+    flat_button_kit popup_kit ring_kit round_kit stone_sign
+    """) + _in("steamwoven_ui.icons", """
+    icon_rim icon_rule spell_icon_edge
+    """) + _in("steamwoven_ui.inventory", """
+    count_icons cycle_ring_build doll_rim family_backdrop follower_plate_build olive_plate pane_faces parchment_kit pit_rim window_parts
+    """) + _in("steamwoven_ui.items", """
+    item_batch item_census item_core item_edge item_lettering item_twin
+    """) + _in("steamwoven_ui.kit", """
+    assemble pack_plan
+    """) + _in("steamwoven_ui.maps", """
+    map_backdrop map_cover marker_faces
+    """) + _in("steamwoven_ui.materials", """
+    brass cutouts rag_paper surface_compose
+    """) + _in("steamwoven_ui.menus", """
+    big_button_kit menu_backdrop menu_board_clean menu_dome menu_plate_edge menu_ring_build menu_socket_build options_backdrop toggle_kit
+    """) + _in("steamwoven_ui.schematics", """
+    schem_rounds scroll_arrow_build slot_overlay tab_kit wide_button_kit
+    """) + _in("steamwoven_ui.shared", """
+    image_archive pinned_source tone_check venv_guard
+    """) + _in("steamwoven_ui.sheet", """
+    page_plate page_sockets school_align school_draw school_kit sheet_parts sheet_sockets sheet_tab_signs
+    """) + _in("steamwoven_ui.strips", """
+    bar_icons board_build bottom_strip_build clock_fresco column_kit follower_frame hardware_build hud_ring_build iron_panes lens_ring_build message_frame_build
+    strip_details strip_panes top_round_build top_strip_build top_strip_parts weapon_ring
     """),
     MAC: tuple(MAC_ONLY),
 }
 # The tests that may skip themselves: module -> how many and why. The Mac skips the same ones.
 SKIPS: dict[str, tuple[int, str]] = {
     "tools.hd_pack.res095.test_fit_guard": (4, "scikit-image is in no locked environment"),
-    "tools.steamwoven_ui.test_idle_centre": (2, "opt-in: frames of the owner's own kit"),
-    "tools.steamwoven_ui.test_marker_faces": (1, "the measure of a built face reads the original's arts, which only the owner's Mac has"),
-    "tools.steamwoven_ui.test_pane_faces": (5, "the measures of the faces read the original's arts, which only the owner's Mac has"),
+    "tools.steamwoven_ui.checks.test_idle_centre": (2, "opt-in: frames of the owner's own kit"),
+    "tools.steamwoven_ui.maps.test_marker_faces": (1, "the measure of a built face reads the original's arts, which only the owner's Mac has"),
+    "tools.steamwoven_ui.inventory.test_pane_faces": (5, "the measures of the faces read the original's arts, which only the owner's Mac has"),
 }
 
 

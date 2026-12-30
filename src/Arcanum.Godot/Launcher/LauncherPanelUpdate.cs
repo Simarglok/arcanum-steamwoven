@@ -17,6 +17,8 @@ public partial class LauncherPanel
     internal const int UpdateLineGap = 8;
     private LauncherUpdateScreen? _update;
     private bool _canPlay;
+    /// <summary>What the installs measure a second press by; a test sets one it moves by hand.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
     public event Action<bool>? LookForUpdatesRequested;
     /// <summary>The update's one button was pressed; what it means follows the state of <see cref="Update"/>.</summary>

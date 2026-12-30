@@ -1,8 +1,8 @@
 """ARC-DEV-2225: run the tooling unit tests, one module per process, a few modules at a time.
 
-The modules are every `tools/local_dev/test_*.py`, every `tools/steamwoven_ui/test_*.py`, the audio probe test (ARC-DEV-3388) and the
+The modules are every `tools/local_dev/test_*.py`, every `tools/steamwoven_ui/*/test_*.py`, the audio probe test (ARC-DEV-3388) and the
 tests of hd_pack (with res095), hd_font, font_pilot and the hostfxr validator (ARC-DEV-4806).
-Those that need numpy, scipy and Pillow run in the private venv of `tools/steamwoven_ui/schematic.py`, made on first use; hd_font runs
+Those that need numpy, scipy and Pillow run in the private venv of `tools/steamwoven_ui/schematics/schematic.py`, made on first use; hd_font runs
 through its own `hd_font.py self-test` (its locked venv) and font_pilot in its own locked venv (the main checkout's `local/font-pilot/venvs/<lock hash>`), each made once.
 
 The root check "all launcher tests" (docs/workflow/toolchain.md#all-launcher-tests-in-one-command-arc-dev-1565-arc-dev-2225): one serial
@@ -41,10 +41,13 @@ sys.path.insert(0, str(ROOT))
 
 import tools.local_dev  # noqa: E402,F401  ARC-DEV-3829: drops a caller's GIT_DIR before the test processes inherit it
 from tools.local_dev import own_home, run_queue, temp_folders, tooling_places  # noqa: E402
-from tools.steamwoven_ui import prompt_library, schematic  # noqa: E402
-from tools.steamwoven_ui import venv_guard  # noqa: E402
+from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
+from tools.steamwoven_ui.schematics import schematic  # noqa: E402
+from tools.steamwoven_ui.shared import venv_guard  # noqa: E402
 
-TEST_FOLDERS = ("tools/code_questions", "tools/load_scenario", "tools/local_dev", "tools/steamwoven_ui", "tools/hd_pack", "tools/hd_pack/res095", "tools/hd_font", "tools/font_pilot")
+# The topic folders of the interface tools (docs/ui/steamwoven-tool-folders.md) that hold tests.
+UI_TEST_FOLDERS = tuple(sorted({path.parent.relative_to(ROOT).as_posix() for path in (ROOT / "tools/steamwoven_ui").glob("*/test_*.py")}))
+TEST_FOLDERS = ("tools/code_questions", "tools/load_scenario", "tools/local_dev", *UI_TEST_FOLDERS, "tools/hd_pack", "tools/hd_pack/res095", "tools/hd_font", "tools/font_pilot")
 EXTRA_MODULES = ("tools.research.audio_resource_probe_tests",)
 # ARC-DEV-4806: the hostfxr validator test lives in a folder that is no package ("terrain-viewer") and imports its script as a top-level module.
 HOSTFXR_TEST = "tools.terrain-viewer.Godot.tools.test_hostfxr_validate"
@@ -55,22 +58,30 @@ MANUAL_TESTS: dict[str, str] = {
 }
 # Modules that need the locked numpy/scipy/Pillow venv: every test file that imports one of them, as test_run_tests checks
 # (one that skips without them would otherwise pass under the host Python having run nothing).
-VENV_MODULES = frozenset(f"tools.steamwoven_ui.test_{name}" for name in (
-    "bar_icons", "bottom_strip_build", "brass", "clock_fresco", "column_kit", "count_icons", "cover_foot", "cycle_ring_build", "family_backdrop", "follower_frame", "follower_plate_build",
-    "hud_ring_build", "icon_rim", "iron_panes", "item_batch", "item_census", "item_core", "item_edge", "item_lettering", "item_twin", "lens_ring_build", "light_check", "logbook_backdrop", "map_backdrop", "map_cover", "marker_faces", "menu_backdrop", "menu_board_clean",
-    "menu_plate_edge", "menu_ring_build", "menu_socket_build", "message_frame_build", "olive_plate", "options_backdrop", "page_plate", "page_sockets", "painted_controls", "pane_faces", "plank",
-    "pressed_centre", "rag_paper", "reading_backdrop", "reading_picture", "red_cover", "schem_rounds", "schematic", "schematic_made", "schematic_other", "schematic_pair", "schematic_tool", "schematic_surface", "school_draw",
-    "scroll_arrow_build", "sheet_backdrop", "sheet_sockets", "sheet_tab_signs", "slot_overlay", "spell_icon_edge", "stone_sign", "strip_details", "strip_panes", "symbol_centre", "tab_fit",
-    "tab_render_check", "toggle_kit", "top_round_build", "top_strip_build", "top_strip_parts", "weapon_ring")) | frozenset((
-    "tools.hd_pack.test_town_render",
+VENV_MODULES = frozenset(f"tools.steamwoven_ui.{folder}.test_{name}" for folder, names in {
+    "books": "cover_foot logbook_backdrop reading_backdrop reading_picture red_cover",
+    "checks": "light_check painted_controls pressed_centre symbol_centre tab_fit tab_render_check",
+    "controls": "stone_sign",
+    "icons": "icon_rim spell_icon_edge",
+    "inventory": "count_icons cycle_ring_build family_backdrop follower_plate_build olive_plate pane_faces",
+    "items": "item_batch item_census item_core item_edge item_lettering item_twin",
+    "maps": "map_backdrop map_cover marker_faces",
+    "materials": "brass plank rag_paper",
+    "menus": "menu_backdrop menu_board_clean menu_plate_edge menu_ring_build menu_socket_build options_backdrop toggle_kit",
+    "schematics": "schem_rounds schematic schematic_made schematic_other schematic_pair schematic_tool schematic_surface scroll_arrow_build slot_overlay",
+    "sheet": "page_plate page_sockets school_draw sheet_backdrop sheet_sockets sheet_tab_signs",
+    "strips": "bar_icons bottom_strip_build clock_fresco column_kit follower_frame hud_ring_build iron_panes lens_ring_build message_frame_build strip_details "
+        "strip_panes top_round_build top_strip_build top_strip_parts weapon_ring",
+}.items() for name in names.split()) | frozenset((
+    "tools.local_dev.test_ui_tool_folders", "tools.hd_pack.test_town_render",
     "tools.hd_pack.res095.test_fit_guard", "tools.hd_pack.res095.test_lens_ring"))
 # Modules that run in their own locked venv (not the schematic one): hd_font through its own self-test command, font_pilot in `font_pilot_venv`.
 HD_FONT_MODULE = "tools.hd_font.test_hd_font"
 FONT_PILOT_MODULE = "tools.font_pilot.test_font_pilot"
 OWN_VENV_MODULES = frozenset((HD_FONT_MODULE, FONT_PILOT_MODULE))
 # The slowest modules start first, so none of them is left to run alone at the end.
-SLOW_FIRST = ("tools.steamwoven_ui.test_idle_centre", "tools.steamwoven_ui.test_sheet_parts", "tools.local_dev.test_run_queue", "tools.steamwoven_ui.test_tone_check",
-              "tools.steamwoven_ui.test_ring_button_kit")
+SLOW_FIRST = ("tools.steamwoven_ui.checks.test_idle_centre", "tools.steamwoven_ui.sheet.test_sheet_parts", "tools.local_dev.test_run_queue", "tools.steamwoven_ui.shared.test_tone_check",
+              "tools.steamwoven_ui.controls.test_ring_button_kit")
 
 # ARC-DEV-5511: modules that mostly wait run as several processes at once inside ONE job, so their waiting overlaps: the number of parts.
 # test_run_queue uses about a third of a core per part, so its parts together load the Mac about as one or two image modules do. Every test of such a module must build

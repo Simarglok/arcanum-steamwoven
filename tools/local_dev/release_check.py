@@ -47,13 +47,13 @@ def _files(key: str, own: str, engine: str, resources: str) -> tuple[re.Pattern[
 
 FILES = {
     "mac": _files("mac", rf"Contents/Info\.plist|Contents/PkgInfo|Contents/_CodeSignature/CodeResources|Contents/Resources/{NAME}\.pck",
-                  rf"Contents/MacOS/{NAME}|Contents/Resources/(?:icon\.icns|PrivacyInfo\.xcprivacy)", "Contents/Resources/"),
+                  rf"Contents/MacOS/{NAME}|Contents/Resources/(?:icon\.icns|Assets\.car|PrivacyInfo\.xcprivacy)", "Contents/Resources/"),
     "win": _files("win", rf"{NAME}\.pck", rf"{NAME}\.exe", ""),
 }
 FONTS = {f"{package.TEXT_FONT_TARGET}/{name}" for _, name in package.text_font_files()}
-# What Godot packs of the game project: the scene, the scripts' names, the icon, the fonts. A picture other than the icon is no part of it.
+# What Godot packs of the game project: the scene, the scripts' names, the icon, the splash, the fonts. No other picture is part of it.
 PACKED = re.compile(r"\.godot/exported/[0-9]+/export-[0-9a-f]{32}-[A-Za-z0-9_]+\.scn|\.godot/(?:global_script_class_cache\.cfg|uid_cache\.bin)|"
-                    r"\.godot/imported/app-icon\.png-[0-9a-f]{32}\.ctex|app-icon\.png(?:\.import)?|packages\.lock\.json|project\.binary|"
+                    r"\.godot/imported/app-icon\.png-[0-9a-f]{32}\.ctex|app-icon\.png(?:\.import)?|ProjectArt/splash\.png|packages\.lock\.json|project\.binary|"
                     r"[A-Za-z0-9_./-]+\.(?:cs|cs\.uid|tscn\.remap|gdshader|gdshader\.uid)")
 FONT_MAGIC = (b"\0\1\0\0", b"OTTO", b"true")
 ORIGINAL = {".dat", ".art", ".sec", ".mob", ".scr", ".dlg", ".mes", ".pro", ".prp", ".ter", ".tdf", ".fac", ".bik", ".gsi", ".tfa", ".tfai", ".tfaf", ".jmp", ".hdr", ".wav", ".mp3"}

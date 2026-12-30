@@ -42,11 +42,11 @@ import time
 
 try:
     from tools.hd_pack import layout, pack_fonts
-    from tools.steamwoven_ui import pngio
+    from tools.steamwoven_ui.shared import pngio
 except ImportError:  # run as a script, also isolated: python3 -I -B tools/hd_pack/hd_pack.py
     sys.path.append(str(Path(__file__).resolve().parents[2]))
     from tools.hd_pack import layout, pack_fonts
-    from tools.steamwoven_ui import pngio
+    from tools.steamwoven_ui.shared import pngio
 
 GAME_SUPPORT = Path.home() / "Library" / "Application Support" / "Arcanum Steamwoven Game"
 PACK_ID = "interface-redraw-4x"
@@ -1147,7 +1147,7 @@ def png_header(path: Path) -> tuple[int, int, int, int, int]:
 
 
 def png_chunks_strict(blob: bytes) -> None:
-    """The game's HdPng framing rules that tools/steamwoven_ui/pngio.py does not check (it stays lenient for the kit tools):
+    """The game's HdPng framing rules that tools/steamwoven_ui/shared/pngio.py does not check (it stays lenient for the kit tools):
     letter-only chunk types, every CRC, no second IHDR, no critical chunk besides IHDR/IDAT/IEND, consecutive IDATs,
     IEND empty and last, and a zlib stream with a valid header, one deflate stream and a matching Adler-32."""
     pos, first, idat, state = 8, True, bytearray(), 0  # state: 0 before, 1 inside, 2 after the IDAT run

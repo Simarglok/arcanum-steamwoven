@@ -73,7 +73,9 @@ public sealed partial class QuestWorld
             Note(new("hero-throw-refused", item, $"{tile.X},{tile.Y} {refused}"));
             return false;
         }
-        CancelAttack();
+        Actions.ThrowDrops = CancelAttack;
+        // A refused press leaves the throw that is queued as it is; the goal's nodes read what follows from the next step on.
+        if (Actions.Requests.Apply(new ThrowRequest(item, tile, pressed)).Outcome != HeroRequestOutcome.Done) return false;
         Actions.ThrowSwing = new(ThrowSwingMs, ThrowSwingMs);
         Actions.ThrowAction = (thrown, at) =>
         {
@@ -84,9 +86,7 @@ public sealed partial class QuestWorld
         };
         Actions.ThrowEnds = ended => { if (_defaultThrow.Ends(ended) && _cursorItem == ended) _cursorItem = null; };
         _cursorItem = item;
-        var started = Actions.Requests.Apply(new ThrowRequest(item, tile)).Outcome == HeroRequestOutcome.Done;
-        if (!started) _cursorItem = null;
-        return started;
+        return true;
     }
 
     /// <summary>The goal's action frame (0x4B3C00): the session's throw, then the flights and the blows it resolves at once.</summary>

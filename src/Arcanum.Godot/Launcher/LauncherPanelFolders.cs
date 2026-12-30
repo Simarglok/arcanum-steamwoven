@@ -1,3 +1,4 @@
+using Arcanum.Presentation.Launcher;
 using Arcanum.Presentation.Pad;
 using Godot;
 
@@ -8,7 +9,7 @@ public partial class LauncherPanel
 {
     internal LauncherFolderPage _folderPage = null!;
     // The device of the last press: the pad in hand is known only a moment after its first press, which may be the one on the button.
-    private bool? _pressedByPad;
+    private LauncherHand? _pressedWith;
     private bool _askedInList;
     private Control? _askedFrom;
     private string? _knownFolder, _knownTarget;
@@ -30,13 +31,23 @@ public partial class LauncherPanel
     internal Func<string, bool> SteamDownloadFits { get; set; } = _ => false;
 
     /// <summary>A folder or a file is picked with the pad: it made the last press, or it is in hand when no press was seen.</summary>
-    internal bool PadPicks => _pressedByPad ?? Pad() is not null;
+    internal bool PadPicks => _pressedWith is { } hand ? hand == LauncherHand.Pad : Pad() is not null;
 
     public override void _Input(InputEvent input)
     {
         if (!IsOpen) return;
-        if (input is InputEventJoypadButton { Pressed: true }) _pressedByPad = true;
-        else if (input is InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true } or InputEventScreenTouch { Pressed: true }) _pressedByPad = false;
+        // The engine gives a finger to the buttons as a mouse of its own number.
+        var hand = input switch
+        {
+            InputEventJoypadButton { Pressed: true } => LauncherHand.Pad,
+            InputEventKey { Pressed: true } => LauncherHand.Keys,
+            InputEventScreenTouch { Pressed: true } or InputEventMouseButton { Pressed: true, Device: (int)InputEvent.DeviceIdEmulation } => LauncherHand.Touch,
+            InputEventMouseButton { Pressed: true } => LauncherHand.Mouse,
+            _ => (LauncherHand?)null,
+        };
+        if (hand is null) return;
+        _pressedWith = hand;
+        if (_question.Takes(input)) GetViewport().SetInputAsHandled();
     }
 
     private void MakeFolderPage(StyleBox paper) => AddChild(_folderPage = new LauncherFolderPage(paper));

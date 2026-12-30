@@ -3,12 +3,12 @@
 Configuration is authoritative: [global.json](../../global.json) pins .NET SDK `10.0.405` with roll-forward disabled; [Directory.Build.props](../../Directory.Build.props) targets `net10.0`; [Directory.Packages.props](../../Directory.Packages.props) centralizes package versions. Godot adapters/labs use `Godot.NET.Sdk/4.7.2`, Godot **4.7.2 .NET** and matching .NET export templates. Development currently targets macOS. Version changes require a separate scoped decision; do not replace retained shared installations implicitly.
 
 The player's local HD interface pack (staging build, diff-only update, backup, rollback) has its own page: [HD pack workflow](hd-pack.md) (ARC-DEV-329, `tools/hd_pack/hd_pack.py`; tests `python3 -B -m unittest tools.hd_pack.test_hd_pack`).
-The Steamwoven kit manifest (ARC-DEV-2454, `tools/steamwoven_ui/kit.json`, made from the [census](../ui/steamwoven-interface-census.md) by `python3 -B tools/steamwoven_ui/build_kit.py`, `--check` fails on drift) is validated by `python3 -B tools/steamwoven_ui/kit_check.py` (`KIT CHECK PASS`); tests `python3 -B -m unittest tools.steamwoven_ui.test_kit_check`. These three are task checks, run by a change to the manifest, the census tables or these tools, and are not in the root check list. It holds identifiers, sizes and verdicts only, never pixels.
-The Steamwoven context tone check (ARC-RES-2455, `tools/steamwoven_ui/tone_check.py`, [SWI-GEN-9](../ui/steamwoven-interface-trd.md); masks `tools/steamwoven_ui/prompts/tone_masks.json`) is standard library only: `python3 -B tools/steamwoven_ui/tone_check.py batch --originals local/steamwoven-ui/refs --results local/steamwoven-ui/outbox/style-anchors-contexts` (about 5 s per screen; exit 1 = a region over a limit) and `... fit SCREEN ORIGINAL RESULT OUTPUT --material paper`; tests `python3 -B -m unittest tools.steamwoven_ui.test_tone_check` (about 55 s, also in the batched `run_tests.py` set). The glyph tools (ARC-UI-3058, standard library only; [what they do](../ui/steamwoven-kit-pilot.md)): `tools/steamwoven_ui/glyph_cells.py mask|cells|plate` draws a button glyph by rule from the original's frame and the kit plate with a soft shadow, `glyph_tone.py measure|fit|report` fits the tone; their synthetic-image tests are in `run_tests.py`.
-The Steamwoven material cut-outs and tiles (ARC-RES-2455, `tools/steamwoven_ui/cutouts.py`, [SWI-GEN-10](../ui/steamwoven-interface-trd.md); list `tools/steamwoven_ui/prompts/cutouts.json`) are standard library only: `check`, `cut` (the cut-outs, the context crop of each small one, the provenance record), `tiles-inbox` (then `codex_batch.py run style-anchors-tiles`) and `tile-check`; tests `python3 -B -m unittest tools.steamwoven_ui.test_cutouts` (task check, under a second).
-The Steamwoven kit assembly tool (ARC-DEV-2972, `tools/steamwoven_ui/assemble.py`, [page](../ui/steamwoven-kit-assembly.md)) is standard library only; its tests `python3 -B -m unittest tools.steamwoven_ui.test_assemble` also run in the batched `tools/local_dev/run_tests.py`. Its sibling `tools/steamwoven_ui/pack_plan.py` (ARC-UI-3077, standard library only, tests `python3 -B -m unittest tools.steamwoven_ui.test_pack_plan`, batched the same way) writes the pack importer's plan and alpha masks from the assembled frames ([workflow](hd-pack.md#kit-assembled-frames-in-the-pack-arc-ui-3077)).
-The Steamwoven kit fit tool (ARC-DEV-2459, `tools/steamwoven_ui/fit.py`, [section](#steamwoven-kit-fit-arc-dev-2459)) is standard library only; its tests `python3 -B -m unittest tools.steamwoven_ui.test_fit` (about 5 s) also run in the batched `tools/local_dev/run_tests.py`.
-The schematic record constructor (ARC-UI-4229, `tools/steamwoven_ui/schematic.py`, [as built](../ui/steamwoven-interface-trd.md#schematic-constructor-as-built-arc-ui-4229)) needs numpy, scipy and Pillow: they are installed from `schematic.requirements.lock` with hashes into `local/steamwoven-ui/schematic-venvs/<lock hash>` of the main checkout on first use (one folder per lock hash, installed under a lock file `<venv>.lock`; ARC-DEV-4808); tests `python3 -B tools/steamwoven_ui/schematic.py self-test`. Its other commands for the record batches (`inbox`, `items`, `refused`, `edit-check`; ARC-UI-4480) are described there too.
+The Steamwoven kit manifest (ARC-DEV-2454, `tools/steamwoven_ui/kit.json`, made from the [census](../ui/steamwoven-interface-census.md) by `python3 -B tools/steamwoven_ui/kit/build_kit.py`, `--check` fails on drift) is validated by `python3 -B tools/steamwoven_ui/kit/kit_check.py` (`KIT CHECK PASS`); tests `python3 -B -m unittest tools.steamwoven_ui.kit.test_kit_check`. These three are task checks, run by a change to the manifest, the census tables or these tools, and are not in the root check list. It holds identifiers, sizes and verdicts only, never pixels.
+The Steamwoven context tone check (ARC-RES-2455, `tools/steamwoven_ui/shared/tone_check.py`, [SWI-GEN-9](../ui/steamwoven-interface-trd.md); masks `tools/steamwoven_ui/prompts/tone_masks.json`) is standard library only: `python3 -B tools/steamwoven_ui/shared/tone_check.py batch --originals local/steamwoven-ui/refs --results local/steamwoven-ui/outbox/style-anchors-contexts` (about 5 s per screen; exit 1 = a region over a limit) and `... fit SCREEN ORIGINAL RESULT OUTPUT --material paper`; tests `python3 -B -m unittest tools.steamwoven_ui.shared.test_tone_check` (about 55 s, also in the batched `run_tests.py` set). The glyph tools (ARC-UI-3058, standard library only; [what they do](../ui/steamwoven-kit-pilot.md)): `tools/steamwoven_ui/controls/glyph_cells.py mask|cells|plate` draws a button glyph by rule from the original's frame and the kit plate with a soft shadow, `glyph_tone.py measure|fit|report` fits the tone; their synthetic-image tests are in `run_tests.py`.
+The Steamwoven material cut-outs and tiles (ARC-RES-2455, `tools/steamwoven_ui/materials/cutouts.py`, [SWI-GEN-10](../ui/steamwoven-interface-trd.md); list `tools/steamwoven_ui/prompts/cutouts.json`) are standard library only: `check`, `cut` (the cut-outs, the context crop of each small one, the provenance record), `tiles-inbox` (then `codex_batch.py run style-anchors-tiles`) and `tile-check`; tests `python3 -B -m unittest tools.steamwoven_ui.materials.test_cutouts` (task check, under a second).
+The Steamwoven kit assembly tool (ARC-DEV-2972, `tools/steamwoven_ui/kit/assemble.py`, [page](../ui/steamwoven-kit-assembly.md)) is standard library only; its tests `python3 -B -m unittest tools.steamwoven_ui.kit.test_assemble` also run in the batched `tools/local_dev/run_tests.py`. Its sibling `tools/steamwoven_ui/kit/pack_plan.py` (ARC-UI-3077, standard library only, tests `python3 -B -m unittest tools.steamwoven_ui.kit.test_pack_plan`, batched the same way) writes the pack importer's plan and alpha masks from the assembled frames ([workflow](hd-pack.md#kit-assembled-frames-in-the-pack-arc-ui-3077)).
+The Steamwoven kit fit tool (ARC-DEV-2459, `tools/steamwoven_ui/shared/fit.py`, [section](#steamwoven-kit-fit-arc-dev-2459)) is standard library only; its tests `python3 -B -m unittest tools.steamwoven_ui.shared.test_fit` (about 5 s) also run in the batched `tools/local_dev/run_tests.py`.
+The schematic record constructor (ARC-UI-4229, `tools/steamwoven_ui/schematics/schematic.py`, [as built](../ui/steamwoven-interface-trd.md#schematic-constructor-as-built-arc-ui-4229)) needs numpy, scipy and Pillow: they are installed from `schematic.requirements.lock` with hashes into `local/steamwoven-ui/schematic-venvs/<lock hash>` of the main checkout on first use (one folder per lock hash, installed under a lock file `<venv>.lock`; ARC-DEV-4808); tests `python3 -B tools/steamwoven_ui/schematics/schematic.py self-test`. Its other commands for the record batches (`inbox`, `items`, `refused`, `edit-check`; ARC-UI-4480) are described there too.
 Fps, frame time, GPU time and memory of the packaged game on a Mac, with outside tools: [performance monitoring](mac-performance-monitoring.md) (ARC-DEV-3378).
 
 ## Process-local environment
@@ -1790,14 +1790,14 @@ wrapper runs).
 ## All launcher tests in one command (ARC-DEV-1565, ARC-DEV-2225)
 
 `python3 -B tools/local_dev/run_tests.py` from the repository root runs every `tools/local_dev/test_*.py` and
-`tools/steamwoven_ui/test_*.py` module and `tools/research/audio_resource_probe_tests.py` (ARC-DEV-3388; a new test file in those
+`tools/steamwoven_ui/*/test_*.py` module and `tools/research/audio_resource_probe_tests.py` (ARC-DEV-3388; a new test file in those
 two folders needs no shim or list), one process per module, four at a time (`--jobs N`; module names after the options run only
 those, `test_run_queue` or `tools.local_dev.test_run_queue`). The numpy, scipy and Pillow tests (`VENV_MODULES` in the runner)
-run in the private venv of `tools/steamwoven_ui/schematic.py`, made from its lock on first use (needs the network then; a failed
+run in the private venv of `tools/steamwoven_ui/schematics/schematic.py`, made from its lock on first use (needs the network then; a failed
 install fails the run). ARC-DEV-4806: the batch also runs `tools/hd_pack` (with `res095`), `tools/hd_font`, `tools/font_pilot`, `tools/code_questions`, `tools/load_scenario` and
 `tools/terrain-viewer/Godot/tools/test_hostfxr_validate.py`: the numpy/Pillow ones in the schematic venv, `test_hd_font` through
 `hd_font.py self-test` (its locked venv, in the main checkout's `local/hd-font/venvs/<lock hash>`) and `test_font_pilot` in its own locked venv in the main checkout's `local/font-pilot/venvs/<lock hash>`
-(`ARCANUM_FONT_PILOT_VENV`; ARC-DEV-4808: no worktree keeps a venv of its own, and the schematic venv shares the lock helper `tools/steamwoven_ui/venv_guard.py`). A venv is immutable once complete (a changed lock is another folder) and is installed from one read of the lock into a private staging folder under a lock file `<venv>.lock`, then renamed into place (`tools/steamwoven_ui/venv_guard.py`, shared by the schematic, `hd_font` and `font_pilot` venvs): concurrent runs never remove a venv in use, an interrupted install leaves only an ignored staging folder, and an existing destination that is no complete venv for the lock (a stale `ARCANUM_*_VENV` override, a relative one anchored to the repository) is refused, never replaced. An override pointed by hand at another hash's default folder is not a supported setup (about 15 s the first time, in parallel with the other modules).
+(`ARCANUM_FONT_PILOT_VENV`; ARC-DEV-4808: no worktree keeps a venv of its own, and the schematic venv shares the lock helper `tools/steamwoven_ui/shared/venv_guard.py`). A venv is immutable once complete (a changed lock is another folder) and is installed from one read of the lock into a private staging folder under a lock file `<venv>.lock`, then renamed into place (`tools/steamwoven_ui/shared/venv_guard.py`, shared by the schematic, `hd_font` and `font_pilot` venvs): concurrent runs never remove a venv in use, an interrupted install leaves only an ignored staging folder, and an existing destination that is no complete venv for the lock (a stale `ARCANUM_*_VENV` override, a relative one anchored to the repository) is refused, never replaced. An override pointed by hand at another hash's default folder is not a supported setup (about 15 s the first time, in parallel with the other modules).
 `tools/hd_pack/test_world_map_upscale.py` is manual (`MANUAL_TESTS`: every test needs opencv-python-headless, held by no locked venv);
 a few single tests of other modules that need packages no lock holds (`skimage` in `test_fit_guard`) skip themselves; `test_run_tests` fails for a `tools/**/test_*.py` that has neither a runner nor a
 reasoned row in `MANUAL_TESTS`. It is quiet: one line per module, the whole output of a failing one, the last line
@@ -2037,24 +2037,24 @@ python3 -B tools/hd_font/hd_font.py self-test    # task check: synthetic fonts d
 
 ## Steamwoven prompt library (ARC-RES-2455)
 
-[`tools/steamwoven_ui/prompt_library.py`](../../tools/steamwoven_ui/prompt_library.py), the prompts in `tools/steamwoven_ui/prompts/` (text only; design in the
+[`tools/steamwoven_ui/codex/prompt_library.py`](../../tools/steamwoven_ui/codex/prompt_library.py), the prompts in `tools/steamwoven_ui/prompts/` (text only; design in the
 [TRD](../ui/steamwoven-interface-trd.md#prompt-library-and-handoff-arc-res-2455)). Standard-library Python (ImageMagick `magick` only for `refs`); it runs no
 Godot and no `dotnet`, so it does not use the launch queue. It reads and writes `local/steamwoven-ui/` of the main checkout (a worktree has no `local/`),
 never git.
 
 ```sh
-python3 -B tools/steamwoven_ui/prompt_library.py check        # task check: library, files, kinds against the TRD
-python3 -B tools/steamwoven_ui/prompt_library.py self-test    # task check: synthetic inbox and provenance
-python3 -B -m unittest tools.steamwoven_ui.test_prompt_library
-python3 -B tools/steamwoven_ui/prompt_library.py refs         # 800 x 600 layout references from the census screenshots
-python3 -B tools/steamwoven_ui/prompt_library.py inbox style-anchors-contexts
-python3 -B tools/steamwoven_ui/prompt_library.py provenance style-anchors-contexts --generator NAME --generator-version V
+python3 -B tools/steamwoven_ui/codex/prompt_library.py check        # task check: library, files, kinds against the TRD
+python3 -B tools/steamwoven_ui/codex/prompt_library.py self-test    # task check: synthetic inbox and provenance
+python3 -B -m unittest tools.steamwoven_ui.codex.test_prompt_library
+python3 -B tools/steamwoven_ui/codex/prompt_library.py refs         # 800 x 600 layout references from the census screenshots
+python3 -B tools/steamwoven_ui/codex/prompt_library.py inbox style-anchors-contexts
+python3 -B tools/steamwoven_ui/codex/prompt_library.py provenance style-anchors-contexts --generator NAME --generator-version V
 ```
 
 ## Steamwoven kit bake (ARC-DEV-2460)
 
-[`tools/steamwoven_ui/bake.py`](../../tools/steamwoven_ui/bake.py) makes the four step sets (x1, x2/3, x1/2, x1/3; folder names `x1`, `x2-3`, `x1-2`, `x1-3`) from the kit masters
-([TRD SWI-RUN-1](../ui/steamwoven-interface-trd.md#bake-and-runtime)); the standard-library PNG reader and writer is [`pngio.py`](../../tools/steamwoven_ui/pngio.py), shared with the assembly tool (8-bit RGBA masters only; canonical output).
+[`tools/steamwoven_ui/kit/bake.py`](../../tools/steamwoven_ui/kit/bake.py) makes the four step sets (x1, x2/3, x1/2, x1/3; folder names `x1`, `x2-3`, `x1-2`, `x1-3`) from the kit masters
+([TRD SWI-RUN-1](../ui/steamwoven-interface-trd.md#bake-and-runtime)); the standard-library PNG reader and writer is [`pngio.py`](../../tools/steamwoven_ui/shared/pngio.py), shared with the assembly tool (8-bit RGBA masters only; canonical output).
 No numpy, Godot or `dotnet`, so it does not use the launch queue. It reads and writes `local/steamwoven-ui/` of the main
 checkout, never git.
 
@@ -2075,33 +2075,33 @@ checkout, never git.
   colour from transparent pixels; a fully transparent result has colour 0 (not at x1, which is the master unchanged). Two runs give identical bytes. Speed: pure Python, under a minute for all four sets of one 2880 x 2160 master (a full-screen plate); a
   second bake reuses what is unchanged.
 - **A part's own step picture** (ARC-UI-4405): `masters/steps/<step>/<part id>.png` at exactly the baked size, with `<part id>.json` beside it (`{"master_sha256": ..., "bake_version": ...}`), replaces the area average for that step; files under `steps/` are not masters (`kit_install.py parts` installs and backs them up with the masters). A picture of another master or bake version, of another size or without its record is an error, and a changed or removed picture is rebaked and counts as not installed until it is. `lens_ring_build.py` writes them for the whole lens rings.
-- **Delivering the lens rings' step pictures** (ARC-UI-4405; written by `lens_ring_build.py` since ARC-UI-5838, `hardware_kit.py rule` leaves both rings alone): the pictures are local, so merging the code changes no kit. After the merge, from the merged code: `"$SCHEM_PY" -B tools/steamwoven_ui/lens_ring_build.py build --out WORK/accepted` (both rings; the masters stay the same bytes), then `kit_install.py parts` for the two rings ([playbook](../ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)), then `python3 -B tools/steamwoven_ui/ring_grain.py delivered`, which passes only when both rings' manifest entries at x2-3, x1-2 and x1-3 carry `step_picture_sha256`. Without that step the package's `kit_install.py` passes and the rings stay the plain area average. `ring_grain.py measure MASTER STEP...` gives the grain per quarter (method in the tool's doc).
+- **Delivering the lens rings' step pictures** (ARC-UI-4405; written by `lens_ring_build.py` since ARC-UI-5838, `hardware_kit.py rule` leaves both rings alone): the pictures are local, so merging the code changes no kit. After the merge, from the merged code: `"$SCHEM_PY" -B tools/steamwoven_ui/strips/lens_ring_build.py build --out WORK/accepted` (both rings; the masters stay the same bytes), then `kit_install.py parts` for the two rings ([playbook](../ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)), then `python3 -B tools/steamwoven_ui/checks/ring_grain.py delivered`, which passes only when both rings' manifest entries at x2-3, x1-2 and x1-3 carry `step_picture_sha256`. Without that step the package's `kit_install.py` passes and the rings stay the plain area average. `ring_grain.py measure MASTER STEP...` gives the grain per quarter (method in the tool's doc).
 - **The shared kit is not written by these tools** (ARC-DEV-6405): a build of any tool on this page that names no `--out` (or `--masters`) stops at its first write into the shared `masters/`, `baked/`, `provenance/rule/` or `provenance/fit/`. Build into `work/<TASK>/` or a copy of the kit (`--local-root`), then `kit_install.py parts` ([the rule](local-data.md#copies-of-the-shared-kit-arc-dev-6405)). `fit.py --masters DIR` puts the record into `DIR/provenance/fit/`.
 - **Checks** against `kit.json`: the id must be a manifest part and a master of `units` size basis must have the manifest size (`provisional` only warns; `--no-kit` skips this for scratch masters).
 
 ```sh
-python3 -B tools/steamwoven_ui/bake.py bake --dry-run          # plan: what would be baked, nothing written
-python3 -B tools/steamwoven_ui/bake.py bake --out WORK/baked [--masters WORK/masters] [--steps x1-2,x1-3] [--only ID,...] [--prune]   # the shared kit only through kit_install.py (ARC-DEV-6405)
-python3 -B tools/steamwoven_ui/bake.py verify                   # files, hashes and sizes of the sets against the manifests and masters
-python3 -B tools/steamwoven_ui/bake.py self-test                # task check: synthetic master, no file
-python3 -B -m unittest tools.steamwoven_ui.test_bake            # task check (also in the batched run_tests.py set)
+python3 -B tools/steamwoven_ui/kit/bake.py bake --dry-run          # plan: what would be baked, nothing written
+python3 -B tools/steamwoven_ui/kit/bake.py bake --out WORK/baked [--masters WORK/masters] [--steps x1-2,x1-3] [--only ID,...] [--prune]   # the shared kit only through kit_install.py (ARC-DEV-6405)
+python3 -B tools/steamwoven_ui/kit/bake.py verify                   # files, hashes and sizes of the sets against the manifests and masters
+python3 -B tools/steamwoven_ui/kit/bake.py self-test                # task check: synthetic master, no file
+python3 -B -m unittest tools.steamwoven_ui.kit.test_bake            # task check (also in the batched run_tests.py set)
 ```
 
 ## Steamwoven kit fit (ARC-DEV-2459)
 
-[`tools/steamwoven_ui/fit.py`](../../tools/steamwoven_ui/fit.py) makes the kit master of a manifest part from a generated image ([TRD SWI-GEN-4](../ui/steamwoven-interface-trd.md), SWI-KIT-2, SWI-KIT-4, SWI-VER-3):
+[`tools/steamwoven_ui/shared/fit.py`](../../tools/steamwoven_ui/shared/fit.py) makes the kit master of a manifest part from a generated image ([TRD SWI-GEN-4](../ui/steamwoven-interface-trd.md), SWI-KIT-2, SWI-KIT-4, SWI-VER-3):
 the crop and scale to the part's master size, the alpha (real alpha, or a keyed flat background), the edge decontamination, the alpha clean-up, the low-frequency colour lock to the approved material sheet and the
 provenance record. Standard library only (`pngio.py`), so no launch queue; it reads and writes `local/steamwoven-ui/` of the main checkout, never git. Same inputs, same bytes. The steps, limits and the two metrics
 (edge halo, high-frequency energy) are in the module text of `fit.py`; the numbers are `HALO_MEAN_DE` 3, `HALO_P95_DE` 6 (CIE76 against the nearest opaque interior), `HF_TOLERANCE` 10 % (in L\*a\*b\*), `LOCK_MAX_DE` 15.
 
 ```sh
-python3 -B tools/steamwoven_ui/fit.py fit PART_ID --batch B --prompt ID --material wood,brass --dry-run   # plan and gates; writes nothing (always first)
-python3 -B tools/steamwoven_ui/fit.py fit PART_ID --batch B --prompt ID --material wood,brass [--key border|#RRGGBB] [--crop X,Y,W,H] [--size WxH] [--replace]
-python3 -B tools/steamwoven_ui/fit.py fit PART_ID --source FILE --provenance FILE      # a file from outside the outbox (or --no-provenance for a hand-made source)
-python3 -B tools/steamwoven_ui/fit.py fit PART_ID --source FILE --provenance FILE --halo-limits 8,20   # a recorded override of the halo gate for a textured or hair-thin cut-out (ARC-UI-2483), finite and capped at 20,45; the safety net still recolours the band
-python3 -B tools/steamwoven_ui/fit.py fit PART_ID --source FILE --provenance FILE --key border --despill        # a thin or textured keyed cut-out (ARC-UI-4223)
-python3 -B tools/steamwoven_ui/fit.py self-test                                         # task check: synthetic disc, no file
-python3 -B -m unittest tools.steamwoven_ui.test_fit                                     # task check (also in the batched run_tests.py set)
+python3 -B tools/steamwoven_ui/shared/fit.py fit PART_ID --batch B --prompt ID --material wood,brass --dry-run   # plan and gates; writes nothing (always first)
+python3 -B tools/steamwoven_ui/shared/fit.py fit PART_ID --batch B --prompt ID --material wood,brass [--key border|#RRGGBB] [--crop X,Y,W,H] [--size WxH] [--replace]
+python3 -B tools/steamwoven_ui/shared/fit.py fit PART_ID --source FILE --provenance FILE      # a file from outside the outbox (or --no-provenance for a hand-made source)
+python3 -B tools/steamwoven_ui/shared/fit.py fit PART_ID --source FILE --provenance FILE --halo-limits 8,20   # a recorded override of the halo gate for a textured or hair-thin cut-out (ARC-UI-2483), finite and capped at 20,45; the safety net still recolours the band
+python3 -B tools/steamwoven_ui/shared/fit.py fit PART_ID --source FILE --provenance FILE --key border --despill        # a thin or textured keyed cut-out (ARC-UI-4223)
+python3 -B tools/steamwoven_ui/shared/fit.py self-test                                         # task check: synthetic disc, no file
+python3 -B -m unittest tools.steamwoven_ui.shared.test_fit                                     # task check (also in the batched run_tests.py set)
 ```
 
 - **Inputs:** `--batch/--prompt` read `outbox/<batch>/<prompt>.png` and its generator record: the runner's `outbox/<batch>/<prompt>.provenance.json` (`codex_batch`), else `provenance/<batch>/<prompt>.json` (`prompt_library.py provenance`, for an outbox filled by hand) (the record's `image_sha256` must match the file, SWI-GEN-6); `--source` takes any PNG with `--provenance FILE`.
@@ -2120,7 +2120,7 @@ python3 -B -m unittest tools.steamwoven_ui.test_fit                             
 
 ## Steamwoven Codex batch runner (ARC-DEV-3001)
 
-[`tools/steamwoven_ui/codex_batch.py`](../../tools/steamwoven_ui/codex_batch.py) runs one inbox batch of the Steamwoven kit through the owner's subscription
+[`tools/steamwoven_ui/codex/codex_batch.py`](../../tools/steamwoven_ui/codex/codex_batch.py) runs one inbox batch of the Steamwoven kit through the owner's subscription
 Codex CLI on the Mac (`codex exec` for the first item, `codex exec resume <thread_id>` for the rest, one session per batch) and writes
 `local/steamwoven-ui/outbox/<batch>/` with a provenance record per image; design, `batch.json` format and rules:
 [TRD](../ui/steamwoven-interface-trd.md#codex-batch-runner-arc-dev-3001). Standard-library Python; it runs no Godot and no `dotnet`, so it does not use the launch
@@ -2128,22 +2128,22 @@ queue; it pins the model `gpt-6.1-sol` at reasoning effort `medium` on every cal
 [`steamwoven-codex-images`](../../.claude/skills/steamwoven-codex-images/SKILL.md) says how). Its tests use a fake `codex` and run in the batched `tools/local_dev/run_tests.py`.
 
 ```sh
-python3 -B -m unittest tools.steamwoven_ui.test_codex_batch                          # task check: fake codex, no quota
-python3 -B tools/steamwoven_ui/codex_batch.py check                                  # codex version, image_generation on, subscription login
-python3 -B tools/steamwoven_ui/codex_batch.py run BATCH --dry-run [--only ID,ID]     # the commands, nothing is sent
-python3 -B tools/steamwoven_ui/codex_batch.py run BATCH [--only ID,ID] [--timeout S] [--overwrite] [--crop-band]
-python3 -B tools/steamwoven_ui/codex_batch.py crop IMAGE --size WxH --out OUT.png [--aspect W:H] [--fuzz PERCENT]   # one padded strip canvas to its band (ARC-UI-3083, ImageMagick)
+python3 -B -m unittest tools.steamwoven_ui.codex.test_codex_batch                          # task check: fake codex, no quota
+python3 -B tools/steamwoven_ui/codex/codex_batch.py check                                  # codex version, image_generation on, subscription login
+python3 -B tools/steamwoven_ui/codex/codex_batch.py run BATCH --dry-run [--only ID,ID]     # the commands, nothing is sent
+python3 -B tools/steamwoven_ui/codex/codex_batch.py run BATCH [--only ID,ID] [--timeout S] [--overwrite] [--crop-band]
+python3 -B tools/steamwoven_ui/codex/codex_batch.py crop IMAGE --size WxH --out OUT.png [--aspect W:H] [--fuzz PERCENT]   # one padded strip canvas to its band (ARC-UI-3083, ImageMagick)
 ```
 
 ## Steamwoven surface pipeline (ARC-UI-3100)
 
-Method A ([SWI-GEN-5](../ui/steamwoven-interface-trd.md), [study](../ui/steamwoven-surface-method-study.md)) as a pipeline step: `tools/steamwoven_ui/surface_study.py` builds the zone inbox of any screen
+Method A ([SWI-GEN-5](../ui/steamwoven-interface-trd.md), [study](../ui/steamwoven-surface-method-study.md)) as a pipeline step: `tools/steamwoven_ui/materials/surface_study.py` builds the zone inbox of any screen
 (`zones-inbox --batch B --zones window --screen-name NAME`) and puts the zone results together (`assemble --zone top-strip=F --zone window=F --zone bottom-strip=F --out A.png`), and
-`tools/steamwoven_ui/surface_compose.py build --original O.png --a A.png --out OUT.png --work DIR [--spec SPEC.json] [--provenance FILE]` composes the wood of the Codex result over the
+`tools/steamwoven_ui/materials/surface_compose.py build --original O.png --a A.png --out OUT.png --work DIR [--spec SPEC.json] [--provenance FILE]` composes the wood of the Codex result over the
 original (the original's pixels are the stand-in for the non-wood parts), lays the kit parts of the spec over it, erases the boxes the game draws text into, measures the joins and the tone, and writes the record
 `local/steamwoven-ui/provenance/surface/<zone id>.json` ([fields and gates](../ui/steamwoven-surface-method-study.md#production-pipeline-step-arc-ui-3100)); exit 0 = both gates hold, 1 = a gate failed (the picture and the record are still written), 2 = an error. The zone spec (JSON) also takes `island_min`, `fill_boxes`, `dot_bands` and `halo_boxes` (ARC-UI-3164: drop small wood-weight islands, put the Codex wood between the items of a tone-mask box, keep the original's rows of dots only in given rows, ARC-UI-3101: the Codex wood everywhere in a box outside the part's own light shape, so the old shadow round a part is no halo, and `disc_boxes` (x0, y0, x1, y1, dx0, dy0, dx1, dy1: the same for a lens, an oval or a round button, outside the exact ellipse of the rim box and 0 inside it (the oval's own corners come with its kit part, ARC-UI-3205), ARC-UI-3248 `part_boxes` (x0, y0, x1, y1 and an optional closing radius: a part that is no ellipse and must stay whole, found by its gold; wood outside it, the original's pixels inside it)); [study](../ui/steamwoven-surface-method-study.md)) and `text_boxes`, `paper_boxes` and `wood_boxes` (ARC-UI-3165, owner condition 1: the text, digits and counters of a window the game draws itself are taken out of the surface, by their ground, by the page's own local light, or by the Codex wood). The specs of the five window families are committed in `tools/steamwoven_ui/zone_specs/ctx-<family>.json` (`--spec`).
 A lens whose ring is a kit part (ARC-UI-3296) is a `lens_holes` entry (x0, y0, x1, y1, cx, cy, open radius, ring radius) with `lens_donor` (x, y of a clean wood square of side 400 in the donor image); such a spec needs `--donor WOOD.png` (the reading window's method A result for the five contexts).
-Standard-library Python plus ImageMagick (`magick`), no Godot and no `dotnet`, so no launch queue; the tests (`python3 -B -m unittest tools.steamwoven_ui.test_surface_compose tools.steamwoven_ui.test_surface_study`, about 3 s) run in the batched `tools/local_dev/run_tests.py`;
+Standard-library Python plus ImageMagick (`magick`), no Godot and no `dotnet`, so no launch queue; the tests (`python3 -B -m unittest tools.steamwoven_ui.materials.test_surface_compose tools.steamwoven_ui.materials.test_surface_study`, about 3 s) run in the batched `tools/local_dev/run_tests.py`;
 a real inventory screen takes about 3 minutes. All images stay under `local/steamwoven-ui/`.
 
 
@@ -2153,12 +2153,12 @@ Production of the four strip masters (`board.inttop`, `board.intbotom`, `board.c
 ([TRD](../ui/steamwoven-interface-trd.md), SWI-LAY-12). Steps, all local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick, no Godot and no `dotnet`, so no launch queue:
 
 ```sh
-python3 -B tools/steamwoven_ui/board_build.py refs                    # the originals at the master size, the references of the prompts (board-*, cap-*)
-python3 -B tools/steamwoven_ui/prompt_library.py inbox B-BOARD        # the inbox: prompts, references, batch.json
-python3 -B tools/steamwoven_ui/codex_batch.py run B-BOARD --crop-band # the owner's Codex subscription (gpt-6.1-sol); a result the runner refuses stays in codex-work/B-BOARD/
-python3 -B tools/steamwoven_ui/board_build.py crop                    # the strip band of a refused padded canvas into the outbox (vertical stretch recorded, at most 12 %)
-python3 -B tools/steamwoven_ui/board_build.py strips [--dry-run]      # compose (surface_compose.py build per pair), gate, original alpha, fit -> masters/ and provenance/fit/
-python3 -B tools/steamwoven_ui/board_build.py caps --variant plain    # the cap bars keyed from the sheet, the soft shadow, mirror, fit (--soft-shadow)
+python3 -B tools/steamwoven_ui/strips/board_build.py refs                    # the originals at the master size, the references of the prompts (board-*, cap-*)
+python3 -B tools/steamwoven_ui/codex/prompt_library.py inbox B-BOARD        # the inbox: prompts, references, batch.json
+python3 -B tools/steamwoven_ui/codex/codex_batch.py run B-BOARD --crop-band # the owner's Codex subscription (gpt-6.1-sol); a result the runner refuses stays in codex-work/B-BOARD/
+python3 -B tools/steamwoven_ui/strips/board_build.py crop                    # the strip band of a refused padded canvas into the outbox (vertical stretch recorded, at most 12 %)
+python3 -B tools/steamwoven_ui/strips/board_build.py strips [--dry-run]      # compose (surface_compose.py build per pair), gate, original alpha, fit -> masters/ and provenance/fit/
+python3 -B tools/steamwoven_ui/strips/board_build.py caps --variant plain    # the cap bars keyed from the sheet, the soft shadow, mirror, fit (--soft-shadow)
 ```
 
 Since ARC-UI-3189 `board.inttop` and the two iron ends come from [`top_strip_build.py`](#steamwoven-strip-seams-and-top-strip-board-arc-ui-3189) alone: the commands above pass them by and `fit.py` refuses them. The same holds since ARC-UI-5835 for the button slot, the infinity sign, the day window's frame, the hourglass and the rivet, made by [`top_strip_parts.py`](#steamwoven-top-strip-small-parts-arc-ui-5835) alone. Since ARC-UI-5836 the same holds for `board.intbotom` and [`bottom_strip_build.py`](#steamwoven-bottom-strip-board-and-columns-arc-ui-5836).
@@ -2169,23 +2169,23 @@ original's rows of dots) stayed the original's as the stand-in of the hardware b
 The strips of one pair stand beside the inventory screen's window zone in the compose step, a neighbour that is not their own, so the seam at a join is gated **not worse than the same join of the original composition** (the 1.8 / 1.5 seam of the
 window batches is measured there, with the generated window zone) and the tone check must pass; all numbers are in `provenance/surface/board-<pair>.json` (`board_gate`). A cap is the brass bar of one strip end (24 px, drawn by Codex on a flat
 ground and keyed by trimming) with a soft shadow laid outward by the tool (48 px, dark brown, cosine fade, alpha 0.55 at the bar), the right cap its mirror; `fit.py --soft-shadow` does not count the shadow's semi-transparent pixels away from the art as orphans.
-Tests: `python3 -B -m unittest tools.steamwoven_ui.test_board_build tools.steamwoven_ui.test_fit` (about 3 s; the first also runs in `tools/local_dev/run_tests.py`).
+Tests: `python3 -B -m unittest tools.steamwoven_ui.strips.test_board_build tools.steamwoven_ui.shared.test_fit` (about 3 s; the first also runs in `tools/local_dev/run_tests.py`).
 
 
 ## Steamwoven hardware of the play-screen strips, batch B-HARDWARE slice 1 (ARC-UI-2481)
 
 The metal of the two play-screen strips (`board.inttop` art 185, `board.intbotom` art 184) as 18 kit parts `hardware.hud_*` (top: two plates, the slot frame, ring, clock, infinity, hourglass and rivet; bottom: the vial and its
-mirror, the cylinder and its mirror, wires, ring, dial, gem, slot frame, rail), made by `tools/steamwoven_ui/hardware_build.py` ([TRD](../ui/steamwoven-interface-trd.md), SWI-LAY-12, SWI-KIT). The menu strips are slice 2 (below); the rest of B-HARDWARE (the other
+mirror, the cylinder and its mirror, wires, ring, dial, gem, slot frame, rail), made by `tools/steamwoven_ui/strips/hardware_build.py` ([TRD](../ui/steamwoven-interface-trd.md), SWI-LAY-12, SWI-KIT). The menu strips are slice 2 (below); the rest of B-HARDWARE (the other
 frames, slots and pop-up panels of the batch) is not in these slices. Steps, all local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick, no Godot and no `dotnet`, so no launch queue; the Codex runs follow the `steamwoven-codex-images` skill (`gpt-6.1-sol` only):
 
 ```sh
-python3 -B tools/steamwoven_ui/hardware_build.py refs --sheet hud-bottom   # per sheet (hud-bottom, hud-top, hud-top-parts): the original's shapes cut out as the references (original, material, context)
-python3 -B tools/steamwoven_ui/prompt_library.py inbox B-HARDWARE-HUD      # the inbox: the three sheet prompts, references, batch.json
-python3 -B tools/steamwoven_ui/codex_batch.py run B-HARDWARE-HUD           # the owner's Codex subscription; a refused sheet stays in codex-work/ and is judged by hand
-python3 -B tools/steamwoven_ui/hardware_build.py cut                       # each detail cut from its sheet cell (shape mask, tone fit to the original, brass chroma mask), placements.json
-python3 -B tools/steamwoven_ui/hardware_build.py fit                       # fit.py gates (alpha, halo, orphans) -> masters/hardware.hud_*.png, provenance/fit/
-python3 -B tools/steamwoven_ui/hardware_build.py strips                    # the strip arts without the original's metal (the erase mask filled with the wood beside it) and the preview with the parts laid
-python3 -B tools/steamwoven_ui/hardware_build.py art                       # fit.py on the two strip arts -> masters/board.inttop.png, board.intbotom.png
+python3 -B tools/steamwoven_ui/strips/hardware_build.py refs --sheet hud-bottom   # per sheet (hud-bottom, hud-top, hud-top-parts): the original's shapes cut out as the references (original, material, context)
+python3 -B tools/steamwoven_ui/codex/prompt_library.py inbox B-HARDWARE-HUD      # the inbox: the three sheet prompts, references, batch.json
+python3 -B tools/steamwoven_ui/codex/codex_batch.py run B-HARDWARE-HUD           # the owner's Codex subscription; a refused sheet stays in codex-work/ and is judged by hand
+python3 -B tools/steamwoven_ui/strips/hardware_build.py cut                       # each detail cut from its sheet cell (shape mask, tone fit to the original, brass chroma mask), placements.json
+python3 -B tools/steamwoven_ui/strips/hardware_build.py fit                       # fit.py gates (alpha, halo, orphans) -> masters/hardware.hud_*.png, provenance/fit/
+python3 -B tools/steamwoven_ui/strips/hardware_build.py strips                    # the strip arts without the original's metal (the erase mask filled with the wood beside it) and the preview with the parts laid
+python3 -B tools/steamwoven_ui/strips/hardware_build.py art                       # fit.py on the two strip arts -> masters/board.inttop.png, board.intbotom.png
 ```
 
 Since ARC-UI-3189 `board.inttop` and the two iron ends come from [`top_strip_build.py`](#steamwoven-strip-seams-and-top-strip-board-arc-ui-3189) alone: the commands above pass them by and `fit.py` refuses them. The same holds since ARC-UI-5835 for the button slot, the infinity sign, the day window's frame, the hourglass and the rivet, made by [`top_strip_parts.py`](#steamwoven-top-strip-small-parts-arc-ui-5835) alone.
@@ -2196,7 +2196,7 @@ the right vial and cylinder are mirrored in the build (`mirror_of`) and relit: e
 (`test_hardware_build.py` reads the table from the C# file and fails when its part ids, their counts, their order or the 6 px grid differ; the C# tests and the kit smoke hold the part sizes, which the manifest leaves open). The strip arts the local build writes are the wood with the original's alpha openings and no metal (the erased original pixels are filled with the wood beside them, mirrored so the grain stays horizontal); the strip seam gate stays "not worse
 than the original composition's (+0.05)", measured with `surface_metrics.py --join y=150 --join y=1590` on the composition with the new strips (built 4.630 / 3.286 against the original 4.611 / 3.267). A strip is drawn from the kit only with every layer in the set, so a kit without the 18
 parts keeps the pack's strips. Look capture: `./arcanum smoke pr --stages bar --env ARC_AREA_BAR_STEAMWOVEN=1 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_VARIANTS=kit --env ARC_STEAMWOVEN_SIZES=3840x2160,1920x1080 --env ARC_AREA_BAR_CAPTURE=<prefix> --env ARC_STEAMWOVEN_KIT_LOOK=<folder with the masters to look at, here the two strips, their four caps (for the shadow) and the hardware parts>`
-puts the real masters in place of the flat colours. Under a look capture no check asks a pixel for a synthetic kit colour (ARC-DEV-3300), so the folder may hold any parts, window surfaces, the bar button's glyph and plate and fixtures included. A picture must have the size of its part's row in `SyntheticKitParts` (`TerrainViewerSteamwovenKitSmoke.cs`), as a master or as baked for the step of the captured size; one of another size fails the capture with the part's name and both sizes and is not scaled (ARC-DEV-6111). A picture named like a kit part that has no row there is not read; the log names all of them in one line, `ARC-DEV-6159 look capture: N pictures without a row` (ARC-DEV-6159). Tests: `python3 -B -m unittest tools.steamwoven_ui.test_hardware_build` (also in `tools/local_dev/run_tests.py`).
+puts the real masters in place of the flat colours. Under a look capture no check asks a pixel for a synthetic kit colour (ARC-DEV-3300), so the folder may hold any parts, window surfaces, the bar button's glyph and plate and fixtures included. A picture must have the size of its part's row in `SyntheticKitParts` (`TerrainViewerSteamwovenKitSmoke.cs`), as a master or as baked for the step of the captured size; one of another size fails the capture with the part's name and both sizes and is not scaled (ARC-DEV-6111). A picture named like a kit part that has no row there is not read; the log names all of them in one line, `ARC-DEV-6159 look capture: N pictures without a row` (ARC-DEV-6159). Tests: `python3 -B -m unittest tools.steamwoven_ui.strips.test_hardware_build` (also in `tools/local_dev/run_tests.py`).
 
 ### Slice 2: the metal of the menu screens' two strips (ARC-UI-3260)
 
@@ -2212,7 +2212,7 @@ through `SteamwovenKitScreenSpec.TopLayers` and `BottomLayers` (`SteamwovenKitTa
 
 ### Slice 4: the pop-up panel bases and frames (ARC-UI-3278)
 
-The 16 pop-up panel arts of [#3278](https://github.com/Simarglok/arcanum-steamwoven/issues/3278) (the 410 x 107 "Rot" family 7, 200, 274, 288, 290, 291, 354, 564, 642, 842 and the framed panels 822, 298, 826, 292, 565, 328) are kit parts `hardware.*` (the manifest rows of the arts, status master), each the art's whole rectangle at the kit's 3.6 scale. Seven have a tool of their own: art 354 comes from [`message_frame_build.py`](#steamwoven-message-window-frame-arc-ui-5834) alone since ARC-UI-5834, arts 298 and 642 from [`iron_panes.py`](#steamwoven-private-message-window-and-quantity-pane-arc-ui-5980) since ARC-UI-5980, arts 200, 274, 291 and 564 from [`strip_panes.py`](#steamwoven-panes-and-counter-pictures-of-the-bottom-strip-arc-ui-5803-arc-ui-5928) since ARC-UI-5803. The other 9 are made by `tools/steamwoven_ui/popup_kit.py` (no Codex) by the owner's rule "pack-first" ([TRD](../ui/steamwoven-interface-trd.md)). Art 128 (`skill_ro`, an olive noise art, no code or window draws it) is no part (#3307).
+The 16 pop-up panel arts of [#3278](https://github.com/Simarglok/arcanum-steamwoven/issues/3278) (the 410 x 107 "Rot" family 7, 200, 274, 288, 290, 291, 354, 564, 642, 842 and the framed panels 822, 298, 826, 292, 565, 328) are kit parts `hardware.*` (the manifest rows of the arts, status master), each the art's whole rectangle at the kit's 3.6 scale. Seven have a tool of their own: art 354 comes from [`message_frame_build.py`](#steamwoven-message-window-frame-arc-ui-5834) alone since ARC-UI-5834, arts 298 and 642 from [`iron_panes.py`](#steamwoven-private-message-window-and-quantity-pane-arc-ui-5980) since ARC-UI-5980, arts 200, 274, 291 and 564 from [`strip_panes.py`](#steamwoven-panes-and-counter-pictures-of-the-bottom-strip-arc-ui-5803-arc-ui-5928) since ARC-UI-5803. The other 9 are made by `tools/steamwoven_ui/controls/popup_kit.py` (no Codex) by the owner's rule "pack-first" ([TRD](../ui/steamwoven-interface-trd.md)). Art 128 (`skill_ro`, an olive noise art, no code or window draws it) is no part (#3307).
 
 * **A pack frame of the art itself** (9 arts): the frame of the art in the player's old HD pack (`interface-redraw-4x/interface/<folder>/<name>-f000.png`, 4 times the original; `--pack` overrides the default install path) resampled to the master (premultiplied, linear light; what the original leaves open is open in the frame before the resample, so no colour bleeds), the ALPHA analytic (the original's transparent places blurred once, enlarged with a cubic filter, cut with a steep threshold; the pack's own alpha is not used), the edge band decontaminated (`fit.py`). A pack frame is refused when its biggest brass frame is not where the original's is (`FIT_TOLERANCE` 3 original px: the screens draw text and slots in the original's rectangles).
 * **A frame composed from the pack's other frames** (291, and the three list panels below, `Spec.compose`, a list of `Piece`s: a rectangle of a pack frame enlarged to a rectangle of the new art, optionally turned (`transpose`), mirrored (`flip_x`), faded at an edge or cut as a disc): 291 (mess_rot's left part, bars and the left part mirrored to the right), 826 (sleep_base's right end 1:1, as the original's 826 repeats the right end of its 565 down to about 110 px, with sleep_base's left rim and bottom rim laid at its own edges and the left rim turned for the light top edge; ARC-UI-5802, `menu_frame`). The composed frame goes through the same steps and the same fit gate as a pack frame.
@@ -2225,100 +2225,100 @@ The 16 pop-up panel arts of [#3278](https://github.com/Simarglok/arcanum-steamwo
 Gates: size = the manifest's on the 6 px grid, at most 2 % of the pixels where the transparent places differ from the original's, at most 1.2 % translucent pixels, no magenta, the edge halo gate of `fit.py`; every edge of the recessed rows of 292, 565 and 826 within 0.5 unit of the original's (`recess_edges`); in the original's tone also the halves' means (3 levels), the dark edges (6 levels) and the end of the left rim, which `original_tone` lays again from above where the pack fades it out (565, 826); a rule build also has no black border pixel.
 
 ```sh
-python3 -B tools/steamwoven_ui/popup_kit.py plan                                 # the 16 parts (13 of these arts and 3 of the option controls) and their manifest rows
-python3 -B tools/steamwoven_ui/popup_kit.py build [--only ID,...] [--dry-run] [--pack DIR] [--alt-dir DIR] [--tone pack|original]   # masters/hardware.<id>.png and provenance/rule/<id>.json (about 35 s)
-python3 -B tools/steamwoven_ui/popup_kit.py sheet --out FILE [--only ...] [--zoom 2] [--alt-dir DIR] [--alt-label TEXT]   # composite original | kit master | alternative, English labels (ImageMagick)
+python3 -B tools/steamwoven_ui/controls/popup_kit.py plan                                 # the 16 parts (13 of these arts and 3 of the option controls) and their manifest rows
+python3 -B tools/steamwoven_ui/controls/popup_kit.py build [--only ID,...] [--dry-run] [--pack DIR] [--alt-dir DIR] [--tone pack|original]   # masters/hardware.<id>.png and provenance/rule/<id>.json (about 35 s)
+python3 -B tools/steamwoven_ui/controls/popup_kit.py sheet --out FILE [--only ...] [--zoom 2] [--alt-dir DIR] [--alt-label TEXT]   # composite original | kit master | alternative, English labels (ImageMagick)
 ```
 
-The build needs the pinned HUD ring, clock frame and menu window (the brass tone; `python3 -B tools/steamwoven_ui/pinned_source.py` checks every pinned picture, [SWI-PRV-7](../ui/steamwoven-interface-trd.md#provenance-and-storage)) and the census frames. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_popup_kit` (also in `tools/local_dev/run_tests.py`). The runtime lays 292, 565, 822 (ARC-UI-3335, `AreaKitPanels`) and 826 (ARC-UI-5951), the bottom strip's 200, 274, 291, 298, 354 and 564 for [#5803](https://github.com/Simarglok/arcanum-steamwoven/issues/5803); no window of the viewer draws 7, 288, 290, 328, 642 and 842.
+The build needs the pinned HUD ring, clock frame and menu window (the brass tone; `python3 -B tools/steamwoven_ui/shared/pinned_source.py` checks every pinned picture, [SWI-PRV-7](../ui/steamwoven-interface-trd.md#provenance-and-storage)) and the census frames. Tests: `python3 -B -m unittest tools.steamwoven_ui.controls.test_popup_kit` (also in `tools/local_dev/run_tests.py`). The runtime lays 292, 565, 822 (ARC-UI-3335, `AreaKitPanels`) and 826 (ARC-UI-5951), the bottom strip's 200, 274, 291, 298, 354 and 564 for [#5803](https://github.com/Simarglok/arcanum-steamwoven/issues/5803); no window of the viewer draws 7, 288, 290, 328, 642 and 842.
 
 ## Steamwoven hardware: rings, slots and small frames, batch B-HARDWARE slice 3 (ARC-UI-3261)
 
-33 small hardware parts made BY RULE from the original's own frames by `tools/steamwoven_ui/hardware_kit.py` (since ARC-UI-3189 the slots' wood and the plugs come from `top_strip_build.py` and this tool leaves them alone; no Codex; [TRD](../ui/steamwoven-interface-trd.md), SWI-KIT): the eight lens rings (arts 198, 222, 231, 232, 233, 367, 670, 746), the ten hotkey slot insets (172 to 181), the five maintain slot woods (188 to 192) and plugs (628 to 632), the portrait highlight (646), the portrait select (332) and the roller template (314). Local only (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick for the composite, no Godot and no `dotnet`, so no launch queue:
+33 small hardware parts made BY RULE from the original's own frames by `tools/steamwoven_ui/controls/hardware_kit.py` (since ARC-UI-3189 the slots' wood and the plugs come from `top_strip_build.py` and this tool leaves them alone; no Codex; [TRD](../ui/steamwoven-interface-trd.md), SWI-KIT): the eight lens rings (arts 198, 222, 231, 232, 233, 367, 670, 746), the ten hotkey slot insets (172 to 181), the five maintain slot woods (188 to 192) and plugs (628 to 632), the portrait highlight (646), the portrait select (332) and the roller template (314). Local only (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick for the composite, no Godot and no `dotnet`, so no launch queue:
 
 ```sh
-python3 -B tools/steamwoven_ui/hardware_kit.py plan                                  # the parts and their manifest sizes
-python3 -B tools/steamwoven_ui/hardware_kit.py rule [--only PART,...] [--dry-run]     # masters/hardware.*.png and provenance/rule/*.json (the gates run first)
-python3 -B tools/steamwoven_ui/hardware_kit.py sheet --out FILE [--zoom N]            # before / after composite, English labels
-python3 -B tools/steamwoven_ui/hardware_kit.py self-test
+python3 -B tools/steamwoven_ui/controls/hardware_kit.py plan                                  # the parts and their manifest sizes
+python3 -B tools/steamwoven_ui/controls/hardware_kit.py rule [--only PART,...] [--dry-run]     # masters/hardware.*.png and provenance/rule/*.json (the gates run first)
+python3 -B tools/steamwoven_ui/controls/hardware_kit.py sheet --out FILE [--zoom N]            # before / after composite, English labels
+python3 -B tools/steamwoven_ui/controls/hardware_kit.py self-test
 ```
 
-The rules: the lens ring's shape is analytic (ARC-UI-4408: a dark line `RING_LINE` of 1.2 original px and a gold band `RING_WIDTH` of 3.05 outside the art's transparent circle; the inner edge stays on the circle, both edges filtered by a 2 px tent over 8x8 sub-samples so no stair shows, drawn whole) its colour is the original's by angle (`RING_LIGHT`, measured on the original's ring) under one cross-section (`RING_PROFILE`), and its grain comes from the kit's approved brass, the HUD ring (`hardware.hud_ring`, #3259) and the socket ring (`hardware.menu_ring`, #3260) unrolled along their circumference and high-passed (the two end to end are longer than the lens ring's circle, so nothing repeats). Both sources are pinned by sha256 (`BRASS_SOURCES`, ARC-UI-4400): the socket ring is the one of before ARC-UI-5992, the HUD ring the one of before ARC-UI-4226 (recentred and retoned there), both read from the kept copies `pinned_source.py` names, never from `masters/`; so `rule` rebuilds the accepted whole rings bit for bit, and a missing or changed source is refused (a trial `--local-root` needs both files). `hardware.lens_ring` and `hardware.lens_ring_filled` are 378 x 378 px (the art's square plus 30 px each side, an open size in the manifest) and hold the ring's own shadow under the brass (ARC-UI-4388: `with_shadow`, the ring's outer disc shifted by 0.55 px right and 2.35 px down, a Gaussian edge of 0.3 px sigma, black at 0.78 alpha, none in the circle; measured on the original's four ring windows, see the TRD); the eight lens arts' rows are the same ring, without the shadow, cut to the art's own 318 x 318 square. The corners and the circle are transparent (the filled look keeps art 367's opaque dark fill). A hotkey slot is one inset (the mean of the ten arts, each normalised by its own wood: the shadow as black with the original's depth as alpha, the edge lines opaque, the middle open). The wood of a maintain slot and its plug is a crop of the strip master's plain wood (`board.inttop`, the stretch left of the slot openings; the tool refuses it if it is no longer opaque) in the original art's tone and under its smooth light. The two selection frames are blocks (every original pixel a block of the master), the roller is smooth along its height and blocks across. Gates before a master is written: the manifest size on the 6 px grid, not empty, no translucent pixel inside a solid detail, a wood tile opaque. Records: `provenance/rule/<part>.json` (`rule:hardware_kit:<part>` in the manifest). Tests: `python3 -B -m unittest tools.steamwoven_ui.test_hardware_kit` (also in `tools/local_dev/run_tests.py`).
+The rules: the lens ring's shape is analytic (ARC-UI-4408: a dark line `RING_LINE` of 1.2 original px and a gold band `RING_WIDTH` of 3.05 outside the art's transparent circle; the inner edge stays on the circle, both edges filtered by a 2 px tent over 8x8 sub-samples so no stair shows, drawn whole) its colour is the original's by angle (`RING_LIGHT`, measured on the original's ring) under one cross-section (`RING_PROFILE`), and its grain comes from the kit's approved brass, the HUD ring (`hardware.hud_ring`, #3259) and the socket ring (`hardware.menu_ring`, #3260) unrolled along their circumference and high-passed (the two end to end are longer than the lens ring's circle, so nothing repeats). Both sources are pinned by sha256 (`BRASS_SOURCES`, ARC-UI-4400): the socket ring is the one of before ARC-UI-5992, the HUD ring the one of before ARC-UI-4226 (recentred and retoned there), both read from the kept copies `pinned_source.py` names, never from `masters/`; so `rule` rebuilds the accepted whole rings bit for bit, and a missing or changed source is refused (a trial `--local-root` needs both files). `hardware.lens_ring` and `hardware.lens_ring_filled` are 378 x 378 px (the art's square plus 30 px each side, an open size in the manifest) and hold the ring's own shadow under the brass (ARC-UI-4388: `with_shadow`, the ring's outer disc shifted by 0.55 px right and 2.35 px down, a Gaussian edge of 0.3 px sigma, black at 0.78 alpha, none in the circle; measured on the original's four ring windows, see the TRD); the eight lens arts' rows are the same ring, without the shadow, cut to the art's own 318 x 318 square. The corners and the circle are transparent (the filled look keeps art 367's opaque dark fill). A hotkey slot is one inset (the mean of the ten arts, each normalised by its own wood: the shadow as black with the original's depth as alpha, the edge lines opaque, the middle open). The wood of a maintain slot and its plug is a crop of the strip master's plain wood (`board.inttop`, the stretch left of the slot openings; the tool refuses it if it is no longer opaque) in the original art's tone and under its smooth light. The two selection frames are blocks (every original pixel a block of the master), the roller is smooth along its height and blocks across. Gates before a master is written: the manifest size on the 6 px grid, not empty, no translucent pixel inside a solid detail, a wood tile opaque. Records: `provenance/rule/<part>.json` (`rule:hardware_kit:<part>` in the manifest). Tests: `python3 -B -m unittest tools.steamwoven_ui.controls.test_hardware_kit` (also in `tools/local_dev/run_tests.py`).
 
 
 ## Steamwoven schematic wide button as a kit part, pack first (ARC-UI-3271)
 
-The schematic window's wide round button (a brass bar, a ring round the olive dome and two arrow wells, baked into art 365 Schematic_Base) is the kit part `plate.schematic_wide_button`, made by `tools/steamwoven_ui/wide_button_kit.py` PACK FIRST (owner rule 2026-11-25): the old HD pack has a good frame of the art (`local/hd-packs/interface-redraw-4x/interface/schematics/panels/schematic_base-f000.png`), so the part is that frame's brass under an analytic alpha (a stadium united with the ring's disc, minus the dome's and the two wells' holes, edges filtered by the lens ring's tent) with the surfaces' soft shadow baked outside it; nothing is generated. The holes are open; the dome and the two wells are parts of their own (ARC-UI-3269, next section), laid under the brass by `zone_specs/ctx-schematic.json`; the #3248 `part_boxes` entry for the button is gone.
+The schematic window's wide round button (a brass bar, a ring round the olive dome and two arrow wells, baked into art 365 Schematic_Base) is the kit part `plate.schematic_wide_button`, made by `tools/steamwoven_ui/schematics/wide_button_kit.py` PACK FIRST (owner rule 2026-11-25): the old HD pack has a good frame of the art (`local/hd-packs/interface-redraw-4x/interface/schematics/panels/schematic_base-f000.png`), so the part is that frame's brass under an analytic alpha (a stadium united with the ring's disc, minus the dome's and the two wells' holes, edges filtered by the lens ring's tent) with the surfaces' soft shadow baked outside it; nothing is generated. The holes are open; the dome and the two wells are parts of their own (ARC-UI-3269, next section), laid under the brass by `zone_specs/ctx-schematic.json`; the #3248 `part_boxes` entry for the button is gone.
 
 ```sh
-python3 -B tools/steamwoven_ui/wide_button_kit.py rule [--pack FILE] [--dry-run] [--out FILE]   # masters/plate.schematic_wide_button.png and provenance/rule/*.json (the gates run first)
-python3 -B tools/steamwoven_ui/wide_button_kit.py outline --out FILE                            # the analytic outlines over the pack frame at 3x (a check picture)
-python3 -B tools/steamwoven_ui/wide_button_kit.py self-test
+python3 -B tools/steamwoven_ui/schematics/wide_button_kit.py rule [--pack FILE] [--dry-run] [--out FILE]   # masters/plate.schematic_wide_button.png and provenance/rule/*.json (the gates run first)
+python3 -B tools/steamwoven_ui/schematics/wide_button_kit.py outline --out FILE                            # the analytic outlines over the pack frame at 3x (a check picture)
+python3 -B tools/steamwoven_ui/schematics/wide_button_kit.py self-test
 ```
 
 ## Steamwoven large and special round buttons as kit parts, pack first (ARC-UI-3271)
 
-The six round buttons NextBut 321, BackBut 323, MapTravelBut 813, TakeAllButt 808, navbutton 139 and MagickWeapon_Butt 563 (batch B-BUTTONS) are kit parts (`plate.*`, empty `glyph.*`, `*_hover`, `*_pressed`) made by `tools/steamwoven_ui/big_button_kit.py` PACK FIRST: the old HD pack's frames of each art, an analytic round alpha fitted to the original's face circle, the pack's symbol moved whole (no redraw) onto the original's place where the button keeps a sign move (139 and 808 keep the pack's own sign, and 813 is not fitted to the circle: ARC-UI-5204). NextBut and BackBut are not pack frames since ARC-UI-4481: `menu_dome.py` builds one dome for both from the original's frames in `local/steamwoven-ui/census/frames` (`build --only nextbut,backbut`). No Codex plate is used. The kit rows come from `build_kit.py`; `plate.nextbut` and `plate.backbut` are wired into the menu screens M05 to M10 (ARC-UI-5203); 813, 139, 563 and 808 are wired into the world map, the bottom strip and the loot window (ARC-UI-5204). Masters live in `local/steamwoven-ui/` and are never in git. Since ARC-UI-5974 their lit arrows (hover, pressed) have a stronger step between the light and dark cells (`menu_dome.CELL_STEP`), because the bake and the screen flatten the fine check; `build` also writes the lit parts' own `x1-3` pictures (`masters/steps/`), where the original's step stays.
+The six round buttons NextBut 321, BackBut 323, MapTravelBut 813, TakeAllButt 808, navbutton 139 and MagickWeapon_Butt 563 (batch B-BUTTONS) are kit parts (`plate.*`, empty `glyph.*`, `*_hover`, `*_pressed`) made by `tools/steamwoven_ui/menus/big_button_kit.py` PACK FIRST: the old HD pack's frames of each art, an analytic round alpha fitted to the original's face circle, the pack's symbol moved whole (no redraw) onto the original's place where the button keeps a sign move (139 and 808 keep the pack's own sign, and 813 is not fitted to the circle: ARC-UI-5204). NextBut and BackBut are not pack frames since ARC-UI-4481: `menu_dome.py` builds one dome for both from the original's frames in `local/steamwoven-ui/census/frames` (`build --only nextbut,backbut`). No Codex plate is used. The kit rows come from `build_kit.py`; `plate.nextbut` and `plate.backbut` are wired into the menu screens M05 to M10 (ARC-UI-5203); 813, 139, 563 and 808 are wired into the world map, the bottom strip and the loot window (ARC-UI-5204). Masters live in `local/steamwoven-ui/` and are never in git. Since ARC-UI-5974 their lit arrows (hover, pressed) have a stronger step between the light and dark cells (`menu_dome.CELL_STEP`), because the bake and the screen flatten the fine check; `build` also writes the lit parts' own `x1-3` pictures (`masters/steps/`), where the original's step stays.
 
 ```sh
-python3 -B tools/steamwoven_ui/big_button_kit.py build [--only ART] [--dry-run] [--out DIR]   # masters and provenance
-python3 -B tools/steamwoven_ui/big_button_kit.py check|measure [--only ART]                  # gates, centre table
-python3 -B tools/steamwoven_ui/big_button_kit.py sheet --out FILE                           # review sheet
-python3 -B tools/steamwoven_ui/big_button_kit.py self-test
+python3 -B tools/steamwoven_ui/menus/big_button_kit.py build [--only ART] [--dry-run] [--out DIR]   # masters and provenance
+python3 -B tools/steamwoven_ui/menus/big_button_kit.py check|measure [--only ART]                  # gates, centre table
+python3 -B tools/steamwoven_ui/menus/big_button_kit.py sheet --out FILE                           # review sheet
+python3 -B tools/steamwoven_ui/menus/big_button_kit.py self-test
 ```
 
 ## Steamwoven Fate, End Turn and choose-scroll parts (ARC-UI-3311)
 
-The Fate button 293, the End Turn button 297 and the choose scrolls 320, 324 and 325 (batch B-BUTTONS) are kit parts (`plate.*`, empty `glyph.*` on the two buttons, `*_hover`, `*_pressed`) made by `tools/steamwoven_ui/flat_button_kit.py` pack first, see the [TRD](../ui/steamwoven-interface-trd.md). ARC-UI-5230 wires Fate (Fate and Sleep windows) and End Turn (combat lamp panel) from the kit (`SteamwovenKitTable.FlatFaces`, `AreaKitFlatFaces`); the three choose scrolls are drawn by no window of the game and stay unwired (the TRD's entry of the slice).
+The Fate button 293, the End Turn button 297 and the choose scrolls 320, 324 and 325 (batch B-BUTTONS) are kit parts (`plate.*`, empty `glyph.*` on the two buttons, `*_hover`, `*_pressed`) made by `tools/steamwoven_ui/controls/flat_button_kit.py` pack first, see the [TRD](../ui/steamwoven-interface-trd.md). ARC-UI-5230 wires Fate (Fate and Sleep windows) and End Turn (combat lamp panel) from the kit (`SteamwovenKitTable.FlatFaces`, `AreaKitFlatFaces`); the three choose scrolls are drawn by no window of the game and stay unwired (the TRD's entry of the slice).
 
 ```sh
-python3 -B tools/steamwoven_ui/flat_button_kit.py build [--only NAME] [--tone matched|pack] [--dry-run] [--out DIR]   # masters and provenance
-python3 -B tools/steamwoven_ui/flat_button_kit.py check|measure [--only NAME]                                         # inputs, mean colours, outline fit
-python3 -B tools/steamwoven_ui/flat_button_kit.py centres [--masters DIR]                                             # per-state centre offsets, units
-python3 -B tools/steamwoven_ui/flat_button_kit.py sheet --out FILE                                                    # review sheet
-python3 -B tools/steamwoven_ui/flat_button_kit.py self-test
+python3 -B tools/steamwoven_ui/controls/flat_button_kit.py build [--only NAME] [--tone matched|pack] [--dry-run] [--out DIR]   # masters and provenance
+python3 -B tools/steamwoven_ui/controls/flat_button_kit.py check|measure [--only NAME]                                         # inputs, mean colours, outline fit
+python3 -B tools/steamwoven_ui/controls/flat_button_kit.py centres [--masters DIR]                                             # per-state centre offsets, units
+python3 -B tools/steamwoven_ui/controls/flat_button_kit.py sheet --out FILE                                                    # review sheet
+python3 -B tools/steamwoven_ui/controls/flat_button_kit.py self-test
 ```
 
 ## Steamwoven schematic discipline tabs as kit parts, pack first (ARC-UI-4331)
 
-The schematic window's eight discipline tabs (arts 355, 356, 361 to 364, 368, 369; 27 x 40 units, frames 0 idle and 1 pressed or selected) are the kit parts `plate.<name>_tab` and `plate.<name>_tab_pressed`, made by `tools/steamwoven_ui/tab_kit.py` from the old HD pack's 4x frames: the paper cut by an analytic outline (top, right and slanted bottom edge, fitted to the original's frames) with a tent-filtered alpha, the last 8 pack px inside each cut edge mirrored from inside (no saw teeth, dark outline or baked wood pixel remains), the wood under the slanted edge transparent with a soft shadow. The face is drawn 0.6 unit wider on the left than the art's rectangle (the kit page's right edge is a dark half-pixel column); `SteamwovenKitTable.WindowFaces` lists the arts and the schematic window view draws the faces over the kit background (the art's own frame otherwise). Output stays under the ignored `local/steamwoven-ui/`.
+The schematic window's eight discipline tabs (arts 355, 356, 361 to 364, 368, 369; 27 x 40 units, frames 0 idle and 1 pressed or selected) are the kit parts `plate.<name>_tab` and `plate.<name>_tab_pressed`, made by `tools/steamwoven_ui/schematics/tab_kit.py` from the old HD pack's 4x frames: the paper cut by an analytic outline (top, right and slanted bottom edge, fitted to the original's frames) with a tent-filtered alpha, the last 8 pack px inside each cut edge mirrored from inside (no saw teeth, dark outline or baked wood pixel remains), the wood under the slanted edge transparent with a soft shadow. The face is drawn 0.6 unit wider on the left than the art's rectangle (the kit page's right edge is a dark half-pixel column); `SteamwovenKitTable.WindowFaces` lists the arts and the schematic window view draws the faces over the kit background (the art's own frame otherwise). Output stays under the ignored `local/steamwoven-ui/`.
 
 ```sh
-python3 -B tools/steamwoven_ui/tab_kit.py rule [--pack-root DIR] [--dry-run] [--out DIR]   # masters/plate.<name>_tab[_pressed].png and provenance/rule/*.json (the gates run first)
-python3 -B tools/steamwoven_ui/tab_kit.py self-test
+python3 -B tools/steamwoven_ui/schematics/tab_kit.py rule [--pack-root DIR] [--dry-run] [--out DIR]   # masters/plate.<name>_tab[_pressed].png and provenance/rule/*.json (the gates run first)
+python3 -B tools/steamwoven_ui/schematics/tab_kit.py self-test
 ```
 
 ## Steamwoven logbook note tabs as kit parts, pack first (ARC-UI-3309)
 
-The logbook's seven note tabs (arts 265 to 271; 46 x 41 units, frames 0 idle and 1 lit or selected) are the kit parts `plate.tab_<name>` and `plate.tab_<name>_pressed` (168 x 150 master px), made by `tools/steamwoven_ui/note_tab_kit.py`. Both frames of an art hold the same cover strip and shadow, so a part is the paper flag alone (the background carries the rest): the old HD pack's 4x idle frame (holes the original leaves in a symbol filled) cut by an analytic outline (right edge, slanted bottom edge, in the idle frame also a left edge, at the slide itself: the flag's first 3 units lie in the page's full shade, ARC-UI-5209; the flag of tab index `i` stands out `3 (i + 1)` units) with a tent-filtered alpha and the last 8 pack px inside each cut edge mirrored from inside. The pack's own lit frame carries a ghost symbol, so the lit part is the idle flag slid to the selected place with its rim undone, the left side filled with paper (open to the page) and lifted by the measured gain (paper 1.10, ink 1.31 where it is darkest). The pack's symbols already stand on the original's place, so the faces take only a small sub-pixel nudge (`NUDGE_U`, at most 0.05); ARC-UI-5209 replaced the values of ARC-UI-3309, which moved the symbols by up to 0.14 unit. Measured by a least-squares fit of the cell means against the original's frame, checked with a known shift: at most 0.05 unit at every baked step. The viewer draws the parts since ARC-UI-5209 ([TRD](../ui/steamwoven-interface-trd.md#window-backgrounds-and-plates)). Output stays under the ignored `local/steamwoven-ui/`.
+The logbook's seven note tabs (arts 265 to 271; 46 x 41 units, frames 0 idle and 1 lit or selected) are the kit parts `plate.tab_<name>` and `plate.tab_<name>_pressed` (168 x 150 master px), made by `tools/steamwoven_ui/books/note_tab_kit.py`. Both frames of an art hold the same cover strip and shadow, so a part is the paper flag alone (the background carries the rest): the old HD pack's 4x idle frame (holes the original leaves in a symbol filled) cut by an analytic outline (right edge, slanted bottom edge, in the idle frame also a left edge, at the slide itself: the flag's first 3 units lie in the page's full shade, ARC-UI-5209; the flag of tab index `i` stands out `3 (i + 1)` units) with a tent-filtered alpha and the last 8 pack px inside each cut edge mirrored from inside. The pack's own lit frame carries a ghost symbol, so the lit part is the idle flag slid to the selected place with its rim undone, the left side filled with paper (open to the page) and lifted by the measured gain (paper 1.10, ink 1.31 where it is darkest). The pack's symbols already stand on the original's place, so the faces take only a small sub-pixel nudge (`NUDGE_U`, at most 0.05); ARC-UI-5209 replaced the values of ARC-UI-3309, which moved the symbols by up to 0.14 unit. Measured by a least-squares fit of the cell means against the original's frame, checked with a known shift: at most 0.05 unit at every baked step. The viewer draws the parts since ARC-UI-5209 ([TRD](../ui/steamwoven-interface-trd.md#window-backgrounds-and-plates)). Output stays under the ignored `local/steamwoven-ui/`.
 
 ```sh
-python3 -B tools/steamwoven_ui/note_tab_kit.py rule [--pack-root DIR] [--local-root DIR] [--dry-run] [--out DIR]   # masters/plate.tab_<name>[_pressed].png and provenance/rule/*.json (the gates run first; needs the pack and the original's frames under <local-root>/census/frames)
-python3 -B tools/steamwoven_ui/note_tab_kit.py self-test
+python3 -B tools/steamwoven_ui/books/note_tab_kit.py rule [--pack-root DIR] [--local-root DIR] [--dry-run] [--out DIR]   # masters/plate.tab_<name>[_pressed].png and provenance/rule/*.json (the gates run first; needs the pack and the original's frames under <local-root>/census/frames)
+python3 -B tools/steamwoven_ui/books/note_tab_kit.py self-test
 ```
 
 
 
 ## Steamwoven brass-ringed round buttons, wide-button dome and wells (ARC-UI-3269)
 
-`tools/steamwoven_ui/ring_button_kit.py` makes the thick brass-ringed round buttons (arts 6 `bgrn_but`, 9 `m_dnbut`, 10 `m_upbut`; no window draws 9 and 10) and the dome (357) and the two arrow wells (358 to 360) of the schematic window's wide button: `plate.*` per state with an empty `glyph.*`, and `picture.combineindicator1..3`. Parts under about 40 units (owner rule 2026-11-26, [#3272](https://github.com/Simarglok/arcanum-steamwoven/issues/3272)) are generated large by Codex and reduced once; each goes out on a square canvas of flat grey (the generator did not keep a 37 x 36 aspect), is registered onto the original's circle, and a ringed button's brass takes the tone (mean and spread of CIE L\*a\*b\*) of the accepted strip metal (the kept rings of #2481 and #3260, `pinned_source.py`). A burning sign (the yellow and green arrows of 359 and 360, the arrows of 9 and 10 on hover and press) keeps only Codex's outline: inside lie the original's cells as even squares (rule E, owner 2026-11-26), a well's outline brought onto the original arrow's smaller share of the well, its cells laid at the master size on the well's floor, so no cell is resampled (these two parts are to be drawn point-sampled, #3352); the red lamp 358 takes the original's fine lattice and uses no Codex pixel; idle signs stay solid. All three wells are countersunk by rule (owner 2026-11-26): a flat floor in the original's colours without gloss, and a wall from 9.2 units out, dark at the top left and lit at the lower right; of Codex's well drawings only the arrow's outline is used. The dome (51 units) is pack-first, the old HD pack's two frames, with the fine grain of the pack's upscale smoothed off its face (`--dome smooth`, the default; owner decision 2026-11-26, [#3365](https://github.com/Simarglok/arcanum-steamwoven/issues/3365)): within 20.8 units of the centre, fading out by 22, a median of radius 0.75 units and a Gaussian of sigma 0.5 units over the face's pixels take out the dot grid, the thin scratches and a thin yellowish ring the original has not; the large soft spots stay and every pixel from 22 units out is the pack's. `--dome pack` keeps the frames as they are; `--dome olive` builds the variant from the #3202 plate. `--source pack` builds the small parts from the pack for comparison. Every part is cut by an analytic round alpha; shadows are not baked. Records: `provenance/rule/<part>.json` (`codex:` or `rule:ring_button_kit:<part>` in the manifest).
+`tools/steamwoven_ui/controls/ring_button_kit.py` makes the thick brass-ringed round buttons (arts 6 `bgrn_but`, 9 `m_dnbut`, 10 `m_upbut`; no window draws 9 and 10) and the dome (357) and the two arrow wells (358 to 360) of the schematic window's wide button: `plate.*` per state with an empty `glyph.*`, and `picture.combineindicator1..3`. Parts under about 40 units (owner rule 2026-11-26, [#3272](https://github.com/Simarglok/arcanum-steamwoven/issues/3272)) are generated large by Codex and reduced once; each goes out on a square canvas of flat grey (the generator did not keep a 37 x 36 aspect), is registered onto the original's circle, and a ringed button's brass takes the tone (mean and spread of CIE L\*a\*b\*) of the accepted strip metal (the kept rings of #2481 and #3260, `pinned_source.py`). A burning sign (the yellow and green arrows of 359 and 360, the arrows of 9 and 10 on hover and press) keeps only Codex's outline: inside lie the original's cells as even squares (rule E, owner 2026-11-26), a well's outline brought onto the original arrow's smaller share of the well, its cells laid at the master size on the well's floor, so no cell is resampled (these two parts are to be drawn point-sampled, #3352); the red lamp 358 takes the original's fine lattice and uses no Codex pixel; idle signs stay solid. All three wells are countersunk by rule (owner 2026-11-26): a flat floor in the original's colours without gloss, and a wall from 9.2 units out, dark at the top left and lit at the lower right; of Codex's well drawings only the arrow's outline is used. The dome (51 units) is pack-first, the old HD pack's two frames, with the fine grain of the pack's upscale smoothed off its face (`--dome smooth`, the default; owner decision 2026-11-26, [#3365](https://github.com/Simarglok/arcanum-steamwoven/issues/3365)): within 20.8 units of the centre, fading out by 22, a median of radius 0.75 units and a Gaussian of sigma 0.5 units over the face's pixels take out the dot grid, the thin scratches and a thin yellowish ring the original has not; the large soft spots stay and every pixel from 22 units out is the pack's. `--dome pack` keeps the frames as they are; `--dome olive` builds the variant from the #3202 plate. `--source pack` builds the small parts from the pack for comparison. Every part is cut by an analytic round alpha; shadows are not baked. Records: `provenance/rule/<part>.json` (`codex:` or `rule:ring_button_kit:<part>` in the manifest).
 
 ```sh
-python3 -B tools/steamwoven_ui/ring_button_kit.py codex-inbox --stage idle      # inbox/B-BUTTONS-3269, then: codex_batch.py run B-BUTTONS-3269
-python3 -B tools/steamwoven_ui/ring_button_kit.py codex-place                    # registered frames; then --stage states, the batch and codex-place again
-python3 -B tools/steamwoven_ui/ring_button_kit.py build [--dry-run]              # masters/ and provenance/rule/
-python3 -B tools/steamwoven_ui/ring_button_kit.py sheet --out FILE [--only NAME,...] [--across]
-python3 -B tools/steamwoven_ui/ring_button_kit.py self-test
+python3 -B tools/steamwoven_ui/controls/ring_button_kit.py codex-inbox --stage idle      # inbox/B-BUTTONS-3269, then: codex_batch.py run B-BUTTONS-3269
+python3 -B tools/steamwoven_ui/controls/ring_button_kit.py codex-place                    # registered frames; then --stage states, the batch and codex-place again
+python3 -B tools/steamwoven_ui/controls/ring_button_kit.py build [--dry-run]              # masters/ and provenance/rule/
+python3 -B tools/steamwoven_ui/controls/ring_button_kit.py sheet --out FILE [--only NAME,...] [--across]
+python3 -B tools/steamwoven_ui/controls/ring_button_kit.py self-test
 ```
 
 ## Steamwoven round brass of the schematic window (ARC-UI-5743, ARC-UI-5742)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/schem_rounds.py build --local-root local/steamwoven-ui --out DIR        # five masters, about 5 s
-"$SCHEM_PY" -B tools/steamwoven_ui/schem_rounds.py check --local-root local/steamwoven-ui --masters DIR    # circles, middles, light against the original
+"$SCHEM_PY" -B tools/steamwoven_ui/schematics/schem_rounds.py build --local-root local/steamwoven-ui --out DIR        # five masters, about 5 s
+"$SCHEM_PY" -B tools/steamwoven_ui/schematics/schem_rounds.py check --local-root local/steamwoven-ui --masters DIR    # circles, middles, light against the original
 ```
 
-`tools/steamwoven_ui/schem_rounds.py` (private venv of `schematic.py`) makes the list tab (art 6, at rest and pressed), the rim of the assemble dome (357) and the bar under it (`fixture.schem_channel`) from the original's window.
+`tools/steamwoven_ui/schematics/schem_rounds.py` (private venv of `schematic.py`) makes the list tab (art 6, at rest and pressed), the rim of the assemble dome (357) and the bar under it (`fixture.schem_channel`) from the original's window.
 Their brass is unrolled along its own line and smoothed only that way, with analytic outlines and the common wear of `brass.py`. The faces of the domes stay those of `ring_button_kit.py`; that tool and `window_parts.py` leave these five parts out of the shared `masters/`. The tab's two masters are 138 x 138 px for 39 x 38 units: art 6 and a unit more on every side (ARC-UI-5956).
 
 ## Steamwoven square HUD buttons, batch B-BUTTONS slice 1 (ARC-UI-2482)
@@ -2327,59 +2327,59 @@ Production of the kit parts of the five square buttons of the top strip (Charact
 (the other slices are issues of their own). Local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick, no Godot and no `dotnet`, so no launch queue:
 
 ```sh
-python3 -B tools/steamwoven_ui/button_kit.py refs                      # the references of the plate prompt: the original plate without its symbol (30 x), the brass-edge swatch, the HUD context's buttons
-python3 -B tools/steamwoven_ui/prompt_library.py inbox B-BUTTONS       # the inbox
-python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS            # the owner's Codex subscription (gpt-6.1-sol): one item, about 90 s
-python3 -B tools/steamwoven_ui/button_kit.py flatten                   # the plate as an opaque square (the generator's notched corners take the frame's shadow colour) + its provenance record
-for n in char_but invn_but log_but tmap_but wmap_but; do python3 -B tools/steamwoven_ui/fit.py fit plate.$n --source local/steamwoven-ui/work/B-BUTTONS/plate-square-hud-opaque.png --provenance local/steamwoven-ui/work/B-BUTTONS/plate-square-hud-opaque.provenance.json; done
-python3 -B tools/steamwoven_ui/button_kit.py build [--look crisp|sharp|cells|smooth] [--dry-run]   # crisp (default) = the pilot's symbol rule   # glyphs, lit glyphs, hover / pressed overlays, lit faces -> masters/ and provenance/rule/
-python3 -B tools/steamwoven_ui/button_kit.py sheet --out FILE          # the before / after composite (English labels)
+python3 -B tools/steamwoven_ui/controls/button_kit.py refs                      # the references of the plate prompt: the original plate without its symbol (30 x), the brass-edge swatch, the HUD context's buttons
+python3 -B tools/steamwoven_ui/codex/prompt_library.py inbox B-BUTTONS       # the inbox
+python3 -B tools/steamwoven_ui/codex/codex_batch.py run B-BUTTONS            # the owner's Codex subscription (gpt-6.1-sol): one item, about 90 s
+python3 -B tools/steamwoven_ui/controls/button_kit.py flatten                   # the plate as an opaque square (the generator's notched corners take the frame's shadow colour) + its provenance record
+for n in char_but invn_but log_but tmap_but wmap_but; do python3 -B tools/steamwoven_ui/shared/fit.py fit plate.$n --source local/steamwoven-ui/work/B-BUTTONS/plate-square-hud-opaque.png --provenance local/steamwoven-ui/work/B-BUTTONS/plate-square-hud-opaque.provenance.json; done
+python3 -B tools/steamwoven_ui/controls/button_kit.py build [--look crisp|sharp|cells|smooth] [--dry-run]   # crisp (default) = the pilot's symbol rule   # glyphs, lit glyphs, hover / pressed overlays, lit faces -> masters/ and provenance/rule/
+python3 -B tools/steamwoven_ui/controls/button_kit.py sheet --out FILE          # the before / after composite (English labels)
 ```
 
 Since ARC-UI-5835 the five buttons in the kit come from [`top_strip_parts.py`](#steamwoven-top-strip-small-parts-arc-ui-5835): the `fit.py` loop above is refused, and `button_kit.py build` only draws the older looks into an `--out` outside `masters/`, for a comparison.
 
 `build_kit.py` writes the manifest rows (the five plates and the lit faces from the census, the glyphs, lit glyphs and overlays as new rows of batch B-BUTTONS, all `master`). A glyph or an overlay is an original frame over its base frame: the symbol's cells in their own colours with a smooth sharp outline, the glow or darkening a separate soft layer under it; laid over the plate
-it gives the original's frame back (the symbol's cells exactly; the tests check it); the plate is the only generated picture. A glyph layer of high contrast (the lit symbols, the globe) keeps the symbol as the core and lets its soft edge fall off outward as a halo (alpha = distance over the core threshold, no plateau, no rim; constants `CORE_DE`, `CORE_SHARE`, `HALO_*` in `button_kit.py`). Rule E is the glyph rule of the whole #2482 batch, slices included. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_button_kit` (about 7 s, in the batched `tools/local_dev/run_tests.py`).
+it gives the original's frame back (the symbol's cells exactly; the tests check it); the plate is the only generated picture. A glyph layer of high contrast (the lit symbols, the globe) keeps the symbol as the core and lets its soft edge fall off outward as a halo (alpha = distance over the core threshold, no plateau, no rim; constants `CORE_DE`, `CORE_SHARE`, `HALO_*` in `button_kit.py`). Rule E is the glyph rule of the whole #2482 batch, slices included. Tests: `python3 -B -m unittest tools.steamwoven_ui.controls.test_button_kit` (about 7 s, in the batched `tools/local_dev/run_tests.py`).
 
 ## Steamwoven small stone and dark buttons, batch B-BUTTONS slice 6 (ARC-UI-3206, ARC-UI-3323)
 
 The kit parts of the small buttons (23 arts: slice 6 plus the five parchment and dark controls of ARC-UI-3272) in six families ([TRD](../ui/steamwoven-interface-trd.md#asset-kit), owner decisions 2026-11-25): `rect` from the old HD pack (the owner kept only the stone Add / Remove 647, 648 and the follower arrows 501, 502), `paper` (the schematics skill button 568 of ARC-UI-3272: a Codex mottled stone, on it a Codex parchment cut from magenta along its torn edge into the original's place and the Codex symbol; the pressed look by rule), `ink` (its page arrows 372, 373: Codex draws the ink alone on white; cut out, put where the original has it, states by rule), `wedge` (the follower cycle arrows 827, 828: the olive Codex plate of #3323 without its symbol, cut to the button's shape, and a straight-edged triangle with the span and area of the original's red cells), `dome` by rule (the round skill and slider buttons 624, 625, 667, 668: the accepted round face of #3202 under the brass ring of the sockets, the symbol by rule E) and `codex` (the olive plus and minus 804, 805, the scroll arrows 317, 318, the follow scrolls 506 to 509 and the skill-point plus and minus 257, 258: one generated sheet of cells per family, cut and reduced). Local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick for the sheet, no Godot and no `dotnet`, so no launch queue:
 
 ```sh
-python3 -B tools/steamwoven_ui/small_kit.py plan                           # the 35 buttons, lamps and picture plates, their family, states and the manifest size check
-python3 -B tools/steamwoven_ui/small_kit.py build [--only NAME,...] [--dry-run] [--pack DIR] [--sheets DIR] [--sp-variant sp-a|sp-b]   # plate / _hover / _pressed / glyph -> masters/ and provenance/rule/ (a record names its pack file or sheet with the hash; a rule-built one its source frames or parts)
-python3 -B tools/steamwoven_ui/small_kit.py sheet --out FILE [--zoom N] [--only NAME,...]      # the composite original, every state | new, every state (English labels)
-python3 -B tools/steamwoven_ui/small_kit.py self-test
+python3 -B tools/steamwoven_ui/controls/small_kit.py plan                           # the 35 buttons, lamps and picture plates, their family, states and the manifest size check
+python3 -B tools/steamwoven_ui/controls/small_kit.py build [--only NAME,...] [--dry-run] [--pack DIR] [--sheets DIR] [--sp-variant sp-a|sp-b]   # plate / _hover / _pressed / glyph -> masters/ and provenance/rule/ (a record names its pack file or sheet with the hash; a rule-built one its source frames or parts)
+python3 -B tools/steamwoven_ui/controls/small_kit.py sheet --out FILE [--zoom N] [--only NAME,...]      # the composite original, every state | new, every state (English labels)
+python3 -B tools/steamwoven_ui/controls/small_kit.py self-test
 ```
 
 Since ARC-UI-5981 the plates of 804, 805, 827 and 828 come from `olive_plate.py` (plain raised plates without pins, lit as the original's); `small_kit.py build` still makes their empty glyph layers, and their older look only with an `--out` outside `masters/`:
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/olive_plate.py build --out DIR [--scale pack]     # twelve plates; --scale pack: 4 px a unit, for a preview through a copy of the HD pack
-"$SCHEM_PY" -B tools/steamwoven_ui/olive_plate.py compare DIR                        # face, edges, sign and the sign's centre against the original's
+"$SCHEM_PY" -B tools/steamwoven_ui/inventory/olive_plate.py build --out DIR [--scale pack]     # twelve plates; --scale pack: 4 px a unit, for a preview through a copy of the HD pack
+"$SCHEM_PY" -B tools/steamwoven_ui/inventory/olive_plate.py compare DIR                        # face, edges, sign and the sign's centre against the original's
 ```
 
 Since ARC-UI-3356 the plates of 501, 502, 506 to 509, 647 and 648 come from `stone_sign.py` (rule E, the [lit-sign audit](../ui/lit-sign-audit.md)); `small_kit.py build` still makes their empty glyph layers, and their older look only with an `--out` outside `masters/`, for a comparison:
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/stone_sign.py build --out DIR [--scale pack]     # fourteen plates; --scale pack: 4 px a unit, for a preview through a copy of the HD pack
-"$SCHEM_PY" -B tools/steamwoven_ui/stone_sign.py compare DIR                        # the light cells, dark cells and stone against the original's
+"$SCHEM_PY" -B tools/steamwoven_ui/controls/stone_sign.py build --out DIR [--scale pack]     # fourteen plates; --scale pack: 4 px a unit, for a preview through a copy of the HD pack
+"$SCHEM_PY" -B tools/steamwoven_ui/controls/stone_sign.py compare DIR                        # the light cells, dark cells and stone against the original's
 ```
 
-The pack is `~/Library/Application Support/Arcanum Steamwoven Game/hd-packs/interface-redraw-4x` (`--pack` names another); it is read, never written. The Codex sheets are `local/steamwoven-ui/small-sheets/<id>.png` (`ol`, `sc`, `fs`, `sp-a`, `sp-b`; the prompt-library batch `B-BUTTONS-PARCHMENT` of ARC-UI-3272 gives `plate-schem-slab`, `plate-schem-paper`, `plate-schem-skills` (only its symbol is used) and `glyph-schem-arrows`, whose arrow-head trim is fixed to that 1605 x 980 sheet) with the runner's provenance record next to each (`--sheets` names another folder); they are made through `codex_batch.py` (items with the original frames enlarged and the neighbouring pack frames as the style sample; a layout of at most about 2:1 per sheet, because the generator returns a wrong aspect for a wide one) and the raw outputs are archived under `ARC-UI-3323`. The scroll arrows are a triangle on a flat magenta ground, cut from it (the ground and 3 px round it are transparent). `sp-a` (grey symbol) and `sp-b` (red checkered symbol) are two looks of the skill-point plus and minus; `--sp-variant` picks one (default `sp-b`, until the owner chooses). Tests: `python3 -B -m unittest tools.steamwoven_ui.test_small_kit` (about 1 s; also in `tools/local_dev/run_tests.py`).
+The pack is `~/Library/Application Support/Arcanum Steamwoven Game/hd-packs/interface-redraw-4x` (`--pack` names another); it is read, never written. The Codex sheets are `local/steamwoven-ui/small-sheets/<id>.png` (`ol`, `sc`, `fs`, `sp-a`, `sp-b`; the prompt-library batch `B-BUTTONS-PARCHMENT` of ARC-UI-3272 gives `plate-schem-slab`, `plate-schem-paper`, `plate-schem-skills` (only its symbol is used) and `glyph-schem-arrows`, whose arrow-head trim is fixed to that 1605 x 980 sheet) with the runner's provenance record next to each (`--sheets` names another folder); they are made through `codex_batch.py` (items with the original frames enlarged and the neighbouring pack frames as the style sample; a layout of at most about 2:1 per sheet, because the generator returns a wrong aspect for a wide one) and the raw outputs are archived under `ARC-UI-3323`. The scroll arrows are a triangle on a flat magenta ground, cut from it (the ground and 3 px round it are transparent). `sp-a` (grey symbol) and `sp-b` (red checkered symbol) are two looks of the skill-point plus and minus; `--sp-variant` picks one (default `sp-b`, until the owner chooses). Tests: `python3 -B -m unittest tools.steamwoven_ui.controls.test_small_kit` (about 1 s; also in `tools/local_dev/run_tests.py`).
 
 ## Steamwoven gauges and readouts, batch B-GAUGES (ARC-UI-2483)
 
 Production of the 56 gauge parts (vials, bars, the clock, experience pips, scroll thumbs, ammunition counters, the load watch, pointers; TRD SWI-KIT-6). Local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick, no Godot and no `dotnet`, so no launch queue:
 
 ```sh
-python3 -B tools/steamwoven_ui/gauge_kit.py plan                         # every part of the batch and how it is made (codex collage / composite / copy / rule); fails when a part is missing
-python3 -B tools/steamwoven_ui/gauge_kit.py refs [--only GROUP,...]      # the eight collages (refs/<id>-original.png) and their layouts (refs/<id>-layout.json)
-python3 -B tools/steamwoven_ui/prompt_library.py inbox B-GAUGES          # the inbox: prompts, collages
-python3 -B tools/steamwoven_ui/codex_batch.py run B-GAUGES               # the owner's Codex subscription (gpt-6.1-sol): eight items, about 1 min each
-python3 -B tools/steamwoven_ui/gauge_kit.py cut [--only GROUP,...] [--dry-run]   # the results -> cells -> fit.py masters (+ the moon and counter composites, the joined chain)
-python3 -B tools/steamwoven_ui/gauge_kit.py rule [--only PART,...]       # the 26 rule parts -> masters/ and provenance/rule/
-python3 -B tools/steamwoven_ui/gauge_kit.py sheet --out FILE             # the before / after composite (English labels)
+python3 -B tools/steamwoven_ui/strips/gauge_kit.py plan                         # every part of the batch and how it is made (codex collage / composite / copy / rule); fails when a part is missing
+python3 -B tools/steamwoven_ui/strips/gauge_kit.py refs [--only GROUP,...]      # the eight collages (refs/<id>-original.png) and their layouts (refs/<id>-layout.json)
+python3 -B tools/steamwoven_ui/codex/prompt_library.py inbox B-GAUGES          # the inbox: prompts, collages
+python3 -B tools/steamwoven_ui/codex/codex_batch.py run B-GAUGES               # the owner's Codex subscription (gpt-6.1-sol): eight items, about 1 min each
+python3 -B tools/steamwoven_ui/strips/gauge_kit.py cut [--only GROUP,...] [--dry-run]   # the results -> cells -> fit.py masters (+ the moon and counter composites, the joined chain)
+python3 -B tools/steamwoven_ui/strips/gauge_kit.py rule [--only PART,...]       # the 26 rule parts -> masters/ and provenance/rule/
+python3 -B tools/steamwoven_ui/strips/gauge_kit.py sheet --out FILE             # the before / after composite (English labels)
 ```
 
 A collage puts every part of a family on a flat magenta ground (`FF00FF`), each cell the original's frame enlarged to the cell size, as the layout truth. The generator often returns another canvas than asked (another aspect, the art centred and scaled, or a "refused" run that still saved a
@@ -2388,7 +2388,7 @@ a cut-out is centred on a transparent canvas within 15 %) and fits it; a result 
 one scale, the left edge and the bottom of the whole disc, because the frame cuts the disc's top) and laid over the base master with `over`. A keyed cut-out that the standard halo gate refuses (a bumpy brass rim, a needle a few pixels wide, measured before the safety net) is fitted with the least of the recorded
 overrides `--halo-limits 8,20` or `16,40` (each is under the cap 20,45; the safety net recolours the band as always; the override is in the part's fit record under `limits.halo_override`). The rule parts: the rows (or columns) of one band are replaced by their per-column median and the profile is resampled by the fit tool's
 premultiplied Catmull-Rom; the four small detailed parts the owner wanted free of generated tone shift (`scrllslidem1`, `timepnts`, `mt_apt`, `amo_rol`, axis `smooth`) are the original's frame resampled and nothing else (their cells stay in the collages' layouts but are not used); the ten lit sections of the experience strip (axis `lit`, ARC-UI-5805) are clear layers over the strip's unlit tubes (`strip_details.py`, in the canvas of `hardware.hud_dial`; `hardware.hud_rail` is empty since ARC-UI-5889): its burning tube and red light by the original's own fall-off, nothing at the edges; `gauge.item_dam` is the last of its nine linear-ramp frames.
-The halo override has a ceiling: `fit.py --halo-limits` takes finite values up to 20,45 and refuses more (the ceiling and the used pair are in `limits.halo_override` of every fit record that used it, 6 parts of this batch); the gate's final edge check is a safety net that recolours the band and always passes, so the ceiling is the real limit (#3073 tracks the gate itself). `kit_check.py` looks at the masters on disk and fails a master that has a visible pixel of the generation ground's colour (magenta): transparency is the alpha channel alone (`--no-masters` skips it); it also fails a socketed part that is off centre or has a fringe ([TRD SWI-VER-8 and 9](../ui/steamwoven-interface-trd.md#verification)). The two chain strips are the same picture. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_gauge_kit` (about 1 s; also in `tools/local_dev/run_tests.py`).
+The halo override has a ceiling: `fit.py --halo-limits` takes finite values up to 20,45 and refuses more (the ceiling and the used pair are in `limits.halo_override` of every fit record that used it, 6 parts of this batch); the gate's final edge check is a safety net that recolours the band and always passes, so the ceiling is the real limit (#3073 tracks the gate itself). `kit_check.py` looks at the masters on disk and fails a master that has a visible pixel of the generation ground's colour (magenta): transparency is the alpha channel alone (`--no-masters` skips it); it also fails a socketed part that is off centre or has a fringe ([TRD SWI-VER-8 and 9](../ui/steamwoven-interface-trd.md#verification)). The two chain strips are the same picture. Tests: `python3 -B -m unittest tools.steamwoven_ui.strips.test_gauge_kit` (about 1 s; also in `tools/local_dev/run_tests.py`).
 
 
 ## Steamwoven round HUD buttons and the ball, batch B-BUTTONS slice 2 (ARC-UI-3202)
@@ -2397,18 +2397,18 @@ The kit parts of the four round buttons of the bottom strip (Combat 470, Schemat
 Local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick, no Godot and no `dotnet`, so no launch queue:
 
 ```sh
-python3 -B tools/steamwoven_ui/round_kit.py refs                       # references of the two plate prompts: the original face without its symbol (26 x), the ball (44 x), the brass-edge swatch, a round-button cut-out
-python3 -B tools/steamwoven_ui/prompt_library.py inbox B-BUTTONS       # the inbox (three items; the square one is skipped by the runner while its outbox file exists)
-python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS            # two items: plate-round-hud, plate-ball-hud (gpt-6.1-sol)
-python3 -B tools/steamwoven_ui/fit.py fit plate.lilgrnbut --masters local/steamwoven-ui/work/B-BUTTONS/fitted --source local/steamwoven-ui/outbox/B-BUTTONS/plate-ball-hud.png --provenance local/steamwoven-ui/outbox/B-BUTTONS/plate-ball-hud.provenance.json
-python3 -B tools/steamwoven_ui/round_kit.py gloss [--dry-run]                                        # the round plates centred (#4220), the original's gloss arc over the fitted plates -> masters/, noted in each fit record
-python3 -B tools/steamwoven_ui/round_kit.py build [--dry-run] [--only NAME,...]   # glyphs, overlays, the empty ball glyphs -> masters/ and provenance/rule/; the strip's round buttons (strip_details.py) and the sheet tabs' signs (sheet_tab_signs.py) are passed by there
-python3 -B tools/steamwoven_ui/round_kit.py sheet --out FILE [--zoom N] [--plate-dir DIR]          # the before / after composite (English labels)
+python3 -B tools/steamwoven_ui/controls/round_kit.py refs                       # references of the two plate prompts: the original face without its symbol (26 x), the ball (44 x), the brass-edge swatch, a round-button cut-out
+python3 -B tools/steamwoven_ui/codex/prompt_library.py inbox B-BUTTONS       # the inbox (three items; the square one is skipped by the runner while its outbox file exists)
+python3 -B tools/steamwoven_ui/codex/codex_batch.py run B-BUTTONS            # two items: plate-round-hud, plate-ball-hud (gpt-6.1-sol)
+python3 -B tools/steamwoven_ui/shared/fit.py fit plate.lilgrnbut --masters local/steamwoven-ui/work/B-BUTTONS/fitted --source local/steamwoven-ui/outbox/B-BUTTONS/plate-ball-hud.png --provenance local/steamwoven-ui/outbox/B-BUTTONS/plate-ball-hud.provenance.json
+python3 -B tools/steamwoven_ui/controls/round_kit.py gloss [--dry-run]                                        # the round plates centred (#4220), the original's gloss arc over the fitted plates -> masters/, noted in each fit record
+python3 -B tools/steamwoven_ui/controls/round_kit.py build [--dry-run] [--only NAME,...]   # glyphs, overlays, the empty ball glyphs -> masters/ and provenance/rule/; the strip's round buttons (strip_details.py) and the sheet tabs' signs (sheet_tab_signs.py) are passed by there
+python3 -B tools/steamwoven_ui/controls/round_kit.py sheet --out FILE [--zoom N] [--plate-dir DIR]          # the before / after composite (English labels)
 ```
 
 The fit tool's halo gate ([#3073](https://github.com/Simarglok/arcanum-steamwoven/issues/3073), open) fails the plates' real rim shading, so the fit above is run through a wrapper that relaxes the limits (the repository's constants stay); the safety net leaves p95 under 3.
 The glyph's outline is the pilot's glyph mask of the lit frames; the gloss arc of the dome is read from the template as a smooth curve of the original's shape and peak brightness. The plate template of a glyph is the flat dome colour inside radius 16 cells and the voted ring outside it; a pressed overlay is a soft black shade layer (alpha = the brightness the original loses outside the symbol's footprint) plus the lit symbol, clipped to the plate's alpha; art 137 has no symbol, so `glyph.fate_but` and `glyph.sleep_but` are empty layers.
-Tests: `python3 -B -m unittest tools.steamwoven_ui.test_round_kit` (about 7 s, in the batched `tools/local_dev/run_tests.py`).
+Tests: `python3 -B -m unittest tools.steamwoven_ui.controls.test_round_kit` (about 7 s, in the batched `tools/local_dev/run_tests.py`).
 
 ## Steamwoven dark-dome buttons, batch B-BUTTONS slice 3 (ARC-UI-3203)
 
@@ -2418,60 +2418,60 @@ Part one of the third slice of B-BUTTONS (the rest of #3203 is split into issues
 Local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick, no Godot and no `dotnet`, so no launch queue:
 
 ```sh
-for n in char_common_skills char_tech_skills char_spells_skills; do python3 -B tools/steamwoven_ui/fit.py fit plate.$n --masters local/steamwoven-ui/work/B-BUTTONS/fitted --source local/steamwoven-ui/outbox/B-BUTTONS/plate-round-hud.png --provenance local/steamwoven-ui/outbox/B-BUTTONS/plate-round-hud.provenance.json; done   # the slice-2 item again, through the relaxed-limit wrapper
-python3 -B tools/steamwoven_ui/disc_kit.py refs                                # references of the two dome prompts: the original's dome alone (its brass cleared), shown stretched to a square
-python3 -B tools/steamwoven_ui/prompt_library.py inbox B-BUTTONS               # the inbox (five items; the three of earlier slices are skipped by the runner while their outbox files exist)
-python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS                    # plate-dome-hud, plate-dome-small-hud (gpt-6.1-sol)
-python3 -B tools/steamwoven_ui/disc_kit.py place                               # the generated dome -> the master's canvas where the original's disc stands, with the derived provenance record
+for n in char_common_skills char_tech_skills char_spells_skills; do python3 -B tools/steamwoven_ui/shared/fit.py fit plate.$n --masters local/steamwoven-ui/work/B-BUTTONS/fitted --source local/steamwoven-ui/outbox/B-BUTTONS/plate-round-hud.png --provenance local/steamwoven-ui/outbox/B-BUTTONS/plate-round-hud.provenance.json; done   # the slice-2 item again, through the relaxed-limit wrapper
+python3 -B tools/steamwoven_ui/controls/disc_kit.py refs                                # references of the two dome prompts: the original's dome alone (its brass cleared), shown stretched to a square
+python3 -B tools/steamwoven_ui/codex/prompt_library.py inbox B-BUTTONS               # the inbox (five items; the three of earlier slices are skipped by the runner while their outbox files exist)
+python3 -B tools/steamwoven_ui/codex/codex_batch.py run B-BUTTONS                    # plate-dome-hud, plate-dome-small-hud (gpt-6.1-sol)
+python3 -B tools/steamwoven_ui/controls/disc_kit.py place                               # the generated dome -> the master's canvas where the original's disc stands, with the derived provenance record
 fit.py fit plate.cncl_big|done_big|cler_big  --source work/B-BUTTONS/plate-dome-hud-placed.png --provenance ...-placed.provenance.json     # as slice 2, through the relaxed-limit wrapper
 fit.py fit plate.big_grn_l|big_grn_r         --source work/B-BUTTONS/plate-dome-small-hud-placed.png --provenance ...-placed.provenance.json
-python3 -B tools/steamwoven_ui/round_kit.py gloss && python3 -B tools/steamwoven_ui/round_kit.py build --only char_common_skills,char_tech_skills,char_spells_skills
-python3 -B tools/steamwoven_ui/disc_kit.py sheet --out FILE [--zoom N] [--family KEY] [--only NAME,...]                 # the before / after composite (English labels)
+python3 -B tools/steamwoven_ui/controls/round_kit.py gloss && python3 -B tools/steamwoven_ui/controls/round_kit.py build --only char_common_skills,char_tech_skills,char_spells_skills
+python3 -B tools/steamwoven_ui/controls/disc_kit.py sheet --out FILE [--zoom N] [--family KEY] [--only NAME,...]                 # the before / after composite (English labels)
 ```
 
 The frame functions (`button_kit.render_crisp`, `resample_plane`, `outside_cells`, `round_kit.gloss_layer`) take a frame of any width and height (a `(width, height)` pair for the master); the square results are byte for byte the slice-1 and slice-2 masters. The plate template of a family is voted per cell from the idle and hover frames of all its buttons (two buttons must agree, a colour that is no dome colour is not voted in the middle of the dome, a cell fewer than two buttons show plain is filled from its neighbours, a trace of a symbol's edge in the middle of the dome takes the local median; all symbols of these families lie in that middle, `SPECK_SHARE` of the radius); the dome's middle and radius of a family are constants fitted once to the outline of its frames (`FAMILIES`). The brass crescent is made by rule, not generated: its inner and outer radius per 5 degrees of angle are read from the original's brass cells (smooth, tapering to points), its surface is cut from the strip's brass ring master at its lit side (owner 2026-11-25: thin as the original, warm ring brass), and a dark gap of one cell lies between it and the dome; no overlay takes the original's brass cells. A twin art is refused unless its frames are byte for byte the same. The halo gate of the fit tool ([#3073](https://github.com/Simarglok/arcanum-steamwoven/issues/3073)) is relaxed as in slice 2 (mean 15 / p95 30; after the safety net p95 under 3); the limits are in each plate's fit record.
-Tests: `python3 -B -m unittest tools.steamwoven_ui.test_disc_kit` (about 4 s, in the batched `tools/local_dev/run_tests.py`).
+Tests: `python3 -B -m unittest tools.steamwoven_ui.controls.test_disc_kit` (about 4 s, in the batched `tools/local_dev/run_tests.py`).
 
 ## Steamwoven sheet tabs and their ring (ARC-UI-4488)
 
 The character sheet's three tabs (arts 34, 35, 36) are ringless domes and one separate ring part, `hardware.sheet_tab_ring` (owner decision 2026-12-11, option C of #2929; [TRD, Sheet tab rings](../ui/steamwoven-interface-trd.md#verification)). Local (`local/steamwoven-ui/`, never in git), standard library plus ImageMagick; `tab_render_check.py` needs the private venv of `schematic.py` (numpy, scipy, Pillow).
 
 ```sh
-python3 -B tools/steamwoven_ui/sheet_tab_kit.py target --out TARGET.json [--polar-out POLAR.json]  # the original's socket ring of the three tabs in art 22: mean luma by radius (Lanczos, 3.6 px a unit); the polar table by radius and angle (nearest pixel, as the game draws it)
-python3 -B tools/steamwoven_ui/sheet_tab_kit.py ring --pre RING.png --target TARGET.json --polar POLAR.json --out OUT.png   # the strips' ring before its retone (work/ARC-UI-4226/before-promotion), retoned to it, brass edge and opening made concentric, then its light brought to the polar table (the bright arc at the upper left, the even dark gap)
-python3 -B tools/steamwoven_ui/sheet_tab_kit.py plates --masters DIR --out DIR --report  # the three plates and their overlays: concentric dome, the original's rim, one smooth circle
-python3 -B tools/steamwoven_ui/sheet_tab_kit.py measure --masters DIR                    # dome and alpha circle of each plate, inner brass edge of the ring, and whether SheetTabRingOpeningX/Y of the composer is that fit (a new ring master needs the pair again)
-python3 -B tools/steamwoven_ui/build_kit.py && python3 -B tools/steamwoven_ui/kit_check.py --masters DIR
-SCHEM_PY="$(python3 -B -c 'import sys; sys.path.insert(0, "tools/steamwoven_ui"); import schematic; print(schematic.venv_python())')"  # the install banner goes to stderr
-"$SCHEM_PY" -B tools/steamwoven_ui/tab_render_check.py CAPTURE.png --masters DIR --size 2560x1440 --state hover   # where the dome and the ring really stand in a kit smoke picture
-"$SCHEM_PY" -B tools/steamwoven_ui/tab_render_check.py CAPTURE.png --masters DIR --kit BAKED --size 2560x1440 [--original <local>/census/frames/22-char_maint/f0.png]   # the same to 0.02 unit an axis (ARC-UI-4559)
-"$SCHEM_PY" -B tools/steamwoven_ui/tab_fit.py --captures DIR --prefix c-hud-steamwoven-kit-2560x1440 --masters DIR --size 2560x1440 [--json OUT]   # every tab and state: ring and dome against the socket, glyph against dome, pressed and hover shift against the original's
+python3 -B tools/steamwoven_ui/sheet/sheet_tab_kit.py target --out TARGET.json [--polar-out POLAR.json]  # the original's socket ring of the three tabs in art 22: mean luma by radius (Lanczos, 3.6 px a unit); the polar table by radius and angle (nearest pixel, as the game draws it)
+python3 -B tools/steamwoven_ui/sheet/sheet_tab_kit.py ring --pre RING.png --target TARGET.json --polar POLAR.json --out OUT.png   # the strips' ring before its retone (work/ARC-UI-4226/before-promotion), retoned to it, brass edge and opening made concentric, then its light brought to the polar table (the bright arc at the upper left, the even dark gap)
+python3 -B tools/steamwoven_ui/sheet/sheet_tab_kit.py plates --masters DIR --out DIR --report  # the three plates and their overlays: concentric dome, the original's rim, one smooth circle
+python3 -B tools/steamwoven_ui/sheet/sheet_tab_kit.py measure --masters DIR                    # dome and alpha circle of each plate, inner brass edge of the ring, and whether SheetTabRingOpeningX/Y of the composer is that fit (a new ring master needs the pair again)
+python3 -B tools/steamwoven_ui/kit/build_kit.py && python3 -B tools/steamwoven_ui/kit/kit_check.py --masters DIR
+SCHEM_PY="$(python3 -B -c 'import sys; from tools.steamwoven_ui.schematics import schematic; print(schematic.venv_python())')"  # the install banner goes to stderr
+"$SCHEM_PY" -B tools/steamwoven_ui/checks/tab_render_check.py CAPTURE.png --masters DIR --size 2560x1440 --state hover   # where the dome and the ring really stand in a kit smoke picture
+"$SCHEM_PY" -B tools/steamwoven_ui/checks/tab_render_check.py CAPTURE.png --masters DIR --kit BAKED --size 2560x1440 [--original <local>/census/frames/22-char_maint/f0.png]   # the same to 0.02 unit an axis (ARC-UI-4559)
+"$SCHEM_PY" -B tools/steamwoven_ui/checks/tab_fit.py --captures DIR --prefix c-hud-steamwoven-kit-2560x1440 --masters DIR --size 2560x1440 [--json OUT]   # every tab and state: ring and dome against the socket, glyph against dome, pressed and hover shift against the original's
 ```
 
 The signs on the three tabs, at rest, hovered and pressed, are made by `sheet_tab_signs.py` (ARC-UI-5961, [#5961](https://github.com/Simarglok/arcanum-steamwoven/issues/5961)) after the domes, with the same venv; it reads the domes and the old pressed shade from `--masters` and changes no dome. `build` takes only the set from before ARC-UI-5961 (`backup-pre-ARC-UI-5961`, checked by hash), because the shade beside the sign is read from the old pressed overlay, and refuses to write into the shared `masters/` or `baked/`.
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/sheet_tab_signs.py build --masters DIR --out DIR    # the glyph, hover and pressed layer of each tab
-"$SCHEM_PY" -B tools/steamwoven_ui/sheet_tab_signs.py measure DIR                      # the share of the original's light and dark contrast each lit sign keeps, beside the bottom strip's
-"$SCHEM_PY" -B -m unittest tools.steamwoven_ui.test_sheet_tab_signs
+"$SCHEM_PY" -B tools/steamwoven_ui/sheet/sheet_tab_signs.py build --masters DIR --out DIR    # the glyph, hover and pressed layer of each tab
+"$SCHEM_PY" -B tools/steamwoven_ui/sheet/sheet_tab_signs.py measure DIR                      # the share of the original's light and dark contrast each lit sign keeps, beside the bottom strip's
+"$SCHEM_PY" -B -m unittest tools.steamwoven_ui.sheet.test_sheet_tab_signs
 ```
 
 Which of the two to use (ARC-UI-4559, [#4559](https://github.com/Simarglok/arcanum-steamwoven/issues/4559)): without `--kit` the master is searched over the picture and the result is good to about 0.1 px (0.04 to 0.14 unit), so it cannot certify the 0.05 unit limit. With `--kit` (the folder the smoke's `ARC_STEAMWOVEN_KIT` named) the plate with its symbol and the ring are each fitted by least squares with the engine's own bilinear model on the textures of the size's step, and the ring's opening is read on its master between the pixels. Stated bound **0.02 unit an axis** at 2560x1440, 1920x1080 and 1024x768: on 40 random synthetic frames a size with known shifts, a light from one side and noise the worst error was 0.010. The figure against the original's own painted ring (`--original`) is read at one pixel a unit and is good to 0.03 (worst 0.020). The printed figures are the opening minus the dome, the opening and the dome minus the socket of record, the placement (what the drawing adds on its own) and, with `--original`, the opening minus the ring the original paints in art 22. The bound is that of the measuring under one rule for the brass edge; another rule moves the circle of a real ring by up to 0.2 unit, so numbers of two rules are not compared. The two `error` figures are the mean difference from the model (0 to 255; 0.2 to 0.5 on a real frame): above 1.5, or when a fit does not settle, the tool gives no figure and exits 2, because the picture shows another state, kit or size. The opening is read on the master; on the baked textures of the installed ring it stands within 0.011 unit of that (a part of it is the reading at the lower resolution), which the bound does not count. `ARC_BOUND_TRIALS=40` (and `ARC_BOUND_SIZE=2560`, `1920` or `1024` for one size) before the unit test repeats the sweep, about 15 s a size.
 
-A candidate set is baked from a copy of the accepted `masters/` plus the candidates (`kit_install.py --masters ... --out local/steamwoven-ui/work/ARC-UI-4488/baked`) and shown with `ARC_STEAMWOVEN_KIT` and `ARC_STEAMWOVEN_KIT_LOOK` (the baked set and its step); nothing goes into the shared `masters/` and `baked/` before the owner's OK. The kit smoke (`bar` stage) captures the three tabs idle, hovered, pressed and the page's own tab (`...-faces-tabs-idle-kit.png`, `...-faces-tab34-hover-kit.png`, `...-faces-tab34-pressed-kit.png`, `...-faces-tabs-selected-tech-kit.png`). Tests: `python3 -B -m unittest tools.steamwoven_ui.test_sheet_tab_kit tools.steamwoven_ui.test_centring_check` (a few seconds, also in the batched `tools/local_dev/run_tests.py`) and `"$SCHEM_PY" -B -m unittest tools.steamwoven_ui.test_tab_render_check`.
+A candidate set is baked from a copy of the accepted `masters/` plus the candidates (`kit_install.py --masters ... --out local/steamwoven-ui/work/ARC-UI-4488/baked`) and shown with `ARC_STEAMWOVEN_KIT` and `ARC_STEAMWOVEN_KIT_LOOK` (the baked set and its step); nothing goes into the shared `masters/` and `baked/` before the owner's OK. The kit smoke (`bar` stage) captures the three tabs idle, hovered, pressed and the page's own tab (`...-faces-tabs-idle-kit.png`, `...-faces-tab34-hover-kit.png`, `...-faces-tab34-pressed-kit.png`, `...-faces-tabs-selected-tech-kit.png`). Tests: `python3 -B -m unittest tools.steamwoven_ui.sheet.test_sheet_tab_kit tools.steamwoven_ui.checks.test_centring_check` (a few seconds, also in the batched `tools/local_dev/run_tests.py`) and `"$SCHEM_PY" -B -m unittest tools.steamwoven_ui.checks.test_tab_render_check`.
 
 ## Steamwoven parchment boxes, batch B-BUTTONS slice 5 (ARC-UI-3205)
 
 Part one of the fifth slice of B-BUTTONS (the rest of #3205 is split into #3309, #3310 and #3311 by plate family), by the owner's pack-first rule ([TRD SWI-KIT-5](../ui/steamwoven-interface-trd.md)): the three oval boxes of the inventory, loot and barter windows (Drop 224, Use 342, Gamble 345 and their lit 225, 343, 344 and refused 348, 347, 346 frames; 80 x 43 units, 288 x 156 px) are the old generated HD pack's frames (`local/hd-packs/interface-redraw-4x`, 320 x 172) resampled to the master with an analytic alpha: the ring's ellipse united with the four corner lamps (outside the corner ellipse and, since ARC-UI-5368, inside `LAMP_BOX`, one unit in from the frame's edge), everything else (the old wood between the ring and the corners and in the frame's outermost unit) clear. No Codex. Local (`local/`, never in git), standard-library Python plus ImageMagick, no Godot and no `dotnet`, so no launch queue:
 
 ```sh
-python3 -B tools/steamwoven_ui/parchment_kit.py build [--dry-run] [--only drop_off,...]   # the nine parts -> masters/ and provenance/rule/ (a missing or odd-sized pack frame is an error)
-python3 -B tools/steamwoven_ui/parchment_kit.py sheet --out FILE [--zoom N]                # original | the new part on a wood stand-in (English labels)
-python3 -B tools/steamwoven_ui/build_kit.py && python3 -B tools/steamwoven_ui/kit_check.py
-python3 -B tools/steamwoven_ui/surface_compose.py build --original refs/ctx-inventory-master-2880x2160.png --a compare/surface-study/method-a.png --out OUT.png --work DIR --spec tools/steamwoven_ui/zone_specs/ctx-inventory.json --kit-base masters   # the inventory surface with the two ovals laid (`kit_parts`)
+python3 -B tools/steamwoven_ui/inventory/parchment_kit.py build [--dry-run] [--only drop_off,...]   # the nine parts -> masters/ and provenance/rule/ (a missing or odd-sized pack frame is an error)
+python3 -B tools/steamwoven_ui/inventory/parchment_kit.py sheet --out FILE [--zoom N]                # original | the new part on a wood stand-in (English labels)
+python3 -B tools/steamwoven_ui/kit/build_kit.py && python3 -B tools/steamwoven_ui/kit/kit_check.py
+python3 -B tools/steamwoven_ui/materials/surface_compose.py build --original refs/ctx-inventory-master-2880x2160.png --a compare/surface-study/method-a.png --out OUT.png --work DIR --spec tools/steamwoven_ui/zone_specs/ctx-inventory.json --kit-base masters   # the inventory surface with the two ovals laid (`kit_parts`)
 ```
 
-The inventory surface lays `plate.use_box_off` (the hand oval) and `plate.drop_off` (the arrow oval) with `kit_parts` at master pixels (x 2530, y 1191 and 1385); the interim analytic corner triangles of ARC-UI-3290 (`plate_boxes`) are gone from `surface_compose.py` (a spec with `plate_boxes` is refused). The oval's soft shadow stays the surface's (`disc_boxes`, #3249). Tests: `python3 -B -m unittest tools.steamwoven_ui.test_parchment_kit` (about 1 s, in the batched `tools/local_dev/run_tests.py`).
+The inventory surface lays `plate.use_box_off` (the hand oval) and `plate.drop_off` (the arrow oval) with `kit_parts` at master pixels (x 2530, y 1191 and 1385); the interim analytic corner triangles of ARC-UI-3290 (`plate_boxes`) are gone from `surface_compose.py` (a spec with `plate_boxes` is refused). The oval's soft shadow stays the surface's (`disc_boxes`, #3249). Tests: `python3 -B -m unittest tools.steamwoven_ui.inventory.test_parchment_kit` (about 1 s, in the batched `tools/local_dev/run_tests.py`).
 ARC-UI-5368 wires the boxes into the viewer: the nine arts are `SteamwovenKitTable.FlatFaces`, each state its own art and part, drawn by the inventory, loot and barter windows' frame through `AreaKitFaceLayer`; before it the windows showed the pack's opaque frames, whose old wood and lamp rims drew a rectangle on the kit's wood.
 ARC-UI-5216 wires the page arrows of #3310: the logbook's 272 and 273 are `SteamwovenKitTable.WindowFaces` (window `Logbook`, drawn over the kit's logbook background through `AreaKitFaceLayer`, like the schematic window's arrows), the reading window's book arrows 495 and 496 are `SteamwovenKitTable.FlatFaces` (no kit reading background yet, #2931: they stand over the pack's frame, like the Fate toggles). In both views the text moved into `AreaTextOverlay`, a layer after the faces, because the original draws the arrows first and a letter that reaches into an arrow's rectangle stays over it. The bookmark buttons 751 and 752 are not wired: they belong to the multiplayer server list window (rows of its button table at 0x5CCBB8 and 0x5CCBE8, callback 0x588F10, window set up at 0x585D50), which is network play and not built; the census rows name window M14, network play, out of work until multiplayer, #3868.
 
@@ -2480,9 +2480,9 @@ ARC-UI-5216 wires the page arrows of #3310: the logbook's 272 and 273 are `Steam
 The kit parts of the 16 college tabs of the spell window (arts 11, 38 to 122 step 6, 24 x 24 units) and the 12 skill-school buttons of the character sheet (arts 302 to 313). Since ARC-UI-4224 (owner decision 2026-12-26, [#4224](https://github.com/Simarglok/arcanum-steamwoven/issues/4224)) the 84 plates are drawn from the original's own frames ([TRD](../ui/steamwoven-interface-trd.md), the 4224 paragraph); private venv of `schematic.py` (numpy, scipy, Pillow), about 20 seconds, four processes:
 
 ```sh
-python -B tools/steamwoven_ui/school_draw.py build --out DIR [--only NAME,...]                         # plate.<name>, _hover, _pressed; refuses the shared kit's folder
-python -B tools/steamwoven_ui/school_draw.py check [--masters DIR] [--only NAME,...]                   # the masters (default: the kit's) are what the tool draws
-python3 -B tools/steamwoven_ui/school_align.py measure --masters DIR --limit 0.05                      # centre, radius and roundness of each ring (per state) and dome in original units; a ring above the limit fails. Without --masters: the old pack's frames
+python -B tools/steamwoven_ui/sheet/school_draw.py build --out DIR [--only NAME,...]                         # plate.<name>, _hover, _pressed; refuses the shared kit's folder
+python -B tools/steamwoven_ui/sheet/school_draw.py check [--masters DIR] [--only NAME,...]                   # the masters (default: the kit's) are what the tool draws
+python3 -B tools/steamwoven_ui/sheet/school_align.py measure --masters DIR --limit 0.05                      # centre, radius and roundness of each ring (per state) and dome in original units; a ring above the limit fails. Without --masters: the old pack's frames
 ```
 
 The symbols are shapes in original units in `school_symbols.py` (one unit is one pixel of the original). The dome's edge is drawn on the ring's own circle; where the glass is black there or a symbol comes near (Conveyance, Therapeutics, White Necromancy) `measure` reads it up to 0.11 units off, so the limit judges the rings alone. `build` also writes `records/plate.<name>.json` (rule, version, hash of the original's frame and of the master); an installation copies them to `provenance/rule/`.
@@ -2491,16 +2491,16 @@ The older tool, `school_kit.py`, holds the buttons' table, circles, cut and shad
 Local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick for `sheet`, no Godot and no `dotnet`, so no launch queue. The pack is `local/hd-packs/interface-redraw-4x` (read only, found through its `index.tsv`).
 
 ```sh
-python3 -B tools/steamwoven_ui/school_kit.py check [--only NAME,...]                                   # every button has its three pack frames; the circles lie inside the arts
-python3 -B tools/steamwoven_ui/school_kit.py build --out DIR [--only NAME,...] [--dry-run]             # the pack's 112 parts, for comparison; refuses the shared kit's folder
-python3 -B tools/steamwoven_ui/school_kit.py codex-inbox --stage idle|states [--only NAME,...]        # Codex batch B-BUTTONS-FIX (Nature, Water, Forc): prompts, refs (pack frame, original x32, idle sample) -> inbox/
-python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS-FIX                                        # idle first; then `codex-inbox --stage states` and run again (hover, pressed)
-python3 -B tools/steamwoven_ui/school_kit.py codex-place [--only NAME,...]                             # the generated images registered onto the pack frames' geometry -> work/B-BUTTONS-FIX/placed (`build` uses them)
-python3 -B tools/steamwoven_ui/school_kit.py sheet --out FILE [--only NAME,...] [--zoom N] [--columns N]   # original | idle | hover | pressed over a wood ground with the run-time shadow (English labels)
+python3 -B tools/steamwoven_ui/sheet/school_kit.py check [--only NAME,...]                                   # every button has its three pack frames; the circles lie inside the arts
+python3 -B tools/steamwoven_ui/sheet/school_kit.py build --out DIR [--only NAME,...] [--dry-run]             # the pack's 112 parts, for comparison; refuses the shared kit's folder
+python3 -B tools/steamwoven_ui/sheet/school_kit.py codex-inbox --stage idle|states [--only NAME,...]        # Codex batch B-BUTTONS-FIX (Nature, Water, Forc): prompts, refs (pack frame, original x32, idle sample) -> inbox/
+python3 -B tools/steamwoven_ui/codex/codex_batch.py run B-BUTTONS-FIX                                        # idle first; then `codex-inbox --stage states` and run again (hover, pressed)
+python3 -B tools/steamwoven_ui/sheet/school_kit.py codex-place [--only NAME,...]                             # the generated images registered onto the pack frames' geometry -> work/B-BUTTONS-FIX/placed (`build` uses them)
+python3 -B tools/steamwoven_ui/sheet/school_kit.py sheet --out FILE [--only NAME,...] [--zoom N] [--columns N]   # original | idle | hover | pressed over a wood ground with the run-time shadow (English labels)
 ```
 
 `plate.<name>` is the pack's idle frame, `plate.<name>_hover` and `_pressed` the hover and pressed frames in full, `glyph.<name>` an empty layer (for the three Codex-redrawn buttons the frames are the generated images registered onto the pack frames' geometry, all three states or none). The circle of every art (the ring's gold circle and the cut's half unit) and the shadow's numbers are read from the viewer's `src/Arcanum.Presentation/AreaKitRoundParts.cs`, one source for the part's edge and the run-time shadow; the alpha is analytic (one pixel wide), the colour outside the circle is carried inward before the stretch to the master's size, so no old background reaches the edge. Each part's provenance record (`provenance/rule/<id>.json`) names the pack frame's sha256 and the index's sha12; the three symbols the pack reads wrongly (art 74, 86, 56: `CODEX_SYMBOLS`) are redrawn by Codex on the pack frame (source `codex` in the record, with the generation record and the placed frame's hash).
-Tests: `python3 -B -m unittest tools.steamwoven_ui.test_school_kit tools.steamwoven_ui.test_school_align` and, with the venv's Python, `tools.steamwoven_ui.test_school_draw` (all in the batched `tools/local_dev/run_tests.py`).
+Tests: `python3 -B -m unittest tools.steamwoven_ui.sheet.test_school_kit tools.steamwoven_ui.sheet.test_school_align` and, with the venv's Python, `tools.steamwoven_ui.sheet.test_school_draw` (all in the batched `tools/local_dev/run_tests.py`).
 
 Viewer (ARC-UI-3320): the kit smoke (`./arcanum smoke pr --stages bar --env ARC_AREA_BAR_STEAMWOVEN=1 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_VARIANTS=kit --env ARC_STEAMWOVEN_SIZES=2560x1440`) writes the 28 plates, their two overlays and the empty glyphs flat into its synthetic kit, reads back the idle and pressed face on the three pages' round buttons and the circle cut, and repeats the pages with a set that has no round plate (the art's own frames through the layer). A look capture adds `--env ARC_AREA_BAR_CAPTURE=<prefix> --env ARC_STEAMWOVEN_KIT_LOOK=<folder with plate.<name>[_hover|_pressed].png masters>` (the colour reads are skipped); the pages' captures are `<prefix>-hud-steamwoven-kit-2560x1440-sheet-<page>.png` (kit parts), `...-roundless.png` (kit sheet, the art's own buttons) and `...-own.png` (no kit sheet). ARC-UI-3368: the same smoke hovers and presses a + and a − sheet button and reads back that its hover or pressed overlay is laid over its face and the other overlay is not; the root test pins all 16 layers of the four sheet buttons in `kit.json`.
 
@@ -2511,15 +2511,15 @@ Viewer (ARC-UI-3341): the same smoke writes the idle, pressed and hover faces of
 The kit parts of the eight map markers (arts 141 to 144, 204 to 206, 814) and the nine covers of the empty worn slots (241 to 249): one `glyph.<name>` per art and `glyph.<name>_lit` for the second frame of arts 204, 205, 206 and 814; which part comes from the pack, from Codex or from a rule is in the [TRD](../ui/steamwoven-interface-trd.md#asset-kit). Local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick for the sheet, no Godot and no `dotnet`, so no launch queue:
 
 ```sh
-python3 -B tools/steamwoven_ui/marker_kit.py plan                                     # the 21 parts, their master sizes, sources and the manifest check
-python3 -B tools/steamwoven_ui/marker_kit.py codex-inbox                              # the inboxes of batches B-BUTTONS-3207-markers and -covers (prompts, references)
-python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS-3207-markers              # then B-BUTTONS-3207-covers (--dry-run first); the item skull-neutral joins the markers batch once the sheet exists: codex-inbox again, run --only skull-neutral
-python3 -B tools/steamwoven_ui/marker_kit.py build [--only NAME,...] [--dry-run] [--pack DIR]   # -> masters/ and provenance/rule/ (pack frame or generated picture with its record, original frame hash)
-python3 -B tools/steamwoven_ui/marker_kit.py sheet --out FILE [--parts DIR] [--zoom N] [--only NAME,...]   # the composite original | new; covers over the original's grid lines
-python3 -B tools/steamwoven_ui/marker_kit.py self-test
+python3 -B tools/steamwoven_ui/maps/marker_kit.py plan                                     # the 21 parts, their master sizes, sources and the manifest check
+python3 -B tools/steamwoven_ui/maps/marker_kit.py codex-inbox                              # the inboxes of batches B-BUTTONS-3207-markers and -covers (prompts, references)
+python3 -B tools/steamwoven_ui/codex/codex_batch.py run B-BUTTONS-3207-markers              # then B-BUTTONS-3207-covers (--dry-run first); the item skull-neutral joins the markers batch once the sheet exists: codex-inbox again, run --only skull-neutral
+python3 -B tools/steamwoven_ui/maps/marker_kit.py build [--only NAME,...] [--dry-run] [--pack DIR]   # -> masters/ and provenance/rule/ (pack frame or generated picture with its record, original frame hash)
+python3 -B tools/steamwoven_ui/maps/marker_kit.py sheet --out FILE [--parts DIR] [--zoom N] [--only NAME,...]   # the composite original | new; covers over the original's grid lines
+python3 -B tools/steamwoven_ui/maps/marker_kit.py self-test
 ```
 
-The originals are `local/steamwoven-ui/census/frames/` (`--frames` names another folder), the pack is the installed `interface-redraw-4x` (`--pack`), both read and never written; the generated pictures are `local/steamwoven-ui/outbox/<batch>/`. `build` prints, per generated part, how well it sits on the original (the outline overlap of a cover, the stretch of a marker). Tests: `python3 -B -m unittest tools.steamwoven_ui.test_marker_kit` (under half a minute; also in `tools/local_dev/run_tests.py`).
+The originals are `local/steamwoven-ui/census/frames/` (`--frames` names another folder), the pack is the installed `interface-redraw-4x` (`--pack`), both read and never written; the generated pictures are `local/steamwoven-ui/outbox/<batch>/`. `build` prints, per generated part, how well it sits on the original (the outline overlap of a cover, the stretch of a marker). Tests: `python3 -B -m unittest tools.steamwoven_ui.maps.test_marker_kit` (under half a minute; also in `tools/local_dev/run_tests.py`).
 
 ## Steamwoven small brass-ringed buttons, batch B-BUTTONS slice 3c (ARC-UI-3270)
 
@@ -2527,15 +2527,15 @@ The kit parts of the 16 small round buttons (in a thin brass ring, but for 757, 
 Local (`local/steamwoven-ui/`, never in git), standard-library Python plus ImageMagick for `sheet`, no Godot and no `dotnet`, so no launch queue. Inputs, all read only: the generated sheet `outbox/B-BUTTONS-RING/pm.png`, the marker drawings `outbox/B-BUTTONS-3207-markers/marker-sheet.png` and `skull-neutral.png` (#3207), the original frames `census/frames` and the pack `local/hd-packs/interface-redraw-4x`.
 
 ```sh
-python3 -B tools/steamwoven_ui/ring_kit.py codex-inbox                                       # the inbox of batch B-BUTTONS-RING (one sheet: prompt, original and pack references)
-python3 -B tools/steamwoven_ui/codex_batch.py run B-BUTTONS-RING                             # the owner's Codex subscription, one item
-python3 -B tools/steamwoven_ui/ring_kit.py check [--only NAME,...]                           # a face for every state from its inputs, circles inside the arts
-python3 -B tools/steamwoven_ui/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   # 48 parts (the three arrow faces come from pane_faces.py, six marker faces from marker_faces.py) -> masters/ and provenance/rule/
-python3 -B tools/steamwoven_ui/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  # original | new, with the shadow except under a part in a socket (the domes, the sheet's plus and minus); --real: every button at its size on a 2560 x 1440 screen (English labels)
+python3 -B tools/steamwoven_ui/controls/ring_kit.py codex-inbox                                       # the inbox of batch B-BUTTONS-RING (one sheet: prompt, original and pack references)
+python3 -B tools/steamwoven_ui/codex/codex_batch.py run B-BUTTONS-RING                             # the owner's Codex subscription, one item
+python3 -B tools/steamwoven_ui/controls/ring_kit.py check [--only NAME,...]                           # a face for every state from its inputs, circles inside the arts
+python3 -B tools/steamwoven_ui/controls/ring_kit.py build [--only NAME,...] [--out DIR] [--dry-run]   # 48 parts (the three arrow faces come from pane_faces.py, six marker faces from marker_faces.py) -> masters/ and provenance/rule/
+python3 -B tools/steamwoven_ui/controls/ring_kit.py sheet --out FILE [--real FILE] [--only NAME,...]  # original | new, with the shadow except under a part in a socket (the domes, the sheet's plus and minus); --real: every button at its size on a 2560 x 1440 screen (English labels)
 ```
 
 `plate.<name>` is the idle face, `plate.<name>_pressed` and `_hover` the other states in full (two-frame arts have no hover look), `glyph.<name>` an empty layer. The generated disc is registered onto each art's circle (`RINGS`) by its own centre and radius; the plus and minus are drawn over it by rule (`SIGN_LENGTH`, `SIGN_THICKNESS`). Every ring but the thin one of the plus and minus (`THIN_BRASS`, the original's own) is brought to the accepted brass (`BRASS`). A socket dome (757, 758, 145 to 148) is the same disc drawn so large that its ring falls outside the cut (`DOME_SHARE`, `SOCKET_DOME_CUT` 11.1 units), its symbol kept in the original's place on the dome (`ORIGINAL_DOME`). The viewer draws all the arts from these plates: the character sheet's + and − (23, 24, 770, 771, without the round-part shadow, [#3321](https://github.com/Simarglok/arcanum-steamwoven/issues/3321)) and the other twelve (ARC-UI-3347, [TRD](../ui/steamwoven-interface-trd.md)); the viewer's shadow and the sheets' grow with the part from one source, [#3348](https://github.com/Simarglok/arcanum-steamwoven/issues/3348).
-Tests: `python3 -B -m unittest tools.steamwoven_ui.test_ring_kit` (in the batched `tools/local_dev/run_tests.py`).
+Tests: `python3 -B -m unittest tools.steamwoven_ui.controls.test_ring_kit` (in the batched `tools/local_dev/run_tests.py`).
 
 ## Controller test evidence summariser (ARC-GPAD-1376)
 
@@ -2855,25 +2855,25 @@ Where the viewer draws each socketed kit part against the original art's socket 
 ```sh
 ./arcanum smoke pr --stages bar --env ARC_AREA_BAR_STEAMWOVEN=1 --env ARC_STEAMWOVEN_VARIANTS=kit --env ARC_STEAMWOVEN_SIZES=2560x1440,1920x1080,1024x768 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_STEAMWOVEN_CENTRING=<dir>
 ./arcanum smoke pr --stages menu --env ARC_AREA_MENU_COLUMN=1 --env ARC_STEAMWOVEN_SIZES=2560x1440,1920x1080,1024x768 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_STEAMWOVEN_CENTRING=<dir>
-python3 -B tools/steamwoven_ui/centring_check.py <dir> --kit <kit> --out <table.md>
-"$SCHEM_PY" -B tools/steamwoven_ui/centring_check.py <dir> --kit <kit> --symbols <local>/steamwoven-ui/census/frames --out <table.md>   # the symbol layers too (ARC-UI-4263, about 25 s; SCHEM_PY: the private venv of schematic.py)
+python3 -B tools/steamwoven_ui/checks/centring_check.py <dir> --kit <kit> --out <table.md>
+"$SCHEM_PY" -B tools/steamwoven_ui/checks/centring_check.py <dir> --kit <kit> --symbols <local>/steamwoven-ui/census/frames --out <table.md>   # the symbol layers too (ARC-UI-4263, about 25 s; SCHEM_PY: the private venv of schematic.py)
 ```
 
 The captures hold the top strip's five light buttons idle and lit (`bar-idle-*`, `bar-lit-*`) and the follower's barter window (`barter-follower`), so the cycle buttons' place in the window and their rings are in the table (ARC-UI-4263). Without `--symbols` the
-last line says that the symbols were not measured. Tests: `tools.steamwoven_ui.test_symbol_centre` (private venv).
+last line says that the symbols were not measured. Tests: `tools.steamwoven_ui.checks.test_symbol_centre` (private venv).
 
 Held buttons (ARC-UI-4453): the first run also holds each of the play screen's six ringed buttons (Fate Points and Sleep, art 137; arts 470 to 473) down with a left press over the real kit and writes `<dir>/pressed/play-WxH.json` and a crop of the rendered frame a
-button; the second run does the same for the new character screen's Back and Next (arts 323 and 321, ARC-UI-5553) into `<dir>/pressed/new-character-*`. `"$SCHEM_PY" -B tools/steamwoven_ui/centring_check.py <dir> --kit <kit> --pressed --out <table.md>` measures the pressed dome against its ring's opening in those pictures (a few seconds); without the option the last line says that they were not measured. The
-crops hold original-derived art: they stay in the local folder. Tests: `tools.steamwoven_ui.test_pressed_centre` (private venv).
+button; the second run does the same for the new character screen's Back and Next (arts 323 and 321, ARC-UI-5553) into `<dir>/pressed/new-character-*`. `"$SCHEM_PY" -B tools/steamwoven_ui/checks/centring_check.py <dir> --kit <kit> --pressed --out <table.md>` measures the pressed dome against its ring's opening in those pictures (a few seconds); without the option the last line says that they were not measured. The
+crops hold original-derived art: they stay in the local folder. Tests: `tools.steamwoven_ui.checks.test_pressed_centre` (private venv).
 
 The dome of the follower's barter cycle arrows inside its ring (`plate.mpcycle*`, arts 757/758, ARC-UI-4953) and its reflection are read from the frames of the `bar` stage with `ARC_STEAMWOVEN_CYCLE_STATES=1` and `ARC_STEAMWOVEN_VARIANTS=legacy,kit` (`ARC_AREA_BAR_CAPTURE=<dir>/c`, one run per size, kit folder step of that size in `ARC_STEAMWOVEN_KIT_LOOK`; the frames of all sizes go into one folder, their names carry the size):
 
 ```sh
-python3 -B tools/steamwoven_ui/centring_check.py <dir> --kit <kit> --cycle-frames <frames dir>     # adds the arrows' rows to the centring check
-python3 -B tools/steamwoven_ui/reflection_meter.py --frames <frames dir>                           # the dome's reflection, kit against original, limit 8 luma
+python3 -B tools/steamwoven_ui/checks/centring_check.py <dir> --kit <kit> --cycle-frames <frames dir>     # adds the arrows' rows to the centring check
+python3 -B tools/steamwoven_ui/checks/reflection_meter.py --frames <frames dir>                           # the dome's reflection, kit against original, limit 8 luma
 ```
 
-The metric (brightest n x n pixel square of the arc, Rec. 601 luma) and its limits are in the header of `tools/steamwoven_ui/reflection_meter.py`. Both tools first find the brass ring in each idle frame by its shape and colour, so a frame without a ring is refused and wood is never taken for one, and then match the ring's outer part of the two frames (ARC-DEV-5595). The dome's body ends at the brass by its colour; a body that runs out of the ring is not read and fails. The arrows' centring reads each dome against its own ring, so it judges the dome inside the ring and the two arrows' agreement, not the plates' place in the window.
+The metric (brightest n x n pixel square of the arc, Rec. 601 luma) and its limits are in the header of `tools/steamwoven_ui/checks/reflection_meter.py`. Both tools first find the brass ring in each idle frame by its shape and colour, so a frame without a ring is refused and wood is never taken for one, and then match the ring's outer part of the two frames (ARC-DEV-5595). The dome's body ends at the brass by its colour; a body that runs out of the ring is not read and fails. The arrows' centring reads each dome against its own ring, so it judges the dome inside the ring and the two arrows' agreement, not the plates' place in the window.
 
 Big round buttons (ARC-UI-5204): with `ARC_STEAMWOVEN_BIGBUTTONS=1` and `ARC_AREA_BAR_CAPTURE=<prefix>` the `bar` stage of the kit variant also writes, per size, `<prefix>-big-<tag>-<window>-<button>-<look>-<state>.png` (a crop of the button's art box with an 8 unit margin; looks `original` = HD off in the centred composition, `now` = the HD pack's frame, `after` = the kit face; states idle, hover, pressed) and a `.json` with each crop's art box and pixels per unit, for the world map's Travel 813 and compass 139, the loot window's Take all 808 and the weapon button 563 (the weapon bar's own view put over the real strip, as the smoke's hero wields no weapon that shows it). ARC-UI-5253 adds the inventory's stat buttons 676 and 677 (three states) and the hexed icons 791 to 797 (ARC-UI-5389: and 440) in a hotkey slot and in the message window (idle only; a hotkey view of the check's own over the real strip, as the smoke's hero holds no hexed item); ARC-UI-5389 adds the curse's message (`curse-art440`) and the variant `ARC_STEAMWOVEN_VARIANTS=hexed` with `ARC_STEAMWOVEN_KIT=<kit>` and no `ARC_STEAMWOVEN_KIT_LOOK`, which runs only these icons at every size in one short run. ARC-UI-5368 adds the parchment boxes Use, Drop and Gamble of the inventory, loot and barter windows (`use-lit`, `use-refused`, ...: `idle` at rest, `hover` with a taken or refused item held over the box); ARC-UI-5392 adds the picture on the pointer while a hotkey entry is dragged (`hotkeydrag-large`, `-small`, `-skill`, `-spell`, `-itemspell`, `idle` only, the cursor art drawn into the view and two armours made for the hero); it has its own variant, `ARC_STEAMWOVEN_VARIANTS=hotkeydrag` with `ARC_STEAMWOVEN_KIT=<kit>` and no `ARC_STEAMWOVEN_KIT_LOOK`, which runs every size in one short run and nothing else of the kit smoke; ARC-UI-3364's `ARC_STEAMWOVEN_VARIANTS=sheetcycle` does the same for the NPC sheet's follower arrows (`sheetcycle-left`, `-right`, three states, `now` = the sheet without arrows, the whole window in the left arrow's idle state; up to two speakers of the map join for it; the start map has one, so the arrows are forced on there), and for its skills page's eight plain domes (ARC-UI-5500: `sheetdome-row0-minus` to `sheetdome-row3-plus`, `idle` only, `now` = the kit sheet's black sockets, the whole window with the first); `ARC_STEAMWOVEN_BIGBUTTONS_ONLY=<regex>` captures only the buttons whose `<window>-<button>` matches. The map's Travel button is forced on for it (`_travelShownForSelfTest`). One run per size with `ARC_STEAMWOVEN_KIT_LOOK=<kit>/<step>`.
 
@@ -2883,11 +2883,11 @@ A few windows alone (ARC-DEV-5929): `./arcanum smoke pr --stages bar --windows i
 
 Item pictures in the windows (ARC-UI-6180): the same command with `--windows items` and `--env ARC_AREA_ITEM_PICTURES=<prototype>,...` gives the hero, the map's trader and its first container those items, breaks the last weapon or armour, and writes `<prefix>-hud-items-<tag>-inventory|hand|hand-slot|loot|barter|slots.png` (the variant `legacy` with HD off); `-inventory-worn`, `-barter-worn` and `-body-worn` (a looted NPC) show those of the hero's given items that fit a slot on the dolls of the window, in the picture only, never one item on both dolls (name a prototype twice to see it on both; the broken item is left off, so end the list with a spare weapon or armour; ARC-UI-6179); a line `ARC-UI-6180 item windows` gives the time of each opening and how long an original picture stood in for its HD one. The variant `kit` ends with the inventory open while the window goes twice through 2560x1440, 1920x1080, 1600x1200 and 1024x768 and then through one size a frame: it fails when an original picture is drawn while its HD one is made (a picture the pack lacks is the original's for good and does not count) or when a size keeps more bytes the second time (ARC-UI-6513).
 
-Logbook looks (ARC-UI-2930): the variant `ARC_STEAMWOVEN_VARIANTS=logbook` of the `bar` stage, with `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>` (no `ARC_STEAMWOVEN_KIT_LOOK`), writes the whole window (`-whole.png`) with each of the logbook's seven tabs at every size of `ARC_STEAMWOVEN_SIZES`; look `original` is HD off, `after` is the kit the run was given (run it once for each kit to compare two). The background and page frame masters: `tools/steamwoven_ui/logbook_backdrop.py build`.
+Logbook looks (ARC-UI-2930): the variant `ARC_STEAMWOVEN_VARIANTS=logbook` of the `bar` stage, with `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>` (no `ARC_STEAMWOVEN_KIT_LOOK`), writes the whole window (`-whole.png`) with each of the logbook's seven tabs at every size of `ARC_STEAMWOVEN_SIZES`; look `original` is HD off, `after` is the kit the run was given (run it once for each kit to compare two). The background and page frame masters: `tools/steamwoven_ui/books/logbook_backdrop.py build`.
 
-World map looks (ARC-UI-2932): the variant `ARC_STEAMWOVEN_VARIANTS=worldmap` of the `bar` stage, with `ARC_AREA_BAR_STEAMWOVEN=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>`, writes the map, continent and town views (`-worldmap-<size>-<look>-<view>.png`, look `kit` or `original`) at every size of `ARC_STEAMWOVEN_SIZES` and checks the readout wells, the gilt line, the compass letters' places, the lens's place and its click and that the bottom cover is the kit's and meets the frame's lower half (unit row 376) without a line that stands out more than the rows beside it. The masters: `tools/steamwoven_ui/map_backdrop.py build` and, for the bottom cover, `map_cover.py build` (ARC-UI-5674).
+World map looks (ARC-UI-2932): the variant `ARC_STEAMWOVEN_VARIANTS=worldmap` of the `bar` stage, with `ARC_AREA_BAR_STEAMWOVEN=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>`, writes the map, continent and town views (`-worldmap-<size>-<look>-<view>.png`, look `kit` or `original`) at every size of `ARC_STEAMWOVEN_SIZES` and checks the readout wells, the gilt line, the compass letters' places, the lens's place and its click and that the bottom cover is the kit's and meets the frame's lower half (unit row 376) without a line that stands out more than the rows beside it. The masters: `tools/steamwoven_ui/maps/map_backdrop.py build` and, for the bottom cover, `map_cover.py build` (ARC-UI-5674).
 
-Options window looks (ARC-UI-2935): `./arcanum smoke pr --stages menu --main-menu` with `ARC_AREA_MENU_COLUMN=1`, `ARC_AREA_MENU_CAPTURE=PATH.png`, `ARC_STEAMWOVEN_SIZES`, `ARC_HD_PACK=<pack>` and `ARC_STEAMWOVEN_KIT=<kit>` writes `PATH-column-options-WxH.png` (the Game page), `PATH-column-options-video-WxH.png` and `PATH-column-options-sound-WxH.png`, and the same three with HD off as `PATH-legacy-options-...` (ARC-DEV-5971). The master: `"$SCHEM_PY" -B tools/steamwoven_ui/options_backdrop.py build`.
+Options window looks (ARC-UI-2935): `./arcanum smoke pr --stages menu --main-menu` with `ARC_AREA_MENU_COLUMN=1`, `ARC_AREA_MENU_CAPTURE=PATH.png`, `ARC_STEAMWOVEN_SIZES`, `ARC_HD_PACK=<pack>` and `ARC_STEAMWOVEN_KIT=<kit>` writes `PATH-column-options-WxH.png` (the Game page), `PATH-column-options-video-WxH.png` and `PATH-column-options-sound-WxH.png`, and the same three with HD off as `PATH-legacy-options-...` (ARC-DEV-5971). The master: `"$SCHEM_PY" -B tools/steamwoven_ui/menus/options_backdrop.py build`.
 
 The message window in a fight (ARC-DEV-5972): `./arcanum smoke pr --stages life --hero human-male --env ARC_AREA_SMOKE_HD=1 --env ARC_AREA_SMOKE_WINDOW=2560x1440 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_AREA_LIFE_CAPTURE=<prefix>` writes `<prefix>-bars-other-combat.png` with the hit chance. The stages `life` and `turn-based` (its pictures: `ARC_AREA_HUD_CAPTURE=<prefix>` with `ARC_AREA_HUD_BARS=1`) pass with HD on and off: they expect the lamp panel and the vials at the scale of the strips.
 
@@ -2907,7 +2907,7 @@ Round buttons of layers (ARC-UI-5666, arts 624, 625): the variant `ARC_STEAMWOVE
 
 Schematic window controls (ARC-UI-3352, arts 6, 357, 358 to 360): the variant `ARC_STEAMWOVEN_VARIANTS=schematic` of the `bar` stage, with the two switches above, `ARC_STEAMWOVEN_KIT=<kit>` and no `ARC_STEAMWOVEN_KIT_LOOK`, writes `schematic-learned`, `-found` and `-assemble` in the three states and `schematic-wells358` to `-wells360` with the whole window; `shadow` = the dome with the rule's shadow, `smooth` = the wells 359 and 360 with the linear filter (neither is drawn by the game). `schematic-boxes-missing` and `-boxes-found` are the whole window on the catalogue's first record with both components missing or both in the pack (`now` = the kit without the two sheets). The synthetic kit of the `kit` variant checks the faces of each look by pixel, the layer and filter of the wells and that a set without any one of five parts draws none of them.
 
-The first run captures the play screen, the top strip's light buttons, the inventory, loot, barter and follower's barter windows, the sheet's four pages, the logbook, the schematics, and the quantity pane, map note entry and dialog box (those three as views bound with the original's arts and stood at the bars' scale); the second the new character screen and, as `creation-skills`, `creation-tech`, `creation-spells` and `creation-schemes`, the four sheet pages of the creation editor (their tabs and rings, ARC-UI-4995). The bar run needs `ARC_STEAMWOVEN_KIT_LOOK=<kit>/<step of the size>` at 1920x1080 and 1024x768 (one run per size, #4575), else its colour checks stop it before the capture. The world map has a kit background but draws no socketed part and is not captured. Each window is read twice through the source overlay's walk: over the kit (`<kit>`'s parts, flat stand-ins for the parts it lacks, in a temporary folder the smoke removes) and with no kit. The table has a second section for the rings laid over buttons (`hardware.hud_ring`, `hud_top_ring`, `menu_ring`, ARC-DEV-4295: opening centre against the button and its socket, `grid` = the half-pixel exception). A screen can be named as drawing no ring (`NO_RING_SCREENS`, result `named`, ARC-UI-5018): the new character screen's cycle buttons (arts 757 and 758) stand in the sockets of the original's backdrop (art 765), the kit has no `backdrop.createcharacterbase` master yet, so no `hardware.cycle_ring` is drawn there; the entry goes when that backdrop is in the kit and its sockets are painted out (#3373). Exit 0 = pass, 1 = a part or a ring failed, a socketed art had no kit part over it or a window or size is missing, 2 = an input could not be used. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_centring_check tools.steamwoven_ui.test_reflection_meter`. The character sheet's three tab plates (arts 34 to 36, ARC-UI-4853) stand on the socket of the ring in art 22, half a unit right of their art's middle, and are measured against that socket by the dome the eye sees (the idle face's visible dome, the dark disc rule; the hover and pressed layers only add a glow). Three sizes are read: 2560x1440, 1920x1080 and 1024x768.
+The first run captures the play screen, the top strip's light buttons, the inventory, loot, barter and follower's barter windows, the sheet's four pages, the logbook, the schematics, and the quantity pane, map note entry and dialog box (those three as views bound with the original's arts and stood at the bars' scale); the second the new character screen and, as `creation-skills`, `creation-tech`, `creation-spells` and `creation-schemes`, the four sheet pages of the creation editor (their tabs and rings, ARC-UI-4995). The bar run needs `ARC_STEAMWOVEN_KIT_LOOK=<kit>/<step of the size>` at 1920x1080 and 1024x768 (one run per size, #4575), else its colour checks stop it before the capture. The world map has a kit background but draws no socketed part and is not captured. Each window is read twice through the source overlay's walk: over the kit (`<kit>`'s parts, flat stand-ins for the parts it lacks, in a temporary folder the smoke removes) and with no kit. The table has a second section for the rings laid over buttons (`hardware.hud_ring`, `hud_top_ring`, `menu_ring`, ARC-DEV-4295: opening centre against the button and its socket, `grid` = the half-pixel exception). A screen can be named as drawing no ring (`NO_RING_SCREENS`, result `named`, ARC-UI-5018): the new character screen's cycle buttons (arts 757 and 758) stand in the sockets of the original's backdrop (art 765), the kit has no `backdrop.createcharacterbase` master yet, so no `hardware.cycle_ring` is drawn there; the entry goes when that backdrop is in the kit and its sockets are painted out (#3373). Exit 0 = pass, 1 = a part or a ring failed, a socketed art had no kit part over it or a window or size is missing, 2 = an input could not be used. Tests: `python3 -B -m unittest tools.steamwoven_ui.checks.test_centring_check tools.steamwoven_ui.checks.test_reflection_meter`. The character sheet's three tab plates (arts 34 to 36, ARC-UI-4853) stand on the socket of the ring in art 22, half a unit right of their art's middle, and are measured against that socket by the dome the eye sees (the idle face's visible dome, the dark disc rule; the hover and pressed layers only add a glow). Three sizes are read: 2560x1440, 1920x1080 and 1024x768.
 
 ## Steamwoven drawn centres of the round parts (ARC-UI-4287)
 
@@ -2916,7 +2916,7 @@ Where the round parts of the kit are drawn against their sockets, read from rend
 ```sh
 ./arcanum smoke pr --stages bar --env ARC_AREA_BAR_STEAMWOVEN=1 --env ARC_STEAMWOVEN_VARIANTS=roundcentres --env ARC_STEAMWOVEN_SIZES=2560x1440,1920x1080,1024x768 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_STEAMWOVEN_ROUND_CENTRES=<dir>
 ./arcanum smoke pr --stages menu --env ARC_AREA_MENU_COLUMN=1 --env ARC_STEAMWOVEN_KIT_SYNTHETIC=1 --env ARC_STEAMWOVEN_SIZES=2560x1440,1920x1080,1024x768 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_ROUND_CENTRES=<dir>
-python3 -B tools/steamwoven_ui/round_centres.py <dir> --out <table.md>     # --before <dir>: a column with an earlier reading
+python3 -B tools/steamwoven_ui/checks/round_centres.py <dir> --out <table.md>     # --before <dir>: a column with an earlier reading
 ```
 
 The second run uses the synthetic kit, because the installed one has no body for the new character, pre-made and save screens yet. With `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>`, `ARC_STEAMWOVEN_KIT=<kit>` and no synthetic kit the `menu` stage also saves the creation editor's Back and Next (`strip-back`, `strip-next`) in the three looks; `now` is the button at the layout's place.
@@ -2924,10 +2924,10 @@ The second run uses the synthetic kit, because the installed one has no body for
 ## Steamwoven two-strip menu backgrounds (ARC-UI-2934)
 
 ```sh
-python3 -B tools/steamwoven_ui/menu_backdrop.py inputs --out <dir>                    # the cleaned arts, one pixel a unit
-python3 -B tools/steamwoven_ui/menu_backdrop.py build --out <dir> [--shown <dir>]     # the masters, and the same windows with the socket rings and the kit's lens ring laid on
-python3 -B tools/steamwoven_ui/menu_backdrop.py buttons --out <dir>                   # only the faces, signs and states of Cancel, Done, Clear and the two green arrows, and hardware.delete_ring
-python3 -B tools/steamwoven_ui/menu_backdrop.py self-test
+python3 -B tools/steamwoven_ui/menus/menu_backdrop.py inputs --out <dir>                    # the cleaned arts, one pixel a unit
+python3 -B tools/steamwoven_ui/menus/menu_backdrop.py build --out <dir> [--shown <dir>]     # the masters, and the same windows with the socket rings and the kit's lens ring laid on
+python3 -B tools/steamwoven_ui/menus/menu_backdrop.py buttons --out <dir>                   # only the faces, signs and states of Cancel, Done, Clear and the two green arrows, and hardware.delete_ring
+python3 -B tools/steamwoven_ui/menus/menu_backdrop.py self-test
 ```
 
 Run with the private venv of `schematic.py`; the folders must lie below `local/steamwoven-ui`. `build` reads the enlarged pictures in `outbox/ARC-UI-2934-menus/` (`<name>-photo.png`, `<name>-line.png`), pinned by hash in `ENLARGED`. To make them again, run `realesrgan-ncnn-vulkan -s 4` over the folder of `inputs` with the models `realesrgan-x4plus` (photo) and `realesrgan-x4plus-anime` (line), and pin the new hashes. `build` prints the seam ratios of the joins with the menu strips (numbers without a bound; `strip_seams.py` is the gate, TRD SWI-VER-5) and the likeness to the original. The masters the owner's look was judged on (archive `ARC-UI-5988/master/`) are the accepted ones of ARC-UI-2934 with new edge rows: made by the recipe as of commit `2fa208d40` without its lean. A build of today also differs a little inside the picture (up to 105 levels in single pixels), because ARC-UI-5847 mended the shared plank later.
@@ -2936,8 +2936,8 @@ Run with the private venv of `schematic.py`; the folders must lie below `local/s
 ## Steamwoven menu strip plates (ARC-UI-5988)
 
 ```sh
-python3 -B tools/steamwoven_ui/menu_plate_edge.py build --out <dir>     # hardware.menu_plate_left and _right with the edges of art 336
-python3 -B tools/steamwoven_ui/menu_plate_edge.py self-test
+python3 -B tools/steamwoven_ui/menus/menu_plate_edge.py build --out <dir>     # hardware.menu_plate_left and _right with the edges of art 336
+python3 -B tools/steamwoven_ui/menus/menu_plate_edge.py self-test
 ```
 
 Run with the private venv of `schematic.py`; the folder must lie below `local/steamwoven-ui`. The input is the pair of ARC-UI-3260, pinned by hash, from the kit or from `backup-pre-ARC-UI-5988`. `hardware_build.py` still makes that pair, so run this after a new fit (and pin the new hashes).
@@ -2945,93 +2945,93 @@ Run with the private venv of `schematic.py`; the folder must lie below `local/st
 ## Steamwoven menu strip wood (ARC-UI-6007)
 
 ```sh
-python3 -B tools/steamwoven_ui/menu_board_clean.py build --out <dir> --plates <dir of the ARC-UI-5988 plates>     # board.charcreatetopbar
-python3 -B tools/steamwoven_ui/menu_board_clean.py self-test
+python3 -B tools/steamwoven_ui/menus/menu_board_clean.py build --out <dir> --plates <dir of the ARC-UI-5988 plates>     # board.charcreatetopbar
+python3 -B tools/steamwoven_ui/menus/menu_board_clean.py self-test
 ```
 
 Run with the private venv of `schematic.py`; the output must lie below `local/steamwoven-ui`. It takes the leftovers off the wood of the menu top strip (art 336): the flat bands and the doubled scratch where the old iron plates were cut out, the old right plate's dark, and the dots the compose step pasted in. The inputs are the board of ARC-UI-3260 (from the kit or from `backup-pre-ARC-UI-6007`) and the wood of batch B-BOARD, pinned by hash. It prints how many pixels changed in the zones at the plates and in dots, and how many elsewhere (0), and the worst light difference from art 336 over the 4 x 4 unit fields of wood at the right plate's tip (4.67 levels, limit 8; the grey units of the iron tip are no wood and do not count). `hardware_build.py strips` still makes the board with the leftovers, so run this after it (and pin the new hash). It belongs to the plates of `menu_plate_edge.py`: install both together.
 
 ## Steamwoven info button of the save and load windows (ARC-UI-5675)
-PY -B tools/steamwoven_ui/toggle_kit.py build --out <dir>            # hardware.texttoggle and hardware.texttoggle_down, below local/steamwoven-ui
-PY -B tools/steamwoven_ui/toggle_kit.py compare --masters <dir>      # mean light by sector and radius, original -> part
-PY -B tools/steamwoven_ui/toggle_kit.py self-test
+PY -B tools/steamwoven_ui/menus/toggle_kit.py build --out <dir>            # hardware.texttoggle and hardware.texttoggle_down, below local/steamwoven-ui
+PY -B tools/steamwoven_ui/menus/toggle_kit.py compare --masters <dir>      # mean light by sector and radius, original -> part
+PY -B tools/steamwoven_ui/menus/toggle_kit.py self-test
 `PY` is the private venv of `schematic.py`. It reads the two census frames of art 747 only; no Codex and no old HD pack.
 ## Steamwoven common brass (ARC-UI-2934)
 
-`tools/steamwoven_ui/brass.py` (private venv of `schematic.py`) holds the wear that every brass part of the kit shares (SWI-KIT-9): `worn(picture, cover, at=(x, y))` lays it over a part's own form and light, `cover` says where the brass is, `at` is the picture's corner on the window in px, so parts that meet share one surface. It keeps the mean colour of every place of about 22 px. Check: `python3 -B tools/steamwoven_ui/brass.py self-test`.
+`tools/steamwoven_ui/materials/brass.py` (private venv of `schematic.py`) holds the wear that every brass part of the kit shares (SWI-KIT-9): `worn(picture, cover, at=(x, y))` lays it over a part's own form and light, `cover` says where the brass is, `at` is the picture's corner on the window in px, so parts that meet share one surface. It keeps the mean colour of every place of about 22 px. Check: `python3 -B tools/steamwoven_ui/materials/brass.py self-test`.
 
 ## Steamwoven stat ovals and discs of the character sheet (ARC-UI-5989)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/sheet_sockets.py build --out <dir>                      # the three parts from the original's art 22, about two seconds
-"$SCHEM_PY" -B tools/steamwoven_ui/sheet_sockets.py compare <picture> <x> <y> <scale>        # mean colour of the light and dark brass and of the inside against the original; the sheet's corner in px, px a unit
+"$SCHEM_PY" -B tools/steamwoven_ui/sheet/sheet_sockets.py build --out <dir>                      # the three parts from the original's art 22, about two seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/sheet/sheet_sockets.py compare <picture> <x> <y> <scale>        # mean colour of the light and dark brass and of the inside against the original; the sheet's corner in px, px a unit
 ```
 
-Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. At 2560 x 1440 the sheet's corner is 320, 98 and the scale 2.4. Tests: `tools.steamwoven_ui.test_sheet_sockets`. `sheet_parts.py build` no longer writes these parts.
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. At 2560 x 1440 the sheet's corner is 320, 98 and the scale 2.4. Tests: `tools.steamwoven_ui.sheet.test_sheet_sockets`. `sheet_parts.py build` no longer writes these parts.
 
 ## Steamwoven ring of the menu strip's Back and Next (ARC-UI-5992)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/menu_ring_build.py build --out <dir>       # hardware.menu_ring from the original's art 335, about two seconds
-"$SCHEM_PY" -B tools/steamwoven_ui/menu_ring_build.py compare <picture>       # mean colour of the band, whole and by quarters, against the original
+"$SCHEM_PY" -B tools/steamwoven_ui/menus/menu_ring_build.py build --out <dir>       # hardware.menu_ring from the original's art 335, about two seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/menus/menu_ring_build.py compare <picture>       # mean colour of the band, whole and by quarters, against the original
 ```
 
-Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. Tests: `tools.steamwoven_ui.test_menu_ring_build`.
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. Tests: `tools.steamwoven_ui.menus.test_menu_ring_build`.
 
 ## Steamwoven wood of the menu strip (ARC-UI-5997)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/menu_socket_build.py build --out <dir>   # board.charcreatebottombar, about 40 seconds
-"$SCHEM_PY" -B tools/steamwoven_ui/menu_socket_build.py compare <picture>                   # the wood's mean colour by fields and round the rings against art 335
+"$SCHEM_PY" -B tools/steamwoven_ui/menus/menu_socket_build.py build --out <dir>   # board.charcreatebottombar, about 40 seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/menus/menu_socket_build.py compare <picture>                   # the wood's mean colour by fields and round the rings against art 335
 ```
 
 Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. It makes the whole board. Under the message window it is
-plain black (ARC-UI-6003): the frame is a layer of its own, [`hardware.menu_window`](#steamwoven-message-window-frame-arc-ui-5834). It is that board's only writer: `board_build.py` and `hardware_build.py` pass it by. Tests: `tools.steamwoven_ui.test_menu_socket_build`.
+plain black (ARC-UI-6003): the frame is a layer of its own, [`hardware.menu_window`](#steamwoven-message-window-frame-arc-ui-5834). It is that board's only writer: `board_build.py` and `hardware_build.py` pass it by. Tests: `tools.steamwoven_ui.menus.test_menu_socket_build`.
 
 ## Steamwoven ring of the bottom strip's round buttons (ARC-UI-5881)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/hud_ring_build.py build --out <dir>                  # hardware.hud_ring from the original's art 184, about two seconds
-"$SCHEM_PY" -B tools/steamwoven_ui/hud_ring_build.py compare <picture> <x> <y> <scale>     # mean luma by sector and radius against the original; the ring's middle in px, px a unit
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/hud_ring_build.py build --out <dir>                  # hardware.hud_ring from the original's art 184, about two seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/hud_ring_build.py compare <picture> <x> <y> <scale>     # mean luma by sector and radius against the original; the ring's middle in px, px a unit
 ```
 
-Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. Captures: the variant `toprounds` of the section below. Tests: `tools.steamwoven_ui.test_hud_ring_build`.
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. Captures: the variant `toprounds` of the section below. Tests: `tools.steamwoven_ui.strips.test_hud_ring_build`.
 
 ## Steamwoven ring of the hero's round view (ARC-UI-5838)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/lens_ring_build.py build --out <dir>      # hardware.lens_ring, hardware.lens_ring_filled and their pictures of the reduced steps, about ten seconds
-"$SCHEM_PY" -B tools/steamwoven_ui/lens_ring_build.py compare <picture>      # luma by angle and radius against the original
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/lens_ring_build.py build --out <dir>      # hardware.lens_ring, hardware.lens_ring_filled and their pictures of the reduced steps, about ten seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/lens_ring_build.py compare <picture>      # luma by angle and radius against the original
 ```
 
-Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. The step pictures (`<dir>/steps/`) go to `masters/steps/` with the masters. Tests: `tools.steamwoven_ui.test_lens_ring_build`.
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. The step pictures (`<dir>/steps/`) go to `masters/steps/` with the masters. Tests: `tools.steamwoven_ui.strips.test_lens_ring_build`.
 
 ## Steamwoven ring of the follower barter's cycle buttons (ARC-UI-5976)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/cycle_ring_build.py build --out <dir>      # hardware.cycle_ring and its pictures of the reduced steps, about two seconds
-"$SCHEM_PY" -B tools/steamwoven_ui/cycle_ring_build.py compare <picture>      # luma by angle and radius against the original, both at the original's pixels
+"$SCHEM_PY" -B tools/steamwoven_ui/inventory/cycle_ring_build.py build --out <dir>      # hardware.cycle_ring and its pictures of the reduced steps, about two seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/inventory/cycle_ring_build.py compare <picture>      # luma by angle and radius against the original, both at the original's pixels
 ```
 
-Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. The step pictures (`<dir>/steps/`) go to `masters/steps/` with the master. Tests: `tools.steamwoven_ui.test_cycle_ring_build`.
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. The step pictures (`<dir>/steps/`) go to `masters/steps/` with the master. Tests: `tools.steamwoven_ui.inventory.test_cycle_ring_build`.
 
 ## Steamwoven arrows of the scroll bar (ARC-UI-5977)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/scroll_arrow_build.py build --out <dir>   # plate.scrllup, plate.scrlldwn, each idle, hover and pressed, about two seconds
-"$SCHEM_PY" -B tools/steamwoven_ui/scroll_arrow_build.py compare <dir>       # luma of each side's two facets and of the glass against the original
+"$SCHEM_PY" -B tools/steamwoven_ui/schematics/scroll_arrow_build.py build --out <dir>   # plate.scrllup, plate.scrlldwn, each idle, hover and pressed, about two seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/schematics/scroll_arrow_build.py compare <dir>       # luma of each side's two facets and of the glass against the original
 ```
 
-Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. The tool is the only writer of the six parts: `small_kit.py build` passes them by. The game draws them after [#5984](https://github.com/Simarglok/arcanum-steamwoven/issues/5984). Tests: `tools.steamwoven_ui.test_scroll_arrow_build`.
+Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steamwoven-ui`. The tool is the only writer of the six parts: `small_kit.py build` passes them by. The game draws them after [#5984](https://github.com/Simarglok/arcanum-steamwoven/issues/5984). Tests: `tools.steamwoven_ui.schematics.test_scroll_arrow_build`.
 
 ## Steamwoven one light for the kit (ARC-UI-5838)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/light_check.py check [--masters <dir> ...] [--out <table.tsv>] [--all]      # every idle part against its original, about three seconds
-"$SCHEM_PY" -B tools/steamwoven_ui/light_check.py shadows <original.png> <kit.png> --at X,Y,RADIUS ...          # the shadow the game draws round a button, in two captures of one window
+"$SCHEM_PY" -B tools/steamwoven_ui/checks/light_check.py check [--masters <dir> ...] [--out <table.tsv>] [--all]      # every idle part against its original, about three seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/checks/light_check.py shadows <original.png> <kit.png> --at X,Y,RADIUS ...          # the shadow the game draws round a button, in two captures of one window
 ```
 
-Run with the private venv of `schematic.py`. The rule and the bounds are SWI-VER-14. A later `--masters` folder goes over an earlier one, so the candidates of a task are measured over the installed kit (name `masters/` first). A part the viewer shades with the button in it (`SHADED`: `hardware.menu_ring`) is read under that shade. `X,Y,RADIUS` are the button's middle and radius in the window's 800 x 600 units; a capture may have any size. Tests: `tools.steamwoven_ui.test_light_check`.
+Run with the private venv of `schematic.py`. The rule and the bounds are SWI-VER-14. A later `--masters` folder goes over an earlier one, so the candidates of a task are measured over the installed kit (name `masters/` first). A part the viewer shades with the button in it (`SHADED`: `hardware.menu_ring`) is read under that shade. `X,Y,RADIUS` are the button's middle and radius in the window's 800 x 600 units; a capture may have any size. Tests: `tools.steamwoven_ui.checks.test_light_check`.
 
 ## Steamwoven looks of the inventory windows (ARC-UI-5922)
 
@@ -3044,63 +3044,63 @@ The variant `inventorykit` saves, in the looks `original` (HD off) and `after` (
 ## Steamwoven round bar buttons on their rings (ARC-UI-5869)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/top_round_build.py --out DIR          # the ring, the dome and the pressed part of art 137 from the original's picture, under a second
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/top_round_build.py --out DIR          # the ring, the dome and the pressed part of art 137 from the original's picture, under a second
 ./arcanum smoke pr --stages bar --env ARC_AREA_BAR_STEAMWOVEN=1 --env ARC_STEAMWOVEN_VARIANTS=toprounds --env ARC_STEAMWOVEN_BIGBUTTONS=1 --env ARC_STEAMWOVEN_SIZES=2560x1440,1920x1080,1024x768 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_AREA_BAR_CAPTURE=<dir>/t
-"$SCHEM_PY" -B tools/steamwoven_ui/top_round_measure.py <dir> --kit <kit>     # ring and dome of the top strip's two, each fitted by itself in every picture, about 15 s; exit 1 over 0.05 unit
+"$SCHEM_PY" -B tools/steamwoven_ui/checks/top_round_measure.py <dir> --kit <kit>     # ring and dome of the top strip's two, each fitted by itself in every picture, about 15 s; exit 1 over 0.05 unit
 ```
 
-The variant `toprounds` (about 30 s) saves the six round bar buttons idle, hovered and held in the looks `kit` (the run's own kit) and `original`, and the whole frame at rest. The pictures hold original-derived art: they stay local. Tests: `tools.steamwoven_ui.test_top_round_build` (private venv).
+The variant `toprounds` (about 30 s) saves the six round bar buttons idle, hovered and held in the looks `kit` (the run's own kit) and `original`, and the whole frame at rest. The pictures hold original-derived art: they stay local. Tests: `tools.steamwoven_ui.strips.test_top_round_build` (private venv).
 [What was wrong and how it is built](../ui/steamwoven-interface-trd.md#verification).
 
 ## Steamwoven strip seams and top strip board (ARC-UI-3189)
 
 ```sh
-python3 -B tools/steamwoven_ui/strip_seams.py [--masters DIR] [--originals DIR] [--bare] [--json OUT]     # SWI-VER-5: the wood at both strip joins of every kit window and two-strip screen against the original's, about 6 s; exit 1 while a join fails
-"$SCHEM_PY" -B tools/steamwoven_ui/top_strip_build.py --out DIR [--masters DIR]         # the top strip's board, iron ends, slots and plugs from the original's strip, about 6 s (SCHEM_PY: the private venv of schematic.py)
+python3 -B tools/steamwoven_ui/checks/strip_seams.py [--masters DIR] [--originals DIR] [--bare] [--json OUT]     # SWI-VER-5: the wood at both strip joins of every kit window and two-strip screen against the original's, about 6 s; exit 1 while a join fails
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/top_strip_build.py --out DIR [--masters DIR]         # the top strip's board, iron ends, slots and plugs from the original's strip, about 6 s (SCHEM_PY: the private venv of schematic.py)
 ```
 
-Run the first for a new or changed strip or window background, before its composite. It reads the windows, strips and hardware layers from `SteamwovenKitComposer.cs`, so a newly wired window is measured by itself, and names each window that has no master. It needs the census frames (the original's window arts). The seam ratio is a number without a bound. The second needs the census frames, the drawn wood of batch BD-F and the kept copy of the former right iron plate in the image archive (`archive/ARC-UI-3189/master/iron-grain-source.png`, its grain; both pinned by hash, so a run over its own installed output gives the same bytes), and the board and plates there are, whose openings it keeps; it writes 13 masters into DIR and never into the kit. The iron's grain is drawn by `even_grain` (ARC-UI-5994): the strength of the kept grain without its mirrored tiles, which showed as rosettes; the message window's frame, the follower portrait's frame and the two iron panes use the same grain. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_strip_seams` and, in the venv, `tools.steamwoven_ui.test_top_strip_build`. The rust at the strip's right end (the original's columns 798 and 799) is drawn by `rusty_end` (ARC-UI-6005): one straight edge and rust patches in the original's own colours, without its pixel rows; it changes only master px 2867 and up.
+Run the first for a new or changed strip or window background, before its composite. It reads the windows, strips and hardware layers from `SteamwovenKitComposer.cs`, so a newly wired window is measured by itself, and names each window that has no master. It needs the census frames (the original's window arts). The seam ratio is a number without a bound. The second needs the census frames, the drawn wood of batch BD-F and the kept copy of the former right iron plate in the image archive (`archive/ARC-UI-3189/master/iron-grain-source.png`, its grain; both pinned by hash, so a run over its own installed output gives the same bytes), and the board and plates there are, whose openings it keeps; it writes 13 masters into DIR and never into the kit. The iron's grain is drawn by `even_grain` (ARC-UI-5994): the strength of the kept grain without its mirrored tiles, which showed as rosettes; the message window's frame, the follower portrait's frame and the two iron panes use the same grain. Tests: `python3 -B -m unittest tools.steamwoven_ui.checks.test_strip_seams` and, in the venv, `tools.steamwoven_ui.strips.test_top_strip_build`. The rust at the strip's right end (the original's columns 798 and 799) is drawn by `rusty_end` (ARC-UI-6005): one straight edge and rust patches in the original's own colours, without its pixel rows; it changes only master px 2867 and up.
 
 ## Steamwoven top strip small parts (ARC-UI-5835)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/top_strip_parts.py --out DIR [--masters DIR] [--only NAME,...]     # 43 masters: window buttons and their frames, counter, hourglass, four rivets, day window; about 10 s
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/top_strip_parts.py --out DIR [--masters DIR] [--only NAME,...]     # 43 masters: window buttons and their frames, counter, hourglass, four rivets, day window; about 10 s
 ```
 
-It needs the census frames, the kept drawing of the old HD pack's hourglass `archive/ARC-UI-5835/master/hourglass-pack-source.png`, pinned by hash, and the `hardware.hud_plate_left` there is, whose pixels outside the four frames it keeps. Run it after `top_strip_build.py`, which writes that plate without the frames. The tool refuses the kit's `masters/` as `--out`. `fit.py` refuses these parts and `button_kit.py build` needs `--out`. A new run of `popup_kit.py` would take its brass tone from the new `hardware.hud_top_clock`: compare its result before installing it. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_top_strip_parts`.
+It needs the census frames, the kept drawing of the old HD pack's hourglass `archive/ARC-UI-5835/master/hourglass-pack-source.png`, pinned by hash, and the `hardware.hud_plate_left` there is, whose pixels outside the four frames it keeps. Run it after `top_strip_build.py`, which writes that plate without the frames. The tool refuses the kit's `masters/` as `--out`. `fit.py` refuses these parts and `button_kit.py build` needs `--out`. A new run of `popup_kit.py` would take its brass tone from the new `hardware.hud_top_clock`: compare its result before installing it. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.strips.test_top_strip_parts`.
 
 ## Steamwoven message icon rims (ARC-UI-6148, ARC-UI-6255)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/icon_rim.py --out FILE.png [--pack DIR]     # the HD pack's frame of arts 438 and 444 with the original's rim on all four sides, about 1 s
-"$SCHEM_PY" -B tools/steamwoven_ui/icon_rim.py --art 442 --out FILE.png     # the exclamation mark; 443: the question mark
+"$SCHEM_PY" -B tools/steamwoven_ui/icons/icon_rim.py --out FILE.png [--pack DIR]     # the HD pack's frame of arts 438 and 444 with the original's rim on all four sides, about 1 s
+"$SCHEM_PY" -B tools/steamwoven_ui/icons/icon_rim.py --art 442 --out FILE.png     # the exclamation mark; 443: the question mark
 ```
 
 The frames of 442 and 443 have a rim of the pack's own with notched corners: the stone inside it is laid over it first (moved outwards on the sides, mirrored in the corners), then the same rim is drawn, with a weaker shadow under the top, where that stone is dark already. A frame made from an already repaired one is not the same picture: take the pack's frames from before the repair (the backup of its `apply`).
 
-It reads the census frame of art 444 and two frames of the installed HD pack (`levelupicon-f000.png`, `question_icon-f000.png`) and refuses to write into the pack: the frame goes in with [`hd_pack.py`](hd-pack.md), after the owner's OK. A run that shows it before that takes `ARC_HD_PACK=<a copy of the pack>` with the frame in its place and `hd_pack.py refresh --installed <the copy>`. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_icon_rim`.
+It reads the census frame of art 444 and two frames of the installed HD pack (`levelupicon-f000.png`, `question_icon-f000.png`) and refuses to write into the pack: the frame goes in with [`hd_pack.py`](hd-pack.md), after the owner's OK. A run that shows it before that takes `ARC_HD_PACK=<a copy of the pack>` with the frame in its place and `hd_pack.py refresh --installed <the copy>`. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.icons.test_icon_rim`.
 
 ## Steamwoven spell icon edges (ARC-UI-6416)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/spell_icon_edge.py measure [--pack DIR]           # the light of the four edges of the 160 frames, the original's and the HD pack's, about 5 s
-"$SCHEM_PY" -B tools/steamwoven_ui/spell_icon_edge.py build --out DIR [--pack DIR]   # the frames s_*-f000.png and s_*-f001.png with the original's button edge
+"$SCHEM_PY" -B tools/steamwoven_ui/icons/spell_icon_edge.py measure [--pack DIR]           # the light of the four edges of the 160 frames, the original's and the HD pack's, about 5 s
+"$SCHEM_PY" -B tools/steamwoven_ui/icons/spell_icon_edge.py build --out DIR [--pack DIR]   # the frames s_*-f000.png and s_*-f001.png with the original's button edge
 ```
 
 The original's spell icon (32 units) is a button with an edge one unit wide: raised, light at the left and the top and dark at the right and the bottom; pressed, dark on all four sides. The tool draws that edge into the frames of the installed HD pack
 (`character-sheet/spells/s_*`, 80 icons with two frames each): place, tone and corners from the original's edge pixels, the fine surface from the common wear of `brass.py`. The pack's old chipped rim between the edge and the clean stone becomes stone again;
 the sign and the rank bars stay the pack's pixel by pixel. `measure` before: 158 of 160 frames are more than 12 levels off on a side; after: none. Build once from the pack as it was: a second run over its own frames changes nothing that matters, but the first set is the source.
 It refuses to write into the pack: the frames go in with [`hd_pack.py`](hd-pack.md), after the owner's OK; a run that shows them before takes `ARC_HD_PACK=<a copy of the pack>` with the frames in their place and `hd_pack.py refresh --installed <the copy>`.
-Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_spell_icon_edge`.
+Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.icons.test_spell_icon_edge`.
 
 ## Steamwoven ring of the magick weapon button (ARC-UI-6256)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/weapon_ring.py build --out DIR       # the three faces of art 563, about 5 s
-"$SCHEM_PY" -B tools/steamwoven_ui/weapon_ring.py compare DIR           # the ring's mean luma by sector, original and DIR
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/weapon_ring.py build --out DIR       # the three faces of art 563, about 5 s
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/weapon_ring.py compare DIR           # the ring's mean luma by sector, original and DIR
 ```
 
-The only writer of `plate.magickweapon_butt`, `_hover` and `_pressed`: the dome, the sign and the cut are `big_button_kit.py`'s, the ring is drawn from the original's frame of the same state. `DIR` lies below `local/steamwoven-ui`; `kit_install.py` installs. Tests, in the venv: `tools.steamwoven_ui.test_weapon_ring`.
+The only writer of `plate.magickweapon_butt`, `_hover` and `_pressed`: the dome, the sign and the cut are `big_button_kit.py`'s, the ring is drawn from the original's frame of the same state. `DIR` lies below `local/steamwoven-ui`; `kit_install.py` installs. Tests, in the venv: `tools.steamwoven_ui.strips.test_weapon_ring`.
 
 ## Steamwoven looks of the stone buttons (ARC-UI-5960)
 
@@ -3113,7 +3113,7 @@ The variant `stones` saves, in the looks `original` (HD off) and `after` (the ru
 ## Steamwoven clock window sky (ARC-UI-5921)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/clock_fresco.py --out DIR [--check]     # the day strip and the eight night pieces, about 5 s; --check measures both joins for all eight moons at three window sizes, exit 1 on a step
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/clock_fresco.py --out DIR [--check]     # the day strip and the eight night pieces, about 5 s; --check measures both joins for all eight moons at three window sizes, exit 1 on a step
 ```
 
 It needs the census frames of arts 207 to 215, the owner's day picture in the image archive (`archive/ARC-UI-5835/master/fresco-full.png`, `day-strip-b2.png`) and the Codex pictures of the batches `ARC-UI-5921-night` and `ARC-UI-5921-crescents`; the five pictures are pinned by hash, the census frames are not. The check fails on one shift of light or colour over 1 level at a join, or on a change over 1.3 times the usual one beside it. The nine parts have this one writer: `fit.py` refuses them and `gauge_kit.py cut` passes them by.
@@ -3121,30 +3121,30 @@ It needs the census frames of arts 207 to 215, the owner's day picture in the im
 ## Steamwoven bottom strip board and columns (ARC-UI-5836)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/bottom_strip_build.py --out DIR     # the bottom strip's board and slot frame, about 25 s
-"$SCHEM_PY" -B tools/steamwoven_ui/column_kit.py --out DIR             # the health and the fatigue column, about 5 s; reads the new board in DIR, so it runs second
-"$SCHEM_PY" -B tools/steamwoven_ui/strip_details.py build --out DIR   # ARC-UI-5889: the four round buttons with their signs, both brackets, the dial with the row of lamps, the lamp, the wires: 23 parts, about 20 s
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/bottom_strip_build.py --out DIR     # the bottom strip's board and slot frame, about 25 s
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/column_kit.py --out DIR             # the health and the fatigue column, about 5 s; reads the new board in DIR, so it runs second
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/strip_details.py build --out DIR   # ARC-UI-5889: the four round buttons with their signs, both brackets, the dial with the row of lamps, the lamp, the wires: 23 parts, about 20 s
 ```
 
-They write 27 masters into DIR and never into the kit; `fit.py` refuses these parts and `board_build.py` and `hardware_build.py` pass them by. Inputs, all below `local/steamwoven-ui/`, all but the census frames pinned by hash: the census frames, the drawn wood of batch BD-F and the Codex pictures `outbox/ARC-UI-5836-columns/columns.png` and `outbox/ARC-UI-5889-details/details.png` (`strip_details.py batch` writes that batch). The lit sections of the experience strip stand on the lamps' new places: `gauge_kit.py rule --only gauge.xp_pip1,...` (`RAIL_TUBES`). Look capture: the `bar` stage with `ARC_STEAMWOVEN_VARIANTS=experience`, `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>` saves the whole play screen in the kit's and in the original's look at every size in one run (`ARC_STEAMWOVEN_KIT_LOOK` serves one size a run, with that size's step folder). Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_bottom_strip_build tools.steamwoven_ui.test_column_kit tools.steamwoven_ui.test_strip_details`.
+They write 27 masters into DIR and never into the kit; `fit.py` refuses these parts and `board_build.py` and `hardware_build.py` pass them by. Inputs, all below `local/steamwoven-ui/`, all but the census frames pinned by hash: the census frames, the drawn wood of batch BD-F and the Codex pictures `outbox/ARC-UI-5836-columns/columns.png` and `outbox/ARC-UI-5889-details/details.png` (`strip_details.py batch` writes that batch). The lit sections of the experience strip stand on the lamps' new places: `gauge_kit.py rule --only gauge.xp_pip1,...` (`RAIL_TUBES`). Look capture: the `bar` stage with `ARC_STEAMWOVEN_VARIANTS=experience`, `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>` saves the whole play screen in the kit's and in the original's look at every size in one run (`ARC_STEAMWOVEN_KIT_LOOK` serves one size a run, with that size's step folder). Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.strips.test_bottom_strip_build tools.steamwoven_ui.strips.test_column_kit tools.steamwoven_ui.strips.test_strip_details`.
 
 ## Steamwoven follower portrait frame (ARC-UI-5677)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/follower_frame.py --out DIR [--size W H]     # hardware.followerframe from art 503, a few seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/follower_frame.py --out DIR [--size W H]     # hardware.followerframe from art 503, a few seconds
 ```
 
 Reads the census frame of art 503 and the kept iron plate of ARC-UI-3189 (pinned by hash). It prints the part brought down to the original's size against the original (dark tenth, middle and light tenth, mean difference) and where the
 opening and the two bar slots end, in units (limit 0.05). `--size 160 196` renders it at the old HD pack's frame size, for a capture through a private copy of the pack until the viewer draws the part from the kit. Tests:
-`tools.steamwoven_ui.test_follower_frame` (private venv). [How it is built](../ui/steamwoven-interface-trd.md#asset-kit).
+`tools.steamwoven_ui.strips.test_follower_frame` (private venv). [How it is built](../ui/steamwoven-interface-trd.md#asset-kit).
 
 ## Steamwoven message window frame (ARC-UI-5834)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/message_frame_build.py --out DIR     # about 10 s
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/message_frame_build.py --out DIR     # about 10 s
 ```
 
-It writes the frame of the bottom strip's message window (art 354) twice from the same rule: the kit master `hardware.dialoguewindow.png` (1476 x 384 px) and `dialoguewindow-f000.png` (1640 x 428 px), a frame of the HD pack's size. The game does not lay the kit master yet (`AreaKitPanels.Table` has no row for art 354, #5803); it draws the HD pack's frame `interface/dialogue/panels/dialoguewindow-f000.png`, and the pack's own picture there holds two frames, one inside a blurred copy of the other. Inputs, below `local/steamwoven-ui/`: the census frame of art 354 and the iron grain `archive/ARC-UI-3189/master/iron-grain-source.png`, pinned by hash; since ARC-UI-5994 also the relief source of [`iron_panes.py`](#steamwoven-private-message-window-and-quantity-pane-arc-ui-5980), whose forged iron it takes. `fit.py` and `popup_kit.py` do not make this part. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_message_frame_build`.
+It writes the frame of the bottom strip's message window (art 354) twice from the same rule: the kit master `hardware.dialoguewindow.png` (1476 x 384 px) and `dialoguewindow-f000.png` (1640 x 428 px), a frame of the HD pack's size. The game does not lay the kit master yet (`AreaKitPanels.Table` has no row for art 354, #5803); it draws the HD pack's frame `interface/dialogue/panels/dialoguewindow-f000.png`, and the pack's own picture there holds two frames, one inside a blurred copy of the other. Inputs, below `local/steamwoven-ui/`: the census frame of art 354 and the iron grain `archive/ARC-UI-3189/master/iron-grain-source.png`, pinned by hash; since ARC-UI-5994 also the relief source of [`iron_panes.py`](#steamwoven-private-message-window-and-quantity-pane-arc-ui-5980), whose forged iron it takes. `fit.py` and `popup_kit.py` do not make this part. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.strips.test_message_frame_build`.
 
 The third file, `hardware.menu_window.png` (1476 x 384 px, ARC-UI-6003), is the same frame for the menu screens' strip: art 335 has it painted in at (196, 51), a little different in colour. The game lays the part about one unit left of and above that place, so the frame stands
 4 px right and 3 px down inside its picture. What the player sees of it: with the kit on, whole with an empty field on New Character and Pick Character, as the original shows it there ([#6008](https://github.com/Simarglok/arcanum-steamwoven/issues/6008); HD off still leaves the middle black, [#6132](https://github.com/Simarglok/arcanum-steamwoven/issues/6132)); on the creation editor, the shop and the save and load screens the message view covers it with art 354 (today the HD pack's
@@ -3153,21 +3153,21 @@ The third file, `hardware.menu_window.png` (1476 x 384 px, ARC-UI-6003), is the 
 ## Steamwoven private message window and quantity pane (ARC-UI-5980)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/iron_panes.py --out DIR     # about 10 s
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/iron_panes.py --out DIR     # about 10 s
 ```
 
-It writes the kit masters `hardware.privmes_window.png` (art 642, 1476 x 384 px) and `hardware.multimove_base.png` (art 298, 1500 x 402 px), and `multimove_base-f000.png` (1664 x 448 px), the quantity pane as a frame of the HD pack (`interface/hud-bar/panels/multimove_base-f000.png`), drawn where the kit is not. The kit's part has black wells for OK and Cancel, whose ring the game lays since ARC-UI-5803; the pack's frame has them painted in. Art 642 is drawn nowhere. The frame of 642 is the rule of [`message_frame_build.py`](#steamwoven-message-window-frame-arc-ui-5834) with this window's measures. Inputs, below `local/steamwoven-ui/`: the census frames of both arts, the pinned iron grain, the HD pack's frame of art 298 of before (`archive/ARC-UI-5980/master/multimove_base-f000-pack-before.png`, pinned by hash: the light of its fine relief alone), and `archive/ARC-UI-3278/master/hardware.multimove_base-4bbc6ea5.png` for the plus and the minus, which the game covers with arts 804 and 805 ([#5981](https://github.com/Simarglok/arcanum-steamwoven/issues/5981)). `fit.py` and `popup_kit.py` do not make these parts. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_iron_panes`.
+It writes the kit masters `hardware.privmes_window.png` (art 642, 1476 x 384 px) and `hardware.multimove_base.png` (art 298, 1500 x 402 px), and `multimove_base-f000.png` (1664 x 448 px), the quantity pane as a frame of the HD pack (`interface/hud-bar/panels/multimove_base-f000.png`), drawn where the kit is not. The kit's part has black wells for OK and Cancel, whose ring the game lays since ARC-UI-5803; the pack's frame has them painted in. Art 642 is drawn nowhere. The frame of 642 is the rule of [`message_frame_build.py`](#steamwoven-message-window-frame-arc-ui-5834) with this window's measures. Inputs, below `local/steamwoven-ui/`: the census frames of both arts, the pinned iron grain, the HD pack's frame of art 298 of before (`archive/ARC-UI-5980/master/multimove_base-f000-pack-before.png`, pinned by hash: the light of its fine relief alone), and `archive/ARC-UI-3278/master/hardware.multimove_base-4bbc6ea5.png` for the plus and the minus, which the game covers with arts 804 and 805 ([#5981](https://github.com/Simarglok/arcanum-steamwoven/issues/5981)). `fit.py` and `popup_kit.py` do not make these parts. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.strips.test_iron_panes`.
 
 ## Steamwoven panes and counter pictures of the bottom strip (ARC-UI-5803, ARC-UI-5928)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/strip_panes.py --out DIR          # arts 200, 274, 8, 291, 564 and hardware.pane_ring: five panels and the round buttons' ring, about 20 s
-"$SCHEM_PY" -B tools/steamwoven_ui/bar_icons.py build --out DIR      # arts 474, 250 to 253: five counter pictures, a few seconds
-"$SCHEM_PY" -B tools/steamwoven_ui/bar_icons.py fit                  # prints the places of the objects (PLACES) again
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/strip_panes.py --out DIR          # arts 200, 274, 8, 291, 564 and hardware.pane_ring: five panels and the round buttons' ring, about 20 s
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/bar_icons.py build --out DIR      # arts 474, 250 to 253: five counter pictures, a few seconds
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/bar_icons.py fit                  # prints the places of the objects (PLACES) again
 ```
 
 They write kit masters into DIR and never into the kit. Inputs, below `local/steamwoven-ui/`: the census frames, the pinned iron and relief of `iron_panes.py`, the sign of art 564 from
-`archive/ARC-UI-5803/reference/hardware.magickweapon_rot.png` (pinned by hash), and the two pinned sheets of `count_icons.py`. Tests: `tools.steamwoven_ui.test_strip_panes`, `test_bar_icons` (private venv).
+`archive/ARC-UI-5803/reference/hardware.magickweapon_rot.png` (pinned by hash), and the two pinned sheets of `count_icons.py`. Tests: `tools.steamwoven_ui.strips.test_strip_panes`, `test_bar_icons` (private venv).
 [How they are built](../ui/steamwoven-interface-trd.md#asset-kit).
 
 Look capture: the `bar` stage with `ARC_STEAMWOVEN_VARIANTS=panels`, `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>`, `ARC_STEAMWOVEN_KIT=<kit>` and one size in `ARC_STEAMWOVEN_SIZES` writes
@@ -3176,25 +3176,25 @@ Look capture: the `bar` stage with `ARC_STEAMWOVEN_VARIANTS=panels`, `ARC_STEAMW
 ## Steamwoven button faces of the quantity pane (ARC-UI-5993)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/pane_faces.py --out DIR                     # about 1 s
+"$SCHEM_PY" -B tools/steamwoven_ui/inventory/pane_faces.py --out DIR                     # about 1 s
 python3 -B tools/hd_pack/hd_pack.py stage --plan DIR/plan.json --staging local/.../pack-out/interface-redraw-4x --fresh
-"$SCHEM_PY" -B tools/steamwoven_ui/pane_faces.py --out DIR --staging local/.../pack-out/interface-redraw-4x
+"$SCHEM_PY" -B tools/steamwoven_ui/inventory/pane_faces.py --out DIR --staging local/.../pack-out/interface-redraw-4x
 python3 -B tools/hd_pack/hd_pack.py refresh --installed local/.../pack-out/interface-redraw-4x --backup-root local/.../refresh-backups --task ARC-UI-5993
 ```
 
 It writes nine frames for the HD pack (`done_big`, `cncl_big`, `sm_rightarrow`, three states each) with the importer's `plan.json` and masks, and the kit masters `plate.sm_rightarrow`, `_pressed` and `_hover` (84 x 84 px).
 The third command lays the frames as they are over the importer's, which cuts a face to the original's outline cell by cell; the reader's `masked` rule allows one original pixel more, and a test holds the frames to it. The staging pack
-then goes through `hd_pack.py plan` and `apply` ([HD pack](hd-pack.md)). Inputs: the census frames of arts 32, 33, 201 and 299. `ring_kit.py` passes the arrow by. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_pane_faces`.
+then goes through `hd_pack.py plan` and `apply` ([HD pack](hd-pack.md)). Inputs: the census frames of arts 32, 33, 201 and 299. `ring_kit.py` passes the arrow by. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.inventory.test_pane_faces`.
 [How it is built](../ui/steamwoven-interface-trd.md#asset-kit).
 
 ## Steamwoven marker faces of the map note (ARC-UI-6170)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/marker_faces.py --local-root local/steamwoven-ui --out DIR     # six masters and marker_faces.json, about 20 s
+"$SCHEM_PY" -B tools/steamwoven_ui/maps/marker_faces.py --local-root local/steamwoven-ui --out DIR     # six masters and marker_faces.json, about 20 s
 ```
 
 It writes `plate.mmb_chest`, `plate.mmb_note` and `plate.mmb_skull`, at rest and `_pressed` (84 x 84 px), and prints how far each sign stands from the original's. Inputs: the census frames of arts 145, 146, 148 and 200, and what `ring_kit.py` draws the dome and the signs from;
-that tool passes these six by. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_marker_faces`. [How it is built](../ui/steamwoven-interface-trd.md#asset-kit).
+that tool passes these six by. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.maps.test_marker_faces`. [How it is built](../ui/steamwoven-interface-trd.md#asset-kit).
 
 ## Steamwoven controls painted into a background (ARC-DEV-5356)
 
@@ -3203,8 +3203,8 @@ frames of the local census) over the background at and up to 60 units round the 
 `kit_check.py` runs it over the masters folder it checks, so a painted-in part fails the kit check too:
 
 ```sh
-python3 -B tools/steamwoven_ui/painted_controls.py                                                          # the installed kit's masters
-python3 -B tools/steamwoven_ui/painted_controls.py --masters <candidate masters> --backdrop backdrop.NAME   # a new background before its composite
+python3 -B tools/steamwoven_ui/checks/painted_controls.py                                                          # the installed kit's masters
+python3 -B tools/steamwoven_ui/checks/painted_controls.py --masters <candidate masters> --backdrop backdrop.NAME   # a new background before its composite
 ```
 
 It runs in the schematic tools' private venv. A new background or window needs a row in `BACKGROUNDS` and `WINDOWS` of the tool (a background with none fails, and so does one of whose controls no face is on disk; `backdrop.logbooks_side` has only the lens ring within reach); a finding with an open issue, or one the owner chose to keep, has a row in `KNOWN` and does not fail.

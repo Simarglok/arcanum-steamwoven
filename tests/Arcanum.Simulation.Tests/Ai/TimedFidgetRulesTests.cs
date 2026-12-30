@@ -58,10 +58,21 @@ public sealed class TimedFidgetRulesTests
     public void A_hero_in_a_wine_fidget_attacks_back_only_in_steamwoven()
     {
         var fidget = Run(GoalType.Fidget);
-        bool Answers(CombatAnomalyProfile profile) => HeroAttackBackRules.AttacksBack(fidget,
+        bool Answers(CombatAnomalyProfile profile) => HeroAttackBackRules.AttacksBack(profile, fidget,
             HeroAttackBackRules.ArtCountsAsIdle(profile, fidget, AiSchedulerRules.Pc, TimedFidgetRules.ArtAnimation(underWine: true, started: true)), autoAttackOption: true, inRound: false);
         Assert.IsTrue(Answers(CombatAnomalyProfile.Steamwoven));
         Assert.IsFalse(Answers(CombatAnomalyProfile.Original));
+    }
+
+    [TestMethod]
+    public void The_glow_of_a_kept_spell_hides_the_wine_fidget_in_neither_step_of_steamwoven()
+    {
+        var glowing = GoalRunTable.Empty.Allocate(AiSchedulerRules.Pc, new GoalFrame(GoalType.EyeCandy), GoalRunFlags.None).Table
+            .Allocate(AiSchedulerRules.Pc, new GoalFrame(GoalType.Fidget), GoalRunFlags.None).Table;
+        bool Answers(CombatAnomalyProfile profile) => HeroAttackBackRules.AttacksBack(profile, glowing,
+            HeroAttackBackRules.ArtCountsAsIdle(profile, glowing, AiSchedulerRules.Pc, AiExecutorRules.StunAnimation), autoAttackOption: true, inRound: false);
+        Assert.IsTrue(Answers(CombatAnomalyProfile.Steamwoven));
+        Assert.IsFalse(Answers(CombatAnomalyProfile.Steamwoven with { Name = "test", OverlayHidesRun = true }));
     }
 
     [TestMethod]

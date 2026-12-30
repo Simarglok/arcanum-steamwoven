@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Arcanum.Data.Hd;
 using Arcanum.Presentation;
+using Arcanum.Presentation.Launcher;
 using Arcanum.Session.Launcher;
 using Godot;
 
@@ -19,6 +20,7 @@ internal sealed class LauncherHdArchive
     private readonly Action _release;
     private readonly Func<HdArchiveDescription, IReadOnlyList<string>> _installed;
     private readonly HdArchiveFolderPort _folder;
+    private readonly LauncherSecondPress _secondPress;
     private HdArchiveDescription? _here;
     private bool _hereKnown;
     private CancellationTokenSource? _work, _look;
@@ -30,6 +32,7 @@ internal sealed class LauncherHdArchive
     public LauncherHdArchive(LauncherPanel panel, HdArchiveInstaller installer, HdArchiveRepair repair, Action release, Func<HdArchiveDescription, IReadOnlyList<string>> installed, HdArchiveFolderPort folder)
     {
         (_panel, _installer, _release, _installed, _folder) = (panel, installer, release, installed, folder);
+        _secondPress = new(panel.Clock);
         panel.HdArchivePressed += Press;
         panel.HdArchiveChosen += path => _ = InstallAsync(path);
         panel.HdArchiveFolderChosen += Watch;
@@ -44,6 +47,9 @@ internal sealed class LauncherHdArchive
 
     /// <summary>The first look at the installed HD and then into the folder of the archives, for the self-test to await.</summary>
     internal Task Ready { get; }
+
+    /// <summary>The self-test's stand-in for the installer: an install that runs until it is cancelled.</summary>
+    internal Func<CancellationToken, HdArchiveResult>? InstallForSelfTest { get; init; }
 
     private async Task StartAsync(HdArchiveRepair repair)
     {
@@ -95,14 +101,13 @@ internal sealed class LauncherHdArchive
 
     private void Press()
     {
+        if (_secondPress.IsNow) return;
         if (!_screen.Working)
         {
             if (_screen.Offer?.File is { } found) _ = InstallAsync(found); else _panel.PickHdArchive();
             return;
         }
-        Cancel();
-        _screen.Stop();
-        Show();
+        _panel.AskStop(LauncherWorkKind.Hd, () => { Cancel(); _screen.Stop(); Show(); });
     }
 
     /// <summary>Which HD is installed and whether this build reads it; the pack's manifest alone has megabytes. What a killed install left goes too.</summary>
@@ -131,12 +136,13 @@ internal sealed class LauncherHdArchive
         (_done, _all, _exchanging) = (0, 0, false);
         _release();
         Show();
+        _secondPress.Turned();
         var clock = Stopwatch.StartNew();
         HdArchiveResult? end;
         try
         {
             // Tracked, so a quit waits a moment for it.
-            var task = Task.Run(() => HdFileProbe.IsOnlineOnly(archive) ? null : _installer.Install(archive, (done, all) => { Volatile.Write(ref _all, all); Volatile.Write(ref _done, done); }, () => _exchanging = true, work.Token));
+            var task = Task.Run(() => InstallForSelfTest is { } stand ? stand(work.Token) : HdFileProbe.IsOnlineOnly(archive) ? null : _installer.Install(archive, (done, all) => { Volatile.Write(ref _all, all); Volatile.Write(ref _done, done); }, () => _exchanging = true, work.Token));
             _ = ViewerEngineTeardown.Work.Track(task);
             // The worker only leaves its numbers; the screen is drawn from here, on the main thread.
             TimeSpan? stopped = null;
@@ -169,6 +175,7 @@ internal sealed class LauncherHdArchive
             _screen.Ended(end, notes);
         }
         Show();
+        _secondPress.Turned();
         if (end is { Status: HdArchiveStatus.Installed, Archive: { } now })
         {
             (_here, _hereKnown) = (now, true);

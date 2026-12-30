@@ -93,8 +93,8 @@ never copied. Synthetic tests only: not run on Windows or with a real Steam libr
 Before the original main menu, a start without inputs shows the launcher screen (owner decision 2026-10-28,
 research (deleted) option A, question 2 A) when
 `LauncherScreen.Decide` gives a reason, in this order: on request (`--launcher`, alone or with `--native-smoke`; or
-Shift pressed at the start or during the 0.75 s an ordinary start that would skip the screen waits for it, with the HUD
-saying so; only while the game's window has the focus), the first run (no stored folder, also when the settings file is one this build cannot use), a stored folder
+Shift, or View on any connected gamepad, held at the start or during the 0.75 s an ordinary start that would skip the screen waits for it, with the HUD
+naming both; only while the game's window has the focus; a pad that announces itself within that time counts, and no other button does, since A and B may still be held from the system's shell: `LauncherStartHold`, ARC-UI-6737), the first run (no stored folder, also when the settings file is one this build cannot use), a stored folder
 that is no longer a game folder, a changed installation (the stored identity differs), "show at start" and a [newer build](#launcher-screen-arc-ui-014) an earlier start found (ARC-DEV-6423). Without a
 reason the start opens the stored folder at once. `--launcher` with other viewer arguments is a usage error. The developer launcher
 (`./arcanum`) always passes its inputs, so its runs never show the screen; an exported build started with no arguments
@@ -108,6 +108,17 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   after alpha); three HD lines (ARC-UI-143, below); "Show this screen at every start"; "Skip the three start-up movies before the main menu" (ARC-UI-3453, off by default, below); "Separate rendering thread (experimental)" (ARC-RENDER-3420, off by default, below); "Debug mode" (ARC-DEV-050, off by default:
   [debug mode](area-map-mode.md#debug-mode-arc-dev-050)); Play, Reset settings and Quit. The project's own look, not a
   window of the original's menu.
+- **Its pages as a model (ARC-UI-6743).** `src/Arcanum.Presentation/Launcher` holds what the launcher says and offers in the
+  [chosen layout](../ui/console-interface/launcher.md), without Godot: `LauncherModel.Page` makes each page from the present state (`LauncherState`, which `LauncherPanel.State` gives) as lines with value, choices,
+  help and the reason why they cannot be changed, the sentences of the first page with their button, and the place where the focus begins; `LauncherWork` the installation under way with its steps and its question;
+  `LauncherPrompts` what A does and where B leads, for the device in hand; `LauncherWay` the way between the pages. **NOT READY:** the screen of today draws from it only the questions, their words and the sentence on Shift and View; the pages come with
+  [#6744](https://github.com/Simarglok/arcanum-steamwoven/issues/6744). Checked by `LauncherInventoryTests` (every row of the layout's table), `LauncherModelTests` and the launcher self-test, which compares it with the screen.
+- **Every choice is stored when it is made (ARC-UI-6743).** Rules, monitor, "show at every start", movies, rendering thread, "hold to quit" and debug mode go into the `launcher` line at once (`LauncherKeptChoices`, `LauncherSettingsFile.Change`: the file
+  is read again and only that choice changes), as the window, the HD and the look for builds did before. Only the game folder waits for Play. A file of a newer build or an unreadable one is left alone until Reset settings; then, or when a write fails,
+  the screen says that the choice holds for this start only. The log line is `ARC-UI-6743 launcher choice … save=…`.
+- **Cancel asks first (ARC-UI-6743).** Cancel of the HD install, the GOG installer, the copy from Steam, the download of a build and the game data opens a box (`LauncherQuestionBox`): what stops, what it leaves behind, "Go on" with the focus, and "Stop". Esc and
+  B are "Go on". No press that begins within 250 ms after the box came or went counts, whatever it comes from, so a double press neither answers it nor presses what lay under it; the box goes by itself when the work ends or comes to the part that is
+  not cut off. The rule of one second below stays. Play still stops the download of a build and Quit everything, without a question.
 - **Tabs (ARC-UI-6538).** With HD On the title row has a button for each page: **Settings**, everything described here, and **HD effects**. With HD Off there is one page and no buttons. The row of Play and the help text stand under every
   page at the same place. A page is any control: another one is one more `LauncherPages.Add` (name, title, control, whether it belongs to HD).
 - **HD effects (ARC-UI-6538).** The settings of `HdEffects`, saved at once in the settings file and read only with HD On; an unknown or missing value is the default. The
@@ -124,7 +135,7 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   earlier launcher had HD graphics (the `visual profile` line) and HD interface (the `hd interface` line) as separate rows. A file with no `hd` line reads `hd` as On exactly when `hd interface` was 1
   (the owner's usage); `visual profile` alone does not turn it on; the old `hd interface`, `visual profile` and `relit look` lines are not read once `hd` exists, never written again and left where
   they are (the first save of the game settings group writes `hd`). The old `visual_profile_v1.json` file is not imported. The launcher alone saves the value; with HD On the `H` key and the palette action **HD Off/On (H)** switch the look in play, for that run only (ARC-UI-6534).
-  The rows are the only saved-settings screen for them (the options window has no HD line since ARC-UI-146; HD and HD pack change only here, with Shift held at the start): a choice is saved
+  The rows are the only saved-settings screen for them (the options window has no HD line since ARC-UI-146; HD and HD pack change only here, with Shift or View held at the start): a choice is saved
   at once in the settings file (not at Play) and the game that Play starts reads them like any start. The pack source applies at the next start; the note under the rows says what that start will read (an
   automated run: that pack folders are not searched). Custom opens the system folder dialog, with the same fallback note where there is none. The rows are off while the screen is busy; **Reset settings**
   resets the `launcher` line only and leaves the HD lines (and every other setting) as they are. A run with no settings file (an automated run) keeps the choices for the screen only: its start reads the
@@ -132,7 +143,7 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   by the next screen, read by the start, Custom's folder, Reset) and by the launcher native smoke's HD lines and screenshot (`--native-smoke-screenshot PATH` also writes `NAME-launcher.png` beside it,
   the screen before Play, where `PATH` is `NAME.png`).
 - **Skip the start-up movies (ARC-UI-3453, owner request 2026-11-27).** A checkbox, off by default (the original plays them),
-  stored by Play as `skipStartupMovies` of the `launcher` line (Reset settings turns it off). On, the two logos and movie 8
+  stored at once as `skipStartupMovies` of the `launcher` line (Reset settings turns it off). On, the two logos and movie 8
   do not play before the first menu (the loading picture still shows, ARC-UI-3501); View Intro, the new game's movies and the scripts' movies play as before. The user
   argument `--skip-startup-movies` (after `--`, with or without other arguments) does the same for one run without storing
   anything, for tool runs and measurements of the packaged build. Either way the log says
@@ -145,7 +156,7 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   of the row of Play; no answer or a strange one is a log line (`ARC-DEV-6399 look`) and nothing on the screen. "Download and install" fetches the package of the system,
   checks size and SHA-256 and unpacks it into `.arcanum-steamwoven-update` beside the build; "Restart now" starts a helper script (`/bin/sh`, Windows PowerShell), quits, and the helper
   moves the build's own entries to `Arcanum Steamwoven previous build`, the new ones into their place and starts them with `--launcher`; a failed step is undone. Its answer
-  is `update-result.txt` in the user folder, shown by the next launcher. "Look for a new build at every start" (`lookForUpdates` of the `launcher` line, on by default, stored at once)
+  is `update-result.txt` in the user folder, renamed into place whole (ARC-DEV-6648) and shown by the next launcher. "Look for a new build at every start" (`lookForUpdates` of the `launcher` line, on by default, stored at once)
   turns every look off. A source run, an automated run, a [candidate](../workflow/packaging.md#candidate-build-arc-dev-3856) and a profiling package never look. The parts without Godot are `LauncherUpdate*.cs` in
   `src/Arcanum.Session/Launcher` and `LauncherUpdateScreen` (the words) in `src/Arcanum.Presentation`. Checked by `LauncherUpdate*Tests` (a local server, temporary folders, the real helper of the system)
   and the launcher self-test. **Not tried:** a Windows 11 device, SmartScreen after an update, macOS App Management for an app in `/Applications`.
@@ -163,7 +174,7 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   (`ARC_HD_ARCHIVE`, `ARC_HD_ARCHIVE_SOURCE_PACK`, `ARC_HD_ARCHIVE_SOURCE_KIT`, `ARC_HD_ARCHIVE_USER`). Not tried on a Windows device yet.
 - **A newer HD archive (ARC-DEV-6659, owner 2026-12-29).** The row "HD archives" names the folder where archives arrive. An install remembers the archive's folder, "Choose folder…" or "Change…" sets another, "Forget" clears it
   (`hdArchiveFolder` of the `launcher` line; "Reset settings" keeps it). Each time the launcher opens, and after a change of the folder or an install, a worker looks there (`HdArchiveLook`); no start, Play or quit waits for it. A newer HD
-  turns the one button into "Install HD of DATE"; nothing installs by itself. "Newer" is decided by the archive's description: a later date and another pack, font list or kit than the installed one; the same HD packed again is no news.
+  turns the one button into "Install HD of DATE"; nothing installs by itself. For one second after an install or an update's download began or ended its button, which then means something else, drops every press (`LauncherSecondPress`, ARC-DEV-6724), so a double press neither cancels an install at once nor begins a cancelled one again. "Newer" is decided by the archive's description: a later date and another pack, font list or kit than the installed one; the same HD packed again is no news.
   Of a file that is here only the description and the end of the zip are read. A file only in the cloud, one still downloading, a missing folder and a foreign file are one line without a box; after a refusal the button lets the player pick a file again.
   What the system tells of a cloud file: the mark `dataless` on macOS; on Windows the attributes that OneDrive and iCloud set on NTFS and ReFS; Google Drive's mirror folder there holds ordinary whole files. **Google Drive's own disk on Windows (its streaming mode)
   marks nothing**, so there, on a network disk of Windows and behind a link nobody can tell. For a file that is only in the cloud or may be, the launcher reads the
@@ -187,14 +198,14 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   movies are skipped (owner decision 2026-11-28). HD off draws the
   original's 800 × 600 screen with the picture in its play view; HD on draws the pack's 16:9 redraw
   ([rules and differences](../research/startup-loading-picture.md)). Checked by unit tests and the `movies` smoke stage.
-- **Separate rendering thread (ARC-RENDER-3420).** A checkbox, off by default, stored by Play as `separateRenderThread` of the
+- **Separate rendering thread (ARC-RENDER-3420).** A checkbox, off by default, stored at once as `separateRenderThread` of the
   `launcher` line (Reset settings turns it off). On, the game draws on the engine's own rendering thread (`--render-thread separate`),
   which the engine calls experimental. The engine reads its thread model only when it starts, so the first process always runs the
   default model: after Play (or on a start that skips the screen), once the game data is ready and before the game loads, it starts
   the game once more with the option and the user argument `--render-thread-restart`, then quits (`RenderThreadRestart`). The restarted
   process never restarts again and skips a "show at every start" screen; any other reason still opens the screen. A Play whose settings
   could not be saved, a game that is asking the quit question, and an automated run never restart. Starts with command-line inputs
-  ignore the setting. If the separate thread crashes, start the game with Shift held (or have "show at every start" on): the screen opens
+  ignore the setting. If the separate thread crashes, start the game with Shift or View held (or have "show at every start" on): the screen opens
   in the default model, where the box can be turned off; a start without the screen restarts into the separate thread again. Measured (2026-11-26, release package, M4 Pro, 2560x1440, HD):
   walk 87 to 143 fps, scroll 91 to 138, walk and scroll 64 to 105 ([#3420](https://github.com/Simarglok/arcanum-steamwoven/issues/3420)).
   Not measured: input latency and long sessions.
@@ -268,8 +279,8 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   the screen open (opened for a stored folder) and keeps Play offered. The screen never tells the player to run the original. Log lines:
   `ARC-DEV-069 prototypes stage=… / status=… files=… mapFiles=… cache=… detail=…`. ARC-DEV-082: an installation whose module has no aggregate files (`modules/<module>/maps/<name>`, which the original writes at its first start) also gets them built the same way (stage `BuildingMaps`, line `Preparing the maps from your game files (first start only)… n/81`, kept in the same cache under `maps/`; [E5 results](../research/prototype-extraction.md#e5-results-arc-dev-082)).
 - **Play** is offered only for a ready folder. It stores the folder with its source and identity (the start leaves a
-  detected folder and a changed installation unwritten, so Play is where they are confirmed), the rule mode, "show
-  at start" and the debug mode (`debugMode`, which turns the run's debug mode on, as `--debug-mode` does), then starts map mode on the main map with the main menu from that folder, as a start without the screen
+  detected folder and a changed installation unwritten, so Play is where they are confirmed) with the other choices as they stand, which are stored already
+  (the debug mode, `debugMode`, turns the run's debug mode on, as `--debug-mode` does), then starts map mode on the main map with the main menu from that folder, as a start without the screen
   does. A save the file refuses (a newer build's or an unreadable file) does not stop the start: the choices apply to
   it and the file is kept.
 - **Screen** (ARC-UI-6535): with HD On the HD row has a list before the monitor's: "Full width" (the default) or
@@ -293,7 +304,7 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   macOS they come from `NSScreen`, in the engine's order; elsewhere the list says "Monitor N"
   ([#5796](https://github.com/Simarglok/arcanum-steamwoven/issues/5796)). The macOS name is in the
   system's language, so after a language change a built-in display has to be chosen again.
-  Play stores the choice and moves the window; every start does so before the window mode: a window goes to the middle of
+  The choice is stored at once and Play moves the window; every start does so before the window mode: a window goes to the middle of
   the usable area and is made smaller if it does not fit. A window that is already fullscreen (Play, Reset) leaves fullscreen, waits up to 5 s for the end of
   the system's transition, moves and enters it again. A monitor that is not attached is listed as "(not attached)",
   stays stored, and the window stays where the system put it. F11, Escape, a window dragged to another monitor and the
@@ -302,7 +313,7 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   build that reads a file without it takes its default for the whole `display` object (fullscreen, the system's monitor)
   and keeps every other setting.
 - **Reset settings** writes the defaults over the file (`LauncherSettingsFile.Reset`, the one write that replaces a
-  newer build's or an unreadable file), except the chosen monitor and the HD fonts, which stay; the shown folder stays, for Play to store again.
+  newer build's or an unreadable file), except the stored game folder with its identity (ARC-UI-6743), the chosen monitor, the HD fonts and the folder of the HD archives, which stay: Reset, Quit and a new start open the game. A folder shown but not yet confirmed waits for Play as before.
 - **Rule mode.** Every ordinary run, with inputs or without, starts in `rules.active` of the `launcher` line of `arcanum.cfg`
   (`LauncherSettings.Rules`); the options window's Rules line writes it there through the same store (one owner per
   file), reading the file again and changing only `rules.active`, so a folder another run stored meanwhile is kept. The player's
@@ -312,9 +323,9 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
 
 Self-test `ARC-UI-014 self-test PASS synthetic launcher` (synthetic folders, a temporary settings file, a stand-in for
 the start): the first run without a folder and Play off, a non-game folder named in words, Play storing the chosen
-folder with its identity, Original and "show at start", that setting reopening the screen, a stored folder going
+folder with its identity, Original, "show at start" and the other choices stored at once, that setting reopening the screen, a stored folder going
 straight to the start, a request opening it, the Rules line writing the file, Play never overwriting a newer build's
-file and Reset replacing it, and (ARC-DEV-074) the install button over a stand-in tool: no tool named in words, the
+file and Reset replacing it, Reset keeping the folder, the question before each Cancel by mouse, keys and pad, the ways to open the screen at a start with stand-in pads, and (ARC-DEV-074) the install button over a stand-in tool: no tool named in words, the
 folder and Play off while it runs, the unpacked folder chosen and started by Play, a used folder refused, a cancel named, and (ARC-DEV-069)
 the game data prepared on Play over a stand-in: the progress and Cancel on the screen, a cancel and a refusal named, a prepared folder starting with its
 cache mounted, a stored folder opening the screen on a failure.

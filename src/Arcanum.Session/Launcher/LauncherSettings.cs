@@ -38,9 +38,9 @@ public sealed record LauncherSettings(string? GameRoot, GameSource GameSource, G
 {
     public static readonly LauncherSettings Defaults = new(null, GameSource.Other, null, false, RuleMode.Steamwoven, RuleOptions.Standard, LauncherDisplay.Default);
 
-    /// <summary>The defaults after "Reset settings": the chosen monitor stays (ARC-UI-5789), it is a fact of the player's desk, and so do the HD fonts, which have a reset of their own (ARC-UI-6532), and the folder of the HD archives, which has a button that forgets it.</summary>
+    /// <summary>The defaults after "Reset settings": the chosen monitor stays (ARC-UI-5789), it is a fact of the player's desk, and so do the HD fonts, which have a reset of their own (ARC-UI-6532), and the folder of the HD archives, which has a button that forgets it. The stored game folder stays with its source and identity, so the next start opens the game and is no first run. (ARC-UI-6743)</summary>
     public static LauncherSettings DefaultsKeeping(LauncherSettings now)
-        => Defaults with { Display = LauncherDisplay.Default with { Monitor = now.Display.Monitor }, HdTextFont = now.HdTextFont, HdPlaceFonts = now.HdPlaceFonts, HdArchiveFolder = now.HdArchiveFolder };
+        => Defaults with { GameRoot = now.GameRoot, GameSource = now.GameSource, GameIdentity = now.GameIdentity, Display = LauncherDisplay.Default with { Monitor = now.Display.Monitor }, HdTextFont = now.HdTextFont, HdPlaceFonts = now.HdPlaceFonts, HdArchiveFolder = now.HdArchiveFolder };
 
     /// <summary>ARC-DEV-050: the debug mode (off by default): every world-map area listed and open to an instant teleport, a
     /// development aid, never gameplay. Stored so that it stays on until it is turned off on the launcher screen.</summary>

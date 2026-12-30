@@ -280,7 +280,7 @@ public sealed partial class AreaAiHost
     /// shown, so a Wine drinker whose timed random fidget plays the stunned animation is refused in the Original setting only (ATB24). The fidgets of the combat-mode entry and of the done runs (TH9)
     /// keep the art's animation 0 and so never refuse (ARC-COMBAT-3667, ATB10).</summary>
     public bool HeroMayAttackBack() =>
-        HeroAttackBackRules.AttacksBack(_session.QueryGoals(), _scene.HeroIdle() && HeroAttackBackRules.ArtCountsAsIdle(_session.Rules.Combat, _session.QueryGoals(), Pc, ShownAnimation(Pc)),
+        HeroAttackBackRules.AttacksBack(_session.Rules.Combat, _session.QueryGoals(), _scene.HeroIdle() && HeroAttackBackRules.ArtCountsAsIdle(_session.Rules.Combat, _session.QueryGoals(), Pc, ShownAnimation(Pc)),
             _scene.HeroAutoAttack(), _session.QueryCombatRound() is not null);
 
     /// <summary>ARC-COMBAT-3667: the attack starter for the hero's response (<see cref="HeroAttackBackRules.Start"/> over this host's tiles and please-move runs).</summary>
@@ -315,7 +315,7 @@ public sealed partial class AreaAiHost
                 _session.SetCombatTurn(_session.Version, other, world);
         }
         if (target is null || Status(target) is { IsDead: true }
-            || !HeroAttackBackRules.CritterAttacksBack(_session.QueryGoals(), thrower, AttackPose(thrower, _nowMs) is null, _scene.HeroAutoAttack(), _session.QueryCombatRound() is not null)) return false;
+            || !HeroAttackBackRules.CritterAttacksBack(_session.Rules.Combat, _session.QueryGoals(), thrower, AttackPose(thrower, _nowMs) is null, _scene.HeroAutoAttack(), _session.QueryCombatRound() is not null)) return false;
         var current = RunOf(thrower);
         var started = Started(thrower, current, AiExecutorRules.StartAttack(this, thrower, target, null, current));
         Trace(thrower).Reaction += started ? $" boomerang back: attacks {target}" : " boomerang back: no attack";

@@ -13,7 +13,7 @@ import unittest
 import unittest.mock
 
 from tools.local_dev import kit_copies_tidy, local_audit
-from tools.steamwoven_ui import bake, kit_copies, kit_install
+from tools.steamwoven_ui.kit import bake, kit_copies, kit_install
 
 DAY = 86400.0
 PARTS = ("plate.a", "plate.b")

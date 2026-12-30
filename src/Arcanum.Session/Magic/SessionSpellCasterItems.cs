@@ -62,10 +62,9 @@ public sealed record SessionItemTriggerResult(IReadOnlyList<int> Stopped, IReadO
 
 /// <summary>What the slot-0 cast of an item use did (ARC-MAGIC-022, 0x4605E0 → the activation callback 0x57CE30): nothing for an
 /// empty slot 0 (<see cref="NoSpell"/>) or a record with item triggers (<see cref="Triggered"/>: its <c>Item_Used</c> fires instead);
-/// the activation did nothing (<see cref="Nothing"/>: the holder cannot act or the spell is disabled); a spell aimed at an inventory
-/// item is not ready (<see cref="InventoryTarget"/>); otherwise the cast at the holder's tile (<see cref="AtCaster"/>) or at the use's
-/// target (<see cref="AtTarget"/>).</summary>
-public enum SessionItemUseCast { NoSpell, Triggered, Nothing, InventoryTarget, AtCaster, AtTarget }
+/// the activation did nothing (<see cref="Nothing"/>: the holder cannot act or the spell is disabled); otherwise the cast at the
+/// holder's tile (<see cref="AtCaster"/>) or at the use's target (<see cref="AtTarget"/>), a thing of the bag among them.</summary>
+public enum SessionItemUseCast { NoSpell, Triggered, Nothing, AtCaster, AtTarget }
 
 /// <summary>Whether the item use took its spell path (ARC-MAGIC-022): the host does not know the item (<see cref="Unknown"/>; before
 /// ARC-WORLD-108 also any item that was not the hero's), the item has no charges and no magical flag (<see cref="NoMagic"/>: the use's other branches are the
@@ -454,8 +453,7 @@ public sealed class SessionItemTriggers(SessionSpellCaster caster, ISessionComba
         var begin = record.Areas.Length > 0 ? record.Areas[0].Targets : 0;
         var life = _caster.HeroLife;
         var active = life is { IsDead: false, IsUnconscious: false };
-        // The activation's early refusals come before its inventory branch (IU4).
-        if (active && record.Data.Enabled && SpellUiRules.TargetsInventory(begin)) return (SessionItemUseCast.InventoryTarget, null, null);
+        // The inventory bit only opens the inventory (the host's); the activation then answers as for any picked target (IU4).
         var activation = SpellUiRules.Activate(active, record.Data.Enabled, begin, record.Resist.Aggressive,
             altHeld: false, shiftHeld: false, actionPointsAllow: true);
         SessionItemUseCast cast;

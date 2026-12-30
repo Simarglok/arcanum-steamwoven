@@ -32,7 +32,8 @@ public sealed class SessionItemSpellTests
         public List<(string Id, string? Attacker, string? Source)> Struck { get; } = [];
         public SpellTargetObject? Object(string id) =>
             id == SessionSpellCaster.Hero ? new(id, SpellTargetObject.Pc, HeroTile, HitPoints: owner.QueryHeroLife()!.Status.HitPoints)
-            : id == Barrel ? new(id, Scenery, HeroTile, HitPoints: 1) : id == Brute ? new(id, SpellTargetObject.Npc, HeroTile, HitPoints: 1) : null;
+            : id == Barrel ? new(id, Scenery, HeroTile, HitPoints: 1) : id == Brute ? new(id, SpellTargetObject.Npc, HeroTile, HitPoints: 1)
+            : id is Wand or Scroll ? new(id, 5, HeroTile, ObjectFlags: SpellTargetObject.Inventory) : null;
         public IReadOnlyList<SpellTargetObject> ObjectsInSquare(SpellLocation centre, int radius, int typeMask) => [];
         public IReadOnlyList<SpellTargetObject> ObjectsAt(SpellLocation tile, int typeMask) => [];
         public bool TileBlocked(SpellLocation tile) => false;
@@ -457,7 +458,11 @@ public sealed class SessionItemSpellTests
     {
         var disabled = SessionSpellRecords.Translate(Use(165, 0x4).Data with { Enabled = false });
         var technology = SessionSpellRecords.Translate(Use(164, 0x4).Data with { IsTechnology = true });
-        var records = new[] { Use(160, 0x4), Use(161, 0x4, ItemUsed | Other, potionDuration), Use(162, 0x1), Use(163, 0x2000000), technology, disabled }
+        var identify = SessionSpellRecords.Translate(Use(163, SpellUiRules.ObjectBit | SpellUiRules.InventoryBit).Data with
+        {
+            Components = [new(SpellAction.Begin, SpellComponentType.ObjFlag, new(0x4, 0, 0, 0, -1), 0, 0, new ObjectFlagData(87, 0x1, true))],
+        });
+        var records = new[] { Use(160, 0x4), Use(161, 0x4, ItemUsed | Other, potionDuration), Use(162, 0x1), identify, technology, disabled }
             .ToDictionary(r => r.Data.Number);
         // The kit: a weapon (the wand), a scroll and a food item (the potion); prototypes and names are invented.
         var owner = CreateWith(HalfElf(stats) with
@@ -574,7 +579,7 @@ public sealed class SessionItemSpellTests
     }
 
     [TestMethod]
-    public void A_scroll_with_a_self_spell_casts_at_the_holder_s_tile_and_an_inventory_spell_is_not_ready()
+    public void A_scroll_with_a_self_spell_casts_at_the_holder_s_tile()
     {
         var (owner, caster, triggers) = UseSession();
         using var _ = owner;
@@ -583,11 +588,62 @@ public sealed class SessionItemSpellTests
         Assert.AreEqual(caster.Facts(SessionSpellCaster.Hero)!.Location, use.Attempt.Run!.Creation!.Run!.TargetTile);
         Assert.IsTrue(use.Spent);
         Assert.IsFalse(caster.ScrollTooHard(Wand));
+    }
 
-        var (inventory, _, host) = UseSession(scrollSpell: 163);
-        using var __ = inventory;
-        var notReady = host.UseItem(Scroll, SessionSpellCaster.Hero);
-        Assert.AreEqual((SessionItemUseCast.InventoryTarget, true), (notReady.Cast, notReady.Spent), "the scroll is still spent, as in the original");
+    private sealed class SoloRound : ISessionCombatWorld
+    {
+        public IReadOnlyList<SessionCombatCandidate> ScanCombatants(SessionMapId map) => [new(SessionCombatant.Hero, new(0, 0))];
+        public SessionCombatantFacts? CombatantFacts(SessionMapId map, string entity) => null;
+    }
+
+    // Spell 163 takes a thing of an inventory and identifies it.
+    [TestMethod]
+    [DataRow(Wand, true)]
+    [DataRow(Scroll, false)]
+    public void A_scroll_with_an_inventory_spell_casts_at_the_chosen_thing_takes_the_points_of_the_cast_and_is_spent(string thing, bool stays)
+    {
+        var (owner, caster, _) = UseSession(scrollSpell: 163);
+        using var _ = owner;
+        var round = new SoloRound();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.StartCombatRound(owner.Version, round).Disposition);
+        var points = owner.QueryCombatRound()!.ActionPoints;
+        var use = new SessionItemTriggers(caster, round).UseItem(Scroll, thing);
+        Assert.AreEqual((SessionItemUseOutcome.Used, SessionItemUseCast.AtTarget, SpellCastAttemptOutcome.Started, SpellCastGoalOutcome.Started),
+            (use.Outcome, use.Cast, use.Attempt!.Outcome, use.Goal!.Outcome));
+        Assert.IsTrue(caster.Log.Any(e => e.Kind == SpellCastEventKind.ItemIdentified && e.Object == thing));
+        Assert.AreEqual(stays, owner.QueryItemIdentified(thing), "a scroll used on itself is gone with its mark");
+        Assert.AreEqual(points - TurnBasedRules.CastSpellCost, owner.QueryCombatRound()!.ActionPoints);
+        Assert.IsTrue(use.Spent && owner.IsItemDestroyed(Scroll));
+        Assert.AreEqual(0, owner.QuerySpellRuns().Runs.Count());
+    }
+
+    [TestMethod]
+    public void A_scroll_with_an_inventory_spell_and_no_point_left_casts_nothing_and_is_spent()
+    {
+        var (owner, caster, _) = UseSession(scrollSpell: 163);
+        using var _ = owner;
+        var round = new SoloRound();
+        owner.StartCombatRound(owner.Version, round);
+        owner.ConsumeActionPoints(owner.Version, SessionCombatant.Hero, owner.QueryCombatRound()!.ActionPoints, round);
+        var use = new SessionItemTriggers(caster, round).UseItem(Scroll, Wand);
+        Assert.AreEqual((SessionItemUseCast.AtTarget, SpellCastGoalOutcome.NoActionPoints, true), (use.Cast, use.Goal!.Outcome, use.Spent));
+        Assert.IsFalse(owner.QueryItemIdentified(Wand));
+        Assert.AreEqual(0, owner.QuerySpellRuns().Runs.Count(), "the refused goal frees the run");
+    }
+
+    // The start of a PC's cast asks no area (0x4564E0 asks it of other parents only); the release does.
+    [TestMethod]
+    [DataRow("kit:9", SpellCastAttemptOutcome.Nothing)]
+    [DataRow(SessionSpellCaster.Hero, SpellCastAttemptOutcome.Started)]
+    [DataRow(null, SpellCastAttemptOutcome.Started)]
+    public void A_scroll_with_an_inventory_spell_does_nothing_to_a_thing_that_is_gone_the_hero_or_a_tile_and_is_spent(string? target, SpellCastAttemptOutcome outcome)
+    {
+        var (owner, caster, triggers) = UseSession(scrollSpell: 163);
+        using var _ = owner;
+        var use = target is null ? new SessionItemTileUse(caster, new NoCombat()).UseItemOnTile(Scroll, new(5, 6)) : triggers.UseItem(Scroll, target);
+        Assert.AreEqual((SessionItemUseCast.AtTarget, outcome, true), (use.Cast, use.Attempt!.Outcome, use.Spent));
+        Assert.IsFalse(caster.Log.Any(e => e.Kind == SpellCastEventKind.ItemIdentified));
+        Assert.AreEqual(0, owner.QuerySpellRuns().Runs.Count());
     }
 
     // ---- ARC-UI-2570 (IW35, IT8): a sale onto a slot of the merchant's doll wears an item with item spells ----

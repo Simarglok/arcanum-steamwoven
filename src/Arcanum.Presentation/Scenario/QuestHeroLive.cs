@@ -170,7 +170,10 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
         _actor.AreaGaitTiming = Grid.Timing = Arcanum.World.GaitTiming.HumanFixed;
         _actor.AreaGait = Grid.Gait = () => StepGait;
     }
-    public void NoteGait(bool run, bool held) { }
+    public void NoteGait(bool run, bool held) => NoteWalkGait(run);
+    public void NoteWalkGait(bool running) { if (GaitFollowsWalk) StepGait = running ? MovementGait.Run : MovementGait.Walk; }
+    /// <summary>The body steps at the gait of each walk, as the client's does without prowling, a load or fatigue; else at the gait the scenario chose.</summary>
+    public bool GaitFollowsWalk { get; set; }
     public RouteFollower? RouteOf(AreaGridSession grid) => Route();
     public RouteFollower? FollowedRoute => _route;
     public bool RouteFollowing => _route is { Status: RouteFollowStatus.Following };
@@ -198,7 +201,9 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public bool ChargeReplanStep(CellCoord at, bool running) => Round?.Invoke()?.ChargeReplanStep(at, running) ?? true;
     public void StartRunSegment(int count) => Round?.Invoke()?.StartRunSegment(count);
     public int RunSteps => Round?.Invoke()?.RunSteps ?? 0;
-    public HeroInputOptions Options() => new(false, false);
+    /// <summary>The input settings the scenario plays with.</summary>
+    public HeroInputOptions Input { get; set; }
+    public HeroInputOptions Options() => Input;
     public void Log(string line) { }
     public void CancelApproaches(string why) { }
     public void CancelOrdinary(string why) { }
@@ -251,6 +256,9 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
 
     // ---- IHeroPorts: the throw goal 37 (ARC-DEV-4552); null until the world asks for a throw ----
     internal Arcanum.Simulation.Ai.AiAttackSwing? ThrowSwing { get; set; }
+    /// <summary>What a throw that starts replaces (the viewer's <c>DropWorkForThrow</c>).</summary>
+    internal Action? ThrowDrops { get; set; }
+    public int? ThrowStarts(string item) { ThrowDrops?.Invoke(); return null; }
     internal Func<string, CellCoord, bool>? ThrowAction { get; set; }
     Arcanum.Simulation.Ai.AiAttackSwing? IHeroPorts.HeroBeginThrow(string item, CellCoord tile) => ThrowSwing;
     bool IHeroPorts.HeroThrowItem(string item, CellCoord tile) => ThrowAction?.Invoke(item, tile) ?? false;

@@ -15,7 +15,7 @@ import re
 import time
 
 from tools.local_dev import tidy
-from tools.steamwoven_ui import bake, kit_copies, kit_install
+from tools.steamwoven_ui.kit import bake, kit_copies, kit_install
 
 KEPT_FULL = 3
 PARTIAL_DAYS = 14
