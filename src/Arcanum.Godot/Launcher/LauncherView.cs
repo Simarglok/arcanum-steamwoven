@@ -17,7 +17,7 @@ internal sealed record LauncherPicture(LauncherPageView Page, LauncherState Stat
 /// </summary>
 public partial class LauncherView : Control
 {
-    private const float HeadHeight = 64, HeadTop = 24, KeptWidth = 1008, DragSlack = 24;
+    private const float HeadHeight = 64, KeptWidth = 1008, DragSlack = 24;
     private readonly HBoxContainer _tabs = new() { Name = "Tabs", MouseFilter = MouseFilterEnum.Ignore };
     private readonly Label _title = new() { Name = "Title", HorizontalAlignment = HorizontalAlignment.Right, MouseFilter = MouseFilterEnum.Ignore }, _heading = Wrapped("Heading"),
         _detailsTitle = Wrapped("DetailsTitle"), _said = Wrapped("Said"), _help = Wrapped("Help"), _count = Wrapped("Count"), _remark = Wrapped("Remark"), _build = Wrapped("BuildInfo"),
@@ -86,7 +86,7 @@ public partial class LauncherView : Control
     internal void Place(LauncherLook look, Vector2 size)
     {
         _look = look;
-        var (edge, headTop, headHeight, foot) = (look.Px(LauncherLook.Edge), look.Px(HeadTop), look.Px(HeadHeight), look.Px(LauncherLook.Foot));
+        var (edge, headTop, headHeight, foot) = (look.Px(look.Edge), look.Px(look.Top), look.Px(HeadHeight), look.Px(look.Foot));
         // The tabs are as high as their text needs.
         var top = headTop + Math.Max(headHeight, look.Font(LauncherLook.Label) * 1.4f + look.Px(20)) + look.Px(14);
         var (height, half) = (Math.Max(1, size.Y - top - foot), (size.X - 2 * edge - look.Px(28)) / 2);
@@ -100,8 +100,8 @@ public partial class LauncherView : Control
         var wide = Math.Min(Math.Max(KeptWidth, look.Px(1100)), size.X - 2 * edge);
         At(_paper, (size.X - wide) / 2, top, wide, Math.Min(height, _keptLines.GetCombinedMinimumSize().Y + 2 * LauncherPanel.PanelMarginY));
         var wanted = _prompts.GetCombinedMinimumSize().X;
-        At(_prompts, size.X - edge - wanted, size.Y - foot, wanted, foot);
-        At(_build, edge, size.Y - foot, Math.Max(1, size.X - 2 * edge - wanted - look.Px(28)), foot);
+        At(_prompts, size.X - edge - wanted, size.Y - foot, wanted, look.Px(look.Strip));
+        At(_build, edge, size.Y - foot, Math.Max(1, size.X - 2 * edge - wanted - look.Px(28)), look.Px(look.Strip));
     }
 
     internal void Show(LauncherPicture picture)
@@ -335,6 +335,17 @@ public partial class LauncherView : Control
         if (inside.Position.Y - room < scroll.ScrollVertical) scroll.ScrollVertical = (int)Math.Floor(inside.Position.Y - room);
         else if (inside.End.Y + room > scroll.ScrollVertical + scroll.Size.Y) scroll.ScrollVertical = (int)Math.Ceiling(inside.End.Y + room - scroll.Size.Y);
     }
+
+    /// <summary>Details longer than their place are read with the right stick; the focus stays where it is.</summary>
+    /// <param name="by">How far the stick is pushed, down as 1, times the seconds.</param>
+    internal void Read(double by)
+    {
+        _reads += by * _look.Px(900);
+        var whole = (int)_reads;
+        _reads -= whole;
+        _details.ScrollVertical += whole;
+    }
+    private double _reads;
 
     /// <summary>The details of another line begin at their top.</summary>
     internal void DetailsFromTop() => _details.ScrollVertical = 0;

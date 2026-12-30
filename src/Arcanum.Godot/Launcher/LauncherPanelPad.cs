@@ -1,6 +1,7 @@
 using Arcanum.Input;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Launcher;
+using Arcanum.Presentation.Pad;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -15,6 +16,7 @@ public partial class LauncherPanel
     private readonly InputEventJoypadButton _padAccept = new() { ButtonIndex = JoyButton.A, Device = -1 }, _padCancel = new() { ButtonIndex = JoyButton.B, Device = -1 };
     // The drop-down list that was open in the last frame: the B that closed it, or finds it open still, is for it alone.
     private OptionButton? _openList;
+    private float _reading;
     private bool _padAccepts, _pointerDown, _stale, _stickAside;
     private (LauncherHand Hand, GlyphFamily? Pad, Vector2 Size, bool List, bool Asked, bool OnDo, bool FolderCancel, int FolderRow) _drawnFor;
 
@@ -35,6 +37,7 @@ public partial class LauncherPanel
             InputEventMouseButton { Pressed: true } => LauncherHand.Mouse,
             _ => (LauncherHand?)null,
         };
+        if (input is InputEventJoypadMotion { Axis: JoyAxis.RightY } right) _reading = Math.Abs(right.AxisValue) >= .2f ? right.AxisValue : 0;
         if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left } mouse) _pointerDown = mouse.Pressed;
         if (hand is not null)
         {
@@ -105,6 +108,7 @@ public partial class LauncherPanel
         if (!IsOpen) return;
         if (_windowWanted is not null && Clock.GetElapsedTime(_windowSince) >= WindowRest) StoreWindow();
         _question.Follow();
+        if (_reading != 0 && _question.Asked is null && !_view.Covered && !SystemWindowOpen) _view.Read(_reading * delta);
         var owner = GetViewport().GuiGetFocusOwner();
         _openList = owner is OptionButton button && button.GetPopup().Visible ? button : null;
         // The window of the system lies over this screen: no press of the pad may act behind it.
@@ -150,13 +154,13 @@ public partial class LauncherPanel
     {
         var size = GetViewport().GetVisibleRect().Size;
         (_backdrop.Position, _backdrop.Size) = (Vector2.Zero, size);
-        if (_look is null || _laidOut != (size, TextSize)) { (_look, _laidOut) = (LauncherLook.For(size, TextSize), (size, TextSize)); _question.Dress(_look); }
+        if (_look is null || _laidOut != (size, Look)) { (_look, _laidOut) = (LauncherLook.For(size, Look), (size, Look)); _question.Dress(_look); }
         _view.Place(_look, size);
-        _folderPage.Place(size, 24);
+        _folderPage.Place(size, 24, Look.Television ? _look : null);
     }
 
     private LauncherLook? _look;
-    private (Vector2 Size, double Text) _laidOut;
+    private (Vector2 Size, PadLook Look) _laidOut;
 
     /// <summary>While the screen is open the gamepad's lower button (of any pad) presses what has the focus, in an open list too, and the right one closes the list; the engine gives it only to the
     /// keys, and the game's own windows read the pad themselves.</summary>

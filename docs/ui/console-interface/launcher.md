@@ -135,7 +135,7 @@ Reset keeps the stored game folder too: before, it wrote the defaults without it
 
 | Waits for | Its place |
 | --- | --- |
-| [#6627](https://github.com/Simarglok/arcanum-steamwoven/issues/6627), size of the text and margin for a television | No line here: the launcher takes both from the options of the game |
+| [#6627](https://github.com/Simarglok/arcanum-steamwoven/issues/6627), size of the text and margin for a television | Connected: no line here, the launcher takes both from the options of the game (Pad Text, Pad Margin), for every device |
 | [#6064](https://github.com/Simarglok/arcanum-steamwoven/issues/6064), balance options | A line on Game that opens a page made from the list of options (key L) |
 | [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629), the finished pictures, then [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) | The look of whichever layout is chosen |
 

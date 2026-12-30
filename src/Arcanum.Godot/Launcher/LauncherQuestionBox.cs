@@ -52,7 +52,7 @@ public partial class LauncherQuestionBox : Control
     internal void Dress(LauncherLook look)
     {
         _look = look;
-        _dim.OffsetBottom = _centre.OffsetBottom = -look.Px(LauncherLook.Foot);
+        _dim.OffsetBottom = _centre.OffsetBottom = -look.Px(look.Foot);
         _panel.AddThemeStyleboxOverride("panel", look.Box(LauncherLook.Plate, LauncherLook.Dim));
         _panel.CustomMinimumSize = new Vector2(look.Px(960), 0);
         LauncherLook.Margins(_margins, look.Px(36), look.Px(32));

@@ -9,22 +9,30 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 /// <param name="Scale">Pixels of one unit.</param>
 /// <param name="Text">1, 1.25 or 1.5: how large the player wants the text.</param>
-internal sealed record LauncherLook(float Scale, float Text)
+/// <param name="Television">The outer part of the picture may be hidden: 96 units at the sides and 54 above and below stay free.</param>
+internal sealed record LauncherLook(float Scale, float Text, bool Television = false)
 {
     /// <summary>The narrowest window the whole width is laid out for: 1280 x 800 in units of a height of 1080.</summary>
     private const float Width = 1728, Height = 1080;
     /// <summary>No text is smaller than this many pixels, in the smallest window too.</summary>
     private const int TextFloor = 9;
     public const float Label = 30, Help = 28, Prompt = 26, Build = 24, Title = 38, Heading = 44;
-    public const float Edge = 32, Foot = 84, Pad = 12, Gap = 14, FocusLine = 4, ScrollBar = 18;
+    public const float Pad = 12, Gap = 14, FocusLine = 4, ScrollBar = 18;
 
     public static readonly Color Ground = Of(PadPicture.Page), Plate = Of(PadPicture.Plate), Border = Of(PadPicture.Border), Light = Of(PadPicture.Light), Dark = Of(PadPicture.Dark),
         Dim = Of(PadPicture.Dim), Off = Of(PadPicture.Off), Marked = Of(PadPicture.OffDark), Red = Of(PadPicture.Red);
 
+    /// <summary>The free edge at the sides, where the tabs begin, how high the strip of the prompts is and how much lies under it.</summary>
+    public float Edge => Television ? 96 : 32;
+    public float Top => Television ? 54 : 24;
+    public float Strip => !Television ? 84 : Text > 1.25f ? 78 : 60; // beside the largest prompts the build's name takes two lines
+    public float Under => Television ? 54 : 0;
+    public float Foot => Strip + Under;
+
     private readonly Dictionary<(Color Fill, Color Border, float Line, float Radius, float Out), StyleBoxFlat> _boxes = [];
     private static FontVariation? _heavy;
 
-    public static LauncherLook For(Vector2 screen, double text) => new(Math.Min(screen.X / Width, screen.Y / Height), (float)text);
+    public static LauncherLook For(Vector2 screen, PadLook look) => new(Math.Min(screen.X / Width, screen.Y / Height), (float)look.Text, look.Television);
 
     /// <summary>The engine's own font, heavier.</summary>
     public static Font Heavy => _heavy ??= new FontVariation { BaseFont = ThemeDB.FallbackFont, VariationEmbolden = .7f };

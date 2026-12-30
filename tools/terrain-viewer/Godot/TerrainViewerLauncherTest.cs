@@ -420,7 +420,10 @@ public partial class ViewerToolsApp
             await LauncherFontsForSelfTest(Require);
             // The next launcher shows what was saved, and the start's own reading finds the same values.
             _gameSettings = AreaGameSettings.Defaults;
+            Require(_launcherPanel.Look == Arcanum.Presentation.Pad.PadLook.Usual, "the text has its usual size at first");
+            System.IO.File.AppendAllText(gameSettingsPath, "pad text=largest\npad margin=television\n");
             await Start(true);
+            Require(_launcherPanel.Look == new Arcanum.Presentation.Pad.PadLook(1.5, true), "the size of the text and the margin come from the game's options: " + _launcherPanel.Look);
             Require(HdLines().SequenceEqual(["HD: On", "HD pack: Game"]), "the next launcher shows the saved choices: " + string.Join(" | ", HdLines()));
             ConfigureGameSettings();
             Require(_gameSettings is { HdInterface: true, HdPackSource: HdPackSourceMode.GameFolder }, "the start reads the launcher's choices");

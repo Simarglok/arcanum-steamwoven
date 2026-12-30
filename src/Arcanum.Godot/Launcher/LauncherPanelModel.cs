@@ -4,6 +4,7 @@ using Arcanum.Session;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Launcher;
+using Arcanum.Presentation.Pad;
 using Arcanum.Session.Launcher;
 using Godot;
 
@@ -34,8 +35,8 @@ public partial class LauncherPanel
     /// <summary>The device in hand: the pad while its signs are shown, else what made the last press.</summary>
     private LauncherHand Hand => Pad() is not null ? LauncherHand.Pad : _pressedWith is { } hand && hand != LauncherHand.Pad ? hand : LauncherHand.Mouse;
 
-    /// <summary>How large the player wants the text: 1, 1.25 or 1.5.</summary>
-    internal double TextSize { get; set { if (field == value) return; field = value; Draw(); } } = 1;
+    /// <summary>The size of the text and the free edge of the game's options "Pad Text" and "Pad Margin"; they hold here for every device.</summary>
+    internal PadLook Look { get; set { if (field == value) return; field = value; Draw(); } } = PadLook.Usual;
 
     /// <summary>Everything the pages are made from, as it is now; null before the screen was shown.</summary>
     internal LauncherState? State => _launcherScreen is not { } screen ? null : new(screen, AreaGameSettings.Defaults with

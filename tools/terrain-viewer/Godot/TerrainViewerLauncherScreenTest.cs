@@ -3,6 +3,7 @@ using Arcanum.Data.Hd;
 using Arcanum.Input;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Launcher;
+using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Session.Launcher;
 using Godot;
@@ -158,7 +159,7 @@ public partial class ViewerToolsApp
             await LauncherScreenShots(stage, Show, Ready, require);
         }
         finally { RemoveChild(window); window.QueueFree(); }
-        GD.Print("ARC-UI-6744 self-test launcher screen PASS pages drawn from the model, presses counted, values, window rest, back, installation, reach and fit at two windows and three sizes of the text");
+        GD.Print("ARC-UI-6744 self-test launcher screen PASS pages drawn from the model, presses counted, values, window rest, back, installation, reach and fit at two windows and three sizes of the text, with and without the margin of a television");
     }
 
     /// <summary>The presses the layout was chosen for, from the focus the launcher opens with.</summary>
@@ -362,22 +363,22 @@ public partial class ViewerToolsApp
     private async Task LauncherFitsForSelfTest(LauncherPanel panel, string what, Action<bool, string> require, LauncherStage? stage = null, LauncherPage[]? pages = null)
     {
         var window = (SubViewport)panel.GetViewport();
-        var (was, text, page) = (window.Size, panel.TextSize, panel.PageShown);
+        var (was, look, page) = (window.Size, panel.Look, panel.PageShown);
         async Task Frames(int count) { for (var frame = 0; frame < count; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         foreach (var size in stage is null ? new Vector2I[] { new(1280, 800) } : [new(1920, 1080), new(1280, 800)])
-            foreach (var large in stage is null ? new[] { 1.0 } : [1, 1.25, 1.5])
+            foreach (var chosen in stage is null ? new[] { PadLook.Usual } : [PadLook.Usual, new(1.25), new(1.5), new(1, true), new(1.25, true), new(1.5, true)])
             {
-                (window.Size, panel.TextSize) = (size, large);
+                (window.Size, panel.Look) = (size, chosen);
                 foreach (var shown in pages ?? FivePages)
                 {
-                    var at = $"{what}, {shown}, {size.X}x{size.Y}, text {large * 100:0} %";
+                    var at = $"{what}, {shown}, {size.X}x{size.Y}, text {chosen.Text * 100:0} %{(chosen.Television ? ", television" : "")}";
                     panel.Open(shown);
                     await Frames(5);
                     LauncherIsWhole(panel, size, at, require);
                     if (stage is not null) await LauncherIsReached(stage, at, require);
                 }
             }
-        (window.Size, panel.TextSize) = (was, text);
+        (window.Size, panel.Look) = (was, look);
         panel.Open(page);
         await Frames(2);
     }
@@ -393,7 +394,7 @@ public partial class ViewerToolsApp
         }
         if (page.Page == LauncherPage.Play)
             require(view.Rows.Count(row => row.Key.Spot == LauncherSpot.Sentence) == page.Sentences.Count && view.Row(new(LauncherSpot.Play)) is not null == page.CanPlay, $"the sentences and Play are drawn ({at})");
-        var (tall, screen) = (LetterHeight(), new Rect2(Vector2.Zero, size));
+        var (tall, screen) = (LetterHeight(), new Rect2(Vector2.Zero, size).GrowIndividual(-(float)panel.Look.Side * scale + 1, panel.Look.Television ? -54 * scale + 1 : 0, -(float)panel.Look.Side * scale + 1, panel.Look.Television ? -54 * scale + 1 : 0));
         foreach (var label in view.FindChildren("*", nameof(Label), true, false).OfType<Label>().Where(label => label.IsVisibleInTree() && label.Text.Trim().Length > 0))
         {
             var (needs, rect) = (label.GetMinimumSize(), label.GetGlobalRect());
@@ -401,7 +402,7 @@ public partial class ViewerToolsApp
             var scroll = Above(label);
             require(scroll is null ? screen.Encloses(rect) : rect.Position.X >= scroll.GetGlobalRect().Position.X - 1 && rect.End.X <= scroll.GetGlobalRect().End.X + 1, $"'{label.Text}' lies in its box: {rect} ({at})");
             var least = label.Name.ToString() switch { "Help" or "Remark" => 26, "Heading" or "DetailsTitle" => 34, _ => 22 };
-            var grows = label.Name == "BuildInfo" ? 1 : panel.TextSize;
+            var grows = label.Name == "BuildInfo" ? 1 : panel.Look.Text;
             var units = label.GetThemeFontSize("font_size") * tall / scale;
             require(units >= least * grows - .8, $"'{label.Text}' is {units:0.0} high, not {least * grows:0.0} ({at})"); // whole pixels: less than one of them
         }
@@ -459,9 +460,15 @@ public partial class ViewerToolsApp
         {
             await stage.Frames(2);
             Seen(); reached.Add(focus);
-            // Only a line with values or presses leads into its details, so the others must show theirs whole.
-            var named = focus.Spot == LauncherSpot.Line ? page.Line(focus.Line) : null;
-            require(named is { Refused.Length: 0 } && named.Choices.Count + named.Actions.Count > 0 || !view._details.GetVScrollBar().Visible, $"the details of {named?.Name ?? focus.ToString()} are longer than their place, and the pad cannot scroll them ({at})");
+            // What is longer than its place is read with the right stick, and the focus stays.
+            if (view._details.GetVScrollBar() is { Visible: true } bar)
+            {
+                void Stick(float to) => stage.Window.PushInput(new InputEventJoypadMotion { Axis = JoyAxis.RightY, AxisValue = to, Device = SimulatedPadId }, inLocalCoords: true);
+                Stick(1);
+                for (var frame = 0; frame < 30_000 && view._details.ScrollVertical < bar.MaxValue - bar.Page - 1; frame++) await stage.Frames(1);
+                Stick(0);
+                require(view._details.ScrollVertical >= bar.MaxValue - bar.Page - 1 && stage.Focus == focus, $"the right stick reads the details of {focus} to their end ({at})");
+            }
             if (focus.Spot != LauncherSpot.Line || page.Line(focus.Line) is not { Refused.Length: 0 } line) continue;
             var beside = line.Choices.Count + line.Actions.Count;
             if (beside == 0) continue;
@@ -492,9 +499,9 @@ public partial class ViewerToolsApp
         var installing = ExampleArchive(30);
         installing.Begin(); installing.Report(1_230_000_000, 3_410_000_000, false, TimeSpan.FromSeconds(1));
         foreach (var size in new Vector2I[] { new(1920, 1080), new(1280, 800) })
-            foreach (var text in new[] { 1.0, 1.5 })
+            foreach (var text in new[] { 1, 1.25, 1.5 }) // 125 % with the margin of a television
             {
-                (stage.Window.Size, stage.Panel.TextSize) = (size, text);
+                (stage.Window.Size, stage.Panel.Look) = (size, new(text, text == 1.25));
                 async Task Shot(string name, bool settle = true)
                 {
                     await stage.Frames(6);

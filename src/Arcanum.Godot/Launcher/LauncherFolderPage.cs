@@ -89,12 +89,13 @@ public partial class LauncherFolderPage : PanelContainer
     internal void Drop() { (_list, _done) = (null, null); Hide(); }
 
     /// <summary>Lies in the middle of the screen, with the margin of the launcher's lines around it.</summary>
-    internal void Place(Vector2 screen, float margin)
+    internal void Place(Vector2 screen, float margin, LauncherLook? television)
     {
         var scale = screen.Y / 1080;
         if (scale != _scale) { _scale = scale; Dress(); }
-        Size = new(Math.Max(1, Math.Min(PageWidth * Math.Max(1, scale), screen.X - 2 * margin)), Math.Max(1, screen.Y - 4 * margin));
-        Position = new((screen.X - Size.X) / 2, margin);
+        var (side, top, foot) = television is { } look ? (look.Px(look.Edge), look.Px(look.Top), look.Px(look.Foot)) : (margin, margin, 3 * margin);
+        Size = new(Math.Max(1, Math.Min(PageWidth * Math.Max(1, scale), screen.X - 2 * side)), Math.Max(1, screen.Y - top - foot));
+        Position = new((screen.X - Size.X) / 2, top);
     }
 
     internal void HoldFocus()

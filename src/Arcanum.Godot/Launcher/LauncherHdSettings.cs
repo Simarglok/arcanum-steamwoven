@@ -1,6 +1,7 @@
 using Arcanum.Data.Hd;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Pad;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.Session.Launcher;
 using Arcanum.Session.Settings;
@@ -116,6 +117,7 @@ public sealed class LauncherHdSettings
     {
         var settings = _port.Settings();
         var note = settings.HdInterface ? _packNote : OffNote;
+        _panel.Look = PadLook.Of(settings.PadPreferences);
         _panel.Hd = new LauncherHdLines(settings.HdInterface, settings.HdPackSource,
             settings.WorldZoomStep, SteamwovenWorldZoom.Cap(_port.WorldScale()), settings.HdEffects, settings.HdScreen, note, _problem);
         Apply();

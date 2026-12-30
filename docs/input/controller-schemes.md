@@ -376,6 +376,7 @@ With HD Off the text is drawn in the virtual screen and reduced with it: 18 unit
 - **The talk** widens the line and the answers with the text (to at most 1728 units), so they break where the usual size
   does and the answers stay under the feet of the two who talk.
 - **The margin** of a television moves what stood nearer to the edge: the talk and the page that puts a thing on a button. The other pages and the HUD keep 96 and 54 with either margin.
+- **The launcher** takes both options too, for mouse and keys as well ([launcher screen](../rendering/terrain-viewer.md#launcher-screen-arc-ui-014)).
 - **On a television** the [rules](../ui/console-interface/rules.md) ask for 26 for labels too. Labels have 22 at 100 %, so choose 125 % there (27.5).
 - **Not changed by the options:** the original's windows, and the main menu, the ready heroes, the new character, the options and the saves, which keep the original's pictures.
 - **Check:** `PadTextSizeTests` lays out every page at three sizes and two margins and finds texts that are cut, that meet, that leave the margin or that no scrolling shows. The stage `pad` changes both options over every open page; the stages `options` and `menu` change and save them. `--env ARC_PAD_LOOK=150-tv` with `ARC_PAD_CAPTURE` or `ARC_PAD_TURN_CAPTURE` saves the pictures at a size (`125`, `150`) and with the margin (`-tv`).
