@@ -63,6 +63,9 @@ public partial class ViewerToolsApp
         GD.Print("ARC-GPAD-1375 native-smoke pad pause PASS");
     }
 
+    /// <summary>A test of the way a pad drives the original's windows, the palette and the zoom: the line Controls keeps them.</summary>
+    internal void OriginalWindowsForSelfTest() { _gameSettings = _gameSettings with { Control = ControlChoice.Original }; ConfigureControllers(); }
+
     /// <summary>A test's end: the foundation (its tracker holds the test clock's times) is made again from the settings at its next use, and no stale strip stays.</summary>
     private void ResetControllersForSelfTest()
     {
