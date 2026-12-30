@@ -471,6 +471,7 @@ Session,SessionDialog*.cs,Dialog
 Session,SessionExperienceRules.cs,Character
 Session,SessionGamble.cs,Skills
 Session,SessionHostErrors.cs,Diagnostics
+Session,SessionHotkeyFit.cs,Hotkeys
 Session,SessionItemTileUse.cs,Items
 Session,SessionItemWeight.cs,Items
 Session,SessionObject*.cs,Objects
@@ -580,6 +581,7 @@ Godot,Launcher*.cs,Launcher
 Godot,MenuMessageWindow.cs,Menus
 Godot,MetalHudSwitch.cs,Diagnostics
 Godot,PadCanvas.cs,Pad
+Godot,PadThingPictures.cs,Pad
 Godot,PassabilityOverlayLayer.cs,Diagnostics
 Godot,PortraitHd.cs,Hd
 Godot,QuantityIcons.cs,Interface
@@ -769,8 +771,13 @@ Godot,ViewerPadChoice.cs,Pad
 Godot,ViewerPadChoiceAsks.cs,Pad
 Godot,ViewerPadHud.cs,Pad
 Godot,ViewerPadMenu.cs,Pad
+Godot,ViewerPadLandMap.cs,Pad
 Godot,ViewerPadPages.cs,Pad
+Godot,ViewerPadPut.cs,Pad
 Godot,ViewerPadReading.cs,Pad
+Godot,ViewerPadSchematics.cs,Pad
+Godot,ViewerPadSlots.cs,Pad
+Godot,ViewerPadSpells.cs,Pad
 Godot,ViewerPadTalk.cs,Pad
 Godot,ViewerPadTargetMenu.cs,Pad
 Godot,ViewerPadWorld.cs,Pad

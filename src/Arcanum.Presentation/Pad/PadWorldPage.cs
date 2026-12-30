@@ -52,24 +52,27 @@ public interface IPadWorldHost
 /// <summary>
 /// The world with the pad: the target with its name, what the game tells of it, its mark on the ground and what A does. A held opens the menu of the target. D-pad left and right take the next one, B stops
 /// a hero who walks by himself and else drops the target. The left stick pressed prowls or, when the player chose so, switches between walking and running;
-/// the right one goes to the next step of the zoom and, held, centres the view. D-pad up names everything near. The bags, the slots and the rest of the world's buttons have no row yet.
+/// the right one goes to the next step of the zoom and, held, centres the view. D-pad up names everything near. X, Y, RB and RT are
+/// the slots 1 to 4 and LT brings the others (<see cref="PadSlotsPage"/>). The rest of the world's buttons have no row yet.
 /// </summary>
 /// <param name="gait">What the switch changes.</param>
 /// <param name="choice">How the player chooses the gait now.</param>
-public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait gait, Func<PadGaitChoice> choice) : IPadPage
+/// <param name="slots">The slots; null: their buttons do nothing.</param>
+public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait gait, Func<PadGaitChoice> choice, PadSlotsPage? slots = null) : IPadPage
 {
-    public const string Act = "act", More = "more", Previous = "previous target", Next = "next target", Names = "names", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre";
+    public const string Act = "act", More = "more", Previous = "previous target", Next = "next target", Names = "names", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre", Six = "six more";
 
     /// <inheritdoc cref="PadTargetPlate.HudPlaces"/>
     public static IReadOnlyList<PadBox> HudPlaces => PadTargetPlate.HudPlaces;
 
     private readonly PadTargetPlate _plate = new();
 
-    public PadLayer Layer { get; } = new(PadLayer.World, PadLayer.Row(Act, "Act", ControllerButtons.A, More, "More") with { AtRelease = true },
+    public PadLayer Layer { get; } = new(PadLayer.World, [PadLayer.Row(Act, "Act", ControllerButtons.A, More, "More") with { AtRelease = true },
         PadLayer.Row(PadLayer.Back, "Drop target", ControllerButtons.B), PadLayer.Row(Previous, "Previous", ControllerButtons.DpadLeft), PadLayer.Row(Next, "Next", ControllerButtons.DpadRight),
         PadLayer.Row(Names, "Nearby", ControllerButtons.DpadUp),
         PadLayer.Row(Prowl, "Prowl", ControllerButtons.L3) with { Quiet = true }, PadLayer.Row(Gait, "Walk or run", ControllerButtons.L3) with { Quiet = true },
-        PadLayer.Row(Zoom, "Zoom", ControllerButtons.R3, Centre, "Centre") with { Quiet = true })
+        PadLayer.Row(Zoom, "Zoom", ControllerButtons.R3, Centre, "Centre") with { Quiet = true },
+        .. PadSlots.Rows(0, PadSlots.Near), PadLayer.Row(Six, "Six more", PromptTrigger.Left) with { Quiet = true }])
     { StickMovesFocus = false, ShowsHud = true };
 
     /// <summary>The question before an attack on somebody who is no foe. The harmless answer has the focus.</summary>
@@ -92,8 +95,10 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
         var elements = new List<PadElement> { new("mark", PadElementKind.Ring, target.Ground) };
         // The menu names the target itself, and at the names his stands there already.
         if (port.MenuOpen || port.NamesStand) return elements;
-        var button = port.Word.Acts ? Layer.Rows.Entries.First(row => row.Id == Act).Button : ControllerButtons.None;
-        elements.AddRange(_plate.Elements(target, port.Word, button, port.KeepInView, port.Free, port.Family, port.Measure));
+        // With the six others A is one of them.
+        var word = slots is { IsOpen: true } ? default : port.Word;
+        var button = word.Acts ? Layer.Rows.Entries.First(row => row.Id == Act).Button : ControllerButtons.None;
+        elements.AddRange(_plate.Elements(target, word, button, port.KeepInView, port.Free, port.Family, port.Measure));
         return elements;
     }
 
@@ -107,7 +112,7 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
         Prowl => choice() == PadGaitChoice.Tilt,
         Gait => choice() == PadGaitChoice.Switch,
         Zoom or Centre => true,
-        _ => false,
+        _ => slots is { HasSlots: true } && (action == Six || PadSlots.PlaceOf(action) is not null),
     };
 
     public string Word(PromptEntry row, string? focus)
@@ -130,6 +135,8 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
             case Gait: gait.Switch(); break;
             case Zoom: host.NextZoom(); break;
             case Centre: host.CentreView(); break;
+            case Six: slots?.Open(); break;
+            default: if (PadSlots.PlaceOf(action) is { } place) slots?.Press(place); break;
         }
     }
 

@@ -1,6 +1,8 @@
 using Arcanum.Input;
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
+using Arcanum.Simulation.Hotkeys;
 using Arcanum.World;
 using Godot;
 
@@ -72,8 +74,18 @@ public partial class ViewerToolsApp
         require(!SheetOpen && Points() == points - 1 && layers.Question is null && PadWorldShown(), $"{look}: a sheet closed by a key keeps the point and asks nothing: {StackText()}");
         await press(JoyButton.LeftStick);
 
-        // The schemes.
+        // A skill on a button.
         await PadGoToAsync(PadTab.Character, require, press);
+        var sneak = HotkeyEntry.ForSkill(SkillBarButton.Prowling);
+        int[] Lies() => [.. session.QueryHotkeys().Entries.Select((entry, place) => entry == sneak ? place : -1).Where(place => place >= 0)];
+        foreach (var place in Lies()) session.ClearHotkey(session.Version, place);
+        await Go($"skill {HotkeyBarRules.ButtonSkill((int)SkillBarButton.Prowling)}"); await press(JoyButton.X); await frames(2);
+        require(layers.Top is PadPutPage, $"{look}: X asks for the button of a skill: {StackText()}");
+        await press(JoyButton.A);
+        require(Lies() is [var lies] && lies < PadSlots.All && layers.Top is PadCharacterPage && SheetOpen, $"{look}: A lays the skill there: {StackText()} {string.Join(",", Lies())}");
+        foreach (var place in Lies()) session.ClearHotkey(session.Version, place);
+
+        // The schemes.
         var scheme = session.QueryHero()!.Advancement.AutoLevelScheme;
         await press(JoyButton.Y); await frames(1);
         var rows = layers.Top.Elements().Where(element => element.List is not null).ToArray();

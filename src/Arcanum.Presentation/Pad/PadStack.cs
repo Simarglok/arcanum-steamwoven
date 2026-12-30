@@ -23,6 +23,8 @@ public interface IPadLayers
     double Filled(string row);
     /// <summary>Takes a layer of the pad away, with those over it.</summary>
     void Close(string id);
+    /// <summary>The layer lies there now, on top or under another.</summary>
+    bool IsOpen(string id);
 }
 
 /// <summary>
@@ -124,7 +126,7 @@ public sealed class PadStack : IPadLayers
     public void Open(IPadPage page)
     {
         ArgumentNullException.ThrowIfNull(page);
-        if (Layers.Any(open => open.Layer.Id == page.Layer.Id)) return;
+        if (IsOpen(page.Layer.Id)) return;
         _own.Add(page);
         Drop();
     }
@@ -137,6 +139,8 @@ public sealed class PadStack : IPadLayers
         _own.RemoveRange(at, _own.Count - at);
         Drop();
     }
+
+    public bool IsOpen(string id) => Layers.Any(page => page.Layer.Id == id);
 
     /// <summary>B: the top layer goes back by itself or is taken away.</summary>
     public void GoBack()
@@ -179,6 +183,8 @@ public sealed class PadStack : IPadLayers
     public void Step(PadFrame frame, PadHoldMode holds, double seconds)
     {
         Watch(frame, seconds);
+        // It may take itself away, and what lies under it then has the frame.
+        Top.Watch(frame, seconds);
         var page = Top;
         var focus = Shown(page);
         var rows = Acting(page, focus.Current, holds);
@@ -201,9 +207,9 @@ public sealed class PadStack : IPadLayers
         }
         if (_actions.Started(PadLayer.Menu)) { Menu?.Invoke(); return; }
         if (_actions.Started(PagesRow.Id)) { OpenPages?.Invoke(); return; }
+        if (!page.Layer.StickMovesFocus) page.Stick(frame.LeftStick, seconds);
         var own = page.Layer.Rows.Entries.Aggregate(ControllerButtons.None, (all, row) => all | row.Button);
         if (_steps.Update(frame, Directions & ~own, page.Layer.StickMovesFocus, seconds, out var again) is var step and not PadDirection.None && !page.Move(step, again)) focus.Move(step, again);
-        page.Stick(frame.LeftStick, seconds);
         Shown(page);
     }
 

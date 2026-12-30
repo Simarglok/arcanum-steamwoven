@@ -117,6 +117,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("pad-target") == true) await RunPadTargetStageAsync();
                         // Only when named, the choice of a target for a spell, an item, a skill, a throw and an order: with the mouse and with a simulated pad (--hero, the town window).
                         if (only?.Contains("pad-choice") == true) await RunPadChoiceStageAsync();
+                        // Only when named, the ten slots and the two last actions with a simulated pad (--hero, a whole map).
+                        if (only?.Contains("pad-slots") == true) await RunPadSlotsStageAsync();
                         // Only when named, the menu of a target in the same window (--hero): held A, its entries and their orders.
                         if (only?.Contains("pad-target-menu") == true) await RunPadTargetStageAsync(menuAlone: true);
                         // Only when named, the same press on a ladder (--hero, a map that has one).
@@ -260,6 +262,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("disintegrate") == true) await RunAreaDisintegrateSmokeAsync(result);
                         // ARC-WORLD-1159 (E2-c): last of this block (ARC-DEV-5513: it ends with the hero landed elsewhere), only when named, the world journey's random encounters on the start map (--hero, the wilderness sector): a forced roll makes critters on the ring spots, closes an open rest window and an open world map (which then refuses to open for 4 s), and ends a journey in a landing where the marker stood.
                         if (only?.Contains("encounters") == true) await RunAreaEncountersSmokeAsync();
+                        // The map of the land with the pad travels too, so it begins again on the first window (the wilderness, --hero).
+                        if (only?.Contains("pad-map") == true) { await ReturnToSmokeBaselineWindowAsync("pad-map"); await RunPadMapStageAsync(); }
                     }
                 }
                 else await RunAreaSmokeAsync(result);

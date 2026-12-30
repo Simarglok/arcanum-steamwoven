@@ -153,6 +153,17 @@ internal sealed class FateWindow(ViewerScene scene, IFateWindowPort port) : IVie
         _port.RefreshStatus();
     }
 
+    /// <summary>The hero's points and armed kinds while the window is open.</summary>
+    public FateState? Fate => IsOpen ? _scene.Session?.QueryHeroFate() : null;
+
+    /// <summary>A press on the button of a kind, as a click on it.</summary>
+    public void Press(FateKind kind)
+    {
+        if (Fate is not { } fate) return;
+        View!.Follow(fate);
+        View.Press((int)kind);
+    }
+
     private void CloseFate()
     {
         View?.CloseView();

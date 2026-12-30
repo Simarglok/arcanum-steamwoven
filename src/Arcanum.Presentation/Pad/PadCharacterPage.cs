@@ -34,8 +34,8 @@ public interface IPadCharacterPort
 /// rules are the session's; only the question before they are kept is the pad's.
 /// </summary>
 /// <param name="finish">Of a new character: goes on (true) or back (false), as the two buttons of the original's editor. Null for the sheet in the game.</param>
-/// <param name="toButton">Puts a skill on a button; null where that is not built.</param>
-public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame, Func<IPadLayers> layers, Action<bool>? finish = null, Action<SkillBarButton>? toButton = null) : IPadPage
+/// <param name="put">Lays a skill on one of the ten buttons; null where that is not asked.</param>
+public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame, Func<IPadLayers> layers, Action<bool>? finish = null, PadPutPage? put = null) : IPadPage
 {
     public const string Add = "add", TakeBack = "take back", ToButton = "to button", Schemes = "schemes", Accept = "accept";
     private const double Left = 96, Width = 1224, Gap = 8, Row = 48, Pitch = 50, HeadingHeight = 36, PanelLeft = Left + Width + 24, Side = 28, TextSize = 24, StepPitch = 35, AcceptHeight = 72, Free = 10;
@@ -47,7 +47,7 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
 
     private static readonly PromptEntry[] Rows =
     [
-        PadLayer.Row(Add, "Add a point", ControllerButtons.A), PadLayer.Row(TakeBack, "Take back", ControllerButtons.X), PadLayer.Row(ToButton, "To button", ControllerButtons.X),
+        PadLayer.Row(Add, "Add a point", ControllerButtons.A), PadLayer.Row(TakeBack, "Take back", ControllerButtons.X), PadLayer.Row(ToButton, "To a button", ControllerButtons.X),
         PadLayer.Row(Schemes, "Schemes", ControllerButtons.Y), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B),
     ];
 
@@ -145,7 +145,7 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
         Add => focus == Accept || At(focus) is { More.Changed: true },
         TakeBack => At(focus) is { Less.Changed: true },
         // Where nothing was spent now, X is free for the skills that are used by a button.
-        ToButton => toButton is not null && finish is null && game.Hero is not null && At(focus) is { Button: not null, Bought: 0 },
+        ToButton => put is not null && finish is null && game.Hero is not null && At(focus) is { Button: not null, Bought: 0 },
         Schemes => sheet.Schemes is not null,
         PadPageFrame.Before or PadPageFrame.After => game.Person is null || game.CanTurn,
         _ => true,
@@ -159,7 +159,7 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
         {
             case Add when focus == Accept: finish?.Invoke(true); break;
             case Add or TakeBack: if (At(focus)?.Points is var (page, row)) game.Press(page, row, action == Add); break;
-            case ToButton: if (At(focus)?.Button is { } button) toButton?.Invoke(button); break;
+            case ToButton: if (At(focus)?.Button is { } button) put?.Open(HotkeyEntry.ForSkill(button)); break;
             case Schemes: layers().Open(_schemes ??= new("schemes", "Levelling by itself", SchemeRows, layers())); break;
             case PadPageFrame.PartBefore or PadPageFrame.PartAfter:
                 _part = (_parts ??= new(() => layers().Held(Layer.Id), id => layers().SetFocus(Layer.Id, id))).Turn(_part, action == PadPageFrame.PartBefore ? -1 : 1, PartNames.Length); break;

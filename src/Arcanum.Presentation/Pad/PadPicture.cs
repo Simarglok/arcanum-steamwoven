@@ -6,14 +6,19 @@ namespace Arcanum.Presentation.Pad;
 public readonly record struct PadColour(byte R, byte G, byte B, byte A = 255);
 
 /// <summary>What a mark is: the whole view in one colour, a filled box, its frame, a frame of dashes, one line of text, the sign of a button, a filled triangle that
-/// points down, the picture of a thing by its name in <see cref="PadMark.Text"/>, as large as its box allows and in its own proportions and tinted by the colour,
-/// a ring that lies on the ground and is open at the back, where the thing it goes around stands, and a part of the ground: the rhomb that touches the middle of each side of its box, filled or as a line.</summary>
-public enum PadMarkKind { Cover, Fill, Frame, Dashes, Text, Sign, Tail, Picture, Ring, Ground, GroundLine }
+/// points down, the picture of a thing by its name in <see cref="PadMark.Text"/>, as large as its box allows, in its own proportions and tinted by the colour,
+/// a ring that lies on the ground and is open at the back, where the thing it goes around stands, a part of the ground: the rhomb that touches the middle of each side of its box, filled or as a line,
+/// a part of the original's map, and a line from the corner of the box to the opposite one (its sizes may be negative).</summary>
+public enum PadMarkKind { Cover, Fill, Frame, Dashes, Text, Sign, Tail, Picture, Ring, Ground, GroundLine, Land, Line }
 
 /// <summary>One thing the canvas draws, in units of 1920 × 1080.</summary>
 /// <param name="Size">Of a text and a sign the height of the letters from the top of a tall one to the bottom of a hanging one; of a frame, a ring and a line on the ground the width of its line.</param>
 /// <param name="Radius">How round the corners of a box are.</param>
-public sealed record PadMark(PadMarkKind Kind, PadBox Box, PadColour Colour, double Size = 0, string Text = "", bool Heavy = false, double Radius = 0);
+public sealed record PadMark(PadMarkKind Kind, PadBox Box, PadColour Colour, double Size = 0, string Text = "", bool Heavy = false, double Radius = 0)
+{
+    /// <summary>The part of the original's map a <see cref="PadMarkKind.Land"/> shows, in pixels of its picture.</summary>
+    public PadBox Source { get; init; }
+}
 
 /// <summary>How wide a text is in units of 1920 × 1080, by the font that draws it.</summary>
 public delegate double PadMeasure(string text, double size, bool heavy);
@@ -79,12 +84,12 @@ public static class PadPicture
     }
 
     /// <summary>The marks of the HUD, which lies over the world on a canvas of its own and never has the focus.</summary>
-    public static IReadOnlyList<PadMark> DrawHud(IReadOnlyList<PadElement> elements, PadMeasure measure)
+    public static IReadOnlyList<PadMark> DrawHud(IReadOnlyList<PadElement> elements, PadMeasure measure, GlyphFamily family = GlyphFamily.Xbox)
     {
         ArgumentNullException.ThrowIfNull(elements);
         ArgumentNullException.ThrowIfNull(measure);
         var marks = new List<PadMark>();
-        foreach (var element in elements) Element(marks, element, false, false, OnOwnPlate(elements, element), GlyphFamily.Xbox, measure);
+        foreach (var element in elements) Element(marks, element, false, false, OnOwnPlate(elements, element), family, measure);
         return marks;
     }
 
@@ -122,9 +127,38 @@ public static class PadPicture
         }
         if (element.Kind == PadElementKind.Ring)
         {
-            // Dark around light, so it is seen on snow and at night.
-            marks.Add(new(PadMarkKind.Ring, box, Dark, RingLine + 4));
-            marks.Add(new(PadMarkKind.Ring, box, Light, RingLine));
+            Edged(PadMarkKind.Ring, box, RingLine, 0);
+            return;
+        }
+        if (element.Kind == PadElementKind.Land)
+        {
+            marks.Add(new(PadMarkKind.Fill, box, Dark));
+            marks.Add(new(PadMarkKind.Land, box, Light) { Source = element.Source });
+            marks.Add(new(PadMarkKind.Frame, box, Border, 2));
+            return;
+        }
+        if (element.Kind == PadElementKind.Line) { Edged(PadMarkKind.Line, box, 4, 0); return; }
+        if (element.Kind == PadElementKind.Cursor)
+        {
+            var (middle, level, half) = (box.CentreX, box.CentreY, box.Width / 2);
+            Edged(PadMarkKind.Frame, box, 4, half);
+            foreach (var arm in new PadBox[] { new(middle - half, level, half - 8, 0), new(middle + 8, level, half - 8, 0), new(middle, level - half, 0, half - 8), new(middle, level + 8, 0, half - 8) }) Edged(PadMarkKind.Line, arm, 4, 0);
+            return;
+        }
+        if (element.Kind == PadElementKind.Spot)
+        {
+            // The hero is a wedge that points down at the place; everything else is round.
+            if (element.Tail is not null)
+            {
+                marks.Add(new(PadMarkKind.Tail, new(box.X - 5, box.Y - 4, box.Width + 10, box.Height + 7), Dark));
+                marks.Add(new(PadMarkKind.Tail, box, Light));
+                return;
+            }
+            marks.Add(new(PadMarkKind.Fill, box, element.Marked ? Light : Dark, Radius: box.Width / 2));
+            marks.Add(new(PadMarkKind.Frame, box, element.Marked ? Dark : Light, 3, Radius: box.Width / 2));
+            if (element.Text.Length == 0) return;
+            var wide = measure(element.Text, element.TextSize, true);
+            marks.Add(new(PadMarkKind.Text, new(box.CentreX - wide / 2, box.CentreY - element.TextSize / 2, wide, element.TextSize), element.Marked ? Dark : Light, element.TextSize, element.Text, true));
             return;
         }
         if (element.Kind == PadElementKind.Grid)
@@ -192,6 +226,13 @@ public static class PadPicture
             if (element.Struck && line.Length > 0) marks.Add(new(PadMarkKind.Fill, new(from, y + size * .58, width, 2), ink));
             y += pitch;
         }
+
+        // Dark around light, so it is seen on snow and at night.
+        void Edged(PadMarkKind kind, PadBox at, double line, double radius)
+        {
+            marks.Add(new(kind, at, Dark, line + 4, Radius: radius));
+            marks.Add(new(kind, at, Light, line, Radius: radius));
+        }
     }
 
     // A thing in its cells or in its place on the body. In focus and grey it is in hand over cells that are taken: its outline is red and of dashes. Out of focus its count stands on a dark ground, so it is read over any picture.
@@ -243,6 +284,18 @@ public static class PadPicture
         return free;
     }
 
+    /// <summary>The part of a line that lies in a box; null when none does.</summary>
+    internal static PadBox? Clip((double X, double Y) from, (double X, double Y) to, PadBox box)
+    {
+        var (dx, dy, first, last) = (to.X - from.X, to.Y - from.Y, 0d, 1d);
+        foreach (var (along, room) in new[] { (-dx, from.X - box.X), (dx, box.Right - from.X), (-dy, from.Y - box.Y), (dy, box.Bottom - from.Y) })
+        {
+            if (along == 0) { if (room < 0) return null; continue; }
+            if (along < 0) first = Math.Max(first, room / along); else last = Math.Min(last, room / along);
+        }
+        return first >= last ? null : new(from.X + dx * first, from.Y + dy * first, dx * (last - first), dy * (last - first));
+    }
+
     // What the pad tells stands at the left end of the line of prompts, in one or two lines that grow upwards.
     private static void Notice(List<PadMark> marks, string text, double from, double free, PadMeasure measure)
     {
@@ -264,6 +317,17 @@ public static class PadPicture
         ArgumentNullException.ThrowIfNull(measure);
         return Math.Ceiling(2 * Padding + (button == ControllerButtons.None ? 0 : Sign(ControllerGlyphs.Label(family, button), 0, 0, Light, measure).Width + 10) + measure(text, size, false)) + 1;
     }
+
+    /// <summary>The same for a trigger.</summary>
+    public static double PlateWidth(string text, double size, PromptTrigger trigger, GlyphFamily family, PadMeasure measure)
+    {
+        ArgumentNullException.ThrowIfNull(measure);
+        return Math.Ceiling(2 * Padding + SignWidth(ControllerButtons.None, trigger, family, measure) + 10 + measure(text, size, false)) + 1;
+    }
+
+    /// <summary>How wide the sign of a button or a trigger is.</summary>
+    public static double SignWidth(ControllerButtons button, PromptTrigger trigger, GlyphFamily family, PadMeasure measure) =>
+        Sign(PromptStrip.PadInputLabel(family, new("sign", PromptContext.Modal, string.Empty, button, trigger)), 0, 0, Light, measure).Width;
 
     // One letter stands in a circle, a longer name in a round box as wide as it needs; a drawn sign takes the place of a circle.
     private static (PadMark Mark, double Width) Sign(string label, double x, double middle, PadColour ink, PadMeasure measure)

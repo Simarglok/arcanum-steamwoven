@@ -87,13 +87,13 @@ public sealed class PadCharacterPageTests
         public int Points => Sheet.Session.QueryHeroExperience()!.UnspentPoints;
     }
 
-    private static Play Open(Sheet? sheet = null, bool toButton = false)
+    private static Play Open(Sheet? sheet = null, PadPutPageTests.Bar? bar = null)
     {
         sheet ??= new Sheet();
         var (frame, told) = (new PadPageFrame(sheet.Game), new List<string>());
         PadStack stack = null!;
         Action<bool>? finish = sheet.Editor is null ? null : on => { told.Add(on ? "on" : "back"); sheet.Game.Window = PadPages.OutsidePanel; };
-        var page = new PadCharacterPage(sheet, frame, () => stack, finish, toButton ? button => told.Add("button " + button) : null);
+        var page = new PadCharacterPage(sheet, frame, () => stack, finish, bar is null ? null : new(bar, () => stack, () => PadHoldMode.Hold));
         stack = new(PadOriginalPage.Pages(() => { }, frame, page)) { OpenPages = frame.Open, Menu = () => told.Add("menu") };
         sheet.Game.Window = sheet.Screen;
         sheet.Follow(stack, frame);
@@ -293,7 +293,7 @@ public sealed class PadCharacterPageTests
     [TestMethod]
     public void Another_persons_sheet_changes_nothing_and_LB_and_RB_lead_to_the_next_companion()
     {
-        var play = Open(new() { Person = Person() }, toButton: true).Go("skill 5");
+        var play = Open(new() { Person = Person() }, new()).Go("skill 5");
         Assert.AreEqual("Y Schemes, B Back", play.Pad.Prompts);
         Assert.AreEqual("Virgil", play.The("head").Text);
         play.Press(A, X, RB, LB, Y, A);
@@ -305,18 +305,24 @@ public sealed class PadCharacterPageTests
     [TestMethod]
     public void X_puts_one_of_the_four_skills_on_a_button_where_nothing_was_spent_on_it()
     {
-        var play = Open(toButton: true);
+        var bar = new PadPutPageTests.Bar();
+        var play = Open(bar: bar);
         foreach (var row in Enumerable.Range(0, 16))
         {
             play.Go($"skill {row}");
             var names = Enumerable.Range(0, 4).Any(button => HotkeyBarRules.ButtonSkill(button) == row);
-            Assert.AreEqual(names, play.Pad.Prompts.Contains("X To button", StringComparison.Ordinal), $"skill {row}");
-            if (names) play.Press(X);
+            Assert.AreEqual(names, play.Pad.Prompts.Contains("X To a button", StringComparison.Ordinal), $"skill {row}");
+            if (!names) continue;
+            play.Press(X);
+            Assert.IsTrue(play.Stack.Top is PadPutPage, $"skill {row}");
+            play.Press(A);
+            Assert.AreEqual((play.Page, $"skill {row}"), (play.Stack.Top, play.Stack.Focus), "the page is there again");
         }
-        Assert.AreEqual("PickPocket,Prowling,DisarmTraps,Repair", string.Join(",", play.Told.Select(told => told["button ".Length..]).OrderBy(name => name switch { "PickPocket" => 0, "Prowling" => 1, "DisarmTraps" => 2, _ => 3 })));
+        CollectionAssert.AreEquivalent(Enum.GetValues<SkillBarButton>().Select(HotkeyEntry.ForSkill).ToArray(), bar.Entries.Where(entry => !entry.IsEmpty).ToArray());
         play.Go($"skill {HotkeyBarRules.ButtonSkill(0)}").Press(A);
         Assert.Contains("X Take back", play.Pad.Prompts);
-        Assert.DoesNotContain("To button", Open().Go($"skill {HotkeyBarRules.ButtonSkill(0)}").Pad.Prompts, "where the screen of the buttons is not built, nothing offers it");
+        Assert.DoesNotContain("To a button", Open(NewHero(), bar).Go($"skill {HotkeyBarRules.ButtonSkill(0)}").Pad.Prompts, "a draft has no buttons yet");
+        Assert.DoesNotContain("To a button", Open().Go($"skill {HotkeyBarRules.ButtonSkill(0)}").Pad.Prompts, "without the choice of a button nothing offers it");
     }
 
     [TestMethod]
