@@ -15,8 +15,9 @@ internal sealed record PadMapName(string Id, double X, double Y, string Text, st
 /// <summary>
 /// The part of a picture of the original's that the page Map shows at its right side: which part, where a pixel of it lies on the page, and the marks over it.
 /// </summary>
+/// <param name="look">The look now; null: the usual one.</param>
 /// <param name="scale">Units of the page for one pixel of the original's picture.</param>
-internal sealed class PadMapView(double scale, PadMeasure measure)
+internal sealed class PadMapView(double scale, PadMeasure measure, Func<PadLook>? look = null)
 {
     /// <summary>Where the map stands on the page.</summary>
     public static readonly PadBox Box = new(700, PadPageFrame.Top, 1124, PadPageFrame.Bottom - PadPageFrame.Top);
@@ -99,14 +100,15 @@ internal sealed class PadMapView(double scale, PadMeasure measure)
     public (IReadOnlyList<PadElement> Marks, IReadOnlyList<PadElement> Names) Names(IEnumerable<PadMapName> names, IReadOnlyList<PadElement> over)
     {
         var (marks, plates, taken) = (new List<PadElement>(), new List<PadElement>(), new List<PadBox>());
+        var larger = look?.Invoke().Text ?? 1;
         foreach (var name in names.OrderByDescending(name => name.Chosen))
         {
             var ((x, y), size) = (On(name.X, name.Y), name.Sign.Length > 0 ? SignSpot : Spot);
             if (!Fits(x, y, size / 2)) continue;
             marks.Add(new($"spot {name.Id}", PadElementKind.Spot, Round(x, y, size), name.Sign, name.Sign.Length > 0 ? NameSize : 0) { Marked = name.Chosen, Tap = new(name.Row) });
-            var width = Math.Min(MostNameWidth, Math.Ceiling(measure(name.Text, NameSize, name.Chosen)) + 2 * PadPicture.Padding);
+            var width = Math.Min(MostNameWidth * larger, Math.Ceiling(measure(name.Text, NameSize, name.Chosen)) + 2 * PadPicture.Padding);
             // Only the chosen one takes the room for more than a line.
-            var height = name.Chosen ? NameHeight - NameSize + Math.Ceiling(PadPicture.TextHeight(name.Text, width - 2 * PadPicture.Padding, NameSize, true, measure)) : NameHeight;
+            var height = name.Chosen ? NameHeight - NameSize + Math.Ceiling(PadPicture.TextHeight(name.Text, width - 2 * PadPicture.Padding, NameSize, true, measure) * larger) : NameHeight + NameSize * (larger - 1);
             // Above and below it is far enough for a point at the same height beside the mark.
             var (by, off) = (Math.Max(Spot, size / 2 + 4), Point / 2 + 2);
             // Beside the mark, else over or under it: in its middle, or toward one side as far as the map goes.

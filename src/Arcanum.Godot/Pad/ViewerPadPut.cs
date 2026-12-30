@@ -9,6 +9,7 @@ namespace Arcanum.TerrainViewer;
 /// <summary>What the pad lays on the ten slots in the client: the same requests of the session as a drag onto the hotkey bar, with the same sounds.</summary>
 internal sealed class ViewerPadPut(ViewerScene scene, IViewerPadSlotsPort client, IViewerPadChoicePort game, ViewerPadSlots bar, ViewerPad pad) : IPadPutPort
 {
+    public PadLook Look => pad.Look;
     public IReadOnlyList<PadSlot> Slots => bar.Slots;
     public GlyphFamily Family => bar.Family;
     public void Tell(string text) => pad.Tell(text);

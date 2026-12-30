@@ -364,6 +364,20 @@ With HD Off the text is drawn in the virtual screen and reduced with it: 18 unit
 - **Touch:** a finger uses the prompts and the elements ([touch](#touch-arc-gpad-6625)).
 - **Check:** `./arcanum smoke pr --stages pad`; `--env ARC_PAD_CAPTURE=PREFIX` saves pictures of a sample layer and of a talk.
 
+#### The size of the text and the margin (ARC-GPAD-6627)
+
+- **Two options** on the page **Gamepad** of the options, saved in `arcanum.cfg`: **Pad Text** (`pad text`: `normal`, `larger`, `largest` for 100, 125 and 150 %) and **Pad Margin** (`pad margin`: `screen`, `television`). They act at once, also on the page that is open. 100 % and Screen are the default and change nothing of the picture.
+  The page also holds Walk and Run, Answers Wait and Near Slots, which stood on the page Video. It is there in both rule modes; the original's own lines stay where they were.
+- **`PadLook`** is the choice as the layouts read it: the factor of the text, and the margin: 32 units, or 96 at the sides and 54 above and below. Units are those of 1920 × 1080 and go with the view.
+- **A page names the usual size of a text, never the larger one.** `Measure` of its port takes the usual size and gives the width the text has now. Then one of two holds:
+  - `PadGrowth` lays the page out for the larger text by itself: a box grows with its text and pushes what lies below it, a question grows around its middle, a column that no longer fits scrolls with the focus, and one without a focus with the right stick or a finger on "Right stick: more". The tabs share their line and shrink, at most to the usual size.
+  - A page with `FitsText` lays itself out with the look of its port: the world, the turn, the choice of a target and its menu, the slots, the talk, reading.
+- **Prompts** stay in one line at every size. Where they have no room they are smaller than chosen, never smaller than 22.
+- **The margin** of a television moves what stood nearer to the edge: the talk and the page that puts a thing on a button. The other pages and the HUD keep 96 and 54 with either margin.
+- **On a television** the [rules](../ui/console-interface/rules.md) ask for 26 for labels too. Labels have 22 at 100 %, so choose 125 % there (27.5).
+- **Not changed by the options:** the original's windows, and the main menu, the ready heroes, the new character, the options and the saves, which keep the original's pictures.
+- **Check:** `PadTextSizeTests` lays out every page at three sizes and two margins and finds texts that are cut, that meet, that leave the margin or that no scrolling shows. The stage `pad` changes both options over every open page; the stages `options` and `menu` change and save them. `--env ARC_PAD_LOOK=150-tv` with `ARC_PAD_CAPTURE` or `ARC_PAD_TURN_CAPTURE` saves the pictures at a size (`125`, `150`) and with the margin (`-tv`).
+
 #### The talk (ARC-GPAD-6597)
 
 `PadTalkPage` (`src/Arcanum.Presentation/Pad`) shows the open conversation and orders the window of the talk through `IPadTalkPort` (`ViewerPadTalk` in the client), as a click or a digit does. So sounds, scripts and the windows an answer opens are the same.
@@ -371,8 +385,8 @@ With HD Off the text is drawn in the virtual screen and reduced with it: 18 unit
 - **The picture:** the line stands on a plate over the head of the speaker, with a tail that points at them, inside the edges and over the answers. The answers are a list below, in the order of the talk, without numbers, skills or prices. All text is 26 units high. A talk that is too
   high for the screen gets wider plates; every installed line fits with its five longest answers (`PadTalkPageTests`, opt-in `DAT_ROOT`).
 - **The original's band and bubble** are open but not drawn while the pad is in hand (`AreaConversationPanel.StandsBack`); with the mouse or a key, and behind a screen without a layer such as the game menu, they stand there as before. Other people's bubbles stay.
-- **A** gives the answer in focus; a new line, or other answers to the same line, begins at its first answer. **Answers Wait** (page Video of the options, line `answers wait` of `arcanum.cfg`: `off`, `quarter`, `half`; 1/4 second by default) is the time after a new line, and after a menu or a question over the talk closed, in which no answer is taken, and a press that began before the line or in that time never
-  gives one. It stands on the page Video because the page Controls has no free place. Mouse and digits do not wait. With the mouse or a key in hand, A over a talk that waits for an answer only takes the pad in hand.
+- **A** gives the answer in focus; a new line, or other answers to the same line, begins at its first answer. **Answers Wait** (page Gamepad of the options, line `answers wait` of `arcanum.cfg`: `off`, `quarter`, `half`; 1/4 second by default) is the time after a new line, and after a menu or a question over the talk closed, in which no answer is taken, and a press that began before the line or in that time never
+  gives one. Mouse and digits do not wait. With the mouse or a key in hand, A over a talk that waits for an answer only takes the pad in hand.
 - **B** moves the focus to the last answer with the transition `Exit`, `ScriptLine` or `FinalLine`, else to the last one, and gives none. An answer the runtime cannot run is grey and skipped. A talk that is over, never began or has no answer to give shows "Close".
 - **Check:** the stage `pad` plays a talk to its end in both rule modes, with HD on and off; the stage `altar` gives the answer that opens the world map in a talk a script opened.
 
@@ -469,7 +483,7 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 #### The ten slots and the two last actions (ARC-GPAD-6611)
 
 - **The same records** as the keys 1 to 0 and the bar of the original (`QueryHotkeys`), in that order: 1 to 4 lie on X, Y, RB and RT, 5 to 10 on X, Y, RB, RT, A and B with LT. The two last actions lie on D-pad left and right with LT, the names of everything near on D-pad up, the companions on D-pad down. The game remembers as a last action only what was chosen from its lists of spells and skills, never what a slot did.
-- **In view** stand the four near ones, each with its button, its name and what is left of the thing, the fatigue a spell costs, or that it is a skill. The line **Near Slots** (page Video of the options, `near slots` in `arcanum.cfg`: `always`, `fight`; always by default) hides them outside a fight; their buttons work all the same.
+- **In view** stand the four near ones, each with its button, its name and what is left of the thing, the fatigue a spell costs, or that it is a skill. The line **Near Slots** (page Gamepad of the options, `near slots` in `arcanum.cfg`: `always`, `fight`; always by default) hides them outside a fight; their buttons work all the same.
 - **LT** held brings the others until it is let go; a tap (under 0.3 s) keeps them open for one use, and a second tap closes them. With Hold: Toggle every press counts as a tap. The world goes on under them and the left stick still walks; in a fight without rounds it stands still, as Pad Pause has it.
 - **A press** goes the way of the key (`PressHotkey`, `PressRecentAction`), so every guard, message and cost is the key's. What needs a target opens [the choice](#the-choice-of-a-target-arc-gpad-6610); there the slot's own button does what A does (the slots 5 to 8 with LT, and without it when LT was only tapped or Hold: Toggle is on), and another slot that chooses a target takes the place of the choice; prowling, or a thing that is put on, leaves it open with the slot that opened it. B always leaves, so slot 10 is confirmed with A. The rule of two quick presses holds for A and for the slots: the same button pressed again within `PadStack.QuietAfterA` does nothing when the slot did something and opened no choice, also when it is another slot by then (5 after a tap of LT, then 1).
 - **Grey** is what cannot act now, with the reason (`PadSlots.Of`): dead, unconscious, not your turn, few points, too tired, no use here. Every reason is an answer of the game's own test; "too tired" is `ForecastCast`, which the Original rules do not tell, and which refuses only a spell that would take the hero more than 15 under nothing. A grey slot is still pressed through the game, and the whole reason is told unless the game posted a message itself.
@@ -567,7 +581,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 #### The sticks in the world (ARC-GPAD-6596)
 
 - **Walk and run.** A push up to the border walks, beyond it runs: from 0.8 of the way between the deadzone and the edge, and a walk again below 0.7 (`PadGait`). The stick's speed setting does not move the border. It holds from the first push on, also when the mouse was used last.
-  The option **Walk and Run** (`pad gait`: `tilt` or `switch`) makes it a switch on the left stick instead, which walks at first. It stands on the page Video, because the page Controls is full. The choice goes into
+  The option **Walk and Run** (`pad gait`: `tilt` or `switch`) makes it a switch on the left stick instead, which walks at first. It stands on the page Gamepad. The choice goes into
   the hero's held walk ([gait](../world/gait-runtime.md)); what he then does is the game's.
 - **Left stick pressed:** the skill bar's Prowling button, or the switch.
 - **Right stick:** it pans. Pressed it shows the next step of the zoom, after the last the first: the whole steps of the Steamwoven look, else 1, 2 and 4 times. Held it centres the view on the hero, as the key Home does. With Pad Holds on Toggle

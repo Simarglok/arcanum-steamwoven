@@ -29,6 +29,7 @@ public sealed class PadReadingPageTests
         public void Turn(int by) { Turned.Add(by); Spread.At += by; }
         public void Close() => Game.Window = PadLayer.World;
         public double Measure(string text, double size, bool heavy) => Game.Measure(text, size, heavy) * Wider;
+        public PadLook Look => TestLook.Now;
 
         // The game takes the open window away and puts the document in its place.
         public void Read(AreaReadingArtDocument document, string? thing, bool bag)
@@ -296,26 +297,31 @@ public sealed class PadReadingPageTests
                 if (document.Body.Count == 0) continue;
                 counts[kind] = counts.GetValueOrDefault(kind) + 1;
                 var art = AreaReading.View(document, texts, 0, AreaHoverIndex.TextProfile, null)!.Art!;
-                var play = new Play().Read(art, "A thing");
-                var read = new System.Text.StringBuilder(string.Concat(play.Lines));
-                var where = $"{kind} {start}";
-                // Every line in sight, one press after the other: three new lines each time.
-                for (var guard = 0; guard < 2_000 && play.Page.Can(PadReadingPage.After, null); guard++)
+                // At the usual size and at the larger ones.
+                foreach (var look in new[] { PadLook.Usual, new PadLook(1.25, false), new PadLook(1.5, true) }) TestLook.With(look, () =>
                 {
-                    var before = play.Page.Elements().Where(element => element.Kind == PadElementKind.Reading).Select(element => element.Id).ToHashSet();
-                    play.Page.Move(PadDirection.Down, false);
-                    read.Append(string.Concat(play.Page.Elements().Where(element => element.Kind == PadElementKind.Reading && !before.Contains(element.Id)).Select(element => element.Text)));
-                }
-                most = Math.Max(most, read.Length);
-                if (play.Page.Can(PadReadingPage.After, null)) faults.Add(where + " has no end");
-                var sheet = Letters(read.ToString());
-                foreach (var message in document.Body.Where(message => message.Font is not (PadReadingText.BookDrawings or PadReadingText.NewsDrawings)))
-                {
-                    var told = Letters(Arcanum.Data.Messages.MesText.Decode(System.Text.Encoding.Latin1.GetBytes(message.Text), AreaHoverIndex.TextProfile).Text ?? message.Text);
-                    if (!sheet.Contains(told, StringComparison.Ordinal)) faults.Add($"{where}, message {message.Number}, is not whole");
-                }
-                if (PadPicture.Draw(play.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, play.Desk.Measure).FirstOrDefault(mark => mark.Text.EndsWith('…')) is { } cut) faults.Add($"{where} is cut at {cut.Text.Length} letters");
-                faults.AddRange(PadLayerCheck.Faults(play.Page));
+                    var play = new Play().Read(art, "A thing");
+                    play.Stack.Type = () => new(look, PadTextSizeTests.Measure, GlyphFamily.Xbox);
+                    var read = new System.Text.StringBuilder(string.Concat(play.Lines));
+                    var where = $"{kind} {start} at {look.Text}";
+                    // Every line in sight, one press after the other: three new lines each time.
+                    for (var guard = 0; guard < 2_000 && play.Page.Can(PadReadingPage.After, null); guard++)
+                    {
+                        var before = play.Page.Elements().Where(element => element.Kind == PadElementKind.Reading).Select(element => element.Id).ToHashSet();
+                        play.Page.Move(PadDirection.Down, false);
+                        read.Append(string.Concat(play.Page.Elements().Where(element => element.Kind == PadElementKind.Reading && !before.Contains(element.Id)).Select(element => element.Text)));
+                    }
+                    most = Math.Max(most, read.Length);
+                    if (play.Page.Can(PadReadingPage.After, null)) faults.Add(where + " has no end");
+                    var sheet = Letters(read.ToString());
+                    foreach (var message in document.Body.Where(message => message.Font is not (PadReadingText.BookDrawings or PadReadingText.NewsDrawings)))
+                    {
+                        var told = Letters(Arcanum.Data.Messages.MesText.Decode(System.Text.Encoding.Latin1.GetBytes(message.Text), AreaHoverIndex.TextProfile).Text ?? message.Text);
+                        if (!sheet.Contains(told, StringComparison.Ordinal)) faults.Add($"{where}, message {message.Number}, is not whole");
+                    }
+                    if (PadPicture.Draw(play.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, PadTextSizeTests.Measure).FirstOrDefault(mark => mark.Text.EndsWith('…')) is { } cut) faults.Add($"{where} is cut at {cut.Text.Length} letters");
+                    faults.AddRange(PadLayerCheck.Faults(play.Page));
+                });
             }
         Console.WriteLine($"{string.Join(", ", counts)} longest={most} faults={faults.Count}");
         foreach (var kind in new[] { WrittenSubtype.Book, WrittenSubtype.Note, WrittenSubtype.Newspaper, WrittenSubtype.Plaque }) Assert.IsGreaterThan(10, counts.GetValueOrDefault(kind), kind.ToString());

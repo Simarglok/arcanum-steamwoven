@@ -43,6 +43,7 @@ public sealed class PadStack : IPadLayers
     private readonly PadPages _pages;
     private readonly List<IPadPage> _own = [];
     private readonly Dictionary<string, PadFocus> _focus = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PadGrowth> _growth = new(StringComparer.Ordinal);
     private readonly PadActions _actions = new();
     private readonly PadSteps _steps = new();
     private IPadPage _screen;
@@ -69,6 +70,12 @@ public sealed class PadStack : IPadLayers
     /// <summary>What the pad tells for some seconds beside the prompts of any layer; null when nothing.</summary>
     public Func<string?>? Notice { get; init; }
 
+    /// <summary>The look the player chose and how its text is measured; null: the usual one.</summary>
+    public Func<PadType>? Type { get; set; }
+
+    /// <summary>Where the line of prompts is free from: the HUD stands at its left end.</summary>
+    public double LineFrom { get; set; }
+
     /// <summary>For so many seconds after an A that gave an order, or after which another layer or window came on top, a further press of A does nothing, on no layer and in no window of the
     /// original's below. A page whose A is meant to be pressed in quick succession says so (<see cref="IPadPage.Quick"/>). No option of the player changes it: Answers Wait is the talk's own time, and there the longer of the two
     /// counts for a second A.</summary>
@@ -84,6 +91,16 @@ public sealed class PadStack : IPadLayers
 
     /// <summary>The layers from the lowest up, as they are drawn.</summary>
     public IReadOnlyList<IPadPage> Layers => _question is null ? [_screen, .. _own] : [_screen, .. _own, _question];
+
+    /// <summary>What a layer shows, with its text in the player's size. Everything that draws, focuses or touches asks this.</summary>
+    public IReadOnlyList<PadElement> Elements(IPadPage page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        var elements = page.Elements();
+        return Type?.Invoke() is not { Look.Text: > 1 } type ? elements : GrowthOf(page).Lay(page, elements, FocusOf(page).Current, type);
+    }
+
+    private PadGrowth GrowthOf(IPadPage page) => _growth.TryGetValue(page.Layer.Id, out var growth) ? growth : _growth[page.Layer.Id] = new();
 
     /// <summary>The element that has the focus on the top layer. Every layer keeps its own while others lie over it and after it closed.</summary>
     public string? Focus => FocusOf(Top).Current;
@@ -207,6 +224,7 @@ public sealed class PadStack : IPadLayers
         }
         if (_actions.Started(PadLayer.Menu)) { Menu?.Invoke(); return; }
         if (_actions.Started(PagesRow.Id)) { OpenPages?.Invoke(); return; }
+        GrowthOf(page).Stick(frame.RightStick.Y, seconds);
         if (!page.Layer.StickMovesFocus) page.Stick(frame.LeftStick, seconds);
         var own = page.Layer.Rows.Entries.Aggregate(ControllerButtons.None, (all, row) => all | row.Button);
         if (_steps.Update(frame, Directions & ~own, page.Layer.StickMovesFocus, seconds, out var again) is var step and not PadDirection.None && !page.Move(step, again)) focus.Move(step, again);
@@ -241,6 +259,7 @@ public sealed class PadStack : IPadLayers
     {
         var page = Top;
         Shown(page);
+        if (action == PadGrowth.More) return GrowthOf(page).Turn();
         if (!page.Can(action, element)) return false;
         page.Do(action, element);
         return true;
@@ -311,7 +330,7 @@ public sealed class PadStack : IPadLayers
         return acting;
     }
 
-    private PadFocus Shown(IPadPage page) { var focus = FocusOf(page); focus.Show(page.Elements()); return focus; }
+    private PadFocus Shown(IPadPage page) { var focus = FocusOf(page); focus.Show(Elements(page)); return focus; }
 
     private PadFocus FocusOf(IPadPage page) => _focus.TryGetValue(page.Layer.Id, out var focus) ? focus : _focus[page.Layer.Id] = new(page.Layer.FirstFocus);
 }

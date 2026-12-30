@@ -52,7 +52,7 @@ public partial class ViewerToolsApp
                 await press(JoyButton.DpadLeft);
                 require(_mainMenu.Options!.Difficulty == difficulty, $"{look}: left changes it back");
                 await press(JoyButton.LeftShoulder);
-                require(_mainMenu.Page == AreaOptionsPage.Controls, $"{look}: LB turns the page: {_mainMenu.Page}");
+                require(_mainMenu.Page == AreaOptionsPage.Gamepad, $"{look}: LB turns the page: {_mainMenu.Page}");
                 await press(JoyButton.RightShoulder);
                 require(_mainMenu.Page == AreaOptionsPage.Game, $"{look}: RB turns it back: {_mainMenu.Page}");
                 await press(JoyButton.B);
@@ -223,7 +223,7 @@ public partial class ViewerToolsApp
             for (long until = 0; _mainMenu is not null && SmokeWaiting(ref until);) await frames(1);
             require(_mainMenu is null, "the quick save of the menu is made");
             await press(JoyButton.Start); await press(JoyButton.DpadDown); await Shot("menu");
-            await press(JoyButton.DpadDown); await press(JoyButton.DpadDown); await press(JoyButton.A); await press(JoyButton.LeftShoulder); await Shot("options"); await press(JoyButton.LeftShoulder); await press(JoyButton.LeftShoulder); await Shot("options-video");
+            await press(JoyButton.DpadDown); await press(JoyButton.DpadDown); await press(JoyButton.A); await press(JoyButton.LeftShoulder); await Shot("options-gamepad"); await press(JoyButton.LeftShoulder); await Shot("options");
             await press(JoyButton.B); await press(JoyButton.DpadUp); await press(JoyButton.DpadUp); await press(JoyButton.DpadUp); await press(JoyButton.A);
             for (long until = 0; !SaveListOpen && SmokeWaiting(ref until);) await frames(1);
             require(SaveListOpen, "the list of saves is open");

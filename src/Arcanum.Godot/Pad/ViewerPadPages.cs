@@ -134,8 +134,8 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
                 new PadReadingPage(new ViewerPadReading(_pad, _client), () => Frame.Return(PadTab.Inventory)),
                 new PadRestPage(this, Frame, () => _pad.Layers.Held(rest)),
                 _fate,
-                new PadLandMapPage(LandMap, Frame, () => _pad.Layers, Measure),
-                new PadTownMapPage(TownMap, Frame, () => _pad.Layers, Measure),
+                new PadLandMapPage(LandMap, Frame, () => _pad.Layers, Measure, () => _pad.Look),
+                new PadTownMapPage(TownMap, Frame, () => _pad.Layers, Measure, () => _pad.Look),
                 new PadSchematicsPage(_schematics, Frame, () => _pad.Layers.Held(schematics), id => _pad.Layers.SetFocus(schematics, id)),
                 new PadSpellsPage(new ViewerPadSpells(_pad.Scene, _client, Measure), Frame, () => _pad.Layers.Held(PadPages.Spells), id => _pad.Layers.SetFocus(id), _pad.Put),
             ];
@@ -146,7 +146,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     public PadAmountPage? Amount => _amount.Asked ? _amount : null;
 
     public double Seconds => _pad.ControllerNow;
-    public double Measure(string text, double size, bool heavy) => _pad.EnsureCanvas().Measure(text, size, heavy);
+    public double Measure(string text, double size, bool heavy) => _pad.Measure(text, size, heavy);
 
     public (PadOpening Opening, string Why) Open(PadTab tab)
     {

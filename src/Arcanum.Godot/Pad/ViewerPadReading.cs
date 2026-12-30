@@ -17,5 +17,6 @@ internal sealed class ViewerPadReading(ViewerPad pad, IViewerPadPagesHost client
     public bool CanTurn(int by) => Open is { } panel && (panel.ArtMode ? by < 0 ? panel.ArtView.HasPrevious : panel.ArtView.HasNext : panel.View is { } view && (by < 0 ? view.HasPrevious : view.HasNext));
     public void Turn(int by) => Open?.PressPage(by);
     public void Close() => Open?.PressClose();
-    public double Measure(string text, double size, bool heavy) => pad.EnsureCanvas().Measure(text, size, heavy);
+    public double Measure(string text, double size, bool heavy) => pad.Measure(text, size, heavy);
+    public PadLook Look => pad.Look;
 }

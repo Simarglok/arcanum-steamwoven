@@ -275,7 +275,7 @@ public partial class ViewerToolsApp
     private async Task PadCapturesAsync(string prefix, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<Task> shift, Action<bool, string> require)
     {
         var panel = _gameBarPanel!;
-        var (settings, suspended, window, hud) = (_gameSettings with { Control = ControlChoice.Gamepad }, SteamwovenHud.Suspended, GetWindow(), _hud?.Visible ?? false);
+        var (settings, suspended, window, hud) = (_gameSettings with { Control = ControlChoice.Gamepad, PadPreferences = PadLookForCaptures(_gameSettings.PadPreferences) }, SteamwovenHud.Suspended, GetWindow(), _hud?.Visible ?? false);
         var (mode, aspect, content, factor) = (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize, window.ContentScaleFactor);
         if (_hud is not null) _hud.Visible = false;
         _gameSettings = settings; ConfigureControllers();

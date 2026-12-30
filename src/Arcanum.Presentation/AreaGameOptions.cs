@@ -22,7 +22,7 @@ public enum AreaOption
     Brightness, TextDuration, Floats, FloatSpeed, CombatTaunts,
     Effects, Voice, Music,
     Rules, ControlScheme, PromptStyle, EvidenceLog,
-    PadPause, PadHolds, LeftDeadzone, LeftSensitivity, RightDeadzone, RightSensitivity, PadGait, AnswersWait, NearSlots,
+    PadPause, PadHolds, LeftDeadzone, LeftSensitivity, RightDeadzone, RightSensitivity, PadGait, AnswersWait, NearSlots, PadText, PadMargin,
 }
 
 /// <param name="Max">The original's highest value (a slider's 10 unless its record says otherwise, a list's last message number; a
@@ -78,7 +78,7 @@ public static class AreaOptionTable
     /// <summary>ARC-GPAD-1374, ARC-GPAD-1463: the pad controls' values (project lists, no game file): <see cref="ControlChoice"/> (the
     /// Controls line) and <see cref="Arcanum.Input.PromptStyle"/> in their order, the pad pause off and on, and <see cref="PadHoldMode"/> in its order.</summary>
     public const string ControlSchemes = "project:control scheme", PromptStyles = "project:prompt style",
-        PadPauses = "project:pad pause", PadHoldModes = "project:pad holds", PadGaits = "project:pad gait", AnswersWaits = "project:answers wait", NearSlotsShown = "project:near slots";
+        PadPauses = "project:pad pause", PadHoldModes = "project:pad holds", PadGaits = "project:pad gait", AnswersWaits = "project:answers wait", NearSlotsShown = "project:near slots", PadTexts = "project:pad text", PadMargins = "project:pad margin";
 
     /// <summary>Every control of the original's table (0x5CCD78, three pages of eight slots; OP2).</summary>
     public static IReadOnlyList<AreaOptionControl> All { get; } = Array.AsReadOnly(new AreaOptionControl[]
@@ -121,17 +121,18 @@ public static class AreaOptionTable
         new(AreaOption.LeftSensitivity, AreaOptionsPage.Controls, 5, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "left stick sensitivity", StickTuning.Middle, null, Project: true),
         new(AreaOption.RightDeadzone, AreaOptionsPage.Controls, 6, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "right stick deadzone", StickTuning.Middle, null, Project: true),
         new(AreaOption.RightSensitivity, AreaOptionsPage.Controls, 7, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "right stick sensitivity", StickTuning.Middle, null, Project: true),
-        // The page Controls is full.
-        new(AreaOption.PadGait, AreaOptionsPage.Video, 5, AreaOptionKind.List, 1, 1, PadGaits, "pad gait", (int)PadGaitChoice.Tilt, null, Project: true),
-        // With the times of the texts.
-        new(AreaOption.AnswersWait, AreaOptionsPage.Video, 6, AreaOptionKind.List, 2, 2, AnswersWaits, "answers wait", (int)PadAnswersWait.Quarter, null, Project: true),
-        new(AreaOption.NearSlots, AreaOptionsPage.Video, 7, AreaOptionKind.List, 1, 1, NearSlotsShown, "near slots", (int)PadNearSlots.Always, null, Project: true),
+        // The page Controls is full: what the gamepad interface looks like and how it waits has a page of its own.
+        new(AreaOption.PadGait, AreaOptionsPage.Gamepad, 2, AreaOptionKind.List, 1, 1, PadGaits, "pad gait", (int)PadGaitChoice.Tilt, null, Project: true),
+        new(AreaOption.AnswersWait, AreaOptionsPage.Gamepad, 3, AreaOptionKind.List, 2, 2, AnswersWaits, "answers wait", (int)PadAnswersWait.Quarter, null, Project: true),
+        new(AreaOption.NearSlots, AreaOptionsPage.Gamepad, 4, AreaOptionKind.List, 1, 1, NearSlotsShown, "near slots", (int)PadNearSlots.Always, null, Project: true),
+        new(AreaOption.PadText, AreaOptionsPage.Gamepad, 0, AreaOptionKind.List, 2, 2, PadTexts, "pad text", (int)PadTextSize.Normal, null, Project: true),
+        new(AreaOption.PadMargin, AreaOptionsPage.Gamepad, 1, AreaOptionKind.List, 1, 1, PadMargins, "pad margin", (int)Arcanum.Input.PadMargin.Screen, null, Project: true),
     });
 
     public static AreaOptionControl Of(AreaOption option) => All[(int)option];
 
     /// <summary>A page's controls in slot order (hidden ones included).</summary>
-    public static IReadOnlyList<AreaOptionControl> Page(AreaOptionsPage page) => All.Where(control => control.Page == page).ToArray();
+    public static IReadOnlyList<AreaOptionControl> Page(AreaOptionsPage page) => All.Where(control => control.Page == page).OrderBy(control => control.Slot).ToArray();
 
     /// <summary>A page Steamwoven offers: one with a shown control.</summary>
     public static bool Offered(AreaOptionsPage page) => All.Any(control => control.Page == page && control.Shown);
@@ -171,6 +172,8 @@ public sealed record AreaGameOptions(int Difficulty, int CombatMode, bool AutoAt
         AreaOption.RightSensitivity => Schemes.Preferences.RightStick.Sensitivity,
         AreaOption.AnswersWait => (int)Schemes.Preferences.AnswersWait,
         AreaOption.NearSlots => (int)Schemes.Preferences.NearSlots,
+        AreaOption.PadText => (int)Schemes.Preferences.TextSize,
+        AreaOption.PadMargin => (int)Schemes.Preferences.Margin,
         AreaOption.Floats => Floats,
         AreaOption.FloatSpeed => FloatSpeed,
         AreaOption.CombatTaunts => CombatTaunts ? 1 : 0,
@@ -405,6 +408,7 @@ public sealed class AreaOptionsTexts
         [AreaOption.PadGait] = "Walk and Run",
         [AreaOption.AnswersWait] = "Answers Wait",
         [AreaOption.NearSlots] = "Near Slots",
+        [AreaOption.PadText] = "Pad Text", [AreaOption.PadMargin] = "Pad Margin",
     };
     private static readonly IReadOnlyDictionary<string, string[]> ProjectControlValues = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
@@ -417,6 +421,8 @@ public sealed class AreaOptionsTexts
         [AreaOptionTable.PadGaits] = ["By tilt", "By switch"],
         [AreaOptionTable.AnswersWaits] = ["Off", "1/4 second", "1/2 second"],
         [AreaOptionTable.NearSlotsShown] = ["Always", "In a fight"],
+        [AreaOptionTable.PadTexts] = ["100 %", "125 %", "150 %"],
+        [AreaOptionTable.PadMargins] = ["Screen", "Television"],
     };
     private readonly Func<string, int, string?> _original;
 

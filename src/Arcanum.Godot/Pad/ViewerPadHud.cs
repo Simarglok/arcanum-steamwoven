@@ -43,7 +43,7 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
 
     private readonly PadHudMessages _messages = new();
     private double _seconds, _asideUntil = double.NegativeInfinity;
-    private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View, IReadOnlyList<PadElement> Slots, GlyphFamily Family)? _stamp;
+    private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View, IReadOnlyList<PadElement> Slots, GlyphFamily Family, PadLook Look)? _stamp;
 
     /// <summary>The HUD stands in place of the strips, by the last frame.</summary>
     public bool Stands { get; private set; }
@@ -65,8 +65,9 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
     /// <param name="shows">The screen shows the HUD.</param>
     /// <param name="seconds">A clock in real time.</param>
     /// <param name="notice">What stands beside the prompts now.</param>
+    /// <param name="look">The size of the text the player chose.</param>
     /// <param name="slots">The slots that stand in view, the same list as long as nothing changed.</param>
-    public void Sync(bool plays, bool shows, double seconds, float opacity, string? notice, IReadOnlyList<PadElement> slots, GlyphFamily family)
+    public void Sync(bool plays, bool shows, double seconds, float opacity, string? notice, IReadOnlyList<PadElement> slots, GlyphFamily family, PadLook look)
     {
         _seconds = seconds;
         _messages.Step(client.MessageLog, seconds, notice);
@@ -75,12 +76,12 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
         Stand(plays && seconds >= _asideUntil && client.HudFits && (shows || Stands && client.HudWaits));
         if (!Stands || scene.Session is not { } session) { Canvas?.Clear(); return; }
         if (Canvas is null) client.AddLayer(Canvas = new("PadHud", Number));
-        var stamp = (ObjectMark.Of(session), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs / 60_000, client.BarLights.LitMask, _messages.Shown, (long)(seconds / AskAgain), client.ViewSize, slots, family);
+        var stamp = (ObjectMark.Of(session), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs / 60_000, client.BarLights.LitMask, _messages.Shown, (long)(seconds / AskAgain), client.ViewSize, slots, family, look);
         if (_stamp != stamp)
         {
             _stamp = stamp;
             var facts = PadHudFacts.Read(session, client.HeroCounter(session), client.BarLights, client.HudCompanions(session), client.CombatantName, client.SpellName);
-            Canvas.ShowHud(measure => Elements = [.. Values = facts is null ? [] : PadHud.Elements(facts, _messages.Shown, measure), .. slots], family);
+            Canvas.ShowHud(measure => Elements = [.. Values = facts is null ? [] : PadHud.Elements(facts, _messages.Shown, measure, look), .. slots], family, look);
         }
         Canvas.Stand(opacity);
     }

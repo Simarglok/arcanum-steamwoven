@@ -19,30 +19,32 @@ public sealed class PadTargetPlate
 
     /// <param name="button">The sign before the word; none for a word that only tells why A does nothing.</param>
     /// <param name="keep">What the plate must not cover besides the target and the HUD.</param>
-    public IReadOnlyList<PadElement> Elements(PadWorldTarget target, PadTargetWord word, ControllerButtons button, IReadOnlyList<PadBox> keep, PadBox free, GlyphFamily family, PadMeasure measure)
+    public IReadOnlyList<PadElement> Elements(PadWorldTarget target, PadTargetWord word, ControllerButtons button, IReadOnlyList<PadBox> keep, PadBox free, GlyphFamily family, PadMeasure measure, PadLook? look = null)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(measure);
+        var larger = (look ?? PadLook.Usual).Text;
+        var (most, pitch) = (Widest * larger, LineHeight * larger);
         if (_placed != target.Key) { _placed = target.Key; _plate.Forget(); }
         var elements = new List<PadElement>();
         double Wide(string text, double size, ControllerButtons sign) => text.Length == 0 ? 0 : PadPicture.PlateWidth(text, size, sign, family, measure);
-        var (name, act) = (Math.Min(Wide(target.Name, NameSize, ControllerButtons.None), Widest), Wide(word.Text, LineSize, button));
+        var (name, act) = (Math.Min(Wide(target.Name, NameSize, ControllerButtons.None), most), Wide(word.Text, LineSize, button));
         var head = name + act + (name > 0 && act > 0 ? Gap : 0);
-        var lines = target.Lines.Count == 0 ? 0 : Math.Min(Widest, target.Lines.Max(line => 2 * Side + measure(line.Text, LineSize, false) + measure(line.Detail, LineSize, false)
+        var lines = target.Lines.Count == 0 ? 0 : Math.Min(most, target.Lines.Max(line => 2 * Side + measure(line.Text, LineSize, false) + measure(line.Detail, LineSize, false)
             + (line.Text.Length > 0 && line.Detail.Length > 0 ? 24 : 0) + 2));
         if (head == 0 && lines == 0) return elements;
         var top = head > 0 ? Row + (lines > 0 ? Gap : 0) : 0;
-        var box = _plate.Place(Math.Max(head, lines), top + (lines > 0 ? target.Lines.Count * LineHeight + 12 : 0), target.Body, [.. keep, .. HudPlaces], free);
+        var box = _plate.Place(Math.Max(head, lines), top + (lines > 0 ? target.Lines.Count * pitch + 12 : 0), target.Body, [.. keep, .. HudPlaces], free);
         var x = Math.Round(box.CentreX - head / 2);
         var y = Math.Round(box.Y);
         if (name > 0) elements.Add(new("name", PadElementKind.Label, new(x, y, name, Row), target.Name, NameSize) { Centred = true, Tap = button == ControllerButtons.None ? null : new(Button: button) });
         if (act > 0) elements.Add(new("word", PadElementKind.Label, new(x + head - act, y, act, Row), word.Text, LineSize) { Button = button, Grey = !word.Acts });
         if (lines > 0)
         {
-            var panel = new PadBox(Math.Round(box.CentreX - lines / 2), y + top, lines, target.Lines.Count * LineHeight + 12);
+            var panel = new PadBox(Math.Round(box.CentreX - lines / 2), y + top, lines, target.Lines.Count * pitch + 12);
             elements.Add(new("look", PadElementKind.Panel, panel));
             for (var i = 0; i < target.Lines.Count; i++)
-                elements.Add(new("line " + (i + 1), PadElementKind.Label, new(panel.X + Side, panel.Y + 6 + i * LineHeight, lines - 2 * Side, LineHeight), target.Lines[i].Text, LineSize) { Detail = target.Lines[i].Detail });
+                elements.Add(new("line " + (i + 1), PadElementKind.Label, new(panel.X + Side, panel.Y + 6 + i * pitch, lines - 2 * Side, pitch), target.Lines[i].Text, LineSize) { Detail = target.Lines[i].Detail });
         }
         return elements;
     }

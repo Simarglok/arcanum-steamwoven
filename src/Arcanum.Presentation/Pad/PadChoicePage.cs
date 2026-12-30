@@ -29,7 +29,7 @@ public sealed record PadChoiceView(string Title, string Asks, PadTargetWord Word
 }
 
 /// <summary>What the page of a choice asks of the running game and orders there. The game's own mode opens the choice and closes it.</summary>
-public interface IPadChoicePort
+public interface IPadChoicePort : IPadLookPort
 {
     /// <summary>The choice that is open; null when none is.</summary>
     PadChoiceView? View { get; }
@@ -60,7 +60,7 @@ public sealed class PadChoicePage(IPadChoicePort port, PadSlotsPage? slots = nul
 
     private const double AsksSize = 24, ThingEvery = .4;
     /// <summary>Where the choice says what it is for: beside the values of the hero, over the line of prompts.</summary>
-    private const double AsksX = 416, AsksY = 918, AsksHeight = 48;
+    private const double AsksX = 28, AsksY = 918, AsksHeight = 48;
 
     private static readonly PromptEntry ActRow = PadLayer.Row(Act, "Use", ControllerButtons.A), BackRow = PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B), SpareRow = PadLayer.Row(Spare, "Spare the party", ControllerButtons.LB);
     private readonly PadLayer _things = Rows(ActRow, SpareRow, BackRow, PadLayer.Row(Previous, "Previous", ControllerButtons.DpadLeft), PadLayer.Row(Next, "Next", ControllerButtons.DpadRight)), _ground = Rows(ActRow, SpareRow, BackRow);
@@ -73,6 +73,8 @@ public sealed class PadChoicePage(IPadChoicePort port, PadSlotsPage? slots = nul
 
     public PadLayer Layer => port.View is { Things: false } ? _ground : _things;
 
+    public bool FitsText => true;
+
     public IReadOnlyList<PadElement> Elements()
     {
         if (port.View is not { } view) { _plate.Forget(); return []; }
@@ -81,11 +83,15 @@ public sealed class PadChoicePage(IPadChoicePort port, PadSlotsPage? slots = nul
         if (view.Target is { } target)
         {
             if (!view.OnGround) elements.Add(new("mark", PadElementKind.Ring, target.Ground));
-            elements.AddRange(_plate.Elements(target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, port.KeepInView, port.Free, port.Family, port.Measure));
+            elements.AddRange(_plate.Elements(target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, port.KeepInView, port.Free, port.Family, port.Measure, port.Look));
         }
         else _plate.Forget();
         var asks = view.Title.Length == 0 ? view.Asks : $"{view.Title}: {view.Asks}";
-        elements.Add(new("asks", PadElementKind.Label, new(AsksX, AsksY, Math.Min(900, PadPicture.PlateWidth(asks, AsksSize, ControllerButtons.None, port.Family, port.Measure)), AsksHeight), asks, AsksSize));
+        var (x, wide) = (PadHud.Beside(port.Look) + AsksX, PadPicture.PlateWidth(asks, AsksSize, ControllerButtons.None, port.Family, port.Measure));
+        // Larger, it ends before the slots and goes on upwards.
+        wide = Math.Min(port.Look.Text == 1 ? 900 : PadSlots.X - 12 - x, wide);
+        var more = port.Look.Text == 1 ? 0 : (PadPicture.TextHeight(asks, wide - 2 * PadPicture.Padding, AsksSize, false, port.Measure) - AsksSize) * port.Look.Text;
+        elements.Add(new("asks", PadElementKind.Label, new(x, AsksY - more, wide, AsksHeight + more), asks, AsksSize));
         return elements;
     }
 

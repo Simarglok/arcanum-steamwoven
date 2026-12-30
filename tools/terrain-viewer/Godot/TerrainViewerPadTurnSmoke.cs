@@ -27,7 +27,7 @@ public partial class ViewerToolsApp
     /// <summary>
     /// The native stage "pad-turn" (only when named, with a hero, on a map with a monstrous NPC): a whole turn-based fight with a simulated pad, in both rule modes, normal and fast. The marker goes by cells and the hero to it for the
     /// points that were told, a way that is too long ends on the last cell they pay for and the turn goes on, the D-pad chooses the foe and the part of the body, A strikes, LB asks and ends the turn, in another's turn A does nothing,
-    /// and the foe falls. After them a fight without rounds (<see cref="PadFightWithoutRoundsAsync"/>). ARC_PAD_TURN_CAPTURE=PREFIX (with a window) saves the pictures of the sizes of the handhelds; ARC_PAD_TURN_HD=0 draws them without HD.
+    /// and the foe falls. After them a fight without rounds (<see cref="PadFightWithoutRoundsAsync"/>). ARC_PAD_TURN_CAPTURE=PREFIX (with a window) saves the pictures of the sizes of the handhelds; ARC_PAD_TURN_HD=0 draws them without HD, ARC_PAD_LOOK=150-tv at a size of the text and with the margin of a television.
     /// </summary>
     private async Task RunPadTurnStageAsync()
     {
@@ -107,7 +107,7 @@ public partial class ViewerToolsApp
             ResetControllersForSelfTest();
             (_controllerClockForSelfTest, _worldFocusSimulationForSelfTest, _worldFocused, _turnBasedSetting, _aiForSmoke) = (() => clock, true, true, true, true);
             SelectSimulatedPadForSelfTest();
-            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadLookForCaptures(PadPreferences.Default) }; ConfigureControllers();
             _gameBarForSelfTest = true;
             // Alone the stage begins under the live clock, which no frame may fall behind, nor behind what the world has seen of it (a slow start leaves many seconds there).
             static int Whole(SimulationTime? time) => time is { } at ? (int)(at.Value.Numerator / at.Value.Denominator) : 0;

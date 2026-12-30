@@ -24,7 +24,8 @@ internal sealed class ViewerPadTalk(ViewerPad pad, IViewerPadPort client) : IPad
         }
     }
 
-    public double Measure(string text, double size, bool heavy) => pad.EnsureCanvas().Measure(text, size, heavy);
+    public double Measure(string text, double size, bool heavy) => pad.Measure(text, size, heavy);
+    public PadLook Look => pad.Look;
     public void Choose(int number) => client.Talk?.Choose(number);
     public void Leave() => client.Talk?.Leave();
 }

@@ -13,7 +13,7 @@ public sealed record PadNamed(AreaObjectKey Key, string Name, PadNearKind Kind, 
 }
 
 /// <summary>What <see cref="PadNamesPage"/> asks of the running game.</summary>
-public interface IPadNamesPort
+public interface IPadNamesPort : IPadLookPort
 {
     /// <summary>What is near the hero, nearest first; null while the map on screen is changed for another and nothing is known.</summary>
     IReadOnlyList<PadNamed>? Near { get; }
@@ -80,7 +80,7 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
     /// <summary>The most names that stand at their things.</summary>
     public const int Most = 6;
 
-    private const double NameSize = 24, MostWide = 620, ListLeft = 1120, ListWidth = 704, ListTop = 166, Side = 12, TitleHeight = 46, TabHeight = 56;
+    private const double NameSize = 24, MostWide = 620, ListRight = 1824, ListWidth = 704, WidestList = 1000, ListTop = 166, Side = 12, TitleHeight = 46, TabHeight = 56;
 
     /// <summary>The filters with their words, in the order of LB and RB.</summary>
     private static readonly (string Word, PadNearKind? Kind)[] Kinds = [("All", null), ("People", PadNearKind.Person), ("Things", PadNearKind.Thing), ("Doors, chests", PadNearKind.DoorOrChest)];
@@ -97,6 +97,9 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
         PadLayer.Row(Before, "Previous", ControllerButtons.LB), PadLayer.Row(After, "Next", ControllerButtons.RB),
         PadLayer.Row(KindBefore, "Previous filter", ControllerButtons.LB), PadLayer.Row(KindAfter, "Next filter", ControllerButtons.RB))
     { Unnamed = [Before, After, KindBefore, KindAfter] };
+
+    /// <summary>The names at their things; the list is a page like others.</summary>
+    public bool FitsText => !_listed;
 
     /// <summary>The thing in focus; null while none is.</summary>
     public AreaObjectKey? Marked => KeyOf(held());
@@ -125,8 +128,9 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
     private List<PadElement>? AtThings(IReadOnlyList<PadNamed> near)
     {
         // One line tells which name has the focus and how far its thing is. Right of what the HUD has at the left edge.
-        var line = new PadBox(750, port.Free.Bottom - 60, 700, 60);
-        double Wide(string name) => Math.Min(MostWide, Math.Ceiling(port.Measure(name, NameSize, true)) + 2 * PadPicture.Padding + 1);
+        var wide = 700 * port.Look.Text;
+        var line = new PadBox(1100 - wide / 2, port.Free.Bottom - 60, wide, 60);
+        double Wide(string name) => Math.Min(MostWide * port.Look.Text, Math.Ceiling(port.Measure(name, NameSize, true)) + 2 * PadPicture.Padding + 1);
         (double, PadBox)[] things = [.. near.Select(thing => (Wide(thing.Name), thing.Body))];
         PadBox[] keep = [.. PadWorldPage.HudPlaces, .. port.Hud, line];
         // A text that somebody speaks stays free where that can be, but it comes and goes: for it the names become no list.
@@ -150,8 +154,9 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
     private List<PadElement> List(IReadOnlyList<PadNamed> near)
     {
         // Under what the HUD has in the upper right corner, which grows with the signs and the spells kept up.
-        var top = port.Hud.Where(box => box.Right > ListLeft && box.Y < PadPicture.Height / 2).Select(box => box.Bottom + Side).Append(ListTop).Max();
-        _panel = new(ListLeft, top, ListWidth, port.Free.Bottom - top);
+        var width = Math.Min(WidestList, ListWidth * port.Look.Text);
+        var top = port.Hud.Where(box => box.Right > ListRight - width && box.Y < PadPicture.Height / 2).Select(box => box.Bottom + Side).Append(ListTop).Max();
+        _panel = new(ListRight - width, top, width, port.Free.Bottom - top);
         var (x, wide) = (_panel.X + Side, _panel.Width - 2 * Side);
         var from = top + Side + TitleHeight + Side + TabHeight + Side;
         // The bar that tells how far the list is scrolled stands at its right.

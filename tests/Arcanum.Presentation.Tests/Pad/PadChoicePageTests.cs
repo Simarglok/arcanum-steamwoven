@@ -33,7 +33,8 @@ public sealed class PadChoicePageTests
         public IReadOnlyList<PadBox> KeepInView => [];
         public PadBox Free => new(96, 54, 1728, 912);
         public GlyphFamily Family => GlyphFamily.Xbox;
-        public double Measure(string text, double size, bool heavy) => text.Length * size * .5;
+        public double Measure(string text, double size, bool heavy) => text.Length * size * .5 * TestLook.Now.Text;
+        public PadLook Look => TestLook.Now;
         public void Step(int by) { Choice.Step(by); Done.Add("step " + by); }
         public void MoveMark(NeighborDirection to) { Choice.MoveMark(PadTarget.Vector(to), (0, 0), _ => true); Done.Add("mark " + Choice.Aim.Mark); }
         public bool PointAt(double x, double y) { Done.Add($"point {x},{y}"); return x < 500; }

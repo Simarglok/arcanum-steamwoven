@@ -15,6 +15,7 @@ public sealed class PadPutPageTests
     // The bar of the game with its rules: a thing whose name begins alike is of the same kind.
     internal sealed class Bar : IPadPutPort
     {
+        public PadLook Look => TestLook.Now;
         public HotkeyEntry[] Entries { get; } = [.. Enumerable.Repeat(HotkeyEntry.Empty, PadSlots.All)];
         public List<string> Done { get; } = [];
         public List<string> Told { get; } = [];

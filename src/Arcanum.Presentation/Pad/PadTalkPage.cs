@@ -5,7 +5,7 @@ using Arcanum.World;
 namespace Arcanum.Presentation.Pad;
 
 /// <summary>What the page of a talk asks of the game and orders it.</summary>
-public interface IPadTalkPort
+public interface IPadTalkPort : IPadLookPort
 {
     /// <summary>What the other says; null when no talk could start.</summary>
     DialogNpcLine? Line { get; }
@@ -31,12 +31,19 @@ public interface IPadTalkPort
 /// not either. Only an answer ends a talk, so B moves the focus to the one that ends it and A gives it.
 /// </summary>
 /// <param name="focus">Puts the focus of the layer on an element.</param>
-public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus) : IPadPage
+/// <param name="held">The element that has it, for answers that do not all fit.</param>
+public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<string?>? held = null) : IPadPage
 {
     public const string Answer = "answer";
-    private const double TextSize = 26, Top = 40, Bottom = 962, Side = 40, Gap = 12, LowestAnswer = 72, WithoutSpeaker = 90;
+    private const double TextSize = 26, Bottom = 962, ScrollWidth = 8, ScrollSpeed = 14, Tilt = .25, Gap = 12, LowestAnswer = 72, WithoutSpeaker = 90;
     // The widths of the line and of the answers. The next pair is taken when the talk does not fit in height.
     private static readonly (double Line, double Answers)[] Widths = [(800, 1120), (1120, 1440), (1440, 1728)];
+
+    private double Top => talk.Look.Television ? talk.Look.Edge : 40;
+    private double Side => talk.Look.Television ? talk.Look.Side : 40;
+    // The lines of the text and the answers that are out of sight above, where not all of them fit.
+    private double _said;
+    private int _most, _first;
 
     // What is said and answered now: when it came, and its number, by which its answers are other elements than those before. The talk also offers new answers
     // to the same line, when a condition changed while it was open. The wait also starts again when the talk is on top again.
@@ -44,7 +51,7 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus) : IPadP
     private IReadOnlyList<DialogOption>? _answers;
     private int _lines;
     private double _since;
-    private (object? Line, IReadOnlyList<DialogOption> Answers, (double, double)? Speaker, bool CanLeave, double Width) _laidOutFor;
+    private (object? Line, IReadOnlyList<DialogOption> Answers, (double, double)? Speaker, bool CanLeave, double Width, PadLook Look, string? Held, int Said) _laidOutFor;
     private IReadOnlyList<PadElement> _elements = [];
 
     public PadLayer Layer { get; } = new(PadPages.Of(InterfaceMode.Dialog),
@@ -55,10 +62,15 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus) : IPadP
         Follow();
         var text = Text;
         // The width of the text changes with the size of the view, and the layout with it.
-        var now = (_line, talk.Answers, talk.Speaker, talk.CanLeave, talk.Measure(text.Length > 0 ? text : Answer, TextSize, false));
+        var now = (_line, talk.Answers, talk.Speaker, talk.CanLeave, talk.Measure(text.Length > 0 ? text : Answer, TextSize, false), talk.Look, _most > 0 || _first >= 0 ? held?.Invoke() : null, (int)_said);
         if (_elements.Count == 0 || now != _laidOutFor) (_laidOutFor, _elements) = (now, LayOut(text));
         return _elements;
     }
+
+    public bool FitsText => true;
+
+    /// <summary>The right stick goes on in a line that is longer than its plate.</summary>
+    public void Watch(PadFrame frame, double seconds) { if (Math.Abs(frame.RightStick.Y) > Tilt) _said = Math.Clamp(_said + frame.RightStick.Y * ScrollSpeed * seconds, 0, _most); }
 
     public bool Can(string action, string? focus)
     {
@@ -105,6 +117,7 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus) : IPadP
         if (ReferenceEquals(line, _line) && ReferenceEquals(answers, _answers)) return;
         (_line, _answers, _since) = (line, answers, talk.Seconds);
         _lines++;
+        (_said, _most, _first) = (0, 0, -1);
     }
 
     private IReadOnlyList<PadElement> LayOut(string text)
@@ -119,8 +132,18 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus) : IPadP
             var height = text.Length == 0 ? 0 : Height(text, lineWidth, false) + PadPicture.Padding;
             var lowest = top - PadPicture.Tail - Gap - height;
             if (lowest < Top && lineWidth != Widths[^1].Line) continue;
+            _first = -1;
+            if (lowest < Top)
+            {
+                // The line takes at most half of the height, unless the answers leave more.
+                var all = Bottom - top;
+                var free = Bottom - Top - PadPicture.Tail - Gap;
+                height = Math.Min(height, Math.Max(free / 2, free - all));
+                (lowest, top) = (Top, Math.Max(top, Top + height + PadPicture.Tail + Gap));
+                if (all > Bottom - top + 1) return Scrolled(text, lineWidth, height, rows, heights, answerWidth, top);
+            }
             var elements = new List<PadElement>();
-            if (text.Length > 0) elements.Add(Line(text, lineWidth, height, Math.Max(Top, lowest)));
+            if (text.Length > 0) elements.AddRange(Line(text, lineWidth, height, Math.Max(Top, lowest)));
             for (var i = 0; i < rows.Count; i++)
             {
                 elements.Add(new(rows[i].Id, PadElementKind.Entry, new((PadPicture.Width - answerWidth) / 2, top, answerWidth, heights[i]), rows[i].Text, TextSize, List) { Grey = rows[i].Grey });
@@ -131,13 +154,43 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus) : IPadP
         return [];
     }
 
+    // As many answers as there is room for, by the focus, with a bar beside them.
+    private List<PadElement> Scrolled(string text, double lineWidth, double height, List<(string Id, string Text, bool Grey)> rows, double[] heights, double width, double top)
+    {
+        var elements = new List<PadElement>();
+        if (text.Length > 0) elements.AddRange(Line(text, lineWidth, height, Top));
+        var now = held?.Invoke();
+        var at = Math.Max(0, rows.FindIndex(row => row.Id == now));
+        // The last one in sight ends at the lower edge.
+        int From(int last) { var room = Bottom - top; var first = last; for (room -= heights[last]; first > 0 && room >= heights[first - 1] + Gap; room -= heights[first] + Gap) first--; return first; }
+        _first = Math.Clamp(Math.Max(_first, 0), Math.Min(at, From(at)), Math.Min(at, From(rows.Count - 1)));
+        var (left, y) = ((PadPicture.Width - width) / 2, top - heights.Take(_first).Sum(one => one + Gap));
+        for (var i = 0; i < rows.Count; y += heights[i++] + Gap)
+            elements.Add(new(rows[i].Id, PadElementKind.Entry, new(left, y, width - 2 * ScrollWidth, heights[i]), rows[i].Text, TextSize, List) { Grey = rows[i].Grey, Hidden = i < _first || y + heights[i] > Bottom + 1 });
+        var (track, sum) = (new PadBox(left + width - ScrollWidth, top, ScrollWidth, Bottom - top), heights.Sum(one => one + Gap));
+        elements.Add(new("answers scroll", PadElementKind.Scroll, track) { Thumb = track with { Y = top + track.Height * heights.Take(_first).Sum(one => one + Gap) / sum, Height = track.Height * elements.Where(row => row is { TakesFocus: true, Hidden: false }).Sum(row => row.Box.Height + Gap) / sum } });
+        return elements;
+    }
+
     // Over the head of the speaker, as far as the edges and the answers let it.
-    private PadElement Line(string text, double width, double height, double lowest)
+    private IEnumerable<PadElement> Line(string text, double width, double height, double lowest)
     {
         var (x, y) = talk.Speaker ?? (PadPicture.Width / 2, WithoutSpeaker + height + PadPicture.Tail);
         var box = new PadBox(Math.Clamp(x - width / 2, Side, PadPicture.Width - Side - width), Math.Clamp(y - PadPicture.Tail - height, Top, lowest), width, height);
-        return new("line", PadElementKind.Reading, box, text, TextSize) { Tail = talk.Speaker is null || y < box.Bottom ? null : Math.Clamp(x, box.X + Side, box.Right - Side) };
+        var lines = PadPicture.Lines(text, width - 2 * PadPicture.Padding, TextSize, false, int.MaxValue, talk.Measure);
+        var fits = Math.Max(1, (int)((height - PadPicture.Padding + TextSize * talk.Look.Text * (PadPicture.LinePitch - 1) + .5) / (TextSize * talk.Look.Text * PadPicture.LinePitch)));
+        _most = Math.Max(0, lines.Count - fits);
+        if (_most > 0)
+        {
+            text = string.Join('\n', lines.Skip((int)_said).Take(fits));
+            var track = new PadBox(box.Right - ScrollWidth - 4, box.Y + 6, ScrollWidth, box.Height - 12);
+            yield return Plate();
+            yield return new("line scroll", PadElementKind.Scroll, track) { Thumb = track with { Y = track.Y + track.Height * (int)_said / lines.Count, Height = track.Height * fits / lines.Count } };
+        }
+        else yield return Plate();
+
+        PadElement Plate() => new("line", PadElementKind.Reading, box, text, TextSize) { Tail = talk.Speaker is null || y < box.Bottom ? null : Math.Clamp(x, box.X + Side, box.Right - Side) };
     }
 
-    private double Height(string text, double width, bool heavy) => PadPicture.TextHeight(text, width - 2 * PadPicture.Padding, TextSize, heavy, talk.Measure);
+    private double Height(string text, double width, bool heavy) => PadPicture.TextHeight(text, width - 2 * PadPicture.Padding, TextSize, heavy, talk.Measure) * talk.Look.Text;
 }

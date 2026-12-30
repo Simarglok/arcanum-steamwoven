@@ -30,7 +30,8 @@ public sealed class PadTalkPageTests
         public double Seconds => Driver?.Seconds ?? 0;
         public double AnswersWait { get; set; } = .25;
         // Wider than the font of the game is, so what fits here fits there.
-        public double Measure(string text, double size, bool heavy) => text.Length * size * (heavy ? .53 : .5);
+        public double Measure(string text, double size, bool heavy) => text.Length * size * (heavy ? .53 : .5) * TestLook.Now.Text;
+        public PadLook Look => TestLook.Now;
         public void Choose(int number) { Chosen.Add(number); OnChoose?.Invoke(number); }
         public void Leave() => Left++;
 
@@ -51,7 +52,7 @@ public sealed class PadTalkPageTests
         var talk = new Talk();
         talk.Say(line, answers);
         PadStack stack = null!;
-        stack = new PadStack(PadOriginalPage.Pages(() => { }, null, new PadTalkPage(talk, id => stack.SetFocus(id)), talk.Menu));
+        stack = new PadStack(PadOriginalPage.Pages(() => { }, null, new PadTalkPage(talk, id => stack.SetFocus(id), () => stack.Held(PadPages.Of(Arcanum.World.InterfaceMode.Dialog))), talk.Menu));
         talk.Driver = new PadDriver(stack);
         stack.Follow(PadPages.Of(Arcanum.World.InterfaceMode.Dialog));
         talk.Driver.Wait(0);
@@ -66,6 +67,16 @@ public sealed class PadTalkPageTests
             talk.Driver.Wait(.5);
             return new("talk", talk.Driver, () => string.Join(", ", talk.Chosen) + "|" + talk.Left, () => { });
         };
+    }
+
+    /// <summary>A long line with five long answers, longer than any of the game.</summary>
+    internal static PadScene Long()
+    {
+        var sentence = "I have heard of a stranger who walked away from the wreck in the mountains, and of those who look for him. ";
+        var talk = Open(string.Concat(Enumerable.Repeat(sentence, 6)).Trim(), [.. Enumerable.Range(1, 5).Select(i => ($"Answer {i}: " + sentence + sentence.Trim(), Direct))]);
+        talk.Speaker = (900, 480);
+        talk.Driver.Wait(.5);
+        return new("long talk", talk.Driver, () => string.Join(", ", talk.Chosen), () => { });
     }
 
     private static readonly (string, DialogOptionTransition)[] Three = [("Who are you?", Direct), ("Good evening.", Exit), ("Show me your goods.", Barter)];
@@ -246,6 +257,8 @@ public sealed class PadTalkPageTests
             var marks = PadPicture.Draw(talk.Driver.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, talk.Measure);
             if (marks.Any(mark => mark.Text.EndsWith('…') && !line.EndsWith('…') && !answers.Any(text => text.EndsWith('…')))) faults.Add(where + " is cut: " + marks.First(mark => mark.Text.EndsWith('…')).Text.Length + " of " + line.Length + ", longest word " + line.Split(' ').Max(word => word.Length));
             if (elements.Any(element => element.Box.Y < 40 || element.Box.Bottom > 962) || elements.Count > 1 && elements[0].Id == "line" && elements[0].Box.Bottom > elements[1].Box.Y) faults.Add(where + " overlaps");
+            // One line of an unhappy voice is a single word of a hundred letters, which stays smaller.
+            if (line.Split(' ').Max(word => word.Length) < 80) PadTextSizeTests.Larger(talk.Driver, where, faults, everyFocus: true);
         }
         foreach (var key in stack.Keys().Where(key => key.EndsWith(".dlg", StringComparison.Ordinal)))
         {

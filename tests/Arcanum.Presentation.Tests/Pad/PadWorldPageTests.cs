@@ -37,7 +37,8 @@ public sealed class PadWorldPageTests
         public IReadOnlyList<PadBox> KeepInView { get; set; } = [];
         public PadBox Free { get; set; } = new(96, 54, 1728, 912);
         public GlyphFamily Family => GlyphFamily.Xbox;
-        public double Measure(string text, double size, bool heavy) => text.Length * size * .5;
+        public double Measure(string text, double size, bool heavy) => text.Length * size * .5 * TestLook.Now.Text;
+        public PadLook Look => TestLook.Now;
         public void Prowl() => Done.Add("prowl");
         public void NextZoom() => Done.Add("zoom");
         public void CentreView() => Done.Add("centre");
