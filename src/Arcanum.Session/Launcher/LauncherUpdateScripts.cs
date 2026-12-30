@@ -46,8 +46,11 @@ internal static class LauncherUpdateScripts
             [ "$back" = ok ]
         }
 
+        # The answer appears whole or not at all: it is read, and removed, as soon as it is there.
+        say() { echo "$1" > "$answer.part" && mv -f "$answer.part" "$answer"; }
+
         fail() {
-            if undo; then echo "failed:$1" > "$answer"; else echo "failed:$1, and the old build could not be put back; it lies in $previous" > "$answer"; fi
+            if undo; then say "failed:$1"; else say "failed:$1, and the old build could not be put back; it lies in $previous"; fi
             start_build
             exit 1
         }
@@ -60,7 +63,7 @@ internal static class LauncherUpdateScripts
         tries=$((seconds * 5))
         while ps -p "$parent" >/dev/null 2>&1; do
             tries=$((tries - 1))
-            if [ "$tries" -le 0 ]; then echo "failed:the launcher did not end" > "$answer"; exit 1; fi
+            if [ "$tries" -le 0 ]; then say "failed:the launcher did not end"; exit 1; fi
             sleep 0.2
         done
         current || exit 1
@@ -84,7 +87,7 @@ internal static class LauncherUpdateScripts
             mv "$entry" "$folder/$name" || fail "moving the new build ($name)"
         done
         start_build || fail "starting the new build"
-        echo updated > "$answer"
+        say updated
         rm -rf "$staging"
         exit 0
         """;
@@ -110,7 +113,12 @@ internal static class LauncherUpdateScripts
             Move-Entry $From $To 40
             [void]$moves.Add(@($From, $To))
         }
-        function Write-Answer([string]$Text) { [IO.File]::WriteAllText($Answer, $Text) }
+        # The answer appears whole or not at all: it is read, and removed, as soon as it is there.
+        function Write-Answer([string]$Text) {
+            [IO.File]::WriteAllText("$Answer.part", $Text)
+            [IO.File]::Delete($Answer)
+            [IO.File]::Move("$Answer.part", $Answer)
+        }
         # Not Start-Process: it reads brackets in a folder's name as a pattern.
         function Start-Build {
             $start = New-Object System.Diagnostics.ProcessStartInfo

@@ -206,14 +206,22 @@ public sealed class LauncherUpdateExchangeTests
     private static Process Launcher()
         => Process.Start(OperatingSystem.IsWindows() ? new ProcessStartInfo("ping", "-n 60 127.0.0.1") { CreateNoWindow = true, RedirectStandardOutput = true } : new ProcessStartInfo("/bin/sleep", "60"))!;
 
-    private Task<bool> StartHelper(Process launcher, int wait = 60)
-        => LauncherUpdateExchange.StartHelperAsync(new(LauncherUpdatePlaceStatus.Ready, LauncherUpdateSystem.WindowsX64, _game, Program), _user, launcher.Id, TimeSpan.FromSeconds(60), wait);
+    private Process? _helper;
+    private void Started(int helper) => _helper = Process.GetProcessById(helper);
 
+    private Task<bool> StartHelper(Process launcher, int wait = 60)
+        => LauncherUpdateExchange.StartHelperAsync(new(LauncherUpdatePlaceStatus.Ready, LauncherUpdateSystem.WindowsX64, _game, Program), _user, launcher.Id, TimeSpan.FromSeconds(60), wait, Started);
+
+    /// <summary>The helper's answer; it ends by itself soon after the seconds it was given for the launcher's end. (ARC-DEV-6648)</summary>
     private async Task<LauncherUpdateResult> Result()
     {
-        for (var clock = Stopwatch.StartNew(); clock.Elapsed < TimeSpan.FromSeconds(60); await Task.Delay(100, TestContext.CancellationToken))
-            if (LauncherUpdateExchange.TakeResult(_user) is { Detail.Length: > 0 } result) return result;
-        throw new TimeoutException("no answer of the helper");
+        while (true)
+        {
+            var ended = _helper!.HasExited; // asked first: what a helper that has ended answered is there
+            if (LauncherUpdateExchange.TakeResult(_user) is { } result) return result;
+            Assert.IsFalse(ended, "the helper ended without an answer");
+            await Task.Delay(20, TestContext.CancellationToken);
+        }
     }
 
     private async Task<bool> Until(Func<bool> done)
@@ -337,6 +345,17 @@ public sealed class LauncherUpdateExchangeTests
     }
 
     [TestMethod]
+    public void TakeResult_LeavesAnAnswerThatIsStillWritten()
+    {
+        var path = Path.Combine(_user, LauncherUpdateExchange.ResultName);
+        File.WriteAllText(path, ""); // a shell makes the file before it writes into it
+        Assert.IsNull(LauncherUpdateExchange.TakeResult(_user));
+        File.WriteAllText(path, "failed:a step\n");
+        Assert.AreEqual(new LauncherUpdateResult(false, "failed:a step"), LauncherUpdateExchange.TakeResult(_user));
+        Assert.IsFalse(File.Exists(path), "read once");
+    }
+
+    [TestMethod]
     public async Task Helper_WithoutAPreparedPackageDoesNothing()
     {
         WriteProgram(_game, "old");
@@ -419,7 +438,7 @@ public sealed class LauncherUpdateExchangeTests
         Write(Path.Combine(_game, "reports", "report.md"), "mine");
         await LauncherUpdateExchange.WriteListsAsync(new(LauncherUpdatePlaceStatus.Ready, LauncherUpdateSystem.MacArm64, _game, name), TestContext.CancellationToken);
         using var launcher = Launcher();
-        Assert.IsTrue(await LauncherUpdateExchange.StartHelperAsync(new(LauncherUpdatePlaceStatus.Ready, LauncherUpdateSystem.MacArm64, _game, name), _user, launcher.Id, TimeSpan.FromSeconds(60), 60));
+        Assert.IsTrue(await LauncherUpdateExchange.StartHelperAsync(new(LauncherUpdatePlaceStatus.Ready, LauncherUpdateSystem.MacArm64, _game, name), _user, launcher.Id, TimeSpan.FromSeconds(60), 60, Started));
         launcher.Kill();
         var result = await Result();
         Assert.IsTrue(result.Updated, result.Detail);

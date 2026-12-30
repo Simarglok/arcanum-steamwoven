@@ -25,7 +25,7 @@ public partial class TerrainViewerApp
     private (SteamDepotWatcher Watcher, System.Diagnostics.Stopwatch Clock, SteamWatchOptions Options)? _steamWatch;
     /// <summary>A watch ran when Play was pressed.</summary>
     private bool _steamWatchAtPlay;
-    private Task _steamWatchTask = Task.CompletedTask;
+    private protected Task _steamWatchTask = Task.CompletedTask;
 
     private SteamPlatform SteamMachine() => _launcherSteamPlatformForSelfTest ?? SteamPlatform.Current();
     private SteamDepotImporter SteamImporter() => _launcherImporterForSelfTest?.Invoke() ?? new SteamDepotImporter();
