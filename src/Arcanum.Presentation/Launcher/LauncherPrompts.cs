@@ -25,6 +25,16 @@ public static class LauncherPrompts
         return prompts;
     }
 
+    /// <summary>What stands at the two ends of the row of pages; null with a mouse or a finger, and while an installation has the screen. In the list of folders the buttons go ten rows, so neither leads to a page.</summary>
+    public static LauncherSides? Sides(LauncherState state, LauncherWay way)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(way);
+        if (Signs(state) is not { } signs || LauncherModel.Work(state) is not null) return null;
+        var pages = way.Page != LauncherPage.Folders;
+        return new(signs.Before, pages && way.Turns(-1), signs.After, pages && way.Turns(1));
+    }
+
     private static (string Accept, string Back, string Before, string After)? Signs(LauncherState state)
     {
         string Sign(ControllerButtons button) => ControllerGlyphs.Label(state.Pad, button);
@@ -51,7 +61,7 @@ public static class LauncherPrompts
             LauncherSpot.Tab => (LauncherPage)focus.At == page.Page ? "" : "Open",
             LauncherSpot.Sentence => Plain(page.Sentences.ElementAtOrDefault(focus.At)?.Action?.Text),
             _ when line is null or { Refused.Length: > 0 } => "",
-            LauncherSpot.Choice => line.Choices.ElementAtOrDefault(focus.At) is { Refused.Length: 0 } choice ? choice.Asks ? "Open" : focus.At == line.Chosen ? "" : "Choose" : "",
+            LauncherSpot.Choice => line.Choices.ElementAtOrDefault(focus.At) is { Refused.Length: 0 } choice ? choice.Asks ? "Open" : focus.At == line.Chosen && !line.StandsIn ? "" : "Choose" : "",
             LauncherSpot.Action => Plain(line.Actions.ElementAtOrDefault(focus.At)?.Text),
             LauncherSpot.Line => line.Choices.Count > 0 ? "Choices" : line.Opens is not null ? "Open" : line.Actions.Count == 1 ? Plain(line.Actions[0].Text) : line.Actions.Count > 1 ? "Choices" : "",
             _ => "",

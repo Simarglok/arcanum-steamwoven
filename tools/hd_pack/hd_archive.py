@@ -7,6 +7,7 @@
 The pack and the kit are only read, under the locks their installs take, and every file is read and hashed once. The format is described in
 docs/formats/hd-pack.md, "Archive of the installed HD". The settings file and what the last run put where lie in the ignored `local/hd-archive/` of the
 main checkout; the output names a target by its name only, never by its path, because the path may hold an account. (ARC-DEV-6660)
+In Google Drive the two files are written over in place: a replaced or deleted file would go to the Drive's trash and fill it. (ARC-DEV-6759)
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ import contextlib
 import ctypes
 import fcntl
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -313,16 +315,68 @@ def refusal(folder: Path, size: int) -> str | None:
         old = folder / FILE_NAME
         if os.path.lexists(old) and not stat.S_ISREG(old.lstat().st_mode):
             return f"{FILE_NAME} there is not a plain file"
-        left = file_mark(folder / PART_NAME)  # what an interrupted run left here goes before the copy
+        left = None if in_google_drive(folder) else file_mark(folder / PART_NAME)  # what an interrupted run left here goes before the copy
         free = shutil.disk_usage(folder if folder.is_dir() else folder.parent).free + (left[0] if left else 0)
         return f"not enough free space ({free / 1e9:.1f} GB, {(size + SPARE) / 1e9:.1f} GB needed)" if free < size + SPARE else None
     except OSError as error:
         return why(error)
 
 
+def in_google_drive(folder: Path) -> bool:
+    """The folder lies in the disk of Google Drive for desktop, where a file that another one replaces can go to the Drive's trash."""
+    parts = folder.resolve().parts
+    return any(above == "CloudStorage" and part.startswith("GoogleDrive-") for above, part in zip(parts, parts[1:]))
+
+
+def write_over(path: Path, source, digest: str) -> None:
+    """Writes the content into the file that is there, so it stays the same item of the Drive, and reads it again. Nothing is renamed or deleted.
+    Until everything else is written, and after a failure, the first bytes are zeros: a half-written file has no description and is no archive."""
+    first = source.read(MAX_HEAD)
+    with os.fdopen(os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o644), "r+b") as file:
+        def begin(data: bytes) -> None:
+            file.seek(0)
+            file.write(data)
+            file.flush()
+            os.fsync(file.fileno())
+        try:
+            begin(bytes(len(first)))
+            shutil.copyfileobj(source, file, 8 * 1024 ** 2)
+            file.truncate()
+            file.flush()
+            os.fsync(file.fileno())  # all of it is on the disk before the first bytes are
+            begin(first)
+            if hd_pack.sha256(path) != digest:
+                raise PackError("the written file differs from what was to be written")
+        except BaseException:
+            with contextlib.suppress(OSError):
+                begin(bytes(len(first)))
+            raise
+
+
+def blank_note(folder: Path) -> None:
+    """Zeros over the old description, in place: a device that sees only the description must not offer an archive that is being written over."""
+    with contextlib.suppress(FileNotFoundError), os.fdopen(os.open(folder / NOTE_NAME, os.O_RDWR | os.O_NOFOLLOW), "r+b") as file:
+        file.write(bytes(min(os.fstat(file.fileno()).st_size, MAX_HEAD)))
+        file.flush()
+        os.fsync(file.fileno())
+
+
 def put(archive: Path, digest: str, folder: Path) -> list[int]:
-    """Copies the archive beside the old one, reads the copy again and only then puts it in its place."""
+    """Copies the archive beside the old one, reads the copy again and only then puts it in its place; in Google Drive writes it over the old one."""
     folder.mkdir(exist_ok=True)
+    if in_google_drive(folder):
+        blank_note(folder)
+        with open(archive, "rb") as source:
+            write_over(folder / FILE_NAME, source, digest)
+    else:
+        put_beside(archive, digest, folder)
+    mark = file_mark(folder / FILE_NAME)
+    if mark is None:
+        raise PackError("the copy is gone")
+    return mark
+
+
+def put_beside(archive: Path, digest: str, folder: Path) -> None:
     fresh = folder / PART_NAME  # this command's own name: what an interrupted run left is replaced
     try:
         fresh.unlink(missing_ok=True)
@@ -336,10 +390,6 @@ def put(archive: Path, digest: str, folder: Path) -> list[int]:
         with contextlib.suppress(OSError):
             fresh.unlink(missing_ok=True)
         raise
-    mark = file_mark(folder / FILE_NAME)
-    if mark is None:
-        raise PackError("the copy is gone")
-    return mark
 
 
 def fitting_note(folder: Path, known: dict) -> bool:
@@ -366,10 +416,14 @@ def put_note(folder: Path) -> None:
     if (head := read_head(archive)) is None:
         raise PackError("the archive there has no description")
     note = {"schema": 1, "kind": NOTE_KIND, "archive": {"file": FILE_NAME, "bytes": archive.stat().st_size}, "description": head}
+    data = json.dumps(note, indent=1).encode()
+    if in_google_drive(folder):
+        write_over(path, io.BytesIO(data), hashlib.sha256(data).hexdigest())
+        return
     try:
         fresh.unlink(missing_ok=True)
         with open(fresh, "xb") as file:
-            file.write(json.dumps(note, indent=1).encode())
+            file.write(data)
             file.flush()
             os.fsync(file.fileno())
         os.replace(fresh, path)
@@ -478,17 +532,23 @@ def publish(a, targets: list[tuple[str, Path]], state: dict, started: float) -> 
             digest, content = hd_pack.sha256(built), head["files"]["listSha256"]
             print(f"archive: {describe(sources)}, {built.stat().st_size} bytes, sha256 {digest[:12]}, {time.monotonic() - started:.0f} s")
         for name, folder in todo:
+            if in_google_drive(folder) and (left := [part for part in (PART_NAME, NOTE_PART) if os.path.lexists(folder / part)]):
+                print(f"{name}: {', '.join(left)} of an older version of this command lies there and takes space; delete it by hand and then in the trash of the Drive")
             begun = time.monotonic()
             row = state.get(name)
             if holds(folder, row) and row.get("content") == content:
                 row["stamp"] = stamp
                 print(f"{name}: up to date, the archive of {row['created']} holds the same files")
             else:
+                over = in_google_drive(folder)
+                if over and state.pop(name, None):  # from here on the old archive is given up; without its row the next run writes again
+                    with contextlib.suppress(OSError):
+                        hd_pack.atomic_write(a.settings.parent / "state.json", json.dumps(state, indent=1).encode())
                 try:
                     mark = put(built, digest, folder)
                 except (OSError, PackError) as error:
                     failed += 1
-                    print(f"FAIL {name}: {why(error) if isinstance(error, OSError) else error}; the old archive stays")
+                    print(f"FAIL {name}: {why(error) if isinstance(error, OSError) else error}; {'the archive there may be unfinished, run --publish again' if over else 'the old archive stays'}")
                     continue
                 state[name] = {"created": head["createdUtc"], "stamp": stamp, "content": content, "file": mark}
                 print(f"{name}: {FILE_NAME} of {head['createdUtc']} is there, compared by its hash, {time.monotonic() - begun:.0f} s")

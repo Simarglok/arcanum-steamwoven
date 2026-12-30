@@ -41,7 +41,7 @@ public partial class ViewerToolsApp
             _steamWatchTask = firstLook.Task;
             _launcherPanel!.Open(LauncherPage.Steam);
             require(Lines()[14] == "Steam steps: shown", "Install from Steam shows the steps: " + Lines()[14]);
-            await SteamStepsFit("HD Off", require);
+            await LauncherFitsForSelfTest(_launcherPanel, "the steps for Steam", require, pages: [LauncherPage.Steam]);
             _launcherPanel.SteamConsoleForSelfTest();
             require(opened == "steam://open/console" && Lines()[18] == "Steam remark: Asked Steam to open its console.", "the console is asked for: " + Lines()[18]);
             _launcherPanel.SteamCopyForSelfTest();
@@ -205,18 +205,6 @@ public partial class ViewerToolsApp
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         using var image = window.GetTexture().GetImage();
         require(image.SavePng(System.IO.Path.Combine(folder, name + ".png")) == Error.Ok, "the Steam panel screenshot was not written");
-        window.Size = was;
-    }
-
-    /// <summary>The page with the steps fits 1280x800 without scrolling.</summary>
-    private async Task SteamStepsFit(string state, Action<bool, string> require)
-    {
-        var window = (SubViewport)GetViewport();
-        var was = window.Size;
-        window.Size = new(1280, 800);
-        for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        var (content, view) = _launcherPanel!.KeptForSelfTest();
-        require(content.X <= view.X + 1 && content.Y <= view.Y + 1, $"the screen with the Steam steps ({state}) fits 1280x800: lines {content}, shown {view}");
         window.Size = was;
     }
 }
