@@ -108,6 +108,11 @@ public partial class ViewerToolsApp
             Goes("prowl", far, toward, .6);
             if (conceals && session.IsConcealed(SessionCombatant.Hero)) PaletteProwlToggle();
             Goes("aslant", stand, slanting, .6);
+            // The held walk slides along the wall beside the door: it must end at the door and go through, not past it.
+            var side = (NeighborDirection)(((int)slanting * 2 - (int)toward + 8) % 8);
+            var aside = Next(stand, (NeighborDirection)(((int)side + 4) % 8));
+            var slides = map.Chart.Contains(aside) && Free(aside, side) && !Free(aside, slanting) && !Free(aside, toward);
+            if (slides) Goes("along the wall", aside, slanting, .6); else done.Add("no wall to slide along");
 
             // Taps at the door, and a push along its wall.
             Place(stand);

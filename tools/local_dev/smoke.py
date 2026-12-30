@@ -198,6 +198,7 @@ STAGE_PASS = {
     "pad": "ARC-GPAD-6639 native-smoke pad PASS",
     "pad-map": "native-smoke pad-map PASS",
     "pad-town": "native-smoke pad-town PASS",
+    "stick-walk": "native-smoke stick-walk PASS",
     "direct-warm": "ARC-RENDER-3095 native-smoke direct-warm PASS",
     "sleep": "ARC-WORLD-1160 native-smoke sleep PASS",
     "bed": "ARC-WORLD-1162 native-smoke bed PASS",
@@ -386,6 +387,7 @@ HERO_STAGES = frozenset({
     "soak-moves",
     "stick-door",
     "stick-door-inside",
+    "stick-walk",
     "stream",
     "stun-stand",
     "summon-flash",
@@ -513,11 +515,12 @@ ALONE_STAGES = frozenset({
     "worn-light",
     "wreck",
 })
-# ARC-DEV-5513: stages that leave the first window (`dead-window` with the hero dead) and are dispatched among the LATE ones, which move the
+# ARC-DEV-5513: stages that leave the first window (`dead-window` with the hero dead, `stick-walk` by a window move) and are dispatched among the LATE ones, which move the
 # window themselves (`dead-window` prints NONE after `stream`) or need a living hero (`worldmap`): never in one process with those. Beside
 # `map` they go with the ALONE_STAGES, else into a process of their own.
 AWAY_STAGES = frozenset({
     "dead-window",
+    "stick-walk",
     "teleport-follow",
 })
 LATE_STAGES = frozenset({
@@ -691,6 +694,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "pad-target": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the same targets with a simulated pad; kills one NPC
     "pad-target-menu": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the menu of a target there; traps a chest, attacks one NPC
     "pad-town": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the map of the town with a simulated pad; walks a few steps
+    "stick-walk": _needs(**_MAIN_ONLY),  # the left stick held through the bushes and over a window move; leaves the hero far away
     "press-ladder": _needs(map=SEWERS),  # an exit that is a ladder
     "door-talk": _needs(**_MAIN_ONLY, sector=DOORS, only_sector=True, own=True),  # ARC-SCRIPT-3934: ends with the conversation closed and the hero moved
     "scenery-use": _needs(**_MAIN_ONLY, sector=SCENERY, only_sector=True, own=True),  # ARC-SCRIPT-3930: ends with the conversation closed and the hero moved
