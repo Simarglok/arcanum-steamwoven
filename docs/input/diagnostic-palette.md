@@ -74,7 +74,7 @@ its Close button. Contents:
   a master of prowling with fatigue left ([stealth](../world/stealth-runtime.md)).
 - **Pick pocket (then press an NPC)** (ARC-SKILLS-010): the original's skill-bar pick-pocket button; arms the skill, and the next left
   press on an NPC in map mode opens the inventory window in steal mode at sight distance (Steal and Plant buttons, one attempt
-  each, which walks the hero to reach 1 first), or floats the refusal, or sends the hero to loot a dead NPC (goal 81); it needs the map's AI host ([pick pocket](../world/pick-pocket-runtime.md)).
+  each, which walks the hero to reach 1 first), or floats the refusal, or loots a dead NPC (from where the hero sees it under Original, after a walk by goal 81 in Steamwoven); it needs the map's AI host ([pick pocket](../world/pick-pocket-runtime.md)).
 - **Save game (save list)** and **Load game (save list)** (ARC-UI-010): close the palette and open the save or
   load window of the session's save list; without an AREA game session the line under the actions says so
   ([save list](../rendering/terrain-viewer.md#save-list-arc-ui-010)).

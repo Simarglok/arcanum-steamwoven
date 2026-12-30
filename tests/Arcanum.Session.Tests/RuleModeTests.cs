@@ -173,6 +173,8 @@ public sealed class RuleModeTests
         // ARC-UI-056: CUA1 is a Steamwoven fix with an Original switch.
         Assert.IsTrue(GameRules.Original.Scene.FlatWadingShowsLowestRowsOnly);
         Assert.IsFalse(GameRules.Steamwoven.Scene.FlatWadingShowsLowestRowsOnly);
+        Assert.IsTrue(GameRules.Original.Items.PickPocketCursorOpensBodyFromAfar);
+        Assert.IsFalse(GameRules.Steamwoven.Items.PickPocketCursorOpensBodyFromAfar, "the hero walks up to the body");
         Assert.IsTrue(GameRules.Original.Stealth.MissingCrouchArtPreventsConcealment);
         Assert.IsFalse(GameRules.Steamwoven.Stealth.MissingCrouchArtPreventsConcealment);
         Assert.IsTrue(GameRules.Original.Interface.CalledShotCursorsSwapped);

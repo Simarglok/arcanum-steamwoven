@@ -1,4 +1,5 @@
 using Arcanum.Input;
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
@@ -40,7 +41,13 @@ public partial class TerrainViewerApp
         return true;
     }
 
-    private protected void ToggleCombatMode() => HeroCombat.ToggleCombatMode();
+    /// <summary>The toggle of the key R, the bar's Combat button and the right release: refused under attack it says so in the message window (0x54EBF0, ledger VC59); any other refusal is silent.</summary>
+    private protected void ToggleCombatMode()
+    {
+        if (HeroCombat.ToggleCombatMode() == SessionCombatModeRefusal.UnderAttack) PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, UnderAttackLine()), "under attack");
+    }
+
+    private protected string UnderAttackLine() => (_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).Text(AreaGameBarTexts.UnderAttackMessage);
 
     /// <summary>
     /// The game view's mouse right release under the world press's guards: an armed targeting (spell, lockpicks, pick pocket, a follower's walk or attack order or its open menu) takes no release.
@@ -53,7 +60,7 @@ public partial class TerrainViewerApp
         if (_spellTargeting is not null || ItemTargetOpen || PickPocketArmed || DisarmArmed || _pendingOrder is not null
             || _followerPortraits is { MenuShown: true }) return;
         var chart = _canvas is null ? default : _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
-        HeroCombat.RightRelease(_canvas is null ? null : AreaCellPicking.Pick(new(chart.X, chart.Y)));
+        HeroCombat.RightRelease(_canvas is null ? null : AreaCellPicking.Pick(new(chart.X, chart.Y)), ToggleCombatMode);
     }
 
     private protected bool LeaveCombatModeForDialog() => HeroCombat.LeaveForDialog();

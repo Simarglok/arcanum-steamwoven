@@ -192,7 +192,7 @@ public partial class TerrainViewerApp
         if (!shop) CentreGameViewOnHolder();
         var view = _barter.View();
         var art = BarterArt(view);
-        if (!OpenWindowMode(InterfaceMode.Barter, () => _barterPanel!.Open(view, null, art), () => _barterPanel!.CloseView()))
+        if (!OpenWindowMode(InterfaceMode.Barter, () => { _heroItems.Answers.Begin(); _barterPanel!.Open(view, null, art); }, () => _barterPanel!.CloseView()))
         {
             _barter = null; _barterSession = null; _barterInShop = false; _barterPanel.Docked = false; _mainMenuPanel?.SetDockedBelow(false);
             return;

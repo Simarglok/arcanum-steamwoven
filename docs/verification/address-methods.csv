@@ -847,6 +847,7 @@ Arcanum.TerrainViewer,Tell,AreaCharacterSheetPageView,exempt,host
 Arcanum.TerrainViewer,Tell,AreaCharacterSheetSpellsView,exempt,host
 Arcanum.TerrainViewer,ThrowDragged,,exempt,host
 Arcanum.TerrainViewer,Toggle,,exempt,host
+Arcanum.TerrainViewer,ToggleCombatMode,,exempt,host
 Arcanum.TerrainViewer,ToggleWeaponPane,,pending,
 Arcanum.TerrainViewer,ToggleWeaponPaneInStrip,,exempt,host
 Arcanum.TerrainViewer,TraceLineOfFire,,pending,

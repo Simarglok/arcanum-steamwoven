@@ -184,7 +184,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     bool IPadWorldHost.MayTurnWeapon => CombatModeActive && _areaSession?.QueryHero() is not null && HeroDownState() is (false, false);
     void IPadWorldHost.TurnWeapon()
     {
-        if (HeroCombat.ToggleCombatMode() == SessionCombatModeRefusal.UnderAttack) _pad.Tell((_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).Text(AreaGameBarTexts.UnderAttackMessage));
+        if (HeroCombat.ToggleCombatMode() == SessionCombatModeRefusal.UnderAttack) _pad.Tell(UnderAttackLine());
     }
     bool IViewerPadTurnPort.MayLeaveCombat => _areaSession!.QueryCanExitCombatMode(CombatExitFacts());
     void IPadWorldHost.Prowl() => UseSkillPane(SkillBarButton.Prowling);

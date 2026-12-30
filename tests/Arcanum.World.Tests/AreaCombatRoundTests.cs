@@ -242,6 +242,8 @@ public sealed class AreaCombatRoundTests
     private sealed class ReplanLive(GameSessionOwner owner, AreaCombatWorld world, AreaGridSession grid) : IHeroCombatLive
     {
         public bool Stopped;
+        public string Notice = "";
+        public SessionCombatExit? Exit;
         public GameSessionOwner? Session => owner;
         public bool Active => true;
         public AreaGridSession? Grid => grid;
@@ -254,7 +256,7 @@ public sealed class AreaCombatRoundTests
         public void SaveTurnBasedSetting(bool value, bool chosen) { }
         public ISessionCombatWorld World() => world;
         public AreaAiHost? Ai() => null;
-        public SessionCombatExit CombatExit() => throw new NotSupportedException();
+        public SessionCombatExit CombatExit() => Exit ?? throw new NotSupportedException();
         public AreaHeroActionFacts Action() => throw new NotSupportedException();
         public bool AttackPlaying => false;
         public bool Casting => false;
@@ -268,13 +270,30 @@ public sealed class AreaCombatRoundTests
         public void WriteHeroLocation(CellCoord cell) { }
         public void Charged(string what, int cost, AreaHeroCharge charge) { }
         public void TurnBasedNotice(string text) { }
-        public void CombatModeNotice(string text) { }
+        public void CombatModeNotice(string text) => Notice = text;
         public void OutOfFatigue() { }
         public void ConcealmentLeft(GameSessionFailure? failure) { }
         public HeroRequestResult StopHero(CellCoord? pointer) => throw new NotSupportedException();
         public void Refresh() { }
         public void Log(string line) { }
         public void LogRound(IReadOnlyList<SessionCombatEvent> events) { }
+    }
+
+    // The game's own line 24 tells the player (0x54EBF0), so the toggle answers why and the status line holds no words of the project for it.
+    [TestMethod]
+    public void A_toggle_refused_under_attack_is_answered_and_writes_no_words_of_the_project()
+    {
+        using var owner = Owner();
+        var grid = new AreaGridSession(AreaCritterPassTests.Steps(), SimulationTime.At(0), StepDuration.Of(1), chart: AreaCritterPassTests.Chart, start: new(10, 10));
+        var live = new ReplanLive(owner, Fight(owner), grid) { Exit = new() { AttemptingAttack = true } };
+        var host = new AreaHeroCombatHost(live);
+        Assert.AreEqual(SessionCombatModeRefusal.None, host.ToggleCombatMode(), "the gate is not asked on the way in");
+        var entered = live.Notice;
+        Assert.AreEqual(SessionCombatModeRefusal.UnderAttack, host.ToggleCombatMode());
+        Assert.AreEqual((true, entered), (host.HeroInCombatMode, live.Notice));
+        live.Exit = SessionCombatExit.Clear;
+        Assert.AreEqual((SessionCombatModeRefusal.None, false), (host.ToggleCombatMode(), host.HeroInCombatMode));
+        Assert.AreEqual("left combat mode", live.Notice);
     }
 
     [TestMethod]

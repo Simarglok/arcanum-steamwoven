@@ -13,7 +13,7 @@ namespace Arcanum.TerrainViewer;
 // ARC-SKILLS-010: the pick-pocket skill in map mode (contract docs/world/pick-pocket-runtime.md). The palette's "Pick pocket" arms the
 // skill (since ARC-UI-1113 the skill bar's Pick Pocket button arms it too); the next left press on an NPC runs the start's rules at once, at sight distance
 // (PP1): a stoned target or the hero itself is refused, a "no pickpocket" or mechanical critter floats skill_ui.mes line 525, a dead one
-// is looted as any body, and a living one the hero sees opens the inventory window in steal mode. There each Steal button and each
+// is looted (ARC-SKILLS-6728: at once under Original, after a walk in Steamwoven), and a living one the hero sees opens the inventory window in steal mode. There each Steal button and each
 // Plant button is one attempt through the session (4 action points in the hero's subturn); a noticed failure runs the victim's
 // catching-thief script, and unless it or the victim's leadership stops it, the attack event of the hero on the victim, and closes the
 // window. As the original, the press opens the window at sight distance and each drag or button press walks to range 1 (ARC-DEV-186).
@@ -52,8 +52,7 @@ public partial class TerrainViewerApp
 
     // ARC-DEV-184 (MIG13 S12d): a Steal or Plant is the skill goal 33 → 86 of the table; the attempt it asks for waits here for the frame's next safe point.
     private (string Npc, string Item, bool Plant)? _pickPocketPending;
-    // A Steal or Plant press whose attempt has not been made yet (the status line says "trying" meanwhile).
-    private protected bool _pickPocketTrying;
+    private protected bool _pickPocketTrying; // a Steal or Plant press whose attempt has not been made yet
 
     private string PickPocketTargetOf(string npc) => "pp:" + npc;
 
@@ -89,9 +88,8 @@ public partial class TerrainViewerApp
         if (target.StartsWith("pp:", StringComparison.Ordinal)) _pickPocketPending = (target[3..], item, plant);
     }
 
-    private protected void CancelPickPocket(string why)
+    private protected void CancelPickPocket(string why) // the skill run on the table goes too, and an attempt not yet made
     {
-        // The skill run waiting or walking on the table goes with the cancel; so does an attempt not yet made.
         try { _heroRunsHost.Last?.EndSkill("ROUTE_STOPPED_BY_SKILL_END"); }
         catch (ObjectDisposedException) { /* a replaced session */ }
         _pickPocketPending = null; _pickPocketTrying = false;
@@ -106,15 +104,12 @@ public partial class TerrainViewerApp
     /// <summary>The armed press on an object found: the screen's pick above, or ARC-UI-1736 (FP6) a follower's portrait (the skill target mode's valid-target test and handler 0x57A1F0).</summary>
     private void PickPocketOn(AreaObjectKey? found)
     {
-        // The press leaves the skill's target mode (SA51: pick pocket leaves it and opens the steal window).
-        if (PickPocketArmed) CloseTargetMode(InterfaceMode.SkillTarget);
+        if (PickPocketArmed) CloseTargetMode(InterfaceMode.SkillTarget); // SA51: pick pocket leaves it before it opens the window
         if (InventoryOpen || ActorCell() is null || found is not { } key || KnownObjects()?.CritterOf(key) is not { } npc)
         {
             _inventoryStatus = "pick pocket cancelled: not an NPC"; RefreshAreaStatus(); return;
         }
         CancelTalkApproach("a pick-pocket press replaced it"); CancelAreaUseApproach("a pick-pocket press replaced it"); CancelInventoryApproach(null);
-        // ARC-DEV-186 (GT144): the press opens the window at sight distance and walks nowhere (the skill-bar branch 0x57A320 starts no goal and no walk);
-        // each Steal or Plant is the skill goal 33, which walks within reach 1 with the window open.
         StartPickPocket(npc);
     }
 
@@ -158,9 +153,14 @@ public partial class TerrainViewerApp
             case PickPocketOpen.Loot when PickPocketVictimRow(npc) is { } dead && _inventoryHost.Target(session, CurrentAreaMap, dead.Key) is { Kind: AreaInventoryTargetKind.DeadNpc } body:
                 // ARC-SCRIPT-4205: the skill bar runs the body's use script first (0x57A558); any other answer than run default ends here.
                 if (!PickPocketCursorGoesOn(body)) return;
-                // A dead target is looted as any body (PP1 has no sight test for it): the click's use goal 81 walks to reach 1 and opens the loot window.
-                var click = HeroRequests.Apply(new ObjectClickRequest(InventoryTargetOf(body.Row.Key), Alt: false));
-                _inventoryStatus = AreaPickPocket.LootStatus(name, click); // ARC-DEV-304: the goal the click resolved to (a body with the spoken-with-dead flag is talked to)
+                if (session.Rules.Items.PickPocketCursorOpensBodyFromAfar)
+                {
+                    if (AreaPickPocket.BodyLetsOpen(session, ai, npc)) OpenBody(body, () => { HeroFaceSkill(PickPocketTargetOf(npc)); return AreaPickPocket.Sees(ai, npc); });
+                    if (InventoryOpen) StopWorldRoute("ROUTE_REPLACED_BY_PICK_POCKET");
+                    return;
+                }
+                // The click's use goal 81 walks to reach 1 and opens the loot window; a body with the spoken-with-dead flag is talked to (ARC-DEV-304).
+                _inventoryStatus = AreaPickPocket.LootStatus(name, HeroRequests.Apply(new ObjectClickRequest(InventoryTargetOf(body.Row.Key), Alt: false)));
                 RefreshAreaStatus();
                 return;
             case PickPocketOpen.NotAllowed: _inventoryStatus = $"{name}: {SkillLine(PickPocketRules.NotAllowedLine)}"; break;

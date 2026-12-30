@@ -153,7 +153,7 @@ internal sealed class ViewerPadChoiceAsks(ViewerScene scene, IViewerPadChoicePor
         PadChoiceFor.Throw => heroThrow.WouldThrow(key, default) is { } ask && heroThrow.Flights.ThrowStartRefusal(ask.Item, ask.Tile, ask.Pressed) == AreaHeroThrowRefusal.None,
         PadChoiceFor.Lock => client.LockOf(key) is not null,
         PadChoiceFor.Trap => client.TrapOf(key) is not null,
-        PadChoiceFor.Pocket => PocketOf(key) is PickPocketOpen.Steal or PickPocketOpen.Loot,
+        PadChoiceFor.Pocket => PocketOf(key) is { } start && AreaPickPocket.Opens(scene.Session!, start),
         PadChoiceFor.Attack => client.OrderTakes(key),
         _ => false,
     };
@@ -205,8 +205,8 @@ internal sealed class ViewerPadChoiceAsks(ViewerScene scene, IViewerPadChoicePor
             case PadChoiceFor.Lock when key is { } door && client.LockOf(door) is { } target && client.LockpickFollower(target) is null: return turn.UseSkill(target);
             // Whoever disarms it, the hero pays.
             case PadChoiceFor.Trap when key is { } trapped && client.TrapOf(trapped) is not null: return turn.Here(TurnBasedRules.UseSkillCost);
-            // To look into a pocket takes nothing: told is one theft, as in the menu of a target. A body is searched.
-            case PadChoiceFor.Pocket when key is { } victim: return PocketOf(victim) == PickPocketOpen.Loot ? objects.NameOf(victim, ObjectPressBranch.Inventory) is { } body ? turn.Use(body, HeroClickGoal.UseContainer) : null : turn.Steal(victim);
+            // To look into a pocket takes nothing: told is one theft, as in the menu of a target. A body is searched, for nothing where nobody walks to it.
+            case PadChoiceFor.Pocket when key is { } victim: return PocketOf(victim)?.Open == PickPocketOpen.Loot ? scene.Session?.Rules.Items.PickPocketCursorOpensBodyFromAfar == true ? null : objects.NameOf(victim, ObjectPressBranch.Inventory) is { } body ? turn.Use(body, HeroClickGoal.UseContainer) : null : turn.Steal(victim);
             default: return null;
         }
     }
@@ -214,8 +214,8 @@ internal sealed class ViewerPadChoiceAsks(ViewerScene scene, IViewerPadChoicePor
     /// <summary>The points of the open spell or item with a thing of the bag as its target; null where nothing waits for one. The thing is with the hero, so no way leads to it.</summary>
     public int? CostOfThing(string item) => client.ItemAim.Current is { } aim ? client.ItemAim.Forecast(aim, item, SpellLocation.None)?.Cost : client.Spell is null ? null : TurnBasedRules.CastSpellCost;
 
-    private PickPocketOpen? PocketOf(AreaObjectKey key) =>
-        client.CritterOf(key) is { } npc && scene.Session is { } session && client.Ai is { } ai ? AreaPickPocket.Start(session, ai, client.Combat?.Fields(npc), npc).Open : null;
+    private AreaPickPocketStart? PocketOf(AreaObjectKey key) =>
+        client.CritterOf(key) is { } npc && scene.Session is { } session && client.Ai is { } ai ? AreaPickPocket.Start(session, ai, client.Combat?.Fields(npc), npc) : null;
 
     /// <summary>The chance at the object or on the cell, and what the act would be refused for, as lines of the plate. Under the Original rules each of the functions that are asked tells nothing.</summary>
     public IEnumerable<(string Text, string Detail)> Told(ViewerPadChoiceOpen open, AreaObjectKey? key, (long X, long Y) cell, (long X, long Y) hero)

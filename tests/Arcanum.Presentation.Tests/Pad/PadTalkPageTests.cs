@@ -30,7 +30,9 @@ public sealed class PadTalkPageTests
         public double Seconds => Driver?.Seconds ?? 0;
         public double AnswersWait { get; set; } = .25;
         // Wider than the font of the game is, so what fits here fits there.
-        public double Measure(string text, double size, bool heavy) => text.Length * size * (heavy ? .53 : .5) * TestLook.Now.Text;
+        public double Measure(string text, double size, bool heavy) => Font is { } font ? font(text, size * TestLook.Now.Text, heavy) : text.Length * size * (heavy ? .53 : .5) * TestLook.Now.Text;
+        /// <summary>Another font, asked at the size the text is drawn in.</summary>
+        public PadMeasure? Font { get; set; }
         public PadLook Look => TestLook.Now;
         public void Choose(int number) { Chosen.Add(number); OnChoose?.Invoke(number); }
         public void Leave() => Left++;
@@ -259,6 +261,36 @@ public sealed class PadTalkPageTests
         Assert.HasCount(5, answers);
         Assert.IsTrue(answers.All(answer => answer.Box.Height == answers[0].Box.Height), "one row each");
         Assert.IsLessThan(answers[0].Box.Y, 610 - lift);
+    });
+
+    [TestMethod]
+    [DataRow(1d), DataRow(1.25), DataRow(1.5)]
+    public void An_answer_that_breaks_once_more_beside_the_bar_is_whole(double size) => TestLook.With(new(size, false), () =>
+    {
+        // Letters of different widths, so that 16 units matter at every size.
+        static double Font(string text, double size, bool heavy) => text.Sum(letter => letter switch { 'w' => .77, 'f' or 'r' or 't' or ' ' => .31, _ => .53 }) * size * (heavy ? 1.06 : 1);
+        const double without = 1728 - 2 * PadPicture.Padding, beside = without - 16;
+        // Three rows or more: a box of one row is high enough for two.
+        double High(string text, double width) => PadPicture.TextHeight(text, width, 26 * size, true, Font);
+        var texts = (from count in Enumerable.Range(1, 100) from first in Enumerable.Range(1, 12) select new string('w', first) + string.Concat(Enumerable.Repeat(" of stranger wreck", count))).ToArray();
+        var text = texts.First(text => High(text, without) > 26 * size * 3 && High(text, beside) > High(text, without));
+        var talk = Open(string.Concat(Enumerable.Repeat("I have heard of a stranger who walked away from the wreck in the mountains. ", 8)).Trim(), [.. Enumerable.Repeat((text, Direct), 6)]);
+        talk.Font = Font;
+        talk.Driver.Stack.Type = () => new(talk.Look, Font, GlyphFamily.Xbox);
+        talk.Driver.Wait(.5);
+        var page = talk.Driver.Stack.Top;
+        foreach (var id in page.Elements().Where(element => element.TakesFocus).Select(element => element.Id).ToArray())
+        {
+            talk.Driver.Stack.SetFocus(id);
+            talk.Driver.Wait(.02);
+            var elements = talk.Driver.Stack.Elements(page);
+            Assert.IsTrue(elements.Any(element => element.Id == "answers scroll"), "the answers do not all fit");
+            var answer = elements.Single(element => element.Id == id);
+            Assert.IsFalse(answer.Hidden, "the one in focus is in sight");
+            Assert.AreEqual(beside, answer.Box.Width - 2 * PadPicture.Padding, "the width the answer is drawn in");
+            Assert.AreEqual(26 * size, answer.TextSize, .01, "as large as its neighbours");
+            Assert.IsFalse(PadPicture.Draw(talk.Driver.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, Font).Any(mark => mark.Text.EndsWith('…')), "the answer is cut");
+        }
     });
 
     [TestMethod]

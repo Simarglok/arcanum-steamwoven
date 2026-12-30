@@ -59,11 +59,10 @@ public sealed class AreaScriptHooksCombatTests
     private static int Default(int flag) => 900 + flag * 2;
     private static int FlagOf(int flag, bool skip) => 2400 + flag * 2 - (skip ? 1 : 0);
 
-    private sealed class Live(GameSessionOwner session, AreaUseScriptHost host, params AreaObjectRecord[] shown) : IScriptHooksLive
+    internal sealed class Live(GameSessionOwner session, AreaUseScriptHost host, params AreaObjectRecord[] shown) : IScriptHooksLive
     {
         public List<string> Traces { get; } = [];
         public List<string> Misses { get; } = [];
-        public int Talks;
         public GameSessionOwner? Session => session;
         public int Map => 1;
         public AreaUseScriptHost? Use => host;
@@ -71,13 +70,12 @@ public sealed class AreaScriptHooksCombatTests
         public int Takes;
         public AreaScriptedUse Taken(AreaUseScriptHost use, AreaScriptedUse ran) { Takes++; return ran; }
         public AreaScriptedUse Awarded(AreaUseScriptHost use, AreaScriptedUse ran) => ran;
-        public AreaDialogFlow Flow => null!;
+        public AreaDialogFlow Flow { get; init; } = null!;
         public bool ConversationOpen => false;
         public string CastCode(string castId) => castId;
         public void Trace(string? once, string line) => Traces.Add(line);
         public void Forget(string once) { }
         public void WeaponMissScripts(IReadOnlyList<int> points, ScrObjectRef weapon, ScrObjectRef attacker, ScrObjectRef victim, string label) => Misses.Add($"{weapon.Code} {victim.Code} {string.Join(",", points)}");
-        public void QueueTalk(AreaScriptedUse ran) => Talks++;
         public void HeartbeatStarting(string npc, int point, int script) { }
         public void HeartbeatTalk(string npc, int point, AreaScriptedUse ran, ScrDialogStart talk, bool dropped) { }
         public void HeartbeatStates(string npc, int point, AreaScriptedUse ran) { }
@@ -280,7 +278,6 @@ public sealed class AreaScriptHooksCombatTests
             Assert.IsFalse(hooks.UseScriptOfCast(SessionSpellCaster.Hero));
             Assert.IsTrue(hooks.UseScriptOfCast(Id(target)));
             Assert.IsTrue(flag(FlagOf(1, false)));
-            Assert.AreEqual(1, live.Talks);
             Assert.IsFalse(hooks.NpcItemUse(Id(target), Id(food), "pc"), "the script skipped the default");
             Assert.IsTrue(flag(FlagOf(2, true)));
         });

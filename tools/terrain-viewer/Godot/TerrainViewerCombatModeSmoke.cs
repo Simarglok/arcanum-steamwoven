@@ -215,7 +215,7 @@ public partial class ViewerToolsApp
     /// ARC-COMBAT-1935 (ledger VC58, VC59, VC60): with an active NPC near the hero in the combat-focus state with the hero as its focus, the hero in combat mode stays in it for the R key, the
     /// right release and a dialog start (the exit gate's refusal, intgame message 24, no dialog) and the world map's opener (message 600, no map, ARC-UI-1940); once the NPC is calm the same R leaves it. The NPC's fight is put back afterwards.
     /// </summary>
-    private void RunAreaCombatExitThreatSmoke(GameSessionOwner session, AreaAiHost host, string entity, IEnumerable<string> pack)
+    private async Task RunAreaCombatExitThreatSmoke(GameSessionOwner session, AreaAiHost host, string entity, IEnumerable<string> pack)
     {
         static void Require(bool value, string why)
         {
@@ -232,12 +232,7 @@ public partial class ViewerToolsApp
             InputWorld(new InputEventKey { Keycode = Key.R, PhysicalKeycode = Key.R, Pressed = true });
             InputWorld(new InputEventKey { Keycode = Key.R, PhysicalKeycode = Key.R, Pressed = false });
         }
-        _combatModeNotice = "";
-        PressR();
-        Require(HeroInCombatMode && _combatModeNotice.Contains(Refused, StringComparison.Ordinal), $"R keeps combat mode while the NPC fights the hero: {_combatModeNotice}");
-        _combatModeNotice = "";
-        WorldRightRelease(Screen());
-        Require(HeroInCombatMode && _combatModeNotice.Contains(Refused, StringComparison.Ordinal), $"the right release keeps combat mode: {_combatModeNotice}");
+        await RunUnderAttackLineSmokeAsync(PressR, () => WorldRightRelease(Screen()));
         _combatModeNotice = "";
         Require(!LeaveCombatModeForDialog() && HeroInCombatMode && _combatModeNotice.Contains(Refused, StringComparison.Ordinal), $"a dialog start opens no dialog and keeps combat mode: {_combatModeNotice}");
         // ARC-UI-1940 (WM3, VC60): the world map's opener asks the same gate: message 600 and no map while the NPC fights the hero, the hero still in combat mode.
