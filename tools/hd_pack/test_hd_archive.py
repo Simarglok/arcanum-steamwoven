@@ -284,10 +284,15 @@ class HdArchiveTests(unittest.TestCase):
 
     def test_a_write_into_google_drive_that_breaks_off_is_no_archive_and_is_repaired(self):
         _, folder = self.drive()
+        for path in (self.pack / "big-1.txt", self.pack / "big-2.txt"):
+            path.write_bytes(b"x" * ha.MAX_HEAD)  # an archive longer than its first block
         self.assertEqual(self.publish()[0], 0)
+        whole, sizes = (folder / ha.FILE_NAME).stat().st_size, []
         copy, sha = ha.shutil.copyfileobj, hp.sha256
         def full(source, target, length):
             target.write(b"half")
+            target.flush()
+            sizes.append((folder / ha.FILE_NAME).stat().st_size)
             raise OSError(28, "No space left on device", str(folder))
         def killed(source, target, length):
             target.write(b"half")
@@ -306,6 +311,7 @@ class HdArchiveTests(unittest.TestCase):
                     self.assertEqual((code, said.count("may be unfinished")), (1, 1), said)
                     self.assertNotIn(str(self.tmp), said)
             self.assertIsNone(ha.read_head(folder / ha.FILE_NAME))
+            self.assertEqual(set((folder / ha.NOTE_NAME).read_bytes()), {0}, "no description of the old archive, whose size the torn file still has")
             self.assertNotIn("Drive", json.loads((self.settings.parent / "state.json").read_text()))
             self.assertIn("did not make", self.run_it("--status")[1])
             code, said = self.publish()
@@ -313,6 +319,16 @@ class HdArchiveTests(unittest.TestCase):
             with zipfile.ZipFile(folder / ha.FILE_NAME) as archive:
                 self.assertIsNone(archive.testzip())
             self.assertIn("fits it", self.run_it("--status")[1])
+        self.assertEqual(sizes, [whole])
+
+    def test_a_copy_an_older_command_left_in_google_drive_is_named_and_stays(self):
+        _, folder = self.drive()
+        (folder / ha.PART_NAME).write_bytes(bytes(50_000))
+        code, said = self.publish()
+        self.assertEqual((code, (folder / ha.PART_NAME).stat().st_size), (0, 50_000), said)
+        self.assertIn(f"Drive: {ha.PART_NAME} of an older version", said)
+        with mock.patch.object(ha.shutil, "disk_usage", lambda path: mock.Mock(free=ha.SPARE + 10_000)):
+            self.assertIn("not enough free space", ha.refusal(folder, 50_000), "it is not counted as space")
 
     def test_what_a_killed_run_left_does_not_count_as_used_space(self):
         size = 50_000

@@ -315,7 +315,7 @@ def refusal(folder: Path, size: int) -> str | None:
         old = folder / FILE_NAME
         if os.path.lexists(old) and not stat.S_ISREG(old.lstat().st_mode):
             return f"{FILE_NAME} there is not a plain file"
-        left = file_mark(folder / PART_NAME)  # what an interrupted run left here goes before the copy
+        left = None if in_google_drive(folder) else file_mark(folder / PART_NAME)  # what an interrupted run left here goes before the copy
         free = shutil.disk_usage(folder if folder.is_dir() else folder.parent).free + (left[0] if left else 0)
         return f"not enough free space ({free / 1e9:.1f} GB, {(size + SPARE) / 1e9:.1f} GB needed)" if free < size + SPARE else None
     except OSError as error:
@@ -342,6 +342,8 @@ def write_over(path: Path, source, digest: str) -> None:
             begin(bytes(len(first)))
             shutil.copyfileobj(source, file, 8 * 1024 ** 2)
             file.truncate()
+            file.flush()
+            os.fsync(file.fileno())  # all of it is on the disk before the first bytes are
             begin(first)
             if hd_pack.sha256(path) != digest:
                 raise PackError("the written file differs from what was to be written")
@@ -351,10 +353,19 @@ def write_over(path: Path, source, digest: str) -> None:
             raise
 
 
+def blank_note(folder: Path) -> None:
+    """Zeros over the old description, in place: a device that sees only the description must not offer an archive that is being written over."""
+    with contextlib.suppress(FileNotFoundError), os.fdopen(os.open(folder / NOTE_NAME, os.O_RDWR | os.O_NOFOLLOW), "r+b") as file:
+        file.write(bytes(min(os.fstat(file.fileno()).st_size, MAX_HEAD)))
+        file.flush()
+        os.fsync(file.fileno())
+
+
 def put(archive: Path, digest: str, folder: Path) -> list[int]:
     """Copies the archive beside the old one, reads the copy again and only then puts it in its place; in Google Drive writes it over the old one."""
     folder.mkdir(exist_ok=True)
     if in_google_drive(folder):
+        blank_note(folder)
         with open(archive, "rb") as source:
             write_over(folder / FILE_NAME, source, digest)
     else:
@@ -521,6 +532,8 @@ def publish(a, targets: list[tuple[str, Path]], state: dict, started: float) -> 
             digest, content = hd_pack.sha256(built), head["files"]["listSha256"]
             print(f"archive: {describe(sources)}, {built.stat().st_size} bytes, sha256 {digest[:12]}, {time.monotonic() - started:.0f} s")
         for name, folder in todo:
+            if in_google_drive(folder) and (left := [part for part in (PART_NAME, NOTE_PART) if os.path.lexists(folder / part)]):
+                print(f"{name}: {', '.join(left)} of an older version of this command lies there and takes space; delete it by hand and then in the trash of the Drive")
             begun = time.monotonic()
             row = state.get(name)
             if holds(folder, row) and row.get("content") == content:
