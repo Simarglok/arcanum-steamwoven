@@ -36,7 +36,13 @@ internal sealed partial class PadCanvas : CanvasLayer
         ReadFont();
     }
 
-    /// <summary>The picture of a thing by the name a page gives it; null while it has none.</summary>
+    /// <summary>What things are drawn with, on every page.</summary>
+    internal PadThingPictures Things { get; } = new();
+
+    /// <summary>The game that is played; the pictures of the one before go.</summary>
+    internal void InGame(Arcanum.World.ObjectMark? game) => Things.InGame(game, _view);
+
+    /// <summary>The picture of a thing by the name a page gives it, as the game's window has it; null while it has none. The canvas draws a texture of its own (<see cref="PadThingPictures"/>).</summary>
     public Func<string, Texture2D?> Picture { get; set; } = _ => null;
 
     /// <summary>Draws a part of the original's map into a box of this canvas, at so many pixels for one of the map.</summary>
@@ -166,6 +172,7 @@ internal sealed partial class PadCanvas : CanvasLayer
     private void Draw()
     {
         var picture = 0;
+        Things.Begin();
         foreach (var mark in Marks)
         {
             var colour = Of(mark.Colour);
@@ -177,7 +184,7 @@ internal sealed partial class PadCanvas : CanvasLayer
                 case PadMarkKind.Dashes: Dashes(On(mark.Box), colour, Line(mark.Size)); break;
                 case PadMarkKind.Text: Text(mark.Text, On(mark.Box).Position, mark.Size, mark.Heavy, colour); break;
                 case PadMarkKind.Sign: Sign(mark, colour); break;
-                case PadMarkKind.Picture: if (_pictures[picture++] is { } thing) Thing(thing, Within(On(mark.Box), thing.GetSize()), colour); break;
+                case PadMarkKind.Picture: if (_pictures[picture++] is { } thing) Things.Draw(_view, thing, Within(On(mark.Box), thing.GetSize()), colour); break;
                 case PadMarkKind.Tail: var tail = On(mark.Box); _view.DrawColoredPolygon([tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)], colour); break;
                 case PadMarkKind.Land: Land(_view, On(mark.Box), mark.Source, _place.Scale * mark.Box.Width / mark.Source.Width); break;
                 case PadMarkKind.Line:
@@ -187,13 +194,7 @@ internal sealed partial class PadCanvas : CanvasLayer
                 case PadMarkKind.Ring: Ring(mark, colour); break;
             }
         }
-    }
-
-    // The HD picture is made for the size that is claimed before the draw.
-    private void Thing(Texture2D thing, Rect2 place, Color colour)
-    {
-        ItemPictures.DrawnBy(_view, thing, place.Size.X / thing.GetWidth());
-        _view.DrawTextureRect(thing, place, false, colour);
+        Things.End();
     }
 
     // As large as the box allows, in the middle of it, with its own proportions.

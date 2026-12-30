@@ -123,16 +123,6 @@ public partial class ViewerToolsApp
         require(PadWorldShown(), $"{look}: B leaves the NPC's schematics: {StackText()}");
     }
 
-    // With HD on and a pack (ARC_HD_PACK) every picture on the page that the pack holds is its HD one, with HD off none is.
-    private async Task PadPicturesHdAsync(string look, Action<bool, string> require, Func<int, Task> frames)
-    {
-        HdInterfaceTexture[] Shown() => [.. _pad.Canvas!.Marks.Where(mark => mark.Kind == PadMarkKind.Picture).Select(mark => _pad.Canvas.Picture(mark.Text)).OfType<HdInterfaceTexture>()];
-        if (!InterfaceHd.Enabled || InterfaceHd.Pack is not { } pack) { require(Shown().All(picture => !picture.IsHd), $"{look}: without HD the pictures are the original's"); return; }
-        bool Held(HdInterfaceTexture picture) => picture.FrameForBoard is { Hd: { } sprite } frame && pack.ResolveSprite(sprite, frame.Rgba).Status == Arcanum.Data.Hd.HdFrameStatus.Hd;
-        for (long until = 0; Shown().Any(picture => !picture.IsHd && Held(picture)) && SmokeWaiting(ref until);) await frames(1);
-        require(Shown().Any(Held) && Shown().Where(Held).All(picture => picture.IsHd), $"{look}: the pictures of the page are the pack's: {Shown().Count(picture => picture.IsHd)} of {Shown().Count(Held)}");
-    }
-
     // The window for an NPC as builder, queued as a talk queues it.
     private async Task PadOpenSmithAsync(SessionNpcCrafter smith, string look, Action<bool, string> require, Func<int, Task> frames)
     {
