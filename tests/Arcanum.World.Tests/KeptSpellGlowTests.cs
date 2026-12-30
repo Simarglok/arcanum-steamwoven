@@ -18,7 +18,7 @@ public sealed class KeptSpellGlowTests
     private const int Entry = 309; // the loop of Entangle; any entry that plays until its spell ends does
 
     // What the viewer and the quest kit do for a spell's eye candy that plays until the spell ends.
-    private static void Glow(GameSessionOwner session, string critter)
+    internal static void Glow(GameSessionOwner session, string critter)
     {
         var effects = new AreaEyeCandyHost(session, i => i == Entry ? new(0x1000, SpellEyeCandyFlags.Animates | SpellEyeCandyFlags.Foreground | SpellEyeCandyFlags.Forever, -1, null, (0, 0, 0), 0) : null,
             (_, _) => new(10, 7, 50, 0, true, true));
@@ -49,6 +49,70 @@ public sealed class KeptSpellGlowTests
         var appended = rules == RuleMode.Steamwoven ? HeroWalkAppendResult.Appended : HeroWalkAppendResult.NoRun;
         Assert.AreEqual((appended, appended), (second, third));
         Assert.AreEqual(rules == RuleMode.Steamwoven ? 3 : 1, host.WalkRun!.Depth, "the waypoints the walk holds");
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Original, true)]
+    public void AClickDuringATownRouteUnderAGlow(RuleMode rules, bool run)
+    {
+        using var session = ConversationSessionFixture.CreateWithHero();
+        session.SelectRules(rules);
+        Glow(session, Hero);
+        var host = new AreaHeroRunsHost(session, new AreaHeroRunsHostTests.Feet());
+        CellCoord first = new(103, 100), clicked = new(108, 104);
+        Assert.AreEqual(HeroWalkRunResult.Started, host.Walk(first, run: false));
+        // The route's other waypoint, put there as AppendWalk does where no glow hides the walk.
+        Assert.IsTrue(session.InsertGoalAtBottom(host.WalkRun!.Handle, new GoalFrame(GoalType.MoveToTile, tile: new CellCoord(103, 103))).Inserted);
+        Assert.IsTrue(host.MarkTravelFollow());
+        TheGlowIsFirst(session, Hero);
+        var route = host.WalkRun!.Handle;
+
+        var click = host.Walk(clicked, run);
+
+        var kept = rules == RuleMode.Steamwoven;
+        Assert.AreEqual(kept ? HeroWalkRunResult.Retargeted : HeroWalkRunResult.Started, click);
+        Assert.AreEqual((kept, kept), (host.WalkRun!.Handle == route, host.TravelFollowing), "the route's run and its follow flag");
+        CollectionAssert.AreEqual(kept ? new CellCoord?[] { clicked, first } : [clicked], host.WalkRun.Frames.Select(f => f.Tile).ToArray(), "the last waypoint, the bottom goal, is the click's");
+        TheGlowIsFirst(session, Hero);
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, "already walking there", "retargeted")]
+    [DataRow(RuleMode.Original, "started", "started")]
+    public void ANewDestinationForTheWalkOfAGlowingNpc(RuleMode rules, string same, string other)
+    {
+        var f = AreaAiHostRebindTests.Open();
+        using var _ = f;
+        f.Session.SelectRules(rules);
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]));
+        Glow(f.Session, f.A);
+        CellCoord goal = new(50, 10), next = new(50, 12);
+        Assert.AreEqual("started", host.OrderWalk(f.A, goal));
+        TheGlowIsFirst(f.Session, f.A);
+
+        Assert.AreEqual((same, other), (host.OrderWalk(f.A, goal), host.OrderWalk(f.A, next)), "the routine's walk");
+        Assert.AreEqual((same, other), (host.ScriptWalk(f.A, next, run: false), host.ScriptWalk(f.A, goal, run: false)), "a script's walk");
+        Assert.AreEqual(goal, host.RunOf(f.A)!.Bottom.Tile);
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void AScriptsRunOfAGlowingNpcRuns(RuleMode rules)
+    {
+        var f = AreaAiHostRebindTests.Open();
+        using var _ = f;
+        f.Session.SelectRules(rules);
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]));
+        Glow(f.Session, f.A);
+
+        Assert.AreEqual("started", host.ScriptWalk(f.A, new(50, 10), run: true));
+
+        TheGlowIsFirst(f.Session, f.A);
+        Assert.IsTrue((host.RunOf(f.A)!.Flags & GoalRunFlags.Running) != 0);
     }
 
     [TestMethod]

@@ -377,8 +377,8 @@ public sealed class GoalRunTableTests
         (table, var walk) = Add(table, A, GoalType.MoveToTile);     // slot 1
         Assert.AreEqual(2, table.RunsOf(A).Length);
         Assert.AreEqual(eyeCandy, table.FirstRunOf(A)!.Handle);
-        Assert.IsNull(table.RunRunningGoal(A, GoalType.MoveToTile), "the first-run shadowing of GS4: the walk is hidden");
-        Assert.IsNotNull(table.RunRunningGoal(A, GoalType.EyeCandy));
+        Assert.IsNull(table.RunRunningGoal(A, GoalType.MoveToTile, overlayHides: true), "the first-run shadowing of GS4: the walk is hidden");
+        Assert.IsNotNull(table.RunRunningGoal(A, GoalType.EyeCandy, overlayHides: true));
         Assert.AreEqual(walk, table.MainRunOf(A)!.Handle, "the main run is the first without the no-interrupt flag");
         Assert.AreEqual(2, table.MainRunPriority(A));
         Assert.AreEqual(walk, table.EqualGoalQueued(A, F(GoalType.MoveToTile))!.Handle);
@@ -406,16 +406,16 @@ public sealed class GoalRunTableTests
     {
         var table = GoalRunTable.Empty;
         (table, var run) = Add(table, A, GoalType.RunToTile);
-        Assert.AreEqual(run, table.RunRunningGoal(A, GoalType.MoveToTile)!.Handle, "3 lists 4");
-        Assert.AreEqual(run, table.RunRunningGoal(A, GoalType.RunToTile)!.Handle);
-        Assert.AreEqual(run, table.RunRunningGoal(A, GoalType.MoveNearTile)!.Handle, "7 lists 4");
-        Assert.IsNull(table.RunRunningGoal(A, GoalType.Attack));
+        Assert.AreEqual(run, table.RunRunningGoal(A, GoalType.MoveToTile, overlayHides: true)!.Handle, "3 lists 4");
+        Assert.AreEqual(run, table.RunRunningGoal(A, GoalType.RunToTile, overlayHides: true)!.Handle);
+        Assert.AreEqual(run, table.RunRunningGoal(A, GoalType.MoveNearTile, overlayHides: true)!.Handle, "7 lists 4");
+        Assert.IsNull(table.RunRunningGoal(A, GoalType.Attack, overlayHides: true));
 
         var wander = Add(GoalRunTable.Empty, A, GoalType.Wander).Table;
-        Assert.IsNotNull(wander.RunRunningGoal(A, GoalType.Wander));
-        Assert.IsNull(wander.RunRunningGoal(A, GoalType.MoveNearTile), "7 does not list 65");
+        Assert.IsNotNull(wander.RunRunningGoal(A, GoalType.Wander, overlayHides: true));
+        Assert.IsNull(wander.RunRunningGoal(A, GoalType.MoveNearTile, overlayHides: true), "7 does not list 65");
         var walkRun = Add(GoalRunTable.Empty, A, GoalType.MoveNearTile).Table;
-        Assert.IsNotNull(walkRun.RunRunningGoal(A, GoalType.Wander), "65 lists 7");
+        Assert.IsNotNull(walkRun.RunRunningGoal(A, GoalType.Wander, overlayHides: true), "65 lists 7");
     }
 
     [TestMethod]

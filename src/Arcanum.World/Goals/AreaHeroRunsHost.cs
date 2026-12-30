@@ -414,7 +414,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
 
     /// <summary>
     /// The walk starter for a tile click (0x433640, or the run starter 0x433C80 when the always-run rule makes the hero a runner), GT14: the movement gate first; then a run of the hero that walks
-    /// (goals 3, 4 and their aliases, <see cref="GoalRunTable.RunRunningGoal"/>) is retargeted in place, and a run click turns its run flag on, also on the run's own tile, while a walk click leaves the flag as it is (ARC-WORLD-5393, VG4, VG6);
+    /// (goals 3, 4 and their aliases, <see cref="GoalRunTable.RunRunningGoal"/>; Steamwoven looks past the glow of a kept spell, <c>CombatAnomalyProfile.OverlayHidesRun</c>) is retargeted in place, and a run click turns its run flag on, also on the run's own tile, while a walk click leaves the flag as it is (ARC-WORLD-5393, VG4, VG6);
     /// otherwise a new run starts after the level-3 interrupt of every run of the hero (a refusal of a
     /// priority-4 or -5 run stops the start). The ends of the runs the start interrupted need no route stop: the caller sets the route's goal itself.
     /// <paramref name="held"/> (ARC-DEV-147, S10c, GT109/GT111): the walk is a repeat of a held input. The run it found or started is marked as a flight (0x400, the original's mark of its held-button repeats), whether it was
@@ -428,7 +428,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     {
         if (!_viewer.MayStart()) return HeroWalkRunResult.Refused;
         var goal = run ? GoalType.RunToTile : GoalType.MoveToTile;
-        if (_session.QueryGoals().RunRunningGoal(Hero, goal) is { } running)
+        if (_session.QueryGoals().RunRunningGoal(Hero, goal, _session.Rules.Combat.OverlayHidesRun) is { } running)
         {
             // The retarget in place: the run keeps its handle, its flags and its frames; only the bottom destination, the replan flag and (a run click) the run flag change.
             var retarget = _session.RetargetGoal(running.Handle, destination);

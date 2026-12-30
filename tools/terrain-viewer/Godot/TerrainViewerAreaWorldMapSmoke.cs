@@ -883,8 +883,6 @@ public partial class ViewerToolsApp
         Require(_areaSession!.QueryGoals().FirstRunOf(AreaHeroRunsHost.Hero) is { Bottom.Goal: Arcanum.Simulation.Goals.GoalType.EyeCandy }, "the glow stands in front of the walk");
         var legs = routeRun!.Frames.Count(f => f.Goal == Arcanum.Simulation.Goals.GoalType.MoveToTile);
         Require(legs == routeTiles.Count, $"one run holds every waypoint as a walk: {legs} of {routeTiles.Count}");
-        // The spell ends here: a click during the route, below, takes a walk behind a glow for none and starts a fresh one (ledger R6708, kept).
-        Require(EyeCandyHostNow()?.Remove(AreaHeroRunsHost.Hero, TownRouteGlow, 0, anyTag: true) == 1, "the glow ends with its spell");
         // ARC-INPUT-3455 (0x5618B0 sets run flag 0x80000): town travel makes the view follow the hero by jumps; the flag is held on the camera for the length of the walk.
         Require(_camera is { TravelFollow: true }, "town travel sets the view follow (run flag 0x80000)");
         // A click during the travel retargets the hero's walk and the follow stays (the original's click keeps flag 0x80000 on the run it reuses): the hero still walks, so the per-frame check keeps the flag.
@@ -893,6 +891,8 @@ public partial class ViewerToolsApp
         Require(click == HeroRequestOutcome.Done, $"the click to a neighbouring tile changes the walk: {click}");
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); // one frame: the per-frame check of the world loop runs
         Require(HeroWalking && _camera is { TravelFollow: true }, "a click during town travel keeps the follow while the hero walks");
+        Require(HeroRunsHost()?.WalkRun is { } clicked && clicked.Handle == routeRun.Handle && clicked.Bottom.Tile != routeTiles[^1], "the click under the glow changes the last waypoint of the same run");
+        Require(EyeCandyHostNow()?.Remove(AreaHeroRunsHost.Hero, TownRouteGlow, 0, anyTag: true) == 1, "the glow ends with its spell");
         // ARC-WORLD-4875: the follow is a flag of the hero's walk run (0x80000), so a quick save made mid-route and loaded again restores it with the run.
         Require(HeroRunsHost()?.TravelFollowing == true, "the town travel's walk run carries the follow flag");
         _camera!.TravelFollow = false; // the loaded view must take it from the run, not keep the camera's old value
