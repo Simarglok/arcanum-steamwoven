@@ -141,7 +141,9 @@ public sealed partial class HdArchiveTests
             Assert.AreEqual(HdArchiveLookStatus.CloudOnly, Look(place: HdFilePlace.CloudOnly).Status, name);
         }
         var path = Beside(file);
-        foreach (var text in new[] { "", "{", "[]", "null" })
+        var right = File.ReadAllText(path);
+        // A name that is no text, inside and outside of the description.
+        foreach (var text in new[] { "", "{", "[]", "null", right[..^1] + ",\"\\ud800\":1}", right[..^2] + ",\"\\ud800\":1}}", right.Replace(HdArchive.Kind + "\"", "\\ud800\"", StringComparison.Ordinal) })
         {
             File.WriteAllText(path, text);
             Assert.AreEqual(HdArchiveLookStatus.CannotTell, Look(place: HdFilePlace.Unknown).Status, text);

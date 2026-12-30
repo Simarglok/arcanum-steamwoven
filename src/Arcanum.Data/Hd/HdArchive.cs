@@ -113,8 +113,10 @@ public static class HdArchive
     private static HdArchiveDescription Parse(JsonElement element, HdArchiveLimits limits)
     {
         // The version first: a later one may have other fields.
-        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty("kind", out _) || !element.TryGetProperty("schema", out _)) throw HdJson.Invalid("archive", "is no description");
-        HdJson.Schema(HdJson.Properties(element, "archive").DistinctBy(p => p.Name).ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal), Kind);
+        if (element.ValueKind != JsonValueKind.Object) throw HdJson.Invalid("archive", "is no description");
+        var named = HdJson.Properties(element, "archive").DistinctBy(p => p.Name).ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
+        if (!named.ContainsKey("kind") || !named.ContainsKey("schema")) throw HdJson.Invalid("archive", "is no description");
+        HdJson.Schema(named, Kind);
         var root = HdJson.Object(element, "archive", ["schema", "kind", "createdUtc", "pack", "kit", "files"]);
         var pack = HdJson.Object(root["pack"], "archive.pack", ["id", "manifestSha256", "fontsSha256"]);
         var kit = HdJson.Object(root["kit"], "archive.kit", ["sha256", "steps"]);
