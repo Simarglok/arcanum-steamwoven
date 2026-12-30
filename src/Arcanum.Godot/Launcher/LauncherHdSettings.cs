@@ -19,7 +19,8 @@ namespace Arcanum.TerrainViewer;
 /// <param name="Module">The module archive of the chosen game folder, null without a ready one.</param>
 /// <param name="WorldScale">The scale that caps the world zoom.</param>
 /// <param name="Closed">The screen is gone or busy with a start.</param>
-public sealed record LauncherHdPort(Func<AreaGameSettings> Settings, Action<AreaGameSettings> Save, Action<bool> ChooseHd, Func<bool> NotSaved, Func<string> PackText, Func<HdPack?> Pack, Func<string?> LauncherFile, Func<string?> Module, Func<double> WorldScale, Func<bool> Closed, bool Automated);
+/// <param name="Change">Changes the settings the screen holds, which Play writes.</param>
+public sealed record LauncherHdPort(Func<AreaGameSettings> Settings, Action<AreaGameSettings> Save, Action<bool> ChooseHd, Func<bool> NotSaved, Func<string> PackText, Func<HdPack?> Pack, Func<string?> LauncherFile, Func<string?> Module, Func<double> WorldScale, Func<bool> Closed, Action<Action<LauncherScreen>> Change, bool Automated);
 
 /// <summary>
 /// The HD lines and tabs of the launcher screen (HD, HD pack, world zoom, effects, fonts): a change is saved at once in the settings file, and the game that Play starts reads it like any start (the pack source from the next
@@ -37,6 +38,8 @@ public sealed class LauncherHdSettings
     private string _packNote = "", _problem = "";
     // The pack of the sample, and the source it was opened from.
     private (HdPackSourceMode Source, string? Path, HdPack? Pack)? _pack;
+    private HdArchiveFolderPort? _archiveFolder;
+    private string? _archives;
 
     public LauncherHdSettings(LauncherPanel panel, LauncherHdPort port)
     {
@@ -50,8 +53,20 @@ public sealed class LauncherHdSettings
         panel.HdPackRequested += ChoosePack;
         panel.Rendered += () => { if (panel._fonts.Visible || panel._effects is { Visible: true, Sample: { } sample } && sample._module != _port.Module()) Apply(); }; // another font or game folder, or one that is ready now
         panel.Closed += () => { panel._effects.DropSample(); panel._fonts.DropSamples(); _pack = null; }; // the game opens its own pack
-        if (!port.Automated) Archive = new(panel, InstalledHd.Installer, InstalledHd.Repaired, LetGo, ArchiveInstalled);
+        _archives = port.LauncherFile() is { } file ? LauncherSettingsFile.Load(file).Settings.HdArchiveFolder : null;
+        if (!port.Automated) Archive = new(panel, InstalledHd.Installer, InstalledHd.Repaired, LetGo, ArchiveInstalled, ArchiveFolder);
     }
+
+    /// <summary>The folder of the archives in the launcher's settings; what the file did not take holds for this run. (ARC-DEV-6659)</summary>
+    internal HdArchiveFolderPort ArchiveFolder => _archiveFolder ??= new(() => _archives, folder =>
+    {
+        if (folder is not null && !LauncherSettingsCodec.SafePath(folder) || folder == _archives) return;
+        _archives = folder;
+        _port.Change(screen => screen.SetHdArchiveFolder(folder));
+        var saved = _port.LauncherFile() is { } path ? LauncherSettingsFile.Save(path, LauncherSettingsFile.Load(path).Settings with { HdArchiveFolder = folder }) : (LauncherSettingsSaveStatus?)null;
+        GD.Print($"ARC-DEV-6659 folder of the HD archives {(folder is null ? "forgotten" : "chosen")} save={saved?.ToString() ?? "skipped (automated run)"}");
+        if (saved is not (null or LauncherSettingsSaveStatus.Saved)) Problem("the folder of the HD archives could not be saved");
+    });
 
     /// <summary>The install from an archive; none in an automated run but the self-test's own.</summary>
     internal LauncherHdArchive? Archive { get; set; }

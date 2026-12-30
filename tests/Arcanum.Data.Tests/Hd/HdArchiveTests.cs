@@ -9,7 +9,7 @@ namespace Arcanum.Data.Tests.Hd;
 
 /// <summary>Archives of a synthetic HD: the install, every refusal, and an exchange cut off at each step. (ARC-DEV-6658)</summary>
 [TestClass]
-public sealed class HdArchiveTests
+public sealed partial class HdArchiveTests
 {
     private const string Id = "synthetic-pack", Packs = "hd-packs/" + Id + "/", Kit = "steamwoven-ui/baked/";
     private string _root = null!, _user = null!;

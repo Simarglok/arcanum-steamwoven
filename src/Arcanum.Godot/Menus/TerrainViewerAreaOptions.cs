@@ -141,7 +141,7 @@ public partial class TerrainViewerApp
         {
             if (_gameSettingsStore is { } store) store.ChosenHd = on;
             SaveGameSettings(_gameSettings with { HdInterface = on });
-        }, () => _gameSettingsStore is { Persistent: true } && _gameSettingsOrigin == "not saved", HdPackSourceText, LauncherHdPack, LauncherSettingsPath, () => _launcher?.Folder?.Inputs?.ModuleArchive, SteamwovenWorldScale, () => _launcher is not { Busy: false }, AutomatedVisualRun);
+        }, () => _gameSettingsStore is { Persistent: true } && _gameSettingsOrigin == "not saved", HdPackSourceText, LauncherHdPack, LauncherSettingsPath, () => _launcher?.Folder?.Inputs?.ModuleArchive, SteamwovenWorldScale, () => _launcher is not { Busy: false }, LauncherChange, AutomatedVisualRun);
 
     private HdPack? LauncherHdPack() => System.Environment.GetEnvironmentVariable("ARC_HD_PACK") is { Length: > 0 } named ? HdPack.Open(named).Pack
         : AutomatedVisualRun ? null : ResolveHdPack(_gameSettings.HdPackSource, _gameSettings.HdPackPath).Chosen?.Result.Pack;

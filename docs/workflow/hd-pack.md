@@ -436,6 +436,9 @@ Owner decision 2026-12-29 ([decisions](../architecture/decisions.md)): the launc
 2. Launcher, row **HD pack**, **Install from archive…**: choose the file. The row shows the progress; **Cancel** stops it, and nothing is changed until everything is unpacked and checked.
 3. The sentence under the row says how it ended. After a success HD is On, the source is Auto, and **Play** of the same start uses the new HD.
 
+The launcher remembers the archive's folder and looks there when it opens; for a newer HD the button reads "Install HD of DATE" (ARC-DEV-6659,
+[what it can see of a cloud file](../rendering/terrain-viewer.md#launcher-screen-arc-ui-014)).
+
 What is checked and how the folders change places is on the [format page](../formats/hd-pack.md#installing-the-archive-arc-dev-6658), the row in the
 [launcher's description](../rendering/terrain-viewer.md#launcher-screen-arc-ui-014). The install needs free space for a whole second HD (about 4 GB); the old one goes at the end.
 On a Mac with the iCloud copy of the loose files, Auto reads that copy first, and the launcher says so after the install. On the owner's Mac the button

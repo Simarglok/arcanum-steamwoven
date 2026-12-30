@@ -38,9 +38,9 @@ public sealed record LauncherSettings(string? GameRoot, GameSource GameSource, G
 {
     public static readonly LauncherSettings Defaults = new(null, GameSource.Other, null, false, RuleMode.Steamwoven, RuleOptions.Standard, LauncherDisplay.Default);
 
-    /// <summary>The defaults after "Reset settings": the chosen monitor stays (ARC-UI-5789), it is a fact of the player's desk, and so do the HD fonts, which have a reset of their own (ARC-UI-6532).</summary>
+    /// <summary>The defaults after "Reset settings": the chosen monitor stays (ARC-UI-5789), it is a fact of the player's desk, and so do the HD fonts, which have a reset of their own (ARC-UI-6532), and the folder of the HD archives, which has a button that forgets it.</summary>
     public static LauncherSettings DefaultsKeeping(LauncherSettings now)
-        => Defaults with { Display = LauncherDisplay.Default with { Monitor = now.Display.Monitor }, HdTextFont = now.HdTextFont, HdPlaceFonts = now.HdPlaceFonts };
+        => Defaults with { Display = LauncherDisplay.Default with { Monitor = now.Display.Monitor }, HdTextFont = now.HdTextFont, HdPlaceFonts = now.HdPlaceFonts, HdArchiveFolder = now.HdArchiveFolder };
 
     /// <summary>ARC-DEV-050: the debug mode (off by default): every world-map area listed and open to an instant teleport, a
     /// development aid, never gameplay. Stored so that it stays on until it is turned off on the launcher screen.</summary>
@@ -70,6 +70,9 @@ public sealed record LauncherSettings(string? GameRoot, GameSource GameSource, G
 
     /// <summary>The HD fonts the player chose for the other places of the interface; only read with HD on. (ARC-UI-6554)</summary>
     public LauncherPlaceFonts HdPlaceFonts { get; init; } = LauncherPlaceFonts.Standard;
+
+    /// <summary>The folder where the launcher looks for a newer archive of the HD; null for none. It may hold the address of a cloud account: it is never logged. (ARC-DEV-6659)</summary>
+    public string? HdArchiveFolder { get; init; }
 
     /// <summary>These settings with <paramref name="check"/>'s ready folder, source and identity; a folder that is not ready throws.</summary>
     public LauncherSettings WithGameFolder(GameFolderCheck check)
@@ -112,7 +115,7 @@ public static class LauncherSettingsCodec
     public const int MaxArchiveName = GameFolderLocator.MaxPathLength;
     public const int MaxVersionLength = GameFolderLocator.MaxVersionLength;
 
-    private static readonly string[] KnownKeys = ["schema", "gameRoot", "gameSource", "gameIdentity", "showAtStart", "rules", "display", "debugMode", "holdToQuit", "separateRenderThread", "skipStartupMovies", "hdTextFont", "hdPlaceFonts", "lookForUpdates", "updateFound"];
+    private static readonly string[] KnownKeys = ["schema", "gameRoot", "gameSource", "gameIdentity", "showAtStart", "rules", "display", "debugMode", "holdToQuit", "separateRenderThread", "skipStartupMovies", "hdTextFont", "hdPlaceFonts", "lookForUpdates", "updateFound", "hdArchiveFolder"];
     private static readonly string[] DisplayKeys = ["window", "fullscreenKind", "monitor", "monitorName", "monitorX", "monitorY", "uiScale"];
 
     public static LauncherSettingsRead Deserialize(string? json)
@@ -180,6 +183,11 @@ public static class LauncherSettingsCodec
                 if (Found(found) is { } value) settings = settings with { FoundUpdate = value };
                 else defaulted.Add("updateFound");
             }
+            if (root.TryGetPropertyValue("hdArchiveFolder", out var archives) && archives is not null)
+            {
+                if (Text(archives) is { } path && SafePath(path)) settings = settings with { HdArchiveFolder = path };
+                else defaulted.Add("hdArchiveFolder");
+            }
             if (root.TryGetPropertyValue("hdTextFont", out var font))
             {
                 if (HdTextFontChoices.TryParse(Text(font), out var choice)) settings = settings with { HdTextFont = choice };
@@ -237,6 +245,7 @@ public static class LauncherSettingsCodec
     {
         ArgumentNullException.ThrowIfNull(settings);
         if (settings.GameRoot is { } path && !SafePath(path)) throw new ArgumentException("The game folder path cannot be stored.", nameof(settings));
+        if (settings.HdArchiveFolder is { } archives && !SafePath(archives)) throw new ArgumentException("The folder of the HD archives cannot be stored.", nameof(settings));
         if (!Enum.IsDefined(settings.GameSource) || !Enum.IsDefined(settings.HdTextFont) || !settings.Display.Valid || settings.GameIdentity is { } identity && !Valid(identity))
             throw new ArgumentException("The settings cannot be stored.", nameof(settings));
         var kept = previous?.Status == LauncherSettingsReadStatus.Read ? previous.Unknown : null;
@@ -273,6 +282,7 @@ public static class LauncherSettingsCodec
             ["lookForUpdates"] = settings.LookForUpdates,
         };
         if (!settings.HdPlaceFonts.IsStandard) root["hdPlaceFonts"] = settings.HdPlaceFonts.ToJson();
+        if (settings.HdArchiveFolder is { } folder) root["hdArchiveFolder"] = folder;
         if (settings.FoundUpdate is { } found) root["updateFound"] = new JsonObject { ["answered"] = found.Answered, ["build"] = found.Build.ToJson() };
         if (settings.Display.Monitor is { IsSystem: false } monitor)
         {
@@ -317,7 +327,7 @@ public static class LauncherSettingsCodec
     }
 
     /// <summary>A full path of this system (a relative path or another system's would resolve against the working folder).</summary>
-    private static bool SafePath(string path) => path.Length is > 0 and <= GameFolderLocator.MaxPathLength && !path.Any(char.IsControl) && path.Trim().Length > 0
+    public static bool SafePath(string path) => path.Length is > 0 and <= GameFolderLocator.MaxPathLength && !path.Any(char.IsControl) && path.Trim().Length > 0
                                                  && System.IO.Path.IsPathFullyQualified(path);
 
     private static LauncherDisplay? Display(JsonNode? node)

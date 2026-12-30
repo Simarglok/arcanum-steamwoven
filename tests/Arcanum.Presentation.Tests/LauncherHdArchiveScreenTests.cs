@@ -46,6 +46,90 @@ public sealed class LauncherHdArchiveScreenTests
     }
 
     [TestMethod]
+    public void The_folder_has_one_line_for_each_state_and_the_button_installs_only_a_newer_one()
+    {
+        var screen = new LauncherHdArchiveScreen(windows: true);
+        screen.Installed(Archive with { Created = new(2026, 12, 20, 12, 0, 0, TimeSpan.Zero) }, null, HdArchiveRepair.Nothing);
+        Assert.IsFalse(screen.HasFolder);
+        var folder = Path.Combine(Path.GetTempPath(), "Steamwoven");
+        var file = Path.Combine(folder, "steamwoven-hd.zip");
+        var changed = new DateTimeOffset(2026, 12, 30, 12, 0, 0, TimeSpan.Zero);
+        screen.Looked(new(HdArchiveLookStatus.Newer, file, Archive));
+        Assert.IsNull(screen.Offer, "an answer nobody waits for changes nothing");
+        foreach (var (result, line) in new (HdArchiveLookResult, string)[]
+                 {
+                     (new(HdArchiveLookStatus.Newer, file, Archive), "newer HD of 2026-12-29"),
+                     (new(HdArchiveLookStatus.Current, file, Archive), "no newer HD"),
+                     (new(HdArchiveLookStatus.CloudOnly, file, null, changed), "steamwoven-hd.zip (2026-12-30) is only in the cloud"),
+                     (new(HdArchiveLookStatus.CannotTell, file, null, changed), "steamwoven-hd.zip (2026-12-30) may be only in the cloud"),
+                     (new(HdArchiveLookStatus.Unfinished, file), "steamwoven-hd.zip is not whole yet"),
+                     (new(HdArchiveLookStatus.Unusable, file), "steamwoven-hd.zip is not for this build"),
+                     (new(HdArchiveLookStatus.NoArchive), "no HD archive in it"),
+                     (new(HdArchiveLookStatus.NoFolder), "the folder is not there"),
+                 })
+        {
+            screen.Look(folder);
+            Assert.AreEqual(("Steamwoven: looking…", true, "Install from archive…"), (screen.FolderLine, screen.HasFolder, screen.Button));
+            screen.LookWaits();
+            Assert.AreEqual("Steamwoven: the folder does not answer", screen.FolderLine);
+            screen.Looked(result);
+            Assert.AreEqual("Steamwoven: " + line, screen.FolderLine);
+            Assert.AreEqual(result.Status == HdArchiveLookStatus.Newer ? "Install HD of 2026-12-29" : "Install from archive…", screen.Button);
+            Assert.AreEqual(("", false, "HD of 2026-12-20"), (screen.Message, screen.Working, screen.Line), "no box and no install by itself");
+        }
+
+        void Offered() { screen.Look(folder); screen.Looked(new(HdArchiveLookStatus.Newer, file, Archive)); }
+        Offered();
+        screen.Begin();
+        Assert.AreEqual("Cancel", screen.Button);
+        screen.Ended(new(HdArchiveStatus.Cancelled));
+        Assert.IsNotNull(screen.Offer, "a cancelled install is offered again");
+        screen.Begin();
+        screen.Ended(new(HdArchiveStatus.Damaged));
+        Assert.AreEqual("Install from archive…", screen.Button, "after a refusal the player picks a file");
+        Offered();
+        screen.OnlineOnly();
+        Assert.IsNull(screen.Offer);
+        screen.Look(null);
+        Assert.IsFalse(screen.HasFolder || screen.Looking);
+        screen.Look(Path.Combine(Path.GetTempPath(), "GoogleDrive-somebody@example.com"));
+        Assert.AreEqual("Cloud folder: looking…", screen.FolderLine, "no account is shown");
+    }
+
+    [TestMethod]
+    public void The_place_of_a_file_is_told_without_a_read()
+    {
+        var folder = Directory.CreateTempSubdirectory("arc-place-").FullName;
+        try
+        {
+            var file = Path.Combine(folder, "a file (1).zip");
+            File.WriteAllText(file, "x");
+            if (OperatingSystem.IsMacOS()) Assert.AreEqual(HdFilePlace.Here, HdFileProbe.Place(file));
+            Assert.IsFalse(HdFileProbe.IsOnlineOnly(file));
+            Assert.AreEqual(HdFilePlace.Unknown, HdFileProbe.Place(Path.Combine(folder, "missing.zip")));
+            if (OperatingSystem.IsWindows()) return; // a link needs a right there
+            File.CreateSymbolicLink(Path.Combine(folder, "link.zip"), file);
+            Assert.AreEqual(HdFilePlace.Unknown, HdFileProbe.Place(Path.Combine(folder, "link.zip")));
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    /// <summary>Opt-in: looks into real folders (<c>ARC_HD_ARCHIVE_FOLDERS</c>, separated by a line break), which are only read; prints no name of them.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void Real_folders_give_an_answer_in_a_moment()
+    {
+        if (Environment.GetEnvironmentVariable("ARC_HD_ARCHIVE_FOLDERS") is not { Length: > 0 } folders) { Assert.Inconclusive("ARC_HD_ARCHIVE_FOLDERS is not set"); return; }
+        foreach (var folder in folders.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var clock = Stopwatch.StartNew();
+            var look = HdArchiveLook.In(folder, null, HdFileProbe.Place, cancel: TestContext.CancellationToken);
+            TestContext.WriteLine($"{look.Status} created={look.Archive?.Created:O} ms={clock.ElapsedMilliseconds}");
+            Assert.IsTrue(clock.Elapsed < TimeSpan.FromSeconds(5));
+            Assert.IsTrue(look.Status is HdArchiveLookStatus.Newer or HdArchiveLookStatus.CloudOnly, look.Status.ToString());
+        }
+    }
+
+    [TestMethod]
     public void Every_end_has_a_plain_sentence_of_its_own()
     {
         var said = new HashSet<string>();
