@@ -9,7 +9,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>
-/// ARC-UI-6762: what the windows of a smoke run draw from, with the HD option on. ARC_AREA_SOURCES=FILE (absolute, never in git) keeps the readings of the source overlay (ARC-UI-4215) without showing it, over whatever windows the
+/// What the windows of a smoke run draw from, with the HD option on. ARC_AREA_SOURCES=FILE (absolute, never in git) keeps the readings of the source overlay (ARC-UI-4215) without showing it, over whatever windows the
 /// run opens and only while the kit in use is the one ARC_STEAMWOVEN_KIT names (a stage's synthetic or cut-down set is left out). The file holds, per window, how many readings it had, its background lines and each drawn element
 /// by source and label, with the number of readings that had it (one that shows for a moment, before a copy is made, has few) and its first place. The walk below names the window it stands in (<see cref="Place"/>).
 /// </summary>

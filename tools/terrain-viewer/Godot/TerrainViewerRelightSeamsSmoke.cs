@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // ARC-UI-6762 (FR-LIGHT-013): stage "relight" with ARC_RELIGHT_SCENE=seams, with --hero, on any lit map: the relit ground at the borders of the terrain chunks and of the light-channel layers, on the player's own maps and in
+    // Stage "relight" with ARC_RELIGHT_SCENE=seams, with --hero, on any lit map: the relit ground at the borders of the terrain chunks and of the light-channel layers, on the player's own maps and in
     // their own light (the owner self-test holds the same rule on made-up ground, ARC-RENDER-3451). At hour 22 the view walks past up to four of the map's lights, up to eight steps at each. At every step the ground alone is read and
     // compared with the same ground as one texture, which has no border: it is drawn once with the light of each channel, and a pixel of the game must be that of one of them. A seam or a flat normal is a pixel that is none of them by
     // more than one level of a colour; one level is counted apart: a black texel past a border is held as blue 1 (AreaTerrainChunks.ComposePadded).
