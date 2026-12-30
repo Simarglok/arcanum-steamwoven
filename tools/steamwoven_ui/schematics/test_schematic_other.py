@@ -40,6 +40,7 @@ class Requests(unittest.TestCase):
                 text = other.compose(data, int(art))
                 self.assertNotRegex(text, r"[{}]")
                 self.assertEqual(text.count("\nImage "), len(other.roles(record)))
+                self.assertIn(f"The hand of image {len(other.roles(record))}:", text)      # STYLE is the last one
                 for part in record["parts"]:
                     for x0, x1, y0, y1 in BOX.findall(part):
                         self.assertTrue(0 <= float(x0) < float(x1) <= 1 and 0 <= float(y0) < float(y1) <= 1, part)
@@ -139,6 +140,12 @@ class WayBack(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not green"):
             other.plain_drawing(picture(ground=(255, 255, 255)))
 
+    def test_the_match_of_the_contour_is_told_in_numbers(self):
+        line = other.match_line("520", {"shape": {"iou": 0.8756, "outline_recall": 0.874, "contour_recall": 0.95, "shift": [0, 0.25]}, "fit": {"sx": 0.998, "sy": 0.993, "tx": 0, "ty": -0.25}})
+        self.assertIn("overlap 0.876", line)
+        self.assertIn("scale 0.998 0.993", line)
+        self.assertIn("not built", other.match_line("520", {"failures": ["x"]}))
+
     def test_results_are_built_with_the_twin_and_a_bad_one_does_not_stop_the_others(self):
         twin, source = next(iter(other.load()["same_picture"].items()))
         with tempfile.TemporaryDirectory() as folder:
@@ -164,6 +171,34 @@ class WayBack(unittest.TestCase):
                 other.found_results(results, set())
             with self.assertRaisesRegex(ValueError, "no result"):
                 other.take_back({521}, root, results, root / "out")
+
+
+class Acceptance(unittest.TestCase):
+    def test_the_page_is_paper_times_ink_minus_ruling_and_a_close_up_shows_its_part(self):
+        from tools.steamwoven_ui.schematics import schematic_page as page
+        paper, grid = np.full((1374, 1920, 4), 200, np.uint8), np.zeros((1374, 1920, 4), np.uint8)
+        grid[..., :3], grid[..., 3] = 40, 128
+        ink = np.full((810, 1062, 3), 255, np.uint8)
+        ink[:, 531:] = 128
+        whole = page.on_page(ink, paper, grid, (0, 0, 295, 225), 1.0)
+        self.assertEqual(whole.shape, (225, 295, 3))
+        self.assertAlmostEqual(whole[100, 50, 0], 200 - 40 * 128 / 255, delta=0.01)
+        self.assertAlmostEqual(whole[100, 250, 0], 200 * 128 / 255 - 40 * 128 / 255, delta=0.01)
+        picture = np.zeros((225, 295, 3))
+        close = page.row("520 X", picture, ink, paper, grid, (140, 100, 20, 10))
+        self.assertLessEqual(close.width, 1304)
+        right = np.asarray(close, float)[page.HEAD + 20, close.width // 2 + page.GAP:, 0]
+        self.assertGreater(right[50], right[-50] + 80)
+
+    def test_the_sheets_hold_three_rows_and_a_wrong_close_up_is_refused(self):
+        from tools.steamwoven_ui.schematics import schematic_page as page
+        with tempfile.TemporaryDirectory() as folder:
+            made = page.write([Image.new("RGB", (100, 50))] * 4, Path(folder))
+            self.assertEqual([Image.open(p).size for p in made], [(100, 150), (100, 50)])
+        self.assertEqual(other.parse_close("618=200,20,90,110"), (618, (200, 20, 90, 110)))
+        for bad in ("618", "618=1,2,3", "618=280,0,30,10", "618=0,0,0,5"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                other.parse_close(bad)
 
 
 if __name__ == "__main__":
