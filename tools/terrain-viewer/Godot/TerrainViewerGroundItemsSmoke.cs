@@ -53,7 +53,11 @@ public partial class ViewerToolsApp
             Require(AreaMovingCommands()?.Contains(body) == true, "among the moved bodies the canvas draws");
             Require(AreaInventoryTargetOf(itemRow.Key) is { Kind: AreaInventoryTargetKind.GroundItem } target && target.Row.WorldX == cell.X && target.Row.WorldY == cell.Y,
                 "picked as a ground item at its cell");
+            // A throw pressed on it is launched at the item where it lies.
+            Require(Flights.PressedRow(session, itemRow.Key) is { } pressed && pressed.WorldX == cell.X && pressed.WorldY == cell.Y
+                && Flights.HeroThrowThing(session, cell, cell, itemRow.Key)?.Object?.Entity == item.Item.Entity, "a throw at it names it at its cell");
             Write(key, prior);
+            Require(Flights.HeroThrowThing(session, cell, cell, itemRow.Key) is null, "a throw names no item an NPC holds");
             Require(!_groundBodies.ContainsKey(itemRow.Key), "no longer drawn once the NPC holds it again");
             dropped = $"{item.Item.Entity}@{cell} {body.Destination.Width}x{body.Destination.Height} phase {body.Phase}";
         }
