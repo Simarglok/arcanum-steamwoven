@@ -181,7 +181,7 @@ const rows = () => (Rows[m.page] || []).filter(r => !r.when || r.when(m));
 const row = id => Object.values(Rows).flat().find(r => r.id === id);
 // A page below another remembers who opened it: [page, control], the last opener at the end; without one its place in Sub counts.
 const opener = () => m.trail?.at(-1) || [Sub[m.page][0], { effects: 'effects', fonts: 'fonts', steam: 'steamrow', folders: 'folder' }[m.page]];
-const topPage = () => { if (!Sub[m.page]) return m.page; const root = m.trail?.[0]?.[0]; return root && root !== 'play' ? root : Sub[m.page][0]; };
+const topPage = () => { if (!Sub[m.page]) return m.page; const root = m.trail?.[0]?.[0]; return !root || root === 'play' ? Sub[m.page][0] : Sub[root]?.[0] || root; };
 // What the list of folders is asked for, by the line that opened it.
 const asked = () => ({ archfolder: ['Choose the folder of the HD archives', 'D:\\Downloads'], pack: ['Choose the folder of the HD', 'D:\\HD'], s4: ['Choose a new or empty folder', 'C:\\Users\\Player\\Games'], s5: ['Choose the downloaded folder', 'D:\\Steam\\depot_500811'] }[opener()[1]?.split(/[:!]/)[0]] || [Sub.folders[1], 'D:\\GOG Games\\Arcanum']);
 const val = r => m.val[r.id] ?? 0;
