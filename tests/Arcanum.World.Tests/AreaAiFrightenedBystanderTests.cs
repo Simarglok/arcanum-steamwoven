@@ -11,8 +11,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-AI-6772 (ledger R6772-4): whom a guard attacks for a townsman beside it, through the host's own events: nobody for one that only ran from the hero's fight, the hero when he attacked or robbed the townsman (one attack event) or killed it.
-/// Invented NPCs of one origin (the rebind tests' fixture), no original data: the townsman A at (62, 10), the guard B three tiles behind it, the hero at (58, 12). The attack is silent, so the guard itself is no witness of it.
+/// Whom a guard attacks for a townsman beside it, through the host's own events: nobody for one that only ran from the hero's fight, the hero when he attacked or robbed the townsman (one attack event) or killed it.
+/// Invented NPCs of one origin (the rebind tests' fixture), no original data: the townsman A at (62, 10), the guard B three tiles behind it, the hero at (58, 12). The attack is silent, so the guard itself is no witness of it (ledger R6772-4).
 /// </summary>
 [TestClass]
 public sealed class AreaAiFrightenedBystanderTests
