@@ -499,8 +499,18 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
   the hero's side, the order of the bag. The hero's worn things are not on this screen: they are taken off in the bag first.
 - **A companion's belongings** (`PadPages.Belongings`) are the window of trade on a companion, where nothing has a price. LB and RB press its own buttons, which pass over those who refuse (0x575080); the line of names shows these grey.
 - **See Contents** (`AreaInventoryView.Contents`) is the same page with B alone.
-- **NOT READY:** pockets ([#6609](https://github.com/Simarglok/arcanum-steamwoven/issues/6609)) keep the original's picture; the way to a companion's belongings with the pad comes with his orders ([#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617)), until then they open from a talk or with the mouse.
+- **NOT READY:** the way to a companion's belongings with the pad comes with his orders ([#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617)), until then they open from a talk or with the mouse.
 - **Check:** the stage `pad` in both rule modes, with HD on and off, where the right button must lead to the same places; `PadExchangePageTests`, `AreaExchangeForecastTests`.
+
+#### Pockets (ARC-GPAD-6609)
+
+- **The page** (`PadPocketPage`, the steal mode of the window) is the exchange screen: at the left what the victim carries, worn things included, at the right the hero's bag for planting. There is no "take all" and nothing is worn on the way, because a stolen thing goes into the bag wherever it is let go.
+- **The chance** for the thing in focus and the one to be noticed stand in the middle, the first also in each row of theirs (`ActionChances.PickPocket`). They hold for this moment: a victim who becomes aware of the hero while he walks up makes it harder. Under the Original rules none is told (`ActionChancesHidden`); the question comes all the same.
+- **A** asks before each attempt, with both chances, the part of a pile one attempt moves (100 coins, 20 units) and the points in a round. The focus is on the answer that tries nothing.
+- **The attempt** is the right button on the thing (`PadExchangeOrder.Take`, `Plant`), so what has no weight or room is refused before the hero moves. Then he walks up and tries: until that is over the page takes no other order. Its layer does not stop the world (`StopsWorld` is false); the pause of an open window does, and that one waits for the attempt.
+- **What came of it** (`PadPocketWords`) is read from the session's answer. After an unnoticed failure the page stays and the same thing can be tried again; a noticed one closes the window, and the notice stands in the world. B leaves at any time; an attempt under way is then still made, as with the mouse, and told.
+- **NOT READY:** the way there by the menu of a person comes with [#6602](https://github.com/Simarglok/arcanum-steamwoven/issues/6602); without it the skill is armed and a person pressed. The hero's worn things are not on this screen.
+- **Check:** the stage `pad` steals and plants by the pad and steals by the right button, in both rule modes, with HD on and off, and compares what both sides hold; then it tries until an attempt is noticed. `PadPocketPageTests`.
 
 #### Trade, stakes, services and the opening shop (ARC-GPAD-6608)
 

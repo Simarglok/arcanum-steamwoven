@@ -17,6 +17,8 @@ public enum PadExchangeOrder
     Arrange,
     /// <summary>Coins are staked for a merchant's thing.</summary>
     Stake,
+    /// <summary>The hero's thing is planted in the pocket the window shows; their thing is taken out of it by <see cref="Take"/>.</summary>
+    Plant,
 }
 
 /// <summary>The orders that are a release of the mouse in the open window.</summary>
@@ -29,6 +31,7 @@ public static class PadExchangeReleases
         PadExchangeOrder.Take => new(trade ? AreaInventoryDropKind.Buy : AreaInventoryDropKind.Take, new(item, null, 0) { Partner = true }) { Quick = true },
         PadExchangeOrder.Give => new(trade ? AreaInventoryDropKind.Sell : AreaInventoryDropKind.Give, new(item, null, 0)) { Quick = true },
         PadExchangeOrder.Wear => new(trade ? AreaInventoryDropKind.BuyWear : AreaInventoryDropKind.TakeWear, new(item, null, 0) { Partner = true }, Slot: slot),
+        PadExchangeOrder.Plant when !trade => new(AreaInventoryDropKind.Plant, new(item, null, 0)) { Quick = true },
         PadExchangeOrder.Stake when trade => new(AreaInventoryDropKind.Gamble, new(item, null, 0) { Partner = true }),
         _ => null,
     };
@@ -244,7 +247,7 @@ public class PadExchangePage(IPadExchangePort exchange, PadPageFrame frame, bool
         if (_list is null || _opening != exchange.Opening)
         {
             (_opening, _mine, _last) = (exchange.Opening, null, Grid with { Width = 1, Height = 1 });
-            _list = new(List, new(Left, PadPageFrame.Top, ListWidth, Grid.Height), companions ? "Carries nothing" : "Nothing in it", () => _now);
+            _list = new(List, new(Left, PadPageFrame.Top, ListWidth, Grid.Height), Nothing, () => _now);
             Go(ToTheirs(view));
         }
         else if (IsMine(_now) && ThingAt(view, _now) is null) { _mine = null; Go(ToMine(view) ?? ToTheirs(view)); }
@@ -264,6 +267,14 @@ public class PadExchangePage(IPadExchangePort exchange, PadPageFrame frame, bool
     }
 
     protected virtual bool WearsOnEmptyPlace => companions;
+
+    /// <summary>Their thing can be worn as it is taken.</summary>
+    protected virtual bool WearsAtOnce => true;
+
+    /// <summary>What stands at the left when nothing is there.</summary>
+    protected virtual string Nothing => companions ? "Carries nothing" : "Nothing in it";
+
+    protected string NameOf(AreaInventoryView view, string item) => _panel.NameOf(view, item);
 
     private static string? ShortWhy(SessionInsertVerdict verdict) => verdict switch
     {
@@ -340,7 +351,7 @@ public class PadExchangePage(IPadExchangePort exchange, PadPageFrame frame, bool
         Add(MoveWord(mine), why, why.Length > 0, () => Move(view, item, mine));
         if (mine) { Add("Put your bag in order", string.Empty, false, () => exchange.Order(PadExchangeOrder.Arrange, string.Empty, (_, answers) => PadExchangeWords.Arranged(answers))); return entries; }
         entries.AddRange(Besides(item));
-        var slots = exchange.WearSlots(item);
+        var slots = WearsAtOnce ? exchange.WearSlots(item) : [];
         foreach (var slot in slots)
         {
             var there = view.Doll.FirstOrDefault(worn => worn.Slot == slot)?.Entity;

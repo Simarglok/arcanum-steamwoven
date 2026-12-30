@@ -48,6 +48,10 @@ internal interface IViewerPadPagesHost : IViewerPadMenuHost
     ViewerShopItems ShopItems { get; }
     /// <summary>The open window of a townsperson who identifies or repairs; else null.</summary>
     (AreaItemServicePanel Panel, AreaItemService Model)? Service { get; }
+    /// <summary>The pocket the hero picks, and his attempts at pockets.</summary>
+    ViewerPocket Pocket { get; }
+    /// <summary>What an attempt on this person would meet now; null while the map's AI host does not know them.</summary>
+    SessionPickPocketVictim? PocketVictim(string npc);
     /// <summary>What came of the last time the bag was put in order.</summary>
     SessionGridArrangement? Arranged { get; }
     /// <summary>The picture a thing has in the bag, in HD or as the original drew it.</summary>
@@ -65,6 +69,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
     private readonly ViewerPadExchange _search, _belongings;
     private readonly ViewerPadTrade _trade, _shop;
     private readonly ViewerPadService _service;
+    private readonly ViewerPadPocket _pocket;
 
     public ViewerPadPages(IViewerPadPagesHost client)
     {
@@ -74,9 +79,13 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
         (_search, _belongings) = (new(client, Frame, companions: false) { Seconds = () => Seconds }, new(client, Frame, companions: true) { Seconds = () => Seconds });
         (_trade, _shop) = (new(client, Frame, shop: false) { Seconds = () => Seconds }, new(client, Frame, shop: true) { Seconds = () => Seconds });
         _service = new(client, Frame) { Seconds = () => Seconds };
+        _pocket = new(client, Frame) { Seconds = () => Seconds };
     }
 
     internal void PartOf(ViewerPad pad) => _pad = pad;
+
+    /// <summary>Once a frame, on every screen: an attempt at a pocket may be made after its window is gone.</summary>
+    internal void Follow() => _pocket.Follow();
 
     /// <inheritdoc cref="IViewerPadPagesHost.Reading"/>
     internal AreaReadingPanel? Reading => _client.Reading;
@@ -100,6 +109,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
                 new PadExchangePage(_belongings, Frame, companions: true, () => _pad.Layers),
                 new PadTradePage(_trade, Frame, shop: false, () => _pad.Layers),
                 new PadTradePage(_shop, Frame, shop: true, () => _pad.Layers),
+                new PadPocketPage(_pocket, Frame, () => _pad.Layers),
                 new PadServicePage(_service, ItemServiceKind.Identify, () => _pad.Layers),
                 new PadServicePage(_service, ItemServiceKind.Repair, () => _pad.Layers),
                 new PadReadingPage(new ViewerPadReading(_pad, _client), () => Frame.Return(PadTab.Inventory)),

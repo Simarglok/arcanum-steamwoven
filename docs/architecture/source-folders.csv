@@ -766,6 +766,7 @@ Godot,ViewerHoverRing.cs,Interface
 Godot,ViewerPad.cs,Pad
 Godot,ViewerPadBag.cs,Pad
 Godot,ViewerPadExchange.cs,Pad
+Godot,ViewerPadPocket.cs,Pad
 Godot,ViewerPadService.cs,Pad
 Godot,ViewerPadThings.cs,Pad
 Godot,ViewerPadTrade.cs,Pad

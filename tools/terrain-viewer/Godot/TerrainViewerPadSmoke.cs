@@ -76,6 +76,9 @@ public partial class ViewerToolsApp
             Require(!Drawn(), "another scheme draws no layer");
             _pad.Layers.Close("sample list");
             if (System.Environment.GetEnvironmentVariable("ARC_PAD_CAPTURE") is { Length: > 0 } prefix) await PadCapturesAsync(prefix, Frames, Press, Mouse, Require);
+            _gameSettings = _gameSettings with { Pad = PadScheme.Direct }; ConfigureControllers();
+            await PadPocketsAsync(Require, Frames, Press, save: null);
+            seen.Add(nameof(InterfaceMode.Steal));
             GD.Print("ARC-GPAD-6639 native-smoke pad PASS " + string.Join(",", seen));
         }
         finally

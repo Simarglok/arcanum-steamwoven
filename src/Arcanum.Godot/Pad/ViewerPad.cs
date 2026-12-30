@@ -216,6 +216,7 @@ internal sealed class ViewerPad
         var controllers = Controllers;
         controllers.Update(ControllerNow);
         _window.Update(Plays, ControllerNow);
+        _pages.Follow();
         PlayLayers();
         _client.PadPlays(Plays);
         // Set before a talk opens too, so with the pad in hand it is never seen in the original's window first. Behind a screen without a layer that window stands there.

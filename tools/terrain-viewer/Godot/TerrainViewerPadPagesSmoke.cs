@@ -242,6 +242,7 @@ public partial class ViewerToolsApp
         await PadBagCapturesAsync(require, frames, press, mouse, save);
         await PadExchangeCapturesAsync(require, frames, press, save);
         await PadTradeCapturesAsync(require, frames, press, save);
+        await PadPocketsAsync(require, frames, press, save);
         await PadGoToAsync(PadTab.Inventory, require, press);
         DropGoldToGround("Gold"); await frames(2);
         await press(JoyButton.DpadUp); await press(JoyButton.DpadRight);
