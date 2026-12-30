@@ -27,7 +27,8 @@ public sealed class LauncherHdArchiveScreen(bool windows)
     public DateTimeOffset? InstalledDate { get; private set; }
 
     public bool Working => State != LauncherHdArchiveState.Idle;
-    public string Button => Working ? "Cancel" : "Install from archive…";
+    /// <summary>The one button: it cancels, installs the newer HD that was found, or lets the player pick a file.</summary>
+    public string Button => Working ? "Cancel" : Offer is { Archive: { } archive } ? "Install HD of " + Date(archive.Created) : "Install from archive…";
     /// <summary>The exchange takes a moment and is not cut off.</summary>
     public bool ButtonEnabled => State is LauncherHdArchiveState.Idle or LauncherHdArchiveState.Checking or LauncherHdArchiveState.Unpacking;
     public double? Progress => State switch
@@ -46,6 +47,58 @@ public sealed class LauncherHdArchiveScreen(bool windows)
         LauncherHdArchiveState.Stopping => "Stopping…",
         _ => InstalledDate is { } date ? "HD of " + Date(date) : "",
     };
+
+    /// <summary>The found archive the button installs; null without one, and after it was refused: then the player picks a file again. (ARC-DEV-6659)</summary>
+    public HdArchiveLookResult? Offer { get; private set; }
+    /// <summary>The line on the folder where archives are looked for.</summary>
+    public string FolderLine { get; private set; } = NoFolderLine;
+    public bool HasFolder { get; private set; }
+    /// <summary>A look is under way.</summary>
+    public bool Looking { get; private set; }
+    private const string NoFolderLine = "none; an install remembers the folder of its archive";
+    private string _folder = "";
+
+    /// <summary>A look into <paramref name="folder"/> begins; null when the player keeps none.</summary>
+    public void Look(string? folder)
+    {
+        (Offer, HasFolder, Looking) = (null, folder is not null, folder is not null);
+        _folder = folder is null ? "" : FolderName(folder);
+        FolderLine = folder is null ? NoFolderLine : _folder + ": looking…";
+    }
+
+    /// <summary>The disk of the folder gives no answer; the look goes on.</summary>
+    public void LookWaits() { if (Looking) FolderLine = _folder + ": the folder does not answer"; }
+
+    public void Looked(HdArchiveLookResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        if (!Looking) return;
+        Looking = false;
+        Offer = result is { Status: HdArchiveLookStatus.Newer, Archive: not null, File: not null } ? result : null;
+        var file = Short(Path.GetFileName(result.File ?? ""));
+        var changed = result.Changed is { } date ? $" ({Date(date)})" : "";
+        FolderLine = _folder + ": " + result.Status switch
+        {
+            HdArchiveLookStatus.Newer => (InstalledDate is null ? "HD of " : "newer HD of ") + Date(result.Archive!.Created)
+                + result.Place switch { HdFilePlace.Here => "", HdFilePlace.CloudOnly => ", but only in the cloud", _ => ", may still be in the cloud" },
+            HdArchiveLookStatus.Current => "no newer HD",
+            HdArchiveLookStatus.CloudOnly => $"{file}{changed} is only in the cloud",
+            HdArchiveLookStatus.CannotTell => $"{file}{changed} may be only in the cloud",
+            HdArchiveLookStatus.Unfinished => $"{file} is not whole yet",
+            HdArchiveLookStatus.Unusable => $"{file} is not for this build",
+            HdArchiveLookStatus.NoFolder => "the folder is not there",
+            _ => "no HD archive in it",
+        };
+    }
+
+    /// <summary>The folder's own name; a cloud program may put the account's address into it, which is not shown.</summary>
+    private static string FolderName(string folder)
+    {
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
+        return name.Contains('@', StringComparison.Ordinal) ? "Cloud folder" : name.Length == 0 ? folder : Short(name);
+    }
+
+    private static string Short(string name) => name.Length <= 24 ? name : name[..23] + "…";
 
     /// <summary>The player picked a file; false while another install runs.</summary>
     public bool Begin()
@@ -81,11 +134,15 @@ public sealed class LauncherHdArchiveScreen(bool windows)
             InstalledDate = archive.Created;
             Say(string.Join(" ", [$"The HD of {Date(archive.Created)} is installed and HD is On.", .. notes ?? []]), problem: false);
         }
-        else Say(Describe(result), problem: result.Status != HdArchiveStatus.Cancelled);
+        else
+        {
+            if (result.Status != HdArchiveStatus.Cancelled) Offer = null;
+            Say(Describe(result), problem: result.Status != HdArchiveStatus.Cancelled);
+        }
     }
 
     /// <summary>The file lies only in the cloud: nothing was begun.</summary>
-    public void OnlineOnly() => (State, Message, MessageIsProblem) = (LauncherHdArchiveState.Idle, "This file is only in the cloud, not on this computer. " + Offline + " Then choose it again.", true);
+    public void OnlineOnly() => (State, Offer, Message, MessageIsProblem) = (LauncherHdArchiveState.Idle, null, "This file is only in the cloud, not on this computer. " + Offline + " Then choose it again.", true);
 
     /// <summary>What the start found: the installed HD, whether this build reads it, and a half-done exchange that was put back or could not be yet.</summary>
     public void Installed(HdArchiveDescription? installed, string? problem, HdArchiveRepair repair)

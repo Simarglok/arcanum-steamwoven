@@ -1,7 +1,7 @@
 """The owner's HD as one file for other devices: makes the archive and puts it into the cloud folders (docs/workflow/hd-pack.md, "The HD archive").
 
     ./arcanum hd-archive --out FILE [--dry-run]     write the archive of the installed HD pack, its fonts and the baked kit
-    ./arcanum hd-archive --publish [--dry-run]      make it once and put it into every target of the local settings file
+    ./arcanum hd-archive --publish [--dry-run]      make it once and put it into every target of the local settings file, its description beside it
     ./arcanum hd-archive --status                   the date of each target's archive, whether it is the installed HD, and its upload
 
 The pack and the kit are only read, under the locks their installs take, and every file is read and hashed once. The format is described in
@@ -38,6 +38,8 @@ HEAD, LIST = "steamwoven-hd.json", "steamwoven-hd-files.json"  # the first two e
 FILE_NAME = "steamwoven-hd.zip"  # the one name in every target
 PACKS, KIT = "hd-packs", "steamwoven-ui/baked"  # where the two folders lie in the game's user folder, and so in the archive
 PART_NAME = f".{FILE_NAME}.tmp"  # the copy in the making, in the target's own folder
+NOTE_NAME, NOTE_KIND = HEAD, "arcanum-steamwoven-hd-archive-note"  # the description beside the archive, for a device that has the archive only in the cloud
+NOTE_PART = f".{NOTE_NAME}.tmp"
 STEPS = ("x1", "x1-2", "x1-3", "x2-3")
 MAX_FILES, MAX_BYTES = 200_000, 16 * 1024 ** 3  # the reader's limits
 MAX_HEAD = 64 * 1024
@@ -339,6 +341,59 @@ def put(archive: Path, digest: str, folder: Path) -> list[int]:
     return mark
 
 
+def fitting_note(folder: Path, known: dict) -> bool:
+    """The description beside the archive speaks of the archive that lies there; `known` has its date and content."""
+    path = folder / NOTE_NAME
+    try:
+        if not stat.S_ISREG(path.lstat().st_mode) or path.stat().st_size > MAX_HEAD:
+            return False
+        note = json.loads(path.read_bytes())
+        head, archive = note["description"], note["archive"]
+        return (note["schema"], note["kind"], archive["file"], archive["bytes"], head["schema"], head["kind"], head["createdUtc"], head["files"]["listSha256"]) == (
+            1, NOTE_KIND, FILE_NAME, (folder / FILE_NAME).stat().st_size, 1, KIND, known["created"], known["content"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def put_note(folder: Path) -> None:
+    """Writes the description beside the archive, from the archive that lies there; the archive itself is not touched."""
+    archive, path, fresh = folder / FILE_NAME, folder / NOTE_NAME, folder / NOTE_PART
+    if getattr(archive.stat(), "st_flags", 0) & DATALESS:
+        raise PackError("this Mac holds the archive only in the cloud")
+    if os.path.lexists(path) and not stat.S_ISREG(path.lstat().st_mode):
+        raise PackError(f"{NOTE_NAME} there is not a plain file")
+    if (head := read_head(archive)) is None:
+        raise PackError("the archive there has no description")
+    note = {"schema": 1, "kind": NOTE_KIND, "archive": {"file": FILE_NAME, "bytes": archive.stat().st_size}, "description": head}
+    try:
+        fresh.unlink(missing_ok=True)
+        with open(fresh, "xb") as file:
+            file.write(json.dumps(note, indent=1).encode())
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(fresh, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            fresh.unlink(missing_ok=True)
+        raise
+
+
+def serve_note(name: str, folder: Path, row: dict, dry_run: bool = False) -> bool:
+    """Puts the description beside an archive that is in its place, unless it is there; False when it could not."""
+    if fitting_note(folder, row):
+        return True
+    if dry_run:
+        print(f"{name}: would get {NOTE_NAME}")
+        return True
+    try:
+        put_note(folder)
+    except (OSError, PackError) as error:
+        print(f"FAIL {name}: no {NOTE_NAME} beside the archive: {why(error) if isinstance(error, OSError) else error}")
+        return False
+    print(f"{name}: {NOTE_NAME} is beside the archive")
+    return True
+
+
 @contextlib.contextmanager
 def one_run(settings: Path):
     with open(settings.parent / "publish.lock", "a") as handle:
@@ -402,6 +457,7 @@ def publish(a, targets: list[tuple[str, Path]], state: dict, started: float) -> 
             for name, folder in targets:
                 if holds(folder, state.get(name)) and state[name].get("stamp") == stamp:
                     print(f"{name}: up to date, the archive of {state[name]['created']} is the installed HD")
+                    failed += not serve_note(name, folder, state[name], a.dry_run)
                 elif refused := refusal(folder, sources.bytes):
                     failed += 1
                     print(f"FAIL {name}: {refused}")
@@ -409,7 +465,7 @@ def publish(a, targets: list[tuple[str, Path]], state: dict, started: float) -> 
                     todo.append((name, folder))
             if a.dry_run:
                 for name, folder in todo:
-                    print(f"{name}: would {'replace' if (folder / FILE_NAME).exists() else 'get'} {FILE_NAME}")
+                    print(f"{name}: would {'replace' if (folder / FILE_NAME).exists() else 'get'} {FILE_NAME} and {NOTE_NAME}")
                 print(f"DRY-RUN: {describe(sources)}; nothing changed")
                 return 1 if failed else 0
             if todo:
@@ -435,11 +491,13 @@ def publish(a, targets: list[tuple[str, Path]], state: dict, started: float) -> 
                     continue
                 state[name] = {"created": head["createdUtc"], "stamp": stamp, "content": content, "file": mark}
                 print(f"{name}: {FILE_NAME} of {head['createdUtc']} is there, compared by its hash, {time.monotonic() - begun:.0f} s")
+            served = serve_note(name, folder, state[name])  # after the archive: until then the old description names another size
             try:
                 hd_pack.atomic_write(a.settings.parent / "state.json", json.dumps(state, indent=1).encode())
             except OSError as error:  # the target has its archive; only the next run does not know it
-                failed += 1
+                served = False
                 print(f"FAIL {name}: its state could not be noted ({why(error)}), the next run copies again")
+            failed += not served
     finally:
         if not a.dry_run:
             built.unlink(missing_ok=True)
@@ -514,7 +572,7 @@ def cmd_status(a) -> int:
                 if content is None:
                     content = hashlib.sha256(sources.listing({file: digest for file, _, digest in sources.contents()})).hexdigest()
                 same = known.get("content") == content
-            print(f"{name}: archive of {known['created']}, {'the installed HD' if same else 'NOT the installed HD, run --publish'}, {upload_state(path)}")
+            print(f"{name}: archive of {known['created']}, {'the installed HD' if same else 'NOT the installed HD, run --publish'}, {upload_state(path)}; {NOTE_NAME} {'fits it' if fitting_note(folder, known) else 'is missing or of another archive, run --publish'}")
         except OSError as error:
             print(f"{name}: {why(error)}")
     return 0
