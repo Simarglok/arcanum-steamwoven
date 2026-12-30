@@ -7,15 +7,6 @@
   "530": {
    "item": "archive/ARC-UI-6181/final/inventory-4026.png",
    "cell": "refs-extra/6174/layout-530.png",
-   "places": [
-    {
-     "center": [
-      148,
-      122
-     ],
-     "height": 150
-    }
-   ],
    "alone": true,
    "cross_hatch": [
     {"name": "strap, left end", "polygon": [[78, 360], [122, 360], [122, 452], [95, 462], [95, 565], [80, 570]], "even": 0.85, "keep": 0.6, "lift": 8, "density": 0.012, "angles": [20, 50, 110, 160]},

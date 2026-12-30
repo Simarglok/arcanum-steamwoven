@@ -85,6 +85,8 @@ def layout(data: dict, art: int, local_root: Path):
     if record.get("cell"):                                       # laid out by hand as a whole
         with Image.open(local_root / record["cell"]) as source:
             return source.convert("RGBA").resize(CELL, Image.LANCZOS)
+    if not record.get("places"):
+        raise ValueError(f"art {art} is drawn by rule, not built from a drawing: use draw-over")
     with Image.open(local_root / record["item"]) as source:
         picture = source.convert("RGBA")
     out = Image.new("RGBA", CELL, (0, 0, 0, 0))
