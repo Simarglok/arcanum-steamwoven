@@ -173,6 +173,7 @@ public sealed class LauncherModelTests
         Assert.IsFalse(way.Turn(1), "in the list LB and RB go ten rows");
         var inside = state with { Folders = new(new("Pick"), [new("Home", At("a"))], At("a"), _ => new([], [])) };
         Assert.AreEqual(LauncherBackKind.UpOneFolder, way.Back(inside, default).Kind);
+        Assert.AreEqual(LauncherBackKind.ToLine, way.Back(inside, new(LauncherSpot.Action, 0, new(LauncherLineId.FolderRow))).Kind, "from the press beside a row to the row first");
         inside.Folders!.Back();
         Assert.AreEqual("To the steps", way.Back(inside, default).Text);
         Assert.AreEqual(On(LauncherLineId.SteamTarget), way.Return());
@@ -212,6 +213,55 @@ public sealed class LauncherModelTests
             var work = LauncherModel.Work(State(first))!;
             Assert.IsTrue(work.At < work.Steps.Count && work.Share is null, stage.ToString());
         }
+    }
+
+    [TestMethod]
+    public void The_signs_beside_the_pages_are_those_of_the_device_and_show_where_a_page_is()
+    {
+        var (state, way) = (State(), new LauncherWay());
+        LauncherSides? Sides(LauncherHand hand, GlyphFamily pad = GlyphFamily.Xbox) => LauncherPrompts.Sides(state with { Hand = hand, Pad = pad }, way);
+        Assert.AreEqual(new LauncherSides("LB", false, "RB", true), Sides(LauncherHand.Pad), "nothing before the first page");
+        way.Open(LauncherPage.HdFonts);
+        Assert.AreEqual(new LauncherSides("L1", true, "R1", true), Sides(LauncherHand.Pad, GlyphFamily.PlayStation));
+        way.Open(LauncherPage.Advanced);
+        Assert.AreEqual(new LauncherSides("Q", true, "E", false), Sides(LauncherHand.Keys), "nothing after the last");
+        Assert.IsNull(Sides(LauncherHand.Mouse) ?? Sides(LauncherHand.Touch));
+        way.Open(LauncherPage.Folders);
+        Assert.AreEqual(new LauncherSides("LB", false, "RB", false), Sides(LauncherHand.Pad), "in the list of folders they go ten rows");
+        Assert.IsNull(LauncherPrompts.Sides(state with { Hand = LauncherHand.Pad, Update = Update(LauncherUpdateState.Downloading) }, way), "the pages wait for an installation");
+    }
+
+    [TestMethod]
+    public void A_long_path_is_cut_between_two_folders_and_stands_whole_beside_the_list()
+    {
+        foreach (var (path, wanted) in new[]
+                 {
+                     (@"D:\GOG Games\Arcanum", @"D:\GOG Games\Arcanum"), (@"C:\Program Files (x86)\Steam\steamapps\common\Arcanum", @"C:\…\steamapps\common\Arcanum"),
+                     ("/Users/player/Library/Application Support/Steam/depot_500811", "/…/Steam/depot_500811"), (@"\\server\share\old games\from the attic\Arcanum", @"\\server\…\Arcanum"),
+                     (@"C:\Games\A folder with a name that nobody can read at once\", @"C:\…\A folder with…ead at once\"), ("a name of more than thirty-two letters", "a name of more …irty-two letters"),
+                 })
+        {
+            Assert.AreEqual(wanted, LauncherModel.Short(path));
+            Assert.IsTrue(wanted.Length <= LauncherModel.ShortPath, wanted);
+        }
+        // Whatever the path, the line stays short and nothing is thrown.
+        for (var length = 0; length < 80; length++)
+            foreach (var path in new[] { new string('x', length), "/" + new string('x', length), "/a/" + new string('x', length) + "/", new string('/', length), @"\\" + new string('s', length) + @"\share\game" })
+                Assert.IsTrue(LauncherModel.Short(path).Length <= Math.Max(LauncherModel.ShortPath, 60) && LauncherModel.Short(path).Length <= path.Length, path);
+        var found = Line(LauncherPage.Game, State(Screen(now: Ready("a folder/with many/others in it/Arcanum"))), LauncherLineId.GameFolder);
+        Assert.IsTrue(found.Value.Contains('…') && found.Whole.EndsWith("Arcanum", StringComparison.Ordinal) && !found.Whole.Contains('…'));
+    }
+
+    [TestMethod]
+    public void A_font_that_stands_in_for_a_missing_one_says_so_and_can_be_taken()
+    {
+        var state = State() with { Hand = LauncherHand.Pad, Fonts = [new("General text", ["A (default)", "B"], 1, "C"), new("Numbers", ["A", "B"], 1)] };
+        var (page, way) = (LauncherModel.Page(LauncherPage.HdFonts, state), new LauncherWay());
+        way.Open(LauncherPage.HdFonts);
+        StringAssert.StartsWith(page.Lines[0].HelpAt(), "C belongs here");
+        StringAssert.StartsWith(page.Lines[1].HelpAt(), "The font of this place");
+        LauncherFocus On(int line) => new(LauncherSpot.Choice, 1, new(LauncherLineId.Font, line));
+        Assert.AreEqual(("Choose", ""), (LauncherPrompts.Does(page, state, On(0)), LauncherPrompts.Does(page, state, On(1))));
     }
 
     [TestMethod]

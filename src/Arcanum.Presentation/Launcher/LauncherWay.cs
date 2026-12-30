@@ -48,7 +48,7 @@ public sealed class LauncherWay
         ArgumentNullException.ThrowIfNull(state);
         if (question is not null) return new(LauncherBackKind.Keep, question.Keep);
         if (LauncherModel.Work(state) is not null) return focus.Spot == LauncherSpot.Cancel ? default : new(LauncherBackKind.ToCancel, "To Cancel");
-        if (Page == LauncherPage.Folders) return state.Folders?.Folder is not null ? new(LauncherBackKind.UpOneFolder, "Up") : ToOpener();
+        if (Page == LauncherPage.Folders && focus.Spot is not (LauncherSpot.Choice or LauncherSpot.Action)) return state.Folders?.Folder is not null ? new(LauncherBackKind.UpOneFolder, "Up") : ToOpener();
         if (focus.Spot is LauncherSpot.Choice or LauncherSpot.Action) return new(LauncherBackKind.ToLine, "To the list");
         if (!LauncherModel.Tabs.Contains(Page)) return ToOpener();
         if (Page != LauncherPage.Play) return new(LauncherBackKind.ToPlay, "To Play");

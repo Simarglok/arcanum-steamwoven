@@ -222,7 +222,6 @@ public sealed class LauncherScreenTests
         Assert.IsFalse(screen.SteamGuideOpen);
         screen.ToggleSteamGuide();
         Assert.IsTrue(screen.SteamGuideOpen);
-        StringAssert.Contains(LauncherScreen.SteamGuideText, "Keep this screen open");
         Assert.AreEqual((SteamInstallStage.Waiting, false), (screen.SteamStage, screen.SteamFailed));
         screen.SteamCommandCopied();
         StringAssert.Contains(screen.SteamRemark, "download_depot 500810 500811");

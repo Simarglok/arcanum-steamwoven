@@ -23,6 +23,7 @@ public partial class ViewerToolsApp
         public HandClock Clock => clock;
         public GlyphFamily? Pad = GlyphFamily.Xbox;
         public LauncherScreen Screen = null!;
+        public string Folders = "";
         public async Task Frames(int count = 3) { for (var frame = 0; frame < count; frame++) await panel.ToSignal(panel.GetTree(), SceneTree.SignalName.ProcessFrame); }
         /// <summary>One press of a button of the pad, long after the one before.</summary>
         public async Task Press(JoyButton button)
@@ -55,6 +56,7 @@ public partial class ViewerToolsApp
     }
 
     private static readonly LauncherPage[] FivePages = [LauncherPage.Play, LauncherPage.Screen, LauncherPage.Hd, LauncherPage.Game, LauncherPage.Advanced];
+    private static readonly LauncherPage[] EveryPage = [.. FivePages, LauncherPage.HdEffects, LauncherPage.HdFonts, LauncherPage.Steam, LauncherPage.Folders];
     private static readonly string ExampleFolder = @"D:\GOG Games\Arcanum";
 
     private static GameFolderCheck ExampleGame(string path, GameFolderOrigin origin = GameFolderOrigin.DefaultFolder) => new(GameFolderStatus.Ready, path, origin, Identity: new("1.0.7.4", 13, new string('a', 64), true, []));
@@ -127,6 +129,13 @@ public partial class ViewerToolsApp
             stage.Screen.SetWindowMode(kind is null ? LauncherWindowMode.Windowed : LauncherWindowMode.Fullscreen, kind ?? stage.Screen.Settings.Display.Kind);
             panel.Render(stage.Screen);
         };
+        panel.EffectsRequested += effects => { stage.Asked.Add("effects"); panel.Hd = panel.Hd with { Effects = effects }; };
+        panel._fonts.Asked += change => { stage.Asked.Add("fonts"); change(stage.Screen); panel._fonts.Fill(panel._shown); };
+        panel.PageTurned += () => { if (panel.Shows(LauncherPage.HdFonts)) panel._fonts.Fill(panel._shown); };
+        // The folders of the launcher's own list.
+        var many = System.IO.Path.Combine(directory, "to pick from");
+        foreach (var name in Enumerable.Range(0, 14).Select(at => $"Folder {at:00}").Append("A folder with a long name that does not fit beside anything else")) System.IO.Directory.CreateDirectory(System.IO.Path.Combine(many, name));
+        stage.Folders = many;
         void Show(LauncherScreen screen, bool hd = true, int monitors = 1, LauncherHdArchiveScreen? archive = null, LauncherUpdateScreen? update = null)
         {
             if (panel.IsOpen) panel.CloseView();
@@ -154,7 +163,7 @@ public partial class ViewerToolsApp
                      })
             {
                 Show(screen, hd, monitors, archive, update);
-                await LauncherFitsForSelfTest(panel, name, require, stage);
+                await LauncherFitsForSelfTest(panel, name, require, stage, hd && monitors == 2 ? EveryPage : null);
             }
             await LauncherScreenShots(stage, Show, Ready, require);
         }
@@ -203,7 +212,9 @@ public partial class ViewerToolsApp
         require(stage.Page.Line(new(LauncherLineId.Window))!.Chosen == 2 && Signs() == "Window<", "one move of the stick is one step: " + Signs());
         foreach (var echo in new[] { false, true, true, true }) stage.Window.PushInput(new InputEventKey { Keycode = Key.Left, PhysicalKeycode = Key.Left, Pressed = true, Echo = echo }, inLocalCoords: true);
         await stage.Frames();
-        require(stage.Page.Line(new(LauncherLineId.Window))!.Chosen == 1, "a held key changes the value once");
+        require(stage.Page.Line(new(LauncherLineId.Window))!.Chosen == 0, "a held key goes on through the values and stops at the end");
+        stage.Window.PushInput(new InputEventKey { Keycode = Key.Left, PhysicalKeycode = Key.Left, Pressed = false }, inLocalCoords: true);
+        await LauncherHeldGoesOn(stage, require);
         stage.Clock.Pass(LauncherPanel.WindowRest); await stage.Frames();
         // A to the choices, B back.
         await stage.Press(JoyButton.DpadDown); await stage.Press(JoyButton.DpadDown);
@@ -281,12 +292,57 @@ public partial class ViewerToolsApp
         require(stage.Focus is { Spot: LauncherSpot.Sentence, At: 0 } && view.Row(new(LauncherSpot.Play)) is null && panel.PromptsForSelfTest().StartsWith("A Choose folder", StringComparison.Ordinal), "without a game the focus is on what is missing: " + panel.PromptsForSelfTest());
         stage.Screen.UseFolder(ExampleGame(ExampleFolder)); panel.Render(stage.Screen); await stage.Frames();
         require(stage.Focus is { Spot: LauncherSpot.Play }, "and on Play once the game is there: " + stage.Focus);
-        // A page with controls of its own: B leads to its line.
+        // A page below another: B leads to its line.
         await stage.Press(JoyButton.RightShoulder); await stage.Press(JoyButton.RightShoulder); await stage.Press(JoyButton.RightShoulder);
         panel.PressLineForSelfTest(LauncherPage.Game, LauncherLineId.SteamCopy); await stage.Frames();
-        require(panel._steamGuide.IsVisibleInTree() && panel._steamGuide.IsAncestorOf(stage.Window.GuiGetFocusOwner()) && panel.PromptsForSelfTest() == "A Choose   B To Game   LB RB Pages", $"the steps for Steam have the focus: {stage.Window.GuiGetFocusOwner()?.Name}, {panel.PromptsForSelfTest()}");
+        require(stage.Focus is { Line.Id: LauncherLineId.SteamConsole } && panel.PromptsForSelfTest() == "A Open   B To Game   LB RB Pages", $"the steps for Steam have the focus: {stage.Focus}, {panel.PromptsForSelfTest()}");
         await stage.Press(JoyButton.B);
         require(panel.PageShown == LauncherPage.Game && stage.Focus is { Line.Id: LauncherLineId.SteamCopy }, "B leads back to the line that opened them: " + stage.Focus);
+        // The signs at the ends of the pages are the pad's or the keys', and keep their places.
+        string Sides() => string.Join(' ', view.FindChild("Tabs", true, false).GetChildren().OfType<PanelContainer>().Select(sign => (sign.Modulate.A > 0 ? "" : "no ") + ((Label)sign.FindChildren("*", nameof(Label), true, false)[0]).Text));
+        require(Sides() == "LB RB", "LB and RB stand beside the pages: " + Sides());
+        panel.Open(LauncherPage.Advanced); await stage.Frames();
+        require(Sides() == "LB no RB", "nothing after the last page: " + Sides());
+        stage.Pad = null; await stage.Hit(Key.Q); await stage.Hit(Key.Q); await stage.Hit(Key.Q); await stage.Hit(Key.Q);
+        require(Sides() == "no Q E", "and Q and E with the keys: " + Sides());
+        // The mouse and a finger have a button in their place at the bottom, on a page below another only.
+        foreach (var finger in new[] { false, true })
+        {
+            await stage.Click(view.Row(new(LauncherSpot.Tab, (int)LauncherPage.Hd))!, finger);
+            require(Sides() == "" && !view._leave.Visible, $"no signs with the mouse or a finger, and no way out of a page of the row (finger {finger})");
+            await stage.Click(view.Row(new(LauncherSpot.Line, Line: new(LauncherLineId.HdFonts)))!, finger);
+            require(panel.PageShown == LauncherPage.HdFonts && view._leave is { Visible: true, Text.Name: "To HD" } && view._leave.Size.Y >= 48 * 1080 / 1728f, $"the page of the fonts has its way out: {panel.PageShown}, {view._leave.Text.Name}, {view._leave.Size}");
+            await stage.Click(view._leave, finger);
+            require(panel.PageShown == LauncherPage.Hd && stage.Focus is { Line.Id: LauncherLineId.HdFonts }, $"which leads to its line: {panel.PageShown}, {stage.Focus}");
+        }
+        stage.Pad = GlyphFamily.Xbox;
+    }
+
+    /// <summary>The cross and the stick held to a side go on through the values as they do through a list, and stop where they are let go.</summary>
+    private async Task LauncherHeldGoesOn(LauncherStage stage, Action<bool, string> require)
+    {
+        int Chosen() => stage.Page.Line(new(LauncherLineId.Window))!.Chosen;
+        stage.Clock.Pass(LauncherQuestion.Quiet); stage.Asked.Clear();
+        void Cross(bool down) => stage.Window.PushInput(new InputEventJoypadButton { ButtonIndex = JoyButton.DpadRight, Pressed = down, Device = SimulatedPadId }, inLocalCoords: true);
+        void Stick(float to) => stage.Window.PushInput(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = to, Device = SimulatedPadId }, inLocalCoords: true);
+        var began = Time.GetTicksMsec();
+        Cross(true);
+        require(Chosen() == 1, "the press takes the next value: " + Chosen());
+        await LauncherWaitForSelfTest(() => Chosen() == 2, "the held cross does not go on", require);
+        require(Time.GetTicksMsec() - began >= PadSteps.RepeatAfter * 1000 - 50, "but only after the wait of the lists");
+        Cross(false);
+        require(stage.Asked.Count == 0, "the window waits for the rest: " + string.Join(", ", stage.Asked));
+        Stick(-1); await LauncherWaitForSelfTest(() => Chosen() == 0, "the held stick does not go on", require);
+        Stick(0); Stick(1); Stick(0);
+        for (var until = Time.GetTicksMsec() + (ulong)(PadSteps.RepeatAfter * 1500); Time.GetTicksMsec() < until;) await stage.Frames(1);
+        require(Chosen() == 1, "a stick that was let go changes nothing more: " + Chosen());
+        // Down with a little to the side is down.
+        stage.Window.PushInput(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = .9f, Device = SimulatedPadId }, inLocalCoords: true);
+        Stick(.6f); Stick(0);
+        stage.Window.PushInput(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = 0, Device = SimulatedPadId }, inLocalCoords: true);
+        require(stage.Page.Line(new(LauncherLineId.Window))!.Chosen == 1, "a slanted push down changes no value");
+        stage.Panel._view.Row(new(LauncherSpot.Line, Line: new(LauncherLineId.Window)))!._button.GrabFocus();
+        await stage.Frames();
     }
 
     /// <summary>An installation: its own screen, the focus on Cancel, nothing else to press, and afterwards the place it began at.</summary>
@@ -372,7 +428,8 @@ public partial class ViewerToolsApp
                 foreach (var shown in pages ?? FivePages)
                 {
                     var at = $"{what}, {shown}, {size.X}x{size.Y}, text {chosen.Text * 100:0} %{(chosen.Television ? ", television" : "")}";
-                    panel.Open(shown);
+                    if (shown == LauncherPage.Folders) { panel.Open(LauncherPage.Game); panel.PickFromList(new("Choose a new or empty folder to unpack the game into", NewFolder: "Arcanum"), stage!.Folders, _ => { }); }
+                    else panel.Open(shown);
                     await Frames(5);
                     LauncherIsWhole(panel, size, at, require);
                     if (stage is not null) await LauncherIsReached(stage, at, require);
@@ -392,6 +449,8 @@ public partial class ViewerToolsApp
             var row = view.Row(new(LauncherSpot.Line, Line: line.Key));
             require(row is not null && row.Text.Name == line.Name && row.Text.Value == (line.Refused.Length > 0 ? line.Refused.TrimEnd('.') : line.Value), $"the line {line.Name} is drawn as the model has it: {row?.Text} ({at})");
         }
+        require(!view._aside.Visible || view._aside.GetGlobalRect().End.Y <= view._details.GetGlobalRect().Position.Y + 1 && view._details.Size.Y >= 200 * scale, $"what stays in sight leaves the details their place: {view._aside.GetGlobalRect()}, {view._details.GetGlobalRect()} ({at})");
+        require(page.Page != LauncherPage.Steam || view._aside._status.IsVisibleInTree(), $"the stage of the steps for Steam is in sight ({at})");
         if (page.Page == LauncherPage.Play)
             require(view.Rows.Count(row => row.Key.Spot == LauncherSpot.Sentence) == page.Sentences.Count && view.Row(new(LauncherSpot.Play)) is not null == page.CanPlay, $"the sentences and Play are drawn ({at})");
         var (tall, screen) = (LetterHeight(), new Rect2(Vector2.Zero, size).GrowIndividual(-(float)panel.Look.Side * scale + 1, panel.Look.Television ? -54 * scale + 1 : 0, -(float)panel.Look.Side * scale + 1, panel.Look.Television ? -54 * scale + 1 : 0));
@@ -489,7 +548,7 @@ public partial class ViewerToolsApp
         require(wanted.SetEquals(reached), $"the cross does not reach {string.Join(", ", wanted.Except(reached))} ({at})");
         // frames: each turn is one press, at most one for each row
         for (var up = 0; up <= wanted.Count && stage.Focus is not { Spot: LauncherSpot.Tab }; up++) await stage.Press(JoyButton.DpadUp);
-        require(stage.Focus is { Spot: LauncherSpot.Tab } tab && tab.At == (int)page.Page, $"up leads to the page's own tab: {stage.Focus} ({at})");
+        require(stage.Focus is { Spot: LauncherSpot.Tab } tab && tab.At == view.Rows.First(row => row.Key.Spot == LauncherSpot.Tab && row.Text.Marked).Key.At, $"up leads to the page's own tab: {stage.Focus} ({at})");
         for (var left = 0; left < 5; left++) await stage.Press(JoyButton.DpadLeft);
         for (var next = 0; next < 5; next++) { require(stage.Focus is { Spot: LauncherSpot.Tab } on && on.At == next, $"the cross goes along the pages: {stage.Focus} ({at})"); await stage.Press(JoyButton.DpadRight); }
         require(stage.Asked.Count == asked && panel.PageShown == page.Page, $"looking changes nothing: {string.Join(", ", stage.Asked)} ({at})");
@@ -518,7 +577,9 @@ public partial class ViewerToolsApp
                 foreach (var page in new[] { LauncherPage.Screen, LauncherPage.Hd, LauncherPage.Game, LauncherPage.Advanced }) { stage.Panel.Open(page); await Shot(page.ToString().ToLowerInvariant()); }
                 stage.Panel.Open(LauncherPage.Screen); await stage.Press(JoyButton.A); await Shot("screen-values");
                 stage.Panel.Open(LauncherPage.HdEffects); await Shot("hd-effects");
-                stage.Panel.Open(LauncherPage.Steam); await Shot("steam");
+                stage.Panel.Open(LauncherPage.HdFonts); await Shot("hd-fonts");
+                stage.Screen.SetSteamTarget(@"C:\Users\Player\Games\Arcanum"); stage.Panel.Open(LauncherPage.Steam); await Shot("steam");
+                stage.Panel.Open(LauncherPage.Game); stage.Panel.PickFromList(new("Choose the folder of the installed game"), stage.Folders, _ => { }); await Shot("folders");
                 stage.Panel.Open(LauncherPage.Advanced); await stage.Frames(); stage.Panel.PressForSelfTest(new(LauncherSpot.Line, Line: new(LauncherLineId.Reset))); await Shot("reset"); await stage.Press(JoyButton.B);
                 show(ready(), true, 1, installing, null); await Shot("installing");
                 show(ready(), true, 1, null, ExampleUpdate(update => update.Begin(), update => update.Downloaded(47_000_000))); await Shot("downloading");

@@ -227,13 +227,6 @@ public sealed class LauncherScreen
         else Say(Describe(result, target), result.Status == GogInstallStatus.Cancelled ? LauncherTrouble.None : LauncherTrouble.Installer);
     }
 
-    /// <summary>ARC-DEV-3515, ARC-DEV-3519: what the player does for "Install from Steam…"; it names nothing of the player's account.</summary>
-    public static string SteamGuideText =>
-        "Install from your own Steam copy (Steam running, signed in to the account that owns Arcanum):\n"
-        + "1. Open the Steam console. If no console shows, quit Steam and start it with the -console option.\n"
-        + "2. Copy the command, paste it into the console and press Enter. Steam downloads about 1.2 GB.\n"
-        + "Keep this screen open: it notices the finished download, copies it into the folder below and chooses it.";
-
     /// <summary>ARC-DEV-3519: where the installation from Steam is (the marked stage of the panel).</summary>
     public SteamInstallStage SteamStage { get; private set; }
     /// <summary>The status line of the Steam panel: the stage in words, or why an import was refused.</summary>

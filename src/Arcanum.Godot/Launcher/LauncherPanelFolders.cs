@@ -7,11 +7,13 @@ namespace Arcanum.TerrainViewer;
 // Which window asks for a folder or a file: with the gamepad the launcher's own list, else the system's. What was picked goes the dialog's way in both cases.
 public partial class LauncherPanel
 {
-    internal LauncherFolderPage _folderPage = null!;
+    // The launcher's own list while it is open, and who waits for its answer.
+    private LauncherFolderList? _folders;
+    private Action<string?>? _picked;
     // The device of the last press: the pad in hand is known only a moment after its first press, which may be the one on the button.
     private LauncherHand? _pressedWith;
     private bool _askedInList;
-    private string? _knownFolder, _knownTarget;
+    private string? _knownFolder;
 
     /// <summary>Opens a window of the system; a test puts a note in its place.</summary>
     internal Action<FileDialog> OpenSystemWindow { get; set; } = dialog => dialog.PopupCentered(new Vector2I(720, 480));
@@ -32,8 +34,6 @@ public partial class LauncherPanel
     /// <summary>A folder or a file is picked with the pad: it made the last press, or it is in hand when no press was seen.</summary>
     internal bool PadPicks => _pressedWith is { } hand ? hand == LauncherHand.Pad : Pad() is not null;
 
-    private void MakeFolderPage(StyleBox paper) => AddChild(_folderPage = new LauncherFolderPage(paper));
-
     /// <param name="start">The best folder known for the launcher's own list.</param>
     /// <param name="newFolder">The name of a folder to be made by who gets the path.</param>
     /// <param name="inList">The second question of a pair is asked where the first was, whatever answered that.</param>
@@ -51,28 +51,57 @@ public partial class LauncherPanel
         });
     }
 
-    /// <summary>The launcher's own list in place of its lines; the answer is the path, or null when the player left it.</summary>
+    /// <summary>The launcher's own list as a page below the line that asks; the answer is the path, or null when the player left it.</summary>
     internal void PickFromList(LauncherPick pick, string? start, Action<string?> done)
     {
+        var from = _focus ?? default;
+        TakeFolders()?.Invoke(null);
         DialogOpen = true;
-        _way.Open(LauncherPage.Folders, _focus ?? default);
-        _folderPage.Open(new LauncherFolderList(pick, Places(), start), path =>
-        {
-            // Back to the very line that asked, before the answer changes it.
-            if (_way.Page == LauncherPage.Folders) _focus = _way.Return();
-            _quiet.Turned();
-            Draw();
-            if (_keptShown is not null) FocusKept();
-            done(path);
-        });
+        (_folders, _picked) = (new LauncherFolderList(pick, Places(), start), done);
+        _way.Open(LauncherPage.Folders, from);
+        ShowFolders();
+    }
+
+    /// <summary>The list as it is now, with the focus on the row it begins on.</summary>
+    private void ShowFolders()
+    {
+        (_focus, _dropped) = (null, "");
+        _view.ListFromTop();
+        _view.DetailsFromTop();
         Draw();
     }
 
-    private void DropFolderPage()
+    private void ChooseFolderRow(int row)
     {
-        if (_folderPage.List is null) return;
-        _folderPage.Drop();
-        if (_way.Page == LauncherPage.Folders) _focus = _way.Return();
-        DialogOpen = false;
+        if (_folders is not { } list) return;
+        if (list.Choose(row) is { } path) EndFolders(path); else ShowFolders();
     }
+
+    /// <summary>LB and RB: ten rows up or down.</summary>
+    private void LeapFolders(int by)
+    {
+        if (_folders is not { Rows.Count: > 0 } list || _focus is not { } focus) return;
+        MoveTo(new(LauncherSpot.Line, Line: new(LauncherLineId.FolderRow, focus.Spot == LauncherSpot.Tab ? 0 : Math.Clamp(focus.Line.Number + by * 10, 0, list.Rows.Count - 1))));
+    }
+
+    /// <summary>Back to the very line that asked, before the answer changes it.</summary>
+    private void EndFolders(string? path)
+    {
+        var done = TakeFolders();
+        _focus = _way.Return();
+        _quiet.Turned();
+        Draw();
+        done?.Invoke(path);
+    }
+
+    /// <summary>The list is gone; who waits for its answer is still to be told.</summary>
+    private Action<string?>? TakeFolders()
+    {
+        var done = _picked;
+        (_folders, _picked) = (null, null);
+        return done;
+    }
+
+    /// <summary>The screen goes away: nobody is told.</summary>
+    private void DropFolders() { if (TakeFolders() is not null) DialogOpen = false; }
 }

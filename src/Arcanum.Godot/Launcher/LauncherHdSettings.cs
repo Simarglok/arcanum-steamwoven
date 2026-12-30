@@ -1,6 +1,7 @@
 using Arcanum.Data.Hd;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Launcher;
 using Arcanum.Presentation.Pad;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.Session.Launcher;
@@ -24,7 +25,7 @@ namespace Arcanum.TerrainViewer;
 public sealed record LauncherHdPort(Func<AreaGameSettings> Settings, Action<AreaGameSettings> Save, Action<bool> ChooseHd, Func<bool> NotSaved, Func<string> PackText, Func<HdPack?> Pack, Func<string?> LauncherFile, Func<string?> Module, Func<double> WorldScale, Func<bool> Closed, Action<Action<LauncherScreen>> Change, bool Automated);
 
 /// <summary>
-/// The HD lines and tabs of the launcher screen (HD, HD pack, world zoom, effects, fonts): a change is saved at once in the settings file, and the game that Play starts reads it like any start (the pack source from the next
+/// The HD lines and pages of the launcher screen (HD, HD pack, world zoom, effects, fonts): a change is saved at once in the settings file, and the game that Play starts reads it like any start (the pack source from the next
 /// one). HD is one value: On is the Steamwoven interface with the HD art and fonts and the relit lighting, Off the Original look; this screen is the only place that saves it.
 /// (ARC-UI-143, ARC-UI-2174, ARC-UI-3142, ARC-UI-6534)
 /// </summary>
@@ -48,12 +49,12 @@ public sealed class LauncherHdSettings
         panel.HdRequested += ChooseHd;
         panel.HdWorldZoomRequested += ChooseWorldZoom;
         panel.HdScreenRequested += ChooseScreen;
-        panel._effects.Chosen += ChooseEffects;
+        panel.EffectsRequested += ChooseEffects;
         panel._fonts.Asked += _ => SaveFonts(); // the screen has taken the choice: it listens first
         panel.PageTurned += Apply;
         panel.HdPackRequested += ChoosePack;
-        panel.Rendered += () => { if (panel._fonts.Visible || panel._effects is { Visible: true, Sample: { } sample } && sample._module != _port.Module()) Apply(); }; // another font or game folder, or one that is ready now
-        panel.Closed += () => { panel._effects.DropSample(); panel._fonts.DropSamples(); _pack = null; }; // the game opens its own pack
+        panel.Rendered += () => { if (panel.Shows(LauncherPage.HdFonts) || panel.Shows(LauncherPage.HdEffects) && panel._view._aside.Strip?._module != _port.Module()) Apply(); }; // another font or game folder, or one that is ready now
+        panel.Closed += () => { panel._view._aside.DropStrip(); panel._fonts.DropLetters(); _pack = null; }; // the game opens its own pack
         _archives = port.LauncherFile() is { } file ? LauncherSettingsFile.Load(file).Settings.HdArchiveFolder : null;
         if (!port.Automated) Archive = new(panel, InstalledHd.Installer, InstalledHd.Repaired, LetGo, ArchiveInstalled, ArchiveFolder);
     }
@@ -76,8 +77,8 @@ public sealed class LauncherHdSettings
     /// <summary>Lets go of the pack and of every picture and font of it: on Windows a folder with an open file cannot be moved.</summary>
     internal void LetGo()
     {
-        _panel._effects.DropSample();
-        _panel._fonts.DropSamples();
+        _panel._view._aside.DropStrip();
+        _panel._fonts.DropLetters();
         _pack = null;
         InterfaceHd.Configure(null, false);
         SteamwovenKitStore.Reset();
@@ -175,7 +176,7 @@ public sealed class LauncherHdSettings
         Problem(saved == LauncherSettingsSaveStatus.Saved ? "" : "the HD fonts could not be saved");
     }
 
-    /// <summary>A tab of HD is on the screen: its samples follow the settings, with the same art, fonts and pack as the game. Nothing of HD is read before.</summary>
+    /// <summary>A page below HD is on the screen: its samples follow the settings, with the same art, fonts and pack as the game. Nothing of HD is read before.</summary>
     private void Apply()
     {
         var settings = _port.Settings();
@@ -186,18 +187,19 @@ public sealed class LauncherHdSettings
             _pack = null;
             return;
         }
-        if (!_panel._effects.Visible && !_panel._fonts.Visible) return;
+        var effects = _panel.Shows(LauncherPage.HdEffects);
+        if (!effects && !_panel.Shows(LauncherPage.HdFonts)) return;
         if (_pack is not { } known || known.Source != settings.HdPackSource || known.Path != settings.HdPackPath) _pack = known = (settings.HdPackSource, settings.HdPackPath, _port.Pack());
         InterfaceHd.Configure(known.Pack, true);
-        if (_panel._effects.Visible)
+        if (effects)
         {
             StripGlow.Configure(settings.HdEffects, settings.HdInterface);
-            _panel._effects.ShowSample(_port.Module());
+            _panel._view._aside.ShowStrip(_port.Module());
             return;
         }
         AreaHdFontsInForce.Apply(_panel._shown.HdTextFont, _panel._shown.HdPlaceFonts);
-        _panel._fonts.Fill(_panel._shown, _panel._busy);
-        _panel._fonts.ShowSamples(_port.Module());
+        _panel._fonts.Fill(_panel._shown);
+        _panel._fonts.ReadLetters(_port.Module());
     }
 
     private void ChoosePack(HdPackSourceMode mode)

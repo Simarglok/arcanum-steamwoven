@@ -27,6 +27,27 @@ public static partial class LauncherModel
         _ => page.ToString(),
     };
 
+    /// <summary>So long is a path in a line; it stands whole beside the list.</summary>
+    public const int ShortPath = 32;
+
+    /// <summary>A path cut in its middle, between two folders: where it begins and as many of its last folders as fit. The last one always stays, a name that is too long by itself with its own middle cut.</summary>
+    public static string Short(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (path.Length <= ShortPath) return path;
+        int After(int from) => path.IndexOfAny(['\\', '/'], from);
+        // The disk, the root, or "\\\\server" of a share.
+        var begin = After(path.StartsWith(@"\\", StringComparison.Ordinal) ? 2 : 0);
+        if (begin < 0) return Middle(path, ShortPath);
+        var head = path[..(begin + 1)] + "…";
+        for (var at = After(begin + 1); at >= 0; at = After(at + 1))
+            if (at < path.Length - 1 && head.Length + path.Length - at <= ShortPath) return head + path[at..];
+        var last = path.TrimEnd('\\', '/').LastIndexOfAny(['\\', '/']);
+        return last <= begin ? path[..(begin + 1)] + Middle(path[(begin + 1)..], ShortPath) : head + path[last] + Middle(path[(last + 1)..], ShortPath - head.Length - 1);
+
+        static string Middle(string name, int room) => name.Length <= Math.Max(room, 8) ? name : name[..(Math.Max(room, 8) / 2)] + "…" + name[^(Math.Max(room, 8) / 2 - 1)..];
+    }
+
     /// <summary>The page a lower one belongs to when nobody is known to have opened it.</summary>
     public static LauncherPage Above(LauncherPage page) => page switch
     {
@@ -71,7 +92,7 @@ public static partial class LauncherModel
         var first = lines.Count == 0 ? default : lines[folders?.Focus is { } row && row < lines.Count ? row : 0].Key;
         return new(page, folders?.Title ?? NameOf(page))
         {
-            Lines = lines, Heading = folders?.Where ?? "", First = lines.Count == 0 ? new(LauncherSpot.Tab, (int)Above(page)) : new(LauncherSpot.Line, Line: first),
+            Lines = lines, Heading = folders is null ? "" : folders.Folder is { } folder ? Short(folder) : folders.Where, First = lines.Count == 0 ? new(LauncherSpot.Tab, (int)Above(page)) : new(LauncherSpot.Line, Line: first),
             Said = folders is not null ? folders.Remark : page == LauncherPage.Steam && state.Screen.Notice is null ? state.Screen.SteamRemark
                 : page is LauncherPage.Screen or LauncherPage.Hd or LauncherPage.HdEffects or LauncherPage.HdFonts ? string.Join(' ', new[] { Sentence(state.HdProblem), state.Screen.Notice ?? "" }.Where(text => text.Length > 0)) : state.Screen.Notice ?? "",
         };

@@ -72,11 +72,17 @@ public sealed record LauncherLine(LauncherLineKey Key, string Name, string Value
     public string Help { get; init; } = "";
     /// <summary>Why the line cannot be changed now; empty when it can.</summary>
     public string Refused { get; init; } = "";
-    /// <summary>A text to draw in the font of the line.</summary>
-    public string Sample { get; init; } = "";
-    /// <summary>The stages of a line that waits for something, the present one <see cref="StepAt"/>.</summary>
+    /// <summary>The whole path the value is short for, told beside the list; empty for a value that is no path.</summary>
+    public string Whole { get; init; } = "";
+    /// <summary>The value stands in for a chosen one that is not here, so taking it is a choice too.</summary>
+    public bool StandsIn { get; init; }
+    /// <summary>A press leads on to more, as a folder of the list does.</summary>
+    public bool Leads { get; init; }
+    /// <summary>The stages of a line that waits for something, the present one <see cref="StepAt"/>; they and <see cref="Status"/> stay in sight on the whole page.</summary>
     public IReadOnlyList<string> Steps { get; init; } = [];
     public int StepAt { get; init; } = -1;
+    /// <summary>The present stage in words.</summary>
+    public string Status { get; init; } = "";
     /// <summary>The value names a failure.</summary>
     public bool Problem { get; init; }
 
@@ -109,6 +115,9 @@ public sealed record LauncherQuestion(string Title, string Text, string Keep, st
 }
 
 public enum LauncherSpot { Tab, Play, Sentence, Quit, Cancel, Line, Choice, Action, Keep, Do }
+
+/// <summary>The signs of LB and RB (or Q and E) at the ends of the row of pages, and which of them leads somewhere now.</summary>
+public sealed record LauncherSides(string Before, bool Back, string After, bool On);
 
 /// <summary>Where the focus is.</summary>
 /// <param name="At">The tab's page, or the place of the sentence, choice or action.</param>

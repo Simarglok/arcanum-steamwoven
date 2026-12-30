@@ -46,9 +46,9 @@ public sealed class LauncherInventoryTests
         ["The settings file is damaged, a newer build's, or cannot be read"] = () =>
             Says(State(Screen(file: LauncherSettingsReadStatus.Invalid)), "damaged", null, problem: true) && Says(State(Screen(file: LauncherSettingsReadStatus.OtherSchema)), "newer build's", LauncherAsk.Reset, problem: true)
             && Says(State(Screen(file: LauncherSettingsReadStatus.Unreadable)), "cannot be read", LauncherAsk.Reset, problem: true),
-        ["Game folder and its check in words"] = () => Line(Game, State(), LauncherLineId.GameFolder) is { Problem: false } line && line.Value == Folder.Path && line.Help.Contains("the verified 1.0.7.4 executable", StringComparison.Ordinal),
+        ["Game folder and its check in words"] = () => Line(Game, State(), LauncherLineId.GameFolder) is { Problem: false } line && line.Whole == Folder.Path && line.Value == LauncherModel.Short(Folder.Path) && line.Help.Contains("the verified 1.0.7.4 executable", StringComparison.Ordinal),
         ["Buttons for the other folders found"] = () => Line(Game, State(Screen(found: [Folder, Ready("Other")])), LauncherLineId.AlsoFound, 1) is { Actions: [{ Command: { Ask: LauncherAsk.UseCandidate, Number: 1 } }] } line
-            && line.Value.StartsWith(At("Other"), StringComparison.Ordinal),
+            && line.Whole == At("Other") && line.Help.Contains("default folder", StringComparison.Ordinal),
         ["Choose folder…"] = () => Does(Game, State(), LauncherLineId.GameFolder, LauncherAsk.ChooseFolder) && Says(State(Screen(none: true)), "installed on this device", LauncherAsk.ChooseFolder),
         ["Install from GOG installer…"] = () => Does(Game, State(), LauncherLineId.GogInstaller, LauncherAsk.UnpackInstaller) && Says(State(Screen(none: true)), "from GOG", LauncherAsk.UnpackInstaller)
             && Says(State(With(screen => screen.InstallToolMissing())), "innoextract", LauncherAsk.UnpackInstaller, problem: true),
@@ -77,7 +77,7 @@ public sealed class LauncherInventoryTests
         ["Tab HD effects: nine rows, sample, Back to defaults"] = () => Line(Hd, State(), LauncherLineId.HdEffects).Opens == LauncherPage.HdEffects && LauncherModel.Page(LauncherPage.HdEffects, State()).Lines.Count(line => line.Choices.Count > 0) == 9
             && Does(LauncherPage.HdEffects, State(), LauncherLineId.EffectsDefaults, LauncherAsk.EffectsDefaults),
         ["Tab HD fonts: nine rows with samples, Back to defaults"] = () => Line(Hd, State(), LauncherLineId.HdFonts) is { Opens: LauncherPage.HdFonts, Value: "9 places" }
-            && Line(LauncherPage.HdFonts, State() with { Fonts = [new("General text", ["A (default)", "B"], 1, "A quiet road")] }, LauncherLineId.Font) is { Value: "B", Sample: "A quiet road" }
+            && Line(LauncherPage.HdFonts, State() with { Fonts = [new("General text", ["A (default)", "B"], 1)] }, LauncherLineId.Font) is { Value: "B", StandsIn: false }
             && Does(LauncherPage.HdFonts, State(), LauncherLineId.FontsDefaults, LauncherAsk.FontsDefaults),
         ["Show this screen at every start"] = () => Has(Advanced, State(), LauncherLineId.ShowScreen, "When needed", "At every start"),
         ["Skip the three start-up movies"] = () => Has(Game, State(), LauncherLineId.StartupMovies, "Play", "Skip"),
@@ -136,15 +136,15 @@ public sealed class LauncherInventoryTests
         return Line(Game, State(), LauncherLineId.SteamCopy).Opens == LauncherPage.Steam && Says(State(Screen(none: true)), "on Steam", LauncherAsk.Open)
             && page.Lines.SelectMany(line => line.Actions).Select(action => action.Command.Ask)
                 .SequenceEqual([LauncherAsk.OpenSteamConsole, LauncherAsk.CopySteamCommand, LauncherAsk.ChooseSteamTarget, LauncherAsk.ImportSteamDownload, LauncherAsk.ChooseSteamDownload])
-            && page.Said.StartsWith("Copied", StringComparison.Ordinal) && page.Line(new(LauncherLineId.SteamTarget))!.Value == At("New") && page.Line(new(LauncherLineId.SteamCommand))!.Value == SteamDepot.ConsoleCommand
-            && page.Line(new(LauncherLineId.SteamWait)) is { StepAt: 0, Steps.Count: 5 } wait && wait.Value == screen.SteamStatus;
+            && page.Said.StartsWith("Copied", StringComparison.Ordinal) && page.Line(new(LauncherLineId.SteamTarget))!.Whole == At("New") && page.Line(new(LauncherLineId.SteamCommand))!.Value == SteamDepot.ConsoleCommand
+            && page.Line(new(LauncherLineId.SteamWait)) is { StepAt: 0, Steps.Count: 5 } wait && wait.Value == "Waiting" && wait.Status == screen.SteamStatus;
     }
 
     private static bool FoldersHaveTheirPage()
     {
         var list = new LauncherFolderList(new("Choose a folder", NewFolder: "Arcanum"), [], At("a"), folder => new(["b"], []));
         var page = LauncherModel.Page(LauncherPage.Folders, State() with { Folders = list });
-        return page.Title == "Choose a folder" && page.Heading == At("a") && page.Said == list.Remark && page.First == new LauncherFocus(LauncherSpot.Line, Line: new(LauncherLineId.FolderRow, list.Focus))
+        return page.Title == "Choose a folder" && page.Heading == LauncherModel.Short(At("a")) && page.Lines[1].Whole == At("a") && page.Lines.Select(line => line.Leads).SequenceEqual([true, false, false, true]) && page.Said == list.Remark && page.First == new LauncherFocus(LauncherSpot.Line, Line: new(LauncherLineId.FolderRow, list.Focus))
             && page.Lines.Select(line => line.Actions[0].Text).SequenceEqual(["Up", "Use it", "Use it", "Open"]);
     }
 
@@ -165,7 +165,7 @@ public sealed class LauncherInventoryTests
     [TestMethod]
     public void Each_line_can_do_something_has_words_and_stands_once()
     {
-        var state = State(Screen(found: [Folder, Ready("Other"), Ready("Third")])) with { Monitors = Two, Archive = Archive(offer: 28), Fonts = [new("General text", ["A"], 0, "x"), new("Numbers", ["A"], 0, "1")] };
+        var state = State(Screen(found: [Folder, Ready("Other"), Ready("Third")])) with { Monitors = Two, Archive = Archive(offer: 28), Fonts = [new("General text", ["A"], 0), new("Numbers", ["A"], 0)] };
         var lines = Enum.GetValues<LauncherPage>().Where(page => page != LauncherPage.Play).SelectMany(page => LauncherModel.Page(page, state).Lines).ToArray();
         CollectionAssert.AllItemsAreUnique(lines.Select(line => line.Key).ToArray());
         foreach (var line in lines)

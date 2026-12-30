@@ -3,8 +3,8 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-/// <summary>How a row of the launcher is made: a line of the list, Play, a value or a press beside the list, a step of an installation (which takes no focus), a page's tab, an answer of a question.</summary>
-internal enum LauncherRowKind { Line, Play, Choice, Step, Tab, Answer }
+/// <summary>How a row of the launcher is made: a line of the list, Play, a value or a press beside the list, a step of an installation (which takes no focus), a page's tab, an answer of a question, the way out of a page for mouse and finger.</summary>
+internal enum LauncherRowKind { Line, Play, Choice, Step, Tab, Answer, Leave }
 
 /// <summary>What a row says now.</summary>
 /// <param name="Marked">The line whose details show, the value that is taken, the page that is open.</param>
@@ -34,9 +34,9 @@ public partial class LauncherRow : PanelContainer
     internal LauncherRow(LauncherFocus key, LauncherRowKind kind, Action<LauncherFocus>? pressed = null, Action<LauncherFocus>? focused = null)
     {
         (Key, _kind, MouseFilter) = (key, kind, MouseFilterEnum.Ignore);
-        SizeFlagsHorizontal = kind == LauncherRowKind.Tab ? SizeFlags.ShrinkBegin : SizeFlags.ExpandFill;
+        SizeFlagsHorizontal = kind is LauncherRowKind.Tab or LauncherRowKind.Leave ? SizeFlags.ShrinkBegin : SizeFlags.ExpandFill;
         AddThemeStyleboxOverride("panel", Nothing);
-        AddChild(_button = new Button { Name = "Button", FocusMode = kind == LauncherRowKind.Step ? FocusModeEnum.None : FocusModeEnum.All });
+        AddChild(_button = new Button { Name = "Button", FocusMode = kind is LauncherRowKind.Step or LauncherRowKind.Leave ? FocusModeEnum.None : FocusModeEnum.All });
         _button.Pressed += () => pressed?.Invoke(Key);
         _button.FocusEntered += () => { Dress(); focused?.Invoke(Key); };
         _button.FocusExited += Dress;
@@ -44,11 +44,11 @@ public partial class LauncherRow : PanelContainer
         _parts = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         Label Part(string name, HorizontalAlignment side) => new() { Name = name, HorizontalAlignment = side, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.Fill };
         _dot = new Panel { Name = "Dot", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter, Visible = kind == LauncherRowKind.Choice };
-        _name = Part("Name", kind is LauncherRowKind.Tab or LauncherRowKind.Answer ? HorizontalAlignment.Center : HorizontalAlignment.Left);
+        _name = Part("Name", kind is LauncherRowKind.Tab or LauncherRowKind.Answer or LauncherRowKind.Leave ? HorizontalAlignment.Center : HorizontalAlignment.Left);
         _value = Part("Value", HorizontalAlignment.Right);
         _after = Part("After", HorizontalAlignment.Right);
         _name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        if (kind != LauncherRowKind.Tab) _name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        if (kind is not (LauncherRowKind.Tab or LauncherRowKind.Leave)) _name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         foreach (var part in new Control[] { _dot, _name, _value, _after }) _parts.AddChild(part);
         AddChild(_margins = LauncherLook.Margins(0, 0, _parts));
     }
@@ -74,21 +74,21 @@ public partial class LauncherRow : PanelContainer
         _value.SizeFlagsHorizontal = text.ValueWraps ? SizeFlags.ExpandFill : SizeFlags.ShrinkEnd;
         (_name.SizeFlagsStretchRatio, _value.SizeFlagsStretchRatio) = (4, 5);
         _parts.AddThemeConstantOverride("separation", (int)look.Px(LauncherLook.Gap));
-        LauncherLook.Margins(_margins, look.Px(22), look.Px(10));
-        var (width, height) = _kind switch { LauncherRowKind.Tab => (150, 64), LauncherRowKind.Play => (0, 120), LauncherRowKind.Choice => (0, 72), LauncherRowKind.Step => (0, 60), LauncherRowKind.Answer => (0, 88), _ => (0, 76) };
+        LauncherLook.Margins(_margins, look.Px(22), look.Px(_kind == LauncherRowKind.Leave ? 4 : 10));
+        var (width, height) = _kind switch { LauncherRowKind.Tab => (150, 64), LauncherRowKind.Leave => (200, 56), LauncherRowKind.Play => (0, 120), LauncherRowKind.Choice => (0, 72), LauncherRowKind.Step => (0, 60), LauncherRowKind.Answer => (0, 88), _ => (0, 76) };
         CustomMinimumSize = new Vector2(look.Px(width), look.Px(height));
         _dot.CustomMinimumSize = Vector2.One * look.Px(24);
         Dress();
     }
 
-    /// <summary>A path wraps after a folder's name, not inside it.</summary>
-    internal static string Breaking(string text) => text.Replace("\\", "\\\u200B").Replace("/", "/\u200B");
+    /// <summary>A path wraps after the stroke behind a folder's name, not inside the name and not before the stroke, as the engine would after a colon or a bracket.</summary>
+    internal static string Breaking(string text) => text.Replace("\\", "\u2060\\\u200B").Replace("/", "\u2060/\u200B");
 
     private void Dress()
     {
         if (_look is not { } look) return;
         var (focus, marked, off) = (Focused, _text.Marked, _text.Off);
-        var radius = _kind is LauncherRowKind.Choice or LauncherRowKind.Answer ? 6 : 0;
+        var radius = _kind is LauncherRowKind.Choice or LauncherRowKind.Answer or LauncherRowKind.Leave ? 6 : 0;
         StyleBox plain = _kind == LauncherRowKind.Step ? Nothing : look.Box(marked ? LauncherLook.Marked : off ? Colors.Transparent : LauncherLook.Plate, marked ? LauncherLook.Dim : LauncherLook.Border, radius: radius);
         foreach (var state in new[] { "normal", "disabled", "pressed", "hover_pressed" }) _button.AddThemeStyleboxOverride(state, plain);
         _button.AddThemeStyleboxOverride("hover", _kind == LauncherRowKind.Step || off ? plain : look.Box(marked ? LauncherLook.Marked : LauncherLook.Plate, LauncherLook.Light, radius: radius));
