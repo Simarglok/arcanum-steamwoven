@@ -35,7 +35,7 @@ public partial class ViewerToolsApp
             grid.PressAt(at);
             Require(grid.Held is { } held && held.Entity == entity && held.Partner == partner, $"a press lifts {entity}");
             grid.SetHeroDoll(true);
-            grid.ReleaseAt(CentreOf(AreaHeroDollToggle.SlotRects[EquipmentSlot.Helmet]));
+            grid.ReleaseAt(CentreOf((grid.BarterLook ? AreaHeroDollToggle.SlotRects : AreaInventoryDrag.SlotRects)[EquipmentSlot.Helmet]));
             await Frames(8);
             if (System.Environment.GetEnvironmentVariable("ARC_SLOTLESS_ON_DOLL_CAPTURE") is { Length: > 0 } folder)
             {
