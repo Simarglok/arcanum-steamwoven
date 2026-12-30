@@ -117,6 +117,24 @@ public sealed class QuestScenarioExplosiveDecoyRealDataTests
         Assert.AreEqual(0, Hurt(world, from).Length, "no second blast");
     }
 
+    /// <summary>A decoy moved from the tile it was made on (a push) goes off where it stands: what is beside its new place is hurt, what is beside the old one is not.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void Moved_it_explodes_where_it_stands()
+    {
+        if (World(RuleMode.Steamwoven) is not { } world) return;
+        using var _ = world;
+        var old = Make(world, Clockwork, Beside(world, 1));
+        var decoy = Make(world, OwnPrototypes.ExplosiveDecoy, Beside(world, 2));
+        var near = Make(world, Clockwork, Beside(world, 7));
+        Assert.AreEqual(GameSessionDisposition.Changed, world.Session.RecordNpcPlace(world.Session.Version, new SessionMapId(world.MapNumber), decoy, Beside(world, 6), NeighborDirection.XPlus).Disposition);
+        var from = world.SpellCaster.Log.Count;
+        Kill(world, decoy);
+        world.Frames(100);
+        var hurt = Hurt(world, from);
+        CollectionAssert.Contains(hurt, near);
+        CollectionAssert.DoesNotContain(hurt, old);
+    }
+
     /// <summary>Disintegrate kills before it takes the body away, so the charge goes off; a creature a script takes away without a death holds its charge to the end.</summary>
     [TestMethod, TestCategory("RealData")]
     [DataRow(RuleMode.Steamwoven), DataRow(RuleMode.Original)]

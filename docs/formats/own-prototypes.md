@@ -30,8 +30,10 @@ Status: **Implemented bounded component** (ARC-TECHNOLOGY-6775). What the game a
 `SessionSpellCaster.DeathCharges` (the cast host; the row by `AreaDeathCharges`): the first time a created creature with a charge lies dead on the hero's map while the spell rules are idle,
 
 1. it becomes its spent prototype, so it goes off once, also when it is raised and killed again;
-2. a real item of the charge is laid on its tile and attacks that location, as a thrown one does where it lands. The damage, the reach, the push, the anger, the guards and the experience are therefore the grenade's own: spell 175 reaches two tiles, and its area leaves out the thrower and his party ([TA6, TA7](../research/ledger/spell-runs.md)), so neither the hero nor his followers are hurt;
+2. a real item of the charge is laid on the tile it stands on (its recorded place after a push, not the one it was made on) and attacks that location, as a thrown one does where it lands. The damage, the reach, the push, the anger, the guards and the experience are therefore the grenade's own: spell 175 reaches two tiles, and its area leaves out the thrower and his party ([TA6, TA7](../research/ledger/spell-runs.md)), so neither the hero nor his followers are hurt;
 3. the item destroys itself in its blast. One that no spell run uses (a refused run, an executor that fails) is destroyed at once, so none is left to pick up.
+
+At the session's limit of created items (8192) no charge can be laid and the blast is lost.
 
 The hero is the thrower. When he is dead the creature answers for itself and nobody is credited.
 

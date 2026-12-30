@@ -88,7 +88,8 @@ public static class AreaSpellCasterHost
         caster.Teleport = hooks.Teleport; // ARC-MAGIC-038
         caster.EffectDefinitions = hooks.EffectDefinitions; // ARC-DEV-303 (EF9)
         caster.ItemScripts = hooks.ItemScripts; // ARC-MAGIC-1644
-        caster.DeathCharges = prototype => AreaDeathCharges.Of(hooks.Prototypes(), prototype);
+        Func<int, SessionDeathCharge?> charges = prototype => AreaDeathCharges.Of(hooks.Prototypes(), prototype);
+        caster.DeathCharges = () => hooks.Prototypes() is null ? null : charges;
         hooks.Summon?.Invoke(caster); // ARC-DEV-352 (E1-b)
     }
 

@@ -55,7 +55,7 @@ public sealed class SessionDeathChargeTests
         var asked = new Asked(item => fired?.Invoke(owner, item));
         return (owner, new(owner, _ => null, new Map(owner), new Events())
         {
-            ItemTriggers = asked, DeathCharges = prototype => prototype == Loaded ? new(Charge, Spent) : null,
+            ItemTriggers = asked, DeathCharges = () => prototype => prototype == Loaded ? new(Charge, Spent) : null,
         }, asked);
     }
 
@@ -98,6 +98,37 @@ public sealed class SessionDeathChargeTests
         Assert.AreEqual(0, owner.QueryPlacedItems().Count);
     }
 
+    /// <summary>A push or a walk records the creature's place and leaves the cell it was made on.</summary>
+    [TestMethod]
+    public void A_moved_creature_goes_off_where_it_stands()
+    {
+        CellCoord? lay = null;
+        var (owner, caster, asked) = Setup((session, item) => lay = session.QueryPlacedItems().Single(p => p.Entity == item).Cell);
+        using var _ = owner;
+        var creature = Make(owner, Loaded, 7);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.RecordNpcPlace(owner.Version, SessionFixtures.Exterior, creature, new CellCoord(9, 8), NeighborDirection.XPlus).Disposition);
+        Kill(owner, creature);
+        caster.FireItemEvents([]);
+        Assert.AreEqual((new SpellLocation(9, 8), new CellCoord(9, 8)), (asked.Fired.Single().Tile, lay));
+    }
+
+    /// <summary>A pass before the prototypes can be read leaves no answer behind: the next pass asks again, with no created object changed between the two.</summary>
+    [TestMethod]
+    public void A_pass_before_the_prototypes_are_open_remembers_nothing()
+    {
+        var (owner, caster, asked) = Setup();
+        using var _ = owner;
+        var charges = caster.DeathCharges!;
+        var open = false;
+        caster.DeathCharges = () => open ? charges() : null;
+        Kill(owner, Make(owner, Loaded, 7));
+        caster.FireItemEvents([]);
+        Assert.AreEqual(0, asked.Fired.Count);
+        open = true;
+        caster.FireItemEvents([]);
+        Assert.AreEqual(1, asked.Fired.Count);
+    }
+
     /// <summary>The executor fails in the middle: the item is taken away all the same.</summary>
     [TestMethod]
     public void A_failing_executor_leaves_no_item_behind()
@@ -132,7 +163,7 @@ public sealed class SessionDeathChargeTests
         Kill(owner, creature);
         caster.FireItemEvents([]);
         Assert.AreEqual((0, Loaded, 0), (asked.Fired.Count, owner.QueryCreatedObject(creature)!.Prototype, owner.QueryPlacedItems().Count));
-        var next = new SessionSpellCaster(owner, _ => null, new Map(owner), new Events()) { ItemTriggers = asked, DeathCharges = prototype => prototype == Loaded ? new(Charge, Spent) : null };
+        var next = new SessionSpellCaster(owner, _ => null, new Map(owner), new Events()) { ItemTriggers = asked, DeathCharges = () => prototype => prototype == Loaded ? new(Charge, Spent) : null };
         next.ProcessEvents();
         Assert.AreEqual((1, Spent), (asked.Fired.Count, owner.QueryCreatedObject(creature)!.Prototype));
     }

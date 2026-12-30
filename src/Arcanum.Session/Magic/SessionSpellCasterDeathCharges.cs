@@ -15,8 +15,8 @@ public sealed record SessionDeathCharge(SessionItemKind Item, int Spent);
 /// </summary>
 public sealed partial class SessionSpellCaster
 {
-    /// <summary>The death charge of a prototype file; null for one that has none. Null: nothing goes off.</summary>
-    public Func<int, SessionDeathCharge?>? DeathCharges { get; set; }
+    /// <summary>What tells the death charge of a prototype file (null for one that has none), asked at every pass; null as long as the prototypes cannot be read, then nothing goes off and nothing is remembered.</summary>
+    public Func<Func<int, SessionDeathCharge?>?>? DeathCharges { get; set; }
 
     private (long Stamp, SessionMapId Map, IReadOnlyList<(string Entity, SessionDeathCharge Charge)> Creatures)? _charged;
     private readonly List<string> _laidCharges = [];
@@ -36,7 +36,7 @@ public sealed partial class SessionSpellCaster
     // Sets off every charge that is due; each blast may kill the next creature, and each creature is spent before its own, so the walk ends. The firings join those of the caller.
     private IReadOnlyList<SessionItemTriggerFiring> SetOffDeathCharges(IReadOnlyList<SessionItemTriggerFiring> fired)
     {
-        if (DeathCharges is not { } charges || ItemTriggers is not { } triggers) return fired;
+        if (DeathCharges?.Invoke() is not { } charges || ItemTriggers is not { } triggers) return fired;
         List<SessionItemTriggerFiring>? all = null;
         try
         {
@@ -46,10 +46,12 @@ public sealed partial class SessionSpellCaster
                 if (_owner.FireItemEvents(triggers, [], WornItemIds).Failure != GameSessionFailure.None) break;
                 if (!_owner.SpendDeathCharge(due.Entity, due.Charge.Spent)) break;
                 if (_owner.QueryCreatedObject(due.Entity) is not { } creature) continue;
-                var laid = _owner.CreateGroundItem(_owner.Version, due.Charge.Item, creature.Map, creature.Cell, OwnTile.Instance, DropOwner.PcSide);
+                // Where it stands now: a push or a walk is recorded as its place and leaves the cell it was made on.
+                var cell = _owner.QueryNpcPlace(due.Entity) is { } place && place.Map == creature.Map ? place.World : creature.Cell;
+                var laid = _owner.CreateGroundItem(_owner.Version, due.Charge.Item, creature.Map, cell, OwnTile.Instance, DropOwner.PcSide);
                 if (laid.Item is not { } item) continue;
                 _laidCharges.Add(item);
-                _itemEvents.Add(new(ItemTriggerEvent.ParentAttacksLocation, ChargeOwner(due.Entity), null) { Item = item, Tile = new((uint)creature.Cell.X, (uint)creature.Cell.Y) });
+                _itemEvents.Add(new(ItemTriggerEvent.ParentAttacksLocation, ChargeOwner(due.Entity), null) { Item = item, Tile = new((uint)cell.X, (uint)cell.Y) });
                 (all ??= [.. fired]).AddRange(FireItemLoop());
                 TellGoneObjects();
             }
