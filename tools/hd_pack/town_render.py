@@ -7,7 +7,7 @@ Nothing here contains or produces tracked art: every output goes under the ignor
   plan     one viewer run for the town's .tmi record and tile list, then the capture windows (a lattice of 3 x 3 sector windows, step 2,
            so every sector edge lies inside a window) and each window's shots -> OUT/plan.json, OUT/job_<cx>_<cy>.json
   capture  every window of the plan through `./arcanum smoke map ... --stages door-close` with ARC_TOWNCAP (the viewer seam,
-           tools/terrain-viewer/Godot/TerrainViewerTownCapture.cs: no hero, no critters, roofs closed, no overlay)
+           tools/terrain-viewer/Godot/TerrainViewerTownCapture.cs: no hero, no critters, no overlay; roofs closed, or off for ROOFS_OFF_TOWNS)
   stitch   the captures into the town picture (each pixel from the window that holds it deepest), cut into the original's tiles at
            scale 1.0 (or 0.5 = 2 x 2 box, 0.25 = the original's nearest) -> OUT/tiles-<scale>/<Town>NNNNNN.png, OUT/render.json
            (--original DIR checks the 0.25 sampling against the original tiles: mean error and the worst 64 x 64 windows)
@@ -45,6 +45,9 @@ FILLER = [(96, 96, 255), (200, 200, 128), (32, 128, 32), (32, 96, 32)]
 # The viewer's grey (76 or 77) where a whole map has nothing to draw (no sector file there, or beyond the map): only regions of at least 5 x 5 pixels count as filler, so a grey pixel of a stone texture stays.
 VOID_GREY = ((76, 76, 76), (77, 77, 77))    # 0.3 of 255, rounded either way by the Godot build
 WINDOW_LIMIT = 10.0                    # the worst 64 x 64 window (0.25 sampling) must stay under this mean error (a missing building piece gave 14.4 where the whole town had 1.7)
+LOST_LIMIT = 0.02                      # the share of the original's drawn pixels ours may leave black (ARC-RENDER-6765: the 112 good towns stay under it, a town under black roofs had 0.95)
+# The town maps whose original tiles show the rooms of an interior without its roofs (ARC-RENDER-6765); every other town map is drawn with the roofs closed, as its original is.
+ROOFS_OFF_TOWNS = {"bates mansion lev 2", "tulla interior - main floor"}
 HOUR = 12                              # noon: the hour the original tiles were rendered at (ARC-RENDER-3180: the void map, whose scheme changes most with the hour, fits at 12 and not at 15)
 
 
@@ -166,6 +169,13 @@ def run_smoke(sector, job, extra=(), expect=None, map_name=MAIN_MAP):
     return ok, time.time() - started
 
 
+def roofs_of(town: str, choice: str = "auto") -> str:
+    """How the capture draws the roofs of a town map: `off` or `closed`; `auto` is what the town's original tiles show."""
+    if choice != "auto":
+        return choice
+    return "off" if town.lower() in ROOFS_OFF_TOWNS else "closed"
+
+
 def window_name(centre) -> str:
     return "whole" if centre[0] is None else f"{centre[0]}_{centre[1]}"
 
@@ -194,7 +204,8 @@ def cmd_plan(args):
         tmi = read_tmi(info_dir / "tmi-all.tsv", args.town)
         tiles = [int(line) for line in (info_dir / "tiles.txt").read_text().split()]
     needed, windows = plan_windows(tmi, tiles, whole=whole)
-    plan = {"town": args.town, "map": args.map, "whole": whole, "tmi": tmi, "tiles": tiles, "needed_sectors": sorted(needed),
+    roofs = roofs_of(args.town, getattr(args, "roofs", "auto"))
+    plan = {"town": args.town, "map": args.map, "whole": whole, "roofs": roofs, "tmi": tmi, "tiles": tiles, "needed_sectors": sorted(needed),
             "windows": [{"centre": list(c), "shots": s} for c, s in windows.items()]}
     (out / "plan.json").write_text(json.dumps(plan))
     for stale in out.glob("cap_*"):                     # captures of an earlier plan (another shot grid) are never reused
@@ -202,8 +213,8 @@ def cmd_plan(args):
     for centre, shots in windows.items():
         n = window_name(centre)
         (out / f"job_{n}.json").write_text(json.dumps({"out": str(out / f"cap_{n}"), "w": SHOT_W, "h": SHOT_H, "zoom": 1.0, "town": args.town,
-                                                      "hour": HOUR, "shots": shots}))
-    print(f"plan {args.town} ({args.map}): {len(tiles)} tiles, {len(needed)} sectors, {len(windows)} windows, {sum(len(s) for s in windows.values())} shots (info run {seconds:.0f}s)")
+                                                      "hour": HOUR, "roofs": roofs, "shots": shots}))
+    print(f"plan {args.town} ({args.map}): {len(tiles)} tiles, {len(needed)} sectors, {len(windows)} windows, {sum(len(s) for s in windows.values())} shots, roofs {roofs} (info run {seconds:.0f}s)")
 
 
 def cmd_capture(args):
@@ -311,9 +322,12 @@ def compare_original(full, plan, original: Path):
     worst = [{"x4": int(i % mean.shape[1] * block), "y4": int(i // mean.shape[1] * block), "mean_error": round(float(mean.ravel()[i]), 2)} for i in order]
     d = err[both]
     worst_mean = worst[0]["mean_error"] if worst else 0.0
-    return {"window_limit": WINDOW_LIMIT, "window_ok": worst_mean < WINDOW_LIMIT, "windows_checked": int((window_c >= 64 * 64 // 4).sum()), "compared_pixels": int(both.sum()), "mean_error": round(float(d.mean()), 3), "below_5": round(float((d < 5).mean()), 4),
-            "below_10": round(float((d < 10).mean()), 4), "worst_64x64_windows": worst,
-            "orig_only_nonblack": int(((orig.sum(2) > 0) & ~(ours.sum(2) > 0)).sum()), "ours_only_nonblack": int((~(orig.sum(2) > 0) & (ours.sum(2) > 0)).sum())}
+    drawn = orig.sum(2) > 0
+    lost = int((drawn & ~(ours.sum(2) > 0)).sum())     # `both` never sees these: a town left black would pass by the pixels that happen to be drawn
+    lost_share = lost / max(int(drawn.sum()), 1)
+    return {"window_limit": WINDOW_LIMIT, "window_ok": worst_mean < WINDOW_LIMIT, "windows_checked": int((window_c >= 64 * 64 // 4).sum()), "compared_pixels": int(both.sum()), "mean_error": round(float(d.mean()), 3) if d.size else None, "below_5": round(float((d < 5).mean()), 4) if d.size else None,
+            "below_10": round(float((d < 10).mean()), 4) if d.size else None, "worst_64x64_windows": worst,
+            "orig_only_nonblack": lost, "lost_share": round(lost_share, 4), "lost_limit": LOST_LIMIT, "lost_ok": lost_share <= LOST_LIMIT, "ours_only_nonblack": int((~(orig.sum(2) > 0) & (ours.sum(2) > 0)).sum())}
 
 
 def cmd_stitch(args):
@@ -345,6 +359,8 @@ def cmd_stitch(args):
     report.update({"scale": scale, "tile_size": [tw, th], "bytes": total, "bytes_per_tile": round(total / max(len(plan["tiles"]), 1))})
     (out / "render.json").write_text(json.dumps(report, indent=1))
     print(json.dumps(report, indent=1))
+    if args.original and not report["against_original_0.25"]["lost_ok"]:
+        raise SystemExit(f"FAIL: lost pixels: {report['against_original_0.25']['lost_share']:.1%} of what the original draws is black in ours (limit {LOST_LIMIT:.0%})")
     if args.original and not report["against_original_0.25"]["window_ok"]:
         raise SystemExit(f"FAIL: a 64 x 64 window differs by more than {WINDOW_LIMIT} from the original (see worst_64x64_windows)")
 
@@ -441,7 +457,7 @@ RESULT_COLUMNS = ["module", "number", "name", "map", "kind", "tiles", "windows",
 
 
 def town_result(out: Path, town: dict, result: str, classification: str = "") -> dict:
-    finished = result in ("pass", "window-fail")          # the files of an earlier run say nothing about a run that failed
+    finished = result in ("pass", "window-fail", "lost-fail")          # the files of an earlier run say nothing about a run that failed
     report = json.loads((out / "render.json").read_text()) if finished and (out / "render.json").exists() else {}
     capture = json.loads((out / "capture.json").read_text()) if finished and (out / "capture.json").exists() else {}
     against = report.get("against_original_0.25", {})
@@ -489,7 +505,7 @@ def cmd_all(args):
             try:
                 cmd_stitch(ns); result = "pass"
             except SystemExit as stop:
-                result = "window-fail" if "64 x 64" in str(stop) else f"stitch-error: {stop}"
+                result = "window-fail" if "64 x 64" in str(stop) else "lost-fail" if "lost pixels" in str(stop) else f"stitch-error: {stop}"
         except SystemExit as stop:
             result = f"capture-error: {stop}"
         except Exception as error:                   # one town never stops the run
@@ -640,6 +656,7 @@ def main(argv=None):
         if name in ("plan", "run"):
             p.add_argument("--town", required=True)
             p.add_argument("--map", default=MAIN_MAP, help="the map folder the town is drawn from (a map other than the main map loads whole and takes no sector)")
+            p.add_argument("--roofs", default="auto", choices=["auto", "closed", "off"], help="how the roofs are drawn (default: as the town's original tiles show them)")
             p.add_argument("--scan", help="a scan folder (the `scan` command): the .tmi record and tile list come from it, no info run")
             p.add_argument("--info-sector", default=(504, 976), type=lambda s: tuple(int(v) for v in s.split(",")), help="any sector of the main map (the info run)")
         if name in ("capture", "run"):

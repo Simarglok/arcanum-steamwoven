@@ -2,6 +2,7 @@
 `local/res094/venv/bin/python -B -m unittest tools.hd_pack.test_town_render` from the repository root; without them the module skips."""
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -69,6 +70,43 @@ class TownRenderTests(unittest.TestCase):
             report = tr.compare_original(full, plan, Path(folder))
             self.assertFalse(report["window_ok"])
             self.assertLess(report["mean_error"], tr.WINDOW_LIMIT)    # the whole picture stays under the limit: only the window metric sees it
+
+    def test_a_town_left_black_fails_though_the_drawn_pixels_agree(self):
+        plan = {"town": "T", "tiles": [0, 1, 2, 3], "tmi": dict(TMI, columns=2, rows=2, width=512, height=256)}
+        with tempfile.TemporaryDirectory() as folder:
+            for index in range(4):
+                Image.fromarray(np.full((32, 64, 3), 200, np.uint8)).save(Path(folder) / f"T{index:06d}.png")
+            full = np.full((256, 512, 3), 200, np.uint8)
+            self.assertTrue(tr.compare_original(full, plan, Path(folder))["lost_ok"])
+            full[:4, :512] = 0                                        # 128 of the 8192 pixels at 0.25 (1.6 %): under the limit
+            report = tr.compare_original(full, plan, Path(folder))
+            self.assertEqual((report["orig_only_nonblack"], report["lost_ok"]), (128, True))
+            full[:8, :512] = 0                                        # 3.1 %: over it
+            report = tr.compare_original(full, plan, Path(folder))
+            self.assertEqual((report["mean_error"], report["window_ok"], report["lost_ok"]), (0.0, True, False))
+            full[:] = 0                                               # nothing drawn at all: no pixel to compare, still a verdict
+            report = tr.compare_original(full, plan, Path(folder))
+            self.assertEqual((report["mean_error"], report["lost_share"], report["lost_ok"]), (None, 1.0, False))
+
+    def test_the_stitch_stops_on_lost_pixels_and_the_run_records_it(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "orig" / "Arcanum" / "T").mkdir(parents=True)
+            Image.fromarray(np.full((32, 64, 3), 200, np.uint8)).save(root / "orig" / "Arcanum" / "T" / "T000000.png")
+            towns = root / "towns.tsv"
+            towns.write_text("\t".join(tr.TOWN_COLUMNS) + "\n" + "\t".join(["Arcanum", "7", "T", "1", "256x128", "m", "whole", "1,1", "", "", "1", "1", "1", "render", ""]) + "\n")
+            out = root / "run" / "007-t"
+            out.mkdir(parents=True)
+            (out / "plan.json").write_text(json.dumps({"town": "T", "tiles": [0], "windows": [], "tmi": dict(TMI, columns=1, rows=1, width=256, height=128)}))
+            args = type("A", (), {"towns": str(towns), "scan": "s", "originals": str(root / "orig"), "out": str(root / "run"), "only": None, "redo": False, "stitch_only": False})()
+            with mock.patch.object(tr, "cmd_capture"):               # no window was captured: the picture is black
+                tr.cmd_all(args)
+            self.assertEqual([r["result"] for r in tr.read_tsv(root / "run" / "results.tsv")], ["lost-fail"])
+
+    def test_roofs_are_off_only_for_the_towns_whose_original_shows_the_rooms(self):
+        self.assertEqual([tr.roofs_of(t) for t in ("Bates Mansion Lev 2", "Tulla Interior - Main Floor", "Tulla", "Ashbury")], ["off", "off", "closed", "closed"])
+        self.assertEqual((tr.roofs_of("Ashbury", "off"), tr.roofs_of("Bates Mansion Lev 2", "closed")), ("off", "closed"))
 
     def test_plan_selects_only_windows_and_shots_that_hold_required_tiles(self):
         tiles = list(range(1, 400))                                    # every tile of the town but the stand-in 000000
