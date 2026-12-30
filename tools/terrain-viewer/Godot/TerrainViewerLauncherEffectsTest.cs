@@ -78,10 +78,13 @@ public partial class ViewerToolsApp
         require(Focus() == "Quit" && panel.IsOpen, "then to Quit, which it does not press: " + Focus());
         var archive = panel.HdArchive;
         panel.HdArchive = new LauncherHdArchiveScreen(false);
-        // The folder of the archives came in with ARC-DEV-6659: it is asked for in the launcher's own list as well.
+        // The folder of the archives came in with ARC-DEV-6659: it is asked for in the launcher's own list as well, which begins at the folder in use.
+        var watched = System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(System.IO.Path.GetTempPath()));
+        panel.HdArchive.Look(watched); panel.HdArchive = panel.HdArchive;
         Named("HdArchiveFolderChoose").GrabFocus(); await Press(JoyButton.A);
-        require(panel._folderPage.Visible && panel.DialogOpen, "with the pad the folder of the HD archives is picked in the launcher's own list");
-        await Press(JoyButton.B);
+        require(panel._folderPage.Visible && panel.DialogOpen && panel._folderPage.List?.Folder == watched, $"with the pad the folder of the HD archives is picked in the launcher's own list: {panel._folderPage.List?.Folder}");
+        // Each B goes up one folder, from the places back to the launcher.
+        for (var up = 0; up < 40 && panel._folderPage.Visible; up++) await Press(JoyButton.B);
         require(!panel._folderPage.Visible && !panel.DialogOpen && Focus() == "HdArchiveFolderChoose", "and B leaves it: " + Focus());
         Named("HdArchive").GrabFocus();
         panel.HdArchive.Begin(); panel.HdArchive = panel.HdArchive; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
