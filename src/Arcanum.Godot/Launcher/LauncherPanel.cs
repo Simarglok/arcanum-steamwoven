@@ -16,15 +16,13 @@ public readonly record struct LauncherHdLines(bool Hd, HdPackSourceMode Pack, in
 /// <summary>
 /// The launcher before the original's main menu: the pages Play, Screen, HD, Game and Advanced as a list of lines with the details of the line in focus, and the screen of an installation. What it says and offers comes from
 /// <see cref="LauncherModel"/>, <see cref="LauncherView"/> draws it; this class keeps the present state, turns presses into requests to the host, and holds the system's dialogs. The app owns the <see cref="LauncherScreen"/> and
-/// renders it again after every change. HD effects, HD fonts, the steps for Steam and the list of folders still have controls of their own. (ARC-UI-014, ARC-UI-6744)
+/// renders it again after every change. (ARC-UI-014, ARC-UI-6744, ARC-UI-6745)
 /// </summary>
 public partial class LauncherPanel : CanvasLayer
 {
-    internal const int PanelMarginY = 16;
     private ColorRect _backdrop = null!;
     internal LauncherView _view = null!;
-    internal readonly LauncherHdEffectsPage _effects = new();
-    internal readonly LauncherHdFontsPage _fonts = new();
+    internal readonly LauncherHdFonts _fonts = new();
     private LauncherMonitorList _monitors = LauncherMonitorList.Empty;
     private LauncherHdLines _hd = new(false, HdPackSourceMode.Auto);
     private FileDialog _dialog = null!, _installerDialog = null!, _targetDialog = null!;
@@ -56,6 +54,8 @@ public partial class LauncherPanel : CanvasLayer
     public event Action<int>? HdWorldZoomRequested;
     /// <summary>The list beside the monitor asked for a part of the window. (ARC-UI-6535)</summary>
     public event Action<HdScreen>? HdScreenRequested;
+    /// <summary>A line of the page "HD effects", or its way back to the defaults. (ARC-UI-6538)</summary>
+    internal event Action<HdEffects>? EffectsRequested;
     /// <summary>The window line asked for fullscreen of a kind, or for a window (null); the host switches the window and stores the choice at once, as F11 does. (ARC-UI-6650)</summary>
     public event Action<LauncherFullscreenKind?>? WindowRequested;
     /// <summary>ARC-DEV-074: "Install from GOG installer…" pressed; the host checks the tool, then calls <see cref="PickInstaller"/>.</summary>
@@ -67,9 +67,9 @@ public partial class LauncherPanel : CanvasLayer
     public event Action? SteamGuideRequested;
     public event Action? SteamConsoleRequested;
     public event Action? SteamCopyRequested;
-    /// <summary>"Import the download" pressed; the host finds the downloaded depot and copies it.</summary>
+    /// <summary>"Import now" pressed; the host finds the downloaded depot and copies it.</summary>
     public event Action? SteamImportRequested;
-    /// <summary>The downloaded folder was picked ("My download is somewhere else…").</summary>
+    /// <summary>The downloaded folder was picked ("It is elsewhere…").</summary>
     public event Action<string>? SteamSourceChosen;
     /// <summary>ARC-DEV-3519: the new or empty folder to copy into was picked.</summary>
     public event Action<string>? SteamTargetChosen;
@@ -119,19 +119,15 @@ public partial class LauncherPanel : CanvasLayer
         Layer = 5;
         _backdrop = new ColorRect { Name = "LauncherBackdrop", Color = LauncherLook.Ground, MouseFilter = Control.MouseFilterEnum.Stop };
         AddChild(_backdrop);
-        var paper = new StyleBoxFlat
-        {
-            BgColor = new Color(232 / 255f, 222 / 255f, 196 / 255f, .98f),
-            ContentMarginLeft = 24, ContentMarginRight = 24, ContentMarginTop = PanelMarginY, ContentMarginBottom = PanelMarginY,
-        };
-        MakeSteamGuide(new Color(.15f, .1f, .05f));
-        _view = new LauncherView(paper, [_effects, _fonts, _steamGuide]);
-        _view._paper.Theme = FocusTheme(_focusFrame);
+        MakeSteamDialogs();
+        _view = new LauncherView();
         _view.Pressed += Press;
         _view.Focused += FocusMoved;
-        _view.BackPressed += Back;
+        _view.LeavePressed += Leave;
+        // The letters come from a worker: the game may be on its way out by then.
+        _fonts.Changed += () => { if (IsInstanceValid(this) && IsInsideTree()) Draw(); };
+        global::Godot.Input.JoyConnectionChanged += PadChanged;
         AddChild(_view);
-        MakeFolderPage(paper);
         MakeHdDialogs();
         _dialog = new FileDialog
         {
@@ -154,11 +150,11 @@ public partial class LauncherPanel : CanvasLayer
         };
         _installerDialog.FileSelected += path =>
         {
-            _installerPath = path;
+            (_installerPath, DialogOpen) = (path, true); // the folder dialog follows
             // Deferred: the next native dialog opens after this one has closed.
             Callable.From(() => OpenDialog(_targetDialog, System.IO.Path.GetDirectoryName(path), "Arcanum", _askedInList, folder => GogInstallerUnpacker.CheckTarget(folder) is null)).CallDeferred();
         };
-        _installerDialog.Canceled += () => DialogOpen = false; // a picked file leaves it set: the folder dialog follows
+        _installerDialog.Canceled += () => DialogOpen = false;
         _targetDialog.Canceled += () => DialogOpen = false;
         _targetDialog.DirSelected += path => { DialogOpen = false; if (_installerPath is { } installer) InstallChosen?.Invoke(installer, path); _installerPath = null; };
         AddChild(_installerDialog); AddChild(_targetDialog);
@@ -176,45 +172,6 @@ public partial class LauncherPanel : CanvasLayer
     {
         _installerPath = null;
         OpenDialog(_installerDialog, Downloads());
-    }
-
-    /// <summary>A label and one toggle button for each choice (like the Rules row); pressing one asks for its index.</summary>
-    internal static HBoxContainer MakeChoiceRow(string name, string label, Color color, string[] choices, Action<int> chosen, int labelWidth = 120, int width = 120)
-    {
-        var row = new HBoxContainer { Name = name };
-        row.AddChild(new Label { Text = label, Modulate = color, CustomMinimumSize = new Vector2(labelWidth, 30), VerticalAlignment = VerticalAlignment.Center });
-        for (var i = 0; i < choices.Length; i++)
-        {
-            var index = i;
-            var button = MakeButton(name + i, choices[i], () => chosen(index));
-            button.ToggleMode = true;
-            button.CustomMinimumSize = new Vector2(width, 30);
-            row.AddChild(button);
-        }
-        return row;
-    }
-
-    /// <summary>Presses the chosen button of a choice row, and turns the row off or on; lists and boxes that share the row are left alone.</summary>
-    internal static void MarkChoice(HBoxContainer row, int chosen, bool disabled)
-    {
-        var at = 0;
-        foreach (var button in row.GetChildren().OfType<Button>().Where(button => button is { ToggleMode: true } and not (OptionButton or CheckBox)))
-        {
-            button.ButtonPressed = at++ == chosen;
-            button.Disabled = disabled;
-            // The chosen one is seen on a row that takes no choice too.
-            if (button.ButtonPressed) button.AddThemeStyleboxOverride("disabled", ChosenOff); else button.RemoveThemeStyleboxOverride("disabled");
-            if (button.ButtonPressed) button.AddThemeColorOverride("font_disabled_color", Colors.White); else button.RemoveThemeColorOverride("font_disabled_color");
-        }
-    }
-
-    private static readonly StyleBoxFlat ChosenOff = new() { BgColor = new Color(.5f, .47f, .42f), CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3 };
-
-    internal static Button MakeButton(string name, string text, Action action)
-    {
-        var button = new Button { Name = name, Text = text, CustomMinimumSize = new Vector2(120, 30) };
-        button.Pressed += action;
-        return button;
     }
 
     public void Render(LauncherScreen screen)
@@ -236,13 +193,13 @@ public partial class LauncherPanel : CanvasLayer
         _launcherScreen = screen;
         DropWindow();
         _knownFolder = screen.Folder?.Path ?? screen.Candidates.FirstOrDefault()?.Path;
-        RenderSteamGuide(screen);
         Draw();
     }
 
     public void CloseView()
     {
-        DropFolderPage();
+        DropFolders();
+        (_held, _shownPage) = (null, null);
         _question.Close();
         Hide();
         _launcherScreen = null;

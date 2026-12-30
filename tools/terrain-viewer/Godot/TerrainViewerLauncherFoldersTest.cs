@@ -42,14 +42,18 @@ public partial class ViewerToolsApp
         async Task Frames(int count) { for (var at = 0; at < count; at++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         async Task Send(Func<bool, InputEvent> input) { clock.Pass(LauncherQuestion.Quiet); foreach (var down in new[] { true, false }) { viewport.PushInput(input(down)); await Frames(2); } }
         Task Press(JoyButton button) => Send(down => new InputEventJoypadButton { ButtonIndex = button, Pressed = down, Device = SimulatedPadId });
-        // The four presses that ask: two lines of the page Game and two buttons of the page Steam.
+        // The four presses that ask: two lines of the page Game, a line of the page Steam and the second press of another.
         Button Named(string name)
         {
-            var line = name switch { "ChooseFolder" => LauncherLineId.GameFolder, "InstallFromInstaller" => LauncherLineId.GogInstaller, _ => (LauncherLineId?)null };
-            panel.Open(line is null ? LauncherPage.Steam : LauncherPage.Game);
-            return line is { } id ? panel._view.Row(new(LauncherSpot.Line, Line: new(id)))!._button : (Button)panel._steamGuide.FindChild(name, true, false);
+            var line = name switch { "ChooseFolder" => LauncherLineId.GameFolder, "InstallFromInstaller" => LauncherLineId.GogInstaller, "SteamChooseTarget" => LauncherLineId.SteamTarget, _ => LauncherLineId.SteamByHand };
+            panel.Open(line is LauncherLineId.GameFolder or LauncherLineId.GogInstaller ? LauncherPage.Game : LauncherPage.Steam);
+            var row = panel._view.Row(new(LauncherSpot.Line, Line: new(line)))!._button;
+            if (line != LauncherLineId.SteamByHand) return row;
+            row.GrabFocus();
+            return panel._view.Row(new(LauncherSpot.Action, 1, new(line)))!._button;
         }
-        string Focus() => viewport.GuiGetFocusOwner() is Button button ? button.GetParent() is LauncherRow row ? row.Text.Name : button.Text : "none";
+        LauncherFolderList? List() => panel.State!.Folders;
+        string Focus() => viewport.GuiGetFocusOwner() is Button button ? button.GetParent() is LauncherRow row ? row.Text.Name : button.Name : "none";
         async Task Go(string text)
         {
             // frames: each turn is one press, at most as many as the longest list has rows
@@ -59,68 +63,67 @@ public partial class ViewerToolsApp
             require(Focus() == text, $"the cross reaches '{text}', not only '{Focus()}'");
             await Press(JoyButton.A);
         }
-        async Task Ask(string button) { Named(button).GrabFocus(); await Frames(1); await Press(JoyButton.A); require(panel._folderPage.Visible && panel._view.Covered && panel._view._prompts.IsVisibleInTree() && panel.DialogOpen, $"{button} opens the launcher's own list: page {panel.PageShown}, focus {panel.FocusNow}, windows {windows.Count}, list {panel._folderPage.Visible}, covered {panel._view.Covered}, dialog {panel.DialogOpen}"); }
+        async Task Ask(string button) { Named(button).GrabFocus(); await Frames(1); await Press(JoyButton.A); require(List() is not null && panel.PageShown == LauncherPage.Folders && panel._view._prompts.IsVisibleInTree() && panel.DialogOpen, $"{button} opens the launcher's own list: page {panel.PageShown}, focus {panel.FocusNow}, windows {windows.Count}, dialog {panel.DialogOpen}"); }
         try
         {
             panel.Render(screen);
             await Frames(4);
-            Named("ChooseFolder").GrabFocus();
-            StyleBoxFlat Frame() => (StyleBoxFlat)viewport.GuiGetFocusOwner().GetThemeStylebox("focus");
-            Named("SteamChooseSource").GrabFocus(); await Frames(1);
-            require(Frame() is { BorderWidthTop: 2, DrawCenter: false }, "with mouse and keyboard the focus keeps its thin frame on a page with controls of its own");
-            family = GlyphFamily.Xbox; await Frames(2);
-            require(Frame() is { BorderWidthTop: 4, DrawCenter: false }, "with the pad in hand the frame is thick");
-            family = null; await Frames(2);
-            require(Frame().BorderWidthTop == 2, "and thin again with the mouse");
             // The first press of the pad is the one on the button: the pad is not yet the device in hand.
             await Ask("ChooseFolder");
-            require(windows.Count == 0 && panel._folderPage.List!.Folder is null && Focus() == "Home", "with no folder known it begins at the places: " + Focus());
-            require(Frame() is { BorderWidthTop: 4, DrawCenter: true }, "the row in focus has a fill of its own");
+            require(windows.Count == 0 && List()!.Folder is null && Focus() == "Home", "with no folder known it begins at the places: " + Focus());
+            require(((Label)panel._view.FindChild("Question", true, false)) is { Text: "Choose the folder of the installed game" } asked && asked.IsVisibleInTree(), "the page says what it is asked for");
             family = GlyphFamily.Xbox; await Frames(1);
             require(panel.PromptsForSelfTest() == "A Open   B To Game   LB RB Ten rows", "the prompts name the buttons: " + panel.PromptsForSelfTest());
             await Go("Gone");
-            require(panel._folderPage.List!.Remark.EndsWith("cannot be read.", StringComparison.Ordinal) && panel._folderPage.Visible && Focus() == "Gone", "a disk that is not there says so and the list stays");
-            await Go("Home"); await Go("Games/"); await Go("Arcanum/");
+            require(List()!.Remark.EndsWith("cannot be read.", StringComparison.Ordinal) && List() is not null && Focus() == "Gone", "a disk that is not there says so and the list stays");
+            await Go("Home"); await Go("Games"); await Go("Arcanum");
             require(Focus() == "Use this folder", "a game folder begins on taking it: " + Focus());
             await Shots("folder");
             await Press(JoyButton.B);
-            require(panel._folderPage.List!.Folder == At("Games") && Focus() == "Arcanum/" && panel.PromptsForSelfTest().Contains("B Up", StringComparison.Ordinal), "B goes up to the folder one came from: " + Focus());
-            await Go("Arcanum/"); await Go("Use this folder");
-            require(picked.SequenceEqual(["folder " + At("Games", "Arcanum")]) && !panel._view.Covered && !panel._folderPage.Visible && !panel.DialogOpen && Focus() == "Game folder", "the folder is picked: " + string.Join(", ", picked) + ", " + Focus());
+            require(List()!.Folder == At("Games") && Focus() == "Arcanum" && panel.PromptsForSelfTest().Contains("B Up", StringComparison.Ordinal), "B goes up to the folder one came from: " + Focus());
+            await Go("Arcanum"); await Go("Use this folder");
+            require(picked.SequenceEqual(["folder " + At("Games", "Arcanum")]) && List() is null && !panel.DialogOpen && Focus() == "Game folder", "the folder is picked: " + string.Join(", ", picked) + ", " + Focus());
 
             await Ask("ChooseFolder"); await Press(JoyButton.B);
-            require(!panel._folderPage.Visible && !panel.DialogOpen && picked.Count == 1 && Focus() == "Game folder", "B at the places closes and picks nothing");
+            require(List() is null && !panel.DialogOpen && picked.Count == 1 && Focus() == "Game folder", "B at the places closes and picks nothing");
 
-            await Ask("ChooseFolder"); await Go("Home"); await Go("Many/"); await Press(JoyButton.RightShoulder); await Press(JoyButton.RightShoulder);
-            var (row, seen) = (viewport.GuiGetFocusOwner().GetGlobalRect(), panel._folderPage.GetGlobalRect());
-            require(Focus() == "Folder 20/" && seen.Encloses(row), $"RB goes ten rows on and the row is seen: {Focus()}, {row} in {seen}");
+            await Ask("ChooseFolder"); await Go("Home"); await Go("Many"); await Press(JoyButton.RightShoulder); await Press(JoyButton.RightShoulder);
+            var (row, seen) = (viewport.GuiGetFocusOwner().GetGlobalRect(), panel._view._list.GetGlobalRect());
+            require(Focus() == "Folder 20" && seen.Encloses(row), $"RB goes ten rows on and the row is seen: {Focus()}, {row} in {seen}");
             var line = panel._view.PromptsArea;
-            require(!line.Intersects(seen) && line.End.Y <= viewport.Size.Y && ((Button)viewport.GuiGetFocusOwner()).GetThemeFontSize("font_size") >= 18, $"the line lies under the list, the text is readable: {line}");
-            await Drag("Folder 20/");
-            var list = (Control)panel._folderPage.FindChild("FolderScroll", true, false);
-            var shown = panel._folderPage.FindChildren("FolderRow*", "Button", true, false).OfType<Button>().First(button => button.Text.StartsWith("Folder", StringComparison.Ordinal) && list.GetGlobalRect().Encloses(button.GetGlobalRect())).Text;
+            require(!line.Grow(-1).Intersects(seen) && line.End.Y <= viewport.Size.Y + 1 && ((Label)viewport.GuiGetFocusOwner().GetParent().FindChild("Name", true, false)).GetThemeFontSize("font_size") >= 18, $"the prompts lie under the list, the text is readable: {line} under {seen}");
+            await Drag("Folder 20");
+            var shown = panel._view.Rows.First(entry => entry.Key.Spot == LauncherSpot.Line && entry.Text.Name.StartsWith("Folder", StringComparison.Ordinal) && panel._view._list.GetGlobalRect().Encloses(entry.GetGlobalRect())).Text.Name;
             await Click(shown);
-            require(panel._folderPage.List!.Folder == At("Many", shown.TrimEnd('/')), $"a click after the drag opens the row {shown}: {panel._folderPage.List!.Folder}");
+            require(List()!.Folder == At("Many", shown), $"a click after the drag opens the row {shown}: {List()!.Folder}");
             await Press(JoyButton.B); await Press(JoyButton.B); await Press(JoyButton.B); await Press(JoyButton.B);
-            require(!panel._folderPage.Visible, "B closes from the places");
+            require(List() is null, "B closes from the places");
 
             await Ask("InstallFromInstaller");
-            require(!panel._folderPage.List!.Rows.Any(entry => entry.Text is "readme.txt" or "Use this folder"), "only the installer's kind of file is shown");
+            require(!List()!.Rows.Any(entry => entry.Text is "readme.txt" or "Use this folder"), "only the installer's kind of file is shown");
             await Shots("file");
             await Click("setup_arcanum.exe"); await Frames(2);
-            require(panel._folderPage.List is { } next && next.Folder == At("Downloads") && next.Title.Contains("unpack", StringComparison.Ordinal), "the folder to unpack into is asked next, in the list too when a finger or the mouse took the file");
+            require(List() is { } next && next.Folder == At("Downloads") && next.Title.Contains("unpack", StringComparison.Ordinal), "the folder to unpack into is asked next, in the list too when a finger or the mouse took the file");
             await Go("Use a new folder here: Arcanum");
             require(picked[^1] == $"install {At("Downloads", "setup_arcanum.exe")} {At("Downloads", "Arcanum")}" && !System.IO.Directory.Exists(At("Downloads", "Arcanum")), "the installer and its folder are picked, nothing is made: " + picked[^1]);
 
-            await Ask("SteamChooseSource"); await Go("depot_500811/"); require(Focus() == "Use this folder", "a whole download begins on taking it: " + Focus()); await Go("Use this folder");
+            await Ask("SteamChooseSource"); await Go("depot_500811"); require(Focus() == "Use this folder", "a whole download begins on taking it: " + Focus()); await Go("Use this folder");
             require(picked[^1] == "source " + At("Downloads", "depot_500811"), "the download is picked: " + picked[^1]);
-            await Ask("SteamChooseTarget"); await Go("Other/"); require(Focus() == "Use this folder", "an empty folder begins on taking it: " + Focus()); await Go("Use this folder");
+            await Ask("SteamChooseTarget"); await Go("Other"); require(Focus() == "Use this folder", "an empty folder begins on taking it: " + Focus()); await Go("Use this folder");
             require(picked[^1] == "target " + At("Games", "Other") && picked.Count == 4 && windows.Count == 0, "the folder to copy into is picked: " + picked[^1]);
 
-            // A finger: a tap on a row opens it, one on Cancel leaves.
-            await Ask("ChooseFolder"); await Click("Home"); await Click("Games/"); await Click("Cancel");
-            require(!panel._folderPage.Visible && picked.Count == 4, "a tap opens a row and Cancel leaves");
+            // A tap on a row opens it, one on Cancel leaves; another page leaves too.
+            family = null;
+            await Ask("ChooseFolder"); await Click("Home"); await Click("Games"); await ClickAt(panel._view._leave._button);
+            require(List() is null && picked.Count == 4, "a tap opens a row and Cancel leaves");
 
+            await Ask("ChooseFolder"); await Click("HD");
+            require(List() is null && !panel.DialogOpen && picked.Count == 4 && panel.PageShown == LauncherPage.Hd, "a press of another page picks nothing: " + panel.PageShown);
+            // With a window of the system the pad would be deaf as long as something counts as open.
+            panel.PickFromList(new("Any"), root, _ => { }); panel.Open(LauncherPage.Hd);
+            require(List() is null && !panel.DialogOpen, "a list that is gone is not open, whatever its asker does");
+
+            family = GlyphFamily.Xbox;
             // Mouse and keyboard, also while the pad still counts as the device in hand.
             foreach (var (button, window) in new[] { ("ChooseFolder", "ChooseGameFolder"), ("InstallFromInstaller", "ChooseInstaller"), ("SteamChooseSource", "ChooseSteamDownload"), ("SteamChooseTarget", "ChooseSteamTarget") })
                 foreach (var mouse in new[] { true, false })
@@ -128,7 +131,7 @@ public partial class ViewerToolsApp
                     windows.Clear();
                     if (mouse) await ClickAt(Named(button));
                     else { Named(button).GrabFocus(); await Send(down => new InputEventKey { Keycode = Key.Enter, Pressed = down }); }
-                    require(windows.Count == 1 && windows[0].Name == window && windows[0].UseNativeDialog && !panel._folderPage.Visible, $"{button} opens the system's window by {(mouse ? "mouse" : "key")}: {windows.Count}");
+                    require(windows.Count == 1 && windows[0].Name == window && windows[0].UseNativeDialog && List() is null, $"{button} opens the system's window by {(mouse ? "mouse" : "key")}: {windows.Count}");
                     windows[0].EmitSignal(AcceptDialog.SignalName.Canceled);
                     require(!panel.DialogOpen, "its cancel is heard");
                 }
@@ -138,7 +141,7 @@ public partial class ViewerToolsApp
 
         async Task Click(string text)
         {
-            await ClickAt(panel.FindChildren("*", "Button", true, false).OfType<Button>().First(button => button.IsVisibleInTree() && button.Text == text));
+            await ClickAt(panel._view.Rows.First(row => row.Text.Name == text)._button);
         }
 
         async Task ClickAt(Button button)
@@ -151,8 +154,8 @@ public partial class ViewerToolsApp
         // A finger with the mouse's echo of it, as the engine sends them: up over the rows from a row, and lifted over another one's place.
         async Task Drag(string text)
         {
-            var scroll = (ScrollContainer)panel._folderPage.FindChild("FolderScroll", true, false);
-            var (before, folder, at) = (scroll.ScrollVertical, panel._folderPage.List!.Folder, ((Control)viewport.GuiGetFocusOwner()).GetGlobalRect().GetCenter());
+            var scroll = panel._view._list;
+            var (before, folder, at) = (scroll.ScrollVertical, List()!.Folder, ((Control)viewport.GuiGetFocusOwner()).GetGlobalRect().GetCenter());
             InputEventMouseButton Echo(bool down) => new() { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at, Device = (int)InputEvent.DeviceIdEmulation };
             viewport.PushInput(new InputEventScreenTouch { Pressed = true, Position = at }); viewport.PushInput(Echo(true));
             for (var step = 0; step < 10; step++) { at += new Vector2(0, 12); viewport.PushInput(new InputEventScreenDrag { Position = at, Relative = new(0, 12) }); await Frames(1); }
@@ -165,7 +168,7 @@ public partial class ViewerToolsApp
             for (var step = 0; step < 5; step++) { bar += new Vector2(0, 12); viewport.PushInput(new InputEventScreenDrag { Position = bar, Relative = new(0, 12) }); await Frames(1); }
             viewport.PushInput(new InputEventScreenTouch { Pressed = false, Position = bar });
             require(scroll.ScrollVertical == moved, "a finger on the scroll bar does not move the rows a second time");
-            require(scroll.ScrollVertical < before - 60 && panel._folderPage.List!.Folder == folder && Focus() == text, $"a finger drags the list and opens nothing: {before} to {scroll.ScrollVertical}, {panel._folderPage.List!.Folder}, {Focus()}");
+            require(scroll.ScrollVertical < before - 60 && List()!.Folder == folder && Focus() == text, $"a finger drags the list and opens nothing: {before} to {scroll.ScrollVertical}, {List()!.Folder}, {Focus()}");
         }
 
         async Task Shots(string name)

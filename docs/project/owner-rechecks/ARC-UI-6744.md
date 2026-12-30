@@ -1,6 +1,6 @@
 ## ARC-UI-6744 — the new launcher, list and details (2026-12-30)
 
-The launcher has five pages with a list at the left and the details at the right. Once on the ROG Ally X with the pad and with a finger, once on the Mac with a mouse. The pages HD effects, HD fonts, Install from Steam and the list of folders still look as before.
+The launcher has five pages with a list at the left and the details at the right. Once on the ROG Ally X with the pad and with a finger, once on the Mac with a mouse. The pages below HD and Game: ARC-UI-6745.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

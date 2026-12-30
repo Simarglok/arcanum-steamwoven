@@ -9,83 +9,55 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>
-    /// The launcher's tab "HD effects", with HD On: every row saves its own setting at once and shows it, the rows of a glow that is off take no choice, the defaults button resets this tab alone, nothing
-    /// is cut at 1280x800, the keys, the gamepad's cross and the mouse reach every control, and HD Off takes the tab away. Without a kit the sample is left out. (ARC-UI-6538)
+    /// The launcher's page "HD effects", with HD On: every line saves its own setting at once and shows it, the lines of a glow that is off take no choice and say why, the way back to the defaults resets this page alone, and HD
+    /// Off closes the page. Without a kit the sample is left out. That all is reached and whole is the matter of <c>LauncherScreenForSelfTest</c>. (ARC-UI-6538, ARC-UI-6745)
     /// </summary>
     private async Task LauncherEffectsForSelfTest(string settingsPath, Action<bool, string> require)
     {
-        var (panel, page) = (_launcherPanel!, _launcherPanel!._effects);
+        const LauncherPage page = LauncherPage.HdEffects;
+        var panel = _launcherPanel!;
         HdEffects Stored() => new GameSettingsStore(false).Load().HdEffects;
-        Button Named(string name) => (Button)page.FindChild(name, true, false);
-        async Task Press(string name) { Named(name).EmitSignal(BaseButton.SignalName.Pressed); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        LauncherLine Line(LauncherLineId id) => LauncherModel.Page(page, panel.State!).Line(new(id))!;
+        async Task Take(LauncherLineId id, int at) { panel.TakeForSelfTest(page, id, at); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        void Defaults() => panel.PressLineForSelfTest(page, LauncherLineId.EffectsDefaults);
         require(Stored() == HdEffects.Defaults, "the effects are at their defaults");
         panel.PressLineForSelfTest(LauncherPage.Hd, LauncherLineId.HdEffects);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        require(panel.PageShown == LauncherPage.HdEffects && page.IsVisibleInTree() && !panel._view._list.Visible, "the line of the page HD opens it");
-        require(page.Sample is not { Visible: true } && Named("Strength1").Disabled && Named("Smooth0").Disabled && !Named("GroundLight1").Disabled, "no sample without a kit; the rows of a glow that is off take no choice");
-        await Press("Glow1");
-        require(Stored() == HdEffects.Defaults with { Glow = true } && StripGlow.On && !Named("Strength1").Disabled && Named("Strength1").ButtonPressed, "the glow is on at Medium");
+        require(panel.Shows(page) && panel._view.Row(new(LauncherSpot.Line, Line: new(LauncherLineId.Glow))) is not null, "the line of the page HD opens it");
+        require(panel._view._aside is { Visible: false, Strip: not { Visible: true } } && Line(LauncherLineId.GlowStrength).Refused == "Needs the glow On." && Line(LauncherLineId.SmoothLevels).Refused.Length > 0 && Line(LauncherLineId.GroundLight).Refused == "",
+            "no sample without a kit; the lines of a glow that is off take no choice");
+        await Take(LauncherLineId.Glow, 1);
+        require(Stored() == HdEffects.Defaults with { Glow = true } && StripGlow.On && Line(LauncherLineId.GlowStrength) is { Refused: "", Value: "Medium" }, "the glow is on at Medium");
         var expected = HdEffects.Defaults with { Glow = true };
-        foreach (var (name, next) in new (string, Func<HdEffects, HdEffects>)[]
+        foreach (var (id, at, next) in new (LauncherLineId, int, Func<HdEffects, HdEffects>)[]
                  {
-                     ("Strength2", e => e with { Strength = StripGlowStrength.Strong }), ("Lamps0", e => e with { Lamps = false }), ("Health0", e => e with { HealthColumn = false }),
-                     ("Fatigue0", e => e with { FatigueColumn = false }), ("Smooth0", e => e with { SmoothLevels = false }), ("GroundLight1", e => e with { GroundLight = RelitLook.Softer }),
-                     ("ObjectLight2", e => e with { ObjectLight = RelitLook.Brighter }), ("PeopleLight1", e => e with { PeopleLight = RelitLook.Softer }),
+                     (LauncherLineId.GlowStrength, 2, e => e with { Strength = StripGlowStrength.Strong }), (LauncherLineId.GlowLamps, 0, e => e with { Lamps = false }), (LauncherLineId.GlowHealth, 0, e => e with { HealthColumn = false }),
+                     (LauncherLineId.GlowFatigue, 0, e => e with { FatigueColumn = false }), (LauncherLineId.SmoothLevels, 0, e => e with { SmoothLevels = false }), (LauncherLineId.GroundLight, 1, e => e with { GroundLight = RelitLook.Softer }),
+                     (LauncherLineId.ObjectLight, 2, e => e with { ObjectLight = RelitLook.Brighter }), (LauncherLineId.PeopleLight, 1, e => e with { PeopleLight = RelitLook.Softer }),
                  })
         {
-            await Press(name); expected = next(expected);
-            require(Stored() == expected && Named(name).ButtonPressed && StripGlow.Effects == expected, $"{name} is saved at once and shown: {Stored()}");
+            await Take(id, at); expected = next(expected);
+            require(Stored() == expected && Line(id).Chosen == at && StripGlow.Effects == expected, $"{id} is saved at once and shown: {Stored()}");
         }
         require(System.IO.File.ReadAllText(settingsPath).Contains("strip glow strength=strong", StringComparison.Ordinal), "the lines are in the one settings file");
-        await LauncherReachForSelfTest(require);
+        await LauncherFitsForSelfTest(panel, "the HD effects", require, pages: [page]);
         await LauncherFoldersForSelfTest(require);
         var others = new GameSettingsStore(false).Load() with { HdEffects = HdEffects.Defaults };
-        await Press("EffectsDefaults");
-        require(new GameSettingsStore(false).Load() == others, "Back to defaults resets this tab alone");
-        await Press("Glow1");
+        Defaults();
+        require(new GameSettingsStore(false).Load() == others, "Back to defaults resets this page alone");
+        await Take(LauncherLineId.Glow, 1);
         panel.Open(LauncherPage.Hd);
         panel.HdForSelfTest(false);
         panel.PressLineForSelfTest(LauncherPage.Hd, LauncherLineId.HdEffects);
-        require(panel.PageShown == LauncherPage.Hd && !page.IsVisibleInTree(), "with HD Off the line opens nothing");
+        require(panel.PageShown == LauncherPage.Hd, "with HD Off the line opens nothing");
         require(!StripGlow.On && !InterfaceHd.Enabled && InterfaceHd.Pack is null && Stored().Glow, "and turns the glow off without losing the setting");
         panel.HdForSelfTest(true);
-        panel.Open(LauncherPage.HdEffects); await Press("EffectsDefaults"); panel.Open(LauncherPage.Play);
-        GD.Print("ARC-UI-6538 self-test launcher tab PASS rows saved, defaults, reach, HD Off");
-    }
-
-    /// <summary>At 1280x800 nothing of the shown page is cut, and from the first page's name every control on the screen that takes a choice is reached with the arrows (the gamepad's cross) and with Tab, and lies under its own pointer.</summary>
-    private async Task LauncherReachForSelfTest(Action<bool, string> require)
-    {
-        var (panel, viewport) = (_launcherPanel!, (SubViewport)GetViewport());
-        var was = viewport.Size;
-        viewport.Size = new(1280, 800);
-        for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        var layout = panel.KeptForSelfTest();
-        require(layout.Content.X <= layout.View.X && layout.Content.Y <= layout.View.Y, $"the page is not cut at 1280x800: lines {layout.Content}, shown {layout.View}");
-        var controls = panel._view.FindChildren("*", "BaseButton", true, false).OfType<BaseButton>().Where(control => control.IsVisibleInTree() && !control.Disabled).ToHashSet<Control>();
-        foreach (var arrows in new[] { true, false })
-        {
-            var (seen, open) = (new HashSet<Control>(), new Queue<Control>([controls.First()]));
-            while (open.TryDequeue(out var at))
-            {
-                if (!seen.Add(at)) continue;
-                Control?[] next = arrows ? [at.FindValidFocusNeighbor(Side.Left), at.FindValidFocusNeighbor(Side.Top), at.FindValidFocusNeighbor(Side.Right), at.FindValidFocusNeighbor(Side.Bottom)] : [at.FindNextValidFocus()];
-                foreach (var control in next) if (control is not null) open.Enqueue(control);
-            }
-            require(controls.IsSubsetOf(seen), (arrows ? "the arrows" : "Tab") + " do not reach " + string.Join(", ", controls.Except(seen).Select(control => control.Name)));
-        }
-        foreach (var control in controls)
-        {
-            var middle = control.GetGlobalRect().GetCenter();
-            viewport.PushInput(new InputEventMouseMotion { Position = middle, GlobalPosition = middle }, true);
-            require(viewport.GuiGetHoveredControl() == control, $"the pointer reaches {control.Name}, not {viewport.GuiGetHoveredControl()?.Name}");
-        }
-        viewport.Size = was;
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Defaults(); panel.Open(LauncherPage.Play);
+        GD.Print("ARC-UI-6538 self-test launcher effects PASS lines saved, defaults, HD Off");
     }
 
     /// <summary>
-    /// The tab "HD effects" over the player's game folder. With a kit (ARC_STEAMWOVEN_KIT) the live sample shows, its light grows with the strength, a part switched off gives none, and with the glow off the
+    /// The page "HD effects" over the player's game folder. With a kit (ARC_STEAMWOVEN_KIT) the live sample shows, its light grows with the strength, a part switched off gives none, and with the glow off the
     /// strip is the kit's own. With ARC_LAUNCHER_EFFECTS_SHOTS=DIR the pages are saved at 1280x800 and 1920x1080. (ARC-UI-6538)
     /// </summary>
     private async Task LauncherEffectsSmokeAsync(Action<bool, string> require)
@@ -102,8 +74,8 @@ public partial class ViewerToolsApp
             System.IO.Directory.CreateDirectory(folder);
             require(image.SavePng(System.IO.Path.Combine(folder, $"{name}-{image.GetWidth()}x{image.GetHeight()}.png")) == Error.Ok, "a picture of the launcher is saved");
         }
-        async Task Effects(HdEffects effects) { _gameSettings = _gameSettings with { HdEffects = effects }; panel.HdForSelfTest(true); if (panel._effects.Sample is { Visible: true } sample) { sample._turn = 0; sample.Turn(atOnce: true); } await Frames(6); }
-        byte[] Sample() { using var image = panel._effects.Sample!._picture.GetTexture().GetImage(); return image.GetData(); }
+        async Task Effects(HdEffects effects) { _gameSettings = _gameSettings with { HdEffects = effects }; panel.HdForSelfTest(true); if (panel._view._aside.Strip is { Visible: true } sample) { sample._turn = 0; sample.Turn(atOnce: true); } await Frames(6); }
+        byte[] Sample() { using var image = panel._view._aside.Strip!._picture.GetTexture().GetImage(); return image.GetData(); }
         var glow = HdEffects.Defaults with { Glow = true };
         try
         {
@@ -118,12 +90,12 @@ public partial class ViewerToolsApp
                 await Effects(HdEffects.Defaults);
                 panel.Open(LauncherPage.HdEffects);
                 require(panel.PageShown == LauncherPage.HdEffects, "the page opens");
-                if (SteamwovenKitStore.Root is null) { require(panel._effects.Sample is not { Visible: true }, "no sample without a kit"); await Shot("effects-no-kit"); continue; }
-                for (long until = 0; panel._effects.Sample is not { Visible: true } && SmokeWaiting(ref until);) await Frames(1);
-                require(panel._effects.Sample is { Visible: true }, "the sample shows over the kit and the game's art");
+                if (SteamwovenKitStore.Root is null) { require(panel._view._aside.Strip is not { Visible: true }, "no sample without a kit"); await Shot("effects-no-kit"); continue; }
+                for (long until = 0; panel._view._aside.Strip is not { Visible: true } && SmokeWaiting(ref until);) await Frames(1);
+                require(panel._view._aside.Strip is { Visible: true }, "the sample shows over the kit and the game's art");
                 await Frames(3);
-                var (content, view) = panel.KeptForSelfTest();
-                require(content.X <= view.X && content.Y <= view.Y, $"the tab with its sample is not cut at {wanted}: lines {content}, shown {view}");
+                var (sample, box) = (panel._view._aside.Strip!.GetGlobalRect(), panel._view._aside.GetGlobalRect());
+                require(sample.Size.Y > 100 && box.Encloses(sample) && ((Control)panel._view.FindChild("DetailsPanel", true, false)).GetGlobalRect().Encloses(box), $"the sample is whole beside the list at {wanted}: {sample} in {box}");
                 for (long until = 0; InterfaceHd.DirectPending > 0 && SmokeWaiting(ref until);) await Frames(1);
                 await Effects(HdEffects.Defaults);
                 var off = Sample();
@@ -140,12 +112,12 @@ public partial class ViewerToolsApp
                 await Effects(glow with { Lamps = false, HealthColumn = false, FatigueColumn = false });
                 require(Sample().AsSpan().SequenceEqual(off), "a glow with no part on is the strip without light");
                 // A game folder that became ready while the tab is open (the end of an install): the next state of the screen brings the sample.
-                var sample = panel._effects.Sample!;
-                sample.Show(null);
-                require(!sample.Visible, "no sample without a game folder");
+                var strip = panel._view._aside.Strip!;
+                strip.Show(null);
+                require(!strip.Visible, "no sample without a game folder");
                 panel.Render(_launcher!);
-                for (long until = 0; !sample.Visible && SmokeWaiting(ref until);) await Frames(1);
-                require(sample.Visible, "the sample comes with the folder");
+                for (long until = 0; !strip.Visible && SmokeWaiting(ref until);) await Frames(1);
+                require(strip.Visible, "the sample comes with the folder");
             }
         }
         finally

@@ -5,7 +5,8 @@ using Arcanum.Session.Launcher;
 namespace Arcanum.Presentation.Launcher;
 
 /// <summary>A place of the interface with the fonts it can be drawn in; the first is the general text. A fonts page that was never open knows no fonts yet.</summary>
-public sealed record LauncherFontChoice(string Name, IReadOnlyList<string> Offered, int Chosen, string Sample);
+/// <param name="Missing">The font that is wanted for the place and is not here, so that the chosen one of the list stands in for it; empty when it is.</param>
+public sealed record LauncherFontChoice(string Name, IReadOnlyList<string> Offered, int Chosen, string Missing = "");
 
 /// <summary>Everything the pages are made from, as the host knows it now. It is asked anew for every drawing.</summary>
 /// <param name="Game">The settings of the game: HD and what belongs to it.</param>
