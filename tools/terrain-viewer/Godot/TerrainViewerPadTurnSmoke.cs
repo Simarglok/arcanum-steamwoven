@@ -173,6 +173,12 @@ public partial class ViewerToolsApp
                     lives.Add(other.Combat!.Target);
                     session.ApplyDamage(session.Version, other.Combat.Target, new LifeDamage { HitPoints = 1000 });
                 }
+                // A critical miss of the last fight may have left his weapon there: with the thing below it would become a pile.
+                foreach (var lies in session.QueryPlacedItems().Where(placed => placed.Map == new SessionMapId(map.RuntimeMap) && placed.Cell == session.QueryActor().Cell).ToArray())
+                {
+                    PadTurnRequire(session.PickUpItem(session.Version, lies.Entity, _ => SessionInsertVerdict.Accepted).Disposition == GameSessionDisposition.Changed, $"{look}: the hero takes back {lies.Entity}");
+                    GD.Print($"pad-turn {look}: the hero takes back {lies.Entity}");
+                }
                 // Whether the map has a thing to take in view goes by the size of the view, so one of the hero's own lies at his feet.
                 var own = TechSmokeGive(await TechSmokeDataAsync(), 15100);
                 PadTurnRequire(_inventoryHost.GridMoveItem(session, own, _areaKitGridMove) is { } facts
@@ -431,9 +437,11 @@ public partial class ViewerToolsApp
                 // While it flies the game does not end the fight.
                 PadTurnRequire(await Until(() => ProjectileHost().Count == 0 && HeroRunsHost()?.ThrowRun is null, 300), $"{look}: it lands: {State()}");
                 session.ClearHotkey(session.Version, 2);
-                // A miss lands on any cell around: where the next fight lays a thing at his feet, both would become a pile.
-                if (session.QueryMadeItems().Any(made => made.Entity == bomb))
-                    PadTurnRequire(session.DestroyItem(session.Version, bomb, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false)).Disposition == GameSessionDisposition.Changed, $"{look}: the thrown thing goes: {State()}");
+                // A miss lands on any cell around, also where the next fight lays a thing at his feet.
+                if (!session.IsItemDestroyed(bomb))
+                    PadTurnRequire(session.DestroyItem(session.Version, bomb, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false)).Disposition == GameSessionDisposition.Changed
+                        && session.QueryPlacedItems().All(placed => placed.Entity != bomb), $"{look}: the thrown thing goes: {State()}");
+                GD.Print($"pad-turn {look}: the thrown {bomb} is gone: {session.IsItemDestroyed(bomb)}");
                 // A slot takes another thing of its kind first, so none is left for the next fight.
                 session.DestroyItem(session.Version, second, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false));
                 await Go(10);
