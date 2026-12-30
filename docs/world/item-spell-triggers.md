@@ -120,8 +120,8 @@ round, so a goal refused there frees its run while a food or scroll is still spe
    holder's tile (`AtCaster`, the use's target unread); otherwise, whether the cursor would open or the action points refuse, the cast
    at the use's target (`AtTarget`). Both go through `SessionSpellCaster.CastAt` with the item as source (IU5: the holder is the
    parent, the power it draws from the item; an item source skips the cost check), and the casting goal plays at once with its end,
-   so the BEGIN's payment spends the item's charge (saved, see below). A spell aimed at an inventory item (`InventoryTarget`) is not
-   ready: nothing is cast, where the original opens the inventory and casts at the use's target.
+   so the BEGIN's payment spends the item's charge (saved, see below). A spell aimed at an inventory item takes the same way: its
+   inventory bit only opens the inventory (the host's cursor, IU4), and the cast goes to the thing of the bag that was chosen.
 2. **Item used** (0x4CBF70, IU7): the executor with `ItemUsed` (0x1000) and the use's target as the other object; its runs play as
    the other executors' (goal 73).
 3. **Spend**, food and scrolls only (`SessionSpellCaster.SpendUsedItem`): the session deletes the item (`GameSessionOwner.DestroyUsedItemWithLines`,
@@ -293,7 +293,6 @@ it, as in the original (a MAINTAIN with an empty target list would count as appl
 | A run an item event started fires its parent's items again on its own damage (MG46, IC9). | Each item fires at most once in a chain of item spells; every other item's answer stays (owner decision 2026-10-28, ARC-MAGIC-025). | `ItemRunDamageFiresHooks` |
 | A projectile's end fires its attacks a location inside the flight, after the end and the hit (IC12). | The host asks for it before the session's strike or end call and fires it after; a thrown item's strike and landing, which the session splits, give one event. | — (order of the session's projectile calls) |
 | An item use's empty slot 0 on the spell branch reads a record outside the table (IU6). | Nothing is cast. | none (technical bug, fixed in both modes; owner rule 2026-10-28) |
-| A used scroll whose slot-0 spell targets an inventory item opens the inventory and is cast at the use's target (IU4). | Nothing is cast and the scroll is still spent (one installed scroll). | — (not ready: inventory targets) |
 | A used food or scroll has its runs' sources cleared before their goals play, so their BEGIN finds no source and charges nothing. | The goals play at once, so the item pays its charge before it is spent and deleted. | — (not visible: the item is deleted; no installed food or scroll reaches the spell branch with no charge left) |
 
 ## Not ready
@@ -302,8 +301,8 @@ it, as in the original (a MAINTAIN with an empty target list would count as appl
   (their pickup and drop fire nothing in the installed game; the removal's ending of runs is missing there). Picking such an item up
   again through `PickUpItem` or `LootItem` fires its pickup.
 - The item use's other branches (reading, lockpick, healing kit, food and scroll spending without magic) are the host's own calls
-  (`UseWrittenItem`, `PickLock…`, `HealWithItem`); no viewer action calls `UseItem` yet. Spells aimed at an inventory item through a
-  use, and an NPC's use (the activation refuses a holder that is not a player's PC, SU1) are not ready.
+  (`UseWrittenItem`, `PickLock…`, `HealWithItem`); no viewer action calls `UseItem` yet. An NPC's
+  use casts no slot-0 spell (the activation refuses a holder that is not a player's PC, SU1).
 - The item events of an NPC's attack (ARC-WORLD-092's `AttackByNpc` fires no damage step events yet). The viewer's cast host has
   its item lookup and its `ItemTriggers` since ARC-UI-031 (below), but no viewer caller fires the life results the viewer makes
   itself (running, overexertion) or asks for the attack start's and the shot ends' events, and the viewer does not report the
@@ -311,7 +310,7 @@ it, as in the original (a MAINTAIN with an empty target list would count as appl
   `Parent_Atks_Location` fire nothing yet: the session throws only a wielded "default throws" weapon (the throwing dagger 6072),
   and the AI's throw goal is not hosted. The projectile ends' script points (7, 8, 0x22, 0x23) run no script. The aims at the
   other's worn weapon or armour stay not ready (no installed record uses them).
-- Hotkeys (0x57C080, IP7–IP9) and spells aimed at an inventory item; the weapon's spell pane (0x57C040) is in the viewer since
+- Hotkeys (0x57C080, IP7–IP9); the weapon's spell pane (0x57C040) is in the viewer since
   ARC-UI-016 ([spell cast host](spell-cast-host.md#the-weapons-spell-pane-arc-ui-016)).
 - The best-items choice at the start of a new game (`EquipBest`, `WieldStartBest`) skips items with spells: it runs before any cast host exists.
 - A first break of a marked worn item takes it off without its unwear (0x4CBFC0), and its runs keep the item as source.
