@@ -18,8 +18,8 @@ All three are one page to open in a browser, with no network: [launcher-layouts.
 | Arrows, Enter, Esc, Q and E; the pad's cross or left stick, A, B, LB and RB; mouse; finger | What they do in the launcher |
 | 1, 2, 3, or Y on the pad | The layout |
 | Comma and full stop, or X on the pad (next only) | The state |
-| T, W, D | Text 100, 125, 150 %; 1920 x 1080 or 1280 x 800; the device in hand, whose signs are shown |
-| L | The rows of later tasks, to see that they have a place |
+| T, W, D | Text 100, 125, 150 %; 1920 x 1080 or 1280 x 800; the device in hand, whose signs and keys are named |
+| L | The row of a later task, to see that it has a place |
 | C, M | The bar away; the measurement of every screen |
 
 ## The same in all three
@@ -28,30 +28,42 @@ All three are one page to open in a browser, with no network: [launcher-layouts.
 - **Five pages, LB and RB:** Play, Screen, HD, Game, Advanced. Screen stands second, before HD and Game, because the line Window was the first thing the owner needed on Windows: one RB, and the focus is on it.
 - **The first run is short.** Game found: Play has the focus, above or beside it stand the folder, the rules and the offer of the HD. No game: three sentences ("The game is installed on this device", "I have the installer from GOG", "I own the game on Steam"), each with its way.
 - **An installation has the screen to itself:** what is done, the bar with numbers, the steps, what becomes of the game, and Cancel with what it leaves behind. The other pages wait. Only the download of a build leaves Play usable, as today; Play then stops the download.
+- **Cancel asks first**, in every installation: "Stop the installation? The HD you have stays." with the focus on "Go on". A press counts only when it began 250 ms after the screen or the box came, so two quick presses of the A that began an installation cannot end it.
 - **Help is one or two lines about the thing in focus** and replaces the seven lines of today.
-- **B goes one step back** and at last to Quit, which it does not press. It never loses a choice, because every choice is saved at once. Reset asks first.
-- The prompts stand at the bottom right in the order of [rules](rules.md#prompts), for the device in hand only; with a mouse or a finger there are none. The name of the build moves to the bottom left.
+- **B leads to Play** from every page ("To Play") and from there to Quit, which it does not press. From a page below another (HD effects, HD fonts, Steam, the list of folders) it leads to that page first ("To HD", "To Game"). It never loses a choice, because every choice is saved at once. Reset asks first.
+- **The prompts say what a button does now:** "A Play", "A Install it", "A Change", "A Open". One that does nothing is not shown: no LB on the first page, no RB on the last, no A on a choice that is taken already. They stand at the bottom right in the order of [rules](rules.md#prompts), for the device in hand only; with a mouse or a finger there are none.
+- **Help names a key only while mouse or keys are in hand** (H, F11, Shift, Alt+F4, W). The pad has no way of its own to the original look (H) or to this screen at a start (Shift), so with it these sentences are left out.
+- What does not fit scrolls, with a bar that is always seen; the line in focus is always whole in view. The name of the build moves to the bottom left.
 - One arrangement serves mouse, finger, keys and pad. The folder list of the pad ([#6707](https://github.com/Simarglok/arcanum-steamwoven/issues/6707)) becomes a page like the others; mouse, keys and finger still get the system's window.
+
+## Changing a value in layout 2
+
+- Left and right change the value of the line in focus at once, as in the game's own options with the pad ([menus](../../input/controller-schemes.md#menus-saves-and-questions-arc-gpad-6598)): it stops at the ends, and held it changes once. The signs ‹ › stand at the value of this line alone, each only while that way leads somewhere.
+- A leads to the choices at the right, for a long list or the explanation of each; B leads back to the line. Mouse and finger press a choice directly.
+- "Custom" of HD source opens the list of folders, so left and right pass it over; it is taken with A.
+- The window itself changes with Play or after a short rest on a value, so passing over "Fullscreen (Windowed)" does not switch it twice. How long the rest is, the build decides on the device.
+
+This keeps to [rules](rules.md): one press for one step, no hold, A for the main thing, B back. They do not name left and right for values; the game's options do.
 
 ## Compared
 
-Presses are counted from Play with the pad.
+Presses are counted from Play with the pad, by the page itself, which tries every way.
 
 | | 1. Rows | 2. List and details | 3. Rail and tiles |
 | --- | --- | --- | --- |
 | Start the game | 1 | 1 | 1 |
 | Reach the line Window | 1 | 1 | 1 |
-| Change Window from fullscreen to a window | 4 | 5 | 5 |
-| Turn HD off | 4 | 5 | 3 |
-| Seen without a press | all short choices of the page | the values of the page, the choices of one line | the values of the page, the state of each page |
+| Change Window from fullscreen to a window | 4 | **3** | 5 |
+| Turn HD off | 4 | **3** | **3** |
+| Seen without a press | all short choices of the page | the values of the page, the choices of one line; on the first page what Play starts | the values of the page, the state of each page |
 | Play in sight | on every page | on the first page, B from the others | on every page |
 | Page HD with text at 150 % in 1280 x 800 | scrolls | fits | scrolls |
 | Room for a long explanation or a sample | two lines, a narrow box | **half of the screen** | two lines, a strip |
-| Target for a finger | 64 px | 76 px | **132 px** |
+| Target for a finger | 64 px | 76 px, choices 72 px | **132 px** |
 | New parts to build | the fewest: the rows of today, two more pages, the line of help | list, panel of details | rail, tiles, box with choices |
 
-**Recommendation: layout 2.** It is the arrangement of the pages of the gamepad interface (tabs on LB and RB, a list, details in a fixed panel), so the launcher and the game are learned once. The balance options ([#6064](https://github.com/Simarglok/arcanum-steamwoven/issues/6064)) will need a name,
-an explanation, a range and a default for each line, which only this one has room for, and the effects and fonts of the HD have their sample beside the choice. Its price is one press more for each change. Layout 1 is the cheap way and quick to use; layout 3 is the best for a finger and shows Play everywhere.
+**Recommendation: layout 2**, shared by the coordinator of the gamepad interface. It is the arrangement of that interface's pages (tabs on LB and RB, a list, details in a fixed panel), so the launcher and the game are learned once, and it needs the fewest presses. The balance options ([#6064](https://github.com/Simarglok/arcanum-steamwoven/issues/6064))
+will need a name, an explanation, a range and a default for each line, which only this one has room for, and the effects and fonts of the HD have their sample beside the choice. Its price: Play is not in sight on the other pages. Layout 1 is the cheap way; layout 3 is the best for a finger and shows Play everywhere.
 
 ## Inventory
 
@@ -70,17 +82,17 @@ Every part of the launcher on `main` at e833868f8 and its place. The place is th
 | Choose folder… | Game, "Game folder"; on the first page when the game is missing |
 | Install from GOG installer… | Game, "GOG installer"; on the first page when the game is missing. innoextract missing: a sentence with how to get it |
 | Install from Steam…: guide, console, command, remark, stages, status, target, import, other place | The page "Install from Steam" below Game, in four steps and a line "If nothing happens" |
-| Cancel unpacking, Cancel copying, Cancel | Cancel of the installation's own screen |
+| Cancel unpacking, Cancel copying, Cancel | Cancel of the installation's own screen, which asks first |
 | Rules | Game; on the first run also a sentence on the first page |
 | Window | Screen, first line |
 | Monitor (with two or more) | Screen |
 | World zoom (HD On) | Screen; without HD the line stays and says that it needs HD |
-| Screen: Full width, Original 4:3 (HD On) | Screen, renamed "Picture shape", since the page has the name Screen |
+| Screen: Full width, Original 4:3 (HD On) | Screen, renamed "Picture shape", since the page has the name Screen. With the pad in hand its help says that the game then always fills the window |
 | HD Off, On | HD |
 | HD pack Auto, Game, Custom, and the note on what the next start reads | HD, "HD source"; the note is its help. Custom asks for the folder, as today |
 | Install from archive…, Install HD of DATE, the date, progress, Cancel | HD, "Installed HD"; a newer HD is a sentence on the first page; the progress is the installation's own screen |
 | HD archives: folder, what was found, Choose folder… or Change…, Forget | HD, "HD archives". What is only in the cloud, not whole or for another build is named in this line |
-| How an HD install ended | The help line after it; a failure is a sentence on the first page |
+| How an HD install ended | The help of the line after it; a failure is a sentence on the first page |
 | Tab HD effects: nine rows, sample, Back to defaults | The page "HD effects" below HD |
 | Tab HD fonts: nine rows with samples, Back to defaults | The page "HD fonts" below HD |
 | Show this screen at every start | Advanced, "Show this screen: When needed, At every start" |
@@ -96,6 +108,7 @@ Every part of the launcher on `main` at e833868f8 and its place. The place is th
 | Preparing the game data (first Play) | The installation's own screen; the game starts by itself after it |
 | Notices: wait, unpacked, copied, reset, not written | The help line; a failure is a sentence on the first page |
 | The help text of seven lines | Cut up: each sentence is the help of its line |
+| Which build runs, which HD, rules, window and folder a start takes | Layout 2: plain lines beside Play; layouts 1 and 3: the help of Play |
 | Tooltips of Window, Screen, Monitor | The help of the choice in focus, so pad and finger get them too |
 | List of folders for the pad: place, remark, Up, Use this folder, new folder, rows, Cancel | A page like the others; B leaves it from its top |
 | Name of the build | Bottom left |
@@ -114,18 +127,19 @@ Every part of the launcher on `main` at e833868f8 and its place. The place is th
 | Sizes, contrast, focus and prompts of [rules](rules.md) | As they are |
 | The signs of the pad in hand (`PromptStrip`, already used by `LauncherPadWords`) | As it is |
 | The behaviour of list and focus (`PadList`, `PadFocus`): a focus that is never lost, rows with a second text at the right | The same behaviour; whether the code can be shared is for the build to decide, since the launcher is made of the engine's own controls and must also serve mouse and keys |
-| The question with two answers (`PadQuestionPage`) | The shape for "Reset the settings?" |
+| The question with two answers (`PadQuestionPage`) | The shape for "Stop the installation?" and "Reset the settings?" |
+| Left and right change a value (the options of the game) | The same in layout 2 |
 | Two quick presses are one | As it is; the launcher's own rule of one second after an install began ([#6724](https://github.com/Simarglok/arcanum-steamwoven/issues/6724)) stays |
 
 | Waits for | Its place |
 | --- | --- |
-| [#6627](https://github.com/Simarglok/arcanum-steamwoven/issues/6627), size of the text and margin for a television | Two lines on Screen (key L) |
+| [#6627](https://github.com/Simarglok/arcanum-steamwoven/issues/6627), size of the text and margin for a television | No line here: the launcher takes both from the options of the game |
 | [#6064](https://github.com/Simarglok/arcanum-steamwoven/issues/6064), balance options | A line on Game that opens a page made from the list of options (key L) |
 | [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629), the finished pictures, then [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) | The look of whichever layout is chosen |
 
 ## Measured
 
-By the page itself (key M) in Chrome on macOS on 2026-12-30: 19 states, two of them also with HD Off, for each layout at 1920 x 1080 and 1280 x 800 with text at 100, 125 and 150 %, 378 screens in all; the rows of later tasks were shown on Screen and Game.
+By the page itself (key M) in Chrome on macOS on 2026-12-30: 21 states, two of them also with HD Off, for each layout at 1920 x 1080 and 1280 x 800 with text at 100, 125 and 150 %, 414 screens in all; the row of a later task was shown on Game.
 Sizes are in units of a height of 1080 and count a text from a tall letter to a hanging one, as [rules](rules.md#text) do.
 
 | | Layouts 1, 2, 3 | Rule |
