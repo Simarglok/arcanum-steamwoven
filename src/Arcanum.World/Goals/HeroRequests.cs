@@ -123,7 +123,7 @@ public readonly record struct HeroFacts(CellCoord? Cell, int Facing, bool Active
 /// <param name="AutoAttack">ARC-COMBAT-1949: the "auto attack" option (0x4B8230), which the click's start branch reads outside a round.</param>
 public readonly record struct HeroInputOptions(bool AlwaysRunOption, bool NumLockRun, bool AutoAttack = false)
 {
-    /// <summary>The always-run rule (0x4304C0) at a press, as the starters of a skill (0x4350F0, 0x4352C0) and of an item use (0x435450) ask it for a player character.</summary>
+    /// <summary><see cref="HeroInputRules.AlwaysRun"/> at a press, as the original's starters of a skill and of an item use ask it for a player character (ledger R6718-1, R6718-2).</summary>
     public bool Runs(bool ctrl) => HeroInputRules.AlwaysRun(AlwaysRunOption, ctrl, NumLockRun);
 }
 
