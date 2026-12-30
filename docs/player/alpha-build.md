@@ -150,7 +150,7 @@ On the first start the **launcher** screen opens before the main menu:
    with another executable the screen says so. Your game folder is only read.
 
 To open the launcher again, **hold Shift**, or **View** on a gamepad, while the game starts. Every choice on the launcher is kept at once, also without **Play**; only the game folder is confirmed by **Play**. **Reset settings** on the launcher
-puts the rules and the other choices back and keeps the game folder. **Cancel** of an installation asks before it stops anything. 
+puts the rules and the other choices back and keeps the game folder. **Cancel** of an installation asks before it stops anything.
 
 The launcher has five pages: **Play**, **Screen**, **HD**, **Game** and **Advanced**. Turn them with **Q** and **E**, **LB** and **RB**, the mouse or a finger. On a page the lines stand at the left; at the right is everything about the line in
 focus. **Left** and **right** change its value; **Enter** or **A** leads to the values at the right, **Esc** or **B** back, and from any page to Play. The page **HD** has **HD** (Off/On: the HD interface art and fonts and the relit night
