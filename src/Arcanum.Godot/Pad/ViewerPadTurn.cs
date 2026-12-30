@@ -71,12 +71,21 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     /// <param name="asSeen">The plans as they may be told, else those the hero goes by.</param>
     internal PadTurnMenu MenuOf(PadNearThing thing, bool asSeen)
     {
-        var press = client.ObjectPress;
-        if (_turn is null || world.Meant is not { Answer: var answer } meant || meant.Thing.Key != thing.Key) return default;
-        // A refused press, as on a companion, is an attack too, but the menu has one of its own.
-        var attack = answer is { Branch: ObjectPressBranch.Attack, Goal: not HeroClickGoal.None } ? null : press.StruckBy(thing.Key) is { } struck ? _turn.Strike(struck, defaultThrow: press.WouldAttack(thing.Key, ViewerPadTargetMenu.AttackKeys).Throws) : null;
-        if (asSeen && attack is not null) attack = _turn.AsSeen(attack, world.ChartCell(thing.Cell), beside: true, run: true);
-        return new(asSeen ? Choice.Drawn : Choice.True, attack, thing.Steps <= 1, press.FromHere(thing.Key, ViewerPadTargetMenu.AttackKeys));
+        if (_turn is not { } turn || world.Meant is not { Answer: var answer } meant || meant.Thing.Key != thing.Key) return default;
+        var (press, key, combat) = (client.ObjectPress, thing.Key, client.Combat);
+        PadTurnPlan? Told(PadTurnPlan? plan) => asSeen && plan is not null ? turn.AsSeen(plan, world.ChartCell(thing.Cell), beside: true, run: true) : plan;
+        PadTurnPlan? Attack()
+        {
+            // A refused press, as on a companion, is an attack too, but the menu has one of its own.
+            if (answer is { Branch: ObjectPressBranch.Attack, Goal: not HeroClickGoal.None }) return null;
+            var own = press.WouldAttack(key, ViewerPadTargetMenu.AttackKeys);
+            if (press.StruckBy(key) is { } struck) return turn.Strike(struck, defaultThrow: own.Throws);
+            // The walk up to a thing that is broken has no plan, so it is attacked from where he stands.
+            return !press.FromHere(key, ViewerPadTargetMenu.AttackKeys) ? null
+                : (own.Throws ? scene.Session!.QueryHeroThrowCost() : combat.OrderCost(AreaHoverAction.Attack, client.RowOf(key), null, client.AlwaysRun, walks: false)) is { } cost ? turn.Here(cost) : null;
+        }
+        return new(asSeen ? Choice.Drawn : Choice.True, Told(Attack()), Told(client.LockOf(key) is { } name ? turn.UseSkill(name) : null), Told(turn.Steal(key)),
+            client.KnownTrapOf(key) is null ? null : turn.Here(TurnBasedRules.UseSkillCost));
     }
 
     /// <summary>How many cells are shaded; -1 while the search goes on.</summary>

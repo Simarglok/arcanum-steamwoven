@@ -216,7 +216,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     AreaObjectRecord? IViewerPadTargetMenuPort.RowOf(AreaObjectKey key) => _hoverIndex is { } index && index.Contains(key) ? index.Row(key) : null;
     AreaPickPocketStart? IViewerPadTargetMenuPort.PocketStart(AreaObjectKey key) =>
         InventoryActive && KnownObjects()?.CritterOf(key) is { } npc && _areaSession is { } session && AreaAiHostNow() is { } ai && _combatHost is { } combat ? AreaPickPocket.Start(session, ai, combat.Fields(npc), npc) : null;
-    void IViewerPadTargetMenuPort.PickPocket(AreaObjectKey key) => PickPocketOn(key);
+    void IViewerPadTargetMenuPort.PickPocket(AreaObjectKey key) { PickPocketOn(key); SetObjectApproachGait(); }
     string? IViewerPadTargetMenuPort.LockOf(AreaObjectKey key) =>
         (_areaPortals is { } portals && portals.TryGet(key, out var portal) ? portal.Entity : PressedInventoryTarget(key) is { Kind: AreaInventoryTargetKind.Container } container ? InventoryTargetOf(container.Row.Key) : null)
             is { } name && AiPickLockTarget(name) is not null ? name : null;

@@ -342,9 +342,9 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
 
     private IReadOnlyList<PadTargetEntry> EntriesOf(PadNearThing thing)
     {
-        var entries = PadTargetMenu.Entries(menu.Facts(thing, KindOf(thing), AnswerOf(thing), Keys(thing),
-            client.PressHeld ? PadTargetWords.NotNow : client.AnotherHasTheTurn ? PadTargetWords.NotYourTurn : null, _lines.Count > 0));
-        return OnlyChooses ? PadTurnWords.Entries(entries, _pad.Turn.MenuOf(thing, asSeen: true)) : entries;
+        var facts = menu.Facts(thing, KindOf(thing), AnswerOf(thing), Keys(thing),
+            client.PressHeld ? PadTargetWords.NotNow : client.AnotherHasTheTurn ? PadTargetWords.NotYourTurn : null, _lines.Count > 0);
+        return OnlyChooses ? PadTurnWords.Entries(facts, _pad.Turn.MenuOf(thing, asSeen: true)) : PadTargetMenu.Entries(facts);
     }
 
     private PadTargetThing KindOf(PadNearThing thing) =>

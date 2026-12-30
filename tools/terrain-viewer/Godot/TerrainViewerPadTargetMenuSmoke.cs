@@ -183,6 +183,39 @@ public partial class ViewerToolsApp
             require(At(PadTargetOrder.PickPocket)!.Detail.Contains("point", StringComparison.Ordinal) || At(PadTargetOrder.PickPocket)!.Grey, "the pocket tells its points or why not: " + All());
             await kit.Picture("menu-round");
             await kit.Press(JoyButton.B);
+
+            // The lock some cells away: the menu tells the way and the try together, and that is what is paid.
+            async Task Step(int count)
+            {
+                // frames: each is a step of the stage's own clock
+                for (var i = 0; i < count; i++)
+                {
+                    TickAreaClock(host += 50);
+                    WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .1, true, SimulationTime.At(++_areaSmokeTime));
+                    await kit.Frames(1);
+                }
+            }
+            PadTurnPlan? way = null;
+            foreach (var box in _readyArea!.Snapshot.Objects.Where(row => row.Type == 2 && ((IViewerPadTargetMenuPort)this).LockOf(row.Key) is not null).Take(8))
+                foreach (var (dx, dy) in new[] { (3, 0), (-3, 0), (0, 3), (0, -3), (2, 2), (-2, -2) })
+                {
+                    if (way is not null || !PlaceBy(box, dx, dy)) continue;
+                    await Step(8);
+                    if (world.Things.FirstOrDefault(near => near.Key == box.Key) is not { Name: not null } thing || ActorCell() is not { } at) continue;
+                    world.Choose(thing, at);
+                    await Step(8);
+                    if (world.Meant is { } meant && meant.Thing.Key == box.Key && _pad.Turn.MenuOf(meant.Thing, asSeen: false).Lock is { Order: PadTurnOrder.Act, WayCost: > 0, Left: > 0 } priced) way = priced;
+                }
+            require(way is not null, "a lock some cells away that the points pay for");
+            await Menu("lock in the round", PadTargetOrder.Act, PadTargetOrder.Look, PadTargetOrder.PickLock, PadTargetOrder.Attack, PadTargetOrder.FromHere);
+            var (points, starts, takes) = (session.QueryCombatRound()!.ActionPoints, session.QueryCombatSubturnStarts(), way!.WayCost + way.BlowCost);
+            require(way.BlowCost == 4 && At(PadTargetOrder.PickLock) is { Grey: false } pick && pick.Detail.EndsWith($"{takes} points", StringComparison.Ordinal), $"the lock tells its {way.WayCost} and 4 points: {All()}");
+            await Order(PadTargetOrder.PickLock);
+            // frames: the walk and the try go by the stage's own clock
+            for (var i = 0; i < 300 && (session.QueryCombatRound()?.ActionPoints != points - takes || !HeroCombat.HeroIdle); i++) await Step(1);
+            GD.Print($"pad-target-menu lock in the round: {way.WayCost}+{way.BlowCost} of {points}, left {session.QueryCombatRound()?.ActionPoints}, {_portalNotice}");
+            require(session.QueryCombatRound() is { Actor.IsHero: true } round && round.ActionPoints == points - takes && HeroCombat.HeroIdle && session.QueryCombatSubturnStarts() == starts,
+                $"the lock took {takes} of {points} points: left {session.QueryCombatRound()?.ActionPoints}, {_portalNotice}");
         }
         finally { if (HeroInCombatMode) ToggleCombatMode(); session.EndCombatRound(session.Version); _turnBasedSetting = turns; }
         done.Add("round");
