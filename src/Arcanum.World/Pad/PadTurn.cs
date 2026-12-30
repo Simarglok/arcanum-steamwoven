@@ -230,20 +230,20 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(ask);
-        return Seen(plan, turn => ask(turn) ?? plan);
+        return Seen(() => plan, turn => ask(turn) ?? plan);
     }
 
     /// <summary>The cell <see cref="Nearer"/> would find if nobody unseen stood on the map, with the points of the walk to it: what is told of a way that is too long. Null as for <see cref="Nearer"/>.</summary>
     public (CellCoord Cell, int Takes)? NearerAsSeen(ImmutableArray<CellCoord> way, bool run)
     {
-        return Seen(Told(this), Told);
+        return Seen(() => Told(this), Told);
 
         (CellCoord, int)? Told(PadTurn turn) => turn.Nearer(way, run) is { } cell && turn.Walk(cell, run) is { } walk ? (cell, walk.WayCost) : null;
     }
 
-    private T Seen<T>(T whole, Func<PadTurn, T> ask)
+    private T Seen<T>(Func<T> whole, Func<PadTurn, T> ask)
     {
-        if (Hidden() is not { Count: > 0 } hidden || Begin() is null) return whole;
+        if (Hidden() is not { Count: > 0 } hidden || Begin() is null) return whole();
         var grid = Grid;
         grid.PlannedOver = Known(hidden);
         _notThere = hidden.Select(creature => creature.Key).ToHashSet();
