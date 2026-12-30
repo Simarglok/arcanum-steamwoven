@@ -457,29 +457,29 @@ public partial class ViewerToolsApp
                 $"hover: '{panel.HoverTextForSelfTest()}' frame {panel.FrameForSelfTest(AreaBarButton.Character)}");
             await CaptureHudAsync("name-rested", Frames);
             // A pointer that keeps moving over the button: a move in every frame, so no frame tells a rest (no wait for a draw: an undrawn window would let the pointer rest).
-            // The panel reads this smoke's clock meanwhile, 16 ms a frame: a frame the Mac stalls is no rest (#6671).
+            // The panel reads this smoke's clock from here to the rest that ends the part, 16 ms a move: a frame the Mac stalls is no rest (#6671).
+            var pointerNow = AreaGameBarPanel.HostClock();
             async Task Moving(int count)
             {
-                var now = AreaGameBarPanel.HostClock();
-                panel._pointerClock = () => now;
-                try
+                for (var i = 0; i < count; i++)
                 {
-                    for (var i = 0; i < count; i++)
-                    {
-                        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                        now += 16;
-                        Move(character + new Vector2(i % 2, 0));
-                    }
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    pointerNow += 16;
+                    Move(character + new Vector2(i % 2, 0));
                 }
-                finally { panel._pointerClock = AreaGameBarPanel.HostClock; }
             }
-            _messageLog.ClearHover(); panel.MessageLog.Render();
-            await Moving(12);
-            Require(panel.HoverTextForSelfTest() == "", $"a pointer that keeps moving writes no name: '{panel.HoverTextForSelfTest()}'");
-            await CaptureHudAsync("name-moving", Moving);
-            Move(character + Vector2.One);
-            Require(!panel.RestForSelfTest(0) && panel.HoverTextForSelfTest() == "", "a further move writes nothing");
-            Require(panel.RestForSelfTest() && panel.HoverTextForSelfTest() == "Character Editor", "the next rest writes the name again");
+            panel._pointerClock = () => pointerNow;
+            try
+            {
+                _messageLog.ClearHover(); panel.MessageLog.Render();
+                await Moving(12);
+                Require(panel.HoverTextForSelfTest() == "", $"a pointer that keeps moving writes no name: '{panel.HoverTextForSelfTest()}'");
+                await CaptureHudAsync("name-moving", Moving);
+                Move(character + Vector2.One);
+                Require(!panel.RestForSelfTest(0) && panel.HoverTextForSelfTest() == "", "a further move writes nothing");
+                Require(panel.RestForSelfTest() && panel.HoverTextForSelfTest() == "Character Editor", "the next rest writes the name again");
+            }
+            finally { panel._pointerClock = AreaGameBarPanel.HostClock; }
             // Dragged from a held button onto another one, that one takes the pointer with the first move after the release (0x538220).
             using (var pointer = new BarSmokePointer(this, panel, AreaBarButton.Character))
             {
@@ -494,10 +494,18 @@ public partial class ViewerToolsApp
             }
             using (var pointer = new BarSmokePointer(this, panel, AreaBarButton.Character))
             {
-                // The production way: the frames tell the rest by the clock (the hover is emitted, so no engine event can take it away).
-                pointer.Leave(); pointer.Hover();
-                Require(panel.HoverTextForSelfTest() == "", $"no name with the entering: {pointer.State()}");
-                await HoldDownAsync(Frames);
+                // The production way: the frames tell the rest by the panel's clock, which this smoke moves (#6671; the hover is emitted, so no engine event can take it away).
+                panel._pointerClock = () => pointerNow;
+                try
+                {
+                    pointer.Leave(); pointer.Hover();
+                    Require(panel.HoverTextForSelfTest() == "", $"no name with the entering: {pointer.State()}");
+                    await Frames(2);
+                    Require(panel.HoverTextForSelfTest() == "", $"no name while the clock stands: '{panel.HoverTextForSelfTest()}' {pointer.State()}");
+                    // More than one step: a motion the engine places itself starts the wait again.
+                    for (var step = 0; step < 3; step++) { pointerNow += Arcanum.Presentation.Hud.PointerRest.RestMilliseconds; await Frames(1); }
+                }
+                finally { panel._pointerClock = AreaGameBarPanel.HostClock; }
                 Require(panel.HoverTextForSelfTest() == "Character Editor", $"the frames told the rest: '{panel.HoverTextForSelfTest()}' {pointer.State()}");
                 _gameBarSoundsForSelfTest.Clear();
                 pointer.Hover();
