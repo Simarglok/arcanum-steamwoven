@@ -38,11 +38,11 @@ public partial class LauncherPanel
         _padLine.Text = LauncherPadWords.Line(signs, PadBack(focus), _pages.Several, _openList is not null, OnSystemWindow(focus), _candidates.GetChildCount() > 0);
         var size = GetViewport().GetVisibleRect().Size;
         _padLine.AddThemeFontSizeOverride("font_size", Math.Max(14, (int)Math.Round(18 * size.Y / 1080)));
-        // Centred in the strip under the panel; the build's name has the right corner.
+        // In the strip under the panel, from its left edge; the build's name has the right corner.
         var line = _padLine.GetCombinedMinimumSize();
         _padLine.Size = line;
         var under = _panel.Position.Y + _panel.Size.Y;
-        _padLine.Position = new((size.X - line.X) / 2, under + Math.Max(0, (Math.Min(size.Y - under, 2 * ScreenMargin) - line.Y) / 2));
+        _padLine.Position = new(_panel.Position.X, under + Math.Max(0, (Math.Min(size.Y - under, 2 * ScreenMargin) - line.Y) / 2));
     }
 
     public override void _UnhandledInput(InputEvent input)

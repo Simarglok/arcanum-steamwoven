@@ -74,6 +74,8 @@ public partial class ViewerToolsApp
         require(Focus() == "Quit" && panel.IsOpen, "then to Quit, which it does not press: " + Focus());
         Named("ChooseFolder").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         require(panel._padLine.Text.Contains("takes no gamepad", StringComparison.Ordinal), "the window of the system is told: " + panel._padLine.Text);
+        var build = ((Control)panel._padLine.GetParent().FindChild("BuildInfo", true, false)).GetGlobalRect();
+        require(!panel._padLine.GetGlobalRect().Intersects(build), $"the line leaves the build's name free: {panel._padLine.GetGlobalRect()}, {build}");
         Named("InstallFromSteam").GrabFocus(); await Press(JoyButton.A);
         require(panel._steamGuide.Visible, "A opens the steps for Steam");
         await Press(JoyButton.B);
@@ -152,6 +154,14 @@ public partial class ViewerToolsApp
                 await Shot("hd-off");
                 await Effects(HdEffects.Defaults);
                 await Shot("settings");
+                if (folder is { Length: > 0 })
+                {
+                    var hand = panel.Pad; panel.Pad = () => Arcanum.Input.GlyphFamily.Xbox;
+                    await Shot("pad");
+                    ((Control)panel._contents.FindChild("ChooseFolder", true, false)).GrabFocus();
+                    await Shot("pad-folder");
+                    panel.Pad = hand;
+                }
                 panel._pages.Turn(1);
                 require(panel._pages.Shown == 1, "the tab opens");
                 if (SteamwovenKitStore.Root is null) { require(panel._effects.Sample is not { Visible: true }, "no sample without a kit"); await Shot("effects-no-kit"); continue; }

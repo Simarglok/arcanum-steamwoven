@@ -521,6 +521,6 @@ public sealed class PadMenuPagesTests
         Assert.AreEqual("A Choose   B Back   LB RB Pages", Line(LauncherStep.FirstPage, pages: true));
         Assert.AreEqual("A Choose   B Close", Line(list: true, pages: true));
         StringAssert.Contains(Line(system: true), "takes no gamepad");
-        StringAssert.EndsWith(Line(system: true, found: true), "or choose a folder found above.");
+        StringAssert.EndsWith(Line(system: true, found: true), "or a folder found above.");
     }
 }

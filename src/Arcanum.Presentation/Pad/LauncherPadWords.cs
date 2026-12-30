@@ -24,8 +24,7 @@ public static class LauncherPadWords
         string Sign(ControllerButtons button) => PromptStrip.PadInputLabel(family, PadLayer.Row("sign", "", button));
         if (listOpen) return $"{Sign(ControllerButtons.A)} Choose   {Sign(ControllerButtons.B)} Close";
         if (systemWindow)
-            return $"{Sign(ControllerButtons.A)} opens a window of the system, which takes no gamepad: use the touch screen or a mouse there"
-                   + (found ? ", or choose a folder found above." : ".");
+            return "The system's window takes no gamepad: use touch or a mouse there" + (found ? ", or a folder found above." : ".");
         var line = $"{Sign(ControllerButtons.A)} Choose";
         if (back != LauncherStep.None) line += $"   {Sign(ControllerButtons.B)} " + back switch { LauncherStep.ToQuit => "To Quit", LauncherStep.ToCancel => "To Cancel", _ => "Back" };
         return pages ? line + $"   {Sign(ControllerButtons.LB)} {Sign(ControllerButtons.RB)} Pages" : line;

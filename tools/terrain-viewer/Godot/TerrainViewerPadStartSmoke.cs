@@ -55,6 +55,9 @@ public partial class ViewerToolsApp
             Require(image.SavePng(path) == Error.Ok, "saved " + path);
             GD.Print("pad-start capture " + path);
         }
+        var stamp = 41_000_000L;
+        void World(float x) { TickAreaClock(stamp += 50); WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(new Vec2(x, 0)) }, .05); }
+        async Task Stick(float x) { World(x); await Frames(1); }
         ResetControllersForSelfTest();
         try
         {
@@ -73,6 +76,7 @@ public partial class ViewerToolsApp
             Require(Prompts() == "none" && !_pad.Plays, "with the mouse in hand no prompts: " + State());
             await Press(JoyButton.LeftStick);
             Shows(AreaMenuWindow.Main, "A Choose");
+            Require(_mainMenuPanel!._art._hovered == _mainMenu!.Focus, "the line in focus is lit, though the mouse had moved: " + _mainMenuPanel._art._hovered);
             await Picture("main-menu");
             await Press(JoyButton.B, JoyButton.Start);
             Shows(AreaMenuWindow.Main, "A Choose");
@@ -149,16 +153,12 @@ public partial class ViewerToolsApp
             // Without "A Direct" the game itself is played as before; the first step goes with the stick.
             Require(!_pad.Plays && layers.LeavesInputToOriginal | layers.Top is PadWorldPage && Prompts() == "none", "no layer in the game: " + State());
             var from = ActorCell();
-            var testTime = _worldTestTime;
-            _worldTestTime = WorldTime; // the frames below are the only ones that read the sticks
-            var stamp = 41_000_000L;
-            async Task Stick(float x) { TickAreaClock(stamp += 50); WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(new Vec2(x, 0)) }, .05); await Frames(1); }
+            _worldTestTime = WorldTime; // to the end of this process: the frames below run ahead of the live clock, which may not go back
             // frames: the clock of these frames steps with each of them. The world takes the stick only after it has seen it at rest; the other way when the first is blocked.
             for (var i = 0; i < 10; i++) await Stick(0);
             for (var i = 0; i < 240 && ActorCell() == from; i++) await Stick(i / 60 % 2 == 0 ? 1 : -1);
             var walked = ActorCell();
             for (var i = 0; i < 20; i++) await Stick(0);
-            _worldTestTime = testTime;
             Require(walked != from, $"the first step from {from}, gate {_worldGate.IsOpen}, modal {WorldModal}: " + State());
 
             foreach (var rules in new[] { RuleMode.Steamwoven, RuleMode.Original }) await Die(rules);
@@ -188,8 +188,9 @@ public partial class ViewerToolsApp
             if (rules == RuleMode.Steamwoven) Require(SaveGame(GameSaveLibrary.AutoName, GameSaveLibrary.AutoDescription, null, "smoke ") is not null, "a save of the hero: " + _quickSaveStatus);
             _heroDeathForSelfTest = true; await Frames(2);
             Require(game.Kill(game.Version, SessionLifeTarget.Hero).Disposition == GameSessionDisposition.Changed, "the hero dies");
-            await Until(() => { _areaAmbient?.AdvanceMilliseconds(50, AmbientSector()); ProcessHeroKnockdown(); return HeroDeathCovering; }, "the death screen");
-            Require(Prompts() == "none" || !_pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Text), "a fade names no button: " + State());
+            await Until(() => { if (!HeroDeathCovering) World(0); return HeroDeathCovering; }, "the death screen");
+            await Frames(2);
+            Require(_heroDeath.Stage == AreaDeathStage.FadeOut && Prompts().Length == 0, "a fade names no button: " + State());
             if (rules == RuleMode.Original)
             {
                 await Until(() => _heroDeath.Stage == AreaDeathStage.Slide, "the slide shows");
