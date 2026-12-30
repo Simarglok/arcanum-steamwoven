@@ -441,7 +441,7 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>With the cross alone: down the list, into the values and presses of each line and back, up to the pages and along them.</summary>
-    private static async Task LauncherIsReached(LauncherStage stage, string at, Action<bool, string> require)
+    private async Task LauncherIsReached(LauncherStage stage, string at, Action<bool, string> require)
     {
         var (view, panel) = (stage.Panel._view, stage.Panel);
         void Seen()
@@ -454,6 +454,7 @@ public partial class ViewerToolsApp
         }
         var (page, asked) = (stage.Page, stage.Asked.Count);
         var wanted = view.Rows.Where(row => row.Key.Spot is LauncherSpot.Line or LauncherSpot.Sentence or LauncherSpot.Play or LauncherSpot.Quit).Select(row => row.Key).ToHashSet();
+        // frames: each turn is one press, at most one for each row
         for (var up = 0; up < wanted.Count && stage.Focus != wanted.First(); up++) await stage.Press(JoyButton.DpadUp);
         var reached = new HashSet<LauncherFocus>();
         for (LauncherFocus? last = null; stage.Focus is { } focus && focus != last; last = focus, await stage.Press(JoyButton.DpadDown))
@@ -465,14 +466,15 @@ public partial class ViewerToolsApp
             {
                 void Stick(float to) => stage.Window.PushInput(new InputEventJoypadMotion { Axis = JoyAxis.RightY, AxisValue = to, Device = SimulatedPadId }, inLocalCoords: true);
                 Stick(1);
-                for (var frame = 0; frame < 30_000 && view._details.ScrollVertical < bar.MaxValue - bar.Page - 1; frame++) await stage.Frames(1);
+                await LauncherWaitForSelfTest(() => view._details.ScrollVertical >= bar.MaxValue - bar.Page - 1, $"the right stick reads the details of {focus} to their end ({at})", require);
                 Stick(0);
-                require(view._details.ScrollVertical >= bar.MaxValue - bar.Page - 1 && stage.Focus == focus, $"the right stick reads the details of {focus} to their end ({at})");
+                require(stage.Focus == focus, $"the right stick leaves the focus on {focus}, not on {stage.Focus} ({at})");
             }
             if (focus.Spot != LauncherSpot.Line || page.Line(focus.Line) is not { Refused.Length: 0 } line) continue;
             var beside = line.Choices.Count + line.Actions.Count;
             if (beside == 0) continue;
             await stage.Press(line.Choices.Count > 0 ? JoyButton.A : JoyButton.DpadRight);
+            // frames: each turn is one press, at most one for each row
             for (var back = 0; back < beside && stage.Focus is { At: > 0 }; back++) await stage.Press(JoyButton.DpadUp);
             for (var next = 0; next < beside; next++)
             {
@@ -485,6 +487,7 @@ public partial class ViewerToolsApp
             require(stage.Focus == focus, $"left leads back to {line.Name}, not to {stage.Focus} ({at})");
         }
         require(wanted.SetEquals(reached), $"the cross does not reach {string.Join(", ", wanted.Except(reached))} ({at})");
+        // frames: each turn is one press, at most one for each row
         for (var up = 0; up <= wanted.Count && stage.Focus is not { Spot: LauncherSpot.Tab }; up++) await stage.Press(JoyButton.DpadUp);
         require(stage.Focus is { Spot: LauncherSpot.Tab } tab && tab.At == (int)page.Page, $"up leads to the page's own tab: {stage.Focus} ({at})");
         for (var left = 0; left < 5; left++) await stage.Press(JoyButton.DpadLeft);
