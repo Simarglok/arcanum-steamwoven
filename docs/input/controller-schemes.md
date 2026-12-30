@@ -440,7 +440,7 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **The keyboard of the system.** Godot 4.7.2 has no virtual keyboard on Windows (`DisplayServerWindows::has_feature` does not name `FEATURE_VIRTUAL_KEYBOARD`, and `LineEdit` asks for none without it), so the game opens none. One the player opens sends keys, which count as a keyboard.
   Not known without the device: whether it opens by itself, and whether the pad's buttons reach the game as well while it is open.
 - **Orders typed to companions** stay with the keyboard.
-- **NOT READY:** the original's list of saves has no Cyrillic letters, so it leaves them out of a name ([#6678](https://github.com/Simarglok/arcanum-steamwoven/issues/6678)); the rest of the new character's window is [#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624).
+- **NOT READY:** the rest of the new character's window is [#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624).
 - **Check:** `PadTypingPageTests`, `./arcanum smoke pr --stages pad`.
 
 #### The choice of a target (ARC-GPAD-6610)

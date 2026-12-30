@@ -60,6 +60,7 @@ World,AreaFrameDriver.cs,Clock
 World,AreaGoalDestroy.cs,Goals
 World,AreaGreeters.cs,Dialog
 World,AreaGreeting.cs,Dialog
+World,AreaGroundRows.cs,Items
 World,AreaGuardWitnesses.cs,Ai
 World,AreaHealingItems.cs,Skills
 World,AreaHeldLight.cs,Lighting
@@ -788,6 +789,7 @@ Godot,ViewerPadTalk.cs,Pad
 Godot,ViewerPadTargetMenu.cs,Pad
 Godot,ViewerPadTownMap.cs,Pad
 Godot,ViewerPadWorld.cs,Pad
+Godot,ViewerPrototypeItems.cs,Items
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings

@@ -286,8 +286,9 @@ public partial class TerrainViewerApp
         // ARC-SCRIPT-4205: a body's window first runs its use script; a junk pile the session made opens directly.
         if (target.Kind == AreaInventoryTargetKind.DeadNpc) { OpenBody(target); return; }
         if (!pickup) { _containerLootSession = null; OpenInventory(target.Entity); return; }
-        var result = _inventoryHost!.PickUp(_areaSession!, target.Entity);
-        var name = _inventoryHost.Name(target.Entity, _hoverNames?.Catalog);
+        // Asked before the move: coins and a stack that joins the hero's are gone after it.
+        var name = _inventoryHost!.ItemName(_areaSession!, target.Entity, _hoverNames?.Catalog);
+        var result = _inventoryHost.PickUp(_areaSession!, target.Entity);
         _inventoryStatus = AreaInventoryHost.Moved(result)
             ? $"picked up {name}{AreaInventoryHost.Printed(result)}" : $"pickup refused: {AreaInventoryHost.NotMoved(result)}";
         if (AreaInventoryHost.Moved(result)) _sound.PlayPickupSound(target.Entity);
@@ -604,9 +605,10 @@ public partial class TerrainViewerApp
         // A right release asks the hero's weight and room before it lifts anything (R6490-2). A gold pile or an ammunition stack then goes the stack path, whole and without a question (R5773-1).
         var refused = rightRelease ? AreaLootMoves.TakeRefusedBeforeLift(_areaSession!, _inventoryHost!, holder, item) : null;
         if (refused is null && TakeStackFromBody(holder, item)) return;
-        var result = refused ?? AreaLootMoves.Take(_areaSession!, _inventoryHost!, holder, item);
+        var name = _inventoryHost!.ItemName(_areaSession!, item, _hoverNames?.Catalog);
+        var result = refused ?? AreaLootMoves.Take(_areaSession!, _inventoryHost, holder, item);
         _sound.MoveAnswered(item, result); _heroItems.Answers.Note(result);
-        var message = AreaLootMoves.TakenText(result, _inventoryHost!.ItemName(_areaSession!, item, _hoverNames?.Catalog));
+        var message = AreaLootMoves.TakenText(result, name);
         GD.Print($"ARC-UI-004 loot disposition={result.Disposition} failure={result.Failure} pc={_areaSession!.QueryPcInventory().Count}{InsertScriptLog(result)}");
         _inventoryStatus = message;
         _inventoryPanel.Render(InventoryView(holder), message);

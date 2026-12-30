@@ -280,17 +280,10 @@ public sealed class AreaSpellCastMap : ISpellCastMap
             : row with { WorldX = lying.Cell.X, WorldY = lying.Cell.Y, EffectiveFields = [.. row.EffectiveFields.Where(field => field.Slot is not (2 or 3))] };
     }
 
-    // The rows of the kit and made items asked for, by entity: built again on another cell, and kept once the prototypes could be read.
-    private readonly Dictionary<string, AreaObjectRecord> _madeRows = new(StringComparer.Ordinal);
+    // The rows of the kit and made items asked for.
+    private AreaGroundRows? _groundRows;
 
-    private AreaObjectRecord MadeRow(string id, SessionItemKind kind, CellCoord cell)
-    {
-        if (_madeRows.TryGetValue(id, out var known) && known.WorldX == cell.X && known.WorldY == cell.Y) return known;
-        var read = Prototypes?.Invoke();
-        var row = Arcanum.Data.Objects.CreatedObjectRows.GroundItem(read, (int)kind.Type, kind.Prototype, id, _map, cell.X, cell.Y);
-        if (read is not null) _madeRows[id] = row;
-        return row;
-    }
+    private AreaObjectRecord MadeRow(string id, SessionItemKind kind, CellCoord cell) => (_groundRows ??= new(() => Prototypes?.Invoke())).Item(id, kind, _map, cell);
 
     /// <summary>The item on the map's ground <paramref name="id"/> names as an attack strikes it (ledger R5766); null for any other object, an item in a junk pile or one whose fields do not read.</summary>
     public AreaObjectAttackTarget? LyingTarget(string id) =>

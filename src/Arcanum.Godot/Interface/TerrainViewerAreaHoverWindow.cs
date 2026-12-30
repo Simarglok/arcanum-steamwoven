@@ -51,9 +51,10 @@ public partial class TerrainViewerApp
         DescribeObject(hit, panel, pointer: true);
     }
 
-    // ARC-WORLD-5810: an item lying here without a row of this map is picked under a key of its own (PlacedKey); its examine script runs for the item itself (its own row and slot, or its prototype's), as in every other window.
-    private bool ExamineObjectAllows(AreaObjectKey hit, AreaObjectRecord row) =>
-        row.Type is >= 5 and <= 14 && _areaSession is { } session && _groundOnly.TryGetValue(hit, out var lying) ? ItemExamineAllows(session, lying.Entity, out _) : ExamineAllows(row);
+    // ARC-WORLD-5810: an item lying here without a row of this map is picked under a key of its own (PlacedKey); its examine script runs for the item itself (its own row and slot, or its prototype's), as in every other window;
+    // a junk pile's, a created scenery's and a trap marker's runs for the object the session knows.
+    private bool ExamineObjectAllows(AreaObjectKey hit, AreaObjectRecord row) => !_groundOnly.TryGetValue(hit, out var lying) || _areaSession is not { } session ? ExamineAllows(row)
+        : row.Type is >= 5 and <= 14 ? ItemExamineAllows(session, lying.Entity, out _) : ExamineAllows(AreaGroundRows.Own(row, lying.Entity));
 
     /// <summary>
     /// The object window of <paramref name="hit"/> (0x57CCF0 → 0x553BE0). <paramref name="panel"/> is null when the viewer draws no bars (the window is then only held in the message log, or drawn in the popup over a bar F10 hid, ARC-UI-3912); <paramref name="pointer"/> is the pointer entering the object (the bars' panel or the popup is then there): the window is
@@ -137,7 +138,8 @@ public partial class TerrainViewerApp
             return (entry, portrait, facts is { Dead: true });
         }
         // ARC-UI-107 (OH6, OH10): a portal's and container's lock state and the hit points on the fourth line, read from the session now.
-        var condition = _areaSession is { } session && ObjectTargets()?.Target(session, hit, AreaTrapped) is { } target ? AreaHoverWindow.Condition(session, target) : null;
+        var condition = _areaSession is { } session && ObjectTargets()?.Target(session, hit, AreaTrapped) is { } target ? AreaHoverWindow.Condition(session, target)
+            : _groundOnly.TryGetValue(hit, out var pile) && SessionJunkPile.Number(pile.Entity) is not null ? AreaHoverWindow.JunkPile : null;
         return (AreaHoverWindow.Window(kind, name, AreaHoverWindow.Image(row), condition, _gameBarContent?.Texts), null, false);
     }
 

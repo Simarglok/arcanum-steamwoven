@@ -908,7 +908,7 @@ public sealed class AreaInventoryHost
         var (image, container) = pile is not null
             ? (AreaLootArtLayout.HolderImage(CombatFieldReader.ContainerType, 0, -1, ObjectDamageRules.JunkPilePrototype), true)
             : HolderLook(runtimeMap, holder);
-        return new(Array.AsReadOnly(pc), holder, pile is not null ? JunkPileTitle : Name(holder, catalog), Array.AsReadOnly(loot))
+        return new(Array.AsReadOnly(pc), holder, pile is not null ? PileName(catalog) : Name(holder, catalog), Array.AsReadOnly(loot))
             { Gold = gold, Doll = doll, Carry = carry, Grid = grid, Unplaced = unplaced, Ammo = ammo, Speed = speed, LootGrid = lootGrid, HolderImage = image, HolderPortrait = pile is not null ? null : HolderPortrait(session, runtimeMap, holder),
               HolderContainer = container, BodyDoll = bodyDoll };
 
@@ -1340,7 +1340,12 @@ public sealed class AreaInventoryHost
     /// identification state is not modelled). No catalog, an absent or undecodable text gives a bracketed label.</summary>
     public static string KitName(SessionKitItem item, ObjectDescriptionCatalog? catalog) => KindName(item.Kind, catalog);
 
-    /// <summary>ARC-WORLD-063: the window title of a junk pile the session made (a project label; the pile has no map row to name it).</summary>
+    /// <summary>The name of a junk pile the session made: the text of its prototype's description number, as any container's; a bracketed label when it does not read.</summary>
+    private static string PileName(ObjectDescriptionCatalog? catalog) =>
+        catalog?.Find(Arcanum.Simulation.Items.JunkPileRules.Description) is { Status: DescriptionLookupStatus.Found, Message: { } message }
+            && MesText.Decode(message, AreaHoverIndex.TextProfile) is { Status: MesDecodeStatus.Decoded, Text: { Length: > 0 } name } ? name : JunkPileTitle;
+
+    /// <summary>ARC-WORLD-063: the label of a junk pile whose name does not read.</summary>
     public const string JunkPileTitle = "[junk pile]";
 
     /// <summary>An item's shown name from its saved kind: the text of its description number, as <see cref="KitName"/>.</summary>
