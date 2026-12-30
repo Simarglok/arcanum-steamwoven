@@ -63,7 +63,7 @@ public partial class ViewerToolsApp
                 if (targets.Select(k => (Arcanum.Data.Area.AreaObjectKey?)k).FirstOrDefault() is not { } target)
                 {
                     // A wilderness sector may hold nobody and nothing; the coin always lies there.
-                    require(name != "pickup", "ARC-COMBAT-6690: the coin can be pressed");
+                    require(name != "pickup", $"ARC-COMBAT-6690: the coin {coin.Item} can be pressed (piles {string.Join(',', session.QueryJunkPiles().Select(p => $"{p.Entity}@{p.Cell}"))}, hero {HeroWorldCell()})");
                     GD.Print($"ARC-COMBAT-6690 overlay-click {effect} {name} SKIP map={CurrentAreaMap} (nothing of the kind on this map)");
                     continue;
                 }

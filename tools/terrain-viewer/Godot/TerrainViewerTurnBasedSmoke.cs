@@ -43,7 +43,10 @@ public partial class ViewerToolsApp
             AreaSmokePlace(map, ((AreaGridSession)_worldActor.Session!).State.CommittedCell);
             // The stage finds its own place: the start of the run (the shrine sector's, for one) can hem the hero in, and the walks below need a row of open tiles.
             var stood = ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
-            var place = NearestOpenRowStart(map, stood, 2);
+            // Nothing lies on it either: the coin the overlay click step drops there would join a pile an earlier stage left.
+            var things = session.QueryMapInventory(new SessionMapId(map.RuntimeMap));
+            var littered = (things?.Ground.Select(g => g.Cell) ?? []).Concat(things?.JunkPiles.Select(p => p.Cell) ?? []).ToHashSet();
+            var place = NearestOpenRowStart(map, stood, 2, littered);
             Require(place is not null, $"no tile near {stood} has an open row of two tiles");
             if (place!.Value != stood) AreaSmokePlace(map, place.Value);
             GD.Print($"ARC-DEV-6343 turn-based place start={stood.X},{stood.Y} hero={place.Value.X},{place.Value.Y}");
@@ -291,7 +294,7 @@ public partial class ViewerToolsApp
     }
 
     // The tile nearest to `around` (itself first) from which `length` tiles in one direction are open there and back, so that the tile itself can be stood on; critters block, dead ones too (stricter than a walk). Null: none within 20 tiles.
-    private CellCoord? NearestOpenRowStart(AreaMapRuntime map, CellCoord around, int length)
+    private CellCoord? NearestOpenRowStart(AreaMapRuntime map, CellCoord around, int length, IReadOnlySet<CellCoord> littered)
     {
         var area = (AreaGridSession)_worldActor.Session!;
         var steps = new AreaRouteSource(map.Steps, map.Chart, area.Occupancy, () => area.Portals?.Invoke(), () => false, knownTraps: area.KnownTraps);
@@ -309,6 +312,7 @@ public partial class ViewerToolsApp
         }
         return Enumerable.Range(-20, 41).SelectMany(x => Enumerable.Range(-20, 41).Select(y => new CellCoord(around.X + x, around.Y + y)))
             .OrderBy(cell => Math.Max(Math.Abs(cell.X - around.X), Math.Abs(cell.Y - around.Y)))
+            .Where(cell => map.Chart.ToWorld(cell) is var at && !littered.Contains(new(checked((int)at.X), checked((int)at.Y))))
             .Where(cell => Enum.GetValues<NeighborDirection>().Any(direction => Row(cell, direction)))
             .Select(cell => (CellCoord?)cell).FirstOrDefault();
     }
