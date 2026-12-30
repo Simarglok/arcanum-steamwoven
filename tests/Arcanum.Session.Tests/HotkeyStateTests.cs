@@ -17,15 +17,15 @@ public sealed class HotkeyStateTests
 
     private static SessionItemFacts Item(SessionItemType type, int prototype) => new(new(type, prototype, 10, 20), 0, 0, 0, null, []);
 
-    private static GameSessionOwner Hero()
+    private static GameSessionOwner Hero(int potion = 6001)
     {
         var result = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() });
         Assert.AreEqual(GameSessionFailure.None, result.Failure);
         var owner = result.Owner!;
         Assert.AreEqual(GameSessionDisposition.Changed, owner.AttachMapInventory(Exterior, new([],
         [
-            new("potion", Item(SessionItemType.Food, 6001), new CellCoord(101, 200)),
-            new("potion2", Item(SessionItemType.Food, 6001), new CellCoord(102, 200)),
+            new("potion", Item(SessionItemType.Food, potion), new CellCoord(101, 200)),
+            new("potion2", Item(SessionItemType.Food, potion), new CellCoord(102, 200)),
             new("rock", Item(SessionItemType.Generic, 6002), new CellCoord(103, 200)),
             new("arrows", Item(SessionItemType.Ammo, 6003) with { AmmoType = 0, Quantity = 20 }, new CellCoord(104, 200)),
         ])).Disposition);
@@ -41,6 +41,19 @@ public sealed class HotkeyStateTests
     }
 
     private static bool InGrid(GameSessionOwner owner, string entity) => owner.QueryHeroGrid().Items.Any(item => item.Entity == entity);
+
+    [TestMethod]
+    public void Two_items_of_the_prototype_15085_lie_on_the_bar_and_come_back_from_a_save()
+    {
+        using var owner = Hero(potion: 15085);
+        Changed(owner.AssignHotkey(owner.Version, 0, HotkeyEntry.ForItem("potion")), owner);
+        Assert.IsFalse(owner.QueryHotkeyHoldsSameKind("potion2"), "0x462A30 never meets a second one of this prototype");
+        Changed(owner.AssignHotkey(owner.Version, 1, HotkeyEntry.ForItem("potion2")), owner);
+        var restored = GameSessionOwner.Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())), RestoreOptions());
+        Assert.AreEqual(GameSessionFailure.None, restored.Failure);
+        using var loaded = restored.Owner!;
+        CollectionAssert.AreEqual(owner.QueryHotkeys().Entries.ToArray(), loaded.QueryHotkeys().Entries.ToArray());
+    }
 
     [TestMethod]
     public void An_item_entry_takes_its_item_off_the_grid_until_the_entry_lets_it_go()
