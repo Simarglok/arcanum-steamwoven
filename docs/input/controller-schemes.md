@@ -523,7 +523,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **Its place** is that of the plate. A menu that has room on no side slides along the target, and covers a part of the HUD before the hero and never the target (`PadPlate`).
 - **The lock** stands at every door, window and container and does not tell whether it is locked.
 - **An attack** readies the weapon first. On somebody who is no foe, or on a companion, it asks first, with the question of the target in the world; "Let be" leads back into the menu.
-- **In a round** the entries stay and show their points, as the game counts them for the pointer, the way included; "without walking up" counts the act alone. A follower's pick is grey then, because the game refuses his start in the hero's turn. In another's turn all but the look is grey.
+- **In a round** the entries stay and show their points, as the game counts them for the pointer, the way included; "without walking up" counts the act alone. A follower's pick is grey then, because the game refuses his start in the hero's turn. In another's turn all but the look and the way to the orders is grey.
 - **At a companion** "Give an order" leads to [the orders](#the-companions-and-their-orders-arc-gpad-6617) with this one chosen.
 - **Check:** `./arcanum smoke pr --stages pad-target-menu` (the variables of `pad-target` work here too), `PadTargetMenuTests`, `AreaObjectPressTests`.
 

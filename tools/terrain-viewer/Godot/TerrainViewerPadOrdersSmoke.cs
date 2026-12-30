@@ -238,6 +238,12 @@ public partial class ViewerToolsApp
             require(session.QueryCompanion(one).SpreadOut && Kept(), "an order works in the hero's turn: " + all());
             await order(null, nameof(FollowerMenuItem.StayClose));
             require(!session.QueryCompanion(one).SpreadOut && Kept() && layers.Top is PadTurnPage, "and one to everyone: " + all());
+            // The choice of a place lies over the turn and leaves it as it was.
+            _companionNotice = null;
+            await order(one, nameof(FollowerMenuItem.Walk)); await frames(2);
+            require(layers.Top is PadChoicePage, "the walk asks for a place in the turn too: " + all());
+            await press(JoyButton.DpadUp); await press(JoyButton.A);
+            require(layers.Top is PadTurnPage && Kept() && _companionNotice?.Contains(nameof(CompanionOrderEffect.WalkRequested), StringComparison.Ordinal) == true, $"A sends him there and the turn goes on: '{_companionNotice}' {all()}");
             HeroCombat.EndSubturn();
             for (var i = 0; i < 40 && !Another(); i++) Step();
             require(Another(), "the companion has a turn too: " + all());
@@ -246,9 +252,11 @@ public partial class ViewerToolsApp
             _pad.Layers.Close(PadCompanionsPage.Id);
             // frames: the turns before the hero's own, each step on the stage's own clock
             for (var i = 0; i < 120 && !Heros(); i++) Step();
-            // frames: the time an early press does not count, and more
-            for (var i = 0; i < 40 && !layers.Prompts(GlyphFamily.Xbox).Any(prompt => prompt.Line == "B " + PadWorldPage.Away); i++) await frames(1);
-            require(layers.Prompts(GlyphFamily.Xbox).Any(prompt => prompt.Line == "B " + PadWorldPage.Away), "nobody fights, so B puts the weapon away: " + all());
+            string Turn() => $"actor {session.QueryCombatRound()?.Actor}, acts {turn.Acts}, view {turn.View is not null}, at hero {turn.View?.AtHero}, may leave {((IViewerPadTurnPort)this).MayLeaveCombat}, target {world.Target?.Name}, prompts {string.Join(", ", layers.Prompts(GlyphFamily.Xbox).Select(prompt => prompt.Line))} ";
+            require(Heros(), "the turn comes back to the hero: " + Turn());
+            // A press that means nothing here takes the stage's clock past the time in which an early one does not count.
+            await press(JoyButton.DpadDown);
+            require(layers.Prompts(GlyphFamily.Xbox).Any(prompt => prompt.Line == "B " + PadWorldPage.Away), "nobody fights, so B puts the weapon away: " + Turn() + all());
             await press(JoyButton.B);
             require(!HeroInCombatMode && session.QueryCombatRound() is null && PadWorldShown() && session.QueryCompanion(one).Standing == CompanionStanding.Following, "the round is over and he follows: " + all());
         }
