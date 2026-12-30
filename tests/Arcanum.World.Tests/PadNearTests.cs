@@ -43,9 +43,9 @@ public sealed class PadNearTests
         public GameSessionOwner? Session { get; init; }
         public AreaSpellCastMap? CastMap { get; init; }
         public bool Accepts(AreaObjectKey creature, ulong mask) => AreaPointerPick.Settle(creature, Session, CastMap, null, mask, _ => false) is not null;
-        public readonly HashSet<AreaObjectKey> Seen = [];
+        public readonly HashSet<AreaObjectKey> Seen = [], Prowling = [];
         public int SightAsked;
-        public bool HeroSees(AreaObjectKey creature) { SightAsked++; return Seen.Contains(creature); }
+        public bool? HeroSees(AreaObjectKey creature) { SightAsked++; return Prowling.Contains(creature) ? null : Seen.Contains(creature); }
         public (long X, long Y) HeroCell { get; set; } = Hero;
         public readonly HashSet<AreaObjectKey> Out = [], Unseen = [], Dead = [], Companions = [];
         public readonly HashSet<string> Tree = [];
@@ -237,6 +237,7 @@ public sealed class PadNearTests
         foreach (var front in new Action<Live>[] { live => live.Companions.Add(Key(2)), live => live.Tree.Add(Entity(2)), live => live.Dead.Add(Key(2)) })
         {
             AreListed(Stacked(true, front), "in combat mode", 1, 2);
+            AreListed(Stacked(true, live => { front(live); live.Prowling.Add(Key(1)); }), "one that prowls is not given away", 2);
             var armed = Stacked(true, live => { front(live); live.OtherCursorArmed = true; });
             Assert.IsTrue(new PadNear().Read(armed, new(PadNearAsk.WholeView, null, _ => true)).Any(thing => thing.Key == Key(1)), "for a spell too");
             AreListed(Stacked(false, front), "out of it the press takes the one in front", 2);

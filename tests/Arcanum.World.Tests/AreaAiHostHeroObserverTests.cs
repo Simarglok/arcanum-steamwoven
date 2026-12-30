@@ -122,9 +122,9 @@ public sealed class AreaAiHostHeroObserverTests
         var (f, host) = Setup(() => AwayFromNpc);
         using var _ = f;
         Assert.IsTrue(host.HeroSees(f.A), "an attack turns the hero to its target first");
-        Assert.IsFalse(host.HeroSees("nobody"));
+        Assert.IsNull(host.HeroSees("nobody"));
         Write(f, f.A, SessionObjectFlagField.Critter, ProwlingCritterFlag);
-        Assert.IsFalse(host.HeroSees(f.A), "one that prowls is not given away");
+        Assert.IsNull(host.HeroSees(f.A), "one that prowls is not given away");
         var (g, blind) = Setup(() => TowardNpc);
         using var __ = g;
         Write(g, Pc, SessionObjectFlagField.Critter, SleepingCritterFlag);

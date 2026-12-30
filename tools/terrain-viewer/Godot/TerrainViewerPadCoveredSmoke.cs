@@ -140,10 +140,6 @@ public partial class ViewerToolsApp
                 // frames: each round is one press of the D-pad
                 for (var i = 0; i < 12 && world.Target?.Key != foe.Key; i++) await Press(JoyButton.DpadRight);
                 await Go(20);
-                await Picture($"{what}-{(rounds ? "round" : "real")}".Replace(' ', '-'));
-                Require(world.Target?.Key == foe.Key && world.Word == new PadTargetWord("Attack", true), $"{look}: the D-pad finds him and A attacks: {State(foe.Key)}");
-                Require(_pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Ring) && _pad.Canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text.Length > 0 && world.Target!.Name.StartsWith(mark.Text.TrimEnd('…'), StringComparison.Ordinal)),
-                    $"{look}: his ring and his name are drawn");
                 if (!rounds)
                 {
                     // What the list costs a frame with somebody covered in it, and one question about the sight, which is asked four times a second.
@@ -156,6 +152,10 @@ public partial class ViewerToolsApp
                     }
                     GD.Print($"pad-covered {look}: near {Median(world.ReadNearForSelfTest)} ms, sight {Median(() => port.HeroSees(foe.Key))} ms");
                 }
+                await Picture($"{what}-{(rounds ? "round" : "real")}".Replace(' ', '-'));
+                Require(world.Target?.Key == foe.Key && world.Word == new PadTargetWord("Attack", true), $"{look}: the D-pad finds him and A attacks: {State(foe.Key)}");
+                Require(_pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Ring) && _pad.Canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text.Length > 0 && world.Target!.Name.StartsWith(mark.Text.TrimEnd('…'), StringComparison.Ordinal)),
+                    $"{look}: his ring and his name are drawn");
                 if (rounds)
                 {
                     await Press(JoyButton.B);
