@@ -106,8 +106,8 @@ public sealed partial class AreaScriptHooks(IScriptHooksLive live)
         if (ran.Dialog is { } talk)
         {
             var dropped = live.ConversationOpen;
-            if (!dropped) live.Flow.HeartbeatDialog ??= talk;
             live.HeartbeatTalk(npc, scrPoint, ran, talk, dropped);
+            if (!dropped) live.Flow.AskTalk(talk);
         }
         var states = ran.Run!.Effects.ObjectStates;
         if (ran.Run.Outcome != ScrOutcome.RunDefault && states.Count == 0) live.HeartbeatSkipped(npc, scrPoint, ran);

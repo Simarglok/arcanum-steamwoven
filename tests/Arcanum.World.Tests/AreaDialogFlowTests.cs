@@ -44,10 +44,11 @@ public sealed class AreaDialogFlowTests
         var talk = new ScrDialogStart(new ScrObjectRef(1, AreaScriptHost.PcCode), new ScrObjectRef(5, "npc:a"), 7, 0, 0);
         var live = new Live { Open = true, Map = 5 };
         var flow = Flow(live, out _);
-        flow.HeartbeatDialog = talk;
+        flow.AskTalk(talk);
+        Assert.IsNotNull(flow.HeartbeatDialog);
         flow.OpenHeartbeatConversation();
         Assert.IsNull(flow.HeartbeatDialog);
-        flow.HeartbeatDialog = talk;
+        flow.AskTalk(talk);
         live.Map = 6; live.Open = false;
         flow.OpenHeartbeatConversation();
         Assert.IsNull(flow.HeartbeatDialog);
@@ -57,19 +58,20 @@ public sealed class AreaDialogFlowTests
 
     internal sealed class Live : IDialogFlowLive
     {
-        public bool HeroDown, Open, StaysInCombat, LeaveAsked;
+        public bool HeroDown, Open, StaysInCombat, LeaveAsked, Held, Blocked;
+        public List<string> Reports { get; } = [];
         public int Map = 1;
         public string? LastNotice;
         public AreaConversationHost? Host { get; init; }
         public AreaConversationStart? Opened;
         public AreaSpeaker? OpenedFor;
         public AreaConversationHost? HostOf(AreaSpeaker speaker) => Host;
-        public AreaCanSpeak CanSpeak { get; } = new(() => null, () => null, () => null, _ => false);
+        public AreaCanSpeak CanSpeak { get; init; } = new(() => null, () => null, () => null, _ => false);
         public int ShownMap => Map;
         public bool ConversationOpen => Open;
         public bool HeroDownForDialog => HeroDown;
-        public bool ProgrammaticOpenBlocked => false;
-        public bool HeroHeldInCombatMode => false;
+        public bool ProgrammaticOpenBlocked => Blocked;
+        public bool HeroHeldInCombatMode => Held;
         public bool SpeakerSilentDead(AreaSpeaker speaker) => false;
         public bool CanStart(bool replaceWindows) => true;
         public bool CanOpenWindow() => true;
@@ -92,6 +94,6 @@ public sealed class AreaDialogFlowTests
         public void Log(string line) { }
         public void Notice(string? notice) => LastNotice = notice;
         public void Refresh() { }
-        public void Report(string kind, AreaSpeaker speaker, string? detail = null) { }
+        public void Report(string kind, AreaSpeaker speaker, string? detail = null) => Reports.Add(kind);
     }
 }
