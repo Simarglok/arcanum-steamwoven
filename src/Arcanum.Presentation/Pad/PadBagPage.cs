@@ -244,7 +244,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
 
     // Over the details of the thing, in the words of the choice over the world.
     private static IEnumerable<PadElement> Points(PadTurnFromHere turn) => turn is not { InRound: true, Plan: { } plan } ? []
-        : PadTurnWords.Warned(plan).Select((line, i) => new PadElement($"points {i}", PadElementKind.Label, new(PanelLeft, 124 + i * 40, Panel.Width, 36), line.Text, Text) { Detail = line.Detail });
+        : PadTurnWords.Warned(plan).Select((line, i) => new PadElement($"points {i}", PadElementKind.Label, new(PanelLeft, 84 + i * 40, Panel.Width, 36), line.Text, Text) { Detail = line.Detail });
 
     private IEnumerable<PadElement> Carried(AreaInventoryView view) => _panel.Carried(view, ratings: true).Select((row, i) => new PadElement($"carried {i}", PadElementKind.Label, new(Left, 718 + i * 24, ButtonRow.Width, 26), row, Small));
 

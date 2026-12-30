@@ -140,6 +140,8 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public string? Picture { get; init; }
     /// <summary>How many columns and rows a <see cref="PadElementKind.Grid"/> has.</summary>
     public (int Columns, int Rows) Cells { get; init; }
+    /// <summary>Where all of the grid would stand, when its box is only the part in sight; null: all of it is.</summary>
+    public PadBox? WholeGrid { get; init; }
     /// <summary>The cells of a <see cref="PadElementKind.Reach"/>.</summary>
     public PadGroundArea? Reach { get; init; }
     /// <summary>The part of a <see cref="PadElementKind.Scroll"/> that is in sight.</summary>
