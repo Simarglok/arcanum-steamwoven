@@ -40,7 +40,6 @@ public sealed class SessionItemTileUse(SessionSpellCaster caster, ISessionCombat
         var begin = record.Areas.Length > 0 ? record.Areas[0].Targets : 0;
         var life = _caster.HeroLife;
         var active = life is { IsDead: false, IsUnconscious: false };
-        if (active && record.Data.Enabled && SpellUiRules.TargetsInventory(begin)) return (SessionItemUseCast.InventoryTarget, null, null);
         var activation = SpellUiRules.Activate(active, record.Data.Enabled, begin, record.Resist.Aggressive, altHeld: false, shiftHeld: false, actionPointsAllow: true);
         SessionItemUseCast cast;
         SpellCastAttempt attempt;
