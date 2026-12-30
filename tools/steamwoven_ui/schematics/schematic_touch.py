@@ -3,7 +3,9 @@
 The repairs of a record are data: the list `touch` in `prompts/schematic/other-service-touch.json`. Every place is a share of the picture's width and height, as in the request.
 
     {"do": "metal", "area": P, "axis": [A, B], "strength": S}   the marks along a tube run through: averaged along its axis (found between A and B degrees, + is clockwise), then thin strokes and pits
+                                                                "run" (px, default 22) is how far the average reaches, "strokes" (0..1, default 1) how strong the new ones are
     {"do": "metal", "area": P, "strength": S}                   the same without an axis: fine grain is taken out, edges stay
+    {"do": "soften", "area": P, "blur": PX}                     hard-edged islands of tone flow into each other; a fine speckle keeps the surface from being smooth
     {"do": "cover", "area": P, "light": L}                      a hole or a mark becomes surface: its tone runs in from the rim, L (0..1) brighter in the middle
     {"do": "tone", "area": P, "by": T, "below": L}              the area is made darker (T below 0) or lighter by a share, softly at its edge; `below`: only what is darker
                                                                 than L (0..1), so that light parts in it stay
@@ -16,8 +18,8 @@ The repairs of a record are data: the list `touch` in `prompts/schematic/other-s
                                                                 a spoked disc seen from another side: rim on rim, hub on hub, every spoke stays straight
     {"do": "wear", "amount": S}                                 an even dark contour breaks, faint clouds and pits over the whole object
 
-An area P is a polygon [[x, y], ...] or an ellipse {"centre": XY, "radii": XY, "inner": XY}, `inner` (optional) the radii of the hole of a ring. Only `wear` touches anything outside its
-area, and only `cover`, `erase`, `copy` and `disc` change where the object is. Nothing here draws a part: what a repair paints comes from the picture itself. Same input, same output.
+An area P is a polygon [[x, y], ...] or an ellipse {"centre": XY, "radii": XY, "inner": XY}, `inner` (optional) the radii of the hole of a ring. A repair joins its surroundings softly: nothing changes
+more than about 2 units of the picture outside its area, except by `wear`. Only `cover`, `erase`, `copy` and `disc` change where the object is. Nothing here draws a part: what a repair paints comes from the picture itself. Same input, same output.
 """
 from __future__ import annotations
 
@@ -36,13 +38,18 @@ FEATHER = 1.5                            # px: how softly a repair joins its sur
 CONTOUR = 4.0                            # px: the width of a drawn contour
 PLACES = {"at", "source", "hub", "source_hub", "radii", "source_radii"}
 TOOLS = {                                # repair -> the fields it needs, the fields it may have
-    "metal": ({"area", "strength"}, {"axis"}), "cover": ({"area"}, {"light"}), "tone": ({"area", "by"}, {"below"}), "erase": ({"area"}, set()),
+    "metal": ({"area", "strength"}, {"axis", "run", "strokes"}), "soften": ({"area", "blur"}, set()), "cover": ({"area"}, {"light"}), "tone": ({"area", "by"}, {"below"}), "erase": ({"area"}, set()),
     "copy": ({"area", "at", "source"}, {"matrix", "scale", "turn", "keep", "raw"}),
     "disc": ({"at", "radii", "hub", "source", "source_radii", "source_hub"}, {"raw"}), "wear": ({"amount"}, set())}
 
 
 def check(touches: list[dict]) -> None:
     """Raise ValueError for a repair the module does not know or a place outside the picture."""
+    def size(value, name):
+        place(value, name)
+        if not all(0 < float(v) for v in value):
+            raise ValueError(f"touch {name}: radii {value} must be over 0")
+
     def place(value, name):
         if len(value) != 2 or not all(0 <= float(v) <= 1 for v in value):
             raise ValueError(f"touch {name}: {value} is not a place in the picture (shares 0..1)")
@@ -56,21 +63,26 @@ def check(touches: list[dict]) -> None:
             if key in touch:
                 area = touch[key]
                 if isinstance(area, dict):
-                    for part in ("centre", "radii", *(("inner",) if "inner" in area else ())):
-                        place(area[part], name)
+                    if not {"centre", "radii"} <= set(area) <= {"centre", "radii", "inner"}:
+                        raise ValueError(f"touch {name}: an ellipse has centre, radii and perhaps inner, not {sorted(area)}")
+                    place(area["centre"], name)
+                    for part in set(area) - {"centre"}:
+                        size(area[part], name)
                 elif len(area) < 3:
                     raise ValueError(f"touch {name}: a polygon has at least three points")
                 else:
                     for point in area:
                         place(point, name)
         for key in PLACES & fields:
-            place(touch[key], name)
+            (size if key.endswith("radii") else place)(touch[key], name)
         for hub, centre, radii in (("hub", "at", "radii"), ("source_hub", "source", "source_radii")):
             if hub in touch and np.hypot(*((np.array(touch[hub]) - touch[centre]) / touch[radii])) >= 0.95:
                 raise ValueError(f"touch {name}: {hub} lies outside the rim")
-        for key in ("strength", "light", "amount", "below"):
+        for key in ("strength", "light", "amount", "below", "strokes"):
             if key in touch and not 0 <= float(touch[key]) <= 1:
                 raise ValueError(f"touch {name}: {key} {touch[key]} is not 0..1")
+        if not 1 <= float(touch.get("run", 22)) <= 200 or not 1 <= float(touch.get("blur", 1)) <= 40:
+            raise ValueError(f"touch {name}: run is 1..200 px, blur 1..40 px")
         if not -1 <= float(touch.get("by", 0)) <= 1:
             raise ValueError(f"touch {name}: by {touch['by']} is not -1..1")
 
@@ -165,11 +177,11 @@ def _metal(rgb, alpha, touch, rng, raw):
             return float((np.diff(smooth.mean(-1), axis=0)[weight[1:] > 0.99] ** 2).mean())
 
         axis = max(np.arange(float(touch["axis"][0]), float(touch["axis"][1]) + 0.01, 0.5), key=sharp)
-        surface, weight = along(axis, 22, rgb)
+        surface, weight = along(axis, float(touch.get("run", 22)), rgb)
         thin = _unit(ndi.gaussian_filter(rng.normal(size=weight.shape), (0.7, 18)))
         gate = np.clip(_unit(ndi.gaussian_filter(rng.normal(size=weight.shape), (5, 30))) * 0.5 + 0.6, 0, 1.3)
         pits = _pits(rng, weight > 0.99, 900, (0.7, 1.3))
-        surface = surface * (1 + 0.055 * thin * gate - 0.3 * pits)[..., None]
+        surface = surface * (1 + float(touch.get("strokes", 1)) * (0.055 * thin * gate - 0.3 * pits))[..., None]
         c, s = np.cos(np.radians(axis)), np.sin(np.radians(axis))
         yy, xx = np.mgrid[:alpha.shape[0], :alpha.shape[1]].astype(float)
         back = [-(xx - cx) * s + (yy - cy) * c + reach, (xx - cx) * c + (yy - cy) * s + reach]
@@ -196,6 +208,14 @@ def _metal(rgb, alpha, touch, rng, raw):
     joined = ndi.gaussian_filter(ndi.binary_erosion(inside, iterations=2).astype(float), FEATHER) * inside
     f = (joined * float(touch["strength"]))[..., None]
     return rgb * (1 - f) + surface * f, alpha
+
+
+def _soften(rgb, alpha, touch, rng, raw):
+    blur, solid = float(touch["blur"]), (alpha > 0.98).astype(float)
+    smooth = _mean(rgb, solid, lambda z: ndi.gaussian_filter(z, blur))
+    speckle = 0.6 * _unit(ndi.gaussian_filter(rng.normal(size=alpha.shape), 2.2)) + 0.5 * _unit(ndi.gaussian_filter(rng.normal(size=alpha.shape), 0.9))
+    f = (ndi.gaussian_filter(mask_of(touch["area"], alpha.shape), 2 * FEATHER) * solid)[..., None]
+    return rgb * (1 - f) + smooth * (1 + 0.16 * speckle)[..., None] * f, alpha
 
 
 def _cover(rgb, alpha, touch, rng, raw):
@@ -303,7 +323,7 @@ def _wear(rgb, alpha, touch, rng, raw):
     return out, alpha
 
 
-STEPS = {"metal": _metal, "cover": _cover, "tone": _tone, "erase": _erase, "copy": _copy, "disc": _disc, "wear": _wear}
+STEPS = {"metal": _metal, "soften": _soften, "cover": _cover, "tone": _tone, "erase": _erase, "copy": _copy, "disc": _disc, "wear": _wear}
 
 
 def apply(rgb: np.ndarray, alpha: np.ndarray, touches: list[dict], seed: int) -> tuple[np.ndarray, np.ndarray]:

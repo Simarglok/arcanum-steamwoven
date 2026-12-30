@@ -64,6 +64,8 @@ def stack(rows: list[Image.Image]) -> Image.Image:
 
 def write(records: list[Image.Image], beside: list[Image.Image], out: Path) -> list[Path]:
     """`sheet-1.png` and on, `ROWS` records each and, where there is one, its accepted drawing below."""
+    if len(beside) > -(-len(records) // ROWS):
+        raise ValueError(f"{len(beside)} accepted drawings for {-(-len(records) // ROWS)} sheets: one a sheet")
     out.mkdir(parents=True, exist_ok=True)
     made = []
     for number, start in enumerate(range(0, len(records), ROWS)):

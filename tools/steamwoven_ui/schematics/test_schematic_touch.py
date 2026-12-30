@@ -77,6 +77,17 @@ class Repairs(unittest.TestCase):
                 spot = np.s_[round(0.45 * H):round(0.55 * H), round(0.35 * W):round(0.65 * W)]
                 self.assertLess(after[0][spot].mean(-1).std(), before[0][spot].mean(-1).std() * (0.7 if extra else 1.0))
 
+    def test_soften_joins_hard_islands_and_leaves_the_rest(self):
+        def islands(pen):
+            for x in range(700, 1600, 60):
+                pen.rectangle((x, 700, x + 30, 1000), fill=(60, 30, 10))
+        area = [[0.35, 0.45], [0.6, 0.45], [0.6, 0.55], [0.35, 0.55]]
+        before, after = touch.key(scene(draw=islands)), run(scene(draw=islands), {"do": "soften", "area": area, "blur": 12})
+        self.outside(before, after, area)
+        spot = np.s_[round(0.48 * H):round(0.52 * H), round(0.4 * W):round(0.55 * W)]
+        self.assertLess(after[0][spot].mean(-1).std(), before[0][spot].mean(-1).std() / 2)
+        self.assertGreater(after[0][spot].mean(-1).std(), 2)
+
     def test_cover_closes_a_hole_and_refuses_the_open_edge(self):
         hole = scene(draw=lambda pen: pen.ellipse((1100, 820, 1200, 920), fill=(0, 255, 0)))
         area = {"centre": [0.4991, 0.5035], "radii": [0.03, 0.04]}
@@ -141,8 +152,9 @@ class Repairs(unittest.TestCase):
 class Data(unittest.TestCase):
     def test_the_repairs_in_the_library_are_known_and_every_picture_says_who_drew_it(self):
         records, known = other.load_touch(), schematic_run.schematic_arts()
-        asked = {art for art, record in other.load()["records"].items() if "done" not in record}
-        self.assertEqual(set(records), asked)
+        described = other.load()["records"]
+        self.assertLessEqual({art for art, record in described.items() if "done" not in record}, set(records))
+        self.assertLessEqual(set(records), set(described))                  # an installed record keeps its repairs: they rebuild it
         for art, record in records.items():
             with self.subTest(art=art):
                 self.assertIn(int(art), known)
@@ -152,8 +164,8 @@ class Data(unittest.TestCase):
                     self.assertTrue(change["why"])
 
     def test_a_wrong_repair_is_refused(self):
-        for bad in ({"do": "paint", "area": BOX}, {"do": "erase"}, {"do": "erase", "area": BOX[:2]}, {"do": "erase", "area": [[0, 0], [2, 0], [0, 1]]},
-                    {"do": "metal", "area": BOX, "strength": 3}, {"do": "tone", "area": BOX, "by": -2}, {"do": "wear", "amount": 0.5, "area": BOX},
+        for bad in ({"do": "paint", "area": BOX}, {"do": "erase"}, {"do": "erase", "area": {"radii": [0.1, 0.1]}}, {"do": "erase", "area": {"centre": [0.5, 0.5], "radii": [0, 0.1]}}, {"do": "erase", "area": BOX[:2]}, {"do": "erase", "area": [[0, 0], [2, 0], [0, 1]]},
+                    {"do": "metal", "area": BOX, "strength": 3}, {"do": "tone", "area": BOX, "by": -2}, {"do": "soften", "area": BOX, "blur": 90}, {"do": "wear", "amount": 0.5, "area": BOX},
                     {"do": "copy", "area": BOX, "at": [0, 0], "source": [0, 0], "turn": 5, "matrix": [[1, 0], [0, 1]]},
                     {"do": "disc", "at": [0.5, 0.5], "radii": [0.1, 0.1], "hub": [0.6, 0.5], "source": [0.5, 0.5], "source_radii": [0.1, 0.1], "source_hub": [0.5, 0.5]}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):

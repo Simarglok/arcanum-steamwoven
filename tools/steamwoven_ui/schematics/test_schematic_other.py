@@ -195,6 +195,8 @@ class Acceptance(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             made = page.write([Image.new("RGB", (100, 50))] * 4, [Image.new("RGB", (90, 20))], Path(folder))
             self.assertEqual([Image.open(p).size for p in made], [(100, 170), (100, 50)])
+            with self.assertRaisesRegex(ValueError, "one a sheet"):
+                page.write([Image.new("RGB", (100, 50))], [Image.new("RGB", (90, 20))] * 2, Path(folder))
         self.assertEqual(other.parse_close("618=200,20,90,110"), (618, (200, 20, 90, 110)))
         for bad in ("618", "618=1,2,3", "618=280,0,30,10", "618=0,0,0,5"):
             with self.subTest(bad=bad), self.assertRaises(ValueError):

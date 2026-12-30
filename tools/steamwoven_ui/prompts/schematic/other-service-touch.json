@@ -6,7 +6,9 @@
    {"do": "metal", "why": "the same, the muzzle", "area": [[0.852, 0.146], [0.912, 0.114], [0.917, 0.15], [0.927, 0.178], [0.872, 0.204], [0.858, 0.18]], "axis": [-24, -14], "strength": 0.8}
   ]},
   "526": {"drawn_by": "another service; the file is named Gemini_Generated_Image"},
-  "529": {"drawn_by": "another service; the file is named Gemini_Generated_Image"},
+  "529": {"drawn_by": "another service; the file is named Gemini_Generated_Image", "touch": [
+   {"do": "soften", "why": "the stain is drawn as hard-edged islands; the original has a soft mottled dark", "area": [[0.8117, 0.7822], [0.8183, 0.7511], [0.8417, 0.7444], [0.8717, 0.7489], [0.8983, 0.7422], [0.9083, 0.7556], [0.905, 0.7778], [0.8883, 0.7844], [0.8833, 0.8044], [0.885, 0.8267], [0.8817, 0.8311], [0.855, 0.8533], [0.8217, 0.8511], [0.8067, 0.8533], [0.8083, 0.8311], [0.8, 0.8222], [0.8083, 0.8089]], "blur": 6}
+  ]},
   "540": {"drawn_by": "another service; the file is named Gemini_Generated_Image"},
   "544": {"drawn_by": "another service; the file is named Gemini_Generated_Image"},
   "618": {"drawn_by": "another service; the file is named Gemini_Generated_Image. Asked with work/ARC-UI-6347/prototype/618-redraw/prompt.txt, whose layout sample was put together from result 621; the muffler's front is redrawn by script (the owner, 2026-12-30)", "touch": [
@@ -28,7 +30,7 @@
   "719": {"drawn_by": "another service; the file is named Gemini_Generated_Image"},
   "720": {"drawn_by": "another service; the file is named Gemini_Generated_Image"},
   "722": {"drawn_by": "another service; the file is named Gemini_Generated_Image", "touch": [
-   {"do": "metal", "why": "blued steel, not wood", "area": [[0.128, 0.146], [0.262, 0.222], [0.655, 0.447], [0.666, 0.47], [0.67, 0.5], [0.658, 0.535], [0.62, 0.53], [0.105, 0.262], [0.118, 0.21]], "axis": [18, 28], "strength": 0.9}
+   {"do": "metal", "why": "blued steel, not wood", "area": [[0.128, 0.146], [0.262, 0.222], [0.657, 0.446], [0.673, 0.468], [0.679, 0.5], [0.668, 0.538], [0.645, 0.536], [0.62, 0.53], [0.105, 0.262], [0.118, 0.21]], "axis": [18, 28], "strength": 1, "run": 95, "strokes": 0.6}
   ]},
   "723": {"drawn_by": "another service; the file is named Gemini_Generated_Image", "touch": [
    {"do": "erase", "why": "four feather tufts were drawn, the original has three", "area": [[0.9115, 0.7805], [0.928, 0.7735], [0.933, 0.7795], [0.94, 0.786], [0.9555, 0.7893], [0.962, 0.79], [0.972, 0.8065], [0.935, 0.8075], [0.92, 0.8065], [0.9088, 0.794]]},
@@ -44,6 +46,7 @@
    {"do": "wear", "why": "an even dark contour", "amount": 0.35}
   ]},
   "741": {"drawn_by": "Drawn again by another service, the owner's file of 2026-12-30; the first picture (Grok) is not used", "touch": [
+   {"do": "copy", "why": "the original has a round hole with a rim in the mouth; it is the picture's own open hole", "area": {"centre": [0.061, 0.1031], "radii": [0.0197, 0.0262]}, "at": [0.061, 0.1031], "source": [0.1653, 0.2036]},
    {"do": "wear", "why": "an even dark contour", "amount": 0.35}
   ]},
   "743": {"drawn_by": "Nano Banana 3 (the owner's words)", "touch": [
