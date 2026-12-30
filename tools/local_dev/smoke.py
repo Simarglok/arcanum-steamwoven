@@ -194,6 +194,7 @@ STAGE_PASS = {
     "hd-text": "ARC-UI-4283 native-smoke hd-text PASS",
     "interface-fonts": "ARC-UI-6533 native-smoke interface-fonts PASS",
     "pad": "ARC-GPAD-6639 native-smoke pad PASS",
+    "pad-map": "native-smoke pad-map PASS",
     "direct-warm": "ARC-RENDER-3095 native-smoke direct-warm PASS",
     "sleep": "ARC-WORLD-1160 native-smoke sleep PASS",
     "bed": "ARC-WORLD-1162 native-smoke bed PASS",
@@ -351,6 +352,7 @@ HERO_STAGES = frozenset({
     "object-art",
     "pad",
     "pad-choice",
+    "pad-map",
     "pad-target",
     "pad-target-menu",
     "perf",
@@ -453,6 +455,7 @@ ALONE_STAGES = frozenset({
     "options",
     "pad",
     "pad-choice",
+    "pad-map",
     "pad-target",
     "pad-target-menu",
     "perf",
@@ -700,6 +703,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "script-critters": _needs(**_MAIN_ONLY),
     "script-eye-candy": _needs(**_MAIN_ONLY),
     "weapon-hit": _needs(**_MAIN_ONLY),
+    "pad-map": _needs(sector=WILD),  # travels over the land with a simulated pad; starts again on the first window after `encounters`
     "encounters": _needs(sector=WILD),  # moves the clock by days and ends with the hero landed elsewhere; the wilderness sector has no named area or town map
     "worn-light": _needs(),
     "relight": _needs(map=CAVE),
