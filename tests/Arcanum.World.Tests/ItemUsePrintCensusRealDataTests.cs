@@ -7,7 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-SCRIPT-6691 opt-in census (<c>DAT_ROOT</c>, the game folder; ledger IS2, PW1): the use scripts (point 1) of the installed items that hold a print line (24), themselves or in a script they call.
+/// The use scripts (point 1) of the installed items that hold a print line (24), themselves or in a script they call. Opt-in census (<c>DAT_ROOT</c>, the game folder; ledger R6691-2, ARC-SCRIPT-6691).
 /// Numbers only: script and prototype numbers, item types and counts, no original text.
 /// </summary>
 [TestClass]
@@ -64,6 +64,6 @@ public sealed class ItemUsePrintCensusRealDataTests
             Console.WriteLine($"ITEM-USE-PRINT script {script}: {string.Join(", ", lines)}; held by {string.Join(", ", held.Take(6).Select(p => $"{p.Key} x{p.Value}"))}{(held.Count > 6 ? $" and {held.Count - 6} more" : string.Empty)}");
         }
         Console.WriteLine($"ITEM-USE-PRINT {printing.Count} of {holders.Count} use scripts print; food script prints: {printing.Contains(30282)}");
-        Assert.IsTrue(printing.Count > 0, "some item's use script prints a line");
+        CollectionAssert.AreEqual(new[] { 1946, 2978, 3047 }, printing, "the use scripts of installed items that print");
     }
 }
