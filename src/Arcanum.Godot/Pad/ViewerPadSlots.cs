@@ -86,6 +86,7 @@ internal sealed class ViewerPadSlots(ViewerScene scene, IViewerPadSlotsPort clie
         var told = slot.Why?.Told ?? (entry.Kind switch
         {
             HotkeyKind.Item when does == HotkeyItemAction.Use => came,
+            HotkeyKind.Item when does == HotkeyItemAction.Hold && came is not null && choice.ThingInHand is null => PadUseWords.NotThrown(slot.Name),
             HotkeyKind.Skill when (SkillBarButton)entry.Index != SkillBarButton.Prowling => "Not possible now.",
             _ => null,
         });
@@ -110,6 +111,7 @@ internal sealed class ViewerPadSlots(ViewerScene scene, IViewerPadSlotsPort clie
     public bool TooDear(int spell) => game.Caster?.ForecastCast(spell, null, SpellLocation.None) is { Outcome: SpellCastAttemptOutcome.CannotAfford };
     public string ItemName(string item) => game.ItemAim.NameOf(item);
     public HotkeyItemAction? ItemAction(string item) => client.PlanOf(item)?.Action;
+    public int ThrowCost => scene.Session?.QueryHeroThrowCost() ?? 0;
     public string SkillName(SkillBarButton skill) => client.SkillName((int)skill);
     public bool Prowls => scene.Session?.IsConcealed(SessionCombatant.Hero) == true;
 }

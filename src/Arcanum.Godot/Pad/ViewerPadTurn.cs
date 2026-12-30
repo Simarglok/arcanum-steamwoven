@@ -67,6 +67,9 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     /// <summary>The hero has the turn and does nothing else: the pad may order.</summary>
     public bool Acts => InRound && !client.Combat.AnotherHasTheTurn && client.Combat.HeroIdle && !game.PressHeld;
 
+    /// <summary>What a throw takes of the hero's turn: he throws from where he stands.</summary>
+    public PadTurnFromHere Throw => InRound && scene.Session is { } session ? new(true, client.PlanTurn(world.Unseen).Here(session.QueryHeroThrowCost())) : default;
+
     /// <summary>What the turn knows of the orders of a thing's menu.</summary>
     /// <param name="asSeen">The plans as they may be told, else those the hero goes by.</param>
     internal PadTurnMenu MenuOf(PadNearThing thing, bool asSeen)

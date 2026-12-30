@@ -16,6 +16,8 @@ public enum PadBagOrder
     Use,
     /// <summary>The use of a thing that asks for its target, as by the window's sign of use.</summary>
     Aim,
+    /// <summary>The thing is taken in hand to be thrown, as by the window's sign of use. The page closes and the choice of a target opens.</summary>
+    Throw,
     Read, PickLock, Repair,
     /// <summary>Gives the thing to the spell or the item that waits for one.</summary>
     Choose,
@@ -40,7 +42,7 @@ public static class PadBagReleases
     {
         PadBagOrder.Wear => new(AreaInventoryDropKind.Wear, new(item, null, 0), Slot: slot),
         PadBagOrder.TakeOff => new(AreaInventoryDropKind.TakeOffTo, new(item, slot, 0)),
-        PadBagOrder.Aim => new(AreaInventoryDropKind.UseIcon, new(item, slot, 0)),
+        PadBagOrder.Aim or PadBagOrder.Throw => new(AreaInventoryDropKind.UseIcon, new(item, slot, 0)),
         PadBagOrder.Move => new(AreaInventoryDropKind.GridMove, new(item, null, 0), GridSlot: cell),
         PadBagOrder.PutBack => new(AreaInventoryDropKind.PutBack, new(item, slot, 0)),
         PadBagOrder.Drop => new(AreaInventoryDropKind.DropToGround, new(item, slot, 0)),
@@ -54,6 +56,8 @@ public interface IPadBagPort : IPadThingsPort
     AreaItemUseFacts? UseFacts(string item);
     /// <summary>What a repair with the skill would do; null when nothing is told ahead.</summary>
     SessionRepairForecast? RepairForecast(string item);
+    /// <summary>What a throw would take of the hero's turn; the default outside a round.</summary>
+    PadTurnFromHere Throw { get; }
     /// <summary>The spell or the item that waits for a thing takes this one.</summary>
     bool Fits(string item);
     /// <param name="words">What the player is told, from what the window shows after the act and what the session answered; without it the line the act wrote stands there.</param>
@@ -73,7 +77,7 @@ public interface IPadBagPort : IPadThingsPort
 /// <param name="holds">Whether what is held has to be held; null: it has.</param>
 public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice, Func<IPadLayers> layers, PadPutPage? put = null, Func<PadHoldMode>? holds = null) : IPadPage
 {
-    public const string Main = "main", More = "more", Take = "take up", ToButton = "to a button", Sort = "sort", SortRow = "sort row", Menu = "bag menu", SortWord = "Put in order";
+    public const string Main = "main", More = "more", Take = "take up", ToButton = "to a button", Sort = "sort", SortRow = "sort row", Menu = "bag menu", SortWord = "Put in order", ThrowWord = "Throw";
     /// <summary>The seconds the left stick is held until the bag is put in order (the owner, 2026-12-29).</summary>
     public const double SortAfter = 1.5;
     /// <summary>The row under the body, beside the lowest cells.</summary>
@@ -281,9 +285,19 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
     }
 
     // Nearly every use in the game asks for a target. Food and what heals go to the hero at once, as by the right button; a scroll or a device could harm him, so it asks.
-    // A thing whose use is a throw has no entry yet (#6684).
-    private (string Word, Action Do)? UseOf(AreaInventoryView view, string item) => bag.UseFacts(item) is not { CanUseBox: true, UseIsThrow: false } facts ? null
-        : ("Use", () => Use(view, Asks(facts) ? PadBagOrder.Aim : PadBagOrder.Use, item));
+    // A thing whose use is a throw is thrown.
+    private (string Word, Action Do)? UseOf(AreaInventoryView view, string item) => bag.UseFacts(item) is not { CanUseBox: true } facts ? null
+        : facts.UseIsThrow ? (ThrowWord, () => Throw(view, item)) : ("Use", () => Use(view, Asks(facts) ? PadBagOrder.Aim : PadBagOrder.Use, item));
+
+    // The game would take the turn of a hero who cannot pay for the throw, so it is not begun.
+    private void Throw(AreaInventoryView before, string item)
+    {
+        var name = _panel.NameOf(before, item);
+        if (bag.Throw.Refusal is { } why) { frame.Tell($"You cannot throw {name}: {why}"); return; }
+        // What was told of the last act does not go along to the choice of a target.
+        frame.Tell(string.Empty);
+        bag.Order(PadBagOrder.Throw, item, words: (_, _) => PadUseWords.NotThrown(name));
+    }
 
     private static bool Asks(AreaItemUseFacts facts) => facts.Wearable || facts.NeedsTarget && facts is not ({ Type: AreaItemUseFacts.FoodType } or { HealingKit: true });
 
@@ -306,10 +320,15 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         if (bag.View is not { } view || ThingAt(view, id) is not { } item) return [];
         var entries = new List<PadShortListEntry>();
         void Add(string name, string detail, bool grey, Action act) => entries.Add(new(new("do " + name, name) { Detail = detail, Grey = grey }, act));
-        if (MainOf(view, id) is { } main) Add(main.Word, string.Empty, false, main.Do);
+        void AddUse((string Word, Action Do) use)
+        {
+            var turn = use.Word == ThrowWord ? bag.Throw : default;
+            Add(use.Word, turn.Refusal ?? turn.Takes, turn.Refusal is not null, use.Do);
+        }
+        if (MainOf(view, id) is { } main) AddUse(main);
         var facts = bag.UseFacts(item);
         // A worn thing or one to wear can have a use besides.
-        if (facts is { Wearable: true } && UseOf(view, item) is { } use) Add(use.Word, string.Empty, false, use.Do);
+        if (facts is { Wearable: true } && UseOf(view, item) is { } use) AddUse(use);
         if (facts is { NeedsTarget: true, CanUseBox: true, Wearable: false, UseIsThrow: false, Lockpick: false })
         {
             var asks = Asks(facts);
