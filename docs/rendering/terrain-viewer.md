@@ -107,12 +107,15 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
 - **How it is made.** `src/Arcanum.Presentation/Launcher` holds what the launcher says and offers, without Godot (ARC-UI-6743): `LauncherModel.Page` makes each page from the present state (`LauncherState`, which `LauncherPanel.State` gives),
   `LauncherWork` the installation under way with its steps and its question, `LauncherPrompts` what A does and where B leads, `LauncherWay` the way between the pages. `LauncherView` draws it (`LauncherRow` one row, `LauncherLook` sizes and
   colours in units of a height of 1080), `LauncherPanel` turns presses into requests to the host. A row stays the same control while its line stays, so a press is never lost to a change of the state.
-- **Values.** Left and right change the value of the line in focus, one step for each press, with the signs ‹ and › at that line alone and only while that way leads somewhere; a value that asks for a folder is passed over. A leads to the
+- **Values.** Left and right change the value of the line in focus, one step for each press and held on with the repeat of the lists (`PadSteps`: after 0.4 s, then every 0.1 s; a key with the system's), with the signs ‹ and › at that line alone and only while that way leads somewhere; a value that asks for a folder is passed over. A leads to the
   values at the right, B back; mouse and finger press a value directly. The window changes when its value has rested for 0.8 s (`LauncherPanel.WindowRest`), or at once with Play, Quit or a direct press.
 - **An installation has the screen to itself:** the steps, the bar with numbers, what becomes of the game, and Cancel with the focus; Play stays only beside the download of a build. Afterwards the focus is where it was, and after an unpacked
   or copied game on Play. A press that began within 250 ms after such a change, or after a page that a press opened, does nothing.
-- **Not in the new form yet** ([#6745](https://github.com/Simarglok/arcanum-steamwoven/issues/6745)): HD effects, HD fonts, the steps for Steam (all three opened by their line, on paper, with the button that leads back) and the list of folders.
-  The size of the text (100, 125 or 150 %) and the free edge of a television come from the game's options [Pad Text and Pad Margin](../input/controller-schemes.md#the-size-of-the-text-and-the-margin-arc-gpad-6627), for every device; HD effects, HD fonts, the steps for Steam and the list of folders keep their size. Details longer than their place have a bar and are read with the right stick, the wheel or a finger.
+- **The pages below another (ARC-UI-6745)** are lines of the model like the rest: HD effects and HD fonts below HD, "Install from Steam" and the list of folders below Game (or below whoever opened them, where B leads back to). What must stay in sight stands above the details, however
+  long they are (`LauncherAside`): the live sample of the effects, the sample of the font in focus, and the stages of the copy from Steam with the present one in words. Mouse and finger, which have no prompts, get a button there, "To HD" or in the list of folders "Cancel".
+- **Signs beside the pages.** With the pad in hand LB and RB (its own signs) stand at the ends of the row of pages, with the keys Q and E; one that leads nowhere leaves its place empty. Mouse and finger have none.
+- **Paths.** A path in a line is cut in its middle to 32 characters (`LauncherModel.Short`: where it begins and its last folders) and wraps only behind a stroke; at the right it stands whole.
+- **Size.** The size of the text (100, 125 or 150 %) and the free edge of a television come from the game's options [Pad Text and Pad Margin](../input/controller-schemes.md#the-size-of-the-text-and-the-margin-arc-gpad-6627), for every device and every page. Details longer than their place have a bar and are read with the right stick, the wheel or a finger.
 - **The window** is filled to its edges while the launcher is open (the stretch aspect `expand`); before, a window wider than 16:10 had bars beside it. The game sets its own.
 - **Checked** by `LauncherInventoryTests` (every row of the layout's table), `LauncherModelTests` and the launcher self-test (`LauncherScreenForSelfTest`): every line of the model is drawn, every line and value is reached with the cross and whole in view,
   nothing is cut, too small or over another part, at 1920x1080 and 1280x800 with the text at 100, 125 and 150 %, HD on and off, one and two monitors, with and without a game folder; the presses are counted. `ARC_LAUNCHER_SCREEN_SHOTS=DIR` saves the
@@ -125,11 +128,11 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   not cut off. The rule of one second below stays. Play still stops the download of a build and Quit everything, without a question.
 - **HD effects (ARC-UI-6538).** The settings of `HdEffects`, saved at once in the settings file and read only with HD On; an unknown or missing value is the default. The
   [glow of the bottom strip](../ui/steamwoven-interface-trd.md) (ARC-UI-5807): Off/On (`strip glow`, off by default, the line of the former box "Lamp glow"), the strength Weak/Medium/Strong (`strip glow strength`, Medium), the experience lamps, the
-  health column and the fatigue column each Off/On (`strip glow lamps`, `strip glow health`, `strip glow fatigue`, on) and the smooth change of the levels (`strip glow smooth`, on); these rows take no choice while the glow is off. The
+  health column and the fatigue column each Off/On (`strip glow lamps`, `strip glow health`, `strip glow fatigue`, on) and the smooth change of the levels (`strip glow smooth`, on); these lines say "Needs the glow On." while it is off. The
   [light of the world](area-lighting.md#relit-look-numbers-by-surface-and-light-source-arc-render-2208), A, B or C for the ground and floors, for walls, scenery, items and roofs, and for people with the light sources (`hd light ground`, `hd light objects`,
-  `hd light people`: `a`, `b`, `c`; A by default). **Back to defaults** resets this page alone; **Reset settings** leaves it alone. Beside the rows of the glow a live sample shows both columns and the first lamps, drawn by the
-  views and the shader of the game over the kit's strip, with new levels every three seconds; without the kit's strip or the game's art it is left out. Opened by the line "HD effects" of the page HD. Check: the launcher self-test (every row, the defaults, reach by
-  arrows, Tab and pointer at 1280x800) and the `launcher` smoke stage, which with `ARC_STEAMWOVEN_KIT` compares the sample's light and with `ARC_LAUNCHER_EFFECTS_SHOTS=DIR` saves the pages at 1280x800 and 1920x1080.
+  `hd light people`: `a`, `b`, `c`; A by default). **Back to defaults** resets this page alone; **Reset settings** leaves it alone. At the right, always in sight, a live sample shows both columns and the first lamps, drawn by the
+  views and the shader of the game over the kit's strip, with new levels every three seconds; without the kit's strip or the game's art it is left out. Opened by the line "HD effects" of the page HD. Check: the launcher self-test (every line, the defaults, reach
+  and fit with the other pages) and the `launcher` smoke stage, which with `ARC_STEAMWOVEN_KIT` compares the sample's light and with `ARC_LAUNCHER_EFFECTS_SHOTS=DIR` saves the pages at 1280x800 and 1920x1080.
 - **HD lines (ARC-UI-143, ARC-RENDER-2076, ARC-UI-2174).** The page HD has two lines (a third, the experimental generated interface, was removed by ARC-UI-3142: HD On is the Steamwoven interface, HD Off the Original look) (the Game page of the options window had them until ARC-UI-146), one row of choices each:
   **HD** Off/On (the one HD setting, the `hd` line of `arcanum.cfg`, 0 or 1: On turns on the HD interface art and fonts and the relit night look, [relit look](area-lighting.md#relit-look-arc-render-2060),
   together and nothing else; Off is final: the pure Original look, nothing of HD read or drawn, no switch in the game, ARC-UI-6534), **HD pack** Auto/Game/Custom (only where the interface pack is read from: the `hd pack` and `hd pack path` lines,
@@ -184,9 +187,9 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   progress, Cancel and refusal. Without that description the line only names the file, and the player picks it by hand. The log (`ARC-DEV-6659`) has no name of a folder or a file.
   A start straight into the game does not look. The words are in `LauncherHdArchiveScreen`; checked by `HdArchiveLookTests`, `LauncherHdArchiveScreenTests`, `LauncherSettingsTests` and the launcher self-test. Not tried on a Windows device yet.
 - **Keys and gamepad (ARC-DEV-6399, ARC-UI-6744).** Everything that can be pressed takes the focus: Tab, the arrows and a gamepad's cross move it, Enter, Space and the pad's lower button press. Q and E turn the pages as LB and RB do, Esc goes back as B does (on Quit it shows the desktop, as before). B, LB and RB, the prompts, and the launcher's own list of folders for the pad: [the way from the start](../input/controller-schemes.md#from-the-start-to-the-end-arc-gpad-6624).
-- **HD fonts (ARC-UI-6532).** A page below HD, opened by its line with HD On: the general text (next entry) and the eight [places of the interface](../ui/steamwoven-interface-fonts.md#the-other-variants-arc-ui-6554), each with a list of its fonts
-  and a sample drawn by the game's own code with the letters of the chosen game folder. A list holds only fonts whose file is here: those of the HD pack only while the pack in use has them. A chosen font that is missing stays stored, and the row
-  shows the one that stands in for it. A choice is saved at once (`hdTextFont`, `hdPlaceFonts` of the `launcher` line) and the game that Play starts draws it; **Back to defaults** resets this page alone, and Reset settings leaves it alone. Without a ready game folder there are no samples.
+- **HD fonts (ARC-UI-6532).** A page below HD, opened by its line with HD On: the general text (next entry) and the eight [places of the interface](../ui/steamwoven-interface-fonts.md#the-other-variants-arc-ui-6554), each a line with its fonts
+  and, always in sight, a sample drawn by the game's own code with the letters of the chosen game folder. A line offers only fonts whose file is here: those of the HD pack only while the pack in use has them. A chosen font that is missing stays stored, and the line
+  shows the one that stands in for it and says which is missing. A choice is saved at once (`hdTextFont`, `hdPlaceFonts` of the `launcher` line) and the game that Play starts draws it; **Back to defaults** resets this page alone, and Reset settings leaves it alone. Without a ready game folder there are no samples.
 - **HD text font (ARC-UI-4332, owner 2026-12-09).** The first row of the page **HD fonts** (since ARC-UI-6532, before at the end of the HD pack line), saved at once as `hdTextFont` of the `launcher` line
   (`alegreya`, `cantora`, `yrsa`, `gentium`, `grenze`, `old`, `original`; a missing or unknown value is `alegreya`). It picks the face that draws every text of the original's Flare12 (art 229) with HD on
   ([fonts](../ui/hd-text-fonts-pilot.md#owners-choice)): Alegreya SemiBold (default), Cantora One, Yrsa SemiBold, Gentium Book Plus Bold, Grenze SemiBold, each at its own pilot size, or "Old HD font" (the pack's redrawn bitmap font, as before #4283, offered with a pack in use), or "Original font" (the original's frames, ARC-UI-6532). The
@@ -236,27 +239,27 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   run wrote stay in the target (the player empties it or picks another). It builds no prototypes: they come at the first Play
   (ARC-DEV-069, next bullet).
 - **Install from Steam…** (ARC-DEV-3515, ARC-DEV-3519) is for a player who owns Arcanum on Steam (app 500810, a Windows release
-  with one content depot, 500811). The button shows one panel in place of the help text and of three rarely changed options.
-  The player presses **Open the Steam console** (`steam://open/console`) and **Copy command**
+  with one content depot, 500811). Its page has four steps and a line "If nothing happens".
+  The player presses **Open** (`steam://open/console`) and **Copy**
   (`download_depot 500810 500811`), and pastes it into the console; Steam cannot be driven further from outside. The rest needs
-  no click: the panel marks its stage (Waiting, Downloading, Found, Importing, Done) with a status line under it.
+  no click: above the details the page marks its stage (Waiting, Downloading, Found, Importing, Done) with a status line under it.
   - **Where it looks.** `SteamDepot` (Godot-free, `src/Arcanum.Session/Launcher`) names `steamapps/content/app_500810/depot_500811`
     under each Steam folder and each library folder of its list (`SteamLibraries`, the only Steam file read, paths only). The
     Steam folders are the registry's (`SteamPath`, `InstallPath`) and `Program Files (x86)\Steam` on Windows; on macOS
     `~/Library/Application Support/Steam/Steam.AppBundle/Steam/Contents/MacOS` (where the owner's client put it),
     `~/Library/Application Support/Steam` and a Windows Steam in each CrossOver bottle. The depot keeps the game in its
     `Arcanum/` subfolder (ARC-DEV-3522); it is taken from there.
-  - **The watch.** While the panel is open `SteamDepotWatcher` lists those folders every 2 s off the main thread: local files
+  - **The watch.** While the page is open `SteamDepotWatcher` lists those folders every 2 s off the main thread: local files
     only, no network. A download is finished when it changed during the watch, then kept every file's name, size and write time
     for 15 s, holds all the manifest's 1,199,679,598 bytes, and `SteamDepotImporter.CheckDownload`, the import's own check, accepts it. A folder it refuses for a reason
     waiting cannot change is handed to the import, which names the reason. A finished download from before the watch is offered
-    ("A download from before…") and imported only by the button, and so is one that stopped a little short of the whole. The watch ends when the panel or the
+    ("A download from before…") and imported only by the button, and so is one that stopped a little short of the whole. The watch ends when the page or the
     screen closes, at Play, when an import starts, or by an error; it goes on after an import refused as unfinished, and
-    **Copy command** starts a new one. An open file or folder dialog of the screen holds the import back. An automated
+    **Copy** starts a new one. An open file or folder dialog of the screen holds the import back. An automated
     run without synthetic folders has no watch.
-  - **The target** is shown in the panel: `~/Applications/Arcanum` on macOS, `Games\Arcanum` in the user folder on Windows, or
+  - **The target** is the line "4. Copy into": `~/Applications/Arcanum` on macOS, `Games\Arcanum` in the user folder on Windows, or
     `Arcanum Steam`, `Arcanum Steam 2`… beside it when that holds files; **Change…** picks another new or empty folder.
-  - **The fallbacks.** **Import the download** imports what is there now; **My download is somewhere else…** takes
+  - **The fallbacks.** **Import now** imports what is there now; **It is elsewhere…** takes
     `depot_500811` or its `Arcanum` folder from another place. Every import goes through one method on the main thread that
     refuses a second one.
   - **The import.** `SteamDepotImporter` copies the download off the main thread (Steam owns its content folder and may clear

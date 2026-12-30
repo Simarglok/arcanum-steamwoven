@@ -30,7 +30,7 @@ public sealed partial class AreaProjectileFlights
             // ARC-TECHNOLOGY-1635: a trap's shot flies under the shooter object's row when the shown map has it, else under the stand-in (the cast ids are not entities of the inventory).
             if (resolved && shooter is null && owner.QueryTrapShot(flight.Shot) is not null) shooter = launch.Shooter is { } trapShooter ? live.CastMap?.Row(trapShooter) ?? TrapShooterStandIn : TrapShooterStandIn;
             var critter = resolved && launch.Critter && live.Combat?.Target(owner, launch.Target!) is { Build.Combat: not null } npc ? new HeroShotCritter(npc, null) : null;
-            var obj = resolved && launch.Object ? live.ObjectTargets?.Target(owner, target!.Key, live.Trapped) : null;
+            var obj = resolved && launch.Object ? live.CastMap?.LyingTarget(launch.Target!) ?? live.ObjectTargets?.Target(owner, target!.Key, live.Trapped) : null;
             resolved &= (!launch.Critter || critter is not null) && (!launch.Object || obj is not null);
             if (resolved && AreaProjectile.Rebuild(saved, owner, target!, shooter, thrower, critter, obj) is { } projectile && host.Adopt(projectile))
             {
@@ -50,6 +50,7 @@ public sealed partial class AreaProjectileFlights
     {
         if (entity == AiSchedulerRules.Pc) return HeroRow;
         if (CritterRow(owner, entity) is { } row) return row;
+        if (live.CastMap?.LyingTarget(entity) is { } laid) return laid.Row;
         return live.ObjectTargets is { } objects && objects.KeyOfEntity(entity) is { } key ? objects.Target(owner, key, live.Trapped)?.Row : null;
     }
 }

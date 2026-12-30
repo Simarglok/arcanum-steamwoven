@@ -227,13 +227,6 @@ public sealed class LauncherScreen
         else Say(Describe(result, target), result.Status == GogInstallStatus.Cancelled ? LauncherTrouble.None : LauncherTrouble.Installer);
     }
 
-    /// <summary>ARC-DEV-3515, ARC-DEV-3519: what the player does for "Install from Steam…"; it names nothing of the player's account.</summary>
-    public static string SteamGuideText =>
-        "Install from your own Steam copy (Steam running, signed in to the account that owns Arcanum):\n"
-        + "1. Open the Steam console. If no console shows, quit Steam and start it with the -console option.\n"
-        + "2. Copy the command, paste it into the console and press Enter. Steam downloads about 1.2 GB.\n"
-        + "Keep this screen open: it notices the finished download, copies it into the folder below and chooses it.";
-
     /// <summary>ARC-DEV-3519: where the installation from Steam is (the marked stage of the panel).</summary>
     public SteamInstallStage SteamStage { get; private set; }
     /// <summary>The status line of the Steam panel: the stage in words, or why an import was refused.</summary>
@@ -274,7 +267,7 @@ public sealed class LauncherScreen
     {
         if (Busy) return;
         SteamSay(SteamInstallStage.Found, "Found the finished download.");
-        Say("Press \"Change…\" and pick a new or empty folder to copy the game into, then \"Import the download\".");
+        Say("Press \"Change…\" and pick a new or empty folder to copy the game into, then \"Import now\".");
     }
 
     /// <summary>ARC-DEV-3519: a look at Steam's download folders in words; true when the screen changed.</summary>
@@ -286,13 +279,13 @@ public sealed class LauncherScreen
         var changed = report.State switch
         {
             SteamWatchState.Waiting => SteamSay(SteamInstallStage.Waiting, SteamWaiting),
-            SteamWatchState.Earlier => SteamSay(SteamInstallStage.Found, $"A download from before is in {report.Depot}. Press \"Import the download\" to use it."),
+            SteamWatchState.Earlier => SteamSay(SteamInstallStage.Found, $"A download from before is in {report.Depot}. Press \"Import now\" to use it."),
             SteamWatchState.Downloading => SteamSay(SteamInstallStage.Downloading,
                 $"Steam is downloading: {report.Bytes / (1024 * 1024)} of about {SteamDepot.ManifestBytes / (1024 * 1024)} MB."
                 + (report.Quiet ? " Nothing has changed for a while; look at the Steam console." : "")),
             SteamWatchState.Short => SteamSay(SteamInstallStage.Downloading,
                 $"The download stopped at {report.Bytes / (1024 * 1024)} of about {SteamDepot.ManifestBytes / (1024 * 1024)} MB. "
-                + "If the console says \"Depot download complete\", press \"Import the download\"."),
+                + "If the console says \"Depot download complete\", press \"Import now\"."),
             _ => SteamSay(SteamInstallStage.Found, "Found the finished download. Checking it…"),
         };
         if (stage != SteamStage)
@@ -308,7 +301,7 @@ public sealed class LauncherScreen
     /// <summary>The watch ended by an error; the button still works.</summary>
     public void SteamWatchFailed()
     {
-        if (!Busy) SteamSay(SteamInstallStage.Waiting, "The download cannot be watched. When the console says \"Depot download complete\", press \"Import the download\".", failed: true);
+        if (!Busy) SteamSay(SteamInstallStage.Waiting, "The download cannot be watched. When the console says \"Depot download complete\", press \"Import now\".", failed: true);
     }
 
     public void SteamConsoleOpened(bool opened)
@@ -334,7 +327,7 @@ public sealed class LauncherScreen
         ArgumentNullException.ThrowIfNull(looked);
         if (Busy) return;
         Say("No downloaded depot was found" + (looked.Count > 0 ? " (looked in " + string.Join("; ", looked) + ")" : "")
-                 + ". Finish the download first, or press \"My download is somewhere else…\" and pick the folder the console names.", LauncherTrouble.Steam);
+                 + ". Finish the download first, or press \"It is elsewhere…\" and pick the folder the console names.", LauncherTrouble.Steam);
     }
 
     /// <summary>ARC-DEV-3515: the copy of the download <paramref name="source"/> into <paramref name="target"/> starts; false (and nothing
@@ -388,7 +381,7 @@ public sealed class LauncherScreen
             (SteamRemark, SteamRemarkFailed) = (Describe(result, target), true);
         }
         else SteamSay(SteamInstallStage.Importing, Describe(result, target)
-            + (Unfinished(result.Status) || result.Status == SteamImportStatus.UnsupportedSource ? "" : " Press \"Import the download\" to try again."), failed: true);
+            + (Unfinished(result.Status) || result.Status == SteamImportStatus.UnsupportedSource ? "" : " Press \"Import now\" to try again."), failed: true);
     }
 
     /// <summary>ARC-DEV-069: Play found no prototype files in the folder and the game data starts to be prepared from the player's own

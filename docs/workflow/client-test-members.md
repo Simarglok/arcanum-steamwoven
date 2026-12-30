@@ -54,7 +54,7 @@ C# lets only the declaring class raise its event, so the press a test needs stay
 | `AreaMainMenuPanel` | `AcceptForSelfTest`, `ChangeForSelfTest`, `CreationPressForSelfTest`, `NameClickForSelfTest`, `ShopPressForSelfTest` |
 | `AreaQuitPanel` | `PressForSelfTest` |
 | `AreaSaveListPanel` | `EmitCloseRequestedForSelfTest`, `EmitRowActivatedForSelfTest` |
-| `LauncherHdFontsPage` | `AskForSelfTest` |
+| `LauncherHdFonts` | `AskForSelfTest` |
 | `AreaSpellPane` | `PressForSelfTest`, `PressItemForSelfTest`, `PressWeaponForSelfTest` |
 | `AreaWorldMapArtView` | `DescribeForSelfTest` |
 | `LauncherPanel` | `CancelInstallForSelfTest`, `ChooseForSelfTest`, `ChooseHdFolderForSelfTest`, `HdForSelfTest`, `HdPackForSelfTest`, `HdScreenForSelfTest`, `HdWorldZoomForSelfTest`, `InstallForSelfTest`, `ResetForSelfTest`, `SteamConsoleForSelfTest`, `SteamCopyForSelfTest`, `SteamImportRequestForSelfTest`, `SteamSourceForSelfTest`, `SteamTargetForSelfTest` |
