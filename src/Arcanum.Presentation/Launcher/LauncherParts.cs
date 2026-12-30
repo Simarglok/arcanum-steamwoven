@@ -15,7 +15,7 @@ public enum LauncherLineId
     Hd, InstalledHd, HdArchives, HdSource, HdEffects, HdFonts,
     GameFolder, AlsoFound, GogInstaller, SteamCopy, Rules, StartupMovies,
     ShowScreen, LookForBuilds, ThisBuild, HoldToQuit, DrawingThread, DebugMode, Reset,
-    Glow, GlowStrength, GlowLamps, GlowHealth, GlowFatigue, SmoothLevels, GroundLight, ObjectLight, PeopleLight, EffectsDefaults,
+    Glow, GlowStrength, GlowLamps, GlowHealth, GlowFatigue, SmoothLevels, Animation, Liquid, Boiling, LampFlicker, Current, GroundLight, ObjectLight, PeopleLight, EffectsDefaults,
     Font, FontsDefaults,
     SteamConsole, SteamCommand, SteamWait, SteamTarget, SteamByHand,
     FolderRow,

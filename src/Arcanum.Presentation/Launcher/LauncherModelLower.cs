@@ -14,6 +14,9 @@ public static partial class LauncherModel
     {
         var (effects, hd) = (state.Game.HdEffects, state.Game.HdInterface ? "" : NeedsHd);
         var glow = hd.Length > 0 ? hd : effects.Glow ? "" : "Needs the glow On.";
+        var alive = glow.Length > 0 ? glow : effects.Animation ? "" : "Needs the animation On.";
+        LauncherChoice[] powers = [.. StripMotionRules.Powers.Select(power => new LauncherChoice(power == 0 ? "Off" : power + " %"))];
+        LauncherLine Power(LauncherLineId id, string name, int power, string help) => Values(id, name, powers, Math.Max(StripMotionRules.Powers.ToList().IndexOf(power), 0), help, alive);
         LauncherChoice[] looks = [new("A: near original"), new("B: softer"), new("C: brighter")];
         return
         [
@@ -23,6 +26,11 @@ public static partial class LauncherModel
             Switch(LauncherLineId.GlowHealth, "Health column", effects.HealthColumn, "The red column glows.", refused: glow),
             Switch(LauncherLineId.GlowFatigue, "Fatigue column", effects.FatigueColumn, "The blue column glows.", refused: glow),
             Switch(LauncherLineId.SmoothLevels, "Smooth levels", effects.SmoothLevels, "The columns rise and fall smoothly instead of in steps.", refused: glow),
+            Switch(LauncherLineId.Animation, "Animation", effects.Animation, "The liquid, the lamps and the line of experience move.", refused: glow),
+            Power(LauncherLineId.Liquid, "Liquid", effects.Liquid, "How strong the slow currents and small bubbles in the columns are."),
+            Power(LauncherLineId.Boiling, "Boiling", effects.Boiling, "How hard a column boils as it runs out: from a half down, the most at a tenth."),
+            Power(LauncherLineId.LampFlicker, "Lamp flicker", effects.LampFlicker, "How much the burning lamps flicker and a new one blinks before it burns."),
+            Power(LauncherLineId.Current, "Line current", effects.Current, "How bright the light running along the orange line is, and its sparks when you gain experience."),
             Values(LauncherLineId.GroundLight, "Light: ground", looks, (int)effects.GroundLight, "The light of the world on ground and floors.", hd),
             Values(LauncherLineId.ObjectLight, "Light: things", looks, (int)effects.ObjectLight, "The light of the world on walls, things and roofs.", hd),
             Values(LauncherLineId.PeopleLight, "Light: people", looks, (int)effects.PeopleLight, "The light of the world on people and light sources.", hd),
@@ -42,6 +50,11 @@ public static partial class LauncherModel
             LauncherLineId.GlowHealth => effects with { HealthColumn = at == 1 },
             LauncherLineId.GlowFatigue => effects with { FatigueColumn = at == 1 },
             LauncherLineId.SmoothLevels => effects with { SmoothLevels = at == 1 },
+            LauncherLineId.Animation => effects with { Animation = at == 1 },
+            LauncherLineId.Liquid => effects with { Liquid = StripMotionRules.Powers[at] },
+            LauncherLineId.Boiling => effects with { Boiling = StripMotionRules.Powers[at] },
+            LauncherLineId.LampFlicker => effects with { LampFlicker = StripMotionRules.Powers[at] },
+            LauncherLineId.Current => effects with { Current = StripMotionRules.Powers[at] },
             LauncherLineId.GroundLight => effects with { GroundLight = (RelitLook)at },
             LauncherLineId.ObjectLight => effects with { ObjectLight = (RelitLook)at },
             LauncherLineId.PeopleLight => effects with { PeopleLight = (RelitLook)at },
