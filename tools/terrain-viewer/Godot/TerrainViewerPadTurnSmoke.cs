@@ -91,6 +91,9 @@ public partial class ViewerToolsApp
         async Task End(string look)
         {
             await Go(8);
+            // The game may have ended the fight meanwhile, and the turn with it: it begins again.
+            if (Round() is null) { if (!HeroInCombatMode) ToggleCombatMode(); await MyTurn(look); await Go(8); }
+            PadTurnRequire(Round() is not null, $"{look}: a turn to end: {State()}");
             var (starts, points) = (session.QueryCombatSubturnStarts(), Round()!.ActionPoints);
             await Press(JoyButton.LeftShoulder);
             if (points > 0)
