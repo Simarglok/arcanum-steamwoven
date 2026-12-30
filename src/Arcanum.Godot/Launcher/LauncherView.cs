@@ -120,7 +120,7 @@ public partial class LauncherView : Control
 
         _leave.Visible = picture.Leave.Length > 0;
         _leave.Set(_look, new(picture.Leave));
-        _aside.Draw(_look, work is null ? page : new(LauncherPage.Play, ""), work is null ? picture.Font : null);
+        _aside.Show(_look, work is null ? page : new(LauncherPage.Play, ""), work is null ? picture.Font : null);
         DrawList(page, state, work, focus);
         DrawDetails(picture);
         Link(page, focus);

@@ -238,7 +238,7 @@ public sealed class LauncherModelTests
                  {
                      (@"D:\GOG Games\Arcanum", @"D:\GOG Games\Arcanum"), (@"C:\Program Files (x86)\Steam\steamapps\common\Arcanum", @"C:\…\steamapps\common\Arcanum"),
                      ("/Users/player/Library/Application Support/Steam/depot_500811", "/…/Steam/depot_500811"), (@"\\server\share\old games\from the attic\Arcanum", @"\\server\…\Arcanum"),
-                     (@"C:\Games\A folder with a name that nobody can read at once\", @"C:\…\A folder with…ead at once\"), ("a name of more than thirty-two letters", "a name of more …irty-two letters"),
+                     (@"C:\Games\A folder with a name that nobody can read at once\", @"C:\…\A folder with…ead at once\"), ("a name of more than thirty-two letters", "a name of more t…rty-two letters"),
                  })
         {
             Assert.AreEqual(wanted, LauncherModel.Short(path));
@@ -247,7 +247,7 @@ public sealed class LauncherModelTests
         // Whatever the path, the line stays short and nothing is thrown.
         for (var length = 0; length < 80; length++)
             foreach (var path in new[] { new string('x', length), "/" + new string('x', length), "/a/" + new string('x', length) + "/", new string('/', length), @"\\" + new string('s', length) + @"\share\game" })
-                Assert.IsTrue(LauncherModel.Short(path).Length <= Math.Max(LauncherModel.ShortPath, 60) && LauncherModel.Short(path).Length <= path.Length, path);
+                Assert.IsTrue(LauncherModel.Short(path).Length <= LauncherModel.ShortPath && LauncherModel.Short(path).Length <= path.Length, path);
         var found = Line(LauncherPage.Game, State(Screen(now: Ready("a folder/with many/others in it/Arcanum"))), LauncherLineId.GameFolder);
         Assert.IsTrue(found.Value.Contains('…') && found.Whole.EndsWith("Arcanum", StringComparison.Ordinal) && !found.Whole.Contains('…'));
     }

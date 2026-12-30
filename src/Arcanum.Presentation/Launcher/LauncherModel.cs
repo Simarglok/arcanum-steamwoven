@@ -43,7 +43,8 @@ public static partial class LauncherModel
         for (var at = After(begin + 1); at >= 0; at = After(at + 1))
             if (at < path.Length - 1 && head.Length + path.Length - at <= ShortPath) return head + path[at..];
         var last = path.TrimEnd('\\', '/').LastIndexOfAny(['\\', '/']);
-        return last <= begin ? path[..(begin + 1)] + Middle(path[(begin + 1)..], ShortPath) : head + path[last] + Middle(path[(last + 1)..], ShortPath - head.Length - 1);
+        var cut = last <= begin ? path[..(begin + 1)] + Middle(path[(begin + 1)..], ShortPath) : head + path[last] + Middle(path[(last + 1)..], ShortPath - head.Length - 1);
+        return cut.Length <= ShortPath ? cut : Middle(path, ShortPath);
 
         static string Middle(string name, int room) => name.Length <= Math.Max(room, 8) ? name : name[..(Math.Max(room, 8) / 2)] + "…" + name[^(Math.Max(room, 8) / 2 - 1)..];
     }

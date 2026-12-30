@@ -196,7 +196,7 @@ public partial class ViewerToolsApp
         require(stage.Asked.SequenceEqual(["hd False"]), "RB, RB, left turns HD off: " + string.Join(", ", stage.Asked));
     }
 
-    private static async Task LauncherValuesAndPresses(LauncherStage stage, Action<LauncherScreen?> show, Action<bool, string> require)
+    private async Task LauncherValuesAndPresses(LauncherStage stage, Action<LauncherScreen?> show, Action<bool, string> require)
     {
         var (panel, view) = (stage.Panel, stage.Panel._view);
         string Signs() => string.Join(' ', view.Rows.Where(row => row.Key.Spot == LauncherSpot.Line && row.Text is { } text && stage.Page.Line(row.Key.Line)!.Choices.Count > 0 && (text.Before || text.After)).Select(row => $"{row.Key.Line.Id}{(row.Text.Before ? "<" : "")}{(row.Text.After ? ">" : "")}"));

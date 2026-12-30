@@ -388,7 +388,7 @@ public partial class ViewerToolsApp
             await LauncherDoublePressForSelfTest(Require);
             await LauncherQuestionForSelfTest(Require);
             _launcherPanel.Open(LauncherPage.Steam);
-            await SteamStepsFit("HD On", Require);
+            await LauncherFitsForSelfTest(_launcherPanel, "the steps for Steam, HD On", Require, pages: [LauncherPage.Steam]);
             _launcherPanel.Open(LauncherPage.Game);
             Require(new GameSettingsStore(false).Load() is { HdInterface: true, HdPackSource: HdPackSourceMode.GameFolder }, "each choice was saved at once in the one settings file");
             Require(System.IO.File.ReadAllText(gameSettingsPath).Contains("hd=1", StringComparison.Ordinal) && System.IO.File.ReadAllText(gameSettingsPath).Contains("visual profile=hd", StringComparison.Ordinal),

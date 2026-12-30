@@ -28,7 +28,7 @@ public partial class LauncherAside : MarginContainer
     }
 
     /// <param name="font">The sample of the page of the fonts; null on the others.</param>
-    internal void Draw(LauncherLook look, LauncherPageView page, LauncherFontLook? font)
+    internal void Show(LauncherLook look, LauncherPageView page, LauncherFontLook? font)
     {
         _ofEffects = page.Page == LauncherPage.HdEffects;
         foreach (var (side, room) in new[] { ("margin_left", 34), ("margin_right", 34), ("margin_top", 28), ("margin_bottom", 0) }) AddThemeConstantOverride(side, (int)Math.Round(look.Px(room)));
