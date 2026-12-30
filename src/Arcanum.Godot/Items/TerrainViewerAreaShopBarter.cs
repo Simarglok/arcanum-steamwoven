@@ -178,7 +178,7 @@ public partial class TerrainViewerApp
                 (item, kind) => names.ItemName(owner, item, catalog, kind),
                 AreaHoverIndex.Text(map.MerchantRow, catalog) ?? "merchant", out why, hero.Effects, ShopScriptContent,
                 // ARC-SCRIPT-2811 (NM3): the bet lines' @npcname@ is the merchant's recognized description, the window's name its not-yet-met one.
-                AreaDialogNames.NpcNameSource(() => _hoverNames?.Catalog));
+                AreaDialogNames.NpcNameSource(() => _hoverNames?.Catalog), CritterArtFileExists);
         }
         finally { _shopOpening = false; }
         if (shop is null) { owner.Dispose(); ReleaseShopContent(); (_shopInventoryHost, _shopInventorySession) = (null, null); return null; }
