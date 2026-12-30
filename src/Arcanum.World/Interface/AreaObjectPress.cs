@@ -213,6 +213,9 @@ public sealed class AreaObjectPress
     /// <summary>An attack on the object strikes a living creature: itself, or the sleeper of a bed.</summary>
     public bool StrikesSomebody(AreaObjectKey key) => _port.Foe(key) is { Dead: false };
 
+    /// <summary>The living creature an attack on the object strikes: itself, or the sleeper of a bed; null for a thing or a body.</summary>
+    public AreaObjectKey? StruckBy(AreaObjectKey key) => _port.Foe(key) is { Dead: false } foe ? foe.Row.Key : null;
+
     /// <summary>What <see cref="WouldDo"/> answers would be done from where the hero stands, so that the press with Shift, which takes no step, does it.</summary>
     public bool FromHere(AreaObjectKey key, ObjectPressKeys keys)
     {
@@ -222,13 +225,15 @@ public sealed class AreaObjectPress
             if (answer.Goal == HeroClickGoal.None) return false;
             return answer.Throws || (_port.Foe(key)?.Row ?? (_port.ThingAttack(key) is var thing ? thing.Target?.Row ?? thing.Wall : null)) is { } row && _port.StrikesFromHere(row);
         }
-        var name = answer.Branch switch
-        {
-            ObjectPressBranch.Talk => _port.TalkTarget(key), ObjectPressBranch.Use => _port.UseTarget(key), ObjectPressBranch.Door => _port.DoorTarget(key),
-            ObjectPressBranch.Inventory => _port.InventoryTarget(key), _ => null,
-        };
-        return name is not null && _port.ActsFromHere(answer.Goal, name);
+        return NameOf(key, answer.Branch) is { } name && _port.ActsFromHere(answer.Goal, name);
     }
+
+    /// <summary>The name the hero's goal knows the object by; null for an attack, which goes by the object itself.</summary>
+    public string? NameOf(AreaObjectKey key, ObjectPressBranch branch) => branch switch
+    {
+        ObjectPressBranch.Talk => _port.TalkTarget(key), ObjectPressBranch.Use => _port.UseTarget(key), ObjectPressBranch.Door => _port.DoorTarget(key),
+        ObjectPressBranch.Inventory => _port.InventoryTarget(key), _ => null,
+    };
 
     private ObjectPressAnswer Fight(AreaCombatTarget foe, ObjectPressKeys keys, bool enters)
     {

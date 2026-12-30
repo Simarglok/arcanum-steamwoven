@@ -781,6 +781,7 @@ Godot,ViewerPadSlots.cs,Pad
 Godot,ViewerPadSpells.cs,Pad
 Godot,ViewerPadTalk.cs,Pad
 Godot,ViewerPadTargetMenu.cs,Pad
+Godot,ViewerPadTurn.cs,Pad
 Godot,ViewerPadWorld.cs,Pad
 Godot,ViewerPrototypeItems.cs,Items
 Godot,ViewerScene.cs,.

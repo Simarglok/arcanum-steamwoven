@@ -1,0 +1,267 @@
+using Arcanum.Input;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
+using Arcanum.World;
+using GamepadLab.Core;
+
+namespace Arcanum.Presentation.Pad;
+
+/// <summary>The hero's own turn of a round as it is drawn now. While he acts, or another one does, there is none.</summary>
+/// <param name="Points">The points he has left.</param>
+/// <param name="Word">What A does.</param>
+/// <param name="Target">Who, what or which cell is meant, with the points, the chance and the warnings in its lines.</param>
+public sealed record PadTurnView(int Points, PadTargetWord Word, PadWorldTarget Target)
+{
+    /// <summary>A cell of the ground is meant and no thing.</summary>
+    public bool OnGround { get; init; }
+    /// <summary>The marker is with the hero and means nothing.</summary>
+    public bool AtHero { get; init; }
+    /// <summary>The cells of the way, each a rhomb in its box; those the points do not pay for are not paid.</summary>
+    public IReadOnlyList<(PadBox Box, bool Paid)> Way { get; init; } = [];
+    /// <summary>The cells the points reach, around the hero's own, whose rhomb lies in <see cref="Hero"/>.</summary>
+    public PadGroundArea? Reach { get; init; }
+    public PadBox Hero { get; init; }
+    /// <summary>The points A takes.</summary>
+    public int Takes { get; init; }
+    /// <summary>There is a foe to go on to.</summary>
+    public bool Foes { get; init; }
+    /// <summary>The blow can be aimed at a part of the body.</summary>
+    public bool Aims { get; init; }
+    /// <summary>A strikes, and does not only go nearer.</summary>
+    public bool Attacks { get; init; }
+}
+
+/// <summary>What the page of the turn asks of the running game and orders there, besides the target.</summary>
+public interface IPadTurnPort
+{
+    PadTurnView? View { get; }
+    void MoveMarker(NeighborDirection to);
+    void StepFoe(int by);
+    /// <summary>The part of the body above (-1) or below (+1).</summary>
+    void Aim(int by);
+    void SwitchGait();
+    /// <summary>Walks, or does what is planned at the target.</summary>
+    void Press();
+    /// <summary>The marker goes back to the hero.</summary>
+    void Drop();
+    /// <summary>What the key E does.</summary>
+    void EndTurn();
+}
+
+/// <summary>
+/// The hero's turn of a round: the left stick moves a marker cell by cell, D-pad left and right go through the foes, up and down choose the part of the body, A walks or walks up and strikes, B lets the target go and LB ends the turn,
+/// which asks first while points are left. A held is the menu of the target and, with the marker at the hero, prowling. The slots lie where they do in the world. While the hero acts or another one has the turn it gives no orders.
+/// It knows no rule: way, points and chance are the game's own plan (<see cref="PadTurn"/>).
+/// </summary>
+public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorldHost host, PadWorldPage below, PadSlotsPage slots, Func<IPadLayers> layers) : IPadPage
+{
+    public const string Self = "self", Part = "part up", PartDown = "part down", End = "end turn";
+    /// <summary>For so many seconds after the hero can act a press gives no order: it was meant for what was before.</summary>
+    public const double Settles = .25;
+
+    private const double LampsX = 388, LampsY = 922, LampsWide = 584, LampsHigh = 48, LampGap = 5;
+    private const int MostLamps = 24;
+    private static readonly PadColour Lamp = new(0x8c, 0xd9, 0x9a);
+
+    private readonly PadTargetPlate _plate = new();
+    private readonly PadStickSteps _marker = new();
+    private double _mine;
+    private PadQuestionPage? _question;
+
+    public PadLayer Layer { get; } = new(PadPages.Turn, [PadLayer.Row(Self, string.Empty, ControllerButtons.A, PadWorldPage.Prowl, "Prowl") with { HeldToggles = true },
+        PadLayer.Row(PadWorldPage.Act, "Act", ControllerButtons.A, PadWorldPage.More, "More") with { AtRelease = true }, PadLayer.Row(PadLayer.Back, "Let be", ControllerButtons.B), PadLayer.Row(End, "End the turn", ControllerButtons.LB),
+        PadLayer.Row(PadWorldPage.Next, "Next foe", ControllerButtons.DpadRight), PadLayer.Row(PadWorldPage.Previous, "Previous foe", ControllerButtons.DpadLeft) with { Quiet = true },
+        PadLayer.Row(Part, "Aim", ControllerButtons.DpadUp), PadLayer.Row(PartDown, "Aim lower", ControllerButtons.DpadDown) with { Quiet = true },
+        PadLayer.Row(PadWorldPage.Gait, "Walk or run", ControllerButtons.L3) with { Quiet = true }, PadLayer.Row(PadWorldPage.Zoom, "Zoom", ControllerButtons.R3, PadWorldPage.Centre, "Centre") with { Quiet = true },
+        .. PadSlots.Rows(0, PadSlots.Near), PadLayer.Row(PadWorldPage.Six, "Six more", PromptTrigger.Left) with { Quiet = true }])
+    { StickMovesFocus = false, ShowsHud = true };
+
+    /// <summary>The question at the end of the turn. It opens on "Go on"; LB again ends the turn.</summary>
+    public PadQuestionPage Question => _question ??= new("end turn", firstLoses: true, () => port.View is { Points: > 0 } view
+        ? new("End the turn?", PadTurnWords.Points(view.Points) + (view.Points == 1 ? " is left." : " are left."), "End the turn", "Go on") : null, yes =>
+    {
+        layers().Close(Question.Layer.Id);
+        if (yes) port.EndTurn();
+    }, ControllerButtons.LB);
+
+    // The hero can act, and has for long enough that a press is meant for it.
+    private PadTurnView? Mine => _mine >= Settles ? port.View : null;
+
+    public IReadOnlyList<PadElement> Elements()
+    {
+        if (port.View is not { } view) { _plate.Forget(); return []; }
+        var elements = new List<PadElement>();
+        if (view.Reach is { } reach) elements.Add(new("reach", PadElementKind.Reach, view.Hero) { Reach = reach });
+        for (var i = 0; i < view.Way.Count; i++) elements.Add(new("way " + (i + 1), PadElementKind.Ground, view.Way[i].Box) { Grey = !view.Way[i].Paid });
+        if (!view.AtHero) elements.Add(new("mark", view.OnGround ? PadElementKind.Ground : PadElementKind.Ring, view.Target.Ground));
+        // The menu names the target itself, and at the names his stands there already.
+        if (!world.MenuOpen && !world.NamesStand && !slots.IsOpen)
+            elements.AddRange(_plate.Elements(view.Target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, world.KeepInView, world.Free, world.Family, world.Measure));
+        var lamps = Math.Min(MostLamps, view.Points);
+        var wide = (LampsWide - 2 * 12 + LampGap) / MostLamps;
+        if (lamps > 0) elements.Add(new("lamps", PadElementKind.Panel, new(LampsX, LampsY, 2 * 12 + lamps * wide - LampGap, LampsHigh)));
+        for (var i = 0; i < lamps; i++) elements.Add(new("lamp " + (i + 1), PadElementKind.Gauge, new(LampsX + 12 + i * wide, LampsY + 10, wide - LampGap, LampsHigh - 20)) { Part = i < view.Points - view.Takes ? 1 : .35, Colour = Lamp });
+        return elements;
+    }
+
+    public bool Can(string action, string? focus) => action switch
+    {
+        PadWorldPage.Zoom or PadWorldPage.Centre => true,
+        PadWorldPage.Six => slots.HasSlots,
+        PadLayer.Back => world.HeroWalks || port.View is { AtHero: false },
+        PadWorldPage.Act => Mine is { Word.Acts: true },
+        PadWorldPage.More => Mine is not null && world.Target is not null,
+        PadWorldPage.Prowl => Mine is { AtHero: true },
+        End => Mine is not null,
+        PadWorldPage.Next or PadWorldPage.Previous => port.View is { Foes: true },
+        Part or PartDown => port.View is { Aims: true },
+        PadWorldPage.Gait => port.View is not null,
+        _ => slots.HasSlots && PadSlots.PlaceOf(action) is not null,
+    };
+
+    public string Word(PromptEntry row, string? focus)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.Id switch { PadWorldPage.Act => port.View?.Word.Text ?? row.Text, PadLayer.Back when world.HeroWalks => "Stop", _ => row.Text };
+    }
+
+    public void Do(string action, string? focus)
+    {
+        switch (action)
+        {
+            case PadWorldPage.Act when port.View is { Attacks: true } && world.AttacksNoFoe(PadTargetOrder.Act): world.Ask(PadTargetOrder.Act); break;
+            case PadWorldPage.Act: port.Press(); break;
+            case PadWorldPage.Prowl: host.Prowl(); break;
+            case PadWorldPage.Next: port.StepFoe(1); break;
+            case PadWorldPage.Previous: port.StepFoe(-1); break;
+            case Part: port.Aim(-1); break;
+            case PartDown: port.Aim(1); break;
+            case PadWorldPage.Gait: port.SwitchGait(); break;
+            case End when port.View is { Points: > 0 }:
+                layers().Open(Question);
+                layers().SetFocus(Question.Layer.Id, PadQuestionPage.Second);
+                break;
+            case End: port.EndTurn(); break;
+            default: below.Do(action, focus); break;
+        }
+    }
+
+    public void Watch(PadFrame frame, double seconds) => _mine = port.View is null ? 0 : _mine + seconds;
+
+    public void Stick(Vec2 stick, double seconds) { if (_marker.Update(stick, seconds) is { } to && port.View is not null) port.MoveMarker(to); }
+
+    public void OnTop() { _marker.Drop(); _mine = 0; }
+
+    public bool GoBack()
+    {
+        if (world.HeroWalks) world.StopHero(); else port.Drop();
+        return true;
+    }
+}
+
+/// <summary>The words of a planned order of the turn. The numbers and the ends are the plan's.</summary>
+public static class PadTurnWords
+{
+    public const string GoNearer = "Go nearer", TooFar = "too far for this turn", NotNow = "not possible now", GoFirst = "go up to it first";
+
+    /// <summary>The parts of the body from the head down, as the D-pad goes through them.</summary>
+    public static readonly IReadOnlyList<HitLocation> Parts = [HitLocation.Head, HitLocation.Arm, HitLocation.Torso, HitLocation.Leg];
+
+    public static string Points(int points) => points == 1 ? "1 point" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{points} points");
+
+    public static string Of(HitLocation part) => part switch { HitLocation.Head => "head", HitLocation.Arm => "arms", HitLocation.Leg => "legs", _ => "body" };
+
+    /// <summary>What A does by a plan.</summary>
+    /// <param name="act">The word of the press on the target; the default for the ground.</param>
+    /// <param name="nearer">There is a cell nearer to go to.</param>
+    public static PadTargetWord Word(PadTurnPlan plan, PadTargetWord act, bool nearer, bool run)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return plan.Order switch
+        {
+            PadTurnOrder.Act => act,
+            PadTurnOrder.Walk => new(run ? "Run here" : "Walk here", true),
+            PadTurnOrder.Nearer when nearer => new(GoNearer, true),
+            _ => plan.End switch
+            {
+                PadTurnEnd.CannotStrike => new("the weapon cannot strike now", false),
+                PadTurnEnd.NoShot => new("no clear shot", false),
+                PadTurnEnd.Held => new("a spell holds you", false),
+                PadTurnEnd.OutOfPoints or PadTurnEnd.KnockedOut or PadTurnEnd.Arrives or PadTurnEnd.RowOver or PadTurnEnd.WindowOver when plan.Way.Length > 0 || plan.BlowCost > 0 => new("too few points", false),
+                PadTurnEnd.Arrives => default,
+                _ => new("no way there", false),
+            },
+        };
+    }
+
+    /// <summary>The lines of the plate: what the whole takes, what the running takes, the chance and its part of the body, and what a payment with fatigue means.</summary>
+    /// <param name="aim">The part the blow is aimed at; null for what is no blow.</param>
+    public static IReadOnlyList<(string Text, string Detail)> Lines(PadTurnPlan plan, HitLocation? aim)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var lines = new List<(string Text, string Detail)>();
+        var takes = plan.WayCost + plan.BlowCost;
+        if (takes > 0) lines.Add(("Takes", takes > plan.Points ? $"{Points(takes)}, you have {plan.Points}" : $"{takes} of {Points(plan.Points)}"));
+        if (plan.Order != PadTurnOrder.Nearer && plan.RunFatigue > 0) lines.Add(("Running takes", $"{plan.RunFatigue} fatigue"));
+        if (plan.Order == PadTurnOrder.Act && plan.ExertsAt is not null) lines.Add(("Too few points", plan.KnockedOut ? "you fall down" : $"takes {plan.Exertion} fatigue"));
+        if (PadChance.Text(plan.Chance) is { Length: > 0 } chance) lines.Add(("Chance", chance));
+        if (aim is { } part) lines.Add(("Aimed at", Of(part)));
+        return lines;
+    }
+
+    /// <summary>The entries of a target's menu in the hero's turn: each with the points of its plan, and grey what would begin a way that the points do not pay for.</summary>
+    public static IReadOnlyList<PadTargetEntry> Entries(IReadOnlyList<PadTargetEntry> entries, PadTurnMenu menu) => [.. entries.Select(entry =>
+        entry.Grey ? entry : menu.Refuses(entry.Order) is { } why ? entry with { Grey = true, Detail = why }
+        : menu.PlanOf(entry.Order) is { } plan ? entry with { Detail = Points(plan.WayCost + plan.BlowCost) } : entry)];
+}
+
+/// <summary>What the turn knows of the orders of a target's menu before one is given. An order that walks and has no plan is taken only where it needs no way.</summary>
+/// <param name="Act">The plan of A.</param>
+/// <param name="Attack">The plan of the menu's own attack, on somebody A does not strike; null for a thing.</param>
+/// <param name="Beside">The hero stands beside the target or on its cell.</param>
+/// <param name="Strikes">The weapon reaches the target from here.</param>
+public readonly record struct PadTurnMenu(PadTurnPlan? Act, PadTurnPlan? Attack = null, bool Beside = false, bool Strikes = false)
+{
+    /// <summary>The plan whose points an entry tells; null where the entry's own are right.</summary>
+    public PadTurnPlan? PlanOf(PadTargetOrder order) => order switch { PadTargetOrder.Act => Act, PadTargetOrder.Attack => Attack, _ => null };
+
+    /// <summary>Why the order is not given now; null when it may be. To look, to draw a thing nearer and to act without walking up take no step.</summary>
+    public string? Refuses(PadTargetOrder order) => order switch
+    {
+        PadTargetOrder.Look or PadTargetOrder.Pull or PadTargetOrder.FromHere => null,
+        PadTargetOrder.Act => Act is null ? PadTurnWords.NotNow : Why(Act, ", A goes nearer"),
+        PadTargetOrder.Attack => Attack is not null ? Why(Attack) : Strikes ? null : PadTurnWords.GoFirst,
+        _ => Act is not null ? Why(Act, ", A goes nearer") : Beside ? null : PadTurnWords.GoFirst,
+    };
+
+    private static string? Why(PadTurnPlan plan, string and = "") => plan.Order switch { PadTurnOrder.Act => null, PadTurnOrder.Nearer => PadTurnWords.TooFar + and, _ => PadTurnWords.NotNow };
+}
+
+/// <summary>A part of the ground as cells around one, for a single shape: its rows of cells and the line around it. X and Y are those of the chart; a cell's corners lie half a cell from its middle.</summary>
+public sealed class PadGroundArea
+{
+    public PadGroundArea(IEnumerable<(int X, int Y)> cells)
+    {
+        ArgumentNullException.ThrowIfNull(cells);
+        var set = cells.ToHashSet();
+        Count = set.Count;
+        List<(int, int, int)> rows = [];
+        List<(double, double, double, double)> edges = [];
+        foreach (var (x, y) in set.OrderBy(cell => cell.Y).ThenBy(cell => cell.X))
+        {
+            if (rows is [.., var (row, from, to)] && row == y && to == x - 1) rows[^1] = (y, from, x); else rows.Add((y, x, x));
+            if (!set.Contains((x - 1, y))) edges.Add((x - .5, y - .5, x - .5, y + .5));
+            if (!set.Contains((x + 1, y))) edges.Add((x + .5, y - .5, x + .5, y + .5));
+            if (!set.Contains((x, y - 1))) edges.Add((x - .5, y - .5, x + .5, y - .5));
+            if (!set.Contains((x, y + 1))) edges.Add((x - .5, y + .5, x + .5, y + .5));
+        }
+        (Rows, Edges) = (rows, edges);
+    }
+
+    public int Count { get; }
+    public IReadOnlyList<(int Y, int From, int To)> Rows { get; }
+    public IReadOnlyList<(double X1, double Y1, double X2, double Y2)> Edges { get; }
+
+    /// <summary>Where a point of the chart lies when the cell (0, 0) is the rhomb in the box.</summary>
+    public static (double X, double Y) At(PadBox origin, double x, double y) => (origin.CentreX + (y - x) * origin.Width / 2, origin.CentreY + (x + y) * origin.Height / 2);
+}

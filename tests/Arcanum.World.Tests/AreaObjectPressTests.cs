@@ -121,6 +121,9 @@ public sealed class AreaObjectPressTests
         Assert.AreEqual(ObjectPressRefusal.BodyOfAir, Attack(new() { Click = new(AreaHeroObjectClickKind.BodyOfAir) }).Refusal);
         Assert.AreEqual(ObjectPressRefusal.HeroCannotAct, Attack(new() { Creature = Creature(), HeroActing = false }).Refusal);
         Assert.IsTrue(new AreaObjectPress(new Port { Creature = Creature() }).StrikesSomebody(Thing) && !new AreaObjectPress(new Port { Creature = Creature(dead: true) }).StrikesSomebody(Thing));
+        // The sleeper of a bed goes by a key of its own.
+        var sleeper = Creature();
+        Assert.AreEqual((sleeper.Row.Key, null, null), (new AreaObjectPress(new Port { Creature = sleeper }).StruckBy(Thing), new AreaObjectPress(new Port { Creature = Creature(dead: true) }).StruckBy(Thing), new AreaObjectPress(new Port()).StruckBy(Thing)));
     }
 
     [TestMethod]

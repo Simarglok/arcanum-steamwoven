@@ -64,6 +64,13 @@ public sealed class AreaOccupancy
         ArgumentNullException.ThrowIfNull(cells);
         return cells.Count == 0 || cells.All(Occupied.Contains) ? this : new(Moved, Occupied.Concat(cells).ToHashSet(), Pieces, WindowsBlock);
     }
+
+    /// <summary>This overlay as if the creatures were not there, neither where the map data has them nor where they stand now (chart cells).</summary>
+    public AreaOccupancy Without(IReadOnlyCollection<(AreaObjectKey Key, CellCoord Cell)> creatures)
+    {
+        ArgumentNullException.ThrowIfNull(creatures);
+        return creatures.Count == 0 ? this : new(Moved.Concat(creatures.Select(creature => creature.Key)).ToHashSet(), Occupied.Except(creatures.Select(creature => creature.Cell)).ToHashSet(), Pieces, WindowsBlock);
+    }
 }
 
 /// <summary>One directed step's verdict after the live overlay; <see cref="Overlaid"/> when it differs from the T0 assessment.</summary>

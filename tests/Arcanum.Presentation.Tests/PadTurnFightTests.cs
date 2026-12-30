@@ -1,0 +1,266 @@
+using Arcanum.Input;
+using Arcanum.Presentation.Pad;
+using Arcanum.Presentation.Tests.Pad;
+using Arcanum.Session;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Movement;
+using Arcanum.World;
+using static Arcanum.Input.ControllerButtons;
+
+namespace Arcanum.Presentation.Tests;
+
+/// <summary>What the pad orders in the turn, over the same round and the hero's own goals: a whole fight with a simulated pad, a way that is too long, somebody the player does not see, and a hero who is held.</summary>
+public sealed partial class PadTurnTests
+{
+    private static readonly (RuleMode Rules, bool Fast)[] Rounds = [(RuleMode.Steamwoven, false), (RuleMode.Steamwoven, true), (RuleMode.Original, false), (RuleMode.Original, true)];
+
+    // The client in small: the page of the turn over the fight. What it shows is asked before each frame.
+    private sealed class Player : IPadTurnPort, IPadTurnWorld
+    {
+        private readonly Fight _fight;
+        private readonly PadWorldPageTests.Port _world = new();
+        private readonly PadTurnPage _page;
+        private bool _foe;
+
+        /// <summary>The foe is meant by a key the fight does not know him by.</summary>
+        public bool Unknown { get; set; }
+
+        public PadTurnChoice Choice { get; }
+        public PadDriver Pad { get; }
+        public List<string> Orders { get; } = [];
+
+        public Player(Fight fight)
+        {
+            (_fight, Choice) = (fight, new(this));
+            PadStack? stack = null;
+            var slots = new PadSlotsPage(new PadSlotsPageTests.Port(), () => stack!, () => PadHoldMode.Hold);
+            _world.Page = new PadWorldPage(_world, _world, new PadGait(), () => PadGaitChoice.Tilt, slots);
+            _page = new(this, _world, _world, _world.Page, slots, () => stack!);
+            _world.Stack = stack = new PadStack(PadOriginalPage.Pages(() => { }, null, _world.Page, _page));
+            Pad = new PadDriver(stack).Wait(.1);
+            stack.Follow(PadPages.Turn);
+            Pad.Wait(PadTurnPage.Settles + .1);
+        }
+
+        public bool FoeLives => !_fight.Target.Dead;
+        private bool Mine => _fight.HeroTurn && !_fight.Acts;
+
+        public PadTurnView? View
+        {
+            get
+            {
+                if (!Mine) return null;
+                Choice.Plan(_fight.Plan);
+                var here = Choice.Marker is null && !_foe;
+                return new(_fight.Points, Choice.Word, new(default, _foe ? "Wolf" : "", Choice.Drawn is { } plan ? PadTurnWords.Lines(plan, _foe ? Choice.Part : null) : [], new(900, 500, 100, 50), new(900, 500, 100, 50)))
+                {
+                    AtHero = here, OnGround = !_foe, Foes = FoeLives, Aims = _foe, Attacks = _foe && Choice.MayAct && Choice.Word.Acts,
+                };
+            }
+        }
+
+        public void MoveMarker(NeighborDirection to)
+        {
+            var (from, step) = (Choice.Marker ?? (_fight.At.X, _fight.At.Y), PadTarget.Vector(to));
+            Choice.Marker = (from.Item1 + step.X, from.Item2 + step.Y);
+            _foe = false;
+        }
+        public void StepFoe(int by) { (_foe, Choice.Marker) = (FoeLives, null); }
+        public void Aim(int by) => Choice.Aim(by);
+        public void SwitchGait() => Choice.SwitchGait();
+        public void Press() { if (Choice.Press(_fight.Plan) && !FoeLives) _foe = false; }
+        public void Drop() { _foe = false; Choice.Marker = null; }
+        public void EndTurn() { Orders.Add("end"); Choice.Marker = null; _fight.Round.EndSubturn(); }
+
+        PadTurnMeant? IPadTurnWorld.Meant => !_foe ? null : new(Unknown ? default : _fight.FoeKey, (_fight.FoeCell.X, _fight.FoeCell.Y), new(ObjectPressBranch.Attack, HeroClickGoal.Attack), null, new("Attack", true));
+        CellCoord IPadTurnWorld.Chart((long X, long Y) cell) => new((int)cell.X, (int)cell.Y);
+        void IPadTurnWorld.WalkTo(CellCoord cell, bool run) { Orders.Add((run ? "run " : "walk ") + (cell.X - Start.X)); _fight.PadWalk(cell, run); Choice.Marker = null; }
+        void IPadTurnWorld.PressMeant() { Orders.Add("strike"); _fight.Attack(); }
+
+        // LB; the question comes while points are left.
+        public Player End()
+        {
+            Pad.Press(LB);
+            if (Pad.Top != PadPages.Turn) Pad.Wait(.5).Press(LB);
+            return this;
+        }
+    }
+
+    [TestMethod]
+    public void A_whole_fight_is_played_with_the_pad()
+    {
+        foreach (var (rules, fast) in Rounds)
+        {
+            var name = $"{rules}, fast {fast}";
+            using var fight = new Fight(rules, foe: Cells(14), run: true, fast: fast) { Damage = 9 };
+            var player = new Player(fight);
+            var pad = player.Pad;
+
+            // Too far: A goes as near as the points pay for, and he keeps his fatigue and his turn.
+            var (fatigue, turns) = (fight.Fatigue, fight.Session.QueryCombatSubturnStarts());
+            pad.Press(DpadRight);
+            StringAssert.Contains(pad.Prompts, "A Go nearer", name);
+            pad.Press(A);
+            Assert.AreEqual((Cells(8), true, 0, turns), (fight.At, fight.HeroTurn, fight.Points, fight.Session.QueryCombatSubturnStarts()), $"{name}: {string.Join(", ", player.Orders)}");
+            Assert.IsTrue(fatigue - fight.Fatigue <= 1, name + ": running tires, the points do not");
+            pad.Wait(.5).Press(A);
+            Assert.AreEqual("run 8", string.Join(", ", player.Orders), name + ": without points A does nothing");
+
+            for (var turn = 0; player.FoeLives && turn < 20; turn++)
+            {
+                player.End();
+                Assert.IsFalse(fight.HeroTurn, name);
+                pad.Wait(.5).Press(A, LB);
+                Assert.AreEqual(player.Orders.Count(order => order == "end"), turn + 1, name + ": in another's turn nothing is ordered");
+                fight.FoeEnds();
+                pad.Wait(.5).Press(DpadRight, A).Wait(.5);
+            }
+            Assert.IsFalse(player.FoeLives, name + ": he fell");
+            Assert.IsTrue(player.Orders.Contains("strike"), name);
+            var orders = player.Orders.Count;
+            pad.Press(A);
+            Assert.AreEqual(orders, player.Orders.Count, name + ": after the fall nobody else is meant");
+        }
+    }
+
+    [TestMethod]
+    public void The_marker_is_walked_to_for_the_points_that_were_told()
+    {
+        foreach (var (rules, fast) in Rounds)
+        {
+            using var fight = new Fight(rules, fast: fast);
+            var player = new Player(fight);
+            player.MoveMarker(NeighborDirection.XPlus); player.MoveMarker(NeighborDirection.XPlus);
+            player.Pad.Press(L3);
+            StringAssert.Contains(player.Pad.Prompts, "A Walk here");
+            var left = player.Choice.True!.Left;
+            player.Pad.Press(A);
+            Assert.AreEqual((Cells(2), 4, left), (fight.At, fight.Points, fight.Points), $"{rules} fast={fast}");
+            player.MoveMarker(NeighborDirection.XPlus);
+            player.Pad.Wait(.1).Press(L3);
+            StringAssert.Contains(player.Pad.Prompts, "A Run here");
+            player.Pad.Press(B, A);
+            Assert.AreEqual(Cells(2), fight.At, "B lets the marker go");
+        }
+    }
+
+    // Any ground: the walk that the pad orders where the way is too long costs neither the turn nor fatigue for points, and goes where it was told.
+    [TestMethod]
+    public void A_wide_aim_never_loses_the_turn()
+    {
+        var (wrong, ordered) = (new List<string>(), 0);
+        foreach (var (rules, fast) in Rounds)
+            for (var seed = 0; seed < 60; seed++)
+            {
+                var random = new Random(seed);
+                CellCoord Any(int far) => new(Start.X + random.Next(-far, far + 1), Start.Y + random.Next(-far, far + 1));
+                var (foe, to, blocked) = (Any(13), Any(14), new HashSet<CellCoord>());
+                if (foe == Start) continue;
+                for (var walls = random.Next(5); walls > 0; walls--)
+                {
+                    var (cell, upright) = (Any(8), random.Next(2) == 0);
+                    for (var length = random.Next(3, 16); length > 0; length--, cell = upright ? new(cell.X, cell.Y + 1) : new(cell.X + 1, cell.Y)) blocked.Add(cell);
+                }
+                blocked.ExceptWith([Start, foe]);
+                using var fight = new Fight(rules, new([.. blocked]), foe, run: true, fast: fast, spent: random.Next(6));
+                var plan = random.Next(2) == 0 ? fight.Plan.Strike(fight.FoeKey)! : fight.Plan.Walk(to, true)!;
+                if (plan.Order != PadTurnOrder.Nearer || fight.Plan.Nearer(plan.Way, run: true) is not { } nearer) continue;
+                var (told, fatigue) = (fight.Plan.Walk(nearer, true)!, fight.Fatigue);
+                fight.PadWalk(nearer, run: true);
+                ordered++;
+                if ((fight.At, fight.HeroTurn, fight.Points, fatigue - fight.Fatigue) != (nearer, true, told.Left, told.RunFatigue) || fight.Session.QueryCombatSubturnStarts() != fight.TurnsBegun) wrong.Add($"{rules} fast={fast} seed {seed}: {nearer}, is at {fight.At}, {told}");
+            }
+        Assert.AreEqual("", string.Join("\n", wrong.Take(5)));
+        Assert.IsGreaterThan(60, ordered);
+    }
+
+    [TestMethod]
+    public void Who_is_not_seen_does_not_show_in_the_way_the_points_or_the_reach()
+    {
+        foreach (var (rules, fast) in Rounds)
+        {
+            var name = $"{rules} fast={fast}";
+            using var empty = new Fight(rules, fast: fast);
+            using var fight = new Fight(rules, foe: Cells(2), fast: fast) { FoeUnseen = true };
+            var there = fight.Plan.Walk(Cells(3), false)!;
+            var seen = fight.Plan.AsSeen(there, Cells(3), beside: false, run: false);
+            // Under the Original rules a walk is planned through who stands there.
+            Assert.AreEqual(rules == RuleMode.Original, there.Way.Contains(Cells(2)), name + ": the true way goes round him");
+            Assert.AreEqual("21, 22, 23", string.Join(", ", seen.Way.Select(cell => cell.X)), name);
+            Assert.AreEqual(empty.Plan.Walk(Cells(3), false)!.WayCost, seen.WayCost, name);
+            // The reach has no hole where he stands.
+            CollectionAssert.AreEquivalent(empty.Plan.Reach()!.Walking.ToArray(), fight.Plan.Reach()!.Walking.ToArray(), name);
+            fight.FoeUnseen = false;
+            Assert.IsFalse(fight.Plan.Reach()!.Walking.ContainsKey(Cells(2)), name + ": where he is seen nobody can stand");
+            Assert.AreSame(there, fight.Plan.AsSeen(there, Cells(3), false, false), name);
+        }
+    }
+
+    [TestMethod]
+    public void A_thing_takes_the_way_to_it_and_its_own_points()
+    {
+        foreach (var (rules, fast) in Rounds)
+        {
+            using var fight = new Fight(rules, run: true, fast: fast);
+            var take = fight.Plan.Use("thing", HeroClickGoal.Pickup)!;
+            var open = fight.Plan.Use("thing", HeroClickGoal.UseContainer)!;
+            Assert.AreEqual((PadTurnOrder.Act, 3, 1, 4), (take.Order, take.WayCost, take.BlowCost, take.Left), $"{rules} fast={fast}");
+            Assert.AreEqual((PadTurnOrder.Act, 3, 2, 3), (open.Order, open.WayCost, open.BlowCost, open.Left));
+            Assert.IsNull(open.Chance);
+            Assert.IsNull(fight.Plan.Use("nothing", HeroClickGoal.UseObject));
+            using var poor = new Fight(rules, run: true, fast: fast, spent: 6);
+            Assert.AreEqual((PadTurnOrder.Nearer, Cells(2)), (poor.Plan.Use("thing", HeroClickGoal.UseObject) is { } far ? far.Order : default, poor.Plan.Nearer(poor.Plan.Use("thing", HeroClickGoal.UseObject)!.Way, true)!.Value));
+        }
+    }
+
+    [TestMethod]
+    public void What_has_no_plan_is_not_ordered()
+    {
+        using var fight = new Fight(foe: Cells(20), run: true);
+        var player = new Player(fight) { Unknown = true };
+        player.Pad.Press(DpadRight);
+        Assert.AreEqual((null, false, PadTurnWords.NotNow), (player.Choice.True, player.View!.Word.Acts, player.View.Word.Text));
+        player.Pad.Press(A);
+        Assert.AreEqual((0, 8), (player.Orders.Count, fight.Points), "a way of unknown length is not begun");
+        player.Unknown = false;
+        player.Pad.Press(A);
+        Assert.IsTrue(player.Orders is [var order] && order.StartsWith("run", StringComparison.Ordinal), string.Join(", ", player.Orders));
+        player.SwitchGait();
+        player.Choice.Clear();
+        Assert.IsFalse(player.Choice.Walks, "another game begins with the gait of the game");
+    }
+
+    [TestMethod]
+    public void The_reach_is_found_in_parts_from_the_hero_outwards()
+    {
+        using var fight = new Fight();
+        var search = fight.Plan.BeginReach()!;
+        var parts = 0;
+        for (; !search.Done && parts < 1000; parts++) { var cells = 0; search.Go(() => cells++ < 10); if (parts == 0) Assert.IsTrue(search.Found.Running.Count is > 0 and <= 10 && !search.Done); }
+        Assert.IsGreaterThan(10, parts);
+        var whole = fight.Plan.Reach()!;
+        CollectionAssert.AreEquivalent(whole.Walking.ToArray(), search.Found.Walking.ToArray());
+        CollectionAssert.AreEquivalent(whole.Running.ToArray(), search.Found.Running.ToArray());
+    }
+
+    [TestMethod]
+    public void A_hero_whom_a_spell_holds_is_promised_nothing()
+    {
+        foreach (var rules in Modes)
+        {
+            using var fight = new Fight(rules, foe: Cells(1));
+            Hold(fight, SessionObjectFlagField.Spell, SessionSpellCaster.EntangledSpellFlag);
+            Assert.AreEqual((PadTurnEnd.Held, PadTurnOrder.Act, 0), (fight.Plan.Walk(new(20, 22), true)!.End, fight.Plan.Strike(fight.FoeKey)!.Order, fight.Plan.Reach()!.Running.Count), $"{rules}: entangled he strikes who stands beside him");
+        }
+        foreach (var rules in Modes)
+        {
+            using var fight = new Fight(rules, foe: Cells(1));
+            Hold(fight, SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag);
+            Assert.AreEqual((null, null, null), (fight.Plan.Strike(fight.FoeKey), fight.Plan.Walk(new(20, 22), true), fight.Plan.Reach()), $"{rules}: paralysed he does nothing");
+        }
+
+        static void Hold(Fight fight, SessionObjectFlagField field, int flag) =>
+            Assert.AreEqual(GameSessionDisposition.Changed, fight.Session.WriteObjectFlag(fight.Session.Version, SessionSpellCaster.Hero, field, flag, true).Disposition);
+    }
+}

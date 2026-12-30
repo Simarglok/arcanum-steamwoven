@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Terrain;
 using Arcanum.Input;
+using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -70,11 +71,12 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     private AreaLoadResult? _area;
     private IReadOnlyList<PadNearThing> _list = [];
     private PadNearThing? _thing;
+    private ObjectPressAnswer _answer;
     private AreaObjectKey? _told;
     // Those the player attacks although they are no foes; the question comes once in a fight.
     private readonly HashSet<AreaObjectKey> _agreed = [];
     private bool _examined, _attacks;
-    private double _toldAt, _wordAt, _menuAt;
+    private double _toldAt, _wordAt, _menuAt, _turnListedAt = double.NegativeInfinity;
     private (AreaObjectKey Key, bool Dead, bool Combat, bool Held, bool Waits)? _wordFor;
     private long _toldRevision;
     private IReadOnlyList<(string, string)> _lines = [];
@@ -95,13 +97,18 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     /// <param name="plays">The world is on screen and the pad plays by its layers.</param>
     /// <param name="chooses">The world is the top layer; under a question nothing else is chosen.</param>
     /// <param name="holds">The button of A is down: what the player presses on is not changed under the finger.</param>
-    public void Update(bool plays, bool chooses, bool holds, double now, double seconds)
+    /// <param name="turn">A round runs: the target is the one the player chose for the turn, from the whole view, and it stays when another one has the turn.</param>
+    public void Update(bool plays, bool chooses, bool holds, double now, double seconds, bool turn = false)
     {
+        OnlyChooses = turn;
         if (!SameArea()) return;
         if (!plays) { Target = null; return; }
         if (See() is not { } hero) return;
-        _list = _near.Read(this);
-        var motion = holds || !chooses ? PadHeroMotion.Sent : client.HeroMotion;
+        if (turn && !_pad.Turn.Acts) { (Target, Near, _thing, _list, _turnListedAt) = (null, null, null, [], double.NegativeInfinity); return; }
+        // The whole view takes longer to read, and in the hero's turn nobody else moves.
+        if (!turn) _list = _near.Read(this);
+        else if (Math.Abs(now - _turnListedAt) >= AskAgain) (_list, _turnListedAt) = (_near.Read(this, new(PadNearAsk.WholeView, AreaPickSparing.Spared(client.Pick, altHeld: true), _ => true)), now);
+        var motion = holds || !chooses || turn ? PadHeroMotion.Sent : client.HeroMotion;
         _target.Update(_list, hero, (NeighborDirection)client.HeroFacing, motion, _near.Covered, seconds);
         if (_pad.Names is { } names)
         {
@@ -165,11 +172,22 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     internal PadBox RingOn((long X, long Y) cell) => Ring(Middle(cell));
 
     /// <summary>The square of cells around one, as the box of its rhomb.</summary>
-    internal PadBox GroundBox((long X, long Y) cell, int radius = 0)
+    internal PadBox GroundBox((long X, long Y) cell, int radius = 0) => GroundBoxOf(ChartCell(cell), 2 * radius + 1);
+
+    /// <summary>The rhomb of a cell of the drawn chart, so many times as large.</summary>
+    internal PadBox GroundBoxOf(CellCoord cell, double size)
     {
-        var half = new Vector2(AreaCellPicking.HalfWidth, AreaCellPicking.HalfHeight) * (2 * radius + 1);
+        var half = new Vector2(AreaCellPicking.HalfWidth, AreaCellPicking.HalfHeight) * (float)size;
         return Units(_transform * new Rect2(Middle(cell) - half, half * 2));
     }
+
+    /// <summary>The zoom after the shown one, the first again after the last.</summary>
+    /// <param name="scale">The scale of the Steamwoven steps; null while they are off.</param>
+    internal static double? NextZoom(TerrainCameraController camera, Vector2 viewport, double? scale) =>
+        WorldZoomPolicy.NextStep(camera.State.Zoom, scale is { } steps ? SteamwovenWorldZoom.Steps(steps) : WorldZoomPolicy.PadSteps, camera.ZoomFloor(viewport) / camera.ZoomScale);
+
+    /// <summary>A drawn roof covers the middle of the cell.</summary>
+    internal bool UnderRoof(CellCoord cell) => client.AreaRoofHit(_transform * Middle(cell));
 
     /// <summary>The middle of the cell is in the part of the view where a mark is seen.</summary>
     internal bool InView((long X, long Y) cell) => AwayFromView(cell) <= 0;
@@ -177,7 +195,8 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     /// <summary>How far the middle of the cell is from that part; 0 inside it.</summary>
     internal double AwayFromView((long X, long Y) cell) => GroundBox(cell) is var box ? Math.Max(0, Math.Max(Free.X - box.CentreX, box.CentreX - Free.Right)) + Math.Max(0, Math.Max(Free.Y - box.CentreY, box.CentreY - Free.Bottom)) : 0;
 
-    private Vector2 Middle((long X, long Y) cell) => AreaCellPicking.Center(ChartCell(cell)) is var at ? new((float)at.X, (float)at.Y) : default;
+    private Vector2 Middle((long X, long Y) cell) => Middle(ChartCell(cell));
+    private static Vector2 Middle(CellCoord cell) => AreaCellPicking.Center(cell) is var at ? new((float)at.X, (float)at.Y) : default;
 
     /// <summary>The cell of the drawn chart that a cell of the map is.</summary>
     internal CellCoord ChartCell((long X, long Y) cell) => scene.Actor.Session is AreaGridSession grid ? grid.Chart.ToChart(new(cell.X, cell.Y)) : new(checked((int)cell.X), checked((int)cell.Y));
@@ -198,6 +217,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     {
         (_area, _list, _thing, _told, _wordFor, _lines, _index, Target, Word, Near) = (null, [], null, null, null, [], null!, null, default, null);
         _near.Clear();
+        _turnListedAt = double.NegativeInfinity;
     }
 
     /// <summary>The map is left: nothing of it is held.</summary>
@@ -205,6 +225,31 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     {
         WindowMoved();
         _agreed.Clear(); _target.Clear(); _named.Clear();
+    }
+
+    public bool OnlyChooses { get; private set; }
+
+    /// <summary>The thing in focus now, with what a press on it would do; null without one. For the plan of a turn.</summary>
+    internal (PadNearThing Thing, ObjectPressAnswer Answer)? Meant => _thing is { } thing ? (thing, _answer) : null;
+
+    /// <summary>Everything in view that a pointer could name, nearest first.</summary>
+    internal IReadOnlyList<PadNearThing> Things => _list;
+
+    /// <summary>A press on it would do something.</summary>
+    internal bool TakesPress(PadNearThing thing) => AnswerOf(thing) is { Goal: not Arcanum.Simulation.Goals.HeroClickGoal.None } or { Branch: ObjectPressBranch.Attack };
+
+    internal void Choose(PadNearThing thing, (long X, long Y) hero) => _target.Choose(thing.Key, hero, thing.Dead);
+
+    /// <summary>The creatures that stand on this map and the player does not see: under a roof, invisible, hidden.</summary>
+    internal IReadOnlyCollection<(AreaObjectKey, CellCoord)> Unseen()
+    {
+        if (_index is null) return [];
+        IPadNearLive live = this;
+        var unseen = new List<(AreaObjectKey, CellCoord)>();
+        foreach (var body in _index.Bodies.Concat(Moving ?? []))
+            if (body.Identity is { } key && _index.Contains(key) && _index.Row(key) is { Type: AreaHoverIndex.NpcType } row && !(live.InPick(body) && live.Shown(body) && client.AcceptsCreature(key, AreaPointerPick.PressMask)))
+                unseen.Add((key, ChartCell(client.Pick.LiveCell(row))));
+        return unseen;
     }
 
     private void Show(double now)
@@ -221,7 +266,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
             var word = WordOf(faced, answer);
             // The entries tell the same as the word, so they are read again with it.
             if (word != Word) _menuAt = double.NegativeInfinity;
-            (Word, _attacks, _wordFor, _wordAt) = (word, answer.Branch == ObjectPressBranch.Attack, about, now);
+            (Word, _answer, _attacks, _wordFor, _wordAt) = (word, answer, answer.Branch == ObjectPressBranch.Attack, about, now);
         }
         if (MenuOpen && Math.Abs(now - _menuAt) >= ReadAgain) (Entries, _menuAt) = (EntriesOf(faced), now);
         Target = Placed(faced.Key, faced.Name, faced.Kind == PadNearKind.Person, body);
@@ -289,14 +334,18 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         _lines = client.ObjectText(key) is { } text ? PadWorldPage.Lines(text.Entry, text.Life) : [];
     }
 
-    private ObjectPressKeys Keys(PadNearThing thing) => PadTargetWords.Keys(client.Pick.HeroInCombatMode, thing.Dead);
+    private ObjectPressKeys Keys(PadNearThing thing) => PadTargetWords.Keys(client.Pick.HeroInCombatMode, thing.Dead) with { Aim = OnlyChooses ? _pad.Turn.Choice.Aimed : null };
 
     private ObjectPressAnswer AnswerOf(PadNearThing thing) => client.WouldDo(thing.Key, Keys(thing));
 
     private PadTargetWord WordOf(PadNearThing thing, ObjectPressAnswer answer) => PadTargetWords.Now(client.PressHeld, client.AnotherHasTheTurn, answer, KindOf(thing));
 
-    private IReadOnlyList<PadTargetEntry> EntriesOf(PadNearThing thing) => PadTargetMenu.Entries(menu.Facts(thing, KindOf(thing), AnswerOf(thing), Keys(thing),
-        client.PressHeld ? PadTargetWords.NotNow : client.AnotherHasTheTurn ? PadTargetWords.NotYourTurn : null, _lines.Count > 0));
+    private IReadOnlyList<PadTargetEntry> EntriesOf(PadNearThing thing)
+    {
+        var entries = PadTargetMenu.Entries(menu.Facts(thing, KindOf(thing), AnswerOf(thing), Keys(thing),
+            client.PressHeld ? PadTargetWords.NotNow : client.AnotherHasTheTurn ? PadTargetWords.NotYourTurn : null, _lines.Count > 0));
+        return OnlyChooses ? PadTurnWords.Entries(entries, _pad.Turn.MenuOf(thing, asSeen: true)) : entries;
+    }
 
     private PadTargetThing KindOf(PadNearThing thing) =>
         thing.Dead ? PadTargetThing.Body : client.IsOpenDoor(thing.Key) ? PadTargetThing.OpenDoor : PadTargetThing.Other;
@@ -317,7 +366,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     {
         // The world may have changed since the word was drawn: then the press does nothing and the new word shows.
         _wordFor = null;
-        if (_thing is not { } thing) return;
+        if (_thing is not { } thing || OnlyChooses && _pad.Turn.MenuOf(thing, asSeen: false).Refuses(order) is not null) return;
         ObjectPressOutcome outcome;
         var attacks = Attacks(order, thing);
         if (order == PadTargetOrder.Act)
@@ -367,6 +416,13 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
 
     private AreaDrawCommand Picked(AreaDrawCommand body) => client.WorldCanvas?.AreaPickedBody(body) ?? body;
     private Rect2 OnView(TerrainRect at) => _transform * new Rect2(at.X, at.Y, at.Width, at.Height);
+
+    /// <summary>A way over the screen, in units, as a way over the drawn world.</summary>
+    internal Vector2 Ground((double X, double Y) way)
+    {
+        var view = client.WorldCanvas!.GetViewport().GetVisibleRect().Size;
+        return new Vector2((float)way.X, (float)way.Y) * (float)PadPicture.Place(view.X, view.Y).Scale / _transform.Scale;
+    }
 
     private PadBox Units(Rect2 pixels)
     {

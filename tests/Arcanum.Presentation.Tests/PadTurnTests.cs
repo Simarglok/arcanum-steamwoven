@@ -21,7 +21,7 @@ namespace Arcanum.Presentation.Tests;
 /// the weapons are invented; the hero has 8 points.
 /// </summary>
 [TestClass]
-public sealed class PadTurnTests
+public sealed partial class PadTurnTests
 {
     private static readonly CellCoord Start = new(20, 20);
     private static readonly SessionCombatant Foe = SessionCombatant.Critter("oid:round");
@@ -59,6 +59,10 @@ public sealed class PadTurnTests
 
         public AreaHeroCombatHost Round { get; }
         public PadTurn Plan { get; }
+        /// <summary>The player does not see the foe.</summary>
+        public bool FoeUnseen { get; set; }
+        /// <summary>What a blow takes from the foe.</summary>
+        public int Damage { get; init; }
         public CellCoord FoeCell { get; }
         public List<(string What, int Cost, AreaHeroCharge Charge)> Charges { get; } = [];
         public int Swings { get; private set; }
@@ -81,7 +85,7 @@ public sealed class PadTurnTests
             ground ??= new();
             _actor.AreaOccupancy = () => new AreaOccupancy([], [FoeCell]);
             _actor.Configure(ground.Steps(), SimulationTime.At(0), StepDuration.Of(1, 4), chart: new AreaChart(0, 0, Start, "TEST"), start: Start);
-            _live = new QuestHeroLive(Session, _actor, _ => null, _ => false, advance => { if (!fast) Round!.ObserveRunSteps(advance); }) { AttackPorts = this, AttackGoal = () => _goal, FastTurnBased = fast };
+            _live = new QuestHeroLive(Session, _actor, name => name == "thing" ? Cells(4) : null, _ => false, advance => { if (!fast) Round!.ObserveRunSteps(advance); }) { AttackPorts = this, AttackGoal = () => _goal, FastTurnBased = fast };
             _live.UseGait(run ? MovementGait.Run : MovementGait.Walk);
             _step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => null), null, null, null, null, null, () => _live.Runs) };
             _world = new(AreaAiHostRebindTests.Map, () => AreaCombatScan.Order([new(SessionCombatant.Hero, Start, 0, null), new(Foe, Cells(2), 0, FoeKey)]),
@@ -100,7 +104,7 @@ public sealed class PadTurnTests
             blows.Combat = _f.Combat;
             blows.Cells = new() { [FoeKey] = FoeCell };
             blows.Critter = key => key == FoeKey ? Target : null;
-            Plan = new(_live, _live.Adapter, _strikes);
+            Plan = new(_live, _live.Adapter, _strikes, () => FoeUnseen ? [(FoeKey, FoeCell)] : []);
 
             Session.SetCombatMode(Session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
             Assert.AreEqual(GameSessionDisposition.Changed, Session.StartCombatRound(Session.Version, _world).Disposition);
@@ -133,6 +137,15 @@ public sealed class PadTurnTests
             UntilStill();
         }
 
+        /// <summary>The walk as the pad orders it.</summary>
+        public void PadWalk(CellCoord cell, bool run)
+        {
+            _live.Requests.Apply(new WalkRequest(cell, Ctrl: false, Runs: run));
+            UntilStill();
+        }
+
+        public void FoeEnds() => Assert.AreEqual(GameSessionDisposition.Changed, Session.EndCombatTurn(Session.Version, Foe, _world).Disposition);
+
         public void Attack()
         {
             _goal = new(Target, Target.Build.Combat!, null);
@@ -147,14 +160,17 @@ public sealed class PadTurnTests
             return this;
         }
 
+        /// <summary>A run of his own goes on; the foe's death is played by nobody here.</summary>
+        public bool Acts => Session.QueryGoals().RunsOf(SessionSpellCaster.Hero).Length > 0;
+
         private void UntilStill()
         {
-            for (var still = 0; still < 5; _frame++)
+            for (int still = 0, from = _frame; still < 5; _frame++)
             {
-                Assert.IsTrue(_frame < 2000, $"the order ends (at {At})");
+                Assert.IsTrue(_frame < from + 2000, $"the order ends (at {At})");
                 _step.AdvanceHost(50);
                 _live.Frame(_frame + 1);
-                still = Session.QueryGoals().InUseCount > 0 || Grid.State.Phase != MovementPhase.Settled ? 0 : still + 1;
+                still = Acts || Grid.State.Phase != MovementPhase.Settled ? 0 : still + 1;
             }
         }
 
@@ -219,7 +235,7 @@ public sealed class PadTurnTests
             Swings++;
             return new(50, 50);
         }
-        public void HeroAttackHit(string target) { }
+        public void HeroAttackHit(string target) { if (Damage > 0) Session.ApplyDamage(Session.Version, Target.Build.Combat!.Target, new LifeDamage { HitPoints = Damage }); }
         public bool HeroAttackRepeats(string target) => false;
         public bool WindowOn(CellCoord from, CellCoord next) => Grid.JumpsWindow(from, next, RoutePlanner.Toward(from, next));
         public void AttackEnds(string target, AiExecutorReason reason) => _goal = null;
