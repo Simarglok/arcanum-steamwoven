@@ -8,8 +8,8 @@ namespace Arcanum.TerrainViewer;
 
 // ARC-RENDER-3063: the town-map render's capture (docs/rendering/hd-world-town-map.md). ARC_TOWNCAP=JOB.json, run through the door-close stage of the map smoke, takes
 // the viewport at camera centres given as picture offsets from a town map's origin location, with only the world drawn: no hero, no critter (NPCs and monsters), every roof
-// closed, no overlay, the pointer's highlight and rings cleared. It dumps every town's .tmi record and the town's tile list (tiles.txt) beside the shots. Job: {"out":DIR,"w":W,"h":H,"zoom":Z,"town":NAME,
-// "hour":H (optional, the area clock is moved forward to that hour),"shots":[{"name":S,"dx":PX,"dy":PX}]} (dx, dy: full-scale picture pixels from the picture centre, which
+// closed (or off, see "roofs"), no overlay, the pointer's highlight and rings cleared. It dumps every town's .tmi record and the town's tile list (tiles.txt) beside the shots. Job: {"out":DIR,"w":W,"h":H,"zoom":Z,"town":NAME,
+// "hour":H (optional, the area clock is moved forward to that hour),"roofs":"off" (optional: no roof is drawn and none covers a room, ARC-RENDER-6765),"shots":[{"name":S,"dx":PX,"dy":PX}]} (dx, dy: full-scale picture pixels from the picture centre, which
 // is the origin location). The output is written beside the job and is never committed.
 public partial class ViewerToolsApp
 {
@@ -93,6 +93,10 @@ public partial class ViewerToolsApp
             double ox = foot.X + 40.0 * ((info.OriginY - heroLoc.Y) - (info.OriginX - heroLoc.X));
             double oy = foot.Y + 20.0 * ((info.OriginX - heroLoc.X) + (info.OriginY - heroLoc.Y));
             GD.Print($"TOWNCAP hero cell={heroCell.X},{heroCell.Y} loc={heroLoc.X},{heroLoc.Y} origin_loc={info.OriginX},{info.OriginY} origin_world={ox:F2},{oy:F2} viewport={WorldViewport.X}x{WorldViewport.Y} hidden={hiddenLayers.Count + hidden.Count} hour={_areaAmbient?.Clock.Hour}");
+            // Takes the roofs off for every shot when the job asks (ARC-RENDER-6765). They are published again only when a roof changes (closed ones never do) or a companion or AI-walked NPC moves (none here: no --hero, and the AI host is off in an automated run).
+            var roofsOff = root.TryGetProperty("roofs", out var roofsProperty) && roofsProperty.GetString() == "off";
+            if (roofsOff) { await RoofFrames(); _canvas.SetAreaRoofs(null, null, null); }
+            GD.Print($"TOWNCAP roofs {(roofsOff ? "off" : "closed")} blocks={_areaRoofGrid?.Count ?? 0}");
             var lines = new System.Text.StringBuilder();
             foreach (var shot in root.GetProperty("shots").EnumerateArray())
             {
