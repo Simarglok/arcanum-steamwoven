@@ -419,6 +419,10 @@ public partial class ViewerToolsApp
             Require(_projectiles.Count == 0 && _thrownLandingsForSelfTest.Count == 1, $"the flight ended and the weapon landed ({_projectiles.Count} in flight, {_thrownLandingsForSelfTest.Count} landings)");
             SyncAreaGroundBodies();
             var drawn = _groundBodies.ContainsKey(PlacedKey(runtime, wielded.Entity));
+            // The kit item has no row on the map; a throw pressed on its drawn body names it where it lies.
+            Require(!drawn || Flights.PressedRow(session, PlacedKey(runtime, wielded.Entity)) is { } lying && session.QueryPlacedItems().Single(p => p.Entity == wielded.Entity).Cell is var lies
+                && lying.WorldX == lies.X && lying.WorldY == lies.Y && Flights.HeroThrowThing(session, lies, lies, PlacedKey(runtime, wielded.Entity))?.Object?.Entity == wielded.Entity,
+                "a throw at the landed weapon names it");
             Require(session.PickUpItem(session.Version, wielded.Entity, _ => SessionInsertVerdict.Accepted).Disposition == GameSessionDisposition.Changed
                 && session.Equip(session.Version, wielded.Entity, EquipmentSlot.Weapon, new(kit.Kind, [], false, wielded.Item), (_, _) => true,
                     _ => SessionInsertVerdict.Accepted, null, ItemTriggersNow()).Disposition == GameSessionDisposition.Changed, "the weapon is picked up and wielded again");
