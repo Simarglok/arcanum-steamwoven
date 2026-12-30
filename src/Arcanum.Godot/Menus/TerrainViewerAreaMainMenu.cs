@@ -554,7 +554,7 @@ public partial class TerrainViewerApp
         }
         AdoptHeroTables(hero);
         AdoptLoadedSession(owner, AreaRuntimes(), talk, "new game");
-        if (_gameSettings.ForNewGame(Controllers.Device == ActiveDevice.Pad) is var mode && mode != _gameSettings) { _turnBasedSetting = mode.TurnBased; SaveGameSettings(mode); }
+        ChooseNewGameCombat();
         // ARC-DEV-332: the new game's teleport to the start map is a map open: every sound stops, the map's default pair plays and then the
         // start sector's pair (the adopted session starts without sound state; a load keeps the saved one).
         if (_readyArea is { } started) EnterAreaMapSound(started.Snapshot.CatalogueMap);

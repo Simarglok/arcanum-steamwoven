@@ -115,6 +115,12 @@ public partial class TerrainViewerApp
         return refused;
     }
 
+    /// <summary>A new game begins: which fight it starts with, by the device in hand (<see cref="AreaGameSettings.ForNewGame"/>).</summary>
+    private void ChooseNewGameCombat()
+    {
+        if (_gameSettings.ForNewGame(Controllers.Device == ActiveDevice.Pad) is var mode && mode != _gameSettings) { _turnBasedSetting = mode.TurnBased; SaveGameSettings(mode); }
+    }
+
     /// <summary>What the next start will read for the saved HD pack source (the launcher screen's note, ARC-UI-143).</summary>
     private string HdPackSourceText()
     {
