@@ -127,7 +127,7 @@ public partial class TerrainViewerApp
         }
         else if (_pickPocketTrying && HeroRunsHost() is { SkillRun: null })
         {
-            // The skill run ended without asking for the attempt (the victim is gone, the hero could not turn, a cancel): the window says so.
+            // The skill run ended without asking for the attempt (the victim is gone, the hero could not turn, a cancel): the status line says so.
             _pickPocketTrying = false;
             RenderPickPocket("pick pocket: the attempt did not happen");
         }
