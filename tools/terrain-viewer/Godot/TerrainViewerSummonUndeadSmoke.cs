@@ -153,6 +153,7 @@ public partial class ViewerToolsApp
             await Capture("shown");
             // What the frame does before it drives the group (this stage steps its own clock): the summoned follower gets its body and its frame.
             SyncCreatedCompanions(session);
+            Require(_pad.Companions.Companions.Any(one => one.Entity == entity), "the pad's page of the companions has the summoned one");
             RefreshFollowerPortraits();
             await Capture("picture");
             RequireFollowerPicture(entity, Require);

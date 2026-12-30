@@ -65,6 +65,7 @@ public partial class ViewerToolsApp
             await PadHudAsync(Require, Frames, Press, Mouse, Shift);
             await PadReadingAsync(Require, Frames, Press, Mouse, Drawn);
             await PadTargetChoiceAsync(Require, Frames, Press, Shift);
+            await PadOrdersAsync(Require, Frames, Press, Shift);
             await PadMenusAsync(Require, Frames, Press, Mouse);
             await PadTypingAsync(Require, Frames, Press, Shift, Twice);
             await PadCanvasAsync(Require, Frames, Press, Stick, Mouse, Shift, Drawn);
