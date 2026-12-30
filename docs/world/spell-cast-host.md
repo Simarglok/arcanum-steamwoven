@@ -379,7 +379,7 @@ The bar is drawn on the bottom strip of the [interface bars](../rendering/terrai
    entry its button's art (`SkillIcon`). An item entry prints its count (`QueryHotkeyCount`, the items of its prototype the hero holds) at
    the slot's left + 2 and the strip's top while it lies in 0..9999; its icon is [ARC-UI-032's](#the-hotkey-bars-item-icons-arc-ui-032).
 3. **Buttons** (HK13, HK14, HK16). A left click on a slot (press and release over its 32 × 32 button) activates the entry, or drops the item the inventory
-   window holds on it (`ClickEntry`); the activation is [ARC-UI-022's](#the-hotkey-bar-arc-ui-022) without the keys' turn test. The two
+   window or the game cursor holds on it (`ClickEntry`, `HeldCursorRelease`); the activation is [ARC-UI-022's](#the-hotkey-bar-arc-ui-022) without the keys' turn test. The two
    recent-action buttons at (69, 548) and (114, 548) show their action's icon (frame 0, frame 1 while held) and a click on one activates its
    action, with the bar buttons' sounds 3000 and 3001, whatever is dragged or held (HK13). The light button (182) at (616, 455) sounds and does nothing, as in the original;
    under the Steamwoven rules it is lit (183) while Shift is held, the key that uses an item's hot key on the hero (`HotkeyBarRules.LampArt`, ARC-UI-5240).
@@ -387,12 +387,13 @@ The bar is drawn on the bottom strip of the [interface bars](../rendering/terrai
    slot of the weapon's pane (an item and its spell); its picture follows the pointer (`DragPicture`, ARC-UI-5392): an item entry's item as its inventory art at its own size with the
    pointer at (2, 2) and the cursor art's top-left on the pointer, whatever icon its slot shows, any other entry's icon alone, with the pointer at the middle of its bottom edge (16, 31), steady and without the cursor art (ARC-UI-5488, owner decision; `HotkeyIconDragged`: the icon is over everything the game draws, and the cursor art stays over a panel outside the interface stack). The right release decides (`Drop`): on another slot a
    dragged entry trades places with it and anything else is put there (HK5's refusals apply); on its own slot nothing changes; off the bar a
-   dragged entry is emptied and anything else ends with no change; ARC-UI-087: an item entry's item stays on the game cursor then (HK15, 0x573630),
-   thrown from there by a left press in the game view ([terrain viewer](../rendering/terrain-viewer.md#inventory-throw-from-the-game-cursor-arc-ui-063)). A left release goes on with the drag. While an entry is dragged its key skips it and the stand-in keys leave it alone.
+   dragged entry is emptied and anything else ends with no change, but an item entry gets its item back with one drop sound, or the open inventory window takes it
+   ([R6526-1 to R6526-5](../research/ledger/ARC-UI-6526.md)); a left press in the game view during its drag throws the item ([terrain viewer](../rendering/terrain-viewer.md#inventory-throw-from-the-game-cursor-arc-ui-063)).
+   A left release goes on with the drag, except an item's over a slot, which drops it there. While an entry is dragged its key skips it and the stand-in keys leave it alone.
 
 A skill-bar button reaches the bar by a right drag from the skill pane (ARC-UI-1113) or through `Ctrl`+`1`..`0`. The cast smoke checks the bar after the
 hotkey keys: the slot art, a right drag of the pane's spell onto slot 2 and its icon, its key 3 skipping it while it is dragged and a drop on its own slot, a click on slot 2 opening the spell's cursor, a drag
-from slot 2 to slot 6 and one off the bar, an item entry's name and count, and the latest recent action's button (icon, click, sounds);
+from slot 2 to slot 6 and one off the bar, an item entry's name and count, the item on the game cursor over the slots (marker `cursor-item native-smoke slots PASS`), and the latest recent action's button (icon, click, sounds);
 marker `ARC-UI-027 native-smoke hotkey-bar PASS`. The dragged pictures of an item larger than a slot, one that fits it (when the hero holds one), a skill, a spell and an item's spell are checked there too, and the icon's place and the hidden cursor art on the real drags from the spell, skill and weapon panes (ARC-UI-5488): marker `ARC-UI-5392 native-smoke hotkey-drag PASS`.
 
 ## The hotkey bar's item icons (ARC-UI-032)
@@ -612,8 +613,8 @@ Owner decisions 2026-10-20, 2026-10-21 and 2026-10-27: every difference is docum
 | A drag between entries leaves the source an entry without its object and puts a target item back into the inventory (HK5). | The two entries trade places. | — (technical, fixed in both modes) |
 | A load replays the two recent actions through 0x57EFA0 in saved order, so they trade places on every load; a new action's object goes to the second slot (HK2, HK7). | The bar comes back as saved; recent actions are only spells and skill-bar buttons. | — (technical, fixed in both modes) |
 | The selected college is kept in the save with the bar mode (0x54A1C4, 0x54A252). The press handler does not set the pressed college down: only the pane's build sets the selected college's button down (0x5512DD), so the look follows a new selection when the pane is built again (SPN4). | The college is saved and loaded the same (ARC-MAGIC-5785, schema 114); the selected college is always the one drawn down. | — (display only) |
-| An entry dragged off the bar keeps its hidden flag: it stays in the bar's data, undrawn and skipped by its key, until a drop on it or a load brings it back (HK15). | The entry is emptied (an item entry's item goes on the game cursor, ARC-UI-087). | — (technical, a lost state; fixed in both modes) |
-| An item entry dragged off the bar leaves its item on the cursor for the inventory or the map to place (HK15). | The item is lifted to the map's cursor (ARC-UI-087, [TT8](../research/ledger/combat.md)); a released drag over an open inventory window closes the window. | — |
+| A spell's, skill's or item spell's entry dragged off the bar keeps its hidden flag: it stays in the bar's data, undrawn and skipped by its key, until a drop on it or a load brings it back (HK15). | The entry is emptied. | — (technical, a lost state; fixed in both modes) |
+| An item entry dragged off the bar gets its item back; the open inventory window takes the release on its grid or doll ([R6526-1, R6526-5](../research/ledger/ARC-UI-6526.md)). | The same. | — |
 | An item entry's count is set on its drop and on a load and recounted when an item leaves its place (HK6, HK12): an item picked up later shows only after such a change. | The count is read at every redraw, so a pickup shows at once. | — (display only) |
 | The count of an item entry of the prototype 15085 is always 1 (0x462B40, HK12). | Its items are counted like any other's (as the same-kind finder, AM1). | — (not ready) |
 | The type icon's tables are read without a bound, so an index past them reads the next table or what follows (HK17). | The same within the five tables and the message window's icons; past them no icon (the item's name shows). | — (latent: the installed items stay inside the tables) |

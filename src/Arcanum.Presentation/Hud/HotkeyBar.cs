@@ -7,7 +7,7 @@ public enum HotkeyDragSourceKind { Entry, Spell, SkillButton, ItemSpell, HeldIte
 
 /// <summary>What a release does with a drag (0x57E8D0): nothing yet (the drag goes on), end it with no change, end it on its own
 /// entry, trade two entries, put the dragged thing on an entry, or empty the dragged entry.</summary>
-public enum HotkeyDropKind { Continue, End, SameEntry, Move, Put, Clear }
+public enum HotkeyDropKind { Continue, End, SameEntry, Move, Put, Clear, PutBack }
 
 /// <param name="Source">The entry the drag started from (a move or a clear), −1 otherwise.</param>
 /// <param name="Target">The entry under the pointer (a move or a put), −1 otherwise.</param>
@@ -266,7 +266,8 @@ public static class HotkeyBarRules
     /// <summary>
     /// A release while a drag goes on (0x57E8D0): a left release goes on with the drag unless an item is held; otherwise the entry under
     /// the pointer decides. On the dragged entry itself the drag ends there; on another entry a dragged entry trades places with it
-    /// (HK5's fix) and anything else is put on it. Off the bar a dragged entry is emptied (HK15's fix) and anything else ends with no change.
+    /// (HK5's fix) and anything else is put on it. Off the bar an item entry goes on with a left release and gets its item back with a right one
+    /// (0x575770, 0x57F260), another dragged entry is emptied (HK15's fix) and anything else ends with no change.
     /// </summary>
     [OriginalFunction(0x57E8D0, OriginalFunctionScope.Partial)]
     public static HotkeyDrop Drop(HotkeyDragSourceKind source, int sourceEntry, int? target, bool leftRelease, bool itemHeld)
@@ -275,20 +276,21 @@ public static class HotkeyBarRules
         if (target is < 0 or >= Entries) throw new ArgumentOutOfRangeException(nameof(target));
         if (leftRelease && !itemHeld) return new(HotkeyDropKind.Continue);
         if (target is not { } entry)
-            return source == HotkeyDragSourceKind.Entry ? new(HotkeyDropKind.Clear, sourceEntry) : new(HotkeyDropKind.End);
+            return source != HotkeyDragSourceKind.Entry ? new(HotkeyDropKind.End) : !itemHeld ? new(HotkeyDropKind.Clear, sourceEntry)
+                : new(leftRelease ? HotkeyDropKind.Continue : HotkeyDropKind.PutBack, sourceEntry);
         if (source == HotkeyDragSourceKind.Entry)
             return entry == sourceEntry ? new(HotkeyDropKind.SameEntry, sourceEntry, entry) : new(HotkeyDropKind.Move, sourceEntry, entry);
         return new(HotkeyDropKind.Put, -1, entry);
     }
 
-    /// <summary>The item whose drop sound the end of a drag plays (0x57E8D0, ledger R5762-2): a dragged item's on an entry, its own included (off the bar the item stays on the
-    /// cursor, silent), an item spell's source item wherever the drag ends; a skill and a spell are silent, so null. The session's answer does not matter: a refused item sounds too.</summary>
+    /// <summary>The item whose drop sound the end of a drag plays (0x57E8D0, ledger R5762-2): a dragged item's on an entry, its own included, and when the item goes
+    /// back to its entry, an item spell's source item wherever the drag ends; a skill and a spell are silent, so null. The session's answer does not matter: a refused item sounds too.</summary>
     public static string? DropSoundItem(HotkeyDrop drop, HotkeyEntry dragged)
     {
         ArgumentNullException.ThrowIfNull(dragged);
         return dragged.Kind switch
         {
-            HotkeyKind.Item when drop.Kind is HotkeyDropKind.SameEntry or HotkeyDropKind.Move or HotkeyDropKind.Put => dragged.Item,
+            HotkeyKind.Item when drop.Kind is HotkeyDropKind.SameEntry or HotkeyDropKind.Move or HotkeyDropKind.Put or HotkeyDropKind.PutBack => dragged.Item,
             HotkeyKind.ItemSpell when drop.Kind != HotkeyDropKind.Continue => dragged.Item,
             _ => null,
         };

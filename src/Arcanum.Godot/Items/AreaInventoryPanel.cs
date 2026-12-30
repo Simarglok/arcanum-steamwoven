@@ -331,6 +331,16 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost, IPadEx
     /// <summary>ARC-UI-022: the item held on the cursor, or null (a key 1..0 drops it on a hotkey entry).</summary>
     public AreaInventoryHeld? Held => _area.Held;
 
+    /// <summary>The release of an item dragged off its hotkey entry over this window's frame, taken as a held item's release there; false when the point is not on the frame.</summary>
+    internal bool TakeRelease(string item, Vector2 screen)
+    {
+        var at = _area.GetGlobalTransformWithCanvas().AffineInverse() * screen;
+        if (!IsOpen || Asking || !_area.IsVisibleInTree() || _area.Blocked || !new Rect2(Vector2.Zero, _area.Size).HasPoint(at)) return false;
+        _area.Hold(new(item, null, 0));
+        _area.ReleaseAt(at / _area._scale);
+        return true;
+    }
+
     /// <summary>ARC-SCRIPT-3603 (0x575770): the item held on this window's cursor goes back; it never left its place.</summary>
     public void PutBackHeld() => _area.PutBack();
 

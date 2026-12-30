@@ -66,7 +66,9 @@ public partial class AreaHotkeyBarView : Control
     /// <summary>ARC-UI-035: the pointer entered or left slot <c>entry</c> or recent-action button <c>index</c>.</summary>
     public event Action<int>? SlotEntered, SlotLeft, RecentEntered, RecentLeft;
     /// <summary>While dragging: a mouse button was released at a point of the original's 800 × 600 screen.</summary>
-    public event Action<MouseButton, Vector2I>? DragReleased;
+    public event Action<MouseButton, Vector2I, Vector2>? DragReleased;
+    /// <summary>A left press anywhere while a drag goes on (the control under the right button would get it, never the world); true when the host took it.</summary>
+    public Func<InputEventMouseButton, bool>? DragPressed { get; set; }
     /// <summary>ARC-DEV-306 (B31): whether the inventory window holds an item on its cursor (the app sets it).</summary>
     public Func<bool>? ItemHeld { get; set; }
     /// <summary>ARC-DEV-306 (B31): a left release at a point of the original's screen while an item is held and no slot took the press: the
@@ -74,7 +76,7 @@ public partial class AreaHotkeyBarView : Control
     public event Action<Vector2I>? ItemReleased;
 
     /// <summary>A left (true) or right release at a viewport point while nothing is dragged, and whether it is over a slot (ledger ARC-UI-6502): true when it put the game cursor's item back, and then it is no slot's click.</summary>
-    public Func<bool, Vector2, bool, bool>? CursorReleased { get; set; }
+    public Func<bool, Vector2, int?, bool, bool>? CursorReleased { get; set; }
 
     private AreaArtFontFace? _countFont;
 
@@ -318,6 +320,7 @@ public partial class AreaHotkeyBarView : Control
     public override void _Input(InputEvent input)
     {
         if (DuplicateMouseEvent?.Invoke(input) == true) return;
+        if (_dragging && input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } press && IsVisibleInTree() && DragPressed?.Invoke(press) == true) { GetViewport().SetInputAsHandled(); return; }
         // ARC-DEV-306: a left press anywhere clears a slot press that never got its release (the slot's own input, which runs later, sets it again).
         if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) _leftOnSlot = null;
         if (input is not InputEventMouseButton { Pressed: false } release || !IsVisibleInTree()) return;
@@ -333,11 +336,14 @@ public partial class AreaHotkeyBarView : Control
             // ARC-DEV-306 (B31): this runs before the window's own area takes the release (input callbacks come before the GUI's), which then
             // finds the cursor empty. A press that began on a slot is the slot's click (a held occupant dropped there), not this.
             if (release.ButtonIndex == MouseButton.Left && _leftOnSlot is null && ItemHeld?.Invoke() == true) ItemReleased?.Invoke(screen);
-            if (!covered && CursorReleased?.Invoke(release.ButtonIndex == MouseButton.Left, release.Position, HotkeyBarRules.EntryAt(screen.X, screen.Y, Compact) is not null) == true) _leftOnSlot = null;
+            var entry = HotkeyBarRules.EntryAt(screen.X, screen.Y, Compact);
+            if (!covered && CursorReleased?.Invoke(release.ButtonIndex == MouseButton.Left, release.Position, entry, entry is not null && entry == _leftOnSlot) == true) _leftOnSlot = null;
             return;
         }
         if (release.ButtonIndex == MouseButton.Right) GetViewport().SetInputAsHandled();
-        DragReleased?.Invoke(release.ButtonIndex, screen);
+        DragReleased?.Invoke(release.ButtonIndex, screen, release.Position);
+        // A left release that ended the drag on a slot is no click on it.
+        if (!_dragging) _leftOnSlot = null;
     }
 
     private void SlotInput(int entry, Control slot, InputEvent input)

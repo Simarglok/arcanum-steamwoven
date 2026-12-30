@@ -1564,13 +1564,13 @@ throw is ARC-COMBAT-023's `ThrowHeroItem` ([hero attack runtime](../world/hero-a
 - **From the hotkey bar (ARC-UI-087, HK15, TT1).** Two ways put an item on the game cursor without the inventory window
   (`HoldItemOnGameCursor`, the lift's refusals, an item held before put back, the window closed): the activation's Hold (a key or click on
   an item entry whose item is neither a weapon, an armour, ammunition, gold nor a use that is not a throw: 0x54FCF0 → 0x573740, which
-  runs the same move with flag 4 as the map drop, so a pack item with the throw use is lifted by its key), and the right-drag of an
-  item entry released off the bar (0x573630 puts the item on the cursor without a removal and it stays there; the entry itself is
-  emptied, the fix of the original's lost hidden entry). The original's throw of an item lifted by the second way never removes it from the
-  hero's list (0x4B3C00 skips the removal 0x466E00 for a critter thrower and 0x4415C0 only places the object), so the item would be in the
-  pack and on the ground: a technical bug, fixed in both modes by the item leaving the list at the throw, as the inventory's. An ammunition
-  stack goes whole (no question: the quantity question belongs to the window's moves). Smoke: the hotkey bar's check in the `cast` stage drags an
-  item entry off the bar (`ARC-UI-087 native-smoke hotkey-lift PASS`).
+  runs the same move with flag 4 as the map drop, so a pack item with the throw use is lifted by its key), and a left press in the game
+  view while an item entry is dragged with the right button (`ThrowDragged`), which throws the item at once and empties its entry. The
+  right release of that drag gives the entry its item back ([R6526-1](../research/ledger/ARC-UI-6526.md)). An ammunition stack goes whole
+  (no question: the quantity question belongs to the window's moves).
+- **Onto the hotkey bar (R6526-3, R6526-4).** A held item released over a slot, with either button, goes on that entry with one drop
+  sound and activates nothing (`HeldCursorRelease`, `PutOnEntry`); one of a prototype the bar already holds goes back on any release, and
+  the message bar says so. Smoke: the `cast` stage (`cursor-item native-smoke slots PASS`).
 - **Not ready.** The use icon's throw is the own
   window's only (IW6, IW18: the drop path with flag 4 exists in mode 0, the loot and steal windows are other modes where the item
   goes back), so those windows have none to build.

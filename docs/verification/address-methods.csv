@@ -747,6 +747,7 @@ Arcanum.TerrainViewer,HeroWeaponPrototype,,exempt,reference
 Arcanum.TerrainViewer,HitAt,,pending,
 Arcanum.TerrainViewer,HoldItemOnGameCursor,,pending,
 Arcanum.TerrainViewer,HotkeyDescriptionLeft,,pending,
+Arcanum.TerrainViewer,HotkeyDragPressed,,exempt,host
 Arcanum.TerrainViewer,HotkeyItemReleased,,pending,
 Arcanum.TerrainViewer,HotkeyRecentReleased,,pending,
 Arcanum.TerrainViewer,HotkeySlotClicked,,pending,
@@ -796,6 +797,7 @@ Arcanum.TerrainViewer,PutBackGameCursorItem,,pending,
 Arcanum.TerrainViewer,PutBackHeld,AreaBarterPanel,exempt,reference
 Arcanum.TerrainViewer,PutBackHeld,AreaInventoryPanel,exempt,reference
 Arcanum.TerrainViewer,PutBackHeld,AreaItemServicePanel,exempt,reference
+Arcanum.TerrainViewer,PutOnEntry,,exempt,host
 Arcanum.TerrainViewer,QueueCreationNotice,,pending,
 Arcanum.TerrainViewer,ReadItem,,pending,
 Arcanum.TerrainViewer,RecordRecentAction,,pending,
@@ -843,6 +845,7 @@ Arcanum.TerrainViewer,TakeSummonEvent,,pending,
 Arcanum.TerrainViewer,TeleportPick,,pending,
 Arcanum.TerrainViewer,Tell,AreaCharacterSheetPageView,exempt,host
 Arcanum.TerrainViewer,Tell,AreaCharacterSheetSpellsView,exempt,host
+Arcanum.TerrainViewer,ThrowDragged,,exempt,host
 Arcanum.TerrainViewer,Toggle,,exempt,host
 Arcanum.TerrainViewer,ToggleWeaponPane,,pending,
 Arcanum.TerrainViewer,ToggleWeaponPaneInStrip,,exempt,host
