@@ -164,10 +164,10 @@ public sealed class PadBagPageTests
         Assert.AreNotEqual("bag potion", stack.Focus);
         pad.Quick(A);
         CollectionAssert.AreEqual(new[] { "Use potion" }, bag.Orders);
-        Assert.AreNotSame(typeof(PadChoicePage), stack.Top.GetType(), "nor does it open what the next thing has");
+        Assert.AreNotSame(typeof(PadShortListPage), stack.Top.GetType(), "nor does it open what the next thing has");
         // The other buttons know no wait.
         pad.Quick(X);
-        Assert.IsInstanceOfType<PadChoicePage>(stack.Top);
+        Assert.IsInstanceOfType<PadShortListPage>(stack.Top);
         pad.Quick(B);
         Assert.IsInstanceOfType<PadBagPage>(stack.Top);
     }

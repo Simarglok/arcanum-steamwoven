@@ -8,7 +8,11 @@ namespace Arcanum.World;
 
 /// <summary>What a pick-pocket start found (ARC-SKILLS-010): the rule's answer (null when the viewer cannot answer it) and a detail
 /// (identifiers and statuses only).</summary>
-public sealed record AreaPickPocketStart(PickPocketOpen? Open, string Detail);
+public sealed record AreaPickPocketStart(PickPocketOpen? Open, string Detail)
+{
+    /// <summary>Why the hero does not see the critter; perceived when he does or it was not asked.</summary>
+    public AwarenessReason Sight { get; init; }
+}
 
 /// <summary>How a noticed failure's consequences went (PP7): where they stopped, the victim's catching-thief run (null without a script
 /// at point 11) and whether the attack event ran.</summary>
@@ -49,7 +53,7 @@ public static class AreaPickPocket
         var sight = ai.SeeToward(Pc, npc);
         var facts = new PickPocketOpenFacts(heroDead, npc == Pc, ai.Stoned(npc),
             (critter.Flags2 & PickPocketRules.NoPickpocketFlag2) != 0, (critter.Flags & PickPocketRules.MechanicalFlag) != 0, target.Dead, sight.Excess == 0);
-        return new(PickPocketRules.Open(facts), $"sight={sight.Excess}/{sight.Reason} flags=0x{critter.Flags:X8} flags2=0x{critter.Flags2:X8} dead={target.Dead}");
+        return new(PickPocketRules.Open(facts), $"sight={sight.Excess}/{sight.Reason} flags=0x{critter.Flags:X8} flags2=0x{critter.Flags2:X8} dead={target.Dead}") { Sight = sight.Reason };
     }
 
     /// <summary>

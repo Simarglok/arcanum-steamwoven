@@ -73,6 +73,7 @@ public partial class TerrainViewerApp : ICursorItemPort, IHeroThrowPort, IHeroIt
     void IHeroThrowPort.HeroThrowOutOfAmmunition(SessionHeroThrowResult result, AreaObjectRecord? aimed) => HeroThrowOutOfAmmunition(result, aimed);
     TerrainCanvas? IHeroThrowPort.Canvas => _canvas;
     AreaObjectKey? IHeroThrowPort.AreaObjectAtScreen(Vector2 screen) => AreaObjectAtScreen(screen);
+    CellCoord? IHeroThrowPort.PressedCell(Vector2 screen) => PressedCell(screen);
     bool IHeroThrowPort.IsAreaCompanion(AreaObjectKey key) => IsAreaCompanion(key);
     CellCoord IHeroThrowPort.NpcCell(AreaObjectRecord row) => NpcCell(row);
     CellCoord? IHeroThrowPort.LiveCell(GameSessionOwner owner, AreaObjectRecord row) => LiveCell(owner, row);

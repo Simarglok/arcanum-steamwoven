@@ -1,3 +1,4 @@
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Goals;
 using Arcanum.World;
 
@@ -24,6 +25,13 @@ public static class PadTargetWords
 
     /// <summary>Something else holds every press on the world back: a cast, an open choice, a change of place.</summary>
     public static PadTargetWord NotNow { get; } = new("not now", false);
+
+    /// <summary>Why the hero does not see somebody, though the picture shows him: the game asks for a free line and for the distance his Perception reaches.</summary>
+    public static string Unseen(AwarenessReason why) => why switch
+    {
+        AwarenessReason.Blocked => "something stands between you", AwarenessReason.Range or AwarenessReason.Distance => "too far away to see",
+        AwarenessReason.State => "you cannot see now", _ => "you do not see this one",
+    };
 
     /// <summary>What goes with the press: Alt at the dead in combat mode, which searches the body there. Never at anything else, where Alt means attack.</summary>
     public static ObjectPressKeys Keys(bool combatMode, bool dead) => new(Alt: combatMode && dead);

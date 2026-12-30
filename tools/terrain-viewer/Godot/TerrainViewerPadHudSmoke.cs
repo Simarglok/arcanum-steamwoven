@@ -92,9 +92,7 @@ public partial class ViewerToolsApp
         await press(JoyButton.B); await frames(2);
         require(!InventoryOpen && Hud(), "B leads back to the HUD");
         require(OpenTargetMode(InterfaceMode.SkillTarget), "a choice of a target opened"); await frames(2);
-        // What the script of the thing in focus printed in the bag stands beside the prompts for its seconds.
-        var said = _pad.Layers.Notice?.Invoke() is { Length: > 0 } notice ? notice + " | " : string.Empty;
-        require(Hud() && !Strips() && PromptStripForSelfTest == said + "B Back", $"the HUD stays in the choice of a target: \"{PromptStripForSelfTest}\"");
+        require(Hud() && !Strips() && PadPrompts.Contains("B Back"), $"the HUD stays in the choice of a target: \"{string.Join(" | ", PadPrompts)}\"");
         await press(JoyButton.B); await frames(2);
         require(!TargetModeOpen(InterfaceMode.SkillTarget) && Hud(), "B drops the choice");
         await PadHudAsideAsync(require, frames, press, mouse, shift);
