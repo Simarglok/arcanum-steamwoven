@@ -32,9 +32,9 @@ public sealed class HandedWordCensusRealDataTests
                     var line = program.Lines[at];
                     if (line.OnTrue.Type != ScrCatalogue.Action.LoopFor || (ScrFocusKind)line.OnTrue.Kind(0) != ScrFocusKind.EveryoneInVicinity) continue;
                     if (ScrNextSpeaker.LookedFor(program, at) is { } name) found.Add((number, at, back.Count(), name));
-                    // A loop that hands the word on in a shape LookedFor does not read would stay as in the original.
-                    else if (Enumerable.Range(at + 1, Math.Max(0, Math.Min(program.Count, ScrAdmission.AfterLoopEnd(program, at)) - at - 1)).Any(l => program.Lines[l].OnTrue is { Type: ScrCatalogue.Action.CallScriptEx } call
-                        && (ScrFocusKind)call.Kind(0) == ScrFocusKind.CurrentLoopedObject && call.Value(1) == ScrPoint.Dialog)) unnamed.Add($"{number}:{at}");
+                    // A loop that hands the word on in a shape LookedFor does not read (a call in either action of a line up to the loop's end) would stay as in the original.
+                    else if (Enumerable.Range(at + 1, Math.Max(0, Math.Min(program.Count, ScrAdmission.AfterLoopEnd(program, at)) - at - 1)).Any(l => Hands(program.Lines[l].OnTrue)
+                        || program.Lines[l].Condition.Type != ScrCatalogue.Condition.True && Hands(program.Lines[l].OnFalse))) unnamed.Add($"{number}:{at}");
                 }
         }
         var companions = found.Where(f => members.Contains(f.Name)).ToArray();
@@ -44,4 +44,7 @@ public sealed class HandedWordCensusRealDataTests
         // The record of 2026-12-31. Loop 1046:41 looked like another shape until the loop end on the test's own line was read; a new row there is a hand-over the rule misses.
         Assert.AreEqual("scripts 54 loops 138 pairs of reply and loop 248; to a companion: loops 98 pairs 187 names 6409,6410,6411,6426,6436,6557,6577,6591,6613,6614,6616; other shapes ", said);
     }
+
+    private static bool Hands(ScrClause call) => call.Type == ScrCatalogue.Action.CallScriptEx && (ScrFocusKind)call.Kind(0) == ScrFocusKind.CurrentLoopedObject && call.Value(1) == ScrPoint.Dialog
+        || call.Type == ScrCatalogue.Action.CallScript && (ScrFocusKind)call.Kind(3) == ScrFocusKind.CurrentLoopedObject;
 }

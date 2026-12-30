@@ -43,7 +43,7 @@ public sealed class ScrNextSpeakerTests
     }
 
     private static readonly ScrAdmissionSet Set = new("test-next-speaker", ScrAdmissionSet.S1.Conditions.Concat([ScrCatalogue.Condition.IsNamed]),
-        ScrAdmissionSet.S1.Actions.Concat([ScrCatalogue.Action.LoopFor, ScrCatalogue.Action.LoopEnd, ScrCatalogue.Action.CallScriptEx]), ScrAdmissionSet.S1.ValueKinds,
+        ScrAdmissionSet.S1.Actions.Concat([ScrCatalogue.Action.LoopFor, ScrCatalogue.Action.LoopEnd, ScrCatalogue.Action.CallScriptEx, ScrCatalogue.Action.Dialog]), ScrAdmissionSet.S1.ValueKinds,
         [ScrFocusKind.Triggerer, ScrFocusKind.Attachee, ScrFocusKind.Player, ScrFocusKind.EveryoneInVicinity, ScrFocusKind.CurrentLoopedObject]);
     private static readonly ScrObjectRef Speaker = new(1, "npc.speaker"), Companion = new(1, "npc.companion"), Bystander = new(1, "npc.bystander");
 

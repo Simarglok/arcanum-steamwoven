@@ -326,7 +326,12 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
     /// </summary>
     public void AskTalk(ScrDialogStart talk)
     {
-        if (HeartbeatDialog is not null || Waiting.WordHanded) return;
+        if (HeartbeatDialog is not null) return;
+        if (talk.Npc is { } asking && Waiting.HoldsBack(asking.Code))
+        {
+            live.Log($"ARC-SCRIPT-6787 script talk held by a word that waits script={talk.Script} node={talk.Node} npc={asking.Code}");
+            return;
+        }
         // A companion or a created critter the host does not list yet; an NPC that is still none of its speakers is judged at the opening.
         live.AdmitCompanionSpeakers();
         if (live.Host?.ScriptedTalker(talk.Npc) is { } speaker)
@@ -420,8 +425,8 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
         {
             if (talk.Npc is not { } npc) continue;
             var speaker = npc.Map == live.ShownMap ? live.Host?.ScriptedTalker(npc) : null;
-            // A word handed over waits as long as the hero stays with the one who handed it over: without it the scene cannot go on.
-            if (speaker is null || from is null && age > AreaWaitingTalks.LimitMs || !live.CanSpeak.HeartbeatNear(from ?? npc.Code)) { DropWaiting(talk, speaker); continue; }
+            // A word handed over waits as long as its companion follows the hero and the hero stays with the one who handed it over: without it the scene cannot go on.
+            if (speaker is null || from is not null && !live.CanSpeak.KeepsHandedWord(npc.Code) || from is null && age > AreaWaitingTalks.LimitMs || !live.CanSpeak.HeartbeatNear(from ?? npc.Code)) { DropWaiting(talk, speaker); continue; }
             // A talk opened in this loop holds the next.
             if (held || live.ConversationOpen) continue;
             var answer = Judge(speaker, quiet: true);
@@ -439,9 +444,6 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
         live.Log($"ARC-SCRIPT-6729 waiting script talk dropped script={talk.Script} npc={talk.Npc?.Code}");
         if (speaker is not null) live.Report("dialog-none", speaker, AreaConversationStartStatus.DialogStartRefused.ToString());
     }
-
-    // A word handed to a companion who cannot take it at once waits for him (he fights, he is unconscious); under the Original rules it is lost and the scene begins anew.
-    private bool WordWaits => !live.CanSpeak.HandedWordIsLost;
 
     // ---- showing and ending ----
 
@@ -533,7 +535,7 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
                 return;
             }
             if (resumed.Status == AreaConversationStartStatus.DialogStartRefused && resumed.Speaker is { } handed && handed.Row.Key != speaker.Row.Key && refusal == StartAnswer.NotNow
-                && WordWaits && talkHost.LastRun?.Effects.Dialog is { Npc: { } to } word)
+                && talkHost.LastRun?.Effects.Dialog is { Npc: { } to } word && live.CanSpeak.KeepsHandedWord(to.Code))
             {
                 Waiting.Add(word with { Npc = new(live.ShownMap, to.Code) }, live.CanSpeak.WorldMs, AreaConversationState.EntityId(speaker.Row));
                 live.Log($"ARC-SCRIPT-6787 handed word waits script={word.Script} node={word.Node} npc={to.Code}");

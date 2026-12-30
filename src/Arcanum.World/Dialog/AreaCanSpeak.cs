@@ -68,8 +68,9 @@ public sealed class AreaCanSpeak(Func<GameSessionOwner?> session, Func<AreaComba
     /// <summary>Whether a script's talk the start refused is forgotten at once, as the original does (<see cref="Arcanum.Scripting.Dialog.DialogRuleProfile.RefusedScriptTalkIsLost"/>); so without a session.</summary>
     public bool RefusedScriptTalkIsLost => session()?.Rules.Dialog.RefusedScriptTalkIsLost ?? true;
 
-    /// <summary>Whether a companion who cannot take the word a reply hands him loses it (<see cref="Arcanum.Scripting.Scr.ScrRuleProfile.FarCompanionMissesHisWord"/>); so without a session.</summary>
-    public bool HandedWordIsLost => session()?.Rules.Scripts.FarCompanionMissesHisWord ?? true;
+    /// <summary>Whether a word a reply hands <paramref name="entity"/>, who cannot take it now, waits for them: a living follower of the hero, where the rules keep it (<see cref="Arcanum.Scripting.Scr.ScrRuleProfile.FarCompanionMissesHisWord"/> off). Anybody else loses it.</summary>
+    public bool KeepsHandedWord(string entity) =>
+        session() is { } owner && !owner.Rules.Scripts.FarCompanionMissesHisWord && !owner.QueryNpcDead(entity) && owner.QueryParty().Followers.Any(follower => follower.Entity == entity);
 
     /// <summary>The world milliseconds a waiting talk's age is counted in (the AI host's clock, which stops with the frames); 0 without a host.</summary>
     public long WorldMs => ai()?.NowMs ?? 0;

@@ -20,8 +20,8 @@ public sealed class AreaWaitingTalks
     /// <summary>The waiting talks, the oldest first (a copy: opening one changes the list), each with the NPC who handed the word over by a reply, or null for a talk a script asked for.</summary>
     public IReadOnlyList<(ScrDialogStart Talk, long AgeMs, string? From)> All => [.. _talks];
 
-    /// <summary>A reply handed the word to a companion who cannot take it yet: the scene is in the middle, so nobody's script begins it anew meanwhile.</summary>
-    public bool WordHanded => _talks.Exists(waiting => waiting.From is not null);
+    /// <summary>A reply handed the word over between <paramref name="npc"/> and a companion who cannot take it yet: the scene of these two is in the middle, so a script of theirs does not begin it anew. Everybody else's talk is free.</summary>
+    public bool HoldsBack(string npc) => _talks.Exists(waiting => waiting.From is { } from && (from == npc || waiting.Talk.Npc?.Code == npc));
 
     /// <summary>The talk waits from <paramref name="nowMs"/> on, its age 0; <paramref name="from"/> as in <see cref="All"/>.</summary>
     public void Add(ScrDialogStart talk, long nowMs, string? from = null)
