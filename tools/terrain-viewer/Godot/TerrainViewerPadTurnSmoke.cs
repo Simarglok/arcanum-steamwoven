@@ -83,6 +83,7 @@ public partial class ViewerToolsApp
         string Texts() => _pad.Canvas is { Visible: true } canvas ? string.Join(" | ", canvas.Marks.Where(mark => mark.Kind == PadMarkKind.Text).Select(mark => mark.Text)) : "";
         string State() => $"screen {_pad.Layers.Top.Layer.Id}, actor {Round()?.Actor}, points {Round()?.ActionPoints}, held {HeroHolds()}, runs {string.Join(" ", session.QueryGoals().RunsOf(SessionSpellCaster.Hero).Select(run => run.Bottom.Goal))}, idle {HeroCombat.HeroIdle}, hero {ActorCell()}, plan {turn.Choice.True}, target {turn.View?.Target.Name}, marker {turn.Choice.Marker}, "
             + $"word '{turn.View?.Word.Text}', texts {Texts()}, notice {_turnBasedNotice}";
+        // frames: the clock of this stage steps with each frame, and what is waited for goes by that clock or by the frames themselves
         async Task<bool> Until(Func<bool> what, int frames) { for (var i = 0; i < frames && !what(); i++) await Go(1); return what(); }
         async Task MyTurn(string look) => PadTurnRequire(await Until(() => Mine() || Round() is null, 1500), $"{look}: the turn comes to the hero: {State()}");
         // LB asks while points are left, and opens on "Go on"; a second press that comes at once does nothing, a later one ends the turn.
@@ -235,6 +236,7 @@ public partial class ViewerToolsApp
                     await Go(10);
                     used[(look, answer.Goal)] = thing.Name;
                     if (_pad.Layers.Top is not PadTurnPage) await Picture($"{by}-{(fast ? "fast" : "normal")}-5-{answer.Goal}".ToLowerInvariant());
+                    // frames: one press of B for each window that is open, not a wait
                     for (var i = 0; i < 6 && _pad.Layers.Top is not PadTurnPage; i++) { await Press(JoyButton.B); await Go(10); }
                     PadTurnRequire(_pad.Layers.Top is PadTurnPage, $"{look}: after {what} the turn goes on: {State()}");
                 }
@@ -255,6 +257,7 @@ public partial class ViewerToolsApp
                 await Go(8);
                 var (turns, blows, nearer) = (0, 0, 0);
                 bool Fell() => session.QueryLife(foe.Life).View?.Status is { IsDead: true };
+                // frames: each round is one turn of the hero, and a fight without an end must end the stage
                 for (; Round() is not null && !Fell() && turns < 30; turns++)
                 {
                     await MyTurn(look);
@@ -263,6 +266,7 @@ public partial class ViewerToolsApp
                     // Long fights are cut: after some turns the foe has one hit point.
                     if (turns >= 4 && session.QueryLife(foe.Life).View?.Status is { HitPoints: > 1 } status) session.ApplyDamage(session.Version, foe.Life, new LifeDamage { HitPoints = status.HitPoints - 1 });
                     await Go(8);
+                    // frames: each round is one order of the pad
                     for (var orders = 0; orders < 12 && Mine() && !Fell(); orders++)
                     {
                         if (turn.View!.AtHero)
