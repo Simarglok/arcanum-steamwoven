@@ -14,6 +14,12 @@ public enum PadGaitChoice { Tilt, Switch }
 /// <summary>When the slots on X, Y, RB and RT stand in view; their buttons work in both cases.</summary>
 public enum PadNearSlots { Always, Fight }
 
+/// <summary>How large the text of the gamepad interface is: 100, 125 or 150 %.</summary>
+public enum PadTextSize { Normal, Larger, Largest }
+
+/// <summary>How far the gamepad interface stays from the edge of the picture: as on a screen that shows all of it, or as on a television that may hide its edge.</summary>
+public enum PadMargin { Screen, Television }
+
 /// <summary>One stick's deadzone and sensitivity as sliders of 0 to 10. The middle is the normal value, each step is 10 %, so an end is half as much or
 /// half as much again (concept §0.7: ±50 %).</summary>
 public sealed record StickTuning(int Deadzone = StickTuning.Middle, int Sensitivity = StickTuning.Middle)
@@ -47,6 +53,8 @@ public sealed record PadPreferences(bool PauseRealTime = true, PadHoldMode Holds
     public double AnswersWaitSeconds => AnswersWait switch { PadAnswersWait.Off => 0, PadAnswersWait.Half => .5, _ => .25 };
     public PadGaitChoice Gait { get; init; } = PadGaitChoice.Tilt;
     public PadNearSlots NearSlots { get; init; } = PadNearSlots.Always;
+    public PadTextSize TextSize { get; init; } = PadTextSize.Normal;
+    public PadMargin Margin { get; init; } = PadMargin.Screen;
     public StickTuning LeftStick { get; init; } = StickTuning.Default;
     public StickTuning RightStick { get; init; } = StickTuning.Default;
 
@@ -56,6 +64,8 @@ public sealed record PadPreferences(bool PauseRealTime = true, PadHoldMode Holds
         AnswersWait = Enum.IsDefined(AnswersWait) ? AnswersWait : PadAnswersWait.Quarter,
         Gait = Enum.IsDefined(Gait) ? Gait : PadGaitChoice.Tilt,
         NearSlots = Enum.IsDefined(NearSlots) ? NearSlots : PadNearSlots.Always,
+        TextSize = Enum.IsDefined(TextSize) ? TextSize : PadTextSize.Normal,
+        Margin = Enum.IsDefined(Margin) ? Margin : PadMargin.Screen,
         LeftStick = LeftStick.Validated(),
         RightStick = RightStick.Validated(),
     };

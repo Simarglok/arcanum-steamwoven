@@ -213,12 +213,12 @@ public sealed class PadPageFrame(IPadPagesPort game)
             var width = widths[i] + free;
             var (off, back) = (grey?.Invoke(i) == true, i < open);
             var times = off ? 0 : Enumerable.Range(Math.Min(i, open), Math.Abs(i - open)).Select(at => back ? at : at + 1).Count(at => grey?.Invoke(at) != true);
-            yield return new($"{id} {i}", i == open ? PadElementKind.Entry : PadElementKind.Label, new(x, line.Y, width, line.Height), names[i], TabText) { Centred = true, TakesFocus = false, Marked = i == open, Grey = off, Tap = times == 0 ? null : new(Button: back ? before : after, Trigger: back ? left : right, Times: times) };
+            yield return new($"{id} {i}", i == open ? PadElementKind.Entry : PadElementKind.Label, new(x, line.Y, width, line.Height), names[i], TabText) { Strip = id, Centred = true, TakesFocus = false, Marked = i == open, Grey = off, Tap = times == 0 ? null : new(Button: back ? before : after, Trigger: back ? left : right, Times: times) };
             x += width + gap;
         }
         yield return Sign(id + " after", x, after, right);
 
-        PadElement Sign(string name, double at, ControllerButtons button, PromptTrigger trigger) => new(name, PadElementKind.Label, new(at, line.Y, SignWidth, line.Height)) { Button = button, Trigger = trigger };
+        PadElement Sign(string name, double at, ControllerButtons button, PromptTrigger trigger) => new(name, PadElementKind.Label, new(at, line.Y, SignWidth, line.Height)) { Button = button, Trigger = trigger, Strip = id };
     }
 }
 

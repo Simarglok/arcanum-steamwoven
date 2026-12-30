@@ -308,7 +308,7 @@ are F0 and are read by the slice.
 
 1. **Options** (window 6, `O` in play): background 556 `OptionsMenuBack` (800 × 600, full screen); its four page buttons (Game, Video,
    Sound, Done; messages 4000–4003) are text buttons with flags 0xD like the main menu's, but at x 130, y 221 + 40 × i (ours are five with the project's Controls, at
-   y 213 + 34 × i, ARC-GPAD-1375). The page's
+   y 206 + 30 × i, ARC-GPAD-1375, ARC-GPAD-6627). The page's
    controls (sliders, value arrows, the checkbox look) come from the options window's own open 0x541C70 and close 0x541D70 and its
    control table (OP1–OP8, [options window](../research/ledger/ui-audio.md#options-window-arc-ui-013)); the slice reads their art and
    places the existing controls. Done by ARC-UI-059: the background and the page buttons (`AreaMenuArtView`, MW7) and the slot

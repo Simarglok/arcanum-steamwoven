@@ -43,7 +43,7 @@ public partial class ViewerToolsApp
         async Task SaveOptionsPagesAsync(string look, Vector2I size)
         {
             if (capture is null) return;
-            foreach (var page in new[] { AreaOptionsPage.Video, AreaOptionsPage.Sound, AreaOptionsPage.Controls })
+            foreach (var page in new[] { AreaOptionsPage.Video, AreaOptionsPage.Sound, AreaOptionsPage.Controls, AreaOptionsPage.Gamepad })
             {
                 ShowOptionsPageForSmoke(page, require);
                 await SaveAsync($"{look}-options-{page.ToString().ToLowerInvariant()}-{size.X}x{size.Y}");

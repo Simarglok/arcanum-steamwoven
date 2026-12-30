@@ -21,6 +21,8 @@ public sealed class AreaMainMenuTexts
     public const int ButtonHintTitle = 6999;
     /// <summary>The label of the options window's page Controls. The game's file is not asked: the page is the project's.</summary>
     public const int ControlsPage = 4004;
+    /// <summary>The project's page Gamepad beside it.</summary>
+    public const int GamepadPage = 4005;
     /// <summary>The label of the in-play menu's line for the quick save, which only the gamepad sees. The game's file is not asked: the line is the project's. It has no letter.</summary>
     public const int QuickSaveLine = 35;
     private const int FirstHint = 7000, HintCount = 100;
@@ -41,7 +43,7 @@ public sealed class AreaMainMenuTexts
         [70] = "Options", [71] = "Quit", [72] = "Continue",
         [80] = "O", [81] = "Q", [82] = "C",
         [4000] = "Game", [4001] = "Video", [4002] = "Sound", [4003] = "Done",
-        [ControlsPage] = "Controls", [ControlsPage + HotkeyOffset] = "C",
+        [ControlsPage] = "Controls", [ControlsPage + HotkeyOffset] = "C", [GamepadPage] = "Gamepad", [GamepadPage + HotkeyOffset] = "P",
         [4010] = "G", [4011] = "V", [4012] = "S", [4013] = "D",
         [QuitQuestion] = "Quit the current game?",
         // ARC-UI-033: the new-character window's default name and its refusal (project texts, not the game's).
@@ -100,7 +102,7 @@ public sealed class AreaMainMenuTexts
     /// <summary>The text of a message: the game's when it has it, else the project's.</summary>
     public string Text(int message) => !IsProjectOnly(message) && _original(message) is { Length: > 0 } text ? text : ProjectText.GetValueOrDefault(message, $"[{message}]");
 
-    private static bool IsProjectOnly(int message) => message is ControlsPage or ControlsPage + HotkeyOffset or QuickSaveLine or QuickSaveLine + HotkeyOffset;
+    private static bool IsProjectOnly(int message) => message is ControlsPage or ControlsPage + HotkeyOffset or GamepadPage or GamepadPage + HotkeyOffset or QuickSaveLine or QuickSaveLine + HotkeyOffset;
 
     /// <summary>ARC-UI-3120: the game's text of a message with no project text (a button's hover title and hint), or null when the game has none (or no game folder).</summary>
     public string? Original(int message) => _original(message) is { Length: > 0 } text ? text : null;

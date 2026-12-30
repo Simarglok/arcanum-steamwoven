@@ -13,6 +13,6 @@ Options, Controls, Controls: Pad Interface. Load a game with a mage. With the mo
 | 7 | Tap LT, then tap it again. Tap it and press X. | The first tap keeps them open, the second closes them; X acts as slot 5 and they close. | open |
 | 8 | Cast a spell from the page of spells, then LT and D-pad left. | The same spell again. | open |
 | 9 | In a fight by turns spend the points, then wait for the turn of another. | The slots turn grey and say "few points", then "not your turn". | open |
-| 10 | Options, Video, Near Slots: In a fight. | The four are gone in peace, their buttons still work, and they stand there in a fight. | open |
+| 10 | Options, Gamepad, Near Slots: In a fight. | The four are gone in peace, their buttons still work, and they stand there in a fight. | open |
 | 11 | Take the mouse, press 1 and 2. | The bar of the original with the same things; the keys do what they did. | open |
 | 12 | Look at it on the handheld from the usual distance. | Names and numbers are easy to read, and the slots do not cover too much of the world. | open |

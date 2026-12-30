@@ -32,7 +32,7 @@ XAG is the Xbox Accessibility Guideline: advice, not a condition of release. The
 
 - The size is the height from the top of a tall letter to the bottom of a hanging one, as XAG 101 measures it, not the number in a font's name.
 - On another resolution the size follows the height of the screen: `size × height / 1080`, never under the floor of the Steam Deck's rule.
-- A television is read from further away: the 26 px of XAG 101 become the floor for labels too.
+- A television is read from further away: the 26 px of XAG 101 become the floor for labels too. The game does not force it: Pad Text at 125 % makes labels 27.5 px ([how it is built](../../input/controller-schemes.md#the-size-of-the-text-and-the-margin-arc-gpad-6627)).
 - **Our windows today:** at 1920 × 1080 the original's composition is drawn 1.8 times as large ([SWI-LAY-1, SWI-ORG-1](../steamwoven-interface-trd.md)). Its usual font Flare12 then has a nominal size of 21.6 px, Garmond9 of the newspapers 16.2 px, and the small
   print of the telegram form, Garmond6, 10.8 px. This is calculated, not measured on the device. So a kept window passes the floor of 18 with its usual font, not the 24 for reading; the newspaper passes 14 but not 18, the telegram's small print neither ([sizes at 1280 × 800](../../input/handheld-ui-scale.md)).
 

@@ -49,9 +49,9 @@ public sealed class PadLandMapPage : IPadPage, IPadCursorMap
     // The part of the town is chosen, and there is no town.
     private bool _townless;
 
-    public PadLandMapPage(IPadLandMapPort port, PadPageFrame frame, Func<IPadLayers> layers, PadMeasure measure)
+    public PadLandMapPage(IPadLandMapPort port, PadPageFrame frame, Func<IPadLayers> layers, PadMeasure measure, Func<PadLook>? look = null)
     {
-        (_port, _frame, _layers, _view) = (port, frame, layers, new(1, measure));
+        (_port, _frame, _layers, _view) = (port, frame, layers, new(1, measure, look));
         _list = new("land", ListBox, "No place is known yet", Held);
         _none = new("no town", ListBox, "There is no map of a town here", Held);
         _notes = new("land", port, frame, layers, () => !port.Teleports);

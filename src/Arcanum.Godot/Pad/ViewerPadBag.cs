@@ -15,6 +15,11 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
 
     public PadTurnFromHere Throw => ThrowNow();
 
+    /// <summary>What the hero's turn knows of giving a thing to what waits for one.</summary>
+    public required Func<string, PadTurnFromHere> GivingNow { get; init; }
+
+    public PadTurnFromHere Giving(string item) => GivingNow(item);
+
     protected override IPadThingsWindow? Window => Client.Bag is { CurrentView.Holder: null } window ? window : null;
 
     public AreaItemUseFacts? UseFacts(string item) => Facts(item).Use;

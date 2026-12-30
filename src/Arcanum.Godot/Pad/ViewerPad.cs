@@ -93,9 +93,9 @@ internal sealed class ViewerPad
         _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait, _slots);
         _names = new(_world, _worldPage, () => Layers!.Held(PadNamesPage.Id), id => Layers!.SetFocus(id), () => Layers!.Close(PadNamesPage.Id));
         _turnPage = new(Turn, _world, client, _worldPage, _slots, () => Layers!);
-        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, _turnPage, _choicePage, new PadTalkPage(_talk = new(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
+        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, _turnPage, _choicePage, new PadTalkPage(_talk = new(this, client), id => Layers!.SetFocus(id), () => Layers!.Held(PadPages.Of(InterfaceMode.Dialog))), .. _menu.Pages, .. _pages.Pages]))
         {
-            Menu = client.PressMenu, OpenPages = _pages.Frame.Open, Notice = () => _pages.Frame.Notice,
+            Menu = client.PressMenu, OpenPages = _pages.Frame.Open, Notice = () => _pages.Frame.Notice, Type = Type,
         };
     }
 
@@ -431,6 +431,26 @@ internal sealed class ViewerPad
         Layers.SetFocus(PadCompanionsPage.First);
     }
 
+    private PadLook? _look;
+    private PadPreferences? _lookOf;
+    private PadType? _type;
+
+    /// <summary>The size of the text and the margin the player chose. It counts at once.</summary>
+    internal PadLook Look
+    {
+        get
+        {
+            var chosen = Controllers.Settings.Preferences;
+            if (_look is null || !ReferenceEquals(_lookOf, chosen)) (_look, _lookOf) = (PadLook.Of(chosen), chosen);
+            return _look;
+        }
+    }
+
+    /// <summary>How wide a text of this usual size is in the look.</summary>
+    internal double Measure(string text, double size, bool heavy) => EnsureCanvas().Measure(text, size * Look.Text, heavy);
+
+    private PadType Type() => _type is { } type && type.Look == Look && type.Family == Controllers.PadFamily ? type : _type = new(Look, EnsureCanvas().Measure, Controllers.PadFamily);
+
     /// <summary>What the pad's layers are drawn on; null until the first one is.</summary>
     internal PadCanvas? Canvas { get; private set; }
 
@@ -446,9 +466,10 @@ internal sealed class ViewerPad
     {
         var shows = Plays && !Layers.LeavesInputToOriginal;
         Canvas?.InGame(Arcanum.World.ObjectMark.Of(_scene.Session));
-        Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage) ? NearSlots() : [], Controllers.PadFamily);
+        Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage) ? NearSlots() : [], Controllers.PadFamily, Look);
         _talk.LiftWorld(Plays, shows && Layers.Layers[0] is PadTalkPage);
-        if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1, Hud.LineEnd); }
+        Layers.LineFrom = Hud.LineEnd;
+        if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1); }
         else Canvas?.Clear();
         _pages.LandMap.StandBack(shows && Layers.Layers[0] is PadLandMapPage or PadTownMapPage);
         var hides = shows && Layers.Top != _worldPage || (shows || Hud.Stands) && !Controllers.CursorVisible(ControllerNow);
@@ -456,13 +477,13 @@ internal sealed class ViewerPad
         return shows;
     }
 
-    private (IReadOnlyList<PadSlot> Of, bool Shown, GlyphFamily Family, IReadOnlyList<PadElement> Elements)? _near;
+    private (IReadOnlyList<PadSlot> Of, bool Shown, GlyphFamily Family, PadLook Look, IReadOnlyList<PadElement> Elements)? _near;
 
     // Laid out anew only when the slots were read again.
     private IReadOnlyList<PadElement> NearSlots()
     {
         var (slots, shown, family) = (_bar.Slots, _bar.NearShown, _bar.Family);
-        if (_near is not { } near || !ReferenceEquals(near.Of, slots) || near.Shown != shown || near.Family != family) _near = near = (slots, shown, family, _slots.Near);
+        if (_near is not { } near || !ReferenceEquals(near.Of, slots) || near.Shown != shown || near.Family != family || near.Look != Look) _near = near = (slots, shown, family, Look, _slots.Near);
         return near.Elements;
     }
 
