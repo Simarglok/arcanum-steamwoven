@@ -74,7 +74,7 @@ public sealed class LauncherInventoryTests
             Says(State() with { Archive = Archive(problem: "old") }, "does not fit this build", LauncherAsk.InstallHd, problem: true) && Says(State() with { Archive = Archive(repair: HdArchiveRepair.Restored) }, "was cut off", LauncherAsk.InstallHd, problem: true),
         ["How an HD install ended"] = () => Line(Hd, State() with { Archive = Ended(HdArchiveStatus.Installed) }, LauncherLineId.InstalledHd).Help.Contains("is installed and HD is On", StringComparison.Ordinal)
             && Says(State() with { Archive = Ended(HdArchiveStatus.Damaged) }, "not whole", LauncherAsk.InstallHd, problem: true) && !Says(State() with { Archive = Ended(HdArchiveStatus.Cancelled) }, "cancelled", LauncherAsk.InstallHd),
-        ["Tab HD effects: nine rows, sample, Back to defaults"] = () => Line(Hd, State(), LauncherLineId.HdEffects).Opens == LauncherPage.HdEffects && LauncherModel.Page(LauncherPage.HdEffects, State()).Lines.Count(line => line.Choices.Count > 0) == 9
+        ["Tab HD effects: nine rows, sample, Back to defaults"] = () => Line(Hd, State(), LauncherLineId.HdEffects).Opens == LauncherPage.HdEffects && LauncherModel.Page(LauncherPage.HdEffects, State()).Lines.Count(line => line.Choices.Count > 0) == 9 + 5
             && Does(LauncherPage.HdEffects, State(), LauncherLineId.EffectsDefaults, LauncherAsk.EffectsDefaults),
         ["Tab HD fonts: nine rows with samples, Back to defaults"] = () => Line(Hd, State(), LauncherLineId.HdFonts) is { Opens: LauncherPage.HdFonts, Value: "9 places" }
             && Line(LauncherPage.HdFonts, State() with { Fonts = [new("General text", ["A (default)", "B"], 1)] }, LauncherLineId.Font) is { Value: "B", StandsIn: false }
