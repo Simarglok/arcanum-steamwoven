@@ -1072,6 +1072,7 @@ Arcanum.World,Item,,pending,
 Arcanum.World,ItemDrop,,exempt,host
 Arcanum.World,ItemDropRefuses,,exempt,host
 Arcanum.World,ItemHolder,,pending,
+Arcanum.World,ItemName,AreaInventoryHost,exempt,host
 Arcanum.World,ItemOff,,exempt,reference
 Arcanum.World,JoinedFrom,AreaCompanionPlacement,exempt,reference
 Arcanum.World,Jump,IAreaAiFollowers,pending,

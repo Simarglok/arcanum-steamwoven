@@ -415,7 +415,7 @@ public partial class ViewerToolsApp
             await Shot("ground");
             var lying = PlacedKey(CurrentAreaMap, item);
             require(_groundBodies.TryGetValue(lying, out var lyingBody) && lyingBody.Frame == ExtraArt()!.Load(Number(ItemMapRow(item)!, CurrentArtSlot)!.Value).Frame!.Key, "the item on the ground is drawn from its own art");
-            require(_hoverIndex is not { } names || names.Name(lying) == inventory.Name(item, _hoverNames?.Catalog), "the item on the ground has its name");
+            require(_hoverIndex is not { } names || names.Name(lying) == inventory.Name(session, item, _hoverNames?.Catalog), "the item on the ground has its name");
             require(await HoverPointAsync(this, lyingBody!) is not null, "the item on the ground is picked where it is drawn");
             require(session.PickUpItem(session.Version, item, inventory.InsertCheck, inventory.ItemScripts(session), ItemTriggersNow()).Disposition == GameSessionDisposition.Changed, "the item is taken again");
             // The hotkey icons are read when the bars show.
