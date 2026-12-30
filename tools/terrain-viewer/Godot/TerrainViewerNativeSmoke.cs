@@ -117,6 +117,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("pad-target") == true) await RunPadTargetStageAsync();
                         // Only when named, the choice of a target for a spell, an item, a skill, a throw and an order: with the mouse and with a simulated pad (--hero, the town window).
                         if (only?.Contains("pad-choice") == true) await RunPadChoiceStageAsync();
+                        // Only when named, the ten slots and the two last actions with a simulated pad (--hero, a whole map).
+                        if (only?.Contains("pad-slots") == true) await RunPadSlotsStageAsync();
                         // Only when named, the menu of a target in the same window (--hero): held A, its entries and their orders.
                         if (only?.Contains("pad-target-menu") == true) await RunPadTargetStageAsync(menuAlone: true);
                         // Only when named, the same press on a ladder (--hero, a map that has one).

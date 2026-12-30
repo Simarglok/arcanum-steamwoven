@@ -168,6 +168,9 @@ public interface IPadPage
     /// <param name="again">The direction is held and repeats.</param>
     bool Move(PadDirection direction, bool again) => false;
 
+    /// <summary>The pad in this state, before its presses act, for a page that lasts as long as a button is held.</summary>
+    void Watch(PadFrame frame, double seconds) { }
+
     /// <summary>The left stick in this state of the pad, for a page that moves something finer than a focus with it.</summary>
     void Stick(GamepadLab.Core.Vec2 stick, double seconds) { }
 

@@ -62,6 +62,9 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
     /// <inheritdoc cref="IViewerPadPagesHost.Reading"/>
     internal AreaReadingPanel? Reading => _client.Reading;
 
+    /// <summary>The message the log told last.</summary>
+    internal object? LastPosted => _client.MessageLog.LastPosted;
+
     public PadPageFrame Frame { get; }
 
     /// <summary>The picture of a thing for the canvas.</summary>

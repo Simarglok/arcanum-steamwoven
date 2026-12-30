@@ -49,9 +49,10 @@ public interface IPadChoicePort
 
 /// <summary>
 /// The choice of a target, one page for spells, items, skills, throws and orders: the D-pad goes to the previous and the next thing, the hero himself among them, the left stick moves a mark over the ground cell by cell, A does
-/// it and B leaves. Where only the ground can be meant the D-pad moves the mark too. It knows no rule: what may be meant, the chance and the warnings are the game's, and A always asks the game.
+/// it and B leaves. Where only the ground can be meant the D-pad moves the mark too. The button of the
+/// slot that opened the choice does it as A does (with LT for the slots 5 to 8), and that of another slot takes its place. It knows no rule: what may be meant, the chance and the warnings are the game's, and A always asks the game.
 /// </summary>
-public sealed class PadChoicePage(IPadChoicePort port) : IPadPage
+public sealed class PadChoicePage(IPadChoicePort port, PadSlotsPage? slots = null) : IPadPage
 {
     public const string Act = "act", Previous = "previous target", Next = "next target", Spare = "spare the party";
 
@@ -64,7 +65,9 @@ public sealed class PadChoicePage(IPadChoicePort port) : IPadPage
     private readonly PadTargetPlate _plate = new();
     private readonly PadStickSteps _overGround = new(), _overThings = new(ThingEvery);
 
-    private static PadLayer Rows(params PromptEntry[] rows) => new(PadPages.Choice, rows) { StickMovesFocus = false, ShowsHud = true };
+    private bool _six;
+
+    private static PadLayer Rows(params PromptEntry[] rows) => new(PadPages.Choice, [.. rows, .. PadSlots.Rows(0, PadSlots.Near)]) { StickMovesFocus = false, ShowsHud = true };
 
     public PadLayer Layer => port.View is { Things: false } ? _ground : _things;
 
@@ -90,7 +93,7 @@ public sealed class PadChoicePage(IPadChoicePort port) : IPadPage
         PadLayer.Back => true,
         Previous or Next => view.Others,
         Spare => view.SparesParty is not null,
-        _ => false,
+        _ => slots is { HasSlots: true } && PadSlots.PlaceOf(action) is not null,
     };
 
     public string Word(PromptEntry row, string? focus)
@@ -107,8 +110,18 @@ public sealed class PadChoicePage(IPadChoicePort port) : IPadPage
             case Previous: port.Step(-1); break;
             case Next: port.Step(1); break;
             case Spare when port.View is { SparesParty: { } spares }: port.SpareParty(!spares); break;
+            default: if (PadSlots.PlaceOf(action) is { } button) Slot(_six ? button + PadSlots.Near : button); break;
         }
     }
+
+    // B with LT is no slot here: B always leaves.
+    private void Slot(int place)
+    {
+        if (slots?.Own != place) slots?.Press(place);
+        else if (port.View is { Target: not null }) port.Press();
+    }
+
+    public void Watch(PadFrame frame, double seconds) => _six = frame.LeftTrigger >= (_six ? PadActions.TriggerRelease : PadActions.TriggerPress);
 
     public bool Move(PadDirection direction, bool again)
     {

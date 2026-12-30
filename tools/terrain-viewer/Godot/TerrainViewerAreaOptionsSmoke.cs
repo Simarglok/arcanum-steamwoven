@@ -189,10 +189,9 @@ public partial class ViewerToolsApp
                 "the Auto Switch Weapons line turned the setting on and saved it: " + Controls()[4]);
             panel.ChangeForSelfTest(4, 1);
             Require(!_gameSettings.AutoSwitchWeapons && Controls()[4] == "Auto Switch Weapons: Off" && _gameSettingsStore?.Load().AutoSwitchWeapons == false, "and off again: " + Controls()[4]);
-            // The evidence log's line is the Video page's last (ARC-UI-1737; ARC-UI-1797: the log and its task marker are one line, Off, On, Task 1 to 8).
             Key(Godot.Key.V, 'v');
-            Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls()[1] == "Text Duration: 6/10" && Controls()[5] == "Evidence Log: Off", "the Video page holds Text Duration and the evidence log's one line: " + string.Join("|", Controls()));
-            Require(Controls()[^2] == "Walk and Run: By tilt", "and the gait of the pad: " + Controls()[^2]);
+            Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls()[1] == "Text Duration: 6/10", "the Video page holds Text Duration: " + string.Join("|", Controls()));
+            Require(Controls()[^3] == "Walk and Run: By tilt" && Controls()[^1] == "Near Slots: Always", "and the lines of the pad: " + string.Join("|", Controls()));
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } videoCapture)
             {
                 await Frames(2);
@@ -205,17 +204,20 @@ public partial class ViewerToolsApp
             Require(_gameSettings.TextDuration == 7 && Controls()[1] == "Text Duration: 7/10" && _gameSettingsStore is { Persistent: true } && _gameSettingsStore.Load().TextDuration == 7, "Text Duration 7 is saved: " + Controls()[1]);
             panel.ChangeForSelfTest(1, -1);
             Require(_gameSettings.TextDuration == 6 && _gameSettingsStore?.Load().TextDuration == 6, "and back at the original's default 6");
+            // The evidence log's line is the Sound page's last (the log and its task marker are one line, Off, On, Task 1 to 8).
+            Key(Godot.Key.S, 's');
+            Require(_mainMenu!.Page == AreaOptionsPage.Sound && Controls()[3] == "Evidence Log: Off", "the Sound page holds the evidence log's one line: " + string.Join("|", Controls()));
             // ARC-GPAD-1376: the evidence log is off at the start, a session writes its closed lines to the device's own folder and ends cleanly.
             Require(!EvidenceRecording && _evidenceTask == 0, "the evidence log starts off");
-            panel.ChangeForSelfTest(5, 1);
-            Require(EvidenceRecording && _evidenceTask == 0 && Controls()[5] == "Evidence Log: On", "the Evidence Log line turned the log on");
-            panel.ChangeForSelfTest(5, 1);
-            Require(_evidenceTask == 1 && Controls()[5] == "Evidence Log: Task 1", "the next step started task 1");
+            panel.ChangeForSelfTest(3, 1);
+            Require(EvidenceRecording && _evidenceTask == 0 && Controls()[3] == "Evidence Log: On", "the Evidence Log line turned the log on");
+            panel.ChangeForSelfTest(3, 1);
+            Require(_evidenceTask == 1 && Controls()[3] == "Evidence Log: Task 1", "the next step started task 1");
             RecordEvidence(EvidenceCommand.Examine, EvidenceOutcome.WrongTarget);
-            panel.ChangeForSelfTest(5, -1);
-            Require(EvidenceRecording && _evidenceTask == 0 && Controls()[5] == "Evidence Log: On", "back to On: the task ended, the log runs");
-            panel.ChangeForSelfTest(5, -1);
-            Require(!EvidenceRecording && _evidenceTask == 0 && Controls()[5] == "Evidence Log: Off", "the line turned it off again");
+            panel.ChangeForSelfTest(3, -1);
+            Require(EvidenceRecording && _evidenceTask == 0 && Controls()[3] == "Evidence Log: On", "back to On: the task ended, the log runs");
+            panel.ChangeForSelfTest(3, -1);
+            Require(!EvidenceRecording && _evidenceTask == 0 && Controls()[3] == "Evidence Log: Off", "the line turned it off again");
             var evidenceFiles = System.IO.Directory.GetFiles(System.IO.Path.Combine(ViewerAutomatedStorage.Folder(), "evidence"), "evidence-*.jsonl");
             Require(evidenceFiles.Length == 1, "one evidence file in the isolated folder: " + evidenceFiles.Length);
             var evidenceLines = System.IO.File.ReadAllLines(evidenceFiles[0]);

@@ -151,6 +151,13 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     bool IViewerPadChoicePort.OrderTakes(AreaObjectKey key) => OrderTarget(key) is not null;
     string IViewerPadChoicePort.NameOf(string follower) => ((IFollowerSkillsPort)this).NameOf(follower);
 
+    bool IViewerPadSlotsPort.SlotsWork => HotkeysActive;
+    string? IViewerPadSlotsPort.PressSlot(int place) => !HotkeysActive ? null : place < HotkeyRules.Entries ? PressHotkey(place) : PressRecentAction(_areaSession!, place - HotkeyRules.Entries);
+    HotkeyItemPlan? IViewerPadSlotsPort.PlanOf(string item) => PlanItemHotkey(_areaSession!, item);
+    string IViewerPadSlotsPort.SkillName(int skill) => _gameBarContent?.Texts.SkillButtonName(skill) ?? ((SkillBarButton)skill).ToString();
+    int? IViewerPadSlotsPort.SpellCost(int spell) { AdoptSpellData(); return AreaHoverDescriptions.SpellRow(_areaSession!, _spellData?.Data, spell)?.Cost; }
+    (bool Dead, bool Unconscious) IViewerPadSlotsPort.HeroDown => HeroDownState();
+
     AreaHoverIndex? IViewerPadWorldPort.HoverIndex() => HoverIndex();
     TerrainCanvas? IViewerPadWorldPort.WorldCanvas => _canvas;
     IAreaPickLive IViewerPadWorldPort.Pick => new PickLive(this);

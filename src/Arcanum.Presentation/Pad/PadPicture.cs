@@ -79,12 +79,12 @@ public static class PadPicture
     }
 
     /// <summary>The marks of the HUD, which lies over the world on a canvas of its own and never has the focus.</summary>
-    public static IReadOnlyList<PadMark> DrawHud(IReadOnlyList<PadElement> elements, PadMeasure measure)
+    public static IReadOnlyList<PadMark> DrawHud(IReadOnlyList<PadElement> elements, PadMeasure measure, GlyphFamily family = GlyphFamily.Xbox)
     {
         ArgumentNullException.ThrowIfNull(elements);
         ArgumentNullException.ThrowIfNull(measure);
         var marks = new List<PadMark>();
-        foreach (var element in elements) Element(marks, element, false, false, OnOwnPlate(elements, element), GlyphFamily.Xbox, measure);
+        foreach (var element in elements) Element(marks, element, false, false, OnOwnPlate(elements, element), family, measure);
         return marks;
     }
 
@@ -264,6 +264,17 @@ public static class PadPicture
         ArgumentNullException.ThrowIfNull(measure);
         return Math.Ceiling(2 * Padding + (button == ControllerButtons.None ? 0 : Sign(ControllerGlyphs.Label(family, button), 0, 0, Light, measure).Width + 10) + measure(text, size, false)) + 1;
     }
+
+    /// <summary>The same for a trigger.</summary>
+    public static double PlateWidth(string text, double size, PromptTrigger trigger, GlyphFamily family, PadMeasure measure)
+    {
+        ArgumentNullException.ThrowIfNull(measure);
+        return Math.Ceiling(2 * Padding + SignWidth(ControllerButtons.None, trigger, family, measure) + 10 + measure(text, size, false)) + 1;
+    }
+
+    /// <summary>How wide the sign of a button or a trigger is.</summary>
+    public static double SignWidth(ControllerButtons button, PromptTrigger trigger, GlyphFamily family, PadMeasure measure) =>
+        Sign(PromptStrip.PadInputLabel(family, new("sign", PromptContext.Modal, string.Empty, button, trigger)), 0, 0, Light, measure).Width;
 
     // One letter stands in a circle, a longer name in a round box as wide as it needs; a drawn sign takes the place of a circle.
     private static (PadMark Mark, double Width) Sign(string label, double x, double middle, PadColour ink, PadMeasure measure)

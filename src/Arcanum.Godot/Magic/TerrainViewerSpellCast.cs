@@ -240,7 +240,7 @@ public partial class TerrainViewerApp
 
     /// <summary>A spell of the pane was pressed (the diagnostic pane's button, or ARC-UI-053's release over its icon in the bottom strip):
     /// ARC-UI-022: the press becomes the latest recent action first (0x57EFA0), then the activation.</summary>
-    private void PressPaneSpell(int spell)
+    private protected void PressPaneSpell(int spell)
     {
         RecordRecentAction(Arcanum.Simulation.Hotkeys.HotkeyEntry.ForSpell(spell));
         ActivateSpell(spell);
