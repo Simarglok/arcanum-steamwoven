@@ -14,6 +14,13 @@ public static partial class LauncherModel
 
     public static LauncherQuestion ResetQuestion { get; } = new("Reset the settings?", "The game folder, the monitor and the choices of HD stay.", "Keep them", "Reset");
 
+    /// <summary>The question before a reset as the settings file stands: of a file this build cannot read nothing can be kept.</summary>
+    public static LauncherQuestion ResetQuestionOf(LauncherScreen screen)
+    {
+        ArgumentNullException.ThrowIfNull(screen);
+        return screen.FileUsable ? ResetQuestion : ResetQuestion with { Text = "This build cannot read the stored settings of the launcher, so they all go, the game folder too. The next Play stores the folder again." };
+    }
+
     public static string NameOf(LauncherPage page) => page switch
     {
         LauncherPage.Hd => "HD", LauncherPage.HdEffects => "HD effects", LauncherPage.HdFonts => "HD fonts", LauncherPage.Steam => "Install from Steam", LauncherPage.Folders => "Folders",
@@ -65,7 +72,8 @@ public static partial class LauncherModel
         return new(page, folders?.Title ?? NameOf(page))
         {
             Lines = lines, Heading = folders?.Where ?? "", First = lines.Count == 0 ? new(LauncherSpot.Tab, (int)Above(page)) : new(LauncherSpot.Line, Line: first),
-            Said = folders is not null ? folders.Remark : page == LauncherPage.Steam && state.Screen.Notice is null ? state.Screen.SteamRemark : state.Screen.Notice ?? "",
+            Said = folders is not null ? folders.Remark : page == LauncherPage.Steam && state.Screen.Notice is null ? state.Screen.SteamRemark
+                : state.HdProblem.Length > 0 && page is (LauncherPage.Screen or LauncherPage.Hd or LauncherPage.HdEffects or LauncherPage.HdFonts) ? Sentence(state.HdProblem) : state.Screen.Notice ?? "",
         };
     }
 

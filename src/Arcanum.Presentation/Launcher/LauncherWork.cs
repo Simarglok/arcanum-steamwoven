@@ -29,14 +29,14 @@ public sealed record LauncherWork(LauncherWorkKind Kind, string Title, IReadOnly
     /// <summary>Everything under way. The screen of today lets a build download beside an installation; the first is the one the player waits for.</summary>
     public static IEnumerable<LauncherWork> UnderWay(LauncherScreen screen, LauncherHdArchiveScreen? archive, LauncherUpdateScreen? update)
     {
-        if (screen.Busy) yield return screen.Preparing ? GameData(screen.PreparingAt) : screen.Import is { } import ? Copy(screen.ImportAt, import.Target) : Unpack(screen.InstallAt, screen.Install?.Target ?? "");
+        if (screen.Busy) yield return screen.Preparing ? GameData(screen.PreparingAt, screen.PreparingMaps) : screen.Import is { } import ? Copy(screen.ImportAt, import.Target) : Unpack(screen.InstallAt, screen.Install?.Target ?? "");
         if (archive is { Working: true }) yield return Hd(archive);
         if (update is { Working: true }) yield return Build(update);
     }
 
-    private static LauncherWork GameData(PrototypeProvisionProgress? at) => new(LauncherWorkKind.GameData, "Preparing the game data",
-        ["Check the game data", "Prepare it from your Arcanum.exe", "Prepare the maps", "Save it"],
-        at?.Stage switch { null or PrototypeProvisionStage.Checking => 0, PrototypeProvisionStage.Building => 1, PrototypeProvisionStage.BuildingMaps => 2, _ => 3 },
+    private static LauncherWork GameData(PrototypeProvisionProgress? at, bool maps) => new(LauncherWorkKind.GameData, "Preparing the game data",
+        ["Check the game data", "Prepare it from your Arcanum.exe", "Prepare the maps"],
+        at?.Stage switch { null or PrototypeProvisionStage.Checking => 0, _ => maps ? 2 : 1 },
         Of(at?.Done, at?.Total), at is { Total: > 0 } ? $"{at.Done} of {at.Total}" : "",
         "Only at the first start, about half a minute. The game starts by itself after it; your folder is not changed.", true,
         Stop("Stop the preparation?", "The next Play begins it again."));

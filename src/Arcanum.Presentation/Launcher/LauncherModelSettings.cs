@@ -109,7 +109,7 @@ public static partial class LauncherModel
             Switch(LauncherLineId.DrawingThread, "Drawing thread", settings.SeparateRenderThread, state.ThreadIgnored ? "Not applied on a Mac with Metal, where it leaks memory; the choice is kept." : "",
                 (stored, on) => stored with { SeparateRenderThread = on }, "Safe", "Separate", "The safe way to draw.", "Faster, but experimental: it may crash. The game restarts once."),
             Switch(LauncherLineId.DebugMode, "Debug mode", settings.DebugMode, "For testing, not for play: every area of the world map is open." + (state.WithKeys ? " W travels there." : ""), (stored, on) => stored with { DebugMode = on }),
-            Does(LauncherLineId.Reset, "Reset settings", "all but folder, monitor and HD", "Puts the settings back to their defaults. " + ResetQuestion.Text, ToReset),
+            Does(LauncherLineId.Reset, "Reset settings", "all but folder, monitor and HD", "Puts the settings back to their defaults. " + ResetQuestionOf(state.Screen).Text, ToReset),
         ];
     }
 

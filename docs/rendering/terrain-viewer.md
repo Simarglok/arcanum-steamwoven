@@ -135,7 +135,7 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   earlier launcher had HD graphics (the `visual profile` line) and HD interface (the `hd interface` line) as separate rows. A file with no `hd` line reads `hd` as On exactly when `hd interface` was 1
   (the owner's usage); `visual profile` alone does not turn it on; the old `hd interface`, `visual profile` and `relit look` lines are not read once `hd` exists, never written again and left where
   they are (the first save of the game settings group writes `hd`). The old `visual_profile_v1.json` file is not imported. The launcher alone saves the value; with HD On the `H` key and the palette action **HD Off/On (H)** switch the look in play, for that run only (ARC-UI-6534).
-  The rows are the only saved-settings screen for them (the options window has no HD line since ARC-UI-146; HD and HD pack change only here, with Shift held at the start): a choice is saved
+  The rows are the only saved-settings screen for them (the options window has no HD line since ARC-UI-146; HD and HD pack change only here, with Shift or View held at the start): a choice is saved
   at once in the settings file (not at Play) and the game that Play starts reads them like any start. The pack source applies at the next start; the note under the rows says what that start will read (an
   automated run: that pack folders are not searched). Custom opens the system folder dialog, with the same fallback note where there is none. The rows are off while the screen is busy; **Reset settings**
   resets the `launcher` line only and leaves the HD lines (and every other setting) as they are. A run with no settings file (an automated run) keeps the choices for the screen only: its start reads the
@@ -205,7 +205,7 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   the game once more with the option and the user argument `--render-thread-restart`, then quits (`RenderThreadRestart`). The restarted
   process never restarts again and skips a "show at every start" screen; any other reason still opens the screen. A Play whose settings
   could not be saved, a game that is asking the quit question, and an automated run never restart. Starts with command-line inputs
-  ignore the setting. If the separate thread crashes, start the game with Shift held (or have "show at every start" on): the screen opens
+  ignore the setting. If the separate thread crashes, start the game with Shift or View held (or have "show at every start" on): the screen opens
   in the default model, where the box can be turned off; a start without the screen restarts into the separate thread again. Measured (2026-11-26, release package, M4 Pro, 2560x1440, HD):
   walk 87 to 143 fps, scroll 91 to 138, walk and scroll 64 to 105 ([#3420](https://github.com/Simarglok/arcanum-steamwoven/issues/3420)).
   Not measured: input latency and long sessions.

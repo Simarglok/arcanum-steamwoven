@@ -39,7 +39,7 @@ public enum LauncherAsk
     /// <summary>The download of the new build, or once more after a failure.</summary>
     DownloadBuild,
     RestartBuild, OpenBuildPage,
-    /// <summary>Both are done only after the player said yes to <see cref="LauncherModel.ResetQuestion"/> or <see cref="LauncherWork.Question"/>.</summary>
+    /// <summary>Both are done only after the player said yes to <see cref="LauncherModel.ResetQuestionOf"/> or <see cref="LauncherWork.Question"/>.</summary>
     Reset, Stop,
     /// <summary>The row <see cref="LauncherCommand.Number"/> of the list of folders.</summary>
     FolderRow,

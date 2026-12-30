@@ -315,7 +315,7 @@ public partial class TerrainViewerApp
         if (_launcher is not null) LauncherChange(launcher => launcher.SetWindowMode(mode, display.Kind));
         if (fullscreen is null || !ViewerAutomatedStorage.Automated) ViewerWindowMode.Set(window, now ? KindOf(display) : null);
         if (ViewerAutomatedStorage.Automated || LauncherSettingsPath() is not { } path) return;
-        var saved = LauncherSettingsFile.Change(path, stored => stored with { Display = display });
+        var saved = LauncherSettingsFile.Change(path, stored => stored with { Display = stored.Display with { WindowMode = mode, Kind = display.Kind } }); // the monitor in the file may be another run's
         if (_launcher is not null) LauncherChange(launcher => launcher.Kept(saved));
         GD.Print($"ARC-UI-2771 window mode stored={(now ? "fullscreen" : "windowed")} save={saved} {ViewerWindowMode.Describe(window)}");
     }

@@ -78,7 +78,7 @@ public static partial class LauncherModel
     private static void OfFile(List<LauncherSentence> sentences, LauncherScreen screen)
     {
         if (screen.FileStatus is LauncherSettingsReadStatus.Missing or LauncherSettingsReadStatus.Read) return;
-        sentences.Add(new(screen.FileText, screen.FileUsable ? null : ToReset, screen.FileUsable ? "" : "Until then every choice holds for one start only. " + ResetQuestion.Text, Problem: true));
+        sentences.Add(new(screen.FileText, screen.FileUsable ? null : ToReset, screen.FileUsable ? "" : "Until then every choice holds for one start only. " + ResetQuestionOf(screen).Text, Problem: true));
     }
 
     private static void OfBuild(List<LauncherSentence> sentences, LauncherUpdateScreen update)

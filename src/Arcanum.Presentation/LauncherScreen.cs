@@ -71,6 +71,8 @@ public sealed class LauncherScreen
     public GogInstallProgress? InstallAt { get; private set; }
     public SteamImportProgress? ImportAt { get; private set; }
     public PrototypeProvisionProgress? PreparingAt { get; private set; }
+    /// <summary>The preparation has come to the maps. It saves twice, before them and after them.</summary>
+    public bool PreparingMaps { get; private set; }
 
     private void Say(string? notice, LauncherTrouble trouble = LauncherTrouble.None) => (Notice, Trouble) = (notice, notice is null ? LauncherTrouble.None : trouble);
 
@@ -396,6 +398,7 @@ public sealed class LauncherScreen
         if (Busy) return false;
         Busy = Preparing = true;
         PreparingAt = null;
+        PreparingMaps = false;
         Say(Describe(new PrototypeProvisionProgress(PrototypeProvisionStage.Checking)));
         return true;
     }
@@ -405,6 +408,7 @@ public sealed class LauncherScreen
         ArgumentNullException.ThrowIfNull(progress);
         if (!Busy || !Preparing) return;
         PreparingAt = progress;
+        PreparingMaps |= progress.Stage == PrototypeProvisionStage.BuildingMaps;
         Say(Describe(progress));
     }
 

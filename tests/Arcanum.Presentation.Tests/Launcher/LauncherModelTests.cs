@@ -213,4 +213,36 @@ public sealed class LauncherModelTests
             Assert.IsTrue(work.At < work.Steps.Count && work.Share is null, stage.ToString());
         }
     }
+
+    [TestMethod]
+    public void The_steps_of_the_game_data_never_go_back()
+    {
+        // The order of a first start with neither prototypes nor map files: it saves before the maps and after them.
+        PrototypeProvisionStage[] order = [PrototypeProvisionStage.Checking, PrototypeProvisionStage.Building, PrototypeProvisionStage.Storing, PrototypeProvisionStage.BuildingMaps, PrototypeProvisionStage.Storing];
+        var screen = Screen();
+        for (var time = 0; time < 2; time++)
+        {
+            screen.BeginPrototypes();
+            var steps = order.Select(stage => { screen.PrototypesProgress(new(stage)); return LauncherModel.Work(State(screen))!.At; }).ToArray();
+            CollectionAssert.AreEqual(new[] { 0, 1, 1, 2, 2 }, steps, $"start {time}");
+            screen.PrototypesDone(new(PrototypeProvisionStatus.Cancelled));
+        }
+    }
+
+    [TestMethod]
+    public void The_question_before_a_reset_promises_nothing_of_a_file_that_cannot_be_read()
+    {
+        Assert.AreEqual(LauncherModel.ResetQuestion, LauncherModel.ResetQuestionOf(Screen()));
+        foreach (var file in new[] { LauncherSettingsReadStatus.OtherSchema, LauncherSettingsReadStatus.Unreadable })
+            StringAssert.Contains(LauncherModel.ResetQuestionOf(Screen(file: file)).Text, "the game folder too", file.ToString());
+    }
+
+    [TestMethod]
+    public void An_HD_choice_that_was_not_saved_is_named_on_the_page_where_it_was_made()
+    {
+        var state = State() with { HdProblem = "the HD settings could not be saved" };
+        foreach (var page in new[] { LauncherPage.Screen, LauncherPage.Hd, LauncherPage.HdEffects, LauncherPage.HdFonts })
+            StringAssert.StartsWith(LauncherModel.Page(page, state).Said, "The HD settings could not be saved", page.ToString());
+        foreach (var page in new[] { LauncherPage.Game, LauncherPage.Advanced }) Assert.AreEqual("", LauncherModel.Page(page, state).Said, page.ToString());
+    }
 }
