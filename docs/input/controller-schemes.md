@@ -347,6 +347,7 @@ is built; [the world](#the-target-in-the-world-arc-gpad-6595) with the [HUD](#th
 
 - **`PadPicture`** (`src/Arcanum.Presentation/Pad`) turns the layers into a list of marks: boxes, frames, lines of text, signs. **Every colour, distance and sign of the pad's interface is there**, free of Godot and tested.
   `PadCanvas` (`src/Arcanum.Godot/Pad`) only draws the marks. A page gives elements and never draws.
+- **Pictures of things** are drawn with textures of the pad's own (`PadThingPictures`), one for each thing and drawn size, never with those of the game's windows: a texture keeps one HD copy, made for one size, so a second size takes the first one's copy off the screen. A page only names the thing. At most 256 are kept, more only while they are on the screen; all go with the game.
 - **An element** (`PadElement`) has a kind, a box, a text and its size, and on wish `Detail` (a second text at the right edge: a price, a number), `Button` (a sign before the text: LB at the tabs, A at a thing in the world), `Centred` and `Grey`.
   A text breaks between words as far as its box is high; the rest ends in three dots. Text of a layer that does not cover the world gets a dark plate by itself unless a panel lies under it.
 - **The focus** has a light fill, heavy dark text and a frame of 4 units on a dark ground. On a layer below it is a light border. What cannot act is grey **and** has a dashed border.

@@ -44,6 +44,7 @@ public partial class ViewerToolsApp
                     require(PadWorldShown(), $"{look}: View leaves the pages: {StackText()}");
                 }
                 await PadLogbookAsync(look, require, frames, press, mouse, shift, drawn);
+                await PadPicturesKeptAsync(look, require, frames, press, mouse, shift, drawn);
                 await PadBagAsync(look, require, frames, press, mouse, drawn, twice);
                 await PadAmountAsync(look, require, frames, press, drawn);
                 await PadRestAsync(look, require, frames, press, mouse, drawn);

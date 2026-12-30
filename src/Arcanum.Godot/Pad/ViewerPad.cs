@@ -327,6 +327,7 @@ internal sealed class ViewerPad
     private bool ShowCanvas()
     {
         var shows = Plays && !Layers.LeavesInputToOriginal;
+        Canvas?.InGame(Arcanum.World.ObjectMark.Of(_scene.Session));
         Hud.Sync(Plays, Layers.ShowsHud, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke());
         if (shows) EnsureCanvas().Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1, Hud.LineEnd);
         else Canvas?.Clear();

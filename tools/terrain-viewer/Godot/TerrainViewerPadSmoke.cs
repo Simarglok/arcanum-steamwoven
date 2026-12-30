@@ -75,7 +75,7 @@ public partial class ViewerToolsApp
             await Press(JoyButton.DpadDown);
             Require(!Drawn(), "another scheme draws no layer");
             _pad.Layers.Close("sample list");
-            if (System.Environment.GetEnvironmentVariable("ARC_PAD_CAPTURE") is { Length: > 0 } prefix) await PadCapturesAsync(prefix, Frames, Press, Mouse, Require);
+            if (System.Environment.GetEnvironmentVariable("ARC_PAD_CAPTURE") is { Length: > 0 } prefix) await PadCapturesAsync(prefix, Frames, Press, Mouse, Shift, Require);
             GD.Print("ARC-GPAD-6639 native-smoke pad PASS " + string.Join(",", seen));
         }
         finally
@@ -264,7 +264,7 @@ public partial class ViewerToolsApp
     }
 
     // The sizes of the handhelds, over the whole window.
-    private async Task PadCapturesAsync(string prefix, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Action<bool, string> require)
+    private async Task PadCapturesAsync(string prefix, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<Task> shift, Action<bool, string> require)
     {
         var panel = _gameBarPanel!;
         var (settings, suspended, window, hud) = (_gameSettings with { Pad = PadScheme.Direct }, SteamwovenHud.Suspended, GetWindow(), _hud?.Visible ?? false);
@@ -284,6 +284,7 @@ public partial class ViewerToolsApp
                     require(canvas.Visible != part.EndsWith("-mouse", StringComparison.Ordinal) && canvas.Pixels(18) >= 9, $"{name}: the smallest text is {canvas.Pixels(18):0.0} pixels high");
                     GD.Print($"ARC-GPAD-6639 capture {name}-{part} text 18={canvas.Pixels(18):0.0}px 22={canvas.Pixels(22):0.0}px 26={canvas.Pixels(26):0.0}px");
                     using var image = GetViewport().GetTexture().GetImage();
+                    if (canvas.Visible) RequirePadPixels($"{name}-{part}", image, require);
                     var path = System.IO.Path.GetFullPath($"{prefix}-{name}-{part}.png");
                     require(image.SavePng(path) == Error.Ok, "saved " + path);
                 }
@@ -294,6 +295,7 @@ public partial class ViewerToolsApp
                     await Save(part);
                     _pad.Layers.Close(pages[0].Layer.Id);
                 }
+                await PadPicturesKeptAsync(name, require, frames, press, mouse, shift, () => _pad.Canvas is { Visible: true });
                 await PadPageCapturesAsync(require, frames, press, mouse, Save);
                 await PadReadingCapturesAsync(require, frames, press, mouse, Save);
                 await PadTalkCaptureAsync(require, frames, press, mouse, Save);
