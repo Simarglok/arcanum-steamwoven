@@ -114,12 +114,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     void IViewerPadPort.LeaveChoice() => _pad._choice.Leave();
     void IPadWorldHost.Prowl() => UseSkillPane(SkillBarButton.Prowling);
     void IPadWorldHost.CentreView() { if (OrderInputOpen && _areaSession?.QueryHero() is not null) CentreGameViewOnHolder(); }
-    void IPadWorldHost.NextZoom()
-    {
-        if (_camera is null) return;
-        var steps = SteamwovenWorldZoomActive ? SteamwovenWorldZoom.Steps(SteamwovenWorldScale()) : WorldZoomPolicy.PadSteps;
-        if (WorldZoomPolicy.NextStep(_camera.State.Zoom, steps, _camera.ZoomFloor(WorldViewport) / _camera.ZoomScale) is { } zoom) SetPreferredWorldZoom(zoom);
-    }
+    void IPadWorldHost.NextZoom() { if (_camera is { } camera && ViewerPadWorld.NextZoom(camera, WorldViewport, SteamwovenWorldZoomActive ? SteamwovenWorldScale() : null) is { } zoom) SetPreferredWorldZoom(zoom); }
     PadPauseSurface IViewerPadPort.PauseSurfaces => AreaPadPause.Surfaces(_interfaceWindows.Stack.Current, AnyWindowOpen || MainMenuOpen || FateOpen,
         worldGoesOn: _restFlow?.Run is { Pending: true } || WorldMapTravelling || _pickPocketTrying || HeroDeathCovering || _spellTargeting is not null && CastPlays,
         thingInHand: _pad._choice.Throws);
@@ -224,13 +219,9 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     void IViewerPadTargetMenuPort.Disarm(AreaObjectKey key, bool myself) => DisarmOn(key, null, myself);
     PadTurn IViewerPadTurnPort.PlanTurn(Func<IReadOnlyCollection<(AreaObjectKey, CellCoord)>> unseen) { var adapter = HeroAdapter; return new(_heroLive!, adapter, HeroAttackPorts, unseen); }
     void IViewerPadTurnPort.MoveView(Vector2 by) => _camera?.UpdateWorld(WorldAnchor, new(-by.X, -by.Y), actorActive: false, manualActive: true, WorldViewport);
-    void IViewerPadTurnPort.WalkTo(CellCoord cell, bool run)
-    {
-        if (WorldPressHeld(false) || TargetChoiceOpen) return;
-        CancelPortalApproach("the pad ordered a walk", keepArmed: true); CancelAreaAttack("the pad ordered a walk");
-        HeroRequests.Apply(new WalkRequest(cell, Ctrl: false, Runs: run));
-        RefreshReadyStatus();
-    }
+    bool IViewerPadTurnPort.MayWalk => !WorldPressHeld(false) && !TargetChoiceOpen;
+    void IViewerPadTurnPort.EndOrders(string why) { CancelPortalApproach(why, keepArmed: true); CancelAreaAttack(why); }
+    void IViewerPadTurnPort.Walk(WalkRequest walk) { HeroRequests.Apply(walk); RefreshReadyStatus(); }
     bool IViewerPadWorldPort.Examine(AreaObjectKey key)
     {
         if (_hoverIndex is not { } index || !index.Contains(key) || !ExamineObjectAllows(key, index.Row(key))) return false;

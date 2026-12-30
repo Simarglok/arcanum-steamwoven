@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Terrain;
 using Arcanum.Input;
+using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -179,6 +180,11 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         var half = new Vector2(AreaCellPicking.HalfWidth, AreaCellPicking.HalfHeight) * (float)size;
         return Units(_transform * new Rect2(Middle(cell) - half, half * 2));
     }
+
+    /// <summary>The zoom after the shown one, the first again after the last.</summary>
+    /// <param name="scale">The scale of the Steamwoven steps; null while they are off.</param>
+    internal static double? NextZoom(TerrainCameraController camera, Vector2 viewport, double? scale) =>
+        WorldZoomPolicy.NextStep(camera.State.Zoom, scale is { } steps ? SteamwovenWorldZoom.Steps(steps) : WorldZoomPolicy.PadSteps, camera.ZoomFloor(viewport) / camera.ZoomScale);
 
     /// <summary>A drawn roof covers the middle of the cell.</summary>
     internal bool UnderRoof(CellCoord cell) => client.AreaRoofHit(_transform * Middle(cell));

@@ -15,8 +15,11 @@ internal interface IViewerPadTurnPort : IViewerPadTargetMenuPort
     PadTurn PlanTurn(Func<IReadOnlyCollection<(AreaObjectKey, CellCoord)>> unseen);
     /// <summary>Moves the view by so much of the world, as far as its bounds let it.</summary>
     void MoveView(Godot.Vector2 by);
-    /// <summary>What a click on the ground does, with the gait the player chose for the turn.</summary>
-    void WalkTo(CellCoord cell, bool run);
+    /// <summary>The world takes a click on the ground now.</summary>
+    bool MayWalk { get; }
+    /// <summary>A new order replaces the walk to a door and the attack.</summary>
+    void EndOrders(string why);
+    void Walk(WalkRequest walk);
 }
 
 /// <summary>
@@ -187,6 +190,12 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     PadTurnMeant? IPadTurnWorld.Meant => world.Meant is not { } meant ? null
         : new(meant.Answer.Branch == ObjectPressBranch.Attack && client.ObjectPress.StruckBy(meant.Thing.Key) is { } struck ? struck : meant.Thing.Key, meant.Thing.Cell, meant.Answer, client.ObjectPress.NameOf(meant.Thing.Key, meant.Answer.Branch), world.Word);
     CellCoord IPadTurnWorld.Chart((long X, long Y) cell) => world.ChartCell(cell);
-    void IPadTurnWorld.WalkTo(CellCoord cell, bool run) => client.WalkTo(cell, run);
+    // What a click on the ground does, with the gait the player chose for the turn.
+    void IPadTurnWorld.WalkTo(CellCoord cell, bool run)
+    {
+        if (!client.MayWalk) return;
+        client.EndOrders("the pad ordered a walk");
+        client.Walk(new WalkRequest(cell, Ctrl: false, Runs: run));
+    }
     void IPadTurnWorld.PressMeant() => world.Press(PadTargetOrder.Act);
 }
