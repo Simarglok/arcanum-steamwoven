@@ -163,12 +163,12 @@ public sealed class AreaHoverIndex
 
     /// <summary>The text of a resolved name, null when the original shows none; a bracketed label when a field or its text does not read.</summary>
     internal static string? Shown(int type, ObjectNameResolution resolution) => resolution.Status switch
-        {
-            ObjectNameStatus.Resolved => MesText.Decode(resolution.Message!, TextProfile) is { Status: MesDecodeStatus.Decoded, Text: { } decoded }
-                ? decoded.Length == 0 ? null : decoded : $"[{TypeName(type)}: name not decodable]",
-            ObjectNameStatus.NoText => null,
-            _ => $"[{TypeName(type)}: {resolution.Status}]",
-        };
+    {
+        ObjectNameStatus.Resolved => MesText.Decode(resolution.Message!, TextProfile) is { Status: MesDecodeStatus.Decoded, Text: { } decoded }
+            ? decoded.Length == 0 ? null : decoded : $"[{TypeName(type)}: name not decodable]",
+        ObjectNameStatus.NoText => null,
+        _ => $"[{TypeName(type)}: {resolution.Status}]",
+    };
 
     public static string TypeName(int type) => type switch
     {
