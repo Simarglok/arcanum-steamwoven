@@ -37,14 +37,15 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     private static readonly int[] DocReplies = [2, 53, 55, 58, 64, 385, 361, 79, 91, 98, 100, 113, 115, 118, 120];
 
     // The chain up to the fight and the heartbeat talk it ends with (both rule modes: the Steamwoven-only rules ahead of it need none of the tails below).
-    internal static QuestStep[] Steps(RuleMode mode = RuleMode.Steamwoven) => [.. Prefix(), .. Payment(mode, FarFromClinic), .. Tail(mode)];
+    internal static QuestStep[] Steps(RuleMode mode = RuleMode.Steamwoven, uint? seed = null) => [.. Prefix(seed), .. Payment(mode, FarFromClinic), .. Tail(mode)];
 
-    private static QuestStep[] Prefix() =>
+    internal static QuestStep[] Prefix(uint? seed = null) =>
     [
         new("#4142 entering the town: Virgil's new-sector script runs and he says his first-visit line", world =>
         {
             world.AddCompanion(Virgil);
             world.UseResidency(); // ARC-SCRIPT-4310: the sector cache the viewer's AI host build opens, so a sector can be dropped and loaded again
+            if (seed is { } rolls) world.Session.RestoreRandom(new(rolls, 0));
             world.StartAi();
             world.Arrive();
             world.WaitUntil(() => world.Log.Of("said").Any(e => e.Subject == "1324"), 600);
@@ -94,7 +95,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     ];
 
     // The hero walks into the bank and is kept whole until the fight is over.
-    private static void Fight(QuestWorld world, Func<bool> over)
+    internal static void Fight(QuestWorld world, Func<bool> over)
     {
         foreach (var cell in Robbers) if (world.EntityAt(cell) is { } robber) world.Name(robber, "robber");
         // Inside the bank the hero steps on the tile of script 1303, which sets flag 2124 (the robbery has begun) before script 1301's timer ends the quest.
@@ -283,6 +284,67 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
         Console.WriteLine("ARC-SCRIPT-4299 original scenario\n" + QuestRunner.Report(results) + "\nlog:\n" + world.Log);
         var failed = results.Where(r => r.Failed).ToArray();
         Assert.AreEqual(0, failed.Length, "scenario steps failed:\n" + QuestRunner.Report(failed));
+    }
+
+    /// <summary>The whole chain with other rolls: no step may depend on the luck of the default ones.</summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(0u, DisplayName = "Shrouded Hills seed 00")]
+    [DataRow(1u, DisplayName = "Shrouded Hills seed 01")]
+    [DataRow(2u, DisplayName = "Shrouded Hills seed 02")]
+    [DataRow(3u, DisplayName = "Shrouded Hills seed 03")]
+    [DataRow(4u, DisplayName = "Shrouded Hills seed 04")]
+    [DataRow(5u, DisplayName = "Shrouded Hills seed 05")]
+    [DataRow(6u, DisplayName = "Shrouded Hills seed 06")]
+    [DataRow(7u, DisplayName = "Shrouded Hills seed 07")]
+    [DataRow(8u, DisplayName = "Shrouded Hills seed 08")]
+    [DataRow(9u, DisplayName = "Shrouded Hills seed 09")]
+    [DataRow(10u, DisplayName = "Shrouded Hills seed 10")]
+    [DataRow(11u, DisplayName = "Shrouded Hills seed 11")]
+    [DataRow(12u, DisplayName = "Shrouded Hills seed 12")]
+    [DataRow(13u, DisplayName = "Shrouded Hills seed 13")]
+    [DataRow(14u, DisplayName = "Shrouded Hills seed 14")]
+    [DataRow(15u, DisplayName = "Shrouded Hills seed 15")]
+    public void The_Shrouded_Hills_chain_runs_with_any_rolls(uint seed)
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        using var world = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
+        List<QuestStepResult> results = [];
+        // A step's own assertion throws out of the runner: the log names the step before it.
+        try { foreach (var step in Steps(seed: seed)) results.AddRange(QuestRunner.Run(world, [step])); }
+        finally { Console.WriteLine($"seed {seed}\n" + QuestRunner.Report(results) + "\nlog:\n" + world.Log); }
+        var failed = results.Where(r => r.Failed).ToArray();
+        Assert.AreEqual(0, failed.Length, $"seed {seed}, scenario steps failed:\n" + QuestRunner.Report(failed));
+    }
+
+    /// <summary>
+    /// Issue #6772, the original's side: with seed 4 a townsman sees Virgil strike a robber and flees from him, so after the fight a guard of the townsman's origin takes Virgil for his foe. Under the Original rules, taken here
+    /// once the robbers are dead, that is right; the chain above, under the Steamwoven rules, must pass with this seed.
+    /// </summary>
+    [TestMethod, TestCategory("RealData")]
+    public void With_seed_4_the_guards_of_the_original_turn_on_Virgil()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required."); return; }
+        using var world = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
+        foreach (var step in Prefix(4)[..^1]) step.Act(world);
+        // The fight itself runs with the Steamwoven rules: the original's draw other rolls in it, and the townsman may then not see the blow.
+        Fight(world, () => world.Flag(2108));
+        Assert.IsTrue(world.Flag(2108), "the robbers are dead");
+        var virgil = world.EntityOf(Virgil);
+        Assert.IsTrue(world.Ai.Scene.Npcs.Any(n => world.ScriptOf(n.Entity) == "1823" && world.Ai.Danger(n.Entity) is { State: DangerState.Flee or DangerState.Surrender, Source: { } source } && source == virgil),
+            "set-up: with this seed the townsman ran from Virgil");
+        world.UseRules(RuleMode.Original);
+        bool Struck() => world.Log.Events.Any(e => e.Event is { Kind: "first-hit", Subject: "1934", Detail: "1324" });
+        Assert.IsFalse(Struck(), "set-up: no guard has struck him in the fight");
+        // Asked while Virgil fights nobody (he answers in the frame a guard goes for him): a guard that only struck back would prove nothing.
+        var chosen = false;
+        world.WaitUntil(() =>
+        {
+            chosen |= world.Ai.Danger(virgil).State == DangerState.None && world.Ai.Scene.Npcs.Any(n => world.ScriptOf(n.Entity) == "1934"
+                && HostilityRules.FindTarget(world.Ai, n.Entity, world.Session.Rules.Combat) is { Step: ScanStep.AllyHelp } scan && scan.Target == virgil);
+            return Struck();
+        }, 400);
+        Assert.IsTrue(chosen, "a guard takes Virgil for his foe on the townsman's behalf");
+        Assert.IsTrue(Struck(), "a guard struck Virgil");
     }
 
     [TestMethod, TestCategory("RealData")]
