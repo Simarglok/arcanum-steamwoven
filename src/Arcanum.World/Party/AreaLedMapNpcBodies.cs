@@ -6,6 +6,7 @@ namespace Arcanum.World;
 /// <summary>
 /// ARC-AI-1622, ARC-DEV-4527: the body templates of the shown map's NPCs without a dialog that the hero leads (a Dominate Will target, an NPC a companion leads). The set is kept while the map is
 /// shown (one that left the party stays a free companion of the group and is not put back on its T0 cell by a rebuild). One owner per map load; the viewer and the quest kit build through it.
+/// It also tells its host each frame whether the companion group has to be built again (<see cref="Changed"/>): for these NPCs and for the map's dialog NPCs, whose templates the host has already.
 /// </summary>
 public sealed class AreaLedMapNpcBodies
 {
@@ -13,7 +14,45 @@ public sealed class AreaLedMapNpcBodies
     private (ObjectMark Session, int Map, HashSet<string> Entities)? _ever;
 
     /// <summary>ARC-DEV-4738: releases the session the set was built over. A host calls it when that session is replaced (a load); the next <see cref="Entities"/> seeds the set from the session it is given.</summary>
-    public void Forget() => _ever = null;
+    public void Forget() { _ever = null; _looked = null; _built = null; }
+
+    // The party as Changed last looked at it: marks, so a replaced session, map or template list is not held. The same look again is no change.
+    private readonly record struct Look(ObjectMark Session, long Party, int Map, ObjectMark? Rows, ObjectMark Own, bool Talking);
+    private Look? _looked;
+
+    // What the group was last built for: the led NPCs without a dialog (Signature) and the dialog NPCs in the party.
+    private (ObjectMark Session, int Map, string Led, string Speaking)? _built;
+
+    /// <summary>
+    /// Whether the companion group has to be built again, asked by a host in each frame: an NPC of the map joined or left the party (a Dominate Will cast or its end, a script) since <see cref="Built"/>.
+    /// A yes is given once: the host builds. A dialog NPC's join or leave waits while a dialog is open (<paramref name="talking"/>), whose end builds the group itself. Without a change of the party
+    /// since the last question it answers from <see cref="GameSessionOwner.PartyRevision"/> alone and allocates nothing.
+    /// </summary>
+    /// <param name="own">The body templates of the shown map's dialog NPCs.</param>
+    /// <param name="led">Reads the host's <see cref="Entities"/>; asked only when the party changed.</param>
+    public bool Changed(GameSessionOwner session, int map, AreaInventoryMap? rows, IReadOnlyList<AreaCompanionTemplate> own, bool talking, Func<GameSessionOwner, IReadOnlySet<string>> led)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(own); ArgumentNullException.ThrowIfNull(led);
+        var look = new Look(ObjectMark.Of(session), session.PartyRevision, map, ObjectMark.Of(rows), ObjectMark.Of(own), talking);
+        if (_looked == look) return false;
+        _looked = look;
+        var before = _built is { } built && ReferenceEquals(built.Session, look.Session) && built.Map == map ? (built.Led, built.Speaking) : (Led: "", Speaking: "");
+        var now = (Led: Signature(session, led(session)), Speaking: Speaking(session, own));
+        if (now.Led == before.Led && (talking || now.Speaking == before.Speaking)) return false;
+        _built = (look.Session, map, now.Led, now.Speaking);
+        return true;
+    }
+
+    /// <summary>The host builds the group now, over <paramref name="entities"/> and the dialog NPCs' templates <paramref name="own"/>.</summary>
+    public void Built(GameSessionOwner session, int map, IReadOnlySet<string> entities, IReadOnlyList<AreaCompanionTemplate> own)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(entities); ArgumentNullException.ThrowIfNull(own);
+        _built = (ObjectMark.Of(session), map, Signature(session, entities), Speaking(session, own));
+    }
+
+    // The dialog NPCs in the party; following and waiting read the same, as in Signature.
+    private static string Speaking(GameSessionOwner session, IReadOnlyList<AreaCompanionTemplate> own) =>
+        string.Join(",", own.Select(t => t.Entity).Where(entity => session.QueryCompanion(entity).Standing != CompanionStanding.Free).Order(StringComparer.Ordinal));
 
     /// <summary>The NPCs of the shown map's rows that the hero leads or has led and that no dialog speaker or template (<paramref name="covered"/>) of the map covers.</summary>
     public IReadOnlySet<string> Entities(GameSessionOwner session, int map, AreaInventoryMap? rows, IEnumerable<string> covered)
@@ -38,7 +77,7 @@ public sealed class AreaLedMapNpcBodies
     }
 
     /// <summary>
-    /// What a host compares each frame to know that the group has to be built again: every entity with its standing in the party. The set alone is not enough (ARC-AI-6676): it keeps an NPC that left,
+    /// What <see cref="Changed"/> compares to know that the group has to be built again: every entity with its standing in the party. The set alone is not enough (ARC-AI-6676): it keeps an NPC that left,
     /// which a rebuild leaves out of the group (<see cref="AreaCompanionPlacement.Included"/>), so its second join would change nothing. Following and waiting read the same: both are in the group.
     /// </summary>
     public static string Signature(GameSessionOwner session, IEnumerable<string> entities)

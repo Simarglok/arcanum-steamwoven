@@ -487,9 +487,9 @@ public partial class TerrainViewerApp
         string message;
         EquipmentMutationResult? result = null;
         // ARC-UI-090: the hero's gold pile moves in the grid like an item (ledger HG1). ARC-UI-091: the drop icon drops coins (the quantity window
-        // first), the steal window plants them without asking (PP10, R5776-1), the loot window gives them to the holder (R5773-1, R5773-4); a release anywhere else puts it back.
+        // first), the steal window plants them without asking (PP10, R5776-1), the loot window gives them to the holder (R5773-1, R5773-4), a slot of the hero's doll refuses them with its line (R6514-1); a release anywhere else puts it back.
         if (item == SessionHeroGrid.GoldEntity && drop.Kind == AreaInventoryDropKind.DropToGround) { DropToGround(item); return; }
-        if (item == SessionHeroGrid.GoldEntity && drop.Kind is not (AreaInventoryDropKind.GridMove or AreaInventoryDropKind.Plant or AreaInventoryDropKind.Give))
+        if (item == SessionHeroGrid.GoldEntity && drop.Kind is not (AreaInventoryDropKind.GridMove or AreaInventoryDropKind.Plant or AreaInventoryDropKind.Give or AreaInventoryDropKind.Wear))
             drop = drop with { Kind = AreaInventoryDropKind.PutBack };
         switch (drop.Kind)
         {
@@ -504,10 +504,7 @@ public partial class TerrainViewerApp
                 message = drop.GridSlot is { } cell ? AreaInventoryHost.GridText(result.Value, name, cell) : AreaInventoryHost.WearText(result.Value, name, drop.Held.Worn.Value, true, NameOf);
                 break;
             case AreaInventoryDropKind.Wear:
-                if (_inventoryHost.Wearable(session, item, _areaKitWear) is not { } wearable) { message = $"not worn: {name} has no wear values here"; break; }
-                var wearTriggers = ItemTriggersNow();
-                result = HeroWear(session, item, drop.Slot!.Value, wearable, wearTriggers);
-                message = AreaInventoryHost.WearText(result.Value, name, drop.Slot.Value, false, NameOf);
+                (result, message) = WearHeroItem(session, item, drop.Slot!.Value, name);
                 break;
             case AreaInventoryDropKind.DropToGround:
                 DropToGround(item);
@@ -543,7 +540,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-019 drop kind={drop.Kind} item={item} from={drop.Held.Worn?.ToString() ?? "grid"} grid-slot={drop.GridSlot?.ToString() ?? "-"} " +
             $"slot={drop.Slot?.ToString() ?? "-"} disposition={result?.Disposition.ToString() ?? "-"} failure={result?.Failure.ToString() ?? "-"} " +
             $"verdict={result?.Verdict?.ToString() ?? "-"} displaced={result?.Displaced ?? "-"} grid={session.QueryHeroGrid().Items.Count} worn={session.QueryEquipment().Worn.Count}");
-        if (result is { } answered) _heroItems.Answers.Note(answered);
+        if (result is { } answered && drop.Kind != AreaInventoryDropKind.Wear) _heroItems.Answers.Note(answered); // the wear move told its own
         _inventoryStatus = message;
         _inventoryPanel.Render(InventoryView(holder), message);
         _sound.PlayReleasedItemSounds(item, drop.Kind, result);

@@ -47,7 +47,6 @@ public sealed class AreaItemIcons : IDisposable
     private readonly ContentPrototypes _prototypes;
     private readonly AreaItemIconLimits _limits;
     private readonly Dictionary<int, CombatFields?> _prototypeFields = [];
-    private readonly Dictionary<int, int?> _unknownDescriptions = [];
     private readonly Dictionary<uint, (AreaInterfaceFrame? Frame, string Detail)> _arts = [];
     private readonly Dictionary<AreaMappingRole, IReadOnlyDictionary<int, string>?> _tables = [];
     private bool _disposed;
@@ -83,7 +82,7 @@ public sealed class AreaItemIcons : IDisposable
     public AreaItemIcon Icon(SessionItemKind kind, CombatFields? rowFields, bool identifiedMark, SessionItemWeight? tracked = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if ((rowFields ?? Tracked(Prototype(kind.Prototype), tracked)) is not { Item: { } item } fields) return new(AreaItemIconStatus.NoIcon, null, null, $"prototype {kind.Prototype}: no item fields");
+        if ((rowFields ?? AreaItemNames.Tracked(Prototype(kind.Prototype), tracked)) is not { Item: { } item } fields) return new(AreaItemIconStatus.NoIcon, null, null, $"prototype {kind.Prototype}: no item fields");
         var (frame, detail) = InventoryArt(item.InventoryArt);
         if (frame is not null && HotkeyBarRules.ItemShowsInventoryArt(frame.Width, frame.Height)) return new(AreaItemIconStatus.InventoryArt, frame, null, detail);
         return HotkeyBarRules.ItemTypeIcon(Facts(fields, identifiedMark)) is { } icon
@@ -134,7 +133,7 @@ public sealed class AreaItemIcons : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(fallbackName);
-        var fields = row is not null ? CombatFieldReader.Read(row).Fields : Tracked(Prototype(kind.Prototype), tracked);
+        var fields = row is not null ? CombatFieldReader.Read(row).Fields : AreaItemNames.Tracked(Prototype(kind.Prototype), tracked);
         if (fields is not { Item: { } item }) return new(null, fallbackName, AreaMessageColour.White);
         var facts = Facts(fields, identifiedMark);
         var colour = NameColour(facts);
@@ -142,18 +141,8 @@ public sealed class AreaItemIcons : IDisposable
         if (catalog is not null)
         {
             // The session's identification mark counts as the item flag 0x1 the name reads (0x464370).
-            ObjectFieldReader read = row is not null ? slot => Int32(row, slot)
-                : slot => slot switch
-                {
-                    ObjectDisplayName.ItemFlagsSlot => unchecked((int)item.Flags),
-                    ObjectDisplayName.ItemComplexitySlot => item.MagickTechComplexity,
-                    ObjectDisplayName.DescriptionSlot => kind.Description,
-                    ObjectDisplayName.ItemUnknownDescriptionSlot => tracked is { UnknownDescription: > 0 } own ? own.UnknownDescription : UnknownDescription(kind.Prototype),
-                    _ => null,
-                };
-            ObjectFieldReader marked = slot => slot == ObjectDisplayName.ItemFlagsSlot && identifiedMark && read(slot) is { } flags
-                ? flags | (int)ObjectDisplayName.IdentifiedItemFlag : read(slot);
-            var resolved = ObjectDisplayName.Resolve(fields.Object.Type, marked, catalog, CritterRecognition.Recognized);
+            var resolved = row is not null ? ObjectDisplayName.Resolve(row, catalog, CritterRecognition.Recognized, identifiedMark)
+                : ObjectDisplayName.Resolve((int)kind.Type, AreaItemNames.Reader(kind, item, tracked, identifiedMark), catalog, CritterRecognition.Recognized);
             if (resolved.Message is { } message && MesText.Decode(message, AreaHoverIndex.TextProfile) is { Status: MesDecodeStatus.Decoded, Text: { Length: > 0 } text })
                 name = text;
         }
@@ -240,18 +229,6 @@ public sealed class AreaItemIcons : IDisposable
     public static AreaMessageColour NameColour(HotkeyItemIconFacts facts) =>
         facts.Identified && facts.Hexed ? AreaMessageColour.Hexed : facts.Complexity > 0 ? AreaMessageColour.Magick : AreaMessageColour.White;
 
-    private static int? Int32(AreaObjectRecord record, int slot)
-    {
-        AreaFieldValue? found = null;
-        foreach (var field in record.EffectiveFields)
-        {
-            if (field.Slot != slot) continue;
-            if (found is not null) return null;
-            found = field;
-        }
-        return found is { Presence: AreaPresence.Value, Number: { } n } && n is >= int.MinValue and <= int.MaxValue ? (int)n : null;
-    }
-
     /// <summary>The fields 0x554C20 reads, from an item's stored fields and the session's identification mark.</summary>
     public static HotkeyItemIconFacts Facts(CombatFields fields, bool identifiedMark)
     {
@@ -261,27 +238,6 @@ public sealed class AreaItemIcons : IDisposable
             item.MagickTechComplexity <= 0 || (item.Flags & IdentifiedFlag) != 0 || identifiedMark, (item.Flags & HexedFlag) != 0,
             CombatItemArt.Subtype(item.UseArtFragment), CombatItemArt.Coverage(item.InventoryArt), fields.Ammo?.AmmoType ?? 0,
             fields.Written?.Subtype ?? 0, item.Discipline);
-    }
-
-    /// <summary>ARC-WORLD-4191: an item with no map row of its own, read from its prototype's fields, over what the session kept of the map instance it came from (<see cref="SessionItemWeight"/>):
-    /// its complexity (field 0x60) and hexed mark (item flag 0x40), which a map record may set apart from its prototype (the Hexed Dagger of Bessie Toone's mine is a plain dagger prototype), so that the
-    /// item still shows as magickal and not identified after it left the map that held its row. The unknown description is read by <see cref="Describe"/>.</summary>
-    public static CombatFields? Tracked(CombatFields? fields, SessionItemWeight? tracked)
-    {
-        if (fields?.Item is not { } item || tracked is not { } own) return fields;
-        var complexity = own.Complexity != 0 ? own.Complexity : item.MagickTechComplexity;
-        var flags = own.Hexed ? item.Flags | HexedFlag : item.Flags;
-        return complexity == item.MagickTechComplexity && flags == item.Flags ? fields : fields with { Item = item with { MagickTechComplexity = complexity, Flags = flags } };
-    }
-
-    // A prototype's unknown description (field 0x62), read once, within the same prototype limit.
-    private int? UnknownDescription(int prototype)
-    {
-        if (_unknownDescriptions.TryGetValue(prototype, out var known)) return known;
-        if (_unknownDescriptions.Count >= _limits.MaxPrototypes) return null;
-        var number = ObjectSoundReader.ReadPrototype(_prototypes.Read, prototype).Fields?.Item?.UnknownDescription;
-        _unknownDescriptions[prototype] = number;
-        return number;
     }
 
     private CombatFields? Prototype(int prototype)

@@ -16,7 +16,7 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // A speaker of the map as a merchant with all his own words, who buys everything and stakes as one who never played.
+    // A speaker of the map as a merchant with all his own words, who buys everything, pays without the cut of a price multiplier above 100 (it rounds a bullet's price down to 0, as the original's 0x461F80 does) and stakes as one who never played.
     private (AreaBarter Model, string Entity, int Index) PadMerchant(Action<bool, string> require)
     {
         var (host, session) = (_conversationHost!, _areaSession!);
@@ -24,7 +24,7 @@ public partial class ViewerToolsApp
         {
             var (speaker, entity) = (host.Speakers[index], AreaConversationState.EntityId(host.Speakers[index].Row));
             if (SpeakerDead(speaker) || session.QueryCompanion(entity).Standing is CompanionStanding.Following or CompanionStanding.Waiting || BarterModel(host, entity, index, substitute: false, "pad smoke").Barter is not { } barter) continue;
-            var merchant = barter.Merchant with { BuyList = new InventorySourceBuyList(InventorySourceBuyStatus.Everything, []), BuyScript = false };
+            var merchant = barter.Merchant with { Multiplier = Math.Min(barter.Merchant.Multiplier, 100), BuyList = new InventorySourceBuyList(InventorySourceBuyStatus.Everything, []), BuyScript = false };
             return (new AreaBarter(session, _inventoryHost!, _barterData!.Value.Data!, merchant, () => 50, _ => true, (item, _) => _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog), () => new(Skill.Gambling, 3, 3, 0, SkillTraining.None),
                 category => host.PickLine(speaker, new(GamblingRules.LineRange(category).First, GamblingRules.LineRange(category).Last))) { Lines = barter.Lines }, entity, index);
         }
@@ -137,20 +137,15 @@ public partial class ViewerToolsApp
         const int ammo = 7059;
         var stack = PadMade(require, ammo, (1, 25)); await frames(2);
         stack = session.QueryHeroGrid().Items.Select(placed => placed.Entity).First(item => session.QueryAmmo(item) is not null && InventoryItemKind(session, item)?.Prototype == ammo);
-        if (session.QueryAmmo(stack)!.Value.Units > 1)
-        {
-            await Go("mine " + stack);
-            var each = model.View().Hero.Single(own => own.Entity == stack).Quote.Price;
-            await press(JoyButton.A);
-            require(each > 0 == layers.Top is PadAmountPage, $"{look}: ammunition asks how many: {StackText()}");
-            if (each > 0)
-            {
-                await press(JoyButton.DpadRight);
-                require(The("of").Text.Contains($"{each} each: {each} coins", StringComparison.Ordinal), $"{look}: with the price: {The("of").Text}");
-                byPad = await Paid(() => press(JoyButton.A));
-                require(byPad == (each, -each) && layers.Top is PadTradePage, $"{look}: one is sold: {byPad}");
-            }
-        }
+        var each = model.View().Hero.Single(own => own.Entity == stack).Quote.Price;
+        require(session.QueryAmmo(stack)!.Value.Units > 1 && each > 0, $"{look}: a stack of ammunition with a price: {session.QueryAmmo(stack)} for {each}");
+        await Go("mine " + stack); await press(JoyButton.A);
+        var modes = _interfaceWindows.Stack;
+        require(layers.Top is PadAmountPage && modes.Contains(InterfaceMode.Barter) && modes.Current == InterfaceMode.QuantityPicker, $"{look}: ammunition asks how many over the trade: {StackText()} {string.Join(",", modes.Modes)}");
+        await press(JoyButton.DpadRight);
+        require(The("of").Text.Contains($"{each} each: {each} coins", StringComparison.Ordinal), $"{look}: with the price: {The("of").Text}");
+        byPad = await Paid(() => press(JoyButton.A));
+        require(byPad == (each, -each) && layers.Top is PadTradePage, $"{look}: one is sold: {byPad}");
 
         // The device changes and the way out.
         var focus = layers.Focus;

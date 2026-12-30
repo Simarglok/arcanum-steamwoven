@@ -113,7 +113,7 @@ public sealed class AreaGroundRowsTests
         Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(new(1), new SessionMapInventorySeed([], [])).Failure);
         var host = new AreaInventoryHost([]);
         var item = session.CreateGroundItem(session.Version, SwordKind, new(1), Cell, new OpenMap()).Item!;
-        Assert.AreEqual("[unknown object]", host.Name(item, Catalog), "no row says anything of it");
+        Assert.AreEqual("[unknown object]", host.Name(session, item, Catalog), "no row says anything of it");
         Assert.AreEqual("Synthetic Sword", host.ItemName(session, item, Catalog), "on the ground");
         Assert.AreEqual("[unknown object]", host.ItemName(session, "made:77", Catalog), "nobody has such an item");
     }
@@ -129,5 +129,47 @@ public sealed class AreaGroundRowsTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.GiveItemToNpc(session.Version, Npc, "kit:1", _ => SessionInsertVerdict.Accepted).Disposition);
         Assert.IsFalse(session.QueryHeroKit().Any(item => item.Entity == "kit:1"));
         Assert.AreEqual("Synthetic Sword", host.ItemName(session, "kit:1", Catalog), "planted on somebody");
+    }
+
+    private static CombatFields? Prototype(int number) => CombatFieldReader.ReadPrototype(Files, number).Fields;
+
+    [TestMethod]
+    public void TheLinesNameAMagickalItemAsThePointerDoesUntilItIsIdentified()
+    {
+        const string Npc = "oid:thief";
+        using var session = ConversationSessionFixture.CreateWithHero(1, kit: [new(SwordKind), new(CharmKind)]);
+        Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(new(1), new SessionMapInventorySeed([new(Npc, SessionHolderKind.Npc, false, false, [], [])], [])).Failure);
+        var host = new AreaInventoryHost([], prototypeFields: Prototype);
+        var made = session.CreateGroundItem(session.Version, CharmKind, new(1), Cell, new OpenMap()).Item!;
+        var rows = new AreaGroundRows(() => Files);
+        var index = new AreaHoverIndex([], [], Catalog) { Identified = session.QueryItemIdentified };
+        // The scene draws and picks the item under a key of its own, which does not say the entity.
+        var lying = rows.Item(made, CharmKind, 1, Cell) is var row ? row with { Key = row.Key with { SourceSha256 = "placed", ObjectIdSha256 = new string('f', 64) } } : null!;
+        index.Admit(lying, made);
+
+        Assert.AreEqual("Strange Charm", index.Name(lying.Key));
+        Assert.AreEqual("Strange Charm", host.ItemName(session, made, Catalog));
+        Assert.AreEqual("Strange Charm", host.ItemName(session, "kit:2", Catalog), "one of the starting kit");
+        Assert.AreEqual("Synthetic Sword", host.ItemName(session, "kit:1", Catalog), "nothing to identify");
+        StringAssert.StartsWith(host.View(session, Catalog, 1).Pc.Single(line => line.Entity == "kit:2").Text, "Strange Charm");
+        Assert.AreEqual("Strange Charm", host.ItemName(session, "oid:unknown", Catalog, CharmKind), "a ware of the kind the caller knows");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, session.MarkItemIdentified(session.Version, made).Disposition);
+        Assert.AreEqual("Synthetic Charm", index.Name(lying.Key), "the name follows the mark while the item lies in view");
+        Assert.AreSame(index.Name(lying.Key), index.Name(lying.Key));
+        Assert.AreEqual("Synthetic Charm", host.ItemName(session, made, Catalog));
+        Assert.AreEqual("Strange Charm", host.ItemName(session, "kit:2", Catalog), "the mark is of the one item");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.MarkItemIdentified(session.Version, "kit:2").Disposition);
+        StringAssert.StartsWith(host.View(session, Catalog, 1).Pc.Single(line => line.Entity == "kit:2").Text, "Synthetic Charm");
+    }
+
+    [TestMethod]
+    public void WhatTheSessionKeptOfAnItemGoesBeforeItsPrototype()
+    {
+        // A map's own magickal copy of a plain prototype, away from the map that holds its row.
+        Assert.AreEqual("Strange Charm", AreaItemNames.Of(SwordKind, Prototype(Sword), new SessionItemWeight(5, Complexity: 3, UnknownDescription: 102), false, Catalog));
+        Assert.AreEqual("Synthetic Sword", AreaItemNames.Of(SwordKind, Prototype(Sword), new SessionItemWeight(5, Complexity: 3, UnknownDescription: 102), true, Catalog));
+        Assert.AreEqual("[weapon: unnamed]", AreaItemNames.Of(SwordKind, Prototype(Sword), new SessionItemWeight(5, Complexity: 3), false, Catalog), "no unknown description: its own name is not told");
+        Assert.AreEqual("Synthetic Charm", AreaItemNames.Of(CharmKind, null, null, false, Catalog), "no prototype: its own description");
     }
 }
