@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Magic;
 using Arcanum.Input;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
@@ -83,7 +84,7 @@ public partial class ViewerToolsApp
             PadSlotsRequire(image.SavePng(path) == Error.Ok, "saved " + path);
             GD.Print("pad-slots capture " + path);
         }
-        const int harm = 33, strength = 15;
+        const int harm = 33, strength = 15, dagger = 6072;
         try
         {
             ResetControllersForSelfTest();
@@ -99,6 +100,9 @@ public partial class ViewerToolsApp
                 && (item.Flags & AreaItemUseFacts.CanUseBoxFlag) != 0 && light.Contains(item.Spells[0]));
             PadSlotsRequire(number != 0, "an installed healing potion");
             var dear = Enumerable.Range(0, 80).MaxBy(spell => ((IViewerPadSlotsPort)this).SpellCost(spell) ?? 0);
+            var atOnce = SpellRecordsNow()!.First(r => r.Data is { Enabled: true, Cost: >= 5, Number: < SpellRecord.CollegeSpells } && r.Areas.Length > 0
+                && SpellUiRules.CastsAtOnce(r.Areas[0].Targets) && !SpellUiRules.TargetsInventory(r.Areas[0].Targets)
+                && !r.Of(SpellRunAction.Begin).Any(c => c.Type is SpellComponentType.Movement or SpellComponentType.Summon or SpellComponentType.Destroy or SpellComponentType.Damage or SpellComponentType.EnvFlag)).Data.Number;
             // What the names of the game need, in the size of the slots.
             var names = Enumerable.Range(0, 80).Select(spell => ((IViewerPadHudPort)this).SpellName(spell)).Where(name => name is { Length: > 0 }).Select(name => (Name: name!, Width: _pad.EnsureCanvas().Measure(name!, 22, false))).OrderByDescending(name => name.Width).ToArray();
             var kind = new SessionItemKind(SessionItemType.Food, number, CombatPrototype(number)!.Object.Name, CombatPrototype(number)!.Object.Description);
@@ -170,25 +174,32 @@ public partial class ViewerToolsApp
                 PadSlotsRequire(_pad._bar.Own == 3, $"{look}: slot 4 has the choice now: {_pad._bar.Own}, {State()}");
                 await Press(JoyButton.B); Put(3, HotkeyEntry.Empty); Settle(); await World();
 
-                // A staff in the hand, as its spell on one slot and as the thing on another: the thing opens nothing, so the choice stays with the spell and two presses of the thing cast nothing.
-                var staff = session.QueryEquipment().Worn.FirstOrDefault(worn => worn.Slot == EquipmentSlot.Weapon)?.Entity;
-                PadSlotsRequire(staff is not null, $"{look}: the hero holds a weapon");
+                // The spell of the weapon in the hand is on one slot, a second weapon of its kind on another. That slot puts it into the hand and opens nothing, so it takes no choice over and two presses cast nothing.
+                var wore = session.QueryEquipment().Worn.FirstOrDefault(worn => worn.Slot == EquipmentSlot.Weapon)?.Entity;
+                var knife = new SessionItemKind(SessionItemType.Weapon, dagger, CombatPrototype(dagger)!.Object.Name, CombatPrototype(dagger)!.Object.Description);
+                var (first, second) = (TechSmokeGive(data, dagger, knife), TechSmokeGive(data, dagger, knife));
+                PadSlotsRequire(WearFromHotkey(session, first, EquipmentSlot.Weapon) is null, $"{look}: the first dagger is in the hand: {_hotkeyNotice}");
                 var complexity = Math.Clamp(2 - (caster.Facts(SessionSpellCaster.Hero)?.Aptitude ?? 0), 2, EquipmentLimits.MaxMagnitude);
-                (_lentItemSpellsForSelfTest, _weaponPaneCache) = (new(staff!, SessionSpellCaster.Hero, HotkeyRules.WeaponType, [harm, 10000, 10000, 10000, 10000], 7, complexity, ItemSpellPaneRules.IdentifiedFlag), null);
+                (_lentItemSpellsForSelfTest, _weaponPaneCache) = (new(first, SessionSpellCaster.Hero, HotkeyRules.WeaponType, [harm, 10000, 10000, 10000, 10000], 7, complexity, ItemSpellPaneRules.IdentifiedFlag), null);
                 try
                 {
-                    Put(2, HotkeyEntry.ForItem(staff!)); Put(3, HotkeyEntry.ForItemSpell(staff!, harm)); await World();
+                    Put(2, HotkeyEntry.ForItem(second)); Put(3, HotkeyEntry.ForItemSpell(first, harm)); await World();
                     casts = _spellCasts;
                     await Slot(3);
-                    PadSlotsRequire(_spellTargeting is { Spell: harm } held && held.Item == staff && _pad._bar.Own == 3, $"{look}: slot 4 opens the choice for the staff's spell: {State()}");
-                    await Slot(2); await Slot(2);
-                    PadSlotsRequire(_pad._bar.Own == 3 && _spellTargeting is not null && _spellCasts == casts, $"{look}: the staff itself on slot 3 takes no choice over and casts nothing: {_pad._bar.Own}, {State()}");
-                    var aimed = !_pad._choice.AimForSelfTest.None;
-                    await Slot(3);
-                    PadSlotsRequire(_spellCasts == casts + (aimed ? 1 : 0), $"{look}: the slot of the spell casts it once: {State()}");
+                    PadSlotsRequire(_spellTargeting is { Spell: harm } aims && aims.Item == first && _pad._bar.Own == 3 && !_pad._choice.AimForSelfTest.None, $"{look}: slot 4 opens the choice for the dagger's spell: {State()}");
+                    await Slot(2);
+                    PadSlotsRequire(session.QueryEquipment().Worn.Any(worn => worn.Slot == EquipmentSlot.Weapon && worn.Entity == second) && _spellTargeting is not null, $"{look}: slot 3 puts the second dagger into the hand and leaves the choice: {State()}");
+                    PadSlotsRequire(_pad._bar.Own != 2, $"{look}: and does not take the choice over: {_pad._bar.Own}, {State()}");
+                    await Slot(2);
+                    PadSlotsRequire(_spellCasts == casts, $"{look}: slot 3 again casts nothing: {State()}");
                 }
                 finally { (_lentItemSpellsForSelfTest, _weaponPaneCache) = (null, null); }
-                CancelTargetModes("the stage goes on"); Settle(); Rest(); Put(2, HotkeyEntry.ForSkill(SkillBarButton.Prowling)); Put(3, HotkeyEntry.Empty); await World();
+                CancelTargetModes("the stage goes on"); Settle(); Rest();
+                if (wore is not null) PadSlotsRequire(WearFromHotkey(session, wore, EquipmentSlot.Weapon) is null, $"{look}: the hero's own weapon is back: {_hotkeyNotice}");
+                Put(2, HotkeyEntry.ForSkill(SkillBarButton.Prowling)); Put(3, HotkeyEntry.Empty); await World();
+
+                await PadSlotsTwiceAsync(look, atOnce, session, Put, Rest, Settle, World, Send, Frames, Slot);
+                Put(0, HotkeyEntry.ForSpell(strength)); Put(4, HotkeyEntry.ForSpell(harm)); Settle(); Rest(); await World();
 
                 // A skill without a target, and an empty slot.
                 var prowls = HeroConcealed;
@@ -314,6 +325,46 @@ public partial class ViewerToolsApp
             ReleaseSimulatedPadForSelfTest(); ResetControllersForSelfTest(); _worldFocusSimulationForSelfTest = simulated; _worldFocused = focused; RestoreWorldTestTime(testTime);
             await Frames(1);
         }
+    }
+
+    // A spell that needs no target casts at the press: two quick presses of its button cast it once, also when the first closed the six others and the button is another slot by then.
+    private async Task PadSlotsTwiceAsync(string look, int spell, GameSessionOwner session, Action<int, HotkeyEntry> put, Action rest, Action settle, Func<Task> world, Func<InputEvent, double, Task> send, Func<int, Task> frames, Func<int, Task> slot)
+    {
+        async Task Quick(JoyButton button)
+        {
+            await send(new InputEventJoypadButton { ButtonIndex = button, Pressed = true, Device = SimulatedPadId }, 0);
+            await send(new InputEventJoypadButton { ButtonIndex = button, Pressed = false, Device = SimulatedPadId }, 0);
+        }
+        // A spell that is kept up refuses the same one.
+        void End()
+        {
+            foreach (var kept in session.QueryMaintainBar().Slots.Where(kept => kept.State != MaintainSlotState.Empty).ToArray())
+                if (session.QueryMaintainBar().SlotOf(kept.Run) is { } place) SpellCasterNow()!.StopMaintainedSpell(place);
+        }
+        async Task<(int Casts, int Fatigue)> Spent(Func<Task> presses)
+        {
+            End(); settle(); rest(); await world();
+            var (casts, fatigue) = (_spellCasts, session.QueryHeroLife()!.Status.Fatigue);
+            await presses();
+            // the casts that began or wait play to their end, where their fatigue is paid
+            for (long until = 0; HeroCast.Playing is not null && SmokeWaiting(ref until);) { AreaSmokeFrame(); await frames(1); }
+            PadSlotsRequire(HeroCast.Playing is null, "the cast ends");
+            return (_spellCasts - casts, fatigue - session.QueryHeroLife()!.Status.Fatigue);
+        }
+        put(0, HotkeyEntry.ForSpell(spell)); put(4, HotkeyEntry.ForSpell(spell));
+        var once = await Spent(() => Quick(JoyButton.X));
+        PadSlotsRequire(once is { Casts: 1, Fatigue: > 0 }, $"{look}: slot 1 casts the spell {spell} at once: {once}, {_hotkeyNotice}, {_spellNotice}");
+        var twice = await Spent(async () => { await Quick(JoyButton.X); await Quick(JoyButton.X); });
+        PadSlotsRequire(twice == once, $"{look}: two quick presses are one: {twice}, one is {once}");
+        var six = await Spent(async () =>
+        {
+            foreach (var pull in new[] { 1f, 0f }) await send(new InputEventJoypadMotion { Axis = JoyAxis.TriggerLeft, AxisValue = pull, Device = SimulatedPadId }, 0);
+            await Quick(JoyButton.X); await Quick(JoyButton.X);
+        });
+        PadSlotsRequire(six == once, $"{look}: after a tap of LT the second X is not slot 1: {six}, one is {once}");
+        var later = await Spent(async () => { await Quick(JoyButton.X); await slot(0); await slot(0); });
+        PadSlotsRequire(later.Casts >= 2, $"{look}: after the wait the button works again: {later}");
+        End();
     }
 
     private static bool PadSlotsMeet(PadBox a, PadBox b) => a.X < b.X + b.Width && b.X < a.X + a.Width && a.Y < b.Y + b.Height && b.Y < a.Y + a.Height;
