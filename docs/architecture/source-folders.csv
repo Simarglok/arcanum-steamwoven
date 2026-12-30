@@ -712,7 +712,6 @@ Godot,TerrainViewerPacingProbe.cs,Diagnostics
 Godot,TerrainViewerPerfOverlay.cs,Diagnostics
 Godot,TerrainViewerPortraitHover.cs,Hud
 Godot,TerrainViewerPadPort.cs,Pad
-Godot,TerrainViewerPressTrace.cs,Input
 Godot,TerrainViewerProjectiles.cs,Combat
 Godot,TerrainViewerQuitRequest.cs,Menus
 Godot,TerrainViewerSceneryA*.cs,Animation
@@ -769,6 +768,7 @@ Godot,ViewerFollowerSkills.cs,Skills
 Godot,ViewerHeroThrow.cs,Combat
 Godot,ViewerHoverRing.cs,Interface
 Godot,ViewerMaintainBar.cs,Magic
+Godot,ViewerMousePresses.cs,Input
 Godot,ViewerPad.cs,Pad
 Godot,ViewerPadBag.cs,Pad
 Godot,ViewerPadCharacter.cs,Pad

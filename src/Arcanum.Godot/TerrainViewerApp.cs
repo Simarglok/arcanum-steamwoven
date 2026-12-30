@@ -454,7 +454,7 @@ public partial class TerrainViewerApp : Node
         NotePacingActivity();
         ObserveControllerInput(@event);
         // ARC-INPUT-1400: every mouse button event updates the press guard's button state, whatever return below it takes; outside the world it forgets the state.
-        if (@event is InputEventMouseButton) { if (IsWorld) IsDuplicateMouseEvent(@event); else ResetPressGuard(); }
+        if (@event is InputEventMouseButton) { if (IsWorld) _mousePresses.IsDuplicate(@event, AutomatedVisualRun); else _mousePresses.Reset(); }
         // ARC-UI-4869: H switches HD in every interface (not in a text field), before any window or screen takes keys.
         if (RouteGlobalVisualKey(@event)) return;
         // ARC-DEV-2270: while the quit question asks, the game behind it takes no event (its panel answers keys and clicks).

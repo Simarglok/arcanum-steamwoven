@@ -3,11 +3,13 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-INPUT-1400: the log of every mouse button press the world sees (time, frame, device, position, event identity, gap to the
-// previous press), so a report (Ctrl+B) shows whether one physical press arrives as several events (the platform) or as one event
-// handled twice (the viewer). It only writes a line (presses and, since the debounce, releases, to show whether a release lies between two presses). A press of an automated run (a smoke
-// or a self-test pushes its own) is not logged.
-public partial class TerrainViewerApp
+/// <summary>
+/// ARC-INPUT-1400: the log of every mouse button press the world sees (time, frame, device, position, event identity, gap to the
+/// previous press), so a report (Ctrl+B) shows whether one physical press arrives as several events (the platform) or as one event
+/// handled twice (the viewer). It only writes a line (presses and, since the debounce, releases, to show whether a release lies between two presses). A press of an automated run (a smoke
+/// or a self-test pushes its own) is not logged.
+/// </summary>
+internal sealed class ViewerMousePresses
 {
     private readonly MousePressTrace _pressTrace = new();
     private readonly MousePressDebounce _pressDebounce = new();
@@ -17,18 +19,19 @@ public partial class TerrainViewerApp
     // so a real click always passes. One array lookup per mouse button event, none per frame. Every node whose own _Input reads mouse buttons
     // asks this too (AreaHotkeyBarView.DuplicateMouseEvent), because Godot runs a child's _Input before the app's; the verdict is per event.
     // A lost release (focus out, a mode switch) would leave a button "down" and drop the next real press: the state is forgotten then.
-    internal void ResetPressGuard() => _pressDebounce.Reset();
+    public void Reset() => _pressDebounce.Reset();
 
-    internal bool IsDuplicateMouseEvent(InputEvent input)
+    /// <param name="automated">The run pushes its own presses.</param>
+    public bool IsDuplicate(InputEvent input, bool automated)
     {
-        if (AutomatedVisualRun || input is not InputEventMouseButton button) return false;
+        if (automated || input is not InputEventMouseButton button) return false;
         var index = button.ButtonIndex switch { MouseButton.Left => 0, MouseButton.Right => 1, MouseButton.Middle => 2, _ => -1 };
         return index >= 0 && _pressDebounce.IsDuplicate(index, button.Pressed, button.GetInstanceId());
     }
 
-    private void TraceMousePress(InputEvent input, MousePressTrace.Stage stage)
+    public void Trace(InputEvent input, MousePressTrace.Stage stage, bool automated)
     {
-        if (AutomatedVisualRun || input is not InputEventMouseButton press) return;
+        if (automated || input is not InputEventMouseButton press) return;
         if (!press.Pressed)
         {
             if (press.ButtonIndex is MouseButton.Left or MouseButton.Right or MouseButton.Middle)
