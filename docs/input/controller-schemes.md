@@ -491,7 +491,7 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 
 #### The companions and their orders (ARC-GPAD-6617)
 
-- **D-pad down** opens the page (`PadCompanionsPage`) over the world, which stands still; LT and D-pad down does the same, also in a turn, where down alone aims. It opens while somebody follows the hero, or waits near enough to be called.
+- **D-pad down** opens the page (`PadCompanionsPage`) over the world, which stands still; LT and D-pad down does the same. Both work in a turn too; once the page of the turn is built, down alone aims there and LT and down still opens the companions. It opens while somebody follows the hero, or waits near enough to be called.
 - **Who** stands at the left: "Everyone", then the companions in the order of the portraits (`QueryParty().Followers`), the summoned ones too, each with health and fatigue as number and column, "down", "poisoned" and "too far to hear" (over 10 cells). D-pad left and right choose one.
 - **What** stands at the right in the words of the game's own menu (`mes/follower_ui.mes`; a row it does not have is missing here too). Up and down choose, A orders and closes the page, B goes back.
 

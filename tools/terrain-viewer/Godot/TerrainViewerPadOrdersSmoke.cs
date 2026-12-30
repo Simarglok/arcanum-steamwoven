@@ -37,8 +37,9 @@ public partial class ViewerToolsApp
             await press(JoyButton.DpadDown);
             require(Opened() && layers.Focus == PadCompanionsPage.First, "the D-pad down opens the companions: " + All());
             var page = (PadCompanionsPage)layers.Top;
-            // frames: one press for each companion and each order at most
+            // frames: one press for each companion at most
             for (var i = 0; i < 12 && page.Who != who; i++) await press(JoyButton.DpadRight);
+            // frames: one press for each order at most
             for (var i = 0; i < 12 && layers.Focus != order; i++) await press(JoyButton.DpadDown);
             require(page.Who == who && layers.Focus == order, $"the D-pad goes to {order} of {who ?? "everyone"}: {All()}");
         }
@@ -71,7 +72,7 @@ public partial class ViewerToolsApp
                 await Order(null, nameof(FollowerMenuItem.StayClose));
                 require(!session.QueryCompanion(one).SpreadOut, $"{look}: and stay close again: {All()}");
                 await Order(null, nameof(FollowerMenuItem.BackOff));
-                require(PadWorldShown() && _companionNotice?.StartsWith("everyone: ", StringComparison.Ordinal) == true, $"{look}: and back off: {All()}");
+                require(PadWorldShown() && _companionNotice?.StartsWith("everyone: ", StringComparison.Ordinal) == true && _companionNotice.Contains($"{one} BackOff -> {CompanionOrderEffect.Stopped}", StringComparison.Ordinal), $"{look}: and back off: '{_companionNotice}' {All()}");
 
                 // Walk and attack ask for their target, for everyone and for one; B orders nothing.
                 foreach (var who in new[] { null, one })
@@ -118,6 +119,7 @@ public partial class ViewerToolsApp
 
             session.SelectRules(RuleMode.Steamwoven); await frames(2);
             await PadOrdersNearAndFarAsync(require, frames, press, one, Body, Place, Go, The, All);
+            await PadOrdersAttackAsync(require, frames, press, one, Body, Order, All);
             await PadOrdersInRoundAsync(require, frames, one, Order, All);
             if (System.Environment.GetEnvironmentVariable("ARC_PAD_ORDERS_CAPTURE") is { Length: > 0 } prefix) await PadOrderCapturesAsync(prefix, require, frames, press, one, Body, Place, Go);
             GD.Print($"pad orders: companions={joined.Count}");
@@ -161,6 +163,28 @@ public partial class ViewerToolsApp
         require(layers.Top is PadCompanionsPage && _companionNotice is null, "A orders nothing then: " + all());
         await press(JoyButton.B);
         place(at); await frames(2);
+    }
+
+    // The attack order carries who was chosen. The chosen one is a companion: the game refuses that one and nobody is hurt, while an order that lost its target would answer NoTarget.
+    private async Task PadOrdersAttackAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, string one, Func<AreaCompanion> body, Func<string?, string, Task> order, Func<string> all)
+    {
+        var (ai, choice) = (_aiForSmoke, _pad._choice);
+        _aiForSmoke = true;
+        try
+        {
+            for (long until = 0; AreaAiHostNow() is null && SmokeWaiting(ref until);) await frames(1);
+            foreach (var who in new[] { null, one })
+            {
+                await order(who, nameof(FollowerMenuItem.Attack)); await frames(2);
+                // frames: one press for each thing near at most
+                for (var i = 0; i < 40 && choice.AimForSelfTest.Thing?.Key != body().Key; i++) await press(JoyButton.DpadRight);
+                require(_pad.Layers.Top is PadChoicePage && choice.AimForSelfTest.Thing?.Key == body().Key, $"the companion can be chosen: {string.Join(", ", choice.ThingsForSelfTest.Select(thing => thing.Name))} {all()}");
+                _companionNotice = null; await press(JoyButton.A);
+                require(PadWorldShown() && _pendingOrder is null && _companionNotice?.StartsWith(who is null ? "everyone: " : "portrait: ", StringComparison.Ordinal) == true && _companionNotice.Contains($"{one} Attack -> {CompanionOrderEffect.PartyTarget}", StringComparison.Ordinal),
+                    $"the attack of {who ?? "everyone"} knows its target: '{_companionNotice}' {all()}");
+            }
+        }
+        finally { CancelPendingOrder("the stage goes on"); _aiForSmoke = ai; await frames(2); }
     }
 
     // An order in the hero's own turn, and none in another's.
