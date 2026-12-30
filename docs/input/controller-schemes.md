@@ -440,8 +440,10 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 
 #### The target in the world (ARC-GPAD-6595)
 
-- **What shows:** the thing the hero faces has a plate with its name, the word of what A does, and under it the lines of the game's hover window; a ring on the ground, open at the back, marks it. The ring under the mouse stays the original's and
-  never shows together with it. An examine script that keeps a thing silent keeps the name and the lines away; the ring and the word stay.
+- **What shows:** the thing the hero faces has a plate with its name, the word of what A does, and under it the lines of the game's hover window; the ring on the ground marks it. An examine script that keeps a thing silent keeps the name and the lines away; the ring and the word stay.
+- **The ring** is the original's own, from the same drawer as under the mouse (`ViewerHoverRing`, [rings](../rendering/terrain-viewer.md); ARC-GPAD-6777): its key is what the pointer is on with the mouse and `ViewerPad.MarkedTarget` with the pad, so the two never show together. A creature or a trap has both rings
+  with the art and colour the pointer would give it. With the pad they follow the moment: the combat mode at once, the reaction within 0.25 s (`AreaHoverRingDecision`), because a target stays the same for long. A thing that has no ring in the original (item, door, chest, furniture) is drawn brighter as under the pointer
+  and has the ring under it alone, in white. The same holds for a choice of a target, the names and the target of a turn; a cell keeps the mark of the ground. The plain ring drawn in code stays for what the map draws no body of (a known trap without a picture) and for a folder without the ring's art.
 - **Buttons:** A acts when it is let go; D-pad left and right take the previous and the next target; B stops a hero who walks by himself, else it drops the target, which stays dropped until he moves.
 - **No rule of its own.** `ViewerPadWorld` (`src/Arcanum.Godot/Pad`) reads `PadNear`, lets `PadTarget` choose, asks `AreaObjectPress.WouldDo` for the word (`PadTargetWords`) and presses with `PressByKey`. When the answer changed since the word was drawn, the
   press does nothing and the new word shows. Under a finger on A and under the question the target does not change.

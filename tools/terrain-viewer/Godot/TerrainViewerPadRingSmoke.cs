@@ -63,7 +63,7 @@ public partial class ViewerToolsApp
             host.ScriptReaction(npc, before, set: true);
             await Ringed("peace", talker);
             if (picture is null) return;
-            foreach (var chest in rows.Where(row => AreaHoverWindow.Kind(row.Type) == AreaHoverWindowKind.Container).OrderBy(row => HoverIndex()!.Name(row.Key).Contains("Chest", StringComparison.OrdinalIgnoreCase) ? 0 : 1).Take(12))
+            foreach (var chest in rows.Where(row => AreaHoverWindow.Kind(row.Type) == AreaHoverWindowKind.Container).OrderBy(row => HoverIndex()!.Name(row.Key)?.Contains("Chest", StringComparison.OrdinalIgnoreCase) == true ? 0 : 1).Take(12))
                 if (await stand(chest)) { await Ringed("chest", chest.Key); break; }
             if (_companionTemplates.FirstOrDefault(t => t.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(t.Speaker) && session.QueryCompanion(t.Entity).Standing == CompanionStanding.Free) is not { } friend) return;
             require(session.ForceJoinParty(session.Version, friend.Entity).Disposition != GameSessionDisposition.Rejected, "the companion joined");
