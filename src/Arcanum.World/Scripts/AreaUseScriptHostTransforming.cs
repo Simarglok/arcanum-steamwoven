@@ -228,13 +228,11 @@ public sealed partial class AreaUseScriptHost
             if (_session.CreateObject(_session.Version, SessionCreatedKind.Critter, request.Value + AreaPrototypeItems.PrototypeOffset, new SessionMapId(_shownMap), cell).Object is not { } critter) return null;
             LastTransformed = critter;
             made = critter.Entity;
+            // ARC-SCRIPT-2519 (TI5c, F2, 0x502880 and 0x502930): the made critter takes the old object's art rotation, a follower's too (0x447E89 has no follower test, ARC-RENDER-5886). Steamwoven keeps it as the critter's recorded place
+            // (npc.pos), which the AI host reads once, when it hosts the critter: so it is written before anything below syncs that host. A critter that is taken away again takes its place with it. An item's picture has no rotation.
+            if (_world.NpcFacing(old.Code) is { } turned) _session.RecordNpcPlace(_session.Version, new SessionMapId(_shownMap), made, cell, turned);
             _world.CritterMade(made);
         }
-        // ARC-SCRIPT-2519 (TI5c, F2, 0x502880 and 0x502930): the made critter takes the old object's art rotation, read now while the old NPC stands. Steamwoven keeps a critter's facing as its recorded place (npc.pos: the AI host
-        // stands a created critter there when it hosts it and a save keeps it), written once nothing can take the critter away again. A follower's facing goes over too (0x447E89 has no follower test, ARC-RENDER-5886).
-        // An item's picture has no rotation (0x502880 answers none for its art class).
-        var facing = item is null ? _world.NpcFacing(old.Code) : null;
-        void CarryFacing() { if (facing is { } turned) _session.RecordNpcPlace(_session.Version, new SessionMapId(_shownMap), made, cell, turned); }
         // The old NPC stays on any refusal below: the made critter goes again (the host's sync of it is the viewer's own, as for any created critter that is destroyed).
         ScrObjectRef? Undo()
         {
@@ -254,7 +252,7 @@ public sealed partial class AreaUseScriptHost
             try { ran = RunDestroyPoint(old.Code, _lastRules ?? _session.Rules.Scripts); }
             finally { _inTransform.Remove(old); }
             if (!AnswerStands(ran)) return Undo();   // ARC-SCRIPT-4378: a run refused after a line applied is not undone: its own answer stands
-            if (DyingStops(ran)) { CarryFacing(); return new ScrObjectRef(_shownMap, made); }
+            if (DyingStops(ran)) return new ScrObjectRef(_shownMap, made);
         }
         // F5: a follower of the PC leaves the party (the same forced leave as a disband, NS1); an NPC's leader and followers are unlinked by the session's destroy.
         if (FollowsPc(old))
@@ -272,7 +270,6 @@ public sealed partial class AreaUseScriptHost
         if (SessionCreatedObject.KindOf(old.Code) != SessionCreatedKind.Critter) NpcDestroyed(old);
         // The AI host lets the created critter go now: a round's next pass, in this very frame, would else find it on its tile and not in the session.
         else _world.TransformMade(made);
-        CarryFacing();
         return new ScrObjectRef(_shownMap, made);
     }
 

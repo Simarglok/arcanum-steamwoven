@@ -231,6 +231,8 @@ public sealed class AreaTalkStateTests
             Write("scr/04003destroy.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag + 1))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/04004keep.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag + 2))), Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             // 4010 (ARC-SCRIPT-4378): a destroy script that sets a flag, asks for a teleport of its attachee (refused after the flag applied at its line) and returns 0.
+            // 4011: a destroy script whose only request is refused, so nothing of it applied.
+            Write("scr/04011refused.scr", Program(Do(new(ScrCatalogue.Action.Teleport, (Attachee, -1), N(5000), N(30), N(40))), Do(new(ScrCatalogue.Action.ReturnRunDefault))));
             Write("scr/04010refusedkeep.scr", Program(Do(new(ScrCatalogue.Action.SetGlobalFlag, N(AreaFlag + 3))), Do(new(ScrCatalogue.Action.Teleport, (Attachee, -1), N(5000), N(30), N(40))), Do(new(ScrCatalogue.Action.ReturnSkipDefault))));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
@@ -644,6 +646,44 @@ public sealed class AreaTalkStateTests
             Assert.IsTrue(talk.Host.Apply(talk.Run().Effects));
             Assert.AreEqual(1, talk.Session.QueryPlacedItems().Count);
             Assert.IsFalse(AreaUseScriptHost.Destroyed(talk.Session, Map, AreaConversationState.EntityId(talk.Speaker.Row)));
+        });
+    }
+
+    // A destroy script that could not apply leaves everything as it was: the laid item goes again and the creature stays.
+    [TestMethod]
+    public void A_refused_transform_into_an_item_leaves_no_item()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 801, vitals: _ => new AreaScriptVitals(30, 40, 20, 20, 0), destroyScript: 4011, tune: world => WithItem(world, 21));
+            var old = talk.Host.Object(talk.Speaker);
+            Assert.IsNull(talk.Use.ApplyTransform(new(ScrObjectStateChange.Transform, old, 27368)));
+            Assert.AreEqual(0, talk.Session.QueryPlacedItems().Count);
+            Assert.IsFalse(AreaUseScriptHost.Destroyed(talk.Session, Map, old.Code));
+        });
+    }
+
+    // The AI host reads the recorded place once, when it is told of the critter: the facing is there by then, for a hurt one (the shares sync the host) and a whole one.
+    [TestMethod]
+    [DataRow(40), DataRow(20)]
+    public void The_facing_of_a_created_critters_transform_is_recorded_before_the_host_is_told(int hitPoints)
+    {
+        WithContent(content =>
+        {
+            GameSessionOwner? owner = null;
+            var seen = new List<NeighborDirection?>();
+            void Told(string entity) => seen.Add(owner!.QueryNpcPlace(entity)?.Facing);
+            using var talk = Create(content, 801, critter: _ => true, vitals: _ => new AreaScriptVitals(hitPoints, 40, 20, 20, 0), facing: _ => NeighborDirection.XMinus, made: Told, carry: (entity, _, _) => { Told(entity); return true; },
+                tune: world => world with
+                {
+                    CreatedRow = entity => owner!.QueryCreatedObject(entity) is { } made ? AreaAiHostRebindTests.NpcWith(new("created", Map, AreaSourceKind.Mobile, null, 0, 0, CreatedObjectRows.KeyId(entity), 0), made.Cell, (1, 1)) : null,
+                    TransformMade = Told,
+                });
+            owner = talk.Session;
+            var old = talk.Session.CreateObject(talk.Session.Version, SessionCreatedKind.Critter, 27411, new(Map), new(14, 22)).Object!;
+            Assert.IsNotNull(talk.Use.ApplyTransform(new(ScrObjectStateChange.Transform, new(Map, old.Entity), 27368)));
+            Assert.AreEqual(hitPoints == 40 ? 2 : 3, seen.Count);
+            Assert.IsTrue(seen.All(facing => facing == NeighborDirection.XMinus), string.Join(",", seen));
         });
     }
 
