@@ -574,6 +574,7 @@ RUINS = "elven ruins"
 SEWERS = "tarant sewers-02"  # a container with two items (`junk`) and a ladder (`press-ladder`)
 LIGHT_MAP = "tulla interior - battle - conveyance"  # an NPC there carries a light (`critter-light`; NONE on the main map, town, ruins, cave)
 GUARD_MAP = "tarant-city hall downstairs"  # guards and notify NPCs within 10 tiles of containers and doors (`guard-witness`)
+INN = "roseborough inn2"  # shut doors that are not locked (`stick-door-inside`)
 SCENE_MAP = "crematorium-lev 1"  # a map that is not the start map: `scene` offers a new game only there
 
 
@@ -671,7 +672,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "hover": _needs(),
     "door-close": _needs(sector=TOWN, only_sector=True),
     "stick-door": _needs(sector=TOWN, only_sector=True),  # the gamepad's stick at a door of the town; places the hero and walks a few steps
-    "stick-door-inside": _needs(map=SCENE_MAP, not_maps=(MAIN_MAP,)),  # the same at a door of an interior
+    "stick-door-inside": _needs(map=INN, not_maps=(MAIN_MAP, SCENE_MAP, LIGHT_MAP)),  # the same at a door of an interior
     "dead-window": _needs(**_MAIN_ONLY, only_sector=True),  # ends with the hero dead in a moved window; NONE after `stream` (the viewer runs it after the cheap stages, ARC-DEV-5513)
     "follower-far": _needs(**_MAIN_ONLY, debug=True),
     "teleport-follow": _needs(**_MAIN_ONLY),

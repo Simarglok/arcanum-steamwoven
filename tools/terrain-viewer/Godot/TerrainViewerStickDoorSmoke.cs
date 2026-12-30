@@ -34,7 +34,9 @@ public partial class ViewerToolsApp
         // A door the hero can walk two tiles up to and one beyond, with a wall beside it that shuts a slanting step.
         (AreaPortal Door, CellCoord Before, NeighborDirection Way, NeighborDirection Aslant)? found = null;
         foreach (var portal in portals.All.Where(p => p.Art.Door && p.OpenFrame != 0 && !p.UnlockScript && !IsTeleportingDoor(p) && portals.Frame(session, p) == 0 && doors.GoalOf(p) is null
-            && portals.Decide(session, p) == AreaPortalUse.Opened).OrderBy(p => p.Entity, StringComparer.Ordinal))
+            && portals.Decide(session, p) == AreaPortalUse.Opened)
+            // One without a lock first: the last part locks it, and a lock that keeps hours would not hold.
+            .OrderBy(p => p.Baseline.Flags != 0).ThenBy(p => p.Entity, StringComparer.Ordinal))
         {
             foreach (var way in new[] { NeighborDirection.XMinus, NeighborDirection.YPlus, NeighborDirection.XPlus, NeighborDirection.YMinus })
                 foreach (var before in new[] { map.Chart.ToChart(portal.Cell), Next(map.Chart.ToChart(portal.Cell), (NeighborDirection)(((int)way + 4) % 8)) })
@@ -64,7 +66,7 @@ public partial class ViewerToolsApp
         void Place(CellCoord at)
         {
             // He leaves the doorway first: a door stays open while somebody stands on its tile.
-            AreaSmokePlace(map, at);
+            AreaSmokePlace(map, Next(stand, (NeighborDirection)(((int)toward + 4) % 8), 2));
             tenths = _areaSmokeTime * 10;
             for (var i = 0; i < 200 && (portals.Frame(session, door) != 0 || doors.GoalOf(door) is not null); i++) Frame(default);
             Require(portals.Frame(session, door) == 0 && doors.GoalOf(door) is null, $"the door is shut again: frame {portals.Frame(session, door)} goal {doors.GoalOf(door)}");
@@ -122,7 +124,7 @@ public partial class ViewerToolsApp
             // Locked: told once, however long he pushes, and he stays before it.
             Place(far);
             var locked = session.QueryOpenable(portals.Openable(door), door.Baseline).Locked;
-            Require(session.SetOpenableLocked(session.Version, portals.Openable(door), door.Baseline, true).Disposition == GameSessionDisposition.Changed, "the door is locked");
+            Require(session.SetOpenableLocked(session.Version, portals.Openable(door), door.Baseline, true).Disposition == GameSessionDisposition.Changed && portals.Decide(session, door) == AreaPortalUse.Locked, $"the door is locked: flags {door.Baseline.Flags:x}, {portals.Decide(session, door)}");
             var told = 0;
             for (var i = 0; i < 60; i++) { Frame(Stick(toward) * .6); if (_portalNotice.Length > 0) { told++; Require(_portalNotice.EndsWith(": Locked", StringComparison.Ordinal), $"it is locked: '{_portalNotice}'"); _portalNotice = ""; } }
             var lockedCell = Cell();

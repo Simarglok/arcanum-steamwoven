@@ -77,7 +77,7 @@ public sealed class StickDoorPush
             _tried = false;
             return Answer(push.Way == direction ? StickDoorMove.Walks : StickDoorMove.Through, push.Way);
         }
-        if (grid.State.Phase == MovementPhase.Settled && !doors.DoorBusy(push.Door.Entity) && !Uses(hero)) Push(push.Door, RoutePlanner.Neighbor(at, push.Way), doors, hero, requests, now);
+        if (grid.State.Phase == MovementPhase.Settled && !doors.DoorBusy(push.Door.Entity)) Push(push.Door, RoutePlanner.Neighbor(at, push.Way), doors, hero, requests, now);
         return Answer(StickDoorMove.Stands, push.Way);
     }
 
