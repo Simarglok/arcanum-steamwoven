@@ -27,7 +27,7 @@ internal static class LauncherPanelProbes
             "Skip start-up movies: " + (Value(LauncherPage.Game, LauncherLineId.StartupMovies) == "Skip" ? "on" : "off"),
             "Steam steps: " + (screen.SteamGuideOpen ? "shown" : "hidden"),
             "HD text font: " + (game.HdInterface ? HdTextFontChoices.Label(screen.Settings.HdTextFont) : "hidden"),
-            "Steam status: " + self._steamStatus.Text, self._steamTargetLabel.Text, "Steam remark: " + self._steamRemark.Text,
+            "Steam status: " + screen.SteamStatus, "Copy into: " + screen.SteamTarget, "Steam remark: " + screen.SteamRemark,
             "Monitor: " + Value(LauncherPage.Screen, LauncherLineId.Monitor), "Screen: " + Value(LauncherPage.Screen, LauncherLineId.PictureShape), "Window: " + Value(LauncherPage.Screen, LauncherLineId.Window),
         ];
     }
@@ -48,11 +48,11 @@ internal static class LauncherPanelProbes
     }
 
     /// <summary>The page is opened, its line gets the focus and the value at <paramref name="at"/> is pressed.</summary>
-    internal static void TakeForSelfTest(this LauncherPanel self, LauncherPage page, LauncherLineId line, int at)
+    internal static void TakeForSelfTest(this LauncherPanel self, LauncherPage page, LauncherLineId line, int at, int number = 0)
     {
         self.Open(page);
-        self._view.Row(new(LauncherSpot.Line, Line: new(line)))!._button.GrabFocus();
-        self.PressForSelfTest(new(LauncherSpot.Choice, at, new(line)));
+        self._view.Row(new(LauncherSpot.Line, Line: new(line, number)))!._button.GrabFocus();
+        self.PressForSelfTest(new(LauncherSpot.Choice, at, new(line, number)));
     }
 
     internal static void RulesForSelfTest(this LauncherPanel self, RuleMode mode) => self.TakeForSelfTest(LauncherPage.Game, LauncherLineId.Rules, Array.IndexOf(Enum.GetValues<RuleMode>(), mode));
@@ -80,7 +80,4 @@ internal static class LauncherPanelProbes
 
     /// <summary>The prompts as one line.</summary>
     internal static string PromptsForSelfTest(this LauncherPanel self) => string.Join("   ", self.PromptsNow.Select(prompt => string.Join(' ', prompt.Signs) + " " + prompt.Text));
-
-    /// <summary>A page with controls of its own: the size its lines ask for and the size shown at once.</summary>
-    internal static (Vector2 Content, Vector2 View) KeptForSelfTest(this LauncherPanel self) => (self._view._keptScroll.GetChild<Control>(0, true).GetCombinedMinimumSize(), self._view._keptScroll.Size);
 }

@@ -222,7 +222,6 @@ public sealed class LauncherScreenTests
         Assert.IsFalse(screen.SteamGuideOpen);
         screen.ToggleSteamGuide();
         Assert.IsTrue(screen.SteamGuideOpen);
-        StringAssert.Contains(LauncherScreen.SteamGuideText, "Keep this screen open");
         Assert.AreEqual((SteamInstallStage.Waiting, false), (screen.SteamStage, screen.SteamFailed));
         screen.SteamCommandCopied();
         StringAssert.Contains(screen.SteamRemark, "download_depot 500810 500811");
@@ -256,7 +255,7 @@ public sealed class LauncherScreenTests
         screen.BeginSteamImport("depot", "partly");
         screen.SteamImportDone(new(SteamImportStatus.Cancelled, Partial: true));
         StringAssert.Contains(screen.SteamStatus, "Files may be left in partly");
-        StringAssert.EndsWith(screen.SteamStatus, "Press \"Import the download\" to try again.");
+        StringAssert.EndsWith(screen.SteamStatus, "Press \"Import now\" to try again.");
         screen.SteamTargetMissing();
         StringAssert.Contains(screen.Notice!, "Change…");
         Assert.IsTrue(screen.SteamGuideOpen && screen.CanPlay);

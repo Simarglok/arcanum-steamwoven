@@ -1,6 +1,6 @@
 # The launcher: three grey layouts
 
-Part of the [gamepad interface concept](README.md), [#6736](https://github.com/Simarglok/arcanum-steamwoven/issues/6736), 2026-12-30. **Layout 2 is the launcher now** ([as built](../../rendering/terrain-viewer.md#launcher-screen-arc-ui-014)); the four pages below HD and Game still have their earlier content ([the build](#the-build)). "Today" on this page is the launcher before it. The layouts are grey boxes and text with example folders and dates; colours and pictures come later ([#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420), after [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629)).
+Part of the [gamepad interface concept](README.md), [#6736](https://github.com/Simarglok/arcanum-steamwoven/issues/6736), 2026-12-30. **Layout 2 is the launcher now** ([as built](../../rendering/terrain-viewer.md#launcher-screen-arc-ui-014)), all its pages included ([the build](#the-build)). "Today" on this page is the launcher before it. The layouts are grey boxes and text with example folders and dates; colours and pictures come later ([#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420), after [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629)).
 
 **Decision: layout 2, list and details.** The owner, 2026-12-30, shown the three first pages and three states of layout 2 and asked whether to take it and begin to build it, without new graphics for now: «да, берём список и подробности, начинай строить» ("yes, we take the list and the details, begin to build"),
 relayed by the coordinator. Layouts 1 and 3 stay here as what was compared.
@@ -38,7 +38,7 @@ All three are one page to open in a browser, with no network: [launcher-layouts.
 
 ## Changing a value in layout 2
 
-- Left and right change the value of the line in focus at once, as in the game's own options with the pad ([menus](../../input/controller-schemes.md#menus-saves-and-questions-arc-gpad-6598)): it stops at the ends, and held it changes once. The signs ‹ › stand at the value of this line alone, each only while that way leads somewhere.
+- Left and right change the value of the line in focus at once, as in the game's own options with the pad ([menus](../../input/controller-schemes.md#menus-saves-and-questions-arc-gpad-6598)): it stops at the ends, and held it goes on with the repeat of the lists (the coordinator, 2026-12-30; first it changed once). The signs ‹ › stand at the value of this line alone, each only while that way leads somewhere.
 - A leads to the choices at the right, for a long list or the explanation of each; B leads back to the line. Mouse and finger press a choice directly.
 - "Custom" of HD source opens the list of folders, so left and right pass it over; it is taken with A.
 - The window itself changes with Play or after a short rest on a value, so passing over "Fullscreen (Windowed)" does not switch it twice. How long the rest is, the build decides on the device.
@@ -147,8 +147,8 @@ Three parts and one task beside them, in this order; after each the launcher on 
 | --- | --- |
 | [#6737](https://github.com/Simarglok/arcanum-steamwoven/issues/6737) | View held at a start opens the launcher, as Shift does. **Done** |
 | [#6743](https://github.com/Simarglok/arcanum-steamwoven/issues/6743) | Pages, lines, sentences and prompts as a model without Godot. In the screen of today: Cancel asks, choices are kept at once, Reset keeps the game folder. **Done**: `src/Arcanum.Presentation/Launcher` |
-| [#6744](https://github.com/Simarglok/arcanum-steamwoven/issues/6744) | The new screen in place of the old one: the five pages and the screen of an installation; the pages below keep their present content. **Done**: `LauncherView`. A value of the window rests 0.8 s before it changes; right on a line without values leads to its presses |
-| [#6745](https://github.com/Simarglok/arcanum-steamwoven/issues/6745) | HD effects, HD fonts, the steps for Steam and the list of folders in the new form |
+| [#6744](https://github.com/Simarglok/arcanum-steamwoven/issues/6744) | The new screen in place of the old one: the five pages and the screen of an installation; the pages below kept their content. **Done**: `LauncherView`. A value of the window rests 0.8 s before it changes; right on a line without values leads to its presses |
+| [#6745](https://github.com/Simarglok/arcanum-steamwoven/issues/6745) | HD effects, HD fonts, the steps for Steam and the list of folders in the new form. **Done**: `LauncherAside` holds what stays in sight above the details; the signs of LB and RB beside the pages, short paths in the lines, and the size of the text and the margin on every page |
 
 The elements are plain; the finished pictures are [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420). The [inventory](#inventory) is the check list of all three parts.
 

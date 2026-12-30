@@ -7,9 +7,10 @@ namespace Arcanum.TerrainViewer;
 /// <param name="Tab">The page that is marked above.</param>
 /// <param name="Work">An installation, which has the screen to itself.</param>
 /// <param name="Said">What the last press did, until the focus moves.</param>
-/// <param name="Kept">A page that still has its own controls: HD effects, HD fonts, the steps for Steam.</param>
-/// <param name="Back">Where a press of the button under such a page leads, for mouse and finger.</param>
-internal sealed record LauncherPicture(LauncherPageView Page, LauncherState State, LauncherPage Tab, LauncherWork? Work, LauncherFocus Focus, string Said, IReadOnlyList<LauncherPrompt> Prompts, Control? Kept, string Back);
+/// <param name="Sides">The signs at the ends of the row of pages; null with a mouse or a finger.</param>
+/// <param name="Font">The sample of the page of the fonts.</param>
+/// <param name="Leave">Where the button at the bottom right leads, which mouse and finger have on a page below another; empty without it.</param>
+internal sealed record LauncherPicture(LauncherPageView Page, LauncherState State, LauncherPage Tab, LauncherWork? Work, LauncherFocus Focus, string Said, IReadOnlyList<LauncherPrompt> Prompts, LauncherSides? Sides, LauncherFontLook? Font, string Leave);
 
 /// <summary>
 /// The launcher's screen: the pages above, a list of lines at the left, at the right everything about the line in focus, at the bottom the name of the build and the prompts. It draws what the model gives, keeps a row as
@@ -17,24 +18,27 @@ internal sealed record LauncherPicture(LauncherPageView Page, LauncherState Stat
 /// </summary>
 public partial class LauncherView : Control
 {
-    private const float HeadHeight = 64, KeptWidth = 1008, DragSlack = 24;
-    private readonly HBoxContainer _tabs = new() { Name = "Tabs", MouseFilter = MouseFilterEnum.Ignore };
+    private const float HeadHeight = 64, DragSlack = 24;
+    private readonly HBoxContainer _pages = new() { Name = "Tabs", MouseFilter = MouseFilterEnum.Ignore }, _tabs = new() { Name = "TabRow", MouseFilter = MouseFilterEnum.Ignore };
     private readonly Label _title = new() { Name = "Title", HorizontalAlignment = HorizontalAlignment.Right, MouseFilter = MouseFilterEnum.Ignore }, _heading = Wrapped("Heading"),
         _detailsTitle = Wrapped("DetailsTitle"), _said = Wrapped("Said"), _help = Wrapped("Help"), _count = Wrapped("Count"), _remark = Wrapped("Remark"), _build = Wrapped("BuildInfo"),
-        _keptSaid = Wrapped("KeptSaid");
-    internal readonly ScrollContainer _list = Scroll("List"), _details = Scroll("Details"), _keptScroll = Scroll("KeptScroll");
+        _whole = Wrapped("Whole"), _question = Wrapped("Question"), _where = Wrapped("Where");
+    internal readonly ScrollContainer _list = Scroll("List"), _details = Scroll("Details");
     private readonly VBoxContainer _left = new() { Name = "Lines", SizeFlagsHorizontal = SizeFlags.ExpandFill }, _right = new() { Name = "Parts", SizeFlagsHorizontal = SizeFlags.ExpandFill },
-        _facts = new() { Name = "Facts" }, _choices = new() { Name = "Choices" }, _keptLines = new() { Name = "KeptLines", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _facts = new() { Name = "Facts" }, _choices = new() { Name = "Choices" },
+        _above = new() { Name = "Above", MouseFilter = MouseFilterEnum.Ignore }, _beside = new() { Name = "Beside", MouseFilter = MouseFilterEnum.Ignore };
     private readonly MarginContainer _leftMargins, _rightMargins, _choiceMargins;
     private readonly PanelContainer _panel = new() { Name = "DetailsPanel" };
-    internal readonly PanelContainer _paper = new() { Name = "Paper" };
+    internal readonly LauncherAside _aside = new();
     internal readonly ProgressBar _progress = new() { Name = "Progress", MaxValue = 1, Step = .001, ShowPercentage = false };
     internal readonly HBoxContainer _prompts = new() { Name = "Prompts", MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
-    internal readonly Button _back;
+    /// <summary>The way out of a page below another, for mouse and finger; the pad has B and the keys Esc.</summary>
+    internal readonly LauncherRow _leave;
     private readonly Dictionary<Container, List<LauncherRow>> _rows = [];
     private LauncherLook _look = new(1, 1);
     private LauncherPicture? _shown;
     private (LauncherLook, string)? _promptsDrawn, _factsDrawn;
+    private (LauncherLook, LauncherSides?)? _sidesDrawn;
     private (LauncherFocus, Rect2, Vector2)? _seen;
     private float _dragged;
     private ScrollContainer? _underFinger;
@@ -43,42 +47,35 @@ public partial class LauncherView : Control
     internal event Action<LauncherFocus>? Pressed;
     /// <summary>A row has the focus now.</summary>
     internal event Action<LauncherFocus>? Focused;
-    /// <summary>The button under a page with controls of its own.</summary>
-    internal event Action? BackPressed;
+    /// <summary>The button that leaves a page below another.</summary>
+    internal event Action? LeavePressed;
 
-    /// <param name="kept">The pages that have controls of their own, on paper.</param>
-    internal LauncherView(StyleBox paper, IEnumerable<Control> kept)
+    public LauncherView()
     {
         (Name, MouseFilter) = ("View", MouseFilterEnum.Ignore);
         SetAnchorsPreset(LayoutPreset.FullRect);
         _left.AddChild(_heading);
         _list.AddChild(_leftMargins = LauncherLook.Margins(0, 0, _left));
-        foreach (var part in new Control[] { _detailsTitle, _progress, _count, _remark, _said, _facts, _help, _choiceMargins = LauncherLook.Margins(0, 0, _choices) }) _right.AddChild(part);
+        foreach (var part in new Control[] { _detailsTitle, _whole, _progress, _count, _remark, _said, _facts, _help, _choiceMargins = LauncherLook.Margins(0, 0, _choices) }) _right.AddChild(part);
         _details.AddChild(_rightMargins = LauncherLook.Margins(0, 0, _right));
         _leftMargins.SizeFlagsHorizontal = _rightMargins.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _panel.AddChild(_details);
-        _paper.AddThemeStyleboxOverride("panel", paper);
-        _paper.AddChild(_keptScroll);
-        _keptScroll.AddChild(_keptLines);
-        _keptScroll.FollowFocus = true;
-        _keptSaid.Modulate = new Color(.45f, .1f, .05f);
-        foreach (var page in kept) { page.Visible = false; _keptLines.AddChild(page); }
-        _keptLines.AddChild(_keptSaid);
-        _back = LauncherPanel.MakeButton("Back", "", () => BackPressed?.Invoke());
-        (_back.CustomMinimumSize, _back.SizeFlagsHorizontal) = (new Vector2(160, 48), SizeFlags.ShrinkBegin);
-        _keptLines.AddChild(_back);
-        foreach (var part in new Control[] { _tabs, _title, _list, _panel, _paper, _build, _prompts }) AddChild(part);
-        _paper.Visible = false;
+        _details.SizeFlagsVertical = SizeFlags.ExpandFill;
+        _beside.AddChild(_aside);
+        _beside.AddChild(_details);
+        _panel.AddChild(_beside);
+        _above.AddChild(_question);
+        _above.AddChild(_where);
+        _pages.AddChild(_tabs);
+        _leave = new LauncherRow(default, LauncherRowKind.Leave, _ => LeavePressed?.Invoke()) { Name = "Leave", Visible = false };
+        foreach (var part in new Control[] { _pages, _title, _above, _list, _panel, _build, _prompts, _leave }) AddChild(part);
     }
-
-    public LauncherView() : this(new StyleBoxEmpty(), []) { }
 
     private static Label Wrapped(string name) => new() { Name = name, AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private static ScrollContainer Scroll(string name) => new() { Name = name, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = false };
 
     /// <summary>Every row that can have the focus now.</summary>
     internal IEnumerable<LauncherRow> Rows => _rows.Values.SelectMany(rows => rows).Where(row => row._button.FocusMode != FocusModeEnum.None && row.IsVisibleInTree());
-    internal LauncherRow? Row(LauncherFocus key) => Rows.FirstOrDefault(row => row.Key == key);
+    internal LauncherRow? Row(LauncherFocus key) => _rows.Values.SelectMany(rows => rows).FirstOrDefault(row => row.Key == key && row._button.FocusMode != FocusModeEnum.None && row.IsVisibleInTree());
 
     internal Rect2 PromptsArea => _prompts.GetGlobalRect();
 
@@ -91,16 +88,19 @@ public partial class LauncherView : Control
         var top = headTop + Math.Max(headHeight, look.Font(LauncherLook.Label) * 1.4f + look.Px(20)) + look.Px(14);
         var (height, half) = (Math.Max(1, size.Y - top - foot), (size.X - 2 * edge - look.Px(28)) / 2);
         void At(Control part, float x, float y, float width, float tall) => (part.Position, part.Size) = (new Vector2(x, y), new Vector2(width, tall));
-        At(_tabs, edge, headTop, _tabs.GetCombinedMinimumSize().X, 0);
+        At(_pages, edge, headTop, _pages.GetCombinedMinimumSize().X, 0);
         At(_title, size.X / 2, headTop, size.X / 2 - edge, top - headTop - look.Px(14));
         _title.VerticalAlignment = VerticalAlignment.Center;
+        // What a list of folders is asked for stays above it.
+        var above = 0f;
+        if (_above.Visible) { At(_above, edge, top, half, 0); above = _above.GetCombinedMinimumSize().Y + look.Px(14); }
         // The list reaches a little over the edge of the other parts, where the frame of the focus stands.
-        At(_list, edge - look.Px(LauncherLook.Pad), top - look.Px(LauncherLook.Pad), half + 2 * look.Px(LauncherLook.Pad), height + look.Px(LauncherLook.Pad));
+        At(_list, edge - look.Px(LauncherLook.Pad), top + above - look.Px(LauncherLook.Pad), half + 2 * look.Px(LauncherLook.Pad), Math.Max(1, height - above) + look.Px(LauncherLook.Pad));
         At(_panel, edge + half + look.Px(28), top, half, height - look.Px(4));
-        var wide = Math.Min(Math.Max(KeptWidth, look.Px(1100)), size.X - 2 * edge);
-        At(_paper, (size.X - wide) / 2, top, wide, Math.Min(height, _keptLines.GetCombinedMinimumSize().Y + 2 * LauncherPanel.PanelMarginY));
-        var wanted = _prompts.GetCombinedMinimumSize().X;
+        var leave = _leave.Visible ? _leave.GetCombinedMinimumSize() : Vector2.Zero;
+        var wanted = Math.Max(_prompts.GetCombinedMinimumSize().X, leave.X);
         At(_prompts, size.X - edge - wanted, size.Y - foot, wanted, look.Px(look.Strip));
+        At(_leave, size.X - edge - leave.X, size.Y - foot + Math.Max(0, look.Px(look.Strip) - leave.Y) / 2, leave.X, leave.Y);
         At(_build, edge, size.Y - foot, Math.Max(1, size.X - 2 * edge - wanted - look.Px(28)), look.Px(look.Strip));
     }
 
@@ -110,39 +110,20 @@ public partial class LauncherView : Control
         var (page, state, work, focus) = (picture.Page, picture.State, picture.Work, picture.Focus);
         Fill(_tabs, LauncherModel.Tabs.Select(tab => (new LauncherFocus(LauncherSpot.Tab, (int)tab), LauncherRowKind.Tab, new LauncherRowText(LauncherModel.NameOf(tab), Marked: tab == picture.Tab, Off: work is not null), false)));
         foreach (var tab in _rows[_tabs]) (tab._button.Disabled, tab._button.FocusMode) = (work is not null, work is null ? FocusModeEnum.All : FocusModeEnum.None);
-        _tabs.AddThemeConstantOverride("separation", (int)_look.Px(8));
+        DrawSides(picture.Sides);
         _look.Dress(_title, LauncherLook.Prompt, LauncherLook.Dim);
         _build.VerticalAlignment = VerticalAlignment.Center;
-        _title.Text = LauncherModel.Tabs.Contains(page.Page) ? LauncherModel.Title : page.Title;
+        _title.Text = LauncherModel.Tabs.Contains(page.Page) ? LauncherModel.Title : LauncherModel.NameOf(page.Page);
         _look.Dress(_build, LauncherLook.Build / _look.Text, LauncherLook.Dim); // no matter for reading at a distance, so it leaves its place to the prompts
         _build.Text = state.Build.Text;
         DrawPrompts(picture.Prompts);
 
-        var kept = work is null ? picture.Kept : null;
-        (_list.Visible, _panel.Visible, _paper.Visible) = (kept is null, kept is null, kept is not null);
-        foreach (var child in _keptLines.GetChildren().OfType<Control>()) if (child != _back && child != _keptSaid) child.Visible = child == kept;
-        if (kept is not null)
-        {
-            (_keptSaid.Text, _keptSaid.Visible, _back.Text) = (picture.Said, picture.Said.Length > 0, picture.Back);
-            LinkTabs(FirstKept);
-            return;
-        }
+        _leave.Visible = picture.Leave.Length > 0;
+        _leave.Set(_look, new(picture.Leave));
+        _aside.Show(_look, work is null ? page : new(LauncherPage.Play, ""), work is null ? picture.Font : null);
         DrawList(page, state, work, focus);
         DrawDetails(picture);
         Link(page, focus);
-    }
-
-    /// <summary>The first control of a page with controls of its own that can be pressed.</summary>
-    internal BaseButton FirstKept => _keptLines.FindChildren("*", nameof(BaseButton), true, false).OfType<BaseButton>().FirstOrDefault(button => !button.Disabled && button.IsVisibleInTree()) ?? _back;
-
-    /// <summary>The list of folders lies over the pages; the prompts and the build stay in sight under it.</summary>
-    internal bool Covered { get; private set; }
-
-    internal void Cover(bool on)
-    {
-        Covered = on;
-        _tabs.Visible = _title.Visible = !on;
-        if (on) _list.Visible = _panel.Visible = _paper.Visible = false;
     }
 
     private void DrawList(LauncherPageView page, LauncherState state, LauncherWork? work, LauncherFocus focus)
@@ -150,6 +131,13 @@ public partial class LauncherView : Control
         _look.Dress(_heading, LauncherLook.Heading, LauncherLook.Light, true);
         _heading.Text = page.Page == LauncherPage.Play && work is null ? page.Heading : "";
         _heading.Visible = _heading.Text.Length > 0;
+        _above.Visible = page.Page == LauncherPage.Folders && work is null;
+        if (_above.Visible)
+        {
+            (_question.Text, _where.Text) = (page.Title, LauncherRow.Breaking(page.Heading));
+            _look.Dress(_question, LauncherLook.Title, LauncherLook.Light, true);
+            _look.Dress(_where, LauncherLook.Label, LauncherLook.Dim);
+        }
         var lines = new List<(LauncherFocus, LauncherRowKind, LauncherRowText, bool)>();
         void Add(LauncherFocus key, LauncherRowKind kind, LauncherRowText text) => lines.Add((key, kind, text, false));
         if (work is not null)
@@ -170,7 +158,7 @@ public partial class LauncherView : Control
             var key = new LauncherFocus(LauncherSpot.Line, Line: line.Key);
             var values = focus == key && line.Choices.Count > 0;
             Add(key, LauncherRowKind.Line, new(line.Name, line.Refused.Length > 0 ? line.Refused.TrimEnd('.') : line.Value, focus.Line == line.Key && focus.Spot is LauncherSpot.Line or LauncherSpot.Choice or LauncherSpot.Action && focus.Line == line.Key,
-                line.Refused.Length > 0, line.Problem, values && line.Step(-1) is not null, values ? line.Step(1) is not null : line.Opens is not null && line.Refused.Length == 0));
+                line.Refused.Length > 0, line.Problem, values && line.Step(-1) is not null, values ? line.Step(1) is not null : (line.Opens is not null || line.Leads) && line.Refused.Length == 0));
         }
         Fill(_left, lines);
         _left.AddThemeConstantOverride("separation", (int)_look.Px(LauncherLook.Gap));
@@ -186,8 +174,9 @@ public partial class LauncherView : Control
         LauncherLook.Margins(_rightMargins, _look.Px(34), _look.Px(28));
         LauncherLook.Margins(_choiceMargins, _look.Px(4), _look.Px(8));
         _right.AddThemeConstantOverride("separation", (int)_look.Px(20));
-        void Say(Label label, string text, float size, Color colour, bool heavy = false) { (label.Text, label.Visible) = (text, text.Length > 0); _look.Dress(label, size, colour, heavy); }
+        void Say(Label label, string text, float size, Color colour, bool heavy = false) { (label.Text, label.Visible) = (LauncherRow.Breaking(text), text.Length > 0); _look.Dress(label, size, colour, heavy); }
         Say(_detailsTitle, work?.Title ?? LauncherModel.TitleOf(page, focus), LauncherLook.Title, LauncherLook.Light, true);
+        Say(_whole, work is null && focus.Spot is LauncherSpot.Line or LauncherSpot.Choice or LauncherSpot.Action ? page.Line(focus.Line)?.Whole ?? "" : "", LauncherLook.Label, LauncherLook.Light);
         _progress.Visible = work is not null;
         (_progress.Value, _progress.Indeterminate) = (work?.Share ?? 0, work is { Share: null });
         _progress.CustomMinimumSize = new Vector2(0, _look.Px(36));
@@ -195,7 +184,7 @@ public partial class LauncherView : Control
         _progress.AddThemeStyleboxOverride("fill", _look.Box(LauncherLook.Dim, LauncherLook.Dim));
         Say(_count, work?.Count ?? "", LauncherLook.Label, LauncherLook.Light);
         Say(_remark, work?.Remark ?? "", LauncherLook.Help, LauncherLook.Light);
-        Say(_said, picture.Said, LauncherLook.Label, LauncherLook.Light);
+        Say(_said, picture.Said, LauncherLook.Label, page.SaidProblem ? LauncherLook.Red : LauncherLook.Light);
         var facts = work is null && focus.Spot == LauncherSpot.Play;
         DrawFacts(facts ? page.Facts : []);
         var help = LauncherModel.Help(page, state, focus);
@@ -249,19 +238,39 @@ public partial class LauncherView : Control
         foreach (var prompt in prompts)
         {
             if (_prompts.GetChildCount() > 0) _prompts.AddChild(new Control { CustomMinimumSize = new Vector2(_look.Px(14), 0), MouseFilter = MouseFilterEnum.Ignore });
-            foreach (var sign in prompt.Signs)
-            {
-                var letter = new Label { Text = sign, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
-                _look.Dress(letter, LauncherLook.Prompt, LauncherLook.Light, true);
-                var side = _look.Font(LauncherLook.Prompt) * 1.5f;
-                var plate = new PanelContainer { CustomMinimumSize = new Vector2(side, side), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
-                plate.AddThemeStyleboxOverride("panel", _look.Box(Colors.Transparent, LauncherLook.Light, 3, 12));
-                plate.AddChild(LauncherLook.Margins(_look.Px(8), 0, letter));
-                _prompts.AddChild(plate);
-            }
+            foreach (var sign in prompt.Signs) _prompts.AddChild(Sign(sign));
             var text = new Label { Text = prompt.Text, VerticalAlignment = VerticalAlignment.Center, SizeFlagsVertical = SizeFlags.Fill, MouseFilter = MouseFilterEnum.Ignore };
             _look.Dress(text, LauncherLook.Prompt, LauncherLook.Light);
             _prompts.AddChild(text);
+        }
+    }
+
+    /// <summary>A button of the pad or a key, in its frame.</summary>
+    private PanelContainer Sign(string text)
+    {
+        var letter = new Label { Text = text, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
+        _look.Dress(letter, LauncherLook.Prompt, LauncherLook.Light, true);
+        var side = _look.Font(LauncherLook.Prompt) * 1.5f;
+        var plate = new PanelContainer { CustomMinimumSize = new Vector2(side, side), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+        plate.AddThemeStyleboxOverride("panel", _look.Box(Colors.Transparent, LauncherLook.Light, 3, 12));
+        plate.AddChild(LauncherLook.Margins(_look.Px(8), 0, letter));
+        return plate;
+    }
+
+    /// <summary>The signs at the two ends of the pages. One that leads nowhere keeps its place, so the pages do not move while they are turned.</summary>
+    private void DrawSides(LauncherSides? sides)
+    {
+        foreach (var row in new[] { _pages, _tabs }) row.AddThemeConstantOverride("separation", (int)_look.Px(8));
+        if (_sidesDrawn == (_look, sides)) return;
+        _sidesDrawn = (_look, sides);
+        foreach (var old in _pages.GetChildren().Where(old => old != _tabs)) { _pages.RemoveChild(old); old.QueueFree(); }
+        if (sides is null) return;
+        foreach (var (name, text, leads, first) in new[] { ("Before", sides.Before, sides.Back, true), ("After", sides.After, sides.On, false) })
+        {
+            var sign = Sign(text);
+            (sign.Name, sign.Modulate) = (name, leads ? Colors.White : Colors.Transparent);
+            _pages.AddChild(sign);
+            if (first) _pages.MoveChild(sign, 0);
         }
     }
 
@@ -269,11 +278,11 @@ public partial class LauncherView : Control
     private void Fill(Container box, IEnumerable<(LauncherFocus Key, LauncherRowKind Kind, LauncherRowText Text, bool Dotted)> wanted)
     {
         if (!_rows.TryGetValue(box, out var had)) _rows[box] = had = [];
+        var known = had.ToDictionary(row => row.Key);
         var now = new List<LauncherRow>();
         foreach (var (key, kind, text, dotted) in wanted)
         {
-            var row = had.Find(row => row.Key == key);
-            if (row is null) box.AddChild(row = new LauncherRow(key, kind, Press, at => Focused?.Invoke(at)) { Name = $"{key.Spot}{(key.Line.Id is var id && key.Spot is LauncherSpot.Line or LauncherSpot.Choice or LauncherSpot.Action ? id.ToString() + key.Line.Number + "_" : "")}{key.At}", Dotted = dotted });
+            if (!known.TryGetValue(key, out var row)) box.AddChild(row = new LauncherRow(key, kind, Press, at => Focused?.Invoke(at)) { Name = $"{key.Spot}{(key.Line.Id is var id && key.Spot is LauncherSpot.Line or LauncherSpot.Choice or LauncherSpot.Action ? id.ToString() + key.Line.Number + "_" : "")}{key.At}", Dotted = dotted });
             row.Set(_look, text);
             now.Add(row);
         }
@@ -319,9 +328,16 @@ public partial class LauncherView : Control
                 tabs[at].SetFocusNeighbor(side, tabs[at].GetPathTo(to));
     }
 
+    /// <summary>The focus goes to the row above or below; a held direction does not leave the list for the pages.</summary>
+    internal void Step(Side side)
+    {
+        if (GetViewport().GuiGetFocusOwner() is Button from && from.FindValidFocusNeighbor(side) is Button to && to.GetParent() is LauncherRow row && (row.Key.Spot == LauncherSpot.Tab) == (((LauncherRow)from.GetParent()).Key.Spot == LauncherSpot.Tab)) to.GrabFocus();
+    }
+
     /// <summary>In every frame: the row in focus is whole in view, once after each change of it, of the rows or of the window, so the player's own scrolling stays.</summary>
     internal void KeepInSight()
     {
+        _aside.Follow();
         if (_shown is null || Row(_shown.Focus) is not { Focused: true } row) return;
         var scroll = _rows[_choices].Contains(row) ? _details : _rows[_left].Contains(row) ? _list : null;
         if (scroll is null) return;
@@ -333,7 +349,7 @@ public partial class LauncherView : Control
         // The first line shows what stands above it too.
         if (scroll == _list && row == _rows[_left].Find(line => line._button.FocusMode != FocusModeEnum.None)) { scroll.ScrollVertical = 0; if (inside.End.Y + room <= scroll.Size.Y) return; }
         if (inside.Position.Y - room < scroll.ScrollVertical) scroll.ScrollVertical = (int)Math.Floor(inside.Position.Y - room);
-        else if (inside.End.Y + room > scroll.ScrollVertical + scroll.Size.Y) scroll.ScrollVertical = (int)Math.Ceiling(inside.End.Y + room - scroll.Size.Y);
+        else if (inside.End.Y + room > scroll.ScrollVertical + scroll.Size.Y) scroll.ScrollVertical = (int)Math.Min(Math.Ceiling(inside.End.Y + room - scroll.Size.Y), Math.Floor(inside.Position.Y)); // the room below never cuts the top of a line as high as the list
     }
 
     /// <summary>Details longer than their place are read with the right stick; the focus stays where it is.</summary>
@@ -346,6 +362,9 @@ public partial class LauncherView : Control
         _details.ScrollVertical += whole;
     }
     private double _reads;
+
+    /// <summary>Another folder: its list begins at the top, or at the row that has the focus.</summary>
+    internal void ListFromTop() => (_list.ScrollVertical, _seen) = (0, null);
 
     /// <summary>The details of another line begin at their top.</summary>
     internal void DetailsFromTop() => _details.ScrollVertical = 0;

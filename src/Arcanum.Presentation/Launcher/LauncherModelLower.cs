@@ -55,7 +55,8 @@ public static partial class LauncherModel
         return
         [
             .. state.Fonts.Select((font, at) => Values(LauncherLineId.Font, font.Name, [.. font.Offered.Select(name => new LauncherChoice(name))], font.Chosen,
-                "The font of this place while HD is On. Only fonts whose files are here are offered.", hd, at) with { Sample = font.Sample }),
+                (font.Missing.Length > 0 ? $"{font.Missing} belongs here, but it is not on this device, so another font stands in. " : "") + "The font of this place while HD is On. Only fonts whose files are here are offered.", hd, at)
+                with { StandsIn = font.Missing.Length > 0 }),
             Does(LauncherLineId.FontsDefaults, "Defaults", "this page only", PageDefaults, new LauncherAction("Back to defaults", new(LauncherAsk.FontsDefaults))) with { Refused = hd },
         ];
     }
@@ -65,15 +66,15 @@ public static partial class LauncherModel
         var screen = state.Screen;
         var lines = new List<LauncherLine>
         {
-            Does(LauncherLineId.SteamConsole, "1. Open console", "Steam runs, signed in", "If no console shows, quit Steam and start it with the -console option.", new LauncherAction("Open", new(LauncherAsk.OpenSteamConsole))),
+            Does(LauncherLineId.SteamConsole, "1. Open console", "Steam runs, signed in", "Steam has to run, signed in to the account that owns Arcanum. If no console shows, quit Steam and start it with the -console option.", new LauncherAction("Open", new(LauncherAsk.OpenSteamConsole))),
             Does(LauncherLineId.SteamCommand, "2. Copy command", SteamDepot.ConsoleCommand, "Paste it into the Steam console and press Enter. Steam downloads about 1.2 GB.", new LauncherAction("Copy", new(LauncherAsk.CopySteamCommand))),
-            new(new(LauncherLineId.SteamWait), "3. Wait here", screen.SteamStatus)
-                { Steps = Enum.GetNames<SteamInstallStage>(), StepAt = (int)screen.SteamStage, Problem = screen.SteamFailed, Help = "Keep this page open: it notices the finished download and copies it." },
+            new(new(LauncherLineId.SteamWait), "3. Wait here", screen.SteamStage.ToString())
+                { Status = screen.SteamStatus, Steps = Enum.GetNames<SteamInstallStage>(), StepAt = (int)screen.SteamStage, Problem = screen.SteamFailed, Help = "Keep this page open: it notices the finished download and copies it." },
         };
         // Afterwards the status names the folder.
         if (screen.SteamStage != SteamInstallStage.Done)
-            lines.Add(Does(LauncherLineId.SteamTarget, "4. Copy into", screen.SteamTarget ?? "choose a new or empty folder", "A new or empty folder. The game is copied there by itself when the download is whole.",
-                new LauncherAction("Change…", new(LauncherAsk.ChooseSteamTarget))));
+            lines.Add(Does(LauncherLineId.SteamTarget, "4. Copy into", screen.SteamTarget is { } target ? Short(target) : "choose a new or empty folder", "A new or empty folder. The game is copied there by itself when the download is whole.",
+                new LauncherAction("Change…", new(LauncherAsk.ChooseSteamTarget))) with { Whole = screen.SteamTarget ?? "" });
         lines.Add(Does(LauncherLineId.SteamByHand, "If nothing happens", "use what is there", "Imports the finished download now, or lets you pick the folder the console names.",
             new LauncherAction("Import now", new(LauncherAsk.ImportSteamDownload)), new LauncherAction("It is elsewhere…", new(LauncherAsk.ChooseSteamDownload))));
         return lines;
@@ -84,7 +85,7 @@ public static partial class LauncherModel
         .. (state.Folders?.Rows ?? []).Select((row, at) => new LauncherLine(new(LauncherLineId.FolderRow, at), row.Text, "")
         {
             Actions = [new(row.Kind switch { LauncherFolderRowKind.Up => "Up", LauncherFolderRowKind.Folder => "Open", _ => "Use it" }, new(LauncherAsk.FolderRow, at))],
-            Help = row.Kind is LauncherFolderRowKind.Use or LauncherFolderRowKind.UseNew ? row.Path ?? "" : "",
+            Leads = row.Kind is LauncherFolderRowKind.Up or LauncherFolderRowKind.Folder, Whole = row.Path ?? "",
         }),
     ];
 }
