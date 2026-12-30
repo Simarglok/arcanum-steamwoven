@@ -1,0 +1,284 @@
+using Arcanum.Data.Area;
+using Arcanum.Input;
+using Arcanum.Presentation;
+using Arcanum.Presentation.Pad;
+using Arcanum.Presentation.Steamwoven;
+using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Hotkeys;
+using Arcanum.Simulation.Movement;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+public partial class ViewerToolsApp
+{
+    /// <summary>
+    /// The native stage "pad-covered" (only when named, with a hero, in the Crash Site cave): a foe whose whole picture lies behind a companion, and one whose whole picture lies behind the walls while the hero sees him, are targets of a
+    /// simulated pad, in a round and without one: by the D-pad, by the marker on his cell, among the names and for a spell. The plate and the ring are drawn, and A attacks him.
+    /// ARC_PAD_COVERED_CAPTURE=PREFIX (with a window) saves the pictures at 1280 x 800.
+    /// </summary>
+    private async Task RunPadCoveredStageAsync()
+    {
+        static void Require(bool value, string why)
+        {
+            if (value) return;
+            GD.Print("pad-covered smoke FAIL: " + why);
+            throw new InvalidOperationException("PAD_COVERED_SMOKE_FAILED");
+        }
+        for (long until = 0; _areaSession?.QueryHero() is not null && !TalkMapActive && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (_areaSession is not { } session || session.QueryHero() is null || _readyArea is not { } area || _worldActor.Session is not AreaGridSession shown || _inventoryHost is null || _combatHost is not { } combat)
+        { GD.Print($"native-smoke pad-covered NONE map={_readyMapName} (needs a hero and a whole map with its hosts)"); return; }
+        var map = new AreaMapRuntime(area.Snapshot, shown.Snapshot, shown.Chart);
+        var (focused, simulated, testTime, turnBased, ai, settings) = (_worldFocused, _worldFocusSimulationForSelfTest, _worldTestTime, _turnBasedSetting, _aiForSmoke, _gameSettings);
+        var (bars, palette, suspended, window, rules) = (_gameBarForSelfTest, _hud?.Visible ?? false, SteamwovenHud.Suspended, GetWindow(), session.Rules);
+        var (mode, aspect, content, factor) = (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize, window.ContentScaleFactor);
+        var hotkey = session.QueryHotkeys().Entries[0];
+        var heroBefore = session.QueryHeroLife()!.Record.State;
+        var capture = System.Environment.GetEnvironmentVariable("ARC_PAD_COVERED_CAPTURE");
+        var (clock, hostMs, sized) = (9000.0, 51_000_000L, false);
+        var (done, joined, held, lives) = (new List<string>(), new List<string>(), new List<string>(), new List<SessionLifeTarget>());
+        var (world, turn) = (_pad._world, _pad.Turn);
+        IViewerPadWorldPort port = this;
+
+        async Task Go(int frames)
+        {
+            for (var i = 0; i < frames; i++)
+            {
+                _areaSmokeTime++; clock += .05;
+                TickAreaClock(hostMs += 50);
+                WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+        }
+        async Task Press(JoyButton button)
+        {
+            foreach (var down in new[] { true, false }) { GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = button, Pressed = down, Device = SimulatedPadId }); await Go(2); }
+        }
+        async Task<bool> Until(Func<bool> what, int frames) { for (var i = 0; i < frames && !what(); i++) await Go(1); return what(); }
+        async Task Picture(string name)
+        {
+            if (string.IsNullOrEmpty(capture)) return;
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            var path = System.IO.Path.GetFullPath($"{capture}-{name}.png");
+            Require(image.SavePng(path) == Error.Ok, "saved " + path);
+            GD.Print("pad-covered capture " + path);
+        }
+        AreaDrawCommand? Body(AreaObjectKey key) => port.AreaMovingCommands()?.FirstOrDefault(body => body.Identity == key) ?? HoverIndex()!.Bodies.FirstOrDefault(body => body.Identity == key);
+        // Every pixel of the body lies under the bodies that are given; each is asked where it would stand on the map's picture.
+        bool Hidden(AreaDrawCommand body, IReadOnlyList<AreaDrawCommand> front)
+        {
+            var (at, any) = (body.Destination, false);
+            for (var y = at.Y; y < at.Y + at.Height; y++)
+                for (var x = at.X; x < at.X + at.Width; x++)
+                {
+                    if (AreaAlphaAt(body, AreaFrames(), Transform2D.Identity, x, y) == 0) continue;
+                    any = true;
+                    if (!front.Any(other => AreaAlphaAt(other, AreaFrames(), Transform2D.Identity, x, y) != 0)) return false;
+                }
+            return any;
+        }
+        AreaDrawCommand[] Before(AreaDrawCommand body, Func<AreaDrawCommand, bool> which)
+        {
+            var at = body.Destination;
+            return [.. HoverIndex()!.Bodies.Where(other => port.AreaMovingCommands()?.Any(moved => moved.Identity == other.Identity) != true).Concat(port.AreaMovingCommands() ?? [])
+                .Where(other => other.Identity is { } key && key != body.Identity && HoverIndex()!.Contains(key) && port.InPick(other) && which(other)
+                    && other.Destination.X < at.X + at.Width && at.X < other.Destination.X + other.Destination.Width && other.Destination.Y < at.Y + at.Height && at.Y < other.Destination.Y + other.Destination.Height
+                    && (other.MapY, other.MapX).CompareTo((body.MapY, body.MapX)) > 0)];
+        }
+        static AreaDrawCommand Moved(AreaDrawCommand body, int x, int y) => body with
+        {
+            MapX = x, MapY = y, Destination = body.Destination with { X = body.Destination.X + 40 * (y - body.MapY - (x - body.MapX)), Y = body.Destination.Y + 20 * (y - body.MapY + x - body.MapX) },
+        };
+        bool Standable(CellCoord cell, out CellCoord chart)
+        {
+            chart = map.Chart.ToChart(new(cell.X, cell.Y));
+            try { return map.Chart.Contains(chart) && AreaSmokeStandable(map, chart, 0) == chart; } catch (InvalidOperationException) { return false; }
+        }
+        void Hold(string npc)
+        {
+            session.WriteObjectFlag(session.Version, npc, SessionObjectFlagField.Critter, 0x40, true, false);
+            held.Add(npc);
+        }
+        void Look() { ResetAreaRoofs(); PublishWorldSelection(); _camera!.ResetWorld(WorldAnchor, WorldViewport, 1); }
+        string State(AreaObjectKey foe) => $"screen {_pad.Layers.Top.Layer.Id}, target {world.Target?.Name}, word '{world.Word}', hero {ActorCell()}, listed {world.Things.Count}, {world.WhyForSelfTest(foe)}, sees {port.HeroSees(foe)}, round {session.QueryCombatRound()?.Actor}";
+
+        // The four ways to him, first without rounds and then in one.
+        async Task Chosen(string what, (string Entity, SessionLifeTarget Life, AreaObjectKey Key) foe, Func<bool> covered)
+        {
+            foreach (var rounds in new[] { false, true })
+            {
+                var look = $"{what}, {(rounds ? "in a round" : "without rounds")}";
+                _turnBasedSetting = rounds;
+                if (rounds && HeroInCombatMode) ToggleCombatMode();
+                AreaAiHostNow()!.HeroAttacked(foe.Entity);
+                if (!HeroInCombatMode) ToggleCombatMode();
+                Require(await Until(() => rounds ? turn.Acts && _pad.Layers.Top is PadTurnPage : _pad.Layers.Top is PadWorldPage && HeroInCombatMode, 1500), $"{look}: the pad may act: {State(foe.Key)}");
+                await Go(8);
+                Require(covered(), $"{look}: his whole picture is covered: {State(foe.Key)}");
+                await Press(JoyButton.B);
+                // frames: each round is one press of the D-pad
+                for (var i = 0; i < 12 && world.Target?.Key != foe.Key; i++) await Press(JoyButton.DpadRight);
+                await Go(20);
+                await Picture($"{what}-{(rounds ? "round" : "real")}".Replace(' ', '-'));
+                Require(world.Target?.Key == foe.Key && world.Word == new PadTargetWord("Attack", true), $"{look}: the D-pad finds him and A attacks: {State(foe.Key)}");
+                Require(_pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Ring) && _pad.Canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text.Length > 0 && world.Target.Name.StartsWith(mark.Text.TrimEnd('…'), StringComparison.Ordinal)),
+                    $"{look}: his ring and his name are drawn");
+                if (rounds)
+                {
+                    await Press(JoyButton.B);
+                    var cell = port.Pick.LiveCell(HoverIndex()!.Row(foe.Key));
+                    turn.Choice.Marker = (cell.X - 1, cell.Y);
+                    turn.MoveMarker(NeighborDirection.XPlus);
+                    await Go(2);
+                    Require(world.Target?.Key == foe.Key, $"{look}: the marker on his cell means him: {State(foe.Key)}");
+                }
+                world.OpenNames();
+                await Go(2);
+                Require(world.Near?.Any(thing => thing.Key == foe.Key) == true, $"{look}: he is among the names: {State(foe.Key)}");
+                await Press(JoyButton.B);
+                await Press(JoyButton.X);
+                Require(_pad.Layers.Top is PadChoicePage && _pad._choice.ThingsForSelfTest.Any(thing => thing.Key == foe.Key), $"{look}: a spell finds him: {State(foe.Key)}");
+                await Press(JoyButton.B);
+                Require(await Until(() => rounds ? turn.Acts && _pad.Layers.Top is PadTurnPage : _pad.Layers.Top is PadWorldPage, 40), $"{look}: back in the world: {State(foe.Key)}");
+                if (!rounds) continue;
+                // frames: each round is one press of the D-pad
+                for (var i = 0; i < 12 && world.Target?.Key != foe.Key; i++) await Press(JoyButton.DpadRight);
+                await Go(8);
+                var points = session.QueryCombatRound()!.ActionPoints;
+                await Press(JoyButton.A);
+                if (_pad.Layers.Top is PadQuestionPage) await Press(JoyButton.DpadLeft);
+                if (_pad.Layers.Top is PadQuestionPage) await Press(JoyButton.A);
+                Require(await Until(() => session.QueryCombatRound() is not { } now || now.ActionPoints < points, 400), $"{look}: A goes at him for points: {State(foe.Key)}");
+            }
+            done.Add(what);
+        }
+        void Rest()
+        {
+            CancelAreaAttack(null); HeroRunsHost()?.LoseAll("SMOKE_PAD_COVERED");
+            if (session.QueryCombatRound() is not null) session.EndCombatRound(session.Version);
+            _turnBasedSetting = false;
+            foreach (var life in lives) session.Heal(session.Version, life, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
+            session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
+            if (HeroInCombatMode) session.SetCombatMode(session.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
+        }
+        try
+        {
+            ResetControllersForSelfTest();
+            (_controllerClockForSelfTest, _worldFocusSimulationForSelfTest, _worldFocused, _turnBasedSetting, _aiForSmoke) = (() => clock, true, true, false, true);
+            SelectSimulatedPadForSelfTest();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, AutoAttack = false, PadPreferences = PadLookForCaptures(PadPreferences.Default) }; ConfigureControllers();
+            _gameBarForSelfTest = true;
+            static int Whole(SimulationTime? time) => time is { } at ? (int)(at.Value.Numerator / at.Value.Denominator) : 0;
+            void Clock()
+            {
+                _worldTestTime = null;
+                _areaSmokeTime = 20 * (Math.Max(_areaSmokeTime / 20, Math.Max(Whole(WorldTime), Math.Max(Whole(_worldGridInput.Newest), Whole(_worldActor.Session?.State.Time)))) + 2);
+                _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
+            }
+            void Place(CellCoord chart) { AreaSmokePlace(map, chart); Clock(); Look(); }
+            Clock();
+            if (HeroInCombatMode) ToggleCombatMode();
+            for (long until = 0; (_gameBarPanel is not { Visible: true } || _hoverNames is null || AreaAiHostNow() is null) && SmokeWaiting(ref until);) { await Go(1); AdoptHoverNames(); }
+            Require(AreaAiHostNow() is not null, "the AI host is built");
+            session.SelectRules(RuleMode.Steamwoven);
+            session.AssignHotkey(session.Version, 0, HotkeyEntry.ForSpell(15));
+            await Press(JoyButton.Misc1);
+            if (!string.IsNullOrEmpty(capture))
+            {
+                sized = true;
+                if (_hud is not null) _hud.Visible = false;
+                await HdScreenAsync(_gameBarPanel!, Go, Require, new(1280, 800), HdScreen.Full, true);
+            }
+            var host = AreaAiHostNow()!;
+            var rows = _inventoryHost.Maps.Single(m => m.RuntimeMap == map.RuntimeMap);
+            // The smallest first: they are hidden the easiest.
+            var people = session.QueryMapInventory(new(map.RuntimeMap))!.Holders.Where(h => h.Kind == SessionHolderKind.Npc && !h.Dead && session.QueryCompanion(h.Entity).Standing == CompanionStanding.Free && host.Tile(h.Entity) is not null)
+                .Select(h => (h.Entity, rows.Row(h.Entity).Key, combat.Build(session, map.RuntimeMap, h.Entity).Combat)).Where(h => h.Combat is not null && Body(h.Key) is not null)
+                .Select(h => (h.Entity, Life: h.Combat!.Target, h.Key, Size: Body(h.Key)!.Destination is var at ? at.Width * at.Height : 0)).OrderBy(h => h.Size).ThenBy(h => h.Entity, StringComparer.Ordinal).ToArray();
+            if (people.Length < 2) { GD.Print($"native-smoke pad-covered NONE map={_readyMapName} (needs two living creatures)"); return; }
+            CalmNpcsForSmoke(session, people.Select(h => h.Entity));
+            foreach (var one in people) { lives.Add(one.Life); Hold(one.Entity); }
+            var foe = people[0];
+
+            // ---- behind the walls: a cell where the walls alone cover him whole, and a cell the hero sees it from ----
+            var walls = HoverIndex()!.Bodies.Where(body => HoverIndex()!.Row(body.Identity!.Value).Type == 0).ToArray();
+            var tried = 0;
+            (CellCoord Foe, CellCoord Hero)? corner = null;
+            foreach (var cell in walls.SelectMany(wall => new[] { (-1, 0), (0, -1), (-1, -1), (-2, -1), (-1, -2), (-2, -2) }.Select(by => new CellCoord(wall.MapX + by.Item1, wall.MapY + by.Item2))).Distinct())
+            {
+                var there = Moved(Body(foe.Key)!, cell.X, cell.Y);
+                if (!Hidden(there, Before(there, other => HoverIndex()!.Row(other.Identity!.Value).Type == 0)) || !Standable(cell, out _)) continue;
+                host.PlaceTeleported(foe.Entity, cell);
+                if (host.Tile(foe.Entity) != cell) continue;
+                foreach (var (x, y) in new[] { (3, 0), (0, 3), (-3, 0), (0, -3), (3, 3), (-3, -3), (3, -3), (-3, 3), (2, 0), (0, 2), (-2, 0), (0, -2) })
+                {
+                    if (!Standable(new(cell.X + x, cell.Y + y), out var chart)) continue;
+                    tried++;
+                    Place(chart);
+                    if (AreaAiHostNow()!.SeeToward(AiSchedulerRules.Pc, foe.Entity).Excess != 0) continue;
+                    var body = Body(foe.Key)!;
+                    if (!Hidden(body, Before(body, _ => true))) continue;
+                    corner = (cell, new(cell.X + x, cell.Y + y));
+                    break;
+                }
+                if (corner is not null) break;
+            }
+            Require(corner is not null, $"a cell behind the walls that the hero sees ({walls.Length} walls, {tried} places tried)");
+            GD.Print($"pad-covered wall: foe {corner}, body {Body(foe.Key)!.Destination}");
+            await Chosen("wall", (foe.Entity, foe.Life, foe.Key), () => Body(foe.Key) is { } body && Hidden(body, Before(body, _ => true)));
+            Rest();
+
+            // ---- behind a companion: the biggest that joins, and the foe on the cells above him ----
+            var why = new List<string>();
+            foreach (var friend in people.Reverse().Take(6).Where(friend => friend.Entity != foe.Entity))
+            {
+                if (host.Tile(friend.Entity) is not { } home || session.ForceJoinParty(session.Version, friend.Entity).Disposition == GameSessionDisposition.Rejected) { why.Add($"{friend.Key.SourceIndex} does not join"); continue; }
+                joined.Add(friend.Entity);
+                BindAreaCompanions();
+                try { Place(AreaSmokeStandable(map, map.Chart.ToChart(new(home.X, home.Y)), 3)); } catch (InvalidOperationException) { why.Add("no place beside him"); continue; }
+                await Go(20);
+                host = AreaAiHostNow()!;
+                foreach (var (x, y) in new[] { (-1, -1), (-1, 0), (0, -1) })
+                {
+                    if (Body(friend.Key) is not { } stands || !Standable(new(stands.MapX + x, stands.MapY + y), out _)) continue;
+                    host.PlaceTeleported(foe.Entity, new(stands.MapX + x, stands.MapY + y));
+                    await Go(4);
+                    if (Body(foe.Key) is { } body && Hidden(body, Before(body, other => other.Identity == friend.Key)))
+                    {
+                        GD.Print($"pad-covered companion: {Body(friend.Key)!.MapX},{Body(friend.Key)!.MapY} {Body(friend.Key)!.Destination}, foe {body.MapX},{body.MapY} {body.Destination}");
+                        await Chosen("companion", (foe.Entity, foe.Life, foe.Key), () => Body(foe.Key) is { } now && Hidden(now, Before(now, other => other.Identity == friend.Key)));
+                        break;
+                    }
+                    why.Add($"{friend.Key.SourceIndex} {x},{y}: {Body(friend.Key)?.Destination} before {Body(foe.Key)?.Destination}");
+                }
+                if (done.Contains("companion")) break;
+                session.LeaveParty(session.Version, friend.Entity, new PartyLeave(Force: true)); BindAreaCompanions();
+            }
+            Require(done.Contains("companion"), "a companion who covers the foe: " + string.Join("; ", why));
+            GD.Print("native-smoke pad-covered PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Done = done }));
+        }
+        finally
+        {
+            Rest();
+            foreach (var npc in held) session.WriteObjectFlag(session.Version, npc, SessionObjectFlagField.Critter, 0x40, false, false);
+            foreach (var npc in joined) if (session.QueryCompanion(npc).LedByPc) session.LeaveParty(session.Version, npc, new PartyLeave(Force: true));
+            BindAreaCompanions();
+            _turnBasedSetting = turnBased;
+            if (hotkey.IsEmpty) session.ClearHotkey(session.Version, 0); else session.AssignHotkey(session.Version, 0, hotkey);
+            session.SelectRules(rules);
+            RestoreHeroForSmoke(session, heroBefore);
+            _gameBarForSelfTest = bars;
+            if (_hud is not null) _hud.Visible = palette;
+            if (sized && _gameBarPanel is { } panel) await RestoreHdScreenAsync(panel, Go, settings, suspended, mode, aspect, content, factor);
+            _pad.LeaveMap(windowMove: false);
+            _aiForSmoke = ai; RetireAiHost(); _aiHostStamp = null;
+            _gameSettings = settings; SyncInterfaceHd();
+            _areaSmokeTime = (_areaSmokeTime + 19) / 20;
+            ReleaseSimulatedPadForSelfTest(); ResetControllersForSelfTest(); _worldFocusSimulationForSelfTest = simulated; _worldFocused = focused; RestoreWorldTestTime(testTime);
+            PublishWorldSelection();
+        }
+    }
+}

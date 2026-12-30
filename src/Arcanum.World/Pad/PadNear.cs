@@ -34,6 +34,9 @@ public interface IPadNearLive
     /// <param name="mask">What the pointer asks of an object, <see cref="AreaPointerPick.HoverMask"/> or <see cref="AreaPointerPick.PressMask"/>.</param>
     bool Accepts(AreaObjectKey creature, ulong mask);
 
+    /// <summary>Whether the hero sees the creature by the game's own sight. Asked only of a living one that other bodies cover.</summary>
+    bool HeroSees(AreaObjectKey creature);
+
     /// <summary>The hero's cell of the map.</summary>
     (long X, long Y) HeroCell { get; }
 
@@ -69,8 +72,9 @@ public sealed record PadNearAsk(int Reach, Func<AreaObjectKey, bool>? Spared, Fu
 }
 
 /// <summary>
-/// The things around the hero that a pointer could name now, nearest first. It has no rule of its own about what may be named: a thing is in the list when the pointer's pick would find it on
-/// at least one of the pixels tried (<see cref="AreaHoverIndex"/>, <see cref="AreaPickSparing"/>, <see cref="AreaPointerPick"/>). So what nobody can see never gets a name here.
+/// The things around the hero that he may name now, nearest first. It has no rule of its own about that: a thing is in the list when the pointer's pick would find it on
+/// at least one of the pixels tried (<see cref="AreaHoverIndex"/>, <see cref="AreaPickSparing"/>, <see cref="AreaPointerPick"/>). A pad has no pointer to go round a body with, so a living creature
+/// whose picture only other bodies cover is in it too when the hero sees it by the game's sight, or when a press of the mouse in combat mode would go through those bodies. So what nobody can see never gets a name here.
 /// </summary>
 /// <remarks>One thread. It keeps its buffers and the places of one map's bodies, so asking again allocates little.</remarks>
 public sealed class PadNear
@@ -94,7 +98,7 @@ public sealed class PadNear
     private (long X, long Y) _hero;
     private Dictionary<(int X, int Y), List<int>> _byCell = [], _byBlock = [];
 
-    /// <summary>What <see cref="Read"/> left out only because other bodies stand before it: a pointer could name it but for them.</summary>
+    /// <summary>What <see cref="Read"/> left out only because other bodies stand before it: a pointer could name it but for them, and the hero does not see it either.</summary>
     public IReadOnlyList<PadNearThing> Covered => _covered;
 
     /// <summary>The list of the last <see cref="Read"/>, and in its own place this thing also while only other bodies cover it.</summary>
@@ -140,11 +144,14 @@ public sealed class PadNear
                         if (!_moved.Contains(live.Index.Bodies[order].Identity!.Value)) Consider(live.Index.Bodies[order], order);
 
         GatherMoving(live, moving);
+        // Null outside combat mode and where the choice sees through the same already.
+        var pressed = ask?.Spared is null ? AreaPickSparing.Spared(pick, altHeld: false) : null;
         var mask = pick.HeroInCombatMode ? AreaPointerPick.PressMask : AreaPointerPick.HoverMask;
         foreach (var (thing, body, order) in _candidates)
         {
             if (_listed.Contains(thing.Key) || !Accepted(live, thing, mask)) continue;
             if (Reached(live, body, order, spared, out var behind)) { _listed.Add(thing.Key); _things.Add(thing); }
+            else if (behind && thing is { Kind: PadNearKind.Person, Dead: false } && (live.HeroSees(thing.Key) || pressed is not null && Reached(live, body, order, pressed, out _))) { _listed.Add(thing.Key); _things.Add(thing); }
             else if (behind) _covered.Add(thing);
         }
         _things.Sort((a, b) => Compare(a, b, hero));

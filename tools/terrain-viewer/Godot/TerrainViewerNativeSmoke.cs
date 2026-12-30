@@ -120,6 +120,8 @@ public partial class ViewerToolsApp
                         // Only when named, a whole turn-based fight with a simulated pad in both rule modes, normal and fast (--hero, a map with a monstrous NPC).
                         if (only?.Contains("pad-start") == true) await RunPadStartStageAsync();
                         if (only?.Contains("pad-turn") == true) await RunPadTurnStageAsync();
+                        // Only when named, foes whom a companion or the walls cover, with a simulated pad (--hero, the Crash Site cave).
+                        if (only?.Contains("pad-covered") == true) await RunPadCoveredStageAsync();
                         // Only when named, the ten slots and the two last actions with a simulated pad (--hero, a whole map).
                         if (only?.Contains("pad-slots") == true) await RunPadSlotsStageAsync();
                         // Only when named, the menu of a target in the same window (--hero): held A, its entries and their orders.

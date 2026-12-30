@@ -26,6 +26,8 @@ internal interface IViewerPadWorldPort
     /// <summary>The cell of the drawn chart a click on a pixel means.</summary>
     CellCoord? CellUnder(Vector2 screen);
     bool AcceptsCreature(AreaObjectKey creature, ulong mask);
+    /// <summary>The hero sees the creature by the game's own sight.</summary>
+    bool HeroSees(AreaObjectKey creature);
     (long X, long Y)? ActorCell();
     int HeroFacing { get; }
     /// <summary>Where the hero is drawn, in pixels of the map's picture.</summary>
@@ -53,7 +55,7 @@ internal interface IViewerPadWorldPort
 
 /// <summary>
 /// The target of the pad in the client: once a frame it reads what is near the hero, lets <see cref="PadTarget"/> choose, and answers <see cref="PadWorldPage"/>
-/// with the target where it is drawn now. It names only what the pointer could name and presses by <see cref="AreaObjectPress.PressByKey"/> alone.
+/// with the target where it is drawn now. It names only what <see cref="PadNear"/> lists and presses by <see cref="AreaObjectPress.PressByKey"/> alone.
 /// </summary>
 internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort client, ViewerPadTargetMenu menu) : IPadWorldPort, IPadNamesPort, IPadNearLive
 {
@@ -78,6 +80,8 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     private readonly PadTarget _named = new();
     // Things whose examine script kept them silent since the names came; they have no name there either.
     private readonly HashSet<AreaObjectKey> _silent = [];
+    // Whether the hero sees those whom other bodies cover: asked anew after ReadAgain and when he or they stand elsewhere.
+    private readonly Dictionary<AreaObjectKey, ((long, long) Hero, (long, long) Cell, double At, bool Sees)> _sight = [];
     private AreaLoadResult? _area;
     private IReadOnlyList<PadNearThing> _list = [];
     private PadNearThing? _thing;
@@ -226,7 +230,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     public void WindowMoved()
     {
         (_area, _list, _thing, _told, _wordFor, _lines, _index, Target, Word, Near) = (null, [], null, null, null, [], null!, null, default, null);
-        _near.Clear(); _farOff.Clear();
+        _near.Clear(); _farOff.Clear(); _sight.Clear();
         _turnListedAt = double.NegativeInfinity;
     }
 
@@ -489,6 +493,14 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     IAreaPickLive IPadNearLive.Pick => client.Pick;
     public IReadOnlyList<AreaDrawCommand>? Moving => client.AreaMovingCommands();
     bool IPadNearLive.Accepts(AreaObjectKey creature, ulong mask) => client.AcceptsCreature(creature, mask);
+    bool IPadNearLive.HeroSees(AreaObjectKey creature)
+    {
+        var (hero, cell) = (client.ActorCell() ?? default, client.Pick.LiveCell(_index.Row(creature)));
+        if (_sight.TryGetValue(creature, out var known) && known.Hero == hero && known.Cell == cell && Math.Abs(_now - known.At) < ReadAgain) return known.Sees;
+        var sees = client.HeroSees(creature);
+        _sight[creature] = (hero, cell, _now, sees);
+        return sees;
+    }
     (long X, long Y) IPadNearLive.HeroCell => client.ActorCell() ?? default;
     bool IPadNearLive.InPick(AreaDrawCommand body) => client.InPick(body);
     bool IPadNearLive.Shown(AreaDrawCommand body) => client.WorldCanvas is { } canvas && !canvas.AreaRoofCovers(body.Identity!.Value) && !canvas.AreaBodyUnseen(body);
