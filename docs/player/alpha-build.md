@@ -100,13 +100,13 @@ The game needs the folder of your own Arcanum (GOG or Steam): the folder that ho
 **From Steam** (Windows or Mac). Steam sells Arcanum for Windows only; its console can still download the files on a Mac.
 Start Steam and sign in to the account that owns the game. In the launcher press **Steps for Steam…** on the first page (or **Steam copy** on the page Game), then:
 
-1. **Open the Steam console.** If no console tab appears, quit Steam and start it with the `-console` option (on a Mac:
+1. Press **Open** on the line **Open console**. If no console tab appears, quit Steam and start it with the `-console` option (on a Mac:
    `/Applications/Steam.app/Contents/MacOS/steam_osx -console` in Terminal).
-2. **Copy command**, paste `download_depot 500810 500811` into the console and press Enter. Steam downloads about 1.2 GB.
+2. Press **Copy** on the line **Copy command**, paste `download_depot 500810 500811` into the console and press Enter. Steam downloads about 1.2 GB.
 3. Keep this page open. It notices the finished download by itself, copies it into the folder shown after
-   **Copy into** (**Change…** picks another new or empty one) and chooses it; the line under the stages says how far it is.
-   If nothing happens after the console says `Depot download complete`, press **Import the download**, or **My download is
-   somewhere else…** with the path the console printed.
+   **Copy into** (**Change…** picks another new or empty one) and chooses it; the words under the stages at the right say how far it is.
+   If nothing happens after the console says `Depot download complete`, go to that line and press **Import now**, or **It is
+   elsewhere…** with the path the console printed.
 
 The launcher never asks for your Steam password. This route has not been tried with a real Steam download yet. The first
 **Play** may need the 1.0.7.4 `Arcanum.exe` (see below); if the Steam files carry another executable, the screen says so.
@@ -153,7 +153,7 @@ To open the launcher again, **hold Shift**, or **View** on a gamepad, while the 
 puts the rules and the other choices back and keeps the game folder. **Cancel** of an installation asks before it stops anything.
 
 The launcher has five pages: **Play**, **Screen**, **HD**, **Game** and **Advanced**. Turn them with **Q** and **E**, **LB** and **RB**, the mouse or a finger. On a page the lines stand at the left; at the right is everything about the line in
-focus. **Left** and **right** change its value; **Enter** or **A** leads to the values at the right, **Esc** or **B** back, and from any page to Play. The page **HD** has **HD** (Off/On: the HD interface art and fonts and the relit night
+focus. **Left** and **right** change its value (hold them to go on); **Enter** or **A** leads to the values at the right, **Esc** or **B** back, and from any page to Play. The page **HD** has **HD** (Off/On: the HD interface art and fonts and the relit night
 lighting), the installed HD and its archives, **HD source** for an HD pack you have built or copied yourself, and with HD On **HD effects** and **HD fonts**; **World zoom** is on the page Screen (none of them is in the Options window). Each choice
 is saved at once, **Reset settings** leaves these alone, and the source applies from the next start.
 
