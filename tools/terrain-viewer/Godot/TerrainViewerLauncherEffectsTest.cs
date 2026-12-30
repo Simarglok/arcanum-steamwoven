@@ -1,4 +1,3 @@
-using Arcanum.Data.Hd;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.World;
@@ -39,6 +38,7 @@ public partial class ViewerToolsApp
         require(System.IO.File.ReadAllText(settingsPath).Contains("strip glow strength=strong", StringComparison.Ordinal), "the lines are in the one settings file");
         await LauncherReachForSelfTest(require);
         await LauncherPadForSelfTest(require);
+        await LauncherFoldersForSelfTest(require);
         var others = new GameSettingsStore(false).Load() with { HdEffects = HdEffects.Defaults };
         await Press("EffectsDefaults");
         require(new GameSettingsStore(false).Load() == others, "Back to defaults resets this tab alone");
@@ -76,26 +76,16 @@ public partial class ViewerToolsApp
         require(panel._pages.Shown == 0, "B leads back to the first page");
         await Press(JoyButton.B); await Press(JoyButton.B);
         require(Focus() == "Quit" && panel.IsOpen, "then to Quit, which it does not press: " + Focus());
-        Named("ChooseFolder").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        require(panel._padLine.Text.Contains("takes no gamepad", StringComparison.Ordinal), "the window of the system is told: " + panel._padLine.Text);
         var archive = panel.HdArchive;
         panel.HdArchive = new LauncherHdArchiveScreen(false);
-        foreach (var name in new[] { "HdPack2", "HdArchive", "HdArchiveFolderChoose" })
-        {
-            Named(name).GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            require(Focus() == name && panel._padLine.Text.EndsWith("a mouse there.", StringComparison.Ordinal), $"the windows of the HD rows are told as well: {Focus()}, {panel._padLine.Text}");
-        }
-        // With a newer archive found the button installs that one and opens no window.
-        var watched = System.IO.Path.GetTempPath();
-        var found = new LauncherHdArchiveScreen(false);
-        found.Look(watched);
-        found.Looked(new(HdArchiveLookStatus.Newer, System.IO.Path.Combine(watched, "steamwoven-hd.zip"), new(new(2026, 12, 30, 12, 0, 0, TimeSpan.Zero), "p", new('0', 64), null, new('0', 64), 1, 1), null, HdFilePlace.Here));
-        panel.HdArchive = found;
-        Named("HdArchive").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        require(found.Offer is not null && Focus() == "HdArchive" && panel._padLine.Text.StartsWith("A Choose", StringComparison.Ordinal), $"the install of a found archive opens no window: {Focus()}, {panel._padLine.Text}");
-        panel.HdArchive = new LauncherHdArchiveScreen(false);
+        // The folder of the archives came in with ARC-DEV-6659: it is asked for in the launcher's own list as well.
+        Named("HdArchiveFolderChoose").GrabFocus(); await Press(JoyButton.A);
+        require(panel._folderPage.Visible && panel.DialogOpen, "with the pad the folder of the HD archives is picked in the launcher's own list");
+        await Press(JoyButton.B);
+        require(!panel._folderPage.Visible && !panel.DialogOpen && Focus() == "HdArchiveFolderChoose", "and B leaves it: " + Focus());
+        Named("HdArchive").GrabFocus();
         panel.HdArchive.Begin(); panel.HdArchive = panel.HdArchive; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        require(Focus() == "HdArchive" && panel._padLine.Text.StartsWith("A Choose", StringComparison.Ordinal), $"the button that cancels an install opens no window: {Focus()}, {panel._padLine.Text}");
+        require(Focus() == "HdArchive" && panel._padLine.Text.StartsWith("A Choose", StringComparison.Ordinal), $"the button that cancels an install is named like any other: {Focus()}, {panel._padLine.Text}");
         Named("Quit").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         require(panel._padLine.Text.Contains("B To Cancel", StringComparison.Ordinal), "while an archive is unpacked B is named for its Cancel: " + panel._padLine.Text);
         await Press(JoyButton.B);
