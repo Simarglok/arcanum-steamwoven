@@ -110,7 +110,10 @@ public partial class ViewerToolsApp
             _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             _gameBarForSelfTest = true;
             // Alone the stage begins under the live clock, which no frame may fall behind.
-            _areaSmokeTime = 20 * Math.Max(_areaSmokeTime, (int)(WorldTime.Value.Numerator / WorldTime.Value.Denominator) + 2); _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
+            int Seen() => (int)(WorldTime.Value.Numerator / WorldTime.Value.Denominator) + 2;
+            _areaSmokeTime = Math.Max(_areaSmokeTime, Seen());
+            _worldTestTime = null; // a test time that was left stands before the live clock, which went on
+            _areaSmokeTime = 20 * Math.Max(_areaSmokeTime, Seen()); _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
             if (HeroInCombatMode) ToggleCombatMode();
             for (long until = 0; (_gameBarPanel is not { Visible: true } || _hoverNames is null || AreaAiHostNow() is null) && SmokeWaiting(ref until);) { await Go(1); AdoptHoverNames(); }
             PadTurnRequire(AreaAiHostNow() is not null, "the AI host is built");

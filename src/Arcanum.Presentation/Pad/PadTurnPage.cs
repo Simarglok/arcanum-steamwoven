@@ -83,7 +83,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
         ? new("End the turn?", PadTurnWords.Points(view.Points) + (view.Points == 1 ? " is left." : " are left."), "End the turn", "Go on") : null, yes =>
     {
         layers().Close(Question.Layer.Id);
-        if (yes) port.EndTurn();
+        if (yes) EndTurn();
     }, ControllerButtons.LB);
 
     private bool Leaves => Mine is { AtHero: true, MayLeave: true };
@@ -145,10 +145,12 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
                 layers().Open(Question);
                 layers().SetFocus(Question.Layer.Id, PadQuestionPage.Second);
                 break;
-            case End: port.EndTurn(); break;
+            case End: EndTurn(); break;
             default: below.Do(action, focus); break;
         }
     }
+
+    private void EndTurn() { below.TurnEnded(); port.EndTurn(); }
 
     public void Watch(PadFrame frame, double seconds) => _mine = port.View is null ? 0 : _mine + seconds;
 

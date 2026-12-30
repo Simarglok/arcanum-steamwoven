@@ -492,7 +492,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 
 #### Weapon ready, and the fight without rounds (ARC-GPAD-6616)
 
-- **LB in the world** does what the key R does (`AreaHeroCombatHost.ToggleCombatMode`), and its prompt says which: "Weapon ready" or "Weapon away". Under attack the game keeps the weapon ready, and its own line (`intgame.mes` 24) stands beside the prompts. An LB within 0.25 s after the world came back does nothing: it was meant for the last turn of a round.
+- **LB in the world** does what the key R does (`AreaHeroCombatHost.ToggleCombatMode`), and its prompt says which: "Weapon ready" or "Weapon away". Under attack the game keeps the weapon ready, and its own line (`intgame.mes` 24) stands beside the prompts. When LB ended the last turn of a round, a second LB within 0.25 s does nothing: it was meant for that turn.
 - **With rounds on** the ready weapon begins one, and there LB ends the turn. No round of the game ends by itself, so with the marker at the hero and nobody near fighting him or his followers (`QueryCanExitCombatMode`) **B** is "Weapon away" and ends the rounds.
 - **Without rounds** the target and A are those of calm play. In combat mode D-pad left and right go over the living, and over bodies, doors and things only where nobody lives nearby; the names (D-pad up) reach everything.
 - **Pad Pause** also holds real time while the six other slots are open in combat mode; in calm play the world goes on under them. The choice of a target holds it as before.

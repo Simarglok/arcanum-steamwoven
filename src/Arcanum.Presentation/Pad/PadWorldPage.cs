@@ -68,14 +68,14 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
 {
     public const string Act = "act", More = "more", Previous = "previous target", Next = "next target", Names = "names", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre", Six = "six more", Weapon = "weapon";
     public const string Ready = "Weapon ready", Away = "Weapon away";
-    /// <summary>For so many seconds after the world came back LB does nothing: it was meant for what lay there, such as the last turn of a round.</summary>
+    /// <summary>For so many seconds after the last turn of a round LB does nothing: a second quick press was meant for that turn, where LB ended it.</summary>
     public const double Settles = .25;
 
     /// <inheritdoc cref="PadTargetPlate.HudPlaces"/>
     public static IReadOnlyList<PadBox> HudPlaces => PadTargetPlate.HudPlaces;
 
     private readonly PadTargetPlate _plate = new();
-    private double _shown;
+    private double _waits;
 
     public PadLayer Layer { get; } = new(PadLayer.World, [PadLayer.Row(Act, "Act", ControllerButtons.A, More, "More") with { AtRelease = true },
         PadLayer.Row(PadLayer.Back, "Drop target", ControllerButtons.B), PadLayer.Row(Weapon, Ready, ControllerButtons.LB), PadLayer.Row(Previous, "Previous", ControllerButtons.DpadLeft) with { Quiet = true }, PadLayer.Row(Next, "Next", ControllerButtons.DpadRight),
@@ -142,7 +142,7 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
             case Previous: port.Step(-1); break;
             case Next: port.Step(1); break;
             case Names: port.OpenNames(); break;
-            case Weapon: if (_shown >= Settles) host.TurnWeapon(); break;
+            case Weapon: if (_waits <= 0) host.TurnWeapon(); break;
             case Prowl: host.Prowl(); break;
             case Gait: gait.Switch(); break;
             case Zoom: host.NextZoom(); break;
@@ -152,9 +152,10 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
         }
     }
 
-    public void Watch(PadFrame frame, double seconds) => _shown += seconds;
+    public void Watch(PadFrame frame, double seconds) => _waits = Math.Max(0, _waits - seconds);
 
-    public void OnTop() => _shown = 0;
+    /// <summary>LB ended a turn. When it was the last one, this page comes next.</summary>
+    internal void TurnEnded() => _waits = Settles;
 
     public bool GoBack()
     {

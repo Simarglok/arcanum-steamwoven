@@ -23,6 +23,8 @@ public partial class ViewerToolsApp
         var world = _pad._world;
         session.SelectRules(RuleMode.Steamwoven);
         _turnBasedSetting = false;
+        // The hero strikes only when the pad says so.
+        _gameSettings = _gameSettings with { AutoAttack = false };
         session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
         if (HeroInCombatMode) session.SetCombatMode(session.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
         await go(10);
@@ -77,17 +79,19 @@ public partial class ViewerToolsApp
 
         // A strikes until he falls.
         bool Fell() => session.QueryLife(foe.Life).View?.Status is { IsDead: true };
+        var orders = 0;
+        PadTurnRequire(!Fell(), $"{look}: he lives until A is pressed: {state()}");
         // frames: each round is one order of the pad
         for (var i = 0; i < 40 && !Fell(); i++)
         {
             session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
             if (session.QueryLife(foe.Life).View?.Status is { HitPoints: > 1 } status) session.ApplyDamage(session.Version, foe.Life, new LifeDamage { HitPoints = status.HitPoints - 1 });
             for (var j = 0; j < 12 && world.Target?.Key != foe.Key && world.HasOthers; j++) await press(JoyButton.DpadRight);
-            if (world.Target?.Key == foe.Key && world.Word.Acts) await press(JoyButton.A);
+            if (world.Target?.Key == foe.Key && world.Word.Acts) { orders++; await press(JoyButton.A); }
             await until(() => Fell() || HeroCombat.HeroIdle, 200);
             await go(4);
         }
-        PadTurnRequire(Fell() && session.QueryCombatRound() is null, $"{look}: A struck him down: {state()}");
+        PadTurnRequire(Fell() && orders > 0 && session.QueryCombatRound() is null, $"{look}: A struck him down: {state()}");
         CancelAreaAttack(null);
         PadTurnRequire(await until(() => ((IViewerPadTurnPort)this).MayLeaveCombat, 400), $"{look}: nobody fights any more: {state()}");
         await press(JoyButton.LeftShoulder);
@@ -115,5 +119,6 @@ public partial class ViewerToolsApp
         await picture("real-5-leave");
         await press(JoyButton.B);
         PadTurnRequire(!HeroInCombatMode && session.QueryCombatRound() is null && await until(() => _pad.Layers.Top is PadWorldPage, 20), $"{look}: the round is over: {state()}");
+        _pad.Tell(string.Empty); // the next stage has a clock of its own, by which the last words would stand on
     }
 }

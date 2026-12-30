@@ -158,6 +158,9 @@ public sealed class PadTurnPageTests
         pad.Wait(1).Up(LB).Wait(.1);
         Assert.AreEqual("", Done(world), "the button is still held from the turn");
         pad.Stack.Follow(PadPages.Turn);
+        (turn.View, world.WeaponReady) = (Foe, true);
+        pad.Wait(Settled).Press(LB).Wait(.5).Quick(LB);
+        Assert.AreEqual("end", Done(world), "through the question too");
         pad.Stack.Follow(PadLayer.World);
         pad.Wait(.05).Quick(LB);
         Assert.AreEqual("", Done(world), "a second quick press was meant for the turn");
