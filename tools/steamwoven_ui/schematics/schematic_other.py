@@ -163,7 +163,7 @@ def write_record(data: dict, art: int, local_root: Path, out: Path, template, ne
 
 def list_rows(data: dict) -> list[tuple[str, str, str, str]]:
     rows = [(art, r["title"], f"{art}-{r['slug']}", r.get("note", "")) for art, r in data["records"].items() if "done" not in r]
-    rows += [(art, data["records"][str(source)]["title"], "", f"the same picture as {source}: takes its result") for art, source in data["same_picture"].items()]
+    rows += [(art, data["records"][str(source)]["title"], "", f"the same picture as {source}: takes its result") for art, source in data["same_picture"].items() if "done" not in data["records"][str(source)]]
     return sorted(rows, key=lambda row: int(row[0]))
 
 

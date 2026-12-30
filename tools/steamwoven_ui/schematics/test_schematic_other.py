@@ -55,12 +55,13 @@ class Requests(unittest.TestCase):
 
     def test_the_list_names_the_twin_picture(self):
         data = other.load()
-        rows = {row[0]: row for row in other.list_rows(data)}
-        done = {art for art, record in data["records"].items() if "done" in record}
-        self.assertEqual(set(rows), set(data["records"]) - done | set(data["same_picture"]))      # an accepted picture is no longer asked for
-        self.assertTrue(done)
+        self.assertEqual(other.list_rows(data), [])                  # every picture is accepted: none is asked for, nor is a twin of one
         for twin, source in data["same_picture"].items():
+            del data["records"][str(source)]["done"]
+            rows = {row[0]: row for row in other.list_rows(data)}
+            self.assertEqual(set(rows), {str(source), twin})
             self.assertIn(str(source), rows[twin][3])
+            data["records"][str(source)]["done"] = "ARC-UI-6347"
 
 
 class Sheets(unittest.TestCase):

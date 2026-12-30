@@ -22,7 +22,8 @@ The repairs of a record are data: the list `touch` in `prompts/schematic/other-s
     {"do": "wear", "amount": S}                                 an even dark contour breaks, faint clouds and pits over the whole object
 
 An area P is a polygon [[x, y], ...] or an ellipse {"centre": XY, "radii": XY, "inner": XY}, `inner` (optional) the radii of the hole of a ring. A repair joins its surroundings softly: nothing changes
-more than about 2 units of the picture outside its area, except by `wear`. Only `cover`, `erase`, `copy` and `disc` change where the object is. Nothing here draws a part: what a repair paints comes from the picture itself. Same input, same output.
+more than about 2 units of the picture outside its area, except by `wear`. Only `cover`, `erase`, `copy` and `disc` change where the object is. Nothing here draws a part: what a repair paints comes from the picture itself, except the
+shade of `engrave`, which is the original picture's. Same input, same output.
 """
 from __future__ import annotations
 
@@ -86,8 +87,13 @@ def check(touches: list[dict]) -> None:
                 raise ValueError(f"touch {name}: {key} is an edge from one place to another")
             for point in touch[key]:
                 place(point, name)
-        if not 4 <= int(touch.get("lines", 4)) <= 80:
-            raise ValueError(f"touch {name}: lines is 4..80")
+        if name == "engrave":
+            top, bottom = (np.array(touch[key], float) for key in ("top", "bottom"))
+            across = bottom - top
+            if (top[1] - top[0]) @ (bottom[1] - bottom[0]) <= 0 or min(np.hypot(*side) for side in across) < 0.01 or across[0] @ across[1] <= 0:
+                raise ValueError("touch engrave: top and bottom are two edges apart from each other, given in the same direction")
+            if not isinstance(touch["lines"], int) or not 4 <= touch["lines"] <= 80:
+                raise ValueError("touch engrave: lines is a whole number, 4..80")
         for key in PLACES & fields:
             (size if key.endswith("radii") else place)(touch[key], name)
         for hub, centre, radii in (("hub", "at", "radii"), ("source_hub", "source", "source_radii")):
@@ -226,7 +232,7 @@ def _metal(rgb, alpha, touch, rng, raw):
 
 
 def _engrave(rgb, alpha, touch, rng, raw, shade):
-    if shade is None:
+    if shade is None or not np.isfinite(shade).any():
         raise ValueError("touch engrave: needs the shade of the original picture")
     h, w = alpha.shape
     size = np.array([w, h], float)

@@ -94,7 +94,7 @@ class Repairs(unittest.TestCase):
         np.testing.assert_array_equal(after, touch.apply(rgb, alpha, [ruled], 1, shade)[0])
         with self.assertRaisesRegex(ValueError, "shade"):
             touch.apply(rgb, alpha, [ruled], 1)
-        for wrong in ({"lines": 2}, {"top": [[0.2, 0.2]]}, {"bottom": [[0.2, 0.8], [1.2, 0.8]]}):
+        for wrong in ({"lines": 2}, {"lines": 27.9}, {"top": ruled["bottom"]}, {"bottom": ruled["bottom"][::-1]}, {"top": [[0.2, 0.2]]}, {"bottom": [[0.2, 0.8], [1.2, 0.8]]}):
             with self.assertRaises(ValueError):
                 touch.check([{**ruled, **wrong}])
 
