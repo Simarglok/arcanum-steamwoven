@@ -153,6 +153,14 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public double Part { get; init; }
     public PadColour Colour { get; init; }
 
+    /// <summary>How much larger than usual its text is (<see cref="PadLook.Text"/>); the letters of its sign and the name of its place go with it.</summary>
+    public double Larger { get; init; } = 1;
+    /// <summary>The second text stands under the first, since both do not fit in one line.</summary>
+    public bool DetailBelow { get; init; }
+    /// <summary>The line of names it is one of, such as the tabs, which share their width.</summary>
+    public string? Strip { get; init; }
+    internal bool Heavy => Kind == PadElementKind.Title || Marked;
+
     /// <summary>What a finger does here; null: the focus and A on what takes the focus, else the button whose sign stands here.</summary>
     public PadTap? Tap { get; init; }
 
@@ -209,6 +217,9 @@ public interface IPadPage
 
     /// <summary>Which of its windows a page shows that stands for several, so that a double tap ends with the window it began in; null for one.</summary>
     object? Window => null;
+
+    /// <summary>The page makes room for larger text itself, as what stands at a place in the world does; every other one is laid out anew by the layers (<see cref="PadGrowth"/>).</summary>
+    bool FitsText => false;
 
     /// <summary>B was pressed: true when the page went back by itself (closed its window, asked first). Otherwise the stack takes the layer away.</summary>
     bool GoBack() => false;

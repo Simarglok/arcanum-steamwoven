@@ -77,6 +77,7 @@ public sealed class PadLandMapPageTests
         // The full list is silent, as in the original.
         private static string? Words(AreaWorldMapRefusal refusal) => AreaWorldMapMessages.Of(refusal) is { } number ? $"message {number}" : AreaWorldMapMessages.WaypointNote(refusal);
         public double Measure(string text, double size, bool heavy) => Windows.Measure(text, size, heavy);
+        public PadLook Look => TestLook.Now;
         public PadNotesGame Book { get; } = new();
         public bool HasTown { get; init; }
         public bool ShowTown() { if (HasTown) Asked.Add("town"); return HasTown; }

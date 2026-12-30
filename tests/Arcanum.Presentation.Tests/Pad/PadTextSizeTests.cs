@@ -1,0 +1,282 @@
+using Arcanum.Input;
+using Arcanum.Presentation.Pad;
+using GamepadLab.Core;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.Presentation.Tests.Pad;
+
+/// <summary>Every layer at every size of the text and with both margins: the text is as large as it was chosen, none is cut or lies over another, all of it can be reached and nothing but a frame comes near the edge.</summary>
+[TestClass]
+public sealed class PadTextSizeTests
+{
+    private static readonly PadLook[] Looks = [.. from size in new[] { 1, 1.25, 1.5 } from television in new[] { false, true } select new PadLook(size, television)];
+
+    internal static double Measure(string text, double size, bool heavy) => text.Length * size * .5;
+
+    // The words of a page, each once, without what tells that a text goes on.
+    private static IEnumerable<string> Words(IEnumerable<PadElement> elements) => elements.Where(element => !element.Hidden && !element.Id.EndsWith(" more", StringComparison.Ordinal))
+        .SelectMany(element => (element.Text + " " + element.Detail).Split([' ', '\n'], StringSplitOptions.RemoveEmptyEntries));
+
+    private static bool Cross(PadBox a, PadBox b) => a.X < b.Right - 1 && b.X < a.Right - 1 && a.Y < b.Bottom - 1 && b.Y < a.Bottom - 1;
+
+    private static bool OnMap(PadElement element) => element.Kind is PadElementKind.Spot || element.Id.StartsWith("name ", StringComparison.Ordinal);
+
+    /// <summary>What is wrong with the picture of one layer.</summary>
+    internal static IEnumerable<string> Faults(IReadOnlyList<PadElement> elements, IReadOnlyList<PadElement> usual, PadLook look, bool covers)
+    {
+        PadElement[] shown = [.. elements.Where(element => !element.Hidden)];
+        // On a page that covers the world no text gets a plate of its own.
+        PadElement[] ground = covers ? [new("ground", PadElementKind.Panel, new(0, 0, PadPicture.Width, PadPicture.Height))] : [];
+        var drawn = PadPicture.DrawHud([.. ground, .. shown], Measure).Where(mark => mark.Kind == PadMarkKind.Text && mark.Text.Length > 0).ToArray();
+        // A name that was too long for its place before may still be.
+        var before = PadPicture.DrawHud([.. ground, .. usual.Where(element => !element.Hidden)], Measure).Count(mark => mark.Kind == PadMarkKind.Text && mark.Text.EndsWith('…'));
+        if (drawn.Where(mark => mark.Text.EndsWith('…')).ToArray() is var cut && cut.Length > before) yield return "cut: " + string.Join(" | ", cut.Select(mark => mark.Text));
+        foreach (var mark in drawn.Where(mark => mark.Box.X < look.Side || mark.Box.Y < look.Edge || mark.Box.Right > PadPicture.Width - look.Side || mark.Box.Bottom > PadPicture.Height - look.Edge)) yield return $"over the edge: '{mark.Text}' {mark.Box}";
+        for (var i = 0; i < drawn.Length; i++)
+            for (var j = i + 1; j < drawn.Length; j++)
+                if (Cross(drawn[i].Box, drawn[j].Box) && covers) yield return $"'{drawn[i].Text}' lies over '{drawn[j].Text}'";
+        var sizes = usual.Where(element => element.TextSize > 0).GroupBy(element => element.Id).ToDictionary(group => group.Key, group => group.First().TextSize);
+        foreach (var element in shown.Where(element => element.Text.Length > 0 && element.Strip is null && element.Kind != PadElementKind.Spot))
+            if (sizes.TryGetValue(element.Id, out var size) && element.TextSize < size * look.Text - .01) yield return $"'{element.Id}' has {element.TextSize:0.#} of {size * look.Text:0.#}: '{element.Text}'";
+        foreach (var element in shown.Where(element => element.TakesFocus && (element.Box.Width < 48 || element.Box.Height < 48))) yield return $"'{element.Id}' is too small for a finger";
+    }
+
+    /// <summary>Looks at the layer on top with the focus at each of the places, and scrolls what goes on. The look is the one of <see cref="TestLook"/>.</summary>
+    /// <returns>How many pictures were looked at.</returns>
+    private static int Look(PadDriver pad, PadLook look, IReadOnlyList<string?> places, Action<string> bad)
+    {
+        var (stack, seen, words, all) = (pad.Stack, 0, new HashSet<string>(), new HashSet<string>());
+        var page = stack.Top;
+        foreach (var place in places)
+        {
+            if (place is not null) stack.SetFocus(place);
+            pad.Wait(.02);
+            if (!ReferenceEquals(page, stack.Top)) break;
+            var usual = page.Elements();
+            var now = stack.Elements(page);
+            seen++;
+            foreach (var fault in Faults(now, usual, look, page.Layer.CoversWorld)) bad(fault);
+            if (now.FirstOrDefault(element => element.Id == stack.Focus) is { Hidden: true }) bad("the focus is out of sight");
+            // All of the text is there, after the right stick at the latest. A row with the focus elsewhere shows its own.
+            words.UnionWith(Words(now));
+            // With the focus at one place alone the rest of its column may be out of sight.
+            all.UnionWith(Words(places.Count > 1 ? usual : usual.Where(element => element.Kind == PadElementKind.Reading)));
+            var last = now;
+            for (var i = 0; i < 400 && now.Any(element => element.Kind == PadElementKind.Scroll); i++)
+            {
+                stack.Step(new PadFrame(ControllerButtons.None) { RightStick = new Vec2(0, 1) }, PadHoldMode.Hold, .15);
+                var next = stack.Elements(page);
+                if (next.SequenceEqual(last)) break;
+                words.UnionWith(Words(last = next));
+                // Only where a text stands under the places does the stick leave the focus to read it; rows alone never move without it.
+                foreach (var fault in Faults(next, usual, look, page.Layer.CoversWorld)) bad("after the right stick: " + fault);
+                if (next.FirstOrDefault(element => element.Id == stack.Focus) is { Hidden: true } && !next.Any(element => element.Tap?.Action == PadGrowth.More)) bad("the right stick takes the focus out of sight");
+            }
+        }
+        if (all.Where(word => !words.Contains(word) && !words.Any(part => part.Length > 2 && word.Contains(part, StringComparison.Ordinal))).ToArray() is { Length: > 0 } missing) bad("never seen: " + string.Join(" ", missing.Take(8)));
+        return seen;
+    }
+
+    /// <summary>The layer on top as it is now, at the larger sizes of the text: for the installed texts, which the scenes here do not have.</summary>
+    internal static void Larger(PadDriver pad, string where, List<string> faults, bool everyFocus = false)
+    {
+        foreach (var look in new[] { new PadLook(1.25, false), new PadLook(1.5, true) }) TestLook.With(look, () =>
+        {
+            pad.Stack.Type = () => new(look, Measure, GlyphFamily.Xbox);
+            Look(pad, look, everyFocus ? [.. pad.Stack.Top.Elements().Where(element => element.TakesFocus).Select(element => element.Id)] : [pad.Stack.Focus], what => faults.Add($"{where} at {look.Text}: {what}"));
+        });
+        pad.Stack.Type = null;
+        pad.Wait(.02);
+    }
+
+    private static IEnumerable<Func<PadScene>> Scenes() => [.. PadTwiceTests.Scenes(), PadTalkPageTests.Long, PadBagPageTests.Long, PadExchangePageTests.Long, PadTypingPageTests.Cyrillic];
+
+    [TestMethod]
+    public void Every_layer_shows_all_of_its_text_at_every_size_and_with_both_margins()
+    {
+        var (wrong, seen) = (new List<string>(), 0);
+        foreach (var look in Looks) TestLook.With(look, () =>
+        {
+            foreach (var open in Scenes())
+            {
+                var scene = open();
+                var stack = scene.Pad.Stack;
+                stack.Type = () => new(look, Measure, GlyphFamily.Xbox);
+                scene.Pad.Wait(.1);
+                if (stack.Top.Layer.OriginalWindow) continue;
+                void Bad(string what) => wrong.Add($"{look.Text} {(look.Television ? "television" : "screen")}, {scene.Name}, {stack.Focus}: {what}");
+                seen += Look(scene.Pad, look, [.. stack.Top.Elements().Where(element => element.TakesFocus).Select(element => (string?)element.Id).DefaultIfEmpty(null).Take(40)], Bad);
+                foreach (var pill in PadPicture.Pills(stack.Prompts(GlyphFamily.Xbox), Measure, look))
+                    if (pill.Box.X < look.Side || pill.Box.Right > PadPicture.Width - look.Side) Bad($"the prompt '{pill.Words}' stands over the edge");
+            }
+        });
+        Assert.AreEqual("", string.Join("\n", wrong.Distinct().Take(80)) + (wrong.Count > 0 ? $"\n{wrong.Distinct().Count()} faults" : ""));
+        Assert.IsGreaterThan(400, seen);
+    }
+
+    // The line that says the text goes on is itself the finger's way to the rest, and at its end back to the start.
+    [TestMethod]
+    public void A_finger_on_the_line_under_a_text_shows_the_rest_of_it()
+    {
+        var found = 0;
+        TestLook.With(new(1.5, false), () =>
+        {
+            foreach (var open in Scenes())
+            {
+                var scene = open();
+                var stack = scene.Pad.Stack;
+                stack.Type = () => new(new(1.5, false), Measure, GlyphFamily.Xbox);
+                scene.Pad.Wait(.1);
+                string[] Shown() => [.. Words(stack.Elements(stack.Top))];
+                if (stack.Top.Layer.OriginalWindow || stack.Elements(stack.Top).FirstOrDefault(element => element.Tap?.Action == PadGrowth.More) is not { } more) continue;
+                found++;
+                var (page, first, turned) = (stack.Top, Shown(), 0);
+                var finger = new PadFinger(scene.Pad);
+                do { finger.Tap(more.Box.CentreX, more.Box.CentreY); turned++; Assert.IsFalse(turned == 1 && Shown().SequenceEqual(first), scene.Name + ": the finger moved nothing"); }
+                while (!Shown().SequenceEqual(first) && turned < 40);
+                Assert.AreSame(page, stack.Top);
+                Assert.IsLessThan(40, turned, scene.Name + ": it never came back to the start");
+            }
+        });
+        Assert.IsGreaterThan(0, found);
+    }
+
+    // The stick may leave the focus to read a text; any direction brings it back, and a layer opened again starts at its focus.
+    [TestMethod]
+    public void A_direction_and_a_new_look_at_the_layer_bring_the_focus_back()
+    {
+        var (left, opened) = (0, 0);
+        TestLook.With(new(1.5, false), () =>
+        {
+            foreach (var open in Scenes()) foreach (var again in new[] { false, true })
+            {
+                var scene = open();
+                var (stack, page) = (scene.Pad.Stack, scene.Pad.Stack.Top);
+                stack.Type = () => new(new(1.5, false), Measure, GlyphFamily.Xbox);
+                scene.Pad.Wait(.1);
+                if (page.Layer.OriginalWindow || stack.Elements(page).All(element => element.Tap?.Action != PadGrowth.More)) continue;
+                bool Lost() => stack.Focus is { } focus && stack.Elements(page).FirstOrDefault(element => element.Id == focus) is { Hidden: true };
+                for (var i = 0; i < 100; i++) stack.Step(new PadFrame(ControllerButtons.None) { RightStick = new Vec2(0, 1) }, PadHoldMode.Hold, .15);
+                if (!Lost()) continue;
+                stack.Step(new(ControllerButtons.None), PadHoldMode.Hold, .15);
+                if (!again) { left++; stack.Step(new(ControllerButtons.DpadLeft), PadHoldMode.Hold, .15); }
+                else
+                {
+                    opened++;
+                    if (ReferenceEquals(stack.Layers[0], page)) { stack.Follow(PadLayer.World); stack.Follow(page.Layer.Id); }
+                    else { stack.Close(page.Layer.Id); stack.Open(page); }
+                }
+                Assert.AreSame(page, stack.Top);
+                Assert.IsFalse(Lost(), $"{scene.Name}: the focus stays out of view, opened again {again}");
+            }
+        });
+        Assert.IsGreaterThan(0, left);
+        Assert.IsGreaterThan(0, opened);
+    }
+
+    // The plates of the HUD in a round and in calm play, with the slots.
+    [TestMethod]
+    public void The_hud_grows_with_its_text_and_its_plates_do_not_meet()
+    {
+        var round = PadHudTests.Full with { Points = 14, Order = [("Virgil", true), ("Magnus Shale", false), ("Wolf", false), ("Bandit Leader", false), ("Sogg Mead Mug", false)], OrderMore = 3, Companions = [.. PadHudTests.Full.Companions.Take(5)] };
+        var slots = new PadSlotsPageTests.Port();
+        slots.Set[0] = new("Strength of Earth", "5 fatigue");
+        var wrong = new List<string>();
+        foreach (var look in Looks) TestLook.With(look, () =>
+        {
+            foreach (var (name, facts) in new[] { ("round", round), ("calm", round with { Order = [], OrderMore = 0, Fights = false, Points = null }) })
+            {
+                PadElement[] Of(PadLook of) => [.. PadHud.Elements(facts, ["You cannot carry that much more.", "The door is locked."], of.Widths(Measure), of), .. PadSlots.NearElements(slots)];
+                var elements = Of(look);
+                var marks = PadPicture.DrawHud(elements, Measure, look: look);
+                var texts = marks.Where(mark => mark.Kind == PadMarkKind.Text).ToArray();
+                void Bad(string what) => wrong.Add($"{look.Text} {name}: {what}");
+                // At the usual size names of the order are cut already.
+                if (look.Text > 1) foreach (var cut in texts.Where(mark => mark.Text.EndsWith('…') && !mark.Text.StartsWith("Magnus", StringComparison.Ordinal))) Bad("cut " + cut.Text);
+                foreach (var text in texts.Where(mark => mark.Box.X < look.Side || mark.Box.Y < look.Edge || mark.Box.Right > PadPicture.Width - look.Side || mark.Box.Bottom > PadPicture.Height - look.Edge)) Bad($"over the edge {text.Text}");
+                // Only the order of the turns may be a little smaller, where its line has no room for all the names.
+                foreach (var text in texts.Where(mark => mark.Size < (elements.Any(element => element.Id.StartsWith("order", StringComparison.Ordinal) && mark.Text == element.Text) || mark.Text.StartsWith("Magnus", StringComparison.Ordinal) ? 22 : 22 * look.Text - .01))) Bad($"{text.Text} has {text.Size}");
+                var plates = marks.Where(mark => mark.Kind == PadMarkKind.Fill && mark.Colour == PadPicture.Plate).Select(mark => mark.Box).ToArray();
+                for (var i = 0; i < plates.Length; i++) for (var j = i + 1; j < plates.Length; j++) if (Cross(plates[i], plates[j])) Bad($"plates meet {plates[i]} {plates[j]}");
+            }
+        });
+        Assert.AreEqual("", string.Join("\n", wrong.Distinct().Take(40)) + (wrong.Count > 0 ? "\n faults" : ""));
+    }
+
+    // What a choice asks and the line of the names stand over the HUD of a round, with a long name whose turn it is and the lamps of the points.
+    [TestMethod]
+    public void The_layers_over_the_world_leave_the_plates_of_the_hud_free()
+    {
+        var checkedPages = 0;
+        foreach (var look in Looks.Where(look => look.Text > 1)) TestLook.With(look, () =>
+        {
+            var measure = look.Widths(Measure);
+            foreach (var turn in new[] { PadHudTests.Full with { Points = 14, Companions = [] }, PadHudTests.Full with { Points = null, Acting = "The Keeper of the Lighthouse", Companions = [] } })
+            {
+                var hud = PadHud.Elements(turn, [], measure, look).Where(element => element.Id is "turn" or "stock" or "poison" || element.Id.EndsWith("health", StringComparison.Ordinal) || element.Id == "fatigue").ToArray();
+                Assert.IsTrue(hud.Any(element => element.Id == "turn"));
+                var near = PadSlots.NearElements(new PadSlotsPageTests.Port());
+                foreach (var element in hud) Assert.IsFalse(near.Any(slot => Cross(slot.Box, element.Box)), $"{look.Text}: {element.Id} meets the slots");
+                foreach (var open in PadChoicePageTests.Scenes().Concat(PadNamesPageTests.Scenes()))
+                {
+                    var scene = open();
+                    scene.Pad.Stack.Type = () => new(look, Measure, GlyphFamily.Xbox);
+                    scene.Pad.Wait(.1);
+                    foreach (var element in scene.Pad.Stack.Elements(scene.Pad.Stack.Top).Where(element => element.Id is "asks" or "line"))
+                    {
+                        checkedPages++;
+                        Assert.IsFalse(hud.Any(plate => Cross(plate.Box, element.Box)), $"{look.Text} {scene.Name}: {element.Id} {element.Box}");
+                    }
+                }
+            }
+        });
+        Assert.IsGreaterThan(8, checkedPages);
+    }
+
+    // The foe close beside the hero in the middle, the HUD of a round and the slots around them.
+    [TestMethod]
+    public void The_plate_of_a_foe_is_as_large_as_it_can_stand_free()
+    {
+        var facts = PadHudTests.Full with { Points = 8, Companions = [], News = [] };
+        var target = new PadWorldTarget(default, "Ailing Wolf", [("Takes", "5 of 8 points"), ("Chance", "41%"), ("Aimed at", "body"), ("Reaction: 0 (Hatred)", "Level: 1"), ("Health", "100%"), ("Fatigue", "100%")], new(1000, 456, 68, 68), new(985, 500, 98, 48));
+        var sizes = new List<double>();
+        foreach (var look in new[] { PadLook.Usual, new PadLook(1.25, false), new PadLook(1.5, false) }) TestLook.With(look, () =>
+        {
+            PadMeasure measure = look.Widths(Measure);
+            PadBox[] keep = [new(925, 470, 70, 120), .. PadHud.Elements(facts, [], measure, look).Concat(PadSlots.NearElements(new PadSlotsPageTests.Port())).Select(element => element.Box)];
+            var plate = new PadTargetPlate();
+            IReadOnlyList<PadElement> Now() => [.. PadGrowth.Sized(plate.Elements(target, new("Attack", true), ControllerButtons.A, keep, new(32, 32, 1856, 930), GlyphFamily.Xbox, measure, look), false, new(look, Measure, GlyphFamily.Xbox))];
+            var elements = Now();
+            foreach (var element in elements) Assert.IsFalse(keep.Any(other => PadPlate.Meet(element.Box, other)), $"{look.Text}: {element.Id} {element.Box}");
+            Assert.IsFalse(PadPicture.DrawHud(elements, Measure, look: look).Any(mark => mark.Text.EndsWith('…')), $"{look.Text}: cut");
+            CollectionAssert.AreEqual(elements.ToArray(), Now().ToArray(), "it stands still");
+            sizes.Add(elements.Single(element => element.Id == "line 1").TextSize);
+        });
+        Assert.AreEqual(22, sizes[0]);
+        Assert.IsTrue(sizes[1] >= 22 && sizes[2] >= 22, string.Join(" ", sizes));
+        Console.WriteLine("sizes " + string.Join(" ", sizes));
+    }
+
+    // The rule of the Steam Deck: 9 pixels at the least, 12 are advised.
+    [TestMethod]
+    public void At_1280_x_800_every_text_is_above_the_floor_of_the_rules()
+    {
+        var scale = PadPicture.Place(1280, 800).Scale;
+        foreach (var open in Scenes())
+            foreach (var mark in PadPicture.Draw(open().Pad.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure).Where(mark => mark.Text.Length > 0 && mark.Kind is PadMarkKind.Text or PadMarkKind.Sign))
+                Assert.IsGreaterThanOrEqualTo(12, mark.Size * scale, mark.Text);
+    }
+
+    [TestMethod]
+    public void The_usual_look_changes_nothing()
+    {
+        foreach (var open in PadTwiceTests.Scenes())
+        {
+            var stack = open().Pad.Stack;
+            stack.Type = () => new(PadLook.Usual, Measure, GlyphFamily.Xbox);
+            var usual = stack.Top.Elements();
+            CollectionAssert.AreEqual(usual.ToArray(), stack.Elements(stack.Top).ToArray());
+            Assert.IsTrue(usual.All(element => element is { Larger: 1, DetailBelow: false }));
+        }
+    }
+}

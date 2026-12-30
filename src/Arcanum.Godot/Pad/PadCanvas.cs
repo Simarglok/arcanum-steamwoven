@@ -74,11 +74,10 @@ internal sealed partial class PadCanvas : CanvasLayer
 
     /// <summary>Shows the layers as they are now.</summary>
     /// <param name="opacity">Less than 1 while a rest darkens the screen.</param>
-    /// <param name="lineFrom">Where the line of prompts is free from: the HUD stands at its left end.</param>
-    public void Show(PadStack layers, GlyphFamily family, PadHoldMode holds, float opacity, double lineFrom)
+    public void Show(PadStack layers, GlyphFamily family, PadHoldMode holds, float opacity)
     {
         var resized = Fit();
-        var marks = PadPicture.Draw(layers, family, holds, Measure, lineFrom);
+        var marks = PadPicture.Draw(layers, family, holds, Measure);
         Texture2D?[] pictures = [.. marks.Where(mark => mark.Kind == PadMarkKind.Picture).Select(mark => Picture(mark.Text))];
         if (resized || !marks.SequenceEqual(Marks) || !pictures.SequenceEqual(_pictures)) { (Marks, _pictures) = (marks, pictures); _view.QueueRedraw(); }
         PadMark[] reach = [.. marks.Where(mark => mark is { Kind: PadMarkKind.Reach, Reach.Count: > 0 })];
@@ -109,10 +108,10 @@ internal sealed partial class PadCanvas : CanvasLayer
     }
 
     /// <summary>Draws the HUD, laid out by the widths of this canvas's font.</summary>
-    public void ShowHud(Func<PadMeasure, IReadOnlyList<PadElement>> layOut, GlyphFamily family)
+    public void ShowHud(Func<PadMeasure, IReadOnlyList<PadElement>> layOut, GlyphFamily family, PadLook look)
     {
         var resized = Fit();
-        var marks = PadPicture.DrawHud(layOut(Measure), Measure, family);
+        var marks = PadPicture.DrawHud(layOut(look.Widths(Measure)), Measure, family, look);
         if (resized || !marks.SequenceEqual(Marks)) { Marks = marks; _view.QueueRedraw(); }
     }
 

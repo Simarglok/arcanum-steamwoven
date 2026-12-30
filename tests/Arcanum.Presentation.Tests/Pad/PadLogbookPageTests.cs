@@ -36,6 +36,7 @@ public sealed class PadLogbookPageTests
         public IReadOnlyList<AreaMessageEntry> Messages => Log.History;
         public int MessagesKept => Log.Kept;
         public double Measure(string text, double size, bool heavy) => Game.Measure(text, size, heavy);
+        public PadLook Look => TestLook.Now;
         public AreaLogbookView Of(AreaLogbookTab tab) => new(tab, Entries.GetValueOrDefault(tab) ?? [], false, null);
         private static AreaLogbookEntry Quest(int number, string state, AreaLogbookStyle style) => new(number, number, Date, state, $"Errand {number}", style);
     }
@@ -203,7 +204,7 @@ public sealed class PadLogbookPageTests
         string Text(MesMessage? message) => message is not null && MesText.Decode(message, MesTextProfile.Windows1252) is { Status: MesDecodeStatus.Decoded } decoded ? decoded.Text! : "";
         string Longest(int first, int count) => Enumerable.Range(first, count).Select(number => Text(texts.UiLine(number))).MaxBy(text => text.Length)!;
         var (date, state) = ($"{Longest(LogbookTexts.FirstMonthMessage + 1, 12)} 30, 1885  12:59pm    ", Longest(LogbookTexts.FirstStateMessage + 1, 6));
-        var (book, page, _, _) = Open();
+        var (book, page, _, pad) = Open();
         var (counts, longest, faults) = (new Dictionary<AreaLogbookTab, int>(), 0, new List<string>());
         void Check(AreaLogbookTab tab, int number, string text, string over, string? word)
         {
@@ -216,6 +217,7 @@ public sealed class PadLogbookPageTests
             if (body.Text != text.Trim()) faults.Add($"{tab} {number} shows another text");
             if (PadPicture.TextHeight(body.Text, body.Box.Width, body.TextSize, false, book.Measure) > body.Box.Height) faults.Add($"{tab} {number} of {text.Length} letters is cut");
             if (title is not null && book.Measure(title.Text, title.TextSize, true) + book.Measure(title.Detail, title.TextSize, true) + 14 > title.Box.Width) faults.Add($"{tab} {number}: the date is cut");
+            PadTextSizeTests.Larger(pad, $"{tab} {number}", faults);
         }
         for (var quest = LogbookTexts.FirstQuest; quest <= LogbookTexts.LastQuest; quest++) foreach (var wit in new[] { 1, 20 }) Check(AreaLogbookTab.Quests, quest, Text(texts.QuestDescription(quest, wit)), date, state);
         for (var rumor = 0; rumor < 3000; rumor++) foreach (var wit in new[] { 1, 20 }) Check(AreaLogbookTab.Rumors, rumor, Text(texts.RumorText(rumor, wit)), date, null);

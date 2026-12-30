@@ -25,6 +25,7 @@ public sealed class PadExchangePageTests
         public List<string> Orders { get; } = [];
         public bool Contents { get; set; }
         public bool Open { get; set; } = true;
+        public string Article { get; set; } = "The ";
         public int Opening { get; set; } = 1;
         public string Partner => "Chest";
         public string Holder { get; set; } = "chest";
@@ -37,7 +38,7 @@ public sealed class PadExchangePageTests
         };
         public AreaInventoryTexts Texts { get; } = AreaInventoryTexts.Project("test");
         public SessionItemType? TypeOf(string item) => SessionItemType.Generic;
-        public AreaItemDescription? Describe(string item, bool focused) => new(null, "The " + item, AreaMessageColour.White) { Lines = new(Weight: "Weight: 40 stone") };
+        public AreaItemDescription? Describe(string item, bool focused) => new(null, Article + item, AreaMessageColour.White) { Lines = new(Weight: "Weight: 40 stone") };
         public void LookAway() { }
         public AreaExchangeForecast? Forecast(string item, bool take) => Refused.TryGetValue((item, take), out var why) ? new(why) : !take ? new(SessionInsertVerdict.Accepted)
             : item == "coins" ? new(SessionInsertVerdict.Accepted, Joins: true) : new(SessionInsertVerdict.Accepted, new InventoryGridItem(57, 2, 3));
@@ -66,6 +67,12 @@ public sealed class PadExchangePageTests
         stack = new(PadOriginalPage.Pages(() => { }, frame, page));
         stack.Follow(page.Layer.Id);
         return (game, page, stack, new PadDriver(stack).Wait(.05), frame);
+    }
+
+    internal static PadScene Long()
+    {
+        var (game, _, _, pad, _) = Open(set: game => { game.Article = "Magnificently Engraved Dwarven Ceremonial "; game.Theirs.AddRange(Enumerable.Range(1, 14).Select(i => ($"thing {i}", 0))); });
+        return new("long names in a chest", pad, () => string.Join(", ", game.Orders), () => { });
     }
 
     internal static IEnumerable<Func<PadScene>> Scenes()

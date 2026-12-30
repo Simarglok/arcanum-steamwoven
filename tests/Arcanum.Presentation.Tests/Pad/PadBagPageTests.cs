@@ -50,6 +50,7 @@ public sealed class PadBagPageTests
         public int Gold { get; set; } = 120;
         public int GoldSlot { get; set; } = 109;
         public bool Choosing;
+        public string Article { get; init; } = "The ";
         /// <summary>A scroll opens the choice of a thing.</summary>
         public bool Asks;
 
@@ -69,7 +70,7 @@ public sealed class PadBagPageTests
         public AreaItemDescription? Describe(string item, bool focused)
         {
             if (focused && (Looked.Count == 0 || Looked[^1] != item)) Looked.Add(item);
-            return Silent.Contains(item) && focused ? null : new(null, "The " + item, item == "ring" ? AreaMessageColour.Magick : AreaMessageColour.White) { Lines = new(Speed: "Speed: 5", Second: "D: 1-" + item.Length, Weight: "Weight: 40 stone", HitPoints: focused && item == "dagger" ? "7/9" : "") };
+            return Silent.Contains(item) && focused ? null : new(null, Article + item, item == "ring" ? AreaMessageColour.Magick : AreaMessageColour.White) { Lines = new(Speed: "Speed: 5", Second: "D: 1-" + item.Length, Weight: "Weight: 40 stone", HitPoints: focused && item == "dagger" ? "7/9" : "") };
         }
         public int Away { get; private set; }
         public void LookAway() => Away++;
@@ -124,6 +125,17 @@ public sealed class PadBagPageTests
         void Follow() => stack.Follow(bag.Choosing ? PadPages.BagChoice : frame.Screen(bag.Game.Window));
         Follow();
         return (bag, stack, new PadDriver(stack).Wait(.05), Follow);
+    }
+
+    /// <summary>Things with names as long as the longest of the game.</summary>
+    internal static PadScene Long()
+    {
+        var bag = new Bag { Article = "Magnificently Engraved Dwarven Ceremonial " };
+        var frame = new PadPageFrame(bag.Game);
+        PadStack stack = null!;
+        stack = new(PadOriginalPage.Pages(() => { }, frame, new PadBagPage(bag, frame, false, () => stack)));
+        stack.Follow(frame.Screen(bag.Game.Window));
+        return new("long names in the bag", new PadDriver(stack).Wait(.05), () => string.Join(", ", bag.Orders), () => { });
     }
 
     internal static IEnumerable<Func<PadScene>> Scenes()

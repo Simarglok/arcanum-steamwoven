@@ -11,7 +11,7 @@ namespace Arcanum.Presentation;
 /// Morph30 art font 327). A label is drawn three times: black at (−1, −1), brown at (+1, +1) and the face colour at (0, 0); the face is
 /// dark red, bright red while the pointer is over the button (event 2, back on event 3). The hit area is the label's measured size.
 /// ARC-UI-059: the options window (6) is drawn the same way over its own background 556 `OptionsMenuBack` (800 × 600), its page
-/// buttons (window flags 0xD) at x 130, in the original four at y 221 + 40 × i, here five closer together (descriptor 0x5C44A0, button table 0x5C43D0; ledger MW7); its page's controls stand
+/// buttons (window flags 0xD) at x 130, in the original four at y 221 + 40 × i, here six closer together (descriptor 0x5C44A0, button table 0x5C43D0; ledger MW7); its page's controls stand
 /// in two columns of four slots (0x589280, MW8), each drawn in its own art (ARC-UI-061, <see cref="AreaOptionsControlLayout"/>). Godot-free.
 /// </summary>
 public static class AreaMenuArtLayout
@@ -19,8 +19,8 @@ public static class AreaMenuArtLayout
     public const int ScreenWidth = 800, ScreenHeight = 600;
     public const int MainArt = 329, SinglePlayerArt = 331, FontArt = 327;
     public const int ButtonX = 410, FirstButtonY = 143, ButtonStep = 50;
-    // The original's four buttons stand at y 221 + 40 × i; the fifth, Controls, makes the rows closer so that all stay inside the plaque of the background.
-    public const int OptionsArt = 556, OptionsButtonX = 130, OptionsFirstButtonY = 213, OptionsButtonStep = 34;
+    // The original's four buttons stand at y 221 + 40 × i; the pages Controls and Gamepad make the rows closer, so that the letters of all six stay inside the plaque of the background, 10 rows from its edges.
+    public const int OptionsArt = 556, OptionsButtonX = 130, OptionsFirstButtonY = 206, OptionsButtonStep = 30;
 
     /// <summary>The x of the options page's two slot columns (0x5CCD38) and the y of their four rows (0x5CCD58).</summary>
     public static IReadOnlyList<int> OptionsSlotColumns { get; } = [261, 531];

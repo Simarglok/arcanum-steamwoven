@@ -21,7 +21,8 @@ public sealed class PadSlotsPageTests
         public int? Own { get; set; }
         public bool HasNames { get; set; } = true;
         public GlyphFamily Family { get; set; } = GlyphFamily.Xbox;
-        public double Measure(string text, double size, bool heavy) => text.Length * size * .5;
+        public double Measure(string text, double size, bool heavy) => text.Length * size * .5 * TestLook.Now.Text;
+        public PadLook Look => TestLook.Now;
         public void Use(int place) { Done.Add("use " + (place + 1)); OnUse?.Invoke(place); }
         public void Tell(string text) => Done.Add("tell " + text);
         public void OpenNames() => Done.Add("names");
@@ -37,7 +38,8 @@ public sealed class PadSlotsPageTests
         public IReadOnlyList<PadBox> KeepInView => [];
         public PadBox Free => new(96, 54, 1728, 912);
         public GlyphFamily Family => GlyphFamily.Xbox;
-        public double Measure(string text, double size, bool heavy) => text.Length * size * .5;
+        public double Measure(string text, double size, bool heavy) => text.Length * size * .5 * TestLook.Now.Text;
+        public PadLook Look => TestLook.Now;
         public void Step(int by) => Done.Add("step");
         public void MoveMark(Arcanum.Simulation.Movement.NeighborDirection to) => Done.Add("mark");
         public bool PointAt(double x, double y) => false;
