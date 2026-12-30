@@ -182,10 +182,11 @@ damage apply (0x4B4390) with no attacker (GT194/GT195, ledger OD3, OD4, OD7–OD
   runs `AttackObject` with the hero's worn items. Since ARC-COMBAT-015 "within reach" is the attack goal's reach test (ledger RH1):
   also a clear line of fire from the hero's tile, for every weapon, so an object next to the hero across a wall edge or behind
   cover worth 26 or more has no approach and ends the goal at once (AP4); a farther one is approached. The attack repeats while the object stays whole and stops when it breaks.
-  Stopping at a break is the viewer's own choice, not read in the executable: a busted window or a spared junk pile would break
-  again on every further hit (ODA3).
+  The original stops there too (0x429760, ledger [R6245-2](../research/ledger/ARC-COMBAT-6245.md)), except on a junk pile, whose busted mark its break never sets.
   This is the original's click (ledger OD14). Without Alt, the object is used as out of combat. An item on the ground is
-  picked up and a trap walked to, as the original does, so neither is attacked by a click. The status line names the hit and
+  picked up and a trap walked to, as the original does, so neither is attacked by a click. The hero hits an item on the ground
+  with a throw from the game cursor, whoever laid it there: the map, the hero or a script (ARC-COMBAT-6245, ledger
+  [R6245-1, R6245-3](../research/ledger/ARC-COMBAT-6245.md)). The status line names the hit and
   the break (and a trap that goes off, ARC-COMBAT-011), and the log prints `ARC-COMBAT-008 object-attack-hit`.
 - **Wear in play.** The hero's attack on an NPC (`AttackCritter`) now passes both sides' worn items with their durability
   values, so armour and weapon wear happen in play:
