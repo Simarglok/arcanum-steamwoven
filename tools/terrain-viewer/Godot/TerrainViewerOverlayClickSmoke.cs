@@ -33,7 +33,7 @@ public partial class ViewerToolsApp
         for (var i = 0; i < 400 && (_spellGoal is not null || Main() is not null); i++) frame();
         nextTurn();
         PressUnder("strength-of-earth");
-        // The spell ends as by a click on its slot of the maintain bar and takes its effect along: the later stages find the hero as before.
+        // The spell ends as by a click on its slot of the maintain bar and takes its effect along: neither stays for the later stages.
         for (var slot = 0; slot < MaintainBarRules.Slots; slot++)
             if (MaintainBarRules.Hovered(session.QueryMaintainBar(), slot) is not null) caster.StopMaintainedSpell(slot);
         for (var i = 0; i < 200 && Overlays().Length > 0; i++) frame();
