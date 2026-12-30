@@ -68,6 +68,8 @@ public sealed partial class PadTurnTests
         public CellCoord FoeCell { get; }
         public List<(string What, int Cost, AreaHeroCharge Charge)> Charges { get; } = [];
         public int Swings { get; private set; }
+        /// <summary>What plays the glow of a spell, once one is put on.</summary>
+        public AreaEyeCandyHost? Glow { get; set; }
         /// <summary>The turns begun when the order was planned.</summary>
         public long TurnsBegun { get; }
         public GameSessionOwner Session => _f.Session;
@@ -92,7 +94,7 @@ public sealed partial class PadTurnTests
             _live.UseGait(run ? MovementGait.Run : MovementGait.Walk);
             // Num Lock leaves a walk with Ctrl what it is, a run.
             _live.Input = new(false, NumLockRun: run);
-            _step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => null), null, null, null, null, null, () => _live.Runs) };
+            _step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => null), null, null, null, null, () => Glow, () => _live.Runs) };
             _world = new(AreaAiHostRebindTests.Map, () => AreaCombatScan.Order([new(SessionCombatant.Hero, Start, 0, null), new(Foe, Cells(2), 0, FoeKey)]),
                 entity => entity == Foe.Entity ? new SessionCombatantFacts { Speed = 7, Life = new LifeFacts() } : null);
             // The kit has 20 frames a second and its body is one frame behind the goals: slow steps keep that under half a step, as the client's frames do.
@@ -199,8 +201,8 @@ public sealed partial class PadTurnTests
             return this;
         }
 
-        /// <summary>A run of his own goes on; the foe's death is played by nobody here.</summary>
-        public bool Acts => Session.QueryGoals().RunsOf(SessionSpellCaster.Hero).Length > 0;
+        /// <summary>A run of his own goes on, a spell's glow apart; the foe's death is played by nobody here.</summary>
+        public bool Acts => Session.QueryGoals().RunsOf(SessionSpellCaster.Hero).Any(run => run.Bottom.Goal != GoalType.EyeCandy);
 
         private void UntilStill()
         {

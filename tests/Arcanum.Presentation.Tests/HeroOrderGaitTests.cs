@@ -1,8 +1,10 @@
+using Arcanum.Session;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
+using Arcanum.World.Tests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Presentation.Tests;
@@ -47,5 +49,26 @@ public sealed partial class PadTurnTests
         Assert.AreEqual(new CellCoord(23, 20), fight.At);
         var steps = fight.Charges.Take(2).Select(c => c.Cost).ToArray();
         CollectionAssert.AreEqual(new[] { cell, cell }, steps, string.Join(", ", fight.Charges));
+    }
+
+    // The glow of a kept spell stands in a lower slot than the walk the order gives up: the step under way stays paid as a walk, the way to the thing is a run's.
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void AnItemUseOverAWalkUnderAGlowPaysEachStepOnce(RuleMode rules)
+    {
+        using var fight = new Fight(rules) { AlwaysRun = false };
+        fight.Glow = KeptSpellGlowTests.Glow(fight.Session, SessionSpellCaster.Hero);
+        Assert.AreEqual(HeroRequestOutcome.Done, fight.Order(new WalkRequest(new(24, 20), Ctrl: false)));
+        fight.UntilStepFrom(new(20, 20));
+        Assert.AreEqual(GoalType.EyeCandy, fight.Session.QueryGoals().FirstRunOf(SessionSpellCaster.Hero)!.Bottom.Goal, "setup: the glow stands in the lower slot");
+
+        Assert.AreEqual(HeroRequestOutcome.Done, fight.Order(new UseItemRequest("kit:7", "thing", Ctrl: false, Shift: false)));
+        Assert.AreEqual(GoalType.UseItem, fight.Main, "the walk is given up");
+        fight.Finish();
+
+        Assert.AreEqual(new CellCoord(23, 20), fight.At);
+        CollectionAssert.AreEqual(new[] { 2, 1, 1 }, fight.Charges.Take(3).Select(c => c.Cost).ToArray(), string.Join(", ", fight.Charges));
+        Assert.AreEqual(GoalType.EyeCandy, fight.Session.QueryGoals().FirstRunOf(SessionSpellCaster.Hero)!.Bottom.Goal, "the glow goes on");
     }
 }

@@ -8,8 +8,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// The glow of a kept spell that began before what a critter does now stands in a lower slot of the goal table. In Steamwoven it hides nothing from the town route, a press on an attacker, the
-/// hero's blow back and the end of combat mode; Original reads the first run only (<see cref="CombatAnomalyProfile.OverlayHidesRun"/>, ledger R6709).
+/// The glow of a kept spell that began before what a critter does now stands in a lower slot of the goal table. In Steamwoven it hides nothing from the town route, a click on the ground during it,
+/// a new destination for an NPC's walk, a press on an attacker, the hero's blow back and the end of combat mode; Original reads the first run only (<see cref="CombatAnomalyProfile.OverlayHidesRun"/>, ledger R6709).
 /// </summary>
 [TestClass]
 public sealed class KeptSpellGlowTests
@@ -18,11 +18,12 @@ public sealed class KeptSpellGlowTests
     private const int Entry = 309; // the loop of Entangle; any entry that plays until its spell ends does
 
     // What the viewer and the quest kit do for a spell's eye candy that plays until the spell ends.
-    internal static void Glow(GameSessionOwner session, string critter)
+    internal static AreaEyeCandyHost Glow(GameSessionOwner session, string critter)
     {
         var effects = new AreaEyeCandyHost(session, i => i == Entry ? new(0x1000, SpellEyeCandyFlags.Animates | SpellEyeCandyFlags.Foreground | SpellEyeCandyFlags.Forever, -1, null, (0, 0, 0), 0) : null,
             (_, _) => new(10, 7, 50, 0, true, true));
         Assert.IsTrue(effects.Play(critter, Entry, 0, 0));
+        return effects;
     }
 
     private static void Starts(GameSessionOwner session, string critter, GoalFrame goal) =>
