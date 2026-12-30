@@ -14,7 +14,7 @@ public partial class ViewerToolsApp
 {
     /// <summary>
     /// The native stages "stick-door" (the town) and "stick-door-inside" (an interior), only when named, with a hero: the stick of a simulated pad leads the hero through a shut door that is not locked, walking, running and prowling,
-    /// straight and aslant from the tile before it. A push along the wall and a tap open nothing, a locked door tells it once and stays shut, and the same way by the keyboard opens the door by the step as before.
+    /// straight and aslant from the tile before it. A push along the wall and a tap open nothing, a locked door tells it once and stays shut, a round takes 2 points for the door, and the walk of a click opens it by the step as before.
     /// </summary>
     private void RunStickDoorSmoke(string stage)
     {
@@ -58,10 +58,10 @@ public partial class ViewerToolsApp
             .First(v => DiagnosticGridActor.Resolve(v, _worldSettings.InvertActorX, _worldSettings.InvertActorY) == way);
         var (settings, focused, simulated, testTime, numLock) = (_gameSettings, _worldFocused, _worldFocusSimulationForSelfTest, _worldTestTime, _numLockRun);
         var tenths = 0L;
-        void Frame(Vec2 stick, Vec2 keys = default)
+        void Frame(Vec2 stick)
         {
             TickAreaClock(_portalSmokeHostMs += 100);
-            WorldFrameForSelfTest(new(-1, default) { KeyboardActor = keys, KeyboardActorHeld = keys.Length > 0 }, new[] { StickLevel(stick) }, .1, true, SimulationTime.At(++tenths, 10));
+            WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(stick) }, .1, true, SimulationTime.At(++tenths, 10));
         }
         void Place(CellCoord at)
         {
@@ -125,20 +125,39 @@ public partial class ViewerToolsApp
             Place(far);
             var locked = session.QueryOpenable(portals.Openable(door), door.Baseline).Locked;
             Require(session.SetOpenableLocked(session.Version, portals.Openable(door), door.Baseline, true).Disposition == GameSessionDisposition.Changed && portals.Decide(session, door) == AreaPortalUse.Locked, $"the door is locked: flags {door.Baseline.Flags:x}, {portals.Decide(session, door)}");
-            var told = 0;
-            for (var i = 0; i < 60; i++) { Frame(Stick(toward) * .6); if (_portalNotice.Length > 0) { told++; Require(_portalNotice.EndsWith(": Locked", StringComparison.Ordinal), $"it is locked: '{_portalNotice}'"); _portalNotice = ""; } }
+            var (told, last, left) = (0, "", false);
+            for (var i = 0; i < 60 && !Beyond(); i++) { Frame(Stick(toward) * .6); if (_portalNotice.Length > 0) { told++; last = _portalNotice; left |= last.EndsWith(": Opened", StringComparison.Ordinal); _portalNotice = ""; } }
             var lockedCell = Cell();
             Frame(default);
             session.SetOpenableLocked(session.Version, portals.Openable(door), door.Baseline, locked);
-            // From the inside the original lets him out of a locked house, so the door may open there.
-            if (told > 0) Require(told == 1 && Shut() && lockedCell == stand, $"the locked door told it once and stayed shut: {told} times, at {lockedCell}");
-            done.Add(told > 0 ? "locked" : "locked: he leaves the house");
+            // From the inside the original lets him out of a locked house.
+            Require(told == 1 && (left ? Beyond() : last.EndsWith(": Locked", StringComparison.Ordinal) && Shut() && lockedCell == stand), $"the locked door told it once and stayed shut, or let him out: told {told}, he stands at {lockedCell}, '{last}'");
+            done.Add(left ? "locked: he leaves the house" : "locked");
 
-            // The keyboard's walk is the one from before: the step opens the door.
+            // A round: the door takes the 2 points of a use, once. The pad's own turn moves a marker, so the stick walks him there only with the original's windows.
+            Place(stand);
+            _gameSettings = settings with { Control = ControlChoice.Original }; ResetControllersForSelfTest(); ConfigureControllers(); SelectSimulatedPadForSelfTest();
+            var turns = _turnBasedSetting; _turnBasedSetting = true;
+            try
+            {
+                if (!HeroInCombatMode) ToggleCombatMode();
+                bool Heros() => session.QueryCombatRound() is { Actor.IsHero: true } && _worldGate.IsOpen;
+                for (var i = 0; i < 60 && !Heros(); i++) Frame(default);
+                Require(Heros(), $"a round with the hero's turn: {session.QueryCombatRound()?.Actor}, {_combatModeNotice}");
+                var points = session.QueryCombatRound()!.ActionPoints;
+                for (var i = 0; i < 40 && Shut(); i++) Frame(Stick(toward) * .6);
+                Require(!Shut() && _portalNotice.EndsWith(": Opened", StringComparison.Ordinal), $"the door opened in the round: '{_portalNotice}', {HeroUseState(session)}");
+                Require(session.QueryCombatRound() is { Actor.IsHero: true } now && points - now.ActionPoints == 2, $"it took 2 of {points} points: {session.QueryCombatRound()?.ActionPoints} left");
+                done.Add("round");
+            }
+            finally { if (HeroInCombatMode) ToggleCombatMode(); session.EndCombatRound(session.Version); _turnBasedSetting = turns; }
+
+            // The walk of a mouse click is the one from before: the step opens the door.
             Place(far);
-            for (var i = 0; i < 80 && !Beyond(); i++) Frame(default, Stick(toward));
-            Require(Beyond() && !_portalNotice.EndsWith(": Opened", StringComparison.Ordinal), $"the keyboard's walk goes through by the step: {Cell()}, '{_portalNotice}'");
-            done.Add("keyboard");
+            Require(HeroRequests.Apply(new WalkRequest(Next(stand, toward), Ctrl: false)).Outcome == HeroRequestOutcome.Done, "a click walks him through");
+            for (var i = 0; i < 80 && !Beyond(); i++) Frame(default);
+            Require(Beyond() && !_portalNotice.EndsWith(": Opened", StringComparison.Ordinal), $"the walk of a click goes through by the step: {Cell()}, '{_portalNotice}'");
+            done.Add("click");
             Place(far);
             GD.Print((stage == "stick-door" ? "native-smoke stick-door PASS " : "native-smoke stick-door-inside PASS ") + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, door.Entity, Way = toward.ToString(), Aslant = slanting.ToString(), Done = done }));
         }

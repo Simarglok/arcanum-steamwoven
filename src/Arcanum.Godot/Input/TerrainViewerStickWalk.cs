@@ -48,17 +48,12 @@ public partial class TerrainViewerApp
         }
         // The stick takes over at once: what the hero was walking to or doing is replaced, as a click replaces it. Only the use of the door he is pushed at goes on.
         var uses = _pad.StickPushed && _pad.Doors.Uses(host);
-        if (!uses) CancelAreaUseApproach("the stick took over");
-        CancelTalkApproach("the stick took over"); CancelInventoryApproach("the stick took over"); CancelAreaAttack("the stick took over");
+        if (!uses) { CancelAreaUseApproach("the stick took over"); CancelInventoryApproach("the stick took over"); }
+        CancelTalkApproach("the stick took over"); CancelAreaAttack("the stick took over");
         var turned = !_stickHeld || _stickAsked?.Direction != d;
         if (turned && !uses) CancelPortalApproach("the stick took over", keepArmed: true);
         var push = _pad.StickPushed && host is not null ? _pad.Doors.Follow(grid, _areaDoors, host, HeroRequests, d, time) : default;
-        if (push.Move == StickDoorMove.Stands)
-        {
-            // The walk of the old direction ends, the one that brings him to the door does not.
-            if (turned) HeroRequests.Apply(new ReleaseWalkRequest());
-            _stickAsked = (d, runs, time);
-        }
+        if (push.Move == StickDoorMove.Stands) _stickAsked = (d, runs, time);
         else if (action == HeroInputRules.HeldStickAction.Ask || push.Changed)
         {
             _stickAsked = (d, runs, time);

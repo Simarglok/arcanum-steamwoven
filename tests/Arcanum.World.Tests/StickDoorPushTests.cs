@@ -56,7 +56,7 @@ public sealed class StickDoorPushTests
         public bool SetWalkTarget(CellCoord tile, bool run, bool held, bool slows) => false;
         public void InterruptOrdinary(string why) { }
         public void StartTurn(int rotation) => host.Turn(rotation);
-        public bool EndHeldWalk() => false;
+        public bool EndHeldWalk() => host.EndHeldWalk("test");
         public bool StartOpenDoor(string door) => host.OpenDoor(door);
     }
 
@@ -116,6 +116,9 @@ public sealed class StickDoorPushTests
             }
             return step;
         }
+
+        /// <summary>One frame in which no goal takes a step.</summary>
+        public StickDoorStep Look(NeighborDirection direction) => Push.Follow(Grid, Doors, Hero, _requests, direction, SimulationTime.At(++_ms, 1000));
 
         public void LetGo(long ms = 20) { Push.Release(); for (long t = 0; t < ms; t += 20) { _step.AdvanceHost(20); _ms += 20; } }
         public CellCoord? Target(NeighborDirection direction) => HeroInputRules.HeldWalkTarget(StickDoorPush.StepCell(Grid), direction, Push.Before(Grid, Doors, direction, _ => true));
@@ -251,6 +254,18 @@ public sealed class StickDoorPushTests
         Assert.IsNull(f.Target(Ahead));
         f.Hold(Ahead, 600);
         Assert.IsTrue(f.Target(Ahead) is { Y: > 11 });
+    }
+
+    [TestMethod]
+    public void AWalkAskedForWhileTheDoorStoodOpenEndsWhenItShutsAndTheOneToTheDoorGoesOn()
+    {
+        using var f = new Fixture { Trap = true };
+        f.Hero.Walk(Before, run: false, held: true);
+        Assert.AreEqual(StickDoorMove.Stands, f.Look(Ahead).Move);
+        Assert.IsNotNull(f.Hero.WalkRun, "the walk that ends before the door");
+        f.Hero.Walk(new(10, 15), run: false, held: true);
+        f.Look(Ahead);
+        Assert.IsNull(f.Hero.WalkRun, "one that leads through the shut door");
     }
 
     [TestMethod]
