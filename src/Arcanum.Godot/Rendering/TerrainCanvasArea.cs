@@ -585,11 +585,11 @@ public partial class TerrainCanvas
         lap?.Step("chunks");
         if (AreaTerrainChunksEnabled && _areaChunks is not null)
         {
-            var raster = AreaDrawItem.RasterTransform(GetViewport());
-            var exact = ChunkLevel(raster);
+            var chunkRaster = AreaDrawItem.RasterTransform(GetViewport());
+            var exact = ChunkLevel(chunkRaster);
             var chunks = _areaChunks.Intersecting(world.Position.X, world.Position.Y, world.Size.X, world.Size.Y).ToArray();
             // The textures of the view, one a chunk or one a channel of a mixed chunk, must fit the budget together.
-            var fitting = AreaChunkLevels.For(chunks.Length, exact, raster.X.X);
+            var fitting = AreaChunkLevels.For(chunks.Length, exact, chunkRaster.X.X);
             if (fitting is not null)
             {
                 foreach (var chunk in chunks)
@@ -597,7 +597,7 @@ public partial class TerrainCanvas
                     var channels = AreaChunkChannels(chunk);
                     foreach (var channel in channels) _areaChunkParts.Add(new(chunk, channel, channels.Length > 1));
                 }
-                fitting = AreaChunkLevels.For(_areaChunkParts.Count, exact, raster.X.X);
+                fitting = AreaChunkLevels.For(_areaChunkParts.Count, exact, chunkRaster.X.X);
             }
             if (fitting is { } level)
             {
