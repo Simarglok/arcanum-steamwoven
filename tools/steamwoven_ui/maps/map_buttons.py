@@ -39,6 +39,7 @@ from tools.steamwoven_ui.menus import toggle_kit as tk  # noqa: E402
 from tools.steamwoven_ui.codex import prompt_library  # noqa: E402
 
 LUMA = tk.LUMA
+WORN = True                                      # False only while `measure` compares places
 FINE = 4                                         # the drawing's own scale over the master
 HEIGHT = 56                                      # units, both arts
 # art: census folder, part, width in units, master px, the dome's middle, the map's left edge (units)
@@ -51,8 +52,9 @@ STATES = ("", "_pressed")
 # The dome (units from its middle).
 RING_OUT, LAST = 20.5, 20.2                      # the brass ends here; the light is read up to here (farther out the art's pixels are its shadow)
 GROOVE = 17.0                                    # the black groove inside the ring ends the brass here
-LAMP = 6.8                                       # the lamp's radius
-LAMP_AT = ((-0.05, 0.02), (-0.27, 0.93))        # the lamp's middle in frame 0 and 1: the pressed lamp lies one unit lower
+LAMP = (6.8, 7.45)                               # the lamp's radius in frame 0 and 1: lit, it is larger
+LAMP_AT = ((-0.05, 0.02), (-0.17, 1.0))          # its middle: lit, it lies one unit lower
+SIDE = (21.5, (74.0, 53.0, 28.0))                # units, colour: the brass goes over the edge on the side away from the light
 ROUND = 0.5                                       # how even the light is along the arc: the groove is no circle about the dome's middle, so less than on art 747
 SHADOW = (0.85, np.radians(45.0), 22.4)          # the ring's contact shadow: strength on the side away from the light, its direction (y down), end in units
 RIM_LIT = 0.75                                   # units: the lamp's countersunk wall
@@ -61,6 +63,8 @@ ROWS = int(round(LAST / tk.STEP)) + 2
 # The map.
 MAP_WIDTH = 53
 MAP_FIT = (-0.495, -0.069, 6.7045, 6.4640)       # the original's reduction: corner in units, pixels of the 365 px picture a unit (least squares on art 812)
+MAP_SHEET = (3.2, 3.0, 361.6, 361.7)              # the picture's paper in its 365 px; round it lie a black line and a bare brown margin, which the art's reduction does not show
+MAP_BAND = (2.0, 0.45)                           # units: the art's quiet beige edge, over the map's dashed scale; how much of the dashes' contrast stays
 MAP_TONE = 5.0                                   # units: how broadly the colours are set to the art's
 MAP_CRISP = (1.1, 0.55)
 PAPER = (70, 7)                                  # the bare ground's light: this percentile over so many units
@@ -69,11 +73,19 @@ PAPER = (70, 7)                                  # the bare ground's light: this
 OUTER = (93.57, 19.16, 18.0, 14.6, 20.0)           # the rim's outline: middle, half axes, turn in degrees
 INNER = (93.37, 18.66, 15.6, 10.0, 17.0)           # the glass
 RIM_STEP, RIM_REACH = 0.05, (-0.12, 1.06)        # of the way from the glass to the outline
-LENS = (262.6, 111.5, 2.8)                       # the picture's pixel under the glass's middle (94, 18) and its pixels a unit
-AXIS = ((48.9, 50.9), (77.6, 30.0))              # the handle, from its round end to the collar
+GLASS = "marks"                                  # what the glass shows: "marks" the art's own signs (coast, beast, no words), "map" the map with its words
+WORDS = ((203.0, 95.5, 260.5, 104.8), (272.6, 104.0, 320.0, 112.3), (281.0, 112.6, 313.5, 120.9))      # px of the 365: the names under the glass
+SHORE = (252.0, 48.0, 306.0, 83.5)               # the open sea and the north shore above the narrow water: bare paper, for their black lines would branch off it
+COAST = ((258, 52), (260, 62), (262, 70), (263.5, 75), (267, 84), (268.7, 92), (270.8, 100), (270.2, 108), (271.5, 118), (273.5, 128), (278, 133), (285, 139))      # the narrow water between the two lands
+COAST_INK = (2.5, 0.34)                          # px of the 365: half its width in the art, the light left in it
+LENS = {"map": (262.6, 111.5, 2.8), "marks": (254.2, 90.3, 2.76)}                       # the picture's pixel under the glass's middle (94, 18) and its pixels a unit
+AXIS = ((48.83, 50.9), (77.53, 30.0))              # the handle, from its round end to the collar
 WIDTH = ((-3.45, 0.0), (-3.2, 1.65), (-2.55, 2.72), (-1.4, 3.55), (0.0, 4.0), (3.0, 4.05), (10.0, 3.45), (18.0, 2.95), (26.0, 2.95), (31.0, 3.15), (33.6, 3.1), (34.6, 2.6), (35.0, 1.9))   # units along the axis, half width
 COLLAR = (33.8, 40.5, 1.75)                      # the iron collar between handle and rim: from, to along the axis, half width
 CAST = ((1.6, 2.0), 1.1, 0.70)                   # the glass's shadow on the map: offset, softness (units), strength
+GLASS_PEAK = (185.0, 216.0)                      # the glass's light bends from the first toward the second
+GLINTS = 2.2                                     # how much stronger the wear is on the rim's highlight
+COAST_ART = ((9.0, 95.0), (13.0, 96.0), (17.0, 98.6), (21.0, 100.6), (25.0, 102.3), (29.0, 104.0))      # units: the row and the column of the same line in the art; the glass bends the map to it
 LENS_SOFT = 1.6                                  # units: the glass's own light is read this broadly
 
 
@@ -108,6 +120,11 @@ def reduced(picture: np.ndarray) -> np.ndarray:
 def sampled(picture: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
     """The picture's colours at points in its own pixels (a pixel's middle at .5)."""
     return np.dstack([ndi.map_coordinates(picture[..., c], [y - 0.5, x - 0.5], order=1, mode="nearest") for c in range(picture.shape[2])])
+
+
+def worn(picture: np.ndarray, cover: np.ndarray, at: tuple[int, int] = (0, 0), strength: float = 1.0, edge: float = 0.0) -> np.ndarray:
+    """The kit's common wear; none while places are measured, which its light would move."""
+    return brass.worn(picture, cover, at=at, strength=strength, edge=edge) if WORN else picture
 
 
 def solve(weights: np.ndarray, colours: np.ndarray, evenness: sparse.csc_matrix) -> np.ndarray:
@@ -153,7 +170,7 @@ def lamp_cells(art: int, number: int, grow: float = 0.0) -> np.ndarray:
     cx, cy = BUTTONS[art][4]
     dx, dy = LAMP_AT[number]
     yy, xx = np.mgrid[:HEIGHT, :BUTTONS[art][2]] + 0.5
-    return np.hypot(xx - cx - dx, yy - cy - dy) < LAMP + grow
+    return np.hypot(xx - cx - dx, yy - cy - dy) < LAMP[number] + grow
 
 
 def unrolled(arts: dict[tuple[int, int], np.ndarray], number: int) -> np.ndarray:
@@ -201,25 +218,29 @@ def dome(arts: dict[tuple[int, int], np.ndarray], art: int, number: int) -> np.n
     cover = np.clip((RING_OUT - far) * scale + 0.5, 0, 1)
     small, face = tk.crisp(reduced(colour)), reduced(cover)[..., 0]
     ring = reduced(np.clip((far - GROOVE) * scale + 0.5, 0, 1) * cover)[..., 0]
-    small = brass.worn(small, ring, strength=1.5, edge=0.0)
-    small = brass.worn(small, face * (1 - ring), at=(500, 260), strength=0.8, edge=0.0)       # the dome's own quiet unevenness, as the Travel button's
+    small = worn(small, ring, strength=1.5, edge=0.0)
+    small = worn(small, face * (1 - ring), at=(500, 260), strength=0.8, edge=0.0)       # the dome's own quiet unevenness, as the Travel button's
 
     # the lamp, sunk into the dome: a wall in shade toward the light and lit away from it, then the lattice
     lx, ly = xx - cx - LAMP_AT[number][0], yy - cy - LAMP_AT[number][1]
+    lamp = LAMP[number]
     near, away = np.hypot(lx, ly), np.cos(np.arctan2(ly, lx) - np.radians(42.0))
     cells = lamp_colours(arts, number)
     lattice = cells[np.clip(np.floor(ly + 8.5).astype(int), 0, 16), np.clip(np.floor(lx + 8.5).astype(int), 0, 16)]
-    dark = 1 - 0.55 * np.clip((near - LAMP + 1.1) / 1.1, 0, 1) * np.clip(-away + 0.25, 0, 1)                      # the wall's shade on the lamp
+    dark = 1 - 0.55 * np.clip((near - lamp + 1.1) / 1.1, 0, 1) * np.clip(-away + 0.25, 0, 1)                      # the wall's shade on the lamp
     lattice = reduced(lattice * dark[..., None])
-    wall = reduced(np.clip((LAMP + RIM_LIT - near) * scale + 0.5, 0, 1))[..., 0]
+    wall = reduced(np.clip((lamp + RIM_LIT - near) * scale + 0.5, 0, 1))[..., 0]
     lit = reduced(np.clip(away, 0, 1) ** 1.6)[..., 0]
     shade = reduced(np.clip(-away, 0, 1) ** 1.2)[..., 0]
     metal = np.array([92.0, 86.0, 58.0]) if number == 0 else np.array([84.0, 92.0, 48.0])
     walled = small * (1 - 0.75 * shade[..., None]) * (1 - lit[..., None]) + metal * lit[..., None]
     small = small * (1 - wall[..., None]) + walled * wall[..., None]
-    held = reduced(np.clip((LAMP - near) * scale + 0.5, 0, 1))[..., 0][..., None]
+    held = reduced(np.clip((lamp - near) * scale + 0.5, 0, 1))[..., 0][..., None]
     small = small * (1 - held) + lattice * held
 
+    side = reduced(np.clip((SIDE[0] - far) * scale + 0.5, 0, 1) * np.clip(0.2 + 1.2 * np.cos(turn - SHADOW[1]), 0, 1))[..., 0] * (1 - face)      # the ring's own dark side
+    whole = face + side
+    small, face = (small * face[..., None] + np.array(SIDE[1]) * side[..., None]) / np.maximum(whole, 1e-6)[..., None], whole
     strength, direction, end = SHADOW
     fall = reduced(np.clip((end - far) / (end - RING_OUT), 0, 1) * (0.25 + 0.75 * np.clip(0.5 + 0.7 * np.cos(turn - direction), 0, 1)))[..., 0] * strength
     alpha = face + (1 - face) * fall
@@ -246,7 +267,8 @@ def paper(arts: dict[tuple[int, int], np.ndarray], picture: np.ndarray, art: int
     side = big * 365 / MAP_WIDTH / (BUTTONS[art][3][0] / BUTTONS[art][2] * FINE)
     smooth = np.dstack([ndi.gaussian_filter(picture[..., c], side * 0.4) for c in range(3)])
     cover = reduced(((xx >= left) & (xx < left + MAP_WIDTH)).astype(float))[..., 0]
-    out = crisped(reduced(sampled(smooth, u * big, v * big)), *MAP_CRISP)
+    x0, y0, x1, y1 = MAP_SHEET
+    out = crisped(reduced(sampled(smooth, np.clip(u, x0, x1) * big, np.clip(v, y0, y1) * big)), *MAP_CRISP)
     # the art's colours, broadly: read from art 812, whose map nothing covers
     whole = (arts[812, 0] + arts[812, 1])[:, 53:, :3] / 2
     given = sampled(np.dstack([ndi.gaussian_filter(picture[..., c], big * 2.4) for c in range(3)]), *(p * big for p in map_place(812, *(np.mgrid[:HEIGHT, :MAP_WIDTH][::-1] + np.array([53.5, 0.5])[:, None, None]))))
@@ -254,7 +276,16 @@ def paper(arts: dict[tuple[int, int], np.ndarray], picture: np.ndarray, art: int
         return ndi.gaussian_filter(ndi.percentile_filter(plane, PAPER[0], size=PAPER[1], mode="nearest"), MAP_TONE, mode="nearest")
     gain = np.dstack([ground(whole[..., c]) / ground(given[..., c]) for c in range(3)])
     sx, sy = reduced(xx)[..., 0], reduced(yy)[..., 0]
-    return np.clip(out * sampled(gain, np.clip(sx - left, 0.5, MAP_WIDTH - 0.5), sy), 0, 255), cover
+    out = np.clip(out * sampled(gain, np.clip(sx - left, 0.5, MAP_WIDTH - 0.5), sy), 0, 255)
+    # the edge: the art's beige at each depth, the mean of its four sides, with the dashes quietly in it
+    sides = [whole[k, 4:-4].mean(0) + whole[-1 - k, 4:-4].mean(0) + whole[4:-4, k].mean(0) + whole[4:-4, -1 - k].mean(0) for k in range(3)]
+    depth = np.minimum(np.minimum(sx - left, left + MAP_WIDTH - sx), np.minimum(sy, HEIGHT - sy))
+    beige = np.dstack([np.interp(depth, (0.5, 1.5, 2.5), [side[c] / 4 for side in sides]) for c in range(3)])
+    band = np.clip((MAP_BAND[0] + 0.3 - depth) / 0.6, 0, 1)
+    light = out @ LUMA
+    around = ndi.gaussian_filter(light * band, 4) / np.maximum(ndi.gaussian_filter(band, 4), 1e-6)
+    edged = beige * (1 + MAP_BAND[1] * (light / np.maximum(around, 1) - 1))[..., None]
+    return np.clip(out + (edged - out) * band[..., None], 0, 255), cover
 
 
 # ---- the magnifying glass
@@ -330,25 +361,68 @@ def grain(xx: np.ndarray, yy: np.ndarray) -> np.ndarray:
     return 1 + field
 
 
+def marked(picture: np.ndarray) -> np.ndarray:
+    """The map without the names under the glass, whose cut words the art does not show, and with the narrow water as heavy as the art's line."""
+    big = picture.shape[0] / 365
+    out = picture.copy()
+    rng = np.random.default_rng(6769)
+    for box in WORDS:
+        x0, y0, x1, y1 = (int(round(v * big)) for v in box)
+        edge = int(6 * big)
+        part = out[y0 - edge:y1 + edge, x0 - edge:x1 + edge]
+        light = part @ LUMA
+        inside = np.zeros(light.shape)
+        inside[edge:-edge, edge:-edge] = 1
+        ink = ndi.binary_dilation(light < ndi.percentile_filter(light, 70, size=int(5 * big) | 1) - 9, iterations=max(int(big / 2), 1)) & (inside > 0)
+        bare = np.dstack([ndi.gaussian_filter(part[..., c] * ~ink, 1.6 * big) for c in range(3)]) / np.maximum(ndi.gaussian_filter((~ink).astype(float), 1.6 * big), 1e-3)[..., None]
+        soft = ndi.gaussian_filter(ink.astype(float), 0.3 * big)[..., None]
+        out[y0 - edge:y1 + edge, x0 - edge:x1 + edge] = part * (1 - soft) + (bare + rng.normal(0, 6, light.shape)[..., None]) * soft
+    x0, y0, x1, y1 = SHORE
+    yy, xx = (np.mgrid[:out.shape[0], :out.shape[1]] + 0.5) / big
+    bare = np.clip(np.minimum(np.minimum(xx - x0, x1 - xx), np.minimum(yy - y0, y1 - yy)) + 0.5, 0, 1)[..., None]
+    land = np.percentile(out[int(84 * big):int(96 * big), int(276 * big):int(300 * big)], 65, axis=(0, 1))
+    out = out * (1 - bare) + (land + rng.normal(0, 6, yy.shape)[..., None]) * bare
+    x0, y0 = 245, 45                                                                # px of the 365: the piece of the map round the water
+    yy, xx = (np.mgrid[:int(105 * big), :int(55 * big)] + 0.5) / big
+    far = np.full(yy.shape, np.inf)
+    for (ax, ay), (bx, by) in zip(COAST, COAST[1:]):
+        along = np.clip(((xx + x0 - ax) * (bx - ax) + (yy + y0 - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1)
+        far = np.minimum(far, np.hypot(xx + x0 - ax - along * (bx - ax), yy + y0 - ay - along * (by - ay)))
+    ink = np.clip((COAST_INK[0] - far) / 1.2 + 0.5, 0, 1)[..., None]
+    place = np.s_[int(y0 * big):int(y0 * big) + yy.shape[0], int(x0 * big):int(x0 * big) + yy.shape[1]]
+    out[place] = out[place] * (1 - ink) + np.median(out[place], axis=(0, 1)) * COAST_INK[1] * ink
+    return out
+
+
 def glass(art: np.ndarray, picture: np.ndarray, xx: np.ndarray, yy: np.ndarray) -> np.ndarray:
     """What the glass shows: the map under it, enlarged, in the original's own light."""
     big = picture.shape[0] / 365
-    x0, y0 = int((LENS[0] - 22 * LENS[2]) * big), int((LENS[1] - 18 * LENS[2]) * big)
-    near = picture[y0:y0 + int(38 * LENS[2] * big), x0:x0 + int(44 * LENS[2] * big)]                 # only the part the glass can show
+    mx, my, zoom = LENS[GLASS]
+    if GLASS == "marks":
+        picture = marked(picture)
+    x0, y0 = int((mx - 22 * zoom) * big), int((my - 18 * zoom) * big)
+    near = picture[y0:y0 + int(38 * zoom * big), x0:x0 + int(44 * zoom * big)]                 # only the part the glass can show
     def view(x, y, soft):
-        return sampled(np.dstack([ndi.gaussian_filter(near[..., c], soft) for c in range(3)]), (LENS[0] + (x - 94) * LENS[2]) * big - x0, (LENS[1] + (y - 18) * LENS[2]) * big - y0)
+        if GLASS == "marks":
+            rows = np.linspace(4, 34, 61)
+            shore = 94 + (np.interp(my + (rows - 18) * zoom, *zip(*((b, a) for a, b in COAST))) - mx) / zoom
+            x = x - np.interp(y, rows, ndi.gaussian_filter1d(np.interp(rows, *zip(*COAST_ART)) - shore, 4))
+        return sampled(np.dstack([ndi.gaussian_filter(near[..., c], soft) for c in range(3)]), (mx + (x - 94) * zoom) * big - x0, (my + (y - 18) * zoom) * big - y0)
     cy, cx = np.mgrid[:HEIGHT, :111] + 0.5
     inside = (in_ellipse(INNER, cx, cy)[0] < 1.02).astype(float)
-    ink = view(cx, cy, big * LENS[2] * 0.45) @ LUMA
+    ink = view(cx, cy, big * zoom * 0.45) @ LUMA
     def broad(plane):
         return ndi.gaussian_filter(plane * inside, LENS_SOFT) / np.maximum(ndi.gaussian_filter(inside, LENS_SOFT), 1e-6)
     tone = np.dstack([broad(art[..., c]) for c in range(3)])
     base = broad(ink)
-    shown = view(xx, yy, big * LENS[2] / 3.6 / FINE)
+    shown = view(xx, yy, big * zoom / 3.6 / FINE)
     ratio = (shown @ LUMA) / np.maximum(sampled(base[..., None], xx, yy)[..., 0], 20)
     light = sampled(tone, xx, yy)
     tint = shown / np.maximum(shown @ LUMA, 1)[..., None]                       # a breath of the map's own colour, as in the art
-    return np.clip(light * (1 + 0.85 * (ratio - 1))[..., None] * (0.7 + 0.3 * tint / tint.mean((0, 1))), 0, 255)
+    out = light * (1 + 0.85 * (ratio - 1))[..., None] * (0.7 + 0.3 * tint / tint.mean((0, 1)))
+    peak, room = (out @ LUMA)[..., None], GLASS_PEAK[1] - GLASS_PEAK[0]
+    held = np.where(peak > GLASS_PEAK[0], GLASS_PEAK[0] + room * np.tanh((peak - GLASS_PEAK[0]) / room), peak)      # the glint no brighter than the art's
+    return np.clip(out * held / np.maximum(peak, 1), 0, 255)
 
 
 def over(ground: np.ndarray, colour: np.ndarray, cover: np.ndarray) -> np.ndarray:
@@ -378,17 +452,20 @@ def magnifier(arts: dict[tuple[int, int], np.ndarray], picture: np.ndarray, grou
     out[..., :3] *= 1 - strength * reduced(cast)[..., 0][..., None]
 
     round_neck = np.sqrt(np.clip(1 - (w / COLLAR[2]) ** 2, 0, 1))
-    ends = 0.45 + 0.55 * np.clip((s - COLLAR[0] - 1.0) / 1.5, 0, 1)                # black where it leaves the handle, as in the art
-    iron = np.array([64.0, 66.0, 68.0]) * ((0.2 + 0.8 * round_neck) * ends * np.clip(1.1 - 0.8 * w / COLLAR[2], 0.25, 1.9))[..., None]
-    out = over(out, reduced(iron * neck[..., None]) / np.maximum(reduced(neck), 1e-6), reduced(neck)[..., 0])
+    ends = 0.3 + 0.7 * np.clip((s - COLLAR[0] - 0.8) / 1.6, 0, 1) * np.clip((COLLAR[1] - 0.6 - s) / 1.6, 0, 1)                # black where it leaves the handle and where it meets the rim
+    iron = np.array([44.0, 46.0, 47.0]) * ((0.2 + 0.8 * round_neck) * ends * np.clip(1.1 - 0.8 * w / COLLAR[2], 0.25, 1.9))[..., None]
+    out = over(out, worn(reduced(iron * neck[..., None]) / np.maximum(reduced(neck), 1e-6), reduced(neck)[..., 0], at=(90, 820), strength=2.6, edge=0.0), reduced(neck)[..., 0])
 
     metal = tk.crisp(reduced(rim(art, xx, yy)))
-    metal = brass.worn(metal, reduced(disc)[..., 0], at=(300, 700), strength=1.5, edge=0.0)
+    metal = worn(metal, reduced(disc)[..., 0], at=(300, 700), strength=1.5, edge=0.0)
+    glint = np.clip((metal @ LUMA - 62) / 40, 0, 1)                                 # the rim's highlight is broken, as rough iron's; its mean stays
+    if WORN:
+        metal = metal * (1 + GLINTS * glint * (brass.field(glint.shape, (820, 240)) - 1))[..., None]
     seen = tk.crisp(reduced(glass(art, picture, xx, yy)))
     out = over(out, metal, reduced(disc)[..., 0])
     out = over(out, seen, reduced(hole)[..., 0])
 
-    timber = tk.crisp(reduced(handle(art, xx, yy))) * reduced(grain(xx, yy))
+    timber = tk.crisp(reduced(handle(art, xx, yy))) * (reduced(grain(xx, yy)) if WORN else 1)
     return over(out, np.clip(timber, 0, 255), reduced(wood)[..., 0])
 
 
@@ -453,14 +530,13 @@ def places(art: int) -> dict[str, np.ndarray]:
     yy, xx = np.mgrid[:HEIGHT, :BUTTONS[art][2]] + 0.5
     cx, cy = BUTTONS[art][4]
     far = np.hypot(xx - cx, yy - cy)
-    out = {"ring": (far > 15.5) & (far < 20), "dome": (far > 9) & (far < 15.5), "lamp": far < 9}
-    left = xx > BUTTONS[art][5] + 1
+    out = {"round": far < 11, "ring": (far > 15.5) & (far < 20), "dome": (far > 9) & (far < 15.5), "lamp": far < 9}
     if art == 812:
-        return out | {"map": left & (xx < 105) & (yy > 1) & (yy < 55)}
+        return out | {"map": (xx > BUTTONS[art][5] + 4) & (xx < 102) & (yy > 4) & (yy < 52)}
     at, _ = rim_place(xx, yy)
     s, w, half = handle_place(xx, yy)
     glassy, wooden = at < 1.15, np.abs(w) < half + 1.2
-    return out | {"map": left & ~glassy & ~(np.abs(w) < half + 4) & (xx < 104) & (yy > 1) & (yy < 55), "rim": (at > 0.0) & glassy & (xx < 110) & (s > 41), "glass": in_ellipse(INNER, xx, yy)[0] < 0.92, "handle": wooden & (s < 33)}
+    return out | {"map": (xx > BUTTONS[art][5] + 4) & (at > 1.5) & ~((w > -half - 2) & (w < half + 7) & (half > 0)) & (xx < 101) & (yy > 4) & (yy < 52), "rim": (at > 0.0) & glassy & (xx < 110) & (s > 41), "glass": in_ellipse(INNER, xx, yy)[0] < 0.92, "handle": wooden & (s < 33)}
 
 
 def circle(picture: np.ndarray, art: int) -> tuple[float, float, float]:
@@ -483,8 +559,16 @@ def circle(picture: np.ndarray, art: int) -> tuple[float, float, float]:
 
 
 def measure(local_root: Path, masters: Path) -> float:
-    """Prints where each piece lies against the original's and both mean colours; returns the farthest offset of the ring's circle."""
+    """Prints where each piece lies against the original's (the light of the part without its wear and grain) and both mean colours; returns the farthest offset of the ring's circle."""
+    global WORN
     arts, worst = frames(local_root), 0.0
+    WORN = False
+    picture = continent(local_root)
+    plain = {}
+    for art in BUTTONS:
+        ground = beside(arts, picture, art)
+        plain |= {(art, n): at_original_size(button(arts, ground, art, n), art) for n in (0, 1)}
+    WORN = True
     for art, row in BUTTONS.items():
         for number, state in enumerate(STATES):
             part = at_original_size(read(masters / f"{row[1]}{state}.png", row[3]), art)
@@ -492,11 +576,15 @@ def measure(local_root: Path, masters: Path) -> float:
             print(f"{row[1]}{state}")
             a, b = circle(before, art), circle(part, art)
             print(f"  circle  original {a[0]:+.2f} {a[1]:+.2f} r {a[2]:.2f}, part {b[0]:+.2f} {b[1]:+.2f} r {b[2]:.2f}, difference {b[0] - a[0]:+.2f} {b[1] - a[1]:+.2f}")
+            sizes = [np.sqrt(((picture[..., 1] - picture[..., 0] > 22) & places(art)["round"]).sum() / np.pi) for picture in (before, part)]
+            print(f"  green   radius of the lamp's cells {sizes[0]:.2f} -> {sizes[1]:.2f}")
             worst = max(worst, abs(b[0] - a[0]), abs(b[1] - a[1]))
             for name, where in places(art).items():
-                place = " " * 14                                                 # the wear of the brass moves the light of the ring and dome, and the glass shows finer ink than the art: for them the light tells no place
-                if name not in ("ring", "dome", "glass"):
-                    dx, dy = moved(before @ LUMA, part @ LUMA, where)
+                place = " " * 14                                                 # the glass shows finer ink than the art: its light tells no place
+                if name == "round":
+                    continue
+                if name != "glass":
+                    dx, dy = moved(before @ LUMA, plain[art, number] @ LUMA, where)
                     place = f" {dx:+.2f} {dy:+.2f} "
                 print(f"  {name:7} offset{place:14} mean RGB {' '.join(f'{v:.0f}' for v in before[where].mean(0))} -> {' '.join(f'{v:.0f}' for v in part[where].mean(0))}")
     return worst
