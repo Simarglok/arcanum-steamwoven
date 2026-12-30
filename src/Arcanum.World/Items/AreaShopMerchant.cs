@@ -133,11 +133,12 @@ public sealed class AreaShopSession : IDisposable
 {
     private GameSessionOwner? _owner;
     private readonly AreaBarterData _data;
+    private readonly AreaItemScriptHost? _itemScripts;
 
-    private AreaShopSession(GameSessionOwner owner, AreaShopMap map, AreaBarterData data, AreaInventoryHost inventory, AreaBarter barter,
+    private AreaShopSession(GameSessionOwner owner, AreaShopMap map, AreaBarterData data, AreaInventoryHost inventory, AreaItemScriptHost? itemScripts, AreaBarter barter,
         SessionBarterOpenResult opened, SessionRegenerateResult merchant, SessionRegenerateResult? container)
     {
-        _owner = owner; _data = data; Map = map; Inventory = inventory; Barter = barter; Opened = opened; MerchantRegeneration = merchant;
+        _owner = owner; _data = data; _itemScripts = itemScripts; Map = map; Inventory = inventory; Barter = barter; Opened = opened; MerchantRegeneration = merchant;
         ContainerRegeneration = container;
     }
 
@@ -181,7 +182,7 @@ public sealed class AreaShopSession : IDisposable
         // 0x4C0F50 (R6): the merchant forgets meeting the PC.
         var forgot = owner.ForgetReaction(owner.Version, map.Merchant);
         if (forgot.Disposition == GameSessionDisposition.Rejected) { refused = $"the merchant did not forget the PC ({forgot.Failure})"; return null; }
-        var inventory = new AreaInventoryHost([map.Inventory]);
+        var inventory = new AreaInventoryHost([map.Inventory], prototypeFields: data.Prototype);
         var restock = new AreaRestockHost(owner, inventory, data, NoScreen.Instance);
         // ARC-SCRIPT-3242 (exe 0x463E20 → 0x4617F0 → 0x461810 / 0x466640): the regeneration of the merchant and its container runs the created items' get (4) and insert-item (21) scripts and the clear's remove-item scripts (28), with the holder as the triggerer. The shop
         // map is the actor's map and the only map the host reads rows of, so its inventory map is the host's (the content is asked when a script runs; no shown map's use host exists before the game starts, see the limits in docs/world/inventory-runtime.md).
@@ -233,7 +234,7 @@ public sealed class AreaShopSession : IDisposable
             refused = $"the restock was not scheduled ({schedule.Failure})";
             return null;
         }
-        return new(owner, map, data, inventory, barter, opened, merchantRegeneration, containerRegeneration);
+        return new(owner, map, data, inventory, itemScripts, barter, opened, merchantRegeneration, containerRegeneration);
     }
 
     /// <summary>The wear facts of a ware the hero bought (not a kit item, whose facts are the kit's): from its object row's fields on the shop
@@ -249,6 +250,11 @@ public sealed class AreaShopSession : IDisposable
         var fields = Map.Inventory.TryGetRow(entity, out var row) ? CombatFieldReader.Read(row).Fields : _data.Prototype(held.Prototype);
         return fields is null ? null : SessionEquipmentFacts.Wearable(held, fields);
     }
+
+    /// <summary>The hero's doll in this shop (ledger R6760-1): the wear moves on the shop's session, with the kit's wear facts by kit number. No spell of
+    /// an item runs before the game has a map. Null once the session is taken or dropped.</summary>
+    public AreaHeroDoll? HeroDoll(IReadOnlyList<SessionWearableItem?>? kitWear, Func<uint, bool>? artExists) =>
+        _owner is null ? null : new(Inventory, kitWear, artExists, _itemScripts, null);
 
     /// <summary>
     /// The game's start on this session (0x5412E0 with the new-game flag, OS5): the best weapon and body armour into empty slots, the

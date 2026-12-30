@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Arcanum.Data.Area;
 using Arcanum.Data.Characters;
+using Arcanum.Data.Messages;
 using Arcanum.Data.Objects;
 
 namespace Arcanum.Data.Combat;
@@ -21,7 +22,7 @@ public static class CombatFieldReader
     /// <summary>The stored ammunition type of a weapon that uses none.</summary>
     public const int NoAmmo = 10000;
     public const int PortalType = 1, ContainerType = 2, SceneryType = 3, TrapType = 17;
-    public const int WeaponType = 5, AmmoType = 6, ArmorType = 7, GoldType = 8, WrittenType = 13, GenericType = 14, PcType = 15, NpcType = 16;
+    public const int WeaponType = 5, AmmoType = 6, ArmorType = 7, GoldType = 8, KeyType = 11, WrittenType = 13, GenericType = 14, PcType = 15, NpcType = 16;
     public const int DamageTypes = 5, Resistances = 5, ItemSpells = 5, BaseStats = 28, BasicSkills = 12, TechSkills = 4, SpellTech = 25;
 
     // ARC-COMBAT-008: the first field of a portal, container, scenery or trap block (its flags), a scenery's respawn delay and the
@@ -228,6 +229,8 @@ public static class CombatFieldReader
             EffectsDescription = Optional(EffectsDescriptionSlot),
             GoldQuantity = type == GoldType ? Optional(GoldQuantitySlot) : 0,
             PaperDollArt = type is WeaponType or ArmorType ? unchecked((uint)Optional(PaperDollArtSlot)) : null,
+            UnknownDescription = Optional(ObjectDisplayName.ItemUnknownDescriptionSlot),
+            KeyId = type == KeyType ? Optional(ObjectDisplayName.KeyIdSlot) : 0,
         };
         CombatWeaponFields? weapon = null;
         CombatAmmoFields? ammo = null;

@@ -19,7 +19,7 @@ public interface IPadPocketPort : IPadExchangePort
 
 /// <summary>
 /// The pocket of a living person: the exchange screen, one attempt at a time. A asks before each attempt, with the chance for this thing and the one to be noticed, and the harmless answer in focus. Taking and planting are
-/// the two sides. While the hero walks up and tries, nothing else is ordered and the world goes on, so the layer itself never stops it: the pause of an open window does, which waits for the attempt.
+/// the two sides. An attempt that starts closes the window and the page with it; until it is made nothing else is ordered. The layer itself never stops the world: the pause of an open window does.
 /// </summary>
 public sealed class PadPocketPage(IPadPocketPort pocket, PadPageFrame frame, Func<IPadLayers> layers) : PadExchangePage(pocket, frame, companions: false, layers, OwnLayer())
 {

@@ -36,7 +36,7 @@ a lattice of windows for the town; `whole`: the whole map, one run); the tiles t
 | Arcanum | 35 | P. Schuylers Lev 2 | `pschuylers lev 2-fixed` | whole | 73 | 1 / 2 | 17.7 | 1.7 | 1.9 | 1.257 | 1.73 | pass |
 | Arcanum | 36 | P. Schuylers Lev 3 | `pschuylers lev 3-fixed` | whole | 58 | 1 / 2 | 15.8 | 1.7 | 2.0 | 1.598 | 4.12 | pass |
 | Arcanum | 37 | Bates Mansion Lev 1 | `bates mansion lev 1` | whole | 74 | 1 / 2 | 28.4 | 1.2 | 2.8 | 1.404 | 2.23 | pass |
-| Arcanum | 38 | Bates Mansion Lev 2 | `bates mansion lev 2` | whole | 72 | 1 / 2 | 20.0 | 1.3 | 0.1 | 0.806 |  | pass: no 64 x 64 window had a quarter of its pixels compared (a small town): the mean error is the only check |
+| Arcanum | 38 | Bates Mansion Lev 2 | `bates mansion lev 2` | whole | 72 | 1 / 2 | 20.0 | 1.3 | 0.1 | 0.806 |  | pass by the mean error only: the rooms are black ([#6765](https://github.com/Simarglok/arcanum-steamwoven/issues/6765)); no 64 x 64 window had a quarter of its pixels compared |
 | Arcanum | 39 | City Hall Downstairs | `tarant-city hall downstairs` | whole | 54 | 1 / 2 | 18.0 | 1.5 | 1.9 | 1.946 | 8.34 | pass |
 | Arcanum | 40 | Tarant Sewers Massive | `tarant sewers-02` | whole | 1313 | 1 / 24 | 36.5 | 30.7 | 33.0 | 1.359 | 13.11 | window-fail: original content state: the map was edited after the tiles were made ([what differs](hd-world-town-map.md#what-was-left-of-the-light-arc-render-3180)) |
 | Arcanum | 41 | Shrouded Hills Panarii Temple | `shrouded hills-panarii temple lev 1` | whole | 52 | 1 / 2 | 29.8 | 1.5 | 2.1 | 1.272 | 11.47 | window-fail: original content state: the map was edited after the tiles were made ([what differs](hd-world-town-map.md#what-was-left-of-the-light-arc-render-3180)) |
@@ -91,7 +91,7 @@ a lattice of windows for the town; `whole`: the whole map, one run); the tiles t
 | Arcanum | 93 | Caladon Trap Disarm Dungeon | `caladon trap disarm dungeon` | whole | 433 | 1 / 12 | 21.1 | 13.7 | 12.3 | 1.261 | 10.83 | window-fail: original content state: the map was edited after the tiles were made ([what differs](hd-world-town-map.md#what-was-left-of-the-light-arc-render-3180)) |
 | Arcanum | 94 | Caladon Sanders Basement | `caladon sanders basement` | whole | 18 | 1 / 2 | 11.0 | 2.1 | 0.5 | 2.269 | 4.82 | pass |
 | Arcanum | 95 | Caladon Guardhouse Basement | `caladon guardhouse basement` | whole | 54 | 1 / 2 | 20.2 | 1.5 | 1.3 | 1.359 | 3.53 | pass |
-| Arcanum | 96 | Tulla Interior - Main Floor | `tulla interior` | whole | 485 | 1 / 7 | 19.4 | 6.4 | 1.0 | 1.521 | 3.74 | pass |
+| Arcanum | 96 | Tulla Interior - Main Floor | `tulla interior` | whole | 485 | 1 / 7 | 19.4 | 6.4 | 1.0 | 1.521 | 3.74 | pass by the mean error only: the rooms are black ([#6765](https://github.com/Simarglok/arcanum-steamwoven/issues/6765)) |
 | Arcanum | 97 | Tulla Interior - Simeons Hallway | `tulla interior` | whole | 5 | 1 / 1 | 23.5 | 0.8 | 0.0 | 1.018 |  | pass: no 64 x 64 window had a quarter of its pixels compared (a small town): the mean error is the only check |
 | Arcanum | 98 | Tulla Interior - Simeons Chamber | `tulla interior` | whole | 55 | 1 / 2 | 15.3 | 1.7 | 2.0 | 3.537 | 14.16 | window-fail: original content state: the map was edited after the tiles were made ([what differs](hd-world-town-map.md#what-was-left-of-the-light-arc-render-3180)) |
 | Arcanum | 99 | Ashbury Crematorium - Lev 1 | `crematorium-lev 1` | whole | 18 | 1 / 2 | 24.4 | 1.5 | 0.4 | 0.945 | 1.96 | pass |

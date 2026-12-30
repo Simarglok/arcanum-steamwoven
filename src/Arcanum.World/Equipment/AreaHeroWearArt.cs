@@ -66,6 +66,16 @@ public static class AreaHeroWear
         return result;
     }
 
+    /// <summary>The hero's own coins, ammunition or other thing of a type without a slot, released on a slot of its doll (0x574BF7, ledger R6514-1): the wear test's refusal, noted for the message
+    /// window, and nothing moves. Null for a weapon, an armour or a generic item, which <see cref="Equip"/> tests, and for a thing that is gone.</summary>
+    public static EquipmentMutationResult? RefusedWithoutSlot(GameSessionOwner session, AreaInventoryHost host, string item, SessionItemKind kind, EquipmentSlot slot, SessionWearArtCheck art)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (kind.Type is SessionItemType.Weapon or SessionItemType.Armor or SessionItemType.Generic) return null;
+        return AreaLootMoves.RefusedOnHeroSlot(session, host, item, kind, slot, art) is { } refusal and not EquipmentRefusal.None
+            ? new(GameSessionDisposition.Rejected, GameSessionFailure.WearRefused, refusal, null, null, session.Version) : null;
+    }
+
     /// <summary>The wear check of another holder's item released on the hero's doll, before anything moves (IW35): the refusal, noted for the message window. An
     /// occupant is the caller's, and silent (0x574CB0; ledger R6261-3).</summary>
     public static EquipmentRefusal Refusal(GameSessionOwner session, SessionWearableItem wearable, EquipmentSlot slot, SessionWearArtCheck art)

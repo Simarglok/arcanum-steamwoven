@@ -83,7 +83,7 @@ public partial class ViewerToolsApp
             foreach (var portal in area.Snapshot.Objects.Where(o => o.Type == 1 && o.Key.SourceIndex == 649 && o.WorldX is not null))
                 GD.Print($"ARC-DEV-299 container-click door key={portal.Key} proto={portal.PrototypeNumber} at={portal.WorldX},{portal.WorldY} nearest-containers=" + string.Join(",", containers
                     .Select(c => (c, d: Math.Max(Math.Abs(c.Row.WorldX!.Value - portal.WorldX!.Value), Math.Abs(c.Row.WorldY!.Value - portal.WorldY!.Value)))).OrderBy(x => x.d).Take(4)
-                    .Select(x => $"{_inventoryHost.Name(x.c.Entity, _hoverNames?.Catalog)}@{x.c.Row.WorldX},{x.c.Row.WorldY}:d{x.d}")));
+                    .Select(x => $"{_inventoryHost.Name(_areaSession!, x.c.Entity, _hoverNames?.Catalog)}@{x.c.Row.WorldX},{x.c.Row.WorldY}:d{x.d}")));
             string Admits(AreaInventoryTarget target) => Arcanum.Data.Combat.CombatFieldReader.ReadBreakable(target.Row).Fields is { } f ? session.AttemptOpen(new(mapId, target.Entity), AreaObjectTargets.ContainerBaseline(target.Row, f), false).ToString() : "no-fields";
             var windowContainers = containers.Length;
             var sampled = !SmokeAll && containers.Length > ContainerSampleSize;
@@ -101,7 +101,7 @@ public partial class ViewerToolsApp
                 var label = $"{target.Entity[^6..]}@{row.WorldX},{row.WorldY}:proto={row.PrototypeNumber}";
                 SessionOpenableBaseline? baseline = Arcanum.Data.Combat.CombatFieldReader.ReadBreakable(row).Fields is { } fields ? AreaObjectTargets.ContainerBaseline(row, fields) : null;
                 var admits = baseline is not { } b ? "no-fields" : session.AttemptOpen(new(mapId, target.Entity), b, false).ToString();
-                var name = _inventoryHost.Name(target.Entity, _hoverNames?.Catalog);
+                var name = _inventoryHost.Name(_areaSession!, target.Entity, _hoverNames?.Catalog);
                 var trash = row.PrototypeNumber == RubbishPrototype;
                 if (trash) { trashSeen++; if (admits == nameof(OpenAttempt.Opens)) trashAdmitted++; }
                 // A container with no standable cell within reach 1 cannot be walked to (its goal 81 walk never arrives, as in the original): recorded, not a failure.
