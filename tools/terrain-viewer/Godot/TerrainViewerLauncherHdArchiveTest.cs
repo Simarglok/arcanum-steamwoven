@@ -89,7 +89,7 @@ public partial class ViewerToolsApp
             host = _launcherHd.Archive = new LauncherHdArchive(panel, InstalledHd.InstallerFor(user), HdArchiveRepair.Nothing, _launcherHd.LetGo, _launcherHd.ArchiveInstalled, _launcherHd.ArchiveFolder);
             await host.InstallAsync(archive);
             await host.Ready;
-            for (var frame = 0; frame < 600 && panel.HdArchive is { Looking: true }; frame++) await Task.Delay(20);
+            await HdLookEnds();
             require(panel._hdFolderLine.Text.EndsWith("no HD archive in it", StringComparison.Ordinal) && panel.HdArchive is { Offer: null }, "the look ends after an early install: " + panel._hdFolderLine.Text);
             _launcherHd.ArchiveFolder.Set(null);
         }
@@ -101,6 +101,12 @@ public partial class ViewerToolsApp
             && System.IO.File.ReadAllText(settingsPath).Contains("hd=1", StringComparison.Ordinal), "after an install HD is On with the pack source Auto, and saved");
         panel.HdPackForSelfTest(HdPackSourceMode.GameFolder);
         panel.HdArchive = null;
+    }
+
+    private async Task HdLookEnds()
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (_launcherPanel!.HdArchive is { Looking: true } && clock.Elapsed < TimeSpan.FromSeconds(20)) await Task.Delay(20);
     }
 
     /// <summary>A chosen folder is looked into and stored; the gamepad's cross comes from the pack row down to the folder's buttons, and its lower button forgets the folder. (ARC-DEV-6659)</summary>
@@ -116,7 +122,7 @@ public partial class ViewerToolsApp
         panel.ChooseHdFolderForSelfTest(folder);
         require(panel.HdArchive is { HasFolder: true, Looking: true } && panel._shown.HdArchiveFolder == folder, "the folder is stored and looked into, and the screen waits for nothing");
         require(panel.PlayEnabledForSelfTest == play, "Play waits for no look");
-        for (var frame = 0; frame < 600 && panel.HdArchive is { Looking: true }; frame++) await Task.Delay(20);
+        await HdLookEnds();
         require(panel._hdFolderLine.Text.EndsWith("no HD archive in it", StringComparison.Ordinal), "a foreign zip is no archive: " + panel._hdFolderLine.Text);
         panel._hdArchive.GrabFocus();
         await Pad(JoyButton.DpadDown);
