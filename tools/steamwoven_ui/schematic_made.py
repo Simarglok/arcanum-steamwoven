@@ -189,7 +189,7 @@ def fuse(base, ropes: list[list], sockets: list, thread: list | None, width: flo
             i = 0
             while i < len(curve) - 4:
                 j, away = min(i + int(random.integers(26, 70)), len(curve) - 1), shade[i] * side
-                pen([at(q, side * (1 + 0.10 * np.sin(2 * np.pi * q / step))) for q in range(i, j)], dark, wide if away > 0 else 1.0)
+                pen([at(q, side * (1 + 0.10 * np.sin(2 * np.pi * q / step))) for q in range(i, j)], dark, wide if away > 0 else 1.2)
                 i = j + (int(random.integers(0, 5)) if away <= 0 else 0)
         return curve[-1], ahead[-1], across[-1]
 

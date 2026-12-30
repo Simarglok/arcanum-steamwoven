@@ -1,6 +1,6 @@
 # Schematic pictures that do not show the item they make
 
-Which record pictures of the schematics window show another object than the one the schematic makes, for [#6174](https://github.com/Simarglok/arcanum-steamwoven/issues/6174): the owner returns to them after the HD pack (2026-12-26). Until then the HD pictures keep the drawing of the original ([drawing style of the schematic records](steamwoven-interface-trd.md#drawing-style-of-the-schematic-records-arc-ui-4240)).
+Which record pictures of the schematics window show another object than the one the schematic makes, for [#6174](https://github.com/Simarglok/arcanum-steamwoven/issues/6174): the owner returns to them after the HD pack (2026-12-26). On 2026-12-30 the owner accepted six redrawn pictures by look: with the HD option on they show the made item ([below](#what-hd-shows-now)); with it off every picture stays the original's. The other HD pictures keep the drawing of the original ([drawing style of the schematic records](steamwoven-interface-trd.md#drawing-style-of-the-schematic-records-arc-ui-4240)).
 
 All 134 schematic pictures and all 126 schematics of the installed game were compared on 2026-12-26: the original picture beside the inventory and paper-doll art of the made item. That was one look, "first look" below. The arts 510 and 532 to 554 (#4240) and 562, 569, 589 to 600, 618, 619, 621, 622, 657 to 664 (#4241) and 689 to 709 (#4242) had a second look ("two looks"); the slices #4243 and #4244 give theirs to their own records and add what they find here. `python3 -B tools/steamwoven_ui/schematic.py items --arts ART` prints a schematic's product and ingredients with their art.
 
@@ -19,6 +19,21 @@ The pictures of the comparison are in the local image archive, not in git: `ARC-
 | 709 | Time Bomb | a plain wooden crate | a gift box with a red bow | another item | two looks |
 | 725 | Compound Bow | the bow without its strings and with one spoked wheel | the bow with two strings and a wheel at each end (`i_bow01`) | partly: the strings and the lower wheel | two looks |
 | 767 | Droch's Warbringer | the Hand Crafted Flintlock, the subject of picture 622 | a revolver with several barrels and a green grip | another item | two looks; pictures 767 and 622 are equal pixel by pixel |
+
+### What HD shows now
+
+Owner's decisions of 2026-12-30 (ARC-UI-6174; [how they are made](steamwoven-interface-trd.md#records-that-show-the-made-item-arc-ui-6174)):
+
+| Art | HD picture |
+| --- | --- |
+| 515 | unchanged: the drawing is right, the slip is in the original's table ([#6636](https://github.com/Simarglok/arcanum-steamwoven/issues/6636)) |
+| 530 | the three ampoules in the loops of a leather bandolier, the owner's choice. Named exception to the fit bound: the height is scaled by 0.965, 3.5 % against the 3 % allowed (overlap 0.964, outline 0.950, both in bounds); accepted by look, the bound itself is unchanged |
+| 533 | the Regenerative Jacket |
+| 553 | the Feather-Weight Chain |
+| 597 | the accepted bundle with a long fuse. The generator refused the request; the fuse is drawn by rule over the accepted ink |
+| 619 | the closed helmet with the barred visor |
+| 709 | the gift box with the bow |
+| 725, 767 | not redrawn yet: both wait for the drawings of [#6347](https://github.com/Simarglok/arcanum-steamwoven/issues/6347) |
 
 Looked at and not counted: 523 (Explosive Grenade: rows of spikes, plain ribs in the small icon), 513 and 592 (Revitalizer: thin arcs above the lid, thicker tubes in the icon), 366 and 569 (the machine unfolded, the item folded; two machines, not one picture), 595 (Charged Ring: a signet ring with an oval setting, the tiny icon shows a glowing band from the side), 600 (Trap Springer: the pieces lie apart, the item is put together), 689 (Wheel Clan Spectacles: only the view differs, the owner looked at it), 703 (Electro-Armor: the picture is the item mirrored), 549 (one picture for the Balanced, Charged and Envenomed Swords, which differ only in colour and glow).
 
