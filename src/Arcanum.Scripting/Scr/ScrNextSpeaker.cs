@@ -2,7 +2,7 @@ using Arcanum.Data.Scripts;
 
 namespace Arcanum.Scripting.Scr;
 
-/// <summary>ARC-SCRIPT-6787: how a dialog script hands the word on. The installed scripts loop over everyone in the vicinity, test each for one name and run the dialog script of the one who has it.</summary>
+/// <summary>How a dialog script hands the word on. The installed scripts loop over everyone in the vicinity, test each for one name and run the dialog script of the one who has it.</summary>
 public static class ScrNextSpeaker
 {
     /// <summary>

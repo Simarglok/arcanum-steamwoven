@@ -81,7 +81,7 @@ public sealed record ScrRuleProfile
     public bool TileVicinityKeepsEntryOrder { get; init; }
 
     /// <summary>
-    /// ARC-SCRIPT-6787 (gameplay bug, ledger R6787-1): a reply that hands the word to a companion runs a script loop over everyone in the vicinity, 10 tiles around the one who spoke, for the critter of his name. A companion who lags farther behind is
+    /// A reply that hands the word to a companion runs a script loop over everyone in the vicinity, 10 tiles around the one who spoke, for the critter of his name. A companion who lags farther behind is
     /// not in it: the talk ends, and an NPC whose heartbeat asks for the talk begins it anew until the companion has come near (the assassin at the way out of the Crash Site and Virgil). In Steamwoven the companion hears his word wherever
     /// he stands on the map, and finds the one he hands it back to; he walks up while he talks. A word he cannot take at once waits for him.
     /// </summary>

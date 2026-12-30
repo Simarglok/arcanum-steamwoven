@@ -6,7 +6,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-SCRIPT-6787 opt-in census (<c>DAT_ROOT</c>, ledger R6787-2): the installed replies whose return line loops over everyone in the vicinity for the next speaker, and how the loops name them. Static: every condition open both ways,
+/// Opt-in census (<c>DAT_ROOT</c>, ledger R6787-2): the installed replies whose return line loops over everyone in the vicinity for the next speaker, and how the loops name them. Static: every condition open both ways,
 /// each reply of the dialog of the same number followed through its own script. Numbers only; no game text.
 /// </summary>
 [TestClass]

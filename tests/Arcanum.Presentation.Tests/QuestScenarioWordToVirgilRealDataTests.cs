@@ -13,7 +13,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.Presentation.Tests;
 
 /// <summary>
-/// ARC-SCRIPT-6787 on the installed data (opt-in <c>DAT_ROOT</c>): the agent of the Molochean Hand at the way out of the Crash Site (heartbeat 1717, talk 1714) and Virgil (talk 1324, 1715 in this scene), who takes the word by a reply. The scripts look
+/// On the installed data (opt-in <c>DAT_ROOT</c>): the agent of the Molochean Hand at the way out of the Crash Site (heartbeat 1717, talk 1714) and Virgil (talk 1324, 1715 in this scene), who takes the word by a reply. The scripts look
 /// for the next speaker in the vicinity, 10 tiles. Ids only; no game text is read or printed.
 /// </summary>
 [TestClass]

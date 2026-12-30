@@ -1740,7 +1740,7 @@ internal sealed class ScrInterpreter
         return _options.Rules.VicinityListCapped && list.Count > ScrWorld.VicinityListCap ? list.Take(ScrWorld.VicinityListCap).ToArray() : list;
     }
 
-    // ARC-SCRIPT-6787: the loop of a run after a reply that looks for the next speaker by name and does not have them in its list gets that one critter, when they take part in the talk from afar. Nobody else joins the list.
+    // The loop of a run after a reply that looks for the next speaker by name and does not have them in its list gets that one critter, when they take part in the talk from afar. Nobody else joins the list.
     private IReadOnlyList<ScrObjectRef> WithFarSpeaker(IReadOnlyList<ScrObjectRef> list, ScrClause loop, int line)
     {
         if (!_options.AfterReply || _options.Rules.FarCompanionMissesHisWord || (ScrFocusKind)loop.Kind(0) != ScrFocusKind.EveryoneInVicinity

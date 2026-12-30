@@ -440,7 +440,7 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
         if (speaker is not null) live.Report("dialog-none", speaker, AreaConversationStartStatus.DialogStartRefused.ToString());
     }
 
-    // ARC-SCRIPT-6787: a word handed to a companion who cannot take it at once waits for him (he fights, he is unconscious); under the Original rules it is lost and the scene begins anew.
+    // A word handed to a companion who cannot take it at once waits for him (he fights, he is unconscious); under the Original rules it is lost and the scene begins anew.
     private bool WordWaits => !live.CanSpeak.HandedWordIsLost;
 
     // ---- showing and ending ----

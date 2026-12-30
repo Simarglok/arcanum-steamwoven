@@ -7,7 +7,7 @@ using static Arcanum.Scripting.Tests.Scr.ScrTestPrograms;
 
 namespace Arcanum.Scripting.Tests.Scr;
 
-/// <summary>ARC-SCRIPT-6787: which loop looks for the next speaker of a talk. Synthetic programs in the shapes the installed scripts have; no original data.</summary>
+/// <summary>Which loop looks for the next speaker of a talk. Synthetic programs in the shapes the installed scripts have; no original data.</summary>
 [TestClass]
 public sealed class ScrNextSpeakerTests
 {

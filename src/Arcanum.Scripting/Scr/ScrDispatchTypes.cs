@@ -474,7 +474,7 @@ public interface IScrWorldQueries
     /// sectors.</summary>
     IReadOnlyList<ScrObjectRef> CrittersInVicinityPcFirst(ScrObjectRef centre) => CrittersInVicinity(centre);
 
-    /// <summary>ARC-SCRIPT-6787: who takes part in the hero's talk though <see cref="CrittersInVicinity"/> of <paramref name="centre"/> may leave them out: the hero's companions on the shown map wherever they stand, and, when the centre is
+    /// <summary>Who takes part in the hero's talk though <see cref="CrittersInVicinity"/> of <paramref name="centre"/> may leave them out: the hero's companions on the shown map wherever they stand, and, when the centre is
     /// such a companion, everyone in the vicinity of the hero. None for a host without a party.</summary>
     IReadOnlyList<ScrObjectRef> FarSpeakers(ScrObjectRef centre) => [];
 
@@ -1366,7 +1366,7 @@ public sealed record ScrRunOptions
     /// <summary>ARC-MAGIC-5646 (<see cref="ScrRuleProfile.TileVicinityKeepsEntryOrder"/>): the run of a tile script lists the PC first of its sector among the critters in vicinity.</summary>
     internal bool PcFirstInVicinity { get; init; }
 
-    /// <summary>ARC-SCRIPT-6787 (<see cref="ScrRuleProfile.FarCompanionMissesHisWord"/>): the run goes on after a reply of an open talk, so a loop that looks for the next speaker also asks <see cref="IScrWorldQueries.FarSpeakers"/>.</summary>
+    /// <summary>The run goes on after a reply of an open talk, so a loop that looks for the next speaker also asks <see cref="IScrWorldQueries.FarSpeakers"/> (<see cref="ScrRuleProfile.FarCompanionMissesHisWord"/>).</summary>
     public bool AfterReply { get; init; }
 
     internal void Validate()

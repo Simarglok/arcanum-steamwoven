@@ -169,8 +169,8 @@ public sealed partial class AreaUseScriptHost
     /// <summary>ARC-MAGIC-5646 (VL11): the same list with the PC first of its sector.</summary>
     public IReadOnlyList<ScrObjectRef> CrittersInVicinityPcFirst(ScrObjectRef centre) => VicinityCentre(centre) is not { } at ? [] : CrittersAround(at, pcFirst: true);
 
-    /// <summary>ARC-SCRIPT-6787 (<see cref="ScrRuleProfile.FarCompanionMissesHisWord"/>): the hero's living followers who stand on the shown map, near or far, less a destroyed or switched off one; around a follower also everyone in the hero's vicinity, so
-    /// that the word finds its way back.</summary>
+    /// <summary>The hero's living followers who stand on the shown map, near or far, less a destroyed or switched off one; around a follower also everyone in the hero's vicinity, so
+    /// that the word finds its way back (<see cref="ScrRuleProfile.FarCompanionMissesHisWord"/>).</summary>
     public IReadOnlyList<ScrObjectRef> FarSpeakers(ScrObjectRef centre)
     {
         if (!OnShownMap(centre)) return [];
