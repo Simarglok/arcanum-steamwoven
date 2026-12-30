@@ -46,8 +46,8 @@ internal abstract class ViewerPadThings(IViewerPadPagesHost client, PadPageFrame
     private bool _toldOfLook;
     // The act asked how many; what came of it is told when the question is gone.
     private bool _asked;
-    // What the player is told of the last act in place of the status line, which it is given.
-    private Func<string, string>? _telling;
+    // What the player is told of the last act in place of the status line.
+    private Func<string>? _telling;
 
     protected IViewerPadPagesHost Client { get; } = client;
 
@@ -62,7 +62,9 @@ internal abstract class ViewerPadThings(IViewerPadPagesHost client, PadPageFrame
         get
         {
             if (Window is not { CurrentView: { } view } window) { (_looked, _words, _asked) = (default, null, false); return null; }
-            if (_asked && !window.Asking) { (_asked, _until) = (false, Seconds() + Answers); frame.Tell(_telling?.Invoke(window.Told) ?? window.Told); }
+            // What the game posts while the question stands is no answer to it; what it posts once it is answered is.
+            if (_asked && window.Asking) _before = Client.MessageLog.LastPosted;
+            else if (_asked) { (_asked, _until) = (false, Seconds() + Answers); frame.Tell(_telling?.Invoke() ?? window.Told); }
             if (Seconds() < _until && Client.MessageLog.LastPosted is { } posted && !ReferenceEquals(posted, _before)) { (_until, _toldOfLook) = (0, false); frame.Tell(posted.Title); }
             if (_words is { } words && Seconds() >= _until && frame.Notice is null) { (_words, _toldOfLook) = (null, true); frame.Tell(words); }
             return view;
@@ -102,15 +104,15 @@ internal abstract class ViewerPadThings(IViewerPadPagesHost client, PadPageFrame
 
     /// <summary>An order to the window, and the answer to it.</summary>
     /// <param name="instead">What is told in place of an act that wrote nothing.</param>
-    /// <param name="words">What is told from the line the act wrote; without it the line itself.</param>
-    protected void Act(IPadThingsWindow window, Func<string> act, Func<string>? instead = null, Func<string, string>? words = null)
+    /// <param name="words">What is told in place of the line the act wrote.</param>
+    protected void Act(IPadThingsWindow window, Func<string> act, Func<string>? instead = null, Func<string>? words = null)
     {
         _telling = words;
         (_before, _until, _toldOfLook, _words) = (Client.MessageLog.LastPosted, Seconds() + Answers, false, null);
         var told = act();
         // The question stands there itself.
         if (_asked = window.IsOpen && window.Asking) told = string.Empty;
-        if (window.IsOpen) frame.Tell(_asked ? string.Empty : words is not null ? words(told) : told.Length == 0 && instead is not null ? instead() : told);
+        if (window.IsOpen) frame.Tell(_asked ? string.Empty : words is not null ? words() : told.Length == 0 && instead is not null ? instead() : told);
     }
 
     /// <summary>What was told of the last act is the answer: no message of the game is awaited for it.</summary>

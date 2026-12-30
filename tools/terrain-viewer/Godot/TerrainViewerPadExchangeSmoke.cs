@@ -64,6 +64,8 @@ public partial class ViewerToolsApp
         var gold = session.QueryGold();
         await Go("mine " + SessionHeroGrid.GoldEntity); await press(JoyButton.A);
         require(layers.Top is PadAmountPage && session.QueryGold() == gold, $"{look}: the coins ask how many: {StackText()}");
+        // What the game says while the question stands is not the answer to it.
+        _messageLog.Post(AreaMessageEntry.Text(AreaMessageKind.Curse, "pad smoke: a message before the answer"), MessageLogNow); await frames(2);
         await press(JoyButton.DpadUp); await press(JoyButton.A);
         require(session.QueryGold() == gold - 10 && layers.Top is PadExchangePage && layers.Notice!() == "You put 10 gold in", $"{look}: ten go in: {session.QueryGold()} of {gold} '{layers.Notice!()}'");
         var pile = session.QueryHolderItems(holder)!.Single(item => item.Facts.Kind.Type == SessionItemType.Gold).Entity;

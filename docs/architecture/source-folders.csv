@@ -119,6 +119,7 @@ World,AreaMapTransitionsStore.cs,ChangeOfPlace
 World,AreaMenu*.cs,Menus
 World,AreaMerchantLines.cs,Items
 World,AreaMessage*.cs,Hud
+World,AreaMoveAnswers.cs,Items
 World,AreaMissileHost.cs,Magic
 World,AreaMobileCells.cs,Maps
 World,AreaMovie*.cs,Movies

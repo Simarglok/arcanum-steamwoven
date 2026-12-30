@@ -154,7 +154,7 @@ public partial class TerrainViewerApp
                 _ => $"not dropped: {DropRefusal(result.Value.Failure)}",
             };
         }
-        if (result is { } answered) _sound.MoveAnswered(move.Item, answered);
+        if (result is { } answered) { _sound.MoveAnswered(move.Item, answered); _heroItems.Answers.Note(answered); }
         _lastQuantityMove = result;
         GD.Print($"ARC-UI-029 quantity-move item={move.Item} kind={move.Kind.Type} count={count} of={move.Units} from={QuantitySource(move)} " +
             $"disposition={result?.Disposition.ToString() ?? "-"} failure={result?.Failure.ToString() ?? "-"} new={result?.Item ?? "-"} gold={session.QueryGold()}");

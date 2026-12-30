@@ -53,6 +53,9 @@ internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client)
     /// <summary>What the last <see cref="Repair"/> answered; null when it asked nothing.</summary>
     internal SessionRepairResult? LastRepair { get; private set; }
 
+    /// <summary>What the session answered to the last act in a window with two sides; the window's moves note it.</summary>
+    internal AreaMoveAnswers Answers { get; } = new();
+
     private bool Ready => _client.InventoryOpen && _client.InventoryActive;
     private AreaInventoryHost Host => _client.InventoryHost!;
     private string NameOf(string item) => Host.ItemName(_scene.Session!, item, _client.Names);
