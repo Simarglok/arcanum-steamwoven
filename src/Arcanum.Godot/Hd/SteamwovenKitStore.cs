@@ -36,7 +36,7 @@ internal static class SteamwovenKitStore
             var env = System.Environment.GetEnvironmentVariable(SteamwovenKitRoot.EnvName);
             if (AutomatedRun && string.IsNullOrWhiteSpace(env)) { _root = null; return null; }
             string?[] starts = [System.IO.Directory.GetCurrentDirectory(), System.AppContext.BaseDirectory, ProjectSettings.GlobalizePath("res://"), System.IO.Path.GetDirectoryName(OS.GetExecutablePath())];
-            _root = SteamwovenKitRoot.Resolve(env, starts.Where(start => start is not null)!, [ProjectSettings.GlobalizePath("user://steamwoven-ui/baked")]);
+            _root = SteamwovenKitRoot.Resolve(env, starts.Where(start => start is not null)!, [InstalledHd.KitFolder]);
             return _root;
         }
     }
@@ -88,6 +88,13 @@ internal static class SteamwovenKitStore
         }
         Sets[step] = set;
         return set;
+    }
+
+    /// <summary>Looks for the folder again: an archive of the HD was installed since.</summary>
+    public static void Rescan()
+    {
+        _resolved = false;
+        Reset();
     }
 
     private static void DropOtherSteps(SteamwovenStep step)

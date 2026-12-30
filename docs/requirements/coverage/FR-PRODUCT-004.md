@@ -26,7 +26,7 @@ The HD pack source is chosen by the HD pack row of the settings window (ARC-DEV-
 
 The kit of the Steamwoven interface is unfinished ([#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446) with [#3544](https://github.com/Simarglok/arcanum-steamwoven/issues/3544), [#3545](https://github.com/Simarglok/arcanum-steamwoven/issues/3545), [#3546](https://github.com/Simarglok/arcanum-steamwoven/issues/3546)), as are the HD town maps ([#3179](https://github.com/Simarglok/arcanum-steamwoven/issues/3179), [#3180](https://github.com/Simarglok/arcanum-steamwoven/issues/3180)).
 
-The pack can only be built by the owner: the build and import commands are deferred ([#2362](https://github.com/Simarglok/arcanum-steamwoven/issues/2362)).
+The pack can only be built by the owner: the build commands are deferred; another device installs the archive of it (ARC-DEV-6658) ([#2362](https://github.com/Simarglok/arcanum-steamwoven/issues/2362)).
 
 World sprites in HD are out of the plan (owner decision 2026-11-15).
 
