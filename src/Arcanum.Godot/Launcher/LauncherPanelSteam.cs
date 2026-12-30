@@ -62,12 +62,12 @@ public partial class LauncherPanel
             Name = "SteamTarget", Modulate = dark, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ClipText = true,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = Control.MouseFilterEnum.Pass,
         };
-        _steamChooseTarget = MakeButton("SteamChooseTarget", "Change…", () => OpenDialog(_steamTargetDialog, System.IO.Path.GetDirectoryName(_knownTarget), "Arcanum"));
+        _steamChooseTarget = MakeButton("SteamChooseTarget", "Change…", () => OpenDialog(_steamTargetDialog, System.IO.Path.GetDirectoryName(_knownTarget), "Arcanum", fits: folder => SteamDepotImporter.CheckTarget(folder) is null));
         target.AddChild(_steamTargetLabel); target.AddChild(_steamChooseTarget);
         _steamGuide.AddChild(target);
         var import = new HBoxContainer { Name = "SteamImportRow" };
         _steamImport = MakeButton("SteamImport", "Import the download", () => SteamImportRequested?.Invoke());
-        _steamChooseSource = MakeButton("SteamChooseSource", "My download is somewhere else…", () => OpenDialog(_steamSourceDialog, SteamDownload()));
+        _steamChooseSource = MakeButton("SteamChooseSource", "My download is somewhere else…", () => OpenDialog(_steamSourceDialog, SteamDownload(), fits: folder => SteamDownloadFits(folder)));
         import.AddChild(_steamImport); import.AddChild(_steamChooseSource);
         _steamGuide.AddChild(import);
 

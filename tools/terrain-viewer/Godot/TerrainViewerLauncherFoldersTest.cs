@@ -20,11 +20,12 @@ public partial class ViewerToolsApp
         foreach (var folder in new[] { At("Games", "Arcanum", "modules"), At("Games", "Other"), At("Downloads", "depot_500811") }) System.IO.Directory.CreateDirectory(folder);
         for (var at = 0; at < 30; at++) System.IO.Directory.CreateDirectory(At("Many", $"Folder {at:00}"));
         foreach (var file in new[] { At("Downloads", "setup_arcanum.exe"), At("Downloads", "readme.txt") }) System.IO.File.WriteAllText(file, "");
+        foreach (var file in new[] { "tig.dat", "arcanum1.dat", "arcanum2.dat", System.IO.Path.Combine("modules", "Arcanum.dat") }) System.IO.File.WriteAllBytes(At("Games", "Arcanum", file), [1, 2, 3]);
         var viewport = new SubViewport { Size = new(1280, 800), RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
         AddChild(viewport);
         var (windows, picked) = (new List<FileDialog>(), new List<string>());
         var family = (GlyphFamily?)null;
-        var panel = new LauncherPanel { Pad = () => family, Places = () => [new("Home", root), new("Gone", At("no disk"))], OpenSystemWindow = windows.Add, Downloads = () => At("Downloads"), SteamDownload = () => At("Downloads", "gone") };
+        var panel = new LauncherPanel { Pad = () => family, Places = () => [new("Home", root), new("Gone", At("no disk"))], OpenSystemWindow = windows.Add, Downloads = () => At("Downloads"), SteamDownload = () => At("Downloads", "gone"), SteamDownloadFits = folder => folder == At("Downloads", "depot_500811") };
         viewport.AddChild(panel);
         panel.FolderChosen += path => picked.Add("folder " + path);
         panel.InstallRequested += panel.PickInstaller;
@@ -54,14 +55,24 @@ public partial class ViewerToolsApp
         {
             panel.Render(screen);
             await Frames(4);
+            Named("ChooseFolder").GrabFocus();
+            StyleBoxFlat Frame() => (StyleBoxFlat)viewport.GuiGetFocusOwner().GetThemeStylebox("focus");
+            require(Frame() is { BorderWidthTop: 2, DrawCenter: false }, "with mouse and keyboard the focus keeps its thin frame");
+            family = GlyphFamily.Xbox; await Frames(2);
+            require(Frame() is { BorderWidthTop: 4, DrawCenter: false }, "with the pad in hand the frame is thick");
+            await Shots("launcher");
+            family = null; await Frames(2);
+            require(Frame().BorderWidthTop == 2, "and thin again with the mouse");
             // The first press of the pad is the one on the button: the pad is not yet the device in hand.
             await Ask("ChooseFolder");
             require(windows.Count == 0 && panel._folderPage.List!.Folder is null && Focus() == "Home", "with no folder known it begins at the places: " + Focus());
+            require(Frame() is { BorderWidthTop: 4, DrawCenter: true }, "the row in focus has a fill of its own");
             family = GlyphFamily.Xbox; await Frames(1);
             require(panel._padLine.Visible && panel._padLine.Text == "A Choose   B Close   LB RB Ten rows", "the line names the buttons: " + panel._padLine.Text);
             await Go("Gone");
             require(panel._folderPage.List!.Remark.EndsWith("cannot be read.", StringComparison.Ordinal) && panel._folderPage.Visible && Focus() == "Gone", "a disk that is not there says so and the list stays");
             await Go("Home"); await Go("Games/"); await Go("Arcanum/");
+            require(Focus() == "Use this folder", "a game folder begins on taking it: " + Focus());
             await Shots("folder");
             await Press(JoyButton.B);
             require(panel._folderPage.List!.Folder == At("Games") && Focus() == "Arcanum/" && panel._padLine.Text.Contains("B Up", StringComparison.Ordinal), "B goes up to the folder one came from: " + Focus());
@@ -92,9 +103,9 @@ public partial class ViewerToolsApp
             await Go("Use a new folder here: Arcanum");
             require(picked[^1] == $"install {At("Downloads", "setup_arcanum.exe")} {At("Downloads", "Arcanum")}" && !System.IO.Directory.Exists(At("Downloads", "Arcanum")), "the installer and its folder are picked, nothing is made: " + picked[^1]);
 
-            await Ask("SteamChooseSource"); await Go("depot_500811/"); await Go("Use this folder");
+            await Ask("SteamChooseSource"); await Go("depot_500811/"); require(Focus() == "Use this folder", "a whole download begins on taking it: " + Focus()); await Go("Use this folder");
             require(picked[^1] == "source " + At("Downloads", "depot_500811"), "the download is picked: " + picked[^1]);
-            await Ask("SteamChooseTarget"); await Go("Other/"); await Go("Use this folder");
+            await Ask("SteamChooseTarget"); await Go("Other/"); require(Focus() == "Use this folder", "an empty folder begins on taking it: " + Focus()); await Go("Use this folder");
             require(picked[^1] == "target " + At("Games", "Other") && picked.Count == 4 && windows.Count == 0, "the folder to copy into is picked: " + picked[^1]);
 
             // A finger: a tap on a row opens it, one on Cancel leaves.

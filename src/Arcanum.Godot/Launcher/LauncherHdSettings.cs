@@ -198,7 +198,7 @@ public sealed class LauncherHdSettings
         var start = _port.Settings().HdPackPath is { } saved && System.IO.Directory.Exists(saved) ? saved
             : System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
         const string title = "HD pack: a pack folder or a folder of packs";
-        if (!_port.Automated && _panel.PadPicks) { _panel.PickFromList(new(title), start, path => PackFolderChosen(path ?? "")); return; }
+        if (!_port.Automated && _panel.PadPicks) { _panel.PickFromList(new(title, Fits: HoldsPack), start, path => PackFolderChosen(path ?? "")); return; }
         if (_port.Automated || DisplayServer.GetName() == "headless" || !DisplayServer.HasFeature(DisplayServer.Feature.NativeDialogFile))
         {
             _packNote += " | no folder dialog here: the folder is the hdPackPath of the game settings file";
@@ -214,6 +214,9 @@ public sealed class LauncherHdSettings
         _panel.DialogOpen = failure == Error.Ok;
         if (failure != Error.Ok) Problem("the folder dialog did not open (" + failure + ")");
     }
+
+    /// <summary>A pack folder, or a folder with one directly in it.</summary>
+    private static bool HoldsPack(string folder) => System.IO.Directory.EnumerateDirectories(folder).Prepend(folder).Any(at => System.IO.File.Exists(System.IO.Path.Combine(at, HdPack.ManifestFile)));
 
     /// <summary>The folder the dialog returned, empty when it was cancelled. While Play is under way or after the screen closed the setting stays as it is.</summary>
     internal void PackFolderChosen(string folder)

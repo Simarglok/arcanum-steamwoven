@@ -1,3 +1,4 @@
+using Arcanum.Data.Content;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
@@ -145,7 +146,7 @@ public partial class LauncherPanel : CanvasLayer
         // Both directions scroll (the default modes), so a row wider than a narrow viewport does not push the panel out of it.
         // Every control takes the focus (the engine's default), so Tab, the arrows and a gamepad's cross reach it and Enter, Space or the pad's lower
         // button presses it; the lines scroll along.
-        _scroll = new ScrollContainer { Name = "Scroll", FollowFocus = true, Theme = FocusTheme() };
+        _scroll = new ScrollContainer { Name = "Scroll", FollowFocus = true, Theme = FocusTheme(_focusFrame) };
         _panel.AddChild(_scroll);
         var contents = _contents = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; _scroll.AddChild(contents);
         var dark = new Color(.15f, .1f, .05f);
@@ -153,7 +154,7 @@ public partial class LauncherPanel : CanvasLayer
         _pages = new LauncherPages("Arcanum Steamwoven", dark);
         _reason = Line(dark); _file = Line(new Color(.3f, .3f, .3f)); _folder = Line(new Color(.1f, .1f, .1f));
         _candidates = new VBoxContainer { Name = "Candidates" };
-        _choose = MakeButton("ChooseFolder", "Choose folder…", () => OpenDialog(_dialog, _knownFolder));
+        _choose = MakeButton("ChooseFolder", "Choose folder…", () => OpenDialog(_dialog, _knownFolder, fits: folder => GameFolderLocator.Choose(folder).Ready));
         // ARC-DEV-074: the GOG offline installer, unpacked with innoextract into a folder the player picks; Cancel shows while it runs.
         _install = MakeButton("InstallFromInstaller", "Install from GOG installer…", () => InstallRequested?.Invoke());
         _install.CustomMinimumSize = new Vector2(220, 30);
@@ -280,7 +281,7 @@ public partial class LauncherPanel : CanvasLayer
         {
             _installerPath = path;
             // Deferred: the next native dialog opens after this one has closed.
-            Callable.From(() => OpenDialog(_targetDialog, System.IO.Path.GetDirectoryName(path), "Arcanum", _askedInList)).CallDeferred();
+            Callable.From(() => OpenDialog(_targetDialog, System.IO.Path.GetDirectoryName(path), "Arcanum", _askedInList, folder => GogInstallerUnpacker.CheckTarget(folder) is null)).CallDeferred();
         };
         _installerDialog.Canceled += () => DialogOpen = false; // a picked file leaves it set: the folder dialog follows
         _targetDialog.Canceled += () => DialogOpen = false;

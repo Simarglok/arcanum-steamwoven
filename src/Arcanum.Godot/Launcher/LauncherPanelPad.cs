@@ -34,6 +34,7 @@ public partial class LauncherPanel
         PadAccepts(!SystemWindowOpen);
         var family = Pad();
         _padLine.Visible = family is not null;
+        DressFocus(_focusFrame, ofPad: family is not null);
         if (family is not { } signs) return;
         // A button that went away with the focus on it (a folder taken, another page) leaves none, and the engine would then take no direction.
         if (_folderPage.List is not null) _folderPage.HoldFocus(); else FocusFirst();

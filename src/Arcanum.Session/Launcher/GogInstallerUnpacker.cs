@@ -212,7 +212,7 @@ public sealed class GogInstallerUnpacker
     }
 
     /// <summary>A target that is a file, is not empty, or is new without an existing parent is refused (null when it can be used).</summary>
-    private static GogInstallResult? CheckTarget(string target)
+    public static GogInstallResult? CheckTarget(string target)
     {
         try
         {

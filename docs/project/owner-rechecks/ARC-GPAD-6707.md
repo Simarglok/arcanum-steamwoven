@@ -4,7 +4,7 @@ On the ROG Ally X, in the launcher (hold Shift while the game starts), with the 
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
-| 1 | Focus on "Choose folder…", A. | A list in the launcher, not the window of Windows. It begins at the game folder in use, or at the places when none is known. The text is easy to read. | open |
+| 1 | Focus on "Choose folder…", A. | A list in the launcher, not the window of Windows. It begins at the game folder in use, or at the places when none is known. The text is easy to read, and the row in focus is seen at a glance. The game folder begins on "Use this folder". | open |
 | 2 | B again and again. | One folder up each time, the focus on the folder you came from; then the places: home, downloads, every drive; then the launcher again, nothing changed. | open |
 | 3 | From the places open drive C: (and the memory card, if there is one), go to the game's folder, "Use this folder". | The launcher shows the folder and checks it as it does after the system's window. | open |
 | 4 | In a long folder: LB and RB, the D-pad and the left stick. | Ten rows at once, or one; the row in focus is always seen. | open |

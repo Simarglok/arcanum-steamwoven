@@ -59,6 +59,7 @@ public partial class TerrainViewerApp
         };
         panel.SteamImportRequested += LauncherSteamImportRequested;
         panel.SteamDownload = () => { var candidates = SteamDepot.Candidates(SteamMachine()); return candidates.FirstOrDefault(System.IO.Directory.Exists) ?? candidates.FirstOrDefault(); };
+        panel.SteamDownloadFits = folder => SteamImporter().CheckDownload(folder, archives: false) is null;
         panel.SteamSourceChosen += source => LauncherSteamImport(source);
         panel.SteamTargetChosen += target => LauncherChange(launcher => launcher.SetSteamTarget(target));
     }

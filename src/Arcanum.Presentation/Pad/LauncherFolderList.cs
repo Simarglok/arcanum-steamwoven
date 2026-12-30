@@ -2,7 +2,8 @@ namespace Arcanum.Presentation.Pad;
 
 /// <summary>What the player is asked for: a folder, or with <paramref name="Extension"/> (".exe") a file of that kind.</summary>
 /// <param name="NewFolder">A folder that need not be there yet is asked for: this name is offered in the folder shown. The list makes nothing; who gets the path does.</param>
-public sealed record LauncherPick(string Title, string? Extension = null, string? NewFolder = null);
+/// <param name="Fits">Whether a folder is already what is asked for, by the check of who gets the path; the focus of such a folder begins on taking it.</param>
+public sealed record LauncherPick(string Title, string? Extension = null, string? NewFolder = null, Func<string, bool>? Fits = null);
 
 /// <summary>A folder the list offers at its top: the home folder, a drive.</summary>
 public sealed record LauncherPlace(string Text, string Path);
@@ -41,7 +42,7 @@ public sealed class LauncherFolderList
     /// <summary>The folder shown; null at the top.</summary>
     public string? Folder { get; private set; }
     public IReadOnlyList<LauncherFolderRow> Rows { get; private set; } = [];
-    /// <summary>The row that takes the focus: the folder one came up from, else the first entry.</summary>
+    /// <summary>The row that takes the focus: the folder one came up from, else taking a folder that fits, else the first entry.</summary>
     public int Focus { get; private set; }
     /// <summary>Why a folder did not open, or what the list leaves out; empty when there is nothing to say.</summary>
     public string Remark { get; private set; } = "";
@@ -93,7 +94,14 @@ public sealed class LauncherFolderList
         Remark = entries.Count > MaxShown || content.Folders.Count + content.Files.Count >= MaxRead ? "This folder holds more than the list shows."
             : _pick.Extension is { } wanted && entries.All(entry => entry.Kind != LauncherFolderRowKind.File) ? $"No {wanted} file in this folder." : "";
         var came = from is null ? -1 : rows.FindIndex(row => row.Kind == LauncherFolderRowKind.Folder && Same(row.Path!, from));
-        Focus = came >= 0 ? came : Math.Min(first, rows.Count - 1);
+        var use = rows.FindIndex(row => row.Kind == LauncherFolderRowKind.Use);
+        Focus = came >= 0 ? came : use >= 0 && Fits(folder) ? use : Math.Min(first, rows.Count - 1);
+    }
+
+    private bool Fits(string folder)
+    {
+        try { return _pick.Fits?.Invoke(folder) ?? false; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return false; }
     }
 
     private void ShowPlaces(string? from)

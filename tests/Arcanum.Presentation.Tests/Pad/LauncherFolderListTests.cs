@@ -98,6 +98,23 @@ public sealed class LauncherFolderListTests
     }
 
     [TestMethod]
+    public void A_folder_that_fits_begins_on_taking_it()
+    {
+        var list = new LauncherFolderList(new("Choose", Fits: folder => folder == At("games/Arcanum")), Home, At("games/Arcanum"));
+        Assert.AreEqual("Use this folder", list.Rows[list.Focus].Text);
+        list.Choose(2);
+        Assert.IsTrue(list.Back());
+        Assert.AreEqual("modules", list.Rows[list.Focus].Text, "coming up keeps the place");
+        list.Back();
+        Assert.IsNull(list.Choose(list.Focus));
+        Assert.AreEqual(At("games/Arcanum"), list.Choose(list.Focus), "A twice opens it and takes it");
+        var other = new LauncherFolderList(new("Choose", Fits: _ => throw new UnauthorizedAccessException()), Home, At("games"));
+        Assert.AreEqual("Arcanum", other.Rows[other.Focus].Text, "a check that fails counts as no");
+        var file = new LauncherFolderList(new("Choose", ".exe", Fits: _ => true), Home, At("games"));
+        Assert.AreEqual("Arcanum", file.Rows[file.Focus].Text);
+    }
+
+    [TestMethod]
     public void A_very_full_folder_is_cut_and_says_so()
     {
         var names = Enumerable.Range(0, LauncherFolderList.MaxShown + 5).Select(at => $"f{at:0000}").ToArray();

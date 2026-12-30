@@ -26,6 +26,9 @@ public partial class LauncherPanel
     /// <summary>Where Steam puts its download, whether it is there or not.</summary>
     internal Func<string?> SteamDownload { get; set; } = () => null;
 
+    /// <summary>Whether a folder is a whole download, by the import's own quick check.</summary>
+    internal Func<string, bool> SteamDownloadFits { get; set; } = _ => false;
+
     /// <summary>A folder or a file is picked with the pad: it made the last press, or it is in hand when no press was seen.</summary>
     internal bool PadPicks => _pressedByPad ?? Pad() is not null;
 
@@ -36,18 +39,19 @@ public partial class LauncherPanel
         else if (input is InputEventMouseButton { Pressed: true } or InputEventKey { Pressed: true } or InputEventScreenTouch { Pressed: true }) _pressedByPad = false;
     }
 
-    private void MakeFolderPage(StyleBox paper) => AddChild(_folderPage = new LauncherFolderPage(FocusTheme(), paper));
+    private void MakeFolderPage(StyleBox paper) => AddChild(_folderPage = new LauncherFolderPage(paper));
 
     /// <param name="start">The best folder known for the launcher's own list.</param>
     /// <param name="newFolder">The name of a folder to be made by who gets the path.</param>
     /// <param name="inList">The second question of a pair is asked where the first was, whatever answered that.</param>
-    private void OpenDialog(FileDialog dialog, string? start = null, string? newFolder = null, bool? inList = null)
+    /// <param name="fits">Whether a folder is what the dialog asks for.</param>
+    private void OpenDialog(FileDialog dialog, string? start = null, string? newFolder = null, bool? inList = null, Func<string, bool>? fits = null)
     {
         _askedInList = inList ?? PadPicks;
         if (!_askedInList) { DialogOpen = true; OpenSystemWindow(dialog); return; }
         // A filter reads "*.exe;GOG offline installer".
         var extension = dialog.FileMode == FileDialog.FileModeEnum.OpenFile ? dialog.Filters[0].Split(';')[0].Trim().TrimStart('*') : null;
-        PickFromList(new(dialog.Title, extension, newFolder), start, path =>
+        PickFromList(new(dialog.Title, extension, newFolder, fits), start, path =>
         {
             if (path is null) dialog.EmitSignal(AcceptDialog.SignalName.Canceled);
             else dialog.EmitSignal(extension is null ? FileDialog.SignalName.DirSelected : FileDialog.SignalName.FileSelected, path);

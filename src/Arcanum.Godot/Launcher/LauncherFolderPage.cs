@@ -16,12 +16,13 @@ public partial class LauncherFolderPage : PanelContainer
     private Action<string?>? _done;
     private float _scale, _dragged;
     private bool _fingerOnRows;
+    private readonly Dictionary<string, StyleBox> _indented = [];
 
-    public LauncherFolderPage() : this(new Theme(), new StyleBoxEmpty()) { }
+    public LauncherFolderPage() : this(new StyleBoxEmpty()) { }
 
-    public LauncherFolderPage(Theme focus, StyleBox paper)
+    public LauncherFolderPage(StyleBox paper)
     {
-        (Name, Theme, Visible, MouseFilter) = ("FolderPage", focus, false, MouseFilterEnum.Stop);
+        (Name, Theme, Visible, MouseFilter) = ("FolderPage", LauncherPanel.FilledFocusTheme(), false, MouseFilterEnum.Stop);
         AddThemeStyleboxOverride("panel", paper);
         Label Line(string name, Color colour) => new() { Name = name, Modulate = colour, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
         _title = Line("FolderTitle", new Color(.15f, .1f, .05f));
@@ -124,6 +125,8 @@ public partial class LauncherFolderPage : PanelContainer
             // A name of the disk says what it is by its end: a folder has the stroke.
             if (entry && row.Kind == LauncherFolderRowKind.Folder && list.Folder is not null) button.Text += "/";
             _rows.AddChild(button);
+            foreach (var state in new[] { "normal", "hover", "pressed" })
+                button.AddThemeStyleboxOverride(state, Indented(button, state));
         }
         for (var at = 0; at < _rows.GetChildCount(); at++)
         {
@@ -138,6 +141,15 @@ public partial class LauncherFolderPage : PanelContainer
         FocusRow();
         // The rows have their places only after the layout.
         Callable.From(() => { if (GetViewport()?.GuiGetFocusOwner() is { } focus && focus.GetParent() == _rows) _scroll.EnsureControlVisible(focus); }).CallDeferred();
+    }
+
+    // The engine's own look of a row, with the text clear of the frame of the focus.
+    private StyleBox Indented(Button button, string state)
+    {
+        if (_indented.TryGetValue(state, out var known)) return known;
+        var style = (StyleBox)button.GetThemeStylebox(state).Duplicate();
+        style.ContentMarginLeft = 16;
+        return _indented[state] = style;
     }
 
     private void FocusRow() => (_list is { } list && list.Focus < _rows.GetChildCount() ? _rows.GetChild<Button>(list.Focus) : _cancel).GrabFocus();
