@@ -17,6 +17,7 @@ public partial class ViewerToolsApp
     {
         var (session, map, settings, rules, ai, time) = (_areaSession!, AreaRuntimes()[CurrentAreaMap], _gameSettings, _areaSession!.Rules.Mode, _aiForSmoke, _worldTestTime);
         _aiForSmoke = true;
+        await PreparePocketLineViewAsync();
         try
         {
             if (PadPocketVictim(session, map) is not { } found) { GD.Print($"ARC-GPAD-6609 pad pockets NONE map={_readyMapName} (nobody near whose pocket opens)"); require(false, "somebody whose pocket opens"); return; }
@@ -73,6 +74,9 @@ public partial class ViewerToolsApp
         await frames(2);
     }
 
+    // The HUD of the pad shows one of the two result lines of an attempt.
+    private bool PadTellsPocketLine() => _pad.Hud.Values.Any(element => element.Text == _gameBarContent!.Texts.SkillLine(PickPocketRules.SuccessLine) || element.Text == _gameBarContent.Texts.SkillLine(PickPocketRules.FailureLine));
+
     private void PadPocketFated(Action<bool, string> require) => require(_areaSession!.GrantHeroFatePoint(_areaSession.Version).Disposition == GameSessionDisposition.Changed
         && _areaSession.ArmHeroFate(_areaSession.Version, FateKind.PickPocket).Disposition == GameSessionDisposition.Changed, "the fate of a picked pocket is armed");
 
@@ -102,9 +106,13 @@ public partial class ViewerToolsApp
             _lastPickPocket = null;
             await press(JoyButton.A);
             require(!InventoryOpen && PadWorldShown() && _pickPocketTrying && !_pad.PadPauseHeld, $"{look}: he tries in the open map, and the world goes on: trying={_pickPocketTrying} pause={_pad.PadPauseHeld} {StackText()} {_inventoryStatus}");
+            var (posted, told) = (WatchPocketLine(), PadTellsPocketLine());
             await PadPocketMadeAsync(frames);
             require(_lastPickPocket is not null && !_pickPocketTrying, $"{look}: the attempt was made: {_inventoryStatus}");
+            // The notice of the pad tells it; the original's line goes into the message window behind it alone.
+            require(!ReferenceEquals(_messageLog.LastPosted, posted) && HeroLines.Count == 0 && (told || !PadTellsPocketLine()), $"{look}: the outcome is told once: over the hero {HeroLines.Count}, in the HUD {PadTellsPocketLine()}");
             require(!InventoryOpen && PadWorldShown(), $"{look}: the attempt opened no window: {StackText()}");
+            await SavePocketLineViewAsync("pad", require);
         }
 
         // Each attempt closed the pocket: it is opened anew.
@@ -142,7 +150,10 @@ public partial class ViewerToolsApp
         var location = panel.CurrentView!.LootGrid.Single(placed => placed.Entity == item).Location;
         panel._area.ScrollLoot(location / 10 - panel._area.LootScroll);
         panel._area.RightReleaseAt(new(AreaLootArtLayout.GridX + (location % 10 + .5f) * AreaLootArtLayout.CellPixels, AreaLootArtLayout.GridY + (location / 10 - panel._area.LootScroll + .5f) * AreaLootArtLayout.CellPixels));
+        var before = WatchPocketLine();
         await PadPocketMadeAsync(frames);
+        RequirePocketLine(before, require);
+        require(PadTellsPocketLine(), $"{look}: an attempt of the mouse is told by its line, which the HUD of the pad shows too");
         require(Sides() == taken, $"{look}: the right button takes the same: {Sides()} / {taken}");
         await Again();
         PadPocketFated(require); await frames(1);

@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
@@ -228,10 +229,10 @@ public partial class TerrainViewerApp
         if (result.Charge is { } charge) LogRound(charge.Events);
         AreaPickPocketCaught? caught = null;
         string message;
-        if (result.Disposition == GameSessionDisposition.Rejected) message = $"pick pocket refused: {result.Failure}";
+        if (AreaPickPocket.ResultLine(result) is not { } outcome) message = $"pick pocket refused: {result.Failure}";
         else
         {
-            message = $"{SkillLine(result.Moved > 0 ? PickPocketRules.SuccessLine : PickPocketRules.FailureLine)} ({(direction == PickPocketDirection.Steal ? "steal" : "plant")} {itemName}" +
+            message = $"{SkillLine(outcome)} ({(direction == PickPocketDirection.Steal ? "steal" : "plant")} {itemName}" +
                 (result.Moved > 1 ? $" ×{result.Moved}" : "") + ")";
             if (result.Alignment is { } alignment) message += $"; alignment {alignment}";
             // ARC-WORLD-1283: an item the remove check refused (the no-drop flag) shows the PC's message (item.mes 111; the thief is the source of a plant and the recipient of a steal).
@@ -241,6 +242,7 @@ public partial class TerrainViewerApp
                 caught = AreaPickPocket.Caught(session, row, npc, CatchingThiefScript, victimNpc => ai.HeroAttacked(victimNpc));
                 message += $"; caught: {caught.Detail}";
             }
+            TellPickPocket(outcome, item, direction == PickPocketDirection.Plant);
         }
         _lastPickPocket = (result, caught, item, direction == PickPocketDirection.Plant);
         _heroSkillClip.AttemptMade(session, HeroRunsHost()?.SkillRun, result.Succeeded);
@@ -254,6 +256,16 @@ public partial class TerrainViewerApp
         if (result.Noticed) { _inventoryStatus = message; if (ownWindow) EndInventory(); RefreshAreaStatus(); return; }
         if (withoutWindow is not null && !ownWindow) { _inventoryStatus = message; RefreshReadyStatus(); return; }
         RenderPickPocket(message);
+    }
+
+    /// <summary>The result line in the message window and over the hero (<see cref="AreaPickPocket.ResultLine"/>), after what the move itself had to say. An attempt the pad ordered is told by the pad's own notice, in full and
+    /// alone, so the line then only goes into the message window behind the pad's screen.</summary>
+    private void TellPickPocket(int line, string item, bool plant)
+    {
+        FlushLevelUps(TimeSpan.Zero);
+        var padTells = _pad.TellsPocket(item, plant);
+        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, SkillLine(line)), "pick pocket", toldByPad: padTells);
+        if (!padTells) FloatText(HeroFloater, SkillLine(line), line == PickPocketRules.SuccessLine ? FloaterColor.White : FloaterColor.Red);
     }
 
     private void RenderPickPocket(string message)

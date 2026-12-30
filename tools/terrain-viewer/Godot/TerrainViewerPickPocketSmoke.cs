@@ -41,6 +41,7 @@ public partial class ViewerToolsApp
         {
             _worldFocused = true;
             Require(AreaAiHostNow() is not null, "the AI host is up");
+            await PreparePocketLineViewAsync();
             // ARC-DEV-1338: a worn item is stolen too (PP3, PP12: the move takes it off its slot), so weapons, armour and generic items qualify again (ARC-DEV-1330 had left them out while the session refused a worn item).
             bool Plain(SessionInventoryItem item) => item.Facts.Kind.Type is not (SessionItemType.Gold or SessionItemType.Ammo or SessionItemType.Key or SessionItemType.KeyRing)
                 && item.Facts.ScriptPoints.Count == 0 && !item.Facts.NoDrop;
@@ -132,6 +133,7 @@ public partial class ViewerToolsApp
             var dragged = "-";
             // A drop is queued deferred: wait a few frames for its attempt (a capture's post-draw await can skip one flush).
             var attemptDistance = int.MaxValue;
+            string? released = null; // the item a release of the original look started the attempt with
             async Task Made()
             {
                 // frames: a release is a deferred call
@@ -143,11 +145,18 @@ public partial class ViewerToolsApp
                     Require(shot.SavePng(started) == Error.Ok, "the view after the start was not saved");
                 }
                 Require(!InventoryOpen && _pickPocketVictim is null, "the started attempt closed the steal window: " + _inventoryStatus);
+                // The item is put back with its drop sound before the attempt starts (0x575770); a right release lifts it first (0x5754C0), so both sound alike.
+                if (released is { } sounding) RequireHeardItemSounds("a started attempt", $"lift {sounding}", $"drop {sounding}");
+                released = null;
+                var before = WatchPocketLine();
                 // ARC-DEV-184/186: the attempt is goal 86's node on the table (after the walk of goal 33 in the open map), asked for at the frame's safe point: the frames tick the area clock until it ran.
                 // frames: each iteration steps the synthetic world clock
                 for (var frame = 0; frame < 600 && _lastPickPocket is null; frame++) { AreaSmokeFrame(); ProcessPickPocketPending(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
                 attemptDistance = HeroDistance() ?? int.MaxValue;
                 Require(!InventoryOpen, "the attempt opened no window: " + _inventoryStatus);
+                Require(_itemSounds.Count == 0, "the attempt itself moves its item silently");
+                RequirePocketLine(before, Require);
+                await SavePocketLineViewAsync(_lastPickPocket is { Result.Moved: > 0 } ? "success" : "failure", Require);
             }
             // The next attempt needs the window again: the skill is used on the victim anew, once the run of the last one is over.
             void Reopen()
@@ -164,6 +173,7 @@ public partial class ViewerToolsApp
                 {
                     var free = Enumerable.Range(0, SessionHeroGrid.Slots).Cast<int?>().FirstOrDefault(cell => AreaInventoryDrag.ItemAt(panel.ViewForSelfTest!.Grid, cell!.Value) is null);
                     Require(free is not null, "a free cell of the hero's grid for the theft");
+                    _itemSounds.Clear(); released = entity;
                     grid.PressAt(from);
                     Require(grid.Held is { Partner: true } held && held.Entity == entity, "the press on the victim's grid holds its item");
                     grid.ReleaseAt(AreaInventoryGridArea.CellCentre(free!.Value));
@@ -200,6 +210,7 @@ public partial class ViewerToolsApp
                     .Cast<int?>().FirstOrDefault(location => AreaLootArtLayout.ItemAt(panel.ViewForSelfTest!.LootGrid, location!.Value) is null);
                 if (art && placed is not null && spot is { } location)
                 {
+                    _itemSounds.Clear(); released = entity;
                     grid.StillAt(AreaInventoryGridArea.CellCentre(placed.Slot));
                     grid.PressAt(AreaInventoryGridArea.CellCentre(placed.Slot));
                     Require(grid.Held is { Partner: false } held && held.Entity == entity, "the press on the hero's grid holds " + entity);
@@ -233,6 +244,9 @@ public partial class ViewerToolsApp
 
             if (art && InventoryOpen) GD.Print($"ARC-UI-6523 native-smoke plant-on-doll {await PlantOnDollStepAsync(grid, panel, session, victim, Fated, Attempted, VictimHolds)}");
 
+            RefusedChargeTellsNothing(session, victim, item, Require);
+            Reopen();
+
             int attempts = 0, successes = 0;
             SessionPickPocketResult? failed = null;
             AreaPickPocketCaught? caught = null;
@@ -246,6 +260,7 @@ public partial class ViewerToolsApp
                 // ARC-UI-065: the first plain theft is a right release on the victim's item in the original look (IW36).
                 if (art && attempts == 0 && VictimPoint(steal) is { } point)
                 {
+                    _itemSounds.Clear(); released = steal;
                     grid.RightReleaseAt(point);
                     await Made();
                     dragged += "+right";

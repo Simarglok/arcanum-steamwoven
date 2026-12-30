@@ -95,6 +95,9 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     /// <summary>Once a frame, on every screen: an attempt at a pocket may be made after its window is gone.</summary>
     internal void Follow() => _pocket.Follow();
 
+    /// <inheritdoc cref="ViewerPadPocket.Tells"/>
+    internal bool TellsPocket(string item, bool plant) => _pocket.Tells(item, plant);
+
     /// <inheritdoc cref="IViewerPadPagesHost.Reading"/>
     internal AreaReadingPanel? Reading => _client.Reading;
 
