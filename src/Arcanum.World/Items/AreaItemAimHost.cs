@@ -547,6 +547,8 @@ public sealed class AreaItemAimHost(IItemAimLive live)
             Message = stopped;
             // ARC-SCRIPT-1481: a use script that ate the item itself (the food script 30282 destroys it and heals) used it, though its answer stops the original's tail.
             if (Live.Session!.IsItemDestroyed(item)) (Message, host._end) = ("used: its use script used the item up", AreaUseEnd.Used);
+            // Food that its script kept, as the healing potion at full health, did nothing.
+            else if (facts.Type == AreaItemUseFacts.FoodType) host._scripted = false;
             // A script the viewer could not run did not stop the use: nothing more happens.
             if (stopped.StartsWith("not used", StringComparison.Ordinal)) (Aborted, host._end) = (true, AreaUseEnd.NotUsed);
             return false;

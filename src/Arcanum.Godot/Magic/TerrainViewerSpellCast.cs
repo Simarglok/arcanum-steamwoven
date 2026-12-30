@@ -548,7 +548,7 @@ public partial class TerrainViewerApp
         HeroCast.SeeSession();
         // ARC-DEV-244: a script's cast by the PC (script) starts the run through the script entry point (no cost test, the free and unresistable flags) and then plays the same casting goal.
         var attempt = script is null ? caster.CastAt(SessionSpellCaster.Hero, spell, target, tile, item) : script(caster);
-        _spellCasts++; _heroItems.Answers.Note(attempt is { Outcome: SpellCastAttemptOutcome.Started, RunId: not null } ? AreaChoiceEnd.Cast : AreaChoiceEnd.NotNow);
+        _spellCasts++; _heroItems.Answers.Note(AreaChoiceEnd.NotNow);
         GD.Print($"ARC-MAGIC-015 cast spell={spell} target={target ?? $"tile {tile.X},{tile.Y}"}{(item is null ? "" : " item=" + item)} outcome={attempt.Outcome} message={attempt.Message}"
             + $" creation={attempt.Run?.Creation?.Status} check={attempt.Run?.Creation?.Check} failure={attempt.Run?.Failure}");
         if (attempt.Outcome != SpellCastAttemptOutcome.Started || attempt.RunId is not { } run)
@@ -563,7 +563,9 @@ public partial class TerrainViewerApp
             RefreshAreaStatus();
             return;
         }
-        HeroCast.Cast(caster, run, spell, target, tile, byPlayer: script is null);
+        // The goal asks for its action points when it starts, some frames later, and under the Original rules it says nothing when they do not suffice.
+        var points = _areaSession!.QueryActionPointCheck(SessionCombatant.Hero, TurnBasedRules.UseItemCost);
+        if (HeroCast.Cast(caster, run, spell, target, tile, byPlayer: script is null) && points) _heroItems.Answers.Note(AreaChoiceEnd.Cast);
     }
 
     /// <summary>
