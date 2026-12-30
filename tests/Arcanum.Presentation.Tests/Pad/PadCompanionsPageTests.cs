@@ -149,12 +149,55 @@ public sealed class PadCompanionsPageTests
     }
 
     [TestMethod]
-    public void One_who_leaves_is_no_longer_meant_and_many_are_scrolled()
+    public void When_the_chosen_one_goes_A_orders_nobody_else()
     {
-        var (game, page, _, pad) = Open("virgil");
+        foreach (var order in new[] { "StayClose", "Walk", "Attack", "BackOff", "Wait", "Inventory", "CharacterSheet" })
+        {
+            var (game, page, stack, pad) = Open("dog");
+            stack.SetFocus(order); pad.Wait(.3);
+            game.People.RemoveAt(1);
+            pad.Press(A);
+            Assert.AreEqual((0, PadCompanionsPage.Id, "dog", order), (game.Done.Count, pad.Top, page.Who, stack.Focus), string.Join(", ", game.Done));
+            Assert.AreEqual(("Worthless Mutt", PadCompanionsPage.Gone), (Marked(page), The(page, "who 2 name").Detail), "the one who is gone keeps the place");
+            Assert.AreEqual("2 companions, 1 too far to hear", The(page, "who 0 count").Text);
+            Assert.IsTrue(page.Elements().Where(element => element.List == "orders").All(element => element is { Grey: true, Detail: PadCompanionsPage.Gone }), Orders(page));
+            Assert.AreEqual("", string.Join("; ", PadLayerCheck.Faults(page)));
+            // The next one is chosen by the player, and the one who is gone goes from the row.
+            pad.Press(DpadLeft);
+            Assert.AreEqual("Virgil", Marked(page));
+            Assert.AreEqual(3, page.Elements().Count(element => element.Id.EndsWith(" name", StringComparison.Ordinal)));
+            stack.SetFocus("StayClose"); pad.Wait(.3).Press(A);
+            CollectionAssert.AreEqual(new[] { "StayClose virgil", "tell Virgil: Stay Close" }, game.Done);
+        }
+    }
+
+    [TestMethod]
+    public void When_the_last_companion_goes_everyone_gets_no_order()
+    {
+        // The order to follow would reach the one who waits, and that one was not meant.
+        var (game, page, stack, pad) = Open(null, party => party.Waiting = 1);
+        stack.SetFocus("Follow"); pad.Wait(.3);
+        game.People.Clear();
+        pad.Press(A);
+        Assert.AreEqual((0, PadCompanionsPage.Id), (game.Done.Count, pad.Top), string.Join(", ", game.Done));
+        Assert.IsTrue(page.Elements().Where(element => element.List == "orders").All(element => element is { Grey: true, Detail: PadCompanionsPage.NobodyFollows }), Orders(page));
+        Assert.AreEqual("", string.Join("; ", PadLayerCheck.Faults(page)));
+        // Opened when only somebody who waits is near, the page calls that one.
+        var (other, _, second, press) = Open(null, party => { party.Waiting = 1; party.People.Clear(); });
+        second.SetFocus("Follow"); press.Wait(.3).Press(A);
+        CollectionAssert.AreEqual(new[] { "Follow all", "tell Everyone: Follow" }, other.Done);
+        // One who was alone goes too: only "Everyone" is left to choose.
+        var (_, last, _, turn) = Open("virgil", party => party.People.RemoveRange(1, 2));
+        last.Elements(); Assert.AreEqual("Virgil", Marked(last));
+        turn.Press(DpadRight);
+        Assert.AreEqual("Everyone", Marked(last));
+    }
+
+    [TestMethod]
+    public void Many_are_scrolled()
+    {
+        var (game, page, _, pad) = Open();
         game.People.RemoveAt(0); pad.Wait(.05);
-        Assert.IsNull(page.Who);
-        Assert.AreEqual("Everyone", Marked(page));
         game.People.AddRange(Enumerable.Range(1, 9).Select(i => new PadCompanion("more " + i, "Number " + i, null)));
         for (var i = 1; i <= 11; i++)
         {

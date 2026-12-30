@@ -90,7 +90,7 @@ public interface IPadCompanionsPort
 /// </summary>
 public sealed class PadCompanionsPage(IPadCompanionsPort port, Func<IPadLayers> layers) : IPadPage
 {
-    public const string Id = "companions", Give = "give", Before = "one before", After = "one after", Everyone = "Everyone", TooFar = "too far to hear";
+    public const string Id = "companions", Give = "give", Before = "one before", After = "one after", Everyone = "Everyone", TooFar = "too far to hear", Gone = "no longer with you", NobodyFollows = "nobody follows you";
 
     /// <summary>The most rows of people in sight; the others are scrolled to.</summary>
     public const int Most = 7;
@@ -100,24 +100,47 @@ public sealed class PadCompanionsPage(IPadCompanionsPort port, Func<IPadLayers> 
 
     private string? _who;
     private int _top;
+    // The chosen one as last seen and the place in the row, which stay on the page when this one is gone.
+    private (PadCompanion One, int Place)? _seen;
+    // "Everyone" was chosen while somebody followed.
+    private bool _hadSome;
 
     public PadLayer Layer { get; } = new(Id, PadLayer.Row(Give, "Give the order", ControllerButtons.A), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B),
         PadLayer.Row(Before, "Who", ControllerButtons.DpadLeft) with { Quiet = true }, PadLayer.Row(After, "Who", ControllerButtons.DpadRight)) { StopsWorld = true };
 
     /// <summary>The page is about to open.</summary>
     /// <param name="who">Whom the orders are for at first; null: everyone.</param>
-    public void Begin(string? who) => (_who, _top) = (who, 0);
+    public void Begin(string? who) { _top = 0; Choose(who); }
+
+    private void Choose(string? who) { (_who, _seen, _hadSome) = (who, null, port.Companions.Count > 0); People(); }
 
     /// <summary>The element that has the focus when the page opens: an order that sends nobody away.</summary>
     public static string First => FollowerMenuItem.StayClose.ToString();
 
-    /// <summary>Whom the orders are for; null: everyone. One who left the hero is no longer meant.</summary>
-    public string? Who => port.Companions.Any(one => one.Entity == _who) ? _who : null;
+    /// <summary>Whom the orders are for; null: everyone. One who died or left stays chosen, and nothing can be ordered until the player chooses another: an order never goes to somebody who was not meant.</summary>
+    public string? Who => _who;
+
+    // Why nothing can be ordered any more to those who were chosen; null while they are there.
+    private string? Lost => _who is null ? _hadSome && port.Companions.Count == 0 ? NobodyFollows : null : port.Companions.Any(one => one.Entity == _who) ? null : Gone;
+
+    // The companions, and the chosen one who is gone at the old place.
+    private IReadOnlyList<PadCompanion> People()
+    {
+        var people = port.Companions;
+        if (_who is null) return people;
+        for (var i = 0; i < people.Count; i++) if (people[i].Entity == _who) { _seen = (people[i], i); return people; }
+        var (one, place) = _seen ?? (new PadCompanion(_who, "Somebody", null), people.Count);
+        var all = people.ToList();
+        all.Insert(Math.Min(place, all.Count), one with { Life = null, Deaf = false });
+        return all;
+    }
+
+    private IReadOnlyList<PadCompanionOrder> Orders() =>
+        Lost is { } why ? [.. (port.Facts(null) with { Everyone = _who is null }).Orders().Select(order => order with { Why = why })] : port.Facts(_who).Orders();
 
     public IReadOnlyList<PadElement> Elements()
     {
-        var (people, who) = (port.Companions, Who);
-        var orders = port.Facts(who).Orders();
+        var (people, who, orders, gone) = (People(), Who, Orders(), Lost is not null);
         var (shown, chosen) = (Math.Min(Most, people.Count + 1), 0);
         for (var i = 0; i < people.Count; i++) if (people[i].Entity == who) chosen = i + 1;
         _top = Math.Clamp(_top, Math.Max(0, chosen - shown + 1), Math.Min(chosen, people.Count + 1 - shown));
@@ -131,7 +154,7 @@ public sealed class PadCompanionsPage(IPadCompanionsPort port, Func<IPadLayers> 
         {
             var row = new PadBox(X + Side, Y + Head + (i - _top) * RowPitch, PeopleWidth, RowHeight);
             elements.Add(new("who " + i, PadElementKind.Entry, row) { TakesFocus = false, Marked = i == chosen });
-            if (i == 0) Person(row, i, Everyone, string.Empty, Count(people)); else Person(row, i, people[i - 1].Name, State(people[i - 1]), string.Empty, people[i - 1].Life);
+            if (i == 0) Person(row, i, Everyone, string.Empty, Count(port.Companions)); else Person(row, i, people[i - 1].Name, gone && people[i - 1].Entity == who ? Gone : State(people[i - 1]), string.Empty, people[i - 1].Life);
         }
         if (people.Count + 1 > shown)
         {
@@ -172,13 +195,13 @@ public sealed class PadCompanionsPage(IPadCompanionsPort port, Func<IPadLayers> 
         one.Life is { } life ? life.Health <= 0 || life.Fatigue <= 0 ? "down" : life.Poisoned ? "poisoned" : string.Empty : string.Empty, one.Deaf ? TooFar : string.Empty,
     }.Where(word => word.Length > 0));
 
-    private PadCompanionOrder? At(string? focus) => port.Facts(Who).Orders().FirstOrDefault(order => order.Id == focus);
+    private PadCompanionOrder? At(string? focus) => Orders().FirstOrDefault(order => order.Id == focus);
 
     public bool Can(string action, string? focus) => action switch
     {
         PadLayer.Back => true,
         Give => At(focus) is { Why: "" },
-        _ => port.Companions.Count > 0,
+        _ => People().Count > 0,
     };
 
     public string Word(PromptEntry row, string? focus)
@@ -208,7 +231,7 @@ public sealed class PadCompanionsPage(IPadCompanionsPort port, Func<IPadLayers> 
 
     private void Turn(int by)
     {
-        string?[] all = [null, .. port.Companions.Select(one => one.Entity)];
-        _who = all[(Array.IndexOf(all, Who) + by + all.Length) % all.Length];
+        string?[] all = [null, .. People().Select(one => one.Entity)];
+        Choose(all[(Array.IndexOf(all, _who) + by + all.Length) % all.Length]);
     }
 }
