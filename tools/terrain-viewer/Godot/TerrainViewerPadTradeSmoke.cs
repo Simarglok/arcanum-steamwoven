@@ -149,6 +149,11 @@ public partial class ViewerToolsApp
                 require(The("of").Text.Contains($"{each} each: {each} coins", StringComparison.Ordinal), $"{look}: with the price: {The("of").Text}");
                 byPad = await Paid(() => press(JoyButton.A));
                 require(byPad == (each, -each) && layers.Top is PadTradePage, $"{look}: one is sold: {byPad}");
+                if (session.QueryAmmo(stack) is { Units: > 1 })
+                {
+                    await Go("mine " + stack); await press(JoyButton.A);
+                    await PadForgetsAsync(look, require, frames, () => EndBarter(), async () => { OpenBarterWindow(model); await frames(2); });
+                }
             }
         }
 
