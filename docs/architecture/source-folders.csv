@@ -76,6 +76,7 @@ World,AreaHeroClickFacts.cs,Goals
 World,AreaHeroCombatHost.cs,Combat
 World,AreaHeroCrouch.cs,Animation
 World,AreaHeroDeath.cs,Combat
+World,AreaHeroDoll.cs,Equipment
 World,AreaHeroDollToggle.cs,Equipment
 World,AreaHeroGround.cs,Character
 World,AreaHeroKnockdown*.cs,Combat

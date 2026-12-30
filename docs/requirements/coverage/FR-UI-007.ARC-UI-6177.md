@@ -4,4 +4,4 @@ The tools of the HD item pictures ([recipe](../../ui/item-picture-recipe.md)): a
 
 ## Left
 
-The pilot and the owner's choice of the look: [#6219](https://github.com/Simarglok/arcanum-steamwoven/issues/6219); the drawing of the groups: [#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175).
+Nothing: the look is chosen ([#6219](https://github.com/Simarglok/arcanum-steamwoven/issues/6219)) and the groups are drawn ([#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175)).

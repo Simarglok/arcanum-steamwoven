@@ -242,7 +242,7 @@ public partial class TerrainViewerApp
         AddCreatedCritterBodies(area, frames, bodies, only);
         _groundBodies = bodies; _groundOnly = only;
         // A placed item without a row of this map is named and picked under its own key.
-        if (_hoverIndex is { } index && ReferenceEquals(_hoverIndexArea, area)) foreach (var placed in only.Values) index.Admit(placed.Item3);
+        if (_hoverIndex is { } index && ReferenceEquals(_hoverIndexArea, area)) foreach (var placed in only.Values) index.Admit(placed.Item3, placed.Item1);
         _groundStamp = stamp;
         return true;
     }

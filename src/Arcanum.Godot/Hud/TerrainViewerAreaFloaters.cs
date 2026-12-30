@@ -90,6 +90,17 @@ public partial class TerrainViewerApp
         layer.Redraw();
     }
 
+    /// <summary>A line of text over <paramref name="owner"/> in the damage lines' own queue (0x4D5450). No level is asked here, as only the attacks do; at the "text floaters" level 0 the draw shows none of them (0x4D5310).</summary>
+    private protected void FloatText(string owner, string text, FloaterColor color)
+    {
+        if (_readyMode != TerrainViewerMode.Area || _readyArea is null || text.Length == 0) return;
+        var layer = FloaterLayer();
+        DropFloatersOfOldScene(layer);
+        if (FloaterPlace(owner) is { } place) _floaterCells[owner] = place;
+        if (!layer.Field.Add(owner, text, color)) GD.Print($"ARC-UI-6758 floater refused owner={owner} (field full)");
+        layer.Redraw();
+    }
+
     // ARC-SCRIPT-050, ARC-UI-1997: the float lines (23) of the dialog scripts the viewer ran, over their speakers. The original hands them to the dialog
     // interface's float callback (0x568430 → its speech display 0x568540), which makes a text bubble over the speaker (0x4D5FE0, ledger TB19): white for
     // anyone, green for a PC, living the "text duration" setting. The same queue carries the lines of tile scripts, of the followers' comments and of a
