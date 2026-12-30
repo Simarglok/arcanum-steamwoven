@@ -86,6 +86,10 @@ public partial class ViewerToolsApp
         }
         panel.HdArchive.Begin(); panel.HdArchive = panel.HdArchive; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         require(Focus() == "HdArchive" && panel._padLine.Text.StartsWith("A Choose", StringComparison.Ordinal), $"the button that cancels an install opens no window: {Focus()}, {panel._padLine.Text}");
+        Named("Quit").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        require(panel._padLine.Text.Contains("B To Cancel", StringComparison.Ordinal), "while an archive is unpacked B is named for its Cancel: " + panel._padLine.Text);
+        await Press(JoyButton.B);
+        require(Focus() == "HdArchive", "and leads there, not to Quit: " + Focus());
         panel.HdArchive = archive;
         Named("ChooseFolder").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var build = ((Control)panel._padLine.GetParent().FindChild("BuildInfo", true, false)).GetGlobalRect();

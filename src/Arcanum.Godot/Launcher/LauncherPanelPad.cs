@@ -30,7 +30,7 @@ public partial class LauncherPanel
 
     private bool SystemWindowOpen => DialogOpen && DisplayServer.HasFeature(DisplayServer.Feature.NativeDialogFile);
 
-    private LauncherStep PadBack(Control? focus) => LauncherPadWords.Back(_busy, _steamGuide.Visible, _pages.Shown, focus == (_busy ? _cancelInstall : _quit));
+    private LauncherStep PadBack(Control? focus) => LauncherPadWords.Back(_busy || HdArchiveWorks, _steamGuide.Visible, _pages.Shown, focus == (HdArchiveWorks ? _hdArchive : _busy ? _cancelInstall : _quit));
 
     private void SyncPad()
     {
@@ -69,7 +69,7 @@ public partial class LauncherPanel
         {
             case LauncherStep.CloseSteam: SteamGuideRequested?.Invoke(); _steam.GrabFocus(); break;
             case LauncherStep.FirstPage: _pages.Turn(0); break;
-            case LauncherStep.ToCancel: _cancelInstall.GrabFocus(); break;
+            case LauncherStep.ToCancel: (HdArchiveWorks ? _hdArchive : _cancelInstall).GrabFocus(); break;
             case LauncherStep.ToQuit: _quit.GrabFocus(); break;
         }
     }
