@@ -202,9 +202,17 @@ public sealed class PadStack : IPadLayers
         _last = now;
     }
 
+    /// <summary>The button on whose sign a finger lies that has to stay there (<see cref="PromptEntry.FingerHolds"/>): it counts as held.</summary>
+    internal ControllerButtons Finger { get; set; }
+
+    /// <summary>Only the held action of the button can act now, and a finger on its sign has to hold it too.</summary>
+    internal bool FingerHolds(ControllerButtons button, PadHoldMode holds) =>
+        button != ControllerButtons.None && Acting(Top, Shown(Top).Current, holds).Any(entry => entry.Row.Button == button && entry is { Taps: false, Row.FingerHolds: true });
+
     /// <summary>One state of the pad in hand, <paramref name="seconds"/> after the last. A press acts once, on the layer that was on top when it began.</summary>
     public void Step(PadFrame frame, PadHoldMode holds, double seconds)
     {
+        if (Finger != ControllerButtons.None) frame = frame with { Buttons = frame.Buttons | Finger };
         Watch(frame, seconds);
         // It may take itself away, and what lies under it then has the frame.
         Top.Watch(frame, seconds);
@@ -251,6 +259,8 @@ public sealed class PadStack : IPadLayers
         foreach (var (row, taps) in Acting(page, focus, holds))
         {
             if (row.Button != button || row.Trigger != trigger) continue;
+            // The finger held it down, or was lifted too early.
+            if (!taps && row.FingerHolds) return false;
             var action = taps ? row.Id : row.HeldId!;
             // Many layers have the sign of B in the same place: a double tap leads back once.
             if (again && (action == PadLayer.Back || button == ControllerButtons.A && !page.Quick(action, focus))) return false;

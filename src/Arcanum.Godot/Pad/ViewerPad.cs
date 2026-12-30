@@ -92,7 +92,7 @@ internal sealed class ViewerPad
         Put = new(new ViewerPadPut(scene, client, choice.Client, _bar, this), () => Layers!, () => Controllers.Settings.Preferences.Holds);
         _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait, _slots);
         _names = new(_world, _worldPage, () => Layers!.Held(PadNamesPage.Id), id => Layers!.SetFocus(id), () => Layers!.Close(PadNamesPage.Id));
-        _turnPage = new(Turn, _world, client, _worldPage, _slots, () => Layers!);
+        _turnPage = new(Turn, _world, client, _worldPage, _slots);
         Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, _turnPage, _choicePage, new PadTalkPage(_talk = new(this, client), id => Layers!.SetFocus(id), () => Layers!.Held(PadPages.Of(InterfaceMode.Dialog))), .. _menu.Pages, .. _pages.Pages]))
         {
             Menu = client.PressMenu, OpenPages = _pages.Frame.Open, Notice = () => _pages.Frame.Notice, Type = Type,

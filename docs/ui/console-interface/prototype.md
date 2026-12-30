@@ -40,7 +40,7 @@ Touch: an element is chosen and used at once, a sign at the bottom is its button
 | Companions and orders | D-pad down (in a turn LT first) | B | yes |
 | Sheet and belongings of a companion | D-pad down, the companion, the entry | B | yes |
 | Turn: marker, foe, part of the body | a fight begins; left stick, D-pad | ends with the fight | yes |
-| End of the turn | LB, then LB again | A or B goes on: the question opens on "Go on" | yes |
+| End of the turn | LB, then LB again; the game has a hold of LB for a second instead ([#6785](https://github.com/Simarglok/arcanum-steamwoven/issues/6785)) | A or B goes on: the question opens on "Go on" | yes |
 | Dialogue | A on a person | only by an answer: B goes to the last one, A gives it | yes |
 | Trade | the answer that asks for goods | B, back into the talk | yes |
 | Quantity box | A on a pile in trade; Split, Drop, several | B | yes |

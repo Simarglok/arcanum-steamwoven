@@ -34,7 +34,7 @@ the button map.
 - The frame is the one of [rules](rules.md) and [screens](screens.md): LB and RB change the screen, B goes one step back, the prompts stand in one place in the order A, X, Y, B.
 - **A turn has a step before the deed.** The stick moves a marker, not the hero. Path, steps and points are shown, then A walks. An attack shows its chance and its points at the foe before the press. The lamps show what stays and what goes.
 - **The turn does not end by accident.** While points are left, the first step only asks and says what the points are still good for; a second one ends the turn. Where both are the same button (concepts 1 and 3) the question takes no press for a
-  quarter of a second, as the answers of a dialogue do, so that a double tap cannot end the turn.
+  quarter of a second, as the answers of a dialogue do, so that a double tap cannot end the turn. The game has a hold of one second instead of the question (the owner, 2026-12-30, [#6785](https://github.com/Simarglok/arcanum-steamwoven/issues/6785)).
 - All ten slots and the two last actions stay. The bag keeps its 10 × 12 cells and its shapes; focus goes from item to item, details and comparison stand in a fixed panel, sorting is an entry on request.
 - Dialogue is a list of at most five answers, never a wheel.
 - No action needs two buttons at once or a long hold. Everything can be done without touch.

@@ -13,20 +13,16 @@ public sealed record PadQuestion(string Title, string Text, string First, string
 /// <param name="firstLoses">The first answer loses something of the player's (a save, play that is not saved): the box then opens with the focus on the second, so no press by habit gives it.</param>
 /// <param name="asked">What the game asks now; null when it asks nothing.</param>
 /// <param name="answer">Gives the game the first answer (true) or the second.</param>
-/// <param name="again">The button that opened the question: a new press of it, not sooner than <see cref="PadStack.QuietAfterA"/>, gives the first answer. None for a question of the game.</param>
-public sealed class PadQuestionPage(string name, bool firstLoses, Func<PadQuestion?> asked, Action<bool> answer, ControllerButtons again = ControllerButtons.None) : IPadPage
+public sealed class PadQuestionPage(string name, bool firstLoses, Func<PadQuestion?> asked, Action<bool> answer) : IPadPage
 {
-    public const string Choose = "choose", First = "first", Second = "second", Again = "again";
-
-    private double _open;
+    public const string Choose = "choose", First = "first", Second = "second";
 
     private const double Width = 1000, Side = 50, TextSize = 26, TitleTop = 24, TitleHeight = 52, TextTop = 92, ButtonHeight = 80, Gap = 16, Bottom = 32;
     // The narrowest guess of how many letters a line holds: a box that is a little too high does no harm.
     private const double Letters = 58;
     private const int MostLines = 14;
 
-    public PadLayer Layer { get; } = new("question " + name, [PadLayer.Row(Choose, "Choose", ControllerButtons.A), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B),
-        .. again == ControllerButtons.None ? Array.Empty<PromptEntry>() : [PadLayer.Row(Again, "Again", again)]])
+    public PadLayer Layer { get; } = new("question " + name, [PadLayer.Row(Choose, "Choose", ControllerButtons.A), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B)])
     {
         FirstFocus = firstLoses ? Second : First, StopsWorld = true, MenuActs = false,
     };
@@ -54,10 +50,8 @@ public sealed class PadQuestionPage(string name, bool firstLoses, Func<PadQuesti
         ];
     }
 
-    public bool Can(string action, string? focus) => Asked && (action != Again || _open >= PadStack.QuietAfterA);
-    public string Word(PromptEntry row, string? focus) => asked() is not { } question ? row.Text : row.Id switch { PadLayer.Back => question.Second, Again => question.First, _ => row.Text };
-    public void Do(string action, string? focus) { if (Asked) answer(action == Again || focus != Second); }
-    public void Watch(PadFrame frame, double seconds) => _open += seconds;
-    public void OnTop() => _open = 0;
+    public bool Can(string action, string? focus) => Asked;
+    public string Word(PromptEntry row, string? focus) => row.Id == PadLayer.Back && asked() is { } question ? question.Second : row.Text;
+    public void Do(string action, string? focus) { if (Asked) answer(focus != Second); }
     public bool GoBack() { if (Asked) answer(false); return true; }
 }
