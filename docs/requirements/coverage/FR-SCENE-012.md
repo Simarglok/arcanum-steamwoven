@@ -10,7 +10,7 @@ Changes after T0 are taken into account for doors and windows in map mode (ARC-W
 
 ## Left
 
-An object moved after the map load keeps the offsets of its data ([#5144](https://github.com/Simarglok/arcanum-steamwoven/issues/5144) for NPCs).
+An object other than an NPC that is moved after the map load keeps the offsets of its data (NPCs are done: [#5144](https://github.com/Simarglok/arcanum-steamwoven/issues/5144)).
 
 ## Documents
 

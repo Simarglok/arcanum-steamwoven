@@ -112,6 +112,18 @@ class RunTests(unittest.TestCase):
         step = self.step(*CAPTURE, "--env", "ARC_AREA_BAR_WINDOWS=loot")
         self.assertEqual((step.requires, step.proofs, step.custom), ((), (bar_windows.DONE,), True))
 
+    def test_the_walk_over_every_window_goes_alone(self) -> None:  # ARC-UI-6762
+        walk = (("ARC_STEAMWOVEN_VARIANTS", "sources"),)
+        self.assertEqual(bar_windows.variables(None, walk, "bar", False, None), walk)
+        for stages, zones in (("bar,cast", False), ("bar", True), (None, False)):
+            with self.assertRaises(ValueError):
+                bar_windows.variables(None, walk, stages, zones, None)
+
+    def test_the_walk_over_every_window_ends_the_same_way(self) -> None:  # ARC-UI-6762
+        step = self.step(*CAPTURE, "--env", "ARC_STEAMWOVEN_VARIANTS=sources")
+        self.assertEqual((step.requires, step.proofs, step.custom), ((), (bar_windows.DONE,), True))
+        self.assertIn(f'GD.Print("{bar_windows.DONE} sources ', (bar_windows.ROOT / "tools/terrain-viewer/Godot/TerrainViewerAreaGameBarSmoke.cs").read_text(encoding="utf-8"))
+
     def test_a_run_that_did_not_reach_its_end_fails(self) -> None:
         code, entry = self.journal(self.step("--windows", "loot", *CAPTURE), "nothing captured")
         self.assertEqual((code, entry["exit"]), (1, smoke.STAGE_NOT_RUN))
