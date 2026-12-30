@@ -213,6 +213,51 @@ public sealed class PadHudTests
     }
 
     [TestMethod]
+    public void What_comes_in_a_talk_is_told_once_when_the_hud_stands_again_three_at_a_time()
+    {
+        var (log, messages) = (new AreaMessageLog(), new PadHudMessages());
+        void Talk(double at) => messages.Step(log, at, stands: false, waits: true);
+        void Post(string text, double at) => log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, text), (long)(at * 1000));
+        Post("Before.", 0); messages.Step(log, 0);
+        for (var i = 1; i <= 4; i++) { Post("Message " + i, i); Talk(i); }
+        messages.Tell(AreaMessageEntry.Text(AreaMessageKind.Hover, "A line of a script.")); Talk(5);
+        Talk(90);
+        Assert.IsEmpty(messages.Shown, "nothing tells it in the talk, and what stood there before is over");
+        // The trade after the talk covers the HUD: it goes on waiting, and what the page there tells is told.
+        messages.Step(log, 95, "Message 1", stands: false);
+        messages.Step(log, 100);
+        CollectionAssert.AreEqual(new[] { "Message 2", "Message 3", "Message 4" }, messages.Shown.ToArray());
+        Post("After.", 101); messages.Step(log, 101);
+        Assert.HasCount(3, messages.Shown, "what comes now takes no place from what has just come up");
+        var over = 100 + PadHudMessages.SecondsFor("Message 2");
+        messages.Step(log, over);
+        CollectionAssert.AreEqual(new[] { "A line of a script.", "After." }, messages.Shown.ToArray());
+        messages.Step(log, over + 60);
+        Assert.IsEmpty(messages.Shown, "each is told once");
+        Post("The strips tell this.", 200); Talk(200); messages.Forget(); messages.Step(log, 201);
+        Assert.IsEmpty(messages.Shown);
+        Post("Another game.", 210); Talk(210); log.Clear(); messages.Step(log, 211);
+        Assert.IsEmpty(messages.Shown);
+    }
+
+    [TestMethod]
+    public void The_original_stands_behind_no_layer_that_leaves_the_world_in_view()
+    {
+        var talk = new TestPage(new PadLayer(PadPages.Of(InterfaceMode.Dialog)));
+        var stack = new PadStack(PadOriginalPage.Pages(() => { }, new PadPageFrame(new NoPages()), new TestPage(new PadLayer(PadLayer.World) { ShowsHud = true }), talk));
+        foreach (var (screen, over, hud) in new[] { (PadLayer.World, true, true), (PadPages.Of(InterfaceMode.Dialog), true, false), (PadPages.OutsidePanel, false, false), (PadPages.PlainWindow, false, false), (PadPages.Of(InterfaceMode.Inventory), false, false) })
+        {
+            stack.Follow(screen);
+            Assert.AreEqual((over, hud), (stack.OverWorld, stack.ShowsHud), screen);
+            stack.Follow(screen, new TestPage(new PadLayer("question")));
+            Assert.AreEqual((over, hud), (stack.OverWorld, stack.ShowsHud), screen + " under a question");
+        }
+        stack.Follow(talk.Layer.Id);
+        stack.Open(new TestPage(new PadLayer("page") { CoversWorld = true }));
+        Assert.IsFalse(stack.OverWorld, "behind a page that covers the world the strips stay, unseen");
+    }
+
+    [TestMethod]
     public void The_hud_stands_with_the_world_and_a_choice_of_a_target_and_not_behind_a_window()
     {
         var port = new PadWorldPageTests.Port();
