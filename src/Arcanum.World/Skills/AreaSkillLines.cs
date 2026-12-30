@@ -44,7 +44,7 @@ public static class AreaSkillLines
         };
     }
 
-    /// <summary>The hero's press on a thing without a trap he knows: the failure, unless he may not act now or could not pay for the work, which is refused before all else (0x57A320). Nothing is rolled or paid.</summary>
+    /// <summary>The hero's press on a thing without a trap he knows: the failure, unless he may not act now or could not pay for the work, which the original refuses before all else (ledger R6770-4). Nothing is rolled or paid.</summary>
     public static int? NoKnownTrap(GameSessionOwner session)
     {
         ArgumentNullException.ThrowIfNull(session);
