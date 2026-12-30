@@ -86,7 +86,7 @@ public sealed class PadCharacterSheet
             0 => ($"{view.HitPoints}/{view.MaxHitPoints}", $"{view.HitPoints} of {view.MaxHitPoints}; {row.Value} bought"),
             1 => ($"{view.Fatigue}/{view.MaxFatigue}", $"{view.Fatigue} of {view.MaxFatigue}; {row.Value} bought"),
             // The number in brackets tells what the colour does.
-            _ => (mark == AreaSheetMark.None ? $"{row.Effective}" : $"{row.Effective} ({row.Value})", row.Effective == row.Value ? $"{row.Value}" : $"{row.Effective} now; {row.Value} without effects"),
+            _ => (mark == AreaSheetMark.None ? $"{row.Effective}" : $"{row.Effective} ({row.Value})", row.Effective == row.Value ? string.Empty : $"{row.Effective} now; {row.Value} without effects"),
         };
         return Points(new($"stat {row.Index}", title, value, title, text)
         {
@@ -155,7 +155,7 @@ public sealed class PadCharacterSheet
         return line with
         {
             Points = (page, row), Bought = Math.Max(0, bought), More = more, Less = less,
-            Facts = [.. facts, .. new[] { most ? null : $"The next step costs {cost} point{(cost == 1 ? "" : "s")}", missing, bought > 0 ? $"+{bought} now, until you leave this page" : null, holds }.OfType<string>()],
+            Facts = [.. facts, .. new[] { most ? null : $"The next step costs {cost} point{(cost == 1 ? "" : "s")}", missing, bought > 0 ? $"+{bought} now, can be taken back" : null, holds }.OfType<string>()],
         };
     }
 

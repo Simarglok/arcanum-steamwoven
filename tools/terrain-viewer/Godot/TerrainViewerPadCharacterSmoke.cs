@@ -94,7 +94,13 @@ public partial class ViewerToolsApp
         var joined = JoinSheetCycleParty(session, 1, require);
         try
         {
-            require(joined.Count == 1, "a speaker joined");
+            // The pictures of the second size come without: the speaker has left once and does not join again.
+            require(joined.Count == 1 || save is not null, "a speaker joined");
+            if (joined.Count == 1) await Companion();
+        }
+        finally { LeaveSheetCycleParty(session, joined); }
+        async Task Companion()
+        {
             OpenFollowerSheet(joined[0]); await frames(2);
             await press(JoyButton.LeftStick);
             require(layers.Top is PadCharacterPage && The("head").Text == _sheetNpc!.View.Name && !session.HeroEditorOpen, $"the sheet of a companion is the same page: {StackText()}");
@@ -106,7 +112,6 @@ public partial class ViewerToolsApp
             await press(JoyButton.B);
             require(PadWorldShown(), $"B leaves without a question: {StackText()}");
         }
-        finally { LeaveSheetCycleParty(session, joined); }
 
         OpenMainMenu(AreaMainMenuTexts.Project("smoke"));
         try

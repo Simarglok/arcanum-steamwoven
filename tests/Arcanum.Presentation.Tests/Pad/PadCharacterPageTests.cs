@@ -139,8 +139,8 @@ public sealed class PadCharacterPageTests
     public void The_panel_says_what_a_line_does_what_the_next_step_costs_and_what_is_missing_in_the_words_of_the_game()
     {
         var play = Open(new() { Session = Hero(points: 1) }).Go("stat 2");
-        Assert.AreEqual(("Strength", "How hard you hit.", "8 | The next step costs 1 point"), (play.The("title").Text, play.The("text").Text, play.Facts));
-        Assert.AreEqual("1 to spend", play.The("points").Text);
+        Assert.AreEqual(("Strength", "How hard you hit.", "The next step costs 1 point"), (play.The("title").Text, play.The("text").Text, play.Facts));
+        Assert.AreEqual("1 point to spend", play.The("points").Text);
         Assert.AreEqual("What you can carry.", play.Go("derived 0").The("text").Text);
         Assert.AreEqual(("Magick shield", "Against spells."), (play.Go("resistance 1").The("title").Text, play.The("text").Text));
         play.Go("stat 2").Press(A).Go("stat 0");

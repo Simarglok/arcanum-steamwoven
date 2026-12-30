@@ -121,7 +121,7 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
         string?[] about = [$"Level {view.Level}", view.ShowRaceGender ? game.Texts.RaceName(view.Race) : null, view.ShowRaceGender ? game.Texts.GenderName(view.Gender) : null, view.Age is { } age ? $"{game.Texts.Line(6)} {age}" : null];
         yield return new("who", PadElementKind.Title, new(x, y, width, 44), view.Name, 34);
         yield return new("about", PadElementKind.Label, new(x, y + 48, width, 34), string.Join(", ", about.OfType<string>()), TextSize) { Ink = PadPicture.Dim };
-        yield return new("points", PadElementKind.Label, new(x, y + 86, width, 40), game.Person is null ? $"{view.UnspentPoints} to spend" : $"{game.Texts.Line(0)}: {view.UnspentPoints}", 28) { Marked = true };
+        yield return new("points", PadElementKind.Label, new(x, y + 86, width, 40), game.Person is null ? $"{view.UnspentPoints} point{(view.UnspentPoints == 1 ? "" : "s")} to spend" : $"{game.Texts.Line(0)}: {view.UnspentPoints}", 28) { Marked = true };
         var bottom = Panel.Bottom - 18;
         if (finish is not null)
         {
