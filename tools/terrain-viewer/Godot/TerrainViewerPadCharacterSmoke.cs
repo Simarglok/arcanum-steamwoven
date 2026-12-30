@@ -147,7 +147,7 @@ public partial class ViewerToolsApp
             require(_mainMenu.Window == AreaMenuWindow.NewCharacter, $"Go back leads to the window before: {_mainMenu.Window}");
         }
         finally { EndMainMenu("pad smoke"); }
-        await press(JoyButton.LeftStick);
+        await press(JoyButton.Misc1); // does nothing in the world, where the left stick prowls as soon as the world has the pad again
     }
 
     /// <summary>The part of the stage "sheet-cycle" with a simulated pad: LB and RB lead round through the companions, as the arrows do.</summary>
