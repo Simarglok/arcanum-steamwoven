@@ -250,7 +250,7 @@ history held about 500 runs of such copies of one template).
   prints `ARC-DEV-2005 clock-state` (the stamp, test, session and newest times and the last eight observations) and
   `ARC-DEV-2005 frontier-fault` (the type, the message without the folders of a path, and the methods: `PublicationFault`; in the player's build too since ARC-WORLD-6380), so the next failure names itself. A failed Crash Site smoke whose
   log holds neither line and no GRID_ code is a different failure: read its first `FAIL` line, do not rerun it blind.
-  A stage also began behind the live clock (ARC-DEV-6747): between stages the world runs on the live clock, and a session that starts or
+  A stage also began behind the live clock (ARC-DEV-6747): between stages the world runs on the live clock (unless a stage ended ahead of it), and a session that starts or
   loads there carries its time (7.93 s in a small set), while the stages' frame count stood at 0 or where the stage before left it. In
   `foe-begins,ai-follower` the first frame came at 0.05 s, more than the 5 s lift, and was refused; other sets passed when an earlier stage
   had moved the count on. `SmokeStageBoundary` now raises the count to what the world has seen (`SelfTestFrameClock.StageStart`, printed as

@@ -44,7 +44,7 @@ public static class SelfTestFrameClock
 
     /// <summary>
     /// The whole seconds a smoke stage's frame count starts from: never before a time the world has already seen. A stage gives the world back to the live
-    /// clock when it ends, and the load between two stages stamps the new session with that clock, while the count stays where the stage left it. A stage
+    /// clock when it ends (unless its own time is ahead), and the load between two stages stamps the new session with that clock, while the count stays where the stage left it. A stage
     /// that steps literal times from the old count then falls behind the session by more than <see cref="MaxLift"/>, and its first frame is refused.
     /// </summary>
     public static int StageStart(int count, params ReadOnlySpan<SimulationTime?> seen)
