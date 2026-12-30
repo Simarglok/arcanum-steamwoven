@@ -155,7 +155,7 @@ def write_record(data: dict, art: int, local_root: Path, out: Path, template, ne
 
 
 def list_rows(data: dict) -> list[tuple[str, str, str, str]]:
-    rows = [(art, r["title"], f"{art}-{r['slug']}", r.get("note", "")) for art, r in data["records"].items()]
+    rows = [(art, r["title"], f"{art}-{r['slug']}", r.get("note", "")) for art, r in data["records"].items() if "done" not in r]
     rows += [(art, data["records"][str(source)]["title"], "", f"the same picture as {source}: takes its result") for art, source in data["same_picture"].items()]
     return sorted(rows, key=lambda row: int(row[0]))
 
@@ -167,7 +167,8 @@ def pack(arts: set[int], local_root: Path, out: Path, new_prompts: bool = False)
     if arts - known:
         raise ValueError(f"no description in other-service.json: {sorted(arts - known)}")
     template, _, _ = schematic_run.common_page(local_root, schematic_run.schematic_arts())
-    for art in sorted(arts or known):
+    wanted = {int(a) for a, r in data["records"].items() if "done" not in r}        # a record whose picture was accepted meanwhile is packed only when it is named
+    for art in sorted(arts or wanted):
         print(f"schematic other: wrote {write_record(data, art, local_root, out, template, new_prompts)}")
     (out / "results").mkdir(exist_ok=True)
     lines = ["\t".join(("art", "item", "folder", "result", "note"))]
