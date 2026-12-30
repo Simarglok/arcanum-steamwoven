@@ -89,6 +89,7 @@ public partial class ViewerToolsApp
             session.SelectRules(RuleMode.Steamwoven);
             Press(from);
             Require(!InventoryOpen && HeroRunsHost()?.UseRun is not null, $"Steamwoven: the hero walks first: {_inventoryStatus}");
+            // frames: each pass steps the world's clock by 50 ms, and a walk that never ends must end the check
             for (var i = 0; i < 600 && !InventoryOpen; i++) { Step(); if (i % 20 == 0) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             Require(InventoryOpen && _inventoryPanel!.Holder == entity && Hero() != from, $"Steamwoven: beside the body the window opens: {_inventoryStatus}");
             EndInventory();
