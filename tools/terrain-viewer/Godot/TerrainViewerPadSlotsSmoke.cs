@@ -161,6 +161,14 @@ public partial class ViewerToolsApp
                 PadSlotsRequire(Near("slot 2 note")?.Text == $"{count - 1} left", $"{look}: and the slot says so: {State()}");
                 Settle(); await World();
 
+                // Lockpicks that were taken from elsewhere: their slot takes the choice over.
+                var picks = TechSmokeGive(data, 15101); Put(3, HotkeyEntry.ForItem(picks));
+                ((IViewerPadSlotsPort)this).PressSlot(3); await Frames(3);
+                PadSlotsRequire(_pad._choice.OpenForSelfTest?.For == PadChoiceFor.Lock && _pad._bar.Own is null, $"{look}: the lockpicks are in hand, by no slot: {State()}");
+                await Slot(3);
+                PadSlotsRequire(_pad._bar.Own == 3, $"{look}: slot 4 has the choice now: {_pad._bar.Own}, {State()}");
+                await Press(JoyButton.B); Put(3, HotkeyEntry.Empty); Settle(); await World();
+
                 // A skill without a target, and an empty slot.
                 var prowls = HeroConcealed;
                 await Slot(2);
@@ -210,6 +218,7 @@ public partial class ViewerToolsApp
                 await Tap(); await Slot(4);
                 PadSlotsRequire(_spellTargeting?.Spell == harm && !SixOpen(), $"{look}: after a tap X is slot 5: {State()}");
                 casts = _spellCasts; var meant = !_pad._choice.AimForSelfTest.None;
+                await Slot(2); await Slot(2);
                 await Slot(4);
                 PadSlotsRequire(_spellTargeting?.Spell == harm && _spellCasts == casts + (meant ? 1 : 0), $"{look}: and X alone casts it, and is not slot 1: {State()}");
                 CancelTargetModes("the stage goes on"); Settle(); Rest(); await World();

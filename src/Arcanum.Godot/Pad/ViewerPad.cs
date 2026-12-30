@@ -64,7 +64,7 @@ internal sealed class ViewerPad
     internal readonly ViewerPadChoice _choice;
     private readonly PadChoicePage _choicePage;
     private readonly PadNamesPage _names;
-    private readonly ViewerPadSlots _bar;
+    internal readonly ViewerPadSlots _bar;
     private readonly PadSlotsPage _slots;
 
     public ViewerPad(ViewerScene scene, IViewerPadPort client, ViewerPadWorld world, ViewerPadChoiceAsks choice, ViewerPadHud hud, ViewerPadPages pages)

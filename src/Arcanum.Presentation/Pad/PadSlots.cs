@@ -198,8 +198,14 @@ public sealed class PadSlotsPage(IPadSlotsPort port, Func<IPadLayers> layers, Fu
     /// <summary>A slot of the world, 1 to 4, or one of the others while a choice of a target is open.</summary>
     internal void Press(int place) => Press(place, null, false);
 
-    // Known before the press, which may bring the choice at once.
-    private void Press(int place, int? plain, bool held) { (Plain, Held) = (plain, held); PadSlots.Press(port, place); }
+    // Known before the press, which may bring the choice at once. A press that leaves the choice of another slot open changes nothing for that one.
+    private void Press(int place, int? plain, bool held)
+    {
+        var before = (Plain, Held);
+        (Plain, Held) = (plain, held);
+        PadSlots.Press(port, place);
+        if (port.Own is { } own && own != place) (Plain, Held) = before;
+    }
 
     /// <summary>The slot that was pressed last without a need to hold LT: its button alone confirms its choice.</summary>
     internal int? Plain { get; private set; }

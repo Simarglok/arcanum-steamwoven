@@ -80,10 +80,12 @@ internal sealed class ViewerPadSlots(ViewerScene scene, IViewerPadSlotsPort clie
     }
 
     // Prowling, a thing that is put on and a refused press leave the choice that was open: it stays with the slot that opened it.
-    private static bool Opened(HotkeyEntry entry, ViewerPadChoiceOpen? was, ViewerPadChoiceOpen open) => was is null || was.For != open.For || !was.Token.Equals(open.Token) || entry.Kind switch
+    private bool Opened(HotkeyEntry entry, ViewerPadChoiceOpen? was, ViewerPadChoiceOpen open) => was is null || was.For != open.For || !was.Token.Equals(open.Token) || entry.Kind switch
     {
         HotkeyKind.Spell => open is { For: PadChoiceFor.Spell, Item: null } && open.Spell == entry.Index,
         HotkeyKind.Skill => open.For == (SkillBarButton)entry.Index switch { SkillBarButton.PickPocket => PadChoiceFor.Pocket, SkillBarButton.DisarmTraps => PadChoiceFor.Trap, _ => null as PadChoiceFor? },
+        // The game takes another one of its kind first.
+        HotkeyKind.Item => open.Item is { } item && (item == entry.Item || item == scene.Session?.QueryHotkeySameKind(entry.Item!)),
         _ => false,
     };
 
