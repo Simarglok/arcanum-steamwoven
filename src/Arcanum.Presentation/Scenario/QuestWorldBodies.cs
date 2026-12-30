@@ -55,6 +55,6 @@ public sealed partial class QuestWorld
         return load.Art is { } art ? new(load.Animation, load.Weapon, load.Shield, art.FramesPerGroup, art.ActionFrame, art.FramesPerSecond) : null;
     }
 
-    private AreaVisualRecord? CreatedBody(AreaObjectRecord row) => row.EffectiveFields.FirstOrDefault(f => f.Slot == 0)?.Number is not { } art ? null
+    internal AreaVisualRecord? CreatedBody(AreaObjectRecord row) => row.EffectiveFields.FirstOrDefault(f => f.Slot == 0)?.Number is not { } art ? null
         : AreaCreatedCritterArt.Load(unchecked((uint)art), Area.ArtSources, (_extraArt ??= new(_stack)).MappedName, _bodyArchives).Visual;
 }

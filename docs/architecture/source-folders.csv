@@ -52,6 +52,7 @@ World,AreaEyeCandyLights.cs,Lighting
 World,AreaFallenPoses.cs,Animation
 World,AreaFlatBodies.cs,Animation
 World,AreaOpenGroundMap.cs,Travel
+World,AreaOutsideBodies.cs,Animation
 World,AreaOverlayPartRules.cs,Animation
 World,AreaPartOrder.cs,Animation
 World,AreaFireBurner.cs,Combat
@@ -752,6 +753,7 @@ Godot,TownMapHd.cs,Hd
 Godot,ViewerAudioBackend.cs,Sound
 Godot,ViewerAutomatedStorage.cs,Diagnostics
 Godot,ViewerBodies.cs,Animation
+Godot,ViewerBodiesOutside.cs,Animation
 Godot,ViewerBodiesStyles.cs,Animation
 Godot,ViewerBodiesTrait.cs,Animation
 Godot,ViewerBodiesWading.cs,Animation

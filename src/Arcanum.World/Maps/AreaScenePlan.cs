@@ -365,13 +365,16 @@ public sealed class AreaScenePlan
     /// ARC-RENDER-5700: the stand body of the critter <paramref name="row"/> drawn from <paramref name="visual"/> at the row's cell, for a body the T0 plan does not hold (a critter the session created, an NPC on
     /// another body): placed as <see cref="Place"/> does, at the size of the row's object scale and shrunk flag and with its blend (<see cref="WithBlend"/>), as <see cref="Create"/> gives them to a map NPC's.
     /// <see cref="Repose"/> finds the anchor of a command by that same size, so an animation frame keeps both the size and the place of the stand. A scale <see cref="Create"/> refuses is drawn at 100.
+    /// The pixel offset the visual names moves the body and ranks it, as <see cref="Create"/> does.
     /// </summary>
-    public static AreaDrawCommand PlaceRow(AreaChart chart, AreaObjectRecord row, AreaVisualRecord visual)
+    /// <param name="flat">Whether the object lies flat (its flag 0x4), under everybody upright.</param>
+    public static AreaDrawCommand PlaceRow(AreaChart chart, AreaObjectRecord row, AreaVisualRecord visual, bool flat = false)
     {
         ArgumentNullException.ThrowIfNull(row);
         if (row.WorldX is not { } x || row.WorldY is not { } y) throw new ArgumentException("AREA_PLACE_ROW");
         long Field(int slot, long none) => row.EffectiveFields.FirstOrDefault(field => field.Slot == slot && field.Presence == AreaPresence.Value)?.Number ?? none;
-        var full = Place(chart, row.Key, visual, x, y, false);
+        var full = Place(chart, row.Key, visual, x, y, flat);
+        var ranks = SameCellRanks(visual.ObjectOffsetX, visual.ObjectOffsetY);
         var scale = ScaleOf(row);
         var shrunk = (Field(18, 0) & AreaBodyStyleRules.Shrunk) != 0;
         int Sized(int value) => AreaBodyStyleRules.Sized(value, scale, shrunk);
@@ -380,8 +383,8 @@ public sealed class AreaScenePlan
         var at = full.Destination;
         var sized = full with
         {
-            Destination = new(checked(at.X + hotX - hot.X), checked(at.Y + hotY - hot.Y), Math.Max(1, Sized(at.Width)), Math.Max(1, Sized(at.Height))),
-            Hot = hot,
+            Destination = new(checked(at.X + visual.ObjectOffsetX + hotX - hot.X), checked(at.Y + visual.ObjectOffsetY + hotY - hot.Y), Math.Max(1, Sized(at.Width)), Math.Max(1, Sized(at.Height))),
+            Hot = hot, FirstRank = ranks.First, SecondRank = ranks.Second,
         };
         return AreaBodyStyleRules.Sink(WithBlend(sized, unchecked((uint)Field(8, 0)), (int)Field(10, 255)), AreaOverlayPartRules.Wades(unchecked((uint)Field(18, 0))));
     }
@@ -524,13 +527,24 @@ public sealed class AreaScenePlan
 
     private sealed record BodyState(bool Suppressed, string Reason, bool Flat, bool UnderAll, int Scale, bool Shrunk, int Alpha, bool Additive,
         bool FlipX, bool FlipY, bool Multiply, bool Unlit, bool Wading);
+    // Why an object's serialized flags leave it without a body; null when it is drawn.
+    private static string? Suppression(AreaObjectRecord body, uint flags) => (flags & 0x1000) != 0 ? "ExteriorSectorInsertionRefusedByInventory"
+        : (flags & AreaDataOwner.SuppressingFlags(body.Type, NightScenery.Is(body))) != 0 ? "BodySuppressedBySerializedState" : (flags & 0x200) != 0 ? "InvisibleNoDetectionObserver" : null;
+
+    /// <summary>Whether the plan would draw a body for the row if its first cell were among the window's sectors: its flags do not suppress it and its art id names an art.</summary>
+    internal static bool Drawn(AreaObjectRecord row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        long? Field(int slot) => row.EffectiveFields.FirstOrDefault(field => field.Slot == slot && field.Presence == AreaPresence.Value)?.Number;
+        return Field(0) is { } art && !AreaDataOwner.HasNoBody(row.Type, unchecked((uint)art)) && Suppression(row, unchecked((uint)(Field(18) ?? 0))) is null;
+    }
+
     private static BodyState State(AreaObjectRecord body)
     {
         long Field(int slot) => body.EffectiveFields.SingleOrDefault(field => field.Slot == slot && field.Presence == AreaPresence.Value)?.Number
             ?? throw new InvalidOperationException("AREA_MANDATORY_FIELD");
         var flags = unchecked((uint)Field(18)); var blit = unchecked((uint)Field(8));
-        var reason = (flags & 0x1000) != 0 ? "ExteriorSectorInsertionRefusedByInventory" : (flags & AreaDataOwner.SuppressingFlags(body.Type, NightScenery.Is(body))) != 0
-            ? "BodySuppressedBySerializedState" : (flags & 0x200) != 0 ? "InvisibleNoDetectionObserver" : "Eligible";
+        var reason = Suppression(body, flags) ?? "Eligible";
         var suppressed = reason != "Eligible";
         var scale = Field(11); var blitAlpha = Field(10);
         // ARC-RENDER-018, the original's blend choice (object_setup_blit, checked in the retail executable): additive

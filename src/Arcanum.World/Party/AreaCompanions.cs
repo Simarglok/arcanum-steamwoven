@@ -75,6 +75,14 @@ public static class AreaCompanionPlacement
         ];
     }
 
+    /// <summary>The cell of one NPC's entry of <see cref="StandingPlaces"/>, asked for it alone; null when none is recorded there or it is away on another map.</summary>
+    internal static CellCoord? StandingCell(GameSessionOwner session, SessionMapId map, string entity)
+    {
+        if (session.QueryMapChange(map, MapKey(entity)) is { } away && away != map.RuntimeMap) return null;
+        if (session.QueryNpcPlace(entity) is { } place) return place.Map == map ? place.World : null;
+        return session.QueryMapChange(map, Key(entity)) is { } value ? Decode(value)?.World : null;
+    }
+
     /// <summary>ARC-WORLD-017: on the NPC's home map, the runtime map it stands on while it is elsewhere (absent = home).</summary>
     public const string MapProperty = Arcanum.World.EntityHomes.AwayProperty;
 
