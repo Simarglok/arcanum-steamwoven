@@ -6,5 +6,5 @@ A few quest items say a line when the hero uses them. The line now stands in the
 | --- | --- | --- | --- |
 | 1 | Main map: read the blood soaked journal of the dead elf from the inventory. | The journal opens, and the message window says that a map with the ruins of Vendigroth is drawn inside the cover. | open |
 | 2 | Caladon, the Panarii temple: use the Glass Key on a person or a thing it does not belong to. | The message window says that the Glass Key cannot be used in that manner. | open |
-| 3 | The Iron Clan's music box: use one of the three gears on it before the others are in place, then the rest. | The message window tells each time what the box does. | open |
-| 4 | Gamepad: step 1 from the page of the bag. | The line is told once. | open |
+| 3 | The Iron Clan's music box: use one of its three gears out of order, then the right one, then a gear once all three are in. | The gear out of order and the last one give a line in the message window. The right gear gives a line over the box instead. | open |
+| 4 | Gamepad: step 1 from the page of the bag. | The line is told once, over the world, after the journal and the bag are closed. | open |
