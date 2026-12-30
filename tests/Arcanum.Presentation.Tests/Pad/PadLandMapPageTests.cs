@@ -81,6 +81,7 @@ public sealed class PadLandMapPageTests
         public bool HasTown { get; init; }
         public bool ShowTown() { if (HasTown) Asked.Add("town"); return HasTown; }
         public IReadOnlyList<AreaTownNote> Notes => Book.Notes;
+        public bool WritesNotes => Book.WritesNotes;
         public AreaTownNote? At(long x, long y) => Book.At(x, y);
         public bool Changes(AreaTownNote note) => Book.Changes(note);
         public string? Write(long x, long y) => Book.Write(x, y);
@@ -380,6 +381,13 @@ public sealed class PadLandMapPageTests
         Assert.AreEqual("pixel 1700,200", game.Asked.Single(), "a way leads to a note too");
         game.Pad.Press(X, DpadUp, DpadUp, R3);
         Assert.AreEqual("write 1700,180", game.Book.Asked.Single());
+        game.Book.WritesNotes = false; game.Pad.Wait(.05);
+        Assert.AreEqual("A Set a point, X Take back point 1, Y Travel, B To the list", game.Pad.Prompts, "without a quill the cursor writes none");
+        game.Pad.Press(R3, B).Wait(.05);
+        game.Stack.SetFocus("note 200"); game.Pad.Wait(.05);
+        Assert.AreEqual("A Set a point, X Free point, Y Travel, B Back", game.Pad.Prompts, "and the note is only read");
+        game.Pad.Press(R3);
+        Assert.AreEqual((1, "Ambush (your note)"), (game.Book.Asked.Count, game.Rows.Single(row => row.StartsWith("Ambush", StringComparison.Ordinal))));
         using var spell = new Game(teleports: true);
         spell.Book.List.AddByQuill(1700, 200, "Ambush", 1);
         Assert.HasCount(4, spell.Rows, "the map of a spell asks for a place alone");

@@ -134,6 +134,8 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-UI-013 difficulty {_gameSettings.SessionDifficulty} refused by the session");
         if (session.SelectRules(_scene.ChosenRules) == GameSessionDisposition.Changed)
             GD.Print($"ARC-UI-014 rules {session.Rules.Name} options=[{session.Rules.Options}]");
+        // The options open over the map too.
+        if (session.Rules.Interface.MapQuillUnreachable) _worldMapPanel?.LeaveQuill();
     }
 
     /// <summary>What the launcher's HD lines ask of the client. (ARC-UI-6534)</summary>

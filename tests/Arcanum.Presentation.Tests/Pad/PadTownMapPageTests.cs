@@ -17,6 +17,7 @@ internal sealed class PadNotesGame : IPadMapNotesPort, IPadNotePort
     public PadNotesGame() => Typing = new(new PadNoteText(this));
 
     public AreaTownNotes List { get; set; } = new();
+    public bool WritesNotes { get; set; } = true;
     public PadTypingPage Typing { get; }
     public List<string> Asked { get; } = [];
     public string Texts => string.Join(", ", List.Items.Select(note => note.Text));
@@ -91,6 +92,7 @@ public sealed class PadTownMapPageTests
         public void ShowLand() => Asked.Add("land");
 
         public IReadOnlyList<AreaTownNote> Notes => Book.Notes;
+        public bool WritesNotes => Book.WritesNotes;
         public AreaTownNote? At(long x, long y) => Book.At(x, y);
         public bool Changes(AreaTownNote note) => Book.Changes(note);
         public string? Write(long x, long y) => Book.Write(x, y);
@@ -230,6 +232,36 @@ public sealed class PadTownMapPageTests
         game.Stack.SetFocus("note 201"); game.Pad.Press(R3).Wait(.05).Press(DpadDown, A).Wait(.05);
         Assert.AreEqual("Smithy", game.Book.Texts, "from the list the player's own goes as well");
         CollectionAssert.AreEqual(new[] { "Where you stand", "Smithy (note)" }, game.Rows);
+    }
+
+    [TestMethod]
+    public void Without_a_quill_the_notes_are_only_read()
+    {
+        var game = Noted();
+        game.Book.WritesNotes = false;
+        CollectionAssert.AreEqual(new[] { "Where you stand", "Buried gold (your note)", "Smithy (note)" }, game.Rows);
+        foreach (var note in new[] { "note 200", "note 201" })
+        {
+            game.Stack.SetFocus(note); game.Pad.Wait(.05);
+            Assert.AreEqual("A Set a point, X Cursor, B Back", game.Pad.Prompts);
+            Assert.IsTrue(game.Page.Elements().Single(element => element.Id == "name " + note).Marked, "its text is read on the map");
+            game.Pad.Press(R3).Wait(.05);
+            Assert.AreEqual(PadPages.TownMap, game.Pad.Top);
+        }
+        // The cursor over the player's note, then over free ground.
+        game.Pad.Press(X).Wait(.05);
+        Assert.IsTrue(game.Page.Elements().Single(element => element.Id == "name note 201").Marked);
+        foreach (var _ in new[] { "over the note", "beside it" })
+        {
+            Assert.AreEqual("A Set a point, B To the list", game.Pad.Prompts);
+            game.Pad.Press(R3).Wait(.05);
+            Assert.AreEqual("town cursor", game.Pad.Top);
+            game.Pad.Press(DpadUp, DpadUp, DpadUp, DpadUp, DpadUp);
+        }
+        Assert.IsNull(game.Page.Cursor.Note);
+        Assert.IsEmpty(game.Asked);
+        game.Book.WritesNotes = true; game.Pad.Wait(.05);
+        Assert.AreEqual("A Set a point, B To the list, R3 Write a note", game.Pad.Prompts, "the same notes under rules with a quill");
     }
 
     [TestMethod]
