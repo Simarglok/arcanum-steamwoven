@@ -88,4 +88,59 @@ public sealed class QuestScenarioThrowAtItemRealDataTests
         }
         Console.WriteLine(string.Join("\n", told));
     }
+
+    /// <summary>What becomes of the item while the weapon flies at it: taken or laid elsewhere it is not hurt; a flight saved and loaded strikes it as the live one.</summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow("taken")]
+    [DataRow("moved")]
+    [DataRow("saved")]
+    public void An_item_changed_while_the_weapon_flies_at_it(string change)
+    {
+        if (Shot.Open(spells: true, lendBow: false) is not { } scene) return;
+        var world = scene.World;
+        var session = world.Session;
+        world.LentMissileArt = Shot.MissileArt;
+        session.AttachItemWeights(world.Schematics.WeightOf);
+        var weapon = session.QueryEquipment().Worn.Single(w => w.Slot == EquipmentSlot.Weapon).Entity!;
+        var hero = world.HeroCell;
+        var lines = world.LineOfFireNow()!;
+        var tile = Enumerable.Range(0, 169).Select(i => new CellCoord(hero.X + i % 13 - 6, hero.Y + i / 13 - 6))
+            .First(c => ProjectileRules.Distance(hero, c) is >= 4 and <= 6 && lines.Contains(c) && LineOfFireRules.Trace(hero, 0, 0, c, lines, session.Rules.Combat).Blocker is null
+                && world.Steps.Terrain(new(c.X, c.Y))?.Disposition == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open && world.MapInventory()!.Ground.All(g => g.Cell != c));
+        var item = session.CreateGroundItem(session.Version, world.Schematics.Kind(MadePrototype)!.Value, new(world.MapNumber), tile, world.DropMap(), DropOwner.PcSide).Item!;
+        var target = world.SpellCastMap.LyingTarget(item)!;
+        var baseline = target.Item!.Baseline;
+        var at = new CellCoord(checked((int)target.Row.WorldX!.Value), checked((int)target.Row.WorldY!.Value));
+        Assert.IsTrue(world.ThrowItem(weapon, at, pressed: target.Row.Key));
+        for (var frames = 0; frames < 4000 && world.HeroThrows.Count == 0; frames++) world.Frames(1);
+        Assert.AreEqual(item, world.HeroThrows.Single().Thing?.Object?.Entity);
+        world.Flights.Ends.Clear();
+        Assert.AreEqual(1, world.ProjectilesInFlight, "it still flies");
+        int Damage() => world.Session.QueryItemCondition(item, baseline)?.Damage ?? 0;
+        if (change != "saved")
+        {
+            Assert.AreEqual(GameSessionDisposition.Changed, session.PickUpItem(session.Version, item, _ => SessionInsertVerdict.Accepted).Disposition);
+            if (change == "moved") Assert.AreEqual(GameSessionDisposition.Changed, session.DropHeroItem(session.Version, item, world.Inventory.GridMoveItem(session, item, null)!).Disposition);
+            Shot.Fly(world, 1500);
+            Assert.AreEqual((0, 0), (world.ProjectilesInFlight, Damage()), "nothing lies where the weapon lands");
+            Assert.IsTrue(session.QueryPlacedItems().Any(p => p.Entity == weapon), "the weapon lies on the ground");
+            return;
+        }
+        var directory = Directory.CreateTempSubdirectory("quest-throw-").FullName;
+        try
+        {
+            var slot = world.QuickSave(directory);
+            Shot.Fly(world, 1500);
+            var (live, hurt) = (world.Flights.Ends.Single(), Damage());
+            Assert.AreEqual((ProjectileStrikeKind.Target, item), (live.Strike, live.Struck));
+            Assert.IsTrue(hurt > 0);
+            world.Load(slot);
+            world.StartAi();
+            Assert.AreEqual(0, Damage(), "the save is from before the strike");
+            for (var frames = 0; frames < 1500 && (world.Flights.Ends.Count == 0 || world.ProjectilesInFlight > 0); frames++) world.Frames(1);
+            var restored = world.Flights.Ends.Single();
+            Assert.AreEqual((live.Strike, live.Struck, hurt), (restored.Strike, restored.Struck, Damage()), "the restored throw strikes the item");
+        }
+        finally { Directory.Delete(directory, true); }
+    }
 }

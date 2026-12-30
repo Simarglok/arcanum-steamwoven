@@ -698,6 +698,8 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
                 if (target.Type is not (15 or 16))
                 {
                     // ARC-MAGIC-5736 (PF17): the crossing asks no type either: a door, container, trap or scenery that is gone keeps its tile.
+                    // An item on the ground may be laid elsewhere while the shot flies: its row is of the launch, its place is asked anew.
+                    if (projectile.Object is { Item: not null } item && live.CastMap?.LyingTarget(item.Entity)?.Row is { WorldX: { } itemX, WorldY: { } itemY }) return new(checked((int)itemX), checked((int)itemY));
                     if (live.LiveCell(owner, target) is { } standing) return standing;
                     return owner.Rules.Combat.ShotStrikesGoneTarget && live.ObjectTargets?.GoneAs(owner, target.Key) is not null && target is { WorldX: { } x, WorldY: { } y } ? new(checked((int)x), checked((int)y)) : null;
                 }
