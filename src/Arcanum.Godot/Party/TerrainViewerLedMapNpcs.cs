@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 // when the set of such NPCs changes (a Dominate cast, a leave, a death, a load).
 public partial class TerrainViewerApp
 {
-    // The set of led map NPCs the last rebuild of the companions looked at (entities in order).
+    // The set of led map NPCs the last rebuild of the companions looked at (AreaLedMapNpcBodies.Signature).
     private (ObjectMark Session, int Map, string Entities)? _ledMapNpcLooked;
 
     // ARC-DEV-4527: the set and the templates are Arcanum.World's AreaLedMapNpcBodies (the quest kit builds through it too).
@@ -26,22 +26,20 @@ public partial class TerrainViewerApp
         return _ledMapNpcBodies.Entities(session, CurrentAreaMap, _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap), covered);
     }
 
-    private static string LedMapNpcSignature(IReadOnlySet<string> entities) => string.Join(",", entities.Order(StringComparer.Ordinal));
-
     /// <summary>The body templates of the shown map's led NPCs without a dialog (empty until the module's companion data reads); the set they were built for is recorded as looked at.</summary>
     private IReadOnlyList<AreaCompanionTemplate> LedMapNpcTemplates(GameSessionOwner session)
     {
         var entities = LedMapNpcEntities(session);
         if (_readyArea is not { } area || _companionData?.Data is null) return [];
-        _ledMapNpcLooked = (ObjectMark.Of(session), CurrentAreaMap, LedMapNpcSignature(entities));
+        _ledMapNpcLooked = (ObjectMark.Of(session), CurrentAreaMap, AreaLedMapNpcBodies.Signature(session, entities));
         return AreaLedMapNpcBodies.Templates(session, area, entities, MapCompanionFacts, line => GD.Print(line));
     }
 
-    /// <summary>Rebuilds the companions when the led map NPCs are not the ones the group was last built for (a Dominate Will cast, one that left, a death). The group's own walk state is recorded first.</summary>
+    /// <summary>Rebuilds the companions when the led map NPCs or their standing in the party are not the ones the group was last built for (a Dominate Will cast, one that left or joined again, a death). The group's own walk state is recorded first.</summary>
     private void SyncLedMapNpcCompanions(GameSessionOwner session)
     {
         if (_readyMapName is null || _readyArea is null || _areaCompanions is null || _companionData?.Data is null) return;
-        var wanted = LedMapNpcSignature(LedMapNpcEntities(session));
+        var wanted = AreaLedMapNpcBodies.Signature(session, LedMapNpcEntities(session));
         var before = _ledMapNpcLooked is { } looked && ReferenceEquals(looked.Session, ObjectMark.Of(session)) && looked.Map == CurrentAreaMap ? looked.Entities : string.Empty;
         if (before == wanted) return;
         _ledMapNpcLooked = (ObjectMark.Of(session), CurrentAreaMap, wanted);

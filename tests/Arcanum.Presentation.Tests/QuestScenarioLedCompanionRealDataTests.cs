@@ -88,6 +88,34 @@ public sealed class QuestScenarioLedCompanionRealDataTests
         Assert.AreSame(bound, world.Group(), "one rebuild, not one a frame");
     }
 
+    // It leaves on its map data's cell and facing, so no placement keeps it in the group; the set of NPCs the hero has led stays the same through the leave and the second join.
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void A_map_npc_that_left_and_joins_again_outside_a_dialog_has_its_body_again(bool boundBetween)
+    {
+        using var world = Open(Map);
+        if (world is null) return;
+        var session = world.Session;
+        var npc = world.LedCandidate("") ?? throw new AssertFailedException("the window has an NPC without a dialog to lead");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, npc).Disposition, "it joins as a script joins it");
+        world.Frames(1);
+        Assert.IsTrue(InGroup(world, npc), "it has a body in the companion group");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.LeaveParty(session.Version, npc, new(Force: true)).Disposition, "it leaves as at a spell's end");
+        world.Frames(1);
+        if (boundBetween) world.CompanionsChanged(); // a dialog's end
+        world.Frames(1);
+        Console.WriteLine($"after the leave: in the group {InGroup(world, npc)}, the AI host's own {world.Ai.Scene.Npcs.Any(n => n.Entity == npc)}");
+        Assert.IsTrue(!InGroup(world, npc) && world.Ai.Scene.Npcs.Any(n => n.Entity == npc), "free on its own cell, it is the AI host's own NPC again");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, npc).Disposition, "it joins again");
+        world.Frames(1);
+        Assert.IsTrue(InGroup(world, npc), "it has a body in the companion group again");
+        Assert.IsTrue(world.Ai.RunCompanions.Contains(npc), "the AI host runs it as a follower again");
+        var bound = world.Group();
+        world.Frames(5);
+        Assert.AreSame(bound, world.Group(), "an unchanged party builds no new group");
+    }
+
     private static QuestWorld? Open(string map)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return null; }

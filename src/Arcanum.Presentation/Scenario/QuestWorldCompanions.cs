@@ -22,7 +22,7 @@ public sealed partial class QuestWorld
     private void SyncCompanions()
     {
         if (_companions is null || _bodies.Group is not { } group) return;
-        if (CreatedPartyNow() == _createdPartyLooked && LedSignature(LedEntities()) == _ledLooked && !group.HoldsDestroyed(Session)) return;
+        if (CreatedPartyNow() == _createdPartyLooked && AreaLedMapNpcBodies.Signature(Session, LedEntities()) == _ledLooked && !group.HoldsDestroyed(Session)) return;
         CompanionsChanged();
         TakeChangedGroup();
     }
