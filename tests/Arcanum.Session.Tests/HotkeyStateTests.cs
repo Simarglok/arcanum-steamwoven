@@ -101,6 +101,10 @@ public sealed class HotkeyStateTests
         Assert.IsNull(owner.QueryHotkeySameKind("rock"));
         Assert.AreEqual(GameSessionFailure.ItemNotAvailable, owner.AssignHotkey(owner.Version, 5, HotkeyEntry.ForItem("potion2")).Failure,
             "another item entry holds the prototype (message 4000)");
+        Assert.AreEqual(GameSessionFailure.ItemNotAvailable, owner.AssignHotkey(owner.Version, 0, HotkeyEntry.ForItem("potion2")).Failure, "the target entry's own item counts too (0x462A30)");
+        Assert.IsTrue(owner.QueryHotkeyHoldsSameKind("potion2"));
+        Assert.IsFalse(owner.QueryHotkeyHoldsSameKind("potion"), "the item itself on the bar is no second one");
+        Assert.IsFalse(owner.QueryHotkeyHoldsSameKind("rock"), "a spell entry of the item puts nothing on the bar");
 
         Assert.AreEqual(GameSessionDisposition.Changed, owner.DestroyUsedItemWithLines(owner.Version, "potion").Disposition);
         Assert.IsTrue(owner.QueryHotkeys().Entries[0].IsEmpty && owner.QueryHotkeys().Entries[1].IsEmpty, "the removal clears both (IP6)");

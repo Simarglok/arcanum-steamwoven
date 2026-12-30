@@ -184,6 +184,9 @@ public sealed class HotkeyBarTests
         Assert.AreEqual(new HotkeyDrop(HotkeyDropKind.SameEntry, 2, 2), HotkeyBarRules.Drop(HotkeyDragSourceKind.Entry, 2, 2, false, false));
         Assert.AreEqual(new HotkeyDrop(HotkeyDropKind.Clear, 2), HotkeyBarRules.Drop(HotkeyDragSourceKind.Entry, 2, null, false, false),
             "off the bar the dragged entry empties (HK15's fix)");
+        Assert.AreEqual(new HotkeyDrop(HotkeyDropKind.PutBack, 2), HotkeyBarRules.Drop(HotkeyDragSourceKind.Entry, 2, null, false, true), "an item goes back to its entry (0x54DE50, 0x57F260)");
+        Assert.AreEqual(new HotkeyDrop(HotkeyDropKind.Continue, 2), HotkeyBarRules.Drop(HotkeyDragSourceKind.Entry, 2, null, true, true), "a left release off the bar goes on with the drag");
+        Assert.AreEqual(new HotkeyDrop(HotkeyDropKind.Move, 2, 7), HotkeyBarRules.Drop(HotkeyDragSourceKind.Entry, 2, 7, true, true), "a left release on a slot drops the item");
         Assert.AreEqual(new HotkeyDrop(HotkeyDropKind.Put, -1, 4), HotkeyBarRules.Drop(HotkeyDragSourceKind.Spell, -1, 4, false, false));
         Assert.AreEqual(new HotkeyDrop(HotkeyDropKind.Put, -1, 0), HotkeyBarRules.Drop(HotkeyDragSourceKind.ItemSpell, -1, 0, false, false));
         Assert.AreEqual(new HotkeyDrop(HotkeyDropKind.End), HotkeyBarRules.Drop(HotkeyDragSourceKind.SkillButton, -1, null, false, false));
@@ -199,7 +202,7 @@ public sealed class HotkeyBarTests
     public void The_end_of_a_drag_plays_the_drop_sound_of_an_item_and_of_an_item_spells_source()
     {
         var (item, itemSpell) = (HotkeyEntry.ForItem("sword"), HotkeyEntry.ForItemSpell("staff", 5));
-        HotkeyDrop[] onEntries = [new(HotkeyDropKind.Move, 2, 7), new(HotkeyDropKind.SameEntry, 2, 2), new(HotkeyDropKind.Put, -1, 4)];
+        HotkeyDrop[] onEntries = [new(HotkeyDropKind.Move, 2, 7), new(HotkeyDropKind.SameEntry, 2, 2), new(HotkeyDropKind.Put, -1, 4), new(HotkeyDropKind.PutBack, 2)];
         HotkeyDrop[] offBar = [new(HotkeyDropKind.Clear, 2), new(HotkeyDropKind.End)];
         foreach (var drop in onEntries)
         {
@@ -208,7 +211,7 @@ public sealed class HotkeyBarTests
         }
         foreach (var drop in offBar)
         {
-            Assert.IsNull(HotkeyBarRules.DropSoundItem(drop, item), "the item goes on the cursor, silently");
+            Assert.IsNull(HotkeyBarRules.DropSoundItem(drop, item), "nothing left its place");
             Assert.AreEqual("staff", HotkeyBarRules.DropSoundItem(drop, itemSpell));
         }
         foreach (var drop in onEntries.Concat(offBar))

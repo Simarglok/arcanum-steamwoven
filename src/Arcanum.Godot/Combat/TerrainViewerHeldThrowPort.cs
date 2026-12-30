@@ -31,6 +31,7 @@ public partial class TerrainViewerApp : ICursorItemPort, IHeroThrowPort, IHeroIt
     bool ICursorItemPort.ConversationOpen => ConversationOpen;
     bool ICursorItemPort.AnotherHasTheTurn => AnotherHasTheTurn;
     bool ICursorItemPort.WorldClickInputOpen => WorldClickInputOpen;
+    void ICursorItemPort.ShowSameKindOnBar() => ShowSameKindOnBar();
     bool ICursorItemPort.OnMessageScroll(Vector2 at) => GameBarActive && _gameBarPanel!.MessageLog.ScrollAreaAt(at);
     bool ICursorItemPort.OutsideGameViewWindow(Vector2 at) => OutsideGameViewWindow(at);
     AreaHeroRunsHost? ICursorItemPort.HeroRunsHost() => HeroRunsHost();
@@ -39,7 +40,7 @@ public partial class TerrainViewerApp : ICursorItemPort, IHeroThrowPort, IHeroIt
     void IInventoryWindowPort.RefreshReadyStatus() => RefreshReadyStatus();
 
     void IHeroItemsPort.ShowStatus(string? holder, string text) { _inventoryStatus = text; _inventoryPanel!.Render(InventoryView(holder), text); }
-    ISessionItemTriggers? IHeroItemsPort.ItemTriggersNow() => ItemTriggersNow();
+    ISessionItemTriggers? IInventoryWindowPort.ItemTriggersNow() => ItemTriggersNow();
     EquipmentMutationResult IHeroItemsPort.HeroWear(GameSessionOwner session, string item, EquipmentSlot slot, SessionWearableItem wearable, ISessionItemTriggers? triggers) => HeroWear(session, item, slot, wearable, triggers);
     AreaItemDescription? IHeroItemsPort.Describe(GameSessionOwner session, string item, bool examine) => DescriptionOf(session, item, examine);
     SessionItemKind? IHeroItemsPort.KindOf(GameSessionOwner session, string item) => InventoryItemKind(session, item);
@@ -96,7 +97,7 @@ public partial class TerrainViewerApp : ICursorItemPort, IHeroThrowPort, IHeroIt
     private protected void PutBackGameCursorItem(string why) => _cursorItem.PutBackGameCursorItem(why);
     private protected void ProcessGameCursorItem() => _cursorItem.ProcessGameCursorItem();
     private protected void GameCursorRightRelease() => _cursorItem.GameCursorRightRelease();
-    private bool GameCursorThrowPending => _cursorItem.GameCursorThrowPending;
+    private protected bool GameCursorThrowPending => _cursorItem.GameCursorThrowPending;
     private string HeldThrowStatus() => _cursorItem.HeldThrowStatus();
 
     private protected SessionHeroThrowResult? _lastHeldThrowForSelfTest { get => _heroThrow._lastHeldThrowForSelfTest; set => _heroThrow._lastHeldThrowForSelfTest = value; }

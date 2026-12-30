@@ -63,7 +63,7 @@ public sealed partial class GameSessionOwner
         if (entry.Kind == HotkeyKind.Item && HeldKind(entry.Item!) is { } kind)
         {
             if (kind.Type is SessionItemType.Ammo or SessionItemType.Gold) return Reject(GameSessionFailure.InvalidHotkey);
-            if (Enumerable.Range(0, HotkeyRules.Entries).Any(i => i != slot && _hotkeys[i].Kind == HotkeyKind.Item && HeldKind(_hotkeys[i].Item!)?.Prototype == kind.Prototype))
+            if (QueryHotkeyHoldsSameKind(entry.Item!))
                 return Reject(GameSessionFailure.ItemNotAvailable);
         }
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
@@ -139,6 +139,16 @@ public sealed partial class GameSessionOwner
         ArgumentNullException.ThrowIfNull(item);
         if (HeldKind(item) is not { } kind) return null;
         return HeroHeld().Where(held => held.Entity != item && held.Kind.Prototype == kind.Prototype).Select(held => held.Entity).FirstOrDefault();
+    }
+
+    /// <summary>Whether an item entry holds another item of this one's prototype (0x462A30: the original looks through the hero's list for a location 2000..2009, so
+    /// the target entry's own item counts too and spells and skills do not); never for the prototype 15085, as in the original.</summary>
+    [OriginalFunction(0x462A30, OriginalFunctionScope.Partial)]
+    public bool QueryHotkeyHoldsSameKind(string item)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(item);
+        return HeldKind(item) is { } kind && kind.Prototype != NoSpareLookupPrototype && HotkeyItems().Any(other => other != item && HeldKind(other)?.Prototype == kind.Prototype);
     }
 
     /// <summary>ARC-UI-027: the count item entry <paramref name="slot"/> prints on the bar (0x462B40 as the bar's drop and load call it,
@@ -218,7 +228,7 @@ public sealed partial class GameSessionOwner
         {
             if (entry is null || !entry.IsEmpty && (!hasHero || !ValidHotkey(entry))) return GameSessionFailure.InvalidHotkey;
             if (entry.Item is { } item && (!held.Contains(item) || entry.Kind == HotkeyKind.Item && (equipment.SlotOf(item) is not null || !onEntries.Add(item)
-                || kinds[item].Type is SessionItemType.Ammo or SessionItemType.Gold || !prototypes.Add(kinds[item].Prototype))))
+                || kinds[item].Type is SessionItemType.Ammo or SessionItemType.Gold || kinds[item].Prototype != NoSpareLookupPrototype && !prototypes.Add(kinds[item].Prototype))))
                 return GameSessionFailure.InvalidHotkey;
         }
         foreach (var action in saved.Recent)

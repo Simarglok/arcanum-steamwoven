@@ -5,6 +5,7 @@ using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Godot;
@@ -42,6 +43,8 @@ internal interface ICursorItemPort : IInventoryWindowPort
     AreaHeroRunsHost? HeroRunsHost();
     /// <summary>Whether the hero's throw swing plays.</summary>
     bool ThrowPlaying { get; }
+    /// <summary>The message bar says that a hotkey entry already holds an item of this kind (0x57E8D0, line 4000).</summary>
+    void ShowSameKindOnBar();
     /// <summary>The status line of the map is written anew.</summary>
     void RefreshAreaStatus();
 }
@@ -127,7 +130,7 @@ internal sealed class ViewerCursorItem(ViewerScene scene, ICursorItemPort client
     /// <summary>
     /// ARC-UI-087: an item of the hero's put on the game cursor from the hotkey bar, without the inventory window: the activation's Hold (0x54FCF0 →
     /// 0x573740, which runs the move with flag 4, the same lift as the map drop of IW18, so a pack item with the throw use is lifted by its key or click),
-    /// and the right-drag of an item entry that ends off the bar (HK15: 0x573630 puts the item on the cursor and it stays there). An item held before is
+    /// and the throw of an item dragged off its entry (<see cref="ThrowDragged"/>). An item held before is
     /// put back (0x575770) and the inventory window closes (0x573440). The lift's refusals are <see cref="AreaHeldThrow.Lift"/>'s; an ammunition stack
     /// goes whole (the quantity question belongs to the window's moves, QW1; the activation's own flag 0x20 asks none). Null when the item is on the
     /// cursor, else why not (the item stays where it was).
@@ -203,14 +206,54 @@ internal sealed class ViewerCursorItem(ViewerScene scene, ICursorItemPort client
             PutBackGameCursorItem(why);
     }
 
-    /// <summary>A mouse release over the bars or the game view with an item on the cursor (<see cref="HeldCursorRelease"/>); true when the item went back. The message window's scroll areas have their own (<see cref="PutBackAtScroll"/>).</summary>
-    internal bool GameCursorReleased(bool left, Vector2 at, bool overSlot)
+    /// <summary>A mouse release over the bars or the game view with an item on the cursor (<see cref="HeldCursorRelease"/>); true when the item left the cursor. The message window's scroll areas have their own (<see cref="PutBackAtScroll"/>).</summary>
+    internal bool GameCursorReleased(bool left, Vector2 at, int? slot, bool clicked)
     {
         if (_gameCursorItem is not { } held || GameCursorThrowPending || _client.WorldModal || _client.ConversationOpen || left && _client.OnMessageScroll(at)) return false;
-        var kind = HeldCursorRelease.Decide(held.Count is not null, left, _client.OutsideGameViewWindow(at), overSlot, _client.AnotherHasTheTurn);
+        var (counted, twin) = (held.Count is not null, held.Owner.QueryHotkeyHoldsSameKind(held.Item));
+        var kind = HeldCursorRelease.Decide(counted, twin, left, _client.OutsideGameViewWindow(at), slot is not null, clicked, _client.AnotherHasTheTurn);
         if (kind == HeldCursorReleaseKind.Drag) _gameCursorItem = held with { Dragged = true };
-        else if (kind == HeldCursorReleaseKind.PutBack) PutBackGameCursorItem("released over the bar");
-        return kind == HeldCursorReleaseKind.PutBack;
+        else if (kind == HeldCursorReleaseKind.Put) PutOnEntry(held, slot!.Value);
+        else if (kind == HeldCursorReleaseKind.PutBack)
+        {
+            if (twin && !counted) _client.ShowSameKindOnBar();
+            PutBackGameCursorItem(twin ? "the hotkey bar holds one like it" : "released over the bar");
+        }
+        return kind is HeldCursorReleaseKind.PutBack or HeldCursorReleaseKind.Put;
+    }
+
+    /// <summary>The held item goes on a hotkey entry with its one drop sound and nothing activates (0x57E8D0): it leaves its old entry or its worn slot first, as the original's lift
+    /// has done already, and the entry's old item goes to the pack. What refuses it puts it back with the same sound.</summary>
+    private void PutOnEntry(GameCursorItem held, int slot)
+    {
+        var session = held.Owner;
+        string? refused = null;
+        if (session.QueryEquipment().Worn.FirstOrDefault(worn => worn.Entity == held.Item) is { } worn && _client.InventoryHost is { } host
+            && session.Unequip(session.Version, worn.Slot, host.InsertCheck, host.ItemScripts(session), _client.ItemTriggersNow()) is { Disposition: GameSessionDisposition.Rejected } kept)
+            refused = $"{kept.Failure} {kept.Refusal}";
+        if (refused is null)
+        {
+            var entry = HotkeyEntry.ForItem(held.Item);
+            for (var i = 0; i < HotkeyRules.Entries; i++) if (i != slot && session.QueryHotkeys().Entries[i] == entry) session.ClearHotkey(session.Version, i);
+            if (session.AssignHotkey(session.Version, slot, entry) is { Disposition: GameSessionDisposition.Rejected } result) refused = result.Failure.ToString();
+        }
+        GD.Print($"cursor-item hotkey-drop slot={slot} item={held.Item} refused={refused ?? "-"}");
+        if (refused is not null) { PutBackGameCursorItem($"not put on the hotkey bar: {refused}"); return; }
+        _gameCursorItem = null;
+        _sound.PlayCursorPutBack(held.Item, session, _scene.Session, defaultThrow: false);
+        SetHeldThrowNotice($"{held.Name} is on the hotkey bar");
+        _client.RefreshReadyStatus();
+    }
+
+    /// <summary>A left press in the game view while an item is dragged off its hotkey entry (0x57E8B0, then the lift 0x573740): the item goes on the cursor and the press throws it.
+    /// False when nothing was thrown and the item did not go back: the drag goes on.</summary>
+    internal bool ThrowDragged(string item, Action press)
+    {
+        if (HoldItemOnGameCursor(item, "hotkey-drag") is { } refused) { SetHeldThrowNotice(refused); _client.RefreshAreaStatus(); return false; }
+        press();
+        if (_gameCursorItem is null || GameCursorThrowPending) return true;
+        _gameCursorItem = null;
+        return false;
     }
 
     internal bool PutBackAtScroll() { var goes = _gameCursorItem is not null && !_client.AnotherHasTheTurn && !GameCursorThrowPending; if (goes) PutBackGameCursorItem("released on the message window"); return goes; }
@@ -219,7 +262,7 @@ internal sealed class ViewerCursorItem(ViewerScene scene, ICursorItemPort client
     /// <summary>ARC-UI-063 (TT7): a right release in the game view puts a held item back (0x54E228, after the release's own action).</summary>
     internal void GameCursorRightRelease()
     {
-        if (_client.WorldClickInputOpen) PutBackGameCursorItem("a right click");
+        if (_client.WorldClickInputOpen && !GameCursorThrowPending) PutBackGameCursorItem("a right click");
     }
 
     // The item as the lift put it on the cursor: the units the throw's frame carries (a partial lift of a stack), or the whole pile of ammunition or coin, or null when its facts do not read (the throw then refuses and says so).
