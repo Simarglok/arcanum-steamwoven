@@ -38,6 +38,8 @@ public interface IPadTurnPort
 {
     PadTurnView? View { get; }
     void MoveMarker(NeighborDirection to);
+    /// <summary>The marker goes to a place, or the target is what stands there; true when that is what was meant already.</summary>
+    bool PointAt(double x, double y);
     void StepFoe(int by);
     /// <summary>The part of the body above (-1) or below (+1).</summary>
     void Aim(int by);
@@ -156,6 +158,15 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
     public void Watch(PadFrame frame, double seconds) => (_mine, _letBe) = (port.View is null ? 0 : _mine + seconds, _letBe + seconds);
 
     public void Stick(Vec2 stick, double seconds) { if (_marker.Update(stick, seconds) is { } to && port.View is not null) port.MoveMarker(to); }
+
+    /// <summary>The first finger on a place moves the marker there, the next one does what A does.</summary>
+    public PadTouched Touch(double x, double y)
+    {
+        if (Mine is null) return PadTouched.Nothing;
+        if (!port.PointAt(x, y) || !Can(PadWorldPage.Act, null)) return PadTouched.Chose;
+        Do(PadWorldPage.Act, null);
+        return PadTouched.Did;
+    }
 
     public void OnTop() { _marker.Drop(); _mine = 0; }
 

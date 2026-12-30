@@ -53,6 +53,10 @@ public sealed class PadWorldPageTests
         public void Focus(PadTargetOrder entry) => Stack!.SetFocus(PadTargetMenuPage.IdOf(entry));
         public void Step(int by) => Done.Add(by > 0 ? "next" : "previous");
         public void Drop() { Done.Add("drop"); Target = null; }
+        /// <summary>A thing stands at the places left of this one.</summary>
+        public double ThingsUpTo { get; set; }
+        public bool ChooseAt(double x, double y) { if (x >= ThingsUpTo) return false; Done.Add("choose"); return true; }
+        public void WalkTo(double x, double y) => Done.Add($"walk {x},{y}");
         public void StopHero() { Done.Add("stop"); HeroWalks = false; }
         public void Ask(PadTargetOrder? attack)
         {
@@ -64,7 +68,7 @@ public sealed class PadWorldPageTests
 
     private static PadWorldTarget Shown(string name, params (string, string)[] lines) => new(Key(1), name, lines, new(930, 460, 60, 130), new(910, 560, 100, 50));
 
-    private static (Port Port, PadDriver Pad) World(PadHoldMode holds = PadHoldMode.Hold)
+    internal static (Port Port, PadDriver Pad) World(PadHoldMode holds = PadHoldMode.Hold)
     {
         var port = new Port();
         port.Page = new PadWorldPage(port, port, new PadGait(), () => PadGaitChoice.Tilt);

@@ -213,6 +213,39 @@ public sealed class PadStack : IPadLayers
         Shown(page);
     }
 
+    /// <summary>A finger on the sign of a button: what the button does pressed and let go. Where only its held action can act, the finger gives that; nothing has to be held.</summary>
+    /// <param name="again">The finger was in the same place a moment ago, so neither an order on A nor a second way back is meant (<see cref="PadTouch"/>).</param>
+    /// <returns>Something was done.</returns>
+    public bool Touch(ControllerButtons button, PromptTrigger trigger, PadHoldMode holds, bool again = false)
+    {
+        var page = Top;
+        var focus = Shown(page).Current;
+        foreach (var (row, taps) in Acting(page, focus, holds))
+        {
+            if (row.Button != button || row.Trigger != trigger) continue;
+            var action = taps ? row.Id : row.HeldId!;
+            // Many layers have the sign of B in the same place: a double tap leads back once.
+            if (again && (action == PadLayer.Back || button == ControllerButtons.A && !page.Quick(action, focus))) return false;
+            if (action == PadLayer.Back) GoBack(); else page.Do(action, focus);
+            return true;
+        }
+        var step = button switch
+        {
+            ControllerButtons.DpadUp => PadDirection.Up, ControllerButtons.DpadDown => PadDirection.Down, ControllerButtons.DpadLeft => PadDirection.Left, ControllerButtons.DpadRight => PadDirection.Right, _ => PadDirection.None,
+        };
+        return step != PadDirection.None && (page.Move(step, false) || FocusOf(page).Move(step));
+    }
+
+    /// <summary>A finger on an element with an action of its own (<see cref="PadTap.Action"/>).</summary>
+    public bool Touch(string action, string element)
+    {
+        var page = Top;
+        Shown(page);
+        if (!page.Can(action, element)) return false;
+        page.Do(action, element);
+        return true;
+    }
+
     public double Filled(string row) => _actions.HeldProgress(row);
 
     /// <summary>A row that lasts while its button is held is on.</summary>

@@ -40,6 +40,7 @@ public sealed class PadSlotsPageTests
         public double Measure(string text, double size, bool heavy) => text.Length * size * .5;
         public void Step(int by) => Done.Add("step");
         public void MoveMark(Arcanum.Simulation.Movement.NeighborDirection to) => Done.Add("mark");
+        public bool PointAt(double x, double y) => false;
         public void Press() => Done.Add("press");
         public void SpareParty(bool on) => Done.Add("spare");
         public void Leave() => Done.Add("leave");

@@ -167,6 +167,25 @@ public sealed class PadBagPageTests
     }
 
     [TestMethod]
+    public void A_finger_on_a_dim_thing_shows_all_again_and_one_moves_the_thing_in_hand()
+    {
+        var (bag, page, stack, pad) = Open();
+        var finger = new PadFinger(pad);
+        finger.Tap("part 1");
+        Assert.IsTrue(page.Elements().First(element => element.Id == "part 1").Marked, "the second filter");
+        var dim = page.Elements().First(element => element.Id.StartsWith("bag ", StringComparison.Ordinal) && !element.TakesFocus).Id;
+        finger.Tap(dim);
+        Assert.IsTrue(page.Elements().First(element => element.Id == "part 0").Marked);
+        Assert.AreEqual((dim, 0), (stack.Focus, bag.Orders.Count), "it has the focus and nothing was done with it");
+        Go(stack, pad, "bag potion"); pad.Press(R3);
+        var free = PadBagPage.BoxOf(33, 1, 1);
+        finger.Tap(free.CentreX, free.CentreY);
+        CollectionAssert.AreEqual(new[] { "Lift potion" }, bag.Orders);
+        finger.Tap(free.CentreX, free.CentreY);
+        CollectionAssert.AreEqual(new[] { "Lift potion", "Move potion 33" }, bag.Orders);
+    }
+
+    [TestMethod]
     public void The_player_reads_what_came_of_wearing_and_taking_off()
     {
         string Wear(AreaInventoryView after, AreaMoveAnswers answers, string? old = null) => PadExchangeWords.Dressed(At(["sword"], old), after, answers, "sword", "Sword", EquipmentSlot.Weapon, old is null ? "" : "Dagger");
@@ -751,6 +770,10 @@ public sealed class PadBagPageTests
         var (bag, _, stack, pad) = Open();
         Go(stack, pad, "bag letter");
         var away = bag.Away;
+        var (other, _, _, touched) = Open();
+        var before = other.Away;
+        new PadFinger(touched).Tap("tab 1");
+        Assert.AreEqual((PadPageFrame.ScreenOf(PadTab.Character), true), (other.Game.Window, other.Away > before), "a finger on a tab leads on as RB does");
         pad.Press(B);
         Assert.AreEqual((PadLayer.World, true), (bag.Game.Window, bag.Away > away), "the words of the thing do not go along into the world");
         stack.Follow(PadLayer.World); pad.Press(View);

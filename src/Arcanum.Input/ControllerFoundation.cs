@@ -114,6 +114,14 @@ public sealed class ControllerFoundation
         if (Tracker.Active != before) DeviceChanged();
     }
 
+    /// <summary>A finger that changes no device (<see cref="ActiveDeviceTracker.Touched"/>).</summary>
+    public void Touched(double time, Vec2 position)
+    {
+        var before = Tracker.Active;
+        Tracker.Touched(time, position);
+        if (Tracker.Active != before) DeviceChanged();
+    }
+
     /// <summary>Applies a device change that has stood for the hysteresis; call with the frame time when no signal arrives.</summary>
     public void Update(double now)
     {

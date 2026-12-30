@@ -10,7 +10,7 @@ namespace Arcanum.Presentation.Tests.Pad;
 public sealed class PadTwiceTests
 {
     // Every page as it opens. A new page fails the test below until it has a scene here.
-    private static IEnumerable<Func<PadScene>> Scenes() =>
+    internal static IEnumerable<Func<PadScene>> Scenes() =>
     [
         .. PadBagPageTests.Scenes(), .. PadReadingPageTests.Scenes(), .. PadTypingPageTests.Scenes(), .. PadMenuPagesTests.Scenes(), .. PadTalkPageTests.Scenes(), .. PadWorldPageTests.Scenes(),
         .. PadListTests.Scenes(), .. PadLogbookPageTests.Scenes(), .. PadCharacterPageTests.Scenes(), .. PadChoicePageTests.Scenes(), .. PadTurnPageTests.Scenes(), .. PadNamesPageTests.Scenes(), .. PadFatePageTests.Scenes(), .. PadRestPageTests.Scenes(),
@@ -52,8 +52,8 @@ public sealed class PadTwiceTests
     // What the player sees and the game was told, after the presses and some calm.
     private static string After(PadScene scene, string? place, ControllerButtons[] presses)
     {
-        var (pad, stack) = (scene.Pad, scene.Pad.Stack);
-        if (place is not null) stack.SetFocus(place);
+        var pad = scene.Pad;
+        if (place is not null) pad.Stack.SetFocus(place);
         pad.Wait(.02); scene.Follow();
         for (var i = 0; i < 2; i++)
         {
@@ -61,6 +61,12 @@ public sealed class PadTwiceTests
             scene.Follow();
         }
         pad.Wait(.5); scene.Follow();
+        return Seen(scene);
+    }
+
+    internal static string Seen(PadScene scene)
+    {
+        var stack = scene.Pad.Stack;
         return string.Join(" > ", stack.Layers.Select(page => page.Layer.Id)) + " | " + stack.Focus + " | " + scene.Orders() + " | "
             + string.Join(";", stack.Layers.SelectMany(page => page.Elements()).Select(element => $"{element.Id}={element.Text}{element.Detail}{element.Marked}"));
     }

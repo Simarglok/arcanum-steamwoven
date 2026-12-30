@@ -102,10 +102,10 @@ public partial class ViewerToolsApp
         }
         // The warnings at the target are the answers of the cast itself: with one the cast begins nothing, without one it does.
         string? Warned() => Texts().FirstOrDefault(text => text is "No clear line" or PadChoicePage.TooFar or "Not enough strength for it" or "It would fail there");
-        async Task Cast(string what)
+        async Task Cast(string what, Func<Task>? by = null)
         {
             var (warned, count, runs) = (Warned(), _spellCasts, session.QuerySpellRuns().Runs.Select(run => run.Id).ToHashSet());
-            await Press(JoyButton.A);
+            await (by is null ? Press(JoyButton.A) : by());
             PadChoiceRequire(_spellCasts == count + 1 && _spellTargeting is not null && _pad.Layers.Top is PadChoicePage, $"{what}: A cast it and the choice stays open: " + State());
             PadChoiceRequire(session.QuerySpellRuns().Runs.Any(run => !runs.Contains(run.Id)) == warned is null, $"{what}: '{warned ?? "no warning"}' is what the cast answers: " + State());
         }
@@ -167,7 +167,10 @@ public partial class ViewerToolsApp
                 costs.Add($"frame {Median(() => _pad.FollowWorld(.01))} ms, list {Median(choice.ReadForSelfTest)} ms, {choice.ThingsForSelfTest.Count} things");
             }
             PadChoiceRequire(await Choose(victim.Key), "the person again: " + State());
-            await Cast("harm");
+            // A finger on him is the choice and A at once.
+            var on = PadPointOf(victim.Key);
+            PadChoiceRequire(on is not null, "the person can be touched");
+            await Cast("harm", () => PadFingerAsync(on!.Value.X, on.Value.Y, Frames, () => PadChoiceRequire(_spellCasts == casts, "nothing is cast while the finger is down")));
             PadChoiceRequire(session.QuerySpellRuns().Runs.Any(run => run is not null && run.Target?.Id == SpellPickId(victim.Key)), "at the person who was meant");
             PadChoiceRequire(!PadPauseHeld, "the cast plays although the choice stays open");
             await Press(JoyButton.B);
@@ -197,8 +200,19 @@ public partial class ViewerToolsApp
             var cell = _pad._world.GroundBox(choice.AimForSelfTest.Mark!.Value);
             PadChoiceRequire(choice.View!.Area is [var square] && Math.Abs(square.Width - 5 * cell.Width) < .01 && Math.Abs(square.CentreX - cell.CentreX) < .01, "the area is five cells wide, by the spell's own record");
             await Picture("area");
+            // A finger on another cell brings the mark there, a second one casts it.
+            var other = Enumerable.Range(1, 5).SelectMany(far => new[] { (X: from.X - far, Y: from.Y - far), (X: from.X + far, Y: from.Y + far), (X: from.X - far, Y: from.Y + far) }).Cast<(long X, long Y)?>().FirstOrDefault(at =>
+                choice.AimForSelfTest.Mark != (at!.Value.X, at.Value.Y) && _pad._world.InView(new(at.Value.X, at.Value.Y)) && _pad._world.GroundBox(new(at.Value.X, at.Value.Y)) is var ground && _pad._world.SeenAt(ground.CentreX, ground.CentreY).Count == 0 && !_pad._world.HeroAt(ground.CentreX, ground.CentreY, from));
+            PadChoiceRequire(other is not null, "a cell with nothing on it");
+            var himself = _pad._world.HeroBox(from);
+            var unspent = _spellCasts;
+            await PadFingerAsync(himself.CentreX, himself.CentreY, Frames);
+            PadChoiceRequire(_spellCasts == unspent, "what can go to the ground is not cast at the hero by one touch: " + State());
+            var spot = _pad._world.GroundBox(new(other!.Value.X, other.Value.Y));
+            await PadFingerAsync(spot.CentreX, spot.CentreY, Frames);
+            PadChoiceRequire(_spellCasts == unspent && choice.AimForSelfTest.Mark == (other.Value.X, other.Value.Y), "the first finger brings the mark and casts nothing: " + State());
             var tile = choice.AimForSelfTest.Mark!.Value;
-            await Cast("area");
+            await Cast("area", () => PadFingerAsync(spot.CentreX, spot.CentreY, Frames));
             PadChoiceRequire(session.QuerySpellRuns().Runs.Any(run => run.Spell == area2 && (run.TargetTile.X, run.TargetTile.Y) == ((uint)tile.X, (uint)tile.Y)), "at the cell of the mark");
             Settle(); done.Add("area");
 

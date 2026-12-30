@@ -41,6 +41,10 @@ public interface IPadWorldPort : IPadTargetMenuPort
     /// <summary>Opens the page of the companions with everyone chosen.</summary>
     void OpenCompanions();
     void StopHero();
+    /// <summary>Makes what the player sees at a place the target when a press on it would do something; false: the place is ground.</summary>
+    bool ChooseAt(double x, double y);
+    /// <summary>What a click on the ground at a place does.</summary>
+    void WalkTo(double x, double y);
 }
 
 /// <summary>What <see cref="PadWorldPage"/> orders of the game beside the target.</summary>
@@ -160,6 +164,15 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
             case Six: slots?.Open(); break;
             default: if (PadSlots.PlaceOf(action) is { } place) slots?.Press(place); break;
         }
+    }
+
+    /// <summary>A finger on a thing is A on it, one on the ground a walk.</summary>
+    public PadTouched Touch(double x, double y)
+    {
+        if (!port.ChooseAt(x, y)) port.WalkTo(x, y);
+        else if (Can(Act, null)) Do(Act, null);
+        else return PadTouched.Chose;
+        return PadTouched.Did;
     }
 
     public void Watch(PadFrame frame, double seconds) => _waits = Math.Max(0, _waits - seconds);

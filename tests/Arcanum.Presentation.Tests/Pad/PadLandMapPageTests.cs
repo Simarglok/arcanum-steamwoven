@@ -123,6 +123,34 @@ public sealed class PadLandMapPageTests
     }
 
     [TestMethod]
+    public void A_finger_on_the_land_sets_a_point_there_and_one_on_a_mark_is_one_on_its_row()
+    {
+        using var game = new Game();
+        var finger = new PadFinger(game.Pad);
+        var (view, land) = (game.View, finger.Box("land"));
+        finger.Tap(land.X + 400, land.Y + 60);
+        CollectionAssert.AreEqual(new[] { $"pixel {view.X + 400:0},{view.Y + 60:0}" }, game.Asked);
+        game.Asked.Clear();
+        finger.Tap("spot 2");
+        CollectionAssert.AreEqual(new[] { "place 2" }, game.Asked);
+        Assert.AreEqual("place 2", game.Stack.Focus);
+        game.Pad.Wait(.5); game.Asked.Clear();
+        finger.Tap("number 1");
+        CollectionAssert.AreEqual(new[] { "remove 0" }, game.Asked, "A on a point takes it back");
+        game.Asked.Clear();
+        game.Pad.Press(X);
+        Assert.AreEqual("land cursor", game.Pad.Top);
+        view = game.View;
+        finger.Tap(land.X + 300, land.Y + 300);
+        Assert.IsEmpty(game.Asked, "the cursor goes there");
+        finger.Tap("cursor");
+        CollectionAssert.AreEqual(new[] { $"pixel {view.X + 300:0},{view.Y + 300:0}" }, game.Asked);
+        using var fixedMap = new Game(walkable: false);
+        new PadFinger(fixedMap.Pad).Tap(land.X + 400, land.Y + 60);
+        Assert.IsEmpty(fixedMap.Asked, "no journey starts from here");
+    }
+
+    [TestMethod]
     public void A_sets_points_at_the_places_and_the_way_stands_beside_them()
     {
         using var game = new Game();
@@ -358,6 +386,7 @@ public sealed class PadLandMapPageTests
         none.Pad.Triggers(0, 1).Wait(.05).Triggers(0, 0).Wait(.05);
         Assert.IsTrue(none.Page.Elements().Any(element => element.Text == "There is no map of a town here") && none.Page.Elements().Single(element => element.Id == "part 1").Marked);
         Assert.AreEqual("B Back", none.Pad.Prompts);
+        Assert.IsTrue(none.Page.Can("tab 1", null), "a finger on a tab leads on from here too");
         none.Sound();
         none.Pad.Press(A, X, Y, R3).Triggers(1, 0).Wait(.05).Triggers(0, 0).Wait(.05);
         Assert.AreEqual((0, "place 3"), (none.Asked.Count, none.Stack.Focus), "back at the land the focus is where it was");

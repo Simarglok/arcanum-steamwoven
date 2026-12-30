@@ -66,6 +66,7 @@ public sealed partial class PadTurnTests
             Choice.Marker = (from.Item1 + step.X, from.Item2 + step.Y);
             _foe = false;
         }
+        public bool PointAt(double x, double y) => false;
         public void StepFoe(int by) { (_foe, Choice.Marker) = (FoeLives, null); }
         public void Aim(int by) => Choice.Aim(by);
         public void SwitchGait() => Choice.SwitchGait();

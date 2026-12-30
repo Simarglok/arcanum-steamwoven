@@ -41,6 +41,40 @@ public sealed class PadPageFrameTests
         public double Measure(string text, double size, bool heavy) => text.Length * size * (heavy ? .55 : .5);
     }
 
+    [TestMethod]
+    public void A_finger_on_a_tab_opens_that_page_alone_and_a_refusal_keeps_the_open_one()
+    {
+        var game = new Game { Window = PadPageFrame.ScreenOf(PadTab.Inventory) };
+        var frame = new PadPageFrame(game);
+        frame.Screen(game.Window);
+        string Tab(PadTab tab) => frame.Tabs(PadTab.Inventory).First(element => element.Text == tab.ToString()).Tap!.Action!;
+        Assert.IsTrue(frame.Do(Tab(PadTab.Map)));
+        CollectionAssert.AreEqual(new[] { "close Inventory", "open Map" }, game.Asked, "no page between is opened");
+        frame.Screen(game.Window);
+        game.Asked.Clear();
+        game.Refuses[PadTab.Rest] = "Not here";
+        frame.Do(Tab(PadTab.Rest));
+        CollectionAssert.AreEqual(new[] { "close Map", "open Rest", "open Map" }, game.Asked);
+        Assert.AreEqual("Rest: Not here", frame.Notice);
+        game.Asked.Clear();
+        frame.Do(Tab(PadTab.Map));
+        Assert.IsEmpty(game.Asked, "the open one");
+        game.Refusal = "Another has the turn";
+        frame.Do(Tab(PadTab.Fate));
+        Assert.IsEmpty(game.Asked);
+        Assert.AreEqual("Another has the turn", frame.Notice);
+    }
+
+    [TestMethod]
+    public void A_finger_on_a_name_is_as_many_presses_as_it_is_away_without_those_that_do_not_open()
+    {
+        var frame = new PadPageFrame(new Game());
+        var names = frame.Names([("a", false), ("b", true), ("c", false), ("d", false)], 0).Where(element => element.Text.Length > 0).ToArray();
+        CollectionAssert.AreEqual(new PadTap?[] { null, null, new(Button: RB, Times: 1), new(Button: RB, Times: 2) }, names.Select(name => name.Tap).ToArray());
+        names = [.. frame.Names([("a", false), ("b", true), ("c", false), ("d", false)], 3).Where(element => element.Text.Length > 0)];
+        CollectionAssert.AreEqual(new PadTap?[] { new(Button: LB, Times: 2), null, new(Button: LB, Times: 1), null }, names.Select(name => name.Tap).ToArray());
+    }
+
     // The client's part: before and after each step of the pad the layers follow the screen of the game.
     private sealed class Play
     {

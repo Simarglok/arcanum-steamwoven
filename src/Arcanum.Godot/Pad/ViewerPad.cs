@@ -20,6 +20,8 @@ internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNoteP
     bool WindowFocused { get; }
     void ConnectionChanged(long id, bool connected);
     void EndStickFollow();
+    /// <summary>An event the game does not see was the player's: the frame rate does not rest.</summary>
+    void PlayerActs();
 
     /// <summary>The screen the game shows now, as <see cref="PadPages"/> names it.</summary>
     string Screen { get; }
@@ -93,6 +95,11 @@ internal sealed class ViewerPad
     }
 
     internal ViewerScene Scene => _scene;
+    internal IViewerPadPort Client => _client;
+    internal void EndStickFollow() => _client.EndStickFollow();
+
+    /// <summary>The finger on the layers; null until they were shown.</summary>
+    internal ViewerPadTouch? Touch { get; private set; }
 
     private readonly PadGait _gait = new();
 
@@ -239,6 +246,8 @@ internal sealed class ViewerPad
         var controllers = Controllers;
         var now = ControllerNow;
         if (input is InputEventMouseButton { Pressed: true } or InputEventScreenTouch { Pressed: true }) _client.EndStickFollow();
+        // The engine's own mouse of a finger comes before the finger itself, which tells what is needed.
+        if (input is InputEventMouse && input.Device == InputEvent.DeviceIdEmulation) return;
         switch (input)
         {
             case InputEventJoypadButton { Pressed: true } button: controllers.Observe(DeviceSignal.PadButton(now, button.Device)); break;
@@ -246,6 +255,9 @@ internal sealed class ViewerPad
             case InputEventKey { Pressed: true, Echo: false }: controllers.Observe(DeviceSignal.Key(now)); break;
             case InputEventMouseMotion motion: controllers.Observe(DeviceSignal.MouseMotion(now, new Vec2(motion.Position.X, motion.Position.Y), new Vec2(motion.Relative.X, motion.Relative.Y))); break;
             case InputEventMouseButton { Pressed: true } click: controllers.Observe(DeviceSignal.MouseClick(now, new Vec2(click.Position.X, click.Position.Y))); break;
+            // A finger uses the layers as they stand there and takes the pad from nobody's hand.
+            case InputEventScreenTouch touch when Plays: controllers.Touched(now, new Vec2(touch.Position.X, touch.Position.Y)); break;
+            case InputEventScreenDrag drag when Plays: controllers.Touched(now, new Vec2(drag.Position.X, drag.Position.Y)); break;
             case InputEventScreenTouch { Pressed: true } touch: controllers.Observe(DeviceSignal.Touch(now, new Vec2(touch.Position.X, touch.Position.Y))); break;
             case InputEventScreenDrag drag: controllers.Observe(DeviceSignal.Touch(now, new Vec2(drag.Position.X, drag.Position.Y))); break;
         }
@@ -328,9 +340,13 @@ internal sealed class ViewerPad
         if (plays != _played) { _played = plays; if (plays) { Layers.Changed(); _frames.Clear(); } else ForgetPad(); }
         // Without the window's focus or with the mouse in hand nothing is pressed, but the layers still follow the screen and the question of the game, so a new
         // question never meets the focus of the last one.
+        if (!plays) Touch?.Forget();
         if (!plays) { _frames.Clear(); if (LayersRule) Layers.Follow(Screen, Question); return; }
         Layers.Play(Screen, _frames, _now, Controllers.Settings.Preferences.Holds, seconds, Question);
         _frames.Clear();
+        Layers.Follow(Screen, Question);
+        if (Touch is null) _client.AddLayer(Touch = new(this));
+        Touch.Play(now);
         Layers.Follow(Screen, Question);
     }
 
@@ -421,7 +437,7 @@ internal sealed class ViewerPad
         return Canvas;
     }
 
-    // The picture follows the device in hand: with the pad the layers stand there, with the mouse, a key or a finger the original interface, and so it does on a
+    // The picture follows the device in hand: with the pad the layers stand there, with the mouse or a key the original interface (a finger keeps the pad in hand), and so it does on a
     // screen without a layer of its own. Nothing opens or closes by it. True while the layers are drawn, with their prompts.
     private bool ShowCanvas()
     {

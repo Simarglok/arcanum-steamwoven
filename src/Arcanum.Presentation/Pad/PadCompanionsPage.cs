@@ -153,7 +153,8 @@ public sealed class PadCompanionsPage(IPadCompanionsPort port, Func<IPadLayers> 
         for (var i = _top; i < _top + shown; i++)
         {
             var row = new PadBox(X + Side, Y + Head + (i - _top) * RowPitch, PeopleWidth, RowHeight);
-            elements.Add(new("who " + i, PadElementKind.Entry, row) { TakesFocus = false, Marked = i == chosen });
+            elements.Add(new("who " + i, PadElementKind.Entry, row)
+            { TakesFocus = false, Marked = i == chosen, Tap = i == chosen ? null : new(Button: i < chosen ? ControllerButtons.DpadLeft : ControllerButtons.DpadRight, Times: Math.Abs(i - chosen)) });
             if (i == 0) Person(row, i, Everyone, string.Empty, Count(port.Companions)); else Person(row, i, people[i - 1].Name, gone && people[i - 1].Entity == who ? Gone : State(people[i - 1]), string.Empty, people[i - 1].Life);
         }
         if (people.Count + 1 > shown)
