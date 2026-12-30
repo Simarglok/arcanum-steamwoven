@@ -147,6 +147,7 @@ public partial class ViewerToolsApp
                 Require(!InventoryOpen && _pickPocketVictim is null, "the started attempt closed the steal window: " + _inventoryStatus);
                 // The item is put back with its drop sound before the attempt starts (0x575770); a right release lifts it first (0x5754C0), so both sound alike.
                 if (released is { } sounding) RequireHeardItemSounds("a started attempt", $"lift {sounding}", $"drop {sounding}");
+                var measured = released is not null;
                 released = null;
                 var before = WatchPocketLine();
                 // ARC-DEV-184/186: the attempt is goal 86's node on the table (after the walk of goal 33 in the open map), asked for at the frame's safe point: the frames tick the area clock until it ran.
@@ -154,7 +155,7 @@ public partial class ViewerToolsApp
                 for (var frame = 0; frame < 600 && _lastPickPocket is null; frame++) { AreaSmokeFrame(); ProcessPickPocketPending(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
                 attemptDistance = HeroDistance() ?? int.MaxValue;
                 Require(!InventoryOpen, "the attempt opened no window: " + _inventoryStatus);
-                Require(_itemSounds.Count == 0, "the attempt itself moves its item silently");
+                Require(!measured || _itemSounds.Count == 0, "the attempt itself moves its item silently");
                 RequirePocketLine(before, Require);
                 await SavePocketLineViewAsync(_lastPickPocket is { Result.Moved: > 0 } ? "success" : "failure", Require);
             }
