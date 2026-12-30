@@ -140,18 +140,6 @@ public static class HeroClickRules
         _ => HeroClickGoal.None,
     };
 
-    /// <summary>
-    /// The start branch of the click (GS27) for a goal the decision built. <paramref name="autoAttack"/>: the "auto attack" option (outside a round only): an equal goal already queued is ignored, otherwise the hero is interrupted at
-    /// level 3 and the goal starts. With it off: a hero with no main run starts at once; outside a round a different order or a repeated one interrupts at level 3 and starts (a repeated order restarts it); in a round the click is
-    /// taken only while the hero's run is its fidget (<paramref name="heroIdle"/>). The attack's insertion at the bottom of a running run belongs to the hero's combat actions (S12).
-    /// </summary>
-    public static HeroClickStart StartOf(bool autoAttack, bool inRound, bool hasMainRun, bool equalGoalQueued, bool heroIdle)
-    {
-        if (inRound) return !hasMainRun ? HeroClickStart.Start : heroIdle ? HeroClickStart.InterruptAndStart : HeroClickStart.Ignored;
-        if (autoAttack) return equalGoalQueued ? HeroClickStart.Ignored : HeroClickStart.InterruptAndStart;
-        return hasMainRun ? HeroClickStart.InterruptAndStart : HeroClickStart.Start;
-    }
-
     /// <summary>The depth from which a repeated attack is no longer queued: the main run's current-goal index, which counts from 0, must be under 4 (signed compare, 0x54F9AC).</summary>
     public const int QueueDepthLimit = 4;
 

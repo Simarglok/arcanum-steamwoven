@@ -179,22 +179,6 @@ public sealed class HeroClickRulesTests
         Assert.AreEqual(HeroClickGoal.Attack, pc.Goal);
     }
 
-    [TestMethod]
-    public void TheStartBranchFollowsGs27()
-    {
-        // Auto attack on: an equal goal queued is ignored; otherwise interrupt at level 3 and start.
-        Assert.AreEqual(HeroClickStart.Ignored, HeroClickRules.StartOf(true, false, true, true, false));
-        Assert.AreEqual(HeroClickStart.InterruptAndStart, HeroClickRules.StartOf(true, false, true, false, false));
-        // Off: no main run starts at once; otherwise the hero's runs are interrupted at level 3 (a repeated order restarts).
-        Assert.AreEqual(HeroClickStart.Start, HeroClickRules.StartOf(false, false, false, false, false));
-        Assert.AreEqual(HeroClickStart.InterruptAndStart, HeroClickRules.StartOf(false, false, true, true, false));
-        Assert.AreEqual(HeroClickStart.InterruptAndStart, HeroClickRules.StartOf(false, false, true, false, false));
-        // In a round: only while the hero idles.
-        Assert.AreEqual(HeroClickStart.Start, HeroClickRules.StartOf(false, true, false, false, false));
-        Assert.AreEqual(HeroClickStart.InterruptAndStart, HeroClickRules.StartOf(false, true, true, false, true));
-        Assert.AreEqual(HeroClickStart.Ignored, HeroClickRules.StartOf(false, true, true, false, false));
-    }
-
     // ARC-COMBAT-1949 (VC62): the click's start branch with the main run's depth and top goal, as the exe reads it.
     [TestMethod]
     public void TheClickStartBranchWithTheOptionOnIgnoresAnEqualGoalAndOtherwiseInterrupts()
