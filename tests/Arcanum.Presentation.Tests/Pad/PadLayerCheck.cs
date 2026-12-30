@@ -11,7 +11,7 @@ internal static class PadLayerCheck
 
     private static double SmallestText(PadElementKind kind) => kind switch
     {
-        PadElementKind.Title => 34, PadElementKind.Reading => 24, PadElementKind.Label or PadElementKind.Entry => 22, _ => 18
+        PadElementKind.Title => 34, PadElementKind.Reading => 24, PadElementKind.Label or PadElementKind.Entry or PadElementKind.Spot => 22, _ => 18
     };
 
     /// <summary>What is wrong with the page as it is shown now; empty when nothing is.</summary>

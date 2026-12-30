@@ -580,6 +580,7 @@ Godot,Launcher*.cs,Launcher
 Godot,MenuMessageWindow.cs,Menus
 Godot,MetalHudSwitch.cs,Diagnostics
 Godot,PadCanvas.cs,Pad
+Godot,PadThingPictures.cs,Pad
 Godot,PassabilityOverlayLayer.cs,Diagnostics
 Godot,PortraitHd.cs,Hd
 Godot,QuantityIcons.cs,Interface
@@ -768,9 +769,12 @@ Godot,ViewerPadChoice.cs,Pad
 Godot,ViewerPadChoiceAsks.cs,Pad
 Godot,ViewerPadHud.cs,Pad
 Godot,ViewerPadMenu.cs,Pad
+Godot,ViewerPadLandMap.cs,Pad
 Godot,ViewerPadPages.cs,Pad
 Godot,ViewerPadReading.cs,Pad
+Godot,ViewerPadSchematics.cs,Pad
 Godot,ViewerPadSlots.cs,Pad
+Godot,ViewerPadSpells.cs,Pad
 Godot,ViewerPadTalk.cs,Pad
 Godot,ViewerPadTargetMenu.cs,Pad
 Godot,ViewerPadTurn.cs,Pad

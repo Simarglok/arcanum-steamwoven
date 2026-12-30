@@ -84,8 +84,8 @@ internal sealed class ViewerPadSlots(ViewerScene scene, IViewerPadSlotsPort clie
     {
         HotkeyKind.Spell => open is { For: PadChoiceFor.Spell, Item: null } && open.Spell == entry.Index,
         HotkeyKind.Skill => open.For == (SkillBarButton)entry.Index switch { SkillBarButton.PickPocket => PadChoiceFor.Pocket, SkillBarButton.DisarmTraps => PadChoiceFor.Trap, _ => null as PadChoiceFor? },
-        // The game takes another one of its kind first.
-        HotkeyKind.Item => open.Item is { } item && (item == entry.Item || item == scene.Session?.QueryHotkeySameKind(entry.Item!)),
+        // The game takes another one of its kind first. A staff that is worn already opens nothing: the choice for its spell stays with the slot of the spell.
+        HotkeyKind.Item => open.For != PadChoiceFor.Spell && open.Item is { } item && (item == entry.Item || item == scene.Session?.QueryHotkeySameKind(entry.Item!)),
         _ => false,
     };
 

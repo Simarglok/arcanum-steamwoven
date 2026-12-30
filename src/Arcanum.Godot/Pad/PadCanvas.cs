@@ -42,8 +42,17 @@ internal sealed partial class PadCanvas : CanvasLayer
         ReadFont();
     }
 
-    /// <summary>The picture of a thing by the name a page gives it; null while it has none.</summary>
+    /// <summary>What things are drawn with, on every page.</summary>
+    internal PadThingPictures Things { get; } = new();
+
+    /// <summary>The game that is played; the pictures of the one before go.</summary>
+    internal void InGame(Arcanum.World.ObjectMark? game) => Things.InGame(game, _view);
+
+    /// <summary>The picture of a thing by the name a page gives it, as the game's window has it; null while it has none. The canvas draws a texture of its own (<see cref="PadThingPictures"/>).</summary>
     public Func<string, Texture2D?> Picture { get; set; } = _ => null;
+
+    /// <summary>Draws a part of the original's map into a box of this canvas, at so many pixels for one of the map.</summary>
+    public Action<CanvasItem, Rect2, PadBox, double> Land { get; set; } = (_, _, _, _) => { };
 
     // The pictures of what is drawn: they change without the marks when the interface goes from HD to the original look, or when one is read later.
     private Texture2D?[] _pictures = [];
@@ -75,7 +84,8 @@ internal sealed partial class PadCanvas : CanvasLayer
         PadMark[] reach = [.. marks.Where(mark => mark is { Kind: PadMarkKind.Reach, Reach.Count: > 0 })];
         Below?.Shade(reach);
         Shade(Below is null ? reach : []);
-        _view.Modulate = _ground.Modulate = new(1, 1, 1, opacity);
+        // A page that covers the world goes to black itself: through a clear one the original's window under it would be seen.
+        _view.Modulate = _ground.Modulate = marks.Any(mark => mark.Kind == PadMarkKind.Cover && mark.Colour.A == 255) ? new(opacity, opacity, opacity) : new(1, 1, 1, opacity);
         Layer = layers.Question is null ? LayersNumber : OverAll;
         Visible = true;
         CoverHint(marks.Any(mark => mark.Kind == PadMarkKind.Cover));
@@ -181,6 +191,7 @@ internal sealed partial class PadCanvas : CanvasLayer
     private void Draw()
     {
         var picture = 0;
+        Things.Begin();
         foreach (var mark in Marks)
         {
             var colour = Of(mark.Colour);
@@ -192,13 +203,19 @@ internal sealed partial class PadCanvas : CanvasLayer
                 case PadMarkKind.Dashes: Dashes(On(mark.Box), colour, Line(mark.Size)); break;
                 case PadMarkKind.Text: Text(mark.Text, On(mark.Box).Position, mark.Size, mark.Heavy, colour); break;
                 case PadMarkKind.Sign: Sign(mark, colour); break;
-                case PadMarkKind.Picture: if (_pictures[picture++] is { } thing) _view.DrawTextureRect(thing, Within(On(mark.Box), thing.GetSize()), false, colour); break;
+                case PadMarkKind.Picture: if (_pictures[picture++] is { } thing) Things.Draw(_view, thing, Within(On(mark.Box), thing.GetSize()), colour); break;
                 case PadMarkKind.Tail: var tail = On(mark.Box); _view.DrawColoredPolygon([tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)], colour); break;
+                case PadMarkKind.Land: Land(_view, On(mark.Box), mark.Source, _place.Scale * mark.Box.Width / mark.Source.Width); break;
+                case PadMarkKind.Line:
+                    var from = new Vector2((float)(_place.X + mark.Box.X * _place.Scale), (float)(_place.Y + mark.Box.Y * _place.Scale));
+                    _view.DrawLine(from, from + new Vector2(Length(mark.Box.Width), Length(mark.Box.Height)), colour, Line(mark.Size), true);
+                    break;
                 case PadMarkKind.Ring: Ring(mark, colour); break;
                 case PadMarkKind.Ground: _view.DrawColoredPolygon(Rhomb(mark.Box), colour); break;
                 case PadMarkKind.GroundLine: var rhomb = Rhomb(mark.Box); _view.DrawPolyline([.. rhomb, rhomb[0]], colour, Math.Max(1.5f, Length(mark.Size)), true); break;
             }
         }
+        Things.End();
     }
 
     // As large as the box allows, in the middle of it, with its own proportions.

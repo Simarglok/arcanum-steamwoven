@@ -1,4 +1,5 @@
 using Arcanum.Input;
+using GamepadLab.Core;
 
 namespace Arcanum.Presentation.Pad;
 
@@ -75,10 +76,10 @@ public readonly record struct PadBox(double X, double Y, double Width, double He
     }
 }
 
-/// <summary>What an element is, a ring being the mark on the ground around a thing in the world and a ground a part of the ground itself, one cell or a square of them; the sizes of its text go by it (docs/ui/console-interface/rules.md).</summary>
+/// <summary>What an element is, a ring being the mark on the ground around a thing in the world and a ground a part of the ground itself, one cell or a square of them, a land a part of the original's map, a line one from the corner of the box to the opposite one (its sizes may be negative), a spot a mark on the map; the sizes of its text go by it (docs/ui/console-interface/rules.md).</summary>
 public enum PadElementKind
 {
-    Panel, Label, Entry, Reading, Title, Scroll, Gauge, Ring, Ground,
+    Panel, Label, Entry, Reading, Title, Scroll, Gauge, Ring, Ground, Land, Line, Spot, Cursor,
     /// <summary>Many cells of the ground as one faint shape (<see cref="PadElement.Reach"/>) around the cell whose rhomb is the box.</summary>
     Reach,
     /// <summary>A thing by its own picture, as large as the box allows: its count in the lower corner (<see cref="PadElement.Text"/>), the name of its place above it (<see cref="PadElement.Detail"/>).
@@ -123,6 +124,8 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public PadGroundArea? Reach { get; init; }
     /// <summary>The part of a <see cref="PadElementKind.Scroll"/> that is in sight.</summary>
     public PadBox Thumb { get; init; }
+    /// <summary>The part of the map a <see cref="PadElementKind.Land"/> shows, in pixels of the original's picture.</summary>
+    public PadBox Source { get; init; }
     /// <summary>The plate points down here, at the one who speaks: the place on the x axis.</summary>
     public double? Tail { get; init; }
 
@@ -175,8 +178,8 @@ public interface IPadPage
     /// <summary>The pad in this state, before its presses act, for a page that lasts as long as a button is held.</summary>
     void Watch(PadFrame frame, double seconds) { }
 
-    /// <summary>The left stick in this state of the pad, for a page that moves something finer than a focus with it.</summary>
-    void Stick(GamepadLab.Core.Vec2 stick, double seconds) { }
+    /// <summary>The left stick in this state of the pad, on a layer whose focus it does not move (<see cref="PadLayer.StickMovesFocus"/>), for a page that moves something finer with it.</summary>
+    void Stick(Vec2 stick, double seconds) { }
 
     /// <summary>B was pressed: true when the page went back by itself (closed its window, asked first). Otherwise the stack takes the layer away.</summary>
     bool GoBack() => false;

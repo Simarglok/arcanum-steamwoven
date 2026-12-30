@@ -6,6 +6,7 @@ using Arcanum.Presentation.Steamwoven;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Magic;
 using Arcanum.World;
@@ -168,6 +169,26 @@ public partial class ViewerToolsApp
                 await Slot(3);
                 PadSlotsRequire(_pad._bar.Own == 3, $"{look}: slot 4 has the choice now: {_pad._bar.Own}, {State()}");
                 await Press(JoyButton.B); Put(3, HotkeyEntry.Empty); Settle(); await World();
+
+                // A staff in the hand, as its spell on one slot and as the thing on another: the thing opens nothing, so the choice stays with the spell and two presses of the thing cast nothing.
+                var staff = session.QueryEquipment().Worn.FirstOrDefault(worn => worn.Slot == EquipmentSlot.Weapon)?.Entity;
+                PadSlotsRequire(staff is not null, $"{look}: the hero holds a weapon");
+                var complexity = Math.Clamp(2 - (caster.Facts(SessionSpellCaster.Hero)?.Aptitude ?? 0), 2, EquipmentLimits.MaxMagnitude);
+                (_lentItemSpellsForSelfTest, _weaponPaneCache) = (new(staff!, SessionSpellCaster.Hero, HotkeyRules.WeaponType, [harm, 10000, 10000, 10000, 10000], 7, complexity, ItemSpellPaneRules.IdentifiedFlag), null);
+                try
+                {
+                    Put(2, HotkeyEntry.ForItem(staff!)); Put(3, HotkeyEntry.ForItemSpell(staff!, harm)); await World();
+                    casts = _spellCasts;
+                    await Slot(3);
+                    PadSlotsRequire(_spellTargeting is { Spell: harm } held && held.Item == staff && _pad._bar.Own == 3, $"{look}: slot 4 opens the choice for the staff's spell: {State()}");
+                    await Slot(2); await Slot(2);
+                    PadSlotsRequire(_pad._bar.Own == 3 && _spellTargeting is not null && _spellCasts == casts, $"{look}: the staff itself on slot 3 takes no choice over and casts nothing: {_pad._bar.Own}, {State()}");
+                    var aimed = !_pad._choice.AimForSelfTest.None;
+                    await Slot(3);
+                    PadSlotsRequire(_spellCasts == casts + (aimed ? 1 : 0), $"{look}: the slot of the spell casts it once: {State()}");
+                }
+                finally { (_lentItemSpellsForSelfTest, _weaponPaneCache) = (null, null); }
+                CancelTargetModes("the stage goes on"); Settle(); Rest(); Put(2, HotkeyEntry.ForSkill(SkillBarButton.Prowling)); Put(3, HotkeyEntry.Empty); await World();
 
                 // A skill without a target, and an empty slot.
                 var prowls = HeroConcealed;

@@ -1,12 +1,15 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Magic;
 using Arcanum.Data.Terrain;
 using Arcanum.Input;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
+using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Travel;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
@@ -26,6 +29,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
         : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? MainMenuOpen && PadMenuPage.Shows(menu.Window) ? PadPages.Menu : PadPages.OutsidePanel : WindowScreen;
     // The quantity box is a question over the window that asked, and the Fate Points window is no mode of the stack.
     private string WindowScreen => _inventoryPanel is { IsOpen: true, TargetPicking: true, Holder: null } ? PadPages.BagChoice : _interfaceWindows.Stack.Modes is var modes && modes[^1] == InterfaceMode.QuantityPicker ? PadPages.Of(modes[^2])
+        : modes[^1] == InterfaceMode.WorldMap && _worldMapPanel is { ArtMode: true, ArtView.Kind: AreaWorldMapKind.Town } ? PadPages.TownMap
         : modes[^1] == InterfaceMode.Game && FateOpen ? PadPages.Fate : _pad._choice.Opens ? PadPages.Choice : PadPages.Of(modes[^1]);
     (IAreaQuantityHost Host, string Name)? IViewerPadPagesHost.AskingPile => _interfaceWindows.Stack.Current == InterfaceMode.QuantityPicker && !MainMenuOpen && !SaveListOpen && !ReportWindowOpen
         && AskingQuantityHost is { Quantity: not null } host && _quantityMove is { } move ? (host, move.Name) : null;
@@ -33,11 +37,28 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     AreaReadingPanel? IViewerPadPagesHost.Reading => _readingPanel;
     AreaLogbookView? IViewerPadPagesHost.Logbook => LogbookOpen ? _logbookPanel?._view : null;
     void IViewerPadPagesHost.ChooseLogbookTab(AreaLogbookTab tab) => SelectLogbookTab(tab);
-    AreaMessageLog IViewerPadPagesHost.MessageLog => _messageLog;
+    AreaMessageLog IViewerPadSpellsHost.MessageLog => _messageLog;
+    SpellData? IViewerPadSpellsHost.SpellData { get { AdoptSpellData(); return _spellData?.Data; } }
+    int IViewerPadSpellsHost.SpellCollege { get => _spellCollege; set => ChooseSpellCollege(value); }
+    AreaWeaponSpellPane? IViewerPadSpellsHost.HeldSpells => WeaponPaneNow();
+    string IViewerPadSpellsHost.ItemName(string item) => ItemAimHost.NameOf(item);
+    bool IViewerPadSpellsHost.PressSpell(int spell) => PressPaneSpell(spell);
+    bool IViewerPadSpellsHost.PressHeldSpell(string item, int slot) => ActivateItemSlot(item, slot);
+    void IViewerPadSpellsHost.EndKeptUp(int slot) { StopMaintainSlot(_areaSession!, slot, "pad"); RefreshAreaStatus(); }
+    string? IViewerPadSpellsHost.SpellNotice => _spellNotice;
+    Texture2D? IViewerPadSpellsHost.InterfacePicture(int art) { ReadHotkeyArt(); return First(Art(art)); }
     AreaInventoryPanel? IViewerPadPagesHost.Bag => _inventoryPanel;
     ViewerHeroItems IViewerPadPagesHost.HeroItems => _heroItems;
     SessionGridArrangement? IViewerPadPagesHost.Arranged => _arranged;
+    (AreaSleepPanel Window, AreaRestFlow Flow, ClockSnapshot Clock)? IViewerPadPagesHost.Rest => SleepOpen && _sleepPanel is { } window && _areaSession is { } session ? (window, RestFlow, session.QueryClockSnapshot()) : null;
+    FateWindow IViewerPadPagesHost.Fate => _fate;
     Texture2D? IViewerPadPagesHost.ItemPicture(string item) => InventoryItemArt(item);
+    (ObjectMark Session, long Revision, AreaSchematicData? Data, SessionNpcCrafter? Crafter)? IViewerPadSchematicsHost.Schematics => SchematicsOpen && _areaSession is { } session ? (ObjectMark.Of(session), session.Version.Revision, _schematicData?.Data, _schematicCrafter) : null;
+    AreaSchematicsBook? IViewerPadSchematicsHost.ReadSchematics() => AreaSchematics.Book(_areaSession!, _schematicData?.Data, SchematicItems, AreaHoverIndex.TextProfile, _schematicCrafter);
+    string IViewerPadSchematicsHost.ItemName(int description) => AreaSchematics.Name(description, _hoverNames?.Catalog);
+    string IViewerPadSchematicsHost.NpcName(string npc) => ParticipantName(SessionCombatant.Critter(npc));
+    Texture2D? IViewerPadSchematicsHost.PrototypePicture(int prototype) => SchematicPicture(prototype);
+    string? IViewerPadSchematicsHost.Assemble(AreaSchematicsView sheet) => AssembleSheet(sheet);
 
     void IViewerPadPagesHost.PressButton(AreaBarButton button) => RunBarButton(button, new([], button, false));
     void IViewerPadPagesHost.PressSpells(bool open) => TurnSpellPane(open);
@@ -46,7 +67,16 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     bool IViewerPadPagesHost.WindowOpen(InterfaceMode mode) => WindowOpen(mode);
     bool IViewerPadPagesHost.FateOpen => FateOpen;
     bool IViewerPadPagesHost.MapComes => _worldMapPress is not null;
-    bool IViewerPadPagesHost.AnotherHasTheTurn => AnotherHasTheTurn;
+    bool IViewerPadPagesHost.MapIsRead => _worldMapPress is { ForStep: false };
+    AreaWorldMap? IViewerPadLandMapHost.LandMap => WorldMapOpen ? _worldMap : null;
+    bool IViewerPadLandMapHost.LandMapTeleports => _teleportMode is not null;
+    string? IViewerPadLandMapHost.LandMapNote => _worldMapMessage;
+    AreaWorldMapPanel? IViewerPadLandMapHost.LandMapWindow => _worldMapPanel;
+    void IViewerPadLandMapHost.ChooseLandMapPlace(int area) => ChooseWorldMapArea(area);
+    void IViewerPadLandMapHost.AddLandMapPoint(WorldMapPixel pixel) => ChooseWorldMapPixel(pixel);
+    void IViewerPadLandMapHost.RemoveLandMapPoint(int index) { if (_worldMap?.Select(index) == true) WorldMapRemoveWaypoint(); }
+    void IViewerPadLandMapHost.TravelLandMap() => StartWorldMapTravel();
+    bool IViewerPadSpellsHost.AnotherHasTheTurn => AnotherHasTheTurn;
     (bool Dead, bool Unconscious) IViewerPadPagesHost.HeroDown => HeroDownState();
     // The menu and the list behind them ask the pad nothing.
     private bool ReportWindowOpen => BugReportOpen || OwnerQaOpen;

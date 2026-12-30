@@ -131,6 +131,9 @@ public partial class AreaSleepPanel : CanvasLayer
             if (button.HasFocus() && _buttons.Visible) { button.EmitSignal(BaseButton.SignalName.Pressed); return; }
     }
 
+    /// <summary>A press on the button of a length, as a click on it.</summary>
+    internal void Press(int row) { if (_view.Visible) _view.Press(row); else ButtonPressed?.Invoke(row); }
+
     public void Navigate(int direction)
     {
         if (_view.Visible)
