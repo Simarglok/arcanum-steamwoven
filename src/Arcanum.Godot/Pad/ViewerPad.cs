@@ -81,6 +81,8 @@ internal sealed class ViewerPad
         };
     }
 
+    internal ViewerScene Scene => _scene;
+
     private readonly PadGait _gait = new();
 
     /// <inheritdoc cref="PadGait.Chosen"/>

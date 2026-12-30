@@ -10,7 +10,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPadPages"/> asks of the client.</summary>
-internal interface IViewerPadPagesHost : IViewerPadLandMapHost, IViewerPadSchematicsHost
+internal interface IViewerPadPagesHost : IViewerPadLandMapHost, IViewerPadSchematicsHost, IViewerPadSpellsHost
 {
     /// <summary>A press on a window's button of the bar: it opens the window by the function its key uses, and closes an open one.</summary>
     void PressButton(AreaBarButton button);
@@ -28,12 +28,10 @@ internal interface IViewerPadPagesHost : IViewerPadLandMapHost, IViewerPadSchema
     bool MapComes { get; }
     /// <summary>It is its files that the map waits for.</summary>
     bool MapIsRead { get; }
-    bool AnotherHasTheTurn { get; }
     (bool Dead, bool Unconscious) HeroDown { get; }
     /// <summary>The part of the open logbook; null while it is closed.</summary>
     AreaLogbookView? Logbook { get; }
     void ChooseLogbookTab(AreaLogbookTab tab);
-    AreaMessageLog MessageLog { get; }
     /// <summary>The open window of the rest, what it runs, and the clock of the game; null while it is closed.</summary>
     (AreaSleepPanel Window, AreaRestFlow Flow, ClockSnapshot Clock)? Rest { get; }
     FateWindow Fate { get; }
@@ -77,8 +75,9 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
 
     public ViewerPadLandMap LandMap { get; }
 
-    /// <summary>The picture of a thing for the canvas.</summary>
-    public Texture2D? Picture(string item) => PadSchematicsPage.PrototypeOf(item) is { } prototype ? _client.PrototypePicture(prototype) : _client.ItemPicture(item);
+    /// <summary>The picture of a thing or the icon of a spell for the canvas.</summary>
+    public Texture2D? Picture(string item) => ViewerPadSpells.IconOf(item) is { } icon ? _client.InterfacePicture(icon)
+        : PadSchematicsPage.PrototypeOf(item) is { } prototype ? _client.PrototypePicture(prototype) : _client.ItemPicture(item);
 
     public IReadOnlyList<IPadPage> Pages
     {
@@ -95,6 +94,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
                 _fate,
                 new PadLandMapPage(LandMap, Frame, () => _pad.Layers.Held(map), id => _pad.Layers.SetFocus(map, id), (cursor, open) => { if (open) _pad.Layers.Open(cursor); else _pad.Layers.Close(cursor.Layer.Id); }),
                 new PadSchematicsPage(_schematics, Frame, () => _pad.Layers.Held(schematics), id => _pad.Layers.SetFocus(schematics, id)),
+                new PadSpellsPage(new ViewerPadSpells(_pad.Scene, _client, Measure), Frame, () => _pad.Layers.Held(PadPages.Spells), id => _pad.Layers.SetFocus(id)),
             ];
         }
     }

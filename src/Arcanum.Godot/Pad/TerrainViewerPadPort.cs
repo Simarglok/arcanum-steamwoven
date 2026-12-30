@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Magic;
 using Arcanum.Data.Terrain;
 using Arcanum.Input;
 using Arcanum.Presentation;
@@ -36,7 +37,16 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     AreaReadingPanel? IViewerPadPagesHost.Reading => _readingPanel;
     AreaLogbookView? IViewerPadPagesHost.Logbook => LogbookOpen ? _logbookPanel?._view : null;
     void IViewerPadPagesHost.ChooseLogbookTab(AreaLogbookTab tab) => SelectLogbookTab(tab);
-    AreaMessageLog IViewerPadPagesHost.MessageLog => _messageLog;
+    AreaMessageLog IViewerPadSpellsHost.MessageLog => _messageLog;
+    SpellData? IViewerPadSpellsHost.SpellData { get { AdoptSpellData(); return _spellData?.Data; } }
+    int IViewerPadSpellsHost.SpellCollege { get => _spellCollege; set => ChooseSpellCollege(value); }
+    AreaWeaponSpellPane? IViewerPadSpellsHost.HeldSpells => WeaponPaneNow();
+    string IViewerPadSpellsHost.ItemName(string item) => ItemAimHost.NameOf(item);
+    bool IViewerPadSpellsHost.PressSpell(int spell) => PressPaneSpell(spell);
+    bool IViewerPadSpellsHost.PressHeldSpell(string item, int slot) => ActivateItemSlot(item, slot);
+    void IViewerPadSpellsHost.EndKeptUp(int slot) { StopMaintainSlot(_areaSession!, slot, "pad"); RefreshAreaStatus(); }
+    string? IViewerPadSpellsHost.SpellNotice => _spellNotice;
+    Texture2D? IViewerPadSpellsHost.InterfacePicture(int art) { ReadHotkeyArt(); return First(Art(art)); }
     AreaInventoryPanel? IViewerPadPagesHost.Bag => _inventoryPanel;
     ViewerHeroItems IViewerPadPagesHost.HeroItems => _heroItems;
     SessionGridArrangement? IViewerPadPagesHost.Arranged => _arranged;
@@ -66,7 +76,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     void IViewerPadLandMapHost.AddLandMapPoint(WorldMapPixel pixel) => ChooseWorldMapPixel(pixel);
     void IViewerPadLandMapHost.RemoveLandMapPoint(int index) { if (_worldMap?.Select(index) == true) WorldMapRemoveWaypoint(); }
     void IViewerPadLandMapHost.TravelLandMap() => StartWorldMapTravel();
-    bool IViewerPadPagesHost.AnotherHasTheTurn => AnotherHasTheTurn;
+    bool IViewerPadSpellsHost.AnotherHasTheTurn => AnotherHasTheTurn;
     (bool Dead, bool Unconscious) IViewerPadPagesHost.HeroDown => HeroDownState();
     // The menu and the list behind them ask the pad nothing.
     private bool ReportWindowOpen => BugReportOpen || OwnerQaOpen;
