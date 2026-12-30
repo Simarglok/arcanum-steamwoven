@@ -175,7 +175,7 @@ internal sealed class AreaStripGlow
         }
         if (!changed) return;
         // The flicker of a moving strip writes the lamps' numbers alone, and nothing while the lamps give no light.
-        if (!Alive || _burning != (StripGlow.Effects.Lamps && _tubes.Any(burns => burns > 0))) Write();
+        if (!Alive || _burning != (StripGlow.Effects.Lamps && _tubes.Any(burns => burns > 0)) || _burning && _strip.Material is null) Write();
         else if (_burning) _material!.SetShaderParameter(TubeLightName, _tubes);
     }
 

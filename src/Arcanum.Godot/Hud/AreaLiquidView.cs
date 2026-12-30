@@ -58,8 +58,8 @@ internal sealed partial class AreaLiquidView : Control
             }
             return fill_top + s * smoothstep(0.0, 2.5, fill_top);
         }
-        // One layer of bubbles: the glass is cut into columns of cells that rise at their own speeds, and a cell holds at most one bubble, whole inside it. A bubble comes in at the bottom and goes at the surface.
         float square(float v) { return v * v; }
+        // One layer of bubbles: the glass is cut into columns of cells that rise at their own speeds, and a cell holds at most one bubble, whole inside it. A bubble comes in at the bottom and goes at the surface.
         vec3 bubbles(float cell, float from, int columns, vec2 speed, vec2 radii, float share, int kind) {
             int column = int(floor((at.x - from) / cell));
             if (share <= 0.0 || column < 0 || column >= columns) return vec3(0.0);
