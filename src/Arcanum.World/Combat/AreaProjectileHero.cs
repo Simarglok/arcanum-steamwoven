@@ -46,16 +46,23 @@ public sealed partial class AreaProjectileFlights
     public AreaHeroBlocker? HeroThrowThing(GameSessionOwner owner, CellCoord from, CellCoord tile, AreaObjectKey? pressed)
     {
         ArgumentNullException.ThrowIfNull(owner);
-        if ((ThrowLineBlocker(owner, from, tile) ?? (pressed is { } key ? PressedRow(owner, key) : null)) is not { Type: not (15 or 16) } row) return null;
+        var blocker = ThrowLineBlocker(owner, from, tile);
+        if (blocker is null && pressed is { } on && LaidItem(on) is { } laid) return new(AreaHeroBlockerKind.Object, laid.Row, Object: laid);
+        if ((blocker ?? (pressed is { } key ? PressedRow(owner, key) : null)) is not { Type: not (15 or 16) } row) return null;
         if (row.Type == 0) return new(AreaHeroBlockerKind.Wall, row);
         return live.ObjectTargets?.Target(owner, row.Key, live.Trapped) is { Refusal: null } thing ? new(AreaHeroBlockerKind.Object, row, Object: thing) : null;
     }
 
-    /// <summary>The row a press on the shown map names: the map's own, else a critter's the session created there and has not destroyed (ARC-MAGIC-5630: it has no map row, the combat host reads it by its key; ledger TT6:
+    /// <summary>The item on the ground a press names, on the cell it lies on now, whoever laid it there (ARC-COMBAT-6245; ledger R6245-3): the map's data, the hero, a script; null for anything else, an item in a junk pile, held or in flight.</summary>
+    private AreaObjectAttackTarget? LaidItem(AreaObjectKey key) => live.CastMap is { } map
+        && (map.IdOf(key) ?? (key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.MarkerSource ? key.ObjectIdSha256 : null)) is { } id ? map.LyingTarget(id) : null;
+
+    /// <summary>The row a press on the shown map names: an item's where it lies now, else the map's own, else a critter's the session created there and has not destroyed (ARC-MAGIC-5630: it has no map row, the combat host reads it by its key; ledger TT6:
     /// the throw passes the pressed object on without asking what made it); null for any other key.</summary>
     public AreaObjectRecord? PressedRow(GameSessionOwner owner, AreaObjectKey key)
     {
         ArgumentNullException.ThrowIfNull(owner);
+        if (LaidItem(key) is { } laid) return laid.Row;
         if (live.Rows.FirstOrDefault(row => row.Key == key) is { } drawn) return drawn;
         return key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.Source && live.Combat?.Target(owner, live.Map, key) is { } made
             && !AreaUseScriptHost.Destroyed(owner, live.Map, made.Entity) ? made.Row : null;
@@ -209,6 +216,8 @@ public sealed partial class AreaProjectileFlights
         if (live.MapRows is { } map && map.TryGetEntity(row.Key, out var entity)) return entity;
         // ARC-MAGIC-5631, ARC-COMBAT-5823: a companion carried here and a critter the session created have no map row; the one lookup names them (CritterRow reads them back).
         if (row.Type is 15 or 16 && live.Session is { } owner && live.Combat?.Known(owner, live.Map).CritterOf(row.Key) is { } known) return known;
+        // An item on the ground that is no row of the shown map: a made one, one of another map.
+        if (row.Type is >= 5 and <= 14) return AreaUseScriptHost.EntityId(row);
         return live.ObjectTargets?.EntityOfKey(row.Key);
     }
 
@@ -286,7 +295,8 @@ public sealed partial class AreaProjectileFlights
         if (!live.IsCompanion(struck.Key) && (struck.Key == projectile.Target.Key && projectile.Object is { } aimedObject ? aimedObject
                 : live.ObjectTargets?.Target(owner, struck.Key, live.Trapped) is { Refusal: null } found && found.Kind is not DamageableObjectKind.Item ? found : null) is { } target)
         {
-            if (live.ObjectTargets?.Target(owner, target.Row.Key, live.Trapped) is { Refusal: null } now) target = now;
+            // An item is asked by its entity: its row may be of another map or of none, and lies elsewhere than the data says.
+            if ((target.Item is null ? live.ObjectTargets?.Target(owner, target.Row.Key, live.Trapped) : live.CastMap?.LyingTarget(target.Entity)) is { Refusal: null } now) target = now;
             var landed = LandBeforeDamage(projectile, target.Entity, live.HeroHitScripts(target.Entity));
             var result = owner.LandShotOnObject(owner.Version, projectile.Shot,
                 target.Attack(1, null, live.Combat?.HeroWornNow(owner, live.KitDurability)) with
