@@ -164,13 +164,14 @@ public partial class TerrainViewerApp
         var seen = (ObjectMark.Of(host), ObjectMark.Of(session), session.Version.Revision);
         if (seen == _createdSpeakersSeen) return;
         _createdSpeakersSeen = seen;
-        foreach (var npc in CreatedCrittersOf(session, read).Npcs(host.Map))
+        // So are the creatures that stand in the window with their first cell outside it.
+        foreach (var (entity, row) in CreatedCrittersOf(session, read).Npcs(host.Map).Select(npc => (npc.Entity, npc.Row)).Concat(_bodies.OutsideRows.Select(row => (AreaConversationState.EntityId(row), row))))
         {
             var before = host.Speakers.Count;
-            var speaker = host.AdmitCreated(npc.Row, out var refusal);
-            if (refusal is not null) GD.Print($"ARC-SCRIPT-4626 created speaker refused entity={npc.Entity}: {refusal}");
+            var speaker = host.AdmitCreated(row, out var refusal);
+            if (refusal is not null) GD.Print($"ARC-SCRIPT-4626 created speaker refused entity={entity}: {refusal}");
             else if (host.Speakers.Count > before)
-                GD.Print($"ARC-SCRIPT-4626 created speaker admitted entity={npc.Entity} script={speaker!.ScriptId} index={speaker.Index}");
+                GD.Print($"ARC-SCRIPT-4626 created speaker admitted entity={entity} script={speaker!.ScriptId} index={speaker.Index}");
         }
     }
 

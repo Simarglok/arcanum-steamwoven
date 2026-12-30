@@ -53,6 +53,11 @@ public partial class ViewerToolsApp
         {
             // The placement starts the stage's clock.
             AreaSmokePlace(_mapTransfers.Map, ((AreaGridSession)_worldActor.Session!).State.CommittedCell);
+            // The way back opens the window of the exit's sector; the stage starts one to the east of it, wherever an earlier stage left the window.
+            var exit = _mapTransfers.Triggers.Where(k => _mapTransfers.Site(k) is { } site && site.DestinationRuntime != home && _mapTransfers.Refusal(site) is null).Select(k => _readyArea!.Snapshot.Objects.Single(o => o.Key == k)).FirstOrDefault();
+            if (exit is null) { GD.Print($"ARC-WORLD-6786 native-smoke fallen-place NONE (no usable exit to another map in the window)"); return; }
+            GD.Print($"ARC-WORLD-6786 fallen-place start window={_mapWindowCentre.Value.X} exit={exit.WorldX},{exit.WorldY}");
+            if (_mapWindowCentre.Value.X == exit.WorldX >> 6) await Moved("the start", (exit.WorldX!.Value >> 6) + 1);
             _aiForSmoke = true;
             Require(AreaAiHostNow() is not null, "the AI host runs");
             Frames(100);

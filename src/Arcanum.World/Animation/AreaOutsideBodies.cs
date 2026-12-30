@@ -29,6 +29,9 @@ public sealed class AreaOutsideBodies
     /// <summary>The creatures whose first cell is in the ring around the window: those that may come to need a body.</summary>
     public int Ring => _waiting.Count + _here.Count;
 
+    /// <summary>Those <see cref="Here"/> has named so far.</summary>
+    public IReadOnlyList<(string Entity, AreaObjectRecord Row)> Named => _here;
+
     /// <summary>The creatures of the ring that need a body now: those the session has recorded in the window's own sectors. One that was named stays so while the window is shown, also when it walks out again, as a body of the plan does.
     /// A creature the hero leads is the group's to draw. The cost is one lookup for each creature of the ring.</summary>
     public IReadOnlyList<(string Entity, AreaObjectRecord Row)> Here(GameSessionOwner session)
