@@ -33,7 +33,7 @@ def dotted(path: Path) -> str:
 
 
 def wrong_imports(source: str, inside: bool = True) -> list[str]:
-    """The imports of a file that name a tool of the folder in any other way than by its full, existing name."""
+    """The imports and mock.patch targets of a file that name a tool of the folder in any other way than by its full, existing name."""
     names, wrong = {path.stem for path in FILES} - {"__init__"}, []
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):
@@ -46,6 +46,8 @@ def wrong_imports(source: str, inside: bool = True) -> list[str]:
                 place = ROOT / module.replace(".", "/")
                 if not place.with_suffix(".py").is_file():
                     wrong += [f"{module}.{alias.name}" for alias in node.names if not (place / f"{alias.name}.py").is_file()]
+        elif isinstance(node, ast.Call) and ast.unparse(node.func).endswith("patch") and node.args and isinstance(node.args[0], ast.Constant):
+            wrong += [target for target in [str(node.args[0].value)] if target.split(".")[0] in names]
     return wrong
 
 
@@ -68,7 +70,8 @@ class UiToolFolderTests(unittest.TestCase):
         self.assertEqual([], [name for name in tests if OTHER_TESTS.get(name, name.replace("/test_", "/")) not in here])
 
     def test_every_import_names_a_tool_by_its_full_name(self) -> None:
-        self.assertEqual(["pngio", ".shared", f"{PACKAGE}.pngio"], wrong_imports(f"import pngio\nfrom .shared import pngio\nfrom {PACKAGE} import pngio, image_archive\n"))
+        sample = f"import pngio\nfrom .shared import pngio\nfrom {PACKAGE} import pngio, image_archive\nmock.patch('pngio.read')\n"
+        self.assertEqual({"pngio", ".shared", f"{PACKAGE}.pngio", "pngio.read"}, set(wrong_imports(sample)))
         found = {}
         for path in sorted((ROOT / "tools").rglob("*.py")):
             source = path.read_text(encoding="utf-8")
@@ -80,8 +83,8 @@ class UiToolFolderTests(unittest.TestCase):
         late = []
         for path in MODULES:
             source = path.read_text(encoding="utf-8")
-            imported = re.search(rf"^\s*(?:from|import) {re.escape(PACKAGE)}", source, re.MULTILINE)
-            if '__name__ == "__main__"' in source and imported and "sys.path.insert(0, str(" not in source[:imported.start()]:
+            imported = [node.lineno for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ImportFrom) and (node.module or "").startswith(PACKAGE)]
+            if '__name__ == "__main__"' in source and imported and "sys.path.insert(0, str(" not in "\n".join(source.splitlines()[:min(imported)]):
                 late.append(name_of(path))
         self.assertEqual([], late)
 

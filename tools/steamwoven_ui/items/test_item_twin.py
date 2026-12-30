@@ -162,7 +162,7 @@ class Command(unittest.TestCase):
         core.image(accepted).save(folder / "in" / "paper-1.png")
         (folder / "list.tsv").write_text("number\tset\tfile\tkind\n1\tinventory\ti.art\tdagger\n", encoding="utf-8")
         args = item_batch.parser().parse_args(["twin", "--list", str(folder / "list.tsv"), "--only", "inventory:1", "--accepted", str(folder / "in"), "--out", str(folder / "out"), "--local-root", str(folder)])
-        with mock.patch("item_source.Pictures", return_value=pictures), mock.patch("schematic_items.Game"), mock.patch("schematic.checked_out_dir", side_effect=Path), contextlib.redirect_stdout(io.StringIO()):
+        with mock.patch("tools.steamwoven_ui.items.item_source.Pictures", return_value=pictures), mock.patch("tools.steamwoven_ui.schematics.schematic_items.Game"), mock.patch("tools.steamwoven_ui.schematics.schematic.checked_out_dir", side_effect=Path), contextlib.redirect_stdout(io.StringIO()):
             return item_batch.run(args)
 
     def test_a_refused_twin_leaves_no_picture_and_exit_1(self):

@@ -31,7 +31,8 @@ SAMPLE, BUSY, BUSY_FOR = 2.6, 50, 5  # a look at the other processes every 2.6 s
 DRAWING = ("WindowServer", "kernel_task")  # they work for the game's own frames: in the load, but no disturbance
 JOBS = ("backupd", "xprotect", "mds", "mdworker", "mdbulkimport", "mdwrite", "corespotlight", "managedcorespotlight", "spotlight")  # Time Machine, XProtect, Spotlight
 JOBS_BUSY = 20  # percent of a core for all JOBS together: they also load the disk, and Spotlight spreads its work over short processes
-KIT_TOOL = "tools/steamwoven_ui/kit_install.py"  # its place then (before ARC-DEV-6167); left out of the local commit: packing a commit from before ARC-DEV-6220 would bake ITS kit list into the shared kit
+# Its place now and before ARC-DEV-6167. Left out of the local commit: packing a commit from before ARC-DEV-6220 would bake ITS kit list into the shared kit
+KIT_TOOLS = ("tools/steamwoven_ui/kit/kit_install.py", "tools/steamwoven_ui/kit_install.py")
 PHASES = "travel:60"
 IDLE_AIM = 60  # frames a second the game aims at when nothing moves (FramePacingPolicy); it aims at the display's rate otherwise
 SMALLER_IS_BETTER = ("median ms", "p95 ms", "cpu ms", "KiB/frame")
@@ -69,7 +70,7 @@ def scaffolded(commit, index):
     for path, text in files.items():
         blob = git("hash-object", "-w", "--stdin", input=text)
         git("update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=environment)
-    git("update-index", "--force-remove", KIT_TOOL, env=environment)
+    git("update-index", "--force-remove", *KIT_TOOLS, env=environment)
     tree = git("write-tree", env=environment)
     Path(index).unlink()
     return git("commit-tree", tree, "-p", commit, "-m", f"TEMPORARY load scenario on {commit}, never push")
