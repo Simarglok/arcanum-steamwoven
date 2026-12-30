@@ -52,7 +52,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 | World map, town maps, random encounters | `WorldTravelRules`, `EncounterRules` | `GameSessionAreas`, `GameSessionEncounters`, `GameSessionTownMaps` | `AreaWorldMap`, `AreaEncounterHost` | `TerrainViewerAreaWorldMap`, `AreaWorldMapPanel` | [world-map-travel-runtime](../world/world-map-travel-runtime.md) |
 | Day, night, lamps and glows | - | - | `NightScenery` (Data: which lamps glow only at night), `AreaAmbient`, `AreaLocalLighting`, `AreaEyeCandyLights` | `TerrainViewerAreaLighting`, `TerrainViewerAreaLocalLighting` | [area-lighting](../rendering/area-lighting.md) |
 | Drawing ground, walls and roofs; what a wall or roof hides | - | - | `AreaTerrainChunks`, `AreaWallCheck`, `AreaRoofCover`, `AreaRoofWalls` | `TerrainCanvas`, `TerrainCanvasArea`, `TerrainViewerAreaRoofs`, `TerrainViewerAreaWalls` | [roofs](../rendering/roofs.md) |
-| Objects made, changed or destroyed while playing | - | `GameSessionCreatedObjects`, `GameSessionObjectLifecycle`, `ObjectFlagDomain` | `AreaCreatedCritters`, `AreaKnownObjects`, `AreaObjectBreakHost` | `TerrainViewerCreatedObjects`, `TerrainViewerCreatedCritters` | [object-directory](object-directory.md) |
+| Objects made, changed or destroyed while playing; prototypes of our own that the original lacks; a creature that explodes at its death | - | `GameSessionCreatedObjects`, `GameSessionObjectLifecycle`, `ObjectFlagDomain`, `SessionSpellCasterDeathCharges` | `AreaCreatedCritters`, `AreaKnownObjects`, `AreaObjectBreakHost`, `AreaDeathCharges`; the table `OwnPrototypes` | `TerrainViewerCreatedObjects`, `TerrainViewerCreatedCritters` | [object-directory](object-directory.md), [own-prototypes](../formats/own-prototypes.md) |
 
 ### Walking
 
