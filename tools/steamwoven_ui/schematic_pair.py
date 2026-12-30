@@ -107,6 +107,9 @@ def upper_field(picture):
     row = first + max(runs)[1]
     if row > edge:
         raise ValueError(f"the upper object goes {row - edge} px below its field")
+    lost = int((~empty[row - first:max(0, edge - first)]).sum())
+    if lost:                                            # the lower object reaches into the upper field, or the record's own lowest part lies below the gap
+        print(f"{lost} drawn rows below the gap were taken off the upper field: look whether they are the record's own")
     pixels[row:] = np.rint(ground)
     return Image.fromarray(pixels[:edge])
 
