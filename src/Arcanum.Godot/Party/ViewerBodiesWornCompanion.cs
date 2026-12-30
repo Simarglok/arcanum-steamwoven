@@ -67,7 +67,7 @@ internal sealed partial class ViewerBodies
     {
         if (!_wornCompanions.TryGetValue(entity, out var worn) || command.Visual != was.Key || worn.Visual.RawArt >> 28 is 1 or 3 || was.RawArt >> 28 is 1 or 3) return null;
         var pose = worn.Pose;
-        return (AreaScenePlan.Repose(command, row, was, pose.Key, pose.Frame.Width, pose.Frame.Height, worn.Visual.HotX, worn.Visual.HotY) with { Visual = worn.Visual.Key, FlipX = command.FlipX ^ was.Mirrored ^ worn.Visual.Mirrored }, worn.Visual);
+        return (AreaScenePlan.Repose(command, row, was, pose.Key, pose.Frame.Width, pose.Frame.Height, pose.HotX, pose.HotY) with { Visual = worn.Visual.Key, FlipX = command.FlipX ^ was.Mirrored ^ worn.Visual.Mirrored }, worn.Visual);
     }
 
     /// <summary>The visual a companion's body is drawn from: the redressed one when it wears other body armour than its map data, else its template's.</summary>

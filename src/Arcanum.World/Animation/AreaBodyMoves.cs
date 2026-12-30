@@ -220,8 +220,8 @@ public static class AreaBodyMoveArt
     /// <paramref name="command"/> (the body of <paramref name="body"/> drawn from <paramref name="visual"/>, moved where it stands)
     /// with the frame of <paramref name="action"/> facing <paramref name="octant"/> on frame <paramref name="frame"/> of the gait's cycle (<see cref="AreaBodyCycle"/>): a
     /// walk or run cycle frame, or frame 0 of the stand ART. A body that has not <paramref name="moved"/> standing with its T0 facing,
-    /// or one without the ART, keeps its command (once moved it stands on its stand ART whatever its facing, so a stop never shifts it
-    /// to the T0 frame's placement). Placed by <see cref="AreaScenePlan.Repose"/> at the same anchor; the object's own flip stays.
+    /// or one without the ART, keeps its command (once moved it stands on frame 0 of its stand ART whatever its facing; the T0 frame of the same
+    /// picture has the same place, <see cref="AreaScenePlan.Hotspot"/>). Placed by <see cref="AreaScenePlan.Repose"/> at the same anchor; the object's own flip stays.
     /// </summary>
     public static (AreaDrawCommand Command, AreaBodyPose? Pose) Animate(AreaDrawCommand command, AreaObjectRecord body, AreaVisualRecord visual,
         AreaBodyMoves moves, ActorDiagnosticAction action, int octant, long frame, bool moved = false)
