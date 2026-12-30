@@ -43,9 +43,6 @@ public partial class ViewerToolsApp
             Window(true, "the pad in hand");
             InventoryKey(Key.I); production(16);
             require(InventoryOpen && paused(), "the open inventory stops the world again");
-            var trying = _pickPocketTrying;
-            try { _pickPocketTrying = true; production(16); require(!paused(), "a theft under way in its window goes on"); }
-            finally { _pickPocketTrying = trying; }
             InventoryKey(Key.I); production(16);
             require(OpenTargetMode(InterfaceMode.SpellTarget), "a target pick opened");
             var pick = WorldMilliseconds();

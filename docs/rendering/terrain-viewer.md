@@ -1506,7 +1506,7 @@ inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inve
   pick-pocket victim (mode 3) draws the loot window's look without the Take all button (IW30), with the victim's image by its critter
   flags or race and the round view. A victim's item pressed and released on the hero's grid is one theft attempt, a hero's grid item
   released on the victim's grid one plant attempt (`AreaInventoryDropKind.Plant`), and a right release on either side's item makes the
-  same attempt (PROJECT: the item goes to the receiving side's first free place); the boxes refuse the victim's items and drop or use the
+  same attempt (PROJECT: the item goes to the receiving side's first free place); a started attempt closes the window (ARC-UI-6645); the boxes refuse the victim's items and drop or use the
   hero's. The debug mode's diagnostic view (ARC-UI-2764) keeps the Steal and Plant buttons. The `pickpocket` stage drives the theft and the plant by
   drags and the first plain theft by a right release when the original look shows (`Look` and `Dragged` in its PASS line;
   `ARC_AREA_STEAL_CAPTURE=PATH.png` saves the window).
