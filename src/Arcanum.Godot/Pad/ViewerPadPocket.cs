@@ -53,8 +53,13 @@ internal sealed class ViewerPadPocket(IViewerPadPagesHost client, PadPageFrame f
         if (Trying) Answered(); else if (ReferenceEquals(Client.Pocket.Last?.Result, pocket.Last?.Result)) _attempt = null;
     }
 
-    /// <summary>The pad ordered this attempt and <see cref="Follow"/> tells what comes of it.</summary>
-    public bool Tells(string item, bool plant) => _attempt is { } attempt && (attempt.Item, attempt.Plant) == (item, plant) && ReferenceEquals(Client.Pocket.Chances, attempt.Game);
+    /// <summary>Settles who tells what came of the attempt just made: <see cref="Follow"/>, when the pad ordered it and is still in hand; else its order is forgotten, so that whoever tells it now is the only one.</summary>
+    public bool Tells(string item, bool plant, bool inHand)
+    {
+        if (_attempt is not { } attempt || (attempt.Item, attempt.Plant) != (item, plant) || !ReferenceEquals(Client.Pocket.Chances, attempt.Game)) return false;
+        if (!inHand) _attempt = null;
+        return inHand;
+    }
 
     /// <summary>Tells what came of the attempt once it was made or given up; asked each frame.</summary>
     public void Follow()

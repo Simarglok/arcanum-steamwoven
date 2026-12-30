@@ -13,7 +13,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     // Pockets by the pad beside the same thefts by the right button: in both rule modes, with HD on and off. It is the last part of the stage, because at its end a victim notices the hero and turns on him.
-    private async Task PadPocketsAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<string, Task>? save)
+    private async Task PadPocketsAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<string, Task>? save, Func<Task>? mouse = null)
     {
         var (session, map, settings, rules, ai, time) = (_areaSession!, AreaRuntimes()[CurrentAreaMap], _gameSettings, _areaSession!.Rules.Mode, _aiForSmoke, _worldTestTime);
         _aiForSmoke = true;
@@ -29,6 +29,7 @@ public partial class ViewerToolsApp
                 await PadPocketAsync($"{mode}, {(hd ? "HD" : "Original look")}", mode, found.Victim, found.Item, require, frames, press);
             }
             session.SelectRules(RuleMode.Steamwoven);
+            if (mouse is not null) await PadPocketHandedOverAsync(found.Victim, found.Item, require, frames, press, mouse);
             await PadPocketNoticedAsync(found.Victim, require, frames, press);
         }
         finally
@@ -162,6 +163,40 @@ public partial class ViewerToolsApp
         await press(JoyButton.B);
         require(!InventoryOpen && PadWorldShown(), $"{look}: B leaves the pocket: {StackText()}");
         GD.Print($"ARC-GPAD-6609 pad pocket {look}: chance={(chance?.Chance is { } shown ? PadChance.Of(shown) : "untold")} noticed={(chance?.Noticed is { } seen ? PadChance.Of(seen) : "untold")}");
+    }
+
+    // The pad orders the attempt and the mouse is in hand when it is made: the line tells it, and the pad, taken up again at once, does not tell it a second time.
+    private async Task PadPocketHandedOverAsync(string victim, string item, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse)
+    {
+        var layers = _pad.Layers;
+        async Task Open()
+        {
+            // frames: the run of the attempt before ends on the area clock
+            for (var frame = 0; frame < 60 && HeroRunsHost() is { SkillRun: not null }; frame++) AreaSmokeFrame();
+            StartPickPocket(victim); await frames(2);
+            require(layers.Top is PadPocketPage, "the pocket opens for the change of device: " + StackText());
+            PadPocketFated(require);
+        }
+        async Task Start(string focus)
+        {
+            layers.SetFocus(focus); await frames(2);
+            _lastPickPocket = null;
+            await press(JoyButton.A); layers.SetFocus(PadQuestionPage.First); await frames(1); await press(JoyButton.A);
+            require(!InventoryOpen && _pickPocketTrying, "the attempt started: " + _inventoryStatus);
+        }
+        await Open(); await Start("theirs " + item);
+        await mouse();
+        require(!_pad.Plays && _pickPocketTrying, "the mouse is in hand while he walks: " + _inventoryStatus);
+        _pad.Tell(string.Empty);
+        var before = WatchPocketLine();
+        await PadPocketMadeAsync(frames);
+        RequirePocketLine(before, require);
+        await press(JoyButton.LeftStick);
+        require(_pad.Plays && layers.Notice!() is null, $"the pad in hand again does not tell it anew: '{layers.Notice!()}'");
+        await Open(); await Start("mine " + item);
+        await PadPocketMadeAsync(frames);
+        require(_lastPickPocket is { Result.Moved: 1 } && layers.Notice!() is not null, "the next one is told by the pad again: " + _inventoryStatus);
+        GD.Print("ARC-UI-6758 pad pocket handed over to the mouse PASS");
     }
 
     // Attempts without fate: first with training, where only a critical failure is noticed, until one fails unnoticed, after which the thing can be tried again; then without it, until one is noticed.

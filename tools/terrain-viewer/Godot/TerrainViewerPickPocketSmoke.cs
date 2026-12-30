@@ -145,7 +145,7 @@ public partial class ViewerToolsApp
                     Require(shot.SavePng(started) == Error.Ok, "the view after the start was not saved");
                 }
                 Require(!InventoryOpen && _pickPocketVictim is null, "the started attempt closed the steal window: " + _inventoryStatus);
-                // The item is put back with its drop sound before the attempt starts (0x575770); a right release lifts it first (0x5754C0), so both sound alike.
+                // The item is put back with its drop sound before the attempt starts (0x575770), and a right release lifts it first (0x5754C0): one lift and one drop sound either way.
                 if (released is { } sounding) RequireHeardItemSounds("a started attempt", $"lift {sounding}", $"drop {sounding}");
                 var measured = released is not null;
                 released = null;

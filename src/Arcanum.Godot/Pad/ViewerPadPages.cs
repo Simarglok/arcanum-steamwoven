@@ -96,7 +96,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     internal void Follow() => _pocket.Follow();
 
     /// <inheritdoc cref="ViewerPadPocket.Tells"/>
-    internal bool TellsPocket(string item, bool plant) => _pocket.Tells(item, plant);
+    internal bool TellsPocket(string item, bool plant, bool inHand) => _pocket.Tells(item, plant, inHand);
 
     /// <inheritdoc cref="IViewerPadPagesHost.Reading"/>
     internal AreaReadingPanel? Reading => _client.Reading;
