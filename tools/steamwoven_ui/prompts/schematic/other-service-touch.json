@@ -15,13 +15,14 @@
    {"do": "copy", "why": "the can runs on to the wide front of the original", "raw": true, "area": [[0.6585, 0.1], [0.87, 0.1], [0.87, 0.56], [0.6585, 0.56]], "at": [0.66, 0.34], "source": [0.66, 0.34], "matrix": [[0.676, 0], [0, 1]]},
    {"do": "disc", "why": "the front seen more from the side: a wide flange, the spokes run to a hub near its right edge", "raw": true, "at": [0.8885, 0.338], "radii": [0.0665, 0.18], "hub": [0.943, 0.341], "source": [0.8885, 0.336], "source_radii": [0.0755, 0.164], "source_hub": [0.8755, 0.3375]},
    {"do": "tone", "why": "the flange is nearly black, with a thin light edge", "area": {"centre": [0.8885, 0.338], "radii": [0.0635, 0.1745], "inner": [0.051, 0.153]}, "by": -0.72},
+   {"do": "tone", "why": "the hollow behind the spokes is black", "area": {"centre": [0.8885, 0.338], "radii": [0.053, 0.157]}, "by": -0.65, "below": 0.5},
    {"do": "copy", "why": "the hub is a short open tube that stands out over the edge", "raw": true, "area": {"centre": [0.944, 0.34], "radii": [0.0225, 0.047]}, "at": [0.944, 0.34], "source": [0.8755, 0.3375], "matrix": [[1.03, 0], [0, 1.09]]}
   ]},
   "621": {"drawn_by": "another service; the file is named Gemini_Generated_Image"},
   "622": {"drawn_by": "another service; the file is named Gemini_Generated_Image"},
   "708": {"drawn_by": "another service; the file is named Gemini_Generated_Image"},
-  "717": {"drawn_by": "another service; the file is named Gemini_Generated_Image", "touch": [
-   {"do": "wear", "why": "an even dark contour and a smooth surface", "amount": 0.8}
+  "717": {"drawn_by": "Drawn again by another service, the owner's file of 2026-12-30; the first picture (named Gemini_Generated_Image) is not used", "touch": [
+   {"do": "wear", "why": "an even dark contour", "amount": 0.35}
   ]},
   "718": {"drawn_by": "another service; the file is named Gemini_Generated_Image"},
   "719": {"drawn_by": "another service; the file is named Gemini_Generated_Image"},
@@ -39,16 +40,14 @@
    {"do": "tone", "why": "the pale wheel stays readable on the paper", "area": {"centre": [0.0985, 0.761], "radii": [0.037, 0.05]}, "by": -0.2},
    {"do": "tone", "why": "the same, the upper wheel", "area": {"centre": [0.9277, 0.2265], "radii": [0.044, 0.0585]}, "by": -0.2}
   ]},
-  "736": {"drawn_by": "Grok", "touch": [
-   {"do": "cover", "why": "a torn white spot on the stock; the original has a small soft light there", "area": [[0.8385, 0.714], [0.8445, 0.718], [0.868, 0.757], [0.858, 0.768], [0.854, 0.79], [0.846, 0.8], [0.8365, 0.8], [0.8395, 0.76]], "light": 0.25},
-   {"do": "metal", "why": "smooth steel", "area": [[0.335, 0.16], [0.585, 0.32], [0.612, 0.345], [0.622, 0.4], [0.612, 0.46], [0.595, 0.495], [0.475, 0.415], [0.465, 0.38], [0.325, 0.29], [0.332, 0.22]], "axis": [21, 31], "strength": 0.8},
-   {"do": "wear", "why": "an even dark contour", "amount": 0.4}
+  "736": {"drawn_by": "Drawn again by another service, the owner's file of 2026-12-30; the first picture (Grok) is not used", "touch": [
+   {"do": "wear", "why": "an even dark contour", "amount": 0.35}
   ]},
-  "741": {"drawn_by": "Grok", "touch": [
-   {"do": "wear", "why": "an even dark contour", "amount": 0.5}
+  "741": {"drawn_by": "Drawn again by another service, the owner's file of 2026-12-30; the first picture (Grok) is not used", "touch": [
+   {"do": "wear", "why": "an even dark contour", "amount": 0.35}
   ]},
   "743": {"drawn_by": "Nano Banana 3 (the owner's words)", "touch": [
-   {"do": "metal", "why": "steel in the game, not the staves of a barrel", "area": [[0.14, 0.13], [0.3, 0.14], [0.36, 0.12], [0.42, 0.2], [0.55, 0.21], [0.68, 0.24], [0.72, 0.32], [0.72, 0.42], [0.7, 0.5], [0.6, 0.57], [0.12, 0.56], [0.1, 0.5], [0.13, 0.35]], "strength": 0.7}
+   {"do": "metal", "why": "steel in the game, not the staves of a barrel", "area": [[0.14, 0.13], [0.3, 0.14], [0.36, 0.12], [0.42, 0.2], [0.55, 0.21], [0.68, 0.24], [0.72, 0.32], [0.72, 0.42], [0.7, 0.5], [0.6, 0.57], [0.12, 0.56], [0.1, 0.5], [0.13, 0.35]], "strength": 0.45}
   ]}
  }
 }

@@ -186,15 +186,15 @@ class Acceptance(unittest.TestCase):
         self.assertAlmostEqual(whole[100, 250, 0], 200 * 128 / 255 - 40 * 128 / 255, delta=0.01)
         picture = np.zeros((225, 295, 3))
         close = page.row("520 X", picture, ink, paper, grid, (140, 100, 20, 10))
-        self.assertLessEqual(close.width, 1304)
+        self.assertLessEqual(close.width, 1300)
         right = np.asarray(close, float)[page.HEAD + 20, close.width // 2 + page.GAP:, 0]
         self.assertGreater(right[50], right[-50] + 80)
 
     def test_the_sheets_hold_three_rows_and_a_wrong_close_up_is_refused(self):
         from tools.steamwoven_ui.schematics import schematic_page as page
         with tempfile.TemporaryDirectory() as folder:
-            made = page.write([Image.new("RGB", (100, 50))] * 4, Path(folder))
-            self.assertEqual([Image.open(p).size for p in made], [(100, 150), (100, 50)])
+            made = page.write([Image.new("RGB", (100, 50))] * 4, [Image.new("RGB", (90, 20))], Path(folder))
+            self.assertEqual([Image.open(p).size for p in made], [(100, 170), (100, 50)])
         self.assertEqual(other.parse_close("618=200,20,90,110"), (618, (200, 20, 90, 110)))
         for bad in ("618", "618=1,2,3", "618=280,0,30,10", "618=0,0,0,5"):
             with self.subTest(bad=bad), self.assertRaises(ValueError):

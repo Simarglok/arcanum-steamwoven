@@ -1,11 +1,12 @@
 """ARC-UI-6347: the key of a picture of another image service and the local repairs of it, before the schematic constructor (`schematic.py build`) cuts, fits and inks it.
 
-The repairs of a record are data: the list `touch` in `prompts/schematic/other-service.json`. Every place is a share of the picture's width and height, as in the request.
+The repairs of a record are data: the list `touch` in `prompts/schematic/other-service-touch.json`. Every place is a share of the picture's width and height, as in the request.
 
     {"do": "metal", "area": P, "axis": [A, B], "strength": S}   the marks along a tube run through: averaged along its axis (found between A and B degrees, + is clockwise), then thin strokes and pits
     {"do": "metal", "area": P, "strength": S}                   the same without an axis: fine grain is taken out, edges stay
     {"do": "cover", "area": P, "light": L}                      a hole or a mark becomes surface: its tone runs in from the rim, L (0..1) brighter in the middle
-    {"do": "tone", "area": P, "by": T}                          the area is made darker (T below 0) or lighter by a share, softly at its edge
+    {"do": "tone", "area": P, "by": T, "below": L}              the area is made darker (T below 0) or lighter by a share, softly at its edge; `below`: only what is darker
+                                                                than L (0..1), so that light parts in it stay
     {"do": "erase", "area": P}                                  a part that is too much becomes ground
     {"do": "copy", "area": P, "at": XY, "source": XY, "matrix": [[a, b], [c, d]], "keep": P, "raw": true}
                                                                 the area is taken from round `source`: a step (x, y) from `at` is the step matrix * (x, y) there, in shares; or, for a
@@ -30,11 +31,12 @@ GROUND_EXCESS = (0.08, 0.80)             # green above the other two channels, a
 EDGE_SOFTEN = 0.7                        # px: evens the steps a JPEG leaves in the edge
 EDGE_BAND = (0.30, 0.90)                 # share of the matte that is empty and full after it: the cut moves inwards, off the darkened fringe
 OWN_COLOUR = 0.6                         # a pixel at least this much object gives its own colour, the ground taken out; a paler one takes the nearest such pixel's
+CRISP = (0.8, 1.3)                       # share and px: the strokes of 1152 x 864 px grow to the strength they have in the accepted drawings (fine detail 0.050), the same for every picture
 FEATHER = 1.5                            # px: how softly a repair joins its surroundings
 CONTOUR = 4.0                            # px: the width of a drawn contour
 PLACES = {"at", "source", "hub", "source_hub", "radii", "source_radii"}
 TOOLS = {                                # repair -> the fields it needs, the fields it may have
-    "metal": ({"area", "strength"}, {"axis"}), "cover": ({"area"}, {"light"}), "tone": ({"area", "by"}, set()), "erase": ({"area"}, set()),
+    "metal": ({"area", "strength"}, {"axis"}), "cover": ({"area"}, {"light"}), "tone": ({"area", "by"}, {"below"}), "erase": ({"area"}, set()),
     "copy": ({"area", "at", "source"}, {"matrix", "scale", "turn", "keep", "raw"}),
     "disc": ({"at", "radii", "hub", "source", "source_radii", "source_hub"}, {"raw"}), "wear": ({"amount"}, set())}
 
@@ -66,7 +68,7 @@ def check(touches: list[dict]) -> None:
         for hub, centre, radii in (("hub", "at", "radii"), ("source_hub", "source", "source_radii")):
             if hub in touch and np.hypot(*((np.array(touch[hub]) - touch[centre]) / touch[radii])) >= 0.95:
                 raise ValueError(f"touch {name}: {hub} lies outside the rim")
-        for key in ("strength", "light", "amount"):
+        for key in ("strength", "light", "amount", "below"):
             if key in touch and not 0 <= float(touch[key]) <= 1:
                 raise ValueError(f"touch {name}: {key} {touch[key]} is not 0..1")
         if not -1 <= float(touch.get("by", 0)) <= 1:
@@ -106,6 +108,8 @@ def key(picture: Image.Image) -> tuple[np.ndarray, np.ndarray]:
     out = (rgb - ground * (1 - matte[..., None])) / np.maximum(matte, OWN_COLOUR)[..., None]    # what the object adds to the mix
     near = ndi.distance_transform_edt(~own, return_distances=False, return_indices=True)
     out = np.clip(out[near[0], near[1]], 0, 255)
+    light = out.mean(-1)
+    out = np.clip(out + (CRISP[0] * (light - ndi.gaussian_filter(light, CRISP[1])))[..., None], 0, 255)
     out[..., 1] = np.minimum(out[..., 1], np.maximum(out[..., 0], out[..., 2]))
     return out, alpha
 
@@ -219,7 +223,10 @@ def _cover(rgb, alpha, touch, rng, raw):
 
 def _tone(rgb, alpha, touch, rng, raw):
     by = float(touch["by"])
-    f = (ndi.gaussian_filter(mask_of(touch["area"], alpha.shape), 2 * FEATHER) * abs(by))[..., None]
+    f = ndi.gaussian_filter(mask_of(touch["area"], alpha.shape), 2 * FEATHER) * abs(by)
+    if "below" in touch:
+        f = f * np.clip((float(touch["below"]) - rgb.mean(-1) / 255) / 0.12 + 0.5, 0, 1)
+    f = f[..., None]
     return rgb * (1 - f) + (255 * f if by > 0 else 0), alpha
 
 

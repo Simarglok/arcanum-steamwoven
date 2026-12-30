@@ -1,5 +1,6 @@
 """ARC-UI-6347: acceptance sheets of schematic records on the kit's own page, as `AreaSchematicWindowView` draws it (TRD "Schematic window layers in the viewer"): the paper, the record's ink
-multiplied, the ruling subtracted, each sampled linearly. Up to three records in a column, the original at the left, the new picture at the right. All labels are English."""
+multiplied, the ruling subtracted, each sampled linearly. Up to three records in a column, the original at the left, the
+new picture at the right, and below them an accepted drawing to compare the hand with. All labels are English."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -12,7 +13,7 @@ from tools.steamwoven_ui.schematics import schematic_core as core, schematic_she
 
 PAPER_BOX = (193, 6, 533, 381)           # units of the window: x, y, width, height of the paper and of the ruling
 RECORD_AT = (240, 146)
-SCALE = 2.2                              # px per unit: a little under a 2560x1440 screen (2.4), so that a row is under 1300 px
+SCALE = 2.19                             # px per unit: a little under a 2560x1440 screen (2.4), so that a row is under 1300 px
 ROWS = 3
 GAP, HEAD, FOOT = 6, 26, 8
 
@@ -34,7 +35,7 @@ def on_page(ink: np.ndarray, paper: np.ndarray, grid: np.ndarray, area: tuple, s
     return np.clip(page - lines[..., :3] * lines[..., 3:] / 255, 0, 255)
 
 
-def row(label: str, picture: np.ndarray, ink: np.ndarray, paper: np.ndarray, grid: np.ndarray, area: tuple | None = None) -> Image.Image:
+def row(label: str, picture: np.ndarray, ink: np.ndarray, paper: np.ndarray, grid: np.ndarray, area: tuple | None = None, what: str = "NEW") -> Image.Image:
     """Original and new side by side; `area` (units of the picture) makes it a close-up of the same width."""
     whole = (0, 0, core.UW, core.UH)
     area = area or whole
@@ -46,23 +47,26 @@ def row(label: str, picture: np.ndarray, ink: np.ndarray, paper: np.ndarray, gri
     draw = ImageDraw.Draw(out)
     close = "" if area == whole else ", close-up"
     draw.text((4, 4), f"{label}{close} - ORIGINAL", fill=sheet.TEXT, font=sheet.font(15))
-    draw.text((size[0] + GAP + 4, 4), f"{label}{close} - NEW, on the schematics page", fill=sheet.TEXT, font=sheet.font(15))
+    draw.text((size[0] + GAP + 4, 4), f"{label}{close} - {what}, on the schematics page", fill=sheet.TEXT, font=sheet.font(15))
     out.paste(left, (0, HEAD))
     out.paste(right, (size[0] + GAP, HEAD))
     return out
 
 
-def write(rows: list[Image.Image], out: Path) -> list[Path]:
-    """`sheet-1.png` and on, `ROWS` rows each."""
+def stack(rows: list[Image.Image]) -> Image.Image:
+    out = Image.new("RGB", (max(r.width for r in rows), sum(r.height for r in rows)), sheet.BACK)
+    y = 0
+    for one in rows:
+        out.paste(one, (0, y))
+        y += one.height
+    return out
+
+
+def write(records: list[Image.Image], beside: list[Image.Image], out: Path) -> list[Path]:
+    """`sheet-1.png` and on, `ROWS` records each and, where there is one, its accepted drawing below."""
     out.mkdir(parents=True, exist_ok=True)
     made = []
-    for start in range(0, len(rows), ROWS):
-        part = rows[start:start + ROWS]
-        page = Image.new("RGB", (max(r.width for r in part), sum(r.height for r in part)), sheet.BACK)
-        y = 0
-        for one in part:
-            page.paste(one, (0, y))
-            y += one.height
-        made.append(out / f"sheet-{start // ROWS + 1}.png")
-        page.save(made[-1])
+    for number, start in enumerate(range(0, len(records), ROWS)):
+        made.append(out / f"sheet-{number + 1}.png")
+        stack(records[start:start + ROWS] + beside[number:number + 1]).save(made[-1])
     return made

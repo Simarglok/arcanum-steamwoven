@@ -2,7 +2,7 @@
 
     python3 -B tools/steamwoven_ui/schematics/schematic_other.py pack [--arts ART,ART] [--new-prompts] [--out DIR] [--local-root DIR]
     python3 -B tools/steamwoven_ui/schematics/schematic_other.py return [--arts ART,ART] [--results DIR] [--out DIR] [--local-root DIR]
-    python3 -B tools/steamwoven_ui/schematics/schematic_other.py sheets --run DIR [--arts ART,ART] [--close ART=X,Y,W,H] --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematics/schematic_other.py sheets --run DIR [--arts ART,ART] [--close ART=X,Y,W,H] [--beside ART,ART] --out DIR [--local-root DIR]
 
 `pack` makes `<local root>/other-service/` from the raw folders of `schematic.py refused`, `prompts/schematic/other-service.json` and `other-service.txt`: per record
 `attach/` (the pictures to send, numbered as the prompt names them), `prompt.txt`, `more/` (every other source picture) and `refused/` (the refused prompt and the answers),
@@ -11,7 +11,7 @@ and `list.tsv`. It sends nothing, deletes nothing and never touches `results/`; 
 gives them to `schematic.py build`: cut, fit, ink, checks and review sheets into a new folder `checked/<number>/`, so no earlier result can be taken for the present one. It prints how well
 each contour lies on the original's.
 `sheets` makes the owner's acceptance sheets of such a folder: three records in a column, each the original and the new picture on the kit's own page (schematic_page.py), `--close` adds a
-close-up of a part (units of the 295 x 225 picture) below its record.
+close-up of a part (units of the 295 x 225 picture) below its record, `--beside` puts one accepted drawing of the kit below each sheet's records, in the order given.
 Exit codes as there: 0 = every record passes, 1 = one failed a check, 2 = an input could not be used. It installs nothing into the kit.
 """
 from __future__ import annotations
@@ -286,7 +286,7 @@ def parse_close(text: str) -> tuple[int, tuple[int, ...]]:
     return int(art), (x, y, w, h)
 
 
-def acceptance(run: Path, arts: set[int], close: dict[int, tuple], local_root: Path, out: Path) -> int:
+def acceptance(run: Path, arts: set[int], close: dict[int, tuple], beside: list[int], local_root: Path, out: Path) -> int:
     import numpy as np
     from PIL import Image
     from tools.steamwoven_ui.schematics import schematic_page, schematic_run
@@ -295,13 +295,16 @@ def acceptance(run: Path, arts: set[int], close: dict[int, tuple], local_root: P
     if (arts or built) - built or set(close) - (arts or built) or not built:
         raise ValueError(f"not built in {run}: {sorted((arts | set(close)) - built) or 'nothing is'}")
     paper, grid = (np.asarray(Image.open(local_root / "masters" / f"{part}.png").convert("RGBA")) for part in ("fixture.schem_paper", "grid.schematic"))
-    rows = []
+    original = lambda art: schematic_run.load_rgb(schematic_run.frame_path(local_root, art))
+    records = []
     for art in sorted(arts or built):
-        record = data["records"].get(str(data["same_picture"].get(str(art), art)))
-        label = f"{art} {record['title'] if record else names[art]}" + (f" (the picture of {data['same_picture'][str(art)]})" if str(art) in data["same_picture"] else "")
-        picture, ink = schematic_run.load_rgb(schematic_run.frame_path(local_root, art)), np.asarray(Image.open(run / str(art) / "ink.png").convert("RGB"))
-        rows += [schematic_page.row(label, picture, ink, paper, grid, area) for area in ([None, close[art]] if art in close else [None])]
-    for path in schematic_page.write(rows, out):
+        record, twin = data["records"].get(str(data["same_picture"].get(str(art), art))), data["same_picture"].get(str(art))
+        label = f"{art} {record['title'] if record and not twin else names[art]}" + (f" (the picture of {twin})" if twin else "")
+        ink = np.asarray(Image.open(run / str(art) / "ink.png").convert("RGB"))
+        records.append(schematic_page.stack([schematic_page.row(label, original(art), ink, paper, grid, area) for area in ([None, close[art]] if art in close else [None])]))
+    accepted = [schematic_page.row(f"TO COMPARE: {art}", original(art), np.asarray(Image.open(local_root / "masters" / f"{masters()[art]}.png").convert("RGB")), paper, grid, None, "ACCEPTED BEFORE")
+                for art in beside]
+    for path in schematic_page.write(records, accepted, out):
         print(f"schematic other: wrote {path}")
     return 0
 
@@ -320,6 +323,7 @@ def main(argv: list[str] | None = None) -> int:
         elif name == "sheets":
             command.add_argument("--run", required=True, help="the numbered folder of a `return`")
             command.add_argument("--close", action="append", default=[], help="ART=X,Y,W,H: a close-up, units of the picture")
+            command.add_argument("--beside", default="", help="ART,ART: an accepted drawing of the kit for each sheet, in order")
         else:
             command.add_argument("--results", help=f"default: <local root>/{PACK}/results")
     args = parser.parse_args(argv)
@@ -332,7 +336,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "pack":
             return pack(arts, local_root, schematic.checked_out_dir(Path(args.out) if args.out else home), args.new_prompts)
         if args.command == "sheets":
-            return acceptance(Path(args.run).expanduser(), arts, dict(parse_close(c) for c in args.close), local_root, schematic.checked_out_dir(Path(args.out)))
+            return acceptance(Path(args.run).expanduser(), arts, dict(parse_close(c) for c in args.close), [int(a) for a in args.beside.split(",") if a], local_root, schematic.checked_out_dir(Path(args.out)))
         return take_back(arts, local_root, Path(args.results).expanduser() if args.results else home / "results",
                          schematic.checked_out_dir(Path(args.out) if args.out else home / "checked"))
     except (ValueError, OSError, KeyError) as error:

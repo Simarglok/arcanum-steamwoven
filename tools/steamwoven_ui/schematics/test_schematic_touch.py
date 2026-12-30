@@ -95,6 +95,10 @@ class Repairs(unittest.TestCase):
         self.assertLess(after[0][at(0.575, 0.5)].mean(), 70)
         self.assertGreater(after[0][at(0.5, 0.5)].mean(), 105)
         self.outside(before, after, ring)
+        two = scene(draw=lambda pen: pen.rectangle((1152, 700, 1300, 1000), fill=(230, 220, 200)))
+        rgb, _ = run(two, {"do": "tone", "area": [[0.4, 0.4], [0.6, 0.4], [0.6, 0.6], [0.4, 0.6]], "by": -0.5, "below": 0.6})
+        self.assertGreater(rgb[at(0.53, 0.5)].mean(), 200)                 # the light part stays
+        self.assertLess(rgb[at(0.45, 0.5)].mean(), 70)
         _, alpha = run(scene(), {"do": "erase", "area": [[0.7, 0.1], [0.9, 0.1], [0.9, 0.9], [0.7, 0.9]]})
         self.assertEqual((alpha[at(0.75, 0.5)], alpha[at(0.65, 0.5)]), (0, 1))
 
