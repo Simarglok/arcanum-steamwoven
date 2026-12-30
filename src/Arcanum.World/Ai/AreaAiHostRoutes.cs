@@ -9,6 +9,7 @@ using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
+using Arcanum.Simulation.Residency;
 
 namespace Arcanum.World;
 
@@ -645,6 +646,15 @@ public sealed partial class AreaAiHost
 
     // Whether an NPC is stood on the place the session recorded for it (ARC-WORLD-6786). A window of the main map shows nine sectors of the one map the NPC stands on, and the hero may come back to another window than the one
     // he left: a place in a sector that is not loaded is as good as any (the session recorded it when the NPC stood there), and an NPC put on its first cell instead would stay there. A map shown whole has the evidence of every cell.
-    private bool RecordedPlaceHeld(CellCoord world, bool heroCellHeld) =>
-        _scene.ShowsWindow ? heroCellHeld || _scene.HeroCell() != world : PlaceHeld(world, heroCellHeld);
+    // Only a damaged value names a cell off the map; a host built with the map comes before the session's sector cache, which knows the extent, so the size of the main map, the one shown as windows, stands in for it.
+    private bool RecordedPlaceHeld(CellCoord world, bool heroCellHeld)
+    {
+        if (!_scene.ShowsWindow) return PlaceHeld(world, heroCellHeld);
+        var extent = _session.QuerySectors(new SessionMapId(_scene.RuntimeMap))?.Map ?? new SectorMapExtent(WindowedMapSectors, WindowedMapSectors);
+        var sector = ResidentSector.Of(world);
+        return sector.X >= 0 && sector.Y >= 0 && sector.X < extent.SectorsX && sector.Y < extent.SectorsY && (heroCellHeld || _scene.HeroCell() != world);
+    }
+
+    // The sectors of the main map on each axis.
+    private const int WindowedMapSectors = 2000;
 }

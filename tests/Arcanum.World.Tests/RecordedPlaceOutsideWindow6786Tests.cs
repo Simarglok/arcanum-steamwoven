@@ -49,6 +49,7 @@ public sealed class RecordedPlaceOutsideWindow6786Tests
     {
         var target = SessionLifeTarget.Critter(npc, new LifeFacts(), LifeState.Unharmed);
         if (state == "dead") Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, target).Disposition);
+        if (state == "unconscious") Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyDamage(session.Version, target, new LifeDamage { Fatigue = 5000 }).Disposition);
     }
 
     [TestMethod]
@@ -57,6 +58,8 @@ public sealed class RecordedPlaceOutsideWindow6786Tests
     [DataRow("push", "dead", false)]
     [DataRow("walk", "dead", true)]
     [DataRow("push", "dead", true)]
+    [DataRow("fast turn", "unconscious", false)]
+    [DataRow("push", "unconscious", true)]
     [DataRow("walk", "alive", false)]
     [DataRow("walk", "alive", true)]
     public void An_npc_is_where_it_was_left_though_the_window_does_not_hold_its_sector(string how, string state, bool load)
@@ -89,6 +92,18 @@ public sealed class RecordedPlaceOutsideWindow6786Tests
         Down(f.Session, f.A, "dead");
         var back = Return(f);
         Assert.AreEqual((Beyond, (11, -6)), (back.Movers.Of(f.A)!.Cell, back.Movers.Of(f.A)!.Rest));
+    }
+
+    [TestMethod]
+    [DataRow(92982, 60_000_000)]
+    [DataRow(128_000, 10)]
+    public void A_window_refuses_a_damaged_place_off_the_map(int x, int y)
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        Assert.AreEqual(GameSessionFailure.None, f.Session.RecordNpcPlace(f.Session.Version, new(Map), f.A, new CellCoord(x, y), NeighborDirection.XPlus).Failure);
+        Assert.AreEqual(FirstCell, Return(f).Tile(f.A));
+        Assert.AreEqual(GameSessionFailure.None, f.Session.RecordNpcPlace(f.Session.Version, new(Map), f.A, new CellCoord(127_999, 127_999), NeighborDirection.XPlus).Failure);
+        Assert.AreEqual(new CellCoord(127_999, 127_999), Return(f).Tile(f.A), "the last cell of the map");
     }
 
     [TestMethod]

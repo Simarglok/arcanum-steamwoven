@@ -92,6 +92,7 @@ public partial class ViewerToolsApp
             await Show("back", died[led.Entity]);
             await Show("back-first-cell", led.Origin);
             var after = Lie("after the way back");
+            Require(outside && after > 0, $"the window of the way back leaves out the cell the led creature died on ({outside}) and draws the bodies it has art for ({after})");
             GD.Print($"ARC-WORLD-6786 native-smoke fallen-place PASS bodies={died.Count} drawn={before}/{after} led={led.Origin.X},{led.Origin.Y}->{died[led.Entity].X},{died[led.Entity].Y} outsideWindow={outside}");
         }
         finally
