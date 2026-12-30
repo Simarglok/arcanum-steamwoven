@@ -138,9 +138,6 @@ public static class PadSlots
     private static readonly PadSlotWhy Dead = new("dead", "The hero is dead."), Unconscious = new("unconscious", "The hero is unconscious."), NotYourTurn = new("not your turn", "Another one has the turn."),
         FewPoints = new("few points", "Too few points are left in this turn."), Tired = new("too tired", "Not enough strength for it."), NoUse = new("no use here", "It cannot be used from a slot.");
 
-    /// <summary>A press on the entry uses its thing, and does not wear it or take it in the hand.</summary>
-    public static bool Uses(HotkeyEntry entry, IPadSlotGame game) => entry is { Kind: HotkeyKind.Item, Item: { } item } && game is not null && game.ItemAction(item) == HotkeyItemAction.Use;
-
     /// <summary>An entry of the hotkey bar as the pad shows it.</summary>
     /// <param name="count">How many of the thing the hero has.</param>
     /// <param name="asksTurn">The press waits for the hero's turn, as the keys 1 to 0 do; the last action does not, as the key A.</param>

@@ -31,6 +31,8 @@ internal sealed class ViewerPadSlots(ViewerScene scene, IViewerPadSlotsPort clie
     private (object Session, long Revision, long Asked)? _stamp;
     private IReadOnlyList<PadSlot> _slots = [];
     private (int Place, object Token)? _own;
+    // The button of the slot whose press did something and opened no choice, and when. The slots 5 to 8 lie on those of 1 to 4.
+    private (int Button, double At)? _acted;
 
     public IReadOnlyList<PadSlot> Slots
     {
@@ -61,18 +63,22 @@ internal sealed class ViewerPadSlots(ViewerScene scene, IViewerPadSlotsPort clie
     public void Use(int place)
     {
         if (scene.Session is not { } session || place >= Slots.Count) return;
+        // Two quick presses are one, as those of A are; the second press of a slot that opened a choice comes to the choice, not here.
+        var (now, button) = (pad.ControllerNow, place is >= PadSlots.Near and < 2 * PadSlots.Near ? place - PadSlots.Near : place);
+        if (_acted is { } acted && acted.Button == button && now - acted.At is >= 0 and < PadStack.QuietAfterA - 1e-9) return;
         _stamp = null; // the reason must be that of this moment
         var (slot, before, bar, was) = (Slots[place], pad.LastPosted, session.QueryHotkeys(), choice.Open());
         var entry = place < PadSlots.All ? bar.Entries[place] : bar.Recent[place - PadSlots.All];
-        var uses = PadSlots.Uses(entry, this); // asked first: the last one of its kind is gone afterwards
+        var does = entry is { Kind: HotkeyKind.Item, Item: { } item } ? ItemAction(item) : null; // asked first: the last one of its kind is gone afterwards
         var came = client.PressSlot(place);
         _stamp = null;
-        if (came is not null && choice.Open() is { } open && Opened(entry, was, open)) { _own = (place, open.Token); return; }
+        if (came is not null && choice.Open() is { } open && Opened(entry, does, was, open)) { (_own, _acted) = ((place, open.Token), null); return; }
+        if (came is not null && slot.Why is null) _acted = (button, now);
         // What the game told by itself is not told twice, and a window that opened tells enough.
         if (game.AnyWindowOpen || !ReferenceEquals(before, pad.LastPosted)) return;
         var told = slot.Why?.Told ?? (entry.Kind switch
         {
-            HotkeyKind.Item when uses => came,
+            HotkeyKind.Item when does == HotkeyItemAction.Use => came,
             HotkeyKind.Skill when (SkillBarButton)entry.Index != SkillBarButton.Prowling => "Not possible now.",
             _ => null,
         });
@@ -80,12 +86,12 @@ internal sealed class ViewerPadSlots(ViewerScene scene, IViewerPadSlotsPort clie
     }
 
     // Prowling, a thing that is put on and a refused press leave the choice that was open: it stays with the slot that opened it.
-    private bool Opened(HotkeyEntry entry, ViewerPadChoiceOpen? was, ViewerPadChoiceOpen open) => was is null || was.For != open.For || !was.Token.Equals(open.Token) || entry.Kind switch
+    private bool Opened(HotkeyEntry entry, HotkeyItemAction? does, ViewerPadChoiceOpen? was, ViewerPadChoiceOpen open) => was is null || was.For != open.For || !was.Token.Equals(open.Token) || entry.Kind switch
     {
         HotkeyKind.Spell => open is { For: PadChoiceFor.Spell, Item: null } && open.Spell == entry.Index,
         HotkeyKind.Skill => open.For == (SkillBarButton)entry.Index switch { SkillBarButton.PickPocket => PadChoiceFor.Pocket, SkillBarButton.DisarmTraps => PadChoiceFor.Trap, _ => null as PadChoiceFor? },
-        // The game takes another one of its kind first. A staff that is worn already opens nothing: the choice for its spell stays with the slot of the spell.
-        HotkeyKind.Item => open.For != PadChoiceFor.Spell && open.Item is { } item && (item == entry.Item || item == scene.Session?.QueryHotkeySameKind(entry.Item!)),
+        // The game takes another one of its kind first. What the press only wears opens nothing: the choice for the spell or the throw of another one of its kind stays with what opened it.
+        HotkeyKind.Item => does != HotkeyItemAction.Wear && open.Item is { } item && (item == entry.Item || item == scene.Session?.QueryHotkeySameKind(entry.Item!)),
         _ => false,
     };
 
