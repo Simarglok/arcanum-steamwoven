@@ -221,15 +221,32 @@ public sealed class PadCharacterPageTests
     }
 
     [TestMethod]
-    public void X_pressed_too_often_while_points_are_taken_back_lays_nothing_on_a_button()
+    public void X_that_took_a_point_back_puts_nothing_on_a_button_until_the_focus_has_moved()
     {
         var bar = new PadPutPageTests.Bar();
-        var play = Open(bar: bar).Go($"skill {HotkeyBarRules.ButtonSkill(0)}").Press(A);
-        play.Press(X, X, X, X, X, X, X, X);
-        Assert.AreEqual((5, true, 0), (play.Points, play.Stack.Top is PadPutPage, bar.Done.Count), "the point is back, the choice of the button is open");
+        var prowling = $"skill {HotkeyBarRules.ButtonSkill(0)}";
+        var play = Open(new() { Session = Hero(stats: 20) }, bar).Go(prowling).Press(A, A, A);
+        Assert.AreEqual(2, play.Points);
+        for (var i = 0; i < 5; i++) { play.Press(X); play.Pad.Wait(.3); }
+        Assert.AreEqual((5, play.Page, 0), (play.Points, play.Stack.Top, bar.Done.Count), "the points are back and X does nothing more");
+        Assert.DoesNotContain("X ", play.Pad.Prompts);
+
+        play.Go("stat 2").Go(prowling);
+        Assert.Contains("X To a button", play.Pad.Prompts);
+        // Two quick presses are one.
+        play.Press(X, X);
+        Assert.AreEqual((true, 0), (play.Stack.Top is PadPutPage, bar.Done.Count));
         play.Pad.Wait(.3);
         play.Press(X);
         Assert.AreEqual((HotkeyEntry.ForSkill(SkillBarButton.Prowling), play.Page), (bar.Entries[0], play.Stack.Top));
+
+        // The page that is left and opened again begins anew, also on the same line.
+        play.Press(A, X);
+        Assert.DoesNotContain("X ", play.Pad.Prompts);
+        play.Press(B);
+        play.Sheet.Game.Window = play.Sheet.Screen; play.Sheet.Follow(play.Stack, play.Frame); play.Pad.Wait(.05);
+        Assert.AreEqual(prowling, play.Stack.Focus);
+        Assert.Contains("X To a button", play.Pad.Prompts);
     }
 
     [TestMethod]
