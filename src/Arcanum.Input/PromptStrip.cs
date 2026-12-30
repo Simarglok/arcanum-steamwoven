@@ -23,6 +23,8 @@ public sealed record PromptEntry(string Id, PromptContext Context, string Text, 
     /// <summary>The row has nothing but its held action, and with <see cref="PadHoldMode.Toggle"/> one press starts its time and a second one stops it. Without this mark
     /// the held action needs another row there.</summary>
     public bool HeldToggles { get; init; }
+    /// <summary>A finger on the sign has to stay there as long as the button has to be held. Without this mark a tap gives the held action.</summary>
+    public bool FingerHolds { get; init; }
     public bool HasPadInput => Button != ControllerButtons.None || Trigger != PromptTrigger.None;
     public bool SameInput(PromptEntry other) => Button == other.Button && Trigger == other.Trigger;
 }

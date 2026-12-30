@@ -163,7 +163,7 @@ For a chance of success the word is "sure" at 100 and "too hard" at 0; for being
 | Part of the body: head, arms, legs | **Bound to a key.** `HeldAim` reads `,` `.` `/`; penalties in `AttackRules` (R `Combat/`) | **Built:** the part is a parameter of the press | [#6614](https://github.com/Simarglok/arcanum-steamwoven/issues/6614), [#6615](https://github.com/Simarglok/arcanum-steamwoven/issues/6615) |
 | Chance of the blow | **There**, in combat mode for the living, in both rule modes: `QueryHeroAttackChance` (S `Combat/GameSessionAttack.cs`), as the original's panel shows it. For a part of the body: `PadTurn.Strike`, which asks `ActionChances.Blow` from the cell the blow is struck on | In Steamwoven the function gets the aimed part: the same rule that rolls the blow; Original keeps the number of the panel. **Damage ahead goes:** the game does not tell it | [#6614](https://github.com/Simarglok/arcanum-steamwoven/issues/6614) |
 | Too few points: 2 fatigue | **There.** `TurnBasedRules.Charge`; **differs:** only with a point and more than 1 fatigue left, and resistance lowers the 2 | The words come from the rule: `PadTurnPlan.Payment`, `ExertsAt`, `RefusedAt` | [#6614](https://github.com/Simarglok/arcanum-steamwoven/issues/6614) |
-| End of the turn asks while points are left | The end is **there**: `EndSubturn` (W `Combat/AreaHeroCombatHost.cs`), refused while the hero acts. The question was **missing** | **Built:** a question of the pad, no rule | [#6615](https://github.com/Simarglok/arcanum-steamwoven/issues/6615) |
+| End of the turn asks while points are left | The end is **there**: `EndSubturn` (W `Combat/AreaHeroCombatHost.cs`), refused while the hero acts. The question was **missing** | **Built:** first a question of the pad; now LB is held for a second instead, no rule | [#6615](https://github.com/Simarglok/arcanum-steamwoven/issues/6615), [#6785](https://github.com/Simarglok/arcanum-steamwoven/issues/6785) |
 | Order of turns | **There.** `TurnOrderRules.Window` (P `Hud/CombatHud.cs`); **by rule mode:** Original shows none (`TurnOrderListHidden`) | **Built**, the same answer for the pad | [#6615](https://github.com/Simarglok/arcanum-steamwoven/issues/6615) |
 | No talk, trade, rest in a round | **There** in its own way: a press on a living one is an attack; rest and the map of the land refuse under attack | The refusals of the game, not a list of ours | [#6615](https://github.com/Simarglok/arcanum-steamwoven/issues/6615) |
 | After the fight nobody heals by himself | **There** | Nothing | |
@@ -359,7 +359,7 @@ Where the prototype invented something, the game wins. Decided by this page, agr
 | Talk | No tags at the answers |
 | Trade | A sale goes through for the gold the merchant has left, after a question |
 | Spells | The choice of a target stays open after a cast |
-| Questions of the pad, no rules | Before healing by fate, keeping spent points, ending a turn with points left, attacking somebody who is no foe, each attempt at a pocket |
+| Questions of the pad, no rules | Before healing by fate, keeping spent points, attacking somebody who is no foe, each attempt at a pocket |
 
 ## Not checked
 

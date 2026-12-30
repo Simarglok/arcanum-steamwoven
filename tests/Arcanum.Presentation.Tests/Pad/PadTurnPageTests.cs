@@ -8,7 +8,7 @@ using static Arcanum.Input.ControllerButtons;
 
 namespace Arcanum.Presentation.Tests.Pad;
 
-/// <summary>The page of the hero's turn played by a simulated pad: its buttons, the question at the end of the turn, and what a press that is not meant for it does.</summary>
+/// <summary>The page of the hero's turn played by a simulated pad: its buttons, the hold that ends the turn, and what a press that is not meant for it does.</summary>
 [TestClass]
 public sealed class PadTurnPageTests
 {
@@ -31,7 +31,9 @@ public sealed class PadTurnPageTests
         public void SwitchGait() => world.Done.Add("gait");
         public void Press() => world.Done.Add("order");
         public void Drop() => world.Done.Add("let be");
-        public void EndTurn() { world.Done.Add("end"); View = null; }
+        /// <summary>The next turn is the hero's at once.</summary>
+        public bool Stays { get; set; }
+        public void EndTurn() { world.Done.Add("end"); if (!Stays) View = null; }
     }
 
     [TestMethod]
@@ -63,7 +65,7 @@ public sealed class PadTurnPageTests
         PadStack? stack = null;
         var slots = new PadSlotsPage(new PadSlotsPageTests.Port(), () => stack!, () => PadHoldMode.Hold);
         world.Page = new PadWorldPage(world, world, new PadGait(), () => PadGaitChoice.Tilt, slots);
-        var page = new PadTurnPage(turn, world, world, world.Page, slots, () => stack!);
+        var page = new PadTurnPage(turn, world, world, world.Page, slots);
         world.Stack = stack = new PadStack(PadOriginalPage.Pages(() => { }, null, world.Page, page)) { OpenPages = () => world.Done.Add("pages") };
         var pad = new PadDriver(stack).Wait(.1);
         stack.Follow(PadPages.Turn);
@@ -72,18 +74,17 @@ public sealed class PadTurnPageTests
 
     internal static IEnumerable<Func<PadScene>> Scenes()
     {
-        static PadScene Scene(string name, PadTurnView view, bool noFoe = false, bool ends = false)
+        static PadScene Scene(string name, PadTurnView view, bool noFoe = false)
         {
             var (world, turn, _, pad) = Opened();
             (turn.View, world.AttacksNoFoe) = (view, noFoe);
             pad.Wait(.5);
-            if (ends) pad.Press(LB).Wait(.5);
             return new(name, pad, () => string.Join(", ", world.Done), () => { });
         }
         yield return () => Scene("turn, a foe", Foe);
         yield return () => Scene("turn, no foe", Foe, noFoe: true);
         yield return () => Scene("turn, the marker at the hero", AtHero);
-        yield return () => Scene("question at the end of the turn", Foe, ends: true);
+        yield return () => Scene("turn, no points left", Foe with { Points = 0, Takes = 0 });
     }
 
     private static string Done(PadWorldPageTests.Port world) { var done = string.Join(", ", world.Done); world.Done.Clear(); return done; }
@@ -151,25 +152,101 @@ public sealed class PadTurnPageTests
     }
 
     [TestMethod]
-    public void LB_asks_while_points_are_left_and_only_a_second_calm_press_ends_the_turn()
+    public void LB_held_for_a_second_ends_the_turn_and_let_go_before_it_does_nothing()
     {
-        var (world, turn, page, pad) = Opened();
-        pad.Wait(Settled).Quick(LB);
-        Assert.AreEqual((page.Question.Layer.Id, PadQuestionPage.Second), (pad.Top, pad.Stack.Focus));
-        StringAssert.Contains(string.Join(" ", page.Question.Elements().Select(element => element.Text)), "8 points are left.");
-        pad.Quick(LB).Wait(1);
-        Assert.AreEqual(("", page.Question.Layer.Id), (Done(world), pad.Top), "a double press ends nothing");
-        pad.Press(A);
-        Assert.AreEqual(("", PadPages.Turn), (Done(world), pad.Top), "the focus stands on Go on");
-
-        pad.Wait(Settled).Down(LB).Wait(3).Up(LB).Wait(.1);
-        Assert.AreEqual(("", page.Question.Layer.Id), (Done(world), pad.Top), "a held button ends nothing");
-        pad.Press(LB);
-        Assert.AreEqual(("end", PadPages.Turn), (Done(world), pad.Top));
-
+        var (world, turn, _, pad) = Opened();
+        double Sign() => pad.Stack.Prompts(GlyphFamily.Xbox).Single(prompt => prompt.Sign == "LB").Held;
+        pad.Wait(Settled);
+        Assert.IsTrue(pad.Stack.Prompts(GlyphFamily.Xbox).Any(prompt => prompt.Line == "Hold LB End the turn"), "the prompt says that it is held");
+        pad.Quick(LB).Quick(LB).Wait(1);
+        Assert.AreEqual(("", PadPages.Turn), (Done(world), pad.Top), "presses end nothing and ask nothing");
+        pad.Down(LB).Wait(.9);
+        Assert.AreEqual(.9, Sign(), .02, "the sign fills");
+        pad.Up(LB).Wait(.05);
+        Assert.AreEqual(("", 0d), (Done(world), Sign()));
+        // The next turn is the hero's at once, as in a fast round: the same hold does not end it too.
+        turn.Stays = true;
+        pad.Down(LB).Wait(3);
+        Assert.AreEqual("end", Done(world), "one hold ends one turn");
         turn.View = Foe with { Points = 0 };
-        pad.Wait(Settled).Press(LB);
-        Assert.AreEqual(("end", PadPages.Turn), (Done(world), pad.Top), "without points there is nothing to ask");
+        pad.Wait(1).Up(LB).Wait(.1);
+        Assert.AreEqual("", Done(world), "nor one without points");
+        pad.Down(LB);
+        Assert.AreEqual("end", Done(world), "without points a press ends it at once");
+        turn.View = Foe;
+        pad.Wait(2).Up(LB).Wait(.1);
+        Assert.AreEqual("", Done(world), "and a press that is held on does not end the next one");
+    }
+
+    [TestMethod]
+    public void With_toggle_one_press_of_LB_starts_the_time_and_another_stops_it()
+    {
+        var (world, turn, _, _) = Opened();
+        var pad = new PadDriver(world.Stack!, PadHoldMode.Toggle).Wait(Settled);
+        StringAssert.Contains(pad.Prompts, "LB End the turn");
+        pad.Press(LB).Wait(.6).Press(LB).Wait(2);
+        Assert.AreEqual("", Done(world), "the second press stops it");
+        turn.Stays = true;
+        pad.Press(LB).Wait(3);
+        Assert.AreEqual("end", Done(world), "once");
+        pad.Press(LB).Wait(.5);
+        turn.View = null;
+        pad.Wait(.1);
+        turn.View = Foe;
+        pad.Wait(2);
+        Assert.AreEqual("", Done(world), "a time that began before another's turn is over with it");
+        turn.View = Foe with { Points = 0 };
+        pad.Press(LB);
+        Assert.AreEqual("end", Done(world));
+    }
+
+    [TestMethod]
+    public void A_finger_on_the_sign_of_LB_holds_it_too()
+    {
+        foreach (var holds in new[] { PadHoldMode.Hold, PadHoldMode.Toggle })
+        {
+            var (world, turn, _, _) = Opened();
+            turn.Stays = true;
+            var pad = new PadDriver(world.Stack!, holds).Wait(Settled);
+            var finger = new PadFinger(pad, holds);
+            var box = finger.Prompt(PadTurnPage.EndRow);
+            var (x, y) = (box.CentreX, box.CentreY);
+            finger.Tap(x, y).Frames(5);
+            if (holds == PadHoldMode.Toggle) finger.Tap(x, y);
+            finger.Frames(90);
+            Assert.AreEqual("", Done(world), $"{holds}: a tap ends nothing, with Toggle a second one stops the time");
+            finger.Down(x, y).Frames(30).Move(x, y - 300).Frames(90).Up(x, y - 300);
+            if (holds == PadHoldMode.Hold) Assert.AreEqual("", Done(world), "one that slid off lets go"); else Assert.AreEqual("end", Done(world), "with Toggle the time goes on");
+            finger.Frames(30).Down(x, y).Frames(30).Down(100, 100, finger: 1).Frames(90).Up(100, 100, finger: 1).Up(x, y);
+            if (holds == PadHoldMode.Hold) Assert.AreEqual("", Done(world), "nor do two fingers"); else Done(world);
+            finger.Frames(30).Down(x, y).Frames(120).Up(x, y).Frames(90);
+            Assert.AreEqual("end", Done(world), $"{holds}: held for a second it ends the turn, once");
+            turn.View = Foe with { Points = 0 };
+            finger.Frames(5);
+            box = finger.Prompt(PadTurnPage.EndNow);
+            finger.Tap(box.CentreX, box.CentreY).Frames(5);
+            Assert.AreEqual("end", Done(world), $"{holds}: without points a tap does");
+        }
+    }
+
+    [TestMethod]
+    public void A_finger_that_comes_and_goes_between_two_frames_is_a_press_too()
+    {
+        foreach (var (holds, taps, ends) in new[] { (PadHoldMode.Toggle, 1, "end"), (PadHoldMode.Toggle, 2, ""), (PadHoldMode.Hold, 1, "") })
+        {
+            var (world, _, _, _) = Opened();
+            var pad = new PadDriver(world.Stack!, holds).Wait(Settled);
+            var finger = new PadFinger(pad, holds);
+            var box = finger.Prompt(PadTurnPage.EndRow);
+            for (var i = 0; i < taps; i++)
+            {
+                finger.Touch.Down(0, box.CentreX, box.CentreY, GlyphFamily.Xbox, holds, pad.Seconds);
+                finger.Touch.Up(0, box.CentreX, box.CentreY);
+                finger.Frames(20);
+            }
+            finger.Frames(90);
+            Assert.AreEqual(ends, Done(world), $"{holds}, {taps} taps");
+        }
     }
 
     [TestMethod]
@@ -184,8 +261,8 @@ public sealed class PadTurnPageTests
         Assert.AreEqual("", Done(world), "the button is still held from the turn");
         pad.Stack.Follow(PadPages.Turn);
         (turn.View, world.WeaponReady) = (Foe, true);
-        pad.Wait(Settled).Press(LB).Wait(.5).Quick(LB);
-        Assert.AreEqual("end", Done(world), "through the question too");
+        pad.Wait(Settled).Hold(LB, 1.05);
+        Assert.AreEqual("end", Done(world), "with points left it is the hold");
         pad.Stack.Follow(PadLayer.World);
         pad.Wait(.05).Quick(LB);
         Assert.AreEqual("", Done(world), "a second quick press was meant for the turn");

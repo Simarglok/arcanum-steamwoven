@@ -12,6 +12,15 @@ are this project's own.
 - An open window, conversation, menu or the diagnostic palette takes the keys first: the *In play* keys act only while
   none is open.
 
+**Gamepad, two buttons that are held** (*Steamwoven*; every other button is named at the lower edge of the screen)
+
+| Button | Action |
+| --- | --- |
+| LB for 1 second, in your turn of a fight | Ends the turn; let go earlier, nothing happens. With no action points left a press ends it at once |
+| Left stick pushed in for 1 second, in the bag | Puts the bag in order; the button "Put in order" under the body does it at one press |
+
+With the option Pad Holds on Toggle one press starts the second and another press stops it.
+
 **In play**
 
 | Key | Action |

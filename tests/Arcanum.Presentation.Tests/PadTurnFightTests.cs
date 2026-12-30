@@ -36,7 +36,7 @@ public sealed partial class PadTurnTests
             PadStack? stack = null;
             var slots = new PadSlotsPage(new PadSlotsPageTests.Port(), () => stack!, () => PadHoldMode.Hold);
             _world.Page = new PadWorldPage(_world, _world, new PadGait(), () => PadGaitChoice.Tilt, slots);
-            _page = new(this, _world, _world, _world.Page, slots, () => stack!);
+            _page = new(this, _world, _world, _world.Page, slots);
             _world.Stack = stack = new PadStack(PadOriginalPage.Pages(() => { }, null, _world.Page, _page));
             Pad = new PadDriver(stack).Wait(.1);
             stack.Follow(PadPages.Turn);
@@ -79,11 +79,10 @@ public sealed partial class PadTurnTests
         void IPadTurnWorld.WalkTo(CellCoord cell, bool run) { Orders.Add((run ? "run " : "walk ") + (cell.X - Start.X)); _fight.PadWalk(cell, run); Choice.Marker = null; }
         void IPadTurnWorld.PressMeant() { Orders.Add("strike"); _fight.Attack(); }
 
-        // LB; the question comes while points are left.
+        // LB, held while points are left.
         public Player End()
         {
-            Pad.Press(LB);
-            if (Pad.Top != PadPages.Turn) Pad.Wait(.5).Press(LB);
+            Pad.Hold(LB, PadLayer.LongHold + .05);
             return this;
         }
     }
