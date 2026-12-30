@@ -25,7 +25,7 @@ The lower wheel of 725 was read in two ways (#4243: no wheel; #6178: a very pale
 
 Looked at and not counted: 523 (Explosive Grenade: rows of spikes, plain ribs in the small icon), 513 and 592 (Revitalizer: thin arcs above the lid, thicker tubes in the icon), 366 and 569 (the machine unfolded, the item folded; two machines, not one picture), 595 (Charged Ring: a signet ring with an oval setting, the tiny icon shows a glowing band from the side), 689 (Wheel Clan Spectacles: only the view differs, the owner looked at it), 703 (Electro-Armor: the picture is the item mirrored), 549 (one picture for the Balanced, Charged and Envenomed Swords, which differ only in colour and glow).
 
-The pictures 657 to 664 are the title pages of the eight disciplines: emblems, whose rows in the table name a stand-in product.
+The pictures 657 to 664 are the title pages of the eight disciplines: emblems, whose rows in the table name a stand-in product. 659 (Explosives) shows a round bomb with a burning fuse, while its stand-in product is a bundle of dynamite. The owner decided on 2026-12-30 (#6347) that the bomb stays: it is the well-known sign of explosives.
 
 The arts 710 to 730 (#4243) had a second look on 2026-12-27: 710 to 724 and 726 show the item they make, 725 is in the table. Looked at and not counted: 716 (Charged Accelerator Gun: its rear end has two ribbed spools, an open frame in the icon). 727 to 730 are equal to picture 598 pixel by pixel.
 
