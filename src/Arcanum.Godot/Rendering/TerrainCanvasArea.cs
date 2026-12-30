@@ -585,20 +585,21 @@ public partial class TerrainCanvas
         lap?.Step("chunks");
         if (AreaTerrainChunksEnabled && _areaChunks is not null)
         {
-            var level = ChunkLevel(AreaDrawItem.RasterTransform(GetViewport()));
+            var raster = AreaDrawItem.RasterTransform(GetViewport());
+            var exact = ChunkLevel(raster);
             var chunks = _areaChunks.Intersecting(world.Position.X, world.Position.Y, world.Size.X, world.Size.Y).ToArray();
             // The textures of the view, one a chunk or one a channel of a mixed chunk, must fit the budget together.
-            var fits = AreaChunkTextureCache.Fits(chunks.Length, level);
-            if (fits)
+            var fitting = AreaChunkLevels.For(chunks.Length, exact, raster.X.X);
+            if (fitting is not null)
             {
                 foreach (var chunk in chunks)
                 {
                     var channels = AreaChunkChannels(chunk);
                     foreach (var channel in channels) _areaChunkParts.Add(new(chunk, channel, channels.Length > 1));
                 }
-                fits = AreaChunkTextureCache.Fits(_areaChunkParts.Count, level);
+                fitting = AreaChunkLevels.For(_areaChunkParts.Count, exact, raster.X.X);
             }
-            if (fits)
+            if (fitting is { } level)
             {
                 _areaChunkTextures.BeginSubmission();
                 // Missing textures of this view are composed in parallel before the items acquire them.

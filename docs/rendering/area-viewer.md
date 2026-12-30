@@ -126,8 +126,14 @@ A chunk texel is the last terrain command in plan order whose source texel there
 opaque, mirrored within its crop, so under the nearest rule a chunk shows exactly
 the pixels of its per-command terrain draws. At zoom 1/2, 1/4 and 1/8 with an integer
 raster origin a decimated chunk keeps only the texels that zoom samples. If the
-plan does not admit chunks, or the visible chunks would exceed 192 MiB or 1,024
-textures, terrain is drawn per command as before. Visibility, culling counts,
+visible chunks would exceed 192 MiB or 4,096 textures at that level, a reduced level is
+drawn although it is not exact (`AreaChunkLevels`, ARC-RENDER-6722): the coarsest whose
+texel is not larger than a screen pixel, so a pixel shows ground less than one pixel away.
+Drawn per command such a view is one item per tile (36,369 at zoom 3/16 in a 2560 × 1440
+window), its frame takes the GPU over a second, and Godot 4.7.2's Metal driver then stops
+waiting and writes over uploads the GPU has not read, which tears the ground (repaired in
+Godot 4.9, [godot#125941](https://github.com/godotengine/godot/pull/125941)). If the plan
+does not admit chunks, or no level fits, terrain is drawn per command. Visibility, culling counts,
 coverage and pixel observation still use the per-command list. The
 proof of exactness: for a 1:1 item at integer destination `d` and zoom `z` the nearest rule selects source
 index `floor((s + 1/2 - o) / z) - d` for screen pixel `s`, so every 1:1 item samples the same world texel `W = floor((s + 1/2 - o) / z)` and owns the
@@ -155,7 +161,7 @@ copies without another DATA decode. A different frame repository (a new load)
 releases every area frame texture first, so equal keys never reuse another load's
 pixels.
 Integer sampling metadata has a separate 16 MiB cap. Terrain chunk textures have
-their own 192 MiB / 1,024-texture cap, with chunks of the current view never evicted
+their own 192 MiB / 4,096-texture cap, with chunks of the current view never evicted
 and older chunks evicted least recently used; terrain frames are uploaded only when
 terrain is drawn per command. Under lighting a chunk whose terrain is on more than one
 channel (indoor and outdoor tiles) is drawn as one item and one texture per channel
