@@ -28,7 +28,7 @@ public partial class AreaNewCharacterArtView : Control
     internal AreaNewCharacterView? _view;
     internal Texture2D? _portrait;
     private int _focus = -1;
-    private bool _focusLit;
+    internal bool _focusLit;
     internal AreaNewCharacterArtButton? _hovered, _pressed;
     private bool _overName, _pressedName;
     internal AreaNewCharacterHover _hover;

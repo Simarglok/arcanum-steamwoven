@@ -19,14 +19,18 @@ public sealed class PadTouch(PadStack layers, PadMeasure measure, Func<IReadOnly
         public bool Covered { get; init; }
     }
 
-    private readonly record struct Touched(IPadPage Page, Spot Spot, double X, double Y, bool Again);
+    private readonly record struct Touched(IPadPage Page, Spot Spot, double X, double Y, bool Again)
+    {
+        /// <summary>The act a moment ago was on another page: this finger is the end of its double tap.</summary>
+        public bool Elsewhere { get; init; }
+    }
 
     private readonly HashSet<int> _down = [];
     private readonly Queue<Touched> _lifted = new();
     private (int Finger, Touched Touch)? _held;
     // The element that got the focus in the last frame and gets A in this one: a page follows its focus with the frame, and the player sees what he chose.
     private (IPadPage Page, string Id, Touched Touch)? _next;
-    private (double X, double Y, double At)? _last;
+    private (IPadPage Page, double X, double Y, double At)? _last;
     private double _now;
 
     /// <summary>The original's picture stands in the place of the page on top, and a finger beside the prompts is a click there.</summary>
@@ -39,7 +43,7 @@ public sealed class PadTouch(PadStack layers, PadMeasure measure, Func<IReadOnly
         // Two fingers mean nothing here, neither the first nor the second.
         if (_down.Count > 1) { _held = null; return; }
         var again = _last is { } last && now - last.At < PadStack.QuietAfterA && Math.Abs(x - last.X) < Least && Math.Abs(y - last.Y) < Least;
-        _held = (finger, new(layers.Top, Find(x, y, family, holds), x, y, again));
+        _held = (finger, new(layers.Top, Find(x, y, family, holds), x, y, again) { Elsewhere = again && !ReferenceEquals(_last!.Value.Page, layers.Top) });
     }
 
     public void Move(int finger, double x, double y)
@@ -78,7 +82,13 @@ public sealed class PadTouch(PadStack layers, PadMeasure measure, Func<IReadOnly
             if (spot.Tap is null)
             {
                 if (spot.Covered) continue;
-                if (OnOriginal(touch.Page)) click?.Invoke(touch.X, touch.Y);
+                if (OnOriginal(touch.Page))
+                {
+                    // Quick clicks on one page all count, as on the arrows of an option.
+                    if (touch.Elsewhere) continue;
+                    click?.Invoke(touch.X, touch.Y);
+                    Acted(touch);
+                }
                 else if (!touch.Again && touch.Page.Touch(touch.X, touch.Y) == PadTouched.Did) Acted(touch);
                 continue;
             }
@@ -105,7 +115,7 @@ public sealed class PadTouch(PadStack layers, PadMeasure measure, Func<IReadOnly
             if (layers.Touch(tap.Button, tap.Trigger, holds, touch.Again)) Acted(touch);
     }
 
-    private void Acted(Touched touch) => _last = (touch.X, touch.Y, _now);
+    private void Acted(Touched touch) => _last = (touch.Page, touch.X, touch.Y, _now);
 
     private static bool Holds(PadBox box, double x, double y) => x >= box.X && x < box.Right && y >= box.Y && y < box.Bottom;
 
