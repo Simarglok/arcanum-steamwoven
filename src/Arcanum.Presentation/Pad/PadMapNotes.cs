@@ -6,6 +6,8 @@ namespace Arcanum.Presentation.Pad;
 public interface IPadMapNotesPort
 {
     IReadOnlyList<AreaTownNote> Notes { get; }
+    /// <summary>The rules give the player a quill; without one the notes are only read.</summary>
+    bool WritesNotes { get; }
     /// <summary>The note a press at a pixel of the picture hits; null for none.</summary>
     AreaTownNote? At(long x, long y);
     /// <summary>The game lets the player change the note; one that a thing of the town made, it does not.</summary>
@@ -18,7 +20,7 @@ public interface IPadMapNotesPort
 
 /// <summary>
 /// The notes of a map on the page Map: their rows and marks, and the one button for them. Where no note is it writes one (<see cref="PadTypingPage"/> types its text);
-/// at a note of the player's it asks whether to change or remove it.
+/// at a note of the player's it asks whether to change or remove it. Where the rules give no quill the button is not there.
 /// </summary>
 internal sealed class PadMapNotes
 {
@@ -33,7 +35,7 @@ internal sealed class PadMapNotes
     private readonly PadShortListPage _menu;
     private int _open;
 
-    /// <param name="writes">Whether notes can be written now.</param>
+    /// <param name="writes">Whether the map takes notes now, where the rules let the player write any.</param>
     public PadMapNotes(string name, IPadMapNotesPort port, PadPageFrame frame, Func<IPadLayers> layers, Func<bool> writes)
     {
         (_port, _frame, _layers, _writes) = (port, frame, layers, writes);
@@ -51,7 +53,7 @@ internal sealed class PadMapNotes
         public bool IsOpen(string id) => layers().IsOpen(id);
     }
 
-    public bool Writes => _writes();
+    public bool Writes => _port.WritesNotes && _writes();
 
     public AreaTownNote? At(long x, long y) => _port.At(x, y);
 
@@ -76,7 +78,7 @@ internal sealed class PadMapNotes
         _layers().SetFocus(_menu.Layer.Id, Change);
     }
 
-    private IReadOnlyList<PadShortListEntry> Choices() => _port.Notes.FirstOrDefault(note => note.Id == _open) is not { } note ? [] :
+    private IReadOnlyList<PadShortListEntry> Choices() => !Writes || _port.Notes.FirstOrDefault(note => note.Id == _open) is not { } note ? [] :
     [
         new(new(Change, "Change the text"), () => _frame.Tell(_port.Write(note.PixelX, note.PixelY) ?? string.Empty)),
         new(new("remove", "Remove the note"), () => { _port.Remove(note.Id); _frame.Tell(string.Empty); }),

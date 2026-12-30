@@ -425,6 +425,7 @@ public partial class ViewerToolsApp
                         TypeMapNoteForSelfTest("Edited again");
                         InventoryKey(Key.Enter);
                         Require(notes.Items[0].Text == "Edited again" && session.QueryMapNotes(sessionView)!.Notes[0].Text == "Edited again", $"{kind}: Enter keeps the edited text");
+                        RequireNoQuillInOriginal(session, artView, kind, 0, spot, Require);
                         // The quill's press leaves the hover off; with the quill off the note shows its text unless a marker lies under the pointer.
                         artView.PointerForSelfTest(spot);
                         Require(artView._hoverNote == -1, $"{kind}: the hover is off with the quill");
@@ -769,6 +770,7 @@ public partial class ViewerToolsApp
         TypeMapNoteForSelfTest("Edited again");
         InventoryKey(Key.Enter);
         Require(notes.Count == before + 1 && notes.Items[^1].Text == "Edited again" && session.QueryTownNotes(number)!.Notes[^1].Text == "Edited again", "Enter keeps the edited text");
+        RequireNoQuillInOriginal(session, view, AreaWorldMapKind.Town, notes.Count - 1, madeAt, Require);
         view.LeftForSelfTest(madeAt, true); view.LeftForSelfTest(madeAt, false);
         TypeMapNoteForSelfTest("  ");
         InventoryKey(Key.Enter);
@@ -898,5 +900,35 @@ public partial class ViewerToolsApp
         if (_camera is not null) _camera.TravelFollow = false; // the per-frame check clears it when the walk is over; the smoke's journey checks expect none
         GD.Print($"ARC-UI-092 native-smoke worldmap-town-waypoints PASS number={number} added={added} {capNote} left={waypoints}");
         await Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// With the quill in hand over the open map: the choice of the Original rules puts it away, and there Q, the press and the removal the pad gives do nothing, while the player's note at
+    /// <paramref name="at"/> is still shown and read (WM126, `MapQuillUnreachable`). Under the Steamwoven rules Q takes the quill again, and it is left in hand.
+    /// </summary>
+    private void RequireNoQuillInOriginal(GameSessionOwner session, AreaWorldMapArtView view, AreaWorldMapKind kind, int index, Vector2 at, Action<bool, string> require)
+    {
+        var (panel, notes, chosen) = (_worldMapPanel!, view.NotesOf(kind)!, _ruleMode);
+        var before = notes.Items.ToArray();
+        require(panel.QuillActive && AreaTownNotes.IsEditable(before[index]), $"{kind}: the quill is in hand and the note is the player's");
+        try
+        {
+            _ruleMode = RuleMode.Original; ApplySessionSettings(session);
+            require(session.Rules.Mode == RuleMode.Original && !panel.QuillActive, $"{kind}: the Original rules put the quill away");
+            InventoryKey(Key.Q);
+            require(!panel.QuillActive && WorldMapOpen, $"{kind}: Q does nothing under the Original rules");
+            var (x, y) = (before[index].PixelX, before[index].PixelY);
+            require(view.WriteNote(kind, x, y) is null && !panel.EditingNote && !panel.QuillActive, $"{kind}: the pad's press opens no note under the Original rules");
+            view.RemoveNote(kind, before[index].Id);
+            require(notes.Items.SequenceEqual(before), $"{kind}: the notes stay as they were");
+            view.PointerForSelfTest(at + new Vector2(0, 1));
+            // The town map keeps the note under the pointer in a field of its own.
+            var read = kind == AreaWorldMapKind.Town ? view.HoverNoteForSelfTest() : view._hoverNote;
+            require(read == index, $"{kind}: the player's note is read under the Original rules: {read}");
+        }
+        finally { _ruleMode = chosen; ApplySessionSettings(session); }
+        InventoryKey(Key.Q);
+        require(panel.QuillActive && notes.Items.SequenceEqual(before), $"{kind}: Q takes the quill again under the {chosen} rules");
+        GD.Print($"native-smoke worldmap-quill-rules PASS kind={kind}");
     }
 }

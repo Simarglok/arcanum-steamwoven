@@ -110,11 +110,17 @@ public sealed record InterfaceRuleProfile
     /// </summary>
     public bool ActionChancesHidden { get; init; }
 
+    /// <summary>
+    /// Ledger WM126, WM131, WM132 (ARC-UI-6688): the original has a quill for notes on its maps and no control that takes it in hand, so only the things of a town make notes there. Steamwoven gives it the
+    /// key Q and the pad's R3 (a Steamwoven addition, owner decision 2026-11-08); Original keeps it out of reach, and notes the player wrote before are shown and read, not changed.
+    /// </summary>
+    public bool MapQuillUnreachable { get; init; }
+
     /// <summary>The original with every recorded fix and addition; the default setting.</summary>
     public static readonly InterfaceRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
-    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true, HeldListPressRepeats = true, QuantityAskedInHiddenBar = true, EscapeLeavesAskingShop = true, ActionChancesHidden = true, FollowerCycleButtonsSilent = true, QuickSlotClickIgnoresTurn = true, QuickSlotPackTargetUnseen = true };
+    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true, HeldListPressRepeats = true, QuantityAskedInHiddenBar = true, EscapeLeavesAskingShop = true, ActionChancesHidden = true, FollowerCycleButtonsSilent = true, QuickSlotClickIgnoresTurn = true, QuickSlotPackTargetUnseen = true, MapQuillUnreachable = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<InterfaceRuleProfile> All { get; } = new[] { Steamwoven, Original };

@@ -165,6 +165,9 @@ public partial class AreaWorldMapArtView : Control
     public Func<int>? NoteMarkerType { get; set; }
     /// <summary>ARC-UI-2306: whether the bottom strip can show the entry (the bars, art 200 and the font read; a function of the host). Without it a press starts no note, and says so.</summary>
     public Func<bool>? NoteEntryAvailable { get; set; }
+    /// <summary>Whether the rules in play give the player the quill (a function of the host). Without it nothing writes, changes or removes a note; the notes are shown and read.</summary>
+    public Func<bool>? QuillInReach { get; set; }
+    internal bool WritesNotes => QuillInReach?.Invoke() == true;
 
     public override void _Ready()
     {
@@ -775,7 +778,7 @@ public partial class AreaWorldMapArtView : Control
     /// <summary>Removes a note as the entry does when its text was emptied.</summary>
     internal void RemoveNote(AreaWorldMapKind kind, int id)
     {
-        if (EditingNote || NotesOf(kind) is not { } notes || notes.Items.ToList().FindIndex(note => note.Id == id) is not (>= 0 and var index) || !notes.IsEditable(index) || !notes.EditByQuill(index, "")) return;
+        if (!WritesNotes || EditingNote || NotesOf(kind) is not { } notes || notes.Items.ToList().FindIndex(note => note.Id == id) is not (>= 0 and var index) || !notes.IsEditable(index) || !notes.EditByQuill(index, "")) return;
         TellNotes(kind, notes);
         Redraw();
     }
@@ -813,13 +816,14 @@ public partial class AreaWorldMapArtView : Control
 
     /// <summary>
     /// ARC-UI-106, ARC-UI-110 (Steamwoven rules; WM30, WM92, WM126): Q enters or leaves the note quill in the town map, the map view and the continent view. The retail executable
-    /// has the quill's press handler but nothing that enters its state (WM126), so the control is the project's. False without a list of notes for the view, while a journey
+    /// has the quill's press handler but nothing that enters its state (WM126), so the control is the project's. False under the Original rules, without a list of notes for the view, while a journey
     /// runs in the map or continent view, or while a text entry is open.
     /// </summary>
     public bool ToggleQuill()
     {
         if (_map is null || ActiveNotes is null || EditingNote) return false;
-        // Leaving is always allowed; entering is not while a journey runs in the map or continent view.
+        // Leaving is always allowed; entering is not under the Original rules or while a journey runs in the map or continent view.
+        if (!_quill && !WritesNotes) return false;
         if (!_quill && _kind != AreaWorldMapKind.Town && Travelling) return false;
         _quill = !_quill;
         // WM103: entering the quill state clears the waypoint selection; the lists keep their waypoints.

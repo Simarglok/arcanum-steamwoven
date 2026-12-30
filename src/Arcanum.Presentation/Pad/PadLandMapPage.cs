@@ -191,7 +191,7 @@ public sealed class PadLandMapPage : IPadPage, IPadCursorMap
         Set => PlaceOf(focus) > 0 ? _port.Teleports || map.Walkable : map.Walkable && TargetOf(map, focus) is not null,
         Free => !_port.Teleports,
         Go => map.Walkable && !_port.Teleports && map.Waypoints.Count > 0,
-        PadMapNotes.Act => !_port.Teleports && _notes.Of(focus) is not null,
+        PadMapNotes.Act => _notes.Writes && _notes.Of(focus) is not null,
         _ => true,
     };
 
@@ -200,7 +200,7 @@ public sealed class PadLandMapPage : IPadPage, IPadCursorMap
         PadLayer.Back when _port.Map is { Travelling: true } => "Stop here",
         Set when _port.Teleports => "Teleport here",
         Set when PointOf(focus) >= 0 => "Take back",
-        // Where no journey starts the cursor is there for the notes alone.
+        // Where no journey starts the cursor is there for the notes and for looking about.
         Free when _port.Map is { Walkable: false } => "Cursor",
         PadMapNotes.Act => PadMapNotes.Word(_notes.Of(focus)),
         _ => row.Text,

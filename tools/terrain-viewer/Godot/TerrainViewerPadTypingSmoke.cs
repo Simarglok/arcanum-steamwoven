@@ -79,7 +79,9 @@ public partial class ViewerToolsApp
                 await On(PadTypingPage.Done);
                 EndMainMenu("pad smoke"); await frames(2);
 
-                if (await PadNoteAsync(frames, require))
+                var writes = await PadNoteAsync(frames, require);
+                require(writes == (rules == RuleMode.Steamwoven), $"{look}: only the Steamwoven rules have a quill: {writes}");
+                if (writes)
                 {
                     var notes = _worldMapPanel!.ArtView.NotesForSelfTest(_worldMapPanel.ArtView.Kind)!;
                     var count = notes.Count;

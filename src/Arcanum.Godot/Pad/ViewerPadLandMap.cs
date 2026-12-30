@@ -30,6 +30,7 @@ internal abstract class ViewerPadMapNotes(IViewerPadLandMapHost client, AreaWorl
     protected AreaWorldMapArtView? View => Client is { LandMap: not null, LandMapWindow: { ArtMode: true } window } ? window.ArtView : null;
 
     public IReadOnlyList<AreaTownNote> Notes => View?.NotesOf(kind)?.Items ?? [];
+    public bool WritesNotes => View?.WritesNotes == true;
     public AreaTownNote? At(long x, long y) => View?.NoteAt(kind, x, y);
     public bool Changes(AreaTownNote note) => AreaTownNotes.IsEditable(note);
     public string? Write(long x, long y) => View?.WriteNote(kind, x, y);
