@@ -737,7 +737,7 @@ An addition to the pad's interface, not a scheme of its own: while the pad is in
 
 - **An element** gets the focus and, a frame later, A. A sign, a tab, the name of a slot and a prompt at the lower edge are their button. What A cannot do is refused with the words the pad gets.
 - **The world:** a finger on the ground is the click's walk (`WalkTo`), one on a thing chooses it as target and presses A on it. The hit is the pointer's own (`AreaPointerPick`), so what it reaches is what the mouse reaches.
-- **In a round and in the choice of a target** the first tap moves the marker and the second, on the same place, does it. In a choice outside a round a tap on something that fits does it at once; one on the ground moves the mark first.
+- **In a round and in the choice of a target** the first tap moves the marker and the second, on the same place, does it. In a choice outside a round a tap on something that fits does it at once; one on the ground moves the mark first, and so does one on the hero when the ground can be meant too.
 - **The maps:** a finger on a name, a mark or a point is its row, one beside them sets a point there. In the bag it moves the thing in hand to the square; on a thing dimmed by the filter it shows all again.
 - **When:** nothing acts while the finger is down. It acts at the lift, and not when it slid off, a second finger came, the system took it away or another layer opened. A second tap on the same place within 0.25 s after one that acted does nothing.
 - **Sizes:** what is drawn smaller than 48 units is taken as 48; the drawn box under the finger wins over an enlarged neighbour.

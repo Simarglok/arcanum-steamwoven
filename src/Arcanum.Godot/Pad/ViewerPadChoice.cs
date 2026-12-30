@@ -174,11 +174,15 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
         List();
         var before = _choice.Aim;
         AreaObjectKey?[] seen = [.. world.SeenAt(x, y, asks.Spares(_open!)).Select(key => (AreaObjectKey?)key)];
-        // The hero has no body among the things: he is where he is drawn, behind everything the pointer finds there.
-        if (seen.Any(_choice.Choose) || world.HeroAt(x, y, _hero) && _choice.Choose(null)) return !world.InRound || _choice.Aim.Thing?.Key == before.Thing?.Key && before.Thing is not null;
-        if (!ViewerPadChoiceAsks.TakesGround(_open!) || world.CellAt(x, y) is not { } cell || !world.InView(cell)) return false;
+        var ground = ViewerPadChoiceAsks.TakesGround(_open!);
+        if (seen.Any(_choice.Choose)) return !world.InRound || Again();
+        // The hero has no body among the things: he is where he is drawn, behind everything the pointer finds there. The cells beside him lie under that too, so what can go to the ground asks for a second touch.
+        if (world.HeroAt(x, y, _hero) && _choice.Choose(null)) return !world.InRound && !ground || Again();
+        if (!ground || world.CellAt(x, y) is not { } cell || !world.InView(cell)) return false;
         _choice.PutMark(cell);
         return before.Mark == cell;
+
+        bool Again() => _choice.Aim.Thing?.Key == before.Thing?.Key && before.Thing is not null;
     }
 
     public void Press()

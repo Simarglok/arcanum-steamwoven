@@ -201,10 +201,13 @@ public partial class ViewerToolsApp
             await Picture("area");
             // A finger on another cell brings the mark there, a second one casts it.
             var other = Enumerable.Range(1, 5).SelectMany(far => new[] { (X: from.X - far, Y: from.Y - far), (X: from.X + far, Y: from.Y + far), (X: from.X - far, Y: from.Y + far) }).Cast<(long X, long Y)?>().FirstOrDefault(at =>
-                choice.AimForSelfTest.Mark != (at!.Value.X, at.Value.Y) && _pad._world.InView(new(at.Value.X, at.Value.Y)) && _pad._world.GroundBox(new(at.Value.X, at.Value.Y)) is var ground && _pad._world.SeenAt(ground.CentreX, ground.CentreY).Count == 0);
+                choice.AimForSelfTest.Mark != (at!.Value.X, at.Value.Y) && _pad._world.InView(new(at.Value.X, at.Value.Y)) && _pad._world.GroundBox(new(at.Value.X, at.Value.Y)) is var ground && _pad._world.SeenAt(ground.CentreX, ground.CentreY).Count == 0 && !_pad._world.HeroAt(ground.CentreX, ground.CentreY, from));
             PadChoiceRequire(other is not null, "a cell with nothing on it");
-            var spot = _pad._world.GroundBox(new(other!.Value.X, other.Value.Y));
+            var himself = _pad._world.HeroBox(from);
             var unspent = _spellCasts;
+            await PadFingerAsync(himself.CentreX, himself.CentreY, Frames);
+            PadChoiceRequire(_spellCasts == unspent, "what can go to the ground is not cast at the hero by one touch: " + State());
+            var spot = _pad._world.GroundBox(new(other!.Value.X, other.Value.Y));
             await PadFingerAsync(spot.CentreX, spot.CentreY, Frames);
             PadChoiceRequire(_spellCasts == unspent && choice.AimForSelfTest.Mark == (other.Value.X, other.Value.Y), "the first finger brings the mark and casts nothing: " + State());
             var tile = choice.AimForSelfTest.Mark!.Value;
