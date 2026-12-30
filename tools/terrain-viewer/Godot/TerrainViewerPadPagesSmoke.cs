@@ -1,4 +1,5 @@
 using GamepadLab.Core;
+using Arcanum.Input;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
@@ -34,6 +35,7 @@ public partial class ViewerToolsApp
                     for (var i = 0; i < PadTabs.Length; i++)
                     {
                         RequirePadPage(look, require, drawn);
+                        if (button == JoyButton.RightShoulder) await PadPageLooksAsync(look, require, frames);
                         var at = PadPageShown()!.Value;
                         await press(button);
                         var next = PadTabs[((int)at + (button == JoyButton.RightShoulder ? 1 : 7)) % PadTabs.Length];
@@ -68,6 +70,42 @@ public partial class ViewerToolsApp
             if (FateOpen) ToggleFate("pad smoke");
             session.SelectRules(rules); _gameSettings = settings; SyncInterfaceHd();
         }
+    }
+
+    // The page that is open at every size of the text and both margins, changed while it stands there: every text of the canvas grows, none of it leaves the margin and none is cut that was whole.
+    private async Task PadPageLooksAsync(string look, Action<bool, string> require, Func<int, Task> frames)
+    {
+        var settings = _gameSettings;
+        PadMark[] Texts() => [.. _pad.Canvas!.Marks.Where(mark => mark.Kind == PadMarkKind.Text)];
+        var (page, usual) = (PadPageShown(), Texts());
+        try
+        {
+            foreach (var size in Enum.GetValues<PadTextSize>())
+                foreach (var margin in Enum.GetValues<PadMargin>())
+                {
+                    _gameSettings = settings with { PadPreferences = settings.PadPreferences with { TextSize = size, Margin = margin } }; ConfigureControllers(); await frames(2);
+                    var (name, texts, now) = ($"{look}: {page} at {size}, {margin}", Texts(), _pad.Look);
+                    require(PadPageShown() == page && now == PadLook.Of(_gameSettings.PadPreferences), name + " stands");
+                    require(Math.Abs(texts.Max(mark => mark.Size) - usual.Max(mark => mark.Size) * now.Text) < .01, $"{name}: the largest text has {texts.Max(mark => mark.Size)}, at the usual size {usual.Max(mark => mark.Size)}");
+                    var cut = texts.Where(mark => mark.Text.EndsWith('…') && !usual.Any(was => was.Text.EndsWith('…'))).Select(mark => mark.Text).ToArray();
+                    require(cut.Length == 0, $"{name}: cut {string.Join("|", cut)}");
+                    var over = texts.Where(mark => mark.Box.X < now.Side || mark.Box.Y < now.Edge || mark.Box.Right > PadPicture.Width - now.Side || mark.Box.Bottom > PadPicture.Height - now.Edge).Select(mark => mark.Text).ToArray();
+                    require(over.Length == 0, $"{name}: over the margin {string.Join("|", over)}");
+                }
+        }
+        finally { _gameSettings = settings; ConfigureControllers(); await frames(2); }
+        require(Texts().SequenceEqual(usual), $"{look}: {page} at the usual size is the same picture again");
+    }
+
+    // ARC_PAD_LOOK=125 or 150, with -tv for the margin of a television: the look of the pictures a stage saves.
+    private static PadPreferences PadLookForCaptures(PadPreferences preferences)
+    {
+        var chosen = System.Environment.GetEnvironmentVariable("ARC_PAD_LOOK") ?? "";
+        return preferences with
+        {
+            TextSize = chosen.StartsWith("150", StringComparison.Ordinal) ? PadTextSize.Largest : chosen.StartsWith("125", StringComparison.Ordinal) ? PadTextSize.Larger : preferences.TextSize,
+            Margin = chosen.EndsWith("-tv", StringComparison.Ordinal) ? PadMargin.Television : preferences.Margin,
+        };
     }
 
     private PadTab? PadPageShown() => PadPageFrame.TabOf(_pad.Layers.Top.Layer.Id);

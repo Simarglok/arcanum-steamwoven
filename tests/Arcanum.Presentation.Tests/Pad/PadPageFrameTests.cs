@@ -38,7 +38,8 @@ public sealed class PadPageFrameTests
             if (tab == PadTab.Spells) Pane = false; else if (Window == PadPageFrame.ScreenOf(tab)) Window = PadLayer.World;
         }
 
-        public double Measure(string text, double size, bool heavy) => text.Length * size * (heavy ? .55 : .5);
+        public double Measure(string text, double size, bool heavy) => text.Length * size * (heavy ? .55 : .5) * TestLook.Now.Text;
+        public PadLook Look => TestLook.Now;
     }
 
     [TestMethod]

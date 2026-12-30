@@ -50,6 +50,7 @@ public sealed class PadBagPageTests
         public int Gold { get; set; } = 120;
         public int GoldSlot { get; set; } = 109;
         public bool Choosing;
+        public string Article { get; init; } = "The ";
         /// <summary>A scroll opens the choice of a thing.</summary>
         public bool Asks;
 
@@ -69,13 +70,15 @@ public sealed class PadBagPageTests
         public AreaItemDescription? Describe(string item, bool focused)
         {
             if (focused && (Looked.Count == 0 || Looked[^1] != item)) Looked.Add(item);
-            return Silent.Contains(item) && focused ? null : new(null, "The " + item, item == "ring" ? AreaMessageColour.Magick : AreaMessageColour.White) { Lines = new(Speed: "Speed: 5", Second: "D: 1-" + item.Length, Weight: "Weight: 40 stone", HitPoints: focused && item == "dagger" ? "7/9" : "") };
+            return Silent.Contains(item) && focused ? null : new(null, Article + item, item == "ring" ? AreaMessageColour.Magick : AreaMessageColour.White) { Lines = new(Speed: "Speed: 5", Second: "D: 1-" + item.Length, Weight: "Weight: 40 stone", HitPoints: focused && item == "dagger" ? "7/9" : "") };
         }
         public int Away { get; private set; }
         public void LookAway() => Away++;
         public AreaItemUseFacts? UseFacts(string item) => Of(item) is { } thing ? new(item, (int)thing.Type, thing.Flags, 0, false, thing.Slots.Length > 0) : null;
         public SessionRepairForecast? RepairForecast(string item) => Forecast;
         public PadTurnFromHere Throw { get; set; }
+        public PadTurnFromHere Gives { get; set; }
+        public PadTurnFromHere Giving(string item) => Fits(item) ? Gives : throw new InvalidOperationException(item + " is not asked for");
         /// <summary>The game keeps the thing in the bag instead of taking it in hand for a throw.</summary>
         public bool Keeps;
         public bool Fits(string item) => Fitting.Contains(item);
@@ -126,6 +129,20 @@ public sealed class PadBagPageTests
         return (bag, stack, new PadDriver(stack).Wait(.05), Follow);
     }
 
+    /// <summary>Things with names as long as the longest of the game.</summary>
+    internal static PadScene Long()
+    {
+        var bag = new Bag { Article = "Magnificently Engraved Dwarven Ceremonial " };
+        var frame = new PadPageFrame(bag.Game);
+        PadStack stack = null!;
+        stack = new(PadOriginalPage.Pages(() => { }, frame, new PadBagPage(bag, frame, false, () => stack)));
+        stack.Follow(frame.Screen(bag.Game.Window));
+        return new("long names in the bag", new PadDriver(stack).Wait(.05), () => string.Join(", ", bag.Orders), () => { });
+    }
+
+    // Four points with three left: one is paid with fatigue.
+    private static readonly PadTurnPlan Tired = new(PadTurnEnd.Strikes) { Points = 3, BlowCost = 4, ExertsAt = 0, Exertion = 1 };
+
     internal static IEnumerable<Func<PadScene>> Scenes()
     {
         PadScene Scene(string name, Action<Bag, PadStack, PadDriver, Action>? begin = null)
@@ -136,6 +153,7 @@ public sealed class PadBagPageTests
         }
         yield return () => Scene("bag");
         yield return () => Scene("choice of a thing", (bag, _, pad, follow) => { bag.Choosing = true; follow(); pad.Wait(.5); });
+        yield return () => Scene("choice of a thing in a round", (bag, _, pad, follow) => { bag.Gives = new(true, Tired); bag.Choosing = true; follow(); pad.Wait(.5); });
         yield return () => Scene("hand of a ring", (_, stack, pad, _) => { Go(stack, pad, "bag ring"); pad.Press(A).Wait(.5); });
         yield return () => Scene("menu of a thing", (_, stack, pad, _) => { Go(stack, pad, "bag sword"); pad.Press(X).Wait(.5); });
         yield return () => Scene("thing in hand", (_, stack, pad, _) => { Go(stack, pad, "bag potion"); pad.Press(R3).Wait(.5); });
@@ -515,6 +533,32 @@ public sealed class PadBagPageTests
             pad.Press(A);
             Assert.AreEqual(("Throw bomb", (string?)null), (bag.Orders[^1], stack.Notice!()), "the refusal is not told over the choice");
         }
+    }
+
+    [TestMethod]
+    public void In_a_round_the_choice_of_a_thing_tells_the_points_and_outside_of_one_nothing()
+    {
+        static (PadStack Stack, PadDriver Pad, Bag Bag) Choice(PadTurnFromHere turn)
+        {
+            var (bag, _, stack, pad) = Open(choice: true, set: made => { made.Fitting.UnionWith(["ring", "stone"]); made.Gives = turn; });
+            Go(stack, pad, "bag ring");
+            return (stack, pad, bag);
+        }
+        static string Points(PadStack stack) => string.Join("; ", stack.Top.Elements().Where(element => element.Id.StartsWith("points ", StringComparison.Ordinal)).Select(element => $"{element.Text}: {element.Detail}"));
+        foreach (var (turn, told) in new (PadTurnFromHere, string)[]
+        {
+            (default, ""), (new(true, null), ""), (new(true, new(PadTurnEnd.Strikes) { Points = 8, BlowCost = 4 }), "Takes: 4 of 8 points"),
+            (new(true, Tired), "Takes: 4 points, you have 3; Too few points: takes 1 fatigue"),
+            (new(true, new(PadTurnEnd.OutOfPoints) { Points = 3, BlowCost = 4, RefusedAt = 0 }), "Takes: 4 points, you have 3; : too few points"),
+        })
+        {
+            var (stack, pad, bag) = Choice(turn);
+            Assert.AreEqual(told, Points(stack));
+            pad.Press(A);
+            Assert.AreEqual("Choose ring", bag.Orders[^1], "it only tells");
+        }
+        // The bag itself tells none.
+        Assert.AreEqual("", Points(Open(set: made => made.Gives = new(true, Tired)).Stack));
     }
 
     [TestMethod]

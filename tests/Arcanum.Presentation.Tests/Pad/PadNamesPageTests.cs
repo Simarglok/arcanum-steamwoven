@@ -40,6 +40,7 @@ public sealed class PadNamesPageTests
         public IReadOnlyList<PadBox> Speech { get; set; } = [];
         public PadBox Free => World.Free;
         public double Measure(string text, double size, bool heavy) => World.Measure(text, size, heavy);
+        public PadLook Look => TestLook.Now;
         public void Choose() => Chosen = Target!.Key;
 
         public Game Frame()

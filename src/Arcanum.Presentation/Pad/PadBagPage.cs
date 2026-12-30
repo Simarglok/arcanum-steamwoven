@@ -58,6 +58,8 @@ public interface IPadBagPort : IPadThingsPort
     SessionRepairForecast? RepairForecast(string item);
     /// <summary>What a throw would take of the hero's turn; the default outside a round.</summary>
     PadTurnFromHere Throw { get; }
+    /// <summary>What it would take of the hero's turn to give this thing to the spell or the item that waits; the default outside a round.</summary>
+    PadTurnFromHere Giving(string item);
     /// <summary>The spell or the item that waits for a thing takes this one.</summary>
     bool Fits(string item);
     /// <param name="words">What the player is told, from what the window shows after the act and what the session answered; without it the line the act wrote stands there.</param>
@@ -174,6 +176,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
             elements.Add(Walked(new(id, PadElementKind.Thing, box, thing.Entity == _lifted ? string.Empty : CountOf(view, thing.Entity), Small) { TakesFocus = lit, Grey = !lit, Tap = lit || choice ? null : new(Action: ShowAll), Picture = thing.Entity == _lifted ? null : thing.Entity, Ink = thing.Broken ? PadPicture.Red : null }));
         foreach (var (name, id, box, worn) in places)
             elements.Add(Walked(new(id, PadElementKind.Thing, box) { Detail = name, Picture = worn, TakesFocus = Takes(worn), Grey = !Takes(worn) }));
+        if (choice && ThingAt(view, Held) is { } meant) elements.AddRange(Points(bag.Giving(meant)));
         if (choice && ways.Length == 0) elements.Add(new("nothing", PadElementKind.Entry, ButtonRow, "Nothing here will do", Text) { Grey = true });
         if (!choice) elements.Add(Walked(new(Sort, PadElementKind.Entry, ButtonRow, SortWord, Text) { Centred = true, Button = ControllerButtons.L3, Detail = holds?.Invoke() == PadHoldMode.Toggle ? string.Empty : "hold", Part = layers().Filled(SortRow) }));
         elements.AddRange(Carried(view));
@@ -236,8 +239,12 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
     }
 
     private IEnumerable<PadElement> Head(AreaInventoryView view) => choice
-        ? [new("which", PadElementKind.Title, new(Left, 96, 1728, 56), "Choose a thing", 34)]
+        ? [new("which", PadElementKind.Title, new(Left, 96, PanelLeft - Left - 24, 56), "Choose a thing", 34)]
         : frame.Elements(PadTab.Inventory, [.. Filters.Select((filter, i) => $"{filter.Name} {view.Grid.Count(thing => Lit(thing.Entity, i))}")], _filter);
+
+    // Over the details of the thing, in the words of the choice over the world.
+    private static IEnumerable<PadElement> Points(PadTurnFromHere turn) => turn is not { InRound: true, Plan: { } plan } ? []
+        : PadTurnWords.Warned(plan).Select((line, i) => new PadElement($"points {i}", PadElementKind.Label, new(PanelLeft, 84 + i * 40, Panel.Width, 36), line.Text, Text) { Detail = line.Detail });
 
     private IEnumerable<PadElement> Carried(AreaInventoryView view) => _panel.Carried(view, ratings: true).Select((row, i) => new PadElement($"carried {i}", PadElementKind.Label, new(Left, 718 + i * 24, ButtonRow.Width, 26), row, Small));
 

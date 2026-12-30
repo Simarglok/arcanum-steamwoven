@@ -184,8 +184,8 @@ public sealed class PadMenuPagesTests
         Assert.AreEqual(1, game.Done.Count, "held, a list changes once");
         game.Done.Clear();
 
-        foreach (var page in new[] { AreaOptionsPage.Video, AreaOptionsPage.Sound, AreaOptionsPage.Controls, AreaOptionsPage.Game }) { game.Press(RB); Assert.AreEqual(page, menu.Page); }
-        game.Press(LB, LB);
+        foreach (var page in new[] { AreaOptionsPage.Video, AreaOptionsPage.Sound, AreaOptionsPage.Controls, AreaOptionsPage.Gamepad, AreaOptionsPage.Game }) { game.Press(RB); Assert.AreEqual(page, menu.Page); }
+        game.Press(LB, LB, LB);
         Assert.AreEqual(AreaOptionsPage.Sound, menu.Page);
         Assert.AreEqual(AreaOption.Effects, menu.Controls[menu.OptionsFocus].Option);
         game.Pad.Hold(DpadRight, 3);

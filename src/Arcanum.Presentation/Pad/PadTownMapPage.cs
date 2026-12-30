@@ -44,9 +44,9 @@ public sealed class PadTownMapPage : IPadPage, IPadCursorMap
     // The place the map was last moved to by the focus.
     private (double X, double Y)? _seen;
 
-    public PadTownMapPage(IPadTownMapPort port, PadPageFrame frame, Func<IPadLayers> layers, PadMeasure measure)
+    public PadTownMapPage(IPadTownMapPort port, PadPageFrame frame, Func<IPadLayers> layers, PadMeasure measure, Func<PadLook>? look = null)
     {
-        (_port, _frame, _layers, _view) = (port, frame, layers, new(Scale, measure));
+        (_port, _frame, _layers, _view) = (port, frame, layers, new(Scale, measure, look));
         _list = new("town", PadLandMapPage.ListBox, string.Empty, Held);
         _notes = new("town", port, frame, layers, () => _port.Town is not null);
         Cursor = new("town cursor", "Walk there", this);

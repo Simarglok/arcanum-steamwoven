@@ -3,7 +3,7 @@ using Arcanum.Input;
 namespace Arcanum.Presentation.Pad;
 
 /// <summary>What the menu of a target asks of the running game and orders there.</summary>
-public interface IPadTargetMenuPort
+public interface IPadTargetMenuPort : IPadLookPort
 {
     /// <summary>What the hero has in front of him, or the player chose; null when there is nothing.</summary>
     PadWorldTarget? Target { get; }
@@ -34,7 +34,7 @@ public sealed class PadTargetMenuPage(IPadTargetMenuPort port) : IPadPage
 {
     public const string Choose = "choose";
 
-    private const double LeastWidth = 460, MostWidth = 760, Side = 20, TitleTop = 16, TitleHeight = 48, RowsTop = 78, Between = 40, LineGap = 10;
+    private const double LeastWidth = 460, MostWidth = 760, Side = 20, TitleSize = 34, TitleTop = 16, TitleHeight = 48, RowsTop = 78, Between = 40, LineGap = 10;
 
     private readonly PadPlate _plate = new();
     private bool _looks;
@@ -44,6 +44,11 @@ public sealed class PadTargetMenuPage(IPadTargetMenuPort port) : IPadPage
 
     /// <summary>The element of an entry.</summary>
     public static string IdOf(PadTargetOrder order) => order.ToString();
+
+    public bool FitsText => true;
+
+    // How much the title and so the rows under it are moved by larger text.
+    private double Lower => TitleSize * (port.Look.Text - 1);
 
     public void OnTop() { _looks = false; _plate.Forget(); }
 
@@ -58,10 +63,10 @@ public sealed class PadTargetMenuPage(IPadTargetMenuPort port) : IPadPage
         const double pitch = PadList.RowHeight + PadList.Gap;
         var entries = port.Entries;
         var width = entries.Select(entry => port.Measure(entry.Text, PadList.TextSize, true) + (entry.Detail.Length > 0 ? Between + port.Measure(entry.Detail, PadList.TextSize, true) : 0)).DefaultIfEmpty(0).Max();
-        var box = Box(target, width + 2 * PadPicture.Padding, RowsTop + entries.Count * pitch - PadList.Gap + Side, entries.Count);
+        var box = Box(target, width + 2 * PadPicture.Padding, RowsTop + Lower + entries.Count * pitch - PadList.Gap + Side, entries.Count);
         var elements = Frame(target, box);
         for (var i = 0; i < entries.Count; i++)
-            elements.Add(new(IdOf(entries[i].Order), PadElementKind.Entry, new(box.X + Side, box.Y + RowsTop + i * pitch, box.Width - 2 * Side, PadList.RowHeight), entries[i].Text, PadList.TextSize, "entries") { Detail = entries[i].Detail, Grey = entries[i].Grey });
+            elements.Add(new(IdOf(entries[i].Order), PadElementKind.Entry, new(box.X + Side, box.Y + RowsTop + Lower + i * pitch, box.Width - 2 * Side, PadList.RowHeight), entries[i].Text, PadList.TextSize, "entries") { Detail = entries[i].Detail, Grey = entries[i].Grey });
         return elements;
     }
 
@@ -70,16 +75,16 @@ public sealed class PadTargetMenuPage(IPadTargetMenuPort port) : IPadPage
         double Wide(string text) => port.Measure(text, PadList.TextSize, false);
         var width = Inner(target.Lines.Select(line => Wide(line.Text) + Wide(line.Detail) + (line.Text.Length > 0 && line.Detail.Length > 0 ? Between : 0) + 2).DefaultIfEmpty(0).Max());
         // A line of one text is broken where it is too long; one with a value at its right end is not.
-        var heights = target.Lines.Select(line => LineGap + (line.Detail.Length > 0 ? PadList.TextSize : PadPicture.TextHeight(line.Text, width, PadList.TextSize, false, port.Measure)) + 8).ToArray();
-        var box = Box(target, width, RowsTop + heights.Sum() + Side, -1);
+        var heights = target.Lines.Select(line => LineGap + (line.Detail.Length > 0 ? PadList.TextSize : PadPicture.TextHeight(line.Text, width, PadList.TextSize, false, port.Measure)) * port.Look.Text + 8).ToArray();
+        var box = Box(target, width, RowsTop + Lower + heights.Sum() + Side, -1);
         var elements = Frame(target, box);
-        var y = box.Y + RowsTop;
+        var y = box.Y + RowsTop + Lower;
         for (var i = 0; i < heights.Length; y += heights[i++])
             elements.Add(new("line " + (i + 1), PadElementKind.Label, new(box.X + Side, y, box.Width - 2 * Side, heights[i]), target.Lines[i].Text, PadList.TextSize) { Detail = target.Lines[i].Detail });
         return elements;
     }
 
-    private static double Inner(double wanted) => Math.Clamp(Math.Ceiling(wanted), LeastWidth, MostWidth);
+    private double Inner(double wanted) => Math.Clamp(Math.Ceiling(wanted), LeastWidth * port.Look.Text, MostWidth * port.Look.Text);
 
     private PadBox Box(PadWorldTarget target, double inner, double height, int tall)
     {
@@ -89,10 +94,10 @@ public sealed class PadTargetMenuPage(IPadTargetMenuPort port) : IPadPage
         return box with { X = Math.Round(box.X), Y = Math.Round(box.Y) };
     }
 
-    private static List<PadElement> Frame(PadWorldTarget target, PadBox box) =>
+    private List<PadElement> Frame(PadWorldTarget target, PadBox box) =>
     [
         new("box", PadElementKind.Panel, box),
-        new("title", PadElementKind.Title, new(box.X + Side, box.Y + TitleTop, box.Width - 2 * Side, TitleHeight), target.Name.Length > 0 ? target.Name : "This one", 34),
+        new("title", PadElementKind.Title, new(box.X + Side, box.Y + TitleTop, box.Width - 2 * Side, TitleHeight + Lower), target.Name.Length > 0 ? target.Name : "This one", TitleSize),
     ];
 
     private PadTargetEntry? At(string? focus) => _looks ? null : port.Entries.FirstOrDefault(entry => IdOf(entry.Order) == focus);

@@ -47,6 +47,7 @@ public sealed class PadSpellsPageTests
         public HotkeyEntry? HeldEntry(int slot) => Held?.Spells.FirstOrDefault(spell => spell.Slot == slot) is { } spell ? HotkeyEntry.ForItemSpell("staff", spell.Spell) : null;
         public void End(int run) { Asked.Add($"end {run}"); Up.RemoveAll(kept => kept.Run == run); }
         public double Measure(string text, double size, bool heavy) => Game.Measure(text, size, heavy);
+        public PadLook Look => TestLook.Now;
         public void Keep(int run, int spell, bool ending = false) => Up.Add(new(run, spell, $"Kept {spell}", ending, Picture(spell)));
     }
 
@@ -344,6 +345,7 @@ public sealed class PadSpellsPageTests
                         if (wide || high) faults.Add($"{element.Id} at {focus}, rank {rank}");
                         texts++;
                     }
+                    PadTextSizeTests.Larger(play.Pad, $"{focus}, rank {rank}", faults);
                 }
             }
         Console.WriteLine($"texts={texts} faults={faults.Count} {string.Join("; ", faults.Distinct().Take(12))}");

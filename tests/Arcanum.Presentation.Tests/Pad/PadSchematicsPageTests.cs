@@ -25,6 +25,7 @@ public sealed class PadSchematicsPageTests
         public string NameOf(AreaSchematicSlot slot) => "thing " + slot.Prototype;
         public string? Build(AreaSchematicsView sheet) { Built.Add(sheet.Tab + " " + sheet.Record); return Press(sheet); }
         public double Measure(string text, double size, bool heavy) => Frame.Measure(text, size, heavy);
+        public PadLook Look => TestLook.Now;
     }
 
     private static readonly string[] Crafts = ["Herbs", "Chemistry", "Electricity", "Explosives", "Guns", "Machines", "Smithing", "Cures"];

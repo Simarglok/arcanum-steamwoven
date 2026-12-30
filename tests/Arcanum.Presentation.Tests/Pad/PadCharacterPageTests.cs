@@ -68,6 +68,7 @@ public sealed class PadCharacterPageTests
         public bool CanTurn => Person is not null;
         public void Turn(bool next) => Orders.Add(next ? "next person" : "person before");
         public double Measure(string text, double size, bool heavy) => Game.Measure(text, size, heavy);
+        public PadLook Look => TestLook.Now;
 
         // The window that is no longer open has dropped the floor.
         public void Follow(PadStack stack, PadPageFrame frame)
@@ -393,7 +394,10 @@ public sealed class PadCharacterPageTests
         var play = Open(new() { Texts = AreaCharacterSheetTexts.Load(stack), SkillTexts = skills, Spells = spells });
         var (faults, lines, longest) = (new List<string>(), 0, 0);
         for (var part = 0; part < 2; part++, play.Part())
-            foreach (var id in play.Page.Elements().Where(element => element.List is not null).Select(element => element.Id).ToArray())
+        {
+            string[] ids = [.. play.Page.Elements().Where(element => element.List is not null).Select(element => element.Id)];
+            var last = ids[^1];
+            foreach (var id in ids)
             {
                 play.Stack.SetFocus(id); play.Pad.Wait(.02);
                 lines++;
@@ -408,7 +412,9 @@ public sealed class PadCharacterPageTests
                         && element.Box.Height <= 48) faults.Add($"'{element.Id}' is wider than its row");
                 }
                 if (id is not ("experience" or "next level") && play.Page.Elements().All(element => element.Id != "text")) faults.Add($"{id} has no text");
+                if (id == last) PadTextSizeTests.Larger(play.Pad, "part " + part, faults, everyFocus: true);
             }
+        }
         Console.WriteLine($"lines={lines} longest={longest} faults={faults.Count}");
         Assert.AreEqual(67, lines);
         Assert.AreEqual("", string.Join("\n", faults.Distinct().Take(20)));

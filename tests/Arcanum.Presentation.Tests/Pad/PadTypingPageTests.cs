@@ -72,6 +72,15 @@ public sealed class PadTypingPageTests
         return game;
     }
 
+    internal static PadScene Cyrillic()
+    {
+        var game = new Game();
+        game.Entry.Open("Дневник"); game.Follow(); game.Pad.Wait(.5);
+        if (game.Has(PadTypingPage.Alphabet)) game.On(PadTypingPage.Alphabet);
+        game.Pad.Wait(.5);
+        return new("Cyrillic", game.Pad, () => game.Entry.Text, game.Follow);
+    }
+
     internal static IEnumerable<Func<PadScene>> Scenes()
     {
         static PadScene Scene(string name, Game game, Action? begin = null)

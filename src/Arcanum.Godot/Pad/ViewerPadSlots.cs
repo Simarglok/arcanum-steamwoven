@@ -59,6 +59,7 @@ internal sealed class ViewerPadSlots(ViewerScene scene, IViewerPadSlotsPort clie
     public bool HasNames => world.HasNear;
     public GlyphFamily Family => world.Family;
     public double Measure(string text, double size, bool heavy) => world.Measure(text, size, heavy);
+    public PadLook Look => world.Look;
     public void Tell(string text) => pad.Tell(text);
     public void OpenNames() => world.OpenNames();
     public bool HasCompanions => world.HasCompanions;

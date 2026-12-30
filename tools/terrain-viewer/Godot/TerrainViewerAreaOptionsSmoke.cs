@@ -138,11 +138,11 @@ public partial class ViewerToolsApp
             // installed Morph30 font's height (MW4).
             var art = panel._art;
             var places = art.ButtonsForSelfTest();
-            Require(panel.ArtMode && _menuArtContent is { ArtReady: true } && panel.ButtonsForSelfTest().SequenceEqual(["Game", "Video", "Sound", "Controls", "Done"]),
+            Require(panel.ArtMode && _menuArtContent is { ArtReady: true } && panel.ButtonsForSelfTest().SequenceEqual(["Game", "Video", "Sound", "Controls", "Gamepad", "Done"]),
                 "the options window shows the game's art and page labels: " + _menuArtContent?.Detail + " " + string.Join("|", panel.ButtonsForSelfTest()));
-            Require(places.Count == 5 && places.Select((place, slot) => place.Y == AreaMenuArtLayout.OptionsFirstButtonY + AreaMenuArtLayout.OptionsButtonStep * slot
+            Require(places.Count == 6 && places.Select((place, slot) => place.Y == AreaMenuArtLayout.OptionsFirstButtonY + AreaMenuArtLayout.OptionsButtonStep * slot
                 && place.X + place.Width / 2 == AreaMenuArtLayout.OptionsButtonX && place.Width > 0 && place.Height == 33).All(ok => ok),
-                "the page labels stand centred at (130, 213 + 34 i): " + string.Join(" ", places));
+                "the page labels stand centred at (130, 206 + 30 i): " + string.Join(" ", places));
             Require(art._hovered == -1, "no page label is lit while the focus is on the first control: " + art._hovered);
             Require(Controls().SequenceEqual(["Difficulty: Moderate", "Violence Filter: Off", "Default Combat Mode: Real Time", "Auto Attack: On", "Auto Switch Weapons: Off", "Always Run: Off", "Follower Skills: On", "Rules: Steamwoven"]), "Game page: " + string.Join("|", Controls()));
             // ARC-UI-061: the shown controls take the first slots: four in the first column, the fifth to the eighth in the second (as drawn).
@@ -191,7 +191,7 @@ public partial class ViewerToolsApp
             Require(!_gameSettings.AutoSwitchWeapons && Controls()[4] == "Auto Switch Weapons: Off" && _gameSettingsStore?.Load().AutoSwitchWeapons == false, "and off again: " + Controls()[4]);
             Key(Godot.Key.V, 'v');
             Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls()[1] == "Text Duration: 6/10", "the Video page holds Text Duration: " + string.Join("|", Controls()));
-            Require(Controls()[^3] == "Walk and Run: By tilt" && Controls()[^1] == "Near Slots: Always", "and the lines of the pad: " + string.Join("|", Controls()));
+            Require(Controls().Length == 5, "and the original's five lines alone: " + string.Join("|", Controls()));
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } videoCapture)
             {
                 await Frames(2);
@@ -244,6 +244,23 @@ public partial class ViewerToolsApp
             panel.ChangeForSelfTest(1, 1); panel.ChangeForSelfTest(1, 1);
             Require(Controls()[1] == "Prompt style: PlayStation" && _gameSettings.Prompts == Arcanum.Input.PromptStyle.PlayStation
                 && _gameSettingsStore?.Load().Prompts == Arcanum.Input.PromptStyle.PlayStation, "the prompt style changed and is saved: " + Controls()[1]);
+            // The page Gamepad: a size of the text changes at once and is saved.
+            Key(Godot.Key.P, 'p');
+            Require(_mainMenu!.Page == AreaOptionsPage.Gamepad && Controls().SequenceEqual(["Pad Text: 100 %", "Pad Margin: Screen", "Walk and Run: By tilt", "Answers Wait: 1/4 second", "Near Slots: Always"]),
+                "the page Gamepad holds its five lines: " + string.Join("|", Controls()));
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } gamepadCapture)
+            {
+                await Frames(2);
+                using var image = GetViewport().GetTexture().GetImage();
+                var path = System.IO.Path.ChangeExtension(gamepadCapture, null) + "-gamepad" + System.IO.Path.GetExtension(gamepadCapture);
+                Require(image.SavePng(path) == Error.Ok, "the page Gamepad's capture saved to " + path);
+            }
+            panel.ChangeForSelfTest(0, 1); panel.ChangeForSelfTest(1, 1);
+            Require(Controls()[0] == "Pad Text: 125 %" && Controls()[1] == "Pad Margin: Television" && _pad.Look == new Arcanum.Presentation.Pad.PadLook(1.25, true)
+                && _gameSettingsStore?.Load().PadPreferences is { TextSize: Arcanum.Input.PadTextSize.Larger, Margin: Arcanum.Input.PadMargin.Television },
+                "the size and the margin act at once and are saved: " + _pad.Look);
+            panel.ChangeForSelfTest(0, -1); panel.ChangeForSelfTest(1, 1);
+            Require(_pad.Look == Arcanum.Presentation.Pad.PadLook.Usual, "and back: " + _pad.Look);
             // ARC-UI-1737 (OH1): the Brightness slider is the Video page's first line; the pixels are checked below, on the Sound page (the Video page redraws its own slider).
             Key(Godot.Key.V, 'v');
             Require(Controls()[0] == "Brightness: 0/9", "the Brightness slider starts at 0: " + Controls()[0]);

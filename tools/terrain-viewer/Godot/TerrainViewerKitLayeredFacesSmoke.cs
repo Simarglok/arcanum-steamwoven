@@ -77,7 +77,7 @@ public partial class ViewerToolsApp
             var at = view.GetGlobalTransformWithCanvas() * new Vector2(view._drawnPlaces[0].X + 4, view._drawnPlaces[0].Y + 53) * ratio;
             return shot.GetPixel(Math.Clamp((int)at.X, 0, shot.GetWidth() - 1), Math.Clamp((int)at.Y, 0, shot.GetHeight() - 1));
         }
-        foreach (var page in new[] { AreaOptionsPage.Video, AreaOptionsPage.Sound, AreaOptionsPage.Controls, AreaOptionsPage.Game })
+        foreach (var page in new[] { AreaOptionsPage.Video, AreaOptionsPage.Sound, AreaOptionsPage.Controls, AreaOptionsPage.Gamepad, AreaOptionsPage.Game })
         {
             ShowOptionsPageForSmoke(page, require);
             var plate = await PlateAsync();

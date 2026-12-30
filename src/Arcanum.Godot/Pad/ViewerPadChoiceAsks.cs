@@ -211,6 +211,9 @@ internal sealed class ViewerPadChoiceAsks(ViewerScene scene, IViewerPadChoicePor
         }
     }
 
+    /// <summary>The points of the open spell or item with a thing of the bag as its target; null where nothing waits for one. The thing is with the hero, so no way leads to it.</summary>
+    public int? CostOfThing(string item) => client.ItemAim.Current is { } aim ? client.ItemAim.Forecast(aim, item, SpellLocation.None)?.Cost : client.Spell is null ? null : TurnBasedRules.CastSpellCost;
+
     private PickPocketOpen? PocketOf(AreaObjectKey key) =>
         client.CritterOf(key) is { } npc && scene.Session is { } session && client.Ai is { } ai ? AreaPickPocket.Start(session, ai, client.Combat?.Fields(npc), npc).Open : null;
 
