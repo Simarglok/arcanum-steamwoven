@@ -219,7 +219,7 @@ public partial class ViewerToolsApp
                         // ARC-UI-4560: only when named, the hero sheet's three tabs in the kit's look, idle, hovered and pressed, over a synthetic kit (--hero).
                         if (only?.Contains("sheet-tabs") == true) await RunAreaSheetTabsSmokeAsync();
                         // ARC-WORLD-115: only when named, a joined speaker fights beside the hero (AI on, start map, --hero).
-                        if (only?.Contains("ai-follower") == true) await RunAreaAiFollowerSmokeAsync(result);
+                        if (only?.Contains("ai-follower") == true) { await RunAreaAiFollowerSmokeAsync(result); await RunRoundWalkSmokeAsync(result); }
                         // ARC-DEV-203 (B46, SM19): only when named, the fire of an animated scenery is drawn over its background.
                         if (only?.Contains("fire-order") == true) await RunFireOrderSmokeAsync();
                         // ARC-DEV-203 (B45, SM18): only when named, the hero's shade through a vault out of a window.
