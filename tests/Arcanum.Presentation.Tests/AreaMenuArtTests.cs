@@ -48,8 +48,8 @@ public sealed class AreaMenuArtTests
     [TestMethod]
     public void The_options_page_buttons_stand_at_their_own_points()
     {
-        Assert.AreEqual((130 - 31, 213, 63, 33), AreaMenuArtLayout.Button(AreaMenuWindow.Options, 0, (63, 33)), "MW7: x 130, centred; five rows instead of four");
-        Assert.AreEqual((130 - 30, 213 + 136, 60, 33), AreaMenuArtLayout.Button(AreaMenuWindow.Options, 4, (60, 33)), "Done, the fifth, at y 349; no row overlaps the next");
+        Assert.AreEqual((130 - 31, 206, 63, 33), AreaMenuArtLayout.Button(AreaMenuWindow.Options, 0, (63, 33)), "MW7: x 130, centred; six rows instead of four");
+        Assert.AreEqual((130 - 30, 206 + 150, 60, 33), AreaMenuArtLayout.Button(AreaMenuWindow.Options, 5, (60, 33)), "Done, the sixth, at y 356: its letters, the rows 8 to 31, end over the plaque's lower edge at 397");
         Assert.AreEqual(AreaMenuArtLayout.Button(2, (60, 33)), AreaMenuArtLayout.Button(AreaMenuWindow.SinglePlayer, 2, (60, 33)), "the other windows keep MW2");
         Assert.Throws<ArgumentOutOfRangeException>(() => AreaMenuArtLayout.Button(AreaMenuWindow.Options, -1, (1, 1)));
     }

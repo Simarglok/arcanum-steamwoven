@@ -2714,7 +2714,7 @@ project's, except as below.
 
 - **Original look (ARC-UI-059,** [ledger MW7–MW8](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058)): with the game's
   art the window draws its background 556 `OptionsMenuBack` over the 800 × 600 screen as the main menu's windows do, and its page
-  buttons Game, Video, Sound, Controls and Done as art-font labels centred on (130, 213 + 34 × i) (the original's four: 221 + 40 × i), lit under the pointer, sounding and
+  buttons Game, Video, Sound, Controls, Gamepad and Done as art-font labels centred on (130, 206 + 30 × i) (the original's four: 221 + 40 × i), lit under the pointer, sounding and
   choosing as the main menu's labels (the focused one lit while the focus is on a page button). ARC-UI-061
   ([ledger MW9–MW10](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058)): each control in its own art at its slot (MW8):
   its background (688 `OptionSlider` or 671 `OptionMultiChoice`, 213 × 56), its label centred on it in `morph15font` (white), the

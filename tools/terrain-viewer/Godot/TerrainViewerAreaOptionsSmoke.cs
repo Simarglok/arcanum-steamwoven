@@ -142,7 +142,7 @@ public partial class ViewerToolsApp
                 "the options window shows the game's art and page labels: " + _menuArtContent?.Detail + " " + string.Join("|", panel.ButtonsForSelfTest()));
             Require(places.Count == 6 && places.Select((place, slot) => place.Y == AreaMenuArtLayout.OptionsFirstButtonY + AreaMenuArtLayout.OptionsButtonStep * slot
                 && place.X + place.Width / 2 == AreaMenuArtLayout.OptionsButtonX && place.Width > 0 && place.Height == 33).All(ok => ok),
-                "the page labels stand centred at (130, 213 + 34 i): " + string.Join(" ", places));
+                "the page labels stand centred at (130, 206 + 30 i): " + string.Join(" ", places));
             Require(art._hovered == -1, "no page label is lit while the focus is on the first control: " + art._hovered);
             Require(Controls().SequenceEqual(["Difficulty: Moderate", "Violence Filter: Off", "Default Combat Mode: Real Time", "Auto Attack: On", "Auto Switch Weapons: Off", "Always Run: Off", "Follower Skills: On", "Rules: Steamwoven"]), "Game page: " + string.Join("|", Controls()));
             // ARC-UI-061: the shown controls take the first slots: four in the first column, the fifth to the eighth in the second (as drawn).

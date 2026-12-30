@@ -313,7 +313,7 @@ and Controls is on Pad Interface. With the mouse or keyboard in hand, or with Or
 - **Page Controls of the options window** (owner decision 2026-12-27, relayed by the coordinator). A fifth word in the plaque, between Sound and Done, opens
   it; its letter is C. It holds eight lines: Controls and Prompt style, which left the Video page, then Pad Pause, Pad Holds, Left Deadzone, Left Speed, Right
   Deadzone and Right Speed. It is the same in both rule modes and with HD on and off, drawn by the window's own code with no new picture. The original has
-  four words at y 221 + 40 × i; five at that step would run over the plaque's lower edge, so they stand at 213 + 34 × i.
+  four words at y 221 + 40 × i; more at that step would run over the plaque's lower edge, so the six (with [Gamepad](#the-size-of-the-text-and-the-margin-arc-gpad-6627)) stand at 206 + 30 × i.
 
 There is no setting to remap a button.
 
