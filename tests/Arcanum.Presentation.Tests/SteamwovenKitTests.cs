@@ -1793,7 +1793,7 @@ public sealed class SteamwovenKitTests
         Assert.AreEqual(744 / 3.6, cover.Width, 1e-4);
         Assert.AreEqual(AreaWorldMapArtLayout.View.Y + AreaWorldMapArtLayout.View.Height, cover.Y + cover.Height, 1e-4);
         // The sheets lie between the lines of the drawn boxes: DRAWN of tools/steamwoven_ui/schematics/slot_overlay.py.
-        var tool = System.IO.File.ReadAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(FindKit())!, "slot_overlay.py"));
+        var tool = System.IO.File.ReadAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(FindKit())!, "schematics", "slot_overlay.py"));
         var inside = SteamwovenKitTable.ComponentBoxInside;
         StringAssert.Contains(tool, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"DRAWN = ({inside.Left:F1}, {inside.Top:F2}, {inside.Right:F2}, {inside.Bottom:F2})"));
         // The window squeezes the paper's 1920 x 1374 master px into 533 x 381 units, and the sheets with it: a master point keeps its share of the paper.
