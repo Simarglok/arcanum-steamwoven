@@ -76,6 +76,7 @@ internal sealed class ViewerPad
         _typing = new([.. _menu.Fields, new PadNoteText(client)]);
         _pages.PartOf(this);
         _world.PartOf(this);
+        Put = new(new ViewerPadPut(scene, client, choice.Client, _bar, this), () => Layers!, () => Controllers.Settings.Preferences.Holds);
         _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait, _slots);
         _names = new(_world, _worldPage, () => Layers!.Held(PadNamesPage.Id), id => Layers!.SetFocus(id), () => Layers!.Close(PadNamesPage.Id));
         Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, _choicePage, new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
@@ -93,6 +94,9 @@ internal sealed class ViewerPad
 
     /// <summary>The layers of the pad's interface.</summary>
     public PadStack Layers { get; }
+
+    /// <summary>Lays a thing, a spell or a skill on one of the ten buttons: <see cref="PadPutPage.Open"/> with its entry, from any page.</summary>
+    public PadPutPage Put { get; }
 
     /// <summary>The values of the hero over the world.</summary>
     public ViewerPadHud Hud { get; }

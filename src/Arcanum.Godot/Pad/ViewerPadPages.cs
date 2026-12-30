@@ -90,14 +90,14 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
             return
             [
                 new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
-                new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers),
+                new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers, _pad.Put),
                 new PadBagPage(_bag, Frame, choice: true, () => _pad.Layers),
                 new PadReadingPage(new ViewerPadReading(_pad, _client), () => Frame.Return(PadTab.Inventory)),
                 new PadRestPage(this, Frame, () => _pad.Layers.Held(rest)),
                 _fate,
                 new PadLandMapPage(LandMap, Frame, () => _pad.Layers.Held(map), id => _pad.Layers.SetFocus(map, id), (cursor, open) => { if (open) _pad.Layers.Open(cursor); else _pad.Layers.Close(cursor.Layer.Id); }),
                 new PadSchematicsPage(_schematics, Frame, () => _pad.Layers.Held(schematics), id => _pad.Layers.SetFocus(schematics, id)),
-                new PadSpellsPage(new ViewerPadSpells(_pad.Scene, _client, Measure), Frame, () => _pad.Layers.Held(PadPages.Spells), id => _pad.Layers.SetFocus(id)),
+                new PadSpellsPage(new ViewerPadSpells(_pad.Scene, _client, Measure), Frame, () => _pad.Layers.Held(PadPages.Spells), id => _pad.Layers.SetFocus(id), _pad.Put),
             ];
         }
     }

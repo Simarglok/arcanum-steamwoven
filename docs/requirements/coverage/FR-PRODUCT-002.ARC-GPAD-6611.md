@@ -4,4 +4,4 @@ With Controls: A Direct and a pad in hand the ten entries of the hotkey bar and 
 
 ## Left
 
-Filling a slot with the pad is [#6613](https://github.com/Simarglok/arcanum-steamwoven/issues/6613). A person has not yet held the pad: the steps are in [the owner's check](../../project/owner-rechecks/ARC-GPAD-6611.md).
+A person has not yet held the pad: the steps are in [the owner's check](../../project/owner-rechecks/ARC-GPAD-6611.md).

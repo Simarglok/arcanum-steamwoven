@@ -187,6 +187,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     string IViewerPadSlotsPort.SkillName(int skill) => _gameBarContent?.Texts.SkillButtonName(skill) ?? ((SkillBarButton)skill).ToString();
     int? IViewerPadSlotsPort.SpellCost(int spell) { AdoptSpellData(); return AreaHoverDescriptions.SpellRow(_areaSession!, _spellData?.Data, spell)?.Cost; }
     (bool Dead, bool Unconscious) IViewerPadSlotsPort.HeroDown => HeroDownState();
+    void IViewerPadSlotsPort.SlotChanged(string? sounds) { _sound.PlayReleasedItemSounds(sounds); if (InventoryOpen) ((IHeroItemsPort)this).ShowStatus(_inventoryPanel!.Holder, string.Empty); }
 
     AreaHoverIndex? IViewerPadWorldPort.HoverIndex() => HoverIndex();
     TerrainCanvas? IViewerPadWorldPort.WorldCanvas => _canvas;

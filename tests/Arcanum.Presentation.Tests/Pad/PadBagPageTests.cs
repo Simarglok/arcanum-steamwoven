@@ -2,6 +2,7 @@ using Arcanum.Input;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Items;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -92,13 +93,13 @@ public sealed class PadBagPageTests
         }
     }
 
-    private static (Bag Bag, PadBagPage Page, PadStack Stack, PadDriver Pad) Open(bool choice = false, Action<Bag>? set = null)
+    private static (Bag Bag, PadBagPage Page, PadStack Stack, PadDriver Pad) Open(bool choice = false, Action<Bag>? set = null, PadPutPageTests.Bar? buttons = null)
     {
         var bag = new Bag();
         set?.Invoke(bag);
         var frame = new PadPageFrame(bag.Game);
         PadStack stack = null!;
-        var page = new PadBagPage(bag, frame, choice, () => stack);
+        var page = new PadBagPage(bag, frame, choice, () => stack, buttons is null ? null : new PadPutPage(buttons, () => stack, () => PadHoldMode.Hold));
         stack = new(PadOriginalPage.Pages(() => { }, frame, page)) { OpenPages = frame.Open };
         if (choice) { bag.Choosing = true; bag.Game.Window = "choice"; }
         stack.Follow(choice ? PadPages.BagChoice : frame.Screen(bag.Game.Window));
@@ -310,7 +311,7 @@ public sealed class PadBagPageTests
         foreach (var id in new[] { "bag stone", "bag arrows", "bag bomb", "worn Boots", "bag " + SessionHeroGrid.GoldEntity })
         {
             Go(stack, pad, id);
-            Assert.AreEqual(id == "worn Boots" ? "B Back, L3 " : "X More, B Back, L3 , R3 Move", pad.Prompts, id);
+            Assert.AreEqual(id == "worn Boots" ? "B Back" : "X More, B Back, R3 Move", pad.Prompts, id);
             var orders = bag.Orders.Count;
             pad.Press(A);
             Assert.AreEqual((orders, stack.Focus), (bag.Orders.Count, id));
@@ -473,12 +474,42 @@ public sealed class PadBagPageTests
     }
 
     [TestMethod]
+    public void Y_and_the_menu_put_a_thing_on_a_button()
+    {
+        var buttons = new PadPutPageTests.Bar();
+        buttons.Worn.Add("dagger");
+        var (bag, page, stack, pad) = Open(buttons: buttons);
+        Go(stack, pad, "bag potion");
+        Assert.AreEqual("A Use, X More, Y To a button, B Back, R3 Move", pad.Prompts);
+        Assert.IsEmpty(PadLayerCheck.Faults(page), string.Join("; ", PadLayerCheck.Faults(page)));
+        pad.Press(Y, RB);
+        Assert.AreEqual((HotkeyEntry.ForItem("potion"), page.Layer.Id), (buttons.Entries[2], pad.Top), "RB is a slot there and no other page");
+        Go(stack, pad, "bag stone");
+        pad.Press(X);
+        stack.SetFocus("do " + PadPutPage.Title); pad.Wait(.05);
+        pad.Press(A);
+        Assert.AreEqual(PadPutPage.Id, pad.Top);
+        pad.Press(B);
+        Go(stack, pad, "worn Weapon");
+        pad.Press(Y);
+        Assert.AreEqual((page.Layer.Id, 1), (pad.Top, buttons.Told.Count(text => text.Contains("Take it off", StringComparison.Ordinal))));
+        pad.Press(X);
+        var entry = stack.Top.Elements().Single(element => element.Id == "do " + PadPutPage.Title);
+        Assert.AreEqual((true, "take it off first"), (entry.Grey, entry.Detail));
+        Assert.IsEmpty(bag.Orders);
+        pad.Press(B);
+        Go(stack, pad, "worn Boots");
+        pad.Press(Y);
+        Assert.AreEqual(page.Layer.Id, pad.Top, "an empty place has nothing to give");
+    }
+
+    [TestMethod]
     public void The_button_puts_the_bag_in_order_at_one_press_and_the_focus_reaches_it()
     {
         var (bag, _, stack, pad) = Open(set: bag => bag.GoldSlot = 110);
         Go(stack, pad, "worn Boots");
         pad.Press(DpadDown);
-        Assert.AreEqual((PadBagPage.Sort, "A Put in order, B Back, L3 "), (stack.Focus, pad.Prompts));
+        Assert.AreEqual((PadBagPage.Sort, "A Put in order, B Back"), (stack.Focus, pad.Prompts));
         pad.Press(A, A);
         Assert.AreEqual(("Arrange,Arrange", PadBagPage.Sort), (string.Join(",", bag.Orders), stack.Focus));
         pad.Press(DpadRight);
@@ -494,7 +525,7 @@ public sealed class PadBagPageTests
     public void The_left_stick_held_for_a_second_and_a_half_puts_the_bag_in_order()
     {
         var (bag, page, stack, pad) = Open();
-        double Sign() => stack.Prompts(GlyphFamily.Xbox).Single(prompt => prompt.Id == PadBagPage.SortRow).Held;
+        double Sign() => stack.Filled(PadBagPage.SortRow);
         Go(stack, pad, "bag letter");
         pad.Down(L3).Stick(.9, 0).Wait(1.4);
         Assert.AreEqual(1.4 / PadBagPage.SortAfter, Sign(), .02, "the sign fills");
@@ -518,14 +549,14 @@ public sealed class PadBagPageTests
     {
         var (bag, page, stack, _) = Open();
         var pad = new PadDriver(stack, PadHoldMode.Toggle).Wait(.05);
-        PadPrompt Sign() => stack.Prompts(GlyphFamily.Xbox, PadHoldMode.Toggle).Single(prompt => prompt.Id == PadBagPage.SortRow);
-        Assert.AreEqual("L3 Put in order", Sign().Line);
+        double Sign() => stack.Filled(PadBagPage.SortRow);
+        Assert.AreEqual((L3, PadBagPage.SortWord), (The(page, PadBagPage.Sort).Button, The(page, PadBagPage.Sort).Text), "the sign stands on the button of the page");
         pad.Press(L3).Wait(1);
-        Assert.IsTrue(Sign().Held is > .6 and < .75 && The(page, PadBagPage.Sort).Part > .6);
+        Assert.IsTrue(Sign() is > .6 and < .75 && The(page, PadBagPage.Sort).Part > .6);
         pad.Press(L3).Wait(2);
-        Assert.AreEqual((0, 0d), (bag.Orders.Count, Sign().Held), "the second press stops it");
+        Assert.AreEqual((0, 0d), (bag.Orders.Count, Sign()), "the second press stops it");
         pad.Press(L3).Wait(1.6);
-        Assert.AreEqual(("Arrange", 0d), (string.Join(",", bag.Orders), Sign().Held));
+        Assert.AreEqual(("Arrange", 0d), (string.Join(",", bag.Orders), Sign()));
         pad.Wait(3);
         Assert.HasCount(1, bag.Orders);
         pad.Press(L3).Wait(1).Press(X);

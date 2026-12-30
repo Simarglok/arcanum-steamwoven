@@ -20,6 +20,8 @@ internal interface IViewerPadSlotsPort
     string SkillName(int skill);
     int? SpellCost(int spell);
     (bool Dead, bool Unconscious) HeroDown { get; }
+    /// <summary>A slot took a thing or gave it back: the thing sounds as when the mouse lets it go there, and an open bag is drawn again.</summary>
+    void SlotChanged(string? sounds);
 }
 
 /// <summary>The ten slots and the two last actions in the client: the entries of the original's hotkey bar with their names, and the press, which goes the way of their keys.</summary>
@@ -44,6 +46,9 @@ internal sealed class ViewerPadSlots(ViewerScene scene, IViewerPadSlotsPort clie
             return _slots = [.. bar.Entries.Select((entry, place) => PadSlots.Of(entry, session.QueryHotkeyCount(place), true, this)), .. bar.Recent.Select(entry => PadSlots.Of(entry, null, false, this))];
         }
     }
+
+    /// <summary>A slot was laid anew in this moment.</summary>
+    internal void ReadAgain() => _stamp = null;
 
     public bool NearShown => pad.Controllers.Settings.Preferences.NearSlots == PadNearSlots.Always
         || scene.Session is { } session && (session.QueryCombatRound() is not null || session.QueryCombatMode(SessionCombatant.Hero));
