@@ -144,7 +144,8 @@ internal sealed class ViewerPad
     /// <summary>Applies the settings the host holds (a start, a read of the settings file, a run-time switch).</summary>
     internal void ConfigureControllers() => Controllers.Apply(_client.Controls);
 
-    internal bool PadPauseHeld => Controllers.HoldsPause(_client.PauseSurfaces | (Plays && Layers.StopsWorld ? PadPauseSurface.Radial : PadPauseSurface.None), _client.InTurnBasedRound);
+    // The six other slots stop a fight, and calm play goes on under them.
+    internal bool PadPauseHeld => Controllers.HoldsPause(_client.PauseSurfaces | (Plays && (Layers.StopsWorld || _slots.IsOpen && _client.WeaponReady) ? PadPauseSurface.Radial : PadPauseSurface.None), _client.InTurnBasedRound);
 
     /// <summary>The pad plays by the layers: "A Direct" is chosen and a pad is in hand.</summary>
     public bool Plays => Controllers.PadInterfacePlays;

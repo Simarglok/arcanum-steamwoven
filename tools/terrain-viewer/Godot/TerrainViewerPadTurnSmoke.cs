@@ -27,7 +27,7 @@ public partial class ViewerToolsApp
     /// <summary>
     /// The native stage "pad-turn" (only when named, with a hero, on a map with a monstrous NPC): a whole turn-based fight with a simulated pad, in both rule modes, normal and fast. The marker goes by cells and the hero to it for the
     /// points that were told, a way that is too long ends on the last cell they pay for and the turn goes on, the D-pad chooses the foe and the part of the body, A strikes, LB asks and ends the turn, in another's turn A does nothing,
-    /// and the foe falls. ARC_PAD_TURN_CAPTURE=PREFIX (with a window) saves the pictures of the sizes of the handhelds.
+    /// and the foe falls. After them a fight without rounds (<see cref="PadFightWithoutRoundsAsync"/>). ARC_PAD_TURN_CAPTURE=PREFIX (with a window) saves the pictures of the sizes of the handhelds.
     /// </summary>
     private async Task RunPadTurnStageAsync()
     {
@@ -45,6 +45,7 @@ public partial class ViewerToolsApp
         var (done, lives) = (new List<string>(), new HashSet<SessionLifeTarget>());
         var turn = _pad.Turn;
         var used = new Dictionary<(string Look, HeroClickGoal Goal), string>();
+        (string Entity, SessionLifeTarget Life, AreaObjectKey Key) last = default;
 
         async Task Go(int frames)
         {
@@ -155,7 +156,7 @@ public partial class ViewerToolsApp
                     if (found is not null) break;
                 }
                 PadTurnRequire(found is not null, $"{look}: a foe to fight");
-                var foe = found!.Value;
+                var foe = last = found!.Value;
                 lives.Add(foe.Life);
                 // He fights alone: a caster among his friends could play an effect on the hero, and then every press on a thing is ignored (#6690). Their bodies lie there to be searched.
                 foreach (var other in beasts.Where(other => other.Entity != foe.Entity && host.Tile(other.Entity) is not null))
@@ -341,6 +342,8 @@ public partial class ViewerToolsApp
             // The bodies and chests around are few, so one is asked once for a rule mode.
             foreach (var by in new[] { RuleMode.Steamwoven, RuleMode.Original })
                 PadTurnRequire(used.Keys.Any(use => use.Goal == HeroClickGoal.UseContainer && use.Look.StartsWith(by.ToString(), StringComparison.Ordinal)), $"{by}: a body or a chest is searched in the round, used {string.Join(", ", used)}");
+            await PadFightWithoutRoundsAsync(session, last, Go, Press, Until, Picture, State);
+            done.Add("a fight without rounds");
             GD.Print("native-smoke pad-turn PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Done = done }));
         }
         finally

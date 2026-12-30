@@ -112,6 +112,13 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     AreaConversationPanel? IViewerPadPort.Talk => _conversationPanel;
     Vector2? IViewerPadPort.TalkSpeaker => DialogBubbleOwner() is { } speaker && TextAnchor(speaker) is { } at ? at - new Vector2(0, TextBubbleRules.OverHead * AreaGameBarPanel.ScreenScale(GetViewport().GetVisibleRect().Size)) : null;
     void IViewerPadPort.LeaveChoice() => _pad._choice.Leave();
+    bool IPadWorldHost.WeaponReady => HeroInCombatMode;
+    bool IPadWorldHost.MayTurnWeapon => CombatModeActive && _areaSession?.QueryHero() is not null && HeroDownState() is (false, false);
+    void IPadWorldHost.TurnWeapon()
+    {
+        if (HeroCombat.ToggleCombatMode() == SessionCombatModeRefusal.UnderAttack) _pad.Tell((_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).Text(AreaGameBarTexts.UnderAttackMessage));
+    }
+    bool IViewerPadTurnPort.MayLeaveCombat => _areaSession!.QueryCanExitCombatMode(CombatExitFacts());
     void IPadWorldHost.Prowl() => UseSkillPane(SkillBarButton.Prowling);
     void IPadWorldHost.CentreView() { if (OrderInputOpen && _areaSession?.QueryHero() is not null) CentreGameViewOnHolder(); }
     void IPadWorldHost.NextZoom() { if (_camera is { } camera && ViewerPadWorld.NextZoom(camera, WorldViewport, SteamwovenWorldZoomActive ? SteamwovenWorldScale() : null) is { } zoom) SetPreferredWorldZoom(zoom); }

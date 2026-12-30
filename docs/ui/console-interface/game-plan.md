@@ -154,7 +154,7 @@ For a chance of success the word is "sure" at 100 and "too hard" at 0; for being
 
 | Part of the prototype | In the game today | What is built | Issue |
 | --- | --- | --- | --- |
-| LB: weapon ready or away | **There.** `ToggleCombatMode` (G `Combat/TerrainViewerCombatMode.cs`); leaving it can be refused under attack | The same | [#6616](https://github.com/Simarglok/arcanum-steamwoven/issues/6616) |
+| LB: weapon ready or away | **There.** `ToggleCombatMode` (G `Combat/TerrainViewerCombatMode.cs`); leaving it can be refused under attack | **Built**, the same, outside a round. **Differs:** in the game no round ends by itself, so in the hero's turn, with nothing meant and nobody fighting him, B puts the weapon away | [#6616](https://github.com/Simarglok/arcanum-steamwoven/issues/6616) |
 | Rounds begin with the fight; fast rounds | **There.** `ToggleTurnBased`, option Default Combat Mode with three values (P `AreaGameOptions.cs`) | The same. Which value a pad starts with: [below](#owner-decisions) | [#6626](https://github.com/Simarglok/arcanum-steamwoven/issues/6626) |
 | Marker moves by cells; what a way costs | **There** without a picture: `AreaActionPointPreview.Cost` and `PathSteps` (W `Combat/`), way and blow together. **Differs:** counted for at most 8 steps, as the original does for its lamps | **Built:** `PadTurn` (W `Pad/`) plans the whole way as the hero walks it and prices it with `TurnBasedRules`: 2 a step, 1 for a run. The lamps keep the original's number, the pad shows its own | [#6614](https://github.com/Simarglok/arcanum-steamwoven/issues/6614) |
 | The way is drawn, the reach is shaded | **Missing**, for the mouse too. The cells within reach are told by `PadTurn.Reach`; all of them at once took up to 185 ms in a debug build | **Built** for the pad alone ([how](../../input/controller-schemes.md#the-turn-arc-gpad-6615)). The cells are asked in parts, 3 ms a frame (`PadTurn.BeginReach`), once for a place and its points | [#6614](https://github.com/Simarglok/arcanum-steamwoven/issues/6614), [#6615](https://github.com/Simarglok/arcanum-steamwoven/issues/6615) |
@@ -167,7 +167,7 @@ For a chance of success the word is "sure" at 100 and "too hard" at 0; for being
 | Order of turns | **There.** `TurnOrderRules.Window` (P `Hud/CombatHud.cs`); **by rule mode:** Original shows none (`TurnOrderListHidden`) | **Built**, the same answer for the pad | [#6615](https://github.com/Simarglok/arcanum-steamwoven/issues/6615) |
 | No talk, trade, rest in a round | **There** in its own way: a press on a living one is an attack; rest and the map of the land refuse under attack | The refusals of the game, not a list of ours | [#6615](https://github.com/Simarglok/arcanum-steamwoven/issues/6615) |
 | After the fight nobody heals by himself | **There** | Nothing | |
-| Fight without rounds | **There**, not in the prototype | Target and A as in calm play, slots as ever. Not recommended for the pad, not hidden | [#6616](https://github.com/Simarglok/arcanum-steamwoven/issues/6616) |
+| Fight without rounds | **There**, not in the prototype | **Built:** target and A as in calm play, the D-pad goes over the living, slots as ever; the world stands while the six other slots or a choice are open, as Pad Pause has it. Rounds are switched by Default Combat Mode in the options. Not recommended for the pad, not hidden | [#6616](https://github.com/Simarglok/arcanum-steamwoven/issues/6616) |
 
 ## Companions
 
