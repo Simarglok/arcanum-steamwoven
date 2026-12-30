@@ -147,7 +147,8 @@ SCROLL_ARROWS = {f"plate.{name}{state}": "scroll_arrow_build" for name in ("scrl
 # More parts with one writer, pictures of their own tasks: the sheet tabs' signs (ARC-UI-5961; the domes `plate.char_*_skills` are the round plate and stay fit's), the olive plates (ARC-UI-5981), the small stone buttons
 # (ARC-UI-3356), the whole lens rings (ARC-UI-5838) and the cycle buttons' ring (ARC-UI-5976).
 SHEET_TAB_SIGNS = {f"{kind}.char_{name}_skills{state}": "sheet_tab_signs" for name in ("common", "tech", "spells") for kind, state in (("glyph", ""), ("plate", "_hover"), ("plate", "_pressed"))}
-OWN_WRITERS = {**SHEET_TAB_SIGNS,
+POINTERS = {f"gauge.{name}": "pointer_build" for name in ("timepnts", "mt_apt", "scrllslidet", "scrllslideb")}     # ARC-UI-6768: small parts drawn as clean shapes
+OWN_WRITERS = {**SHEET_TAB_SIGNS, **POINTERS,
                **{f"plate.{name}{state}": "olive_plate" for name in ("oldchar_minus", "oldchar_plus", "followercycleleft", "followercycleright") for state in ("", "_hover", "_pressed")},
                **{f"plate.{name}{state}": "stone_sign" for name in ("spelltech_add", "spelltech_minus", "follow_scroll_up", "follow_scroll_up_off", "follow_scroll_dwn", "follow_scroll_dwn_off",
                                                                     "followerarrow_dwn", "followerarrow_up") for state in ("", "_hover", "_pressed")},

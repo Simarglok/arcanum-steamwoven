@@ -149,7 +149,7 @@ RULE_PARTS = {
     "gauge.followerframe_ft": ("504-FollowerFrame_FT", 0, "x"), "gauge.followerframe_hp": ("505-FollowerFrame_HP", 0, "x"), "gauge.followerframe_po": ("616-FollowerFrame_PO", 0, "x"),
     "gauge.followerframe_poison": ("x-followerframe_poison", 0, "x"), "gauge.xp_gaugemag": ("772-XP_GaugeMag", 0, "x"), "gauge.item_dam": ("256-Item_Dam", 8, "flat"),
     # small detailed parts the owner wanted built from the original itself (the generated ones shifted the tone by dE 11 to 35): the frame resampled smoothly, nothing redrawn
-    "gauge.scrllslidem1": ("787-ScrllSlideM1", 0, "smooth"), "gauge.timepnts": ("216-TimePnts", 0, "smooth"), "gauge.mt_apt": ("255-MT_Apt", 0, "smooth"),
+    "gauge.scrllslidem1": ("787-ScrllSlideM1", 0, "smooth"),
     "gauge.amo_rol": ("167-Amo_Rol", 0, "smooth"),
     # ARC-UI-5805: a lit section of the experience strip is a clear layer over the strip's own unlit unit: the burning tube and its red light, no ground, brass or steel of its own (`lit_section`)
     **{f"gauge.xp_pip{_n}": (FOLDER[f"xp_pip{_n}"], 0, "lit") for _n in range(1, 11)},
@@ -191,6 +191,8 @@ def coverage(manifest: dict | None = None) -> dict[str, str]:
         how[part] = f"copy of {source}"
     for part in fit.CLOCK_SKY:
         how[part] = "clock_fresco.py"
+    for part, writer in fit.POINTERS.items():
+        how[part] = f"{writer}.py"
     for part in RULE_PARTS:
         how[part] = "rule"
     return how
@@ -198,12 +200,17 @@ def coverage(manifest: dict | None = None) -> dict[str, str]:
 
 def provenance_of(part: str) -> str:
     """The `provenance` id of a part of the batch in the manifest: the fit record of a part the fit tool wrote, the rule record of a part made by rule."""
+    if part in fit.POINTERS:
+        return f"rule:{fit.POINTERS[part]}:{part}"
     return f"rule:gauge_kit:{part}" if part in RULE_PARTS else f"fit:{part}"
 
 
 def note_of(part: str, frames: int = 1) -> str:
     """The manifest note of a part of the batch (what it is made of, and what the original's frame sequence becomes)."""
     how = coverage()[part]
+    if part == "gauge.loadindicator":
+        return ("Codex collage gauge-watch, frame 0 of the original's 30; not drawn: owner decision 2026-12-31 (ARC-UI-6768), the load screen draws the HD pack's 601: "
+                "the pack's dial and hands in this part's case (watch_build.py)")
     if part in RULE_PARTS:
         folder, frame, axis = RULE_PARTS[part]
         text = ("the original's flat colour of the last damage frame; the nine frames are a linear ramp the runtime draws from the value" if axis == "flat"
@@ -213,12 +220,16 @@ def note_of(part: str, frames: int = 1) -> str:
         text += " (gauge_kit.py rule)"
     elif how.startswith("composite:"):
         text = ("the base master with the generated layer laid over it at the original's place (gauge_kit.py cut)")
+    elif part in fit.POINTERS:
+        text = "clean geometry through the original's pixel steps, in the original's own colours, made by pointer_build.py (ARC-UI-6768); no Codex"
     elif part in fit.CLOCK_SKY:
         text = "made by clock_fresco.py (ARC-UI-5921)"
     elif part in COPIES:
         text = f"the same picture as {COPIES[part]} (the originals differ in 5 of 7800 pixels; ON is unused)"
     else:
         text = f"Codex collage {how.split(':', 1)[1].split(' ')[0]}, cut and fitted (gauge_kit.py cut)"
+        if part == "gauge.skilgauge":
+            text += "; its first columns in the light of the others (slider_end.py, ARC-UI-6768)"
     if frames > 1 and part != "gauge.item_dam":
         text += f"; frame 0 of the original's {frames}, the runtime draws the value (SWI-KIT-6)"
     return text
@@ -666,6 +677,9 @@ def cut_group(group: Group, local: Path, frames: Path, dry: bool, manifest: dict
         image = cell_image(path, found[cell["id"]], cell)
         cache[group.gid].setdefault("images", {})[cell["id"]] = image
         if cell["part"] is None or cell["mode"] == "placed":
+            continue
+        if cell["part"] in fit.POINTERS:
+            print(f"{cell['part']}: passed by, pointer_build.py makes it (ARC-UI-6768)")
             continue
         if cell["part"] in fit.CLOCK_SKY:
             print(f"{cell['part']}: passed by, clock_fresco.py makes it (ARC-UI-5921)")
