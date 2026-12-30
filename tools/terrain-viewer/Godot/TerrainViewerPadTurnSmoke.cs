@@ -357,12 +357,18 @@ public partial class ViewerToolsApp
                     PadTurnRequire(InventoryOpen && _gameCursorItem is null && Texts().Contains(PadTurnWords.FewPoints, StringComparison.Ordinal), $"{look}: A says it too: {State()}");
                     EndInventory(); await Go(4);
                     // From a slot the choice opens, and there A throws nothing.
-                    PadTurnRequire(HoldItemOnGameCursor(bomb, "hotkey") is null, $"{look}: the thing in hand");
+                    PadTurnRequire(session.AssignHotkey(session.Version, 2, HotkeyEntry.ForItem(bomb)).Disposition == GameSessionDisposition.Changed, $"{look}: {bomb} lies on RB");
+                    await Go(20);
+                    PadTurnRequire(_pad._bar.Slots[2].Why?.Short == "few points", $"{look}: the slot is grey, '{_pad._bar.Slots[2].Why?.Short}': {State()}");
+                    await Press(JoyButton.RightShoulder);
                     await Go(8);
+                    PadTurnRequire(_gameCursorItem?.Item == bomb, $"{look}: the thing in hand: {State()}");
                     PadTurnRequire(_pad.Layers.Top is PadChoicePage && Texts().Contains(PadTurnWords.FewPoints, StringComparison.Ordinal), $"{look}: the choice says it: {State()}");
                     await Press(JoyButton.A); await Go(4);
                     PadTurnRequire(_gameCursorItem?.Item == bomb && HeroRunsHost()?.ThrowRun is null && session.QueryCombatSubturnStarts() == turnNow && Round() is { ActionPoints: 1 }, $"{look}: A throws nothing and the turn goes on: {State()}");
                     await Press(JoyButton.B);
+                    session.ClearHotkey(session.Version, 2);
+                    PadTurnRequire(session.QueryHeroGrid().Items.Any(item => item.Entity == bomb), $"{look}: from the slot it is in the bag again: {State()}");
                     session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
                     await Go(8);
                     await End(look);
@@ -408,7 +414,7 @@ public partial class ViewerToolsApp
             _turnBasedSetting = turnBased;
             if (HeroInCombatMode) session.SetCombatMode(session.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
             CancelAreaAttack(null); HeroRunsHost()?.LoseAll("SMOKE_PAD_TURN");
-            for (var i = 0; i < 2; i++) { if (hotkeys[i].IsEmpty) session.ClearHotkey(session.Version, i); else session.AssignHotkey(session.Version, i, hotkeys[i]); }
+            for (var i = 0; i < 3; i++) { if (hotkeys[i].IsEmpty) session.ClearHotkey(session.Version, i); else session.AssignHotkey(session.Version, i, hotkeys[i]); }
             if (HeroConcealed) session.ToggleHeroConcealment(session.Version);
             session.SelectRules(rules);
             foreach (var life in lives) session.Heal(session.Version, life, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });

@@ -252,7 +252,8 @@ public partial class ViewerToolsApp
                 async Task FromBag(string what)
                 {
                     OpenInventory();
-                    for (var i = 0; i < 40 && _pad.Layers.Top is not PadBagPage; i++) await Frames(1); // frames: the page follows its window in the next ones
+                    // frames: the page follows its window in the next ones
+                    for (var i = 0; i < 40 && _pad.Layers.Top is not PadBagPage; i++) await Frames(1);
                     PadChoiceRequire(_pad.Layers.Top is PadBagPage, $"{what}: the bag on the pad: " + State());
                     _pad.Layers.SetFocus("bag " + bomb);
                     await Frames(2);
@@ -277,11 +278,26 @@ public partial class ViewerToolsApp
                 await Opened("bag throw", PadChoiceFor.Throw, "Throw");
                 PadChoiceRequire(await Choose(victim.Key), "the same one: " + State());
                 _lastHeldThrowForSelfTest = null;
-                await Press(JoyButton.A);
+                // Two presses in one frame: the first throws, and the second must not become another throw or a click in the world behind.
+                IPadChoicePort thrown = choice;
+                thrown.Press();
+                PadChoiceRequire(HeroRunsHost()?.ThrowRun?.Bottom.Item == bomb, "A begins the throw: " + State());
+                _worldRouteClick = "none";
+                thrown.Press();
+                PadChoiceRequire(_worldRouteClick == "none", $"the second press does nothing: {_worldRouteClick} " + State());
+                await Frames(2);
                 PadChoiceRequire(HeroRunsHost()?.ThrowRun?.Bottom.Item == bomb && _pad.Layers.Top is PadWorldPage, "A begins the throw and the choice is over: " + State());
-                // The second press is one in the world: it throws nothing more.
                 for (var i = 0; i < 200 && _lastHeldThrowForSelfTest is null; i++) AreaSmokeFrame();
                 PadChoiceRequire(_lastHeldThrowForSelfTest is not null && !InBag() && _gameCursorItem is null, "it is thrown once and gone from the bag: " + State());
+                Settle();
+                // A thing the hero cannot part with is refused on its slot, and the player is told.
+                var slot = session.QueryHotkeys().Entries[2];
+                var kept = PadThrownThing(data, PadChoiceRequire, item => _inventoryHost!.GridMoveItem(session, item, _areaKitGridMove) is { NoDrop: true } && _inventoryHost.UseFacts(session, item, _areaKitUse) is { CanUseBox: false, Wearable: false });
+                PadChoiceRequire(session.AssignHotkey(session.Version, 2, HotkeyEntry.ForItem(kept)).Disposition == GameSessionDisposition.Changed, $"{kept} lies on RB");
+                await Frames(20);
+                await Press(JoyButton.RightShoulder);
+                PadChoiceRequire(_gameCursorItem is null && _pad.Layers.Top is PadWorldPage && Texts().Any(text => text.StartsWith("You cannot throw ", StringComparison.Ordinal)), "the slot says that it cannot be thrown: " + State());
+                if (slot.IsEmpty) session.ClearHotkey(session.Version, 2); else session.AssignHotkey(session.Version, 2, slot);
                 Settle(); done.Add("bag throw");
             }
 
@@ -432,15 +448,16 @@ public partial class ViewerToolsApp
         GD.Print($"pad-choice {what}: {seen} of {choice.ThingsForSelfTest.Count} in the list are what the mouse's cursor takes there");
     }
 
-    // A thing of the game whose use is a throw, a grenade, in the hero's bag.
-    private string PadThrownThing(AreaSchematicData data, Action<bool, string> require)
+    // A thing of the game in the hero's bag, by what is wanted of it; without that one whose use is a throw, a grenade.
+    private string PadThrownThing(AreaSchematicData data, Action<bool, string> require, Func<string, bool>? wanted = null)
     {
         var session = _areaSession!;
+        wanted ??= item => _inventoryHost!.UseFacts(session, item, _areaKitUse) is { CanUseBox: true, UseIsThrow: true, Wearable: false };
         for (var number = 15000; number < 16000; number++)
         {
             if (data.Kind(number) is not { Type: SessionItemType.Generic }) continue;
             var item = TechSmokeGive(data, number);
-            if (_inventoryHost!.UseFacts(session, item, _areaKitUse) is { CanUseBox: true, UseIsThrow: true, Wearable: false } && session.QueryHeroGrid().Items.Any(placed => placed.Entity == item))
+            if (wanted(item) && session.QueryHeroGrid().Items.Any(placed => placed.Entity == item))
             {
                 GD.Print($"pad thrown thing {number} {item}");
                 SyncAreaInventory();
@@ -448,7 +465,7 @@ public partial class ViewerToolsApp
             }
             session.DestroyItem(session.Version, item, new ItemCondition(20, 0, 0, false));
         }
-        require(false, "the game has a thing whose use is a throw");
+        require(false, "the game has a thing for this throw");
         return string.Empty;
     }
 
