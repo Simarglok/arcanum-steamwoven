@@ -369,7 +369,7 @@ internal sealed class ViewerPad
         _world.Update(world || turn, InWorld, (_now.Buttons & ControllerButtons.A) != 0, ControllerNow, seconds, turn);
         Turn.Update(turn, ControllerNow);
         // Another one's turn, or the hero acts: what was open for an order goes.
-        if (turn && !Turn.Acts) { _world.Ask(null); OpenTargetMenu(false); Layers.Close(PadNamesPage.Id); Layers.Close(_turnPage.Question.Layer.Id); }
+        if (turn && !Turn.Acts) { _world.Ask(null); OpenTargetMenu(false); Layers.Close(PadNamesPage.Id); }
         if (Layers.Top == _worldPage.Question && !_worldPage.Question.Asked) _world.Ask(null);
         if (TargetMenuOpen && _world.Target is null) OpenTargetMenu(false);
         // With the mouse or a key in hand the player goes on without them.
