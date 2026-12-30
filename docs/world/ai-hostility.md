@@ -17,6 +17,7 @@ distance, faction-same (0x45D110, the reputation owner's `FactionSame`), the AI 
 will-kos script's verdict (point 22; the viewer runs it through `AreaUseScriptHost.RunWillKos`, ARC-AI-2821), the AI parameters 4, 10, 11 and 12, sight and hearing (`AwarenessRules`, slice I2), an
 NPC's danger record, its mind controller (0x459040) and the scan's rectangle query in the map's order. A stored handle the
 world no longer knows (a focus, source or enemy that left the map) counts as none.
+The decoy is the critter whose record holds the name number 6719 (`HostilityRules.DecoyName`, [the decoy as the AI sees it](../research/ledger/ARC-AI-6800.md)).
 
 | Rule | Original | What it decides |
 | --- | --- | --- |
