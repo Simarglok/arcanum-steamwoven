@@ -582,7 +582,7 @@ public sealed partial class GameSessionOwner
     }
 
     // ARC-COMBAT-1947: the prototype 15085, which 0x49B290 numbers 0x3AD9: 0x462930 looks for no other item of it.
-    private const int NoSpareLookupPrototype = 15085;
+    internal const int NoSpareLookupPrototype = 15085;
 
     /// <summary>
     /// ARC-COMBAT-1947 (the same-prototype finder of the hero's attack click): the first other item the hero holds with the wielded weapon's prototype, in the hero's list order (kit, taken, made), or null

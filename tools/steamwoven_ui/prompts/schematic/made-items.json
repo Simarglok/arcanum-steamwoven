@@ -1,0 +1,84 @@
+{
+ "note": "ARC-UI-6174: record pictures that show the item their schematic makes, where the original's picture shows another one (docs/ui/schematic-picture-differences.md). Read by schematic_made.py. Pictures are accepted ones below local/steamwoven-ui. 'places' puts the item's picture with its centre and height in units of the 295 x 225 record, 'cell' is a layout laid out by hand as a whole; 'alone' asks for the record in a picture of its own; 'more' are further references. Repairs of the returned drawing: 'wires' and 'cross_hatch' (master px), 'calm' (strips in units), 'tone_art' takes the ink tones of another record. 'base' and 'fuse' (master px) draw over an accepted record without a request.",
+ "companion": "outbox/ARC-UI-4240-r1a/art-536.png",
+ "style": ["picture.inv_mag_hat_scheme", "picture.magic_detector_scheme", "picture.s_vivifier", "picture.perception_booster_scheme", "picture.s_goggled_helmet", "picture.s_electro_armor"],
+ "strokes": "refs-extra/4240/style-pen-wash.png",
+ "records": {
+  "530": {
+   "item": "archive/ARC-UI-6181/final/inventory-4026.png",
+   "cell": "refs-extra/6174/layout-530.png",
+   "alone": true,
+   "cross_hatch": [
+    {"name": "strap, left end", "polygon": [[78, 360], [122, 360], [122, 452], [95, 462], [95, 565], [80, 570]], "even": 0.85, "keep": 0.6, "lift": 8, "density": 0.012, "angles": [20, 50, 110, 160]},
+    {"name": "strap, between vials 1 and 2", "polygon": [[248, 362], [342, 365], [342, 455], [308, 470], [308, 588], [275, 586], [275, 470], [248, 452]], "even": 0.85, "keep": 0.6, "lift": 8, "density": 0.012, "angles": [20, 50, 110, 160]},
+    {"name": "strap, between vials 2 and 3", "polygon": [[478, 368], [612, 372], [612, 462], [576, 476], [576, 600], [508, 598], [508, 474], [478, 460]], "even": 0.85, "keep": 0.6, "lift": 8, "density": 0.012, "angles": [20, 50, 110, 160]},
+    {"name": "strap, left of the hole", "polygon": [[748, 374], [868, 378], [905, 398], [930, 425], [880, 435], [835, 465], [820, 500], [832, 540], [880, 566], [925, 566], [880, 615], [778, 610], [778, 476], [748, 462]], "even": 0.85, "keep": 0.6, "lift": 8, "density": 0.012, "angles": [20, 50, 110, 160]},
+    {"name": "strap, right of the hole", "polygon": [[935, 425], [975, 465], [985, 500], [970, 545], [930, 575], [945, 540], [950, 500], [943, 460]], "even": 0.85, "keep": 0.6, "lift": 8, "density": 0.012, "angles": [20, 50, 110, 160]}],
+   "more": [
+    {
+     "slot": "HOLDER",
+     "path": "census/frames/530-hallicinite_scheme/f0.png",
+     "text": "HOLDER = the book's old small picture of the same holder on ruled paper (file holder.png): the feel of its rough, worn leather. Place, size and parts come from the LAYOUT; its paper and ruled lines are not drawn."
+    }
+   ],
+   "subject": "Hallucinite, a medicine of the game: THREE glass vials carried in a leather bandolier, that is a flat leather strap with three loops, lying on its side.",
+   "details": "(1) THE STRAP, x 0.05 to 0.95, y 0.41 to 0.82: a thick flat piece of old rough cowhide, cut straight at the left end, rounded to a blunt point at the right end, with ONE round punched hole near that end through which the flat ground is seen; a seam of coarse separate stitches runs along its whole edge. The leather is creased, scuffed, stained and cracked, darker towards its edges, with a cut edge that shows its thickness at the bottom and the right. (2) THREE LOOPS, short leather bands sewn to the strap with a row of stitches at each side; every loop arches over the middle of the glass body of one vial and holds it tight, with a dark contact shadow at its edges. (3) THREE VIALS of the same make, upright, one in each loop: the lower end of the glass body looks out below the loop and past the lower edge of the strap; above the loop the rest of the body and the shoulder lie on the strap, and the neck stands up freely above the strap's upper edge. The body is a tall square-cut glass bottle with bevelled edges and thick walls, filled with a dark liquid: a pale upright reflection of broken strokes at its left side, a darker right side. The neck is dark, in two steps, the upper one thinner, and ends in a plain rounded closed tip of the same width. No cap, no lid, no rim, no ring and no cork on the neck, no needle, no label, no buckle, no fourth vial. The vials touch the strap and lie in it; nothing floats."
+  },
+  "533": {
+   "item": "archive/ARC-UI-6192/final/inventory-2077.png",
+   "places": [{"center": [147.5, 112.5], "height": 126}],
+   "wires": [
+    {"name": "rod at the right, outer", "along": [[817, 328], [802, 378], [789, 424], [777, 468]], "width": 5.5},
+    {"name": "rod at the right, inner", "along": [[809, 333], [801, 352], [793, 392], [781, 436]], "width": 5},
+    {"name": "loop at the left", "along": [[204, 411], [188, 422], [178, 437], [175, 452], [178, 468], [188, 481], [203, 490]], "width": 6.5},
+    {"name": "cross wire of the loop", "along": [[177, 452], [205, 453], [238, 455]], "width": 5}],
+   "subject": "the Regenerative Jacket of the game: a short sleeveless leather corset with crossed straps and round devices, lying empty, without a wearer, seen from the front.",
+   "details": "(1) TWO SHOULDER FLAPS of thick leather that stand out to the left and to the right and end in points at the edges, each with a small round metal disc on a thin bent wire above it. (2) FOUR BROAD LEATHER STRAPS that cross the chest like an X and meet at a ring; each has a square metal buckle beside the ring; the two lower ones run round the sides and hang down as a curved tongue at the left and at the right. (3) THE RING in the middle: a round metal device, a pale thick rim, a dark ring in it and a small round lens in the centre. (4) THE BODY, with two thin parallel copper rods at its right edge: worn leather panels with seams; below the ring two short horizontal belts one under the other, each with one square buckle. (5) THIN COPPER WIRES in loose loops: three small loops at the upper right beside the strap, one loop at each outer side, two wide loops low on the belts. Dark openings under the shoulder flaps. Leather is creased, scuffed, with short strokes in several directions, never fur; every strap has thickness and a stitched edge; the wires are thin, even and unbroken. No sleeves, no collar, no coat tails, no skirt."
+  },
+  "553": {
+   "item": "archive/ARC-UI-6189/final/paper-2063.png",
+   "places": [{"center": [147.5, 112.5], "height": 212}],
+   "subject": "the Feather-Weight Chain of the game: a light sleeveless body armour, an open irregular net of heavy wire inside a leather edging, lying empty, without a wearer, in a view from the front.",
+   "details": "(1) THE NET: round and oval meshes of different size, each mesh a closed loop of thick round wire with its own light upper left side and dark lower right side, welded to its neighbours; large meshes on the chest at the left, small ones towards the middle and the shoulders. Through the small open holes at the shoulders and the sides the flat ground is seen, exactly where the LAYOUT shows it; the other holes are dark. Never a woven or knitted pattern, never scales. (2) THE EDGING: a smooth rounded leather binding along the wide neck opening and along both arm openings. (3) THREE SHORT LEATHER STRAPS one under the other on the right half of the chest, each with a square metal buckle at its left end and a small metal clip at its right end. (4) THE ROUND PLATE over the belly: a large rounded shield of very fine close mesh with small bright points, with a smooth raised rim all round it. (5) LOW AT THE LEFT two square buckles with two leather straps that hang down and end in small bent hooks; low at the right one more buckle with a strap beside the plate. No sleeves, no collar, no belt, no lacing."
+  },
+  "597": {
+   "item": "archive/ARC-UI-6218/final/inventory-9025.png",
+   "base": "archive/ARC-UI-4241/final/art-597-ink.png",
+   "fuse": {"width": 12.5, "sockets": [[547, 80], [392, 112], [530, 144]], "thread": [565, 17], "ropes": [
+    [[547, 80], [552, 50], [572, 24], [612, 13], [655, 24], [688, 72], [702, 150], [708, 240], [724, 325], [762, 410]],
+    [[392, 112], [396, 76], [430, 42], [500, 21], [566, 24]],
+    [[530, 144], [531, 104], [541, 58], [572, 24]]]}
+  },
+  "619": {
+   "item": "archive/ARC-UI-6219/final/inventory-2419.png",
+   "places": [{"center": [152, 113], "height": 212}],
+   "calm": [
+    {"name": "front band", "along": [[111.9, 52.2], [113.9, 38.9], [119.4, 26.4], [129.2, 14.4], [138.9, 9.7]], "width": 10.6, "spare": [[141.7, 8.6, 3.4], [132.8, 13.3, 3.4], [123.6, 22.5, 3.4], [116.7, 35.6, 3.4], [112.5, 47.8, 3.4]]},
+    {"name": "side band above the pivot", "along": [[155.6, 8.9], [172.2, 14.4], [184.7, 24.4], [195.8, 38.9], [204.2, 55.6], [208.9, 72.2], [211.7, 88.9], [212.8, 106.9]], "width": 10.0, "spare": [[171.7, 15.8, 3.4], [183.3, 23.1, 3.4], [194.7, 35.8, 3.4], [203.3, 52.8, 3.4], [207.8, 69.4, 3.4], [209.7, 86.1, 3.4], [210.8, 102.5, 3.4]]},
+    {"name": "side band below the pivot", "along": [[207.8, 150.0], [210.6, 172.2], [214.4, 194.4]], "width": 9.4, "spare": [[208.3, 159.2, 3.4], [210.3, 180.8, 3.4]]},
+    {"name": "upper rim", "along": [[83.3, 68.1], [97.2, 58.3], [113.9, 55.0], [133.3, 55.6], [152.8, 60.6], [175.0, 73.6], [194.4, 93.1], [206.1, 109.7]], "width": 4.4},
+    {"name": "lower rim", "along": [[83.3, 73.3], [100.0, 67.5], [119.4, 66.1], [138.9, 69.4], [161.1, 77.8], [183.3, 90.3], [202.8, 108.3]], "width": 2.8},
+    {"name": "chin panel", "along": [[118.1, 166.7], [122.8, 177.8], [127.2, 187.2]], "width": 10.6},
+    {"name": "chin panel, left", "along": [[115.6, 167.2], [119.4, 186.7]], "width": 3.9},
+    {"name": "chin slat 1", "along": [[85.8, 165.8], [87.8, 186.7]], "width": 2.2},
+    {"name": "chin slat 2", "along": [[93.3, 165.8], [97.2, 186.7]], "width": 3.9},
+    {"name": "chin slat 3", "along": [[102.8, 165.8], [108.6, 186.7]], "width": 5.0},
+    {"name": "chin side", "along": [[82.2, 166.7], [83.3, 183.9]], "width": 3.3},
+    {"name": "visor edge", "along": [[75.0, 121.1], [111.1, 121.1], [155.6, 122.2], [194.4, 125.6]], "width": 2.2}],
+   "subject": "the Helmet of Vision of the game: an old closed knight's helmet of plate steel with a raised visor, standing empty, without a wearer, turned a little to the left.",
+   "details": "(1) THE SKULL: a high round dome of plate steel with one riveted band over its top from front to back and one down its right side. (2) THE VISOR: a curved steel plate across the forehead, pushed up, with a rim along its upper edge and THREE upright slots at its left half; its lower edge comes forward like a peak. (3) THE FACE OPENING below it: a wide dark hollow, its back wall just to be seen in cross-hatching. (4) THE CHIN PIECE at the lower left of the opening: a low plate with FOUR short upright slots, its upper edge falling to the right. (5) THE PIVOT at the right side: a round steel boss with a short pointed pin. (6) THE COLLAR at the bottom: a wide band all round with a row of small round rivets, a little wider than the helmet. Steel is worn: curved hatching that follows the dome, scratches, dents, broken highlights on the upper left; the bands are darker leather or copper with their rivets. No nose guard, no cheek pieces, no plume."
+  },
+  "709": {
+   "item": "archive/ARC-UI-6218/final/inventory-9139.png",
+   "tone_art": 619,
+   "calm": [
+    {"name": "ribbon, left side", "along": [[86.9, 70.8], [90.3, 111.1], [97.8, 166.7], [103.3, 181.9]], "width": 15.0, "keep": 0.55, "wear": 0},
+    {"name": "ribbon, top left", "along": [[91.7, 66.7], [111.1, 58.9], [130.6, 55.0]], "width": 9.4, "keep": 0.55, "wear": 0}],
+   "cross_hatch": [
+    {"name": "right face, left of the ribbon", "polygon": [[497, 402], [678, 306], [668, 420], [676, 556], [700, 470], [716, 420], [735, 345], [800, 270], [802, 240], [880, 210], [797, 556], [503, 782]], "even": 0.35, "keep": 0.75, "lift": 14, "density": 0.015, "angles": [28, 32, -78]}],
+   "places": [{"center": [147.5, 113], "height": 212}],
+   "subject": "a gift box with a ribbon and a big bow, which the game calls the Time Bomb because it is a trick present; only the wrapped box is seen.",
+   "details": "(1) THE BOX: a cube in wrapping paper, seen from above at a corner, so that the top, the left front side and the right front side are seen; the right side lies in deep shadow, drawn as dense cross-hatching with the paper's folds just to be read. (2) THE PAPER: slightly creased, folded at the edges, thin fold lines, not wood and no boards. (3) THE RIBBON: one flat band over the top and down the left side, a second one across it and down the right side with a loose end; darker than the paper on the light sides. (4) THE BOW on the middle of the top: six or seven full loops of ribbon round a knot, each loop with its dark inside and a light on its fold. Nothing else: no clock, no wires, no tag, no letters."
+  }
+ }
+}

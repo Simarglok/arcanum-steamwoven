@@ -15,7 +15,8 @@ public enum HotkeyRefusal
     KindOnAnotherSlot,
 }
 
-/// <summary>What the hotkey bar takes from outside: the one rule for a drop of the mouse, a key and the gamepad.</summary>
+/// <summary>What the hotkey bar takes from outside: the one rule for a drop of the mouse, a key and the gamepad. The mouse and the window's keys
+/// also refuse a second thing of a kind over the slot that holds the first (<see cref="GameSessionOwner.QueryHotkeyHoldsSameKind"/>).</summary>
 internal static class SessionHotkeyFit
 {
     /// <summary>Why <paramref name="entry"/> cannot lie on <paramref name="slot"/>. A spell and a skill always can, a spell of a thing while the hero holds the thing.</summary>
@@ -29,7 +30,7 @@ internal static class SessionHotkeyFit
         if (entry.Kind != HotkeyKind.Item) return HotkeyRefusal.None;
         if (worn(item)) return HotkeyRefusal.Worn;
         if (kind.Type is SessionItemType.Ammo or SessionItemType.Gold) return HotkeyRefusal.GoldOrAmmunition;
-        return Enumerable.Range(0, hotkeys.Count).Any(i => i != slot && hotkeys[i] is { Kind: HotkeyKind.Item, Item: { } other } && (other == item || kindOf(other)?.Prototype == kind.Prototype))
+        return Enumerable.Range(0, hotkeys.Count).Any(i => i != slot && hotkeys[i] is { Kind: HotkeyKind.Item, Item: { } other } && (other == item || kind.Prototype != GameSessionOwner.NoSpareLookupPrototype && kindOf(other)?.Prototype == kind.Prototype))
             ? HotkeyRefusal.KindOnAnotherSlot : HotkeyRefusal.None;
     }
 
