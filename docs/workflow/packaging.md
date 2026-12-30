@@ -46,7 +46,8 @@ every line, stdout keeps PASS or FAIL). The builder is `tools/local_dev/package.
    on `PATH`, the Godot shell sentinel). The export log must show the pinned SDK, as for the export endpoints.
    A macOS export takes the arm64 half of Godot's template ([below](#the-macos-disk-image-arc-dev-5808)).
    Then the [licence texts](#licence-texts-arc-dev-6398) are written into the product.
-   Then [FFmpeg](#ffmpeg-in-the-packages-arc-dev-5788) is copied into the product and, on macOS, the bundle signed again.
+   Then [FFmpeg](#ffmpeg-in-the-packages-arc-dev-5788) is copied into the product; on macOS the
+   [icon for the system's styles](#the-macos-icon-in-the-systems-styles-arc-dev-3472) is added and the bundle signed again.
 4. macOS: the bundle has its executable, `codesign --verify --deep --strict` passes, the signature is ad-hoc, `lipo -archs`
    says `arm64` and no file in it holds code of another processor (ARC-DEV-5808).
    Windows (no signing step): `Arcanum Steamwoven.exe` is a PE x86-64 GUI executable whose version resource carries the
@@ -470,9 +471,8 @@ replaced while they played: `RESULT SKIP`);
   resources of the Windows `.exe` (16 to 256 px); both were read back from the built player packages. The same setting
   is the one Godot reads at start for the running program's window, Dock and taskbar icon (not yet seen on screen,
   [#3469](https://github.com/Simarglok/arcanum-steamwoven/issues/3469)). The presets leave `application/icon` empty,
-  since a preset's icon would win. The icon macOS 27 reports for the `.app` (the one Finder shows) has a grey rounded
-  tile, drawn by the system behind the transparent ground (other versions not checked;
-  [#3468](https://github.com/Simarglok/arcanum-steamwoven/issues/3468)).
+  since a preset's icon would win. On macOS 26 and later the [compiled icon](#the-macos-icon-in-the-systems-styles-arc-dev-3472)
+  is shown instead of the `.icns`, which alone would stand on a grey tile of the system.
   The copy is made by the builder of the running checkout, so a checkout from before ARC-DEV-3457 must be updated before
   it packages a newer commit (`./arcanum daily` runs the packaged commit's own builder).
   Source runs, the endpoint exports and the start-up splash keep Godot's logo
@@ -486,6 +486,24 @@ replaced while they played: `RESULT SKIP`);
   (`PublishReadyToRun` in the viewer project for the `ExportRelease` configuration), so the first use of a window or a
   rule does not wait for the JIT compiler. It made the macOS app, universal then, about 80 MB larger, and the first export
   downloads the matching `Microsoft.NETCore.App.Crossgen2` package from NuGet; a source run is unchanged.
+
+### The macOS icon in the system's styles (ARC-DEV-3472)
+
+macOS 26 and later draw an app icon on a tile in the icon style the user chose (Default, Dark, Clear, Tinted). The
+macOS packages (player, candidate, profiling) carry the icon for that beside Godot's `icon.icns`:
+
+- Source: [`assets/app-icon/AppIcon.icon`](../../assets/app-icon/README.md#the-macos-icon-document), a parchment tile, in the Dark
+  style an iron one (owner's choice, ARC-DEV-3468). The builder adds the wheel, the commit's
+  `steamwoven-icon-1024.png`, to a temporary copy.
+- After the export `xcrun actool` compiles it (log `actool.log`); `Assets.car` goes into `Contents/Resources` and
+  `Info.plist` gets `CFBundleIconName` = `AppIcon`. Then the bundle is signed.
+- **Needs Xcode 26 or later**, selected with `xcode-select`. The builder looks for `actool` before the build
+  (`find-actool.log`): without it, or when it makes no `Assets.car`, the package fails and nothing is installed. A Windows
+  package needs none, and a commit from before the icon document is built without it, with a note.
+- **Older macOS**: the compile's minimum is macOS 13, so `actool` also puts plain pictures of the icon on its parchment tile into
+  `Assets.car`, and `icon.icns` with `CFBundleIconFile` stays. How macOS 13 to 15 show it was not checked (no such Mac).
+- Godot 4.7 has an export option for this (`application/liquid_glass_icon`). It is left empty: it takes the
+  path of `actool` from the editor's settings, which belong to the machine, and this step fails with a clear message instead.
 
 ## Not done
 
