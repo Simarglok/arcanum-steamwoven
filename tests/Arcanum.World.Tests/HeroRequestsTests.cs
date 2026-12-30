@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -8,6 +9,8 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class HeroRequestsTests
 {
+    private static readonly AreaObjectKey Foe = new("s", 1, AreaSourceKind.Static, 0, 1, 2, "foe", 1);
+
     private sealed class Hero : IHeroActions
     {
         public HeroFacts State = new(new CellCoord(10, 10), 5, true, 0, false, false, false);
@@ -35,19 +38,19 @@ public sealed class HeroRequestsTests
         public bool StartPickup(string target, bool run, bool noWalk) { Calls.Add($"pickup {target} run={run}{(noWalk ? " nowalk" : "")}"); return TalkStarts; }
         public bool StartAttack(string target, bool run) { Calls.Add($"attack {target} run={run}"); return TalkStarts; }
         public bool StartAttemptAttack(string target) { Calls.Add($"attempt {target}"); return TalkStarts; }
-        public bool StartLockpick(string portal, string item) { Calls.Add($"lockpick {portal} {item}"); return TalkStarts; }
-        public bool StartPickPocket(string victim, string item, bool plant) { Calls.Add($"pickpocket {victim} {item} plant={plant}"); return TalkStarts; }
+        public bool StartLockpick(string portal, string item, bool run) { Calls.Add($"lockpick {portal} {item} run={run}"); return TalkStarts; }
+        public bool StartPickPocket(string victim, string item, bool plant, bool run) { Calls.Add($"pickpocket {victim} {item} plant={plant} run={run}"); return TalkStarts; }
         public bool StartCast(int run, string? target) { Calls.Add($"cast {run} {target}"); return TalkStarts; }
         public HeroStartContext Context;
         public bool Queues = true;
-        public HeroStartContext StartContext(HeroClickGoal goal, string? target, string? item = null) => Context;
+        public HeroStartContext StartContext(HeroClickGoal goal, string? target, string? item = null, AreaObjectKey? pressed = null) => Context;
         public bool QueueGoal(HeroClickGoal goal, string target) { Calls.Add($"queue {goal} {target}"); return Queues; }
         public void ApplyClickFlags(bool shift, bool nearOccupied) => Calls.Add($"flags shift={shift} near={nearOccupied}");
         public bool InterruptRefused;
         public bool StartInterruptRefused => InterruptRefused;
-        public bool StartThrow(string item, CellCoord tile) { Calls.Add($"throw {item} {tile.X},{tile.Y}"); return TalkStarts; }
+        public bool StartThrow(string item, CellCoord tile, AreaObjectKey? pressed) { Calls.Add($"throw {item} {tile.X},{tile.Y}"); return TalkStarts; }
         public bool StartUseItem(string item, string target, bool run, bool noWalk) { Calls.Add($"use-item {item} {target} run={run} nowalk={noWalk}"); return TalkStarts; }
-        public bool StartUseItemOnTile(string item, CellCoord tile) { Calls.Add($"use-item-tile {item} {tile.X},{tile.Y}"); return TalkStarts; }
+        public bool StartUseItemOnTile(string item, CellCoord tile, bool run) { Calls.Add($"use-item-tile {item} {tile.X},{tile.Y} run={run}"); return TalkStarts; }
     }
 
     [TestMethod]
@@ -515,7 +518,7 @@ public sealed class HeroRequestsTests
     public void AThrowRequestStartsTheThrowGoalAtTheTile()
     {
         var hero = new Hero();
-        var result = new HeroRequestHost(hero).Apply(new ThrowRequest("kit:7", new(14, 10)));
+        var result = new HeroRequestHost(hero).Apply(new ThrowRequest("kit:7", new(14, 10), null));
         Assert.AreEqual(HeroRequestOutcome.Done, result.Outcome);
         CollectionAssert.AreEqual(new[] { "throw kit:7 14,10" }, hero.Calls);
     }
@@ -523,11 +526,46 @@ public sealed class HeroRequestsTests
     [TestMethod]
     public void AThrowTheGateRefusesIsARefusalAndAnInactiveHeroIgnoresIt()
     {
-        Assert.AreEqual(HeroRequestOutcome.Refused, new HeroRequestHost(new Hero { TalkStarts = false }).Apply(new ThrowRequest("kit:7", new(14, 10))).Outcome);
+        Assert.AreEqual(HeroRequestOutcome.Refused, new HeroRequestHost(new Hero { TalkStarts = false }).Apply(new ThrowRequest("kit:7", new(14, 10), null)).Outcome);
         var down = new Hero { State = new(new CellCoord(10, 10), 0, false, 0, false, false, false) };
-        var result = new HeroRequestHost(down).Apply(new ThrowRequest("kit:7", new(14, 10)));
+        var result = new HeroRequestHost(down).Apply(new ThrowRequest("kit:7", new(14, 10), null));
         Assert.AreEqual(HeroRequestOutcome.Ignored, result.Outcome);
         Assert.AreEqual(0, down.Calls.Count);
+    }
+
+    // The starters of the item uses (0x435450, 0x4355F0) and of the throw at a tile (0x434F80) ask for no main run; the press on an object does (0x54ED30).
+    [TestMethod]
+    public void InARoundAWalkingHeroStartsAnItemUseAndAThrowAtATileButNoThrowAtAnObject()
+    {
+        foreach (var (request, call) in new (HeroRequest, string)[]
+        {
+            (new UseItemRequest("kit:3", "npc:2", false, false), "use-item kit:3 npc:2 run=True nowalk=False"), (new UseItemOnTileRequest("kit:3", new(3, 4)), "use-item-tile kit:3 3,4 run=False"),
+            (new ThrowRequest("kit:7", new(14, 10), null), "throw kit:7 14,10"),
+        })
+        {
+            var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 2, true, InRound: true, IsCurrentParticipant: true), Context = new(false, 1, false, false) };
+            Assert.AreEqual(HeroRequestOutcome.Done, new HeroRequestHost(hero).Apply(request).Outcome, call);
+            CollectionAssert.AreEqual(new[] { call }, hero.Calls);
+        }
+        var press = new Hero { State = new(new CellCoord(10, 10), 5, true, 2, true, InRound: true, IsCurrentParticipant: true), Context = new(false, 1, false, false) };
+        var refused = new HeroRequestHost(press).Apply(new ThrowRequest("kit:7", new(14, 10), Foe));
+        Assert.AreEqual((HeroRequestOutcome.Ignored, (HeroClickStart?)HeroClickStart.FlagsOnly), (refused.Outcome, refused.Start));
+        Assert.AreEqual(0, press.Calls.Count);
+    }
+
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(false, false)]
+    public void AnEqualThrowAtATileThatIsQueuedIsRefusedWhateverTheAutoAttackOptionSays(bool autoAttack, bool round)
+    {
+        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 3, true, round, round), Input = new(false, false, autoAttack), Context = new(true, 0, false, false) };
+        Assert.AreEqual(HeroRequestOutcome.Ignored, new HeroRequestHost(hero).Apply(new ThrowRequest("kit:7", new(14, 10), null)).Outcome);
+        Assert.AreEqual(0, hero.Calls.Count);
+        // The press on an object reads the option out of a round: with it off the same order interrupts and starts again.
+        var press = new HeroRequestHost(hero).Apply(new ThrowRequest("kit:7", new(14, 10), Foe));
+        Assert.AreEqual(!round && !autoAttack ? HeroRequestOutcome.Done : HeroRequestOutcome.Ignored, press.Outcome);
     }
 
     // ARC-DEV-183 (MIG13 S12c): the cast request.
@@ -549,7 +587,7 @@ public sealed class HeroRequestsTests
     {
         var hero = new Hero();
         Assert.AreEqual(HeroRequestOutcome.Done, new HeroRequestHost(hero).Apply(new PickPocketRequest("npc:1", "item:1", Plant: true)).Outcome);
-        CollectionAssert.AreEqual(new[] { "pickpocket npc:1 item:1 plant=True" }, hero.Calls);
+        CollectionAssert.AreEqual(new[] { "pickpocket npc:1 item:1 plant=True run=False" }, hero.Calls);
         Assert.AreEqual(HeroRequestOutcome.Refused, new HeroRequestHost(new Hero { TalkStarts = false }).Apply(new PickPocketRequest("npc:1", "item:1", false)).Outcome);
         var down = new Hero { State = new(new CellCoord(10, 10), 0, false, 0, false, false, false) };
         Assert.AreEqual(HeroRequestOutcome.Ignored, new HeroRequestHost(down).Apply(new PickPocketRequest("npc:1", "item:1", false)).Outcome);
@@ -561,7 +599,7 @@ public sealed class HeroRequestsTests
     {
         var hero = new Hero();
         Assert.AreEqual(HeroRequestOutcome.Done, new HeroRequestHost(hero).Apply(new LockpickRequest("door:1", "item:picks")).Outcome);
-        CollectionAssert.AreEqual(new[] { "lockpick door:1 item:picks" }, hero.Calls);
+        CollectionAssert.AreEqual(new[] { "lockpick door:1 item:picks run=False" }, hero.Calls);
         Assert.AreEqual(HeroRequestOutcome.Refused, new HeroRequestHost(new Hero { TalkStarts = false }).Apply(new LockpickRequest("door:1", "item:picks")).Outcome);
         var down = new Hero { State = new(new CellCoord(10, 10), 0, false, 0, false, false, false) };
         Assert.AreEqual(HeroRequestOutcome.Ignored, new HeroRequestHost(down).Apply(new LockpickRequest("door:1", "item:picks")).Outcome);
@@ -653,7 +691,7 @@ public sealed class HeroRequestsTests
     // ---- ARC-DEV-365 (T-g): the item use goals 39 and 41 ----
 
     [TestMethod]
-    public void AnItemUseRequestStartsGoal39RunningByTheAlwaysRunRuleAndShiftSetsTheNoWalkFlag()
+    public void AnItemUseRequestStartsGoal39RunningAndShiftSetsTheNoWalkFlag()
     {
         var hero = new Hero { Input = new(AlwaysRunOption: false, NumLockRun: false) };
         var host = new HeroRequestHost(hero);
@@ -661,8 +699,38 @@ public sealed class HeroRequestsTests
         Assert.AreEqual((HeroRequestOutcome.Done, true), (result.Outcome, result.Run));
         CollectionAssert.AreEqual(new[] { "use-item kit:3 npc:2 run=True nowalk=True" }, hero.Calls);
         hero.Calls.Clear();
-        Assert.IsFalse(host.Apply(new UseItemRequest("kit:3", "npc:2", Ctrl: false, Shift: false)).Run);
-        CollectionAssert.AreEqual(new[] { "use-item kit:3 npc:2 run=False nowalk=False" }, hero.Calls);
+        Assert.IsTrue(host.Apply(new UseItemRequest("kit:3", "npc:2", Ctrl: false, Shift: false)).Run, "as a click on an object, with Always Run off");
+        CollectionAssert.AreEqual(new[] { "use-item kit:3 npc:2 run=True nowalk=False" }, hero.Calls);
+    }
+
+    // 0x462CC0 starts the healing at once and the cursor returns before its Shift test.
+    [TestMethod]
+    public void ShiftKeepsNoHealerFromWalkingUp()
+    {
+        var hero = new Hero { Input = new(AlwaysRunOption: true, NumLockRun: false) };
+        new HeroRequestHost(hero).Apply(new UseItemRequest("kit:3", "npc:2", Ctrl: false, Shift: true, Skill: true));
+        CollectionAssert.AreEqual(new[] { "use-item kit:3 npc:2 run=True nowalk=False" }, hero.Calls);
+    }
+
+    // The skill starters 0x4350F0 and 0x4352C0 ask the always-run rule 0x4304C0 for a player character; the use on a tile asks none in the original, which the host of the runs keeps (ledger R6718-2, R6718-3).
+    [TestMethod]
+    [DataRow(false, false, false, false)]
+    [DataRow(false, true, false, true)]
+    [DataRow(false, false, true, true)]
+    [DataRow(true, false, false, true)]
+    [DataRow(true, true, false, false)]
+    [DataRow(true, false, true, true)]
+    public void ASkillAndAUseOnATileRunByTheAlwaysRunRule(bool option, bool ctrl, bool numLock, bool runs)
+    {
+        foreach (var request in new HeroRequest[]
+        {
+            new PickPocketRequest("npc:1", "item:1", false, ctrl), new LockpickRequest("door:1", "item:picks", ctrl), new UseItemRequest("kit:3", "npc:2", ctrl, false, Skill: true), new UseItemOnTileRequest("kit:3", new(3, 4), ctrl),
+        })
+        {
+            var hero = new Hero { Input = new(option, numLock) };
+            Assert.AreEqual(HeroRequestOutcome.Done, new HeroRequestHost(hero).Apply(request).Outcome);
+            StringAssert.Contains(hero.Calls.Single(), $"run={runs}");
+        }
     }
 
     [TestMethod]
@@ -683,6 +751,6 @@ public sealed class HeroRequestsTests
         var hero = new Hero();
         var result = new HeroRequestHost(hero).Apply(new UseItemOnTileRequest("kit:3", new(3, 4)));
         Assert.AreEqual((HeroRequestOutcome.Done, false), (result.Outcome, result.Run));
-        CollectionAssert.AreEqual(new[] { "use-item-tile kit:3 3,4" }, hero.Calls);
+        CollectionAssert.AreEqual(new[] { "use-item-tile kit:3 3,4 run=False" }, hero.Calls);
     }
 }

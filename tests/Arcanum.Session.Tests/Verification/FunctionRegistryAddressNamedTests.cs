@@ -18,7 +18,7 @@ public sealed partial class FunctionRegistryTests
     private static readonly string[] AddressMethodClasses = ["host", "reference"];
 
     /// <summary>Number of <c>pending</c> rows in the file; lower it when a row is closed, never raise it (a new address-naming method is marked or exempt).</summary>
-    private const int PendingCeiling = 710;
+    private const int PendingCeiling = 709;
 
     /// <summary>A method whose summary names a census function, with the type that declares it.</summary>
     private sealed record AddressMethod(string File, string Type, string Member, bool Marked, int Line, IReadOnlyList<uint> Addresses);

@@ -103,6 +103,8 @@ public readonly record struct AreaItemAimForecast(CellCoord? WalksTo, int Cost)
     public bool OnGround { get; init; }
     /// <summary>The object is a door or a window.</summary>
     public bool Portal { get; init; }
+    /// <summary>The use is a skill, whose walk goes by the always-run rule (<see cref="UseItemRequest.Skill"/>).</summary>
+    public bool Skill { get; init; }
 }
 
 /// <summary>
@@ -272,10 +274,10 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         var name = live.ItemName(aim.Item);
         if (target is not null)
         {
-            var (decision, inRange) = OnObject(aim, target, caster);
+            var (decision, inRange, skill) = OnObject(aim, target, caster);
             live.Log($"ARC-DEV-365 aim-apply item={aim.Item} object={target} in-range={inRange} decision={decision}");
             if (decision == AreaItemAimObject.UseNow) { Notice(Use(aim.Item, aim.Facts, target, null)); return; }
-            var request = live.Requests.Apply(new UseItemRequest(aim.Item, target, ctrl, shift));
+            var request = live.Requests.Apply(new UseItemRequest(aim.Item, target, ctrl, shift, skill));
             Notice(request.Outcome == HeroRequestOutcome.Done ? $"{name}: walking to the target to use it (goal 39)" : $"not used: {name}: the use was refused ({request.Outcome})");
             return;
         }
@@ -285,20 +287,22 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         {
             case AreaItemAimTile.UseNow: Notice(Use(aim.Item, aim.Facts, null, tile)); break;
             case AreaItemAimTile.TrapGoal:
-                var started = live.Requests.Apply(new UseItemOnTileRequest(aim.Item, new(checked((int)tile.X), checked((int)tile.Y))));
+                var started = live.Requests.Apply(new UseItemOnTileRequest(aim.Item, new(checked((int)tile.X), checked((int)tile.Y)), ctrl));
                 Notice(started.Outcome == HeroRequestOutcome.Done ? $"{name}: walking to the tile to use it (goal 41)" : $"not used: {name}: the use was refused ({started.Outcome})");
                 break;
             default: Notice($"not used: {name} thrown at a tile with the item cursor is NOT READY"); break;
         }
     }
 
-    private (AreaItemAimObject Decision, bool InRange) OnObject(AreaItemAim aim, string target, SessionSpellCaster caster)
+    // Skill: the walk up is a skill's (a healing kit on somebody else), not the item use's of the original's goal 39.
+    private (AreaItemAimObject Decision, bool InRange, bool Skill) OnObject(AreaItemAim aim, string target, SessionSpellCaster caster)
     {
         var inRange = true;
         if (aim.Charged && aim.Spell is { } spell && live.Records is { } records && caster.Facts(SessionSpellCaster.Hero)?.Location is { } from && caster.Facts(target)?.Location is { } there)
             inRange = Math.Max(Math.Abs((long)from.X - there.X), Math.Abs((long)from.Y - there.Y)) <= records[spell].Data.Range;
         // ARC-UI-1127 (E8-g, IA14): a healing kit aimed at another critter is the heal skill goal 33 of the original (range 1: walk next to the target, then heal); Steamwoven walks with goal 39 (the same approach and range, IA14).
-        return (AreaItemAiming.ApplyOnObject(aim.Charged, inRange, aim.Facts.NoRangedUse, healsAnother: aim.Facts.HealingKit && !aim.Charged && target != AiSchedulerRules.Pc && caster.LifeTarget(target) is not null), inRange);
+        var heals = aim.Facts.HealingKit && !aim.Charged && target != AiSchedulerRules.Pc && caster.LifeTarget(target) is not null;
+        return (AreaItemAiming.ApplyOnObject(aim.Charged, inRange, aim.Facts.NoRangedUse, heals), inRange, heals && !aim.Facts.NoRangedUse);
     }
 
     /// <summary>What <see cref="Apply"/> would do with the cursor's item there, as far as the hero's points go; null where it does nothing. Nothing is done.</summary>
@@ -312,8 +316,9 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         {
             AreaItemAimTile.UseNow => new(null, cost), AreaItemAimTile.TrapGoal => new(new(checked((int)tile.X), checked((int)tile.Y)), cost) { OnGround = true }, _ => null,
         };
-        if (OnObject(aim, target, caster).Decision == AreaItemAimObject.UseNow) return new(null, cost);
-        return caster.Facts(target) is { Location: var at, Type: var type } && at != SpellLocation.None ? new(new(checked((int)at.X), checked((int)at.Y)), cost) { Portal = type == PortalType } : null;
+        var (decision, _, skill) = OnObject(aim, target, caster);
+        if (decision == AreaItemAimObject.UseNow) return new(null, cost);
+        return caster.Facts(target) is { Location: var at, Type: var type } && at != SpellLocation.None ? new(new(checked((int)at.X), checked((int)at.Y)), cost) { Portal = type == PortalType, Skill = skill } : null;
     }
 
     // As the use charges (AiExecutorRules.UseItemNow): a trap device takes nothing, magic is paid by each cast it begins, everything else takes the points of a use.
