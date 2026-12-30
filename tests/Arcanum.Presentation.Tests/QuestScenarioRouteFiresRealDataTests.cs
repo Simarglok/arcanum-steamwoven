@@ -71,7 +71,15 @@ public sealed class QuestScenarioRouteFiresRealDataTests
         {
             Assert.AreEqual(HeroRequestOutcome.Done, world.Actions.Requests.Apply(new WalkRequest(world.Chart.ToChart(new(goal.X, goal.Y)), false)).Outcome);
             var seen = new HashSet<CellCoord>();
-            for (var i = 0; i < 1200 && world.HeroCell != goal; i++) { world.Frames(1); seen.Add(world.HeroCell); each?.Invoke(); }
+            for (var i = 0; i < 1200 && world.HeroCell != goal; i++)
+            {
+                world.Frames(1);
+                seen.Add(world.HeroCell);
+                each?.Invoke();
+                // ARC-GPAD-6705: the camp's fight puts the hero into combat mode, where living critters hold its way, as in the client: an attacker in front of it ends the walk, and the player clicks again.
+                if (world.HeroCell != goal && world.Actions.Runs.WalkRun is null && world.Session.QueryCombatMode(SessionCombatant.Hero))
+                    world.Actions.Requests.Apply(new WalkRequest(world.Chart.ToChart(new(goal.X, goal.Y)), false));
+            }
             Assert.AreEqual(goal, world.HeroCell);
             world.WaitUntil(() => world.Actions.Runs.WalkRun is null, 200);
             return seen;
