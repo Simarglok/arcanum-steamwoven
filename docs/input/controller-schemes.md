@@ -530,7 +530,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 #### The companions and their orders (ARC-GPAD-6617)
 
 - **D-pad down** opens the page (`PadCompanionsPage`) over the world, which stands still; LT and D-pad down does the same. In [the turn](#the-turn-arc-gpad-6615) down alone aims, so there LT and down opens it. It opens while somebody follows the hero, or waits near enough to be called.
-- **Who** stands at the left: "Everyone", then the companions in the order of the portraits (`QueryParty().Followers`), the summoned ones too, each with health and fatigue as number and column, "down", "poisoned" and "too far to hear" (over 10 cells). D-pad left and right choose one.
+- **Who** stands at the left: "Everyone", then the companions in the order of the portraits (`QueryParty().Followers`), the summoned ones too, each with health and fatigue as number and column, "down", "poisoned" and "too far to hear" (over 10 cells). D-pad left and right choose one. One who dies or leaves while the page is open stays chosen as "no longer with you", with every order grey, until the player chooses another; "Everyone" says "nobody follows you" when the last one goes. So A never orders somebody who was not meant.
 - **What** stands at the right in the words of the game's own menu (`mes/follower_ui.mes`; a row it does not have is missing here too). Up and down choose, A orders and closes the page, B goes back.
 
 | Order | Mouse and keys | For everyone | For one |
