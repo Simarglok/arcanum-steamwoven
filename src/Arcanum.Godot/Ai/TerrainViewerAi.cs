@@ -229,7 +229,7 @@ public partial class TerrainViewerApp
             HeroPush = new AreaHeroPush(new ViewerHeroPush(this)),
             // ARC-DEV-126 (MIG12 S7): a dialog is no pause, so the NPC the hero talks with is the AI gate's conversation partner and stands still (TL: the gate's Conversation stop).
             ConversationPartner = ConversationPartnerEntity, HeroSwitchedOff = () => WorldMapTravelling,
-            ConversationEnded = npc => _conversationEndPending = npc,
+            ConversationEnded = npc => { _conversationEndPending = npc; DialogFlow.EndAccepted(npc); },
             HeroIdle = HeroIdleForRound,
             // ARC-WORLD-102: the spell answers and the casts go through the map's cast host; its eye candy times an NPC's casting goal.
             Spells = SpellCasterNow,

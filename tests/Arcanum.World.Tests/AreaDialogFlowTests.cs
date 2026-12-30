@@ -58,7 +58,7 @@ public sealed class AreaDialogFlowTests
 
     internal sealed class Live : IDialogFlowLive
     {
-        public bool HeroDown, Open, StaysInCombat, LeaveAsked, Held;
+        public bool HeroDown, Open, StaysInCombat, LeaveAsked, Held, Blocked;
         public List<string> Reports { get; } = [];
         public int Map = 1;
         public string? LastNotice;
@@ -70,7 +70,7 @@ public sealed class AreaDialogFlowTests
         public int ShownMap => Map;
         public bool ConversationOpen => Open;
         public bool HeroDownForDialog => HeroDown;
-        public bool ProgrammaticOpenBlocked => false;
+        public bool ProgrammaticOpenBlocked => Blocked;
         public bool HeroHeldInCombatMode => Held;
         public bool SpeakerSilentDead(AreaSpeaker speaker) => false;
         public bool CanStart(bool replaceWindows) => true;

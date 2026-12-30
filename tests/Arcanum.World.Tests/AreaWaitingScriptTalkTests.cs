@@ -3,6 +3,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -66,6 +67,8 @@ public sealed class AreaWaitingScriptTalkTests
             });
             Assert.AreEqual(GameSessionDisposition.Changed, set.Disposition, set.Failure.ToString());
         }
+
+        public void Kill(SessionLifeTarget target) => Assert.AreEqual(GameSessionDisposition.Changed, Session.Kill(Session.Version, target).Disposition);
 
         public void Dispose() => _fixture.Dispose();
     }
@@ -148,6 +151,74 @@ public sealed class AreaWaitingScriptTalkTests
     }
 
     [TestMethod]
+    [DataRow("fight")]
+    [DataRow("conversation")]
+    [DataRow("panel")]
+    public void Time_in_which_no_talk_could_open_does_not_make_it_older(string held)
+    {
+        using var s = new Scene(RuleMode.Steamwoven);
+        s.Blow();
+        s.Ask();
+        s.EndBlow();
+        void Hold(bool on) { if (held == "fight") s.Live.Held = on; else if (held == "conversation") s.Live.Open = on; else s.Live.Blocked = on; }
+        Hold(true);
+        s.Frame(10 * AreaWaitingTalks.LimitMs);
+        Assert.IsFalse(s.Opened);
+        Hold(false);
+        s.Frame();
+        Assert.IsTrue(s.Opened);
+    }
+
+    [TestMethod]
+    [DataRow("npc dead", 0)]
+    [DataRow("hero dead", 0)]
+    [DataRow("hero unconscious", 1)]
+    [DataRow("gate", 1)]
+    public void An_accepted_talk_is_refused_by_what_the_rest_of_the_pump_changed(string change, int waits)
+    {
+        using var s = new Scene(RuleMode.Steamwoven);
+        s.Ask();
+        Assert.IsNotNull(s.Flow.AcceptedPartner);
+        if (change == "npc dead") s.Kill(SessionLifeTarget.Critter(s.Npc, new(), LifeState.Unharmed));
+        else if (change == "hero dead") { s.Kill(SessionLifeTarget.Hero); s.Live.HeroDown = true; }
+        else if (change == "hero unconscious") s.Live.HeroDown = true;
+        else { s.Danger(DangerState.CombatFocus); s.Flow.EndAccepted("oid:another"); s.Flow.EndAccepted(s.Npc); }
+        s.Frame();
+        Assert.IsFalse(s.Opened);
+        Assert.IsNull(s.Flow.AcceptedPartner);
+        Assert.AreEqual(waits, s.Flow.Waiting.Count);
+        if (change == "gate") { s.Danger(DangerState.None); s.Frame(); Assert.IsTrue(s.Opened, "the fight is over"); }
+    }
+
+    [TestMethod]
+    public void A_panel_lets_the_npc_go_and_the_accepted_talk_is_tested_again_at_the_opening()
+    {
+        using var s = new Scene(RuleMode.Steamwoven);
+        s.Ask();
+        s.Live.Blocked = true;
+        s.Frame();
+        Assert.IsNotNull(s.Flow.HeartbeatDialog, "it stays asked for");
+        Assert.IsNull(s.Flow.AcceptedPartner);
+        s.Blow();
+        s.Live.Blocked = false;
+        s.Frame();
+        Assert.IsFalse(s.Opened, "the blow that began behind the panel refuses it");
+        Assert.AreEqual(1, s.Flow.Waiting.Count);
+    }
+
+    [TestMethod]
+    public void The_can_speak_test_is_asked_before_the_combat_gate_so_its_interrupt_ends_the_npcs_walk()
+    {
+        using var s = new Scene(RuleMode.Original);
+        s.Ai.OrderWalk(s.Npc, new(40, 10));
+        Assert.IsNotNull(s.Ai.RunOf(s.Npc));
+        s.Live.Held = true;
+        s.Ask();
+        Assert.IsNull(s.Ai.RunOf(s.Npc));
+        CollectionAssert.AreEqual(new[] { "dialog-none" }, s.Live.Reports);
+    }
+
+    [TestMethod]
     [DataRow("dead")]
     [DataRow("map")]
     [DataRow("another game")]
@@ -157,7 +228,7 @@ public sealed class AreaWaitingScriptTalkTests
         s.Blow();
         s.Ask();
         Assert.AreEqual(1, s.Flow.Waiting.Count);
-        if (why == "dead") Assert.AreEqual(GameSessionDisposition.Changed, s.Session.Kill(s.Session.Version, SessionLifeTarget.Critter(s.Npc, new(), Arcanum.Simulation.Combat.LifeState.Unharmed)).Disposition);
+        if (why == "dead") s.Kill(SessionLifeTarget.Critter(s.Npc, new(), LifeState.Unharmed));
         else if (why == "map") s.Live.Map++;
         else s.Flow.ForgetAsked();
         s.Frame();
@@ -194,7 +265,6 @@ public sealed class AreaWaitingScriptTalkTests
         talks.Add(Talk("npc:a", 1), 100);
         talks.Add(Talk("npc:b", 1), 200);
         talks.Add(Talk("npc:a", 2), 300);
-        CollectionAssert.AreEqual(new[] { ("npc:b", 1, 200L), ("npc:a", 2, 300L) }, talks.All.Select(t => (t.Talk.Npc!.Value.Code, t.Talk.Line, t.SinceMs)).ToArray());
-        Assert.IsTrue(AreaWaitingTalks.TooOld(300, 299), "another world's clock");
+        CollectionAssert.AreEqual(new[] { ("npc:b", 1), ("npc:a", 2) }, talks.All.Select(t => (t.Talk.Npc!.Value.Code, t.Talk.Line)).ToArray());
     }
 }

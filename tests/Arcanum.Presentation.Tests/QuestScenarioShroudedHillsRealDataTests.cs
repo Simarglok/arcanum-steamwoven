@@ -209,22 +209,32 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     ];
 
     /// <summary>
-    /// Under the Original rules the talk is asked for while Doc still has the last robber as his focus, is refused and never asked again; a click on him opens the same payment talk (ledger R6729-2, R6729-4).
+    /// The payment talk is asked for while Doc still has the last robber as his focus. Under the Original rules it is refused and never asked again (ledger R6729-2, R6729-4). In both rule modes a click on him opens the same
+    /// talk: also after a load dropped the waiting one, and a click while it waits opens it once.
     /// </summary>
     [TestMethod, TestCategory("RealData")]
-    public void Under_the_original_rules_the_payment_talk_is_lost_and_a_click_opens_it()
+    [DataRow(RuleMode.Original, false, DisplayName = "Original: lost, then a click")]
+    [DataRow(RuleMode.Steamwoven, true, DisplayName = "Steamwoven: dropped by a load, then a click")]
+    [DataRow(RuleMode.Steamwoven, false, DisplayName = "Steamwoven: a click while it waits")]
+    public void A_click_on_Doc_opens_the_payment_talk(RuleMode mode, bool dropped)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required."); return; }
         using var world = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
         foreach (var step in Prefix()[..^1]) step.Act(world);
-        world.UseRules(RuleMode.Original);
+        world.UseRules(mode);
         var from = world.Log.Events.Count;
-        Fight(world, () => world.Log.Events.Skip(from).Any(e => e.Event is { Kind: "heartbeat-talk", Subject: "1280" }));
-        world.Wait(100);
-        QuestEvent[] talk = [.. world.Log.Events.Skip(from).Select(e => e.Event).Where(e => e.Subject == "1280" && e.Kind is ("heartbeat-talk" or "dialog-none" or "dialog-waits" or "dialog-open"))];
-        CollectionAssert.AreEqual(new QuestEvent[] { new("heartbeat-talk", "1280", "1280:2"), new("dialog-none", "1280", "DialogStartRefused") }, talk);
-        Assert.IsTrue(world.TalkTo(Doc));
+        QuestEvent[] Talk() => [.. world.Log.Events.Skip(from).Select(e => e.Event).Where(e => e.Subject == "1280" && e.Kind is ("heartbeat-talk" or "dialog-none" or "dialog-waits" or "dialog-open"))];
+        Fight(world, () => Talk().Length > 0);
+        if (dropped) world.Dialog.Flow.ForgetAsked();
+        if (dropped || mode == RuleMode.Original) world.Wait(100);
+        if (mode == RuleMode.Original) CollectionAssert.AreEqual(new QuestEvent[] { new("heartbeat-talk", "1280", "1280:2"), new("dialog-none", "1280", "DialogStartRefused") }, Talk());
+        else CollectionAssert.AreEqual(new QuestEvent[] { new("heartbeat-talk", "1280", "1280:2"), new("dialog-waits", "1280") }, Talk());
+        world.TalkTo(Doc);
+        Assert.IsTrue(world.WaitUntil(() => world.Dialog.Open is not null, 100));
         Assert.IsTrue(world.Dialog.Open?.Options.Any(o => o.ResponseId.Value == PaymentReplies[0]), "the payment talk's first reply");
+        world.Wait(20);
+        Assert.AreEqual(1, Talk().Count(e => e.Kind == "dialog-open"));
+        Assert.AreEqual(0, world.Dialog.Flow.Waiting.Count);
     }
 
     [TestMethod, TestCategory("RealData")]

@@ -140,7 +140,7 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
                 live.Notice("no dialog: the hero is dead or unconscious");
                 live.Log($"ARC-UI-2030 dialog start refused: hero down script={speaker.ScriptId}");
             }
-            return StartAnswer.NotNow;
+            return live.CanSpeak.HeroDead ? StartAnswer.Never : StartAnswer.NotNow;
         }
         var answer = live.CanSpeak.DialogStart(speaker);
         if (answer != CanSpeakRules.Free)
@@ -268,12 +268,13 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
     /// </summary>
     public void BeginScriptedConversation(AreaSpeaker speaker, ScrDialogStart dialog) => BeginScripted(speaker, dialog, accepted: false);
 
-    // accepted: the tests before the combat-mode leave were asked already, at the script's moment or for a talk that waited.
+    // accepted: the tests before the combat-mode leave were asked already, at the script's moment or for a talk that waited. What the rest of the pump may have changed since is asked again, without the interrupt: a hero
+    // that fell and an NPC that can no longer speak.
     private void BeginScripted(AreaSpeaker speaker, ScrDialogStart dialog, bool accepted)
     {
         if (live.ScriptedStartHeld(dialog, speaker)) return;
         if (live.HostOf(speaker) is not { } host) { live.Notice($"dialog NPC script {speaker.ScriptId} has no host here"); live.Refresh(); return; }
-        var answer = accepted ? StartAnswer.Free : Judge(speaker);
+        var answer = accepted && !live.HeroDownForDialog && live.CanSpeak.StillAble(speaker) ? StartAnswer.Free : Judge(speaker);
         if (answer == StartAnswer.Free && !live.LeaveCombatModeForDialog()) answer = StartAnswer.NotNow;
         if (answer != StartAnswer.Free) { TakeRefusal(speaker, dialog, answer); return; }
         live.Quarantine();
@@ -322,11 +323,20 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
         // An NPC the host does not list yet (a companion's or a created critter's speaker is admitted at the opening) is judged there.
         if (talk.Npc?.Map == live.ShownMap && live.Host?.ScriptedTalker(talk.Npc) is { } speaker)
         {
-            var answer = live.HeroHeldInCombatMode ? StartAnswer.NotNow : Judge(speaker);
+            var answer = Judge(speaker);
+            if (answer == StartAnswer.Free && live.HeroHeldInCombatMode) answer = StartAnswer.NotNow;
             if (answer != StartAnswer.Free) { TakeRefusal(speaker, talk, answer); return; }
             _accepted = true;
         }
         HeartbeatDialog = talk;
+    }
+
+    /// <summary>The AI gate ended the hero's conversation with <paramref name="npc"/>, who turned to a fight or fled (0x4A8570), before the accepted talk's window opened: the talk is refused after all.</summary>
+    public void EndAccepted(string npc)
+    {
+        if (AcceptedPartner != npc || HeartbeatDialog is not { } talk || live.Host?.ScriptedTalker(talk.Npc) is not { } speaker) return;
+        DropAsked();
+        TakeRefusal(speaker, talk, StartAnswer.NotNow);
     }
 
     // A refused script's talk: the original forgets it (nothing asks again); Steamwoven keeps one whose reason passes.
@@ -369,7 +379,8 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
             return;
         }
         // ARC-UI-1125: an open window does not hold it any more (the dialog opener replaces it); the panels outside the stack still do.
-        if (live.ProgrammaticOpenBlocked) return;
+        // The world may go on behind them, so the NPC is held no longer and the tests are asked again at the opening.
+        if (live.ProgrammaticOpenBlocked) { _accepted = false; return; }
         var accepted = _accepted;
         DropAsked();
         BeginScripted(talk, accepted);
@@ -384,18 +395,20 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
     // is asked first: the can-speak test ends the walk of an NPC that is free to talk.
     private void OpenWaiting()
     {
-        if (live.ProgrammaticOpenBlocked) return;
-        foreach (var (talk, since) in Waiting.All)
+        var held = live.ProgrammaticOpenBlocked || live.ConversationOpen || live.HeroHeldInCombatMode;
+        Waiting.Pass(live.CanSpeak.WorldMs, held);
+        foreach (var (talk, age) in Waiting.All)
         {
             if (talk.Npc is not { } npc) continue;
             var speaker = npc.Map == live.ShownMap ? live.Host?.ScriptedTalker(npc) : null;
-            if (speaker is null || AreaWaitingTalks.TooOld(since, live.CanSpeak.WorldMs) || !live.CanSpeak.HeartbeatNear(npc.Code)) { DropWaiting(talk, speaker); continue; }
-            if (live.ConversationOpen || live.HeroHeldInCombatMode) continue;
+            if (speaker is null || age > AreaWaitingTalks.LimitMs || !live.CanSpeak.HeartbeatNear(npc.Code)) { DropWaiting(talk, speaker); continue; }
+            // A talk opened in this loop holds the next.
+            if (held || live.ConversationOpen) continue;
             var answer = Judge(speaker, quiet: true);
             if (answer == StartAnswer.NotNow) continue;
             if (answer == StartAnswer.Never) { DropWaiting(talk, speaker); continue; }
             Waiting.Forget(npc.Code);
-            live.Log($"ARC-SCRIPT-6729 waiting script talk opens script={talk.Script} after={live.CanSpeak.WorldMs - since} npc={npc.Code}");
+            live.Log($"ARC-SCRIPT-6729 waiting script talk opens script={talk.Script} after={age} npc={npc.Code}");
             BeginScripted(speaker, talk, accepted: true);
         }
     }
