@@ -50,7 +50,7 @@ public partial class ViewerToolsApp
                 }
             if (found is not null) break;
         }
-        if (found is not var (door, stand, toward, slanting)) { GD.Print($"native-smoke {stage} NONE map={_readyMapName} doors={portals.All.Count(p => p.Art.Door)} (no free way through a shut door)"); return; }
+        if (found is not var (door, stand, toward, slanting)) { GD.Print($"native-smoke {stage} NONE map={_readyMapName} doors={portals.All.Count(p => p.Art.Door)} openable={portals.All.Count(p => p.Art.Door && !p.UnlockScript && portals.Decide(session, p) == AreaPortalUse.Opened)} (no free way through a shut door)"); return; }
 
         Vec2 Stick(NeighborDirection way) => (from x in new[] { -1, 0, 1 } from y in new[] { -1, 0, 1 } where (x, y) != (0, 0) select new Vec2(x, y).Normalized())
             .First(v => DiagnosticGridActor.Resolve(v, _worldSettings.InvertActorX, _worldSettings.InvertActorY) == way);
@@ -63,6 +63,9 @@ public partial class ViewerToolsApp
         }
         void Place(CellCoord at)
         {
+            // He leaves the doorway first: a door stays open while somebody stands on its tile.
+            AreaSmokePlace(map, at);
+            tenths = _areaSmokeTime * 10;
             for (var i = 0; i < 200 && (portals.Frame(session, door) != 0 || doors.GoalOf(door) is not null); i++) Frame(default);
             Require(portals.Frame(session, door) == 0 && doors.GoalOf(door) is null, $"the door is shut again: frame {portals.Frame(session, door)} goal {doors.GoalOf(door)}");
             AreaSmokePlace(map, at);
