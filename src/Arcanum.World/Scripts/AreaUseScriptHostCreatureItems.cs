@@ -31,7 +31,7 @@ public sealed partial class AreaUseScriptHost
         return null;
     }
 
-    /// <summary>The hit points of a lying item in percent of its maximum (0x4AB400), as the creature a script makes of it takes them (<see cref="CarryItemShare"/>); 100 for an item with no known hit points.</summary>
+    /// <summary>The hit points of a lying item in percent of its maximum (ledger TI5), as the creature a script makes of it takes them (<see cref="CarryItemShare"/>); 100 for an item with no known hit points.</summary>
     internal int ItemShare(SessionPlacedItem placed)
     {
         var loaded = Row(new((placed.Origin ?? placed.Map).RuntimeMap, placed.Entity)) is { } row && Arcanum.Data.Combat.CombatFieldReader.Read(row).Fields is { } fields ? SessionItemConditions.FromCombatFields(fields) : null;
