@@ -59,6 +59,18 @@ public sealed class PadHudTests
         Assert.AreEqual("Fatigue 41 of 50 | Health 52 of 60 | Bullets 24 | Day, 14:05 | Fate 2", Texts(Calm));
 
     [TestMethod]
+    public void The_order_of_the_turns_stands_free_and_marks_the_one_who_acts()
+    {
+        var facts = Full with { Order = [.. Enumerable.Range(0, 8).Select(i => (i % 2 == 0 ? "Magnus Shale" : "Wolf", i == 2))], OrderMore = 3 };
+        var elements = Elements(facts, "A long message that has more than one line of the place the messages have over the world.");
+        var order = elements.Where(element => element.Id.StartsWith("order", StringComparison.Ordinal)).ToArray();
+        Assert.AreEqual((9, "order 3", "+3"), (order.Length, order.Single(element => element.Marked).Id, order[^1].Text));
+        Assert.IsFalse(order.Any(one => elements.Any(other => other != one && Meet(one.Box, other.Box))), "beside everything else, and not over one another");
+        Assert.AreEqual(1, Elements(Calm with { Order = [("Magnus Shale", true)] }).Count(element => element.Text == "Magnus Shale" && element.Box.Width > Measure("Magnus Shale", 22, true)), "a name is whole where there is room");
+        Assert.IsFalse(Elements(Calm).Any(element => element.Id.StartsWith("order", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
     public void The_counter_names_what_it_counts()
     {
         foreach (var (icon, word) in new (int?, string)[] { (250, "Arrows 7"), (251, "Bullets 7"), (252, "Charges 7"), (253, "Fuel 7"), (469, "Mana 7"), (474, "Gold 7"), (null, "Ammunition 7") })

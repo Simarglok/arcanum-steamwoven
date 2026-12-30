@@ -195,7 +195,8 @@ public static class PadHud
         elements.Add(Label("clock", clock, Right - width, Top, Head, Clock));
         var armed = System.Numerics.BitOperations.PopCount((uint)facts.Fate.Armed);
         var fate = $"Fate {facts.Fate.Points}" + (armed > 0 ? $", {armed} armed" : "");
-        elements.Add(Label("fate", fate, Right - width - Gap - Wide(fate, Head), Top, Head, Clock));
+        var rightFrom = Right - width - Gap - Wide(fate, Head);
+        elements.Add(Label("fate", fate, rightFrom, Top, Head, Clock));
         var y = Top + Clock + Gap;
         RightLine([.. facts.Fights ? ["Combat"] : Array.Empty<string>(), .. facts.Prowls ? ["Prowling"] : Array.Empty<string>()], "sign");
         if (facts.News.Count > 0) RightLine(["New: " + string.Join(", ", facts.News)], "news");
@@ -205,7 +206,8 @@ public static class PadHud
         else if (facts.Acting is { } acting) elements.Add(Label("turn", acting + " acts", 388, 978, Head, Clock));
 
         // A name is cut only where all of them would not fit between the messages and the clock.
-        const double room = 876, middle = 1020;
+        const double middle = 1020;
+        var room = 2 * Math.Min(middle - 582, rightFrom - Gap - middle);
         var more = facts.OrderMore > 0 ? Wide("+" + facts.OrderMore, Text) + Gap : 0;
         double[] wide = [.. facts.Order.Select(row => Math.Min(Wide(row.Name, Text), Math.Floor((room - more) / facts.Order.Count) - Gap))];
         var at = Math.Round(middle - (wide.Sum(name => name + Gap) + more - Gap) / 2);

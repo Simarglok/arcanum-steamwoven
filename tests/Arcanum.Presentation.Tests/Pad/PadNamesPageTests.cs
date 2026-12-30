@@ -181,6 +181,18 @@ public sealed class PadNamesPageTests
     }
 
     [TestMethod]
+    public void In_the_turn_of_a_round_A_only_chooses()
+    {
+        var game = new Game(Row(3)) { OnlyChooses = true };
+        game.World.Word = new("too few points", false);
+        game.Press(ControllerButtons.DpadUp, ControllerButtons.DpadRight);
+        var focus = game.Focus;
+        StringAssert.StartsWith(game.Pad.Prompts, "A Choose");
+        game.Press(ControllerButtons.A);
+        Assert.AreEqual((false, focus, 0), (game.Open, game.Near!.First(thing => thing.Key == game.Chosen).Name, game.World.Done.Count), "chosen, and nothing ordered");
+    }
+
+    [TestMethod]
     public void X_opens_the_menu_of_the_one_in_focus_and_B_leads_from_it_into_the_world()
     {
         foreach (var near in new[] { 3, 7 })

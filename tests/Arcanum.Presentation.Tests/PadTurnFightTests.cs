@@ -195,6 +195,23 @@ public sealed partial class PadTurnTests
     }
 
     [TestMethod]
+    public void A_thing_takes_the_way_to_it_and_its_own_points()
+    {
+        foreach (var (rules, fast) in Rounds)
+        {
+            using var fight = new Fight(rules, run: true, fast: fast);
+            var take = fight.Plan.Use("thing", HeroClickGoal.Pickup)!;
+            var open = fight.Plan.Use("thing", HeroClickGoal.UseContainer)!;
+            Assert.AreEqual((PadTurnOrder.Act, 3, 1, 4), (take.Order, take.WayCost, take.BlowCost, take.Left), $"{rules} fast={fast}");
+            Assert.AreEqual((PadTurnOrder.Act, 3, 2, 3), (open.Order, open.WayCost, open.BlowCost, open.Left));
+            Assert.IsNull(open.Chance);
+            Assert.IsNull(fight.Plan.Use("nothing", HeroClickGoal.UseObject));
+            using var poor = new Fight(rules, run: true, fast: fast, spent: 6);
+            Assert.AreEqual((PadTurnOrder.Nearer, Cells(2)), (poor.Plan.Use("thing", HeroClickGoal.UseObject) is { } far ? far.Order : default, poor.Plan.Nearer(poor.Plan.Use("thing", HeroClickGoal.UseObject)!.Way, true)!.Value));
+        }
+    }
+
+    [TestMethod]
     public void The_reach_is_found_in_parts_from_the_hero_outwards()
     {
         using var fight = new Fight();
