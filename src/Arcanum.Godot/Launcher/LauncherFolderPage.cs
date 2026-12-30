@@ -41,6 +41,11 @@ public partial class LauncherFolderPage : PanelContainer
     /// <summary>The list shown; null while the page is closed.</summary>
     internal LauncherFolderList? List => _list;
 
+    /// <summary>The focus is on Cancel, not on a row.</summary>
+    internal bool OnCancel => _list is not null && _cancel.HasFocus();
+    /// <summary>The row with the focus; -1 without one.</summary>
+    internal int RowInFocus => _list is not null && GetViewport().GuiGetFocusOwner() is { } focus && focus.GetParent() == _rows ? focus.GetIndex() : -1;
+
     /// <summary>Shows the list until the player picked a path or left it (null).</summary>
     internal void Open(LauncherFolderList list, Action<string?> done)
     {

@@ -33,7 +33,7 @@ Applications folder and a `README.txt` with the steps of section 2. The app is s
 **Windows:** download the zip on the PC, or copy it there (a USB stick, a shared folder or a file transfer). Section 3 says how to unpack and start
 it. The folder in it is self-contained too (the .NET runtime is inside); nothing is installed.
 
-**Which build is this?** The launcher and the main menu show a line in the bottom right corner:
+**Which build is this?** The launcher (bottom left) and the main menu (bottom right) show a line:
 `Arcanum Steamwoven alpha · main 1a2b3c4d5e · 2026-10-28` — the first ten digits of the commit of `main` it was built from
 and that commit's date. For a build from the releases page, the text of its release links the full commit; a build made with
 `./arcanum package` has it in the `BUILD.txt` beside it. A build started from the source instead says
@@ -98,12 +98,12 @@ The game needs the folder of your own Arcanum (GOG or Steam): the folder that ho
 `arcanum2.dat` and `modules/Arcanum.dat`.
 
 **From Steam** (Windows or Mac). Steam sells Arcanum for Windows only; its console can still download the files on a Mac.
-Start Steam and sign in to the account that owns the game. On the launcher screen press **Install from Steam…**, then:
+Start Steam and sign in to the account that owns the game. In the launcher press **Steps for Steam…** on the first page (or **Steam copy** on the page Game), then:
 
 1. **Open the Steam console.** If no console tab appears, quit Steam and start it with the `-console` option (on a Mac:
    `/Applications/Steam.app/Contents/MacOS/steam_osx -console` in Terminal).
 2. **Copy command**, paste `download_depot 500810 500811` into the console and press Enter. Steam downloads about 1.2 GB.
-3. Keep the launcher screen open. It notices the finished download by itself, copies it into the folder shown after
+3. Keep this page open. It notices the finished download by itself, copies it into the folder shown after
    **Copy into** (**Change…** picks another new or empty one) and chooses it; the line under the stages says how far it is.
    If nothing happens after the console says `Depot download complete`, press **Import the download**, or **My download is
    somewhere else…** with the path the console printed.
@@ -114,7 +114,7 @@ The launcher never asks for your Steam password. This route has not been tried w
 **From GOG on Windows**, install Arcanum from GOG as usual (GOG Galaxy or the offline installer). The launcher looks, in this order,
 at the install folder GOG records in the registry (the GOG game key of Arcanum), then at `C:\GOG Games\Arcanum` (the
 offline installer's default) and `C:\Program Files (x86)\GOG Galaxy\Games\Arcanum` (GOG Galaxy's default). A game
-installed elsewhere is found through the registry; if it is not, press **Choose folder…** and pick the folder that holds
+installed elsewhere is found through the registry; if it is not, press **Choose folder…** (page Game, **Game folder**) and pick the folder that holds
 `Arcanum.exe`. This detection has so far been tested only with synthetic folders, not on a Windows PC.
 
 **From GOG on a Mac**: GOG sells Arcanum for Windows only, so use one of these:
@@ -125,8 +125,8 @@ installed elsewhere is found through the registry; if it is not, press **Choose 
 - **B. CrossOver.** Install GOG Arcanum into a CrossOver bottle. The launcher looks into the bottles
   (`~/Library/Application Support/CrossOver/Bottles/*/drive_c/GOG Games/Arcanum`) by itself.
 - **C. Unpack the GOG offline installer** (`setup_arcanum_….exe` from your GOG library). The launcher does it for you:
-  install [innoextract](https://constexpr.org/innoextract/) (`brew install innoextract`), press **Install from GOG
-  installer…** on the launcher screen, pick the installer and then a new or empty folder; the launcher checks the installer,
+  install [innoextract](https://constexpr.org/innoextract/) (`brew install innoextract`), press **Unpack it…**
+  on the first page (or **GOG installer** on the page Game), pick the installer and then a new or empty folder; the launcher checks the installer,
   unpacks it, checks that `Arcanum.exe` is the 1.0.7.4 one and chooses the folder (Play stores it). By hand, the same is
   `innoextract --gog -m -d ~/Games/Arcanum setup_arcanum_….exe`, then choose the folder that holds `Arcanum.exe` (for the
   1.0.7.4 installer the files land in the folder root, not in `app`). Tried on 2026-11-04 on the 1.0.7.4 installer
@@ -139,38 +139,42 @@ installed elsewhere is found through the registry; if it is not, press **Choose 
 
 On the first start the **launcher** screen opens before the main menu:
 
-1. It shows the folder it found, or says that none was found. To use another one, press **Choose folder…** and pick the
-   game folder. A folder that is not a game is refused with the reason in words (for example which file is missing).
-2. Choose the **rules**: *Steamwoven* (the original game with the recorded fixes) or *Original* (the retail 1.0.7.4 rules,
+1. The first page names the folder it found; without one it asks which is true: the game is installed here, you have the
+   installer from GOG, or you own it on Steam. Another folder: page **Game**, **Game folder**. A folder that is not a game is refused with the reason in words (for example which file is missing).
+2. Choose the **rules** (page **Game**): *Steamwoven* (the original game with the recorded fixes) or *Original* (the retail 1.0.7.4 rules,
    bugs included). They can be switched later in play under Options.
 3. Press **Play**. The folder and the rules are remembered; the next start goes straight to the main menu. On a folder that
    the original game never started (for example one unpacked from the GOG installer) the first Play also prepares the game's
-   prototype files from your own `Arcanum.exe`: the screen shows the progress (about half a minute, with a **Cancel** button)
+   prototype files from your own `Arcanum.exe`: the screen shows the progress (about half a minute, with **Cancel**)
    and keeps the result in the settings folder below, so later starts are not delayed. This needs the 1.0.7.4 `Arcanum.exe`;
    with another executable the screen says so. Your game folder is only read.
 
 To open the launcher again, **hold Shift**, or **View** on a gamepad, while the game starts. Every choice on the launcher is kept at once, also without **Play**; only the game folder is confirmed by **Play**. **Reset settings** on the launcher
-puts the rules and the other choices back and keeps the game folder. **Cancel** of an installation asks before it stops anything. The launcher also has the **HD** (Off/On: the HD interface art and fonts and the relit night lighting) and **HD pack**
-rows for an HD pack you have built or copied yourself, and with HD On a **World zoom** row (they are not in the
-Options window) and the tabs **HD effects** and **HD fonts**; each choice is saved at once, **Reset settings** leaves them alone,
-and the pack source applies from the next start.
+puts the rules and the other choices back and keeps the game folder. **Cancel** of an installation asks before it stops anything. 
 
-**Screen** shows on the HD row with HD On. "Full width" (the default) fills the window with the world; "Original 4:3" shows
+The launcher has five pages: **Play**, **Screen**, **HD**, **Game** and **Advanced**. Turn them with **Q** and **E**, **LB** and **RB**, the mouse or a finger. On a page the lines stand at the left; at the right is everything about the line in
+focus. **Left** and **right** change its value; **Enter** or **A** leads to the values at the right, **Esc** or **B** back, and from any page to Play. The page **HD** has **HD** (Off/On: the HD interface art and fonts and the relit night
+lighting), the installed HD and its archives, **HD source** for an HD pack you have built or copied yourself, and with HD On **HD effects** and **HD fonts**; **World zoom** is on the page Screen (none of them is in the Options window). Each choice
+is saved at once, **Reset settings** leaves these alone, and the source applies from the next start.
+
+**Window**, the first line of the page Screen: fullscreen, fullscreen as a window without borders, or an ordinary window. With left and right the window changes when the value has rested for a moment.
+
+**Picture shape** on the page Screen needs HD On. "Full width" (the default) fills the window with the world; "Original 4:3" shows
 the original's screen in the middle with black bars around it. The choice is saved at once. It holds for mouse and keyboard:
 with a gamepad in hand and its interface (Options, Controls: Pad Interface, the default) the game always fills the window.
 
-**Monitor** shows on the HD row when two or more monitors are attached. Pick the one the game should open on and press
+**Monitor** shows on the page Screen when two or more monitors are attached. Pick the one the game should open on and press
 **Play**; "The system's choice" is the default. If that monitor is not attached at a later start, the game opens where the
 system puts it and uses your monitor again once it is back. **Reset settings** keeps this choice.
 
-**Skip the three start-up movies before the main menu** is off by default, so the two company logos and the movie after
-them play as in the original (a key ends each one). Tick it and press **Play** to skip them. The "Loading Arcanum..."
+**Start-up movies** (page Game) is **Play** by default, so the two company logos and the movie after
+them play as in the original (a key ends each one). Choose **Skip** to skip them. The "Loading Arcanum..."
 picture between them shows either way, for 3 seconds, and each start shows the next of its three pictures. The other
 movies still play.
 
-**Separate rendering thread (experimental)** is off by default. Turned on, it gives more frames per second when the hero walks or
+**Drawing thread** (page Advanced) is **Safe** by default. **Separate**, which is experimental, gives more frames per second when the hero walks or
 the view scrolls, but the engine warns that it may crash. After **Play** the game then closes and starts once more by itself (a
-few seconds). If it crashes, start the game again with **Shift** (or **View** on a gamepad) held and turn the box off.
+few seconds). If it crashes, start the game again with **Shift** (or **View** on a gamepad) held and choose **Safe**.
 On a Mac the option is not applied, because it leaks memory with Metal; the launcher says so and keeps your choice.
 
 ## 4a. The movies
@@ -180,7 +184,7 @@ reads them, FFmpeg, is inside the build. If you installed FFmpeg for an older bu
 
 If a movie does not play, the game goes on without it. Then check:
 
-1. **"Skip the three start-up movies before the main menu"** in the launcher is off (it skips only the logos and the movie before the menu).
+1. **Start-up movies** in the launcher is **Play** (it skips only the logos and the movie before the menu).
 2. The movies are there: the `modules/Arcanum/movies` folder of your Arcanum has files that end in `.bik`. If not, install the game again.
 3. The build is whole. On Windows the `ffmpeg` folder with `ffmpeg.exe` and `ffprobe.exe` lies beside `Arcanum Steamwoven.exe`; an antivirus may have taken them
    away. Unpack the zip again (macOS: copy the app again).
@@ -207,17 +211,17 @@ the game as on its first run. The game folder of Arcanum is only read.
 At every start the game asks GitHub once whether a newer build is published, also when it goes straight to the main menu. That is all it does by
 itself: **nothing is downloaded until you press the button.** The question runs beside the game and does not hold up the start. When it finds a newer
 build, **the next start opens the launcher** with the offer; press **Play** there to go on without it. After **Play** or **Quit** the launcher does not
-open for that build again, only for a newer one. A line at the bottom of the launcher screen says "This is the newest build." or names the new one with its date and size.
+open for that build again, only for a newer one. The first page names the new one with its date and size; the page Advanced says at **This build** whether yours is the newest.
 Without a network, or when GitHub does not answer, nothing changes and the game starts as usual.
 
-1. Press **Download and install**. The line shows how much is here; **Cancel** stops it. The game checks the size and the check sum of the file and
+1. Press **Download it**. The screen shows how much is here; **Cancel** stops it. The game checks the size and the check sum of the file and
    unpacks it beside the build you have. A broken file is thrown away and changes nothing.
 2. Press **Restart now**. The game closes, the new build takes the place of the old one and the launcher opens again (this takes a few seconds).
 
-To see the update line at any other time, hold **Shift**, or **View** on a gamepad, while the game starts, or tick
-**Show this screen at every start**.
+To see the offer at any other time, hold **Shift**, or **View** on a gamepad, while the game starts, or set **Show this screen**
+(page Advanced) to **At every start**.
 
-- **Turn it off:** untick **Look for a new build at every start**. The choice is kept at once; the game then asks nobody, and the launcher does not open by itself for a build.
+- **Turn it off:** set **Look for new builds** (page Advanced) to **Off**. The choice is kept at once; the game then asks nobody, and the launcher does not open by itself for a build.
 - **What is sent:** an ordinary request for a public page of this project on GitHub. It names the program "launcher" and nothing else: no
   name, no number of your device, not even which build you have. Like every web site, GitHub sees your internet address.
 - **Your things stay:** saves and settings are in the folder of section 5. The `reports` folder, an HD pack and any file of yours beside the game are
@@ -248,7 +252,7 @@ build on); an older build refuses a save made by a newer one.
 
 Closing the window, Cmd+Q on macOS or Alt+F4 first asks the original's question ("Quit the current game?", Yes or No; Y, N, Return and
 Escape answer too), so a stray key does not end a session. **Holding** Cmd+Q (about two seconds, as in a browser) quits at once without the
-question; the launcher screen's "Hold Cmd+Q (Alt+F4) to quit without the question" box turns that off (it is on by default). The game stands
+question; **Hold to quit** on the launcher's page Advanced turns that off (it is on by default). The game stands
 still while the question is up.
 
 ## 7. Debug mode
@@ -258,8 +262,8 @@ the world map (key **W**, also inside buildings and caves) lists every area of t
 moves you to the selected area at once. Without it the world map has no area list and you travel only by clicking the map,
 as in the original game.
 
-**Turn it on:** hold **Shift** (or **View** on a gamepad) while the game starts to open the launcher, tick **Debug mode** and press **Play**. The
-choice is stored, so the next starts keep it until you untick it there (or press **Reset settings**). While it is on, the
+**Turn it on:** hold **Shift** (or **View** on a gamepad) while the game starts to open the launcher, set **Debug mode** (page Advanced) to **On** and press **Play**. The
+choice is stored, so the next starts keep it until you turn it off there (or press **Reset settings**). While it is on, the
 line in the bottom right corner of the main menu ends in `DEBUG MODE`.
 
 Advanced, for one start only: start the game with the argument `-- --debug-mode`. On macOS, in Terminal:

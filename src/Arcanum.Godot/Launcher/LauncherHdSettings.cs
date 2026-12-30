@@ -49,7 +49,7 @@ public sealed class LauncherHdSettings
         panel.HdScreenRequested += ChooseScreen;
         panel._effects.Chosen += ChooseEffects;
         panel._fonts.Asked += _ => SaveFonts(); // the screen has taken the choice: it listens first
-        panel._pages.Turned += Apply;
+        panel.PageTurned += Apply;
         panel.HdPackRequested += ChoosePack;
         panel.Rendered += () => { if (panel._fonts.Visible || panel._effects is { Visible: true, Sample: { } sample } && sample._module != _port.Module()) Apply(); }; // another font or game folder, or one that is ready now
         panel.Closed += () => { panel._effects.DropSample(); panel._fonts.DropSamples(); _pack = null; }; // the game opens its own pack
@@ -116,7 +116,7 @@ public sealed class LauncherHdSettings
     {
         var settings = _port.Settings();
         var note = settings.HdInterface ? _packNote : OffNote;
-        _panel.Hd = new LauncherHdLines(settings.HdInterface, settings.HdPackSource, _problem.Length == 0 ? note : note + " | " + _problem,
+        _panel.Hd = new LauncherHdLines(settings.HdInterface, settings.HdPackSource,
             settings.WorldZoomStep, SteamwovenWorldZoom.Cap(_port.WorldScale()), settings.HdEffects, settings.HdScreen, note, _problem);
         Apply();
     }

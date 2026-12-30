@@ -1,7 +1,6 @@
 # The launcher: three grey layouts
 
-Part of the [gamepad interface concept](README.md), [#6736](https://github.com/Simarglok/arcanum-steamwoven/issues/6736), 2026-12-30. **The new screen is not implemented yet**; its pages exist as a model, and Cancel, the choices, Reset and View behave as described here ([the build](#the-build)). The look of the [launcher of today](../../rendering/terrain-viewer.md#launcher-screen-arc-ui-014)
-stays until the chosen layout is [built](#the-build). The layouts are grey boxes and text with example folders and dates; colours and pictures come later ([#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420), after [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629)).
+Part of the [gamepad interface concept](README.md), [#6736](https://github.com/Simarglok/arcanum-steamwoven/issues/6736), 2026-12-30. **Layout 2 is the launcher now** ([as built](../../rendering/terrain-viewer.md#launcher-screen-arc-ui-014)); the four pages below HD and Game still have their earlier content ([the build](#the-build)). "Today" on this page is the launcher before it. The layouts are grey boxes and text with example folders and dates; colours and pictures come later ([#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420), after [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629)).
 
 **Decision: layout 2, list and details.** The owner, 2026-12-30, shown the three first pages and three states of layout 2 and asked whether to take it and begin to build it, without new graphics for now: «да, берём список и подробности, начинай строить» ("yes, we take the list and the details, begin to build"),
 relayed by the coordinator. Layouts 1 and 3 stay here as what was compared.
@@ -128,7 +127,7 @@ Reset keeps the stored game folder too: before, it wrote the defaults without it
 | Part of the gamepad interface | Use in the launcher |
 | --- | --- |
 | Sizes, contrast, focus and prompts of [rules](rules.md) | As they are |
-| The signs of the pad in hand (`PromptStrip`, already used by `LauncherPadWords`) | As it is |
+| The signs of the pad in hand (`ControllerGlyphs`, which `PromptStrip` draws too) | As they are, in `LauncherPrompts` |
 | The behaviour of list and focus (`PadList`, `PadFocus`): a focus that is never lost, rows with a second text at the right | The same behaviour; whether the code can be shared is for the build to decide, since the launcher is made of the engine's own controls and must also serve mouse and keys |
 | The question with two answers (`PadQuestionPage`) | The shape for "Stop the installation?" and "Reset the settings?" |
 | Left and right change a value (the options of the game) | The same in layout 2 |
@@ -148,7 +147,7 @@ Three parts and one task beside them, in this order; after each the launcher on 
 | --- | --- |
 | [#6737](https://github.com/Simarglok/arcanum-steamwoven/issues/6737) | View held at a start opens the launcher, as Shift does. **Done** |
 | [#6743](https://github.com/Simarglok/arcanum-steamwoven/issues/6743) | Pages, lines, sentences and prompts as a model without Godot. In the screen of today: Cancel asks, choices are kept at once, Reset keeps the game folder. **Done**: `src/Arcanum.Presentation/Launcher` |
-| [#6744](https://github.com/Simarglok/arcanum-steamwoven/issues/6744) | The new screen in place of the old one: the five pages and the screen of an installation; the pages below keep their present content |
+| [#6744](https://github.com/Simarglok/arcanum-steamwoven/issues/6744) | The new screen in place of the old one: the five pages and the screen of an installation; the pages below keep their present content. **Done**: `LauncherView`. A value of the window rests 0.8 s before it changes; right on a line without values leads to its presses |
 | [#6745](https://github.com/Simarglok/arcanum-steamwoven/issues/6745) | HD effects, HD fonts, the steps for Steam and the list of folders in the new form |
 
 The elements are plain; the finished pictures are [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420). The [inventory](#inventory) is the check list of all three parts.

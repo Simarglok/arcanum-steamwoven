@@ -1,5 +1,6 @@
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Launcher;
 using Arcanum.World;
 using Godot;
 
@@ -13,14 +14,14 @@ public partial class ViewerToolsApp
     /// </summary>
     private async Task LauncherEffectsForSelfTest(string settingsPath, Action<bool, string> require)
     {
-        var panel = _launcherPanel!; var (pages, page) = (panel._pages, panel._effects);
+        var (panel, page) = (_launcherPanel!, _launcherPanel!._effects);
         HdEffects Stored() => new GameSettingsStore(false).Load().HdEffects;
-        Button Named(string name) => (Button)panel._contents.FindChild(name, true, false);
+        Button Named(string name) => (Button)page.FindChild(name, true, false);
         async Task Press(string name) { Named(name).EmitSignal(BaseButton.SignalName.Pressed); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
-        require(Named("TabSettings").IsVisibleInTree() && Named("TabHdEffects").IsVisibleInTree() && pages.Shown == 0 && !page.Visible, "HD On offers the tab, the settings page shows");
         require(Stored() == HdEffects.Defaults, "the effects are at their defaults");
-        await Press("TabHdEffects");
-        require(pages.Shown == 1 && page.IsVisibleInTree() && !panel._rules.IsVisibleInTree() && Named("Play").IsVisibleInTree(), "the tab turns the page, Play stays");
+        panel.PressLineForSelfTest(LauncherPage.Hd, LauncherLineId.HdEffects);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        require(panel.PageShown == LauncherPage.HdEffects && page.IsVisibleInTree() && !panel._view._list.Visible, "the line of the page HD opens it");
         require(page.Sample is not { Visible: true } && Named("Strength1").Disabled && Named("Smooth0").Disabled && !Named("GroundLight1").Disabled, "no sample without a kit; the rows of a glow that is off take no choice");
         await Press("Glow1");
         require(Stored() == HdEffects.Defaults with { Glow = true } && StripGlow.On && !Named("Strength1").Disabled && Named("Strength1").ButtonPressed, "the glow is on at Medium");
@@ -37,94 +38,34 @@ public partial class ViewerToolsApp
         }
         require(System.IO.File.ReadAllText(settingsPath).Contains("strip glow strength=strong", StringComparison.Ordinal), "the lines are in the one settings file");
         await LauncherReachForSelfTest(require);
-        await LauncherPadForSelfTest(require);
         await LauncherFoldersForSelfTest(require);
         var others = new GameSettingsStore(false).Load() with { HdEffects = HdEffects.Defaults };
         await Press("EffectsDefaults");
         require(new GameSettingsStore(false).Load() == others, "Back to defaults resets this tab alone");
         await Press("Glow1");
+        panel.Open(LauncherPage.Hd);
         panel.HdForSelfTest(false);
-        require(pages.Shown == 0 && !Named("TabHdEffects").IsVisibleInTree() && !Named("TabSettings").IsVisibleInTree() && panel._rules.IsVisibleInTree(), "HD Off takes the tab away and shows the settings");
+        panel.PressLineForSelfTest(LauncherPage.Hd, LauncherLineId.HdEffects);
+        require(panel.PageShown == LauncherPage.Hd && !page.IsVisibleInTree(), "with HD Off the line opens nothing");
         require(!StripGlow.On && !InterfaceHd.Enabled && InterfaceHd.Pack is null && Stored().Glow, "and turns the glow off without losing the setting");
         panel.HdForSelfTest(true);
-        await Press("TabHdEffects"); await Press("EffectsDefaults"); await Press("TabSettings");
+        panel.Open(LauncherPage.HdEffects); await Press("EffectsDefaults"); panel.Open(LauncherPage.Play);
         GD.Print("ARC-UI-6538 self-test launcher tab PASS rows saved, defaults, reach, HD Off");
     }
 
-    /// <summary>B, LB and RB on the launcher screen, the line of the buttons under it, and the focus that is never lost.</summary>
-    private async Task LauncherPadForSelfTest(Action<bool, string> require)
-    {
-        var (panel, viewport) = (_launcherPanel!, (SubViewport)GetViewport());
-        var (hand, was) = (panel.Pad, viewport.Size);
-        viewport.Size = new(1280, 800);
-        for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        async Task Press(JoyButton button)
-        {
-            foreach (var down in new[] { true, false }) { viewport.PushInput(new InputEventJoypadButton { ButtonIndex = button, Pressed = down, Device = SimulatedPadId }); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
-        }
-        string Focus() => viewport.GuiGetFocusOwner()?.Name.ToString() ?? "none";
-        Control Named(string name) => (Control)panel._contents.FindChild(name, true, false);
-        panel.Pad = () => null; await Press(JoyButton.DpadDown);
-        require(!panel._padLine.Visible, "with the mouse in hand no button is named");
-        panel.Pad = () => Arcanum.Input.GlyphFamily.Xbox;
-        panel._pages.Turn(0);
-        Named("Play").GrabFocus(); await Press(JoyButton.RightShoulder);
-        require(panel._pages.Shown == 1 && Focus() == "TabHdEffects" && panel._padLine.Text == "A Choose   B Back   LB RB Pages", $"RB turns the page: {panel._pages.Shown}, {Focus()}, {panel._padLine.Text}");
-        viewport.GuiReleaseFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        require(Focus() != "none", "the focus is never lost");
-        await Press(JoyButton.B);
-        require(panel._pages.Shown == 0, "B leads back to the first page");
-        await Press(JoyButton.B); await Press(JoyButton.B);
-        require(Focus() == "Quit" && panel.IsOpen, "then to Quit, which it does not press: " + Focus());
-        var archive = panel.HdArchive;
-        panel.HdArchive = new LauncherHdArchiveScreen(false);
-        // The folder of the archives came in with ARC-DEV-6659: it is asked for in the launcher's own list as well, which begins at the folder in use.
-        var watched = System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(System.IO.Path.GetTempPath()));
-        panel.HdArchive.Look(watched); panel.HdArchive = panel.HdArchive;
-        Named("HdArchiveFolderChoose").GrabFocus(); await Press(JoyButton.A);
-        require(panel._folderPage.Visible && panel.DialogOpen && panel._folderPage.List?.Folder == watched, $"with the pad the folder of the HD archives is picked in the launcher's own list: {panel._folderPage.List?.Folder}");
-        // frames: each turn is one press of B, which goes up one folder and from the places back to the launcher; no folder lies 40 deep
-        for (var up = 0; up < 40 && panel._folderPage.Visible; up++) await Press(JoyButton.B);
-        require(!panel._folderPage.Visible && !panel.DialogOpen && Focus() == "HdArchiveFolderChoose", "and B leaves it: " + Focus());
-        Named("HdArchive").GrabFocus();
-        panel.HdArchive.Begin(); panel.HdArchive = panel.HdArchive; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        require(Focus() == "HdArchive" && panel._padLine.Text.StartsWith("A Choose", StringComparison.Ordinal), $"the button that cancels an install is named like any other: {Focus()}, {panel._padLine.Text}");
-        Named("Quit").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        require(panel._padLine.Text.Contains("B To Cancel", StringComparison.Ordinal), "while an archive is unpacked B is named for its Cancel: " + panel._padLine.Text);
-        await Press(JoyButton.B);
-        require(Focus() == "HdArchive", "and leads there, not to Quit: " + Focus());
-        panel.HdArchive = archive;
-        Named("ChooseFolder").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        var build = ((Control)panel._padLine.GetParent().FindChild("BuildInfo", true, false)).GetGlobalRect();
-        require(!panel._padLine.GetGlobalRect().Intersects(build), $"the line leaves the build's name free: {panel._padLine.GetGlobalRect()}, {build}");
-        Named("InstallFromSteam").GrabFocus(); await Press(JoyButton.A);
-        require(panel._steamGuide.Visible, "A opens the steps for Steam");
-        await Press(JoyButton.B);
-        require(!panel._steamGuide.Visible && Focus() == "InstallFromSteam", "B closes them: " + Focus());
-        panel._screen.GrabFocus(); await Press(JoyButton.A);
-        require(panel._screen.GetPopup().Visible, "A opens a list");
-        await Press(JoyButton.B);
-        require(!panel._screen.GetPopup().Visible && Focus() == "HdScreen" && panel._pages.Shown == 0, "B closes the list and does nothing else: " + Focus());
-        var (line, size) = (panel._padLine.GetGlobalRect(), viewport.GetVisibleRect().Size);
-        require(line.Position.X >= 0 && line.End.X <= size.X && line.End.Y <= size.Y && !line.Intersects(panel._panel.GetGlobalRect()), $"the line lies under the panel, whole: {line}, panel {panel._panel.GetGlobalRect()}");
-        (panel.Pad, viewport.Size) = (hand, was);
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        GD.Print("self-test launcher pad PASS B, pages, lists, prompts, focus");
-    }
-
-    /// <summary>At 1280x800 nothing of the shown page is cut, and from the tab every control on the screen that takes a choice is reached with the arrows (the gamepad's cross) and with Tab, and lies under its own pointer.</summary>
+    /// <summary>At 1280x800 nothing of the shown page is cut, and from its first control every control on the screen that takes a choice is reached with the arrows (the gamepad's cross) and with Tab, and lies under its own pointer.</summary>
     private async Task LauncherReachForSelfTest(Action<bool, string> require)
     {
         var (panel, viewport) = (_launcherPanel!, (SubViewport)GetViewport());
         var was = viewport.Size;
         viewport.Size = new(1280, 800);
         for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        var layout = panel.LayoutForSelfTest();
+        var layout = panel.KeptForSelfTest();
         require(layout.Content.X <= layout.View.X && layout.Content.Y <= layout.View.Y, $"the page is not cut at 1280x800: lines {layout.Content}, shown {layout.View}");
-        var controls = panel._contents.FindChildren("*", "BaseButton", true, false).OfType<BaseButton>().Where(control => control.IsVisibleInTree() && !control.Disabled).ToHashSet<Control>();
+        var controls = panel._view.FindChildren("*", "BaseButton", true, false).OfType<BaseButton>().Where(control => control.IsVisibleInTree() && !control.Disabled).ToHashSet<Control>();
         foreach (var arrows in new[] { true, false })
         {
-            var (seen, open) = (new HashSet<Control>(), new Queue<Control>([controls.First(control => control is Button { ButtonPressed: true } && control.Name.ToString().StartsWith("Tab", StringComparison.Ordinal))]));
+            var (seen, open) = (new HashSet<Control>(), new Queue<Control>([controls.First(control => panel._view._paper.IsAncestorOf(control))]));
             while (open.TryDequeue(out var at))
             {
                 if (!seen.Add(at)) continue;
@@ -171,26 +112,17 @@ public partial class ViewerToolsApp
                 // The asked size on any monitor.
                 (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize) = (Window.ContentScaleModeEnum.Viewport, Window.ContentScaleAspectEnum.Ignore, wanted);
                 await Frames(10);
-                panel._pages.Turn(0);
+                panel.Open(LauncherPage.Play);
                 panel.HdForSelfTest(false);
                 await Shot("hd-off");
                 await Effects(HdEffects.Defaults);
-                await Shot("settings");
-                if (folder is { Length: > 0 })
-                {
-                    var hand = panel.Pad; panel.Pad = () => Arcanum.Input.GlyphFamily.Xbox;
-                    await Shot("pad");
-                    ((Control)panel._contents.FindChild("ChooseFolder", true, false)).GrabFocus();
-                    await Shot("pad-folder");
-                    panel.Pad = hand;
-                }
-                panel._pages.Turn(1);
-                require(panel._pages.Shown == 1, "the tab opens");
+                panel.Open(LauncherPage.HdEffects);
+                require(panel.PageShown == LauncherPage.HdEffects, "the page opens");
                 if (SteamwovenKitStore.Root is null) { require(panel._effects.Sample is not { Visible: true }, "no sample without a kit"); await Shot("effects-no-kit"); continue; }
                 for (long until = 0; panel._effects.Sample is not { Visible: true } && SmokeWaiting(ref until);) await Frames(1);
                 require(panel._effects.Sample is { Visible: true }, "the sample shows over the kit and the game's art");
                 await Frames(3);
-                var (_, content, view) = panel.LayoutForSelfTest();
+                var (content, view) = panel.KeptForSelfTest();
                 require(content.X <= view.X && content.Y <= view.Y, $"the tab with its sample is not cut at {wanted}: lines {content}, shown {view}");
                 for (long until = 0; InterfaceHd.DirectPending > 0 && SmokeWaiting(ref until);) await Frames(1);
                 await Effects(HdEffects.Defaults);
@@ -220,7 +152,7 @@ public partial class ViewerToolsApp
         {
             (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize) = scale;
             _gameSettings = saved with { HdInterface = !saved.HdInterface };
-            panel._pages.Turn(0);
+            panel.Open(LauncherPage.Play);
             panel.HdForSelfTest(saved.HdInterface);
         }
         GD.Print($"ARC-UI-6538 native-smoke launcher effects PASS kit={SteamwovenKitStore.Root is not null}");

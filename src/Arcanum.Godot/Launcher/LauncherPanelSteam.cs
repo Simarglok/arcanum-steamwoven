@@ -1,12 +1,12 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Launcher;
 using Arcanum.Session.Launcher;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
 
 // ARC-DEV-3515, ARC-DEV-3519: "Install from Steam…": one panel with what the player does (open the console, copy the command), the stages
-// from waiting to done with a status line, the folder the game is copied into, and the fallbacks. It takes the place of the help
-// text and three options while it is shown, so the screen fits its window.
+// from waiting to done with a status line, the folder the game is copied into, and the fallbacks. It is the page "Install from Steam" below Game.
 public partial class LauncherPanel
 {
     private static readonly Color SteamDim = new(.55f, .5f, .42f), SteamMarked = new(.1f, .35f, .1f), SteamRefused = new(.45f, .1f, .05f);
@@ -15,20 +15,12 @@ public partial class LauncherPanel
     internal Label _steamRemark = null!;
     internal Label _steamTargetLabel = null!;
     private readonly List<Label> _steamStages = [];
-    private Button _steam = null!;
     private Button _steamImport = null!;
     private Button _steamChooseSource = null!;
     private Button _steamChooseTarget = null!;
     private HBoxContainer _steamTargetRow = null!;
     private FileDialog _steamSourceDialog = null!;
     private FileDialog _steamTargetDialog = null!;
-
-    private Button MakeSteamButton()
-    {
-        _steam = MakeButton("InstallFromSteam", "Install from Steam…", () => SteamGuideRequested?.Invoke());
-        _steam.CustomMinimumSize = new Vector2(180, 30);
-        return _steam;
-    }
 
     private void MakeSteamGuide(Color dark)
     {
@@ -87,18 +79,26 @@ public partial class LauncherPanel
         return dialog;
     }
 
-    /// <summary>Draws the Steam panel alone: the other lines (the candidate buttons are made anew by <see cref="Render"/>) stay as they are.</summary>
+    /// <summary>The watch of Steam's folders saw something new.</summary>
     public void RenderSteam(LauncherScreen screen)
     {
         ArgumentNullException.ThrowIfNull(screen);
-        _steamGuide.Visible = screen.SteamGuideOpen;
-        // The panel takes the place of the help text and of the three rarely changed options, so the screen still fits 1280x800 (ARC-UI-3432).
-        _hint.Visible = _quitRow.Visible = _renderThread.Visible = _debugMode.Visible = !screen.SteamGuideOpen;
-        _steam.Disabled = _steamImport.Disabled = _steamChooseSource.Disabled = _steamChooseTarget.Disabled = screen.Busy;
+        TakeScreen(screen);
+    }
+
+    /// <summary>Steam's download folders are watched while its page is open. A failure keeps its words until the page is opened again.</summary>
+    private void KeepGuide()
+    {
+        if (_launcherScreen is not { Busy: false } screen || _way.Page == LauncherPage.Folders) return;
+        var wanted = _way.Page == LauncherPage.Steam;
+        if (screen.SteamGuideOpen != wanted && (wanted || !screen.SteamFailed && screen.Trouble != LauncherTrouble.Steam)) SteamGuideRequested?.Invoke();
+    }
+
+    private void RenderSteamGuide(LauncherScreen screen)
+    {
+        _steamImport.Disabled = _steamChooseSource.Disabled = _steamChooseTarget.Disabled = screen.Busy;
         for (var i = 0; i < _steamStages.Count; i++)
             _steamStages[i].Modulate = i != (int)screen.SteamStage ? SteamDim : screen.SteamFailed ? SteamRefused : SteamMarked;
-        _notice.Text = screen.Notice ?? "";
-        _notice.Visible = _notice.Text.Length > 0;
         _steamRemark.Text = screen.SteamRemark;
         _steamRemark.Visible = screen.SteamRemark.Length > 0;
         _steamRemark.Modulate = screen.SteamRemarkFailed ? SteamRefused : SteamMarked;
@@ -110,7 +110,6 @@ public partial class LauncherPanel
         _steamTargetLabel.TooltipText = screen.SteamTarget ?? "";
     }
 
-    internal void SteamGuideForSelfTest() => SteamGuideRequested?.Invoke();
     internal void SteamConsoleForSelfTest() => SteamConsoleRequested?.Invoke();
     internal void SteamCopyForSelfTest() => SteamCopyRequested?.Invoke();
     internal void SteamImportRequestForSelfTest() => SteamImportRequested?.Invoke();

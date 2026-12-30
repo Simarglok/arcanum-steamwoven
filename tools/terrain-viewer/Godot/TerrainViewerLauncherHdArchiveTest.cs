@@ -1,11 +1,11 @@
 using Arcanum.Data.Hd;
 using Arcanum.Presentation;
+using Arcanum.Presentation.Launcher;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// The launcher's install from an archive in the self-test: every state fits the screen, keys and a gamepad reach the button, nothing else of HD and no Play
-// is offered meanwhile, a wrong file is refused through the whole way, and a finished install turns HD on. The states are set by hand; the unpacking itself
+// The launcher's install from an archive in the self-test: every state is told on its line, keys and a gamepad press it, the installation has the screen to itself, a wrong file is refused through the whole way, and a finished install turns HD on. The states are set by hand; the unpacking itself
 // has tests of its own. (ARC-DEV-6658)
 public partial class ViewerToolsApp
 {
@@ -29,8 +29,8 @@ public partial class ViewerToolsApp
             : new(status, System.IO.Path.Combine(watched, "steamwoven-hd.zip"), null, new(2026, 12, 30, 12, 0, 0, TimeSpan.Zero))));
 
         panel.HdPackForSelfTest(HdPackSourceMode.Auto);
-        require(!panel._hdFolder.Visible && panel.HdArchive is null && !panel._hdArchive.Visible && !panel._hdArchiveMessage.Visible, "an automated run offers no install");
-        await UpdateShot("hd-0-before", require);
+        LauncherLine Line(LauncherLineId id) => LauncherModel.Page(LauncherPage.Hd, panel.State!).Line(new(id))!;
+        require(panel.HdArchive is null && Line(LauncherLineId.InstalledHd).Refused.Length > 0 && Line(LauncherLineId.HdArchives).Refused.Length > 0, "an automated run offers no install");
         var presses = 0;
         void Count() => presses++;
         foreach (var (name, screen, enabled) in new (string, LauncherHdArchiveScreen, bool)[]
@@ -56,20 +56,18 @@ public partial class ViewerToolsApp
                      ("hd-8-no-space", Screen(Old, Begin, screen => screen.Ended(new(HdArchiveStatus.NoSpace, null, null, 3_950_000_000))), true),
                  })
         {
+            panel.Open(LauncherPage.Hd);
             panel.HdArchive = screen;
-            require(panel._hdArchive.Visible && panel._hdArchive.Text == screen.Button && panel._hdArchive.Disabled != enabled && panel._hdArchiveLine.Text == screen.Line
-                && panel._hdArchiveMessage.Visible == screen.Message.Length > 0, $"the archive's part of the row shows ({name})");
-            require(panel.PlayEnabledForSelfTest == (play && !screen.Working) && panel.HdEnabledForSelfTest() == !screen.Working, $"no Play and no other choice of HD during an install ({name})");
-            require(panel._hdArchive.GetThemeFont("font").GetStringSize(panel._hdArchive.Text, fontSize: panel._hdArchive.GetThemeFontSize("font_size")).X + 16 <= panel._hdArchive.Size.X, $"the button's text has margins ({name})");
-            require(panel._hdFolder.Visible && panel._hdFolderLine.Text == screen.FolderLine && panel._hdFolderChoose.Disabled == screen.Working && panel._hdFolderForget.Visible == screen.HasFolder, $"the row of the folder shows ({name})");
-            await HdArchiveFits(name, require);
-            if (enabled)
-            {
-                panel.HdArchivePressed += Count;
-                await HdArchiveButtonIsReached(name, () => presses, require);
-                panel.HdArchivePressed -= Count;
-            }
-            await UpdateShot(name, require);
+            var (installed, archives, work) = (Line(LauncherLineId.InstalledHd), Line(LauncherLineId.HdArchives), LauncherModel.Work(panel.State!));
+            require(work is { Kind: LauncherWorkKind.Hd } == screen.Working && (work is null || work.CanStop == enabled && work.Count == screen.Line), $"an installation has the screen to itself ({name})");
+            require(panel.PlayEnabledForSelfTest == (play && !screen.Working), $"no Play during an install ({name})");
+            require(screen.Working || installed.Actions.Single().Text == screen.Button && installed.Help.StartsWith(screen.Message, StringComparison.Ordinal) && installed.Problem == screen.MessageIsProblem, $"the line tells how it ended ({name}): {installed.Help}");
+            require(archives.Value == screen.FolderLine && archives.Actions.Count == (screen.HasFolder ? 2 : 1), $"the line of the folder tells what was found ({name}): {archives.Value}");
+            if (!screen.Working) await LauncherFitsForSelfTest(panel, "the HD " + name, require, pages: [LauncherPage.Play, LauncherPage.Hd]);
+            if (!enabled) continue;
+            panel.HdArchivePressed += Count;
+            await PressedOnce(name, () => screen.Working ? new(LauncherSpot.Cancel) : new(LauncherSpot.Line, Line: new(LauncherLineId.InstalledHd)), () => presses, require);
+            panel.HdArchivePressed -= Count;
         }
 
         // The whole way through the host, with a folder of the test's own as the user folder.
@@ -83,7 +81,7 @@ public partial class ViewerToolsApp
             var host = _launcherHd!.Archive = new LauncherHdArchive(panel, InstalledHd.InstallerFor(user), HdArchiveRepair.Nothing, _launcherHd.LetGo, _launcherHd.ArchiveInstalled, _launcherHd.ArchiveFolder);
             await host.Ready;
             await host.InstallAsync(archive);
-            require(panel.HdArchive is { Working: false, MessageIsProblem: true } && panel._hdArchiveMessage.Text.StartsWith("This is not an archive of the HD", StringComparison.Ordinal), "a wrong file is refused: " + panel._hdArchiveMessage.Text);
+            require(panel.HdArchive is { Working: false, MessageIsProblem: true } && panel.HdArchive.Message.StartsWith("This is not an archive of the HD", StringComparison.Ordinal), "a wrong file is refused: " + panel.HdArchive!.Message);
             require(!System.IO.Directory.Exists(user), "and nothing was written");
             require(!panel.HdArchive!.HasFolder, "a refused file changes no folder");
             await HdFolderByPad(folder, require);
@@ -93,7 +91,7 @@ public partial class ViewerToolsApp
             await host.InstallAsync(archive);
             await host.Ready;
             await HdLookEnds();
-            require(panel._hdFolderLine.Text.EndsWith("no HD archive in it", StringComparison.Ordinal) && panel.HdArchive is { Offer: null }, "the look ends after an early install: " + panel._hdFolderLine.Text);
+            require(panel.HdArchive!.FolderLine.EndsWith("no HD archive in it", StringComparison.Ordinal) && panel.HdArchive is { Offer: null }, "the look ends after an early install: " + panel.HdArchive!.FolderLine);
             _launcherHd.ArchiveFolder.Set(null);
         }
         finally { System.IO.Directory.Delete(folder, recursive: true); }
@@ -112,7 +110,7 @@ public partial class ViewerToolsApp
         while (_launcherPanel!.HdArchive is { Looking: true } && clock.Elapsed < TimeSpan.FromSeconds(20)) await Task.Delay(20);
     }
 
-    /// <summary>A chosen folder is looked into and stored; the gamepad's cross comes from the pack row down to the folder's buttons, and its lower button forgets the folder. (ARC-DEV-6659)</summary>
+    /// <summary>A chosen folder is looked into and stored; the gamepad's cross comes down to the folder's line, and its lower button forgets the folder. (ARC-DEV-6659)</summary>
     private async Task HdFolderByPad(string folder, Action<bool, string> require)
     {
         var panel = _launcherPanel!;
@@ -126,54 +124,17 @@ public partial class ViewerToolsApp
         require(panel.HdArchive is { HasFolder: true, Looking: true } && panel._shown.HdArchiveFolder == folder, "the folder is stored and looked into, and the screen waits for nothing");
         require(panel.PlayEnabledForSelfTest == play, "Play waits for no look");
         await HdLookEnds();
-        require(panel._hdFolderLine.Text.EndsWith("no HD archive in it", StringComparison.Ordinal), "a foreign zip is no archive: " + panel._hdFolderLine.Text);
-        panel._hdArchive.GrabFocus();
+        require(panel.HdArchive!.FolderLine.EndsWith("no HD archive in it", StringComparison.Ordinal), "a foreign zip is no archive: " + panel.HdArchive!.FolderLine);
+        panel.Open(LauncherPage.Hd);
+        for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        panel._view.Row(new(LauncherSpot.Line, Line: new(LauncherLineId.InstalledHd)))!._button.GrabFocus();
         await Pad(JoyButton.DpadDown);
-        require(panel._hdFolderChoose.HasFocus() || panel._hdFolderForget.HasFocus(), $"the cross goes down to the folder's row, at {GetViewport().GuiGetFocusOwner()?.Name}");
-        await Pad(JoyButton.DpadLeft);
-        require(panel._hdFolderChoose.HasFocus(), "left comes to the change of the folder");
-        await Pad(JoyButton.DpadRight);
-        require(panel._hdFolderForget.HasFocus(), "right comes to its clearing");
+        require(panel.FocusNow is { Spot: LauncherSpot.Line, Line.Id: LauncherLineId.HdArchives }, $"the cross goes down to the folder's line: {panel.FocusNow}");
+        await Task.Delay(LauncherQuestion.Quiet + TimeSpan.FromMilliseconds(20)); // the install that was refused has just given the screen back
+        await Pad(JoyButton.A); await Pad(JoyButton.DpadDown);
+        require(panel.FocusNow is { Spot: LauncherSpot.Action, At: 1 }, $"A and down come to its clearing: {panel.FocusNow}");
         await Pad(JoyButton.A);
-        require(panel.HdArchive is { HasFolder: false } && panel._shown.HdArchiveFolder is null && panel._hdFolderChoose.HasFocus(), "the pad forgets the folder and keeps the focus in the row");
-    }
-
-    /// <summary>From the pack row's first choice the right arrow, then the gamepad's cross, come to the button, and Enter, then the pad's lower button, press it.</summary>
-    private async Task HdArchiveButtonIsReached(string state, Func<int> presses, Action<bool, string> require)
-    {
-        var panel = _launcherPanel!;
-        foreach (var pad in new[] { false, true })
-        {
-            InputEvent Press(bool accept, bool down) => pad
-                ? new InputEventJoypadButton { ButtonIndex = accept ? JoyButton.A : JoyButton.DpadRight, Pressed = down }
-                : new InputEventKey { Keycode = accept ? Key.Enter : Key.Right, PhysicalKeycode = accept ? Key.Enter : Key.Right, Pressed = down };
-            async Task Push(bool accept)
-            {
-                GetViewport().PushInput(Press(accept, true));
-                GetViewport().PushInput(Press(accept, false));
-                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            }
-            panel._hdPack.GetChildren().OfType<Button>().First().GrabFocus();
-            for (var step = 0; step < 4; step++) if (!panel._hdArchive.HasFocus()) await Push(accept: false);
-            require(panel._hdArchive.HasFocus(), $"{(pad ? "the gamepad's cross" : "the arrow key")} reaches the archive button ({state}), at {GetViewport().GuiGetFocusOwner()?.Name}");
-            var before = presses();
-            await Push(accept: true);
-            require(presses() == before + 1, $"{(pad ? "the gamepad's lower button" : "Enter")} presses the archive button once ({state})");
-        }
-    }
-
-    private async Task HdArchiveFits(string state, Action<bool, string> require)
-    {
-        var panel = _launcherPanel!;
-        var window = (SubViewport)GetViewport();
-        var was = window.Size;
-        window.Size = new(1280, 800);
-        for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        var (_, content, view) = panel.LayoutForSelfTest();
-        // A sentence under the row may push the end of the help text out of the window; the button and the sentence stay.
-        require(content.X <= view.X + 1 && (content.Y <= view.Y + 1 || panel._hdArchiveMessage.Visible), $"the screen with the archive button ({state}) fits 1280x800: {content} in {view}");
-        foreach (var line in new[] { panel._hdArchiveLine, panel._hdFolderLine })
-            require(line.GetThemeFont("font").GetStringSize(line.Text, fontSize: line.GetThemeFontSize("font_size")).X <= line.Size.X, $"{line.Name} is not cut ({state}): {line.Size.X} wide");
-        window.Size = was;
+        for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        require(panel.HdArchive is { HasFolder: false } && panel._shown.HdArchiveFolder is null && panel.FocusNow is { Line.Id: LauncherLineId.HdArchives } && GetViewport().GuiGetFocusOwner() is not null, $"the pad forgets the folder and keeps the focus on its line: {panel.FocusNow}");
     }
 }

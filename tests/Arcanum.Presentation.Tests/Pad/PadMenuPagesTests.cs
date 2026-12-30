@@ -522,22 +522,4 @@ public sealed class PadMenuPagesTests
         driver.Press(A).Press(B);
         Assert.AreEqual((3, 0), (done.Count, opened));
     }
-
-    [TestMethod]
-    public void The_launcher_names_its_buttons_and_B_never_quits_by_itself()
-    {
-        Assert.AreEqual(LauncherStep.CloseSteam, LauncherPadWords.Back(false, true, 0, false));
-        Assert.AreEqual(LauncherStep.FirstPage, LauncherPadWords.Back(false, true, 1, false), "the steps lie on the first page, unseen from another");
-        Assert.AreEqual(LauncherStep.FirstPage, LauncherPadWords.Back(false, false, 2, true));
-        Assert.AreEqual(LauncherStep.ToQuit, LauncherPadWords.Back(false, false, 0, false));
-        Assert.AreEqual(LauncherStep.None, LauncherPadWords.Back(false, false, 0, true), "a second B on Quit does nothing");
-        Assert.AreEqual(LauncherStep.ToCancel, LauncherPadWords.Back(true, true, 1, false), "what runs is ended by its own button");
-        string Line(LauncherStep back = LauncherStep.ToQuit, bool pages = false, bool list = false) =>
-            LauncherPadWords.Line(GlyphFamily.Xbox, back, pages, list);
-        Assert.AreEqual("A Choose   B To Quit", Line());
-        Assert.AreEqual("A Choose   B Back   LB RB Pages", Line(LauncherStep.FirstPage, pages: true));
-        Assert.AreEqual("A Choose   B Close", Line(list: true, pages: true));
-        Assert.AreEqual("A Choose   B Up   LB RB Ten rows", LauncherPadWords.FolderLine(GlyphFamily.Xbox, top: false));
-        Assert.AreEqual("A Choose   B Close   LB RB Ten rows", LauncherPadWords.FolderLine(GlyphFamily.Xbox, top: true));
-    }
 }

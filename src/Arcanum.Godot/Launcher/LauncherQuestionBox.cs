@@ -9,7 +9,15 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class LauncherQuestionBox : Control
 {
+    private readonly ColorRect _dim;
+    private readonly CenterContainer _centre;
+    private readonly PanelContainer _panel;
+    private readonly MarginContainer _margins;
+    private readonly VBoxContainer _lines = new();
+    private readonly HBoxContainer _answers = new() { Name = "Answers" };
+    private readonly LauncherRow _keepRow, _doRow;
     private readonly Label _title, _text;
+    private LauncherLook _look = new(1, 1);
     internal readonly Button _keep, _do;
     private readonly LauncherSecondPress _quiet;
     private Action? _yes;
@@ -21,30 +29,39 @@ public partial class LauncherQuestionBox : Control
     /// <summary>The focus is on the answer that does something.</summary>
     public bool OnDo => _do.HasFocus();
 
-    public LauncherQuestionBox(StyleBox paper, Theme? focus, TimeProvider clock)
+    public LauncherQuestionBox(TimeProvider clock)
     {
-        (Name, Visible, Theme, MouseFilter, _quiet) = ("Question", false, focus, MouseFilterEnum.Stop, new(clock, LauncherQuestion.Quiet));
+        (Name, Visible, MouseFilter, _quiet) = ("Question", false, MouseFilterEnum.Stop, new(clock, LauncherQuestion.Quiet));
         SetAnchorsPreset(LayoutPreset.FullRect);
-        var dim = new ColorRect { Color = new Color(0, 0, 0, .6f), MouseFilter = MouseFilterEnum.Ignore };
-        var centre = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
-        foreach (var whole in new Control[] { dim, centre }) { whole.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(whole); }
-        var panel = new PanelContainer();
-        panel.AddThemeStyleboxOverride("panel", paper);
-        centre.AddChild(panel);
-        var lines = new VBoxContainer();
-        lines.AddThemeConstantOverride("separation", 12);
-        panel.AddChild(lines);
-        lines.AddChild(_title = new Label { Name = "Title", Modulate = new Color(.15f, .1f, .05f), ThemeTypeVariation = "HeaderSmall" });
-        lines.AddChild(_text = new Label { Name = "Text", Modulate = new Color(.15f, .1f, .05f), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(440, 0) });
-        var answers = new HBoxContainer { Name = "Answers" };
-        answers.AddThemeConstantOverride("separation", 16);
-        lines.AddChild(answers);
-        answers.AddChild(_keep = LauncherPanel.MakeButton("Keep", "", Close));
-        answers.AddChild(_do = LauncherPanel.MakeButton("Do", "", () => { var yes = _yes; Close(); yes?.Invoke(); }));
-        foreach (var button in new[] { _keep, _do }) button.CustomMinimumSize = new Vector2(160, 48);
+        // The prompts stay in sight under it.
+        _dim = new ColorRect { Color = new Color(0, 0, 0, .73f), MouseFilter = MouseFilterEnum.Ignore };
+        _centre = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        foreach (var whole in new Control[] { _dim, _centre }) { whole.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(whole); }
+        _centre.AddChild(_panel = new PanelContainer());
+        _panel.AddChild(_margins = LauncherLook.Margins(0, 0, _lines));
+        foreach (var label in new[] { _title = new Label { Name = "Title" }, _text = new Label { Name = "Text" } }) { label.AutowrapMode = TextServer.AutowrapMode.WordSmart; _lines.AddChild(label); }
+        _lines.AddChild(_answers);
+        _answers.AddChild(_keepRow = new LauncherRow(new(LauncherSpot.Keep), LauncherRowKind.Answer, _ => Close()));
+        _answers.AddChild(_doRow = new LauncherRow(new(LauncherSpot.Do), LauncherRowKind.Answer, _ => { var yes = _yes; Close(); yes?.Invoke(); }));
+        (_keep, _do) = (_keepRow._button, _doRow._button);
     }
 
-    public LauncherQuestionBox() : this(new StyleBoxEmpty(), null, TimeProvider.System) { }
+    public LauncherQuestionBox() : this(TimeProvider.System) { }
+
+    /// <summary>Sizes and colours for the window as it is.</summary>
+    internal void Dress(LauncherLook look)
+    {
+        _look = look;
+        _dim.OffsetBottom = _centre.OffsetBottom = -look.Px(LauncherLook.Foot);
+        _panel.AddThemeStyleboxOverride("panel", look.Box(LauncherLook.Plate, LauncherLook.Dim));
+        _panel.CustomMinimumSize = new Vector2(look.Px(960), 0);
+        LauncherLook.Margins(_margins, look.Px(36), look.Px(32));
+        _lines.AddThemeConstantOverride("separation", (int)look.Px(24));
+        _answers.AddThemeConstantOverride("separation", (int)look.Px(28));
+        look.Dress(_title, LauncherLook.Title, LauncherLook.Light, true);
+        look.Dress(_text, LauncherLook.Label, LauncherLook.Light);
+        if (Asked is { } asked) { _keepRow.Set(look, new(asked.Keep)); _doRow.Set(look, new(asked.Do)); }
+    }
 
     public override void _Ready()
     {
@@ -62,7 +79,8 @@ public partial class LauncherQuestionBox : Control
     {
         if (Asked is not null) return;
         (Asked, _yes, _still, _from) = (question, yes, still, GetViewport().GuiGetFocusOwner());
-        (_title.Text, _text.Text, _keep.Text, _do.Text) = (question.Title, question.Text, question.Keep, question.Do);
+        (_title.Text, _text.Text) = (question.Title, question.Text);
+        Dress(_look);
         Show();
         _keep.GrabFocus();
         _quiet.Turned();

@@ -11,7 +11,6 @@ public partial class LauncherPanel
     // The device of the last press: the pad in hand is known only a moment after its first press, which may be the one on the button.
     private LauncherHand? _pressedWith;
     private bool _askedInList;
-    private Control? _askedFrom;
     private string? _knownFolder, _knownTarget;
 
     /// <summary>Opens a window of the system; a test puts a note in its place.</summary>
@@ -32,23 +31,6 @@ public partial class LauncherPanel
 
     /// <summary>A folder or a file is picked with the pad: it made the last press, or it is in hand when no press was seen.</summary>
     internal bool PadPicks => _pressedWith is { } hand ? hand == LauncherHand.Pad : Pad() is not null;
-
-    public override void _Input(InputEvent input)
-    {
-        if (!IsOpen) return;
-        // The engine gives a finger to the buttons as a mouse of its own number.
-        var hand = input switch
-        {
-            InputEventJoypadButton { Pressed: true } => LauncherHand.Pad,
-            InputEventKey { Pressed: true } => LauncherHand.Keys,
-            InputEventScreenTouch { Pressed: true } or InputEventMouseButton { Pressed: true, Device: (int)InputEvent.DeviceIdEmulation } => LauncherHand.Touch,
-            InputEventMouseButton { Pressed: true } => LauncherHand.Mouse,
-            _ => (LauncherHand?)null,
-        };
-        if (hand is null) return;
-        _pressedWith = hand;
-        if (_question.Takes(input)) GetViewport().SetInputAsHandled();
-    }
 
     private void MakeFolderPage(StyleBox paper) => AddChild(_folderPage = new LauncherFolderPage(paper));
 
@@ -73,23 +55,24 @@ public partial class LauncherPanel
     internal void PickFromList(LauncherPick pick, string? start, Action<string?> done)
     {
         DialogOpen = true;
-        _askedFrom = GetViewport().GuiGetFocusOwner();
-        _panel.Hide();
+        _way.Open(LauncherPage.Folders, _focus ?? default);
         _folderPage.Open(new LauncherFolderList(pick, Places(), start), path =>
         {
-            _panel.Show();
-            if (_askedFrom is { } from && IsInstanceValid(from) && from.IsVisibleInTree()) from.GrabFocus();
-            _askedFrom = null;
+            // Back to the very line that asked, before the answer changes it.
+            if (_way.Page == LauncherPage.Folders) _focus = _way.Return();
+            _quiet.Turned();
+            Draw();
+            if (_keptShown is not null) FocusKept();
             done(path);
         });
-        ResizePanel();
+        Draw();
     }
 
     private void DropFolderPage()
     {
         if (_folderPage.List is null) return;
         _folderPage.Drop();
-        _panel.Show();
+        if (_way.Page == LauncherPage.Folders) _focus = _way.Return();
         DialogOpen = false;
     }
 }
