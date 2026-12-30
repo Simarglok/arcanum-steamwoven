@@ -94,9 +94,9 @@ public partial class ViewerToolsApp
             require(lines.Any(line => line.StartsWith("Inventory window: kit background: yes | kit ", StringComparison.Ordinal)), $"[{tag}] the inventory's summary line: {string.Join(" / ", lines)}");
             require(_sourceOverlay!.ElementsForSelfTest().Any(element => element is { Source: UiElementSource.StandIn, Label: "fixture.count_pit", Window: "Inventory window" })
                 && _sourceOverlay!.ElementsForSelfTest().Any(element => element is { Source: UiElementSource.Kit, Label: "backdrop.pdoll" }), $"[{tag}] the missing count pits are stand-ins, the background is the kit's");
-            require(_sourceOverlay!.ElementsForSelfTest().Any(element => element is { Source: UiElementSource.Legacy, Window: "Inventory window" } && element.Label.StartsWith("item ", StringComparison.Ordinal)),
-                $"[{tag}] an item's picture, which has no HD redraw, is Legacy: {string.Join(", ", _sourceOverlay!.ElementsForSelfTest().Where(element => element.Window == "Inventory window").Select(element => element.Label).Distinct())}");
-            ReadOutlines("inventory", UiElementSource.Kit, UiElementSource.StandIn, UiElementSource.Pack, UiElementSource.Legacy);
+            require(_sourceOverlay!.ElementsForSelfTest().Any(element => element is { Source: UiElementSource.Pack or UiElementSource.Legacy, Window: "Inventory window" } && element.Label.StartsWith("item ", StringComparison.Ordinal)),
+                $"[{tag}] an item's picture is the pack's, or Legacy where the pack has none (ARC-UI-6180): {string.Join(", ", _sourceOverlay!.ElementsForSelfTest().Where(element => element.Window == "Inventory window").Select(element => element.Label).Distinct())}");
+            ReadOutlines("inventory", UiElementSource.Kit, UiElementSource.StandIn, UiElementSource.Pack);
             require(found.Count == 4, $"[{tag}] an outline of each of the four sources was read back");
             await CaptureHudAsync("steamwoven-" + tag + "-inventory", frames);
 
