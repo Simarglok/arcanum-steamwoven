@@ -84,37 +84,40 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
             new("resumed", "1280", "line 21 ScriptEnded"), new("quest", "1060", "Accepted"), new("leader", "1280", "pc")]),
         new("the robbery fight: the hero passes the bank doors, the robbers come, Virgil fights and their deaths set flag 2108", world =>
         {
-            foreach (var cell in Robbers) if (world.EntityAt(cell) is { } robber) world.Name(robber, "robber");
-            // Inside the bank the hero steps on the tile of script 1303, which sets flag 2124 (the robbery has begun) before script 1301's timer ends the quest.
-            // The robbers put the hero into combat mode on the way, where its walk goes round living critters, as the client's: in the crowd at the door its last step is refused, and the
-            // fight has begun by then. So the blows are counted from the walk's start, and the wait for the walk ends with the walk.
             var fight = world.Log.Events.Count;
-            Assert.AreEqual(HeroRequestOutcome.Done, world.Actions.Requests.Apply(new WalkRequest(world.Chart.ToChart(new(InTheBank.X, InTheBank.Y)), false)).Outcome);
-            world.WaitUntil(() => world.Actions.Runs.WalkRun is null, 600);
-            // Set-up: the hero stands where the walk was to end. Doc's talk below is asked once, the frame after the last robber falls, and is lost while Doc is in the middle of a blow (can-speak answer 3, #6729): from the
-            // cell a tile short the rolls bring it there, from this one they do not.
-            if (world.HeroCell != InTheBank) world.Place(InTheBank);
-            Assert.AreEqual(InTheBank, world.HeroCell);
-            // Doc's heartbeat (script 1759) disbands him once the flag is set and asks for the payment talk, which opens the frame after.
-            // ARC-WORLD-5416: the kit's hero does not fight back, so whether the robbers kill it, and whether Virgil or another lands the first blow, is the luck of the rolls (any change of the roll stream turned this
-            // step red). The step is about the scripts, so the hero is kept whole, and Virgil's blow is asked without its place among the deaths.
-            world.WaitUntil(() =>
-            {
-                if (world.Session.QueryHeroLife()!.Status is { IsDead: false } life && life.HitPoints * 2 < life.MaxHitPoints)
-                    world.Session.Heal(world.Session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
-                return world.Flag(2108) && world.Dialog.Open is not null;
-            }, 4000);
+            // Doc's heartbeat (script 1759) disbands him once the flag is set and asks for the payment talk; it opens as soon as he has let go of the last robber and stands in no door (ARC-SCRIPT-6729).
+            Fight(world, () => world.Flag(2108) && world.Dialog.Open is not null);
             Assert.IsTrue(world.Log.Events.Skip(fight).Any(e => e.Event is { Kind: "first-hit", Subject: "1324", Detail: "robber" }), "Virgil fought the robbers");
             world.ProbeFlag(2108);
         }, [new("tile-script", "pc", "90248,84177 ScriptEnded"), new("danger-hook", "1324", "13 RunDefault"), new("dying", "robber", "1323 RunDefault"),
             new("dying", "robber", "1323 RunDefault"), new("dying", "robber", "1323 RunDefault"), new("heartbeat-talk", "1280", "1280:2"), new("dialog-open", "1280"), new("flag", "2108", "set")]),
     ];
 
+    // The hero walks into the bank and is kept whole until the fight is over.
+    private static void Fight(QuestWorld world, Func<bool> over)
+    {
+        foreach (var cell in Robbers) if (world.EntityAt(cell) is { } robber) world.Name(robber, "robber");
+        // Inside the bank the hero steps on the tile of script 1303, which sets flag 2124 (the robbery has begun) before script 1301's timer ends the quest.
+        // The robbers put the hero into combat mode on the way, where its walk goes round living critters, as the client's: in the crowd at the door its last step is refused, and the
+        // fight has begun by then. So the blows are counted from the walk's start, and the wait for the walk ends with the walk.
+        Assert.AreEqual(HeroRequestOutcome.Done, world.Actions.Requests.Apply(new WalkRequest(world.Chart.ToChart(new(InTheBank.X, InTheBank.Y)), false)).Outcome);
+        world.WaitUntil(() => world.Actions.Runs.WalkRun is null, 600);
+        // ARC-WORLD-5416: the kit's hero does not fight back, so whether the robbers kill it, and whether Virgil or another lands the first blow, is the luck of the rolls (any change of the roll stream turned this
+        // step red). The step is about the scripts, so the hero is kept whole, and Virgil's blow is asked without its place among the deaths.
+        world.WaitUntil(() =>
+        {
+            if (world.Session.QueryHeroLife()!.Status is { IsDead: false } life && life.HitPoints * 2 < life.MaxHitPoints)
+                world.Session.Heal(world.Session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
+            return over();
+        }, 4000);
+    }
+
     // The payment talk, in the rule mode of the run: the original's rules are taken from here on (set-up), after the Steamwoven-only steps (the walk out of the house) that lead to the fight.
     private static QuestStep[] Payment(RuleMode mode, CellCoord start) =>
     [
-        new("set-up: place Doc while the payment dialog is open", world => world.PlaceNpc(Doc, start),
-            [new("npc-placed", "1280", $"{start.X},{start.Y} placed")]),
+        // Where the talk opens is the luck of the fight, this very cell included: the step asks where he stands, not whether he had to be moved.
+        new("set-up: place Doc while the payment dialog is open", world => { world.PlaceNpc(Doc, start); world.ProbeNear(Doc, start, 0); },
+            [new("at", "1280", $"within 0 of {start.X},{start.Y}")]),
         .. mode == RuleMode.Original ? [new QuestStep("set-up: the original's rules from the payment talk on (ledger DOC4-DOC6)", world => world.UseRules(RuleMode.Original), [])] : Array.Empty<QuestStep>(),
         new("ARC-SCRIPT-4299 the payment talk (script 1280 line 2, node 186): the heartbeat disbanded Doc, the talk's end resumes line 22 and sends him to his clinic tile", world =>
         {
@@ -204,6 +207,25 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
             world.ProbeNear(Doc, Clinic, 0);
         }, [new("at", "1280", "within 0 of 90218,84155")]),
     ];
+
+    /// <summary>
+    /// Under the Original rules the talk is asked for while Doc still has the last robber as his focus, is refused and never asked again; a click on him opens the same payment talk (ledger R6729-2, R6729-4).
+    /// </summary>
+    [TestMethod, TestCategory("RealData")]
+    public void Under_the_original_rules_the_payment_talk_is_lost_and_a_click_opens_it()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required."); return; }
+        using var world = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
+        foreach (var step in Prefix()[..^1]) step.Act(world);
+        world.UseRules(RuleMode.Original);
+        var from = world.Log.Events.Count;
+        Fight(world, () => world.Log.Events.Skip(from).Any(e => e.Event is { Kind: "heartbeat-talk", Subject: "1280" }));
+        world.Wait(100);
+        QuestEvent[] talk = [.. world.Log.Events.Skip(from).Select(e => e.Event).Where(e => e.Subject == "1280" && e.Kind is ("heartbeat-talk" or "dialog-none" or "dialog-waits" or "dialog-open"))];
+        CollectionAssert.AreEqual(new QuestEvent[] { new("heartbeat-talk", "1280", "1280:2"), new("dialog-none", "1280", "DialogStartRefused") }, talk);
+        Assert.IsTrue(world.TalkTo(Doc));
+        Assert.IsTrue(world.Dialog.Open?.Options.Any(o => o.ResponseId.Value == PaymentReplies[0]), "the payment talk's first reply");
+    }
 
     [TestMethod, TestCategory("RealData")]
     public void Doc_settles_at_the_day_post_from_the_reported_payment_cell()

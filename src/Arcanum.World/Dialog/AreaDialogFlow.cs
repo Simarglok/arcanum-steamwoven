@@ -2,6 +2,7 @@ using Arcanum.Data;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation.Reaction;
 
 namespace Arcanum.World;
 
@@ -83,7 +84,7 @@ public interface IDialogFlowLive
     void Notice(string? notice);
     /// <summary>The status line and the ready state are refreshed.</summary>
     void Refresh();
-    /// <summary>The conversation's outcome, for a side that keeps an event log: <c>dialog-none</c>, <c>dialog-open</c>, <c>resumed</c>.</summary>
+    /// <summary>The conversation's outcome, for a side that keeps an event log: <c>dialog-none</c>, <c>dialog-open</c>, <c>dialog-waits</c>, <c>resumed</c>.</summary>
     void Report(string kind, AreaSpeaker speaker, string? detail = null);
 }
 
@@ -108,31 +109,48 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
     public int DeadTalkStarts { get; set; }
     /// <summary>The status of the last dead talk's start.</summary>
     public AreaConversationStartStatus? DeadTalkStatus { get; set; }
-    /// <summary>The conversation a heartbeat asked for, opened after the event pump that ran the tick (ARC-SCRIPT-047).</summary>
-    public ScrDialogStart? HeartbeatDialog { get; set; }
+    /// <summary>The conversation a heartbeat asked for, opened after the event pump that ran the tick (ARC-SCRIPT-047); <see cref="AskTalk"/> sets it.</summary>
+    public ScrDialogStart? HeartbeatDialog { get; private set; }
+    // The start tests were asked for HeartbeatDialog at the script's own moment and let it go on.
+    private bool _accepted;
+    /// <summary>The NPC of a talk whose start was accepted and whose window opens after the pump: the hero's conversation partner already, as in the original, where the dialog is open from the script's call on. Its AI pass starts nothing meanwhile.</summary>
+    public string? AcceptedPartner => _accepted ? HeartbeatDialog?.Npc?.Code : null;
+    /// <summary>The refused talks that wait for their moment (Steamwoven).</summary>
+    public AreaWaitingTalks Waiting { get; } = new();
 
     // ---- refusals ----
+
+    // What the tests of a dialog start say: it goes on, a refusal whose reason passes, or one that ends the talk.
+    private enum StartAnswer { Free, NotNow, Never }
 
     /// <summary>
     /// ARC-UI-2030, ARC-SCRIPT-4156 (0x567460, the dialog-start callback that only a script's dialog action reaches, SU11): true when the start is refused. In order: the hero dead or unconscious, the NPC that cannot speak
     /// to the hero (<see cref="CannotSpeak"/>), a second dialog (mode 3), then the combat-mode leave (ARC-COMBAT-004: a dialog leaves combat mode first and does not start while the hero is under attack). Every refusal
     /// is silent: nothing is opened, floated or said and the open window stays. A talk request asks none of this before the NPC's dialog script.
     /// </summary>
-    public bool StartRefused(AreaSpeaker speaker)
+    public bool StartRefused(AreaSpeaker speaker) => Judge(speaker) != StartAnswer.Free || !live.LeaveCombatModeForDialog();
+
+    // The tests before the combat-mode leave, in their order; quiet for a waiting talk, which asks them every frame.
+    private StartAnswer Judge(AreaSpeaker speaker, bool quiet = false)
     {
         if (live.HeroDownForDialog)
         {
-            live.Notice("no dialog: the hero is dead or unconscious");
-            live.Log($"ARC-UI-2030 dialog start refused: hero down script={speaker.ScriptId}");
-            return true;
+            if (!quiet)
+            {
+                live.Notice("no dialog: the hero is dead or unconscious");
+                live.Log($"ARC-UI-2030 dialog start refused: hero down script={speaker.ScriptId}");
+            }
+            return StartAnswer.NotNow;
         }
-        if (CannotSpeak(speaker)) return true;
-        if (live.ConversationOpen)
+        var answer = live.CanSpeak.DialogStart(speaker);
+        if (answer != CanSpeakRules.Free)
         {
-            live.Log($"ARC-SCRIPT-4156 dialog start refused: a conversation is open script={speaker.ScriptId}");
-            return true;
+            if (!quiet) TellCannotSpeak(speaker, answer);
+            return answer == CanSpeakRules.DeadAnswer ? StartAnswer.Never : StartAnswer.NotNow;
         }
-        return !live.LeaveCombatModeForDialog();
+        if (!live.ConversationOpen) return StartAnswer.Free;
+        if (!quiet) live.Log($"ARC-SCRIPT-4156 dialog start refused: a conversation is open script={speaker.ScriptId}");
+        return StartAnswer.Never;
     }
 
     /// <summary>
@@ -142,10 +160,15 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
     public bool CannotSpeak(AreaSpeaker speaker)
     {
         var answer = live.CanSpeak.DialogStart(speaker);
-        if (answer == Arcanum.Simulation.Reaction.CanSpeakRules.Free) return false;
+        if (answer == CanSpeakRules.Free) return false;
+        TellCannotSpeak(speaker, answer);
+        return true;
+    }
+
+    private void TellCannotSpeak(AreaSpeaker speaker, int answer)
+    {
         live.Notice($"no dialog: the NPC cannot speak (answer {answer})");
         live.Log($"ARC-UI-2030 dialog start refused: can-speak answer={answer} script={speaker.ScriptId}");
-        return true;
     }
 
     // ---- a talk request ----
@@ -243,11 +266,16 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
     /// ARC-SCRIPT-046: opens the conversation a tile script (or a script it called) asked for with its dialog action, the PC with <paramref name="speaker"/>, as a talk opens (combat mode left first; none while the hero is under
     /// attack or a window is modal). The run's effects are applied already; the DLG starts at the action's node without a dialog script run.
     /// </summary>
-    public void BeginScriptedConversation(AreaSpeaker speaker, ScrDialogStart dialog)
+    public void BeginScriptedConversation(AreaSpeaker speaker, ScrDialogStart dialog) => BeginScripted(speaker, dialog, accepted: false);
+
+    // accepted: the tests before the combat-mode leave were asked already, at the script's moment or for a talk that waited.
+    private void BeginScripted(AreaSpeaker speaker, ScrDialogStart dialog, bool accepted)
     {
         if (live.ScriptedStartHeld(dialog, speaker)) return;
         if (live.HostOf(speaker) is not { } host) { live.Notice($"dialog NPC script {speaker.ScriptId} has no host here"); live.Refresh(); return; }
-        if (StartRefused(speaker)) { live.Report("dialog-none", speaker, AreaConversationStartStatus.DialogStartRefused.ToString()); live.Refresh(); return; }
+        var answer = accepted ? StartAnswer.Free : Judge(speaker);
+        if (answer == StartAnswer.Free && !live.LeaveCombatModeForDialog()) answer = StartAnswer.NotNow;
+        if (answer != StartAnswer.Free) { TakeRefusal(speaker, dialog, answer); return; }
         live.Quarantine();
         live.ScriptedStarting();
         AreaConversationStart start;
@@ -268,46 +296,115 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
     }
 
     /// <summary>ARC-SCRIPT-046: as above for the conversation a tile or sector run asked for: the speaker is the NPC of the shown map the action's attachee names, with or without a dialog script (<see cref="AreaConversationHost.ScriptedTalker"/>); none here is a notice.</summary>
-    public void BeginScriptedConversation(ScrDialogStart dialog)
+    public void BeginScriptedConversation(ScrDialogStart dialog) => BeginScripted(dialog, accepted: false);
+
+    private void BeginScripted(ScrDialogStart dialog, bool accepted)
     {
         live.AdmitCompanionSpeakers();
-        if (live.Host?.ScriptedTalker(dialog.Npc) is { } speaker) { BeginScriptedConversation(speaker, dialog); return; }
+        if (live.Host?.ScriptedTalker(dialog.Npc) is { } speaker) { BeginScripted(speaker, dialog, accepted); return; }
         var notice = $"script {dialog.Script} asked for a conversation with {dialog.Npc?.Code ?? "no NPC"}, which is no NPC here";
         live.Notice(notice);
         live.Log("ARC-SCRIPT-046 scripted conversation not opened: " + notice);
         live.Refresh();
     }
 
-    // ---- the heartbeat's talk ----
+    // ---- the talk asked inside the event pump ----
 
     /// <summary>
-    /// ARC-SCRIPT-047: opens the conversation a heartbeat script asked for (the NPC's talk with the PC, 1100) after the event pump that ran the tick. The run is applied already (the heartbeat removed itself), so a talk asked for while
-    /// a conversation is open is dropped (the original's start callback returns silently in dialog mode, ARC-SCRIPT-2760, audit U5); one that cannot open yet for another reason (a panel outside the stack is open, the hero is under
-    /// attack) stays pending and opens once it can: a project choice, the original's behaviour there is not read. An open window does not hold it (ARC-UI-1125: the dialog opener pops the top mode). One for another map than the shown one is dropped.
-    /// ARC-SCRIPT-4156: this only asks whether the hero may leave combat mode; the leave itself is the dialog start's last step (<see cref="BeginScriptedConversation(ScrDialogStart)"/>).
+    /// A script that ran inside the event pump (a heartbeat, an object's break) asked for a talk. The original opens it in that call (0x447282 calls 0x567460), so its tests are asked here, before anything else of the tick: a
+    /// companion its script has just sent away has its run ended by the leave and is free now, while the AI pass that follows may give it another run (ledger R6729-1). A talk that may start is kept as
+    /// <see cref="HeartbeatDialog"/> until the pump returned, its NPC the partner already (<see cref="AcceptedPartner"/>); a refused one is lost or waits (<see cref="Waiting"/>). The first of a pump stands: in the original its
+    /// dialog is open and refuses the next. The leave of combat mode stays with the opening.
+    /// </summary>
+    public void AskTalk(ScrDialogStart talk)
+    {
+        if (HeartbeatDialog is not null) return;
+        // An NPC the host does not list yet (a companion's or a created critter's speaker is admitted at the opening) is judged there.
+        if (talk.Npc?.Map == live.ShownMap && live.Host?.ScriptedTalker(talk.Npc) is { } speaker)
+        {
+            var answer = live.HeroHeldInCombatMode ? StartAnswer.NotNow : Judge(speaker);
+            if (answer != StartAnswer.Free) { TakeRefusal(speaker, talk, answer); return; }
+            _accepted = true;
+        }
+        HeartbeatDialog = talk;
+    }
+
+    // A refused script's talk: the original forgets it (nothing asks again); Steamwoven keeps one whose reason passes.
+    private void TakeRefusal(AreaSpeaker speaker, ScrDialogStart talk, StartAnswer answer)
+    {
+        if (answer == StartAnswer.NotNow && !live.CanSpeak.RefusedScriptTalkIsLost)
+        {
+            Waiting.Add(talk, live.CanSpeak.WorldMs);
+            live.Log($"ARC-SCRIPT-6729 script talk waits script={talk.Script} node={talk.Node} npc={talk.Npc?.Code}");
+            live.Report("dialog-waits", speaker);
+        }
+        else live.Report("dialog-none", speaker, AreaConversationStartStatus.DialogStartRefused.ToString());
+        live.Refresh();
+    }
+
+    /// <summary>
+    /// ARC-SCRIPT-047: opens the conversation a heartbeat script asked for (the NPC's talk with the PC, 1100) after the event pump that ran the tick, then a waiting one whose moment came. The run is applied already (the heartbeat
+    /// removed itself), so a talk asked for while a conversation is open is dropped (the original's start callback returns silently in dialog mode, ARC-SCRIPT-2760, audit U5); behind a panel outside the stack, which the original
+    /// does not have, it stays pending. An open window does not hold it (ARC-UI-1125: the dialog opener pops the top mode). One for another map than the shown one is dropped.
     /// </summary>
     public void OpenHeartbeatConversation()
     {
-        if (HeartbeatDialog is not { } talk) return;
+        if (HeartbeatDialog is { } talk) OpenAsked(talk);
+        if (Waiting.Count > 0) OpenWaiting();
+    }
+
+    private void OpenAsked(ScrDialogStart talk)
+    {
         if (talk.Npc?.Map != live.ShownMap)
         {
-            HeartbeatDialog = null;
+            DropAsked();
             live.Log($"ARC-SCRIPT-047 heartbeat-talk dropped: the NPC {talk.Npc?.Code} is not on the shown map");
             return;
         }
         // ARC-SCRIPT-2760: a conversation that opened since the talk was asked refuses it as the original's start callback does (mode 3): dropped, never queued behind the open one.
         if (live.ConversationOpen)
         {
-            HeartbeatDialog = null;
+            DropAsked();
             live.Log($"ARC-SCRIPT-2760 heartbeat-talk dropped: a conversation is open script={talk.Script}");
             return;
         }
         // ARC-UI-1125: an open window does not hold it any more (the dialog opener replaces it); the panels outside the stack still do.
         if (live.ProgrammaticOpenBlocked) return;
-        // ARC-COMBAT-1935: a hero held in combat mode by the exit gate keeps the talk pending quietly; the talk opens once the gate lets go.
-        if (live.HeroHeldInCombatMode) return;
-        HeartbeatDialog = null;
-        BeginScriptedConversation(talk);
+        var accepted = _accepted;
+        DropAsked();
+        BeginScripted(talk, accepted);
+    }
+
+    private void DropAsked() { HeartbeatDialog = null; _accepted = false; }
+
+    /// <summary>Forgets every talk asked and not opened: another map or another game is shown.</summary>
+    public void ForgetAsked() { DropAsked(); Waiting.Clear(); }
+
+    // The waiting talks, asked again every frame. One is dropped when its script would not ask any more (another map, the hero farther than a heartbeat reaches, a dead NPC) and when it is too old. A hero held in combat mode
+    // is asked first: the can-speak test ends the walk of an NPC that is free to talk.
+    private void OpenWaiting()
+    {
+        if (live.ProgrammaticOpenBlocked) return;
+        foreach (var (talk, since) in Waiting.All)
+        {
+            if (talk.Npc is not { } npc) continue;
+            var speaker = npc.Map == live.ShownMap ? live.Host?.ScriptedTalker(npc) : null;
+            if (speaker is null || AreaWaitingTalks.TooOld(since, live.CanSpeak.WorldMs) || !live.CanSpeak.HeartbeatNear(npc.Code)) { DropWaiting(talk, speaker); continue; }
+            if (live.ConversationOpen || live.HeroHeldInCombatMode) continue;
+            var answer = Judge(speaker, quiet: true);
+            if (answer == StartAnswer.NotNow) continue;
+            if (answer == StartAnswer.Never) { DropWaiting(talk, speaker); continue; }
+            Waiting.Forget(npc.Code);
+            live.Log($"ARC-SCRIPT-6729 waiting script talk opens script={talk.Script} after={live.CanSpeak.WorldMs - since} npc={npc.Code}");
+            BeginScripted(speaker, talk, accepted: true);
+        }
+    }
+
+    private void DropWaiting(ScrDialogStart talk, AreaSpeaker? speaker)
+    {
+        Waiting.Forget(talk.Npc!.Value.Code);
+        live.Log($"ARC-SCRIPT-6729 waiting script talk dropped script={talk.Script} npc={talk.Npc?.Code}");
+        if (speaker is not null) live.Report("dialog-none", speaker, AreaConversationStartStatus.DialogStartRefused.ToString());
     }
 
     // ---- showing and ending ----
@@ -333,6 +430,8 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
     private void OpenConversation(AreaSpeaker speaker, AreaConversationStart start)
     {
         if (!live.CanOpenWindow()) return;
+        // The NPC talks now, whoever asked: its waiting talk would only repeat this one.
+        if (Waiting.Count > 0) Waiting.Forget(AreaConversationState.EntityId(speaker.Row));
         Scripted = false;
         Party = start.Party;
         Speaker = speaker;

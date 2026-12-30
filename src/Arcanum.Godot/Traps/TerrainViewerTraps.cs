@@ -118,8 +118,9 @@ public partial class TerrainViewerApp
         Awarded(host, run);
         foreach (var entry in ScriptLineEntries(run.Printed)) PostMessage(entry, kind + " script line");
         if (run.Dialog is not { } talk) return;
-        var queued = _heartbeatDialog is null;
-        _heartbeatDialog ??= talk;
+        var before = DialogFlow.HeartbeatDialog;
+        DialogFlow.AskTalk(talk);
+        var queued = before is null && DialogFlow.HeartbeatDialog is not null;
         GD.Print($"ARC-SCRIPT-2723 break-run-talk kind={kind} object={entity} script={run.Run?.Script} dialog={talk.Script} line={talk.Line} node={talk.Node} queued={queued}");
     }
 
