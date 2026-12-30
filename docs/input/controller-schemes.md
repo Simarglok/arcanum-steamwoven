@@ -499,7 +499,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **By rule mode:** the order of turns stands in the middle above under the Steamwoven rules and nowhere in Original (`TurnOrderListHidden`); in Original the chance is the number of the original's panel, which knows no part of the body, and a fast walk ends after one row of cells.
 - **Cost:** the search for the reach takes about 3 ms a frame, and the reach is drawn when it is whole; the plan is asked again when something changed, else every 0.25 s.
 - **Code:** `PadTurnPage` (buttons and picture), `PadTurnChoice` (what is meant and what A does, without Godot), `ViewerPadTurn` (what the running game says).
-- **NOT READY:** orders to followers in a round are [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617). In a round a hero with an effect playing on them ignores every press on a thing, with the mouse too ([#6690](https://github.com/Simarglok/arcanum-steamwoven/issues/6690)).
+- **NOT READY:** orders to followers in a round are [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617).
 - **Check:** `./arcanum smoke pr --stages pad-turn` plays a fight in both rule modes, normal and fast; `--env ARC_PAD_TURN_CAPTURE=PREFIX` saves pictures, `ARC_PAD_TURN_SIZE=1920x1080` lays the game out for a size. Without Godot: `PadTurnTests`, `PadTurnPageTests`.
 
 #### The menu of a target (ARC-GPAD-6602)

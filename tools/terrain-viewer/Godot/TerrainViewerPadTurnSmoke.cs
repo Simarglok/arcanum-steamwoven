@@ -157,7 +157,7 @@ public partial class ViewerToolsApp
                 PadTurnRequire(found is not null, $"{look}: a foe to fight");
                 var foe = found!.Value;
                 lives.Add(foe.Life);
-                // He fights alone: a caster among his friends could play an effect on the hero, and then every press on a thing is ignored (#6690). Their bodies lie there to be searched.
+                // He fights alone. The bodies of the others lie there to be searched.
                 foreach (var other in beasts.Where(other => other.Entity != foe.Entity && host.Tile(other.Entity) is not null))
                 {
                     lives.Add(other.Combat!.Target);
@@ -328,8 +328,6 @@ public partial class ViewerToolsApp
                 PadTurnRequire(_pad.Layers.Top is PadChoicePage && _spellCasts == casts, $"{look}: slot 1 asks for the target of the spell: {State()}");
                 await Go(8); await Press(JoyButton.X); await Press(JoyButton.B);
                 PadTurnRequire(await Until(() => Mine() && _spellCasts == casts + 1, 300) && Round()!.ActionPoints < before, $"{look}: the spell is cast for points, {before} before: {State()}");
-                // The spell's effect plays on, and with it every press on a thing would be ignored (#6690): it goes before the next fight.
-                HeroRunsHost()?.LoseAll("SMOKE_PAD_TURN");
                 if (Round() is not null) session.EndCombatRound(session.Version);
                 if (HeroInCombatMode) ToggleCombatMode();
                 await Go(8);
