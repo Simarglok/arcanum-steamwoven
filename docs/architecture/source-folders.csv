@@ -765,7 +765,9 @@ Godot,ViewerHoverRing.cs,Interface
 Godot,ViewerPad.cs,Pad
 Godot,ViewerPadBag.cs,Pad
 Godot,ViewerPadExchange.cs,Pad
+Godot,ViewerPadService.cs,Pad
 Godot,ViewerPadThings.cs,Pad
+Godot,ViewerPadTrade.cs,Pad
 Godot,ViewerPadHud.cs,Pad
 Godot,ViewerPadMenu.cs,Pad
 Godot,ViewerPadPages.cs,Pad
@@ -774,6 +776,7 @@ Godot,ViewerPadWorld.cs,Pad
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
+Godot,ViewerShopItems.cs,Items
 Godot,ViewerSound.cs,Sound
 Godot,ViewerSoundAreaCues.cs,Sound
 Godot,ViewerSoundAreaMusic.cs,Sound

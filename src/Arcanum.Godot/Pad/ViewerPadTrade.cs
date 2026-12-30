@@ -50,16 +50,14 @@ internal sealed class ViewerPadTrade(IViewerPadPagesHost client, PadPageFrame fr
         return (check.Allowed, check.Text, check.Allowed && open.Model.StakeChance() is { Chance: { } chance } ? PadChanceWords.Of(chance) : null);
     }
 
-    public override void Order(PadExchangeOrder order, string item, EquipmentSlot? slot = null)
+    public override void Order(PadExchangeOrder order, string item, Func<AreaInventoryView, string> words, EquipmentSlot? slot = null)
     {
-        if (order == PadExchangeOrder.Arrange || Open is not { } open) { base.Order(order, item, slot); return; }
+        if (order == PadExchangeOrder.Arrange || Open is not { } open) { base.Order(order, item, words, slot); return; }
         _act = (Facts(item).Told?.Name ?? string.Empty, item, order, open.Text.Trade, open.Text.Bet);
-        Act(open.Panel, () => { ((IPadExchangeWindow)open.Panel).Exchange(order, item, slot); return Outcome(open); }, order == PadExchangeOrder.Wear ? () => "It went back: you cannot wear it" : null);
+        Act(open.Panel, () => ((IPadExchangeWindow)open.Panel).Exchange(order, item, slot), words: _ => Outcome(open));
     }
 
     public void LeaveShop(bool start) => Client.RunMenu(() => Client.Menu is not { } menu ? Arcanum.Presentation.AreaMenuCommand.Nothing : start ? menu.Accept() : menu.GoBack());
-
-    protected override string Counted(IPadThingsWindow window) => Open is { } open ? Outcome(open) : string.Empty;
 
     protected override void Forget() { base.Forget(); _view = null; }
 
@@ -67,8 +65,8 @@ internal sealed class ViewerPadTrade(IViewerPadPagesHost client, PadPageFrame fr
     private string Outcome(ViewerOpenTrade open)
     {
         if (open.Text.Bet is { } bet && !ReferenceEquals(bet, _act.Bet))
-            return bet is { Settled: false } ? bet.Line ?? "You cannot take it, so nothing was staked" : Joined(bet.Line, bet.Won ? "You won: " + _act.Name : $"You lost {Number(bet.Paid)} coins");
-        if (open.Text.Trade is not { } trade || ReferenceEquals(trade, _act.Trade)) return string.Empty;
+            return bet is { Settled: false } ? bet.Line ?? "You cannot take it, so nothing was staked" : Joined(bet.Line, bet.Won ? $"You won {_act.Name}" : $"You lost {Number(bet.Paid)} coins");
+        if (open.Text.Trade is not { } trade || ReferenceEquals(trade, _act.Trade)) return _act.Order == PadExchangeOrder.Wear ? $"{_act.Name} stays there: you cannot wear it" : string.Empty;
         var sells = _act.Order == PadExchangeOrder.Give;
         if (!trade.Moved) return trade.Result.Failure switch
         {
@@ -78,7 +76,7 @@ internal sealed class ViewerPadTrade(IViewerPadPagesHost client, PadPageFrame fr
             _ => "It cannot change hands",
         };
         var worn = _act.Order == PadExchangeOrder.Wear && ((IPadThingsWindow)open.Panel).CurrentView?.Doll.Any(slot => slot.Entity == _act.Item) == true;
-        return $"{(sells ? "Sold" : worn ? "Bought and worn" : "Bought")}: {_act.Name}{(trade.Count > 1 ? ", " + Number(trade.Count) : string.Empty)} for {Number(trade.Total)}{(trade.Result.OnTile ? ". It lies on the ground" : string.Empty)}";
+        return $"You {(sells ? "sold" : "bought")} {_act.Name}{(trade.Count > 1 ? $" ({Number(trade.Count)})" : string.Empty)} for {Number(trade.Total)}{(worn ? " and wear it" : trade.Result.OnTile ? ": it lies on the ground" : string.Empty)}";
     }
 
     private static string Joined(string? words, string outcome) => string.IsNullOrEmpty(words) ? outcome : $"{words} {outcome}";

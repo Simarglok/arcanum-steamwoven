@@ -1,4 +1,5 @@
 using Arcanum.Presentation.Pad;
+using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
 using Arcanum.World;
 
@@ -40,13 +41,12 @@ internal class ViewerPadExchange(IViewerPadPagesHost client, PadPageFrame frame,
         return slots;
     }
 
-    public virtual void Order(PadExchangeOrder order, string item, EquipmentSlot? slot = null)
+    public virtual void Order(PadExchangeOrder order, string item, Func<AreaInventoryView, string> words, EquipmentSlot? slot = null)
     {
         if (Window is not { } window) return;
-        var before = window.Told;
-        // The window of trade lays a thing back without a word when the body does not take it; its last line stands there still.
-        Act(window, () => window.Exchange(order, item, slot) is var told && order == PadExchangeOrder.Wear && companions && told == before ? string.Empty : told,
-            order == PadExchangeOrder.Wear ? () => "It went back: you cannot wear it" : null);
+        Act(window, () => window.Exchange(order, item, slot), words: told => window.CurrentView is not { } after ? string.Empty
+            // What the script of a thing printed stands behind the window's own line.
+            : words(after) + (order is PadExchangeOrder.Take or PadExchangeOrder.Give or PadExchangeOrder.Wear && TypeOf(item) is not (SessionItemType.Gold or SessionItemType.Ammo) ? AreaInventoryHost.PrintedIn(told) : string.Empty));
         // The page itself tells what was taken and what stays; a line of the game about one of the things does not take its place.
         if (order == PadExchangeOrder.TakeAll) Answered();
     }

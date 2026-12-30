@@ -5,7 +5,7 @@ using Arcanum.World;
 
 namespace Arcanum.Presentation.Pad;
 
-/// <summary>What the trade screen asks of the game besides what the exchange screen does.</summary>
+/// <summary>What the trade screen asks of the game besides what the exchange screen does. What came of a deal the port tells itself, from the deal: only that knows what was paid.</summary>
 public interface IPadTradePort : IPadExchangePort
 {
     /// <summary>The prices of both sides; null while no trade is open.</summary>
@@ -112,11 +112,11 @@ public sealed class PadTradePage(IPadTradePort trade, PadPageFrame frame, bool s
     protected override (string Words, bool Good) Answers(string item, bool mine, AreaExchangeForecast? forecast) => LineOf(item, mine) is not { Quote.Price: > 0 } line ? (string.Empty, false)
         : !mine && trade.Trade!.HeroGold < line.Quote.Price ? ($"You have only {Number(trade.Trade.HeroGold)} coins", false) : base.Answers(item, mine, forecast);
 
-    protected override void Move(string item, bool mine)
+    protected override void Move(AreaInventoryView before, string item, bool mine)
     {
         if (mine && LineOf(item, mine: true) is { Quote.Price: var price } && Pays(price) is var pays && pays < price)
-            Question("Sell it for less?", $"The price is {Number(price)}, but {(pays == 0 ? "there are no coins to pay with: it goes for nothing." : $"there are only {Number(pays)} coins to pay with.")}", "Sell", "Keep it", loses: true, () => base.Move(item, mine));
-        else base.Move(item, mine);
+            Question("Sell it for less?", $"The price is {Number(price)}, but {(pays == 0 ? "there are no coins to pay with: it goes for nothing." : $"there are only {Number(pays)} coins to pay with.")}", "Sell", "Keep it", loses: true, () => base.Move(before, item, mine));
+        else base.Move(before, item, mine);
     }
 
     protected override IEnumerable<PadChoice> Besides(string item) => [new(new("do stake", "Stake coins for it"), () => AskStake(item))];
@@ -126,7 +126,7 @@ public sealed class PadTradePage(IPadTradePort trade, PadPageFrame frame, bool s
         var (allowed, words, chance) = trade.AskStake(item);
         // A refusal is his line in the middle; it is told beside the prompts too, where the eye is after a press.
         if (!allowed) { Frame.Tell(words); return; }
-        Question("Stake coins for it?", words + (chance is null ? string.Empty : $"\nThe chance to win: {chance}"), "Stake", "Not now", loses: true, () => trade.Order(PadExchangeOrder.Stake, item));
+        Question("Stake coins for it?", words + (chance is null ? string.Empty : $"\nThe chance to win: {chance}"), "Stake", "Not now", loses: true, () => trade.Order(PadExchangeOrder.Stake, item, _ => string.Empty));
     }
 
     private void Question(string title, string text, string first, string second, bool loses, Action yes)

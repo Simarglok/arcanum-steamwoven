@@ -43,9 +43,10 @@ public partial class ViewerToolsApp
         }
 
         var (weapon, start) = (things["weapon"], PadSides(holder));
+        var named = _inventoryHost!.ItemName(session, weapon, _hoverNames?.Catalog);
         await Go("mine " + weapon); await press(JoyButton.A);
-        require(session.QueryHolderItems(holder)!.Any(item => item.Entity == weapon) && !InBag(weapon) && layers.Focus!.StartsWith("mine ", StringComparison.Ordinal) && layers.Notice!() == _inventoryStatus,
-            $"{look}: A puts the thing in: {_inventoryStatus} {layers.Focus}");
+        require(session.QueryHolderItems(holder)!.Any(item => item.Entity == weapon) && !InBag(weapon) && layers.Focus!.StartsWith("mine ", StringComparison.Ordinal) && layers.Notice!() == $"You put {named} in",
+            $"{look}: A puts the thing in: '{layers.Notice!()}' {layers.Focus}");
         var given = PadSides(holder);
         await PadTriggerAsync(JoyAxis.TriggerLeft, frames);
         await Go("theirs " + weapon);
@@ -64,7 +65,7 @@ public partial class ViewerToolsApp
         await Go("mine " + SessionHeroGrid.GoldEntity); await press(JoyButton.A);
         require(layers.Top is PadAmountPage && session.QueryGold() == gold, $"{look}: the coins ask how many: {StackText()}");
         await press(JoyButton.DpadUp); await press(JoyButton.A);
-        require(session.QueryGold() == gold - 10 && layers.Top is PadExchangePage && layers.Notice!() == _inventoryStatus, $"{look}: ten go in: {session.QueryGold()} of {gold} '{layers.Notice!()}'");
+        require(session.QueryGold() == gold - 10 && layers.Top is PadExchangePage && layers.Notice!() == "You put 10 gold in", $"{look}: ten go in: {session.QueryGold()} of {gold} '{layers.Notice!()}'");
         var pile = session.QueryHolderItems(holder)!.Single(item => item.Facts.Kind.Type == SessionItemType.Gold).Entity;
         await Go("theirs " + pile);
         require(The(PadExchangePage.Answer).Text == "It joins what you have", $"{look}: the coins join the pile: {The(PadExchangePage.Answer).Text}");
@@ -76,7 +77,7 @@ public partial class ViewerToolsApp
         await Go("mine " + weapon); await press(JoyButton.A);
         await Go("theirs " + weapon); await press(JoyButton.X);
         layers.SetFocus("do Wear at once"); await frames(2); await press(JoyButton.A);
-        require(session.QueryEquipment().Worn.Any(item => item.Entity == weapon && item.Slot == EquipmentSlot.Weapon) && panel.Held is null, $"{look}: the menu wears it at once: {_inventoryStatus}");
+        require(session.QueryEquipment().Worn.Any(item => item.Entity == weapon && item.Slot == EquipmentSlot.Weapon) && panel.Held is null && layers.Notice!() == $"You now wear {named}", $"{look}: the menu wears it at once: '{layers.Notice!()}' {_inventoryStatus}");
         TakeOffItem(EquipmentSlot.Weapon); PadWearAgain(worn, require);
 
         // Another holder in the same state of the game answers for itself: a container has the rows a person has not.
@@ -94,15 +95,17 @@ public partial class ViewerToolsApp
         await frames(2);
 
         // No room for one thing: Y takes the rest and names it.
-        foreach (var item in new[] { weapon, things["boots"] }) { await Go("mine " + item); await press(JoyButton.A); }
+        // What lay there from the start goes first, so only the two things ask for the last place.
+        await press(JoyButton.Y);
+        await Go("mine " + things["boots"]); await press(JoyButton.A);
+        var filling = PadFillBag(things);
+        panel.Render(InventoryView(holder), ""); await frames(2);
+        // The place of the weapon is the only free one now: too small for the boots.
+        await Go("mine " + weapon); await press(JoyButton.A);
         try
         {
-            session.AttachItemArtSizes((entity, kind) => entity == things["boots"] ? (320u, (InventoryGridRules.CritterRows + 1) * 32u) : InventoryItemArtSize(session, entity, kind));
-            // The page asks again only after a change of the session, and the size of a thing is none in the game.
-            session.GiveGoldToHero(session.Version, 1);
-            panel.Render(InventoryView(holder), ""); await frames(2);
             await Go("theirs " + things["boots"]);
-            require(The(PadExchangePage.Answer).Text == "No room in your bag" && The("theirs " + things["boots"]) is { Grey: true, Detail: "no room" } && layers.Top.Elements().All(element => element.Id != PadExchangePage.Room),
+            require(The(PadExchangePage.Answer).Text == "No free place in your bag is large enough" && The("theirs " + things["boots"]) is { Grey: true, Detail: "no room" } && layers.Top.Elements().All(element => element.Id != PadExchangePage.Room),
                 $"{look}: the reason stands in words: {The(PadExchangePage.Answer).Text}");
             await press(JoyButton.A);
             require(!InBag(things["boots"]), $"{look}: A takes nothing for which there is no room");
@@ -111,7 +114,7 @@ public partial class ViewerToolsApp
             _messageLog.Post(AreaMessageEntry.Text(AreaMessageKind.Curse, "pad smoke"), MessageLogNow); await frames(2);
             require(layers.Notice!()?.Contains("Left there: ", StringComparison.Ordinal) == true, $"{look}: a message of the game does not take its place: '{layers.Notice!()}'");
         }
-        finally { session.AttachItemArtSizes((entity, kind) => InventoryItemArtSize(session, entity, kind)); panel.Render(InventoryView(holder), ""); }
+        finally { PadEmptyBag(filling); panel.Render(InventoryView(holder), ""); }
         await press(JoyButton.Y);
         require(InBag(things["boots"]) && session.QueryHolderItems(holder)!.Count == 0 && layers.Notice!() == "You took everything" && layers.Focus == "theirs nothing", $"{look}: Y takes all: '{layers.Notice!()}' {layers.Focus}");
 
@@ -136,6 +139,29 @@ public partial class ViewerToolsApp
         require(AreaInventoryHost.Moved(_inventoryHost!.Loot(session, holder, weapon)), $"{look}: the weapon is the hero's again");
         foreach (var item in things.Values) if (session.QueryMadeItems().Any(made => made.Entity == item)) session.DestroyItem(session.Version, item, new ItemCondition(20, 0, 0, false));
         _padBagThings = null;
+    }
+
+    // Things of the game in every free place of the bag, large ones first; PadEmptyBag takes them away.
+    private List<string> PadFillBag(Dictionary<string, string> things)
+    {
+        var (session, made) = (_areaSession!, new List<string>());
+        foreach (var (name, most) in new[] { ("boots", 8), ("food", 6), ("weapon", 8), ("ring", SessionHeroGrid.Columns * SessionHeroGrid.Rows) })
+        {
+            var kind = session.QueryPrototypeItemKind(things[name])!.Value;
+            for (var count = 0; count < most; count++)
+            {
+                if (session.CreateItemForHero(session.Version, kind, AreaInventoryHost.DiagnosticInsertCheck).Item is not { } item) break;
+                if (session.QueryHeroGrid().Items.Any(placed => placed.Entity == item)) { made.Add(item); continue; }
+                session.DestroyItem(session.Version, item, new ItemCondition(20, 0, 0, false));
+                break;
+            }
+        }
+        return made;
+    }
+
+    private void PadEmptyBag(IEnumerable<string> filling)
+    {
+        foreach (var item in filling) _areaSession!.DestroyItem(_areaSession.Version, item, new ItemCondition(20, 0, 0, false));
     }
 
     // Up to two speakers near the start whose belongings open, as companions of the hero, one who already follows among them; PadCompanionsLeave sends them away.
@@ -179,16 +205,16 @@ public partial class ViewerToolsApp
         bool Has(string item) => session.QueryNpcHolder(who)!.Value.Holder.Items.Any(held => held.Entity == item);
         var ring = things["ring"];
         await Go("mine " + ring); await press(JoyButton.A);
-        require(Has(ring) && layers.Notice!() is { } gave && gave.StartsWith("gave ", StringComparison.Ordinal), $"{look}: A gives the ring: '{layers.Notice!()}'");
+        require(Has(ring) && layers.Notice!() is { } gave && gave.StartsWith("You gave ", StringComparison.Ordinal) && gave.EndsWith(" to " + _barter!.Merchant.Name, StringComparison.Ordinal), $"{look}: A gives the ring: '{layers.Notice!()}'");
         await Go("theirs " + ring); await press(JoyButton.A);
-        require(!Has(ring) && layers.Notice!() is { } took && took.StartsWith("took ", StringComparison.Ordinal), $"{look}: and takes it back: '{layers.Notice!()}'");
+        require(!Has(ring) && layers.Notice!() is { } took && took.StartsWith("You took ", StringComparison.Ordinal), $"{look}: and takes it back: '{layers.Notice!()}'");
         if (session.QueryGold() < 25) session.GiveGoldToHero(session.Version, 25);
         await frames(2);
         var gold = session.QueryGold();
         await Go("mine " + SessionHeroGrid.GoldEntity); await press(JoyButton.A);
         require(layers.Top is PadAmountPage, $"{look}: the coins ask how many: {StackText()}");
         await press(JoyButton.DpadUp); await press(JoyButton.A);
-        require(session.QueryGold() == gold - 10, $"{look}: ten go over: {session.QueryGold()} of {gold}");
+        require(session.QueryGold() == gold - 10 && layers.Notice!() == "You gave 10 gold to " + _barter!.Merchant.Name, $"{look}: ten go over: {session.QueryGold()} of {gold} '{layers.Notice!()}'");
         await Go("theirs " + session.QueryNpcHolder(who)!.Value.Holder.Items.First(item => item.Facts.Kind.Type == SessionItemType.Gold).Entity); await press(JoyButton.A);
         require(layers.Top is PadAmountPage, $"{look}: a companion's coins ask too: {StackText()}");
         await press(JoyButton.B);
@@ -221,15 +247,15 @@ public partial class ViewerToolsApp
         await press(JoyButton.B);
         OpenContainerContents(SteamwovenLootTarget()!); await frames(2); await save("contents"); await press(JoyButton.B);
         await PadOpenSearchAsync(require, frames);
-        try
-        {
-            session.AttachItemArtSizes((entity, kind) => entity == things["boots"] ? (320u, (InventoryGridRules.CritterRows + 1) * 32u) : InventoryItemArtSize(session, entity, kind));
-            // The page asks again only after a change of the session, and the size of a thing is none in the game.
-            session.GiveGoldToHero(session.Version, 1);
-            _inventoryPanel!.Render(InventoryView(holder), "");
-            await Go("theirs " + things["boots"]); await press(JoyButton.Y); await save("search-no-room");
-        }
-        finally { session.AttachItemArtSizes((entity, kind) => InventoryItemArtSize(session, entity, kind)); _inventoryPanel!.Render(InventoryView(holder), ""); }
+        await press(JoyButton.Y);
+        // A bag that is full but for the place of the ring.
+        foreach (var name in new[] { "boots", "weapon", "food" }) { await Go("mine " + things[name]); await press(JoyButton.A); }
+        var filling = PadFillBag(things);
+        _inventoryPanel!.Render(InventoryView(holder), ""); await frames(2);
+        await Go("mine " + things["ring"]); await press(JoyButton.A); await frames(120);
+        await press(JoyButton.Y); await Go("theirs " + things["boots"]);
+        require(layers.Top.Elements().Single(element => element.Id == PadExchangePage.Answer).Text == "No room in your bag", "a full bag has no room"); await save("search-no-room");
+        PadEmptyBag(filling); _inventoryPanel!.Render(InventoryView(holder), ""); await frames(2);
         await press(JoyButton.Y); await press(JoyButton.B);
         var joined = await PadOpenBelongingsAsync(require, frames);
         await Go("mine " + things["ring"]); await press(JoyButton.A); await Go("theirs " + things["ring"]); await save("belongings");

@@ -54,7 +54,7 @@ public sealed class PadTradePageTests
         // As the client's: a layout asks each time, only another thing is a rest.
         public void Rest(string? item) { if (Rests.Count > 0 && Rests[^1] == item) return; Rests.Add(item); Words = $"What of the {item}?"; }
         public (bool Allowed, string Words, string? Chance) AskStake(string item) { Orders.Add("ask " + item); return Stake; }
-        public void Order(PadExchangeOrder order, string item, EquipmentSlot? slot = null)
+        public void Order(PadExchangeOrder order, string item, Func<AreaInventoryView, string> words, EquipmentSlot? slot = null)
         {
             Orders.Add($"{order} {item}");
             if (order == PadExchangeOrder.Take) Theirs.Remove(item);

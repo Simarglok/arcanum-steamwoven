@@ -74,7 +74,7 @@ public partial class ViewerToolsApp
 
         // Sold and bought, by both hands.
         var byPad = await Paid(() => press(JoyButton.A));
-        require(Has(one) && byPad == (line.Quote.Price, -line.Quote.Price) && layers.Notice!()?.StartsWith("Sold: ", StringComparison.Ordinal) == true, $"{look}: A sells: {byPad} '{layers.Notice!()}'");
+        require(Has(one) && byPad == (line.Quote.Price, -line.Quote.Price) && layers.Notice!()?.StartsWith("You sold ", StringComparison.Ordinal) == true, $"{look}: A sells: {byPad} '{layers.Notice!()}'");
         var byMouse = await Paid(async () => { panel._area.RightReleaseAt(AreaInventoryGridArea.CellCentre(panel.ArtView!.Grid.Single(placed => placed.Entity == two).Slot)); await frames(3); });
         require(Has(two) && byMouse == byPad, $"{look}: the right button sells the same for the same: {byMouse} / {byPad}");
         await Go("theirs " + one);
