@@ -67,11 +67,21 @@ public partial class ViewerToolsApp
         return null;
     }
 
-    // The world runs until the attempt was made. The people of the open map draw from the same dice while the hero walks up, so dice chosen for the attempt are laid right before it, and before a frame that may make it when he stands at the victim already, with no frame of the engine between.
+    // The world runs until the attempt was made. The people of the open map draw from the same dice while the hero walks up, so dice chosen for the attempt are laid right before it, with no frame of the engine between.
     private async Task PadPocketMadeAsync(Func<int, Task> frames, Action? dice = null)
     {
         // frames: each one steps the synthetic world clock
-        for (var frame = 0; frame < 600 && _lastPickPocket is null; frame++) { dice?.Invoke(); AreaSmokeFrame(); dice?.Invoke(); ProcessPickPocketPending(); if (dice is null || frame % 50 == 49) await frames(1); }
+        for (var frame = 0; frame < 600 && _lastPickPocket is null; frame++)
+        {
+            if (dice is null) { AreaSmokeFrame(); ProcessPickPocketPending(); await frames(1); continue; }
+            // The two halves of the common smoke frame apart: the clock's tick asks for the attempt and lets the people draw, and the world's frame would make it at once with what they left.
+            TickAreaClock(_talkSmokeHostMs += 100);
+            dice(); ProcessPickPocketPending();
+            if (_lastPickPocket is not null) break;
+            _areaSmokeTime++;
+            WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .1, true, SimulationTime.At(_areaSmokeTime));
+            if (frame % 50 == 49) await frames(1);
+        }
         await frames(2);
     }
 
