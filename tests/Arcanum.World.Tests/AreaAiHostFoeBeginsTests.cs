@@ -257,8 +257,8 @@ public sealed class AreaAiHostFoeBeginsTests
         Assert.AreEqual(GameSessionDisposition.Changed, s.Session.ForceJoinParty(s.Session.Version, s.B).Disposition);
         if (ledOut) s.Host.Reroster([], [s.B]);
         s.Attacks(s.A, s.B);
-        // The host holds no sight facts of a follower led out of its NPCs, so there the hero sees the foe.
-        if (ledOut) s.Hero = Near; else s.Map.Closed = true;
+        s.Map.Closed = true;
+        Assert.AreNotEqual(0, s.Host.SeeToward(AiSchedulerRules.Pc, s.A).Excess, "setup: only the follower sees it");
         s.Frame(300);
         Begun(s, s.A, "seen");
         Assert.IsTrue(s.Round!.Participants.Contains(SessionCombatant.Critter(s.B)), "the follower outside the scan's square");
@@ -266,6 +266,31 @@ public sealed class AreaAiHostFoeBeginsTests
         var turns = Turns(s, 3);
         Assert.AreEqual(SessionCombatant.Critter(s.A), turns[0]);
         CollectionAssert.AreEquivalent(new[] { SessionCombatant.Critter(s.A), SessionCombatant.Critter(s.B), SessionCombatant.Hero }, turns, "each has a turn");
+    }
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("far")]
+    [DataRow("blinded")]
+    [DataRow("sleeping")]
+    [DataRow("stunned")]
+    public void A_follower_outside_the_companion_group_sees_and_hears_with_its_own_perception_and_conditions(string state)
+    {
+        using var s = Open(b: state == "far" ? new(64, 50) : new(64, 14), hero: new(5, 60));
+        Assert.AreEqual(GameSessionDisposition.Changed, s.Session.ForceJoinParty(s.Session.Version, s.B).Disposition);
+        switch (state)
+        {
+            case "blinded": Assert.AreEqual(GameSessionDisposition.Changed, s.Session.SetBlinded(s.Session.Version, new AreaCombatHost(s.F.Inventory, session: () => s.Session).Critter(s.B)!.Target, true).Disposition); break;
+            case "sleeping" or "stunned": Assert.AreEqual(GameSessionDisposition.Changed, s.Session.WriteObjectFlag(s.Session.Version, s.B, SessionObjectFlagField.Critter, state == "sleeping" ? 0x1000 : 0x20, true).Disposition); break;
+        }
+        var held = (s.Host.SeeToward(s.B, s.A), s.Host.Hear(s.B, s.A, Loudness.Normal));
+        s.Host.Reroster([], [s.B]);
+        Assert.AreEqual(held, (s.Host.SeeToward(s.B, s.A), s.Host.Hear(s.B, s.A, Loudness.Normal)), "as the host held it");
+        Assert.AreEqual(state.Length == 0, held.Item1.Excess == 0);
+        Assert.IsNull(s.Host.Find(s.B), "the hostility rules still hold no facts of it");
+        s.Attacks(s.A);
+        s.Frame(300);
+        Assert.AreEqual(state.Length == 0, s.Round is not null, "the fight begins by its sight alone");
     }
 
     [TestMethod]
