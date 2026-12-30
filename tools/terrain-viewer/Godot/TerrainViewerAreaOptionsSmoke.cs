@@ -189,25 +189,35 @@ public partial class ViewerToolsApp
                 "the Auto Switch Weapons line turned the setting on and saved it: " + Controls()[4]);
             panel.ChangeForSelfTest(4, 1);
             Require(!_gameSettings.AutoSwitchWeapons && Controls()[4] == "Auto Switch Weapons: Off" && _gameSettingsStore?.Load().AutoSwitchWeapons == false, "and off again: " + Controls()[4]);
-            // The evidence log's line is the Video page's last (ARC-UI-1737; ARC-UI-1797: the log and its task marker are one line, Off, On, Task 1 to 8).
             Key(Godot.Key.V, 'v');
-            Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls()[1] == "Text Duration: 6/10" && Controls()[5] == "Evidence Log: Off", "the Video page holds Text Duration and the evidence log's one line: " + string.Join("|", Controls()));
+            Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls()[1] == "Text Duration: 6/10", "the Video page holds Text Duration: " + string.Join("|", Controls()));
+            Require(Controls()[^3] == "Walk and Run: By tilt" && Controls()[^1] == "Near Slots: Always", "and the lines of the pad: " + string.Join("|", Controls()));
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } videoCapture)
+            {
+                await Frames(2);
+                using var image = GetViewport().GetTexture().GetImage();
+                var path = System.IO.Path.ChangeExtension(videoCapture, null) + "-video" + System.IO.Path.GetExtension(videoCapture);
+                Require(image.SavePng(path) == Error.Ok, "the Video page's capture saved to " + path);
+            }
             // ARC-UI-1797: Text Duration is shown, changes at once and is saved in the settings file (no text bubble reads it yet).
             panel.ChangeForSelfTest(1, 1);
             Require(_gameSettings.TextDuration == 7 && Controls()[1] == "Text Duration: 7/10" && _gameSettingsStore is { Persistent: true } && _gameSettingsStore.Load().TextDuration == 7, "Text Duration 7 is saved: " + Controls()[1]);
             panel.ChangeForSelfTest(1, -1);
             Require(_gameSettings.TextDuration == 6 && _gameSettingsStore?.Load().TextDuration == 6, "and back at the original's default 6");
+            // The evidence log's line is the Sound page's last (the log and its task marker are one line, Off, On, Task 1 to 8).
+            Key(Godot.Key.S, 's');
+            Require(_mainMenu!.Page == AreaOptionsPage.Sound && Controls()[3] == "Evidence Log: Off", "the Sound page holds the evidence log's one line: " + string.Join("|", Controls()));
             // ARC-GPAD-1376: the evidence log is off at the start, a session writes its closed lines to the device's own folder and ends cleanly.
             Require(!EvidenceRecording && _evidenceTask == 0, "the evidence log starts off");
-            panel.ChangeForSelfTest(5, 1);
-            Require(EvidenceRecording && _evidenceTask == 0 && Controls()[5] == "Evidence Log: On", "the Evidence Log line turned the log on");
-            panel.ChangeForSelfTest(5, 1);
-            Require(_evidenceTask == 1 && Controls()[5] == "Evidence Log: Task 1", "the next step started task 1");
+            panel.ChangeForSelfTest(3, 1);
+            Require(EvidenceRecording && _evidenceTask == 0 && Controls()[3] == "Evidence Log: On", "the Evidence Log line turned the log on");
+            panel.ChangeForSelfTest(3, 1);
+            Require(_evidenceTask == 1 && Controls()[3] == "Evidence Log: Task 1", "the next step started task 1");
             RecordEvidence(EvidenceCommand.Examine, EvidenceOutcome.WrongTarget);
-            panel.ChangeForSelfTest(5, -1);
-            Require(EvidenceRecording && _evidenceTask == 0 && Controls()[5] == "Evidence Log: On", "back to On: the task ended, the log runs");
-            panel.ChangeForSelfTest(5, -1);
-            Require(!EvidenceRecording && _evidenceTask == 0 && Controls()[5] == "Evidence Log: Off", "the line turned it off again");
+            panel.ChangeForSelfTest(3, -1);
+            Require(EvidenceRecording && _evidenceTask == 0 && Controls()[3] == "Evidence Log: On", "back to On: the task ended, the log runs");
+            panel.ChangeForSelfTest(3, -1);
+            Require(!EvidenceRecording && _evidenceTask == 0 && Controls()[3] == "Evidence Log: Off", "the line turned it off again");
             var evidenceFiles = System.IO.Directory.GetFiles(System.IO.Path.Combine(ViewerAutomatedStorage.Folder(), "evidence"), "evidence-*.jsonl");
             Require(evidenceFiles.Length == 1, "one evidence file in the isolated folder: " + evidenceFiles.Length);
             var evidenceLines = System.IO.File.ReadAllLines(evidenceFiles[0]);
@@ -239,14 +249,15 @@ public partial class ViewerToolsApp
             Require(Controls()[0] == "Brightness: 0/9", "the Brightness slider starts at 0: " + Controls()[0]);
             Key(Godot.Key.C, 'c');
             Require(PromptStripForSelfTest.Length == 0 && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options, "the mouse shows no strip and no window was reset");
-            // A pad in hand (the second simulated one, a DualSense: never device 0): after the hysteresis the strip names it with its family, over the open window.
+            // A pad in hand (the second simulated one, a DualSense: never device 0): after the hysteresis the prompts of the pad's layer stand over the open window with the signs of its family.
             var clock = 1000.0;
             _controllerClockForSelfTest = () => clock;
             _padIdentityForSelfTest = _ => new Arcanum.Input.PadIdentity("DualSense Wireless Controller", "030000004c050000e60c000000000000");
             ObserveControllerInput(new InputEventJoypadButton { Device = SimulatedOtherPadId, ButtonIndex = JoyButton.A, Pressed = true });
             clock += .3; await Frames(2);
-            Require(PromptStripForSelfTest == "PlayStation pad - A Direct, unfinished" && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options,
-                "a pad in hand shows its family over the open window: " + PromptStripForSelfTest);
+            Require(PromptStripForSelfTest.Length == 0 && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options && _pad.Canvas is { Visible: true } prompts
+                && new[] { "Cross", "Circle", "L1", "R1" }.All(sign => prompts.Marks.Any(mark => mark.Kind == Arcanum.Presentation.Pad.PadMarkKind.Sign && mark.Text == sign)),
+                "a pad in hand shows the signs of its family over the open window: " + PromptStripForSelfTest + string.Join(",", _pad.Canvas?.Marks.Select(mark => mark.Text) ?? []));
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } padCapture)
             {
                 using var image = GetViewport().GetTexture().GetImage();
@@ -255,7 +266,7 @@ public partial class ViewerToolsApp
             }
             ObserveControllerInput(new InputEventKey { Keycode = Godot.Key.A, PhysicalKeycode = Godot.Key.A, Pressed = true });
             clock += .3; await Frames(2);
-            Require(PromptStripForSelfTest.Length == 0, "a key takes the strip away: " + PromptStripForSelfTest);
+            Require(PromptStripForSelfTest.Length == 0 && _pad.Canvas is { Visible: false }, "a key takes the prompts away: " + PromptStripForSelfTest);
             _controllerClockForSelfTest = null; _padIdentityForSelfTest = null;
             panel.ChangeForSelfTest(1, 1); panel.ChangeForSelfTest(1, 1); panel.ChangeForSelfTest(1, 1);
             Require(_gameSettings.Prompts == Arcanum.Input.PromptStyle.Auto, "the prompt style wrapped back to Auto: " + Controls()[1]);
@@ -327,9 +338,9 @@ public partial class ViewerToolsApp
                 });
             await Frames(1);
             Require(_mainMenu!.Window == AreaMenuWindow.Options && _mainMenu.Page == AreaOptionsPage.Sound && panel.ArtMode
-                && Controls().SequenceEqual(["Effects: 5/10", "Voice: 5/10", "Music: 5/10"]), "a click on Sound showed the Sound page: " + string.Join("|", Controls()));
+                && Controls().SequenceEqual(["Effects: 5/10", "Voice: 5/10", "Music: 5/10", "Evidence Log: Off"]), "a click on Sound showed the Sound page: " + string.Join("|", Controls()));
             await Frames(1);
-            Require(art.ControlPlacesForSelfTest().SequenceEqual([(261, 122), (261, 197), (261, 272)]), "the Sound page's sliders at slots 0..2: "
+            Require(art.ControlPlacesForSelfTest().SequenceEqual([(261, 122), (261, 197), (261, 272), (261, 347)]), "the Sound page's lines at slots 0..3: "
                 + string.Join(" ", art.ControlPlacesForSelfTest()));
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } soundCapture)
             {

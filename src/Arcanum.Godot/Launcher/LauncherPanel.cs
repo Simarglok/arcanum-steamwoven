@@ -218,7 +218,7 @@ public partial class LauncherPanel : CanvasLayer
         _screenPart = new HBoxContainer { Name = "ScreenPart" };
         _screenPart.AddChild(new Control { CustomMinimumSize = new Vector2(8, 0) });
         _screenPart.AddChild(new Label { Text = "Screen:", Modulate = dark, CustomMinimumSize = new Vector2(56, 30), VerticalAlignment = VerticalAlignment.Center });
-        _screen = new OptionButton { Name = "HdScreen", CustomMinimumSize = new Vector2(136, 30), TooltipText = "Full width: the world fills the window. Original 4:3: the original's screen with black bars." };
+        _screen = new OptionButton { Name = "HdScreen", CustomMinimumSize = new Vector2(136, 30), TooltipText = "Full width: the world fills the window. Original 4:3: the original's screen with black bars. Holds for mouse and keyboard: with the gamepad interface (A Direct) the game always fills the window." };
         foreach (var text in new[] { "Full width", "Original 4:3" }) _screen.AddItem(text);
         _screen.ItemSelected += index => { if (!_rendering) HdScreenRequested?.Invoke((HdScreen)index); };
         _screenPart.AddChild(_screen);

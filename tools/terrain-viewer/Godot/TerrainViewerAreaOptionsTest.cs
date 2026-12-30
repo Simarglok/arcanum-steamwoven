@@ -125,12 +125,12 @@ public partial class ViewerToolsApp
             _scene.ChosenRules = _scene.ChosenRules.With(RuleOptions.Standard);
             ApplySessionSettings(_areaSession!);
 
-            // ARC-UI-146: the HD lines (HD, HD pack, generated interface) are no longer in this window: the Game page ends with Rules (the Controls line is on the page Controls, the evidence log's line on the Video page).
+            // ARC-UI-146: the HD lines (HD, HD pack, generated interface) are no longer in this window: the Game page ends with Rules (the Controls line is on the page Controls, the evidence log's line on the Sound page).
             Require(Controls().Length == 8 && !Controls().Any(line => line.StartsWith("HD ", StringComparison.Ordinal)), "no HD line: " + string.Join("|", Controls()));
 
             // ARC-UI-021: the Video page's floating text level and speed apply at once.
             Letter('v');
-            Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls().SequenceEqual(["Brightness: 0/9", "Text Duration: 6/10", "Floats: Minimal", "Float Speed: 2/10", "Combat Taunts: On", "Evidence Log: Off"]), "Video page: " + string.Join("|", Controls()));
+            Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls().SequenceEqual(["Brightness: 0/9", "Text Duration: 6/10", "Floats: Minimal", "Float Speed: 2/10", "Combat Taunts: On", "Walk and Run: By tilt", "Answers Wait: 1/4 second", "Near Slots: Always"]), "Video page: " + string.Join("|", Controls()));
             Require(panel.NoteForSelfTest().Length == 0 || !panel.NoteForSelfTest().Contains("Text Duration", StringComparison.Ordinal), "Text Duration is no longer hidden (ARC-UI-1797): " + panel.NoteForSelfTest());
             // ARC-UI-1737 (OH1): Brightness is the Video page's first line, 0 to 9; the final colour layer shows at 1 and above with the factor 1.0 + 0.1 x value, hides at 0.
             Require(_brightnessLayer is null || !_brightnessLayer.Visible, "brightness 0 draws no layer: today's picture");
@@ -187,7 +187,8 @@ public partial class ViewerToolsApp
             Require(_gameSettings.Pad == PadScheme.Direct && _gameSettings.Touch == TouchScheme.Off && Controls()[0] == "Controls: A Direct" && Controllers.Settings.Pad == PadScheme.Direct,
                 "Controls: A Direct at once: " + Controls()[0]);
             clock += .3; SyncControllerPrompts();
-            Require(PromptStripForSelfTest == "PlayStation pad - A Direct, unfinished", "the strip follows the switch: " + PromptStripForSelfTest);
+            Require(PromptStripForSelfTest.Length == 0 && _pad.Canvas is { Visible: true } prompts && prompts.Marks.Any(mark => mark.Text == "Cross"),
+                "the prompts of the pad's own layer take the strip's place: " + PromptStripForSelfTest);
             panel.ChangeForSelfTest(0, 1);
             Require(_gameSettings.Pad == PadScheme.Pointer && Controls()[0] == "Controls: B Pointer", "B Pointer");
             Hand(new InputEventScreenTouch { Index = 0, Position = new(100, 100), Pressed = true });
@@ -214,7 +215,7 @@ public partial class ViewerToolsApp
 
             // The Sound page: a volume moves its channel; a slider stops at its end.
             Letter('s');
-            Require(_mainMenu!.Page == AreaOptionsPage.Sound && Controls().SequenceEqual(["Effects: 5/10", "Voice: 5/10", "Music: 5/10"]), "Sound page: " + string.Join("|", Controls()));
+            Require(_mainMenu!.Page == AreaOptionsPage.Sound && Controls().SequenceEqual(["Effects: 5/10", "Voice: 5/10", "Music: 5/10", "Evidence Log: Off"]), "Sound page: " + string.Join("|", Controls()));
             panel.ChangeForSelfTest(2, -1);
             Require(_audioVolumes.Music == 4 && Controls()[2] == "Music: 4/10", "music down");
             for (var i = 0; i < 6; i++) panel.ChangeForSelfTest(0, 1);

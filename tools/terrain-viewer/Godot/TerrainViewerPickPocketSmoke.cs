@@ -232,7 +232,7 @@ public partial class ViewerToolsApp
                 else { TakeFromBody(steal); await Attempted(); }
                 Require(_lastPickPocket is not null, "the attempt ran: " + _inventoryStatus);
                 attempts++;
-                var (result, consequences) = _lastPickPocket!.Value;
+                var (result, consequences, _, _) = _lastPickPocket!.Value;
                 Require(result.Disposition == GameSessionDisposition.Changed, $"an attempt runs: {result.Failure}");
                 if (result.Moved > 0) { successes++; Require(HeroHolds(steal), "a successful theft moved the item"); continue; }
                 failed = result; caught = consequences;

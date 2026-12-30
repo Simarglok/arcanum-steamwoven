@@ -162,6 +162,15 @@ public partial class AreaFateView : Control
         QueueRedraw();
     }
 
+    /// <summary>A press on the button of a kind: it flips, sounds and tells the host.</summary>
+    internal void Press(int kind)
+    {
+        var effect = _buttons.Press(kind);
+        foreach (var sound in effect.Sounds) SoundRequested?.Invoke(sound);
+        if (effect.Kind is { } changed) KindToggled?.Invoke(changed, effect.On);
+        QueueRedraw();
+    }
+
     public override void _GuiInput(InputEvent input)
     {
         switch (input)
@@ -177,10 +186,7 @@ public partial class AreaFateView : Control
                 if (KindAt(press.Position) is { } kind)
                 {
                     _buttons.Enter(kind);
-                    var effect = _buttons.Press(kind);
-                    foreach (var sound in effect.Sounds) SoundRequested?.Invoke(sound);
-                    if (effect.Kind is { } changed) KindToggled?.Invoke(changed, effect.On);
-                    QueueRedraw();
+                    Press(kind);
                 }
                 AcceptEvent();
                 break;

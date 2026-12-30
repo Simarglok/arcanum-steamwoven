@@ -73,14 +73,15 @@ public partial class TerrainViewerApp
             else if (result.Document is not { } document)
             {
                 AdoptSchematicData();
-                message = AreaReading.SchematicMessage(result.Reading, result.Schematic, _schematicData?.Data, AreaHoverIndex.TextProfile);
+                message = AreaReading.SchematicMessage(result.Reading, result.Schematic, _schematicData?.Data, AreaHoverIndex.TextProfile); _heroItems.Answers.NoteSchematic(result.Reading, _schematicData?.Data is null ? null : message);
             }
             else if (!document.Readable) message = "not read: " + AreaReading.Refused(document.Status);
             else
             {
                 // The reading mode replaces the inventory's (the original pops the current mode).
+                var fromBag = InventoryOpen && _inventoryPanel!.Holder is null; // a quick slot reads with no window
                 EndInventory();
-                OpenReading(document, _inventoryHost.Name(item, _hoverNames?.Catalog));
+                OpenReading(document, _inventoryHost.ItemName(_areaSession, item, _hoverNames?.Catalog), fromBag: fromBag);
                 return;
             }
         }
@@ -102,7 +103,7 @@ public partial class TerrainViewerApp
         var originMap = _areaSession!.QueryPcInventory().FirstOrDefault(held => held.Entity == item) is { Entity: not null } held ? held.Origin.RuntimeMap
             : _areaSession.QueryPrototypeItemKind(item) is not null ? CurrentAreaMap : 0;
         if (originMap == 0) return $"{not}: its use script runs only for an item taken from a map, made or in the starting kit";
-        var ran = Awarded(host, host.RunItemUse(originMap, item, _areaSession.Rules.Scripts, target));
+        var ran = Awarded(host, host.RunItemUse(originMap, item, _areaSession.Rules.Scripts, target)); _heroItems.Answers.Note(ran);
         var lines = ran.Lines.Count > 0 ? " — \"" + string.Join(" / ", ran.Lines) + "\"" : "";
         GD.Print($"ARC-SCRIPT-020 item use script outcome={ran.Outcome} run={ran.Run?.Outcome.ToString() ?? "-"} detail={ran.Detail}{lines}");
         // ARC-SCRIPT-2789: a use script the host refuses is a gap of the model, not an answer of the original: the reading goes on without the script's effects (a use that consumes the item stays stopped: its effects are the use).
@@ -119,7 +120,7 @@ public partial class TerrainViewerApp
     /// <param name="replaceWindows">ARC-UI-1125: a script's request (the opener pops whatever mode is on top, SA40): an open window other than the
     /// dialog leaves first, once the document has a view to show (the original's start refuses before the open pops, so a refused reading leaves the
     /// window as it is).</param>
-    private protected void OpenReading(WrittenDocument document, string title, bool replaceWindows = false)
+    private protected void OpenReading(WrittenDocument document, string title, bool replaceWindows = false, bool fromBag = false)
     {
         if (!ReadingActive || _readingData?.Data is not { } data) return;
         // The original's open toggles: a second open closes the window (WR2). The hero's callers never reach it: the inventory closes first;
@@ -135,7 +136,7 @@ public partial class TerrainViewerApp
         if (replaceWindows && !ClearWindowsForProgrammaticOpen(InterfaceMode.Book, "script reading")) return;
         if (_readingPanel is null)
         {
-            _readingPanel = new AreaReadingPanel(); AddChild(_readingPanel);
+            _readingPanel = new AreaReadingPanel(); AddChild(_readingPanel); _readingPanel.StandsBack = _pad.Plays;
             _readingPanel.CloseRequested += CloseReadingByPlayer;
             _readingPanel.PageRequested += TurnReadingPage;
             _readingPanel.HolderView = InventoryHolderView;
@@ -145,7 +146,7 @@ public partial class TerrainViewerApp
         // A quick key held across the window must not act on its release afterwards (its press predates the window).
         QuarantineWorld(); _quickKeys.Reset();
         _reading = (document, title, 0, ObjectMark.Of(_areaSession!));
-        if (!OpenWindowMode(InterfaceMode.Book, () => _readingPanel!.Open(view, title), () => _readingPanel!.CloseView()))
+        if (!OpenWindowMode(InterfaceMode.Book, () => _readingPanel!.Open(view, title, byScript: replaceWindows, fromBag), () => _readingPanel!.CloseView()))
         {
             _reading = null;
             return;

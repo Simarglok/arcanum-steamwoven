@@ -51,9 +51,10 @@ public partial class TerrainViewerApp
         DescribeObject(hit, panel, pointer: true);
     }
 
-    // ARC-WORLD-5810: an item lying here without a row of this map is picked under a key of its own (PlacedKey); its examine script runs for the item itself (its own row and slot, or its prototype's), as in every other window.
-    private bool ExamineObjectAllows(AreaObjectKey hit, AreaObjectRecord row) =>
-        row.Type is >= 5 and <= 14 && _areaSession is { } session && _groundOnly.TryGetValue(hit, out var lying) ? ItemExamineAllows(session, lying.Entity, out _) : ExamineAllows(row);
+    // ARC-WORLD-5810: an item lying here without a row of this map is picked under a key of its own (PlacedKey); its examine script runs for the item itself (its own row and slot, or its prototype's), as in every other window;
+    // a junk pile's, a created scenery's and a trap marker's runs for the object the session knows.
+    private bool ExamineObjectAllows(AreaObjectKey hit, AreaObjectRecord row) => !_groundOnly.TryGetValue(hit, out var lying) || _areaSession is not { } session ? ExamineAllows(row)
+        : row.Type is >= 5 and <= 14 ? ItemExamineAllows(session, lying.Entity, out _) : ExamineAllows(AreaGroundRows.Own(row, lying.Entity));
 
     /// <summary>
     /// The object window of <paramref name="hit"/> (0x57CCF0 → 0x553BE0). <paramref name="panel"/> is null when the viewer draws no bars (the window is then only held in the message log, or drawn in the popup over a bar F10 hid, ARC-UI-3912); <paramref name="pointer"/> is the pointer entering the object (the bars' panel or the popup is then there): the window is
@@ -82,41 +83,7 @@ public partial class TerrainViewerApp
             }
             return true;
         }
-        Texture2D? portrait = null;
-        AreaMessageEntry? entry;
-        if (kind == AreaHoverWindowKind.Item)
-        {
-            var entity = InventoryActive ? AreaInventoryTargetOf(hit)?.Entity : null;
-            var identified = entity is not null && _areaSession?.QueryItemIdentified(entity) == true;
-            var described = _hotkeyItemIcons?.Describe(default, row, identified, _hoverNames?.Catalog, name, ItemWindowContext(_areaSession, entity))
-                ?? new AreaItemDescription(null, name, AreaMessageColour.White);
-            entry = AreaHoverDescriptions.ItemWindow(described);
-        }
-        // ARC-UI-4004: 0x553BE0 writes a trap's name straight into the window, as an object's window (WM60).
-        else if (kind == AreaHoverWindowKind.Trap) entry = AreaMessageEntry.TrapName(name);
-        else if (kind == AreaHoverWindowKind.Critter)
-        {
-            // ARC-UI-109 (OH7, OH11): the second line, and the alignment image of a hero who detects alignment (then no portrait).
-            var critterLife = HoverLife(hit);
-            var facts = HoverCritterFacts(hit, row, critterLife);
-            portrait = facts is { ViewerDetectsAlignment: true } ? null : HoverPortrait(hit);
-            // The race of the image is the stat getter's (stat 27, 0x553D10).
-            var image = portrait is not null ? null : AreaHoverWindow.CritterIcon(_areaSession, row);
-            entry = facts is { } critterFacts ? AreaHoverWindow.CritterWindow(name, image, critterFacts, _gameBarContent?.Texts) : AreaHoverWindow.Window(kind, name, image);
-            _hoverWindowDead = facts is { Dead: true };
-            // ARC-UI-124 (OH7, OH11, OH19): with the hero in combat mode the combat panel takes the image's place on a living critter's window.
-            if (entry is not null && facts is { Dead: false } && HoverCombatPanel(hit, row) is { } combatPanel)
-            {
-                entry = entry with { CombatPanel = combatPanel };
-                portrait = null;
-            }
-        }
-        else
-        {
-            // ARC-UI-107 (OH6, OH10): a portal's and container's lock state and the hit points on the fourth line, read from the session now.
-            var condition = _areaSession is { } session && ObjectTargets()?.Target(session, hit, AreaTrapped) is { } target ? AreaHoverWindow.Condition(session, target) : null;
-            entry = AreaHoverWindow.Window(kind, name, AreaHoverWindow.Image(row), condition, _gameBarContent?.Texts);
-        }
+        (var entry, var portrait, _hoverWindowDead) = ObjectWindow(hit, row, kind, name);
         // WM127: the scenery window ends by marking the town map when the scenery's flag asks for it.
         if (kind == AreaHoverWindowKind.Scenery) MarkTownMapByScenery(row, name);
         if (entry is null || !_messageLog.ShowItem(entry)) return false;
@@ -142,6 +109,38 @@ public partial class TerrainViewerApp
         }
         panel?.MessageLog.Render();
         return true;
+    }
+
+    /// <summary>What the window of an object says, without showing it (<see cref="DescribeObject"/>; the pad writes the same under its target).</summary>
+    private (AreaMessageEntry? Entry, Texture2D? Portrait, bool Dead) ObjectWindow(AreaObjectKey hit, AreaObjectRecord row, AreaHoverWindowKind kind, string name)
+    {
+        if (kind == AreaHoverWindowKind.Item)
+        {
+            var entity = InventoryActive ? AreaInventoryTargetOf(hit)?.Entity : null;
+            var identified = entity is not null && _areaSession?.QueryItemIdentified(entity) == true;
+            var described = _hotkeyItemIcons?.Describe(default, row, identified, _hoverNames?.Catalog, name, ItemWindowContext(_areaSession, entity))
+                ?? new AreaItemDescription(null, name, AreaMessageColour.White);
+            return (AreaHoverDescriptions.ItemWindow(described), null, false);
+        }
+        // ARC-UI-4004: 0x553BE0 writes a trap's name straight into the window, as an object's window (WM60).
+        if (kind == AreaHoverWindowKind.Trap) return (AreaMessageEntry.TrapName(name), null, false);
+        if (kind == AreaHoverWindowKind.Critter)
+        {
+            // ARC-UI-109 (OH7, OH11): the second line, and the alignment image of a hero who detects alignment (then no portrait).
+            var critterLife = HoverLife(hit);
+            var facts = HoverCritterFacts(hit, row, critterLife);
+            var portrait = facts is { ViewerDetectsAlignment: true } ? null : HoverPortrait(hit);
+            // The race of the image is the stat getter's (stat 27, 0x553D10).
+            var image = portrait is not null ? null : AreaHoverWindow.CritterIcon(_areaSession, row);
+            var entry = facts is { } critterFacts ? AreaHoverWindow.CritterWindow(name, image, critterFacts, _gameBarContent?.Texts) : AreaHoverWindow.Window(kind, name, image);
+            // ARC-UI-124 (OH7, OH11, OH19): with the hero in combat mode the combat panel takes the image's place on a living critter's window.
+            if (entry is not null && facts is { Dead: false } && HoverCombatPanel(hit, row) is { } combatPanel) return (entry with { CombatPanel = combatPanel }, null, false);
+            return (entry, portrait, facts is { Dead: true });
+        }
+        // ARC-UI-107 (OH6, OH10): a portal's and container's lock state and the hit points on the fourth line, read from the session now.
+        var condition = _areaSession is { } session && ObjectTargets()?.Target(session, hit, AreaTrapped) is { } target ? AreaHoverWindow.Condition(session, target)
+            : _groundOnly.TryGetValue(hit, out var pile) && SessionJunkPile.Number(pile.Entity) is not null ? AreaHoverWindow.JunkPile : null;
+        return (AreaHoverWindow.Window(kind, name, AreaHoverWindow.Image(row), condition, _gameBarContent?.Texts), null, false);
     }
 
     /// <summary>Per frame: the portrait and the bars belong to the object window and go when the window shows something else (a new entry,

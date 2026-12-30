@@ -91,7 +91,7 @@ Read from the client's code; the original's side from the ledger ([IW22](../rese
 | --- | --- | --- |
 | Inventory grid, loot, container, steal, barter, identify, repair | inventory | `AreaInventoryGridArea` (`src/Arcanum.Godot/Items`) |
 | Worn on the doll, the hero's (own size) and the partner's (two thirds) | worn for weapons and armour, as the original ([ARC-UI-6179](../research/ledger/ARC-UI-6179.md)), else inventory | the same, `AreaItemIcons.WornFrame` |
-| Held item | inventory; outside the window as the game cursor, at the original's size | the same, `TerrainViewerCursor` |
+| Held item | inventory; outside the window as the game cursor, at the original's size | the same, `ViewerCursor` |
 | Quick slots | inventory when both sides are at most 32 px, else the icon of the item's type (interface art) | `AreaItemIcons.Icon` |
 | Schematic window, the ingredients | inventory | `TerrainViewerAreaSchematicArt` |
 | Quantity pane | worn, only gold and the ammunition kinds | `TerrainViewerAreaQuantityPane`, `QuantityIcons` |

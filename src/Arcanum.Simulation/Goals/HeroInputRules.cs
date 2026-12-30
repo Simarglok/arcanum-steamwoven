@@ -93,7 +93,7 @@ public static class HeroInputRules
     /// the hero turns toward the pointer's tile (<c>0x4B8D50</c>: the same tile gives rotation 5): while it holds a fidget run the rotation is
     /// written to its art directly, with no gate and no equality test (ARC-COMBAT-4100, ATB35); without a main run the rotate starter is asked.
     /// </summary>
-    /// <param name="highestRunPriority">The highest priority among the hero's runs now (0 for none; the hero's viewer-hosted action is priority 2 walking, 3 any ordinary action, 4 casting).</param>
+    /// <param name="highestRunPriority">The highest priority among the hero's runs whose current goal is no overlay now (0 for none; the hero's viewer-hosted action is priority 2 walking, 3 any ordinary action, 4 casting).</param>
     /// <param name="hero">The hero's cell; null when it has none on the map (no turn).</param>
     /// <param name="pointer">The tile under the pointer; null when the pointer is off the game view or off the map (no turn).</param>
     /// <param name="facing">The art's rotation now.</param>
@@ -101,13 +101,14 @@ public static class HeroInputRules
     /// <param name="inRound">A round runs.</param>
     /// <param name="isCurrentParticipant">The hero is the round's current participant.</param>
     /// <param name="holdsFidget">The hero's main run is the fidget (goal 2) as it stands after the interrupt and the idle restart.</param>
-    public static RightReleaseTail RightReleaseTailOf(int highestRunPriority, CellCoord? hero, CellCoord? pointer, int facing, bool active, bool inRound, bool isCurrentParticipant, bool holdsFidget = false)
+    /// <param name="hasMainRun">The hero still has a main run after the interrupt (0x423300): one whose current goal is a no-interrupt goal (a door being opened within a use). It gets no turn.</param>
+    public static RightReleaseTail RightReleaseTailOf(int highestRunPriority, CellCoord? hero, CellCoord? pointer, int facing, bool active, bool inRound, bool isCurrentParticipant, bool holdsFidget = false, bool hasMainRun = false)
     {
         if (highestRunPriority > RightReleaseLevel) return new(false, RotateStartVerdict.NoObject, null);
         if (hero is not { } from || pointer is not { } tile) return new(true, RotateStartVerdict.NoObject, null);
         var target = LineOfFireRules.Rotation(from, tile);
         if (holdsFidget) return new(true, RotateStartVerdict.NoObject, target, WritesFacing: true);
-        var verdict = RotateStart(new(true, facing, target, active, inRound, isCurrentParticipant, HasMainRun: false));
+        var verdict = RotateStart(new(true, facing, target, active, inRound, isCurrentParticipant, hasMainRun));
         return new(true, verdict, target);
     }
 
@@ -158,11 +159,12 @@ public static class HeroInputRules
     /// ARC-DEV-147: one frame of the stick's held walk. <paramref name="direction"/> is the stick's resolved direction (null: neutral, or a gate of the frame holds the hero), <paramref name="held"/> whether the stick was
     /// held in the frame before, <paramref name="askedDirection"/> and <paramref name="elapsedMs"/> the direction of its last ask and the time since (null: none yet). A neutral stick that was held releases; a stick
     /// that was not held, or turned, asks at once; a held stick asks again once more than <see cref="HeldRepeatMs"/> ms have passed (<see cref="HeldRepeatDue"/>), and at once when the clock went back.
+    /// <paramref name="gaitChanged"/>: the stick asks for another gait than its last request did, which is asked at once.
     /// </summary>
-    public static HeldStickAction HeldStick(NeighborDirection? direction, bool held, NeighborDirection? askedDirection, double? elapsedMs)
+    public static HeldStickAction HeldStick(NeighborDirection? direction, bool held, NeighborDirection? askedDirection, double? elapsedMs, bool gaitChanged = false)
     {
         if (direction is not { } d) return held ? HeldStickAction.Release : HeldStickAction.None;
-        if (!held || askedDirection != d || elapsedMs is not { } elapsed || elapsed < 0) return HeldStickAction.Ask;
+        if (!held || gaitChanged || askedDirection != d || elapsedMs is not { } elapsed || elapsed < 0) return HeldStickAction.Ask;
         return HeldRepeatDue(elapsed) ? HeldStickAction.Ask : HeldStickAction.None;
     }
 

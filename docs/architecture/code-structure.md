@@ -80,7 +80,7 @@ the client, at most 40 members (`./arcanum port-report`, a `class` row in `tools
 
 ## A class cut out of the client
 
-`ViewerEyeCandy` (playing and drawing eye candy, and its light) is the first one, `ViewerBodies` (standing and walking bodies) the second, `ViewerSound` the third, `ViewerFallenBodies` (the fall and the lying body) the fourth, `ViewerCursorItem` (the item on the game cursor) and `ViewerHeroThrow` the fifth and sixth; the next cuts have the same shape:
+`ViewerEyeCandy` (playing and drawing eye candy, and its light) is the first one, `ViewerBodies` (standing and walking bodies) the second, `ViewerSound` the third, `ViewerFallenBodies` (the fall and the lying body) the fourth, `ViewerCursorItem` (the item on the game cursor) and `ViewerHeroThrow` the fifth and sixth, `ViewerCursor` (the cursor's art), `ViewerHoverRing` (the ring round the hovered object), `ViewerHeroItems` (wearing, taking off and repairing in the inventory window) and `ViewerMaintainBar` (the bar of the maintained spells) later ones; the next cuts have the same shape:
 
 - **The class** is `Viewer<Topic>*.cs` in the topic folders and holds the state and every method that changes it. Private is what only it uses. It is no Godot node: the app stays the only one.
 - **Its constructor** takes `ViewerScene` and one port, never `TerrainViewerApp`, and keeps both in readonly fields. What runs now it reads from the scene.

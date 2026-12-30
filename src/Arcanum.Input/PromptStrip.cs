@@ -16,6 +16,13 @@ public sealed record PromptEntry(string Id, PromptContext Context, string Text, 
 {
     /// <summary>The seconds after which the held action starts. The rules bound it (docs/ui/console-interface/rules.md, holds).</summary>
     public double HeldAfter { get; init; } = PadActions.HeldAfter;
+    /// <summary>The action starts when the button is let go, also without a held action. With <see cref="PadHoldMode.Toggle"/> it starts at the press.</summary>
+    public bool AtRelease { get; init; }
+    /// <summary>The row acts but no prompt names it, such as a press of a stick in the world.</summary>
+    public bool Quiet { get; init; }
+    /// <summary>The row has nothing but its held action, and with <see cref="PadHoldMode.Toggle"/> one press starts its time and a second one stops it. Without this mark
+    /// the held action needs another row there.</summary>
+    public bool HeldToggles { get; init; }
     public bool HasPadInput => Button != ControllerButtons.None || Trigger != PromptTrigger.None;
     public bool SameInput(PromptEntry other) => Button == other.Button && Trigger == other.Trigger;
 }

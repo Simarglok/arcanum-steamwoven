@@ -88,6 +88,17 @@ public static class AreaInventoryDrag
             column >= item.Slot % SessionHeroGrid.Columns && column < item.Slot % SessionHeroGrid.Columns + item.Width);
     }
 
+    /// <summary>The first other item whose cells a grid item would meet at another slot, or null: the move there is then refused (<see cref="GameSessionFailure.GridCellsTaken"/>). The slot keeps the item inside the grid.</summary>
+    public static AreaGridItem? InTheWay(IReadOnlyList<AreaGridItem> grid, AreaGridItem item, int slot)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        ArgumentNullException.ThrowIfNull(item);
+        for (var row = 0; row < item.Height; row++)
+            for (var column = 0; column < item.Width; column++)
+                if (ItemAt([.. grid.Where(other => other.Entity != item.Entity)], slot + row * SessionHeroGrid.Columns + column) is { } other) return other;
+        return null;
+    }
+
     /// <summary>A left press with nothing held (IW2): the item under the point goes on the cursor; a grid item keeps the grab's offset, a worn
     /// item none. Null over an empty cell or slot or outside both. No check runs on the press. ARC-UI-025: a right release with nothing held
     /// names the same item (IW5), which the app may use.</summary>

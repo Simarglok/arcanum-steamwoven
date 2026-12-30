@@ -31,6 +31,7 @@ public partial class TerrainViewerApp
     // ARC-UI-020: the hovered critter's health and fatigue bars under its name.
     private protected AreaHoverLifeBars? _hoverBars;
     private protected object? _hoverStamp;
+    void IViewerPadChoicePort.HoverAnew() => _hoverStamp = null;
     private protected AreaHoverAction _hoverAction;
     private protected AreaObjectKey? _hoverKey;
     private protected string? _hoverText;
@@ -142,6 +143,7 @@ public partial class TerrainViewerApp
     /// <param name="mask">What the pointer asks of an object, by which a hidden body is refused for the objects of the pointer's tile (<see cref="AreaPointerPick"/>); 0 for a cursor that runs its own target test.</param>
     private protected AreaObjectKey? AreaObjectAtScreen(Vector2 screen, bool roofs = true, Func<AreaObjectKey, bool>? spared = null, ulong mask = AreaPointerPick.PressMask)
     {
+        if (_pressAim is { } aim) return aim.Key;
         if (_readyArea is not { } area || HoverIndex() is not { } index) return null;
         spared ??= _pressSpared;
         // ARC-RENDER-022: a drawn roof pixel picks nothing (RF10's hit test); the pick does not test the roof cover.
@@ -183,7 +185,8 @@ public partial class TerrainViewerApp
         var overGui = _hoverPointerForSelfTest is not null ? _hoverOverGuiForSelfTest : GetViewport().GuiGetHoveredControl() is not null;
         // ARC-DEV-060: an automated run's pointer is only the one its test places; the system pointer resting inside the window is
         // never over the world (the GUI's side: AutomatedPointerGate; a headless run or a self-test's bootstrap app has no gate).
-        var overWorld = _pointerInWindow && (_hoverPointerForSelfTest is not null || !AutomatedVisualRun) && !overGui
+        // A pointer that the pad hides rests on nothing (ARC-GPAD-6595, ARC-GPAD-6599).
+        var overWorld = _pointerInWindow && !_pad.HidesPointer && (_hoverPointerForSelfTest is not null || !AutomatedVisualRun) && !overGui
             && GetViewport().GetVisibleRect().HasPoint(screen);
         // A modal surface or lost focus hides the tooltip; the other click guards (closed gate, lifecycle, pending
         // transfer) keep the name but show no action, as the click would be ignored.
@@ -193,7 +196,7 @@ public partial class TerrainViewerApp
         var stamp = (screen, AreaDrawItem.RasterTransform(GetViewport()), GetViewport().GetVisibleRect().Size, index, visible, open,
             _worldActor.Session is AreaGridSession session ? session.State.CommittedCell : (Arcanum.Simulation.Movement.CellCoord?)null,
             _canvas.AreaHidden, _areaCompanions?.Companions.FirstOrDefault()?.Grid.State, ObjectMark.Of(_areaCompanions),
-            (HeroInCombatMode, LeftAltHeld, Godot.Input.IsKeyPressed(Key.Alt), _areaSession?.Version.Revision, _scene.ActiveRules, _gameBarPanel?.Visible == true),
+            (HeroInCombatMode, LeftAltHeld, Godot.Input.IsKeyPressed(Key.Alt), _areaSession?.Version.Revision, _scene.ActiveRules, _gameBarPanel?.Visible == true || _pad.Hud.Stands),
             (_spellTargeting?.Spell, _spellTargeting?.Mask, _maintainMark.Key),
             // ARC-INPUT-1937: the armed cursors and skills keep their own pick mask (see PressPickSpared).
             (_itemAiming is not null, _lockpickArmed is not null, PickPocketArmed, DisarmArmed),
@@ -280,14 +283,14 @@ public partial class TerrainViewerApp
             _ => Godot.Input.CursorShape.Arrow,
         };
         // ARC-UI-056: while the original's cursor art is shown these shapes are not (it does not change per target).
-        if (cursor != _hoverCursor) { _hoverCursor = cursor; if (_cursorShown is null) SetCursorShape(cursor); }
+        if (cursor != _hoverCursor) { _hoverCursor = cursor; if (_cursorShown is null) _cursor.SetCursorShape(cursor); }
         // ARC-UI-057: the hovered portal, container, scenery or item is drawn once more, additive (0x43C690).
         // ARC-UI-1281 (HK26): with no object under the pointer, the follower whose portrait it rests on is the hovered one (0x56A9D0 calls 0x57CD60, 0x553BE0 and 0x43C270 for it).
         var hovered = key ?? _portraitHoverKey;
         if (_canvas is not null) _canvas.AreaHighlight = HoveredKeyNow is { } lit && _hoverIndex is { } rows && rows.Contains(lit) && AreaHoverWindow.Highlighted(rows.Row(lit)) ? lit : null;
         // ARC-UI-057: with the interface bars drawn the object is described in the message window, as the original does, and ARC-UI-3912:
         // over a bar F10 hid in the compact popup (the original has no floating text); the floating tooltip is the viewer's without any bars.
-        var inBars = _gameBarPanel is { Visible: true } || MessagePopupBarHidden;
+        var inBars = _gameBarPanel is { Visible: true } || MessagePopupBarHidden || _pad.Hud.Stands;
         if (_hoverPanel is not null)
         {
             if (text is null || screen is not { } at || inBars) _hoverPanel.Visible = false;

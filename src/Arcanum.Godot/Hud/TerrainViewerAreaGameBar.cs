@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 // reach or that do not fit (conversation (not under Original: ARC-UI-2024), barter, reading, save list, palette, menu, world map). Automated runs draw no bars unless
 // their smoke asks, so world presses at fixed screen points are not taken by them. ARC-UI-023: the bottom strip's message window draws
 // the message log (ledger ML1–ML8), and the bar's hover names are hover entries of that log. ARC-MAGIC-026: the top strip's maintain bar
-// (TerrainViewerMaintainBar.cs).
+// (ViewerMaintainBar.cs).
 public partial class TerrainViewerApp
 {
     private protected AreaGameBarPanel? _gameBarPanel;
@@ -40,7 +40,8 @@ public partial class TerrainViewerApp
 
     // ARC-UI-3344: the barter, identify and repair windows and a reading keep the bars in both looks (the original's windows cover only the view
     // between the strips and show a hidden bar, ledger IB20); the screens with their own strips (the main menu, the save list) and the palette hide them.
-    private protected bool GameBarActive => AreaGameBarRules.Shown(InterfaceBarsOn, BarSurfaces());
+    // With the pad in hand its own HUD tells what the strips tell.
+    private protected bool GameBarActive => !_pad.Hud.Stands && AreaGameBarRules.Shown(InterfaceBarsOn, BarSurfaces());
 
     /// <summary>ARC-DEV-4737: what the bar's button rules read.</summary>
     private AreaBarSurfaces BarSurfaces() => new(PaletteOpen, ConversationOpen, SaveListOpen, MainMenuOpen, WorldMapOpen, BarterOpen, ItemServiceOpen,
@@ -50,14 +51,14 @@ public partial class TerrainViewerApp
     private protected void SyncGameBar()
     {
         // ARC-MAGIC-026: a drop of the maintain bar's open count ends the closed slots' spells whether the bars show or not.
-        SyncMaintainClosing();
+        _maintainBar.SyncClosing();
         // ARC-UI-1364: the buttons' lights follow the session whether the bars show or not (the original's art words live on).
         SyncBarLights();
         SyncSpellCollege();
         // ARC-UI-1111: the clock's chain runs under the session whether the bars show or not (the original's interface stays made).
         SyncGameClock();
         // ARC-UI-3741: a spell pane left open when F10 hid the bar is not drawn (the original draws it into the hidden strip).
-        if (_spellPane is not null) _spellPane.Concealed = _interfaceWindows.Bar.Hidden;
+        if (_spellPane is not null) _spellPane.Concealed = _interfaceWindows.Bar.Hidden || _pad.Hud.Stands;
         if (!GameBarActive)
         {
             if (_gameBarPanel is { Visible: true } hidden)
@@ -138,7 +139,7 @@ public partial class TerrainViewerApp
         _hud?.SetTopInset(AreaGameBarPanel.TopInset);
         HideHiddenHotkeys();
         SyncHotkeyBar();
-        SyncMaintainBar();
+        _maintainBar.Sync();
         SyncSpellBar();
         SyncWeaponBar();
         SyncBarCounters();
@@ -173,7 +174,7 @@ public partial class TerrainViewerApp
         var line = AreaClockText.Line(content.Texts.Text(AreaClockLayout.TimeMessage), content.Texts.Text(AreaClockLayout.DateMessage),
             snapshot.GameTimestampMs, snapshot.ProfileBinding.StartYear, ClockDateOrderForSelfTest ?? _clockDateOrder);
         ClockLineForSelfTest = line;
-        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, line), "clock");
+        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, line), "clock", ofPointer: true);
     }
 
     // ARC-UI-089: frames with an HD key draw their HD redraw while the HD profile is on (InterfaceHd).
@@ -289,12 +290,12 @@ public partial class TerrainViewerApp
     {
         if (ConversationOpen || AnotherHasTheTurn) return;
         if (_gameBar.HoverMessage is { } message && _gameBarContent is { } content)
-            PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, content.Texts.Text(message)), "hover");
+            PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, content.Texts.Text(message)), "hover", ofPointer: true);
         // A rest over the bottom strip gives the window back to the pane whose button is still down (0x54B70B); one above it
         // gives the spells or skills pane's window to the log (0x54B7C0), not the weapon's spells.
         var down = _gameBar.IsOn(AreaBarButton.Spells) || _gameBar.IsOn(AreaBarButton.Skills);
         if (_messageLog.PointerRested(x, y, down, weaponPane: _itemPaneItem is not null)) _gameBarPanel?.MessageLog.Render();
     }
 
-    private string GameBarStatus() => _gameBarPanel is not { Visible: true } ? "" : " | interface bars" + (_gameBarNotice is null ? "" : ": " + _gameBarNotice) + MaintainBarStatus();
+    private string GameBarStatus() => _gameBarPanel is not { Visible: true } ? "" : " | interface bars" + (_gameBarNotice is null ? "" : ": " + _gameBarNotice) + _maintainBar.Status;
 }

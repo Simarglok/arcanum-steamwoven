@@ -91,4 +91,27 @@ public sealed class OriginalCompositionTests
         foreach (var whole in new[] { 1, 2, 3, 4 })
             Assert.AreEqual(59.0, OriginalComposition.ViewShift(whole) / (WorldZoomPolicy.DefaultZoom * OriginalComposition.ZoomScale(whole)), 1e-9);
     }
+
+    [TestMethod]
+    public void The_whole_window_keeps_the_scale_and_the_middle_and_adds_only_the_border()
+    {
+        foreach (var (width, height, expected) in new[] { (1920, 1080, (2134, 1200)), (1280, 800, (1920, 1200)), (1366, 768, (2134, 1200)), (3440, 1440, (4300, 1800)), (1000, 900, (1600, 1440)), (800, 600, (800, 600)), (1024, 768, (1600, 1200)) })
+        {
+            var (wide, high) = OriginalComposition.WholeWindow(width, height);
+            var own = OriginalComposition.VirtualSize(width, height);
+            Assert.AreEqual(expected, (wide, high), $"{width}x{height}");
+            Assert.IsTrue(wide >= own.Width && high >= own.Height && wide % 2 == 0 && high % 2 == 0, $"{width}x{height}: {wide}x{high}");
+            // The device pixels of one virtual pixel, along and across, are the 4:3 picture's own scale: laid over the window nothing is stretched by a whole pixel.
+            var scale = OriginalComposition.Scale(width, height) / OriginalComposition.WholeFactor(width, height);
+            Assert.AreEqual(width, wide * scale, 1, $"{width}x{height}");
+            Assert.AreEqual(height, high * scale, 1, $"{width}x{height}");
+        }
+    }
+
+    [TestMethod]
+    public void The_play_view_is_what_the_strips_leave_free()
+    {
+        Assert.AreEqual(800.0, OriginalComposition.PlayHeight(1200, 2), 1e-9);
+        Assert.AreEqual(1040.0, OriginalComposition.PlayHeight(1440, 2), 1e-9, "a window narrower than 4:3 shows more above and below");
+    }
 }

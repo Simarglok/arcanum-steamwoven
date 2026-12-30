@@ -178,12 +178,12 @@ public sealed class PadStackTests
             var page = new TestPage(new("bag", use), Entry("a", 100, 100)); page.Cannot.Add("use");
             var driver = new PadDriver(new PadStack(new PadPages(screen => new PadOriginalPage(screen), page)), holds); driver.Stack.Follow("bag");
             Assert.AreEqual(hold ? "Hold A More, B Back" : "B Back", string.Join(", ", driver.Stack.Prompts(GlyphFamily.Xbox, holds).Select(prompt => prompt.Line)));
-            driver.Wait(0).Press(A).Hold(A, .5);
+            driver.Wait(0).Press(A).Wait(.25).Hold(A, .5);
             CollectionAssert.AreEqual(hold ? new[] { "more a" } : [], page.Done, holds.ToString());
 
             page = new TestPage(new("bag", use, sort), Entry("a", 100, 100)); page.Cannot.Add("use");
             driver = new PadDriver(new PadStack(new PadPages(screen => new PadOriginalPage(screen), page)), holds); driver.Stack.Follow("bag");
-            driver.Wait(0).Press(A).Hold(A, .5);
+            driver.Wait(0).Press(A).Wait(.25).Hold(A, .5);
             CollectionAssert.AreEqual(hold ? new[] { "sort a", "more a" } : ["sort a", "sort a"], page.Done, holds.ToString());
         }
     }
@@ -191,7 +191,7 @@ public sealed class PadStackTests
     [TestMethod]
     public void A_press_that_closed_a_window_of_the_original_does_not_act_on_the_screen_behind_it()
     {
-        var left = 0; var stack = new PadStack(PadOriginalPage.Pages(() => true, () => left++));
+        var left = 0; var stack = new PadStack(PadOriginalPage.Pages(() => left++, null));
         var (choice, b, none) = (PadPages.Of(InterfaceMode.SkillTarget), new PadFrame(B), default(PadFrame));
         void Play(string screen, params PadFrame[] changes) => stack.Play(screen, changes, changes.Length > 0 ? changes[^1] : none, PadHoldMode.Hold, .016);
         Play(choice); Play(PadPages.OutsidePanel);
@@ -238,7 +238,7 @@ public sealed class PadStackTests
     [DataRow(InterfaceMode.Game, "")]
     [DataRow(InterfaceMode.SpellTarget, "leaves the choice")]
     [DataRow(InterfaceMode.SkillTarget, "leaves the choice")]
-    [DataRow(InterfaceMode.Dialog, "original, while it lets out")]
+    [DataRow(InterfaceMode.Dialog, "original")]
     [DataRow(InterfaceMode.Barter, "original")]
     [DataRow(InterfaceMode.WorldMap, "original")]
     [DataRow(InterfaceMode.Sleep, "original")]
@@ -256,15 +256,13 @@ public sealed class PadStackTests
     [DataRow(InterfaceMode.InventoryKind6, "original")]
     public void Every_mode_without_a_page_shows_the_original_and_B_leads_back(InterfaceMode mode, string back)
     {
-        var (left, lets) = (0, true);
-        var driver = new PadDriver(new PadStack(PadOriginalPage.Pages(() => lets, () => left++)));
+        var left = 0;
+        var driver = new PadDriver(new PadStack(PadOriginalPage.Pages(() => left++, null)));
         driver.Stack.Follow(PadPages.Of(mode)); driver.Wait(0);
         Assert.IsTrue(driver.Stack.LeavesInputToOriginal, "the original's picture takes the presses");
         Assert.AreEqual(mode == InterfaceMode.Game ? "" : "B Back", driver.Prompts);
         driver.Press(B, A, X, Y);
         Assert.AreEqual(back == "leaves the choice" ? 1 : 0, left, "only a choice of a target needs the pad's own way back");
-        lets = false;
-        Assert.AreEqual(back is "original, while it lets out" or "" ? "" : "B Back", driver.Prompts);
     }
 
     [TestMethod]
@@ -279,7 +277,7 @@ public sealed class PadStackTests
     [TestMethod]
     public void All_layers_keep_the_sizes_and_the_way_back()
     {
-        var pages = PadOriginalPage.Pages(() => true, () => { });
+        var pages = PadOriginalPage.Pages(() => { }, null);
         foreach (var mode in Enum.GetValues<InterfaceMode>()) _ = pages[PadPages.Of(mode)];
         _ = pages[PadPages.OutsidePanel];
         Assert.IsEmpty(pages.All.SelectMany(PadLayerCheck.Faults).ToArray());

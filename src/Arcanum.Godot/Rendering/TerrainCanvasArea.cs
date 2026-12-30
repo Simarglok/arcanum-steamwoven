@@ -273,6 +273,9 @@ public partial class TerrainCanvas
     private AreaBodyStyle? BodyStyleOf(AreaDrawCommand command) =>
         command.Identity is not { } key ? null : key == ActorSentinel ? _actorBodyStyle : _areaBodyStyles is { } styles && styles.TryGetValue(key, out var style) ? style : null;
 
+    /// <summary>A spell keeps the body from being drawn.</summary>
+    internal bool AreaBodyUnseen(AreaDrawCommand command) => BodyStyleOf(command) is { Drawn: false };
+
     /// <summary>ARC-INPUT-5724: a body's command in the rectangle its run-time style draws it in, for the pick (<see cref="AreaBodyStyleRules.Picked"/>).</summary>
     internal AreaDrawCommand AreaPickedBody(AreaDrawCommand command) => BodyStyleOf(command) is { } style ? AreaBodyStyleRules.Picked(command, style) : command;
 

@@ -63,18 +63,22 @@ public partial class TerrainViewerApp
     // Exe: 0x545E80 opens the shop as the inventory in mode 1; 0x573C74 describes the item (0x57CCF0, 0x553BE0 to 0x554F10); 0x573850 never calls 0x550720.
     private void ShopDescribeItem(string item)
     {
-        if (_shopInventorySession is not { } session || _shopInventoryHost is not { } host) return;
+        if (DescribeInShop(item) is not { } described || _mainMenuPanel is not { MessageWindowShownForSelfTest: true } panel || !panel.MessageLog.ShowItem(AreaHoverDescriptions.ItemWindow(described))) return;
+        panel.RenderMessageWindow();
+    }
+
+    private AreaItemDescription? DescribeInShop(string item)
+    {
+        if (_shopInventorySession is not { } session || _shopInventoryHost is not { } host) return null;
         var kind = InventoryItemKind(session, item) ?? session.QueryPrototypeItemKind(item);
         var row = host.KnownRow(item);
-        if (kind is null && row is null) return;
+        if (kind is null && row is null) return null;
         var catalog = _hoverNames?.Catalog;
         var fallback = row is not null ? host.Name(item, catalog) : AreaInventoryHost.KindName(kind!.Value, catalog);
         var window = session.QueryItemViewer() is { } viewer && ShopItemTexts() is { } texts
             ? new AreaItemWindowContext(viewer, texts, session, item) { GoldCoins = _barterPanel?.ArtView?.LootGrid.FirstOrDefault(entry => entry.Entity == item)?.Quantity } : null;
-        var described = InventoryItemIcons()?.Describe(kind ?? default, row, session.QueryItemIdentified(item), catalog, fallback, window)
+        return InventoryItemIcons()?.Describe(kind ?? default, row, session.QueryItemIdentified(item), catalog, fallback, window)
             ?? new AreaItemDescription(null, fallback, AreaMessageColour.White);
-        if (_mainMenuPanel is not { MessageWindowShownForSelfTest: true } panel || !panel.MessageLog.ShowItem(AreaHoverDescriptions.ItemWindow(described))) return;
-        panel.RenderMessageWindow();
     }
 
     private Task<AreaShopMapLoad>? _shopMapTask;

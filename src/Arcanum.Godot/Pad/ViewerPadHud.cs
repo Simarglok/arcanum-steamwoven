@@ -1,0 +1,105 @@
+using Arcanum.Input;
+using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Pad;
+using Arcanum.Session;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+/// <summary>What <see cref="ViewerPadHud"/> asks of the client.</summary>
+internal interface IViewerPadHudPort
+{
+    /// <summary>The game is one the HUD can tell of, and nothing that the strips are needed for is open: no window, no typed order, no menu of a follower.</summary>
+    bool HudFits { get; }
+    /// <summary>Something covers the world for a moment, after which the HUD stands there again.</summary>
+    bool HudWaits { get; }
+    /// <summary>The HUD came or went: the strips and what goes with them follow in the same frame.</summary>
+    void HudChanged();
+    AreaBarLights BarLights { get; }
+    BarCounter3 HeroCounter(GameSessionOwner session);
+    IReadOnlyList<PadHudCompanion> HudCompanions(GameSessionOwner session);
+    string CombatantName(SessionCombatant who);
+    string SpellName(int spell);
+    AreaMessageLog MessageLog { get; }
+    Vector2 ViewSize { get; }
+    void AddLayer(CanvasLayer layer);
+}
+
+/// <summary>
+/// The HUD of the pad in the client: whether it stands now, its canvas and what it shows. While it stands the original's strips and what goes with them (the vials,
+/// the lamps of a round, the frames of the followers, the small windows of a bar the player hid) are not drawn; the player's own F10 is not touched.
+/// </summary>
+internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
+{
+    // Over the world and under the texts over the heads, the numbers of damage and the bars of life (1).
+    private const int Number = 0;
+    // Names and lives of companions are not known at once after a load, and no revision tells when they are.
+    private const double AskAgain = .25;
+
+    // Longer than the device in hand takes to change (ActiveDeviceTracker), after which the keyboard's strips stand anyway.
+    private const double Aside = 1;
+
+    private readonly PadHudMessages _messages = new();
+    private double _seconds, _asideUntil = double.NegativeInfinity;
+    private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View, IReadOnlyList<PadElement> Slots, GlyphFamily Family)? _stamp;
+
+    /// <summary>The HUD stands in place of the strips, by the last frame.</summary>
+    public bool Stands { get; private set; }
+
+    /// <summary>Where the HUD is drawn; null until it first stands.</summary>
+    internal PadCanvas? Canvas { get; private set; }
+
+    /// <summary>Where the line of prompts is free from: behind what the HUD has at its left end.</summary>
+    internal double LineEnd => !Stands ? 0 : Elements.Where(element => element.Box.Bottom > PadPicture.PromptLine.Y).Select(element => element.Box.Right + 12).DefaultIfEmpty(0).Max();
+
+    /// <summary>What is shown now, the slots too.</summary>
+    internal IReadOnlyList<PadElement> Elements { get; private set; } = [];
+
+    /// <summary>The same without the slots.</summary>
+    internal IReadOnlyList<PadElement> Values { get; private set; } = [];
+
+    /// <summary>Once a frame.</summary>
+    /// <param name="plays">The pad is in hand and plays by layers.</param>
+    /// <param name="shows">The screen shows the HUD.</param>
+    /// <param name="seconds">A clock in real time.</param>
+    /// <param name="notice">What stands beside the prompts now.</param>
+    /// <param name="slots">The slots that stand in view, the same list as long as nothing changed.</param>
+    public void Sync(bool plays, bool shows, double seconds, float opacity, string? notice, IReadOnlyList<PadElement> slots, GlyphFamily family)
+    {
+        _seconds = seconds;
+        _messages.Step(client.MessageLog, seconds, notice);
+        if (!plays) _asideUntil = double.NegativeInfinity;
+        // A change of place, a question over the world, a movie and the cover of a death lie over the world for a while: the strips do not flash up behind them.
+        Stand(plays && seconds >= _asideUntil && client.HudFits && (shows || Stands && client.HudWaits));
+        if (!Stands || scene.Session is not { } session) { Canvas?.Clear(); return; }
+        if (Canvas is null) client.AddLayer(Canvas = new("PadHud", Number));
+        var stamp = (ObjectMark.Of(session), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs / 60_000, client.BarLights.LitMask, _messages.Shown, (long)(seconds / AskAgain), client.ViewSize, slots, family);
+        if (_stamp != stamp)
+        {
+            _stamp = stamp;
+            var facts = PadHudFacts.Read(session, client.HeroCounter(session), client.BarLights, client.HudCompanions(session), client.CombatantName, client.SpellName);
+            Canvas.ShowHud(measure => Elements = [.. Values = facts is null ? [] : PadHud.Elements(facts, _messages.Shown, measure), .. slots], family);
+        }
+        Canvas.Stand(opacity);
+    }
+
+    /// <summary>A key that works on the strips was pressed: they are back at once, before the keyboard counts as the device in hand.</summary>
+    public void StepAside()
+    {
+        if (!Stands) return;
+        _asideUntil = _seconds + Aside;
+        Stand(false);
+    }
+
+    /// <summary>A message the log shows and does not keep.</summary>
+    public void Tell(AreaMessageEntry entry) => _messages.Tell(entry);
+
+    private void Stand(bool stands)
+    {
+        if (Stands == stands) return;
+        Stands = stands;
+        client.HudChanged();
+    }
+}

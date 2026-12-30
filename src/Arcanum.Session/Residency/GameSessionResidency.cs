@@ -117,9 +117,9 @@ public sealed partial class GameSessionOwner
 
     private ResidencyState? _residency;
 
-    // The per-query lookups of the hero's lists, the holder lists and the party (each a list or a find of its own).
+    // The per-query lookups of the hero's lists and the holder lists (each a list or a find of its own).
     private sealed record OverlayLookups(IReadOnlyDictionary<string, SessionItemKind> Pack, IReadOnlyDictionary<string, SessionPlacedItem> Placed,
-        IReadOnlyDictionary<string, SessionItemKind> Listed, IReadOnlySet<string> Party);
+        IReadOnlyDictionary<string, SessionItemKind> Listed);
 
     // The mobile fields that move a resident or change its flags.
     private const string CompanionCellProperty = "npc.cell", OffProperty = "obj.off", DestroyedFieldProperty = "obj.destroyed";
@@ -194,7 +194,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// ARC-AI-2818: where a map-data NPC of the open map's residency stands, by <c>Resolve</c>'s rule for an NPC row (its companion cell, else for one outside the party its
+    /// ARC-AI-2818: where a map-data NPC of the open map's residency stands, by <c>Resolve</c>'s rule for an NPC row (its companion cell, else for a dead one or one outside the party its
     /// walked place, else its data cell), in constant time; null without a residency of <paramref name="map"/>, for an object that is no NPC row of it, and for an NPC
     /// that is <paramref name="away"/> (its recorded map is another one). For a reader that needs the original's location field (0x4AD420 measures from it) of an NPC no host row holds.
     /// </summary>
@@ -205,7 +205,7 @@ public sealed partial class GameSessionOwner
         away = false;
         if (Residency(map) is not { } residency || !residency.Rows.TryGetValue(entity, out var row) || row.Kind != SessionResidentKind.Npc) return null;
         if (Record(map, entity, AwayMapProperty) is { } gone && gone.Value != map.RuntimeMap && gone.Value is >= 1 and <= int.MaxValue) { away = true; return null; }
-        return Placed(map, entity, CompanionCellProperty) ?? (_party.Order.Contains(entity) ? null : Placed(map, entity, SessionNpcPlacement.Property)) ?? row.Cell;
+        return NpcRowCell(map, entity, row);
     }
 
     /// <summary>ARC-DEV-103: closes the open residency (the map closes). False when none was open.
@@ -317,7 +317,7 @@ public sealed partial class GameSessionOwner
         foreach (var placed in _inventory.Placed) placedItems.TryAdd(placed.Entity, placed);
         var listed = new Dictionary<string, SessionItemKind>(StringComparer.Ordinal);
         foreach (var held in _inventory.Lists.All) listed.TryAdd(held.Entity, held.Kind);
-        var lookups = new OverlayLookups(pack, placedItems, listed, _party.Order.ToHashSet(StringComparer.Ordinal));
+        var lookups = new OverlayLookups(pack, placedItems, listed);
         var candidates = new HashSet<string>(StringComparer.Ordinal);
         foreach (var field in _maps.MobileFields())
             if (ResidentFields.Contains(field.Property)) candidates.Add(field.Entity);
@@ -412,10 +412,7 @@ public sealed partial class GameSessionOwner
         if (row.Kind == SessionResidentKind.Npc)
         {
             if (Record(map, entity, AwayMapProperty) is { } away && away.Value != map.RuntimeMap && away.Value is >= 1 and <= int.MaxValue) return null;
-            // A companion stands on its companion cell, or on its T0 cell when none is recorded (the placement clears it there): a walked place it
-            // was left on before it joined is not its place.
-            var cell = Placed(map, entity, CompanionCellProperty) ?? (lookups.Party.Contains(entity) ? null : Placed(map, entity, SessionNpcPlacement.Property)) ?? row.Cell;
-            return new(entity, row.Kind, origin, cell, row.Holder, off, destroyed);
+            return new(entity, row.Kind, origin, NpcRowCell(map, entity, row), row.Holder, off, destroyed);
         }
         if (_inventory.Objects.PileOf(entity) is { } heap && heap.Map == map) return new(entity, row.Kind, origin, null, heap.Entity, off, destroyed);
         if (row.Holder is { } of && residency.Rows[of] is var holderRow)
@@ -429,6 +426,12 @@ public sealed partial class GameSessionOwner
         // ARC-MAGIC-1230: a pushed item of the map's data lies where the push left it.
         return new(entity, row.Kind, origin, row.Cell is not null ? Moved(map, entity) ?? row.Cell : null, row.Holder, off, destroyed);
     }
+
+    // A companion stands on its companion cell, or on its T0 cell when none is recorded (the placement clears it there): a walked place it was left on before it joined is not its place.
+    // The party order keeps a dead companion, but nobody leads it: its body is the AI host's, which records the cell it is pulled to as a walked place when it has no companion cell (ARC-COMBAT-6537).
+    private CellCoord? NpcRowCell(SessionMapId map, string entity, SessionResidentRow row) =>
+        Placed(map, entity, CompanionCellProperty)
+        ?? (Placed(map, entity, SessionNpcPlacement.Property) is { } walked && (!_party.Order.Contains(entity) || QueryNpcDeadByLife(entity)) ? walked : row.Cell);
 
     // The cell a push left a map-data item on (an item of this map: the record names it).
     private CellCoord? Moved(SessionMapId map, string entity) =>

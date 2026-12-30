@@ -21,6 +21,8 @@ public sealed class AreaMainMenuTexts
     public const int ButtonHintTitle = 6999;
     /// <summary>The label of the options window's page Controls. The game's file is not asked: the page is the project's.</summary>
     public const int ControlsPage = 4004;
+    /// <summary>The label of the in-play menu's line for the quick save, which only the gamepad sees. The game's file is not asked: the line is the project's. It has no letter.</summary>
+    public const int QuickSaveLine = 35;
     private const int FirstHint = 7000, HintCount = 100;
     private const int MaxLabel = 64;
     private const int MaxQuestion = 256;
@@ -34,6 +36,7 @@ public sealed class AreaMainMenuTexts
         [420] = "Pick Character", [421] = "New Character", [422] = "Cancel",
         [430] = "P", [431] = "N", [432] = "X",
         [30] = "Save Game", [31] = "Load Game", [32] = "Options", [33] = "Quit", [34] = "Continue",
+        [QuickSaveLine] = "Quick Save", [QuickSaveLine + HotkeyOffset] = "",
         [40] = "S", [41] = "L", [42] = "O", [43] = "Q", [44] = "C",
         [70] = "Options", [71] = "Quit", [72] = "Continue",
         [80] = "O", [81] = "Q", [82] = "C",
@@ -97,7 +100,7 @@ public sealed class AreaMainMenuTexts
     /// <summary>The text of a message: the game's when it has it, else the project's.</summary>
     public string Text(int message) => !IsProjectOnly(message) && _original(message) is { Length: > 0 } text ? text : ProjectText.GetValueOrDefault(message, $"[{message}]");
 
-    private static bool IsProjectOnly(int message) => message is ControlsPage or ControlsPage + HotkeyOffset;
+    private static bool IsProjectOnly(int message) => message is ControlsPage or ControlsPage + HotkeyOffset or QuickSaveLine or QuickSaveLine + HotkeyOffset;
 
     /// <summary>ARC-UI-3120: the game's text of a message with no project text (a button's hover title and hint), or null when the game has none (or no game folder).</summary>
     public string? Original(int message) => _original(message) is { Length: > 0 } text ? text : null;

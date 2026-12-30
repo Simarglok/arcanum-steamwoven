@@ -16,12 +16,21 @@ public sealed partial class QuestWorld
 {
     private readonly AreaLedMapNpcBodies _ledBodies = new();
 
-    // The viewer's LedMapNpcTemplates: the shown map's NPCs without a dialog that the hero leads are companions with a body of the shown scene.
+    // What the map's own templates and dialog speakers cover; both are fixed for this world, and the frame's check asks for them.
+    private string[]? _ledCovered;
+
+    // The viewer's LedMapNpcEntities: the shown map's NPCs without a dialog that the hero leads or has led.
+    private IReadOnlySet<string> LedEntities() => _ledBodies.Entities(Session, MapNumber, Map,
+        _ledCovered ??= [.. _ownTemplates.Select(t => t.Entity), .. AreaConversationHost.FindSpeakers(Area.Snapshot).Select(s => AreaConversationState.EntityId(s.Row))]);
+
+    private static string LedSignature(IReadOnlySet<string> entities) => string.Join(",", entities.Order(StringComparer.Ordinal));
+
+    // The viewer's LedMapNpcTemplates: they are companions with a body of the shown scene. The set they were built for is recorded as looked at.
     private IReadOnlyList<AreaCompanionTemplate> LedTemplates()
     {
         if (_companions is null) return [];
-        var covered = _ownTemplates.Select(t => t.Entity).Concat(AreaConversationHost.FindSpeakers(Area.Snapshot).Select(s => AreaConversationState.EntityId(s.Row)));
-        var entities = _ledBodies.Entities(Session, MapNumber, Map, covered);
+        var entities = LedEntities();
+        _ledLooked = LedSignature(entities);
         return AreaLedMapNpcBodies.Templates(Session, Area, entities, speaker => _companions.Facts(speaker, out _, Session), line => Note(new("led-npc", "body", line)));
     }
 
@@ -48,9 +57,18 @@ public sealed partial class QuestWorld
     /// </summary>
     public string? JoinLedNpc(string dialogCompanion, bool farthest = false)
     {
+        if (LedCandidate(dialogCompanion, farthest) is not { } candidate) return null;
+        if (Session.ForceJoinParty(Session.Version, candidate).Disposition != GameSessionDisposition.Changed) throw new InvalidOperationException("QUEST_LED_JOIN");
+        CompanionsChanged();
+        return candidate;
+    }
+
+    /// <summary>The NPC <see cref="JoinLedNpc"/> would take, left as it is: a scenario joins it in its own way (a spell, a script).</summary>
+    public string? LedCandidate(string dialogCompanion, bool farthest = false)
+    {
         var speakers = AreaConversationHost.FindSpeakers(Area.Snapshot).Select(s => s.Row.Key).ToHashSet();
         var here = HeroCell;
-        var candidate = Session.QueryMapInventory(new(MapNumber))!.Holders
+        return Session.QueryMapInventory(new(MapNumber))!.Holders
             .Where(h => h.Kind == SessionHolderKind.Npc && !h.Dead && h.Entity != dialogCompanion && Session.QueryCompanion(h.Entity).Standing == CompanionStanding.Free)
             .Select(h => (h.Entity, Row: Map.TryGetRow(h.Entity, out var row) ? row : null))
             .Where(c => c.Row is { Type: 16, WorldX: not null, WorldY: not null } row && !speakers.Contains(row.Key)
@@ -59,10 +77,6 @@ public sealed partial class QuestWorld
                 && _companions?.Facts(new AreaSpeaker(AreaCompanionTemplate.LedMapNpcIndexBase, row, 0, row.WorldX.Value, row.WorldY.Value), out _, Session) is not null)
             .OrderBy(c => (farthest ? -1 : 1) * Math.Max(Math.Abs(c.Row!.WorldX!.Value - here.X), Math.Abs(c.Row.WorldY!.Value - here.Y))).ThenBy(c => c.Entity, StringComparer.Ordinal)
             .Select(c => c.Entity).FirstOrDefault();
-        if (candidate is null) return null;
-        if (Session.ForceJoinParty(Session.Version, candidate).Disposition != GameSessionDisposition.Changed) throw new InvalidOperationException("QUEST_LED_JOIN");
-        CompanionsChanged();
-        return candidate;
     }
 
     /// <summary>

@@ -59,6 +59,15 @@ public interface IPadNearLive
     bool RoofAt(int x, int y);
 }
 
+/// <summary>What is asked of the list besides what a pointer could name: how far it reaches, what the pick sees through, and which of the things are wanted.</summary>
+/// <param name="Spared">What the pick of the open choice sees through; null: nothing.</param>
+/// <param name="Fits">The test of the open choice, asked before the pixels.</param>
+public sealed record PadNearAsk(int Reach, Func<AreaObjectKey, bool>? Spared, Func<AreaObjectKey, bool> Fits)
+{
+    /// <summary>Farther than any view shows a cell from the hero, so the view alone is the limit.</summary>
+    public const int WholeView = 40;
+}
+
 /// <summary>
 /// The things around the hero that a pointer could name now, nearest first. It has no rule of its own about what may be named: a thing is in the list when the pointer's pick would find it on
 /// at least one of the pixels tried (<see cref="AreaHoverIndex"/>, <see cref="AreaPickSparing"/>, <see cref="AreaPointerPick"/>). So what nobody can see never gets a name here.
@@ -76,32 +85,56 @@ public sealed class PadNear
     // Points tried along each side of a body: a few first, which finds nearly all, then a close net for a thin or half hidden one.
     private const int CoarseNet = 4, CloseNet = 12;
 
-    private readonly List<PadNearThing> _things = [];
+    private readonly List<PadNearThing> _things = [], _covered = [];
     private readonly List<(PadNearThing Thing, AreaDrawCommand Body, int Order)> _candidates = [];
     private readonly HashSet<AreaObjectKey> _moved = [], _listed = [];
     private readonly List<AreaDrawCommand> _front = [], _movingNear = [];
     private readonly HashSet<int> _frontSeen = [];
     private AreaHoverIndex? _index;
+    private (long X, long Y) _hero;
     private Dictionary<(int X, int Y), List<int>> _byCell = [], _byBlock = [];
 
+    /// <summary>What <see cref="Read"/> left out only because other bodies stand before it: a pointer could name it but for them.</summary>
+    public IReadOnlyList<PadNearThing> Covered => _covered;
+
+    /// <summary>The list of the last <see cref="Read"/>, and in its own place this thing also while only other bodies cover it.</summary>
+    public IReadOnlyList<PadNearThing> With(AreaObjectKey? key)
+    {
+        if (_covered.FindIndex(thing => thing.Key == key) is not (>= 0 and var covered)) return _things;
+        var things = new List<PadNearThing>(_things.Count + 1);
+        things.AddRange(_things);
+        var at = things.FindIndex(thing => Compare(thing, _covered[covered], _hero) > 0);
+        things.Insert(at < 0 ? things.Count : at, _covered[covered]);
+        return things;
+    }
+
+    /// <summary>The body by which a listed or covered thing was found; null for any other.</summary>
+    public AreaDrawCommand? Body(AreaObjectKey key)
+    {
+        foreach (var (thing, body, _) in _candidates) if (thing.Key == key) return body;
+        return null;
+    }
+
     /// <summary>The list as it is now. The returned list is used again by the next call.</summary>
-    public IReadOnlyList<PadNearThing> Read(IPadNearLive live)
+    /// <param name="ask">What an open choice of a target asks; null: what is near.</param>
+    public IReadOnlyList<PadNearThing> Read(IPadNearLive live, PadNearAsk? ask = null)
     {
         ArgumentNullException.ThrowIfNull(live);
         Bind(live.Index);
-        _things.Clear(); _candidates.Clear(); _moved.Clear(); _listed.Clear();
+        _things.Clear(); _covered.Clear(); _candidates.Clear(); _moved.Clear(); _listed.Clear();
         var pick = live.Pick;
         var moving = live.Moving ?? [];
         // The list is asked as with Alt held, so the dead and the followers stay in it in combat mode.
-        var spared = AreaPickSparing.Spared(pick, altHeld: true);
-        var hero = live.HeroCell;
+        var spared = ask is null ? AreaPickSparing.Spared(pick, altHeld: true) : ask.Spared;
+        var reach = ask?.Reach ?? Reach;
+        var hero = _hero = live.HeroCell;
         foreach (var body in moving) if (body.Identity is { } moved) _moved.Add(moved);
 
         var followers = pick.FollowerTree();
         var combat = pick.AttackMapActive && pick.HeroInCombatMode;
-        foreach (var body in moving) if (Steps((body.MapX, body.MapY), hero) <= Reach + DrawnAway && Pickable(live, body)) Consider(body, -1);
-        for (var y = hero.Y - Reach - DrawnAway; y <= hero.Y + Reach + DrawnAway; y++)
-            for (var x = hero.X - Reach - DrawnAway; x <= hero.X + Reach + DrawnAway; x++)
+        foreach (var body in moving) if (Steps((body.MapX, body.MapY), hero) <= reach + DrawnAway && Pickable(live, body)) Consider(body, -1);
+        for (var y = hero.Y - reach - DrawnAway; y <= hero.Y + reach + DrawnAway; y++)
+            for (var x = hero.X - reach - DrawnAway; x <= hero.X + reach + DrawnAway; x++)
                 if (_byCell.TryGetValue(((int)x, (int)y), out var bodies))
                     foreach (var order in bodies)
                         if (!_moved.Contains(live.Index.Bodies[order].Identity!.Value)) Consider(live.Index.Bodies[order], order);
@@ -109,11 +142,11 @@ public sealed class PadNear
         GatherMoving(live, moving);
         var mask = pick.HeroInCombatMode ? AreaPointerPick.PressMask : AreaPointerPick.HoverMask;
         foreach (var (thing, body, order) in _candidates)
-            if (!_listed.Contains(thing.Key) && Accepted(live, thing, mask) && Reached(live, body, order, spared))
-            {
-                _listed.Add(thing.Key);
-                _things.Add(thing);
-            }
+        {
+            if (_listed.Contains(thing.Key) || !Accepted(live, thing, mask)) continue;
+            if (Reached(live, body, order, spared, out var behind)) { _listed.Add(thing.Key); _things.Add(thing); }
+            else if (behind) _covered.Add(thing);
+        }
         _things.Sort((a, b) => Compare(a, b, hero));
         return _things;
 
@@ -125,7 +158,7 @@ public sealed class PadNear
             // A creature counts where it stands, not where its step is drawn; anything else lies where it is drawn, as its row may still name the place it had.
             var cell = person ? pick.LiveCell(row) : (body.MapX, body.MapY);
             var steps = Steps(cell, hero);
-            if (steps > Reach || !live.InPick(body) || !live.Shown(body) || live.Index.Name(key) is not { } name || string.IsNullOrWhiteSpace(name)) return;
+            if (steps > reach || !live.InPick(body) || !live.Shown(body) || live.Index.Name(key) is not { } name || string.IsNullOrWhiteSpace(name) || ask?.Fits(key) == false) return;
             var target = person ? pick.Target(key) : null;
             var dead = target?.Dead == true;
             var follower = pick.IsCompanion(key) || target is { } known && followers.Contains(known.Entity);
@@ -137,7 +170,7 @@ public sealed class PadNear
     public void Clear()
     {
         _index = null; _byCell = []; _byBlock = [];
-        _things.Clear(); _candidates.Clear(); _moved.Clear(); _listed.Clear(); _front.Clear(); _movingNear.Clear(); _frontSeen.Clear();
+        _things.Clear(); _covered.Clear(); _candidates.Clear(); _moved.Clear(); _listed.Clear(); _front.Clear(); _movingNear.Clear(); _frontSeen.Clear();
     }
 
     /// <summary>The kind of an object type.</summary>
@@ -170,13 +203,18 @@ public sealed class PadNear
         thing.Kind != PadNearKind.Person || live.Accepts(thing.Key, mask);
 
     // Whether the pointer's pick finds the body on one of the tried pixels: it covers the pixel, no roof does and no body drawn after it does.
-    private bool Reached(IPadNearLive live, AreaDrawCommand body, int order, Func<AreaObjectKey, bool>? spared)
+    // Behind: only other bodies keep it from that.
+    private bool Reached(IPadNearLive live, AreaDrawCommand body, int order, Func<AreaObjectKey, bool>? spared, out bool behind)
     {
+        behind = false;
         if (spared?.Invoke(body.Identity!.Value) == true) return false;
         var box = live.OnScreen(body);
         if (box.IsEmpty) return false;
         InFront(live, body, order, spared);
-        return Tried(CoarseNet) || Tried(CloseNet);
+        var covered = false;
+        var reached = Tried(CoarseNet) || Tried(CloseNet);
+        behind = !reached && covered;
+        return reached;
 
         bool Tried(int net)
         {
@@ -187,13 +225,15 @@ public sealed class PadNear
                     // The middle of each part, so that no point lies on the empty edge of a picture.
                     var x = box.Left + (2 * column + 1) * width / (2 * columns);
                     var y = box.Top + (2 * row + 1) * height / (2 * rows);
-                    if (live.Opaque(body, x, y) && !Covered(live, x, y) && !live.RoofAt(x, y)) return true;
+                    if (!live.Opaque(body, x, y)) continue;
+                    if (CoveredAt(live, x, y)) covered = covered || !live.RoofAt(x, y);
+                    else if (!live.RoofAt(x, y)) return true;
                 }
             return false;
         }
     }
 
-    private bool Covered(IPadNearLive live, int x, int y)
+    private bool CoveredAt(IPadNearLive live, int x, int y)
     {
         for (var i = 0; i < _front.Count; i++)
         {

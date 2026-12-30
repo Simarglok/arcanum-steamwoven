@@ -193,6 +193,7 @@ public partial class LauncherFontSample : Control
         foreach (var number in face.Font.Layout(_text).Select(placed => placed.Glyph.Frame).Distinct())
         {
             if (face.PlaceBox(number, AreaArtTextBlend.Coverage) is { } box) { (top, bottom) = (Math.Min(top, box.Position.Y), Math.Max(bottom, box.End.Y)); continue; }
+            if (AreaArtLetters.Beyond(number)) continue; // no frame of the font's to measure
             // A redrawn letter keeps to its frame, but its ink may be a pixel longer than the original's.
             var (frame, more) = (face.Frames[number], face.IsHd(number) ? 1 : 0);
             for (var row = 0; row < frame.Height; row++)

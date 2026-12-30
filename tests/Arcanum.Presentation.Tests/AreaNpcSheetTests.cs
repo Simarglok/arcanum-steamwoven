@@ -41,6 +41,9 @@ public sealed class AreaNpcSheetTests
         return AreaNpcSheet.Build(session, "Virgil", fields, loaded, life, null, AreaHoverIndex.TextProfile)!;
     }
 
+    /// <summary>The follower's pages for a test of another window over them.</summary>
+    internal static AreaNpcSheetPages Virgil() { using var session = Session(); return Build(session, Npc(), new AreaLife(12, 15, 9, 10, 0)); }
+
     [TestMethod]
     public void The_main_page_shows_the_npcs_own_values()
     {

@@ -29,7 +29,7 @@ internal sealed class HeroKitTables
     /// <summary>The wear facts.</summary>
     public IReadOnlyList<SessionWearableItem?>? Wear { get; internal set; }
     /// <summary>The facts for a move in the inventory grid.</summary>
-    public IReadOnlyList<SessionGridMoveItem?>? GridMove { get; private set; }
+    public IReadOnlyList<SessionGridMoveItem?>? GridMove { get; internal set; }
     /// <summary>The art numbers on the ground.</summary>
     public IReadOnlyList<uint?>? Art { get; private set; }
     /// <summary>The art number on the ground of the kit item <paramref name="entity"/> ("kit:N", counted from 1); null for any other item.</summary>

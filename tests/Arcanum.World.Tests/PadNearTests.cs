@@ -144,6 +144,46 @@ public sealed class PadNearTests
     }
 
     [TestMethod]
+    public void What_only_another_body_hides_is_told_apart_from_what_nobody_could_name()
+    {
+        static (int[] Listed, int[] Covered) Read(Live live)
+        {
+            var near = new PadNear();
+            var listed = near.Read(live).Select(thing => thing.Key.SourceIndex).ToArray();
+            return (listed, [.. near.Covered.Select(thing => thing.Key.SourceIndex)]);
+        }
+        var (behind, front) = (Row(1, Npc, 51, 50), Row(2, Npc, 51, 50));
+        Live Both() => World(behind, front);
+        var (seen, covered) = Read(Both());
+        CollectionAssert.AreEqual(new[] { 2 }, seen, string.Join(",", seen));
+        CollectionAssert.AreEqual(new[] { 1 }, covered, "the one in front hides it: " + string.Join(",", covered));
+        var roofed = Both(); roofed.Roof = (_, _) => true;
+        Assert.AreEqual(0, Read(roofed).Covered.Length, "under a roof nobody could name it");
+        var unseen = Both(); unseen.Unseen.Add(behind.Key);
+        Assert.AreEqual(0, Read(unseen).Covered.Length, "nor an unseen one");
+        var away = Both(); away.View = new(0, 0, 1, 1);
+        Assert.AreEqual(0, Read(away).Covered.Length, "nor one off the screen");
+    }
+
+    // The pad keeps the thing in focus among the names while somebody passes before it: in the place it had.
+    [TestMethod]
+    public void A_covered_thing_can_be_had_with_the_list_in_its_own_place()
+    {
+        var (hidden, front) = (Row(1, Npc, 51, 50), Row(5, Npc, 51, 50));
+        var live = World(hidden, front, Row(2, Food, 49, 49), Row(3, Food, 53, 50), Row(4, Npc, 50, 49));
+        live.Companions.Add(Key(4));
+        live.HeroInCombatMode = true;
+        var near = new PadNear();
+        int[] Of(int? key) => [.. near.With(key is { } index ? Key(index) : null).Select(thing => thing.Key.SourceIndex)];
+        near.Read(live);
+        CollectionAssert.AreEqual(new[] { 5, 2, 3, 4 }, Of(null), string.Join(",", Of(null)));
+        CollectionAssert.AreEqual(new[] { 1, 5, 2, 3, 4 }, Of(1), string.Join(",", Of(1)));
+        CollectionAssert.AreEqual(Of(null), Of(2), "one that is listed is there once");
+        live.Companions.Add(Key(1)); near.Read(live);
+        CollectionAssert.AreEqual(new[] { 5, 2, 3, 1, 4 }, Of(1), "in combat mode a follower after all who are none: " + string.Join(",", Of(1)));
+    }
+
+    [TestMethod]
     public void A_wading_body_covers_what_it_is_drawn_over()
     {
         // The creature's place ends where the thing's begins; it wades and is drawn lower, over the thing.
@@ -243,5 +283,20 @@ public sealed class PadNearTests
         near.Clear();
         Assert.AreEqual(1, near.Read(World(Row(1, Food, 51, 50))).Count);
         Assert.AreEqual(0, near.Read(World()).Count);
+    }
+
+    // A choice of a target asks the same list: as far as the view goes, only what its own test passes, and it sees through what the choice spares.
+    [TestMethod]
+    public void A_choice_reaches_the_whole_view_and_lists_only_what_its_test_passes()
+    {
+        var live = World(Row(1, Npc, 53, 50), Row(2, Container, 50, 51), Row(3, Npc, 70, 50), Row(4, Npc, 50, 95));
+        CollectionAssert.AreEqual(new[] { 1, 3 }, new PadNear().Read(live, new(PadNearAsk.WholeView, null, key => key.SourceIndex != 2)).Select(t => t.Key.SourceIndex).ToArray(), "no chest, and nobody beyond any view");
+        CollectionAssert.AreEqual(new[] { 2, 1 }, Listed(live), "what is near is as before");
+        // Two bodies on the same pixels: the hind one has a name only when the pick sees through the fore one.
+        Live Stacked() => new([Row(1, Npc, 52, 50), Row(2, Npc, 52, 50)], [Body(Row(1, Npc, 52, 50)), Body(Row(2, Npc, 52, 50))]);
+        int[] Asked(Func<AreaObjectKey, bool>? spared) => [.. new PadNear().Read(Stacked(), new(PadNearAsk.WholeView, spared, key => spared?.Invoke(key) != true)).Select(t => t.Key.SourceIndex)];
+        var fore = Asked(null);
+        Assert.AreEqual(1, fore.Length, "one covers the other");
+        CollectionAssert.AreEqual(new[] { 3 - fore[0] }, Asked(key => key.SourceIndex == fore[0]));
     }
 }

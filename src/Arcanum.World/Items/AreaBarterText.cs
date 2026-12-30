@@ -13,6 +13,15 @@ public sealed class AreaBarterText
 
     public string Message { get; private set; } = "";
 
+    /// <summary>The last trade and the last bet of this window, for whoever tells of them in other words; null before the first.</summary>
+    public AreaBarterTrade? Trade { get; private set; }
+
+    /// <inheritdoc cref="Trade"/>
+    public AreaBarterGambleResult? Bet { get; private set; }
+
+    /// <summary>Something was bought, sold or staked in this window.</summary>
+    public bool Dealt { get; private set; }
+
     /// <summary>A text of the quote line; the diagnostic window shows it too.</summary>
     public void Say(string text) => Quote = Message = text;
 
@@ -23,6 +32,7 @@ public sealed class AreaBarterText
     public void Take(AreaBarterTrade trade)
     {
         ArgumentNullException.ThrowIfNull(trade);
+        (Trade, Dealt) = (trade, Dealt || trade.Moved);
         Take(trade.Text, trade.Line);
     }
 
@@ -30,6 +40,7 @@ public sealed class AreaBarterText
     public void Take(AreaBarterGambleResult bet)
     {
         ArgumentNullException.ThrowIfNull(bet);
+        (Bet, Dealt) = (bet, Dealt || bet.Settled);
         Take(bet.Text, bet.Line);
     }
 

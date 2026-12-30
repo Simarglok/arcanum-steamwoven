@@ -1,0 +1,49 @@
+using Arcanum.Data.Area;
+using Arcanum.Input;
+
+namespace Arcanum.Presentation.Pad;
+
+/// <summary>The plate at a target: its name, the word of what A does with it, and under them the lines that tell of it. The world and every choice of a target lay it out by this one class.</summary>
+public sealed class PadTargetPlate
+{
+    private const double NameSize = 24, LineSize = 22, Row = 48, Gap = 8, LineHeight = 34, Side = 14, Widest = 620;
+
+    /// <summary>Where the values and companions, the clock and signs and the messages of the pad's HUD stand; the plate leaves them free.</summary>
+    public static readonly IReadOnlyList<PadBox> HudPlaces = [new(96, 886, 300, 140), new(96, 772, 640, 114), new(1474, 54, 350, 100), new(96, 54, 470, 150)];
+
+    private readonly PadPlate _plate = new();
+    private AreaObjectKey? _placed;
+
+    /// <summary>Nothing is named now: the next plate chooses its side anew.</summary>
+    public void Forget() { _placed = null; _plate.Forget(); }
+
+    /// <param name="button">The sign before the word; none for a word that only tells why A does nothing.</param>
+    /// <param name="keep">What the plate must not cover besides the target and the HUD.</param>
+    public IReadOnlyList<PadElement> Elements(PadWorldTarget target, PadTargetWord word, ControllerButtons button, IReadOnlyList<PadBox> keep, PadBox free, GlyphFamily family, PadMeasure measure)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(measure);
+        if (_placed != target.Key) { _placed = target.Key; _plate.Forget(); }
+        var elements = new List<PadElement>();
+        double Wide(string text, double size, ControllerButtons sign) => text.Length == 0 ? 0 : PadPicture.PlateWidth(text, size, sign, family, measure);
+        var (name, act) = (Math.Min(Wide(target.Name, NameSize, ControllerButtons.None), Widest), Wide(word.Text, LineSize, button));
+        var head = name + act + (name > 0 && act > 0 ? Gap : 0);
+        var lines = target.Lines.Count == 0 ? 0 : Math.Min(Widest, target.Lines.Max(line => 2 * Side + measure(line.Text, LineSize, false) + measure(line.Detail, LineSize, false)
+            + (line.Text.Length > 0 && line.Detail.Length > 0 ? 24 : 0) + 2));
+        if (head == 0 && lines == 0) return elements;
+        var top = head > 0 ? Row + (lines > 0 ? Gap : 0) : 0;
+        var box = _plate.Place(Math.Max(head, lines), top + (lines > 0 ? target.Lines.Count * LineHeight + 12 : 0), target.Body, [.. keep, .. HudPlaces], free);
+        var x = Math.Round(box.CentreX - head / 2);
+        var y = Math.Round(box.Y);
+        if (name > 0) elements.Add(new("name", PadElementKind.Label, new(x, y, name, Row), target.Name, NameSize) { Centred = true });
+        if (act > 0) elements.Add(new("word", PadElementKind.Label, new(x + head - act, y, act, Row), word.Text, LineSize) { Button = button, Grey = !word.Acts });
+        if (lines > 0)
+        {
+            var panel = new PadBox(Math.Round(box.CentreX - lines / 2), y + top, lines, target.Lines.Count * LineHeight + 12);
+            elements.Add(new("look", PadElementKind.Panel, panel));
+            for (var i = 0; i < target.Lines.Count; i++)
+                elements.Add(new("line " + (i + 1), PadElementKind.Label, new(panel.X + Side, panel.Y + 6 + i * LineHeight, lines - 2 * Side, LineHeight), target.Lines[i].Text, LineSize) { Detail = target.Lines[i].Detail });
+        }
+        return elements;
+    }
+}

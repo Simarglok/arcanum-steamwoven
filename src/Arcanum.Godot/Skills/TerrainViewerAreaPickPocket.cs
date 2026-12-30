@@ -23,8 +23,8 @@ public partial class TerrainViewerApp
     // The NPC whose pocket the window shows in steal mode, and the press waiting for its walk.
     private protected string? _pickPocketVictim;
 
-    /// <summary>The last attempt's result and consequences, for the smoke.</summary>
-    private protected (SessionPickPocketResult Result, AreaPickPocketCaught? Caught)? _lastPickPocket;
+    /// <summary>The last attempt: its result and consequences, the thing and the way it went. For the pad, which tells it, and the smoke.</summary>
+    private protected (SessionPickPocketResult Result, AreaPickPocketCaught? Caught, string Item, bool Plant)? _lastPickPocket;
     private protected AreaPickPocketStart? _lastPickPocketStart;
 
     /// <summary>The palette's Pick pocket: the next left press on an NPC picks its pocket.</summary>
@@ -219,10 +219,11 @@ public partial class TerrainViewerApp
         var stack = item == SessionHeroGrid.GoldEntity ? GoldPileKind() : line?.StackKind is { Type: SessionItemType.Ammo } kind ? kind : default;
         ResumeLoadedRound();
         var world = session.QueryCombatRound() is not null ? AreaCombatWorldNow() : null;
+        // Asked before the move: a stack that moves whole into another is gone after it.
+        var itemName = item == SessionHeroGrid.GoldEntity ? "gold" : _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
         var result = AreaPickPocket.Attempt(session, _inventoryHost!, victim, direction, item, stack, world, ItemTriggersNow());
         // ARC-COMBAT-020: the charge's round events (a refused charge's next subturn) go to the round log.
         if (result.Charge is { } charge) LogRound(charge.Events);
-        var itemName = item == SessionHeroGrid.GoldEntity ? "gold" : _inventoryHost!.Name(item, _hoverNames?.Catalog);
         AreaPickPocketCaught? caught = null;
         string message;
         if (result.Disposition == GameSessionDisposition.Rejected) message = $"pick pocket refused: {result.Failure}";
@@ -239,7 +240,7 @@ public partial class TerrainViewerApp
                 message += $"; caught: {caught.Detail}";
             }
         }
-        _lastPickPocket = (result, caught);
+        _lastPickPocket = (result, caught, item, direction == PickPocketDirection.Plant);
         _heroSkillClip.AttemptMade(session, HeroRunsHost()?.SkillRun, result.Succeeded);
         GD.Print($"ARC-SKILLS-010 pick-pocket attempt direction={direction} item={item} disposition={result.Disposition} failure={result.Failure} " +
             $"success={result.Check?.Success} critical={result.Check?.Critical} moved={result.Moved} noticed={result.Noticed} die={result.PerceptionRoll?.ToString() ?? "-"} " +

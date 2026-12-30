@@ -85,7 +85,7 @@ public partial class TerrainViewerApp
         {
             var triggers = ItemTriggersNow();
             var result = session.DropHeroItem(session.Version, item, facts, _inventoryHost.ItemScripts(session), triggers);
-            _lastGroundDrop = result;
+            _lastGroundDrop = result; _heroItems.Answers.Note(result);
             message = result.Disposition == GameSessionDisposition.Rejected ? $"not dropped: {DropRefusal(result.Failure)}"
                 : result.DeclinedBy is not null ? $"{name} stays: its drop script kept it" : $"dropped {name} on the ground";
             var placed = session.QueryPlacedItems().FirstOrDefault(entry => entry.Entity == item);

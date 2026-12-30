@@ -42,7 +42,7 @@ public static partial class AiExecutorRules
                 return Next(4);
             case 4:
                 if (target is null || world.ObjectTarget(target) is not { } there || world.Tile() is not { } at) return End(AiExecutorReason.ObjectGone);
-                return Next(Distance(at, there.Tile) < HeroTalkRange ? 5 : 6);
+                return Next(HeroTalksFrom(at, there) ? 5 : 6);
             case 5:
                 // The act (0x42AF00) re-tests only that the target is there; no distance test follows, and the call always answers "done" (the end step), so the run ends here.
                 if (target is null || world.ObjectTarget(target) is null) return End(AiExecutorReason.ObjectGone);
@@ -76,6 +76,26 @@ public static partial class AiExecutorRules
             default:
                 return world.InRound ? End(AiExecutorReason.NoPath) : new(Move.Push, Frame: new GoalFrame(GoalType.MoveToPause), Reason: AiExecutorReason.NoPath);
         }
+    }
+
+    /// <summary>The range test of the talk goal (node 4): the hero talks from the cell <paramref name="at"/>.</summary>
+    private static bool HeroTalksFrom(CellCoord at, AiHeroTarget there) => Distance(at, there.Tile) < HeroTalkRange;
+
+    /// <summary>
+    /// What the first range test of a click's goal answers for a hero on the cell <paramref name="at"/>: the goal acts at once and walks no step. The talk 21, the pickup 15 (the thing's own cell) and the uses 38 and 81 (their range and a clear
+    /// step toward the target); false for any other goal.
+    /// </summary>
+    /// <param name="stepClear">The way to the target is clear (<see cref="IAiHeroWalkWorld.StepTowardClear"/>); asked only within the range of a use.</param>
+    public static bool HeroActsFrom(GoalType goal, CellCoord at, AiHeroTarget there, Func<bool> stepClear)
+    {
+        ArgumentNullException.ThrowIfNull(stepClear);
+        return !there.Refused && goal switch
+        {
+            GoalType.Talk => HeroTalksFrom(at, there),
+            GoalType.PickupItem => at == there.Tile,
+            GoalType.UseObject or GoalType.UseContainer => Distance(at, there.Tile) <= there.UseRange && stepClear(),
+            _ => false,
+        };
     }
 
     // The range test (0x425130, ledger R6350) of goal 8 and of the use goals: the distance, then the clear first step toward the target; null when the target or the hero is gone.

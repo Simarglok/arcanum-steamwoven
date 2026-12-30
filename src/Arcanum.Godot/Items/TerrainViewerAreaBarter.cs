@@ -228,14 +228,14 @@ public partial class TerrainViewerApp
         if (rightRelease && _barter.RefusedBeforeLift(entity, sell) is { } refused)
         {
             GD.Print($"ARC-UI-050 barter {(sell ? "sell" : "buy")} item={entity} moved=False before-lift failure={refused.Result.Failure} verdict={refused.Result.Verdict}");
-            _sound.MoveAnswered(entity, refused.Result);
+            _sound.MoveAnswered(entity, refused.Result); _heroItems.Answers.Note(refused.Result);
             return ShowTrade(refused);
         }
         // ARC-UI-3343 (QW1): an ammunition stack, or a companion's window's coins, of more than one unit asks how many move, in both directions of the barter.
         if (units is null && AskBarterQuantity(entity, sell)) return false;
         var trade = sell ? _barter.Sell(entity, units, cell) : _barter.Buy(entity, units);
         GD.Print($"ARC-UI-050 barter {(sell ? "sell" : "buy")} item={entity} moved={trade.Moved} count={trade.Count} total={trade.Total} reaction={trade.ReactionChange} failure={trade.Result.Failure} text={trade.Text}");
-        _sound.MoveAnswered(entity, trade.Result);
+        _sound.MoveAnswered(entity, trade.Result); _heroItems.Answers.Note(trade.Result);
         return ShowTrade(trade);
     }
 
@@ -294,7 +294,7 @@ public partial class TerrainViewerApp
     {
         if (!BarterOpen || _barter is null || !BarterActive) return;
         GD.Print($"ARC-UI-3343 quantity-move item={move.Item} count={count} of={move.Units} from=barter-{(move.Bet is not null ? "bet" : sell ? "sell" : "buy")}");
-        if (count == 0) { _barterText.Note($"nothing {(move.Bet is not null ? "staked" : sell ? "sold" : "bought")}: 0 of {move.Name}"); SyncAreaBarter(force: true); }
+        if (count == 0) { _barterText.Note($"nothing {((move.Bet, _barter.Merchant.Follower, sell) switch { (not null, _, _) => "staked", (_, true, true) => "given", (_, true, _) => "taken", (_, _, true) => "sold", _ => "bought" })}: 0 of {move.Name}"); SyncAreaBarter(force: true); }
         else if (move.Bet is { } bet) Gamble(move.Item, count, bet.Thrown);
         else Trade(move.Item, sell, count);
         RefreshReadyStatus();
@@ -467,10 +467,7 @@ public partial class TerrainViewerApp
     private void BarterGambleEntered(AreaInventoryHeld held)
     {
         if (!BarterOpen || _barter is null || _barterPanel is null || !BarterActive) return;
-        var check = _barter.CheckGamble(held.Entity);
-        _barterText.Say(check.Text);
-        _barterPanel.ShowQuote(check.Text);
-        _barterPanel.SetGambleGate(check.Allowed);
+        var check = _barterPanel.AskBet(_barter, _barterText, held.Entity);
         GD.Print($"ARC-UI-1740 barter gamble gate item={held.Entity} allowed={check.Allowed} refusal={check.Gate.Refusal} price={check.Price} text={check.Text}");
     }
 
@@ -502,9 +499,7 @@ public partial class TerrainViewerApp
         if (!BarterOpen || _barterPanel?.View is null || _barter is null) return;
         if (_barterInShop && item is not null) ShopDescribeItem(item);
         else if (item is not null) DescribeRestedItem(item);
-        if (_barter.Hover(item) is not { } quote || quote == _barterText.Quote && quote == _barterText.Message) return;
-        _barterText.Say(quote);
-        _barterPanel.ShowQuote(quote);
+        _barterPanel.Rest(_barter, _barterText, item);
     }
 
     /// <summary>While the window is open it owns every key: Escape closes it on a fresh press.</summary>

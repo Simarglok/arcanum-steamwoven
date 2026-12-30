@@ -194,6 +194,8 @@ STAGE_PASS = {
     "hd-text": "ARC-UI-4283 native-smoke hd-text PASS",
     "interface-fonts": "ARC-UI-6533 native-smoke interface-fonts PASS",
     "pad": "ARC-GPAD-6639 native-smoke pad PASS",
+    "pad-map": "native-smoke pad-map PASS",
+    "pad-town": "native-smoke pad-town PASS",
     "direct-warm": "ARC-RENDER-3095 native-smoke direct-warm PASS",
     "sleep": "ARC-WORLD-1160 native-smoke sleep PASS",
     "bed": "ARC-WORLD-1162 native-smoke bed PASS",
@@ -206,6 +208,11 @@ STAGE_PASS = {
     "scenery-use": "ARC-SCRIPT-3930 native-smoke scenery-use PASS",
     "door-talk": "ARC-SCRIPT-3934 native-smoke door-talk PASS",
     "press-key": "native-smoke press-key PASS",
+    "pad-choice": "native-smoke pad-choice PASS",
+    "pad-slots": "native-smoke pad-slots PASS",
+    "pad-turn": "native-smoke pad-turn PASS",
+    "pad-target": "native-smoke pad-target PASS",
+    "pad-target-menu": "native-smoke pad-target-menu PASS",
     "press-ladder": "native-smoke press-ladder PASS",
     "weapon-hit": "ARC-RENDER-1990 native-smoke weapon-hit PASS",
     "encounters": "ARC-WORLD-1159 native-smoke encounters PASS",
@@ -347,6 +354,13 @@ HERO_STAGES = frozenset({
     "npc-wander",
     "object-art",
     "pad",
+    "pad-choice",
+    "pad-map",
+    "pad-slots",
+    "pad-target",
+    "pad-target-menu",
+    "pad-town",
+    "pad-turn",
     "perf",
     "pickpocket",
     "placement-census",
@@ -446,6 +460,12 @@ ALONE_STAGES = frozenset({
     "object-art",
     "options",
     "pad",
+    "pad-choice",
+    "pad-map",
+    "pad-slots",
+    "pad-target",
+    "pad-target-menu",
+    "pad-turn",
     "perf",
     "perf-menu",
     "pickpocket",
@@ -653,6 +673,12 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "surround": _needs(map=CAVE),  # ARC-RENDER-3179: the water around the cave's one sector; SKIP on a map with no neighbour to generate
     "container-click": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # ~675 s
     "press-key": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # every kind of target in one window; kills one NPC
+    "pad-choice": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the choice of a target with a simulated pad and with the mouse; casts and throws
+    "pad-turn": _needs(),  # a whole turn-based fight with a simulated pad, in both rule modes, normal and fast; heals who fell
+    "pad-slots": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the ten slots and the last actions with a simulated pad; casts, prowls, drinks potions
+    "pad-target": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the same targets with a simulated pad; kills one NPC
+    "pad-target-menu": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the menu of a target there; traps a chest, attacks one NPC
+    "pad-town": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the map of the town with a simulated pad; walks a few steps
     "press-ladder": _needs(map=SEWERS),  # an exit that is a ladder
     "door-talk": _needs(**_MAIN_ONLY, sector=DOORS, only_sector=True, own=True),  # ARC-SCRIPT-3934: ends with the conversation closed and the hero moved
     "scenery-use": _needs(**_MAIN_ONLY, sector=SCENERY, only_sector=True, own=True),  # ARC-SCRIPT-3930: ends with the conversation closed and the hero moved
@@ -688,6 +714,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "script-critters": _needs(**_MAIN_ONLY),
     "script-eye-candy": _needs(**_MAIN_ONLY),
     "weapon-hit": _needs(**_MAIN_ONLY),
+    "pad-map": _needs(sector=WILD),  # travels over the land with a simulated pad; starts again on the first window after `encounters`
     "encounters": _needs(sector=WILD),  # moves the clock by days and ends with the hero landed elsewhere; the wilderness sector has no named area or town map
     "worn-light": _needs(),
     "relight": _needs(map=CAVE),

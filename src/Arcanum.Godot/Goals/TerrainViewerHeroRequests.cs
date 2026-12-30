@@ -39,6 +39,10 @@ public partial class TerrainViewerApp : IObjectPressPort
         HoverIndex() is { } index && index.Contains(key) && !AreaHoverIndex.ClickThrough(index.Row(key)) && _canvas?.AreaHidden?.Contains(key) != true && _areaCompanions?.Absent.Contains(key) != true
             && (key.SourceSha256 is not ("placed" or CreatedObjectRows.Source) || _groundOnly.ContainsKey(key))
             && (index.Row(key).Type != AreaHoverIndex.NpcType || AreaPointerPick.Settle(key, _areaSession, ShownCastMapNow(), null, AreaPointerPick.PressMask, _ => false) is not null);
+    void IObjectPressPort.ReadyWeapon() => ToggleCombatMode();
+    bool IObjectPressPort.ActsFromHere(HeroClickGoal goal, string target) => HeroAdapter.ActsFromHere(goal, target);
+    bool IObjectPressPort.StrikesFromHere(AreaObjectRecord target) => _worldActor.Session is AreaGridSession grid && _areaSession is { } session && AreaHeroAttackSteps.Refusal(session) is null
+        && session.QueryHeroAttack() is { } weapon && InAttackReach(target, Arcanum.World.HeroAdapter.WorldTile(grid, grid.State.CommittedCell), weapon);
     bool IObjectPressPort.HeroActing => _areaSession is { } session && HeroActing(session);
     (bool BodyOfAir, bool Polymorphed) IObjectPressPort.HeroForm => HeroClickSpells();
     bool IObjectPressPort.CombatMap => AttackMapActive;
@@ -47,9 +51,11 @@ public partial class TerrainViewerApp : IObjectPressPort
     bool IObjectPressPort.ThrowsByDefault => HeroTakesDefaultThrow();
     HeroClickFacts IObjectPressPort.ClickFacts(string target, bool alt, bool shift) => HeroRequests.ClickFactsOf(target, alt, shift);
     bool IObjectPressPort.WorldHoldsPress() => WorldPressHeld(false);
+    /// <summary>A thing on the cursor, a cast or an open choice of a target takes the next press.</summary>
+    private bool TargetChoiceOpen => _gameCursorItem is not null || _spellTargeting is not null || _spellGoal is not null || _pendingOrder is not null || ItemTargetOpen || PickPocketArmed || DisarmArmed;
     bool IObjectPressPort.ChoiceHoldsPress()
     {
-        if (_gameCursorItem is null && _spellTargeting is null && _spellGoal is null && _pendingOrder is null && !ItemTargetOpen && !PickPocketArmed && !DisarmArmed) return false;
+        if (!TargetChoiceOpen) return false;
         DropWorldClick("ignored (a choice of a target or a cast is open)"); RefreshReadyStatus();
         return true;
     }

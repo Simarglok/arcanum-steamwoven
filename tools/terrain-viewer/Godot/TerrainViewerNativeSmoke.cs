@@ -113,6 +113,16 @@ public partial class ViewerToolsApp
                         if (only?.Contains("door-talk") == true) await RunAreaDoorTalkSmokeAsync();
                         // Only when named, the hero acts on a talker, a door, a chest, an exit, a thing on the ground, a foe and a body by their keys alone (--hero, the town window).
                         if (only?.Contains("press-key") == true) await RunAreaPressKeySmokeAsync();
+                        // Only when named, the same targets with a simulated pad: name, mark, word and buttons (--hero, a window that has all of them).
+                        if (only?.Contains("pad-target") == true) await RunPadTargetStageAsync();
+                        // Only when named, the choice of a target for a spell, an item, a skill, a throw and an order: with the mouse and with a simulated pad (--hero, the town window).
+                        if (only?.Contains("pad-choice") == true) await RunPadChoiceStageAsync();
+                        // Only when named, a whole turn-based fight with a simulated pad in both rule modes, normal and fast (--hero, a map with a monstrous NPC).
+                        if (only?.Contains("pad-turn") == true) await RunPadTurnStageAsync();
+                        // Only when named, the ten slots and the two last actions with a simulated pad (--hero, a whole map).
+                        if (only?.Contains("pad-slots") == true) await RunPadSlotsStageAsync();
+                        // Only when named, the menu of a target in the same window (--hero): held A, its entries and their orders.
+                        if (only?.Contains("pad-target-menu") == true) await RunPadTargetStageAsync(menuAlone: true);
                         // Only when named, the same press on a ladder (--hero, a map that has one).
                         if (only?.Contains("press-ladder") == true) await RunAreaPressKeySmokeAsync(ladderAlone: true);
                         // ARC-RENDER-1990 (FR-COMBAT-006): only when named, the attack end of a hit on the hero asks the weapon's own hit effect first: the Tesla Rod's and Bronwyck's Gun's entry of the weapon list plays instead of the blood (--hero, a map window).
@@ -254,6 +264,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("disintegrate") == true) await RunAreaDisintegrateSmokeAsync(result);
                         // ARC-WORLD-1159 (E2-c): last of this block (ARC-DEV-5513: it ends with the hero landed elsewhere), only when named, the world journey's random encounters on the start map (--hero, the wilderness sector): a forced roll makes critters on the ring spots, closes an open rest window and an open world map (which then refuses to open for 4 s), and ends a journey in a landing where the marker stood.
                         if (only?.Contains("encounters") == true) await RunAreaEncountersSmokeAsync();
+                        // The map of the land with the pad travels too, so it begins again on the first window (the wilderness, --hero).
+                        if (only?.Contains("pad-map") == true) { await ReturnToSmokeBaselineWindowAsync("pad-map"); await RunPadMapStageAsync(); }
                     }
                 }
                 else await RunAreaSmokeAsync(result);
@@ -291,6 +303,8 @@ public partial class ViewerToolsApp
                 if (_readyMapName is not null && only?.Contains("teleport-follow") == true) { await ReturnToSmokeBaselineWindowAsync("teleport-follow"); await RunAreaFollowerFarSmokeAsync(viaSpell: true); }
                 // ARC-WORLD-2261 (TT20): only when named (with --hero, the town), the hero's teleport from a deferred call, with a conversation open and without: queued as a script transfer, applied at the next frame.
                 if (_readyMapName is not null && only?.Contains("talk-teleport") == true) { await ReturnToSmokeBaselineWindowAsync("talk-teleport"); await RunAreaTalkTeleportSmokeAsync(); }
+                // The map of the town and the notes with the pad (only when named, with --hero, the town): it walks a few steps there.
+                if (_readyMapName is not null && only?.Contains("pad-town") == true) { await ReturnToSmokeBaselineWindowAsync("pad-town"); await RunPadTownStageAsync(); }
                 // The follow smoke of the transfer stage in the town window (ARC-DEV-6265), only when named (with --hero, the town): its own NPC, its own view, so a PR meets what the daily town battery would.
                 if (_readyMapName is not null && only?.Contains("follow-town") == true) { await ReturnToSmokeBaselineWindowAsync("follow-town"); await RunAreaMapCompanionSmokeAsync(); await CheckFallenCompanionHomeSmokeAsync(); }
                 // ARC-SCRIPT-4144: only when named (with --hero, the town), the first talk with the doctor ends with his walk to the bank.

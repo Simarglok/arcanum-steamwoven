@@ -14,7 +14,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private AreaItemAimHost? _itemAimHost;
-    private protected AreaItemAimHost ItemAimHost => _itemAimHost ??= new(new ViewerItemAimLive(this));
+    private protected AreaItemAimHost ItemAimHost => _itemAimHost ??= new(new ViewerItemAimLive(this)) { Answers = _heroItems.Answers };
 
     /// <summary>The open item cursor, or null.</summary>
     private protected AreaItemAim? _itemAiming => ItemAimHost.Current;
@@ -48,8 +48,8 @@ public partial class TerrainViewerApp
     /// </summary>
     private void ItemAimInventoryPick(AreaItemAim aim, string item)
     {
-        if (HeroLyingDown || AnotherHasTheTurn || AreaTransferPending) { ItemAimNotice("the hero cannot act now"); return; }
-        if (SpellCasterNow() is not { } caster || aim.Spell is not { } spell) { ItemAimNotice("not a valid target"); return; }
+        if (HeroLyingDown || AnotherHasTheTurn || AreaTransferPending) { _heroItems.Answers.Note(AreaChoiceEnd.NotNow); ItemAimNotice("the hero cannot act now"); return; }
+        if (SpellCasterNow() is not { } caster || aim.Spell is not { } spell) { _heroItems.Answers.Note(AreaChoiceEnd.Unfit); ItemAimNotice("not a valid target"); return; }
         var pick = caster.PickTarget(SessionSpellCaster.Hero, spell, aim.Mask, item, null);
         GD.Print($"ARC-MAGIC-1128 inventory-pick item-cursor={aim.Item} item={item} passes={pick.Test.Passes} reason=0x{pick.Test.Reason:X}");
         if (!pick.Test.Passes) { ItemAimRefused(pick); return; }
@@ -60,7 +60,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The cursor's pick (0x4F2830 → 0x4F28A0, IA6; SU15–SU19): the object under the pointer (seeing through what the mask spares), the objects on the tile under it, the tile; a spell's mask is tested by the spell's
     /// BEGIN area, any other mask passes any object (and a tile only when the mask has the tile bit, IA3). Null when there is no cast host or no pointer target.</summary>
-    private SpellPick? ItemAimPick(AreaItemAim aim, Vector2 screen)
+    private protected SpellPick? ItemAimPick(AreaItemAim aim, Vector2 screen)
     {
         if (SpellCasterNow() is not { } caster || _spellCastMap is null || _canvas is null || _worldActor.Session is not AreaGridSession) return null;
         var spared = caster.PickSpared(SessionSpellCaster.Hero, aim.Mask);

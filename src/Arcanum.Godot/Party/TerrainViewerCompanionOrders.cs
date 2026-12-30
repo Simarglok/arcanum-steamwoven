@@ -148,19 +148,21 @@ public partial class TerrainViewerApp
         // ARC-UI-020: the combat host gives the portraits' bars their values.
         // ARC-UI-2069 (DB1, DB2): the dialog leaves the panel drawn and inert; every other modal window hides it.
         var held = WorldModal && PortraitsHeldUnderDialog;
-        var stamp = (ObjectMark.Of(_areaSession), _areaSession?.Version.Revision ?? -1, ObjectMark.Of(_areaCompanions), WorldModal, held, ObjectMark.Of(_hoverIndex), ObjectMark.Of(_combatHost));
+        // The pad's HUD shows them itself.
+        var covered = WorldModal || _pad.Hud.Stands;
+        var stamp = (ObjectMark.Of(_areaSession), _areaSession?.Version.Revision ?? -1, ObjectMark.Of(_areaCompanions), covered, held, ObjectMark.Of(_hoverIndex), ObjectMark.Of(_combatHost));
         if (_portraitStamp == stamp && (_portraitLifeRetry is not { } retry || Engine.GetProcessFrames() < retry)) return;
         // ARC-UI-1736 (FP1, the module's reset 0x56A880): a new session (a new game, a load) shows the panel again from the first follower.
         if (_portraitStamp is { } previous && !ReferenceEquals(previous.Session, stamp.Item1) && _areaSession is not null) _followerPortraits?.ResetPanel();
         _portraitStamp = stamp;
         _portraitLifeRetry = null;
-        if (_areaSession is not { } session || _areaCompanions is not { } group || _conversationHost is not { PartyWired: true } || WorldModal && !held)
+        if (_areaSession is not { } session || _areaCompanions is not { } group || _conversationHost is not { PartyWired: true } || covered && !held)
         {
             // A modal window only covers the strip (ARC-UI-1736: the scroll offset stays); no session, group or party shows none.
-            if (WorldModal && _areaSession is not null && _areaCompanions is not null && _conversationHost is { PartyWired: true }) _followerPortraits?.Suspend();
+            if (covered && _areaSession is not null && _areaCompanions is not null && _conversationHost is { PartyWired: true }) _followerPortraits?.Suspend();
             else _followerPortraits?.Show([]);
             _followerPortraits?.CloseMenu();
-            if (TargetsDroppedByModal) { CancelPendingOrder("a window opened"); _orderKeyArmed = null; }
+            if (WorldModal && TargetsDroppedByModal) { CancelPendingOrder("a window opened"); _orderKeyArmed = null; }
             return;
         }
         // The dialog's hook consumes the panel's records (0x56A9D0 returns at once): a pending walk order is dropped as under any window.
@@ -404,8 +406,7 @@ public partial class TerrainViewerApp
             IssueAreaOrder("portrait", new(CompanionOrderType.Attack, CompanionOrderAddressing.Portrait, [], entity, attackLabel) { Target = OrderTarget(AreaObjectAtScreen(screen)) });
             return true;
         }
-        var chart = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
-        if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is not { } cell) { _companionNotice = "walk: no tile there"; RefreshReadyStatus(); return true; }
+        if (PressedCell(screen) is not { } cell) { _companionNotice = "walk: no tile there"; RefreshReadyStatus(); return true; }
         if (PortraitOrderLabel(FollowerMenuItem.Walk) is not { } walkLabel)
         {
             _companionNotice = $"walk: order not sent (no message for the row in {AreaFollowerMenuTexts.MesPath})"; RefreshReadyStatus(); return true;

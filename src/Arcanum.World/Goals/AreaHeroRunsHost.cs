@@ -398,10 +398,14 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     public CellCoord? WalkDestination => WalkRun?.Bottom.Tile;
 
     /// <summary>
-    /// The highest priority of what the hero's runs do now (0 without one): what a right release's interrupt asks of them. A walk run whose route no longer follows its destination is ending (its step ends it
+    /// The highest priority of what the hero's runs do now (0 without one): what a right release's interrupt asks of them (0x424070 through 0x44E2C0, which reads each run's current goal). A run whose current goal
+    /// is a no-interrupt one is left running by every interrupt below level 6 and refuses none, so it counts for nothing (ARC-COMBAT-6690). A walk run whose route no longer follows its destination is ending (its step ends it
     /// within a frame) and counts for nothing (a turn run counts while it is on the table), so a request in that frame does not meet a run that is already gone in effect.
     /// </summary>
-    public int HighestPriority => _session.QueryGoals().RunsOf(Hero).Where(Doing).Select(r => GoalDescriptors.Of(r.Top.Goal)?.Priority ?? 0).DefaultIfEmpty(0).Max();
+    public int HighestPriority => _session.QueryGoals().RunsOf(Hero).Where(Doing).Select(r => GoalDescriptors.Of(r.Top.Goal) is { NoInterrupt: false } goal ? goal.Priority : 0).DefaultIfEmpty(0).Max();
+
+    /// <summary>Whether the hero has a main run (0x423300, <see cref="GoalRunTable.MainRunOf"/>: the bottom goal decides), the same ending walk left out as in <see cref="HighestPriority"/>. An eye candy playing on the hero is an overlay and none.</summary>
+    public bool HasMainRun => _session.QueryGoals().RunsOf(Hero).Any(r => GoalDescriptors.Of(r.Bottom.Goal) is not { NoInterrupt: true } && Doing(r));
 
     // A walk run the table steps counts while it is on the table; one that hands its goal to the route follower (a far goal) counts while the route follows it (ARC-DEV-149).
     // A far walk a Shift click stopped (run flag 0x100) has no route any more and counts until its last tile ends, as a near walk does.
@@ -417,9 +421,10 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     /// retargeted, kept (a repeat on the run's own tile re-marks it) or newly started, and the planner then plans every segment of the run as a straight line. The original's first press of a held button marks nothing;
     /// the stick has no first press that picks a tile, so its first request is already marked (Steamwoven's decision). The mark is the hero's walk run's only: the original's stale-handle slip (a refused starter
     /// marks the last run any start or find touched, GT109) is not modelled.
+    /// <paramref name="slows"/>: the walk under way loses its run flag, the walk of a stick that chose to walk (<see cref="WalkRequest.Runs"/>). The original has no such request.
     /// </summary>
     [OriginalFunction(0x433C80, OriginalFunctionScope.Partial)]
-    public HeroWalkRunResult Walk(CellCoord destination, bool run, bool held = false)
+    public HeroWalkRunResult Walk(CellCoord destination, bool run, bool held = false, bool slows = false)
     {
         if (!_viewer.MayStart()) return HeroWalkRunResult.Refused;
         var goal = run ? GoalType.RunToTile : GoalType.MoveToTile;
@@ -435,6 +440,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
             };
             // ARC-WORLD-5393 (0x433DEA): the found run runs from now on, the same tile included; a walk click (0x433640) touches no flag.
             if (run && retargeted != HeroWalkRunResult.Refused && MayTurnRunning) _session.TurnOnRunFlags(running.Handle, GoalRunFlags.Running);
+            if (slows && retargeted != HeroWalkRunResult.Refused) _session.SlowRun(running.Handle);
             // (The mark is refused only inside a table pass or a goal step, where this starter is never called from; the next repeat marks it again.)
             if (held && retargeted != HeroWalkRunResult.Refused) _session.TurnOnRunFlags(running.Handle, GoalRunFlags.Flight);
             return retargeted;

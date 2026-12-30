@@ -17,7 +17,7 @@ public sealed class PadSteps
 
     private PadDirection _held, _stick, _last;
     private double _next;
-    private bool _armed;
+    private bool _armed, _pushed, _down;
 
     /// <summary>The step of this frame, or None; <paramref name="again"/> tells a repeat from the press.</summary>
     /// <param name="buttons">The directions of the D-pad that move the focus here; the others have an action of their own.</param>
@@ -25,7 +25,9 @@ public sealed class PadSteps
     public PadDirection Update(PadFrame frame, ControllerButtons buttons, bool stick, double seconds, out bool again)
     {
         again = false;
-        _stick = stick ? OfStick(frame) : PadDirection.None;
+        // A stick that is pushed in leans a little: it moves nothing until it is let go and back in the middle.
+        _pushed = (frame.Buttons & ControllerButtons.L3) != 0 || _pushed && !(frame.LeftStick.Length < StickRelease);
+        _stick = stick && !_pushed ? OfStick(frame) : PadDirection.None;
         var now = OfButtons(frame.Buttons & buttons) is var pressed and not PadDirection.None ? pressed : _stick;
         _last = now;
         if (now == PadDirection.None) { (_held, _armed) = (now, true); return now; }
@@ -38,11 +40,14 @@ public sealed class PadSteps
         return now;
     }
 
+    /// <summary>What the D-pad holds, told before the frame's actions: one of them may open another layer by a direction, which then moves nothing there.</summary>
+    public void See(PadFrame frame) => _down = OfButtons(frame.Buttons) != PadDirection.None;
+
     /// <summary>Another layer: a direction still held moves nothing until it is let go.</summary>
-    public void Drop() => (_held, _armed) = (PadDirection.None, _last == PadDirection.None);
+    public void Drop() => (_held, _armed) = (PadDirection.None, _last == PadDirection.None && !_down);
 
     /// <summary>Another device: whatever it holds moves nothing until it is let go.</summary>
-    public void Reset() => (_held, _stick, _last, _armed) = (PadDirection.None, PadDirection.None, PadDirection.None, false);
+    public void Reset() => (_held, _stick, _last, _armed, _down) = (PadDirection.None, PadDirection.None, PadDirection.None, false, false);
 
     public static ControllerButtons Button(PadDirection direction) => direction switch
     {

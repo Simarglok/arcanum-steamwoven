@@ -15,8 +15,9 @@ public abstract record HeroRequest;
 /// A left click on a tile: the hero walks, or runs by the always-run rule (0x4304C0). <paramref name="Ctrl"/> is the Ctrl key at the press. <paramref name="Held"/> marks a repeat of an input that is held down (the held button of
 /// the original, the stick of the gamepad: ARC-DEV-147, Q7): the walk is the same starter, and the run it asks for is marked as a held walk. <paramref name="Shift"/> is either Shift key at the press: the original's
 /// tile press does nothing then (0x54DE50, mode 0 and 3, GT107, SA47; ARC-INPUT-1936), so the request is <see cref="HeroRequestOutcome.Ignored"/> and sets no walk and no held flag.
+/// <paramref name="Runs"/> is the gait a gamepad's stick chose: it stands in place of the always-run rule, and unlike a walk click it also slows a run under way. Null for every other input.
 /// </summary>
-public sealed record WalkRequest(CellCoord Tile, bool Ctrl, bool Held = false, bool Shift = false) : HeroRequest;
+public sealed record WalkRequest(CellCoord Tile, bool Ctrl, bool Held = false, bool Shift = false, bool? Runs = null) : HeroRequest;
 
 /// <summary>The right button's release (0x54DE50, subtype 3), after its combat-mode or concealment part: interrupts the hero at level 3, restarts its idle fidget (ARC-COMBAT-4100) and turns it toward <paramref name="Pointer"/>, the tile under the pointer (null when the pointer is off the game view or off the map).</summary>
 public sealed record StopRequest(CellCoord? Pointer) : HeroRequest;
@@ -105,11 +106,12 @@ public sealed record HeroRequestResult(HeroRequestOutcome Outcome, bool Run = fa
 /// <param name="Cell">The hero's cell on the map; null when it has none.</param>
 /// <param name="Facing">The rotation 0..7 the hero's art shows.</param>
 /// <param name="Active">0x45D790: the hero can act (not dead, unconscious, stunned, paralysed, stoned or lying down).</param>
-/// <param name="HighestRunPriority">The highest priority of what the hero does: 0 nothing, 2 walking, 3 an ordinary action (an attack, an approach to talk, use, loot or pick up), 4 casting.</param>
+/// <param name="HighestRunPriority">The highest priority an interrupt below level 6 meets among what the hero does (0x424070): 0 nothing, 2 walking, 3 an ordinary action (an attack, an approach to talk, use, loot or pick up), 4 casting. A run whose current goal is a no-interrupt one (an effect playing on the hero) is passed over and counts for nothing.</param>
+/// <param name="HasMainRun">The hero does something of its own (0x423300): a run whose bottom goal is no overlay, or a route or turn the viewer holds. An effect playing on the hero is none.</param>
 /// <param name="InRound">A turn-based round runs.</param>
 /// <param name="IsCurrentParticipant">The hero is the round's current participant.</param>
 /// <param name="HoldsFidget">ARC-COMBAT-4100: the hero's main run is the fidget (goal 2).</param>
-public readonly record struct HeroFacts(CellCoord? Cell, int Facing, bool Active, int HighestRunPriority, bool InRound, bool IsCurrentParticipant, bool HoldsFidget = false);
+public readonly record struct HeroFacts(CellCoord? Cell, int Facing, bool Active, int HighestRunPriority, bool HasMainRun, bool InRound, bool IsCurrentParticipant, bool HoldsFidget = false);
 
 /// <summary>The hero's input settings the always-run rule reads.</summary>
 /// <param name="AutoAttack">ARC-COMBAT-1949: the "auto attack" option (0x4B8230), which the click's start branch reads outside a round.</param>
@@ -132,8 +134,8 @@ public interface IHeroActions
 {
     HeroFacts Facts();
     HeroInputOptions Options();
-    /// <summary>Sets the hero's walk goal to <paramref name="tile"/>, running when <paramref name="run"/>, replacing a walk already under way (retarget in place); false when the same goal was kept. <paramref name="held"/>: a repeat of a held input (see <see cref="WalkRequest.Held"/>).</summary>
-    bool SetWalkTarget(CellCoord tile, bool run, bool held);
+    /// <summary>Sets the hero's walk goal to <paramref name="tile"/>, running when <paramref name="run"/>, replacing a walk already under way (retarget in place); false when the same goal was kept. <paramref name="held"/>: a repeat of a held input (see <see cref="WalkRequest.Held"/>). <paramref name="slows"/>: a run under way becomes a walk (<see cref="WalkRequest.Runs"/>).</summary>
+    bool SetWalkTarget(CellCoord tile, bool run, bool held, bool slows);
     /// <summary>Interrupts the hero's runs at level 3 (its walk, its approach intents, its attack); the caller has checked that none refuses.</summary>
     void InterruptOrdinary(string why);
     /// <summary>Starts goal 53, turning the hero to <paramref name="rotation"/> 45 degrees at a time.</summary>
@@ -212,8 +214,8 @@ public sealed class HeroRequestHost
         // GT107: after the can-act test a Shift key (scan codes 0x2A, 0x36) returns at once: no walk, no run choice, no held flag.
         if (request.Shift) return new(HeroRequestOutcome.Ignored);
         var options = _hero.Options();
-        var run = HeroInputRules.AlwaysRun(options.AlwaysRunOption, request.Ctrl, options.NumLockRun);
-        return new(_hero.SetWalkTarget(request.Tile, run, request.Held) ? HeroRequestOutcome.Done : HeroRequestOutcome.Unchanged, run);
+        var run = request.Runs ?? HeroInputRules.AlwaysRun(options.AlwaysRunOption, request.Ctrl, options.NumLockRun);
+        return new(_hero.SetWalkTarget(request.Tile, run, request.Held, slows: request.Runs == false) ? HeroRequestOutcome.Done : HeroRequestOutcome.Unchanged, run);
     }
 
     private HeroRequestResult Stop(StopRequest request)
@@ -230,7 +232,7 @@ public sealed class HeroRequestHost
         var restarted = _hero.IdleRestart();
         // The end of an interrupted turn snaps the facing (GT102), and the restart may hold a fidget now: the tail reads the hero as it stands.
         if (interrupted || restarted) facts = _hero.Facts();
-        var tail = HeroInputRules.RightReleaseTailOf(0, facts.Cell, request.Pointer, facts.Facing, facts.Active, facts.InRound, facts.IsCurrentParticipant, facts.HoldsFidget);
+        var tail = HeroInputRules.RightReleaseTailOf(0, facts.Cell, request.Pointer, facts.Facing, facts.Active, facts.InRound, facts.IsCurrentParticipant, facts.HoldsFidget, facts.HasMainRun);
         if (tail.WritesFacing) _hero.WriteFacing(tail.Rotation!.Value);
         if (tail.StartsTurn) _hero.StartTurn(tail.Rotation!.Value);
         var turned = tail.StartsTurn || tail.WritesFacing;
@@ -243,7 +245,7 @@ public sealed class HeroRequestHost
         // The item use starter 0x435450 passes the start gate with its cost for a hero that can act (a PC passes); the goal starts as a click's does (GS27): at once without a main run, otherwise after the level-3 interrupt.
         var facts = _hero.Facts();
         if (!facts.Active) return new(HeroRequestOutcome.Ignored);
-        if (HeroClickRules.StartOf(false, facts.InRound, facts.HighestRunPriority > 0, false, false) == HeroClickStart.Ignored) return new(HeroRequestOutcome.Ignored);
+        if (HeroClickRules.StartOf(false, facts.InRound, facts.HasMainRun, false, false) == HeroClickStart.Ignored) return new(HeroRequestOutcome.Ignored);
         var options = _hero.Options();
         var run = HeroInputRules.AlwaysRun(options.AlwaysRunOption, request.Ctrl, options.NumLockRun);
         return new(_hero.StartUseItem(request.Item, request.Target, run, request.Shift) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run);
@@ -253,7 +255,7 @@ public sealed class HeroRequestHost
     {
         var facts = _hero.Facts();
         if (!facts.Active) return new(HeroRequestOutcome.Ignored);
-        if (HeroClickRules.StartOf(false, facts.InRound, facts.HighestRunPriority > 0, false, false) == HeroClickStart.Ignored) return new(HeroRequestOutcome.Ignored);
+        if (HeroClickRules.StartOf(false, facts.InRound, facts.HasMainRun, false, false) == HeroClickStart.Ignored) return new(HeroRequestOutcome.Ignored);
         return new(_hero.StartUseItemOnTile(request.Item, request.Tile) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused);
     }
 
@@ -285,7 +287,7 @@ public sealed class HeroRequestHost
         if (!facts.Active) return new(HeroRequestOutcome.Ignored);
         // ARC-COMBAT-1949: the throw takes the click's start branch too (an equal throw already queued is ignored with the option on; its flags are the keyboard's at the press, which the request does not carry).
         var context = _hero.StartContext(HeroClickGoal.None, null, request.Item);
-        var start = HeroClickRules.ClickStartOf(_hero.Options().AutoAttack, facts.InRound, facts.HighestRunPriority > 0, context.EqualGoalQueued, false, context.MainDepth, context.MainTopIdle, context.FidgetMain);
+        var start = HeroClickRules.ClickStartOf(_hero.Options().AutoAttack, facts.InRound, facts.HasMainRun, context.EqualGoalQueued, false, context.MainDepth, context.MainTopIdle, context.FidgetMain);
         if (start is HeroClickStart.Ignored or HeroClickStart.FlagsOnly or HeroClickStart.QueueBeneath) return new(HeroRequestOutcome.Ignored, Start: start);
         return new(_hero.StartThrow(request.Item, request.Tile) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, Start: start);
     }
@@ -313,7 +315,7 @@ public sealed class HeroRequestHost
         // ARC-COMBAT-1949 (VC62): the start branch reads the auto attack option, the equal goal queued and the main run's depth and top goal.
         var attack = decision.Goal is HeroClickGoal.Attack or HeroClickGoal.AttemptAttack;
         var context = _hero.StartContext(decision.Goal, request.Target);
-        var start = HeroClickRules.ClickStartOf(_hero.Options().AutoAttack, facts.InRound, facts.HighestRunPriority > 0, context.EqualGoalQueued, attack, context.MainDepth, context.MainTopIdle, context.FidgetMain);
+        var start = HeroClickRules.ClickStartOf(_hero.Options().AutoAttack, facts.InRound, facts.HasMainRun, context.EqualGoalQueued, attack, context.MainDepth, context.MainTopIdle, context.FidgetMain);
         if (start == HeroClickStart.QueueBeneath)
         {
             if (_hero.QueueGoal(decision.Goal, request.Target)) return new(HeroRequestOutcome.Done, run, Click: decision.Goal, Start: start);
@@ -348,7 +350,7 @@ public sealed class HeroRequestHost
         var facts = _hero.Facts();
         if (facts.Cell is not { } from) return new(HeroRequestOutcome.Ignored);
         var rotation = Arcanum.Simulation.Combat.LineOfFireRules.Rotation(from, request.Toward);
-        var verdict = HeroInputRules.RotateStart(new(true, facts.Facing, rotation, facts.Active, facts.InRound, facts.IsCurrentParticipant, HasMainRun: facts.HighestRunPriority > 0));
+        var verdict = HeroInputRules.RotateStart(new(true, facts.Facing, rotation, facts.Active, facts.InRound, facts.IsCurrentParticipant, HasMainRun: facts.HasMainRun));
         if (verdict != RotateStartVerdict.Start) return new(verdict == RotateStartVerdict.AlreadyFacing ? HeroRequestOutcome.Unchanged : HeroRequestOutcome.Ignored, Verdict: verdict);
         _hero.StartTurn(rotation);
         return new(HeroRequestOutcome.Done, Rotation: rotation, Verdict: verdict);

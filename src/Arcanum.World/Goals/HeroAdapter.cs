@@ -352,9 +352,9 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         var round = session?.QueryCombatRound();
         var inRound = _live.AreaMode && round is not null;
         // The hero's walk is a run of the table, whose goal has priority 2; a route that follows without a run (an approach, a far goal on the way) counts as before.
-        var priority = _live.SpellGoal ? 4 : _live.RouteFollowing || Turning ? 2 : 0;
-        priority = Math.Max(priority, Runs?.HighestPriority ?? 0);
-        return new(cell, _live.ActorFacing, active, priority, inRound, inRound && round!.Actor.IsHero, Runs?.FidgetRun is not null);
+        var held = _live.SpellGoal ? 4 : _live.RouteFollowing || Turning ? 2 : 0;
+        var priority = Math.Max(held, Runs?.HighestPriority ?? 0);
+        return new(cell, _live.ActorFacing, active, priority, held > 0 || Runs?.HasMainRun == true, inRound, inRound && round!.Actor.IsHero, Runs?.FidgetRun is not null);
     }
 
     public HeroInputOptions Options() => _live.Options();
@@ -405,11 +405,11 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public bool StartInterruptRefused => Runs?.LastStartInterruptRefused ?? false;
 
-    public bool SetWalkTarget(CellCoord tile, bool run, bool held)
+    public bool SetWalkTarget(CellCoord tile, bool run, bool held, bool slows)
     {
         if (Grid is not { } grid || _live.RouteOf(grid) is not { } route) return false;
         // The walk starter on the table first (GT14: the movement gate, then retarget in place or a new run after the level-3 interrupt); a refusal is no walk.
-        HeroWalkRunResult? result = Runs is { } runs ? runs.Walk(WorldTile(grid, tile), run, held) : null;
+        HeroWalkRunResult? result = Runs is { } runs ? runs.Walk(WorldTile(grid, tile), run, held, slows) : null;
         if (result == HeroWalkRunResult.Refused) return false;
         _live.CancelApproaches("a ground click replaced it");
         _live.FarGoal = null; // a click replaces a far goal handed on across window moves (ARC-WORLD-042)
@@ -423,7 +423,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         // ARC-DEV-149 (S10b-2b): the table plans the walk and gives the route one step at a time; what the route followed before (an approach, a far goal) does not go on.
         // (A given step of the walk itself stays: a retarget replans at the next table step, and the step under way is never cancelled.)
         if (result != HeroWalkRunResult.Unchanged && route is { Status: RouteFollowStatus.Following, Given: false }) _live.StopRouteOnly("a ground click replaced it");
-        // ARC-WORLD-5393: the body takes the gait of the run, not of the click: a walk click on a running hero runs on (0x433640), a run click on a walking one runs (0x433C80).
+        // ARC-WORLD-5393: the body takes the gait of the run, not of the click: a walk click on a running hero runs on (0x433640), a run click on a walking one runs (0x433C80); only the gamepad's stick slows a run.
         _live.NoteGait(Runs!.WalkRunning, held);
         return result != HeroWalkRunResult.Unchanged;
     }
@@ -544,7 +544,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     /// </summary>
     public AiHeroPlan PlanOwnWalk(CellCoord destination, bool running, bool straight)
     {
-        if (Grid is not { } grid || _live.RouteOf(grid) is not { } route || HeroTile is not { } here || _live.Entangled || _live.Push?.OffCentre != true && !KeepsStride(here)) return PlanWalk(destination, running, straight);
+        if (Grid is not { } grid || _live.RouteOf(grid) is not { } route || HeroTile is not { } here || _live.Entangled || !ForcesFirstStep) return PlanWalk(destination, running, straight);
         var (from, to, facing) = (Chart(grid, here), Chart(grid, destination), (NeighborDirection)_live.ActorFacing);
         var (open, critter) = _live.RouteSource(grid).StepPastCritters(from, facing);
         var line = false;
@@ -557,6 +557,9 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
             return critter ? new(AiHeroPlanOutcome.StepRefused) : new(AiHeroPlanOutcome.Found, [.. steps.Select(cell => WorldTile(grid, cell))], line);
         return LosesClick ? new(AiHeroPlanOutcome.NoPath) : PlanWalk(destination, running, straight);
     }
+
+    /// <summary>The hero's own walk begins with a tile along his facing (<see cref="PlanOwnWalk"/>), whatever the way.</summary>
+    internal bool ForcesFirstStep => HeroTile is { } here && (_live.Push?.OffCentre == true || KeepsStride(here));
 
     // A retarget on a straight way finds the rest of the original's stride at the centre, so its plan begins with one more tile straight on too (ledger R5747-1).
     private bool KeepsStride(CellCoord here) => _live.Session?.Rules.Navigation.RetargetWalksOneMoreTile == true && ReferenceEquals(_strideSession, ObjectMark.Of(_live.Session)) && _stride.RestOn(here) != (0, 0);
@@ -675,6 +678,11 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         if (Grid is not { } grid || Ports.ObjectTarget(target) is not { } known) return false;
         return ReachStepClear(_live.RouteSource(grid), grid.State.CommittedCell, Chart(grid, known.Tile), known.Portal);
     }
+    /// <summary>The goal a click builds on <paramref name="target"/> would act from the hero's cell, without a step (<see cref="AiExecutorRules.HeroActsFrom"/>).</summary>
+    public bool ActsFromHere(HeroClickGoal goal, string target) => Grid is { } grid && Ports.ObjectTarget(target) is { } there && goal switch
+    {
+        HeroClickGoal.Talk => GoalType.Talk, HeroClickGoal.Pickup => GoalType.PickupItem, HeroClickGoal.UseObject => GoalType.UseObject, HeroClickGoal.UseContainer => GoalType.UseContainer, _ => (GoalType?)null,
+    } is { } built && AiExecutorRules.HeroActsFrom(built, WorldTile(grid, grid.State.CommittedCell), there, () => StepTowardClear(target));
     public IAiDoorWorld? Doors => Ports.Doors;
     public string? ClosedDoorOn(CellCoord from, CellCoord next) => Ports.ClosedDoorOn(from, next);
     public bool WindowOn(CellCoord from, CellCoord next) => Ports.WindowOn(from, next);

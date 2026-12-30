@@ -2,7 +2,7 @@
 lines	GameSessionOwner	38783
 lines	TerrainViewerApp	31876
 files	GameSessionOwner	181
-files	TerrainViewerApp	174
+files	TerrainViewerApp	173
 long-file	Arcanum.Godot/AreaInventoryGridArea.cs	1
 long-file	Arcanum.Godot/AreaWorldMapArtView.cs	1
 long-file	Arcanum.Godot/TerrainViewerAttack.cs	1
@@ -92,7 +92,6 @@ field-written-elsewhere	TerrainViewerApp._conversationHost	2
 field-written-elsewhere	TerrainViewerApp._conversationNotice	1
 field-written-elsewhere	TerrainViewerApp._createdPrototypeNumbers	1
 field-written-elsewhere	TerrainViewerApp._createdPrototypeRead	1
-field-written-elsewhere	TerrainViewerApp._cursorReapply	1
 field-written-elsewhere	TerrainViewerApp._dragging	2
 field-written-elsewhere	TerrainViewerApp._endGameAsked	1
 field-written-elsewhere	TerrainViewerApp._extraArt	1
@@ -165,7 +164,6 @@ field-written-elsewhere	TerrainViewerApp._portraitModule	2
 field-written-elsewhere	TerrainViewerApp._prepareTask	1
 field-written-elsewhere	TerrainViewerApp._pressFromInput	1
 field-written-elsewhere	TerrainViewerApp._pressSpared	1
-field-written-elsewhere	TerrainViewerApp._prototypeItems	1
 field-written-elsewhere	TerrainViewerApp._prowlNotice	1
 field-written-elsewhere	TerrainViewerApp._quantityMove	1
 field-written-elsewhere	TerrainViewerApp._quarantineKeepsRuns	1

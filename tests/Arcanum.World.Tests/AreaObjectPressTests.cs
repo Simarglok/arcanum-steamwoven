@@ -52,6 +52,10 @@ public sealed class AreaObjectPressTests
             Done.Add("combat-mode"); HeroInCombatMode = true;
             return true;
         }
+        public bool Near, RefusesWeapon;
+        public bool ActsFromHere(HeroClickGoal goal, string target) => Near && target == (Speaker ?? Trigger ?? Door ?? Item);
+        public bool StrikesFromHere(AreaObjectRecord target) => Near;
+        public void ReadyWeapon() { Done.Add("ready"); HeroInCombatMode = !RefusesWeapon; }
         public bool AnotherHasTheTurn { get; set; }
         public void WaitForTurn() => Done.Add("wait");
         private bool Asked(string branch) { Done.Add(branch); return Answers == branch; }
@@ -74,6 +78,76 @@ public sealed class AreaObjectPressTests
         var answer = new AreaObjectPress(port).WouldDo(Thing, keys);
         Assert.AreEqual(0, port.Done.Count, "asking does nothing");
         return answer;
+    }
+
+    [TestMethod]
+    public void TheAttackByKeyReadiesTheWeaponFirstAndOnlyThen()
+    {
+        ObjectPressKeys keys = new(Alt: true, LeftAlt: true);
+        var port = new Port { Creature = Creature(), Answers = "attack" };
+        Assert.AreEqual(new(ObjectPressBranch.Attack, HeroClickGoal.Attack), new AreaObjectPress(port).WouldAttack(Thing, keys));
+        Assert.AreEqual(0, port.Done.Count, "asking does nothing");
+        Assert.AreEqual(ObjectPressOutcome.Taken, new AreaObjectPress(port).AttackByKey(Thing, keys));
+        CollectionAssert.AreEqual(new[] { "end-door-walk", "ready", "attack" }, port.Done);
+        port.Done.Clear();
+        new AreaObjectPress(port).AttackByKey(Thing, keys);
+        CollectionAssert.AreEqual(new[] { "end-door-walk", "attack" }, port.Done, "it is ready already");
+        var refused = new Port { Creature = Creature(), RefusesWeapon = true };
+        Assert.AreEqual(ObjectPressOutcome.Held, new AreaObjectPress(refused).AttackByKey(Thing, keys));
+        CollectionAssert.AreEqual(new[] { "end-door-walk", "ready" }, refused.Done);
+        var waits = new Port { Creature = Creature(), AnotherHasTheTurn = true };
+        Assert.AreEqual(ObjectPressOutcome.WaitsForTurn, new AreaObjectPress(waits).AttackByKey(Thing, keys));
+        CollectionAssert.AreEqual(new[] { "end-door-walk", "ready", "wait" }, waits.Done, "a round that begins with another's turn");
+        foreach (var held in new[] { new Port { Held = true }, new Port { Choosing = true }, new Port { Gone = true } })
+        {
+            var press = new AreaObjectPress(held);
+            var done = false;
+            Assert.AreNotEqual(ObjectPressOutcome.Taken, press.AttackByKey(Thing, keys));
+            Assert.AreNotEqual(ObjectPressOutcome.Taken, press.SkillByKey(Thing, () => done = true));
+            Assert.AreEqual((0, false), (held.Done.Count, done), "what holds a press back holds an attack and a skill back");
+        }
+    }
+
+    [TestMethod]
+    public void WhatCannotBeAttackedSaysSo()
+    {
+        ObjectPressKeys keys = new(Alt: true, LeftAlt: true);
+        ObjectPressAnswer Attack(Port port) => new AreaObjectPress(port).WouldAttack(Thing, keys);
+        Assert.AreEqual(HeroClickGoal.Attack, Attack(new() { Creature = Creature(follower: true) }).Goal, "a companion with the left Alt");
+        Assert.AreEqual(default, Attack(new() { Creature = Creature(dead: true) }));
+        Assert.AreEqual(default, Attack(new()), "a thing that is no target of an attack");
+        Assert.AreEqual(default, Attack(new() { Creature = Creature(), CombatMap = false }));
+        Assert.AreEqual(ObjectPressRefusal.CannotBeAttacked, Attack(new() { Creature = Creature(fights: false) }).Refusal);
+        Assert.AreEqual(ObjectPressRefusal.BodyOfAir, Attack(new() { Click = new(AreaHeroObjectClickKind.BodyOfAir) }).Refusal);
+        Assert.AreEqual(ObjectPressRefusal.HeroCannotAct, Attack(new() { Creature = Creature(), HeroActing = false }).Refusal);
+        Assert.IsTrue(new AreaObjectPress(new Port { Creature = Creature() }).StrikesSomebody(Thing) && !new AreaObjectPress(new Port { Creature = Creature(dead: true) }).StrikesSomebody(Thing));
+        // The sleeper of a bed goes by a key of its own.
+        var sleeper = Creature();
+        Assert.AreEqual((sleeper.Row.Key, null, null), (new AreaObjectPress(new Port { Creature = sleeper }).StruckBy(Thing), new AreaObjectPress(new Port { Creature = Creature(dead: true) }).StruckBy(Thing), new AreaObjectPress(new Port()).StruckBy(Thing)));
+    }
+
+    [TestMethod]
+    public void WhatIsDoneFromWhereTheHeroStandsIsAskedForTheNameThePressUses()
+    {
+        foreach (var near in new[] { true, false })
+        {
+            bool From(Port port) { port.Near = near; return new AreaObjectPress(port).FromHere(Thing, default); }
+            Assert.AreEqual(near, From(new() { Speaker = "npc:1", Kind = HeroClickTarget.Critter }), "talk");
+            Assert.AreEqual(near, From(new() { Trigger = "obj:1", Kind = HeroClickTarget.Scenery }), "use");
+            Assert.AreEqual(near, From(new() { Door = "door:1", Kind = HeroClickTarget.Portal }), "door");
+            Assert.AreEqual(near, From(new() { Item = "inv:1", Kind = HeroClickTarget.Item }), "take");
+            Assert.AreEqual(near, From(new() { Creature = Creature(), HeroInCombatMode = true }), "strike");
+            Assert.IsTrue(From(new() { Creature = Creature(), HeroInCombatMode = true, ThrowsByDefault = true }), "a throw needs no step");
+            Assert.IsFalse(From(new() { Creature = Creature(follower: true), HeroInCombatMode = true }), "what the press refuses");
+        }
+    }
+
+    [TestMethod]
+    public void ASkillByKeyEndsTheDoorWalkAndTheAttackAsAnArmedSkillsPressDoes()
+    {
+        var port = new Port();
+        Assert.AreEqual(ObjectPressOutcome.Taken, new AreaObjectPress(port).SkillByKey(Thing, () => port.Done.Add("skill")));
+        CollectionAssert.AreEqual(new[] { "end-door-walk", "end-attack", "skill" }, port.Done);
     }
 
     private static readonly string[] Order = ["attack", "talk", "use", "door", "inventory"];

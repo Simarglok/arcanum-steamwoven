@@ -117,6 +117,7 @@ public sealed class PadPictureTests
     {
         CollectionAssert.AreEqual(new[] { "one two", "three", "four" }, PadPicture.Lines("one two three\nfour", 80, 20, false, 9, Measure).ToArray());
         CollectionAssert.AreEqual(new[] { "one two", "three…" }, PadPicture.Lines("one two three four", 80, 20, false, 2, Measure).ToArray());
+        CollectionAssert.AreEqual(new[] { "an", "unbreaka", "ble one" }, PadPicture.Lines("an unbreakable one", 80, 20, false, 9, Measure).ToArray());
         CollectionAssert.AreEqual(new[] { "unbreak…" }, PadPicture.Lines("unbreakable", 80, 20, false, 1, Measure).ToArray());
         var long_ = Entry("a", 100) with { Text = "a name that is much too long for its row", Detail = "120" };
         var marks = Draw(Open(new TestPage(new("bag") { CoversWorld = true }, long_)));
@@ -182,7 +183,8 @@ public sealed class PadPictureTests
     [TestMethod]
     public void Every_text_and_border_has_the_contrast_of_the_rules()
     {
-        foreach (var (ink, ground) in new[] { (PadPicture.Light, PadPicture.Page), (PadPicture.Light, PadPicture.Plate), (PadPicture.Dim, PadPicture.Page), (PadPicture.Off, PadPicture.Page), (PadPicture.Dark, PadPicture.Light), (PadPicture.OffDark, PadPicture.Light), (PadPicture.Light, PadPicture.OffDark) })
+        foreach (var (ink, ground) in new[] { (PadPicture.Light, PadPicture.Page), (PadPicture.Light, PadPicture.Plate), (PadPicture.Dim, PadPicture.Page), (PadPicture.Off, PadPicture.Page), (PadPicture.Dark, PadPicture.Light), (PadPicture.OffDark, PadPicture.Light), (PadPicture.Light, PadPicture.OffDark),
+            (PadPicture.Blue, PadPicture.Plate), (PadPicture.Green, PadPicture.Plate), (PadPicture.Red, PadPicture.Plate) })
             Assert.IsGreaterThanOrEqualTo(4.5, Contrast(ink, ground), $"{ink} on {ground}");
         Assert.IsGreaterThanOrEqualTo(3, Contrast(PadPicture.Border, PadPicture.Plate));
     }

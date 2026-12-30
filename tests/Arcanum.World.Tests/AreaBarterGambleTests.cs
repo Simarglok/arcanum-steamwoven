@@ -88,6 +88,27 @@ public sealed class AreaBarterGambleTests
     }
 
     [TestMethod]
+    public void The_chance_of_a_stake_is_told_by_the_rules_and_a_window_knows_what_was_dealt()
+    {
+        using var session = Session(5);
+        var barter = Barter(session, [], MerchantSkill(3, 4));
+        barter.Open();
+        var (version, roll) = (session.Version, session.QueryGamblingRoll());
+        Assert.AreEqual(session.Chances.Stake(4), barter.StakeChance());
+        Assert.IsNotNull(barter.StakeChance());
+        Assert.AreEqual((version, roll), (session.Version, session.QueryGamblingRoll()), "asked, not thrown");
+        session.SelectRules(RuleMode.Original);
+        Assert.IsNull(barter.StakeChance(), "the Original rules tell none");
+
+        var text = new AreaBarterText();
+        text.Take(barter.Buy("vest"));
+        Assert.AreEqual((false, false), (text.Trade!.Moved, text.Dealt), "a refused trade is none");
+        var bet = barter.Gamble("axe");
+        text.Take(bet);
+        Assert.AreEqual((true, true), (ReferenceEquals(bet, text.Bet), text.Dealt));
+    }
+
+    [TestMethod]
     public void An_allowed_gate_says_the_confirm_line_with_the_price_and_the_window_prints_its_own_text_without_lines()
     {
         using var session = Session(5);
