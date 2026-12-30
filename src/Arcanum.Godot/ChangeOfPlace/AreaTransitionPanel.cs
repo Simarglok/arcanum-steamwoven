@@ -72,12 +72,12 @@ public partial class AreaTransitionPanel : CanvasLayer
     /// <summary>ARC-UI-3503: gives the panel the saved game's loading line and its font (null: no line is drawn).</summary>
     public void SetLoadingText(AreaArtFontFace? face, string text) => _loadingText.SetContent(face, text);
 
-    /// <summary>Gives the panel the clock's frames (art 601) and their rate; none draws a black screen without the clock.</summary>
+    /// <summary>Gives the panel the clock's frames (art 601; the HD pack's redraws with the HD interface on) and their rate; none draws a black screen without the clock.</summary>
     public void SetClock(IReadOnlyList<AreaInterfaceFrame> frames, int framesPerSecond)
     {
         _framesPerSecond = framesPerSecond;
         _frames = [.. frames.Where(frame => frame.Width > 0 && frame.Height > 0 && frame.Rgba.Length == frame.Width * frame.Height * 4)
-            .Select(frame => (Texture2D)ImageTexture.CreateFromImage(Image.CreateFromData(frame.Width, frame.Height, false, Image.Format.Rgba8, frame.Rgba)))];
+            .Select(InterfaceHd.Texture)];
     }
 
     /// <summary>Draws <paramref name="screen"/>: the veil at its alpha, the clock at its frame in the top-right corner of the game view window.</summary>
