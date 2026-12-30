@@ -72,6 +72,12 @@ public sealed record CombatItemFields(uint Flags, int Weight, int Worth, int Man
     /// <summary>The picture a worn weapon (field 0x71) or piece of armour (field 0x97) has on the doll, an item art id of place 2; 0 when the record names none, null for any other type of item,
     /// which the doll shows with <see cref="InventoryArt"/>. (ARC-UI-6179)</summary>
     public uint? PaperDollArt { get; init; }
+
+    /// <summary>The description number of the item while it is magickal and not identified (field 0x62); 0 when the record has none.</summary>
+    public int UnknownDescription { get; init; }
+
+    /// <summary>The key number a key is named by (field 0xBA); 0 for any other type of item.</summary>
+    public int KeyId { get; init; }
 }
 
 /// <summary>

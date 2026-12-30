@@ -4,4 +4,4 @@ The look of the HD item pictures is accepted by the owner on a pilot of 14 items
 
 ## Left
 
-The groups and the drawing by the client: [#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175).
+Nothing: the groups are drawn and the client shows them ([#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175), [ARC-UI-6180](FR-UI-007.ARC-UI-6180.md)).

@@ -422,6 +422,9 @@ internal sealed class ViewerPad
     /// <summary>Says something beside the prompts for some seconds.</summary>
     internal void Tell(string text) => _pages.Frame.Tell(text);
 
+    /// <summary>Whether the pad's notice tells what came of this attempt at a pocket, so nothing else has to; asked once, when it was made. With another device in hand by then the pad tells nothing.</summary>
+    internal bool TellsPocket(string item, bool plant) => _pages.TellsPocket(item, plant, Plays);
+
     /// <summary>The names come, with the focus on the target.</summary>
     internal void OpenNames(AreaObjectKey? target)
     {
