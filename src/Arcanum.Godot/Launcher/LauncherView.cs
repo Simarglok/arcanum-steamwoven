@@ -184,7 +184,7 @@ public partial class LauncherView : Control
         _progress.AddThemeStyleboxOverride("fill", _look.Box(LauncherLook.Dim, LauncherLook.Dim));
         Say(_count, work?.Count ?? "", LauncherLook.Label, LauncherLook.Light);
         Say(_remark, work?.Remark ?? "", LauncherLook.Help, LauncherLook.Light);
-        Say(_said, picture.Said, LauncherLook.Label, LauncherLook.Light);
+        Say(_said, picture.Said, LauncherLook.Label, page.SaidProblem ? LauncherLook.Red : LauncherLook.Light);
         var facts = work is null && focus.Spot == LauncherSpot.Play;
         DrawFacts(facts ? page.Facts : []);
         var help = LauncherModel.Help(page, state, focus);

@@ -138,6 +138,8 @@ public sealed record LauncherPageView(LauncherPage Page, string Title)
     public IReadOnlyList<LauncherLine> Lines { get; init; } = [];
     /// <summary>What the last press did, in place of the help until the focus moves; empty when there is nothing to say.</summary>
     public string Said { get; init; } = "";
+    /// <summary>What is said is a failure.</summary>
+    public bool SaidProblem { get; init; }
     /// <summary>Where the focus begins.</summary>
     public LauncherFocus First { get; init; }
 

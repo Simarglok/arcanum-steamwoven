@@ -10,6 +10,6 @@ On the ROG Ally X, in the launcher (hold Shift while the game starts), with the 
 | 4 | In a long folder: LB and RB, the D-pad and the left stick. | Ten rows at once, or one; the row in focus is always seen. | open |
 | 5 | Open a folder Windows does not let you read (`C:\System Volume Information` is not shown; try another user's folder in `C:\Users`). | A red line says that it cannot be read, the list stays. | open |
 | 6 | "Install from GOG installer…", if `innoextract` is there. | Only folders and `.exe` files; after the file the list asks for the folder to unpack into and offers a new one. | open |
-| 7 | "Install from Steam…", then "Change…" and "My download is somewhere else…". | The same list; the picked folder stands in the line "Copy into". | open |
+| 7 | "Install from Steam…", then "Change…" and "It is elsewhere…". | The same list; the picked folder stands in the line "Copy into". | open |
 | 8 | In the list tap a row with the finger, drag the list, tap Cancel. | The row opens, the list moves, Cancel closes it. | open |
 | 9 | Tap "Choose folder…" with the finger, then the same with a mouse if there is one. | The window of Windows, as before. | open |

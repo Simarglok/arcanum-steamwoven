@@ -355,6 +355,20 @@ public partial class ViewerToolsApp
         Way(JoyButton.DpadUp, false); await stage.Frames();
         require(stage.Focus is { Spot: LauncherSpot.Line, Line.Id: LauncherLineId.Window }, "and stops at the first row: " + stage.Focus);
         for (var until = Time.GetTicksMsec() + 100; Time.GetTicksMsec() < until;) await stage.Frames(1);
+        // Held while another page opens, or by a pad that went away, it moves nothing.
+        async Task Rests(string what)
+        {
+            var from = stage.Focus;
+            for (var until = Time.GetTicksMsec() + (ulong)(PadSteps.RepeatAfter * 1500); Time.GetTicksMsec() < until;) await stage.Frames(1);
+            require(stage.Focus == from && from is { Spot: LauncherSpot.Line }, $"{what}: {from}, then {stage.Focus}");
+        }
+        Way(JoyButton.DpadDown, true); await stage.Press(JoyButton.RightShoulder);
+        await Rests("a direction held from the page before does not run on");
+        Way(JoyButton.DpadDown, false); await stage.Frames();
+        Way(JoyButton.DpadDown, true); await stage.Frames();
+        stage.Panel.PadChanged(SimulatedPadId, false);
+        await Rests("a pad that went away holds nothing");
+        await stage.Press(JoyButton.LeftShoulder);
     }
 
     /// <summary>An installation: its own screen, the focus on Cancel, nothing else to press, and afterwards the place it began at.</summary>
@@ -439,8 +453,8 @@ public partial class ViewerToolsApp
                 (window.Size, panel.Look) = (size, chosen);
                 foreach (var shown in pages ?? FivePages)
                 {
-                    // The lower pages have the longest lists: with the pad's stage they are gone through at the smallest and the largest text.
-                    if (stage is not null && !FivePages.Contains(shown) && chosen != PadLook.Usual && chosen.Text < 1.5) continue;
+                    // The lower pages have the longest lists: they are gone through at each size of the text, the middle one with the margin of a television alone.
+                    if (stage is not null && !FivePages.Contains(shown) && (chosen == new PadLook(1.25) || chosen == new PadLook(1, true))) continue;
                     var at = $"{what}, {shown}, {size.X}x{size.Y}, text {chosen.Text * 100:0} %{(chosen.Television ? ", television" : "")}";
                     if (shown == LauncherPage.Folders) { panel.Open(LauncherPage.Game); panel.PickFromList(new("Choose a new or empty folder to unpack the game into", NewFolder: "Arcanum"), stage!.Folders, _ => { }); }
                     else panel.Open(shown);

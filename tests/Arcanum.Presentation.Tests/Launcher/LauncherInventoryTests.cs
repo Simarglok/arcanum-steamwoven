@@ -137,7 +137,8 @@ public sealed class LauncherInventoryTests
             && page.Lines.SelectMany(line => line.Actions).Select(action => action.Command.Ask)
                 .SequenceEqual([LauncherAsk.OpenSteamConsole, LauncherAsk.CopySteamCommand, LauncherAsk.ChooseSteamTarget, LauncherAsk.ImportSteamDownload, LauncherAsk.ChooseSteamDownload])
             && page.Said.StartsWith("Copied", StringComparison.Ordinal) && page.Line(new(LauncherLineId.SteamTarget))!.Whole == At("New") && page.Line(new(LauncherLineId.SteamCommand))!.Value == SteamDepot.ConsoleCommand
-            && page.Line(new(LauncherLineId.SteamWait)) is { StepAt: 0, Steps.Count: 5 } wait && wait.Value == "Waiting" && wait.Status == screen.SteamStatus;
+            && page.Line(new(LauncherLineId.SteamWait)) is { StepAt: 0, Steps.Count: 5 } wait && wait.Value == "Waiting" && wait.Status == screen.SteamStatus
+            && !page.SaidProblem && LauncherModel.Page(LauncherPage.Steam, State(With(screen => { screen.ToggleSteamGuide(); screen.SteamConsoleOpened(false); }))).SaidProblem;
     }
 
     private static bool FoldersHaveTheirPage()

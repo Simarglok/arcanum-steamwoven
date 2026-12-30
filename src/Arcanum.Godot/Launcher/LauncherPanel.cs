@@ -69,7 +69,7 @@ public partial class LauncherPanel : CanvasLayer
     public event Action? SteamCopyRequested;
     /// <summary>"Import now" pressed; the host finds the downloaded depot and copies it.</summary>
     public event Action? SteamImportRequested;
-    /// <summary>The downloaded folder was picked ("My download is somewhere else…").</summary>
+    /// <summary>The downloaded folder was picked ("It is elsewhere…").</summary>
     public event Action<string>? SteamSourceChosen;
     /// <summary>ARC-DEV-3519: the new or empty folder to copy into was picked.</summary>
     public event Action<string>? SteamTargetChosen;
@@ -124,7 +124,9 @@ public partial class LauncherPanel : CanvasLayer
         _view.Pressed += Press;
         _view.Focused += FocusMoved;
         _view.LeavePressed += Leave;
-        _fonts.Changed += Draw;
+        // The letters come from a worker: the game may be on its way out by then.
+        _fonts.Changed += () => { if (IsInstanceValid(this) && IsInsideTree()) Draw(); };
+        Input.JoyConnectionChanged += PadChanged;
         AddChild(_view);
         MakeHdDialogs();
         _dialog = new FileDialog

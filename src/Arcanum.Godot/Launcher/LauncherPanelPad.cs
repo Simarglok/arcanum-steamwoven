@@ -20,6 +20,7 @@ public partial class LauncherPanel
     private readonly PadSteps _steps = new();
     private ControllerButtons _cross;
     private Vector2 _stick;
+    private (LauncherPage, string?, LauncherWorkKind?, bool) _heldOn;
     private (LauncherHand Hand, GlyphFamily? Pad, Vector2 Size, bool Asked, bool OnDo) _drawnFor;
 
     /// <summary>The signs of the pad in hand; null while the mouse or the keyboard is.</summary>
@@ -98,9 +99,24 @@ public partial class LauncherPanel
         _cross = press.Pressed ? _cross | button : _cross & ~button;
     }
 
+    /// <summary>A pad that went away tells nothing of what it held.</summary>
+    internal void PadChanged(long device, bool connected)
+    {
+        if (connected) return;
+        (_cross, _stick, _stickAside, _reading, _held) = (ControllerButtons.None, Vector2.Zero, false, 0, null);
+        _steps.Reset();
+    }
+
     /// <summary>A direction of the pad that is held goes on, as in the game's own lists: up and down through the rows, left and right through the values of the line they began on. The engine gives only the press.</summary>
     private void GoOn(double seconds)
     {
+        var on = (_way.Page, _folders?.Folder, _work?.Kind, _question.Asked is not null);
+        if (on != _heldOn)
+        {
+            // Another page, another folder, a question: what is still held does nothing there until it is let go.
+            (_heldOn, _held) = (on, null);
+            _steps.Drop();
+        }
         var way = _steps.Update(new PadFrame(_cross) { LeftStick = new(_stick.X, _stick.Y) }, PadDirections, stick: true, seconds, out var again);
         if (!again || _question.Asked is not null || SystemWindowOpen) return;
         if (way is PadDirection.Up or PadDirection.Down) _view.Step(way == PadDirection.Up ? Side.Top : Side.Bottom);
@@ -174,6 +190,7 @@ public partial class LauncherPanel
 
     public override void _ExitTree()
     {
+        Input.JoyConnectionChanged -= PadChanged;
         PadAccepts(false);
         if (_stretched is { } window && IsInstanceValid(window)) window.ContentScaleAspect = _aspect;
     }

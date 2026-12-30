@@ -94,6 +94,7 @@ public static partial class LauncherModel
         return new(page, folders?.Title ?? NameOf(page))
         {
             Lines = lines, Heading = folders is null ? "" : folders.Folder is { } folder ? Short(folder) : folders.Where, First = lines.Count == 0 ? new(LauncherSpot.Tab, (int)Above(page)) : new(LauncherSpot.Line, Line: first),
+            SaidProblem = page == LauncherPage.Steam && state.Screen is { Notice: null, SteamRemarkFailed: true, SteamRemark.Length: > 0 },
             Said = folders is not null ? folders.Remark : page == LauncherPage.Steam && state.Screen.Notice is null ? state.Screen.SteamRemark
                 : page is LauncherPage.Screen or LauncherPage.Hd or LauncherPage.HdEffects or LauncherPage.HdFonts ? string.Join(' ', new[] { Sentence(state.HdProblem), state.Screen.Notice ?? "" }.Where(text => text.Length > 0)) : state.Screen.Notice ?? "",
         };

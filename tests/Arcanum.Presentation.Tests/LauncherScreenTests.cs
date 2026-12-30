@@ -255,7 +255,7 @@ public sealed class LauncherScreenTests
         screen.BeginSteamImport("depot", "partly");
         screen.SteamImportDone(new(SteamImportStatus.Cancelled, Partial: true));
         StringAssert.Contains(screen.SteamStatus, "Files may be left in partly");
-        StringAssert.EndsWith(screen.SteamStatus, "Press \"Import the download\" to try again.");
+        StringAssert.EndsWith(screen.SteamStatus, "Press \"Import now\" to try again.");
         screen.SteamTargetMissing();
         StringAssert.Contains(screen.Notice!, "Change…");
         Assert.IsTrue(screen.SteamGuideOpen && screen.CanPlay);
