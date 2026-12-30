@@ -57,7 +57,9 @@ class Requests(unittest.TestCase):
     def test_the_list_names_the_twin_picture(self):
         data = other.load()
         rows = {row[0]: row for row in other.list_rows(data)}
-        self.assertEqual(len(rows), len(data["records"]) + len(data["same_picture"]))
+        done = {art for art, record in data["records"].items() if "done" in record}
+        self.assertEqual(set(rows), set(data["records"]) - done | set(data["same_picture"]))      # an accepted picture is no longer asked for
+        self.assertTrue(done)
         for twin, source in data["same_picture"].items():
             self.assertIn(str(source), rows[twin][3])
 

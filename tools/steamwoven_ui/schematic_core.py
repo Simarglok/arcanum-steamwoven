@@ -66,14 +66,14 @@ LOCAL_FLOOR = 0.012                     # luminance: the least local detail of t
 FLAT_CAP, FLAT_MEDIAN, FLAT_SIGMA = 1.0, 11, 3.6
 BROAD_GAIN = (0.4, 2.0)                 # step 3: the least and the most the original's broad shading may scale the drawing's tone
 TAIL_FLOOR = {531: 0.1}                 # per record: the share below which the drawing's darkest pixels all take the same ramp colour (531: no dark blotch in the dark liquid)
-GAIN_BOUNDS = {531: (0.9, 1.0), 535: (0.4, 1.0), 538: (0.4, 1.0), 539: (0.4, 1.2), 541: (0.4, 1.0), 547: (0.4, 1.2), 550: (0.4, 1.0), 551: (0.4, 1.0), 552: (0.4, 1.0), 589: (0.4, 1.15), 593: (0.4, 1.0), 599: (0.4, 1.0), 691: (0.85, 1.1), 713: (0.8, 1.2), 740: (0.8, 1.15), 769: (0.4, 1.0), 790: (0.85, 1.2)}
+GAIN_BOUNDS = {531: (0.9, 1.0), 535: (0.4, 1.0), 538: (0.4, 1.0), 539: (0.4, 1.2), 541: (0.4, 1.0), 547: (0.4, 1.2), 550: (0.4, 1.0), 551: (0.4, 1.0), 552: (0.4, 1.0), 589: (0.4, 1.15), 593: (0.4, 1.0), 599: (0.4, 1.0), 600: (0.4, 1.0), 691: (0.85, 1.1), 704: (0.4, 1.0), 713: (0.8, 1.2), 740: (0.8, 1.15), 769: (0.4, 1.0), 790: (0.85, 1.2)}
 # per record: narrower bounds where the owner wants the drawing's own dark body and highlight kept (531: dark liquid with one highlight)
 # (691, ARC-UI-4242: the dark caps would lay a soft shade on the clear glass beside them)
 # (713, ARC-UI-4243: the same for its dark cap and liquid)
 # (the other eight, ARC-UI-4240: beside open paper the original's broad tone lightens thin dark parts, hoses, rods and a fork, that the drawing has right; the upper bound limits that)
-# (589, 593, 599, ARC-UI-4241: the same for cartridge tips, wires and springs)
+# (589, 593, 599, ARC-UI-4241, 600, 704, ARC-UI-6347: the same for cartridge tips, wires and springs)
 # (740, 769, 790, ARC-UI-4244: the original's near black shades and pale specks lie a little beside the drawn ones and came out as soft spots without strokes)
-FLAT_EMBLEMS = frozenset({659})         # discipline title pages whose original is one smooth silhouette (set after a look at each)
+FLAT_EMBLEMS = frozenset()              # discipline title pages whose original is one smooth silhouette (set after a look at each; 659 left it in ARC-UI-6347: its pen strokes stay)
 # A ring the generator turned the wrong way, mirrored by rule (owner, 2026-12-08), in units of the picture: columns left..right, rows above `bottom`, fading out over the
 # last `fade` units of it. It holds for the drawing the owner accepted (art 537: the first generation, whose lens ring stands above the mount lugs).
 MIRRORED_RINGS = {537: {"left": 9.12, "right": 38.66, "bottom": 83.3, "fade": 1.5}}
