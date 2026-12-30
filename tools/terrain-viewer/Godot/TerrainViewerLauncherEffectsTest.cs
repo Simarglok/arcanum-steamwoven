@@ -1,3 +1,4 @@
+using Arcanum.Data.Hd;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.World;
@@ -79,11 +80,20 @@ public partial class ViewerToolsApp
         require(panel._padLine.Text.Contains("takes no gamepad", StringComparison.Ordinal), "the window of the system is told: " + panel._padLine.Text);
         var archive = panel.HdArchive;
         panel.HdArchive = new LauncherHdArchiveScreen(false);
-        foreach (var name in new[] { "HdPack2", "HdArchive" })
+        foreach (var name in new[] { "HdPack2", "HdArchive", "HdArchiveFolderChoose" })
         {
             Named(name).GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            require(Focus() == name && panel._padLine.Text.EndsWith("a mouse there.", StringComparison.Ordinal), $"the windows of the HD pack row are told as well: {Focus()}, {panel._padLine.Text}");
+            require(Focus() == name && panel._padLine.Text.EndsWith("a mouse there.", StringComparison.Ordinal), $"the windows of the HD rows are told as well: {Focus()}, {panel._padLine.Text}");
         }
+        // With a newer archive found the button installs that one and opens no window.
+        var watched = System.IO.Path.GetTempPath();
+        var found = new LauncherHdArchiveScreen(false);
+        found.Look(watched);
+        found.Looked(new(HdArchiveLookStatus.Newer, System.IO.Path.Combine(watched, "steamwoven-hd.zip"), new(new(2026, 12, 30, 12, 0, 0, TimeSpan.Zero), "p", new('0', 64), null, new('0', 64), 1, 1), null, HdFilePlace.Here));
+        panel.HdArchive = found;
+        Named("HdArchive").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        require(found.Offer is not null && Focus() == "HdArchive" && panel._padLine.Text.StartsWith("A Choose", StringComparison.Ordinal), $"the install of a found archive opens no window: {Focus()}, {panel._padLine.Text}");
+        panel.HdArchive = new LauncherHdArchiveScreen(false);
         panel.HdArchive.Begin(); panel.HdArchive = panel.HdArchive; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         require(Focus() == "HdArchive" && panel._padLine.Text.StartsWith("A Choose", StringComparison.Ordinal), $"the button that cancels an install opens no window: {Focus()}, {panel._padLine.Text}");
         Named("Quit").GrabFocus(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

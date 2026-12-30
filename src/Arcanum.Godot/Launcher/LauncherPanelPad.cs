@@ -25,8 +25,9 @@ public partial class LauncherPanel
 
     private bool OnSystemWindow(Control? focus) => focus is not null && (focus == _choose || focus == _install || focus == _steamChooseSource || focus == _steamChooseTarget || OnHdWindow(focus));
 
-    /// <summary>The buttons of the HD pack row that open a window of the system: Custom, and the archive while none is being installed (it is Cancel then).</summary>
-    private bool OnHdWindow(Control? focus) => focus is not null && (focus == _hdArchive && !HdArchiveWorks || focus.Name.ToString() == "HdPack" + (int)HdPackSourceMode.Custom);
+    /// <summary>The buttons of the HD rows that open a window of the system: Custom, the folder of the archives, and the archive while none is being installed (it is Cancel then) and none was found (it installs that one).</summary>
+    internal bool OnHdWindow(Control? focus) => focus is not null
+        && (focus == _hdArchive && !HdArchiveWorks && _hdArchiveScreen is not { Offer: not null } || focus == _hdFolderChoose || focus.Name.ToString() == "HdPack" + (int)HdPackSourceMode.Custom);
 
     private bool SystemWindowOpen => DialogOpen && DisplayServer.HasFeature(DisplayServer.Feature.NativeDialogFile);
 
