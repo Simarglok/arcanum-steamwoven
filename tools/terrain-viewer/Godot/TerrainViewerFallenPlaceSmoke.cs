@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
@@ -44,6 +45,17 @@ public partial class ViewerToolsApp
         }
         try
         {
+            // A stage before may leave the window an exit opened, which can be centred beside the hero's sector (take-return: the very window of the way back, which would hold the led creature's
+            // cell): the window moves to the hero's own sector first, as at the start of the process.
+            var grid = (AreaGridSession)_worldActor.Session!;
+            var stands = grid.Chart.ToWorld(grid.State.CommittedCell);
+            var own = new AreaSectorCoordinate(stands.X >> 6, stands.Y >> 6);
+            if (_mapWindowCentre != own)
+            {
+                BeginMapStream(grid, stands, own);
+                for (long until = 0; MapStreamInFlight && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+            Require(_mapWindowCentre == own && !MapStreamInFlight, $"the window is centred on the hero's sector {own}: {_mapWindowCentre} {_mapStreamStatus}");
             // The placement starts the stage's clock.
             AreaSmokePlace(_mapTransfers.Map, ((AreaGridSession)_worldActor.Session!).State.CommittedCell);
             _aiForSmoke = true;
