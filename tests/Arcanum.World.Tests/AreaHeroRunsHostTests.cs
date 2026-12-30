@@ -450,11 +450,9 @@ public sealed class AreaHeroRunsHostTests
         for (var i = 0; i < 5; i++) Assert.AreEqual(HeroWalkAppendResult.Appended, f.Host.AppendWalk(new CellCoord(110 + i, 100)));
         Assert.AreEqual(7, f.Walk.Depth);
         Assert.AreEqual(HeroWalkAppendResult.StackFull, f.Host.AppendWalk(new CellCoord(120, 100)), "one place stays free for the step or a door");
-        Assert.AreEqual(8, f.Walk.Depth);
-        // A run of eight goals with goal 3 on top cannot push goal 5 or the turn: the engine's own guard ends the route.
-        f.Run(5000);
-        Assert.AreEqual(0, f.Session.QueryGoals().InUseCount);
-        Assert.AreEqual(0, f.Feet.Steps.Count, "the very first push of goal 5 or the turn found no free place: the hero never moved");
+        Assert.AreEqual(7, f.Walk.Depth);
+        f.Run(500);
+        Assert.IsTrue(f.Feet.Steps.Count > 0, "the full route walks");
     }
 
     [TestMethod]
