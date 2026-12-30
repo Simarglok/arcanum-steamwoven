@@ -11,7 +11,8 @@ has a magnifying glass over its map. Nothing is generated:
 - **The dome** is one button in both arts (the same light one unit aside), so its light is read by radius and angle from both at once (`unrolled`, as `menus/toggle_kit.py`): the ring, the groove and the dome are even circles and the
   steps of the original's pixels, which are no shape (playbook, L5), are gone. The brass has the kit's common wear (`materials/brass.py`, SWI-KIT-9). The lamp is the original's lattice of one-unit cells in its own colours (rule E).
 - **The map** is the game's own continent picture, `Map_Zoomed`, which the original reduced to 53 x 56 pixels for these buttons: the HD picture of it that the map window shows, reduced to the same place, its colours set broadly to the art's.
-- **The magnifying glass**: its rim and handle are read from the original along their own shapes (two ellipses, a turned handle), and the glass shows the same map as it lies under it, 2.4 times larger, under the original's own light.
+- **The magnifying glass**: its rim and handle are read from the original along their own shapes (two ellipses, a turned handle), and the glass shows the same map 2.4 times larger under the original's own light. The map in it is moved and bent so that the narrow
+  water follows the art's dark line and the drawn beast lies on the art's round mark; the names, which the art does not show, are taken out.
 
 Reads and writes local files only; no picture is in git. Same inputs give the same bytes.
 """
@@ -73,12 +74,11 @@ PAPER = (70, 7)                                  # the bare ground's light: this
 OUTER = (93.57, 19.16, 18.0, 14.6, 20.0)           # the rim's outline: middle, half axes, turn in degrees
 INNER = (93.37, 18.66, 15.6, 10.0, 17.0)           # the glass
 RIM_STEP, RIM_REACH = 0.05, (-0.12, 1.06)        # of the way from the glass to the outline
-GLASS = "marks"                                  # what the glass shows: "marks" the art's own signs (coast, beast, no words), "map" the map with its words
 WORDS = ((203.0, 95.5, 260.5, 104.8), (272.6, 104.0, 320.0, 112.3), (281.0, 112.6, 313.5, 120.9))      # px of the 365: the names under the glass
 SHORE = (252.0, 48.0, 306.0, 83.5)               # the open sea and the north shore above the narrow water: bare paper, for their black lines would branch off it
 COAST = ((258, 52), (260, 62), (262, 70), (263.5, 75), (267, 84), (268.7, 92), (270.8, 100), (270.2, 108), (271.5, 118), (273.5, 128), (278, 133), (285, 139))      # the narrow water between the two lands
 COAST_INK = (2.5, 0.34)                          # px of the 365: half its width in the art, the light left in it
-LENS = {"map": (262.6, 111.5, 2.8), "marks": (254.2, 90.3, 2.76)}                       # the picture's pixel under the glass's middle (94, 18) and its pixels a unit
+LENS = (254.2, 90.3, 2.76)                       # the picture's pixel under the glass's middle (94, 18) and its pixels a unit
 AXIS = ((48.83, 50.9), (77.53, 30.0))              # the handle, from its round end to the collar
 WIDTH = ((-3.45, 0.0), (-3.2, 1.65), (-2.55, 2.72), (-1.4, 3.55), (0.0, 4.0), (3.0, 4.05), (10.0, 3.45), (18.0, 2.95), (26.0, 2.95), (31.0, 3.15), (33.6, 3.1), (34.6, 2.6), (35.0, 1.9))   # units along the axis, half width
 COLLAR = (33.8, 40.5, 1.75)                      # the iron collar between handle and rim: from, to along the axis, half width
@@ -407,18 +407,16 @@ def marked(picture: np.ndarray) -> np.ndarray:
 
 
 def glass(art: np.ndarray, picture: np.ndarray, xx: np.ndarray, yy: np.ndarray) -> np.ndarray:
-    """What the glass shows: the map under it, enlarged, in the original's own light."""
+    """What the glass shows: the map enlarged, moved and bent so that its narrow water lies on the art's dark line, in the original's own light."""
     big = picture.shape[0] / 365
-    mx, my, zoom = LENS[GLASS]
-    if GLASS == "marks":
-        picture = marked(picture)
+    mx, my, zoom = LENS
+    picture = marked(picture)
     x0, y0 = int((mx - 22 * zoom) * big), int((my - 18 * zoom) * big)
     near = picture[y0:y0 + int(38 * zoom * big), x0:x0 + int(44 * zoom * big)]                 # only the part the glass can show
     def view(x, y, soft):
-        if GLASS == "marks":
-            rows = np.linspace(4, 34, 61)
-            shore = 94 + (np.interp(my + (rows - 18) * zoom, *zip(*((b, a) for a, b in COAST))) - mx) / zoom
-            x = x - np.interp(y, rows, ndi.gaussian_filter1d(np.interp(rows, *zip(*COAST_ART)) - shore, 4))
+        rows = np.linspace(4, 34, 61)
+        shore = 94 + (np.interp(my + (rows - 18) * zoom, *zip(*((b, a) for a, b in COAST))) - mx) / zoom
+        x = x - np.interp(y, rows, ndi.gaussian_filter1d(np.interp(rows, *zip(*COAST_ART)) - shore, 4))
         return sampled(np.dstack([ndi.gaussian_filter(near[..., c], soft) for c in range(3)]), (mx + (x - 94) * zoom) * big - x0, (my + (y - 18) * zoom) * big - y0)
     cy, cx = np.mgrid[:HEIGHT, :111] + 0.5
     inside = (in_ellipse(INNER, cx, cy)[0] < 1.02).astype(float)
