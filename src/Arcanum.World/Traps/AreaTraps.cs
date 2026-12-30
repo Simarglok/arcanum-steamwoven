@@ -380,6 +380,9 @@ public sealed class AreaTraps
     public IReadOnlyList<AreaObjectRecord> KnownTrapObjectsOn(CellCoord cell) =>
         TrapObjectsOn(cell).Where(KnownTrap).ToArray();
 
+    /// <summary>The trap objects of the shown map the player knows that the session has not destroyed; a trap laid by a script is not among them, as the view draws it as an object of its own.</summary>
+    public IEnumerable<AreaObjectRecord> KnownTrapObjects() => _trapObjects.Values.SelectMany(rows => rows).Where(KnownTrap);
+
     /// <summary>Whether the player knows a trap on the row now (the disarm skill's only valid target, TT5).</summary>
     public bool KnownTrap(AreaObjectRecord row)
     {

@@ -115,6 +115,10 @@ public partial class ViewerToolsApp
                         if (only?.Contains("press-key") == true) await RunAreaPressKeySmokeAsync();
                         // Only when named, the same targets with a simulated pad: name, mark, word and buttons (--hero, a window that has all of them).
                         if (only?.Contains("pad-target") == true) await RunPadTargetStageAsync();
+                        // Only when named, the choice of a target for a spell, an item, a skill, a throw and an order: with the mouse and with a simulated pad (--hero, the town window).
+                        if (only?.Contains("pad-choice") == true) await RunPadChoiceStageAsync();
+                        // Only when named, the menu of a target in the same window (--hero): held A, its entries and their orders.
+                        if (only?.Contains("pad-target-menu") == true) await RunPadTargetStageAsync(menuAlone: true);
                         // Only when named, the same press on a ladder (--hero, a map that has one).
                         if (only?.Contains("press-ladder") == true) await RunAreaPressKeySmokeAsync(ladderAlone: true);
                         // ARC-RENDER-1990 (FR-COMBAT-006): only when named, the attack end of a hit on the hero asks the weapon's own hit effect first: the Tesla Rod's and Bronwyck's Gun's entry of the weapon list plays instead of the blood (--hero, a map window).

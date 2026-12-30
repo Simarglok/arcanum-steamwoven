@@ -13,7 +13,7 @@ public sealed class PadTwiceTests
     private static IEnumerable<Func<PadScene>> Scenes() =>
     [
         .. PadBagPageTests.Scenes(), .. PadReadingPageTests.Scenes(), .. PadTypingPageTests.Scenes(), .. PadMenuPagesTests.Scenes(), .. PadTalkPageTests.Scenes(), .. PadWorldPageTests.Scenes(),
-        .. PadListTests.Scenes(), .. PadLogbookPageTests.Scenes(), .. PadFatePageTests.Scenes(), .. PadRestPageTests.Scenes(),
+        .. PadListTests.Scenes(), .. PadLogbookPageTests.Scenes(), .. PadChoicePageTests.Scenes(), .. PadNamesPageTests.Scenes(), .. PadFatePageTests.Scenes(), .. PadRestPageTests.Scenes(),
         .. PadLandMapPageTests.Scenes(), .. PadSchematicsPageTests.Scenes(),
     ];
 
@@ -53,7 +53,7 @@ public sealed class PadTwiceTests
     {
         var (pad, stack) = (scene.Pad, scene.Pad.Stack);
         if (place is not null) stack.SetFocus(place);
-        pad.Wait(.02);
+        pad.Wait(.02); scene.Follow();
         for (var i = 0; i < 2; i++)
         {
             if (i < presses.Length) pad.Quick(presses[i]); else pad.Wait(.034);

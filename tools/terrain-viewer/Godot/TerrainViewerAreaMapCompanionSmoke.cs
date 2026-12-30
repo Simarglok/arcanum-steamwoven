@@ -229,7 +229,7 @@ public partial class ViewerToolsApp
     /// companion. The nearest living free NPC of the map that is drawn, has follow facts and is not a dialog speaker joins; the group is rebuilt with its led body (script 0) and it
     /// follows the hero within the follow distance, drawn. It stays following (<see cref="_smokeLedNpc"/>).
     /// </summary>
-    private void JoinLedMapNpcForSmoke(GameSessionOwner session, AreaLoadResult area, AreaMapRuntime map, string dialogCompanion, CellCoord pc)
+    private void JoinLedMapNpcForSmoke(GameSessionOwner session, AreaLoadResult area, AreaMapRuntime map, string dialogCompanion, CellCoord pc, bool portraits = true)
     {
         static void Require(bool value, string why)
         {
@@ -267,7 +267,7 @@ public partial class ViewerToolsApp
         var close = FollowDistanceRules.Distance(cell, ((AreaGridSession)_worldActor.Session!).State.CommittedCell);
         Require(close <= FollowDistanceRules.Range, $"it followed within {FollowDistanceRules.Range} of the PC in {frames} frames: {close}");
         RecordAreaCompanions("led-follow smoke");
-        RequireFollowerPicture(led, Require);
+        if (portraits) RequireFollowerPicture(led, Require); // the pad's HUD has no strips and no portraits of the original
         _smokeLedNpc = led;
         GD.Print("ARC-AI-1695 native-smoke led-follow PASS " + System.Text.Json.JsonSerializer.Serialize(new {
             Map = _readyMapName, Entity = led, Prototype = candidate.Row.PrototypeNumber, From = $"{candidate.Row.WorldX},{candidate.Row.WorldY}", Distance = close, Frames = frames }));

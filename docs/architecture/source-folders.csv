@@ -760,10 +760,13 @@ Godot,ViewerEyeCandy.cs,Animation
 Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerFallenBodies.cs,Animation
 Godot,ViewerHeroItems.cs,Items
+Godot,ViewerFollowerSkills.cs,Skills
 Godot,ViewerHeroThrow.cs,Combat
 Godot,ViewerHoverRing.cs,Interface
 Godot,ViewerPad.cs,Pad
 Godot,ViewerPadBag.cs,Pad
+Godot,ViewerPadChoice.cs,Pad
+Godot,ViewerPadChoiceAsks.cs,Pad
 Godot,ViewerPadHud.cs,Pad
 Godot,ViewerPadMenu.cs,Pad
 Godot,ViewerPadLandMap.cs,Pad
@@ -771,6 +774,7 @@ Godot,ViewerPadPages.cs,Pad
 Godot,ViewerPadReading.cs,Pad
 Godot,ViewerPadSchematics.cs,Pad
 Godot,ViewerPadTalk.cs,Pad
+Godot,ViewerPadTargetMenu.cs,Pad
 Godot,ViewerPadWorld.cs,Pad
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher

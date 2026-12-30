@@ -17,12 +17,11 @@ public partial class TerrainViewerApp
             && AreaInventoryTargetOf(key) is { Kind: AreaInventoryTargetKind.Container } container ? container : null;
 
     /// <summary>The armed lockpicks' press on a container: the skill goal 33 starts (the hero walks within range 1, turns and picks). False when the press is on no container (the caller cancels the pick).</summary>
-    private bool TryAreaContainerPick(AreaObjectKey key, string pick)
+    private bool TryAreaContainerPick(AreaObjectKey key, string pick, bool myself)
     {
         if (ActorCell() is null || PressedInventoryTarget(key) is not { Kind: AreaInventoryTargetKind.Container } target) return false;
         CancelTalkApproach("a use click replaced it"); CancelInventoryApproach("a use click replaced it"); CancelAreaUseApproach("a use click replaced it");
-        // ARC-COMBAT-1777 (0x571CB0 → 0x4C9050): the better follower picks instead of the hero unless the option is off or Ctrl is held.
-        if (HandOverLockpick(InventoryTargetOf(target.Row.Key), "container")) return true;
+        if (_followerSkills.HandOverLockpick(InventoryTargetOf(target.Row.Key), "container", myself)) return true;
         var started = HeroRequests.Apply(new LockpickRequest(InventoryTargetOf(target.Row.Key), pick));
         _lockpickTrying = started.Outcome == HeroRequestOutcome.Done;
         _portalNotice = _lockpickTrying ? "container: picking the lock" : "container: the pick was refused";

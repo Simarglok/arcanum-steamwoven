@@ -958,24 +958,12 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
     public SpellCastAttempt CastAt(string caster, int spell, string? targetObject, SpellLocation targetTile, string? item = null)
     {
         ArgumentNullException.ThrowIfNull(caster);
-        if (Life(caster) is not { } life || life.Status.IsDead || life.Status.IsUnconscious) return new(SpellCastAttemptOutcome.Nothing);
-        if (item is not null && Item(item)?.Holder != caster) return new(SpellCastAttemptOutcome.Nothing);
-        if (_records(spell) is not { } record || RunObject(item ?? caster) is not { } source || Facts(caster) is not { } facts ||
-            (item is null ? facts : Facts(item)) is not { } sourceFacts)
-            return new(SpellCastAttemptOutcome.Nothing);
-        if (source.IsCritter)
-        {
-            var cost = SpellCostRules.CheckCost(record.Run.Cost, Caster(source), false);
-            if (Payer(source) is not { } payer || !SpellPaymentRules.Pay(payer, cost, false, spell, record.Run.Payment, Cells).Succeeded)
-                return Refused(SpellCastAttemptOutcome.CannotAfford, SpellUiRules.CannotAffordMessage);
-        }
-        var target = targetObject is null ? null : Facts(targetObject);
-        if (targetObject is not null && target is null) return new(SpellCastAttemptOutcome.Nothing);
-        var invocation = new SpellInvocation(spell, facts, sourceFacts, target, target is null ? targetTile : SpellLocation.None,
-            item is null ? null : ItemPower(Item(item)!, facts), TeleportAllowed: TeleportAllowedFor(spell, caster), ParentIsLocalPlayer: caster == Hero);
         var world = InvocationWorld();
-        if (!SpellInvocationRules.HasLineOfFire(invocation, world)) return Refused(SpellCastAttemptOutcome.NoLineOfFire, SpellUiRules.NoLineOfFireMessage);
-        var started = StartRun(new(invocation), record.Run, world);
+        var (outcome, made, record) = AskCast(caster, spell, targetObject, targetTile, item, world);
+        if (outcome == SpellCastAttemptOutcome.CannotAfford) return Refused(outcome, SpellUiRules.CannotAffordMessage);
+        if (outcome == SpellCastAttemptOutcome.NoLineOfFire) return Refused(outcome, SpellUiRules.NoLineOfFireMessage);
+        if (made is not { } invocation) return new(outcome);
+        var started = StartRun(new(invocation), record!.Run, world);
         if (started.Disposition != GameSessionDisposition.Changed || started.Creation?.Run is not { } run)
         {
             // ARC-MAGIC-038 (0x4564E0): the anti-teleport refusal of Teleportation shows message 10000 to the local player only.
@@ -984,6 +972,26 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
         }
         _itemChains.Remove(run.Id);
         return new(SpellCastAttemptOutcome.Started, null, started, run.Id);
+    }
+
+    // What a cast asks before its run starts, in its order; nothing is spent, drawn or logged. The invocation is there when all of it passes.
+    private (SpellCastAttemptOutcome Outcome, SpellInvocation? Invocation, SessionSpellRecord? Record) AskCast(string caster, int spell, string? targetObject, SpellLocation targetTile, string? item, ISpellInvocationWorld world)
+    {
+        if (Life(caster) is not { } life || life.Status.IsDead || life.Status.IsUnconscious) return (SpellCastAttemptOutcome.Nothing, null, null);
+        if (item is not null && Item(item)?.Holder != caster) return (SpellCastAttemptOutcome.Nothing, null, null);
+        if (_records(spell) is not { } record || RunObject(item ?? caster) is not { } source || Facts(caster) is not { } facts ||
+            (item is null ? facts : Facts(item)) is not { } sourceFacts)
+            return (SpellCastAttemptOutcome.Nothing, null, null);
+        if (source.IsCritter)
+        {
+            var cost = SpellCostRules.CheckCost(record.Run.Cost, Caster(source), false);
+            if (Payer(source) is not { } payer || !SpellPaymentRules.Pay(payer, cost, false, spell, record.Run.Payment, Cells).Succeeded) return (SpellCastAttemptOutcome.CannotAfford, null, record);
+        }
+        var target = targetObject is null ? null : Facts(targetObject);
+        if (targetObject is not null && target is null) return (SpellCastAttemptOutcome.Nothing, null, null);
+        var invocation = new SpellInvocation(spell, facts, sourceFacts, target, target is null ? targetTile : SpellLocation.None,
+            item is null ? null : ItemPower(Item(item)!, facts), TeleportAllowed: TeleportAllowedFor(spell, caster), ParentIsLocalPlayer: caster == Hero);
+        return SpellInvocationRules.HasLineOfFire(invocation, world) ? (SpellCastAttemptOutcome.Started, invocation, record) : (SpellCastAttemptOutcome.NoLineOfFire, null, record);
     }
 
     private SpellCastAttempt Refused(SpellCastAttemptOutcome outcome, int message)

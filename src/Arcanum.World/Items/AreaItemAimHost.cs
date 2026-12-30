@@ -215,6 +215,19 @@ public sealed class AreaItemAimHost(IItemAimLive live)
             (candidate, _) => new SpellTargetTest(candidate is not null ? live.Session is not { } session || AreaPointerPick.Accepts(session, map, candidate) : (mask & SpellUiRules.TileBit) != 0));
     }
 
+    /// <summary>The name of an item in the hero's hands.</summary>
+    public string NameOf(string item) => live.ItemName(item);
+
+    /// <summary>The spells of an item in the hero's hands.</summary>
+    public IReadOnlyList<int> SpellsOf(string item) => live.ItemSpells(item)?.Spells ?? [];
+
+    /// <summary>The chance to heal the target with the item, or why that cannot be tried; null when there is nothing to tell (<see cref="ActionChances.Heal"/>).</summary>
+    public SessionActionChance? HealChance(string item, string target) =>
+        live.Session is { } session && live.HealingItem(item) is { } kit && live.Caster?.LifeTarget(target) is { } life ? session.Chances.Heal(life, kit) : null;
+
+    /// <summary>The use of a healing item without a spell of its own.</summary>
+    public bool Heals(AreaItemAim aim) => aim.Spell is null && live.HealingItem(aim.Item) is not null;
+
     /// <summary>A left press while the item cursor is open (the mode-16 branch of 0x54DE50, IA6) with the pick the viewer found: a target that passes is applied; with none, the message of the area test's reason, and the
     /// cursor stays open either way.</summary>
     public void Press(SpellPick? picked, bool ctrl, bool shift)

@@ -197,6 +197,18 @@ public sealed class PadTargetTests
         Assert.AreEqual(2, Frame(target, nearer[1..], nearer[..1]), "clearly better: at once");
     }
 
+    // The names of what is near choose the target anew, also at the moment somebody stands before it.
+    [TestMethod]
+    public void A_body_or_a_living_one_chosen_while_covered_stays()
+    {
+        var target = new PadTarget();
+        target.Choose(Key(1), Origin, dead: true);
+        Assert.AreEqual(1, Frame(target, [], [Thing(1, 1, 0) with { Dead = true }]), "a body");
+        target.Clear();
+        target.Choose(Key(2), Origin);
+        Assert.AreEqual(2, Frame(target, [], [Thing(2, 1, 0)]), "a living one after a body");
+    }
+
     [TestMethod]
     public void A_covered_target_that_is_gone_or_dies_is_lost_at_once()
     {

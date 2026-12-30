@@ -39,6 +39,10 @@ public partial class TerrainViewerApp : IObjectPressPort
         HoverIndex() is { } index && index.Contains(key) && !AreaHoverIndex.ClickThrough(index.Row(key)) && _canvas?.AreaHidden?.Contains(key) != true && _areaCompanions?.Absent.Contains(key) != true
             && (key.SourceSha256 is not ("placed" or CreatedObjectRows.Source) || _groundOnly.ContainsKey(key))
             && (index.Row(key).Type != AreaHoverIndex.NpcType || AreaPointerPick.Settle(key, _areaSession, ShownCastMapNow(), null, AreaPointerPick.PressMask, _ => false) is not null);
+    void IObjectPressPort.ReadyWeapon() => ToggleCombatMode();
+    bool IObjectPressPort.ActsFromHere(HeroClickGoal goal, string target) => HeroAdapter.ActsFromHere(goal, target);
+    bool IObjectPressPort.StrikesFromHere(AreaObjectRecord target) => _worldActor.Session is AreaGridSession grid && _areaSession is { } session && AreaHeroAttackSteps.Refusal(session) is null
+        && session.QueryHeroAttack() is { } weapon && InAttackReach(target, Arcanum.World.HeroAdapter.WorldTile(grid, grid.State.CommittedCell), weapon);
     bool IObjectPressPort.HeroActing => _areaSession is { } session && HeroActing(session);
     (bool BodyOfAir, bool Polymorphed) IObjectPressPort.HeroForm => HeroClickSpells();
     bool IObjectPressPort.CombatMap => AttackMapActive;

@@ -192,6 +192,8 @@ internal sealed partial class PadCanvas : CanvasLayer
                     _view.DrawLine(from, from + new Vector2(Length(mark.Box.Width), Length(mark.Box.Height)), colour, Line(mark.Size), true);
                     break;
                 case PadMarkKind.Ring: Ring(mark, colour); break;
+                case PadMarkKind.Ground: _view.DrawColoredPolygon(Rhomb(mark.Box), colour); break;
+                case PadMarkKind.GroundLine: var rhomb = Rhomb(mark.Box); _view.DrawPolyline([.. rhomb, rhomb[0]], colour, Math.Max(1.5f, Length(mark.Size)), true); break;
             }
         }
         Things.End();
@@ -211,6 +213,12 @@ internal sealed partial class PadCanvas : CanvasLayer
         style.SetBorderWidthAll(width);
         style.SetCornerRadiusAll((int)Math.Round(Length(radius)));
         _view.DrawStyleBox(style, box);
+    }
+
+    private Vector2[] Rhomb(PadBox box)
+    {
+        Vector2 At(double x, double y) => new((float)(_place.X + x * _place.Scale), (float)(_place.Y + y * _place.Scale));
+        return [At(box.CentreX, box.Y), At(box.Right, box.CentreY), At(box.CentreX, box.Bottom), At(box.X, box.CentreY)];
     }
 
     // An ellipse without its back part, which would be drawn over the legs of the one who stands in it.
