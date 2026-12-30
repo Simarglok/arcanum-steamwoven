@@ -380,6 +380,9 @@ internal sealed class ViewerPad
         if (world || choice || turn) ShowCanvas();
     }
 
+    /// <summary>The object the pad means in the world now, for the ring and the light it gets there; null without one and at a cell of the ground.</summary>
+    internal AreaObjectKey? MarkedTarget => _choice.Marked ?? _world.Target?.Key;
+
     /// <summary>The scene on screen goes away, for another window of the same map or for another map.</summary>
     internal void LeaveMap(bool windowMove)
     {

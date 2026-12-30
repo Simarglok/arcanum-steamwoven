@@ -153,6 +153,7 @@ public partial class ViewerToolsApp
             var before = session.Version.Revision; var casts = _spellCasts;
             PadChoiceNames(choice, "harm");
             PadChoiceRequire(await Choose(victim!.Key), "the D-pad goes to the person: " + State());
+            PadChoiceRequire(PadRingFault(victim.Key) is null, "the original's rings are at the person: " + PadRingFault(victim.Key));
             PadChoiceRequire(Texts().Any(text => text.StartsWith("Resisted", StringComparison.Ordinal)), "the chance stands at the target: " + State());
             await Picture("harm");
             PadChoiceRequire(session.Version.Revision == before && _spellCasts == casts, "nothing is spent before A");
@@ -190,6 +191,7 @@ public partial class ViewerToolsApp
             await Opened("strength", PadChoiceFor.Spell, "Cast");
             PadChoiceNames(choice, "strength");
             PadChoiceRequire(choice.AimForSelfTest.Thing is { Key: null, Name: "Myself" }, "without a companion the hero himself is first for what helps: " + State());
+            PadChoiceRequire(PadRingFault(TerrainCanvas.ActorSentinel) is null, "and the rings are at him: " + PadRingFault(TerrainCanvas.ActorSentinel));
             await Picture("strength");
             await Cast("strength");
             PadChoiceRequire(session.QuerySpellRuns().Runs.Any(run => run?.Target?.Id == SessionSpellCaster.Hero), "A casts it at the hero: " + State());
@@ -201,6 +203,7 @@ public partial class ViewerToolsApp
             var from = choice.AimForSelfTest.Cell!.Value;
             await Push(1, 0);
             PadChoiceRequire(choice.AimForSelfTest.Mark == (from.X - 1, from.Y + 1), $"one push to the right moves the mark one cell from {from}: " + State());
+            PadChoiceRequire(_canvas!.AreaRing is null && _canvas.AreaHighlight is null, "a cell of the ground has no ring");
             var cell = _pad._world.GroundBox(choice.AimForSelfTest.Mark!.Value);
             PadChoiceRequire(choice.View!.Area is [var square] && Math.Abs(square.Width - 5 * cell.Width) < .01 && Math.Abs(square.CentreX - cell.CentreX) < .01, "the area is five cells wide, by the spell's own record");
             await Picture("area");

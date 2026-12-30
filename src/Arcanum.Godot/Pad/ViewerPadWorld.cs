@@ -30,6 +30,9 @@ internal interface IViewerPadWorldPort
     int HeroFacing { get; }
     /// <summary>Where the hero is drawn, in pixels of the map's picture.</summary>
     TerrainRect? HeroBody { get; }
+    /// <summary>The game's own rings are drawn at the target.</summary>
+    /// <param name="hasPlace">Its body tells the place it stands on.</param>
+    bool RingsTarget(AreaObjectKey key, bool hasPlace);
     PadHeroMotion HeroMotion { get; }
     ObjectPressAnswer WouldDo(AreaObjectKey key, ObjectPressKeys keys);
     ObjectPressOutcome PressByKey(AreaObjectKey key, ObjectPressKeys keys);
@@ -170,13 +173,16 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         var drawn = Picked(body);
         var at = drawn.Hot is { } hot ? new Vector2(drawn.Destination.X + hot.X, drawn.Destination.Y + hot.Y)
             : new Vector2(drawn.Destination.X + drawn.Destination.Width / 2f, drawn.Destination.Y + drawn.Destination.Height);
-        return new(key, _examined ? name : string.Empty, _lines, Units(OnView(drawn.Destination)), Ring(at)) { Person = person };
+        return new(key, _examined ? name : string.Empty, _lines, Units(OnView(drawn.Destination)), Ring(at)) { Person = person, Ringed = client.RingsTarget(key, drawn.Hot is not null) };
     }
 
     private PadBox Ring(Vector2 at) => Units(_transform * new Rect2(at - new Vector2((float)RingRadius, (float)RingRadius / 2), new((float)RingRadius * 2, (float)RingRadius)));
 
     /// <summary>The hero where he is drawn, else his cell.</summary>
     internal PadBox HeroBox((long X, long Y) cell) => client.HeroBody is { } hero ? Units(OnView(hero)) : GroundBox(cell);
+
+    /// <summary>The game's own rings are drawn at the hero when he is the target.</summary>
+    internal bool HeroRinged => client.RingsTarget(TerrainCanvas.ActorSentinel, client.HeroBody is not null);
 
     /// <summary>The ring around the middle of a cell.</summary>
     internal PadBox RingOn((long X, long Y) cell) => Ring(Middle(cell));

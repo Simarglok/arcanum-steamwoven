@@ -68,6 +68,54 @@ public sealed class AreaHoverRingTests
         Assert.AreEqual(AreaHoverRingRules.White, AreaHoverRingRules.Colour(16, 50, null), "no colour table leaves the rings white");
     }
 
+    private static readonly AreaObjectKey One = new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, 1, 100, new string('b', 64), 100), Other = One with { SourceIndex = 2 };
+
+    [TestMethod]
+    public void ThePadsTargetHasTheOriginalsRingsAndAThingTheOneUnderIt()
+    {
+        foreach (var type in new[] { 15, 16, 17 })
+            foreach (var combat in new[] { false, true })
+                Assert.AreEqual(AreaHoverRingRules.Arts(type, combat), AreaHoverRingRules.TargetArts(type, combat), $"type {type}, combat {combat}");
+        foreach (var type in new[] { 1, 2, 3, 5, 14 }) Assert.AreEqual((467, 0), AreaHoverRingRules.TargetArts(type, true), $"type {type}");
+    }
+
+    [TestMethod]
+    public void AtThePadsTargetTheRingFollowsTheCombatModeAtOnceAndTheReactionSoonAfter()
+    {
+        var table = AreaHoverRingRules.ParseColours(Mes(Table), out _)!;
+        var (ring, reaction, asked) = (new AreaHoverRingDecision(), 50, 0);
+        bool Decide(AreaObjectKey key, bool combat, long now, bool pad = true, int type = 16) => ring.Decide(key, type, pad, combat, now, () => { asked++; return reaction; }, table);
+        Assert.IsTrue(Decide(One, false, 1000), "a new target starts its rings");
+        Assert.AreEqual(((467, 468), table[3], 1), (ring.Arts, ring.Colour, asked));
+        reaction = -10;
+        Assert.IsFalse(Decide(One, false, 1000 + AreaHoverRingDecision.AskAgain - 1));
+        Assert.AreEqual((table[3], 1), (ring.Colour, asked), "nothing is asked in every frame");
+        Assert.IsFalse(Decide(One, false, 1000 + AreaHoverRingDecision.AskAgain), "the same target: its rings go on");
+        Assert.AreEqual((table[6], 2), (ring.Colour, asked));
+        Assert.IsFalse(Decide(One, true, 1000 + AreaHoverRingDecision.AskAgain + 1));
+        Assert.AreEqual((555, 555), ring.Arts, "the combat mode counts at once");
+        Assert.IsTrue(Decide(Other, true, 1300));
+        asked = 0;
+        Assert.IsTrue(Decide(One, true, 1310, type: 9));
+        Assert.AreEqual(((467, 0), AreaHoverRingRules.White, 0), (ring.Arts, ring.Colour, asked), "a thing is white and stands to nobody");
+        ring.Clear();
+        Assert.IsTrue(Decide(One, true, 1320, type: 9), "after nothing was marked it is new again");
+    }
+
+    [TestMethod]
+    public void UnderThePointerTheRingIsDecidedOnceAsTheOriginalsSetterDoes()
+    {
+        var table = AreaHoverRingRules.ParseColours(Mes(Table), out _)!;
+        var (ring, reaction) = (new AreaHoverRingDecision(), 50);
+        bool Decide(bool combat, long now, bool pad) => ring.Decide(One, 16, pad, combat, now, () => reaction, table);
+        Assert.IsTrue(Decide(false, 0, false));
+        reaction = -10;
+        Assert.IsFalse(Decide(true, 100_000, false));
+        Assert.AreEqual(((467, 468), table[3]), (ring.Arts, ring.Colour), "neither the combat mode nor the reaction changes it under a resting pointer");
+        Assert.IsTrue(Decide(true, 100_001, true), "the pad takes over");
+        Assert.AreEqual(((555, 555), table[6]), (ring.Arts, ring.Colour));
+    }
+
     [TestMethod]
     public void TheColourTableReadsSevenRowsOfThreeNumbersAndRefusesAnythingElse()
     {
