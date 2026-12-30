@@ -287,7 +287,7 @@ public partial class ViewerToolsApp
             {
                 _gameSettings = _gameSettings with { HdInterface = hd }; SyncInterfaceHd(); session.SelectRules(by); await World();
                 var alike = Enumerable.Range(0, 2).Select(_ => TechSmokeGive(data, 15101)).ToArray();
-                await PadPutAsync($"{(hd ? "HD" : "Original look")}, rules {by}", alike[0], alike[1], PadSlotsRequire, Frames, Press, Button, value => Pull(JoyAxis.TriggerLeft, value, 0));
+                await PadPutAsync($"{(hd ? "HD" : "Original look")}, rules {by}", alike[0], alike[1], PadSlotsRequire, Frames, Press, value => Pull(JoyAxis.TriggerLeft, value, 0));
                 foreach (var item in alike) session.DestroyItem(session.Version, item, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false));
             }
             done.Add("put on a button"); await World();

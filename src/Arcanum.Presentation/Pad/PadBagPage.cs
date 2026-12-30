@@ -80,7 +80,8 @@ public interface IPadBagPort
 /// <param name="choice">The page while a spell or an item waits for a thing: only what fits is lit, A gives it, B drops the choice.</param>
 /// <param name="layers">The layers the page is one of.</param>
 /// <param name="put">Lays a thing on one of the ten buttons; null where that is not asked.</param>
-public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice, Func<IPadLayers> layers, PadPutPage? put = null) : IPadPage
+/// <param name="holds">Whether what is held has to be held; null: it has.</param>
+public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice, Func<IPadLayers> layers, PadPutPage? put = null, Func<PadHoldMode>? holds = null) : IPadPage
 {
     public const string Main = "main", More = "more", Take = "take up", ToButton = "to a button", Sort = "sort", SortRow = "sort row", Menu = "bag menu", SortWord = "Put in order";
     /// <summary>The seconds the left stick is held until the bag is put in order (the owner, 2026-12-29).</summary>
@@ -177,7 +178,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         foreach (var (name, id, box, worn) in places)
             elements.Add(Walked(new(id, PadElementKind.Thing, box) { Detail = name, Picture = worn, TakesFocus = Takes(worn), Grey = !Takes(worn) }));
         if (choice && ways.Length == 0) elements.Add(new("nothing", PadElementKind.Entry, ButtonRow, "Nothing here will do", Text) { Grey = true });
-        if (!choice) elements.Add(Walked(new(Sort, PadElementKind.Entry, ButtonRow, SortWord, Text) { Centred = true, Button = ControllerButtons.L3, Detail = "hold", Part = layers().Filled(SortRow) }));
+        if (!choice) elements.Add(Walked(new(Sort, PadElementKind.Entry, ButtonRow, SortWord, Text) { Centred = true, Button = ControllerButtons.L3, Detail = holds?.Invoke() == PadHoldMode.Toggle ? string.Empty : "hold", Part = layers().Filled(SortRow) }));
         elements.AddRange(Carried(view));
         elements.Add(new("panel", PadElementKind.Panel, Panel));
         if (ThingAt(view, Held) is { } open) elements.AddRange(Details(view, open)); else bag.LookAway();
