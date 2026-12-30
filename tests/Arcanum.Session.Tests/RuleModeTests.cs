@@ -114,6 +114,9 @@ public sealed class RuleModeTests
         // A retargeted walk goes one more tile straight on under Original only (R5747-1).
         Assert.IsTrue(GameRules.Original.Navigation.RetargetWalksOneMoreTile);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.RetargetWalksOneMoreTile);
+        // A use on a tile asks no always-run rule under Original only (R6718-3).
+        Assert.IsTrue(GameRules.Original.Navigation.TileUseWalks);
+        Assert.IsFalse(GameRules.Steamwoven.Navigation.TileUseWalks);
         // A Shift order out of reach costs the hero's turn under Original only (R6263).
         Assert.IsTrue(GameRules.Original.Combat.RefusedApproachEndsTurn);
         Assert.IsFalse(GameRules.Steamwoven.Combat.RefusedApproachEndsTurn);

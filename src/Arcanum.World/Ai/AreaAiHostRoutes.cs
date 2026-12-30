@@ -120,7 +120,7 @@ public sealed partial class AreaAiHost
         var cell = new CellCoord((int)target.X, (int)target.Y);
         var request = new GoalStartRequest(npc, GoalStarters.Generic, new GoalFrame(GoalType.MoveNearTile, tile: cell, range: mode));
         if (!StartGatePasses(request)) return "refused by the movement gate";
-        if (_session.QueryGoals().RunRunningGoal(npc, GoalType.RunToTile) is { } running)
+        if (_session.QueryGoals().RunRunningGoal(npc, GoalType.RunToTile, _session.Rules.Combat.OverlayHidesRun) is { } running)
             return _session.RetargetGoal(running.Handle, cell).Outcome switch
             {
                 GoalRetargetOutcome.Retargeted => "retargeted",
@@ -168,7 +168,7 @@ public sealed partial class AreaAiHost
         var request = new GoalStartRequest(npc, GoalStarters.Generic, new GoalFrame(run ? GoalType.RunNearTile : GoalType.MoveNearTile, tile: cell, range: ScriptWalkRange) { Flags = GoalFrameFlags.ScriptWalk });
         if (!StartGatePasses(request)) return "refused by the movement gate";
         var turnsRun = run && AiExecutorRules.RunPermitted(Mover(npc));
-        if (_session.QueryGoals().RunRunningGoal(npc, GoalType.RunToTile) is { } running)
+        if (_session.QueryGoals().RunRunningGoal(npc, GoalType.RunToTile, _session.Rules.Combat.OverlayHidesRun) is { } running)
         {
             if (turnsRun && (running.Flags & GoalRunFlags.Running) == 0) _session.TurnOnRunFlags(running.Handle, GoalRunFlags.Running);
             return _session.RetargetGoal(running.Handle, cell, script: true).Outcome switch
@@ -181,7 +181,7 @@ public sealed partial class AreaAiHost
         var started = _session.StartGoal(request, _startPorts ??= new StartPorts(this));
         foreach (var end in started.Ended) EndNodes(end);
         if (!started.Started) return $"not started: {started.Failure} {started.Outcome}";
-        if (turnsRun && _session.QueryGoals().RunRunningGoal(npc, GoalType.RunToTile) is { } now) _session.TurnOnRunFlags(now.Handle, GoalRunFlags.Running);
+        if (turnsRun && started.Handle is { } now) _session.TurnOnRunFlags(now, GoalRunFlags.Running); // goal 55's own first node does it in the original (SW3), whatever run stands before it
         return "started";
     }
 

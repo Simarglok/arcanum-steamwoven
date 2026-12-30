@@ -938,8 +938,7 @@ public partial class TerrainViewerApp
         if (_lockpickArmed is not null)
         {
             CancelAreaAttack("armed lockpicks took the press");
-            if (TryAreaPortalUse(AreaObjectAtScreen(screen))) SetObjectApproachGait();
-            else
+            if (!TryAreaPortalUse(AreaObjectAtScreen(screen)))
             {
                 CancelTalkApproach("a press cancelled the pick"); CancelAreaUseApproach("a press cancelled the pick"); CancelInventoryApproach("a press cancelled the pick");
                 DropWorldClick("ignored (armed lockpicks: the press was not on a door or window)", repeat);

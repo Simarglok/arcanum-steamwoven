@@ -68,6 +68,8 @@ public sealed partial class PadTurnTests
         public CellCoord FoeCell { get; }
         public List<(string What, int Cost, AreaHeroCharge Charge)> Charges { get; } = [];
         public int Swings { get; private set; }
+        /// <summary>What plays the glow of a spell, once one is put on.</summary>
+        public AreaEyeCandyHost? Glow { get; set; }
         /// <summary>The turns begun when the order was planned.</summary>
         public long TurnsBegun { get; }
         public GameSessionOwner Session => _f.Session;
@@ -90,7 +92,9 @@ public sealed partial class PadTurnTests
             _actor.Configure(ground.Steps(), SimulationTime.At(0), StepDuration.Of(1, 4), chart: new AreaChart(0, 0, Start, "TEST"), start: Start);
             _live = new QuestHeroLive(Session, _actor, name => name == "thing" ? Cells(4) : name == _f.A ? FoeCell : null, _ => false, advance => { if (!fast) Round!.ObserveRunSteps(advance); }) { AttackPorts = this, AttackGoal = () => _goal, FastTurnBased = fast };
             _live.UseGait(run ? MovementGait.Run : MovementGait.Walk);
-            _step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => null), null, null, null, null, null, () => _live.Runs) };
+            // Num Lock leaves a walk with Ctrl what it is, a run.
+            _live.Input = new(false, NumLockRun: run);
+            _step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => null), null, null, null, null, () => Glow, () => _live.Runs) };
             _world = new(AreaAiHostRebindTests.Map, () => AreaCombatScan.Order([new(SessionCombatant.Hero, Start, 0, null), new(Foe, Cells(2), 0, FoeKey)]),
                 entity => entity == Foe.Entity ? new SessionCombatantFacts { Speed = 7, Life = new LifeFacts() } : null);
             // The kit has 20 frames a second and its body is one frame behind the goals: slow steps keep that under half a step, as the client's frames do.
@@ -120,6 +124,9 @@ public sealed partial class PadTurnTests
             Charges.Clear();
             TurnsBegun = Session.QueryCombatSubturnStarts();
         }
+
+        /// <summary>The hero walks and runs as the client's does with Always Run on or off; without it at the one gait of <c>run</c>.</summary>
+        public bool AlwaysRun { init { _live.GaitFollowsWalk = true; _live.Input = new(value, NumLockRun: false); } }
 
         public AreaCombatTarget Target => _f.Combat.Target(Session, _f.A)!;
 
@@ -174,6 +181,9 @@ public sealed partial class PadTurnTests
             UntilStill();
         }
 
+        /// <summary>The search of a body, as a press on it orders it.</summary>
+        public void SearchThing() => Assert.IsTrue(_live.Runs.Use("thing", container: true, run: true));
+
         /// <summary>The walk of a thing's use up to the thing.</summary>
         public void UseOnThing(bool run)
         {
@@ -191,8 +201,8 @@ public sealed partial class PadTurnTests
             return this;
         }
 
-        /// <summary>A run of his own goes on; the foe's death is played by nobody here.</summary>
-        public bool Acts => Session.QueryGoals().RunsOf(SessionSpellCaster.Hero).Length > 0;
+        /// <summary>A run of his own goes on, a spell's glow apart; the foe's death is played by nobody here.</summary>
+        public bool Acts => Session.QueryGoals().RunsOf(SessionSpellCaster.Hero).Any(run => run.Bottom.Goal != GoalType.EyeCandy);
 
         private void UntilStill()
         {

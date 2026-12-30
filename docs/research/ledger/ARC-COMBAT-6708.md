@@ -12,13 +12,13 @@ goal has the no-interrupt flag, as in [GT5](../../architecture/goal-table.md).
 
 | Reader in Steamwoven | Original | With an overlay in front |
 |---|---|---|
-| `AreaHeroRunsHost.AppendWalk`, a further waypoint of the town route | 0x433A00, 0x434030, 0x44E830 | The walk is not found and the waypoint starts a fresh walk: the hero goes straight to the last waypoint. In the original too. [#6709](https://github.com/Simarglok/arcanum-steamwoven/issues/6709) |
-| `GoalRunTable.FirstRunAttacks` (`AreaHeroAttackerClick`), a press on an NPC that attacks the hero | 0x44E940 | The attack is not seen and the press does not enter combat mode. In the original too. #6709 |
-| `GoalRunTable.IsIdle` (`HeroAttackBackRules`), the hero strikes back | 0x423470 | A hero who plays an idle animation counts as busy and does not strike back. In the original too. #6709 |
-| `AreaHeroRunsHost.Walk`, `AreaAiHost.StartRouteWalk`, `ScriptWalk`, `RetargetRunToTile`: a new destination for a walk | 0x433640, 0x433C80, 0x4341C0, 0x434400, 0x44E830 | The walk is not retargeted; a new one starts and ends it (level 2 or 3). The walker still goes there. In the original too; kept. |
-| `AreaAiHost.CombatModeChanged`, a held fidget when combat mode ends | 0x4B3F80, 0x4234F0, 0x44E830 | The fidget is not found and plays on after the end of combat mode. In the original too. #6709 |
+| `AreaHeroRunsHost.AppendWalk`, a further waypoint of the town route | 0x433A00, 0x434030, 0x44E830 | The walk is not found and the waypoint starts a fresh walk: the hero goes straight to the last waypoint. So in Original; Steamwoven looks past it ([R6709](ARC-COMBAT-6709.md)). |
+| `GoalRunTable.FirstRunAttacks` (`AreaHeroAttackerClick`), a press on an NPC that attacks the hero | 0x44E940 | The attack is not seen and the press does not enter combat mode. So in Original; not in Steamwoven (R6709). |
+| `GoalRunTable.IsIdle` (`HeroAttackBackRules`), the hero strikes back | 0x423470 | A hero who plays an idle animation counts as busy and does not strike back. So in Original; not in Steamwoven (R6709). |
+| `AreaHeroRunsHost.Walk`, `AreaAiHost.StartRouteWalk`, `ScriptWalk`, `RetargetRunToTile`: a new destination for a walk | 0x433640, 0x433C80, 0x4341C0, 0x434400, 0x44E830 | The walk is not retargeted; a new one starts and ends it (level 2 or 3), and a town route loses its other waypoints and its view follow. So in Original; not in Steamwoven ([R6731](ARC-COMBAT-6731.md)). |
+| `AreaAiHost.CombatModeChanged`, a held fidget when combat mode ends | 0x4B3F80, 0x4234F0, 0x44E830 | The fidget is not found and plays on after the end of combat mode. So in Original; not in Steamwoven (R6709). |
 | `HeroStartContext.FidgetMain`, a press in a round over a held fidget | 0x54ED30, 0x44E830 | The press adds nothing (R6690-7: no case of it is known). Kept. |
-| `HeroAttackBackRules.ArtCountsAsIdle`, the wine fidget (ATB24) | none (Steamwoven's own) | A hero in the wine fidget does not strike back, as in Original. #6709 |
+| `HeroAttackBackRules.ArtCountsAsIdle`, the wine fidget (ATB24) | none (Steamwoven's own) | A hero in the wine fidget does not strike back in Original; it does in Steamwoven (R6709). |
 
 The hero's knock-down, stun, get-up and dying runs (`AreaHeroRunsHost.DownRun`, `StunRun`), an NPC's dying run and the fall that
 `StartCritterStates` asks for are looked up over all runs; the AI gate's stun (`StunAnimationRunning`) and an NPC's own run leave every overlay out
