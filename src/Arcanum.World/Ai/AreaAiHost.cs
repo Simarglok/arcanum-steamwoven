@@ -224,11 +224,20 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     private void RecordPlace(string id)
     {
         if (Movers.Of(id) is not { } mover) return;
+        // A dead companion that died exactly on its stored cell and facing has no companion cell yet: its first move writes the group's own record with the stored cell, by which a window without its row
+        // finds, draws and lists the body and its decay takes it away (ARC-COMBAT-6696). Refused, the place below is recorded alone.
+        if (DeadCompanionWithoutCell(id) is { } stored)
+            _session.ApplyChanges(_session.Version, null, AreaCompanionPlacement.Edits(id, new(_scene.RuntimeMap), stored, new(_scene.RuntimeMap), mover.Cell, mover.Facing));
         var result = _session.RecordNpcPlace(_session.Version, new SessionMapId(_scene.RuntimeMap), id, mover.Cell, mover.Facing,
             // ARC-RENDER-5551: an offset an interrupted push left is written over once it is gone (the session keeps a field no value is named for).
             mover.MapOffset != (0, 0) || mover.Rest != (0, 0) || _session.QueryNpcOffset(id) is { } kept && kept != (0, 0) ? mover.Rest : null);
         if (result.Failure != GameSessionFailure.None) Trace(id).Step = $"place not recorded: {result.Failure}";
     }
+
+    // The stored cell of a map-data NPC of the party order that is dead and has no companion cell on the shown map; null for every other.
+    private CellCoord? DeadCompanionWithoutCell(string id) =>
+        _npcs.TryGetValue(id, out var npc) && SessionCreatedObject.KindOf(id) is null && _session.QueryCompanion(id).LedByPc && _session.QueryNpcDeadByLife(id)
+            && _session.QueryMapChange(new(_scene.RuntimeMap), AreaCompanionPlacement.Key(id)) is null ? npc.Origin : null;
 
     // ARC-RENDER-5144, ARC-RENDER-5384: the slides done; a walk's end that dropped a pixel offset is recorded.
     private void SettleMovers()
