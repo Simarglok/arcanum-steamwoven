@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Skills;
 using Arcanum.Simulation.Traps;
 using Arcanum.World;
 using Godot;
@@ -12,8 +13,8 @@ namespace Arcanum.TerrainViewer;
 // object runs the hero's disarm roll (GameSessionOwner.RollHeroDisarmTrap through AreaTraps.Disarm: the turn-based charge of 4 action points, the
 // check with the trap object's difficulty, the master's third roll, success removes the trap, an expert's critical success makes its device in the
 // pack, a critical failure sets it off); a right press, a window or another cursor cancels. A trap the hero does not know is no trap to disarm
-// (TT5): the press says so and rolls nothing. NOT READY: the follower who acts instead of the hero (0x57A620), the reach of the press (the original's
-// skill-bar press builds the invocation at once; no walk is read for it) and the interface hooks' messages (the status line carries the outcome).
+// (TT5): the press says so and rolls nothing. NOT READY: the reach of the press (the original's skill-bar press builds the invocation at once; no walk
+// is read for it).
 public partial class TerrainViewerApp
 {
     // True while the armed skill cursor is the disarm traps one (the pick pocket's shares interface mode 2).
@@ -65,7 +66,13 @@ public partial class TerrainViewerApp
         }
         CancelTalkApproach("a disarm press replaced it"); CancelAreaUseApproach("a disarm press replaced it"); CancelInventoryApproach(null);
         var row = KnownTrapOf(pressed) ?? (screen is { } at ? KnownTrapOnTile(at, traps) : null);
-        if (row is null) { _areaUseStatus = "disarm traps: no known trap there"; GD.Print("ARC-SKILLS-1156 disarm press found no known trap"); RefreshAreaStatus(); return; }
+        if (row is null)
+        {
+            _areaUseStatus = "disarm traps: no known trap there"; GD.Print("ARC-SKILLS-1156 disarm press found no known trap");
+            // The original's cursor takes any object: one without a trap and one whose trap the hero does not know end in the same failure. Here nothing is rolled or paid for it.
+            if (pressed is not null) TellSkill(SkillResultLines.TrapFailure);
+            RefreshAreaStatus(); return;
+        }
         PerformDisarm(row, traps, myself);
     }
 
@@ -102,6 +109,7 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-SKILLS-1156 disarm entity={AreaUseScriptHost.EntityId(row)} {System.Text.Json.JsonSerializer.Serialize(new { disarm.Roll.Disposition, disarm.Roll.Failure, Outcome = disarm.Outcome.ToString(), SecondRoll = disarm.Roll.SecondRoll, Device = disarm.Device?.Item, Removed = disarm.Roll.Disarm?.State.Removed })}");
         _areaUseStatus = "disarm traps: " + line;
         SyncAreaInventory();
+        TellSkill(AreaSkillLines.Disarm(disarm.Roll), byFollower is null ? HeroFloater : _followerSkills.LastHandOver!);
         RefreshAreaStatus();
     }
 }

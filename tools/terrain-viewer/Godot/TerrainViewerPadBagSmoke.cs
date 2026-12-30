@@ -144,7 +144,12 @@ public partial class ViewerToolsApp
         await Go("bag " + things["boots"]); await press(JoyButton.X);
         var repair = layers.Top.Elements().FirstOrDefault(element => element.Text == "Repair");
         require(repair is not null && repair.Detail.Length > 0 != session.Rules.Interface.ActionChancesHidden, $"{look}: the menu tells of the repair: {repair}");
-        layers.SetFocus(repair!.Id); await frames(2); await press(JoyButton.A);
+        layers.SetFocus(repair!.Id); await frames(2);
+        var lineBefore = WatchSkillLine();
+        await press(JoyButton.A);
+        // The page's own words say more than the game's line, which goes into the message window behind it alone.
+        RequireSkillLine(lineBefore, AreaSkillLines.Repair(_lastRepair!), look + " repair with the pad", require, floats: false);
+        require(layers.Notice!() != _messageLog.LastPosted?.Title && _pad.Hud.Values.All(element => element.Text != _messageLog.LastPosted?.Title), $"{look}: the page alone tells of the repair: '{layers.Notice!()}'");
         require(_lastRepair is { Disposition: GameSessionDisposition.Changed }, $"{look}: the menu repairs: {_lastRepair} {_inventoryStatus}");
         require(Named(_lastRepair!.Amount == 0 ? "Your repair mended nothing on " : _lastRepair.Condition is { Damage: > 0 } ? "You repaired a part of the damage to " : "You repaired ", things["boots"]), $"{look}: the page tells of the repair: '{layers.Notice!()}'");
         for (var i = 0; i < 20 && session.QueryItemCondition(things["boots"], baseline) is not { Broken: true }; i++) session.DamageItem(session.Version, things["boots"], baseline, ItemDurabilityLimits.MaxDamageStep);
