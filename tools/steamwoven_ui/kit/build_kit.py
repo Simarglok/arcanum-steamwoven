@@ -56,6 +56,10 @@ SCHEMATIC_GENERATED_ARTS |= {"731", "732", "733", "734", "737", "738", "739", "7
 # ARC-UI-6347: refused records that came back when asked beside a peaceful picture, accepted by the owner on 2026-12-29 and 2026-12-30. Refused for good: 520, 526, 540, 544,
 # 618, 621, 622 (and so its equal picture 767), 708, 717 to 720, 725 and 741; 529 was refused again and keeps its older picture; 722, 723, 736 and 743 were not asked again.
 SCHEMATIC_GENERATED_ARTS |= {"534", "552", "600", "659", "697", "701", "704", "710", "715", "716", "726", "735", "789", "821"}
+# ARC-UI-6347: the records Codex refused for good, drawn by the owner's other image service (`schematic_other.py`), accepted by the owner on 2026-12-31; 529 takes the place
+# of its older Codex picture, 767 is the picture of 622.
+SCHEMATIC_OTHER_SERVICE_ARTS = frozenset({"520", "526", "529", "540", "544", "618", "621", "622", "708", "717", "718", "719", "720", "722", "723", "725", "736", "741", "743", "767"})
+SCHEMATIC_GENERATED_ARTS |= SCHEMATIC_OTHER_SERVICE_ARTS
 PLATE_STATES = ["idle", "hover", "pressed", "disabled"]  # SWI-KIT-5: one button size's states are generated together
 FAMILY_OF_BATCH = {"B-BOARD": "BOARD", **{f"BD-{c}": f"BD-{c}" for c in "ABCDEFGH"}}
 
@@ -714,7 +718,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = ("by rule from the original's own frames (icon_rule.py upscale, no Codex), square or smooth colour, exact alpha; "
                             "HD frames at x4 of each original frame (ARC-UI-2485)")
         if batch == "B-SCHEMATIC" and SCHEMATIC_GENERATED_ARTS.intersection(part["source_arts"]):
-            part["provenance"], part["status"] = f"codex:schematic:{ident}", "generated"
+            maker = "other-service" if SCHEMATIC_OTHER_SERVICE_ARTS.intersection(part["source_arts"]) else "codex"
+            part["provenance"], part["status"] = f"{maker}:schematic:{ident}", "generated"
         if ident in SQUARE_HUD_PLATES:
             part["status"], part["provenance"] = "master", f"fit:{ident}"
             part["note"] = "the empty square plate: one Codex item (plate-square-hud), fitted to this part; the symbol, its states and the lit faces are made by rule (button_kit.py, ARC-UI-2482)"

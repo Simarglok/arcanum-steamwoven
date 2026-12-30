@@ -236,9 +236,17 @@ def new_run(out: Path) -> Path:
     return folder
 
 
+def shade_of(local_root: Path, art: int, template):
+    """The light (0..1) of the original record's object, NaN on the lines of the page's grid."""
+    import numpy as np
+    from tools.steamwoven_ui.schematics import schematic_core as core, schematic_run
+    picture = schematic_run.load_rgb(schematic_run.frame_path(local_root, art))
+    return np.where(core.lines_mask(), np.nan, 1 - core.original_ink(picture, template))
+
+
 def take_back(arts: set[int], local_root: Path, results: Path, out: Path) -> int:
     from PIL import Image
-    from tools.steamwoven_ui.schematics import schematic_touch
+    from tools.steamwoven_ui.schematics import schematic_run, schematic_touch
     found, touches = found_results(results, arts), load_touch()
     if arts - set(found):
         raise ValueError(f"no result in {results} for {sorted(arts - set(found))}")
@@ -248,12 +256,16 @@ def take_back(arts: set[int], local_root: Path, results: Path, out: Path) -> int
     drawings, bad = out / "drawings", 0
     drawings.mkdir()
     command = ["build", "--out", str(out), "--local-root", str(local_root)]
-    made = {}
+    made, template = {}, None
     for art, path in found.items():
+        repairs, shade = touches.get(str(art), {}).get("touch", []), None
         try:
+            if any(touch["do"] == "engrave" for touch in repairs):
+                template = schematic_run.common_page(local_root, schematic_run.schematic_arts())[0] if template is None else template
+                shade = shade_of(local_root, art, template)
             with Image.open(path) as picture:
                 plain = plain_drawing(picture)
-            schematic_touch.drawing(plain, touches.get(str(art), {}).get("touch", []), art).save(drawings / f"{art}.png")
+            schematic_touch.drawing(plain, repairs, art, shade).save(drawings / f"{art}.png")
         except (ValueError, OSError) as error:      # the others are still built
             print(f"{art}: NOT USED: {path.name}: {error}")
             bad += 1

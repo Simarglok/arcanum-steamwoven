@@ -5,6 +5,9 @@ The repairs of a record are data: the list `touch` in `prompts/schematic/other-s
     {"do": "metal", "area": P, "axis": [A, B], "strength": S}   the marks along a tube run through: averaged along its axis (found between A and B degrees, + is clockwise), then thin strokes and pits
                                                                 "run" (px, default 22) is how far the average reaches, "strokes" (0..1, default 1) how strong the new ones are
     {"do": "metal", "area": P, "strength": S}                   the same without an axis: fine grain is taken out, edges stay
+    {"do": "engrave", "area": P, "top": [XY, XY], "bottom": [XY, XY], "lines": N}
+                                                                a straight tube is ruled anew: its broad light and shade are the original picture's (`shade`), drawn with N pen lines
+                                                                that run from the muzzle to the breech between the edges `top` and `bottom`, thicker where it is dark
     {"do": "soften", "area": P, "blur": PX}                     hard-edged islands of tone flow into each other; a fine speckle keeps the surface from being smooth
     {"do": "cover", "area": P, "light": L}                      a hole or a mark becomes surface: its tone runs in from the rim, L (0..1) brighter in the middle
     {"do": "tone", "area": P, "by": T, "below": L}              the area is made darker (T below 0) or lighter by a share, softly at its edge; `below`: only what is darker
@@ -35,10 +38,13 @@ EDGE_BAND = (0.30, 0.90)                 # share of the matte that is empty and 
 OWN_COLOUR = 0.6                         # a pixel at least this much object gives its own colour, the ground taken out; a paler one takes the nearest such pixel's
 CRISP = (0.8, 1.3)                       # share and px: the strokes of 1152 x 864 px grow to the strength they have in the accepted drawings (fine detail 0.050), the same for every picture
 FEATHER = 1.5                            # px: how softly a repair joins its surroundings
+ENGRAVE_SHADE = (2.5, 0.45)              # units of the picture along and across a tube: the original's shade is evened this far, its paper grain goes
+ENGRAVE_DEPTH = 0.40                     # light between a pen line and the gap beside it
 CONTOUR = 4.0                            # px: the width of a drawn contour
 PLACES = {"at", "source", "hub", "source_hub", "radii", "source_radii"}
 TOOLS = {                                # repair -> the fields it needs, the fields it may have
-    "metal": ({"area", "strength"}, {"axis", "run", "strokes"}), "soften": ({"area", "blur"}, set()), "cover": ({"area"}, {"light"}), "tone": ({"area", "by"}, {"below"}), "erase": ({"area"}, set()),
+    "metal": ({"area", "strength"}, {"axis", "run", "strokes"}), "soften": ({"area", "blur"}, set()),
+    "engrave": ({"area", "top", "bottom", "lines"}, set()), "cover": ({"area"}, {"light"}), "tone": ({"area", "by"}, {"below"}), "erase": ({"area"}, set()),
     "copy": ({"area", "at", "source"}, {"matrix", "scale", "turn", "keep", "raw"}),
     "disc": ({"at", "radii", "hub", "source", "source_radii", "source_hub"}, {"raw"}), "wear": ({"amount"}, set())}
 
@@ -75,6 +81,13 @@ def check(touches: list[dict]) -> None:
                 else:
                     for point in area:
                         place(point, name)
+        for key in {"top", "bottom"} & fields:
+            if len(touch[key]) != 2 or touch[key][0] == touch[key][1]:
+                raise ValueError(f"touch {name}: {key} is an edge from one place to another")
+            for point in touch[key]:
+                place(point, name)
+        if not 4 <= int(touch.get("lines", 4)) <= 80:
+            raise ValueError(f"touch {name}: lines is 4..80")
         for key in PLACES & fields:
             (size if key.endswith("radii") else place)(touch[key], name)
         for hub, centre, radii in (("hub", "at", "radii"), ("source_hub", "source", "source_radii")):
@@ -212,6 +225,70 @@ def _metal(rgb, alpha, touch, rng, raw):
     return rgb * (1 - f) + surface * f, alpha
 
 
+def _engrave(rgb, alpha, touch, rng, raw, shade):
+    if shade is None:
+        raise ValueError("touch engrave: needs the shade of the original picture")
+    h, w = alpha.shape
+    size = np.array([w, h], float)
+    inside = (mask_of(touch["area"], alpha.shape) > 0.5) & (alpha > 0.98)
+    if not inside.any():
+        raise ValueError("touch engrave: the area holds no object")
+    (a, b), (c, d) = (np.array(touch[k], float) * size for k in ("top", "bottom"))
+    long, wide, lines = int(np.linalg.norm(b - a)), int(np.linalg.norm(c - a)), int(touch["lines"])
+    # the tube laid flat: u 0..1 along it, v 0..1 from its top edge to its bottom edge; a little is added on every side
+    pad = 0.12
+    v, u = np.meshgrid(np.linspace(-pad, 1 + pad, 2 * wide), np.linspace(-pad, 1 + pad, long), indexing="ij")
+    flat = (a + (b - a) * u[..., None]) * (1 - v[..., None]) + (c + (d - c) * u[..., None]) * v[..., None]
+    grey = np.clip(shade, 0, 1)
+    sy, sx = grey.shape[0] / h, grey.shape[1] / w
+
+    def on_flat(z):
+        return ndi.map_coordinates(z, [(flat[..., 1] + 0.5) * sy - 0.5, (flat[..., 0] + 0.5) * sx - 0.5], order=1, mode="nearest")
+
+    tube = ndi.map_coordinates(inside.astype(float), [flat[..., 1], flat[..., 0]], order=1)
+    known = on_flat(np.isfinite(shade).astype(float)) * tube
+    unit = 1 / sx                                                    # px of one unit of the original
+    blur = lambda z: ndi.gaussian_filter(z, (ENGRAVE_SHADE[1] * unit * 2, ENGRAVE_SHADE[0] * unit))
+    tone = blur(on_flat(np.nan_to_num(grey)) * tube) / np.maximum(blur(known), 1e-3)
+    # every line has a course, a pressure and breaks of its own
+    index = v * lines
+    wander = ndi.gaussian_filter1d(rng.normal(size=(lines * 3, long)), 60, axis=1)
+    pressure = ndi.gaussian_filter1d(rng.normal(size=(lines * 3, long)), 9, axis=1)
+    weight = rng.normal(size=(lines * 3, 1))
+    wander, pressure = _unit(wander), _unit(pressure) + 0.8 * weight
+    column = np.broadcast_to(np.arange(long), v.shape)
+    row = np.clip(np.floor(index).astype(int) + lines, 0, lines * 3 - 1)
+    off = np.abs(index - np.floor(index) - 0.5 - 0.13 * wander[row, column])    # from the middle of its line, in line steps
+    ink = np.clip(1 - tone, 0, 1)
+    half = np.clip(0.10 + 0.32 * ink + 0.075 * pressure[row, column], 0.0, 0.46)
+    line = np.clip((half - off) / 0.16 + 0.5, 0, 1)
+    # short slanting strokes across the lines, only in the shadows
+    slant = (np.arange(long) / unit * 0.75 + index * 0.55)
+    nick = np.clip((0.20 - np.abs(slant - np.floor(slant) - 0.5)) / 0.16 + 0.5, 0, 1) * np.clip(_unit(ndi.gaussian_filter(rng.normal(size=v.shape), (5, 12))) * 0.5 + 0.4, 0, 1)
+    marks = line + 0.5 * nick * np.clip((ink - 0.45) / 0.3, 0, 1)
+    even = lambda z: ndi.gaussian_filter(z, (1.2 * 2 * wide / lines, 8))
+    marks = marks - even(marks)                                       # the strokes do not change the broad tone
+    drawn = tone - ENGRAVE_DEPTH * marks * np.clip(ink / 0.45, 0.15, 1) * np.clip(tone / 0.30, 0.45, 1)
+    # back to the picture: solve the two edges for (u, v) of every px
+    yy, xx = np.nonzero(ndi.binary_dilation(inside, iterations=4))
+    p = np.stack([xx, yy], -1).astype(float)
+    s = np.full(len(p), 0.5)
+    for _ in range(12):
+        near, far = a + (c - a) * s[:, None], b + (d - b) * s[:, None]
+        t = ((p - near) * (far - near)).sum(-1) / ((far - near) ** 2).sum(-1)
+        upper, lower = a + (b - a) * t[:, None], c + (d - c) * t[:, None]
+        s = ((p - upper) * (lower - upper)).sum(-1) / ((lower - upper) ** 2).sum(-1)
+    back = [(s + pad) / (1 + 2 * pad) * (v.shape[0] - 1), (t + pad) / (1 + 2 * pad) * (v.shape[1] - 1)]
+    light = np.zeros((h, w))
+    light[yy, xx] = ndi.map_coordinates(drawn, back, order=1, mode="nearest")
+    own = np.sort(rgb[inside].mean(-1)) / 255                        # the tones stay those of the drawing, so that the rest of it keeps its ink; only their places are new
+    light[inside] = own[np.argsort(np.argsort(light[inside], kind="stable"), kind="stable")]
+    light = np.where(inside, light, 0)
+    hue = rgb[inside].mean(0) / max(rgb[inside].mean(), 1e-6)
+    f = (ndi.gaussian_filter(ndi.binary_erosion(inside, iterations=1).astype(float), 0.8) * inside)[..., None]
+    return rgb * (1 - f) + 255 * np.clip(light, 0, 1)[..., None] * hue * f, alpha
+
+
 def _soften(rgb, alpha, touch, rng, raw):
     blur, solid = float(touch["blur"]), (alpha > 0.98).astype(float)
     smooth = _mean(rgb, solid, lambda z: ndi.gaussian_filter(z, blur))
@@ -325,20 +402,21 @@ def _wear(rgb, alpha, touch, rng, raw):
     return out, alpha
 
 
-STEPS = {"metal": _metal, "soften": _soften, "cover": _cover, "tone": _tone, "erase": _erase, "copy": _copy, "disc": _disc, "wear": _wear}
+STEPS = {"metal": _metal, "engrave": _engrave, "soften": _soften, "cover": _cover, "tone": _tone, "erase": _erase, "copy": _copy, "disc": _disc, "wear": _wear}
 
 
-def apply(rgb: np.ndarray, alpha: np.ndarray, touches: list[dict], seed: int) -> tuple[np.ndarray, np.ndarray]:
-    """The repairs in their order, each with random marks of its own that depend only on the record and the place in the list."""
+def apply(rgb: np.ndarray, alpha: np.ndarray, touches: list[dict], seed: int, shade: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """The repairs in their order, each with random marks of its own that depend only on the record and the place in the list. `shade`: the light (0..1) of
+    the original picture, any size, NaN where it is not known; only `engrave` reads it."""
     check(touches)
     raw = rgb, alpha
     for number, touch in enumerate(touches):
-        rgb, alpha = STEPS[touch["do"]](rgb, alpha, touch, np.random.default_rng([seed, number]), raw)
+        rgb, alpha = STEPS[touch["do"]](rgb, alpha, touch, np.random.default_rng([seed, number]), raw, *([shade] if touch["do"] == "engrave" else []))
         rgb = np.clip(rgb, 0, 255)
         rgb[..., 1] = np.minimum(rgb[..., 1], np.maximum(rgb[..., 0], rgb[..., 2]))
     return rgb, alpha
 
 
-def drawing(picture: Image.Image, touches: list[dict], seed: int) -> Image.Image:
+def drawing(picture: Image.Image, touches: list[dict], seed: int, shade: np.ndarray | None = None) -> Image.Image:
     """The picture of the service as the constructor takes it: 4:3 at `SIZE`, repaired, on pure green."""
-    return on_green(*apply(*key(picture), touches, seed))
+    return on_green(*apply(*key(picture), touches, seed, shade))
