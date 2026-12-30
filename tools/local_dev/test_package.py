@@ -6,6 +6,8 @@ import io
 import json
 import os
 from pathlib import Path
+import plistlib
+import re
 import shutil
 import struct
 import subprocess
@@ -57,6 +59,8 @@ class PackageTests(unittest.TestCase):
                      "ARC_AREA_MAP_SMOKE_ONLY": "walk", "ARCANUM_HD_PACK": "x", "ARCANUM_QUEUE_TICKET": "7",
                      "LAUNCHER_SETTINGS_TEST_PATH": "/p", "WORLD_DIAGNOSTIC_ZOOM_TEST_PATH": "/z"}
         self.calls: list[tuple[list[str], dict[str, str]]] = []
+        self.actool, self.assets = 0, True  # ARC-DEV-3472: `xcrun --find actool`'s exit code; whether actool writes Assets.car
+        self.icon_layers: dict[str, bytes] = {}
         self.export_text = "dotnet /sdk/dotnet publish ... SDK 10.0.405\n"
         self.smoke_text = ""
         self.signature = "Signature=adhoc\n"
@@ -126,7 +130,16 @@ class PackageTests(unittest.TestCase):
             for name in package.DATA_FOLDERS["mac"]:
                 if name in self.runtimes:
                     self.write_runtime(product / "Contents" / "Resources" / f"data_Arcanum.TerrainViewer_{name}", name)
+            (product / "Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleIconFile": "icon.icns", "CFBundleName": "x"}))
             text = self.export_text
+        elif command[:3] == ["/usr/bin/xcrun", "--find", "actool"]:
+            log.write_text("xcrun: error: unable to find utility\n" if self.actool else "/x/actool\n")
+            return self.actool
+        elif command[:2] == ["/usr/bin/xcrun", "actool"]:
+            self.icon_layers = {path.name: path.read_bytes() for path in (Path(command[2]) / "Assets").iterdir()}
+            if self.assets:
+                (Path(command[command.index("--compile") + 1]) / "Assets.car").write_bytes(b"compiled")
+            text = "actool notice\n"
         elif "--script" in command and command[command.index("--script") + 1].endswith(licences.SCRIPT.name):
             for path in command[-2:]:
                 Path(path).write_text("Godot text\n")
@@ -668,6 +681,57 @@ class PackageTests(unittest.TestCase):
             self.run_package()
             self.assertIsNone(self.project_icon)
 
+    def commit_mac_icon(self) -> None:
+        assets = self.repo / package.MAC_ICON / "Assets"
+        assets.mkdir(parents=True)
+        (assets / "tile.png").write_bytes(b"tile")
+        (assets.parent / "icon.json").write_text("{}")
+        self.commit_viewer_files()
+
+    def test_the_mac_packages_carry_the_compiled_icon_beside_the_icns_and_are_signed_after_it(self) -> None:  # ARC-DEV-3472
+        self.commit_mac_icon()
+        for build in (self.run_package, self.run_profiling):
+            self.calls.clear()
+            app = build()
+            self.assertEqual((app / "Contents/Resources/Assets.car").read_bytes(), b"compiled")
+            self.assertEqual(plistlib.loads((app / "Contents/Info.plist").read_bytes()),
+                             {"CFBundleIconFile": "icon.icns", "CFBundleName": "x", "CFBundleIconName": "AppIcon"})
+            self.assertEqual(self.icon_layers, {"tile.png": b"tile", "wheel.png": b"synthetic icon"})
+            commands = [command for command, _ in self.calls]
+            self.assertEqual(commands[0], ["/usr/bin/xcrun", "--find", "actool"])  # before the long build
+            compiled = next(number for number, command in enumerate(commands) if command[:2] == ["/usr/bin/xcrun", "actool"])
+            for option, value in (("--app-icon", "AppIcon"), ("--platform", "macosx"), ("--minimum-deployment-target", "13.0")):
+                self.assertEqual(commands[compiled][commands[compiled].index(option) + 1], value)
+            self.assertLess(compiled, next(number for number, command in enumerate(commands) if command[0] == "/usr/bin/codesign"))
+        self.assertFalse((self.repo / package.MAC_ICON / "Assets" / package.MAC_ICON_WHEEL).exists())  # only the temporary copy
+
+    def test_a_mac_package_without_actool_or_its_result_fails_and_installs_nothing(self) -> None:  # ARC-DEV-3472
+        self.commit_mac_icon()
+        self.actool = 72
+        with self.assertRaisesRegex(package.PackageError, "actool is missing: the macOS icon needs Xcode 26(.|\n)*unable to find utility"):
+            self.run_package()
+        self.assertEqual(len(self.calls), 1)
+        self.actool, self.assets = 0, False
+        with self.assertRaisesRegex(package.PackageError, "made no Assets.car(.|\n)*actool notice"):
+            self.run_package()
+        self.assertFalse((self.root / "out" / "macos").exists())
+
+    def test_windows_and_older_commits_need_no_actool(self) -> None:  # ARC-DEV-3472
+        self.actool = 72
+        self.commit_viewer_files()
+        self.assertFalse((self.run_package() / "Contents/Resources/Assets.car").exists())
+        self.commit_mac_icon()
+        self.run_package(platform="win")
+        self.assertNotIn("/usr/bin/xcrun", [command[0] for command, _ in self.calls])
+
+    def test_the_repositorys_mac_icon_names_exactly_its_tiles_and_the_wheel(self) -> None:  # ARC-DEV-3468
+        folder = package.ROOT / package.MAC_ICON
+        text = (folder / "icon.json").read_text()
+        json.loads(text)
+        tiles = {path.name for path in (folder / "Assets").iterdir()}
+        self.assertEqual(tiles, {"tile-iron.png", "tile-parchment.png"})
+        self.assertEqual(set(re.findall(r'"([^"]+\.png)"', text)), tiles | {package.MAC_ICON_WHEEL})
+
     def test_the_repository_names_its_own_app_icon_for_every_package_preset(self) -> None:
         project = (package.ROOT / package.PROJECT / "project.godot").read_text()
         self.assertEqual(project.splitlines().count(package.ICON_SETTING), 1)
@@ -675,6 +739,19 @@ class PackageTests(unittest.TestCase):
         presets = (package.ROOT / package.PROJECT / "export_presets.cfg").read_text()
         # A preset's own icon would override the project's setting.
         self.assertNotRegex(presets, r'application/(icon|liquid_glass_icon)="[^"]')
+
+    def test_both_projects_show_the_project_icon_and_the_same_splash(self) -> None:  # ARC-DEV-3467
+        projects = [package.ROOT / package.PROJECT, package.ROOT / "tools/terrain-viewer/Godot"]
+        for project in projects:
+            lines = (project / "project.godot").read_text().splitlines()
+            for line in ('config/icon="res://ProjectArt/icon.png"', 'boot_splash/image="res://ProjectArt/splash.png"',
+                         "boot_splash/bg_color=Color(0.06, 0.05, 0.04, 1)"):
+                self.assertEqual(lines.count(line), 1, line)
+            self.assertTrue((project / "ProjectArt/.gdignore").is_file())
+        icon, splash = ([(project / "ProjectArt" / name).read_bytes() for project in projects] for name in ("icon.png", "splash.png"))
+        self.assertEqual(icon, [(package.ROOT / "icon.png").read_bytes()] * 2)
+        self.assertEqual(splash[0], splash[1])
+        self.assertEqual(struct.unpack(">II", splash[0][16:24]), (1600, 1600))
 
     def test_the_package_keeps_many_logs_in_its_own_user_folder(self) -> None:
         """ARC-DEV-2285: the package has its own user folder (no smoke viewer writes there) and Godot's default of five logs
