@@ -178,7 +178,7 @@ public partial class ViewerToolsApp
             require(await kit.Choose(talker.Key), "the talker is the target in the round"); await kit.Frames(8);
             await Menu("round", PadTargetOrder.Act, PadTargetOrder.Look, PadTargetOrder.PickPocket, PadTargetOrder.FromHere);
             // The pad's order runs up to him, whatever gait the hover window counts with: the points are those of the plan of the turn.
-            var cost = _pad.Turn.PlanOf(talker.Key) is { Order: PadTurnOrder.Act } plan ? plan.WayCost + plan.BlowCost : (int?)null;
+            var cost = _pad.Turn.Choice.Drawn is { Order: PadTurnOrder.Act } plan ? plan.WayCost + plan.BlowCost : (int?)null;
             require(cost is > 0 && At(PadTargetOrder.Act) is { Text: "Attack" } act && act.Detail.StartsWith($"{cost} point", StringComparison.Ordinal), $"the attack tells the {cost} points of the game: {All()}");
             require(At(PadTargetOrder.PickPocket)!.Detail.Contains("point", StringComparison.Ordinal) || At(PadTargetOrder.PickPocket)!.Grey, "the pocket tells its points or why not: " + All());
             await kit.Picture("menu-round");
