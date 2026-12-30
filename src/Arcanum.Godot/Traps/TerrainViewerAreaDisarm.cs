@@ -1,7 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
-using Arcanum.Simulation.Skills;
 using Arcanum.Simulation.Traps;
 using Arcanum.World;
 using Godot;
@@ -70,7 +69,7 @@ public partial class TerrainViewerApp
         {
             _areaUseStatus = "disarm traps: no known trap there"; GD.Print("ARC-SKILLS-1156 disarm press found no known trap");
             // The original's cursor takes any object: one without a trap and one whose trap the hero does not know end in the same failure. Here nothing is rolled or paid for it.
-            if (pressed is not null) TellSkill(SkillResultLines.TrapFailure);
+            if (pressed is not null) TellSkill(AreaSkillLines.NoKnownTrap(_areaSession));
             RefreshAreaStatus(); return;
         }
         PerformDisarm(row, traps, myself);

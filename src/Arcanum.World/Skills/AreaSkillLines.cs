@@ -1,5 +1,6 @@
 using Arcanum.Session;
 using Arcanum.Simulation;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Skills;
 using Arcanum.Simulation.Traps;
@@ -41,6 +42,14 @@ public static class AreaSkillLines
             // Only a locked one has witnesses (PL1): without them the lock was open, and a failure there is not told.
             _ => outcome.WitnessesCalled ? SkillResultLines.LockFailure : null,
         };
+    }
+
+    /// <summary>The hero's press on a thing without a trap he knows: the failure, unless he may not act now or could not pay for the work, which is refused before all else (0x57A320). Nothing is rolled or paid.</summary>
+    public static int? NoKnownTrap(GameSessionOwner session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return session.QueryCombatActionGate(SessionCombatant.Hero, TurnBasedRules.UseSkillCost) == SessionCombatGate.Allowed && session.QueryActionPointCheck(SessionCombatant.Hero, TurnBasedRules.UseSkillCost)
+            ? SkillResultLines.TrapFailure : null;
     }
 
     /// <summary>The work on a trap by the hero or the follower who does it for him: a removed trap is a success, all else a failure, also when no trap is there or none the party knows.</summary>
