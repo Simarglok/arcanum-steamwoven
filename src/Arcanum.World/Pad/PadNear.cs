@@ -7,7 +7,7 @@ namespace Arcanum.World;
 public enum PadNearKind { Person, Thing, DoorOrChest, Other }
 
 /// <summary>
-/// One thing near the hero that a pointer could name now. <paramref name="Cell"/> is the cell it stands on now and <paramref name="Steps"/> its distance from the hero in steps of eight directions.
+/// One thing near the hero that he may name now (<see cref="PadNear"/>). <paramref name="Cell"/> is the cell it stands on now and <paramref name="Steps"/> its distance from the hero in steps of eight directions.
 /// <paramref name="Follower"/>: it follows the hero, directly or through another. <paramref name="After"/>: in combat mode it comes after the living (a dead creature, a follower).
 /// </summary>
 public readonly record struct PadNearThing(AreaObjectKey Key, string Name, PadNearKind Kind, (long X, long Y) Cell, int Steps, bool Dead, bool Follower, bool After);
@@ -34,6 +34,9 @@ public interface IPadNearLive
     /// <param name="mask">What the pointer asks of an object, <see cref="AreaPointerPick.HoverMask"/> or <see cref="AreaPointerPick.PressMask"/>.</param>
     bool Accepts(AreaObjectKey creature, ulong mask);
 
+    /// <summary>Whether the hero sees the creature by the game's own sight; null for one that prowls or that nothing is known of, whom nothing may give away. Asked only of a living one that other bodies cover.</summary>
+    bool? HeroSees(AreaObjectKey creature);
+
     /// <summary>The hero's cell of the map.</summary>
     (long X, long Y) HeroCell { get; }
 
@@ -59,7 +62,7 @@ public interface IPadNearLive
     bool RoofAt(int x, int y);
 }
 
-/// <summary>What is asked of the list besides what a pointer could name: how far it reaches, what the pick sees through, and which of the things are wanted.</summary>
+/// <summary>What is asked of the list besides what may be named: how far it reaches, what the pick sees through, and which of the things are wanted.</summary>
 /// <param name="Spared">What the pick of the open choice sees through; null: nothing.</param>
 /// <param name="Fits">The test of the open choice, asked before the pixels.</param>
 public sealed record PadNearAsk(int Reach, Func<AreaObjectKey, bool>? Spared, Func<AreaObjectKey, bool> Fits)
@@ -69,8 +72,9 @@ public sealed record PadNearAsk(int Reach, Func<AreaObjectKey, bool>? Spared, Fu
 }
 
 /// <summary>
-/// The things around the hero that a pointer could name now, nearest first. It has no rule of its own about what may be named: a thing is in the list when the pointer's pick would find it on
-/// at least one of the pixels tried (<see cref="AreaHoverIndex"/>, <see cref="AreaPickSparing"/>, <see cref="AreaPointerPick"/>). So what nobody can see never gets a name here.
+/// The things around the hero that he may name now, nearest first. It has no rule of its own about that: a thing is in the list when the pointer's pick would find it on
+/// at least one of the pixels tried (<see cref="AreaHoverIndex"/>, <see cref="AreaPickSparing"/>, <see cref="AreaPointerPick"/>). A pad has no pointer to go round a body with, so a living creature
+/// whose picture only other bodies cover is in it too when the hero sees it by the game's sight, or when a press of the mouse in combat mode would go through those bodies. So what nobody can see never gets a name here.
 /// </summary>
 /// <remarks>One thread. It keeps its buffers and the places of one map's bodies, so asking again allocates little.</remarks>
 public sealed class PadNear
@@ -94,7 +98,7 @@ public sealed class PadNear
     private (long X, long Y) _hero;
     private Dictionary<(int X, int Y), List<int>> _byCell = [], _byBlock = [];
 
-    /// <summary>What <see cref="Read"/> left out only because other bodies stand before it: a pointer could name it but for them.</summary>
+    /// <summary>What <see cref="Read"/> left out only because other bodies stand before it: a pointer could name it but for them, and the hero does not see it either.</summary>
     public IReadOnlyList<PadNearThing> Covered => _covered;
 
     /// <summary>The list of the last <see cref="Read"/>, and in its own place this thing also while only other bodies cover it.</summary>
@@ -140,15 +144,26 @@ public sealed class PadNear
                         if (!_moved.Contains(live.Index.Bodies[order].Identity!.Value)) Consider(live.Index.Bodies[order], order);
 
         GatherMoving(live, moving);
+        Func<AreaObjectKey, bool>? pressed = null;
         var mask = pick.HeroInCombatMode ? AreaPointerPick.PressMask : AreaPointerPick.HoverMask;
         foreach (var (thing, body, order) in _candidates)
         {
             if (_listed.Contains(thing.Key) || !Accepted(live, thing, mask)) continue;
             if (Reached(live, body, order, spared, out var behind)) { _listed.Add(thing.Key); _things.Add(thing); }
+            else if (behind && thing is { Kind: PadNearKind.Person, Dead: false } && live.HeroSees(thing.Key) is { } sees && (sees || Pressed(body, order))) { _listed.Add(thing.Key); _things.Add(thing); }
             else if (behind) _covered.Add(thing);
         }
         _things.Sort((a, b) => Compare(a, b, hero));
         return _things;
+
+        // The press of the mouse in combat mode goes through what covers him. Also for an open choice: whoever is a target in the fight stays one when a spell is chosen for him.
+        // Asked right after Reached, whose bodies in front tell whether the press sees through any of them.
+        bool Pressed(AreaDrawCommand body, int order)
+        {
+            if (!combat) return false;
+            pressed ??= AreaPickSparing.InCombat(pick)!;
+            return _front.Exists(other => pressed(other.Identity!.Value)) && Reached(live, body, order, pressed, out _);
+        }
 
         void Consider(AreaDrawCommand body, int order)
         {

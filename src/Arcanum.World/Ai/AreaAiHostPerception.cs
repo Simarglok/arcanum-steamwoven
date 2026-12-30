@@ -114,7 +114,14 @@ public sealed partial class AreaAiHost
                 Concealed = concealed, MasterProwler = concealed && _session.QueryHeroSkills()?[Skill.Prowling].Training >= SkillTraining.Master,
             };
         }
-        if (!_npcs.ContainsKey(id) && CompanionCell(id) is null) return ObjectFound(id);
+        return !_npcs.ContainsKey(id) && CompanionCell(id) is null ? ObjectFound(id) : CritterFound(id);
+    }
+
+    // The facts an observer sees and hears with: a hero's follower outside the companion group (the scene's LedOut) has its own, as any critter of the map, while Find keeps answering the hostility rules nothing of it.
+    private HostilityCritter? ObserverFound(string id) => _ledOut.Contains(id) && !_npcs.ContainsKey(id) && CompanionCell(id) is null ? CritterFound(id) : Find(id);
+
+    private HostilityCritter? CritterFound(string id)
+    {
         if (Fields(id) is not { Critter: { } critter, Npc: { } npc } fields || Build(id) is not { } build) return null;
         var status = Status(id);
         var state = LifeState(id) ?? build.Loaded;
@@ -157,6 +164,9 @@ public sealed partial class AreaAiHost
     public AwarenessResult SeeToward(string observer, string target) =>
         Tile(observer) is { } from && Tile(target) is { } to ? SeeFacing(observer, target, AreaCombatHost.Facing(from, to)) : See(observer, target);
 
+    /// <summary>Whether the hero, turned toward the creature, sees it (<see cref="SeeToward"/>). Null for one that prowls, as its margin against the hero is not built (<see cref="HeroSeesProwler"/>), and for an id the host holds no facts of.</summary>
+    public bool? HeroSees(string npc) => Find(npc) is { } target && !HeroSeesProwler(npc, target) ? SeeToward(Pc, npc).Perceived : null;
+
     /// <summary>
     /// ARC-SCRIPT-1733 / ARC-SCRIPT-1773 (CS5, exe 0x4451B0 case 28 → 0x4AF260): whether a script's obj can see obj holds: the sight check of an NPC or the hero this host holds sight facts of toward an NPC or the hero, which needs nothing more than the observer's own
     /// facing (excess 0). An NPC's facing is <see cref="FacingOf(string)"/>; the hero's is the scene's <see cref="AreaAiScene.HeroRotation"/> (the hero's conditions come from its life state, the sleeping bit from the session's flags: <see cref="SightFacts"/>). Null (the script stops as not
@@ -190,7 +200,7 @@ public sealed partial class AreaAiHost
     private AwarenessResult SeeFacing(string observer, string target, NeighborDirection? facing)
     {
         if (Tile(observer) is not { } at || Tile(target) is not { } there || _scene.LineOfFire() is not { } map) return new(AwarenessRules.NotPerceived, AwarenessReason.State);
-        var facts = Find(observer);
+        var facts = ObserverFound(observer);
         var stunned = Stunned(observer);
         var blinded = observer == Pc ? (HeroLifeState()?.Conditions.HasFlag(LifeConditions.Blinded) ?? false) || (_session.QueryObjectFlags(Pc).Critter(0) & unchecked((int)BlindedCritter)) != 0 : Blinded(observer);
         var rotation = ObserverRotation(observer, facing);
@@ -274,7 +284,7 @@ public sealed partial class AreaAiHost
     public AwarenessResult Hear(string observer, string target, Loudness loudness)
     {
         if (Tile(observer) is not { } at || Tile(target) is not { } there || _scene.LineOfFire() is not { } map) return new(AwarenessRules.NotPerceived, AwarenessReason.State);
-        var facts = Find(observer);
+        var facts = ObserverFound(observer);
         var stunned = Stunned(observer);
         var sleeping = observer == Pc ? (_session.QueryObjectFlags(Pc).Critter(0) & unchecked((int)SleepingFlag)) != 0 : facts?.Asleep ?? false;
         var hearing = new HearingFacts

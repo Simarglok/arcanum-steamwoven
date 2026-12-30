@@ -161,6 +161,7 @@ public partial class ViewerToolsApp
         "door-talk",
         "press-key",
         "pad-choice",
+        "pad-covered",
         "pad-slots",
         "pad-start",
         "pad-turn",

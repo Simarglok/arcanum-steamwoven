@@ -502,7 +502,7 @@ class PlanTests(unittest.TestCase):
         self.assertLessEqual(len(steps), 23)
         by_name = {step.name: set(step.requires) for step in steps}
         self.assertEqual(by_name["stages-main-menu-launcher-menu"], {"launcher", "menu"})
-        self.assertEqual(by_name["stages-crash-site-cave"], {"tile-ghost", "surround", "bed", "bed-blow", "relight", "tech-craft", "tech-products"})
+        self.assertEqual(by_name["stages-crash-site-cave"], {"tile-ghost", "surround", "bed", "bed-blow", "pad-covered", "relight", "tech-craft", "tech-products"})
         self.assertEqual(by_name["stages-wild"], {"plants", "sleep", "encounters", "pad-map"})
         self.assertEqual(by_name["stages-main-debug"], {"debug-travel", "follower-far", "inv-carry", "take-return"})
         self.assertLessEqual({"npc-throw", "fire-order", "talk-teleport", "follow-town", "pad-town"}, by_name["stages-town"])

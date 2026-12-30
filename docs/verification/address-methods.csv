@@ -712,6 +712,7 @@ Arcanum.TerrainViewer,EndSpellRunsLeavingMap,,pending,
 Arcanum.TerrainViewer,Entered,ViewerMaintainBar,pending,
 Arcanum.TerrainViewer,ExamineAllows,,pending,
 Arcanum.TerrainViewer,EyeCandyStand,,exempt,host
+Arcanum.TerrainViewer,FloatText,,exempt,host
 Arcanum.TerrainViewer,FollowerAimItem,,exempt,reference
 Arcanum.TerrainViewer,FollowerAimLockpick,,exempt,reference
 Arcanum.TerrainViewer,FollowerAimPickPocket,,exempt,reference
@@ -779,6 +780,7 @@ Arcanum.TerrainViewer,OpenInventoryForSpell,,exempt,host
 Arcanum.TerrainViewer,OpenSpellTargeting,,pending,
 Arcanum.TerrainViewer,OpenTeleportWorldMap,,pending,
 Arcanum.TerrainViewer,OpenerDoorScript,,exempt,host
+Arcanum.TerrainViewer,PickPocketAttempt,,exempt,reference
 Arcanum.TerrainViewer,PickPocketOn,,exempt,reference
 Arcanum.TerrainViewer,PlayAmmunitionRefusalSound,,exempt,host
 Arcanum.TerrainViewer,PlayDyingBark,,pending,
@@ -1073,6 +1075,7 @@ Arcanum.World,Item,,pending,
 Arcanum.World,ItemDrop,,exempt,host
 Arcanum.World,ItemDropRefuses,,exempt,host
 Arcanum.World,ItemHolder,,pending,
+Arcanum.World,ItemName,AreaInventoryHost,exempt,host
 Arcanum.World,ItemOff,,exempt,reference
 Arcanum.World,JoinedFrom,AreaCompanionPlacement,exempt,reference
 Arcanum.World,Jump,IAreaAiFollowers,pending,

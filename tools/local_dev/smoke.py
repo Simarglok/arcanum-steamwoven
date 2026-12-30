@@ -212,6 +212,7 @@ STAGE_PASS = {
     "pad-slots": "native-smoke pad-slots PASS",
     "pad-start": "native-smoke pad-start PASS",
     "pad-turn": "native-smoke pad-turn PASS",
+    "pad-covered": "native-smoke pad-covered PASS",
     "pad-target": "native-smoke pad-target PASS",
     "pad-target-menu": "native-smoke pad-target-menu PASS",
     "press-ladder": "native-smoke press-ladder PASS",
@@ -245,7 +246,7 @@ STAGE_PASS = {
 # carried companion after its own PASS line (a NONE line of the follow smoke there means no companion was carried), so the stage
 # counts as run only with both. (ARC-DEV-4527: the visitor's checks and the led NPC's are headless quest scenarios.)
 STAGE_ALSO_PASS = {
-    "follow-town": ("ARC-WORLD-5873 native-smoke joiner-place PASS", "ARC-COMBAT-6228 native-smoke fallen-home PASS", "ARC-COMBAT-6497 native-smoke raised-home PASS", "ARC-COMBAT-6500 native-smoke refused-raise PASS"),
+    "follow-town": ("ARC-WORLD-5873 native-smoke joiner-place PASS", "ARC-COMBAT-6228 native-smoke fallen-home PASS", "ARC-COMBAT-6497 native-smoke raised-home PASS", "ARC-COMBAT-6500 native-smoke refused-raise PASS", "ARC-AI-6761 native-smoke dominated-speaker PASS"),
     "transfer": (
         "ARC-WORLD-037 native-smoke carry PASS",
         "ARC-WORLD-5873 native-smoke joiner-place PASS",
@@ -356,6 +357,7 @@ HERO_STAGES = frozenset({
     "object-art",
     "pad",
     "pad-choice",
+    "pad-covered",
     "pad-map",
     "pad-slots",
     "pad-target",
@@ -462,6 +464,7 @@ ALONE_STAGES = frozenset({
     "options",
     "pad",
     "pad-choice",
+    "pad-covered",
     "pad-map",
     "pad-slots",
     "pad-start",
@@ -708,6 +711,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "interface-fonts": _needs(),  # no hero: the installed texts and the HD fonts of the eight places (ARC-UI-6533)
     "hd-text": _needs(),  # no hero: the installed texts and the HD text font (ARC-UI-4283)
     "direct-warm": _needs(**_MAIN_ONLY, own=True),  # ARC-RENDER-3095: resizes the window; SKIP without --env ARC_HD_PACK=...
+    "pad-covered": _needs(map=CAVE, only_map=True),  # foes behind a companion and behind the walls of the cave, with a simulated pad; a made critter joins the hero and goes
     "bed-blow": _needs(map=CAVE, only_map=True),  # ARC-COMBAT-2167: a cave NPC seated in a bed, the hero's blow on it; moves the clock
     "bed": _needs(map=CAVE, only_map=True),  # the cave's one scripted bed: the sleep window through it, kind-2 heal; moves the clock
     "created-scenery": _needs(portable=True),

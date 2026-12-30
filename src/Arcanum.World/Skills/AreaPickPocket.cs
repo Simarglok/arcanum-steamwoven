@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Session;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Skills;
 
@@ -133,6 +134,19 @@ public static class AreaPickPocket
         var result = session.PickPocket(session.Version, victim, direction, item, stack, check, world, host.ItemScripts(session), triggers, host.NpcWearer?.Invoke(session.QueryActor().Map, victim.Npc));
         if (result is { Disposition: GameSessionDisposition.Changed, Move: { Disposition: GameSessionDisposition.Rejected } refused }) session.NoteHeroTransferRefusal(refused);
         return result;
+    }
+
+    /// <summary>
+    /// The line of the skill messages that tells how an attempt ended, or null when none was made (a refused charge, a refused move): the original's two callbacks, called for a PC thief after the roll, the move and a
+    /// caught thief's consequences, post it in the message window as a hover text and float it over the thief, white after a success and red after a failure, whatever window is open (R6645-4). A success whose thing did not
+    /// move is a failure there too (PP3).
+    /// </summary>
+    [OriginalFunction(0x57A7F0, OriginalFunctionScope.Partial)]
+    [OriginalFunction(0x57A8C0, OriginalFunctionScope.Partial)]
+    public static int? ResultLine(SessionPickPocketResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return result.Disposition == GameSessionDisposition.Rejected ? null : result.Moved > 0 ? PickPocketRules.SuccessLine : PickPocketRules.FailureLine;
     }
 
     /// <summary>What the steal window says after <see cref="RefusedBeforeLift"/>.</summary>

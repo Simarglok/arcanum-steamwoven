@@ -93,7 +93,8 @@ public partial class TerrainViewerApp
     /// <summary>
     /// ARC-SCRIPT-020: the written item's use script runs before the reading (item use 0x462CC0, ledger IU rows), with the hero as the
     /// user; null when it let the use go on (run default), otherwise why the use stopped. Its effects (flags, story, quests, areas, rumors,
-    /// reputations, its own slot) are the session's either way the run ended; a completed quest's award levels the followers.
+    /// reputations, its own slot) are the session's either way the run ended; a completed quest's award levels the followers and its printed lines
+    /// stand in the message window (ledger IS2, PW1), whatever it answered.
     /// </summary>
     private string? ItemUseScript(string item, bool reading = true, string? target = null)
     {
@@ -103,7 +104,7 @@ public partial class TerrainViewerApp
         var originMap = _areaSession!.QueryPcInventory().FirstOrDefault(held => held.Entity == item) is { Entity: not null } held ? held.Origin.RuntimeMap
             : _areaSession.QueryPrototypeItemKind(item) is not null ? CurrentAreaMap : 0;
         if (originMap == 0) return $"{not}: its use script runs only for an item taken from a map, made or in the starting kit";
-        var ran = Awarded(host, host.RunItemUse(originMap, item, _areaSession.Rules.Scripts, target)); _heroItems.Answers.Note(ran);
+        var ran = EventRun(host, host.RunItemUse(originMap, item, _areaSession.Rules.Scripts, target)); _heroItems.Answers.Note(ran);
         var lines = ran.Lines.Count > 0 ? " — \"" + string.Join(" / ", ran.Lines) + "\"" : "";
         GD.Print($"ARC-SCRIPT-020 item use script outcome={ran.Outcome} run={ran.Run?.Outcome.ToString() ?? "-"} detail={ran.Detail}{lines}");
         // ARC-SCRIPT-2789: a use script the host refuses is a gap of the model, not an answer of the original: the reading goes on without the script's effects (a use that consumes the item stays stopped: its effects are the use).

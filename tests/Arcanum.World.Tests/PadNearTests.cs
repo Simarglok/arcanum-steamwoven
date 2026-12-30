@@ -43,6 +43,9 @@ public sealed class PadNearTests
         public GameSessionOwner? Session { get; init; }
         public AreaSpellCastMap? CastMap { get; init; }
         public bool Accepts(AreaObjectKey creature, ulong mask) => AreaPointerPick.Settle(creature, Session, CastMap, null, mask, _ => false) is not null;
+        public readonly HashSet<AreaObjectKey> Seen = [], Prowling = [];
+        public int SightAsked;
+        public bool? HeroSees(AreaObjectKey creature) { SightAsked++; return Prowling.Contains(creature) ? null : Seen.Contains(creature); }
         public (long X, long Y) HeroCell { get; set; } = Hero;
         public readonly HashSet<AreaObjectKey> Out = [], Unseen = [], Dead = [], Companions = [];
         public readonly HashSet<string> Tree = [];
@@ -62,7 +65,7 @@ public sealed class PadNearTests
 
         public bool AttackMapActive => true;
         public bool HeroInCombatMode { get; set; }
-        public bool OtherCursorArmed => false;
+        public bool OtherCursorArmed { get; set; }
         public IReadOnlySet<string> FollowerTree() => Tree;
         public PickHideRules.Box? DeadBox() => new(0, 1000, 0, 1000);
         public (long X, long Y) LiveCell(AreaObjectRecord row) => Walked.TryGetValue(row.Key, out var cell) ? cell : (row.WorldX!.Value, row.WorldY!.Value);
@@ -163,6 +166,87 @@ public sealed class PadNearTests
         Assert.AreEqual(0, Read(unseen).Covered.Length, "nor an unseen one");
         var away = Both(); away.View = new(0, 0, 1, 1);
         Assert.AreEqual(0, Read(away).Covered.Length, "nor one off the screen");
+    }
+
+    [TestMethod]
+    public void A_living_creature_that_only_bodies_cover_is_listed_when_the_hero_sees_it()
+    {
+        var foe = Row(1, Npc, 51, 50);
+        foreach (var kind in new[] { Wall, Scenery, Container, Food, Npc })
+        {
+            var front = Row(2, kind, 52, 51);
+            var live = new Live([foe, front], [Body(foe), Body(front, new(5000, 4900, 400, 400))]);
+            Assert.IsFalse(Listed(live).Contains(1), $"behind {kind}, not seen by the hero");
+            Assert.AreEqual(1, live.SightAsked);
+            live.Seen.Add(foe.Key);
+            var near = new PadNear();
+            Assert.AreEqual(1, near.Read(live)[0].Key.SourceIndex, $"behind {kind}");
+            Assert.AreEqual(0, near.Covered.Count(thing => thing.Key == foe.Key));
+            Assert.IsNotNull(near.Body(foe.Key));
+            Assert.IsTrue(new PadNear().Read(live, new(PadNearAsk.WholeView, null, _ => true)).Any(thing => thing.Key == foe.Key), "for a choice too");
+        }
+    }
+
+    [TestMethod]
+    public void Sight_alone_names_nobody_whom_the_player_may_not_know_of()
+    {
+        Live Behind(Action<Live> change, int type = Npc)
+        {
+            var (hidden, front) = (Row(1, type, 51, 50), Row(2, Scenery, 52, 51));
+            var live = new Live([hidden, front], [Body(hidden), Body(front, new(5000, 4900, 400, 400))]);
+            live.Seen.Add(hidden.Key);
+            change(live);
+            return live;
+        }
+        AreListed(Behind(_ => { }), "the hero sees him", 1, 2);
+        AreListed(Behind(live => live.Unseen.Add(Key(1))), "under a closed roof or invisible", 2);
+        AreListed(Behind(live => live.Roof = (x, _) => x < 5140), "the roof is drawn over all of him", 2);
+        AreListed(Behind(live => live.Out.Add(Key(1))), "away", 2);
+        AreListed(Behind(live => live.View = new(5200, 0, 100_000, 100_000)), "off the screen", 2);
+        AreListed(Behind(live => live.Dead.Add(Key(1))), "dead", 2);
+        AreListed(Behind(_ => { }, Food), "a thing", 2);
+        var free = World(Row(1, Npc, 51, 50), Row(2, Food, 53, 50));
+        AreListed(free, "in plain sight", 1, 2);
+        Assert.AreEqual(0, free.SightAsked, "the sight is asked only for what is covered");
+    }
+
+    [TestMethod]
+    public void A_covered_creature_that_a_script_hides_is_not_listed_though_the_hero_would_see_it()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var front = Row(1, Scenery, 62, 11);
+        var map = new AreaSpellCastMap(f.Session, AreaAiHostRebindTests.Map, AreaAiHostRebindTests.Sector(0, 0), [f.RowA, f.RowB], f.Combat, () => AreaAiHostRebindTests.HeroCell, () => null);
+        var live = new Live([f.RowA, front], [Body(f.RowA, new(5000, 1000, 40, 40)), Body(front, new(4990, 990, 80, 80))]) { Session = f.Session, CastMap = map, HeroCell = (f.RowA.WorldX!.Value - 1, f.RowA.WorldY!.Value) };
+        live.Seen.Add(f.RowA.Key);
+        Assert.IsTrue(new PadNear().Read(live).Any(thing => thing.Key == f.RowA.Key));
+        Assert.AreEqual(GameSessionFailure.None, f.Session.WriteObjectFlag(f.Session.Version, f.A, SessionObjectFlagField.Object, SpellTargetObject.DontDraw, true, dataHas: false).Failure);
+        Assert.IsFalse(new PadNear().Read(live).Any(thing => thing.Key == f.RowA.Key));
+    }
+
+    // As the mouse without Alt (0x551F80): the companion on the hero's line of sight hides nobody there.
+    [TestMethod]
+    public void In_combat_mode_a_foe_behind_a_companion_or_a_body_is_listed_as_the_press_of_the_mouse_finds_him()
+    {
+        Live Stacked(bool combat, Action<Live> front)
+        {
+            var live = World(Row(1, Npc, 51, 50), Row(2, Npc, 51, 50));
+            live.HeroInCombatMode = combat;
+            front(live);
+            return live;
+        }
+        foreach (var front in new Action<Live>[] { live => live.Companions.Add(Key(2)), live => live.Tree.Add(Entity(2)), live => live.Dead.Add(Key(2)) })
+        {
+            AreListed(Stacked(true, front), "in combat mode", 1, 2);
+            AreListed(Stacked(true, live => { front(live); live.Prowling.Add(Key(1)); }), "one that prowls is not given away", 2);
+            var armed = Stacked(true, live => { front(live); live.OtherCursorArmed = true; });
+            Assert.IsTrue(new PadNear().Read(armed, new(PadNearAsk.WholeView, null, _ => true)).Any(thing => thing.Key == Key(1)), "for a spell too");
+            AreListed(Stacked(false, front), "out of it the press takes the one in front", 2);
+        }
+        AreListed(Stacked(true, _ => { }), "behind another foe", 2);
+        var both = Stacked(true, live => { live.Companions.Add(Key(1)); live.Companions.Add(Key(2)); });
+        AreListed(both, "a companion behind a companion", 2);
+        both.Seen.Add(Key(1));
+        AreListed(both, "whom the hero sees", 1, 2);
     }
 
     // The pad keeps the thing in focus among the names while somebody passes before it: in the place it had.

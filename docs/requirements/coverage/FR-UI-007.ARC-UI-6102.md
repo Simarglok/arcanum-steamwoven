@@ -4,4 +4,4 @@ The iron plate of the character sheet's three pages (skills, technology, spells)
 
 ## Left
 
-The original's dark crescent beside the buttons needs game code: [#6107](https://github.com/Simarglok/arcanum-steamwoven/issues/6107).
+Nothing: the original's dark crescent beside the buttons is drawn since [#6107](https://github.com/Simarglok/arcanum-steamwoven/issues/6107).

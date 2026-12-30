@@ -17,6 +17,7 @@ ENV = "ARC_AREA_BAR_WINDOWS"
 LOOK_ENV = "ARC_AREA_BAR_STEAMWOVEN"
 CAPTURE_ENV = "ARC_AREA_BAR_CAPTURE"
 PACK_ENV = "ARC_HD_PACK"
+VARIANTS_ENV, SOURCES = "ARC_STEAMWOVEN_VARIANTS", "sources"  # the walk over every window (ARC-UI-6762) ends the same way
 DONE = "ARC-DEV-5929 bar windows captured:"  # the viewer's line at the end of such a run
 
 
@@ -29,7 +30,8 @@ def known() -> tuple[str, ...]:
 
 
 def chosen(extra: Sequence[tuple[str, str]]) -> bool:
-    return bool(dict(extra).get(ENV))
+    given = dict(extra)
+    return bool(given.get(ENV)) or given.get(VARIANTS_ENV) == SOURCES
 
 
 def variables(windows: str | None, extra: Sequence[tuple[str, str]], stages: str | None, zones: bool,
@@ -39,6 +41,8 @@ def variables(windows: str | None, extra: Sequence[tuple[str, str]], stages: str
     if windows is None:
         windows = given.get(ENV)
     if windows is None:
+        if given.get(VARIANTS_ENV) == SOURCES and (stages != STAGE or zones):
+            raise ValueError(f"{VARIANTS_ENV}={SOURCES} goes with `--stages {STAGE}` alone: the walk leaves the party and the menus as they are")
         return tuple(extra)
     names = tuple(dict.fromkeys(name.strip() for name in windows.split(",") if name.strip()))
     unknown = [name for name in names if name not in known()]

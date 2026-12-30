@@ -2,12 +2,16 @@
 
     python3 -B tools/steamwoven_ui/schematics/schematic_other.py pack [--arts ART,ART] [--new-prompts] [--out DIR] [--local-root DIR]
     python3 -B tools/steamwoven_ui/schematics/schematic_other.py return [--arts ART,ART] [--results DIR] [--out DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematics/schematic_other.py sheets --run DIR [--arts ART,ART] [--close ART=X,Y,W,H] [--beside ART,ART] --out DIR [--local-root DIR]
 
 `pack` makes `<local root>/other-service/` from the raw folders of `schematic.py refused`, `prompts/schematic/other-service.json` and `other-service.txt`: per record
 `attach/` (the pictures to send, numbered as the prompt names them), `prompt.txt`, `more/` (every other source picture) and `refused/` (the refused prompt and the answers),
 and `list.tsv`. It sends nothing, deletes nothing and never touches `results/`; a `prompt.txt` that was changed by hand stays unless `--new-prompts` is given. The service is chosen and started by the owner.
-`return` takes `results/<ART>.png` (or .jpg, .jpeg, .webp), makes each a plain PNG and gives them to `schematic.py build`: cut, fit, checks and review sheets into a new folder
-`checked/<number>/`, so no earlier result can be taken for the present one.
+`return` takes `results/<ART>.png` (or .jpg, .jpeg, .webp), keys each off its green ground, does the local repairs of `prompts/schematic/other-service-touch.json` (schematic_touch.py) and
+gives them to `schematic.py build`: cut, fit, ink, checks and review sheets into a new folder `checked/<number>/`, so no earlier result can be taken for the present one. It prints how well
+each contour lies on the original's.
+`sheets` makes the owner's acceptance sheets of such a folder: three records in a column, each the original and the new picture on the kit's own page (schematic_page.py), `--close` adds a
+close-up of a part (units of the 295 x 225 picture) below its record, `--beside` puts one accepted drawing of the kit below each sheet's records, in the order given.
 Exit codes as there: 0 = every record passes, 1 = one failed a check, 2 = an input could not be used. It installs nothing into the kit.
 """
 from __future__ import annotations
@@ -37,12 +41,17 @@ ROLES = {
     "LAYOUT": "the old picture, enlarged, with its paper and grid lines taken away. It is the truth for place, size, angle, outline and for light and dark. Its white is empty background.",
     "ORIGINAL": "the same old picture as the game shows it, on ruled paper. Use it only to check LAYOUT. The paper and the grid lines are not part of the object: do not draw them.",
     "ITEM": "the game's own small colour pictures of the item: what the parts are and what they are made of. Take no place, size, angle or colour from it. {item}",
-    "STYLE": "three finished drawings of other items from the same book, each whole above and as an enlarged piece below. Copy only their hand: how pen strokes, hatching, scratches and wash model metal, wood and glass. Take no object from them, and not their white background.",
+    "STYLE": "three finished drawings of other items from the same book, each whole above and as an enlarged piece below. Copy only their hand: how soft wash and fine lines model metal, wood and glass. Take no object from them, and not their white background.",
 }
 
 
 def load(folder: Path = FOLDER) -> dict:
     return json.loads((folder / "other-service.json").read_text(encoding="utf-8"))
+
+
+def load_touch(folder: Path = FOLDER) -> dict:
+    """Art number (text) -> where its picture comes from and its repairs."""
+    return json.loads((folder / "other-service-touch.json").read_text(encoding="utf-8"))["records"]
 
 
 def roles(record: dict) -> list[str]:
@@ -55,7 +64,7 @@ def compose(data: dict, art: int, folder: Path = FOLDER) -> str:
     images = "\n".join(f"Image {n}, {name}: {ROLES[name].format(item=record['item'])}" for n, name in enumerate(roles(record), 1))
     parts = "\n".join(f"({n}) {text}" for n, text in enumerate(record["parts"], 1))
     text = (folder / "other-service.txt").read_text(encoding="utf-8").format(
-        title=record["title"], what=record["what"], images=images, parts=parts, surface=record["surface"])
+        title=record["title"], what=record["what"], images=images, parts=parts, surface=record["surface"], style=len(roles(record)))
     if not text.isascii():
         raise ValueError(f"art {art}: the prompt is not plain ASCII")
     return text
@@ -199,6 +208,15 @@ def plain_drawing(picture):
     return Image.fromarray(pixels)
 
 
+def match_line(art: str, record: dict) -> str:
+    """How well the finished contour lies on the original's, for the log."""
+    if "shape" not in record:
+        return f"{art}: no numbers, not built"
+    shape, fit = record["shape"], record["fit"]
+    return (f"{art}: overlap {shape['iou']:.3f}, outline {shape['outline_recall']:.3f}, inner contours {shape['contour_recall']:.3f}, left over {shape['shift'][0]:+.2f} {shape['shift'][1]:+.2f}; "
+            f"fitted by scale {fit['sx']:.3f} {fit['sy']:.3f}, shift {fit['tx']:+.2f} {fit['ty']:+.2f} units")
+
+
 def found_results(results: Path, arts: set[int]) -> dict[int, Path]:
     found: dict[int, Path] = {}
     for path in sorted(results.iterdir()) if results.is_dir() else []:
@@ -220,7 +238,8 @@ def new_run(out: Path) -> Path:
 
 def take_back(arts: set[int], local_root: Path, results: Path, out: Path) -> int:
     from PIL import Image
-    found = found_results(results, arts)
+    from tools.steamwoven_ui.schematics import schematic_touch
+    found, touches = found_results(results, arts), load_touch()
     if arts - set(found):
         raise ValueError(f"no result in {results} for {sorted(arts - set(found))}")
     if not found:
@@ -233,7 +252,8 @@ def take_back(arts: set[int], local_root: Path, results: Path, out: Path) -> int
     for art, path in found.items():
         try:
             with Image.open(path) as picture:
-                plain_drawing(picture).save(drawings / f"{art}.png")
+                plain = plain_drawing(picture)
+            schematic_touch.drawing(plain, touches.get(str(art), {}).get("touch", []), art).save(drawings / f"{art}.png")
         except (ValueError, OSError) as error:      # the others are still built
             print(f"{art}: NOT USED: {path.name}: {error}")
             bad += 1
@@ -247,21 +267,63 @@ def take_back(arts: set[int], local_root: Path, results: Path, out: Path) -> int
     for art, path in sorted(made.items()):
         command += ["--record", f"{art}={path}"]
     code = schematic.main(command)
+    metrics = out / "metrics.json"
+    if metrics.is_file():
+        for art, record in json.loads(metrics.read_text())["records"].items():
+            print(f"schematic other: {match_line(art, record)}")
     print(f"schematic other: look at the sheets in {out / 'sheets'}; nothing was installed")
     return max(code, 2 if bad else 0)
+
+
+def parse_close(text: str) -> tuple[int, tuple[int, ...]]:
+    art, _, box = text.partition("=")
+    parts = box.split(",")
+    if not art.isdigit() or len(parts) != 4 or not all(p.strip().isdigit() for p in parts):
+        raise ValueError(f"--close {text!r}: give ART=X,Y,W,H")
+    x, y, w, h = (int(p) for p in parts)
+    if not (w and h and x + w <= 295 and y + h <= 225):
+        raise ValueError(f"--close {text!r}: not inside the 295 x 225 picture")
+    return int(art), (x, y, w, h)
+
+
+def acceptance(run: Path, arts: set[int], close: dict[int, tuple], beside: list[int], local_root: Path, out: Path) -> int:
+    import numpy as np
+    from PIL import Image
+    from tools.steamwoven_ui.schematics import schematic_page, schematic_run
+    data, names = load(), schematic_run.schematic_arts()
+    built = {int(p.parent.name) for p in run.glob("*/ink.png") if p.parent.name.isdigit()}
+    if (arts or built) - built or set(close) - (arts or built) or not built:
+        raise ValueError(f"not built in {run}: {sorted((arts | set(close)) - built) or 'nothing is'}")
+    paper, grid = (np.asarray(Image.open(local_root / "masters" / f"{part}.png").convert("RGBA")) for part in ("fixture.schem_paper", "grid.schematic"))
+    original = lambda art: schematic_run.load_rgb(schematic_run.frame_path(local_root, art))
+    records = []
+    for art in sorted(arts or built):
+        record, twin = data["records"].get(str(data["same_picture"].get(str(art), art))), data["same_picture"].get(str(art))
+        label = f"{art} {record['title'] if record and not twin else names[art]}" + (f" (the picture of {twin})" if twin else "")
+        ink = np.asarray(Image.open(run / str(art) / "ink.png").convert("RGB"))
+        records.append(schematic_page.stack([schematic_page.row(label, original(art), ink, paper, grid, area) for area in ([None, close[art]] if art in close else [None])]))
+    accepted = [schematic_page.row(f"TO COMPARE: {art}", original(art), np.asarray(Image.open(local_root / "masters" / f"{masters()[art]}.png").convert("RGB")), paper, grid, None, "ACCEPTED BEFORE")
+                for art in beside]
+    for path in schematic_page.write(records, accepted, out):
+        print(f"schematic other: wrote {path}")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    for name, text in (("pack", "make the folder for the other service"), ("return", "cut, fit and check the pictures that came back")):
+    for name, text in (("pack", "make the folder for the other service"), ("return", "key, repair, cut, fit and check the pictures that came back"), ("sheets", "the owner's acceptance sheets")):
         command = sub.add_parser(name, help=text)
         command.add_argument("--arts", default="", help="ART,ART (default: all)")
-        command.add_argument("--out", help=f"default: <local root>/{PACK}" + ("/checked" if name == "return" else ""))
+        command.add_argument("--out", required=name == "sheets", help="an ignored local folder" if name == "sheets" else f"default: <local root>/{PACK}" + ("/checked" if name == "return" else ""))
         command.add_argument("--local-root", help="default: the main checkout's local/steamwoven-ui")
         if name == "pack":
             command.add_argument("--new-prompts", action="store_true", help="replace a prompt.txt that was changed by hand")
+        elif name == "sheets":
+            command.add_argument("--run", required=True, help="the numbered folder of a `return`")
+            command.add_argument("--close", action="append", default=[], help="ART=X,Y,W,H: a close-up, units of the picture")
+            command.add_argument("--beside", default="", help="ART,ART: an accepted drawing of the kit for each sheet, in order")
         else:
             command.add_argument("--results", help=f"default: <local root>/{PACK}/results")
     args = parser.parse_args(argv)
@@ -273,6 +335,8 @@ def main(argv: list[str] | None = None) -> int:
         arts, home = schematic.parse_arts(args.arts), local_root / PACK
         if args.command == "pack":
             return pack(arts, local_root, schematic.checked_out_dir(Path(args.out) if args.out else home), args.new_prompts)
+        if args.command == "sheets":
+            return acceptance(Path(args.run).expanduser(), arts, dict(parse_close(c) for c in args.close), [int(a) for a in args.beside.split(",") if a], local_root, schematic.checked_out_dir(Path(args.out)))
         return take_back(arts, local_root, Path(args.results).expanduser() if args.results else home / "results",
                          schematic.checked_out_dir(Path(args.out) if args.out else home / "checked"))
     except (ValueError, OSError, KeyError) as error:
