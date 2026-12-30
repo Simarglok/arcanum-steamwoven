@@ -185,16 +185,15 @@ public sealed partial class PadTurnTests
             using var empty = new Fight(rules, fast: fast);
             using var fight = new Fight(rules, foe: Cells(2), fast: fast) { FoeUnseen = true };
             var there = fight.Plan.Walk(Cells(3), false)!;
-            var seen = fight.Plan.AsSeen(there, Cells(3), beside: false, run: false);
-            // Under the Original rules a walk is planned through who stands there.
-            Assert.AreEqual(rules == RuleMode.Original, there.Way.Contains(Cells(2)), name + ": the true way goes round him");
+            var seen = fight.Plan.AsSeen(there, plan => plan.Walk(Cells(3), false));
+            Assert.IsFalse(there.Way.Contains(Cells(2)), name + ": the true way goes round him");
             Assert.AreEqual("21, 22, 23", string.Join(", ", seen.Way.Select(cell => cell.X)), name);
             Assert.AreEqual(empty.Plan.Walk(Cells(3), false)!.WayCost, seen.WayCost, name);
             // The reach has no hole where he stands.
             CollectionAssert.AreEquivalent(empty.Plan.Reach()!.Walking.ToArray(), fight.Plan.Reach()!.Walking.ToArray(), name);
             fight.FoeUnseen = false;
             Assert.IsFalse(fight.Plan.Reach()!.Walking.ContainsKey(Cells(2)), name + ": where he is seen nobody can stand");
-            Assert.AreSame(there, fight.Plan.AsSeen(there, Cells(3), false, false), name);
+            Assert.AreSame(there, fight.Plan.AsSeen(there, plan => plan.Walk(Cells(3), false)), name);
         }
     }
 
@@ -211,7 +210,7 @@ public sealed partial class PadTurnTests
             var shot = player.Choice.True!;
             Assert.AreEqual((PadTurnOrder.Act, 0), (shot.Order, shot.Way.Length), $"{name}: the bow shoots from here");
             Assert.AreEqual((new PadTargetWord("Attack", true), $"{shot.BlowCost} of 8 points"), (player.View!.Word, player.View.Target.Lines.First(line => line.Text == "Takes").Detail), name);
-            var seen = fight.Plan.AsSeen(shot, Cells(10), beside: true, run: true);
+            var seen = fight.Plan.AsSeen(shot, plan => plan.Strike(fight.FoeKey));
             Assert.AreEqual((false, PadTurnWords.Points(shot.BlowCost)), Told(Entry(PadTargetOrder.Act, new(seen))), name);
             player.Pad.Press(A);
             Assert.AreEqual("strike", string.Join(", ", player.Orders), name);
@@ -351,18 +350,87 @@ public sealed partial class PadTurnTests
         }
     }
 
+    // Everything the player reads of a plan: how it ends, what it takes and leaves, its chance and its way.
+    private static string All(PadTurnPlan plan) => $"{plan with { Way = [] }} {string.Join(' ', plan.Way.Select(cell => $"{cell.X - Start.X},{cell.Y - Start.Y}"))}";
+
+    private static readonly (string Name, Func<PadTurn, Fight, PadTurnPlan?> Ask)[] Acts =
+    [
+        ("strike", (plan, fight) => plan.Strike(fight.FoeKey)), ("open", (plan, _) => plan.Use("thing", HeroClickGoal.UseContainer)), ("pick up", (plan, _) => plan.Use("thing", HeroClickGoal.Pickup)),
+        ("lock", (plan, _) => plan.UseSkill("thing")), ("item", (plan, _) => plan.UseItem(new(Cells(4), 4), true)), ("item on the ground", (plan, _) => plan.UseItem(new(Cells(4), 4) { OnGround = true }, true)),
+        ("walk", (plan, _) => plan.Walk(Cells(4), true)),
+    ];
+
+    // A lane one cell wide, which somebody in it shuts.
+    private static Ground Lane => new(Blocked: [.. from x in Enumerable.Range(-2, 12) from y in new[] { -1, 1 } select new CellCoord(Start.X + x, Start.Y + y)]);
+
     [TestMethod]
-    public void The_plate_of_a_thing_gives_nobody_away_whom_the_player_does_not_see()
+    public void What_is_told_of_an_act_is_the_same_wherever_somebody_unseen_stands()
+    {
+        var (wrong, moved) = (new List<string>(), 0);
+        foreach (var (rules, fast) in Rounds)
+            foreach (var (act, ask) in Acts)
+                foreach (var ground in new[] { null, Lane })
+                    foreach (var at in from x in Enumerable.Range(1, 3) from y in Enumerable.Range(-1, 3) select new CellCoord(Start.X + x, Start.Y + y))
+                    {
+                        if (ground is not null && at.Y != Start.Y) continue;
+                        using var fight = new Fight(rules, ground, foe: act == "strike" ? Cells(4) : null, run: true, fast: fast);
+                        var alone = All(ask(fight.Plan, fight)!);
+                        fight.Hidden = at;
+                        var plan = ask(fight.Plan, fight)!;
+                        if (All(plan) != alone) moved++;
+                        var told = All(fight.Plan.AsSeen(plan, again => ask(again, fight)));
+                        if (told != alone) wrong.Add($"{rules} fast={fast} {act} {(ground is null ? "open" : "lane")} {at}: {told}, alone {alone}");
+                        Assert.AreEqual(All(plan), All(ask(fight.Plan, fight)!), "the hero himself still goes by the true plan");
+                    }
+        Assert.AreEqual("", string.Join("\n", wrong.Take(5)));
+        Assert.IsGreaterThan(100, moved, "the true plans do go round him");
+    }
+
+    [TestMethod]
+    public void A_shot_that_somebody_unseen_stops_is_told_as_a_shot()
     {
         foreach (var (rules, fast) in Rounds)
         {
             var name = $"{rules} fast={fast}";
-            using var empty = new Fight(rules, run: true, fast: fast);
-            using var fight = new Fight(rules, run: true, fast: fast) { Hidden = Cells(1) };
-            var use = new AreaItemAimForecast(Cells(4), 4);
-            var told = fight.Plan.AsSeen(fight.Plan.UseItem(use, true)!, Cells(4), beside: true, run: true);
-            CollectionAssert.AreEqual(PadTurnWords.Warned(empty.Plan.UseItem(use, true)!).ToArray(), PadTurnWords.Warned(told).ToArray(), name);
+            using var fight = new Fight(rules, foe: Cells(10), run: true, fast: fast, bow: true, range: 20, shots: true);
+            var alone = fight.Plan.Strike(fight.FoeKey)!;
+            Assert.AreEqual((PadTurnOrder.Act, 0), (alone.Order, alone.Way.Length), name);
+            fight.Hidden = Cells(5);
+            var shot = fight.Plan.Strike(fight.FoeKey)!;
+            Assert.AreNotEqual(0, shot.Way.Length, name + ": he goes where the line is free");
+            Assert.AreEqual(All(alone), All(fight.Plan.AsSeen(shot, plan => plan.Strike(fight.FoeKey))), name);
         }
+    }
+
+    // The word is the one the player would read without him, and A goes as near as the hero gets.
+    [TestMethod]
+    public void A_goes_up_to_whoever_stands_unseen_in_a_lane()
+    {
+        foreach (var (rules, fast) in Rounds)
+        {
+            var name = $"{rules} fast={fast}";
+            using var fight = new Fight(rules, Lane, foe: Cells(4), run: true, fast: fast) { Hidden = Cells(2) };
+            var player = new Player(fight);
+            player.Pad.Press(DpadRight);
+            Assert.AreEqual((new PadTargetWord("Attack", true), "21, 22, 23"), (player.View!.Word, string.Join(", ", player.Choice.Drawn!.Way.Select(cell => cell.X))), name);
+            player.Pad.Press(A);
+            Assert.AreEqual(("run 1", Cells(1), true), (string.Join(", ", player.Orders), fight.At, fight.HeroTurn), name);
+        }
+    }
+
+    [TestMethod]
+    public void The_plate_of_a_thing_gives_nobody_away_whom_the_player_does_not_see()
+    {
+        foreach (var (rules, fast) in Rounds)
+            foreach (var at in new[] { Cells(1), Cells(2), Cells(3) })
+            {
+                var name = $"{rules} fast={fast} {at}";
+                using var empty = new Fight(rules, Lane, run: true, fast: fast);
+                using var fight = new Fight(rules, Lane, run: true, fast: fast) { Hidden = at };
+                var use = new AreaItemAimForecast(Cells(4), 4);
+                var told = fight.Plan.AsSeen(fight.Plan.UseItem(use, true)!, plan => plan.UseItem(use, true));
+                CollectionAssert.AreEqual(PadTurnWords.Warned(empty.Plan.UseItem(use, true)!).ToArray(), PadTurnWords.Warned(told).ToArray(), name);
+            }
     }
 
     [TestMethod]

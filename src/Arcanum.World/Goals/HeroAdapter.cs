@@ -64,6 +64,9 @@ public interface IHeroLive
     bool RouteFollowing { get; }
     /// <summary>The same live occupancy, portals, critter rule and death state for the route and the approach picking.</summary>
     AreaRouteSource RouteSource(AreaGridSession grid);
+    /// <summary>Until the next call every question about the hero's ways (the route's plans, the approaches, the grid's steps) is answered over <paramref name="ground"/> in place of who stands there now; null: as it is again. Only for a plan that
+    /// is asked and not walked (<see cref="PadTurn.AsSeen"/>).</summary>
+    void PlanOver(AreaOccupancy? ground);
     /// <summary>Stops the hero's route and whatever else another action replaces (the viewer's world route stop).</summary>
     void StopRoute(string reason);
     /// <summary>The raw route stop: the table's own (the run's end node).</summary>

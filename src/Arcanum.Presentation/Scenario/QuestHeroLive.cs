@@ -75,7 +75,10 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
 
     private static CellCoord Chart(AreaGridSession grid, CellCoord world) => grid.Chart.ToChart(new AreaStepCell(world.X, world.Y));
 
-    private AreaRouteSource Source(AreaGridSession grid) => new(grid.Snapshot, grid.Chart, grid.Occupancy, () => grid.Portals?.Invoke(), () => true, _critterDead, grid.KnownTraps, grid.Fires);
+    /// <summary>In combat mode, and so in a round, the hero's walk goes round living critters, as the viewer's RouteSourceFor plans it.</summary>
+    internal bool InCombatMode => _session.QueryHero() is not null && _session.QueryCombatMode(SessionCombatant.Hero);
+
+    private AreaRouteSource Source(AreaGridSession grid) => new(grid.Snapshot, grid.Chart, grid.Occupancy, () => grid.Portals?.Invoke(), () => !InCombatMode, _critterDead, grid.KnownTraps, grid.Fires);
 
     private RouteFollower Route()
     {
@@ -172,6 +175,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public RouteFollower? FollowedRoute => _route;
     public bool RouteFollowing => _route is { Status: RouteFollowStatus.Following };
     public AreaRouteSource RouteSource(AreaGridSession grid) => Source(grid);
+    public void PlanOver(AreaOccupancy? ground) => _actor.PlannedOver = ground;
     public void StopRoute(string reason) { if (Route().Status == RouteFollowStatus.Following) Route().Stop(NowTime, reason); }
     public void StopRouteOnly(string reason) => StopRoute(reason);
     public (AreaStepCell Goal, AreaStepCell Toward)? FarGoal { get; set; }

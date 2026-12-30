@@ -76,7 +76,7 @@ public partial class ViewerToolsApp
                     if (Round() is not { Actor.IsHero: true }) await Fresh($"{by}: beside the chest");
                     ArmLockpick(picks);
                     await frames(4);
-                    if (choice.ThingsForSelfTest.Any(thing => thing.Key == chest.Key)) way = turn.Told((plan, objects) => choice.AsksForSelfTest.Plan(choice.OpenForSelfTest!, plan, objects, chest.Key, (chest.WorldX!.Value, chest.WorldY!.Value)), (chest.WorldX!.Value, chest.WorldY!.Value));
+                    if (choice.ThingsForSelfTest.Any(thing => thing.Key == chest.Key)) way = turn.Told((plan, objects) => choice.AsksForSelfTest.Plan(choice.OpenForSelfTest!, plan, objects, chest.Key, (chest.WorldX!.Value, chest.WorldY!.Value)));
                     GD.Print($"pad-choice round {by}: from {cell.X - at.X},{cell.Y - at.Y} the chest is in the list {choice.ThingsForSelfTest.Any(thing => thing.Key == chest.Key)}, armed {_lockpickArmed is not null}, {HeroHolds()}, {way}");
                     settle();
                     if (way is { Order: PadTurnOrder.Act, WayCost: >= 2, ExertsAt: null }) break;

@@ -71,12 +71,11 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     public PadTurnFromHere Throw => InRound && scene.Session is { } session ? new(true, client.PlanTurn(world.Unseen).Here(session.QueryHeroThrowCost())) : default;
 
     /// <summary>The plan of an act as it may be told, in the hero's turn of a round; else null.</summary>
-    /// <param name="cell">Where it is done.</param>
-    internal PadTurnPlan? Told(Func<PadTurn, AreaObjectPress, (PadTurnPlan? Plan, bool Runs)> ask, (long X, long Y) cell)
+    internal PadTurnPlan? Told(Func<PadTurn, AreaObjectPress, PadTurnPlan?> ask)
     {
         if (!InRound) return null;
         var turn = client.PlanTurn(world.Unseen);
-        return ask(turn, client.ObjectPress) is { Plan: { } plan, Runs: var runs } ? turn.AsSeen(plan, world.ChartCell(cell), beside: true, runs) : null;
+        return ask(turn, client.ObjectPress) is { } plan ? turn.AsSeen(plan, again => ask(again, client.ObjectPress)) : null;
     }
 
     /// <summary>What the turn knows of the orders of a thing's menu.</summary>
@@ -85,8 +84,8 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     {
         if (_turn is not { } turn || world.Meant is not { Answer: var answer } meant || meant.Thing.Key != thing.Key) return default;
         var (press, key, combat) = (client.ObjectPress, thing.Key, client.Combat);
-        PadTurnPlan? Told(PadTurnPlan? plan) => asSeen && plan is not null ? turn.AsSeen(plan, world.ChartCell(thing.Cell), beside: true, run: true) : plan;
-        PadTurnPlan? Attack()
+        PadTurnPlan? Told(Func<PadTurn, PadTurnPlan?> ask) => ask(turn) is { } plan ? asSeen ? turn.AsSeen(plan, ask) : plan : null;
+        PadTurnPlan? Attack(PadTurn turn)
         {
             // A refused press, as on a companion, is an attack too, but the menu has one of its own.
             if (answer is { Branch: ObjectPressBranch.Attack, Goal: not HeroClickGoal.None }) return null;
@@ -96,7 +95,7 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
             return !press.FromHere(key, ViewerPadTargetMenu.AttackKeys) ? null
                 : (own.Throws ? scene.Session!.QueryHeroThrowCost() : combat.OrderCost(AreaHoverAction.Attack, client.RowOf(key), null, client.AlwaysRun, walks: false)) is { } cost ? turn.Here(cost) : null;
         }
-        return new(asSeen ? Choice.Drawn : Choice.True, Told(Attack()), Told(client.LockOf(key) is { } name ? turn.UseSkill(name) : null), Told(turn.Steal(key)),
+        return new(asSeen ? Choice.Drawn : Choice.True, Told(Attack), Told(client.LockOf(key) is { } name ? turn => turn.UseSkill(name) : _ => null), Told(turn => turn.Steal(key)),
             client.KnownTrapOf(key) is null ? null : turn.Here(TurnBasedRules.UseSkillCost));
     }
 

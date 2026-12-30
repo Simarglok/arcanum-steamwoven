@@ -76,8 +76,9 @@ public sealed partial class PadTurnTests
         public bool HeroTurn => Session.QueryCombatRound() is { Actor.IsHero: true };
         public int Points => Session.QueryCombatRound()!.ActionPoints;
         public AreaObjectKey FoeKey => _f.RowA.Key;
+        private AreaObjectKey HiddenKey => FoeKey with { SourceIndex = 999 };
 
-        public Fight(RuleMode rules = RuleMode.Steamwoven, Ground? ground = null, CellCoord? foe = null, bool run = false, bool fast = false, int spent = 0, int? fatigue = null, bool bow = false, int range = 10, bool quick = false)
+        public Fight(RuleMode rules = RuleMode.Steamwoven, Ground? ground = null, CellCoord? foe = null, bool run = false, bool fast = false, int spent = 0, int? fatigue = null, bool bow = false, int range = 10, bool quick = false, bool shots = false)
         {
             FoeCell = foe ?? new(60, 60);
             _f = AreaAiHostRebindTests.Open(heroEdit: quick ? h => h with { Stats = [8, 16, 8, 8, 8, 8, 8, 8, 0, 0] } : null);
@@ -106,7 +107,9 @@ public sealed partial class PadTurnTests
             blows.Combat = _f.Combat;
             blows.Cells = new() { [FoeKey] = FoeCell };
             blows.Critter = key => key == FoeKey ? Target : null;
-            Plan = new(_live, _live.Adapter, _strikes, () => FoeUnseen ? [(FoeKey, FoeCell)] : Hidden is { } cell ? [(FoeKey with { SourceIndex = 999 }, cell)] : []);
+            // The line of a shot, which whoever stands on it stops.
+            if (shots) blows.Lines = () => new(ground.Steps(), [], new HashSet<AreaObjectKey>(), Hidden is { } at ? [new(FoeCell, _f.RowA), new(at, _f.RowA with { Key = HiddenKey })] : [new(FoeCell, _f.RowA)], _ => false, _ => false, _ => null);
+            Plan = new(_live, _live.Adapter, _strikes, () => FoeUnseen ? [(FoeKey, FoeCell)] : Hidden is { } cell ? [(HiddenKey, cell)] : []);
 
             Session.SetCombatMode(Session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
             Assert.AreEqual(GameSessionDisposition.Changed, Session.StartCombatRound(Session.Version, _world).Disposition);

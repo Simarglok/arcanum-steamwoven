@@ -69,21 +69,22 @@ public sealed class PadTurnChoice(IPadTurnWorld world)
     {
         ArgumentNullException.ThrowIfNull(turn);
         (True, Drawn, Nearer, NearerTakes, Word) = (null, null, null, 0, default);
-        var (run, beside) = (true, true);
-        CellCoord to;
+        var run = true;
+        Func<PadTurn, PadTurnPlan?> ask;
         if (world.Meant is { } meant)
         {
-            (to, Word) = (world.Chart(meant.Cell), meant.Word);
-            True = !Word.Acts ? null : meant.Answer.Branch == ObjectPressBranch.Attack ? turn.Strike(meant.Key, Aimed, meant.Answer.Throws) : meant.Name is { } name ? turn.Use(name, meant.Answer.Goal) : null;
+            Word = meant.Word;
+            ask = plans => !Word.Acts ? null : meant.Answer.Branch == ObjectPressBranch.Attack ? plans.Strike(meant.Key, Aimed, meant.Answer.Throws) : meant.Name is { } name ? plans.Use(name, meant.Answer.Goal) : null;
         }
         else if (Marker is { } marker)
         {
-            (to, run, beside) = (world.Chart(marker), !Walks, false);
-            True = turn.Walk(to, run);
+            run = !Walks;
+            ask = plans => plans.Walk(world.Chart(marker), run);
         }
         else return;
+        True = ask(turn);
         if (True is not { } plan) { if (Word.Acts) Word = new(PadTurnWords.NotNow, false); return; }
-        Drawn = turn.AsSeen(plan, to, beside, run);
+        Drawn = turn.AsSeen(plan, ask);
         if (plan.Order is not (PadTurnOrder.Act or PadTurnOrder.Walk) && turn.Nearer(Drawn.Way, run) is { } nearer) (Nearer, NearerTakes) = (nearer, turn.Walk(nearer, run)?.WayCost ?? 0);
         Word = PadTurnWords.Word(Drawn, Word, Nearer is not null, run);
     }
