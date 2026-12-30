@@ -21,6 +21,6 @@ How often, before the change, in the quest kit: the hero in the town, 1200 frame
 each: no NPC had an NPC as its focus. After the change Doc stays calm in all of them.
 
 Limits: that the original's Doc stays calm is read in the code, not run. An NPC that already fights keeps a focus it can no longer reach, as in the original (R6739-5): the rule decides only whom a leaderless NPC answers. A clear line is
-enough, so a townsman who sees a foe across water takes it as its focus and cannot get at it without a shot or a spell. An NPC that takes a foe by its kill-on-sight flag or the alignment gap is not held back, in both modes, as in the
+enough, so a townsman who sees a foe across water or through a window takes it as its focus and cannot get at it without a shot or a spell. An NPC that takes a foe by its kill-on-sight flag or the alignment gap is not held back, in both modes, as in the
 original. Planning the walk asks a closed door's unlock script (TQ11: one installed door, script 1151), in the original only from a walk, in Steamwoven also from this question. How a stored
 focus resolves after a load was not read.

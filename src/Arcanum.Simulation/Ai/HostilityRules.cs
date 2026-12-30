@@ -134,8 +134,8 @@ public static class HostilityRules
         return defends && Upset(world, npc, c, npc.Leader, profile) == UpsetReason.None && AnswersLoner(world, npc, c, profile, noBlow) ? Ai.KillOnSight.Guard : Ai.KillOnSight.No;
     }
 
-    // Between two leaderless critters a fight for itself or for another begins in Steamwoven alone (HS9), so the project decides how far that goes (ledger R6739-3): only while the NPC's attack would come to a
-    // blow. One that answered a beast it hears behind a wall it cannot get round would stand at the wall for good, its focus on it, and refuse every talk.
+    // Between two leaderless critters a fight for itself or for another begins in Steamwoven alone (HS9), so the project decides how far that goes (ledger R6739-3): only while the NPC has a clear line
+    // or a way to the foe. One that answered a beast it hears behind a wall it cannot get round would stand at the wall for good, its focus on it, and refuse every talk.
     // One scan asks once for each foe: those it found no way to are kept in noBlow.
     private static bool AnswersLoner(IHostilityWorld world, HostilityCritter npc, HostilityCritter foe, CombatAnomalyProfile profile, List<string> noBlow)
     {
