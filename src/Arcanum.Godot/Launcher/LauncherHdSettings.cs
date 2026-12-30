@@ -50,7 +50,43 @@ public sealed class LauncherHdSettings
         panel.HdPackRequested += ChoosePack;
         panel.Rendered += () => { if (panel._fonts.Visible || panel._effects is { Visible: true, Sample: { } sample } && sample._module != _port.Module()) Apply(); }; // another font or game folder, or one that is ready now
         panel.Closed += () => { panel._effects.DropSample(); panel._fonts.DropSamples(); _pack = null; }; // the game opens its own pack
+        if (!port.Automated) Archive = new(panel, InstalledHd.Installer, InstalledHd.Repaired, LetGo, ArchiveInstalled);
     }
+
+    /// <summary>The install from an archive; none in an automated run but the self-test's own.</summary>
+    internal LauncherHdArchive? Archive { get; set; }
+
+    /// <summary>Lets go of the pack and of every picture and font of it: on Windows a folder with an open file cannot be moved.</summary>
+    internal void LetGo()
+    {
+        _panel._effects.DropSample();
+        _panel._fonts.DropSamples();
+        _pack = null;
+        InterfaceHd.Configure(null, false);
+        SteamwovenKitStore.Reset();
+    }
+
+    /// <summary>The installed HD is in force from this start on: HD On, the pack source Auto. Tells where the game reads another copy than the installed one.</summary>
+    internal IReadOnlyList<string> ArchiveInstalled(HdArchiveDescription archive)
+    {
+        SteamwovenKitStore.Rescan();
+        _port.ChooseHd(true);
+        _port.Save(_port.Settings() with { HdPackSource = HdPackSourceMode.Auto });
+        _packNote = _port.PackText();
+        Saved();
+        if (_port.Automated) return [];
+        var notes = new List<string>();
+        // The text of the choice, not the choice again: that looks at every file of the pack.
+        if (!HdPackSourceChoice.Names(_packNote, HdPackSourceResolver.GameLabel, archive.PackId))
+            notes.Add(_packNote.Contains($": {HdPackSourceResolver.GameLabel}, ", StringComparison.Ordinal)
+                ? "Another HD pack lies in the game's own folder and is read before it (see below): move that one away."
+                : "With HD pack Auto the game reads another copy first (see below); choose Game to use the installed one.");
+        if (SteamwovenKitStore.Root is not { } kit || !Under(kit, InstalledHd.KitFolder)) notes.Add("The parts of the windows come from another folder in this run.");
+        return notes;
+    }
+
+    private static bool Under(string path, string folder) => (System.IO.Path.GetFullPath(path) + System.IO.Path.DirectorySeparatorChar)
+        .StartsWith(System.IO.Path.GetFullPath(folder) + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Shows the settings with the note on the pack.</summary>
     public void Open()

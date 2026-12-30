@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using Arcanum.Data.Hd;
 
 namespace Arcanum.Session.Launcher;
 
@@ -52,8 +53,7 @@ internal static class LauncherUpdatePackage
             cancel.ThrowIfCancellationRequested();
             var folder = entry.FullName.EndsWith('/');
             var parts = (folder ? entry.FullName[..^1] : entry.FullName).Split('/');
-            // The upper half of the attributes is the Unix mode; 0xA000 is a link, which could lead a later entry out of the folder.
-            if (parts[0] != Product || !parts.All(SafeName) || (entry.ExternalAttributes >> 16 & 0xF000) == 0xA000) throw new InvalidDataException("entry " + entry.FullName);
+            if (parts[0] != Product || !parts.All(SafeName) || HdArchive.IsLink(entry)) throw new InvalidDataException("entry " + entry.FullName);
             if (parts.Length == 1)
             {
                 if (!folder) throw new InvalidDataException("entry " + entry.FullName);

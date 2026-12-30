@@ -204,6 +204,7 @@ public partial class LauncherPanel : CanvasLayer
         // ARC-UI-143, ARC-UI-2174, ARC-UI-3142: the HD lines (HD, HD pack, world zoom: the saved settings, no longer in the options window since ARC-UI-146), before the game starts.
         _hd1 = MakeChoiceRow("Hd", "HD:", dark, ["Off", "On"], index => HdRequested?.Invoke(index == 1));
         _hdPack = MakeChoiceRow("HdPack", "HD pack:", dark, ["Auto", "Game", "Custom"], index => HdPackRequested?.Invoke((HdPackSourceMode)index));
+        var hdArchiveMessage = MakeHdArchive(_hdPack, dark);
         _hdZoom = MakeChoiceRow("HdWorldZoom", "World zoom:", dark, ["Auto", "1x", "2x", "3x", "4x"], index => HdWorldZoomRequested?.Invoke(index));
         // ARC-UI-5789: the monitor, a drop-down at the end of the HD row (a row of its own does not fit 1280x800 with HD On); hidden with one monitor.
         _monitorLabel = new Label { Text = "Monitor:", Modulate = dark, CustomMinimumSize = new Vector2(80, 30), VerticalAlignment = VerticalAlignment.Center };
@@ -246,7 +247,7 @@ public partial class LauncherPanel : CanvasLayer
                     + "The game folder is only read, never written; if the original game never ran, the first Play prepares its prototype files (about half a minute). "
                     + "\"Install from GOG installer…\" unpacks setup_arcanum_….exe with the free innoextract tool into a new folder.";
         var settings = new VBoxContainer { Name = "SettingsPage" };
-        foreach (var control in new Control[] { _reason, _file, _folder, _candidates, chooseRow, _steamGuide, rulesRow, _hd1, _hdPack, _hdZoom, _hdNote, startRow, MakeQuitRow(dark), _renderThread, _debugMode }) settings.AddChild(control);
+        foreach (var control in new Control[] { _reason, _file, _folder, _candidates, chooseRow, _steamGuide, rulesRow, _hd1, _hdPack, hdArchiveMessage, _hdZoom, _hdNote, startRow, MakeQuitRow(dark), _renderThread, _debugMode }) settings.AddChild(control);
         _pages.Add("Settings", "Settings", settings, ofHd: false);
         _pages.Add("HdEffects", "HD effects", _effects, ofHd: true);
         _pages.Add("HdFonts", "HD fonts", _fonts, ofHd: true);
@@ -323,7 +324,7 @@ public partial class LauncherPanel : CanvasLayer
     internal static void MarkChoice(HBoxContainer row, int chosen, bool disabled)
     {
         var at = 0;
-        foreach (var button in row.GetChildren().OfType<Button>().Where(button => button is not (OptionButton or CheckBox)))
+        foreach (var button in row.GetChildren().OfType<Button>().Where(button => button is { ToggleMode: true } and not (OptionButton or CheckBox)))
         {
             button.ButtonPressed = at++ == chosen;
             button.Disabled = disabled;
@@ -356,20 +357,22 @@ public partial class LauncherPanel : CanvasLayer
     {
         if (_hd1 is null) return;
         var was = _rendering; _rendering = true;
+        var busy = _busy || HdArchiveWorks;
         try
         {
-            MarkChoice(_hd1, _hd.Hd ? 1 : 0, _busy);
-            MarkChoice(_hdPack, (int)_hd.Pack, _busy);
+            MarkChoice(_hd1, _hd.Hd ? 1 : 0, busy);
+            MarkChoice(_hdPack, (int)_hd.Pack, busy);
+            RenderHdArchive();
             // ARC-UI-3059, ARC-UI-3142: the world zoom is read only with HD On (the Steamwoven interface), so its row shows only then; the steps above the window's cap are not offered (Auto is index 0, step n is index n).
             _hdZoom.Visible = _hd.Hd;
-            MarkChoice(_hdZoom, Math.Clamp(_hd.WorldZoom, 0, SteamwovenWorldZoom.MaxStep), _busy);
+            MarkChoice(_hdZoom, Math.Clamp(_hd.WorldZoom, 0, SteamwovenWorldZoom.MaxStep), busy);
             var zoomIndex = 0;
             foreach (var button in _hdZoom.GetChildren().OfType<Button>().Where(button => button is not CheckBox)) { button.Disabled |= zoomIndex > _hd.WorldZoomCap; zoomIndex++; }
-            _effects.Set(_hd.Effects ?? HdEffects.Defaults, _busy);
-            _pages.OfferHd(_hd.Hd);
+            _effects.Set(_hd.Effects ?? HdEffects.Defaults, busy);
+            _pages.OfferHd(_hd.Hd && !HdArchiveWorks); // their samples would hold files of the old HD
             _screenPart.Visible = _hd.Hd;
             _screen.Select((int)_hd.Screen);
-            _screen.Disabled = _busy;
+            _screen.Disabled = busy;
             // The list of the screen takes its room from the monitor's, so the row keeps the panel's width.
             _monitorGap.CustomMinimumSize = new Vector2(_hd.Hd ? 8 : 32, 0);
             _monitorLabel.CustomMinimumSize = new Vector2(_hd.Hd ? 64 : 80, 30);
