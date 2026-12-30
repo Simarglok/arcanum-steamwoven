@@ -14,13 +14,15 @@ public sealed partial class QuestWorld
 {
     private string _bodiesStamp = "";
     private string _createdPartyLooked = "";
+    private string _ledLooked = "";
 
     private string CreatedPartyNow() => AreaCompanionTemplate.CreatedPartyEntities(Session, new(MapNumber), entity => Combat.Target(Session, entity) is { Dead: true });
 
-    // The viewer's SyncCreatedCompanions: a created critter that joined, left, died or showed itself outside a dialog changes the group in that frame, and the AI host with it: a destroyed one would else be asked for before the next frame.
-    private void SyncCreatedCompanions()
+    // The viewer's SyncCreatedCompanions, SyncLedMapNpcCompanions and SyncDestroyedCompanions: a created critter that joined, left, died or showed itself outside a dialog, a map NPC without a dialog that the hero leads now and a companion that a script destroyed change the group in that frame, and the AI host with it: a destroyed one would else be asked for before the next frame.
+    private void SyncCompanions()
     {
-        if (_companions is null || _bodies.Group is null || CreatedPartyNow() == _createdPartyLooked) return;
+        if (_companions is null || _bodies.Group is not { } group) return;
+        if (CreatedPartyNow() == _createdPartyLooked && LedSignature(LedEntities()) == _ledLooked && !group.HoldsDestroyed(Session)) return;
         CompanionsChanged();
         TakeChangedGroup();
     }
@@ -35,7 +37,8 @@ public sealed partial class QuestWorld
         Inventory.AttachFallenHolders(Session, map);
         _createdPartyLooked = CreatedPartyNow();
         var templates = AreaCompanionBodies.Included(Session, [.. _ownTemplates, .. visitors.Bodies, .. CreatedPartyTemplates(grid), .. led], speaker => Inventory.IsDeadNpc(Session, map, speaker.Row.Key));
-        var stamp = string.Join(",", templates.Select(t => t.Entity));
+        // A destroyed companion keeps its template (the group keeps its map row out of the scene) but has no body: the set of bodies changed.
+        var stamp = string.Join(",", templates.Select(t => AreaUseScriptHost.Destroyed(Session, t.Home.RuntimeMap, t.Entity) ? "gone " + t.Entity : t.Entity));
         if (_bodies.Group is not null && stamp == _bodiesStamp) return false;
         _bodiesStamp = stamp;
         // The viewer's NoteFallenCompanions: a companion that died is recorded where it fell before the group goes on without it.
@@ -50,7 +53,7 @@ public sealed partial class QuestWorld
     private void DriveCompanions()
     {
         if (Hero.Session is not AreaGridSession pc) return;
-        SyncCreatedCompanions();
+        SyncCompanions();
         if (_bodies.Drive(Session, pc.State, pc.State.Time, Area.Plan.Chart, Talk.State, _ai) is not { } frame) return;
         foreach (var (companion, result) in frame.Loyalty) Note(new("loyalty", ScriptOf(companion.Entity), $"{result.Disposition} {result.Step?.Kind}"));
         foreach (var (companion, cell) in frame.Driven.Entered)
