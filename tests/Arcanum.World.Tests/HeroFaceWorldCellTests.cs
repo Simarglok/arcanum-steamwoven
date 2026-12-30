@@ -11,7 +11,7 @@ public sealed class HeroFaceWorldCellTests
     private sealed class Hero(CellCoord cell) : IHeroActions
     {
         public int? Turned { get; private set; }
-        public HeroFacts Facts() => new(cell, -1, true, 0, false, false);
+        public HeroFacts Facts() => new(cell, -1, true, 0, false, false, false);
         public HeroInputOptions Options() => default!;
         public bool SetWalkTarget(CellCoord tile, bool run, bool held, bool slows) => throw new AssertFailedException("no walk");
         public void InterruptOrdinary(string why) => throw new AssertFailedException("no interrupt");
