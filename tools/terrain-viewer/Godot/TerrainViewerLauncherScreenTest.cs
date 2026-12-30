@@ -153,8 +153,10 @@ public partial class ViewerToolsApp
             await LauncherPressesAreCounted(stage, () => Show(Ready(), monitors: 2), require);
             await LauncherValuesAndPresses(stage, screen => Show(screen ?? Ready(), monitors: 2, archive: ExampleArchive()), require);
             await LauncherWorkHasTheScreen(stage, () => Show(Ready(), archive: ExampleArchive(30)), require);
+            await LauncherScreenShots(stage, Show, Ready, require);
 
-            // Every page whole and reached, in the states that change what stands on them.
+            // Every page whole and reached, in the states that change what stands on them. That is many thousand frames: a window, which waits for the screen, goes through the first state alone, without a screen all are.
+            var screenless = DisplayServer.GetName() == "headless";
             foreach (var (name, screen, hd, monitors, archive, update) in new (string, LauncherScreen, bool, int, LauncherHdArchiveScreen?, LauncherUpdateScreen?)[]
                      {
                          ("ready, HD on, two monitors", Ready(), true, 2, ExampleArchive(30), ExampleUpdate()),
@@ -163,10 +165,10 @@ public partial class ViewerToolsApp
                          ("a folder that is gone", ExampleScreen(new(GameFolderStatus.MissingFolder, System.IO.Path.Combine(directory, "a game that was moved to another disk"), GameFolderOrigin.Chosen), LauncherShowReason.FolderGone), false, 2, ExampleArchive(), ExampleUpdate(update => update.Begin(), update => update.Ended(LauncherUpdateStatus.CannotWrite))),
                      })
             {
+                if (!screenless && archive is not { Offer: not null }) continue;
                 Show(screen, hd, monitors, archive, update);
                 await LauncherFitsForSelfTest(panel, name, require, stage, hd && monitors == 2 ? EveryPage : null);
             }
-            await LauncherScreenShots(stage, Show, Ready, require);
         }
         finally { RemoveChild(window); window.QueueFree(); }
         GD.Print("ARC-UI-6744 self-test launcher screen PASS pages drawn from the model, presses counted, values, window rest, back, installation, reach and fit at two windows and three sizes of the text, with and without the margin of a television");
@@ -440,6 +442,7 @@ public partial class ViewerToolsApp
                 {
                     // The lower pages have the longest lists: with the pad's stage they are gone through at the smallest and the largest text.
                     if (stage is not null && !FivePages.Contains(shown) && chosen != PadLook.Usual && chosen.Text < 1.5) continue;
+                    if (stage is not null && DisplayServer.GetName() != "headless" && chosen != PadLook.Usual && chosen != new PadLook(1.5, true)) continue;
                     var at = $"{what}, {shown}, {size.X}x{size.Y}, text {chosen.Text * 100:0} %{(chosen.Television ? ", television" : "")}";
                     if (shown == LauncherPage.Folders) { panel.Open(LauncherPage.Game); panel.PickFromList(new("Choose a new or empty folder to unpack the game into", NewFolder: "Arcanum"), stage!.Folders, _ => { }); }
                     else panel.Open(shown);
@@ -591,7 +594,7 @@ public partial class ViewerToolsApp
                 stage.Panel.Open(LauncherPage.Screen); await stage.Press(JoyButton.A); await Shot("screen-values");
                 stage.Panel.Open(LauncherPage.HdEffects); await Shot("hd-effects");
                 stage.Panel.Open(LauncherPage.HdFonts); await Shot("hd-fonts");
-                stage.Screen.SetSteamTarget(@"C:\Users\Player\Games\Arcanum"); stage.Panel.Open(LauncherPage.Steam); await Shot("steam");
+                stage.Screen.SetSteamTarget(@"C:\Users\Player\Games\Arcanum"); stage.Panel.Open(LauncherPage.Game); await stage.Frames(); stage.Panel.Open(LauncherPage.Steam); await Shot("steam");
                 stage.Panel.Open(LauncherPage.Game); stage.Panel.PickFromList(new("Choose the folder of the installed game"), stage.Folders, _ => { }); await Shot("folders");
                 stage.Panel.Open(LauncherPage.Advanced); await stage.Frames(); stage.Panel.PressForSelfTest(new(LauncherSpot.Line, Line: new(LauncherLineId.Reset))); await Shot("reset"); await stage.Press(JoyButton.B);
                 show(ready(), true, 1, installing, null); await Shot("installing");

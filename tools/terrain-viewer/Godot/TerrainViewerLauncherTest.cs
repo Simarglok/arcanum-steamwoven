@@ -50,6 +50,7 @@ public partial class ViewerToolsApp
         while (!done())
         {
             require(clock.Elapsed < LauncherWaitLimit, $"{what} (waited {LauncherWaitLimit.TotalSeconds:0} s): {string.Join(" | ", _launcherPanel?.LinesForSelfTest() ?? [])}");
+            if (clock.Elapsed >= LauncherWaitLimit) return; // the screen's checks are collected, not thrown
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
     }
