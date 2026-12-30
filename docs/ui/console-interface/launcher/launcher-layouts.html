@@ -132,7 +132,7 @@ const Rows = {
     ...['data', 'modules', 'Players'].map((n, i) => ({ id: 'f' + (i + 2), name: n + '\\', kind: 'do', value: () => 'folder', btns: ['Open'], go: ['say:Opened ' + n + '.'], help: 'A folder.' })),
   ],
   advanced: [
-    { id: 'always', name: 'Show this screen', kind: 'pick', opts: ['When needed', 'At every start'], help: m => 'When needed: at the first start, when something is missing or a new build is out.' + byKey(m, ' Shift held at the start always opens it.') },
+    { id: 'always', name: 'Show this screen', kind: 'pick', opts: ['When needed', 'At every start'], help: m => 'When needed: at the first start, when something is missing or a new build is out.' + (m.dev === 'touch' ? '' : m.dev === 'pad' ? ' View held at the start always opens it.' : ' Shift held at the start always opens it.') },
     { id: 'look', name: 'Look for new builds', kind: 'pick', opts: OnOff, help: 'Asks GitHub once at every start. Nothing is downloaded without your press.' },
     { id: 'buildrow', name: 'This build', kind: 'do', value: () => 'alpha, 2026-12-20: newest', btns: ['Open its page'], go: ['say:The page of the builds opens in the browser.'], help: 'The page of the builds, for an install by hand.' },
     { id: 'hold', name: 'Hold to quit', kind: 'pick', opts: OnOff, help: m => m.dev === 'pad' || m.dev === 'touch' ? 'For the keyboard: holding the keys that close the window quits without the question.' : 'Holding Alt+F4 (Cmd+Q on a Mac) quits without the question.' },
