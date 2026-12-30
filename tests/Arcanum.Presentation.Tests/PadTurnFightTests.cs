@@ -231,6 +231,79 @@ public sealed partial class PadTurnTests
         Assert.IsFalse(player.Choice.Walks, "another game begins with the gait of the game");
     }
 
+    // The menu of a target whose skills all take four points of their own.
+    private static PadTargetEntry Entry(PadTargetOrder order, PadTurnMenu menu, int? act = null) => PadTurnWords.Entries(new(new(ObjectPressBranch.Inventory, HeroClickGoal.UseContainer))
+    {
+        Points = act, Lock = new(Points: 4), LockMyself = new(Points: 4), Pocket = new(Points: 4), Trap = new("Virgil", Points: 4), TrapMyself = new(Points: 4), FromHere = true,
+    }, menu).Single(entry => entry.Order == order);
+
+    [TestMethod]
+    public void The_lock_is_told_with_the_way_to_it_and_grey_when_the_points_end_before()
+    {
+        foreach (var (rules, fast) in Rounds)
+        {
+            var name = $"{rules} fast={fast}";
+            using var rich = new Fight(rules, run: true, fast: fast);
+            var open = rich.Plan.Use("thing", HeroClickGoal.UseContainer);
+            Assert.AreEqual((PadTurnOrder.Act, 3, 4, 1), (rich.Plan.UseSkill("thing") is { } plan ? (plan.Order, plan.WayCost, plan.BlowCost, plan.Left) : default), name);
+            Assert.AreEqual((false, "7 points"), Told(Entry(PadTargetOrder.PickLock, new(open, Lock: rich.Plan.UseSkill("thing")))), name);
+            // Five points open the chest, and the lock takes fatigue for the points that are missing: the entry says so.
+            using var tired = new Fight(rules, run: true, fast: fast, spent: 3);
+            open = tired.Plan.Use("thing", HeroClickGoal.UseContainer);
+            Assert.AreEqual(PadTurnOrder.Act, open!.Order, name);
+            Assert.AreEqual((false, "7 points, takes 2 fatigue"), Told(Entry(PadTargetOrder.PickLockMyself, new(open, Lock: tired.Plan.UseSkill("thing")))), name);
+            // Without fatigue to give the try would be refused after the way, and the turn lost.
+            using var spent = new Fight(rules, run: true, fast: fast, spent: 3, fatigue: 1);
+            open = spent.Plan.Use("thing", HeroClickGoal.UseContainer);
+            Assert.AreEqual(PadTurnOrder.Act, open!.Order, name + ": A may open it");
+            Assert.AreEqual((true, "too far for this turn"), Told(Entry(PadTargetOrder.PickLock, new(open, Lock: spent.Plan.UseSkill("thing")))), name);
+        }
+    }
+
+    [TestMethod]
+    public void A_pocket_far_away_is_grey_where_a_bow_reaches()
+    {
+        foreach (var (rules, fast) in Rounds)
+        {
+            using var far = new Fight(rules, foe: Cells(10), run: true, fast: fast, bow: true, range: 20);
+            var shot = far.Plan.Strike(far.FoeKey);
+            Assert.AreEqual((PadTurnOrder.Act, 0), (shot!.Order, shot.Way.Length), $"{rules} fast={fast}: the bow shoots from here");
+            Assert.AreEqual((true, "too far for this turn"), Told(Entry(PadTargetOrder.PickPocket, new(shot, Pocket: far.Plan.Steal(far.FoeKey)))), $"{rules} fast={fast}");
+            using var near = new Fight(rules, foe: Cells(4), run: true, fast: fast, bow: true, range: 20);
+            Assert.AreEqual((false, "7 points"), Told(Entry(PadTargetOrder.PickPocket, new(near.Plan.Strike(near.FoeKey), Pocket: near.Plan.Steal(near.FoeKey)))), $"{rules} fast={fast}");
+        }
+    }
+
+    [TestMethod]
+    public void A_trap_is_disarmed_from_afar_for_its_own_points()
+    {
+        foreach (var (rules, fast) in Rounds)
+        {
+            // The game takes no step for it, so also a trap that A cannot walk to is within reach.
+            using var rich = new Fight(rules, run: true, fast: fast);
+            Assert.AreEqual((false, "Virgil, 4 points"), Told(Entry(PadTargetOrder.Disarm, new(null, Trap: rich.Plan.Here(4)))), $"{rules} fast={fast}");
+            // Two points are enough to open what stands beside him, and without fatigue to give the disarming is refused and ends the turn.
+            using var spent = new Fight(rules, run: true, fast: fast, spent: 6, fatigue: 1);
+            Assert.AreEqual(PadTurnOrder.Act, spent.Plan.Here(2)!.Order, $"{rules} fast={fast}");
+            Assert.AreEqual((true, "too few points"), Told(Entry(PadTargetOrder.DisarmMyself, new(spent.Plan.Here(2), Trap: spent.Plan.Here(4)))), $"{rules} fast={fast}");
+        }
+    }
+
+    [TestMethod]
+    public void The_other_orders_of_the_menu_lose_no_turn_either()
+    {
+        using var fight = new Fight(run: true);
+        Assert.AreEqual((PadTurnOrder.Act, 0, 0), (fight.Plan.Use("thing", HeroClickGoal.Talk) is { } talk ? (talk.Order, talk.WayCost, talk.BlowCost) : default), "a word from four cells away takes nothing");
+        Assert.IsNull(fight.Plan.UseSkill("nothing"));
+        using var spent = new Fight(run: true, spent: 6, fatigue: 1);
+        var refused = spent.Plan.Here(5);
+        Assert.AreEqual((true, "too few points"), Told(Entry(PadTargetOrder.FromHere, new(refused))), "without walking up it is what A does");
+        Assert.AreEqual("too few points", new PadTurnMenu(null, Attack: refused).Refuses(PadTargetOrder.Attack));
+        Assert.IsNull(new PadTurnMenu(fight.Plan.Use("thing", HeroClickGoal.UseContainer)).Refuses(PadTargetOrder.FromHere));
+    }
+
+    private static (bool, string) Told(PadTargetEntry entry) => (entry.Grey, entry.Detail);
+
     [TestMethod]
     public void The_reach_is_found_in_parts_from_the_hero_outwards()
     {

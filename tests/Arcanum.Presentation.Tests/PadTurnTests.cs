@@ -85,7 +85,7 @@ public sealed partial class PadTurnTests
             ground ??= new();
             _actor.AreaOccupancy = () => new AreaOccupancy([], [FoeCell]);
             _actor.Configure(ground.Steps(), SimulationTime.At(0), StepDuration.Of(1, 4), chart: new AreaChart(0, 0, Start, "TEST"), start: Start);
-            _live = new QuestHeroLive(Session, _actor, name => name == "thing" ? Cells(4) : null, _ => false, advance => { if (!fast) Round!.ObserveRunSteps(advance); }) { AttackPorts = this, AttackGoal = () => _goal, FastTurnBased = fast };
+            _live = new QuestHeroLive(Session, _actor, name => name == "thing" ? Cells(4) : name == _f.A ? FoeCell : null, _ => false, advance => { if (!fast) Round!.ObserveRunSteps(advance); }) { AttackPorts = this, AttackGoal = () => _goal, FastTurnBased = fast };
             _live.UseGait(run ? MovementGait.Run : MovementGait.Walk);
             _step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => null), null, null, null, null, null, () => _live.Runs) };
             _world = new(AreaAiHostRebindTests.Map, () => AreaCombatScan.Order([new(SessionCombatant.Hero, Start, 0, null), new(Foe, Cells(2), 0, FoeKey)]),
