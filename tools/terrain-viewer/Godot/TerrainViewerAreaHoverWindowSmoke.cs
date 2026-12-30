@@ -291,6 +291,7 @@ public partial class ViewerToolsApp
             HoverReleaseForSelfTest(); HoverAtForSelfTest(null);
             var portraitSeen = await PortraitHoverStageAsync(_areaSession, Require);
             GD.Print($"ARC-UI-1281 native-smoke hover-portrait {portraitSeen}");
+            var groundSeen = await GroundHoverStageAsync(_areaSession, Require, capture);
             GD.Print($"ARC-UI-3136 native-smoke hover-art-tip {await ArtTipStageAsync(Require)}");
             _messageLog.ClearHover();
             // A window with no hoverable body of any kind (the generated wilderness has none) has nothing to observe: NONE, not a failure.
@@ -301,7 +302,7 @@ public partial class ViewerToolsApp
             // A click-through body (OF_CLICK_THROUGH) is never the pick, so it is neither highlighted nor described (OH1).
             var through = area.Plan.Commands.FirstOrDefault(c => c.Identity is { } id && index.Contains(id) && AreaHoverIndex.ClickThrough(index.Row(id)));
             Require(through is null || index.Bodies.All(c => c.Identity != through.Identity), "click-through bodies are not pickable");
-            GD.Print($"ARC-UI-057 native-smoke hover-window PASS map={_readyMapName} {string.Join(" ", seen)} click-through={(through is null ? "none" : "skipped")} ring={ringSeen} {portraitSeen}");
+            GD.Print($"ARC-UI-057 native-smoke hover-window PASS map={_readyMapName} {string.Join(" ", seen)} click-through={(through is null ? "none" : "skipped")} ring={ringSeen} {portraitSeen} {groundSeen}");
         }
         finally
         {

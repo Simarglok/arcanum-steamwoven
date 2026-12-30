@@ -81,9 +81,10 @@ public partial class ViewerToolsApp
         Require(pile.Items.All(item => !map.TryGetRow(item.Entity, out var row) || !_groundBodies.ContainsKey(row.Key)), "its items are not drawn on the ground");
         Require(AreaInventoryTargetOf(key) is { Kind: AreaInventoryTargetKind.JunkPile } target && target.Entity == pile.Entity, "picked as a junk pile");
 
+        for (long until = 0; _hoverNames is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
         OpenInventory(pile.Entity);
-        Require(InventoryOpen && _inventoryPanel!.ViewForSelfTest is { } view && view.Loot.Count == pile.Items.Count && view.HolderTitle == AreaInventoryHost.JunkPileTitle,
-            "the loot window lists the pile's items");
+        Require(InventoryOpen && _inventoryPanel!.ViewForSelfTest is { } view && view.Loot.Count == pile.Items.Count && view.HolderTitle == HoverIndex()!.Name(key) && view.HolderTitle != AreaInventoryHost.JunkPileTitle,
+            $"the loot window lists the pile's items under the name the hover gives it: '{_inventoryPanel?.ViewForSelfTest?.HolderTitle}' and '{HoverIndex()?.Name(key)}', {_inventoryPanel?.ViewForSelfTest?.Loot.Count} of {pile.Items.Count}, names {_hoverNames?.Status}");
         Require(AreaEvents.LootWindowShowsContainer, "the open pile holds the items' decay");
         var given = await GiveCoinsThroughWindowAsync(Require);
         var first = pile.Items[0].Entity;
