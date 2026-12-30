@@ -167,6 +167,7 @@ public partial class ViewerToolsApp
         "pad-target",
         "pad-target-menu",
         "pad-town",
+        "stick-walk",
         "press-ladder",
         "weapon-hit",
         "encounters",

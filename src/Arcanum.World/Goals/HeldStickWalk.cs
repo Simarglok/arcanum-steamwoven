@@ -1,0 +1,67 @@
+using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
+
+namespace Arcanum.World;
+
+/// <summary>One frame of the stick that walks the hero.</summary>
+/// <param name="Direction">The stick's direction; null: it rests, or the frame holds the hero.</param>
+/// <param name="Held">The stick walked him in the last frame.</param>
+/// <param name="Runs">The gait the stick chose; null leaves it to the game's option.</param>
+/// <param name="Cell">The chart cell he stands on, or the one his step under way enters.</param>
+/// <param name="Walks">A walk of his is on the goal table.</param>
+/// <param name="InRound">A round runs: a new way costs him points, so he walks straight and only the clock asks again.</param>
+public readonly record struct HeldStickFrame(NeighborDirection? Direction, bool Held, bool? Runs, CellCoord Cell, bool Walks, bool InRound);
+
+/// <summary>What the frame asks of the hero: nothing, the end of his walk, or a walk to <paramref name="Target"/> (null: no cell lies ahead). <paramref name="Turned"/>: a new push or another direction.</summary>
+public readonly record struct HeldStickAnswer(HeroInputRules.HeldStickAction Action, CellCoord? Target = null, bool Turned = false);
+
+/// <summary>The hero's steps, and whether a door that is shut stands on the edge a step crosses.</summary>
+public readonly record struct HeldStickGround(IRouteStepSource Steps, Func<CellCoord, NeighborDirection, bool> ShutDoor);
+
+/// <summary>
+/// The stick as a held walk: it asks when it is pushed, when it turns or changes the gait, and every 250 ms as the original's held button does. Outside a round it also leads him round small obstacles (<see cref="HeldWay"/>), with a request
+/// at every cell where the way turns, and asks again soon after his walk ended for another reason than the stick, as long as a step is free.
+/// </summary>
+/// <param name="ground">The ground the hero walks on now.</param>
+public sealed class HeldStickWalk(Func<HeldStickGround> ground)
+{
+    /// <summary>Milliseconds between two looks for a way while the hero stands with the stick held.</summary>
+    public const int LookMs = 100;
+
+    private (NeighborDirection Direction, bool? Runs, double At)? _asked;
+    // Where he was at the last look, when that was, and the way it found (null: he stands before something he cannot go round).
+    private (CellCoord Cell, double At, NeighborDirection? Way)? _looked;
+    private int _side;
+
+    /// <summary>The next frame is a new push (another map, another session).</summary>
+    public void Forget() { _asked = null; _looked = null; _side = 0; }
+
+    /// <summary>One frame at <paramref name="nowMs"/> of the world's clock.</summary>
+    public HeldStickAnswer Frame(in HeldStickFrame frame, double nowMs)
+    {
+        var action = HeroInputRules.HeldStick(frame.Direction, frame.Held, _asked?.Direction, nowMs - _asked?.At, gaitChanged: _asked?.Runs != frame.Runs);
+        if (frame.Direction is not { } stick) { Forget(); return new(action); }
+        var turned = !frame.Held || _asked?.Direction != stick;
+        if (turned) { _looked = null; _side = 0; }
+        var asks = action == HeroInputRules.HeldStickAction.Ask;
+        var stepped = _looked is { } last && last.Cell != frame.Cell;
+        if (!asks && (frame.InRound || !stepped && (frame.Walks || nowMs - _looked?.At < LookMs))) return new(HeroInputRules.HeldStickAction.None);
+        if (stepped && _looked is { Way: { } went }) _side = HeldWay.SideAfter(stick, went);
+        var source = ground();
+        var before = _looked?.Way;
+        var way = frame.InRound ? stick : Way(source, frame.Cell, stick);
+        _looked = (frame.Cell, nowMs, way);
+        // Straight on the walk under way goes there by itself. Before something he cannot go round only the clock asks, which turns him to it.
+        if (!asks && (way is null || frame.Walks && way == stick && before == stick)) return new(HeroInputRules.HeldStickAction.None);
+        _asked = (stick, frame.Runs, nowMs);
+        return new(HeroInputRules.HeldStickAction.Ask, HeroInputRules.HeldWalkTarget(frame.Cell, way ?? stick, source.Steps.Contains), turned);
+    }
+
+    private NeighborDirection? Way(in HeldStickGround at, CellCoord cell, NeighborDirection stick) =>
+        at.Steps.Assess(cell, stick) == RouteStepVerdict.Open ? stick : DoorAhead(at, cell, stick) ? null : HeldWay.Next(at.Steps, cell, stick, _side, at.ShutDoor);
+
+    // A door he pushes at is no obstacle to go round, on either edge of a diagonal push: he stays before it.
+    private static bool DoorAhead(in HeldStickGround at, CellCoord cell, NeighborDirection stick) => ((int)stick & 1) == 1 ? at.ShutDoor(cell, stick)
+        : at.ShutDoor(cell, (NeighborDirection)(((int)stick + 1) % 8)) || at.ShutDoor(cell, (NeighborDirection)(((int)stick + 7) % 8));
+}

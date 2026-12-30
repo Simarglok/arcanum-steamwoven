@@ -80,6 +80,19 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
         };
     }
 
+    /// <summary>Whether a door that is shut stands on the edge a cardinal step crosses: one the walker cannot open, or one <paramref name="closed"/> names between two neighbouring chart cells.</summary>
+    public bool ShutDoorOn(CellCoord from, NeighborDirection direction, Func<CellCoord, CellCoord, bool> closed)
+    {
+        ArgumentNullException.ThrowIfNull(closed);
+        if (!Contains(from)) return false;
+        if (((int)direction & 1) == 1 && Snapshot.FirstBlocker(Chart.ToWorld(from), GridReplay.MapDirection(direction), windowsBlock: false, portals?.Invoke(), _ => false, _ => false) == AreaStepBlocker.Portal) return true;
+        bool crosses;
+        var outer = Hold();
+        try { crosses = Assessment(from, direction, outer).Portals.Count > 0; }
+        finally { Release(outer); }
+        return crosses && closed(from, RoutePlanner.Neighbor(from, direction));
+    }
+
     /// <summary>ARC-WORLD-073 (ledger DC4): a refused step whose deciding blocker is an object other than a wall or portal (a container,
     /// scenery, a trap, a critter or a live actor), which drops the tile from the request's search on a cardinal step.</summary>
     public bool StepRefusedByObject(CellCoord from, NeighborDirection direction)
