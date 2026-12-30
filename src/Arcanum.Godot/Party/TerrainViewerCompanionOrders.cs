@@ -17,8 +17,8 @@ public partial class TerrainViewerApp
 {
     private protected AreaFollowerPortraits? _followerPortraits;
     // A portrait walk order waiting for its tile, or (ARC-WORLD-117) an attack order waiting for its object (the original's target
-    // cursor); any non-modifier key, a modal window, focus loss, another menu choice or a rebuilt group drops it.
-    private protected (string Entity, CompanionOrderType Type)? _pendingOrder;
+    // cursor); any non-modifier key, a modal window, focus loss, another menu choice or a rebuilt group drops it. Without an entity it is for everyone.
+    private protected (string? Entity, CompanionOrderType Type)? _pendingOrder;
     // The portraits' last state (session, revision, group, modal), so a frame with nothing new does not rebuild them.
     private protected (ObjectMark? Session, long Revision, ObjectMark? Group, bool Modal, bool Held, ObjectMark? Names, ObjectMark? Combat)? _portraitStamp;
     // ARC-DEV-337 (B52): the process frame from which a shown follower without life values is asked again (null: none is missing). The stamp holds no
@@ -321,30 +321,7 @@ public partial class TerrainViewerApp
         }
         if (type is CompanionOrderType.WalkHere or CompanionOrderType.Attack)
         {
-            // OL1: the target cursor does not open for a dead or unconscious PC.
-            if (HeroCannotPickOrderTarget)
-            {
-                _companionNotice = $"{AreaCompanionOrders.Label(item)}: not while the hero is dead or unconscious";
-                RefreshReadyStatus();
-                return;
-            }
-            // ARC-DEV-110 (MIG16 S3): the order waiting for its target is interface mode 18 (follower order) on the viewer's stack. The
-            // mode is an overlay pushed over the top, so the other target modes are left first (the viewer takes one press at a time).
-            var word = AreaCompanionOrders.Label(item);
-            CancelSpellTargeting($"a {word} order took the next press");
-            CancelArmedLockpicks($"a {word} order took the next press");
-            CancelPickPocket($"a {word} order took the next press");
-            CancelDisarm($"a {word} order took the next press");
-            if (!OpenOverlayMode(InterfaceMode.FollowerOrder, _ => _pendingOrder = null))
-            {
-                _companionNotice = $"{word}: not ready (the interface mode did not open)";
-                RefreshReadyStatus();
-                return;
-            }
-            // The HUD's companion status names the pending order while it waits.
-            _pendingOrder = (entity, type);
-            _companionNotice = null;
-            RefreshReadyStatus();
+            AwaitOrderTarget(entity, type, AreaCompanionOrders.Label(item));
             return;
         }
         if (PortraitOrderLabel(item) is not { } label)
@@ -354,6 +331,44 @@ public partial class TerrainViewerApp
             return;
         }
         IssueAreaOrder("portrait", new(type, CompanionOrderAddressing.Portrait, [], entity, label));
+    }
+
+    /// <summary>The next press gives the order its tile or its object.</summary>
+    /// <param name="entity">The follower it is for; null: everyone.</param>
+    private void AwaitOrderTarget(string? entity, CompanionOrderType type, string word)
+    {
+        // OL1: the target cursor does not open for a dead or unconscious PC.
+        if (HeroCannotPickOrderTarget)
+        {
+            _companionNotice = $"{word}: not while the hero is dead or unconscious";
+            RefreshReadyStatus();
+            return;
+        }
+        // ARC-DEV-110 (MIG16 S3): the order waiting for its target is interface mode 18 (follower order) on the viewer's stack. The
+        // mode is an overlay pushed over the top, so the other target modes are left first (the viewer takes one press at a time).
+        CancelSpellTargeting($"a {word} order took the next press");
+        CancelArmedLockpicks($"a {word} order took the next press");
+        CancelPickPocket($"a {word} order took the next press");
+        CancelDisarm($"a {word} order took the next press");
+        if (!OpenOverlayMode(InterfaceMode.FollowerOrder, _ => _pendingOrder = null))
+        {
+            _companionNotice = $"{word}: not ready (the interface mode did not open)";
+            RefreshReadyStatus();
+            return;
+        }
+        // The HUD's companion status names the pending order while it waits.
+        _pendingOrder = (entity, type);
+        _companionNotice = null;
+        RefreshReadyStatus();
+    }
+
+    /// <summary>The order of a key F1 to F6 (0 to 5) without a pointer: walk and attack wait for their target as an order of the menu does, the others go out at once.</summary>
+    private void OrderEveryone(int preset)
+    {
+        CancelPendingOrder("another order");
+        if (!OrderInputOpen || _areaSession is not { } session || CompanionOrderRules.Preset(preset, session.Rules.Orders) is not { All: true, Type: var type }) return;
+        if (type is CompanionOrderType.WalkHere or CompanionOrderType.Attack) AwaitOrderTarget(null, type, PendingOrderWord(type));
+        else IssueAreaOrder("everyone", new(type, CompanionOrderAddressing.All, []));
     }
 
     /// <summary>ARC-UI-1975 (FP10): the label of a menu row's order, the message of the file the menu draws (the project's words without it); null: the row has no message, so no order.</summary>
@@ -395,6 +410,13 @@ public partial class TerrainViewerApp
         {
             _companionNotice = $"{PendingOrderWord(pending.Type)} order cancelled: the hero is dead or unconscious";
             RefreshReadyStatus();
+            return true;
+        }
+        if (entity is null)
+        {
+            var attacks = pending.Type == CompanionOrderType.Attack;
+            if (PressedCell(screen) is var tile && !attacks && tile is null) { _companionNotice = "walk: no tile there"; RefreshReadyStatus(); return true; }
+            IssueAreaOrder("everyone", new(pending.Type, CompanionOrderAddressing.All, [], Tile: tile) { Target = attacks ? OrderTarget(AreaObjectAtScreen(screen)) : null });
             return true;
         }
         if (pending.Type == CompanionOrderType.Attack)

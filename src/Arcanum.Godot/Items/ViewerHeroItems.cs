@@ -24,6 +24,7 @@ internal interface IInventoryWindowPort
     AreaInventoryView InventoryView(string? holder);
     /// <summary>The status line of the program is written anew.</summary>
     void RefreshReadyStatus();
+    ISessionItemTriggers? ItemTriggersNow();
 }
 
 /// <summary>What <see cref="ViewerHeroItems"/> asks of the client.</summary>
@@ -31,7 +32,6 @@ internal interface IHeroItemsPort : IInventoryWindowPort
 {
     /// <summary>The open window is drawn again with the text in its status line.</summary>
     void ShowStatus(string? holder, string text);
-    ISessionItemTriggers? ItemTriggersNow();
     /// <summary>A wear the player asked for, with the art test of the hero's body.</summary>
     EquipmentMutationResult HeroWear(GameSessionOwner session, string item, EquipmentSlot slot, SessionWearableItem wearable, ISessionItemTriggers? triggers);
     /// <summary>What the item window says of an item; null when it says nothing.</summary>

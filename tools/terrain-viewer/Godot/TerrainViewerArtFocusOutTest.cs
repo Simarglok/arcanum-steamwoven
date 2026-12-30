@@ -138,7 +138,7 @@ public static partial class TerrainViewerSelfTest
             var combatHud = new AreaCombatHud(); combatHud.EndTurnPressed += () => third++; combatHud.EndTurnReleased += _ => third++;
             var logbook = new AreaLogbookArtView(); logbook.TabRequested += _ => third++; logbook.CloseRequested += () => third++; logbook.SoundRequested += _ => third++;
             var reading = new AreaReadingArtView(); reading.CloseRequested += () => third++; reading.PageRequested += _ => third++;
-            var hotkeys = new AreaHotkeyBarView(); hotkeys.RecentPressed += _ => third++; hotkeys.RecentReleased += (_, _) => third++; hotkeys.SlotClicked += _ => third++; hotkeys.ItemReleased += _ => third++; hotkeys.DragReleased += (_, _) => third++;
+            var hotkeys = new AreaHotkeyBarView(); hotkeys.RecentPressed += _ => third++; hotkeys.RecentReleased += (_, _) => third++; hotkeys.SlotClicked += _ => third++; hotkeys.ItemReleased += _ => third++; hotkeys.DragReleased += (_, _, _) => third++;
             var grid = new AreaInventoryGridArea();
             grid.SoundRequested += _ => third++; grid.CycleRequested += _ => third++; grid.StatRequested += _ => third++; grid.ArrangeRequested += () => third++; grid.TakeAllRequested += () => third++; grid.DropRequested += _ => third++;
             foreach (var (view, field, held, none) in new (Control, string, object, object?)[]
