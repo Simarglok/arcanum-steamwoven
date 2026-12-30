@@ -62,7 +62,7 @@ public static class PadSlots
     public const int Near = 4, All = HotkeyRules.Entries, WithLast = All + HotkeyRules.RecentActions;
 
     /// <summary>What an empty slot answers.</summary>
-    public static string HowToFill(GlyphFamily family) => $"Nothing lies on this button. In the bag or on the page of spells {ControllerGlyphs.Label(family, ControllerButtons.Y)} puts the thing or the spell in focus on it, on the page Character {ControllerGlyphs.Label(family, ControllerButtons.X)} the skill.";
+    public static string HowToFill(GlyphFamily family) => $"Empty. Fill it in the bag or on the page of spells with {ControllerGlyphs.Label(family, ControllerButtons.Y)}, or on the page Character with {ControllerGlyphs.Label(family, ControllerButtons.X)}.";
     /// <summary>The game remembers here what was chosen from the list of the spells or of the skills, and not what a slot did.</summary>
     public const string NothingYet = "Nothing was chosen from the lists of spells and skills yet.";
 
