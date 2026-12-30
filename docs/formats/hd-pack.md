@@ -615,6 +615,13 @@ name. It holds no date, so the same HD gives the same `listSha256` whenever the 
 Names below the pack folder and the kit folder follow the pack's portable paths (ASCII letters, digits, `_`, `-` and inner dots, at most 8 segments of 64 and 200
 characters, no Windows device name), but capitals are allowed (`INDEX.md`); no two differ only in capitals. At most 200,000 files and 16 GiB.
 
+### The description beside the archive (ARC-DEV-6659)
+
+`steamwoven-hd.json` in the same folder lets the launcher name an archive that it may not open, because a cloud program may hold it. It has `schema` 1, `kind`
+`arcanum-steamwoven-hd-archive-note`, `archive` with `file` (`steamwoven-hd.zip`) and `bytes` (the size of that file), and `description`, the content of `steamwoven-hd.json` inside
+the archive. `HdArchive.ReadBeside` reads at most 64 KB and takes it as untrusted: a wrong field is the same as no file. It is only a hint: an install reads the description inside the
+archive. When `bytes` is not the size of the archive, one of the two has not arrived yet, and the archive is not offered.
+
 ### Installing the archive (ARC-DEV-6658)
 
 `HdArchive` reads the format, `HdArchiveInstaller` installs it into the game's user folder; both are Godot-free

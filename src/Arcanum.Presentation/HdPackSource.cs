@@ -120,17 +120,32 @@ public sealed class HdFileProbe : IHdFileProbe
 
     /// <summary>Whether a file the player chose lies only in the cloud: reading it would wait for a download. Windows marks such a file, macOS says so in its listing;
     /// a cloud program that does neither is not seen here.</summary>
-    public static bool IsOnlineOnly(string file)
+    public static bool IsOnlineOnly(string file) => Place(file) == HdFilePlace.CloudOnly;
+
+    /// <summary>Where the bytes of a file are, from its marks alone: nothing of it is read. On Windows a file without such a mark is only taken as here on a disk whose files can
+    /// carry one (NTFS, ReFS) or on a stick: Google Drive's own disk (its streaming mode, a FAT32 one) marks nothing, and a folder may be a link to it. (ARC-DEV-6659)</summary>
+    public static HdFilePlace Place(string file)
     {
         const FileAttributes recallOnOpen = (FileAttributes)0x40000, recallOnRead = (FileAttributes)0x400000;
         try
         {
-            if (OperatingSystem.IsWindows()) return (File.GetAttributes(file) & (FileAttributes.Offline | recallOnOpen | recallOnRead)) != 0;
+            if (OperatingSystem.IsWindows())
+                return (File.GetAttributes(file) & (FileAttributes.Offline | recallOnOpen | recallOnRead)) != 0 ? HdFilePlace.CloudOnly : MarksCloudFiles(file) ? HdFilePlace.Here : HdFilePlace.Unknown;
+            if (!OperatingSystem.IsMacOS()) return HdFilePlace.Unknown;
             // The flags are the fifth column of the file's own line, before any name.
-            return OperatingSystem.IsMacOS() && ListDirectory(file) is { } line && line.Split(' ', 6, StringSplitOptions.RemoveEmptyEntries) is { Length: > 4 } columns
-                && columns[4].Split(',').Contains("dataless");
+            if (new FileInfo(file).LinkTarget is not null || ListDirectory(file) is not { } line || line.Split(' ', 6, StringSplitOptions.RemoveEmptyEntries) is not { Length: > 4 } columns) return HdFilePlace.Unknown;
+            return columns[4].Split(',').Contains("dataless") ? HdFilePlace.CloudOnly : HdFilePlace.Here;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return HdFilePlace.Unknown; }
+    }
+
+    private static bool MarksCloudFiles(string file)
+    {
+        if (new FileInfo(file).LinkTarget is not null) return false;
+        for (var folder = Directory.GetParent(file); folder is not null; folder = folder.Parent)
+            if (folder.LinkTarget is not null) return false;
+        return Path.GetPathRoot(file) is { Length: > 0 } root && !root.StartsWith(@"\\", StringComparison.Ordinal) && new DriveInfo(root) is var drive
+            && (drive.DriveType == DriveType.Removable || drive.DriveType == DriveType.Fixed && drive.DriveFormat is "NTFS" or "ReFS");
     }
 
     // null: the listing could not run (the caller decides: a cloud folder fails closed, a local one is taken as here).

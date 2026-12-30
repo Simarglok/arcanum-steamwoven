@@ -247,7 +247,7 @@ public partial class LauncherPanel : CanvasLayer
                     + "The game folder is only read, never written; if the original game never ran, the first Play prepares its prototype files (about half a minute). "
                     + "\"Install from GOG installer…\" unpacks setup_arcanum_….exe with the free innoextract tool into a new folder.";
         var settings = new VBoxContainer { Name = "SettingsPage" };
-        foreach (var control in new Control[] { _reason, _file, _folder, _candidates, chooseRow, _steamGuide, rulesRow, _hd1, _hdPack, hdArchiveMessage, _hdZoom, _hdNote, startRow, MakeQuitRow(dark), _renderThread, _debugMode }) settings.AddChild(control);
+        foreach (var control in new Control[] { _reason, _file, _folder, _candidates, chooseRow, _steamGuide, rulesRow, _hd1, _hdPack, _hdFolder, hdArchiveMessage, _hdZoom, _hdNote, startRow, MakeQuitRow(dark), _renderThread, _debugMode }) settings.AddChild(control);
         _pages.Add("Settings", "Settings", settings, ofHd: false);
         _pages.Add("HdEffects", "HD effects", _effects, ofHd: true);
         _pages.Add("HdFonts", "HD fonts", _fonts, ofHd: true);

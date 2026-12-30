@@ -36,7 +36,7 @@ public sealed record HdArchiveLimits
 /// </summary>
 public static class HdArchive
 {
-    public const string Kind = "arcanum-steamwoven-hd-archive", ListKind = Kind + "-files";
+    public const string Kind = "arcanum-steamwoven-hd-archive", ListKind = Kind + "-files", NoteKind = Kind + "-note";
     public const string HeadFile = "steamwoven-hd.json", ListFile = "steamwoven-hd-files.json";
     /// <summary>The two folders in the archive and in the game's user folder.</summary>
     public const string PacksFolder = "hd-packs", KitFolder = "steamwoven-ui/baked";
@@ -76,6 +76,29 @@ public static class HdArchive
         catch (HdFormatException error) { return (error.Error == HdFormatError.UnsupportedSchema ? HdArchiveHead.OtherVersion : HdArchiveHead.NotAnArchive, null); }
     }
 
+    /// <summary>The description that lies beside an archive (<see cref="HeadFile"/> in the same folder) and the size of the archive it speaks of; null without a readable one.
+    /// It is untrusted like the archive and only a hint: an install reads the archive's own. (ARC-DEV-6659)</summary>
+    public static (HdArchiveDescription Description, long ArchiveBytes)? ReadBeside(string archive, HdArchiveLimits? limits = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(archive);
+        try
+        {
+            var note = new FileInfo(Path.Combine(Path.GetDirectoryName(archive) ?? "", HeadFile));
+            if (!note.Exists || note.LinkTarget is not null || note.Length is 0 or > MaxHeadBytes) return null;
+            var raw = new byte[MaxHeadBytes + 1]; // the file may be another one by now
+            int read;
+            using (var file = new FileStream(note.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 1)) read = file.ReadAtLeast(raw, raw.Length, throwOnEndOfStream: false);
+            if (read > MaxHeadBytes) return null;
+            using var document = JsonDocument.Parse(raw.AsMemory(0, read), HdJson.Options);
+            var root = HdJson.Object(document.RootElement, "note", ["schema", "kind", "archive", "description"]);
+            HdJson.Schema(root, NoteKind);
+            var described = HdJson.Object(root["archive"], "note.archive", ["file", "bytes"]);
+            if (HdJson.String(described["file"], "note.archive.file") != Path.GetFileName(archive)) return null;
+            return (Parse(root["description"], limits ?? new()), HdJson.Long(described["bytes"], "note.archive.bytes", 1, long.MaxValue));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or HdFormatException) { return null; }
+    }
+
     /// <summary>The note of the installed HD, or null when it does not read.</summary>
     internal static HdArchiveDescription? ParseNote(byte[] raw)
     {
@@ -90,8 +113,10 @@ public static class HdArchive
     private static HdArchiveDescription Parse(JsonElement element, HdArchiveLimits limits)
     {
         // The version first: a later one may have other fields.
-        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty("kind", out _) || !element.TryGetProperty("schema", out _)) throw HdJson.Invalid("archive", "is no description");
-        HdJson.Schema(HdJson.Properties(element, "archive").DistinctBy(p => p.Name).ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal), Kind);
+        if (element.ValueKind != JsonValueKind.Object) throw HdJson.Invalid("archive", "is no description");
+        var named = HdJson.Properties(element, "archive").DistinctBy(p => p.Name).ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
+        if (!named.ContainsKey("kind") || !named.ContainsKey("schema")) throw HdJson.Invalid("archive", "is no description");
+        HdJson.Schema(named, Kind);
         var root = HdJson.Object(element, "archive", ["schema", "kind", "createdUtc", "pack", "kit", "files"]);
         var pack = HdJson.Object(root["pack"], "archive.pack", ["id", "manifestSha256", "fontsSha256"]);
         var kit = HdJson.Object(root["kit"], "archive.kit", ["sha256", "steps"]);

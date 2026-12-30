@@ -96,6 +96,17 @@ public sealed class LauncherSettingsTests
             Assert.IsTrue(badFound.Settings.FoundUpdate is null && badFound.Defaulted.Contains("updateFound"), wrong);
         }
 
+        // The folder of the HD archives; nothing is written without one, and a reset keeps it. (ARC-DEV-6659)
+        Assert.IsFalse(JsonNode.Parse(LauncherSettingsCodec.Serialize(LauncherSettings.Defaults))!.AsObject().ContainsKey("hdArchiveFolder"));
+        var watching = LauncherSettings.Defaults with { HdArchiveFolder = System.IO.Path.GetTempPath() };
+        Assert.AreEqual(watching, Read(LauncherSettingsCodec.Serialize(watching)), "the folder round-trips");
+        Assert.AreEqual(watching.HdArchiveFolder, LauncherSettings.DefaultsKeeping(watching).HdArchiveFolder);
+        foreach (var wrong in new[] { "1", "\"\"", "\"relative/folder\"" })
+        {
+            var badFolder = LauncherSettingsCodec.Deserialize($$"""{"schema":1,"hdArchiveFolder":{{wrong}}}""");
+            Assert.IsTrue(badFolder.Settings.HdArchiveFolder is null && badFolder.Defaulted.Contains("hdArchiveFolder"), wrong);
+        }
+
         // ARC-UI-4332: the HD text font; Alegreya SemiBold unless the file says another known one.
         Assert.AreEqual(HdTextFontChoice.Alegreya, LauncherSettings.Defaults.HdTextFont);
         Assert.AreEqual("alegreya", (string)JsonNode.Parse(LauncherSettingsCodec.Serialize(LauncherSettings.Defaults))!["hdTextFont"]!);
