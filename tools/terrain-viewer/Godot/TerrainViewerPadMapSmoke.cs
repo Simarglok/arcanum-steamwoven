@@ -45,7 +45,14 @@ public partial class ViewerToolsApp
         }
         Task Mouse() { clock += 2.5; return Send(new InputEventMouseMotion { Position = new(400, 300), GlobalPosition = new(400, 300), Relative = new(40, 0) }); }
         // The area clock goes `more` ms further than the frame: the journey's steps are due by it.
-        async Task Pass(long more = 0) { skew += more; await Frames(1); TickAreaClock((long)Time.GetTicksMsec() + skew); ProcessAreaAi(); Require(SettleSectorChartForSmoke(), "the sector chart settles"); }
+        // With `held` it stands where the last frame left it, however long this one took.
+        async Task Pass(long more = 0, bool held = false)
+        {
+            skew += more; await Frames(1);
+            var now = (long)Time.GetTicksMsec();
+            if (held) skew = _clockHostMs - now;
+            TickAreaClock(now + skew); ProcessAreaAi(); Require(SettleSectorChartForSmoke(), "the sector chart settles");
+        }
         bool OnMap() => _pad.Layers.Layers[0] is PadLandMapPage && WorldMapOpen;
         string Told() => _pad.Layers.Notice!() ?? string.Empty;
         async Task OpenMap()
@@ -57,7 +64,12 @@ public partial class ViewerToolsApp
         }
         async Task Landed(string what)
         {
-            for (long until = 0; (WorldMapOpen || _mapHandoff is not null) && SmokeWaiting(ref until, 300_000);) await Pass(_worldMap is { Travelling: true } ? WorldJourney.StepRealMs : 0);
+            for (long until = 0; (WorldMapOpen || _mapHandoff is not null) && SmokeWaiting(ref until, 300_000);)
+            {
+                // The clock stands while the land loads: the map's lock after an encounter would run out on a busy Mac, and who was met would begin the fight.
+                var travels = _worldMap is { Travelling: true };
+                await Pass(travels ? WorldJourney.StepRealMs : 0, held: !travels);
+            }
             Require(!WorldMapOpen && _mapHandoff is null && ReferenceEquals(_areaSession, session), $"{what}: the hero landed and the session is carried");
             await Frames(3);
             Require(_pad.Layers.Top.Layer.Id == PadLayer.World, $"{what}: the pad is in the world: {_pad.Layers.Top.Layer.Id}");
@@ -77,7 +89,7 @@ public partial class ViewerToolsApp
             (_controllerClockForSelfTest, _worldFocusSimulationForSelfTest, _worldFocused, _gameBarForSelfTest) = (() => clock, true, true, true);
             SelectSimulatedPadForSelfTest();
             _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
-            await Press(JoyButton.LeftStick);
+            await Press(JoyButton.Misc1); // does nothing in the world, where the left stick prowls
             await Pass();
 
             // Two places a way leads to from here, both far enough for a journey; a third stays unknown.
@@ -251,7 +263,7 @@ public partial class ViewerToolsApp
                         require(image.SavePng(path) == Error.Ok, "saved " + path);
                         GD.Print("pad-map capture " + path);
                     }
-                    await press(JoyButton.LeftStick);
+                    await press(JoyButton.Misc1);
                     await open();
                     await Save("open");
                     foreach (var area in near) { await focus($"place {area}"); await press(JoyButton.A); }
