@@ -52,7 +52,9 @@ public sealed class LauncherHdArchiveScreen(bool windows)
     public HdArchiveLookResult? Offer { get; private set; }
     /// <summary>The line on the folder where archives are looked for.</summary>
     public string FolderLine { get; private set; } = NoFolderLine;
-    public bool HasFolder { get; private set; }
+    /// <summary>The folder where archives are looked for; null without one.</summary>
+    public string? Watched { get; private set; }
+    public bool HasFolder => Watched is not null;
     /// <summary>A look is under way.</summary>
     public bool Looking { get; private set; }
     private const string NoFolderLine = "none; an install remembers the folder of its archive";
@@ -61,7 +63,7 @@ public sealed class LauncherHdArchiveScreen(bool windows)
     /// <summary>A look into <paramref name="folder"/> begins; null when the player keeps none.</summary>
     public void Look(string? folder)
     {
-        (Offer, HasFolder, Looking) = (null, folder is not null, folder is not null);
+        (Offer, Watched, Looking) = (null, folder, folder is not null);
         _folder = folder is null ? "" : FolderName(folder);
         FolderLine = folder is null ? NoFolderLine : _folder + ": looking…";
     }

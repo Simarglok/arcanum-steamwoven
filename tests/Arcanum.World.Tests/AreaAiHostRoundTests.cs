@@ -31,6 +31,13 @@ public sealed class AreaAiHostRoundTests
         return (f, host);
     }
 
+    // As Open, with A on its standpoint: a pass of it starts nothing.
+    private static (AreaAiHostRebindTests.Fixture Fixture, AreaAiHost Host) OpenAtHome()
+    {
+        var f = AreaAiHostRebindTests.Open(standpointA: (62, 10));
+        return (f, f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), new AreaAiNpc(f.B, f.RowB, new CellCoord(130, 10))])));
+    }
+
     private static GoalHandle Own(AreaAiHost host, string owner, GoalType goal, GoalStartPlan? plan = null)
     {
         var started = host.Session.StartGoal(new(owner, plan ?? GoalStarters.NoInterrupt, new GoalFrame(goal)), new Ports());
@@ -149,7 +156,8 @@ public sealed class AreaAiHostRoundTests
         Own(host, f.A, GoalType.SpreadOut);
         host.PerformAttack(f.A, AiSchedulerRules.Pc);
         Assert.AreEqual(2, host.Session.QueryGoals().RunsOf(f.A).Length, "an overlay in the lower slot and the attack beside it");
-        Assert.AreEqual(GoalType.SpreadOut, host.RunOf(f.A)!.Bottom.Goal, "the first run is the overlay, which the old tests (the first run only) saw");
+        Assert.AreEqual(GoalType.SpreadOut, host.Session.QueryGoals().FirstRunOf(f.A)!.Bottom.Goal, "the first run is the overlay, which the old tests (the first run only) saw");
+        Assert.AreEqual(GoalType.Attack, host.RunOf(f.A)!.Bottom.Goal, "the NPC's own run is the main run (0x423300)");
         var attack = host.Session.QueryGoals().RunsOf(f.A).Single(r => r.Bottom.Goal == GoalType.Attack).Handle;
 
         host.PerformAttack(f.A, AiSchedulerRules.Pc);
@@ -245,6 +253,48 @@ public sealed class AreaAiHostRoundTests
         Assert.AreEqual(SessionCombatant.Critter(f.A), f.Session.QueryCombatRound()!.Actor, "the hero's action holds the round's significant animations (it stands for a slot until S10-S13)");
         Assert.IsNotNull(f.Session.QueryRealStep(SessionRealStep.TurnBasedStep), "the event is asked for again");
         Assert.IsTrue(Alive(host, walk));
+    }
+
+    // The end of an NPC's subturn asks 0x423300 (ledger TH3): a spread out run, which the round's start leaves (it has the no-interrupt flag), neither holds the subturn nor is ended by it.
+    [TestMethod]
+    public void A_spread_out_run_does_not_hold_the_subturn_of_its_npc()
+    {
+        var (f, host) = OpenAtHome();
+        using var fixture = f;
+        var spread = Own(host, f.A, GoalType.SpreadOut);
+        var world = BeginRound(f);
+        host.ObserveRound();
+        Assert.IsTrue(Alive(host, spread), "the round's start interrupts below level 6");
+        host.HookedSubturn = f.Session.QueryCombatSubturnStarts();
+
+        AreaTurnBased.Step(f.Session, world, heroIdle: true, host, maxSubturns: 1, eventFired: false);
+
+        Assert.AreNotEqual(SessionCombatant.Critter(f.A), f.Session.QueryCombatRound()!.Actor, host.TraceOf(f.A)?.Perform);
+        Assert.IsTrue(Alive(host, spread));
+    }
+
+    // Goal 32 under an eye candy (the disintegration, ledger DZ2) has no no-interrupt flag: the original's subturn waits for it, and its end lets the round go on.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void An_eye_candy_with_the_destroy_under_it_holds_the_subturn_until_it_ends(bool destroyed)
+    {
+        var (f, host) = OpenAtHome();
+        using var fixture = f;
+        var world = BeginRound(f);
+        host.ObserveRound();
+        var eye = Own(host, f.A, GoalType.EyeCandy);
+        Assert.AreEqual(SessionGoalFailure.None, f.Session.ReplaceGoalFrames(eye, [new GoalFrame(GoalType.DestroyObject), new GoalFrame(GoalType.EyeCandy)]));
+
+        for (var i = 0; i < 5; i++) AreaTurnBased.Step(f.Session, world, heroIdle: true, host, maxSubturns: 1, eventFired: false);
+        Assert.AreEqual(SessionCombatant.Critter(f.A), f.Session.QueryCombatRound()!.Actor, "the original waits for this run");
+
+        // Its end frees the last significant goal, which asks for the turn-based event.
+        Assert.IsTrue(f.Session.InterruptGoal(eye, GoalInterruptRules.MaxLevel).Succeeded);
+        Assert.IsNotNull(f.Session.QueryRealStep(SessionRealStep.TurnBasedStep));
+        if (destroyed) Assert.AreEqual(GameSessionDisposition.Changed, f.Session.DestroyMapNpc(f.Session.Version, new(1), f.A, new(62, 10)).Disposition);
+        AreaTurnBased.Step(f.Session, world, heroIdle: true, host, maxSubturns: 1);
+        Assert.AreNotEqual(SessionCombatant.Critter(f.A), f.Session.QueryCombatRound()!.Actor, "the round goes on, with the NPC and without it");
     }
 
     // A hold on the current participant ends its walk at the next step, so the round goes on to the next participant while the hold lasts (GT148, GT213; ARC-AI-5882).

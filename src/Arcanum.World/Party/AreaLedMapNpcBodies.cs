@@ -37,6 +37,16 @@ public sealed class AreaLedMapNpcBodies
             .ToHashSet(StringComparer.Ordinal);
     }
 
+    /// <summary>
+    /// What a host compares each frame to know that the group has to be built again: every entity with its standing in the party. The set alone is not enough (ARC-AI-6676): it keeps an NPC that left,
+    /// which a rebuild leaves out of the group (<see cref="AreaCompanionPlacement.Included"/>), so its second join would change nothing. Following and waiting read the same: both are in the group.
+    /// </summary>
+    public static string Signature(GameSessionOwner session, IEnumerable<string> entities)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(entities);
+        return string.Join(",", entities.Order(StringComparer.Ordinal).Select(entity => session.QueryCompanion(entity).Standing == CompanionStanding.Free ? entity + " free" : entity));
+    }
+
     /// <summary>The body templates of <paramref name="entities"/> from their rows, stood where the AI host last walked them; an entity whose row or facts do not read gets none and is named on <paramref name="log"/>.</summary>
     public static IReadOnlyList<AreaCompanionTemplate> Templates(GameSessionOwner session, AreaLoadResult area, IReadOnlySet<string> entities,
         Func<AreaSpeaker, AreaCompanionFacts?> facts, Action<string> log)

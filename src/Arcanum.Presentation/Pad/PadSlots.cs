@@ -145,8 +145,12 @@ public static class PadSlots
         return elements;
     }
 
-    private static IEnumerable<PadElement> HeadElements(IPadSlotsPort port, string text) =>
-        [new("slots", PadElementKind.Label, new(X, Highest(port.Look) - 4 - Head, Math.Ceiling(PadPicture.PlateWidth(text, Text, PromptTrigger.Left, port.Family, port.Measure)), Head), text, Text) { Trigger = PromptTrigger.Left }];
+    // Over the first slot; larger, that would be close to the hero in the middle, so it stands over the last one.
+    private static IEnumerable<PadElement> HeadElements(IPadSlotsPort port, string text)
+    {
+        var width = Math.Ceiling(PadPicture.PlateWidth(text, Text, PromptTrigger.Left, port.Family, port.Measure));
+        return [new("slots", PadElementKind.Label, new(port.Look.Text == 1 ? X : X + 2 * Column + Wide - width, Highest(port.Look) - 4 - Head, width, Head), text, Text) { Trigger = PromptTrigger.Left }];
+    }
 
     private static IEnumerable<PadElement> Element(IPadSlotsPort port, int place)
     {
@@ -160,7 +164,7 @@ public static class PadSlots
     private static IEnumerable<PadElement> Plate(IPadSlotsPort port, string id, double x, double y, ControllerButtons button, PromptTrigger trigger, string name, string note, bool grey)
     {
         var (high, line) = (Higher(port.Look), port.Look.Text == 1 ? 28 : Text * port.Look.Text + 6);
-        var names = port.Look.Text == 1 ? 28 : PadPicture.HeightOf(2, Text * port.Look.Text) + 2 * PadPicture.Margin;
+        var names = port.Look.Text == 1 ? 28 : PadPicture.HeightOf(2, Text * port.Look.Text) + 2 * PadPicture.Margin + .5;
         var from = 6 + PadPicture.SignWidth(button, trigger, port.Family, port.Measure) + 8;
         // The whole plate is the button for a finger.
         var tap = new PadTap(Button: button, Trigger: trigger);

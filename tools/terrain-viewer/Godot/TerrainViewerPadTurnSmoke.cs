@@ -212,7 +212,7 @@ public partial class ViewerToolsApp
                     // The same with a finger: the first one moves the marker, the second does it.
                     await Press(JoyButton.B); await Go(8);
                     var place = _pad._world.GroundBox(goal);
-                    PadTurnRequire(_pad._world.CellAt(place.CentreX, place.CentreY) == goal && !_pad.Hud.Elements.Any(element => Meet(element.Box, place)), $"{look}: a finger can reach {goal}");
+                    PadTurnRequire(_pad._world.CellAt(place.CentreX, place.CentreY) == goal && !_pad.Hud.Elements.Any(element => Meet(element.Box, new(place.CentreX - 1, place.CentreY - 1, 2, 2))), $"{look}: a finger can reach {goal}");
                     await PadFingerAsync(place.CentreX, place.CentreY, Go, () => PadTurnRequire(turn.Choice.Marker is null, $"{look}: nothing acts while the finger is down"));
                     PadTurnRequire(turn.Choice.Marker == goal && ActorCell() == hero && Mine(), $"{look}: the first finger moves the marker to {goal}: {State()}");
                     await Go(8);

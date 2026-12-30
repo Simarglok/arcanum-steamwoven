@@ -35,7 +35,13 @@ public static class AreaHeroStrikes
     /// line-of-fire map or a target cell.</summary>
     public static LineOfFireTrace<AreaObjectRecord>? Trace(IProjectileLive live, GameSessionOwner owner, CellCoord from, AreaObjectRecord target)
     {
-        if (target.WorldX is null || target.WorldY is null || live.HeroLineOfFire() is not { } map) return null;
+        return Trace(live, owner, from, target, live.HeroLineOfFire());
+    }
+
+    /// <summary>The same line over a given map; null without one.</summary>
+    public static LineOfFireTrace<AreaObjectRecord>? Trace(IProjectileLive live, GameSessionOwner owner, CellCoord from, AreaObjectRecord target, AreaLineOfFire? map)
+    {
+        if (target.WorldX is null || target.WorldY is null || map is null) return null;
         return LineOfFireRules.ReachTrace(from, 0, 0, live.NpcCell(target), map, owner.Rules.Combat);
     }
 

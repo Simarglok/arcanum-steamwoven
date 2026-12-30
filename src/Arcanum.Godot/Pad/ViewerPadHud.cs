@@ -11,8 +11,10 @@ namespace Arcanum.TerrainViewer;
 /// <summary>What <see cref="ViewerPadHud"/> asks of the client.</summary>
 internal interface IViewerPadHudPort
 {
-    /// <summary>The game is one the HUD can tell of, and nothing that the strips are needed for is open: no window, no typed order, no menu of a follower.</summary>
-    bool HudFits { get; }
+    /// <summary>The game is one the HUD can tell of, and nothing that only the strips have is open: no typed order, no menu of a follower, no palette.</summary>
+    bool StripsMayGo { get; }
+    /// <summary>A window of the game, its menu or the list of saves is open.</summary>
+    bool WindowOpen { get; }
     /// <summary>Something covers the world for a moment, after which the HUD stands there again.</summary>
     bool HudWaits { get; }
     /// <summary>The HUD came or went: the strips and what goes with them follow in the same frame.</summary>
@@ -29,7 +31,8 @@ internal interface IViewerPadHudPort
 
 /// <summary>
 /// The HUD of the pad in the client: whether it stands now, its canvas and what it shows. While it stands the original's strips and what goes with them (the vials,
-/// the lamps of a round, the frames of the followers, the small windows of a bar the player hid) are not drawn; the player's own F10 is not touched.
+/// the lamps of a round, the frames of the followers, the small windows of a bar the player hid) are not drawn; the player's own F10 is not touched. The same holds
+/// without the HUD wherever the pad has the screen (<see cref="HasScreen"/>), such as in a talk.
 /// </summary>
 internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
 {
@@ -45,8 +48,15 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
     private double _seconds, _asideUntil = double.NegativeInfinity;
     private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View, IReadOnlyList<PadElement> Slots, GlyphFamily Family, PadLook Look)? _stamp;
 
-    /// <summary>The HUD stands in place of the strips, by the last frame.</summary>
+    /// <summary>The HUD stands in place of the strips, by the last frame. Who asks for the place or the values of the HUD asks this.</summary>
     public bool Stands { get; private set; }
+
+    /// <summary>The pad's interface has the screen, with the HUD or without it, and lets the world be seen: neither the strips nor anything else of the original's stands there. By the last frame.
+    /// Behind a layer that covers the world the strips stay, unseen, since some windows need them.</summary>
+    public bool HasScreen { get; private set; }
+
+    /// <summary>A key that works on the strips has brought them back for a moment.</summary>
+    internal bool StepsAside => _seconds < _asideUntil;
 
     /// <summary>Where the HUD is drawn; null until it first stands.</summary>
     internal PadCanvas? Canvas { get; private set; }
@@ -62,18 +72,21 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
 
     /// <summary>Once a frame.</summary>
     /// <param name="plays">The pad is in hand and plays by layers.</param>
-    /// <param name="shows">The screen shows the HUD.</param>
+    /// <param name="layers">The layers on the screen.</param>
     /// <param name="seconds">A clock in real time.</param>
     /// <param name="notice">What stands beside the prompts now.</param>
     /// <param name="look">The size of the text the player chose.</param>
     /// <param name="slots">The slots that stand in view, the same list as long as nothing changed.</param>
-    public void Sync(bool plays, bool shows, double seconds, float opacity, string? notice, IReadOnlyList<PadElement> slots, GlyphFamily family, PadLook look)
+    public void Sync(bool plays, PadStack layers, double seconds, float opacity, string? notice, IReadOnlyList<PadElement> slots, GlyphFamily family, PadLook look)
     {
         _seconds = seconds;
-        _messages.Step(client.MessageLog, seconds, notice);
         if (!plays) _asideUntil = double.NegativeInfinity;
         // A change of place, a question over the world, a movie and the cover of a death lie over the world for a while: the strips do not flash up behind them.
-        Stand(plays && seconds >= _asideUntil && client.HudFits && (shows || Stands && client.HudWaits));
+        var may = plays && seconds >= _asideUntil && client.StripsMayGo;
+        var stands = may && !client.WindowOpen && (layers.ShowsHud || Stands && client.HudWaits);
+        Stand(stands, stands || may && (layers.OverWorld || HasScreen && client.HudWaits));
+        if (!plays) _messages.Forget();
+        _messages.Step(client.MessageLog, seconds, notice, Stands, HasScreen && !Stands);
         if (!Stands || scene.Session is not { } session) { Canvas?.Clear(); return; }
         if (Canvas is null) client.AddLayer(Canvas = new("PadHud", Number));
         var stamp = (ObjectMark.Of(session), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs / 60_000, client.BarLights.LitMask, _messages.Shown, (long)(seconds / AskAgain), client.ViewSize, slots, family, look);
@@ -89,18 +102,18 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
     /// <summary>A key that works on the strips was pressed: they are back at once, before the keyboard counts as the device in hand.</summary>
     public void StepAside()
     {
-        if (!Stands) return;
+        if (!HasScreen) return;
         _asideUntil = _seconds + Aside;
-        Stand(false);
+        Stand(false, false);
     }
 
     /// <summary>A message the log shows and does not keep.</summary>
     public void Tell(AreaMessageEntry entry) => _messages.Tell(entry);
 
-    private void Stand(bool stands)
+    private void Stand(bool stands, bool hasScreen)
     {
-        if (Stands == stands) return;
-        Stands = stands;
+        if (Stands == stands && HasScreen == hasScreen) return;
+        (Stands, HasScreen) = (stands, hasScreen);
         client.HudChanged();
     }
 }

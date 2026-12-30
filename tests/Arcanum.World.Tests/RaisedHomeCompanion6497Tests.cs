@@ -47,4 +47,46 @@ public sealed class RaisedHomeCompanion6497Tests
         Assert.AreEqual(1, bodies.Living(session, [template], Dead).Count);
         Assert.AreEqual(0, bodies.Raised(session, shown, Dead).Count, "the group holds it again");
     }
+
+    /// <summary>What the viewer and the quest kit ask each frame (ARC-AI-6675): one death and one raise each have the group built again once; a group that keeps its dead (<paramref name="filtered"/> false) is not built at every revision.</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void A_death_and_a_raise_each_ask_for_one_new_group(bool filtered)
+    {
+        var (steps, template) = AreaCompanionOrderTests.Load();
+        var entity = template.Entity;
+        using var session = ConversationSessionFixture.Create();
+        Changed(session.ForceJoinParty(session.Version, entity).Disposition);
+        var grid = new AreaGridSession(steps, SimulationTime.At(0));
+        bool Dead(AreaSpeaker _) => session.QueryNpcKilled(entity);
+        bool Fallen(AreaCompanion c) => Dead(c.Speaker);
+        var bodies = new AreaCompanionBodies(new AreaBodyStrideTests.Live());
+        bool Asked() => bodies.DeathsChanged(session, Home, Fallen, filtered ? Dead : null);
+        void Build()
+        {
+            bodies.Group?.Record(session);
+            bodies.Bind(filtered ? bodies.Living(session, [template], Dead) : [template], session, grid, Home, null);
+        }
+        void Again() { Build(); bodies.BuiltForDeaths(session, Fallen); }
+        void Revise() => Changed(session.ApplyChanges(session.Version, null, [new(Home, MapChangeKey.ForEntity(entity, "test.mark"), session.Version.Revision)]).Disposition);
+        void Quiet(string when) { Assert.IsFalse(Asked(), when); Revise(); Assert.IsFalse(Asked(), when + ", at a later revision"); }
+
+        Assert.IsFalse(Asked(), "no group yet");
+        Build();
+        Quiet("all live");
+        for (var round = 1; round <= 2; round++)
+        {
+            Changed(session.Kill(session.Version, Life(entity)).Disposition);
+            Assert.IsTrue(Asked(), $"it died, round {round}");
+            Again();
+            Assert.AreEqual(filtered ? 0 : 1, bodies.Group!.Companions.Count);
+            Quiet($"built after death {round}");
+            Changed(session.Heal(session.Version, Life(entity), new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true }).Disposition);
+            Assert.AreEqual(filtered, Asked(), $"it is raised, round {round}: only a group without it is built again");
+            if (filtered) Again();
+            Assert.AreEqual(1, bodies.Group.Companions.Count);
+            Quiet($"after raise {round}");
+        }
+    }
 }

@@ -21,8 +21,8 @@ goal has the no-interrupt flag, as in [GT5](../../architecture/goal-table.md).
 | `HeroAttackBackRules.ArtCountsAsIdle`, the wine fidget (ATB24) | none (Steamwoven's own) | A hero in the wine fidget does not strike back, as in Original. #6709 |
 
 The hero's knock-down, stun, get-up and dying runs (`AreaHeroRunsHost.DownRun`, `StunRun`), an NPC's dying run and the fall that
-`StartCritterStates` asks for are looked up over all runs; the AI gate's stun (`StunAnimationRunning`) and an NPC's own run leave the eye candies out
-([#6693](https://github.com/Simarglok/arcanum-steamwoven/issues/6693) has the other overlays). None of these is hidden by the glow of a spell.
+`StartCritterStates` asks for are looked up over all runs; the AI gate's stun (`StunAnimationRunning`) and an NPC's own run leave every overlay out
+([R6693-5](ARC-AI-6693.md)). None of these is hidden by the glow of a spell.
 
 Tests: `CritterStateGoalTests.TheGlowOfAKeptSpellBeforeTheStunLeavesTheCountOfTheSkippedTurnsAsItIs`,
 `CombatRoundTests.ARoundFreesAStunnedHeroAndAStunnedNpcWithTheGlowOfAKeptSpell`.

@@ -47,7 +47,7 @@ public sealed class PadTurnChoice(IPadTurnWorld world)
     /// <summary>What the player may see of it (<see cref="PadTurn.AsSeen"/>).</summary>
     public PadTurnPlan? Drawn { get; private set; }
 
-    /// <summary>The cell A goes to when the whole way is too long; null when there is none.</summary>
+    /// <summary>The cell A is told to go to when the whole way is too long; null when there is none. The hero gets as near to it as he can (<see cref="GoNearer"/>).</summary>
     public CellCoord? Nearer { get; private set; }
 
     /// <summary>The points the walk to <see cref="Nearer"/> takes.</summary>
@@ -69,22 +69,23 @@ public sealed class PadTurnChoice(IPadTurnWorld world)
     {
         ArgumentNullException.ThrowIfNull(turn);
         (True, Drawn, Nearer, NearerTakes, Word) = (null, null, null, 0, default);
-        var (run, beside) = (true, true);
-        CellCoord to;
+        var run = true;
+        Func<PadTurn, PadTurnPlan?> ask;
         if (world.Meant is { } meant)
         {
-            (to, Word) = (world.Chart(meant.Cell), meant.Word);
-            True = !Word.Acts ? null : meant.Answer.Branch == ObjectPressBranch.Attack ? turn.Strike(meant.Key, Aimed, meant.Answer.Throws) : meant.Name is { } name ? turn.Use(name, meant.Answer.Goal) : null;
+            Word = meant.Word;
+            ask = plans => !Word.Acts ? null : meant.Answer.Branch == ObjectPressBranch.Attack ? plans.Strike(meant.Key, Aimed, meant.Answer.Throws) : meant.Name is { } name ? plans.Use(name, meant.Answer.Goal) : null;
         }
         else if (Marker is { } marker)
         {
-            (to, run, beside) = (world.Chart(marker), !Walks, false);
-            True = turn.Walk(to, run);
+            run = !Walks;
+            ask = plans => plans.Walk(world.Chart(marker), run);
         }
         else return;
+        True = ask(turn);
         if (True is not { } plan) { if (Word.Acts) Word = new(PadTurnWords.NotNow, false); return; }
-        Drawn = turn.AsSeen(plan, to, beside, run);
-        if (plan.Order is not (PadTurnOrder.Act or PadTurnOrder.Walk) && turn.Nearer(Drawn.Way, run) is { } nearer) (Nearer, NearerTakes) = (nearer, turn.Walk(nearer, run)?.WayCost ?? 0);
+        Drawn = turn.AsSeen(plan, ask);
+        if (Drawn.Order is not (PadTurnOrder.Act or PadTurnOrder.Walk) && turn.NearerAsSeen(Drawn.Way, run) is { } nearer) (Nearer, NearerTakes) = nearer;
         Word = PadTurnWords.Word(Drawn, Word, Nearer is not null, run);
     }
 
@@ -95,8 +96,19 @@ public sealed class PadTurnChoice(IPadTurnWorld world)
         Plan(turn);
         if (!read.Acts || Word != read) return false;
         if (MayAct) { world.PressMeant(); return true; }
-        if ((True!.Order == PadTurnOrder.Walk && Marker is { } marker ? world.Chart(marker) : Nearer) is not { } goal) return false;
-        world.WalkTo(goal, world.Meant is not null || !Walks);
+        var run = world.Meant is not null || !Walks;
+        if (True!.Order != PadTurnOrder.Walk || Marker is not { } marker) return GoNearer(turn, Drawn!, run);
+        world.WalkTo(world.Chart(marker), run);
+        return true;
+    }
+
+    /// <summary>He walks along the way that was told, as near to its end as the points pay for: it is too long, or somebody unseen stands in it. False when he takes no step.</summary>
+    public bool GoNearer(PadTurn turn, PadTurnPlan told, bool run = true)
+    {
+        ArgumentNullException.ThrowIfNull(turn);
+        ArgumentNullException.ThrowIfNull(told);
+        if (turn.Nearer(told.Way, run) is not { } cell) return false;
+        world.WalkTo(cell, run);
         return true;
     }
 }

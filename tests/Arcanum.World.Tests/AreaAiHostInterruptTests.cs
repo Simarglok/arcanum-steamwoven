@@ -186,7 +186,7 @@ public sealed class AreaAiHostInterruptTests
         Assert.AreEqual(0, host.AnimationPriority(f.A), "an overlay is no main run (0x423300 skips a no-interrupt bottom goal)");
         Own(host, f.A, GoalType.Attack);
         Assert.AreEqual(3, host.AnimationPriority(f.A), "the main run's bottom goal: busy for the pass (above 2)");
-        Assert.AreEqual(GoalType.SpreadOut, host.RunOf(f.A)!.Bottom.Goal, "the first run is the overlay in the lower slot, which the main-run query steps over");
+        Assert.AreEqual((GoalType.SpreadOut, GoalType.Attack), (f.Session.QueryGoals().FirstRunOf(f.A)!.Bottom.Goal, host.RunOf(f.A)!.Bottom.Goal), "the first run is the overlay in the lower slot, which the main-run query steps over");
     }
 
     [TestMethod]

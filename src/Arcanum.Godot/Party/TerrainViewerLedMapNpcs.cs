@@ -8,10 +8,10 @@ namespace Arcanum.TerrainViewer;
 // follower of the party like any other (the original's follower array holds any critter, GT/FO notes of ARC-RES-076). The viewer builds companions from the dialog NPCs' templates
 // and the AI scene leaves every led NPC out of the host's own rows, so without a body template of its own such an NPC was neither the host's NPC nor a companion: the host counted it as
 // gone and it never followed, fought or caught up. Its template is built from its map row (AreaCompanionTemplate.ForLedMapNpcs) as a created critter's is, and the group is rebuilt
-// when the set of such NPCs changes (a Dominate cast, a leave, a death, a load).
+// when the set of such NPCs or the party standing of one changes (a Dominate cast, a leave, a death, a load).
 public partial class TerrainViewerApp
 {
-    // The set of led map NPCs the last rebuild of the companions looked at (entities in order).
+    // The set of led map NPCs the last rebuild of the companions looked at (AreaLedMapNpcBodies.Signature).
     private (ObjectMark Session, int Map, string Entities)? _ledMapNpcLooked;
 
     // ARC-DEV-4527: the set and the templates are Arcanum.World's AreaLedMapNpcBodies (the quest kit builds through it too).
@@ -26,22 +26,20 @@ public partial class TerrainViewerApp
         return _ledMapNpcBodies.Entities(session, CurrentAreaMap, _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap), covered);
     }
 
-    private static string LedMapNpcSignature(IReadOnlySet<string> entities) => string.Join(",", entities.Order(StringComparer.Ordinal));
-
     /// <summary>The body templates of the shown map's led NPCs without a dialog (empty until the module's companion data reads); the set they were built for is recorded as looked at.</summary>
     private IReadOnlyList<AreaCompanionTemplate> LedMapNpcTemplates(GameSessionOwner session)
     {
         var entities = LedMapNpcEntities(session);
         if (_readyArea is not { } area || _companionData?.Data is null) return [];
-        _ledMapNpcLooked = (ObjectMark.Of(session), CurrentAreaMap, LedMapNpcSignature(entities));
+        _ledMapNpcLooked = (ObjectMark.Of(session), CurrentAreaMap, AreaLedMapNpcBodies.Signature(session, entities));
         return AreaLedMapNpcBodies.Templates(session, area, entities, MapCompanionFacts, line => GD.Print(line));
     }
 
-    /// <summary>Rebuilds the companions when the led map NPCs are not the ones the group was last built for (a Dominate Will cast, one that left, a death). The group's own walk state is recorded first.</summary>
+    /// <summary>Rebuilds the companions when the led map NPCs or their standing in the party are not the ones the group was last built for (a Dominate Will cast, one that left or joined again, a death). The group's own walk state is recorded first.</summary>
     private void SyncLedMapNpcCompanions(GameSessionOwner session)
     {
         if (_readyMapName is null || _readyArea is null || _areaCompanions is null || _companionData?.Data is null) return;
-        var wanted = LedMapNpcSignature(LedMapNpcEntities(session));
+        var wanted = AreaLedMapNpcBodies.Signature(session, LedMapNpcEntities(session));
         var before = _ledMapNpcLooked is { } looked && ReferenceEquals(looked.Session, ObjectMark.Of(session)) && looked.Map == CurrentAreaMap ? looked.Entities : string.Empty;
         if (before == wanted) return;
         _ledMapNpcLooked = (ObjectMark.Of(session), CurrentAreaMap, wanted);

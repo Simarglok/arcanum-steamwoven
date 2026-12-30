@@ -28,7 +28,7 @@ public partial class ViewerToolsApp
         var settings = _gameSettings; var (focused, simulated, scripted) = (_worldFocused, _worldFocusSimulationForSelfTest, _smokeTakesScriptedConversations);
         var rules = _areaSession.Rules.Mode; var bars = _gameBarForSelfTest; // an automated run shows the bars only on request
         var (clock, step) = (3000.0, .3); const int pad = SimulatedPadId;
-        async Task Frames(int count) { for (var i = 0; i < count; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        async Task Frames(int count) { for (var i = 0; i < count; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (i > 0) PadScreenHolds(Require); } } // the first frame is the one before
         // An event as the machine sends it, and the frames in which the device in hand changes and the layers get it.
         async Task Send(InputEvent input) { GetViewport().PushInput(input); clock += step; await Frames(2); }
         async Task Press(JoyButton button)
@@ -82,6 +82,8 @@ public partial class ViewerToolsApp
             _gameSettings = _gameSettings with { Control = ControlChoice.Gamepad }; ConfigureControllers();
             await PadPocketsAsync(Require, Frames, Press, save: null);
             seen.Add(nameof(InterfaceMode.Steal));
+            foreach (var screen in new[] { PadLayer.World, PadPages.Of(InterfaceMode.Dialog), PadPages.Of(InterfaceMode.Book), PadPages.Choice, PadPages.Menu }) Require(_padScreens.Contains(screen), $"the layer {screen} was seen over the world: {string.Join(", ", _padScreens)}");
+            GD.Print("ARC-GPAD-6719 nothing of the original's behind " + string.Join(", ", _padScreens));
             GD.Print("ARC-GPAD-6639 native-smoke pad PASS " + string.Join(",", seen));
         }
         finally

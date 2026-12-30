@@ -36,10 +36,13 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
 {
     public const string Answer = "answer";
     private const double TextSize = 26, Bottom = 962, ScrollWidth = 8, ScrollSpeed = 14, Tilt = .25, Gap = 12, LowestAnswer = 72, WithoutSpeaker = 90;
+    // As far as the view goes up in a talk: the feet of the lower speaker come this far over five short answers, and a line of three rows still fits over the head.
+    private const double Feet = 24, LineRoom = 150, MostLift = 260;
     // The widths of the line and of the answers. The next pair is taken when the talk does not fit in height.
     private static readonly (double Line, double Answers)[] Widths = [(800, 1120), (1120, 1440), (1440, 1728)];
 
-    private double Top => talk.Look.Television ? talk.Look.Edge : 40;
+    private double Top => TopOf(talk.Look);
+    private static double TopOf(PadLook look) => look.Television ? look.Edge : 40;
     private double Side => talk.Look.Television ? talk.Look.Side : 40;
     // The lines of the text and the answers that are out of sight above, where not all of them fit.
     private double _said;
@@ -95,6 +98,19 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
         if (talk.CanLeave) talk.Leave();
         else if (Last() is { } last) focus(Id(last));
         return true;
+    }
+
+    /// <summary>How far the world moves up behind a talk, so that the answers do not lie over the two who talk. It is the same for every line of the talk, whatever its answers, so the world stands still between them; answers that are
+    /// more or longer than five short ones may still cover somebody, and so may any when the two are further apart than people who talk are.</summary>
+    /// <param name="feet">Where the lower one of the two stands.</param>
+    /// <param name="overHead">The place just over the head of the one who speaks.</param>
+    /// <param name="room">How far the view can go before the ground ends.</param>
+    /// <param name="look">The size of the text; the answers and the line are as much higher.</param>
+    public static double Lift(double feet, double overHead, double room, PadLook? look = null)
+    {
+        look ??= PadLook.Usual;
+        var answers = Bottom - 5 * Math.Max(LowestAnswer, TextSize * look.Text + 32) - 4 * Gap;
+        return Math.Max(0, new[] { feet + Feet - answers, overHead - TopOf(look) - LineRoom * look.Text, room, MostLift }.Min());
     }
 
     private string Text => talk.Line?.Text ?? talk.Notice;

@@ -233,6 +233,23 @@ public static class PadTurnWords
         return lines;
     }
 
+    /// <summary>The lines for an act that A orders whatever they say: what it takes with the way to it, and last what the turn does not pay for.</summary>
+    public static IReadOnlyList<(string Text, string Detail)> Warned(PadTurnPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        // What takes no points itself is done also after a last step that took fatigue.
+        if (plan is { End: PadTurnEnd.Strikes, ExertsAt: not null, Order: not PadTurnOrder.Act }) return [.. Lines(plan, null), ("Too few points", Exertion(plan))];
+        return Short(plan) is { } why ? [.. Lines(plan, null), (string.Empty, why)] : Lines(plan, null);
+    }
+
+    // Why the turn does not bring the act; null when it does.
+    private static string? Short(PadTurnPlan plan) => plan.Order switch
+    {
+        PadTurnOrder.Act => null,
+        PadTurnOrder.Nearer when plan.End is PadTurnEnd.OutOfPoints or PadTurnEnd.KnockedOut => TooFar,
+        _ => Word(plan, default, nearer: false, run: true).Text,
+    };
+
     /// <summary>What A does for an act the hero does from where he stands: its own word, or why the turn does not pay for it.</summary>
     public static PadTargetWord FromHere(PadTurnFromHere turn, PadTargetWord act) => turn.Refusal is { } why ? new(why, false) : act;
 
