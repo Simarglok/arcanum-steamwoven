@@ -424,6 +424,15 @@ public partial class AreaWorldMapArtView : Control
     internal float DeviceScale() =>
         GodotObject.IsInstanceValid(this) && IsInsideTree() ? GetGlobalTransformWithCanvas().Scale.X * GetViewport().GetStretchTransform().Scale.X : 1f;
 
+    private bool _standsBack;
+
+    /// <summary>The pad's own page draws the tiles, at its own scale: the view here draws none meanwhile, so the two do not take the pictures' copies from each other.</summary>
+    internal bool StandsBack
+    {
+        get => _standsBack;
+        set { if (_standsBack == value) return; _standsBack = value; _canvas.Visible = !value; Redraw(); }
+    }
+
     private void ClaimScale()
     {
         if (_look is null) return;
@@ -442,7 +451,7 @@ public partial class AreaWorldMapArtView : Control
         // them, where the mip chain would over-blur a fractional scale. The continent picture is always drawn into its 365 window units, so it claims it too.
         var tilesAtWindowScale = HdTilesDrawn && PixelsPerUnit == AreaWorldMapArtLayout.OriginalPixelsPerUnit;
         foreach (var tile in _look.Tiles)
-            if (tile is HdInterfaceTexture hd)
+            if (!_standsBack && tile is HdInterfaceTexture hd)
             {
                 hd.ScaleSource = tilesAtWindowScale ? _deviceScale : null;
                 if (_watched.Add(hd)) hd.Changed += _onTextureChanged;

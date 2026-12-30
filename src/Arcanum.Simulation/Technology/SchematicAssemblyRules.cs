@@ -17,7 +17,11 @@ public readonly record struct ComponentFacts(int Complexity, int Discipline);
 /// <summary>One component slot of a schematic page: whether an item was found, the prototype shown (the found alternative's, else
 /// the first alternative's), the alternative index found (−1 for none), the item found, and whether the crafter's expertise in
 /// that prototype's discipline reaches its complexity.</summary>
-public sealed record ComponentGate(bool Found, int Prototype, int Alternative, string? Item, bool ExpertiseOk);
+public sealed record ComponentGate(bool Found, int Prototype, int Alternative, string? Item, bool ExpertiseOk)
+{
+    /// <summary>How many of the prototype shown the crafter has for a component (<see cref="SchematicAssemblyRules.Count"/>), a reserved one too.</summary>
+    public int Held { get; init; }
+}
 
 /// <summary>The assemble button's state (the page draw 0x56DDC0; ledger O7 settled by a third reading and the installed texts).</summary>
 public enum AssemblyButton
@@ -67,10 +71,10 @@ public static class SchematicAssemblyRules
         {
             var prototype = alternatives[i] + PrototypeOffset;
             if (Find(inventory, prototype, reserved) is { } item)
-                return new(true, prototype, i, item.Entity, ExpertiseOk(prototype, expertise, facts));
+                return new(true, prototype, i, item.Entity, ExpertiseOk(prototype, expertise, facts)) { Held = Count(inventory, prototype) };
         }
         var shown = alternatives.Count > 0 ? alternatives[0] + PrototypeOffset : 0;
-        return new(false, shown, -1, null, alternatives.Count > 0 && ExpertiseOk(shown, expertise, facts));
+        return new(false, shown, -1, null, alternatives.Count > 0 && ExpertiseOk(shown, expertise, facts)) { Held = Count(inventory, shown) };
     }
 
     /// <summary>
@@ -86,14 +90,22 @@ public static class SchematicAssemblyRules
         CraftItem? fallback = null;
         foreach (var item in inventory)
         {
-            if (item is null || item.Prototype != prototype || reserved?.Contains(item.Entity) == true) continue;
-            if (item.Location is >= FirstWornLocation and <= LastWornLocation || item.Broken || item.DescriptionChanged) continue;
-            if (item.Ammunition && item.Units < 1) continue;
+            if (!Serves(item, prototype) || reserved?.Contains(item.Entity) == true) continue;
             if (item.Location is >= FirstFallbackLocation and <= LastFallbackLocation) { fallback = item; continue; }
             return item;
         }
         return fallback;
     }
+
+    /// <summary>How many of a prototype <see cref="Find"/> could take one after the other, ammunition by its units. The original shows no number.</summary>
+    public static int Count(IReadOnlyList<CraftItem> inventory, int prototype)
+    {
+        ArgumentNullException.ThrowIfNull(inventory);
+        return (int)Math.Min(int.MaxValue, inventory.Where(item => Serves(item, prototype)).Sum(item => item.Ammunition ? (long)item.Units : 1));
+    }
+
+    private static bool Serves(CraftItem? item, int prototype) => item is not null && item.Prototype == prototype
+        && item.Location is not (>= FirstWornLocation and <= LastWornLocation) && !item.Broken && !item.DescriptionChanged && !(item.Ammunition && item.Units < 1);
 
     /// <summary>The button state of a page (0x56DDC0): expertise lacking for either component first, then an item missing,
     /// otherwise the button assembles.</summary>

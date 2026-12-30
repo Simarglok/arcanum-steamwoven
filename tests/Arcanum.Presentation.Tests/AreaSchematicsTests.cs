@@ -22,14 +22,14 @@ public sealed class AreaSchematicsTests
 {
     private static readonly SessionItemKind Part = new(SessionItemType.Generic, 2120, 1, 2);
     private static readonly SessionItemKind Product = new(SessionItemType.Generic, 2320, 5, 6);
-    private static readonly SessionCraftLookup InBag = _ => new SessionCraftFacts(0);
+    internal static readonly SessionCraftLookup InBag = _ => new SessionCraftFacts(0);
 
     private static MesFile Mes(string text) => MesFile.Parse(Encoding.Latin1.GetBytes(text)).File!;
 
     private static string Record(int n, string c1, string c2, string product = "2300", string quantity = "1") =>
         $"{{{n}}}{{4}}{{{n + 1}}}{{5}}{{{n + 2}}}{{300}}{{{n + 3}}}{{{c1}}}{{{n + 4}}}{{{c2}}}{{{n + 5}}}{{{product}}}{{{n + 6}}}{{{quantity}}}\n";
 
-    private static AreaSchematicData Data()
+    internal static AreaSchematicData Data()
     {
         var catalog = SchematicCatalog.Create(Mes(Record(2000, "2100", "2100", quantity: "2") + Record(2010, "2100", "2200")),
             Mes("{0}{Missing}{1}{Expertise}{2}{Done}{3}{Hover}{4}{Widget}{5}{A widget.}"));
@@ -44,7 +44,7 @@ public sealed class AreaSchematicsTests
         });
     }
 
-    private static GameSessionOwner Hero(bool hero = true)
+    internal static GameSessionOwner Hero(bool hero = true)
     {
         var definition = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [8, 8, 8, 8, 15, 8, 8, 8, 0, 0], 1, 5, 0,
             null, null, 385, [new(Part), new(Part)], Advancement: SessionHeroAdvancement.None with { TechDegrees = [2, 0, 0, 0, 0, 0, 0, 0] });
@@ -128,11 +128,11 @@ public sealed class AreaSchematicsTests
     }
 
     // ARC-TECHNOLOGY-006: an NPC crafter (degree 1 in discipline 0, two parts in its list) on a seed the session holds.
-    private static SessionNpcCrafter Smith(string npc = "smith", int degree = 1) =>
+    internal static SessionNpcCrafter Smith(string npc = "smith", int degree = 1) =>
         new(new(npc, new(CharacterRace.Human, false, [8, 8, 8, 8, 8, 8, 8, 8], 0, 0, 1, 0, [.. new int[12]], [.. new int[4]], [.. new int[16]],
             [degree, 0, 0, 0, 0, 0, 0, 0], 1, 2, 0, 0), 0), AdvancementModifiers.None);
 
-    private static void AttachSmith(GameSessionOwner session, bool dead = false)
+    internal static void AttachSmith(GameSessionOwner session, bool dead = false)
     {
         var facts = new SessionItemFacts(Part, 5, 0, 10, null, []);
         var seed = new SessionMapInventorySeed([new("smith", SessionHolderKind.Npc, dead, false, [], ["s1", "s2"])],
@@ -174,5 +174,21 @@ public sealed class AreaSchematicsTests
             AreaSchematics.Build(session, data, AreaSchematicTab.Learned, 0, 0, InBag, MesTextProfile.Windows1252, Smith()).Refusal);
         var invalid = Smith() with { Loaded = Smith().Loaded with { Entity = "bad id" } };
         Assert.AreEqual(AreaSchematicRefusal.NoCrafter, AreaSchematics.Refusal(session, invalid));
+    }
+
+    [TestMethod]
+    public void The_book_holds_every_sheet_as_the_window_pages_through_them()
+    {
+        using var session = Hero();
+        var data = Data();
+        var book = AreaSchematics.Book(session, data, InBag, MesTextProfile.Windows1252)!;
+        CollectionAssert.AreEqual(new[] { View(session, data, AreaSchematicTab.Learned, 0, 0), View(session, data, AreaSchematicTab.Learned, 0, 1) }, book.Sheets.ToArray());
+        Assert.AreEqual((8, 8, data.Texts.DisciplineNames[7]), (book.Disciplines.Count, book.Expertise.Count, book.Disciplines[7]));
+        Assert.AreEqual((2, 2, 0), (book.Sheets[0].Component1!.Held, book.Sheets[0].Component2!.Held, book.Sheets[1].Component2!.Held), "how many the hero has");
+        AttachSmith(session);
+        Assert.AreEqual("smith", AreaSchematics.Book(session, data, InBag, MesTextProfile.Windows1252, Smith())!.Sheets.Single().Crafter);
+        Assert.IsNull(AreaSchematics.Book(session, null, InBag, MesTextProfile.Windows1252));
+        using var nobody = Hero(hero: false);
+        Assert.IsNull(AreaSchematics.Book(nobody, data, InBag, MesTextProfile.Windows1252));
     }
 }

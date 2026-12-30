@@ -2,6 +2,8 @@ using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Items;
 using Arcanum.World;
 using Godot;
@@ -9,7 +11,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPadPages"/> asks of the client.</summary>
-internal interface IViewerPadPagesHost : IViewerPadMenuHost
+internal interface IViewerPadPagesHost : IViewerPadMenuHost, IViewerPadLandMapHost, IViewerPadSchematicsHost
 {
     /// <summary>A press on a window's button of the bar: it opens the window by the function its key uses, and closes an open one.</summary>
     void PressButton(AreaBarButton button);
@@ -25,12 +27,17 @@ internal interface IViewerPadPagesHost : IViewerPadMenuHost
     bool FateOpen { get; }
     /// <summary>The map waits for the hero to end the step, or for its files, and opens by itself.</summary>
     bool MapComes { get; }
+    /// <summary>It is its files that the map waits for.</summary>
+    bool MapIsRead { get; }
     bool AnotherHasTheTurn { get; }
     (bool Dead, bool Unconscious) HeroDown { get; }
     /// <summary>The part of the open logbook; null while it is closed.</summary>
     AreaLogbookView? Logbook { get; }
     void ChooseLogbookTab(AreaLogbookTab tab);
     AreaMessageLog MessageLog { get; }
+    /// <summary>The open window of the rest, what it runs, and the clock of the game; null while it is closed.</summary>
+    (AreaSleepPanel Window, AreaRestFlow Flow, ClockSnapshot Clock)? Rest { get; }
+    FateWindow Fate { get; }
     /// <summary>The window that asks how many of a pile go, and the move it asks for.</summary>
     (IAreaQuantityHost Host, AreaQuantityMove Move)? AskingPile { get; }
     /// <summary>The window of the bag; null before it was opened for the first time.</summary>
@@ -58,8 +65,8 @@ internal interface IViewerPadPagesHost : IViewerPadMenuHost
     Texture2D? ItemPicture(string item);
 }
 
-/// <summary>The frame of the pages, the logbook and the quantity box for the pad. Every order goes the way of a key or a click.</summary>
-internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmountPort
+/// <summary>The frame of the pages, the logbook, the rest, the fate points and the quantity box for the pad. Every order goes the way of a key or a click.</summary>
+internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestPort, IPadFatePort, IPadAmountPort
 {
     // Set by the pad when it takes the pages as a part of it, before anything is asked.
     private ViewerPad _pad = null!;
@@ -70,16 +77,20 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
     private readonly ViewerPadTrade _trade, _shop;
     private readonly ViewerPadService _service;
     private readonly ViewerPadPocket _pocket;
+    private readonly PadFatePage _fate;
+    private readonly ViewerPadSchematics _schematics;
 
     public ViewerPadPages(IViewerPadPagesHost client)
     {
         _client = client;
-        (Frame, _amount) = (new(this), new(this));
+        (Frame, _amount, LandMap) = (new(this), new(this), new(client, () => client.MessageLog, Measure));
         _bag = new(client, Frame) { Seconds = () => Seconds };
         (_search, _belongings) = (new(client, Frame, companions: false) { Seconds = () => Seconds }, new(client, Frame, companions: true) { Seconds = () => Seconds });
         (_trade, _shop) = (new(client, Frame, shop: false) { Seconds = () => Seconds }, new(client, Frame, shop: true) { Seconds = () => Seconds });
         _service = new(client, Frame) { Seconds = () => Seconds };
         _pocket = new(client, Frame) { Seconds = () => Seconds };
+        _fate = new(this, Frame, () => _pad.Layers.Held(PadPageFrame.ScreenOf(PadTab.Fate)));
+        _schematics = new(client, Measure);
     }
 
     internal void PartOf(ViewerPad pad) => _pad = pad;
@@ -92,14 +103,16 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
 
     public PadPageFrame Frame { get; }
 
+    public ViewerPadLandMap LandMap { get; }
+
     /// <summary>The picture of a thing for the canvas.</summary>
-    public Texture2D? Picture(string item) => _client.ItemPicture(item);
+    public Texture2D? Picture(string item) => PadSchematicsPage.PrototypeOf(item) is { } prototype ? _client.PrototypePicture(prototype) : _client.ItemPicture(item);
 
     public IReadOnlyList<IPadPage> Pages
     {
         get
         {
-            var logbook = PadPageFrame.ScreenOf(PadTab.Logbook);
+            var (logbook, rest, map, schematics) = (PadPageFrame.ScreenOf(PadTab.Logbook), PadPageFrame.ScreenOf(PadTab.Rest), PadPageFrame.ScreenOf(PadTab.Map), PadPageFrame.ScreenOf(PadTab.Schematics));
             return
             [
                 new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
@@ -113,6 +126,10 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
                 new PadServicePage(_service, ItemServiceKind.Identify, () => _pad.Layers),
                 new PadServicePage(_service, ItemServiceKind.Repair, () => _pad.Layers),
                 new PadReadingPage(new ViewerPadReading(_pad, _client), () => Frame.Return(PadTab.Inventory)),
+                new PadRestPage(this, Frame, () => _pad.Layers.Held(rest)),
+                _fate,
+                new PadLandMapPage(LandMap, Frame, () => _pad.Layers.Held(map), id => _pad.Layers.SetFocus(map, id), (cursor, open) => { if (open) _pad.Layers.Open(cursor); else _pad.Layers.Close(cursor.Layer.Id); }),
+                new PadSchematicsPage(_schematics, Frame, () => _pad.Layers.Held(schematics), id => _pad.Layers.SetFocus(schematics, id)),
             ];
         }
     }
@@ -131,7 +148,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
         if (ButtonOf(tab) is { } button) { _client.PressButton(button); notice = _client.BarNotice; }
         else if ((notice = _client.SpellsRefusal) is null) _client.PressSpells(open: true);
         if (IsOpen(tab)) return (PadOpening.Opened, string.Empty);
-        if (tab == PadTab.Map && _client.MapComes) return (PadOpening.Waits, string.Empty);
+        if (tab == PadTab.Map && _client.MapComes) return (PadOpening.Waits, _client.MapIsRead ? "it is still being read and opens by itself" : string.Empty);
         return (PadOpening.Refused, log.LastPosted is { } told && !ReferenceEquals(told, before) ? told.Title : _client.HeroDown is { Dead: true } ? "the hero is dead" : _client.HeroDown.Unconscious ? "the hero is unconscious"
             : notice is null ? string.Empty : notice[(notice.IndexOf(": ", StringComparison.Ordinal) + 2)..]);
     }
@@ -163,6 +180,15 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
     public void Choose(AreaLogbookTab tab) => _client.ChooseLogbookTab(tab);
     public IReadOnlyList<AreaMessageEntry> Messages => _client.MessageLog.History;
     public int MessagesKept => _client.MessageLog.Kept;
+
+    public PadRest? Rest => _client.Rest is not var (window, flow, clock) || flow.Run is not { } run ? null
+        : new(window._labels, run, flow.Bed is not null, clock.GameTimestampMs, clock.Year - clock.DayIndex / ClockCalendar.YearDays);
+    public void PressLength(int length) => _client.Rest?.Window.Press(length);
+
+    public FateState? Fate => _client.Fate.Fate;
+    public string FateName(FateKind kind) => _client.Fate.Content!.Texts.Line((int)kind);
+    public void PressFate(FateKind kind) => _client.Fate.Press(kind);
+    public void AskHealing(bool open) => _pad.Ask(_fate.Question, open);
 
     PadAmount? IPadAmountPort.Amount => _client.AskingPile is { } asking && asking.Host.Quantity is { } count
         ? new(asking.Move.Name, count, asking.Move.BarterSell is { } sell ? _trade.Each(asking.Move.Item, sell) ?? _shop.Each(asking.Move.Item, sell) : null) : null;

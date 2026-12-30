@@ -1,3 +1,4 @@
+using Arcanum.Presentation.Pad;
 using Arcanum.Presentation;
 using Arcanum.Simulation.Ai;
 using Arcanum.Session;
@@ -239,6 +240,9 @@ public partial class ViewerToolsApp
         Require(WorldMapActive && WindowCanOpen(InterfaceMode.WorldMap), "the world map can be opened here");
         _worldMapStatus = null;
         RequireWorldMapRefusal(600, OpenWorldMap);
+        // The pad's page is refused in the same words.
+        var padMap = _pad._pages.Open(PadTab.Map);
+        Require(padMap.Opening == PadOpening.Refused && padMap.Why == _worldMapArtTask!.Result.Refusal(600)!.Title, $"the pad is told why: {padMap}");
         Require(HeroInCombatMode && !WorldMapOpen && _worldMapStatus?.Contains("message 600", StringComparison.Ordinal) == true, $"the world map opener keeps combat mode and shows message 600: open={WorldMapOpen} status={_worldMapStatus}");
         _worldMapStatus = null;
         // The NPC calm: the same key leaves, and the fight is put back for the stage that follows.

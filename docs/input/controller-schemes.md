@@ -347,6 +347,7 @@ is built; [the world](#the-target-in-the-world-arc-gpad-6595) with the [HUD](#th
 
 - **`PadPicture`** (`src/Arcanum.Presentation/Pad`) turns the layers into a list of marks: boxes, frames, lines of text, signs. **Every colour, distance and sign of the pad's interface is there**, free of Godot and tested.
   `PadCanvas` (`src/Arcanum.Godot/Pad`) only draws the marks. A page gives elements and never draws.
+- **Pictures of things** are drawn with textures of the pad's own (`PadThingPictures`), one for each thing and drawn size, never with those of the game's windows: a texture keeps one HD copy, made for one size, so a second size takes the first one's copy off the screen. A page only names the thing. At most 256 are kept, more only while they are on the screen; all go with the game.
 - **An element** (`PadElement`) has a kind, a box, a text and its size, and on wish `Detail` (a second text at the right edge: a price, a number), `Button` (a sign before the text: LB at the tabs, A at a thing in the world), `Centred` and `Grey`.
   A text breaks between words as far as its box is high; the rest ends in three dots. Text of a layer that does not cover the world gets a dark plate by itself unless a panel lies under it.
 - **The focus** has a light fill, heavy dark text and a frame of 4 units on a dark ground. On a layer below it is a light border. What cannot act is grey **and** has a dashed border.
@@ -510,8 +511,14 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
   (`PadListRow.Picture`, the item's own from the bag, HD or original), all in one column and in their own proportions.
 - **The quantity box** (`PadAmountPage`) answers the game's own question (interface mode 13, `QuantityBar`) over any window that asks: left and right by one, up and down by ten, Y all, from 0 to the pile. It opens on 0, as the game's does. A page starts the move, nothing more.
 - **The logbook** (`PadLogbookPage`): the seven parts of `AreaLogbook` and the last ten messages, the newest first. Order, colours and struck lines are those of `AreaLogbook`; beside each colour or line stands the quest's state or a word ("blessing", "curse", "settled", "healed"). The page and the original's book have one open part.
+- **The rest** (`PadRestPage`, ARC-GPAD-6622): the lengths of the game's window (`AreaRestRules`), eight, or seven where the hero can only wait, with the hour now and at the end (`AreaRestRules.HoursOf`, by the end tests of a step; until morning from 7 on is a whole day). It foretells no health; "until healed" has no hour. A presses the button of
+  the length. From then on only B acts, as "Stop" (LB, RB and View do nothing in the dark): it closes the window, which stops the rest. This page does not stop the world by itself (`StopsWorld` is off); the open window does, until a rest runs. While the screen goes dark the page goes to black, not clear, so the original's window under it is not seen. The refusals (a town without a bed, a fight, the script of a bed) are the game's and are told by the frame, or in the world by the messages.
+- **The fate points** (`PadFatePage`, ARC-GPAD-6622): the twelve kinds with the game's line and a text of the pad's own, the points left and what waits. A presses the button of the kind (`FateWindow.Press`): it calls or takes back; without a point only what waits can act. Before the healing, which has no way back, the pad asks (`PadQuestionPage`), with the focus on "Not now".
+- **The schematics** (`PadSchematicsPage`, ARC-GPAD-6619): the part "Can be built" and one for each of the eight crafts, each sheet with its picture, learned or found, and its state, which is that of the game's button (`AssemblyButton`): can be built, part missing, skill too low (the skill comes first, as in the game). `AreaSchematics.Book` reads all sheets at once by the
+  function that makes a page of the window. The sheet in focus tells its two parts with how many of them the builder has that would serve (`SchematicAssemblyRules.Count`: not worn, broken or changed, ammunition by its units), what comes out, the skill, who builds, and the game's word on it. A opens the window at that sheet and presses its button (`AssembleSheet`): it builds at once, or the game's
+  refusal is told beside the prompts. The builder is not chosen; when a talk or a script opened the window for an NPC, the page shows the sheets, parts and name of that one. A record of the data that does not read has no row (the window shows an empty sheet).
 - **NOT READY:** the game keeps no lines of a talk that were said before, so the logbook does not hold them and the talk has no button for them.
-- **Check:** the stage `pad` goes through the pages in both rule modes, with HD on and off; `PadPageFrameTests`, `PadListTests`, `PadLogbookPageTests`.
+- **Check:** the stage `pad` goes through the pages in both rule modes, with HD on and off; `PadPageFrameTests`, `PadListTests`, `PadLogbookPageTests`, `PadRestPageTests`, `PadFatePageTests`, `PadSchematicsPageTests`; in the stage also that no text of the installed schematics is cut and, with `ARC_HD_PACK`, that the pictures of the schematics are the pack's.
 
 #### The bag (ARC-GPAD-6604)
 
@@ -571,6 +578,18 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **Where:** the pages in `src/Arcanum.Presentation/Pad`; `ViewerPadTrade` and `ViewerPadService` in `src/Arcanum.Godot/Pad`. Without the game's art the original's window takes the presses (`PadPages.PlainWindow`).
 - **NOT READY:** the hero's worn things and the sale onto the merchant's body, which the mouse has, are not on this screen; a worn thing is taken off in the bag first.
 - **Check:** the stage `pad` sells, buys, stakes and pays for both services by the pad and by the original window's own presses, in both rule modes, with HD on and off, and compares the purses and who has the thing; the stage `menu` plays the opening shop; `PadTradePageTests`.
+
+#### The map of the land (ARC-GPAD-6620)
+
+- **The page** (`PadLandMapPage`): at the left the known places by name and after them the points of the way, under them the way (how many of 30 points, its hours), at the right the original's map, one of its pixels for one unit of 1920 × 1080, with HD on in HD. It opens on the hero, the list on the place nearest to him, and moves only as far as the focus asks. Names stand in our font; one that
+  finds no room is left out until its place has the focus. The way is drawn from point to point, as the original draws it.
+- **Buttons:** A sets a point at a place, or takes the point in focus back; X frees the cursor (`PadLandMapPage.LandCursor`, a layer over the page: left stick, D-pad by small steps, X takes back the point under it or the last); Y travels. On the way only B acts: the hero stops where he stands.
+- **Rules:** `AreaWorldMap` keeps every one. `ViewerPadLandMap` orders what a click on the original's window orders and tells the game's own message, else the line of that window. Where the original is silent the page speaks itself: at the thirty-first point, and when the next point cannot be reached without the one that should go.
+- **A teleport spell** opens the same page: A is the choice of its place, without cursor and journey.
+- **A town:** where the game opens the map of a town, its window stays the original's (`PadPages.TownMap`) until [#6621](https://github.com/Simarglok/arcanum-steamwoven/issues/6621).
+- **Opening:** refused in the words of the game (after an encounter, under attack, in a blocked place). While the map's files are still read the pad says so and the map opens by itself.
+- **NOT READY:** the notes of the map are neither shown nor written here ([#6621](https://github.com/Simarglok/arcanum-steamwoven/issues/6621)).
+- **Check:** `PadLandMapPageTests`; the stage `pad-map` plays an encounter, a stop, an arrival and a teleport on the installed land (`--env ARC_PAD_MAP_CAPTURE=PREFIX` saves pictures).
 
 #### The HUD (ARC-GPAD-6599)
 
