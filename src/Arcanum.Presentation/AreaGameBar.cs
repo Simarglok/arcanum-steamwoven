@@ -236,12 +236,14 @@ public sealed class AreaGameBarTexts
     public const int EmptyBodyMessage = 2000;
     /// <summary>ARC-INPUT-2563 (0x4445A0 → hook 0x4606C0 → 0x557730, argument 0): line 3000 of <c>intgame.mes</c>, the message bar's line (kind 6) of an Alt click on an object more than one tile away; printed only when the file holds it.</summary>
     public const int FarPullMessage = 3000;
+    /// <summary>Line 4000 of <c>intgame.mes</c> (0x57E8D0): the message bar's line (kind 6) of an item that goes back because a hotkey entry already holds one of its prototype.</summary>
+    public const int SameKindOnBarMessage = 4000;
     /// <summary>The first skill-bar button name in <c>skill_ui.mes</c> (the skill bar init 0x579ED5..0x579F1C: 100 + button).</summary>
     public const int FirstSkillButtonName = 100;
     private const int MaxText = 64;
     private static readonly IReadOnlyDictionary<int, string> ProjectText = new Dictionary<int, string>
     {
-        [1000] = "Spells", [1001] = "Skills", [1002] = "Combat Toggle", [1003] = "Schematics", [1004] = "Log Book",
+        [1000] = "Spells", [1001] = "Skills", [1002] = "Combat Toggle", [1003] = "Schematics", [1004] = "Log Book", [SameKindOnBarMessage] = "The hotkey bar already holds an item of this kind.",
         [1005] = "Character Editor", [1006] = "Inventory", [1007] = "Maps", [1008] = "Fate Points", [1009] = "Sleep",
         // ARC-UI-1111 (GB11): the labels of the clock's time and date line.
         [AreaClockLayout.TimeMessage] = "Time", [AreaClockLayout.DateMessage] = "Date",
