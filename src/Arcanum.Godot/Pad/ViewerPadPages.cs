@@ -1,13 +1,14 @@
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
+using Arcanum.Simulation.Items;
 using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPadPages"/> asks of the client.</summary>
-internal interface IViewerPadPagesHost
+internal interface IViewerPadPagesHost : IViewerPadMenuHost
 {
     /// <summary>A press on a window's button of the bar: it opens the window by the function its key uses, and closes an open one.</summary>
     void PressButton(AreaBarButton button);
@@ -27,8 +28,8 @@ internal interface IViewerPadPagesHost
     AreaLogbookView? Logbook { get; }
     void ChooseLogbookTab(AreaLogbookTab tab);
     AreaMessageLog MessageLog { get; }
-    /// <summary>The window that asks how many of a pile go, and what the pile is.</summary>
-    (IAreaQuantityHost Host, string Name)? AskingPile { get; }
+    /// <summary>The window that asks how many of a pile go, and the move it asks for.</summary>
+    (IAreaQuantityHost Host, AreaQuantityMove Move)? AskingPile { get; }
     /// <summary>The window of the bag; null before it was opened for the first time.</summary>
     AreaInventoryPanel? Bag { get; }
     /// <summary>The window of trade while it shows the belongings of a companion of the hero; else null.</summary>
@@ -38,6 +39,12 @@ internal interface IViewerPadPagesHost
     /// <summary>The window's own button to the next companion, or the one before.</summary>
     void TurnCompanion(bool next);
     ViewerHeroItems HeroItems { get; }
+    /// <summary>The open window of trade with a merchant, in the world or in the shop before a new game; else null.</summary>
+    ViewerOpenTrade? TradeWith(bool shop);
+    /// <summary>The things in that shop.</summary>
+    ViewerShopItems ShopItems { get; }
+    /// <summary>The open window of a townsperson who identifies or repairs; else null.</summary>
+    (AreaItemServicePanel Panel, AreaItemService Model)? Service { get; }
     /// <summary>The picture a thing has in the bag, in HD or as the original drew it.</summary>
     Texture2D? ItemPicture(string item);
 }
@@ -51,6 +58,8 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
     private readonly PadAmountPage _amount;
     private readonly ViewerPadBag _bag;
     private readonly ViewerPadExchange _search, _belongings;
+    private readonly ViewerPadTrade _trade, _shop;
+    private readonly ViewerPadService _service;
 
     public ViewerPadPages(IViewerPadPagesHost client)
     {
@@ -58,6 +67,8 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
         (Frame, _amount) = (new(this), new(this));
         _bag = new(client, Frame) { Seconds = () => Seconds };
         (_search, _belongings) = (new(client, Frame, companions: false) { Seconds = () => Seconds }, new(client, Frame, companions: true) { Seconds = () => Seconds });
+        (_trade, _shop) = (new(client, Frame, shop: false) { Seconds = () => Seconds }, new(client, Frame, shop: true) { Seconds = () => Seconds });
+        _service = new(client, Frame) { Seconds = () => Seconds };
     }
 
     internal void PartOf(ViewerPad pad) => _pad = pad;
@@ -79,6 +90,10 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
                 new PadBagPage(_bag, Frame, choice: true, () => _pad.Layers),
                 new PadExchangePage(_search, Frame, companions: false, () => _pad.Layers),
                 new PadExchangePage(_belongings, Frame, companions: true, () => _pad.Layers),
+                new PadTradePage(_trade, Frame, shop: false, () => _pad.Layers),
+                new PadTradePage(_shop, Frame, shop: true, () => _pad.Layers),
+                new PadServicePage(_service, ItemServiceKind.Identify, () => _pad.Layers),
+                new PadServicePage(_service, ItemServiceKind.Repair, () => _pad.Layers),
             ];
         }
     }
@@ -130,7 +145,8 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
     public IReadOnlyList<AreaMessageEntry> Messages => _client.MessageLog.History;
     public int MessagesKept => _client.MessageLog.Kept;
 
-    PadAmount? IPadAmountPort.Amount => _client.AskingPile is { } asking && asking.Host.Quantity is { } count ? new(asking.Name, count) : null;
+    PadAmount? IPadAmountPort.Amount => _client.AskingPile is { } asking && asking.Host.Quantity is { } count
+        ? new(asking.Move.Name, count, asking.Move.BarterSell is { } sell ? _trade.Each(asking.Move.Item, sell) ?? _shop.Each(asking.Move.Item, sell) : null) : null;
     // As the original's buttons and keys of the question (GB12).
     public bool Locked => _client.AnotherHasTheTurn;
     public void Press(QuantityAction action) => _client.AskingPile?.Host.PressQuantity(action);

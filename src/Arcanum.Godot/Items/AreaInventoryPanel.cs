@@ -18,7 +18,7 @@ namespace Arcanum.TerrainViewer;
 /// ARC-UI-029: the quantity window (<see cref="AskQuantity"/>, the original's interface mode 13) asks how many units of a stack move;
 /// while it is up only its buttons and keys act.
 /// </summary>
-public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost, IPadThingsWindow
+public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost, IPadExchangeWindow
 {
     internal PanelContainer _panel = null!;
     internal Label _header = null!;
@@ -201,7 +201,7 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost, IPadTh
         }
     });
 
-    string IPadThingsWindow.Exchange(PadExchangeOrder order, string item, EquipmentSlot? slot) => TellOf(() =>
+    string IPadExchangeWindow.Exchange(PadExchangeOrder order, string item, EquipmentSlot? slot) => TellOf(() =>
     {
         if (order == PadExchangeOrder.TakeAll) TakeAllRequested?.Invoke();
         else if (order == PadExchangeOrder.Arrange) PressArrange();

@@ -19,11 +19,16 @@ internal interface IPadThingsWindow
     int Openings { get; }
     /// <summary>What stands in the status line.</summary>
     string Told { get; }
+    /// <summary>The press on the window's own way out.</summary>
+    void Leave();
+}
+
+/// <summary>A window two sides exchange things in.</summary>
+internal interface IPadExchangeWindow : IPadThingsWindow
+{
     /// <summary>An order of the exchange screen: the request the same act makes with the mouse.</summary>
     /// <returns>What the act wrote into the status line; empty when it wrote nothing.</returns>
     string Exchange(PadExchangeOrder order, string item, Arcanum.Simulation.Equipment.EquipmentSlot? slot);
-    /// <summary>The press on the window's own way out.</summary>
-    void Leave();
 }
 
 /// <summary>
@@ -55,12 +60,18 @@ internal abstract class ViewerPadThings(IViewerPadPagesHost client, PadPageFrame
     /// <summary>The window while it is this page's; else null.</summary>
     protected abstract IPadThingsWindow? Window { get; }
 
+    /// <summary>What answers about the things in the window.</summary>
+    protected virtual IViewerThingFacts Items => Client.HeroItems;
+
+    /// <summary>What is told when the question how many has its answer.</summary>
+    protected virtual string Counted(IPadThingsWindow window) => window.Told;
+
     public AreaInventoryView? View
     {
         get
         {
             if (Window is not { CurrentView: { } view } window) { (_looked, _words, _asked) = (default, null, false); return null; }
-            if (_asked && !window.Asking) { _asked = false; frame.Tell(window.Told); }
+            if (_asked && !window.Asking) { _asked = false; frame.Tell(Counted(window)); }
             if (Seconds() < _until && Client.MessageLog.LastPosted is { } posted && !ReferenceEquals(posted, _before)) { (_until, _toldOfLook) = (0, false); frame.Tell(posted.Title); }
             if (_words is { } words && Seconds() >= _until && frame.Notice is null) { (_words, _toldOfLook) = (null, true); frame.Tell(words); }
             return view;
@@ -72,7 +83,7 @@ internal abstract class ViewerPadThings(IViewerPadPagesHost client, PadPageFrame
     public SessionItemType? TypeOf(string item)
     {
         Fresh();
-        if (!_types.TryGetValue(item, out var type)) _types[item] = type = Client.HeroItems.KindOf(item)?.Type;
+        if (!_types.TryGetValue(item, out var type)) _types[item] = type = Items.KindOf(item)?.Type;
         return type;
     }
 
@@ -83,7 +94,7 @@ internal abstract class ViewerPadThings(IViewerPadPagesHost client, PadPageFrame
             // The examine script of a thing runs once when the focus comes to it, anew after each opening of the window, and what it prints is told.
             LookAway();
             var last = Client.MessageLog.LastPosted;
-            _looked = (item, opening, Client.HeroItems.Describe(item, examine: true) is not null);
+            _looked = (item, opening, Items.Describe(item, examine: true) is not null);
             var posted = Client.MessageLog.LastPosted;
             _words = ReferenceEquals(posted, last) ? null : posted?.Title;
             // The words of a look are no answer to the act before it.
@@ -115,15 +126,15 @@ internal abstract class ViewerPadThings(IViewerPadPagesHost client, PadPageFrame
     protected (AreaItemDescription? Told, AreaItemUseFacts? Use) Facts(string item)
     {
         Fresh();
-        if (!_facts.TryGetValue(item, out var facts)) _facts[item] = facts = (Client.HeroItems.Describe(item, examine: false), Client.HeroItems.UseFacts(item));
+        if (!_facts.TryGetValue(item, out var facts)) _facts[item] = facts = (Items.Describe(item, examine: false), Items.UseFacts(item));
         return facts;
     }
 
     // The answers of one state of the game.
     protected void Fresh()
     {
-        if (_factsOf == Client.HeroItems.Version) return;
-        _factsOf = Client.HeroItems.Version;
+        if (_factsOf == Items.Version) return;
+        _factsOf = Items.Version;
         _facts.Clear(); _types.Clear();
         Forget();
     }

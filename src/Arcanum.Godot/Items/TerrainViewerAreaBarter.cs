@@ -467,10 +467,7 @@ public partial class TerrainViewerApp
     private void BarterGambleEntered(AreaInventoryHeld held)
     {
         if (!BarterOpen || _barter is null || _barterPanel is null || !BarterActive) return;
-        var check = _barter.CheckGamble(held.Entity);
-        _barterText.Say(check.Text);
-        _barterPanel.ShowQuote(check.Text);
-        _barterPanel.SetGambleGate(check.Allowed);
+        var check = _barterPanel.AskBet(_barter, _barterText, held.Entity);
         GD.Print($"ARC-UI-1740 barter gamble gate item={held.Entity} allowed={check.Allowed} refusal={check.Gate.Refusal} price={check.Price} text={check.Text}");
     }
 
@@ -502,9 +499,7 @@ public partial class TerrainViewerApp
         if (!BarterOpen || _barterPanel?.View is null || _barter is null) return;
         if (_barterInShop && item is not null) ShopDescribeItem(item);
         else if (item is not null) DescribeRestedItem(item);
-        if (_barter.Hover(item) is not { } quote || quote == _barterText.Quote && quote == _barterText.Message) return;
-        _barterText.Say(quote);
-        _barterPanel.ShowQuote(quote);
+        _barterPanel.Rest(_barter, _barterText, item);
     }
 
     /// <summary>While the window is open it owns every key: Escape closes it on a fresh press.</summary>

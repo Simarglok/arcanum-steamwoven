@@ -5,7 +5,8 @@ using Arcanum.Presentation.Hud;
 namespace Arcanum.Presentation.Pad;
 
 /// <summary>The quantity box of the game: what the pile is and the count shown.</summary>
-public sealed record PadAmount(string Name, QuantityBar Count);
+/// <param name="Each">The price of one in a trade; null where nothing is paid.</param>
+public sealed record PadAmount(string Name, QuantityBar Count, int? Each = null);
 
 /// <summary>What the quantity box asks of the game and orders it.</summary>
 public interface IPadAmountPort
@@ -50,7 +51,7 @@ public sealed class PadAmountPage(IPadAmountPort game) : IPadPage
             Step("one less", X + 40, row, StepWidth, 90, ControllerButtons.DpadLeft, "−1"),
             new(Count, PadElementKind.Entry, new(middle - CountWidth / 2, row, CountWidth, 90), asked.Count.Count.ToString(CultureInfo.InvariantCulture), 34) { Centred = true, Grey = game.Locked },
             Step("one more", X + Width - 40 - StepWidth, row, StepWidth, 90, ControllerButtons.DpadRight, "+1"),
-            new("of", PadElementKind.Label, new(X + 30, row + 104, Width - 60, 40), string.Create(CultureInfo.InvariantCulture, $"of {asked.Count.Maximum}"), 26) { Centred = true },
+            new("of", PadElementKind.Label, new(X + 30, row + 104, Width - 60, 40), string.Create(CultureInfo.InvariantCulture, $"of {asked.Count.Maximum}{(asked.Each is { } each ? $", {each} each: {(long)each * asked.Count.Count} coins" : string.Empty)}"), 26) { Centred = true },
             Step("ten less", middle - 40 - StepWidth, row + 158, StepWidth, 56, ControllerButtons.DpadDown, "−10"),
             Step("ten more", middle + 40, row + 158, StepWidth, 56, ControllerButtons.DpadUp, "+10"),
         ];

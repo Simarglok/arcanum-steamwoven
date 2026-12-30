@@ -13,7 +13,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 // The client's side of the pad: what ViewerPad asks back, and the old names, which only pass on to it. New code goes into that class or into a page of Arcanum.Presentation.Pad.
-public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IViewerPadHudPort, IViewerPadPagesHost
+public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IViewerPadHudPort, IViewerPadPagesHost, IShopItemsPort
 {
     ControlSchemeSettings IViewerPadPort.Controls => _gameSettings.Controls;
     bool IViewerPadPort.AutomatedVisualRun => AutomatedVisualRun;
@@ -22,11 +22,24 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
     void IViewerPadPort.EndStickFollow() => _camera?.EndStickFollow(); // the walk it orders is not followed
     // A change of place that waits for its fade takes no press either, as HandleWorldPulse has it.
     string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || HeroDeathCovering || MovieCovering || ReportWindowOpen || PaletteOpen ? PadPages.OutsidePanel
-        : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? MainMenuOpen && PadMenuPage.Shows(menu.Window) ? PadPages.Menu : PadPages.OutsidePanel : WindowScreen;
+        : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? ((IViewerPadPagesHost)this).TradeWith(shop: true) is not null ? PadPages.Shop : MainMenuOpen && PadMenuPage.Shows(menu.Window) ? PadPages.Menu : PadPages.OutsidePanel : WindowScreen;
     // The quantity box is a question over the window that asked, and the Fate Points window is no mode of the stack.
     private string WindowScreen => _inventoryPanel is { IsOpen: true, TargetPicking: true, Holder: null } ? PadPages.BagChoice : _interfaceWindows.Stack.Modes is var modes && modes[^1] == InterfaceMode.QuantityPicker ? ScreenOf(modes[^2])
         : modes[^1] == InterfaceMode.Game && FateOpen ? PadPages.Fate : ScreenOf(modes[^1]);
-    private string ScreenOf(InterfaceMode mode) => mode == InterfaceMode.Barter && CompanionBelongings is not null ? PadPages.Belongings : PadPages.Of(mode);
+    private string ScreenOf(InterfaceMode mode) => mode switch
+    {
+        InterfaceMode.Barter when CompanionBelongings is not null => PadPages.Belongings,
+        InterfaceMode.Barter when ((IViewerPadPagesHost)this).TradeWith(shop: false) is null => PadPages.PlainWindow,
+        InterfaceMode.InventoryKind5 or InterfaceMode.InventoryKind6 when ((IViewerPadPagesHost)this).Service is null => PadPages.PlainWindow,
+        _ => PadPages.Of(mode),
+    };
+    ViewerOpenTrade? IViewerPadPagesHost.TradeWith(bool shop) => BarterOpen && shop == _barterInShop && (!shop || ShopBarterActive) && _barter is { Merchant.Follower: false } model && _barterPanel is { ArtView: not null } panel
+        ? new(panel, model, _barterText) : null;
+    (AreaItemServicePanel Panel, AreaItemService Model)? IViewerPadPagesHost.Service => ItemServiceOpen && _itemService is { } model && _servicePanel is { ArtView: not null } panel ? (panel, model) : null;
+    ViewerShopItems IViewerPadPagesHost.ShopItems => field ??= new(this);
+    (GameSessionOwner Session, AreaInventoryHost Host)? IShopItemsPort.Shop => _shopInventorySession is { } session && _shopInventoryHost is { } host ? (session, host) : null;
+    SessionItemKind? IShopItemsPort.KindOf(GameSessionOwner session, string item) => InventoryItemKind(session, item);
+    AreaItemDescription? IShopItemsPort.DescribeInShop(string item) => DescribeInShop(item);
     // The hero trades with nobody there: his companion's side has no prices.
     private AreaBarterPanel? CompanionBelongings => BarterOpen && !_barterInShop && _barter is { Merchant.Follower: true } && _barterPanel is { ArtView: not null } panel ? panel : null;
     AreaBarterPanel? IViewerPadPagesHost.Belongings => CompanionBelongings;
@@ -34,8 +47,8 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
         : [.. session.QueryParty().Followers.Select(follower => group.Companions.FirstOrDefault(c => c.Entity == follower.Entity)).OfType<AreaCompanion>()
             .Select(c => new PadExchangeCompanion(c.Entity, CompanionName(c), FollowerMenuFacts(c.Entity).CanOpenInventory))];
     void IViewerPadPagesHost.TurnCompanion(bool next) { BarterCycle(next ? 1 : 0); TakeDialogBarter(); }
-    (IAreaQuantityHost Host, string Name)? IViewerPadPagesHost.AskingPile => _interfaceWindows.Stack.Current == InterfaceMode.QuantityPicker && !MainMenuOpen && !SaveListOpen && !ReportWindowOpen
-        && AskingQuantityHost is { Quantity: not null } host && _quantityMove is { } move ? (host, move.Name) : null;
+    (IAreaQuantityHost Host, AreaQuantityMove Move)? IViewerPadPagesHost.AskingPile => _interfaceWindows.Stack.Current == InterfaceMode.QuantityPicker && (!MainMenuOpen || _barterInShop) && !SaveListOpen && !ReportWindowOpen
+        && AskingQuantityHost is { Quantity: not null } host && _quantityMove is { } move ? (host, move) : null;
     bool IViewerPadPagesHost.SpellsShown => _spellPane is { Shown: true };
     AreaLogbookView? IViewerPadPagesHost.Logbook => LogbookOpen ? _logbookPanel?._view : null;
     void IViewerPadPagesHost.ChooseLogbookTab(AreaLogbookTab tab) => SelectLogbookTab(tab);

@@ -15,6 +15,8 @@ public enum PadExchangeOrder
     TakeAll,
     /// <summary>The bag is put in order; it names no thing.</summary>
     Arrange,
+    /// <summary>Coins are staked for a merchant's thing.</summary>
+    Stake,
 }
 
 /// <summary>The orders that are a release of the mouse in the open window.</summary>
@@ -27,6 +29,7 @@ public static class PadExchangeReleases
         PadExchangeOrder.Take => new(trade ? AreaInventoryDropKind.Buy : AreaInventoryDropKind.Take, new(item, null, 0) { Partner = true }) { Quick = true },
         PadExchangeOrder.Give => new(trade ? AreaInventoryDropKind.Sell : AreaInventoryDropKind.Give, new(item, null, 0)) { Quick = true },
         PadExchangeOrder.Wear => new(trade ? AreaInventoryDropKind.BuyWear : AreaInventoryDropKind.TakeWear, new(item, null, 0) { Partner = true }, Slot: slot),
+        PadExchangeOrder.Stake when trade => new(AreaInventoryDropKind.Gamble, new(item, null, 0) { Partner = true }),
         _ => null,
     };
 }
@@ -57,18 +60,21 @@ public interface IPadExchangePort : IPadThingsPort
 /// <summary>
 /// The exchange screen: at the left the things of the other as a list, in the middle the thing in focus and whether it can go, at the right the hero's bag as <see cref="PadBagPage"/> draws it, with the place where the
 /// thing would lie. LT and RT, or left and right, change the side; each side keeps its focus. A moves a thing at once, gold and ammunition ask how many where the game asks. What can go, and why not, the game says
-/// (<see cref="AreaExchangeForecast"/>); no rule is here.
+/// (<see cref="AreaExchangeForecast"/>); no rule is here. Trade is the same screen with prices (<see cref="PadTradePage"/>).
 /// </summary>
 /// <param name="companions">The page of a companion's belongings: LB and RB go to the next one, nothing is taken all at once. Otherwise the page of a search, or of a look into a container, which moves nothing.</param>
 /// <param name="layers">The layers the page is one of.</param>
-public sealed class PadExchangePage(IPadExchangePort exchange, PadPageFrame frame, bool companions, Func<IPadLayers> layers) : IPadPage
+/// <param name="layer">The layer of a page that is neither of the two.</param>
+public class PadExchangePage(IPadExchangePort exchange, PadPageFrame frame, bool companions, Func<IPadLayers> layers, PadLayer? layer = null) : IPadPage
 {
     public const string Main = "main", More = "more", TakeAll = "take all", Theirs = "their side", Mine = "my side", Menu = "exchange menu", Room = "room", Answer = "answer";
 
     private const string OfTheirs = "theirs ", OfMine = "mine ", List = "theirs";
-    private const double Left = 96, ListWidth = 510, Sign = 68, HeadTop = 54, HeadHeight = 56, Text = 24, Carried = 170;
+    private const double Left = 96, ListWidth = 510, Sign = 68, HeadTop = 54, HeadHeight = 56, Carried = 170;
+    protected const double Text = 24;
 
-    private static readonly PadBox Grid = PadBagPage.GridAt(1214), Panel = new(640, PadPageFrame.Top, 540, Grid.Height);
+    private static readonly PadBox Grid = PadBagPage.GridAt(1214);
+    protected static readonly PadBox Panel = new(640, PadPageFrame.Top, 540, Grid.Height);
 
     private readonly PadWalk _walk = new();
     private readonly PadThingPanel _panel = new(exchange);
@@ -78,7 +84,10 @@ public sealed class PadExchangePage(IPadExchangePort exchange, PadPageFrame fram
     private string? _now, _mine;
     private PadBox _last = Grid with { Width = 1, Height = 1 };
 
-    public PadLayer Layer { get; } = new(companions ? PadPages.Belongings : PadPages.Of(InterfaceMode.Loot),
+    protected IPadLayers Layers => layers();
+    protected PadPageFrame Frame => frame;
+
+    public PadLayer Layer { get; } = layer ?? new(companions ? PadPages.Belongings : PadPages.Of(InterfaceMode.Loot),
         [
             PadLayer.Row(Main, "Take", ControllerButtons.A), PadLayer.Row(More, "More", ControllerButtons.X), .. companions ? Array.Empty<PromptEntry>() : [PadLayer.Row(TakeAll, "Take all", ControllerButtons.Y)],
             PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B), PadLayer.Row(Theirs, "Their side", PromptTrigger.Left), PadLayer.Row(Mine, "Your side", PromptTrigger.Right),
@@ -88,9 +97,9 @@ public sealed class PadExchangePage(IPadExchangePort exchange, PadPageFrame fram
         CoversWorld = true, StopsWorld = true, Unnamed = [Theirs, Mine, PadPageFrame.Before, PadPageFrame.After],
     };
 
-    public bool Can(string action, string? focus) => exchange.View is { } view && action switch
+    public virtual bool Can(string action, string? focus) => exchange.View is { } view && action switch
     {
-        Main => !view.Contents && ForecastOf(view, focus) is { Goes: true },
+        Main => !view.Contents && ThingAt(view, focus) is { } item && WhyNot(item, IsMine(focus)) is null,
         More => Entries(focus).Count > 0,
         TakeAll => !view.Contents && view.Loot.Count > 0,
         PadPageFrame.Before or PadPageFrame.After => exchange.Companions.Count > 1,
@@ -99,9 +108,9 @@ public sealed class PadExchangePage(IPadExchangePort exchange, PadPageFrame fram
 
     public string Word(PromptEntry row, string? focus) => row.Id == Main ? MoveWord(IsMine(focus)) : row.Text;
 
-    private string MoveWord(bool mine) => !mine ? "Take" : companions ? "Give" : "Put in";
+    protected virtual string MoveWord(bool mine) => !mine ? "Take" : companions ? "Give" : "Put in";
 
-    public void Do(string action, string? focus)
+    public virtual void Do(string action, string? focus)
     {
         if (exchange.View is not { } view) return;
         switch (action)
@@ -121,10 +130,10 @@ public sealed class PadExchangePage(IPadExchangePort exchange, PadPageFrame fram
         if (!again || exchange.View is not { } view || layers().Held(Layer.Id) is not { } from) return false;
         if (IsMine(from)) return direction == PadDirection.Left && _walk[from, direction] is null;
         var at = RowOf(view, from);
-        return direction == PadDirection.Right || direction == PadDirection.Up && at <= 0 || direction == PadDirection.Down && at == view.Loot.Count - 1;
+        return direction == PadDirection.Right || direction == PadDirection.Up && at <= 0 || direction == PadDirection.Down && at == ListOf(view).Count - 1;
     }
 
-    public bool GoBack()
+    public virtual bool GoBack()
     {
         exchange.LookAway();
         exchange.Leave();
@@ -134,7 +143,7 @@ public sealed class PadExchangePage(IPadExchangePort exchange, PadPageFrame fram
     public IReadOnlyList<PadElement> Elements()
     {
         if (exchange.View is not { } view) return [];
-        var rows = view.Loot.Select(line => RowFor(view, line)).ToArray();
+        var rows = ListOf(view).Select(line => RowFor(view, line)).ToArray();
         var things = view.Grid.Select(thing => (Thing: thing, Id: OfMine + thing.Entity, Box: BoxOf(thing.Slot, thing.Width, thing.Height))).ToArray();
         _walk.Lay([.. things.Select(thing => (thing.Id, thing.Box, 0))]);
         Settle(view);
@@ -159,36 +168,67 @@ public sealed class PadExchangePage(IPadExchangePort exchange, PadPageFrame fram
             string Way(PadDirection direction, string? beyond = null) => _walk[id, direction] ?? beyond ?? id;
             elements.Add(new(id, PadElementKind.Thing, box, PadBagPage.CountOf(view, thing.Entity), PadThingPanel.Small)
             {
-                TakesFocus = true, Picture = thing.Entity, Ink = thing.Broken ? PadPicture.Red : null, Marked = !isMine && id == _mine, Grey = !view.Contents && exchange.Forecast(thing.Entity, take: false) is not { Goes: true },
+                TakesFocus = true, Picture = thing.Entity, Ink = thing.Broken ? PadPicture.Red : null, Marked = !isMine && id == _mine, Grey = !view.Contents && WhyNot(thing.Entity, mine: true) is not null,
                 Up = Way(PadDirection.Up), Down = Way(PadDirection.Down), Left = Way(PadDirection.Left, theirs), Right = Way(PadDirection.Right),
             });
         }
         elements.Add(new("panel", PadElementKind.Panel, Panel));
         elements.AddRange(_panel.Carried(view, ratings: false).Take(4).Select((row, i) => new PadElement($"carried {i}", PadElementKind.Label, new(Panel.X + 24, Panel.Bottom - 104 + i * 24, Panel.Width - 48, 26), row, PadThingPanel.Small)));
+        LookAt(item);
         if (item is null) { exchange.LookAway(); return elements; }
-        elements.AddRange(_panel.Details(view, item, isMine ? view.Pc.FirstOrDefault(line => line.Entity == item)?.WearSlots ?? [] : exchange.WearSlots(item), Panel with { Height = Panel.Height - Carried }, 90));
-        elements.Add(new(Answer, PadElementKind.Label, new(Panel.X + 24, Panel.Bottom - Carried, Panel.Width - 48, 62), view.Contents ? "You only look: nothing can be moved" : AnswerOf(forecast, isMine), Text)
-        {
-            Marked = true, Ink = view.Contents || forecast is { Goes: true } ? null : PadPicture.Red,
-        });
+        var middle = Panel with { Height = Panel.Height - Carried };
+        var terms = Terms(view, item, isMine, middle).ToArray();
+        elements.AddRange(_panel.Details(view, item, isMine ? view.Pc.FirstOrDefault(line => line.Entity == item)?.WearSlots ?? [] : exchange.WearSlots(item),
+            terms is [var top, ..] ? middle with { Height = top.Box.Y - middle.Y } : middle, terms.Length > 0 ? 0 : 90));
+        elements.AddRange(terms);
+        var (words, good) = view.Contents ? ("You only look: nothing can be moved", true) : Answers(item, isMine, forecast);
+        if (words.Length > 0) elements.Add(new(Answer, PadElementKind.Label, new(Panel.X + 24, middle.Bottom, Panel.Width - 48, 62), words, Text) { Marked = true, Ink = good ? null : PadPicture.Red });
         return elements;
+    }
+
+    /// <summary>The thing in focus now, null for none; asked in each layout.</summary>
+    protected virtual void LookAt(string? item) { }
+
+    /// <summary>What stands between the lines of the thing and the answer, from the top down: its price and what the other says of it.</summary>
+    /// <param name="room">Where the lines of the thing stand; what is given here ends at its lower edge.</param>
+    protected virtual IEnumerable<PadElement> Terms(AreaInventoryView view, string item, bool mine, PadBox room) => [];
+
+    /// <summary>Whether the thing can go, in a sentence; false: it cannot.</summary>
+    protected virtual (string Words, bool Good) Answers(string item, bool mine, AreaExchangeForecast? forecast) => (AnswerOf(forecast, mine), forecast is { Goes: true });
+
+    /// <summary>The things at the left, a pile with its count.</summary>
+    protected virtual IReadOnlyList<AreaInventoryLine> ListOf(AreaInventoryView view) { ArgumentNullException.ThrowIfNull(view); return view.Loot; }
+
+    /// <summary>Why a thing cannot go over, in a word or two; null when it can.</summary>
+    protected virtual string? WhyNot(string item, bool mine) => exchange.Forecast(item, !mine) is { } forecast ? ShortWhy(forecast.Verdict) : "cannot go";
+
+    /// <summary>What stands at the right edge of a row of theirs that can go.</summary>
+    protected virtual string DetailOf(AreaInventoryView view, AreaInventoryLine line, string? refused) =>
+        refused ?? (view.BodyDoll.Any(slot => slot.Entity == line.Entity) ? "worn" : PadThingPanel.Broken(view, line.Entity) ? "broken" : string.Empty);
+
+    /// <summary>The title between the two sides, and what each of them is.</summary>
+    protected virtual (string Title, string Theirs, string Mine) Names(AreaInventoryView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        return companions ? ("Belongings", "What your companion carries", "What you carry") : (view.Contents ? "Contents" : "Search", "What lies in it", "What you carry");
     }
 
     private static PadBox BoxOf(int slot, int width, int height) => PadBagPage.BoxOf(Grid, slot, width, height);
 
-    private static bool IsMine(string? id) => id is not null && id.StartsWith(OfMine, StringComparison.Ordinal);
+    protected static bool IsMine(string? id) => id is not null && id.StartsWith(OfMine, StringComparison.Ordinal);
 
-    private static int RowOf(AreaInventoryView view, string? id)
+    private int RowOf(AreaInventoryView view, string? id)
     {
-        for (var i = 0; i < view.Loot.Count; i++) if (OfTheirs + view.Loot[i].Entity == id) return i;
+        var list = ListOf(view);
+        for (var i = 0; i < list.Count; i++) if (OfTheirs + list[i].Entity == id) return i;
         return -1;
     }
 
-    private static string? ThingAt(AreaInventoryView view, string? id) => IsMine(id) ? view.Grid.FirstOrDefault(thing => OfMine + thing.Entity == id)?.Entity : RowOf(view, id) is >= 0 and var at ? view.Loot[at].Entity : null;
+    protected string? ThingAt(AreaInventoryView view, string? id) => IsMine(id) ? view.Grid.FirstOrDefault(thing => OfMine + thing.Entity == id)?.Entity : RowOf(view, id) is >= 0 and var at ? ListOf(view)[at].Entity : null;
 
     private AreaExchangeForecast? ForecastOf(AreaInventoryView view, string? id) => ThingAt(view, id) is { } item ? exchange.Forecast(item, !IsMine(id)) : null;
 
-    private string ToTheirs(AreaInventoryView view) => view.Loot.Count == 0 ? _list!.Nothing : RowOf(view, _list!.Chosen) >= 0 ? _list.Chosen! : OfTheirs + view.Loot[0].Entity;
+    private string ToTheirs(AreaInventoryView view) => ListOf(view) is not [var first, ..] ? _list!.Nothing : RowOf(view, _list!.Chosen) >= 0 ? _list.Chosen! : OfTheirs + first.Entity;
 
     // The thing that had the focus, else the one nearest to where it lay.
     private string? ToMine(AreaInventoryView view) => ThingAt(view, _mine) is not null ? _mine
@@ -214,13 +254,15 @@ public sealed class PadExchangePage(IPadExchangePort exchange, PadPageFrame fram
 
     private PadListRow RowFor(AreaInventoryView view, AreaInventoryLine line)
     {
-        var refused = view.Contents ? null : exchange.Forecast(line.Entity, take: true) is { } forecast ? ShortWhy(forecast.Verdict) : "cannot go";
+        var refused = view.Contents ? null : WhyNot(line.Entity, mine: false);
         var broken = PadThingPanel.Broken(view, line.Entity);
         return new(OfTheirs + line.Entity, _panel.NameOf(view, line.Entity) + (line.Units > 1 ? string.Create(CultureInfo.InvariantCulture, $", {line.Units}") : string.Empty))
         {
-            Picture = line.Entity, Grey = refused is not null, Detail = refused ?? (view.BodyDoll.Any(slot => slot.Entity == line.Entity) ? "worn" : broken ? "broken" : string.Empty), Ink = broken ? PadPicture.Red : null,
+            Picture = line.Entity, Grey = refused is not null, Detail = DetailOf(view, line, refused), Ink = broken ? PadPicture.Red : null,
         };
     }
+
+    protected virtual bool WearsOnEmptyPlace => companions;
 
     private static string? ShortWhy(SessionInsertVerdict verdict) => verdict switch
     {
@@ -243,9 +285,10 @@ public sealed class PadExchangePage(IPadExchangePort exchange, PadPageFrame fram
         const double gap = 6;
         PadElement Trigger(string id, double x, PromptTrigger trigger) => new(id, PadElementKind.Label, new(x, HeadTop, Sign, HeadHeight)) { Trigger = trigger };
         PadElement Name(string id, double x, double width, string text, bool open) => new(id, PadElementKind.Entry, new(x, HeadTop, width, HeadHeight), text, 26) { TakesFocus = false, Centred = true, Marked = open };
+        var (title, theirs, yours) = Names(view);
         yield return Trigger("their sign", Left, PromptTrigger.Left);
         yield return Name("their name", Left + Sign + gap, ListWidth - Sign - gap, exchange.Partner, !mine);
-        yield return new("title", PadElementKind.Title, new(Panel.X, HeadTop, Panel.Width, HeadHeight), companions ? "Belongings" : view.Contents ? "Contents" : "Search", 34) { Centred = true };
+        yield return new("title", PadElementKind.Title, new(Panel.X, HeadTop, Panel.Width, HeadHeight), title, 34) { Centred = true };
         yield return Name("my name", Grid.X, Grid.Width - Sign - gap, "Your bag", mine);
         yield return Trigger("my sign", Grid.Right - Sign, PromptTrigger.Right);
         if (exchange.Companions is { Count: > 1 } all)
@@ -254,11 +297,12 @@ public sealed class PadExchangePage(IPadExchangePort exchange, PadPageFrame fram
             foreach (var element in frame.Names([.. all.Select(one => (one.Name, !one.Opens))], open)) yield return element;
             yield break;
         }
-        yield return new("their side", PadElementKind.Label, new(Left, PadPageFrame.PartsTop, ListWidth, HeadHeight), companions ? "What your companion carries" : "What lies in it", Text);
-        yield return new("my side", PadElementKind.Label, new(Grid.X, PadPageFrame.PartsTop, Grid.Width, HeadHeight), "What you carry", Text);
+        yield return new("their side", PadElementKind.Label, new(Left, PadPageFrame.PartsTop, ListWidth, HeadHeight), theirs, Text);
+        yield return new("my side", PadElementKind.Label, new(Grid.X, PadPageFrame.PartsTop, Grid.Width, HeadHeight), yours, Text);
     }
 
-    private void Move(string item, bool mine) => exchange.Order(mine ? PadExchangeOrder.Give : PadExchangeOrder.Take, item);
+    /// <summary>The thing goes to the other side.</summary>
+    protected virtual void Move(string item, bool mine) => exchange.Order(mine ? PadExchangeOrder.Give : PadExchangeOrder.Take, item);
 
     private void TakeThemAll(AreaInventoryView before)
     {
@@ -277,21 +321,25 @@ public sealed class PadExchangePage(IPadExchangePort exchange, PadPageFrame fram
         if (Entries(focus) is [var first, ..]) layers().SetFocus(Menu, first.Row.Id);
     }
 
+    /// <summary>What can be done with their thing besides, for its menu.</summary>
+    protected virtual IEnumerable<PadChoice> Besides(string item) => [];
+
     // The menu of a thing: what A does, wearing their thing at once, and the order of the hero's bag.
     private IReadOnlyList<PadChoice> Entries(string? id)
     {
         if (exchange.View is not { Contents: false } view || ThingAt(view, id) is not { } item) return [];
-        var (entries, mine, forecast) = (new List<PadChoice>(), IsMine(id), ForecastOf(view, id));
-        var why = forecast is { Goes: true } ? string.Empty : forecast is null ? "cannot go" : ShortWhy(forecast.Verdict)!;
+        var (entries, mine) = (new List<PadChoice>(), IsMine(id));
+        var why = WhyNot(item, mine) ?? string.Empty;
         void Add(string name, string detail, bool grey, Action act) => entries.Add(new(new("do " + name, name) { Detail = detail, Grey = grey }, act));
         Add(MoveWord(mine), why, why.Length > 0, () => Move(item, mine));
         if (mine) { Add("Put your bag in order", string.Empty, false, () => exchange.Order(PadExchangeOrder.Arrange, string.Empty)); return entries; }
+        entries.AddRange(Besides(item));
         var slots = exchange.WearSlots(item);
         foreach (var slot in slots)
         {
             var there = view.Doll.FirstOrDefault(worn => worn.Slot == slot)?.Entity;
-            // The window of a companion wears a thing on an empty place alone.
-            var taken = companions && there is not null;
+            // The window of trade, a companion's too, wears a thing on an empty place alone.
+            var taken = WearsOnEmptyPlace && there is not null;
             Add(slots.Count == 1 ? "Wear at once" : "Wear at once: " + PadBagPage.PlaceName(slot), why.Length > 0 ? why : there is null ? string.Empty : (taken ? "taken by " : "for ") + _panel.NameOf(view, there), why.Length > 0 || taken,
                 () => exchange.Order(PadExchangeOrder.Wear, item, slot));
         }

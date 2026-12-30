@@ -6,18 +6,18 @@ namespace Arcanum.TerrainViewer;
 
 /// <summary>The exchange screen's side of the client, for a search or for a companion's belongings: what the open window shows, what a move would meet, and orders that are the window's own requests.</summary>
 /// <param name="companions">The window of trade on a companion of the hero; else the one of a search.</param>
-internal sealed class ViewerPadExchange(IViewerPadPagesHost client, PadPageFrame frame, bool companions) : ViewerPadThings(client, frame), IPadExchangePort
+internal class ViewerPadExchange(IViewerPadPagesHost client, PadPageFrame frame, bool companions) : ViewerPadThings(client, frame), IPadExchangePort
 {
     private readonly Dictionary<(string Holder, string Item, bool Take), AreaExchangeForecast?> _forecasts = [];
     private readonly Dictionary<string, IReadOnlyList<EquipmentSlot>> _slots = new(StringComparer.Ordinal);
     private IReadOnlyList<PadExchangeCompanion>? _companions;
 
     // Picking a pocket has its own window of the original yet, on the same panel.
-    protected override IPadThingsWindow? Window => companions ? Client.Belongings : Client.Bag is { CurrentView: { Holder: not null, Steal: false } } window ? window : null;
+    protected override IPadExchangeWindow? Window => companions ? Client.Belongings : Client.Bag is { CurrentView: { Holder: not null, Steal: false } } window ? window : null;
 
     public int Opening => Window?.Openings ?? 0;
 
-    public string Partner => companions ? Client.Belongings?.View?.Merchant.Name ?? string.Empty : Client.Bag?.CurrentView?.HolderTitle ?? string.Empty;
+    public virtual string Partner => companions ? Client.Belongings?.View?.Merchant.Name ?? string.Empty : Client.Bag?.CurrentView?.HolderTitle ?? string.Empty;
 
     public IReadOnlyList<PadExchangeCompanion> Companions
     {
@@ -29,18 +29,18 @@ internal sealed class ViewerPadExchange(IViewerPadPagesHost client, PadPageFrame
         Fresh();
         // The next companion can stand there in the same state of the game.
         if (Window?.CurrentView?.Holder is not { } holder) return null;
-        if (!_forecasts.TryGetValue((holder, item, take), out var forecast)) _forecasts[(holder, item, take)] = forecast = Client.HeroItems.ExchangeForecast(holder, item, take);
+        if (!_forecasts.TryGetValue((holder, item, take), out var forecast)) _forecasts[(holder, item, take)] = forecast = Items.ExchangeForecast(holder, item, take);
         return forecast;
     }
 
     public IReadOnlyList<EquipmentSlot> WearSlots(string item)
     {
         Fresh();
-        if (!_slots.TryGetValue(item, out var slots)) _slots[item] = slots = Client.HeroItems.HolderWearSlots(item);
+        if (!_slots.TryGetValue(item, out var slots)) _slots[item] = slots = Items.HolderWearSlots(item);
         return slots;
     }
 
-    public void Order(PadExchangeOrder order, string item, EquipmentSlot? slot = null)
+    public virtual void Order(PadExchangeOrder order, string item, EquipmentSlot? slot = null)
     {
         if (Window is not { } window) return;
         var before = window.Told;

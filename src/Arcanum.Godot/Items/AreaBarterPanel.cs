@@ -18,7 +18,7 @@ namespace Arcanum.TerrainViewer;
 /// ARC-UI-069: the opening shop's docked window shows the original look too, at the menu screen's (0, 41) between the shop's strips, without
 /// the round view or its release (the main menu is up, IW33, IW34) and without the switch.
 /// </summary>
-public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost, IPadThingsWindow
+public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost, IPadExchangeWindow
 {
     internal PanelContainer _panel = null!;
     private Label _header = null!;
@@ -301,6 +301,28 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost, IPadThing
     /// <summary>ARC-SCRIPT-3603 (0x575770): the item held on this window's cursor goes back; it never left its place.</summary>
     public void PutBackHeld() => _area.PutBack();
 
+    /// <summary>The merchant's word for the thing the pointer, or the focus of the pad, came to rest on; null is none.</summary>
+    internal void Rest(AreaBarter barter, AreaBarterText text, string? item)
+    {
+        Rests++;
+        if (barter.Hover(item) is not { } quote || quote == text.Quote && quote == text.Message) return;
+        text.Say(quote);
+        ShowQuote(quote);
+    }
+
+    /// <summary>How often something came to rest here.</summary>
+    internal int Rests { get; private set; }
+
+    /// <summary>The merchant's answer to a stake for the thing, before it is made; the bet box shows it too.</summary>
+    internal AreaBarterGambleCheck AskBet(AreaBarter barter, AreaBarterText text, string item)
+    {
+        var check = barter.CheckGamble(item);
+        text.Say(check.Text);
+        ShowQuote(check.Text);
+        SetGambleGate(check.Allowed);
+        return check;
+    }
+
     private int _openings;
     int IPadThingsWindow.Openings => _openings;
     AreaInventoryView? IPadThingsWindow.CurrentView => ArtView;
@@ -308,7 +330,7 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost, IPadThing
     string IPadThingsWindow.Told => _message.Text;
     void IPadThingsWindow.Leave() => CloseRequested?.Invoke();
 
-    string IPadThingsWindow.Exchange(PadExchangeOrder order, string item, EquipmentSlot? slot)
+    string IPadExchangeWindow.Exchange(PadExchangeOrder order, string item, EquipmentSlot? slot)
     {
         if (!IsOpen) return string.Empty;
         // What the mouse left on its cursor goes back first.

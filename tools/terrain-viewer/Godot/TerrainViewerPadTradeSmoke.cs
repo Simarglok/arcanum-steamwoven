@@ -1,0 +1,247 @@
+using Arcanum.Data.Characters;
+using Arcanum.Input;
+using Arcanum.Presentation.Pad;
+using Arcanum.Scripting.Dialog;
+using Arcanum.Session;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Skills;
+using Arcanum.World;
+using GamepadLab.Core;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+public partial class ViewerToolsApp
+{
+    // A speaker of the map as a merchant with all his own words, who buys everything and stakes as one who never played.
+    private (AreaBarter Model, string Entity, int Index) PadMerchant(Action<bool, string> require)
+    {
+        var (host, session) = (_conversationHost!, _areaSession!);
+        for (var index = 0; index < host.Speakers.Count; index++)
+        {
+            var (speaker, entity) = (host.Speakers[index], AreaConversationState.EntityId(host.Speakers[index].Row));
+            if (SpeakerDead(speaker) || session.QueryCompanion(entity).Standing is CompanionStanding.Following or CompanionStanding.Waiting || BarterModel(host, entity, index, substitute: false, "pad smoke").Barter is not { } barter) continue;
+            var merchant = barter.Merchant with { BuyList = new InventorySourceBuyList(InventorySourceBuyStatus.Everything, []), BuyScript = false };
+            return (new AreaBarter(session, _inventoryHost!, _barterData!.Value.Data!, merchant, () => 50, _ => true, (item, _) => _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog), () => new(Skill.Gambling, 3, 3, 0, SkillTraining.None),
+                category => host.PickLine(speaker, new(GamblingRules.LineRange(category).First, GamblingRules.LineRange(category).Last))) { Lines = barter.Lines }, entity, index);
+        }
+        require(false, "a merchant near the start");
+        return default;
+    }
+
+    private AreaItemService PadService => ((IViewerPadPagesHost)this).Service!.Value.Model;
+
+    private string PadMade(Action<bool, string> require, int prototype)
+    {
+        var (session, row) = (_areaSession!, _barterData!.Value.Data!.Prototype(prototype)!.Object);
+        var made = session.CreateItemForHero(session.Version, new((SessionItemType)row.Type, prototype, row.Name, row.Description), AreaInventoryHost.DiagnosticInsertCheck, AreaEvents.ItemScriptHost).Item;
+        require(made is not null, $"a thing of prototype {prototype} for the hero");
+        return made!;
+    }
+
+    // Two of the same thing, one dealt by the pad and one by the mouse: the purses change alike.
+    private async Task PadTradeAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<bool> drawn)
+    {
+        var (session, layers) = (_areaSession!, _pad.Layers);
+        var weapon = session.QueryMadeItems().Single(made => made.Entity == PadBagThings(require)["weapon"]).Kind.Prototype;
+        var (one, two) = (PadMade(require, weapon), PadMade(require, weapon));
+        var (model, who, index) = PadMerchant(require);
+        PadElement The(string id) => layers.Top.Elements().Single(element => element.Id == id);
+        async Task Go(string id) { layers.SetFocus(id); await frames(2); require(layers.Focus == id, $"{look}: the focus is on {id}: {layers.Focus}"); }
+        bool Has(string item) => session.QueryNpcHolder(who)!.Value.Holder.Items.Any(held => held.Entity == item);
+        (int Hero, int His) Purses() => (session.QueryGold(), session.QueryNpcGold(who) ?? 0);
+        async Task<(int, int)> Paid(Func<Task> deal) { var before = Purses(); await deal(); return (Purses().Hero - before.Hero, Purses().His - before.His); }
+        async Task Coins(int hero, int his)
+        {
+            if (session.QueryGold() < hero) session.GiveGoldToHero(session.Version, hero - session.QueryGold());
+            var has = session.QueryNpcGold(who) ?? 0;
+            if (has < his) { session.GiveGoldToHero(session.Version, his - has); session.GiveGoldToNpc(session.Version, who, his - has, GoldPileKind(), AreaInventoryHost.DiagnosticInsertCheck, null); }
+            else if (has > his) session.TakeGoldFromNpc(session.Version, who, has - his, session.QueryNpcHolder(who)!.Value.Holder.Items.First(item => item.Facts.Kind.Type == SessionItemType.Gold).Entity, null);
+            await frames(2);
+        }
+        await Coins(20000, 5000);
+        OpenBarterWindow(model); await frames(2);
+        require(BarterOpen && layers.Top is PadTradePage && drawn(), $"{look}: the trade has its page: {StackText()} {_barterStatus}");
+        var panel = _barterPanel!;
+
+        // Prices ahead and his own words.
+        await Go("mine " + one);
+        var line = model.View().Hero.Single(own => own.Entity == one);
+        require(line.Quote.Price > 0 && The(PadTradePage.Price).Text == $"You get {line.Quote.Price}" && The(PadTradePage.Said).Text == _barterText.Quote && _barterText.Quote.Length > 0, $"{look}: the price and his words: '{The(PadTradePage.Price).Text}' '{_barterText.Quote}'");
+        var said = _barterText.Quote; await frames(5);
+        require(_barterText.Quote == said, $"{look}: he says it once");
+
+        // Sold and bought, by both hands.
+        var byPad = await Paid(() => press(JoyButton.A));
+        require(Has(one) && byPad == (line.Quote.Price, -line.Quote.Price) && layers.Notice!()?.StartsWith("Sold: ", StringComparison.Ordinal) == true, $"{look}: A sells: {byPad} '{layers.Notice!()}'");
+        var byMouse = await Paid(async () => { panel._area.RightReleaseAt(AreaInventoryGridArea.CellCentre(panel.ArtView!.Grid.Single(placed => placed.Entity == two).Slot)); await frames(3); });
+        require(Has(two) && byMouse == byPad, $"{look}: the right button sells the same for the same: {byMouse} / {byPad}");
+        await Go("theirs " + one);
+        var ware = model.View().Wares.Single(his => his.Entity == one);
+        require(The("theirs " + one).Detail == $"{ware.Quote.Price}" && The(PadTradePage.Price).Text.StartsWith($"Price {ware.Quote.Price}", StringComparison.Ordinal)
+            && The(PadTradePage.Price).Text.Contains('%') == (TradeLineRules.Markup(ware.Quote.Price, ware.Worth, model.View().Training) is not null), $"{look}: the row has the price: '{The("theirs " + one).Detail}' '{The(PadTradePage.Price).Text}'");
+        byPad = await Paid(() => press(JoyButton.A));
+        require(!Has(one) && byPad == (-ware.Quote.Price, ware.Quote.Price), $"{look}: A buys: {byPad} '{layers.Notice!()}'");
+        byMouse = await Paid(async () => { ((IPadExchangeWindow)panel).Exchange(PadExchangeOrder.Take, two, null); await frames(3); });
+        require(!Has(two) && byMouse == byPad, $"{look}: and so does the mouse's release: {byMouse} / {byPad}");
+
+        // He has less than the price: a question, whose harmless answer has the focus.
+        await Coins(20000, 1);
+        await Go("mine " + one); await press(JoyButton.A);
+        require(layers.Top is PadQuestionPage && layers.Focus == PadQuestionPage.Second && !Has(one), $"{look}: a poor sale asks: {StackText()} {layers.Focus}");
+        await press(JoyButton.A);
+        require(layers.Top is PadTradePage && !Has(one), $"{look}: a second press by habit keeps it");
+        await press(JoyButton.A); await press(JoyButton.DpadLeft);
+        byPad = await Paid(() => press(JoyButton.A));
+        require(Has(one) && byPad == (1, -1), $"{look}: sold for all he has: {byPad}");
+
+        // The stake: his line, the chance only where the rules tell it, and one bet for one answer.
+        await Coins(20000, 5000);
+        await Go("theirs " + one); await press(JoyButton.X); layers.SetFocus("do stake"); await frames(2); await press(JoyButton.A);
+        var gate = model.CheckGamble(one).Gate;
+        require(gate.Allowed == layers.Top is PadQuestionPage, $"{look}: the bet is asked when he takes it: {gate.Refusal} {StackText()} '{layers.Notice!()}'");
+        if (gate.Allowed)
+        {
+            require(The("text").Text.Contains("The chance to win", StringComparison.Ordinal) != session.Rules.Interface.ActionChancesHidden, $"{look}: the chance stands there as the rules say: {The("text").Text}");
+            await press(JoyButton.DpadLeft);
+            var price = model.View().Wares.Single(his => his.Entity == one).Quote.Price;
+            byPad = await Paid(() => press(JoyButton.A));
+            require(byPad == (Has(one) ? (-price, price) : (0, 0)) && layers.Notice!() is { Length: > 0 }, $"{look}: one bet, won or lost: {byPad} '{layers.Notice!()}'");
+        }
+        else require(layers.Notice!() is { Length: > 0 }, $"{look}: he says why not");
+
+        // Ammunition asks how many and names the price.
+        var ammo = Enumerable.Range(1, 20000).First(number => _barterData!.Value.Data!.Prototype(number) is { Object.Type: var type } && type == (int)SessionItemType.Ammo);
+        var stack = PadMade(require, ammo); await frames(2);
+        stack = session.QueryHeroGrid().Items.Select(placed => placed.Entity).First(item => session.QueryAmmo(item) is not null && InventoryItemKind(session, item)?.Prototype == ammo);
+        if (session.QueryAmmo(stack)!.Value.Units > 1)
+        {
+            await Go("mine " + stack);
+            var each = model.View().Hero.Single(own => own.Entity == stack).Quote.Price;
+            await press(JoyButton.A);
+            require(each > 0 == layers.Top is PadAmountPage, $"{look}: ammunition asks how many: {StackText()}");
+            if (each > 0)
+            {
+                await press(JoyButton.DpadRight);
+                require(The("of").Text.Contains($"{each} each: {each} coins", StringComparison.Ordinal), $"{look}: with the price: {The("of").Text}");
+                byPad = await Paid(() => press(JoyButton.A));
+                require(byPad == (each, -each) && layers.Top is PadTradePage, $"{look}: one is sold: {byPad}");
+            }
+        }
+
+        // The device changes and the way out.
+        var focus = layers.Focus;
+        require(!_pad.Canvas!.Marks.Any(mark => mark.Text.EndsWith('…')), $"{look}: no text is cut: {string.Join(" / ", _pad.Canvas.Marks.Where(mark => mark.Text.EndsWith('…')).Select(mark => mark.Text))}");
+        await mouse();
+        require(!drawn() && panel.Visible, $"{look}: with the mouse the original's window stands there");
+        await press(JoyButton.LeftStick);
+        require(drawn() && layers.Focus == focus, $"{look}: with the pad the page is back");
+        await press(JoyButton.B);
+        require(PadWorldShown(), $"{look}: B leaves the trade into the world: {StackText()}");
+        await PadServiceAsync(look, require, frames, press, who, index, two);
+        foreach (var item in new[] { one, two }) if (session.QueryMadeItems().Any(made => made.Entity == item)) session.DestroyItem(session.Version, item, new ItemCondition(20, 0, 0, false));
+    }
+
+    // What needs the service has its price, one press pays it; the rest cannot be paid.
+    private async Task PadServiceAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, string who, int index, string item)
+    {
+        var (session, layers) = (_areaSession!, _pad.Layers);
+        foreach (var kind in new[] { ItemServiceKind.Identify, ItemServiceKind.Repair })
+        {
+            OpenItemService(_conversationHost!, kind, who, index); await frames(2);
+            require(ItemServiceOpen && layers.Top is PadServicePage && _pad.Canvas is { Visible: true }, $"{look}: {kind} has its page: {StackText()} {_serviceStatus}");
+            var view = PadService.View();
+            var rows = layers.Top.Elements().Where(element => element.Id.StartsWith("item ", StringComparison.Ordinal)).ToDictionary(element => element.Id[5..]);
+            require(view.Items.All(line => rows[line.Entity].Detail == $"{line.Quote.Price}" == line.Quote.Quoted), $"{look}: {kind}: each row has the price: {string.Join(" ", rows.Values.Select(row => row.Detail))}");
+            foreach (var line in new[] { view.Items.First(line => line.Entity == item), view.Items.FirstOrDefault(line => line.Quote.Quoted) }.OfType<AreaItemServiceLine>())
+            {
+                layers.SetFocus("item " + line.Entity); await frames(2);
+                require(PadService.View() is { Message.Length: > 0 } now && now.Selected == line.Entity, $"{look}: {kind}: the townsperson names the price");
+                var gold = session.QueryGold();
+                await press(JoyButton.A);
+                require(session.QueryGold() == gold - (line.Quote.Quoted ? line.Quote.Price : 0), $"{look}: {kind}: A pays {line.Quote.Price} ({line.Quote.Status}): {gold} -> {session.QueryGold()} '{layers.Notice!()}'");
+            }
+            await press(JoyButton.B);
+            require(PadWorldShown(), $"{look}: B leaves the service: {StackText()}");
+        }
+    }
+
+    // The shop before a new game on the pad: a deal, the two questions, and the way back to the character.
+    private async Task PadShopAsync(Action<bool, string> require, Func<Task<AreaShopSession>> open)
+    {
+        const int pad = SimulatedPadId;
+        var (settings, focused, simulated, clock) = (_gameSettings, _worldFocused, _worldFocusSimulationForSelfTest, 9000.0);
+        async Task Frames(int count) { for (var i = 0; i < count; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        async Task Press(JoyButton button)
+        {
+            foreach (var down in new[] { true, false }) { GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = button, Pressed = down, Device = pad }); clock += .3; await Frames(2); }
+        }
+        ResetControllersForSelfTest();
+        try
+        {
+            (_controllerClockForSelfTest, _worldFocusSimulationForSelfTest, _worldFocused) = (() => clock, true, true);
+            SelectSimulatedPadForSelfTest();
+            _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            var shop = await open();
+            await Press(JoyButton.LeftStick);
+            var layers = _pad.Layers;
+            require(layers.Top is PadTradePage { Layer.Id: PadPages.Shop } && _pad.Canvas is { Visible: true }, "the opening shop is the trade screen: " + layers.Top.Layer.Id);
+            var ware = _barter!.View() is var view ? view.Wares.Where(line => line.Quote.Price > 0 && line.Quote.Price <= view.HeroGold && !line.Stack).OrderBy(line => line.Quote.Price).First() : null!;
+            layers.SetFocus("theirs " + ware.Entity); await Frames(2);
+            require(_barterText.Quote.Length > 0 && layers.Top.Elements().Single(element => element.Id == "name").Text.Length > 0 && _pad.Canvas!.Picture(ware.Entity) is not null, "the ware has its name, its picture and his words");
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_SHOP_CAPTURE") is { Length: > 0 } capture)
+            {
+                await Frames(120); // frames: the pictures are decoded off the main thread
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var image = GetViewport().GetTexture().GetImage();
+                require(image.SavePng(System.IO.Path.ChangeExtension(capture, null) + "-pad.png") == Error.Ok, "the pad's shop saved");
+            }
+            await Press(JoyButton.A);
+            require(shop.Owner!.QueryGold() == view.HeroGold - ware.Quote.Price && _barter.View().Hero.Any(line => line.Entity == ware.Entity), $"A buys there: {layers.Notice!()}");
+            await Press(JoyButton.Y);
+            require(layers.Top is PadQuestionPage, "the start asks");
+            await Press(JoyButton.B);
+            await Press(JoyButton.B);
+            require(layers.Top is PadQuestionPage && layers.Focus == PadQuestionPage.Second && BarterOpen, "the way back asks when something was bought");
+            await Press(JoyButton.DpadLeft); await Press(JoyButton.A); await Frames(2);
+            require(!BarterOpen && _mainMenu!.Window == AreaMenuWindow.CharacterEditor, $"and leads to the character: {_mainMenu!.Window}");
+            GD.Print("native-smoke pad shop PASS");
+        }
+        finally
+        {
+            (_gameSettings, _worldFocused, _worldFocusSimulationForSelfTest) = (settings, focused, simulated);
+            ReleaseSimulatedPadForSelfTest(); ResetControllersForSelfTest(); ConfigureControllers();
+            await Frames(1);
+        }
+    }
+
+    // The trade, his short purse, the stake and the two services for the image archive.
+    private async Task PadTradeCapturesAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<string, Task> save)
+    {
+        var (session, layers, things) = (_areaSession!, _pad.Layers, PadBagThings(require));
+        async Task Go(string id) { layers.SetFocus(id); await frames(2); }
+        var weapon = session.QueryMadeItems().Single(made => made.Entity == things["weapon"]).Kind.Prototype;
+        var (model, who, index) = PadMerchant(require);
+        session.GiveGoldToHero(session.Version, 3000);
+        OpenBarterWindow(model); await frames(2);
+        foreach (var name in new[] { "weapon", "ring", "boots" }) { await Go("mine " + things[name]); await press(JoyButton.A); if (layers.Top is PadQuestionPage) { await press(JoyButton.DpadLeft); await press(JoyButton.A); } }
+        await frames(120); // frames: the pictures of the pack are decoded off the main thread
+        await Go("theirs " + things["weapon"]); await save("trade");
+        await press(JoyButton.X); layers.SetFocus("do stake"); await frames(2); await save("trade-menu"); await press(JoyButton.A); await save("trade-stake"); await press(JoyButton.B);
+        if (layers.Top is not PadTradePage) await press(JoyButton.B);
+        var other = PadMade(require, weapon); await frames(2);
+        session.TakeGoldFromNpc(session.Version, who, session.QueryNpcGold(who)!.Value - 1, session.QueryNpcHolder(who)!.Value.Holder.Items.First(item => item.Facts.Kind.Type == SessionItemType.Gold).Entity, null); await frames(2);
+        await Go("mine " + other); await save("trade-sell"); await press(JoyButton.A); await save("trade-short"); await press(JoyButton.B);
+        session.DestroyItem(session.Version, other, new ItemCondition(20, 0, 0, false));
+        foreach (var name in new[] { "weapon", "ring", "boots" }) { await Go("theirs " + things[name]); await press(JoyButton.A); }
+        await press(JoyButton.B);
+        foreach (var kind in new[] { ItemServiceKind.Identify, ItemServiceKind.Repair })
+        {
+            OpenItemService(_conversationHost!, kind, who, index); await frames(2);
+            if (PadService.View().Items.FirstOrDefault(line => line.Quote.Quoted) is { } line) await Go("item " + line.Entity);
+            await save(kind == ItemServiceKind.Identify ? "identify" : "repair");
+            await press(JoyButton.B);
+        }
+    }
+}

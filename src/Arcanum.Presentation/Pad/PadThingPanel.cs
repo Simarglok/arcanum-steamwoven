@@ -29,7 +29,7 @@ public sealed class PadThingPanel(IPadThingsPort things)
 
     /// <param name="slots">The places on the body the thing can be worn on.</param>
     /// <param name="panel">The part of the page they stand in; its plate is the page's.</param>
-    /// <param name="picture">The height of the picture.</param>
+    /// <param name="picture">The height of the picture; 0 where the page has no room for one.</param>
     public IEnumerable<PadElement> Details(AreaInventoryView view, string item, IReadOnlyList<EquipmentSlot> slots, PadBox panel, double picture)
     {
         ArgumentNullException.ThrowIfNull(view);
@@ -37,9 +37,9 @@ public sealed class PadThingPanel(IPadThingsPort things)
         var told = things.Describe(item, focused: true);
         yield return new("name", PadElementKind.Title, new(x, panel.Y + Top, width, 92), NameOf(view, item), 34) { Ink = InkOf(told) };
         yield return new("kind", PadElementKind.Label, new(x, panel.Y + 104, width, 32), KindOf(view, item, told), Text);
-        yield return new("picture", PadElementKind.Thing, new(x, panel.Y + 144, width, picture)) { Picture = item, TakesFocus = false };
+        if (picture > 0) yield return new("picture", PadElementKind.Thing, new(x, panel.Y + 144, width, picture)) { Picture = item, TakesFocus = false };
         var beside = slots.Select(slot => view.Doll.FirstOrDefault(worn => worn.Slot == slot)?.Entity).OfType<string>().ToArray();
-        var (top, bottom) = (panel.Y + 144 + picture + Top, panel.Bottom - Top);
+        var (top, bottom) = (panel.Y + 144 + (picture > 0 ? picture + Top : 0), panel.Bottom - Top);
         if (beside.Length == 0) { yield return new("lines", PadElementKind.Reading, new(x, top, width, bottom - top), LinesOf(view, item, told), Text); yield break; }
         const double gap = 20;
         var column = (width - gap) / 2;
