@@ -161,6 +161,7 @@ public partial class ViewerToolsApp
         "door-talk",
         "press-key",
         "pad-target",
+        "pad-town",
         "press-ladder",
         "weapon-hit",
         "encounters",

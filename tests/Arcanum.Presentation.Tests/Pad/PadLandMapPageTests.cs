@@ -52,8 +52,7 @@ public sealed class PadLandMapPageTests
             Open = New(walkable);
             Frame = new(Windows);
             PadStack stack = null!;
-            var id = PadPageFrame.ScreenOf(PadTab.Map);
-            Page = new(this, Frame, () => stack.Held(id), element => stack.SetFocus(id, element), (cursor, open) => { if (open) stack.Open(cursor); else stack.Close(cursor.Layer.Id); });
+            Page = new(this, Frame, () => stack, Measure);
             Stack = stack = new(PadOriginalPage.Pages(() => { }, Frame, Page)) { OpenPages = Frame.Open, Notice = () => Frame.Notice };
             Follow();
             Pad = new PadDriver(Stack).Wait(.05);
@@ -78,6 +77,14 @@ public sealed class PadLandMapPageTests
         // The full list is silent, as in the original.
         private static string? Words(AreaWorldMapRefusal refusal) => AreaWorldMapMessages.Of(refusal) is { } number ? $"message {number}" : AreaWorldMapMessages.WaypointNote(refusal);
         public double Measure(string text, double size, bool heavy) => Windows.Measure(text, size, heavy);
+        public PadNotesGame Book { get; } = new();
+        public bool HasTown { get; init; }
+        public bool ShowTown() { if (HasTown) Asked.Add("town"); return HasTown; }
+        public IReadOnlyList<AreaTownNote> Notes => Book.Notes;
+        public AreaTownNote? At(long x, long y) => Book.At(x, y);
+        public bool Changes(AreaTownNote note) => Book.Changes(note);
+        public string? Write(long x, long y) => Book.Write(x, y);
+        public void Remove(int id) => Book.Remove(id);
         public string[] Rows => [.. Page.Elements().Where(element => element.List == "land").Select(element => element.Text + (element.Detail.Length > 0 ? $" ({element.Detail})" : ""))];
         public string Way => string.Join("; ", Page.Elements().Where(element => element.Id is "way points" or "way hours").Select(element => element.Text));
         public PadBox View => Page.Elements().Single(element => element.Id == "land").Source;
@@ -147,7 +154,7 @@ public sealed class PadLandMapPageTests
     {
         using var game = new Game();
         game.Pad.Press(X);
-        Assert.AreEqual("A Set a point, B To the list", game.Pad.Prompts);
+        Assert.AreEqual("A Set a point, B To the list, R3 Write a note", game.Pad.Prompts);
         game.Pad.Press(DpadLeft, DpadDown, A);
         // The picture runs from east to west: sector 120 across lies at 1880.
         Assert.AreEqual("pixel 1870,110", game.Asked[^1], "it starts at the place in focus");
@@ -239,8 +246,10 @@ public sealed class PadLandMapPageTests
     public void Where_no_journey_starts_the_land_can_only_be_looked_at()
     {
         using var game = new Game(walkable: false);
-        Assert.AreEqual(("B Back", "No journey starts from here; You can only look at the map"), (game.Pad.Prompts, game.Way));
-        game.Stack.SetFocus("place 3"); game.Pad.Press(A, X, Y);
+        Assert.AreEqual(("X Cursor, B Back", "No journey starts from here; You can only look at the map"), (game.Pad.Prompts, game.Way));
+        game.Stack.SetFocus("place 3"); game.Pad.Press(A, Y, X);
+        Assert.AreEqual("B To the list, R3 Write a note", game.Pad.Prompts, "the cursor is there for the notes alone");
+        game.Pad.Press(A, Y, B).Wait(.05);
         Assert.IsEmpty(game.Asked);
         var view = game.View;
         Assert.IsTrue(view.X < 500 && view.Right > 500 && view.Y < 1400 && view.Bottom > 1400, $"the map shows the place in focus: {view}");
@@ -266,7 +275,7 @@ public sealed class PadLandMapPageTests
         game.Pad.Press(A);
         game.Reopen(walkable: false, keep: true);
         game.Stack.SetFocus("point 1"); game.Pad.Wait(.02);
-        Assert.AreEqual(("B Back", "point 1"), (game.Pad.Prompts, game.Stack.Focus));
+        Assert.AreEqual(("X Cursor, B Back", "point 1"), (game.Pad.Prompts, game.Stack.Focus));
         game.Pad.Press(A);
         Assert.AreEqual(1, game.Open.Waypoints.Count);
     }
@@ -338,13 +347,42 @@ public sealed class PadLandMapPageTests
     }
 
     [TestMethod]
-    public void The_town_map_is_the_page_of_the_map_in_the_original_window()
+    public void The_other_part_is_the_town_and_without_one_the_part_says_so()
+    {
+        using var game = new Game { HasTown = true };
+        game.Pad.Triggers(0, 1).Wait(.05).Triggers(0, 0);
+        Assert.AreEqual("town", game.Asked.Single());
+        using var none = new Game();
+        none.Stack.SetFocus("place 3");
+        none.Pad.Triggers(0, 1).Wait(.05).Triggers(0, 0).Wait(.05);
+        Assert.IsTrue(none.Page.Elements().Any(element => element.Text == "There is no map of a town here") && none.Page.Elements().Single(element => element.Id == "part 1").Marked);
+        Assert.AreEqual("B Back", none.Pad.Prompts);
+        none.Sound();
+        none.Pad.Press(A, X, Y, R3).Triggers(1, 0).Wait(.05).Triggers(0, 0).Wait(.05);
+        Assert.AreEqual((0, "place 3"), (none.Asked.Count, none.Stack.Focus), "back at the land the focus is where it was");
+        using var spell = new Game(teleports: true);
+        spell.Pad.Triggers(0, 1).Wait(.05).Triggers(0, 0).Wait(.05);
+        Assert.AreEqual("A Teleport here, B Back", spell.Pad.Prompts);
+        Assert.IsFalse(spell.Page.Elements().Any(element => element.Id.StartsWith("part", StringComparison.Ordinal)), "the map of a spell has no parts");
+    }
+
+    [TestMethod]
+    public void The_notes_of_the_land_stand_in_the_list_and_on_the_map()
     {
         using var game = new Game();
-        Assert.AreEqual(PadTab.Map, PadPageFrame.TabOf(PadPages.TownMap));
-        game.Stack.Follow(PadPages.TownMap);
-        Assert.IsTrue(game.Stack.LeavesInputToOriginal);
-        Assert.AreEqual("LB Previous page, RB Next page, View Close, B Back", string.Join(", ", game.Pad.Prompts.Split(", ").OrderBy(prompt => prompt == "B Back")));
+        game.Book.List.AddByQuill(1700, 200, "Ambush", 1);
+        CollectionAssert.AreEqual(new[] { "Ashford", "Farhaven", "Isle", "Westend", "Ambush (your note)" }, game.Rows);
+        game.Stack.SetFocus("note 200"); game.Pad.Wait(.05);
+        Assert.AreEqual("A Set a point, X Free point, B Back, R3 Note", game.Pad.Prompts);
+        Assert.IsTrue(game.Page.Elements().Single(element => element.Id == "name note 200").Marked);
+        game.Sound();
+        game.Pad.Press(A);
+        Assert.AreEqual("pixel 1700,200", game.Asked.Single(), "a way leads to a note too");
+        game.Pad.Press(X, DpadUp, DpadUp, R3);
+        Assert.AreEqual("write 1700,180", game.Book.Asked.Single());
+        using var spell = new Game(teleports: true);
+        spell.Book.List.AddByQuill(1700, 200, "Ambush", 1);
+        Assert.HasCount(4, spell.Rows, "the map of a spell asks for a place alone");
     }
 
     [TestMethod]

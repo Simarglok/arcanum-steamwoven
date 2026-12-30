@@ -21,27 +21,42 @@ internal interface IViewerPadLandMapHost
     void TravelLandMap();
 }
 
-/// <summary>The map of the land for the pad. Every order goes the way of a click on the original's window, which stands back while the pad draws the map.</summary>
-internal sealed class ViewerPadLandMap(IViewerPadLandMapHost client, Func<AreaMessageLog> log, Func<string, double, bool, double> measure) : IPadLandMapPort
+/// <summary>The notes of one view of the original's map window for the pad.</summary>
+internal abstract class ViewerPadMapNotes(IViewerPadLandMapHost client, AreaWorldMapKind kind)
 {
-    public AreaWorldMap? Map => client.LandMap;
-    public bool Teleports => client.LandMapTeleports;
-    public string? ChoosePlace(int area) => Told(() => client.ChooseLandMapPlace(area));
-    public string? AddPoint(WorldMapPixel pixel) => Told(() => client.AddLandMapPoint(pixel));
-    public string? RemovePoint(int index) => Told(() => client.RemoveLandMapPoint(index));
-    public string? Travel() => Told(client.TravelLandMap);
-    public double Measure(string text, double size, bool heavy) => measure(text, size, heavy);
+    protected IViewerPadLandMapHost Client { get; } = client;
+
+    /// <summary>The open window; null while it is closed or has no picture.</summary>
+    protected AreaWorldMapArtView? View => Client is { LandMap: not null, LandMapWindow: { ArtMode: true } window } ? window.ArtView : null;
+
+    public IReadOnlyList<AreaTownNote> Notes => View?.NotesOf(kind)?.Items ?? [];
+    public AreaTownNote? At(long x, long y) => View?.NoteAt(kind, x, y);
+    public bool Changes(AreaTownNote note) => (note.Flags & AreaTownNotes.NoEditFlag) == 0;
+    public string? Write(long x, long y) => View?.WriteNote(kind, x, y);
+    public void Remove(int id) => View?.RemoveNote(kind, id);
+}
+
+/// <summary>The map of the land for the pad. Every order goes the way of a click on the original's window, which stands back while the pad draws the map.</summary>
+internal sealed class ViewerPadLandMap(IViewerPadLandMapHost client, Func<AreaMessageLog> log) : ViewerPadMapNotes(client, AreaWorldMapKind.Map), IPadLandMapPort
+{
+    public AreaWorldMap? Map => Client.LandMap;
+    public bool Teleports => Client.LandMapTeleports;
+    public string? ChoosePlace(int area) => Told(() => Client.ChooseLandMapPlace(area));
+    public string? AddPoint(WorldMapPixel pixel) => Told(() => Client.AddLandMapPoint(pixel));
+    public string? RemovePoint(int index) => Told(() => Client.RemoveLandMapPoint(index));
+    public string? Travel() => Told(Client.TravelLandMap);
+    public bool ShowTown() => View is { HasTown: true } view && view.SetKind(AreaWorldMapKind.Town);
 
     // The game's own message where it posts one, else what its window wrote.
-    private string? Told(Action order)
+    internal string? Told(Action order)
     {
         var before = log().LastPosted;
         order();
-        return log().LastPosted is { } told && !ReferenceEquals(told, before) ? told.Title : client.LandMapNote;
+        return log().LastPosted is { } told && !ReferenceEquals(told, before) ? told.Title : Client.LandMapNote;
     }
 
     /// <summary>The original's window leaves the pictures of the land to the pad's canvas, or takes them back.</summary>
-    public void StandBack(bool on) { if (client.LandMapWindow is { } window) window.ArtView.StandsBack = on; }
+    public void StandBack(bool on) { if (Client.LandMapWindow is { } window) window.ArtView.StandsBack = on; }
 
     // The tiles whose changes the canvas hears: a worker's sharper copy is drawn when it is ready, though no mark changed.
     private readonly HashSet<HdInterfaceTexture> _watched = [];
@@ -50,7 +65,7 @@ internal sealed class ViewerPadLandMap(IViewerPadLandMapHost client, Func<AreaMe
     /// <param name="scale">Pixels of the screen for one of the map.</param>
     public void Draw(CanvasItem canvas, Rect2 box, PadBox source, double scale)
     {
-        if (client.LandMapWindow?.ArtView._look is not { } look) return;
+        if (View?._look is not { } look) return;
         const int side = AreaWorldMapArtLayout.TileSize;
         // Both edges of a tile fall on whole pixels, which its neighbour shares, so no gap shows between them.
         float X(double x) => box.Position.X + (float)Math.Round((x - source.X) * scale);

@@ -69,7 +69,8 @@ public partial class AreaWorldMapArtView : Control
     // ARC-UI-106 (WM30, WM92; Steamwoven rules): the note quill, tool state 3 of the town map, and the text entry it opens (a new note at a picture pixel, or the note at
     // _editIndex). ARC-UI-2306 (BM4): the entry runs on the bottom strip (bar mode 6, the host's AreaMapNoteEntryView); this view holds what the note needs: the text the entry
     // opened with (for the Cancel button and for leaving), the text it has now (the host mirrors it), and the marker type a new note was made with.
-    private bool _quill, _noteEntry;
+    // The quill of one press goes with its entry.
+    private bool _quill, _noteEntry, _quillForOneNote;
     internal int _editIndex = -1;
     private (int X, int Y) _editPixel;
     internal string _editSaved = "", _editText = "";
@@ -424,20 +425,31 @@ public partial class AreaWorldMapArtView : Control
     internal float DeviceScale() =>
         GodotObject.IsInstanceValid(this) && IsInsideTree() ? GetGlobalTransformWithCanvas().Scale.X * GetViewport().GetStretchTransform().Scale.X : 1f;
 
+    private void TextureChanged() { if (!GodotObject.IsInstanceValid(this)) return; Redraw(); PictureChanged?.Invoke(); }
+
+    /// <summary>A sharper copy of a picture is ready; for whoever draws the view's pictures elsewhere.</summary>
+    internal Action? PictureChanged { get; set; }
+
     private bool _standsBack;
 
     /// <summary>The pad's own page draws the tiles, at its own scale: the view here draws none meanwhile, so the two do not take the pictures' copies from each other.</summary>
     internal bool StandsBack
     {
         get => _standsBack;
-        set { if (_standsBack == value) return; _standsBack = value; _canvas.Visible = !value; Redraw(); }
+        set
+        {
+            if (_standsBack == value) return;
+            _standsBack = value; _canvas.Visible = !value;
+            if (!value) foreach (var texture in _townTextures.Values) if (texture is HdInterfaceTexture hd) hd.ScaleSource = _deviceScale ??= DeviceScale;
+            Redraw();
+        }
     }
 
     private void ClaimScale()
     {
         if (_look is null) return;
         _deviceScale ??= DeviceScale;
-        _onTextureChanged ??= () => { if (GodotObject.IsInstanceValid(this)) Redraw(); };
+        _onTextureChanged ??= TextureChanged;
         foreach (var frames in _look.Art.Values)
             foreach (var texture in frames)
             {
@@ -681,9 +693,7 @@ public partial class AreaWorldMapArtView : Control
                 {
                     // WM89: the town map's Travel walks along the town waypoints, and does nothing without one.
                     case AreaWorldMapArtButton.Travel:
-                        EndQuill();
-                        if (_kind != AreaWorldMapKind.Town) TravelRequested?.Invoke();
-                        else if (_town is { Waypoints.Count: > 0 }) TownTravelRequested?.Invoke();
+                        PressTravel();
                         break;
                     case AreaWorldMapArtButton.Zoom: ShowMapOrTown(); break;
                     case AreaWorldMapArtButton.Whole: SetKind(AreaWorldMapKind.Continent); break;
@@ -737,12 +747,68 @@ public partial class AreaWorldMapArtView : Control
     public void RemoveSelected() => RightRelease();
 
     /// <summary>The list of notes of the view being shown: the town's, or (ARC-UI-110) the map view's or the continent view's.</summary>
-    private AreaTownNotes? ActiveNotes => _kind switch
+    private AreaTownNotes? ActiveNotes => NotesOf(_kind);
+
+    internal AreaTownNotes? NotesOf(AreaWorldMapKind kind) => kind switch
     {
         AreaWorldMapKind.Town => _town?.Notes,
         AreaWorldMapKind.Map => _mapNotes,
         _ => _continentNotes,
     };
+
+    /// <summary>The note a press with the quill at a picture pixel hits in the town map or the map view; null for none.</summary>
+    internal AreaTownNote? NoteAt(AreaWorldMapKind kind, long x, long y) => NotesOf(kind) is { } notes && notes.Hit(x, y, NoteHitHalfOf(kind)) is >= 0 and var hit ? notes.Items[hit] : null;
+
+    /// <summary>One press with the quill without choosing the tool: the view of <paramref name="kind"/> opens the entry of the note there, or of a new one, and the quill goes with the entry. The refusal in words, else null.</summary>
+    internal string? WriteNote(AreaWorldMapKind kind, long x, long y)
+    {
+        if (EditingNote || _kind != kind && !SetKind(kind)) return null;
+        var chosen = _quill;
+        if (!chosen && !ToggleQuill()) return null;
+        QuillPress((x, y));
+        if (EditingNote) { _quillForOneNote = !chosen; return null; }
+        _quill = chosen;
+        return _message.Length > 0 ? _message : null;
+    }
+
+    /// <summary>Removes a note as the entry does when its text was emptied.</summary>
+    internal void RemoveNote(AreaWorldMapKind kind, int id)
+    {
+        if (EditingNote || NotesOf(kind) is not { } notes || notes.Items.ToList().FindIndex(note => note.Id == id) is not (>= 0 and var index) || !notes.IsEditable(index) || !notes.EditByQuill(index, "")) return;
+        TellNotes(kind, notes);
+        Redraw();
+    }
+
+    private void TellNotes(AreaWorldMapKind kind, AreaTownNotes notes)
+    {
+        if (kind == AreaWorldMapKind.Town) TownNotesChanged?.Invoke(_town!.Plan.Entry.Number, notes);
+        else WorldNotesChanged?.Invoke(kind, notes);
+    }
+
+    /// <summary>A press on the town map at a picture pixel, as <see cref="PressTownWaypoint"/> has it, whole with its release.</summary>
+    internal void ClickTown(long x, long y)
+    {
+        if (_kind != AreaWorldMapKind.Town) return;
+        LeaveQuill();
+        PressTownWaypoint((x, y));
+        _townArmed = true;
+        Redraw();
+    }
+
+    /// <summary>The right release over a chosen point of the town's way.</summary>
+    internal void RemoveTownPoint(int index)
+    {
+        LeaveQuill();
+        if (_kind == AreaWorldMapKind.Town && _town?.Waypoints.Select(index) == true) RightRelease();
+    }
+
+    /// <summary>The Travel button.</summary>
+    internal void PressTravel()
+    {
+        EndQuill();
+        if (_kind != AreaWorldMapKind.Town) TravelRequested?.Invoke();
+        else if (_town is { Waypoints.Count: > 0 }) TownTravelRequested?.Invoke();
+    }
 
     /// <summary>
     /// ARC-UI-106, ARC-UI-110 (Steamwoven rules; WM30, WM92, WM126): Q enters or leaves the note quill in the town map, the map view and the continent view. The retail executable
@@ -803,17 +869,16 @@ public partial class AreaWorldMapArtView : Control
 
     // The hit box of a note (WM58's marker box): ±9 picture pixels in the town and map views, where the art is drawn 1:1. In the continent view the picture is shrunk
     // (365 px for the whole width) and the note arts are drawn at their full size, so the box is at least the marker's ±20 and at least the drawn art's half size in picture pixels.
-    private int NoteHitHalf
+    private int NoteHitHalf => NoteHitHalfOf(_kind);
+
+    private int NoteHitHalfOf(AreaWorldMapKind kind)
     {
-        get
-        {
-            if (_kind != AreaWorldMapKind.Continent) return _kind == AreaWorldMapKind.Map ? AreaWorldMapArtLayout.PickHalf(AreaWorldMapArtLayout.HoverHalf, PixelsPerUnit) : AreaWorldMapArtLayout.HoverHalf;
-            // The largest of the four note arts, not the drawn note's own (a safe bound; the arts are about the same size).
-            var artHalf = 0;
-            foreach (var art in AreaWorldMapArtLayout.NoteTypeArts)
-                if (_look?.Art.TryGetValue(art, out var frames) == true && frames.Length > 0) artHalf = Math.Max(artHalf, Math.Max(frames[0].GetWidth(), frames[0].GetHeight()) / 2);
-            return Math.Max(AreaWorldMapArtLayout.ZoomedHoverHalf, (int)(artHalf * (_map?.Data.Width ?? 0) / AreaWorldMapArtLayout.ZoomedSize));
-        }
+        if (kind != AreaWorldMapKind.Continent) return kind == AreaWorldMapKind.Map ? AreaWorldMapArtLayout.PickHalf(AreaWorldMapArtLayout.HoverHalf, PixelsPerUnit) : AreaWorldMapArtLayout.HoverHalf;
+        // The largest of the four note arts, not the drawn note's own (a safe bound; the arts are about the same size).
+        var artHalf = 0;
+        foreach (var art in AreaWorldMapArtLayout.NoteTypeArts)
+            if (_look?.Art.TryGetValue(art, out var frames) == true && frames.Length > 0) artHalf = Math.Max(artHalf, Math.Max(frames[0].GetWidth(), frames[0].GetHeight()) / 2);
+        return Math.Max(AreaWorldMapArtLayout.ZoomedHoverHalf, (int)(artHalf * (_map?.Data.Width ?? 0) / AreaWorldMapArtLayout.ZoomedSize));
     }
 
     /// <summary>Enter or Done in the entry (0x5640C0): a text with something in it adds the note (with the marker the radio group gave when it was made) or keeps the edited
@@ -838,17 +903,14 @@ public partial class AreaWorldMapArtView : Control
     private void FinishNoteEdit(AreaTownNotes notes, bool changed)
     {
         CloseNoteEdit();
-        if (changed)
-        {
-            if (_kind == AreaWorldMapKind.Town) TownNotesChanged?.Invoke(_town!.Plan.Entry.Number, notes);
-            else WorldNotesChanged?.Invoke(_kind, notes);
-        }
+        if (changed) TellNotes(_kind, notes);
         Redraw();
     }
 
     private void CloseNoteEdit()
     {
         _noteEntry = false;
+        if (_quillForOneNote) _quill = _quillForOneNote = false;
         _editIndex = -1;
         _editSaved = _editText = "";
     }
@@ -958,7 +1020,7 @@ public partial class AreaWorldMapArtView : Control
         var (first, endColumn, firstRow, endRow) = AreaTownMapLayout.VisibleTiles(plan, _townOffset);
         var columns = plan.Info.Columns;
         // The cache is trimmed before the draw (a texture freed inside it would blank the tiles already issued).
-        if (_townTextures.Count >= MaxTownTextures - 512) DropTownTextures();
+        TrimTownTextures();
         bool Revealed(int index) => town.CellRevealed(index) && TownFile(index);
         for (var row = firstRow; row < endRow; row++)
             for (var column = first; column < endColumn; column++)
@@ -995,7 +1057,7 @@ public partial class AreaWorldMapArtView : Control
                 MarkerAt(canvas, AreaWorldMapArtLayout.PartyArt, new Vector2(x - _townOffset.X, y - _townOffset.Y));
     }
 
-    private bool TownFile(int index)
+    internal bool TownFile(int index)
     {
         if (_townFiles.TryGetValue(index, out var exists)) return exists;
         return _townFiles[index] = _town!.Source.TileExists(_town.Plan.Entry, index);
@@ -1004,7 +1066,7 @@ public partial class AreaWorldMapArtView : Control
     // WM74: a tile reads when first drawn, a missing file standing in as tile 000000; a tile that does not decode stays unread (drawn black).
     // ARC-RENDER-3106: the texture keeps the tile's 64 x 32 (the grid, the scroll and the clicks stay in the original's coordinates) and, with HD on and a pack entry for the tile that was read
     // (the stand-in's entry is tile 000000's), draws the redraw into the same rectangle from the area copy of the window's device scale.
-    private Texture2D? TownTexture(int index)
+    internal Texture2D? TownTexture(int index)
     {
         if (_townTextures.TryGetValue(index, out var cached)) return cached;
         Texture2D? texture = null;
@@ -1015,13 +1077,15 @@ public partial class AreaWorldMapArtView : Control
             if (texture is HdInterfaceTexture hd)
             {
                 hd.ScaleSource = _deviceScale ??= DeviceScale;
-                _onTextureChanged ??= () => { if (GodotObject.IsInstanceValid(this)) Redraw(); };
+                _onTextureChanged ??= TextureChanged;
                 hd.Changed += _onTextureChanged;
             }
         }
         _townTextures[index] = texture;
         return texture;
     }
+
+    internal void TrimTownTextures() { if (_townTextures.Count >= MaxTownTextures - 512) DropTownTextures(); }
 
     // Frees the tile textures of the town (an HD tile's handler is taken off first: it holds this view).
     private void DropTownTextures()

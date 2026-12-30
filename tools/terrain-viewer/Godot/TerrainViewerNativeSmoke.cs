@@ -295,6 +295,8 @@ public partial class ViewerToolsApp
                 if (_readyMapName is not null && only?.Contains("teleport-follow") == true) { await ReturnToSmokeBaselineWindowAsync("teleport-follow"); await RunAreaFollowerFarSmokeAsync(viaSpell: true); }
                 // ARC-WORLD-2261 (TT20): only when named (with --hero, the town), the hero's teleport from a deferred call, with a conversation open and without: queued as a script transfer, applied at the next frame.
                 if (_readyMapName is not null && only?.Contains("talk-teleport") == true) { await ReturnToSmokeBaselineWindowAsync("talk-teleport"); await RunAreaTalkTeleportSmokeAsync(); }
+                // The map of the town and the notes with the pad (only when named, with --hero, the town): it walks a few steps there.
+                if (_readyMapName is not null && only?.Contains("pad-town") == true) { await ReturnToSmokeBaselineWindowAsync("pad-town"); await RunPadTownStageAsync(); }
                 // The follow smoke of the transfer stage in the town window (ARC-DEV-6265), only when named (with --hero, the town): its own NPC, its own view, so a PR meets what the daily town battery would.
                 if (_readyMapName is not null && only?.Contains("follow-town") == true) { await ReturnToSmokeBaselineWindowAsync("follow-town"); await RunAreaMapCompanionSmokeAsync(); await CheckFallenCompanionHomeSmokeAsync(); }
                 // ARC-SCRIPT-4144: only when named (with --hero, the town), the first talk with the doctor ends with his walk to the bank.

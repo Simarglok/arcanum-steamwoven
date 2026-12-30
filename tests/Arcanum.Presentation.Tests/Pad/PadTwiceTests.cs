@@ -14,7 +14,7 @@ public sealed class PadTwiceTests
     [
         .. PadBagPageTests.Scenes(), .. PadReadingPageTests.Scenes(), .. PadTypingPageTests.Scenes(), .. PadMenuPagesTests.Scenes(), .. PadTalkPageTests.Scenes(), .. PadWorldPageTests.Scenes(),
         .. PadListTests.Scenes(), .. PadLogbookPageTests.Scenes(), .. PadFatePageTests.Scenes(), .. PadRestPageTests.Scenes(),
-        .. PadLandMapPageTests.Scenes(), .. PadSchematicsPageTests.Scenes(),
+        .. PadLandMapPageTests.Scenes(), .. PadTownMapPageTests.Scenes(), .. PadSchematicsPageTests.Scenes(),
     ];
 
     private static readonly ControllerButtons[] Once = [A], Twice = [A, A];
