@@ -246,7 +246,7 @@ STAGE_PASS = {
 # counts as run only with both. (ARC-DEV-4527: the visitor's checks and the led NPC's are headless quest scenarios.)
 STAGE_ALSO_PASS = {
     "ai-follower": ("round-walk native-smoke PASS",),
-    "follow-town": ("ARC-WORLD-5873 native-smoke joiner-place PASS", "ARC-COMBAT-6228 native-smoke fallen-home PASS", "ARC-COMBAT-6497 native-smoke raised-home PASS", "ARC-COMBAT-6500 native-smoke refused-raise PASS"),
+    "follow-town": ("ARC-WORLD-5873 native-smoke joiner-place PASS", "ARC-COMBAT-6228 native-smoke fallen-home PASS", "ARC-COMBAT-6497 native-smoke raised-home PASS", "ARC-COMBAT-6500 native-smoke refused-raise PASS", "ARC-AI-6761 native-smoke dominated-speaker PASS"),
     "transfer": (
         "ARC-WORLD-037 native-smoke carry PASS",
         "ARC-WORLD-5873 native-smoke joiner-place PASS",

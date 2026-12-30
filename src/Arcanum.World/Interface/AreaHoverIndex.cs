@@ -23,7 +23,9 @@ public sealed class AreaHoverIndex
     public const MesTextProfile TextProfile = MesTextProfile.Windows1252;
 
     private readonly Dictionary<AreaObjectKey, AreaObjectRecord> _rows;
-    private readonly Dictionary<(AreaObjectKey Key, CritterRecognition Recognition), string?> _names = [];
+    private readonly Dictionary<(AreaObjectKey Key, CritterRecognition Recognition, bool Identified), string?> _names = [];
+    // The session entity of an item's row, built once: the name is asked at every hover.
+    private readonly Dictionary<AreaObjectKey, string> _items = [];
     // ARC-RENDER-3418: the hover picks at every moving frame, so the merged order is built in reused lists (one thread, and
     // the opacity test does not pick again).
     private readonly List<AreaDrawCommand> _drawn = [];
@@ -52,12 +54,18 @@ public sealed class AreaHoverIndex
 
     /// <summary>ARC-RENDER-033: a row the map's snapshot does not hold (a placed item without a row of this map), named and picked
     /// only where a moving command draws it, like a visitor.</summary>
-    public void Admit(AreaObjectRecord row)
+    /// <param name="entity">The session's name of the object, when the row's key does not say it (an item drawn under a key of the scene).</param>
+    public void Admit(AreaObjectRecord row, string? entity = null)
     {
         ArgumentNullException.ThrowIfNull(row);
         _rows[row.Key] = row;
-        _names.Remove((row.Key, CritterRecognition.Recognized)); _names.Remove((row.Key, CritterRecognition.NotRecognized));
+        if (entity is null) _items.Remove(row.Key); else _items[row.Key] = entity;
+        foreach (var identified in (ReadOnlySpan<bool>)[false, true]) { _names.Remove((row.Key, CritterRecognition.Recognized, identified)); _names.Remove((row.Key, CritterRecognition.NotRecognized, identified)); }
     }
+
+    /// <summary>Whether the session marked an item identified, by its entity (<see cref="GameSessionOwner.QueryItemIdentified"/>; the name function's test 0x464370 reads the mark as the item's own flag). Null: no item is marked.
+    /// Read at every <see cref="Name"/>, so an item identified while it lies in view changes its name at the next hover.</summary>
+    public Func<string, bool>? Identified { get; set; }
 
     /// <summary>ARC-DEV-172: whether the local hero recognizes an NPC row (the examine function's recognition test, 0x45F970:
     /// the NPC remembers the hero, "met before" 0x4C0C40, which is true outside the first conversation only). Null (the new-game
@@ -114,10 +122,20 @@ public sealed class AreaHoverIndex
     {
         var row = _rows[key];
         var recognition = row.Type == NpcType && Recognition is { } recognize ? recognize(row) : CritterRecognition.NotRecognized;
-        if (_names.TryGetValue((key, recognition), out var cached)) return cached;
-        var text = Text(row, Catalog, recognition);
-        _names.Add((key, recognition), text);
+        var identified = Identified is { } marked && IsItem(row.Type) && marked(ItemEntity(row));
+        if (_names.TryGetValue((key, recognition, identified), out var cached)) return cached;
+        var text = Text(row, Catalog, recognition, identified);
+        _names.Add((key, recognition, identified), text);
         return text;
+    }
+
+    /// <summary>An item's object type, weapon (5) to generic item (14).</summary>
+    public static bool IsItem(int type) => type is >= 5 and <= 14;
+
+    private string ItemEntity(AreaObjectRecord row)
+    {
+        if (!_items.TryGetValue(row.Key, out var entity)) _items.Add(row.Key, entity = AreaConversationState.EntityId(row));
+        return entity;
     }
 
     /// <summary>The hero's recognition of an NPC row from the session (ARC-DEV-172): recognized when the NPC's reaction record
@@ -133,21 +151,24 @@ public sealed class AreaHoverIndex
     }
 
     /// <summary>The shown text of one object row (see <see cref="Name"/>), uncached; the inventory window (ARC-UI-004)
-    /// names items by the same rule.</summary>
-    public static string? Text(AreaObjectRecord row, ObjectDescriptionCatalog? catalog, CritterRecognition recognition = CritterRecognition.NotRecognized)
+    /// names items by the same rule. <paramref name="markedIdentified"/>: the session marked the item identified.</summary>
+    public static string? Text(AreaObjectRecord row, ObjectDescriptionCatalog? catalog, CritterRecognition recognition = CritterRecognition.NotRecognized,
+        bool markedIdentified = false)
     {
         ArgumentNullException.ThrowIfNull(row);
         if (row.Type is WallType or ProjectileType) return null;
         if (catalog is null) return $"[{TypeName(row.Type)}: name unavailable]";
-        var resolution = ObjectDisplayName.Resolve(row, catalog, recognition);
-        return resolution.Status switch
-        {
-            ObjectNameStatus.Resolved => MesText.Decode(resolution.Message!, TextProfile) is { Status: MesDecodeStatus.Decoded, Text: { } decoded }
-                ? decoded.Length == 0 ? null : decoded : $"[{TypeName(row.Type)}: name not decodable]",
-            ObjectNameStatus.NoText => null,
-            _ => $"[{TypeName(row.Type)}: {resolution.Status}]",
-        };
+        return Shown(row.Type, ObjectDisplayName.Resolve(row, catalog, recognition, markedIdentified));
     }
+
+    /// <summary>The text of a resolved name, null when the original shows none; a bracketed label when a field or its text does not read.</summary>
+    internal static string? Shown(int type, ObjectNameResolution resolution) => resolution.Status switch
+    {
+        ObjectNameStatus.Resolved => MesText.Decode(resolution.Message!, TextProfile) is { Status: MesDecodeStatus.Decoded, Text: { } decoded }
+            ? decoded.Length == 0 ? null : decoded : $"[{TypeName(type)}: name not decodable]",
+        ObjectNameStatus.NoText => null,
+        _ => $"[{TypeName(type)}: {resolution.Status}]",
+    };
 
     public static string TypeName(int type) => type switch
     {

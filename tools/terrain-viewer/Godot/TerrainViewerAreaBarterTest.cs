@@ -1253,7 +1253,7 @@ public partial class ViewerToolsApp
             var inventory = _inventoryHost!;
             // ARC-UI-1740: the copy's merchant gambles (3 points, level 12) with the fallback lines (the generated ones draw from the live session).
             var model = new AreaBarter(copy, inventory, data, buysAll, () => 50, _ => true,
-                (item, kind) => inventory.KnownRow(item) is not null ? inventory.Name(item, _hoverNames?.Catalog) : AreaInventoryHost.KindName(kind, _hoverNames?.Catalog),
+                (item, kind) => inventory.ItemName(copy, item, _hoverNames?.Catalog, kind),
                 merchantGambling: () => new(Arcanum.Simulation.Skills.Skill.Gambling, 3, 3, 12, Arcanum.Simulation.Combat.SkillTraining.None));
             var before = model.View();
             var sellable = before.Hero.FirstOrDefault(line => line.Quote.Price > 0);
@@ -1288,7 +1288,7 @@ public partial class ViewerToolsApp
                 using var gamblerSession = detached!;
                 Require(inventory.Attach(gamblerSession) == GameSessionFailure.None, $"the real seeds attached to the {label} gambler's session");
                 var gambler = new AreaBarter(gamblerSession, inventory, data, buysAll, () => 50, _ => true,
-                    (item, kind) => inventory.KnownRow(item) is not null ? inventory.Name(item, _hoverNames?.Catalog) : AreaInventoryHost.KindName(kind, _hoverNames?.Catalog),
+                    (item, kind) => inventory.ItemName(gamblerSession, item, _hoverNames?.Catalog, kind),
                     merchantGambling: () => new(Arcanum.Simulation.Skills.Skill.Gambling, 3, 3, merchantLevel, Arcanum.Simulation.Combat.SkillTraining.None));
                 var wares = gambler.View().Wares;
                 if (wares.FirstOrDefault(line => !line.Stack && gambler.CheckGamble(line.Entity).Allowed) is not { } stake)
@@ -1327,6 +1327,8 @@ public partial class ViewerToolsApp
             QueueDialogBarter(talk, (chosen.Entity, chosen.Index));
             TakeDialogBarter();
             GD.Print($"ARC-UI-1925 barter {(BarterOpen ? await BarterHeroDollMovesStepAsync(session) : "not driven (the window did not reopen)")}");
+            if (BarterOpen && _barterPanel is { ArtMode: true } shownPanel)
+                GD.Print($"ARC-UI-6543 barter {await SlotlessOnHeroDollStepAsync(shownPanel._area, session, "barter", () => (shownPanel.ArtView!.Grid, shownPanel.ArtView.LootGrid), () => SyncAreaBarter(force: true))}");
             if (BarterOpen) CloseBarterByPlayer();
             GD.Print($"ARC-UI-6453 barter coins {await BarterCoinsStepAsync(session, talk, chosen.Entity, chosen.Index, companion: false)}");
             // ARC-UI-3198 (IW38): last, because it joins the speaker to the party: the arrange button in the window of a shop's NPC and of the hero's follower.

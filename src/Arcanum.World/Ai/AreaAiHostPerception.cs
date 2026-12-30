@@ -114,7 +114,14 @@ public sealed partial class AreaAiHost
                 Concealed = concealed, MasterProwler = concealed && _session.QueryHeroSkills()?[Skill.Prowling].Training >= SkillTraining.Master,
             };
         }
-        if (!_npcs.ContainsKey(id) && CompanionCell(id) is null) return ObjectFound(id);
+        return !_npcs.ContainsKey(id) && CompanionCell(id) is null ? ObjectFound(id) : CritterFound(id);
+    }
+
+    // The facts an observer sees and hears with: a hero's follower outside the companion group (the scene's LedOut) has its own, as any critter of the map, while Find keeps answering the hostility rules nothing of it.
+    private HostilityCritter? ObserverFound(string id) => _ledOut.Contains(id) && !_npcs.ContainsKey(id) && CompanionCell(id) is null ? CritterFound(id) : Find(id);
+
+    private HostilityCritter? CritterFound(string id)
+    {
         if (Fields(id) is not { Critter: { } critter, Npc: { } npc } fields || Build(id) is not { } build) return null;
         var status = Status(id);
         var state = LifeState(id) ?? build.Loaded;
@@ -190,7 +197,7 @@ public sealed partial class AreaAiHost
     private AwarenessResult SeeFacing(string observer, string target, NeighborDirection? facing)
     {
         if (Tile(observer) is not { } at || Tile(target) is not { } there || _scene.LineOfFire() is not { } map) return new(AwarenessRules.NotPerceived, AwarenessReason.State);
-        var facts = Find(observer);
+        var facts = ObserverFound(observer);
         var stunned = Stunned(observer);
         var blinded = observer == Pc ? (HeroLifeState()?.Conditions.HasFlag(LifeConditions.Blinded) ?? false) || (_session.QueryObjectFlags(Pc).Critter(0) & unchecked((int)BlindedCritter)) != 0 : Blinded(observer);
         var rotation = ObserverRotation(observer, facing);
@@ -274,7 +281,7 @@ public sealed partial class AreaAiHost
     public AwarenessResult Hear(string observer, string target, Loudness loudness)
     {
         if (Tile(observer) is not { } at || Tile(target) is not { } there || _scene.LineOfFire() is not { } map) return new(AwarenessRules.NotPerceived, AwarenessReason.State);
-        var facts = Find(observer);
+        var facts = ObserverFound(observer);
         var stunned = Stunned(observer);
         var sleeping = observer == Pc ? (_session.QueryObjectFlags(Pc).Critter(0) & unchecked((int)SleepingFlag)) != 0 : facts?.Asleep ?? false;
         var hearing = new HearingFacts
