@@ -358,7 +358,6 @@ HERO_STAGES = frozenset({
     "pad-choice",
     "pad-map",
     "pad-slots",
-    "pad-start",
     "pad-target",
     "pad-target-menu",
     "pad-town",
