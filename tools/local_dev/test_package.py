@@ -740,6 +740,19 @@ class PackageTests(unittest.TestCase):
         # A preset's own icon would override the project's setting.
         self.assertNotRegex(presets, r'application/(icon|liquid_glass_icon)="[^"]')
 
+    def test_both_projects_show_the_project_icon_and_the_same_splash(self) -> None:  # ARC-DEV-3467
+        projects = [package.ROOT / package.PROJECT, package.ROOT / "tools/terrain-viewer/Godot"]
+        for project in projects:
+            lines = (project / "project.godot").read_text().splitlines()
+            for line in ('config/icon="res://ProjectArt/icon.png"', 'boot_splash/image="res://ProjectArt/splash.png"',
+                         "boot_splash/bg_color=Color(0.06, 0.05, 0.04, 1)"):
+                self.assertEqual(lines.count(line), 1, line)
+            self.assertTrue((project / "ProjectArt/.gdignore").is_file())
+        icon, splash = ([(project / "ProjectArt" / name).read_bytes() for project in projects] for name in ("icon.png", "splash.png"))
+        self.assertEqual(icon, [(package.ROOT / "icon.png").read_bytes()] * 2)
+        self.assertEqual(splash[0], splash[1])
+        self.assertEqual(struct.unpack(">II", splash[0][16:24]), (1600, 1600))
+
     def test_the_package_keeps_many_logs_in_its_own_user_folder(self) -> None:
         """ARC-DEV-2285: the package has its own user folder (no smoke viewer writes there) and Godot's default of five logs
         is raised for it, so the log of an incident survives many launches."""

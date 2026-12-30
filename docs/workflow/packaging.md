@@ -475,8 +475,10 @@ replaced while they played: `RESULT SKIP`);
   is shown instead of the `.icns`, which alone would stand on a grey tile of the system.
   The copy is made by the builder of the running checkout, so a checkout from before ARC-DEV-3457 must be updated before
   it packages a newer commit (`./arcanum daily` runs the packaged commit's own builder).
-  Source runs, the endpoint exports and the start-up splash keep Godot's logo
-  ([#3467](https://github.com/Simarglok/arcanum-steamwoven/issues/3467)).
+- **Project icon outside the packages, start-up splash** (ARC-DEV-3467): both `project.godot` files (the client and the tool
+  project) name `ProjectArt/icon.png` as the icon of source runs and developer exports, and `ProjectArt/splash.png` as the
+  splash of every run and package: the wheel at 56 % of the window's height on the launcher's own ground colour.
+  The two folders hold the same files; their `.gdignore` keeps Godot from importing them (it reads both as plain files).
 - **Build line**: the package step sets the MSBuild properties `ArcanumPackageCommit`, `ArcanumPackageDate` and `ArcanumPackageTime` (the commit time in UTC, by which
   the launcher tells the newer build; as environment variables); the viewer project turns them into assembly metadata, and `ViewerBuildInfo` shows
   `Arcanum Steamwoven alpha · main <first 10 digits> · <date>` in the bottom right corner of the launcher and the main
