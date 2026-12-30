@@ -228,14 +228,14 @@ public partial class TerrainViewerApp
         if (rightRelease && _barter.RefusedBeforeLift(entity, sell) is { } refused)
         {
             GD.Print($"ARC-UI-050 barter {(sell ? "sell" : "buy")} item={entity} moved=False before-lift failure={refused.Result.Failure} verdict={refused.Result.Verdict}");
-            _sound.MoveAnswered(entity, refused.Result);
+            _sound.MoveAnswered(entity, refused.Result); _heroItems.Answers.Note(refused.Result);
             return ShowTrade(refused);
         }
         // ARC-UI-3343 (QW1): an ammunition stack, or a companion's window's coins, of more than one unit asks how many move, in both directions of the barter.
         if (units is null && AskBarterQuantity(entity, sell)) return false;
         var trade = sell ? _barter.Sell(entity, units, cell) : _barter.Buy(entity, units);
         GD.Print($"ARC-UI-050 barter {(sell ? "sell" : "buy")} item={entity} moved={trade.Moved} count={trade.Count} total={trade.Total} reaction={trade.ReactionChange} failure={trade.Result.Failure} text={trade.Text}");
-        _sound.MoveAnswered(entity, trade.Result);
+        _sound.MoveAnswered(entity, trade.Result); _heroItems.Answers.Note(trade.Result);
         return ShowTrade(trade);
     }
 

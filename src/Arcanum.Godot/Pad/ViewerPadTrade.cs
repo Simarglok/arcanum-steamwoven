@@ -50,11 +50,11 @@ internal sealed class ViewerPadTrade(IViewerPadPagesHost client, PadPageFrame fr
         return (check.Allowed, check.Text, check.Allowed && open.Model.StakeChance() is { Chance: { } chance } ? PadChanceWords.Of(chance) : null);
     }
 
-    public override void Order(PadExchangeOrder order, string item, Func<AreaInventoryView, string> words, EquipmentSlot? slot = null)
+    public override void Order(PadExchangeOrder order, string item, Func<AreaInventoryView, AreaMoveAnswers, string> words, EquipmentSlot? slot = null)
     {
         if (order == PadExchangeOrder.Arrange || Open is not { } open) { base.Order(order, item, words, slot); return; }
         _act = (Facts(item).Told?.Name ?? string.Empty, item, order, open.Text.Trade, open.Text.Bet);
-        Act(open.Panel, () => ((IPadExchangeWindow)open.Panel).Exchange(order, item, slot), words: _ => Outcome(open));
+        Act(open.Panel, () => ((IPadExchangeWindow)open.Panel).Exchange(order, item, slot), words: () => Outcome(open));
     }
 
     public void LeaveShop(bool start) => Client.RunMenu(() => Client.Menu is not { } menu ? Arcanum.Presentation.AreaMenuCommand.Nothing : start ? menu.Accept() : menu.GoBack());

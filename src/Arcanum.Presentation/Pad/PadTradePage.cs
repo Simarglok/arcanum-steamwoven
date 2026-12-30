@@ -115,7 +115,7 @@ public sealed class PadTradePage(IPadTradePort trade, PadPageFrame frame, bool s
     protected override void Move(AreaInventoryView before, string item, bool mine)
     {
         if (mine && LineOf(item, mine: true) is { Quote.Price: var price } && Pays(price) is var pays && pays < price)
-            Question("Sell it for less?", $"The price is {Number(price)}, but {(pays == 0 ? "there are no coins to pay with: it goes for nothing." : $"there are only {Number(pays)} coins to pay with.")}", "Sell", "Keep it", loses: true, () => base.Move(before, item, mine));
+            Question("Sell it for less?", $"The price is {Number(price)}, but {(pays == 0 ? "there are no coins to pay with: it goes for nothing." : $"there {(pays == 1 ? "is only 1 coin" : $"are only {Number(pays)} coins")} to pay with.")}", "Sell", "Keep it", loses: true, () => base.Move(before, item, mine));
         else base.Move(before, item, mine);
     }
 
@@ -126,7 +126,7 @@ public sealed class PadTradePage(IPadTradePort trade, PadPageFrame frame, bool s
         var (allowed, words, chance) = trade.AskStake(item);
         // A refusal is his line in the middle; it is told beside the prompts too, where the eye is after a press.
         if (!allowed) { Frame.Tell(words); return; }
-        Question("Stake coins for it?", words + (chance is null ? string.Empty : $"\nThe chance to win: {chance}"), "Stake", "Not now", loses: true, () => trade.Order(PadExchangeOrder.Stake, item, _ => string.Empty));
+        Question("Stake coins for it?", words + (chance is null ? string.Empty : $"\nThe chance to win: {chance}"), "Stake", "Not now", loses: true, () => trade.Order(PadExchangeOrder.Stake, item, (_, _) => string.Empty));
     }
 
     private void Question(string title, string text, string first, string second, bool loses, Action yes)

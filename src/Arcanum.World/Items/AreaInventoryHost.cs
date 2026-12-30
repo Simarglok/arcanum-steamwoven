@@ -1369,16 +1369,7 @@ public sealed class AreaInventoryHost
     /// <summary>ARC-SCRIPT-013: the lines the item's insert-item script printed, as a suffix for the status line and the
     /// window's message (empty when none).</summary>
     public static string Printed(InventoryMutationResult result) =>
-        result.Messages.Count == 0 ? string.Empty : BeforePrinted + string.Join(" ", result.Messages.Select(message => message.Text.Trim()));
-
-    private const string BeforePrinted = " — ";
-
-    /// <summary>What <see cref="Printed"/> put behind the text of a move of one thing, with its dash; empty when no script printed.</summary>
-    public static string PrintedIn(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        return text.LastIndexOf(BeforePrinted, StringComparison.Ordinal) is >= 0 and var at ? text[at..] : string.Empty;
-    }
+        result.Messages.Count == 0 ? string.Empty : " — " + string.Join(" ", result.Messages.Select(message => message.Text.Trim()));
 
     /// <summary>ARC-SCRIPT-3232: the note after a move whose new stack the recipient refused and the session left on the tile where it was made (<see cref="InventoryMutationResult.OnTile"/>): the move stands, so the text still says it moved,
     /// and names why the stack is not in the grid (the original shows the insert check's refusal for a PC, ledger NT2); empty for any other result. <paramref name="recipientHero"/> false names an NPC or a container as the recipient.</summary>

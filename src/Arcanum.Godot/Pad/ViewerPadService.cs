@@ -36,8 +36,8 @@ internal sealed class ViewerPadService(IViewerPadPagesHost client, PadPageFrame 
             if (open.Model.Last is not { } step || ReferenceEquals(step, before)) return string.Empty;
             return step.Action switch
             {
-                // The true name of a thing is known only now.
-                AreaItemServiceAction.Done => $"{(open.Model.Kind == ItemServiceKind.Identify ? "Identified" : "Repaired")}: {Items.Describe(item, examine: false)?.Name} for {step.Paid.ToString(CultureInfo.InvariantCulture)}",
+                // The true name of a thing is known only now; one who knows little of it mends a part.
+                AreaItemServiceAction.Done => $"{(open.Model.Kind == ItemServiceKind.Identify ? "Identified" : step.Condition is { Damage: > 0 } ? "Repaired in part" : "Repaired")}: {Items.Describe(item, examine: false)?.Name} for {step.Paid.ToString(CultureInfo.InvariantCulture)}",
                 AreaItemServiceAction.NoMoney or AreaItemServiceAction.Refused => step.Text,
                 _ => "It could not be done",
             };

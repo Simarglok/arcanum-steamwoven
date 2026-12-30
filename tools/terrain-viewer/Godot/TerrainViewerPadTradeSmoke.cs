@@ -62,10 +62,18 @@ public partial class ViewerToolsApp
             await frames(2);
         }
         // The hero learns to gamble far enough for the price of the thing.
-        session.AwardHeroExperience(session.Version, 100000);
-        session.OpenHeroEditor();
-        for (var point = 0; point < 5 && session.SpendHeroPoint(session.Version, AdvancementTrack.BasicSkill, (int)Skill.Gambling).Disposition == GameSessionDisposition.Changed;) point++;
-        session.CloseHeroEditor();
+        var (gambling, scheme) = (0, session.QueryHero()!.Advancement.AutoLevelScheme);
+        if (scheme != 0) session.SetAutoLevelScheme(session.Version, SessionSchemeTarget.Hero, 0); // it would spend the points
+        for (var level = 0; level < 30 && GamblingRules.PriceLimit(gambling, SkillTraining.None) < 150; level++)
+        {
+            session.OpenHeroEditor();
+            while (session.SpendHeroPoint(session.Version, AdvancementTrack.BasicSkill, (int)Skill.Gambling).Disposition == GameSessionDisposition.Changed) { }
+            session.CloseHeroEditor();
+            gambling = session.QueryHeroSkills()?[Skill.Gambling].Level ?? 0;
+            session.AwardHeroExperience(session.Version, Math.Max(2000, (session.QueryHeroExperience()?.ToNextLevel ?? 0) * 4 / 3 + 1));
+        }
+        if (scheme != 0) session.SetAutoLevelScheme(session.Version, SessionSchemeTarget.Hero, scheme);
+        require(gambling > 0, $"{look}: the hero learns to gamble");
         await Coins(20000, 5000);
         OpenBarterWindow(model); await frames(2);
         require(BarterOpen && layers.Top is PadTradePage && drawn(), $"{look}: the trade has its page: {StackText()} {_barterStatus}");
@@ -141,32 +149,47 @@ public partial class ViewerToolsApp
         require(drawn() && layers.Focus == focus, $"{look}: with the pad the page is back");
         await press(JoyButton.B);
         require(PadWorldShown(), $"{look}: B leaves the trade into the world: {StackText()}");
-        await PadServiceAsync(look, require, frames, press, who, index, two);
+        await PadServiceAsync(look, require, frames, press, who, index, two, weapon);
         foreach (var item in new[] { one, two }) if (session.QueryMadeItems().Any(made => made.Entity == item)) session.DestroyItem(session.Version, item, new ItemCondition(20, 0, 0, false));
     }
 
-    // What needs the service has its price, one press pays it; the rest cannot be paid.
-    private async Task PadServiceAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, string who, int index, string item)
+    // A thing for each service: a magickal one nobody has named yet, and a damaged one.
+    private Dictionary<ItemServiceKind, string> PadServiceNeeds(Action<bool, string> require, int weapon)
     {
-        var (session, layers) = (_areaSession!, _pad.Layers);
-        foreach (var kind in new[] { ItemServiceKind.Identify, ItemServiceKind.Repair })
+        var data = _barterData!.Value.Data!;
+        var unknown = PadMade(require, Enumerable.Range(1, 20000).First(number => data.Prototype(number) is { Object.Type: (int)SessionItemType.Weapon, Item: { MagickTechComplexity: > 0 } facts } && (facts.Flags & 1) == 0));
+        var (session, damaged) = (_areaSession!, PadMade(require, weapon));
+        session.DamageItem(session.Version, damaged, _inventoryHost!.RepairBaseline(session, damaged, _areaKitDurability)!.Value, 20);
+        return new() { [ItemServiceKind.Identify] = unknown, [ItemServiceKind.Repair] = damaged };
+    }
+
+    // What needs the service has its price, one press pays it; the rest cannot be paid.
+    private async Task PadServiceAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, string who, int index, string item, int weapon)
+    {
+        var (session, layers, needs) = (_areaSession!, _pad.Layers, PadServiceNeeds(require, weapon));
+        foreach (var (kind, needing) in needs)
         {
             OpenItemService(_conversationHost!, kind, who, index); await frames(2);
             require(ItemServiceOpen && layers.Top is PadServicePage && _pad.Canvas is { Visible: true }, $"{look}: {kind} has its page: {StackText()} {_serviceStatus}");
             var view = PadService.View();
             var rows = layers.Top.Elements().Where(element => element.Id.StartsWith("item ", StringComparison.Ordinal)).ToDictionary(element => element.Id[5..]);
             require(view.Items.All(line => rows[line.Entity].Detail == $"{line.Quote.Price}" == line.Quote.Quoted), $"{look}: {kind}: each row has the price: {string.Join(" ", rows.Values.Select(row => row.Detail))}");
-            foreach (var line in new[] { view.Items.First(line => line.Entity == item), view.Items.FirstOrDefault(line => line.Quote.Quoted) }.OfType<AreaItemServiceLine>())
+            foreach (var line in new[] { view.Items.First(line => line.Entity == item), view.Items.First(line => line.Entity == needing) })
             {
+                require(line.Quote.Quoted == (line.Entity == needing), $"{look}: {kind}: only what needs it has a price: {line.Quote.Status} {line.Quote.Price}");
                 layers.SetFocus("item " + line.Entity); await frames(2);
                 require(PadService.View() is { Message.Length: > 0 } now && now.Selected == line.Entity, $"{look}: {kind}: the townsperson names the price");
                 var gold = session.QueryGold();
                 await press(JoyButton.A);
                 require(session.QueryGold() == gold - (line.Quote.Quoted ? line.Quote.Price : 0), $"{look}: {kind}: A pays {line.Quote.Price} ({line.Quote.Status}): {gold} -> {session.QueryGold()} '{layers.Notice!()}'");
             }
+            var done = PadService.View().Items.First(line => line.Entity == needing).Quote;
+            // A townsperson who knows little of repair mends a part.
+            require(kind == ItemServiceKind.Identify ? !done.Quoted : PadService.Last is { Condition: { Damage: < 20 } condition } && done.Quoted == condition.Damage > 0 && layers.Notice!()!.StartsWith(done.Quoted ? "Repaired in part: " : "Repaired: ", StringComparison.Ordinal), $"{look}: {kind}: it is done: {done.Status} '{layers.Notice!()}'");
             await press(JoyButton.B);
             require(PadWorldShown(), $"{look}: B leaves the service: {StackText()}");
         }
+        foreach (var made in needs.Values) session.DestroyItem(session.Version, made, new ItemCondition(20, 0, 0, false));
     }
 
     // The shop before a new game on the pad: a deal, the two questions, and the way back to the character.
@@ -238,10 +261,10 @@ public partial class ViewerToolsApp
         session.DestroyItem(session.Version, other, new ItemCondition(20, 0, 0, false));
         foreach (var name in new[] { "weapon", "ring", "boots" }) { await Go("theirs " + things[name]); await press(JoyButton.A); }
         await press(JoyButton.B);
-        foreach (var kind in new[] { ItemServiceKind.Identify, ItemServiceKind.Repair })
+        foreach (var (kind, needing) in PadServiceNeeds(require, weapon))
         {
-            OpenItemService(_conversationHost!, kind, who, index); await frames(2);
-            if (PadService.View().Items.FirstOrDefault(line => line.Quote.Quoted) is { } line) await Go("item " + line.Entity);
+            OpenItemService(_conversationHost!, kind, who, index); await frames(120); // frames: as above
+            await Go("item " + needing);
             await save(kind == ItemServiceKind.Identify ? "identify" : "repair");
             await press(JoyButton.B);
         }

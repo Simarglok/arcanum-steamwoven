@@ -17,6 +17,7 @@ public sealed class PadExchangePageTests
     private sealed class Exchange : IPadExchangePort
     {
         public PadPageFrame Frame { get; set; } = null!;
+        public AreaMoveAnswers Answers { get; } = new();
         public PadPageFrameTests.Game Game { get; } = new() { Window = PadPages.Of(InterfaceMode.Loot) };
         public List<(string Entity, int Units)> Theirs { get; } = [("axe", 0), ("coins", 40), ("helmet", 0), ("anvil", 0)];
         public List<AreaGridItem> Mine { get; } = [new("sword", 0, 1, 4, "sword"), new("arrows", 3, 1, 2, "arrows"), new("ring", 45, 1, 1, "ring")];
@@ -41,14 +42,14 @@ public sealed class PadExchangePageTests
         public AreaExchangeForecast? Forecast(string item, bool take) => Refused.TryGetValue((item, take), out var why) ? new(why) : !take ? new(SessionInsertVerdict.Accepted)
             : item == "coins" ? new(SessionInsertVerdict.Accepted, Joins: true) : new(SessionInsertVerdict.Accepted, new InventoryGridItem(57, 2, 3));
         public IReadOnlyList<EquipmentSlot> WearSlots(string item) => item == "helmet" ? [EquipmentSlot.Helmet] : item == "axe" ? [EquipmentSlot.Weapon] : [];
-        public void Order(PadExchangeOrder order, string item, Func<AreaInventoryView, string> words, EquipmentSlot? slot = null)
+        public void Order(PadExchangeOrder order, string item, Func<AreaInventoryView, AreaMoveAnswers, string> words, EquipmentSlot? slot = null)
         {
             Orders.Add($"{order} {item} {slot}".Trim());
             if (order is PadExchangeOrder.Take or PadExchangeOrder.Wear) Theirs.RemoveAll(thing => thing.Entity == item);
             if (order == PadExchangeOrder.Take) Mine.Add(new(item, 57, 2, 3, item));
             if (order == PadExchangeOrder.Give) { Mine.RemoveAll(thing => thing.Entity == item); Theirs.Add((item, 0)); }
             if (order == PadExchangeOrder.TakeAll) Theirs.RemoveAll(thing => !Refused.ContainsKey((thing.Entity, true)));
-            Frame.Tell(words(View!));
+            Frame.Tell(words(View!, Answers));
         }
         public void Turn(bool next) => Orders.Add(next ? "next" : "before");
         public void Leave() { Orders.Add("leave"); Open = false; }
@@ -184,33 +185,49 @@ public sealed class PadExchangePageTests
     [TestMethod]
     public void The_player_reads_what_happened_to_the_thing()
     {
-        static SessionItemKind Pile(SessionItemType type, int prototype) => new(type, prototype, 0, 0);
-        static AreaInventoryLine Coins(int count) => new("pile", "coins") { Units = count, StackKind = Pile(SessionItemType.Gold, 9) };
-        static AreaInventoryLine Bullets(string entity, int count) => new(entity, "Bullet") { Units = count, StackKind = Pile(SessionItemType.Ammo, 7) };
         static AreaInventoryView At(int gold, AreaInventoryLine[] mine, AreaInventoryLine[] theirs, string? worn = null) => new(mine, "chest", "Chest", theirs) { Gold = gold, Doll = [new(EquipmentSlot.Weapon, worn, worn)] };
-        AreaInventoryLine[] ring = [new("ring", "Ring")], none = [];
-        string Gold(AreaInventoryView before, AreaInventoryView after, string? who = null) => PadExchangeWords.Moved(before, after, SessionHeroGrid.GoldEntity, "Gold", given: true, who);
-        Assert.AreEqual("You put Ring in", PadExchangeWords.Moved(At(0, ring, none), At(0, none, ring), "ring", "Ring", given: true, null));
-        Assert.AreEqual("You gave Ring to Ada", PadExchangeWords.Moved(At(0, ring, none), At(0, none, ring), "ring", "Ring", given: true, "Ada"));
-        Assert.AreEqual("You took Ring", PadExchangeWords.Moved(At(0, none, ring), At(0, ring, none), "ring", "Ring", given: false, null));
-        Assert.AreEqual("Ring stays there", PadExchangeWords.Moved(At(0, none, ring), At(0, none, ring), "ring", "Ring", given: false, null));
-        Assert.AreEqual("You put 10 gold in", Gold(At(29, none, none), At(19, none, [Coins(10)])));
-        Assert.AreEqual("You gave 10 gold to Ada", Gold(At(29, none, [Coins(5)]), At(19, none, [Coins(15)]), "Ada"));
-        Assert.AreEqual("The gold stays with you", Gold(At(29, none, none), At(29, none, none)));
-        Assert.AreEqual("10 gold went to the ground: Ada cannot take more", Gold(At(29, none, none), At(19, none, none), "Ada"));
-        Assert.AreEqual("You took 15 gold", PadExchangeWords.Moved(At(4, none, [Coins(15)]), At(19, none, none), "pile", "Gold", given: false, null));
-        Assert.AreEqual("You took Bullet (20)", PadExchangeWords.Moved(At(0, [Bullets("own", 5)], [Bullets("theirs", 20)]), At(0, [Bullets("own", 25)], none), "theirs", "Bullet", given: false, null));
-        Assert.AreEqual("Bullet (20) went to the ground: you cannot take more", PadExchangeWords.Moved(At(0, none, [Bullets("theirs", 20)]), At(0, none, none), "theirs", "Bullet", given: false, null));
-        Assert.AreEqual("You now wear Ring", PadExchangeWords.Worn(At(0, none, none, "ring"), "ring", "Ring"));
-        Assert.AreEqual("Ring stays there: you cannot wear it", PadExchangeWords.Worn(At(0, none, ring), "ring", "Ring"));
-        Assert.AreEqual("You took Ring, but did not put it on", PadExchangeWords.Worn(At(0, ring, none), "ring", "Ring"));
+        static AreaMoveAnswers Answered(GameSessionDisposition disposition = GameSessionDisposition.Changed, bool ground = false, string? printed = null)
+        {
+            var answers = new AreaMoveAnswers();
+            answers.Note(new InventoryMutationResult(disposition, GameSessionFailure.None, null, null, default) { OnTile = ground, Messages = printed is null ? [] : [new(1, 0, 0, printed)] });
+            return answers;
+        }
+        AreaInventoryLine[] ring = [new("ring", "Ring")], none = [], bullets = [new("lead", "Bullet") { Units = 20 }], coins = [new("pile", "Gold") { Units = 15 }];
+        var (moved, ground) = (Answered(), Answered(ground: true));
+        string Ring(AreaInventoryView before, AreaInventoryView after, bool given, string? who = null, SessionItemType type = SessionItemType.Armor) => PadExchangeWords.Moved(before, after, moved, "ring", "Ring", type, given, who);
+        string Coins(int before, int after, AreaMoveAnswers answers, string? who = null) => PadExchangeWords.Moved(At(before, none, none), At(after, none, none), answers, SessionHeroGrid.GoldEntity, "Gold", null, given: true, who);
+        Assert.AreEqual("You put Ring in", Ring(At(0, ring, none), At(0, none, ring), given: true));
+        Assert.AreEqual("You gave Ring to Ada", Ring(At(0, ring, none), At(0, none, ring), given: true, "Ada"));
+        Assert.AreEqual("You took Ring", Ring(At(0, none, ring), At(0, ring, none), given: false));
+        Assert.AreEqual("Ring stays there", Ring(At(0, none, ring), At(0, none, ring), given: false));
+        Assert.AreEqual("Ring is no longer there", Ring(At(0, none, ring), At(0, none, none), given: false), "its script took it away");
+        Assert.AreEqual("Ring is no longer with you", Ring(At(0, ring, none), At(0, none, none), given: true));
+        Assert.AreEqual("You took Ring", Ring(At(0, none, ring), At(0, none, none), given: false, type: SessionItemType.Key), "a key joins the key ring");
+        Assert.AreEqual("You put 10 gold in", Coins(29, 19, moved));
+        Assert.AreEqual("You gave 10 gold to Ada", Coins(29, 19, moved, "Ada"));
+        Assert.AreEqual("The gold stays with you", Coins(29, 29, moved));
+        Assert.AreEqual("10 gold went to the ground: Ada cannot take more", Coins(29, 19, ground, "Ada"));
+        Assert.AreEqual("You took 15 gold", PadExchangeWords.Moved(At(4, none, coins), At(19, none, none), moved, "pile", "Gold", SessionItemType.Gold, given: false, null));
+        Assert.AreEqual("You took Bullet (20)", PadExchangeWords.Moved(At(0, none, bullets), At(0, none, none), moved, "lead", "Bullet", SessionItemType.Ammo, given: false, null), "the stack joined another");
+        Assert.AreEqual("Bullet (20) went to the ground: you cannot take more", PadExchangeWords.Moved(At(0, none, bullets), At(0, none, none), ground, "lead", "Bullet", SessionItemType.Ammo, given: false, null));
+        Assert.AreEqual("You now wear Ring", PadExchangeWords.Worn(At(0, none, none, "ring"), moved, "ring", "Ring"));
+        Assert.AreEqual("Ring stays there: you cannot wear it", PadExchangeWords.Worn(At(0, none, ring), new AreaMoveAnswers(), "ring", "Ring"));
+        Assert.AreEqual("Ring stays there", PadExchangeWords.Worn(At(0, none, ring), Answered(GameSessionDisposition.Rejected), "ring", "Ring"), "the take was refused, not the wearing");
+        Assert.AreEqual("You took Ring, but did not put it on", PadExchangeWords.Worn(At(0, ring, none), moved, "ring", "Ring"));
+        Assert.AreEqual("You took Ring. It hums.", PadExchangeWords.WithPrinted("You took Ring", Answered(printed: " It hums. ")));
+        Assert.AreEqual("You took Ring", PadExchangeWords.WithPrinted("You took Ring", moved));
 
-        var (_, _, stack, pad, frame) = Open(companions: true);
+        var (game, _, stack, pad, frame) = Open(companions: true);
         pad.Press(A);
         Assert.AreEqual("You took The axe", frame.Notice);
         Go(stack, pad, "mine sword");
         pad.Press(X, DpadDown, A);
-        Assert.AreEqual(PadExchangeWords.Arranged, frame.Notice);
+        Assert.AreEqual("Your bag is in order", frame.Notice);
+        game.Answers.NoteArranged(false);
+        pad.Press(X, DpadDown, A);
+        Assert.AreEqual("Your bag could not be put in order", frame.Notice);
+        game.Answers.Begin();
+        Assert.AreEqual("Your bag is in order", PadExchangeWords.Arranged(game.Answers), "each act begins anew");
     }
 
     [TestMethod]

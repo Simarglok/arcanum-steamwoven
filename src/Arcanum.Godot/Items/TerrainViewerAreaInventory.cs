@@ -604,7 +604,7 @@ public partial class TerrainViewerApp
         var refused = rightRelease ? AreaLootMoves.TakeRefusedBeforeLift(_areaSession!, _inventoryHost!, holder, item) : null;
         if (refused is null && TakeStackFromBody(holder, item)) return;
         var result = refused ?? AreaLootMoves.Take(_areaSession!, _inventoryHost!, holder, item);
-        _sound.MoveAnswered(item, result);
+        _sound.MoveAnswered(item, result); _heroItems.Answers.Note(result);
         var message = AreaLootMoves.TakenText(result, _inventoryHost!.ItemName(_areaSession!, item, _hoverNames?.Catalog));
         GD.Print($"ARC-UI-004 loot disposition={result.Disposition} failure={result.Failure} pc={_areaSession!.QueryPcInventory().Count}{InsertScriptLog(result)}");
         _inventoryStatus = message;
@@ -631,6 +631,7 @@ public partial class TerrainViewerApp
         if (partner is not null)
             GD.Print($"ARC-UI-3198 arrange companion={companion} layout={layout} disposition={partner.Disposition} failure={partner.Failure} no-room={partner.NoRoom} moved={partner.Moved} " +
                 $"grid={string.Join(' ', (session.QueryHolderItems(companion!) ?? []).Select(item => $"{item.Entity}@{item.Facts.InventoryLocation}"))}");
+        _heroItems.Answers.NoteArranged(result.Disposition != GameSessionDisposition.Rejected && !result.NoRoom);
         var how = layout == InventoryArrangeLayout.Horizontal ? "row by row" : "column by column";
         var text = result.Disposition == GameSessionDisposition.Rejected ? $"not arranged: {result.Failure}" : result.NoRoom ? "not arranged: an item finds no place"
             : result.Moved == 0 ? $"items already lie {how}" : $"arranged {result.Moved} item(s) {how}";
@@ -655,7 +656,7 @@ public partial class TerrainViewerApp
         {
             var sounding = taken == 0 ? _sound.DropSoundFacts(line.Entity) : null;
             // ARC-UI-029: Take all moves a dead NPC's (ARC-WORLD-101: or a container's; ARC-UI-1328: or a junk pile's) gold pile whole without asking (the original's flag 0x20, QW1).
-            var result = AreaLootMoves.TakeOfAll(_areaSession!, _inventoryHost!, holder, line);
+            var result = AreaLootMoves.TakeOfAll(_areaSession!, _inventoryHost!, holder, line); _heroItems.Answers.Note(result);
             GD.Print($"ARC-UI-004 loot-all-item disposition={result.Disposition} failure={result.Failure}{InsertScriptLog(result)}");
             // One drop sound for the whole take (the first item's); the original asks for one per item in the same frame (0x579770).
             if (AreaInventoryHost.Moved(result)) { if (taken++ == 0) _sound.PlayItemSound(line.Entity, sounding, ItemSoundAction.Drop); printed.Append(AreaInventoryHost.Printed(result)); }

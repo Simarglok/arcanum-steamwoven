@@ -1,5 +1,4 @@
 using Arcanum.Presentation.Pad;
-using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
 using Arcanum.World;
 
@@ -41,12 +40,13 @@ internal class ViewerPadExchange(IViewerPadPagesHost client, PadPageFrame frame,
         return slots;
     }
 
-    public virtual void Order(PadExchangeOrder order, string item, Func<AreaInventoryView, string> words, EquipmentSlot? slot = null)
+    public virtual void Order(PadExchangeOrder order, string item, Func<AreaInventoryView, AreaMoveAnswers, string> words, EquipmentSlot? slot = null)
     {
         if (Window is not { } window) return;
-        Act(window, () => window.Exchange(order, item, slot), words: told => window.CurrentView is not { } after ? string.Empty
-            // What the script of a thing printed stands behind the window's own line.
-            : words(after) + (order is PadExchangeOrder.Take or PadExchangeOrder.Give or PadExchangeOrder.Wear && TypeOf(item) is not (SessionItemType.Gold or SessionItemType.Ammo) ? AreaInventoryHost.PrintedIn(told) : string.Empty));
+        var answers = Client.HeroItems.Answers;
+        answers.Begin();
+        // In the window of trade the game posts what a script printed; in a search it stands nowhere else.
+        Act(window, () => window.Exchange(order, item, slot), words: () => window.CurrentView is not { } after ? string.Empty : companions ? words(after, answers) : PadExchangeWords.WithPrinted(words(after, answers), answers));
         // The page itself tells what was taken and what stays; a line of the game about one of the things does not take its place.
         if (order == PadExchangeOrder.TakeAll) Answered();
     }

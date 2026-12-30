@@ -51,8 +51,8 @@ public interface IPadExchangePort : IPadThingsPort
     AreaExchangeForecast? Forecast(string item, bool take);
     /// <summary>The places on the hero's body their thing can be worn on.</summary>
     IReadOnlyList<EquipmentSlot> WearSlots(string item);
-    /// <param name="words">What the player is told of it, from what the window shows afterwards, when a question how many is answered. A message of the game about it comes first.</param>
-    void Order(PadExchangeOrder order, string item, Func<AreaInventoryView, string> words, EquipmentSlot? slot = null);
+    /// <param name="words">What the player is told of it, from what the window shows afterwards and what the game answered, when a question how many is answered. A message of the game about it comes first.</param>
+    void Order(PadExchangeOrder order, string item, Func<AreaInventoryView, AreaMoveAnswers, string> words, EquipmentSlot? slot = null);
     /// <summary>Goes to the next companion who opens, or the one before.</summary>
     void Turn(bool next);
     void Leave();
@@ -308,11 +308,11 @@ public class PadExchangePage(IPadExchangePort exchange, PadPageFrame frame, bool
     /// <summary>The thing goes to the other side.</summary>
     protected virtual void Move(AreaInventoryView before, string item, bool mine)
     {
-        var name = _panel.NameOf(before, item);
-        exchange.Order(mine ? PadExchangeOrder.Give : PadExchangeOrder.Take, item, after => PadExchangeWords.Moved(before, after, item, name, mine, companions ? exchange.Partner : null));
+        var (name, type) = (_panel.NameOf(before, item), exchange.TypeOf(item));
+        exchange.Order(mine ? PadExchangeOrder.Give : PadExchangeOrder.Take, item, (after, answers) => PadExchangeWords.Moved(before, after, answers, item, name, type, mine, companions ? exchange.Partner : null));
     }
 
-    private void TakeThemAll(AreaInventoryView before) => exchange.Order(PadExchangeOrder.TakeAll, string.Empty, after =>
+    private void TakeThemAll(AreaInventoryView before) => exchange.Order(PadExchangeOrder.TakeAll, string.Empty, (after, _) =>
     {
         string[] left = [.. after.Loot.Select(line => _panel.NameOf(after, line.Entity))];
         var taken = before.Loot.Count - left.Length;
@@ -338,7 +338,7 @@ public class PadExchangePage(IPadExchangePort exchange, PadPageFrame frame, bool
         var why = WhyNot(item, mine) ?? string.Empty;
         void Add(string name, string detail, bool grey, Action act) => entries.Add(new(new("do " + name, name) { Detail = detail, Grey = grey }, act));
         Add(MoveWord(mine), why, why.Length > 0, () => Move(view, item, mine));
-        if (mine) { Add("Put your bag in order", string.Empty, false, () => exchange.Order(PadExchangeOrder.Arrange, string.Empty, _ => PadExchangeWords.Arranged)); return entries; }
+        if (mine) { Add("Put your bag in order", string.Empty, false, () => exchange.Order(PadExchangeOrder.Arrange, string.Empty, (_, answers) => PadExchangeWords.Arranged(answers))); return entries; }
         entries.AddRange(Besides(item));
         var slots = exchange.WearSlots(item);
         foreach (var slot in slots)
@@ -347,7 +347,7 @@ public class PadExchangePage(IPadExchangePort exchange, PadPageFrame frame, bool
             // The window of trade, a companion's too, wears a thing on an empty place alone.
             var taken = WearsOnEmptyPlace && there is not null;
             Add(slots.Count == 1 ? "Wear at once" : "Wear at once: " + PadBagPage.PlaceName(slot), why.Length > 0 ? why : there is null ? string.Empty : (taken ? "taken by " : "for ") + _panel.NameOf(view, there), why.Length > 0 || taken,
-                () => exchange.Order(PadExchangeOrder.Wear, item, after => PadExchangeWords.Worn(after, item, _panel.NameOf(view, item)), slot));
+                () => exchange.Order(PadExchangeOrder.Wear, item, (after, answers) => PadExchangeWords.Worn(after, answers, item, _panel.NameOf(view, item)), slot));
         }
         return entries;
     }
