@@ -375,6 +375,8 @@ public partial class ViewerToolsApp
                     await MyTurn(look);
                     if (Round() is null) { if (!HeroInCombatMode) ToggleCombatMode(); await MyTurn(look); }
                 }
+                var second = PadThrownThing(await TechSmokeDataAsync(), PadTurnRequire);
+                PadTurnRequire(session.AssignHotkey(session.Version, 2, HotkeyEntry.ForItem(second)).Disposition == GameSessionDisposition.Changed, $"{look}: another one lies on RB");
                 await FromBag();
                 await Press(JoyButton.X);
                 var told = _pad.Layers.Top.Elements().Single(element => element.Id == "do " + PadBagPage.ThrowWord);
@@ -389,14 +391,23 @@ public partial class ViewerToolsApp
                 await Picture($"{by}-{(fast ? "fast" : "normal")}-8-throw".ToLowerInvariant());
                 _lastHeldThrowForSelfTest = null;
                 await Press(JoyButton.A);
+                // While he throws, the slot is refused, and the player is told.
+                PadTurnRequire(await Until(() => ((ICursorItemPort)this).ThrowPlaying, 60), $"{look}: the swing plays: {State()}");
+                await Press(JoyButton.RightShoulder);
+                PadTurnRequire(_gameCursorItem is null && Texts().Contains("You cannot throw ", StringComparison.Ordinal), $"{look}: the slot says that it cannot be thrown: {State()}");
                 PadTurnRequire(await Until(() => _lastHeldThrowForSelfTest is not null, 300) && !session.QueryHeroGrid().Items.Any(item => item.Entity == bomb), $"{look}: it is thrown: {State()}");
                 PadTurnRequire(Round() is not { Actor.IsHero: true } now || now.ActionPoints == hands - cost, $"{look}: for {cost} of {hands} points: {State()}");
                 // While it flies the game does not end the fight.
                 PadTurnRequire(await Until(() => ProjectileHost().Count == 0 && HeroRunsHost()?.ThrowRun is null, 300), $"{look}: it lands: {State()}");
+                session.ClearHotkey(session.Version, 2);
+                // A slot takes another thing of its kind first, so none is left for the next fight.
+                session.DestroyItem(session.Version, second, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false));
                 await Go(10);
                 session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
                 if (Round() is not null) session.EndCombatRound(session.Version);
                 if (HeroInCombatMode) ToggleCombatMode();
+                // With the glow of the kept spell among his runs a stun in the next fight would never end (issue 6708).
+                HeroRunsHost()?.LoseAll("SMOKE_PAD_TURN");
                 await Go(8);
                 PadTurnRequire(_pad.Layers.Top is PadWorldPage, $"{look}: after the fight the world: {State()}");
                 done.Add($"{look}: {shaded} cells shaded, {turns} turns, {blows} blows, {nearer} times nearer, {string.Join(", ", used.Where(use => use.Key.Look == look).Select(use => $"{use.Key.Goal} {use.Value}"))}");
