@@ -340,6 +340,10 @@ public sealed record CombatAnomalyProfile
     /// <summary>Doubtful behaviour (ledger R6356-4): a projectile gets the wading flag of each tile it flies over (0x43E770, 0x444270), so an arrow, a thrown item or a spell missile
     /// drops 15 pixels with see-through lowest rows where its line crosses water and rises again behind it. Steamwoven: what flies does not wade.</summary>
     public bool ProjectileWades { get; init; }
+    /// <summary>Doubtful behaviour (ledger R6709; 0x433A00, 0x44E940, 0x423470, 0x4B3F80): four rules that ask what a critter does read its first run only, so the glow of a kept spell that began
+    /// earlier hides it: a town route goes straight to its last waypoint, a press on an attacker does not enter combat mode, an idle hero does not strike back and a held fidget outlives combat mode.
+    /// Steamwoven asks the main run: a glow is nothing a critter does.</summary>
+    public bool OverlayHidesRun { get; init; }
 
     /// <summary>The original with every recorded D2 fix; the default setting.</summary>
     public static readonly CombatAnomalyProfile Steamwoven = new() { Name = "steamwoven" };
@@ -399,6 +403,7 @@ public sealed record CombatAnomalyProfile
         WindowJumpPassesTraps = true,
         HeldWalkerOpensDoor = true,
         ProjectileWades = true,
+        OverlayHidesRun = true,
     };
 
     /// <summary>Both settings, default first.</summary>

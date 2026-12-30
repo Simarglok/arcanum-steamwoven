@@ -47,6 +47,7 @@ public sealed class CombatAnomalyProfileTests
         Assert.AreEqual((false, true), (steamwoven.GoneTargetAsksDamageScript, original.GoneTargetAsksDamageScript));
         Assert.AreEqual((false, true), (steamwoven.BlockedAttackerStandsStill, original.BlockedAttackerStandsStill));
         Assert.AreEqual((false, true), (steamwoven.OrderedAttackOnUnbreakableNeverEnds, original.OrderedAttackOnUnbreakableNeverEnds));
+        Assert.AreEqual((false, true), (steamwoven.OverlayHidesRun, original.OverlayHidesRun));
         CollectionAssert.AreEqual(new[] { steamwoven, original }, CombatAnomalyProfile.All.ToArray());
         Assert.AreSame(original, CombatAnomalyProfile.FromName("original"));
         Assert.AreSame(steamwoven, CombatAnomalyProfile.FromName("steamwoven"));
