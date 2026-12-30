@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer;
 // follower of the party like any other (the original's follower array holds any critter, GT/FO notes of ARC-RES-076). The viewer builds companions from the dialog NPCs' templates
 // and the AI scene leaves every led NPC out of the host's own rows, so without a body template of its own such an NPC was neither the host's NPC nor a companion: the host counted it as
 // gone and it never followed, fought or caught up. Its template is built from its map row (AreaCompanionTemplate.ForLedMapNpcs) as a created critter's is, and the group is rebuilt
-// when the set of such NPCs changes (a Dominate cast, a leave, a death, a load).
+// when the set of such NPCs or the party standing of one changes (a Dominate cast, a leave, a death, a load).
 public partial class TerrainViewerApp
 {
     // The set of led map NPCs the last rebuild of the companions looked at (AreaLedMapNpcBodies.Signature).
