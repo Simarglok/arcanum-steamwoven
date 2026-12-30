@@ -42,7 +42,7 @@ public partial class ViewerToolsApp
         ("cap.top_strip_left", SteamwovenKitTable.CapMasterWidth, 150, KitCapShadow), ("cap.top_strip_right", SteamwovenKitTable.CapMasterWidth, 150, KitCapShadow),
         ("cap.bottom_strip_left", SteamwovenKitTable.CapMasterWidth, 570, KitCapShadow), ("cap.bottom_strip_right", SteamwovenKitTable.CapMasterWidth, 570, KitCapShadow),
         (AreaKitLens.RingPart, AreaKitLens.RingMaster, AreaKitLens.RingMaster, KitLensRingColour), (AreaKitLens.FilledRingPart, AreaKitLens.RingMaster, AreaKitLens.RingMaster, KitLensRingColour),
-        // ARC-UI-2481: the hardware layers of the two HUD strips (master sizes of tools/steamwoven_ui/hardware_build.py; the smoke lays them at the table's places and checks they stay inside the strip).
+        // ARC-UI-2481: the hardware layers of the two HUD strips (master sizes of tools/steamwoven_ui/strips/hardware_build.py; the smoke lays them at the table's places and checks they stay inside the strip).
         ("hardware.hud_plate_left", 948, 150, KitHardware), ("hardware.hud_plate_right", 948, 150, KitHardware), .. SteamwovenKitTable.TopRivets.Where(rivet => rivet.Part != "hardware.hud_top_rivet").Select(rivet => (rivet.Part, 30, 30, KitHardware)),
         ("hardware.hud_top_ring", 108, 108, KitHardware), ("hardware.hud_top_clock", 486, 132, KitHardware), ("hardware.hud_top_infinity", 108, 108, KitHardware),
         ("hardware.hud_top_hourglass", 78, 132, KitHardware), ("hardware.hud_top_rivet", 30, 30, KitHardware), ("hardware.hud_vial", 204, 558, KitHardware),
@@ -83,7 +83,7 @@ public partial class ViewerToolsApp
         ("backdrop.pregencharacterbase", 2880, 1440, KitPremadeBody),
         // ARC-UI-3040: the new character screen's body (its strips are the save screen's).
         ("backdrop.createcharacterbase", 2880, 1440, KitNewCharBody),
-        // ARC-UI-3098: the fixtures, flat (a part the windows draw at its place is the one colour; ARC_STEAMWOVEN_KIT_FIXTURES=DIR takes the real ones of tools/steamwoven_ui/fixtures.py from a baked root for a look capture).
+        // ARC-UI-3098: the fixtures, flat (a part the windows draw at its place is the one colour; ARC_STEAMWOVEN_KIT_FIXTURES=DIR takes the real ones of tools/steamwoven_ui/kit/fixtures.py from a baked root for a look capture).
         .. SteamwovenKitTable.FixtureUnits.Select(pair => (pair.Key, SteamwovenKitTable.MasterOf(pair.Value.Width), SteamwovenKitTable.MasterOf(pair.Value.Height), KitFixture)),
         // ARC-UI-5480: the covers of the empty worn slots.
         .. SteamwovenKitTable.SlotCoverUnits.Select(pair => (pair.Key, SteamwovenKitTable.MasterOf(pair.Value.Width), SteamwovenKitTable.MasterOf(pair.Value.Height), KitGlyph)),

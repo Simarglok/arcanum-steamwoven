@@ -28,15 +28,15 @@ An empty cell is written `-`; a list is separated by `,` (items by `; `).
 | `reach` | can the player meet the item: `yes`, `no-user` (no user found), `unsure` |
 | `reason` | why: the strongest source found |
 
-The table is made by [`item_census.py`](../../tools/steamwoven_ui/item_census.py) from the installed game, in about 15 seconds and with the same
+The table is made by [`item_census.py`](../../tools/steamwoven_ui/items/item_census.py) from the installed game, in about 15 seconds and with the same
 result each time; it needs only Python, the sheets also Pillow:
 
 ```sh
-python3 -B tools/steamwoven_ui/item_census.py table  --game "$GAME" --out docs/ui/item-pictures.tsv
-python3 -B tools/steamwoven_ui/item_census.py check  --game "$GAME"            # is the tracked table what the game gives
-python3 -B tools/steamwoven_ui/item_census.py summary                          # the numbers of this page
-python3 -B tools/steamwoven_ui/item_census.py lists  --out DIR                 # the list of each group's issue
-python3 -B tools/steamwoven_ui/item_census.py sheets --game "$GAME" --out DIR  # contact sheets, never into git
+python3 -B tools/steamwoven_ui/items/item_census.py table  --game "$GAME" --out docs/ui/item-pictures.tsv
+python3 -B tools/steamwoven_ui/items/item_census.py check  --game "$GAME"            # is the tracked table what the game gives
+python3 -B tools/steamwoven_ui/items/item_census.py summary                          # the numbers of this page
+python3 -B tools/steamwoven_ui/items/item_census.py lists  --out DIR                 # the list of each group's issue
+python3 -B tools/steamwoven_ui/items/item_census.py sheets --game "$GAME" --out DIR  # contact sheets, never into git
 ```
 
 ## Result

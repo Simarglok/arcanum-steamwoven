@@ -190,7 +190,7 @@ public static class AreaKitRoundParts
     };
 
     /// <summary>
-    /// ARC-UI-3182: the centre of the black socket the character sheet's page master (skills, disciplines, spells) carries for each round button, in the page's units (<c>tools/steamwoven_ui/page_sockets.py</c> fits a disc to each and checks this table; it
+    /// ARC-UI-3182: the centre of the black socket the character sheet's page master (skills, disciplines, spells) carries for each round button, in the page's units (<c>tools/steamwoven_ui/sheet/page_sockets.py</c> fits a disc to each and checks this table; it
     /// is the page masters of ARC-UI-2929, the skill groups and technologies 302 to 313 the original's own places, ARC-UI-6095, ARC-UI-6096). The kit's face stands in that socket, not where the old art's dome stood: the table's dome centres (<see cref="Parts"/>) lie up to 0.5 units from it on the colleges. Without it a face
     /// sat off its socket by that rest plus the pixel snap of its node.
     /// </summary>

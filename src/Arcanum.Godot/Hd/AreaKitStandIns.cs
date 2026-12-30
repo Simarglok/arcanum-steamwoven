@@ -265,7 +265,7 @@ internal static class AreaKitStandIns
             for (var gx = 0; gx < 4; gx++) for (var gy = 0; gy < 4; gy++) Field(canvas, scale, 741 + gx * 5, 197 + gy * 5, 4, 4, Pale, edge: false);
         });
 
-    /// <summary>ARC-UI-3299: the kit parts that carry the sheet's baked-in lettering in the old HD version's look (light silvery letters with their embossed edge and shadow; the dial's E&amp;G with its curls), cut from the player's HD frame by <c>tools/steamwoven_ui/label_parts.py</c>: part id and the place of its corner in the sheet's units.</summary>
+    /// <summary>ARC-UI-3299: the kit parts that carry the sheet's baked-in lettering in the old HD version's look (light silvery letters with their embossed edge and shadow; the dial's E&amp;G with its curls), cut from the player's HD frame by <c>tools/steamwoven_ui/sheet/label_parts.py</c>: part id and the place of its corner in the sheet's units.</summary>
     internal static readonly (string Id, int X, int Y)[] SheetLabelPartPlaces = [("fixture.sheet_stat_names_l", 120, 108), ("fixture.sheet_stat_names_r", 255, 108), ("fixture.sheet_dial_letters", 25, 146)];
 
     /// <summary>ARC-UI-3299: draws the sheet's label parts that the kit holds (the same fixtures path as the other details: <see cref="AreaKitFixtures"/>) and says which it drew; the sheet writes the text of <see cref="SheetLabels"/> itself only for the ones that are missing (a text-free surface never shows without its lettering: all three parts or the font's text, per group).</summary>

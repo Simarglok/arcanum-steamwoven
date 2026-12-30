@@ -86,7 +86,7 @@ public partial class ViewerToolsApp
         GD.Print($"ARC-UI-5803 native-smoke strip-panes PASS {tag}");
     }
 
-    /// <summary>The icons of the spells and of the skills are drawn at the original's places in the wells the panel has for them (the outer squares of <c>PANES</c> in <c>tools/steamwoven_ui/strip_panes.py</c>): a spell's in the middle, a skill's square 1 unit right of it, so that its plate, 30 units wide beside its own 2 units of shadow, is in the middle; and their buttons keep the original's places. (ARC-UI-6386)</summary>
+    /// <summary>The icons of the spells and of the skills are drawn at the original's places in the wells the panel has for them (the outer squares of <c>PANES</c> in <c>tools/steamwoven_ui/strips/strip_panes.py</c>): a spell's in the middle, a skill's square 1 unit right of it, so that its plate, 30 units wide beside its own 2 units of shadow, is in the middle; and their buttons keep the original's places. (ARC-UI-6386)</summary>
     private static void RequireIconsSeated(string tag, string name, Control view, Action<bool, string> require)
     {
         var (kit, buttons, wells) = view switch

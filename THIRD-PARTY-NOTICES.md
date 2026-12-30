@@ -120,7 +120,7 @@ None of these is in the repository or in a package. "Local venv" is a private Py
 
 ### Fonts of the item pictures
 
-[`item_lettering.py`](tools/steamwoven_ui/item_lettering.py) sets the words on the local HD item pictures with these fonts and fetches them from [one fixed commit of Google Fonts](https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317). The font files are not in the repository or in a package; the licences allow use in pictures.
+[`item_lettering.py`](tools/steamwoven_ui/items/item_lettering.py) sets the words on the local HD item pictures with these fonts and fetches them from [one fixed commit of Google Fonts](https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317). The font files are not in the repository or in a package; the licences allow use in pictures.
 
 | Product | Author | Source | Licence | Used for | Where it lies | Limits |
 | --- | --- | --- | --- | --- | --- | --- |

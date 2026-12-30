@@ -115,7 +115,7 @@ public static class SteamwovenKitTable
 {
     public const int CompositionMasterWidth = 2880, ZoneMasterHeight = 1440, FullScreenMasterHeight = 2160;
 
-    /// <summary>The master width of an end cap (<c>tools/steamwoven_ui/build_kit.py</c>, <c>CAP_WIDTH</c>) and of the soft shadow on its outer side; the rest, on the strip's side, is the brass bar the viewer does not draw (ARC-UI-5347).</summary>
+    /// <summary>The master width of an end cap (<c>tools/steamwoven_ui/kit/build_kit.py</c>, <c>CAP_WIDTH</c>) and of the soft shadow on its outer side; the rest, on the strip's side, is the brass bar the viewer does not draw (ARC-UI-5347).</summary>
     public const int CapMasterWidth = 72, CapShadowMasterWidth = 48;
 
     /// <summary>
@@ -132,7 +132,7 @@ public static class SteamwovenKitTable
     public static bool IsTopRivet(string part) => part.StartsWith("hardware.hud_top_rivet", StringComparison.Ordinal);
 
     /// <summary>The strip art and the hardware layers over it (kit.json: <c>board.inttop</c> art 185, <c>board.intbotom</c> art 184; ARC-UI-2481: the layers are the <c>hardware.hud_*</c> parts at the master positions of
-    /// <c>tools/steamwoven_ui/hardware_build.py</c>'s placements, in its draw order; a part that repeats is one baked file laid at several places). ARC-UI-4226: the four <c>hardware.hud_ring</c> layers are anchored to their buttons (the top left of each button's art in original units), see <see cref="SteamwovenKitLayer"/>.
+    /// <c>tools/steamwoven_ui/strips/hardware_build.py</c>'s placements, in its draw order; a part that repeats is one baked file laid at several places). ARC-UI-4226: the four <c>hardware.hud_ring</c> layers are anchored to their buttons (the top left of each button's art in original units), see <see cref="SteamwovenKitLayer"/>.
     /// ARC-UI-5407: the ten <c>hardware.hud_slot</c> frames are anchored to their hotkey slots the same way. The bottom strip's rings and its lamp's housing are drawn between device pixels, at <see cref="SteamwovenKitDraw.Place"/>, by the layer of the round buttons.</summary>
     public static IReadOnlyDictionary<AreaBarStrip, SteamwovenKitStripSpec> Strips { get; } = new Dictionary<AreaBarStrip, SteamwovenKitStripSpec>
     {
@@ -151,14 +151,14 @@ public static class SteamwovenKitTable
         ]),
     };
 
-    /// <summary>The kit's sky of the clock window by the art each replaces: the day strip 207 and the eight nights 208 to 215, cuts of one landscape (<c>tools/steamwoven_ui/clock_fresco.py</c>), with their size in master pixels. They are not of one scale with
+    /// <summary>The kit's sky of the clock window by the art each replaces: the day strip 207 and the eight nights 208 to 215, cuts of one landscape (<c>tools/steamwoven_ui/strips/clock_fresco.py</c>), with their size in master pixels. They are not of one scale with
     /// the window (3.594 and 3.609 px a unit across), so each is drawn over its art's own units. (ARC-UI-5885)</summary>
     public static IReadOnlyDictionary<int, (string Part, int MasterWidth, int MasterHeight)> ClockSky { get; } = Enumerable.Range(1, 8)
         .Select(moon => (Art: AreaClockLayout.StripArt + moon, Sky: ($"gauge.clk_moon{moon}", 462, 102))).Prepend((Art: AreaClockLayout.StripArt, Sky: ("gauge.clk_timestrip", 1380, 102)))
         .ToDictionary(entry => entry.Art, entry => entry.Sky);
 
     /// <summary>ARC-UI-5805: the lit sections of the experience strip (arts 773 to 782, in the order of <see cref="AreaExperienceStripLayout.Rows"/>): the part, where its top left lies in the bottom strip and its size, master pixels. A part is a clear
-    /// layer over the strip's own unlit unit (in <c>hardware.hud_dial</c>): the burning tube and its light, no ground of its own (<c>tools/steamwoven_ui/gauge_kit.py</c>, <c>lit_section</c>, which holds the same places).</summary>
+    /// layer over the strip's own unlit unit (in <c>hardware.hud_dial</c>): the burning tube and its light, no ground of its own (<c>tools/steamwoven_ui/strips/gauge_kit.py</c>, <c>lit_section</c>, which holds the same places).</summary>
     public static IReadOnlyDictionary<int, (string Part, int MasterX, int MasterY, int MasterWidth, int MasterHeight)> ExperienceSections { get; } = new Dictionary<int, (string, int, int, int, int)>
     {
         [773] = ("gauge.xp_pip1", 762, 132, 138, 36), [774] = ("gauge.xp_pip2", 894, 132, 138, 36), [775] = ("gauge.xp_pip3", 1032, 132, 144, 36), [776] = ("gauge.xp_pip4", 1176, 132, 138, 36), [777] = ("gauge.xp_pip5", 1314, 132, 138, 36),
@@ -205,7 +205,7 @@ public static class SteamwovenKitTable
     };
 
     /// <summary>
-    /// ARC-UI-3098 (owner decision 2026-11-24, option A): the required details the old window arts painted into themselves are kit parts of their own (<c>fixture.*</c> and the item grids' cell well, kit.json, <c>tools/steamwoven_ui/fixtures.py</c>): part id to its size in original units. The master size is the unit size on the 6 px grid (<see cref="MasterOf"/>); the window draws the part at its place in its own units (the places are
+    /// ARC-UI-3098 (owner decision 2026-11-24, option A): the required details the old window arts painted into themselves are kit parts of their own (<c>fixture.*</c> and the item grids' cell well, kit.json, <c>tools/steamwoven_ui/kit/fixtures.py</c>): part id to its size in original units. The master size is the unit size on the 6 px grid (<see cref="MasterOf"/>); the window draws the part at its place in its own units (the places are
     /// the old art's, TRD "Elements the old arts held"; a part cut from the HD pack includes its shadow, so its box is its own). A test pins the ids and sizes to kit.json.
     /// </summary>
     public static IReadOnlyDictionary<string, (int Width, int Height)> FixtureUnits { get; } = new Dictionary<string, (int, int)>
@@ -408,7 +408,7 @@ public static class SteamwovenKitTable
     /// <summary>The ring's size in original units.</summary>
     public const int SheetTabRingWidth = 55, SheetTabRingHeight = 53;
 
-    /// <summary>The centre of the ring's opening in the part's master px: the circle fitted to the inner edge of its brass (<c>tools/steamwoven_ui/sheet_tab_kit.py measure</c>: the half rise of each ray's brightness, 73.9 px = 20.5 units in radius). The generated ring's inner shadow was thick at the lower right; <c>sheet_tab_kit.py ring</c> makes the brass edge and the opening concentric, so the circle stands within 0.2 px of the enclosed pocket's centre (98.75, 95.94).</summary>
+    /// <summary>The centre of the ring's opening in the part's master px: the circle fitted to the inner edge of its brass (<c>tools/steamwoven_ui/sheet/sheet_tab_kit.py measure</c>: the half rise of each ray's brightness, 73.9 px = 20.5 units in radius). The generated ring's inner shadow was thick at the lower right; <c>sheet_tab_kit.py ring</c> makes the brass edge and the opening concentric, so the circle stands within 0.2 px of the enclosed pocket's centre (98.75, 95.94).</summary>
     /// <summary>
     /// ARC-UI-4944 (option A): the plates are moved in their canvas so that the dome the eye sees (the dark disc with its lit rim, <c>centring_check.visible_dome</c>) stands on the middle of the canvas, where the socket is laid; the plate's alpha circle
     /// (the cut) is then this far from the middle, in original units (<c>sheet_tab_kit.py to-socket</c> prints the move).
@@ -478,7 +478,7 @@ public static class SteamwovenKitTable
         : window == SteamwovenKitWindow.WorldMap ? [.. FixturesOf(window), .. MapMarkerUnits.Keys, MapCover]
         : window == SteamwovenKitWindow.Schematic ? [.. FixturesOf(window), .. ComponentOverlays.Values] : FixturesOf(window);
 
-    /// <summary>ARC-UI-5480: the kit's covers of the empty worn slots by the art each replaces (241 to 249, kit.json <c>glyph.cvr_*</c>, <c>tools/steamwoven_ui/marker_kit.py</c>). A cover is the silhouette alone, translucent and with no grid and no ground, so the
+    /// <summary>ARC-UI-5480: the kit's covers of the empty worn slots by the art each replaces (241 to 249, kit.json <c>glyph.cvr_*</c>, <c>tools/steamwoven_ui/maps/marker_kit.py</c>). A cover is the silhouette alone, translucent and with no grid and no ground, so the
     /// lines seen in the slot are the doll's own; the old HD pack's covers hold lines of their own, up to 2.5 device pixels off the doll's.</summary>
     public static IReadOnlyDictionary<int, string> SlotCovers { get; } = new Dictionary<int, string>
     {
@@ -493,7 +493,7 @@ public static class SteamwovenKitTable
         ["glyph.cvr_ring1"] = (32, 32), ["glyph.cvr_ring2"] = (32, 32), ["glyph.cvr_shield"] = (95, 127), ["glyph.cvr_weapon"] = (96, 129),
     };
 
-    /// <summary>ARC-UI-3338: the kit's map markers by the art each replaces (kit.json <c>glyph.mm_*</c>, <c>tools/steamwoven_ui/marker_kit.py</c>): the notes' four (141 to 144), the party's cross, the area, waypoint and newest-area markers. The second frames (<c>_lit</c>) have no place here: the original draws none.</summary>
+    /// <summary>ARC-UI-3338: the kit's map markers by the art each replaces (kit.json <c>glyph.mm_*</c>, <c>tools/steamwoven_ui/maps/marker_kit.py</c>): the notes' four (141 to 144), the party's cross, the area, waypoint and newest-area markers. The second frames (<c>_lit</c>) have no place here: the original draws none.</summary>
     public static IReadOnlyDictionary<int, string> MapMarkers { get; } = new Dictionary<int, string>
     {
         [141] = "glyph.mm_chest", [142] = "glyph.mm_note", [143] = "glyph.mm_ques", [144] = "glyph.mm_skull",
@@ -519,7 +519,7 @@ public static class SteamwovenKitTable
         [AreaSchematicWindowLayout.MissingOverlayArt] = "hardware.schem_no_item", [AreaSchematicWindowLayout.FoundOverlayArt] = "hardware.schem_have_item",
     };
 
-    /// <summary>The paper of a drawn component box from its slot's corner to the inner lines, in units of the paper's master (<c>DRAWN</c> of <c>tools/steamwoven_ui/slot_overlay.py</c>): the lines stand 0.4 unit farther out at the right and the bottom than the art's.</summary>
+    /// <summary>The paper of a drawn component box from its slot's corner to the inner lines, in units of the paper's master (<c>DRAWN</c> of <c>tools/steamwoven_ui/schematics/slot_overlay.py</c>): the lines stand 0.4 unit farther out at the right and the bottom than the art's.</summary>
     public static (double Left, double Top, double Right, double Bottom) ComponentBoxInside { get; } = (0.0, 0.11, 99.41, 67.40);
 
     /// <summary>
@@ -640,7 +640,7 @@ public static class SteamwovenKitTable
     public static readonly (double X, double Y) MenuBackButton = (69.0, 55.0), MenuNextButton = (675.0, 55.0), MenuBackDisc = (-2.00, -2.45), MenuNextDisc = (-2.00, -2.45);
 
     /// <summary>ARC-UI-3260 (slice 2 of the hardware batch, kit.json: <c>board.charcreatetopbar</c> art 336, <c>board.charcreatebottombar</c> art 335): the hardware parts of the two strips of every two-strip screen, at the master positions of
-    /// <c>tools/steamwoven_ui/hardware_build.py</c>'s placements in its draw order (the top strip's rivets are the HUD top strip's own part). A screen is drawn from the kit only with every one of them in the set.</summary>
+    /// <c>tools/steamwoven_ui/strips/hardware_build.py</c>'s placements in its draw order (the top strip's rivets are the HUD top strip's own part). A screen is drawn from the kit only with every one of them in the set.</summary>
     public static IReadOnlyList<SteamwovenKitLayer> MenuTopLayers { get; } =
     [
         new("hardware.menu_plate_left", 0, 0), new("hardware.menu_plate_right", 1914, 0), .. TopRivets
@@ -705,7 +705,7 @@ public static class SteamwovenKitTable
     };
 
     /// <summary>
-    /// ARC-UI-3320 (#3204, <c>tools/steamwoven_ui/school_kit.py</c>): the round buttons of the character sheet's pages by the art they show (the sixteen spell college rings, the four skill group buttons, the eight technology disciplines;
+    /// ARC-UI-3320 (#3204, <c>tools/steamwoven_ui/sheet/school_kit.py</c>): the round buttons of the character sheet's pages by the art they show (the sixteen spell college rings, the four skill group buttons, the eight technology disciplines;
     /// the same arts <see cref="AreaKitRoundParts"/> holds) and the plate part of each: <c>plate.&lt;name&gt;</c> the idle face, <c>plate.&lt;name&gt;_pressed</c> and <c>plate.&lt;name&gt;_hover</c> the pack's other two frames, each cut to the ring's
     /// circle. The symbol is in the plate (the part's <c>glyph.&lt;name&gt;</c> is an empty layer, so no glyph is read here); the soft shadow is the round-part layer's, at run time.
     /// </summary>
@@ -719,7 +719,7 @@ public static class SteamwovenKitTable
     };
 
     /// <summary>
-    /// ARC-UI-3347 (#3270, <c>tools/steamwoven_ui/ring_kit.py</c>): the small brass-ringed buttons outside the character sheet by the art they show and the plate part of each: <c>plate.&lt;name&gt;</c> the idle face, <c>_pressed</c> and, for the arts of
+    /// ARC-UI-3347 (#3270, <c>tools/steamwoven_ui/controls/ring_kit.py</c>): the small brass-ringed buttons outside the character sheet by the art they show and the plate part of each: <c>plate.&lt;name&gt;</c> the idle face, <c>_pressed</c> and, for the arts of
     /// three or more frames, <c>_hover</c>. They draw through the round-part layer (<see cref="AreaKitRoundParts"/>) wherever the Steamwoven look shows them, with or without a kit background under them. 147 is read by no view of the viewer.
     /// </summary>
     public static IReadOnlyDictionary<int, string> RingFaces { get; } = new Dictionary<int, string>
@@ -748,7 +748,7 @@ public static class SteamwovenKitTable
     public static bool IsPointSampled(int art) => art == AreaSchematicWindowLayout.FaceArt(AssemblyButton.ItemMissing) || art == AreaSchematicWindowLayout.FaceArt(AssemblyButton.CanAssemble);
 
     /// <summary>
-    /// ARC-UI-5666 (#3323, the <c>dome</c> family of <c>tools/steamwoven_ui/small_kit.py</c>): the round buttons whose kit part is layers, not one full face per state, by the art they show: the plus and minus of the skills page (624, 625) and the
+    /// ARC-UI-5666 (#3323, the <c>dome</c> family of <c>tools/steamwoven_ui/controls/small_kit.py</c>): the round buttons whose kit part is layers, not one full face per state, by the art they show: the plus and minus of the skills page (624, 625) and the
     /// options arrows (667, 668, ARC-UI-5671: only together with the option plates, <see cref="SteamwovenKitComposer.OptionControls"/>). The name stands for the layers of <see cref="SheetButtonLayers"/>: the plate, the symbol over it and over both the overlay of the look, laid as the bar buttons' and the sheet buttons' are
     /// (<see cref="SteamwovenKitComposer.LayeredFace"/>), here through the round-part layer (<see cref="AreaKitRoundParts"/>).
     /// </summary>
@@ -765,7 +765,7 @@ public static class SteamwovenKitTable
     public static IReadOnlyList<int> OptionArrowArts { get; } = [AreaMenuArtLayout.LessArt, AreaMenuArtLayout.MoreArt];
 
     /// <summary>
-    /// ARC-UI-3341 (#3272, <c>tools/steamwoven_ui/small_kit.py</c>): the flat small controls a window draws whole from the kit, by the art the window shows: the window, the plate part and its master size. <c>plate.&lt;name&gt;</c> is the idle face,
+    /// ARC-UI-3341 (#3272, <c>tools/steamwoven_ui/controls/small_kit.py</c>): the flat small controls a window draws whole from the kit, by the art the window shows: the window, the plate part and its master size. <c>plate.&lt;name&gt;</c> is the idle face,
     /// <c>plate.&lt;name&gt;_pressed</c> and <c>plate.&lt;name&gt;_hover</c> the other two; each face takes the art's place alone (never over the idle face: the ink of the schematic arrows has a soft edge that would double). The arts are the schematics
     /// tab of the character sheet (568), the NPC sheet's follower arrows (827, 828, ARC-UI-3364), the schematic window's page arrows (372, 373) and its eight discipline tabs (ARC-UI-4331), and the logbook's page arrows (272, 273) and note tabs (265 to 271, ARC-UI-5209).
     /// </summary>
@@ -806,7 +806,7 @@ public static class SteamwovenKitTable
     };
 
     /// <summary>
-    /// ARC-UI-5230 (#3311, <c>tools/steamwoven_ui/flat_button_kit.py</c>): the two flat dark buttons that stand in no kit window, by the art they show: the Fate button 293 (the toggles of the Fate window and of the Sleep window, 18 x 13 units; idle and pressed, no hover
+    /// ARC-UI-5230 (#3311, <c>tools/steamwoven_ui/controls/flat_button_kit.py</c>): the two flat dark buttons that stand in no kit window, by the art they show: the Fate button 293 (the toggles of the Fate window and of the Sleep window, 18 x 13 units; idle and pressed, no hover
     /// frame: the original's two-frame art shows frame 0 when hovered) and the End Turn button 297 (the combat lamp panel's, 31 x 15 units; idle, pressed, hover), each the plate part and its master size. Like <see cref="RingFaces"/> they need no kit background: they are the
     /// kit's while the Steamwoven look is on and the set holds the idle face at that size. The choose scrolls 320, 324 and 325 are not here: no window of the game draws them (the census has no row and no function reads the arts).
     /// </summary>
@@ -890,7 +890,7 @@ public static class SteamwovenKitTable
     };
 
     /// <summary>The lamp's housing, a layer of the bottom strip, its master size and the place of the lens in it in master px: the centre of the original's lamp, (623, 21) units of the strip (ARC-UI-5941; <c>LAMP_SOCKET</c> of
-    /// <c>tools/steamwoven_ui/strip_details.py</c>).</summary>
+    /// <c>tools/steamwoven_ui/strips/strip_details.py</c>).</summary>
     public const string LampHousing = "hardware.hud_gem";
     public const double LampHousingWidth = 138, LampHousingHeight = 144, LampSocketX = 58.80, LampSocketY = 69.60;
 
@@ -913,10 +913,10 @@ public static class SteamwovenKitComposer
     public const double RingOpeningX = 98.708, RingOpeningY = 95.936, RingButtonUnits = 39, RingMasterWidth = 198, RingMasterHeight = 192;
 
     /// <summary>How far (original units) the middle of the original's ring stands from the middle of the 39-unit art, right and down (circles fitted to the inner and outer edge of its brass: 20.18, 19.79 from the art's corner,
-    /// <c>tools/steamwoven_ui/hud_ring_build.py</c>); the kit's dome goes with the ring. (ARC-UI-5939)</summary>
+    /// <c>tools/steamwoven_ui/strips/hud_ring_build.py</c>); the kit's dome goes with the ring. (ARC-UI-5939)</summary>
     public const double RingDiscShiftX = 0.68, RingDiscShiftY = 0.29;
 
-    /// <summary>ARC-UI-5869: the same for <c>hardware.hud_top_ring</c> (108 x 108 master px, <c>tools/steamwoven_ui/top_round_build.py</c>: the ring is round about the middle of its canvas) over the 23-unit art 137 of the top strip's Fate Points and Sleep buttons.</summary>
+    /// <summary>ARC-UI-5869: the same for <c>hardware.hud_top_ring</c> (108 x 108 master px, <c>tools/steamwoven_ui/strips/top_round_build.py</c>: the ring is round about the middle of its canvas) over the 23-unit art 137 of the top strip's Fate Points and Sleep buttons.</summary>
     public const double TopRingOpeningX = 54, TopRingOpeningY = 54, TopRingButtonUnits = 23, TopRingMaster = 108, TopRoundMaster = 84;
 
     /// <summary>ARC-UI-5869: how far (original units) the middle of the original's dome and ring stands from the middle of the 23-unit art: the circles of the brass's inner and outer edge are fitted at 10.55, 10.37 from the art's corner.</summary>
@@ -930,7 +930,7 @@ public static class SteamwovenKitComposer
     /// stands on the slot's centre the icon covers its edge and no dark strip of the well shows beside the icon.</summary>
     public const double SlotOpeningX = 69, SlotOpeningY = 73, SlotOpeningWidth = 111.6, SlotOpeningHeight = 110.6;
 
-    /// <summary>The middle of a rivet's dome in the master px of its part, 30 x 30 (<c>tools/steamwoven_ui/top_strip_parts.py</c>, <c>rivet</c>).</summary>
+    /// <summary>The middle of a rivet's dome in the master px of its part, 30 x 30 (<c>tools/steamwoven_ui/strips/top_strip_parts.py</c>, <c>rivet</c>).</summary>
     public const double TopRivetX = 15, TopRivetY = 12.77;
 
     /// <summary>The opening centre in master px and the button's side in units of an anchored ring part; a rivet is anchored by its own middle.</summary>
