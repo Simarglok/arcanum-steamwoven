@@ -1,6 +1,7 @@
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
+using Arcanum.Simulation.Magic;
 using Arcanum.World;
 using Godot;
 
@@ -32,8 +33,9 @@ public partial class ViewerToolsApp
         for (var i = 0; i < 400 && (_spellGoal is not null || Main() is not null); i++) frame();
         nextTurn();
         PressUnder("strength-of-earth");
-        // The spell ends as it would in play and takes its effect along: the later stages find the hero as before.
-        caster.EndMaintainedSpells(SessionSpellCaster.Hero);
+        // The spell ends as by a click on its slot of the maintain bar and takes its effect along: the later stages find the hero as before.
+        for (var slot = 0; slot < MaintainBarRules.Slots; slot++)
+            if (MaintainBarRules.Hovered(session.QueryMaintainBar(), slot) is not null) caster.StopMaintainedSpell(slot);
         for (var i = 0; i < 200 && Overlays().Length > 0; i++) frame();
         require(Overlays().Length == 0, "ARC-COMBAT-6690: the ended spell took its effect along: " + string.Join(',', Overlays().Select(r => r.Top.EyeCandy?.Entry)));
         GD.Print($"ARC-COMBAT-6690 native-smoke overlay-click PASS map={CurrentAreaMap}");
