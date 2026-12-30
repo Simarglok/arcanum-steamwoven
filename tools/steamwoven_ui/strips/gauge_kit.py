@@ -32,6 +32,7 @@ import hashlib
 import json
 import math
 import shutil
+import random
 import statistics
 import subprocess
 import sys
@@ -873,6 +874,7 @@ LIT_ABOVE = ((2.0, 1.0), (2.6, 0.72), (3.5, 0.34), (4.5, 0.10), (5.4, 0.0))   # 
 LIT_ASIDE = ((0.0, 0.20), (2.0, 0.26), (4.5, 0.34), (8.0, 0.30), (11.5, 0.0))  # past the tube's ends: over the steel caps, then over the ground and the dashes
 LIT_ASIDE_ROW = 2.4                                                            # the spread of that light above and below
 GLASS_SHADOW = (0.8, 1.3, 8.0, 28.0, 1.4)       # art 20, units: the height of the cap's shadow at the left and at the right, between which columns it comes down, how soft its edge is
+GLASS_GRAIN = (0.75, 1.45, 6768)     # share of the original's own unevenness on the empty glass, its softness in master px (about one unit wide, as the original's), the seed
 LIT_BORDER = 1.6                                                               # within this of the layer's own edge the light goes to nothing, so no edge can show
 
 
@@ -935,8 +937,8 @@ def rule_part(part: str, frames: Path, manifest: dict) -> tuple[pngio.Image, dic
     if axis == "lit":
         n = int(part.removeprefix("gauge.xp_pip")) - 1
         return lit_section(want, *lit_tube(n)), {"axis": axis, "source_size": [image.w, image.h]}
-    if axis == "glass":
-        return empty_glass(image, want), {"axis": axis, "source_size": [image.w, image.h]}
+    if axis in ("glass", "grained glass"):
+        return empty_glass(image, want, axis != "glass"), {"axis": axis, "source_size": [image.w, image.h]}
     if axis == "smooth":
         return fit.resample_image(image, (0, 0, image.w, image.h), want[0], want[1]), {"axis": axis, "source_size": [image.w, image.h]}
     cleaned = denoise(image, axis)
@@ -944,11 +946,40 @@ def rule_part(part: str, frames: Path, manifest: dict) -> tuple[pngio.Image, dic
     return out, {"bands": len(bands(image, axis)), "axis": axis}
 
 
-def empty_glass(image: pngio.Image, want: tuple[int, int]) -> pngio.Image:
+def soft_noise(width: int, height: int, soft: float, seed: int) -> list[list[float]]:
+    """A field of even, soft grain about 0 with a spread of 1; the same for the same seed, with no repeat inside it."""
+    rng, reach = random.Random(seed), math.ceil(3 * soft)
+    kernel = [math.exp(-0.5 * (k / soft) ** 2) for k in range(-reach, reach + 1)]
+    field = [[sum(rng.random() for _ in range(6)) - 3 for _ in range(width + 2 * reach)] for _ in range(height + 2 * reach)]
+    field = [[sum(k * row[x + i] for i, k in enumerate(kernel)) for x in range(width)] for row in field]
+    field = [[sum(k * field[y + i][x] for i, k in enumerate(kernel)) for x in range(width)] for y in range(height)]
+    spread = statistics.pstdev([v for row in field for v in row])
+    return [[v / spread for v in row] for row in field]
+
+
+def glass_unevenness(image: pngio.Image) -> list[float]:
+    """How much the light of each column of the original's glass varies down its height, smoothed across three columns: least in the gleam."""
+    light = [[0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2] for p in (image.pixel(x, y) for y in range(image.h // 6, image.h * 5 // 6))] for x in range(image.w)]
+    own = [statistics.pstdev(column) for column in light]
+    return [statistics.fmean(own[max(0, x - 1):x + 2]) if own[x] > 1 else own[x] for x in range(image.w)]
+
+
+def empty_glass(image: pngio.Image, want: tuple[int, int], grained: bool = False) -> pngio.Image:
     """ARC-UI-6768: the empty vial. Every column has the median colour of the original's column all the way down; the shadow of the cap over it, pixel steps in the original, is one soft slanting edge at the same height."""
     column = [[int(statistics.median(image.pixel(x, y)[k] for y in range(image.h // 6, image.h * 5 // 6))) for k in range(3)] for x in range(image.w)]
     flat = pngio.Image(image.w, 4, bytearray(b"".join(bytes((*c, 255)) for c in column) * 4))
     out = fit.resample_image(flat, (0, 0, flat.w, flat.h), *want)
+    if grained:
+        share, wide, seed = GLASS_GRAIN
+        noise, uneven = soft_noise(*want, wide, seed), glass_unevenness(image)
+        for x in range(want[0]):
+            at = min(max((x + 0.5) * image.w / want[0] - 0.5, 0), image.w - 1.001)
+            spread = share * (uneven[int(at)] * (1 - at % 1) + uneven[int(at) + 1] * (at % 1))
+            here = out.pixel(x, 0)
+            light = max(0.299 * here[0] + 0.587 * here[1] + 0.114 * here[2], 1)
+            for y in range(want[1]):
+                o = (y * want[0] + x) * 4
+                out.data[o:o + 3] = bytes(min(255, max(0, round(v * (1 + spread * noise[y][x] / light)))) for v in here[:3])
     left, right, x0, x1, soft = GLASS_SHADOW
     for x in range(want[0]):
         t = min(1.0, max(0.0, ((x + 0.5) * image.w / want[0] - x0) / (x1 - x0)))
