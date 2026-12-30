@@ -146,6 +146,9 @@ public partial class ViewerToolsApp
                 Require(((PadMapCursor)_pad.Layers.Top).At!.Value.X < at.X, $"{look}: the stick moves the cursor");
                 await Press(JoyButton.B);
                 Require(_pad.Layers.Top is PadLandMapPage && WorldMapOpen, $"{look}: B leads from the cursor to the list");
+                // Here is no town, and its part says so.
+                foreach (var pulled in new[] { 1, 0 }) await Send(new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = pulled, Device = pad });
+                Require(_pad.Canvas!.Marks.Any(mark => mark.Text == "There is no map of a town here") && _worldMapPanel!.ArtView.Kind == AreaWorldMapKind.Map, $"{look}: the part of the town says that there is none: '{Told()}'");
                 await Press(JoyButton.B);
                 Require(PadWorldShown(), $"{look}: and from the list to the world: {StackText()}");
             }

@@ -31,7 +31,7 @@ internal abstract class ViewerPadMapNotes(IViewerPadLandMapHost client, AreaWorl
 
     public IReadOnlyList<AreaTownNote> Notes => View?.NotesOf(kind)?.Items ?? [];
     public AreaTownNote? At(long x, long y) => View?.NoteAt(kind, x, y);
-    public bool Changes(AreaTownNote note) => (note.Flags & AreaTownNotes.NoEditFlag) == 0;
+    public bool Changes(AreaTownNote note) => AreaTownNotes.IsEditable(note);
     public string? Write(long x, long y) => View?.WriteNote(kind, x, y);
     public void Remove(int id) => View?.RemoveNote(kind, id);
 }
@@ -48,11 +48,14 @@ internal sealed class ViewerPadLandMap(IViewerPadLandMapHost client, Func<AreaMe
     public bool ShowTown() => View is { HasTown: true } view && view.SetKind(AreaWorldMapKind.Town);
 
     // The game's own message where it posts one, else what its window wrote.
-    internal string? Told(Action order)
+    private string? Told(Action order) => Posted(order) ?? Client.LandMapNote;
+
+    /// <summary>The message the game posts to an order; null when it posts none.</summary>
+    internal string? Posted(Action order)
     {
         var before = log().LastPosted;
         order();
-        return log().LastPosted is { } told && !ReferenceEquals(told, before) ? told.Title : Client.LandMapNote;
+        return log().LastPosted is { } told && !ReferenceEquals(told, before) ? told.Title : null;
     }
 
     /// <summary>The original's window leaves the pictures of the land to the pad's canvas, or takes them back.</summary>

@@ -10,17 +10,20 @@ internal sealed class ViewerPadTownMap(IViewerPadLandMapHost client, ViewerPadLa
 {
     public PadTown? Town => View is { Kind: AreaWorldMapKind.Town, _town: { } show } view
         ? new(ObjectMark.Of(show), show.Plan.PictureWidth, show.Plan.PictureHeight, view.TownParty, show.Followers is { } followers ? AreaTownMapLayout.FollowerPixels(show.Plan.Info, followers()) : [], show.Waypoints.Items) : null;
-    public string? AddPoint(long x, long y) => land.Told(() => View?.ClickTown(x, y));
+    public string? AddPoint(long x, long y) => land.Posted(() => View?.ClickTown(x, y));
     public void RemovePoint(int index) => View?.RemoveTownPoint(index);
-    public string? Walk() => land.Told(() => View?.PressTravel());
+    public string? Walk() => land.Posted(() => View?.PressTravel());
     public void ShowLand() => View?.SetKind(AreaWorldMapKind.Map);
+
+    // A method of its own: beside the locals of the drawing the canvas would share their closure, and the view would keep the town and its session.
+    private static void Follow(AreaWorldMapArtView view, CanvasItem canvas) => view.PictureChanged = () => { if (GodotObject.IsInstanceValid(canvas)) canvas.QueueRedraw(); };
 
     /// <summary>Draws the open part of the page Map: the town's tiles, those not yet walked black or fading into it, else the land.</summary>
     /// <param name="scale">Pixels of the screen for one of the picture.</param>
     public void Draw(CanvasItem canvas, Rect2 box, PadBox source, double scale)
     {
         if (View is not { Kind: AreaWorldMapKind.Town, _town: { } town } view) { land.Draw(canvas, box, source, scale); return; }
-        view.PictureChanged = () => { if (GodotObject.IsInstanceValid(canvas)) canvas.QueueRedraw(); };
+        Follow(view, canvas);
         var (plan, columns, rows) = (town.Plan, town.Plan.Info.Columns, town.Plan.Info.Rows);
         view.TrimTownTextures();
         bool Revealed(int index) => town.CellRevealed(index) && view.TownFile(index);

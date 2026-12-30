@@ -261,6 +261,7 @@ public partial class AreaWorldMapArtView : Control
         EndQuill();
         if (_hovered is not null) SetHovered(null);
         Visible = false;
+        PictureChanged = null;
         _map = null; _known = null;
         (_hovered, _pressed) = (null, null);
         _markers.Clear();

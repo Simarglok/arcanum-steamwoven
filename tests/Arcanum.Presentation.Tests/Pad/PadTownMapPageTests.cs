@@ -23,7 +23,7 @@ internal sealed class PadNotesGame : IPadMapNotesPort, IPadNotePort
 
     public IReadOnlyList<AreaTownNote> Notes => List.Items;
     public AreaTownNote? At(long x, long y) => List.Hit(x, y) is >= 0 and var hit ? List.Items[hit] : null;
-    public bool Changes(AreaTownNote note) => (note.Flags & AreaTownNotes.NoEditFlag) == 0;
+    public bool Changes(AreaTownNote note) => AreaTownNotes.IsEditable(note);
     public string? Write(long x, long y)
     {
         Asked.Add($"write {x},{y}");
@@ -84,7 +84,7 @@ public sealed class PadTownMapPageTests
         {
             Asked.Add($"point {x},{y}");
             if (Way.Items.ToList().FindIndex(point => point.Pixel == (x, y)) is >= 0 and var there) { Way.Select(there); return null; }
-            return AreaWorldMapMessages.Of(Way.Add((x, y), AreaTownMapLayout.ToLocation(Info, x, y), (1000, 1000), (_, _) => x < 1200)) is { } number ? $"message {number}" : null;
+            return AreaWorldMapMessages.Of(Way.Add((x, y), AreaTownMapLayout.ToLocation(Info, x, y), (1000, 1000), (from, to) => from != to && x < 1200)) is { } number ? $"message {number}" : null;
         }
         public void RemovePoint(int index) { Asked.Add($"remove {index}"); Way.Select(index); Way.Remove(); }
         public string? Walk() { Asked.Add("walk"); Windows.Window = PadLayer.World; return null; }
@@ -127,7 +127,7 @@ public sealed class PadTownMapPageTests
         CollectionAssert.AreEqual(new[] { "Where you stand", "Buried gold (your note)", "Smithy (note)" }, game.Rows);
         Assert.AreEqual((PadTownMapPage.Here, "0 of 6 points; No way chosen yet"), (game.Stack.Focus, game.Planned));
         Assert.AreEqual((game.Hero.X, game.Hero.Y), ((int)game.View.CentreX, (int)game.View.CentreY), "it opens on the hero");
-        Assert.AreEqual("A Set a point, X Cursor, B Back", game.Pad.Prompts);
+        Assert.AreEqual("X Cursor, B Back", game.Pad.Prompts, "a way cannot begin and end where he stands");
         game.Pad.Press(DpadDown);
         Assert.AreEqual("A Set a point, X Cursor, B Back, R3 Note", game.Pad.Prompts);
         Assert.IsTrue(game.View.X < 400 && game.View.Y < 300, $"the map moved to the note: {game.View}");
@@ -135,6 +135,8 @@ public sealed class PadTownMapPageTests
         game.Pad.Press(A);
         CollectionAssert.AreEqual(new[] { "Point 1" }, game.Rows[3..]);
         Assert.AreEqual(("point 400,300", "1 of 6 points; You walk it yourself"), (game.Asked[^1], game.Planned));
+        game.Stack.SetFocus(PadTownMapPage.Here); game.Pad.Press(A);
+        Assert.AreEqual(2, game.Way.Count, "but it can lead back there");
         game.Sound();
         Assert.IsEmpty(PadLayerCheck.Faults(new Game().Page));
     }
@@ -146,11 +148,11 @@ public sealed class PadTownMapPageTests
         game.Stack.SetFocus("note 200"); game.Pad.Press(A);
         Assert.AreEqual((0, $"message {AreaWorldMapMessages.Of(AreaTownWaypointRefusal.Blocked)}"), (game.Way.Count, game.Frame.Notice));
         game.Stack.SetFocus(PadTownMapPage.Here); game.Pad.Press(X);
-        for (var i = 0; i < 6; i++) game.Pad.Press(DpadLeft, A);
+        for (var i = 0; i < 6; i++) game.Pad.Press(DpadLeft, DpadLeft, DpadLeft, DpadLeft, A);
         Assert.AreEqual((6, null), (game.Way.Count, game.Frame.Notice));
         game.Pad.Press(A);
         Assert.AreEqual((6, "A point stands here already"), (game.Way.Count, game.Frame.Notice));
-        game.Pad.Press(DpadLeft, A);
+        game.Pad.Press(DpadLeft, DpadLeft, DpadLeft, DpadLeft, A);
         Assert.AreEqual((6, $"message {AreaWorldMapMessages.Of(AreaTownWaypointRefusal.TownCap)}"), (game.Way.Count, game.Frame.Notice));
         game.Sound();
     }

@@ -149,7 +149,7 @@ public partial class ViewerToolsApp
                 Require(OnTown() && _townWaypoints.Count == 1, $"{look}: and back to the town with its way");
 
                 await Press(JoyButton.Y);
-                Require(!WorldMapOpen, $"{look}: Y closes the map: '{Told()}'");
+                Require(!WorldMapOpen && View() is { PictureChanged: null, _town: null }, $"{look}: Y closes the map, which then holds no town: '{Told()}'");
                 // frames: each is a twentieth of a second on the stage's own clock, and a way of a few tiles needs far fewer
                 for (var i = 0; i < 400 && ((PcCell().X, PcCell().Y) != near.Tile || HeroWalking); i++) { TickAreaClock(_talkSmokeHostMs += 100); AreaSmokeFrame(); }
                 await Frames(3);

@@ -104,7 +104,8 @@ public sealed class PadTownMapPage : IPadPage, IPadCursorMap
 
     public bool Can(string action, string? focus) => _port.Town is { } town && action switch
     {
-        PadLandMapPage.Set => TargetOf(town, focus) is not null,
+        // The game knows no way from a place to itself, so the hero's place is only a later point.
+        PadLandMapPage.Set => TargetOf(town, focus) is not null && (focus != Here || town.Points.Count > 0),
         PadLandMapPage.Go => town.Points.Count > 0,
         PadMapNotes.Act => _notes.Of(focus) is not null,
         _ => true,
