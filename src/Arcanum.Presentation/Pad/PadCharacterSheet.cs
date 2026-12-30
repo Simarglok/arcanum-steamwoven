@@ -39,11 +39,11 @@ public sealed record PadSheetGroup(int Part, int Column, string Heading, IReadOn
 /// <param name="FloorPoints">The unspent points when the sheet opened; null while no point can be moved.</param>
 public sealed record PadHeroPages(AreaCharacterSheetView View, AreaStatsPageView Stats, AreaSkillsPageView Skills, AreaTechPageView Crafts, AreaSchemesPageView? Schemes, int? FloorPoints)
 {
-    /// <summary>Another value whenever the pages may have changed. The window opens and closes without a new revision, so the floor of the points belongs to it.</summary>
+    /// <summary>Another value whenever the pages may have changed. The window opens and closes without a new revision, so the floor of the points belongs to it. It does not keep the session.</summary>
     public static object StampOf(GameSessionOwner session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return (session, session.Version.Revision, session.QueryHeroEditorFloor());
+        return (ObjectMark.Of(session), session.Version.Revision, session.QueryHeroEditorFloor());
     }
 
     /// <summary>The pages of a session's hero or of the draft of a new one; null without a hero.</summary>
