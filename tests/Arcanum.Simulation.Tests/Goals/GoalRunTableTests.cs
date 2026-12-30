@@ -377,13 +377,14 @@ public sealed class GoalRunTableTests
         (table, var walk) = Add(table, A, GoalType.MoveToTile);     // slot 1
         Assert.AreEqual(2, table.RunsOf(A).Length);
         Assert.AreEqual(eyeCandy, table.FirstRunOf(A)!.Handle);
-        Assert.IsNull(table.RunRunningGoal(A, GoalType.MoveToTile), "the first-run shadowing of GS4: the walk is hidden");
-        Assert.IsNotNull(table.RunRunningGoal(A, GoalType.EyeCandy));
+        Assert.IsNull(table.RunRunningGoal(A, GoalType.MoveToTile, overlayHides: true), "the first-run shadowing of GS4: the walk is hidden");
+        Assert.IsNotNull(table.RunRunningGoal(A, GoalType.EyeCandy, overlayHides: true));
         Assert.AreEqual(walk, table.MainRunOf(A)!.Handle, "the main run is the first without the no-interrupt flag");
         Assert.AreEqual(2, table.MainRunPriority(A));
         Assert.AreEqual(walk, table.EqualGoalQueued(A, F(GoalType.MoveToTile))!.Handle);
         Assert.AreEqual(walk, table.BusyRun(A)!.Handle, "the eye candy is carried, so only the walk is busy");
-        Assert.IsFalse(table.IsIdle(A, true));
+        Assert.IsFalse(table.IsIdle(A, true, overlayHides: true));
+        Assert.AreEqual(walk, table.RunRunningGoal(A, GoalType.MoveToTile, overlayHides: false)!.Handle, "the main run is asked");
     }
 
     [TestMethod]
@@ -405,16 +406,16 @@ public sealed class GoalRunTableTests
     {
         var table = GoalRunTable.Empty;
         (table, var run) = Add(table, A, GoalType.RunToTile);
-        Assert.AreEqual(run, table.RunRunningGoal(A, GoalType.MoveToTile)!.Handle, "3 lists 4");
-        Assert.AreEqual(run, table.RunRunningGoal(A, GoalType.RunToTile)!.Handle);
-        Assert.AreEqual(run, table.RunRunningGoal(A, GoalType.MoveNearTile)!.Handle, "7 lists 4");
-        Assert.IsNull(table.RunRunningGoal(A, GoalType.Attack));
+        Assert.AreEqual(run, table.RunRunningGoal(A, GoalType.MoveToTile, overlayHides: true)!.Handle, "3 lists 4");
+        Assert.AreEqual(run, table.RunRunningGoal(A, GoalType.RunToTile, overlayHides: true)!.Handle);
+        Assert.AreEqual(run, table.RunRunningGoal(A, GoalType.MoveNearTile, overlayHides: true)!.Handle, "7 lists 4");
+        Assert.IsNull(table.RunRunningGoal(A, GoalType.Attack, overlayHides: true));
 
         var wander = Add(GoalRunTable.Empty, A, GoalType.Wander).Table;
-        Assert.IsNotNull(wander.RunRunningGoal(A, GoalType.Wander));
-        Assert.IsNull(wander.RunRunningGoal(A, GoalType.MoveNearTile), "7 does not list 65");
+        Assert.IsNotNull(wander.RunRunningGoal(A, GoalType.Wander, overlayHides: true));
+        Assert.IsNull(wander.RunRunningGoal(A, GoalType.MoveNearTile, overlayHides: true), "7 does not list 65");
         var walkRun = Add(GoalRunTable.Empty, A, GoalType.MoveNearTile).Table;
-        Assert.IsNotNull(walkRun.RunRunningGoal(A, GoalType.Wander), "65 lists 7");
+        Assert.IsNotNull(walkRun.RunRunningGoal(A, GoalType.Wander, overlayHides: true), "65 lists 7");
     }
 
     [TestMethod]
@@ -436,31 +437,32 @@ public sealed class GoalRunTableTests
     public void TheFirstRunAttacksComparesTargetsThroughTheirLeaders()
     {
         var table = Add(GoalRunTable.Empty, A, GoalType.Attack, "npc:foe").Table;
-        Assert.IsNotNull(table.FirstRunAttacks(A, null), "no target: any attack");
-        Assert.IsNotNull(table.FirstRunAttacks(A, "npc:foe"));
-        Assert.IsNull(table.FirstRunAttacks(A, "npc:friend"));
+        Assert.IsNotNull(table.FirstRunAttacks(A, null, overlayHides: true), "no target: any attack");
+        Assert.IsNotNull(table.FirstRunAttacks(A, "npc:foe", overlayHides: true));
+        Assert.IsNull(table.FirstRunAttacks(A, "npc:friend", overlayHides: true));
         string? Leader(string who) => who == "npc:friend" ? "npc:foe" : null;
-        Assert.IsNotNull(table.FirstRunAttacks(A, "npc:friend", Leader), "the leaders of the two are the same");
-        Assert.IsNull(table.FirstRunAttacks(B, null));
+        Assert.IsNotNull(table.FirstRunAttacks(A, "npc:friend", overlayHides: true, Leader), "the leaders of the two are the same");
+        Assert.IsNull(table.FirstRunAttacks(B, null, overlayHides: true));
         var walk = Add(GoalRunTable.Empty, A, GoalType.MoveToTile).Table;
-        Assert.IsNull(walk.FirstRunAttacks(A, null));
+        Assert.IsNull(walk.FirstRunAttacks(A, null, overlayHides: true));
         var hidden = Add(Add(GoalRunTable.Empty, A, GoalType.EyeCandy).Table, A, GoalType.Attack, "npc:foe").Table;
-        Assert.IsNull(hidden.FirstRunAttacks(A, "npc:foe"), "first run only");
-        Assert.IsNotNull(Add(GoalRunTable.Empty, A, GoalType.AttemptAttack, "npc:foe").Table.FirstRunAttacks(A, "npc:foe"), "19 is 18's alias");
+        Assert.IsNull(hidden.FirstRunAttacks(A, "npc:foe", overlayHides: true), "first run only");
+        Assert.IsNotNull(hidden.FirstRunAttacks(A, "npc:foe", overlayHides: false), "the main run");
+        Assert.IsNotNull(Add(GoalRunTable.Empty, A, GoalType.AttemptAttack, "npc:foe").Table.FirstRunAttacks(A, "npc:foe", overlayHides: true), "19 is 18's alias");
     }
 
     [TestMethod]
     public void TheIdleTestNeedsOneIdleGoalOnTheFirstRunAndAnIdleArt()
     {
         foreach (var idle in new[] { GoalType.Animate, GoalType.AnimateLoop, GoalType.Fidget })
-            Assert.IsTrue(Add(GoalRunTable.Empty, A, idle).Table.IsIdle(A, true), $"{idle}");
+            Assert.IsTrue(Add(GoalRunTable.Empty, A, idle).Table.IsIdle(A, true, overlayHides: true), $"{idle}");
         var fidget = Add(GoalRunTable.Empty, A, GoalType.Fidget).Table;
-        Assert.IsFalse(fidget.IsIdle(A, false), "the art's animation is not 0");
-        Assert.IsFalse(Add(GoalRunTable.Empty, A, GoalType.MoveToTile).Table.IsIdle(A, true));
-        Assert.IsFalse(Add(GoalRunTable.Empty, A, GoalType.Talk).Table.IsIdle(A, true));
-        Assert.IsFalse(GoalRunTable.Empty.IsIdle(A, true), "no run");
+        Assert.IsFalse(fidget.IsIdle(A, false, overlayHides: true), "the art's animation is not 0");
+        Assert.IsFalse(Add(GoalRunTable.Empty, A, GoalType.MoveToTile).Table.IsIdle(A, true, overlayHides: true));
+        Assert.IsFalse(Add(GoalRunTable.Empty, A, GoalType.Talk).Table.IsIdle(A, true, overlayHides: true));
+        Assert.IsFalse(GoalRunTable.Empty.IsIdle(A, true, overlayHides: true), "no run");
         var (deep, run) = AddStack(GoalRunTable.Empty, A, GoalType.Fidget, GoalType.Fidget);
-        Assert.IsFalse(deep.IsIdle(A, true), "a stack of two is not idle");
+        Assert.IsFalse(deep.IsIdle(A, true, overlayHides: true), "a stack of two is not idle");
         Assert.IsTrue(deep.TryGet(run, out _));
     }
 

@@ -196,18 +196,17 @@ internal sealed class ViewerPadChoiceAsks(ViewerScene scene, IViewerPadChoicePor
     /// <param name="objects">Knows the name a body is searched by.</param>
     public PadTurnPlan? Plan(ViewerPadChoiceOpen open, PadTurn turn, AreaObjectPress objects, AreaObjectKey? key, (long X, long Y) cell)
     {
-        var ran = turn.LastWalkRan;
         switch (open.For)
         {
             case PadChoiceFor.Spell when Pick(open, key, key is null ? cell : null) is not null: return turn.Here(TurnBasedRules.CastSpellCost);
             case PadChoiceFor.Item when Pick(open, key, key is null ? cell : null) is { } pick && client.ItemAim.Current is { } aim && client.ItemAim.Forecast(aim, pick.Object?.Id, pick.Tile) is { } use:
-                return turn.UseItem(use, ran);
-            // The press on a lock runs. A follower does not pick it in the hero's turn.
+                return turn.UseItem(use);
+            // A follower does not pick it in the hero's turn.
             case PadChoiceFor.Lock when key is { } door && client.LockOf(door) is { } target && client.LockpickFollower(target) is null: return turn.UseSkill(target);
             // Whoever disarms it, the hero pays.
             case PadChoiceFor.Trap when key is { } trapped && client.TrapOf(trapped) is not null: return turn.Here(TurnBasedRules.UseSkillCost);
             // To look into a pocket takes nothing: told is one theft, as in the menu of a target. A body is searched.
-            case PadChoiceFor.Pocket when key is { } victim: return PocketOf(victim) == PickPocketOpen.Loot ? objects.NameOf(victim, ObjectPressBranch.Inventory) is { } body ? turn.Use(body, HeroClickGoal.UseContainer, ran) : null : turn.Steal(victim, ran);
+            case PadChoiceFor.Pocket when key is { } victim: return PocketOf(victim) == PickPocketOpen.Loot ? objects.NameOf(victim, ObjectPressBranch.Inventory) is { } body ? turn.Use(body, HeroClickGoal.UseContainer) : null : turn.Steal(victim);
             default: return null;
         }
     }

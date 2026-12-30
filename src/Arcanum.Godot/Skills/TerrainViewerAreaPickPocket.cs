@@ -200,7 +200,7 @@ public partial class TerrainViewerApp
         if (HeroRunsHost() is null) { PerformPickPocket(direction, item); return; }
         // ARC-DEV-184/186: the press is the skill goal 33: it walks within reach 1 (goal 8) with the window open (the world runs under it, GT144) and turns; the attempt is made when goal 86's node asks for it.
         if (PickPocketRowOf(PickPocketTargetOf(npc)) is null) { RenderPickPocket("pick pocket: the victim is gone"); return; }
-        var started = HeroRequests.Apply(new PickPocketRequest(npc, item, direction == PickPocketDirection.Plant));
+        var started = HeroRequests.Apply(new PickPocketRequest(npc, item, direction == PickPocketDirection.Plant, _followerSkills.EitherCtrlHeld()));
         if (started.Outcome == HeroRequestOutcome.Done) _pickPocketTrying = true;
         RenderPickPocket(started.Outcome == HeroRequestOutcome.Done ? "pick pocket: trying" : "pick pocket: the skill did not start");
     }

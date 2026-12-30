@@ -116,11 +116,29 @@ public sealed class AreaAiBackOffTests
 
         Assert.AreEqual(1, f.Session.QueryGoals().InUseCount, "no second run");
         var run = host.RunOf(f.A) ?? throw new AssertFailedException("no run: " + host.TraceOf(f.A)?.Perform);
-        Assert.AreEqual(handle, f.Session.QueryGoals().RunRunningGoal(f.A, GoalType.RunToTile)!.Handle, "the same handle");
+        Assert.AreEqual(handle, f.Session.QueryGoals().RunRunningGoal(f.A, GoalType.RunToTile, overlayHides: true)!.Handle, "the same handle");
         Assert.AreEqual(Away, run.Bottom.Tile, "the new destination");
         Assert.IsTrue((run.Flags & GoalRunFlags.Running) != 0, "flag running");
         StringAssert.Contains(host.TraceOf(f.A)!.Perform, "BackOffRun retarget");
         Assert.IsTrue((f.Session.QueryDanger(f.A).Flags & DangerFlags.BackingOff) != 0);
+    }
+
+    // The glow of a kept spell in a lower slot hides the run in Original (ledger R6731-3).
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Original, false)]
+    public void A_back_off_under_a_glow_retargets_the_run_in_Steamwoven_only(RuleMode rules, bool kept)
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var host = Fighting(f);
+        f.Session.SelectRules(rules);
+        KeptSpellGlowTests.Glow(f.Session, f.A);
+        var handle = OwnRun(host, f.A, new CellCoord(60, 10));
+        Assert.IsTrue(f.Session.StartBackOff(f.Session.Version, f.A).Disposition == GameSessionDisposition.Changed);
+
+        host.Perform(f.A);
+
+        Assert.AreEqual((kept, (CellCoord?)Away), (host.RunOf(f.A)!.Handle == handle, host.RunOf(f.A)!.Bottom.Tile));
     }
 
     // ARC-COMBAT-5726 (0x433C80): on a run found the original turns the run flag on whatever the load (its test is dead code); Steamwoven tests the load.
@@ -187,7 +205,7 @@ public sealed class AreaAiBackOffTests
         var handle = OwnRun(host, f.A, other);
         host.Perform(f.A);
         Assert.AreEqual(1, f.Session.QueryGoals().InUseCount);
-        Assert.AreEqual(handle, f.Session.QueryGoals().RunRunningGoal(f.A, GoalType.RunToTile)!.Handle);
+        Assert.AreEqual(handle, f.Session.QueryGoals().RunRunningGoal(f.A, GoalType.RunToTile, overlayHides: true)!.Handle);
         Assert.AreEqual(other, host.RunOf(f.A)!.Bottom.Tile, "the destination is not overwritten");
         Assert.IsTrue((f.Session.QueryDanger(f.A).Flags & DangerFlags.BackingOff) != 0);
     }

@@ -87,6 +87,9 @@ public sealed class HeroWalkGoalsTests
 
         public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => Held ? AiStepBlock.Held : Piece == next ? AiStepBlock.Replan : Blocked && lastOfSegment ? AiStepBlock.Occupied : AiStepBlock.Clear;
 
+        public readonly List<string> Gaits = [];
+        public void WalkGait(bool running) => Gaits.Add(running ? "run" : "walk");
+
         public int BeginStep(CellCoord from, CellCoord next, bool running)
         {
             if (RefuseStep) return 0;
@@ -421,6 +424,18 @@ public sealed class HeroWalkGoalsTests
         CollectionAssert.AreEqual(new[] { "walk 11,10", "walk 12,10" }, w.Log.Where(l => l.StartsWith("walk") || l.StartsWith("run")).ToArray());
         Assert.AreEqual(new CellCoord(12, 10), w.At);
         Assert.AreEqual(AiExecutorReason.NoWalkStep, steps[^1].Step.Reason);
+    }
+
+    // Ledger R6718-7: the jump and the step after it have the gait of the run, which the body is told before each.
+    [TestMethod]
+    [DataRow(GoalRunFlags.None, "walk")]
+    [DataRow(GoalRunFlags.Running, "run")]
+    public void AJumpThroughAWindowHasTheGaitOfItsRun(GoalRunFlags flag, string gait)
+    {
+        var w = new World { Facing = 5, WindowTo = new(11, 10) };
+        Drive(Run(new(14, 10)) with { Flags = GoalRunFlags.NoWalk | flag }, w);
+        CollectionAssert.AreEqual(new[] { $"{gait} 11,10", $"{gait} 12,10" }, w.Log.Where(l => l.StartsWith("walk") || l.StartsWith("run")).ToArray());
+        CollectionAssert.AreEqual(new[] { gait, gait }, w.Gaits);
     }
 
     // Ledger R6303-2: a melee attack's walk that a Shift click stopped tests its range at the armed tile's centre.
