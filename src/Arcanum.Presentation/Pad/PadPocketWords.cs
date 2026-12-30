@@ -23,7 +23,7 @@ public static class PadPocketWords
         return string.Join("\n", lines);
     }
 
-    /// <summary>What came of an attempt; null: it was not made, because the hero could not reach the victim or turned to something else.</summary>
+    /// <summary>What came of an attempt; null: it was not made, because the hero could not reach the victim, one of the two is dead or he turned to something else.</summary>
     /// <param name="victim">The name of the one whose pocket it is.</param>
     public static string Outcome(SessionPickPocketResult? result, bool plant, string name, string victim)
     {
@@ -33,6 +33,7 @@ public static class PadPocketWords
             GameSessionFailure.PickPocketOutOfTurn when result.Charge is not null => "Too few points: nothing was tried, and your turn is over",
             GameSessionFailure.PickPocketOutOfTurn => "It is not your turn: nothing was tried",
             GameSessionFailure.ItemNotAvailable => $"{name} is no longer there",
+            GameSessionFailure.InvalidPickPocketVictim or GameSessionFailure.PickPocketUnavailable => Outcome(null, plant, name, victim),
             _ => $"{name} cannot change hands",
         };
         var what = result.Moved > 1 ? string.Create(CultureInfo.InvariantCulture, $"{name} ({result.Moved})") : name;

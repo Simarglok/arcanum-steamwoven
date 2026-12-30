@@ -12,7 +12,7 @@ internal class ViewerPadExchange(IViewerPadPagesHost client, PadPageFrame frame,
     private readonly Dictionary<string, IReadOnlyList<EquipmentSlot>> _slots = new(StringComparer.Ordinal);
     private IReadOnlyList<PadExchangeCompanion>? _companions;
 
-    // Picking a pocket has its own window of the original yet, on the same panel.
+    // A picked pocket stands on the same panel and has its own page.
     protected override IPadExchangeWindow? Window => companions ? Client.Belongings : Client.Bag is { CurrentView: { Holder: not null, Steal: false } } window ? window : null;
 
     public int Opening => Window?.Openings ?? 0;

@@ -59,7 +59,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
     AreaInventoryPanel? IViewerPadPagesHost.Bag => _inventoryPanel;
     ViewerHeroItems IViewerPadPagesHost.HeroItems => _heroItems;
     SessionGridArrangement? IViewerPadPagesHost.Arranged => _arranged;
-    ViewerPocket IViewerPadPagesHost.Pocket => new(_areaSession, _pickPocketVictim, _pickPocketTrying, _lastPickPocket?.Result, InTurnBasedRound);
+    ViewerPocket IViewerPadPagesHost.Pocket => new(_areaSession, _pickPocketVictim, _pickPocketTrying, _lastPickPocket is { } last ? new(last.Result, last.Item, last.Plant) : null, InTurnBasedRound);
     SessionPickPocketVictim? IViewerPadPagesHost.PocketVictim(string npc) => AreaAiHostNow() is { } ai ? AreaPickPocket.Victim(ai, npc) : null;
     Texture2D? IViewerPadPagesHost.ItemPicture(string item) => InventoryItemArt(item);
 

@@ -52,7 +52,10 @@ public sealed class PadPocketPage(IPadPocketPort pocket, PadPageFrame frame, Fun
         _ => base.Can(action, focus),
     };
 
-    protected override string? WhyNot(string item, bool mine) => pocket.Chance(item, Way(mine)) is { Cannot: not GameSessionFailure.None } ? "cannot go" : base.WhyNot(item, mine);
+    // The bag shows no chance at its things, so only the one in focus is asked for: a count over all rolls is not cheap, and while he walks up each change of the game asks anew.
+    private bool Asks(string item, bool mine) => !mine || Layers.Held(Layer.Id) is var focus && IsMine(focus) && pocket.View is { } view && ThingAt(view, focus) == item;
+
+    protected override string? WhyNot(string item, bool mine) => Asks(item, mine) && pocket.Chance(item, Way(mine)) is { Cannot: not GameSessionFailure.None } ? "cannot go" : base.WhyNot(item, mine);
 
     protected override string DetailOf(AreaInventoryView view, AreaInventoryLine line, string? refused)
     {

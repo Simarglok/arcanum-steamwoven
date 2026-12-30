@@ -37,8 +37,13 @@ public sealed class PadPocketPageTests
         public void LookAway() { }
         public AreaExchangeForecast? Forecast(string item, bool take) => new(item switch { "anvil" => SessionInsertVerdict.TooHeavy, "rock" => SessionInsertVerdict.NoRoom, _ => SessionInsertVerdict.Accepted });
         public IReadOnlyList<EquipmentSlot> WearSlots(string item) => item == "hat" ? [EquipmentSlot.Helmet] : [];
-        public SessionActionChance? Chance(string item, PickPocketDirection direction) => Hidden ? null : item == "key" ? new(null, GameSessionFailure.ItemTypeUnsupported)
-            : new(direction == PickPocketDirection.Steal ? new(ActionChanceWord.Percent, item == "hat" ? 5 : 45) : new(ActionChanceWord.TooHard)) { Noticed = direction == PickPocketDirection.Steal ? new(ActionChanceWord.Percent, 12) : new(ActionChanceWord.Never) };
+        public HashSet<string> Asked { get; } = [];
+        public SessionActionChance? Chance(string item, PickPocketDirection direction)
+        {
+            Asked.Add($"{direction} {item}");
+            return Hidden ? null : item == "key" ? new(null, GameSessionFailure.ItemTypeUnsupported)
+                : new(direction == PickPocketDirection.Steal ? new(ActionChanceWord.Percent, item == "hat" ? 5 : 45) : new(ActionChanceWord.TooHard)) { Noticed = direction == PickPocketDirection.Steal ? new(ActionChanceWord.Percent, 12) : new(ActionChanceWord.Never) };
+        }
         public void Order(PadExchangeOrder order, string item, Func<AreaInventoryView, AreaMoveAnswers, string> words, EquipmentSlot? slot = null)
         {
             Orders.Add($"{order} {item}");
@@ -134,6 +139,7 @@ public sealed class PadPocketPageTests
         Assert.IsFalse(The(stack.Top, "text").Text!.Contains("fight", StringComparison.Ordinal), "nobody can notice it");
         Answer(stack, pad, yes: true);
         CollectionAssert.AreEqual(new[] { "Plant ring" }, game.Orders);
+        CollectionAssert.AreEquivalent(new[] { "Plant ring" }, game.Asked.Where(asked => asked.StartsWith("Plant", StringComparison.Ordinal)).ToArray(), "of the bag only the thing in focus is asked for");
         game.Trying = false;
         pad.Press(X).Wait(.3);
         CollectionAssert.AreEqual(new[] { "do Try to plant", "do Put your bag in order" }, stack.Top.Elements().Where(element => element.TakesFocus).Select(element => element.Id).ToArray());
@@ -194,6 +200,7 @@ public sealed class PadPocketPageTests
         Assert.AreEqual("It is not your turn: nothing was tried", Told(Result(false, 0, failure: GameSessionFailure.PickPocketOutOfTurn)));
         Assert.AreEqual("Watch is no longer there", Told(Result(false, 0, failure: GameSessionFailure.ItemNotAvailable)));
         Assert.AreEqual("The attempt was not made: Watch stays there", Told(null));
+        Assert.AreEqual("The attempt was not made: Watch stays there", Told(Result(false, 0, failure: GameSessionFailure.InvalidPickPocketVictim)));
     }
 
     [TestMethod]

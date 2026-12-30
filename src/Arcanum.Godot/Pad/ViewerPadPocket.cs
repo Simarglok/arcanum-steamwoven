@@ -7,11 +7,14 @@ using Arcanum.World;
 
 namespace Arcanum.TerrainViewer;
 
+/// <summary>An attempt that was made, by the pad or the mouse.</summary>
+internal sealed record ViewerPocketAttempt(SessionPickPocketResult Result, string Item, bool Plant);
+
 /// <summary>What the client holds of a picked pocket.</summary>
 /// <param name="Victim">Whose pocket the open window shows; null while none is open.</param>
 /// <param name="Trying">An attempt was ordered and is not made yet.</param>
-/// <param name="Last">What the last attempt answered.</param>
-internal readonly record struct ViewerPocket(GameSessionOwner? Session, string? Victim, bool Trying, SessionPickPocketResult? Last, bool InRound);
+/// <param name="Last">The last attempt that was made.</param>
+internal readonly record struct ViewerPocket(GameSessionOwner? Session, string? Victim, bool Trying, ViewerPocketAttempt? Last, bool InRound);
 
 /// <summary>The pocket page's side of the client: the chances of the open window's things, attempts that are that window's own right releases, and what came of one, also when its window is gone by then.</summary>
 internal sealed class ViewerPadPocket(IViewerPadPagesHost client, PadPageFrame frame) : ViewerPadExchange(client, frame, companions: false), IPadPocketPort
@@ -20,7 +23,7 @@ internal sealed class ViewerPadPocket(IViewerPadPagesHost client, PadPageFrame f
     private readonly Dictionary<(string Item, PickPocketDirection Direction), SessionActionChance?> _chances = [];
     private (string Npc, SessionPickPocketVictim? Facts)? _victim;
     // The attempt whose outcome was not told yet, and the answer that stood there before it.
-    private (GameSessionOwner Session, SessionPickPocketResult? Before, bool Plant, string Name, string Victim)? _attempt;
+    private (GameSessionOwner Session, SessionPickPocketResult? Before, string Item, bool Plant, string Name, string Victim)? _attempt;
 
     protected override IPadExchangeWindow? Window => Client.Bag is { CurrentView: { Holder: not null, Steal: true } } window ? window : null;
 
@@ -43,10 +46,10 @@ internal sealed class ViewerPadPocket(IViewerPadPagesHost client, PadPageFrame f
         if (order is not (PadExchangeOrder.Take or PadExchangeOrder.Plant)) { base.Order(order, item, words, slot); return; }
         if (Trying || Window is not { } window || Client.Pocket is not { Session: { } session } pocket) return;
         var (plant, name) = (order == PadExchangeOrder.Plant, Facts(item).Told?.Name ?? string.Empty);
-        _attempt = (session, pocket.Last, plant, name, Partner);
+        _attempt = (session, pocket.Last?.Result, item, plant, name, Partner);
         // The window refuses at once what has no weight or room left; that is told now, and anything else when the attempt is made.
         Act(window, () => window.Exchange(order, item, slot), words: () => Trying ? string.Empty : PadPocketWords.Outcome(null, plant, name, Partner));
-        if (Trying) Answered(); else if (ReferenceEquals(Client.Pocket.Last, pocket.Last)) _attempt = null;
+        if (Trying) Answered(); else if (ReferenceEquals(Client.Pocket.Last?.Result, pocket.Last?.Result)) _attempt = null;
     }
 
     /// <summary>Tells what came of the attempt once it was made or given up; asked each frame.</summary>
@@ -58,7 +61,10 @@ internal sealed class ViewerPadPocket(IViewerPadPagesHost client, PadPageFrame f
         if (!ReferenceEquals(now.Session, attempt.Session)) { _attempt = null; return; }
         if (now.Trying) return;
         _attempt = null;
-        _frame.Tell(PadPocketWords.Outcome(ReferenceEquals(now.Last, attempt.Before) ? null : now.Last, attempt.Plant, attempt.Name, attempt.Victim));
+        var made = ReferenceEquals(now.Last?.Result, attempt.Before) ? null : now.Last;
+        // The mouse ordered another attempt in its place, which the original's window tells.
+        if (made is not null && (made.Item, made.Plant) != (attempt.Item, attempt.Plant)) return;
+        _frame.Tell(PadPocketWords.Outcome(made?.Result, attempt.Plant, attempt.Name, attempt.Victim));
     }
 
     protected override void Forget() { base.Forget(); _chances.Clear(); _victim = null; }
