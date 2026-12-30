@@ -57,6 +57,7 @@ public partial class ViewerToolsApp
         require(session.SetPoisonLevel(session.Version, SessionLifeTarget.Hero, 35).Disposition == GameSessionDisposition.Changed, "the hero is poisoned");
         await frames(2); Shows("Poison 35", "the poison");
         session.SetPoisonLevel(session.Version, SessionLifeTarget.Hero, 0);
+        if (HeroConcealed) session.ToggleHeroConcealment(session.Version);
         if (session.ToggleHeroConcealment(session.Version).Disposition != GameSessionDisposition.Rejected)
         {
             await frames(2); Shows("Prowling", "the sign of prowling");
