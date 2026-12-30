@@ -1,6 +1,6 @@
 ## ARC-GPAD-6612 — the page of spells (2026-12-30)
 
-Options, Controls, Controls: A Direct. Load a game with a mage and press a pad button.
+Options, Controls, Controls: Pad Interface. Load a game with a mage and press a pad button.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

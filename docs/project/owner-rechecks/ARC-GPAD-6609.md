@@ -1,6 +1,6 @@
 ## ARC-GPAD-6609 — picking pockets and planting (2026-12-30)
 
-On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. Somebody who carries something and is no foe, some steps away; save first. Open the pocket from the menu of the person, "Pick the pocket".
+On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: Pad Interface. Somebody who carries something and is no foe, some steps away; save first. Open the pocket from the menu of the person, "Pick the pocket".
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

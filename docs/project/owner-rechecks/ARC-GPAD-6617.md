@@ -1,6 +1,6 @@
 ## ARC-GPAD-6617 — companions and their orders (2026-12-30)
 
-On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. Two companions or more; once a summoned creature.
+On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: Pad Interface. Two companions or more; once a summoned creature.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

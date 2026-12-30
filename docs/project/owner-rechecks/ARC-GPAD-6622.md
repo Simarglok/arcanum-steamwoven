@@ -1,6 +1,6 @@
 ## ARC-GPAD-6622 — the rest and the fate points with the gamepad (2026-12-30)
 
-On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. Both are pages behind View, next to the map. The hero needs a fate point or two for steps 5 to 7.
+On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: Pad Interface. Both are pages behind View, next to the map. The hero needs a fate point or two for steps 5 to 7.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

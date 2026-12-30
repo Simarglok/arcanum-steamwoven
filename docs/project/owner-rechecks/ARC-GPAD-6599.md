@@ -1,6 +1,6 @@
 ## ARC-GPAD-6599 — the HUD of the gamepad interface (2026-12-29)
 
-Options, Controls, Controls: A Direct. Start or load a game and press a pad button.
+Options, Controls, Controls: Pad Interface. Start or load a game and press a pad button.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

@@ -1,6 +1,6 @@
 ## ARC-GPAD-6618 — the character sheet with the gamepad (2026-12-30)
 
-On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. The sheet has a picture of its own for the pad; with the mouse in hand the original's window stands there as before.
+On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: Pad Interface. The sheet has a picture of its own for the pad; with the mouse in hand the original's window stands there as before.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

@@ -1,6 +1,6 @@
 ## ARC-GPAD-6611 — the ten slots and the two last actions (2026-12-30)
 
-Options, Controls, Controls: A Direct. Load a game with a mage. With the mouse drag onto the bar: a spell that harms on 1, a healing salve on 2, Prowling on 3; leave 4 empty; another spell on 5. Then press a pad button.
+Options, Controls, Controls: Pad Interface. Load a game with a mage. With the mouse drag onto the bar: a spell that harms on 1, a healing salve on 2, Prowling on 3; leave 4 empty; another spell on 5. Then press a pad button.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

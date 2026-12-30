@@ -1,6 +1,6 @@
 ## ARC-GPAD-6613 — a spell, a thing or a skill on a button (2026-12-30)
 
-Options, Controls, Controls: A Direct. Load a game with a mage who has potions, a worn weapon and some gold, and press a pad button.
+Options, Controls, Controls: Pad Interface. Load a game with a mage who has potions, a worn weapon and some gold, and press a pad button.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

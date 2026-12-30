@@ -14,8 +14,8 @@ to move a row. All reasons are our conclusions [O]; where one rests on another g
 
 - **One frame.** LB and RB change the screen, B goes one step back, the prompts stand in one place, the focus is remembered.
 - **One window at a time** is a rule of the [mode stack](../../architecture/interface-modes.md): only a target choice, the quantity box and an order to a follower lie over another. The frame changes the window; it does not open two.
-- **Time.** By the original's rule only the game menu with its save and load lists stops time ([clocks §3.4](../../architecture/clocks-frame.md)); every other window lets the world run. For the pad schemes a pause setting for windows, wheels and target choices is
-  in the open pull request [#6413](https://github.com/Simarglok/arcanum-steamwoven/pull/6413) of [#1375](https://github.com/Simarglok/arcanum-steamwoven/issues/1375). A round of turn-based combat stops the game's time by itself.
+- **Time.** By the original's rule only the game menu with its save and load lists stops time ([clocks §3.4](../../architecture/clocks-frame.md)); every other window lets the world run. With the pad's interface the option Pad Pause stops it under windows, wheels and target choices
+  ([#1375](https://github.com/Simarglok/arcanum-steamwoven/issues/1375)). A round of turn-based combat stops the game's time by itself.
 - **Text.** At 1920 × 1080 the usual font of the kept windows has a nominal 21.6 px; the exceptions are named in the row ([rules](rules.md#text)).
 - **Both rule modes, HD on and off.** The pad's screens show the state and send the same commands. Where a rule differs by mode the rule answers, not the screen ([rule modes](../../world/rule-modes.md)).
 
@@ -98,14 +98,14 @@ to move a row. All reasons are our conclusions [O]; where one rests on another g
 
 ## What the pad does today
 
-Read in `src/Arcanum.Input.Godot/GodotInputAdapter.cs`, `src/Arcanum.Godot/TerrainViewerWorld.cs`, `src/Arcanum.Godot/Input/TerrainViewerStickWalk.cs` and the windows' own files:
+With a pad in hand the game has the [interface built from these pages](../../input/controller-schemes.md#the-gamepad-interface-arc-gpad-6592). What follows holds with Controls: Original Windows, and was the state before it. Read in `src/Arcanum.Input.Godot/GodotInputAdapter.cs`, `src/Arcanum.Godot/TerrainViewerWorld.cs`, `src/Arcanum.Godot/Input/TerrainViewerStickWalk.cs` and the windows' own files:
 
-- The left stick walks the hero through the game's own walk, the right stick moves the view, the triggers zoom. This works whatever the option Controls says.
+- The left stick walks the hero through the game's own walk, the right stick moves the view, the triggers zoom. With the pad's own interface the triggers do other things.
 - In the windows A accepts and B closes. The D-pad moves the focus up and down in inventory, trade, services, reading, sleep, dialogue, menus and the save list; sheet, schematics and world map have no focus to move. Left and right do nothing. LB and RB turn the logbook's pages.
 - In the quit question A answers yes and B no. In the notice of an unusable HD pack A continues with the original graphics and B closes the game. The pad does nothing behind these two boxes ([#6428](https://github.com/Simarglok/arcanum-steamwoven/issues/6428)).
 - Menu opens the diagnostic palette when no window is open.
 - In the world A does nothing: no target, no talk, no attack, no window can be opened.
-- Built beneath it: recognising the device in hand, the signs of five families of pads, a prompt line, the settings and the test log ([controller schemes](../../input/controller-schemes.md)). The schemes A, B and C themselves are not built.
+- Built beneath it: recognising the device in hand, the signs of five families of pads, a prompt line, the settings and the test log ([controller schemes](../../input/controller-schemes.md)). The schemes A, B and C were never built and are gone. With Original Windows the pad gets no prompts.
 
 ## What a new layout must not lose
 

@@ -1,6 +1,6 @@
 ## ARC-GPAD-6603 — the pages, the logbook and the quantity box with the gamepad (2026-12-29)
 
-On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. Only the logbook and the quantity box have their new picture. The other seven pages still show the window of the original: the bag comes with [#6604](https://github.com/Simarglok/arcanum-steamwoven/issues/6604).
+On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: Pad Interface. Only the logbook and the quantity box have their new picture. The other seven pages still show the window of the original: the bag comes with [#6604](https://github.com/Simarglok/arcanum-steamwoven/issues/6604).
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

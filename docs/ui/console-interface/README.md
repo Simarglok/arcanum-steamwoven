@@ -1,8 +1,8 @@
 # The gamepad interface: concept pages
 
 Epic [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417). The game gets a second interface for the gamepad. It is thought through on paper
-first: references and rules, the inventory of our screens, layouts, a prototype, and only then graphics and code. **Nothing on these pages is implemented**;
-what the pad does today is in [screens](screens.md#what-the-pad-does-today).
+first: references and rules, the inventory of our screens, layouts, a prototype, and only then graphics and code. The pages of the plan are built
+and work without a setting as soon as a pad is in hand; what each does is in [the pad's page](../../input/controller-schemes.md#the-gamepad-interface-arc-gpad-6592).
 
 | Page | What it holds | Issue |
 | --- | --- | --- |

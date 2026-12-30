@@ -1,6 +1,6 @@
 ## ARC-GPAD-6619 — the schematics with the gamepad (2026-12-30)
 
-On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. The page is behind View, next to the spells. The hero needs a degree in one craft, better two, and the parts of one schematic.
+On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: Pad Interface. The page is behind View, next to the spells. The hero needs a degree in one craft, better two, and the parts of one schematic.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
