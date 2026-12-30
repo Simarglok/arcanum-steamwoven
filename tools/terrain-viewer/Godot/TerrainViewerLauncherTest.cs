@@ -560,7 +560,13 @@ public partial class ViewerToolsApp
             await LauncherEffectsSmokeAsync(Require);
             await LauncherFontsSmokeAsync(Require);
             _prepareTask = null;
-            panel.PlayForSelfTest();
+            // A on Play, as a player with nothing but a gamepad starts the game.
+            foreach (var down in new[] { true, false })
+            {
+                if (down) panel._contents.FindChildren("Play", "Button", true, false).OfType<Button>().Single().GrabFocus();
+                GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = down, Device = SimulatedPadId });
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
             if (_prepareTask is { } preparing) await preparing;
             // The launcher's HD Off: the game has no switch and nothing of HD in it. (ARC-UI-6534)
             Require(System.Environment.GetEnvironmentVariable("ARC_HD_PACK") is { Length: > 0 } || !_hdSwitchOffered && !InterfaceHd.Enabled && InterfaceHd.Pack is null && _canvas?.HdSource?.Pack is null && !StripGlow.On, "HD Off started the pure Original look");

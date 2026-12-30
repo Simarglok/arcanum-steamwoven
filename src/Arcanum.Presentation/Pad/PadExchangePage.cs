@@ -299,12 +299,12 @@ public class PadExchangePage(IPadExchangePort exchange, PadPageFrame frame, bool
     {
         const double gap = 6;
         PadElement Trigger(string id, double x, PromptTrigger trigger) => new(id, PadElementKind.Label, new(x, HeadTop, Sign, HeadHeight)) { Trigger = trigger };
-        PadElement Name(string id, double x, double width, string text, bool open) => new(id, PadElementKind.Entry, new(x, HeadTop, width, HeadHeight), text, 26) { TakesFocus = false, Centred = true, Marked = open };
+        PadElement Name(string id, double x, double width, string text, bool open, PromptTrigger trigger) => new(id, PadElementKind.Entry, new(x, HeadTop, width, HeadHeight), text, 26) { TakesFocus = false, Centred = true, Marked = open, Tap = open ? null : new(Trigger: trigger) };
         var (title, theirs, yours) = Names(view);
         yield return Trigger("their sign", Left, PromptTrigger.Left);
-        yield return Name("their name", Left + Sign + gap, ListWidth - Sign - gap, exchange.Partner, !mine);
+        yield return Name("their name", Left + Sign + gap, ListWidth - Sign - gap, exchange.Partner, !mine, PromptTrigger.Left);
         yield return new("title", PadElementKind.Title, new(Panel.X, HeadTop, Panel.Width, HeadHeight), title, 34) { Centred = true };
-        yield return Name("my name", Grid.X, Grid.Width - Sign - gap, "Your bag", mine);
+        yield return Name("my name", Grid.X, Grid.Width - Sign - gap, "Your bag", mine, PromptTrigger.Right);
         yield return Trigger("my sign", Grid.Right - Sign, PromptTrigger.Right);
         if (exchange.Companions is { Count: > 1 } all)
         {

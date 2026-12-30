@@ -314,7 +314,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         var name = Answers is null ? string.Empty : live.ItemName(item);
         (_end, _scripted) = (null, false);
         var used = InHand(item, source, shift, ownWindow);
-        NoteEnd(item, name, used.Step is { } step ? EndOf(step) : used.Gate == AreaItemUseGate.NotHeroTurn ? AreaUseEnd.NotYourTurn : AreaUseEnd.NotUsed);
+        NoteEnd(item, name, used.Step is { } step ? EndOf(step) : used.Gate switch { AreaItemUseGate.NotHeroTurn => AreaUseEnd.NotYourTurn, AreaItemUseGate.Throw when ownWindow => AreaUseEnd.Choosing, _ => AreaUseEnd.NotUsed });
         // ARC-DEV-336: the log says whether the item's facts read (an item whose facts do not read is refused with the same gate as one without the use flag).
         if (used.Step is null) live.Log($"ARC-UI-025 use item={item} source={source} gate={used.Gate} facts={(used.FactsRead ? "read" : "missing")}");
         return used;

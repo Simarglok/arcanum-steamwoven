@@ -17,8 +17,8 @@ namespace Arcanum.Presentation;
 /// The settings the original registers keep the original's names and value shape (OP5, <see cref="AreaOptionTable"/>): <c>difficulty</c> 0–2,
 /// <c>turn-based</c> and <c>auto attack</c> and <c>always run</c> and <c>violence filter</c> (ARC-UI-1737) 0 or 1, <c>brightness</c> 0–9 (ARC-UI-1737), <c>text floaters</c> 0–2, <c>float speed</c> 0–10 and the three
 /// volumes <c>effects volume</c>, <c>voice volume</c> and <c>music volume</c> 0–10. The project's own settings have project names:
-/// <c>pad scheme</c> (<c>off</c>, <c>direct</c>, <c>pointer</c>), <c>touch scheme</c> (<c>off</c>, <c>touchpad</c>) and <c>prompt style</c> (<c>auto</c>, <c>xbox</c>,
-/// <c>playstation</c>, <c>nintendo</c>, <c>steamdeck</c>; ARC-GPAD-1374, the controller scheme choice of <see cref="ControlSchemeSettings"/>),
+/// <c>controls</c> (<c>gamepad</c>, <c>original</c>), <c>combat mode chosen</c> (0 or 1) and <c>prompt style</c> (<c>auto</c>, <c>xbox</c>,
+/// <c>playstation</c>, <c>nintendo</c>, <c>steamdeck</c>; ARC-GPAD-1374, the pad's settings of <see cref="ControlSchemeSettings"/>),
 /// <c>hd</c> (0 or 1, ARC-UI-2174: the one HD setting: the HD interface art and fonts and the relit lighting together; ARC-UI-3142: HD On is the Steamwoven interface, and an old <c>generated interface</c> line is not read and is kept), <c>hd pack</c> (<c>auto</c>, <c>game</c>, <c>custom</c>), <c>hd pack path</c>, and <c>launcher</c> (the launcher object, <see cref="LauncherSettingsFile"/>). A line that is
 /// absent or has a value outside its range reads as that setting's default and no other setting changes (the old files lost a whole group
 /// to one bad value). A group is saved at once; a save writes only its own lines. The earlier <c>hd interface</c> and <c>visual profile</c> lines
@@ -66,14 +66,18 @@ public static class ViewerSettingsConfig
     public const string HdPackPath = "hd pack path";
     /// <summary>The line of the old HD graphics setting (ARC-UI-2174: no longer read or written; an old file keeps it).</summary>
     public const string VisualProfileLine = "visual profile";
-    public const string PadSchemeLine = "pad scheme";
-    public const string TouchSchemeLine = "touch scheme";
+    /// <summary>What a pad in hand plays with: <c>gamepad</c>, its own interface, also when the line is absent or has another word, or <c>original</c>.</summary>
+    public const string ControlsLine = "controls";
+    /// <summary>The lines of the three schemes the line <see cref="ControlsLine"/> replaced: no longer read or written; an old file keeps them. Every save wrote them, so their <c>off</c> tells no choice.</summary>
+    public const string PadSchemeLine = "pad scheme", TouchSchemeLine = "touch scheme";
+    /// <summary>The player chose the combat mode, 0 or 1. A file with a <see cref="TurnBased"/> line and without this one is older than the mark and counts as chosen.</summary>
+    public const string CombatModeChosen = "combat mode chosen";
     public const string PromptStyleLine = "prompt style";
-    /// <summary>The pad schemes' switches: the pause 0 or 1, the holds <c>hold</c> or <c>toggle</c>, the gait by <c>tilt</c> or <c>switch</c>, the wait of the answers <c>off</c>, <c>quarter</c> or <c>half</c> (of a second), the near slots <c>always</c> or in a <c>fight</c>, the sticks 0 to 10 with 5 as the normal value.</summary>
+    /// <summary>The pad's switches: the pause 0 or 1, the holds <c>hold</c> or <c>toggle</c>, the gait by <c>tilt</c> or <c>switch</c>, the wait of the answers <c>off</c>, <c>quarter</c> or <c>half</c> (of a second), the near slots <c>always</c> or in a <c>fight</c>, the sticks 0 to 10 with 5 as the normal value.</summary>
     public const string PadPauseLine = "pad pause", PadHoldsLine = "pad holds", PadGaitLine = "pad gait", AnswersWaitLine = "answers wait", NearSlotsLine = "near slots", LeftDeadzoneLine = "left stick deadzone", LeftSensitivityLine = "left stick sensitivity",
         RightDeadzoneLine = "right stick deadzone", RightSensitivityLine = "right stick sensitivity";
 
-    private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, HdScreenLine, WorldZoom, StripGlow, GlowStrength, GlowLamps, GlowHealth, GlowFatigue, GlowSmooth, GroundLight, ObjectLight, PeopleLight, HdPack, HdPackPath, PadSchemeLine, TouchSchemeLine, PromptStyleLine,
+    private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, CombatModeChosen, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, HdScreenLine, WorldZoom, StripGlow, GlowStrength, GlowLamps, GlowHealth, GlowFatigue, GlowSmooth, GroundLight, ObjectLight, PeopleLight, HdPack, HdPackPath, ControlsLine, PromptStyleLine,
         PadPauseLine, PadHoldsLine, PadGaitLine, AnswersWaitLine, NearSlotsLine, LeftDeadzoneLine, LeftSensitivityLine, RightDeadzoneLine, RightSensitivityLine];
     private static readonly string[] AudioLines = [EffectsVolume, VoiceVolume, MusicVolume];
 
@@ -134,8 +138,8 @@ public static class ViewerSettingsConfig
             WorldZoomStep = read.Get(WorldZoom) is { } zoomText && int.TryParse(zoomText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var zoomStep) && zoomStep is >= 1 and <= SteamwovenWorldZoom.MaxStep ? zoomStep : SteamwovenWorldZoom.Automatic,
             HdPackSource = HdPackSourceResolver.TryParseMode(read.Get(HdPack)?.ToLowerInvariant(), out var mode) ? mode : defaults.HdPackSource,
             HdPackPath = folder,
-            Pad = Choice(read, PadSchemeLine, defaults.Pad),
-            Touch = Choice(read, TouchSchemeLine, defaults.Touch),
+            CombatModeChosen = Flag(read, CombatModeChosen) ?? read.Has(TurnBased),
+            Control = Choice(read, ControlsLine, defaults.Control),
             Prompts = Choice(read, PromptStyleLine, defaults.Prompts),
             PadPreferences = new(Flag(read, PadPauseLine) ?? defaults.PadPreferences.PauseRealTime, Choice(read, PadHoldsLine, defaults.PadPreferences.Holds))
             {
@@ -189,7 +193,7 @@ public static class ViewerSettingsConfig
             new(WorldZoom, settings.WorldZoomStep is >= 1 and <= SteamwovenWorldZoom.MaxStep ? Number(settings.WorldZoomStep) : "auto"),
             .. EffectChanges(settings.HdEffects),
             new(HdPack, HdPackSourceResolver.ModeName(settings.HdPackSource)), new(HdPackPath, path),
-            new(PadSchemeLine, Choice(settings.Controls.Pad)), new(TouchSchemeLine, Choice(settings.Controls.Touch)), new(PromptStyleLine, Choice(settings.Controls.Prompts)),
+            new(CombatModeChosen, Flag(settings.CombatModeChosen)), new(ControlsLine, Choice(settings.Controls.Choice)), new(PromptStyleLine, Choice(settings.Controls.Prompts)),
             new(PadPauseLine, Flag(pad.PauseRealTime)), new(PadHoldsLine, Choice(pad.Holds)), new(PadGaitLine, Choice(pad.Gait)), new(AnswersWaitLine, Choice(pad.AnswersWait)), new(NearSlotsLine, Choice(pad.NearSlots)),
             new(LeftDeadzoneLine, Number(pad.LeftStick.Deadzone)), new(LeftSensitivityLine, Number(pad.LeftStick.Sensitivity)),
             new(RightDeadzoneLine, Number(pad.RightStick.Deadzone)), new(RightSensitivityLine, Number(pad.RightStick.Sensitivity)),
@@ -239,7 +243,7 @@ public static class ViewerSettingsMigration
     {
         ArgumentNullException.ThrowIfNull(legacy);
         var changes = new List<ArcanumConfigChange>();
-        if (legacy.Game is { } game && AreaGameSettingsCodec.Deserialize(game) is { } settings) changes.AddRange(ViewerSettingsConfig.GameChanges(settings));
+        if (legacy.Game is { } game && AreaGameSettingsCodec.Deserialize(game) is { } settings) changes.AddRange(ViewerSettingsConfig.GameChanges(settings with { CombatModeChosen = true }));
         if (legacy.Audio is { } audio && AudioVolumesCodec.Deserialize(audio) is { } volumes) changes.AddRange(ViewerSettingsConfig.AudioChanges(volumes));
         if (legacy.AlwaysRun?.Trim() is ("on" or "off") and var run) changes.AddRange(ViewerSettingsConfig.AlwaysRunChanges(run == "on"));
         // ARC-UI-2174: the old visual profile file is not imported (HD graphics is no longer a setting; the game file's hdInterface is the HD value).

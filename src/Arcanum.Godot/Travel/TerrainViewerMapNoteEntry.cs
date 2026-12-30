@@ -15,10 +15,11 @@ public partial class TerrainViewerApp
     private (object? Art, object? Font)? _mapNoteShown;
     private int _mapNoteShownRevision = -1;
 
-    /// <summary>The window's questions to the host (set once with the panel): whether the strip can run the entry now, and the radio group's marker.</summary>
+    /// <summary>The window's questions to the host (set once with the panel): whether the strip can run the entry now, whether the rules give a quill, and the radio group's marker.</summary>
     private void BindMapNoteEntry(AreaWorldMapPanel panel)
     {
         panel.NoteEntryAvailable = () => WorldMapOpen && _gameBarPanel is { Visible: true } && MapNoteReady();
+        panel.QuillInReach = () => _areaSession is { Rules.Interface.MapQuillUnreachable: false };
         panel.NoteMarkerType = () => _mapNote.Marker;
     }
 

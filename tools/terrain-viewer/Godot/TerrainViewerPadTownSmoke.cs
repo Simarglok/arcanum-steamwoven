@@ -75,6 +75,12 @@ public partial class ViewerToolsApp
         async Task NoteRound(string look, Func<IReadOnlyList<string>> kept)
         {
             var before = kept().Count;
+            if (session.Rules.Interface.MapQuillUnreachable)
+            {
+                await Press(JoyButton.RightStick);
+                Require(kept().Count == before && _pad.Layers.Top is PadMapCursor && !View().EditingNote && !View().QuillActive && !_pad.Layers.Top.Can("note", null), $"{look}: R3 writes no note: {_pad.Layers.Top.Layer.Id}");
+                return;
+            }
             await Press(JoyButton.RightStick); await Type("mill");
             Require(kept().Count == before + 1 && kept()[^1] == "Mill", $"{look}: the session keeps the note: {string.Join(", ", kept())}");
             Require(_pad.Canvas!.Marks.Any(mark => mark.Text == "Mill"), $"{look}: the note under the cursor is read");
@@ -88,7 +94,7 @@ public partial class ViewerToolsApp
             ResetControllersForSelfTest();
             (_controllerClockForSelfTest, _worldFocusSimulationForSelfTest, _worldFocused, _gameBarForSelfTest) = (() => clock, true, true, true);
             SelectSimulatedPadForSelfTest();
-            _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             for (long until = 0; _gameBarPanel is not { Visible: true } && SmokeWaiting(ref until);) await Frames(1);
             // Standing where he stands, the hero is on the stage's own clock.
             AreaSmokePlace(new AreaMapRuntime(area.Snapshot, grid.Snapshot, grid.Chart), grid.State.CommittedCell);
@@ -117,7 +123,7 @@ public partial class ViewerToolsApp
                 await Focus("note 200"); await Press(JoyButton.A);
                 Require(_townWaypoints.Count == 0 && _worldMapArtTask!.Result.Refusal(AreaWorldMapMessages.Of(AreaTownWaypointRefusal.Blocked)) is { } words && Told() == words.Title, $"{look}: no way leads so far, in the game's words: '{Told()}'");
                 await Press(JoyButton.RightStick);
-                Require(Told() == "This note cannot be edited." && !View().EditingNote && !View().QuillActive, $"{look}: the game keeps the note of a thing: '{Told()}'");
+                Require(Told() == "This note cannot be edited." == (mode == RuleMode.Steamwoven) && !View().EditingNote && !View().QuillActive, $"{look}: the game keeps the note of a thing, and says so where there is a quill: '{Told()}'");
 
                 // A place near the hero that a way leads to; the picture of a tile is twenty pixels wide and ten high.
                 var (hero, here) = (View().TownParty, PcCell());
@@ -211,6 +217,8 @@ public partial class ViewerToolsApp
                     foreach (var (dx, dy) in new[] { (-60, 40), (10, 90), (120, 60) }) _townWaypoints.Add((x + dx, y + dy), (x + dx, y + dy), (0, 0), (_, _) => true);
                     await focus("note 200"); await Save("way");
                     await press(JoyButton.X); await Save("cursor");
+                    require(_areaSession!.SelectRules(RuleMode.Original) != GameSessionDisposition.Rejected, "Original chosen"); await Save("cursor-original-rules");
+                    require(_areaSession.SelectRules(RuleMode.Steamwoven) != GameSessionDisposition.Rejected, "Steamwoven chosen");
                     await press(JoyButton.RightStick); await Save("menu");
                     await press(JoyButton.B); await press(JoyButton.B);
                     await mouse(); await Save("mouse");

@@ -1,6 +1,6 @@
 ## ARC-GPAD-6615 — the turn with the gamepad (2026-12-30)
 
-Options, Controls, Controls: A Direct; Default Combat Mode: Turn Based. Load a game near foes who are not much stronger than the hero, then begin a fight.
+Options, Controls, Controls: Pad Interface; Default Combat Mode: Turn Based. Load a game near foes who are not much stronger than the hero, then begin a fight.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

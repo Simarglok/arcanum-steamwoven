@@ -4,7 +4,7 @@ The first group of the gamepad interface, on the ROG Ally X or with a pad at the
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
-| 1 | Options, Controls, Controls: A Direct. In the world press Menu, then Menu again; the same with B. | The game menu opens in its usual picture with one more line, "Quick Save"; prompts stand at the bottom right. Menu and B both close it. The grey diagnostic palette does not come. | open |
+| 1 | Options, Controls, Controls: Pad Interface. In the world press Menu, then Menu again; the same with B. | The game menu opens in its usual picture with one more line, "Quick Save"; prompts stand at the bottom right. Menu and B both close it. The grey diagnostic palette does not come. | open |
 | 2 | In the menu choose Options. Up and down, left and right; hold right on a volume; LB and RB. | Left and right change the value at once, a held slider goes on. LB and RB turn the page. B leads back to the menu. | open |
 | 3 | Menu, Quick Save. Then Menu, Load Game. | The menu closes and the message of the quick save comes. The quick save stands in the list, and its picture shows the game without the menu. | open |
 | 4 | Menu, Save Game, up to the first row, A. | The game is saved without a name being asked for. | open |

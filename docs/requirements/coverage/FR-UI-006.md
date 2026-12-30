@@ -12,7 +12,7 @@ the HD row (ARC-UI-2174: one Off/On value for the interface art, fonts and relit
 
 In the palette: Always Run, three volumes, Legacy/HD, zoom, input axes and sensitivity.
 
-ARC-GPAD-1374, ARC-GPAD-1463: the Controls line (Original, A Direct, B Pointer, C Touch+pad) and the Prompt style line of the page Controls, project lines saved with the game settings and switched at run time with no restart; the page also holds the pad's pause, holds and stick sliders (ARC-GPAD-1375, [page](../../input/controller-schemes.md#pause-holds-and-sticks-arc-gpad-1375)).
+ARC-GPAD-1374, ARC-GPAD-1463: the Controls line (Pad Interface, Original Windows; [ARC-GPAD-6626](../../input/controller-schemes.md#the-gamepad-interface-arc-gpad-6592)) and the Prompt style line of the page Controls, project lines saved with the game settings and switched at run time with no restart; the page also holds the pad's pause, holds and stick sliders (ARC-GPAD-1375, [page](../../input/controller-schemes.md#pause-holds-and-sticks-arc-gpad-1375)).
 
 Text Duration sets how long a text bubble stays (ARC-UI-1997), and the violence filter, brightness, combat taunts, automatic weapon switch and follower skills have their lines and readers (ARC-UI-1737, ARC-AI-1527, `AreaGameOptions`).
 

@@ -2,7 +2,7 @@ using Arcanum.Input;
 
 namespace Arcanum.World;
 
-/// <summary>What the interface has open, as the pause rules of a pad scheme see it (<see cref="PadPauseRules"/>).</summary>
+/// <summary>What the interface has open, as the pause rules of the pad see it (<see cref="PadPauseRules"/>).</summary>
 public static class AreaPadPause
 {
     /// <param name="top">The interface mode on top of the stack.</param>

@@ -34,7 +34,7 @@ admitted interval, so one game hour per 7.5 real minutes) and holds a `Menu` pau
 while the Esc menu is open (the diagnostic palette and a dialog do not pause it, ARC-DEV-126), releasing only a Menu pause it holds
 (a Menu pause already on the session when the driver binds, as after a restore, counts
 as held; User or TurnBased pauses are left alone); resume has no catch-up. Time keeps
-flowing while the window is unfocused or minimised: only the Esc menu (and a save or load list) pauses it; no other window does (ARC-DEV-126, MIG12 S7), except for a pad scheme ([its pause](../input/controller-schemes.md#pause-holds-and-sticks-arc-gpad-1375)). **Game time +1 hour** is an explicit wait (`ExplicitWait`) that also
+flowing while the window is unfocused or minimised: only the Esc menu (and a save or load list) pauses it; no other window does (ARC-DEV-126, MIG12 S7), except for the pad interface ([its pause](../input/controller-schemes.md#pause-holds-and-sticks-arc-gpad-1375)). **Game time +1 hour** is an explicit wait (`ExplicitWait`) that also
 works during that pause. After every clock change that crosses an hour, and after a
 sector change, the selection is re-applied and recorded in the session
 (`RecordLighting`), so a session capture carries the time and the scheme selected for

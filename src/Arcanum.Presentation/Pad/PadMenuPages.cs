@@ -9,7 +9,8 @@ public interface IPadMenuPort
     /// <summary>The open menu; null while none shows.</summary>
     AreaMainMenu? Menu { get; }
     /// <summary>Runs a step of the menu as a key does, and the command it gives.</summary>
-    void Run(Func<AreaMenuCommand> step);
+    /// <param name="cancels">The step leads back, so it also takes back a choice that waits for its map.</param>
+    void Run(Func<AreaMenuCommand> step, bool cancels = false);
     /// <summary>The open list of saves; null while none shows.</summary>
     AreaSaveList? Saves { get; }
     void Run(Func<AreaSaveCommand> step);
@@ -18,8 +19,8 @@ public interface IPadMenuPort
 }
 
 /// <summary>
-/// The game menu and its options. The picture and the focus are those of the original's window, which the menu keeps itself, so this layer draws only its prompts.
-/// In the options left and right change what is in focus, and LB and RB turn the page.
+/// The game menu, the main menu with its windows up to a new game, and the options. The picture and the focus are those of the original's window, which the menu keeps itself, so this layer
+/// draws only its prompts. Left and right change what is in focus in the options and in the window of a new character, and go through the ready heroes; LB and RB turn the page of the options.
 /// </summary>
 public sealed class PadMenuPage(IPadMenuPort game) : IPadPage
 {
@@ -28,8 +29,8 @@ public sealed class PadMenuPage(IPadMenuPort game) : IPadPage
     public PadLayer Layer { get; } = new(PadPages.Menu, PadLayer.Row(Choose, "Choose", ControllerButtons.A), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B),
         PadLayer.Row(PageBefore, "Previous page", ControllerButtons.LB), PadLayer.Row(PageAfter, "Next page", ControllerButtons.RB));
 
-    /// <summary>The windows of the menu this page stands for. The main menu's others are not its own yet.</summary>
-    public static bool Shows(AreaMenuWindow window) => window is AreaMenuWindow.InPlay or AreaMenuWindow.InPlayLimited or AreaMenuWindow.Options;
+    /// <summary>The windows of the menu this page stands for: all but the editor, which is the page of the character.</summary>
+    public static bool Shows(AreaMenuWindow window) => window != AreaMenuWindow.CharacterEditor;
 
     // The answer to the quit question is its own page's.
     private AreaMainMenu? Open => game.Menu is { QuitPending: false } menu && Shows(menu.Window) ? menu : null;
@@ -38,9 +39,19 @@ public sealed class PadMenuPage(IPadMenuPort game) : IPadPage
 
     public IReadOnlyList<PadElement> Elements() => [];
 
-    public bool Can(string action, string? focus) => Open is { } menu && (action is Choose or PadLayer.Back || Options(menu));
+    public object? Window => game.Menu?.Window;
 
-    public string Word(PromptEntry row, string? focus) => row.Id == Choose && Open is { } menu && OnControl(menu) ? "Change" : row.Text;
+    public bool Can(string action, string? focus) => Open is { } menu && (action == Choose || (action == PadLayer.Back ? Leaves(menu) : Options(menu)));
+
+    // The first window of the main menu has nothing behind it; its line Exit Game is the way out.
+    private static bool Leaves(AreaMainMenu menu) => menu.Window != AreaMenuWindow.Main;
+
+    public string Word(PromptEntry row, string? focus) => row.Id != Choose || Open is not { } menu ? row.Text : menu.Window switch
+    {
+        AreaMenuWindow.PickCharacter => "Start",
+        AreaMenuWindow.NewCharacter => menu.Focus switch { AreaMainMenu.NameRow => "Type a name", > AreaMainMenu.NameRow => row.Text, _ => "Next" },
+        _ => OnControl(menu) ? "Change" : row.Text,
+    };
 
     public void Do(string action, string? focus)
     {
@@ -51,15 +62,19 @@ public sealed class PadMenuPage(IPadMenuPort game) : IPadPage
     public bool Move(PadDirection direction, bool again)
     {
         if (Open is not { } menu) return true;
-        if (direction is PadDirection.Up or PadDirection.Down)
-            game.Run(() => { menu.Move(direction == PadDirection.Up ? -1 : 1, round: !again); return AreaMenuCommand.Nothing; });
+        if (direction is PadDirection.Up or PadDirection.Down && menu.Window != AreaMenuWindow.PickCharacter)
+            game.Run(() => { menu.Move(Step(direction), round: !again); return AreaMenuCommand.Nothing; });
+        else if (menu.Window == AreaMenuWindow.PickCharacter) game.Run(() => { menu.Browse(Step(direction)); return AreaMenuCommand.Nothing; });
+        else if (menu.Window == AreaMenuWindow.NewCharacter) { if (!again) game.Run(() => { menu.TurnCreationRow(Step(direction)); return AreaMenuCommand.Nothing; }); }
         // Held, only a slider goes on; a choice of a few words would only flicker.
         else if (OnControl(menu) && (!again || menu.Controls[menu.OptionsFocus].Kind == AreaOptionKind.Slider))
-            game.Run(() => menu.Change(menu.OptionsFocus, direction == PadDirection.Left ? -1 : 1));
+            game.Run(() => menu.Change(menu.OptionsFocus, Step(direction)));
         return true;
     }
 
-    public bool GoBack() { if (Open is { } menu) game.Run(menu.GoBack); return true; }
+    private static int Step(PadDirection direction) => direction is PadDirection.Up or PadDirection.Left ? -1 : 1;
+
+    public bool GoBack() { if (Open is { } menu && Leaves(menu)) game.Run(menu.GoBack, cancels: true); return true; }
 }
 
 /// <summary>The list of saves, to save or to load. As with the menu the picture and the chosen row are the original's window's.</summary>
@@ -101,10 +116,12 @@ public static class PadMenuQuestions
     /// <param name="game">The game whose menu and saves ask.</param>
     /// <param name="close">The text of the question of the closed window while it asks, and its answer.</param>
     /// <param name="pack">The text of the box of an unusable HD pack while it is open, and its answer.</param>
-    public static PadQuestionPage[] All(IPadMenuPort game, (Func<string?> Text, Action<bool> Answer) close, (Func<string?> Text, Action<bool> Answer) pack) =>
+    /// <param name="death">The text of the question after the hero's death while it asks, and its answer. The rules Original never ask it.</param>
+    public static PadQuestionPage[] All(IPadMenuPort game, (Func<string?> Text, Action<bool> Answer) close, (Func<string?> Text, Action<bool> Answer) pack, (Func<string?> Text, Action<bool> Answer) death) =>
     [
         new("close the program", firstLoses: true, () => close.Text() is { } text ? new("Quit", text, "Quit", "Go on") : null, close.Answer),
         new("HD pack", firstLoses: false, () => pack.Text() is { } text ? new("HD pack problem", text, "Continue", "Close game") : null, pack.Answer),
+        new("the hero's death", firstLoses: false, () => death.Text() is { } text ? new("The hero is dead", text, "Load", "Main menu") : null, death.Answer),
         Save(game), Quit(game),
     ];
 

@@ -83,6 +83,9 @@ public partial class AreaMenuArtView : Control
     /// <summary>True when the art is set and <paramref name="window"/> is one this look draws.</summary>
     public bool Draws(AreaMenuWindow window) => _font is not null && AreaMenuArtLayout.Background(window) is { } art && _backgrounds.ContainsKey(art);
 
+    /// <summary>Lights the focused label again after the pointer had taken the light: the gamepad is in hand.</summary>
+    internal void LightFocus() { _hovered = _focus; QueueRedraw(); }
+
     /// <summary>Shows <paramref name="window"/> with its shown labels; <paramref name="focus"/> is the menu's focused button (-1 or
     /// below for none, as the options window's focus on a control). ARC-UI-061: <paramref name="controls"/> are the options page's shown
     /// controls (drawn with <see cref="SetControlArt"/>'s art), <paramref name="controlFocus"/> the focused one (-1 none).</summary>

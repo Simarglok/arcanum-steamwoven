@@ -28,7 +28,7 @@ public partial class AreaNewCharacterArtView : Control
     internal AreaNewCharacterView? _view;
     internal Texture2D? _portrait;
     private int _focus = -1;
-    private bool _focusLit;
+    internal bool _focusLit;
     internal AreaNewCharacterArtButton? _hovered, _pressed;
     private bool _overName, _pressedName;
     internal AreaNewCharacterHover _hover;
@@ -189,6 +189,9 @@ public partial class AreaNewCharacterArtView : Control
         HintChanged?.Invoke(null);
         QueueRedraw();
     }
+
+    /// <summary>Lights the focused row again after the pointer had darkened it: the gamepad is in hand.</summary>
+    internal void LightFocus() { _focusLit = true; QueueRedraw(); }
 
     public override void _GuiInput(InputEvent input)
     {

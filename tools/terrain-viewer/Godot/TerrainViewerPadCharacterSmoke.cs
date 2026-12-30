@@ -167,7 +167,7 @@ public partial class ViewerToolsApp
         {
             ResetControllersForSelfTest();
             _controllerClockForSelfTest = () => clock;
-            _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             if (SheetOpen) EndSheet();
             OpenFollowerSheet(order[0]);
             await Press(JoyButton.LeftStick);

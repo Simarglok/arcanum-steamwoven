@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer;
 /// <summary>
 /// The choice of a target in the client: what is meant now, where it is drawn, and the press. What fits, the chance and the warnings are <see cref="ViewerPadChoiceAsks"/>'s, who asks what the mouse's press asks.
 /// </summary>
-internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld world) : IPadChoicePort
+internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld world, ViewerPadTurn turn) : IPadChoicePort
 {
     // What fits, and what is told of the meant one, is asked anew after so many seconds; a press and a step ask at once.
     private const double ListAgain = .25, TellAgain = .15;
@@ -24,6 +24,8 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
     private double _now, _listedAt, _toldAt;
     private (PadChoiceAim Aim, ulong Mask)? _toldFor;
     private IReadOnlyList<(string, string)> _told = [];
+    // What a throw takes of the turn, asked with what is told.
+    private PadTurnFromHere _takes;
 
     public PadChoiceView? View { get; private set; }
     public IReadOnlyList<PadBox> KeepInView => world.KeepInView;
@@ -76,7 +78,7 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
     public void Close()
     {
         if (_open is null) return;
-        (_open, View, _toldFor, _told) = (null, null, null, []);
+        (_open, View, _toldFor, _told, _takes) = (null, null, null, [], default);
         _foes.Clear(); _choice.Clear(); _near.Clear();
     }
 
@@ -133,7 +135,7 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
         // The plate leaves the ground it speaks of free.
         if (target is not null && aim.Mark is not null) target = target with { Body = PadBox.Around(area) };
         View = new(open.Title, things > 0 ? ground ? "a target, or a place with the left stick" : "a target" : ground ? "a place on the ground" : "nothing fits here",
-            asks.AnotherHasTheTurn ? PadTargetWords.NotYourTurn : new(ViewerPadChoiceAsks.Word(open.For), true), target, area)
+            asks.AnotherHasTheTurn ? PadTargetWords.NotYourTurn : PadTurnWords.FromHere(_takes, new(ViewerPadChoiceAsks.Word(open.For), true)), target, area)
         {
             Ground = ground, Things = things > 0, Others = things > 1 || things == 1 && aim.Thing is null, OnGround = aim.Mark is not null, SparesParty = asks.SparesParty(open),
         };
@@ -142,11 +144,17 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
     private PadWorldTarget? Target(ViewerPadChoiceOpen open, PadChoiceAim aim)
     {
         if (aim.Cell is not { } cell) return null;
-        if (_toldFor != (aim, open.Mask) || Math.Abs(_now - _toldAt) >= TellAgain) (_told, _toldFor, _toldAt) = ([.. asks.Told(open, aim.Thing?.Key, cell, _hero)], (aim, open.Mask), _now);
+        if (_toldFor != (aim, open.Mask) || Math.Abs(_now - _toldAt) >= TellAgain)
+        {
+            _takes = TakesOf(open);
+            (_told, _toldFor, _toldAt) = ([.. _takes.Lines, .. asks.Told(open, aim.Thing?.Key, cell, _hero)], (aim, open.Mask), _now);
+        }
         if (aim.Thing is { Key: { } key } thing && world.Shown(key, thing.Name, _now) is { } shown) return shown with { Lines = [.. _told, .. shown.Lines] };
         return new(aim.Thing is { } known ? known.Key ?? TerrainCanvas.ActorSentinel : default, aim.Thing?.Name ?? string.Empty, _told,
             aim.Thing is { Key: null } ? world.HeroBox(cell) : world.GroundBox(cell), world.RingOn(cell));
     }
+
+    private PadTurnFromHere TakesOf(ViewerPadChoiceOpen open) => open.For == PadChoiceFor.Throw ? turn.Throw : default;
 
     // A thing alone has only its ring.
     private PadBox[] Reach(ViewerPadChoiceOpen open, PadChoiceAim aim, (long X, long Y) cell)
@@ -168,6 +176,24 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
         if (Still() && ViewerPadChoiceAsks.TakesGround(_open!)) _choice.MoveMark(PadTarget.Vector(to), _choice.Aim.None ? StartOfMark(_open!) : _hero, world.InView);
     }
 
+    public bool PointAt(double x, double y)
+    {
+        if (!Still()) return false;
+        List();
+        var before = _choice.Aim;
+        AreaObjectKey?[] seen = [.. world.SeenAt(x, y, asks.Spares(_open!)).Select(key => (AreaObjectKey?)key)];
+        var ground = ViewerPadChoiceAsks.TakesGround(_open!);
+        // A trap in the ground has no picture: it is meant by its cell, as with the mouse.
+        if (seen.Any(_choice.Choose) || _open!.For == PadChoiceFor.Trap && world.CellAt(x, y) is { } on && _choice.ChooseOn(on)) return !world.InRound || Again();
+        // The hero has no body among the things: he is where he is drawn, behind everything the pointer finds there. The cells beside him lie under that too, so what can go to the ground asks for a second touch.
+        if (world.HeroAt(x, y, _hero) && _choice.Choose(null)) return !world.InRound && !ground || Again();
+        if (!ground || world.CellAt(x, y) is not { } cell || !world.InView(cell)) return false;
+        _choice.PutMark(cell);
+        return before.Mark == cell;
+
+        bool Again() => _choice.Aim.Thing?.Key == before.Thing?.Key && before.Thing is not null;
+    }
+
     public void Press()
     {
         if (!Still()) return;
@@ -176,6 +202,8 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
         List();
         var now = _choice.Aim;
         if (now.Cell is not { } cell || now.Thing?.Key != meant.Thing?.Key || now.Mark != meant.Mark) return;
+        // A throw the points do not pay for would lose the turn.
+        if (TakesOf(_open!).Refusal is not null) { _toldFor = null; return; }
         Godot.GD.Print($"Pad choice press: {_open!.For} at {(now.Thing is { } thing ? $"'{thing.Name}' {thing.Key?.SourceIndex}" : $"the cell {cell.X},{cell.Y}")}");
         asks.Press(now.Thing?.Key is { } key ? new(key, null) : new(null, world.ChartCell(cell)));
         _toldFor = null;

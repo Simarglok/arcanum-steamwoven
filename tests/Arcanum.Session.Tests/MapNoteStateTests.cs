@@ -57,6 +57,21 @@ public sealed class MapNoteStateTests
     }
 
     [TestMethod]
+    public void Notes_written_under_Steamwoven_stay_in_a_save_of_the_Original_rules_and_come_back()
+    {
+        using var owner = Create();
+        owner.RecordMapNotes(owner.Version, MapView, 201, [Note(200, "Gate")]);
+        owner.RecordTownNotes(owner.Version, 5, 201, [Note(200, "Smithy")]);
+        owner.SelectRules(RuleMode.Original);
+        using var original = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        original.SelectRules(RuleMode.Original);
+        using var back = Restore(Decode(GameSessionSnapshotCodec.Encode(original.Capture())));
+        back.SelectRules(RuleMode.Steamwoven);
+        Assert.AreEqual(("Gate", "Smithy"), (back.QueryMapNotes(MapView)!.Notes.Single().Text, back.QueryTownNotes(5)!.Notes.Single().Text));
+        Assert.AreEqual(GameSessionDisposition.Changed, back.RecordMapNotes(back.Version, MapView, 201, [Note(200, "Old gate")]).Disposition, "and can be changed again");
+    }
+
+    [TestMethod]
     public void The_notes_survive_the_snapshot_and_a_damaged_list_is_refused()
     {
         using var owner = Create();

@@ -3,6 +3,8 @@
 > The interface parts of this concept are being reworked in [the gamepad interface pages](../ui/console-interface/README.md) under [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417).
 > One concept was chosen: the schemes themselves will not be built and their open issues (#1371, #1378 to #1385, #1389 to #1391) are closed. What replaces each is in the
 > [plan](../ui/console-interface/game-plan.md#the-old-issues-of-the-three-schemes). The foundation described here is built and stays in use.
+>
+> **Today** ([ARC-GPAD-6626](https://github.com/Simarglok/arcanum-steamwoven/issues/6626)): the [gamepad interface](#the-gamepad-interface-arc-gpad-6592) works without a setting as soon as a pad is in hand. Sections 0 to 3, 5 and 6 are the record of the experiment, not the state of the game.
 
 Status: **concept accepted for building as an experiment** (owner request 2026-11-12), epic
 [#1371](https://github.com/Simarglok/arcanum-steamwoven/issues/1371). It defines three schemes that sit
@@ -36,7 +38,7 @@ Every scheme is an **input adapter** that emits the same semantic commands to th
 The foundation is a precondition for any fair comparison:
 
 1. **Scheme selector** in Options → Controls: `Original (mouse+keyboard)` always active;
-   `Pad scheme: A Direct / B Pointer`; `Touch: Off / C Touch+pad` (built as one Controls line: Original, A, B, C, [ARC-GPAD-1463](https://github.com/Simarglok/arcanum-steamwoven/issues/1463)). Switchable at run time without
+   `Pad scheme: A Direct / B Pointer`; `Touch: Off / C Touch+pad` (built as one Controls line, [ARC-GPAD-1463](https://github.com/Simarglok/arcanum-steamwoven/issues/1463), which has [two values](#foundation-in-the-viewer-arc-gpad-1374-merged-parts) today). Switchable at run time without
    restart, persisted in user settings. Defaults for the test: none — the test script chooses.
 2. **Active device detection** ("last meaningful input wins"; both devices always live):
    - pad becomes active on a button or a stick/trigger beyond the deadzone (drift ignored);
@@ -224,9 +226,8 @@ the focus-layer and window slices.
 
 The Godot-free parts of §0 live in `src/Arcanum.Input` and are tested in `tests/Arcanum.TerrainViewer.Tests`:
 
-- `ControlSchemeSettings` (§0.1): `Pad` Off/Direct/Pointer, `Touch` Off/TouchPad, `Prompts`
-  Auto/Xbox/PlayStation/Nintendo/SteamDeck; defaults are Off/Off/Auto; the lines live in the game's Options window (owner decision 2026-11-12, as the removed HD lines did: one `AreaOption` per line, saved in the game settings; [#1374](https://github.com/Simarglok/arcanum-steamwoven/issues/1374)); `OriginalActive` is always true, so no
-  value of the record can switch the original controls off. A foreign version gives the defaults and a value outside its
+- `ControlSchemeSettings` (§0.1): `Choice`, what a pad in hand plays with (`Gamepad`, the default, or `Original`), `Prompts`
+  Auto/Xbox/PlayStation/Nintendo/SteamDeck and the pad's switches. The mouse and keyboard are no value of it, so nothing can switch them off. A value outside its
   enum gives that field's default (`Validated`). The host owns storage: the saved game option lines (`AreaGameOptions`,
   [below](#foundation-in-the-viewer-arc-gpad-1374-merged-parts)).
 - `ActiveDeviceTracker` (§0.2): "last meaningful input wins" over `DeviceSignal`s with the host's own time. Pad:
@@ -246,35 +247,25 @@ The Godot-free parts of §0 live in `src/Arcanum.Input` and are tested in `tests
 
 ## Foundation in the viewer (ARC-GPAD-1374, merged parts)
 
-The viewer hosts the core (`src/Arcanum.Godot/Pad/ViewerPad.cs`, the Godot-free `ControllerFoundation` and
-`PromptStrip` in `src/Arcanum.Input`):
+The viewer hosts the core (`src/Arcanum.Godot/Pad/ViewerPad.cs`, the Godot-free `ControllerFoundation` in `src/Arcanum.Input`):
 
-- **Scheme selector.** One **Controls** line, the first line of the Options window's page Controls, before the Prompt style ([the page](#pause-holds-and-sticks-arc-gpad-1375)); owner request
-  2026-11-12: one line instead of three), in the main menu and in play, the pattern of the removed HD lines: Original, A Direct, B Pointer,
-  C Touch+pad (`ControlChoice`). C uses the pad itself for walking and hotkeys, so it is chosen instead of a pad scheme, not beside one; an
-  old settings file with both on reads as C. The glyph family override is the page's `Prompt style` line (Auto, Xbox, PlayStation,
-  Nintendo, Steam Deck). One `AreaOption` each (`ControlScheme`, `PromptStyle`; `AreaGameOptions.cs`), saved with the game settings as the lines `pad scheme`,
-  `touch scheme` (the line sets both) and `prompt style` of the one settings file (`ViewerSettingsConfig`; a missing or unknown word is that
-  line's default, Off, Off, Auto), applied at once with no restart; the original mouse and keyboard are not a value.
+- **The line Controls**, the first of the Options window's page Controls ([the page](#pause-holds-and-sticks-arc-gpad-1375)), says what a pad in hand plays with: **Pad Interface** (the default) or
+  **Original Windows** (`ControlChoice`). It is saved as the line `controls` (`gamepad`, `original`) of the one settings file (`ViewerSettingsConfig`); without the line, or with another word, it is Pad Interface. The lines `pad scheme` and
+  `touch scheme` of the three schemes are no longer read, and an old file keeps them. **An old choice of A, B, C or Off is not carried over:** every save of any setting wrote `off`, so it tells no choice of the player. The glyph family override is the `Prompt style` line
+  (`prompt style`: Auto, Xbox, PlayStation, Nintendo, Steam Deck). Both act at once with no restart.
 - **Device in hand.** Every input event of any pad (its device id, never assumed 0), the mouse, the keyboard and the touch screen
   goes to the `ActiveDeviceTracker` from `_Input` (`ObserveControllerInput`); `_Process` applies a change after the 250 ms
   hysteresis. The foundation holds no window or focus state, so a change of device or of a line resets no open window (checked in the
   options self-test and the options smoke). The glyph family is resolved each time from the name and GUID of the pad of the latest pad
   signal (`Input.GetJoyName/GetJoyGuid`), the `SteamDeck` environment variable and the Prompt style line.
-- **Prompt strip.** One line at the bottom of the screen (layer 90, ignores the mouse), empty while the mouse or keyboard is the active
-  device, so the original is unchanged (KM-01; no keyboard or mouse glyph is ever in a pad or touch line). With a pad in hand it names the
-  pad family and the scheme ("PlayStation pad - A Direct, unfinished", "Xbox pad - original controls (Options > Controls)"); with touch the same
-  ("Touch - C Touch+pad"). Once a scheme has prompts (`PromptBindings.ForPad/ForTouch`, none built yet: a prompt must never name an input
-  that does nothing) the line lists them per context (`Modal` is the bottom line of every window, `Target` the near-target prompt) with the
-  glyphs of the pad's family, rebound by the user's remaps (`PromptBindings.Remapped`, by prompt id; no remap setting is wired yet, and
-  `ControllerFoundation.SetRemap` is an internal test seam).
-- **Open, filed as issues:** the near-target prompt next to a highlighted world target needs the scheme's target highlight (with
-  [#1380](https://github.com/Simarglok/arcanum-steamwoven/issues/1380) and [#1382](https://github.com/Simarglok/arcanum-steamwoven/issues/1382));
-  the evidence log ([#1376](https://github.com/Simarglok/arcanum-steamwoven/issues/1376)) and the pause, hold and stick settings
+- **When a pad is in hand:** from the first press of any button, or a stick or trigger pushed beyond 0.3 of its way, once that stood for 250 ms. A pad that is only plugged in, or whose stick drifts inside the widest deadzone the page Controls allows (0.3), never is, so a mouse player keeps the original's windows beside it. A click or a key
+  takes it out of the hand after the same 250 ms; mouse motion does so when the pad rested for 2 s.
+- **Prompts** come from the rows of the pad's layers and stand on their canvas. Over a window without a layer of the pad they are one line at the bottom of the screen (layer 90, ignores the mouse), in the original's text font. The mouse, the keyboard and a finger have none. **With Original Windows the pad gets no prompts of ours**
+  while a game runs; the line that named the device and the scheme is gone. The main menu before a game keeps the pad's prompts with both values, so that the option can be reached.
+- **Open, filed as issues:** the evidence log ([#1376](https://github.com/Simarglok/arcanum-steamwoven/issues/1376)) and the pause, hold and stick settings
   ([below](#pause-holds-and-sticks-arc-gpad-1375)) are built. The strip on a real Deck and with a real pad
   of each family is checked by a person (human gate of #1374).
-  The evidence log's scheme and device fields follow the foundation (`TerrainViewerEvidence.cs`): the device in hand, and its scheme (a pad
-  plays by the Pad line, touch by the Touch line, Off on either and the mouse and keyboard are `original`).
+  The evidence log's scheme and device fields follow the foundation (`TerrainViewerEvidence.cs`): the device in hand, and `direct` while the pad's interface plays, else `original`. The tokens `pointer` and `touch-pad` stay for old logs.
 
 ## Evidence log (ARC-GPAD-1376, merged)
 
@@ -304,17 +295,17 @@ data folder, shown at start as `user=` in the run log).
 
 ## Pause, holds and sticks (ARC-GPAD-1375)
 
-The rules are in `src/Arcanum.Input` without Godot (table tests in `PadPreferencesTests`). They act only while a scheme is chosen and its own device is in hand:
-a pad for A, B and C, the touch screen for C. With the mouse or keyboard in hand, or with Controls on Original, nothing changes (KM-01).
+The rules are in `src/Arcanum.Input` without Godot (table tests in `PadPreferencesTests`). They act only while a pad is in hand
+and Controls is on Pad Interface. With the mouse or keyboard in hand, or with Original Windows, nothing changes (KM-01).
 
 - **Pause** (`PadPauseRules`, `PadPauseSurface`). While a radial, a target pick (spell, skill, item, follower order) or a window of the game is open, real
   time stops; it goes on at the close with no time caught up. The answer joins the menu's own reason in `WorldPause`, the one value both frame drivers get,
   so there is one pause path (FR-UI-008). A turn-based round is left alone. A rest and a world-map journey under way are not stopped, since they are the
   passing of time, nor is a theft under way in the steal window: the hero walks up and uses the skill in the world before the window answers. The death screen, a movie, the diagnostic palette and the bug report do not count. Taking the mouse while a window is open lets the
   world run on. The evidence log gets `pause-on` and `pause-off`; the Esc menu writes neither.
-- **Actions, holds and chords** (`PadActions` over `PromptBindings`). A scheme's table has one row for an action: its one button or one trigger, its prompt and
+- **Actions, holds and chords** (`PadActions` over `PromptBindings`). A layer's table has one row for an action: its one button or one trigger, its prompt and
   whether it is held. A row with two inputs is refused when the table is made, so no action needs a chord. Every held row works in both ways of `PadHoldMode`:
-  on while the input is down, or on from one press to the next. The prompt says "Hold" only in the first. A remap moves the input and the prompt together.
+  on while the input is down, or on from one press to the next. The prompt says "Hold" only in the first.
 - **Sticks** (`StickTuning`, one for each stick). Deadzone and sensitivity are sliders of 0 to 10; 5 is the normal value (deadzone 0.20, factor 1) and each
   step is 10 %, so the ends are half as much and half as much again. The keys on the same movement keep their speed.
 - **Settings** (`PadPreferences`). They are the player's and in no save: the lines `pad pause` (0 or 1, default 1), `pad holds` (`hold` or `toggle`),
@@ -324,13 +315,11 @@ a pad for A, B and C, the touch screen for C. With the mouse or keyboard in hand
   Deadzone and Right Speed. It is the same in both rule modes and with HD on and off, drawn by the window's own code with no new picture. The original has
   four words at y 221 + 40 × i; five at that step would run over the plaque's lower edge, so they stand at 213 + 34 × i.
 
-What a scheme's slice does with it: it gives `PromptBindings.ForPad` its rows; each frame it calls `Controllers.Actions.Update(Controllers.PadBindings, frame,
-Settings.Preferences.Holds, context, target)` and asks `Started`, `Active` and `Ended` by action id; it moves its cursor by
-`Settings.Preferences.LeftStick.Apply(raw)`; a radial sets `Controllers.RadialOpen`. No scheme has rows yet, so there is nothing to remap and no remap setting.
+There is no setting to remap a button.
 
-### The gamepad interface behind "A Direct" (ARC-GPAD-6592)
+### The gamepad interface (ARC-GPAD-6592)
 
-"A Direct" switches the unfinished gamepad interface of [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417) on; the prompt line says "unfinished". Its frame
+The gamepad interface of [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417) stands there [while a pad is in hand](#foundation-in-the-viewer-arc-gpad-1374-merged-parts), unless Controls is on Original Windows. No setting is needed (ARC-GPAD-6626). Its frame
 is built; [the world](#the-target-in-the-world-arc-gpad-6595) with the [HUD](#the-hud-arc-gpad-6599) over it, the [talk](#the-talk-arc-gpad-6597), the [menus, saves and questions](#menus-saves-and-questions-arc-gpad-6598), [reading](#reading-arc-gpad-6607) and the [frame of the pages](#the-pages-the-list-the-quantity-box-the-logbook-arc-gpad-6603) have layers of their own. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
 `src/Arcanum.Presentation/Pad`:
 
@@ -343,6 +332,13 @@ is built; [the world](#the-target-in-the-world-arc-gpad-6595) with the [HUD](#th
 - **A row with a held action** (`PromptEntry.HeldId`) acts when it is let go and starts the held action after 0.45 s, or after the time the row names (`HeldAfter`); the share so far fills its prompt and is gone when the button is let go early. With Pad Holds on Toggle nothing has to be held: it acts at the press, so the held action needs a row of its own. A row that can only be held now names its held action alone and leaves the tap to the next row on the button.
 - **Tests** play the layers with `PadDriver` and measure them by the [rules](../ui/console-interface/rules.md) with `PadLayerCheck` (`tests/Arcanum.Presentation.Tests/Pad`). A new page adds its way and its measuring there.
 
+#### Which fight a new game starts with (ARC-GPAD-6626)
+
+- **Rule** (`AreaGameSettings.ForNewGame`, owner 2026-12-28): a new game begun with the pad in hand starts with Default Combat Mode on Turn Based, as long as the player never chose the mode. The option shows it, and it stays for later games as any setting does. Both rule modes do the same: it is a setting of the player, no rule of the game.
+- **What is a choice:** a change of Default Combat Mode, or Space (and the pad's own switch, which is the same). It is marked by the line `combat mode chosen` of `arcanum.cfg`; every other save writes the mark as it was. A file that has `turn-based` but no mark is older and counts as chosen. A loaded round turns the setting on, as before, and is no choice.
+- **Never:** a chosen mode is not changed, a new game with the mouse or a key changes nothing, and neither a load nor a pad picked up in a running game switches anything.
+- **Check:** `ViewerSettingsConfigTests`, the stage `pad-start` (a new game with a pad and no setting touched).
+
 #### The canvas (ARC-GPAD-6639)
 
 - **`PadPicture`** (`src/Arcanum.Presentation/Pad`) turns the layers into a list of marks: boxes, frames, lines of text, signs. **Every colour, distance and sign of the pad's interface is there**, free of Godot and tested.
@@ -353,7 +349,7 @@ is built; [the world](#the-target-in-the-world-arc-gpad-6595) with the [HUD](#th
 - **The focus** has a light fill, heavy dark text and a frame of 4 units on a dark ground. On a layer below it is a light border. What cannot act is grey **and** has a dashed border.
 - **Prompts** stand right-aligned at one place, 48 units high, in the order A, X, Y, B. A held action is named in words and fills its prompt while the button is held.
 - **Which layers show:** all from the topmost that covers the world (`CoversWorld`) up. That one paints the whole view and so hides the strips and windows of the original, which stay open and unchanged behind it. A layer that stops the world without covering it shades what lies behind.
-- **The device in hand:** the pad shows the canvas; the mouse, a key or a finger takes it away, and the original interface stands there with the window that is open. The focus stays with the layer. The pointer is hidden while the canvas shows.
+- **The device in hand:** the pad shows the canvas; the mouse or a key takes it away, and the original interface stands there with the window that is open. A finger keeps the pad in hand ([touch](#touch-arc-gpad-6625)). The focus stays with the layer. The pointer is hidden while the canvas shows.
 - **Sizes** are units of 1920 × 1080 and go with the view: `min(width / 1920, height / 1080)`, in the middle. The font is Alegreya ([file](../../assets/fonts/alegreya/README.md), Latin and Cyrillic); its size is the height from a tall to a hanging letter, as the
   [rules](../ui/console-interface/rules.md) count it, rounded up to a whole pixel.
 
@@ -365,7 +361,7 @@ With HD Off the text is drawn in the virtual screen and reduced with it: 18 unit
 | 1280 × 800 | 12.9 px | 14.9 px | 17.9 px |
 
 - **The window:** no 4:3 picture, see [the whole window](#the-whole-window-arc-gpad-6646).
-- **NOT READY:** a prompt is not a touch target yet.
+- **Touch:** a finger uses the prompts and the elements ([touch](#touch-arc-gpad-6625)).
 - **Check:** `./arcanum smoke pr --stages pad`; `--env ARC_PAD_CAPTURE=PREFIX` saves pictures of a sample layer and of a talk.
 
 #### The talk (ARC-GPAD-6597)
@@ -384,7 +380,7 @@ With HD Off the text is drawn in the virtual screen and reduced with it: 18 unit
 
 Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwoven/issues/6646)): with the pad's interface in force the game never stands in a 4:3 picture.
 
-- **When.** `PadWindow` follows "A Direct is chosen and a pad is in hand", but only after the device stayed for `PadWindow.Settles` (0.75 s, the one delay, after the tracker's 0.25 s). Two devices touched in turn change nothing. No setting is written.
+- **When.** `PadWindow` follows "the pad's interface plays", but only after the device stayed for `PadWindow.Settles` (0.75 s, the one delay, after the tracker's 0.25 s). Two devices touched in turn change nothing. No setting is written.
 - **HD On.** The game stands as with the screen "Full width", whatever the launcher's Screen line says.
 - **HD Off.** The Original look keeps its scale and its place; its virtual screen runs on to the window's edges (`OriginalComposition.WholeWindow`: 2134 × 1200 for 1920 × 1080, 1920 × 1200 for 1280 × 800). So the hero, the strips and an open window
   stay where they are on the screen and only the border is new; in a window narrower than 4:3 the strips move to its upper and lower edge. A zoom that only the wider view's limit raised goes back with the picture. The art stays the original's.
@@ -397,15 +393,26 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 #### Menus, saves and questions (ARC-GPAD-6598)
 
 - **The Menu button** is a row of the frame (`PadStack.Menu`), so every screen has it without a row of its own. It opens what Escape opens, by the same function and the same refusals (`InPlayMenuMayOpen`, `OpenInPlayMenuOverWindows`), and closes the menu from any window of it,
-  the list of saves included. It does nothing in a question, on the death screen, in a movie and in the main menu (`PadLayer.MenuActs`). With "A Direct" the diagnostic palette has no button of the pad any more, and a press that only takes the pad in hand opens nothing; the other schemes keep theirs.
+  the list of saves included. It does nothing in a question, on the death screen, in a movie and in the main menu (`PadLayer.MenuActs`). The diagnostic palette has no button of the pad, and a press that only takes the pad in hand opens nothing; with Original Windows the button opens the palette.
 - **Menu, options and saves keep the original's picture** (`PadMenuPage`, `PadSavesPage`). Their layers draw only prompts, and the focus is the one the window has: a page takes the directions itself (`IPadPage.Move`), so there is no second focus.
 - **Options:** up and down choose, left and right change, LB and RB turn the page. Held, a slider goes on, a list changes once. B leads back to the menu, though the original's window has no Escape; options the O key opened alone end with B.
 - **Quick save:** the in-play menu has the line "Quick Save" while the pad plays by its layers (`AreaMainMenu.PadInHand`). It saves as F7 does, after a frame without the menu, so the preview shows the game. The short menu (talk, trade, map, another's turn) has no line to save, as in the original.
 - **Saves:** A saves or loads, X deletes, B goes back. A new save needs no name; on its row Y [types one](#typing-arc-gpad-6623).
 - **A question of the game is one layer over all others** (`PadQuestionPage`, `ViewerPadMenu.Question`): to the main menu, out of the program, over a save, of a save to delete, and the box of an unusable HD pack. A chooses, B gives the second answer. It opens on the first answer, and on the second when the first loses something (a save, play that is not saved): `firstLoses`. The original's box stays open
   but unseen, and is there again with the mouse in hand; then it answers a press of the pad itself, but an A that would lose something only takes the pad in hand. Behind the bug report and the owner checks nothing is asked. **A new question is one entry of `PadMenuQuestions.All`.**
-- **NOT READY:** the main menu's other windows, the new character and the death screen take the pad as before ([#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624)).
 - **Check:** `./arcanum smoke pr --stages pad`, `PadMenuPagesTests`.
+
+#### From the start to the end (ARC-GPAD-6624)
+
+- **Before the game the pad always has its layers:** in the main menu with everything that belongs to it (movies, options, saves, letters, editor, opening shop), whatever the line Controls says, as long as a pad is in hand (`ViewerPad.LayersRule`, `IViewerPadPort.BeforeGame`). Otherwise the option could not be reached.
+  Mouse and keyboard see the original's windows, also with a pad lying plugged in. In the game itself the line Controls decides.
+- **Main menu** (`PadMenuPage`): the original's pictures and their own lit line. B leads back and does nothing at the first window, also as the press that takes the pad in hand; the way out is "Exit Game". Escape is unchanged. Ready heroes: every direction turns, A starts. New character: up and down choose the row, left and right go through its values both ways, A goes on to the next one, types the name or accepts.
+  The line in focus is lit again when the pad is taken in hand after the mouse had moved.
+- **Movies and slides** (`PadShowPage`): A or B skips one movie, as a key does; at slides A goes on and B leaves the show. The prompts stand over the movie and only while a press does something, so never over the loading picture. The start-up movies hear the pad before the world's frames run, the press that takes it in hand included.
+- **Death:** by the rules Steamwoven the question to load the newest save is a question of the pad (an entry of `PadMenuQuestions.All`); Original asks nothing and shows only the slide.
+- **Launcher** (`LauncherPanelPad`, `LauncherPadWords`): the engine moves the focus and A presses, as before. B closes an open list, else goes to the first page, else closes the steps for Steam, else goes to Quit, which it does not press; while something is unpacked or copied it goes to Cancel. LB and RB turn the pages. A line under the panel names the buttons while a pad is in hand.
+- **NOT READY:** the windows of the system that pick a folder or a file take no pad; the launcher says so ([#6707](https://github.com/Simarglok/arcanum-steamwoven/issues/6707)). "Install from Steam" needs a command pasted into Steam's console, so a keyboard.
+- **Check:** the way in two parts that meet at the main menu: the stage `launcher` presses Play with A and finds the main menu, `./arcanum smoke pr --stages pad-start` goes on from there (`--env ARC_PAD_START_CAPTURE=PREFIX` saves pictures, `ARC_PAD_START_SIZE=2134x1200` lays the game out for a size, `ARC_PAD_START_HD=1` draws in HD), the launcher part of the self-test, `PadMenuPagesTests`.
 
 #### The target in the world (ARC-GPAD-6595)
 
@@ -440,7 +447,6 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **The keyboard of the system.** Godot 4.7.2 has no virtual keyboard on Windows (`DisplayServerWindows::has_feature` does not name `FEATURE_VIRTUAL_KEYBOARD`, and `LineEdit` asks for none without it), so the game opens none. One the player opens sends keys, which count as a keyboard.
   Not known without the device: whether it opens by itself, and whether the pad's buttons reach the game as well while it is open.
 - **Orders typed to companions** stay with the keyboard.
-- **NOT READY:** the rest of the new character's window is [#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624).
 - **Check:** `PadTypingPageTests`, `./arcanum smoke pr --stages pad`.
 
 #### The choice of a target (ARC-GPAD-6610)
@@ -451,7 +457,7 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **What may be meant** is what the mouse's press there would take: `ViewerPadChoiceAsks.Fits` asks the spell's and the item's own pick (`PickTarget` with the mask, `PickAt`), the throw's, the lock's, the trap's, the pocket's and the order's own test. "Myself" is an entry where the spell or thing takes the hero.
 - **Which is first** (`PadChoice.Order`): a foe for what harms, a throw and an attack; a friend for what helps, himself after the others; else the nearest. Whoever goes away or dies gives his place to another of the wanted side, never to somebody else, and A presses only the one that was meant, in the choice that was drawn: once an act has closed it, a second press in the same frame does nothing.
 - **The mark** starts at the nearest foe that is in view and allowed, else at the hero or beside him. When the right stick moves the view away it stays at the edge of the view. The ground the act reaches is drawn from the record of the spell (`SpellTargetRules.Form`): a radius, the line of a wall, or one cell; a thrown thing that casts where it lands shows that spell's.
-- **The plate** has the name, the word of A, the [chance](../world/rule-modes.md) and what would refuse the act: "Too far", "No clear line", "Not enough strength for it". A spell asks `SessionSpellCaster.ForecastCast`, the checks of the cast itself without its costs; a throw its own range. They are told and never keep A back. The Original rules tell none of it (`ActionChancesHidden`).
+- **The plate** has the name, the word of A, the [chance](../world/rule-modes.md) and what would refuse the act: "Too far", "No clear line", "Not enough strength for it". A spell asks `SessionSpellCaster.ForecastCast`, the checks of the cast itself without its costs; a throw its own range. They are told and never keep A back, but for a throw in a round: the plate tells the points it takes, and where the turn does not pay for them A does nothing, since the game would take the turn (`ViewerPadTurn.Throw`). The Original rules tell none of it (`ActionChancesHidden`).
 - **The press** goes the mouse's own way: `WorldRouteClick` with an aim (`ViewerPressAim`) where the pointer's pick would be asked, so every guard, message and cancel is the mouse's. After a spell the choice stays open, as the game's cursor does; an item, a skill, a throw and an order close it.
 - **Shift and Alt** are parameters of `ActivateSpell`; the keys still set them for the mouse. All 564 activations of the spells with each of their four states are compared in the stage.
 - **The pause** of the scheme does not hold the world while the last cast plays or its missile flies; a thing in hand for a throw counts as a choice (`AreaPadPause`).
@@ -611,7 +617,9 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **Drop** in the menu is the window's sign of dropping: the game asks how many of gold and ammunition, and what came of it, or why a thing cannot be dropped, stands beside the prompts. The menu opens at its first entry each time, never at the last one used.
 - **In order:** the button under the body, beside the lowest cells, asks what the release of the window's own button asks, with its sound (`ArrangeHeroGrid`, its two layouts in turn), at one press of A; what the mouse still held goes back first; the left stick pushed in does so after 1.5 seconds (`PadBagPage.SortAfter`), while the button, which has the sign of the stick and the word "hold", fills. Let go early, it empties and nothing happens. With Pad Holds on Toggle one press
   starts the filling and a second one stops it (`PromptEntry.HeldToggles`), and the word "hold" is not there. The focus stays on its thing. A stick that is pushed in moves no focus, nor afterwards until it is back in the middle (`PadSteps`). The game keeps no old order and splits no pile, so neither is here.
-- **NOT READY:** throwing a thing from the bag ([#6684](https://github.com/Simarglok/arcanum-steamwoven/issues/6684)).
+- **Throwing** ([#6684](https://github.com/Simarglok/arcanum-steamwoven/issues/6684)): a thing whose use is a throw (item flag 0x10000, the grenades) has "Throw" on A and first in the menu. It goes the way of the window's sign of use: the thing comes in hand, the page closes and [the choice of a target](#the-choice-of-a-target-arc-gpad-6610) opens. There A throws it once and B puts it back
+  into its cells; nothing is spent before. A thing that cannot leave the hero is told: "You cannot throw Grenade". In a round the menu tells the points of the throw (`PadTurnFromHere`, 2 under the Steamwoven rules, none under the Original's) and is grey with the reason where the turn does not pay for it. A thing on a [slot](#the-ten-slots-and-the-two-last-actions-arc-gpad-6611) opens the same choice.
+- **NOT READY:** any other thing can be thrown with the mouse from the bag, a sword or a coin; with the pad only what a slot takes in hand (`HotkeyItemAction.Hold`).
 - **Check:** the stage `pad` in both rule modes, with HD on and off; `PadBagPageTests`, `PadWalkTests`, `PadBagPlacesTests` (pad and mouse save the same places).
 
 #### The character (ARC-GPAD-6618)
@@ -623,7 +631,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **Leaving** by B, View, LB or RB with points spent asks (`PadAnswersPage`): keep, stay here, take back. It is the pad's question alone: a sheet closed with the mouse, a key or by the game keeps the points silently, and under the game menu the sheet stays open. "Take back" gives back every step the rules allow until none is left.
 - **Y** lists the levelling schemes; a choice buys nothing now.
 - **Another person's sheet**, a companion's or one from a talk or a spell, is the same page to look at, with the name in the place of the tabs. LB and RB lead to the next companion, as the arrows of the original.
-- **A new character:** the editor in the main menu is the same page over the draft (`PadPages.NewCharacter`), with "Go on" in the panel for the original's Accept. B goes back and asks first when points were given, since the way back drops the character. The windows before and after it are still the original's ([#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624)).
+- **A new character:** the editor in the main menu is the same page over the draft (`PadPages.NewCharacter`), with "Go on" in the panel for the original's Accept. B goes back and asks first when points were given, since the way back drops the character. The windows before it keep the original's picture ([the way from the start](#from-the-start-to-the-end-arc-gpad-6624)).
 - **A skill on a button:** X on prowling, pick pocket, disarm traps and repair, where nothing was spent on it now, opens [the choice of the button](#a-spell-a-thing-or-a-skill-on-a-button-arc-gpad-6613). Where X has just taken a point back it does nothing more until the focus has moved. The draft of a new character and another person's sheet have none.
 - **Check:** the stage `pad` in both rule modes, with HD on and off, with two companions and the editor; `PadCharacterPageTests`.
 
@@ -698,7 +706,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **Notes, on both maps:** R3. At the cursor over free ground it writes a note, whose text [the letters](#typing-arc-gpad-6623) type; without a text none is made. At a note of the player's, in the list or under the cursor, it asks: change the text, or remove the note.
   A note that a thing of the town made stays, and the game says so. The plate on the map shows a note's whole text while it is in focus or under the cursor. A new note has the marker chosen last on the original's strip; the pad does not choose it.
 - **What the original has:** its window has lists of notes and the presses of a quill for the town, the map and the whole continent, but nothing in the retail executable takes the quill in hand (ledger WM92, WM126, WM128). There only things of a town make notes, by themselves (WM127).
-  The quill of this project (key Q, WM131, WM132) works in both rule modes, and the pad gives the same press. The notes of the continent view are a list of their own there and are not on the pad's page.
+  The quill of this project (key Q, WM131, WM132) is there under the Steamwoven rules only, and the pad gives the same press. Under the Original rules the pad has no R3 on the maps, and the notes are read only (`InterfaceRuleProfile.MapQuillUnreachable`, ARC-UI-6688). The notes of the continent view are a list of their own there and are not on the pad's page.
 - **Rules:** `AreaTownWaypoints` and `AreaTownNotes` keep every one. `ViewerPadTownMap` and `ViewerPadLandMap` order what a click on the original's window orders. The two parts share the picture (`PadMapView`), the cursor (`PadMapCursor`) and the notes (`PadMapNotes`).
 - **Check:** `PadTownMapPageTests`, `PadLandMapPageTests`; the stage `pad-town` plays points, a refusal, notes on both maps and a walk in the installed town (`--env ARC_PAD_TOWN_CAPTURE=PREFIX` saves pictures).
 
@@ -731,6 +739,22 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 - **What is hidden with the strips:** the vials, the lamp panel with the list of turns, the frames of the followers and, when the player hid the bar with F10, its small windows. F10 itself is not touched: `InterfaceBarVisibility` keeps its state for mouse and keyboard.
 - **Its canvas** is a second `PadCanvas` on layer 0, under the texts over the heads, the numbers of damage and the bars of life (layer 1), so no plate covers them. The pad's own layers stay on layer 10.
 - **Size:** in calm play the plates cover about 2 % of the world, with room for the four near slots under the 11 % of the prototype; the test measures it. The middle stays free.
+#### Touch (ARC-GPAD-6625)
+
+An addition to the pad's interface: while the pad's interface plays a finger does what the pad would. With the mouse or a key in hand a finger is the mouse, as before.
+
+- **An element** gets the focus and, a frame later, A. A sign, a tab, the name of a slot and a prompt at the lower edge are their button. What A cannot do is refused with the words the pad gets.
+- **The world:** a finger on the ground is the click's walk (`WalkTo`), one on a thing chooses it as target and presses A on it. The hit is the pointer's own (`AreaPointerPick`), so what it reaches is what the mouse reaches.
+- **In a round and in the choice of a target** the first tap moves the marker and the second, on the same place, does it. In a choice outside a round a tap on something that fits does it at once; one on the ground moves the mark first, and so does one on the hero when the ground can be meant too.
+- **The maps:** a finger on a name, a mark or a point is its row, one beside them sets a point there. In the bag it moves the thing in hand to the square; on a thing dimmed by the filter it shows all again.
+- **When:** nothing acts while the finger is down. It acts at the lift, and not when it slid off, a second finger came, the system took it away or another layer opened. After a tap that acted, a second one on the same place within 0.25 s orders nothing on A or on the ground and does not lead back once more; Y, X and the other signs count each time. Nor does it press anything in a menu window, a movie or a menu that the first one brought (`IPadPage.Window`); quick taps in one window, as on the arrows of an option, all count.
+- **Sizes:** what is drawn smaller than 48 units is taken as 48; the drawn box under the finger wins over an enlarged neighbour.
+- **The echo:** the engine sends a mouse of its own before each touch and Windows another one after it. `ViewerPadTouch` swallows both, and neither changes the device in hand. On a Steam Deck host a touch arrives as a plain click and is still taken for the touch scheme's, so there it brings the original interface.
+- **Windows of the original** under the pad (`OriginalWindow`) get the finger as the mouse. The game menu and the saves show the original's picture with the pad's prompts: there a prompt is its button and the picture a click at the lift. Over a movie or a slide a finger anywhere does what A does (`PadShowPage.Touch`).
+- **Only with the pad:** the menu of the target (A held) and the scrolling of a list by a swipe. Nothing needs a long touch: where a prompt has only a held action, a tap gives it.
+- **Code:** `PadTouch` (what lies under the finger, without Godot), `PadElement.Tap` and `IPadPage.Touch` (what a page adds), `ViewerPadTouch` (the events of the engine).
+- **Check:** `PadTouchTests`; `./arcanum smoke pr --stages pad,pad-target,pad-turn` sends touches through the engine, with the echo.
+
 #### Reading (ARC-GPAD-6607)
 
 `PadReadingPage` (`src/Arcanum.Presentation/Pad`) shows the document of the open reading window (interface mode Book) and orders that window through `IPadReadingPort` (`ViewerPadReading` in the client). What is read, its use script, its cost in a round and its sounds are the game's.

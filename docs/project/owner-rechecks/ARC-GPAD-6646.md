@@ -1,6 +1,6 @@
 ## ARC-GPAD-6646 — With the gamepad the game fills the window (2026-12-29)
 
-A wide window or fullscreen, Controls: A Direct, a gamepad connected (issue #6646).
+A wide window or fullscreen, Controls: Pad Interface, a gamepad connected (issue #6646).
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

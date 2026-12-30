@@ -35,7 +35,7 @@ public sealed class PadTargetPlate
         var box = _plate.Place(Math.Max(head, lines), top + (lines > 0 ? target.Lines.Count * LineHeight + 12 : 0), target.Body, [.. keep, .. HudPlaces], free);
         var x = Math.Round(box.CentreX - head / 2);
         var y = Math.Round(box.Y);
-        if (name > 0) elements.Add(new("name", PadElementKind.Label, new(x, y, name, Row), target.Name, NameSize) { Centred = true });
+        if (name > 0) elements.Add(new("name", PadElementKind.Label, new(x, y, name, Row), target.Name, NameSize) { Centred = true, Tap = button == ControllerButtons.None ? null : new(Button: button) });
         if (act > 0) elements.Add(new("word", PadElementKind.Label, new(x + head - act, y, act, Row), word.Text, LineSize) { Button = button, Grey = !word.Acts });
         if (lines > 0)
         {

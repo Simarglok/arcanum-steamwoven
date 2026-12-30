@@ -38,6 +38,8 @@ public interface IPadTurnPort
 {
     PadTurnView? View { get; }
     void MoveMarker(NeighborDirection to);
+    /// <summary>The marker goes to a place, or the target is what stands there; true when that is what was meant already.</summary>
+    bool PointAt(double x, double y);
     void StepFoe(int by);
     /// <summary>The part of the body above (-1) or below (+1).</summary>
     void Aim(int by);
@@ -157,6 +159,15 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
 
     public void Stick(Vec2 stick, double seconds) { if (_marker.Update(stick, seconds) is { } to && port.View is not null) port.MoveMarker(to); }
 
+    /// <summary>The first finger on a place moves the marker there, the next one does what A does.</summary>
+    public PadTouched Touch(double x, double y)
+    {
+        if (Mine is null) return PadTouched.Nothing;
+        if (!port.PointAt(x, y) || !Can(PadWorldPage.Act, null)) return PadTouched.Chose;
+        Do(PadWorldPage.Act, null);
+        return PadTouched.Did;
+    }
+
     public void OnTop() { _marker.Drop(); _mine = 0; }
 
     public bool GoBack()
@@ -216,6 +227,9 @@ public static class PadTurnWords
         return lines;
     }
 
+    /// <summary>What A does for an act the hero does from where he stands: its own word, or why the turn does not pay for it.</summary>
+    public static PadTargetWord FromHere(PadTurnFromHere turn, PadTargetWord act) => turn.Refusal is { } why ? new(why, false) : act;
+
     /// <summary>The entries of a target's menu in the hero's turn: each with the points of its own plan, the way included, and grey what the points do not pay for.</summary>
     public static IReadOnlyList<PadTargetEntry> Entries(PadTargetFacts facts, PadTurnMenu menu)
     {
@@ -233,7 +247,21 @@ public static class PadTurnWords
         static int? Takes(PadTurnPlan? plan) => plan?.WayCost + plan?.BlowCost;
     }
 
-    private static string Exertion(PadTurnPlan plan) => plan.KnockedOut ? "you fall down" : $"takes {plan.Exertion} fatigue";
+    internal static string Exertion(PadTurnPlan plan) => plan.KnockedOut ? "you fall down" : $"takes {plan.Exertion} fatigue";
+}
+
+/// <summary>What the turn knows of an act the hero does from where he stands, before it is ordered. The default is for the time outside a round: nothing is taken and nothing refused.</summary>
+/// <param name="Plan">The plan of the act; null while the hero cannot act.</param>
+public readonly record struct PadTurnFromHere(bool InRound, PadTurnPlan? Plan)
+{
+    /// <summary>Why it is not ordered; null when it may be.</summary>
+    public string? Refusal => !InRound ? null : Plan is not { } plan ? PadTurnWords.NotNow : plan.Order == PadTurnOrder.Act ? null : PadTurnWords.Word(plan, default, nearer: false, run: true).Text;
+
+    /// <summary>The points it takes, and the fatigue in place of those that are missing; empty when it takes nothing.</summary>
+    public string Takes => !InRound || Plan is not { BlowCost: > 0 } plan ? string.Empty : PadTurnWords.Points(plan.BlowCost) + (plan.ExertsAt is null ? string.Empty : ", " + PadTurnWords.Exertion(plan));
+
+    /// <summary>The same for the plate of a target.</summary>
+    public IReadOnlyList<(string Text, string Detail)> Lines => InRound && Plan is { } plan ? PadTurnWords.Lines(plan, null) : [];
 }
 
 /// <summary>What the turn knows of the orders of a target's menu before one is given: each has a plan with its own points. An order that takes points and has no plan is not taken, since its way might be too long.</summary>

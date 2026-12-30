@@ -24,12 +24,36 @@ public sealed class PadTurnPageTests
     {
         public PadTurnView? View { get; set; } = Foe;
         public void MoveMarker(NeighborDirection to) => world.Done.Add("marker " + to);
+        public (double, double)? Pointed { get; private set; }
+        public bool PointAt(double x, double y) { if (Pointed == (x, y)) return true; Pointed = (x, y); world.Done.Add($"point {x},{y}"); return false; }
         public void StepFoe(int by) => world.Done.Add("foe " + by);
         public void Aim(int by) => world.Done.Add("aim " + by);
         public void SwitchGait() => world.Done.Add("gait");
         public void Press() => world.Done.Add("order");
         public void Drop() => world.Done.Add("let be");
         public void EndTurn() { world.Done.Add("end"); View = null; }
+    }
+
+    [TestMethod]
+    public void The_first_finger_moves_the_marker_and_the_second_does_it()
+    {
+        var (world, turn, _, pad) = Opened();
+        var finger = new PadFinger(pad);
+        finger.Tap(700, 300);
+        CollectionAssert.AreEqual(Array.Empty<string>(), world.Done, "a finger that comes as the turn begins is not meant for it");
+        pad.Wait(Settled);
+        finger.Tap(700, 300);
+        CollectionAssert.AreEqual(new[] { "point 700,300" }, world.Done);
+        finger.Tap(700, 300);
+        CollectionAssert.AreEqual(new[] { "point 700,300", "order" }, world.Done, "the second one, however soon");
+        world.Done.Clear(); pad.Wait(.5);
+        world.AttacksNoFoe = true;
+        finger.Tap(300, 300); finger.Tap(300, 300);
+        Assert.AreEqual("point 300,300", string.Join(", ", world.Done.Where(done => done != "ask").Take(1)));
+        Assert.IsFalse(world.Done.Contains("order"), "who is no foe is asked about first: " + string.Join(", ", world.Done));
+        world.Done.Clear(); turn.View = null; pad.Wait(.5);
+        finger.Tap(400, 300);
+        Assert.IsEmpty(world.Done, "while another one acts a finger orders nothing");
     }
 
     private static (PadWorldPageTests.Port World, Turn Turn, PadTurnPage Page, PadDriver Pad) Opened()

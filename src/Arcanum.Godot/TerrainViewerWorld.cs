@@ -76,6 +76,7 @@ public partial class TerrainViewerApp
     }
     // ARC-DEV-2005: the last observations of a smoke (who stamped which time), kept for the clock-state line of a refused one.
     private readonly Queue<string> _recentObservations = new();
+    private readonly ViewerMousePresses _mousePresses = new();
     private protected static string ClockSeconds(SimulationTime? t) => t is { } v && v.Value.IsValid
         ? ((double)v.Value.Numerator / (double)v.Value.Denominator).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : "-";
     private void NoteObservation(Action action)
@@ -159,7 +160,7 @@ public partial class TerrainViewerApp
     private protected bool WorldModal => PaletteOpen || AnyWindowOpen || SaveListOpen || MainMenuOpen || HeroDeathCovering || MovieCovering || ReportModalOpen;
     // ARC-DEV-126: the one raiser of the pause is the Esc menu and a save or load list (TL23); the options screen the menu leads to is under it. `_mainMenu` covers the frames in which the menu's panel is hidden while it waits for the save list to open.
     private protected bool WorldMenuPause => QuitAsking || ((MainMenuOpen || SaveListOpen || _mainMenu is not null) && _mainMenu is not { OpenedByOptionsKey: true }); // ARC-DEV-2270: the quit box freezes the clocks as the original's modal loop does (exe 0x51EA60 runs no ping) // ARC-UI-2026: the O key's options window does not pause (0x541180 kind 4)
-    // The one pause of the frame drivers: the menu's, or a pad scheme's while the player looks at a window or picks a target.
+    // The one pause of the frame drivers: the menu's, or the pad interface's while the player looks at a window or picks a target.
     private protected bool WorldPause => WorldMenuPause || PadPauseHeld;
     // ARC-DEV-126: the death cover and its slide show are frames in which the original does not ping (TL25): no stamp is observed and no clock moves.
     // ARC-RENDER-1170: a movie is such a frame too (TL25).
@@ -443,7 +444,7 @@ public partial class TerrainViewerApp
         WorldObservation(() =>
         {
             _worldFocused = focused;
-            ResetPressGuard(); // ARC-INPUT-1400: a release may be lost with the focus
+            _mousePresses.Reset(); // ARC-INPUT-1400: a release may be lost with the focus
             if (!focused) { CancelPendingOrder("the window lost focus"); _orderKeyArmed = null; _gameMenuEscapeArmed = false; _optionsKeyArmed = false; _movieSkipKey = Key.None; CancelArmedLockpicks("the window lost focus"); }
             _worldReducer.FocusChanged(focused); QuarantineWorld(); RefreshReadyStatus();
             TraceWorldInput("NativeFocus:transition");
@@ -871,7 +872,7 @@ public partial class TerrainViewerApp
     public override void _UnhandledInput(InputEvent @event)
     {
         if (!IsWorld || !_worldInitialized || _exiting || ReportModalOpen) return;
-        TraceMousePress(@event, MousePressTrace.Stage.Unhandled);
+        _mousePresses.Trace(@event, MousePressTrace.Stage.Unhandled, AutomatedVisualRun);
         if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } click)
         {
             _pressFromInput = true; // ARC-INPUT-1938: the mode-0 press stamps the held button (NoteLeftPress); an armed cursor's press does not.
@@ -1081,8 +1082,8 @@ public partial class TerrainViewerApp
         NoteWorldPointer(input);
         // ARC-INPUT-1938: a left release clears the held flag at once (the frame poll is the backstop), whichever window took it.
         if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }) NoteLeftRelease();
-        TraceMousePress(input, MousePressTrace.Stage.Input);
-        if (IsDuplicateMouseEvent(input)) { GetViewport().SetInputAsHandled(); return; } // ARC-INPUT-1400
+        _mousePresses.Trace(input, MousePressTrace.Stage.Input, AutomatedVisualRun);
+        if (_mousePresses.IsDuplicate(input, AutomatedVisualRun)) { GetViewport().SetInputAsHandled(); return; } // ARC-INPUT-1400
         // ARC-UI-2071 (DH10): the release of the click that chose a dialog reply reaches the window the reply opened (Original).
         if (TrackReplyRelease(input)) { GetViewport().SetInputAsHandled(); return; }
         if (_worldInputTraceForSelfTest is not null) TraceWorldInput($"Callback:entry type={input.GetClass()}" + (input is InputEventKey tracedKey ? $" key={tracedKey.Keycode} pressed={tracedKey.Pressed} echo={tracedKey.Echo}" : ""));

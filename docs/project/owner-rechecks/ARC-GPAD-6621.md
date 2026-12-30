@@ -1,6 +1,6 @@
 ## ARC-GPAD-6621 — the map of the town, and the notes, with the gamepad (2026-12-30)
 
-On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. Stand in a town with a map of its own, such as Shrouded Hills.
+On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: Pad Interface. Stand in a town with a map of its own, such as Shrouded Hills.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

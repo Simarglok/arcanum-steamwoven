@@ -93,7 +93,7 @@ public partial class TerrainViewerApp
 
     private AreaHotkeyBarView WireHotkeyView(AreaHotkeyBarView view)
     {
-        view.DuplicateMouseEvent = IsDuplicateMouseEvent;
+        view.DuplicateMouseEvent = input => _mousePresses.IsDuplicate(input, AutomatedVisualRun);
         view.SlotClicked += HotkeySlotClicked;
         view.SlotRightPressed += entry => StartHotkeyDrag(HotkeyDragSourceKind.Entry, entry, null);
         view.RecentPressed += _ => PlayBarSound(AreaGameBarLayout.PressSound, "recent action");

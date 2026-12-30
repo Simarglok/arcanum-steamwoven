@@ -1,0 +1,77 @@
+using Arcanum.Input;
+using Arcanum.Presentation;
+using Arcanum.Presentation.Pad;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+// The gamepad on the launcher screen: the engine moves the focus by the cross and the left stick and A presses (LauncherPanelUpdate); here are B, the tabs on LB and RB,
+// a focus that is never lost, and the line that names the buttons, below the panel, only while a pad is in hand.
+public partial class LauncherPanel
+{
+    private Button _quit = null!;
+    // The drop-down list that was open in the last frame: the B that closed it, or finds it open still, is for it alone.
+    private OptionButton? _openList;
+    internal Label _padLine = null!;
+
+    /// <summary>The signs of the pad in hand; null while the mouse or the keyboard is.</summary>
+    internal Func<GlyphFamily?> Pad { get; set; } = () => null;
+
+    private void MakePadLine()
+    {
+        _padLine = new Label { Name = "PadLine", Modulate = new Color(.91f, .87f, .77f), MouseFilter = Control.MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Center, Visible = false };
+        _backdrop.AddChild(_padLine);
+    }
+
+    private bool OnSystemWindow(Control? focus) => focus is not null && (focus == _choose || focus == _install || focus == _steamChooseSource || focus == _steamChooseTarget || OnHdWindow(focus));
+
+    /// <summary>The buttons of the HD rows that open a window of the system: Custom, the folder of the archives, and the archive while none is being installed (it is Cancel then) and none was found (it installs that one).</summary>
+    internal bool OnHdWindow(Control? focus) => focus is not null
+        && (focus == _hdArchive && !HdArchiveWorks && _hdArchiveScreen is not { Offer: not null } || focus == _hdFolderChoose || focus.Name.ToString() == "HdPack" + (int)HdPackSourceMode.Custom);
+
+    private bool SystemWindowOpen => DialogOpen && DisplayServer.HasFeature(DisplayServer.Feature.NativeDialogFile);
+
+    private LauncherStep PadBack(Control? focus) => LauncherPadWords.Back(_busy || HdArchiveWorks, _steamGuide.Visible, _pages.Shown, focus == (HdArchiveWorks ? _hdArchive : _busy ? _cancelInstall : _quit));
+
+    private void SyncPad()
+    {
+        _openList = GetViewport().GuiGetFocusOwner() is OptionButton button && button.GetPopup().Visible ? button : null;
+        // The window of the system lies over this screen: no press of the pad may act behind it.
+        PadAccepts(!SystemWindowOpen);
+        var family = Pad();
+        _padLine.Visible = family is not null;
+        if (family is not { } signs) return;
+        // A button that went away with the focus on it (a folder taken, another page) leaves none, and the engine would then take no direction.
+        FocusFirst();
+        var focus = GetViewport().GuiGetFocusOwner();
+        _padLine.Text = LauncherPadWords.Line(signs, PadBack(focus), _pages.Several, _openList is not null, OnSystemWindow(focus), _candidates.GetChildCount() > 0 && !OnHdWindow(focus));
+        var size = GetViewport().GetVisibleRect().Size;
+        _padLine.AddThemeFontSizeOverride("font_size", Math.Max(14, (int)Math.Round(18 * size.Y / 1080)));
+        // In the strip under the panel, from its left edge; the build's name has the right corner.
+        var line = _padLine.GetCombinedMinimumSize();
+        _padLine.Size = line;
+        var under = _panel.Position.Y + _panel.Size.Y;
+        _padLine.Position = new(_panel.Position.X, under + Math.Max(0, (Math.Min(size.Y - under, 2 * ScreenMargin) - line.Y) / 2));
+    }
+
+    public override void _UnhandledInput(InputEvent input)
+    {
+        if (!IsOpen || SystemWindowOpen || input is not InputEventJoypadButton { Pressed: true } press) return;
+        if (press.ButtonIndex is JoyButton.LeftShoulder or JoyButton.RightShoulder && _openList is null) _pages.Step(press.ButtonIndex == JoyButton.LeftShoulder ? -1 : 1);
+        else if (press.ButtonIndex == JoyButton.B) StepBack();
+        else return;
+        GetViewport().SetInputAsHandled();
+    }
+
+    private void StepBack()
+    {
+        if (_openList is { } list) { list.GetPopup().Hide(); _openList = null; return; }
+        switch (PadBack(GetViewport().GuiGetFocusOwner()))
+        {
+            case LauncherStep.CloseSteam: SteamGuideRequested?.Invoke(); _steam.GrabFocus(); break;
+            case LauncherStep.FirstPage: _pages.Turn(0); break;
+            case LauncherStep.ToCancel: (HdArchiveWorks ? _hdArchive : _cancelInstall).GrabFocus(); break;
+            case LauncherStep.ToQuit: _quit.GrabFocus(); break;
+        }
+    }
+}

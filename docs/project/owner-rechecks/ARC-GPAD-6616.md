@@ -1,6 +1,6 @@
 ## ARC-GPAD-6616 — weapon ready, and the fight without rounds (2026-12-30)
 
-Options, Controls, Controls: A Direct. Load a game near a foe who is not much stronger than the hero. Steps 1 to 7 with Default Combat Mode: Real Time (Options, Game).
+Options, Controls, Controls: Pad Interface. Load a game near a foe who is not much stronger than the hero. Steps 1 to 7 with Default Combat Mode: Real Time (Options, Game).
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

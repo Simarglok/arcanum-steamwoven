@@ -251,7 +251,7 @@ public sealed class AreaCombatRoundTests
         public AreaCompanionGroup? CompanionGroup => null;
         public AreaAiHost? BuiltAi => null;
         public bool TurnBasedSetting { get; set; }
-        public void SaveTurnBasedSetting(bool value) { }
+        public void SaveTurnBasedSetting(bool value, bool chosen) { }
         public ISessionCombatWorld World() => world;
         public AreaAiHost? Ai() => null;
         public SessionCombatExit CombatExit() => throw new NotSupportedException();

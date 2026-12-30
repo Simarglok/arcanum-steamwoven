@@ -618,7 +618,7 @@ public sealed partial class GameSessionOwner
         // The hero is never hidden from drawing, so only its activity counts.
         if (participant.IsHero)
         {
-            // ARC-COMBAT-1741: a hero that cannot act is skipped like an NPC and its stun countdown (0x427000, GT27) loses its turn's 3 (a no-op unless the hero's first run is the stun).
+            // ARC-COMBAT-1741: a hero that cannot act is skipped like an NPC and its stun countdown (0x427000, GT27) loses its turn's 3 (a no-op unless the hero has a stun run).
             var heroActive = HeroStatus(plan).IsActive;
             if (!heroActive) plan.SkippedNpcs.Add(Arcanum.Simulation.Ai.AiSchedulerRules.Pc);
             return !heroActive;

@@ -157,7 +157,7 @@ and the pack source applies from the next start.
 
 **Screen** shows on the HD row with HD On. "Full width" (the default) fills the window with the world; "Original 4:3" shows
 the original's screen in the middle with black bars around it. The choice is saved at once. It holds for mouse and keyboard:
-with the gamepad interface (Controls: A Direct) and a gamepad in hand the game always fills the window.
+with a gamepad in hand and its interface (Options, Controls: Pad Interface, the default) the game always fills the window.
 
 **Monitor** shows on the HD row when two or more monitors are attached. Pick the one the game should open on and press
 **Play**; "The system's choice" is the default. If that monitor is not attached at a later start, the game opens where the

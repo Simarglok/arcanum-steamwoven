@@ -79,7 +79,9 @@ public partial class ViewerToolsApp
                 await On(PadTypingPage.Done);
                 EndMainMenu("pad smoke"); await frames(2);
 
-                if (await PadNoteAsync(frames, require))
+                var writes = await PadNoteAsync(frames, require);
+                require(writes == (rules == RuleMode.Steamwoven), $"{look}: only the Steamwoven rules have a quill: {writes}");
+                if (writes)
                 {
                     var notes = _worldMapPanel!.ArtView.NotesForSelfTest(_worldMapPanel.ArtView.Kind)!;
                     var count = notes.Count;
@@ -168,9 +170,9 @@ public partial class ViewerToolsApp
         var (library, folder) = (_saveLibraryForSelfTest, ViewerAutomatedStorage.TempFolder("pad-typing-"));
         async Task Shot(string part)
         {
-            foreach (var (scheme, name) in new[] { (PadScheme.Off, "-before"), (PadScheme.Direct, "") })
+            foreach (var (scheme, name) in new[] { (ControlChoice.Original, "-before"), (ControlChoice.Gamepad, "") })
             {
-                _gameSettings = _gameSettings with { Pad = scheme }; ConfigureControllers();
+                _gameSettings = _gameSettings with { Control = scheme }; ConfigureControllers();
                 await frames(2);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 using var image = GetViewport().GetTexture().GetImage();

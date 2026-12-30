@@ -70,6 +70,7 @@ public sealed class PadBagPlacesTests
         public void LookAway() { }
         public AreaItemUseFacts? UseFacts(string item) => null;
         public SessionRepairForecast? RepairForecast(string item) => null;
+        public PadTurnFromHere Throw => default;
         public bool Fits(string item) => false;
         public void CancelChoice() { }
     }

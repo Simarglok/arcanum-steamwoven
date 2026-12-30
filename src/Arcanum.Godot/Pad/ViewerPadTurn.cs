@@ -67,6 +67,9 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     /// <summary>The hero has the turn and does nothing else: the pad may order.</summary>
     public bool Acts => InRound && !client.Combat.AnotherHasTheTurn && client.Combat.HeroIdle && !game.PressHeld;
 
+    /// <summary>What a throw takes of the hero's turn: he throws from where he stands.</summary>
+    public PadTurnFromHere Throw => InRound && scene.Session is { } session ? new(true, client.PlanTurn(world.Unseen).Here(session.QueryHeroThrowCost())) : default;
+
     /// <summary>What the turn knows of the orders of a thing's menu.</summary>
     /// <param name="asSeen">The plans as they may be told, else those the hero goes by.</param>
     internal PadTurnMenu MenuOf(PadNearThing thing, bool asSeen)
@@ -188,6 +191,24 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         else { world.Drop(); (Choice.Marker, _living) = (cell, null); }
     }
 
+    public bool PointAt(double x, double y)
+    {
+        if (!Acts || game.ActorCell() is not { } hero) return false;
+        var seen = world.SeenAt(x, y);
+        if (seen.Select(key => world.Things.FirstOrDefault(thing => thing.Key == key)).FirstOrDefault(thing => thing.Name is not null && world.TakesPress(thing)) is { Name: not null } found)
+        {
+            if (world.Meant?.Thing.Key == found.Key) return true;
+            world.Choose(found, hero);
+            Choice.Marker = null;
+            return false;
+        }
+        if (world.CellAt(x, y) is not { } cell || !world.InView(cell)) return false;
+        if (world.Target is null && Choice.Marker == cell) return true;
+        Drop();
+        if (cell != hero) Choice.Marker = cell;
+        return false;
+    }
+
     public void Aim(int by) => Choice.Aim(by);
     public void SwitchGait() => Choice.SwitchGait();
     public void Drop() { world.Drop(); (Choice.Marker, _living) = (null, null); }
@@ -205,7 +226,11 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         : new(meant.Answer.Branch == ObjectPressBranch.Attack && client.ObjectPress.StruckBy(meant.Thing.Key) is { } struck ? struck : meant.Thing.Key, meant.Thing.Cell, meant.Answer, client.ObjectPress.NameOf(meant.Thing.Key, meant.Answer.Branch), world.Word);
     CellCoord IPadTurnWorld.Chart((long X, long Y) cell) => world.ChartCell(cell);
     // What a click on the ground does, with the gait the player chose for the turn.
-    void IPadTurnWorld.WalkTo(CellCoord cell, bool run)
+    void IPadTurnWorld.WalkTo(CellCoord cell, bool run) => WalkTo(cell, run);
+
+    /// <summary>What a click on the ground does.</summary>
+    /// <param name="run">The gait; null: as the click chooses it.</param>
+    internal void WalkTo(CellCoord cell, bool? run)
     {
         if (!client.MayWalk) return;
         client.EndOrders("the pad ordered a walk");

@@ -487,6 +487,8 @@ public partial class AreaMainMenuPanel : CanvasLayer
         GetViewport().GuiReleaseFocus();
     }
 
+    internal void LightFocus() { _art.LightFocus(); _newCharacterArt.LightFocus(); }
+
     private void ResizePanel()
     {
         if (_panel is null) return;

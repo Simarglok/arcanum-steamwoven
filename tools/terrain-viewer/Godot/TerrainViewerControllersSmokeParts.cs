@@ -15,7 +15,7 @@ public partial class ViewerToolsApp
 
     internal AreaArtTextBlock? PromptArtForSelfTest => _promptArt;
 
-    /// <summary>A pad scheme's pause on the production tick: a window and a target pick stop the world and it goes on at the close, with nothing caught up;
+    /// <summary>The pad's pause on the production tick: a window and a target pick stop the world and it goes on at the close, with nothing caught up;
     /// with the mouse in hand, the setting off or the original controls the world runs on.</summary>
     private void RunPadPauseSmoke(Func<long, long> production, Func<bool> paused, Action<bool, string> require)
     {
@@ -37,10 +37,10 @@ public partial class ViewerToolsApp
         _controllerClockForSelfTest = () => clock;
         try
         {
-            _gameSettings = settings with { Pad = PadScheme.Pointer, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default };
-            Window(false, "a scheme with the mouse in hand");
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default };
+            Window(false, "the mouse in hand");
             Hand(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = MachinePadIdCount });
-            Window(true, "scheme B with the pad in hand");
+            Window(true, "the pad in hand");
             InventoryKey(Key.I); production(16);
             require(InventoryOpen && paused(), "the open inventory stops the world again");
             var trying = _pickPocketTrying;
@@ -54,18 +54,17 @@ public partial class ViewerToolsApp
             require(_interfaceWindows.Close(InterfaceMode.SpellTarget), "the target pick closed");
             production(16);
             require(!paused() && WorldMilliseconds() - pick == 16, "the end of the pick resumes");
-            Controllers.RadialOpen = true; production(16);
-            require(paused(), "a radial stops the world");
-            Controllers.RadialOpen = false; production(16);
-            require(!paused(), "the closed radial resumes");
             _gameSettings = _gameSettings with { PadPreferences = new(PauseRealTime: false) }; Controllers.Apply(_gameSettings.Controls);
             Window(false, "the setting off");
-            _gameSettings = _gameSettings with { Pad = PadScheme.Off, PadPreferences = PadPreferences.Default }; Controllers.Apply(_gameSettings.Controls);
-            Window(false, "the original controls");
+            _gameSettings = _gameSettings with { Control = ControlChoice.Original, PadPreferences = PadPreferences.Default }; Controllers.Apply(_gameSettings.Controls);
+            Window(false, "the original's windows with the pad in hand");
         }
         finally { _gameSettings = settings; ResetControllersForSelfTest(); }
         GD.Print("ARC-GPAD-1375 native-smoke pad pause PASS");
     }
+
+    /// <summary>A test of the way a pad drives the original's windows, the palette and the zoom: the line Controls keeps them.</summary>
+    internal void OriginalWindowsForSelfTest() { _gameSettings = _gameSettings with { Control = ControlChoice.Original }; ConfigureControllers(); }
 
     /// <summary>A test's end: the foundation (its tracker holds the test clock's times) is made again from the settings at its next use, and no stale strip stays.</summary>
     private void ResetControllersForSelfTest()

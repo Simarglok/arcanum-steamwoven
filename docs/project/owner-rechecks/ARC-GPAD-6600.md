@@ -1,6 +1,6 @@
 ## ARC-GPAD-6600 — the names of everything near (2026-12-30)
 
-Options, Controls, Controls: A Direct. Load a game in a town and press a pad button. The original has no such key; the look follows the prototype.
+Options, Controls, Controls: Pad Interface. Load a game in a town and press a pad button. The original has no such key; the look follows the prototype.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

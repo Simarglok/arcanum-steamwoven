@@ -91,6 +91,7 @@ public partial class AreaDeathPanel : CanvasLayer
     {
         if (!_dialog.HasArt) return false;
         _box.Visible = false;
+        Asks = text;
         _dialog.Show(text, AreaDialogBoxKind.YesNo, AreaDialogBoxLayout.QuitPoint);
         PlaceBox();
         return true;
@@ -99,6 +100,7 @@ public partial class AreaDeathPanel : CanvasLayer
     /// <summary>ARC-UI-028: shows the box (again) with its texts; <paramref name="notice"/> is a refused load's reason or empty.</summary>
     public void ShowChoice(string question, string save, string yes, string no, string notice, string hint)
     {
+        Asks = question + "\n" + (notice.Length > 0 ? notice : save);
         _question.Text = question; _save.Text = save; _notice.Text = notice; _hint.Text = hint;
         ((Button)_box.FindChild("Yes", owned: false)!).Text = yes;
         ((Button)_box.FindChild("No", owned: false)!).Text = no;
@@ -107,7 +109,13 @@ public partial class AreaDeathPanel : CanvasLayer
         PlaceBox();
     }
 
-    public void HideChoice() { _box.Visible = false; _dialog.Close(); }
+    /// <summary>What the open box asks; null while there is none.</summary>
+    public string? Asks { get; private set; }
+
+    /// <summary>The question is asked by the pad's own page: the box stays open, unseen.</summary>
+    internal bool QuestionStandsBack { set => _box.Modulate = _screen.Modulate = value ? Colors.Transparent : Colors.White; }
+
+    public void HideChoice() { Asks = null; _box.Visible = false; _dialog.Close(); }
 
     private void PlaceBox()
     {
@@ -141,7 +149,7 @@ public partial class AreaDeathPanel : CanvasLayer
 
     public void Close()
     {
-        Visible = false;
+        Visible = false; Asks = null;
         _picture.Texture = null;
         _box.Visible = false;
         _dialog.Close();

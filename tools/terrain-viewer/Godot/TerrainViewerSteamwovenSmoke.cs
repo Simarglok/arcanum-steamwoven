@@ -819,12 +819,15 @@ public partial class ViewerToolsApp
             require(!Block().IsVisibleInTree(), $"[{tag}] the {name} window's original look has no debug block");
             if (panel.Visible)
             {
-                // A touch in hand names itself (after the tracker's hysteresis): the line lies inside the message window, unseen while a quantity is asked there.
-                ObserveControllerInput(new InputEventScreenTouch { Pressed = true, Position = GetViewport().GetVisibleRect().Size / 2 });
-                for (long until = 0; _promptPanel is not { Visible: true } && SmokeWaiting(ref until);) await frames(1);
+                // Over a window without a page of the pad the line names the way back (after the tracker's hysteresis): it lies inside the message window, and is never seen while a quantity is asked there.
+                ObserveControllerInput(new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = JoyButton.LeftStick, Pressed = true });
+                _pad.Layers.Open(new Arcanum.Presentation.Pad.PadOriginalPage(Arcanum.Presentation.Pad.PadPages.PlainWindow));
+                // The window's own page of the pad may have told the words of the thing under the cursor: they end by themselves, and the plain page never stands over it in a game.
+                for (long until = 0; (asks ? !_pad.Plays : _promptPanel is not { Visible: true } || _pad.Layers.Notice?.Invoke() is { Length: > 0 }) && SmokeWaiting(ref until);) await frames(1);
                 await frames(2);
-                require(_promptPanel is { Visible: true } && MessageWindow().Encloses(_promptPanel.GetGlobalRect()) && _promptPanel.Modulate.A == (asks ? 0 : 1),
-                    $"[{tag}] the controller line lies inside the message window {MessageWindow()}, {(asks ? "unseen under the question" : "shown")}: {_promptPanel?.GetGlobalRect()} (\"{PromptStripForSelfTest}\")");
+                if (asks) require(_pad.Plays && _promptPanel is not { Visible: true, Modulate.A: > 0 }, $"[{tag}] the controller line is unseen under the question of {name}: \"{PromptStripForSelfTest}\"");
+                else require(_promptPanel is { Visible: true } && MessageWindow().Encloses(_promptPanel.GetGlobalRect()) && _promptPanel.Modulate.A == 1,
+                    $"[{tag}] the controller line lies inside the message window {MessageWindow()}, shown: {_promptPanel?.GetGlobalRect()} (\"{PromptStripForSelfTest}\")");
                 // ARC-UI-4914: the line's text art is drawn (not a plain rectangle: the glyph textures its draw uses stay alive while other views draw at other scales).
                 if (!asks && _promptPanel is not null)
                 {
@@ -836,6 +839,10 @@ public partial class ViewerToolsApp
                     for (var y = y0; y < y1; y++) for (var x = x0; x < x1; x++) colours.Add(shot.GetPixel(x, y).ToRgba32());
                     require(colours.Count >= 16, $"[{tag}] the {name} window's controller line shows its text art, not a plain rectangle: {colours.Count} colours in {box}");
                 }
+                _pad.Layers.Close(Arcanum.Presentation.Pad.PadPages.PlainWindow);
+                ObserveControllerInput(new InputEventKey { Keycode = Godot.Key.Shift, PhysicalKeycode = Godot.Key.Shift, Pressed = true });
+                for (long until = 0; (_pad.Plays || _pad.WholeWindow || _promptPanel is { Visible: true }) && SmokeWaiting(ref until);) await frames(1);
+                await frames(2);
             }
             if (asks)
             {

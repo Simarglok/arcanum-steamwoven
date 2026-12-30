@@ -276,25 +276,34 @@ public static class PadPicture
     // The left end of the prompts comes back: what is before it is free.
     private static double Prompts(List<PadMark> marks, IReadOnlyList<PadPrompt> prompts, PadMeasure measure)
     {
+        var pills = Pills(prompts, measure);
+        for (var i = 0; i < prompts.Count; i++)
+        {
+            var (prompt, pill, words) = pills[i];
+            marks.Add(new(PadMarkKind.Fill, pill, Plate, Radius: pill.Height / 2));
+            // How far the hold is: the pill fills from the left.
+            if (prompt.Held > 0) marks.Add(new(PadMarkKind.Fill, pill with { Width = Math.Max(pill.Height, pill.Width * Math.Min(1, prompt.Held)) }, OffDark, Radius: pill.Height / 2));
+            marks.Add(new(PadMarkKind.Frame, pill, Border, 2, Radius: pill.Height / 2));
+            var (sign, width) = Sign(prompt.Sign, pill.X + 4, pill.CentreY, Light, measure);
+            marks.Add(sign);
+            marks.Add(new(PadMarkKind.Text, new(pill.X + 4 + width + 8, pill.CentreY - PromptText / 2, pill.Width - width - 28, PromptText), Light, PromptText, words));
+        }
+        return (pills.Count > 0 ? pills[0].Box.X : PromptLine.Right) - PromptGap;
+    }
+
+    /// <summary>Where the prompts stand in their line, each with its words.</summary>
+    public static IReadOnlyList<(PadPrompt Prompt, PadBox Box, string Words)> Pills(IReadOnlyList<PadPrompt> prompts, PadMeasure measure)
+    {
+        ArgumentNullException.ThrowIfNull(prompts);
+        ArgumentNullException.ThrowIfNull(measure);
         var words = prompts.Select(prompt => prompt.Text.Length == 0 ? "Hold: " + prompt.HeldText
             : (prompt.Lasts ? "Hold: " : "") + prompt.Text + (prompt.HeldText is null ? "" : $", hold: {prompt.HeldText}")).ToArray();
         var widths = prompts.Select((prompt, i) => 4 + Sign(prompt.Sign, 0, 0, Light, measure).Width + 8 + measure(words[i], PromptText, false) + 16).ToArray();
         var line = PromptLine;
         var x = Math.Max(line.X, line.Right - widths.Sum() - PromptGap * Math.Max(0, widths.Length - 1));
-        var free = x - PromptGap;
-        for (var i = 0; i < prompts.Count; i++)
-        {
-            var pill = new PadBox(x, line.Y, widths[i], line.Height);
-            marks.Add(new(PadMarkKind.Fill, pill, Plate, Radius: line.Height / 2));
-            // How far the hold is: the pill fills from the left.
-            if (prompts[i].Held > 0) marks.Add(new(PadMarkKind.Fill, pill with { Width = Math.Max(line.Height, pill.Width * Math.Min(1, prompts[i].Held)) }, OffDark, Radius: line.Height / 2));
-            marks.Add(new(PadMarkKind.Frame, pill, Border, 2, Radius: line.Height / 2));
-            var (sign, width) = Sign(prompts[i].Sign, x + 4, line.CentreY, Light, measure);
-            marks.Add(sign);
-            marks.Add(new(PadMarkKind.Text, new(x + 4 + width + 8, line.CentreY - PromptText / 2, widths[i] - width - 28, PromptText), Light, PromptText, words[i]));
-            x += widths[i] + PromptGap;
-        }
-        return free;
+        var pills = new List<(PadPrompt, PadBox, string)>();
+        for (var i = 0; i < prompts.Count; x += widths[i] + PromptGap, i++) pills.Add((prompts[i], new(x, line.Y, widths[i], line.Height), words[i]));
+        return pills;
     }
 
     /// <summary>The part of a line that lies in a box; null when none does.</summary>

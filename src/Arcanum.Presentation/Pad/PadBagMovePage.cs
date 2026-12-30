@@ -45,12 +45,23 @@ public sealed class PadBagMovePage(IPadBagPort bag, AreaGridItem thing, string n
 
     public bool Move(PadDirection direction, bool again)
     {
-        var (row, column) = (_slot / SessionHeroGrid.Columns, _slot % SessionHeroGrid.Columns);
-        row = Math.Clamp(row + (direction == PadDirection.Down ? 1 : direction == PadDirection.Up ? -1 : 0), 0, SessionHeroGrid.Rows - thing.Height);
-        column = Math.Clamp(column + (direction == PadDirection.Right ? 1 : direction == PadDirection.Left ? -1 : 0), 0, SessionHeroGrid.Columns - thing.Width);
-        _slot = row * SessionHeroGrid.Columns + column;
+        Put(_slot / SessionHeroGrid.Columns + (direction == PadDirection.Down ? 1 : direction == PadDirection.Up ? -1 : 0),
+            _slot % SessionHeroGrid.Columns + (direction == PadDirection.Right ? 1 : direction == PadDirection.Left ? -1 : 0));
         return true;
     }
+
+    /// <summary>The thing goes with its middle to the place; a second finger, then on the thing itself, puts it down.</summary>
+    public PadTouched Touch(double x, double y)
+    {
+        var grid = PadBagPage.BoxOf(0, SessionHeroGrid.Columns, SessionHeroGrid.Rows);
+        if (x < grid.X || x >= grid.Right || y < grid.Y || y >= grid.Bottom) return PadTouched.Nothing;
+        var cell = PadBagPage.BoxOf(0, 1, 1).Width + 2;
+        Put((int)Math.Round((y - grid.Y) / cell - thing.Height / 2d), (int)Math.Round((x - grid.X) / cell - thing.Width / 2d));
+        return PadTouched.Chose;
+    }
+
+    private void Put(int row, int column) =>
+        _slot = Math.Clamp(row, 0, SessionHeroGrid.Rows - thing.Height) * SessionHeroGrid.Columns + Math.Clamp(column, 0, SessionHeroGrid.Columns - thing.Width);
 
     public bool GoBack() { Order(PadBagOrder.PutBack); return false; }
 

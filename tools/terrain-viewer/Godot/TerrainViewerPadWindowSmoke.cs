@@ -154,6 +154,7 @@ public partial class ViewerToolsApp
     {
         var (panel, settings, suspended, window, hud) = (_gameBarPanel!, _gameSettings, SteamwovenHud.Suspended, GetWindow(), _hud?.Visible ?? false);
         var (mode, aspect, content, factor) = (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize, window.ContentScaleFactor);
+        if (System.Environment.GetEnvironmentVariable("ARC_PAD_WINDOW_RULES") is { Length: > 0 } rules) hands.Require(_areaSession!.SelectRules(Enum.Parse<RuleMode>(rules, true)) != GameSessionDisposition.Rejected, "the rules " + rules);
         if (_hud is not null) _hud.Visible = false;
         try
         {

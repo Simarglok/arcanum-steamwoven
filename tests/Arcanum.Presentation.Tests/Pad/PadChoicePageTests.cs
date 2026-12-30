@@ -36,9 +36,21 @@ public sealed class PadChoicePageTests
         public double Measure(string text, double size, bool heavy) => text.Length * size * .5;
         public void Step(int by) { Choice.Step(by); Done.Add("step " + by); }
         public void MoveMark(NeighborDirection to) { Choice.MoveMark(PadTarget.Vector(to), (0, 0), _ => true); Done.Add("mark " + Choice.Aim.Mark); }
+        public bool PointAt(double x, double y) { Done.Add($"point {x},{y}"); return x < 500; }
         public void Press() => Done.Add("press " + (Choice.Aim.Thing?.Name ?? Choice.Aim.Mark.ToString()));
         public void SpareParty(bool on) { Spares = on; Done.Add("spare " + on); }
         public void Leave() { Open = false; Done.Add("leave"); }
+    }
+
+    [TestMethod]
+    public void A_finger_means_a_place_and_does_it_when_the_game_says_so()
+    {
+        var (port, _, pad) = Opened();
+        var finger = new PadFinger(pad);
+        finger.Tap(700, 300);
+        CollectionAssert.AreEqual(new[] { "point 700,300" }, port.Done);
+        finger.Tap(300, 300);
+        CollectionAssert.AreEqual(new[] { "point 700,300", "point 300,300", "press Wolf" }, port.Done);
     }
 
     private static (Port Port, PadChoicePage Page, PadDriver Pad) Opened(Action<Port>? change = null)
