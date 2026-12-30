@@ -173,7 +173,7 @@ public sealed class AreaPortals
         return new LivePassages(this, session, walker);
     }
 
-    /// <summary>ARC-GPAD-6790: the hero's passages for a look that is no attempt to open (the held stick's way round an obstacle, asked many times a second): a closed portal with an unlock script counts as shut and its script, which may have effects, is not run.
+    /// <summary>The hero's passages for a look that is no attempt to open (the held stick's way round an obstacle, asked many times a second): a closed portal with an unlock script counts as shut and its script, which may have effects, is not run.
     /// The walk he then takes asks <see cref="Passages(GameSessionOwner)"/> as ever.</summary>
     public IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage> Seen(GameSessionOwner session) => new LivePassages(this, session, AreaHeroRunsHost.Hero, runsScripts: false);
 

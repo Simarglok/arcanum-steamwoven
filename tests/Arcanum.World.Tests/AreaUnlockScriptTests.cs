@@ -218,7 +218,7 @@ public sealed class AreaUnlockScriptTests
         Assert.AreEqual(AreaPortalPassage.Unresolved, portals.Passages(session)[door.Key]);
     }
 
-    // ARC-GPAD-6790: the held stick looks for its way many times a second.
+    // The held stick looks for its way many times a second, so a look must have no effects.
     [TestMethod]
     public void A_look_takes_a_closed_portal_with_a_script_for_shut_and_does_not_run_it()
     {
