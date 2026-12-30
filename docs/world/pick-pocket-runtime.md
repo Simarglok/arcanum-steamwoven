@@ -119,7 +119,7 @@ lying on another map. Tests: `AreaCarriedCompanionScriptTests` (in the companion
   `AMasterStealsAWornItemOffTheVictimAndTheInsertCheckSeesItUnwielded`.
 - **Built (ARC-AI-5088, save schema 112):** the PC victim's "item stolen" mark (critter flags 2 bit 0x01, PP6): a script's NPC thief that moved coins sets `SessionHeroState.ItemStolen`, the next open of the inventory, loot, barter or item-service window clears it and posts line 7 of the inventory message file as a message; an NPC victim's mark has no reader and is not kept.
 - **Not modelled:** the plant, item and ammunition variants for an NPC thief (none is reached: script action 115, PP8, SX5, steals gold only, PP15), summoned
-  victims (the viewer has none), the floating refusal line 525 (the status line shows it), the skill bar's button and the hotkey
+  victims (the viewer has none), the floating refusal line 525 (the status line shows it; [#6770](https://github.com/Simarglok/arcanum-steamwoven/issues/6770)), the skill bar's button and the hotkey
   bar's recent entry, the window's behaviour after a caught thief (the viewer closes it; the original's was not read), the
   multiplayer packets.
 

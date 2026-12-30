@@ -23,7 +23,7 @@ public partial class ViewerToolsApp
     private void RequirePocketLine(AreaMessageEntry? before, Action<bool, string> require)
     {
         var (result, _, _, _) = _lastPickPocket!.Value;
-        var seen = $"posted '{_messageLog.LastPosted?.Line}', over the hero [{string.Join(", ", HeroLines.Select(line => $"{line.Color} {line.Text}"))}]";
+        var seen = $"posted '{_messageLog.LastPosted?.Title}', over the hero [{string.Join(", ", HeroLines.Select(line => $"{line.Color} {line.Text}"))}]";
         if (AreaPickPocket.ResultLine(result) is not { } number)
         {
             require(ReferenceEquals(_messageLog.LastPosted, before) && HeroLines.Count == 0, $"a refused attempt ({result.Failure}) tells nothing: {seen}");
@@ -31,7 +31,7 @@ public partial class ViewerToolsApp
         }
         var text = _gameBarContent!.Texts.SkillLine(number);
         var colour = number == PickPocketRules.SuccessLine ? FloaterColor.White : FloaterColor.Red;
-        require(_messageLog.LastPosted is { Kind: AreaMessageKind.Hover } posted && !ReferenceEquals(posted, before) && posted.Line == text, $"the attempt is told in the message window: {seen}");
+        require(_messageLog.LastPosted is { Kind: AreaMessageKind.Hover } posted && !ReferenceEquals(posted, before) && posted.Title == text, $"the attempt is told in the message window: {seen}");
         require(HeroLines.Count(line => line.Text == text && line.Color == colour) == 1, $"the attempt is told once over the hero: {seen}");
         GD.Print($"ARC-UI-6758 native-smoke pocket-line line={number} window=\"{text}\" hero={colour} open={InventoryOpen}");
     }
