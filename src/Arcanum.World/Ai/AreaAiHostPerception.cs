@@ -164,6 +164,9 @@ public sealed partial class AreaAiHost
     public AwarenessResult SeeToward(string observer, string target) =>
         Tile(observer) is { } from && Tile(target) is { } to ? SeeFacing(observer, target, AreaCombatHost.Facing(from, to)) : See(observer, target);
 
+    /// <summary>Whether the hero, turned toward the creature, sees it (<see cref="SeeToward"/>). Null for one that prowls, as its margin against the hero is not built (<see cref="HeroSeesProwler"/>), and for an id the host holds no facts of.</summary>
+    public bool? HeroSees(string npc) => Find(npc) is { } target && !HeroSeesProwler(npc, target) ? SeeToward(Pc, npc).Perceived : null;
+
     /// <summary>
     /// ARC-SCRIPT-1733 / ARC-SCRIPT-1773 (CS5, exe 0x4451B0 case 28 → 0x4AF260): whether a script's obj can see obj holds: the sight check of an NPC or the hero this host holds sight facts of toward an NPC or the hero, which needs nothing more than the observer's own
     /// facing (excess 0). An NPC's facing is <see cref="FacingOf(string)"/>; the hero's is the scene's <see cref="AreaAiScene.HeroRotation"/> (the hero's conditions come from its life state, the sleeping bit from the session's flags: <see cref="SightFacts"/>). Null (the script stops as not

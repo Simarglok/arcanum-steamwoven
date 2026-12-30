@@ -108,7 +108,7 @@ public partial class ViewerToolsApp
                 var texts = Texts().ToArray();
                 Require(texts.Contains(word) && (world.Target!.Name.Length == 0 || texts.Any(text => world.Target.Name.StartsWith(text.TrimEnd('…'), StringComparison.Ordinal))), $"{what}: name and word are drawn: {string.Join("|", texts)}");
                 Require(world.Target!.Name.Length == 0 || world.Target.Name == HoverIndex()!.Name(key), $"{what}: the name is the one of the game");
-                Require(_pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Ring) && _canvas!.AreaRing is null && _hoverKey is null, $"{what}: the mark is the pad's, and the pointer names nothing");
+                Require(PadRingFault(key) is null && _hoverKey is null, $"{what}: the original's ring marks it, and the pointer names nothing: {PadRingFault(key)}");
                 var plate = _pad.Layers.Top.Elements().Where(element => element.Kind is PadElementKind.Label or PadElementKind.Panel).Select(element => element.Box).ToArray();
                 var body = world.Target.Body;
                 Require(plate.All(box => box.X >= body.Right || box.Right <= body.X || box.Y >= body.Bottom || box.Bottom <= body.Y), $"{what}: the plate does not cover the target");
@@ -139,6 +139,13 @@ public partial class ViewerToolsApp
             var talker = await Find("talker", Talks);
             await Named("talker", talker.Key, "Talk");
             Costs("talker", talker.Key);
+            await PadRingsAsync(talker.Key, rows, async row =>
+            {
+                try { AreaSmokePlace(map, AreaSmokeStandable(map, SmokeChartCellOf(row), 3)); } catch (InvalidOperationException) { return false; }
+                Look();
+                return await Choose(row.Key);
+            }, Frames, string.IsNullOrEmpty(capture) ? null : Picture, Require);
+            done.Add("rings"); talker = await Find("talker", o => o.Key == talker.Key);
 
             // Another window of the same map takes the scene away and brings a new one: what the player dropped or chose stays so, while another map forgets it.
             await Press(JoyButton.B); await Press(JoyButton.DpadRight);
@@ -156,13 +163,14 @@ public partial class ViewerToolsApp
 
             // B drops the target; it stays dropped until the hero moves, and the D-pad brings one back.
             await Press(JoyButton.B); await Frames(4);
-            Require(world.Target is null && _pad.Canvas!.Marks.All(mark => mark.Kind != PadMarkKind.Ring), "B dropped the target");
+            Require(world.Target is null && _pad.Canvas!.Marks.All(mark => mark.Kind != PadMarkKind.Ring) && _canvas!.AreaRing is null && _canvas.AreaHighlight is null, "B dropped the target");
             // The mouse: nothing of the pad stands there and its pointer works.
             Require(_pad.HidesPointer, "no pointer with the pad");
             await Press(JoyButton.DpadUp);
             Require(_pad.Names is not null, "the names lie over the world when the mouse comes");
             clock += 2.5; await Send(new InputEventMouseMotion { Position = new(400, 300), GlobalPosition = new(400, 300), Relative = new(40, 0) });
             Require(!_pad.HidesPointer && _pad.Canvas is { Visible: false } && world.Target is null, $"with the mouse nothing of the pad is drawn: device {_pad.Controllers.Device}, pointer hidden {_pad.HidesPointer}, canvas {_pad.Canvas?.Visible}, target {world.Target?.Name}");
+            Require(_canvas!.AreaRing is null && _canvas.AreaHighlight is null, "and no ring");
             await Press(JoyButton.Misc1);
             Require(_pad.Names is null && _pad.Layers.Top is PadWorldPage && world.Target is null, "the names went with the pad and do not come back with it: " + _pad.Layers.Top.Layer.Id);
 

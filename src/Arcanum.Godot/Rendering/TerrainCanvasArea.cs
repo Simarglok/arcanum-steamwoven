@@ -627,14 +627,17 @@ public partial class TerrainCanvas
         var ringUnder = ringBody is not null && _areaRing!.Under is { } underFrame ? AreaHoverRingRules.Command(ringBody, underFrame) : null;
         var ringOver = ringBody is not null && _areaRing!.Over is { } overFrame ? AreaHoverRingRules.Command(ringBody, overFrame) : null;
         _areaRingDrawn = (ringUnder, ringOver);
+        // The target of the pad may be hidden behind other bodies: then its under ring lies over them, right under the over one.
+        var raised = ringUnder is not null && _areaRing!.OverBodies;
+        AreaDrawCommand[] ringLow = ringUnder is null || raised ? [] : [ringUnder], ringHigh = raised ? [ringUnder!] : [];
         var underlays = draw.Skip(terrainCount).TakeWhile(command => command.Place == AreaPartPlace.UnderAll).Count();
-        draw = draw.Take(terrainCount).Concat(masks).Concat(draw.Skip(terrainCount).Take(underlays)).Concat(ringUnder is null ? Array.Empty<AreaDrawCommand>() : new[] { ringUnder }).Concat(draw.Skip(terrainCount + underlays))
-            .Concat(highlight is null ? Array.Empty<AreaDrawCommand>() : new[] { highlight }).Concat(ringOver is null ? Array.Empty<AreaDrawCommand>() : new[] { ringOver })
+        draw = draw.Take(terrainCount).Concat(masks).Concat(draw.Skip(terrainCount).Take(underlays)).Concat(ringLow).Concat(draw.Skip(terrainCount + underlays))
+            .Concat(highlight is null ? Array.Empty<AreaDrawCommand>() : new[] { highlight }).Concat(ringHigh).Concat(ringOver is null ? Array.Empty<AreaDrawCommand>() : new[] { ringOver })
             .Concat(roofs.Select(roof => roof.Command)).ToArray();
         var maskStart = terrainCount; var maskEnd = terrainCount + masks.Length; var roofStart = draw.Length - roofs.Length;
         var ringOverIndex = ringOver is null ? -1 : roofStart - 1;
-        var highlightIndex = highlight is null ? -1 : roofStart - 1 - (ringOver is null ? 0 : 1);
-        var ringUnderIndex = ringUnder is null ? -1 : maskEnd + underlays;
+        var highlightIndex = highlight is null ? -1 : roofStart - 1 - (ringOver is null ? 0 : 1) - ringHigh.Length;
+        var ringUnderIndex = ringUnder is null ? -1 : raised ? roofStart - 1 - (ringOver is null ? 0 : 1) : maskEnd + underlays;
         var ringTint = _areaRing is { } tint ? Color.Color8(tint.Colour.R, tint.Colour.G, tint.Colour.B) : Colors.White;
         _areaVisibleRoofFrames = masks.Concat(roofs.Select(roof => roof.Command)).Select(command => command.Frame).ToHashSet();
         // A roof faded out at all four corners leaves the pixels beneath it as they are.

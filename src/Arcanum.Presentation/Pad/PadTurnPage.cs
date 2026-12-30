@@ -99,7 +99,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
         var elements = new List<PadElement>();
         if (view.Reach is { } reach) elements.Add(new("reach", PadElementKind.Reach, view.Hero) { Reach = reach });
         for (var i = 0; i < view.Way.Count; i++) elements.Add(new("way " + (i + 1), PadElementKind.Ground, view.Way[i].Box) { Grey = !view.Way[i].Paid });
-        if (!view.AtHero) elements.Add(new("mark", view.OnGround ? PadElementKind.Ground : PadElementKind.Ring, view.Target.Ground));
+        if (!view.AtHero && (view.OnGround || !view.Target.Ringed)) elements.Add(new("mark", view.OnGround ? PadElementKind.Ground : PadElementKind.Ring, view.Target.Ground));
         // The menu names the target itself, and at the names his stands there already.
         if (!world.MenuOpen && !world.NamesStand && !slots.IsOpen)
             elements.AddRange(_plate.Elements(view.Target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, world.KeepInView, world.Free, world.Family, world.Measure, world.Look));

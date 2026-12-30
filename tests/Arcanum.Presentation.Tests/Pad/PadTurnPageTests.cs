@@ -301,6 +301,11 @@ public sealed class PadTurnPageTests
         Assert.AreEqual((8, 3), (elements.Count(e => e.Kind == PadElementKind.Gauge), elements.Count(e => e.Kind == PadElementKind.Gauge && e.Part == 1)), "of eight points three stay");
         var texts = string.Join(" ", PadPicture.Draw(pad.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, (text, size, heavy) => text.Length * size * .5).Where(mark => mark.Kind == PadMarkKind.Text).Select(mark => mark.Text));
         StringAssert.Contains(texts, "62%");
+        var target = turn.View!.Target;
+        turn.View = turn.View with { Target = target with { Ringed = true } };
+        Assert.IsFalse(page.Elements().Any(element => element.Id == "mark"), "the original's rings are at him");
+        turn.View = turn.View with { OnGround = true };
+        Assert.AreEqual(PadElementKind.Ground, page.Elements().Single(element => element.Id == "mark").Kind, "a cell keeps its mark");
         turn.View = AtHero;
         Assert.IsFalse(page.Elements().Any(element => element.Id == "mark"));
     }
