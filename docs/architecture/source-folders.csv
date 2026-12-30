@@ -13,6 +13,7 @@ World,AreaBedAnswer.cs,Scripts
 World,AreaBedScriptRun.cs,Scripts
 World,AreaBeds.cs,Ai
 World,AreaBlessingMessages.cs,Character
+World,AreaBodyFacing.cs,Animation
 World,AreaBodyMoves.cs,Animation
 World,AreaBodyStand.cs,Animation
 World,AreaBodyStyleChanges.cs,Animation

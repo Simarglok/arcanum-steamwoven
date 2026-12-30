@@ -8,5 +8,3 @@ A creature that followed you, or was killed, more than a window's width from its
 | 2 | Point at such a body and search it. | Its name shows, the hero goes to it and its things are there. | open |
 | 3 | Do the same with one creature you do not kill, go into the cave and come back at once. | You see it near the place you left it at, and it moves and fights as before. | open |
 | 4 | Save there, load, look again; then walk to the east side and back. | Nobody is missing and nobody is there twice. | open |
-
-Not part of this check: a body turns to its first facing as it falls (#6792).

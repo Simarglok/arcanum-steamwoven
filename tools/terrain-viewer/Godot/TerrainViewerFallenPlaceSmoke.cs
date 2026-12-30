@@ -11,6 +11,7 @@ public partial class ViewerToolsApp
 {
     // Native observation (stage "fallen-place", only when named, with --hero and --debug-mode, on a main-map window with a map exit: the Crash Site), with the AI host on as in play: creatures the host walked off their map data's
     // cells die where they stand, the hero uses the exit to another map and the exit back, and each body is drawn once, lying, on the cell it died on.
+    // It lies in the facing it fell with, drawn from the group and mirrored as that facing asks, each time the bodies are looked at.
     // Two creatures whose first cells are outside the window of the way back are led into it; one lives. They are drawn, picked and lit there after the way back, after a quick save and load, and after the window moved to
     // hold their first cells and back again.
     // ARC_FALLEN_PLACE_CAPTURE (a path prefix) saves the view around the first body at the death and after the way back; the pictures stay local.
@@ -80,6 +81,9 @@ public partial class ViewerToolsApp
             Frames(100);
             SyncAreaInventory();
             var died = walked.ToDictionary(entity => entity, entity => AreaAiHostNow()!.Tile(entity)!.Value);
+            var faced = walked.ToDictionary(entity => entity, entity => AreaAiHostNow()!.FacingOf(entity)!.Value);
+            var turned = walked.Count(entity => host.Scene.Npcs.Single(n => n.Entity == entity).MapFacing != faced[entity]);
+            Require(turned > 0, "a creature fell in another facing than its map data's");
             // The bodies the shown window draws, and which of them have their first cell outside it: every creature that lies in its sectors is drawn, wherever it was first placed.
             (int Drawn, int FromOutside) Lie(string when)
             {
@@ -92,6 +96,11 @@ public partial class ViewerToolsApp
                     if (!InWindow(cell)) continue;
                     var body = Drawn(row.Key);
                     Require(_fallenBodies.ContainsKey(row.Key) && body.Length == 1 && (body[0].MapX, body[0].MapY) == (cell.X, cell.Y), $"{when}: {entity} is drawn once, lying, on {cell}: {string.Join(" ", body.Select(c => $"{c.MapX},{c.MapY}"))}");
+                    Require(AreaBodyFacing.Of(AreaAiHostNow(), session, CurrentAreaMap, entity) == faced[entity] && TryBodyVisual(body[0].Visual, out var visual), $"{when}: {entity} fell facing {faced[entity]}: {AreaAiHostNow()?.FacingOf(entity)}");
+                    TryBodyVisual(body[0].Visual, out visual);
+                    var lying = ReadFallenPose(_readyArea!, visual, _lyingShows[(CurrentAreaMap, entity)].Load.Pose!.Animation, faced[entity]).Frames.Single(f => f.Key.Frame == body[0].Frame.Frame);
+                    var wanted = AreaFallenPoses.Place(NpcT0Body(row.Key)!, row, visual, lying);
+                    Require((body[0].Frame, body[0].FlipX) == (wanted.Frame, wanted.FlipX), $"{when}: {entity} is drawn facing {faced[entity]}: group {body[0].Frame.Group} flip {body[0].FlipX}, wanted {wanted.Frame.Group} {wanted.FlipX}");
                     drawn++;
                     if (FromOutside(row)) outer++;
                 }
@@ -177,7 +186,7 @@ public partial class ViewerToolsApp
             await Moved("the window to the west", west);
             Require(Lie("after the window moved back") == after, "the window moved back draws the same bodies");
             Lives("after the window moved back", fromOutside: true);
-            GD.Print($"ARC-WORLD-6786 native-smoke fallen-place PASS bodies={died.Count} drawn={before.Drawn}/{after.Drawn}/{east.Drawn} fromOutside={before.FromOutside}/{after.FromOutside}/{east.FromOutside} led={led.Origin.X},{led.Origin.Y}->{died[led.Entity].X},{died[led.Entity].Y} outsideWindow={outside}");
+            GD.Print($"ARC-WORLD-6786 native-smoke fallen-place PASS bodies={died.Count} turned={turned} drawn={before.Drawn}/{after.Drawn}/{east.Drawn} fromOutside={before.FromOutside}/{after.FromOutside}/{east.FromOutside} led={led.Origin.X},{led.Origin.Y}->{died[led.Entity].X},{died[led.Entity].Y} outsideWindow={outside}");
         }
         finally
         {

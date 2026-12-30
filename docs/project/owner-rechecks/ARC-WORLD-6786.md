@@ -9,5 +9,3 @@ After the way out of the Crash Site cave some of the killed creatures lay on the
 | 3 | Save there, load, look again; then the same with a load made in the cave. | Nothing has moved. | open |
 | 4 | Lead a creature far from its place, do not kill it, go into the cave and come back at once. | It is near the place you left it at, not back at its first place. | open |
 | 5 | Load the save you made after you saw the fault. | The bodies lie on their blood again. | open |
-
-Not part of this check: a body turns to its first facing as it falls (#6792).

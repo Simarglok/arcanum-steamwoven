@@ -63,12 +63,18 @@ public sealed class AreaBodyArt
     /// <summary>ARC-RENDER-038: the ART's action frame (an attack's hit).</summary>
     public int ActionFrame { get; }
 
+    /// <summary>The group a critter ART of eight rotations draws a facing from, and whether it is mirrored.</summary>
+    internal static (int Group, bool Mirror) GroupOf(int octant)
+    {
+        if (octant is < 0 or > 7) throw new ArgumentOutOfRangeException(nameof(octant));
+        return octant is 1 or 2 or 3 ? (8 - octant, true) : (octant, false);
+    }
+
     /// <summary>The frame <paramref name="frame"/> (taken modulo the cycle) of facing <paramref name="octant"/>.</summary>
     public AreaBodyPose Pose(int octant, int frame)
     {
-        if (octant is < 0 or > 7) throw new ArgumentOutOfRangeException(nameof(octant));
-        var mirror = octant is 1 or 2 or 3;
-        var group = _groups == 1 ? 0 : mirror ? 8 - octant : octant;
+        var (group, mirror) = GroupOf(octant);
+        if (_groups == 1) group = 0;
         if (group >= _groups) throw new ArtException($"AREA_BODY_ART_GROUP {group}");
         frame = ((frame % FramesPerGroup) + FramesPerGroup) % FramesPerGroup;
         if (!_poses.TryGetValue((group, frame), out var pose))
@@ -319,7 +325,7 @@ public static class AreaBodyMoveArt
         return Place(command, body, visual, art.Pose(octant, frame));
     }
 
-    private static (AreaDrawCommand Command, AreaBodyPose Pose) Place(AreaDrawCommand command, AreaObjectRecord body, AreaVisualRecord visual, AreaBodyPose pose)
+    internal static (AreaDrawCommand Command, AreaBodyPose Pose) Place(AreaDrawCommand command, AreaObjectRecord body, AreaVisualRecord visual, AreaBodyPose pose)
     {
         var objectFlip = command.FlipX != visual.Mirrored;
         var posed = AreaScenePlan.Repose(command, body, visual, pose.Key, pose.Frame.Width, pose.Frame.Height, pose.HotX, pose.HotY)
