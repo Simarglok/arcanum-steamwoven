@@ -59,6 +59,7 @@ public sealed class AreaHeroRunsHostTests
         public readonly List<(CellCoord From, CellCoord Next)> Steps = [];
         public readonly List<(CellCoord Destination, bool Straight)> Plans = [];
         public bool RouteRefuses;
+        public bool? RanAtRoute;
         public int IdleRestarts;
         public void IdleRestart(GoalHandle ending) => IdleRestarts++;
         public CellCoord? HeroTile => Tile;
@@ -104,7 +105,7 @@ public sealed class AreaHeroRunsHostTests
         public bool FollowRoute(CellCoord destination)
         {
             if (RouteRefuses) return false;
-            Following = destination;
+            Following = destination; RanAtRoute = BodyRuns;
             return true;
         }
 
@@ -554,6 +555,22 @@ public sealed class AreaHeroRunsHostTests
                 Assert.IsTrue(f.Feet.Ran.Count > 1 && f.Feet.Ran.All(r => r == expected), $"{name}, {mode}: {string.Join(",", f.Feet.Ran)}");
                 Assert.AreEqual(expected, f.Feet.BodyRuns, $"the body, {name}, {mode}");
             }
+    }
+
+    // The route follower may take its first step before the goal is asked again.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void TheBodyHasTheGaitOfAFarWayBeforeTheRouteIsFollowed(bool runs)
+    {
+        using var f = new Fixture();
+        f.Host.Walk(Goal, !runs);
+        f.Run(250);
+        f.Feet.Far = true;
+        Assert.IsTrue(f.Host.PickPocket("npc:1", "item:1", false, runs));
+        f.Run(300);
+        Assert.IsNotNull(f.Feet.Following, "the far way is followed");
+        Assert.AreEqual(runs, f.Feet.RanAtRoute);
     }
 
     // ARC-WORLD-5393 (0x433640, VG4): a walk click on a running hero leaves the flag and the gait.

@@ -463,6 +463,8 @@ public static partial class AiExecutorRules
                 var running = HeroRunning(state, world);
                 var straight = (state.Flags & GoalRunFlags.Flight) != 0;
                 var plan = state.OwnWalk ? world.PlanOwnWalk(tile, running, straight) : world.PlanWalk(tile, running, straight);
+                // The route follower may take its first step before this goal is asked again, so the body gets the gait first.
+                if (plan.Outcome == AiHeroPlanOutcome.Far) StepRunning(state, world);
                 switch (plan.Outcome)
                 {
                     case AiHeroPlanOutcome.Found when !plan.Steps.IsDefaultOrEmpty:
@@ -635,14 +637,13 @@ public static partial class AiExecutorRules
     {
         if (world.Down && !world.HeldOnly || world.Tile() is not { } at) return End(AiExecutorReason.ObjectGone);
         var index = goal.PathIndex;
-        var running = false;
         if (goal.Node == 1)
         {
             if (index >= goal.Path.Length) return End(AiExecutorReason.NoWalkStep);
             // Node 11 (0x4284F0): a window's closed, idle portal is opened first (goal 11, delay 50); goal 14 starts again from its first node when the door goal pops.
             if (world.Doors is not null && world.ClosedDoorOn(index == 0 ? at : goal.Path[index - 1], goal.Path[index]) is { } portal)
                 return new(Move.Push, Frame: OpenDoorFrame(portal), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);
-            var ms = world.BeginStep(index == 0 ? at : goal.Path[index - 1], goal.Path[index], running);
+            var ms = world.BeginStep(index == 0 ? at : goal.Path[index - 1], goal.Path[index], StepRunning(state, world));
             if (ms <= 0) return world.StepUnpaid ? Unpaid(world) : End(AiExecutorReason.StepBlocked);
             return new(Move.Next, 2, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = index + 1 });
         }
@@ -657,7 +658,7 @@ public static partial class AiExecutorRules
         }
         if (goal.Node == 2 && index < goal.Path.Length)
         {
-            var ms = world.BeginStep(at, goal.Path[index], running);
+            var ms = world.BeginStep(at, goal.Path[index], StepRunning(state, world));
             return ms <= 0 ? End(AiExecutorReason.NoWalkStep) : new(Move.Next, 3, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = index + 1 });
         }
         // The run goes on or ends once the tile under way ends: the table's delay may be shorter than the vault.

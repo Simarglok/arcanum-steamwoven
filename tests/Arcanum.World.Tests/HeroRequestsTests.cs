@@ -703,6 +703,15 @@ public sealed class HeroRequestsTests
         CollectionAssert.AreEqual(new[] { "use-item kit:3 npc:2 run=True nowalk=False" }, hero.Calls);
     }
 
+    // 0x462CC0 starts the healing at once and the cursor returns before its Shift test.
+    [TestMethod]
+    public void ShiftKeepsNoHealerFromWalkingUp()
+    {
+        var hero = new Hero { Input = new(AlwaysRunOption: true, NumLockRun: false) };
+        new HeroRequestHost(hero).Apply(new UseItemRequest("kit:3", "npc:2", Ctrl: false, Shift: true, Skill: true));
+        CollectionAssert.AreEqual(new[] { "use-item kit:3 npc:2 run=True nowalk=False" }, hero.Calls);
+    }
+
     // The skill starters 0x4350F0 and 0x4352C0 ask the always-run rule 0x4304C0 for a player character; the use on a tile asks none in the original, which the host of the runs keeps (ledger R6718-2, R6718-3).
     [TestMethod]
     [DataRow(false, false, false, false)]

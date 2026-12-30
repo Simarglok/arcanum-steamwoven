@@ -65,7 +65,7 @@ public sealed record LockpickRequest(string Portal, string Item, bool Ctrl = fal
 /// <summary>
 /// ARC-DEV-365 (T-g, ledger IA8): the item cursor's apply on an object that needs a walk first (out of the spell's range, or an item with <c>OIF_NO_RANGED_USE</c>): the item use goal 39 starts with the item and the target.
 /// It runs like the click on an object, whatever Ctrl says. <paramref name="Skill"/>: the use is a skill of the original (a healing kit on somebody else), whose walk goes by the always-run rule and <paramref name="Ctrl"/>, the
-/// Ctrl key at the press. <paramref name="Shift"/> sets the no-walk flag (the hero acts from where it stands).
+/// Ctrl key at the press, and Shift changes nothing. <paramref name="Shift"/> sets the no-walk flag otherwise (the hero acts from where it stands).
 /// </summary>
 public sealed record UseItemRequest(string Item, string Target, bool Ctrl, bool Shift, bool Skill = false) : HeroRequest;
 
@@ -252,7 +252,7 @@ public sealed class HeroRequestHost
         if (!_hero.Facts().Active) return new(HeroRequestOutcome.Ignored);
         // The starter takes the always-run rule, and without Shift the item cursor (0x571CB0) turns running on after it. The original misses the right Ctrl there, with Always Run and Num Lock both on: ledger R6718-1.
         var run = !request.Skill && !request.Shift || RunsBySetting(request.Ctrl);
-        return new(_hero.StartUseItem(request.Item, request.Target, run, request.Shift) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run);
+        return new(_hero.StartUseItem(request.Item, request.Target, run, request.Shift && !request.Skill) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run);
     }
 
     private HeroRequestResult UseItemOnTile(UseItemOnTileRequest request)
