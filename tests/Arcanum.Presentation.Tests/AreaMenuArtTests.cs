@@ -116,7 +116,7 @@ public sealed class AreaMenuArtTests
         Assert.AreEqual((36, 33), font.Measure("A"));
         Assert.AreEqual((0, 0), font.Measure(""));
         CollectionAssert.AreEqual(new[] { 0, 35 }, font.Layout("AB").Select(glyph => glyph.X).ToArray());
-        Assert.IsNull(font.Glyph('Ā'), "a character above 255 has no glyph");
+        Assert.IsNull(font.Glyph('Ā'), "a character above 255 has no glyph without a source of letters (AreaArtLetters)");
         Assert.IsNull(font.Glyph('\u0010'), "nor one below 31");
         Assert.AreEqual(font.Measure("AB"), font.Measure("AĀB"), "a character without a glyph is skipped");
         Assert.IsNull(Font(10).Glyph('A'), "a frame past the art's count");

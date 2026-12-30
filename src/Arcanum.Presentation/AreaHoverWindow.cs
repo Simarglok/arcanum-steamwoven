@@ -229,6 +229,10 @@ public static class AreaHoverWindow
     /// current ones may be 0 or negative.</summary>
     public static string HitPointText(int current, int maximum) => string.Create(CultureInfo.InvariantCulture, $"{current}/{maximum}");
 
+    /// <summary>The hover facts of a junk pile the session made, which has no damage facts: a container with a new pile's flags, so its lock line says unlocked (0x556040; a pile never counts as locked, 0x441CF0)
+    /// and it shows no hit points (invulnerable).</summary>
+    public static AreaHoverCondition JunkPile { get; } = new(0, 0, (Arcanum.Simulation.Items.JunkPileRules.ObjectFlags & InvulnerableFlag) != 0, Arcanum.Simulation.Items.JunkPileRules.ContainerFlags, Locked: false);
+
     /// <summary>The hover facts of a hovered portal, container or scenery the session knows (null for an object it holds no damage facts
     /// of): the current and maximum hit points (<c>hp_pts + hp_adj</c> less the damage, DU1–DU2), the invulnerable flag and, for a portal or
     /// container, its lock flags and whether it counts as locked now (a junk pile never does).</summary>

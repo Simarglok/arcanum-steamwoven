@@ -197,6 +197,22 @@ public static class AreaHdFontPictures
         return letter.Height;
     }
 
+    /// <summary>The height of the original's capital H over <paramref name="baseLine"/>, its top row counted by its cover; null when the font has none.</summary>
+    public static double? CapitalHeight(IReadOnlyList<AreaInterfaceFrame> frames, int baseLine)
+    {
+        ArgumentNullException.ThrowIfNull(frames);
+        const int h = 'H' - AreaArtFont.FirstFrameCharacter;
+        if (frames.Count <= h) return null;
+        var letter = frames[h];
+        for (var row = 0; row < Math.Min(letter.Height, baseLine); row++)
+        {
+            var most = 0;
+            for (var column = 0; column < letter.Width; column++) most = Math.Max(most, Cover(letter, column, row));
+            if (most >= 32) return baseLine - row - 1 + most / 255.0;
+        }
+        return null;
+    }
+
     private static byte Cover(AreaInterfaceFrame frame, int column, int row) => frame.Rgba[(row * frame.Width + column) * 4 + 3] == 0 ? (byte)0 : frame.Rgba[(row * frame.Width + column) * 4];
 
     /// <summary>

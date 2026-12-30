@@ -559,7 +559,7 @@ public partial class TerrainViewerApp : Node
         // ARC-RENDER-033: the extra art's content stack.
         _extraArt?.Dispose(); _extraArt = null;
         // ARC-WORLD-081: the created items' prototypes.
-        _prototypeItems?.Dispose(); _prototypeItems = null;
+        _prototypeItems.Dispose();
         // ARC-UI-032: the hotkey bar's item icons.
         _hotkeyItemIcons?.Dispose(); _hotkeyItemIcons = null;
         _inventoryItemIcons?.Dispose(); _inventoryItemIcons = null;
