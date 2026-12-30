@@ -16,8 +16,8 @@ internal readonly record struct AreaChunkPart((int X, int Y) Chunk, AreaAmbientC
 /// are dropped when a submission brings another channel table.</summary>
 internal sealed class AreaChunkTextureCache : IDisposable
 {
-    internal const long MaxBytes = 192L * 1024 * 1024;
-    internal const int MaxChunks = 1024;
+    internal const long MaxBytes = AreaChunkLevels.MaxBytes;
+    internal const int MaxChunks = AreaChunkLevels.MaxChunks;
     private sealed class Entry(ImageTexture texture, long bytes)
     {
         public ImageTexture Texture { get; } = texture;
@@ -36,13 +36,6 @@ internal sealed class AreaChunkTextureCache : IDisposable
     public long DisposedCount { get; private set; }
 
     public void BeginSubmission() => _submission++;
-
-    /// <summary>Whether this many textures of one level fit the limits at all.</summary>
-    public static bool Fits(int chunks, int level)
-        => chunks <= MaxChunks && chunks * TextureBytes(level) <= MaxBytes;
-
-    /// <summary>The bytes of one texture of a level, the apron included (ARC-RENDER-3451).</summary>
-    private static long TextureBytes(int level) => (long)AreaTerrainChunks.PaddedSide(level) * AreaTerrainChunks.PaddedSide(level) * 4;
 
     /// <summary>Makes every texture of a submission resident. Resident ones are marked used first so
     /// adding cannot evict them; missing ones are composed in parallel (pure CPU over the immutable
@@ -101,7 +94,7 @@ internal sealed class AreaChunkTextureCache : IDisposable
 
     private ImageTexture Add(Key key, byte[] rgba)
     {
-        var side = AreaTerrainChunks.PaddedSide(key.Level); var bytes = TextureBytes(key.Level);
+        var side = AreaTerrainChunks.PaddedSide(key.Level); var bytes = AreaChunkLevels.TextureBytes(key.Level);
         if (rgba.Length != bytes) throw new InvalidOperationException("AREA_TERRAIN_CHUNK_SIZE");
         if (Bytes + bytes > MaxBytes || _entries.Count + 1 > MaxChunks)
             EvictUnused(MaxBytes * 3 / 4 - bytes, MaxChunks * 3 / 4 - 1);

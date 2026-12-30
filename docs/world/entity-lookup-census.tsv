@@ -70,6 +70,7 @@ src/Arcanum.Session/Items/GameSessionSpillGenerated.cs	PlanBreakGeneration	actor
 src/Arcanum.Session/Items/MapPileDecay.cs	Lies	actor-seed	1	never	the pile of the map the decay event names; an item no container holds is answered before
 src/Arcanum.Session/Items/MapPileDecay.cs	Pile	actor-seed	1	never	a junk pile of the map's data; a companion or a created critter is no container
 src/Arcanum.World/Ai/AreaAiAssembly.cs	LedOut	row	1	right	the row only tells an NPC of the shown map that left it; a companion is asked in the group first
+src/Arcanum.World/Ai/AreaAiHost.cs	DeadCompanionWithoutCell	record-of-map	1	right	whether the body of an NPC of the shown map's own data has a companion cell here; one carried from another map has no row in the host, a created critter is left out before
 src/Arcanum.World/Ai/AreaAiHost.cs	EntityOf	entity-of-key	1	right	the map key, else the key of a companion or created critter the host runs
 src/Arcanum.World/Ai/AreaAiHost.cs	Rebind	scene-npc	1	right	compares the scene lists of two windows; companions are handed over by the group
 src/Arcanum.World/Ai/AreaAiHostCritters.cs	Gone	combat-by-map	1	right	the map row or the host, else IAreaKnownObjects.Gone

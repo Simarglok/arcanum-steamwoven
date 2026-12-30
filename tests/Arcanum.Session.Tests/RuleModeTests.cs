@@ -86,6 +86,8 @@ public sealed class RuleModeTests
         // An animal without a dialog script says a greeting under Original only.
         Assert.IsTrue(GameRules.Original.Dialog.AnimalsGreetInWords);
         Assert.IsFalse(GameRules.Steamwoven.Dialog.AnimalsGreetInWords);
+        Assert.IsTrue(GameRules.Original.Dialog.RefusedScriptTalkIsLost);
+        Assert.IsFalse(GameRules.Steamwoven.Dialog.RefusedScriptTalkIsLost);
         Assert.AreSame(Arcanum.Data.Written.WrittenRuleProfile.Steamwoven, GameRules.Steamwoven.Written);
         Assert.AreSame(Arcanum.Data.Written.WrittenRuleProfile.Original, GameRules.Original.Written);
         // ARC-WORLD-072: LR4/LR7, a far click does not move under Original.

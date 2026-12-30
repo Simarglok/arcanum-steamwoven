@@ -311,7 +311,6 @@ public partial class TerrainViewerApp
     private protected AreaSpeaker? _conversationSpeaker { get => DialogFlow.Speaker; set => DialogFlow.Speaker = value; }
     private protected AreaConversationStart? _voiceStart { get => DialogFlow.VoiceStart; set => DialogFlow.VoiceStart = value; }
     private Arcanum.Session.SessionDialogPartyPort? _conversationParty { get => DialogFlow.Party; set => DialogFlow.Party = value; }
-    private Arcanum.Scripting.Scr.ScrDialogStart? _heartbeatDialog { get => DialogFlow.HeartbeatDialog; set => DialogFlow.HeartbeatDialog = value; }
 
     private protected void BeginConversation(AreaSpeaker speaker, bool replaceWindows = false) => DialogFlow.BeginConversation(speaker, replaceWindows);
 
