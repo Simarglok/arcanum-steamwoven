@@ -3,6 +3,7 @@ using Arcanum.Input;
 using Arcanum.Presentation.Pad;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Skills;
@@ -32,10 +33,10 @@ public partial class ViewerToolsApp
 
     private AreaItemService PadService => ((IViewerPadPagesHost)this).Service!.Value.Model;
 
-    private string PadMade(Action<bool, string> require, int prototype)
+    private string PadMade(Action<bool, string> require, int prototype, (int, int)? ammo = null)
     {
         var (session, row) = (_areaSession!, _barterData!.Value.Data!.Prototype(prototype)!.Object);
-        var made = session.CreateItemForHero(session.Version, new((SessionItemType)row.Type, prototype, row.Name, row.Description), AreaInventoryHost.DiagnosticInsertCheck, AreaEvents.ItemScriptHost).Item;
+        var made = session.CreateItemForHero(session.Version, new((SessionItemType)row.Type, prototype, row.Name, row.Description), AreaInventoryHost.DiagnosticInsertCheck, AreaEvents.ItemScriptHost, ammo).Item;
         require(made is not null, $"a thing of prototype {prototype} for the hero");
         return made!;
     }
@@ -60,6 +61,11 @@ public partial class ViewerToolsApp
             else if (has > his) session.TakeGoldFromNpc(session.Version, who, has - his, session.QueryNpcHolder(who)!.Value.Holder.Items.First(item => item.Facts.Kind.Type == SessionItemType.Gold).Entity, null);
             await frames(2);
         }
+        // The hero learns to gamble far enough for the price of the thing.
+        session.AwardHeroExperience(session.Version, 100000);
+        session.OpenHeroEditor();
+        for (var point = 0; point < 5 && session.SpendHeroPoint(session.Version, AdvancementTrack.BasicSkill, (int)Skill.Gambling).Disposition == GameSessionDisposition.Changed;) point++;
+        session.CloseHeroEditor();
         await Coins(20000, 5000);
         OpenBarterWindow(model); await frames(2);
         require(BarterOpen && layers.Top is PadTradePage && drawn(), $"{look}: the trade has its page: {StackText()} {_barterStatus}");
@@ -100,20 +106,16 @@ public partial class ViewerToolsApp
         await Coins(20000, 5000);
         await Go("theirs " + one); await press(JoyButton.X); layers.SetFocus("do stake"); await frames(2); await press(JoyButton.A);
         var gate = model.CheckGamble(one).Gate;
-        require(gate.Allowed == layers.Top is PadQuestionPage, $"{look}: the bet is asked when he takes it: {gate.Refusal} {StackText()} '{layers.Notice!()}'");
-        if (gate.Allowed)
-        {
-            require(The("text").Text.Contains("The chance to win", StringComparison.Ordinal) != session.Rules.Interface.ActionChancesHidden, $"{look}: the chance stands there as the rules say: {The("text").Text}");
-            await press(JoyButton.DpadLeft);
-            var price = model.View().Wares.Single(his => his.Entity == one).Quote.Price;
-            byPad = await Paid(() => press(JoyButton.A));
-            require(byPad == (Has(one) ? (-price, price) : (0, 0)) && layers.Notice!() is { Length: > 0 }, $"{look}: one bet, won or lost: {byPad} '{layers.Notice!()}'");
-        }
-        else require(layers.Notice!() is { Length: > 0 }, $"{look}: he says why not");
+        require(gate.Allowed && layers.Top is PadQuestionPage, $"{look}: the bet is asked: {gate.Refusal} {StackText()} '{layers.Notice!()}'");
+        require(The("text").Text.Contains("The chance to win", StringComparison.Ordinal) != session.Rules.Interface.ActionChancesHidden, $"{look}: the chance stands there as the rules say: {The("text").Text}");
+        await press(JoyButton.DpadLeft);
+        var price = model.View().Wares.Single(his => his.Entity == one).Quote.Price;
+        byPad = await Paid(() => press(JoyButton.A));
+        require(byPad == (Has(one) ? (-price, price) : (0, 0)) && layers.Notice!() is { Length: > 0 }, $"{look}: one bet, won or lost: {byPad} '{layers.Notice!()}'");
 
         // Ammunition asks how many and names the price.
-        var ammo = Enumerable.Range(1, 20000).First(number => _barterData!.Value.Data!.Prototype(number) is { Object.Type: var type } && type == (int)SessionItemType.Ammo);
-        var stack = PadMade(require, ammo); await frames(2);
+        const int ammo = 7059;
+        var stack = PadMade(require, ammo, (1, 25)); await frames(2);
         stack = session.QueryHeroGrid().Items.Select(placed => placed.Entity).First(item => session.QueryAmmo(item) is not null && InventoryItemKind(session, item)?.Prototype == ammo);
         if (session.QueryAmmo(stack)!.Value.Units > 1)
         {
