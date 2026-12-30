@@ -113,7 +113,7 @@ public partial class ViewerToolsApp
             // The notice of the pad tells it; the original's line goes into the message window behind it alone.
             require(!ReferenceEquals(_messageLog.LastPosted, posted) && HeroLines.Count == 0 && (told || !PadTellsPocketLine()), $"{look}: the outcome is told once: over the hero {HeroLines.Count}, in the HUD {PadTellsPocketLine()}");
             require(!InventoryOpen && PadWorldShown(), $"{look}: the attempt opened no window: {StackText()}");
-            await SavePocketLineViewAsync("pad", require);
+            if (!told) await SavePocketLineViewAsync("pad", require); // else the line of a theft by the mouse still stands
         }
 
         // Each attempt closed the pocket: it is opened anew.
