@@ -11,6 +11,8 @@ from pathlib import Path
 from tools.steamwoven_ui.inventory import parchment_kit as pk
 from tools.steamwoven_ui.shared import pngio
 
+UI_TOOLS = Path(__file__).resolve().parents[1]
+
 W, H = pk.MASTER
 
 
@@ -166,7 +168,7 @@ class BuildTests(unittest.TestCase):
 
 class ManifestTests(unittest.TestCase):
     def test_the_manifest_lists_the_nine_parts_as_pack_first_masters_and_no_glyph(self) -> None:
-        kit = json.loads((pk.UI_TOOLS / "kit.json").read_text(encoding="utf-8"))
+        kit = json.loads((UI_TOOLS / "kit.json").read_text(encoding="utf-8"))
         rows = {p["id"]: p for p in kit["parts"]}
         for ident in pk.all_part_ids():
             self.assertEqual(rows[ident]["status"], "master", ident)
@@ -176,7 +178,7 @@ class ManifestTests(unittest.TestCase):
             self.assertNotIn(f"glyph.{box.name}", rows)               # the symbol is in the pack frame
 
     def test_the_inventory_surface_lays_the_two_ovals_and_has_no_interim_plate(self) -> None:
-        spec = json.loads((pk.UI_TOOLS / "zone_specs" / "ctx-inventory.json").read_text(encoding="utf-8"))
+        spec = json.loads((UI_TOOLS / "zone_specs" / "ctx-inventory.json").read_text(encoding="utf-8"))
         self.assertNotIn("plate_boxes", spec)
         self.assertEqual([(p["id"], p["x"], p["y"]) for p in spec["kit_parts"]], [("plate.use_box_off", 2530, 1191), ("plate.drop_off", 2530, 1385)])
         for p in spec["kit_parts"]:
@@ -354,7 +356,7 @@ class PageButtonTests(unittest.TestCase):
             self.assertEqual(pk.main(["pages", "--local-root", str(local), "--dry-run"]), 2)
 
     def test_the_manifest_rows_of_the_six_buttons(self) -> None:
-        rows = {p["id"]: p for p in json.loads((pk.UI_TOOLS / "kit.json").read_text(encoding="utf-8"))["parts"]}
+        rows = {p["id"]: p for p in json.loads((UI_TOOLS / "kit.json").read_text(encoding="utf-8"))["parts"]}
         for b in pk.PAGE_BUTTONS:
             for ident in pk.page_part_ids(b):
                 self.assertEqual((rows[ident]["status"], rows[ident]["provenance"]), ("master", f"rule:parchment_kit:{ident}"), ident)
