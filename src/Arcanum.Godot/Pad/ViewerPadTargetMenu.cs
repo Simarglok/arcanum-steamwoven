@@ -36,6 +36,9 @@ internal sealed class ViewerPadTargetMenu(ViewerScene scene, IViewerPadTargetMen
     // What a click would have to hold to attack anything: Alt for a thing, the left Alt for a companion.
     internal static readonly ObjectPressKeys AttackKeys = new(Alt: true, LeftAlt: true);
 
+    /// <summary>Said of a follower who would pick the lock.</summary>
+    internal const string NotInYourTurn = " cannot in your turn";
+
     /// <param name="answer">What A would do.</param>
     /// <param name="held">What holds every press back; null when nothing does.</param>
     public PadTargetFacts Facts(PadNearThing thing, PadTargetThing kind, ObjectPressAnswer answer, ObjectPressKeys keys, PadTargetWord? held, bool tells)
@@ -54,7 +57,7 @@ internal sealed class ViewerPadTargetMenu(ViewerScene scene, IViewerPadTargetMen
             // A follower picks as his own order, which the round refuses him in the hero's turn.
             facts = user is null ? facts with { Lock = mine } : facts with
             {
-                Lock = new(skills.NameOf(user), skills.LockChance(name, user), null, client.Combat.InRound ? skills.NameOf(user) + " cannot in your turn" : string.Empty), LockMyself = mine,
+                Lock = new(skills.NameOf(user), skills.LockChance(name, user), null, client.Combat.InRound ? skills.NameOf(user) + NotInYourTurn : string.Empty), LockMyself = mine,
             };
         }
         if (client.KnownTrapOf(key) is { } trap)

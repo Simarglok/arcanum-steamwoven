@@ -147,9 +147,9 @@ public partial class TerrainViewerApp
         RefreshHeroGauges();
         // ARC-UI-020: the combat host gives the portraits' bars their values.
         // ARC-UI-2069 (DB1, DB2): the dialog leaves the panel drawn and inert; every other modal window hides it.
-        var held = WorldModal && PortraitsHeldUnderDialog;
-        // The pad's HUD shows them itself.
-        var covered = WorldModal || _pad.Hud.Stands;
+        // The pad's HUD shows them itself, and in a talk with the pad nobody does.
+        var held = WorldModal && PortraitsHeldUnderDialog && !_pad.Hud.HasScreen;
+        var covered = WorldModal || _pad.Hud.HasScreen;
         var stamp = (ObjectMark.Of(_areaSession), _areaSession?.Version.Revision ?? -1, ObjectMark.Of(_areaCompanions), covered, held, ObjectMark.Of(_hoverIndex), ObjectMark.Of(_combatHost));
         if (_portraitStamp == stamp && (_portraitLifeRetry is not { } retry || Engine.GetProcessFrames() < retry)) return;
         // ARC-UI-1736 (FP1, the module's reset 0x56A880): a new session (a new game, a load) shows the panel again from the first follower.

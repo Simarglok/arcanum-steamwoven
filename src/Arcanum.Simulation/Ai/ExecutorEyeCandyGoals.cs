@@ -45,7 +45,10 @@ public static partial class AiExecutorRules
     /// <summary>The goals the overlay stepper interprets: the eye candy's, the hover (44) and the destroy an eye candy with <see cref="PlayDestroy"/> has under it (32, ARC-MAGIC-5821).</summary>
     public static bool IsOverlayGoal(GoalType goal) => IsEyeCandyGoal(goal) || goal is GoalType.Floating or GoalType.DestroyObject;
 
-    /// <summary>The goals an overlay run starts with (they are the same: an eye candy queued under another eye candy's run becomes the bottom goal).</summary>
+    /// <summary>
+    /// The goals a run the overlay stepper steps starts with (they are the same: an eye candy queued under another eye candy's run becomes the bottom goal). It says who steps the run, not whether it is
+    /// the critter's main run: that is <see cref="GoalRunTable.IsMainRun"/>, which counts goal 32 and leaves out more goals than these, the spread out (69) among them.
+    /// </summary>
     public static bool IsOverlayRunGoal(GoalType goal) => IsOverlayGoal(goal);
 
     /// <summary>Whether the eye-candy goal plays its parts backward (46, 48, 59, 76).</summary>

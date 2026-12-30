@@ -149,8 +149,8 @@ public sealed partial class QuestWorld : IDisposable
         var combat = WorldAssembly.Combat(inventory, () => current.Value!.Session, prototype => current.Value?.PrototypeFieldsOfCombat(prototype));
         // ARC-SCRIPT-4325: the hero's steps are admitted against the one overlay of Arcanum.World the viewer's hero meets (companions, AI movers, switched-on and removed objects).
         var hero = new DiagnosticGridActor { AreaOccupancy = () => current.Value?.PcOverlay.Pc(), AreaKnownTraps = () => current.Value?.PcOverlay.HeroKnownTraps(), AreaFires = () => current.Value?.PcOverlay.HeroFires(), AreaDead = key => current.Value?.PcOverlay.CritterDead(key) == true };
-        // ARC-DEV-4551: and, as the viewer's (ARC-WORLD-073, ARC-WORLD-3897), its steps pass living critters outside combat mode (a kit hero is never in it).
-        hero.AreaCrittersPass = () => true;
+        // ARC-DEV-4551: and, as the viewer's (ARC-WORLD-073, ARC-WORLD-3897), its steps pass living critters outside combat mode.
+        hero.AreaCrittersPass = () => current.Value?.Actions.InCombatMode != true;
         hero.AreaStepPassesCritters = (from, to) => current.Value?.Actions.FollowedRoute?.GivenStepPassesCritters(from, to) == true;
         hero.AreaStepPassesPieces = (from, to) => current.Value is { } shown && shown.Session.Rules.Navigation.PlannedStepPassesNewPieces && shown.Actions.FollowedRoute?.StepPlanned(from, to) == true;
         hero.Configure(steps, SimulationTime.At(0), chart: area.Plan.Chart, start: area.Plan.Chart.ToChart(new(arrival.X, arrival.Y)));

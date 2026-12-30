@@ -209,8 +209,15 @@ public sealed partial class GoalRunTable
     public GoalRun? MainRunOf(string owner)
     {
         foreach (var run in RunsOf(owner))
-            if (GoalDescriptors.Of(run.Bottom.Goal) is not { NoInterrupt: true }) return run;
+            if (IsMainRun(run)) return run;
         return null;
+    }
+
+    /// <summary>The test of <see cref="MainRunOf"/> on one run: its bottom goal lacks the no-interrupt flag, whatever its current goal is.</summary>
+    public static bool IsMainRun(GoalRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        return GoalDescriptors.Of(run.Bottom.Goal) is not { NoInterrupt: true };
     }
 
     /// <summary>The priority of the main run's bottom goal, 0 when the owner has no main run (0x4233D0; the AI pre-check decides for an NPC only while it is 2 or less, GS20).</summary>
