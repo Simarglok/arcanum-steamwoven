@@ -1,9 +1,10 @@
 # The launcher: three grey layouts
 
-Part of the [gamepad interface concept](README.md), [#6736](https://github.com/Simarglok/arcanum-steamwoven/issues/6736), 2026-12-30. **Nothing here is implemented**: the [launcher of today](../../rendering/terrain-viewer.md#launcher-screen-arc-ui-014)
-stays as it is until the owner has chosen. The layouts are grey boxes and text with example folders and dates; colours and pictures come later ([#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420), after [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629)).
+Part of the [gamepad interface concept](README.md), [#6736](https://github.com/Simarglok/arcanum-steamwoven/issues/6736), 2026-12-30. **Nothing here is implemented yet**: the [launcher of today](../../rendering/terrain-viewer.md#launcher-screen-arc-ui-014)
+stays until the chosen layout is [built](#the-build). The layouts are grey boxes and text with example folders and dates; colours and pictures come later ([#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420), after [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629)).
 
-**Decision: open.** The owner has not chosen yet.
+**Decision: layout 2, list and details.** The owner, 2026-12-30, shown the three first pages and three states of layout 2 and asked whether to take it and begin to build it, without new graphics for now: «да, берём список и подробности, начинай строить» ("yes, we take the list and the details, begin to build"),
+relayed by the coordinator. Layouts 1 and 3 stay here as what was compared.
 
 | Layout | In one sentence |
 | --- | --- |
@@ -62,7 +63,7 @@ Presses are counted from Play with the pad, by the page itself, which tries ever
 | Target for a finger | 64 px | 76 px, choices 72 px | **132 px** |
 | New parts to build | the fewest: the rows of today, two more pages, the line of help | list, panel of details | rail, tiles, box with choices |
 
-**Recommendation: layout 2**, shared by the coordinator of the gamepad interface. It is the arrangement of that interface's pages (tabs on LB and RB, a list, details in a fixed panel), so the launcher and the game are learned once, and it needs the fewest presses. The balance options ([#6064](https://github.com/Simarglok/arcanum-steamwoven/issues/6064))
+**Recommended was layout 2**, also by the coordinator of the gamepad interface. It is the arrangement of that interface's pages (tabs on LB and RB, a list, details in a fixed panel), so the launcher and the game are learned once, and it needs the fewest presses. The balance options ([#6064](https://github.com/Simarglok/arcanum-steamwoven/issues/6064))
 will need a name, an explanation, a range and a default for each line, which only this one has room for, and the effects and fonts of the HD have their sample beside the choice. Its price: Play is not in sight on the other pages. Layout 1 is the cheap way; layout 3 is the best for a finger and shows Play everywhere.
 
 ## Inventory
@@ -138,6 +139,19 @@ Reset has to keep the stored game folder too: today it writes the defaults witho
 | [#6627](https://github.com/Simarglok/arcanum-steamwoven/issues/6627), size of the text and margin for a television | No line here: the launcher takes both from the options of the game |
 | [#6064](https://github.com/Simarglok/arcanum-steamwoven/issues/6064), balance options | A line on Game that opens a page made from the list of options (key L) |
 | [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629), the finished pictures, then [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) | The look of whichever layout is chosen |
+
+## The build
+
+Three parts and one task beside them, in this order; after each the launcher on `main` is whole.
+
+| Issue | What it brings |
+| --- | --- |
+| [#6737](https://github.com/Simarglok/arcanum-steamwoven/issues/6737) | View held at a start opens the launcher, as Shift does; needs none of the others |
+| [#6743](https://github.com/Simarglok/arcanum-steamwoven/issues/6743) | Pages, lines, sentences and prompts as a model without Godot. In the screen of today: Cancel asks, choices are kept at once, Reset keeps the game folder |
+| [#6744](https://github.com/Simarglok/arcanum-steamwoven/issues/6744) | The new screen in place of the old one: the five pages and the screen of an installation; the pages below keep their present content |
+| [#6745](https://github.com/Simarglok/arcanum-steamwoven/issues/6745) | HD effects, HD fonts, the steps for Steam and the list of folders in the new form |
+
+The elements are plain; the finished pictures are [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420). The [inventory](#inventory) is the check list of all three parts.
 
 ## Measured
 
