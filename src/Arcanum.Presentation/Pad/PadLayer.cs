@@ -207,6 +207,9 @@ public interface IPadPage
     /// <summary>A finger let go of a place on the screen, in units of 1920 × 1080, where neither an element nor a prompt stands (<see cref="PadTouch"/>).</summary>
     PadTouched Touch(double x, double y) => PadTouched.Nothing;
 
+    /// <summary>Which of its windows a page shows that stands for several, so that a double tap ends with the window it began in; null for one.</summary>
+    object? Window => null;
+
     /// <summary>B was pressed: true when the page went back by itself (closed its window, asked first). Otherwise the stack takes the layer away.</summary>
     bool GoBack() => false;
 }

@@ -352,4 +352,27 @@ public sealed class PadTouchTests
         finger.Frames(30).Tap(700, 300).Tap(700, 300);
         Assert.AreEqual((3, 1), (finger.Clicks.Count, skipped), "on one page both count");
     }
+
+    private sealed class TwoWindows : IPadPage
+    {
+        public object? Window { get; set; } = "first";
+        public PadLayer Layer { get; } = new(PadPages.Menu, PadLayer.Row("choose", "Choose", A));
+        public IReadOnlyList<PadElement> Elements() => [];
+        public bool Can(string action, string? focus) => true;
+        public void Do(string action, string? focus) { }
+    }
+
+    [TestMethod]
+    public void A_double_tap_that_changes_the_window_of_the_menu_presses_nothing_in_the_next_one()
+    {
+        var page = new TwoWindows();
+        var stack = new PadStack(new PadPages(name => new PadOriginalPage(name), page));
+        stack.Follow(PadPages.Menu);
+        PadFinger finger = null!;
+        finger = new(new PadDriver(stack).Wait(.05)) { Follow = () => { if (finger.Clicks.Count > 0) page.Window = "second"; } };
+        finger.Tap(700, 300).Tap(700, 300);
+        Assert.HasCount(1, finger.Clicks);
+        finger.Frames(30).Tap(700, 300).Tap(700, 300);
+        Assert.HasCount(3, finger.Clicks, "in one window both count, as on the arrows of an option");
+    }
 }
