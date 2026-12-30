@@ -39,19 +39,36 @@ internal interface IHeroItemsPort : IInventoryWindowPort
     SessionItemKind? KindOf(GameSessionOwner session, string item);
     /// <summary>The spell, of the hero or of an item, that waits for a thing of the bag; null when none does.</summary>
     (SessionSpellCaster Caster, int Spell, ulong Mask)? ChoiceOfThing { get; }
-    /// <summary>What the cursor that waits for a thing noted last; it has no line in the window.</summary>
-    string ChoiceNotice { get; }
-    void ForgetChoiceNotice();
+}
+
+/// <summary>What a page of the pad asks about the things in the open window: of the running game (<see cref="ViewerHeroItems"/>) or of the shop before a new one (<see cref="ViewerShopItems"/>).</summary>
+internal interface IViewerThingFacts
+{
+    /// <summary>The state of the game the answers hold for.</summary>
+    (GameSessionVersion, GameRules)? Version { get; }
+    SessionItemKind? KindOf(string item);
+    /// <summary>What the item window says of an item; null when it says nothing.</summary>
+    /// <param name="examine">The item's examine script runs first, as when the pointer comes to rest on it, and may decline.</param>
+    AreaItemDescription? Describe(string item, bool examine);
+    AreaItemUseFacts? UseFacts(string item);
+    /// <summary>What the move of a thing between the hero and the holder an open window shows would meet; null when its facts do not read.</summary>
+    /// <param name="take">The holder's thing would go to the hero; else the hero's to the holder.</param>
+    AreaExchangeForecast? ExchangeForecast(string holder, string item, bool take);
+    /// <summary>The places on the hero's body a thing of the shown holder can be worn on.</summary>
+    IReadOnlyList<EquipmentSlot> HolderWearSlots(string item);
 }
 
 /// <summary>The hero's things in the open inventory window: wearing, taking off, repairing, and what the game tells of one.</summary>
-internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client)
+internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client) : IViewerThingFacts
 {
     private readonly ViewerScene _scene = scene;
     private readonly IHeroItemsPort _client = client;
 
     /// <summary>What the last <see cref="Repair"/> answered; null when it asked nothing.</summary>
     internal SessionRepairResult? LastRepair { get; private set; }
+
+    /// <summary>What the session answered to the last act in the open window; the window's moves note it.</summary>
+    internal AreaMoveAnswers Answers { get; } = new();
 
     private bool Ready => _client.InventoryOpen && _client.InventoryActive;
     private AreaInventoryHost Host => _client.InventoryHost!;
@@ -69,6 +86,7 @@ internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client)
         else
         {
             var result = LastRepair = session.RepairWithSkill(session.Version, item, baseline);
+            Answers.Note(result);
             message = result.Disposition == GameSessionDisposition.Rejected ? $"not repaired: {result.Failure}"
                 : (result.Repair == Arcanum.Simulation.Items.ItemRepairStatus.NothingToRepair ? "nothing to repair"
                     : result.Amount > 0 ? $"repaired {result.Amount} hit point(s)" : "the repair restored nothing")
@@ -123,8 +141,6 @@ internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client)
         _client.RefreshReadyStatus();
     }
 
-    /// <summary>What the item window says of an item; null when it says nothing.</summary>
-    /// <param name="examine">The item's examine script runs first, as when the pointer comes to rest on it, and may decline.</param>
     public AreaItemDescription? Describe(string item, bool examine) => _scene.Session is { } session ? _client.Describe(session, item, examine) : null;
 
     public SessionItemKind? KindOf(string item) => _scene.Session is { } session ? _client.KindOf(session, item) : null;
@@ -134,11 +150,12 @@ internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client)
     /// <summary>What a repair with the skill would do; null when the rules tell nothing ahead.</summary>
     public SessionRepairForecast? RepairForecast(string item) => _scene.Session is { } session && Host.RepairBaseline(session, item, _scene.Kit.Durability) is { } baseline ? session.Chances.Repair(item, baseline) : null;
 
-    /// <inheritdoc cref="IHeroItemsPort.ChoiceNotice"/>
-    public string ChoiceNotice => _client.ChoiceNotice;
-    public void ForgetChoiceNotice() => _client.ForgetChoiceNotice();
+    public AreaExchangeForecast? ExchangeForecast(string holder, string item, bool take) =>
+        _scene.Session is not { } session || _client.InventoryHost is not { } host || KindOf(item) is not { } kind ? null
+        : take ? AreaExchangeForecast.Take(session, host, holder, item, kind) : AreaExchangeForecast.Give(session, host, holder, item, kind);
 
-    public bool Choosing => _client.ChoiceOfThing is not null;
+    public IReadOnlyList<EquipmentSlot> HolderWearSlots(string item) =>
+        _scene.Session is { } session && _client.InventoryHost is { } host && KindOf(item) is { } kind ? AreaInventoryHost.WearSlots(host.HolderItemWearable(session, item, kind)) : [];
 
     private readonly Dictionary<string, bool> _fits = new(StringComparer.Ordinal);
     private (GameSessionVersion, int, ulong)? _fitsOf;
@@ -152,6 +169,5 @@ internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client)
         return fits;
     }
 
-    /// <summary>The state of the game an answer above was given for.</summary>
     public (GameSessionVersion, GameRules)? Version => _scene.Session is { } session ? (session.Version, session.Rules) : null;
 }

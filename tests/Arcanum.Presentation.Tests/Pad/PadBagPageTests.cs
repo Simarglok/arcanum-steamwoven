@@ -39,6 +39,8 @@ public sealed class PadBagPageTests
         ];
         public Dictionary<EquipmentSlot, Thing> Worn { get; } = new() { [EquipmentSlot.Weapon] = new("dagger", SessionItemType.Weapon, 0, 1, 2, EquipmentSlot.Weapon), [EquipmentSlot.Ring2] = new("band", SessionItemType.Armor, 0, 1, 1) };
         public List<string> Orders { get; } = [];
+        /// <summary>What the page told after the last order; null when it left that to the window.</summary>
+        public string? Told { get; private set; }
         public List<string> Looked { get; } = [];
         public HashSet<string> Fitting { get; } = [];
         public HashSet<string> Silent { get; } = [];
@@ -74,7 +76,7 @@ public sealed class PadBagPageTests
         public SessionRepairForecast? RepairForecast(string item) => Forecast;
         public bool Fits(string item) => Fitting.Contains(item);
         public void CancelChoice() { Orders.Add("cancel"); Choosing = false; }
-        public void Order(PadBagOrder order, string item, EquipmentSlot? slot = null, int? cell = null)
+        public void Order(PadBagOrder order, string item, EquipmentSlot? slot = null, int? cell = null, Func<AreaInventoryView, AreaMoveAnswers, string>? words = null)
         {
             Orders.Add($"{order} {item}{(slot is null ? "" : " " + slot)}{(cell is null ? "" : " " + cell)}".TrimEnd());
             if (order == PadBagOrder.Move) { var at = Things.FindIndex(thing => thing.Entity == item); if (at >= 0) Things[at] = Things[at] with { Slot = cell!.Value }; else GoldSlot = cell!.Value; }
@@ -89,6 +91,7 @@ public sealed class PadBagPageTests
             else if (order == PadBagOrder.TakeOff && Worn.Remove(slot!.Value, out var off)) Things.Add(off with { Slot = 61 });
             else if (order is PadBagOrder.Aim or PadBagOrder.Choose && Asks) Choosing = order == PadBagOrder.Aim;
             else if (order == PadBagOrder.Use) Things.RemoveAll(thing => thing.Entity == item);
+            Told = words is not null && View is { } after ? words(after, new()) : null;
         }
     }
 
@@ -134,12 +137,134 @@ public sealed class PadBagPageTests
         yield return () => Scene("thing in hand over another place", (_, stack, pad, _) => { Go(stack, pad, "bag potion"); pad.Press(R3).Stick(0, 1).Wait(.05).Stick(0, 0).Wait(.5); });
     }
 
+    private static AreaInventoryView At(string[] bag, string? weapon = null, int gold = 0, int arrows = 0, int slot = 4) => new([.. bag.Append(weapon).OfType<string>().Select(item => new AreaInventoryLine(item, item) { Units = item == "arrows" ? arrows : 0 })], null, null, [])
+    {
+        Gold = gold, Grid = [.. bag.Append(SessionHeroGrid.GoldEntity).Select(item => new AreaGridItem(item, slot, 1, 1, item))], Doll = [new(EquipmentSlot.Weapon, weapon, weapon)],
+    };
+
+    private static AreaMoveAnswers Placed(GameSessionFailure failure = GameSessionFailure.None, EquipmentRefusal refusal = EquipmentRefusal.None, SessionInsertVerdict? verdict = null, bool rolledBack = false)
+    {
+        var answers = new AreaMoveAnswers();
+        answers.Note(new EquipmentMutationResult(failure == GameSessionFailure.None ? GameSessionDisposition.Changed : GameSessionDisposition.Rejected, failure, refusal, null, verdict, default) { RolledBack = rolledBack });
+        return answers;
+    }
+
     [TestMethod]
-    [DataRow(GameSessionDisposition.Changed, false, 6, "The bag is in order.")]
-    [DataRow(GameSessionDisposition.NoChange, false, 0, "The bag is in order already.")]
-    [DataRow(GameSessionDisposition.NoChange, true, 0, "There is no room to put the bag in order.")]
-    public void After_the_bag_was_put_in_order_plain_words_say_so(GameSessionDisposition disposition, bool noRoom, int moved, string words)
-        => Assert.AreEqual(words, PadBagPage.WordsOf(new(disposition, GameSessionFailure.None, noRoom, moved, default)));
+    [DataRow(GameSessionDisposition.Changed, false, 6, "Your bag is in order")]
+    [DataRow(GameSessionDisposition.NoChange, false, 0, "Your bag is in order already")]
+    [DataRow(GameSessionDisposition.NoChange, true, 0, "There is no room to put your bag in order")]
+    [DataRow(GameSessionDisposition.Rejected, false, 0, "Your bag could not be put in order")]
+    public void What_came_of_putting_the_bag_in_order_is_told_in_plain_words(GameSessionDisposition disposition, bool noRoom, int moved, string words)
+    {
+        var answers = new AreaMoveAnswers();
+        answers.Note(new SessionGridArrangement(disposition, GameSessionFailure.None, noRoom, moved, default));
+        Assert.AreEqual(words, PadExchangeWords.Arranged(answers));
+    }
+
+    [TestMethod]
+    public void The_player_reads_what_came_of_wearing_and_taking_off()
+    {
+        string Wear(AreaInventoryView after, AreaMoveAnswers answers, string? old = null) => PadExchangeWords.Dressed(At(["sword"], old), after, answers, "sword", "Sword", EquipmentSlot.Weapon, old is null ? "" : "Dagger");
+        Assert.AreEqual("You now wear Sword", Wear(At([], "sword"), Placed()));
+        Assert.AreEqual("You now wear Sword. Dagger is back in your bag", Wear(At(["dagger"], "sword"), Placed(), "dagger"));
+        Assert.AreEqual("You now wear Sword. Dagger is no longer with you", Wear(At([], "sword"), Placed(), "dagger"), "its script took it away");
+        Assert.AreEqual("Sword is no longer with you", Wear(At([]), Placed()));
+        Assert.AreEqual("Sword is in your bag", Wear(At(["sword"]), Placed()), "its script took it off again");
+        Assert.AreEqual("You cannot wear Sword", Wear(At(["sword"]), new()), "nothing was asked");
+        Assert.AreEqual("You cannot wear Sword: your arm is crippled", Wear(At(["sword"]), Placed(GameSessionFailure.WearRefused, EquipmentRefusal.Crippled)));
+        Assert.AreEqual("You cannot wear Sword: it cannot be moved", Wear(At(["sword"]), Placed(GameSessionFailure.WearRefused, EquipmentRefusal.NotDroppable)));
+        Assert.AreEqual("You cannot wear Sword: it or Dagger cannot be moved", Wear(At(["sword"], "dagger"), Placed(GameSessionFailure.WearRefused, EquipmentRefusal.NotDroppable), "dagger"));
+        Assert.AreEqual("Dagger stays on: there is no room in your bag", Wear(At(["sword"], "dagger"), Placed(GameSessionFailure.InsertRefused, verdict: SessionInsertVerdict.NoRoom), "dagger"));
+        Assert.AreEqual("Dagger stays on: you cannot carry more", Wear(At(["sword"], "dagger"), Placed(verdict: SessionInsertVerdict.TooHeavy, rolledBack: true), "dagger"));
+
+        string Off(AreaInventoryView after, AreaMoveAnswers answers) => PadExchangeWords.TookOff(after, answers, "sword", "Sword");
+        Assert.AreEqual("You took off Sword", Off(At(["sword"]), Placed()));
+        Assert.AreEqual("Sword is no longer with you", Off(At([]), Placed()));
+        Assert.AreEqual("Sword stays on: you want no technological things in your bag", Off(At([], "sword"), Placed(GameSessionFailure.InsertRefused, verdict: SessionInsertVerdict.TechnologyRefused)));
+        Assert.AreEqual("Sword stays on", Off(At([], "sword"), new()));
+    }
+
+    [TestMethod]
+    public void No_refusal_is_told_in_a_word_of_the_code()
+    {
+        foreach (var failure in Enum.GetValues<GameSessionFailure>())
+        {
+            var (thing, placed) = (At(["sword"]), Placed(failure));
+            var dropped = new AreaMoveAnswers();
+            dropped.Note(new InventoryMutationResult(GameSessionDisposition.Rejected, failure, null, null, default));
+            foreach (var words in new[] { PadExchangeWords.Dressed(thing, thing, placed, "sword", "Sword", EquipmentSlot.Weapon, ""), PadExchangeWords.Shifted(thing, thing, placed, "sword", "Sword"), PadExchangeWords.Dropped(thing, thing, dropped, "sword", "Sword") })
+                Assert.IsFalse(failure != GameSessionFailure.None && words.Contains(failure.ToString(), StringComparison.Ordinal), words);
+        }
+        foreach (var refusal in Enum.GetValues<EquipmentRefusal>().Where(refusal => refusal != EquipmentRefusal.None && refusal != EquipmentRefusal.Broken))
+            Assert.IsFalse(PadExchangeWords.TookOff(At([], "sword"), Placed(GameSessionFailure.WearRefused, refusal), "sword", "Sword").Contains(refusal.ToString(), StringComparison.Ordinal), refusal.ToString());
+    }
+
+    [TestMethod]
+    public void The_player_reads_what_came_of_moving_and_dropping()
+    {
+        string Move(int to, AreaMoveAnswers answers, string item = "sword") => PadExchangeWords.Shifted(At(["sword"]), At(["sword"], slot: to), answers, item, "Sword");
+        Assert.AreEqual("You moved Sword", Move(57, Placed()));
+        Assert.AreEqual("You moved the gold", Move(57, Placed(), SessionHeroGrid.GoldEntity));
+        Assert.AreEqual("Sword stays where it was", Move(4, new()), "put back");
+        Assert.AreEqual("Sword stays where it was: there is no room for it there", Move(4, Placed(GameSessionFailure.GridCellsTaken)));
+        Assert.AreEqual("Sword is no longer in your bag", PadExchangeWords.Shifted(At(["sword"]), At([]), Placed(), "sword", "Sword"));
+
+        string Drop(AreaInventoryView before, AreaInventoryView after, string item, string name, GameSessionFailure? failure = null)
+        {
+            var answers = new AreaMoveAnswers();
+            if (failure is { } why) answers.Note(new InventoryMutationResult(why == GameSessionFailure.None ? GameSessionDisposition.Changed : GameSessionDisposition.Rejected, why, null, null, default));
+            return PadExchangeWords.Dropped(before, after, answers, item, name);
+        }
+        const string gold = SessionHeroGrid.GoldEntity;
+        Assert.AreEqual("You dropped Sword", Drop(At(["sword"]), At([]), "sword", "Sword", GameSessionFailure.None));
+        Assert.AreEqual("You dropped Sword", Drop(At([], "sword"), At([]), "sword", "Sword", GameSessionFailure.None), "a worn thing");
+        Assert.AreEqual("You dropped 10 gold", Drop(At([], gold: 29), At([], gold: 19), gold, "Gold", GameSessionFailure.None));
+        Assert.AreEqual("You dropped Arrow (10)", Drop(At(["arrows"], arrows: 30), At(["arrows"], arrows: 20), "arrows", "Arrow", GameSessionFailure.None));
+        Assert.AreEqual("The gold stays with you", Drop(At([], gold: 29), At([], gold: 29), gold, "Gold"), "the question was left");
+        Assert.AreEqual("Sword stays with you", Drop(At(["sword"]), At(["sword"]), "sword", "Sword", GameSessionFailure.None), "its script kept it");
+        Assert.AreEqual("Sword stays with you: it cannot be dropped", Drop(At(["sword"]), At(["sword"]), "sword", "Sword", GameSessionFailure.ItemNotDroppable));
+    }
+
+    [TestMethod]
+    [DataRow(GameSessionDisposition.Changed, 12, ItemRepairStatus.Repaired, 0, false, false, "You repaired Sword")]
+    [DataRow(GameSessionDisposition.Changed, 12, ItemRepairStatus.Repaired, 5, false, false, "You repaired a part of the damage to Sword")]
+    [DataRow(GameSessionDisposition.Changed, 12, ItemRepairStatus.Repaired, 0, false, true, "You repaired Sword. Your fate point is spent")]
+    [DataRow(GameSessionDisposition.Changed, 0, ItemRepairStatus.Repaired, 5, false, false, "Your repair mended nothing on Sword")]
+    [DataRow(GameSessionDisposition.Changed, 12, ItemRepairStatus.Repaired, 0, true, false, "You repaired Sword, but it is still broken: that takes a master of repair")]
+    [DataRow(GameSessionDisposition.NoChange, 0, ItemRepairStatus.NothingToRepair, 0, false, false, "You found nothing to repair on Sword")]
+    [DataRow(GameSessionDisposition.NoChange, 0, ItemRepairStatus.NothingToRepair, 0, true, false, "Sword is broken: only a master of repair can mend it")]
+    [DataRow(GameSessionDisposition.Rejected, 0, null, 0, false, false, "You cannot repair Sword")]
+    public void The_player_reads_what_came_of_a_repair(GameSessionDisposition disposition, int amount, ItemRepairStatus? status, int damage, bool broken, bool fate, string words)
+    {
+        var answers = new AreaMoveAnswers();
+        Assert.AreEqual("You cannot repair Sword", PadExchangeWords.Repaired(answers, "Sword"), "nothing was asked");
+        answers.Note(new SessionRepairResult(disposition, GameSessionFailure.None, null, amount, status, new ItemCondition(20, 0, damage, broken), fate, default));
+        Assert.AreEqual(words, PadExchangeWords.Repaired(answers, "Sword"));
+    }
+
+    [TestMethod]
+    public void What_a_script_printed_stands_behind_the_words()
+    {
+        var answers = new AreaMoveAnswers();
+        answers.Note(new EquipmentMutationResult(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, null, null, default) { Messages = [new(1, 0, 0, " It hums. ")] });
+        Assert.AreEqual("You now wear Sword. It hums.", PadExchangeWords.WithPrinted("You now wear Sword", answers));
+        Assert.AreEqual("It is broken. It hums.", PadExchangeWords.WithPrinted("It is broken.", answers), "behind a message of the game");
+        Assert.AreEqual("It hums.", PadExchangeWords.WithPrinted("It hums.", answers), "the game posted the line itself");
+    }
+
+    [TestMethod]
+    public void Each_act_of_the_page_brings_its_words()
+    {
+        var (bag, _, stack, pad) = Open();
+        void Told(string words) => Assert.AreEqual(words, bag.Told);
+        Go(stack, pad, "bag sword"); pad.Press(A); Told("You now wear The sword. The dagger is back in your bag");
+        Go(stack, pad, "worn Weapon"); pad.Press(A); Told("You took off The sword");
+        Go(stack, pad, "bag potion"); pad.Press(R3).Press(DpadDown).Press(A); Told("You moved The potion");
+        pad.Press(R3).Press(B); Told("The potion stays where it was");
+        Go(stack, pad, PadBagPage.Sort); pad.Press(A); Told("Your bag could not be put in order");
+        Go(stack, pad, "bag stone"); pad.Press(X); Go(stack, pad, "do Drop"); pad.Press(A); Told("You dropped The stone");
+        Go(stack, pad, "bag sword"); pad.Press(X); Go(stack, pad, "do Repair"); pad.Press(A); Told("You cannot repair The sword");
+    }
 
     [TestMethod]
     public void Two_quick_presses_on_a_scroll_give_it_no_thing()

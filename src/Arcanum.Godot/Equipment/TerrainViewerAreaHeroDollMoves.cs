@@ -39,7 +39,7 @@ public partial class TerrainViewerApp
             PickPocketAttempt(PickPocketDirection.Steal, item);
             return;
         }
-        var looted = AreaLootMoves.Take(session, _inventoryHost, holder, item);
+        var looted = AreaLootMoves.Take(session, _inventoryHost, holder, item); _heroItems.Answers.Note(looted);
         GD.Print($"ARC-UI-1925 take-wear loot item={item} slot={slot} disposition={looted.Disposition} failure={looted.Failure}{InsertScriptLog(looted)}");
         if (!AreaInventoryHost.Moved(looted)) { RenderHeroDollMove(holder, $"not taken: {AreaInventoryHost.NotMoved(looted)}"); return; }
         var (result, message) = WearHeroItem(session, item, slot, name);
@@ -54,7 +54,7 @@ public partial class TerrainViewerApp
     private protected (EquipmentMutationResult? Result, string Message) WearHeroItem(GameSessionOwner session, string item, EquipmentSlot slot, string name)
     {
         if (_inventoryHost!.Wearable(session, item, _areaKitWear) is not { } wearable) return (null, $"not worn: {name} has no wear values here");
-        var result = HeroWear(session, item, slot, wearable, ItemTriggersNow());
+        var result = HeroWear(session, item, slot, wearable, ItemTriggersNow()); _heroItems.Answers.Note(result);
         GD.Print($"ARC-UI-1925 wear item={item} slot={slot} disposition={result.Disposition} failure={result.Failure} refusal={result.Refusal} displaced={result.Displaced ?? "-"}");
         return (result, AreaInventoryHost.WearText(result, name, slot, false, entity => _inventoryHost.ItemName(session, entity, _hoverNames?.Catalog)));
     }
@@ -73,7 +73,7 @@ public partial class TerrainViewerApp
         // A right release asks the holder before it lifts anything (0x57431D, R5773-4); a drag asks in the move.
         if (drop is { GridSlot: null, Slot: null } && AreaLootMoves.RefusedBeforeLift(session, _inventoryHost, holder, item, kind.Value) is { } refused)
         {
-            _sound.MoveAnswered(item, refused); // nothing was lifted, so nothing sounds (R6260-2)
+            _sound.MoveAnswered(item, refused); _heroItems.Answers.Note(refused); // nothing was lifted, so nothing sounds (R6260-2)
             RenderHeroDollMove(holder, AreaLootMoves.GivenText(refused, name));
             return;
         }
@@ -86,7 +86,7 @@ public partial class TerrainViewerApp
         var result = drop.Slot is { } slot ? AreaLootMoves.GiveOnSlot(session, _inventoryHost, holder, item, slot, _inventoryHost.Wearable(session, item, _areaKitWear), ItemTriggersNow())
             : AreaLootMoves.Give(session, _inventoryHost, holder, item, _areaKitGridMove, ItemTriggersNow(), drop.GridSlot);
         GD.Print($"ARC-UI-1925 give item={item} holder={holder} from={drop.Held.Worn?.ToString() ?? "grid"} to={drop.Slot?.ToString() ?? drop.GridSlot?.ToString() ?? "-"} disposition={result.Disposition} failure={result.Failure}{InsertScriptLog(result)}");
-        _sound.MoveAnswered(item, result);
+        _sound.MoveAnswered(item, result); _heroItems.Answers.Note(result);
         SyncAreaInventory();
         RenderHeroDollMove(holder, AreaLootMoves.GivenText(result, name));
     }

@@ -74,7 +74,9 @@ public sealed class AreaTownNotes
     }
 
     /// <summary>ARC-UI-2306 (BM4): the entry edits a note unless it carries <see cref="NoEditFlag"/> (the original's edit refuses it; the notes a scenery marked carry it).</summary>
-    public bool IsEditable(int index) => index >= 0 && index < _items.Count && (_items[index].Flags & NoEditFlag) == 0;
+    public bool IsEditable(int index) => index >= 0 && index < _items.Count && IsEditable(_items[index]);
+
+    public static bool IsEditable(AreaTownNote note) { ArgumentNullException.ThrowIfNull(note); return (note.Flags & NoEditFlag) == 0; }
 
     /// <summary>The quill's press on a note, accepted with <paramref name="text"/>: the note keeps its place and takes the text; an empty text deletes it. False when nothing changed.</summary>
     public bool EditByQuill(int index, string text)

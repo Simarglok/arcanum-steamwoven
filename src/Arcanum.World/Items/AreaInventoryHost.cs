@@ -1080,9 +1080,13 @@ public sealed class AreaInventoryHost
     {
         ArgumentNullException.ThrowIfNull(session);
         if (session.QueryHero() is null || session.IsItemDestroyed(entity)) return null;
-        if (MadeFacts(session, entity) is { } made) return SessionEquipmentFacts.Wearable(made.Kind, made.Fields);
-        return HeldRow(entity) is { } row && CombatFieldReader.Read(row).Fields is { } fields ? SessionEquipmentFacts.Wearable(kind, fields) : null;
+        return HolderItemFields(session, entity, kind) is { } fields ? SessionEquipmentFacts.Wearable(kind, fields) : null;
     }
+
+    // An item without a row, made by the session or of the hero's kit, is a copy of its prototype, whoever holds it.
+    // One of a map that is not held has a row of its own that is not known here, so it has no facts.
+    private CombatFields? HolderItemFields(GameSessionOwner session, string entity, SessionItemKind kind) => HeldRow(entity) is { } row ? CombatFieldReader.Read(row).Fields
+        : session.QueryPrototypeItemKind(entity) is not null ? _prototypeFields?.Invoke(kind.Prototype) : null;
 
     /// <summary>
     /// What the wear test (0x464D20) reads of an item another holder shows: <see cref="HolderItemWearable"/>, and for coins, ammunition and every other type without a wear slot (0x4655D0) its complexity
@@ -1093,7 +1097,7 @@ public sealed class AreaInventoryHost
         ArgumentNullException.ThrowIfNull(session);
         if (kind.Type is SessionItemType.Weapon or SessionItemType.Armor or SessionItemType.Generic) return HolderItemWearable(session, entity, kind);
         if (session.QueryHero() is null || session.IsItemDestroyed(entity)) return null;
-        var fields = MadeFacts(session, entity) is { } made ? made.Fields : HeldRow(entity) is { } row ? CombatFieldReader.Read(row).Fields : null;
+        var fields = HolderItemFields(session, entity, kind);
         return new(kind, [], false, new EquipmentItem
         {
             Kind = EquipmentItemKind.Generic,
