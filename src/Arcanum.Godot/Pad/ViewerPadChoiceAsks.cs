@@ -44,7 +44,8 @@ internal interface IViewerPadChoicePort : IViewerPadWorldPort
     SpellTargeting? Spell { get; }
     AreaItemAimHost ItemAim { get; }
     string? ArmedLockpicks { get; }
-    (string Entity, CompanionOrderType Type)? PendingOrder { get; }
+    /// <summary>The order that waits for its target; without an entity it is for everyone.</summary>
+    (string? Entity, CompanionOrderType Type)? PendingOrder { get; }
     (bool PickPocket, bool Disarm) ArmedSkill { get; }
 
     SessionSpellCaster? Caster { get; }
@@ -89,7 +90,7 @@ internal sealed class ViewerPadChoiceAsks(ViewerScene scene, IViewerPadChoicePor
         if (client.Spell is { } cast) return new(PadChoiceFor.Spell, cast, client.SpellName(cast.Spell)) { Spell = cast.Spell, Item = cast.Item, Mask = cast.Mask };
         if (client.ItemAim.Current is { } aim) return new(PadChoiceFor.Item, aim, client.ItemAim.NameOf(aim.Item)) { Spell = aim.Spell, Item = aim.Item, Mask = aim.Mask };
         if (client.ArmedLockpicks is { } picks) return new(PadChoiceFor.Lock, picks, client.ItemAim.NameOf(picks)) { Item = picks };
-        if (client.PendingOrder is { } order) return new(order.Type == CompanionOrderType.Attack ? PadChoiceFor.Attack : PadChoiceFor.Walk, order, client.NameOf(order.Entity));
+        if (client.PendingOrder is { } order) return new(order.Type == CompanionOrderType.Attack ? PadChoiceFor.Attack : PadChoiceFor.Walk, order, order.Entity is { } one ? client.NameOf(one) : PadCompanionsPage.Everyone);
         return client.ArmedSkill switch { { PickPocket: true } => new(PadChoiceFor.Pocket, PadChoiceFor.Pocket, "Pick pocket"), { Disarm: true } => new(PadChoiceFor.Trap, PadChoiceFor.Trap, "Disarm traps"), _ => null };
     }
 

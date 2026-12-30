@@ -28,6 +28,16 @@ public sealed class PadTargetTests
         target.Update(near, hero ?? Origin, facing, motion)?.SourceIndex ?? 0;
 
     [TestMethod]
+    public void In_combat_mode_the_steps_go_over_the_living()
+    {
+        PadNearThing[] near = [Thing(1, 1, 0) with { Dead = true }, Thing(2, 2, 0), Thing(3, 2, 1) with { Kind = PadNearKind.DoorOrChest }, Thing(4, 3, 0, follower: true)];
+        static string Of(IReadOnlyList<PadNearThing> things) => string.Join(" ", things.Select(thing => thing.Key.SourceIndex));
+        Assert.AreEqual("1 2 3 4", Of(PadTarget.StepsOver(near, combat: false)));
+        Assert.AreEqual("2 4", Of(PadTarget.StepsOver(near, combat: true)));
+        Assert.AreEqual("1 3", Of(PadTarget.StepsOver([near[0], near[2]], combat: true)), "nobody lives here, so the bodies and doors are reached");
+    }
+
+    [TestMethod]
     [DataRow("", 0, "nothing near")]
     [DataRow("3,0 2,0", 2, "the nearer of two in front")]
     [DataRow("-2,0 3,0", 2, "the one in front, not the nearer one behind")]

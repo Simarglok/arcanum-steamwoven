@@ -322,6 +322,9 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         _pad.OpenNames(_thing?.Key);
     }
 
+    public bool HasCompanions => _pad.Companions.Any;
+    public void OpenCompanions() => _pad.OpenCompanions(null);
+
     public void Choose() { if (_thing is { } thing && client.ActorCell() is { } hero) _target.Choose(thing.Key, hero, thing.Dead); }
 
     private void Tell(AreaObjectKey key, double now)
@@ -343,14 +346,16 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     private IReadOnlyList<PadTargetEntry> EntriesOf(PadNearThing thing)
     {
         var facts = menu.Facts(thing, KindOf(thing), AnswerOf(thing), Keys(thing),
-            client.PressHeld ? PadTargetWords.NotNow : client.AnotherHasTheTurn ? PadTargetWords.NotYourTurn : null, _lines.Count > 0);
+            client.PressHeld ? PadTargetWords.NotNow : client.AnotherHasTheTurn ? PadTargetWords.NotYourTurn : null, _lines.Count > 0) with { TakesOrders = _pad.Companions.EntityOf(thing.Key) is not null };
         return OnlyChooses ? PadTurnWords.Entries(facts, _pad.Turn.MenuOf(thing, asSeen: true)) : PadTargetMenu.Entries(facts);
     }
 
     private PadTargetThing KindOf(PadNearThing thing) =>
         thing.Dead ? PadTargetThing.Body : client.IsOpenDoor(thing.Key) ? PadTargetThing.OpenDoor : PadTargetThing.Other;
 
-    public bool HasOthers => _list.Count > 1 || _list.Count == 1 && _list[0].Key != _thing?.Key;
+    // In a fight without rounds the D-pad goes over the living, and over the rest only where nobody is near.
+    private IReadOnlyList<PadNearThing> Others => PadTarget.StepsOver(_list, client.Pick.HeroInCombatMode);
+    public bool HasOthers => Others is var others && (others.Count > 1 || others.Count == 1 && others[0].Key != _thing?.Key);
     public bool HeroWalks => client.HeroMotion == PadHeroMotion.Sent;
     // Whether somebody is a foe may ask a script of theirs, so it is asked at the press and not in every frame of the question.
     public bool AttacksNoFoe(PadTargetOrder order) => _thing is { } thing && Attacks(order, thing) && !_agreed.Contains(thing.Key) && (_pad.AsksAttack || !client.IsFoe(thing.Key));
@@ -366,7 +371,9 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     {
         // The world may have changed since the word was drawn: then the press does nothing and the new word shows.
         _wordFor = null;
-        if (_thing is not { } thing || OnlyChooses && _pad.Turn.MenuOf(thing, asSeen: false).Refuses(order) is not null) return;
+        if (_thing is not { } thing) return;
+        if (order == PadTargetOrder.Orders) { if (_pad.Companions.EntityOf(thing.Key) is { } who) _pad.OpenCompanions(who); return; }
+        if (OnlyChooses && _pad.Turn.MenuOf(thing, asSeen: false).Refuses(order) is not null) return;
         ObjectPressOutcome outcome;
         var attacks = Attacks(order, thing);
         if (order == PadTargetOrder.Act)
@@ -393,7 +400,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
 
     public void Focus(PadTargetOrder entry) => _pad.Layers.SetFocus(PadTargetMenuPage.IdOf(entry));
 
-    public void Step(int by) { if (client.ActorCell() is { } hero) _target.Step(_list, by, hero); }
+    public void Step(int by) { if (client.ActorCell() is { } hero) _target.Step(Others, by, hero); }
     public void Drop() { if (client.ActorCell() is { } hero) _target.Drop(hero); }
     public void StopHero() => client.StopHero();
     public void Ask(PadTargetOrder? attack) { Asked = attack; _pad.AskAttack(attack is not null); }

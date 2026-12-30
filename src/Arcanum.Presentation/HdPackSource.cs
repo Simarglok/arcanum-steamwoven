@@ -118,6 +118,21 @@ public sealed class HdFileProbe : IHdFileProbe
     public static bool IsCloudPath(string path) =>
         path.Contains("/Mobile Documents/", StringComparison.Ordinal) || path.Contains("/Library/CloudStorage/", StringComparison.Ordinal);
 
+    /// <summary>Whether a file the player chose lies only in the cloud: reading it would wait for a download. Windows marks such a file, macOS says so in its listing;
+    /// a cloud program that does neither is not seen here.</summary>
+    public static bool IsOnlineOnly(string file)
+    {
+        const FileAttributes recallOnOpen = (FileAttributes)0x40000, recallOnRead = (FileAttributes)0x400000;
+        try
+        {
+            if (OperatingSystem.IsWindows()) return (File.GetAttributes(file) & (FileAttributes.Offline | recallOnOpen | recallOnRead)) != 0;
+            // The flags are the fifth column of the file's own line, before any name.
+            return OperatingSystem.IsMacOS() && ListDirectory(file) is { } line && line.Split(' ', 6, StringSplitOptions.RemoveEmptyEntries) is { Length: > 4 } columns
+                && columns[4].Split(',').Contains("dataless");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     // null: the listing could not run (the caller decides: a cloud folder fails closed, a local one is taken as here).
     private HashSet<string>? OnlineNames(string directory)
     {
@@ -178,10 +193,20 @@ public sealed record HdPackSourceChoice(HdDiscoveredPack? Chosen, string Source,
         ? $"{Source}, {pack.Id}" + (Skipped.Count == 0 ? "" : $" (fallback: {string.Join(" | ", Skipped)})")
         : $"no pack ({(Skipped.Count == 0 ? "nothing found" : string.Join(" | ", Skipped))})";
 
+    /// <summary>Whether a <see cref="Notice"/> names exactly this pack from this source.</summary>
+    public static bool Names(string notice, string source, string packId)
+    {
+        ArgumentNullException.ThrowIfNull(notice);
+        var named = $"{NoticeStart}{source}, {packId}";
+        return notice.StartsWith(named, StringComparison.Ordinal) && (notice.Length == named.Length || notice[named.Length] is ';' or ' ');
+    }
+
+    private const string NoticeStart = "HD pack after a restart: ";
+
     /// <summary>What the launcher screen says after a change: null when the source has nothing to explain.</summary>
     public string Notice() => Chosen?.Result.Pack is { } pack
-        ? $"HD pack after a restart: {Source}, {pack.Id}" + (Skipped.Count == 0 ? "" : "; " + string.Join("; ", Skipped))
-        : "HD pack after a restart: none; " + (Skipped.Count == 0 ? "no pack found" : string.Join("; ", Skipped));
+        ? $"{NoticeStart}{Source}, {pack.Id}" + (Skipped.Count == 0 ? "" : "; " + string.Join("; ", Skipped))
+        : NoticeStart + "none; " + (Skipped.Count == 0 ? "no pack found" : string.Join("; ", Skipped));
 }
 
 /// <summary>ARC-DEV-350: chooses the active HD pack from the player's setting. The chain is tried in order and the first pack that opens, is

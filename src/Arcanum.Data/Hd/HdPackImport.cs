@@ -137,22 +137,26 @@ public static class HdPackImport
         if (length == 0 || (expectedBytes >= 0 && length != expectedBytes)) return false;
         var to = HdPackPath.Full(targetRoot, relative);
         Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+        using var input = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var output = new FileStream(to, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        if (!CopyChecked(input, output, length, sha256, new byte[81920])) return false;
+        output.Flush(true);
+        return true;
+    }
+
+    /// <summary>Copies a file of <paramref name="length"/> bytes, hashed once while it is written; false when it is longer, shorter or another one. Nothing past the length is written.</summary>
+    internal static bool CopyChecked(Stream input, Stream output, long length, string sha256, byte[] buffer, Action<int>? copied = null, CancellationToken cancel = default)
+    {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         long total = 0;
-        using (var input = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.Read))
-        using (var output = new FileStream(to, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        for (int read; (read = input.Read(buffer, 0, buffer.Length)) > 0;)
         {
-            var buffer = new byte[81920];
-            int read;
-            while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
-            {
-                total += read;
-                if (total > length) return false; // grew while copying
-                hash.AppendData(buffer, 0, read); output.Write(buffer, 0, read);
-            }
-            output.Flush(true);
+            cancel.ThrowIfCancellationRequested();
+            if ((total += read) > length) return false; // grew while copying
+            hash.AppendData(buffer, 0, read); output.Write(buffer, 0, read);
+            copied?.Invoke(read);
         }
-        return total == length && Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant() == sha256;
+        return total == length && Convert.ToHexStringLower(hash.GetHashAndReset()) == sha256;
     }
 
     private static bool PathsEqual(string a, string b) =>

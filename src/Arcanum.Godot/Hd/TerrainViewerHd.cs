@@ -140,7 +140,7 @@ public partial class TerrainViewerApp
         var home = System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
         var checkout = OS.HasFeature("editor") ? ViewerCheckout.Above(ProjectSettings.GlobalizePath("res://")) : null;
         var editor = checkout is null ? null : System.IO.Path.Combine(checkout, "local", "hd-packs");
-        return new(ProjectSettings.GlobalizePath("user://hd-packs"),
+        return new(InstalledHd.PacksFolder,
             HdPackSourceFolders.DefaultIcloudFolder(home, OperatingSystem.IsMacOS(), System.IO.Directory.Exists), editor);
     }
 

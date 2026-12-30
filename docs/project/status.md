@@ -74,12 +74,12 @@ One line per component; the full row (merged scope, implementation and contract 
 | Main menu | [Viewer, rendering, HD and input](status/viewer.md) | ARC-UI-011, ARC-UI-012 |
 | New-character window | [Viewer, rendering, HD and input](status/viewer.md) | ARC-UI-030, ARC-UI-033 |
 | Scene flow | [Viewer, rendering, HD and input](status/viewer.md) | ARC-UI-012 |
-| Launcher screen | [Viewer, rendering, HD and input](status/viewer.md) | ARC-UI-014, ARC-DEV-074, ARC-DEV-069, ARC-DEV-082, ARC-DEV-3515, ARC-DEV-6399, ARC-DEV-6423 |
+| Launcher screen | [Viewer, rendering, HD and input](status/viewer.md) | ARC-UI-014, ARC-DEV-074, ARC-DEV-069, ARC-DEV-082, ARC-DEV-3515, ARC-DEV-6399, ARC-DEV-6423, ARC-DEV-6658 |
 | Debug mode | [Viewer, rendering, HD and input](status/viewer.md) | ARC-DEV-050 |
 | Interface bars | [Viewer, rendering, HD and input](status/viewer.md) | ARC-UI-018, ARC-UI-023, ARC-UI-1111 |
 | WORLD diagnostic integration | [Viewer, rendering, HD and input](status/viewer.md) | ARC-INPUT-001 |
 | Human presentation | [Viewer, rendering, HD and input](status/viewer.md) | — |
-| Gamepad interface, frame | [Viewer, rendering, HD and input](status/viewer.md) | ARC-GPAD-6592, ARC-GPAD-6639, ARC-GPAD-6597, ARC-GPAD-6598, ARC-GPAD-6646, ARC-GPAD-6596, ARC-GPAD-6603, ARC-GPAD-6595, ARC-GPAD-6604, ARC-GPAD-6605, ARC-GPAD-6607, ARC-GPAD-6618, ARC-GPAD-6623, ARC-GPAD-6610, ARC-GPAD-6600, ARC-GPAD-6622, ARC-GPAD-6620, ARC-GPAD-6619, ARC-GPAD-6612, ARC-GPAD-6611, ARC-GPAD-6685, ARC-GPAD-6686, ARC-GPAD-6621, ARC-GPAD-6615 |
+| Gamepad interface, frame | [Viewer, rendering, HD and input](status/viewer.md) | ARC-GPAD-6592, ARC-GPAD-6639, ARC-GPAD-6597, ARC-GPAD-6598, ARC-GPAD-6646, ARC-GPAD-6596, ARC-GPAD-6603, ARC-GPAD-6595, ARC-GPAD-6604, ARC-GPAD-6605, ARC-GPAD-6606, ARC-GPAD-6608, ARC-GPAD-6609, ARC-GPAD-6607, ARC-GPAD-6618, ARC-GPAD-6623, ARC-GPAD-6610, ARC-GPAD-6600, ARC-GPAD-6622, ARC-GPAD-6620, ARC-GPAD-6619, ARC-GPAD-6612, ARC-GPAD-6611, ARC-GPAD-6685, ARC-GPAD-6686, ARC-GPAD-6621, ARC-GPAD-6615, ARC-GPAD-6616, ARC-GPAD-6617 |
 | Gamepad interface, HUD | [Viewer, rendering, HD and input](status/viewer.md) | ARC-GPAD-6599 |
 | Input/camera/zoom | [Viewer, rendering, HD and input](status/viewer.md) | ARC-DEV-032, ARC-INPUT-003 |
 | Display UI lab | [Viewer, rendering, HD and input](status/viewer.md) | — |
