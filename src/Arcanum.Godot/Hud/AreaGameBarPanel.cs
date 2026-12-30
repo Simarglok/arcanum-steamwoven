@@ -102,7 +102,11 @@ public partial class AreaGameBarPanel : CanvasLayer
     /// written at each rest, and a rest over the bottom strip gives the message window back to a pane, ML2/ML8).</summary>
     public event Action<int, int>? PointerRested;
 
-    private readonly PointerRest _pointerRest = new();
+    internal readonly PointerRest _pointerRest = new();
+
+    /// <summary>The clock of the pointer's moves and rests, in milliseconds; only a smoke puts its own here.</summary>
+    internal Func<long> _pointerClock = HostClock;
+    internal static long HostClock() => (long)Time.GetTicksMsec();
 
     /// <summary>The message window of the bottom strip (ARC-UI-023).</summary>
     public AreaMessageLogView MessageLog => _messageLog;
@@ -506,14 +510,14 @@ public partial class AreaGameBarPanel : CanvasLayer
         if (input is not InputEventMouseMotion motion || !Visible) return;
         var strip = _strips[AreaBarStrip.Bottom];
         var at = strip.GetGlobalTransform().AffineInverse() * motion.Position + new Vector2(0, AreaGameBarLayout.BottomTop);
-        _pointerRest.Move((long)Time.GetTicksMsec(), Mathf.FloorToInt(at.X), Mathf.FloorToInt(at.Y));
+        _pointerRest.Move(_pointerClock(), Mathf.FloorToInt(at.X), Mathf.FloorToInt(at.Y));
         // Nothing is drawn again for a motion that brings the pointer onto no button.
         var hovered = _bar.Hovered;
         var effect = _bar.Moved();
         if (_bar.Hovered != hovered) Raise(effect);
     }
 
-    /// <summary>Tells the host of a pointer that has rested by <paramref name="now"/> (the clock of <see cref="Time.GetTicksMsec"/>).</summary>
+    /// <summary>Tells the host of a pointer that has rested by <paramref name="now"/> (the clock of <see cref="_pointerClock"/>).</summary>
     internal void TellRest(long now)
     {
         if (_pointerRest.Take(now) is { } at) PointerRested?.Invoke(at.X, at.Y);
@@ -588,7 +592,7 @@ public partial class AreaGameBarPanel : CanvasLayer
             changed = true;
         }
         if (changed) Render();
-        if (Visible) TellRest((long)now);
+        if (Visible) TellRest(_pointerClock());
     }
 
     private void OnVisibilityChanged()
