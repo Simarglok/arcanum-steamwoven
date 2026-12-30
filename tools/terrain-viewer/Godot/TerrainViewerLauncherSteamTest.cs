@@ -35,6 +35,9 @@ public partial class ViewerToolsApp
         {
             await start(true);
             require(Lines()[14] == "Steam steps: hidden", "the Steam steps are hidden at first: " + Lines()[14]);
+            // The watch's first look comes late, as on a loaded machine: the screen says that it waits long before. (ARC-DEV-5804)
+            var (firstLook, looksBefore) = (new TaskCompletionSource(), _steamLooksForSelfTest);
+            _steamWatchTask = firstLook.Task;
             _launcherPanel!.SteamGuideForSelfTest();
             require(Lines()[14] == "Steam steps: shown", "Install from Steam shows the steps: " + Lines()[14]);
             await SteamStepsFit("HD Off", require);
@@ -49,6 +52,9 @@ public partial class ViewerToolsApp
             require(Lines()[17] == "Copy into: " + SteamDepot.DefaultTarget(platform), "the usual folder is named: " + Lines()[17]);
             Task Until(Func<bool> done, string what) => LauncherWaitForSelfTest(done, what, require);
             await Until(() => Lines()[16] == "Steam status: Waiting for the download to start in Steam.", "the watch waits");
+            _ = Task.Delay(250).ContinueWith(_ => firstLook.SetResult(), TaskScheduler.Default);
+            // What lies there at the first look is a download from before, not one that goes on.
+            await Until(() => _steamLooksForSelfTest > looksBefore, "the watch looks");
 
             // Steam writes the depot while the watch looks; the player presses nothing more (ARC-DEV-3519).
             var depot = SteamDepot.Candidates(platform)[0];

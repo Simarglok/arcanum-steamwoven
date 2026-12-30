@@ -12,7 +12,7 @@ public readonly record struct FollowerFramePiece(FollowerFrameBox Place, double 
 
 /// <summary>
 /// A follower's portrait entry over the kit's frame <c>hardware.followerframe</c> in whole device pixels, all counted from the entry's origin, which the viewer rounds once. One stretched picture could not give an even black line: its edges
-/// fall between pixels, at each place of the column otherwise. The rule is <c>screen_layout</c> and <c>on_screen</c> of <c>tools/steamwoven_ui/follower_frame.py</c>; round is half up. Godot-free. (ARC-UI-5940)
+/// fall between pixels, at each place of the column otherwise. The rule is <c>screen_layout</c> and <c>on_screen</c> of <c>tools/steamwoven_ui/strips/follower_frame.py</c>; round is half up. Godot-free. (ARC-UI-5940)
 /// </summary>
 public sealed record FollowerFramePixels(FollowerFrameBox Frame, FollowerFrameBox Portrait, FollowerFrameBox Ring, FollowerFrameBox HealthSlot, FollowerFrameBox FatigueSlot, int Line)
 {

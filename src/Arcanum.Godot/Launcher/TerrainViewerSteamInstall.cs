@@ -25,7 +25,7 @@ public partial class TerrainViewerApp
     private (SteamDepotWatcher Watcher, System.Diagnostics.Stopwatch Clock, SteamWatchOptions Options)? _steamWatch;
     /// <summary>A watch ran when Play was pressed.</summary>
     private bool _steamWatchAtPlay;
-    private Task _steamWatchTask = Task.CompletedTask;
+    private protected Task _steamWatchTask = Task.CompletedTask;
 
     private SteamPlatform SteamMachine() => _launcherSteamPlatformForSelfTest ?? SteamPlatform.Current();
     private SteamDepotImporter SteamImporter() => _launcherImporterForSelfTest?.Invoke() ?? new SteamDepotImporter();
@@ -58,6 +58,8 @@ public partial class TerrainViewerApp
             StartSteamWatch(); // an ended import or a cancelled copy stopped it
         };
         panel.SteamImportRequested += LauncherSteamImportRequested;
+        panel.SteamDownload = () => { var candidates = SteamDepot.Candidates(SteamMachine()); return candidates.FirstOrDefault(System.IO.Directory.Exists) ?? candidates.FirstOrDefault(); };
+        panel.SteamDownloadFits = folder => SteamImporter().CheckDownload(folder, archives: false) is null;
         panel.SteamSourceChosen += source => LauncherSteamImport(source);
         panel.SteamTargetChosen += target => LauncherChange(launcher => launcher.SetSteamTarget(target));
     }

@@ -132,6 +132,8 @@ public sealed class AreaGridSession : IGridSession
     public AreaChart Chart { get; }
     /// <summary>ARC-WORLD-016: the live actors this session's steps are admitted against (read at every assessment); null is T0 alone.</summary>
     public Func<AreaOccupancy?>? Occupancy { get; set; }
+    /// <summary>Who stands on the ground in place of the actor's own <see cref="Occupancy"/> while a plan of its ways is asked for and not walked (<see cref="PadTurn.AsSeen"/>): the hero's body answers every question with it. Null: who does stand there.</summary>
+    internal AreaOccupancy? PlannedOver { get; set; }
     /// <summary>ARC-WORLD-074: the mover passes living critters (the PC outside combat mode; the owner's decision of 2026-10-21 that
     /// outside combat NPCs do not block the way): its steps are admitted with <see cref="AreaOccupancyRules.ApplyPassingCritters"/>,
     /// so neither T0 PCs and NPCs nor the live actors of <see cref="Occupancy"/> refuse them. Read once per advance; null or false keeps

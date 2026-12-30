@@ -55,7 +55,7 @@ public partial class LauncherPanel
         _hdFolder = new HBoxContainer { Name = "HdArchiveFolder" };
         _hdFolder.AddChild(new Label { Text = "HD archives:", Modulate = dark, CustomMinimumSize = new Vector2(120, 30), VerticalAlignment = VerticalAlignment.Center });
         _hdFolderLine = new Label { Name = "HdArchiveFolderLine", Modulate = dark, VerticalAlignment = VerticalAlignment.Center, CustomMinimumSize = new Vector2(0, 30), ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        _hdFolderChoose = MakeButton("HdArchiveFolderChoose", "", () => OpenDialog(_hdFolderDialog));
+        _hdFolderChoose = MakeButton("HdArchiveFolderChoose", "", () => OpenDialog(_hdFolderDialog, _hdArchiveScreen?.Watched ?? _hdFolderDialog.CurrentDir));
         _hdFolderForget = MakeButton("HdArchiveFolderForget", "Forget", () => HdArchiveFolderChosen?.Invoke(null));
         _hdFolderChoose.CustomMinimumSize = _hdFolderForget.CustomMinimumSize = new Vector2(92, 30);
         foreach (var control in new Control[] { _hdFolderLine, _hdFolderChoose, _hdFolderForget }) _hdFolder.AddChild(control);
@@ -92,7 +92,7 @@ public partial class LauncherPanel
         return bar;
     }
 
-    internal void PickHdArchive() => OpenDialog(_hdArchiveDialog);
+    internal void PickHdArchive() => OpenDialog(_hdArchiveDialog, _hdArchiveDialog.CurrentDir);
 
     private void RenderHdArchive()
     {

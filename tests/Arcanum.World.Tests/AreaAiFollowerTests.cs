@@ -2787,6 +2787,14 @@ public sealed class AreaAiFollowerTests
             host.Session.KillGoals(companion);
             Assert.IsFalse(host.PassMissesLoyalty(companion), $"{goal} is gone");
         }
+        // Every goal with a descriptor: the no-interrupt flag alone decides (0x423300), so goal 32 counts and the spread out does not.
+        foreach (var descriptor in GoalDescriptors.All)
+        {
+            Leftover(host, companion, descriptor.Type);
+            Assert.AreEqual((!descriptor.NoInterrupt, !descriptor.NoInterrupt), (host.PassMissesLoyalty(companion), host.AnimationRunning(companion)), $"{descriptor.Type}");
+            Assert.AreEqual(!descriptor.NoInterrupt, host.RunOf(companion) is not null, $"{descriptor.Type}");
+            host.Session.KillGoals(companion);
+        }
         void Flag(SessionObjectFlagField field, int flag, bool on) => session.WriteObjectFlag(session.Version, companion, field, flag, on);
         Flag(SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag, true);
         Assert.IsFalse(host.PassMissesLoyalty(companion), "the gate lets a paralysed one pass");
@@ -2996,6 +3004,19 @@ public sealed class AreaAiFollowerTests
         var magic = session.QuerySpellRuns()[cast.SpellRun ?? -1] ?? throw new AssertFailedException("no magic run");
         Assert.AreEqual((AreaHealerCastTests.Spell, Pc), (magic.Spell, magic.Target?.Id), "the healing spell aimed at the hero");
         Assert.AreEqual((Arcanum.Simulation.Magic.SpellRunFlags)0, magic.Flags & Arcanum.Simulation.Magic.SpellRunFlags.Free, "no free flag for a companion the hero leads");
+    }
+
+    // The queue test of the cast (0x455C30) reads the first run only in the original, so a spread out in a lower slot would start the cast beside the one that plays (ledger R6693-5).
+    [TestMethod]
+    public void A_cast_queues_under_the_playing_one_with_a_spread_out_in_the_lower_slot()
+    {
+        var (session, host, _, _, companion) = Open(healer: true, spells: true);
+        Leftover(host, companion, GoalType.SpreadOut);
+        Assert.IsTrue(host.HealerCast(companion, AreaHealerCastTests.Spell, free: true));
+        Assert.IsTrue(host.HealerCast(companion, AreaHealerCastTests.Spell, free: true));
+        CollectionAssert.AreEqual(new[] { 1, 2 }, session.QueryGoals().RunsOf(companion).Select(r => r.Frames.Length).ToArray(), host.TraceOf(companion)?.Cast);
+        Assert.AreEqual(GoalType.SpreadOut, session.QueryGoals().FirstRunOf(companion)!.Bottom.Goal);
+        Assert.AreEqual(2, host.RunOf(companion)!.Frames.Count(f => f.Goal == GoalType.CastSpell));
     }
 
     [TestMethod]

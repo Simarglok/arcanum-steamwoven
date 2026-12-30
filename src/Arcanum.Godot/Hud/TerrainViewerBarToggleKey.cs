@@ -34,7 +34,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-3741, ARC-UI-3928: a hidden bar's compact windows stay over any window but the screens of their own (the main
     /// menu, the save list, the palette) and a death or movie cover or the report box.</summary>
-    private bool CompactWindowsShown => !_pad.Hud.Stands && !MainMenuOpen && !SaveListOpen && !PaletteOpen && !HeroDeathCovering && !MovieCovering && !ReportModalOpen;
+    private bool CompactWindowsShown => !_pad.Hud.HasScreen && !MainMenuOpen && !SaveListOpen && !PaletteOpen && !HeroDeathCovering && !MovieCovering && !ReportModalOpen;
 
     /// <summary>ARC-UI-3741 (ledger IB6): M and K reach their panes while F10 has hidden the bar (the original's compact interface
     /// forwards the bar's key handler, 0x569060); not under the screens that take the keys.</summary>

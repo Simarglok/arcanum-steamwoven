@@ -77,6 +77,7 @@ public partial class ViewerToolsApp
                 EndConversation(); await frames(2);
                 require(!AnyWindowOpen && _pad.Layers.Top is PadWorldPage && _pad.Hud.Stands, $"{look}: the world is back: {StackText()}");
                 _floaters?.Bubbles.Remove(bubbles);
+                await PadTalkScreenAsync(look, require, frames, press, mouse, shift);
             }
             require(ended > 0, "an answer of the pad ended a talk");
             GD.Print($"ARC-GPAD-6597 pad talk turns={turns} ended={ended} of 4");
@@ -140,11 +141,18 @@ public partial class ViewerToolsApp
             new DialogConversationRequest(new DialogNodeId(1), new DialogParticipants(new DialogId(5), AreaConversationState.PcParticipant, AreaConversationState.Npc(0)),
                 new DialogScriptLine(4), AreaConversationProfile.Diagnostic.Pc, AreaConversationProfile.Diagnostic.Names), new DialogConversationPorts(state, state, session.Flags, state));
         require(talk.Options.Count == 5, $"the talk of the picture has five answers: {talk.Options.Count} {talk.Failure}");
+        // By day, and as far from each other as people who talk are.
+        AreaSmokePlace(_mapTransfers!.Map, AreaSmokeStandable(_mapTransfers.Map, PadTalker().HomeOrigin, 2));
+        ((IPadWorldHost)this).CentreView(); await frames(2);
+        for (var hour = 0; hour < 24 && _areaAmbient!.Clock.Hour != 13; hour++) { _areaAmbient.AdvanceHours(1, AmbientSector()); LogAreaEvents(_areaAmbient); }
+        PushAreaAmbient(); await frames(4);
         _conversationSpeaker = PadTalker().Speaker;
         require(ShowConversationPanel("pad capture", talk, null), "the talk of the picture opened");
         try
         {
             await press(JoyButton.LeftStick); await press(JoyButton.DpadDown); await frames(2);
+            RequirePadSpeakersFree("the talk of the picture", require);
+            require(PadOriginals().Length == 0, "the talk of the picture stands alone: " + PadOriginals());
             await save("talk");
             await mouse(); await frames(2);
             await save(MouseTalk);

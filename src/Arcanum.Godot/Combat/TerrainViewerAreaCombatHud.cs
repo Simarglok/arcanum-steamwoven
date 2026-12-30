@@ -52,7 +52,7 @@ public partial class TerrainViewerApp
         var inBars = _gameBarPanel is { Visible: true };
         var compact = _interfaceWindows.Bar.Hidden;
         var shown = round is not null && _readyArea is not null && session!.QueryHero() is not null && _readyMode == TerrainViewerMode.Area
-            && !_pad.Hud.Stands && (compact ? CompactWindowsShown : inBars || !WorldModal) && (!ViewerAutomatedStorage.Automated || _combatHudForSelfTest || _gameBarForSelfTest);
+            && !_pad.Hud.HasScreen && (compact ? CompactWindowsShown : inBars || !WorldModal) && (!ViewerAutomatedStorage.Automated || _combatHudForSelfTest || _gameBarForSelfTest);
         var heroTurn = round?.Actor.IsHero == true;
         // The lights step only on another participant's subturn; a frame's step is capped so a stalled frame does not skip round the lamps.
         if (shown && !heroTurn) _cueMs += (long)Math.Min(now - _cueTick, 250);

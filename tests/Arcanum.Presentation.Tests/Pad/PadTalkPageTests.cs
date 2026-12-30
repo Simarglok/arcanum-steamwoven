@@ -221,6 +221,21 @@ public sealed class PadTalkPageTests
     }
 
     [TestMethod]
+    public void The_world_goes_up_behind_a_talk_until_five_short_answers_leave_the_speakers_free()
+    {
+        var talk = Open("You are standing on my rope.", [.. Enumerable.Range(1, 5).Select(i => ("answer " + i, Direct))]);
+        var answers = talk.Driver.Stack.Top.Elements()[1].Box.Y;
+        var lift = PadTalkPage.Lift(feet: 610, overHead: 450, room: 1000);
+        Assert.IsTrue(lift > 0 && 610 - lift < answers, $"{610 - lift} over {answers}");
+        Assert.AreEqual(0, PadTalkPage.Lift(420, 300, 1000), "they stand high enough");
+        Assert.AreEqual(30, PadTalkPage.Lift(610, 450, 30), "no further than the ground goes");
+        Assert.AreEqual(260, PadTalkPage.Lift(1000, 900, 1000), "a speaker far away does not take the hero out of the view");
+        talk.Speaker = (900, 450 - PadTalkPage.Lift(900, 450, 1000));
+        Assert.AreEqual(900d, talk.Driver.Stack.Top.Elements()[0].Tail, "the line still fits over the head of the speaker");
+        Assert.AreEqual(0, PadTalkPage.Lift(900, 100, 1000));
+    }
+
+    [TestMethod]
     public void The_talk_keeps_the_sizes_of_the_rules()
     {
         var talk = Open("You are standing on my rope.", Three);

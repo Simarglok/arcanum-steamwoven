@@ -152,7 +152,7 @@ class LoadScenarioTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict("os.environ", who):
             made = scenario.scaffolded("HEAD", Path(folder) / "index")
         changed = scenario.git("diff", "--name-status", "--no-renames", "HEAD", made).splitlines()
-        self.assertIn(f"D\t{scenario.KIT_TOOL}", changed)
+        self.assertIn(f"D\t{scenario.KIT_TOOLS[0]}", changed)
         self.assertEqual(4, len(changed), changed)
 
     def test_the_measuring_code_needs_exactly_one_place(self):

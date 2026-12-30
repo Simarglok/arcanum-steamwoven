@@ -334,6 +334,7 @@ public partial class ViewerToolsApp
             PadChoiceRequire(choice.ThingsForSelfTest.All(thing => ((IViewerPadChoicePort)this).LockOf(thing.Key!.Value) is not null), "only what has a lock is in the list: " + State());
             PadChoiceRequire(await Choose(chest!.Key), "the chest: " + State());
             PadChoiceRequire(Texts().Contains("Chance"), "the chance of the pick: " + State());
+            PadChoiceRequire(!Texts().Contains("Takes"), "outside a round no points are told: " + State());
             await Picture("lock");
             await Press(JoyButton.A);
             PadChoiceRequire(_lockpickArmed is null && (HeroRunsHost()?.SkillRun is not null || _followerSkills.LastHandOver is not null) && _pad.Layers.Top is PadWorldPage, "A begins the pick: " + State());
@@ -348,6 +349,12 @@ public partial class ViewerToolsApp
             PadChoiceRequire(choice.ThingsForSelfTest.All(thing => thing.Key != chest.Key), "a trap nobody knows of is not told: " + State());
             await Press(JoyButton.B);
             PadChoiceRequire(session.MarkTrapSpotted(session.Version, AreaUseScriptHost.Trapped(chest), host.TrapBaseline(chest)!.Value, TrapObserver.Player).Disposition == GameSessionDisposition.Changed, "it is found");
+            // ---- the same in a round, where the plate tells the points ----
+            var here = session.QueryActor().Cell;
+            await PadChoiceInRoundAsync(session, map, chest, victim, harm, picks, Frames, Press, Push, Choose, Picture, Look, Settle, State);
+            AreaSmokePlace(map, map.Chart.ToChart(new(here.X, here.Y))); Look();
+            done.Add("round");
+
             ActivateHotkey(HotkeyEntry.ForSkill(SkillBarButton.DisarmTraps), "smoke");
             await Opened("trap", PadChoiceFor.Trap, "Disarm");
             PadChoiceRequire(await Choose(chest.Key) && Texts().Contains("Chance"), "the chest with its chance: " + State());

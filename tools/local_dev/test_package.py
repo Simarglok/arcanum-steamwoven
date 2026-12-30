@@ -885,7 +885,7 @@ class PackageTests(unittest.TestCase):
             self.assertFalse((self.root / "out" / "windows").exists())
 
     def test_a_package_leaves_the_hd_kit_alone(self) -> None:  # ARC-DEV-6220: the kit is installed by its own command
-        tool = self.repo / "tools" / "steamwoven_ui" / "kit_install.py"
+        tool = self.repo / "tools" / "steamwoven_ui" / "kit" / "kit_install.py"
         tool.parent.mkdir(parents=True)
         tool.write_text("# stub\n")
         for arguments in (["add", str(tool)], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "kit tool"]):

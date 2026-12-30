@@ -93,6 +93,44 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
     public IReadOnlyList<string> Raised(GameSessionOwner session, SessionMapId map, Func<AreaSpeaker, bool> speakerDead) => _leftOutDead.Length == 0 ? [] :
         [.. Included(session, _leftOutDead, speakerDead).Where(t => AreaCompanionPlacement.Where(session, t.Home, t.Entity).Map == map).Select(t => t.Entity)];
 
+    /// <summary>Whether a companion of the group is dead, by its life in the session: the map's holders name a dead visitor of another map only after its list is attached, which the build does.</summary>
+    public static bool Fallen(GameSessionOwner session, AreaCombatHost? combat, AreaCompanion companion)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(companion);
+        return combat?.Build(session, companion.Entity).Combat is { } build && session.QueryLife(build.Target).View is { } life && life.Status.IsDead;
+    }
+
+    private (ObjectMark Session, long Revision)? _deathsLooked;
+    private readonly HashSet<string> _builtForDeath = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether the group has to be built again because a companion of it died (<paramref name="fallen"/>; the kill takes it out of the leader's followers, ledger CW12, and nothing else builds the group then) or one it left out
+    /// as dead is raised here (<see cref="Raised"/>, with <paramref name="speakerDead"/>; null when the caller's group leaves no dead out). Looked at once per session revision. A dead companion the new group
+    /// still holds is answered once, not at every revision. The caller builds the group and says so with <see cref="BuiltForDeaths"/>.
+    /// </summary>
+    public bool DeathsChanged(GameSessionOwner session, SessionMapId map, Func<AreaCompanion, bool> fallen, Func<AreaSpeaker, bool>? speakerDead)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(fallen);
+        if (Group is not { } group) return false;
+        var stamp = (ObjectMark.Of(session), session.Version.Revision);
+        if (_deathsLooked == stamp) return false;
+        _deathsLooked = stamp;
+        var changed = group.Companions.Where(fallen).Select(c => c.Entity).ToHashSet(StringComparer.Ordinal);
+        if (speakerDead is not null) changed.UnionWith(Raised(session, map, speakerDead));
+        _builtForDeath.IntersectWith(changed);
+        if (changed.All(_builtForDeath.Contains)) return false;
+        _builtForDeath.UnionWith(changed);
+        return true;
+    }
+
+    /// <summary>The group was built again after <see cref="DeathsChanged"/>: one the new group left out dead may be raised at once, and the revision the build itself made is looked at.</summary>
+    public void BuiltForDeaths(GameSessionOwner session, Func<AreaCompanion, bool> fallen)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(fallen);
+        _builtForDeath.IntersectWith(Group?.Companions.Where(fallen).Select(c => c.Entity) ?? []);
+        _deathsLooked = (ObjectMark.Of(session), session.Version.Revision);
+    }
+
     /// <summary>The stand body of <paramref name="template"/> on its home cell with the visual it draws; null for a template without a drawn body.</summary>
     public static (AreaDrawCommand Command, AreaVisualRecord Visual)? BodyOf(AreaCompanionTemplate template)
     {

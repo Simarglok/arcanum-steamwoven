@@ -347,12 +347,16 @@ public static class AreaHeroAttackSteps
     /// cost below 26 and nothing but the target stopping it), for every weapon, a melee one next to its target too. A map without a line-of-fire view tests the reach alone.
     /// </summary>
     // A target next to the hero is read as the Original setting reads it (owner decision 2026-10-28, LineOfFireRules.ReachTrace): the reach test, the redirect and the check read the same line.
-    public static bool InReach(IProjectileLive live, GameSessionOwner owner, AreaObjectRecord target, CellCoord from, SessionHeroAttack hero)
+    public static bool InReach(IProjectileLive live, GameSessionOwner owner, AreaObjectRecord target, CellCoord from, SessionHeroAttack hero) =>
+        InReach(live, owner, target, from, hero, live.HeroLineOfFire);
+
+    /// <summary>The same test over a given map, asked only within reach.</summary>
+    internal static bool InReach(IProjectileLive live, GameSessionOwner owner, AreaObjectRecord target, CellCoord from, SessionHeroAttack hero, Func<AreaLineOfFire?> map)
     {
         var reach = AreaHeroBlows.Reach(hero);
         var distance = AreaHeroBlows.Distance(live, target, from);
         if (distance > reach) return false;
-        if (AreaHeroStrikes.Trace(live, owner, from, target) is not { } trace) return true;
+        if (AreaHeroStrikes.Trace(live, owner, from, target, map()) is not { } trace) return true;
         // The original compares object handles: the blocker is the target when it is the same row.
         return LineOfFireRules.InReach((int)distance, reach, trace, trace.Blocker is { } blocker && blocker.Key == target.Key ? blocker : target);
     }
