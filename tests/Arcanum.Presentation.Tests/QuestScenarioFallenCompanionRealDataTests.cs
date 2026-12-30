@@ -172,7 +172,7 @@ public sealed class QuestScenarioFallenCompanionRealDataTests
         Assert.IsFalse(again.Session.QueryPlacedItems().Any(item => item.Kind.Type == SessionItemType.Key));
     }
 
-    /// <summary>ARC-AI-6675: nothing binds the group here but the frames: a companion of another map leaves it when it dies on the shown one and comes back when it is raised there.</summary>
+    /// <summary>Nothing binds the group here but the frames: a companion of another map leaves it when it dies on the shown one and comes back when it is raised there (ARC-AI-6675).</summary>
     [TestMethod, TestCategory("RealData")]
     public void A_companion_from_another_map_leaves_the_group_at_its_death_and_comes_back_at_its_raise()
     {
