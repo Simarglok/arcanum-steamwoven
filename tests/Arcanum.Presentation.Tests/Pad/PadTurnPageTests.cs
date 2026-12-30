@@ -230,6 +230,26 @@ public sealed class PadTurnPageTests
     }
 
     [TestMethod]
+    public void A_finger_that_comes_and_goes_between_two_frames_is_a_press_too()
+    {
+        foreach (var (holds, taps, ends) in new[] { (PadHoldMode.Toggle, 1, "end"), (PadHoldMode.Toggle, 2, ""), (PadHoldMode.Hold, 1, "") })
+        {
+            var (world, _, _, _) = Opened();
+            var pad = new PadDriver(world.Stack!, holds).Wait(Settled);
+            var finger = new PadFinger(pad, holds);
+            var box = finger.Prompt(PadTurnPage.EndRow);
+            for (var i = 0; i < taps; i++)
+            {
+                finger.Touch.Down(0, box.CentreX, box.CentreY, GlyphFamily.Xbox, holds, pad.Seconds);
+                finger.Touch.Up(0, box.CentreX, box.CentreY);
+                finger.Frames(20);
+            }
+            finger.Frames(90);
+            Assert.AreEqual(ends, Done(world), $"{holds}, {taps} taps");
+        }
+    }
+
+    [TestMethod]
     public void The_LB_that_ends_the_last_turn_does_not_put_the_weapon_away()
     {
         var (world, turn, _, pad) = Opened();

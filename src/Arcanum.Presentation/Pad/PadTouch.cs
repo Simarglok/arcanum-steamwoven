@@ -63,7 +63,7 @@ public sealed class PadTouch(PadStack layers, PadMeasure measure, Func<IReadOnly
         Move(finger, x, y);
         _down.Remove(finger);
         if (_held is not { } held || held.Finger != finger) return;
-        LetGo();
+        if (cancelled) LetGo(); else { _held = null; layers.LiftFinger(); }
         if (!cancelled) _lifted.Enqueue(held.Touch with { X = x, Y = y });
     }
 
