@@ -119,6 +119,9 @@ public partial class ViewerToolsApp
 
             await Ask("ChooseFolder"); await Click("HD");
             require(List() is null && !panel.DialogOpen && picked.Count == 4 && panel.PageShown == LauncherPage.Hd, "a press of another page picks nothing: " + panel.PageShown);
+            // With a window of the system the pad would be deaf as long as something counts as open.
+            panel.PickFromList(new("Any"), root, _ => { }); panel.Open(LauncherPage.Hd);
+            require(List() is null && !panel.DialogOpen, "a list that is gone is not open, whatever its asker does");
 
             family = GlyphFamily.Xbox;
             // Mouse and keyboard, also while the pad still counts as the device in hand.

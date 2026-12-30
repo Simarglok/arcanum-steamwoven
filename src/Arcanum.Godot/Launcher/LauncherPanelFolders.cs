@@ -94,14 +94,15 @@ public partial class LauncherPanel
         done?.Invoke(path);
     }
 
-    /// <summary>The list is gone; who waits for its answer is still to be told.</summary>
+    /// <summary>The list is gone, and with it what was open; who waits for its answer is still to be told.</summary>
     private Action<string?>? TakeFolders()
     {
         var done = _picked;
+        if (done is not null) DialogOpen = false;
         (_folders, _picked) = (null, null);
         return done;
     }
 
     /// <summary>The screen goes away: nobody is told.</summary>
-    private void DropFolders() { if (TakeFolders() is not null) DialogOpen = false; }
+    private void DropFolders() => TakeFolders();
 }

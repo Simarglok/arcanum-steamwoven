@@ -148,11 +148,11 @@ public partial class LauncherPanel : CanvasLayer
         };
         _installerDialog.FileSelected += path =>
         {
-            _installerPath = path;
+            (_installerPath, DialogOpen) = (path, true); // the folder dialog follows
             // Deferred: the next native dialog opens after this one has closed.
             Callable.From(() => OpenDialog(_targetDialog, System.IO.Path.GetDirectoryName(path), "Arcanum", _askedInList, folder => GogInstallerUnpacker.CheckTarget(folder) is null)).CallDeferred();
         };
-        _installerDialog.Canceled += () => DialogOpen = false; // a picked file leaves it set: the folder dialog follows
+        _installerDialog.Canceled += () => DialogOpen = false;
         _targetDialog.Canceled += () => DialogOpen = false;
         _targetDialog.DirSelected += path => { DialogOpen = false; if (_installerPath is { } installer) InstallChosen?.Invoke(installer, path); _installerPath = null; };
         AddChild(_installerDialog); AddChild(_targetDialog);

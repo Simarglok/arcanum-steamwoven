@@ -155,8 +155,7 @@ public partial class ViewerToolsApp
             await LauncherWorkHasTheScreen(stage, () => Show(Ready(), archive: ExampleArchive(30)), require);
             await LauncherScreenShots(stage, Show, Ready, require);
 
-            // Every page whole and reached, in the states that change what stands on them. That is many thousand frames: a window, which waits for the screen, goes through the first state alone, without a screen all are.
-            var screenless = DisplayServer.GetName() == "headless";
+            // Every page whole and reached, in the states that change what stands on them.
             foreach (var (name, screen, hd, monitors, archive, update) in new (string, LauncherScreen, bool, int, LauncherHdArchiveScreen?, LauncherUpdateScreen?)[]
                      {
                          ("ready, HD on, two monitors", Ready(), true, 2, ExampleArchive(30), ExampleUpdate()),
@@ -165,7 +164,6 @@ public partial class ViewerToolsApp
                          ("a folder that is gone", ExampleScreen(new(GameFolderStatus.MissingFolder, System.IO.Path.Combine(directory, "a game that was moved to another disk"), GameFolderOrigin.Chosen), LauncherShowReason.FolderGone), false, 2, ExampleArchive(), ExampleUpdate(update => update.Begin(), update => update.Ended(LauncherUpdateStatus.CannotWrite))),
                      })
             {
-                if (!screenless && archive is not { Offer: not null }) continue;
                 Show(screen, hd, monitors, archive, update);
                 await LauncherFitsForSelfTest(panel, name, require, stage, hd && monitors == 2 ? EveryPage : null);
             }
@@ -442,7 +440,6 @@ public partial class ViewerToolsApp
                 {
                     // The lower pages have the longest lists: with the pad's stage they are gone through at the smallest and the largest text.
                     if (stage is not null && !FivePages.Contains(shown) && chosen != PadLook.Usual && chosen.Text < 1.5) continue;
-                    if (stage is not null && DisplayServer.GetName() != "headless" && chosen != PadLook.Usual && chosen != new PadLook(1.5, true)) continue;
                     var at = $"{what}, {shown}, {size.X}x{size.Y}, text {chosen.Text * 100:0} %{(chosen.Television ? ", television" : "")}";
                     if (shown == LauncherPage.Folders) { panel.Open(LauncherPage.Game); panel.PickFromList(new("Choose a new or empty folder to unpack the game into", NewFolder: "Arcanum"), stage!.Folders, _ => { }); }
                     else panel.Open(shown);
