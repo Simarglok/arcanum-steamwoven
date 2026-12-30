@@ -171,7 +171,9 @@ public static class PadPicture
         {
             marks.Add(new(PadMarkKind.Fill, box, Ground));
             for (var i = 0; i <= element.Cells.Columns; i++) marks.Add(new(PadMarkKind.Fill, new(box.X + i * box.Width / element.Cells.Columns - 1, box.Y, 2, box.Height), Line));
-            for (var i = 0; i <= element.Cells.Rows; i++) marks.Add(new(PadMarkKind.Fill, new(box.X, box.Y + i * box.Height / element.Cells.Rows - 1, box.Width, 2), Line));
+            var whole = element.WholeGrid ?? box;
+            for (var i = 0; i <= element.Cells.Rows; i++)
+                if (whole.Y + i * whole.Height / element.Cells.Rows is var row && row >= box.Y && row <= box.Bottom) marks.Add(new(PadMarkKind.Fill, new(box.X, row - 1, box.Width, 2), Line));
             return;
         }
         if (element.Kind == PadElementKind.Reach)

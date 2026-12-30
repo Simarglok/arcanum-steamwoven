@@ -267,6 +267,51 @@ public sealed class PadTextSizeTests
                 Assert.IsGreaterThanOrEqualTo(12, mark.Size * scale, mark.Text);
     }
 
+    // At a size no player has the bags scroll too; there the cells are cut at the edge, and a thing that is cut keeps its frame.
+    [TestMethod]
+    public void The_cells_of_a_bag_are_drawn_at_every_size_also_while_they_scroll()
+    {
+        var (seen, scrolled, cut) = (0, 0, 0);
+        foreach (var look in new[] { new PadLook(1.25, false), new PadLook(1.5, false), new PadLook(1.5, true), new PadLook(2.5, false) }) TestLook.With(look, () =>
+        {
+            foreach (var open in Scenes())
+            {
+                var scene = open();
+                var stack = scene.Pad.Stack;
+                stack.Type = () => new(look, Measure, GlyphFamily.Xbox);
+                scene.Pad.Wait(.1);
+                if (stack.Top.Elements().FirstOrDefault(element => element.Kind == PadElementKind.Grid) is not { } usual) continue;
+                for (var i = 0; i < 12; i++)
+                {
+                    var what = $"{scene.Name} at {look.Text}, step {i}";
+                    var now = stack.Elements(stack.Top);
+                    var grid = now.SingleOrDefault(element => element.Kind == PadElementKind.Grid);
+                    Assert.IsNotNull(grid, what + ": no cells");
+                    var whole = grid.WholeGrid ?? grid.Box;
+                    Assert.AreEqual((usual.Box.Width, usual.Box.Height), (whole.Width, whole.Height), what + ": the cells keep their size");
+                    var lines = PadPicture.DrawHud([grid], Measure).Where(mark => mark is { Kind: PadMarkKind.Fill, Box.Height: 2 }).Select(mark => mark.Box.Y + 1).ToArray();
+                    var pitch = whole.Height / usual.Cells.Rows;
+                    CollectionAssert.AreEqual(Enumerable.Range(0, usual.Cells.Rows + 1).Select(row => whole.Y + row * pitch).Where(y => y >= grid.Box.Y && y <= grid.Box.Bottom).ToArray(), lines, what);
+                    Assert.IsGreaterThan(4, lines.Length, what);
+                    seen++;
+                    if (look.Text <= 1.5 && scene.Name.StartsWith("choice of a thing", StringComparison.Ordinal)) Assert.IsNull(grid.WholeGrid, what + ": the choice has room for the whole bag");
+                    if (grid.WholeGrid is null) break;
+                    scrolled++;
+                    foreach (var thing in stack.Top.Elements().Where(element => element.Id.StartsWith("bag ", StringComparison.Ordinal)))
+                        if (thing.Box.Y - usual.Box.Y + whole.Y is var y && y < grid.Box.Y - 1 && y + thing.Box.Height > grid.Box.Y + 4)
+                        {
+                            cut++;
+                            Assert.IsTrue(now.Any(element => element.Id == thing.Id + " cut" && element.Box.Y == grid.Box.Y), $"{what}: the cells of {thing.Id} look empty");
+                        }
+                    stack.Step(new PadFrame(ControllerButtons.None) { RightStick = new Vec2(0, 1) }, PadHoldMode.Hold, .03);
+                }
+            }
+        });
+        Assert.IsGreaterThan(10, seen);
+        Assert.IsGreaterThan(5, scrolled);
+        Assert.IsGreaterThan(0, cut);
+    }
+
     [TestMethod]
     public void The_usual_look_changes_nothing()
     {

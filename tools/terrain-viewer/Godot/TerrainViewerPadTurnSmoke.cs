@@ -91,6 +91,9 @@ public partial class ViewerToolsApp
         async Task End(string look)
         {
             await Go(8);
+            // The game may have ended the fight meanwhile, and the turn with it: it begins again.
+            if (Round() is null) { if (!HeroInCombatMode) ToggleCombatMode(); await MyTurn(look); await Go(8); }
+            PadTurnRequire(Round() is not null, $"{look}: a turn to end: {State()}");
             var (starts, points) = (session.QueryCombatSubturnStarts(), Round()!.ActionPoints);
             await Press(JoyButton.LeftShoulder);
             if (points > 0)
@@ -395,6 +398,13 @@ public partial class ViewerToolsApp
                     await MyTurn(look);
                     if (Round() is null) { if (!HeroInCombatMode) ToggleCombatMode(); await MyTurn(look); }
                 }
+                // A thing of the bag as the target of a spell, once for a rule mode.
+                if (!fast) await PadBagChoiceInRoundAsync(look, session, Go, Press, Until, Picture, State, async () =>
+                {
+                    if (Round() is { Actor.IsHero: true }) await End(look);
+                    await MyTurn(look);
+                    if (Round() is null) { if (!HeroInCombatMode) ToggleCombatMode(); await MyTurn(look); }
+                });
                 var second = PadThrownThing(await TechSmokeDataAsync(), PadTurnRequire);
                 PadTurnRequire(session.AssignHotkey(session.Version, 2, HotkeyEntry.ForItem(second)).Disposition == GameSessionDisposition.Changed, $"{look}: another one lies on RB");
                 await FromBag();
@@ -421,6 +431,9 @@ public partial class ViewerToolsApp
                 // While it flies the game does not end the fight.
                 PadTurnRequire(await Until(() => ProjectileHost().Count == 0 && HeroRunsHost()?.ThrowRun is null, 300), $"{look}: it lands: {State()}");
                 session.ClearHotkey(session.Version, 2);
+                // A miss lands on any cell around: where the next fight lays a thing at his feet, both would become a pile.
+                if (session.QueryMadeItems().Any(made => made.Entity == bomb))
+                    PadTurnRequire(session.DestroyItem(session.Version, bomb, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false)).Disposition == GameSessionDisposition.Changed, $"{look}: the thrown thing goes: {State()}");
                 // A slot takes another thing of its kind first, so none is left for the next fight.
                 session.DestroyItem(session.Version, second, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false));
                 await Go(10);
