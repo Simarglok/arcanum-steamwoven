@@ -103,16 +103,17 @@ internal abstract class ViewerPadThings(IViewerPadPagesHost client, PadPageFrame
     }
 
     /// <summary>An order to the window, and the answer to it.</summary>
-    /// <param name="instead">What is told in place of an act that wrote nothing.</param>
     /// <param name="words">What is told in place of the line the act wrote.</param>
-    protected void Act(IPadThingsWindow window, Func<string> act, Func<string>? instead = null, Func<string>? words = null)
+    protected void Act(IPadThingsWindow window, Func<string> act, Func<string>? words = null)
     {
         _telling = words;
         (_before, _until, _toldOfLook, _words) = (Client.MessageLog.LastPosted, Seconds() + Answers, false, null);
         var told = act();
         // The question stands there itself.
         if (_asked = window.IsOpen && window.Asking) told = string.Empty;
-        if (window.IsOpen) frame.Tell(_asked ? string.Empty : words is not null ? words() : told.Length == 0 && instead is not null ? instead() : told);
+        if (window.IsOpen) frame.Tell(_asked ? string.Empty : words?.Invoke() ?? told);
+        // An act that closed the window is told over what comes then, unless the game posted its own message, which stands there itself.
+        else if (ReferenceEquals(Client.MessageLog.LastPosted, _before) && words?.Invoke() is { Length: > 0 } last) frame.Tell(last);
     }
 
     /// <summary>What is told when the game posted a message about the last act.</summary>

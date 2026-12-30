@@ -131,6 +131,7 @@ public partial class ViewerToolsApp
         require(_itemAiming is null && PadPageShown() == PadTab.Inventory, $"{look}: B leads back to the bag: {StackText()}");
         await Go("bag " + things["food"]); await press(JoyButton.A);
         require(_lastItemUse is { } used && used.Item == things["food"] && used.Gate == AreaItemUseGate.Use, $"{look}: A uses the food: {_lastItemUse}");
+        require(Named("You used ", things["food"]) && !_inventoryStatus.StartsWith("You ", StringComparison.Ordinal), $"{look}: the page tells of the use, the window keeps its line: '{layers.Notice!()}' '{_inventoryStatus}'");
 
         await PadBagPlacesAsync(look, things, require, frames, press);
         await PadBagDropAsync(look, things["ring"], require, frames, press);

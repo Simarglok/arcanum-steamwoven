@@ -46,7 +46,6 @@ public partial class TerrainViewerApp
     // The weapon pane last built and what it was built from (the session's revision, the weapon, open, the spell data).
     private protected ((ObjectMark, long, string, bool, object?) Stamp, AreaWeaponSpellPane? Pane)? _weaponPaneCache;
     private protected string? _spellNotice;
-    private protected void ForgetSpellNotice() => _spellNotice = null;
     // The Alt keys held, left and right apart (the original adds the non-party bit back only when the last one is released).
     private bool _spellAltLeft, _spellAltRight;
     private protected int _spellLogSeen;

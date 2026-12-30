@@ -55,6 +55,8 @@ public interface IPadBagPort : IPadThingsPort
     SessionRepairForecast? RepairForecast(string item);
     /// <summary>The spell or the item that waits for a thing takes this one.</summary>
     bool Fits(string item);
+    /// <summary>A spell or an item still waits for a thing.</summary>
+    bool Waits { get; }
     /// <param name="words">What the player is told, from what the window shows after the act and what the session answered; without it the line the act wrote stands there.</param>
     void Order(PadBagOrder order, string item, EquipmentSlot? slot = null, int? cell = null, Func<AreaInventoryView, AreaMoveAnswers, string>? words = null);
     /// <summary>Drops the choice of a thing.</summary>
@@ -256,24 +258,30 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         bag.Order(PadBagOrder.Repair, item, words: (_, answers) => PadExchangeWords.Repaired(answers, name));
     }
 
+    private void Use(AreaInventoryView before, PadBagOrder order, string item)
+    {
+        var name = _panel.NameOf(before, item);
+        bag.Order(order, item, words: (_, answers) => order == PadBagOrder.Choose ? PadUseWords.Chosen(answers, name, bag.Waits, bag.Fits(item)) : PadUseWords.Of(answers, name, order == PadBagOrder.Read));
+    }
+
     // What A does with the thing at an element, and its word; null when the game has no one act for it.
     private (string Word, Action Do)? MainOf(AreaInventoryView view, string? id)
     {
         if (id == Sort) return (SortWord, Arrange);
         if (ThingAt(view, id) is not { } item) return null;
-        if (choice) return ("Choose", () => bag.Order(PadBagOrder.Choose, item));
+        if (choice) return ("Choose", () => Use(view, PadBagOrder.Choose, item));
         if (WornAt(view, id) is { } worn) return ("Take off", () => TakeOff(view, item, worn.Slot));
         if (view.Pc.FirstOrDefault(line => line.Entity == item) is not { } thing) return null;
         if (thing.WearSlots is [var only]) return ("Wear", () => Wear(view, item, only));
         if (thing.WearSlots.Count > 1) return ("Wear", () => AskHand(item));
-        if (thing.Written) return ("Read", () => bag.Order(PadBagOrder.Read, item));
-        return thing.Lockpick ? ("Use lockpicks", () => bag.Order(PadBagOrder.PickLock, item)) : UseOf(item);
+        if (thing.Written) return ("Read", () => Use(view, PadBagOrder.Read, item));
+        return thing.Lockpick ? ("Use lockpicks", () => Use(view, PadBagOrder.PickLock, item)) : UseOf(view, item);
     }
 
     // Nearly every use in the game asks for a target. Food and what heals go to the hero at once, as by the right button; a scroll or a device could harm him, so it asks.
     // A thing whose use is a throw waits for the choice of a target.
-    private (string Word, Action Do)? UseOf(string item) => bag.UseFacts(item) is not { CanUseBox: true, UseIsThrow: false } facts ? null
-        : ("Use", () => bag.Order(Asks(facts) ? PadBagOrder.Aim : PadBagOrder.Use, item));
+    private (string Word, Action Do)? UseOf(AreaInventoryView view, string item) => bag.UseFacts(item) is not { CanUseBox: true, UseIsThrow: false } facts ? null
+        : ("Use", () => Use(view, Asks(facts) ? PadBagOrder.Aim : PadBagOrder.Use, item));
 
     private static bool Asks(AreaItemUseFacts facts) => facts.Wearable || facts.NeedsTarget && facts is not ({ Type: AreaItemUseFacts.FoodType } or { HealingKit: true });
 
@@ -299,11 +307,11 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         if (MainOf(view, id) is { } main) Add(main.Word, string.Empty, false, main.Do);
         var facts = bag.UseFacts(item);
         // A worn thing or one to wear can have a use besides.
-        if (facts is { Wearable: true } && UseOf(item) is { } use) Add(use.Word, string.Empty, false, use.Do);
+        if (facts is { Wearable: true } && UseOf(view, item) is { } use) Add(use.Word, string.Empty, false, use.Do);
         if (facts is { NeedsTarget: true, CanUseBox: true, Wearable: false, UseIsThrow: false, Lockpick: false })
         {
             var asks = Asks(facts);
-            Add(asks ? "Use on yourself" : "Use on another", string.Empty, false, () => bag.Order(asks ? PadBagOrder.Use : PadBagOrder.Aim, item));
+            Add(asks ? "Use on yourself" : "Use on another", string.Empty, false, () => Use(view, asks ? PadBagOrder.Use : PadBagOrder.Aim, item));
         }
         if (view.Pc.FirstOrDefault(line => line.Entity == item) is { Repairable: true })
         {

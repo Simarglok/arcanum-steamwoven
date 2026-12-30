@@ -452,7 +452,7 @@ public partial class TerrainViewerApp
         var mask = AreaItemAiming.Mask(false, false, null);
         if (AreaItemAiming.Begin(mask, true, false, _areaSession!.QueryActionPointCheck(SessionCombatant.Hero, TurnBasedRules.UseItemCost)) == AreaItemAimBegin.NoActionPoints)
         {
-            _portalNotice = "pick a lock: not enough action points";
+            _portalNotice = "pick a lock: not enough action points"; _heroItems.Answers.Note(new AreaUseAnswer(_inventoryHost.ItemName(_areaSession, item, _hoverNames?.Catalog), AreaUseEnd.NoActionPoints));
             GD.Print("ARC-INPUT-1123 lockpicks refused: not enough action points");
             RefreshAreaStatus();
             return;

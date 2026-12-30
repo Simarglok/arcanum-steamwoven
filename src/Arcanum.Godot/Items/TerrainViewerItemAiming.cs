@@ -14,7 +14,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private AreaItemAimHost? _itemAimHost;
-    private protected AreaItemAimHost ItemAimHost => _itemAimHost ??= new(new ViewerItemAimLive(this));
+    private protected AreaItemAimHost ItemAimHost => _itemAimHost ??= new(new ViewerItemAimLive(this)) { Answers = _heroItems.Answers };
 
     /// <summary>The open item cursor, or null.</summary>
     private protected AreaItemAim? _itemAiming => ItemAimHost.Current;

@@ -42,7 +42,6 @@ public partial class TerrainViewerApp
     // ARC-DEV-185: a lock pick was started and not yet asked for or ended; its run ending without the ask says so on the HUD.
     private bool _lockpickTrying;
     private protected string _portalNotice = "";
-    private protected void ForgetPortalNotice() => _portalNotice = "";
     // ARC-SKILLS-006: lockpicks chosen in the inventory, waiting for a press on a door or window; and the lockpicks of the press
     // whose walk or settle is pending, so the pending use picks the lock instead.
     private protected string? _lockpickArmed;

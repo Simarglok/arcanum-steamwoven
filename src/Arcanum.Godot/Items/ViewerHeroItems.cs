@@ -39,9 +39,6 @@ internal interface IHeroItemsPort : IInventoryWindowPort
     SessionItemKind? KindOf(GameSessionOwner session, string item);
     /// <summary>The spell, of the hero or of an item, that waits for a thing of the bag; null when none does.</summary>
     (SessionSpellCaster Caster, int Spell, ulong Mask)? ChoiceOfThing { get; }
-    /// <summary>What the cursor that waits for a thing noted last; it has no line in the window.</summary>
-    string ChoiceNotice { get; }
-    void ForgetChoiceNotice();
 }
 
 /// <summary>The hero's things in the open inventory window: wearing, taking off, repairing, and what the game tells of one.</summary>
@@ -147,10 +144,6 @@ internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client)
     /// <summary>The places on the hero's body a thing of the shown holder can be worn on.</summary>
     public IReadOnlyList<EquipmentSlot> HolderWearSlots(string item) =>
         _scene.Session is { } session && _client.InventoryHost is { } host && KindOf(item) is { } kind ? AreaInventoryHost.WearSlots(host.HolderItemWearable(session, item, kind)) : [];
-
-    /// <inheritdoc cref="IHeroItemsPort.ChoiceNotice"/>
-    public string ChoiceNotice => _client.ChoiceNotice;
-    public void ForgetChoiceNotice() => _client.ForgetChoiceNotice();
 
     public bool Choosing => _client.ChoiceOfThing is not null;
 

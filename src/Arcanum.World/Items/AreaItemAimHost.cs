@@ -103,6 +103,8 @@ public sealed record HeroItemUse(AreaItemUseGate Gate, AiItemUseStep? Step, stri
 public sealed class AreaItemAimHost(IItemAimLive live)
 {
     private string? _healMessage;
+    // How the running use ended where a step of it knows better than the use's last step.
+    private AreaUseEnd? _end;
     private (string Item, string? Target, CellCoord? Tile)? _pending;
 
     /// <summary>The open cursor, or null.</summary>
@@ -115,6 +117,9 @@ public sealed class AreaItemAimHost(IItemAimLive live)
     public SessionScriptTrapUse? LastScriptTrapUse { get; private set; }
     /// <summary>The last heal's target and the session's answer.</summary>
     public (string Target, SessionHealResult Result)? LastHeal { get; private set; }
+
+    /// <summary>Where the ends of the uses are noted for a screen that tells them in its own words; null when nobody asks.</summary>
+    public AreaMoveAnswers? Answers { get; init; }
 
     /// <summary>The leave step of mode 16: the cursor's state goes.</summary>
     public void Clear() => Current = null;
@@ -140,6 +145,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
     {
         if (live.Caster is not { } caster || live.ItemTileUse is null || live.Session is not { } session)
         {
+            Answers?.Note(new AreaUseAnswer(live.ItemName(item), AreaUseEnd.NotUsed));
             live.WindowStatus("not used: the item cursor needs the map's cast host");
             return;
         }
@@ -151,7 +157,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         var mask = AreaItemAiming.Mask(charged, facts.TrapDevice, begin);
         // IA2: the picker returns silently for a user that cannot act, before the window closes.
         var (dead, unconscious) = live.HeroDown;
-        if (dead || unconscious) { live.WindowStatus("nothing happens: the hero cannot act"); return; }
+        if (dead || unconscious) { Answers?.Note(new AreaUseAnswer(live.ItemName(item), AreaUseEnd.HeroDown)); live.WindowStatus("nothing happens: the hero cannot act"); return; }
         if (!SpellUiRules.TargetsInventory(mask)) live.CloseWindow();
         live.CancelOrders("an item cursor opened");
         var decision = AreaItemAiming.Begin(mask, !dead && !unconscious, live.ShiftHeld, session.QueryActionPointCheck(SessionCombatant.Hero, TurnBasedRules.UseItemCost));
@@ -161,6 +167,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         {
             case AreaItemAimBegin.Nothing: Notice($"{name}: nothing happens (the hero cannot act)"); return;
             case AreaItemAimBegin.NoActionPoints:
+                Answers?.Note(new AreaUseAnswer(name, AreaUseEnd.NoActionPoints));
                 Notice($"{name}: not enough action points");
                 // ARC-MAGIC-5564: the item's spell is a cast; a healing kit or a trap device has none.
                 if (spell is { } cast) live.ShortOfActionPoints(cast);
@@ -171,6 +178,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
                 if (!live.WindowOpen && !session.Rules.Interface.QuickSlotPackTargetUnseen) live.OpenWindow();
                 if (!live.OpenCursor(overInventory: live.WindowOpen))
                 {
+                    Answers?.Note(new AreaUseAnswer(name, AreaUseEnd.NotUsed));
                     Notice($"not used: {name}: the item cursor could not open over this window");
                     return;
                 }
@@ -264,13 +272,14 @@ public sealed class AreaItemAimHost(IItemAimLive live)
     public string Use(string item, AreaItemUseFacts facts, string? target, SpellLocation? tile)
     {
         var name = live.ItemName(item);
-        if (NotReady(item, facts) is { } notReady) return notReady;
-        _healMessage = null;
+        if (NotReady(item, facts) is { } notReady) { Answers?.Note(new AreaUseAnswer(name, AreaUseEnd.NotUsed)); return notReady; }
+        (_healMessage, _end) = (null, null);
         var world = new HeroUse(this, facts);
         var used = tile is { } at ? AiExecutorRules.UseItemOnTileNow(world, AiSchedulerRules.Pc, item, at) : AiExecutorRules.UseItemNow(world, AiSchedulerRules.Pc, item, target);
         var message = world.Message ?? StepText(used, name);
         live.Log($"ARC-DEV-365 aim-use item={item} target={target ?? "-"} tile={(tile is { } t ? $"{t.X},{t.Y}" : "-")} step={used.Step} charged={used.Charged} spent={used.Spent} aborted={world.Aborted}");
         live.UsedItem(item, used.Step, message);
+        NoteEnd(item, name, EndOf(used.Step));
         world.After?.Invoke();
         // ARC-UI-1127: a heal on the picked critter answers with its own line (the item cursor has closed the window).
         if (_healMessage is { } healed) { message = healed; _healMessage = null; }
@@ -285,11 +294,27 @@ public sealed class AreaItemAimHost(IItemAimLive live)
     /// </summary>
     public HeroItemUse UseInHand(string item, AreaItemUseSource source, bool shift, bool ownWindow = true)
     {
+        var name = Answers is null ? string.Empty : live.ItemName(item);
+        _end = null;
         var used = InHand(item, source, shift, ownWindow);
+        NoteEnd(item, name, used.Step is { } step ? EndOf(step) : used.Gate == AreaItemUseGate.NotHeroTurn ? AreaUseEnd.NotYourTurn : AreaUseEnd.NotUsed);
         // ARC-DEV-336: the log says whether the item's facts read (an item whose facts do not read is refused with the same gate as one without the use flag).
         if (used.Step is null) live.Log($"ARC-UI-025 use item={item} source={source} gate={used.Gate} facts={(used.FactsRead ? "read" : "missing")}");
         return used;
     }
+
+    // Before what follows the use: a cursor, a heal or a reading notes its own end over this one.
+    private void NoteEnd(string item, string name, AreaUseEnd end) => Answers?.Note(new AreaUseAnswer(name, _end ?? end) { Spent = live.Session?.IsItemDestroyed(item) == true });
+
+    private static AreaUseEnd EndOf(AiItemUseStep step) => step switch
+    {
+        AiItemUseStep.ScrollTooHard => AreaUseEnd.TooHard,
+        AiItemUseStep.ScriptStopped or AiItemUseStep.Nothing or AiItemUseStep.NotLockable => AreaUseEnd.Nothing,
+        AiItemUseStep.Targeting => AreaUseEnd.Choosing,
+        AiItemUseStep.Read => AreaUseEnd.Reading,
+        AiItemUseStep.TrapDevice => AreaUseEnd.NotUsed,
+        _ => AreaUseEnd.Used,
+    };
 
     private HeroItemUse InHand(string item, AreaItemUseSource source, bool shift, bool ownWindow)
     {
@@ -396,6 +421,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         var healing = live.HealingItem(item);
         var life = target == AiSchedulerRules.Pc ? SessionLifeTarget.Hero : live.Caster?.LifeTarget(target);
         string message;
+        Answers?.Note(new AreaUseAnswer(live.ItemName(item), AreaUseEnd.NotUsed));
         if (healing is null) message = "not used: not a healing item the hero holds";
         else if (life is null) message = "not used: the target has no life record here";
         else
@@ -403,6 +429,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
             live.ResumeLoadedRound();
             var result = session.HealWithItem(session.Version, life, healing, charged ? null : live.CombatWorld);
             LastHeal = (target, result);
+            if (result.Disposition != GameSessionDisposition.Rejected && Answers?.Used is { } asked) Answers.Note(asked with { End = AreaUseEnd.Healing, Spent = result.ItemDestroyed, Heal = result, HealsAnother = !life.IsHero });
             message = result.Disposition == GameSessionDisposition.Rejected ? $"not used: {result.Failure}"
                 : (result.Check!.Success ? $"healed {result.Heal!.Value.HitPoints} hit point(s){(result.Heal.Value.Cure ? " and cured an injury" : string.Empty)}" : "the heal failed")
                 + (result.ItemDestroyed ? "; the item is used up" : $"; {result.UsesLeft} use(s) left") + (result.FateUsed ? " (fate point)" : string.Empty);
@@ -435,6 +462,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         switch (used.Outcome)
         {
             case SessionTrapDeviceOutcome.Placed:
+                _end = AreaUseEnd.TrapSet;
                 var alerted = used.Plan.Alarm ? live.TrapDeviceAlarm() : [];
                 live.SyncInventory();
                 return $"trap device placed: record {used.Plan.Spell} goes off in {TrapDeviceRules.FuseMs / 1000} s" +
@@ -478,10 +506,11 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         switch (used.Outcome)
         {
             case SessionScriptTrapOutcome.Armed:
+                _end = AreaUseEnd.TrapSet;
                 live.SyncInventory();
                 return $"script trap armed: script {slot.Script} on " + (used.Target is not null ? $"{used.Target}" : $"a marker (prototype {used.Marker!.Prototype})");
-            case SessionScriptTrapOutcome.TargetRefused: return $"not used: the target takes no script trap (mes\\trap.mes {used.Plan.RefusalLine}): the device stays";
-            case SessionScriptTrapOutcome.TileRefused: return $"not used: a trap object stands on the tile (mes\\trap.mes {used.Plan.RefusalLine}): the device stays";
+            case SessionScriptTrapOutcome.TargetRefused: _end = AreaUseEnd.TrapUnfit; return $"not used: the target takes no script trap (mes\\trap.mes {used.Plan.RefusalLine}): the device stays";
+            case SessionScriptTrapOutcome.TileRefused: _end = AreaUseEnd.TrapThere; return $"not used: a trap object stands on the tile (mes\\trap.mes {used.Plan.RefusalLine}): the device stays";
             case SessionScriptTrapOutcome.Refused: return $"not used: the trap device stays ({used.Failure})";
             default: return $"not used: the trap device's slot 1 does not read ({used.Outcome})";
         }
@@ -508,9 +537,9 @@ public sealed class AreaItemAimHost(IItemAimLive live)
             if (Live.ItemUseScript(item, facts.Type == AreaItemUseFacts.WrittenType, target) is not { } stopped) return true;
             Message = stopped;
             // ARC-SCRIPT-1481: a use script that ate the item itself (the food script 30282 destroys it and heals) used it, though its answer stops the original's tail.
-            if (Live.Session!.IsItemDestroyed(item)) Message = "used: its use script used the item up";
+            if (Live.Session!.IsItemDestroyed(item)) (Message, host._end) = ("used: its use script used the item up", AreaUseEnd.Used);
             // A script the viewer could not run did not stop the use: nothing more happens.
-            if (stopped.StartsWith("not used", StringComparison.Ordinal)) Aborted = true;
+            if (stopped.StartsWith("not used", StringComparison.Ordinal)) (Aborted, host._end) = (true, AreaUseEnd.NotUsed);
             return false;
         }
 
@@ -531,12 +560,13 @@ public sealed class AreaItemAimHost(IItemAimLive live)
 
         public void UseItemMagicOnTile(string user, string item, SpellLocation tile)
         {
-            if (Live.ItemTileUse is not { } triggers) { Message = "not used: the item's magic needs the map's cast host"; Aborted = true; return; }
+            if (Live.ItemTileUse is not { } triggers) { Message = "not used: the item's magic needs the map's cast host"; (Aborted, host._end) = (true, AreaUseEnd.NotUsed); return; }
             var slotZero = SlotZero(item);
             var used = triggers.UseItemOnTile(item, tile);
             TellRefusal(used, slotZero);
             Live.Log($"ARC-DEV-365 use-magic-tile item={item} outcome={used.Outcome} cast={used.Cast} spent={used.Spent}");
             if (used.Outcome != SessionItemUseOutcome.Used) { Message = $"not used: {used.Outcome}"; Aborted = true; }
+            host._end = used.Outcome != SessionItemUseOutcome.Used ? AreaUseEnd.NotUsed : Did(used) ? null : AreaUseEnd.Nothing;
         }
 
         // ARC-MAGIC-5564: the use plays its casting goals at once, outside the hero's casting goal, so their refusal is told here. The slot-0 spell is read before the use, which may spend the item.
@@ -555,18 +585,23 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         public void StartSkillWithItem(string user, string item, string target, int skill)
         {
             if (skill == AiPassChoice.HealSkill) After = () => host.HealCritter(item, target, charged: true);
-            else Message = $"not used: skill {skill} with an item is NOT READY here";
+            else (Message, host._end) = ($"not used: skill {skill} with an item is NOT READY here", AreaUseEnd.NotUsed);
         }
 
         public void UseItemMagic(string user, string item, string? target)
         {
-            if (Live.ItemTriggers is not SessionItemTriggers triggers) { Message = "not used: the item's magic needs the map's cast host"; Aborted = true; return; }
+            if (Live.ItemTriggers is not SessionItemTriggers triggers) { Message = "not used: the item's magic needs the map's cast host"; (Aborted, host._end) = (true, AreaUseEnd.NotUsed); return; }
             var slotZero = SlotZero(item);
             var used = triggers.UseItem(item, target);
             TellRefusal(used, slotZero);
             Live.Log($"ARC-UI-025 use-magic item={item} outcome={used.Outcome} cast={used.Cast} spent={used.Spent}");
             if (used.Outcome != SessionItemUseOutcome.Used) { Message = $"not used: {used.Outcome}"; Aborted = true; }
+            host._end = used.Outcome != SessionItemUseOutcome.Used ? AreaUseEnd.NotUsed : Did(used) ? null : AreaUseEnd.Nothing;
         }
+
+        // A cast that did not start, with no other spell of the thing started, did nothing.
+        private static bool Did(SessionItemUseResult used) => used.ItemUsed?.Spells.Any(spell => spell.Run is not null) == true ||
+            (used.Attempt is null ? used.Cast == SessionItemUseCast.NoSpell : used.Attempt.Outcome == SpellCastAttemptOutcome.Started);
 
         public void SpendItem(string item)
         {
@@ -576,7 +611,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
             // ARC-SCRIPT-2881: the spend's removal runs the item's remove-item script (28) through the shown map's item script host, and the lines it printed are posted as any script's.
             var spent = session.DestroyUsedItemWithLines(session.Version, item, Live.ItemScripts());
             if (spent.Disposition == GameSessionDisposition.Rejected) Message = $"not spent: {spent.Failure}";
-            else Live.PostScriptLines(spent.Messages);
+            else { host.Answers?.Print(spent.Messages); Live.PostScriptLines(spent.Messages); }
         }
 
         public bool InRound => Live.InTurnBasedRound;
