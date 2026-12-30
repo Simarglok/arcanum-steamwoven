@@ -11,7 +11,7 @@ public partial class ViewerToolsApp
 {
     private const int OverlayClickTag = 6690, LoopOfEntangle = 309, StrengthOfEarth = 15;
 
-    // ARC-COMBAT-6690, within the turn-based stage on the hero's subturn: an effect that loops on the hero (an overlay run) is no action of the hero, so the mouse's press on a foe, on a thing to open or use
+    // Within the turn-based stage on the hero's subturn: an effect that loops on the hero (an overlay run) is no action of the hero, so the mouse's press on a foe, on a thing to open or use
     // and on an item on the ground still starts its goal; the item is picked up and paid. Once with the loop a foe's Entangle leaves, once with what the hero's own Strength of Earth leaves.
     // The rules of the start are headless (HeroOverlayRunClickTests); here the viewer's own press goes the whole way.
     private void OverlayClickSmoke(GameSessionOwner session, Action<bool, string> require, Action frame, Action nextTurn)

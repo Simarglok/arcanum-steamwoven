@@ -10,7 +10,7 @@ using Stand = Arcanum.World.Tests.HeroRangeStepTests.Stand;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-COMBAT-6690: an effect playing on the hero (an overlay run, 0x423300) is no action of the hero: the requests over the real adapter, runs host and goal table, with a looping eye candy as the hero's only run.
+/// An effect playing on the hero (an overlay run, 0x423300) is no action of the hero: the requests over the real adapter, runs host and goal table, with a looping eye candy as the hero's only run.
 /// </summary>
 [TestClass]
 public sealed class HeroOverlayRunClickTests

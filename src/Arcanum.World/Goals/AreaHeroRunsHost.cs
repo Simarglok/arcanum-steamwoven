@@ -404,7 +404,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     /// </summary>
     public int HighestPriority => _session.QueryGoals().RunsOf(Hero).Where(Doing).Select(r => GoalDescriptors.Of(r.Top.Goal) is { NoInterrupt: false } goal ? goal.Priority : 0).DefaultIfEmpty(0).Max();
 
-    /// <summary>ARC-COMBAT-6690: whether the hero has a main run (0x423300, <see cref="GoalRunTable.MainRunOf"/>: the bottom goal decides), the same ending walk left out as in <see cref="HighestPriority"/>. An eye candy playing on the hero is an overlay and none.</summary>
+    /// <summary>Whether the hero has a main run (0x423300, <see cref="GoalRunTable.MainRunOf"/>: the bottom goal decides), the same ending walk left out as in <see cref="HighestPriority"/>. An eye candy playing on the hero is an overlay and none.</summary>
     public bool HasMainRun => _session.QueryGoals().RunsOf(Hero).Any(r => GoalDescriptors.Of(r.Bottom.Goal) is not { NoInterrupt: true } && Doing(r));
 
     // A walk run the table steps counts while it is on the table; one that hands its goal to the route follower (a far goal) counts while the route follows it (ARC-DEV-149).

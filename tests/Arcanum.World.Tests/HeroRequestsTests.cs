@@ -128,7 +128,7 @@ public sealed class HeroRequestsTests
         Assert.AreEqual(0, hero.Calls.Count);
     }
 
-    // ARC-COMBAT-6690 (0x54DE50): the release asks for a main run (0x423300) again after the interrupt; one whose current goal is a no-interrupt goal (a door being opened within a use) was passed over and gets no turn.
+    // The release (0x54DE50) asks for a main run (0x423300) again after the interrupt; one whose current goal is a no-interrupt goal (a door being opened within a use) was passed over and gets no turn.
     [TestMethod]
     public void AStopTurnsNoHeroWhoseMainRunTheInterruptPassedOver()
     {
