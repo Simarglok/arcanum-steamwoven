@@ -155,16 +155,16 @@ internal sealed class ViewerHeroThrow(ViewerScene scene, IHeroThrowPort client, 
         if (stays is not null) { _held.SetHeldThrowNotice(stays); _client.RefreshAreaStatus(); return false; }
         if (goesBack is not null) { _held.PutBackGameCursorItem(goesBack); return false; }
         if (held.Dragged) { _sound.PlayCursorPutBack(held.Item, held.Owner, owner, defaultThrow: false); _held._gameCursorItem = held = held with { Dragged = false }; } // back, lifted again and thrown by the one press: one sound (0x57E8B0)
-        _client.DropWorkForThrow();
         if (_client.HeroRunsHost() is null)
         {
+            _client.DropWorkForThrow();
             if (!_client.ChargeHeroAction(owner.QueryHeroThrowCost(), "throw")) { _held.SetHeldThrowNotice(_client.TurnBasedNotice ?? "the throw was refused"); _client.RefreshAreaStatus(); return false; }
             _held._gameCursorItem = null;
             return PerformHeroThrow(held, tile, pressed) is not null;
         }
-        _throwPressed = pressed;
-        var result = _client.HeroRequests.Apply(new ThrowRequest(held.Item, tile));
-        if (result.Outcome != HeroRequestOutcome.Done) { _throwPressed = null; _held.SetHeldThrowNotice("the throw was refused"); _client.RefreshAreaStatus(); return false; }
+        var result = _client.HeroRequests.Apply(new ThrowRequest(held.Item, tile, pressed));
+        if (result.Outcome != HeroRequestOutcome.Done) { _held.SetHeldThrowNotice("the throw was refused"); _client.RefreshAreaStatus(); return false; }
+        _throwPressed = pressed; // the goal's nodes read it from the next step on; a refused press leaves that of the throw that is queued
         return true;
     }
 
@@ -241,8 +241,10 @@ internal sealed class ViewerHeroThrow(ViewerScene scene, IHeroThrowPort client, 
     private ObjectMark? _throwOwner;
 
     // The press is the session's first throw the viewer has seen (a cursor emptied before the first node is not a restored throw), and the lifted count rides in the frame (ARC-DEV-317).
+    // The hero's attack, approaches and walk stop here and not at the press: a press that is refused leaves them.
     internal int? ThrowStarts(string item)
     {
+        _client.DropWorkForThrow();
         _throwOwner = ObjectMark.Of(_scene.Session);
         return _held._gameCursorItem is { } held && held.Item == item ? held.Count : null;
     }
