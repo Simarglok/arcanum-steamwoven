@@ -51,6 +51,23 @@ public sealed class AreaMirroredBodyTests
     }
 
     [TestMethod]
+    public void A_redressed_body_stands_where_the_map_would_put_one_of_that_art()
+    {
+        foreach (var from in new[] { 2, 6 })
+            foreach (var to in new[] { 2, 6 })
+                WithBody(2, from, 100, 0, (body, was, moves) =>
+                {
+                    var command = AreaScenePlan.Create([], [body], [was]);
+                    var pose = moves.Walk!.Pose(to, 2);
+                    // The visual of the other art names the hot spot as its file does, for a mirrored facing too.
+                    var worn = was with { Key = was.Key with { SourceIndex = 99 }, NominalFacing = to, PhysicalGroup = 6, Mirrored = to == 2, Width = Width, HotX = HotX, HotY = HotY };
+                    var dressed = AreaBodyMoveArt.Redress(command.Commands.Single(), body, was, worn, pose);
+                    var map = AreaScenePlan.PlaceRow(command.Chart, body, worn);
+                    Assert.AreEqual((map.Destination, map.Hot, map.FlipX, worn.Key, pose.Key), (dressed.Destination, dressed.Hot, dressed.FlipX, dressed.Visual, dressed.Frame), $"{from} to {to}");
+                });
+    }
+
+    [TestMethod]
     public void Only_critter_art_mirrors_its_hot_spot()
     {
         WithBody(2, 1, 100, 0, (_, visual, _) =>

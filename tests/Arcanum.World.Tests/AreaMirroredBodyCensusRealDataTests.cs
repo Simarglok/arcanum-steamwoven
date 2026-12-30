@@ -12,8 +12,8 @@ namespace Arcanum.World.Tests;
 public sealed class AreaMirroredBodyCensusRealDataTests
 {
     private const int ArtSlot = 0, FlagsSlot = 18;
-    /// <summary>Destroyed, off and don't draw: such a row has no body.</summary>
-    private const uint Hidden = 0x1 | 0x2 | 0x100;
+    /// <summary>The flags whose row the plan draws no body for (<see cref="AreaScenePlan"/>).</summary>
+    private const uint Hidden = 0x1 | 0x2 | 0x100 | 0x200 | 0x1000;
     private static readonly ArtDecoderOptions Options = new() { MaxInputBytes = AreaArtArchives.MaxArtBytes, MaxFrameCount = 8 * 64, AllowTrailingBytes = true };
 
     /// <summary>How many pixels at full size further left (negative: further right) a mirrored picture is drawn when it is placed by its mirrored hot spot instead of the one its file names.</summary>
@@ -98,6 +98,6 @@ public sealed class AreaMirroredBodyCensusRealDataTests
         Console.WriteLine(line); Console.WriteLine($"largest: {most.Shift} {most.Row}");
         foreach (var group in shifts.GroupBy(s => Math.Abs(s) / 5).OrderBy(g => g.Key)) Console.WriteLine($"{group.Key * 5}..{group.Key * 5 + 4}: {group.Count()}");
         // First observation 2026-12-31 (installed 1.0.7.4 data).
-        Assert.AreEqual("drawn=3435 maps=39 mirrored: count=504 none=37 median=4 p90=11 largest=33 left=119 right=348", line, "the installed NPC rows or their ARTs changed: update ledger ARC-RENDER-6807");
+        Assert.AreEqual("drawn=3429 maps=39 mirrored: count=504 none=37 median=4 p90=11 largest=33 left=119 right=348", line, "the installed NPC rows or their ARTs changed: update ledger ARC-RENDER-6807");
     }
 }

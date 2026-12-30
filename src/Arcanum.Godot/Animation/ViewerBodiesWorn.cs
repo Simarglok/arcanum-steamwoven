@@ -47,7 +47,7 @@ internal sealed partial class ViewerBodies
             if (load.Visual is not { } visual || load.Pose is not { } pose) { found.Remove(row.Key); continue; }
             ((AreaFrameOverlay)_client.AreaFrames()).Add(pose.Key, pose.Frame);
             _client.ExtraVisuals[visual.Key] = visual;
-            _wornBodies[row.Key] = AreaScenePlan.Repose(command, row, was, pose.Key, pose.Frame.Width, pose.Frame.Height, pose.HotX, pose.HotY) with { Visual = visual.Key, FlipX = command.FlipX ^ was.Mirrored ^ visual.Mirrored };
+            _wornBodies[row.Key] = AreaBodyMoveArt.Redress(command, row, was, visual, pose);
             _wornBodiesFrom[row.Key] = (aid, command);
             RedrawBody(area, map.RuntimeMap, holder.Entity, row.Key);
             GD.Print($"ARC-RENDER-4167 worn-body entity={holder.Entity} art=0x{was.RawArt:X8} -> 0x{aid:X8}");

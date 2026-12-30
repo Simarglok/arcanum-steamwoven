@@ -333,6 +333,16 @@ public static class AreaBodyMoveArt
         return (posed, pose);
     }
 
+    /// <summary>
+    /// <paramref name="command"/> (the body of <paramref name="body"/> drawn from <paramref name="was"/>) on the art of what it wears now, <paramref name="worn"/> with its stand <paramref name="pose"/>
+    /// (<see cref="AreaCreatedCritterArt.Load"/>): at the same anchor, each picture by its own hotspot, mirrored as its facing asks; the object's own flip stays.
+    /// </summary>
+    public static AreaDrawCommand Redress(AreaDrawCommand command, AreaObjectRecord body, AreaVisualRecord was, AreaVisualRecord worn, AreaBodyPose pose)
+    {
+        ArgumentNullException.ThrowIfNull(worn); ArgumentNullException.ThrowIfNull(pose);
+        return Place(command, body, was, pose).Command with { Visual = worn.Key };
+    }
+
     private static AreaBodyMoves Refused(AreaBodyMoveStatus status, string detail) => new(status, null, null, null, detail);
 }
 
