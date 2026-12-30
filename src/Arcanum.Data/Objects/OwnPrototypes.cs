@@ -77,6 +77,15 @@ public static class OwnPrototypes
             ? row.Creature : creature;
     }
 
+    /// <summary>The item a creature of prototype file <paramref name="creature"/> becomes when its talk script names <paramref name="item"/> (prototype file numbers): the way back of <see cref="Made"/>, the row's own item for a creature of ours
+    /// where the script names the item ours acts as, else the one the script names.</summary>
+    public static int TakenBack(Func<int, PrototypeFile> lookup, int creature, int item)
+    {
+        ArgumentNullException.ThrowIfNull(lookup);
+        return Creature(lookup, creature) is not null && Items.FirstOrDefault(row => row.Creature == creature && row.ActsAs == item) is { } row && Made(lookup, row.Number, row.ScriptMakes) == creature
+            ? row.Number : item;
+    }
+
     // What PrototypeRecords.Read answers for a number of the table; null when the row does not apply and the installed file (or its absence) stands.
     internal static ObjectWireRecord? Read(Func<int, PrototypeFile> lookup, int number)
     {

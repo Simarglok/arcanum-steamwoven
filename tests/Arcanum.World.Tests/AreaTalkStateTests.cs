@@ -606,6 +606,73 @@ public sealed class AreaTalkStateTests
         });
     }
 
+    private static AreaScriptWorld WithItem(AreaScriptWorld world, int points) => world with
+    {
+        Item = number => number == 27368 ? new AreaPrototypeItem(new(SessionItemType.Generic, 27388, 7001, 27388), 0x1234, new(1)) { Condition = new Arcanum.Simulation.Items.ItemCondition(points, 0, 0, false) } : null,
+    };
+
+    // The original (0x447220 case 0x28) puts the new item into a holder only for an old object that was an item held by one: a creature's lies on its tile, with its share of hit points (30 of 40: 75 %, a damage of 25 * 21 / 100).
+    [TestMethod]
+    [DataRow(40, 0), DataRow(30, 5), DataRow(1, 20)]
+    public void A_transform_into_an_item_lays_it_on_the_tile_with_the_share_of_hit_points(int hitPoints, int damage)
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 801, hero: true, vitals: _ => new AreaScriptVitals(hitPoints, 40, 20, 20, 0), facing: _ => NeighborDirection.XMinus, tune: world => WithItem(world, 21));
+            var old = AreaConversationState.EntityId(talk.Speaker.Row);
+            Assert.AreNotEqual(GameSessionDisposition.Rejected, talk.Session.ForceJoinParty(talk.Session.Version, old).Disposition);
+            Assert.IsTrue(talk.Host.Apply(talk.Run().Effects));
+            Assert.IsTrue(talk.Flag, "the run's other effects apply");
+            var laid = talk.Session.QueryPlacedItems().Single();
+            Assert.AreEqual((27388, Map, new CellCoord(11, 20)), (laid.Kind.Prototype, laid.Map.RuntimeMap, laid.Cell), "on the creature's tile");
+            Assert.AreEqual(damage, talk.Session.QueryItemCondition(laid.Entity, new(21, 0, 0, false))!.Value.Damage);
+            Assert.AreEqual(0, talk.Session.QueryPcInventory().Count, "nobody is given it");
+            Assert.IsNull(talk.Use.LastTransformed, "no critter was made");
+            Assert.IsNull(talk.Session.QueryNpcPlace(laid.Entity), "an item has no facing");
+            Assert.IsTrue(AreaUseScriptHost.Destroyed(talk.Session, Map, old));
+            Assert.IsFalse(talk.Session.QueryCompanion(old).LedByPc, "it left the party");
+        });
+    }
+
+    // F6 with an item: a destroy script that returns 0 keeps the creature and the item lies there; the original ignores the answer.
+    [TestMethod]
+    public void A_creature_whose_destroy_script_keeps_it_still_leaves_the_item()
+    {
+        WithContent(content =>
+        {
+            using var talk = Create(content, 801, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0), destroyScript: 4004, tune: world => WithItem(world, 21));
+            Assert.IsTrue(talk.Host.Apply(talk.Run().Effects));
+            Assert.AreEqual(1, talk.Session.QueryPlacedItems().Count);
+            Assert.IsFalse(AreaUseScriptHost.Destroyed(talk.Session, Map, AreaConversationState.EntityId(talk.Speaker.Row)));
+        });
+    }
+
+    [TestMethod]
+    public void A_created_creature_gives_the_item_of_its_own_prototype()
+    {
+        WithContent(content =>
+        {
+            var asked = new List<(int, int)>();
+            var told = new List<string>();
+            GameSessionOwner? owner = null;
+            using var talk = Create(content, 801, vitals: _ => new AreaScriptVitals(40, 40, 20, 20, 0), tune: world => WithItem(world, 21) with
+            {
+                TakenBack = (creature, item) => { asked.Add((creature, item)); return 27400; },
+                Item = number => number == 27380 ? new AreaPrototypeItem(new(SessionItemType.Generic, 27400, 7001, 27400), 0x1234, new(1)) : null,
+                CreatedRow = entity => owner!.QueryCreatedObject(entity) is { } made ? AreaAiHostRebindTests.NpcWith(new("created", Map, AreaSourceKind.Mobile, null, 0, 0, CreatedObjectRows.KeyId(entity), 0), made.Cell, (1, 1)) : null,
+                TransformMade = told.Add,
+            });
+            owner = talk.Session;
+            var creature = talk.Session.CreateObject(talk.Session.Version, SessionCreatedKind.Critter, 990191, new(Map), new(14, 22)).Object!;
+            var made = talk.Use.ApplyTransform(new(ScrObjectStateChange.Transform, new(Map, creature.Entity), 27368));
+            var laid = talk.Session.QueryPlacedItems().Single();
+            Assert.AreEqual((27400, new CellCoord(14, 22), laid.Entity), (laid.Kind.Prototype, laid.Cell, made!.Value.Code));
+            Assert.IsTrue(asked.All(one => one == (990191, 27388)), "asked by file numbers");
+            Assert.IsNull(talk.Session.QueryCreatedObject(creature.Entity));
+            CollectionAssert.AreEqual(new[] { laid.Entity }, told, "the AI host lets the creature go at once");
+        });
+    }
+
     [TestMethod]
     public void A_transform_gives_the_made_critter_the_old_npcs_facing_as_its_recorded_place()
     {

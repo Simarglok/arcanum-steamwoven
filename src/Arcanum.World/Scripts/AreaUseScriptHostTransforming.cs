@@ -108,7 +108,7 @@ public sealed partial class AreaUseScriptHost
 
     /// <summary>
     /// ARC-SCRIPT-2440, ARC-SCRIPT-2506 (ledger TI5, TI5b, exe read 2026-11-17, F1–F12): why a transform (40) of <paramref name="request"/>'s object into critter prototype <see cref="ScrObjectStateRequest.Value"/> cannot be applied here, or null.
-    /// Modelled: an NPC of the shown map, placed or (ARC-SCRIPT-3941) created, not already destroyed, becomes a created critter of the prototype's file (the script's number + 20, F1) on its tile in the session; it starts from its prototype alone (F2; its inventory
+    /// Modelled: an NPC of the shown map, placed or (ARC-SCRIPT-3941) created, not already destroyed, becomes a created critter of the prototype's file (the script's number + 20, F1) on its tile in the session, or the item of an item prototype lying there (<see cref="ItemOfCreature"/>); it starts from its prototype alone (F2; its inventory
     /// is the host's restock of a created critter, F4) and carries the old NPC's hit-point and fatigue percentages (F2, F3: <see cref="TransformDamage"/>, through <see cref="AreaScriptWorld.CarryVitals"/> when either is below 100); the old NPC's destroy
     /// script (point 2) runs first and a refusal of it keeps the old NPC while the made critter stands (F6); then the old NPC is destroyed as a script destroy does (the map change, its invulnerable items dropped on its tile, F4), a follower of the PC
     /// leaves the party and an NPC's leader and followers are unlinked (F5). The old art's rotation goes to the made critter as its recorded place (ARC-SCRIPT-2519, <see cref="AreaScriptWorld.NpcFacing"/>). The AI focus, enemy list, combat entries and items left in the destroyed holder need no code (ledger TI5c: the original leaves the handle in place and its readers refuse a destroyed object, as ours do).
@@ -125,13 +125,15 @@ public sealed partial class AreaUseScriptHost
         if (IsPc(obj) || obj.Map != _shownMap || CarriedFromAway(obj) || Row(obj) is not { Type: NpcType }) return Not("only an NPC of the shown map");
         if (AlreadyDestroyed(obj)) return Not("the NPC is destroyed already");
         if (DestroyPointRefusal(obj) is { } scriptWhy) return Not(scriptWhy);
-        if (_world?.Critter(request.Value) != true) return Not("no critter prototype the session can create");
+        var item = ItemOfCreature(request);
+        if (item is null && _world?.Critter(request.Value) != true) return Not("no critter prototype and no item prototype the session can create");
         if (Place(obj) is not { } cell) return Not("it has no tile");
-        if (_world.Vitals(obj.Code) is not { } vitals) return Not("its hit points and fatigue are unknown: the shares cannot be carried");
+        if (_world!.Vitals(obj.Code) is not { } vitals) return Not("its hit points and fatigue are unknown: the shares cannot be carried");
         if (vitals.MaxHitPoints <= 0 || vitals.MaxFatigue <= 0) return Not("a maximum of 0: the original divides by it without a guard (0x4AB400)");
-        if (TransformPercents(vitals) is not (100, 100) && _world.CarryVitals is null) return Not("its hit points or fatigue are below full and the viewer's life cannot carry the shares");
+        if (item is null && TransformPercents(vitals) is not (100, 100) && _world.CarryVitals is null) return Not("its hit points or fatigue are below full and the viewer's life cannot carry the shares");
         if (TransformDestroyRefusal(obj, cell) is { } dropWhy) return Not($"the session would refuse the destroy's drops ({dropWhy})");
-        if (_session.QueryCreateObjectRefusal(SessionCreatedKind.Critter, request.Value + AreaPrototypeItems.PrototypeOffset, new SessionMapId(_shownMap), cell) is { } why) return Not($"the session would refuse it ({why})");
+        if ((item is not null ? _session.QueryCreateGroundItemRefusal(item.Kind, new SessionMapId(_shownMap), cell)
+            : _session.QueryCreateObjectRefusal(SessionCreatedKind.Critter, request.Value + AreaPrototypeItems.PrototypeOffset, new SessionMapId(_shownMap), cell)) is { } why) return Not($"the session would refuse it ({why})");
         return null;
     }
 
@@ -213,24 +215,37 @@ public sealed partial class AreaUseScriptHost
         // The plan's vitals may have moved since (an earlier request of the run): read again, refuse on any that cannot carry.
         if (_world?.Vitals(old.Code) is not { MaxHitPoints: > 0, MaxFatigue: > 0 } oldVitals) return null;
         var percents = TransformPercents(oldVitals);
-        var made = _session.CreateObject(_session.Version, SessionCreatedKind.Critter, request.Value + AreaPrototypeItems.PrototypeOffset, new SessionMapId(_shownMap), cell);
-        if (made.Object is not { } critter) return null;
-        LastTransformed = critter;
-        _world.CritterMade(critter.Entity);
+        var item = ItemOfCreature(request);
+        string made;
+        if (item is not null)
+        {
+            // A creature becomes its item: it lies where the creature stood and is never put into a pack.
+            if (LayItemOfCreature(item, cell, percents.HitPoints) is not { } laid) return null;
+            made = laid;
+        }
+        else
+        {
+            if (_session.CreateObject(_session.Version, SessionCreatedKind.Critter, request.Value + AreaPrototypeItems.PrototypeOffset, new SessionMapId(_shownMap), cell).Object is not { } critter) return null;
+            LastTransformed = critter;
+            made = critter.Entity;
+            _world.CritterMade(made);
+        }
         // ARC-SCRIPT-2519 (TI5c, F2, 0x502880 and 0x502930): the made critter takes the old object's art rotation, read now while the old NPC stands. Steamwoven keeps a critter's facing as its recorded place (npc.pos: the AI host
         // stands a created critter there when it hosts it and a save keeps it), written once nothing can take the critter away again. A follower's facing goes over too (0x447E89 has no follower test, ARC-RENDER-5886).
-        var facing = _world.NpcFacing(old.Code);
-        void CarryFacing() { if (facing is { } turned) _session.RecordNpcPlace(_session.Version, new SessionMapId(_shownMap), critter.Entity, cell, turned); }
+        // An item's picture has no rotation (0x502880 answers none for its art class).
+        var facing = item is null ? _world.NpcFacing(old.Code) : null;
+        void CarryFacing() { if (facing is { } turned) _session.RecordNpcPlace(_session.Version, new SessionMapId(_shownMap), made, cell, turned); }
         // The old NPC stays on any refusal below: the made critter goes again (the host's sync of it is the viewer's own, as for any created critter that is destroyed).
         ScrObjectRef? Undo()
         {
-            _session.DestroyCreatedObject(_session.Version, critter.Entity, scripts: ItemScripts);
+            if (item is not null) _session.DestroyLyingItem(_session.Version, made);
+            else _session.DestroyCreatedObject(_session.Version, made, scripts: ItemScripts);
             LastTransformed = null;
             return null;
         }
         // The earlier requests and the creation may have used the session's budgets since the plan: asked again before anything else applies.
         if (TransformDestroyRefusal(old, cell) is not null) return Undo();
-        if (percents is not (100, 100) && _world.CarryVitals?.Invoke(critter.Entity, percents.HitPoints, percents.Fatigue) != true) return Undo();
+        if (item is null && percents is not (100, 100) && _world.CarryVitals?.Invoke(made, percents.HitPoints, percents.Fatigue) != true) return Undo();
         // F6: the old object's destroy script runs first; a return of 0 keeps it (the creation stands either way), a run that could not apply leaves everything as it was.
         if (Slot(old, ScrPoint.Destroy) is { Script: > 0 })
         {
@@ -239,7 +254,7 @@ public sealed partial class AreaUseScriptHost
             try { ran = RunDestroyPoint(old.Code, _lastRules ?? _session.Rules.Scripts); }
             finally { _inTransform.Remove(old); }
             if (!AnswerStands(ran)) return Undo();   // ARC-SCRIPT-4378: a run refused after a line applied is not undone: its own answer stands
-            if (DyingStops(ran)) { CarryFacing(); return new ScrObjectRef(_shownMap, critter.Entity); }
+            if (DyingStops(ran)) { CarryFacing(); return new ScrObjectRef(_shownMap, made); }
         }
         // F5: a follower of the PC leaves the party (the same forced leave as a disband, NS1); an NPC's leader and followers are unlinked by the session's destroy.
         if (FollowsPc(old))
@@ -255,8 +270,10 @@ public sealed partial class AreaUseScriptHost
         if (refusedDestroy) return Undo();
         // A removed created critter told the hosts itself (RemoveCreatedCritter).
         if (SessionCreatedObject.KindOf(old.Code) != SessionCreatedKind.Critter) NpcDestroyed(old);
+        // The AI host lets the created critter go now: a round's next pass, in this very frame, would else find it on its tile and not in the session.
+        else _world.TransformMade(made);
         CarryFacing();
-        return new ScrObjectRef(_shownMap, critter.Entity);
+        return new ScrObjectRef(_shownMap, made);
     }
 
     // ARC-SCRIPT-3563: the kinds the dialog host plans and applies itself (damage, heal, attack and cast through the use host's AI path with its own checks, give spell mastery by the speaker's advancement); a transform has its own plan and step.

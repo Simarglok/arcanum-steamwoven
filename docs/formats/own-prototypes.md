@@ -1,6 +1,6 @@
 # Our own prototypes
 
-Status: **Implemented bounded component** (ARC-TECHNOLOGY-6775, ARC-TECHNOLOGY-6636). What the game adds to the installed prototypes: items that lie dead in the original and creatures of our own. Not taken from any patch; nothing is written into the player's files.
+Status: **Implemented bounded component** (ARC-TECHNOLOGY-6775, ARC-TECHNOLOGY-6636, ARC-TECHNOLOGY-6788). What the game adds to the installed prototypes: items that lie dead in the original and creatures of our own. Not taken from any patch; nothing is written into the player's files.
 
 `OwnPrototypes` (`Arcanum.Data/Objects`) is one small table of numbers. Each row is **derived from installed prototypes** when a prototype record is read (`PrototypeRecords.Read`, the one reader behind the throw, the art, the AI, the name, the sounds and the save), so no rule asks for an item number. The rows of a mod would go here; no file is read for it yet, and the table is no plugin interface.
 
@@ -8,7 +8,7 @@ Status: **Implemented bounded component** (ARC-TECHNOLOGY-6775, ARC-TECHNOLOGY-6
 
 | Row | What it says |
 | --- | --- |
-| `OwnItemRow` | An installed item takes the scripts, the item flags and the generic flags of another installed item. Where the script it took makes one creature, it makes ours instead (`OwnPrototypes.Made`, asked by the run of a thrown item). |
+| `OwnItemRow` | An installed item takes the scripts, the item flags and the generic flags of another installed item. Where the script it took makes one creature, it makes ours instead (`OwnPrototypes.Made`, asked by the run of a thrown item), and where the talk script of ours names the item it acts as, it gives its own back (`OwnPrototypes.TakenBack`, asked by the transform of a talk; [R6788-5](../research/ledger/ARC-TECHNOLOGY-6788.md)). |
 | `OwnCreatureRow` | A creature of ours: an installed creature under our number, with the description of an item as its name (known and unknown). `DeathCharge` is the item that goes off at its death, `Spent` the creature it is afterwards. `FollowsAs` is an installed follower whose internal name, scripts, AI values and Speed it has; `LitBy` an item whose light it gives off; `NeverFights` sets the NPC flag NO_ATTACK and the critter flag NO_FLEE. |
 
 | Number | Row | Derived from |
@@ -58,9 +58,8 @@ The hero is the thrower. When he is dead the creature answers for itself and nob
 
 ## Limits
 
-- Taking one up again by talking is refused, as for the Clockwork Decoy and the Mechanized Arachnid ([#6788](https://github.com/Simarglok/arcanum-steamwoven/issues/6788)).
 - Only the hero's throw makes a creature; an NPC's thrown item runs no script.
 - An item row reaches the objects made from the prototype. A placed map object 15191 would keep the map's own record; no map holds one.
 - No save schema change: a save holds the prototype number as before. A build without the table cannot build a creature of our numbers and leaves it out.
 
-Evidence: `OwnPrototypesTests`, `SessionDeathChargeTests`, `QuestScenarioExplosiveDecoyRealDataTests`, `QuestScenarioIlluminatedDecoyRealDataTests` (`DAT_ROOT`), smoke stage `created-critter`.
+Evidence: `OwnPrototypesTests`, `SessionDeathChargeTests`, `QuestScenarioExplosiveDecoyRealDataTests`, `QuestScenarioIlluminatedDecoyRealDataTests`, `QuestScenarioCreatureBackToItemRealDataTests` (`DAT_ROOT`), smoke stage `created-critter`.

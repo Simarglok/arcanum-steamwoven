@@ -4,7 +4,7 @@ The Illuminated Decoy works in both rule modes: the inventors can have the paper
 
 ## Left
 
-Taking it up again by talking, as for the other creatures made from a thrown item ([#6788](https://github.com/Simarglok/arcanum-steamwoven/issues/6788)).
+Nothing known; the talk that takes it up again is [ARC-TECHNOLOGY-6788](FR-ITEM-017.ARC-TECHNOLOGY-6788.md).
 
 ## Documents
 

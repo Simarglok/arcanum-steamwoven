@@ -266,7 +266,8 @@ public partial class TerrainViewerApp
         {
             PcCell = () => _plantSmokePcCell ?? (_worldActor.Session is AreaGridSession grid ? LiveCell(grid) : null),
             Gone = row => _areaSession is { } now && ObjectTargets()?.Gone(now).Contains(row.Key) == true,
-            Item = number => PrototypeItems()?.ScriptItem(number), DropMap = AreaDropMapNow,
+            Item = number => PrototypeItems()?.ScriptItem(number),
+            TakenBack = (creature, item) => _createdPrototypeRead is { } read ? Arcanum.Data.Objects.OwnPrototypes.TakenBack(read, creature, item) : item, DropMap = AreaDropMapNow,
             // ARC-WORLD-114: a heartbeat script's kill, checked before the run applies anything.
             Kill = KillByScript, CanKill = CanKillByScript, HeroKilled = ScriptWrites.HeroKilled,
             // ARC-SCRIPT-047: the critters in a run's vicinity stand where the AI or the party walked them.

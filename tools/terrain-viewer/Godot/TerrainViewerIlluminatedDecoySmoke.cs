@@ -71,7 +71,45 @@ public partial class ViewerToolsApp
                 await Look(stands);
                 require(OnBody() == 1, $"the light went with it: {OnBody()}");
                 await Capture("walked");
+                await GoesBackAsync();
                 GD.Print($"illuminated-decoy PASS entity={decoy} from={at} to={stands}");
+
+                // The talk with it: A on the pad and a click say Talk, its item lies drawn where it stood, and the body and the light are gone.
+                async Task GoesBackAsync()
+                {
+                    var body = Body();
+                    // The hero of the stage may lie out cold from its earlier parts: he is rested and gets up first.
+                    session.Heal(session.Version, SessionLifeTarget.Hero, new Arcanum.Simulation.Combat.LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
+                    for (var i = 0; i < 300 && HeroLyingDown; i++) { TickAreaClock(_talkSmokeHostMs += 100); AreaSmokeFrame(); }
+                    // With the weapon ready a press on a companion is an attack, which the game refuses.
+                    if (HeroInCombatMode) session.SetCombatMode(session.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
+                    var word = Arcanum.Presentation.Pad.PadTargetWords.Of(_objectPress.WouldDo(body.Key, new()));
+                    require(word == new Arcanum.Presentation.Pad.PadTargetWord("Talk", true), $"A on it says Talk: {word} {session.QueryHeroLife()?.Status}");
+                    var light = CarriedLightRules.Color(CarriedLightSize.ExtraLarge);
+                    int Lights() => canvas.AreaCarriedForSelfTest()?.CarriedPlacements.Count(p => p.Light.Color == light) ?? 0;
+                    var lights = Lights();
+                    var stood = at;
+                    var before = session.QueryPlacedItems().Select(p => p.Entity).ToHashSet(StringComparer.Ordinal);
+                    // The press itself: the hero walks up and talks.
+                    _worldFocusSimulationForSelfTest = true; _worldFocused = true; SelectSimulatedPadForSelfTest();
+                    var pressed = _objectPress.Press(body.Key, new());
+                    for (var i = 0; i < 600 && session.QueryCreatedObject(decoy!) is not null; i++)
+                    {
+                        var (px, py) = _areaCompanions!.WorldCell(body.Speaker);
+                        stood = new CellCoord(checked((int)px), checked((int)py));
+                        TickAreaClock(_talkSmokeHostMs += 100); AreaSmokeFrame(); ProcessAreaAi();
+                    }
+                    await settle();
+                    require(!ConversationOpen && session.QueryCreatedObject(decoy!) is null, $"it is gone, and no window opened: press {pressed} {_conversationNotice}");
+                    var laid = session.QueryPlacedItems().Where(p => !before.Contains(p.Entity)).ToArray();
+                    require(laid.Length == 1 && laid[0].Kind.Prototype == OwnPrototypes.IlluminatedDecoyItem && laid[0].Cell == stood, $"its item lies where it stood: {string.Join(",", laid.Select(p => $"{p.Kind.Prototype}@{p.Cell}"))} stood {stood}");
+                    require(_groundOnly.Values.Any(row => row.Entity == laid[0].Entity), "the item is drawn");
+                    await Look(stood);
+                    require(_areaCompanions?.Companions.All(c => c.Entity != decoy) != false && AreaMovingCommands()?.Any(c => c.Identity == body.Key) != true, "the body is drawn no more");
+                    require(Lights() == lights - 1, $"its light left the map with it: {lights} to {Lights()}");
+                    await Capture("back");
+                    require(session.DestroyLyingItem(session.Version, laid[0].Entity).Disposition == GameSessionDisposition.Changed, "the item is taken away again");
+                }
 
                 AreaCompanion Body() => _areaCompanions!.Companions.Single(c => c.Entity == decoy);
 

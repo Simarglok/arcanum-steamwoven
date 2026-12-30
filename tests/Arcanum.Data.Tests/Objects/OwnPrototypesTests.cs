@@ -46,6 +46,21 @@ public sealed class OwnPrototypesTests
         Assert.AreEqual(28480, OwnPrototypes.Made(Lookup(Installed()), Item, 28480), "another creature is left as it is");
     }
 
+    /// <summary>The way back: our creature gives our item where its talk script names the model's; everything else is what the script names.</summary>
+    [TestMethod]
+    public void The_creature_goes_back_to_its_own_item()
+    {
+        var (lookup, taken) = (Lookup(Installed()), Installed());
+        Assert.AreEqual((Item, LitItem), (OwnPrototypes.TakenBack(lookup, Creature, ModelItem), OwnPrototypes.TakenBack(lookup, Lit, FollowerItem)));
+        Assert.AreEqual((ModelItem, FollowerItem), (OwnPrototypes.TakenBack(lookup, ModelCreature, ModelItem), OwnPrototypes.TakenBack(lookup, Follower, FollowerItem)), "the installed creatures");
+        Assert.AreEqual((FollowerItem, ModelItem), (OwnPrototypes.TakenBack(lookup, Creature, FollowerItem), OwnPrototypes.TakenBack(lookup, Spent, ModelItem)), "another item, a spent creature");
+        taken[Creature] = taken[ModelCreature];
+        Assert.AreEqual(ModelItem, OwnPrototypes.TakenBack(Lookup(taken), Creature, ModelItem), "an installed file with our number is no creature of ours");
+        taken = Installed();
+        taken[Item] = taken[ModelItem];
+        Assert.AreEqual(ModelItem, OwnPrototypes.TakenBack(Lookup(taken), Creature, ModelItem), "an item with a script of its own does not make our creature");
+    }
+
     [TestMethod]
     [DataRow(Creature), DataRow(Spent)]
     public void The_creature_is_its_model_under_our_number_and_the_items_name(int number)

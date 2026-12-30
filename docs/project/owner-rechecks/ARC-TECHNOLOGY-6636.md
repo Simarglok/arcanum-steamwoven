@@ -11,4 +11,4 @@ In the original the paper of the Illuminated Decoy (schematic 5050) lies nowhere
 | 5 | Fight with it beside you, in turns and in real time; order it to attack. | It does not strike, does not run away and does not delay the turns. Enemies may strike it as any companion. | open |
 | 6 | Steps 3 and 5 with the Original rules. | The same. | open |
 
-Not yet: taking it up again by talking to it (#6788); the Mechanized Arachnid cannot be taken up either.
+Taking it up again by talking: [ARC-TECHNOLOGY-6788](ARC-TECHNOLOGY-6788.md).
