@@ -169,8 +169,8 @@ public sealed class PadCharacterSheet
         var (track, index) = TrackOf(page, row);
         if (_game.Point(track, index, spend: true) is not { } more || _game.Point(track, index, spend: false) is not { } less) return line with { Points = (page, row), Facts = facts };
         if (more.Changed) cost = more.Points;
-        // The rules look at the points before the maximum; without a point to spend a full line would name a cost.
-        if (cost == 0 && more.Status == PointChangeStatus.NotEnoughPoints) more = more with { Status = PointChangeStatus.AtMaximum };
+        // The rules look at the points, and at a level an effect lowers, before the maximum; a full line would name a cost or a stat to raise.
+        else if (cost == 0) more = more with { Status = PointChangeStatus.AtMaximum };
         var missing = more.Changed ? null : Refusal(page, row, more, spend: true);
         var most = more.Status == PointChangeStatus.AtMaximum;
         // A step back that something else holds; that nothing was bought needs no word.

@@ -244,6 +244,12 @@ public sealed class PadCharacterPageTests
                 Assert.AreEqual(left, play.Points, id);
                 StringAssert.Contains(play.Facts, words, $"{id}, {left} points left");
                 Assert.DoesNotContain("next step", play.Facts, $"{id}, {left} points left");
+                if (id != "skill 1") continue;
+                // Lowered by an effect the skill is still full.
+                Assert.AreEqual(GameSessionDisposition.Changed, play.Sheet.Session.AddHeroEffect(play.Sheet.Session.Version, new(120, [new(EffectAttributeKind.BasicSkill, 1, EffectChangeOperator.Add, -8)]), EffectCause.Spell).Disposition);
+                Assert.AreEqual("12", play.The(id).Detail);
+                StringAssert.Contains(play.Facts, words, $"lowered, {left} points left");
+                Assert.DoesNotContain("next step", play.Facts, $"lowered, {left} points left");
             }
     }
 
