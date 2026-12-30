@@ -107,7 +107,6 @@ public partial class TerrainViewerApp : IObjectPressPort
         public RouteFollower? FollowedRoute => app._worldRoute is { } route && ReferenceEquals(app._worldRouteSession, app._worldActor.Session) ? route : null;
         public bool RouteFollowing => app._worldRoute is { Status: Arcanum.Simulation.Navigation.RouteFollowStatus.Following };
         public AreaRouteSource RouteSource(AreaGridSession grid) => app.RouteSourceFor(grid);
-        public void PlanOver(AreaOccupancy? ground) => app._worldActor.PlannedOver = ground;
         public void StopRoute(string reason) => app.StopWorldRoute(reason);
         public void StopRouteOnly(string reason) => app.StopWorldRouteOnly(reason);
         public (AreaStepCell Goal, AreaStepCell Toward)? FarGoal { get => app._mapFarGoal; set => app._mapFarGoal = value; }

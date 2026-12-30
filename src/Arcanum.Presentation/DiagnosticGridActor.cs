@@ -104,9 +104,7 @@ public sealed class DiagnosticGridActor
         Session = session; AttackPose = null; DownPose = null; TurnedFacing = null; Centre(); _timeline = Timeline(ActorDiagnosticAction.Idle);
     }
     /// <summary>ARC-WORLD-016: the live actor overlay every AREA session this actor configures admits its steps against.</summary>
-    public Func<AreaOccupancy?>? AreaOccupancy { get; set => field = value is null ? null : () => PlannedOver ?? value(); }
-    /// <summary>Who stands on the ground in place of <see cref="AreaOccupancy"/> while a plan is only asked (<see cref="IHeroLive.PlanOver"/>); null: who does stand there.</summary>
-    public AreaOccupancy? PlannedOver { get; set; }
+    public Func<AreaOccupancy?>? AreaOccupancy { get; set => field = value is null ? null : () => (Session as AreaGridSession)?.PlannedOver ?? value(); }
     /// <summary>ARC-WORLD-5470: the trap cells the actor knows, for the routes over every AREA session it configures (<see cref="AreaGridSession.KnownTraps"/>).</summary>
     public Func<IReadOnlySet<CellCoord>?>? AreaKnownTraps { get; set; }
     /// <summary>The burning cells the actor keeps out of, for the routes over every AREA session it configures (<see cref="AreaGridSession.Fires"/>).</summary>

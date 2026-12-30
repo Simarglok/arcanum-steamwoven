@@ -231,10 +231,11 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(ask);
         if (Hidden() is not { Count: > 0 } hidden || Begin() is null) return plan;
-        hero.PlanOver(Known(hidden));
+        var grid = Grid;
+        grid.PlannedOver = Known(hidden);
         _notThere = hidden.Select(creature => creature.Key).ToHashSet();
         try { return ask(this) ?? plan; }
-        finally { hero.PlanOver(null); _notThere = null; }
+        finally { grid.PlannedOver = null; _notThere = null; }
     }
 
     // Who is taken off the map while a plan is asked for as the player sees it.

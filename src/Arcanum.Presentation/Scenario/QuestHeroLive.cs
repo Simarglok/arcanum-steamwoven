@@ -175,7 +175,6 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public RouteFollower? FollowedRoute => _route;
     public bool RouteFollowing => _route is { Status: RouteFollowStatus.Following };
     public AreaRouteSource RouteSource(AreaGridSession grid) => Source(grid);
-    public void PlanOver(AreaOccupancy? ground) => _actor.PlannedOver = ground;
     public void StopRoute(string reason) { if (Route().Status == RouteFollowStatus.Following) Route().Stop(NowTime, reason); }
     public void StopRouteOnly(string reason) => StopRoute(reason);
     public (AreaStepCell Goal, AreaStepCell Toward)? FarGoal { get; set; }
