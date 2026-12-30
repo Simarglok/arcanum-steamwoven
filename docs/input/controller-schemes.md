@@ -599,9 +599,21 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **Left stick pressed:** the skill bar's Prowling button, or the switch.
 - **Right stick:** it pans. Pressed it shows the next step of the zoom, after the last the first: the whole steps of the Steamwoven look, else 1, 2 and 4 times. Held it centres the view on the hero, as the key Home does. With Pad Holds on Toggle
   nothing is held, so it only zooms; the view goes back to the hero when he walks.
+- **Held, it walks on** (ARC-GPAD-6790). One push is enough: round a bush, past a companion in combat mode, over a move of the map's window, after a window of the game closed. [How](../world/gait-runtime.md#the-held-stick-arc-gpad-6790).
 - **On a page** neither stick reaches the world, also in the pane of spells, which leaves the world free; after it a stick works again once it was let go.
 - **The triggers** do not zoom while the interface plays. With another choice on the line Controls all of this is as it was.
 - **Code:** `PadWorldPage` holds the two sticks as quiet rows, which act and are named by no prompt, beside the rows of the [target](#the-target-in-the-world-arc-gpad-6595). A, B and the D-pad left and right are the target's; the other buttons of the world still go to the original, and a new action of the world is a row there.
+
+#### The stick at a door (ARC-GPAD-6789)
+
+- **What it does:** the left stick held at a shut door that is not locked opens it, and the hero goes on through it. `StickDoorPush` (`src/Arcanum.World/Locks`) starts the hero's door goal 11 (`OpenDoorRequest`), so the lock, the door's trap and script, the sound
+  and the 2 points of a round are those of A on the door. The held walk is asked for no tile behind a shut door.
+- **A push** lasts more than 250 ms, the time after which the original takes a button for held. Straight at the door it counts from where the stick was turned, so a hero who walks up to it does not wait there.
+- **Aslant:** a door stands on the edge of a tile, and four of the stick's eight directions, among them straight up on the screen, meet that edge at its corner, where the wall shuts the step. On the tile before the door such a push means the door; aslant it counts from
+  that tile on. The hero turns to the door and takes the one step through it, also when it stood open. Farther along the wall the held walk slides him to the door's tile, where the push means the door; where no slide leads there nothing happens.
+- **Once for each push:** a door that stays shut (locked, held, a trap noticed now, a script) tells it once and is left alone until the stick is let go or the hero goes elsewhere. A door whose trap he knows is not tried; A opens it. A window is no door.
+- **Unchanged:** A and its word, the keyboard and the mouse, and the pad's own turn of a round, where the stick moves the marker.
+- **Check:** the stages `stick-door` (the town) and `stick-door-inside` (an interior), `StickDoorPushTests`.
 
 #### The pages, the list, the quantity box, the logbook (ARC-GPAD-6603)
 

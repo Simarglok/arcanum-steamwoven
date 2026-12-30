@@ -7,7 +7,7 @@ namespace Arcanum.TerrainViewer;
 
 /// <summary>
 /// The live sample of the bottom strip on the launcher: the health column, the first experience lamps and the fatigue column, drawn off the screen by the views and the light of the game itself over the
-/// kit's strip and cut out of that picture. Every few seconds the levels change, so a smooth change shows. Without the kit's strip or the game's art the sample is hidden. (ARC-UI-6538)
+/// kit's strip and cut out of that picture. Every few seconds the levels change, so every setting shows within one round: full columns, columns that run out, and a gain of experience that lights a new lamp. Without the kit's strip or the game's art the sample is hidden. (ARC-UI-6538)
 /// </summary>
 public partial class LauncherStripSample : HBoxContainer
 {
@@ -15,14 +15,15 @@ public partial class LauncherStripSample : HBoxContainer
     private static readonly Vector2I Screen = new(1440, 1080);
     /// <summary>The parts shown, in units of the strip: each column from its cap to its base, and the first lamps down to the line under them.</summary>
     private static readonly Rect2[] Parts = [new(0, 2, 62, 131), new(212, 21, 84, 30), new(738, 2, 62, 131)];
-    private const double TurnSeconds = 3;
-    private static readonly (double Health, double Fatigue, int Progress)[] Turns = [(.85, .75, 223), (.45, .4, 323)];
+    private const double TurnSeconds = 2.9;
+    /// <summary>The round, 11.6 seconds: calm, a gain that lights the second lamp, running out, nearly empty.</summary>
+    private static readonly (double Health, double Fatigue, int Progress)[] Turns = [(1, .95, 160), (.9, .85, 210), (.3, .35, 210), (.1, .12, 210)];
 
     internal readonly SubViewport _picture = new() { Size = Screen, TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible, HandleInputLocally = false, GuiDisableInput = true };
     private readonly SteamwovenKitView _strip = new() { Name = "Strip" };
     private readonly Control _units = new() { Name = "Units", MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.Linear };
-    private readonly AreaVialGauge _health = new() { Name = "Health" }, _fatigue = new() { Name = "Fatigue" };
-    private readonly AreaExperienceStripView _lamps = new();
+    internal readonly AreaVialGauge _health = new() { Name = "Health" }, _fatigue = new() { Name = "Fatigue" };
+    private readonly AreaExperienceStripView _lamps;
     private readonly AreaStripGlow _glow;
     // The pack's pictures of the columns are made for the sample's size.
     private readonly AreaDeviceScale _healthScale, _fatigueScale;
@@ -37,7 +38,7 @@ public partial class LauncherStripSample : HBoxContainer
         Visible = false;
         AddThemeConstantOverride("separation", 6);
         _glow = new AreaStripGlow(_strip);
-        _lamps.Glow = _glow;
+        _lamps = new() { Glow = _glow };
         (_healthScale, _fatigueScale) = (new(_health), new(_fatigue));
         AddChild(_picture);
         foreach (var node in new Node[] { _strip, _units }) _picture.AddChild(node);
@@ -101,7 +102,8 @@ public partial class LauncherStripSample : HBoxContainer
         var empty = _art[AreaGameBarLayout.EmptyVialArt][0];
         _health.Set((int)(health * LifeBarRules.GaugeHeight), AreaGameBarLayout.HealthVialArt, _art[AreaGameBarLayout.HealthVialArt][0], empty, AreaLifeBar.HealthColor, atOnce);
         _fatigue.Set((int)(fatigue * LifeBarRules.GaugeHeight), AreaGameBarLayout.FatigueVialArt, _art[AreaGameBarLayout.FatigueVialArt][0], empty, AreaLifeBar.FatigueColor, atOnce);
-        _lamps.Set(progress, _art, atOnce);
+        // The way back to the first turn is no gain.
+        _lamps.Set(progress, _art, atOnce || _turn == 0);
         Light();
     }
 

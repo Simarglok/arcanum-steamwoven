@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
@@ -57,6 +58,13 @@ public sealed class AreaDoorHost : IAiDoorWorld, IGoalStepHost
     /// the meeting, or the script answered "skip default"), which ends the run and leaves the door shut (the points stay spent). Null: nothing is met or run, as before.
     /// </summary>
     public Func<AreaPortal, bool>? HeroScript { get; set; }
+
+    /// <summary>Whether the hero has noticed a trap on the door. Null: he knows of none.</summary>
+    public Func<AreaPortal, bool>? HeroKnowsTrap { get; set; }
+
+    /// <summary>The door (no window) of that object that still bars a way: neither destroyed nor broken, and able to open.</summary>
+    public AreaPortal? StandingDoor(AreaObjectKey key) =>
+        _portals.TryGet(key, out var portal) && portal.Art.Door && portal.OpenFrame != 0 && (State(portal).Flags & LockRules.BustedBit) == 0 && DoorValid(portal.Entity) ? portal : null;
 
     /// <summary>ARC-AI-4169 (ledger LV4, DN2): whether an opener (the hero too, ARC-AI-4170) stands where its open attempt on the portal counts as leaving a building. Null: never.</summary>
     public Func<string, AreaPortal, bool>? Leaving { get; set; }

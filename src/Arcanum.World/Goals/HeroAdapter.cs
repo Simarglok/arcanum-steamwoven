@@ -408,6 +408,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public bool StartUse(string target, bool container, bool run, bool noWalk) => Begin("ROUTE_REPLACED_BY_USE", host => host.Use(target, container, run, noWalk));
 
+    public bool StartOpenDoor(string door) => Begin("ROUTE_REPLACED_BY_USE", host => host.OpenDoor(door));
+
     // ARC-COMBAT-1949 (VC62): the start branch's reads of the hero's runs, the repeated attack queued beneath the main run and the click's flags on the existing main run.
     public HeroStartContext StartContext(HeroClickGoal goal, string? target, string? item = null, AreaObjectKey? pressed = null)
     {
@@ -573,8 +575,9 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         return LosesClick ? new(AiHeroPlanOutcome.NoPath) : PlanWalk(destination, running, straight);
     }
 
-    /// <summary>The hero's own walk begins with a tile along his facing (<see cref="PlanOwnWalk"/>), whatever the way.</summary>
-    internal bool ForcesFirstStep => HeroTile is { } here && (_live.Push?.OffCentre == true || KeepsStride(here));
+    /// <summary>The hero's own walk begins with a tile along his facing (<see cref="PlanOwnWalk"/>), whatever the way. Not the walk of a held stick outside a round: that tile may be the very thing he turns aside from, and the refusal
+    /// would hold him for a second.</summary>
+    internal bool ForcesFirstStep => (!_live.StickHeld || InRound) && HeroTile is { } here && (_live.Push?.OffCentre == true || KeepsStride(here));
 
     // A retarget on a straight way finds the rest of the original's stride at the centre, so its plan begins with one more tile straight on too (ledger R5747-1).
     private bool KeepsStride(CellCoord here) => _live.Session?.Rules.Navigation.RetargetWalksOneMoreTile == true && ReferenceEquals(_strideSession, ObjectMark.Of(_live.Session)) && _stride.RestOn(here) != (0, 0);

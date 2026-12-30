@@ -226,11 +226,12 @@ public partial class ViewerToolsApp
             nativeWindow.EmitSignal(Window.SignalName.FocusEntered);
             Require(_worldFocused && !_worldGate.IsOpen && transitions == 2,
                 "window return bypassed neutral or duplicated subscription");
-            Frame(3, held); Frame(4); Frame(5, held);
+            var pressed = held with { Confirm = true };
+            Frame(3, pressed); Frame(4, held); Frame(5, pressed);
             Require(!_worldGate.IsOpen && _worldActor.State.Position == positionAfterReinitialization,
-                "held or one neutral frame rearmed window return");
-            Frame(6); Frame(7);
-            Require(_worldGate.IsOpen, "window return failed two complete neutral rearm");
+                "a held button or one frame without it rearmed window return");
+            Frame(6, held); Frame(7, held);
+            Require(_worldGate.IsOpen, "window return with the stick still held failed two complete frames without a button");
         }
         finally { _worldInputTraceForSelfTest = null; _worldFocusSimulationForSelfTest = simulation; }
         GD.Print("ARC-WORLD-003 window signal ownership PASS synthetic loss/idempotence/return/held-neutral rearm/retire-reinitialize; OS focus requires separate native probe");

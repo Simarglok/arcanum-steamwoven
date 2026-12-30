@@ -20,8 +20,12 @@ public partial class ViewerToolsApp
 
     private protected override Task? RunToolLauncherSmokeAsync() => RunLauncherSmokeAsync();
 
-    private protected override Task? RunToolSmokeAsync(TerrainViewerArguments arguments, TerrainLoadResult result) =>
-        RunNativeSmokeStagesAsync(result);
+    private protected override Task? RunToolSmokeAsync(TerrainViewerArguments arguments, TerrainLoadResult result)
+    {
+        // The stages compare pictures: the bottom strip stands still and has no glow, unless a stage that looks at it turns them on. (ARC-UI-6780)
+        _gameSettings = _gameSettings with { HdEffects = _gameSettings.HdEffects with { Glow = false } };
+        return RunNativeSmokeStagesAsync(result);
+    }
 
     private protected override bool CensusLoadFailed(string frontier) => CensusRecordFailure(frontier);
 
@@ -256,6 +260,9 @@ public partial class ViewerToolsApp
                         // ARC-RENDER-3063: the town-map render's capture (ARC_TOWNCAP names its job; the door-close stage selects the run).
                         if (TownCaptureJob(only!) is { } towncap) await RunTownCaptureAsync(towncap);
                         if (Stage("door-close") && !_townCaptured) RunAreaDoorCloseSmoke();
+                        // Only when named: the stick leads the hero through a shut door, in the town and on an interior map.
+                        if (only?.Contains("stick-door") == true) RunStickDoorSmoke("stick-door");
+                        if (only?.Contains("stick-door-inside") == true) RunStickDoorSmoke("stick-door-inside");
                         // ARC-UI-057: the hovered object's highlight and message-window description alone (the map battery runs it too).
                         if (Stage("hover")) await RunAreaHoverWindowSmokeAsync();
                         // ARC-DEV-051: the bug report alone (the map battery runs it last).
@@ -307,6 +314,8 @@ public partial class ViewerToolsApp
                 if (_readyMapName is not null && only?.Contains("talk-teleport") == true) { await ReturnToSmokeBaselineWindowAsync("talk-teleport"); await RunAreaTalkTeleportSmokeAsync(); }
                 // The map of the town and the notes with the pad (only when named, with --hero, the town): it walks a few steps there.
                 if (_readyMapName is not null && only?.Contains("pad-town") == true) { await ReturnToSmokeBaselineWindowAsync("pad-town"); await RunPadTownStageAsync(); }
+                // The left stick held over long ways (only when named, with --hero): it walks the hero away over the windows of the map.
+                if (_readyMapName is not null && only?.Contains("stick-walk") == true) { await ReturnToSmokeBaselineWindowAsync("stick-walk"); await RunStickWalkStageAsync(); }
                 // The follow smoke of the transfer stage in the town window (ARC-DEV-6265), only when named (with --hero, the town): its own NPC, its own view, so a PR meets what the daily town battery would.
                 if (_readyMapName is not null && only?.Contains("follow-town") == true) { await ReturnToSmokeBaselineWindowAsync("follow-town"); await RunAreaMapCompanionSmokeAsync(); await CheckFallenCompanionHomeSmokeAsync(); await CheckDominatedSpeakerSmokeAsync(); }
                 // ARC-SCRIPT-4144: only when named (with --hero, the town), the first talk with the doctor ends with his walk to the bank.

@@ -50,7 +50,7 @@ states what the project implements and what it leaves out.
 | An item from the item cursor on an object out of reach | Runs, as a click on an object ([R6718-1](../research/ledger/ARC-WORLD-6718.md)). |
 | A theft, a lock, a healing kit on somebody else | Runs or walks by the option, Num Lock and Ctrl, as a click on the ground. |
 | A trap device on a tile | Steamwoven: as a click on the ground. Original: walks (`TileUseWalks`). |
-| Gamepad stick | Walks, or runs when always-run is in effect (no Ctrl). Since ARC-DEV-147 (MIG13 S10c), in an AREA session with a hero host, a held walk of the goal table (see [the goal table](../architecture/goal-table.md#the-s10c-read-of-the-executable)): a tile eight cells straight ahead, asked again every 250 ms and when the stick turns, the gait read again at each ask. |
+| Gamepad stick | Walks, or runs when always-run is in effect (no Ctrl). Since ARC-DEV-147 (MIG13 S10c), in an AREA session with a hero host, a held walk of the goal table (see [the goal table](../architecture/goal-table.md#the-s10c-read-of-the-executable)): a tile eight cells ahead, asked again every 250 ms and when the stick turns, the gait read again at each ask; [round small obstacles](#the-held-stick-arc-gpad-6790). |
 | Gamepad stick while the [gamepad interface](../input/controller-schemes.md#the-sticks-in-the-world-arc-gpad-6596) is chosen | The stick chooses the gait itself, whatever Always Run and Num Lock say (`WalkRequest.Runs`), and a new choice is asked at once. Unlike a walk click it also slows a run under way: the run loses its run flag and its goal 4 becomes goal 3 at the same node (`GoalRun.Slowed`), because goal 4 sets the flag again at each new plan. Load, prowling and fatigue decide after that as for a click; under the Original rules an overloaded hero therefore runs from the stick's second ask on, as from a second run click (`OverloadedRunnerRunsOn`). |
 
 The gait is set when a route or approach starts; clicking the same goal again with
@@ -186,3 +186,40 @@ the wielded weapon in it ([when both hold](../research/ledger/ARC-RENDER-6340.md
 - Native smoke on the installed original: `ARC-WORLD-020 native-smoke run PASS` (Ctrl
   click runs 9 steps in 1.578 s with the run ART drawn, a plain click walks back in
   5.151 s, Num Lock makes a plain click run; `ARC_AREA_RUN_CAPTURE=PATH.png`).
+
+## The held stick (ARC-GPAD-6790)
+
+A stick pushed once and held walks the hero until it is let go. The original has no stick, and its held left button walks
+a straight line only, so all of this is Steamwoven's own, for the stick alone and the same in both rule modes (decision of
+the coordinator, 2026-12-30). The walk of the mouse and its held button are as they were.
+
+- **Round an obstacle** (`HeldWay`). While the step ahead is free the hero goes straight. When it is shut he takes the
+  shortest way of at most 8 steps past the obstacle, each at most 90 degrees off the stick, and then goes straight again.
+  Past it means two cells further on, with the next step free. Without such a way he slides along by 45 degrees (a wall
+  under a slanted stick), or stands (a wall he pushes at squarely, a corner). No step loses ground, so he enters no cell
+  twice; after a step straight aside he keeps to that side until he won ground, and waits if somebody shuts it. A step aside crosses no window and no closed door and enters no known trap and no fire.
+- **A door.** He goes round no closed door: with one on the pushed edge, or on either edge of a diagonal push, he stays.
+  A pad's stick opens it (`StickDoorPush`, [the stick at a door](../input/controller-schemes.md#the-stick-at-a-door-arc-gpad-6789)): that rule is asked before the look, and no way he looks for leads beyond a shut door.
+  A look runs no unlock script (`AreaPortals.Seen`): a closed door that has one counts as shut; only the step he takes asks it.
+- **When it asks** (`HeldStickWalk`): at a push, a turn or a change of the gait, every 250 ms, at each cell where the way
+  turns, and, while he stands, 100 ms after the last look when a step is free. So a walk that a refused step, a script or
+  a window ended starts again by itself.
+- **No forced tile.** Under the Original rules a retargeted walk goes one more tile straight on
+  (`RetargetWalksOneMoreTile`), and one off its tile's centre begins along the facing. The stick's walk does neither
+  outside a round: that tile may be the bush he turns aside from. The mouse's walk does, as before.
+- **In a round** he goes straight and only the clock asks, since every new way costs a step's points.
+- **The gate of the world's input.** After a break the game makes (the map's window moved, a window closed, another
+  program was in front) the buttons, keys and triggers must rest for two frames, a stick need not
+  (`InputStateReducer.Quarantine`).
+
+A stick still held does not carry over, as before, after:
+
+- a page, a question, a talk or the slots of the gamepad interface, which use the stick themselves (`ViewerPad.Sticks`);
+- the start of the hero's turn, where the stick moves the marker;
+- a pad that was connected, lost or taken in hand, a change of the input settings, a reset or reload of the scene;
+- anything else held with it: a button or a trigger held through the break must be let go, the stick not.
+
+After a load, a change of the map and a window of the Original controls it goes on.
+
+Checks: `HeldWayTests`, `HeldStickWalkTests`, `HeldStickRestTests`, the stage `stick-walk`; with `ARC_STICK_WAYS=N` the
+stage holds the stick over long ways and names every stand of more than 0.3 s.
