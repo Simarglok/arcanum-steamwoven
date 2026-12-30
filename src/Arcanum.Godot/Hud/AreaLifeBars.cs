@@ -70,6 +70,24 @@ public partial class AreaVialGauge : Control
     /// <summary>The height drawn now: <see cref="Filled"/>, or on its way there while the strip's glow is on. (ARC-UI-5807)</summary>
     internal double Level => _level.Shown;
 
+    // The living liquid over the glass; null while the liquid is part of the gauge's own drawing. (ARC-UI-6780)
+    private AreaLiquidView? _liquid;
+
+    /// <summary>The liquid moves: the gauge draws the glass alone and the liquid is a view of its own over it.</summary>
+    internal void Live(bool alive)
+    {
+        if (alive == _liquid is not null) { Pour(); return; }
+        if (alive) AddChild(_liquid = new AreaLiquidView());
+        else { RemoveChild(_liquid!); _liquid!.QueueFree(); _liquid = null; }
+        Pour();
+        QueueRedraw();
+    }
+
+    internal void Beat(double now, double light, double boil, double liquid) => _liquid?.Beat(now, light, boil, liquid);
+
+    // The living liquid at the present height; green for the poisoned hero, whatever its art.
+    private void Pour() => _liquid?.Fill(_level.Shown, _fillArt, _fallback, _fallback == AreaLifeBar.FatigueColor ? new(.35f, .45f, 1) : _fallback == AreaLifeBar.PoisonedHealthColor ? new(.5f, 1, .3f) : new(1, .35f, .25f), _fallback == AreaLifeBar.PoisonedHealthColor);
+
     /// <summary>The drawn height moved on.</summary>
     internal event Action? Moved;
 
@@ -93,6 +111,7 @@ public partial class AreaVialGauge : Control
         if (moved && !_level.Moving) QueueRedraw();
         if (filled == Filled && FillArt == (fillArt is null ? null : art) && _fillArt == fillArt && _emptyArt == emptyArt && _fallback == fallback) return;
         Filled = filled; FillArt = fillArt is null ? null : art; _fillArt = fillArt; _emptyArt = emptyArt; _fallback = fallback;
+        Pour();
         QueueRedraw();
     }
 
@@ -100,14 +119,20 @@ public partial class AreaVialGauge : Control
     {
         _level.Step(delta);
         SetProcess(_level.Moving);
+        Pour();
         QueueRedraw();
         Moved?.Invoke();
     }
 
     public override void _Draw()
     {
-        if (_level.Moving) { DrawMoving(); return; }
         var width = AreaGameBarLayout.HealthGauge.Width;
+        if (_liquid is not null)
+        {
+            if (_emptyArt is not null) DrawTextureRectRegion(_emptyArt, new Rect2(0, 0, width, LifeBarRules.GaugeHeight), new Rect2(0, 0, Math.Min(width, _emptyArt.GetWidth()), Math.Min(LifeBarRules.GaugeHeight, _emptyArt.GetHeight())));
+            return;
+        }
+        if (_level.Moving) { DrawMoving(); return; }
         var (empty, top, source, rows) = LifeBarRules.GaugeArt(Filled, LifeBarRules.GaugeHeight);
         // Each part is cut from its art's top left (the empty vial is wider and taller than the gauge).
         if (_emptyArt is not null && empty > 0)

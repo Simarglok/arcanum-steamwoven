@@ -62,6 +62,9 @@ public static class ViewerSettingsConfig
     /// <summary>The other settings of the glow: <c>weak</c>, <c>medium</c> or <c>strong</c>, the parts that give light and the smooth change of the levels 0 or 1; and the light of the world in its three groups, <c>a</c>, <c>b</c> or <c>c</c>. (ARC-UI-6538)</summary>
     public const string GlowStrength = "strip glow strength", GlowLamps = "strip glow lamps", GlowHealth = "strip glow health", GlowFatigue = "strip glow fatigue", GlowSmooth = "strip glow smooth",
         GroundLight = "hd light ground", ObjectLight = "hd light objects", PeopleLight = "hd light people";
+    /// <summary>The moving strip, 0 or 1, and its four strengths, 0 to 150 in steps of 25. A file without <see cref="StripAnimation"/> is older than the glow that is on by default: every save wrote its <see cref="StripGlow"/>, so a 0
+    /// there tells no choice and the glow is on once; the next save writes both lines. (ARC-UI-6780)</summary>
+    public const string StripAnimation = "strip animation", StripLiquid = "strip liquid", StripBoiling = "strip boiling", StripLampFlicker = "strip lamp flicker", StripCurrent = "strip line current";
     public const string HdPack = "hd pack";
     public const string HdPackPath = "hd pack path";
     /// <summary>The line of the old HD graphics setting (ARC-UI-2174: no longer read or written; an old file keeps it).</summary>
@@ -77,7 +80,7 @@ public static class ViewerSettingsConfig
     public const string PadPauseLine = "pad pause", PadHoldsLine = "pad holds", PadGaitLine = "pad gait", AnswersWaitLine = "answers wait", NearSlotsLine = "near slots", PadTextLine = "pad text", PadMarginLine = "pad margin", LeftDeadzoneLine = "left stick deadzone", LeftSensitivityLine = "left stick sensitivity",
         RightDeadzoneLine = "right stick deadzone", RightSensitivityLine = "right stick sensitivity";
 
-    private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, CombatModeChosen, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, HdScreenLine, WorldZoom, StripGlow, GlowStrength, GlowLamps, GlowHealth, GlowFatigue, GlowSmooth, GroundLight, ObjectLight, PeopleLight, HdPack, HdPackPath, ControlsLine, PromptStyleLine,
+    private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, CombatModeChosen, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, HdScreenLine, WorldZoom, StripGlow, GlowStrength, GlowLamps, GlowHealth, GlowFatigue, GlowSmooth, StripAnimation, StripLiquid, StripBoiling, StripLampFlicker, StripCurrent, GroundLight, ObjectLight, PeopleLight, HdPack, HdPackPath, ControlsLine, PromptStyleLine,
         PadPauseLine, PadHoldsLine, PadGaitLine, AnswersWaitLine, NearSlotsLine, PadTextLine, PadMarginLine, LeftDeadzoneLine, LeftSensitivityLine, RightDeadzoneLine, RightSensitivityLine];
     private static readonly string[] AudioLines = [EffectsVolume, VoiceVolume, MusicVolume];
 
@@ -160,11 +163,14 @@ public static class ViewerSettingsConfig
     {
         var defaults = HdEffects.Defaults;
         RelitLook Light(string line, RelitLook fallback) => Array.IndexOf(LightNames, read.Get(line)?.ToLowerInvariant()) is var at and >= 0 ? (RelitLook)at : fallback;
+        int Power(string line, int fallback) => Int(read, line, 0, 150) is { } power && StripMotionRules.Powers.Contains(power) ? power : fallback;
         return new()
         {
-            Glow = Flag(read, StripGlow) ?? defaults.Glow, Strength = Choice(read, GlowStrength, defaults.Strength),
+            Glow = Flag(read, StripAnimation) is null || (Flag(read, StripGlow) ?? defaults.Glow), Strength = Choice(read, GlowStrength, defaults.Strength),
             Lamps = Flag(read, GlowLamps) ?? defaults.Lamps, HealthColumn = Flag(read, GlowHealth) ?? defaults.HealthColumn, FatigueColumn = Flag(read, GlowFatigue) ?? defaults.FatigueColumn,
             SmoothLevels = Flag(read, GlowSmooth) ?? defaults.SmoothLevels,
+            Animation = Flag(read, StripAnimation) ?? defaults.Animation, Liquid = Power(StripLiquid, defaults.Liquid), Boiling = Power(StripBoiling, defaults.Boiling),
+            LampFlicker = Power(StripLampFlicker, defaults.LampFlicker), Current = Power(StripCurrent, defaults.Current),
             GroundLight = Light(GroundLight, defaults.GroundLight), ObjectLight = Light(ObjectLight, defaults.ObjectLight), PeopleLight = Light(PeopleLight, defaults.PeopleLight),
         };
     }
@@ -173,6 +179,7 @@ public static class ViewerSettingsConfig
     [
         new(StripGlow, Flag(effects.Glow)), new(GlowStrength, Choice(effects.Strength)), new(GlowLamps, Flag(effects.Lamps)), new(GlowHealth, Flag(effects.HealthColumn)), new(GlowFatigue, Flag(effects.FatigueColumn)),
         new(GlowSmooth, Flag(effects.SmoothLevels)),
+        new(StripAnimation, Flag(effects.Animation)), new(StripLiquid, Number(effects.Liquid)), new(StripBoiling, Number(effects.Boiling)), new(StripLampFlicker, Number(effects.LampFlicker)), new(StripCurrent, Number(effects.Current)),
         new(GroundLight, LightNames[(int)effects.GroundLight]), new(ObjectLight, LightNames[(int)effects.ObjectLight]), new(PeopleLight, LightNames[(int)effects.PeopleLight]),
     ];
 

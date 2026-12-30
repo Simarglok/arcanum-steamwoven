@@ -1,6 +1,6 @@
 ## ARC-UI-5807 — the glow of the bottom strip's lamps and columns (2026-12-28)
 
-A trial, off by default: the launcher's tab "HD effects" (shown with HD On) has the switch "Glow of lamps and columns" (issue #5807).
+On by default since ARC-UI-6780, which also makes it move (set "Animation" Off to judge the still light): the launcher's tab "HD effects" (shown with HD On) has the switch "Glow of lamps and columns" (issue #5807).
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
