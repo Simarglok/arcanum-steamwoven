@@ -172,5 +172,31 @@ public sealed class QuestScenarioFallenCompanionRealDataTests
         Assert.IsFalse(again.Session.QueryPlacedItems().Any(item => item.Kind.Type == SessionItemType.Key));
     }
 
+    /// <summary>ARC-AI-6675: nothing binds the group here but the frames: a companion of another map leaves it when it dies on the shown one and comes back when it is raised there.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_companion_from_another_map_leaves_the_group_at_its_death_and_comes_back_at_its_raise()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var main = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
+        var home = main.MapNumber;
+        var entity = main.AddCompanion(Companion);
+        using var there = QuestScenarioMapChangeRealDataTests.UseExit(main, site => site.DestinationRuntime != home) ?? throw new AssertFailedException("the town window has an exit to another map");
+        there.StartAi();
+        there.Frames(2);
+        bool InGroup() => there.Group()?.Companions.Any(c => c.Entity == entity) == true;
+        Assert.IsTrue(InGroup());
+        var session = there.Session;
+        var life = there.Combat.Build(session, entity).Combat!.Target;
+        var died = there.CellOf(entity)!.Value;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, life).Disposition);
+        there.Frames(1);
+        Assert.IsFalse(InGroup(), "dead, it is no companion of the group");
+        Assert.AreEqual(died, AreaCompanionPlacement.Decode(session.QueryMapChange(new(there.MapNumber), AreaCompanionPlacement.Key(entity))!.Value)!.Value.World, "it lies where it died");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Heal(session.Version, life, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true }).Disposition);
+        there.Frames(1);
+        Assert.IsTrue(InGroup(), "raised, it is one again");
+        Assert.IsTrue(there.Ai.RunCompanions.Contains(entity));
+    }
+
     private static string[] Items(GameSessionOwner session, string npc) => session.QueryNpcHolder(npc)!.Value.Holder.Items.Select(item => item.Entity).ToArray();
 }

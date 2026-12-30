@@ -18,14 +18,20 @@ public sealed partial class QuestWorld
 
     private string CreatedPartyNow() => AreaCompanionTemplate.CreatedPartyEntities(Session, new(MapNumber), entity => Combat.Target(Session, entity) is { Dead: true });
 
-    // The viewer's SyncCreatedCompanions, SyncLedMapNpcCompanions and SyncDestroyedCompanions: a created critter that joined, left, died or showed itself outside a dialog, a map NPC without a dialog that the hero leads now and a companion that a script destroyed change the group in that frame, and the AI host with it: a destroyed one would else be asked for before the next frame.
+    // The viewer's SyncCreatedCompanions, SyncLedMapNpcCompanions, SyncDestroyedCompanions and RebuildGroupOnCompanionDeath: a created critter that joined, left, died or showed itself outside a dialog, a map NPC without a dialog that the hero leads now, a companion that a script destroyed, one that died and one raised on this map change the group in that frame, and the AI host with it: a destroyed one would else be asked for before the next frame.
     private void SyncCompanions()
     {
         if (_companions is null || _bodies.Group is not { } group) return;
-        if (CreatedPartyNow() == _createdPartyLooked && AreaLedMapNpcBodies.Signature(Session, LedEntities()) == _ledLooked && !group.HoldsDestroyed(Session)) return;
+        if (CreatedPartyNow() == _createdPartyLooked && AreaLedMapNpcBodies.Signature(Session, LedEntities()) == _ledLooked && !group.HoldsDestroyed(Session)
+            && !_bodies.DeathsChanged(Session, new(MapNumber), CompanionFallen, SpeakerDead)) return;
         CompanionsChanged();
+        _bodies.BuiltForDeaths(Session, CompanionFallen);
         TakeChangedGroup();
     }
+
+    private bool SpeakerDead(AreaSpeaker speaker) => Inventory.IsDeadNpc(Session, MapNumber, speaker.Row.Key);
+
+    private bool CompanionFallen(AreaCompanion companion) => AreaCompanionBodies.Fallen(Session, Combat, companion);
 
     /// <summary>Builds the group over the session as it is now (the viewer's <c>BindAreaCompanions</c>); true when the set of companions changed since the last bind.</summary>
     private bool BindCompanions()
@@ -36,13 +42,13 @@ public sealed partial class QuestWorld
         // ARC-WORLD-5729: as the viewer's bind, before the templates are asked who is dead.
         Inventory.AttachFallenHolders(Session, map);
         _createdPartyLooked = CreatedPartyNow();
-        var templates = AreaCompanionBodies.Included(Session, [.. _ownTemplates, .. visitors.Bodies, .. CreatedPartyTemplates(grid), .. led], speaker => Inventory.IsDeadNpc(Session, map, speaker.Row.Key));
+        var templates = _bodies.Living(Session, [.. _ownTemplates, .. visitors.Bodies, .. CreatedPartyTemplates(grid), .. led], SpeakerDead);
         // A destroyed companion keeps its template (the group keeps its map row out of the scene) but has no body: the set of bodies changed.
         var stamp = string.Join(",", templates.Select(t => AreaUseScriptHost.Destroyed(Session, t.Home.RuntimeMap, t.Entity) ? "gone " + t.Entity : t.Entity));
         if (_bodies.Group is not null && stamp == _bodiesStamp) return false;
         _bodiesStamp = stamp;
         // The viewer's NoteFallenCompanions: a companion that died is recorded where it fell before the group goes on without it.
-        _bodies.Group?.RecordFallen(Session, c => Inventory.IsDeadNpc(Session, map, c.Speaker.Row.Key));
+        _bodies.Group?.RecordFallen(Session, CompanionFallen);
         var group = _bodies.Bind(templates, Session, grid, new(map), GaitTiming.HumanFixed);
         // The viewer's AdmitCompanionSpeakers (ARC-DEV-081): every companion standing here is a speaker of the one conversation host, so it can be talked to.
         foreach (var companion in group.Companions) Talk.AdmitVisitor(companion.Template, out _);
