@@ -165,7 +165,7 @@ class Data(unittest.TestCase):
 
     def test_a_wrong_repair_is_refused(self):
         for bad in ({"do": "paint", "area": BOX}, {"do": "erase"}, {"do": "erase", "area": {"radii": [0.1, 0.1]}}, {"do": "erase", "area": {"centre": [0.5, 0.5], "radii": [0, 0.1]}}, {"do": "erase", "area": BOX[:2]}, {"do": "erase", "area": [[0, 0], [2, 0], [0, 1]]},
-                    {"do": "metal", "area": BOX, "strength": 3}, {"do": "tone", "area": BOX, "by": -2}, {"do": "soften", "area": BOX, "blur": 90}, {"do": "wear", "amount": 0.5, "area": BOX},
+                    {"do": "metal", "area": BOX, "strength": 3}, {"do": "metal", "area": BOX, "strength": 1, "run": 50}, {"do": "tone", "area": BOX, "by": -2}, {"do": "soften", "area": BOX, "blur": 90}, {"do": "wear", "amount": 0.5, "area": BOX},
                     {"do": "copy", "area": BOX, "at": [0, 0], "source": [0, 0], "turn": 5, "matrix": [[1, 0], [0, 1]]},
                     {"do": "disc", "at": [0.5, 0.5], "radii": [0.1, 0.1], "hub": [0.6, 0.5], "source": [0.5, 0.5], "source_radii": [0.1, 0.1], "source_hub": [0.5, 0.5]}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):

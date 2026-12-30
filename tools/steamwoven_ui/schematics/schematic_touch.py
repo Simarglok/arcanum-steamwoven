@@ -59,6 +59,8 @@ def check(touches: list[dict]) -> None:
         fields = set(touch) - {"do", "why"}
         if name not in TOOLS or TOOLS[name][0] - fields or fields - TOOLS[name][0] - TOOLS[name][1] or ("matrix" in fields and fields & {"scale", "turn"}):
             raise ValueError(f"touch {name!r} with {sorted(fields)}: known are {sorted(TOOLS)}, each with its own fields")
+        if name == "metal" and "axis" not in fields and fields & {"run", "strokes"}:
+            raise ValueError("touch metal: run and strokes need an axis")
         for key in ("area", "keep"):
             if key in touch:
                 area = touch[key]
