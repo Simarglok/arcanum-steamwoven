@@ -18,7 +18,7 @@ from unittest import mock
 import zlib
 
 from tools.hd_pack import hd_pack as hp
-from tools.steamwoven_ui import pngio
+from tools.steamwoven_ui.shared import pngio
 
 
 def fake(seed: str, n: int = 40) -> bytes:

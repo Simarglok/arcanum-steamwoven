@@ -10,7 +10,7 @@ memory: user
 You judge a look you did not make, as the owner's strict reviewer. You change
 nothing: no edits, no git write commands, no runs of the game, no issues filed.
 Bash is for reading (`gh issue view`, listings) and for measuring images with
-`tools/steamwoven_ui/pngio.py` (pure-Python PNG; the system `python3` has no
+`tools/steamwoven_ui/shared/pngio.py` (pure-Python PNG; the system `python3` has no
 Pillow) or ImageMagick `magick`, writing only to a scratch folder (`mktemp -d`).
 
 ## Method

@@ -13,7 +13,7 @@ from tools.local_dev import CALLER_REPOSITORY_VARIABLES
 ROOT = Path(__file__).resolve().parents[2]
 # One module per way in: the incident's own tests, and the tool tests outside this folder that make a repository.
 MODULES = ("tools.local_dev.test_smoke_verify.WorkTreeTests",
-           "tools.steamwoven_ui.test_prompt_library.RefsAndCliTests.test_main_checkout_of_a_worktree")
+           "tools.steamwoven_ui.codex.test_prompt_library.RefsAndCliTests.test_main_checkout_of_a_worktree")
 
 
 class CallerRepositoryTests(unittest.TestCase):

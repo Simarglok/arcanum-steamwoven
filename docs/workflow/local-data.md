@@ -304,9 +304,9 @@ Owner decision 2026-12-27, for `local/steamwoven-ui/{masters,baked,provenance}`.
    owner the list before the first `--apply` (the owner's word on it is recorded in #6405).
 
 `kit_install.py` makes both copies under the kit's lock, for `parts`, the plain run and `restore`; it is the only tool that writes the shared kit. The other kit tools, whose default output is the shared kit, are refused by
-[`kit_guard.py`](../../tools/steamwoven_ui/kit_guard.py) when they open, replace or remove a file of `masters/`, `baked/`, `provenance/rule/` or `provenance/fit/`: give them `--out`, `--masters` or `--local-root` with a copy
+[`kit_guard.py`](../../tools/steamwoven_ui/kit/kit_guard.py) when they open, replace or remove a file of `masters/`, `baked/`, `provenance/rule/` or `provenance/fit/`: give them `--out`, `--masters` or `--local-root` with a copy
 of the kit (`cp -cR`). The other folders of `provenance/` are the notes of image generation about its own runs; it writes them, and the daily full copy holds them.
-`python3 -B tools/steamwoven_ui/kit_install.py restore backup-pre-<TASK>` puts the kit back as it was before that run: old files back, added ones removed. It stops
+`python3 -B tools/steamwoven_ui/kit/kit_install.py restore backup-pre-<TASK>` puts the kit back as it was before that run: old files back, added ones removed. It stops
 before writing when a later run changed one of the same files, and copies the present state first, so it can itself be undone. `restore backup-full-<date>` puts the
 whole kit back, with the loss of everything installed since. `--dry-run` lists the files.
 

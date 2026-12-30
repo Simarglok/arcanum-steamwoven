@@ -191,7 +191,7 @@ public sealed class SteamwovenKitTests
     }
 
     /// <summary>The four rings of the bottom strip stand where the original paints them, 0.68 right of and 0.29 below the middle of their button's 39-unit art, at every window size: they are not rounded to whole pixels. The dome goes with the
-    /// ring; its signs are drawn at the original's places in the parts (SIGN_SHIFT of tools/steamwoven_ui/strip_details.py). (ARC-UI-4226, ARC-UI-5939)</summary>
+    /// ring; its signs are drawn at the original's places in the parts (SIGN_SHIFT of tools/steamwoven_ui/strips/strip_details.py). (ARC-UI-4226, ARC-UI-5939)</summary>
     [TestMethod]
     [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
     [DataRow(1920, 1080, SteamwovenStep.Half)]
@@ -822,17 +822,17 @@ public sealed class SteamwovenKitTests
     [TestMethod]
     public void The_ringed_buttons_are_the_plates_of_the_ring_kit_and_take_the_states_the_set_holds()
     {
-        // ARC-UI-3347: the manifest rows of #3270 (tools/steamwoven_ui/ring_kit.py), plate.<name> by art; the sheet's plus and minus are not among them (#3321 draws them into the sheet's sockets).
+        // ARC-UI-3347: the manifest rows of #3270 (tools/steamwoven_ui/controls/ring_kit.py), plate.<name> by art; the sheet's plus and minus are not among them (#3321 draws them into the sheet's sockets).
         // ARC-UI-5204 adds the world map's Travel 813 and compass 139, the weapon button 563 and Take all 808 (big_button_kit.py, #3271).
         CollectionAssert.AreEquivalent(new[] { 145, 146, 147, 148, 299, 338, 339, 340, 757, 758, 823, 824, 813, 139, 563, 808, 321, 323, 6, 357 }, SteamwovenKitTable.RingFaces.Keys.ToArray());
-        // ARC-UI-3352: the schematic window's list tab 6 and assemble dome 357 (tools/steamwoven_ui/ring_button_kit.py).
+        // ARC-UI-3352: the schematic window's list tab 6 and assemble dome 357 (tools/steamwoven_ui/controls/ring_button_kit.py).
         Assert.AreEqual(("plate.bgrn_but", "plate.combinebutt"), (SteamwovenKitTable.RingFaces[6], SteamwovenKitTable.RingFaces[357]));
         Assert.AreEqual(12 + 4 + 2 + 2, SteamwovenKitTable.RingFaces.Values.Distinct().Count());
         Assert.AreEqual("plate.maptravelbut", SteamwovenKitTable.RingFaces[813]);
         Assert.AreEqual("plate.navbutton", SteamwovenKitTable.RingFaces[139]);
         Assert.AreEqual("plate.magickweapon_butt", SteamwovenKitTable.RingFaces[563]);
         Assert.AreEqual("plate.takeallbutt", SteamwovenKitTable.RingFaces[808]);
-        // ARC-UI-5203: the menu strips' Next 321 and Back 323 (tools/steamwoven_ui/big_button_kit.py).
+        // ARC-UI-5203: the menu strips' Next 321 and Back 323 (tools/steamwoven_ui/menus/big_button_kit.py).
         Assert.AreEqual("plate.nextbut", SteamwovenKitTable.RingFaces[321]);
         Assert.AreEqual("plate.backbut", SteamwovenKitTable.RingFaces[323]);
         Assert.IsTrue(SteamwovenKitTable.RingFaces.Values.All(id => id.StartsWith("plate.", StringComparison.Ordinal) && SteamwovenKitSet.ValidId(id)));
@@ -1792,8 +1792,8 @@ public sealed class SteamwovenKitTests
         Assert.AreEqual((294f, 341f), (cover.X, cover.Y));
         Assert.AreEqual(744 / 3.6, cover.Width, 1e-4);
         Assert.AreEqual(AreaWorldMapArtLayout.View.Y + AreaWorldMapArtLayout.View.Height, cover.Y + cover.Height, 1e-4);
-        // The sheets lie between the lines of the drawn boxes: DRAWN of tools/steamwoven_ui/slot_overlay.py.
-        var tool = System.IO.File.ReadAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(FindKit())!, "slot_overlay.py"));
+        // The sheets lie between the lines of the drawn boxes: DRAWN of tools/steamwoven_ui/schematics/slot_overlay.py.
+        var tool = System.IO.File.ReadAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(FindKit())!, "schematics", "slot_overlay.py"));
         var inside = SteamwovenKitTable.ComponentBoxInside;
         StringAssert.Contains(tool, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"DRAWN = ({inside.Left:F1}, {inside.Top:F2}, {inside.Right:F2}, {inside.Bottom:F2})"));
         // The window squeezes the paper's 1920 x 1374 master px into 533 x 381 units, and the sheets with it: a master point keeps its share of the paper.

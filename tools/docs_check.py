@@ -74,6 +74,7 @@ KNOWN_MISSING_SOURCES: dict[tuple[str, str], int] = {
     ("docs/research/dead-code-audit-2026-11-26.md", "tools/area_motion_oracle.py"): 1,
     ("docs/research/dead-code-audit-2026-11-26.md", "tools/area_owner_seam_oracle.py"): 1,
     ("docs/research/dead-code-audit-2026-11-26.md", "tools/steamwoven_ui/image_rescue.py"): 1,
+    ("tools/load_scenario/scenario.py", "tools/steamwoven_ui/kit_install.py"): 1,  # the tool's place in the old commits it packs
 }
 # files whose docs/ paths are synthetic test data, not references
 SYNTHETIC_PATH_FILES = ("tools/local_dev/test_smoke_zones.py", "tools/docs_check.py", "tools/local_dev/docs_instructions.py")

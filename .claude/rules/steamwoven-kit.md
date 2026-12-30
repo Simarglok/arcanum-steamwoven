@@ -10,8 +10,9 @@ paths:
 The rules of the kit are in the
 [interface TRD](../../docs/ui/steamwoven-interface-trd.md); how the HD epics are
 worked (order of work, look approval, review checklist) is the
-[HD playbook](../../docs/ui/steamwoven-hd-playbook.md). Lessons that apply on top
-of them:
+[HD playbook](../../docs/ui/steamwoven-hd-playbook.md); which tool lies where is in
+[folders of the interface tools](../../docs/ui/steamwoven-tool-folders.md). Lessons
+that apply on top of them:
 
 - HD tasks go into `main` in
   [groups](../../docs/ui/steamwoven-hd-playbook.md#groups-one-full-check-run-for-several-tasks)

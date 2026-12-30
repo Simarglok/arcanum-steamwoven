@@ -113,7 +113,7 @@ public sealed class AreaExperienceStripTests
             var draws = SteamwovenKitComposer.ExperienceSections(plan, SectionSet(plan.Layout.Step)).Value!;
             Assert.AreEqual(10, draws.Count);
             var strip = plan.Column.BottomStrip;
-            // Where the ten unlit units of the row start (RAIL_LEFT of tools/steamwoven_ui/gauge_kit.py); they are in the strip's dial, no layer of their own.
+            // Where the ten unlit units of the row start (RAIL_LEFT of tools/steamwoven_ui/strips/gauge_kit.py); they are in the strip's dial, no layer of their own.
             int[] units = [780, 918, 1056, 1200, 1338, 1464, 1602, 1740, 1884, 2022];
             for (var n = 0; n < 10; n++)
             {

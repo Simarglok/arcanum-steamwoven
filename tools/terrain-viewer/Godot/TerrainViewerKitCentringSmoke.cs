@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     // ARC-DEV-4216: the in-game centring capture of the kit smoke. With ARC_STEAMWOVEN_CENTRING=DIR (and ARC_STEAMWOVEN_KIT naming the baked kit to measure) a window is read twice through the source overlay's walk:
-    // over the kit (where each kit part is drawn; the parts of ARC_STEAMWOVEN_KIT over stand-ins for those it lacks, see CentringKit) and with no kit (where the original art, or the HD pack's redraw of it, is drawn). One JSON file per window and size goes to DIR; tools/steamwoven_ui/centring_check.py
+    // over the kit (where each kit part is drawn; the parts of ARC_STEAMWOVEN_KIT over stand-ins for those it lacks, see CentringKit) and with no kit (where the original art, or the HD pack's redraw of it, is drawn). One JSON file per window and size goes to DIR; tools/steamwoven_ui/checks/centring_check.py
     // measures them. No image is written, except the crops of the held buttons (pressed/, CaptureHeldButtonAsync).
     private static string? CentringFolder => System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_CENTRING") is { Length: > 0 } folder ? folder : null;
 
