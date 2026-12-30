@@ -1172,7 +1172,7 @@ waiting against about 3 hours with a heavy lane and two short lanes. The owner a
 
 ### Steps of a full set (ARC-DEV-5513)
 
-A full set (`--zones core`) is 118 stages in 23 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
+A full set (`--zones core`) is 119 stages in 23 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
 `resources` and with the heavy zones: there `dead-window` and `teleport-follow` are the step `stages-main-alone` and the other stages of
 the two `main` rows share `stages-main`.) `STAGE_NEEDS` decides the grouping. The start is the
 median time outside the stages (`outsideStagesSeconds`) of the passing runs of 36 hours to 2026-12-24, on the base before the merge.
