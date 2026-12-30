@@ -214,7 +214,7 @@ public sealed class PadStack : IPadLayers
     }
 
     /// <summary>A finger on the sign of a button: what the button does pressed and let go. Where only its held action can act, the finger gives that; nothing has to be held.</summary>
-    /// <param name="again">The finger was in the same place a moment ago, so an order on A is not meant (<see cref="PadTouch"/>).</param>
+    /// <param name="again">The finger was in the same place a moment ago, so neither an order on A nor a second way back is meant (<see cref="PadTouch"/>).</param>
     /// <returns>Something was done.</returns>
     public bool Touch(ControllerButtons button, PromptTrigger trigger, PadHoldMode holds, bool again = false)
     {
@@ -224,7 +224,8 @@ public sealed class PadStack : IPadLayers
         {
             if (row.Button != button || row.Trigger != trigger) continue;
             var action = taps ? row.Id : row.HeldId!;
-            if (again && button == ControllerButtons.A && !page.Quick(action, focus)) return false;
+            // Many layers have the sign of B in the same place: a double tap leads back once.
+            if (again && (action == PadLayer.Back || button == ControllerButtons.A && !page.Quick(action, focus))) return false;
             if (action == PadLayer.Back) GoBack(); else page.Do(action, focus);
             return true;
         }

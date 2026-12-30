@@ -429,7 +429,7 @@ internal sealed class ViewerPad
         return Canvas;
     }
 
-    // The picture follows the device in hand: with the pad the layers stand there, with the mouse, a key or a finger the original interface, and so it does on a
+    // The picture follows the device in hand: with the pad the layers stand there, with the mouse or a key the original interface (a finger keeps the pad in hand), and so it does on a
     // screen without a layer of its own. Nothing opens or closes by it. True while the layers are drawn, with their prompts.
     private bool ShowCanvas()
     {

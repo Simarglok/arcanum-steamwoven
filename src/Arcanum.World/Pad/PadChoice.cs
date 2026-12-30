@@ -81,6 +81,14 @@ public sealed class PadChoice
         return true;
     }
 
+    /// <summary>Means the first of the things that lies on the cell; false when none does.</summary>
+    public bool ChooseOn((long X, long Y) cell)
+    {
+        if (_things.FindIndex(thing => thing.Key is not null && thing.Cell == cell) is not (>= 0 and var at)) return false;
+        Take(at);
+        return true;
+    }
+
     /// <summary>Puts the mark on a cell.</summary>
     public void PutMark((long X, long Y) cell) => (_onGround, _mark, _chosen, _key) = (true, cell, false, null);
 

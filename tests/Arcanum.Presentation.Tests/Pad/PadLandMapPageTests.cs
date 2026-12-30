@@ -385,6 +385,7 @@ public sealed class PadLandMapPageTests
         none.Pad.Triggers(0, 1).Wait(.05).Triggers(0, 0).Wait(.05);
         Assert.IsTrue(none.Page.Elements().Any(element => element.Text == "There is no map of a town here") && none.Page.Elements().Single(element => element.Id == "part 1").Marked);
         Assert.AreEqual("B Back", none.Pad.Prompts);
+        Assert.IsTrue(none.Page.Can("tab 1", null), "a finger on a tab leads on from here too");
         none.Sound();
         none.Pad.Press(A, X, Y, R3).Triggers(1, 0).Wait(.05).Triggers(0, 0).Wait(.05);
         Assert.AreEqual((0, "place 3"), (none.Asked.Count, none.Stack.Focus), "back at the land the focus is where it was");

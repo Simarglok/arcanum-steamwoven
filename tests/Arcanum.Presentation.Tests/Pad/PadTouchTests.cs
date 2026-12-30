@@ -106,6 +106,39 @@ public sealed class PadTouchTests
     }
 
     [TestMethod]
+    public void On_every_page_a_finger_on_a_tab_is_taken_where_LB_is()
+    {
+        var (dead, tabs) = (new List<string>(), 0);
+        foreach (var open in PadTwiceTests.Scenes())
+        {
+            var scene = open();
+            var top = scene.Pad.Stack.Top;
+            if (top.Layer.OriginalWindow) continue;
+            foreach (var element in top.Elements().Where(element => element is { Hidden: false, Tap.Action: { } action } && action.StartsWith("tab ", StringComparison.Ordinal)))
+            {
+                tabs++;
+                if (top.Can(element.Tap!.Action!, element.Id) != top.Can(PadPageFrame.Before, null)) dead.Add($"{scene.Name}, {element.Id}");
+            }
+        }
+        Assert.AreEqual("", string.Join("\n", dead));
+        Assert.IsGreaterThan(20, tabs);
+    }
+
+    [TestMethod]
+    public void Two_quick_fingers_on_the_sign_of_B_lead_back_once()
+    {
+        var (page, pad, finger) = Open(Entry("a", 100, 100));
+        var backs = 0;
+        page.OnBack = () => ++backs > 0;
+        var sign = finger.Prompt(PadLayer.Back);
+        finger.Tap(sign.CentreX, sign.CentreY).Tap(sign.CentreX, sign.CentreY);
+        Assert.AreEqual(1, backs, "many layers have it in the same place");
+        pad.Wait(.3);
+        finger.Tap(sign.CentreX, sign.CentreY);
+        Assert.AreEqual(2, backs);
+    }
+
+    [TestMethod]
     public void On_every_page_what_has_a_tap_of_its_own_leads_where_the_pad_leads()
     {
         var (wrong, kinds) = (new List<string>(), new HashSet<string>());

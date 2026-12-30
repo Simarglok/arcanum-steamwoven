@@ -35,6 +35,11 @@ public sealed class PadChoiceTests
         Assert.AreEqual("Myself", Meant(choice), "what does not fit changes nothing");
         choice.PutMark((40, 41));
         Assert.AreEqual("40,41", Meant(choice));
+        Assert.IsFalse(choice.ChooseOn((40, 41)));
+        Assert.AreEqual("40,41", Meant(choice), "nothing lies there");
+        var third = choice.Things.First(thing => thing.Name == "thing 3");
+        Assert.IsTrue(choice.ChooseOn(third.Cell));
+        Assert.AreEqual(choice.Things.First(thing => thing.Key is not null && thing.Cell == third.Cell).Name, Meant(choice));
     }
 
     [TestMethod]

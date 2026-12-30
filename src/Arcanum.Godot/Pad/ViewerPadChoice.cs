@@ -175,7 +175,8 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
         var before = _choice.Aim;
         AreaObjectKey?[] seen = [.. world.SeenAt(x, y, asks.Spares(_open!)).Select(key => (AreaObjectKey?)key)];
         var ground = ViewerPadChoiceAsks.TakesGround(_open!);
-        if (seen.Any(_choice.Choose)) return !world.InRound || Again();
+        // A trap in the ground has no picture: it is meant by its cell, as with the mouse.
+        if (seen.Any(_choice.Choose) || _open!.For == PadChoiceFor.Trap && world.CellAt(x, y) is { } on && _choice.ChooseOn(on)) return !world.InRound || Again();
         // The hero has no body among the things: he is where he is drawn, behind everything the pointer finds there. The cells beside him lie under that too, so what can go to the ground asks for a second touch.
         if (world.HeroAt(x, y, _hero) && _choice.Choose(null)) return !world.InRound && !ground || Again();
         if (!ground || world.CellAt(x, y) is not { } cell || !world.InView(cell)) return false;

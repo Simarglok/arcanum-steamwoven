@@ -104,6 +104,9 @@ public sealed class PadPageFrame(IPadPagesPort game)
     /// <summary>View and B on a page: back to the world.</summary>
     public void Leave() => Shut(_last);
 
+    /// <summary>The action leaves the page: a button of the frame, or a finger on a tab.</summary>
+    public static bool Leads(string action) { ArgumentNullException.ThrowIfNull(action); return action is Before or After or Close || action.StartsWith(Tab, StringComparison.Ordinal); }
+
     /// <summary>The buttons of the frame on an open page; false when the action is not one of them.</summary>
     public bool Do(string action)
     {

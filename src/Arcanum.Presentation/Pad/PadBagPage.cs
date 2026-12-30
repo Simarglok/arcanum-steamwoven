@@ -125,7 +125,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
     {
         if (bag.View is not { } view) return;
         // The words of the thing go before the page does; what the frame tells of the next page comes after.
-        if (action is PadPageFrame.Before or PadPageFrame.After or PadPageFrame.Close) bag.LookAway();
+        if (PadPageFrame.Leads(action)) bag.LookAway();
         if (!choice && frame.Do(action)) return;
         switch (action)
         {

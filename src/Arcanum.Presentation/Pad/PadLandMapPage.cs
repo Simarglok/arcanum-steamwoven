@@ -186,7 +186,7 @@ public sealed class PadLandMapPage : IPadPage, IPadCursorMap
         // On the way there is only to stop.
         _ when map.Travelling => false,
         PadPageFrame.PartBefore or PadPageFrame.PartAfter => !_port.Teleports,
-        PadPageFrame.Before or PadPageFrame.After or PadPageFrame.Close => true,
+        _ when PadPageFrame.Leads(action) => true,
         _ when _townless => false,
         Set => PlaceOf(focus) > 0 ? _port.Teleports || map.Walkable : map.Walkable && TargetOf(map, focus) is not null,
         Free => !_port.Teleports,

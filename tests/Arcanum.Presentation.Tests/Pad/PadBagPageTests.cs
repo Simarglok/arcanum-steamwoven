@@ -715,6 +715,10 @@ public sealed class PadBagPageTests
         var (bag, _, stack, pad) = Open();
         Go(stack, pad, "bag letter");
         var away = bag.Away;
+        var (other, _, _, touched) = Open();
+        var before = other.Away;
+        new PadFinger(touched).Tap("tab 1");
+        Assert.AreEqual((PadPageFrame.ScreenOf(PadTab.Character), true), (other.Game.Window, other.Away > before), "a finger on a tab leads on as RB does");
         pad.Press(B);
         Assert.AreEqual((PadLayer.World, true), (bag.Game.Window, bag.Away > away), "the words of the thing do not go along into the world");
         stack.Follow(PadLayer.World); pad.Press(View);
