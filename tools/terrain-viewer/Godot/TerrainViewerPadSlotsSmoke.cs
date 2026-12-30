@@ -279,13 +279,18 @@ public partial class ViewerToolsApp
                 PadSlotsRequire(Near("slot 1") is not null, $"{look}: and brings them in a fight: {State()}");
                 if (!fought) session.SetCombatMode(session.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
                 _gameSettings = _gameSettings with { PadPreferences = PadPreferences.Default }; ConfigureControllers(); await World();
-
-                var alike = Enumerable.Range(0, 2).Select(_ => TechSmokeGive(data, 15101)).ToArray();
-                await PadPutAsync(look, alike[0], alike[1], PadSlotsRequire, Frames, Press, Button, value => Pull(JoyAxis.TriggerLeft, value, 0));
-                foreach (var item in alike) session.DestroyItem(session.Version, item, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false));
-                await World();
                 done.Add(look);
             }
+
+            // Things laid on the slots with the pad. After the looks above: the person they aim at walks on while the pages are read.
+            foreach (var (hd, by) in new[] { (true, RuleMode.Steamwoven), (false, RuleMode.Original), (true, RuleMode.Original), (false, RuleMode.Steamwoven) })
+            {
+                _gameSettings = _gameSettings with { HdInterface = hd }; SyncInterfaceHd(); session.SelectRules(by); await World();
+                var alike = Enumerable.Range(0, 2).Select(_ => TechSmokeGive(data, 15101)).ToArray();
+                await PadPutAsync($"{(hd ? "HD" : "Original look")}, rules {by}", alike[0], alike[1], PadSlotsRequire, Frames, Press, Button, value => Pull(JoyAxis.TriggerLeft, value, 0));
+                foreach (var item in alike) session.DestroyItem(session.Version, item, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false));
+            }
+            done.Add("put on a button"); await World();
 
             // The mouse in hand: the bar of the original, no slot of the pad; its entries are the same records.
             await Tap();
