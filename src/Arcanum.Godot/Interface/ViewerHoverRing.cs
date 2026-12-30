@@ -17,6 +17,8 @@ internal interface IHoverRingPort
     bool PadMarks { get; }
     /// <summary>The object that is the target of the pad; null for none.</summary>
     AreaObjectKey? PadTarget { get; }
+    /// <summary>Other bodies hide the target of the pad.</summary>
+    bool PadTargetCovered { get; }
     /// <summary>What the pointer can be on in the shown map; null without one.</summary>
     AreaHoverIndex? HoverIndex { get; }
     /// <summary>Whether the hero is in combat mode.</summary>
@@ -129,6 +131,6 @@ internal sealed class ViewerHoverRing(ViewerScene scene, IHoverRingPort client)
             if (_ringAdded.Add(chosen.Key)) frames.Add(chosen.Key, chosen.Pixels);
             return chosen;
         }
-        canvas.AreaRing = new(key, Use(under, underFrame), Use(over, overFrame), _ring.Colour);
+        canvas.AreaRing = new(key, Use(under, underFrame), Use(over, overFrame), _ring.Colour) { OverBodies = pad && _client.PadTargetCovered };
     }
 }

@@ -29,6 +29,7 @@ public partial class TerrainViewerApp : ICursorPort, IHoverRingPort
     AreaObjectKey? IHoverRingPort.HoveredKeyNow => HoveredKeyNow;
     bool IHoverRingPort.PadMarks => _pad.Plays;
     AreaObjectKey? IHoverRingPort.PadTarget => _pad.MarkedTarget;
+    bool IHoverRingPort.PadTargetCovered => _pad.TargetCovered;
     AreaHoverIndex? IHoverRingPort.HoverIndex => _hoverIndex;
     bool IHoverRingPort.HeroInCombatMode => HeroInCombatMode;
     int? IHoverRingPort.ReactionToHero(AreaObjectKey key) => HoverEntity(key) is { } entity ? _aiHost?.StandardReaction(entity) : null;

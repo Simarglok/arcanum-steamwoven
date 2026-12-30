@@ -24,7 +24,11 @@ public sealed record AreaHoverRingArt(int Number, IReadOnlyList<AreaHoverRingFra
 
 /// <summary>The rings the canvas draws for the hovered object <paramref name="Target"/> this frame: the two frames (null for a ring whose art did
 /// not read) and the colour that tints them.</summary>
-public sealed record AreaHoverRingDraw(AreaObjectKey Target, AreaHoverRingFrame? Under, AreaHoverRingFrame? Over, (byte R, byte G, byte B) Colour);
+public sealed record AreaHoverRingDraw(AreaObjectKey Target, AreaHoverRingFrame? Under, AreaHoverRingFrame? Over, (byte R, byte G, byte B) Colour)
+{
+    /// <summary>The under ring is drawn over the bodies too: only for the target of the pad that other bodies hide.</summary>
+    public bool OverBodies { get; init; }
+}
 
 public enum AreaHoverRingArtStatus { Ready, Unnamed, MissingFile, Unreadable, LimitExceeded }
 

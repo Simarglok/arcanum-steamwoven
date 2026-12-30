@@ -199,6 +199,10 @@ public sealed class PadNearTests
             return live;
         }
         AreListed(Behind(_ => { }), "the hero sees him", 1, 2);
+        var (hides, hidden) = (new PadNear(), Behind(_ => { }));
+        hides.Read(hidden);
+        Assert.IsTrue(hides.Hides(hidden, Key(1)), "listed, but the one in front hides him");
+        Assert.IsFalse(hides.Hides(hidden, Key(2)));
         AreListed(Behind(live => live.Unseen.Add(Key(1))), "under a closed roof or invisible", 2);
         AreListed(Behind(live => live.Roof = (x, _) => x < 5140), "the roof is drawn over all of him", 2);
         AreListed(Behind(live => live.Out.Add(Key(1))), "away", 2);

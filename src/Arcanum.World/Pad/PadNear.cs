@@ -119,6 +119,14 @@ public sealed class PadNear
         return null;
     }
 
+    /// <summary>Other bodies hide the whole picture of a thing of the last <see cref="Read"/>, also when the hero sees it or the press goes through them.</summary>
+    public bool Hides(IPadNearLive live, AreaObjectKey key)
+    {
+        ArgumentNullException.ThrowIfNull(live);
+        foreach (var (thing, body, order) in _candidates) if (thing.Key == key) return !Reached(live, body, order, null, out var behind) && behind;
+        return false;
+    }
+
     /// <summary>The list as it is now. The returned list is used again by the next call.</summary>
     /// <param name="ask">What an open choice of a target asks; null: what is near.</param>
     public IReadOnlyList<PadNearThing> Read(IPadNearLive live, PadNearAsk? ask = null)

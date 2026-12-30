@@ -69,6 +69,22 @@ public partial class ViewerToolsApp
             Require(image.SavePng(path) == Error.Ok, "saved " + path);
             GD.Print("pad-covered capture " + path);
         }
+        async Task<Image> Drawn()
+        {
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            return GetViewport().GetTexture().GetImage();
+        }
+        // The pixels at the ring that grew brighter in its colour: red to yellow, never blue, unlike all the pad draws itself.
+        int Coloured(Image without, Image with)
+        {
+            if (_canvas!.AreaRingDrawnForSelfTest().Under is not { Destination: var at }) return 0;
+            var box = (AreaDrawItem.RasterTransform(GetViewport()) * new Rect2(at.X, at.Y, at.Width, at.Height)).Intersection(GetViewport().GetVisibleRect());
+            var count = 0;
+            for (var y = (int)box.Position.Y; y < (int)box.End.Y; y++)
+                for (var x = (int)box.Position.X; x < (int)box.End.X; x++)
+                    if (with.GetPixel(x, y) is var a && without.GetPixel(x, y) is var b && Math.Max(a.R - b.R, a.G - b.G) is > .15f and var more && a.B - b.B < more / 3) count++;
+            return count;
+        }
         AreaDrawCommand? Body(AreaObjectKey key) => port.AreaMovingCommands()?.FirstOrDefault(body => body.Identity == key) ?? HoverIndex()!.Bodies.FirstOrDefault(body => body.Identity == key);
         // Every pixel of the body lies under the bodies that are given; each is asked where it would stand on the map's picture.
         bool Hidden(AreaDrawCommand body, IReadOnlyList<AreaDrawCommand> front)
@@ -124,9 +140,32 @@ public partial class ViewerToolsApp
         }
         string State(AreaObjectKey foe) => $"screen {_pad.Layers.Top.Layer.Id}, target {world.Target?.Name}, word '{world.Word}', hero {ActorCell()}, listed {world.Things.Count}, {world.WhyForSelfTest(foe)}, sees {port.HeroSees(foe)}, round {session.QueryCombatRound()?.Actor}";
 
+        // The player sees the ring at him although nothing of him is seen.
+        async Task RingSeen(string look, AreaObjectKey foe, Image without)
+        {
+            Require(PadRingFault(foe) is null, $"{look}: his ring: {PadRingFault(foe)}");
+            using var with = await Drawn();
+            var pixels = Coloured(without, with);
+            GD.Print($"pad-covered {look}: {pixels} pixels of the ring are seen");
+            Require(pixels >= 60, $"{look}: the ring is seen, {pixels} pixels in its colour");
+            Require(_canvas!.AreaRing!.OverBodies, $"{look}: both parts of the ring lie over what covers him");
+        }
+
         // The four ways to him, first without rounds and then in one.
         async Task Chosen(string what, (string Entity, SessionLifeTarget Life, AreaObjectKey Key) foe, Func<bool> covered)
         {
+            // Out of combat mode the rings are others, and whether he is a target goes by the sight of the hero alone.
+            await Go(8);
+            await Press(JoyButton.B);
+            using (var without = await Drawn())
+            {
+                // frames: each round is one press of the D-pad
+                for (var i = 0; i < 12 && world.Target?.Key != foe.Key; i++) await Press(JoyButton.DpadRight);
+                await Go(8);
+                Require(!HeroInCombatMode && covered() && (world.Target?.Key == foe.Key) == (port.HeroSees(foe.Key) == true), $"{what}, in peace: he is the target when the hero sees him: {State(foe.Key)}");
+                await Picture($"{what}-peace");
+                if (world.Target?.Key == foe.Key) await RingSeen($"{what}, in peace", foe.Key, without);
+            }
             foreach (var rounds in new[] { false, true })
             {
                 var look = $"{what}, {(rounds ? "in a round" : "without rounds")}";
@@ -138,6 +177,8 @@ public partial class ViewerToolsApp
                 await Go(8);
                 Require(covered(), $"{look}: his whole picture is covered: {State(foe.Key)}");
                 await Press(JoyButton.B);
+                using var without = await Drawn();
+                Require(world.Target is null, $"{look}: B dropped the target");
                 // frames: each round is one press of the D-pad
                 for (var i = 0; i < 12 && world.Target?.Key != foe.Key; i++) await Press(JoyButton.DpadRight);
                 await Go(20);
@@ -155,8 +196,9 @@ public partial class ViewerToolsApp
                 }
                 await Picture($"{what}-{(rounds ? "round" : "real")}".Replace(' ', '-'));
                 Require(world.Target?.Key == foe.Key && world.Word == new PadTargetWord("Attack", true), $"{look}: the D-pad finds him and A attacks: {State(foe.Key)}");
-                Require(_pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Ring) && _pad.Canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text.Length > 0 && world.Target!.Name.StartsWith(mark.Text.TrimEnd('…'), StringComparison.Ordinal)),
-                    $"{look}: his ring and his name are drawn");
+                await RingSeen(look, foe.Key, without);
+                Require(_pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text.Length > 0 && world.Target!.Name.StartsWith(mark.Text.TrimEnd('…'), StringComparison.Ordinal)),
+                    $"{look}: his name is drawn");
                 if (rounds)
                 {
                     await Press(JoyButton.B);

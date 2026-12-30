@@ -164,20 +164,20 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     internal AreaObjectKey? Faced => _target.Key;
 
     /// <summary>A thing as the world shows its target: where it is drawn and what the window tells of it. Null when the map draws no body of it.</summary>
-    internal PadWorldTarget? Shown(AreaObjectKey key, string name, double now)
+    internal PadWorldTarget? Shown(AreaObjectKey key, string name, double now, bool covered)
     {
         // The choice reaches farther than what is near the hero.
         if ((Moving?.FirstOrDefault(other => other.Identity == key) ?? _index.Bodies.FirstOrDefault(other => other.Identity == key)) is not { } body) return null;
         Tell(key, now);
-        return Placed(key, name, true, body);
+        return Placed(key, name, true, body, covered);
     }
 
-    private PadWorldTarget Placed(AreaObjectKey key, string name, bool person, AreaDrawCommand body)
+    private PadWorldTarget Placed(AreaObjectKey key, string name, bool person, AreaDrawCommand body, bool covered)
     {
         var drawn = Picked(body);
         var at = drawn.Hot is { } hot ? new Vector2(drawn.Destination.X + hot.X, drawn.Destination.Y + hot.Y)
             : new Vector2(drawn.Destination.X + drawn.Destination.Width / 2f, drawn.Destination.Y + drawn.Destination.Height);
-        return new(key, _examined ? name : string.Empty, _lines, Units(OnView(drawn.Destination)), Ring(at)) { Person = person, Ringed = client.RingsTarget(key, drawn.Hot is not null) };
+        return new(key, _examined ? name : string.Empty, _lines, Units(OnView(drawn.Destination)), Ring(at)) { Person = person, Ringed = client.RingsTarget(key, drawn.Hot is not null), Covered = covered };
     }
 
     private PadBox Ring(Vector2 at) => Units(_transform * new Rect2(at - new Vector2((float)RingRadius, (float)RingRadius / 2), new((float)RingRadius * 2, (float)RingRadius)));
@@ -289,7 +289,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
             (Word, _answer, _attacks, _wordFor, _wordAt) = (word, answer, answer.Branch == ObjectPressBranch.Attack, about, now);
         }
         if (MenuOpen && Math.Abs(now - _menuAt) >= ReadAgain) (Entries, _menuAt) = (EntriesOf(faced), now);
-        Target = Placed(faced.Key, faced.Name, faced.Kind == PadNearKind.Person, body);
+        Target = Placed(faced.Key, faced.Name, faced.Kind == PadNearKind.Person, body, (_near.Body(faced.Key) is null ? _farOff : _near).Hides(this, faced.Key));
     }
 
     private void KeepFree()
