@@ -24,6 +24,7 @@ World,AreaCastEyeCandy.cs,Animation
 World,AreaCellPicking.cs,Interface
 World,AreaChangeOfPlace.cs,ChangeOfPlace
 World,AreaCharacterSheet*.cs,Character
+World,AreaChunkLevels.cs,Rendering
 World,AreaClockOrder.cs,Clock
 World,AreaCombat*.cs,Combat
 World,AreaCompanion*.cs,Party
