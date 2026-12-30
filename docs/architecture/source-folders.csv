@@ -784,6 +784,7 @@ Godot,ViewerPadWorld.cs,Pad
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
+Godot,ViewerSheetPress.cs,Character
 Godot,ViewerSound.cs,Sound
 Godot,ViewerSoundAreaCues.cs,Sound
 Godot,ViewerSoundAreaMusic.cs,Sound

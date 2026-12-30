@@ -57,10 +57,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     AreaMainMenu? IViewerPadSheetHost.AnyMenu => _mainMenu;
     void IViewerPadSheetHost.RunMenu(Func<AreaMenuCommand> step) => MainMenuCommand(step);
     void IViewerPadSheetHost.PressSheetScheme(int scheme) => PressScheme(scheme);
-    void IViewerPadSheetHost.PressSheet(AreaSheetPage page, int row, bool spend)
-    {
-        switch (page) { case AreaSheetPage.Stat: PressStat(row, spend); break; case AreaSheetPage.Skill: PressSkill(row, spend); break; case AreaSheetPage.Tech: PressTech(row, spend); break; default: PressSpell(row, spend); break; }
-    }
+    void IViewerPadSheetHost.PressSheet(AreaSheetPage page, int row, bool spend) => PressSheet(page, row, spend);
     bool IViewerPadSheetHost.SheetTurns(bool next, bool press)
     {
         if (_sheetNpc is not { } person || SheetCycleTarget(person.Entity, next) is null) return false;

@@ -64,7 +64,7 @@ public partial class ViewerToolsApp
         var session = _areaSession!;
         TechSmokeRequire(SheetOpen && session.HeroEditorOpen, "the sheet is open with its editor for a tech page press");
         var before = TechSmokeDegree(session, discipline);
-        PressTech(discipline, spend: true);
+        PressSheet(AreaSheetPage.Tech, discipline, spend: true);
         return TechSmokeDegree(session, discipline) - before;
     }
 
