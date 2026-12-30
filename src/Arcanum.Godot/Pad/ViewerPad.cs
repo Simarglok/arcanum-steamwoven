@@ -72,8 +72,8 @@ internal sealed class ViewerPad
     {
         (_scene, _client, _world, Hud, _pages) = (scene, client, world, hud, pages);
         _slots = new(_bar = new(scene, client, choice.Client, choice, this, world), () => Layers!, () => Controllers.Settings.Preferences.Holds);
-        _choicePage = new(_choice = new(choice, world), _slots);
         Turn = new(scene, client, choice.Client, world);
+        _choicePage = new(_choice = new(choice, world, Turn), _slots);
         _menu = new(client);
         _typing = new([.. _menu.Fields, new PadNoteText(client)]);
         _pages.PartOf(this);

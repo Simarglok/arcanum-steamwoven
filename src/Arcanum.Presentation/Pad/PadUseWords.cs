@@ -43,6 +43,9 @@ public static class PadUseWords
         };
     }
 
+    /// <summary>A thing was to be thrown, and the bag is still open.</summary>
+    public static string NotThrown(string name) => $"You cannot throw {name}";
+
     private static string Told(AreaUseAnswer used) => used.End switch
     {
         AreaUseEnd.NotUsed => $"You cannot use {used.Name} here",

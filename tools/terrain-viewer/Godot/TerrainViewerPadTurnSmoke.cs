@@ -329,6 +329,63 @@ public partial class ViewerToolsApp
                 PadTurnRequire(_pad.Layers.Top is PadChoicePage && _spellCasts == casts, $"{look}: slot 1 asks for the target of the spell: {State()}");
                 await Go(8); await Press(JoyButton.X); await Press(JoyButton.B);
                 PadTurnRequire(await Until(() => Mine() && _spellCasts == casts + 1, 300) && Round()!.ActionPoints < before, $"{look}: the spell is cast for points, {before} before: {State()}");
+                // A thing of the bag is thrown for the points that were told, and not at all without them.
+                if (Round() is null) { if (!HeroInCombatMode) ToggleCombatMode(); await MyTurn(look); }
+                var bomb = PadThrownThing(await TechSmokeDataAsync(), PadTurnRequire);
+                async Task FromBag()
+                {
+                    OpenInventory();
+                    PadTurnRequire(await Until(() => _pad.Layers.Top is PadBagPage, 60), $"{look}: the bag in the round: {State()}");
+                    _pad.Layers.SetFocus("bag " + bomb);
+                    await Go(4);
+                }
+                var cost = session.QueryHeroThrowCost();
+                PadTurnRequire(cost == (by == RuleMode.Steamwoven ? 2 : 0), $"{look}: a throw takes {cost} points");
+                session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
+                if (cost > 0)
+                {
+                    // One point and no fatigue left: the game would take the turn, so the pad orders nothing.
+                    session.ConsumeActionPoints(session.Version, SessionCombatant.Hero, Round()!.ActionPoints - 1, CombatWorldOrNull()!);
+                    session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = session.QueryHeroLife()!.Status.Fatigue - 1 });
+                    PadTurnRequire(Round() is { ActionPoints: 1, Actor.IsHero: true } && session.QueryHeroLife()!.Status is { Fatigue: 1, IsActive: true }, $"{look}: one point and no strength: {State()}");
+                    var turnNow = session.QueryCombatSubturnStarts();
+                    await FromBag();
+                    await Press(JoyButton.X);
+                    PadTurnRequire(_pad.Layers.Top.Elements().Single(element => element.Id == "do " + PadBagPage.ThrowWord) is { Grey: true, Detail: PadTurnWords.FewPoints }, $"{look}: the menu says why there is no throw: {State()}");
+                    await Picture($"{by}-{(fast ? "fast" : "normal")}-7-no-throw".ToLowerInvariant());
+                    await Press(JoyButton.B); await Press(JoyButton.A);
+                    PadTurnRequire(InventoryOpen && _gameCursorItem is null && Texts().Contains(PadTurnWords.FewPoints, StringComparison.Ordinal), $"{look}: A says it too: {State()}");
+                    EndInventory(); await Go(4);
+                    // From a slot the choice opens, and there A throws nothing.
+                    PadTurnRequire(HoldItemOnGameCursor(bomb, "hotkey") is null, $"{look}: the thing in hand");
+                    await Go(8);
+                    PadTurnRequire(_pad.Layers.Top is PadChoicePage && Texts().Contains(PadTurnWords.FewPoints, StringComparison.Ordinal), $"{look}: the choice says it: {State()}");
+                    await Press(JoyButton.A); await Go(4);
+                    PadTurnRequire(_gameCursorItem?.Item == bomb && HeroRunsHost()?.ThrowRun is null && session.QueryCombatSubturnStarts() == turnNow && Round() is { ActionPoints: 1 }, $"{look}: A throws nothing and the turn goes on: {State()}");
+                    await Press(JoyButton.B);
+                    session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
+                    await Go(8);
+                    await End(look);
+                    await MyTurn(look);
+                    if (Round() is null) { if (!HeroInCombatMode) ToggleCombatMode(); await MyTurn(look); }
+                }
+                await FromBag();
+                await Press(JoyButton.X);
+                var told = _pad.Layers.Top.Elements().Single(element => element.Id == "do " + PadBagPage.ThrowWord);
+                PadTurnRequire(told is { Grey: false } && told.Detail == (cost > 0 ? "2 points" : string.Empty), $"{look}: the menu tells what the throw takes, '{told.Detail}': {State()}");
+                await Picture($"{by}-{(fast ? "fast" : "normal")}-7-throw-menu".ToLowerInvariant());
+                await Press(JoyButton.A); await Go(8);
+                PadTurnRequire(_pad.Layers.Top is PadChoicePage && _gameCursorItem?.Item == bomb, $"{look}: the choice for the throw: {State()}");
+                for (var i = 0; i < 4; i++) await Push(1, 0);
+                await Go(4);
+                var hands = Round()!.ActionPoints;
+                PadTurnRequire(_pad._choice.View?.Word == new PadTargetWord("Throw", true) && Texts().Contains("Takes", StringComparison.Ordinal) == cost > 0, $"{look}: the plate tells the points: {State()}");
+                await Picture($"{by}-{(fast ? "fast" : "normal")}-8-throw".ToLowerInvariant());
+                _lastHeldThrowForSelfTest = null;
+                await Press(JoyButton.A);
+                PadTurnRequire(await Until(() => _lastHeldThrowForSelfTest is not null, 300) && !session.QueryHeroGrid().Items.Any(item => item.Entity == bomb), $"{look}: it is thrown: {State()}");
+                PadTurnRequire(Round() is not { Actor.IsHero: true } now || now.ActionPoints == hands - cost, $"{look}: for {cost} of {hands} points: {State()}");
+                await Until(() => Mine() || Round() is null or { Actor.IsHero: false }, 300);
                 if (Round() is not null) session.EndCombatRound(session.Version);
                 if (HeroInCombatMode) ToggleCombatMode();
                 await Go(8);

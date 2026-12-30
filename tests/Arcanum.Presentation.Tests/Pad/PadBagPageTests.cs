@@ -75,6 +75,9 @@ public sealed class PadBagPageTests
         public void LookAway() => Away++;
         public AreaItemUseFacts? UseFacts(string item) => Of(item) is { } thing ? new(item, (int)thing.Type, thing.Flags, 0, false, thing.Slots.Length > 0) : null;
         public SessionRepairForecast? RepairForecast(string item) => Forecast;
+        public PadTurnFromHere Throw { get; set; }
+        /// <summary>The game keeps the thing in the bag instead of taking it in hand for a throw.</summary>
+        public bool Keeps;
         public bool Fits(string item) => Fitting.Contains(item);
         public void CancelChoice() { Orders.Add("cancel"); Choosing = false; }
         public void Order(PadBagOrder order, string item, EquipmentSlot? slot = null, int? cell = null, Func<AreaInventoryView, AreaMoveAnswers, string>? words = null)
@@ -92,6 +95,7 @@ public sealed class PadBagPageTests
             else if (order == PadBagOrder.TakeOff && Worn.Remove(slot!.Value, out var off)) Things.Add(off with { Slot = 61 });
             else if (order is PadBagOrder.Aim or PadBagOrder.Choose && Asks) Choosing = order == PadBagOrder.Aim;
             else if (order == PadBagOrder.Use) Things.RemoveAll(thing => thing.Entity == item);
+            if (order == PadBagOrder.Throw && !Keeps) Game.Window = "world";
             Told = words is not null && View is { } after ? words(after, new()) : null;
         }
     }
@@ -103,7 +107,7 @@ public sealed class PadBagPageTests
         var frame = new PadPageFrame(bag.Game);
         PadStack stack = null!;
         var page = new PadBagPage(bag, frame, choice, () => stack, buttons is null ? null : new PadPutPage(buttons, () => stack, () => holds), () => holds);
-        stack = new(PadOriginalPage.Pages(() => { }, frame, page)) { OpenPages = frame.Open };
+        stack = new(PadOriginalPage.Pages(() => { }, frame, page)) { OpenPages = frame.Open, Notice = () => frame.Notice };
         if (choice) { bag.Choosing = true; bag.Game.Window = "choice"; }
         stack.Follow(choice ? PadPages.BagChoice : frame.Screen(bag.Game.Window));
         return (bag, page, stack, new PadDriver(stack).Wait(.05));
@@ -433,13 +437,60 @@ public sealed class PadBagPageTests
             pad.Press(A);
             Assert.AreEqual(order, bag.Orders[^1]);
         }
-        foreach (var id in new[] { "bag stone", "bag arrows", "bag bomb", "worn Boots", "bag " + SessionHeroGrid.GoldEntity })
+        foreach (var id in new[] { "bag stone", "bag arrows", "worn Boots", "bag " + SessionHeroGrid.GoldEntity })
         {
             Go(stack, pad, id);
             Assert.AreEqual(id == "worn Boots" ? "B Back" : "X More, B Back, R3 Move", pad.Prompts, id);
             var orders = bag.Orders.Count;
             pad.Press(A);
             Assert.AreEqual((orders, stack.Focus), (bag.Orders.Count, id));
+        }
+    }
+
+    [TestMethod]
+    public void What_is_thrown_leaves_the_page_for_the_choice_of_a_target()
+    {
+        var (bag, _, stack, pad) = Open();
+        Go(stack, pad, "bag bomb");
+        StringAssert.StartsWith(pad.Prompts, "A Throw,");
+        pad.Press(A);
+        Assert.AreEqual(("Throw bomb", (string?)null), (bag.Orders[^1], bag.Told));
+        Assert.IsNull(bag.View, "the page is closed");
+        Assert.AreEqual(new AreaInventoryDrop(AreaInventoryDropKind.UseIcon, new("bomb", null, 0)), PadBagReleases.Of(PadBagOrder.Throw, "bomb", null, null), "the way of the sign of use");
+        // From the menu, and what the game keeps.
+        (bag, _, stack, pad) = Open(set: made => made.Keeps = true);
+        Go(stack, pad, "bag bomb"); pad.Press(X);
+        Assert.AreEqual("do Throw", stack.Focus);
+        pad.Press(A);
+        Assert.AreEqual(("Throw bomb", "You cannot throw The bomb"), (bag.Orders[^1], bag.Told));
+        // Nothing else has the entry.
+        foreach (var thing in new[] { "stone", "potion", "sword", "scroll" })
+        {
+            Go(stack, pad, "bag " + thing); pad.Press(X);
+            Assert.IsFalse(stack.Top.Elements().Any(element => element.Id == "do Throw"), thing);
+            pad.Press(B);
+        }
+    }
+
+    [TestMethod]
+    public void In_a_round_the_menu_tells_the_points_of_a_throw_and_none_is_ordered_without_them()
+    {
+        static PadTurnPlan Plan(PadTurnEnd end, int cost) => new(end) { Points = 3, BlowCost = cost };
+        foreach (var (turn, detail, refused) in new (PadTurnFromHere, string, string?)[]
+        {
+            (default, "", null), (new(true, Plan(PadTurnEnd.Strikes, 2)), "2 points", null), (new(true, Plan(PadTurnEnd.Strikes, 0)), "", null),
+            (new(true, Plan(PadTurnEnd.Strikes, 2) with { ExertsAt = 0, Exertion = 2 }), "2 points, takes 2 fatigue", null),
+            (new(true, Plan(PadTurnEnd.OutOfPoints, 2) with { RefusedAt = 0 }), "too few points", "too few points"), (new(true, null), "not possible now", "not possible now"),
+        })
+        {
+            var (bag, _, stack, pad) = Open(set: made => made.Throw = turn);
+            Go(stack, pad, "bag bomb"); pad.Press(X);
+            var entry = stack.Top.Elements().Single(element => element.Id == "do Throw");
+            Assert.AreEqual((detail, refused is not null), (entry.Detail, entry.Grey), detail);
+            pad.Press(B); Go(stack, pad, "bag bomb"); pad.Press(A);
+            Assert.AreEqual(refused is null ? 1 : 0, bag.Orders.Count(order => order == "Throw bomb"), detail);
+            if (refused is not null) Assert.AreEqual("You cannot throw The bomb: " + refused, stack.Notice!());
+            Assert.AreEqual(refused is null ? new PadTargetWord("Throw", true) : new(refused, false), PadTurnWords.FromHere(turn, new("Throw", true)), "the word at the target");
         }
     }
 

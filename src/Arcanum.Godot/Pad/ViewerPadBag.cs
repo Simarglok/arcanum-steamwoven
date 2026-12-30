@@ -10,6 +10,11 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
 {
     private readonly Dictionary<string, SessionRepairForecast?> _forecasts = new(StringComparer.Ordinal);
 
+    /// <summary>What the hero's turn knows of a throw.</summary>
+    public required Func<PadTurnFromHere> ThrowNow { get; init; }
+
+    public PadTurnFromHere Throw => ThrowNow();
+
     protected override IPadThingsWindow? Window => Client.Bag is { CurrentView.Holder: null } window ? window : null;
 
     public AreaItemUseFacts? UseFacts(string item) => Facts(item).Use;

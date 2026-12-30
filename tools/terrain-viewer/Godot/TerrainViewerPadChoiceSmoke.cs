@@ -8,6 +8,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Hotkeys;
+using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
@@ -244,6 +245,46 @@ public partial class ViewerToolsApp
             PadChoiceRequire(_pad.Layers.Top is PadWorldPage, "and the choice is over: " + State());
             Settle(); done.Add("throw");
 
+            // ---- a thing of the bag whose use is a throw ----
+            {
+                var bomb = PadThrownThing(data, PadChoiceRequire);
+                bool InBag() => session.QueryHeroGrid().Items.Any(item => item.Entity == bomb);
+                async Task FromBag(string what)
+                {
+                    OpenInventory();
+                    for (var i = 0; i < 40 && _pad.Layers.Top is not PadBagPage; i++) await Frames(1); // frames: the page follows its window in the next ones
+                    PadChoiceRequire(_pad.Layers.Top is PadBagPage, $"{what}: the bag on the pad: " + State());
+                    _pad.Layers.SetFocus("bag " + bomb);
+                    await Frames(2);
+                    PadChoiceRequire(_pad.Layers.Focus == "bag " + bomb && _pad.Layers.Top.Word(PadLayer.Row(PadBagPage.Main, "Use", ControllerButtons.A), _pad.Layers.Focus) == PadBagPage.ThrowWord, $"{what}: A throws {bomb}: " + State());
+                }
+                await FromBag("menu");
+                await Press(JoyButton.X);
+                PadChoiceRequire(_pad.Layers.Top is PadShortListPage && _pad.Layers.Focus == "do " + PadBagPage.ThrowWord, "the menu begins with the throw: " + State());
+                await Picture("bag-menu");
+                var (revision, lay) = (session.Version.Revision, session.QueryHeroGrid().Items.Single(item => item.Entity == bomb).Slot);
+                await Press(JoyButton.A);
+                PadChoiceRequire(!InventoryOpen && _gameCursorItem?.Item == bomb, "the page closes and the thing is in hand: " + State());
+                await Opened("bag throw", PadChoiceFor.Throw, "Throw");
+                PadChoiceRequire(await Choose(victim.Key) && Texts().Contains("Chance"), "somebody to throw it at, with the chance: " + State());
+                PadChoiceRequire(!Texts().Any(text => text.StartsWith("You cannot", StringComparison.Ordinal)), "nothing is told as refused: " + State());
+                await Picture("bag-throw");
+                await Press(JoyButton.B);
+                PadChoiceRequire(_gameCursorItem is null && _pad.Layers.Top is PadWorldPage && session.Version.Revision == revision && session.QueryHeroGrid().Items.Single(item => item.Entity == bomb).Slot == lay,
+                    $"B puts it back into cell {lay} and nothing is spent: " + State());
+                await FromBag("throw");
+                await Press(JoyButton.A);
+                await Opened("bag throw", PadChoiceFor.Throw, "Throw");
+                PadChoiceRequire(await Choose(victim.Key), "the same one: " + State());
+                _lastHeldThrowForSelfTest = null;
+                await Press(JoyButton.A);
+                PadChoiceRequire(HeroRunsHost()?.ThrowRun?.Bottom.Item == bomb && _pad.Layers.Top is PadWorldPage, "A begins the throw and the choice is over: " + State());
+                // The second press is one in the world: it throws nothing more.
+                for (var i = 0; i < 200 && _lastHeldThrowForSelfTest is null; i++) AreaSmokeFrame();
+                PadChoiceRequire(_lastHeldThrowForSelfTest is not null && !InBag() && _gameCursorItem is null, "it is thrown once and gone from the bag: " + State());
+                Settle(); done.Add("bag throw");
+            }
+
             // ---- a used thing that takes a place ----
             var device = TechSmokeGive(data, 15100);
             OpenInventory(); UseHeroItem(device, AreaItemUseSource.UseIcon, shift: false);
@@ -389,6 +430,26 @@ public partial class ViewerToolsApp
             seen++;
         }
         GD.Print($"pad-choice {what}: {seen} of {choice.ThingsForSelfTest.Count} in the list are what the mouse's cursor takes there");
+    }
+
+    // A thing of the game whose use is a throw, a grenade, in the hero's bag.
+    private string PadThrownThing(AreaSchematicData data, Action<bool, string> require)
+    {
+        var session = _areaSession!;
+        for (var number = 15000; number < 16000; number++)
+        {
+            if (data.Kind(number) is not { Type: SessionItemType.Generic }) continue;
+            var item = TechSmokeGive(data, number);
+            if (_inventoryHost!.UseFacts(session, item, _areaKitUse) is { CanUseBox: true, UseIsThrow: true, Wearable: false } && session.QueryHeroGrid().Items.Any(placed => placed.Entity == item))
+            {
+                GD.Print($"pad thrown thing {number} {item}");
+                SyncAreaInventory();
+                return item;
+            }
+            session.DestroyItem(session.Version, item, new ItemCondition(20, 0, 0, false));
+        }
+        require(false, "the game has a thing whose use is a throw");
+        return string.Empty;
     }
 
     // A key as the keyboard sends it: Godot's own state of the keys and the client's input see it.

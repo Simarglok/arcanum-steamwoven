@@ -234,6 +234,7 @@ public sealed class PadSlotsPageTests
         public HotkeyItemAction? Action { get; set; } = HotkeyItemAction.Use;
         public bool Prowls { get; set; }
         public bool HasPoints(int cost) => cost <= Points;
+        public int ThrowCost { get; set; } = 2;
         public string SpellName(int spell) => "Harm";
         public int? SpellCost(int spell) => spell < 80 ? 5 : null;
         public bool TooDear(int spell) => Dear;
@@ -261,6 +262,12 @@ public sealed class PadSlotsPageTests
         game.Points = 3;
         Assert.AreEqual("few points", PadSlots.Of(spell, null, true, game).Why!.Short);
         Assert.AreEqual("Potion, 3 left, few points", Of(item, 3));
+        game.Action = HotkeyItemAction.Hold;
+        Assert.AreEqual("Potion, 3 left, ", Of(item, 3), "a throw takes less than a use");
+        game.Points = 1;
+        Assert.AreEqual("Potion, 3 left, few points", Of(item, 3));
+        game.ThrowCost = 0;
+        Assert.AreEqual("Potion, 3 left, ", Of(item, 3), "the Original rules take none");
         game.Action = HotkeyItemAction.Wear;
         Assert.AreEqual("Potion, to wear, ", Of(item, 1), "wearing costs no points");
         game.Action = HotkeyItemAction.Nothing;
