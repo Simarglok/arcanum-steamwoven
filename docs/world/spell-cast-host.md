@@ -458,7 +458,7 @@ Code: [`MaintainBarRules`](../../src/Arcanum.Simulation/Magic/MaintainBarRules.c
 [`SpellRunDomain`](../../src/Arcanum.Session/Magic/SpellRunDomain.cs)), `SessionSpellCaster.StopMaintainedSpell`,
 [`AreaMaintainBarLayout`](../../src/Arcanum.Presentation/AreaMaintainBar.cs) (Core),
 [`AreaMaintainBarView`](../../src/Arcanum.Godot/Magic/AreaMaintainBarView.cs) and the host
-[`TerrainViewerMaintainBar`](../../src/Arcanum.Godot/Magic/TerrainViewerMaintainBar.cs). Tests:
+[`ViewerMaintainBar`](../../src/Arcanum.Godot/Magic/ViewerMaintainBar.cs). Tests:
 [`MaintainBarRulesTests`](../../tests/Arcanum.Simulation.Tests/Magic/MaintainBarRulesTests.cs), the bar case of
 [`SessionSpellRunTests`](../../tests/Arcanum.Session.Tests/SessionSpellRunTests.cs) and
 [`AreaMaintainBarTests`](../../tests/Arcanum.Presentation.Tests/AreaMaintainBarTests.cs).

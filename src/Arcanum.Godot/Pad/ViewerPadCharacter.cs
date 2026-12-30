@@ -7,7 +7,7 @@ using Arcanum.World;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPadCharacter"/> asks of the client.</summary>
-internal interface IViewerPadSheetHost
+internal interface IViewerPadSheetHost : IViewerPadMenuHost
 {
     /// <summary>Changes with the session while the hero's own sheet or another person's is open; else null.</summary>
     object? SheetStamp { get; }
@@ -26,7 +26,6 @@ internal interface IViewerPadSheetHost
     bool SheetTurns(bool next, bool press);
     /// <summary>The main menu, also while a window of its own hides it.</summary>
     AreaMainMenu? AnyMenu { get; }
-    void RunMenu(Func<AreaMenuCommand> step);
 }
 
 /// <summary>The open character sheet for its page on the pad: the hero's or another person's, or the draft in the editor of a new character. Every order goes the way of a click.</summary>

@@ -650,6 +650,9 @@ public sealed class AreaBarter
         return new(gate, result, result.Won, result.Paid, change, said + PrintedOf(result)) { Line = said };
     }
 
+    /// <summary>The chance to win a stake here, for a player who is told it before (<see cref="ActionChances.Stake"/>); null where the rules tell none.</summary>
+    public SessionActionChance? StakeChance() => _session.Chances.Stake(_merchantGambling?.Invoke()?.Level ?? 0);
+
     /// <summary>
     /// The quantity question of a bet (0x578AEA to 0x578B69, ledger R6496-1): the stack of more than one unit released on the bet box, or null when the bet needs no question or the gate refuses it.
     /// The original has thrown by then (<see cref="ItemRuleProfile.UnsettledBetUsesRoll"/>), and that throw decides the bet however the question is answered.
@@ -690,8 +693,9 @@ public sealed class AreaBarter
             change = TradeRules.GiftReaction(amount, ReactionRules.Category(_reaction()));
             if (change != 0 && !_adjustReaction(change)) change = 0;
         }
-        var verb = direction == TradeDirection.PcBuys ? "bought" : "sold";
-        return new(result, line.Count, total, change, $"{verb} {line.Text} for {total}" + AreaInventoryHost.OnTileNote(result, direction == TradeDirection.PcBuys) + (change == 0 ? "" : $" (reaction {change:+0;-0})"));
+        // A companion trades for nothing, so there things are taken and given.
+        var told = Merchant.Follower ? $"{(direction == TradeDirection.PcBuys ? "took" : "gave")} {line.Text}" : $"{(direction == TradeDirection.PcBuys ? "bought" : "sold")} {line.Text} for {total}";
+        return new(result, line.Count, total, change, told + AreaInventoryHost.OnTileNote(result, direction == TradeDirection.PcBuys) + (change == 0 ? "" : $" (reaction {change:+0;-0})"));
     }
 
     /// <summary>ARC-UI-3343: the line for <paramref name="units"/> of a stack (the whole line when none is asked); null for a count of 0 (the request returns before any move, QW5) or one above

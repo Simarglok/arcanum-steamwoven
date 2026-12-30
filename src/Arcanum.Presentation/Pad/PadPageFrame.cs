@@ -172,8 +172,13 @@ public sealed class PadPageFrame(IPadPagesPort game)
     /// <summary>The line of the parts alone.</summary>
     public IEnumerable<PadElement> Parts(IReadOnlyList<string> parts, int part) => Strip("part", new(Left, PartsTop, Width, TabHeight), parts, part, ControllerButtons.None, ControllerButtons.None, PromptTrigger.Left, PromptTrigger.Right, game.Measure);
 
+    /// <summary>Names in one line where the parts of a page stand, with LB and RB at its ends, for a page that is no tab.</summary>
+    /// <param name="open">The one that is shown.</param>
+    public IReadOnlyList<PadElement> Names(IReadOnlyList<(string Name, bool Grey)> names, int open) =>
+        [.. Strip("name", new(Left, PartsTop, Width, TabHeight), [.. names.Select(one => one.Name)], open, ControllerButtons.LB, ControllerButtons.RB, PromptTrigger.None, PromptTrigger.None, game.Measure, i => names[i].Grey)];
+
     // One line of names with a button at each end. The names share the width by their length. The open one is a plate, heavy and with a light border.
-    internal static IEnumerable<PadElement> Strip(string id, PadBox line, IReadOnlyList<string> names, int open, ControllerButtons before, ControllerButtons after, PromptTrigger left, PromptTrigger right, PadMeasure measure)
+    internal static IEnumerable<PadElement> Strip(string id, PadBox line, IReadOnlyList<string> names, int open, ControllerButtons before, ControllerButtons after, PromptTrigger left, PromptTrigger right, PadMeasure measure, Func<int, bool>? grey = null)
     {
         const double gap = 6;
         var widths = names.Select(name => measure(name, TabText, true) + 2 * PadPicture.Padding).ToArray();
@@ -184,7 +189,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
         for (var i = 0; i < names.Count; i++)
         {
             var width = widths[i] + free;
-            yield return new($"{id} {i}", i == open ? PadElementKind.Entry : PadElementKind.Label, new(x, line.Y, width, line.Height), names[i], TabText) { Centred = true, TakesFocus = false, Marked = i == open };
+            yield return new($"{id} {i}", i == open ? PadElementKind.Entry : PadElementKind.Label, new(x, line.Y, width, line.Height), names[i], TabText) { Centred = true, TakesFocus = false, Marked = i == open, Grey = grey?.Invoke(i) == true };
             x += width + gap;
         }
         yield return Sign(id + " after", x, after, right);

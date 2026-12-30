@@ -1,6 +1,6 @@
 ## ARC-GPAD-6620 — the map of the land with the gamepad (2026-12-30)
 
-On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. Stand on the open land, not in a town: there the map of the town still is the original's window ([#6621](https://github.com/Simarglok/arcanum-steamwoven/issues/6621)).
+On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. Stand on the open land, not in a town: there the map opens on [the town](ARC-GPAD-6621.md).
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

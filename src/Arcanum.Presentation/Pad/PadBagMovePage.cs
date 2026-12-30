@@ -8,7 +8,7 @@ namespace Arcanum.Presentation.Pad;
 /// A thing of the bag in hand, over its page: the D-pad or the left stick moves it cell by cell inside the grid, A lays it down where nothing is in the way, B leaves it where it was. Until A
 /// nothing has moved. Whether the game takes the thing there it says itself when A is pressed.
 /// </summary>
-public sealed class PadBagMovePage(IPadBagPort bag, AreaGridItem thing, IPadLayers layers) : IPadPage
+public sealed class PadBagMovePage(IPadBagPort bag, AreaGridItem thing, string name, IPadLayers layers) : IPadPage
 {
     public const string PutDown = "put down", InHand = "in hand", Room = "room";
     private int _slot = thing.Slot;
@@ -40,7 +40,7 @@ public sealed class PadBagMovePage(IPadBagPort bag, AreaGridItem thing, IPadLaye
     public void Do(string action, string? focus)
     {
         layers.Close(Layer.Id);
-        bag.Order(PadBagOrder.Move, thing.Entity, cell: _slot);
+        Order(PadBagOrder.Move, _slot);
     }
 
     public bool Move(PadDirection direction, bool again)
@@ -52,5 +52,10 @@ public sealed class PadBagMovePage(IPadBagPort bag, AreaGridItem thing, IPadLaye
         return true;
     }
 
-    public bool GoBack() { bag.Order(PadBagOrder.PutBack, thing.Entity); return false; }
+    public bool GoBack() { Order(PadBagOrder.PutBack); return false; }
+
+    private void Order(PadBagOrder order, int? cell = null)
+    {
+        if (bag.View is { } before) bag.Order(order, thing.Entity, cell: cell, words: (after, answers) => PadExchangeWords.Shifted(before, after, answers, thing.Entity, name));
+    }
 }

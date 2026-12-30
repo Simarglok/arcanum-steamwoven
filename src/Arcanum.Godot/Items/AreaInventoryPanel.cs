@@ -18,7 +18,7 @@ namespace Arcanum.TerrainViewer;
 /// ARC-UI-029: the quantity window (<see cref="AskQuantity"/>, the original's interface mode 13) asks how many units of a stack move;
 /// while it is up only its buttons and keys act.
 /// </summary>
-public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
+public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost, IPadExchangeWindow
 {
     internal PanelContainer _panel = null!;
     internal Label _header = null!;
@@ -176,20 +176,14 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
     /// <summary>ARC-UI-052: the open window's view (null when closed).</summary>
     public AreaInventoryView? CurrentView => IsOpen ? _view : null;
 
-    /// <summary>The texts of the window's lines, and what it told last.</summary>
-    internal AreaInventoryTexts Texts => _look?.Texts ?? AreaInventoryTexts.Project("no look");
-    /// <summary>How often the window was opened.</summary>
-    internal int Openings { get; private set; }
+    AreaInventoryTexts IPadThingsWindow.Texts => _look?.Texts ?? AreaInventoryTexts.Project("no look");
+    /// <inheritdoc/>
+    public int Openings { get; private set; }
 
     /// <summary>An order of the pad: the request the same act makes with the mouse, or with its button of the diagnostic window.</summary>
     /// <returns>What the act wrote into the status line; empty when it wrote nothing.</returns>
-    internal string Order(PadBagOrder order, string item, EquipmentSlot? slot, int? cell = null)
+    internal string Order(PadBagOrder order, string item, EquipmentSlot? slot, int? cell = null) => TellOf(() =>
     {
-        if (!IsOpen) return string.Empty;
-        // What the mouse left on its cursor goes back first; the window would refuse to put the bag in order over it.
-        PutBackHeld();
-        var before = _message.Text;
-        _message.Text = string.Empty;
         switch (order)
         {
             case PadBagOrder.Use: UseRequested?.Invoke(item); break;
@@ -198,20 +192,41 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
             case PadBagOrder.Repair: RepairRequested?.Invoke(item); break;
             case PadBagOrder.Choose: ItemPicked?.Invoke(item); break;
             case PadBagOrder.Lift: _area.TellLifted(item); break;
-            case PadBagOrder.Arrange: SoundRequested?.Invoke(AreaGameBarLayout.ReleaseSound); ArrangeRequested?.Invoke(); break;
+            case PadBagOrder.Arrange: PressArrange(); break;
             default:
                 if (PadBagReleases.Of(order, item, slot, cell) is { } release) DropRequested?.Invoke(release);
                 // The occupant of a place comes onto the cursor of the window; the pad has none, so it is put back at once.
                 if (order == PadBagOrder.Wear) PutBackHeld();
                 break;
         }
+    });
+
+    string IPadExchangeWindow.Exchange(PadExchangeOrder order, string item, EquipmentSlot? slot) => TellOf(() =>
+    {
+        if (order == PadExchangeOrder.TakeAll) TakeAllRequested?.Invoke();
+        else if (order == PadExchangeOrder.Arrange) PressArrange();
+        else if (PadExchangeReleases.Of(order, trade: false, item, slot) is { } release) DropRequested?.Invoke(release);
+        if (order == PadExchangeOrder.Wear) PutBackHeld();
+    });
+
+    void IPadThingsWindow.Leave() => CloseRequested?.Invoke();
+
+    private void PressArrange() { SoundRequested?.Invoke(AreaGameBarLayout.ReleaseSound); ArrangeRequested?.Invoke(); }
+
+    private string TellOf(Action act)
+    {
+        if (!IsOpen) return string.Empty;
+        // What the mouse left on its cursor goes back first; the window would refuse to put the bag in order over it.
+        PutBackHeld();
+        var before = _message.Text;
+        _message.Text = string.Empty;
+        act();
         var told = _message.Text;
         if (told.Length == 0) _message.Text = before;
         return told;
     }
 
-    /// <summary>What stands in the status line.</summary>
-    internal string Told => _message.Text;
+    string IPadThingsWindow.Told => _message.Text;
 
     /// <summary>B while a spell or an item waits for a thing: the right press on no thing.</summary>
     internal void CancelPick() => PickCancelled?.Invoke();

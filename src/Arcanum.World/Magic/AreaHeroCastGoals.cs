@@ -105,7 +105,8 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
     }
 
     /// <summary>A started run of the cast host takes its casting goal: queued beneath the playing one, or started on the table. <paramref name="byPlayer"/>: the player's click cast it, not a script.</summary>
-    public void Cast(SessionSpellCaster caster, int run, int spell, string? target, SpellLocation tile, bool byPlayer)
+    /// <returns>Whether a casting goal has the run now or it waits for one; false when the run was freed.</returns>
+    public bool Cast(SessionSpellCaster caster, int run, int spell, string? target, SpellLocation tile, bool byPlayer)
     {
         // ARC-MAGIC-019 (SU13): while a goal plays the new cast's goal is queued beneath it, or refused (its run freed, silently).
         if (Playing is { } playing)
@@ -134,14 +135,15 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
             }
             live.FlushLog(null);
             live.Refresh();
-            return;
+            return queued == SpellCastQueueOutcome.Queued && table == SessionGoalFailure.None;
         }
         // ARC-COMBAT-020: in a turn-based round the casting goal's start charges its 4 action points (GR19: a loaded round's rule first). ARC-DEV-183: the start is node 1 of goal 26 on the table (StartCast).
         live.BeforeCastGoal();
         Playing = new(caster, run, spell, target, tile) { ByPlayer = byPlayer };
         live.Notice($"casting {live.SpellName(spell)}");
-        StartRun(Playing);
+        var started = StartRun(Playing);
         live.Refresh();
+        return started;
     }
 
     /// <summary>The casting run of a goal: goal 26 starts on the table; false (and the run freed unpaid) when the request was refused.</summary>

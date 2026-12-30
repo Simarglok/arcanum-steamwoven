@@ -32,6 +32,15 @@ public sealed class PadPages
     /// <summary>The bag while a spell or an item waits for a thing in it.</summary>
     public const string BagChoice = "bag choice";
 
+    /// <summary>The window of trade while it shows the belongings of a companion of the hero, where nothing has a price.</summary>
+    public const string Belongings = "belongings";
+
+    /// <summary>The window of trade in the shop before a new game, over the main menu.</summary>
+    public const string Shop = "opening shop";
+
+    /// <summary>A window with things that shows its list for developers, because the art of the original does not read. It takes the presses itself.</summary>
+    public const string PlainWindow = "plain window";
+
     /// <summary>The map while it shows the town the hero stands in: the same window of the game as the map of the land.</summary>
     public const string TownMap = "town map";
 
