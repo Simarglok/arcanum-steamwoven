@@ -276,6 +276,18 @@ class RuleTests(unittest.TestCase):
             self.assertEqual(ramp.pixel(0, 0)[:3], (146, 0, 0))
 
 
+class EmptyGlassTests(unittest.TestCase):
+    def test_the_caps_shadow_is_one_even_edge_and_the_columns_keep_their_colour(self) -> None:
+        image = solid(34, 90, (120, 110, 130, 255))
+        for x, y in ((3, 0), (20, 1), (20, 2), (25, 4)):      # the original's pixel steps
+            image.data[(y * 34 + x) * 4:(y * 34 + x) * 4 + 3] = bytes(3)
+        made = gk.empty_glass(image, (120, 324))
+        self.assertEqual({made.pixel(x, y)[:3] for x in range(120) for y in range(20, 324, 40)}, {(120, 110, 130)})
+        edge = [next(y for y in range(324) if made.pixel(x, y)[0] >= 60) for x in range(120)]
+        self.assertTrue(all(0 <= b - a <= 1 for a, b in zip(edge, edge[1:])), edge)
+        self.assertLessEqual(edge[-1] - edge[0], 3)
+
+
 class LitSectionTests(unittest.TestCase):
     """ARC-UI-5805: the lit sections of the experience strip are clear layers, so no edge of one can show on the strip."""
 

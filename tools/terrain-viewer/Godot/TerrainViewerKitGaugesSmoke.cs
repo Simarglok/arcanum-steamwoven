@@ -34,6 +34,40 @@ public partial class ViewerToolsApp
         require(panel._clock.NeedleForSelfTest, $"[{tag}] the clock has its needle");
         Same("the clock's needle", panel._clock._kitNeedle._items, (AreaClockLayout.NeedleArt, new Rect2(60, 1, 5, 29), null));
 
+        // The hero's vials: the liquids and the empty glass, all of one source, at the art's own cut.
+        if (_heroGauges is { } gauges)
+        {
+            var life = gauges._life;
+            var (clock, noting) = (StripGlow.Clock, AreaSourceProbe.On);
+            StripGlow.Clock = () => 10;
+            try
+            {
+                foreach (var (name, shown) in new (string, AreaLife)[] { ("full", new(100, 100, 100, 100, 0)), ("half", new(50, 100, 50, 100, 0)), ("low", new(7, 100, 7, 100, 0)), ("poisoned", new(50, 100, 50, 100, 5)) })
+                {
+                    gauges.Show(shown, panel, false, (null, -7000 - shown.Health));
+                    AreaSourceProbe.On = true;
+                    AreaSourceProbe.Clear();
+                    foreach (var gauge in new[] { gauges._health, gauges._fatigue }) { gauge.QueueRedraw(); foreach (var child in gauge.GetChildren()) ((CanvasItem)child).QueueRedraw(); }
+                    await frames(2);
+                    foreach (var (gauge, liquid) in new[] { (gauges._health, shown.Poisoned ? AreaGameBarLayout.PoisonedVialArt : AreaGameBarLayout.HealthVialArt), (gauges._fatigue, AreaGameBarLayout.FatigueVialArt) })
+                    {
+                        require(gauge._fillArt is not null && gauge._emptyArt is not null && gauge.FillArt == liquid
+                            && SteamwovenKitStore.PartOf(gauge._fillArt) == (kit ? KitGauges.Parts[liquid].Part : null) && SteamwovenKitStore.PartOf(gauge._emptyArt) == (kit ? KitGauges.Parts[AreaGameBarLayout.EmptyVialArt].Part : null),
+                            $"[{tag}] the {gauge.Name} at {name} takes its liquid and its glass from {(kit ? "the kit" : "the arts' own frames")}");
+                        var notes = new[] { (CanvasItem)gauge }.Concat(gauge.GetChildren().OfType<CanvasItem>()).SelectMany(view => AreaSourceProbe.Of(view.GetCanvasItem()) ?? []).Where(note => note.Label.StartsWith("gauge.", StringComparison.Ordinal)).ToArray();
+                        var filled = LifeBarRules.GaugeFill(shown.Fatigue, 100, LifeBarRules.GaugeHeight);
+                        // The liquid's picture begins at its level, or in a still vial at the art's lip over it.
+                        require(kit ? notes.Any(note => note.Label == KitGauges.Parts[liquid].Part && note.Rect.End.Y == LifeBarRules.GaugeHeight && note.Rect.Size.X == 28 && note.Rect.Size.Y >= filled - .5f && note.Rect.Size.Y <= filled + LifeBarRules.GaugeLip + .5f) : notes.Length == 0,
+                            $"[{tag}] the {gauge.Name} at {name} is {filled} units of the liquid high: {string.Join("; ", notes.Select(note => $"{note.Label} {note.Rect}"))}");
+                    }
+                    AreaSourceProbe.On = noting;
+                    await CaptureHudAsync($"gauges-{tag}-vials-{name}", frames);
+                }
+            }
+            finally { AreaSourceProbe.On = noting; StripGlow.Clock = clock; gauges.Show(life, panel, false, (null, -7999)); }
+        }
+        else require(false, $"[{tag}] the hero has his vials");
+
         var bars = new AreaWindowLifeBars();
         panel.AddPart(AreaBarStrip.Bottom, bars);
         try

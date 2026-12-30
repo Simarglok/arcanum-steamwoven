@@ -9,6 +9,9 @@ public static class KitGauges
     /// <summary>The scroll thumb's cap, one-unit middle and foot.</summary>
     public static IReadOnlyList<int> Thumb { get; } = [AreaCharacterSheetSchemesLayout.ThumbTopArt, AreaCharacterSheetSchemesLayout.ThumbMiddleArt, AreaCharacterSheetSchemesLayout.ThumbBottomArt];
 
+    /// <summary>The liquids of the health and fatigue vials and the empty glass over them.</summary>
+    public static IReadOnlyList<int> Vials { get; } = [AreaGameBarLayout.HealthVialArt, AreaGameBarLayout.PoisonedVialArt, AreaGameBarLayout.FatigueVialArt, AreaGameBarLayout.EmptyVialArt];
+
     /// <summary>The bars of the hovered critter in the message window, full and empty: health, fatigue, poisoned health.</summary>
     public const int HealthFull = 463, HealthEmpty = 464, FatigueFull = 465, FatigueEmpty = 466, PoisonedFull = 665, PoisonedEmpty = 666;
 
@@ -23,6 +26,10 @@ public static class KitGauges
         [AreaCharacterSheetSchemesLayout.ThumbBottomArt] = new("gauge.scrllslideb", 42, 24),
         [AreaCharacterSheetArtLayout.AptitudeArt] = new("gauge.mt_apt", 48, 24),
         [AreaMenuArtLayout.BarArt] = new("gauge.skilgauge", 432, 96),
+        [AreaGameBarLayout.HealthVialArt] = new("gauge.redvial", 102, 348),
+        [AreaGameBarLayout.PoisonedVialArt] = new("gauge.yelovial", 102, 348),
+        [AreaGameBarLayout.FatigueVialArt] = new("gauge.bluvial", 102, 348),
+        [AreaGameBarLayout.EmptyVialArt] = new("gauge.clrvial", 120, 324),
         [HealthFull] = new("gauge.meshealthbar_full", 846, 42),
         [HealthEmpty] = new("gauge.meshealthbar_empty", 846, 42),
         [FatigueFull] = new("gauge.mesfatiguebar_full", 846, 42),
@@ -31,7 +38,7 @@ public static class KitGauges
         [PoisonedEmpty] = new("gauge.mespoisonedbar_empty", 846, 42),
     };
 
-    public static IReadOnlyList<IReadOnlyList<int>> Groups { get; } = [Thumb, [HealthFull, HealthEmpty, FatigueFull, FatigueEmpty, PoisonedFull, PoisonedEmpty]];
+    public static IReadOnlyList<IReadOnlyList<int>> Groups { get; } = [Thumb, Vials, [HealthFull, HealthEmpty, FatigueFull, FatigueEmpty, PoisonedFull, PoisonedEmpty]];
 
     /// <summary>The set's part for <paramref name="art"/>, or null when the art is no gauge or the set lacks it, or one of its group, at the table's size.</summary>
     public static SteamwovenKitPart? Of(SteamwovenKitSet set, int art)

@@ -144,7 +144,7 @@ GROUPS: tuple[Group, ...] = (
 
 # the parts made by rule (no Codex): part id -> (census folder, frame, axis of the uniform band)
 RULE_PARTS = {
-    "gauge.yelovial": ("17-yelovial", 0, "y"), "gauge.redvial": ("18-redvial", 0, "y"), "gauge.bluvial": ("19-bluvial", 0, "y"), "gauge.clrvial": ("20-clrvial", 0, "y"),
+    "gauge.yelovial": ("17-yelovial", 0, "y"), "gauge.redvial": ("18-redvial", 0, "y"), "gauge.bluvial": ("19-bluvial", 0, "y"), "gauge.clrvial": ("20-clrvial", 0, "glass"),
     "gauge.yelwvial": ("x-yelwvial", 0, "y"), "gauge.bar": ("4-bar", 0, "y"),
     "gauge.followerframe_ft": ("504-FollowerFrame_FT", 0, "x"), "gauge.followerframe_hp": ("505-FollowerFrame_HP", 0, "x"), "gauge.followerframe_po": ("616-FollowerFrame_PO", 0, "x"),
     "gauge.followerframe_poison": ("x-followerframe_poison", 0, "x"), "gauge.xp_gaugemag": ("772-XP_GaugeMag", 0, "x"), "gauge.item_dam": ("256-Item_Dam", 8, "flat"),
@@ -215,6 +215,7 @@ def note_of(part: str, frames: int = 1) -> str:
         folder, frame, axis = RULE_PARTS[part]
         text = ("the original's flat colour of the last damage frame; the nine frames are a linear ramp the runtime draws from the value" if axis == "flat"
                 else "by rule from the original's frame, resampled smoothly, nothing redrawn or added; no Codex" if axis == "smooth"
+                else "every column in the median of the original's; the cap's shadow over it one soft slanting edge (ARC-UI-6768); no Codex" if axis == "glass"
                 else "a clear layer over the rail's unlit unit: its burning tube and red light, read off the original's frame, no ground of its own; no Codex" if axis == "lit"
                 else "by rule from the original's frame: dither replaced by the band median, resampled smoothly; no Codex, nothing added")
         text += " (gauge_kit.py rule)"
@@ -871,6 +872,7 @@ def curve(points: tuple[tuple[float, float], ...], v: float) -> float:
 LIT_ABOVE = ((2.0, 1.0), (2.6, 0.72), (3.5, 0.34), (4.5, 0.10), (5.4, 0.0))   # above and below the tube's middle: its four full rows, then the rows that fade
 LIT_ASIDE = ((0.0, 0.20), (2.0, 0.26), (4.5, 0.34), (8.0, 0.30), (11.5, 0.0))  # past the tube's ends: over the steel caps, then over the ground and the dashes
 LIT_ASIDE_ROW = 2.4                                                            # the spread of that light above and below
+GLASS_SHADOW = (0.8, 1.3, 8.0, 28.0, 1.4)       # art 20, units: the height of the cap's shadow at the left and at the right, between which columns it comes down, how soft its edge is
 LIT_BORDER = 1.6                                                               # within this of the layer's own edge the light goes to nothing, so no edge can show
 
 
@@ -933,11 +935,31 @@ def rule_part(part: str, frames: Path, manifest: dict) -> tuple[pngio.Image, dic
     if axis == "lit":
         n = int(part.removeprefix("gauge.xp_pip")) - 1
         return lit_section(want, *lit_tube(n)), {"axis": axis, "source_size": [image.w, image.h]}
+    if axis == "glass":
+        return empty_glass(image, want), {"axis": axis, "source_size": [image.w, image.h]}
     if axis == "smooth":
         return fit.resample_image(image, (0, 0, image.w, image.h), want[0], want[1]), {"axis": axis, "source_size": [image.w, image.h]}
     cleaned = denoise(image, axis)
     out = fit.resample_image(cleaned, (0, 0, cleaned.w, cleaned.h), want[0], want[1])
     return out, {"bands": len(bands(image, axis)), "axis": axis}
+
+
+def empty_glass(image: pngio.Image, want: tuple[int, int]) -> pngio.Image:
+    """ARC-UI-6768: the empty vial. Every column has the median colour of the original's column all the way down; the shadow of the cap over it, pixel steps in the original, is one soft slanting edge at the same height."""
+    column = [[int(statistics.median(image.pixel(x, y)[k] for y in range(image.h // 6, image.h * 5 // 6))) for k in range(3)] for x in range(image.w)]
+    flat = pngio.Image(image.w, 4, bytearray(b"".join(bytes((*c, 255)) for c in column) * 4))
+    out = fit.resample_image(flat, (0, 0, flat.w, flat.h), *want)
+    left, right, x0, x1, soft = GLASS_SHADOW
+    for x in range(want[0]):
+        t = min(1.0, max(0.0, ((x + 0.5) * image.w / want[0] - x0) / (x1 - x0)))
+        edge = left + (right - left) * t * t * (3 - 2 * t)
+        for y in range(want[1]):
+            s = ((y + 0.5) * image.h / want[1] - edge) / soft + 0.5
+            if s >= 1:
+                break
+            at, s = (y * want[0] + x) * 4, max(0.0, s)
+            out.data[at:at + 3] = bytes(round(v * s * s * (3 - 2 * s)) for v in out.data[at:at + 3])
+    return out
 
 
 def cmd_rule(args: argparse.Namespace) -> int:
