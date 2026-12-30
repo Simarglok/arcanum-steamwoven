@@ -46,7 +46,7 @@ picture, decimated to 1/4 and registered against the mosaic of the original tile
   index is not plain nearest-in-RGB (48 % exact index match; the rest unexplained).
 - **Lighting.** Consistent with the area's own lighting, not a hand-set scheme: the RGB ratio of our render to the original is 1.03 / 1.03 / 0.96 on average
   (up to 4 % off; the viewer ran at its default clock, hour 15). The original tiles were rendered at **noon** ([ARC-RENDER-3180](#the-hour-of-the-original-tiles-arc-render-3180)).
-- **Drawn:** static objects (buildings, fences, lamps, plants, ships) and roofs, closed. **Not drawn:** NPCs and critters (three NPCs and one ship-deck
+- **Drawn:** static objects (buildings, fences, lamps, plants, ships) and roofs, closed (but for [two interiors](#rooms-under-closed-roofs-arc-render-6765)). **Not drawn:** NPCs and critters (three NPCs and one ship-deck
   NPC of our render are absent in the original). **No text or labels** anywhere in the difference image.
 - **Differences found.** The hero's own house shows its roof hidden in ours (about 6,800 pixels in Ashbury) but closed in the original: a render path must
   force roofs on. One Tarant spot differs (read as a door in the first pass; see below). One Ashbury cluster of about 390 pixels (a row of small features and a rock in ours) is
@@ -139,12 +139,12 @@ Nothing of this exists in the viewer today. Follow-ups: the render path [#3063](
 
 Status: **built and measured on Ashbury, 2026-11-21** ([#3063](https://github.com/Simarglok/arcanum-steamwoven/issues/3063)). Owner decisions: render scale
 **1.0** (the 1:1 frame, no reduction; 0.5 by a 2 × 2 box from the same frame only if space is needed later, nearest at 0.5 is not taken); no hero, NPCs or
-critters, roofs closed. The pack entry kind, the writer into the pack and the loader are [#3106](https://github.com/Simarglok/arcanum-steamwoven/issues/3106) (done, ARC-RENDER-3106), the other towns [#3107](https://github.com/Simarglok/arcanum-steamwoven/issues/3107) (done, [all town maps](#all-town-maps-arc-render-3107)); this section is the render itself.
+critters, roofs closed (but for [two interiors](#rooms-under-closed-roofs-arc-render-6765)). The pack entry kind, the writer into the pack and the loader are [#3106](https://github.com/Simarglok/arcanum-steamwoven/issues/3106) (done, ARC-RENDER-3106), the other towns [#3107](https://github.com/Simarglok/arcanum-steamwoven/issues/3107) (done, [all town maps](#all-town-maps-arc-render-3107)); this section is the render itself.
 
 **Parts.** `ARC_TOWNCAP=JOB.json` through the `door-close` stage of the map smoke (`tools/terrain-viewer/Godot/TerrainViewerTownCapture.cs`): the capture
 takes the viewport at camera centres given as picture offsets from the town map's origin location, with the hero not drawn (`SetActorVisibilityForReadback`),
 no critter body (`TerrainCanvas.HideCritters`: art classes 2, 12, 13, 14, so fallen bodies and AI-moved NPCs go too, and spell eye candy, class 14, which a static render has none of; scenery, doors and items stay), every
-roof drawn (`_areaRoofsClosed`: no recalculation at the hero cell, every roof block filled off and faded off, no wall fade), every overlay layer of the
+roof drawn (but for [two interiors](#rooms-under-closed-roofs-arc-render-6765); `_areaRoofsClosed`: no recalculation at the hero cell, every roof block filled off and faded off, no wall fade), every overlay layer of the
 viewer hidden, the pointer's highlight and rings cleared, and the clock at noon (hour 15 until ARC-RENDER-3180). The capture changes the viewer's state for the run (the clock, the hover highlight) and is meant for a throwaway window process. `tools/hd_pack/town_render.py` (numpy and Pillow, the venv `local/res094/venv`;
 unit tests `test_town_render.py`) plans the windows, runs them through `./arcanum smoke map`, stitches the captures and cuts the tiles. Everything it writes
 stays under the ignored `local/`.

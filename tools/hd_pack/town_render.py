@@ -499,7 +499,8 @@ def cmd_all(args):
                 if not args.stitch_only and (out / stale).exists():
                     (out / stale).unlink()
             if not args.stitch_only:             # a plan clears the captures: an earlier plan of this town is kept, so a retry resumes at the windows it lacks
-                if not (out / "plan.json").exists():
+                plan_path = out / "plan.json"         # a plan with the other roofs (ARC-RENDER-6765) holds captures of another picture: it is made again
+                if not plan_path.exists() or json.loads(plan_path.read_text()).get("roofs", "closed") != roofs_of(town["name"]):
                     cmd_plan(ns)
                 cmd_capture(ns)
             try:

@@ -98,7 +98,7 @@ class TownRenderTests(unittest.TestCase):
             towns.write_text("\t".join(tr.TOWN_COLUMNS) + "\n" + "\t".join(["Arcanum", "7", "T", "1", "256x128", "m", "whole", "1,1", "", "", "1", "1", "1", "render", ""]) + "\n")
             out = root / "run" / "007-t"
             out.mkdir(parents=True)
-            (out / "plan.json").write_text(json.dumps({"town": "T", "tiles": [0], "windows": [], "tmi": dict(TMI, columns=1, rows=1, width=256, height=128)}))
+            (out / "plan.json").write_text(json.dumps({"town": "T", "tiles": [0], "windows": [], "tmi": dict(TMI, columns=1, rows=1, width=256, height=128)}))   # no "roofs": a plan from before, closed
             args = type("A", (), {"towns": str(towns), "scan": "s", "originals": str(root / "orig"), "out": str(root / "run"), "only": None, "redo": False, "stitch_only": False})()
             with mock.patch.object(tr, "cmd_capture"):               # no window was captured: the picture is black
                 tr.cmd_all(args)
@@ -201,6 +201,11 @@ class TownRenderTests(unittest.TestCase):
             plan.assert_not_called(); capture.assert_called_once()
             rows = tr.read_tsv(root / "results.tsv")
             self.assertEqual([(r["module"], r["number"], r["result"]) for r in rows], [("Arcanum", "7", "pass")])
+            args.redo = True
+            (out / "plan.json").write_text('{"roofs": "off"}')           # captured with the other roofs: planned again
+            with mock.patch.object(tr, "cmd_plan") as plan, mock.patch.object(tr, "cmd_capture"), mock.patch.object(tr, "cmd_stitch"):
+                tr.cmd_all(args)
+            plan.assert_called_once()
             args.only = "99"
             with self.assertRaises(SystemExit):
                 tr.cmd_all(args)
