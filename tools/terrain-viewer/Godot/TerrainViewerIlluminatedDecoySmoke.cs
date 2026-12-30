@@ -18,14 +18,21 @@ public partial class ViewerToolsApp
         if (_canvas is not { } canvas || _areaAmbient is not { } driver || _readyArea is not { Lighting: { Local: { } all, CarriedFrame: not null } } area || _worldActor.Session is not AreaGridSession grid) { GD.Print("illuminated-decoy NONE (needs a lit map)"); return; }
         var map = new SessionMapId(CurrentAreaMap);
         var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_LIT_DECOY_CAPTURE") is { Length: > 0 } prefix ? prefix : null;
-        var (litWas, hudWas) = (driver.Enabled, _hud?.Visible ?? false);
+        var (litWas, hudWas, aiWas) = (driver.Enabled, _hud?.Visible ?? false, _aiForSmoke);
         var at = new CellCoord(hero.X + 3, hero.Y);
         var runtime = new AreaMapRuntime(area.Snapshot, grid.Snapshot, grid.Chart);
         var start = grid.State.CommittedCell;
         string? decoy = null;
+        // The hero is stood elsewhere, which the safety gate allows only to a focused window.
+        var (simulatedFocus, focused, testTime) = (_worldFocusSimulationForSelfTest, _worldFocused, _worldTestTime);
+        void Stand(CellCoord cell)
+        {
+            _worldFocusSimulationForSelfTest = true; _worldFocused = true; SelectSimulatedPadForSelfTest();
+            AreaSmokePlace(runtime, cell);
+        }
         try
         {
-            driver.Enabled = true;
+            driver.Enabled = true; _aiForSmoke = true;
             for (var hours = 0; hours < 24 && Math.Max(driver.Effective.Outdoor.R, Math.Max(driver.Effective.Outdoor.G, driver.Effective.Outdoor.B)) > 140; hours++) { driver.AdvanceHours(1, AmbientSector()); LogAreaEvents(driver); }
             PushAreaAmbient();
             await WithAreaSmokeCameraHeld(async () =>
@@ -41,31 +48,37 @@ public partial class ViewerToolsApp
                 SyncCreatedCompanions(session);
                 await settle();
                 await Look(at);
-                var body = _areaCompanions!.Companions.Single(c => c.Entity == decoy);
-                require(AreaMovingCommands()?.Any(c => c.Identity == body.Key) == true, "it is drawn as a companion");
+                require(AreaMovingCommands()?.Any(c => c.Identity == Body().Key) == true, "it is drawn as a companion");
                 require(OnBody() == 1, $"one carried light on its body: {OnBody()}");
                 await Capture("decoy");
 
-                var bound = _carriedKey;
                 CellCoord? far = null;
-                foreach (var (dx, dy) in new[] { (9, 0), (-9, 0), (0, 9), (0, -9), (6, 0), (-6, 0), (0, 6), (0, -6) })
-                    try { if (AreaSmokeStandable(runtime, new CellCoord(start.X + dx, start.Y + dy), 3) is var cell && cell != start) { far = cell; break; } } catch (InvalidOperationException) { }
-                require(far is not null, "a cell the hero can stand on farther off");
-                AreaSmokePlace(runtime, far!.Value);
-                for (var i = 0; i < 3; i++) { TickCarriedLight(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
-                bound = _carriedKey;
-                for (var frame = 0; frame < 60; frame++) { TickAreaClock(_talkSmokeHostMs += 100); AreaSmokeFrame(); ProcessAreaAi(); TickCarriedLight(); }
-                var stands = _areaCompanions!.WorldCell(body.Speaker);
-                require(stands != at, "it walks");
-                require(Equals(bound, _carriedKey), "the carried light is not bound again while it walks");
+                foreach (var (dx, dy) in new[] { (-6, 0), (0, 9), (0, -9), (-9, 0), (12, 0), (-4, 6), (-4, -6) })
+                    try { if (AreaSmokeStandable(runtime, new CellCoord(start.X + dx, start.Y + dy), 3) is var cell && grid.Chart.ToWorld(cell) is var there && Math.Max(Math.Abs(there.X - at.X), Math.Abs(there.Y - at.Y)) >= 6) { far = cell; break; } } catch (InvalidOperationException) { }
+                require(far is not null, "a cell the hero can stand on six or more from it (it follows beyond four)");
+                // The creatures' part of what binds the canvas's light source: the glow of an effect elsewhere on the map comes and goes by itself.
+                var (bound, binds) = (_carriedKey?.Npcs, 0);
+                Stand(far!.Value);
+                for (var frame = 0; frame < 60; frame++)
+                {
+                    TickAreaClock(_talkSmokeHostMs += 100); AreaSmokeFrame(); ProcessAreaAi(); TickCarriedLight();
+                    if (_carriedKey?.Npcs != bound) binds++;
+                }
+                var (x, y) = _areaCompanions!.WorldCell(Body().Speaker);
+                var stands = new CellCoord(checked((int)x), checked((int)y));
+                require(stands != at, $"it walks after the hero, who stands at {grid.Chart.ToWorld(far.Value)}: {stands} ai={AreaAiHostNow() is not null} {_areaCompanions?.Status()}");
+                require(bound is not null && binds == 0, $"its light is not bound again while it walks: {binds}");
                 await Look(stands);
                 require(OnBody() == 1, $"the light went with it: {OnBody()}");
                 await Capture("walked");
                 GD.Print($"illuminated-decoy PASS entity={decoy} from={at} to={stands}");
 
+                AreaCompanion Body() => _areaCompanions!.Companions.Single(c => c.Entity == decoy);
+
                 // The lights drawn where everything on its body is anchored.
                 int OnBody()
                 {
+                    var body = Body();
                     var stand = _areaCompanions!.StandOf(body.Key, body.MapOffset);
                     var color = CarriedLightRules.Color(CarriedLightSize.ExtraLarge);
                     return canvas.AreaCarriedForSelfTest()?.CarriedPlacements.Count(p => p.Light.Color == color && (p.Light.X, p.Light.Y, p.Light.OffsetX, p.Light.OffsetY) == stand) ?? 0;
@@ -75,10 +88,11 @@ public partial class ViewerToolsApp
         }
         finally
         {
-            try { AreaSmokePlace(runtime, start); } catch (InvalidOperationException) { }
+            try { Stand(start); } catch (InvalidOperationException) { }
+            ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; RestoreWorldTestTime(testTime);
             if (decoy is not null && session.QueryCreatedObject(decoy) is not null) session.DestroyCreatedObject(session.Version, decoy);
             if (_hud is not null) _hud.Visible = hudWas;
-            driver.Enabled = litWas; PushAreaAmbient(); _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+            _aiForSmoke = aiWas; driver.Enabled = litWas; PushAreaAmbient(); _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
             await settle();
         }
 
