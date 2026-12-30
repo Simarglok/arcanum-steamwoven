@@ -1,5 +1,3 @@
-using Arcanum.Simulation;
-
 namespace Arcanum.Presentation.Hud;
 
 /// <summary>What a mouse release does with the item on the game cursor.</summary>
@@ -28,7 +26,6 @@ public static class HeldCursorRelease
     /// <param name="overSlot">The release is over a hotkey slot.</param>
     /// <param name="clicked">The press was on that same slot: the slot's own click comes before the turn test (0x57DC60).</param>
     /// <param name="otherTurn">Another critter has the turn.</param>
-    [OriginalFunction(0x57E8D0, OriginalFunctionScope.Partial)]
     public static HeldCursorReleaseKind Decide(bool counted, bool twin, bool left, bool overBar, bool overSlot, bool clicked, bool otherTurn) =>
         otherTurn && !(left && clicked) ? HeldCursorReleaseKind.None
         : counted || twin ? HeldCursorReleaseKind.PutBack

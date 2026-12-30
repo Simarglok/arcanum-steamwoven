@@ -39,6 +39,9 @@ internal interface ICursorItemPort : IInventoryWindowPort
     /// <summary>Whether the point is on the top or the bottom bar.</summary>
     bool OutsideGameViewWindow(Vector2 at);
 
+    /// <summary>Whether the point is the game view's own: no bar, window or black takes a button there.</summary>
+    bool OnGameView(Vector2 at);
+
     /// <summary>The hero's goal runs; null without them.</summary>
     AreaHeroRunsHost? HeroRunsHost();
     /// <summary>Whether the hero's throw swing plays.</summary>
@@ -210,8 +213,11 @@ internal sealed class ViewerCursorItem(ViewerScene scene, ICursorItemPort client
     internal bool GameCursorReleased(bool left, Vector2 at, int? slot, bool clicked)
     {
         if (_gameCursorItem is not { } held || GameCursorThrowPending || _client.WorldModal || _client.ConversationOpen || left && _client.OnMessageScroll(at)) return false;
+        var overBar = _client.OutsideGameViewWindow(at);
+        // The black beside the picture and a panel over the world are no part of the original's screen.
+        if (!overBar && slot is null && !_client.OnGameView(at)) return false;
         var (counted, twin) = (held.Count is not null, held.Owner.QueryHotkeyHoldsSameKind(held.Item));
-        var kind = HeldCursorRelease.Decide(counted, twin, left, _client.OutsideGameViewWindow(at), slot is not null, clicked, _client.AnotherHasTheTurn);
+        var kind = HeldCursorRelease.Decide(counted, twin, left, overBar, slot is not null, clicked, _client.AnotherHasTheTurn);
         if (kind == HeldCursorReleaseKind.Drag) _gameCursorItem = held with { Dragged = true };
         else if (kind == HeldCursorReleaseKind.Put) PutOnEntry(held, slot!.Value);
         else if (kind == HeldCursorReleaseKind.PutBack)

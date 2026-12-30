@@ -261,13 +261,15 @@ public partial class TerrainViewerApp
         if (_hotkeyDrag is not { } drag || _areaSession is not { } session || ReportModalOpen) return;
         var target = HotkeyBarRules.EntryAt(point.X, point.Y, compact);
         var drop = HotkeyBarRules.Drop(drag.Kind, drag.Entry, target, button == MouseButton.Left, _hotkeyDragsItem);
+        // The open inventory window takes a release of a held item with either button first (0x573850) and sounds it itself.
+        if (_hotkeyDragsItem && target is null && InventoryOpen && session.QueryHotkeys().Entries[drag.Entry].Item is { } released && _inventoryPanel!.TakeRelease(released, at)) { HideHotkeyBar(); return; }
         if (drop.Kind == HotkeyDropKind.Continue) return;
         _hotkeyDrag = null;
         _hotkeyBarView?.SetDrag(false, null);
         _hiddenHotkeys?.View.SetDrag(false, null);
         var dragged = drag.Kind == HotkeyDragSourceKind.Entry ? session.QueryHotkeys().Entries[drag.Entry] : drag.Payload!;
-        // The open inventory window takes a release of its own first (0x573850) and sounds it itself; anywhere else the item goes back to its entry (0x54DE50, 0x57F260).
-        if (drop.Kind == HotkeyDropKind.PutBack && InventoryOpen && _inventoryPanel!.TakeRelease(dragged.Item!, at)) { _hotkeyBarShown = null; return; }
+        // The world gets the same release (0x54DE50): its own action first, then the item goes back to its entry (0x57F260).
+        if (drop.Kind == HotkeyDropKind.PutBack && OnGameView(at)) WorldObservation(() => WorldRightRelease(at));
         GameSessionMutationResult? result = drop.Kind switch
         {
             HotkeyDropKind.Move => session.MoveHotkey(session.Version, drop.Source, drop.Target),
@@ -285,13 +287,16 @@ public partial class TerrainViewerApp
     /// <summary>A left press in the game view while an item entry is dragged throws the item (0x54DE50, 0x54ED30), which leaves its entry; true when the press was the game view's.</summary>
     private bool HotkeyDragPressed(InputEventMouseButton press)
     {
-        if (_hotkeyDrag is not { } drag || !_hotkeyDragsItem || !WorldClickInputOpen || OutsideGameViewWindow(press.Position)
-            || _areaSession is not { } session || session.QueryHotkeys().Entries[drag.Entry].Item is not { } item) return false;
+        if (_hotkeyDrag is not { } drag || !_hotkeyDragsItem || !OnGameView(press.Position) || _areaSession is not { } session
+            || session.QueryHotkeys().Entries[drag.Entry].Item is not { } item) return false;
         if (!_cursorItem.ThrowDragged(item, () => WorldRouteClick(press.Position, press.CtrlPressed, press.AltPressed, press.ShiftPressed))) return true;
         HideHotkeyBar();
         if (GameCursorThrowPending) session.ClearHotkey(session.Version, drag.Entry);
         return true;
     }
+
+    // The point is the game view's own: no bar, window or other control takes a button there (the bar's view sees the mouse before them).
+    private bool OnGameView(Vector2 at) => WorldClickInputOpen && GetViewport().GetVisibleRect().HasPoint(at) && !OutsideGameViewWindow(at) && !WindowAboveCovers(this, int.MinValue, at);
 
     private protected void ShowSameKindOnBar() => PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover,
         (_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).Text(AreaGameBarTexts.SameKindOnBarMessage)), "same kind on the bar");

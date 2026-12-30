@@ -86,7 +86,16 @@ public partial class ViewerToolsApp
             WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
         }
         require(WorldClickInputOpen, $"the game view takes a press (focused={_worldFocused} gameView={GameViewModeOpen} uiFocus={WorldUiFocus} plan={_readyActorPlan is not null} gate={_worldGate.IsOpen})");
-        var ground = GetViewport().GetVisibleRect().Size * new Vector2(.5f, .35f);
+        // The world acts on the right release that ends a drag over it, as on any other: combat mode ends (0x54DE50).
+        void PressR() { foreach (var down in new[] { true, false }) InputWorld(new InputEventKey { Keycode = Key.R, PhysicalKeycode = Key.R, Pressed = down }); }
+        if (!HeroInCombatMode) PressR();
+        require(HeroInCombatMode, "R entered combat mode");
+        var ground = GetViewport().GetVisibleRect().Size * new Vector2(.45f, .6f);
+        _itemSounds.Clear();
+        button(view.SlotCentreForSelfTest(5), MouseButton.Right, true);
+        button(ground, MouseButton.Right, false);
+        require(!HeroInCombatMode && On(5) && _hotkeyDrag is null, $"the release ended combat mode and the item is on its entry: {_combatModeNotice}");
+        RequireHeardItemSounds("a drag that ended over the world in combat mode", $"drop {item}");
         _itemSounds.Clear();
         button(view.SlotCentreForSelfTest(5), MouseButton.Right, true);
         button(ground, MouseButton.Left, true);
