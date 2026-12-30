@@ -127,7 +127,7 @@ public partial class ViewerToolsApp
             // ARC-DEV-061: the smoke runner points GAME_SETTINGS_TEST_PATH into the smoke's own folder, so the store may have a file there,
             // but nothing is saved in it yet.
             Require((_gameSettingsStore is { Persistent: false } || !string.IsNullOrWhiteSpace(OS.GetEnvironment(GameSettingsStore.TestVariable)))
-                && _gameSettingsStore is { HasSaved: false } && _gameSettings == AreaGameSettings.Defaults,
+                && _gameSettingsStore is { HasSaved: false } && _gameSettings == AreaGameSettings.Defaults with { HdEffects = AreaGameSettings.Defaults.HdEffects with { Glow = false } }, // the smoke's own start turns the glow off
                 "an automated run starts at the original's defaults, with no file or only the isolated test file, nothing saved");
             Choose(12);
             var texts = _mainMenu!.OptionsTexts;
