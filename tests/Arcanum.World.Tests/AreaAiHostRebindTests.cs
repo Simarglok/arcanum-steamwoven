@@ -4,6 +4,7 @@ using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
 using Arcanum.World;
@@ -332,6 +333,26 @@ public sealed class AreaAiHostRebindTests
         CollectionAssert.AreEqual(new[] { f.A }, host.RunCompanions.ToArray());
         Assert.AreEqual(1, host.Regroup(f.Scene(0, Sector(0, 0), [NpcB(f)])));
         CollectionAssert.AreEquivalent(new[] { f.A, f.B }, host.Scene.Npcs.Select(n => n.Entity).ToArray());
+    }
+
+    private sealed class Ports : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
+    }
+
+    // The host's own bookkeeping asks for any run it steps, not for the main run: an NPC that only spreads out is not forgotten with its window.
+    [TestMethod]
+    [DataRow(GoalType.SpreadOut, true)]
+    [DataRow(GoalType.EyeCandy, false)]
+    public void A_window_move_keeps_an_npc_whose_only_run_is_a_spread_out(GoalType goal, bool kept)
+    {
+        using var f = Open();
+        var host = f.Build(f.Scene(0, Sector(0, 0), [NpcA(f), NpcB(f)]));
+        Assert.IsTrue(f.Session.StartGoal(new(f.A, GoalStarters.NoInterrupt, new GoalFrame(goal)), new Ports()).Started);
+        host.Rebind(f.Scene(0, Sector(0, 0), [NpcB(f)]));
+        Assert.AreEqual(kept, host.Scene.Npcs.Any(n => n.Entity == f.A));
     }
 
     [TestMethod]

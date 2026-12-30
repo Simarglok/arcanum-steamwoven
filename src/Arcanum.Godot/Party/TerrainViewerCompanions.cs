@@ -93,38 +93,23 @@ public partial class TerrainViewerApp
         if (failure != GameSessionFailure.None) GD.Print($"ARC-SCRIPT-4924 fallen companion cells not recorded failure={failure}");
     }
 
-    private (ObjectMark Session, long Revision)? _companionDeathChecked;
     private bool _rebuildingOnDeath;
-    private readonly HashSet<string> _rebuiltForDeath = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// ARC-SCRIPT-4934: a companion of the group that died in combat (the kill takes it out of the leader's followers, CW12) is left to the group only until the next rebuild; nothing else rebuilds it
-    /// at the death. So when the session changed and the group holds a dead companion, the group is built again at once: the body is recorded on the cell it died on and drawn (CW19, ARC-SCRIPT-4864
-    /// for a companion of another window), and its fall and bark play at the death in view (a companion known alive, ARC-SCRIPT-4924). Checked once per session revision.
+    /// ARC-SCRIPT-4934: a companion of the group that died, or one it left out as dead that is raised here, has the group built again at once (<see cref="AreaCompanionBodies.DeathsChanged"/>, which the quest kit asks
+    /// too): the body is recorded on the cell it died on and drawn (CW19, ARC-SCRIPT-4864 for a companion of another window), and its fall and bark play at the death in view (a companion known alive, ARC-SCRIPT-4924).
     /// </summary>
     private void RebuildGroupOnCompanionDeath(GameSessionOwner session)
     {
-        if (_rebuildingOnDeath || _areaCompanions is not { } group) return;
-        var stamp = (ObjectMark.Of(session), session.Version.Revision);
-        if (_companionDeathChecked == stamp) return;
-        _companionDeathChecked = stamp;
-        // A dead companion the rebuilt group still holds (a group kept without the dead filter) is rebuilt for once, not at every revision.
-        var fallen = group.Companions.Where(c => CompanionFallen(session, c)).Select(c => c.Entity).ToHashSet(StringComparer.Ordinal);
-        // ARC-WORLD-5729, ARC-COMBAT-6497: one that was dead when the group was built and is raised here is a companion of the group again, on its home map as on another.
-        if (InventoryActive) fallen.UnionWith(CompanionBodies.Raised(session, new(CurrentAreaMap), SpeakerDead));
-        _rebuiltForDeath.IntersectWith(fallen);
-        if (fallen.All(_rebuiltForDeath.Contains)) return;
-        _rebuiltForDeath.UnionWith(fallen);
+        if (_rebuildingOnDeath || !CompanionBodies.DeathsChanged(session, new(CurrentAreaMap), c => CompanionFallen(session, c), InventoryActive ? SpeakerDead : null)) return;
         _rebuildingOnDeath = true;
         // The others go on from where they stand: the new group starts each companion on its recorded cell.
         try { RecordAreaCompanions("a companion died or was raised"); BindAreaCompanions(); }
         finally { _rebuildingOnDeath = false; }
-        _rebuiltForDeath.IntersectWith(_areaCompanions?.Companions.Where(c => CompanionFallen(session, c)).Select(c => c.Entity) ?? []); // One the new group left out dead may be raised at once.
-        _companionDeathChecked = (ObjectMark.Of(session), session.Version.Revision);
+        CompanionBodies.BuiltForDeaths(session, c => CompanionFallen(session, c));
     }
 
-    private bool CompanionFallen(GameSessionOwner session, AreaCompanion c) =>
-        _combatHost?.Build(session, c.Entity).Combat is { } combat && session.QueryLife(combat.Target).View is { } life && life.Status.IsDead;
+    private bool CompanionFallen(GameSessionOwner session, AreaCompanion c) => AreaCompanionBodies.Fallen(session, _combatHost, c);
 
     /// <summary>ARC-SCRIPT-4924: the living companions of the group as it stands are remembered (after a group is bound, and when a map and session are first shown).</summary>
     private protected void NoteLivingCompanions()

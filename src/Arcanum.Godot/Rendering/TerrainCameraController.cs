@@ -66,6 +66,11 @@ public sealed class TerrainCameraController
     public double ZoomScale { get; set; } = 1;
     /// <summary>ARC-UI-2936: screen pixels the camera's focus (the actor) stands above the viewport's centre: in the Original look the play view is the 400-unit band between the strips, whose middle is above the screen's.</summary>
     public double ViewShift { get; set; }
+    /// <summary>Screen pixels the picture stands higher than the view says, for as long as something is open that covers its lower part. The view itself (<see cref="State"/>) does not change, so nothing has to be put back.</summary>
+    public double Lift { get; private set; }
+    public void SetLift(double pixels) { if (Lift == pixels) return; Lift = pixels; Apply(); }
+    /// <summary>How far the picture can be lifted before the ground ends at the lower edge.</summary>
+    public double LiftRoom(Vector2 viewport) => _bounds is not { } b ? 0 : Math.Max(0, ((double)b.Y + b.Height - _state.Y) * _state.Zoom * ZoomScale - viewport.Y / 2 - ViewShift);
     /// <summary>ARC-UI-2936: the screen height of the play view the world is seen through (the 400-unit band between the strips in the Original look); 0 = the whole viewport. The map edge clamp uses it, so the hero can reach the
     /// map's edge inside the play view instead of stopping 100 world pixels short under a strip.</summary>
     public double PlayHeight { get; set; }
@@ -179,7 +184,7 @@ public sealed class TerrainCameraController
     {
         var zoom = _state.Zoom * ZoomScale;
         _camera.Position = new Vector2((float)_state.X, (float)_state.Y); _camera.Zoom = Vector2.One * (float)zoom;
-        _camera.Offset = new Vector2(0, (float)(ViewShift / zoom));
+        _camera.Offset = new Vector2(0, (float)((ViewShift + Lift) / zoom));
     }
     /// <summary>Applies a changed <see cref="ZoomScale"/> to the camera at once.</summary>
     public void ReapplyZoom() => Apply();

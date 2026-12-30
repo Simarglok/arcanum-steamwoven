@@ -176,6 +176,9 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
 
     AreaConversationPanel? IViewerPadPort.Talk => _conversationPanel;
     Vector2? IViewerPadPort.TalkSpeaker => DialogBubbleOwner() is { } speaker && TextAnchor(speaker) is { } at ? at - new Vector2(0, TextBubbleRules.OverHead * AreaGameBarPanel.ScreenScale(GetViewport().GetVisibleRect().Size)) : null;
+    (Vector2 Hero, Vector2 Speaker)? IViewerPadPort.TalkFeet => DialogBubbleOwner() is { } speaker && TextAnchor(speaker) is { } at && TextAnchor(HeroFloater) is { } hero ? (hero, at) : null;
+    double IViewerPadPort.WorldLift { get => _camera?.Lift ?? 0; set => _camera?.SetLift(value); }
+    double IViewerPadPort.WorldLiftRoom => _camera?.LiftRoom(WorldViewport) ?? 0;
     void IViewerPadPort.LeaveChoice() => _pad._choice.Leave();
     bool IPadWorldHost.WeaponReady => HeroInCombatMode;
     bool IPadWorldHost.MayTurnWeapon => CombatModeActive && _areaSession?.QueryHero() is not null && HeroDownState() is (false, false);
@@ -200,7 +203,8 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     Vector2 IViewerPadPort.ViewSize => GetViewport().GetVisibleRect().Size;
     void IViewerPadPort.AddLayer(CanvasLayer layer) => AddChild(layer);
     void IViewerPadPort.SyncPointer() => SyncPointer();
-    bool IViewerPadHudPort.HudFits => _readyArea is not null && _readyMode == TerrainViewerMode.Area && _areaSession?.QueryHero() is not null && !(PaletteOpen || AnyWindowOpen || SaveListOpen || MainMenuOpen) && !_orderLine.IsOpen && _followerPortraits is not { MenuShown: true }
+    bool IViewerPadHudPort.WindowOpen => AnyWindowOpen || SaveListOpen || MainMenuOpen;
+    bool IViewerPadHudPort.StripsMayGo => _readyArea is not null && _readyMode == TerrainViewerMode.Area && _areaSession?.QueryHero() is not null && !PaletteOpen && !_orderLine.IsOpen && _followerPortraits is not { MenuShown: true }
         && (!ViewerAutomatedStorage.Automated || _gameBarForSelfTest);
     bool IViewerPadHudPort.HudWaits => TransitionFadePending || ReportModalOpen || HeroDeathCovering || MovieCovering;
     void IViewerPadHudPort.HudChanged() { if (_readyArea is null) return; SyncGameBar(); RefreshFollowerPortraits(); }

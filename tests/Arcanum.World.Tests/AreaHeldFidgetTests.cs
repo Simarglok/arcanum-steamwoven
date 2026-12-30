@@ -79,6 +79,39 @@ public sealed class AreaHeldFidgetTests
         Assert.AreEqual(1, f.Session.QueryGoals().RunsOf(f.A).Length);
     }
 
+    // The fidget start asks the main run (0x435BD0, 0x423300): a spread out run beside the done run hides nothing, a walk does.
+    [TestMethod]
+    [DataRow(GoalType.SpreadOut, true)]
+    [DataRow(GoalType.MoveToTile, false)]
+    public void A_done_run_beside_a_spread_out_is_followed_by_the_fidget_too(GoalType beside, bool held)
+    {
+        var (f, host, _) = Setup();
+        using var fixture = f;
+        host.EnterCombatMode(f.A);
+        host.InterruptAnimations(f.A);
+        GoalHandle Start(GoalType goal)
+        {
+            var started = f.Session.StartGoal(new(f.A, GoalStarters.NoInterrupt, new GoalFrame(goal)), new Ports());
+            Assert.IsTrue(started.Started);
+            return started.Handle!.Value;
+        }
+        var ending = Start(GoalType.Attack);
+        Start(beside);
+
+        host.IdleRestart(f.A, ending);
+        Assert.IsTrue(f.Session.InterruptGoal(ending, GoalInterruptRules.MaxLevel).Succeeded);
+        host.GoalStepClosed();
+
+        Assert.AreEqual(held, Held(f, f.A) is not null);
+    }
+
+    private sealed class Ports : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
+    }
+
     [TestMethod]
     public void An_auto_animator_gets_its_fidget_at_the_insert_and_not_back_after_an_outside_stop()
     {

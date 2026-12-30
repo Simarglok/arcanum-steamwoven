@@ -44,6 +44,9 @@ public sealed class AreaMessageLog
     /// <summary>How many stored entries were posted since the start, a repeat of the newest one too: whether an action told its result here.</summary>
     public int Posts { get; private set; }
 
+    /// <summary>How often the log was emptied, as for another game.</summary>
+    public int Clears { get; private set; }
+
     /// <summary>The entry posted last, whether it was stored and shown or not: what an action just told.</summary>
     public AreaMessageEntry? LastPosted { get; private set; }
 
@@ -229,6 +232,7 @@ public sealed class AreaMessageLog
     /// <summary>Empties the log (another session).</summary>
     public void Clear()
     {
+        Clears++;
         Array.Clear(_ring);
         _count = _head = _view = 0;
         _lastStored = null;
