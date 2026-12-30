@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Launcher;
 using Arcanum.Session.Launcher;
 using Godot;
 
@@ -41,12 +42,11 @@ public partial class ViewerToolsApp
         async Task Answer(LauncherUpdateLook look, string why)
         {
             await Asked(why);
-            const string waiting = "the look is under way";
             var behind = _startUpdate!.Behind;
             require(behind is null == _launcher is not null, "the look belongs to the launcher or to the game: " + why);
-            if (behind is null) _launcherPanel!._updateLine.Text = waiting;
+            var drawn = _launcherPanel?.UpdatesDrawn;
             answer.SetResult(look);
-            await LauncherWaitForSelfTest(() => behind?.IsCompleted ?? _launcherPanel!._updateLine.Text != waiting, "the look did not end after its answer: " + why, require);
+            await LauncherWaitForSelfTest(() => behind?.IsCompleted ?? _launcherPanel!.UpdatesDrawn != drawn, "the look did not end after its answer: " + why, require);
             if (behind is not null) await behind;
             AskedOnce(++answered, why);
             answer = new();
@@ -72,13 +72,13 @@ public partial class ViewerToolsApp
         await start(false);
         await Asked("on the launcher");
         require(!started() && _launcher is { Reason: LauncherShowReason.NewBuild, CanPlay: true } && _launcherPanel is { IsOpen: true, Update.State: LauncherUpdateState.Offered }
-                && _launcherPanel._updateAction is { Visible: true, Text: "Download and install" }, "the next start opens the launcher with the offer before any answer");
+                && _launcherPanel.SentenceForSelfTest("Download it") is not null, "the next start opens the launcher with the offer before any answer");
         await Answer(new(LauncherUpdateStatus.NoAnswer), "no answer on the launcher");
-        require(_launcherPanel!._updateAction.Visible && !Stored().FoundUpdate!.Answered, "without a network the offer stays; closing the window is no answer");
+        require(_launcherPanel!.SentenceForSelfTest("Download it") is not null && !Stored().FoundUpdate!.Answered, "without a network the offer stays; closing the window is no answer");
         await play();
         require(started() && Stored().FoundUpdate == new LauncherFoundUpdate(Build(28), true), "Play goes on to the game and answers the offer");
         await start(true);
-        _launcherPanel.ResetForSelfTest();
+        _launcherPanel!.ResetForSelfTest();
         require(Stored().FoundUpdate is null, "Reset settings clears the memory");
         await play();
         require(started() && Stored().FoundUpdate == new LauncherFoundUpdate(Build(28), true), "Play after it answers the offer again");
@@ -94,11 +94,11 @@ public partial class ViewerToolsApp
         require(_launcher is { Reason: LauncherShowReason.NewBuild }, "a newer build opens the launcher again");
         var quits = 0;
         _quitForSelfTest = _ => quits++;
-        ((Button)_launcherPanel!._contents.FindChild("Quit", owned: false)).EmitSignal(BaseButton.SignalName.Pressed);
+        _launcherPanel!.PressForSelfTest(new(LauncherSpot.Quit));
         _quitForSelfTest = null;
         require(quits == 1 && Stored().FoundUpdate!.Answered, "Quit answers the offer too");
         await Answer(new(LauncherUpdateStatus.Done), "a withdrawn build");
-        require(Stored().FoundUpdate is null && _launcher!.Settings.FoundUpdate is null && !_launcherPanel._updateAction.Visible, "a withdrawn build is forgotten");
+        require(Stored().FoundUpdate is null && _launcher!.Settings.FoundUpdate is null && _launcherPanel.SentenceForSelfTest("Download it") is null, "a withdrawn build is forgotten");
 
         DropPanel(); // the stand-in for Quit left the screen open
         Store(settings => settings with { FoundUpdate = new(Build(29), false), LookForUpdates = false });

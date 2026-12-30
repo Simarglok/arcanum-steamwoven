@@ -73,7 +73,21 @@ public static partial class LauncherModel
         {
             Lines = lines, Heading = folders?.Where ?? "", First = lines.Count == 0 ? new(LauncherSpot.Tab, (int)Above(page)) : new(LauncherSpot.Line, Line: first),
             Said = folders is not null ? folders.Remark : page == LauncherPage.Steam && state.Screen.Notice is null ? state.Screen.SteamRemark
-                : state.HdProblem.Length > 0 && page is (LauncherPage.Screen or LauncherPage.Hd or LauncherPage.HdEffects or LauncherPage.HdFonts) ? Sentence(state.HdProblem) : state.Screen.Notice ?? "",
+                : page is LauncherPage.Screen or LauncherPage.Hd or LauncherPage.HdEffects or LauncherPage.HdFonts ? string.Join(' ', new[] { Sentence(state.HdProblem), state.Screen.Notice ?? "" }.Where(text => text.Length > 0)) : state.Screen.Notice ?? "",
+        };
+    }
+
+    /// <summary>The title over the details of what has the focus.</summary>
+    public static string TitleOf(LauncherPageView page, LauncherFocus focus)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return focus.Spot switch
+        {
+            LauncherSpot.Tab => NameOf((LauncherPage)focus.At),
+            LauncherSpot.Play => "Play starts",
+            LauncherSpot.Quit => "Quit",
+            LauncherSpot.Sentence => page.Sentences.ElementAtOrDefault(focus.At) is { } sentence ? sentence.Action?.Text.TrimEnd('…') ?? "To know" : "",
+            _ => page.Line(focus.Line)?.Name ?? page.Title,
         };
     }
 

@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Launcher;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.Data.Content;
 using Arcanum.Session;
@@ -80,30 +81,10 @@ public partial class ViewerToolsApp
         PrototypeCacheMount.Use(null);
         async Task Play() { _prepareTask = null; _launcherPanel!.PlayForSelfTest(); if (_prepareTask is { } task) await task; }
 
-        // ARC-UI-3432: the whole screen fits 1280x800; a lower viewport scrolls to the end of the help text.
-        async Task Layout(string state, bool fits = true)
-        {
-            var window = (SubViewport)GetViewport();
-            var was = window.Size;
-            foreach (var size in new Vector2I[] { new(1280, 800), new(800, 600), new(640, 400) })
-            {
-                window.Size = size;
-                _launcherPanel!.ScrollForSelfTest(false);
-                for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                var (panel, content, view) = _launcherPanel.LayoutForSelfTest();
-                var at = $"{state} at {size.X}x{size.Y}: panel {panel}, lines {content}, shown {view}";
-                Require(new Rect2(Vector2.Zero, size).Encloses(panel), "the panel stays inside the viewport, " + at);
-                Require(!fits || size.Y < 800 || content.X <= view.X + 1 && content.Y <= view.Y + 1 && _launcherPanel.LastLineShownForSelfTest(), "everything shows without scrolling, " + at);
-                Require(size.Y > 400 || content.Y > view.Y && !_launcherPanel.LastLineShownForSelfTest(), "a low viewport has more lines than it shows, " + at);
-                _launcherPanel.ScrollForSelfTest(true);
-                for (var frame = 0; frame < 2; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                Require(_launcherPanel.LastLineShownForSelfTest(), "scrolling reaches the end of the help text, " + at);
-            }
-            window.Size = was;
-            _launcherPanel!.ScrollForSelfTest(false);
-        }
+        Task Layout(string state) => LauncherFitsForSelfTest(_launcherPanel!, state, Require);
 
         await LauncherStartHoldForSelfTest(Require);
+        await LauncherScreenForSelfTest(directory, Require);
         // First run: no file, no candidate: the screen, without a folder, Play off.
         await Start(false);
         Require(_launcher is { Reason: LauncherShowReason.FirstRun } && _launcherPanel!.IsOpen && !_launcherPanel.PlayEnabledForSelfTest && started is null,
@@ -115,9 +96,7 @@ public partial class ViewerToolsApp
             "a non-game folder is named in words: " + Lines()[5]);
         await Play();
         Require(started is null, "Play does nothing without a ready folder");
-        // ARC-DEV-3581: how many lines the refused folder's path wraps into depends on the depth of the temporary folder (an export nests it
-        // deeper), so that path only has to stay in the panel and scroll; the 1280x800 fit is required of the drive root, refused as well.
-        await Layout("a refused temporary folder", fits: false);
+        await Layout("a refused temporary folder");
         _launcherPanel.ChooseForSelfTest(System.IO.Path.GetPathRoot(empty)!);
         Require(!_launcherPanel.PlayEnabledForSelfTest && Lines()[5].StartsWith("Not a game folder the game can open: no tig.dat here", StringComparison.Ordinal),
             "the drive root is refused in words: " + Lines()[5]);
@@ -187,7 +166,7 @@ public partial class ViewerToolsApp
         var unpacked = System.IO.Path.Combine(directory, "unpacked");
         _launcherUnpackerForSelfTest = () => null;
         _launcherPanel!.InstallRequestForSelfTest();
-        Require(Lines()[5].Contains("innoextract", StringComparison.Ordinal) && Lines()[7] == "Installer: idle, install on",
+        Require(Lines()[5].Contains("innoextract", StringComparison.Ordinal) && Lines()[7] == "Installer: idle",
             "without the tool the screen says how to get it: " + Lines()[5]);
         byte[] exe = [1, 2, 3, 4, 5];
         var blockExtract = false;
@@ -220,14 +199,14 @@ public partial class ViewerToolsApp
         Task Idle() => LauncherWaitForSelfTest(() => !_launcher!.Busy, "the unpack did not end", Require);
         var folderBefore = _launcher!.Folder?.Path;
         _launcherPanel.InstallForSelfTest(installer, unpacked);
-        Require(_launcher is { Busy: true, CanPlay: false } && Lines()[7] == "Installer: unpacking, install off, cancel shown" && !_launcherPanel.PlayEnabledForSelfTest,
+        Require(_launcher is { Busy: true, CanPlay: false } && Lines()[7] == "Installer: unpacking, cancel shown" && !_launcherPanel.PlayEnabledForSelfTest,
             "while unpacking Play and the install button are off: " + string.Join(" | ", Lines()));
         _launcherPanel.ChooseForSelfTest(game);
         await Play();
         Require(started is null && _launcher!.Folder?.Path == folderBefore, "no folder is chosen and Play does nothing while unpacking");
         await Idle();
         Require(_launcher is { Busy: false, CanPlay: true } && _launcher.Folder?.Path == unpacked
-                && Lines()[5].StartsWith("Unpacked the GOG installer into", StringComparison.Ordinal) && Lines()[7] == "Installer: idle, install on",
+                && Lines()[5].StartsWith("Unpacked the GOG installer into", StringComparison.Ordinal) && Lines()[7] == "Installer: idle",
             "the unpacked folder is chosen: " + string.Join(" | ", Lines()));
         await Play();
         Require(started?.GameRoot is { } unpackedRoot && System.IO.Path.GetFullPath(unpackedRoot) == unpacked && Stored().GameRoot == started.GameRoot,
@@ -267,7 +246,7 @@ public partial class ViewerToolsApp
         await LauncherWaitForSelfTest(() => _launcher?.Notice?.Contains("312/1423", StringComparison.Ordinal) ?? false, "the preparation's progress did not arrive", Require);
         Require(_launcher is { Busy: true, Preparing: true, CanPlay: false } && !_launcherPanel.PlayEnabledForSelfTest && started is null && _launcherPanel.IsOpen
                 && Lines()[5].StartsWith("Preparing the game data from your Arcanum.exe (first start only", StringComparison.Ordinal)
-                && Lines()[7] == "Installer: unpacking, install off, cancel shown" && _launcherPanel.CancelTextForSelfTest() == "Cancel",
+                && Lines()[7] == "Installer: unpacking, cancel shown",
             "while the game data is prepared the screen is busy with the progress and a Cancel: " + string.Join(" | ", Lines()));
         Require(!Lines()[5].Contains("run Arcanum.exe", StringComparison.OrdinalIgnoreCase) && !Lines()[5].Contains("start Arcanum.exe", StringComparison.OrdinalIgnoreCase),
             "the screen never tells the player to run the original");
@@ -328,8 +307,8 @@ public partial class ViewerToolsApp
         Require(Lines()[19] == "Monitor: hidden", "one monitor: " + Lines()[19]);
         var two = screens = [screens[0], LauncherScreenInfo.Create(1, "DELL U2720Q", 3024, 0, 2, new(3024, 50, 3840, 2110))];
         await Start(true);
-        Require(_launcherPanel.MonitorsForSelfTest().SequenceEqual([LauncherMonitors.SystemText, "Built-in Display", "DELL U2720Q"]) && Lines()[19] == "Monitor: " + LauncherMonitors.SystemText,
-            "two monitors: " + string.Join(" | ", _launcherPanel.MonitorsForSelfTest()));
+        Require(_launcherPanel.ChoicesForSelfTest(LauncherPage.Screen, LauncherLineId.Monitor).SequenceEqual([LauncherMonitors.SystemText, "Built-in Display", "DELL U2720Q"]) && Lines()[19] == "Monitor: " + LauncherMonitors.SystemText,
+            "two monitors: " + string.Join(" | ", _launcherPanel.ChoicesForSelfTest(LauncherPage.Screen, LauncherLineId.Monitor)));
         _launcherPanel.MonitorForSelfTest(2);
         Require(Lines()[19] == "Monitor: DELL U2720Q" && Stored().Display.Monitor == two[1].Choice, "the choice shows and is stored at once: " + Lines()[19]);
         _launcherPanel.ChooseForSelfTest(game);
@@ -354,14 +333,13 @@ public partial class ViewerToolsApp
         string[] windowLines = ["Window: Fullscreen", "Window: Fullscreen (Windowed)", "Window: Windowed"];
         var ownLine = windowLines[ViewerFullscreen.Line(LauncherDisplay.Default, OS.GetName())];
         Require(Lines()[21] == ownLine, "fullscreen is the default: " + Lines()[21]);
-        Require(_launcherPanel.WindowFocusForSelfTest() == ("Window0", nameof(RuleMode.Original)), "keys and the pad reach the line from the rules: " + _launcherPanel.WindowFocusForSelfTest());
         foreach (var (line, chosen) in new[] { (1, LauncherFullscreenKind.Borderless), (0, LauncherFullscreenKind.Exclusive), (2, LauncherFullscreenKind.Exclusive) })
         {
             _launcherPanel.PressWindowForSelfTest(line);
             Require(Lines()[21] == windowLines[line], "the line shows the choice: " + Lines()[21]);
             _launcherPanel.ChooseForSelfTest(game);
             await Play();
-            Require(Stored().Display is { } display && display.Kind == chosen && display.WindowMode == (line == 2 ? LauncherWindowMode.Windowed : LauncherWindowMode.Fullscreen),
+            Require(Stored().Display is { } display && (display.Kind ?? ViewerFullscreen.Kind(null, OS.GetName())) == chosen && display.WindowMode == (line == 2 ? LauncherWindowMode.Windowed : LauncherWindowMode.Fullscreen),
                 "Play stored the choice, and a window keeps the kind for F11: " + Stored().Display);
             await Start(true);
             Require(Lines()[21] == windowLines[line], "the stored choice is shown: " + Lines()[21]);
@@ -384,7 +362,7 @@ public partial class ViewerToolsApp
         {
             string[] HdLines() => [.. Lines()[8..10]];
             await Start(true);
-            Require(HdLines().SequenceEqual(["HD: Off", "HD pack: Auto"]) && _launcherPanel.HdEnabledForSelfTest() && Lines()[11] == "World zoom: hidden",
+            Require(HdLines().SequenceEqual(["HD: Off", "HD pack: Auto"]) && Lines()[11] == "World zoom: hidden",
                 "the HD lines default to Off, Auto and the world zoom row is hidden while HD is Off (an old visual profile line alone does not turn HD on): " + string.Join(" | ", HdLines()) + " | " + Lines()[11]);
             // The HD line is the launcher's only switch: H over the screen changes nothing, also in a run that may switch. (ARC-UI-6534)
             {
@@ -398,35 +376,6 @@ public partial class ViewerToolsApp
             Require(Lines().Length == 22 && Lines()[20] == "Screen: hidden" && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
                 "the launcher has one HD row, no HD graphics, HD interface or HD lighting line: " + Lines().Length);
             Require(Lines()[15] == "HD text font: hidden", "the HD text font row is hidden while HD is Off: " + Lines()[15]);
-            if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_HD_SHOT") is { Length: > 0 } offShot)
-            {
-                var offWindow = (SubViewport)GetViewport();
-                var offWas = offWindow.Size;
-                offWindow.Size = new(1280, 800);
-                for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                using var offImage = offWindow.GetTexture().GetImage();
-                Require(offImage.SavePng(System.IO.Path.ChangeExtension(offShot, null) + "-hd-off.png") == Error.Ok, "the HD Off launcher screenshot was not written");
-                // ARC-UI-5789: the same screen with one monitor attached, and with two and the list open.
-                async Task MonitorShot(string name)
-                {
-                    for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                    using var image = offWindow.GetTexture().GetImage();
-                    Require(image.SavePng(System.IO.Path.ChangeExtension(offShot, null) + name) == Error.Ok, "a monitor screenshot was not written");
-                }
-                screens = [two[0]];
-                await Start(true);
-                await MonitorShot("-monitor-one.png");
-                screens = two;
-                await Start(true);
-                offWindow.GuiEmbedSubwindows = true; // the open list is a window of its own, drawn into the picture only when embedded
-                _launcherPanel.OpenMonitorsForSelfTest();
-                await MonitorShot("-monitor-two-open.png");
-                _launcherPanel.CloseMonitorsForSelfTest();
-                offWindow.GuiEmbedSubwindows = false;
-                offWindow.Size = offWas;
-            }
             _launcherPanel.HdForSelfTest(true);
             Require(Lines()[15].StartsWith("HD text font: ", StringComparison.Ordinal) && Lines()[15] != "HD text font: hidden", "the HD text font row shows with HD On: " + Lines()[15]);
             _launcherPanel.HdTextFontForSelfTest(HdTextFontChoice.GrenzeSemiBold);
@@ -438,28 +387,9 @@ public partial class ViewerToolsApp
             await LauncherHdArchiveForSelfTest(gameSettingsPath, Require);
             await LauncherDoublePressForSelfTest(Require);
             await LauncherQuestionForSelfTest(Require);
-            LauncherModelForSelfTest(Require);
-            // ARC-UI-4332: a graphics run names a file (ARC_LAUNCHER_HD_SHOT, smoke only) to keep the screen with HD On, the default choice and the drop-down of the HD text font line open.
-            if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_HD_SHOT") is { Length: > 0 } hdShot)
-            {
-                var shotWindow = (SubViewport)GetViewport();
-                var shotWas = shotWindow.Size;
-                shotWindow.Size = new(1280, 800);
-                _launcherPanel.HdTextFontForSelfTest(HdTextFontChoice.Alegreya);
-                for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                _launcherPanel._pages.Turn(2);
-                _launcherPanel._fonts._text.ShowPopup();
-                for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                using var shotImage = GetViewport().GetTexture().GetImage();
-                Require(shotImage.SavePng(hdShot) == Error.Ok, "the HD launcher screenshot was not written");
-                shotWindow.Size = shotWas;
-                _launcherPanel._pages.Turn(0);
-                _launcherPanel.HdTextFontForSelfTest(HdTextFontChoice.GrenzeSemiBold);
-            }
-            _launcherPanel.SteamGuideForSelfTest();
-            await SteamStepsFit("HD On with the world zoom row", Require);
-            _launcherPanel.SteamGuideForSelfTest();
+            _launcherPanel.Open(LauncherPage.Steam);
+            await SteamStepsFit("HD On", Require);
+            _launcherPanel.Open(LauncherPage.Game);
             Require(new GameSettingsStore(false).Load() is { HdInterface: true, HdPackSource: HdPackSourceMode.GameFolder }, "each choice was saved at once in the one settings file");
             Require(System.IO.File.ReadAllText(gameSettingsPath).Contains("hd=1", StringComparison.Ordinal) && System.IO.File.ReadAllText(gameSettingsPath).Contains("visual profile=hd", StringComparison.Ordinal),
                 "the hd line is written and the old lines stay in place");
@@ -467,7 +397,7 @@ public partial class ViewerToolsApp
             System.IO.File.AppendAllText(gameSettingsPath, "generated interface=1\n");
             Require(new GameSettingsStore(false).Load() is { HdInterface: true, HdPackSource: HdPackSourceMode.GameFolder }, "an old generated interface line is read and ignored");
             // ARC-UI-3059: the world zoom row (Auto by default, read with HD On): 1x is always offered and is saved at once; a step that does not exist is refused; Auto clears it.
-            Require(Lines()[11] == "World zoom: Auto" && _launcherPanel.HdWorldZoomEnabledForSelfTest().Contains("Auto") && _launcherPanel.HdWorldZoomEnabledForSelfTest().Contains("1x"), "the zoom row shows Auto and offers 1x: " + Lines()[11]);
+            Require(Lines()[11] == "World zoom: Auto" && _launcherPanel.ChoicesForSelfTest(LauncherPage.Screen, LauncherLineId.WorldZoom, offered: true).Contains("Auto") && _launcherPanel.ChoicesForSelfTest(LauncherPage.Screen, LauncherLineId.WorldZoom, offered: true).Contains("1x"), "the zoom row shows Auto and offers 1x: " + Lines()[11]);
             _launcherPanel.HdWorldZoomForSelfTest(1);
             Require(Lines()[11] == "World zoom: 1x" && new GameSettingsStore(false).Load() is { WorldZoomStep: 1 }
                     && System.IO.File.ReadAllText(gameSettingsPath).Contains("world zoom=1", StringComparison.Ordinal), "1x is saved at once: " + Lines()[11]);
@@ -484,26 +414,16 @@ public partial class ViewerToolsApp
             _launcherPanel.HdScreenForSelfTest((HdScreen)7);
             Require(new GameSettingsStore(false).Load() is { HdScreen: HdScreen.Original }, "a screen that does not exist is refused");
             await Layout("HD On with the screen list");
-            if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_HD_SHOT") is { Length: > 0 } screenShot)
-            {
-                var shotWindow = (SubViewport)GetViewport();
-                var shotWas = shotWindow.Size;
-                shotWindow.Size = new(1280, 800);
-                _launcherPanel.HdTextFontForSelfTest(HdTextFontChoice.Alegreya);
-                for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                using var image = shotWindow.GetTexture().GetImage();
-                Require(image.SavePng(System.IO.Path.ChangeExtension(screenShot, null) + "-screen-43.png") == Error.Ok, "the picture with Original 4:3 was not written");
-                _launcherPanel.HdTextFontForSelfTest(HdTextFontChoice.GrenzeSemiBold);
-                shotWindow.Size = shotWas;
-            }
             _launcherPanel.HdScreenForSelfTest(HdScreen.Full);
             Require(Lines()[20] == "Screen: Full width" && new GameSettingsStore(false).Load() is { HdScreen: HdScreen.Full }, "Full width again: " + Lines()[20]);
             await LauncherEffectsForSelfTest(gameSettingsPath, Require);
             await LauncherFontsForSelfTest(Require);
             // The next launcher shows what was saved, and the start's own reading finds the same values.
             _gameSettings = AreaGameSettings.Defaults;
+            Require(_launcherPanel.Look == Arcanum.Presentation.Pad.PadLook.Usual, "the text has its usual size at first");
+            System.IO.File.AppendAllText(gameSettingsPath, "pad text=largest\npad margin=television\n");
             await Start(true);
+            Require(_launcherPanel.Look == new Arcanum.Presentation.Pad.PadLook(1.5, true), "the size of the text and the margin come from the game's options: " + _launcherPanel.Look);
             Require(HdLines().SequenceEqual(["HD: On", "HD pack: Game"]), "the next launcher shows the saved choices: " + string.Join(" | ", HdLines()));
             ConfigureGameSettings();
             Require(_gameSettings is { HdInterface: true, HdPackSource: HdPackSourceMode.GameFolder }, "the start reads the launcher's choices");
@@ -578,19 +498,20 @@ public partial class ViewerToolsApp
                 using var image = GetViewport().GetTexture().GetImage();
                 Require(image is not null && image.SavePng(full) == Error.Ok, "the launcher screenshot was not written");
                 // ARC-DEV-3515: the same screen with the Steam steps shown.
-                panel.SteamGuideForSelfTest();
+                panel.Open(LauncherPage.Steam);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 using var steam = GetViewport().GetTexture().GetImage();
                 Require(steam is not null && steam.SavePng(full[..^4] + "-steam.png") == Error.Ok, "the Steam steps screenshot was not written");
-                panel.SteamGuideForSelfTest();
             }
+            panel.Open(LauncherPage.Play);
             await LauncherEffectsSmokeAsync(Require);
             await LauncherFontsSmokeAsync(Require);
+            panel.Open(LauncherPage.Play);
             _prepareTask = null;
             // A on Play, as a player with nothing but a gamepad starts the game.
             foreach (var down in new[] { true, false })
             {
-                if (down) panel._contents.FindChildren("Play", "Button", true, false).OfType<Button>().Single().GrabFocus();
+                if (down) panel._view.Row(new(LauncherSpot.Play))!._button.GrabFocus();
                 GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = down, Device = SimulatedPadId });
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
