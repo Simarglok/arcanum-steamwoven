@@ -44,7 +44,7 @@ Folders: G is `src/Arcanum.Godot`, W `src/Arcanum.World`, P `src/Arcanum.Present
 | Attack a person | **There.** `AttackCritterClick(target, keys)` | Anybody can be attacked, not foes alone. A person who is no foe and a companion (the game asks for the left Alt) come with a question: a question of the pad, no rule |
 | Draw it nearer | **There.** Alt and click: `ImmediateAction` and `AreaHeroPull` (W `Combat/`), one cell, out of combat, a loose thing or a body | The same |
 | Without walking up | **There.** `Shift` of the request. Out of reach in a round the turn may be lost: `RefusedApproachEndsTurn`, by rule mode | The entry is grey out of reach, so the pad never loses a turn by it |
-| Orders | See [companions](#companions) | Leads there |
+| Orders | See [companions](#companions) | **Built:** "Give an order" at a companion leads there with this one chosen |
 
 Issue [#6602](https://github.com/Simarglok/arcanum-steamwoven/issues/6602). A held opens the menu, X only at the [names](#the-world-and-its-targets), because in the world X is the first of the slots ([prototype](prototype.md)). In a round the prototype shuts nearly everything. **The game wins:** a thing is picked up for 1 point, a chest, body or door used for 2 (`ActOnInventoryTarget`, `UseObjectCost`), so these entries stay and show their points. In combat mode the pointer sees through the dead and the companions unless Alt is held (`AreaHover.PickSeesThrough`), so the list of the pad is asked as with Alt, and only the press on the dead goes with Alt: at a chest or a door Alt means attack.
 
@@ -173,12 +173,12 @@ For a chance of success the word is "sure" at 100 and "too hard" at 0; for being
 
 | Part of the prototype | In the game today | What is built | Issue |
 | --- | --- | --- | --- |
-| Row of all with health | **There.** `QueryParty().Followers`, frames in G `Party/TerrainViewerCompanionOrders.cs` | The same order, without arrows | [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617), [#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599) |
-| An order to everyone | **There** for five: walk, attack, stay close, spread out, back off (`CompanionOrderRules.Preset`, F1 to F5). F6, follow, in Steamwoven only | The same. **Differs: "wait" for everyone does not exist** and is grey | [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617) |
-| An order to one | **There**, all eight entries: `FollowerMenuChosen` | Wait refuses for one whose mind is held, as now | [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617) |
-| Out of earshot | Followers farther than 10 cells hear nothing (`Reach`) | The row says so | [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617) |
-| Order with a target or a place | **Built.** Was bound to the pointer. `TryPendingOrder(screen)`; `IssueAreaOrder` behind it takes a tile or a target | Through the choice of a target | [#6610](https://github.com/Simarglok/arcanum-steamwoven/issues/6610), [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617) |
-| Orders in a round | **There** on the hero's own turn. **Differs:** walking is not refused | The game wins | [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617) |
+| Row of all with health | **There.** `QueryParty().Followers`, frames in G `Party/TerrainViewerCompanionOrders.cs` | **Built:** the same order, without arrows; more than six are scrolled | [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617), [#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599) |
+| An order to everyone | **There** for five: walk, attack, stay close, spread out, back off (`CompanionOrderRules.Preset`, F1 to F5). F6, follow, in Steamwoven only | **Built**, the same. **Differs: "wait" for everyone does not exist** and is grey, as the belongings and the sheet are. In Steamwoven "follow" calls those too who wait nearby, so the page opens while only they are there | [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617) |
+| An order to one | **There**, all eight entries: `FollowerMenuChosen` | **Built.** Wait refuses for one whose mind is held, as now | [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617) |
+| Out of earshot | Followers farther than 10 cells hear nothing (`Reach`) | **Built:** the row says so, and the orders to one who hears nothing are grey | [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617) |
+| Order with a target or a place | **Built.** Was bound to the pointer. `TryPendingOrder(screen)`; `IssueAreaOrder` behind it takes a tile or a target. The waiting order was for one follower alone; now it can be for everyone | **Built** through the choice of a target | [#6610](https://github.com/Simarglok/arcanum-steamwoven/issues/6610), [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617) |
+| Orders in a round | **There** on the hero's own turn. **Differs:** walking is not refused | The game wins. **Built** on D-pad down; the page of the turn will need LT before it | [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617) |
 
 ## HUD and menus
 

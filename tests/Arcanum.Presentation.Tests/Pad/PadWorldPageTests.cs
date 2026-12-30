@@ -26,6 +26,8 @@ public sealed class PadWorldPageTests
         public bool HasNear { get; set; }
         public bool NamesStand { get; set; }
         public Action? Names { get; set; }
+        public bool HasCompanions { get; set; }
+        public void OpenCompanions() => Done.Add("companions");
         public void OpenNames() => Names!();
         public bool AttacksNoFoe { get; set; }
         bool IPadTargetMenuPort.AttacksNoFoe(PadTargetOrder order) => AttacksNoFoe && order is PadTargetOrder.Act or PadTargetOrder.Attack;
@@ -300,6 +302,20 @@ public sealed class PadWorldPageTests
         Assert.AreEqual((0, PadLayer.World), (port.Done.Count, pad.Top));
         pad.Down(ControllerButtons.A).Wait(.5);
         Assert.AreEqual(port.Page!.Menu.Layer.Id, pad.Top);
+    }
+
+    [TestMethod]
+    public void Down_brings_the_companions_while_somebody_follows()
+    {
+        var (port, pad) = World();
+        pad.Press(ControllerButtons.DpadDown);
+        Assert.IsEmpty(port.Done);
+        port.HasCompanions = true;
+        Assert.AreEqual("A Talk, B Drop target, D-pad Down Companions", pad.Prompts);
+        pad.Press(ControllerButtons.DpadDown);
+        CollectionAssert.AreEqual(new[] { "companions" }, port.Done);
+        (port.HasOthers, port.HasNear) = (true, true);
+        Assert.AreEqual("", string.Join("; ", PadLayerCheck.Faults(port.Page!)), "there is room for every prompt");
     }
 
     [TestMethod]

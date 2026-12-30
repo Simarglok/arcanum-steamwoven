@@ -322,6 +322,9 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         _pad.OpenNames(_thing?.Key);
     }
 
+    public bool HasCompanions => _pad.Companions.Any;
+    public void OpenCompanions() => _pad.OpenCompanions(null);
+
     public void Choose() { if (_thing is { } thing && client.ActorCell() is { } hero) _target.Choose(thing.Key, hero, thing.Dead); }
 
     private void Tell(AreaObjectKey key, double now)
@@ -343,7 +346,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     private IReadOnlyList<PadTargetEntry> EntriesOf(PadNearThing thing)
     {
         var facts = menu.Facts(thing, KindOf(thing), AnswerOf(thing), Keys(thing),
-            client.PressHeld ? PadTargetWords.NotNow : client.AnotherHasTheTurn ? PadTargetWords.NotYourTurn : null, _lines.Count > 0);
+            client.PressHeld ? PadTargetWords.NotNow : client.AnotherHasTheTurn ? PadTargetWords.NotYourTurn : null, _lines.Count > 0) with { TakesOrders = _pad.Companions.EntityOf(thing.Key) is not null };
         return OnlyChooses ? PadTurnWords.Entries(facts, _pad.Turn.MenuOf(thing, asSeen: true)) : PadTargetMenu.Entries(facts);
     }
 
@@ -368,7 +371,9 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     {
         // The world may have changed since the word was drawn: then the press does nothing and the new word shows.
         _wordFor = null;
-        if (_thing is not { } thing || OnlyChooses && _pad.Turn.MenuOf(thing, asSeen: false).Refuses(order) is not null) return;
+        if (_thing is not { } thing) return;
+        if (order == PadTargetOrder.Orders) { if (_pad.Companions.EntityOf(thing.Key) is { } who) _pad.OpenCompanions(who); return; }
+        if (OnlyChooses && _pad.Turn.MenuOf(thing, asSeen: false).Refuses(order) is not null) return;
         ObjectPressOutcome outcome;
         var attacks = Attacks(order, thing);
         if (order == PadTargetOrder.Act)

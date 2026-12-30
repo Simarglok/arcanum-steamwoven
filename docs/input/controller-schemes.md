@@ -462,7 +462,7 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 
 #### The ten slots and the two last actions (ARC-GPAD-6611)
 
-- **The same records** as the keys 1 to 0 and the bar of the original (`QueryHotkeys`), in that order: 1 to 4 lie on X, Y, RB and RT, 5 to 10 on X, Y, RB, RT, A and B with LT. The two last actions lie on D-pad left and right with LT, the names of everything near on D-pad up. The game remembers as a last action only what was chosen from its lists of spells and skills, never what a slot did.
+- **The same records** as the keys 1 to 0 and the bar of the original (`QueryHotkeys`), in that order: 1 to 4 lie on X, Y, RB and RT, 5 to 10 on X, Y, RB, RT, A and B with LT. The two last actions lie on D-pad left and right with LT, the names of everything near on D-pad up, the companions on D-pad down. The game remembers as a last action only what was chosen from its lists of spells and skills, never what a slot did.
 - **In view** stand the four near ones, each with its button, its name and what is left of the thing, the fatigue a spell costs, or that it is a skill. The line **Near Slots** (page Video of the options, `near slots` in `arcanum.cfg`: `always`, `fight`; always by default) hides them outside a fight; their buttons work all the same.
 - **LT** held brings the others until it is let go; a tap (under 0.3 s) keeps them open for one use, and a second tap closes them. With Hold: Toggle every press counts as a tap. The world goes on under them and the left stick still walks; in a fight without rounds it stands still, as Pad Pause has it.
 - **A press** goes the way of the key (`PressHotkey`, `PressRecentAction`), so every guard, message and cost is the key's. What needs a target opens [the choice](#the-choice-of-a-target-arc-gpad-6610); there the slot's own button does what A does (the slots 5 to 8 with LT, and without it when LT was only tapped or Hold: Toggle is on), and another slot that chooses a target takes the place of the choice; prowling, or a thing that is put on, leaves it open with the slot that opened it. B always leaves, so slot 10 is confirmed with A. The rule of two quick presses holds for A and for the slots: the same button pressed again within `PadStack.QuietAfterA` does nothing when the slot did something and opened no choice, also when it is another slot by then (5 after a tap of LT, then 1).
@@ -524,8 +524,28 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **The lock** stands at every door, window and container and does not tell whether it is locked.
 - **An attack** readies the weapon first. On somebody who is no foe, or on a companion, it asks first, with the question of the target in the world; "Let be" leads back into the menu.
 - **In a round** the entries stay and show their points, as the game counts them for the pointer, the way included; "without walking up" counts the act alone. A follower's pick is grey then, because the game refuses his start in the hero's turn. In another's turn all but the look is grey.
-- **NOT READY:** the orders to companions ([#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617)).
+- **At a companion** "Give an order" leads to [the orders](#the-companions-and-their-orders-arc-gpad-6617) with this one chosen.
 - **Check:** `./arcanum smoke pr --stages pad-target-menu` (the variables of `pad-target` work here too), `PadTargetMenuTests`, `AreaObjectPressTests`.
+
+#### The companions and their orders (ARC-GPAD-6617)
+
+- **D-pad down** opens the page (`PadCompanionsPage`) over the world, which stands still; LT and D-pad down does the same. Both work in a turn too; once the page of the turn is built, down alone aims there and LT and down still opens the companions. It opens while somebody follows the hero, or waits near enough to be called.
+- **Who** stands at the left: "Everyone", then the companions in the order of the portraits (`QueryParty().Followers`), the summoned ones too, each with health and fatigue as number and column, "down", "poisoned" and "too far to hear" (over 10 cells). D-pad left and right choose one.
+- **What** stands at the right in the words of the game's own menu (`mes/follower_ui.mes`; a row it does not have is missing here too). Up and down choose, A orders and closes the page, B goes back.
+
+| Order | Mouse and keys | For everyone | For one |
+| --- | --- | --- | --- |
+| Walk, Attack | F1, F2; the menu at the portrait | the choice of a target | the choice of a target |
+| Stay Close, Spread Out, Back Off | F3, F4, F5; the menu | at once | at once |
+| Follow | F6, in Steamwoven alone | at once, those who wait nearby too; not there under the Original rules | the game has none |
+| Wait, Inventory, Character Sheet | the menu | grey, "choose one" | at once; the window opens |
+| Leave, move and the other typed words | the typed order | keyboard only | keyboard only |
+| Talk | a click on the portrait | | A at the companion in the world |
+
+- **No rule of its own.** An order to one is the press on the entry of the original's menu (`FollowerMenuChosen`), one to everyone the preset of the key (`OrderEveryone`, `CompanionOrderRules.Preset`). An order that waits for its target (`_pendingOrder`) may now be for everyone; the mouse never makes such a one. F1 to F6 are as they were.
+- **Grey** with its reason: another's turn, a hero who is down (walk and attack), a mind held by a spell (wait), belongings that do not open, and an order nobody would hear, which `CompanionOrderRules.PortraitReceiver` and `AllInReach` answer.
+- **After an order** the companion answers as always, and the pad tells beside the prompts what was ordered.
+- **Check:** `PadCompanionsPageTests`, `./arcanum smoke pr --stages pad`; `--env ARC_PAD_ORDERS_CAPTURE=PREFIX` saves pictures.
 
 #### The names of everything near (ARC-GPAD-6600)
 
@@ -618,7 +638,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
   the hero's side, the order of the bag. The hero's worn things are not on this screen: they are taken off in the bag first.
 - **A companion's belongings** (`PadPages.Belongings`) are the window of trade on a companion, where nothing has a price. LB and RB press its own buttons, which pass over those who refuse (0x575080); the line of names shows these grey.
 - **See Contents** (`AreaInventoryView.Contents`) is the same page with B alone.
-- **NOT READY:** the way to a companion's belongings with the pad comes with his orders ([#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617)), until then they open from a talk or with the mouse.
+- **The way** to a companion's belongings is [his orders](#the-companions-and-their-orders-arc-gpad-6617), or a talk.
 - **Check:** the stage `pad` in both rule modes, with HD on and off, where the right button must lead to the same places; `PadExchangePageTests`, `AreaExchangeForecastTests`.
 
 #### Pockets (ARC-GPAD-6609)

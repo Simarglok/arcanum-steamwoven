@@ -54,6 +54,9 @@ public interface IPadSlotsPort
     /// <summary>Says something beside the prompts for some seconds.</summary>
     void Tell(string text);
     void OpenNames();
+    /// <summary>Somebody can be given an order.</summary>
+    bool HasCompanions { get; }
+    void OpenCompanions();
 }
 
 /// <summary>The ten slots of the game under the thumbs: slots 1 to 4 lie on X, Y, RB and RT, 5 to 10 on X, Y, RB, RT, A and B with LT, and the two last actions on the D-pad with LT.</summary>
@@ -66,7 +69,7 @@ public static class PadSlots
     /// <summary>The game remembers here what was chosen from the list of the spells or of the skills, and not what a slot did.</summary>
     public const string NothingYet = "Nothing was chosen from the lists of spells and skills yet.";
 
-    private const double X = 984, Y = 758, Column = 282, Wide = 276, High = 72, LastX = 96, LastY = 694, Text = 22, Head = 48;
+    private const double X = 984, Y = 758, Column = 282, Wide = 276, High = 72, LastX = 96, LastY = 616, Step = 78, Text = 22, Head = 48;
 
     /// <summary>The buttons in the order of the slots; the first four are also those of the slots 1 to 4.</summary>
     private static readonly (ControllerButtons Button, PromptTrigger Trigger, double X, double Y)[] Thumb =
@@ -121,7 +124,8 @@ public static class PadSlots
     {
         if (port.Slots.Count == 0) return [];
         var elements = Enumerable.Range(Near, WithLast - Near).SelectMany(place => Element(port, place)).Concat(HeadElements(port, head)).ToList();
-        if (port.HasNames) elements.AddRange(Plate(port, "names", LastX + Column, LastY, ControllerButtons.DpadUp, PromptTrigger.None, "Nearby", "names", false));
+        if (port.HasNames) elements.AddRange(Plate(port, "names", LastX + Column, LastY - Step, ControllerButtons.DpadUp, PromptTrigger.None, "Nearby", "names", false));
+        if (port.HasCompanions) elements.AddRange(Plate(port, PadSlotsPage.Companions, LastX + Column, LastY + Step, ControllerButtons.DpadDown, PromptTrigger.None, "Companions", "orders", false));
         return elements;
     }
 
@@ -181,7 +185,7 @@ public static class PadSlots
 /// </summary>
 public sealed class PadSlotsPage(IPadSlotsPort port, Func<IPadLayers> layers, Func<PadHoldMode> holds) : IPadPage
 {
-    public const string Id = "slots", Close = "close", Names = "names";
+    public const string Id = "slots", Close = "close", Names = "names", Companions = "companions";
     /// <summary>LT let go before so many seconds is a tap.</summary>
     public const double Tap = .3;
 
@@ -189,7 +193,7 @@ public sealed class PadSlotsPage(IPadSlotsPort port, Func<IPadLayers> layers, Fu
     private bool _down, _used;
     private double _held;
 
-    public PadLayer Layer { get; } = new(Id, [.. PadSlots.Rows(PadSlots.Near, PadSlots.WithLast), PadLayer.Row(Names, "Nearby", ControllerButtons.DpadUp) with { Quiet = true }, PadLayer.Row(Close, "Close", PromptTrigger.Left) with { Quiet = true },
+    public PadLayer Layer { get; } = new(Id, [.. PadSlots.Rows(PadSlots.Near, PadSlots.WithLast), PadLayer.Row(Names, "Nearby", ControllerButtons.DpadUp) with { Quiet = true }, PadLayer.Row(Companions, "Companions", ControllerButtons.DpadDown) with { Quiet = true }, PadLayer.Row(Close, "Close", PromptTrigger.Left) with { Quiet = true },
         PadLayer.Row(PadLayer.Back, "Close", ControllerButtons.B) with { Quiet = true }]) { StickMovesFocus = false };
 
     /// <summary>The layer lies over the world.</summary>
@@ -237,14 +241,15 @@ public sealed class PadSlotsPage(IPadSlotsPort port, Func<IPadLayers> layers, Fu
         if (_used || holds() == PadHoldMode.Hold && _held >= Tap) layers().Close(Id);
     }
 
-    public bool Can(string action, string? focus) => action != Names || port.HasNames;
+    public bool Can(string action, string? focus) => action switch { Names => port.HasNames, Companions => port.HasCompanions, _ => true };
 
     public void Do(string action, string? focus)
     {
         _used = true;
         var held = _down;
-        if (!_down || action == Names) layers().Close(Id);
+        if (!_down || action is Names or Companions) layers().Close(Id);
         if (action == Names) port.OpenNames();
+        else if (action == Companions) port.OpenCompanions();
         else if (PadSlots.PlaceOf(action) is { } place) Press(place, held && holds() == PadHoldMode.Hold ? null : place, held);
     }
 }

@@ -29,6 +29,8 @@ public interface IPadWorldPort : IPadTargetMenuPort
     GlyphFamily Family { get; }
     /// <summary>Something near the hero can be named.</summary>
     bool HasNear { get; }
+    /// <summary>Somebody follows the hero, or waits near enough to be called.</summary>
+    bool HasCompanions { get; }
     /// <summary>The names stand at their things, that of the target too.</summary>
     bool NamesStand { get; }
 
@@ -36,6 +38,8 @@ public interface IPadWorldPort : IPadTargetMenuPort
     void Drop();
     /// <summary>Lays the names of what is near over the world.</summary>
     void OpenNames();
+    /// <summary>Opens the page of the companions with everyone chosen.</summary>
+    void OpenCompanions();
     void StopHero();
 }
 
@@ -58,7 +62,7 @@ public interface IPadWorldHost
 /// <summary>
 /// The world with the pad: the target with its name, what the game tells of it, its mark on the ground and what A does. A held opens the menu of the target. D-pad left and right take the next one, B stops
 /// a hero who walks by himself and else drops the target. The left stick pressed prowls or, when the player chose so, switches between walking and running;
-/// the right one goes to the next step of the zoom and, held, centres the view. D-pad up names everything near. X, Y, RB and RT are
+/// the right one goes to the next step of the zoom and, held, centres the view. D-pad up names everything near, down brings the companions. X, Y, RB and RT are
 /// the slots 1 to 4 and LT brings the others (<see cref="PadSlotsPage"/>). LB readies the weapon and puts it away.
 /// </summary>
 /// <param name="gait">What the switch changes.</param>
@@ -66,7 +70,7 @@ public interface IPadWorldHost
 /// <param name="slots">The slots; null: their buttons do nothing.</param>
 public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait gait, Func<PadGaitChoice> choice, PadSlotsPage? slots = null) : IPadPage
 {
-    public const string Act = "act", More = "more", Previous = "previous target", Next = "next target", Names = "names", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre", Six = "six more", Weapon = "weapon";
+    public const string Act = "act", More = "more", Previous = "previous target", Next = "next target", Names = "names", Companions = "companions", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre", Six = "six more", Weapon = "weapon";
     public const string Ready = "Weapon ready", Away = "Weapon away";
     /// <summary>For so many seconds after the last turn of a round LB does nothing: a second quick press was meant for that turn, where LB ended it.</summary>
     public const double Settles = .25;
@@ -79,7 +83,7 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
 
     public PadLayer Layer { get; } = new(PadLayer.World, [PadLayer.Row(Act, "Act", ControllerButtons.A, More, "More") with { AtRelease = true },
         PadLayer.Row(PadLayer.Back, "Drop target", ControllerButtons.B), PadLayer.Row(Weapon, Ready, ControllerButtons.LB), PadLayer.Row(Previous, "Previous", ControllerButtons.DpadLeft) with { Quiet = true }, PadLayer.Row(Next, "Next", ControllerButtons.DpadRight),
-        PadLayer.Row(Names, "Nearby", ControllerButtons.DpadUp),
+        PadLayer.Row(Names, "Nearby", ControllerButtons.DpadUp), PadLayer.Row(Companions, "Companions", ControllerButtons.DpadDown),
         PadLayer.Row(Prowl, "Prowl", ControllerButtons.L3) with { Quiet = true }, PadLayer.Row(Gait, "Walk or run", ControllerButtons.L3) with { Quiet = true },
         PadLayer.Row(Zoom, "Zoom", ControllerButtons.R3, Centre, "Centre") with { Quiet = true },
         .. PadSlots.Rows(0, PadSlots.Near), PadLayer.Row(Six, "Six more", PromptTrigger.Left) with { Quiet = true }])
@@ -120,6 +124,7 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
         Previous or Next => port.HasOthers,
         Names => port.HasNear,
         Weapon => host.MayTurnWeapon,
+        Companions => port.HasCompanions,
         Prowl => choice() == PadGaitChoice.Tilt,
         Gait => choice() == PadGaitChoice.Switch,
         Zoom or Centre => true,
@@ -143,6 +148,7 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
             case Next: port.Step(1); break;
             case Names: port.OpenNames(); break;
             case Weapon: if (_waits <= 0) host.TurnWeapon(); break;
+            case Companions: port.OpenCompanions(); break;
             case Prowl: host.Prowl(); break;
             case Gait: gait.Switch(); break;
             case Zoom: host.NextZoom(); break;

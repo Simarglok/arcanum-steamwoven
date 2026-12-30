@@ -11,7 +11,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPad"/> asks of the client.</summary>
-internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNotePort, IViewerPadSlotsPort, IViewerPadTurnPort
+internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNotePort, IViewerPadSlotsPort, IViewerPadTurnPort, IViewerPadCompanionsHost
 {
     ControlSchemeSettings Controls { get; }
     bool AutomatedVisualRun { get; }
@@ -67,6 +67,7 @@ internal sealed class ViewerPad
     internal readonly ViewerPadSlots _bar;
     private readonly PadSlotsPage _slots;
     private readonly PadTurnPage _turnPage;
+    private readonly PadCompanionsPage _companionsPage;
 
     public ViewerPad(ViewerScene scene, IViewerPadPort client, ViewerPadWorld world, ViewerPadChoiceAsks choice, ViewerPadHud hud, ViewerPadPages pages)
     {
@@ -74,6 +75,7 @@ internal sealed class ViewerPad
         _slots = new(_bar = new(scene, client, choice.Client, choice, this, world), () => Layers!, () => Controllers.Settings.Preferences.Holds);
         _choicePage = new(_choice = new(choice, world), _slots);
         Turn = new(scene, client, choice.Client, world);
+        _companionsPage = new(Companions = new(scene, client, client, choice.Client, this), () => Layers!);
         _menu = new(client);
         _typing = new([.. _menu.Fields, new PadNoteText(client)]);
         _pages.PartOf(this);
@@ -97,6 +99,9 @@ internal sealed class ViewerPad
 
     /// <summary>The hero's turn of a round.</summary>
     internal ViewerPadTurn Turn { get; }
+
+    /// <summary>Those who follow the hero, and the orders to them.</summary>
+    internal ViewerPadCompanions Companions { get; }
 
     /// <summary>The layers of the pad's interface.</summary>
     public PadStack Layers { get; }
@@ -333,7 +338,7 @@ internal sealed class ViewerPad
         if (Layers.Top == _worldPage.Question && !_worldPage.Question.Asked) _world.Ask(null);
         if (TargetMenuOpen && _world.Target is null) OpenTargetMenu(false);
         // With the mouse or a key in hand the player goes on without them.
-        if (!Plays) { Layers.Close(PadNamesPage.Id); Layers.Close(PadSlotsPage.Id); }
+        if (!Plays) { Layers.Close(PadNamesPage.Id); Layers.Close(PadSlotsPage.Id); Layers.Close(PadCompanionsPage.Id); }
         if (!_choice.Opens) _bar.ChoiceClosed();
         var choice = Plays && Layers.Layers[0] == _choicePage;
         _choice.Update(choice, ControllerNow);
@@ -344,7 +349,7 @@ internal sealed class ViewerPad
     internal void LeaveMap(bool windowMove)
     {
         if (windowMove) { _world.WindowMoved(); _choice.WindowMoved(); return; }
-        _world.Ask(null); OpenTargetMenu(false); Layers.Close(PadNamesPage.Id); _world.Clear(); Turn.Clear(); _choice.Close();
+        _world.Ask(null); OpenTargetMenu(false); Layers.Close(PadNamesPage.Id); Layers.Close(PadCompanionsPage.Id); _world.Clear(); Turn.Clear(); _choice.Close();
     }
 
     /// <summary>The question before an attack is open.</summary>
@@ -387,6 +392,16 @@ internal sealed class ViewerPad
     {
         Layers.Open(_names);
         _names.Begin(target);
+    }
+
+    /// <summary>The companions and their orders come.</summary>
+    /// <param name="who">Whom the orders are for at first; null: everyone.</param>
+    internal void OpenCompanions(string? who)
+    {
+        if (!Companions.Any) return;
+        _companionsPage.Begin(who);
+        Layers.Open(_companionsPage);
+        Layers.SetFocus(PadCompanionsPage.First);
     }
 
     /// <summary>What the pad's layers are drawn on; null until the first one is.</summary>
