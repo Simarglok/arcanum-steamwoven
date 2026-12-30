@@ -419,7 +419,7 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **A covered target** stays for 0.5 s after another body hides it (`PadTargetWeights.CoveredSeconds`), unless the hero, steered by the stick, faces another that is clearly better, as beside a target in view; one that is gone, dead, hidden or out of reach is lost at once.
 - **The plate** (`PadPlate`) covers neither the target, the hero, a text over a head nor the pad's HUD (its usual places, `PadWorldPage.HudPlaces`, and what it shows now) nor what a refused page tells, and keeps its side while that fits: over the target, over what stands there, under it, right, left.
 - **Cost** in a debug build in the town: 0.04 to 0.1 ms a frame. The word is asked again every 0.1 s and at once when the target, his death, the combat mode or the turn changes, because at a body the question takes 0.4 to 0.6 ms.
-- **NOT READY:** the bags and the rest of the world's buttons have no row yet; the slots have ([below](#the-ten-slots-and-the-two-last-actions-arc-gpad-6611)).
+- **NOT READY:** D-pad down, the orders to followers, has no row yet ([#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617)).
 - **Check:** `./arcanum smoke pr --stages pad-target`; `--env ARC_PAD_TARGET_CAPTURE=PREFIX` saves pictures, `ARC_PAD_TARGET_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_TARGET_HD=1` draws its interface in HD.
 
 #### Typing (ARC-GPAD-6623)
@@ -493,7 +493,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 #### Weapon ready, and the fight without rounds (ARC-GPAD-6616)
 
 - **LB in the world** does what the key R does (`AreaHeroCombatHost.ToggleCombatMode`), and its prompt says which: "Weapon ready" or "Weapon away". Under attack the game keeps the weapon ready, and its own line (`intgame.mes` 24) stands beside the prompts. When LB ended the last turn of a round, a second LB within 0.25 s does nothing: it was meant for that turn.
-- **With rounds on** the ready weapon begins one, and there LB ends the turn. No round of the game ends by itself, so with the marker at the hero and nobody near fighting him or his followers (`QueryCanExitCombatMode`) **B** is "Weapon away" and ends the rounds.
+- **With rounds on** the ready weapon begins one, and there LB ends the turn. No round of the game ends by itself, so with the marker at the hero and nobody near fighting him or his followers (`QueryCanExitCombatMode`) **B** is "Weapon away" and ends the rounds. A second quick B after one that let the target go does not.
 - **Without rounds** the target and A are those of calm play. In combat mode D-pad left and right go over the living, and over bodies, doors and things only where nobody lives nearby; the names (D-pad up) reach everything.
 - **Pad Pause** also holds real time while the six other slots are open in combat mode; in calm play the world goes on under them. The choice of a target holds it as before.
 - **Rounds on and off:** Options, Game, Default Combat Mode. No button of the pad switches them in the world.

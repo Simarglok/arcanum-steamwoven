@@ -67,7 +67,8 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
 
     private readonly PadTargetPlate _plate = new();
     private readonly PadStickSteps _marker = new();
-    private double _mine;
+    // The seconds since B let the target go: a second quick press of it was meant for that.
+    private double _mine, _letBe = double.PositiveInfinity;
     private PadQuestionPage? _question;
 
     public PadLayer Layer { get; } = new(PadPages.Turn, [PadLayer.Row(Self, string.Empty, ControllerButtons.A, PadWorldPage.Prowl, "Prowl") with { HeldToggles = true },
@@ -86,7 +87,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
         if (yes) EndTurn();
     }, ControllerButtons.LB);
 
-    private bool Leaves => Mine is { AtHero: true, MayLeave: true };
+    private bool Leaves => _letBe >= Settles && Mine is { AtHero: true, MayLeave: true };
 
     // The hero can act, and has for long enough that a press is meant for it.
     private PadTurnView? Mine => _mine >= Settles ? port.View : null;
@@ -152,7 +153,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
 
     private void EndTurn() { below.TurnEnded(); port.EndTurn(); }
 
-    public void Watch(PadFrame frame, double seconds) => _mine = port.View is null ? 0 : _mine + seconds;
+    public void Watch(PadFrame frame, double seconds) => (_mine, _letBe) = (port.View is null ? 0 : _mine + seconds, _letBe + seconds);
 
     public void Stick(Vec2 stick, double seconds) { if (_marker.Update(stick, seconds) is { } to && port.View is not null) port.MoveMarker(to); }
 
@@ -160,7 +161,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
 
     public bool GoBack()
     {
-        if (world.HeroWalks) world.StopHero(); else if (Leaves) host.TurnWeapon(); else port.Drop();
+        if (world.HeroWalks) world.StopHero(); else if (Leaves) host.TurnWeapon(); else { _letBe = 0; port.Drop(); }
         return true;
     }
 }

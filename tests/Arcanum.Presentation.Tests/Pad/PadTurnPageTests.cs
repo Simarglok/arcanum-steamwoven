@@ -181,6 +181,9 @@ public sealed class PadTurnPageTests
         pad.Press(B);
         Assert.AreEqual("let be", Done(world));
         turn.View = AtHero with { MayLeave = true };
+        pad.Quick(B);
+        Assert.AreEqual("", Done(world), "a second quick press was meant for the target");
+        pad.Wait(Settled);
         StringAssert.Contains(pad.Prompts, "B Weapon away");
         pad.Press(B);
         Assert.AreEqual("weapon", Done(world));
