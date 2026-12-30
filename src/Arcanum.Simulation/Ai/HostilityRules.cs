@@ -104,10 +104,10 @@ public static class HostilityRules
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(profile);
-        return Kos(world, Get(world, npc), candidate, false, profile);
+        return Kos(world, Get(world, npc), candidate, false, profile, []);
     }
 
-    private static KillOnSight Kos(IHostilityWorld world, HostilityCritter npc, string candidate, bool scanning, CombatAnomalyProfile profile)
+    private static KillOnSight Kos(IHostilityWorld world, HostilityCritter npc, string candidate, bool scanning, CombatAnomalyProfile profile, List<string> noBlow)
     {
         if (Check(world, npc, candidate, scanning, profile) != TargetValidity.Valid) return Ai.KillOnSight.No;
         if (!world.AllowsKillOnSight(npc.Id, candidate)) return Ai.KillOnSight.No;
@@ -131,7 +131,19 @@ public static class HostilityRules
         if (fight.State != DangerState.CombatFocus || fight.Source is not { } victim) return Ai.KillOnSight.No;
         // A stale handle (an object the world no longer knows) is protected by nobody.
         var defends = world.Find(victim) is { } v && Protect(world, npc, v) != Protection.No || npc.Guard && c.Monstrous && c.Leader is null;
-        return defends && Upset(world, npc, c, npc.Leader, profile) == UpsetReason.None ? Ai.KillOnSight.Guard : Ai.KillOnSight.No;
+        return defends && Upset(world, npc, c, npc.Leader, profile) == UpsetReason.None && AnswersLoner(world, npc, c, profile, noBlow) ? Ai.KillOnSight.Guard : Ai.KillOnSight.No;
+    }
+
+    // Between two leaderless critters a fight for itself or for another begins in Steamwoven alone (HS9), so the project decides how far that goes (ledger R6739-3): only while the NPC has a clear line
+    // or a way to the foe. One that answered a beast it hears behind a wall it cannot get round would stand at the wall for good, its focus on it, and refuse every talk.
+    // One scan asks once for each foe: those it found no way to are kept in noBlow.
+    private static bool AnswersLoner(IHostilityWorld world, HostilityCritter npc, HostilityCritter foe, CombatAnomalyProfile profile, List<string> noBlow)
+    {
+        if (profile.UpsetPartyMatchesMissingLeader || npc.Leader is not null || foe.Leader is not null || !foe.IsCritter) return true;
+        if (noBlow.Contains(foe.Id)) return false;
+        if (world.ComesToBlows(npc.Id, foe.Id)) return true;
+        noBlow.Add(foe.Id);
+        return false;
     }
 
     /// <summary>
@@ -212,14 +224,15 @@ public static class HostilityRules
         if (candidates.Length > 1)
             candidates = candidates.OrderBy(c => (DecoyFor(npc, c) ? 0L : world.Distance(npc.Id, c.Id)) + (c.Unconscious ? UnconsciousKey : 0)).ToArray();
         string? concealed = null;
+        var noBlow = new List<string>();
         foreach (var c in candidates)
         {
             if (Perceives(world, npc, c))
             {
                 if (c.Kind == HostilityKind.Pc && c.Concealed) concealed = c.Id;
-                var kos = Kos(world, npc, c.Id, true, profile);
+                var kos = Kos(world, npc, c.Id, true, profile, noBlow);
                 if (kos != Ai.KillOnSight.No) return new(c.Id, ScanStep.KillOnSight, kos, null);
-                if (c.Kind == HostilityKind.Npc && AllyHelp(world, npc, c, profile) is { } source) return new(source, ScanStep.AllyHelp, Ai.KillOnSight.No, null);
+                if (c.Kind == HostilityKind.Npc && AllyHelp(world, npc, c, profile, noBlow) is { } source) return new(source, ScanStep.AllyHelp, Ai.KillOnSight.No, null);
             }
             if (Avenge(world, npc, c, profile) is { } killer && Perceives(world, npc, Get(world, killer)))
                 return new(killer, ScanStep.Avenge, Ai.KillOnSight.No, null);
@@ -229,14 +242,14 @@ public static class HostilityRules
 
     // Step e: the ally's danger source S, valid for the scanner, when the scanner protects the ally (or guards against a
     // leaderless monster), is not upset by S on its own leader's behalf, and perceives S.
-    private static string? AllyHelp(IHostilityWorld world, HostilityCritter npc, HostilityCritter ally, CombatAnomalyProfile profile)
+    private static string? AllyHelp(IHostilityWorld world, HostilityCritter npc, HostilityCritter ally, CombatAnomalyProfile profile, List<string> noBlow)
     {
         var danger = world.Danger(ally.Id);
         if (Check(world, npc, danger.Source, true, profile) != TargetValidity.Valid || danger.State == DangerState.None) return null;
         var source = Get(world, danger.Source!);
         if (Protect(world, npc, ally) == Protection.No && !(npc.Guard && source.Monstrous && source.Leader is null)) return null;
         if (Upset(world, npc, source, npc.Leader, profile) != UpsetReason.None) return null;
-        return Perceives(world, npc, source) ? source.Id : null;
+        return Perceives(world, npc, source) && AnswersLoner(world, npc, source, profile, noBlow) ? source.Id : null;
     }
 
     // Avenge (0x4AE450): a dead NPC's focus, valid for the scanner, when the scanner protects the dead NPC.
