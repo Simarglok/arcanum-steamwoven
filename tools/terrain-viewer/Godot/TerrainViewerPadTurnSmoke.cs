@@ -429,6 +429,9 @@ public partial class ViewerToolsApp
                 // While it flies the game does not end the fight.
                 PadTurnRequire(await Until(() => ProjectileHost().Count == 0 && HeroRunsHost()?.ThrowRun is null, 300), $"{look}: it lands: {State()}");
                 session.ClearHotkey(session.Version, 2);
+                // A miss lands on any cell around: where the next fight lays a thing at his feet, both would become a pile.
+                if (session.QueryMadeItems().Any(made => made.Entity == bomb))
+                    PadTurnRequire(session.DestroyItem(session.Version, bomb, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false)).Disposition == GameSessionDisposition.Changed, $"{look}: the thrown thing goes: {State()}");
                 // A slot takes another thing of its kind first, so none is left for the next fight.
                 session.DestroyItem(session.Version, second, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false));
                 await Go(10);
