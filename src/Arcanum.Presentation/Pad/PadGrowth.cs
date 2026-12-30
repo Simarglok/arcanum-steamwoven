@@ -89,7 +89,9 @@ internal sealed class PadGrowth
             var panels = rest.Where(IsPlate).ToArray();
             var head = rest.Where(element => element.Strip is not null || page.Layer.CoversWorld && element.List is null && element.Box.Bottom <= PadPageFrame.Top && !panels.Any(panel => PadPicture.Holds(panel.Box, element.Box))).ToArray();
             var (top, down) = (Flow(head), 0d);
-            foreach (var element in top) { _out.Add(element.Now); if (element.Usual.Bottom < element.Now.Box.Bottom) down = Math.Max(down, element.Now.Box.Bottom - element.Usual.Bottom); }
+            // The room between the head and the page is used up first.
+            var free = page.Layer.CoversWorld ? PadPageFrame.Top - 8 : 0;
+            foreach (var element in top) { _out.Add(element.Now); down = Math.Max(down, element.Now.Box.Bottom - Math.Max(free, element.Usual.Bottom)); }
             foreach (var column in Columns(rest.Except(head))) Column(column, down, focus, page.Layer.CoversWorld);
         }
         _out.AddRange(Sized([.. elements.Where(Fixed)], page.Layer.CoversWorld, _type));
@@ -224,9 +226,16 @@ internal sealed class PadGrowth
         foreach (var element in laid.SelectMany(element => Lines(Down(element.Now, top - from - offset))))
         {
             var box = element.Box;
-            if (box.Y >= top - 1 && box.Bottom <= bottom + 1) _out.Add(element);
-            else if (IsPlate(element) && box.Bottom > top && box.Y < bottom) _out.Add(element with { Box = box with { Y = Math.Max(top, box.Y), Height = Math.Min(bottom, box.Bottom) - Math.Max(top, box.Y) } });
-            else if (element.TakesFocus) _out.Add(element with { Hidden = true });
+            if (box.Y >= top - 1 && box.Bottom <= bottom + 1) { _out.Add(element); continue; }
+            var seen = box with { Y = Math.Max(top, box.Y), Height = Math.Min(bottom, box.Bottom) - Math.Max(top, box.Y) };
+            if (IsPlate(element) && seen.Height > 0) _out.Add(element with { Box = seen });
+            else if (element.Kind == PadElementKind.Grid && seen.Height > 0) _out.Add(element with { Box = seen, WholeGrid = box });
+            else
+            {
+                // The cells of a thing that is cut are not shown as empty ones.
+                if (element.Kind == PadElementKind.Thing && seen.Height > 4) _out.Add(new(element.Id + " cut", PadElementKind.Thing, seen) { Grey = element.Grey });
+                if (element.TakesFocus) _out.Add(element with { Hidden = true });
+            }
         }
         var track = new PadBox(bar, top, BarWidth, view);
         _out.Add(new(key + " scroll", PadElementKind.Scroll, track) { Thumb = track with { Y = top + view * offset / need, Height = view * view / need } });
