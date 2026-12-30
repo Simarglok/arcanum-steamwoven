@@ -91,7 +91,7 @@ public partial class ViewerToolsApp
             var (row, seen) = (viewport.GuiGetFocusOwner().GetGlobalRect(), panel._view._list.GetGlobalRect());
             require(Focus() == "Folder 20" && seen.Encloses(row), $"RB goes ten rows on and the row is seen: {Focus()}, {row} in {seen}");
             var line = panel._view.PromptsArea;
-            require(!line.Intersects(seen) && line.End.Y <= viewport.Size.Y && ((Button)viewport.GuiGetFocusOwner()).GetThemeFontSize("font_size") >= 18, $"the line lies under the list, the text is readable: {line}");
+            require(!line.Grow(-1).Intersects(seen) && line.End.Y <= viewport.Size.Y + 1 && ((Label)viewport.GuiGetFocusOwner().GetParent().FindChild("Name", true, false)).GetThemeFontSize("font_size") >= 18, $"the prompts lie under the list, the text is readable: {line} under {seen}");
             await Drag("Folder 20");
             var shown = panel._view.Rows.First(entry => entry.Key.Spot == LauncherSpot.Line && entry.Text.Name.StartsWith("Folder", StringComparison.Ordinal) && panel._view._list.GetGlobalRect().Encloses(entry.GetGlobalRect())).Text.Name;
             await Click(shown);

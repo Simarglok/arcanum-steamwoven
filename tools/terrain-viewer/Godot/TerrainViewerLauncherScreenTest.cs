@@ -438,6 +438,8 @@ public partial class ViewerToolsApp
                 (window.Size, panel.Look) = (size, chosen);
                 foreach (var shown in pages ?? FivePages)
                 {
+                    // The lower pages have the longest lists: with the pad's stage they are gone through at the smallest and the largest text.
+                    if (stage is not null && !FivePages.Contains(shown) && chosen != PadLook.Usual && chosen.Text < 1.5) continue;
                     var at = $"{what}, {shown}, {size.X}x{size.Y}, text {chosen.Text * 100:0} %{(chosen.Television ? ", television" : "")}";
                     if (shown == LauncherPage.Folders) { panel.Open(LauncherPage.Game); panel.PickFromList(new("Choose a new or empty folder to unpack the game into", NewFolder: "Arcanum"), stage!.Folders, _ => { }); }
                     else panel.Open(shown);
