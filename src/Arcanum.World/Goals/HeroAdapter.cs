@@ -352,9 +352,9 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         var round = session?.QueryCombatRound();
         var inRound = _live.AreaMode && round is not null;
         // The hero's walk is a run of the table, whose goal has priority 2; a route that follows without a run (an approach, a far goal on the way) counts as before.
-        var priority = _live.SpellGoal ? 4 : _live.RouteFollowing || Turning ? 2 : 0;
-        priority = Math.Max(priority, Runs?.HighestPriority ?? 0);
-        return new(cell, _live.ActorFacing, active, priority, inRound, inRound && round!.Actor.IsHero, Runs?.FidgetRun is not null);
+        var held = _live.SpellGoal ? 4 : _live.RouteFollowing || Turning ? 2 : 0;
+        var priority = Math.Max(held, Runs?.HighestPriority ?? 0);
+        return new(cell, _live.ActorFacing, active, priority, held > 0 || Runs?.HasMainRun == true, inRound, inRound && round!.Actor.IsHero, Runs?.FidgetRun is not null);
     }
 
     public HeroInputOptions Options() => _live.Options();

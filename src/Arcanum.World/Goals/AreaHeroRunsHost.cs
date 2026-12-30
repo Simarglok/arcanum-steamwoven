@@ -398,10 +398,14 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     public CellCoord? WalkDestination => WalkRun?.Bottom.Tile;
 
     /// <summary>
-    /// The highest priority of what the hero's runs do now (0 without one): what a right release's interrupt asks of them. A walk run whose route no longer follows its destination is ending (its step ends it
+    /// The highest priority of what the hero's runs do now (0 without one): what a right release's interrupt asks of them (0x424070 through 0x44E2C0, which reads each run's current goal). A run whose current goal
+    /// is a no-interrupt one is left running by every interrupt below level 6 and refuses none, so it counts for nothing (ARC-COMBAT-6690). A walk run whose route no longer follows its destination is ending (its step ends it
     /// within a frame) and counts for nothing (a turn run counts while it is on the table), so a request in that frame does not meet a run that is already gone in effect.
     /// </summary>
-    public int HighestPriority => _session.QueryGoals().RunsOf(Hero).Where(Doing).Select(r => GoalDescriptors.Of(r.Top.Goal)?.Priority ?? 0).DefaultIfEmpty(0).Max();
+    public int HighestPriority => _session.QueryGoals().RunsOf(Hero).Where(Doing).Select(r => GoalDescriptors.Of(r.Top.Goal) is { NoInterrupt: false } goal ? goal.Priority : 0).DefaultIfEmpty(0).Max();
+
+    /// <summary>ARC-COMBAT-6690: whether the hero has a main run (0x423300, <see cref="GoalRunTable.MainRunOf"/>: the bottom goal decides), the same ending walk left out as in <see cref="HighestPriority"/>. An eye candy playing on the hero is an overlay and none.</summary>
+    public bool HasMainRun => _session.QueryGoals().RunsOf(Hero).Any(r => GoalDescriptors.Of(r.Bottom.Goal) is not { NoInterrupt: true } && Doing(r));
 
     // A walk run the table steps counts while it is on the table; one that hands its goal to the route follower (a far goal) counts while the route follows it (ARC-DEV-149).
     // A far walk a Shift click stopped (run flag 0x100) has no route any more and counts until its last tile ends, as a near walk does.
