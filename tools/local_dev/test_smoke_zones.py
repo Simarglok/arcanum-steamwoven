@@ -130,6 +130,11 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(len(selection.uncovered), 5)
         self.assertIn("nothing to run", smoke_zones.describe(selection, "abc", "origin/main")[1])
 
+    def test_the_icon_orca_shows_selects_nothing_and_another_unnamed_file_everything(self) -> None:  # ARC-DEV-6105
+        self.assertEqual(self.select("icon.png", "AGENTS.md", "docs/workflow/orca.md").zones, ())
+        for path in ("other.png", "assets/icon.png", "icon.png.import"):
+            self.assertEqual(self.select("icon.png", path).zones, (COMPLETE,), path)
+
     def test_ordinary_game_code_selects_the_core(self) -> None:
         selection = self.select("src/Arcanum.Session/Skills/GameSessionHeal.cs", "src/Arcanum.Godot/Items/AreaInventoryPanel.cs",
                                 "src/Arcanum.Presentation/AreaMainMenu.cs", "docs/x.md")
