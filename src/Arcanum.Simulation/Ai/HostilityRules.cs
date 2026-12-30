@@ -131,8 +131,13 @@ public static class HostilityRules
         if (fight.State != DangerState.CombatFocus || fight.Source is not { } victim) return Ai.KillOnSight.No;
         // A stale handle (an object the world no longer knows) is protected by nobody.
         var defends = world.Find(victim) is { } v && Protect(world, npc, v) != Protection.No || npc.Guard && c.Monstrous && c.Leader is null;
-        return defends && Upset(world, npc, c, npc.Leader, profile) == UpsetReason.None ? Ai.KillOnSight.Guard : Ai.KillOnSight.No;
+        return defends && Upset(world, npc, c, npc.Leader, profile) == UpsetReason.None && AnswersLoner(world, npc, c, profile) ? Ai.KillOnSight.Guard : Ai.KillOnSight.No;
     }
+
+    // Between two leaderless critters a fight for itself or for another begins in Steamwoven alone (HS9), so the project decides how far that goes (ledger R6739-3): only while the NPC's attack would come to a
+    // blow. One that answered a beast it hears behind a wall it cannot get round would stand at the wall for good, its focus on it, and refuse every talk.
+    private static bool AnswersLoner(IHostilityWorld world, HostilityCritter npc, HostilityCritter foe, CombatAnomalyProfile profile) =>
+        profile.UpsetPartyMatchesMissingLeader || npc.Leader is not null || foe.Leader is not null || !foe.IsCritter || world.ComesToBlows(npc.Id, foe.Id);
 
     /// <summary>
     /// Protect (0x4AE3A0): SELF for the protector itself, GROUP for its (non-null) leader, NO while it is mind-controlled, FACTION
@@ -236,7 +241,7 @@ public static class HostilityRules
         var source = Get(world, danger.Source!);
         if (Protect(world, npc, ally) == Protection.No && !(npc.Guard && source.Monstrous && source.Leader is null)) return null;
         if (Upset(world, npc, source, npc.Leader, profile) != UpsetReason.None) return null;
-        return Perceives(world, npc, source) ? source.Id : null;
+        return Perceives(world, npc, source) && AnswersLoner(world, npc, source, profile) ? source.Id : null;
     }
 
     // Avenge (0x4AE450): a dead NPC's focus, valid for the scanner, when the scanner protects the dead NPC.

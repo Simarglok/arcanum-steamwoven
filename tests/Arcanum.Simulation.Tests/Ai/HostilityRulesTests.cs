@@ -20,7 +20,7 @@ public sealed class HostilityRulesTests
     {
         public readonly Dictionary<string, HostilityCritter> Critters = [];
         public readonly Dictionary<string, int> X = [];
-        public readonly HashSet<(string, string)> Seen = [], Factions = [], Vetoes = [];
+        public readonly HashSet<(string, string)> Seen = [], Factions = [], Vetoes = [], NoBlow = [];
         public readonly Dictionary<(string, string), Loudness> Heard = [];
         public readonly Dictionary<string, HostilityDanger> Dangers = [];
         public readonly Dictionary<(string, string), int> Reactions = [];
@@ -43,6 +43,7 @@ public sealed class HostilityRulesTests
 
         public HostilityCritter? Find(string id) => Critters.GetValueOrDefault(id);
         public int Distance(string from, string to) => Math.Abs(X[from] - X[to]);
+        public bool ComesToBlows(string npc, string target) => !NoBlow.Contains((npc, target));
         public bool FactionSame(string a, string b) => Factions.Contains((a, b));
         public int HostilityReaction(string npc, string pc) => Reactions.GetValueOrDefault((npc, pc), 50);
         public bool AllowsKillOnSight(string npc, string candidate) => !Vetoes.Contains((npc, candidate));
@@ -356,6 +357,39 @@ public sealed class HostilityRulesTests
         Assert.AreEqual(new ScanResult("pc", ScanStep.AllyHelp, KillOnSight.No, null), HostilityRules.FindTarget(world, "wolf", Steamwoven));
         Assert.AreEqual(new ScanResult(null, ScanStep.None, KillOnSight.No, null), HostilityRules.FindTarget(world, "wolf", Original),
             "Original: the PC counts as the leaderless wolf's party");
+    }
+
+    /// <summary>Ledger R6739-3: the help HS9 gives a leaderless NPC in Steamwoven ends where its attack comes to no blow (a beast behind the wall of the house).</summary>
+    [TestMethod]
+    public void ALeaderlessNpcAnswersALonerOnlyWhenItsAttackComesToABlow()
+    {
+        var world = Basic();
+        world.Edit("wolf", n => n with { Guard = true });
+        world.Add("beast", HostilityKind.Npc, 3, b => b with { Monstrous = true });
+        world.Squares["wolf"] = ["beast"];
+        world.Heard[("wolf", "beast")] = Loudness.Normal;
+        world.Dangers["beast"] = Fighting("wolf");
+        Assert.AreEqual(new ScanResult("beast", ScanStep.KillOnSight, KillOnSight.Guard, null), HostilityRules.FindTarget(world, "wolf", Steamwoven), "it defends itself");
+        world.NoBlow.Add(("wolf", "beast"));
+        Assert.IsNull(HostilityRules.FindTarget(world, "wolf", Steamwoven).Target, "no blow: it stays calm, as under the Original rules");
+        Assert.IsNull(HostilityRules.FindTarget(world, "wolf", Original).Target);
+
+        // A guard with a leader of its own answers in both rule modes, as the original does.
+        world.Add("captain", HostilityKind.Npc, 9);
+        world.Edit("wolf", n => n with { Leader = "captain" });
+        Assert.AreEqual("beast", HostilityRules.FindTarget(world, "wolf", Original).Target);
+        Assert.AreEqual("beast", HostilityRules.FindTarget(world, "wolf", Steamwoven).Target);
+
+        // The same for an ally's enemy.
+        world.Edit("wolf", n => n with { Leader = null, Guard = false });
+        world.Add("sheep", HostilityKind.Npc, 1);
+        world.Sees("wolf", "sheep");
+        world.Same("wolf", "sheep");
+        world.Squares["wolf"] = ["sheep"];
+        world.Dangers["sheep"] = new(DangerState.Flee, "beast", null, null, []);
+        Assert.IsNull(HostilityRules.FindTarget(world, "wolf", Steamwoven).Target);
+        world.NoBlow.Clear();
+        Assert.AreEqual(new ScanResult("beast", ScanStep.AllyHelp, KillOnSight.No, null), HostilityRules.FindTarget(world, "wolf", Steamwoven));
     }
 
     [TestMethod]

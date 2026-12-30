@@ -53,7 +53,7 @@ hero (leave, the leader check's leave, the expired wait) loses NO_ATTACK (FO7). 
 
 | ID | Original 1.0.7.4 (switch on) | Steamwoven | Switch |
 | --- | --- | --- | --- |
-| HS9 | Upset counts a leaderless target as the party of a leaderless NPC. | PARTY needs a non-null leader: leaderless townspeople help allies against the PC and guards turn on leaderless aggressors. | `CombatAnomalyProfile.UpsetPartyMatchesMissingLeader` |
+| HS9 | Upset counts a leaderless target as the party of a leaderless NPC. | PARTY needs a non-null leader: leaderless townspeople help allies against the PC and guards turn on leaderless aggressors, while their attack comes to a blow ([R6739-3](../research/ledger/ARC-AI-6739.md)). | `CombatAnomalyProfile.UpsetPartyMatchesMissingLeader` |
 | AW16 | An NPC in both alert squares is handled twice (its reaction and target roll repeat). | Handled once, at its first place. | `CombatAnomalyProfile.WitnessHandledTwice` |
 | SP16 | The enemy-list path passes the pass record's target, which a summon or self-aimed spell made the NPC itself. | The pick is passed. | `CombatAnomalyProfile.EnemyListFocusTakesSpellTarget` |
 | FO7 | No leave clears NO_ATTACK. | Leaving the hero clears it. | `CombatAnomalyProfile.NoAttackSurvivesLeaving` |

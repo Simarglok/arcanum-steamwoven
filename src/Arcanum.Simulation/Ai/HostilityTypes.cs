@@ -107,6 +107,9 @@ public interface IHostilityWorld
     bool Exists(string id) => Find(id) is { Destroyed: false };
     /// <summary>Steamwoven only (<see cref="Combat.CombatAnomalyProfile.OrderedAttackOnUnbreakableNeverEnds"/>): whether <paramref name="npc"/> has given up its attack on the object <paramref name="target"/>, which its blows cannot break. Default: never.</summary>
     bool GaveUpOn(string npc, string target) => false;
+    /// <summary>Steamwoven only (<see cref="Combat.CombatAnomalyProfile.UpsetPartyMatchesMissingLeader"/> off): whether an attack of <paramref name="npc"/> on <paramref name="target"/> would come to a blow,
+    /// from where it stands or after the walk to it. Default: it would.</summary>
+    bool ComesToBlows(string npc, string target) => true;
     int Distance(string from, string to);
     bool FactionSame(string a, string b);
     int HostilityReaction(string npc, string pc);

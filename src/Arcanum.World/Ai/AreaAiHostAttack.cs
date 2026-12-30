@@ -59,10 +59,28 @@ public sealed partial class AreaAiHost
         var plan = RoutePlanner.PlanApproach(source, ToChart(from), ToChart(to));
         if (_session.Rules.Combat.BlockedAttackerStandsStill || target is null || _scene.LineOfFire() is not { } map || _session.QueryCompanion(id) is { Standing: CompanionStanding.Waiting } or { WaitFlag: true }) return plan;
         var row = TargetRow(target);
-        bool Strikes(CellCoord cell) => LineOfFireRules.ReachTrace(cell, 0, 0, to, map, _session.Rules.Combat) is var trace && LineOfFireRules.ClearShot(trace, trace.Blocker is { } blocker && blocker.Key == row?.Key ? blocker : row!);
+        bool Strikes(CellCoord cell) => StrikesFrom(cell, to, row, map);
         if (plan.Outcome == RouteOutcome.Found && Strikes(ToWorld(plan.Target))) return plan;
         var way = RoutePlanner.PlanStrike(source, ToChart(from), ToChart(to), cell => Strikes(ToWorld(cell)));
         return way.Outcome == RouteOutcome.Found ? way : plan;
+    }
+
+    // Whether a blow from the centre of a cell beside the target's tile lands on it: nothing but the target itself stands in the line.
+    private bool StrikesFrom(CellCoord cell, CellCoord to, AreaObjectRecord? row, ILineOfFireMap<AreaObjectRecord> map)
+    {
+        var trace = LineOfFireRules.ReachTrace(cell, 0, 0, to, map, _session.Rules.Combat);
+        return LineOfFireRules.ClearShot(trace, trace.Blocker is { } blocker && blocker.Key == row?.Key ? blocker : row!);
+    }
+
+    /// <summary>
+    /// Steamwoven (ledger R6739-3): whether an attack of <paramref name="npc"/> on <paramref name="target"/> comes to a blow, from where it stands or at the end of the walk the attack takes
+    /// (<see cref="AttackRoute"/>). Living critters in the way do not count: they move. True while there is no map to judge by.
+    /// </summary>
+    public bool ComesToBlows(string npc, string target)
+    {
+        if (Tile(npc) is not { } from || Tile(target) is not { } to || _scene.LineOfFire() is not { } map || AiExecutorRules.InReach(Reach(npc, target))) return true;
+        var way = PlanFrom(npc, new AiPathRequest(AiPathKind.Attack, target, null, 1, false, false), from, to, passes: true, asksPassing: false);
+        return way is { Steps: [.., var end] } && StrikesFrom(end, to, TargetRow(target), map);
     }
 
     public int AttackCost(string id) => id == Pc
