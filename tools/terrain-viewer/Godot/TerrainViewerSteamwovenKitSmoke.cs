@@ -727,6 +727,7 @@ public partial class ViewerToolsApp
                 $"[{tag}] the {name}'s compass and Travel buttons are the kit's faces where shown (the layer shows {string.Join(",", view._rings._shown)}, Travel shown {view.Shown(AreaWorldMapArtButton.Travel)})");
             require(view._faces._items.Select(item => item.Art).Order().SequenceEqual([AreaWorldMapArtLayout.ZoomArt, AreaWorldMapArtLayout.WholeArt]),
                 $"[{tag}] the {name}'s Zoom and Whole map buttons are the kit's faces (the layer shows {string.Join(",", view._faces._items.Select(item => item.Art))})"); // ARC-UI-6769
+            RequireMapButtonsLit(tag, view, require);
             RequireRoundPartShadows(tag, name, view, require, [.. view._rings._shown.Where(art => AreaKitRoundParts.Of(art) is { Shadowless: false })]);
             if (kind == AreaWorldMapKind.Map) { await CaptureHudAsync("steamwoven-" + tag + "-kit-map", frames); if (BigButtonsOn && size != default) await CheckKitWorldMapBigButtonsAsync(tag, size, panel, view, frames, require); }
             else if (kind == AreaWorldMapKind.Continent) await CaptureHudAsync("steamwoven-" + tag + "-kit-continent", frames);

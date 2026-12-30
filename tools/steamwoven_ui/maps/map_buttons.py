@@ -84,7 +84,7 @@ WIDTH = ((-3.45, 0.0), (-3.2, 1.65), (-2.55, 2.72), (-1.4, 3.55), (0.0, 4.0), (3
 COLLAR = (33.8, 40.5, 1.75)                      # the iron collar between handle and rim: from, to along the axis, half width
 CAST = ((1.6, 2.0), 1.1, 0.70)                   # the glass's shadow on the map: offset, softness (units), strength
 GLASS_PEAK = (185.0, 216.0)                      # the glass's light bends from the first toward the second
-GLINTS, GLINT_PEAK = 1.6, (105.0, 168.0)         # the rim's highlight bends from the first light toward the second;                                     how much stronger the wear is there
+GLINTS, GLINT_PEAK = 1.6, (105.0, 168.0)         # how much stronger the wear is on the rim's highlight; its light bends from the first toward the second
 COAST_ART = ((9.0, 95.0), (13.0, 96.0), (17.0, 98.6), (21.0, 100.6), (25.0, 102.3), (29.0, 104.0))      # units: the row and the column of the same line in the art; the glass bends the map to it
 LENS_SOFT = 1.6                                  # units: the glass's own light is read this broadly
 

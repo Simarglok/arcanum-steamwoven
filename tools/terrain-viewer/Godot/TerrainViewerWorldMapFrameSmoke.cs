@@ -9,6 +9,14 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
+    /// <summary>ARC-UI-6769: the set holds the pressed face (the lamp lit) of the Zoom and Whole map buttons; a missing one would show the idle face without a word (<see cref="AreaKitFlatFaces.Face"/>).</summary>
+    private static void RequireMapButtonsLit(string tag, AreaWorldMapArtView view, Action<bool, string> require)
+    {
+        var viewport = view.GetViewportRect().Size;
+        foreach (var art in new[] { AreaWorldMapArtLayout.ZoomArt, AreaWorldMapArtLayout.WholeArt })
+            require(AreaKitFlatFaces.Face(art, 1, viewport) is { } pressed && !ReferenceEquals(pressed, AreaKitFlatFaces.Face(art, 0, viewport)), $"[{tag}] the set holds the pressed face of the map button {art}");
+    }
+
     /// <summary>ARC-UI-3112: the step, in window units, at which a letter's red paint in the frame's picture is sampled; an edge of the paint may lie off its box by this step and one device pixel.</summary>
     private const double CompassInkStep = 0.25;
 
@@ -90,11 +98,16 @@ public partial class ViewerToolsApp
                 await frames(6);
                 await WaitFramesResampledAsync(frames);
                 await CaptureHudAsync($"steamwoven-{tag}-{name}", frames);
-                if (!kit) continue;
+                if (!kit)
+                {
+                    require(view._faces._items.Length == 0, $"[{tag}] without the kit the {name} view draws the Zoom and Whole map buttons from their arts");
+                    continue;
+                }
                 RequireLensPlace(tag, name, view, require);
                 require(view._coverFromKit, $"[{tag}] the {name} view's brass cover is the kit's part");
                 var flat = view._faces._items.Select(item => item.Art).Order();
                 require(flat.SequenceEqual([AreaWorldMapArtLayout.ZoomArt, AreaWorldMapArtLayout.WholeArt]), $"[{tag}] the {name} view draws the Zoom and Whole map buttons from the kit (from the kit {string.Join(",", flat)})");
+                RequireMapButtonsLit(tag, view, require);
                 require(view.ReadoutForSelfTest() is not null, $"[{tag}] the {name} view writes the readouts");
                 using var image = GetViewport().GetTexture().GetImage();
                 Color Pixel(double x, double y) { var at = view.WindowPointForSelfTest(x, y); return image.GetPixel(Math.Clamp((int)at.X, 0, image.GetWidth() - 1), Math.Clamp((int)at.Y, 0, image.GetHeight() - 1)); }
