@@ -86,12 +86,12 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
         {
             foreach (var cell in Robbers) if (world.EntityAt(cell) is { } robber) world.Name(robber, "robber");
             // Inside the bank the hero steps on the tile of script 1303, which sets flag 2124 (the robbery has begun) before script 1301's timer ends the quest.
-            // ARC-GPAD-6705: the robbers put the hero into combat mode on the way, where its walk goes round living critters, as the client's: in the crowd at the door its last step is refused, and the
+            // The robbers put the hero into combat mode on the way, where its walk goes round living critters, as the client's: in the crowd at the door its last step is refused, and the
             // fight has begun by then. So the blows are counted from the walk's start, and the wait for the walk ends with the walk.
             var fight = world.Log.Events.Count;
             Assert.AreEqual(HeroRequestOutcome.Done, world.Actions.Requests.Apply(new WalkRequest(world.Chart.ToChart(new(InTheBank.X, InTheBank.Y)), false)).Outcome);
             world.WaitUntil(() => world.Actions.Runs.WalkRun is null, 600);
-            // Set-up: the hero stands where the walk was to end. Doc's talk below is asked once, the frame after the last robber falls, and is lost while Doc is in the middle of a blow (can-speak answer 3): from the
+            // Set-up: the hero stands where the walk was to end. Doc's talk below is asked once, the frame after the last robber falls, and is lost while Doc is in the middle of a blow (can-speak answer 3, #6729): from the
             // cell a tile short the rolls bring it there, from this one they do not.
             if (world.HeroCell != InTheBank) world.Place(InTheBank);
             Assert.AreEqual(InTheBank, world.HeroCell);

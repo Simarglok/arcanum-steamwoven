@@ -76,7 +76,7 @@ public sealed class QuestScenarioRouteFiresRealDataTests
                 world.Frames(1);
                 seen.Add(world.HeroCell);
                 each?.Invoke();
-                // ARC-GPAD-6705: the camp's fight puts the hero into combat mode, where living critters hold its way, as in the client: an attacker in front of it ends the walk, and the player clicks again.
+                // The camp's fight puts the hero into combat mode, where living critters hold its way, as in the client: an attacker in front of it ends the walk, and the player clicks again.
                 if (world.HeroCell != goal && world.Actions.Runs.WalkRun is null && world.Session.QueryCombatMode(SessionCombatant.Hero))
                     world.Actions.Requests.Apply(new WalkRequest(world.Chart.ToChart(new(goal.X, goal.Y)), false));
             }
