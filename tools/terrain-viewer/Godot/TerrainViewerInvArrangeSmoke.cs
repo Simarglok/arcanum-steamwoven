@@ -98,6 +98,7 @@ public partial class ViewerToolsApp
         panel.SoundRequested -= sounds.Add;
         GD.Print($"ARC-UI-5763 inv-arrange {await BrokenItemStepAsync(grid, session, "own", panel.ViewForSelfTest!.Grid[0].Entity)}");
         GD.Print($"ARC-UI-5763 inv-arrange {await BrokenItemHdStepAsync(grid, session, panel.ViewForSelfTest!.Grid[0].Entity)}");
+        GD.Print($"ARC-UI-6543 inv-arrange {await SlotlessOnHeroDollStepAsync(grid, session, "own", () => (panel.ViewForSelfTest!.Grid, []), () => panel.Render(InventoryView(null), ""))}");
         EndInventory();
         GD.Print($"ARC-DEV-339 native-smoke inv-arrange PASS map={_readyMapName} items={rows.Count} rows=[{string.Join(' ', rows.OrderBy(i => i.Slot).Select(i => $"{i.Slot}:{i.Width}x{i.Height}"))}] " +
             $"columns=[{string.Join(' ', columns.OrderBy(i => i.Slot).Select(i => $"{i.Slot}:{i.Width}x{i.Height}"))}]");

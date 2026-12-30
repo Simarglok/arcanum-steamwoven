@@ -216,6 +216,7 @@ public sealed class AreaOpeningShopTests
         Assert.AreEqual(AreaHeroStatus.Ready, load.Status, load.Detail);
         var table = load.Backgrounds!;
         int read = 0, skipped = 0, withItems = 0;
+        var spelled = new SortedSet<int>();
         for (var block = 0; block < table.Count; block++)
         {
             var listed = table.Block(block).Block ?? throw new AssertFailedException("block " + block);
@@ -223,6 +224,7 @@ public sealed class AreaOpeningShopTests
             var kit = AreaStartingHero.WithKit(load, listed.Money, listed.Items, out var missing, out var detail);
             Assert.IsNotNull(kit, $"block {block}: {detail}");
             read += kit.Definition!.Kit.Count; skipped += missing;
+            spelled.UnionWith(kit.KitWear!.Where(wear => wear is { HasItemSpells: true }).Select(wear => wear!.Kind.Prototype));
         }
         var tools = AreaStartingHero.WithKit(load, 0, [8065, 8049, 8069, 8134, 8133, 8135, 8118, 8110, 8126, OpeningKitRules.Lockpicks, OpeningKitRules.Bandages],
             out var toolsMissing, out var toolsDetail);
@@ -230,6 +232,7 @@ public sealed class AreaOpeningShopTests
         Assert.AreEqual((11, 0), (tools.Definition!.Kit.Count, toolsMissing), "the clothes, jackets, lockpicks and bandages all read");
         Assert.IsTrue(tools.KitWear!.Take(9).All(wear => wear is not null), "the clothes and jackets are wearable");
         Assert.AreEqual(10, withItems, "CC-04: 10 blocks carry an item list");
+        Assert.AreEqual("", string.Join(' ', spelled), "nothing a hero can wear from a kit has a spell, which the shop before a new game could not run");
         Assert.AreEqual(0, skipped, "no background item prototype is missing");
         Assert.IsTrue(read >= withItems, $"{read} background items read");
     }

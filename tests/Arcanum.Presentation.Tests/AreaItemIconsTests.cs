@@ -45,7 +45,7 @@ public sealed class AreaItemIconsTests
         var plain = Item(5, 0, 0);
         Assert.IsTrue(AreaItemIcons.Facts(plain, false).Identified, "the bare prototype reads as an ordinary item");
         var kept = new SessionItemWeight(20, 0, 20, true, 30688);
-        var shown = AreaItemIcons.Tracked(plain, kept)!;
+        var shown = AreaItemNames.Tracked(plain, kept)!;
         var notIdentified = AreaItemIcons.Facts(shown, false);
         Assert.IsFalse(notIdentified.Identified);
         Assert.IsTrue(notIdentified.Hexed);
@@ -55,9 +55,9 @@ public sealed class AreaItemIconsTests
         Assert.AreEqual(AreaMessageColour.Hexed, AreaItemIcons.NameColour(identified), "orange once identified");
         Assert.AreEqual(HotkeyBarRules.HexedIcon, HotkeyBarRules.ItemTypeIcon(identified));
         // A row that says nothing of the item, or no row, leaves the prototype as it is.
-        Assert.AreSame(plain, AreaItemIcons.Tracked(plain, new SessionItemWeight(20)));
-        Assert.AreSame(plain, AreaItemIcons.Tracked(plain, null));
-        Assert.IsNull(AreaItemIcons.Tracked(null, kept));
+        Assert.AreSame(plain, AreaItemNames.Tracked(plain, new SessionItemWeight(20)));
+        Assert.AreSame(plain, AreaItemNames.Tracked(plain, null));
+        Assert.IsNull(AreaItemNames.Tracked(null, kept));
     }
 
     [TestMethod]

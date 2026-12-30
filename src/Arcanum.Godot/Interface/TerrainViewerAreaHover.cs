@@ -93,9 +93,10 @@ public partial class TerrainViewerApp
             {
                 // ARC-DEV-172: an NPC the hero has met is named by its own description, read from the live session at every hover.
                 Recognition = row => AreaHoverIndex.RecognitionFrom(row, entity => _areaSession?.QueryReactionRecord(entity)),
+                Identified = entity => _areaSession?.QueryItemIdentified(entity) == true,
             };
             // ARC-RENDER-033: the placed items drawn under keys of their own.
-            foreach (var row in _groundOnly.Values) _hoverIndex.Admit(row.Row);
+            foreach (var row in _groundOnly.Values) _hoverIndex.Admit(row.Row, row.Entity);
             _hoverIndexArea = area; _hoverStamp = null;
         }
         return _hoverIndex;

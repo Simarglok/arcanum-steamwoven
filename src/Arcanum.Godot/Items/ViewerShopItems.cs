@@ -15,9 +15,11 @@ internal interface IShopItemsPort
     AreaExchangeForecast? ForecastInShop(string holder, string item, SessionItemKind kind, bool take);
     /// <summary>What the item window says of a thing in the shop.</summary>
     AreaItemDescription? DescribeInShop(string item);
+    /// <summary>The slots that a ware of the shop could take on the hero.</summary>
+    IReadOnlyList<EquipmentSlot> WearSlotsInShop(string item);
 }
 
-/// <summary>The things in the shop before a new game. No scripts of theirs run there and nothing is worn or used, as with the mouse.</summary>
+/// <summary>The things in the shop before a new game. Their examine scripts do not run there and nothing is used, as with the mouse.</summary>
 internal sealed class ViewerShopItems(IShopItemsPort client) : IViewerThingFacts
 {
     private readonly IShopItemsPort _client = client;
@@ -32,5 +34,5 @@ internal sealed class ViewerShopItems(IShopItemsPort client) : IViewerThingFacts
 
     public AreaExchangeForecast? ExchangeForecast(string holder, string item, bool take) => KindOf(item) is { } kind ? _client.ForecastInShop(holder, item, kind, take) : null;
 
-    public IReadOnlyList<EquipmentSlot> HolderWearSlots(string item) => [];
+    public IReadOnlyList<EquipmentSlot> HolderWearSlots(string item) => _client.WearSlotsInShop(item);
 }
