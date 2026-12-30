@@ -1040,7 +1040,7 @@ replaces it. A click beyond the route follower's 32-cell reach is walked along a
   The camera keeps the view inside those bounds, so the view never reaches past what the window loads and draws; at 1/8
   the screen would otherwise cover 25 to 40 sectors on a large display while the window draws 9. A power of two keeps the
   terrain in its exact reduced chunks ([chunks](area-viewer.md), which only such zooms have); at the exact
-  floor of a 2560 × 1440 view (0.1875) it would fall back to one item per tile. The floor applies to every way the AREA
+  floor of a 2560 × 1440 view (0.1875) it fell back to one item per tile (since ARC-RENDER-6722 to a reduced level that is not exact). The floor applies to every way the AREA
   viewer zooms: LT/RT, the palette's 100/200/300 presets and numeric editor, Fit, a window resize, and every scene reset or
   publication (the wheel and `+`/`-` do not zoom there); the zoom preference other maps open at keeps the value asked, and
   a trigger held at the floor leaves it unchanged. A whole map keeps 1/8. The HUD's window status shows the floor. Zoom is
