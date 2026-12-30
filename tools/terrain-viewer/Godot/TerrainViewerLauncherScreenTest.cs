@@ -41,10 +41,11 @@ public partial class ViewerToolsApp
         public async Task Click(Control at, bool finger = false)
         {
             clock.Pass(LauncherQuestion.Quiet);
+            // The engine makes one press of a finger and its mouse; both ends of both, pushed by hand, would be two.
             var (place, device) = (at.GetGlobalRect().GetCenter(), finger ? (int)InputEvent.DeviceIdEmulation : 0);
             foreach (var down in new[] { true, false })
             {
-                if (finger) window.PushInput(new InputEventScreenTouch { Position = place, Pressed = down }, inLocalCoords: true);
+                if (finger && down) window.PushInput(new InputEventScreenTouch { Position = place, Pressed = down }, inLocalCoords: true);
                 window.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Device = device, Position = place, GlobalPosition = place, Pressed = down }, inLocalCoords: true);
                 await Frames(1); // the button is down for a frame, as in a real hand
             }
@@ -313,7 +314,7 @@ public partial class ViewerToolsApp
             await stage.Click(view.Row(new(LauncherSpot.Line, Line: new(LauncherLineId.HdFonts)))!, finger);
             require(panel.PageShown == LauncherPage.HdFonts && view._leave is { Visible: true, Text.Name: "To HD" } && view._leave.Size.Y >= 48 * 1080 / 1728f, $"the page of the fonts has its way out: {panel.PageShown}, {view._leave.Text.Name}, {view._leave.Size}");
             await stage.Click(view._leave, finger);
-            require(panel.PageShown == LauncherPage.Hd && stage.Focus is { Line.Id: LauncherLineId.HdFonts }, $"which leads to its line: {panel.PageShown}, {stage.Focus}");
+            require(panel.PageShown == LauncherPage.Hd && stage.Focus is { Line.Id: LauncherLineId.HdFonts }, $"which leads to its line (finger {finger}): {panel.PageShown}, {stage.Focus}");
         }
         stage.Pad = GlyphFamily.Xbox;
     }
@@ -341,8 +342,18 @@ public partial class ViewerToolsApp
         Stick(.6f); Stick(0);
         stage.Window.PushInput(new InputEventJoypadMotion { Axis = JoyAxis.LeftY, AxisValue = 0, Device = SimulatedPadId }, inLocalCoords: true);
         require(stage.Page.Line(new(LauncherLineId.Window))!.Chosen == 1, "a slanted push down changes no value");
-        stage.Panel._view.Row(new(LauncherSpot.Line, Line: new(LauncherLineId.Window)))!._button.GrabFocus();
-        await stage.Frames();
+        // Down goes on through the rows, and up does not leave them for the pages.
+        void Way(JoyButton to, bool down) => stage.Window.PushInput(new InputEventJoypadButton { ButtonIndex = to, Pressed = down, Device = SimulatedPadId }, inLocalCoords: true);
+        var rows = stage.Page.Lines;
+        Way(JoyButton.DpadDown, true);
+        await LauncherWaitForSelfTest(() => stage.Focus?.Line == rows[^1].Key, "the held cross does not go down the list", require);
+        Way(JoyButton.DpadDown, false); await stage.Frames();
+        Way(JoyButton.DpadUp, true);
+        await LauncherWaitForSelfTest(() => stage.Focus?.Line == rows[0].Key, "the held cross does not go up the list", require);
+        for (var until = Time.GetTicksMsec() + (ulong)(PadSteps.RepeatEvery * 3000); Time.GetTicksMsec() < until;) await stage.Frames(1);
+        Way(JoyButton.DpadUp, false); await stage.Frames();
+        require(stage.Focus is { Spot: LauncherSpot.Line, Line.Id: LauncherLineId.Window }, "and stops at the first row: " + stage.Focus);
+        for (var until = Time.GetTicksMsec() + 100; Time.GetTicksMsec() < until;) await stage.Frames(1);
     }
 
     /// <summary>An installation: its own screen, the focus on Cancel, nothing else to press, and afterwards the place it began at.</summary>

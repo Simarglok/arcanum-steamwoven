@@ -14,11 +14,12 @@ public partial class LauncherPanel
     private readonly InputEventJoypadButton _padAccept = new() { ButtonIndex = JoyButton.A, Device = -1 };
     private float _reading;
     private bool _padAccepts, _pointerDown, _stale, _stickAside;
-    private Vector2 _stick;
-    // Left or right went down on this line and is held: it goes on through the values of this line alone. A key repeats by itself, the pad after these seconds.
+    // The line on which left or right went down: held, they go on through its values alone. A key repeats by itself, the pad by these steps.
     private (int By, LauncherLineKey Line)? _held;
-    private double _heldNext;
-    private bool _heldByPad;
+    private const ControllerButtons PadDirections = ControllerButtons.DpadUp | ControllerButtons.DpadDown | ControllerButtons.DpadLeft | ControllerButtons.DpadRight;
+    private readonly PadSteps _steps = new();
+    private ControllerButtons _cross;
+    private Vector2 _stick;
     private (LauncherHand Hand, GlyphFamily? Pad, Vector2 Size, bool Asked, bool OnDo) _drawnFor;
 
     /// <summary>The signs of the pad in hand; null while the mouse or the keyboard is.</summary>
@@ -28,6 +29,7 @@ public partial class LauncherPanel
 
     public override void _Input(InputEvent input)
     {
+        SeePad(input);
         if (!IsOpen) return;
         // The engine gives a finger to the buttons as a mouse of its own number.
         var hand = input switch
@@ -60,26 +62,20 @@ public partial class LauncherPanel
     /// <summary>Left and right on a line of values take the next one; held they go on with the repeat of the lists.</summary>
     private bool ChangesValue(InputEvent input)
     {
-        var (by, pad) = (0, input is InputEventJoypadMotion or InputEventJoypadButton);
+        var by = 0;
         if (input is InputEventJoypadMotion { Axis: JoyAxis.LeftX or JoyAxis.LeftY } stick)
         {
             // A stick gives many events for one move of it, and one pushed down leans a little to a side.
-            if (stick.Axis == JoyAxis.LeftX) _stick.X = stick.AxisValue; else _stick.Y = stick.AxisValue;
             var aside = Math.Abs(_stick.X) >= (_stickAside ? PadSteps.StickRelease : PadSteps.StickPress) && Math.Abs(_stick.X) > Math.Abs(_stick.Y);
             if (aside && !_stickAside) by = Math.Sign(_stick.X);
-            if (!aside && _stickAside) _held = null;
             _stickAside = aside;
-            if (stick.Axis == JoyAxis.LeftY) return false;
+            if (stick.Axis == JoyAxis.LeftY && by == 0) return false;
         }
         else if (input.IsActionPressed(Left, allowEcho: true)) by = -1;
         else if (input.IsActionPressed(Right, allowEcho: true)) by = 1;
-        else
-        {
-            if (input.IsActionReleased(Left) || input.IsActionReleased(Right)) _held = null;
-            return false;
-        }
+        else return false;
         var line = LineOfValues();
-        if (by != 0 && !input.IsEcho()) (_held, _heldNext, _heldByPad) = (line is null ? null : (by, line.Key), PadSteps.RepeatAfter, pad);
+        if (by != 0 && !input.IsEcho()) _held = line is null ? null : (by, line.Key);
         if (line is null) return false;
         // A key that was already down when this line took the focus changes nothing in it.
         if (by != 0 && _held == (by, line.Key) && line.Step(by) is { } at) Choose(line, at, rests: true);
@@ -90,14 +86,25 @@ public partial class LauncherPanel
     private LauncherLine? LineOfValues() => _work is null && _focus is { Spot: LauncherSpot.Line } focus && _view.Row(focus) is { Focused: true } && State is { } state
         && LauncherModel.Page(_way.Page, state).Line(focus.Line) is { Choices.Count: > 0 } line ? line : null;
 
-    /// <summary>The pad's direction is still held: the next value, as the next row of a list.</summary>
+    /// <summary>What the pad's cross and left stick hold now, whatever else the presses meet.</summary>
+    private void SeePad(InputEvent input)
+    {
+        if (input is InputEventJoypadMotion { Axis: JoyAxis.LeftX or JoyAxis.LeftY } motion) _stick = motion.Axis == JoyAxis.LeftX ? _stick with { X = motion.AxisValue } : _stick with { Y = motion.AxisValue };
+        if (input is not InputEventJoypadButton press) return;
+        var button = press.ButtonIndex switch
+        {
+            JoyButton.DpadUp => ControllerButtons.DpadUp, JoyButton.DpadDown => ControllerButtons.DpadDown, JoyButton.DpadLeft => ControllerButtons.DpadLeft, JoyButton.DpadRight => ControllerButtons.DpadRight, _ => ControllerButtons.None,
+        };
+        _cross = press.Pressed ? _cross | button : _cross & ~button;
+    }
+
+    /// <summary>A direction of the pad that is held goes on, as in the game's own lists: up and down through the rows, left and right through the values of the line they began on. The engine gives only the press.</summary>
     private void GoOn(double seconds)
     {
-        if (_held is not { } held || !_heldByPad) return;
-        if (_question.Asked is not null || SystemWindowOpen || LineOfValues() is not { } line || line.Key != held.Line) { _held = null; return; }
-        if ((_heldNext -= seconds) > 0) return;
-        _heldNext = Math.Max(0, _heldNext + PadSteps.RepeatEvery);
-        if (line.Step(held.By) is { } at) Choose(line, at, rests: true);
+        var way = _steps.Update(new PadFrame(_cross) { LeftStick = new(_stick.X, _stick.Y) }, PadDirections, stick: true, seconds, out var again);
+        if (!again || _question.Asked is not null || SystemWindowOpen) return;
+        if (way is PadDirection.Up or PadDirection.Down) _view.Step(way == PadDirection.Up ? Side.Top : Side.Bottom);
+        else if (_held is { } held && held.By == (way == PadDirection.Left ? -1 : 1) && LineOfValues() is { } line && line.Key == held.Line && line.Step(held.By) is { } at) Choose(line, at, rests: true);
     }
 
     /// <summary>Back, and the page before or after.</summary>

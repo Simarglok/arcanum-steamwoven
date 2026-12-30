@@ -328,6 +328,12 @@ public partial class LauncherView : Control
                 tabs[at].SetFocusNeighbor(side, tabs[at].GetPathTo(to));
     }
 
+    /// <summary>The focus goes to the row above or below; a held direction does not leave the list for the pages.</summary>
+    internal void Step(Side side)
+    {
+        if (GetViewport().GuiGetFocusOwner() is Button from && from.FindValidFocusNeighbor(side) is Button to && to.GetParent() is LauncherRow row && (row.Key.Spot == LauncherSpot.Tab) == (((LauncherRow)from.GetParent()).Key.Spot == LauncherSpot.Tab)) to.GrabFocus();
+    }
+
     /// <summary>In every frame: the row in focus is whole in view, once after each change of it, of the rows or of the window, so the player's own scrolling stays.</summary>
     internal void KeepInSight()
     {
