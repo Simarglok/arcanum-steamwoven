@@ -13,8 +13,8 @@ public partial class ViewerToolsApp
 
     /// <summary>
     /// ARC-SCRIPT-3934 (FR-SCRIPT-001, ledger TZ47) native observation (stage "door-talk", only when named, with --hero, on the start map's window of the doors of script 1459): a real left click on an installed door whose
-    /// use script calls an NPC's dialog point walks the hero within the use range (goal 38), runs the script on the use node and opens the conversation the script asked for (the viewer queue of
-    /// <c>QueueScriptTalk</c>, which opens it at the next safe point).
+    /// use script calls an NPC's dialog point walks the hero within the use range (goal 38), runs the script on the use node and opens the conversation the script asked for (tested at once by
+    /// <c>AreaDialogFlow.AskTalk</c>, opened at the next safe point).
     /// </summary>
     private async Task RunAreaDoorTalkSmokeAsync()
     {

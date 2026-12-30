@@ -483,7 +483,8 @@ public sealed class AreaHeroCombatHost
         if (!HeroInCombatMode) _live.CancelAttack("left combat mode");
         if (result.Round is { Disposition: GameSessionDisposition.Changed } && session.QueryCombatRound() is not null) _live.InterruptForRound();
         _live.LogRound(result.Round?.Events ?? []);
-        _live.CombatModeNotice(result switch
+        // Under attack the player is told by the game's own line, which the caller shows.
+        if (result.Refusal != SessionCombatModeRefusal.UnderAttack) _live.CombatModeNotice(result switch
         {
             { Disposition: GameSessionDisposition.Changed, InCombatMode: true } => session.QueryCombatRound() is { } round
                 ? $"entered combat mode: round {round.Turn} began" : _live.TurnBasedSetting ? "entered combat mode (turn-based, no round)" : "entered combat mode (real time)",
@@ -498,13 +499,13 @@ public sealed class AreaHeroCombatHost
 
     /// <summary>
     /// ARC-COMBAT-022: the game view's mouse right release once the host's own guards (who owns input, an armed targeting) let it through: <see cref="AreaRightRelease"/> with this hero's toggle,
-    /// concealment and tail toward the <paramref name="pointer"/>.
+    /// concealment and tail toward the <paramref name="pointer"/>. <paramref name="toggleCombatMode"/> is the toggle of the key R, so a refusal is told the same way.
     /// </summary>
-    public AreaRightReleaseResult? RightRelease(CellCoord? pointer)
+    public AreaRightReleaseResult? RightRelease(CellCoord? pointer, Action toggleCombatMode)
     {
         if (_live.Session is not { } session) return null;
         var released = AreaRightRelease.Apply(session, _live.Lying, HeroIdle, _live.Fidgeting,
-            action => _live.Log($"ARC-COMBAT-022 right-release action={action}"), () => ToggleCombatMode(),
+            action => _live.Log($"ARC-COMBAT-022 right-release action={action}"), toggleCombatMode,
             () =>
             {
                 var result = session.ToggleHeroConcealment(session.Version);

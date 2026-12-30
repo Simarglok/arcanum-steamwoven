@@ -33,8 +33,6 @@ public partial class TerrainViewerApp
             if (app.RunWeaponPoints(points, weapon, attacker, victim, label)) app.RefreshAreaStatus();
         }
 
-        public void QueueTalk(AreaScriptedUse ran) => app.QueueScriptTalk(ran);
-
         public AreaScriptedUse Taken(AreaUseScriptHost host, AreaScriptedUse ran) => app.EventRun(host, ran);
 
         public void Trace(string? once, string line)
@@ -95,7 +93,6 @@ public partial class TerrainViewerApp
             var transfers = hero ? app._mapTransfers : null;
             GD.Print($"ARC-WORLD-1668 door-use-script entity={AreaUseScriptHost.EntityId(row)} opener={opener.Code} outcome={ran.Outcome} run={ran.Run?.Outcome.ToString() ?? "-"} stops={stops} detail={ran.Detail}");
             foreach (var entry in app.ScriptLineEntries(ran.Printed)) app.PostMessage(entry, "door script line");
-            app.QueueScriptTalk(ran);
             if (transfers is not null && ran.Outcome == AreaScriptedUseOutcome.TeleportRefused)
             { app._areaUseStatus = $"door script teleport refused: {ran.Detail}"; app.RefreshAreaStatus(); }
             if (transfers is not null && ran.Outcome == AreaScriptedUseOutcome.Teleport && ran.Teleport is { } asked)

@@ -237,6 +237,34 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
         Assert.AreEqual(0, world.Dialog.Flow.Waiting.Count);
     }
 
+    /// <summary>
+    /// Ledger R6739-1 to R6739-4: a wild beast wanders outside the west wall of Doc's house and with this seed hears him before the hero comes. It takes him as its target, as in the original; he cannot get at it through
+    /// the wall and stays calm in both rule modes, so the first talk of the quest opens.
+    /// </summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void The_first_talk_opens_while_a_beast_behind_the_wall_is_after_Doc(RuleMode mode)
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required."); return; }
+        using var world = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
+        world.AddCompanion(Virgil);
+        world.UseResidency();
+        world.UseRules(mode);
+        world.Session.RestoreRandom(new(8, 0));
+        world.StartAi();
+        world.Arrive();
+        world.WaitUntil(() => world.Log.Of("said").Any(e => e.Subject == "1324"), 600);
+        var doc = world.EntityOf(Doc);
+        bool Hunted() => world.Ai.Scene.Npcs.Any(n => world.Ai.Danger(n.Entity) is { State: DangerState.CombatFocus, Focus: { } focus } && focus == doc);
+        world.TalkTo(Doc);
+        world.Converse(HeartbeatReplies);
+        if (mode == RuleMode.Steamwoven) Assert.IsTrue(world.WaitUntil(Hunted, 300), "set-up: with this seed the beast is after Doc");
+        Assert.AreEqual(DangerState.None, world.Ai.ReadDanger(doc), "he stays calm");
+        world.TalkTo(Doc);
+        Assert.IsTrue(world.Log.Of("dialog-open").Any(e => e.Subject == "1280"), "the first talk opens");
+    }
+
     [TestMethod, TestCategory("RealData")]
     public void Doc_settles_at_the_day_post_from_the_reported_payment_cell()
     {

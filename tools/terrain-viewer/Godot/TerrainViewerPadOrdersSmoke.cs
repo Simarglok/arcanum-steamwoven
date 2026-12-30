@@ -192,8 +192,10 @@ public partial class ViewerToolsApp
     // An order in the hero's own turn, on the page of the turn, leaves him his points and his turn; there is none in another's. B ends the round, and the companion follows on.
     private async Task PadOrdersInRoundAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, string one, Func<AreaCompanion> body, Func<string?, string, Task> order, Func<string> all)
     {
-        var (session, turns, ai) = (_areaSession!, _turnBasedSetting, _aiForSmoke);
+        var (session, turns, ai, takes) = (_areaSession!, _turnBasedSetting, _aiForSmoke, _smokeTakesScriptedConversations);
         _turnBasedSetting = _aiForSmoke = true;
+        // Nobody fights, so the first talk Virgil's heartbeat asks for in his turn may open and end the round (ledger R6734-4); the stage's own talk left such talks allowed, here they are held.
+        _smokeTakesScriptedConversations = false;
         try
         {
             for (long until = 0; AreaAiHostNow() is null && SmokeWaiting(ref until);) await frames(1);
@@ -260,7 +262,7 @@ public partial class ViewerToolsApp
             await press(JoyButton.B);
             require(!HeroInCombatMode && session.QueryCombatRound() is null && PadWorldShown() && session.QueryCompanion(one).Standing == CompanionStanding.Following, "the round is over and he follows: " + all());
         }
-        finally { if (HeroInCombatMode) ToggleCombatMode(); session.EndCombatRound(session.Version); (_turnBasedSetting, _aiForSmoke) = (turns, ai); await frames(2); }
+        finally { if (HeroInCombatMode) ToggleCombatMode(); session.EndCombatRound(session.Version); (_turnBasedSetting, _aiForSmoke, _smokeTakesScriptedConversations) = (turns, ai, takes); await frames(2); }
     }
 
     private async Task PadOrderCapturesAsync(string prefix, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, string one, Func<AreaCompanion> body, Action<CellCoord> place, Func<string?, string, Task> go)

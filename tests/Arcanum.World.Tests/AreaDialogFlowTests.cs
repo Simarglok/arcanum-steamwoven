@@ -1,5 +1,7 @@
 using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+using Arcanum.Simulation.Combat;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
@@ -71,11 +73,13 @@ public sealed class AreaDialogFlowTests
         public bool ConversationOpen => Open;
         public bool HeroDownForDialog => HeroDown;
         public bool ProgrammaticOpenBlocked => Blocked;
-        public bool HeroHeldInCombatMode => Held;
+        /// <summary>The session whose own exit gate answers for combat mode, with its facts; without it the fields do.</summary>
+        public (GameSessionOwner Session, SessionCombatModeContext Mode, Func<SessionCombatExit> Exit)? Gate;
+        public bool HeroHeldInCombatMode => Gate is { } gate ? gate.Session.QueryCombatMode(SessionCombatant.Hero) && !gate.Session.QueryCanExitCombatMode(gate.Exit()) : Held;
         public bool SpeakerSilentDead(AreaSpeaker speaker) => false;
         public bool CanStart(bool replaceWindows) => true;
         public bool CanOpenWindow() => true;
-        public bool LeaveCombatModeForDialog() { LeaveAsked = true; return !StaysInCombat; }
+        public bool LeaveCombatModeForDialog() { LeaveAsked = true; return Gate is { } gate ? AreaDialogCombatLeave.Apply(gate.Session, gate.Mode, gate.Exit()).Proceeds : !StaysInCombat; }
         public bool ScriptedStartHeld(ScrDialogStart dialog, AreaSpeaker speaker) => false;
         public void StartRan() { }
         public void ScriptedStarting() { }
