@@ -446,6 +446,9 @@ public partial class AreaInventoryGridArea : Control
     /// <summary>The item a resting pointer left remembered, whose cells in the hero's grid are filled dark red in every mode (0x681458; ledger R6396-1): the service window's own memory, which a pad step or a click sets too, else the last item rested on.</summary>
     internal string? Remembered => ServiceLook ? _service!.Selected : _stillItem;
 
+    /// <summary>The focus of the pad came to rest on an item: the pointer's next rest on another one is new, also on the one it reported last.</summary>
+    internal void Rested(string? item) => Remember(item);
+
     private void Remember(string? item) { if (_stillItem == item) return; _stillItem = item; QueueRedraw(); }
 
     // A placement on either side forgets the item (0x575200, 0x575360); in the steal window a move across the sides is an attempt, which runs apart from them (0x575180, 0x575100). (R6396-3)

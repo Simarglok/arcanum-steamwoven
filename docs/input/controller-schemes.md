@@ -487,13 +487,13 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
   mouse in between makes the page ask again.
 - **A** is the right button on the thing: one thing at once, ammunition asks how many and the box names the price of one and of all. A sale for less than the price, because the merchant has no more (`TradeRules.SalePayment`), asks first.
 - **Stake coins for it** (X) asks the bet box's gate (`AreaBarter.CheckGamble`). A refusal is the merchant's line. Otherwise his line with the price is the question, with the chance of `ActionChances.Stake` below it; under the Original rules no chance is told (`ActionChancesHidden`). The answer is the release on the bet box, so a pile asks how many and `MerchantCoinsAreAFreeBet` holds as with the mouse.
-- **The questions** open with the focus on the answer that changes nothing, so two quick presses neither sell for less nor stake.
+- **The questions** of a poor sale, a stake and a shop left after a deal open with the focus on the answer that changes nothing, so two quick presses neither sell for less nor stake. "Start the game" opens on the start.
 - **What is told after a deal** is read from its result (`AreaBarterText.Trade`, `Bet`), not from the window's report for the log.
 - **Identifying and repairing** by a townsperson (`PadServicePage`): what the hero carries with the price of the service in each row, or why there is none. The focus is the rest of the pointer, A the click, which pays. A grey row takes no press, so a price kept from another thing (`ServiceKeepsStalePrice`, Original rules) is never paid by the pad. A townsperson who knows little of repair mends a part, and the page says so.
 - **The opening shop** (`PadPages.Shop`) is the trade screen over the main menu. Y starts the game after a question; B leads back to the character and asks first when something was dealt, because the game undoes it. Its things answer through `ViewerShopItems`: no script of theirs runs and nothing is worn there, as with the mouse.
 - **Where:** the pages in `src/Arcanum.Presentation/Pad`; `ViewerPadTrade` and `ViewerPadService` in `src/Arcanum.Godot/Pad`. Without the game's art the original's window takes the presses (`PadPages.PlainWindow`).
 - **NOT READY:** the hero's worn things and the sale onto the merchant's body, which the mouse has, are not on this screen; a worn thing is taken off in the bag first.
-- **Check:** the stage `pad` deals the same thing by pad and by mouse in both rule modes, with HD on and off; the stage `menu` plays the opening shop; `PadTradePageTests`.
+- **Check:** the stage `pad` sells, buys, stakes and pays for both services by the pad and by the original window's own presses, in both rule modes, with HD on and off, and compares the purses and who has the thing; the stage `menu` plays the opening shop; `PadTradePageTests`.
 
 #### The HUD (ARC-GPAD-6599)
 

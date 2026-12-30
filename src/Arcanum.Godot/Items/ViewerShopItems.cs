@@ -8,9 +8,11 @@ namespace Arcanum.TerrainViewer;
 /// <summary>What <see cref="ViewerShopItems"/> asks of the client.</summary>
 internal interface IShopItemsPort
 {
-    /// <summary>The new character's session in the open shop, and the host of the shop's map; null while the shop is closed.</summary>
-    (GameSessionOwner Session, AreaInventoryHost Host)? Shop { get; }
-    SessionItemKind? KindOf(GameSessionOwner session, string item);
+    /// <summary>The state of the new character's session in the open shop; null while the shop is closed.</summary>
+    (GameSessionVersion, GameRules)? ShopVersion { get; }
+    SessionItemKind? KindInShop(string item);
+    /// <summary>What a move between the hero and the holder would meet in the shop.</summary>
+    AreaExchangeForecast? ForecastInShop(string holder, string item, SessionItemKind kind, bool take);
     /// <summary>What the item window says of a thing in the shop.</summary>
     AreaItemDescription? DescribeInShop(string item);
 }
@@ -20,16 +22,15 @@ internal sealed class ViewerShopItems(IShopItemsPort client) : IViewerThingFacts
 {
     private readonly IShopItemsPort _client = client;
 
-    public (GameSessionVersion, GameRules)? Version => _client.Shop is { } shop ? (shop.Session.Version, shop.Session.Rules) : null;
+    public (GameSessionVersion, GameRules)? Version => _client.ShopVersion;
 
-    public SessionItemKind? KindOf(string item) => _client.Shop is { } shop ? _client.KindOf(shop.Session, item) ?? shop.Session.QueryPrototypeItemKind(item) : null;
+    public SessionItemKind? KindOf(string item) => _client.KindInShop(item);
 
     public AreaItemDescription? Describe(string item, bool examine) => _client.DescribeInShop(item);
 
     public AreaItemUseFacts? UseFacts(string item) => null;
 
-    public AreaExchangeForecast? ExchangeForecast(string holder, string item, bool take) => _client.Shop is not { } shop || KindOf(item) is not { } kind ? null
-        : take ? AreaExchangeForecast.Take(shop.Session, shop.Host, holder, item, kind) : AreaExchangeForecast.Give(shop.Session, shop.Host, holder, item, kind);
+    public AreaExchangeForecast? ExchangeForecast(string holder, string item, bool take) => KindOf(item) is { } kind ? _client.ForecastInShop(holder, item, kind, take) : null;
 
     public IReadOnlyList<EquipmentSlot> HolderWearSlots(string item) => [];
 }

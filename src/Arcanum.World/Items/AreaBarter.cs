@@ -653,9 +653,6 @@ public sealed class AreaBarter
     /// <summary>The chance to win a stake here, for a player who is told it before (<see cref="ActionChances.Stake"/>); null where the rules tell none.</summary>
     public SessionActionChance? StakeChance() => _session.Chances.Stake(_merchantGambling?.Invoke()?.Level ?? 0);
 
-    /// <summary>The state of the game the lines of <see cref="View"/> hold for: the player's options change the prices without a revision.</summary>
-    public (GameSessionVersion Version, GameRules Rules) State => (_session.Version, _session.Rules);
-
     /// <summary>
     /// The quantity question of a bet (0x578AEA to 0x578B69, ledger R6496-1): the stack of more than one unit released on the bet box, or null when the bet needs no question or the gate refuses it.
     /// The original has thrown by then (<see cref="ItemRuleProfile.UnsettledBetUsesRoll"/>), and that throw decides the bet however the question is answered.

@@ -37,8 +37,10 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
         ? new(panel, model, _barterText) : null;
     (AreaItemServicePanel Panel, AreaItemService Model)? IViewerPadPagesHost.Service => ItemServiceOpen && _itemService is { } model && _servicePanel is { ArtView: not null } panel ? (panel, model) : null;
     ViewerShopItems IViewerPadPagesHost.ShopItems => field ??= new(this);
-    (GameSessionOwner Session, AreaInventoryHost Host)? IShopItemsPort.Shop => _shopInventorySession is { } session && _shopInventoryHost is { } host ? (session, host) : null;
-    SessionItemKind? IShopItemsPort.KindOf(GameSessionOwner session, string item) => InventoryItemKind(session, item);
+    (GameSessionVersion, GameRules)? IShopItemsPort.ShopVersion => _shopInventorySession is { } session && _shopInventoryHost is not null ? (session.Version, session.Rules) : null;
+    SessionItemKind? IShopItemsPort.KindInShop(string item) => _shopInventorySession is not { } session ? null : InventoryItemKind(session, item) ?? session.QueryPrototypeItemKind(item);
+    AreaExchangeForecast? IShopItemsPort.ForecastInShop(string holder, string item, SessionItemKind kind, bool take) => _shopInventorySession is not { } session || _shopInventoryHost is not { } host ? null
+        : take ? AreaExchangeForecast.Take(session, host, holder, item, kind) : AreaExchangeForecast.Give(session, host, holder, item, kind);
     AreaItemDescription? IShopItemsPort.DescribeInShop(string item) => DescribeInShop(item);
     // The hero trades with nobody there: his companion's side has no prices.
     private AreaBarterPanel? CompanionBelongings => BarterOpen && !_barterInShop && _barter is { Merchant.Follower: true } && _barterPanel is { ArtView: not null } panel ? panel : null;

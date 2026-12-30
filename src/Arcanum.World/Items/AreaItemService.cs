@@ -75,9 +75,6 @@ public sealed class AreaItemService
     /// <summary>What the last rest or click did; null before the first.</summary>
     public AreaItemServiceStep? Last { get; private set; }
 
-    /// <inheritdoc cref="AreaBarter.State"/>
-    public (GameSessionVersion Version, GameRules Rules) State => _barter.State;
-
     /// <summary>Whether the window opens: a living hero, as the original's open (only a null, dead or non-PC player refuses).</summary>
     public static bool HeroCanUse(GameSessionOwner session) => AreaBarter.HeroCanTrade(session);
 

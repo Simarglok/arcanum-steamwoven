@@ -305,6 +305,7 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost, IPadExcha
     internal void Rest(AreaBarter barter, AreaBarterText text, string? item)
     {
         Rests++;
+        _area.Rested(item);
         if (barter.Hover(item) is not { } quote || quote == text.Quote && quote == text.Message) return;
         text.Say(quote);
         ShowQuote(quote);

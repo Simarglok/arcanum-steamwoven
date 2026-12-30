@@ -1,5 +1,6 @@
 using Arcanum.Data.Characters;
 using Arcanum.Input;
+using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
@@ -53,6 +54,9 @@ public partial class ViewerToolsApp
         bool Has(string item) => session.QueryNpcHolder(who)!.Value.Holder.Items.Any(held => held.Entity == item);
         (int Hero, int His) Purses() => (session.QueryGold(), session.QueryNpcGold(who) ?? 0);
         async Task<(int, int)> Paid(Func<Task> deal) { var before = Purses(); await deal(); return (Purses().Hero - before.Hero, Purses().His - before.His); }
+        // The middle of a ware's first cell in the merchant's grid.
+        Vector2 Ware(string item) => _barterPanel!.ArtView!.LootGrid.Single(placed => placed.Entity == item).Location is var at
+            ? new(AreaBarterArtLayout.GridX + (at % 10 + .5f) * AreaBarterArtLayout.CellPixels, AreaBarterArtLayout.GridY + (at / 10 + .5f) * AreaBarterArtLayout.CellPixels) : default;
         async Task Coins(int hero, int his)
         {
             if (session.QueryGold() < hero) session.GiveGoldToHero(session.Version, hero - session.QueryGold());
@@ -83,8 +87,8 @@ public partial class ViewerToolsApp
         await Go("mine " + one);
         var line = model.View().Hero.Single(own => own.Entity == one);
         require(line.Quote.Price > 0 && The(PadTradePage.Price).Text == $"You get {line.Quote.Price}" && The(PadTradePage.Said).Text == _barterText.Quote && _barterText.Quote.Length > 0, $"{look}: the price and his words: '{The(PadTradePage.Price).Text}' '{_barterText.Quote}'");
-        var said = _barterText.Quote; await frames(5);
-        require(_barterText.Quote == said, $"{look}: he says it once");
+        var rests = panel.Rests; await frames(5);
+        require(panel.Rests == rests, $"{look}: he is asked once for a rest: {rests} -> {panel.Rests}");
 
         // Sold and bought, by both hands.
         var byPad = await Paid(() => press(JoyButton.A));
@@ -97,8 +101,8 @@ public partial class ViewerToolsApp
             && The(PadTradePage.Price).Text.Contains('%') == (TradeLineRules.Markup(ware.Quote.Price, ware.Worth, model.View().Training) is not null), $"{look}: the row has the price: '{The("theirs " + one).Detail}' '{The(PadTradePage.Price).Text}'");
         byPad = await Paid(() => press(JoyButton.A));
         require(!Has(one) && byPad == (-ware.Quote.Price, ware.Quote.Price), $"{look}: A buys: {byPad} '{layers.Notice!()}'");
-        byMouse = await Paid(async () => { ((IPadExchangeWindow)panel).Exchange(PadExchangeOrder.Take, two, null); await frames(3); });
-        require(!Has(two) && byMouse == byPad, $"{look}: and so does the mouse's release: {byMouse} / {byPad}");
+        byMouse = await Paid(async () => { panel._area.RightReleaseAt(Ware(two)); await frames(3); });
+        require(!Has(two) && byMouse == byPad, $"{look}: the right button buys the same for the same: {byMouse} / {byPad}");
 
         // He has less than the price: a question, whose harmless answer has the focus.
         await Coins(20000, 1);
@@ -120,6 +124,14 @@ public partial class ViewerToolsApp
         var price = model.View().Wares.Single(his => his.Entity == one).Quote.Price;
         byPad = await Paid(() => press(JoyButton.A));
         require(byPad == (Has(one) ? (-price, price) : (0, 0)) && layers.Notice!() is { Length: > 0 }, $"{look}: one bet, won or lost: {byPad} '{layers.Notice!()}'");
+        // The same by the mouse, over the bet box.
+        await Coins(20000, 5000);
+        panel._area.RightReleaseAt(AreaInventoryGridArea.CellCentre(panel.ArtView!.Grid.Single(placed => placed.Entity == two).Slot)); await frames(3);
+        price = model.View().Wares.Single(his => his.Entity == two).Quote.Price;
+        var box = new Vector2(AreaBarterArtLayout.GambleBox.X + 4, AreaBarterArtLayout.GambleBox.Y + 4);
+        var bet = _barterText.Bet;
+        byMouse = await Paid(async () => { panel._area.PressAt(Ware(two)); panel._area.TrackGambleAt(box); panel._area.ReleaseAt(box); await frames(3); });
+        require(!ReferenceEquals(bet, _barterText.Bet) && byMouse == (Has(two) ? (-price, price) : (0, 0)), $"{look}: the bet box deals alike: {byMouse} for {price}");
 
         // Ammunition asks how many and names the price.
         const int ammo = 7059;
@@ -149,7 +161,7 @@ public partial class ViewerToolsApp
         require(drawn() && layers.Focus == focus, $"{look}: with the pad the page is back");
         await press(JoyButton.B);
         require(PadWorldShown(), $"{look}: B leaves the trade into the world: {StackText()}");
-        await PadServiceAsync(look, require, frames, press, who, index, two, weapon);
+        await PadServiceAsync(look, require, frames, press, who, index, weapon);
         foreach (var item in new[] { one, two }) if (session.QueryMadeItems().Any(made => made.Entity == item)) session.DestroyItem(session.Version, item, new ItemCondition(20, 0, 0, false));
     }
 
@@ -164,9 +176,9 @@ public partial class ViewerToolsApp
     }
 
     // What needs the service has its price, one press pays it; the rest cannot be paid.
-    private async Task PadServiceAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, string who, int index, string item, int weapon)
+    private async Task PadServiceAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, string who, int index, int weapon)
     {
-        var (session, layers, needs) = (_areaSession!, _pad.Layers, PadServiceNeeds(require, weapon));
+        var (session, layers, needs, byHand, plain) = (_areaSession!, _pad.Layers, PadServiceNeeds(require, weapon), PadServiceNeeds(require, weapon), PadMade(require, weapon));
         foreach (var (kind, needing) in needs)
         {
             OpenItemService(_conversationHost!, kind, who, index); await frames(2);
@@ -174,7 +186,7 @@ public partial class ViewerToolsApp
             var view = PadService.View();
             var rows = layers.Top.Elements().Where(element => element.Id.StartsWith("item ", StringComparison.Ordinal)).ToDictionary(element => element.Id[5..]);
             require(view.Items.All(line => rows[line.Entity].Detail == $"{line.Quote.Price}" == line.Quote.Quoted), $"{look}: {kind}: each row has the price: {string.Join(" ", rows.Values.Select(row => row.Detail))}");
-            foreach (var line in new[] { view.Items.First(line => line.Entity == item), view.Items.First(line => line.Entity == needing) })
+            foreach (var line in new[] { view.Items.First(line => line.Entity == plain), view.Items.First(line => line.Entity == needing) })
             {
                 require(line.Quote.Quoted == (line.Entity == needing), $"{look}: {kind}: only what needs it has a price: {line.Quote.Status} {line.Quote.Price}");
                 layers.SetFocus("item " + line.Entity); await frames(2);
@@ -186,10 +198,15 @@ public partial class ViewerToolsApp
             var done = PadService.View().Items.First(line => line.Entity == needing).Quote;
             // A townsperson who knows little of repair mends a part.
             require(kind == ItemServiceKind.Identify ? !done.Quoted : PadService.Last is { Condition: { Damage: < 20 } condition } && done.Quoted == condition.Damage > 0 && layers.Notice!()!.StartsWith(done.Quoted ? "Repaired in part: " : "Repaired: ", StringComparison.Ordinal), $"{look}: {kind}: it is done: {done.Status} '{layers.Notice!()}'");
+            // The same thing by a click of the mouse costs the same.
+            var (purse, same, area) = (session.QueryGold(), view.Items.First(line => line.Entity == byHand[kind]), _servicePanel!._area);
+            var cell = AreaInventoryGridArea.CellCentre(_servicePanel.ArtView!.Grid.Single(placed => placed.Entity == same.Entity).Slot);
+            area.PressAt(cell); area.ReleaseAt(cell); await frames(2);
+            require(purse - session.QueryGold() == view.Items.First(line => line.Entity == needing).Quote.Price, $"{look}: {kind}: the click pays the same: {purse} -> {session.QueryGold()} for {same.Quote.Price}");
             await press(JoyButton.B);
             require(PadWorldShown(), $"{look}: B leaves the service: {StackText()}");
         }
-        foreach (var made in needs.Values) session.DestroyItem(session.Version, made, new ItemCondition(20, 0, 0, false));
+        foreach (var made in needs.Values.Concat(byHand.Values).Append(plain)) session.DestroyItem(session.Version, made, new ItemCondition(20, 0, 0, false));
     }
 
     // The shop before a new game on the pad: a deal, the two questions, and the way back to the character.

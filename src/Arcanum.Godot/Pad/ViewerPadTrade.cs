@@ -13,6 +13,8 @@ internal sealed record ViewerOpenTrade(AreaBarterPanel Panel, AreaBarter Model, 
 internal sealed class ViewerPadTrade(IViewerPadPagesHost client, PadPageFrame frame, bool shop) : ViewerPadExchange(client, frame, companions: false), IPadTradePort
 {
     private AreaBarterView? _view;
+    // Another merchant can stand there in the same state of the game.
+    private int _viewed;
     // Where the focus rested last, and the count of all rests then: a rest of the mouse in between has changed his words.
     private (string? Item, int Opening, int Rests)? _rested;
     // The act that waits for its answer.
@@ -29,7 +31,12 @@ internal sealed class ViewerPadTrade(IViewerPadPagesHost client, PadPageFrame fr
 
     public AreaBarterView? Trade
     {
-        get { Fresh(); return _view ??= Open?.Model.View(); }
+        get
+        {
+            Fresh();
+            if (_viewed != Opening) (_view, _viewed) = (null, Opening);
+            return _view ??= Open?.Model.View();
+        }
     }
 
     /// <summary>The price of one in the question how many; null when the question is not a deal's.</summary>
@@ -58,6 +65,9 @@ internal sealed class ViewerPadTrade(IViewerPadPagesHost client, PadPageFrame fr
     }
 
     public void LeaveShop(bool start) => Client.RunMenu(() => Client.Menu is not { } menu ? Arcanum.Presentation.AreaMenuCommand.Nothing : start ? menu.Accept() : menu.GoBack());
+
+    // What a merchant wears is his own, also where he sells out of a chest.
+    protected override string HolderOf(string item, string shown) => Trade?.WornWares.Any(line => line.Entity == item) == true ? Open!.Model.Merchant.Entity : shown;
 
     protected override void Forget() { base.Forget(); _view = null; }
 

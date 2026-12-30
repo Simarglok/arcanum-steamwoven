@@ -28,10 +28,14 @@ internal class ViewerPadExchange(IViewerPadPagesHost client, PadPageFrame frame,
     {
         Fresh();
         // The next companion can stand there in the same state of the game.
-        if (Window?.CurrentView?.Holder is not { } holder) return null;
+        if (Window?.CurrentView?.Holder is not { } shown) return null;
+        var holder = take ? HolderOf(item, shown) : shown;
         if (!_forecasts.TryGetValue((holder, item, take), out var forecast)) _forecasts[(holder, item, take)] = forecast = Items.ExchangeForecast(holder, item, take);
         return forecast;
     }
+
+    /// <summary>Who has a thing of the other side; not always the holder the window shows.</summary>
+    protected virtual string HolderOf(string item, string shown) => shown;
 
     public IReadOnlyList<EquipmentSlot> WearSlots(string item)
     {
