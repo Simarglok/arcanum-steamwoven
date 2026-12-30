@@ -335,7 +335,15 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
         world.UseRules(RuleMode.Original);
         bool Struck() => world.Log.Events.Any(e => e.Event is { Kind: "first-hit", Subject: "1934", Detail: "1324" });
         Assert.IsFalse(Struck(), "set-up: no guard has struck him in the fight");
-        world.WaitUntil(Struck, 400);
+        // Asked while Virgil fights nobody (he answers in the frame a guard goes for him): a guard that only struck back would prove nothing.
+        var chosen = false;
+        world.WaitUntil(() =>
+        {
+            chosen |= world.Ai.Danger(virgil).State == DangerState.None && world.Ai.Scene.Npcs.Any(n => world.ScriptOf(n.Entity) == "1934"
+                && HostilityRules.FindTarget(world.Ai, n.Entity, world.Session.Rules.Combat) is { Step: ScanStep.AllyHelp } scan && scan.Target == virgil);
+            return Struck();
+        }, 400);
+        Assert.IsTrue(chosen, "a guard takes Virgil for his foe on the townsman's behalf");
         Assert.IsTrue(Struck(), "a guard struck Virgil");
     }
 
