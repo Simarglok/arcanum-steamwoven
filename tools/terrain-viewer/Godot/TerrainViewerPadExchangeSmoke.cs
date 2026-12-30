@@ -237,6 +237,11 @@ public partial class ViewerToolsApp
         require(layers.Top is PadAmountPage, $"{look}: a companion's coins ask too: {StackText()}");
         await press(JoyButton.B);
         require(layers.Top is PadExchangePage && session.QueryGold() == gold - 10, $"{look}: B takes none");
+        // The window of trade is the same one here, and here it always asks.
+        await Go("mine " + SessionHeroGrid.GoldEntity); await press(JoyButton.A);
+        var (host, index) = (joined[0].Host, joined[0].Index);
+        await PadForgetsAsync(look, require, frames, EndBarter, async () => { QueueDialogBarter(host, (who, index)); TakeDialogBarter(); await frames(2); });
+        require(BarterOpen && _barter!.Merchant.Entity == who && layers.Top is PadExchangePage, $"{look}: the belongings are open again: {StackText()}");
         // The names stand there when there is more than one, and RB leads where the window's own button does.
         IReadOnlyList<PadExchangeCompanion> all = ((IViewerPadPagesHost)this).Companions;
         var opens = all.Count(one => one.Opens);
