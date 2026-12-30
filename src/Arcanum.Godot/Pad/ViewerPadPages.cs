@@ -8,7 +8,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPadPages"/> asks of the client.</summary>
-internal interface IViewerPadPagesHost
+internal interface IViewerPadPagesHost : IViewerPadSheetHost
 {
     /// <summary>A press on a window's button of the bar: it opens the window by the function its key uses, and closes an open one.</summary>
     void PressButton(AreaBarButton button);
@@ -72,11 +72,14 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
         get
         {
             var logbook = PadPageFrame.ScreenOf(PadTab.Logbook);
+            var editor = new ViewerPadCharacter(_client, Measure, creation: true);
             return
             [
                 new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
                 new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers),
                 new PadBagPage(_bag, Frame, choice: true, () => _pad.Layers),
+                new PadCharacterPage(new ViewerPadCharacter(_client, Measure, creation: false), Frame, () => _pad.Layers),
+                new PadCharacterPage(editor, Frame, () => _pad.Layers, editor.Finish),
                 new PadReadingPage(new ViewerPadReading(_pad, _client), () => Frame.Return(PadTab.Inventory)),
             ];
         }

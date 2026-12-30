@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Messages;
 using Arcanum.Data.Terrain;
 using Arcanum.Input;
 using Arcanum.Presentation;
@@ -22,7 +23,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
     void IViewerPadPort.EndStickFollow() => _camera?.EndStickFollow(); // the walk it orders is not followed
     // A change of place that waits for its fade takes no press either, as HandleWorldPulse has it.
     string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || HeroDeathCovering || MovieCovering || ReportWindowOpen || PaletteOpen ? PadPages.OutsidePanel
-        : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? MainMenuOpen && PadMenuPage.Shows(menu.Window) ? PadPages.Menu : PadPages.OutsidePanel : WindowScreen;
+        : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? !MainMenuOpen ? PadPages.OutsidePanel : PadMenuPage.Shows(menu.Window) ? PadPages.Menu : menu is { Window: AreaMenuWindow.CharacterEditor, QuitPending: false } ? PadPages.NewCharacter : PadPages.OutsidePanel : WindowScreen;
     // The quantity box is a question over the window that asked, and the Fate Points window is no mode of the stack.
     private string WindowScreen => _inventoryPanel is { IsOpen: true, TargetPicking: true, Holder: null } ? PadPages.BagChoice : _interfaceWindows.Stack.Modes is var modes && modes[^1] == InterfaceMode.QuantityPicker ? PadPages.Of(modes[^2])
         : modes[^1] == InterfaceMode.Game && FateOpen ? PadPages.Fate : PadPages.Of(modes[^1]);
@@ -32,6 +33,25 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
     AreaReadingPanel? IViewerPadPagesHost.Reading => _readingPanel;
     AreaLogbookView? IViewerPadPagesHost.Logbook => LogbookOpen ? _logbookPanel?._view : null;
     void IViewerPadPagesHost.ChooseLogbookTab(AreaLogbookTab tab) => SelectLogbookTab(tab);
+    GameSessionOwner? IViewerPadSheetHost.SheetSession => SheetOpen ? _areaSession : null;
+    AreaNpcSheetPages? IViewerPadSheetHost.SheetPerson => _sheetNpc;
+    AreaCharacterSheetTexts IViewerPadSheetHost.SheetTexts => _sheetArtContent?.Texts ?? NoSheetTexts;
+    private static readonly AreaCharacterSheetTexts NoSheetTexts = AreaCharacterSheetTexts.Project("no game folder");
+    SkillTexts? IViewerPadSheetHost.SheetSkillTexts => _skillTexts?.Texts;
+    AreaSpellDataLoad? IViewerPadSheetHost.SheetSpells { get { AdoptSpellData(); return _spellData; } }
+    AreaMainMenu? IViewerPadSheetHost.AnyMenu => _mainMenu;
+    void IViewerPadSheetHost.RunMenu(Func<AreaMenuCommand> step) => MainMenuCommand(step);
+    void IViewerPadSheetHost.PressSheetScheme(int scheme) => PressScheme(scheme);
+    void IViewerPadSheetHost.PressSheet(AreaSheetPage page, int row, bool spend)
+    {
+        switch (page) { case AreaSheetPage.Stat: PressStat(row, spend); break; case AreaSheetPage.Skill: PressSkill(row, spend); break; case AreaSheetPage.Tech: PressTech(row, spend); break; default: PressSpell(row, spend); break; }
+    }
+    bool IViewerPadSheetHost.SheetTurns(bool next, bool press)
+    {
+        if (_sheetNpc is not { } person || SheetCycleTarget(person.Entity, next) is null) return false;
+        if (press) SheetCycle(next);
+        return true;
+    }
     AreaMessageLog IViewerPadPagesHost.MessageLog => _messageLog;
     AreaInventoryPanel? IViewerPadPagesHost.Bag => _inventoryPanel;
     ViewerHeroItems IViewerPadPagesHost.HeroItems => _heroItems;

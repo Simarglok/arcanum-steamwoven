@@ -488,6 +488,19 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **NOT READY:** throwing and the choice of a target in the world ([#6610](https://github.com/Simarglok/arcanum-steamwoven/issues/6610)); a thing on a button ([#6613](https://github.com/Simarglok/arcanum-steamwoven/issues/6613)); the bag beside a body, a chest or a companion ([#6606](https://github.com/Simarglok/arcanum-steamwoven/issues/6606)).
 - **Check:** the stage `pad` in both rule modes, with HD on and off; `PadBagPageTests`, `PadWalkTests`, `PadBagPlacesTests` (pad and mouse save the same places).
 
+#### The character (ARC-GPAD-6618)
+
+- **The page** (`PadCharacterPage`) has two parts on LT and RT: attributes, skills, derived values and resistances; crafts and colleges with the degrees or spells of the one in focus. The panel at the right explains the line in focus: the game's own text of the pointer, the value, what the next step costs and, before any press, what is missing.
+- **The lines** (`PadCharacterSheet`) are built from the pages of the original's sheet (`AreaStatsPage`, `AreaSkillsPage`, `AreaTechPage`, `AreaSpellsPage`). What a step would answer comes from `GameSessionOwner.QueryHeroPoint`, which runs the rules of `SpendHeroPoint` and `RefundHeroPoint` and changes nothing; the words of a refusal are those of `AreaSheetRefusals`.
+  A stat changed by an effect has its colour and its own value in brackets.
+- **A and X** press the + and the − of the original's window (`ViewerPadCharacter`). The floor of X is the session's (`OpenHeroEditor`); one step back at a skill can return several points. Neither is offered where the rules refuse it.
+- **Leaving** by B, View, LB or RB with points spent asks (`PadAnswersPage`): keep, stay here, take back. It is the pad's question alone: a sheet closed with the mouse, a key or by the game keeps the points silently, and under the game menu the sheet stays open. "Take back" gives back every step the rules allow until none is left.
+- **Y** lists the levelling schemes; a choice buys nothing now.
+- **Another person's sheet**, a companion's or one from a talk or a spell, is the same page to look at, with the name in the place of the tabs. LB and RB lead to the next companion, as the arrows of the original.
+- **A new character:** the editor in the main menu is the same page over the draft (`PadPages.NewCharacter`), with "Go on" in the panel for the original's Accept. B goes back and asks first when points were given, since the way back drops the character. The windows before and after it are still the original's ([#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624)).
+- **NOT READY:** a skill on a button: the page has its action (X on prowling, pick pocket, disarm traps and repair), which stays off until the screen of [#6613](https://github.com/Simarglok/arcanum-steamwoven/issues/6613) is there.
+- **Check:** the stage `pad` in both rule modes, with HD on and off, with two companions and the editor; `PadCharacterPageTests`.
+
 #### The HUD (ARC-GPAD-6599)
 
 With the pad in hand the values of the original's two strips stand over the world as small plates, and the strips do not. `PadHud` lays them out as elements, `PadHudFacts` reads them from the running game, `PadHudMessages` keeps the

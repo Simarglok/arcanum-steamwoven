@@ -159,9 +159,9 @@ public partial class ViewerToolsApp
         {
             open(); await frames(2);
             require(WindowOpen(mode), $"{mode} opened: {StackText()}");
-            // The pages of the frame name its buttons too; the bag, the logbook and the reading have their own picture.
+            // The pages of the frame name its buttons too; the bag, the character, the logbook and the reading have their own picture.
             var page = PadPageFrame.TabOf(PadPages.Of(mode)) is not null;
-            require(mode is InterfaceMode.Inventory or InterfaceMode.Logbook or InterfaceMode.Book ? _pad.Canvas is { Visible: true } && PromptStripForSelfTest.Length == 0
+            require(mode is InterfaceMode.Inventory or InterfaceMode.Character or InterfaceMode.Logbook or InterfaceMode.Book ? _pad.Canvas is { Visible: true } && PromptStripForSelfTest.Length == 0
                 : PromptStripForSelfTest == (page ? "B Back | LB Previous page | RB Next page | View Close" : "B Back") && _pad.Canvas is not { Visible: true }, $"{mode} names the way back: '{PromptStripForSelfTest}'");
             await press(JoyButton.B);
             require(!AnyWindowOpen, $"B closed {mode}: {StackText()}");
@@ -203,7 +203,7 @@ public partial class ViewerToolsApp
             await frames(3);
             var look = $"{(hd ? "HD" : "Original look")}, rules {rules}";
             OpenSheet(); await frames(2);
-            require(WindowOpen(InterfaceMode.Character) && !drawn(), $"{look}: the character sheet is the original's");
+            require(WindowOpen(InterfaceMode.Character) && drawn() && _pad.Layers.Top is PadCharacterPage, $"{look}: the character sheet has its page");
             var page = PadSamplePage.List([.. PadThings(require)]);
             // A layer that was open before has the focus where it was left.
             _pad.Layers.Open(page); await frames(1);
@@ -249,7 +249,7 @@ public partial class ViewerToolsApp
             await press(JoyButton.B);
             require(_pad.Layers.Top == page, $"{look}: B takes the question away");
             await press(JoyButton.B);
-            require(!drawn() && SheetOpen && PromptStripForSelfTest.StartsWith("B Back", StringComparison.Ordinal), $"{look}: B takes the layer away and the window is there: '{PromptStripForSelfTest}'");
+            require(drawn() && SheetOpen && _pad.Layers.Top is PadCharacterPage, $"{look}: B takes the layer away and the page of the window is there: '{PromptStripForSelfTest}'");
             await press(JoyButton.B);
             require(!SheetOpen, $"{look}: B closed the window");
         }

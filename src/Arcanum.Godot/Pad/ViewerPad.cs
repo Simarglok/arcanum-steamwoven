@@ -252,7 +252,7 @@ internal sealed class ViewerPad
     }
 
     // Without a running game there is no world to play in, only the menus.
-    private string Screen => _pages.Frame.Screen(_client.Screen) is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves) ? screen : PadPages.OutsidePanel;
+    private string Screen => _pages.Frame.Screen(_client.Screen) is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves or PadPages.NewCharacter) ? screen : PadPages.OutsidePanel;
 
     /// <summary>What the game waits for now: the answer to a box of the menu, else how many of a pile go, else a text.</summary>
     private IPadPage? Question => (IPadPage?)_menu.Question ?? (IPadPage?)_pages.Amount ?? (Types ? _typing : null);

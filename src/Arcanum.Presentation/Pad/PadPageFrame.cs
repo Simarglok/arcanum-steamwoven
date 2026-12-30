@@ -45,7 +45,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
     /// <summary>Where the parts of a page and the page itself begin; the line of prompts is below <see cref="Bottom"/>.</summary>
     public const double PartsTop = 130, Top = 208, Bottom = 946;
     private const double Left = 96, Width = 1728, TabsTop = 54, TabHeight = 56, SignWidth = 68, NoticeSeconds = 5;
-    private const int Tabs = 8;
+    private const int TabCount = 8;
 
     private static readonly string[] Screens =
     [
@@ -93,7 +93,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
     }
 
     /// <summary>View in the world: the last page.</summary>
-    public void Open() { if (!Refused()) Go(_last, 1, Tabs); }
+    public void Open() { if (!Refused()) Go(_last, 1, TabCount); }
 
     /// <summary>Back to a page that the game closed for a window of its own, such as the bag for a letter. When it refuses, the world stays with the reason.</summary>
     public void Return(PadTab tab) { if (!Refused()) Go(tab, 1, 1); }
@@ -119,10 +119,10 @@ public sealed class PadPageFrame(IPadPagesPort game)
         if (Refused()) return;
         Shut(_last);
         // When every other page refuses, the last try is the page that was open.
-        Go(Next(_last, step), step, Tabs);
+        Go(Next(_last, step), step, TabCount);
     }
 
-    private static PadTab Next(PadTab tab, int step) => (PadTab)(((int)tab + step + Tabs) % Tabs);
+    private static PadTab Next(PadTab tab, int step) => (PadTab)(((int)tab + step + TabCount) % TabCount);
 
     private void Shut(PadTab tab)
     {
@@ -161,9 +161,14 @@ public sealed class PadPageFrame(IPadPagesPort game)
     public IReadOnlyList<PadElement> Elements(PadTab tab, IReadOnlyList<string> parts, int part)
     {
         ArgumentNullException.ThrowIfNull(parts);
-        return [.. Strip("tab", TabsTop, Enum.GetNames<PadTab>(), (int)tab, ControllerButtons.LB, ControllerButtons.RB, PromptTrigger.None, PromptTrigger.None),
-            .. parts.Count == 0 ? [] : Strip("part", PartsTop, parts, part, ControllerButtons.None, ControllerButtons.None, PromptTrigger.Left, PromptTrigger.Right)];
+        return [.. Tabs(tab), .. parts.Count == 0 ? [] : Parts(parts, part)];
     }
+
+    /// <summary>The line of the tabs alone.</summary>
+    public IEnumerable<PadElement> Tabs(PadTab tab) => Strip("tab", TabsTop, Enum.GetNames<PadTab>(), (int)tab, ControllerButtons.LB, ControllerButtons.RB, PromptTrigger.None, PromptTrigger.None);
+
+    /// <summary>The line of the parts alone.</summary>
+    public IEnumerable<PadElement> Parts(IReadOnlyList<string> parts, int part) => Strip("part", PartsTop, parts, part, ControllerButtons.None, ControllerButtons.None, PromptTrigger.Left, PromptTrigger.Right);
 
     // The names share the width by their length. The open one is a plate, heavy and with a light border.
     private IEnumerable<PadElement> Strip(string id, double top, IReadOnlyList<string> names, int open, ControllerButtons before, ControllerButtons after, PromptTrigger left, PromptTrigger right)

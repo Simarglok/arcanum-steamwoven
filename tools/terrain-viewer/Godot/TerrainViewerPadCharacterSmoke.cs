@@ -1,0 +1,186 @@
+using Arcanum.Input;
+using Arcanum.Presentation;
+using Arcanum.Presentation.Pad;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+public partial class ViewerToolsApp
+{
+    // The page of the character over the running game: the values of the original's window, points spent by the pad and by the window's own button, the question, the way back.
+    private async Task PadCharacterAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<Task> shift, Func<bool> drawn)
+    {
+        var session = _areaSession!;
+        // Points to spend, as levels give them; the scheme of a ready hero would spend them at once.
+        var own = session.QueryHero()!.Advancement.AutoLevelScheme;
+        AreaSchemesPage.Choose(session, 0);
+        for (var i = 0; i < 20 && session.QueryHeroExperience()!.UnspentPoints < 6; i++) session.AwardHeroExperience(session.Version, Math.Max(1, session.QueryHeroExperience()!.ToNextLevel ?? 1));
+        AreaSchemesPage.Choose(session, own);
+        await PadGoToAsync(PadTab.Character, require, press); await frames(2);
+        var (canvas, layers) = (_pad.Canvas!, _pad.Layers);
+        var points = Points();
+        require(points >= 6 && session.HeroEditorOpen, $"{look}: the hero has points to spend: {points}");
+        int Points() => session.QueryHeroExperience()!.UnspentPoints;
+        PadElement The(string id) => layers.Top.Elements().Single(element => element.Id == id);
+        async Task Go(string id) { layers.SetFocus(id); await frames(2); require(layers.Focus == id, $"{look}: the focus is on {id}: {layers.Focus}"); }
+        string State() => session.QueryHero()! is var hero && hero.Advancement is var bought
+            ? string.Join("|", new IEnumerable<int>[] { hero.Stats, bought.BasicSkills, bought.TechSkills, bought.Colleges, bought.TechDegrees, [bought.HitPointPoints, bought.FatiguePoints] }.Select(values => string.Join(",", values))) : "";
+        void Uncut() => require(!canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text.EndsWith('…')), $"{look}: no text is cut on {layers.Focus}: " + string.Join(" / ", canvas.Marks.Where(mark => mark.Text.EndsWith('…')).Select(mark => mark.Text)));
+
+        var view = _sheetPanel!._view!;
+        for (var i = 0; i < view.Secondary.Count; i++) require(The($"derived {i}").Detail == $"{view.Secondary[i].Value}", $"{look}: {view.Secondary[i].Label} is the window's");
+        for (var i = 0; i < view.Resistances.Count; i++) require(The($"resistance {i}").Detail == $"{view.Resistances[i].Value} %", $"{look}: {view.Resistances[i].Label} is the window's");
+        for (var part = 0; part < 2; part++)
+        {
+            foreach (var id in layers.Top.Elements().Where(element => element.List is not null).Select(element => element.Id).ToArray()) { await Go(id); Uncut(); }
+            await PadTriggerAsync(JoyAxis.TriggerRight, frames);
+        }
+
+        // A and the window's own + make the same hero, X and its − lead back to the same one.
+        var before = State();
+        var row = Enumerable.Range(0, AreaSkillsPage.Rows).First(row => AreaSkillsPage.Track(row) is var (track, index) && session.QueryHeroPoint(track, index, spend: true) is { Changed: true });
+        var skill = $"skill {row}";
+        await Go(skill); await press(JoyButton.A);
+        var (byPad, left) = (State(), Points());
+        require(byPad != before && left == points - 1 && The(skill).Text.EndsWith("+1", StringComparison.Ordinal), $"{look}: A spends a point: {points} {left} {The(skill).Text}");
+        Uncut();
+        await press(JoyButton.X);
+        require(State() == before && Points() == points, $"{look}: X takes it back");
+        await mouse();
+        require(!drawn() && SheetOpen && _sheetPanel.Visible, $"{look}: with the mouse the original's sheet stands there");
+        _sheetPanel.SkillPlusForSelfTest(row).EmitSignal(BaseButton.SignalName.Pressed); await frames(1);
+        require(State() == byPad, $"{look}: the button of the window does the same");
+        await press(JoyButton.LeftStick);
+        require(drawn() && The(skill).Text.EndsWith("+1", StringComparison.Ordinal), $"{look}: the pad's page knows of it");
+
+        // Leaving asks; the answers.
+        await press(JoyButton.RightShoulder);
+        require(layers.Top is PadAnswersPage && SheetOpen, $"{look}: RB asks: {StackText()}");
+        await press(JoyButton.B);
+        require(layers.Top is PadCharacterPage && Points() == points - 1, $"{look}: B stays");
+        await press(JoyButton.Start);
+        require(layers.Top is PadMenuPage && SheetOpen && session.HeroEditorOpen, $"{look}: the game menu lies over the sheet: {StackText()}");
+        await press(JoyButton.Start);
+        await press(JoyButton.B); await press(JoyButton.DpadRight); await press(JoyButton.DpadRight); await press(JoyButton.A);
+        require(PadWorldShown() && State() == before && !session.HeroEditorOpen, $"{look}: Take back leaves as it was: {StackText()} {Points()}");
+
+        // With the keyboard the sheet closes without a word and keeps the point.
+        await PadGoToAsync(PadTab.Character, require, press);
+        await Go("stat 0"); await press(JoyButton.A); await shift();
+        EndSheet(); await frames(2);
+        require(!SheetOpen && Points() == points - 1 && layers.Question is null && PadWorldShown(), $"{look}: a sheet closed by a key keeps the point and asks nothing: {StackText()}");
+        await press(JoyButton.LeftStick);
+
+        // The schemes.
+        await PadGoToAsync(PadTab.Character, require, press);
+        var scheme = session.QueryHero()!.Advancement.AutoLevelScheme;
+        await press(JoyButton.Y); await frames(1);
+        var rows = layers.Top.Elements().Where(element => element.List is not null).ToArray();
+        require(layers.Top is PadChoicePage && rows.Length == _sheetArtContent!.Texts.SchemeNumbers().Count && rows.Single(entry => entry.Detail.Length > 0).Id == $"scheme {scheme}", $"{look}: Y lists the {rows.Length} schemes");
+        Uncut();
+        layers.SetFocus(rows[1].Id); await press(JoyButton.A);
+        require($"scheme {session.QueryHero()!.Advancement.AutoLevelScheme}" == rows[1].Id && layers.Top is PadCharacterPage, $"{look}: A chooses one");
+        AreaSchemesPage.Choose(session, scheme);
+        await press(JoyButton.B);
+        require(PadWorldShown(), $"{look}: nothing was spent, B leaves at once: {StackText()}");
+    }
+
+    // The sheet of a companion, and the editor of a new character over the running game.
+    private async Task PadOtherSheetsAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<string, Task>? save)
+    {
+        var (session, layers) = (_areaSession!, _pad.Layers);
+        PadElement The(string id) => layers.Top.Elements().Single(element => element.Id == id);
+        var joined = JoinSheetCycleParty(session, 1, require);
+        try
+        {
+            require(joined.Count == 1, "a speaker joined");
+            OpenFollowerSheet(joined[0]); await frames(2);
+            await press(JoyButton.LeftStick);
+            require(layers.Top is PadCharacterPage && The("head").Text == _sheetNpc!.View.Name && !session.HeroEditorOpen, $"the sheet of a companion is the same page: {StackText()}");
+            if (save is not null) await save("character-companion");
+            await press(JoyButton.A); await press(JoyButton.X);
+            require(_sheetNpc?.Entity == joined[0] && layers.Top is PadCharacterPage, "A and X change nothing there");
+            await press(JoyButton.RightShoulder);
+            require(_sheetNpc?.Entity == joined[0] && layers.Top.Elements().All(element => element.Id != "after"), $"there is no other companion to go to: {StackText()}");
+            await press(JoyButton.B);
+            require(PadWorldShown(), $"B leaves without a question: {StackText()}");
+        }
+        finally { LeaveSheetCycleParty(session, joined); }
+
+        OpenMainMenu(AreaMainMenuTexts.Project("smoke"));
+        try
+        {
+            MenuLetters("snn"); _mainMenuPanel!.NameClickForSelfTest(); MenuLetters("dain");
+            foreach (var down in new[] { true, false }) InputWorld(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = down });
+            _mainMenuPanel.AcceptForSelfTest();
+            await frames(2); await press(JoyButton.LeftStick);
+            require(_mainMenu?.Window == AreaMenuWindow.CharacterEditor && layers.Top.Layer.Id == PadPages.NewCharacter, $"the editor of a new character is the same page: {_mainMenu?.Window} {_mainMenu?.Notice} {layers.Top.Layer.Id}");
+            var creation = _mainMenu!.Creation!;
+            layers.SetFocus("stat 2"); await frames(2); await press(JoyButton.A);
+            require(creation.Presses.Count == 1 && _mainMenu.Editor!.Draft.QueryHeroExperience()!.UnspentPoints == 4 && _editorPanel!._statsView is { UnspentPoints: 4 } && The("stat 2").Text.EndsWith("+1", StringComparison.Ordinal), $"A spends on the draft: {creation.Presses.Count}");
+            if (save is not null) await save("character-new");
+            layers.SetFocus(PadCharacterPage.Accept); await frames(2); await press(JoyButton.A);
+            require(_mainMenu.Window == AreaMenuWindow.Shop, $"Go on opens the shop: {_mainMenu.Window} {_mainMenu.Notice}");
+            MainMenuCommand(() => { _mainMenu!.Back(); return AreaMenuCommand.Nothing; }); await frames(2);
+            require(layers.Top.Layer.Id == PadPages.NewCharacter && The("stat 2").Text.EndsWith("+1", StringComparison.Ordinal), "and back from there the points are still there");
+            await press(JoyButton.B);
+            require(layers.Top is PadAnswersPage, "B asks before the character is lost");
+            await press(JoyButton.DpadRight); await press(JoyButton.A);
+            require(_mainMenu.Window == AreaMenuWindow.NewCharacter, $"Go back leads to the window before: {_mainMenu.Window}");
+        }
+        finally { EndMainMenu("pad smoke"); }
+        await press(JoyButton.LeftStick);
+    }
+
+    /// <summary>The part of the stage "sheet-cycle" with a simulated pad: LB and RB lead round through the companions, as the arrows do.</summary>
+    private async Task PadSheetCycleAsync(IReadOnlyList<string> order, Action<bool, string> require)
+    {
+        var (settings, clock) = (_gameSettings, 7000.0);
+        async Task Press(JoyButton button)
+        {
+            foreach (var down in new[] { true, false })
+            {
+                GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = button, Pressed = down, Device = SimulatedPadId });
+                clock += .3;
+                for (var i = 0; i < 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+        }
+        try
+        {
+            ResetControllersForSelfTest();
+            _controllerClockForSelfTest = () => clock;
+            _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            if (SheetOpen) EndSheet();
+            OpenFollowerSheet(order[0]);
+            await Press(JoyButton.LeftStick);
+            require(_pad.Layers.Top is PadCharacterPage, "the pad has its page: " + StackText());
+            foreach (var (button, step) in new[] { (JoyButton.RightShoulder, 1), (JoyButton.LeftShoulder, order.Count - 1) })
+                for (var i = 1; i <= order.Count; i++)
+                {
+                    await Press(button);
+                    var (shown, wanted) = (_sheetNpc?.Entity, order[i * step % order.Count]);
+                    require(shown == wanted && _pad.Layers.Top.Elements().Single(element => element.Id == "head").Text == _sheetNpc!.View.Name, $"{button} leads to {wanted}: {shown}");
+                }
+            await Press(JoyButton.B);
+            require(!SheetOpen, "B closes the sheet: " + StackText());
+        }
+        finally { _gameSettings = settings; ResetControllersForSelfTest(); ConfigureControllers(); SelectSimulatedPadForSelfTest(); }
+    }
+
+    private async Task PadCharacterCapturesAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<string, Task> save)
+    {
+        await PadGoToAsync(PadTab.Character, require, press);
+        async Task Go(string id) { _pad.Layers.SetFocus(id); await frames(2); }
+        await mouse(); await frames(2); await save("character-mouse"); await press(JoyButton.LeftStick);
+        await Go("stat 4"); await press(JoyButton.A); await save("character");
+        await PadTriggerAsync(JoyAxis.TriggerRight, frames);
+        await Go("college 4"); await save("character-crafts");
+        await press(JoyButton.B); await save("character-question");
+        await press(JoyButton.DpadRight); await press(JoyButton.DpadRight); await press(JoyButton.A);
+        await PadGoToAsync(PadTab.Character, require, press);
+        await press(JoyButton.Y); await frames(1); await save("character-schemes");
+        await press(JoyButton.B); await press(JoyButton.B);
+        await PadOtherSheetsAsync(require, frames, press, save);
+    }
+}
