@@ -195,6 +195,7 @@ STAGE_PASS = {
     "interface-fonts": "ARC-UI-6533 native-smoke interface-fonts PASS",
     "pad": "ARC-GPAD-6639 native-smoke pad PASS",
     "pad-map": "native-smoke pad-map PASS",
+    "pad-town": "native-smoke pad-town PASS",
     "direct-warm": "ARC-RENDER-3095 native-smoke direct-warm PASS",
     "sleep": "ARC-WORLD-1160 native-smoke sleep PASS",
     "bed": "ARC-WORLD-1162 native-smoke bed PASS",
@@ -357,6 +358,7 @@ HERO_STAGES = frozenset({
     "pad-slots",
     "pad-target",
     "pad-target-menu",
+    "pad-town",
     "perf",
     "pickpocket",
     "placement-census",
@@ -672,6 +674,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "pad-slots": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the ten slots and the last actions with a simulated pad; casts, prowls, drinks potions
     "pad-target": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the same targets with a simulated pad; kills one NPC
     "pad-target-menu": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the menu of a target there; traps a chest, attacks one NPC
+    "pad-town": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the map of the town with a simulated pad; walks a few steps
     "press-ladder": _needs(map=SEWERS),  # an exit that is a ladder
     "door-talk": _needs(**_MAIN_ONLY, sector=DOORS, only_sector=True, own=True),  # ARC-SCRIPT-3934: ends with the conversation closed and the hero moved
     "scenery-use": _needs(**_MAIN_ONLY, sector=SCENERY, only_sector=True, own=True),  # ARC-SCRIPT-3930: ends with the conversation closed and the hero moved

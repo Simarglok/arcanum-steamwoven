@@ -376,7 +376,7 @@ internal sealed class ViewerPad
 
     internal PadCanvas EnsureCanvas()
     {
-        if (Canvas is null) _client.AddLayer(Canvas = new() { Picture = _pages.Picture, Land = _pages.LandMap.Draw });
+        if (Canvas is null) _client.AddLayer(Canvas = new() { Picture = _pages.Picture, Land = _pages.TownMap.Draw });
         return Canvas;
     }
 
@@ -389,7 +389,7 @@ internal sealed class ViewerPad
         Hud.Sync(Plays, Layers.ShowsHud, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), Plays && Layers.Top == _worldPage ? NearSlots() : [], Controllers.PadFamily);
         if (shows) EnsureCanvas().Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1, Hud.LineEnd);
         else Canvas?.Clear();
-        _pages.LandMap.StandBack(shows && Layers.Layers[0] is PadLandMapPage);
+        _pages.LandMap.StandBack(shows && Layers.Layers[0] is PadLandMapPage or PadTownMapPage);
         var hides = shows && Layers.Top != _worldPage || (shows || Hud.Stands) && !Controllers.CursorVisible(ControllerNow);
         if (HidesPointer != hides) { HidesPointer = hides; _client.SyncPointer(); }
         return shows;

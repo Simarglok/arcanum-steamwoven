@@ -79,7 +79,8 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     public ViewerPadPages(IViewerPadPagesHost client)
     {
         _client = client;
-        (Frame, _amount, LandMap) = (new(this), new(this), new(client, () => client.MessageLog, Measure));
+        (Frame, _amount, LandMap) = (new(this), new(this), new(client, () => client.MessageLog));
+        TownMap = new(client, LandMap);
         _bag = new(client, Frame) { Seconds = () => Seconds };
         (_search, _belongings) = (new(client, Frame, companions: false) { Seconds = () => Seconds }, new(client, Frame, companions: true) { Seconds = () => Seconds });
         (_trade, _shop) = (new(client, Frame, shop: false) { Seconds = () => Seconds }, new(client, Frame, shop: true) { Seconds = () => Seconds });
@@ -104,6 +105,8 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
 
     public ViewerPadLandMap LandMap { get; }
 
+    public ViewerPadTownMap TownMap { get; }
+
     /// <summary>The picture of a thing or the icon of a spell for the canvas.</summary>
     public Texture2D? Picture(string item) => ViewerPadSpells.IconOf(item) is { } icon ? _client.InterfacePicture(icon)
         : PadSchematicsPage.PrototypeOf(item) is { } prototype ? _client.PrototypePicture(prototype) : _client.ItemPicture(item);
@@ -112,7 +115,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     {
         get
         {
-            var (logbook, rest, map, schematics) = (PadPageFrame.ScreenOf(PadTab.Logbook), PadPageFrame.ScreenOf(PadTab.Rest), PadPageFrame.ScreenOf(PadTab.Map), PadPageFrame.ScreenOf(PadTab.Schematics));
+            var (logbook, rest, schematics) = (PadPageFrame.ScreenOf(PadTab.Logbook), PadPageFrame.ScreenOf(PadTab.Rest), PadPageFrame.ScreenOf(PadTab.Schematics));
             return
             [
                 new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
@@ -128,7 +131,8 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
                 new PadReadingPage(new ViewerPadReading(_pad, _client), () => Frame.Return(PadTab.Inventory)),
                 new PadRestPage(this, Frame, () => _pad.Layers.Held(rest)),
                 _fate,
-                new PadLandMapPage(LandMap, Frame, () => _pad.Layers.Held(map), id => _pad.Layers.SetFocus(map, id), (cursor, open) => { if (open) _pad.Layers.Open(cursor); else _pad.Layers.Close(cursor.Layer.Id); }),
+                new PadLandMapPage(LandMap, Frame, () => _pad.Layers, Measure),
+                new PadTownMapPage(TownMap, Frame, () => _pad.Layers, Measure),
                 new PadSchematicsPage(_schematics, Frame, () => _pad.Layers.Held(schematics), id => _pad.Layers.SetFocus(schematics, id)),
                 new PadSpellsPage(new ViewerPadSpells(_pad.Scene, _client, Measure), Frame, () => _pad.Layers.Held(PadPages.Spells), id => _pad.Layers.SetFocus(id)),
             ];

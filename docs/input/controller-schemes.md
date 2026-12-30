@@ -440,7 +440,7 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **The keyboard of the system.** Godot 4.7.2 has no virtual keyboard on Windows (`DisplayServerWindows::has_feature` does not name `FEATURE_VIRTUAL_KEYBOARD`, and `LineEdit` asks for none without it), so the game opens none. One the player opens sends keys, which count as a keyboard.
   Not known without the device: whether it opens by itself, and whether the pad's buttons reach the game as well while it is open.
 - **Orders typed to companions** stay with the keyboard.
-- **NOT READY:** the original's list of saves has no Cyrillic letters, so it leaves them out of a name ([#6678](https://github.com/Simarglok/arcanum-steamwoven/issues/6678)); the pad cannot open the note of a map itself ([#6621](https://github.com/Simarglok/arcanum-steamwoven/issues/6621)); the rest of the new character's window is [#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624).
+- **NOT READY:** the original's list of saves has no Cyrillic letters, so it leaves them out of a name ([#6678](https://github.com/Simarglok/arcanum-steamwoven/issues/6678)); the rest of the new character's window is [#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624).
 - **Check:** `PadTypingPageTests`, `./arcanum smoke pr --stages pad`.
 
 #### The choice of a target (ARC-GPAD-6610)
@@ -600,12 +600,11 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 
 - **The page** (`PadLandMapPage`): at the left the known places by name and after them the points of the way, under them the way (how many of 30 points, its hours), at the right the original's map, one of its pixels for one unit of 1920 × 1080, with HD on in HD. It opens on the hero, the list on the place nearest to him, and moves only as far as the focus asks. Names stand in our font; one that
   finds no room is left out until its place has the focus. The way is drawn from point to point, as the original draws it.
-- **Buttons:** A sets a point at a place, or takes the point in focus back; X frees the cursor (`PadLandMapPage.LandCursor`, a layer over the page: left stick, D-pad by small steps, X takes back the point under it or the last); Y travels. On the way only B acts: the hero stops where he stands.
+- **Buttons:** A sets a point at a place, or takes the point in focus back; X frees the cursor (`PadMapCursor`, a layer over the page: left stick, D-pad by small steps, X takes back the point under it or the last); Y travels. On the way only B acts: the hero stops where he stands.
 - **Rules:** `AreaWorldMap` keeps every one. `ViewerPadLandMap` orders what a click on the original's window orders and tells the game's own message, else the line of that window. Where the original is silent the page speaks itself: at the thirty-first point, and when the next point cannot be reached without the one that should go.
 - **A teleport spell** opens the same page: A is the choice of its place, without cursor and journey.
-- **A town:** where the game opens the map of a town, its window stays the original's (`PadPages.TownMap`) until [#6621](https://github.com/Simarglok/arcanum-steamwoven/issues/6621).
+- **Parts:** LT and RT lead to [the map of the town and the notes](#the-map-of-the-town-and-the-notes-arc-gpad-6621). The map of a spell has none.
 - **Opening:** refused in the words of the game (after an encounter, under attack, in a blocked place). While the map's files are still read the pad says so and the map opens by itself.
-- **NOT READY:** the notes of the map are neither shown nor written here ([#6621](https://github.com/Simarglok/arcanum-steamwoven/issues/6621)).
 - **Check:** `PadLandMapPageTests`; the stage `pad-map` plays an encounter, a stop, an arrival and a teleport on the installed land (`--env ARC_PAD_MAP_CAPTURE=PREFIX` saves pictures).
 
 #### The page of spells (ARC-GPAD-6612)
@@ -618,6 +617,19 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **A on a kept-up spell** ends it (`StopMaintainSlot`, the click on its place of the bar) and asks nothing. The heading tells how many of the open places are taken; one whose end was asked already is dim.
 - **In the turn of another** nothing is cast, ended or chosen, as on the bar.
 - **Check:** the stage `pad` plays it in both rule modes with HD on and off; `PadSpellsPageTests` without Godot, one of them with `DAT_ROOT` over every installed name and explanation.
+
+#### The map of the town, and the notes (ARC-GPAD-6621)
+
+- **The page** (`PadTownMapPage`) is the part "The town" of the page Map, and the map opens on it where the game does: in a sector with a town map. At the left the hero's place, the notes and the points of the way; the game has no names of places in a town.
+  At the right the town's picture, one of its pixels for two units of 1920 × 1080 (562 × 369 pixels in sight, the original's window shows 501 × 365), the tiles nobody walked yet black or fading as in that window. Where there is no town map the part says so.
+- **Buttons:** A sets a point at a note, or at the hero's place once the way has another point (the game knows no way from a place to itself), or takes the point in focus back; X frees the cursor; Y closes the map and walks the way. Six points at most; the seventh and a point without a way are refused in the game's words (messages 611 and 610).
+  LT and RT lead to the land; it can only be looked at from a town, and its notes can be written.
+- **Notes, on both maps:** R3. At the cursor over free ground it writes a note, whose text [the letters](#typing-arc-gpad-6623) type; without a text none is made. At a note of the player's, in the list or under the cursor, it asks: change the text, or remove the note.
+  A note that a thing of the town made stays, and the game says so. The plate on the map shows a note's whole text while it is in focus or under the cursor. A new note has the marker chosen last on the original's strip; the pad does not choose it.
+- **What the original has:** its window has lists of notes and the presses of a quill for the town, the map and the whole continent, but nothing in the retail executable takes the quill in hand (ledger WM92, WM126, WM128). There only things of a town make notes, by themselves (WM127).
+  The quill of this project (key Q, WM131, WM132) works in both rule modes, and the pad gives the same press. The notes of the continent view are a list of their own there and are not on the pad's page.
+- **Rules:** `AreaTownWaypoints` and `AreaTownNotes` keep every one. `ViewerPadTownMap` and `ViewerPadLandMap` order what a click on the original's window orders. The two parts share the picture (`PadMapView`), the cursor (`PadMapCursor`) and the notes (`PadMapNotes`).
+- **Check:** `PadTownMapPageTests`, `PadLandMapPageTests`; the stage `pad-town` plays points, a refusal, notes on both maps and a walk in the installed town (`--env ARC_PAD_TOWN_CAPTURE=PREFIX` saves pictures).
 
 #### The HUD (ARC-GPAD-6599)
 

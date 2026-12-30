@@ -139,13 +139,16 @@ public partial class ViewerToolsApp
                 await Focus("point 1"); await Press(JoyButton.A);
                 Require(map.Waypoints.Count == 1 && map.Waypoints[0].Pixel == byPad[1].Pixel, $"{look}: the chosen point is gone");
                 await Focus($"place {near[0]}"); await Press(JoyButton.X); await Press(JoyButton.DpadLeft);
-                Require(_pad.Layers.Top is PadLandMapPage.LandCursor { At: not null }, $"{look}: the cursor is free");
-                var at = ((PadLandMapPage.LandCursor)_pad.Layers.Top).At!.Value;
+                Require(_pad.Layers.Top is PadMapCursor { At: not null }, $"{look}: the cursor is free");
+                var at = ((PadMapCursor)_pad.Layers.Top).At!.Value;
                 await Send(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = -1, Device = pad }); await Frames(5);
                 await Send(new InputEventJoypadMotion { Axis = JoyAxis.LeftX, AxisValue = 0, Device = pad });
-                Require(((PadLandMapPage.LandCursor)_pad.Layers.Top).At!.Value.X < at.X, $"{look}: the stick moves the cursor");
+                Require(((PadMapCursor)_pad.Layers.Top).At!.Value.X < at.X, $"{look}: the stick moves the cursor");
                 await Press(JoyButton.B);
                 Require(_pad.Layers.Top is PadLandMapPage && WorldMapOpen, $"{look}: B leads from the cursor to the list");
+                // Here is no town, and its part says so.
+                foreach (var pulled in new[] { 1, 0 }) await Send(new InputEventJoypadMotion { Axis = JoyAxis.TriggerRight, AxisValue = pulled, Device = pad });
+                Require(_pad.Canvas!.Marks.Any(mark => mark.Text == "There is no map of a town here") && _worldMapPanel!.ArtView.Kind == AreaWorldMapKind.Map, $"{look}: the part of the town says that there is none: '{Told()}'");
                 await Press(JoyButton.B);
                 Require(PadWorldShown(), $"{look}: and from the list to the world: {StackText()}");
             }

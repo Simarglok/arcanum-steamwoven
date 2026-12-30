@@ -84,7 +84,7 @@ public partial class ViewerToolsApp
         require(drawn() == PadDraws(tab), $"{look}: {tab} is {(PadDraws(tab) ? "drawn by the pad" : "the original's window")}");
     }
 
-    private bool PadDraws(PadTab tab) => tab is PadTab.Inventory or PadTab.Schematics or PadTab.Spells or PadTab.Logbook or PadTab.Rest or PadTab.Fate || tab == PadTab.Map && _pad.Layers.Top.Layer.Id != PadPages.TownMap;
+    private bool PadDraws(PadTab tab) => tab is PadTab.Inventory or PadTab.Schematics or PadTab.Spells or PadTab.Logbook or PadTab.Map or PadTab.Rest or PadTab.Fate;
 
     private async Task PadGoToAsync(PadTab tab, Action<bool, string> require, Func<JoyButton, Task> press)
     {
