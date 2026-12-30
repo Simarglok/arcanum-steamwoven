@@ -74,13 +74,13 @@ public static partial class LauncherModel
         var (screen, settings) = (state.Screen, state.Screen.Settings);
         var lines = new List<LauncherLine>
         {
-            Does(LauncherLineId.GameFolder, "Game folder", screen.Folder?.Path ?? "none found",
-                screen.Folder is { } folder ? Check(folder) : "Pick the folder of the installed game. " + OnlyRead, ChooseFolder) with { Problem = screen.Folder is not { Ready: true } },
+            Does(LauncherLineId.GameFolder, "Game folder", screen.Folder is { Path: var path } ? Short(path) : "none found",
+                screen.Folder is { } folder ? Check(folder) : "Pick the folder of the installed game. " + OnlyRead, ChooseFolder) with { Problem = screen.Folder is not { Ready: true }, Whole = screen.Folder?.Path ?? "" },
         };
         for (var at = 0; at < screen.Candidates.Count; at++)
             if (screen.Candidates[at] is var found && found.Path != screen.Folder?.Path)
-                lines.Add(new(new(LauncherLineId.AlsoFound, at), "Also found", $"{found.Path} ({LauncherScreen.Origin(found.Origin)})")
-                    { Help = "Another folder with a game that can be opened. " + Sentence(LauncherScreen.Describe(found)), Actions = [new("Use this one", new(LauncherAsk.UseCandidate, at))] });
+                lines.Add(new(new(LauncherLineId.AlsoFound, at), "Also found", Short(found.Path))
+                    { Whole = found.Path, Help = $"Another folder with a game that can be opened ({LauncherScreen.Origin(found.Origin)}). " + Sentence(LauncherScreen.Describe(found)), Actions = [new("Use this one", new(LauncherAsk.UseCandidate, at))] });
         lines.Add(Does(LauncherLineId.GogInstaller, "GOG installer", "setup_arcanum_….exe", "Unpacks your GOG installer into a new folder with the free innoextract tool. The installer is not changed.", Unpack));
         lines.Add(new(new(LauncherLineId.SteamCopy), "Steam copy", "your own copy")
             { Opens = LauncherPage.Steam, Help = "Four steps with the Steam console; the launcher notices the download and copies the game." });

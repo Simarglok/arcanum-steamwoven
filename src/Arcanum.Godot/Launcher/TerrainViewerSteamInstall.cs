@@ -119,7 +119,7 @@ public partial class TerrainViewerApp
         if (finished is not null) LauncherSteamImport(finished, automatic: true);
     }
 
-    /// <summary>"Import the download": the downloaded depot at its usual folders is copied; without one the screen names where it looked.</summary>
+    /// <summary>"Import now": the downloaded depot at its usual folders is copied; without one the screen names where it looked.</summary>
     private void LauncherSteamImportRequested()
     {
         if (_launcher is not { Busy: false } launcher) return;

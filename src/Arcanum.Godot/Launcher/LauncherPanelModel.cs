@@ -30,7 +30,7 @@ public partial class LauncherPanel
     private long _windowSince;
     private string _dropped = "", _saidNow = "";
     private bool _drawing, _again, _grabbing;
-    private Control? _keptShown;
+    private LauncherPage? _shownPage;
 
     /// <summary>The device in hand: the pad while its signs are shown, else what made the last press.</summary>
     private LauncherHand Hand => Pad() is not null ? LauncherHand.Pad : _pressedWith is { } hand && hand != LauncherHand.Pad ? hand : LauncherHand.Mouse;
@@ -45,11 +45,13 @@ public partial class LauncherPanel
     })
     {
         Hand = Hand, Pad = Pad() ?? Arcanum.Input.GlyphFamily.Xbox, Monitors = _monitors, Window = _windowWanted ?? ViewerFullscreen.Line(screen.Settings.Display, OS.GetName()), WorldZoomCap = _hd.WorldZoomCap,
-        HdReads = _hd.Reads, HdProblem = _hd.Problem, Archive = _hdArchiveScreen, Update = _update, Build = Build, Fonts = _fonts.Choices, Folders = _folderPage.List,
+        HdReads = _hd.Reads, HdProblem = _hd.Problem, Archive = _hdArchiveScreen, Update = _update, Build = Build, Fonts = _fonts.Choices, Folders = _folders,
         ThreadIgnored = RenderThreadRestart.Ignored(OperatingSystem.IsMacOS(), RenderingServer.GetCurrentRenderingDriverName()),
     };
 
     internal LauncherPage PageShown => _way.Page;
+    /// <summary>The page is on the screen, with no installation in its place.</summary>
+    internal bool Shows(LauncherPage page) => IsOpen && _shownPage == page;
     internal IReadOnlyList<LauncherPrompt> PromptsNow { get; private set; } = [];
     internal LauncherFocus FocusNow => _focus ?? default;
 
@@ -68,28 +70,35 @@ public partial class LauncherPanel
         var state = State!;
         var work = LauncherModel.Work(state);
         FollowWork(work, state.Screen);
+        var shown = work is null ? _way.Page : (LauncherPage?)null;
+        if (shown != _shownPage)
+        {
+            // The host first: the fonts and the samples of a page are known only after it was asked for them.
+            _shownPage = shown;
+            PageTurned?.Invoke();
+            state = State!;
+        }
         var page = LauncherModel.Page(_way.Page, state);
         var focus = Settle(page, work);
-        var kept = work is not null ? null : _way.Page switch { LauncherPage.HdEffects => _effects, LauncherPage.HdFonts => _fonts, LauncherPage.Steam => _steamGuide, _ => (Control?)null };
-        if (kept is not null && focus.Spot != LauncherSpot.Tab) focus = InKept;
         (_focus, _sentence) = (focus, focus.Spot == LauncherSpot.Sentence ? page.Sentences[focus.At].Text : null);
         _saidNow = work is null ? page.Said : "";
         if (_saidNow.Length == 0) _dropped = "";
         Place(); // the sizes first: what is drawn takes them
-        _effects.Set(_hd.Effects ?? HdEffects.Defaults, _busy);
-        PromptsNow = Prompts(page, state, focus);
-        _view.Show(new(page, state, _way.Tab, work, focus, _saidNow == _dropped ? "" : _saidNow, PromptsNow, kept, _way.Back(state, focus).Text));
+        PromptsNow = LauncherPrompts.Of(page, state, _way, focus, _question.Asked);
+        _view.Show(new(page, state, _way.Tab, work, focus, _saidNow == _dropped ? "" : _saidNow, PromptsNow, LauncherPrompts.Sides(state, _way),
+            page.Page == LauncherPage.HdFonts ? _fonts.Sample(focus.Line.Id == LauncherLineId.Font ? focus.Line.Number : 0) : null, LeadsOut(state, work)));
         Place();
-        _view.Cover(_folderPage.List is not null && _way.Page == LauncherPage.Folders);
-        if (kept != _keptShown)
-        {
-            _keptShown = kept;
-            _view._keptScroll.ScrollVertical = 0;
-            if (kept is not null) FocusKept();
-            PageTurned?.Invoke();
-        }
-        if (kept is null) TakeFocus();
+        TakeFocus();
         KeepGuide();
+    }
+
+    /// <summary>The words of the button that leaves a page below another; empty where there is none: the pad has B and the keys Esc.</summary>
+    private string LeadsOut(LauncherState state, LauncherWork? work) => work is not null || state.Hand is LauncherHand.Pad or LauncherHand.Keys || LauncherModel.Tabs.Contains(_way.Page) ? ""
+        : _folders is not null ? "Cancel" : _way.Back(state, default).Text;
+
+    private void Leave()
+    {
+        if (_folders is not null) EndFolders(null); else { _focus = default(LauncherFocus); StepBack(); }
     }
 
     /// <summary>An installation has the screen to itself: the focus is on its Cancel, and afterwards where it was. A game that was unpacked or copied is chosen by itself, so Play is next.</summary>
@@ -135,7 +144,7 @@ public partial class LauncherPanel
 
     private void TakeFocus()
     {
-        if (_question.Asked is not null || _view.Covered || _focus is not { } focus || _view.Row(focus) is not { Focused: false } row) return;
+        if (_question.Asked is not null || _focus is not { } focus || _view.Row(focus) is not { Focused: false } row) return;
         _grabbing = true;
         try { row._button.GrabFocus(); }
         finally { _grabbing = false; }
@@ -147,7 +156,8 @@ public partial class LauncherPanel
         if (_grabbing) return;
         if (_focus is not { } from || from.Spot != to.Spot || from.Line != to.Line || from.At != to.At)
         {
-            if (_focus?.Line != to.Line || to.Spot is not (LauncherSpot.Line or LauncherSpot.Choice or LauncherSpot.Action)) _dropped = _saidNow;
+            // What is said of a folder stays as long as its list does.
+            if (_way.Page != LauncherPage.Folders && (_focus?.Line != to.Line || to.Spot is not (LauncherSpot.Line or LauncherSpot.Choice or LauncherSpot.Action))) _dropped = _saidNow;
             if (_focus?.Line != to.Line) _view.DetailsFromTop();
         }
         _focus = to;
@@ -170,7 +180,10 @@ public partial class LauncherPanel
         if (_way.Page == was && focus is null && _focus?.Spot != LauncherSpot.Tab) return;
         (_focus, _dropped) = (focus, _saidNow);
         _view.DetailsFromTop();
+        // Another page was opened over the list of folders: nothing was picked.
+        var left = _folders is not null && _way.Page != LauncherPage.Folders ? TakeFolders() : null;
         Draw();
+        left?.Invoke(null);
     }
 
     internal void Open(LauncherPage page) => Go(() => _way.Open(page, _focus ?? default));
@@ -185,6 +198,8 @@ public partial class LauncherPanel
         {
             case LauncherBackKind.ToCancel: MoveTo(new(LauncherSpot.Cancel)); return true;
             case LauncherBackKind.ToLine: MoveTo(new(LauncherSpot.Line, Line: _focus!.Value.Line)); return true;
+            case LauncherBackKind.UpOneFolder: _folders?.Back(); ShowFolders(); return true;
+            case LauncherBackKind.ToOpener when _folders is not null: EndFolders(null); return true;
             case LauncherBackKind.ToOpener:
                 LauncherFocus? opener = null;
                 Go(() => opener = _way.Return());
@@ -195,8 +210,6 @@ public partial class LauncherPanel
             default: return false;
         }
     }
-
-    private void Back() => StepBack();
 
     /// <summary>A press of a row, by whatever is in hand.</summary>
     private void Press(LauncherFocus at)
@@ -233,7 +246,7 @@ public partial class LauncherPanel
     /// <param name="rests">It was reached with left or right, so the next one may follow at once.</param>
     private void Choose(LauncherLine line, int at, bool rests)
     {
-        if (line.Refused.Length > 0 || line.Choices[at] is not { Refused.Length: 0 } choice || at == line.Chosen && !choice.Asks) { Draw(); return; }
+        if (line.Refused.Length > 0 || line.Choices[at] is not { Refused.Length: 0 } choice || at == line.Chosen && !choice.Asks && !line.StandsIn) { Draw(); return; }
         Hear();
         _focus = new(LauncherSpot.Line, Line: line.Key);
         switch (line.Key.Id)
@@ -246,6 +259,8 @@ public partial class LauncherPanel
             case LauncherLineId.PictureShape: HdScreenRequested?.Invoke((HdScreen)at); break;
             case LauncherLineId.Hd: HdRequested?.Invoke(at == 1); break;
             case LauncherLineId.HdSource: HdPackRequested?.Invoke((HdPackSourceMode)at); break;
+            case LauncherLineId.Font: _fonts.Choose(line.Key.Number, at); break;
+            case >= LauncherLineId.Glow and <= LauncherLineId.PeopleLight: EffectsRequested?.Invoke(LauncherModel.WithEffect(_hd.Effects ?? HdEffects.Defaults, line.Key.Id, at)); break;
             case LauncherLineId.LookForBuilds: LookForUpdatesRequested?.Invoke(at == 1); break;
             default: if (choice.Stores is { } stores) ChoiceRequested?.Invoke(stores); break;
         }
@@ -284,13 +299,21 @@ public partial class LauncherPanel
             case LauncherAsk.Reset:
                 if (_launcherScreen is { } screen) _question.Ask(LauncherModel.ResetQuestionOf(screen), () => { _windowWanted = null; ResetRequested?.Invoke(); }, () => _work is null);
                 break;
-            default: throw new NotSupportedException($"{command.Ask} belongs to a page with controls of its own.");
+            case LauncherAsk.EffectsDefaults: EffectsRequested?.Invoke(HdEffects.Defaults); break;
+            case LauncherAsk.FontsDefaults: _fonts.Reset(); break;
+            case LauncherAsk.OpenSteamConsole: SteamConsoleRequested?.Invoke(); break;
+            case LauncherAsk.CopySteamCommand: SteamCopyRequested?.Invoke(); break;
+            case LauncherAsk.ImportSteamDownload: SteamImportRequested?.Invoke(); break;
+            case LauncherAsk.ChooseSteamDownload: OpenDialog(_steamSourceDialog, SteamDownload(), fits: folder => SteamDownloadFits(folder)); break;
+            case LauncherAsk.ChooseSteamTarget: OpenDialog(_steamTargetDialog, System.IO.Path.GetDirectoryName(_launcherScreen?.SteamTarget), "Arcanum", fits: folder => SteamDepotImporter.CheckTarget(folder) is null); break;
+            case LauncherAsk.FolderRow: ChooseFolderRow(command.Number); break;
+            default: throw new ArgumentOutOfRangeException(nameof(command), command.Ask, "no line asks for this");
         }
         Draw();
     }
 
-    /// <summary>What a press says now is heard, also the same failure again.</summary>
-    private void Hear() { if (_hd.Problem.Length > 0 || _launcherScreen?.Trouble != LauncherTrouble.None) _dropped = ""; }
+    /// <summary>What a press says now is heard, also the same failure or the same step for Steam again.</summary>
+    private void Hear() { if (_way.Page == LauncherPage.Steam || _hd.Problem.Length > 0 || _launcherScreen?.Trouble != LauncherTrouble.None) _dropped = ""; }
 
     private void CancelWork()
     {
@@ -312,16 +335,5 @@ public partial class LauncherPanel
 
         LauncherWork? Running() => _launcherScreen is not { } screen ? null
             : LauncherWork.UnderWay(screen, _hdArchiveScreen, _update).FirstOrDefault(work => kind is null ? screen.Busy : work.Kind == kind);
-    }
-
-    private IReadOnlyList<LauncherPrompt> Prompts(LauncherPageView page, LauncherState state, LauncherFocus focus)
-    {
-        var prompts = LauncherPrompts.Of(page, state, _way, focus, _question.Asked);
-        if (prompts.Count == 0 || _question.Asked is not null) return prompts;
-        // A page with controls of its own: what they do stands on them.
-        var (accept, back) = state.Hand == LauncherHand.Pad ? (Arcanum.Input.ControllerGlyphs.Label(state.Pad, Arcanum.Input.ControllerButtons.A), Arcanum.Input.ControllerGlyphs.Label(state.Pad, Arcanum.Input.ControllerButtons.B)) : ("Enter", "Esc");
-        if (_openList is not null) return [new([accept], "Choose"), new([back], "Close")];
-        var own = focus == InKept || state.Folders is not null && _folderPage.OnCancel;
-        return own ? [new([accept], state.Folders is null ? "Choose" : "Cancel"), .. prompts.Where(prompt => prompt.Signs[0] != accept)] : prompts;
     }
 }

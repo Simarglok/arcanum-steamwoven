@@ -50,6 +50,7 @@ public partial class ViewerToolsApp
         while (!done())
         {
             require(clock.Elapsed < LauncherWaitLimit, $"{what} (waited {LauncherWaitLimit.TotalSeconds:0} s): {string.Join(" | ", _launcherPanel?.LinesForSelfTest() ?? [])}");
+            if (clock.Elapsed >= LauncherWaitLimit) return; // the screen's checks are collected, not thrown
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
     }
@@ -388,7 +389,7 @@ public partial class ViewerToolsApp
             await LauncherDoublePressForSelfTest(Require);
             await LauncherQuestionForSelfTest(Require);
             _launcherPanel.Open(LauncherPage.Steam);
-            await SteamStepsFit("HD On", Require);
+            await LauncherFitsForSelfTest(_launcherPanel, "the steps for Steam, HD On", Require, pages: [LauncherPage.Steam]);
             _launcherPanel.Open(LauncherPage.Game);
             Require(new GameSettingsStore(false).Load() is { HdInterface: true, HdPackSource: HdPackSourceMode.GameFolder }, "each choice was saved at once in the one settings file");
             Require(System.IO.File.ReadAllText(gameSettingsPath).Contains("hd=1", StringComparison.Ordinal) && System.IO.File.ReadAllText(gameSettingsPath).Contains("visual profile=hd", StringComparison.Ordinal),
@@ -518,7 +519,7 @@ public partial class ViewerToolsApp
             if (_prepareTask is { } preparing) await preparing;
             // The launcher's HD Off: the game has no switch and nothing of HD in it. (ARC-UI-6534)
             Require(System.Environment.GetEnvironmentVariable("ARC_HD_PACK") is { Length: > 0 } || !_hdSwitchOffered && !InterfaceHd.Enabled && InterfaceHd.Pack is null && _canvas?.HdSource?.Pack is null && !StripGlow.On, "HD Off started the pure Original look");
-            Require(panel._effects.Sample is null, "the sample of the tab went with the launcher");
+            Require(panel._view._aside.Strip is null, "the sample of the page went with the launcher");
             Require(!panel.IsOpen && _ruleMode == RuleMode.Original && _arguments?.GameRoot is not null, "Play started the main map under Original");
             var path = LauncherSettingsPath();
             if (path is not null)
