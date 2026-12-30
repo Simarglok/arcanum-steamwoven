@@ -11,7 +11,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPad"/> asks of the client.</summary>
-internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNotePort
+internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNotePort, IViewerPadSlotsPort
 {
     ControlSchemeSettings Controls { get; }
     bool AutomatedVisualRun { get; }
@@ -64,16 +64,19 @@ internal sealed class ViewerPad
     internal readonly ViewerPadChoice _choice;
     private readonly PadChoicePage _choicePage;
     private readonly PadNamesPage _names;
+    internal readonly ViewerPadSlots _bar;
+    private readonly PadSlotsPage _slots;
 
     public ViewerPad(ViewerScene scene, IViewerPadPort client, ViewerPadWorld world, ViewerPadChoiceAsks choice, ViewerPadHud hud, ViewerPadPages pages)
     {
         (_scene, _client, _world, Hud, _pages) = (scene, client, world, hud, pages);
-        _choicePage = new(_choice = new(choice, world));
+        _slots = new(_bar = new(scene, client, choice.Client, choice, this, world), () => Layers!, () => Controllers.Settings.Preferences.Holds);
+        _choicePage = new(_choice = new(choice, world), _slots);
         _menu = new(client);
         _typing = new([.. _menu.Fields, new PadNoteText(client)]);
         _pages.PartOf(this);
         _world.PartOf(this);
-        _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait);
+        _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait, _slots);
         _names = new(_world, _worldPage, () => Layers!.Held(PadNamesPage.Id), id => Layers!.SetFocus(id), () => Layers!.Close(PadNamesPage.Id));
         Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, _choicePage, new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
         {
@@ -153,6 +156,9 @@ internal sealed class ViewerPad
         : Layers.Top == _worldPage ? intent with { Settings = false, Confirm = false, Cancel = false }
         : !Layers.LeavesInputToOriginal ? null : intent with { Settings = false, Confirm = intent.Confirm && !Layers.RefusesA, Cancel = intent.Cancel && !Layers.TakesBack };
 
+    // With LT the world goes on under the slots.
+    private bool InWorld => Layers.Top == _worldPage || Layers.Top == _slots;
+
     // The mouse or a key is in hand and the box on screen asks for something that would be lost, or a talk waits for an answer: A by habit is no answer, it only
     // takes the pad in hand.
     private bool OnlyWakes => !Plays && Controllers.Settings.Pad == PadScheme.Direct && (_menu.Question is { } question ? question.FirstLoses : TalkWaits);
@@ -166,7 +172,7 @@ internal sealed class ViewerPad
     public IntentFrame Sticks(IntentFrame intent)
     {
         if (intent.SourceDeviceId < 0) return intent;
-        if (Plays && Layers.Top != _worldPage && (!Layers.LeavesInputToOriginal || PadPageFrame.TabOf(Layers.Top.Layer.Id) is not null)) (_stickWaits, _viewWaits) = (true, Layers.Top != _names && Layers.Top != _choicePage);
+        if (Plays && !InWorld && (!Layers.LeavesInputToOriginal || PadPageFrame.TabOf(Layers.Top.Layer.Id) is not null)) (_stickWaits, _viewWaits) = (true, Layers.Top != _names && Layers.Top != _choicePage);
         else if (!Plays || intent.SourceDeviceId == _pad && !intent.ActorActive && !(_viewWaits && intent.CameraActive)) (_stickWaits, _viewWaits) = (false, false);
         // Under the names the right stick still moves the view, and they go with it; so it does over the choice of a target, who may stand out of the view. It goes on when they close.
         return !_stickWaits ? intent : !_viewWaits ? intent with { Movement = default, StickTilt = 0, ActorActive = false }
@@ -257,8 +263,15 @@ internal sealed class ViewerPad
         if (input.Device != _pad) return;
         var raw = _adapter.Map(input, true);
         var frame = new PadFrame(raw.ControllerButtons, raw.LeftTrigger, raw.RightTrigger) { LeftStick = raw.LeftStick, RightStick = raw.RightStick };
-        if (frame.Buttons != _now.Buttons && _frames.Count < MostFrames) _frames.Add(frame);
+        if ((frame.Buttons != _now.Buttons || Pull(frame) != Pull(_now)) && _frames.Count < MostFrames) _frames.Add(frame);
         _now = frame;
+    }
+
+    // How far the triggers are pulled as far as a press goes by it, so a short pull between two frames is not lost.
+    private static (int, int) Pull(PadFrame frame)
+    {
+        static int Of(double trigger) => trigger >= PadActions.TriggerPress ? 2 : trigger >= PadActions.TriggerRelease ? 1 : 0;
+        return (Of(frame.LeftTrigger), Of(frame.RightTrigger));
     }
 
     // Without a running game there is no world to play in, only the menus.
@@ -297,11 +310,12 @@ internal sealed class ViewerPad
     internal void FollowWorld(double seconds)
     {
         var world = Plays && Layers.Layers[0] == _worldPage;
-        _world.Update(world, Layers.Top == _worldPage, (_now.Buttons & ControllerButtons.A) != 0, ControllerNow, seconds);
+        _world.Update(world, InWorld, (_now.Buttons & ControllerButtons.A) != 0, ControllerNow, seconds);
         if (Layers.Top == _worldPage.Question && !_worldPage.Question.Asked) _world.Ask(null);
         if (TargetMenuOpen && _world.Target is null) OpenTargetMenu(false);
         // With the mouse or a key in hand the player goes on without them.
-        if (!Plays) Layers.Close(PadNamesPage.Id);
+        if (!Plays) { Layers.Close(PadNamesPage.Id); Layers.Close(PadSlotsPage.Id); }
+        if (!_choice.Opens) _bar.ChoiceClosed();
         var choice = Plays && Layers.Layers[0] == _choicePage;
         _choice.Update(choice, ControllerNow);
         if (world || choice) ShowCanvas();
@@ -340,6 +354,15 @@ internal sealed class ViewerPad
     /// <summary>The names of what is near while they lie over the world; null otherwise.</summary>
     internal PadNamesPage? Names => Layers.Layers.Contains(_names) ? _names : null;
 
+    /// <summary>What the slots cover that LT brought.</summary>
+    internal IEnumerable<PadBox> SlotBoxes => _slots.IsOpen ? _slots.Elements().Select(element => element.Box) : [];
+
+    /// <summary>The message the log told last.</summary>
+    internal object? LastPosted => _pages.LastPosted;
+
+    /// <summary>Says something beside the prompts for some seconds.</summary>
+    internal void Tell(string text) => _pages.Frame.Tell(text);
+
     /// <summary>The names come, with the focus on the target.</summary>
     internal void OpenNames(AreaObjectKey? target)
     {
@@ -362,13 +385,23 @@ internal sealed class ViewerPad
     {
         var shows = Plays && !Layers.LeavesInputToOriginal;
         Canvas?.InGame(Arcanum.World.ObjectMark.Of(_scene.Session));
-        Hud.Sync(Plays, Layers.ShowsHud, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke());
+        Hud.Sync(Plays, Layers.ShowsHud, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), Plays && Layers.Top == _worldPage ? NearSlots() : [], Controllers.PadFamily);
         if (shows) EnsureCanvas().Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1, Hud.LineEnd);
         else Canvas?.Clear();
         _pages.LandMap.StandBack(shows && Layers.Layers[0] is PadLandMapPage);
         var hides = shows && Layers.Top != _worldPage || (shows || Hud.Stands) && !Controllers.CursorVisible(ControllerNow);
         if (HidesPointer != hides) { HidesPointer = hides; _client.SyncPointer(); }
         return shows;
+    }
+
+    private (IReadOnlyList<PadSlot> Of, bool Shown, GlyphFamily Family, IReadOnlyList<PadElement> Elements)? _near;
+
+    // Laid out anew only when the slots were read again.
+    private IReadOnlyList<PadElement> NearSlots()
+    {
+        var (slots, shown, family) = (_bar.Slots, _bar.NearShown, _bar.Family);
+        if (_near is not { } near || !ReferenceEquals(near.Of, slots) || near.Shown != shown || near.Family != family) _near = near = (slots, shown, family, _slots.Near);
+        return near.Elements;
     }
 
     /// <summary>The pointer belongs to the mouse: over a layer there is none, and in the world and beside the HUD only while a trackpad or the gyro moves it. By the last frame.</summary>

@@ -76,6 +76,8 @@ internal interface IViewerPadChoicePort : IViewerPadWorldPort
 /// </summary>
 internal sealed class ViewerPadChoiceAsks(ViewerScene scene, IViewerPadChoicePort client, ViewerCursorItem cursorItem, ViewerHeroThrow heroThrow)
 {
+    internal IViewerPadChoicePort Client => client;
+
     /// <summary>The thing on the cursor that waits for its place; not one whose throw has begun already.</summary>
     internal ViewerCursorItem.GameCursorItem? ThingInHand => cursorItem._gameCursorItem is { } held && !cursorItem.GameCursorThrowPending && cursorItem._defaultThrow.Item != held.Item ? held : null;
 
