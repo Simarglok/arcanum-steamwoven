@@ -174,7 +174,7 @@ HD On is the Steamwoven interface: a kit on a centred 4:3 composition for the pl
 
 The rest of the Steamwoven interface's parts and windows is the epic [#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446).
 
-Still drawn from the old HD pack with HD on (every window of the census read by the source overlay, ARC-UI-6762): the vials, the clock needle, the scroll thumbs, the scroll arrows of the save and load lists, the aptitude pointer and the skill gauges ([#6768](https://github.com/Simarglok/arcanum-steamwoven/issues/6768)), and the world map's Zoom and Whole map buttons, which have no kit part ([#6769](https://github.com/Simarglok/arcanum-steamwoven/issues/6769)).
+Still drawn from the old HD pack with HD on (the source overlay read every play window, menu screen and strip pane of the census; not read: the death cover and the slides; the hover window and the load indicator from the code only, ARC-UI-6762): the vials, the clock needle, the scroll thumbs, the scroll arrows of the save and load lists, the aptitude pointer, the skill gauges and the load indicator, and the hover window's bars are flat colours ([#6768](https://github.com/Simarglok/arcanum-steamwoven/issues/6768)), and the world map's Zoom and Whole map buttons, which have no kit part ([#6769](https://github.com/Simarglok/arcanum-steamwoven/issues/6769)).
 
 The reading of the texts on a real 7-inch screen is not checked (no issue).
 

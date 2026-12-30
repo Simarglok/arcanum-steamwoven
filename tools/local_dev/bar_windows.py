@@ -41,6 +41,8 @@ def variables(windows: str | None, extra: Sequence[tuple[str, str]], stages: str
     if windows is None:
         windows = given.get(ENV)
     if windows is None:
+        if given.get(VARIANTS_ENV) == SOURCES and (stages != STAGE or zones):
+            raise ValueError(f"{VARIANTS_ENV}={SOURCES} goes with `--stages {STAGE}` alone: the walk leaves the party and the menus as they are")
         return tuple(extra)
     names = tuple(dict.fromkeys(name.strip() for name in windows.split(",") if name.strip()))
     unknown = [name for name in names if name not in known()]

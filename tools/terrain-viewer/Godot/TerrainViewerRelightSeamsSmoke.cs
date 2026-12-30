@@ -12,7 +12,8 @@ public partial class ViewerToolsApp
     // ARC-UI-6762 (FR-LIGHT-013): stage "relight" with ARC_RELIGHT_SCENE=seams, with --hero, on any lit map: the relit ground at the borders of the terrain chunks and of the light-channel layers, on the player's own maps and in
     // their own light (the owner self-test holds the same rule on made-up ground, ARC-RENDER-3451). At hour 22 the view walks past up to four of the map's lights, up to eight steps at each. At every step the ground alone is read and
     // compared with the same ground as one texture, which has no border: it is drawn once with the light of each channel, and a pixel of the game must be that of one of them. A seam or a flat normal is a pixel that is none of them by
-    // more than one level of a colour; one level is counted apart: a black texel past a border is held as blue 1 (AreaTerrainChunks.ComposePadded). The look without the apron (every texture's neighbourhood ends at its own edge, as before ARC-RENDER-3451) is the control: there the borders must show.
+    // more than one level of a colour; one level is counted apart: a black texel past a border is held as blue 1 (AreaTerrainChunks.ComposePadded).
+    // Not judged here: whether a chunk has the light of its own channel (a pixel may be that of any channel), which the light checks of the stage hold. The look without the apron (every texture's neighbourhood ends at its own edge, as before ARC-RENDER-3451) is the control: there the borders must show.
     // ARC_RELIGHT_CAPTURE (an absolute directory, outside git) keeps the whole view of each step in the shipped look, and the ground alone with and without the apron at the first step of each light.
     private async Task RunAreaRelightSeamsAsync(TerrainLoadResult? mapMode)
     {
@@ -176,7 +177,8 @@ public partial class ViewerToolsApp
             GD.Print("ARC-UI-6762 relight-seams " + System.Text.Json.JsonSerializer.Serialize(new
             { Map = _readyMapName, Lights = places.Count, Views = views, Chunks = borders, WithChannelLayers = layeredViews, Pixels = pixels, LitPixels = litPixels, Moved = moved, OneLevel = oneLevel, Differing = seams, DifferingWithoutApron = control, First = worst }));
             Require(views > 0 && litPixels > 10000, $"the look lights the ground ({litPixels} pixels in {views} views)");
-            Require(control > 0, "without the apron the borders show, so the check can see one");
+            Require(control > 1000, $"without the apron the borders show, so the check can see one ({control} pixels)");
+            Require(moved * 100 <= pixels && oneLevel * 1000 <= pixels, $"what is not judged stays small: {moved} pixels an animated light changed (1 %), {oneLevel} one level off (0.1 %), of {pixels}");
             Require(seams == 0, $"the ground in chunks and layers is that of one texture ({seams} of {pixels} pixels are not; {worst})");
             GD.Print("ARC-RES-1978 native-smoke relight PASS ARC-UI-6762 seams");
         }

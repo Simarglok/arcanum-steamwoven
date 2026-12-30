@@ -49,6 +49,10 @@ internal sealed partial class InterfaceSourcesRecord : Node
     internal IEnumerable<string> Owed() => _windows.SelectMany(window => window.Value.Backgrounds.Keys.Where(line => line.Contains(": NO", StringComparison.Ordinal) && !line.Contains("16:9 plate", StringComparison.Ordinal))
         .Concat(window.Value.Elements.Keys.Where(key => key.StartsWith(UiSourceReport.Name(UiElementSource.StandIn), StringComparison.Ordinal) && !PlainFields.Any(field => key.EndsWith(field, StringComparison.Ordinal)))).Select(what => $"{window.Key}: {what}"));
 
+    /// <summary>A window of the place, the bar's strips aside, had its background read: the kit's, or the 16:9 plate of the first menus (<see cref="Owed"/> judges the rest).</summary>
+    internal bool StandsOnBackground(string place) => _windows.Any(window => window.Key.StartsWith(place + " / ", StringComparison.Ordinal) && !window.Key.Contains(" / HUD", StringComparison.Ordinal)
+        && window.Value.Backgrounds.Keys.Any(line => line.StartsWith("kit background: yes", StringComparison.Ordinal) || line.Contains("16:9 plate", StringComparison.Ordinal)));
+
     private InterfaceSourcesRecord(string path, string kit, Func<AreaGameBarPanel?> bar)
     {
         (_path, _kit) = (path, kit);
@@ -105,7 +109,7 @@ public partial class ViewerToolsApp
     /// <summary>
     /// The variant "sources" of the Steamwoven bar smoke (ARC_STEAMWOVEN_VARIANTS=sources), with ARC_HD_PACK, ARC_STEAMWOVEN_KIT and ARC_AREA_SOURCES: every window, page and pop-up of the game that opens without a fight or a death stands
     /// open over the kit the run was given, for a few readings, at the first size of ARC_STEAMWOVEN_SIZES; each is saved with ARC_AREA_BAR_CAPTURE. The names begin with the window's row of docs/ui/steamwoven-interface-census.md. It
-    /// fails when a window has no kit background where the kit has one, or draws a stand-in. (ARC-UI-6762)
+    /// fails when a window of the walk does not open, has no kit background where the kit has one, or draws a stand-in. (ARC-UI-6762)
     /// </summary>
     private async Task CaptureInterfaceSourcesAsync(AreaGameBarPanel panel, Window window, Func<int, Task> frames, Action<bool, string> require)
     {
@@ -126,6 +130,8 @@ public partial class ViewerToolsApp
             var from = record.Kept;
             for (long until = 0; record.Kept < from + 3 && SmokeWaiting(ref until);) await frames(1);
             require(record.Kept >= from + 3, $"[sources] {name} was read");
+            // A play window or a menu screen stands on a background of its own, beside the two strips (the pop-ups of the H rows and the quit question do not).
+            require(name[0] == 'H' || name.StartsWith("M11", StringComparison.Ordinal) || record.StandsOnBackground(name), $"[sources] {name} says what background it stands on");
             record.Place = null;
             await CaptureHudAsync("sources-" + name.Replace(' ', '-'), frames);
         }
@@ -133,7 +139,7 @@ public partial class ViewerToolsApp
         {
             if (AnyWindowOpen) { CloseOtherInterfaceWindows(); await frames(2); }
             open(); await frames(4);
-            if (!isOpen()) { absent.Add(name); return; }
+            if (!isOpen()) { absent.Add(name); close(); return; }
             await Stand(name);
             foreach (var page in pages) { page.Turn(); await Stand(page.Name); }
             if (isOpen()) close();
@@ -170,14 +176,16 @@ public partial class ViewerToolsApp
             ("G13 continent", () => _worldMapPanel!._artView!.SetKind(AreaWorldMapKind.Continent)),
             ("G14 town map", () => { if (_worldMapPanel!._artView!.HasTown) _worldMapPanel._artView.SetKind(AreaWorldMapKind.Town); else absent.Add("G14 town map"); }));
         await At("G15 schematics", () => OpenSchematics(), () => SchematicsOpen, CloseSchematicsByPlayer);
-        foreach (var kind in ReadingKinds)
-            await At("G16 reading " + kind, () => { if (SteamwovenReading(kind) is { } document) OpenReading(document, "sources", replaceWindows: true); }, () => ReadingOpen, CloseReadingByPlayer);
+        // The six papers and the pictures the game opens, from the installed module's texts: this map's own objects need not have them.
+        foreach (var (kind, document) in ReadingLookDocuments(SheetedPictures))
+            await At("G16 reading " + kind, () => OpenReading(document, "sources", replaceWindows: true), () => ReadingOpen, CloseReadingByPlayer);
         if (_conversationHost is { } host && host.Speakers.Count > 0)
         {
             var speaker = host.Speakers[0];
             var entity = AreaConversationState.EntityId(speaker.Row);
             await At("G10 npc sheet", () => OpenNpcSheet(() => BuildNpcSheet(speaker.Row, entity), entity), () => SheetOpen, EndSheet);
         }
+        else absent.Add("G10 npc sheet");
         if (JoinSheetCycleParty(_areaSession!, 1, require) is [var follower, ..])
         {
             BindAreaCompanions();
@@ -212,7 +220,7 @@ public partial class ViewerToolsApp
         if (QuitAsking) { await Stand("M11 quit question"); QuickKey(Key.Escape); await frames(3); }
         else absent.Add("M11 quit question");
 
-        GD.Print("ARC-UI-6762 interface sources: not open here: " + (absent.Count == 0 ? "none" : string.Join(", ", absent)));
+        require(absent.Count == 0, "[sources] every window of the walk opened; not: " + string.Join(", ", absent));
         var owed = record!.Owed().ToArray();
         require(owed.Length == 0, "[sources] the kit owes nothing: " + string.Join("; ", owed.Take(20)));
         GD.Print("ARC-UI-6762 interface sources PASS");
