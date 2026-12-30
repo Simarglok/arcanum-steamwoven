@@ -547,6 +547,41 @@ public sealed class AreaCompanionTests
         Assert.AreEqual(cell, companion.Grid.State.CommittedCell, "a waiting companion does not follow");
     }
 
+    // The start of a round catches a follower between two cells: the step ends on its cell, no other follows and the body stands (it ran on the spot through the foe's turn); after the round it follows again.
+    // By the drive alone, and by the AI host's end of the walk (EndWalk) for a follower the fight already holds.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AFollowerCaughtInAStepByARoundEndsItAndStandsUntilTheRoundIsOver(bool held)
+    {
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var group = AreaCompanionGroup.Create(Templates(f), f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+        var companion = group.Companions.Single();
+        var pc = new AreaGridSession(f.Steps, SimulationTime.At(0), Step) { Occupancy = group.OccupancyForPc };
+        pc.Advance(SimulationTime.At(10), [new(SimulationTime.At(0), [MovementInput.Set(0, ActorIntent.Toward(NeighborDirection.XPlus))]), new(SimulationTime.At(8), [MovementInput.Set(1, ActorIntent.Neutral)])]);
+        group.Drive(session, pc.State, SimulationTime.At(10));
+        Assert.AreEqual(MovementPhase.Settled, pc.State.Phase);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.JoinParty(session.Version, companion.Entity, AreaCompanionRoster.Facts(AreaCompanionRoster.Virgil, 0, 50), false).Disposition);
+        var tick = 16 * 10;
+        void Frame(bool round) { tick++; pc.Advance(SimulationTime.At(tick, 16), []); group.Drive(session, pc.State, SimulationTime.At(tick, 16), heldOnly: round); }
+        while (companion.Grid.State.Phase == MovementPhase.Settled && tick < 16 * 20) Frame(false);
+        Frame(false);
+        Assert.AreNotEqual(MovementPhase.Settled, companion.Grid.State.Phase, "between two cells");
+        var to = companion.Grid.State.Segment!.To;
+        if (held) { group.HeldByAi = _ => true; group.EndWalk(companion.Entity); }
+        for (var i = 0; i < 16 * 4; i++) Frame(true);
+        Assert.AreEqual((MovementPhase.Settled, to), (companion.Grid.State.Phase, companion.Grid.State.CommittedCell), "the step ended on its cell");
+        Assert.AreEqual(MovementAction.Idle, companion.Grid.State.Action, "it stands");
+        Assert.IsFalse(companion.FollowGoal, "nothing of the walk is left");
+        Assert.IsTrue(FollowDistanceRules.Distance(to, pc.State.CommittedCell) > FollowDistanceRules.StartDistance, "it is still behind");
+        group.HeldByAi = null;
+        Frame(false);
+        Assert.IsTrue(FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, to) <= 1, "it does not make up the round's time at once");
+        for (var i = 0; i < 16 * 14; i++) Frame(false);
+        Assert.AreEqual(FollowDistanceRules.Range, FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, pc.State.CommittedCell), "after the round it follows again");
+    }
+
     [TestMethod]
     public void AFarCompanionRunsToTheEndOfItsWayWithGaitTiming()
     {
