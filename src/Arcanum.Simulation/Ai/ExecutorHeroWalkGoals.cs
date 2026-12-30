@@ -162,6 +162,10 @@ public interface IAiHeroWalkWorld
     void HeroFaceAttack(string target) { }
     /// <summary>The hit step at the action frame (0x42A630): the viewer's resolution tests the reach again, hits through the session or lets the swing go by.</summary>
     void HeroAttackHit(string target) { }
+    /// <summary>How the hero's playing swing fires on after its hit; null when its weapon does not, or the swing was ended (<see cref="IAiGoalWorld.FireOnTiming"/>).</summary>
+    AttackFireOn? HeroFireOnTiming(string target) => null;
+    /// <summary>The test of a swing that may fire on (0x432990): true after the swing went back and the hero turned to where the target stands now.</summary>
+    bool HeroFiresOn(string target) => false;
     /// <summary>The repeat test (0x429760) after the swing: true when the hero attacks the target again.</summary>
     bool HeroAttackRepeats(string target) => false;
     /// <summary>An attack goal ends the run with <paramref name="reason"/> (the viewer clears the attack and says why).</summary>

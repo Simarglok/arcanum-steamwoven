@@ -107,6 +107,8 @@ public partial class ViewerToolsApp
             Require(HeroInCombatMode, "the hero is in combat mode");
 
             var flights = await DrawnArrow();
+            var firesOn = await FiresOnInOneSwing();
+            Require(Wear(bow), "the kit weapon takes the lent bow's values again");
             var made = await MadeBowsArrow();
             Require(Wear(bow), "the kit weapon takes the lent bow's values again");
             var corpse = session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity) ? await ArrowAtCorpse()
@@ -118,7 +120,7 @@ public partial class ViewerToolsApp
             ToggleCombatMode();
             GD.Print("ARC-COMBAT-015 native-smoke ranged PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Map = _readyMapName, Target = pick.Target.Entity, Hero = new[] { pick.Hero.X, pick.Hero.Y }, Npcs = npcs.Length,
-                Arrow = flights, MadeBow = made, Corpse = corpse, Boomerangs = boomerangs, CursorThrow = cursorThrow,
+                Arrow = flights, FiresOn = firesOn, MadeBow = made, Corpse = corpse, Boomerangs = boomerangs, CursorThrow = cursorThrow,
                 Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)" }));
         }
         finally
@@ -162,13 +164,76 @@ public partial class ViewerToolsApp
             return new { DrawnFrames = drawn };
         }
 
-        // Ledger PF2: an installed bow the hero was given, no art lent: its arrow comes from the bow's own values through the viewer's hosts. ARC_RANGED_CAPTURE names a path prefix for the first frames after the shot.
-        async Task<object> MadeBowsArrow()
+        // Ledger ARC-COMBAT-6797: an installed bow fires on within one swing and turns to the target each time; in a round the same swing gives one shot (the rule's test). ARC_FIRES_ON_CAPTURE names a path
+        // prefix: the swing's frames as they are, and with the repeat held back, for the before and after picture.
+        async Task<object> FiresOnInOneSwing()
         {
-            _lentMissileArtForSelfTest = null;
-            Heal();
-            AreaSmokePlace(map, map.Chart.ToChart(new(pick.Hero.X, pick.Hero.Y)));
-            _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
+            _lentMissileArtForSelfTest = LentMissileArt;
+            var capture = System.Environment.GetEnvironmentVariable("ARC_FIRES_ON_CAPTURE");
+            var (_, item, wearable) = WieldInstalledBow();
+            async Task<(int Shots, int Swings, int Turns, long[] AtMs)> Swing(string name, bool held, int wanted)
+            {
+                for (var tries = 0; tries < 20; tries++)
+                {
+                    Heal(); ClearAreaProjectiles("the next swing");
+                    // A critical miss took the bow of the try before.
+                    if (!session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == item)) (_, item, wearable) = WieldInstalledBow();
+                    AreaSmokePlace(map, map.Chart.ToChart(new(pick.Hero.X, pick.Hero.Y)));
+                    PublishWorldSelection();
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    CancelAreaAttack(null);
+                    var goal = _attack = new(pick.Target, pick.Target.Build.Combat!, null);
+                    StartAttackGoal(goal);
+                    AttackSettleForSelfTest();
+                    Require(goal.Player is not null, $"the attack starts without a walk: {_attackNotice}");
+                    if (goal.Player!.FireOnTiming is null) return (0, 0, 0, []);
+                    if (held) goal.SwingWeapon = "-";
+                    var (player, began, turns, swings) = (goal.Player, _areaSmokeTime, 0, 1);
+                    var at = new List<long>();
+                    var away = false;
+                    for (var frames = 0; frames < 400 && _attack == goal && goal.Attacks < wanted; frames++)
+                    {
+                        var before = goal.Attacks;
+                        _areaSmokeTime++; SmokeTickHeroRuns();
+                        WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
+                        if (goal.Player is { } playing && !ReferenceEquals(playing, player)) { player = playing; swings++; if (held) goal.SwingWeapon = "-"; }
+                        // Turned away after a shot, the hero comes round at the rewind and not before.
+                        if (away && _worldActor.StandingFacing == HeroOctantToward(pick.Target.Row)) { turns++; away = false; }
+                        if (goal.Attacks > before)
+                        {
+                            at.Add((_areaSmokeTime - began) * 50L);
+                            if (!held) { _worldActor.TurnInPlace((HeroOctantToward(pick.Target.Row) + 4) % 8); away = true; }
+                        }
+                        if (string.IsNullOrWhiteSpace(capture) || frames >= 60) continue;
+                        SyncAreaCombatBodies();
+                        _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+                        if (_hud is not null) _hud.Visible = false;
+                        for (var shown = 0; shown < 2; shown++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                        using var image = GetViewport().GetTexture().GetImage();
+                        Require(image.SavePng($"{capture}-{name}-{frames:00}.png") == Error.Ok, "the capture was saved");
+                    }
+                    CancelAreaAttack(null);
+                    HeroRunsHost()?.LoseAll("SMOKE_STUN_CUT");
+                    if (goal.Attacks >= wanted) return (goal.Attacks, swings, turns, [.. at]);
+                }
+                return (0, 0, 0, []);
+            }
+            var hud = _hud?.Visible ?? true;
+            try
+            {
+                var on = await Swing("after", held: false, 3);
+                if (on.Shots == 0) { GD.Print($"ARC-COMBAT-6797 native-smoke fires-on NONE map={_readyMapName} (the body has no bow ART that fires on, or a critical miss took the weapon)"); return "NONE"; }
+                Require(on is { Shots: 3, Swings: 1, Turns: 2 }, $"three shots of one swing, each after a turn to the target ({on.Shots} shots, {on.Swings} swings, {on.Turns} turns)");
+                if (!string.IsNullOrWhiteSpace(capture)) await Swing("before", held: true, 3);
+                GD.Print($"ARC-COMBAT-6797 native-smoke fires-on PASS map={_readyMapName} shots={on.Shots} swings={on.Swings} at={string.Join(",", on.AtMs)}");
+                return new { on.Shots, on.Swings, on.AtMs };
+            }
+            finally { if (_hud is not null) _hud.Visible = hud; ClearAreaProjectiles("the swing was seen"); DropInstalledBow(item, wearable); }
+        }
+
+        // The hero is given the first plain installed bow and wields it, without a need for arrows.
+        (int Number, string Item, SessionWearableItem Wearable) WieldInstalledBow()
+        {
             if (session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon))
                 Require(session.Unequip(session.Version, EquipmentSlot.Weapon, _ => SessionInsertVerdict.Accepted, null, ItemTriggersNow()).Disposition == GameSessionDisposition.Changed, "the lent bow is put away");
             // The first plain bow of the installed weapon prototypes (6001 up): no script, no spell.
@@ -182,6 +247,23 @@ public partial class ViewerToolsApp
             var worn = session.Equip(session.Version, item!, EquipmentSlot.Weapon, wearable! with { Item = wearable.Item with { Weapon = wearable.Item.Weapon! with { AmmoType = null, AmmoConsumption = 0 } } }, (_, _) => true,
                 _ => SessionInsertVerdict.Accepted, null, ItemTriggersNow());
             Require(worn.Disposition == GameSessionDisposition.Changed, $"the hero wields the bow ({worn.Failure} {worn.Verdict})");
+            return (number, item!, wearable!);
+        }
+
+        void DropInstalledBow(string item, SessionWearableItem wearable)
+        {
+            if (session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon)) session.Unequip(session.Version, EquipmentSlot.Weapon, _ => SessionInsertVerdict.Accepted, null, ItemTriggersNow());
+            if (!session.IsItemDestroyed(item)) session.DestroyItem(session.Version, item, new(wearable.Item.HitPoints, 0, 0, false));
+        }
+
+        // Ledger PF2: an installed bow the hero was given, no art lent: its arrow comes from the bow's own values through the viewer's hosts. ARC_RANGED_CAPTURE names a path prefix for the first frames after the shot.
+        async Task<object> MadeBowsArrow()
+        {
+            _lentMissileArtForSelfTest = null;
+            Heal();
+            AreaSmokePlace(map, map.Chart.ToChart(new(pick.Hero.X, pick.Hero.Y)));
+            _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
+            var (number, item, wearable) = WieldInstalledBow();
             PublishWorldSelection();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var result = await ShootOnce(pick.Target);
@@ -205,8 +287,7 @@ public partial class ViewerToolsApp
             while (frames < 12 || frames < 400 && _projectiles.Count > 0) await Frame();
             Require(flew, $"the made bow's shot flies ({result?.Failure} {result?.Resolution?.Outcome})");
             Require(_projectiles.Count == 0 && drawn > 0, $"its arrow was drawn while it flew ({drawn} frames, {_projectiles.Count} in flight)");
-            if (session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon)) session.Unequip(session.Version, EquipmentSlot.Weapon, _ => SessionInsertVerdict.Accepted, null, ItemTriggersNow());
-            if (!session.IsItemDestroyed(item!)) session.DestroyItem(session.Version, item!, new(wearable.Item.HitPoints, 0, 0, false));
+            DropInstalledBow(item, wearable);
             _lentMissileArtForSelfTest = LentMissileArt;
             Heal();
             GD.Print($"ARC-COMBAT-016 native-smoke made-bow PASS map={_readyMapName} prototype={number} target={pick.Target.Entity} drawn={drawn}");

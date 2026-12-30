@@ -905,6 +905,17 @@ public sealed class AreaAttackPlayer
         return updates;
     }
 
+    /// <summary>How the swing fires on after its hit; null when its weapon does not, or the swing was ended.</summary>
+    public AttackFireOn? FireOnTiming => Playing ? RealTimeCombatRules.FireOn(Clip) : null;
+
+    /// <summary>The swing goes back at <paramref name="nowMs"/> to fire on: that frame is shown for one pause.</summary>
+    public void FireOn(long nowMs)
+    {
+        if (FireOnTiming is not { } back) return;
+        Playback = new(back.Frame, false, false, true);
+        NextUpdateMs = nowMs + back.PauseMs;
+    }
+
     /// <summary>The hit found the target gone or out of reach: the animation ends without damage.</summary>
     public void Abort() => Playback = RealTimeCombatRules.Abort(Playback);
 }

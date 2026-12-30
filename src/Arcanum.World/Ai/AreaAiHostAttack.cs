@@ -117,7 +117,7 @@ public sealed partial class AreaAiHost
             weapon, _session.Rules.Combat);
         var moments = RealTimeCombatRules.Schedule(clip);
         var swing = AiAttackSwing.Of(clip, moments);
-        var play = new AreaAiAttackPlay(id, _nowMs, wanted, art, moments);
+        var play = new AreaAiAttackPlay(id, _nowMs, wanted, art, moments) { FireOn = RealTimeCombatRules.FireOn(clip) };
         _attackPlays[id] = play;
         // ARC-RENDER-1126 (0x432700): every attacking PC or NPC rolls 1..4 at the attack's start and barks on 1; the roll comes from the session's generator here, so a headless host draws it as the viewer's does.
         var bark = _session.Roll("combat.AttackSound", 1, RealTimeCombatRules.AttackSoundSides).Roll?.Value == 1;
@@ -125,6 +125,23 @@ public sealed partial class AreaAiHost
         // ARC-RENDER-2011 (0x432700, the last step of the begin node): the weapon's begin effect (kind 0) on the attacker.
         WeaponAttackEffect(id, WeaponHitEffectRules.Begin, WieldedPrototype(id), Tile(target));
         return swing;
+    }
+
+    /// <summary>How the NPC's playing swing fires on after its hit; null for another weapon and for a swing a load cut.</summary>
+    public AttackFireOn? FireOnTiming(string id) => _attackPlays.GetValueOrDefault(id)?.FireOn;
+
+    /// <summary>The body still shows the swing's weapon (a critical miss may have broken or dropped it) and the NPC holds one more shot of it.</summary>
+    public bool SuppliedToFireOn(string id) =>
+        _attackPlays.TryGetValue(id, out var play) && ShownWeapon(id).Weapon == play.Wanted.Weapon && Values(id) is { } values && FireOnSupply.Has(_session, id, values.Weapon);
+
+    public bool BacksOff(string id) => (DangerBits(id) & DangerFlags.BackingOff) != 0;
+
+    /// <summary>The swing goes back three frames (0x432990) and the NPC turns to the target's tile of this moment; the begin effect and the bark are the swing's start alone.</summary>
+    public void FireOn(string id, string target)
+    {
+        if (!_attackPlays.TryGetValue(id, out var play)) return;
+        Face(id, target);
+        _attackPlays[id] = play.Again(_nowMs);
     }
 
     /// <summary>ARC-RENDER-038: the NPC's attack animation playing at <paramref name="nowMs"/> and its frame, or null.</summary>

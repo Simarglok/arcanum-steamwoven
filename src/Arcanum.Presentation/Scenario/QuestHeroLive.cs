@@ -276,6 +276,8 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     Arcanum.Simulation.Ai.AiAttackSwing? IHeroPorts.HeroBeginAttack(string target) => AttackPorts?.HeroBeginAttack(target);
     void IHeroPorts.HeroFaceAttack(string target) => AttackPorts?.HeroFaceAttack(target);
     void IHeroPorts.HeroAttackHit(string target) => AttackPorts?.HeroAttackHit(target);
+    Arcanum.Simulation.Combat.AttackFireOn? IHeroPorts.HeroFireOnTiming(string target) => AttackPorts?.HeroFireOnTiming(target);
+    bool IHeroPorts.HeroFiresOn(string target) => AttackPorts?.HeroFiresOn(target) ?? false;
     bool IHeroPorts.HeroAttackRepeats(string target) => AttackPorts?.HeroAttackRepeats(target) ?? false;
     void IHeroPorts.AttackEnds(string target, AiExecutorReason reason) => AttackPorts?.AttackEnds(target, reason);
 

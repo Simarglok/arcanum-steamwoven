@@ -44,6 +44,8 @@ public class AreaHeroAttackGoal(AreaObjectRecord row, string entity, HitLocation
     /// <summary>The octant the hero faces while it swings.</summary>
     public int Octant { get; set; }
     public int Attacks { get; set; }
+    /// <summary>The weapon the playing swing began with (<see cref="AreaHeroAttackSteps.FiresOn"/>).</summary>
+    public string? SwingWeapon { get; set; }
     // The walks to the target this click made (Steamwoven's cap of three: a walk that arrived and still left the target out of reach is not tried again and again).
     public int Approaches { get; set; }
     // The last hit ended the goal (refused, or the resolver refused the attack): no repeat follows.
@@ -434,6 +436,26 @@ public static class AreaHeroAttackSteps
         firstStop = true;
         return true;
     }
+
+    /// <summary>
+    /// The test of a swing that may fire on (0x432990 with 0x4294F0): real time, the weapon the swing began with still wielded and supplied, a hero that can act, a target neither gone nor dead, and past an object in the line
+    /// a way to the target. The auto-attack option is not asked: a bow, pistol or rifle fires on without it.
+    /// </summary>
+    public static bool FiresOn(IHeroStrikeLive live, GameSessionOwner owner, AreaGridSession grid, AreaHeroAttackGoal goal)
+    {
+        if (goal.Stop || WieldedWeapon(owner) != goal.SwingWeapon) return false;
+        var cell = grid.Chart.ToWorld(grid.State.CommittedCell);
+        var hero = new CellCoord(checked((int)cell.X), checked((int)cell.Y));
+        var foreign = AreaHeroStrikes.Interceptor(AreaHeroStrikes.Trace(live, owner, hero, goal.Row), goal.Row) is not null;
+        var at = live.NpcCell(goal.Row);
+        return RealTimeCombatRules.FiresOn(owner.QueryCombatRound() is not null, !owner.HeroLacksAmmunition, backingOff: false, AiExecutorRules.AttackPossible(new(
+            AttackerInactive: owner.QueryHeroLife() is not { Status.IsActive: true }, TargetDead: Target(live, owner, goal).Dead, ForeignBlocker: foreign,
+            NoPathToTarget: foreign && (AreaHeroBlows.Distance(live, goal.Row, hero) <= 1 || ApproachCell(grid, at.X, at.Y) is null))));
+    }
+
+    /// <summary>The entity of the weapon the hero wields; null for bare hands.</summary>
+    public static string? WieldedWeapon(GameSessionOwner owner) =>
+        owner.QueryEquipment().Worn.FirstOrDefault(worn => worn.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.Entity;
 
     /// <summary>The repeat test (0x429760, RT7) after the swing: a hero in combat mode with the auto-attack option outside a round, whose target is still there, attacks again.</summary>
     public static bool Repeats(IHeroStrikeLive live, GameSessionOwner owner, AreaHeroAttackGoal goal, bool inCombatMode, bool autoAttack)

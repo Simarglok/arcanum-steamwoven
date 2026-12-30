@@ -19,7 +19,7 @@ public sealed partial class GameSessionOwner : IHolderStocksPort
     private IEnumerable<(string Entity, int Quantity, SessionItemFacts? Facts)> HolderPiles(string holder, SessionHolderKind kind, bool ownList = false) => _stocks.HolderPiles(holder, kind, ownList);
     private IEnumerable<(SessionAmmoRecord Stack, int Prototype)> NpcStacks(string npc) => _stocks.NpcStacks(npc);
     private IEnumerable<(SessionAmmoRecord Stack, int Prototype)> ContainerStacks(string container) => _stocks.ContainerStacks(container);
-    private SessionAmmoRecord? NpcStackOfType(string npc, int ammoType) => _stocks.NpcStackOfType(npc, ammoType);
+    internal SessionAmmoRecord? NpcStackOfType(string npc, int ammoType) => _stocks.NpcStackOfType(npc, ammoType);
     private SessionAmmoRecord? ContainerStackOfType(string container, int ammoType) => _stocks.ContainerStackOfType(container, ammoType);
     private SessionAmmoRecord? ContainerStackOf(string container, int prototype) => _stocks.ContainerStackOf(container, prototype);
 
