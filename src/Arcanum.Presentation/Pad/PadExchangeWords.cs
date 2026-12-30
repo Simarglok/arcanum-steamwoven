@@ -50,7 +50,7 @@ public static class PadExchangeWords
         if (Units(after, item, mine: true) == 0) return $"{name} is no longer with you";
         if (answers.Placed is not { } answer) return $"You cannot wear {name}";
         // The bag is asked about the thing that would come off, not about the one to wear.
-        if (old is not null && (answer.RolledBack || answer.Failure == GameSessionFailure.InsertRefused)) return $"{oldName} stays on{Why(answer.Failure, answer.Refusal, answer.Verdict)}";
+        if (old is not null && after.Doll.Any(place => place.Entity == old) && (answer.RolledBack || answer.Failure == GameSessionFailure.InsertRefused)) return $"{oldName} stays on{Why(answer.Failure, answer.Refusal, answer.Verdict)}";
         if (old is not null && answer.Refusal == EquipmentRefusal.NotDroppable) return $"You cannot wear {name}: it or {oldName} cannot be moved";
         return answer.Disposition == GameSessionDisposition.Rejected ? $"You cannot wear {name}{Why(answer.Failure, answer.Refusal, answer.Verdict)}" : $"{name} is in your bag";
     }
@@ -93,8 +93,11 @@ public static class PadExchangeWords
         ArgumentNullException.ThrowIfNull(answers);
         if (answers.Repaired is not { Disposition: not GameSessionDisposition.Rejected } answer) return $"You cannot repair {name}";
         var fate = answer.FateUsed ? ". Your fate point is spent" : string.Empty;
-        return (answer.Repair == ItemRepairStatus.NothingToRepair ? answer.Condition is { Broken: true } ? $"{name} is broken: only a master of repair can mend it" : $"You found nothing to repair on {name}" : answer.Amount <= 0 ? $"Your repair did nothing for {name}"
-            : answer.Condition is { Damage: > 0 } ? $"You repaired a part of the damage to {name}" : $"You repaired {name}") + fate;
+        var broken = answer.Condition is { Broken: true };
+        if (answer.Repair == ItemRepairStatus.NothingToRepair) return (broken ? $"{name} is broken: only a master of repair can mend it" : $"You found nothing to repair on {name}") + fate;
+        // A repair that mends nothing still wears the thing down, and one by less than a master leaves a broken thing broken.
+        return (answer.Amount <= 0 ? $"Your repair mended nothing on {name}" : answer.Condition is { Damage: > 0 } ? $"You repaired a part of the damage to {name}" : $"You repaired {name}")
+            + (broken ? ", but it is still broken: that takes a master of repair" : string.Empty) + fate;
     }
 
     /// <summary>The bag was to be put in order.</summary>

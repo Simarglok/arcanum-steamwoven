@@ -144,7 +144,7 @@ public partial class ViewerToolsApp
         require(repair is not null && repair.Detail.Length > 0 != session.Rules.Interface.ActionChancesHidden, $"{look}: the menu tells of the repair: {repair}");
         layers.SetFocus(repair!.Id); await frames(2); await press(JoyButton.A);
         require(_lastRepair is { Disposition: GameSessionDisposition.Changed }, $"{look}: the menu repairs: {_lastRepair} {_inventoryStatus}");
-        require(layers.Notice!()?.StartsWith("You repaired ", StringComparison.Ordinal) == true, $"{look}: the page tells of the repair: '{layers.Notice!()}'");
+        require(Named(_lastRepair!.Amount == 0 ? "Your repair mended nothing on " : _lastRepair.Condition is { Damage: > 0 } ? "You repaired a part of the damage to " : "You repaired ", things["boots"]), $"{look}: the page tells of the repair: '{layers.Notice!()}'");
         for (var i = 0; i < 20 && session.QueryItemCondition(things["boots"], baseline) is not { Broken: true }; i++) session.DamageItem(session.Version, things["boots"], baseline, ItemDurabilityLimits.MaxDamageStep);
         _inventoryPanel.Render(InventoryView(null), "");
         await Go("bag " + things["boots"]); await press(JoyButton.A); await frames(4);
