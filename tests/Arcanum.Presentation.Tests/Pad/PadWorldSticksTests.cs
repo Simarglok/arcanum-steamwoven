@@ -16,6 +16,9 @@ public sealed class PadWorldSticksTests
         public void Prowl() => Done.Add("prowl");
         public void NextZoom() => Done.Add("zoom");
         public void CentreView() => Done.Add("centre");
+        public bool WeaponReady => false;
+        public bool MayTurnWeapon => false;
+        public void TurnWeapon() => Done.Add("weapon");
         public PadStack Stack() => new(PadOriginalPage.Pages(() => Done.Add("leave"), null, new PadWorldPage(new PadWorldPageTests.Port { Target = null }, this, Gait, () => Choice)));
     }
 

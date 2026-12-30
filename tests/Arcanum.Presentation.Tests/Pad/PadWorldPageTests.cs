@@ -39,6 +39,9 @@ public sealed class PadWorldPageTests
         public void Prowl() => Done.Add("prowl");
         public void NextZoom() => Done.Add("zoom");
         public void CentreView() => Done.Add("centre");
+        public bool WeaponReady { get; set; }
+        public bool MayTurnWeapon { get; set; }
+        public void TurnWeapon() { Done.Add("weapon"); WeaponReady = !WeaponReady; }
         public void Press(PadTargetOrder order) => Done.Add(order == PadTargetOrder.Act ? "press" : order.ToString());
         public void OpenMenu(bool open)
         {
@@ -121,6 +124,22 @@ public sealed class PadWorldPageTests
     }
 
     private static PadElement? Part(Port port, string id) => port.Page!.Elements().FirstOrDefault(element => element.Id == id);
+
+    [TestMethod]
+    public void LB_readies_the_weapon_and_puts_it_away()
+    {
+        var (port, pad) = World();
+        pad.Wait(.3).Press(ControllerButtons.LB);
+        Assert.AreEqual(0, port.Done.Count, "without a hero who can act there is nothing to ready");
+        Assert.IsFalse(pad.Prompts.Contains("LB", StringComparison.Ordinal));
+        (port.MayTurnWeapon, port.HasOthers, port.HasNear) = (true, true, true);
+        Assert.AreEqual("A Talk, B Drop target, LB Weapon ready, D-pad Right Next, D-pad Up Nearby", pad.Prompts);
+        pad.Press(ControllerButtons.LB);
+        StringAssert.Contains(pad.Prompts, "LB Weapon away");
+        pad.Press(ControllerButtons.LB);
+        CollectionAssert.AreEqual(new[] { "weapon", "weapon" }, port.Done);
+        StringAssert.Contains(pad.Prompts, "LB Weapon ready");
+    }
 
     // A bed with somebody in it: the press strikes the sleeper, so the question names him.
     [TestMethod]
@@ -290,7 +309,7 @@ public sealed class PadWorldPageTests
         pad.Press(ControllerButtons.DpadRight);
         Assert.AreEqual(0, port.Done.Count, "nobody else is near");
         (port.HasOthers, port.HeroWalks) = (true, true);
-        Assert.AreEqual("A Talk, B Stop, D-pad Left Previous, D-pad Right Next", pad.Prompts);
+        Assert.AreEqual("A Talk, B Stop, D-pad Right Next", pad.Prompts);
         pad.Press(ControllerButtons.DpadRight, ControllerButtons.DpadLeft, ControllerButtons.B, ControllerButtons.B, ControllerButtons.B);
         CollectionAssert.AreEqual(new[] { "next", "previous", "stop", "drop" }, port.Done, string.Join(",", port.Done));
     }

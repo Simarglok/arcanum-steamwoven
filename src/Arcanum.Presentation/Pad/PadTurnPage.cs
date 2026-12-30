@@ -27,6 +27,8 @@ public sealed record PadTurnView(int Points, PadTargetWord Word, PadWorldTarget 
     public bool Foes { get; init; }
     /// <summary>The blow can be aimed at a part of the body.</summary>
     public bool Aims { get; init; }
+    /// <summary>Nobody near fights the hero or his followers, so the game lets him put the weapon away, which ends the rounds.</summary>
+    public bool MayLeave { get; init; }
     /// <summary>A strikes, and does not only go nearer.</summary>
     public bool Attacks { get; init; }
 }
@@ -50,7 +52,7 @@ public interface IPadTurnPort
 
 /// <summary>
 /// The hero's turn of a round: the left stick moves a marker cell by cell, D-pad left and right go through the foes, up and down choose the part of the body, A walks or walks up and strikes, B lets the target go and LB ends the turn,
-/// which asks first while points are left. A held is the menu of the target and, with the marker at the hero, prowling. The slots lie where they do in the world. While the hero acts or another one has the turn it gives no orders.
+/// which asks first while points are left. With nothing meant and nobody fighting the hero B puts the weapon away, for no round ends by itself. A held is the menu of the target and, with the marker at the hero, prowling. The slots lie where they do in the world. While the hero acts or another one has the turn it gives no orders.
 /// It knows no rule: way, points and chance are the game's own plan (<see cref="PadTurn"/>).
 /// </summary>
 public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorldHost host, PadWorldPage below, PadSlotsPage slots, Func<IPadLayers> layers) : IPadPage
@@ -65,7 +67,8 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
 
     private readonly PadTargetPlate _plate = new();
     private readonly PadStickSteps _marker = new();
-    private double _mine;
+    // The seconds since B let the target go: a second quick press of it was meant for that.
+    private double _mine, _letBe = double.PositiveInfinity;
     private PadQuestionPage? _question;
 
     public PadLayer Layer { get; } = new(PadPages.Turn, [PadLayer.Row(Self, string.Empty, ControllerButtons.A, PadWorldPage.Prowl, "Prowl") with { HeldToggles = true },
@@ -81,8 +84,10 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
         ? new("End the turn?", PadTurnWords.Points(view.Points) + (view.Points == 1 ? " is left." : " are left."), "End the turn", "Go on") : null, yes =>
     {
         layers().Close(Question.Layer.Id);
-        if (yes) port.EndTurn();
+        if (yes) EndTurn();
     }, ControllerButtons.LB);
+
+    private bool Leaves => _letBe >= Settles && Mine is { AtHero: true, MayLeave: true };
 
     // The hero can act, and has for long enough that a press is meant for it.
     private PadTurnView? Mine => _mine >= Settles ? port.View : null;
@@ -108,7 +113,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
     {
         PadWorldPage.Zoom or PadWorldPage.Centre => true,
         PadWorldPage.Six => slots.HasSlots,
-        PadLayer.Back => world.HeroWalks || port.View is { AtHero: false },
+        PadLayer.Back => world.HeroWalks || port.View is { AtHero: false } || Leaves,
         PadWorldPage.Act => Mine is { Word.Acts: true },
         PadWorldPage.More => Mine is not null && world.Target is not null,
         PadWorldPage.Prowl => Mine is { AtHero: true },
@@ -122,7 +127,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
     public string Word(PromptEntry row, string? focus)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return row.Id switch { PadWorldPage.Act => port.View?.Word.Text ?? row.Text, PadLayer.Back when world.HeroWalks => "Stop", _ => row.Text };
+        return row.Id switch { PadWorldPage.Act => port.View?.Word.Text ?? row.Text, PadLayer.Back when world.HeroWalks => "Stop", PadLayer.Back when Leaves => PadWorldPage.Away, _ => row.Text };
     }
 
     public void Do(string action, string? focus)
@@ -141,12 +146,14 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
                 layers().Open(Question);
                 layers().SetFocus(Question.Layer.Id, PadQuestionPage.Second);
                 break;
-            case End: port.EndTurn(); break;
+            case End: EndTurn(); break;
             default: below.Do(action, focus); break;
         }
     }
 
-    public void Watch(PadFrame frame, double seconds) => _mine = port.View is null ? 0 : _mine + seconds;
+    private void EndTurn() { below.TurnEnded(); port.EndTurn(); }
+
+    public void Watch(PadFrame frame, double seconds) => (_mine, _letBe) = (port.View is null ? 0 : _mine + seconds, _letBe + seconds);
 
     public void Stick(Vec2 stick, double seconds) { if (_marker.Update(stick, seconds) is { } to && port.View is not null) port.MoveMarker(to); }
 
@@ -154,7 +161,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
 
     public bool GoBack()
     {
-        if (world.HeroWalks) world.StopHero(); else port.Drop();
+        if (world.HeroWalks) world.StopHero(); else if (Leaves) host.TurnWeapon(); else { _letBe = 0; port.Drop(); }
         return true;
     }
 }

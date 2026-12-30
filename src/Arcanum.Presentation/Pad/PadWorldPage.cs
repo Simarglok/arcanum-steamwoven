@@ -47,28 +47,38 @@ public interface IPadWorldHost
     void NextZoom();
     /// <summary>What the key Home does.</summary>
     void CentreView();
+    /// <summary>The hero is in combat mode: A attacks the living.</summary>
+    bool WeaponReady { get; }
+    /// <summary>There is a hero who can ready his weapon or put it away.</summary>
+    bool MayTurnWeapon { get; }
+    /// <summary>What the key R does. Where the game keeps the hero in combat mode the pad tells it in the game's words.</summary>
+    void TurnWeapon();
 }
 
 /// <summary>
 /// The world with the pad: the target with its name, what the game tells of it, its mark on the ground and what A does. A held opens the menu of the target. D-pad left and right take the next one, B stops
 /// a hero who walks by himself and else drops the target. The left stick pressed prowls or, when the player chose so, switches between walking and running;
 /// the right one goes to the next step of the zoom and, held, centres the view. D-pad up names everything near. X, Y, RB and RT are
-/// the slots 1 to 4 and LT brings the others (<see cref="PadSlotsPage"/>). The rest of the world's buttons have no row yet.
+/// the slots 1 to 4 and LT brings the others (<see cref="PadSlotsPage"/>). LB readies the weapon and puts it away.
 /// </summary>
 /// <param name="gait">What the switch changes.</param>
 /// <param name="choice">How the player chooses the gait now.</param>
 /// <param name="slots">The slots; null: their buttons do nothing.</param>
 public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait gait, Func<PadGaitChoice> choice, PadSlotsPage? slots = null) : IPadPage
 {
-    public const string Act = "act", More = "more", Previous = "previous target", Next = "next target", Names = "names", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre", Six = "six more";
+    public const string Act = "act", More = "more", Previous = "previous target", Next = "next target", Names = "names", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre", Six = "six more", Weapon = "weapon";
+    public const string Ready = "Weapon ready", Away = "Weapon away";
+    /// <summary>For so many seconds after the last turn of a round LB does nothing: a second quick press was meant for that turn, where LB ended it.</summary>
+    public const double Settles = .25;
 
     /// <inheritdoc cref="PadTargetPlate.HudPlaces"/>
     public static IReadOnlyList<PadBox> HudPlaces => PadTargetPlate.HudPlaces;
 
     private readonly PadTargetPlate _plate = new();
+    private double _waits;
 
     public PadLayer Layer { get; } = new(PadLayer.World, [PadLayer.Row(Act, "Act", ControllerButtons.A, More, "More") with { AtRelease = true },
-        PadLayer.Row(PadLayer.Back, "Drop target", ControllerButtons.B), PadLayer.Row(Previous, "Previous", ControllerButtons.DpadLeft), PadLayer.Row(Next, "Next", ControllerButtons.DpadRight),
+        PadLayer.Row(PadLayer.Back, "Drop target", ControllerButtons.B), PadLayer.Row(Weapon, Ready, ControllerButtons.LB), PadLayer.Row(Previous, "Previous", ControllerButtons.DpadLeft) with { Quiet = true }, PadLayer.Row(Next, "Next", ControllerButtons.DpadRight),
         PadLayer.Row(Names, "Nearby", ControllerButtons.DpadUp),
         PadLayer.Row(Prowl, "Prowl", ControllerButtons.L3) with { Quiet = true }, PadLayer.Row(Gait, "Walk or run", ControllerButtons.L3) with { Quiet = true },
         PadLayer.Row(Zoom, "Zoom", ControllerButtons.R3, Centre, "Centre") with { Quiet = true },
@@ -109,6 +119,7 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
         PadLayer.Back => port.HeroWalks || port.Target is not null,
         Previous or Next => port.HasOthers,
         Names => port.HasNear,
+        Weapon => host.MayTurnWeapon,
         Prowl => choice() == PadGaitChoice.Tilt,
         Gait => choice() == PadGaitChoice.Switch,
         Zoom or Centre => true,
@@ -118,7 +129,7 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
     public string Word(PromptEntry row, string? focus)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return row.Id switch { Act => port.Word.Text, PadLayer.Back when port.HeroWalks => "Stop", _ => row.Text };
+        return row.Id switch { Act => port.Word.Text, PadLayer.Back when port.HeroWalks => "Stop", Weapon when host.WeaponReady => Away, _ => row.Text };
     }
 
     public void Do(string action, string? focus)
@@ -131,6 +142,7 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
             case Previous: port.Step(-1); break;
             case Next: port.Step(1); break;
             case Names: port.OpenNames(); break;
+            case Weapon: if (_waits <= 0) host.TurnWeapon(); break;
             case Prowl: host.Prowl(); break;
             case Gait: gait.Switch(); break;
             case Zoom: host.NextZoom(); break;
@@ -139,6 +151,11 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
             default: if (PadSlots.PlaceOf(action) is { } place) slots?.Press(place); break;
         }
     }
+
+    public void Watch(PadFrame frame, double seconds) => _waits = Math.Max(0, _waits - seconds);
+
+    /// <summary>LB ended a turn. When it was the last one, this page comes next.</summary>
+    internal void TurnEnded() => _waits = Settles;
 
     public bool GoBack()
     {
