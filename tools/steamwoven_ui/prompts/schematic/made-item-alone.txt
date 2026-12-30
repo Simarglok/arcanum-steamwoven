@@ -1,0 +1,23 @@
+This is an art asset for Arcanum, an old fantasy role-playing computer game: a drawing for the game's in-game workshop book, redrawn at a higher resolution for the game's HD graphics pack.
+
+Draw one object: {subject}
+
+References, with their roles:
+LAYOUT = the object at its place on the flat ground (file layout.png): the truth for position, size, angle, outline and parts. It is a plain mock-up: take no surface from it.
+ITEM = what the game shows in the inventory (file item.png): the make and the material of the parts. Take no place and no colour from it.
+STYLE = other drawings of the same workshop book, already accepted (file style.png): copy their hand exactly, the pen strokes, the brown ink and the washes. Do not draw any of them.
+STROKES = close-ups of accepted drawings of the same book (file strokes.png): how single strokes model metal, leather and wood. Take no object from it.
+{more}
+Geometry is strict: your picture has the size and the aspect of the LAYOUT and corresponds to it exactly; every outline lies on the outline in the LAYOUT when the two are laid over each other. Do not add parts and do not drop any.
+
+Places are given as shares of the picture width (x) and height (y). {details}
+
+Style: {style}
+
+One light from the upper left. Every part has its own full outline and its own material. Leather has no wood grain: it shows creases, pores and scuffs. Cross-hatching runs in several directions, never as one even slanting fur. Dark places are dense cross-hatching in which the form can still be read.
+
+Ground: everything that is not the object, including the hole, is one flat pure green (#00FF00), real flat colour, no alpha, no gradient, no checkerboard. No green in the object itself: only browns, tans, greys and brass. No shadow on the ground, no glow, no halo.
+
+No text, letters, numbers, labels, frames, arrows, grid lines, paper or watermarks.
+
+Output: one PNG, 4:3, as large as you can.
