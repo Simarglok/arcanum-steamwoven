@@ -772,6 +772,7 @@ Godot,ViewerPad.cs,Pad
 Godot,ViewerPadBag.cs,Pad
 Godot,ViewerPadChoice.cs,Pad
 Godot,ViewerPadChoiceAsks.cs,Pad
+Godot,ViewerPadCompanions.cs,Pad
 Godot,ViewerPadExchange.cs,Pad
 Godot,ViewerPadPocket.cs,Pad
 Godot,ViewerPadService.cs,Pad

@@ -56,6 +56,8 @@ internal sealed class ViewerPadSlots(ViewerScene scene, IViewerPadSlotsPort clie
     public double Measure(string text, double size, bool heavy) => world.Measure(text, size, heavy);
     public void Tell(string text) => pad.Tell(text);
     public void OpenNames() => world.OpenNames();
+    public bool HasCompanions => world.HasCompanions;
+    public void OpenCompanions() => world.OpenCompanions();
 
     /// <summary>No choice of a target is open any more.</summary>
     public void ChoiceClosed() => _own = null;

@@ -9,6 +9,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Party;
 using Arcanum.Simulation.Travel;
 using Arcanum.World;
 using GamepadLab.Core;
@@ -167,6 +168,15 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     IReadOnlyList<PadHudCompanion> IViewerPadHudPort.HudCompanions(GameSessionOwner session) => _areaCompanions is not { } group ? []
         : [.. session.QueryParty().Followers.Select(follower => group.Companions.FirstOrDefault(c => c.Entity == follower.Entity)).OfType<AreaCompanion>()
             .Select(c => CompanionLife(c) is { } life ? new PadHudCompanion(CompanionName(c), life) : null).OfType<PadHudCompanion>()];
+    AreaCompanionGroup? IViewerPadCompanionsHost.Companions => _conversationHost is { PartyWired: true } ? _areaCompanions : null;
+    string IViewerPadCompanionsHost.CompanionName(AreaCompanion companion) => CompanionName(companion);
+    AreaLife? IViewerPadCompanionsHost.CompanionLife(AreaCompanion companion) => CompanionLife(companion);
+    (bool, bool) IViewerPadCompanionsHost.FollowerMenuFacts(string entity) => FollowerMenuFacts(entity);
+    // The portraits of the original read them too, but may not have stood on screen yet.
+    AreaFollowerMenuTexts IViewerPadCompanionsHost.FollowerMenuTexts { get { if (_portraitContent is null) LoadPortraits([]); return _portraitContent?.Menu ?? AreaFollowerMenuTexts.Project("no texts read"); } }
+    bool IViewerPadCompanionsHost.OrderInputOpen => OrderInputOpen;
+    void IViewerPadCompanionsHost.OrderFollower(string entity, FollowerMenuItem item) => FollowerMenuChosen(entity, item);
+    void IViewerPadCompanionsHost.OrderEveryone(int preset) => OrderEveryone(preset);
     AreaMessageLog IViewerPadHudPort.MessageLog => _messageLog;
     Vector2 IViewerPadHudPort.ViewSize => GetViewport().GetVisibleRect().Size;
     void IViewerPadHudPort.AddLayer(CanvasLayer layer) => AddChild(layer);
@@ -187,7 +197,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     SpellTargeting? IViewerPadChoicePort.Spell => _spellTargeting;
     AreaItemAimHost IViewerPadChoicePort.ItemAim => ItemAimHost;
     string? IViewerPadChoicePort.ArmedLockpicks => _lockpickArmed;
-    (string, Arcanum.Simulation.Party.CompanionOrderType)? IViewerPadChoicePort.PendingOrder => _pendingOrder;
+    (string?, CompanionOrderType)? IViewerPadChoicePort.PendingOrder => _pendingOrder;
     (bool, bool) IViewerPadChoicePort.ArmedSkill => (PickPocketArmed, DisarmArmed);
     SessionSpellCaster? IViewerPadChoicePort.Caster => SpellCasterNow();
     AreaSpellCastMap? IViewerPadChoicePort.CastMap => _spellCastMap;
