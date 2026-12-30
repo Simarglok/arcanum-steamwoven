@@ -173,7 +173,7 @@ public partial class ViewerToolsApp
                 {
                     var free = Enumerable.Range(0, SessionHeroGrid.Slots).Cast<int?>().FirstOrDefault(cell => AreaInventoryDrag.ItemAt(panel.ViewForSelfTest!.Grid, cell!.Value) is null);
                     Require(free is not null, "a free cell of the hero's grid for the theft");
-                    _itemSounds.Clear(); released = entity;
+                    await QuietItemSoundsAsync(); released = entity;
                     grid.PressAt(from);
                     Require(grid.Held is { Partner: true } held && held.Entity == entity, "the press on the victim's grid holds its item");
                     grid.ReleaseAt(AreaInventoryGridArea.CellCentre(free!.Value));
@@ -210,7 +210,7 @@ public partial class ViewerToolsApp
                     .Cast<int?>().FirstOrDefault(location => AreaLootArtLayout.ItemAt(panel.ViewForSelfTest!.LootGrid, location!.Value) is null);
                 if (art && placed is not null && spot is { } location)
                 {
-                    _itemSounds.Clear(); released = entity;
+                    await QuietItemSoundsAsync(); released = entity;
                     grid.StillAt(AreaInventoryGridArea.CellCentre(placed.Slot));
                     grid.PressAt(AreaInventoryGridArea.CellCentre(placed.Slot));
                     Require(grid.Held is { Partner: false } held && held.Entity == entity, "the press on the hero's grid holds " + entity);
@@ -260,7 +260,7 @@ public partial class ViewerToolsApp
                 // ARC-UI-065: the first plain theft is a right release on the victim's item in the original look (IW36).
                 if (art && attempts == 0 && VictimPoint(steal) is { } point)
                 {
-                    _itemSounds.Clear(); released = steal;
+                    await QuietItemSoundsAsync(); released = steal;
                     grid.RightReleaseAt(point);
                     await Made();
                     dragged += "+right";

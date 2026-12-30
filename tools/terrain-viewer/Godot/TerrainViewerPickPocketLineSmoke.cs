@@ -64,6 +64,13 @@ public partial class ViewerToolsApp
         }
     }
 
+    // Forgets the item sounds so far, those of releases before too: a release is a deferred call, so its sound comes a frame later.
+    private async Task QuietItemSoundsAsync()
+    {
+        for (var i = 0; i < 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        _itemSounds.Clear();
+    }
+
     // The window, the bars and the hidden palette for the pictures below; without them the stage runs as it always did.
     private async Task PreparePocketLineViewAsync()
     {
@@ -78,6 +85,7 @@ public partial class ViewerToolsApp
     private async Task SavePocketLineViewAsync(string name, Action<bool, string> require)
     {
         if (System.Environment.GetEnvironmentVariable("ARC_POCKET_LINE_CAPTURE") is not { Length: > 0 } prefix) return;
+        _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
         for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         using var shot = GetViewport().GetTexture().GetImage();
         require(shot.SavePng($"{prefix}-{name}.png") == Error.Ok, "the view was not saved: " + name);
