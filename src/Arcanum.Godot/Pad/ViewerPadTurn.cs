@@ -68,7 +68,10 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     public bool Acts => InRound && !client.Combat.AnotherHasTheTurn && client.Combat.HeroIdle && !game.PressHeld;
 
     /// <summary>What a throw takes of the hero's turn: he throws from where he stands.</summary>
-    public PadTurnFromHere Throw => InRound && scene.Session is { } session ? new(true, client.PlanTurn(world.Unseen).Here(session.QueryHeroThrowCost())) : default;
+    public PadTurnFromHere Throw => InRound && scene.Session is { } session ? FromHere(session.QueryHeroThrowCost()) : default;
+
+    /// <summary>What an act without a step takes of the hero's turn.</summary>
+    internal PadTurnFromHere FromHere(int cost) => InRound ? new(true, client.PlanTurn(world.Unseen).Here(cost)) : default;
 
     /// <summary>The plan of an act as it may be told, in the hero's turn of a round; else null.</summary>
     internal PadTurnPlan? Told(Func<PadTurn, AreaObjectPress, PadTurnPlan?> ask)

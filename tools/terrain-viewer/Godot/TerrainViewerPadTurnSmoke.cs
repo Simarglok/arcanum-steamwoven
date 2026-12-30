@@ -394,6 +394,13 @@ public partial class ViewerToolsApp
                     await MyTurn(look);
                     if (Round() is null) { if (!HeroInCombatMode) ToggleCombatMode(); await MyTurn(look); }
                 }
+                // A thing of the bag as the target of a spell and of an item, once for a rule mode.
+                if (!fast) await PadBagChoiceInRoundAsync(look, session, Go, Press, Until, Picture, State, async () =>
+                {
+                    if (Round() is { Actor.IsHero: true }) await End(look);
+                    await MyTurn(look);
+                    if (Round() is null) { if (!HeroInCombatMode) ToggleCombatMode(); await MyTurn(look); }
+                });
                 var second = PadThrownThing(await TechSmokeDataAsync(), PadTurnRequire);
                 PadTurnRequire(session.AssignHotkey(session.Version, 2, HotkeyEntry.ForItem(second)).Disposition == GameSessionDisposition.Changed, $"{look}: another one lies on RB");
                 await FromBag();

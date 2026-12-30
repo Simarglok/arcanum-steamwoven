@@ -39,6 +39,9 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
     /// <summary>A thing on the cursor waits for the place it is thrown at.</summary>
     internal bool Throws => asks.ThingInHand is not null;
 
+    /// <summary>What a thing of the bag as the target takes of the hero's turn; the default outside a round.</summary>
+    internal PadTurnFromHere Giving(string item) => turn.InRound && asks.CostOfThing(item) is { } cost ? turn.FromHere(cost) : default;
+
     internal IReadOnlyList<PadChoiceThing> ThingsForSelfTest => _choice.Things;
     internal PadChoiceAim AimForSelfTest => _choice.Aim;
     internal ViewerPadChoiceOpen? OpenForSelfTest => _open;

@@ -81,7 +81,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
         _client = client;
         (Frame, _amount, LandMap) = (new(this), new(this), new(client, () => client.MessageLog));
         TownMap = new(client, LandMap);
-        _bag = new(client, Frame) { Seconds = () => Seconds, ThrowNow = () => _pad.Turn.Throw };
+        _bag = new(client, Frame) { Seconds = () => Seconds, ThrowNow = () => _pad.Turn.Throw, GivingNow = item => _pad._choice.Giving(item) };
         (_search, _belongings) = (new(client, Frame, companions: false) { Seconds = () => Seconds }, new(client, Frame, companions: true) { Seconds = () => Seconds });
         (_trade, _shop) = (new(client, Frame, shop: false) { Seconds = () => Seconds }, new(client, Frame, shop: true) { Seconds = () => Seconds });
         _service = new(client, Frame) { Seconds = () => Seconds };
