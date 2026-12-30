@@ -93,7 +93,7 @@ public partial class ViewerToolsApp
             double ox = foot.X + 40.0 * ((info.OriginY - heroLoc.Y) - (info.OriginX - heroLoc.X));
             double oy = foot.Y + 20.0 * ((info.OriginX - heroLoc.X) + (info.OriginY - heroLoc.Y));
             GD.Print($"TOWNCAP hero cell={heroCell.X},{heroCell.Y} loc={heroLoc.X},{heroLoc.Y} origin_loc={info.OriginX},{info.OriginY} origin_world={ox:F2},{oy:F2} viewport={WorldViewport.X}x{WorldViewport.Y} hidden={hiddenLayers.Count + hidden.Count} hour={_areaAmbient?.Clock.Hour}");
-            // ARC-RENDER-6765: the roofs are published again only when a roof changes (closed ones never do) or a companion or AI-walked NPC moves (none here: no --hero, and the AI host is off in an automated run). Taken off the canvas here, they stay off for every shot.
+            // Takes the roofs off for every shot when the job asks (ARC-RENDER-6765). They are published again only when a roof changes (closed ones never do) or a companion or AI-walked NPC moves (none here: no --hero, and the AI host is off in an automated run).
             var roofsOff = root.TryGetProperty("roofs", out var roofsProperty) && roofsProperty.GetString() == "off";
             if (roofsOff) { await RoofFrames(); _canvas.SetAreaRoofs(null, null, null); }
             GD.Print($"TOWNCAP roofs {(roofsOff ? "off" : "closed")} blocks={_areaRoofGrid?.Count ?? 0}");
