@@ -147,7 +147,9 @@ public partial class ViewerToolsApp
             using var with = await Drawn();
             var pixels = Coloured(without, with);
             GD.Print($"pad-covered {look}: {pixels} pixels of the ring are seen");
-            Require(pixels >= 60, $"{look}: the ring is seen, {pixels} pixels in its colour");
+            // Measured at scale 1: the whole ring has 245 to 286 of them and that of the attack 401 to 430; without the lower part over what covers him 105 to 113 and 263 to 276.
+            var least = (HeroInCombatMode ? 330 : 180) * Math.Pow(AreaDrawItem.RasterTransform(GetViewport()).Scale.X, 2);
+            Require(pixels >= least, $"{look}: the whole ring is seen, {pixels} pixels in its colour, at least {least}");
             Require(_canvas!.AreaRing!.OverBodies, $"{look}: both parts of the ring lie over what covers him");
         }
 
