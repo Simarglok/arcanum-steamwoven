@@ -134,8 +134,9 @@ public sealed class PadStack : IPadLayers
     public void Follow(string screen, IPadPage? question = null)
     {
         if (Shows(screen, question)) return;
-        if (_screen.Layer.Id != screen) { _own.Clear(); _screen = _pages[screen]; }
+        if (_screen.Layer.Id != screen) { _own.Clear(); _screen = _pages[screen]; _growth.Remove(screen); }
         if (question is not null && !ReferenceEquals(_question, question) && question.Layer.FirstFocus is { } first) FocusOf(question).Set(first);
+        if (question is not null && !ReferenceEquals(_question, question)) _growth.Remove(question.Layer.Id);
         _question = question;
         Drop();
     }
@@ -148,6 +149,8 @@ public sealed class PadStack : IPadLayers
         ArgumentNullException.ThrowIfNull(page);
         if (IsOpen(page.Layer.Id)) return;
         _own.Add(page);
+        // A layer opens where its focus is, not where the last look at it had scrolled to.
+        _growth.Remove(page.Layer.Id);
         Drop();
     }
 
@@ -230,7 +233,11 @@ public sealed class PadStack : IPadLayers
         GrowthOf(page).Stick(frame.RightStick.Y, seconds);
         if (!page.Layer.StickMovesFocus) page.Stick(frame.LeftStick, seconds);
         var own = page.Layer.Rows.Entries.Aggregate(ControllerButtons.None, (all, row) => all | row.Button);
-        if (_steps.Update(frame, Directions & ~own, page.Layer.StickMovesFocus, seconds, out var again) is var step and not PadDirection.None && !page.Move(step, again)) focus.Move(step, again);
+        if (_steps.Update(frame, Directions & ~own, page.Layer.StickMovesFocus, seconds, out var again) is var step and not PadDirection.None)
+        {
+            GrowthOf(page).ToFocus();
+            if (!page.Move(step, again)) focus.Move(step, again);
+        }
         Shown(page);
     }
 
@@ -254,6 +261,7 @@ public sealed class PadStack : IPadLayers
         {
             ControllerButtons.DpadUp => PadDirection.Up, ControllerButtons.DpadDown => PadDirection.Down, ControllerButtons.DpadLeft => PadDirection.Left, ControllerButtons.DpadRight => PadDirection.Right, _ => PadDirection.None,
         };
+        if (step != PadDirection.None) GrowthOf(page).ToFocus();
         return step != PadDirection.None && (page.Move(step, false) || FocusOf(page).Move(step));
     }
 

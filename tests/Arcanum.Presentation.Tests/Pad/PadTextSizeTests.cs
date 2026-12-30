@@ -141,6 +141,39 @@ public sealed class PadTextSizeTests
         Assert.IsGreaterThan(0, found);
     }
 
+    // The stick may leave the focus to read a text; any direction brings it back, and a layer opened again starts at its focus.
+    [TestMethod]
+    public void A_direction_and_a_new_look_at_the_layer_bring_the_focus_back()
+    {
+        var (left, opened) = (0, 0);
+        TestLook.With(new(1.5, false), () =>
+        {
+            foreach (var open in Scenes()) foreach (var again in new[] { false, true })
+            {
+                var scene = open();
+                var (stack, page) = (scene.Pad.Stack, scene.Pad.Stack.Top);
+                stack.Type = () => new(new(1.5, false), Measure, GlyphFamily.Xbox);
+                scene.Pad.Wait(.1);
+                if (page.Layer.OriginalWindow || stack.Elements(page).All(element => element.Tap?.Action != PadGrowth.More)) continue;
+                bool Lost() => stack.Focus is { } focus && stack.Elements(page).FirstOrDefault(element => element.Id == focus) is { Hidden: true };
+                for (var i = 0; i < 100; i++) stack.Step(new PadFrame(ControllerButtons.None) { RightStick = new Vec2(0, 1) }, PadHoldMode.Hold, .15);
+                if (!Lost()) continue;
+                stack.Step(new(ControllerButtons.None), PadHoldMode.Hold, .15);
+                if (!again) { left++; stack.Step(new(ControllerButtons.DpadLeft), PadHoldMode.Hold, .15); }
+                else
+                {
+                    opened++;
+                    if (ReferenceEquals(stack.Layers[0], page)) { stack.Follow(PadLayer.World); stack.Follow(page.Layer.Id); }
+                    else { stack.Close(page.Layer.Id); stack.Open(page); }
+                }
+                Assert.AreSame(page, stack.Top);
+                Assert.IsFalse(Lost(), $"{scene.Name}: the focus stays out of view, opened again {again}");
+            }
+        });
+        Assert.IsGreaterThan(0, left);
+        Assert.IsGreaterThan(0, opened);
+    }
+
     // The plates of the HUD in a round and in calm play, with the slots.
     [TestMethod]
     public void The_hud_grows_with_its_text_and_its_plates_do_not_meet()

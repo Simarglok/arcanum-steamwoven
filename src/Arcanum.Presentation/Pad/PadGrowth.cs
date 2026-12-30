@@ -67,6 +67,9 @@ internal sealed class PadGrowth
         return moved;
     }
 
+    /// <summary>A direction was pressed: the focus comes back into view, also where it has no neighbour to go to.</summary>
+    public void ToFocus() => (_last, _for) = (null, null);
+
     public bool Stick(double y, double seconds) => Math.Abs(y) > Tilt && Scroll(y * Speed * seconds);
 
     /// <summary>One text further, and from its end back to the start.</summary>
