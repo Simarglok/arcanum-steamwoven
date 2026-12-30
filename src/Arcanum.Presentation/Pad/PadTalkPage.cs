@@ -39,7 +39,8 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
     // As far as the view goes up in a talk: the feet of the lower speaker come this far over five short answers, and a line of three rows still fits over the head.
     private const double Feet = 24, LineRoom = 150, MostLift = 260;
     // The widths of the line and of the answers. The next pair is taken when the talk does not fit in height.
-    private static readonly (double Line, double Answers)[] Widths = [(800, 1120), (1120, 1440), (1440, 1728)];
+    private const double Widest = 1728;
+    private static readonly (double Line, double Answers)[] Widths = [(800, 1120), (1120, 1440), (1440, Widest)];
 
     private double Top => TopOf(talk.Look);
     private static double TopOf(PadLook look) => look.Television ? look.Edge : 40;
@@ -140,14 +141,16 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
     {
         var rows = talk.Answers.Select(answer => (Id: Id(answer), Text: AreaConversationText.OptionText(answer, numbered: false), Grey: answer.Block is not null)).ToList();
         if (talk.CanLeave) rows.Add((Close, "Close", false));
-        foreach (var (lineWidth, answerWidth) in Widths)
+        foreach (var pair in Widths)
         {
+            // Larger text has as much wider boxes, so it breaks where the usual one does and the answers stay under the feet of the two (see Lift).
+            var (lineWidth, answerWidth) = (Math.Min(pair.Line * talk.Look.Text, Widest), Math.Min(pair.Answers * talk.Look.Text, Widest));
             // The answer in focus is written heavy, which is wider.
             var heights = rows.Select(row => Math.Max(LowestAnswer, Height(row.Text, answerWidth, true) + 32)).ToArray();
             var top = Bottom - heights.Sum() - Gap * Math.Max(0, heights.Length - 1);
             var height = text.Length == 0 ? 0 : Height(text, lineWidth, false) + PadPicture.Padding;
             var lowest = top - PadPicture.Tail - Gap - height;
-            if (lowest < Top && lineWidth != Widths[^1].Line) continue;
+            if (lowest < Top && pair != Widths[^1]) continue;
             _first = -1;
             if (lowest < Top)
             {

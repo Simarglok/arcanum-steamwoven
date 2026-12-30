@@ -246,6 +246,21 @@ public sealed class PadTalkPageTests
         Assert.AreEqual(0, PadTalkPage.Lift(900, 100, 1000));
     }
 
+    // Larger text breaks where the usual one does, so the answers do not climb over the two who talk.
+    [TestMethod]
+    [DataRow(1d, false), DataRow(1.25, false), DataRow(1.5, false), DataRow(1.5, true)]
+    public void Answers_that_leave_the_speakers_free_do_so_at_every_size_of_the_text(double size, bool television) => TestLook.With(new(size, television), () =>
+    {
+        var talk = Open("You are standing on my rope. That is either bad manners or an opening offer, and I have no patience for the first.",
+            [.. new[] { "I am looking for a passage up the river, and I can pay for it.", "Who asked about the gentleman with the grey case, and what did you tell them?", "What do you have to sell?", "Good evening, Captain.", "Goodbye." }.Select(text => (text, Direct))]);
+        var lift = PadTalkPage.Lift(feet: 610, overHead: 450, room: 1000, talk.Look);
+        talk.Speaker = (900, 450 - lift);
+        var answers = talk.Driver.Stack.Top.Elements().Where(element => element.Kind == PadElementKind.Entry).ToArray();
+        Assert.HasCount(5, answers);
+        Assert.IsTrue(answers.All(answer => answer.Box.Height == answers[0].Box.Height), "one row each");
+        Assert.IsLessThan(answers[0].Box.Y, 610 - lift);
+    });
+
     [TestMethod]
     public void The_talk_keeps_the_sizes_of_the_rules()
     {
