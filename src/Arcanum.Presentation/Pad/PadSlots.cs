@@ -196,7 +196,16 @@ public sealed class PadSlotsPage(IPadSlotsPort port, Func<IPadLayers> layers, Fu
     }
 
     /// <summary>A slot of the world, 1 to 4, or one of the others while a choice of a target is open.</summary>
-    internal void Press(int place) => PadSlots.Press(port, place);
+    internal void Press(int place) => Press(place, null, false);
+
+    // Known before the press, which may bring the choice at once.
+    private void Press(int place, int? plain, bool held) { (Plain, Held) = (plain, held); PadSlots.Press(port, place); }
+
+    /// <summary>The slot that was pressed last without a need to hold LT: its button alone confirms its choice.</summary>
+    internal int? Plain { get; private set; }
+
+    /// <summary>LT was held when the slot was pressed that was pressed last.</summary>
+    internal bool Held { get; private set; }
 
     internal bool HasSlots => port.Slots.Count > 0;
     internal int? Own => port.Own;
@@ -219,8 +228,9 @@ public sealed class PadSlotsPage(IPadSlotsPort port, Func<IPadLayers> layers, Fu
     public void Do(string action, string? focus)
     {
         _used = true;
+        var held = _down;
         if (!_down || action == Names) layers().Close(Id);
         if (action == Names) port.OpenNames();
-        else if (PadSlots.PlaceOf(action) is { } place) Press(place);
+        else if (PadSlots.PlaceOf(action) is { } place) Press(place, held && holds() == PadHoldMode.Hold ? null : place, held);
     }
 }

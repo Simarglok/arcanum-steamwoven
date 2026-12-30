@@ -142,6 +142,9 @@ public partial class ViewerToolsApp
                 var casts = _spellCasts;
                 await Slot(0);
                 PadSlotsRequire(_pad.Layers.Top is PadChoicePage && _spellTargeting is not null && _spellCasts == casts, $"{look}: slot 1 opens the choice and casts nothing: {State()}");
+                var concealed = HeroConcealed;
+                await Slot(2); await Slot(2);
+                PadSlotsRequire(HeroConcealed == concealed && _spellCasts == casts && _pad.Layers.Top is PadChoicePage, $"{look}: prowling and its end leave the choice open and cast nothing: {State()}");
                 await Slot(0);
                 PadSlotsRequire(_spellCasts == casts + 1, $"{look}: its own button casts: {State()}");
                 await Press(JoyButton.B);
@@ -204,6 +207,12 @@ public partial class ViewerToolsApp
                 PadSlotsRequire(SixOpen() && Texts().Contains("Again closes"), $"{look}: a tap keeps them open: {State()}");
                 await Tap();
                 PadSlotsRequire(!SixOpen(), $"{look}: the second closes them: {State()}");
+                await Tap(); await Slot(4);
+                PadSlotsRequire(_spellTargeting?.Spell == harm && !SixOpen(), $"{look}: after a tap X is slot 5: {State()}");
+                casts = _spellCasts; var meant = !_pad._choice.AimForSelfTest.None;
+                await Slot(4);
+                PadSlotsRequire(_spellTargeting?.Spell == harm && _spellCasts == casts + (meant ? 1 : 0), $"{look}: and X alone casts it, and is not slot 1: {State()}");
+                CancelTargetModes("the stage goes on"); Settle(); Rest(); await World();
                 await Tap();
                 await Slot(10);
                 PadSlotsRequire(!SixOpen() && (recent[0].Kind == HotkeyKind.Spell ? _spellTargeting is not null : TargetModeOpen(InterfaceMode.SkillTarget) || HeroConcealed != prowls), $"{look}: the last action {recent[0]} again: {State()}");

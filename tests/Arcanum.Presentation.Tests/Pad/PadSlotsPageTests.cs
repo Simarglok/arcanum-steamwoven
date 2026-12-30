@@ -175,6 +175,28 @@ public sealed class PadSlotsPageTests
     }
 
     [TestMethod]
+    public void After_a_tap_the_button_alone_confirms_and_a_half_pulled_LT_still_holds()
+    {
+        foreach (var holds in new[] { PadHoldMode.Hold, PadHoldMode.Toggle })
+        {
+            var (port, _, choice, _, pad) = Opened(holds);
+            port.OnUse = place => { port.Own = place; pad.Stack.Follow(PadPages.Choice); };
+            if (holds == PadHoldMode.Hold) Tap(pad); else pad.Triggers(1, 0).Wait(.5);
+            pad.Press(ControllerButtons.X);
+            Assert.AreEqual(("use 5", PadPages.Choice), (string.Join(",", port.Done), pad.Top));
+            pad.Triggers(0, 0).Wait(.05).Press(ControllerButtons.X);
+            Assert.AreEqual(("use 5", 1), (string.Join(",", port.Done), choice.Done.Count), $"{holds}: X alone is still the slot 5");
+            pad.Press(ControllerButtons.Y);
+            pad.Press(ControllerButtons.X);
+            Assert.AreEqual("use 5,use 2,use 1", string.Join(",", port.Done), "after another slot X is the slot 1 again");
+        }
+        var (half, _, meant, _, at) = Opened();
+        half.OnUse = place => { half.Own = place; at.Stack.Follow(PadPages.Choice); };
+        at.Triggers(1, 0).Wait(.5).Triggers(.4, 0).Wait(.05).Press(ControllerButtons.X).Press(ControllerButtons.X);
+        Assert.AreEqual(("use 5", 1), (string.Join(",", half.Done), meant.Done.Count), "LT eased to .4 is still held");
+    }
+
+    [TestMethod]
     public void Everything_is_readable_and_stands_apart_on_every_pad()
     {
         var (port, _, _, page, pad) = Opened();

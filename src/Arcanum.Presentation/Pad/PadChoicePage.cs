@@ -110,7 +110,7 @@ public sealed class PadChoicePage(IPadChoicePort port, PadSlotsPage? slots = nul
             case Previous: port.Step(-1); break;
             case Next: port.Step(1); break;
             case Spare when port.View is { SparesParty: { } spares }: port.SpareParty(!spares); break;
-            default: if (PadSlots.PlaceOf(action) is { } button) Slot(_six ? button + PadSlots.Near : button); break;
+            default: if (PadSlots.PlaceOf(action) is { } button) Slot(_six || slots?.Plain is { } plain && plain == button + PadSlots.Near && slots.Own == plain ? button + PadSlots.Near : button); break;
         }
     }
 
@@ -142,7 +142,8 @@ public sealed class PadChoicePage(IPadChoicePort port, PadSlotsPage? slots = nul
         else if (thing is { } by && view.Others) port.Step(by is NeighborDirection.XMinusYPlus or NeighborDirection.YPlus or NeighborDirection.XMinus or NeighborDirection.XPlusYPlus ? 1 : -1);
     }
 
-    public void OnTop() { _overGround.Drop(); _overThings.Drop(); }
+    // LT may have been let go half way: it is held here as long as it was for the slots.
+    public void OnTop() { _overGround.Drop(); _overThings.Drop(); _six = slots is { Held: true }; }
 
     public bool GoBack()
     {

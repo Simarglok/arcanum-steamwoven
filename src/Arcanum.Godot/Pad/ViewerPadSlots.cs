@@ -61,12 +61,13 @@ internal sealed class ViewerPadSlots(ViewerScene scene, IViewerPadSlotsPort clie
     public void Use(int place)
     {
         if (scene.Session is not { } session || place >= Slots.Count) return;
-        var (slot, before, bar) = (Slots[place], pad.LastPosted, session.QueryHotkeys());
+        _stamp = null; // the reason must be that of this moment
+        var (slot, before, bar, was) = (Slots[place], pad.LastPosted, session.QueryHotkeys(), choice.Open());
         var entry = place < PadSlots.All ? bar.Entries[place] : bar.Recent[place - PadSlots.All];
         var uses = PadSlots.Uses(entry, this); // asked first: the last one of its kind is gone afterwards
         var came = client.PressSlot(place);
         _stamp = null;
-        if (choice.Open() is { } open) { _own = (place, open.Token); return; }
+        if (came is not null && choice.Open() is { } open && Opened(entry, was, open)) { _own = (place, open.Token); return; }
         // What the game told by itself is not told twice, and a window that opened tells enough.
         if (game.AnyWindowOpen || !ReferenceEquals(before, pad.LastPosted)) return;
         var told = slot.Why?.Told ?? (entry.Kind switch
@@ -77,6 +78,14 @@ internal sealed class ViewerPadSlots(ViewerScene scene, IViewerPadSlotsPort clie
         });
         if (told is { Length: > 0 }) Tell(told);
     }
+
+    // Prowling, a thing that is put on and a refused press leave the choice that was open: it stays with the slot that opened it.
+    private static bool Opened(HotkeyEntry entry, ViewerPadChoiceOpen? was, ViewerPadChoiceOpen open) => was is null || was.For != open.For || !was.Token.Equals(open.Token) || entry.Kind switch
+    {
+        HotkeyKind.Spell => open is { For: PadChoiceFor.Spell, Item: null } && open.Spell == entry.Index,
+        HotkeyKind.Skill => open.For == (SkillBarButton)entry.Index switch { SkillBarButton.PickPocket => PadChoiceFor.Pocket, SkillBarButton.DisarmTraps => PadChoiceFor.Trap, _ => null as PadChoiceFor? },
+        _ => false,
+    };
 
     public (bool Dead, bool Unconscious) HeroDown => client.HeroDown;
     public bool AnotherHasTheTurn => game.AnotherHasTheTurn;
