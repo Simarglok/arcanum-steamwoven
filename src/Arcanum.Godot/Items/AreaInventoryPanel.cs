@@ -1,5 +1,6 @@
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
@@ -175,6 +176,46 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
     /// <summary>ARC-UI-052: the open window's view (null when closed).</summary>
     public AreaInventoryView? CurrentView => IsOpen ? _view : null;
 
+    /// <summary>The texts of the window's lines, and what it told last.</summary>
+    internal AreaInventoryTexts Texts => _look?.Texts ?? AreaInventoryTexts.Project("no look");
+    /// <summary>How often the window was opened.</summary>
+    internal int Openings { get; private set; }
+
+    /// <summary>An order of the pad: the request the same act makes with the mouse, or with its button of the diagnostic window.</summary>
+    /// <returns>What the act wrote into the status line; empty when it wrote nothing.</returns>
+    internal string Order(PadBagOrder order, string item, EquipmentSlot? slot, int? cell = null)
+    {
+        if (!IsOpen) return string.Empty;
+        // What the mouse left on its cursor goes back first; the window would refuse to put the bag in order over it.
+        PutBackHeld();
+        var before = _message.Text;
+        _message.Text = string.Empty;
+        switch (order)
+        {
+            case PadBagOrder.Use: UseRequested?.Invoke(item); break;
+            case PadBagOrder.Read: ReadRequested?.Invoke(item); break;
+            case PadBagOrder.PickLock: PickRequested?.Invoke(item); break;
+            case PadBagOrder.Repair: RepairRequested?.Invoke(item); break;
+            case PadBagOrder.Choose: ItemPicked?.Invoke(item); break;
+            case PadBagOrder.Lift: _area.TellLifted(item); break;
+            case PadBagOrder.Arrange: SoundRequested?.Invoke(AreaGameBarLayout.ReleaseSound); ArrangeRequested?.Invoke(); break;
+            default:
+                if (PadBagReleases.Of(order, item, slot, cell) is { } release) DropRequested?.Invoke(release);
+                // The occupant of a place comes onto the cursor of the window; the pad has none, so it is put back at once.
+                if (order == PadBagOrder.Wear) PutBackHeld();
+                break;
+        }
+        var told = _message.Text;
+        if (told.Length == 0) _message.Text = before;
+        return told;
+    }
+
+    /// <summary>What stands in the status line.</summary>
+    internal string Told => _message.Text;
+
+    /// <summary>B while a spell or an item waits for a thing: the right press on no thing.</summary>
+    internal void CancelPick() => PickCancelled?.Invoke();
+
     /// <summary>ARC-UI-051: sets the original look the window can show (null: the diagnostic window only).</summary>
     public void SetArtLook(AreaInventoryArtLook? look)
     {
@@ -265,6 +306,7 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
 
     public void Open(AreaInventoryView view, string? message = null)
     {
+        Openings++;
         _area.ResetStill(); _area.ResetLoot(); Show(); Render(view, message);
     }
 

@@ -37,7 +37,7 @@ public partial class TerrainViewerApp
     private protected IReadOnlyList<SessionWearItem?>? _areaKitDurability => _scene.Kit.Durability;
     private IReadOnlyList<SessionItemSpells?>? _areaKitItemSpells => _scene.Kit.ItemSpells;
     private protected IReadOnlyList<SessionWearableItem?>? _areaKitWear { get => _scene.Kit.Wear; set => _scene.Kit.Wear = value; }
-    private protected IReadOnlyList<SessionGridMoveItem?>? _areaKitGridMove => _scene.Kit.GridMove;
+    private protected IReadOnlyList<SessionGridMoveItem?>? _areaKitGridMove { get => _scene.Kit.GridMove; set => _scene.Kit.GridMove = value; }
     private protected IReadOnlyList<AreaItemUseFacts?>? _areaKitUse => _scene.Kit.Use;
     private protected (ObjectMark Session, long Revision, int Map, SessionObjectStandingStamp Standing)? _inventoryHiddenStamp;
     private protected IReadOnlySet<AreaObjectKey>? _inventoryHidden;
@@ -469,81 +469,6 @@ public partial class TerrainViewerApp
         RefreshAreaStatus();
     }
 
-    /// <summary>ARC-SKILLS-007: the hero repairs one of its items with the Repair skill (the original's skill-bar repair, which
-    /// charges no action points and makes the hero the repairer).</summary>
-    private protected SessionRepairResult? _lastRepair;
-
-    private protected void RepairItem(string item)
-    {
-        _lastRepair = null;
-        if (!InventoryOpen || !InventoryActive) return;
-        var holder = _inventoryPanel!.Holder;
-        string message;
-        if (_inventoryHost!.RepairBaseline(_areaSession!, item, _areaKitDurability) is not { } baseline) message = "not repaired: no condition for this item";
-        else
-        {
-            var result = _areaSession!.RepairWithSkill(_areaSession.Version, item, baseline);
-            _lastRepair = result;
-            message = result.Disposition == GameSessionDisposition.Rejected ? $"not repaired: {result.Failure}"
-                : (result.Repair == Arcanum.Simulation.Items.ItemRepairStatus.NothingToRepair ? "nothing to repair"
-                    : result.Amount > 0 ? $"repaired {result.Amount} hit point(s)" : "the repair restored nothing")
-                + (result.FateUsed ? " (fate point)" : string.Empty);
-            GD.Print($"ARC-SKILLS-007 repair item={item} disposition={result.Disposition} failure={result.Failure} status={result.Repair} amount={result.Amount} " +
-                $"damage={result.Condition?.Damage} broken={result.Condition?.Broken}");
-        }
-        _inventoryStatus = message;
-        _inventoryPanel.Render(InventoryView(holder), message);
-        RefreshReadyStatus();
-    }
-
-    /// <summary>
-    /// ARC-UI-015: puts a PC item into a wear slot through the session (the original's drop of a held item on a doll slot, ledger IW3):
-    /// the wear check and the occupant's no-drop flag and insert check refuse with a message, an occupant goes back to the pack. The art lookup is
-    /// the hero's body art's (ARC-RENDER-5417). Moving, wearing and taking off cost
-    /// no action points, in a turn-based round too (IW8). The item's scripts run through the item script host; its item spells through
-    /// the cast host's triggers when the map has one.
-    /// </summary>
-    private protected void WearItem(string item, EquipmentSlot slot)
-    {
-        if (!InventoryOpen || !InventoryActive) return;
-        var holder = _inventoryPanel!.Holder;
-        var session = _areaSession!;
-        var name = _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
-        string message;
-        if (_inventoryHost.Wearable(session, item, _areaKitWear) is not { } wearable) message = $"not worn: {name} has no wear values here";
-        else
-        {
-            // The triggers first: building them may rebuild the cast host, which can end a spell goal and change the session.
-            var triggers = ItemTriggersNow();
-            var result = HeroWear(session, item, slot, wearable, triggers);
-            message = AreaInventoryHost.WearText(result, name, slot, false, entity => _inventoryHost.ItemName(session, entity, _hoverNames?.Catalog));
-            GD.Print($"ARC-UI-015 wear item={item} slot={slot} disposition={result.Disposition} failure={result.Failure} refusal={result.Refusal} " +
-                $"displaced={result.Displaced ?? "-"} rolled-back={result.RolledBack} scripts={result.Scripts.Count} spells={result.ItemSpells.Count} worn={session.QueryEquipment().Worn.Count}");
-        }
-        _inventoryStatus = message;
-        _inventoryPanel.Render(InventoryView(holder), message);
-        RefreshReadyStatus();
-    }
-
-    /// <summary>ARC-UI-015: takes a worn item off into the pack (the original's drop of a worn item on the grid, ledger IW4); the insert
-    /// check (a Technophobia hero's technological item) and the item's no-drop flag refuse with a message.</summary>
-    private protected void TakeOffItem(EquipmentSlot slot)
-    {
-        if (!InventoryOpen || !InventoryActive) return;
-        var holder = _inventoryPanel!.Holder;
-        var session = _areaSession!;
-        var worn = session.QueryEquipment().Worn.FirstOrDefault(item => item.Slot == slot);
-        var name = worn is null ? AreaInventoryHost.SlotName(slot) : _inventoryHost!.ItemName(session, worn.Entity, _hoverNames?.Catalog);
-        var triggers = ItemTriggersNow();
-        var result = session.Unequip(session.Version, slot, _inventoryHost!.InsertCheck, _inventoryHost.ItemScripts(session), triggers);
-        var message = AreaInventoryHost.WearText(result, name, slot, true, entity => _inventoryHost.ItemName(session, entity, _hoverNames?.Catalog));
-        GD.Print($"ARC-UI-015 take-off slot={slot} disposition={result.Disposition} failure={result.Failure} refusal={result.Refusal} " +
-            $"scripts={result.Scripts.Count} spells={result.ItemSpells.Count} worn={session.QueryEquipment().Worn.Count}");
-        _inventoryStatus = message;
-        _inventoryPanel.Render(InventoryView(holder), message);
-        RefreshReadyStatus();
-    }
-
     /// <summary>
     /// ARC-UI-019: the held item's release on the doll or the grid (ledger IW10–IW13): a grid item moves to the cell under its grab (the session's
     /// <see cref="GameSessionOwner.MoveHeroItem"/>), a worn item comes off into that cell (<see cref="GameSessionOwner.Unequip"/> with the slot),
@@ -575,7 +500,7 @@ public partial class TerrainViewerApp
             case AreaInventoryDropKind.TakeOffTo:
                 var triggers = ItemTriggersNow();
                 result = session.Unequip(session.Version, drop.Held.Worn!.Value, _inventoryHost.InsertCheck, _inventoryHost.ItemScripts(session), triggers, drop.GridSlot);
-                message = AreaInventoryHost.GridText(result.Value, name, drop.GridSlot!.Value);
+                message = drop.GridSlot is { } cell ? AreaInventoryHost.GridText(result.Value, name, cell) : AreaInventoryHost.WearText(result.Value, name, drop.Held.Worn.Value, true, NameOf);
                 break;
             case AreaInventoryDropKind.Wear:
                 if (_inventoryHost.Wearable(session, item, _areaKitWear) is not { } wearable) { message = $"not worn: {name} has no wear values here"; break; }
@@ -689,6 +614,7 @@ public partial class TerrainViewerApp
 
     // ARC-DEV-339 (B54): the layout the arrange button's next press uses (the original's flag 0x6814F0: 0 row by row, 1 column by column).
     private protected InventoryArrangeLayout _arrangeLayout;
+    private SessionGridArrangement? _arranged;
 
     /// <summary>ARC-DEV-339 (B54): the arrange button's release (0x573AA5..0x573B2D, ledger IW37): the hero's items are laid out again in the
     /// current layout (<see cref="GameSessionOwner.ArrangeHeroGrid"/>: sorted by size, no insert check, no event, no action points), then the flag
@@ -698,7 +624,7 @@ public partial class TerrainViewerApp
     private string ArrangeHero(GameSessionOwner session, string? companion = null)
     {
         var layout = _arrangeLayout;
-        var result = session.ArrangeHeroGrid(session.Version, layout);
+        var result = _arranged = session.ArrangeHeroGrid(session.Version, layout);
         var partner = companion is null ? null : session.ArrangeHolderGrid(session.Version, companion, layout);
         _arrangeLayout = layout == InventoryArrangeLayout.Horizontal ? InventoryArrangeLayout.Vertical : InventoryArrangeLayout.Horizontal;
         GD.Print($"ARC-DEV-339 arrange layout={layout} disposition={result.Disposition} failure={result.Failure} no-room={result.NoRoom} moved={result.Moved} " +

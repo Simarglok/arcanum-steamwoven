@@ -5,6 +5,7 @@ using Arcanum.Presentation.Hud;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -12,15 +13,15 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// The client's side of the item on the game cursor and of the hero's throw: what ViewerCursorItem and ViewerHeroThrow ask back, and the old names, which only pass on to them. New code goes into those two classes.
-public partial class TerrainViewerApp : ICursorItemPort, IHeroThrowPort
+// The client's side of the item on the game cursor and of the hero's throw: what ViewerCursorItem, ViewerHeroThrow and ViewerHeroItems ask back, and the old names, which only pass on to them. New code goes into those classes.
+public partial class TerrainViewerApp : ICursorItemPort, IHeroThrowPort, IHeroItemsPort
 {
-    bool ICursorItemPort.InventoryOpen => InventoryOpen;
-    bool ICursorItemPort.InventoryActive => InventoryActive;
-    string? ICursorItemPort.InventoryHolder => _inventoryPanel!.Holder;
-    AreaInventoryHost? ICursorItemPort.InventoryHost => _inventoryHost;
-    ObjectDescriptionCatalog? ICursorItemPort.Names => _hoverNames?.Catalog;
-    AreaInventoryView ICursorItemPort.InventoryView(string? holder) => InventoryView(holder);
+    bool IInventoryWindowPort.InventoryOpen => InventoryOpen;
+    bool IInventoryWindowPort.InventoryActive => InventoryActive;
+    string? IInventoryWindowPort.InventoryHolder => _inventoryPanel?.Holder;
+    AreaInventoryHost? IInventoryWindowPort.InventoryHost => _inventoryHost;
+    ObjectDescriptionCatalog? IInventoryWindowPort.Names => _hoverNames?.Catalog;
+    AreaInventoryView IInventoryWindowPort.InventoryView(string? holder) => InventoryView(holder);
     void ICursorItemPort.ShowInventoryStatus(string text) { _inventoryStatus = text; _inventoryPanel!.Render(InventoryView(null), text); }
     void ICursorItemPort.EndInventory() => EndInventory();
     void ICursorItemPort.AskQuantity(AreaQuantityMove move) => AskQuantity(move);
@@ -35,7 +36,17 @@ public partial class TerrainViewerApp : ICursorItemPort, IHeroThrowPort
     AreaHeroRunsHost? ICursorItemPort.HeroRunsHost() => HeroRunsHost();
     bool ICursorItemPort.ThrowPlaying => ThrowPlaying;
     void ICursorItemPort.RefreshAreaStatus() => RefreshAreaStatus();
-    void ICursorItemPort.RefreshReadyStatus() => RefreshReadyStatus();
+    void IInventoryWindowPort.RefreshReadyStatus() => RefreshReadyStatus();
+
+    void IHeroItemsPort.ShowStatus(string? holder, string text) { _inventoryStatus = text; _inventoryPanel!.Render(InventoryView(holder), text); }
+    ISessionItemTriggers? IHeroItemsPort.ItemTriggersNow() => ItemTriggersNow();
+    EquipmentMutationResult IHeroItemsPort.HeroWear(GameSessionOwner session, string item, EquipmentSlot slot, SessionWearableItem wearable, ISessionItemTriggers? triggers) => HeroWear(session, item, slot, wearable, triggers);
+    AreaItemDescription? IHeroItemsPort.Describe(GameSessionOwner session, string item, bool examine) => DescriptionOf(session, item, examine);
+    SessionItemKind? IHeroItemsPort.KindOf(GameSessionOwner session, string item) => InventoryItemKind(session, item);
+    (SessionSpellCaster Caster, int Spell, ulong Mask)? IHeroItemsPort.ChoiceOfThing => SpellCasterNow() is not { } caster ? null
+        : _itemAiming is { Spell: { } spell } aim ? (caster, spell, aim.Mask) : _spellTargeting is { } targeting ? (caster, targeting.Spell, targeting.Mask) : null;
+    string IHeroItemsPort.ChoiceNotice => _itemAiming is null ? _spellNotice ?? "" : _portalNotice;
+    void IHeroItemsPort.ForgetChoiceNotice() { if (_itemAiming is null) ForgetSpellNotice(); else ForgetPortalNotice(); }
 
     AreaInventoryHost? IHeroThrowPort.InventoryHost => _inventoryHost;
     AreaCombatHost? IHeroThrowPort.CombatHost => _combatHost;
@@ -108,4 +119,9 @@ public partial class TerrainViewerApp : ICursorItemPort, IHeroThrowPort
 
     // An NPC's cell now (one the AI walked stands on its own cell, ARC-WORLD-092).
     private CellCoord NpcCell(AreaObjectRecord row) => LiveWorldCell(row) is var (x, y) ? new(checked((int)x), checked((int)y)) : default;
+
+    private protected SessionRepairResult? _lastRepair => _heroItems.LastRepair;
+    private protected void RepairItem(string item) => _heroItems.Repair(item);
+    private protected void WearItem(string item, EquipmentSlot slot) => _heroItems.Wear(item, slot);
+    private protected void TakeOffItem(EquipmentSlot slot) => _heroItems.TakeOff(slot);
 }

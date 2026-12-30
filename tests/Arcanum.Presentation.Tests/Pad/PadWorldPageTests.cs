@@ -53,6 +53,21 @@ public sealed class PadWorldPageTests
         return (port, new PadDriver(port.Stack, holds).Wait(.1));
     }
 
+    internal static IEnumerable<Func<PadScene>> Scenes()
+    {
+        static PadScene Scene(string name, bool foe, bool asked)
+        {
+            var (port, pad) = World();
+            port.AttacksNoFoe = foe;
+            if (asked) pad.Press(ControllerButtons.A);
+            pad.Wait(.5);
+            return new(name, pad, () => string.Join(", ", port.Done), () => { });
+        }
+        yield return () => Scene("world", false, false);
+        yield return () => Scene("world, no foe", true, false);
+        yield return () => Scene("question of an attack", true, true);
+    }
+
     // A acts when it is let go, so a page may open under the finger; and what was pressed on the page does nothing in the world.
     [TestMethod]
     public void A_held_while_a_page_opens_or_closes_does_nothing_in_the_world()

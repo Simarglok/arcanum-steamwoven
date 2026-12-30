@@ -55,6 +55,12 @@ public sealed class AreaSaveList
     public AreaSavePrompt Prompt { get; private set; }
     /// <summary>The description typed for a save (save mode).</summary>
     public string Description { get; set; } = "";
+    /// <summary>The most characters a description takes.</summary>
+    public static int DescriptionLength => GameSaveLimits.Default.MaxDescriptionLength;
+    /// <summary>Whether a description keeps this character: any but a control character or half of a pair.</summary>
+    public static bool Takes(char letter) => !char.IsControl(letter) && !char.IsSurrogate(letter);
+    /// <summary>The row of the new save is chosen, the only one whose description is typed.</summary>
+    public bool TypesDescription => Mode == AreaSaveListMode.Save && Selected == 0 && Prompt == AreaSavePrompt.None;
     /// <summary>The question alone, without the keys that answer it; null when none is asked.</summary>
     public string? Question => SelectedEntry is not { } entry ? null : Prompt switch
     {
@@ -195,7 +201,7 @@ public sealed class AreaSaveList
         // Typed or data text is kept to one line of plain characters within the library's bounds.
         static string Fit(string text, int length)
         {
-            var plain = new string(text.Where(c => !char.IsControl(c) && !char.IsSurrogate(c)).ToArray());
+            var plain = new string(text.Where(Takes).ToArray());
             return plain.Length <= length ? plain : plain[..length];
         }
         return new(Fit(description, limits.MaxDescriptionLength), Fit(hero is null ? "diagnostic PC" : AreaStartingHero.Name(hero), limits.MaxHeroNameLength),

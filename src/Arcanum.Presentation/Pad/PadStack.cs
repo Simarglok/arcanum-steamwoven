@@ -11,12 +11,26 @@ public sealed record PadPrompt(string Id, string Sign, string Text, string? Held
     public string Line => Text.Length == 0 ? $"Hold {Sign} {HeldText}" : $"{(Lasts ? "Hold " : "")}{Sign} {Text}";
 }
 
+/// <summary>What a page may ask of the layers: the focus of its own layer, and to lay one over it.</summary>
+public interface IPadLayers
+{
+    /// <summary>The element of a layer that had the focus when the layer was shown last.</summary>
+    string? Held(string layer);
+    /// <summary>Puts the focus of a layer on an element, at the latest when it is shown next.</summary>
+    void SetFocus(string layer, string id);
+    void Open(IPadPage page);
+    /// <summary>How far the held action of a row is, 0 to 1.</summary>
+    double Filled(string row);
+    /// <summary>Takes a layer of the pad away, with those over it.</summary>
+    void Close(string id);
+}
+
 /// <summary>
 /// The layers of the pad. The lowest is the page of the screen the game shows now (<see cref="Follow"/>), and over it lie the pad's own layers, such as a
 /// question or a menu of a target. Only the top one takes presses and moves its focus. Which window is open is known to the interface's mode stack alone:
 /// this class follows it and opens or closes none. No Godot, no clock.
 /// </summary>
-public sealed class PadStack
+public sealed class PadStack : IPadLayers
 {
     /// <summary>The most prompts a layer shows (docs/ui/console-interface/rules.md).</summary>
     public const int MostPrompts = 5;
@@ -33,6 +47,10 @@ public sealed class PadStack
     private IPadPage? _question, _top;
     // What the pad held at the end of the last frame; null when that is not known.
     private PadFrame? _last;
+    // The rule of two quick presses (see QuietAfterA): the seconds it still lasts, those since the last press of A that counted, what is held, and whether the last A came too early.
+    private double _quiet, _sinceA = double.PositiveInfinity;
+    private ControllerButtons _held;
+    private bool _early;
 
     public PadStack(PadPages pages)
     {
@@ -48,6 +66,14 @@ public sealed class PadStack
 
     /// <summary>What the pad tells for some seconds beside the prompts of any layer; null when nothing.</summary>
     public Func<string?>? Notice { get; init; }
+
+    /// <summary>For so many seconds after an A that gave an order, or after which another layer or window came on top, a further press of A does nothing, on no layer and in no window of the
+    /// original's below. A page whose A is meant to be pressed in quick succession says so (<see cref="IPadPage.Quick"/>). No option of the player changes it: Answers Wait is the talk's own time, and there the longer of the two
+    /// counts for a second A.</summary>
+    public const double QuietAfterA = .25;
+
+    /// <summary>A pressed now, or held since such a press, comes too early after the last one.</summary>
+    public bool RefusesA => _quiet > 0 || _early && (_held & ControllerButtons.A) != 0;
 
     /// <summary>The question the game asks now. It lies over every other layer until it has its answer.</summary>
     public IPadPage? Question => _question;
@@ -130,7 +156,15 @@ public sealed class PadStack
     public void Play(string screen, IReadOnlyList<PadFrame> changes, PadFrame now, PadHoldMode holds, double seconds, IPadPage? question = null)
     {
         ArgumentNullException.ThrowIfNull(changes);
-        if (!Shows(screen, question)) { Follow(screen, question); Changed(); }
+        if (!Shows(screen, question))
+        {
+            // What the original's window had is watched before the change it may have made.
+            Watch(_last ?? now, seconds);
+            foreach (var frame in changes) Watch(frame, 0);
+            Watch(now, 0);
+            Follow(screen, question);
+            Forget();
+        }
         else
         {
             // The time ran before the buttons changed, so a press is not older than its frame.
@@ -144,6 +178,7 @@ public sealed class PadStack
     /// <summary>One state of the pad in hand, <paramref name="seconds"/> after the last. A press acts once, on the layer that was on top when it began.</summary>
     public void Step(PadFrame frame, PadHoldMode holds, double seconds)
     {
+        Watch(frame, seconds);
         var page = Top;
         var focus = Shown(page);
         var rows = Acting(page, focus.Current, holds);
@@ -151,8 +186,14 @@ public sealed class PadStack
         var pressed = rows.Select(entry => entry.Row);
         if (OpenPages is not null && page.Layer.Id == PadLayer.World) pressed = pressed.Append(PagesRow);
         _actions.Update(Menu is not null && page.Layer.MenuActs ? pressed.Append(MenuRow) : pressed, frame, holds, seconds);
-        foreach (var action in rows.SelectMany(entry => new[] { entry.Taps ? entry.Row.Id : null, entry.Row.HeldId }).OfType<string>().Where(_actions.Started).ToArray())
+        var started = from entry in rows from id in new[] { entry.Taps ? entry.Row.Id : null, entry.Row.HeldId } where id is not null && _actions.Started(id) select (id, entry.Row);
+        foreach (var (action, row) in started.ToArray())
         {
+            var a = row.Button == ControllerButtons.A;
+            // A hold is meant, however early it began.
+            if (a && _early && action == row.Id) continue;
+            if (!a) _sinceA = double.PositiveInfinity;
+            else if (!page.Quick(action, focus.Current)) _quiet = QuietAfterA;
             if (action == PadLayer.Back) GoBack();
             else page.Do(action, focus.Current);
             if (!ReferenceEquals(page, Top)) return;
@@ -164,11 +205,25 @@ public sealed class PadStack
         Shown(page);
     }
 
+    public double Filled(string row) => _actions.HeldProgress(row);
+
     /// <summary>A row that lasts while its button is held is on.</summary>
     public bool Active(string action) => _actions.Active(action);
 
     /// <summary>What was pressed until now starts nothing any more; the layers and their focus stay. For another device in hand.</summary>
-    public void Changed() { _actions.Reset(); _steps.Reset(); _last = null; }
+    public void Changed() { Forget(); (_quiet, _sinceA, _held, _early) = (0, double.PositiveInfinity, ControllerButtons.None, false); }
+
+    private void Forget() { _actions.Reset(); _steps.Reset(); _last = null; }
+
+    private void Watch(PadFrame frame, double seconds)
+    {
+        _quiet = _quiet > seconds + 1e-9 ? _quiet - seconds : 0;
+        _sinceA += seconds;
+        var pressed = frame.Buttons & ~_held;
+        _held = frame.Buttons;
+        if ((pressed & ControllerButtons.A) != 0) { _early = _quiet > 0; if (!_early) _sinceA = 0; }
+        else if (pressed != ControllerButtons.None) _sinceA = double.PositiveInfinity;
+    }
 
     // The same for another layer, where the next press counts at once unless its page waits.
     private void Drop()
@@ -176,6 +231,8 @@ public sealed class PadStack
         _actions.Drop(); _steps.Drop();
         if (ReferenceEquals(_top, Top)) return;
         _top = Top;
+        // An A made it, perhaps in a window of the original's, which is seen some frames later.
+        if (_sinceA < QuietAfterA) _quiet = QuietAfterA;
         _top.OnTop();
     }
 
@@ -185,7 +242,8 @@ public sealed class PadStack
         var page = Top;
         var focus = Shown(page).Current;
         return Acting(page, focus, holds).Where(entry => !entry.Row.Quiet && !page.Layer.Unnamed.Contains(entry.Row.Id)).OrderBy(entry => Order(entry.Row)).Take(MostPrompts)
-            .Select(entry => new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Taps ? page.Word(entry.Row, focus) : string.Empty,
+            .Select(entry => entry.Row.HeldToggles && holds == PadHoldMode.Toggle ? new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Row.HeldText!, Held: _actions.HeldProgress(entry.Row.Id))
+                : new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Taps ? page.Word(entry.Row, focus) : string.Empty,
                 entry.Row.HeldId is null ? null : entry.Row.HeldText, _actions.HeldProgress(entry.Row.Id), entry.Row.Hold && holds == PadHoldMode.Hold)).ToArray();
     }
 
@@ -202,7 +260,7 @@ public sealed class PadStack
         var acting = new List<(PromptEntry Row, bool Taps)>();
         foreach (var row in page.Layer.Rows.Entries)
         {
-            var held = holds == PadHoldMode.Hold && row.HeldId is { } id && page.Can(id, focus);
+            var held = (holds == PadHoldMode.Hold || row.HeldToggles) && row.HeldId is { } id && page.Can(id, focus);
             var taps = page.Can(row.Id, focus);
             if (!taps && !held) continue;
             var at = acting.FindIndex(entry => entry.Row.SameInput(row));

@@ -34,6 +34,8 @@ public partial class AreaInventoryGridArea : Control
     public event Action<AreaInventoryDrop>? DropRequested;
     /// <summary>A left press took this item onto the cursor (0x5755A0).</summary>
     public event Action<string>? ItemLifted;
+    /// <summary>The pad took an item up: it sounds as with the mouse, but is not on the cursor.</summary>
+    internal void TellLifted(string item) => ItemLifted?.Invoke(item);
     /// <summary>The held item went back without a release in the window (0x575770): the window closed, its round view or one of its buttons was clicked, a question or another mode came.</summary>
     public event Action<string>? ItemWentBack;
     /// <summary>ARC-UI-025: a right release with nothing held on an item of the doll or the grid (ARC-UI-032: the release, IW5).</summary>

@@ -95,6 +95,9 @@ public sealed class PadPageFrame(IPadPagesPort game)
     /// <summary>View in the world: the last page.</summary>
     public void Open() { if (!Refused()) Go(_last, 1, Tabs); }
 
+    /// <summary>Back to a page that the game closed for a window of its own, such as the bag for a letter. When it refuses, the world stays with the reason.</summary>
+    public void Return(PadTab tab) { if (!Refused()) Go(tab, 1, 1); }
+
     /// <summary>View and B on a page: back to the world.</summary>
     public void Leave() => Shut(_last);
 
@@ -149,7 +152,8 @@ public sealed class PadPageFrame(IPadPagesPort game)
         return true;
     }
 
-    private void Tell(string text) => (_notice, _until) = (text, game.Seconds + NoticeSeconds);
+    /// <summary>Tells something for some seconds beside the prompts.</summary>
+    public void Tell(string text) => (_notice, _until) = (text, game.Seconds + NoticeSeconds);
 
     /// <summary>The line of the tabs with LB and RB at its ends and, for a page with parts, their line with LT and RT.</summary>
     /// <param name="parts">The names of the parts; empty for a page without.</param>

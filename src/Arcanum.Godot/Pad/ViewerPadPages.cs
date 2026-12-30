@@ -1,6 +1,7 @@
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
+using Arcanum.Session;
 using Arcanum.World;
 using Godot;
 
@@ -18,6 +19,8 @@ internal interface IViewerPadPagesHost
     /// <summary>What the last press on the bar was refused for; it begins with the name of the button.</summary>
     string? BarNotice { get; }
     bool WindowOpen(InterfaceMode mode);
+    /// <summary>The window of the reading, open or not; null before the first document.</summary>
+    AreaReadingPanel? Reading { get; }
     bool FateOpen { get; }
     /// <summary>The map waits for the hero to end the step, or for its files, and opens by itself.</summary>
     bool MapComes { get; }
@@ -29,6 +32,11 @@ internal interface IViewerPadPagesHost
     AreaMessageLog MessageLog { get; }
     /// <summary>The window that asks how many of a pile go, and what the pile is.</summary>
     (IAreaQuantityHost Host, string Name)? AskingPile { get; }
+    /// <summary>The window of the bag; null before it was opened for the first time.</summary>
+    AreaInventoryPanel? Bag { get; }
+    ViewerHeroItems HeroItems { get; }
+    /// <summary>What came of the last time the bag was put in order.</summary>
+    SessionGridArrangement? Arranged { get; }
     /// <summary>The picture a thing has in the bag, in HD or as the original drew it.</summary>
     Texture2D? ItemPicture(string item);
 }
@@ -40,14 +48,19 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
     private ViewerPad _pad = null!;
     private readonly IViewerPadPagesHost _client;
     private readonly PadAmountPage _amount;
+    private readonly ViewerPadBag _bag;
 
     public ViewerPadPages(IViewerPadPagesHost client)
     {
         _client = client;
         (Frame, _amount) = (new(this), new(this));
+        _bag = new(client, Frame) { Seconds = () => Seconds };
     }
 
     internal void PartOf(ViewerPad pad) => _pad = pad;
+
+    /// <inheritdoc cref="IViewerPadPagesHost.Reading"/>
+    internal AreaReadingPanel? Reading => _client.Reading;
 
     public PadPageFrame Frame { get; }
 
@@ -59,7 +72,13 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
         get
         {
             var logbook = PadPageFrame.ScreenOf(PadTab.Logbook);
-            return [new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id))];
+            return
+            [
+                new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
+                new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers),
+                new PadBagPage(_bag, Frame, choice: true, () => _pad.Layers),
+                new PadReadingPage(new ViewerPadReading(_pad, _client), () => Frame.Return(PadTab.Inventory)),
+            ];
         }
     }
 
