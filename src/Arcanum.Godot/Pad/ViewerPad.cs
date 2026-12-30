@@ -57,7 +57,7 @@ internal sealed class ViewerPad
     private readonly ViewerScene _scene;
     private readonly IViewerPadPort _client;
     private readonly ViewerPadMenu _menu;
-    private readonly ViewerPadPages _pages;
+    internal readonly ViewerPadPages _pages;
     internal readonly ViewerPadWorld _world;
     private readonly PadWorldPage _worldPage;
     private readonly PadTypingPage _typing;
@@ -315,11 +315,14 @@ internal sealed class ViewerPad
     /// <summary>The question before an attack is open.</summary>
     internal bool AsksAttack => Layers.Layers.Contains(_worldPage.Question);
 
-    /// <summary>The question before an attack on somebody who is no foe comes or goes. The harmless answer has the focus.</summary>
-    internal void AskAttack(bool open)
+    /// <summary>The question before an attack on somebody who is no foe comes or goes.</summary>
+    internal void AskAttack(bool open) => Ask(_worldPage.Question, open);
+
+    /// <summary>A question of the pad's own comes over the page on screen or goes. The harmless answer has the focus.</summary>
+    internal void Ask(PadQuestionPage question, bool open)
     {
-        if (!open) { Layers.Close(_worldPage.Question.Layer.Id); return; }
-        Layers.Open(_worldPage.Question);
+        if (!open) { Layers.Close(question.Layer.Id); return; }
+        Layers.Open(question);
         Layers.SetFocus(PadQuestionPage.Second);
     }
 
@@ -347,7 +350,7 @@ internal sealed class ViewerPad
 
     internal PadCanvas EnsureCanvas()
     {
-        if (Canvas is null) _client.AddLayer(Canvas = new() { Picture = _pages.Picture });
+        if (Canvas is null) _client.AddLayer(Canvas = new() { Picture = _pages.Picture, Land = _pages.LandMap.Draw });
         return Canvas;
     }
 
@@ -356,9 +359,11 @@ internal sealed class ViewerPad
     private bool ShowCanvas()
     {
         var shows = Plays && !Layers.LeavesInputToOriginal;
+        Canvas?.InGame(Arcanum.World.ObjectMark.Of(_scene.Session));
         Hud.Sync(Plays, Layers.ShowsHud, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke());
         if (shows) EnsureCanvas().Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1, Hud.LineEnd);
         else Canvas?.Clear();
+        _pages.LandMap.StandBack(shows && Layers.Layers[0] is PadLandMapPage);
         var hides = shows && Layers.Top != _worldPage || (shows || Hud.Stands) && !Controllers.CursorVisible(ControllerNow);
         if (HidesPointer != hides) { HidesPointer = hides; _client.SyncPointer(); }
         return shows;

@@ -176,16 +176,8 @@ public partial class TerrainViewerApp
     {
         _worldMapPanel = new AreaWorldMapPanel(); AddChild(_worldMapPanel);
         // ARC-MAGIC-038: in the teleport mode a click picks the nearest known area (0x5618B0 case 0) in place of adding a waypoint.
-        _worldMapPanel.WaypointRequested += pixel =>
-        {
-            if (_teleportMode is not null && _worldMapData?.Data is { } d) TeleportPick(WorldTravelGeometry.Location(pixel, d.Width));
-            else WorldMapWaypoint(() => _worldMap!.AddWaypoint(pixel), $"pixel ({pixel.X},{pixel.Y})");
-        };
-        _worldMapPanel.AreaRequested += area =>
-        {
-            if (_teleportMode is not null) { if (_worldMapData?.Data is { } d && area > 0 && area < d.TravelAreas.Count) TeleportPick(d.TravelAreas[area].Location); }
-            else WorldMapWaypoint(() => _worldMap!.AddArea(area), $"area {area}");
-        };
+        _worldMapPanel.WaypointRequested += ChooseWorldMapPixel;
+        _worldMapPanel.AreaRequested += ChooseWorldMapArea;
         _worldMapPanel.TravelRequested += StartWorldMapTravel;
         _worldMapPanel.ClearRequested += () => { if (_worldMap?.Clear() == true) RenderWorldMap(null); };
         _worldMapPanel.RemoveRequested += WorldMapRemoveWaypoint;
@@ -211,6 +203,18 @@ public partial class TerrainViewerApp
             if (text is null) { _messageLog.ClearHover(); _gameBarPanel?.MessageLog.Render(); }
             else PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, text), "hover", ofPointer: true);
         };
+    }
+
+    private void ChooseWorldMapPixel(WorldMapPixel pixel)
+    {
+        if (_teleportMode is not null && _worldMapData?.Data is { } d) TeleportPick(WorldTravelGeometry.Location(pixel, d.Width));
+        else WorldMapWaypoint(() => _worldMap!.AddWaypoint(pixel), $"pixel ({pixel.X},{pixel.Y})");
+    }
+
+    private void ChooseWorldMapArea(int area)
+    {
+        if (_teleportMode is not null) { if (_worldMapData?.Data is { } d && area > 0 && area < d.TravelAreas.Count) TeleportPick(d.TravelAreas[area].Location); }
+        else WorldMapWaypoint(() => _worldMap!.AddArea(area), $"area {area}");
     }
 
     private void RefuseWorldMap(WorldMapOpenRefusal refusal, string why)
