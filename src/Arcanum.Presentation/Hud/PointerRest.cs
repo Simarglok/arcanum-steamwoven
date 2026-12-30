@@ -11,6 +11,9 @@ public sealed class PointerRest
 
     private (long At, int X, int Y)? _moved;
 
+    /// <summary>The time of the last move whose rest was not told yet; null when none is waited for.</summary>
+    public long? MovedAt => _moved?.At;
+
     /// <summary>The pointer moved to (<paramref name="x"/>, <paramref name="y"/>): the wait for its rest starts again.</summary>
     public void Move(long now, int x, int y) => _moved = (now, x, y);
 

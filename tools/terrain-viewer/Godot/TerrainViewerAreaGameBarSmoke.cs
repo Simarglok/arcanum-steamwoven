@@ -457,13 +457,21 @@ public partial class ViewerToolsApp
                 $"hover: '{panel.HoverTextForSelfTest()}' frame {panel.FrameForSelfTest(AreaBarButton.Character)}");
             await CaptureHudAsync("name-rested", Frames);
             // A pointer that keeps moving over the button: a move in every frame, so no frame tells a rest (no wait for a draw: an undrawn window would let the pointer rest).
+            // The panel reads this smoke's clock meanwhile, 16 ms a frame: a frame the Mac stalls is no rest (#6671).
             async Task Moving(int count)
             {
-                for (var i = 0; i < count; i++)
+                var now = AreaGameBarPanel.HostClock();
+                panel._pointerClock = () => now;
+                try
                 {
-                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                    Move(character + new Vector2(i % 2, 0));
+                    for (var i = 0; i < count; i++)
+                    {
+                        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                        now += 16;
+                        Move(character + new Vector2(i % 2, 0));
+                    }
                 }
+                finally { panel._pointerClock = AreaGameBarPanel.HostClock; }
             }
             _messageLog.ClearHover(); panel.MessageLog.Render();
             await Moving(12);
