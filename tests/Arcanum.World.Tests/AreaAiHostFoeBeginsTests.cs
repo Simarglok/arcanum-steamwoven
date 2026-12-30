@@ -294,6 +294,21 @@ public sealed class AreaAiHostFoeBeginsTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_follower_outside_the_companion_group_notices_a_blow_and_a_sneaking_hero_as_the_host_held_it(bool asleep)
+    {
+        using var s = Open(b: new(64, 14), hero: new(64, 15));
+        Assert.AreEqual(GameSessionDisposition.Changed, s.Session.ForceJoinParty(s.Session.Version, s.B).Disposition);
+        if (asleep) Assert.AreEqual(GameSessionDisposition.Changed, s.Session.WriteObjectFlag(s.Session.Version, s.B, SessionObjectFlagField.Critter, 0x1000, true).Disposition);
+        (int Sneak, bool Hero, bool Npc) Answers() => (s.Host.SneakExcess(s.B), s.Host.BackstabFacts(AiSchedulerRules.Pc, s.B)!.TargetPerceivesAttacker(), s.Host.BackstabFacts(s.A, s.B)!.TargetPerceivesAttacker());
+        var held = Answers();
+        s.Host.Reroster([], [s.B]);
+        Assert.AreEqual(held, Answers());
+        Assert.AreEqual(asleep, held.Sneak > 0, "a sleeper beside the hero does not notice the sneaking");
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public void Of_several_the_first_that_went_over_begins(bool bFirst)

@@ -195,7 +195,8 @@ blow. The rule is `AreaAiHostFoeBegins`, for the viewer and the headless quest k
 - **Seen**: the sight check 0x4AF260 of the hero or a living, conscious follower on the map, with walls, invisibility, blindness and
   sleep; its range is the Perception, at most 10 tiles. The observer counts as turned toward the foe, so one from behind is noticed. The hero does
   not see a prowling foe (his check has no margin for one). A follower whose body the companion group does not hold (`LedOut`) sees and
-  hears with its own Perception and conditions too (ARC-COMBAT-6647), though the hostility rules (`Find`) hold no facts of it. An unseen foe begins with its blow, as in Original.
+  hears with its own Perception and conditions too (ARC-COMBAT-6647), though the hostility rules (`Find`) hold no facts of it. In both rule modes the same facts
+  answer whether it notices a blow from behind (`BackstabFacts`) and the sneak line of the hover window (`SneakExcess`). An unseen foe begins with its blow, as in Original.
 - **The start** is the blow's (`HeroIntoCombatMode`, then `SetCombatTurn`): the hero's walk and approaches end, a cast goes on. The
   foe has its full action points. The first scan finds it before all others, so the others, more foes among them, follow it in the
   usual order and none loses its first turn (after a blow, as in the original, those that stand before the attacker do). The party's
