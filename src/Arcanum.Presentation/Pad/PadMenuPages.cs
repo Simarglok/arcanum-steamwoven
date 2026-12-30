@@ -39,6 +39,8 @@ public sealed class PadMenuPage(IPadMenuPort game) : IPadPage
 
     public IReadOnlyList<PadElement> Elements() => [];
 
+    public object? Window => game.Menu?.Window;
+
     public bool Can(string action, string? focus) => Open is { } menu && (action == Choose || (action == PadLayer.Back ? Leaves(menu) : Options(menu)));
 
     // The first window of the main menu has nothing behind it; its line Exit Game is the way out.

@@ -151,6 +151,13 @@ public partial class ViewerToolsApp
 
             // Both ways through a value, a name by the letters, then the editor and the shop.
             Shows(AreaMenuWindow.NewCharacter, "A Next, B Back");
+            // A finger beside every button leaves the row lit that A acts on.
+            var art = _mainMenuPanel!._newCharacterArt;
+            Require(art._focusLit, "the row in focus is lit");
+            var corner = art.GetGlobalTransformWithCanvas() * new Vector2(5, 5);
+            var (scale, left, top) = PadPicture.Place(GetViewport().GetVisibleRect().Size.X, GetViewport().GetVisibleRect().Size.Y);
+            await PadFingerAsync((corner.X - left) / scale, (corner.Y - top) / scale, Frames);
+            Require(art._focusLit && _pad.Plays, "and still after a finger: " + State());
             var creation = _mainMenu!.Creation!;
             var race = creation.Race;
             await Press(JoyButton.DpadDown, JoyButton.DpadRight); Require(creation.Race != race, "right gives the next race");

@@ -242,6 +242,8 @@ public partial class ViewerToolsApp
                     // What is too far for this turn is tried from the cell beside it, where the hero is set.
                     if (_pad._world.Meant is { Answer.Goal: var far } && !used.ContainsKey((look, far)) && turn.Choice.True is { Order: PadTurnOrder.Nearer })
                     {
+                        // Set down far from the foe the hero would leave the fight, and the round would end under the stage.
+                        if (host.Tile(foe.Entity) is not { } stays || Math.Max(Math.Abs(stays.X - thing.Cell.X), Math.Abs(stays.Y - thing.Cell.Y)) > 10) continue;
                         CellCoord beside;
                         try { beside = AreaSmokeStandable(map, map.Chart.ToChart(new(thing.Cell.X, thing.Cell.Y)), 1); } catch (InvalidOperationException) { continue; }
                         AreaSmokePlace(map, beside);

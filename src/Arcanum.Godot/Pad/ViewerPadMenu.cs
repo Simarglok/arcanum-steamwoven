@@ -27,6 +27,8 @@ internal interface IViewerPadMenuHost
     HdPackProblemPanel? HdPackBox { get; }
     /// <summary>The pad plays by its layers, or no longer: the original's question boxes give way to the pad's, and the menu shows the pad's own line.</summary>
     void PadPlays(bool on);
+    /// <summary>The focused row of the open menu is lit again, after a pointer darkened it.</summary>
+    void LightMenuFocus();
 }
 
 /// <summary>The game menu, the list of saves and the game's questions for their pages on the pad. Every order goes the way of a key or a click.</summary>

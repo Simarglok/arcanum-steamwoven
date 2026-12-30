@@ -333,4 +333,46 @@ public sealed class PadTouchTests
         Assert.HasCount(1, finger.Clicks);
         CollectionAssert.AreEqual(new[] { "choose" }, page.Done);
     }
+
+    [TestMethod]
+    public void A_double_tap_over_a_change_of_menu_and_movie_acts_once()
+    {
+        var (screen, skipped) = (PadPages.Menu, 0);
+        var stack = new PadStack(new PadPages(name => new PadOriginalPage(name), new TestPage(new(PadPages.Menu, PadLayer.Row("choose", "Choose", A))),
+            new PadShowPage(PadPages.Movie, "Skip", null, () => screen == PadPages.Movie, _ => { skipped++; screen = PadPages.Menu; })));
+        stack.Follow(screen);
+        var pad = new PadDriver(stack).Wait(.05);
+        PadFinger finger = null!;
+        // A click on the line of the menu starts the movie.
+        finger = new(pad) { Follow = () => { if (finger.Clicks.Count == 1 && skipped == 0) screen = PadPages.Movie; stack.Follow(screen); } };
+        finger.Tap(700, 300).Tap(700, 300);
+        Assert.AreEqual((1, 0, PadPages.Movie), (finger.Clicks.Count, skipped, stack.Top.Layer.Id), "the second tap does not skip what the first one began");
+        finger.Frames(30).Tap(700, 300).Tap(700, 300);
+        Assert.AreEqual((1, 1, PadPages.Menu), (finger.Clicks.Count, skipped, stack.Top.Layer.Id), "nor does it press the menu that came back");
+        finger.Frames(30).Tap(700, 300).Tap(700, 300);
+        Assert.AreEqual((3, 1), (finger.Clicks.Count, skipped), "on one page both count");
+    }
+
+    private sealed class TwoWindows : IPadPage
+    {
+        public object? Window { get; set; } = "first";
+        public PadLayer Layer { get; } = new(PadPages.Menu, PadLayer.Row("choose", "Choose", A));
+        public IReadOnlyList<PadElement> Elements() => [];
+        public bool Can(string action, string? focus) => true;
+        public void Do(string action, string? focus) { }
+    }
+
+    [TestMethod]
+    public void A_double_tap_that_changes_the_window_of_the_menu_presses_nothing_in_the_next_one()
+    {
+        var page = new TwoWindows();
+        var stack = new PadStack(new PadPages(name => new PadOriginalPage(name), page));
+        stack.Follow(PadPages.Menu);
+        PadFinger finger = null!;
+        finger = new(new PadDriver(stack).Wait(.05)) { Follow = () => { if (finger.Clicks.Count > 0) page.Window = "second"; } };
+        finger.Tap(700, 300).Tap(700, 300);
+        Assert.HasCount(1, finger.Clicks);
+        finger.Frames(30).Tap(700, 300).Tap(700, 300);
+        Assert.HasCount(3, finger.Clicks, "in one window both count, as on the arrows of an option");
+    }
 }

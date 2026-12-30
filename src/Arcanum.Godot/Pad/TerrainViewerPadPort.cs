@@ -172,6 +172,8 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
         if (MainMenuOpen) { RenderMainMenu(); if (on) _mainMenuPanel!.LightFocus(); }
     }
 
+    void IViewerPadMenuHost.LightMenuFocus() { if (MainMenuOpen) _mainMenuPanel?.LightFocus(); }
+
     AreaConversationPanel? IViewerPadPort.Talk => _conversationPanel;
     Vector2? IViewerPadPort.TalkSpeaker => DialogBubbleOwner() is { } speaker && TextAnchor(speaker) is { } at ? at - new Vector2(0, TextBubbleRules.OverHead * AreaGameBarPanel.ScreenScale(GetViewport().GetVisibleRect().Size)) : null;
     void IViewerPadPort.LeaveChoice() => _pad._choice.Leave();
