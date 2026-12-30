@@ -70,7 +70,7 @@ public interface IPadWorldHost
 /// <param name="slots">The slots; null: their buttons do nothing.</param>
 public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait gait, Func<PadGaitChoice> choice, PadSlotsPage? slots = null) : IPadPage
 {
-    public const string Act = "act", More = "more", Previous = "previous target", Next = "next target", Names = "names", Companions = "companions", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre", Six = "six more", Weapon = "weapon";
+    public const string Act = "act", More = "more", Previous = "previous target", Next = "next target", Other = "other target", Names = "names", Companions = "companions", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre", Six = "six more", Weapon = "weapon";
     public const string Ready = "Weapon ready", Away = "Weapon away";
     /// <summary>For so many seconds after the last turn of a round LB does nothing: a second quick press was meant for that turn, where LB ended it.</summary>
     public const double Settles = .25;
@@ -83,6 +83,8 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
 
     public PadLayer Layer { get; } = new(PadLayer.World, [PadLayer.Row(Act, "Act", ControllerButtons.A, More, "More") with { AtRelease = true },
         PadLayer.Row(PadLayer.Back, "Drop target", ControllerButtons.B), PadLayer.Row(Weapon, Ready, ControllerButtons.LB), PadLayer.Row(Previous, "Previous", ControllerButtons.DpadLeft) with { Quiet = true }, PadLayer.Row(Next, "Next", ControllerButtons.DpadRight),
+        // With a target chosen the line has no room for it: A, B, LB, Nearby and Companions are five.
+        PadLayer.Row(Other, "Next", ControllerButtons.DpadRight) with { Quiet = true },
         PadLayer.Row(Names, "Nearby", ControllerButtons.DpadUp), PadLayer.Row(Companions, "Companions", ControllerButtons.DpadDown),
         PadLayer.Row(Prowl, "Prowl", ControllerButtons.L3) with { Quiet = true }, PadLayer.Row(Gait, "Walk or run", ControllerButtons.L3) with { Quiet = true },
         PadLayer.Row(Zoom, "Zoom", ControllerButtons.R3, Centre, "Centre") with { Quiet = true },
@@ -121,7 +123,9 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
         Act => port.Target is not null && port.Word.Acts,
         More => port.Target is not null,
         PadLayer.Back => port.HeroWalks || port.Target is not null,
-        Previous or Next => port.HasOthers,
+        Previous => port.HasOthers,
+        Next => port.HasOthers && port.Target is null,
+        Other => port.HasOthers && port.Target is not null,
         Names => port.HasNear,
         Weapon => host.MayTurnWeapon,
         Companions => port.HasCompanions,
@@ -145,7 +149,7 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
             case Act: port.Press(PadTargetOrder.Act); break;
             case More: port.OpenMenu(true); break;
             case Previous: port.Step(-1); break;
-            case Next: port.Step(1); break;
+            case Next or Other: port.Step(1); break;
             case Names: port.OpenNames(); break;
             case Weapon: if (_waits <= 0) host.TurnWeapon(); break;
             case Companions: port.OpenCompanions(); break;

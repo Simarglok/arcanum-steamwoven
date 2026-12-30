@@ -254,7 +254,7 @@ public sealed partial class PadTurnTests
     // The menu of a target whose skills all take four points of their own.
     private static PadTargetEntry Entry(PadTargetOrder order, PadTurnMenu menu, int? act = null) => PadTurnWords.Entries(new(new(ObjectPressBranch.Inventory, HeroClickGoal.UseContainer))
     {
-        Points = act, Lock = new(Points: 4), LockMyself = new(Points: 4), Pocket = new(Points: 4), Trap = new("Virgil", Points: 4), TrapMyself = new(Points: 4), FromHere = true,
+        Points = act, Lock = new(Points: 4), LockMyself = new(Points: 4), Pocket = new(Points: 4), Trap = new("Virgil", Points: 4), TrapMyself = new(Points: 4), FromHere = true, TakesOrders = true,
     }, menu).Single(entry => entry.Order == order);
 
     [TestMethod]
@@ -320,6 +320,7 @@ public sealed partial class PadTurnTests
         Assert.AreEqual((true, "too few points"), Told(Entry(PadTargetOrder.FromHere, new(refused))), "without walking up it is what A does");
         Assert.AreEqual("too few points", new PadTurnMenu(null, Attack: refused).Refuses(PadTargetOrder.Attack));
         Assert.IsNull(new PadTurnMenu(fight.Plan.Use("thing", HeroClickGoal.UseContainer)).Refuses(PadTargetOrder.FromHere));
+        Assert.AreEqual((false, string.Empty), Told(Entry(PadTargetOrder.Orders, new(refused))), "a companion takes an order without points of the hero");
     }
 
     private static (bool, string) Told(PadTargetEntry entry) => (entry.Grey, entry.Detail);

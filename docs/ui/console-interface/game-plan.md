@@ -178,7 +178,7 @@ For a chance of success the word is "sure" at 100 and "too hard" at 0; for being
 | An order to one | **There**, all eight entries: `FollowerMenuChosen` | **Built.** Wait refuses for one whose mind is held, as now | [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617) |
 | Out of earshot | Followers farther than 10 cells hear nothing (`Reach`) | **Built:** the row says so, and the orders to one who hears nothing are grey | [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617) |
 | Order with a target or a place | **Built.** Was bound to the pointer. `TryPendingOrder(screen)`; `IssueAreaOrder` behind it takes a tile or a target. The waiting order was for one follower alone; now it can be for everyone | **Built** through the choice of a target | [#6610](https://github.com/Simarglok/arcanum-steamwoven/issues/6610), [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617) |
-| Orders in a round | **There** on the hero's own turn. **Differs:** walking is not refused | The game wins. **Built** on D-pad down; the page of the turn will need LT before it | [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617) |
+| Orders in a round | **There** on the hero's own turn. **Differs:** walking is not refused | The game wins. **Built** on LT and D-pad down, because down alone aims there, and in the menu of a companion; the hero keeps his points and his turn | [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617) |
 
 ## HUD and menus
 

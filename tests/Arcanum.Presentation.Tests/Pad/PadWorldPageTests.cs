@@ -135,7 +135,7 @@ public sealed class PadWorldPageTests
         Assert.AreEqual(0, port.Done.Count, "without a hero who can act there is nothing to ready");
         Assert.IsFalse(pad.Prompts.Contains("LB", StringComparison.Ordinal));
         (port.MayTurnWeapon, port.HasOthers, port.HasNear) = (true, true, true);
-        Assert.AreEqual("A Talk, B Drop target, LB Weapon ready, D-pad Right Next, D-pad Up Nearby", pad.Prompts);
+        Assert.AreEqual("A Talk, B Drop target, LB Weapon ready, D-pad Up Nearby", pad.Prompts);
         pad.Press(ControllerButtons.LB);
         StringAssert.Contains(pad.Prompts, "LB Weapon away");
         pad.Press(ControllerButtons.LB);
@@ -314,8 +314,12 @@ public sealed class PadWorldPageTests
         Assert.AreEqual("A Talk, B Drop target, D-pad Down Companions", pad.Prompts);
         pad.Press(ControllerButtons.DpadDown);
         CollectionAssert.AreEqual(new[] { "companions" }, port.Done);
-        (port.HasOthers, port.HasNear) = (true, true);
+        (port.HasOthers, port.HasNear, port.MayTurnWeapon) = (true, true, true);
         Assert.AreEqual("", string.Join("; ", PadLayerCheck.Faults(port.Page!)), "there is room for every prompt");
+        Assert.AreEqual("A Talk, B Drop target, LB Weapon ready, D-pad Up Nearby, D-pad Down Companions", pad.Prompts);
+        port.Target = null;
+        Assert.AreEqual("", string.Join("; ", PadLayerCheck.Faults(port.Page!)), "and without a target");
+        Assert.AreEqual("LB Weapon ready, D-pad Right Next, D-pad Up Nearby, D-pad Down Companions", pad.Prompts);
     }
 
     [TestMethod]
@@ -325,7 +329,7 @@ public sealed class PadWorldPageTests
         pad.Press(ControllerButtons.DpadRight);
         Assert.AreEqual(0, port.Done.Count, "nobody else is near");
         (port.HasOthers, port.HeroWalks) = (true, true);
-        Assert.AreEqual("A Talk, B Stop, D-pad Right Next", pad.Prompts);
+        Assert.AreEqual("A Talk, B Stop", pad.Prompts);
         pad.Press(ControllerButtons.DpadRight, ControllerButtons.DpadLeft, ControllerButtons.B, ControllerButtons.B, ControllerButtons.B);
         CollectionAssert.AreEqual(new[] { "next", "previous", "stop", "drop" }, port.Done, string.Join(",", port.Done));
     }

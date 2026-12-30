@@ -419,7 +419,7 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **A covered target** stays for 0.5 s after another body hides it (`PadTargetWeights.CoveredSeconds`), unless the hero, steered by the stick, faces another that is clearly better, as beside a target in view; one that is gone, dead, hidden or out of reach is lost at once.
 - **The plate** (`PadPlate`) covers neither the target, the hero, a text over a head nor the pad's HUD (its usual places, `PadWorldPage.HudPlaces`, and what it shows now) nor what a refused page tells, and keeps its side while that fits: over the target, over what stands there, under it, right, left.
 - **Cost** in a debug build in the town: 0.04 to 0.1 ms a frame. The word is asked again every 0.1 s and at once when the target, his death, the combat mode or the turn changes, because at a body the question takes 0.4 to 0.6 ms.
-- **NOT READY:** D-pad down, the orders to followers, has no row yet ([#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617)).
+- **Prompts:** five at most. "Next" stands in the line while nothing is chosen; with a target the D-pad goes on all the same, and the line names A, B, LB, Nearby and, while somebody follows, Companions.
 - **Check:** `./arcanum smoke pr --stages pad-target`; `--env ARC_PAD_TARGET_CAPTURE=PREFIX` saves pictures, `ARC_PAD_TARGET_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_TARGET_HD=1` draws its interface in HD.
 
 #### Typing (ARC-GPAD-6623)
@@ -499,8 +499,8 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **By rule mode:** the order of turns stands in the middle above under the Steamwoven rules and nowhere in Original (`TurnOrderListHidden`); in Original the chance is the number of the original's panel, which knows no part of the body, and a fast walk ends after one row of cells.
 - **Cost:** the search for the reach takes about 3 ms a frame, and the reach is drawn when it is whole; the plan is asked again when something changed, else every 0.25 s.
 - **Code:** `PadTurnPage` (buttons and picture), `PadTurnChoice` (what is meant and what A does, without Godot), `ViewerPadTurn` (what the running game says).
-- **NOT READY:** orders to followers in a round are [#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617).
-- **Check:** `./arcanum smoke pr --stages pad-turn` plays a fight in both rule modes, normal and fast; `--env ARC_PAD_TURN_CAPTURE=PREFIX` saves pictures, `ARC_PAD_TURN_SIZE=1920x1080` lays the game out for a size. Without Godot: `PadTurnTests`, `PadTurnPageTests`.
+- **Orders to companions** are at LT and D-pad down, because down alone aims, and at "Give an order" in the menu of a companion the marker stands on. They take none of the hero's points and leave him his turn ([the page](#the-companions-and-their-orders-arc-gpad-6617)).
+- **Check:** `./arcanum smoke pr --stages pad-turn` plays a fight in both rule modes, normal and fast; `--env ARC_PAD_TURN_CAPTURE=PREFIX` saves pictures, `ARC_PAD_TURN_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_TURN_HD=0` draws it without HD. Without Godot: `PadTurnTests`, `PadTurnPageTests`.
 
 #### Weapon ready, and the fight without rounds (ARC-GPAD-6616)
 
@@ -529,7 +529,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 
 #### The companions and their orders (ARC-GPAD-6617)
 
-- **D-pad down** opens the page (`PadCompanionsPage`) over the world, which stands still; LT and D-pad down does the same. Both work in a turn too; once the page of the turn is built, down alone aims there and LT and down still opens the companions. It opens while somebody follows the hero, or waits near enough to be called.
+- **D-pad down** opens the page (`PadCompanionsPage`) over the world, which stands still; LT and D-pad down does the same. In [the turn](#the-turn-arc-gpad-6615) down alone aims, so there LT and down opens it. It opens while somebody follows the hero, or waits near enough to be called.
 - **Who** stands at the left: "Everyone", then the companions in the order of the portraits (`QueryParty().Followers`), the summoned ones too, each with health and fatigue as number and column, "down", "poisoned" and "too far to hear" (over 10 cells). D-pad left and right choose one.
 - **What** stands at the right in the words of the game's own menu (`mes/follower_ui.mes`; a row it does not have is missing here too). Up and down choose, A orders and closes the page, B goes back.
 
@@ -538,7 +538,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 | Walk, Attack | F1, F2; the menu at the portrait | the choice of a target | the choice of a target |
 | Stay Close, Spread Out, Back Off | F3, F4, F5; the menu | at once | at once |
 | Follow | F6, in Steamwoven alone | at once, those who wait nearby too; not there under the Original rules | the game has none |
-| Wait, Inventory, Character Sheet | the menu | grey, "choose one" | at once; the window opens |
+| Wait, Inventory, Character Sheet | the menu | grey, "choose one" | at once; the belongings open as [their page](#the-exchange-screen-arc-gpad-6606), the sheet as the page Character |
 | Leave, move and the other typed words | the typed order | keyboard only | keyboard only |
 | Talk | a click on the portrait | | A at the companion in the world |
 

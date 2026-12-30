@@ -27,7 +27,7 @@ public partial class ViewerToolsApp
     /// <summary>
     /// The native stage "pad-turn" (only when named, with a hero, on a map with a monstrous NPC): a whole turn-based fight with a simulated pad, in both rule modes, normal and fast. The marker goes by cells and the hero to it for the
     /// points that were told, a way that is too long ends on the last cell they pay for and the turn goes on, the D-pad chooses the foe and the part of the body, A strikes, LB asks and ends the turn, in another's turn A does nothing,
-    /// and the foe falls. After them a fight without rounds (<see cref="PadFightWithoutRoundsAsync"/>). ARC_PAD_TURN_CAPTURE=PREFIX (with a window) saves the pictures of the sizes of the handhelds.
+    /// and the foe falls. After them a fight without rounds (<see cref="PadFightWithoutRoundsAsync"/>). ARC_PAD_TURN_CAPTURE=PREFIX (with a window) saves the pictures of the sizes of the handhelds; ARC_PAD_TURN_HD=0 draws them without HD.
     /// </summary>
     private async Task RunPadTurnStageAsync()
     {
@@ -125,7 +125,7 @@ public partial class ViewerToolsApp
                 sized = true;
                 if (_hud is not null) _hud.Visible = false;
                 var size = System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_SIZE")?.Split('x').Select(int.Parse).ToArray() ?? [1280, 800];
-                await HdScreenAsync(_gameBarPanel!, Go, PadTurnRequire, new(size[0], size[1]), HdScreen.Full, true);
+                await HdScreenAsync(_gameBarPanel!, Go, PadTurnRequire, new(size[0], size[1]), HdScreen.Full, System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_HD") != "0");
             }
             session.AssignHotkey(session.Version, 0, HotkeyEntry.ForSpell(15)); session.AssignHotkey(session.Version, 1, HotkeyEntry.ForSkill(SkillBarButton.Prowling));
             foreach (var (by, fast) in new[] { (RuleMode.Steamwoven, false), (RuleMode.Original, true), (RuleMode.Original, false), (RuleMode.Steamwoven, true) })

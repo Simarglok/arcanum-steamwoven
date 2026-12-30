@@ -253,13 +253,13 @@ public readonly record struct PadTurnMenu(PadTurnPlan? Act, PadTurnPlan? Attack 
         PadTargetOrder.FromHere when Act is { Way.Length: 0 } => Act, _ => null,
     };
 
-    /// <summary>Why the order is not given now; null when it may be. To look and to draw a thing nearer take nothing.</summary>
+    /// <summary>Why the order is not given now; null when it may be. To look, to draw a thing nearer and to order a companion take nothing.</summary>
     public string? Refuses(PadTargetOrder order) => PlanOf(order) switch
     {
         { Order: PadTurnOrder.Act } => null,
         { Order: PadTurnOrder.Nearer } => PadTurnWords.TooFar + (order == PadTargetOrder.Act ? ", A goes nearer" : string.Empty),
         { End: PadTurnEnd.OutOfPoints or PadTurnEnd.KnockedOut } => PadTurnWords.FewPoints,
-        null when order is PadTargetOrder.Look or PadTargetOrder.Pull or PadTargetOrder.FromHere => null,
+        null when order is PadTargetOrder.Look or PadTargetOrder.Pull or PadTargetOrder.FromHere or PadTargetOrder.Orders => null,
         null when order == PadTargetOrder.Attack => PadTurnWords.GoFirst,
         _ => PadTurnWords.NotNow,
     };

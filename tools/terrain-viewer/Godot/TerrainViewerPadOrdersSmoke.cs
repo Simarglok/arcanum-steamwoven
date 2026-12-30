@@ -14,7 +14,7 @@ public partial class ViewerToolsApp
 {
     /// <summary>
     /// The companions and their orders by the pad, in both rule modes and with HD on and off: the row of all as the portraits have it, each order with the state it leaves, the choice of a target for everyone and for one, the windows, who is too far to hear, the way
-    /// over LT, the menu of a target and an order in the hero's turn of a round. ARC_PAD_ORDERS_CAPTURE=PREFIX (with a window) saves pictures at 1920 x 1080 and 1280 x 800.
+    /// over LT, the menu of a target and an order in the hero's turn of a round. ARC_PAD_ORDERS_CAPTURE=PREFIX (with a window) saves pictures at 1920 x 1080 and 1280 x 800, with HD on and off.
     /// </summary>
     private async Task PadOrdersAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> shift)
     {
@@ -34,6 +34,8 @@ public partial class ViewerToolsApp
         // The page with this one chosen and the focus on the order, by the pad alone.
         async Task Go(string? who, string order)
         {
+            // On the page of the turn the D-pad down alone aims.
+            if (layers.Top is PadTurnPage) await PadTriggerAsync(JoyAxis.TriggerLeft, frames);
             await press(JoyButton.DpadDown);
             require(Opened() && layers.Focus == PadCompanionsPage.First, "the D-pad down opens the companions: " + All());
             var page = (PadCompanionsPage)layers.Top;
@@ -104,7 +106,7 @@ public partial class ViewerToolsApp
                 await press(JoyButton.B);
                 require(PadWorldShown(), $"{look}: B leaves them: {All()}");
                 await Order(one, nameof(FollowerMenuItem.CharacterSheet)); await frames(3);
-                require(WindowOpen(InterfaceMode.Character), $"{look}: the sheet opens: {All()}");
+                require(WindowOpen(InterfaceMode.Character) && _sheetNpc?.Entity == one && layers.Top is PadCharacterPage && _pad.Canvas is { Visible: true }, $"{look}: his sheet opens on the page of the pad: {All()}");
                 await press(JoyButton.B); await frames(2);
                 require(PadWorldShown(), $"{look}: B leaves it: {All()}");
 
@@ -120,7 +122,7 @@ public partial class ViewerToolsApp
             session.SelectRules(RuleMode.Steamwoven); await frames(2);
             await PadOrdersNearAndFarAsync(require, frames, press, one, Body, Place, Go, The, All);
             await PadOrdersAttackAsync(require, frames, press, one, Body, Order, All);
-            await PadOrdersInRoundAsync(require, frames, one, Order, All);
+            await PadOrdersInRoundAsync(require, frames, press, one, Body, Order, All);
             if (System.Environment.GetEnvironmentVariable("ARC_PAD_ORDERS_CAPTURE") is { Length: > 0 } prefix) await PadOrderCapturesAsync(prefix, require, frames, press, one, Body, Place, Go);
             GD.Print($"pad orders: companions={joined.Count}");
         }
@@ -187,8 +189,8 @@ public partial class ViewerToolsApp
         finally { CancelPendingOrder("the stage goes on"); _aiForSmoke = ai; await frames(2); }
     }
 
-    // An order in the hero's own turn, and none in another's.
-    private async Task PadOrdersInRoundAsync(Action<bool, string> require, Func<int, Task> frames, string one, Func<string?, string, Task> order, Func<string> all)
+    // An order in the hero's own turn, on the page of the turn, leaves him his points and his turn; there is none in another's. B ends the round, and the companion follows on.
+    private async Task PadOrdersInRoundAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, string one, Func<AreaCompanion> body, Func<string?, string, Task> order, Func<string> all)
     {
         var (session, turns, ai) = (_areaSession!, _turnBasedSetting, _aiForSmoke);
         _turnBasedSetting = _aiForSmoke = true;
@@ -208,16 +210,47 @@ public partial class ViewerToolsApp
             for (var i = 0; i < 120 && !Heros(); i++) Step();
             require(Heros(), $"the hero's turn: {session.QueryCombatRound()?.Actor}");
             await frames(8);
+            var (layers, turn, world) = (_pad.Layers, _pad.Turn, _pad._world);
+            var (points, starts) = (session.QueryCombatRound()!.ActionPoints, session.QueryCombatSubturnStarts());
+            bool Kept() => Heros() && session.QueryCombatRound()!.ActionPoints == points && session.QueryCombatSubturnStarts() == starts;
+            require(layers.Top is PadTurnPage, "the page of the turn: " + all());
+            await press(JoyButton.DpadDown);
+            require(layers.Top is PadTurnPage, "the D-pad down alone opens nothing there: " + all());
+            // The marker goes to him, and his menu leads to his orders.
+            var hero = ActorCell()!.Value;
+            require(world.Things.Any(thing => thing.Key == body().Key), "he is in view: " + all());
+            var goal = world.Things.First(thing => thing.Key == body().Key).Cell;
+            // frames: one step for each cell to him at most
+            for (var i = 0; i < 12 && world.Target?.Key != body().Key; i++)
+            {
+                var from = world.Meant?.Thing.Cell ?? turn.Choice.Marker ?? hero;
+                turn.MoveMarker(Enum.GetValues<NeighborDirection>().Single(to => PadTarget.Vector(to) == (Math.Sign(goal.X - from.X), Math.Sign(goal.Y - from.Y))));
+                await frames(2);
+            }
+            require(world.Target?.Key == body().Key, $"the marker means him: {world.Target?.Name}, marker {turn.Choice.Marker}, he at {goal} {all()}");
+            world.OpenMenu(true); await frames(2);
+            require(world.Entries.Any(entry => entry is { Order: PadTargetOrder.Orders, Grey: false }), "his menu has the orders in the turn too: " + string.Join(", ", world.Entries.Select(entry => $"{entry.Order} {entry.Detail}")));
+            world.Focus(PadTargetOrder.Orders); await frames(2); await press(JoyButton.A);
+            require(layers.Top is PadCompanionsPage { Who: { } who } && who == one, "they open with him chosen: " + all());
+            await press(JoyButton.B); await press(JoyButton.B);
+            require(layers.Top is PadTurnPage && Kept(), "B leads back into the turn: " + all());
             await order(one, nameof(FollowerMenuItem.SpreadOut));
-            require(session.QueryCompanion(one).SpreadOut && Heros(), "an order works in the hero's turn: " + all());
+            require(session.QueryCompanion(one).SpreadOut && Kept(), "an order works in the hero's turn: " + all());
             await order(null, nameof(FollowerMenuItem.StayClose));
-            require(!session.QueryCompanion(one).SpreadOut && Heros(), "and one to everyone: " + all());
+            require(!session.QueryCompanion(one).SpreadOut && Kept() && layers.Top is PadTurnPage, "and one to everyone: " + all());
             HeroCombat.EndSubturn();
             for (var i = 0; i < 40 && !Another(); i++) Step();
             require(Another(), "the companion has a turn too: " + all());
             await frames(1); _pad.OpenCompanions(one);
             require(Another() && _pad.Layers.Top is PadCompanionsPage && _pad.Layers.Top.Elements().Where(element => element.List == "orders").All(element => element is { Grey: true, Detail: "not your turn" }), "in another's turn every order is grey: " + all());
             _pad.Layers.Close(PadCompanionsPage.Id);
+            // frames: the turns before the hero's own, each step on the stage's own clock
+            for (var i = 0; i < 120 && !Heros(); i++) Step();
+            // frames: the time an early press does not count, and more
+            for (var i = 0; i < 40 && !layers.Prompts(GlyphFamily.Xbox).Any(prompt => prompt.Line == "B " + PadWorldPage.Away); i++) await frames(1);
+            require(layers.Prompts(GlyphFamily.Xbox).Any(prompt => prompt.Line == "B " + PadWorldPage.Away), "nobody fights, so B puts the weapon away: " + all());
+            await press(JoyButton.B);
+            require(!HeroInCombatMode && session.QueryCombatRound() is null && PadWorldShown() && session.QueryCompanion(one).Standing == CompanionStanding.Following, "the round is over and he follows: " + all());
         }
         finally { if (HeroInCombatMode) ToggleCombatMode(); session.EndCombatRound(session.Version); (_turnBasedSetting, _aiForSmoke) = (turns, ai); await frames(2); }
     }
@@ -229,15 +262,15 @@ public partial class ViewerToolsApp
         if (_hud is not null) _hud.Visible = false;
         try
         {
-            foreach (var size in new[] { new Vector2I(1920, 1080), new Vector2I(1280, 800) })
+            foreach (var (size, hd) in new[] { new Vector2I(1920, 1080), new Vector2I(1280, 800) }.SelectMany(size => new[] { (size, true), (size, false) }))
             {
-                await HdScreenAsync(_gameBarPanel!, frames, require, size, HdScreen.Full);
+                await HdScreenAsync(_gameBarPanel!, frames, require, size, HdScreen.Full, hd);
                 place(body().Grid.State.CommittedCell); await frames(4);
                 async Task Save(string part)
                 {
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     using var image = GetViewport().GetTexture().GetImage();
-                    var path = System.IO.Path.GetFullPath($"{prefix}-{size.X}x{size.Y}-{part}.png");
+                    var path = System.IO.Path.GetFullPath($"{prefix}-{size.X}x{size.Y}-{(hd ? "hd" : "original")}-{part}.png");
                     require(image.SavePng(path) == Error.Ok, "saved " + path);
                     GD.Print("pad orders capture " + path);
                 }
