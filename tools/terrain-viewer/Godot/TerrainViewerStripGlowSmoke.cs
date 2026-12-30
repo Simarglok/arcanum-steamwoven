@@ -25,9 +25,12 @@ public partial class ViewerToolsApp
 
     private int _glowTurn;
 
+    // The checks of the still light have the movement off. (ARC-UI-6780)
+    private bool _glowAlive;
+
     private void GlowSettings(bool hd, bool glow)
     {
-        _gameSettings = _gameSettings with { HdInterface = hd, HdEffects = _gameSettings.HdEffects with { Glow = glow, Strength = _glowStrength } };
+        _gameSettings = _gameSettings with { HdInterface = hd, HdEffects = _gameSettings.HdEffects with { Glow = glow, Strength = _glowStrength, Animation = _glowAlive } };
         SyncInterfaceHd();
     }
 
@@ -47,7 +50,7 @@ public partial class ViewerToolsApp
     private async Task CheckStripLevelsAsync(AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require)
     {
         var (saved, shown) = (_gameSettings, panel.ExperienceShownForSelfTest());
-        require(!AreaGameSettings.Defaults.HdEffects.Glow, "the glow is off by default");
+        require(AreaGameSettings.Defaults.HdEffects is { Glow: true, Animation: true }, "the glow and the movement are on by default");
         var strip = GlowStrip(panel);
         var gauges = _heroGauges!;
         var half = new AreaLife(20, 45, 10, 39, 0);
@@ -90,7 +93,7 @@ public partial class ViewerToolsApp
     private async Task GlowRestoreAsync(AreaGameBarPanel panel, AreaExperienceStripView strip, AreaGameSettings saved, bool shown, Func<int, Task> frames)
     {
         strip.QueueFree();
-        _glowStrength = StripGlowStrength.Medium;
+        (_glowStrength, _glowAlive, StripGlow.Clock) = (StripGlowStrength.Medium, false, null);
         _gameSettings = saved;
         SyncInterfaceHd();
         panel.SetExperienceShownForSelfTest(shown);
@@ -160,6 +163,8 @@ public partial class ViewerToolsApp
                     for (var i = 0; i < x.Length; i++) if (x[i] != y[i]) count++;
                     return count;
                 }
+                // Only the living strip, for its clips and pictures.
+                if (System.Environment.GetEnvironmentVariable("ARC_STRIP_LIFE_ONLY") == "1") { await CheckStripLifeAsync(panel, strip, Strip, size, frames, require); continue; }
                 foreach (var (name, life, progress) in GlowStates)
                 {
                     using var off = await Shot("off", name, life, progress);
@@ -181,6 +186,7 @@ public partial class ViewerToolsApp
                 }
                 // The HD option is switched once a size: each switch reads the pack anew.
                 foreach (var (name, life, progress) in GlowStates) if (capture) (await Shot("original", name, life, progress)).Dispose();
+                await CheckStripLifeAsync(panel, strip, Strip, size, frames, require);
                 if (size == SteamwovenSizes()[0]) await RecordGlowAsync(panel, strip, frames, require);
             }
         }
@@ -221,12 +227,13 @@ public partial class ViewerToolsApp
         try
         {
             for (var round = 1; round <= 4; round++)
-                foreach (var phase in new[] { "off", "on-rest", "on-moving" })
+                foreach (var phase in new[] { "off", "on-rest", "alive-rest", "alive-low", "on-moving" })
                 {
-                    GlowSettings(true, phase.StartsWith("on", StringComparison.Ordinal));
+                    _glowAlive = phase.StartsWith("alive", StringComparison.Ordinal);
+                    GlowSettings(true, phase != "off");
                     panel.Relayout();
                     strip.Kit = panel._experience.Kit;
-                    GlowShow(panel, strip, GlowFull, 223, atOnce: true);
+                    GlowShow(panel, strip, phase == "alive-low" ? new(5, 45, 4, 39, 0) : GlowFull, 223, atOnce: true);
                     await frames(30);
                     var (times, writes) = (new List<double>(), panel._glow.Writes);
                     work.Clear();
