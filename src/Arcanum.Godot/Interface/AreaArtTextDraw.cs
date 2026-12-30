@@ -33,6 +33,11 @@ public sealed class AreaArtFontFace
     private readonly Dictionary<(int Frame, AreaArtTextBlend Blend, int ScaleMilli, int Phase), AreaGlyphCopy?> _placeCopies = [];
     private readonly List<int> _placeScales = [];
 
+    // The pictures of the letters past the font among the original's own pixels (AreaArtLetterFont).
+    private readonly Dictionary<(int Frame, AreaArtTextBlend Blend), Texture2D?> _letterTextures = [];
+
+    static AreaArtFontFace() => AreaArtLetterFont.Install();
+
     public AreaArtFontFace(IReadOnlyList<AreaInterfaceFrame> frames)
     {
         _frames = frames ?? throw new ArgumentNullException(nameof(frames));
@@ -47,12 +52,29 @@ public sealed class AreaArtFontFace
         if (!_hdTextTarget || AreaHdText.Source is not AreaHdTextFont { Active: true } font)
         {
             if (_hdTextFor is not null) { _hdTextFor = null; _hdTextTextures.Clear(); _hdTextCopies.Clear(); _hdTextScales.Clear(); }
-            return null;
+            return LetterGlyph(frame);
         }
         if (!ReferenceEquals(_hdTextFor, font)) { _hdTextFor = font; _hdTextTextures.Clear(); _hdTextCopies.Clear(); _hdTextScales.Clear(); }
         // a frame the font lacks draws the original's glyph without touching the cache of the others (review)
-        if (font.Glyph(frame) is not { Rgba: not null } glyph) return null;
+        if (font.Glyph(frame) is not { Rgba: not null } glyph) return LetterGlyph(frame);
         return glyph;
+    }
+
+    // A letter past the font beside HD glyphs, drawn as they are; null for a frame of the font and while the text is in the original's pixels.
+    private AreaHdTextGlyph? LetterGlyph(int frame) =>
+        AreaArtLetters.Beyond(frame) && AreaArtLetterFont.Smooth(_frames) && AreaArtLetterFont.Hd(_frames)?.Glyph(frame) is { Rgba: not null } glyph ? glyph : null;
+
+    // The same letter beside the original's glyphs: a picture of one pixel to the original's pixel, scaled with them.
+    private Texture2D? LetterTexture(int frame, AreaArtTextBlend blend)
+    {
+        if (_letterTextures.TryGetValue((frame, blend), out var known)) return known;
+        Texture2D? texture = null;
+        if (AreaArtLetterFont.For(_frames)?.Pixels(frame) is { } art)
+        {
+            using HeldImage image = Image.CreateFromData(art.Width, art.Height, false, Image.Format.Rgba8, AreaArtTextRules.LayerPixels(art.Rgba, blend));
+            texture = ImageTexture.CreateFromImage(image);
+        }
+        return _letterTextures[(frame, blend)] = texture;
     }
 
     public AreaArtFont Font { get; }
@@ -81,6 +103,7 @@ public sealed class AreaArtFontFace
     {
         // ARC-UI-4283: the text font with the HD text font on.
         if (HdTextGlyph(frame) is { } text) return HdTextTexture(frame, blend, text);
+        if (AreaArtLetters.Beyond(frame)) return LetterTexture(frame, blend);
         if (PlaceGlyph(frame, blend) is { } own) return PlaceTexture(frame, blend, own);
         // ARC-UI-2795: the additive blend (the inventory windows' counts, font flag 0x10) draws the same HD coverage frame, as the glyph pixel added instead of covering.
         if (blend is AreaArtTextBlend.Coverage or AreaArtTextBlend.Additive && HdTexture(frame, blend) is { } hd) return hd;
@@ -97,6 +120,7 @@ public sealed class AreaArtFontFace
     public Rect2? PlaceBox(int frame, AreaArtTextBlend blend)
     {
         const float raster = AreaHdPlaceFont.Raster;
+        if (AreaArtLetters.Beyond(frame)) return null;
         return PlaceGlyph(frame, blend) is { } own ? new Rect2(own.Left / raster, own.Top / raster, own.Width / raster, own.Height / raster) : null;
     }
 
@@ -159,7 +183,7 @@ public sealed class AreaArtFontFace
     }
 
     /// <summary>True when <paramref name="frame"/> draws its HD coverage frame now (the switch is on and the pack holds a valid entry).</summary>
-    public bool IsHd(int frame) => HdTextGlyph(frame) is not null || PlaceGlyph(frame, AreaArtTextBlend.Coverage) is not null || HdTexture(frame, AreaArtTextBlend.Coverage) is not null;
+    public bool IsHd(int frame) => HdTextGlyph(frame) is not null || !AreaArtLetters.Beyond(frame) && (PlaceGlyph(frame, AreaArtTextBlend.Coverage) is not null || HdTexture(frame, AreaArtTextBlend.Coverage) is not null);
 
     // The glyph's HD frame as a premultiplied coverage layer (the HD pixels are grey with alpha 255 on ink: LayerPixels gives (w, w, w, w)),
     // decoded once per pack and frame; null while Legacy draws. Dropped when the pack or the switch changes.
@@ -214,6 +238,7 @@ public sealed class AreaArtFontFace
     {
         // ARC-UI-4283: the HD text font's glyph at every Steamwoven step is the area average of its tenfold picture at the exact device size (a box filter, no bilinear skip of texels).
         if (HdTextGlyph(frame) is { } text) return HdTextCopy(frame, blend, deviceScale, text);
+        if (AreaArtLetters.Beyond(frame)) return null;
         if (PlaceGlyph(frame, blend) is { } own) return PlaceCopy(frame, blend, deviceScale, phase, own);
         var strength = PackLook?.Gain ?? 1f;
         if (blend is not (AreaArtTextBlend.Coverage or AreaArtTextBlend.Additive) || !HdPackNow(out var pack)

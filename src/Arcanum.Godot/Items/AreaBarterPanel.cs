@@ -1,6 +1,8 @@
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Pad;
 using Arcanum.Session;
+using Arcanum.Simulation.Equipment;
 using Arcanum.World;
 using Godot;
 
@@ -16,7 +18,7 @@ namespace Arcanum.TerrainViewer;
 /// ARC-UI-069: the opening shop's docked window shows the original look too, at the menu screen's (0, 41) between the shop's strips, without
 /// the round view or its release (the main menu is up, IW33, IW34) and without the switch.
 /// </summary>
-public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
+public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost, IPadExchangeWindow
 {
     internal PanelContainer _panel = null!;
     private Label _header = null!;
@@ -292,11 +294,52 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
     /// the diagnostic window only).</summary>
     public void Open(AreaBarterView view, string? message = null, (AreaInventoryView Inventory, AreaBarterFrame Frame)? art = null)
     {
+        _openings++;
         _area.ResetStill(); _area.ResetLoot(); Show(); Render(view, message, art);
     }
 
     /// <summary>ARC-SCRIPT-3603 (0x575770): the item held on this window's cursor goes back; it never left its place.</summary>
     public void PutBackHeld() => _area.PutBack();
+
+    /// <summary>The merchant's word for the thing the pointer, or the focus of the pad, came to rest on; null is none.</summary>
+    internal void Rest(AreaBarter barter, AreaBarterText text, string? item)
+    {
+        Rests++;
+        _area.Rested(item);
+        if (barter.Hover(item) is not { } quote || quote == text.Quote && quote == text.Message) return;
+        text.Say(quote);
+        ShowQuote(quote);
+    }
+
+    /// <summary>How often something came to rest here.</summary>
+    internal int Rests { get; private set; }
+
+    /// <summary>The merchant's answer to a stake for the thing, before it is made; the bet box shows it too.</summary>
+    internal AreaBarterGambleCheck AskBet(AreaBarter barter, AreaBarterText text, string item)
+    {
+        var check = barter.CheckGamble(item);
+        text.Say(check.Text);
+        ShowQuote(check.Text);
+        SetGambleGate(check.Allowed);
+        return check;
+    }
+
+    private int _openings;
+    int IPadThingsWindow.Openings => _openings;
+    AreaInventoryView? IPadThingsWindow.CurrentView => ArtView;
+    AreaInventoryTexts IPadThingsWindow.Texts => _look?.Texts ?? AreaInventoryTexts.Project("no look");
+    string IPadThingsWindow.Told => _message.Text;
+    void IPadThingsWindow.Leave() => CloseRequested?.Invoke();
+
+    string IPadExchangeWindow.Exchange(PadExchangeOrder order, string item, EquipmentSlot? slot)
+    {
+        if (!IsOpen) return string.Empty;
+        // What the mouse left on its cursor goes back first.
+        PutBackHeld();
+        if (order == PadExchangeOrder.Arrange) { SoundRequested?.Invoke(AreaGameBarLayout.ReleaseSound); ArrangeRequested?.Invoke(); }
+        else if (PadExchangeReleases.Of(order, trade: true, item, slot) is { } release) DropRequested?.Invoke(release);
+        return _message.Text;
+    }
 
     public void CloseView()
     {

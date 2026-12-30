@@ -51,7 +51,7 @@ public sealed partial class GameSessionOwner
     }
 
     // A created critter's destroy is its removal; a placed NPC of the active map holds the destroy as a map change.
-    private bool ScriptDestroyed(string entity) =>
+    internal bool ScriptDestroyed(string entity) =>
         SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter && _inventory.Objects.CreatedObject(entity) is null
         || PlacedDestroyed(entity);
 

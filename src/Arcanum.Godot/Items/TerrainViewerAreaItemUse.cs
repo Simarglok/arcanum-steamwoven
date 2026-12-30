@@ -13,7 +13,7 @@ namespace Arcanum.TerrainViewer;
 // as user and target, the use icon with the hero as target only while Shift is held; both run the original's item use (0x462CC0,
 // AiExecutorRules.UseItemNow) over the hero's world below: read, heal with a healing kit, the item's magic through the cast host, spend
 // food and scrolls, 4 action points on the hero's turn of a round. ARC-UI-063: in the own window an item whose use is a throw takes the
-// map drop (flag 4) onto the game cursor (ViewerCursorItem).
+// map drop (flag 4) onto the game cursor (ViewerCursorItem). A quick slot uses its item the same way with the window closed (UseSlotItem).
 public partial class TerrainViewerApp
 {
     // The last use's branch and message (the self-test and the smoke read them).
@@ -31,52 +31,40 @@ public partial class TerrainViewerApp
     {
         _lastItemUse = null;
         if (!InventoryOpen || !InventoryActive) return;
-        var holder = _inventoryPanel!.Holder;
-        var session = _areaSession!;
-        var name = _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
-        var worn = session.QueryEquipment().Worn.Any(entry => entry.Entity == item);
-        AiItemUseStep? step = null;
-        var gate = AreaItemUseGate.NotUsable;
-        var factsRead = true;
-        string message;
-        if (source == AreaItemUseSource.RightClick && holder is not null) message = "nothing: a right click uses an item only in the hero's own window";
-        else if (_inventoryHost.UseFacts(session, item, _areaKitUse) is not { } facts) { message = $"not used: {name}'s use facts do not read here"; factsRead = false; }
-        else
-        {
-            gate = AreaItemUse.Gate(source, facts, worn, InTurnBasedRound, session.QueryCombatRound() is { Actor.IsHero: true });
-            switch (gate)
-            {
-                case AreaItemUseGate.Wearable: message = $"nothing: {name} is worn or has a wear location (a right click uses other items)"; break;
-                case AreaItemUseGate.NotUsable: message = $"not used: {name} cannot be used from the inventory"; break;
-                case AreaItemUseGate.NotHeroTurn: message = "not used: another critter has the turn"; break;
-                // ARC-UI-063: in the own window the use of a thrown item is the map drop onto the game cursor (IW6, IW17, IW18).
-                case AreaItemUseGate.Throw when holder is null: LiftToGameCursor(item, "use-icon"); return;
-                case AreaItemUseGate.Throw: message = $"not used: {name} is thrown (its use in a loot or steal window is NOT READY)"; break;
-                default:
-                    if (UseNotReady(item, facts) is { } notReady) { message = notReady; break; }
-                    var world = ItemAimHost.NewUse(facts);
-                    var used = AiExecutorRules.UseItemNow(world, AiSchedulerRules.Pc, item, AreaItemUse.Target(source, shift));
-                    step = used.Step;
-                    message = world.Message ?? StepText(used, name);
-                    GD.Print($"ARC-UI-025 use item={item} source={source} shift={shift} step={used.Step} charged={used.Charged} spent={used.Spent} " +
-                        $"aborted={world.Aborted} after={world.After?.ToString() ?? "-"}");
-                    _lastItemUse = (item, gate, step, message);
-                    // A read, a heal or armed lockpicks re-render or close the window themselves.
-                    if (world.After is { } after) { after(); return; }
-                    break;
-            }
-        }
-        // ARC-DEV-336: the log says whether the item's facts read (an item whose facts do not read is refused with the same gate as one without the use flag).
-        if (step is null) GD.Print($"ARC-UI-025 use item={item} source={source} gate={gate} facts={(factsRead ? "read" : "missing")}");
-        _lastItemUse = (item, gate, step, message);
-        _inventoryStatus = message;
-        if (InventoryOpen) _inventoryPanel.Render(InventoryView(holder), message);
-        SyncAreaInventory(); RefreshReadyStatus();
+        var ownWindow = _inventoryPanel!.Holder is null;
+        var used = ItemAimHost.UseInHand(item, source, shift, ownWindow);
+        // ARC-UI-063: in the own window the use of a thrown item is the map drop onto the game cursor (IW6, IW17, IW18).
+        if (used.Gate == AreaItemUseGate.Throw && ownWindow) LiftToGameCursor(item, "use-icon");
+        else ShowItemUse(item, used);
     }
 
-    private string? UseNotReady(string item, AreaItemUseFacts facts) => ItemAimHost.NotReady(item, facts);
+    /// <summary>A quick slot's use (0x54FCF0, HK1): the same use with no window. The original first takes the top interface mode off (0x551A80 with 0): an open cursor alone, else the open window; an item
+    /// on the cursor goes back.</summary>
+    private string UseSlotItem(string item, bool onHero)
+    {
+        const string why = "a quick slot's item is used";
+        if (InterfaceModes.IsTarget(_interfaceWindows.Stack.Current) || _pendingOrder is not null) CancelTargetModes(why); else CloseOtherInterfaceWindows();
+        PutBackGameCursorItem(why);
+        return UseItemFromSlot(item, onHero);
+    }
 
-    private static string StepText(AiItemUseResult used, string name) => AreaItemAimHost.StepText(used, name);
+    // The answer is the last word of the use: a cursor, a heal or lockpicks speak after it.
+    private string UseItemFromSlot(string item, bool onHero)
+    {
+        var used = ItemAimHost.UseInHand(item, AreaItemUseSource.QuickSlot, onHero);
+        var said = _portalNotice;
+        ShowItemUse(item, used);
+        return ReferenceEquals(said, _portalNotice) ? used.Message : _portalNotice;
+    }
+
+    // A read, a heal, a target choice or armed lockpicks show their own answer.
+    private void ShowItemUse(string item, HeroItemUse used)
+    {
+        _lastItemUse = (item, used.Gate, used.Step, used.Message);
+        if (used.After is { } after) { after(); return; }
+        TellItemUse(used.Message);
+        SyncAreaInventory(); RefreshReadyStatus();
+    }
 
     /// <summary>The drop icon or a Drop button: the item leaves the hero onto its tile (0x461A70, IW6).</summary>
     private void DropToGround(string item)
@@ -97,7 +85,7 @@ public partial class TerrainViewerApp
         {
             var triggers = ItemTriggersNow();
             var result = session.DropHeroItem(session.Version, item, facts, _inventoryHost.ItemScripts(session), triggers);
-            _lastGroundDrop = result;
+            _lastGroundDrop = result; _heroItems.Answers.Note(result);
             message = result.Disposition == GameSessionDisposition.Rejected ? $"not dropped: {DropRefusal(result.Failure)}"
                 : result.DeclinedBy is not null ? $"{name} stays: its drop script kept it" : $"dropped {name} on the ground";
             var placed = session.QueryPlacedItems().FirstOrDefault(entry => entry.Entity == item);

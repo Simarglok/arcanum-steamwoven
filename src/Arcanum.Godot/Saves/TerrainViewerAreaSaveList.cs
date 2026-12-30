@@ -36,8 +36,7 @@ public partial class TerrainViewerApp
     /// opens and takes its preview then (a headless run draws no frame and takes no preview, so it waits for the next process frame).</summary>
     private async void OpenSaveListAfterDraw(AreaSaveListMode mode)
     {
-        if (DisplayServer.GetName() == "headless") await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        else await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        await NextDrawnFrame();
         if (_exiting) return;
         OpenSaveList(mode);
         // A window that could not open gives the waiting menu back with the reason.
@@ -48,6 +47,9 @@ public partial class TerrainViewerApp
             RenderMainMenu(); RefreshReadyStatus();
         }
     }
+
+    private SignalAwaiter NextDrawnFrame() => DisplayServer.GetName() == "headless" ? ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame)
+        : ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
 
     private protected void OpenSaveList(AreaSaveListMode mode)
     {
@@ -258,9 +260,16 @@ public partial class TerrainViewerApp
     {
         if (MenuInputBlockedByFade) return;
         // ARC-UI-3512: only Cancel is checked here (this runs every frame); confirm and movement go through SaveListCommand.
-        if (intent.Cancel) { if (SaveListInputBlocked) return; if (!_saveList!.Cancel()) EndSaveList(); else _saveListPanel!.Render(_saveList, SelectedPreview()); }
+        if (intent.Cancel) CancelSaveList();
         else if (intent.Confirm) SaveListCommand(() => _saveList!.Confirm());
         else if (intent.MenuPressedDirection != 0) SaveListCommand(() => { _saveList!.Move(intent.MenuPressedDirection); return AreaSaveCommand.Nothing; });
+    }
+
+    /// <summary>The pad's way back: a question is answered no, otherwise the window closes.</summary>
+    private void CancelSaveList()
+    {
+        if (!SaveListOpen || SaveListInputBlocked) return;
+        if (!_saveList!.Cancel()) EndSaveList(); else _saveListPanel!.Render(_saveList, SelectedPreview());
     }
 
     private string AreaSaveListStatus() => !QuickKeysActive ? "" : SaveListOpen ? " | save list open: Escape closes"

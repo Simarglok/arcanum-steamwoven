@@ -149,8 +149,10 @@ public partial class TerrainViewerApp
     private protected long MessageLogNow => (long)Time.GetTicksMsec() + _messageClockShiftForSelfTest;
 
     /// <summary>ARC-UI-023: posts an entry to the message log and plays the sound its drawing plays (ML5).</summary>
-    private protected AreaMessagePost PostMessage(AreaMessageEntry entry, string what)
+    /// <param name="ofPointer">The entry explains what lies under the pointer: the HUD of the pad does not show it (ARC-GPAD-6599).</param>
+    private protected AreaMessagePost PostMessage(AreaMessageEntry entry, string what, bool ofPointer = false)
     {
+        if (!ofPointer) _pad.Hud.Tell(entry);
         var post = _messageLog.Post(entry, MessageLogNow);
         // ARC-DEV-051: a stored entry is a session event of the bug report's log.
         if (entry.Stored) BugReportLog.Process.Add(BugReportLineKind.Event, $"message log {entry.Kind}: {entry.Title} {entry.Line} {entry.Detail}");

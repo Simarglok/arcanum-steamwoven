@@ -12,20 +12,8 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What the item on the game cursor asks the client: the inventory window and its quantity question, the windows and the bars, whose turn it is, and the status lines. An answer is asked anew each time and never kept.</summary>
-internal interface ICursorItemPort
+internal interface ICursorItemPort : IInventoryWindowPort
 {
-    /// <summary>Whether the inventory window is open.</summary>
-    bool InventoryOpen { get; }
-    /// <summary>Whether a game with its inventories runs on the shown map.</summary>
-    bool InventoryActive { get; }
-    /// <summary>The partner of the open inventory window; null in the hero's own.</summary>
-    string? InventoryHolder { get; }
-    /// <summary>The inventory host, which reads the facts and names of items.</summary>
-    AreaInventoryHost? InventoryHost { get; }
-    /// <summary>The name tables; null before they are read.</summary>
-    ObjectDescriptionCatalog? Names { get; }
-    /// <summary>What the inventory window shows.</summary>
-    AreaInventoryView InventoryView(string? holder);
     /// <summary>The hero's own inventory is drawn again with the text in its status line.</summary>
     void ShowInventoryStatus(string text);
     /// <summary>The inventory window closes.</summary>
@@ -56,8 +44,6 @@ internal interface ICursorItemPort
     bool ThrowPlaying { get; }
     /// <summary>The status line of the map is written anew.</summary>
     void RefreshAreaStatus();
-    /// <summary>The status line of the program is written anew.</summary>
-    void RefreshReadyStatus();
 }
 
 // The item on the game cursor: what is held, how it is lifted, when it goes back and what sounds. The rules without the engine are Arcanum.World's AreaHeldThrow and Arcanum.Presentation's HeldCursorRelease; the throw is

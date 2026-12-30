@@ -125,6 +125,15 @@ public static class AreaRestRules
         return goOn ? AreaRestEnd.Continue : AreaRestEnd.Done;
     }
 
+    /// <summary>How many steps a rest of this code takes from the hour <paramref name="hourNow"/> on, by the end tests of <see cref="AfterStep"/>: from 7 until morning is a whole day. Null until healed, which no clock tells.</summary>
+    public static int? HoursOf(int code, int hourNow) => code switch
+    {
+        UntilHealed => null,
+        UntilMorning => (MorningHour - hourNow + 23) % 24 + 1,
+        UntilEvening => (EveningHour - hourNow + 23) % 24 + 1,
+        _ => code,
+    };
+
     /// <summary>The next step's code: a positive length counts down, the three codes stay.</summary>
     public static int NextCode(int code) => code > 1 ? code - 1 : code;
 

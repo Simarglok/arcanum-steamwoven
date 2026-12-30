@@ -72,6 +72,9 @@ public sealed class AreaItemService
     public ItemServiceKind Kind { get; }
     public AreaBarterMerchant Merchant => _barter.Merchant;
 
+    /// <summary>What the last rest or click did; null before the first.</summary>
+    public AreaItemServiceStep? Last { get; private set; }
+
     /// <summary>Whether the window opens: a living hero, as the original's open (only a null, dead or non-PC player refuses).</summary>
     public static bool HeroCanUse(GameSessionOwner session) => AreaBarter.HeroCanTrade(session);
 
@@ -193,7 +196,7 @@ public sealed class AreaItemService
     // The window's message is the step's text, or <paramref name="shown"/> where the line differs from what the step, the log and the diagnostic list say.
     private AreaItemServiceStep Report(AreaItemServiceStep step, string? shown = null)
     {
-        _message = shown ?? step.Text;
+        (_message, Last) = (shown ?? step.Text, step);
         return step;
     }
 

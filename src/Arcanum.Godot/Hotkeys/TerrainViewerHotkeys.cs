@@ -14,8 +14,8 @@ namespace Arcanum.TerrainViewer;
 // (a stand-in for the skill bar, which the viewer does not draw: the original drags from the bars, not from the recent-action buttons, HK13), Ctrl+Shift+1..0 empties the entry, and 1..0 while an item is held in the
 // inventory window drops it on the entry. A spell pressed in the spell pane and the palette's Prowl action (the skill bar's prowling
 // button) become the latest recent action (0x57EFA0). The activation carries out what the viewer has: a spell (the spell UI's activation),
-// an item's spell (its weapon wielded first), the four skill-bar buttons (prowling, pick pocket, disarm traps, the repair button's inventory window), and a weapon's or armour's hotkey wear;
-// the item use and the held cursor are not ready and say so. ARC-UI-1113: the pick pocket button arms the pick pocket's cursor.
+// an item's spell (its weapon wielded first), the four skill-bar buttons (prowling, pick pocket, disarm traps, the repair button's inventory window), a weapon's or armour's hotkey wear and
+// an item's use, the bag's own (UseSlotItem). ARC-UI-1113: the pick pocket button arms the pick pocket's cursor.
 public partial class TerrainViewerApp
 {
     private protected string? _hotkeyNotice;
@@ -45,10 +45,19 @@ public partial class TerrainViewerApp
                 : null;
             _hotkeyNotice = result is not { } done ? "no recent action to put on the bar" : $"hotkey {KeyName(slot)}: {done.Disposition} {done.Failure}";
             GD.Print($"ARC-UI-022 hotkey-set slot={slot} disposition={result?.Disposition.ToString() ?? "-"} failure={result?.Failure.ToString() ?? "-"} "
-                + $"entry={Describe(session.QueryHotkeys().Entries[slot])}");
+                + $"entry={session.QueryHotkeys().Entries[slot].Describe()}");
             RefreshAreaStatus();
             return true;
         }
+        PressHotkey(entry, dragged);
+        return true;
+    }
+
+    /// <summary>The press itself, the same for a key and for the pad: an entry of the bar, or without one the latest recent action.</summary>
+    /// <returns>What came of it; null when nothing was activated, which <see cref="_hotkeyNotice"/> explains.</returns>
+    private string? PressHotkey(int? entry, bool dragged = false)
+    {
+        var session = _areaSession!;
         // Another critter's turn ends the key handler for the digits (0x54DE50); the character A has no such test (HK8).
         var round = session.QueryCombatRound();
         var otherActs = entry is not null && InTurnBasedRound && round is not null && !round.Actor.IsHero;
@@ -57,10 +66,9 @@ public partial class TerrainViewerApp
         {
             _hotkeyNotice = otherActs ? "hotkey ignored: another critter's turn" : dragged ? $"hotkey {KeyName(entry!.Value)}: being dragged" : $"hotkey {(entry is { } e ? KeyName(e) : "A")}: empty";
             RefreshAreaStatus();
-            return true;
+            return null;
         }
-        ActivateHotkey(target, entry is { } at ? KeyName(at) : "A");
-        return true;
+        return ActivateHotkey(target, entry is { } at ? KeyName(at) : "A");
     }
 
     /// <summary>An item held in the inventory window dropped on entry <paramref name="slot"/> (the window owns every key while open).</summary>
@@ -96,7 +104,7 @@ public partial class TerrainViewerApp
     {
         if (_areaSession is not { } session || session.QueryHero() is null) return;
         var result = session.RecordHotkeyAction(session.Version, action);
-        if (result.Disposition == GameSessionDisposition.Rejected) GD.Print($"ARC-UI-022 recent-refused {Describe(action)} failure={result.Failure}");
+        if (result.Disposition == GameSessionDisposition.Rejected) GD.Print($"ARC-UI-022 recent-refused {action.Describe()} failure={result.Failure}");
     }
 
     /// <summary>ARC-UI-2068 (DB2, 0x54FCF0, 0x551A80(0)): a hotkey that acts while the dialog is open ends it first, through the dialog's leave case
@@ -116,7 +124,8 @@ public partial class TerrainViewerApp
     private bool SpellEndsDialog(int spell) => SpellCasterNow() is not null && _spellRecords is { } records && spell >= 0 && spell < records.Length && records[spell].Data.Enabled;
 
     /// <summary>The activation (0x54FCF0): the PC's test, then the entry's type.</summary>
-    private protected void ActivateHotkey(HotkeyEntry entry, string key)
+    /// <returns>What came of it.</returns>
+    private protected string ActivateHotkey(HotkeyEntry entry, string key)
     {
         var session = _areaSession!;
         var life = session.QueryHeroLife()?.Status;
@@ -147,8 +156,9 @@ public partial class TerrainViewerApp
                 break;
         }
         _hotkeyNotice = $"hotkey {key}: {outcome}";
-        GD.Print($"ARC-UI-022 hotkey-activate key={key} entry={Describe(entry)} outcome={outcome}");
+        GD.Print($"ARC-UI-022 hotkey-activate key={key} entry={entry.Describe()} outcome={outcome}");
         RefreshAreaStatus();
+        return outcome;
     }
 
     // The type-4 branch: the wielded weapon goes straight to 0x57C080; another item is first wielded into slot 1004. The wield is a move, so
@@ -171,20 +181,28 @@ public partial class TerrainViewerApp
     // The type-1 branch: its plan, carried out where the viewer has the step.
     private string ActivateItemHotkey(GameSessionOwner session, string item)
     {
+        var planned = PlanItemHotkey(session, item);
+        // A use refused for another's turn changes nothing on the screen, as the key's refusal; the original's click asks for no turn (R6588-2).
+        if (planned is { Action: HotkeyItemAction.Use } waits && AnotherHasTheTurn && !session.Rules.Interface.QuickSlotClickIgnoresTurn) return UseItemFromSlot(waits.Item!, waits.TargetSelf);
         // 0x54FCF0: the item branch pops the dialog first, before it even tests that the hero still holds the item.
         EndDialogForHotkey();
-        if (SpellCasterNow() is not { } caster || caster.Item(item) is not { } facts) return "the item's facts do not read here";
-        int Wear(string entity) => _inventoryHost?.Wearable(session, entity, _areaKitWear) is { } wearable && EquipmentRules.WearSlot(wearable.Item) is { } at ? (int)at : -1;
-        HotkeyItemFacts Facts(string entity, SessionItemSpells spells) => new(entity, spells.Type, spells.Flags, Wear(entity));
-        var other = session.QueryHotkeySameKind(item) is { } same && caster.Item(same) is { } sameFacts ? Facts(same, sameFacts) : (HotkeyItemFacts?)null;
-        var plan = HotkeyRules.PlanItem(Facts(item, facts), other, true, HotkeyOnHeroHeld, _gameCursorItem?.Item ?? _inventoryPanel?.Held?.Entity);
+        if (planned is not { } plan) return "the item's facts do not read here";
         return plan.Action switch
         {
             HotkeyItemAction.Wear => WearFromHotkey(session, plan.Item!, (EquipmentSlot)plan.WearSlot) ?? $"{plan.Item} worn",
-            HotkeyItemAction.Use => $"use {plan.Item}{(plan.TargetSelf ? " on the hero" : "")}: the item use is not ready",
+            HotkeyItemAction.Use => UseSlotItem(plan.Item!, plan.TargetSelf),
             HotkeyItemAction.Hold => HoldItemOnGameCursor(plan.Item!, "hotkey") ?? $"{plan.Item} on the cursor: left-click a tile to throw it, right-click puts it back",
             _ => "nothing for this item",
         };
+    }
+
+    private HotkeyItemPlan? PlanItemHotkey(GameSessionOwner session, string item)
+    {
+        if (SpellCasterNow() is not { } caster || caster.Item(item) is not { } facts) return null;
+        int Wear(string entity) => _inventoryHost?.Wearable(session, entity, _areaKitWear) is { } wearable && EquipmentRules.WearSlot(wearable.Item) is { } at ? (int)at : -1;
+        HotkeyItemFacts Facts(string entity, SessionItemSpells spells) => new(entity, spells.Type, spells.Flags, Wear(entity));
+        var other = session.QueryHotkeySameKind(item) is { } same && caster.Item(same) is { } sameFacts ? Facts(same, sameFacts) : (HotkeyItemFacts?)null;
+        return HotkeyRules.PlanItem(Facts(item, facts), other, true, HotkeyOnHeroHeld, _gameCursorItem?.Item ?? _inventoryPanel?.Held?.Entity);
     }
 
     // The hotkey wear (0x550000): the slot's occupant goes back to the pack; a refusal leaves both where they were. Null when worn.
@@ -228,20 +246,11 @@ public partial class TerrainViewerApp
 
     private static string KeyName(int slot) => slot == 9 ? "0" : (slot + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    private static string Describe(HotkeyEntry entry) => entry.Kind switch
-    {
-        HotkeyKind.None => "-",
-        HotkeyKind.Item => "item " + entry.Item,
-        HotkeyKind.Skill => ((SkillBarButton)entry.Index).ToString(),
-        HotkeyKind.Spell => "spell " + entry.Index,
-        _ => $"spell {entry.Index} of {entry.Item}",
-    };
-
     private string HotkeyStatus()
     {
         if (!HotkeysActive) return "";
         var bar = _areaSession!.QueryHotkeys();
-        var set = Enumerable.Range(0, HotkeyRules.Entries).Where(i => !bar.Entries[i].IsEmpty).Select(i => $"{KeyName(i)} {Describe(bar.Entries[i])}");
-        return $" | hotkeys [{string.Join(", ", set)}] A {Describe(bar.Recent[0])}" + (_hotkeyNotice is null ? "" : ": " + _hotkeyNotice);
+        var set = Enumerable.Range(0, HotkeyRules.Entries).Where(i => !bar.Entries[i].IsEmpty).Select(i => $"{KeyName(i)} {bar.Entries[i].Describe()}");
+        return $" | hotkeys [{string.Join(", ", set)}] A {bar.Recent[0].Describe()}" + (_hotkeyNotice is null ? "" : ": " + _hotkeyNotice);
     }
 }

@@ -133,6 +133,8 @@ public static partial class TerrainViewerSelfTest
             // probes above keep presenting.
             if (System.Environment.GetEnvironmentVariable(HiddenWindowDrawKeeper.PresentVariable) != "1")
                 host.GetNodeOrNull<HiddenWindowDrawKeeper>(HiddenWindowDrawKeeper.NodeName)?.StopPresenting();
+            Stage("OneDrawPerFrame");
+            await AssertOneDrawPerFrameAsync(host);
             AssertIndependentGeometryConstants();
             Stage("AreaRaster");
             await AssertAreaRasterAsync(host);

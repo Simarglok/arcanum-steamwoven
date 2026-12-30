@@ -258,6 +258,14 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
 - **Screen** (ARC-UI-6535): with HD On the HD row has a list before the monitor's: "Full width" (the default) or
   "Original 4:3", saved at once as the settings line `hd screen`
   ([what it does](../ui/steamwoven-interface-trd.md#hd-with-the-originals-43-screen-arc-ui-6535)).
+- **Window** (ARC-UI-6650), beside the rules: "Fullscreen" (the engine's exclusive kind: the system's bars stay away), "Fullscreen
+  (Windowed)" (a window without borders over the whole screen, which lets the system's bars and overlays through) or "Windowed". A first
+  start and Reset take the system's own kind: Fullscreen on macOS, Fullscreen (Windowed) elsewhere. A press switches the window and stores
+  the choice at once, as F11 does, which goes between a window and the kind chosen last. The `display` object keeps the kind as
+  `fullscreenKind` (`exclusive`, `borderless`); a file without it, so every older one, means the system's own. Escape outside a game only leaves fullscreen for now: nothing is stored, and Play opens the game as chosen. An older
+  build stored "windowed" at that Escape too; such a file cannot be told from a wish, so the player chooses "Fullscreen" here once.
+  The log names the window's mode, position, size, screen, scale and DPI at the start, at Play, at each switch, after a move to another
+  monitor (`ARC-UI-2771 window mode …`, `ARC-UI-6650 window mode …`, `ARC-UI-5789 fullscreen again …`) and after a return from another program (`ARC-UI-6650 window back …`).
 - **Monitor** (ARC-UI-5789): with two or more monitors attached the HD row ends in a list of "The system's choice" (the
   default) and the monitors by name; with one it is hidden, there is nothing to choose. The number of a monitor is not
   stable, so the `display` object stores `monitor` (the number, -1 for the system's choice), `monitorName` and
@@ -365,8 +373,8 @@ fit/reset, and resize. The initial view fits the complete diagnostic bounds
 with 32-pixel margins. Zoom is bounded to 0.125–8.0 with nearest 1/1024 fit
 rounding. The pan, zoom and actor controls are those of the mode (WORLD below,
 [area](area-viewer.md)). F11 toggles fullscreen and
-Escape restores windowed mode (fullscreen is the platform's kind: on macOS the exclusive mode, so the Dock and the menu bar stay hidden, also at the
-screen edge; elsewhere the plain one, ARC-UI-2771; the choice is stored as `display.window` of the launcher settings, and a first start without a
+Escape leaves it without storing that (fullscreen is of the kind the launcher's window line chose, else the platform's own: on macOS the exclusive mode, so the Dock and the menu bar stay hidden, also at the
+screen edge; elsewhere the plain one, ARC-UI-2771; the choice of F11 and of the launcher's window line is stored as `display.window` of the launcher settings, and a first start without a
 settings file opens fullscreen; an automated run neither applies nor stores it). The resizable default is 1280x800.
 The smallest viewport of the bound is 528x400, and it holds in every viewport
 at least that large (ARC-UI-3575, ARC-UI-3640, measured with the self-test's
@@ -2656,12 +2664,12 @@ No button and the N key do the same; under Original the death resets without the
 another hero's save the box does not ask. Native smoke on the original data, map mode on the start map
 with `--main-menu true`: `ARC_AREA_MAP_SMOKE_ONLY=death` prints `ARC-UI-026 native-smoke death PASS` and
 `ARC-UI-028 native-smoke death load PASS` (a new game as the first pre-made hero saved into a temporary save folder,
-the hero killed through the session, the death after 5 s on the wall clock, the installed default slide's 800 × 600
+the hero killed through the session, the death after 5 s of frame time, the installed default slide's 800 × 600
 picture with the slides' music and its voice; ARC-WORLD-120: a newer save of another hero is written first, and the
 original's dialog box asks over the slide with the hero's own save, the pointer over the check lights it and a left click
 on it loads the save, which fades in with its hero alive; the loaded hero killed under Original,
 Escape ending the show, the start map loaded again with a fresh session and the main menu reopened, without the box). `ARC_AREA_DEATH_CAPTURE=PATH.png` saves the shown
-slide with the box (original art: never into git). Not done: script-queued slides, the end-game and credits slides, the hero in a monster body plays 17–19 only where its species has the file (ARC-COMBAT-1865; the human bodies play them by the killing blow, ARC-COMBAT-1793). Since ARC-COMBAT-1741 the dying goal (31) lasts while the hero's fall plays and the death's 5 s count from its end (`IAreaDeathHost.HeroDying`).
+slide with the box (original art: never into git). The stage's waits are bounded by the frames' time, on which the death's timers run, not by the wall clock (ARC-DEV-6666); `ARC_AREA_DEATH_PLANT=slow` makes each frame take 300 ms more and must pass, `ARC_AREA_DEATH_PLANT=stop` stops the death's tick in the slide's fade in and must fail. Not done: script-queued slides, the end-game and credits slides, the hero in a monster body plays 17–19 only where its species has the file (ARC-COMBAT-1865; the human bodies play them by the killing blow, ARC-COMBAT-1793). Since ARC-COMBAT-1741 the dying goal (31) lasts while the hero's fall plays and the death's 5 s count from its end (`IAreaDeathHost.HeroDying`).
 
 
 ### Slide shows: end game and credits (ARC-RENDER-1171)
@@ -2674,12 +2682,12 @@ actions (131) give the slide numbers (up to 100), which the table `rules\slide.m
   installed game) and fades back in over the menu, whose own song stops for the show and plays again after it. A key or a mouse button's release ends a slide, Escape the show.
 - **End game:** the script action end game and play slides (132; Kerghan's dialog script 1105 and the movie scripts 2862, 2863 and 3061 run it) asks the viewer, which waits for the movies of the same run and any other
   show, then starts the show 50 ms later (a main-menu window open closes and retries 300 ms later): script 997 and the ending scripts it calls queue the slides by flags and quest states; no default slide; then the
-  game resets to the main menu as after a death (no load box). The smoke stage `slides` (ARC-RENDER-1879; start map, `--main-menu true`, ffmpeg for the movies, wall clock) walks the whole ending on
+  game resets to the main menu as after a death (no load box). The smoke stage `slides` (ARC-RENDER-1879; start map, `--main-menu true`, ffmpeg for the movies) walks the whole ending on
   the installed data: after a new game the installed dying script of Kerghan (2863: movies 2 and 5, then 132) runs through the use-script host on a creature row standing for Kerghan on the shown map
   (the dying run the kill makes, 0x45DA57); both movies play from the installed table through the real decoder (800 × 400) with the session clocks standing still and no slide beginning under them; then the
   show starts and shows script 997's queue for the game's flags (46, 20, 33, 39 and 44 for a new game), each installed 800 × 600 picture fading in over about 2 s with the slides' music and its voice, a key
   release ending it and a 2 s fade-out; then the start map loads again with a fresh session without a hero and the main menu fades in. Without ffmpeg the movies are passed over (said in the log) and
-  the rest runs. ARC-RENDER-2197: three more endings follow, each from a new game: the Vendigroth underground's use script 2862 used with the item named 6711 it tests its extra object for (movies 3 and 5, then 132) with global flag 2053 set, which script 997 answers with slide 3 alone, and the end game asked for with flag 2632 (slide 1) and with flag 2050 (slide 4), each with its picture, fades, voice, reset and menu fade-in. ARC-RENDER-2660: a fifth ending walks a multi-slide chain under script 2928 from Kerghan's second dying script 3061 (movies 2 and 5, then 132) in a new game with quest 1058 completed and global flag 1016 set: script 997 queues slides 6, 10, 20, 33, 39 and 44, each shown with its picture, fades and voice. `ARC_AREA_SLIDES_CAPTURE=FOLDER` saves a frame of each movie, each slide and the reopened menu as PNG for a graphics report (never committed).
+  the rest runs. ARC-RENDER-2197: three more endings follow, each from a new game: the Vendigroth underground's use script 2862 used with the item named 6711 it tests its extra object for (movies 3 and 5, then 132) with global flag 2053 set, which script 997 answers with slide 3 alone, and the end game asked for with flag 2632 (slide 1) and with flag 2050 (slide 4), each with its picture, fades, voice, reset and menu fade-in. ARC-RENDER-2660: a fifth ending walks a multi-slide chain under script 2928 from Kerghan's second dying script 3061 (movies 2 and 5, then 132) in a new game with quest 1058 completed and global flag 1016 set: script 997 queues slides 6, 10, 20, 33, 39 and 44, each shown with its picture, fades and voice. `ARC_AREA_SLIDES_CAPTURE=FOLDER` saves a frame of each movie, each slide and the reopened menu as PNG for a graphics report (never committed). The show's waits are bounded by the frames' time, on which its timers run, and its fades are measured in it, not on the wall clock (ARC-DEV-6667); `ARC_AREA_SLIDES_PLANT=slow` makes each frame take 500 ms more and must pass, `ARC_AREA_SLIDES_PLANT=stop` stops the show's tick in the first slide's fade in and must fail.
 
 ### Options window (ARC-UI-013)
 
@@ -2696,7 +2704,7 @@ project's, except as below.
   arrows 667 and 668 at (+6, +21) and (+180, +21), a slider's bar 623 `SkilGauge` at (+47, +24) as wide as value × 120 / top, a
   list's value centred in red `Flare12Font` at (+47, +30). An arrow is a push button: the pointer over it shows its lit frame, a
   press its down frame with sound 3000, the release over it plays 3001 and changes the value. PROJECT: the shown controls take the
-  page's first slots in order (the Violence Filter (ARC-UI-1737) is the Game page's second line and the Rules line its eighth (ARC-COMBAT-1777 put Follower Skills before it); ARC-UI-1737 moved the Controls line (ARC-GPAD-1463), ARC-GPAD-1374's Prompt style line and the evidence log's two lines (ARC-GPAD-1376) to the Video page, which held Brightness, Floats, Float Speed, Combat Taunts, Controls, Prompt style, Evidence Log and Test Task, the eight slots of a page (ARC-UI-1797 made the last two one line, Off, On, Task 1 to 8, so the page holds Brightness, Text Duration, Floats, Float Speed, Combat Taunts, Controls, Prompt style and Evidence Log; ARC-GPAD-1375 moved Controls and Prompt style on to the page Controls), so the Game page keeps its two free slots for Auto Switch Weapons (shown since ARC-COMBAT-1738, the Game page's fifth line) and Follower Skills (issues 1776 and 1777); ARC-UI-146 removed the HD graphics, HD interface and HD pack lines that stood after Rules, they are the [launcher screen](#launcher-screen-arc-ui-014)'s); the control with the keyboard or controller
+  page's first slots in order (the Violence Filter (ARC-UI-1737) is the Game page's second line and the Rules line its eighth (ARC-COMBAT-1777 put Follower Skills before it); ARC-UI-1737 moved the Controls line (ARC-GPAD-1463), ARC-GPAD-1374's Prompt style line and the evidence log's two lines (ARC-GPAD-1376) to the Video page, which held Brightness, Floats, Float Speed, Combat Taunts, Controls, Prompt style, Evidence Log and Test Task, the eight slots of a page (ARC-UI-1797 made the last two one line, Off, On, Task 1 to 8, so the page holds Brightness, Text Duration, Floats, Float Speed, Combat Taunts, Controls, Prompt style and Evidence Log; ARC-GPAD-1375 moved Controls and Prompt style on to the page Controls, and ARC-GPAD-6611 the Evidence Log to the Sound page, to make room for Near Slots), so the Game page keeps its two free slots for Auto Switch Weapons (shown since ARC-COMBAT-1738, the Game page's fifth line) and Follower Skills (issues 1776 and 1777); ARC-UI-146 removed the HD graphics, HD interface and HD pack lines that stood after Rules, they are the [launcher screen](#launcher-screen-arc-ui-014)'s); the control with the keyboard or controller
   focus has its label lit in the page buttons' hover red; a text is one line. The line at the top names the hidden controls and the
   notice. Without the game's art (the synthetic self-tests) the whole window is the project's panel.
 
@@ -4006,7 +4014,7 @@ rendering thread, profiling) registers its own.
 ## Follower Skills (ARC-COMBAT-1777)
 
 Follower Skills slice 2 (ledger PL5, SP3, OH4; the chooser 0x4C9050, its setting getter 0x4C8FA0). The Game page's seventh row (`AreaOption.FollowerSkills`, settings-file line `follower skills`, default on, `AreaGameSettings.FollowerSkills`) switches it. With it on and no Ctrl key held
-(`FollowerSkillsAllowed`: ARC-COMBAT-1878, the key events' location tells the Ctrl keys apart: the lockpick use tests the left one only, the Disarm Traps press either), two presses go to the follower with the strictly best effectiveness minus difficulty (`SkillCheckRules.Score` of the request
+(`ViewerFollowerSkills.Allowed`: ARC-COMBAT-1878, the key events' location tells the Ctrl keys apart: the lockpick use tests the left one only, the Disarm Traps press either), two presses go to the follower with the strictly best effectiveness minus difficulty (`SkillCheckRules.Score` of the request
 the use would run, `GameSessionOwner.QueryPickLockScore` and `QueryDisarmScore`; the hero scored first with its local-PC term, `AreaAiHost.ChooseSkillUser` over the hero's all-followers list the host runs, followers of followers included (`FollowerSkillRules.AllFollowers`, 0x441260; `FollowerSkillRules.Choose`: a tie keeps the hero or the earlier follower); the lockpick score of every candidate uses the PC's first lockpicks in inventory order, armed or not, none: without (`AreaInventoryHost.FirstLockpicks`, 0x462760)):
 
 - **The lockpick use** on a door, window or container (`HandOverLockpick`, called by the two armed-lockpick presses before the hero's own skill goal): the follower's use-item-with-skill goal 40 with skill 14 starts (ARC-COMBAT-1878; 0x571CB0, descriptor 0x5AA5D0, starter 0x4352C0), so it walks within range 1 and picks at its attempt node at once with
@@ -4015,4 +4023,4 @@ the use would run, `GameSessionOwner.QueryPickLockScore` and `QueryDisarmScore`;
   the triggerer and an ordinary trap script runs with it.
 
 The hand-over line (random line 4700..4799 of the follower's dialog override or of the gender pair's gd_npc file, 0x4139A0) floats over the follower through the follower-comment float (`SayFollowerLine`, with its can-speak head test). An expert follower's critical-success trap device is made in the follower's own pack (`AreaUseScriptHost.GiveNpcPrototypeItem`, TT5; a pack that refuses keeps it out, where the original leaves it at the follower's feet: not modelled). NOT READY: a pick by a follower has no witnesses ([#1860](https://github.com/Simarglok/arcanum-steamwoven/issues/1860)).
-Smoke: the `options` stage checks the row and its saved line, the `disarm` stage's last step joins a following NPC, forces it to score best (`FollowerSkillsScoreForSelfTest`) and checks the hand-over, left Ctrl, right Ctrl (Disarm Traps only) and the option off; unit tests `FollowerSkillRulesTests`, `FollowerSkillsStateTests`, `AreaAiFollowerTests`.
+Smoke: the `options` stage checks the row and its saved line, the `disarm` stage's last step joins a following NPC, forces it to score best (`ViewerFollowerSkills.ScoreForSelfTest`) and checks the hand-over, left Ctrl, right Ctrl (Disarm Traps only) and the option off; unit tests `FollowerSkillRulesTests`, `FollowerSkillsStateTests`, `AreaAiFollowerTests`.

@@ -150,7 +150,7 @@ public partial class ViewerToolsApp
             require(SaveListOpen && !MainMenuOpen && _mainMenu is not null && _saveList!.Selected == row && !_transitionScreen.Covering, $"{what}: the load window stays with its row");
             require(panel.FailureForSelfTest() == told.Title && AreaMessageLayout.Draw(told).Icon == 442 && panel._messageView._icon.IsVisibleInTree(),
                 $"{what} is told by the original's message: {panel.FailureForSelfTest()}");
-            require(_interfaceSoundsPlayed == sounds + 1, $"{what}: the message sounds once: {_interfaceSoundsPlayed - sounds}");
+            require(_interfaceSoundsPlayed == sounds + 1, $"{what}: the message sounds once: {_interfaceSoundsPlayed - sounds}; {_cueNotice}{BusyVoices()}");
         }
         async Task Capture(string name)
         {
@@ -164,6 +164,7 @@ public partial class ViewerToolsApp
         // "Last Save" over a scene, then with none: the menu comes back with the message.
         foreach (var awaits in new[] { false, true })
         {
+            await FreeVoicesAsync(4);
             OpenMainMenu(texts);
             _menuAwaitsScene = awaits;
             choose(10);
@@ -173,27 +174,45 @@ public partial class ViewerToolsApp
             await Settled();
             require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.SinglePlayer && _mainMenu.Notice == told.Title && !_transitionScreen.Covering,
                 $"a failed Last Save gives the menu back with the original's message (no scene {awaits}): {_mainMenu?.Notice}");
-            require(_interfaceSoundsPlayed > before + 1, $"a failed Last Save sounds besides its letter (no scene {awaits}): before {before} pressed {pressed} after {_interfaceSoundsPlayed}");
+            require(_interfaceSoundsPlayed > before + 1, $"a failed Last Save sounds besides its letter (no scene {awaits}): before {before} pressed {pressed} after {_interfaceSoundsPlayed}; {_cueNotice}{BusyVoices()}");
             await Capture(awaits ? "last-save-failed-before-scene" : "last-save-failed");
             _menuAwaitsScene = false;
             EndMainMenu("smoke: failed last save");
         }
 
         // The load window with no scene: the damaged save.
+        await FreeVoicesAsync(4);
         OpenMainMenu(texts);
         _menuAwaitsScene = true;
         choose(10); choose(51);
         require(SaveListOpen, "the load window opened before a scene: " + _saveListStatus);
         Pick(auto: false);
         var chosen = _saveList!.Selected; var played = _interfaceSoundsPlayed;
-        InventoryKey(Key.Enter);
-        require(SaveListOpen && _menuLoadingSave && _transitionScreen is { Loading: true, Picture: AreaLoadPicture.FrozenWindow }, "the load window stands while the save is read");
-        InventoryKey(Key.Escape); InventoryKey(Key.Up);
-        require(SaveListOpen && _saveList.Selected == chosen, "the loading window takes no input");
+        // The stage holds the read until it has looked: a worker may refuse this small file before the press returns (ARC-DEV-6674).
+        var looked = new TaskCompletionSource();
+        _saveReadForSelfTest = read => Task.Run(async () => { await looked.Task; return read(); });
+        try
+        {
+            InventoryKey(Key.Enter);
+            require(SaveListOpen && _menuLoadingSave && _transitionScreen is { Loading: true, Picture: AreaLoadPicture.FrozenWindow }, "the load window stands while the save is read");
+            InventoryKey(Key.Escape); InventoryKey(Key.Up);
+            require(SaveListOpen && _saveList.Selected == chosen, "the loading window takes no input");
+        }
+        finally { _saveReadForSelfTest = null; looked.SetResult(); }
         await Failed("a damaged save", chosen, played);
+
+        // The other order a player can meet: the refusal is there before the press returns.
+        await FreeVoicesAsync(4);
+        played = _interfaceSoundsPlayed;
+        _saveReadForSelfTest = read => Task.FromResult(read());
+        try { InventoryKey(Key.Enter); }
+        finally { _saveReadForSelfTest = null; }
+        require(!_menuLoadingSave && _sceneFlow is null, "a refusal inside the press ends the load in the press");
+        await Failed("a damaged save refused inside the press", chosen, played);
         await Capture("load-failed-before-scene");
 
         // The good save's map does not load: the scene is really gone afterwards.
+        await FreeVoicesAsync(2);
         Pick(auto: true);
         chosen = _saveList.Selected; played = _interfaceSoundsPlayed;
         _sceneLoadForSelfTest = _ =>

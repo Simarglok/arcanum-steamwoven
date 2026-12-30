@@ -95,7 +95,7 @@ public partial class ViewerToolsApp
                 $"the DLG of script {dialogScript} with Virgil: {_voiceStart?.Status} {_voiceStart?.Detail}");
             var node = _conversationPanel!.Conversation?.CurrentNode.Value;
             RequireConversationArtFonts(Require);
-            // ARC-SCRIPT-1358 (ledger VA1-VA5): at the altar Virgil's node 250 offers its `l:` reply as the world map reply: it is not blocked, and picking it ends the
+            // ARC-SCRIPT-1358 (ledger VA1-VA5): at the altar Virgil's node 250 offers its `l:` reply as the world map reply: it is not blocked, and the pad giving it ends the
             // talk for the world map (no script line resumed), which opens through the Map button's own function (refusals of the open apply, so only the request is required).
             var worldMapOpened = false; string? worldMapStatus = null;
             if (place == "altar")
@@ -103,7 +103,7 @@ public partial class ViewerToolsApp
                 var options = _conversationPanel.Conversation!.Options.ToList();
                 var reply = options.FindIndex(o => o.Transition == Arcanum.Scripting.Dialog.DialogOptionTransition.WorldMap);
                 Require(reply >= 0 && options[reply].Block is null && !_conversationPanel.ButtonsForSelfTest()[reply].Disabled, $"the world map reply is offered at node {node} ({options.Count} replies)");
-                _conversationPanel.Choose(options[reply].Number);
+                await PadGivesAnswerAsync(options[reply], Require);
                 for (var wait = 0; wait < 10 && ConversationOpen; wait++) AreaSmokeFrame();
                 Require(!ConversationOpen, "the world map reply closed the talk");
                 Require(_conversationNotice is null || !_conversationNotice.Contains("script", StringComparison.OrdinalIgnoreCase), "no script continues after it: " + _conversationNotice);

@@ -1,6 +1,8 @@
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Pad;
 using Arcanum.Session;
+using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -28,7 +30,17 @@ public partial class ViewerToolsApp
         OpenSheet();
         require(SheetOpen, "the sheet opened");
         Refused("over the sheet");
+        // LB and RB of the pad do as little, and so does View over the world.
+        void PadRefused(string screen, Action press)
+        {
+            _pad.Layers.Follow(screen);
+            var before = State();
+            press();
+            require(State() == before && _pad.Layers.Notice!() is not null, $"the pad's page over {screen} stays and says why: {before} -> {State()}");
+        }
+        foreach (var button in new[] { PadPageFrame.Before, PadPageFrame.After }) PadRefused(PadPageFrame.ScreenOf(PadTab.Character), () => _pad.Layers.Top.Do(button, null));
         EndSheet();
+        PadRefused(PadLayer.World, _pad.Layers.OpenPages!);
 
         require(!session.QueryHotkeys().Recent[0].IsEmpty, "the hotkey steps before left a latest action");
         var activations = _hotkeyActivations;
@@ -42,6 +54,11 @@ public partial class ViewerToolsApp
             InventoryKey(key); // the key closes the window it opened; Escape does nothing in the options window
             require(!MainMenuOpen && HeroCombat.AnotherHasTheTurn, $"the menu {key} opened closed");
         }
+        var pad = (IViewerPadMenuHost)this;
+        pad.PressMenu();
+        require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.InPlayLimited, $"the pad's Menu button opens the short menu: {_mainMenuStatus}");
+        pad.PressMenu();
+        require(!MainMenuOpen && HeroCombat.AnotherHasTheTurn, "and closes it");
         var (setting, stored) = (_turnBasedSetting, _gameSettings);
         _turnBasedSetting = true;
         // The round of this smoke started without the combat mode a played round has.

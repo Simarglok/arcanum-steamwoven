@@ -33,11 +33,7 @@ public sealed partial class GameSessionOwner
     public SessionRepairResult RepairWithSkill(GameSessionVersion expected, string entity, ItemCondition baseline)
     {
         ThrowIfDisposed();
-        if (_hero is null || HeroDead() || _life.Hero is { } life && LifeRules.IsUnconscious(life.State, HeroLifeFacts(life.State)))
-            return RejectRepair(GameSessionFailure.RepairUnavailable);
-        if (!SessionValidation.Entity(entity) || !ItemDurabilityRules.IsValid(baseline)) return RejectRepair(GameSessionFailure.InvalidItem);
-        if (_durability.Destroyed.Contains(entity) || !_inventory.Hero.InPack(entity))
-            return RejectRepair(GameSessionFailure.ItemNotAvailable);
+        if (RepairRefusal(entity, baseline) is var refusal && refusal != GameSessionFailure.None) return RejectRepair(refusal);
         if (!IsCurrent(expected)) return RejectRepair(GameSessionFailure.StaleVersion);
 
         var hero = _hero!;
@@ -47,11 +43,7 @@ public sealed partial class GameSessionOwner
         try { check = SkillCheckRules.Run(request, rolls, _rules.Combat.InvocationModifierCountedTwice); }
         catch (SkillRolls.ExhaustedException) { return RejectRepair(GameSessionFailure.RandomExhausted); }
 
-        var training = (RepairTraining)(int)request.Training;
-        var current = _durability.Records.TryGetValue(entity, out var recorded) ? recorded : baseline;
-        var amount = ItemDurabilityRules.SkillRepairAmount(current, check.Check.Effectiveness, check.Fated);
-        var outcome = ItemDurabilityRules.Repair(current, amount,
-            ItemDurabilityRules.SkillRepairAdjustmentPercent(training, current.Broken, amount, check.Critical), training);
+        var (current, amount, outcome) = SkillRepair(entity, baseline, request, check.Check.Effectiveness, check.Fated, check.Check.Critical);
         var changed = outcome.Condition != current;
         if (changed && !ItemDurabilityRules.IsValid(outcome.Condition)) return RejectRepair(GameSessionFailure.InvalidItem);
         if (changed && !_durability.Records.ContainsKey(entity) && _durability.Count >= _limits.MaxDurabilityRecords)
@@ -65,6 +57,31 @@ public sealed partial class GameSessionOwner
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, check, outcome.Status == ItemRepairStatus.Repaired ? amount : 0, outcome.Status,
             outcome.Condition, check.Fated, Version);
+    }
+
+    private GameSessionFailure RepairRefusal(string entity, ItemCondition baseline)
+    {
+        if (_hero is null || HeroDead() || _life.Hero is { } life && LifeRules.IsUnconscious(life.State, HeroLifeFacts(life.State))) return GameSessionFailure.RepairUnavailable;
+        if (!SessionValidation.Entity(entity) || !ItemDurabilityRules.IsValid(baseline)) return GameSessionFailure.InvalidItem;
+        return _durability.Destroyed.Contains(entity) || !_inventory.Hero.InPack(entity) ? GameSessionFailure.ItemNotAvailable : GameSessionFailure.None;
+    }
+
+    // What the skill does to the item: its condition before, the hit points the run restores and the item after it.
+    private (ItemCondition Current, int Amount, ItemRepairOutcome Outcome) SkillRepair(string entity, ItemCondition baseline, SkillCheckRequest request, int effectiveness, bool fated, bool critical)
+    {
+        var training = (RepairTraining)(int)request.Training;
+        var current = _durability.Records.TryGetValue(entity, out var recorded) ? recorded : baseline;
+        var amount = ItemDurabilityRules.SkillRepairAmount(current, effectiveness, fated);
+        return (current, amount, ItemDurabilityRules.Repair(current, amount, ItemDurabilityRules.SkillRepairAdjustmentPercent(training, current.Broken, amount, critical), training));
+    }
+
+    SessionRepairForecast IActionChancePort.Repair(string entity, ItemCondition baseline)
+    {
+        if (RepairRefusal(entity, baseline) is var refusal && refusal != GameSessionFailure.None) return new(refusal);
+        var request = HeroSkillRequest(Skill.Repair, null);
+        // The critical roll matters only to a master who restores nothing, whom the skill's own levels rule out.
+        var (current, _, outcome) = SkillRepair(entity, baseline, request, SkillCheckRules.Effectiveness(request.Skill, request.Level, request.Effectiveness), request.FateArmed, critical: request.FateArmed);
+        return new(GameSessionFailure.None, outcome.Status, current.Damage - outcome.Condition.Damage, current.Adjustment - outcome.Condition.Adjustment, request.FateArmed);
     }
 
     /// <summary>

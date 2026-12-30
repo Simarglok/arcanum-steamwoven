@@ -97,8 +97,12 @@ sticks, or a stick and the D-pad, at once. Sticks can be set by at least ± 50 %
 
 - No action needs two inputs at once. A second row of shortcuts behind a held trigger (6 + 6 in Diablo II) is allowed only if one press can also keep the row open.
 - A hold is at most 0.5 s, shows its progress and has another way. It serves what must not happen by accident: end the turn, drop, sell all.
+  One exception, 1.5 s: the button that puts the bag in order (the owner, 2026-12-29: «Подходит. Можно на удержание на 1,5 сек с анимацией», [#6605](https://github.com/Simarglok/arcanum-steamwoven/issues/6605)). Another one needs the owner's word.
 - Moving the camera is never needed while walking: the view follows the hero.
 - After a new line of dialogue the answers take no press for 250 ms, and only a press that began after that counts. No source gives a number; the prototype has to test it.
+- **Two quick presses of A are one.** After an A that gave an order, or after which another layer or window came on top, a further A does nothing for 250 ms, on no layer and in no window of the original's below. The layers hold this for every page (`PadStack.QuietAfterA`; no option changes it, Answers Wait is the talk's own time), so a new page
+  ([#6600](https://github.com/Simarglok/arcanum-steamwoven/issues/6600), [#6602](https://github.com/Simarglok/arcanum-steamwoven/issues/6602), [#6605](https://github.com/Simarglok/arcanum-steamwoven/issues/6605), [#6606](https://github.com/Simarglok/arcanum-steamwoven/issues/6606),
+  [#6610](https://github.com/Simarglok/arcanum-steamwoven/issues/6610), [#6620](https://github.com/Simarglok/arcanum-steamwoven/issues/6620)) adds no wait of its own, only its scene in `PadTwiceTests`, which fails without one. An action meant for quick succession says so (`IPadPage.Quick`): today the keys of the letters alone, not their Done. The slots have the same rule with the same time: after a slot that did something and opened no choice its button (X, Y, RB or RT) does nothing for 250 ms, also when LT brought or took away the other six meanwhile; the other buttons work at once ([#6611](https://github.com/Simarglok/arcanum-steamwoven/issues/6611)). Every other button, a hold and a held direction know no wait.
 - Deadzone and speed of both sticks and hold or toggle are being built with [#1375](https://github.com/Simarglok/arcanum-steamwoven/issues/1375), pull request [#6413](https://github.com/Simarglok/arcanum-steamwoven/pull/6413).
 
 ## Touch

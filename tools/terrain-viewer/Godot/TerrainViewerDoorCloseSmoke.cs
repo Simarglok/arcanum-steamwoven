@@ -37,11 +37,12 @@ public partial class ViewerToolsApp
         if (door is null) { GD.Print($"ARC-DEV-138 native-smoke door-close NONE map={_readyMapName} (no closed door the player can open)"); return; }
         var focused = _worldFocused; var simulatedFocus = _worldFocusSimulationForSelfTest;
         _worldFocusSimulationForSelfTest = true; _worldFocused = true;
-        // ARC-DEV-176: the use is the hero's goal 38 (it walks to a door out of range), so the hero stands next to the door first, as a player who clicked it from there.
+        // The hero stands where the use goal's range test passes: next to the door with no wall on the step to it. From any other cell goal 38 walks round first (ARC-AI-6476), and this stage steps the clock alone, not the
+        // hero's walk (the portal stage's far press checks the walk).
         if (_worldActor.Session is AreaGridSession grid && _readyArea is { } area)
         {
             var map = new AreaMapRuntime(area.Snapshot, grid.Snapshot, grid.Chart);
-            var next = ApproachCell(grid, door.Cell.X, door.Cell.Y, 1);
+            var next = HeroAdapter.ReachCell(grid, door.Cell.X, door.Cell.Y, 1, portal: true);
             if (next is null) { GD.Print($"ARC-DEV-138 native-smoke door-close NONE map={_readyMapName} (no cell next to the door)"); return; }
             AreaSmokePlace(map, next.Value);
         }
@@ -52,7 +53,7 @@ public partial class ViewerToolsApp
             UsePortal(door);
             // ARC-DEV-176: the use is the hero's goal 38: its first step (5 ms) turns it into the door goals, which start the door's run.
             PortalSmokeUntil(() => doors.GoalOf(door) is not null, 500);
-            Require(doors.GoalOf(door) == Arcanum.Simulation.Goals.GoalType.AnimateDoorOpen, $"the use started the opening run: {doors.GoalOf(door)} ({_portalNotice})");
+            Require(doors.GoalOf(door) == Arcanum.Simulation.Goals.GoalType.AnimateDoorOpen, $"the use started the opening run: {doors.GoalOf(door)} ({_portalNotice}); door {door.Entity} at {door.Cell.X},{door.Cell.Y}, {HeroUseState(session)}");
             var seen = new SortedSet<int>();
             Require(PortalSmokeUntil(() => { seen.Add(portals.Frame(session, door)); return portals.Frame(session, door) == door.OpenFrame; }, 10 * door.StepMs + 500),
                 $"the door opened to frame {door.OpenFrame}: saw {string.Join(",", seen)}");
@@ -92,6 +93,14 @@ public partial class ViewerToolsApp
             PortalSmokeClockEnd();
             _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
         }
+    }
+
+    // Where the hero stands and what its goals wait for: a use that opens nothing names the walk or the refusal behind it.
+    private string HeroUseState(GameSessionOwner session)
+    {
+        var at = _worldActor.Session is AreaGridSession grid ? grid.Chart.ToWorld(grid.State.CommittedCell) : default;
+        var goals = string.Join(",", session.QueryGoals().RunsOf(AreaHeroRunsHost.Hero).SelectMany(run => run.Frames).Select(frame => $"{frame.Goal}@{frame.Node}"));
+        return $"hero at {at.X},{at.Y} goals {(goals.Length == 0 ? "none" : goals)}";
     }
 
     /// <summary>ARC-WORLD-1668: the trapped-door part of the door-close smoke; returns what it found ("met" with the meeting's result, or the reason it did not run).</summary>

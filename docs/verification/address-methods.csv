@@ -440,6 +440,7 @@ Arcanum.Session,TakeHeroGold,,exempt,host
 Arcanum.Session,TakeItemFromNpc,,pending,
 Arcanum.Session,TakeItemRefusalReceipts,,exempt,reference
 Arcanum.Session,TakeOffBroken,,exempt,host
+Arcanum.Session,TargetLeft,,exempt,host
 Arcanum.Session,TeleportAllowedFor,,pending,
 Arcanum.Session,TellCritterRunEnds,,pending,
 Arcanum.Session,TestTarget,,pending,
@@ -654,7 +655,6 @@ Arcanum.Simulation,WithPrice,,exempt,reference
 Arcanum.Simulation,WithProwlerLine,,pending,
 Arcanum.Simulation,WonReaction,,exempt,reference
 Arcanum.Simulation,WriteBit,,pending,
-Arcanum.TerrainViewer,AcceptMapNote,,exempt,host
 Arcanum.TerrainViewer,AcceptNoteEdit,,pending,
 Arcanum.TerrainViewer,AcceptOrderLine,,exempt,host
 Arcanum.TerrainViewer,ActivateHotkey,,pending,
@@ -698,6 +698,7 @@ Arcanum.TerrainViewer,CrouchArt,,exempt,host
 Arcanum.TerrainViewer,DescribeHotkey,,pending,
 Arcanum.TerrainViewer,DescribeItem,,pending,
 Arcanum.TerrainViewer,DescribeObject,,exempt,host
+Arcanum.TerrainViewer,DisarmByFollower,,exempt,host
 Arcanum.TerrainViewer,DoorUseScriptStops,,exempt,reference
 Arcanum.TerrainViewer,DrawBar,,exempt,reference
 Arcanum.TerrainViewer,DropQueuedFloaters,,exempt,host
@@ -706,7 +707,9 @@ Arcanum.TerrainViewer,DyingPending,,pending,
 Arcanum.TerrainViewer,Edit,,exempt,host
 Arcanum.TerrainViewer,EncounterSiteNow,,exempt,host
 Arcanum.TerrainViewer,EndDialogForHotkey,,exempt,host
+Arcanum.TerrainViewer,EndMapNote,,exempt,host
 Arcanum.TerrainViewer,EndSpellRunsLeavingMap,,pending,
+Arcanum.TerrainViewer,Entered,ViewerMaintainBar,pending,
 Arcanum.TerrainViewer,ExamineAllows,,pending,
 Arcanum.TerrainViewer,EyeCandyStand,,exempt,host
 Arcanum.TerrainViewer,FollowerAimItem,,exempt,reference
@@ -760,9 +763,9 @@ Arcanum.TerrainViewer,LeaveBloodPoolsForNewDeaths,,pending,
 Arcanum.TerrainViewer,LeaveInterfaceForHeroTeleport,,exempt,reference
 Arcanum.TerrainViewer,LiesFlat,,exempt,reference
 Arcanum.TerrainViewer,LockMovieSound,,exempt,host
+Arcanum.TerrainViewer,LockUser,,exempt,host
 Arcanum.TerrainViewer,LoneRelease,AreaCharacterSheetArtView,exempt,reference
 Arcanum.TerrainViewer,LoneRelease,AreaSchematicWindowView,exempt,reference
-Arcanum.TerrainViewer,MaintainSlotEntered,,pending,
 Arcanum.TerrainViewer,MarkTownMapByScenery,,pending,
 Arcanum.TerrainViewer,NoteGaitFrame,,exempt,host
 Arcanum.TerrainViewer,NoteScriptCreations,,pending,
@@ -829,12 +832,12 @@ Arcanum.TerrainViewer,SpellTargetAt,,pending,
 Arcanum.TerrainViewer,SpellTargetClick,,pending,
 Arcanum.TerrainViewer,StartCredits,,exempt,reference
 Arcanum.TerrainViewer,StartHotkeyDrag,,pending,
-Arcanum.TerrainViewer,StopMaintainSlot,,pending,
+Arcanum.TerrainViewer,Stop,ViewerMaintainBar,pending,
 Arcanum.TerrainViewer,StopSceneryVoices,,exempt,host
 Arcanum.TerrainViewer,StopScriptEyeCandy,,exempt,host
 Arcanum.TerrainViewer,SyncAreaBodyStyles,,exempt,host
+Arcanum.TerrainViewer,SyncClosing,ViewerMaintainBar,pending,
 Arcanum.TerrainViewer,SyncEyeCandyBodies,,pending,
-Arcanum.TerrainViewer,SyncMaintainClosing,,pending,
 Arcanum.TerrainViewer,SyncSpellCollege,,exempt,host
 Arcanum.TerrainViewer,TakeSummonEvent,,pending,
 Arcanum.TerrainViewer,TeleportPick,,pending,
@@ -854,6 +857,7 @@ Arcanum.TerrainViewer,UnlockMovieSound,,exempt,host
 Arcanum.TerrainViewer,UnmovedArmedBodies,,exempt,host
 Arcanum.TerrainViewer,UpdateRoundView,AreaReadingPanel,exempt,reference
 Arcanum.TerrainViewer,UpdateRoundView,AreaSchematicsPanel,pending,
+Arcanum.TerrainViewer,UseSlotItem,,exempt,host
 Arcanum.TerrainViewer,WantedSceneryArts,,exempt,host
 Arcanum.TerrainViewer,WeaponBarButtonReleased,,exempt,host
 Arcanum.TerrainViewer,WeaponBarSlotEntered,,exempt,host
@@ -902,6 +906,7 @@ Arcanum.World,Attack,AreaHeroRunsHost,pending,
 Arcanum.World,Attack,AreaTraps,pending,
 Arcanum.World,AttackEnded,,exempt,host
 Arcanum.World,AttackRefusal,,exempt,host
+Arcanum.World,Attempt,,exempt,host
 Arcanum.World,AttemptSkillWithItem,,exempt,host
 Arcanum.World,BackstabFacts,,exempt,host
 Arcanum.World,BedOccupant,,exempt,host
@@ -1067,6 +1072,7 @@ Arcanum.World,Jump,IAreaHeroPush,pending,
 Arcanum.World,JumpTo,,pending,
 Arcanum.World,KillHero,,exempt,host
 Arcanum.World,LaidTarget,,exempt,reference
+Arcanum.World,LandBeforeDamage,,exempt,host
 Arcanum.World,LaunchCast,,pending,
 Arcanum.World,LaunchHero,,exempt,host
 Arcanum.World,Leader,AreaAiHost,exempt,host
@@ -1338,6 +1344,7 @@ Arcanum.World,UpdateDanger,,pending,
 Arcanum.World,Use,AreaHeroRunsHost,pending,
 Arcanum.World,Use,AreaItemAimHost,exempt,host
 Arcanum.World,Use,AreaTraps,pending,
+Arcanum.World,UseInHand,,exempt,host
 Arcanum.World,UseItem,,pending,
 Arcanum.World,UseItemAtOnce,,pending,
 Arcanum.World,UseItemMagic,,pending,

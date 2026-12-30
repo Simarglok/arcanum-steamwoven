@@ -10,15 +10,15 @@ public sealed class HeroRequestsTests
 {
     private sealed class Hero : IHeroActions
     {
-        public HeroFacts State = new(new CellCoord(10, 10), 5, true, 0, false, false);
+        public HeroFacts State = new(new CellCoord(10, 10), 5, true, 0, false, false, false);
         public HeroInputOptions Input;
         public bool Retargets;
         public Func<HeroFacts, HeroFacts>? AfterInterrupt;
         public readonly List<string> Calls = [];
         public HeroFacts Facts() => State;
         public HeroInputOptions Options() => Input;
-        public bool SetWalkTarget(CellCoord tile, bool run, bool held) { Calls.Add($"walk {tile.X},{tile.Y} run={run}{(held ? " held" : "")}"); return !Retargets; }
-        public void InterruptOrdinary(string why) { Calls.Add("interrupt " + why); if (AfterInterrupt is not null) State = AfterInterrupt(State); }
+        public bool SetWalkTarget(CellCoord tile, bool run, bool held, bool slows) { Calls.Add($"walk {tile.X},{tile.Y} run={run}{(held ? " held" : "")}{(slows ? " slows" : "")}"); return !Retargets; }
+        public void InterruptOrdinary(string why) { Calls.Add("interrupt " + why); State = AfterInterrupt is not null ? AfterInterrupt(State) : State with { HighestRunPriority = 0, HasMainRun = false }; }
         public void StartTurn(int rotation) => Calls.Add("turn " + rotation);
         public Func<HeroFacts, HeroFacts>? Restart;
         public bool IdleRestart() { if (Restart is null) return false; Calls.Add("restart"); State = Restart(State); return State.HoldsFidget; }
@@ -88,7 +88,7 @@ public sealed class HeroRequestsTests
     [TestMethod]
     public void AStopInterruptsAWalkingHeroAndTurnsItTowardThePointer()
     {
-        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 2, false, false) };
+        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 2, true, false, false) };
         var result = new HeroRequestHost(hero).Apply(new StopRequest(new CellCoord(10, 14)));
         Assert.AreEqual(HeroRequestOutcome.Done, result.Outcome);
         Assert.AreEqual(3, result.Rotation);
@@ -99,13 +99,13 @@ public sealed class HeroRequestsTests
     public void TheTurnIsDecidedAfterAnInterruptedTurnSnappedTheFacing()
     {
         // A turn toward rotation 3 is under way (priority 2) and shows 4; the interrupt snaps the art to 3, so a release toward 3 starts nothing.
-        var hero = new Hero { State = new(new CellCoord(10, 10), 4, true, 2, false, false), AfterInterrupt = f => f with { Facing = 3, HighestRunPriority = 0 } };
+        var hero = new Hero { State = new(new CellCoord(10, 10), 4, true, 2, true, false, false), AfterInterrupt = f => f with { Facing = 3, HighestRunPriority = 0, HasMainRun = false } };
         var result = new HeroRequestHost(hero).Apply(new StopRequest(new CellCoord(10, 14)));
         Assert.AreEqual(HeroRequestOutcome.Done, result.Outcome);
         Assert.AreEqual(RotateStartVerdict.AlreadyFacing, result.Verdict);
         CollectionAssert.AreEqual(new[] { "interrupt right release" }, hero.Calls);
         // Toward another rotation the turn starts from the snapped facing's side.
-        hero.Calls.Clear(); hero.State = new(new CellCoord(10, 10), 4, true, 2, false, false);
+        hero.Calls.Clear(); hero.State = new(new CellCoord(10, 10), 4, true, 2, true, false, false);
         new HeroRequestHost(hero).Apply(new StopRequest(new CellCoord(10, 6)));
         CollectionAssert.AreEqual(new[] { "interrupt right release", "turn 7" }, hero.Calls);
     }
@@ -122,16 +122,26 @@ public sealed class HeroRequestsTests
     [TestMethod]
     public void ACastingHeroRefusesTheStopAndKeepsItsFacing()
     {
-        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 4, false, false) };
+        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 4, true, false, false) };
         var result = new HeroRequestHost(hero).Apply(new StopRequest(new CellCoord(10, 14)));
         Assert.AreEqual(HeroRequestOutcome.Refused, result.Outcome);
+        Assert.AreEqual(0, hero.Calls.Count);
+    }
+
+    // The release (0x54DE50) asks for a main run (0x423300) again after the interrupt; one whose current goal is a no-interrupt goal (a door being opened within a use) was passed over and gets no turn.
+    [TestMethod]
+    public void AStopTurnsNoHeroWhoseMainRunTheInterruptPassedOver()
+    {
+        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 0, true, false, false) };
+        var result = new HeroRequestHost(hero).Apply(new StopRequest(new CellCoord(10, 14)));
+        Assert.AreEqual((HeroRequestOutcome.Ignored, RotateStartVerdict.MainRunBusy), (result.Outcome, result.Verdict));
         Assert.AreEqual(0, hero.Calls.Count);
     }
 
     [TestMethod]
     public void AnInactiveHeroTakesNoStopAtAll()
     {
-        var hero = new Hero { State = new(new CellCoord(10, 10), 5, false, 2, false, false) };
+        var hero = new Hero { State = new(new CellCoord(10, 10), 5, false, 2, true, false, false) };
         var result = new HeroRequestHost(hero).Apply(new StopRequest(new CellCoord(10, 14)));
         Assert.AreEqual(HeroRequestOutcome.Ignored, result.Outcome);
         Assert.AreEqual(0, hero.Calls.Count);
@@ -140,7 +150,7 @@ public sealed class HeroRequestsTests
     [TestMethod]
     public void AStopWithNoPointerTileInterruptsButDoesNotTurn()
     {
-        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 3, false, false) };
+        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 3, true, false, false) };
         var result = new HeroRequestHost(hero).Apply(new StopRequest(null));
         Assert.AreEqual(HeroRequestOutcome.Done, result.Outcome);
         Assert.IsNull(result.Rotation);
@@ -163,7 +173,7 @@ public sealed class HeroRequestsTests
         var hero = new Hero();
         var host = new HeroRequestHost(hero);
         Assert.AreEqual(HeroRequestOutcome.Done, host.Apply(new FaceRequest(new CellCoord(10, 14))).Outcome);
-        hero.State = hero.State with { HighestRunPriority = 2 };
+        hero.State = hero.State with { HighestRunPriority = 2, HasMainRun = true };
         var busy = host.Apply(new FaceRequest(new CellCoord(10, 14)));
         Assert.AreEqual(HeroRequestOutcome.Ignored, busy.Outcome);
         Assert.AreEqual(RotateStartVerdict.MainRunBusy, busy.Verdict);
@@ -173,7 +183,7 @@ public sealed class HeroRequestsTests
     [TestMethod]
     public void ARoundGivesTheTurnToItsCurrentParticipantOnly()
     {
-        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 0, InRound: true, IsCurrentParticipant: false) };
+        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 0, false, InRound: true, IsCurrentParticipant: false) };
         var result = new HeroRequestHost(hero).Apply(new FaceRequest(new CellCoord(10, 14)));
         Assert.AreEqual(RotateStartVerdict.NotParticipant, result.Verdict);
         Assert.AreEqual(0, hero.Calls.Count);
@@ -182,7 +192,7 @@ public sealed class HeroRequestsTests
     [TestMethod]
     public void AHeroWithNoCellIsInterruptedButNotTurned()
     {
-        var hero = new Hero { State = new(null, 5, true, 2, false, false) };
+        var hero = new Hero { State = new(null, 5, true, 2, true, false, false) };
         var result = new HeroRequestHost(hero).Apply(new StopRequest(new CellCoord(10, 14)));
         Assert.AreEqual(HeroRequestOutcome.Done, result.Outcome);
         Assert.IsNull(result.Rotation);
@@ -190,13 +200,13 @@ public sealed class HeroRequestsTests
         Assert.AreEqual(HeroRequestOutcome.Ignored, new HeroRequestHost(hero).Apply(new FaceRequest(new CellCoord(10, 14))).Outcome);
     }
 
-    private static HeroFacts Fidgeting(HeroFacts facts) => facts with { HighestRunPriority = 1, HoldsFidget = true };
+    private static HeroFacts Fidgeting(HeroFacts facts) => facts with { HighestRunPriority = 1, HasMainRun = true, HoldsFidget = true };
 
     [TestMethod]
     public void AStopRestartsTheFidgetAfterTheInterruptAndWritesTheFacingOverIt()
     {
         // ARC-COMBAT-4100 (ATB32, ATB35): interrupt, idle restart, then the direct write instead of goal 53.
-        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 2, false, false), AfterInterrupt = f => f with { HighestRunPriority = 0 }, Restart = Fidgeting };
+        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 2, true, false, false), AfterInterrupt = f => f with { HighestRunPriority = 0, HasMainRun = false }, Restart = Fidgeting };
         var result = new HeroRequestHost(hero).Apply(new StopRequest(new CellCoord(10, 14)));
         Assert.AreEqual(HeroRequestOutcome.Done, result.Outcome);
         Assert.IsTrue(result.FacingWritten);
@@ -208,7 +218,7 @@ public sealed class HeroRequestsTests
     public void AStopOfAnIdleHeroStillRestartsTheFidgetAndWritesEvenTheFacingItShows()
     {
         // Nothing to interrupt (0x424070 answers 1 without a run); the write has no equality test.
-        var hero = new Hero { State = new(new CellCoord(10, 10), 7, true, 0, false, false), Restart = Fidgeting };
+        var hero = new Hero { State = new(new CellCoord(10, 10), 7, true, 0, false, false, false), Restart = Fidgeting };
         var result = new HeroRequestHost(hero).Apply(new StopRequest(new CellCoord(10, 6)));
         Assert.AreEqual(HeroRequestOutcome.Done, result.Outcome);
         CollectionAssert.AreEqual(new[] { "restart", "write 7" }, hero.Calls);
@@ -227,7 +237,7 @@ public sealed class HeroRequestsTests
     [TestMethod]
     public void ARefusedStopRestartsNothing()
     {
-        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 4, false, false), Restart = Fidgeting };
+        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 4, true, false, false), Restart = Fidgeting };
         new HeroRequestHost(hero).Apply(new StopRequest(new CellCoord(10, 14)));
         Assert.AreEqual(0, hero.Calls.Count);
     }
@@ -255,13 +265,25 @@ public sealed class HeroRequestsTests
     }
 
     [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(false, false)]
+    public void TheGaitOfTheStickStandsInPlaceOfTheAlwaysRunRule(bool option, bool runs)
+    {
+        var hero = new Hero { Input = new(AlwaysRunOption: option, NumLockRun: option) };
+        Assert.AreEqual(runs, new HeroRequestHost(hero).Apply(new WalkRequest(new(18, 10), Ctrl: false, Held: true, Runs: runs)).Run);
+        CollectionAssert.AreEqual(new[] { runs ? "walk 18,10 run=True held" : "walk 18,10 run=False held slows" }, hero.Calls);
+    }
+
+    [TestMethod]
     public void AReleaseEndsTheHeldWalkAndSaysWhatItDid()
     {
         var walking = new Hero { Walking = true };
         Assert.AreEqual(HeroRequestOutcome.Done, new HeroRequestHost(walking).Apply(new ReleaseWalkRequest()).Outcome);
         CollectionAssert.AreEqual(new[] { "end held walk" }, walking.Calls);
         Assert.AreEqual(HeroRequestOutcome.Unchanged, new HeroRequestHost(new Hero()).Apply(new ReleaseWalkRequest()).Outcome, "no walk to end");
-        var casting = new Hero { State = new(new CellCoord(10, 10), 5, true, 4, false, false) };
+        var casting = new Hero { State = new(new CellCoord(10, 10), 5, true, 4, true, false, false) };
         Assert.AreEqual(HeroRequestOutcome.Refused, new HeroRequestHost(casting).Apply(new ReleaseWalkRequest()).Outcome, "a run of priority 4 refused the interrupt");
     }
 
@@ -395,7 +417,7 @@ public sealed class HeroRequestsTests
     public void AnEqualClickIsIgnoredWithTheAutoAttackOptionOnAndChangesNoFlag()
     {
         var hero = new Hero { Input = new(false, false, true), Context = new(true, 1, false, false) };
-        hero.State = hero.State with { HighestRunPriority = 3 };
+        hero.State = hero.State with { HighestRunPriority = 3, HasMainRun = true };
         var result = new HeroRequestHost(hero).Apply(new ObjectClickRequest("npc:1"));
         Assert.AreEqual(HeroRequestOutcome.Ignored, result.Outcome);
         Assert.AreEqual(HeroClickStart.Ignored, result.Start);
@@ -409,7 +431,7 @@ public sealed class HeroRequestsTests
         foreach (var autoAttack in new[] { false, true })
         {
             var hero = new Hero { Input = new(false, false, autoAttack), InterruptRefused = true, TalkStarts = false };
-            hero.State = hero.State with { HighestRunPriority = 4 };
+            hero.State = hero.State with { HighestRunPriority = 4, HasMainRun = true };
             var result = new HeroRequestHost(hero).Apply(new ObjectClickRequest("npc:1", Shift: true));
             Assert.AreEqual(HeroRequestOutcome.Refused, result.Outcome);
             Assert.AreEqual(HeroClickStart.InterruptAndStart, result.Start);
@@ -421,7 +443,7 @@ public sealed class HeroRequestsTests
     public void AGateRefusalAddsNoFlagsEvenWithTheOptionOff()
     {
         var hero = new Hero { TalkStarts = false };
-        hero.State = hero.State with { HighestRunPriority = 3 };
+        hero.State = hero.State with { HighestRunPriority = 3, HasMainRun = true };
         Assert.AreEqual(HeroRequestOutcome.Refused, new HeroRequestHost(hero).Apply(new ObjectClickRequest("npc:1")).Outcome);
         Assert.IsFalse(hero.Calls.Any(c => c.StartsWith("flags")));
     }
@@ -430,7 +452,7 @@ public sealed class HeroRequestsTests
     public void ARepeatedAttackIsQueuedBeneathTheRunningOneWithTheOptionOff()
     {
         var hero = new Hero { Click = new(true, false, false, false, true, HeroClickTarget.Critter), Context = new(true, 1, false, false) };
-        hero.State = hero.State with { HighestRunPriority = 3 };
+        hero.State = hero.State with { HighestRunPriority = 3, HasMainRun = true };
         var result = new HeroRequestHost(hero).Apply(new ObjectClickRequest("npc:1"));
         Assert.AreEqual(HeroRequestOutcome.Done, result.Outcome);
         Assert.AreEqual(HeroClickStart.QueueBeneath, result.Start);
@@ -441,7 +463,7 @@ public sealed class HeroRequestsTests
     public void AnAttackThatCannotBeQueuedAddsNothingAndTurnsTheFlagsOnTheMainRun()
     {
         var hero = new Hero { Click = new(true, false, false, false, true, HeroClickTarget.Critter), Context = new(true, 1, false, false), Queues = false };
-        hero.State = hero.State with { HighestRunPriority = 3 };
+        hero.State = hero.State with { HighestRunPriority = 3, HasMainRun = true };
         var result = new HeroRequestHost(hero).Apply(new ObjectClickRequest("npc:1"));
         Assert.AreEqual(HeroRequestOutcome.Ignored, result.Outcome);
         Assert.AreEqual(HeroClickStart.FlagsOnly, result.Start);
@@ -452,7 +474,7 @@ public sealed class HeroRequestsTests
     public void AnEqualTalkWithTheOptionOffRestartsAsBefore()
     {
         var hero = new Hero { Context = new(true, 1, false, false) };
-        hero.State = hero.State with { HighestRunPriority = 3 };
+        hero.State = hero.State with { HighestRunPriority = 3, HasMainRun = true };
         var result = new HeroRequestHost(hero).Apply(new ObjectClickRequest("npc:1"));
         Assert.AreEqual(HeroRequestOutcome.Done, result.Outcome);
         CollectionAssert.AreEqual(new[] { "talk npc:1 run=True" }, hero.Calls);
@@ -462,7 +484,7 @@ public sealed class HeroRequestsTests
     public void AUseClickInARoundBeneathAFidgetMainRunQueuesTheUseGoalNotAnAttack()
     {
         var hero = new Hero { Click = new(true, false, false, false, false, HeroClickTarget.Scenery), Context = new(false, 1, false, true) };
-        hero.State = hero.State with { HighestRunPriority = 1, InRound = true };
+        hero.State = hero.State with { HighestRunPriority = 1, HasMainRun = true, InRound = true };
         var result = new HeroRequestHost(hero).Apply(new ObjectClickRequest("obj:1"));
         Assert.AreEqual(HeroClickStart.QueueBeneath, result.Start);
         CollectionAssert.AreEqual(new[] { "queue UseObject obj:1" }, hero.Calls);
@@ -472,7 +494,7 @@ public sealed class HeroRequestsTests
     public void AClickInARoundWhoseMainRunGoesOnTurnsTheClicksFlagsOnThatRun()
     {
         var hero = new Hero { Click = new(true, false, false, false, true, HeroClickTarget.Critter, Shift: true) };
-        hero.State = hero.State with { HighestRunPriority = 2, InRound = true };
+        hero.State = hero.State with { HighestRunPriority = 2, HasMainRun = true, InRound = true };
         var result = new HeroRequestHost(hero).Apply(new ObjectClickRequest("npc:1", Shift: true));
         Assert.AreEqual(HeroRequestOutcome.Ignored, result.Outcome);
         Assert.AreEqual(HeroClickStart.FlagsOnly, result.Start);
@@ -483,7 +505,7 @@ public sealed class HeroRequestsTests
     public void AUseClickWithADeepStackTurnsTheNearOccupiedFlagOn()
     {
         var hero = new Hero { Click = new(true, false, false, false, false, HeroClickTarget.Scenery), Context = new(false, 4, false, false) };
-        hero.State = hero.State with { HighestRunPriority = 2, InRound = true };
+        hero.State = hero.State with { HighestRunPriority = 2, HasMainRun = true, InRound = true };
         new HeroRequestHost(hero).Apply(new ObjectClickRequest("obj:1"));
         CollectionAssert.AreEqual(new[] { "flags shift=False near=True" }, hero.Calls);
     }
@@ -502,7 +524,7 @@ public sealed class HeroRequestsTests
     public void AThrowTheGateRefusesIsARefusalAndAnInactiveHeroIgnoresIt()
     {
         Assert.AreEqual(HeroRequestOutcome.Refused, new HeroRequestHost(new Hero { TalkStarts = false }).Apply(new ThrowRequest("kit:7", new(14, 10))).Outcome);
-        var down = new Hero { State = new(new CellCoord(10, 10), 0, false, 0, false, false) };
+        var down = new Hero { State = new(new CellCoord(10, 10), 0, false, 0, false, false, false) };
         var result = new HeroRequestHost(down).Apply(new ThrowRequest("kit:7", new(14, 10)));
         Assert.AreEqual(HeroRequestOutcome.Ignored, result.Outcome);
         Assert.AreEqual(0, down.Calls.Count);
@@ -516,7 +538,7 @@ public sealed class HeroRequestsTests
         Assert.AreEqual(HeroRequestOutcome.Done, new HeroRequestHost(hero).Apply(new CastRequest(7, "npc:1")).Outcome);
         CollectionAssert.AreEqual(new[] { "cast 7 npc:1" }, hero.Calls);
         Assert.AreEqual(HeroRequestOutcome.Refused, new HeroRequestHost(new Hero { TalkStarts = false }).Apply(new CastRequest(7, null)).Outcome);
-        var down = new Hero { State = new(new CellCoord(10, 10), 0, false, 0, false, false) };
+        var down = new Hero { State = new(new CellCoord(10, 10), 0, false, 0, false, false, false) };
         Assert.AreEqual(HeroRequestOutcome.Ignored, new HeroRequestHost(down).Apply(new CastRequest(7, null)).Outcome);
         Assert.AreEqual(0, down.Calls.Count);
     }
@@ -529,7 +551,7 @@ public sealed class HeroRequestsTests
         Assert.AreEqual(HeroRequestOutcome.Done, new HeroRequestHost(hero).Apply(new PickPocketRequest("npc:1", "item:1", Plant: true)).Outcome);
         CollectionAssert.AreEqual(new[] { "pickpocket npc:1 item:1 plant=True" }, hero.Calls);
         Assert.AreEqual(HeroRequestOutcome.Refused, new HeroRequestHost(new Hero { TalkStarts = false }).Apply(new PickPocketRequest("npc:1", "item:1", false)).Outcome);
-        var down = new Hero { State = new(new CellCoord(10, 10), 0, false, 0, false, false) };
+        var down = new Hero { State = new(new CellCoord(10, 10), 0, false, 0, false, false, false) };
         Assert.AreEqual(HeroRequestOutcome.Ignored, new HeroRequestHost(down).Apply(new PickPocketRequest("npc:1", "item:1", false)).Outcome);
     }
 
@@ -541,7 +563,7 @@ public sealed class HeroRequestsTests
         Assert.AreEqual(HeroRequestOutcome.Done, new HeroRequestHost(hero).Apply(new LockpickRequest("door:1", "item:picks")).Outcome);
         CollectionAssert.AreEqual(new[] { "lockpick door:1 item:picks" }, hero.Calls);
         Assert.AreEqual(HeroRequestOutcome.Refused, new HeroRequestHost(new Hero { TalkStarts = false }).Apply(new LockpickRequest("door:1", "item:picks")).Outcome);
-        var down = new Hero { State = new(new CellCoord(10, 10), 0, false, 0, false, false) };
+        var down = new Hero { State = new(new CellCoord(10, 10), 0, false, 0, false, false, false) };
         Assert.AreEqual(HeroRequestOutcome.Ignored, new HeroRequestHost(down).Apply(new LockpickRequest("door:1", "item:picks")).Outcome);
     }
 
@@ -646,7 +668,7 @@ public sealed class HeroRequestsTests
     [TestMethod]
     public void AnItemUseRequestIsIgnoredForAHeroThatCannotActAndRefusedWhenTheStartIs()
     {
-        var down = new Hero { State = new(new CellCoord(10, 10), 5, false, 0, false, false) };
+        var down = new Hero { State = new(new CellCoord(10, 10), 5, false, 0, false, false, false) };
         Assert.AreEqual(HeroRequestOutcome.Ignored, new HeroRequestHost(down).Apply(new UseItemRequest("kit:3", "npc:2", false, false)).Outcome);
         Assert.AreEqual(HeroRequestOutcome.Ignored, new HeroRequestHost(down).Apply(new UseItemOnTileRequest("kit:3", new(3, 4))).Outcome);
         Assert.AreEqual(0, down.Calls.Count);

@@ -96,11 +96,11 @@ The focus has two places on the page Inventory: the list (or the body, in the pa
   always leads to the same place, whatever way one came.
 - **Nothing is left out.** By that rule alone about one bag in 200 has a thing that is the nearest of none. Then the one step that has to change least is turned to it. Some 53,000 bags made by chance, full and thinly lit, had no thing out of reach.
 - **Held.** The stick and the D-pad repeat as in the lists; a held direction stops at the border of the two places, a new press crosses it.
-- **Buttons.** A, X and Y do in the grid what they do in the list. The right stick pressed takes the thing up at once, in either place; then the D-pad or the left stick moves it by cells, A puts it down, B lays it back. Afterwards filter and focus are as before.
+- **Buttons.** A, X and Y do in the grid what they do in the list. The right stick pressed takes the thing up at once, in either place (in the game only in the bag); then the D-pad or the left stick moves it by cells, A puts it down, B lays it back. Afterwards filter and focus are as before.
 - **With a filter** the things that do not fit are dim and passed over. LT and RT leave the focus in the grid, on the same thing or the nearest one that fits. A finger on a dim thing shows all again.
 - **A thing that goes** (worn, dropped) hands the focus to the one nearest to where it lay.
 
-Trade, loot and stealing keep their two lists; the grid between them is a picture.
+Trade, loot and stealing keep their two lists; the grid between them is a picture. In the game the right list is the bag itself, in the cells of the page Inventory, and the thing in focus stands between the two sides (the owner, 2026-12-29, [#6606](https://github.com/Simarglok/arcanum-steamwoven/issues/6606)).
 
 ## Decided while building
 

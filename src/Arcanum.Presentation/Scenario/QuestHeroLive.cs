@@ -175,7 +175,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public void StopRoute(string reason) { if (Route().Status == RouteFollowStatus.Following) Route().Stop(NowTime, reason); }
     public void StopRouteOnly(string reason) => StopRoute(reason);
     public (AreaStepCell Goal, AreaStepCell Toward)? FarGoal { get; set; }
-    public bool Acting => Knockdown is null || (!Knockdown.LyingDown && _session.QueryHeroLife() is not { Status.IsActive: false });
+    public bool Acting => Knockdown?.LyingDown != true && _session.QueryHeroLife() is not { Status.IsActive: false };
     public bool OnlyHeld => AreaSpellHolds.HeroOnlyHeld(_session, Knockdown?.LyingDown == true);
     public bool Lying => Knockdown?.LyingDown == true;
     public bool AreaMode => true;
@@ -244,7 +244,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     // A door or window of the shown map, named by its session entity, as the viewer's ports and click facts know it.
     private AreaPortal? DoorOf(string target) => Openings?.Invoke()?.Doors.PortalOf(target);
     string? IHeroPorts.ClosedDoorOn(CellCoord from, CellCoord next) => Openings?.Invoke()?.Ai.ClosedDoorBetween(AiSchedulerRules.Pc, from, next);
-    bool IHeroPorts.WindowOn(CellCoord from, CellCoord next) => Openings?.Invoke()?.Ai.WindowBetween(from, next) == true;
+    bool IHeroPorts.WindowOn(CellCoord from, CellCoord next) => Openings?.Invoke()?.Ai.WindowBetween(from, next) == true || AttackPorts?.WindowOn(from, next) == true;
 
     // ---- IHeroPorts: the throw goal 37 (ARC-DEV-4552); null until the world asks for a throw ----
     internal Arcanum.Simulation.Ai.AiAttackSwing? ThrowSwing { get; set; }

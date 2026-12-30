@@ -27,7 +27,9 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 - Heartbeat talk (ARC-SCRIPT-4299): the AI host's heartbeat runs the NPC's script (`QuestWorld.AiHeartbeat`); a talk it asks for waits as the viewer's `_heartbeatDialog` and opens as a scripted start
   (`QuestDialogLive.RequestScripted`, the viewer's `BeginScriptedConversation`) after the frame. A dialog end binds the companion group again and the AI host follows with the next frame (`QuestWorld.CompanionsChanged`,
   as the viewer's `FinishConversation` and `AreaAiHostNow`). Outside a dialog the kit asks each frame, as the viewer does, which
-  created critters are in the party (`AreaCompanionTemplate.CreatedPartyEntities`): one that joins, leaves, dies or is destroyed changes the group and the AI host in that frame (`QuestScenarioCreatedCompanionRealDataTests`, ARC-AI-6481). `UseRules(RuleMode)` switches the session's rule mode, `PlaceNpc` stands an NPC on a cell (set-ups).
+  created critters are in the party (`AreaCompanionTemplate.CreatedPartyEntities`): one that joins, leaves, dies or is destroyed changes the group and the AI host in that frame (`QuestScenarioCreatedCompanionRealDataTests`, ARC-AI-6481). So do a map NPC
+  without a dialog that the hero leads now (`AreaLedMapNpcBodies.Entities`: a Dominate Will cast, a script's join) and a companion that a script destroyed (`AreaCompanionGroup.HoldsDestroyed`;
+  `QuestScenarioLedCompanionRealDataTests`, ARC-AI-6528). `UseRules(RuleMode)` switches the session's rule mode, `PlaceNpc` stands an NPC on a cell (set-ups).
 - `QuestHeroLive` (the kit's live side of the shared hero adapter `HeroAdapter`, see below) and `QuestDialogLive` (the kit's live side of the shared dialog flow `AreaDialogFlow`, see below: a conversation held without a window).
 - Heartbeat watch, quest set-up and save and load (ARC-SCRIPT-4294, `QuestWorldSave.cs`): `WatchHeartbeat(script)` logs each run of a heartbeat script as a `heartbeat-run` event (only watched scripts: a heartbeat runs every
   few frames) and names its NPC by the script; `ProbeDestroyed` and `ProbeAiTick` record whether the session holds the NPC destroyed and whether it still holds its AI tick; `QuestActions.SetQuest` writes a quest state through the session
@@ -227,6 +229,16 @@ from, as the viewer's does. The window's drawing, the pick, the use icon opening
 | --- | --- | --- |
 | `The_heros_items_and_worn_slots_are_unchanged_across_a_window_move_a_save_and_a_map_change` | `inv-carry` (ARC-DEV-305, ARC-DEV-314, ARC-DEV-336, ARC-DEV-354) | the multiset of (prototype, units, place) of the hero's items, the worn slots, the window's list and text of every held item (a catalogue-less text: no hover names), the made item's wear facts and the note's use facts are unchanged after the window move, the quick load, the other map, the quick load there, the way back and a load into another window (the note's row read by identity) |
 | `Taken_and_looted_items_stay_hidden_and_no_pickup_target_across_map_changes_and_window_moves` | `take-return` (ARC-WORLD-3122) | up to three taken ground items and three looted holder items (one given on to a living NPC) stay in the taken set, hidden, no pickup target and off the session's ground after two exits out and back and a window move away and back; an item not taken is still a target |
+
+## Quick slot use (`QuestScenarioSlotUseRealDataTests`, ARC-UI-6588)
+
+The use of a quick slot's item runs the inventory window's own `AreaItemAimHost.UseInHand` with the window closed. The key, the click and the slot's count are the windowed stage `slot-use`.
+
+| Test | Observation |
+| --- | --- |
+| `A_healing_potion_on_a_slot_heals_the_hero_with_the_window_closed` | the first installed healing potion with Shift heals the hurt hero and is gone |
+| `A_use_that_needs_a_target_opens_its_choice_and_the_pack_is_opened_for_a_target_in_it` | a trap device opens its cursor over the game view; a scroll for an item of the pack opens the window under its cursor in Steamwoven only (R6588-3) |
+| `A_use_in_a_round_costs_four_points_once_and_waits_for_the_hero_s_turn` | 4 action points once; on another's turn the window's refusal, except a click under Original, which costs nobody (R6588-2) |
 
 ## Item aiming (`QuestScenarioItemAimRealDataTests`, ARC-DEV-4455, viewer rules slice S1b)
 

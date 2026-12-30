@@ -85,20 +85,20 @@ public partial class TerrainViewerApp
         var code = key.Keycode != Key.None ? key.Keycode : key.PhysicalKeycode;
         if (!key.Pressed) return true;
         if (!_mapNote.IsOpen) OpenMapNote();
-        if (code is Key.Enter or Key.KpEnter) { if (!key.Echo) AcceptMapNote(); return true; }
-        if (code == Key.Escape) { if (!key.Echo) { panel.SetNoteText(_mapNote.Text); panel.CancelNoteEdit(); _mapNote.Close(); } return true; }
+        if (code is Key.Enter or Key.KpEnter) { if (!key.Echo) EndMapNote(true); return true; }
+        if (code == Key.Escape) { if (!key.Echo) EndMapNote(false); return true; }
         AreaStripEntryKeys.Edit(key, _mapNote.Type, _mapNote.Press);
         panel.SetNoteText(_mapNote.Text);
         return true;
     }
 
-    /// <summary>Enter or the Done button (0x567320 → 0x5640C0): the typed text goes to the note list, the entry ends.</summary>
-    private void AcceptMapNote()
+    /// <summary>Enter or the Done button (0x567320 → 0x5640C0): the typed text goes to the note list, the entry ends. Escape: it ends without that.</summary>
+    private protected void EndMapNote(bool accept)
     {
         var panel = _worldMapPanel!;
         panel.SetNoteText(_mapNote.Text);
-        panel.AcceptNoteEdit();
-        GD.Print($"ARC-UI-2306 note entry accepted text=\"{_mapNote.Text}\"");
+        if (accept) panel.AcceptNoteEdit(); else panel.CancelNoteEdit();
+        GD.Print($"ARC-UI-2306 note entry {(accept ? "accepted" : "left")} text=\"{_mapNote.Text}\"");
         _mapNote.Close();
     }
 
@@ -108,12 +108,9 @@ public partial class TerrainViewerApp
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "note entry button");
         if (AnotherHasTheTurn) return; // GB12
         GD.Print($"ARC-UI-2306 note entry button={action}");
-        switch (action)
-        {
-            case MapNoteAction.Done: AcceptMapNote(); break;
-            case MapNoteAction.Clear: _mapNote.Clear(); _worldMapPanel.SetNoteText(_mapNote.Text); break;
-            case MapNoteAction.Cancel: _mapNote.Cancel(); _worldMapPanel.SetNoteText(_mapNote.Text); break;
-        }
+        if (action == MapNoteAction.Done) { EndMapNote(true); return; }
+        if (action == MapNoteAction.Clear) _mapNote.Clear(); else _mapNote.Cancel();
+        _worldMapPanel.SetNoteText(_mapNote.Text);
     }
 
     private protected void MapNoteMarkerReleased(int type, bool over)

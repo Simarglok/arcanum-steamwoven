@@ -15,6 +15,9 @@ public static class AreaCellPicking
     /// <summary>Largest picked coordinate magnitude; anything farther is not a chart cell and is not picked.</summary>
     public const int Reach = 1 << 20;
 
+    /// <summary>Half the width and the height of a cell as it is drawn.</summary>
+    public const int HalfWidth = 40, HalfHeight = 20;
+
     public static Vec2 Center(CellCoord cell) => new(40.0 * (cell.Y - (double)cell.X) + 40, 20.0 * (cell.Y + (double)cell.X) + 20);
 
     /// <summary>The cell whose diamond holds the chart-space point. Points on a shared diamond edge go to the larger

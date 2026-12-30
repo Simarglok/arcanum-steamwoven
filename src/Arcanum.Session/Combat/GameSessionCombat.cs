@@ -296,6 +296,9 @@ public sealed partial class GameSessionOwner
         });
     }
 
+    /// <summary>The hero's own turn of the round as it stands, to be played ahead; null when it is not his.</summary>
+    public HeroTurnForecast? QueryHeroTurn() => QueryCombatRound() is { Actor.IsHero: true } round && _life.Hero is { } life ? new(round.ActionPoints, life.State, HeroLifeFacts(life.State)) : null;
+
     /// <summary>
     /// Charges <paramref name="cost"/> to the participant (the source's action-point charge, made by walking, running,
     /// attacking, using, casting). Without a round or outside its subturn nothing is charged (<see cref="SessionActionPointUse.Free"/>).

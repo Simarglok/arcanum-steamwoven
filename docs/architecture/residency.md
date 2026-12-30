@@ -66,8 +66,8 @@ hold (a static, a PC row, a counter's or a `sector:` entity, a duplicate, a held
 row). `QueryResidents`, `QueryResidentsIn(map, ResidentSector)` (test seam) and `QueryResidentsInCells(map, min, max)` apply the session's changes at query
 time, in the object directory's order of stores: a deleted item is gone; the hero's pack is held by the hero (`pc`, itself a resident); a placed
 item lies on its cell (or in its junk pile) on its own map only; an item in a holder's list is held by it; then the base row, with an NPC on its
-companion cell (`npc.cell`) or else its walked place (`npc.pos`; a party member's walked place is ignored, its place is its companion cell or its
-T0 cell), an NPC whose `npc.map` names another map away with every item it holds, a
+companion cell (`npc.cell`) or else its walked place (`npc.pos`; a living party member's walked place is ignored, its place is its companion cell or its
+T0 cell, while a dead one's is where its body was pulled to, ARC-COMBAT-6537), an NPC whose `npc.map` names another map away with every item it holds, a
 critical's drop and a spilled container's items loose, and a pile's items in the pile. Visitors (a companion cell recorded on the open map for an
 entity no row lists, and a map object of another map the hero carries, placed here or gave here: origin `Visitor`), junk piles and undecayed
 blood pools join them. Off and destroyed residents stay (`Excluded` is the game's mask). The overlay is computed from the changes at every query
@@ -334,6 +334,5 @@ world-map landing: `EvictUnlocked`) and the relocation's wading touch have no ca
 far NPC of an unloaded sector now ends its chain after the host's delayed first tick (RL16, RL17), which the fold of the next touch revives; the
 main map's whole mobile read is not
 built, the 6 whole maps whose inventory seed the reader refuses have no rows, a visitor's own items are not listed (they are rows of its home map),
-the items the session added to a container that later spilled keep the container as their holder, an NPC dismissed from the party that stands on
-its T0 cell is placed on a walked place (`npc.pos`) recorded before it joined (nothing clears it on joining yet), and projectiles in flight and the
+the items the session added to a container that later spilled keep the container as their holder, and projectiles in flight and the
 dead are not marked on a resident.

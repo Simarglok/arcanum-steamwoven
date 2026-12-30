@@ -23,6 +23,9 @@ public partial class TerrainViewerApp
     private Dictionary<AreaVisualKey, AreaVisualRecord> _extraVisuals = [];
     private protected Dictionary<AreaObjectKey, (string Entity, CellCoord Cell, AreaObjectRecord Row)> _groundOnly = [];
     private protected object? _groundStamp;
+    // The rows of what lies here without a row of map data, from the prototypes of the module's content.
+    private AreaGroundRows? _groundRows;
+    private AreaGroundRows GroundRows => _groundRows ??= new(() => _createdPrototypeRead);
     private readonly HashSet<string> _groundReported = new(StringComparer.Ordinal);
     private protected const int ItemType = 14, SceneryType = 3, TrapType = 17, DestroyedArtSlot = 24, FlagsSlot = 18, CurrentArtSlot = 0, BlitFlagsSlot = 8, BlitAlphaSlot = 10, ContainerType = 2;
     private protected const uint FlatFlag = 0x4;
@@ -57,23 +60,8 @@ public partial class TerrainViewerApp
         return _extraArt;
     }
 
-    // ARC-WORLD-081: the item prototypes scripts create, read from the same module's content stack on first use.
-    private AreaPrototypeItems? _prototypeItems;
-    private string? _prototypeItemsModule;
-
-    /// <summary>ARC-WORLD-081: the item prototypes of the module the area was read from, opened on first use; null when its content stack
-    /// does not open (said once).</summary>
-    private protected AreaPrototypeItems? PrototypeItems()
-    {
-        var module = _arguments?.ModulePath;
-        if (module is null) return null;
-        if (_prototypeItemsModule == module) return _prototypeItems;
-        _prototypeItems?.Dispose(); _prototypeItems = null; _prototypeItemsModule = module;
-        var found = AreaContentRoot.Discover(module);
-        if (found.Status == AreaContentRootStatus.Ready && ContentStack.OpenShared(found.Plan!) is { Status: ContentStackStatus.Ready, Stack: { } stack }) _prototypeItems = new(stack);
-        GD.Print($"ARC-WORLD-081 prototype-items {(_prototypeItems is null ? "unavailable " + found.Status : "ready")}");
-        return _prototypeItems;
-    }
+    private readonly ViewerPrototypeItems _prototypeItems = new();
+    private protected AreaPrototypeItems? PrototypeItems() => _prototypeItems.Of(_arguments?.ModulePath);
 
     /// <summary>ARC-DEV-099 (MIG8, SA4): attaches the module's prototype script arrays (ARC-SCRIPT-4040: and weight facts) to <paramref name="session"/>, wherever the viewer builds,
     /// carries or restores one (the attachment is not state and is not saved), so a made item reads its prototype's array until its first write
@@ -224,9 +212,10 @@ public partial class TerrainViewerApp
                 var flags = row is not null ? Number(row, FlagsSlot) ?? 0 : placedItem is { } laid && PrototypeItems()?.Fields(laid.Kind.Prototype) is { } proto ? proto.Object.Flags : FlatFlag;
                 bodies[key] = _bodies.Lying(AreaScenePlan.Place(area.Plan.Chart, key, frame.Visual, ground.Cell.X, ground.Cell.Y, (flags & FlatFlag) != 0), ground.Cell, tiles, flags);
                 if (row is null || row.Key != key)
-                    only[key] = (entity, ground.Cell, new AreaObjectRecord(key, 0, row?.Type ?? ItemType, row?.PrototypeNumber ?? 0, "", "", "", "",
-                        AreaScope.Core, null, ground.Cell.X, ground.Cell.Y, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
-                        row?.EffectiveFields ?? [], true, true, true));
+                    only[key] = (entity, ground.Cell, row is null
+                        ? GroundRows.Item(entity, ground.Item.Facts.Kind, area.Snapshot.RuntimeMap, ground.Cell) with { Key = key }
+                        : new AreaObjectRecord(key, 0, row.Type, row.PrototypeNumber, "", "", "", "", AreaScope.Core, null, ground.Cell.X, ground.Cell.Y,
+                            Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], row.EffectiveFields, true, true, true));
             }
         // ARC-WORLD-063: each junk pile the session made is drawn at its cell from the pile prototype's art (upright: the prototype has no
         // OF_FLAT and 0x466EF0 sets none, ledger R6356-3) and opened as a container; its items are not drawn.
@@ -240,8 +229,7 @@ public partial class TerrainViewerApp
                 }
                 var key = PlacedKey(area.Snapshot.RuntimeMap, pile.Entity);
                 bodies[key] = _bodies.Lying(AreaScenePlan.Place(area.Plan.Chart, key, frame.Visual, pile.Cell.X, pile.Cell.Y, flat: false), pile.Cell, tiles);
-                only[key] = (pile.Entity, pile.Cell, new AreaObjectRecord(key, 0, ContainerType, Arcanum.Simulation.Items.JunkPileRules.Prototype, "", "", "", "",
-                    AreaScope.Core, null, pile.Cell.X, pile.Cell.Y, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], [], true, true, true));
+                only[key] = (pile.Entity, pile.Cell, GroundRows.JunkPile(pile.Entity, area.Snapshot.RuntimeMap, pile.Cell) with { Key = key });
             }
         lap?.Step("blood");
         AddBloodPoolBodies(area, bodies, Frame);

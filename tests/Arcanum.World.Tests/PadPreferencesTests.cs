@@ -107,6 +107,8 @@ public sealed class PadPreferencesTests
             Assert.AreEqual(pick ? PadPauseSurface.TargetPick : PadPauseSurface.None, AreaPadPause.Surfaces(mode, false, false), mode.ToString());
             Assert.IsTrue(AreaPadPause.Surfaces(mode, true, false).HasFlag(PadPauseSurface.Window));
             Assert.AreEqual(PadPauseSurface.None, AreaPadPause.Surfaces(mode, true, true));
+            Assert.AreEqual(PadPauseSurface.TargetPick, AreaPadPause.Surfaces(mode, false, false, thingInHand: true), "a thing to throw waits for its place");
+            Assert.AreEqual(PadPauseSurface.None, AreaPadPause.Surfaces(mode, false, true, thingInHand: true));
         }
     }
 
@@ -178,6 +180,45 @@ public sealed class PadPreferencesTests
             on.Add(actions.Active("force"));
         }
         CollectionAssert.AreEqual(new[] { false, false, true, true, true, false, false }, on);
+    }
+
+    // One letter a frame of 0.15 s: '1' the button is down. The answer: 'T' the row acted, 'H' its held action, '.' nothing.
+    private static string PlayHeld(PadHoldMode mode, string frames)
+    {
+        PromptEntry[] rows = [new("use", PromptContext.Play, "Use", ControllerButtons.A, HeldId: "menu", HeldText: "Menu")];
+        var actions = new PadActions(); actions.Update(rows, default, mode, .15);
+        return string.Concat(frames.Select(frame =>
+        {
+            actions.Update(rows, new(frame == '1' ? ControllerButtons.A : ControllerButtons.None), mode, .15);
+            return actions.Started("use") ? 'T' : actions.Started("menu") ? 'H' : '.';
+        }));
+    }
+
+    [TestMethod]
+    [DataRow(PadHoldMode.Hold, "110", "..T")]
+    [DataRow(PadHoldMode.Hold, "1110", "...T")]
+    [DataRow(PadHoldMode.Hold, "11111100110", "...H......T")]
+    [DataRow(PadHoldMode.Toggle, "11111100110", "T.......T..")]
+    public void A_row_with_a_held_action_acts_when_let_go_unless_it_was_held(PadHoldMode mode, string frames, string expected)
+        => Assert.AreEqual(expected, PlayHeld(mode, frames));
+
+    [TestMethod]
+    public void A_held_action_shows_its_progress_and_a_reset_or_a_lost_row_drops_the_press()
+    {
+        PromptEntry[] rows = [new("use", PromptContext.Play, "Use", ControllerButtons.A, HeldId: "menu")];
+        var actions = new PadActions(); var a = new PadFrame(ControllerButtons.A);
+        void Next(PadFrame frame, PromptEntry[]? now = null) => actions.Update(now ?? rows, frame, PadHoldMode.Hold, .225);
+        Next(default); Next(a);
+        Assert.AreEqual(0, actions.HeldProgress("use"));
+        Next(a);
+        Assert.AreEqual(.5, actions.HeldProgress("use"), 1e-9);
+        actions.Reset(); Next(a); Next(default);
+        Assert.IsFalse(actions.Started("use"), "the press from before the reset does not act at its release");
+        Next(a); Next(a, []); Next(default);
+        Assert.IsFalse(actions.Started("use"), "the row was gone while the button was down");
+        Next(a); Next(a, [rows[0] with { HeldId = null }]); Next(default);
+        Assert.IsTrue(actions.Started("use"), "the held action went, the press still acts");
+        Assert.ThrowsExactly<ArgumentException>(() => new PromptBindings([rows[0] with { Hold = true }]));
     }
 
     [TestMethod]

@@ -8,7 +8,11 @@ namespace Arcanum.World;
 
 /// <summary>What a pick-pocket start found (ARC-SKILLS-010): the rule's answer (null when the viewer cannot answer it) and a detail
 /// (identifiers and statuses only).</summary>
-public sealed record AreaPickPocketStart(PickPocketOpen? Open, string Detail);
+public sealed record AreaPickPocketStart(PickPocketOpen? Open, string Detail)
+{
+    /// <summary>Why the hero does not see the critter; perceived when he does or it was not asked.</summary>
+    public AwarenessReason Sight { get; init; }
+}
 
 /// <summary>How a noticed failure's consequences went (PP7): where they stopped, the victim's catching-thief run (null without a script
 /// at point 11) and whether the attack event ran.</summary>
@@ -49,7 +53,7 @@ public static class AreaPickPocket
         var sight = ai.SeeToward(Pc, npc);
         var facts = new PickPocketOpenFacts(heroDead, npc == Pc, ai.Stoned(npc),
             (critter.Flags2 & PickPocketRules.NoPickpocketFlag2) != 0, (critter.Flags & PickPocketRules.MechanicalFlag) != 0, target.Dead, sight.Excess == 0);
-        return new(PickPocketRules.Open(facts), $"sight={sight.Excess}/{sight.Reason} flags=0x{critter.Flags:X8} flags2=0x{critter.Flags2:X8} dead={target.Dead}");
+        return new(PickPocketRules.Open(facts), $"sight={sight.Excess}/{sight.Reason} flags=0x{critter.Flags:X8} flags2=0x{critter.Flags2:X8} dead={target.Dead}") { Sight = sight.Reason };
     }
 
     /// <summary>
@@ -87,6 +91,23 @@ public static class AreaPickPocket
         if (direction == PickPocketDirection.Plant) return kind is { } planted ? AreaLootMoves.RefusedBeforeLift(session, host, victim, item, planted) : null;
         return AreaLootMoves.TakeRefused(session, host, victim, item) is not { } refused ? null
             : session.Rules.Items.RefusedRightReleaseStealIsSilent ? refused : session.NoteHeroTransferRefusal(refused);
+    }
+
+    /// <summary>
+    /// One attempt (<see cref="GameSessionOwner.PickPocket"/>) with the insert check of the receiver: the hero's for a theft, the victim's weight and room for a plant (0x461CA0 → 0x466510, ledger R6523-1). A move
+    /// that is refused after the roll succeeded is told to the end that is the hero, the thief or the giver (0x4673F0, R6490-1).
+    /// </summary>
+    /// <param name="stack">The kind of a new coin pile or ammunition stack; default for anything else.</param>
+    public static SessionPickPocketResult Attempt(GameSessionOwner session, AreaInventoryHost host, SessionPickPocketVictim victim, PickPocketDirection direction, string item, SessionItemKind stack,
+        ISessionCombatWorld? world, ISessionItemTriggers? triggers)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(host);
+        ArgumentNullException.ThrowIfNull(victim);
+        var check = direction == PickPocketDirection.Plant ? AreaLootMoves.HolderCheck(session, host, victim.Npc) : host.InsertCheck;
+        var result = session.PickPocket(session.Version, victim, direction, item, stack, check, world, host.ItemScripts(session), triggers, host.NpcWearer?.Invoke(session.QueryActor().Map, victim.Npc));
+        if (result is { Disposition: GameSessionDisposition.Changed, Move: { Disposition: GameSessionDisposition.Rejected } refused }) session.NoteHeroTransferRefusal(refused);
+        return result;
     }
 
     /// <summary>What the steal window says after <see cref="RefusedBeforeLift"/>.</summary>

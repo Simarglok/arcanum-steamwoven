@@ -536,7 +536,7 @@ The inventory pictures of items (`art/item/<file>`) are ordinary sprite entries 
 | --- | --- |
 | key | the sprite key: SHA-256 of the ART file, its length as the view, group 0, frame 0 and the **effective palette** (0 to 3, bits 4 and 5 of the item's art id). Two palettes of one file are two entries with their own Legacy hash. |
 | `legacy` | size and SHA-256 of the RGBA the game decodes with that palette. Another file or other pixels (a mod, another version) have no entry and draw the original. |
-| HD file | exactly `Scale` × the original's size (4 px per original pixel) under the rule `masked`: ink at most one original pixel outside the original's outline. The importer clears what lies further out and refuses a picture that loses more than 1 % of its ink. |
+| HD file | exactly `Scale` × the original's size (4 px per original pixel) under the rule `masked`: ink at most one original pixel outside the original's outline. The importer clears what lies further out. It refuses a picture that loses more than 1 % of its ink, and one where the cut would show as a step: a connected patch of cleared ink, at least half opaque, that is one original pixel (4 picture pixels) or more long. The message names the picture, the place and the length. |
 | place | staged as `interface/item-<file>-f0[-pP]-<hash>.png`, laid out as `interface/items/pictures/item-<file>-f000[-pP].png`; no row of `layout-map.tsv` is needed. |
 | device cache | left out, like the town maps: a picture is decoded on a worker when the game reads the item. |
 
@@ -584,6 +584,38 @@ collection, no web font), at most 64 tables, each inside the file and named once
 Only the reader is here; which text is drawn in which font is the viewer's
 ([#6533](https://github.com/Simarglok/arcanum-steamwoven/issues/6533)). Installing: [workflow](../workflow/hd-pack.md#font-files-in-the-pack-arc-ui-6531).
 `HdPackImport` copies only what the manifest lists, so it brings no fonts.
+
+## Archive of the installed HD (ARC-DEV-6660)
+
+One zip carries the HD of one device to another: the installed pack with every file of its folder (the [fonts](#font-files-arc-ui-6531) and the pictures outside the
+manifest too) and the four baked sets of the Steamwoven kit. `./arcanum hd-archive` writes it ([workflow](../workflow/hd-pack.md#the-hd-archive-in-the-cloud-folders-arc-dev-6660)). It is local like the pack: never in git, never distributed.
+
+| Entry | What it is |
+| --- | --- |
+| `steamwoven-hd.json` | the description, always the first entry, under 64 KB |
+| `steamwoven-hd-files.json` | the list of files, always the second entry |
+| `hd-packs/<pack id>/...` | the pack folder |
+| `steamwoven-ui/baked/<step>/...` | the baked sets `x1`, `x1-2`, `x1-3`, `x2-3` |
+
+The folders are those of the game's user folder. All entries are stored, not compressed (PNG gains nothing), there are no entries for folders, and the zip is a
+Zip64 one (more than 65,535 entries). So the description can be read from the first 64 KB of the file, without its directory at the end.
+
+`steamwoven-hd.json`:
+
+| Field | Value |
+| --- | --- |
+| `schema`, `kind` | `1`, `arcanum-steamwoven-hd-archive` |
+| `createdUtc` | when the archive was made, `yyyy-MM-ddTHH:mm:ssZ`: the date of the HD that the player sees |
+| `pack` | `id`; `manifestSha256`, the pack's identity; `fontsSha256` of `fonts/fonts.json`, or null without fonts |
+| `kit` | `steps`: for each step in the order above `step` and the `manifestSha256` of its `manifest.json`; `sha256`, the kit's identity: SHA-256 of the lines `<step> <manifestSha256>\n` |
+| `files` | `list`, `listBytes`, `listSha256`: the second entry; `count` and `bytes` of the files it lists |
+
+`steamwoven-hd-files.json` has `schema` 1, `kind` `arcanum-steamwoven-hd-archive-files` and `files`, one row `{"file", "bytes", "sha256"}` for every other entry, sorted by
+name. It holds no date, so the same HD gives the same `listSha256` whenever the archive is made.
+
+Names below the pack folder and the kit folder follow the pack's portable paths (ASCII letters, digits, `_`, `-` and inner dots, at most 8 segments of 64 and 200
+characters, no Windows device name), but capitals are allowed (`INDEX.md`); no two differ only in capitals. At most 200,000 files and 16 GiB.
+Not ready: nothing installs the archive yet ([#6658](https://github.com/Simarglok/arcanum-steamwoven/issues/6658)).
 
 ## Device budget file
 

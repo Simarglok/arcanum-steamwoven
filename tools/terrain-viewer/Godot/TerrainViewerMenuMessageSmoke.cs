@@ -100,10 +100,13 @@ public partial class ViewerToolsApp
             require(_mainMenu!.Window == AreaMenuWindow.NewCharacter && log.Shown is { Kind: AreaMessageKind.Name } shown && shown.Title == refusal && view.ShownTextForSelfTest().Length > 0
                 && view.IconForSelfTest() is null && log.Count == 0 && panel.ArtNoteForSelfTest().Length == 0,
                 $"[{tag}] Accept writes the refusal of the default name into the window: '{view.ShownTextForSelfTest()}' kind={log.Shown?.Kind} icon={view.IconForSelfTest()} note='{panel.ArtNoteForSelfTest()}'");
-            require(_audio is null || _interfaceSoundsPlayed == sounds + 2, $"[{tag}] the refusal has no sound beside the button's press and release: {_interfaceSoundsPlayed - sounds}");
+            require(_audio is null || _interfaceSoundsPlayed == sounds + 2, $"[{tag}] the refusal has no sound beside the button's press and release: {_interfaceSoundsPlayed - sounds}; {_cueNotice}{BusyVoices()}");
         }
+        // Each refusal plays the button's press and release: two voices, free before the motion, as no frame may run after it.
+        await FreeVoicesAsync(2);
         Refuse();
-        if (save is not null) await save("refusal", Refuse);
+        if (save is not null) { await FreeVoicesAsync(2); await save("refusal", Refuse); }
+        await FreeVoicesAsync(2);
         MenuMessageMove(back);
         Shows(back);
         Refuse();

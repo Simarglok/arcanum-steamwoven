@@ -1,0 +1,174 @@
+using Arcanum.Data.Area;
+using Arcanum.Input;
+using Arcanum.Presentation.Hud;
+using Arcanum.World;
+
+namespace Arcanum.Presentation.Pad;
+
+/// <summary>The target as it is drawn now, in units of 1920 × 1080.</summary>
+/// <param name="Name">The name the game shows; empty when the examine script keeps it silent.</param>
+/// <param name="Body">Its picture, and <paramref name="Ground"/> the ellipse on the ground around the place it stands on.</param>
+public sealed record PadWorldTarget(AreaObjectKey Key, string Name, IReadOnlyList<(string Text, string Detail)> Lines, PadBox Body, PadBox Ground)
+{
+    /// <summary>The thing is a person itself, and not a bed with one in it.</summary>
+    public bool Person { get; init; } = true;
+}
+
+/// <summary>What the page of the world asks of the running game and orders there.</summary>
+public interface IPadWorldPort : IPadTargetMenuPort
+{
+    /// <summary>What A does with the target now, asked of the press itself.</summary>
+    PadTargetWord Word { get; }
+    /// <summary>There is a target to go on to.</summary>
+    bool HasOthers { get; }
+    /// <summary>The hero walks by himself, to a thing or a place.</summary>
+    bool HeroWalks { get; }
+    /// <summary>The attack the open question is about; null while none is open.</summary>
+    PadTargetOrder? Asked { get; }
+    bool MenuOpen { get; }
+    GlyphFamily Family { get; }
+    /// <summary>Something near the hero can be named.</summary>
+    bool HasNear { get; }
+    /// <summary>The names stand at their things, that of the target too.</summary>
+    bool NamesStand { get; }
+
+    void Step(int by);
+    void Drop();
+    /// <summary>Lays the names of what is near over the world.</summary>
+    void OpenNames();
+    void StopHero();
+}
+
+/// <summary>What <see cref="PadWorldPage"/> orders of the game beside the target.</summary>
+public interface IPadWorldHost
+{
+    /// <summary>The skill bar's Prowling button.</summary>
+    void Prowl();
+    void NextZoom();
+    /// <summary>What the key Home does.</summary>
+    void CentreView();
+}
+
+/// <summary>
+/// The world with the pad: the target with its name, what the game tells of it, its mark on the ground and what A does. A held opens the menu of the target. D-pad left and right take the next one, B stops
+/// a hero who walks by himself and else drops the target. The left stick pressed prowls or, when the player chose so, switches between walking and running;
+/// the right one goes to the next step of the zoom and, held, centres the view. D-pad up names everything near. X, Y, RB and RT are
+/// the slots 1 to 4 and LT brings the others (<see cref="PadSlotsPage"/>). The rest of the world's buttons have no row yet.
+/// </summary>
+/// <param name="gait">What the switch changes.</param>
+/// <param name="choice">How the player chooses the gait now.</param>
+/// <param name="slots">The slots; null: their buttons do nothing.</param>
+public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait gait, Func<PadGaitChoice> choice, PadSlotsPage? slots = null) : IPadPage
+{
+    public const string Act = "act", More = "more", Previous = "previous target", Next = "next target", Names = "names", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre", Six = "six more";
+
+    /// <inheritdoc cref="PadTargetPlate.HudPlaces"/>
+    public static IReadOnlyList<PadBox> HudPlaces => PadTargetPlate.HudPlaces;
+
+    private readonly PadTargetPlate _plate = new();
+
+    public PadLayer Layer { get; } = new(PadLayer.World, [PadLayer.Row(Act, "Act", ControllerButtons.A, More, "More") with { AtRelease = true },
+        PadLayer.Row(PadLayer.Back, "Drop target", ControllerButtons.B), PadLayer.Row(Previous, "Previous", ControllerButtons.DpadLeft), PadLayer.Row(Next, "Next", ControllerButtons.DpadRight),
+        PadLayer.Row(Names, "Nearby", ControllerButtons.DpadUp),
+        PadLayer.Row(Prowl, "Prowl", ControllerButtons.L3) with { Quiet = true }, PadLayer.Row(Gait, "Walk or run", ControllerButtons.L3) with { Quiet = true },
+        PadLayer.Row(Zoom, "Zoom", ControllerButtons.R3, Centre, "Centre") with { Quiet = true },
+        .. PadSlots.Rows(0, PadSlots.Near), PadLayer.Row(Six, "Six more", PromptTrigger.Left) with { Quiet = true }])
+    { StickMovesFocus = false, ShowsHud = true };
+
+    /// <summary>The question before an attack on somebody who is no foe. The harmless answer has the focus.</summary>
+    public PadQuestionPage Question { get; } = new("attack", firstLoses: true, () => port is { Target: { } target, Asked: { } attack } && port.AttacksNoFoe(attack)
+        ? new("Attack?", (!target.Person ? "The one who sleeps here" : target.Name.Length > 0 ? target.Name : "This one") + " is no foe of yours.", "Attack", "Let be") : null, yes =>
+    {
+        var order = port.Asked;
+        port.Ask(null);
+        if (!yes || order is not { } attack) return;
+        port.OpenMenu(false);
+        port.Press(attack);
+    });
+
+    /// <summary>The menu of the target.</summary>
+    public PadTargetMenuPage Menu { get; } = new(port);
+
+    public IReadOnlyList<PadElement> Elements()
+    {
+        if (port.Target is not { } target) { _plate.Forget(); return []; }
+        var elements = new List<PadElement> { new("mark", PadElementKind.Ring, target.Ground) };
+        // The menu names the target itself, and at the names his stands there already.
+        if (port.MenuOpen || port.NamesStand) return elements;
+        // With the six others A is one of them.
+        var word = slots is { IsOpen: true } ? default : port.Word;
+        var button = word.Acts ? Layer.Rows.Entries.First(row => row.Id == Act).Button : ControllerButtons.None;
+        elements.AddRange(_plate.Elements(target, word, button, port.KeepInView, port.Free, port.Family, port.Measure));
+        return elements;
+    }
+
+    public bool Can(string action, string? focus) => action switch
+    {
+        Act => port.Target is not null && port.Word.Acts,
+        More => port.Target is not null,
+        PadLayer.Back => port.HeroWalks || port.Target is not null,
+        Previous or Next => port.HasOthers,
+        Names => port.HasNear,
+        Prowl => choice() == PadGaitChoice.Tilt,
+        Gait => choice() == PadGaitChoice.Switch,
+        Zoom or Centre => true,
+        _ => slots is { HasSlots: true } && (action == Six || PadSlots.PlaceOf(action) is not null),
+    };
+
+    public string Word(PromptEntry row, string? focus)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.Id switch { Act => port.Word.Text, PadLayer.Back when port.HeroWalks => "Stop", _ => row.Text };
+    }
+
+    public void Do(string action, string? focus)
+    {
+        switch (action)
+        {
+            case Act when port.AttacksNoFoe(PadTargetOrder.Act): port.Ask(PadTargetOrder.Act); break;
+            case Act: port.Press(PadTargetOrder.Act); break;
+            case More: port.OpenMenu(true); break;
+            case Previous: port.Step(-1); break;
+            case Next: port.Step(1); break;
+            case Names: port.OpenNames(); break;
+            case Prowl: host.Prowl(); break;
+            case Gait: gait.Switch(); break;
+            case Zoom: host.NextZoom(); break;
+            case Centre: host.CentreView(); break;
+            case Six: slots?.Open(); break;
+            default: if (PadSlots.PlaceOf(action) is { } place) slots?.Press(place); break;
+        }
+    }
+
+    public bool GoBack()
+    {
+        if (port.HeroWalks) port.StopHero(); else port.Drop();
+        return true;
+    }
+
+    /// <summary>The lines of the game's hover window under the name: what it writes at the left and at the right of each of its rows.</summary>
+    /// <param name="life">The health and fatigue the window shows as bars with their numbers.</param>
+    public static IReadOnlyList<(string Text, string Detail)> Lines(AreaMessageEntry entry, (AreaLife Life, bool PcSide)? life)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var lines = new List<(string Text, string Detail)>();
+        void Add(string text, string detail = "") { if (text.Length > 0 || detail.Length > 0) lines.Add((text, detail)); }
+        if (entry.CombatPanel is { } panel) Add("Chance", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{panel.Percent}%"));
+        Add(entry.SecondLine, entry.SecondValue);
+        if (life is { } shown)
+        {
+            Add("Health", LifeBarRules.HoverText(shown.Life.Health, shown.Life.MaxHealth, shown.PcSide));
+            Add("Fatigue", LifeBarRules.HoverText(shown.Life.Fatigue, shown.Life.MaxFatigue, shown.PcSide));
+        }
+        if (entry.ItemLines is { } item)
+        {
+            Add(item.Second, item.Speed);
+            Add(item.Third, item.ThirdRight);
+            Add(item.Weight, item.HitPoints);
+        }
+        if (entry.StatCells is { } cells) { Add(cells.Left1, cells.Right1); Add(cells.Left2, cells.Right2); Add(cells.Left3, cells.Right3); }
+        Add(entry.Line, entry.Value);
+        Add(entry.Detail);
+        return lines;
+    }
+}

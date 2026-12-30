@@ -13,8 +13,8 @@ chosen, no font file enters git, and the font of every text role is the original
 frame *n* is character *n* + 31, Latin-1 only), drawn from the HD glyph frames of the player's local pack when the pack has them and from
 the original's frames when it does not. Two consequences are recorded as limits, not fixed here:
 
-- **Latin-1 only.** The fonts hold characters 31..255; a character above 255 has no glyph and is skipped (`AreaArtFont.Glyph`). Under the rule
-  there is no substitute for other alphabets.
+- **Latin-1 only.** The fonts hold characters 31..255; a character above 255 is not in them. Only a text a player typed has one, and there a free font
+  draws it ([the rule](hd-text-fonts-pilot.md#letters-past-the-originals-font-arc-ui-6678)); nothing else substitutes for other alphabets.
 - **Non-original text exists in the viewer today** (the Godot fallback font in a few player-facing places, [list below](#non-original-text-in-the-viewer-today)).
   Each one is outside this note's scope and has its own issue.
 

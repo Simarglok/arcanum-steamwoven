@@ -99,7 +99,7 @@ public partial class TerrainViewerApp
     private void LogbookHint(string? text)
     {
         if (text is null) { _messageLog.ClearHover(); _gameBarPanel?.MessageLog.Render(); }
-        else PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, text), "logbook hint");
+        else PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, text), "logbook hint", ofPointer: true);
     }
 
     private (ObjectMark, long, AreaLogbookTab, LogbookTexts?) Stamp() =>
