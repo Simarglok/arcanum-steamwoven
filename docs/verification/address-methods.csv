@@ -709,6 +709,7 @@ Arcanum.TerrainViewer,EncounterSiteNow,,exempt,host
 Arcanum.TerrainViewer,EndDialogForHotkey,,exempt,host
 Arcanum.TerrainViewer,EndMapNote,,exempt,host
 Arcanum.TerrainViewer,EndSpellRunsLeavingMap,,pending,
+Arcanum.TerrainViewer,Entered,ViewerMaintainBar,pending,
 Arcanum.TerrainViewer,ExamineAllows,,pending,
 Arcanum.TerrainViewer,EyeCandyStand,,exempt,host
 Arcanum.TerrainViewer,FollowerAimItem,,exempt,reference
@@ -765,7 +766,6 @@ Arcanum.TerrainViewer,LockMovieSound,,exempt,host
 Arcanum.TerrainViewer,LockUser,,exempt,host
 Arcanum.TerrainViewer,LoneRelease,AreaCharacterSheetArtView,exempt,reference
 Arcanum.TerrainViewer,LoneRelease,AreaSchematicWindowView,exempt,reference
-Arcanum.TerrainViewer,MaintainSlotEntered,,pending,
 Arcanum.TerrainViewer,MarkTownMapByScenery,,pending,
 Arcanum.TerrainViewer,NoteGaitFrame,,exempt,host
 Arcanum.TerrainViewer,NoteScriptCreations,,pending,
@@ -832,12 +832,12 @@ Arcanum.TerrainViewer,SpellTargetAt,,pending,
 Arcanum.TerrainViewer,SpellTargetClick,,pending,
 Arcanum.TerrainViewer,StartCredits,,exempt,reference
 Arcanum.TerrainViewer,StartHotkeyDrag,,pending,
-Arcanum.TerrainViewer,StopMaintainSlot,,pending,
+Arcanum.TerrainViewer,Stop,ViewerMaintainBar,pending,
 Arcanum.TerrainViewer,StopSceneryVoices,,exempt,host
 Arcanum.TerrainViewer,StopScriptEyeCandy,,exempt,host
 Arcanum.TerrainViewer,SyncAreaBodyStyles,,exempt,host
+Arcanum.TerrainViewer,SyncClosing,ViewerMaintainBar,pending,
 Arcanum.TerrainViewer,SyncEyeCandyBodies,,pending,
-Arcanum.TerrainViewer,SyncMaintainClosing,,pending,
 Arcanum.TerrainViewer,SyncSpellCollege,,exempt,host
 Arcanum.TerrainViewer,TakeSummonEvent,,pending,
 Arcanum.TerrainViewer,TeleportPick,,pending,
