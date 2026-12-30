@@ -3,6 +3,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Randomness;
 using Arcanum.Simulation.Skills;
 using Arcanum.World;
 using Godot;
@@ -163,6 +164,15 @@ public partial class ViewerToolsApp
         }
         if (scheme != 0) session.SetAutoLevelScheme(session.Version, SessionSchemeTarget.Hero, scheme);
         Train(SkillTraining.Apprentice);
+        // An attempt rolls the check and then its critical, each 1 to 100. Goes on in the game's dice to the next place where both are high: such an attempt fails, and not critically.
+        void FailsUnnoticed()
+        {
+            var (seed, draws) = session.QueryRandom();
+            bool High(long at) { var dice = new SeededRandom(seed, at); return dice.TryNext(1, 100, out var check) && dice.TryNext(1, 100, out var critical) && check >= 99 && critical >= 99; }
+            var last = draws + 1_000_000;
+            while (draws < last && !High(draws)) draws++;
+            require(High(draws) && session.RestoreRandom(new(seed, draws)), "dice for an unnoticed failure");
+        }
         // frames: counts attempts
         for (var attempt = 0; attempt < 60; attempt++)
         {
@@ -173,7 +183,9 @@ public partial class ViewerToolsApp
             var id = theirs?.Id ?? layers.Top.Elements().First(element => element.TakesFocus && !element.Grey && element.Id.StartsWith("mine ", StringComparison.Ordinal)).Id;
             layers.SetFocus(id); await frames(2);
             _lastPickPocket = null;
-            await press(JoyButton.A); layers.SetFocus(PadQuestionPage.First); await frames(1); await press(JoyButton.A);
+            await press(JoyButton.A); layers.SetFocus(PadQuestionPage.First); await frames(1);
+            if (unnoticed == 0) FailsUnnoticed();
+            await press(JoyButton.A);
             await PadPocketMadeAsync(frames);
             require(_lastPickPocket is not null, "the attempt was made: " + _inventoryStatus);
             var result = _lastPickPocket!.Value.Result;
