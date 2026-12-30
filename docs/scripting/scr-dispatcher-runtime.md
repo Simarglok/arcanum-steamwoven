@@ -587,6 +587,10 @@ the list rule of SG6 (every object, or any) is the interpreter's since S18 for t
 pair with the scenery list (15). The lists are in snapshot order (for 8 and 9 the NPC rows, then the PC); the original's order is read in ledger
 [VL1–VL6](../research/ledger/scripts.md#vicinity-list-order-arc-script-2960) (ARC-SCRIPT-2960) and is not modelled yet (issues #2975, #2976).
 
+In the run after a reply (`ScrRunOptions.AfterReply`, ARC-SCRIPT-6787) a loop that looks for the next speaker by name (`ScrNextSpeaker`) and does not have them in its list also asks
+`IScrWorldQueries.FarSpeakers`: the hero's living followers on the shown map and, around such a follower, everyone in the hero's vicinity. The one with the name joins the list; under the Original rules
+(`FarCompanionMissesHisWord`) nobody does ([R6787](../research/ledger/ARC-SCRIPT-6787.md)).
+
 Call-ex (81) now runs the dialog point (9): it goes through the object entry as the original's 0x44B170 does, so the dialog gates of
 0x4449B0 apply (TG5): a dead attachee whose script lacks file flag 0x8 or a surrendered one without 0x10 runs nothing (the action
 goes on as a call that ran default), a mind-controlled one runs script 2188 in place of its slot's script, whose slot keeps the
