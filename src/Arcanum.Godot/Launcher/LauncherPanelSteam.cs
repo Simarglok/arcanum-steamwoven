@@ -86,11 +86,16 @@ public partial class LauncherPanel
         TakeScreen(screen);
     }
 
+    private bool _guideShown;
+
     /// <summary>Steam's download folders are watched while its page is open. A failure keeps its words until the page is opened again.</summary>
     private void KeepGuide()
     {
         if (_launcherScreen is not { Busy: false } screen || _way.Page == LauncherPage.Folders) return;
-        var wanted = _way.Page == LauncherPage.Steam;
+        var (wanted, opened) = (_way.Page == LauncherPage.Steam, _way.Page == LauncherPage.Steam && !_guideShown);
+        _guideShown = wanted;
+        // Still open from a failure: closed first, so its words go and the watch starts anew.
+        if (opened && screen.SteamGuideOpen) SteamGuideRequested?.Invoke();
         if (screen.SteamGuideOpen != wanted && (wanted || !screen.SteamFailed && screen.Trouble != LauncherTrouble.Steam)) SteamGuideRequested?.Invoke();
     }
 

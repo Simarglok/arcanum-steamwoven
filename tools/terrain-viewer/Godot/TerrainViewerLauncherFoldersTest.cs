@@ -59,7 +59,7 @@ public partial class ViewerToolsApp
             require(Focus() == text, $"the cross reaches '{text}', not only '{Focus()}'");
             await Press(JoyButton.A);
         }
-        async Task Ask(string button) { Named(button).GrabFocus(); await Frames(1); await Press(JoyButton.A); require(panel._folderPage.Visible && !panel._view.Visible && panel.DialogOpen, $"{button} opens the launcher's own list: page {panel.PageShown}, focus {panel.FocusNow}, windows {windows.Count}, list {panel._folderPage.Visible}, view {panel._view.Visible}, dialog {panel.DialogOpen}"); }
+        async Task Ask(string button) { Named(button).GrabFocus(); await Frames(1); await Press(JoyButton.A); require(panel._folderPage.Visible && panel._view.Covered && panel._view._prompts.IsVisibleInTree() && panel.DialogOpen, $"{button} opens the launcher's own list: page {panel.PageShown}, focus {panel.FocusNow}, windows {windows.Count}, list {panel._folderPage.Visible}, covered {panel._view.Covered}, dialog {panel.DialogOpen}"); }
         try
         {
             panel.Render(screen);
@@ -86,7 +86,7 @@ public partial class ViewerToolsApp
             await Press(JoyButton.B);
             require(panel._folderPage.List!.Folder == At("Games") && Focus() == "Arcanum/" && panel.PromptsForSelfTest().Contains("B Up", StringComparison.Ordinal), "B goes up to the folder one came from: " + Focus());
             await Go("Arcanum/"); await Go("Use this folder");
-            require(picked.SequenceEqual(["folder " + At("Games", "Arcanum")]) && panel._view.Visible && !panel._folderPage.Visible && !panel.DialogOpen && Focus() == "Game folder", "the folder is picked: " + string.Join(", ", picked) + ", " + Focus());
+            require(picked.SequenceEqual(["folder " + At("Games", "Arcanum")]) && !panel._view.Covered && !panel._folderPage.Visible && !panel.DialogOpen && Focus() == "Game folder", "the folder is picked: " + string.Join(", ", picked) + ", " + Focus());
 
             await Ask("ChooseFolder"); await Press(JoyButton.B);
             require(!panel._folderPage.Visible && !panel.DialogOpen && picked.Count == 1 && Focus() == "Game folder", "B at the places closes and picks nothing");

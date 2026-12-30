@@ -322,11 +322,23 @@ public partial class ViewerToolsApp
         stage.Screen.InstallDone(new(GogInstallStatus.Unpacked, null, ExampleGame(@"D:\Games\New"))); panel.Render(stage.Screen); await stage.Frames();
         require(panel.PageShown == LauncherPage.Play && stage.Focus is { Spot: LauncherSpot.Play }, $"after the unpacking Play is next: {panel.PageShown}, {stage.Focus}");
         // A press right after a page came by a press does nothing.
-        show(); await stage.Frames();
+        void Console() => stage.Asked.Add("console");
+        panel.SteamConsoleRequested += Console;
+        show(); panel.Open(LauncherPage.Game); await stage.Frames();
+        panel._view.Row(new(LauncherSpot.Line, Line: new(LauncherLineId.SteamCopy)))!._button.GrabFocus();
         stage.Clock.Pass(LauncherQuestion.Quiet);
         foreach (var down in new[] { true, false, true, false })
             stage.Window.PushInput(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = down, Device = SimulatedPadId }, inLocalCoords: true);
-        require(stage.Asked.Count(asked => asked == "play") >= 1, "the first press plays");
+        await stage.Frames();
+        require(panel.PageShown == LauncherPage.Steam && !stage.Asked.Contains("console"), $"a double press opens the page and presses nothing on it: {panel.PageShown}, {string.Join(", ", stage.Asked)}");
+        await stage.Press(JoyButton.A);
+        require(stage.Asked.Contains("console"), "a later press does");
+        panel.SteamConsoleRequested -= Console;
+        // F11 while a value of Window rests: the window stays as F11 made it.
+        show(); panel.Open(LauncherPage.Screen); await stage.Frames(); await stage.Press(JoyButton.DpadRight);
+        stage.Screen.SetWindowMode(LauncherWindowMode.Windowed, LauncherFullscreenKind.Exclusive); panel.Render(stage.Screen);
+        stage.Clock.Pass(TimeSpan.FromSeconds(2)); await stage.Frames();
+        require(!stage.Asked.Any(asked => asked.StartsWith("window", StringComparison.Ordinal)), "a value that rested gives way to F11: " + string.Join(", ", stage.Asked));
     }
 
     /// <summary>Everything that is read has 4.5 : 1 against what lies under it, and the frame of the focus 3 : 1.</summary>
@@ -447,6 +459,9 @@ public partial class ViewerToolsApp
         {
             await stage.Frames(2);
             Seen(); reached.Add(focus);
+            // Only a line with values or presses leads into its details, so the others must show theirs whole.
+            var named = focus.Spot == LauncherSpot.Line ? page.Line(focus.Line) : null;
+            require(named is { Refused.Length: 0 } && named.Choices.Count + named.Actions.Count > 0 || !view._details.GetVScrollBar().Visible, $"the details of {named?.Name ?? focus.ToString()} are longer than their place, and the pad cannot scroll them ({at})");
             if (focus.Spot != LauncherSpot.Line || page.Line(focus.Line) is not { Refused.Length: 0 } line) continue;
             var beside = line.Choices.Count + line.Actions.Count;
             if (beside == 0) continue;

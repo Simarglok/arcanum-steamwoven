@@ -53,7 +53,7 @@ public partial class ViewerToolsApp
         GD.Print("ARC-UI-6538 self-test launcher tab PASS rows saved, defaults, reach, HD Off");
     }
 
-    /// <summary>At 1280x800 nothing of the shown page is cut, and from its first control every control on the screen that takes a choice is reached with the arrows (the gamepad's cross) and with Tab, and lies under its own pointer.</summary>
+    /// <summary>At 1280x800 nothing of the shown page is cut, and from the first page's name every control on the screen that takes a choice is reached with the arrows (the gamepad's cross) and with Tab, and lies under its own pointer.</summary>
     private async Task LauncherReachForSelfTest(Action<bool, string> require)
     {
         var (panel, viewport) = (_launcherPanel!, (SubViewport)GetViewport());
@@ -65,7 +65,7 @@ public partial class ViewerToolsApp
         var controls = panel._view.FindChildren("*", "BaseButton", true, false).OfType<BaseButton>().Where(control => control.IsVisibleInTree() && !control.Disabled).ToHashSet<Control>();
         foreach (var arrows in new[] { true, false })
         {
-            var (seen, open) = (new HashSet<Control>(), new Queue<Control>([controls.First(control => panel._view._paper.IsAncestorOf(control))]));
+            var (seen, open) = (new HashSet<Control>(), new Queue<Control>([controls.First()]));
             while (open.TryDequeue(out var at))
             {
                 if (!seen.Add(at)) continue;

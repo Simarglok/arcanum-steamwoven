@@ -234,6 +234,7 @@ public partial class LauncherPanel : CanvasLayer
     private void TakeScreen(LauncherScreen screen)
     {
         _launcherScreen = screen;
+        DropWindow();
         _knownFolder = screen.Folder?.Path ?? screen.Candidates.FirstOrDefault()?.Path;
         RenderSteamGuide(screen);
         Draw();

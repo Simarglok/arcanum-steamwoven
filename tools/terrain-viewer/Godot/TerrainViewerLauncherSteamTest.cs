@@ -142,6 +142,15 @@ public partial class ViewerToolsApp
             require(_steamWatchCancel is null or { IsCancellationRequested: true }, "the hidden panel has no watch");
             _launcherPanel.Open(LauncherPage.Steam);
             require(_steamWatchCancel is { IsCancellationRequested: false }, "the shown panel has a watch");
+            // A copy that failed for good keeps its words when the page is left; opened again the page begins anew.
+            _launcher!.BeginSteamImport(game, target);
+            _steamWatchCancel!.Cancel();
+            _launcher.SteamImportDone(new(SteamImportStatus.NotEnoughSpace));
+            _launcherPanel.Render(_launcher);
+            _launcherPanel.Open(LauncherPage.Play);
+            require(_launcher is { SteamFailed: true, SteamGuideOpen: true }, "the failure stays when the page is left: " + Lines()[16]);
+            _launcherPanel.Open(LauncherPage.Steam);
+            require(_launcher is { SteamFailed: false, SteamGuideOpen: true } && _steamWatchCancel is { IsCancellationRequested: false }, "the page opened again has no failure and a watch: " + Lines()[16]);
             await play();
             require(_steamWatchCancel is null or { IsCancellationRequested: true }, "Play ends the watch");
             require(started()?.GameRoot is { } root && System.IO.Path.GetFullPath(root) == target && LauncherSettingsFile.Load(settingsPath).Settings.GameRoot == root,

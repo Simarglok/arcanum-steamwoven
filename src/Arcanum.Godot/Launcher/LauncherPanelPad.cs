@@ -143,8 +143,7 @@ public partial class LauncherPanel
     private void FocusKept()
     {
         _focus = InKept;
-        if (_keptShown?.FindChildren("*", nameof(BaseButton), true, false).OfType<BaseButton>().FirstOrDefault(button => !button.Disabled && button.IsVisibleInTree()) is { } first) first.GrabFocus();
-        else _view._back.GrabFocus();
+        _view.FirstKept.GrabFocus();
     }
 
     private void Place()

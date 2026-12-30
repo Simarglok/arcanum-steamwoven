@@ -339,7 +339,7 @@ public partial class ViewerToolsApp
             Require(Lines()[21] == windowLines[line], "the line shows the choice: " + Lines()[21]);
             _launcherPanel.ChooseForSelfTest(game);
             await Play();
-            Require(Stored().Display is { } display && display.Kind == chosen && display.WindowMode == (line == 2 ? LauncherWindowMode.Windowed : LauncherWindowMode.Fullscreen),
+            Require(Stored().Display is { } display && (display.Kind ?? ViewerFullscreen.Kind(null, OS.GetName())) == chosen && display.WindowMode == (line == 2 ? LauncherWindowMode.Windowed : LauncherWindowMode.Fullscreen),
                 "Play stored the choice, and a window keeps the kind for F11: " + Stored().Display);
             await Start(true);
             Require(Lines()[21] == windowLines[line], "the stored choice is shown: " + Lines()[21]);

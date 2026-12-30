@@ -29,7 +29,7 @@ public partial class LauncherView : Control
     private readonly PanelContainer _panel = new() { Name = "DetailsPanel" };
     internal readonly PanelContainer _paper = new() { Name = "Paper" };
     internal readonly ProgressBar _progress = new() { Name = "Progress", MaxValue = 1, Step = .001, ShowPercentage = false };
-    private readonly HBoxContainer _prompts = new() { Name = "Prompts", MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
+    internal readonly HBoxContainer _prompts = new() { Name = "Prompts", MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
     internal readonly Button _back;
     private readonly Dictionary<Container, List<LauncherRow>> _rows = [];
     private LauncherLook _look = new(1, 1);
@@ -124,11 +124,25 @@ public partial class LauncherView : Control
         if (kept is not null)
         {
             (_keptSaid.Text, _keptSaid.Visible, _back.Text) = (picture.Said, picture.Said.Length > 0, picture.Back);
+            LinkTabs(FirstKept);
             return;
         }
         DrawList(page, state, work, focus);
         DrawDetails(picture);
         Link(page, focus);
+    }
+
+    /// <summary>The first control of a page with controls of its own that can be pressed.</summary>
+    internal BaseButton FirstKept => _keptLines.FindChildren("*", nameof(BaseButton), true, false).OfType<BaseButton>().FirstOrDefault(button => !button.Disabled && button.IsVisibleInTree()) ?? _back;
+
+    /// <summary>The list of folders lies over the pages; the prompts and the build stay in sight under it.</summary>
+    internal bool Covered { get; private set; }
+
+    internal void Cover(bool on)
+    {
+        Covered = on;
+        _tabs.Visible = _title.Visible = !on;
+        if (on) _list.Visible = _panel.Visible = _paper.Visible = false;
     }
 
     private void DrawList(LauncherPageView page, LauncherState state, LauncherWork? work, LauncherFocus focus)
@@ -284,11 +298,7 @@ public partial class LauncherView : Control
         static void To(LauncherRow from, Side side, LauncherRow? to) => from._button.SetFocusNeighbor(side, from._button.GetPathTo((to ?? from)._button));
         var tab = tabs.Find(row => row.Text.Marked && row._button.FocusMode != FocusModeEnum.None);
         var current = lines.FirstOrDefault(row => row.Key.Spot == LauncherSpot.Line && row.Key.Line == focus.Line);
-        for (var at = 0; at < tabs.Count; at++)
-        {
-            To(tabs[at], Side.Left, tabs[Math.Max(0, at - 1)]); To(tabs[at], Side.Right, tabs[Math.Min(tabs.Count - 1, at + 1)]);
-            To(tabs[at], Side.Top, null); To(tabs[at], Side.Bottom, lines.FirstOrDefault());
-        }
+        LinkTabs(lines.FirstOrDefault()?._button);
         for (var at = 0; at < lines.Length; at++)
         {
             To(lines[at], Side.Top, at > 0 ? lines[at - 1] : tab); To(lines[at], Side.Bottom, at + 1 < lines.Length ? lines[at + 1] : null);
@@ -299,6 +309,14 @@ public partial class LauncherView : Control
             To(choices[at], Side.Top, at > 0 ? choices[at - 1] : null); To(choices[at], Side.Bottom, at + 1 < choices.Length ? choices[at + 1] : null);
             To(choices[at], Side.Left, current); To(choices[at], Side.Right, null);
         }
+    }
+
+    private void LinkTabs(Control? under)
+    {
+        var tabs = _rows[_tabs].ConvertAll(row => row._button);
+        for (var at = 0; at < tabs.Count; at++)
+            foreach (var (side, to) in new (Side, Control)[] { (Side.Left, tabs[Math.Max(0, at - 1)]), (Side.Right, tabs[Math.Min(tabs.Count - 1, at + 1)]), (Side.Top, tabs[at]), (Side.Bottom, under ?? tabs[at]) })
+                tabs[at].SetFocusNeighbor(side, tabs[at].GetPathTo(to));
     }
 
     /// <summary>In every frame: the row in focus is whole in view, once after each change of it, of the rows or of the window, so the player's own scrolling stays.</summary>

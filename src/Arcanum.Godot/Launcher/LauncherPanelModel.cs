@@ -25,6 +25,7 @@ public partial class LauncherPanel
     private (LauncherFocus? Focus, string? Sentence, string? Target) _beforeWork;
     private LauncherSecondPress _quiet = null!;
     private int? _windowWanted;
+    private (LauncherWindowMode, LauncherFullscreenKind?)? _windowStood;
     private long _windowSince;
     private string _dropped = "", _saidNow = "";
     private bool _drawing, _again, _grabbing;
@@ -78,7 +79,7 @@ public partial class LauncherPanel
         PromptsNow = Prompts(page, state, focus);
         _view.Show(new(page, state, _way.Tab, work, focus, _saidNow == _dropped ? "" : _saidNow, PromptsNow, kept, _way.Back(state, focus).Text));
         Place();
-        _view.Visible = _folderPage.List is null || _way.Page != LauncherPage.Folders;
+        _view.Cover(_folderPage.List is not null && _way.Page == LauncherPage.Folders);
         if (kept != _keptShown)
         {
             _keptShown = kept;
@@ -133,7 +134,7 @@ public partial class LauncherPanel
 
     private void TakeFocus()
     {
-        if (_question.Asked is not null || !_view.Visible || _focus is not { } focus || _view.Row(focus) is not { Focused: false } row) return;
+        if (_question.Asked is not null || _view.Covered || _focus is not { } focus || _view.Row(focus) is not { Focused: false } row) return;
         _grabbing = true;
         try { row._button.GrabFocus(); }
         finally { _grabbing = false; }
@@ -237,7 +238,7 @@ public partial class LauncherPanel
         switch (line.Key.Id)
         {
             case LauncherLineId.Window:
-                (_windowWanted, _windowSince) = (at, Clock.GetTimestamp());
+                (_windowWanted, _windowSince, _windowStood) = (at, Clock.GetTimestamp(), WindowStored);
                 if (!rests) StoreWindow();
                 break;
             case LauncherLineId.WorldZoom: HdWorldZoomRequested?.Invoke(at); break;
@@ -249,6 +250,11 @@ public partial class LauncherPanel
         }
         Draw();
     }
+
+    private (LauncherWindowMode, LauncherFullscreenKind?)? WindowStored => _launcherScreen is { Settings.Display: var display } ? (display.WindowMode, display.Kind) : null;
+
+    /// <summary>F11 changed the window while a value rested: the later press counts.</summary>
+    private void DropWindow() { if (_windowWanted is not null && _windowStood != WindowStored) _windowWanted = null; }
 
     /// <summary>The window takes the value that rested in its line.</summary>
     private void StoreWindow()
