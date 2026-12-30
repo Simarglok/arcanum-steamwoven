@@ -99,14 +99,14 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-SCRIPT-4205: the loot window of a dead NPC: its admission (<see cref="AreaContainerLoot.Body"/>, the body's use script when it holds items), then the window; a refused open has no sound.</summary>
-    private void OpenBody(AreaInventoryTarget target)
+    private void OpenBody(AreaInventoryTarget target, Func<bool>? seen = null)
     {
         _lastContainerOpen = null;
         _containerLootSession = null;
         _emptyBodyLine = null;
         if (!InventoryActive || InventoryOpen || !WindowCanOpen(InterfaceMode.Loot)) return;
         var open = AreaContainerLoot.Body(_areaSession!, CurrentAreaMap, target.Entity, target.Row, LootUseScript,
-            stoned: _aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) && ai.Stoned(target.Entity));
+            stoned: _aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) && ai.Stoned(target.Entity), seen: seen);
         _lastContainerOpen = open;
         NoteLootUseScript("body", open.UseScript);
         GD.Print($"ARC-SCRIPT-4205 body open entity={target.Entity} outcome={open.Outcome} {open.Detail}");
@@ -183,7 +183,7 @@ public partial class TerrainViewerApp
     private static string Refusal(AreaContainerOpenOutcome outcome) => outcome switch
     {
         AreaContainerOpenOutcome.Locked => "locked",
-        AreaContainerOpenOutcome.Jammed => "jammed",
+        AreaContainerOpenOutcome.Jammed => "jammed", AreaContainerOpenOutcome.UnseenBody => "not seen, nothing happens",
         AreaContainerOpenOutcome.MagicallyHeld => "magically held",
         AreaContainerOpenOutcome.UnlockScriptUnsupported => "not opened: its unlock script cannot run here",
         AreaContainerOpenOutcome.UnlockScriptRefused => "its unlock script kept it shut",

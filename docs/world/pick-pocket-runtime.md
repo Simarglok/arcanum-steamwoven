@@ -60,7 +60,8 @@ The palette's **Pick pocket (then press an NPC)** stands for the skill bar's pic
 and needs the map's AI host (normal play has it; the smokes turn it on). The next left press on an NPC of the map's seed, or on a companion standing here (ARC-WORLD-5730), runs the start
 at once, at sight distance (ARC-DEV-186: no walk; each Steal or Plant walks the hero to reach 1) with the start's rules (`AreaPickPocket.Start`): the hero's sight of the target (0x4AF260 through the AI host) is taken with the
 hero turned toward it, as the viewer does not track the hero's facing; a press anywhere else, a walk or another click cancels it. A
-dead target is looted as any body: the click's use goal 81 walks the hero to reach 1 and opens the loot window. The steal window lists the victim's current items with **Steal:** buttons (no Take
+dead target is looted: under the Original rules its window opens at once when the hero, turned to it, sees it, with no step and no action points, and a body out of sight gives nothing (`PickPocketCursorOpensBodyFromAfar`, R6718-5, ARC-SKILLS-6728);
+in Steamwoven the click's use goal 81 walks the hero to reach 1 first. The steal window lists the victim's current items with **Steal:** buttons (no Take
 all, no quantity window) and the hero's with **Plant:** buttons; each press is one attempt with the AI host's victim facts
 (`AreaPickPocket.Victim`: effective perception and alignment, unconscious, asleep or stunned, unaware when out of combat mode and
 neither seeing nor hearing the hero at normal loudness) and the round's world in a turn-based round. The status shows `skill_ui.mes`
