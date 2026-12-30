@@ -75,6 +75,8 @@ public partial class ViewerToolsApp
             GD.Print("pad-turn capture " + path);
         }
         SessionCombatRound? Round() => session.QueryCombatRound();
+        PadBox[] Plates() => [.. _pad.Layers.Top.Elements().Where(element => element.Id is "name" or "word" or "look").Select(element => element.Box)];
+        static bool Meet(PadBox a, PadBox b) => a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
         bool Mine() => turn.Acts && turn.View is not null && _pad.Layers.Top is PadTurnPage;
         string Texts() => _pad.Canvas is { Visible: true } canvas ? string.Join(" | ", canvas.Marks.Where(mark => mark.Kind == PadMarkKind.Text).Select(mark => mark.Text)) : "";
         string State() => $"screen {_pad.Layers.Top.Layer.Id}, actor {Round()?.Actor}, points {Round()?.ActionPoints}, held {HeroHolds()}, runs {string.Join(" ", session.QueryGoals().RunsOf(SessionSpellCaster.Hero).Select(run => run.Bottom.Goal))}, idle {HeroCombat.HeroIdle}, hero {ActorCell()}, plan {turn.Choice.True}, target {turn.View?.Target.Name}, marker {turn.Choice.Marker}, "
@@ -151,7 +153,7 @@ public partial class ViewerToolsApp
                 PadTurnRequire(found is not null, $"{look}: a foe to fight");
                 var foe = found!.Value;
                 lives.Add(foe.Life);
-                // He fights alone: a caster among his friends could hold the hero. Their bodies lie there to be searched.
+                // He fights alone: a caster among his friends could play an effect on the hero, and then every press on a thing is ignored (#6690). Their bodies lie there to be searched.
                 foreach (var other in beasts.Where(other => other.Entity != foe.Entity && host.Tile(other.Entity) is not null))
                 {
                     lives.Add(other.Combat!.Target);
@@ -193,9 +195,9 @@ public partial class ViewerToolsApp
                 PadTurnRequire(await Until(() => Mine() && ActorCell() == goal, 200) && Round()!.ActionPoints == left && left < points && session.QueryCombatSubturnStarts() == starts, $"{look}: he went to {goal} and has {left} points: {State()}");
 
                 // What lies and stands around is taken, opened and searched for the points that were told.
-                foreach (var thing in _pad._world.Things.Where(thing => thing.Dead || thing.Kind != PadNearKind.Person).Take(12).ToArray())
+                foreach (var thing in _pad._world.Things.Where(thing => thing.Dead || thing.Kind != PadNearKind.Person).ToArray())
                 {
-                    if (!Mine() || ActorCell() is not { } from) break;
+                    if (!Mine() || used.Keys.Count(use => use.Look == look) >= 2 || ActorCell() is not { } from) break;
                     _pad._world.Choose(thing, from);
                     await Go(8);
                     // What is too far for this turn is tried from the cell beside it, where the hero is set.
@@ -248,7 +250,18 @@ public partial class ViewerToolsApp
                     await Go(8);
                     for (var orders = 0; orders < 12 && Mine() && !Fell(); orders++)
                     {
-                        if (turn.View!.AtHero) { await Press(JoyButton.DpadRight); await Go(2); }
+                        if (turn.View!.AtHero)
+                        {
+                            await Press(JoyButton.DpadRight);
+                            await Go(12);
+                            // The view went to him: he stands whole in it, and his plate beside the HUD, unless the map ends there.
+                            if (turn.View is { AtHero: false, Target.Body: var body } && !_camera!.BoundLimited)
+                            {
+                                var plates = Plates();
+                                PadTurnRequire(body.X >= 0 && body.Y >= 0 && body.Right <= PadPicture.Width && body.Bottom <= PadPicture.Height && !plates.Any(plate => _pad.Hud.Elements.Any(element => Meet(plate, element.Box))),
+                                    $"{look}: the chosen foe {body} and his plate {string.Join(" ", plates)} stand free: {State()}");
+                            }
+                        }
                         if (turn.View is not { Word.Acts: true } view) break;
                         var (plan, fatigue, count) = (turn.Choice.True, session.QueryHeroLife()!.Status.Fatigue, session.QueryCombatSubturnStarts());
                         if (blows == 0 && view.Attacks)

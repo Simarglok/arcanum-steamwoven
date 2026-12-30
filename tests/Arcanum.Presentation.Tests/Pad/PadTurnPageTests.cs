@@ -187,7 +187,7 @@ public sealed class PadTurnPageTests
         var far = new PadTurnPlan(PadTurnEnd.OutOfPoints) { Way = [.. Enumerable.Range(1, 12).Select(x => new CellCoord(x, 0))], Walked = 8, WayCost = 12, BlowCost = 5, Points = 8, RunFatigue = 2 };
         Assert.AreEqual((PadTurnOrder.Nearer, new PadTargetWord(PadTurnWords.GoNearer, true)), (far.Order, PadTurnWords.Word(far, act, true, true)));
         Assert.AreEqual(new PadTargetWord("too few points", false), PadTurnWords.Word(far, act, false, true));
-        Assert.AreEqual("Takes 17 of 8 points", Lines(far, null), "the fatigue of a run that is not ordered is not told");
+        Assert.AreEqual("Takes 17 points, you have 8", Lines(far, null), "the fatigue of a run that is not ordered is not told");
 
         var walk = new PadTurnPlan(PadTurnEnd.Arrives) { Way = [new(1, 1)], Walked = 1, WayCost = 2, Points = 8, Left = 6 };
         Assert.AreEqual(("Walk here", "Run here"), (PadTurnWords.Word(walk, default, false, false).Text, PadTurnWords.Word(walk, default, false, true).Text));

@@ -193,6 +193,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     AreaObjectRecord? IViewerPadTargetMenuPort.KnownTrapOf(AreaObjectKey key) => KnownTrapOf(key);
     void IViewerPadTargetMenuPort.Disarm(AreaObjectKey key, bool myself) => DisarmOn(key, null, myself);
     PadTurn IViewerPadTurnPort.PlanTurn(Func<IReadOnlyCollection<(AreaObjectKey, CellCoord)>> unseen) { var adapter = HeroAdapter; return new(_heroLive!, adapter, HeroAttackPorts, unseen); }
+    void IViewerPadTurnPort.MoveView(Vector2 by) => _camera?.UpdateWorld(WorldAnchor, new(-by.X, -by.Y), actorActive: false, manualActive: true, WorldViewport);
     void IViewerPadTurnPort.WalkTo(CellCoord cell, bool run)
     {
         if (WorldPressHeld(false) || TargetChoiceOpen) return;

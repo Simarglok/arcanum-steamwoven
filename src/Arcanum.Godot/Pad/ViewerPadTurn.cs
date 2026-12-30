@@ -13,6 +13,8 @@ internal interface IViewerPadTurnPort : IViewerPadTargetMenuPort
     /// <summary>The plan of the hero's turn over the running game.</summary>
     /// <param name="unseen">The creatures the player does not see.</param>
     PadTurn PlanTurn(Func<IReadOnlyCollection<(AreaObjectKey, CellCoord)>> unseen);
+    /// <summary>Moves the view by so much of the world, as far as its bounds let it.</summary>
+    void MoveView(Godot.Vector2 by);
     /// <summary>What a click on the ground does, with the gait the player chose for the turn.</summary>
     void WalkTo(CellCoord cell, bool run);
 }
@@ -27,6 +29,10 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     private const double AskAgain = .25;
     // What the search for the reach may take of a frame.
     private const double ReachMilliseconds = 3;
+    // The view goes to a foe that was chosen for so many seconds.
+    private const double GoesFor = .5;
+    // A foe in here leaves room for its plate beside the HUD.
+    private static readonly PadBox Roomy = new(470, 330, 980, 400);
 
     // Whether somebody is a foe may ask a script of theirs, so it is asked once in a turn.
     private readonly Dictionary<AreaObjectKey, bool> _foes = [];
@@ -35,7 +41,7 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     private AreaObjectKey? _living;
     private (object, (long, long), int, long, (long, long)?, AreaObjectKey?, ObjectPressAnswer, HitLocation, bool)? _plannedFor;
     private (object, (long, long), int, long, bool)? _reachFor;
-    private double _plannedAt;
+    private double _plannedAt, _now, _goesUntil;
     private PadTurn? _turn;
     private PadTurnSearch? _search;
     private PadGroundArea? _reach;
@@ -62,6 +68,8 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     /// <summary>One frame of the world, after its target was read and before it is drawn.</summary>
     public void Update(bool plays, double now)
     {
+        var passed = Math.Clamp(now - _now, 0, .1);
+        _now = now;
         if (!plays || !Acts || scene.Session is not { } session || session.QueryCombatRound() is not { } round || game.ActorCell() is not { } hero) { Rest(); return; }
         if (world.Meant is { } meant)
         {
@@ -69,6 +77,7 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
             else if (_living == meant.Thing.Key) { _living = null; world.Drop(); return; }
         }
         if (Choice.Marker is not null && (world.Target is not null || Choice.Marker == hero)) Choice.Marker = null;
+        if (now < _goesUntil && world.Target is { Body: var body } && AwayFrom(Roomy, body) is var way && way != default) client.MoveView(world.Ground(way) * (float)Math.Min(1, passed * 12));
         _turn ??= client.PlanTurn(world.Unseen);
         var stamp = (session, hero, round.ActionPoints, round.Turn, Choice.Marker, world.Meant?.Thing.Key, world.Meant?.Answer ?? default, Choice.Part, Choice.Walks);
         if (_plannedFor != stamp || Math.Abs(now - _plannedAt) >= AskAgain) { (_plannedFor, _plannedAt) = (stamp, now); Choice.Plan(_turn); }
@@ -117,6 +126,10 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         };
     }
 
+    // How far the middle of a box is from another one.
+    private static (double X, double Y) AwayFrom(PadBox room, PadBox box) =>
+        (box.CentreX - Math.Clamp(box.CentreX, room.X, room.Right), box.CentreY - Math.Clamp(box.CentreY, room.Y, room.Bottom));
+
     private IEnumerable<PadNearThing> Foes() => world.Things.Where(thing => thing is { Kind: PadNearKind.Person, Dead: false, Follower: false } && IsFoe(thing.Key));
 
     private bool IsFoe(AreaObjectKey key) => _foes.TryGetValue(key, out var foe) ? foe : _foes[key] = game.IsFoe(key);
@@ -125,6 +138,7 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     {
         if (!Acts || game.ActorCell() is not { } hero || Foes().ToArray() is not { Length: > 0 } foes) return;
         var at = Array.FindIndex(foes, foe => foe.Key == world.Target?.Key);
+        _goesUntil = _now + GoesFor;
         world.Choose(foes[at < 0 ? by > 0 ? 0 : foes.Length - 1 : (at + by + foes.Length) % foes.Length], hero);
         Choice.Marker = null;
     }

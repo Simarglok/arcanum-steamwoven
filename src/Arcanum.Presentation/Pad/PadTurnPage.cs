@@ -201,7 +201,7 @@ public static class PadTurnWords
         ArgumentNullException.ThrowIfNull(plan);
         var lines = new List<(string Text, string Detail)>();
         var takes = plan.WayCost + plan.BlowCost;
-        if (takes > 0) lines.Add(("Takes", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{takes} of {Points(plan.Points)}")));
+        if (takes > 0) lines.Add(("Takes", takes > plan.Points ? $"{Points(takes)}, you have {plan.Points}" : $"{takes} of {Points(plan.Points)}"));
         if (plan.Order != PadTurnOrder.Nearer && plan.RunFatigue > 0) lines.Add(("Running takes", $"{plan.RunFatigue} fatigue"));
         if (plan.Order == PadTurnOrder.Act && plan.ExertsAt is not null) lines.Add(("Too few points", plan.KnockedOut ? "you fall down" : $"takes {plan.Exertion} fatigue"));
         if (PadChance.Text(plan.Chance) is { Length: > 0 } chance) lines.Add(("Chance", chance));

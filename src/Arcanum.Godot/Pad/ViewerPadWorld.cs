@@ -408,6 +408,13 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     private AreaDrawCommand Picked(AreaDrawCommand body) => client.WorldCanvas?.AreaPickedBody(body) ?? body;
     private Rect2 OnView(TerrainRect at) => _transform * new Rect2(at.X, at.Y, at.Width, at.Height);
 
+    /// <summary>A way over the screen, in units, as a way over the drawn world.</summary>
+    internal Vector2 Ground((double X, double Y) way)
+    {
+        var view = client.WorldCanvas!.GetViewport().GetVisibleRect().Size;
+        return new Vector2((float)way.X, (float)way.Y) * (float)PadPicture.Place(view.X, view.Y).Scale / _transform.Scale;
+    }
+
     private PadBox Units(Rect2 pixels)
     {
         var view = client.WorldCanvas!.GetViewport().GetVisibleRect().Size;
