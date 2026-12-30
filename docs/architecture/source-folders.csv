@@ -499,6 +499,7 @@ Session,GambleDomain.cs,Skills
 Session,ActionChances.cs,Skills
 Session,GameSessionHolderStocks.cs,Items
 Session,HolderStocks.cs,Items
+Session,NpcShotSupply.cs,Combat
 Session,Steam*.cs,Launcher
 Session,Story.cs,Story
 Godot,AreaActionPointGaugeView.cs,Hud

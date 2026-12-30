@@ -199,7 +199,7 @@ public sealed partial class AreaAiHost
     // An attack that does not fly and has its ammunition sends its event before the check (0x4B3170), so a sleeper it takes out of the bed is awake to the check (ARC-COMBAT-6470). Whether it is a backstab was settled while it slept (the context builder 0x4B2210).
     private SessionNpcAttack WokenBeforeCheck(string attacker, string target, SessionNpcAttack attack)
     {
-        if (target == Pc || attack.AttackerWorn?.GetValueOrDefault(Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.MissileArt is not null || _session.NpcLacksAmmunition(attack)) return attack;
+        if (target == Pc || attack.AttackerWorn?.GetValueOrDefault(Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.MissileArt is not null || NpcShotSupply.Lacks(_session, attack)) return attack;
         var before = Settled(attack.Backstab);
         if (Sleeping(target) && EventWakes(attacker, target) && NpcAttackOf(attacker, target, attack.Flight) is { } awake) attack = awake;
         TurnBeforeCheck(attacker, target);

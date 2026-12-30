@@ -115,8 +115,8 @@ public sealed partial class GameSessionOwner
         var projectiles = flies ? ProjectileRules.Projectiles(values.Skill, values.Training) : 0;
         if (flies && ShotsInFlight > MaxShotsInFlight - projectiles) { flies = false; projectiles = 0; }
         // ARC-DEV-283 (RA3, AM4, 0x4B65D0): a companion's shot spends the weapon's ammunition from its own stack before the other rolls, all or nothing; once per attack, at the shot.
-        var ammunition = arrow is null ? NpcAmmunition(attacker.Entity!, weapon) : null;
-        var unsupplied = Unsupplied(attacker.Entity!, ammunition);
+        var ammunition = arrow is null ? NpcShotSupply.Need(this, attacker.Entity!, weapon) : null;
+        var unsupplied = NpcShotSupply.Short(this, attacker.Entity!, ammunition);
 
         var boomerang = arrow is null && IsBoomerang(values);
         var request = new AttackRequest
