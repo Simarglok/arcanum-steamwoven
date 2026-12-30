@@ -966,6 +966,7 @@ Arcanum.World,DyingRunning,,pending,
 Arcanum.World,DyingStops,,pending,
 Arcanum.World,EdgeCode,,pending,
 Arcanum.World,Encumbrance,,pending,
+Arcanum.World,EndAccepted,,exempt,host
 Arcanum.World,EndBroken,,exempt,reference
 Arcanum.World,EndCast,,pending,
 Arcanum.World,EndHover,,pending,
