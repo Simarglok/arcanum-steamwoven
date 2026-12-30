@@ -126,3 +126,18 @@ dialog, logbook, schematic and message texts with the old and new advances and r
 Alegreya's file is committed with its `OFL.txt` under `assets/fonts/alegreya/`.
 
 **Launcher choice (ARC-UI-4332, owner 2026-12-09).** The owner is not sure Alegreya fits best, so the launcher's "HD text font" line (HD pack line, HD on) offers the whole pilot set: Alegreya SemiBold (default), Cantora One, Yrsa SemiBold, Gentium Book Plus Bold, Grenze SemiBold, each drawn by the same path at its own em from the table above (12.4, 12.3, 12.8, 11.4, 13.6 original pixels), and "Old HD font" (the pack's redrawn Flare12, as before). The four other files and their licences are committed beside Alegreya's (`assets/fonts/<id>/`, SHA-256 as in `candidates.json`) and every package carries them. Wrap, squeeze and the cp1252 map are unchanged; the stage `hd-text` runs the layout check per face. A later owner decision may change the default.
+
+## Letters past the original's font (ARC-UI-6678)
+
+The original's text has one byte a letter, so its fonts end at character 255 (0x535D10, [ledger MW4](../research/ledger/ui-audio.md)) and a Cyrillic letter in the name of a save was left out. One rule
+in the text drawing (`AreaArtFont.Glyph`, `AreaArtLetters`) serves every text a player types, in both rule modes and with HD on and off:
+
+1. What the font holds stays its own glyph, also in a mixed name. A character of code page 1252 (a curly quote, a dash) is the glyph of its byte.
+2. With the HD text font on, the chosen face draws its own letter (Alegreya SemiBold and Gentium Book Plus have Cyrillic).
+3. Every other letter comes from Alegreya SemiBold (`AreaArtLetterFont`), as tall as the font's capitals and on its base line. Beside the original's pixels it is a picture in those pixels on whole-pixel steps,
+   beside HD glyphs an HD glyph. A line breaks at the same place in both looks.
+4. A letter Alegreya lacks too (Chinese, Arabic, an emoji) is still left out.
+
+The game's own texts are read byte for byte and never reach rules 2 to 4. A quote or a dash in one that is decoded by code page 1252 takes rule 1; before, such a character was left out. **Where it is seen:** the rows of the save and load window, the questions "Overwrite ...?" and "Delete ...?" and, in the
+Steamwoven rules, the question of a dead hero that names the last save. The hero's name, the note of a map and an order to companions take one byte a letter in their own fields, so nothing changes there.
+**Check:** `AreaArtLettersTests`, `./arcanum smoke pr --stages menu` (with `--env ARC_SAVE_HD_VERIFY=1 --env ARC_HD_PACK=<pack>` for the HD look; `ARC_SAVE_NAMES_CAPTURE=PREFIX` saves the windows).
