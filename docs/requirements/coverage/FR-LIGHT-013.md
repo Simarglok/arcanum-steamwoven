@@ -4,11 +4,11 @@ Status: Partial — in the viewer
 
 ## Implemented
 
-Experiment ARC-RES-1978: a switchable, off-by-default relit look in the `area` viewer (a normal derived per sprite pixel, dynamic point-light term for the map's and the carried lights); Legacy is byte-identical with it off.
+The game has a relit look, a normal derived per sprite pixel and a dynamic point-light term for the map's and the carried lights: it is on exactly when the HD option is on, and Legacy is byte-identical with HD off. It began as the experiment ARC-RES-1978.
 
 Tried on the night cities Tarant and Ashbury too (ARC-RES-2007).
 
-ARC-RENDER-2060: the best variant (night-weighted, strength 1.6) is a part of the one HD option (ARC-RENDER-2076 folded the separate HD lighting row into it; ARC-UI-2174 made HD one launcher row, Off/On, with the interface art and fonts): on exactly when HD is On, Legacy byte-identical otherwise.
+ARC-RENDER-2060: the best variant (night-weighted) is a part of the one HD option (ARC-RENDER-2076 folded the separate HD lighting row into it; ARC-UI-2174 made HD one launcher row, Off/On, with the interface art and fonts).
 
 **ARC-RENDER-2064:** in that look the four wisp kinds (the glowing-orb creature in four palettes, prototypes 28471–28474) glow softly in the sprite's tone, keyed by prototype and carried with the creature; Legacy is pixel-identical (stage `relight` with `ARC_RELIGHT_WISP_SHOTS=1`).
 
@@ -22,11 +22,13 @@ a wisp's glow is a presentation difference of our own, the original lights nothi
 
 **ARC-RENDER-2208:** the look has its own numbers for each surface kind and each kind of light source (`RelitTuning`): the original light keeps its brightness, the look adds relief ([area lighting](../../rendering/area-lighting.md#relit-look-numbers-by-surface-and-light-source-arc-render-2208)).
 
+The relit ground has no seam and no flat normal at the borders of the terrain chunks and of their light-channel layers (ARC-RENDER-3451; stage `relight` with `ARC_RELIGHT_SCENE=seams` compares it pixel by pixel with the same ground as one texture on any lit map, ARC-UI-6762).
+
 Status raised by ARC-RES-5366: the relit look ships in the game under the HD option (smoke stage `relight`), so the profile is no longer research only.
 
 ## Left
 
-HD ground matched to per-tile lighting ([#3454](https://github.com/Simarglok/arcanum-steamwoven/issues/3454)) and the Steam Deck run ([#2297](https://github.com/Simarglok/arcanum-steamwoven/issues/2297)).
+The Steam Deck run ([#2297](https://github.com/Simarglok/arcanum-steamwoven/issues/2297)).
 
 A wisp made at run time does not glow (no issue).
 

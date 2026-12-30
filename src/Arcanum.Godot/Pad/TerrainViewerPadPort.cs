@@ -7,6 +7,7 @@ using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Hotkeys;
@@ -52,6 +53,8 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     AreaExchangeForecast? IShopItemsPort.ForecastInShop(string holder, string item, SessionItemKind kind, bool take) => _shopInventorySession is not { } session || _shopInventoryHost is not { } host ? null
         : take ? AreaExchangeForecast.Take(session, host, holder, item, kind) : AreaExchangeForecast.Give(session, host, holder, item, kind);
     AreaItemDescription? IShopItemsPort.DescribeInShop(string item) => DescribeInShop(item);
+    IReadOnlyList<EquipmentSlot> IShopItemsPort.WearSlotsInShop(string item) => _shopInventorySession is { } session && ShopHeroDoll(session) is { } doll && ((IShopItemsPort)this).KindInShop(item) is { } kind
+        ? AreaInventoryHost.WearSlots(doll.Host.HolderItemWearable(session, item, kind)) : [];
     // The hero trades with nobody there: his companion's side has no prices.
     private AreaBarterPanel? CompanionBelongings => BarterOpen && !_barterInShop && _barter is { Merchant.Follower: true } && _barterPanel is { ArtView: not null } panel ? panel : null;
     AreaBarterPanel? IViewerPadPagesHost.Belongings => CompanionBelongings;
@@ -191,7 +194,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     void IPadWorldHost.CentreView() { if (OrderInputOpen && _areaSession?.QueryHero() is not null) CentreGameViewOnHolder(); }
     void IPadWorldHost.NextZoom() { if (_camera is { } camera && ViewerPadWorld.NextZoom(camera, WorldViewport, SteamwovenWorldZoomActive ? SteamwovenWorldScale() : null) is { } zoom) SetPreferredWorldZoom(zoom); }
     PadPauseSurface IViewerPadPort.PauseSurfaces => AreaPadPause.Surfaces(_interfaceWindows.Stack.Current, AnyWindowOpen || MainMenuOpen || FateOpen,
-        worldGoesOn: _restFlow?.Run is { Pending: true } || WorldMapTravelling || _pickPocketTrying || HeroDeathCovering || _spellTargeting is not null && CastPlays,
+        worldGoesOn: _restFlow?.Run is { Pending: true } || WorldMapTravelling || HeroDeathCovering || _spellTargeting is not null && CastPlays,
         thingInHand: _pad._choice.Throws);
     bool IViewerPadPort.InTurnBasedRound => InTurnBasedRound;
     bool IViewerPadPort.WorldMenuPause => WorldMenuPause;

@@ -2,6 +2,7 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
+using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -31,6 +32,16 @@ public partial class ViewerToolsApp
     private GameSaveLibrary? _smokeBaselineLibrary;
 
     private void SmokeStageBoundary(string? previous, string next)
+    {
+        ResetSmokeStage(previous, next);
+        // After the reset: its load stamps the new session with the live clock, which the frame count of the stage before knows nothing of.
+        var count = SelfTestFrameClock.StageStart(_areaSmokeTime, WorldTime, _worldGridInput.Newest, _worldActor.Session?.State.Time);
+        if (count == _areaSmokeTime) return;
+        GD.Print($"stage-clock before {next}: {_areaSmokeTime} -> {count} s");
+        _areaSmokeTime = count;
+    }
+
+    private void ResetSmokeStage(string? previous, string next)
     {
         var mode = System.Environment.GetEnvironmentVariable("ARC_SMOKE_STAGE_RESET");
         if (mode == "0") return;

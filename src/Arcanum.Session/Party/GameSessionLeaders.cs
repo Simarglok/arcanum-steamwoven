@@ -14,6 +14,9 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
     /// <summary>ARC-WORLD-1840: the bound of followers of NPC leaders the session holds (the summons of NPC casters and the scripts' NPC groups; the census counts a few dozen at most).</summary>
     public const int MaxNpcFollowers = 256;
 
+    /// <summary>How often the hero's party or an NPC's followers changed in this session object: the same number twice says that no join, leave or change of standing lies between. Not saved.</summary>
+    public long PartyRevision { get { ThrowIfDisposed(); return _party.Revision; } }
+
     /// <summary>
     /// The leader of <paramref name="critter"/> (0x45DE00): the hero (<see cref="SessionEventKinds.PlayerEntity"/>) for an NPC the hero leads (following or waiting), the NPC leader of a follower
     /// of an NPC, else null; the hero has none. An invalid id throws.

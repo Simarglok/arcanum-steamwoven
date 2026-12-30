@@ -19,6 +19,7 @@ public partial class ViewerToolsApp
     //  3. The last potion, drunk from its own slot, empties the slot; a potion that left the slot's hero leaves a slot that does nothing.
     //  4. An item that needs a target opens its cursor; a written item opens the reading window.
     //  5. In a round the use costs 4 action points once; on another's turn the key is refused, and the click too under Steamwoven, not under Original (HK16).
+    //  6. What the item's use script prints stands in the message window, whether the script lets the use go on (1946, the journal of a dead elf: the reading opens) or stops it (2978, the gears of the music box) (IS2, PW1).
     private async Task RunAreaSlotUseSmokeAsync()
     {
         static void Require(bool value, string why)
@@ -85,6 +86,27 @@ public partial class ViewerToolsApp
                 Require(used is { Gate: AreaItemUseGate.Use, Step: AiItemUseStep.Magic } && used.Value.Item == item, $"{how} used {item}: {used?.Item} {used?.Gate} {used?.Step} {used?.Message}; {_hotkeyNotice}");
             }
 
+            void Scripted(string item, int script) => Require(session.StoreItemScriptSlot(session.Version, new(item, Arcanum.Scripting.Scr.ScrPoint.Use, script, 0, 0)).Disposition == GameSessionDisposition.Changed, $"{item} carries the use script {script}");
+            // The one line the last use's script printed, which the message window was given after what stood there before.
+            string Line(AreaMessageEntry? before, string how)
+            {
+                var printed = ((IViewerPadPagesHost)this).HeroItems.Answers.Printed;
+                Require(printed.Count == 1, $"{how} printed one line: {printed.Count}; {LastItemUseForSelfTest?.Message} {_readingStatus}");
+                Require(_messageLog.LastPosted is { } last && !ReferenceEquals(last, before) && last.Title.Trim() == printed[0], $"{how}: the message window has the line '{printed[0]}': '{_messageLog.LastPosted?.Title}'");
+                return printed[0];
+            }
+            // ARC_SLOT_USE_CAPTURE=FOLDER keeps a picture of the view after each script.
+            async Task Shot(string name)
+            {
+                if (System.Environment.GetEnvironmentVariable("ARC_SLOT_USE_CAPTURE") is not { Length: > 0 } folder) return;
+                await Frames(3);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                System.IO.Directory.CreateDirectory(folder);
+                using var image = GetViewport().GetTexture().GetImage();
+                image.SavePng(System.IO.Path.Combine(folder, name + ".png"));
+            }
+            void Flag(int flag, bool on) => session.Flags.Write(new(new(Guid.NewGuid()), session.Flags.Version, new(flag), on));
+
             // 1. The key.
             var own = Give(); string[] others = [Give(), Give()];
             Put(own);
@@ -132,6 +154,39 @@ public partial class ViewerToolsApp
             Require(ReadingOpen && !InventoryOpen, $"the slot's written item {read} opened the reading window: {_readingStatus} {_hotkeyNotice}");
             CloseReadingByPlayer();
             GD.Print($"{SlotUseCode} slot-use target cursor and reading prototype={read}");
+
+            // 6. The printed lines, before the round: it needs none.
+            var journal = TechSmokeGive(data, read, new SessionItemKind(SessionItemType.Written, read, 0, 0));
+            Scripted(journal, 1946);
+            ((IViewerPadPagesHost)this).HeroItems.Answers.Begin(); var posted = _messageLog.LastPosted;
+            // The facts of a made item are its prototype's, which carries no script: the item's own slot has one here, as the map's journal does.
+            ItemAimHost.Use(journal, _inventoryHost.UseFacts(session, journal, _areaKitUse)! with { UseScript = true }, null, null);
+            await Shot("goes-on");
+            var goesOn = Line(posted, "the script that lets the reading go on");
+            Require(ReadingOpen, $"the reading goes on after the script: {_readingStatus}");
+            CloseReadingByPlayer();
+            const int GearsScript = 2978, GearsFlag = 2493, MusicBox = 1219, NameSlot = 21;
+            var gears = TechSmokeGive(data, 15085, new SessionItemKind(SessionItemType.Generic, 15085, 0, 0));
+            Scripted(gears, GearsScript);
+            // The gears are used on the music box, which stands on a map of its own: a container of this map takes its name for the run.
+            var box = area.Snapshot.Objects.First(row => row.Type == 2);
+            box = box with { EffectiveFields = [.. box.EffectiveFields.Where(field => field.Slot != NameSlot), new Arcanum.Data.Area.AreaFieldValue(NameSlot, Arcanum.Data.Area.AreaPresence.Value, Arcanum.Data.Area.AreaValueOrigin.Instance, MusicBox, [], null)] };
+            var content = _conversationContent?.Load.Content;
+            Require(content is not null, "the script content is loaded");
+            Flag(GearsFlag, true);
+            _useScriptHost = (area.Snapshot, session, content, _inventoryHost, new AreaUseScriptHost(session, CurrentAreaMap, [box], [], content!));
+            string stopped;
+            try
+            {
+                ((IViewerPadPagesHost)this).HeroItems.Answers.Begin(); posted = _messageLog.LastPosted;
+                stopped = ItemAimHost.Use(gears, _inventoryHost.UseFacts(session, gears, _areaKitUse)! with { UseScript = true }, AreaUseScriptHost.EntityId(box), null);
+            }
+            finally { _useScriptHost = null; Flag(GearsFlag, false); }
+            await Shot("stops");
+            Require(LastItemUseForSelfTest is { Step: AiItemUseStep.ScriptStopped }, $"the script stopped the use: {LastItemUseForSelfTest?.Step} {stopped}");
+            var stops = Line(posted, "the script that stops the use");
+            Require(stopped.Contains(stops, StringComparison.Ordinal) && stops != goesOn, $"the stopped use has its own line: '{stopped}'");
+            GD.Print($"{SlotUseCode} slot-use script lines goes-on={goesOn.Length} stops={stops.Length} characters");
 
             // 5. A round.
             string[] drinks = [Give(), Give()];

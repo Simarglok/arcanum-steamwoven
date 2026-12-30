@@ -238,7 +238,10 @@ public partial class ViewerToolsApp
             foreach (var file in System.IO.Directory.GetFiles(System.IO.Path.Combine(kitRoot, name), "*.png")) System.IO.File.CreateSymbolicLink(System.IO.Path.Combine(folder, System.IO.Path.GetFileName(file)), file);
             var manifest = System.Text.Json.Nodes.JsonNode.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(kitRoot, name, "manifest.json")))!.AsObject();
             var records = manifest["parts"]!.AsArray();
-            records.Remove(records.Single(record => (string)record!["id"]! == part));
+            // The smoke's set can list a part twice (two tables share it): all its records go.
+            var without = records.Where(record => (string)record!["id"]! == part).ToArray();
+            require(without.Length > 0, $"[{tag}] the smoke's set has {part}");
+            foreach (var record in without) records.Remove(record);
             System.IO.File.WriteAllText(System.IO.Path.Combine(folder, "manifest.json"), manifest.ToJsonString());
             SteamwovenKitStore.UseRoot(root);
             redraw();

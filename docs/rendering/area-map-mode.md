@@ -646,6 +646,7 @@ and is drawn there,
 unless a roof over its cell hides it (the player outside the building). The
 stage `follow-town` runs the same follow smoke alone in the town window. Its companion then dies there (ARC-COMBAT-6228): the AI host has the body, and it is drawn, on the cell it died on.
 The hero then raises it there by the spell and once more by the scroll (ARC-COMBAT-6497): it is in the group in the next frame, on the cell it lay on, and follows and is attacked by a click as before.
+Last, the hero casts Dominate Will on another dialog NPC there (ARC-AI-6761): with no dialog opened it is in the group in the next frame and follows, and after the spell the AI host runs it (`dominated-speaker PASS`; `ARC_DOMINATED_CAPTURE=PREFIX` saves the view).
 The transfer smoke then carries it (`ARC-WORLD-037 native-smoke carry PASS`:
 it stands with the player on the destination and is drawn there, or hidden by a
 roof). A companion is covered by a roof at the cell it stands on, not at its T0

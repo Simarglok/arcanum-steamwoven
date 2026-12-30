@@ -23,14 +23,15 @@ public partial class TerrainViewerApp
         var name = _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
         string Back(string why) => $"{name} went back to its place ({why})";
         // The wear test (the slot, a two-handed weapon against a shield, race and gender of an armour) refuses before anything moves, coins and ammunition too, and the player reads its line.
-        var refusal = InventoryItemKind(session, item) is { } kind ? AreaLootMoves.RefusedOnHeroSlot(session, _inventoryHost, item, kind, slot, HeroWearArt(session)) : null;
+        var doll = HeroDollOf(session)!;
+        var refusal = doll.Refusal(session, item, InventoryItemKind(session, item), slot);
         if (refusal is not EquipmentRefusal.None)
         {
             GD.Print($"ARC-UI-1925 take-wear item={item} slot={slot} refused by the wear test: {refusal?.ToString() ?? "no facts"}");
             RenderHeroDollMove(holder, Back(refusal is null ? "no facts" : $"cannot be worn: {refusal}"));
             return;
         }
-        var occupied = session.QueryEquipment().Worn.Any(entry => entry.Slot == slot);
+        var occupied = doll.Taken(session, slot);
         if (holder == _pickPocketVictim)
         {
             // Mode 3: an occupied slot does nothing (the steal onto it is refused); an empty one is one steal attempt.
@@ -50,13 +51,19 @@ public partial class TerrainViewerApp
         RefreshReadyStatus();
     }
 
-    /// <summary>The wear move of a held-by-the-hero item into a slot through the session, as the own window's release makes it (IW10..IW13); the result and its message.</summary>
+    /// <summary>The hero's doll of a session: the game's, or the new character's in the shop before a new game, which has rows, kit facts and item scripts of its own; null when that shop is gone.</summary>
+    private AreaHeroDoll? HeroDollOf(GameSessionOwner session) =>
+        !ReferenceEquals(session, _areaSession) ? ShopHeroDoll(session) : _inventoryHost is { } host ? new(host, _areaKitWear, CritterArtFileExists, host.ItemScripts(session), ItemTriggersNow()) : null;
+
+    /// <summary>The wear move of a held-by-the-hero item into a slot through the session, as a release on the hero's doll makes it (IW10..IW13); the result and its message. Coins, ammunition and
+    /// whatever else has no slot are asked the wear test too, whose line the player reads (ledger R6514-1); without a result the item's facts do not read.</summary>
     private protected (EquipmentMutationResult? Result, string Message) WearHeroItem(GameSessionOwner session, string item, EquipmentSlot slot, string name)
     {
-        if (_inventoryHost!.Wearable(session, item, _areaKitWear) is not { } wearable) return (null, $"not worn: {name} has no wear values here");
-        var result = HeroWear(session, item, slot, wearable, ItemTriggersNow()); _heroItems.Answers.Note(result);
+        if (HeroDollOf(session) is not { } doll || doll.Wear(session, item, item == SessionHeroGrid.GoldEntity ? GoldPileKind() : InventoryItemKind(session, item), slot) is not { } result)
+            return (null, $"not worn: {name} has no wear values here");
+        _heroItems.Answers.Note(result);
         GD.Print($"ARC-UI-1925 wear item={item} slot={slot} disposition={result.Disposition} failure={result.Failure} refusal={result.Refusal} displaced={result.Displaced ?? "-"}");
-        return (result, AreaInventoryHost.WearText(result, name, slot, false, entity => _inventoryHost.ItemName(session, entity, _hoverNames?.Catalog)));
+        return (result, AreaInventoryHost.WearText(result, name, slot, false, entity => doll.Host.ItemName(session, entity, _hoverNames?.Catalog)));
     }
 
     /// <summary>
@@ -100,25 +107,25 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-UI-1925 (IW35, IW45): the barter window's wear moves on the hero's doll. The hero's item released on another slot of its doll is worn there as the own window's
-    /// release does (the wear test, then the move; the occupant goes on the cursor), and the merchant's item released on a slot is bought and then worn (the buy path: the price and the gold test first, then the move into
+    /// release does, in play and in the shop before a new game (the wear test, then the move; the occupant goes on the cursor), and the merchant's item released on a slot is bought and then worn (the buy path: the price and the gold test first, then the move into
     /// the slot; PROJECT: the buy puts the item in the pack first, the wear follows; a taken slot puts the item back, as the original puts back the other party's item over an occupied slot).
     /// </summary>
     private void BarterWearDrop(AreaInventoryDrop drop)
     {
         if (!BarterOpen || _barter is null || !BarterActive) return;
-        // The opening shop's session is not the area's: its wear moves are not built (the item goes back).
-        if (_areaSession is not { } session || !ReferenceEquals(_barterSession, session)) { _sound.PlayReleasedItemSounds(drop.Held.Entity, drop.Kind); SyncAreaBarter(force: true); return; }
+        // What the merchant of the shop before a new game would wear is not built (issue 6767): there a thing released on his doll goes back.
+        if (_barterSession is not { } session || HeroDollOf(session) is not { } doll || _barterInShop && drop.Kind == AreaInventoryDropKind.SellWear) { _sound.PlayReleasedItemSounds(drop.Held.Entity, drop.Kind); SyncAreaBarter(force: true); return; }
         var (item, slot) = (drop.Held.Entity, drop.Slot!.Value);
-        var name = _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
+        var name = doll.Host.ItemName(session, item, _hoverNames?.Catalog);
         if (drop.Kind == AreaInventoryDropKind.BuyWear)
         {
-            var kind = InventoryItemKind(session, item);
-            var wearable = kind is { } itemKind ? _inventoryHost.HolderItemWearable(session, item, itemKind) : null;
-            var occupied = session.QueryEquipment().Worn.Any(entry => entry.Slot == slot);
-            var refusal = wearable is not null ? AreaHeroWear.Refusal(session, wearable, slot, HeroWearArt(session)) : EquipmentRefusal.NotWieldable;
-            if (kind is null or { Type: SessionItemType.Gold or SessionItemType.Ammo } || wearable is null || refusal != EquipmentRefusal.None || occupied)
+            var occupied = doll.Taken(session, slot);
+            // The wear test refuses coins, ammunition and what has no slot too, with its line (R6514-1); a taken slot is silent.
+            var refusal = doll.Refusal(session, item, InventoryItemKind(session, item), slot);
+            if (refusal is not EquipmentRefusal.None || occupied)
             {
-                GD.Print($"ARC-UI-1925 barter buy-wear item={item} slot={slot} put back (wearable={wearable is not null} refusal={refusal} occupied={occupied})");
+                GD.Print($"ARC-UI-1925 barter buy-wear item={item} slot={slot} put back (refusal={refusal?.ToString() ?? "no facts"} occupied={occupied})");
+                if (_barterInShop) PostBarterLines([]); // no frame reads the refusals of the shop's session
                 SyncAreaBarter(force: true);
                 return;
             }
@@ -133,7 +140,7 @@ public partial class TerrainViewerApp
         if (drop.Kind == AreaInventoryDropKind.SellWear)
         {
             // ARC-UI-2138 (IW35, BW5): the hero's item sold onto a slot of the merchant's doll, which the merchant wears. The wear test and a filled slot put it back silently.
-            var sellable = _inventoryHost.Wearable(session, item, _areaKitWear);
+            var sellable = doll.Host.Wearable(session, item, _areaKitWear);
             if (sellable is null) { GD.Print($"ARC-UI-2138 barter sell-wear item={item} slot={slot} put back (no wear facts)"); _barterText.Note(""); SyncAreaBarter(force: true); return; }
             var trade = _barter.SellOnSlot(item, slot, sellable, ItemTriggersNow());
             GD.Print($"ARC-UI-2138 barter sell-wear item={item} slot={slot} moved={trade.Moved} total={trade.Total} failure={trade.Result.Failure} text={trade.Text}");
@@ -142,6 +149,7 @@ public partial class TerrainViewerApp
         }
         var (result, message) = WearHeroItem(session, item, slot, name);
         _barterText.Note(message);
+        if (_barterInShop) PostBarterLines(result?.Messages ?? []);
         _sound.PlayReleasedItemSounds(item, drop.Kind, result);
         SyncAreaBarter(force: true);
         if (result is { Disposition: GameSessionDisposition.Changed, Displaced: { } occupant }) _barterPanel!.Hold(new(occupant, null, 0));
