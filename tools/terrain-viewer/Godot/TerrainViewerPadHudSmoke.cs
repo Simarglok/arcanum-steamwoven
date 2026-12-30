@@ -148,7 +148,7 @@ public partial class ViewerToolsApp
         HoverAtForSelfTest(at);
         require(_pad.Hud.Stands && !_pad.HidesPointer && Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Visible, "a trackpad shows the pointer beside the HUD");
         require(_hoverText is not null && _hoverPanel is not { Visible: true }, "and no floating text stands at it");
-        for (var i = 0; i < 5; i++) await press(JoyButton.Misc1);
+        for (long until = 0; !_pad.HidesPointer && SmokeWaiting(ref until);) await press(JoyButton.Misc1);
         await frames(2);
         require(_pad.HidesPointer && Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Hidden, "at rest it goes again");
         HoverReleaseForSelfTest();

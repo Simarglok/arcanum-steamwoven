@@ -143,14 +143,22 @@ internal sealed class ViewerPad
     private static readonly (byte R, byte G, byte B) PromptColour = (232, 232, 232);
     internal string _promptShown = string.Empty;
     internal AreaTextFonts? _promptFonts;
-    /// <summary>A test's clock in seconds (the hysteresis and the pointer-from-pad windows need time to pass).</summary>
-    internal Func<double>? _controllerClockForSelfTest;
+    /// <summary>
+    /// A test's clock in seconds (the hysteresis and the pointer-from-pad windows need time to pass). Whatever value it begins at, <see cref="ControllerNow"/> goes on from where it stood, also when the test gives the clock back:
+    /// a time some part of the pad still waits for would lie hours ahead otherwise.
+    /// </summary>
+    internal Func<double>? _controllerClockForSelfTest
+    {
+        get;
+        set { var was = ControllerNow; field = value; _clockAhead += Math.Max(0, was - ControllerNow); }
+    }
+    private double _clockAhead; // zero in a game: only a test changes the clock
     internal Func<int, PadIdentity>? _padIdentityForSelfTest;
 
     /// <summary>The Deck runs the Windows package under Proton with its own Steam Input pad, so a host flag decides its glyphs (concept §0.3).</summary>
     private static bool HostIsSteamDeck => OS.GetEnvironment("SteamDeck") == "1";
 
-    internal double ControllerNow => _controllerClockForSelfTest?.Invoke() ?? Time.GetTicksMsec() / 1000.0;
+    internal double ControllerNow => (_controllerClockForSelfTest?.Invoke() ?? Time.GetTicksMsec() / 1000.0) + _clockAhead;
 
     /// <summary>The foundation, made at first use (a start, a launcher test or a self-test with no start all reach it) from the settings the host holds.</summary>
     internal ControllerFoundation Controllers

@@ -63,7 +63,11 @@ public partial class ViewerToolsApp
         _worldFocusSimulationForSelfTest = true; _worldFocused = true;
         var before = (_gameSettings, _turnBasedSetting, _alwaysRunOption, _audioVolumes, _ruleMode);
         var clock = 100.0;
+        // The clock of a stage before stood later: what still waits for a time of it must not wait for hours.
+        _controllerClockForSelfTest = () => 9000; _controllerClockForSelfTest = null;
+        Require(_pad.ControllerNow >= 9000, $"the pad's clock goes on after a test's clock: {_pad.ControllerNow}");
         _controllerClockForSelfTest = () => clock;
+        Require(_pad.ControllerNow >= 9000, $"the pad's clock never goes back at a test's clock: {_pad.ControllerNow}");
         _padIdentityForSelfTest = id => id == SimulatedOtherPadId ? new PadIdentity("DualSense Wireless Controller", "030000004c050000e60c000000000000") : new PadIdentity("Xbox Wireless Controller", "030000005e040000130b000001050000");
         void Letter(char letter)
         {
