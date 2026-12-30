@@ -52,7 +52,7 @@ public partial class ViewerToolsApp
                 place ??= at;
                 require(cover.ClockFrame == frame && cover._clock.Visible && at == place && Math.Abs(at.Size.X / at.Size.Y - 40f / 50f) < .001f, $"[{tag}] the watch's frame {frame} stands at the art's place: {at}");
                 var cell = cover._clock.Texture as AtlasTexture;
-                require(kit ? cell is not null && SteamwovenKitStore.PartOf(cell.Atlas) == "hardware.loadwatch" && cell.Region == new Rect2(new Vector2(frame % 6, frame / 6) * cell.Atlas.GetSize() / new Vector2(6, 5), cell.Atlas.GetSize() / new Vector2(6, 5)) : cell is null,
+                require(kit ? cell is not null && SteamwovenKitStore.PartOf(cover._clock.Texture) == "hardware.loadwatch" && cell.Region == new Rect2(new Vector2(frame % 6, frame / 6) * cell.Atlas.GetSize() / new Vector2(6, 5), cell.Atlas.GetSize() / new Vector2(6, 5)) : cell is null,
                     $"[{tag}] the watch's frame {frame} is {(kit ? "the kit's own cell" : "the art's")}: {cell?.Region}");
             }
         }
@@ -262,6 +262,7 @@ public partial class ViewerToolsApp
         {
             AreaKitGauges.SuppressedForSelfTest.Clear();
             _gameSettings = settings; SyncInterfaceHd();
+            _heroGaugeStamp = null;
             if (_hud is not null) _hud.Visible = hudWasShown;
         }
     }

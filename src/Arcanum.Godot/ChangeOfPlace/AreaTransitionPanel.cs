@@ -99,7 +99,12 @@ public partial class AreaTransitionPanel : CanvasLayer
         var clockShown = screen.IndicatorShown && _frames.Length > 0;
         _clock.Visible = clockShown;
         ClockFrame = -1;
-        if (!clockShown) return;
+        if (!clockShown)
+        {
+            // The kit's sheet is let go with the clock.
+            (_clock.Texture, _watch, _watchFrames) = (null, null, []);
+            return;
+        }
         ClockFrame = screen.IndicatorFrame(_frames.Length, _framesPerSecond);
         var texture = _frames[ClockFrame];
         _clock.Texture = WatchFrame(ClockFrame) ?? texture;
