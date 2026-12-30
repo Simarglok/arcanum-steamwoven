@@ -412,6 +412,7 @@ public partial class ViewerToolsApp
             await Layout("HD On with the world zoom row");
             await LauncherUpdateForSelfTest(settingsPath, Require);
             await LauncherHdArchiveForSelfTest(gameSettingsPath, Require);
+            await LauncherDoublePressForSelfTest(Require);
             // ARC-UI-4332: a graphics run names a file (ARC_LAUNCHER_HD_SHOT, smoke only) to keep the screen with HD On, the default choice and the drop-down of the HD text font line open.
             if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_HD_SHOT") is { Length: > 0 } hdShot)
             {
