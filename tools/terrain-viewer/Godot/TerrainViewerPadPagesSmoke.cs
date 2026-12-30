@@ -44,6 +44,7 @@ public partial class ViewerToolsApp
                     require(PadWorldShown(), $"{look}: View leaves the pages: {StackText()}");
                 }
                 await PadLogbookAsync(look, require, frames, press, mouse, shift, drawn);
+                await PadCharacterAsync(look, require, frames, press, mouse, shift, drawn);
                 await PadPicturesKeptAsync(look, require, frames, press, mouse, shift, drawn);
                 await PadBagAsync(look, require, frames, press, mouse, drawn, twice);
                 await PadAmountAsync(look, require, frames, press, drawn);
@@ -51,6 +52,7 @@ public partial class ViewerToolsApp
                 await PadFateAsync(look, require, press, mouse, drawn);
                 await PadSchematicsAsync(look, require, frames, press, mouse, drawn);
             }
+            await PadOtherSheetsAsync(require, frames, press, save: null);
             await PadSchematicTextsAsync(require);
             await PadRefusalAsync(require, press);
             await PadScriptWindowAsync(require, frames, press);
@@ -81,7 +83,7 @@ public partial class ViewerToolsApp
         require(drawn() == PadDraws(tab), $"{look}: {tab} is {(PadDraws(tab) ? "drawn by the pad" : "the original's window")}");
     }
 
-    private bool PadDraws(PadTab tab) => tab is PadTab.Inventory or PadTab.Schematics or PadTab.Spells or PadTab.Logbook or PadTab.Rest or PadTab.Fate || tab == PadTab.Map && _pad.Layers.Top.Layer.Id != PadPages.TownMap;
+    private bool PadDraws(PadTab tab) => tab is PadTab.Inventory or PadTab.Character or PadTab.Schematics or PadTab.Spells or PadTab.Logbook or PadTab.Rest or PadTab.Fate || tab == PadTab.Map && _pad.Layers.Top.Layer.Id != PadPages.TownMap;
 
     private async Task PadGoToAsync(PadTab tab, Action<bool, string> require, Func<JoyButton, Task> press)
     {
@@ -244,6 +246,7 @@ public partial class ViewerToolsApp
         await save("logbook-messages");
         await press(JoyButton.Back);
         await PadBagCapturesAsync(require, frames, press, mouse, save);
+        await PadCharacterCapturesAsync(require, frames, press, mouse, save);
         await PadGoToAsync(PadTab.Inventory, require, press);
         DropGoldToGround("Gold"); await frames(2);
         await press(JoyButton.DpadUp); await press(JoyButton.DpadRight);

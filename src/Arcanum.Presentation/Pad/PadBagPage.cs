@@ -2,6 +2,7 @@ using System.Globalization;
 using Arcanum.Input;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Items;
 using Arcanum.World;
 
@@ -78,9 +79,11 @@ public interface IPadBagPort
 /// </summary>
 /// <param name="choice">The page while a spell or an item waits for a thing: only what fits is lit, A gives it, B drops the choice.</param>
 /// <param name="layers">The layers the page is one of.</param>
-public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice, Func<IPadLayers> layers) : IPadPage
+/// <param name="put">Lays a thing on one of the ten buttons; null where that is not asked.</param>
+/// <param name="holds">Whether what is held has to be held; null: it has.</param>
+public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice, Func<IPadLayers> layers, PadPutPage? put = null, Func<PadHoldMode>? holds = null) : IPadPage
 {
-    public const string Main = "main", More = "more", Take = "take up", Sort = "sort", SortRow = "sort row", Menu = "bag menu", SortWord = "Put in order";
+    public const string Main = "main", More = "more", Take = "take up", ToButton = "to a button", Sort = "sort", SortRow = "sort row", Menu = "bag menu", SortWord = "Put in order";
     /// <summary>The seconds the left stick is held until the bag is put in order (the owner, 2026-12-29).</summary>
     public const double SortAfter = 1.5;
     /// <summary>The row under the body, beside the lowest cells.</summary>
@@ -116,12 +119,12 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
 
     public PadLayer Layer { get; } = choice
         ? new(PadPages.BagChoice, PadLayer.Row(Main, "Choose", ControllerButtons.A), PadLayer.Row(PadLayer.Back, "Cancel", ControllerButtons.B)) { CoversWorld = true, StopsWorld = true }
-        : PadPageFrame.Layer(PadTab.Inventory, parts: true, PadLayer.Row(Main, "Use", ControllerButtons.A), PadLayer.Row(More, "More", ControllerButtons.X), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B),
-            PadLayer.Row(SortRow, SortWord, ControllerButtons.L3, Sort, SortWord) with { HeldAfter = SortAfter, HeldToggles = true }, PadLayer.Row(Take, "Move", ControllerButtons.R3));
+        : PadPageFrame.Layer(PadTab.Inventory, parts: true, PadLayer.Row(Main, "Use", ControllerButtons.A), PadLayer.Row(More, "More", ControllerButtons.X), PadLayer.Row(ToButton, "To a button", ControllerButtons.Y), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B),
+            PadLayer.Row(SortRow, SortWord, ControllerButtons.L3, Sort, SortWord) with { HeldAfter = SortAfter, HeldToggles = true, Quiet = true }, PadLayer.Row(Take, "Move", ControllerButtons.R3));
 
     private string? Held => layers().Held(Layer.Id);
 
-    public bool Can(string action, string? focus) => bag.View is { } view && action switch { Main => MainOf(view, focus) is not null, More => Entries(focus).Count > 0, Take => InGrid(view, focus) is not null, SortRow => false, _ => true };
+    public bool Can(string action, string? focus) => bag.View is { } view && action switch { Main => MainOf(view, focus) is not null, More => Entries(focus).Count > 0, Take => InGrid(view, focus) is not null, ToButton => put is not null && ThingAt(view, focus) is not null, SortRow => false, _ => true };
 
     public void OnTop() => _lifted = null;
 
@@ -137,6 +140,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         {
             case Main: MainOf(view, focus)?.Do(); break;
             case More: Ask(NameOf(view, ThingAt(view, focus)!), () => Entries(focus)); break;
+            case ToButton: put!.Open(HotkeyEntry.ForItem(ThingAt(view, focus)!)); break;
             case Take: TakeUp(InGrid(view, focus)!); break;
             case Sort: bag.Order(PadBagOrder.Arrange, string.Empty); break;
             case PadPageFrame.PartBefore or PadPageFrame.PartAfter: _filter = (_filter + (action == PadPageFrame.PartAfter ? 1 : Filters.Length - 1)) % Filters.Length; break;
@@ -174,7 +178,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         foreach (var (name, id, box, worn) in places)
             elements.Add(Walked(new(id, PadElementKind.Thing, box) { Detail = name, Picture = worn, TakesFocus = Takes(worn), Grey = !Takes(worn) }));
         if (choice && ways.Length == 0) elements.Add(new("nothing", PadElementKind.Entry, ButtonRow, "Nothing here will do", Text) { Grey = true });
-        if (!choice) elements.Add(Walked(new(Sort, PadElementKind.Entry, ButtonRow, SortWord, Text) { Centred = true, Part = layers().Filled(SortRow) }));
+        if (!choice) elements.Add(Walked(new(Sort, PadElementKind.Entry, ButtonRow, SortWord, Text) { Centred = true, Button = ControllerButtons.L3, Detail = holds?.Invoke() == PadHoldMode.Toggle ? string.Empty : "hold", Part = layers().Filled(SortRow) }));
         elements.AddRange(Carried(view));
         elements.Add(new("panel", PadElementKind.Panel, Panel));
         if (ThingAt(view, Held) is { } open) elements.AddRange(Details(view, open)); else bag.LookAway();
@@ -346,6 +350,11 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
             Add("Repair", forecast is null ? string.Empty : RepairWords(forecast), forecast is { Cannot: not GameSessionFailure.None }, () => bag.Order(PadBagOrder.Repair, item));
         }
         if (InGrid(view, id) is { } placed) Add("Move in the bag", string.Empty, false, () => TakeUp(placed));
+        if (put is not null)
+        {
+            var why = put.Refusal(HotkeyEntry.ForItem(item));
+            Add(PadPutPage.Title, why?.Short ?? "as Y does", why is not null, () => put.Open(HotkeyEntry.ForItem(item)));
+        }
         // How many of a pile, and whether the thing can be dropped at all, the game asks and tells itself.
         Add("Drop", string.Empty, false, () => bag.Order(PadBagOrder.Drop, item, WornAt(view, id)?.Slot));
         return entries;

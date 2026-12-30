@@ -62,7 +62,7 @@ public static class PadSlots
     public const int Near = 4, All = HotkeyRules.Entries, WithLast = All + HotkeyRules.RecentActions;
 
     /// <summary>What an empty slot answers.</summary>
-    public const string HowToFill = "Nothing lies on this button. With the mouse, drag a spell, a skill or a thing from the bag onto the bar below.";
+    public static string HowToFill(GlyphFamily family) => $"Nothing lies on this button. In the bag or on the page of spells {ControllerGlyphs.Label(family, ControllerButtons.Y)} puts the thing or the spell in focus on it.";
     /// <summary>The game remembers here what was chosen from the list of the spells or of the skills, and not what a slot did.</summary>
     public const string NothingYet = "Nothing was chosen from the lists of spells and skills yet.";
 
@@ -83,6 +83,17 @@ public static class PadSlots
     internal static IEnumerable<PromptEntry> Rows(int from, int to) => Enumerable.Range(from, to - from).Select(place => Thumb[place < Near ? place : place - Near] is var at && at.Trigger != PromptTrigger.None
         ? PadLayer.Row(IdOf(place), "Slot", at.Trigger) with { Quiet = true } : PadLayer.Row(IdOf(place), "Slot", at.Button) with { Quiet = true });
 
+    /// <summary>The button of a slot, as its sign and with its place from the corner of its group: the four near ones, and the same ones with LT and two more.</summary>
+    internal static (ControllerButtons Button, PromptTrigger Trigger, double X, double Y) ThumbOf(int place) => Thumb[place < Near ? place : place - Near] is var at ? at with { X = at.X - X, Y = at.Y - Y } : default;
+
+    /// <summary>The button of a slot in words: "X", "LT and RB".</summary>
+    public static string NameOf(int place, GlyphFamily family)
+    {
+        var at = ThumbOf(place);
+        var sign = PromptStrip.PadInputLabel(family, new("slot", PromptContext.Modal, string.Empty, at.Button, at.Trigger));
+        return place < Near ? sign : $"{ControllerGlyphs.Trigger(family, false)} and {sign}";
+    }
+
     /// <summary>The place an action of <see cref="Rows"/> is for; null for another action.</summary>
     internal static int? PlaceOf(string action)
     {
@@ -94,7 +105,7 @@ public static class PadSlots
     internal static void Press(IPadSlotsPort port, int place)
     {
         if (place >= port.Slots.Count) return;
-        if (port.Slots[place].Empty) port.Tell(place < All ? HowToFill : NothingYet); else port.Use(place);
+        if (port.Slots[place].Empty) port.Tell(place < All ? HowToFill(port.Family) : NothingYet); else port.Use(place);
     }
 
     /// <summary>The slot 1 to 4, and the way to the others over them.</summary>

@@ -472,6 +472,7 @@ Session,SessionDialog*.cs,Dialog
 Session,SessionExperienceRules.cs,Character
 Session,SessionGamble.cs,Skills
 Session,SessionHostErrors.cs,Diagnostics
+Session,SessionHotkeyFit.cs,Hotkeys
 Session,SessionItemTileUse.cs,Items
 Session,SessionItemWeight.cs,Items
 Session,SessionObject*.cs,Objects
@@ -766,12 +767,14 @@ Godot,ViewerHeroThrow.cs,Combat
 Godot,ViewerHoverRing.cs,Interface
 Godot,ViewerPad.cs,Pad
 Godot,ViewerPadBag.cs,Pad
+Godot,ViewerPadCharacter.cs,Pad
 Godot,ViewerPadChoice.cs,Pad
 Godot,ViewerPadChoiceAsks.cs,Pad
 Godot,ViewerPadHud.cs,Pad
 Godot,ViewerPadMenu.cs,Pad
 Godot,ViewerPadLandMap.cs,Pad
 Godot,ViewerPadPages.cs,Pad
+Godot,ViewerPadPut.cs,Pad
 Godot,ViewerPadReading.cs,Pad
 Godot,ViewerPadSchematics.cs,Pad
 Godot,ViewerPadSlots.cs,Pad
@@ -783,6 +786,7 @@ Godot,ViewerPrototypeItems.cs,Items
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
+Godot,ViewerSheetPress.cs,Character
 Godot,ViewerSound.cs,Sound
 Godot,ViewerSoundAreaCues.cs,Sound
 Godot,ViewerSoundAreaMusic.cs,Sound

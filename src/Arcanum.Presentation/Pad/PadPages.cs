@@ -38,6 +38,9 @@ public sealed class PadPages
     /// <summary>The choice of a target in the world, whatever it is for: a spell, an item, a skill, an order or the thing in the hand (<see cref="PadChoicePage"/>).</summary>
     public const string Choice = "choice";
 
+    /// <summary>The editor of a new character, a window of the main menu.</summary>
+    public const string NewCharacter = "new character";
+
     /// <summary>The id of a mode's screen.</summary>
     public static string Of(InterfaceMode mode) => mode == InterfaceMode.Game ? PadLayer.World : "mode " + mode;
 

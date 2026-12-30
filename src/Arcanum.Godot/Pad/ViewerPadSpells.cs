@@ -5,6 +5,7 @@ using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Magic;
 using Arcanum.World;
 using Godot;
@@ -95,6 +96,8 @@ internal sealed class ViewerPadSpells(ViewerScene scene, IViewerPadSpellsHost cl
     {
         if (scene.Session is { } session && !Locked && session.QueryMaintainBar().SlotOf(run) is { } slot) client.EndKeptUp(slot);
     }
+
+    public HotkeyEntry? HeldEntry(int slot) => client.HeldSpells is { } pane && pane.Buttons.FirstOrDefault(button => button.Slot == slot) is { } button ? HotkeyEntry.ForItemSpell(pane.Item, button.Spell) : null;
 
     public double Measure(string text, double size, bool heavy) => measure(text, size, heavy);
 }
