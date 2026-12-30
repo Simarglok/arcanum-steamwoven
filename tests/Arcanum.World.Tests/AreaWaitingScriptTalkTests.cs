@@ -132,6 +132,17 @@ public sealed class AreaWaitingScriptTalkTests
         finally { root.Delete(true); }
     }
 
+    [TestMethod]
+    public void A_companion_named_by_another_map_is_tested_and_held_as_the_shown_maps()
+    {
+        using var s = new Scene(RuleMode.Original);
+        s.Flow.AskTalk(new ScrDialogStart(new(AreaAiHostRebindTests.Map, AreaScriptHost.PcCode), new(AreaAiHostRebindTests.Map + 1, s.Npc), 7, 2, 5));
+        Assert.AreEqual(s.Npc, s.Flow.AcceptedPartner);
+        s.Blow();
+        s.Frame();
+        Assert.IsTrue(s.Opened, "not dropped as a talk of another map");
+    }
+
     // One line: dialog at node 1, then skip default.
     private static byte[] TalkScript()
     {

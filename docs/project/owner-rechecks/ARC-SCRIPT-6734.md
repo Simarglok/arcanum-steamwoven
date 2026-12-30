@@ -5,5 +5,5 @@ A person whose talk a door, a thing or an event started could begin a fight or w
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
 | 1 | Click a door whose guard speaks to you when you try it (the two doors of sector 972,1025 on the main map), with companions in the party. | The guard's talk opens each time, at once, and the door stays shut as before. | open |
-| 2 | With Virgil in the party read a note he has something to say about, and start a fight before he speaks. | His talk still opens when the hero may leave combat mode. While Virgil himself fights: under the Original rules it is lost, in Steamwoven it opens after his fight if that ends within 30 seconds. | open |
+| 2 | With Virgil in the party read a note he has something to say about, and start a fight before he speaks. | If at the moment he should speak he does not fight and the hero may leave combat mode, his talk opens. Otherwise: under the Original rules it is lost, in Steamwoven it waits and opens when both are free again (30 seconds at most, the time the hero is held in combat mode not counted). | open |
 | 3 | Step 2 with the Esc menu open while he should speak. | The talk opens after the menu is closed. | open |
