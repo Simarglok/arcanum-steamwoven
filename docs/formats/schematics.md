@@ -123,6 +123,9 @@ modes ([rule modes](../world/rule-modes.md#registry), Technology row) and need n
 | An empty list line leaves the field unwritten (earlier stack contents). | An empty `SchematicAlternatives`; `Discipline` gives null for an empty product line. |
 | A missing text is the shared missing-line text. | `null`; the host formats it. |
 
+One departure is an owner decision, not a bound: a product the installed table names wrongly is corrected at the read in both modes
+([DF8](data-fixes.md#schematic-products-df8), schematic 5040).
+
 ## Installed original
 
 `SchematicRealDataTests` (`DAT_ROOT`, category `RealData`) checks the [data census](../research/technology-evidence.md#data-census):
