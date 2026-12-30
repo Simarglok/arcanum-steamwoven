@@ -28,6 +28,7 @@ public partial class ViewerToolsApp
     /// <summary>The native smoke of the load <paramref name="result"/> published (<c>--native-smoke</c>).</summary>
     private async Task RunNativeSmokeStagesAsync(TerrainLoadResult? result)
     {
+        if (InterfaceSourcesRecord.FromEnvironment(() => _gameBarPanel) is { } record) AddChild(record); // What each window draws from, on request
         TerrainViewerSmokeStageSet? stageClock = null; // ARC-DEV-399: ends the running stage's clock when the smoke fails
         try
         {
