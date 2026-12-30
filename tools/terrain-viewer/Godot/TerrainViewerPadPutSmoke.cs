@@ -63,6 +63,7 @@ public partial class ViewerToolsApp
         require(At(1) == HotkeyEntry.ForSpell(known) && At(4) == other && layers.Top is PadSpellsPage, $"{look}: with Y it changes places with {other}: {State()}");
         await press(JoyButton.B);
         require(PadWorldShown() && _spellCasts == casts && _spellTargeting is null && _itemAiming is null, $"{look}: nothing was used meanwhile: {State()}");
+        session.ClearHotkey(session.Version, free); // the next look begins without the skill
     }
 
     // The choice of a button from the bag, plain and with LT, for the image archive.
