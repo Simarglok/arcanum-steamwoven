@@ -209,7 +209,7 @@ public partial class ViewerToolsApp
             await frames(3);
             var look = $"{(hd ? "HD" : "Original look")}, rules {rules}";
             OpenSheet(); await frames(2);
-            require(WindowOpen(InterfaceMode.Character) && !drawn(), $"{look}: the character sheet is the original's");
+            require(WindowOpen(InterfaceMode.Character) && drawn() && _pad.Layers.Top is PadCharacterPage, $"{look}: the character sheet has its page");
             var page = PadSamplePage.List([.. PadThings(require)]);
             // A layer that was open before has the focus where it was left.
             _pad.Layers.Open(page); await frames(1);
@@ -255,7 +255,7 @@ public partial class ViewerToolsApp
             await press(JoyButton.B);
             require(_pad.Layers.Top == page, $"{look}: B takes the question away");
             await press(JoyButton.B);
-            require(!drawn() && SheetOpen && PromptStripForSelfTest.StartsWith("B Back", StringComparison.Ordinal), $"{look}: B takes the layer away and the window is there: '{PromptStripForSelfTest}'");
+            require(drawn() && SheetOpen && _pad.Layers.Top is PadCharacterPage, $"{look}: B takes the layer away and the page of the window is there: '{PromptStripForSelfTest}'");
             await press(JoyButton.B);
             require(!SheetOpen, $"{look}: B closed the window");
         }

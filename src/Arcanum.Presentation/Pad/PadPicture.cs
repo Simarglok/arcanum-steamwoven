@@ -8,14 +8,15 @@ public readonly record struct PadColour(byte R, byte G, byte B, byte A = 255);
 /// <summary>What a mark is: the whole view in one colour, a filled box, its frame, a frame of dashes, one line of text, the sign of a button, a filled triangle that
 /// points down, the picture of a thing by its name in <see cref="PadMark.Text"/>, as large as its box allows, in its own proportions and tinted by the colour,
 /// a ring that lies on the ground and is open at the back, where the thing it goes around stands, a part of the ground: the rhomb that touches the middle of each side of its box, filled or as a line,
-/// a part of the original's map, and a line from the corner of the box to the opposite one (its sizes may be negative).</summary>
-public enum PadMarkKind { Cover, Fill, Frame, Dashes, Text, Sign, Tail, Picture, Ring, Ground, GroundLine, Land, Line }
+/// a part of the original's map, a line from the corner of the box to the opposite one (its sizes may be negative), and many cells of the ground around the one in the box as one shape.</summary>
+public enum PadMarkKind { Cover, Fill, Frame, Dashes, Text, Sign, Tail, Picture, Ring, Ground, GroundLine, Land, Line, Reach }
 
 /// <summary>One thing the canvas draws, in units of 1920 × 1080.</summary>
 /// <param name="Size">Of a text and a sign the height of the letters from the top of a tall one to the bottom of a hanging one; of a frame, a ring and a line on the ground the width of its line.</param>
 /// <param name="Radius">How round the corners of a box are.</param>
 public sealed record PadMark(PadMarkKind Kind, PadBox Box, PadColour Colour, double Size = 0, string Text = "", bool Heavy = false, double Radius = 0)
 {
+    public PadGroundArea? Reach { get; init; }
     /// <summary>The part of the original's map a <see cref="PadMarkKind.Land"/> shows, in pixels of its picture.</summary>
     public PadBox Source { get; init; }
 }
@@ -43,7 +44,7 @@ public static class PadPicture
 
     public static readonly PadColour Page = new(0x26, 0x26, 0x26), Plate = new(0x20, 0x20, 0x20), Border = new(0x6a, 0x6a, 0x6a), Light = new(0xf2, 0xf2, 0xf2), Dark = new(0x11, 0x11, 0x11),
         White = new(255, 255, 255), Faint = new(255, 255, 255, 70), Ground = new(0x1b, 0x1b, 0x1b), Line = new(0x44, 0x44, 0x44),
-        Dim = new(0xc4, 0xc4, 0xc4), Off = new(0xa6, 0xa6, 0xa6), OffDark = new(0x50, 0x50, 0x50), Shade = new(0, 0, 0, 115), Lit = new(0xf2, 0xf2, 0xf2, 70),
+        Dim = new(0xc4, 0xc4, 0xc4), Off = new(0xa6, 0xa6, 0xa6), OffDark = new(0x50, 0x50, 0x50), Shade = new(0, 0, 0, 115), Lit = new(0xf2, 0xf2, 0xf2, 70), Reached = new(0x9c, 0xc4, 0xff, 44),
         Blue = new(0x9c, 0xc4, 0xff), Green = new(0x8c, 0xd9, 0x9a), Red = new(0xff, 0xa5, 0x9c);
 
     private const double FocusGap = 4, FocusLine = 4, Margin = 4, PromptText = 22, SignHeight = 40, PromptGap = 12, PictureWidth = 88, NoticeWidth = 800, RingLine = 5, GroundLine = 3, ThingText = 22;
@@ -168,8 +169,20 @@ public static class PadPicture
             for (var i = 0; i <= element.Cells.Rows; i++) marks.Add(new(PadMarkKind.Fill, new(box.X, box.Y + i * box.Height / element.Cells.Rows - 1, box.Width, 2), Line));
             return;
         }
+        if (element.Kind == PadElementKind.Reach)
+        {
+            marks.Add(new(PadMarkKind.Reach, box, Reached, 2) { Reach = element.Reach });
+            return;
+        }
         if (element.Kind == PadElementKind.Ground)
         {
+            // A cell that is meant and not reached is dark, with a thin line.
+            if (element.Grey)
+            {
+                marks.Add(new(PadMarkKind.Ground, box, Shade));
+                marks.Add(new(PadMarkKind.GroundLine, box, Off, GroundLine - 1));
+                return;
+            }
             marks.Add(new(PadMarkKind.Ground, box, Lit));
             marks.Add(new(PadMarkKind.GroundLine, box, Dark, GroundLine + 4));
             marks.Add(new(PadMarkKind.GroundLine, box, Light, GroundLine));

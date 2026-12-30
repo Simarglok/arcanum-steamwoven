@@ -3,6 +3,7 @@ using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.Simulation.Skills;
@@ -14,7 +15,7 @@ public enum PadTurnEnd
 {
     /// <summary>He stands on the cell.</summary>
     Arrives,
-    /// <summary>He strikes the foe.</summary>
+    /// <summary>He strikes the foe, or does at the thing what he came for.</summary>
     Strikes,
     /// <summary>A step or the blow is refused for its points: his turn is over (<see cref="PadTurnPlan.RefusedAt"/>).</summary>
     OutOfPoints,
@@ -32,7 +33,12 @@ public enum PadTurnEnd
     NoShot,
     /// <summary>The hero cannot strike at all now: the weapon has no attack or is away in flight.</summary>
     CannotStrike,
+    /// <summary>A spell holds the hero's feet: he takes no step.</summary>
+    Held,
 }
+
+/// <summary>What the gamepad orders by a plan: nothing, the walk or the act itself, or a walk only as near as the points pay for.</summary>
+public enum PadTurnOrder { Nothing, Walk, Act, Nearer }
 
 /// <summary>What an order of the hero would do in his turn of the round, before it is given. Cells are those of the shown map's chart.</summary>
 public sealed record PadTurnPlan(PadTurnEnd End)
@@ -46,7 +52,7 @@ public sealed record PadTurnPlan(PadTurnEnd End)
     /// <summary>The points of the whole way, with the cells that stop a fast walk of the Original rules: they are paid and not entered.</summary>
     public int WayCost { get; init; }
 
-    /// <summary>The points of the blow, 0 for a walk.</summary>
+    /// <summary>The points of the blow or of what he does at a thing, 0 for a walk.</summary>
     public int BlowCost { get; init; }
 
     public int Points { get; init; }
@@ -74,10 +80,35 @@ public sealed record PadTurnPlan(PadTurnEnd End)
 
     /// <summary>The worst word the rule has for a payment of this order.</summary>
     public ActionPointChargeKind Payment => RefusedAt is not null ? ActionPointChargeKind.Refused : ExertsAt is not null ? ActionPointChargeKind.Overexerted : ActionPointChargeKind.Paid;
+
+    /// <summary>What may be ordered so that no fatigue goes for points on the way and no turn is lost by a way that is too long. The blow itself may still take fatigue, as in the game.</summary>
+    public PadTurnOrder Order => End == PadTurnEnd.Strikes && !(ExertsAt < Way.Length) ? PadTurnOrder.Act
+        : Way.Length == 0 ? PadTurnOrder.Nothing
+        : this is { End: PadTurnEnd.Arrives, Payment: ActionPointChargeKind.Paid, KnockedOut: false } ? PadTurnOrder.Walk : PadTurnOrder.Nearer;
 }
 
 /// <summary>The cells the hero can get to with the points he has left, each with their cost, walking and running.</summary>
 public sealed record PadTurnReach(IReadOnlyDictionary<CellCoord, int> Walking, IReadOnlyDictionary<CellCoord, int> Running);
+
+/// <summary>The search for the cells of <see cref="PadTurn.Reach"/>, done in parts so that no frame waits for it. It holds as long as the hero stands where he stood with the points he had.</summary>
+public sealed class PadTurnSearch
+{
+    private readonly IEnumerator<bool> _cells;
+
+    internal PadTurnSearch(PadTurnReach found, IEnumerable<bool> cells) => (Found, _cells) = (found, cells.GetEnumerator());
+
+    /// <summary>What is found so far, from the hero outwards.</summary>
+    public PadTurnReach Found { get; }
+    public bool Done { get; private set; }
+
+    /// <summary>Goes on cell by cell as long as <paramref name="more"/> says so; true when all is found.</summary>
+    public bool Go(Func<bool> more)
+    {
+        ArgumentNullException.ThrowIfNull(more);
+        while (!Done && more()) Done = !_cells.MoveNext();
+        return Done;
+    }
+}
 
 /// <summary>
 /// The plan of the hero's turn for the gamepad: the way, its points, what is left and the chance of the blow, before anything is done. It has no rule of its own: the way is planned segment by segment
@@ -85,9 +116,11 @@ public sealed record PadTurnReach(IReadOnlyDictionary<CellCoord, int> Walking, I
 /// (<see cref="HeroTurnForecast"/>). It answers for a hero who stands in his own turn, else null. Asking changes nothing.
 /// </summary>
 /// <remarks>
-/// Not foretold: a trap nobody knows, a script on the way, a foe who moves; and after a way a backstab, since the foe may turn or notice him: only a blow from where he stands counts it. The way goes round whatever blocks the hero's own walk, also a creature the player does not see.
+/// Not foretold: a trap nobody knows, a script on the way, a foe who moves; and after a way a backstab, since the foe may turn or notice him: only a blow from where he stands counts it. The way goes round whatever blocks the hero's own walk, also a creature the player does not see:
+/// what is drawn is <see cref="AsSeen"/>.
 /// </remarks>
-public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive strikes)
+/// <param name="unseen">The creatures the player does not see, with their cells of the chart; null: none.</param>
+public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive strikes, Func<IReadOnlyCollection<(AreaObjectKey Key, CellCoord Cell)>>? unseen = null)
 {
     private readonly record struct Leg(CellCoord To, bool NewSegment, bool Window, bool InRow, bool Refused = false);
 
@@ -125,25 +158,135 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         return plan.End == PadTurnEnd.Strikes ? plan with { Chance = Chance(target, weapon, route, aim) } : plan;
     }
 
+    /// <summary>What a press on a thing does, the walk to it included: the item is picked up, the door, the chest or the body used. Null when it is not his turn to act or the thing is gone.</summary>
+    /// <param name="name">The name the hero's goal knows the thing by (<see cref="AreaObjectPress.NameOf"/>).</param>
+    public PadTurnPlan? Use(string name, HeroClickGoal goal)
+    {
+        if (Begin() is not { } turn || adapter.ObjectTarget(name) is not { } there) return null;
+        var route = new Route(Grid.State.CommittedCell);
+        // A word with somebody, also with a body that talks, takes no points.
+        var (cost, range) = goal switch
+        {
+            HeroClickGoal.Pickup => (TurnBasedRules.PickUpCost, 0), HeroClickGoal.Talk => (0, AiExecutorRules.HeroTalkApproachRange), _ => (TurnBasedRules.UseObjectCost, there.UseRange),
+        };
+        return Price(turn, route, adapter.ActsFromHere(goal, name) ? PadTurnEnd.Strikes : WalkBeside(route, name, range), cost, run: true);
+    }
+
+    /// <summary>What the lockpicks do at a lock: he walks up beside it and tries, which takes its own points. Null as for <see cref="Use"/>.</summary>
+    /// <param name="name">The name the hero's skill goal knows the target by.</param>
+    public PadTurnPlan? UseSkill(string name)
+    {
+        if (Begin() is not { } turn || adapter.ObjectTarget(name) is not { } there) return null;
+        var (route, at) = (new Route(Grid.State.CommittedCell), World(Grid.State.CommittedCell));
+        var here = Math.Max(Math.Abs(at.X - there.Tile.X), Math.Abs(at.Y - there.Tile.Y)) <= AiExecutorRules.HeroSkillRange;
+        return Price(turn, route, here ? PadTurnEnd.Strikes : WalkBeside(route, name, AiExecutorRules.HeroSkillRange), TurnBasedRules.UseSkillCost, run: true);
+    }
+
+    /// <summary>One theft from a pocket. To look into it takes no step and no points, but each theft walks up and takes its own.</summary>
+    public PadTurnPlan? Steal(AreaObjectKey victim) => strikes.TargetOf(victim) is { } target ? UseSkill(hero.PickPocketTarget(target.Entity)) : null;
+
+    /// <summary>What is done for so many points without a step, such as disarming a trap, which the game does from any distance.</summary>
+    public PadTurnPlan? Here(int cost) => Begin() is { } turn ? Price(turn, new Route(Grid.State.CommittedCell), PadTurnEnd.Strikes, cost, run: true) : null;
+
+    // The walk of the hero's goals up to a thing they know by its name.
+    private PadTurnEnd WalkBeside(Route route, string name, int range)
+    {
+        var end = adapter.ApproachTile(name, range) is { } beside ? Walk(route, Grid.Chart.ToChart(new(beside.X, beside.Y)), ownWalk: false, stopsAt: null) : PadTurnEnd.NoWay;
+        return end == PadTurnEnd.Arrives ? PadTurnEnd.Strikes : end;
+    }
+
+    /// <summary>The farthest cell of a way that an own walk to it reaches for points alone; null when they pay for no step.</summary>
+    public CellCoord? Nearer(ImmutableArray<CellCoord> way, bool run)
+    {
+        // Every step takes a point at least; only a window may be free.
+        for (var i = Math.Min(way.Length, hero.Session?.QueryCombatRound()?.ActionPoints + 1 ?? 0) - 1; i >= 0; i--)
+            if (Walk(way[i], run) is { Order: PadTurnOrder.Walk }) return way[i];
+        return null;
+    }
+
+    /// <summary>
+    /// The plan as it may be drawn. Where a creature the player does not see stands in the way, the true plan goes round it and would give it away: then this is the way as if it were not there, with its points.
+    /// </summary>
+    /// <param name="to">The cell meant, of the chart.</param>
+    /// <param name="beside">The way ends beside it.</param>
+    public PadTurnPlan AsSeen(PadTurnPlan plan, CellCoord to, bool beside, bool run)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        if (Hidden() is not { Count: > 0 } hidden || Begin() is not { } turn) return plan;
+        if (beside && plan.Way is [.., var last]) (to, beside) = (last, false);
+        var (from, source) = (Grid.State.CommittedCell, Seen(hidden));
+        var found = beside ? RoutePlanner.PlanApproach(source, from, to) : RoutePlanner.Plan(source, from, to);
+        if (found.Outcome != RouteOutcome.Found) return plan;
+        var cells = hidden.Select(creature => creature.Cell).ToHashSet();
+        var route = new Route(from);
+        var met = false;
+        foreach (var cell in found.Cells)
+        {
+            // A diagonal step is refused by who stands beside it as well.
+            met |= cells.Contains(cell) || cells.Contains(new(route.At.X, cell.Y)) || cells.Contains(new(cell.X, route.At.Y));
+            route.Legs.Add(new(cell, route.Legs.Count % AiExecutorRules.SegmentSteps == 0, Grid.JumpsWindow(route.At, cell, RoutePlanner.Toward(route.At, cell)), false));
+            route.At = cell;
+        }
+        return met ? Price(turn, route, plan.BlowCost > 0 || plan.End == PadTurnEnd.Strikes ? PadTurnEnd.Strikes : PadTurnEnd.Arrives, plan.BlowCost, run) with { Chance = plan.Chance } : plan;
+    }
+
     /// <summary>Every cell a walk or a run ends on that the points left pay for, without fatigue in their place. Null when it is not the hero's turn to act.</summary>
     public PadTurnReach? Reach()
+    {
+        var search = BeginReach();
+        search?.Go(() => true);
+        return search?.Found;
+    }
+
+    /// <summary>The same in parts: all of it takes longer than a frame.</summary>
+    public PadTurnSearch? BeginReach()
     {
         if (Begin() is not { } turn) return null;
         Dictionary<CellCoord, int> walking = [], running = [];
         var runs = MayRun(row: false) || Jumps && MayRun(row: true);
-        foreach (var cell in Near(turn.Points, runs ? TurnBasedRules.RunStepCost : TurnBasedRules.WalkStepCost))
-        {
-            var route = new Route(Grid.State.CommittedCell);
-            if (Walk(route, cell, ownWalk: true, stopsAt: null) != PadTurnEnd.Arrives) continue;
-            Add(walking, false);
-            if (runs) Add(running, true);
+        return new(new(walking, runs ? running : walking), Search(turn, walking, runs ? running : null));
+    }
 
-            void Add(Dictionary<CellCoord, int> cells, bool run)
+    private IEnumerable<bool> Search(HeroTurnForecast turn, Dictionary<CellCoord, int> walking, Dictionary<CellCoord, int>? running)
+    {
+        if (hero.StepsHeld || hero.Entangled) yield break;
+        var start = Grid.State.CommittedCell;
+        var hidden = Hidden().Where(creature => Math.Max(Math.Abs(creature.Cell.X - start.X), Math.Abs(creature.Cell.Y - start.Y)) <= turn.Points + 1).ToArray();
+        var step = running is null ? TurnBasedRules.WalkStepCost : TurnBasedRules.RunStepCost;
+        foreach (var (cell, paid) in Near(turn.Points, step, hidden.Length == 0 ? hero.RouteSource(Grid) : Seen(hidden)))
+        {
+            if (hidden.Length > 0)
             {
-                if (Price(turn, route, PadTurnEnd.Arrives, 0, run) is { End: PadTurnEnd.Arrives, Payment: ActionPointChargeKind.Paid, KnockedOut: false } plan) cells.Add(cell, plan.WayCost);
+                // The hero's own walk would leave a hole in the shade where somebody stands unseen, so the open steps alone are counted.
+                var walk = paid / step * TurnBasedRules.WalkStepCost;
+                if (walk <= turn.Points) walking.TryAdd(cell, walk);
+                running?.TryAdd(cell, paid);
             }
+            else
+            {
+                var route = new Route(start);
+                if (Walk(route, cell, ownWalk: true, stopsAt: null) == PadTurnEnd.Arrives)
+                {
+                    Add(route, cell, walking, false);
+                    if (running is not null) Add(route, cell, running, true);
+                }
+            }
+            yield return true;
         }
-        return new(walking, runs ? running : walking);
+
+        void Add(Route route, CellCoord cell, Dictionary<CellCoord, int> cells, bool run)
+        {
+            if (Price(turn, route, PadTurnEnd.Arrives, 0, run) is { Order: PadTurnOrder.Walk } plan) cells[cell] = plan.WayCost;
+        }
+    }
+
+    private IReadOnlyCollection<(AreaObjectKey Key, CellCoord Cell)> Hidden() => unseen?.Invoke() ?? [];
+
+    // The ground as the player knows it: whoever he does not see is not there.
+    private AreaRouteSource Seen(IReadOnlyCollection<(AreaObjectKey Key, CellCoord Cell)> hidden)
+    {
+        var occupancy = (Grid.Occupancy?.Invoke() ?? AreaOccupancy.None).Without(hidden);
+        return new(Grid.Snapshot, Grid.Chart, () => occupancy, () => Grid.Portals?.Invoke(), dead: Grid.Dead, knownTraps: Grid.KnownTraps, fires: Grid.Fires);
     }
 
     private AreaGridSession Grid => hero.Grid!;
@@ -156,11 +299,10 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
 
     private CellCoord World(CellCoord cell) => HeroAdapter.WorldTile(Grid, cell);
 
-    // The cells a way of open steps leads to for these points: no more than that, since the walk may choose a longer way.
-    private IEnumerable<CellCoord> Near(int points, int step)
+    // The cells a way of open steps leads to for these points, the nearest first: no more than that, since the walk may choose a longer way.
+    private IEnumerable<(CellCoord Cell, int Paid)> Near(int points, int step, AreaRouteSource source)
     {
         var start = Grid.State.CommittedCell;
-        var source = hero.RouteSource(Grid);
         var free = hero.Session!.Rules.Combat.WindowJumpIsFree;
         var costs = new Dictionary<CellCoord, int> { [start] = 0 };
         var open = new PriorityQueue<CellCoord, int>();
@@ -168,6 +310,7 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         while (open.TryDequeue(out var cell, out var paid))
         {
             if (paid > costs[cell]) continue;
+            if (cell != start) yield return (cell, paid);
             foreach (var direction in Enum.GetValues<NeighborDirection>())
             {
                 if (source.Assess(cell, direction) != RouteStepVerdict.Open) continue;
@@ -178,8 +321,6 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
                 open.Enqueue(next, cost);
             }
         }
-        costs.Remove(start);
-        return costs.Keys;
     }
 
     // The attack goal 18 over the hero's steps: the reach test, else a walk to the approach's cell, a few times at most.
@@ -195,7 +336,7 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
             if (AreaHeroAttackSteps.ApproachCell(Grid, route.At, at.X, at.Y) is not { } cell || cell == route.At) return walks == 0 ? PadTurnEnd.NoWay : PadTurnEnd.NoShot;
             var end = Walk(route, cell, ownWalk: false, ranged && !session.Rules.Combat.RangedApproachSkipsClearShot ? InReach : null);
             // A walk that something stops lets the attack look again; a row that is over ends only a shooter's attack.
-            if (end is PadTurnEnd.NoWay or PadTurnEnd.WindowOver || ranged && route.Legs is [.., { InRow: true }]) return end is PadTurnEnd.Arrives ? PadTurnEnd.RowOver : end;
+            if (end is PadTurnEnd.NoWay or PadTurnEnd.Held or PadTurnEnd.WindowOver || ranged && route.Legs is [.., { InRow: true }]) return end is PadTurnEnd.Arrives ? PadTurnEnd.RowOver : end;
         }
         return PadTurnEnd.Strikes;
     }
@@ -204,7 +345,7 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
     private PadTurnEnd Walk(Route route, CellCoord goal, bool ownWalk, Func<CellCoord, bool>? stopsAt)
     {
         if (route.At == goal) return PadTurnEnd.Arrives;
-        if (hero.StepsHeld || hero.Entangled || hero.RouteOf(Grid) is not { } feet) return PadTurnEnd.NoWay;
+        if (hero.StepsHeld || hero.Entangled || hero.RouteOf(Grid) is not { } feet) return PadTurnEnd.Held;
         var rules = hero.Session!.Rules.Navigation;
         var jump = Jumps;
         var straight = false;

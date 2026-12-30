@@ -73,6 +73,31 @@ public sealed class HotkeyStateTests
     }
 
     [TestMethod]
+    public void The_bar_tells_beforehand_why_it_would_refuse_and_changes_nothing()
+    {
+        using var owner = Hero();
+        Changed(owner.AssignHotkey(owner.Version, 2, HotkeyEntry.ForItem("potion")), owner);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Equip(owner.Version, "kit:1", EquipmentSlot.Weapon, Wearable(1, Blade), Drawn, Accept).Disposition);
+        var version = owner.Version;
+        foreach (var (slot, entry, why) in new[]
+        {
+            (0, HotkeyEntry.ForItem("rock"), HotkeyRefusal.None), (0, HotkeyEntry.ForSpell(62), HotkeyRefusal.None), (0, HotkeyEntry.ForSkill(SkillBarButton.Repair), HotkeyRefusal.None),
+            (0, HotkeyEntry.ForItem("kit:1"), HotkeyRefusal.Worn), (0, HotkeyEntry.ForItemSpell("kit:1", 62), HotkeyRefusal.None), (0, HotkeyEntry.ForItemSpell("nothing", 62), HotkeyRefusal.NotHeld),
+            (0, HotkeyEntry.ForItem("nothing"), HotkeyRefusal.NotHeld), (0, HotkeyEntry.ForItem("arrows"), HotkeyRefusal.GoldOrAmmunition),
+            (0, HotkeyEntry.ForItem("potion2"), HotkeyRefusal.KindOnAnotherSlot), (0, HotkeyEntry.ForItem("potion"), HotkeyRefusal.KindOnAnotherSlot), (2, HotkeyEntry.ForItem("potion2"), HotkeyRefusal.None),
+        })
+        {
+            Assert.AreEqual(why, owner.QueryHotkeyRefusal(slot, entry), $"{entry} on {slot}");
+            Assert.AreEqual(version, owner.Version);
+            if (why == HotkeyRefusal.None) continue;
+            var answer = owner.AssignHotkey(owner.Version, slot, entry);
+            Assert.AreEqual((GameSessionDisposition.Rejected, why == HotkeyRefusal.GoldOrAmmunition ? GameSessionFailure.InvalidHotkey : GameSessionFailure.ItemNotAvailable), (answer.Disposition, answer.Failure), $"{entry} on {slot}");
+        }
+        Changed(owner.AssignHotkey(owner.Version, 2, HotkeyEntry.ForItem("potion2")), owner);
+        Assert.IsTrue(InGrid(owner, "potion") && !InGrid(owner, "potion2"), "another one of the kind takes its place");
+    }
+
+    [TestMethod]
     public void An_item_entry_counts_the_items_of_its_prototype_the_hero_holds()
     {
         using var owner = Hero();
@@ -101,7 +126,6 @@ public sealed class HotkeyStateTests
         Assert.IsNull(owner.QueryHotkeySameKind("rock"));
         Assert.AreEqual(GameSessionFailure.ItemNotAvailable, owner.AssignHotkey(owner.Version, 5, HotkeyEntry.ForItem("potion2")).Failure,
             "another item entry holds the prototype (message 4000)");
-        Assert.AreEqual(GameSessionFailure.ItemNotAvailable, owner.AssignHotkey(owner.Version, 0, HotkeyEntry.ForItem("potion2")).Failure, "the target entry's own item counts too (0x462A30)");
         Assert.IsTrue(owner.QueryHotkeyHoldsSameKind("potion2"));
         Assert.IsFalse(owner.QueryHotkeyHoldsSameKind("potion"), "the item itself on the bar is no second one");
         Assert.IsFalse(owner.QueryHotkeyHoldsSameKind("rock"), "a spell entry of the item puts nothing on the bar");

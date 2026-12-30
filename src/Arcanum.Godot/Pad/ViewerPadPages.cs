@@ -11,7 +11,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPadPages"/> asks of the client.</summary>
-internal interface IViewerPadPagesHost : IViewerPadMenuHost, IViewerPadLandMapHost, IViewerPadSchematicsHost, IViewerPadSpellsHost
+internal interface IViewerPadPagesHost : IViewerPadLandMapHost, IViewerPadSchematicsHost, IViewerPadSpellsHost, IViewerPadSheetHost
 {
     /// <summary>A press on a window's button of the bar: it opens the window by the function its key uses, and closes an open one.</summary>
     void PressButton(AreaBarButton button);
@@ -116,11 +116,14 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
         get
         {
             var (logbook, rest, schematics) = (PadPageFrame.ScreenOf(PadTab.Logbook), PadPageFrame.ScreenOf(PadTab.Rest), PadPageFrame.ScreenOf(PadTab.Schematics));
+            var editor = new ViewerPadCharacter(_client, Measure, creation: true);
             return
             [
                 new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
-                new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers),
+                new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers, _pad.Put, () => _pad.Controllers.Settings.Preferences.Holds),
                 new PadBagPage(_bag, Frame, choice: true, () => _pad.Layers),
+                new PadCharacterPage(new ViewerPadCharacter(_client, Measure, creation: false), Frame, () => _pad.Layers, put: _pad.Put),
+                new PadCharacterPage(editor, Frame, () => _pad.Layers, editor.Finish),
                 new PadExchangePage(_search, Frame, companions: false, () => _pad.Layers),
                 new PadExchangePage(_belongings, Frame, companions: true, () => _pad.Layers),
                 new PadTradePage(_trade, Frame, shop: false, () => _pad.Layers),
@@ -134,7 +137,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
                 new PadLandMapPage(LandMap, Frame, () => _pad.Layers, Measure),
                 new PadTownMapPage(TownMap, Frame, () => _pad.Layers, Measure),
                 new PadSchematicsPage(_schematics, Frame, () => _pad.Layers.Held(schematics), id => _pad.Layers.SetFocus(schematics, id)),
-                new PadSpellsPage(new ViewerPadSpells(_pad.Scene, _client, Measure), Frame, () => _pad.Layers.Held(PadPages.Spells), id => _pad.Layers.SetFocus(id)),
+                new PadSpellsPage(new ViewerPadSpells(_pad.Scene, _client, Measure), Frame, () => _pad.Layers.Held(PadPages.Spells), id => _pad.Layers.SetFocus(id), _pad.Put),
             ];
         }
     }

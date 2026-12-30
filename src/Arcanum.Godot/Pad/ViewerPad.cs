@@ -11,7 +11,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPad"/> asks of the client.</summary>
-internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNotePort, IViewerPadSlotsPort
+internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNotePort, IViewerPadSlotsPort, IViewerPadTurnPort
 {
     ControlSchemeSettings Controls { get; }
     bool AutomatedVisualRun { get; }
@@ -66,19 +66,23 @@ internal sealed class ViewerPad
     private readonly PadNamesPage _names;
     internal readonly ViewerPadSlots _bar;
     private readonly PadSlotsPage _slots;
+    private readonly PadTurnPage _turnPage;
 
     public ViewerPad(ViewerScene scene, IViewerPadPort client, ViewerPadWorld world, ViewerPadChoiceAsks choice, ViewerPadHud hud, ViewerPadPages pages)
     {
         (_scene, _client, _world, Hud, _pages) = (scene, client, world, hud, pages);
         _slots = new(_bar = new(scene, client, choice.Client, choice, this, world), () => Layers!, () => Controllers.Settings.Preferences.Holds);
         _choicePage = new(_choice = new(choice, world), _slots);
+        Turn = new(scene, client, choice.Client, world);
         _menu = new(client);
         _typing = new([.. _menu.Fields, new PadNoteText(client)]);
         _pages.PartOf(this);
         _world.PartOf(this);
+        Put = new(new ViewerPadPut(scene, client, choice.Client, _bar, this), () => Layers!, () => Controllers.Settings.Preferences.Holds);
         _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait, _slots);
         _names = new(_world, _worldPage, () => Layers!.Held(PadNamesPage.Id), id => Layers!.SetFocus(id), () => Layers!.Close(PadNamesPage.Id));
-        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, _choicePage, new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
+        _turnPage = new(Turn, _world, client, _worldPage, _slots, () => Layers!);
+        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, _turnPage, _choicePage, new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
         {
             Menu = client.PressMenu, OpenPages = _pages.Frame.Open, Notice = () => _pages.Frame.Notice,
         };
@@ -91,8 +95,14 @@ internal sealed class ViewerPad
     /// <inheritdoc cref="PadGait.Chosen"/>
     internal bool? StickRuns(double tilt) => _gait.Chosen(tilt, Controllers.Settings);
 
+    /// <summary>The hero's turn of a round.</summary>
+    internal ViewerPadTurn Turn { get; }
+
     /// <summary>The layers of the pad's interface.</summary>
     public PadStack Layers { get; }
+
+    /// <summary>Lays a thing, a spell or a skill on one of the ten buttons: <see cref="PadPutPage.Open"/> with its entry, from any page.</summary>
+    public PadPutPage Put { get; }
 
     /// <summary>The values of the hero over the world.</summary>
     public ViewerPadHud Hud { get; }
@@ -157,7 +167,9 @@ internal sealed class ViewerPad
         : !Layers.LeavesInputToOriginal ? null : intent with { Settings = false, Confirm = intent.Confirm && !Layers.RefusesA, Cancel = intent.Cancel && !Layers.TakesBack };
 
     // With LT the world goes on under the slots.
-    private bool InWorld => Layers.Top == _worldPage || Layers.Top == _slots;
+    private bool InWorld => (Layers.Top == _worldPage || Layers.Top == _slots) && !InTurn;
+    // The left stick moves the marker there and never walks, not under the slots either.
+    private bool InTurn => Layers.Layers[0] == _turnPage;
 
     // The mouse or a key is in hand and the box on screen asks for something that would be lost, or a talk waits for an answer: A by habit is no answer, it only
     // takes the pad in hand.
@@ -172,7 +184,7 @@ internal sealed class ViewerPad
     public IntentFrame Sticks(IntentFrame intent)
     {
         if (intent.SourceDeviceId < 0) return intent;
-        if (Plays && !InWorld && (!Layers.LeavesInputToOriginal || PadPageFrame.TabOf(Layers.Top.Layer.Id) is not null)) (_stickWaits, _viewWaits) = (true, Layers.Top != _names && Layers.Top != _choicePage);
+        if (Plays && !InWorld && (!Layers.LeavesInputToOriginal || PadPageFrame.TabOf(Layers.Top.Layer.Id) is not null)) (_stickWaits, _viewWaits) = (true, Layers.Top != _names && Layers.Top != _choicePage && Layers.Top != _turnPage && !(InTurn && Layers.Top == _slots));
         else if (!Plays || intent.SourceDeviceId == _pad && !intent.ActorActive && !(_viewWaits && intent.CameraActive)) (_stickWaits, _viewWaits) = (false, false);
         // Under the names the right stick still moves the view, and they go with it; so it does over the choice of a target, who may stand out of the view. It goes on when they close.
         return !_stickWaits ? intent : !_viewWaits ? intent with { Movement = default, StickTilt = 0, ActorActive = false }
@@ -276,7 +288,8 @@ internal sealed class ViewerPad
     }
 
     // Without a running game there is no world to play in, only the menus.
-    private string Screen => _pages.Frame.Screen(_client.Screen) is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves) ? screen : PadPages.OutsidePanel;
+    private string Screen => _pages.Frame.Screen(_client.Screen) is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves or PadPages.NewCharacter)
+        ? screen == PadLayer.World && Turn.InRound ? PadPages.Turn : screen : PadPages.OutsidePanel;
 
     /// <summary>What the game waits for now: the answer to a box of the menu, else how many of a pile go, else a text.</summary>
     private IPadPage? Question => (IPadPage?)_menu.Question ?? (IPadPage?)_pages.Amount ?? (Types ? _typing : null);
@@ -311,7 +324,11 @@ internal sealed class ViewerPad
     internal void FollowWorld(double seconds)
     {
         var world = Plays && Layers.Layers[0] == _worldPage;
-        _world.Update(world, InWorld, (_now.Buttons & ControllerButtons.A) != 0, ControllerNow, seconds);
+        var turn = Plays && InTurn;
+        _world.Update(world || turn, InWorld, (_now.Buttons & ControllerButtons.A) != 0, ControllerNow, seconds, turn);
+        Turn.Update(turn, ControllerNow);
+        // Another one's turn, or the hero acts: what was open for an order goes.
+        if (turn && !Turn.Acts) { _world.Ask(null); OpenTargetMenu(false); Layers.Close(PadNamesPage.Id); Layers.Close(_turnPage.Question.Layer.Id); }
         if (Layers.Top == _worldPage.Question && !_worldPage.Question.Asked) _world.Ask(null);
         if (TargetMenuOpen && _world.Target is null) OpenTargetMenu(false);
         // With the mouse or a key in hand the player goes on without them.
@@ -319,14 +336,14 @@ internal sealed class ViewerPad
         if (!_choice.Opens) _bar.ChoiceClosed();
         var choice = Plays && Layers.Layers[0] == _choicePage;
         _choice.Update(choice, ControllerNow);
-        if (world || choice) ShowCanvas();
+        if (world || choice || turn) ShowCanvas();
     }
 
     /// <summary>The scene on screen goes away, for another window of the same map or for another map.</summary>
     internal void LeaveMap(bool windowMove)
     {
         if (windowMove) { _world.WindowMoved(); _choice.WindowMoved(); return; }
-        _world.Ask(null); OpenTargetMenu(false); Layers.Close(PadNamesPage.Id); _world.Clear(); _choice.Close();
+        _world.Ask(null); OpenTargetMenu(false); Layers.Close(PadNamesPage.Id); _world.Clear(); Turn.Clear(); _choice.Close();
     }
 
     /// <summary>The question before an attack is open.</summary>
@@ -386,8 +403,8 @@ internal sealed class ViewerPad
     {
         var shows = Plays && !Layers.LeavesInputToOriginal;
         Canvas?.InGame(Arcanum.World.ObjectMark.Of(_scene.Session));
-        Hud.Sync(Plays, Layers.ShowsHud, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), Plays && Layers.Top == _worldPage ? NearSlots() : [], Controllers.PadFamily);
-        if (shows) EnsureCanvas().Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1, Hud.LineEnd);
+        Hud.Sync(Plays, Layers.ShowsHud, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage) ? NearSlots() : [], Controllers.PadFamily);
+        if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1, Hud.LineEnd); }
         else Canvas?.Clear();
         _pages.LandMap.StandBack(shows && Layers.Layers[0] is PadLandMapPage or PadTownMapPage);
         var hides = shows && Layers.Top != _worldPage || (shows || Hud.Stands) && !Controllers.CursorVisible(ControllerNow);
