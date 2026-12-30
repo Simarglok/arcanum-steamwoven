@@ -7,7 +7,7 @@ LAYOUT = the picture to redraw, with both things at their places on the flat gro
 ITEM = the thing of CELL 1 as the game shows it in colour in the inventory (file item.png): it shows what each part is made of. Take the material and the make of the parts from it, not its place and not its colours.
 STYLE = other drawings of the same workshop book, already accepted (file style.png): copy their hand exactly, the pen strokes, the brown ink and the washes. Do not draw any of them.
 STROKES = close-ups of accepted drawings of the same book (file strokes.png): how single strokes model metal, leather and wood. Take no object from it.
-
+{more}
 Geometry is strict: your picture has the size and the aspect of the LAYOUT and corresponds to it exactly. Every outline of your things must lie on the outline of the thing in the LAYOUT when the two pictures are laid over each other. Do not enlarge, centre, straighten, rotate or redesign anything. Do not add parts the LAYOUT does not show and do not drop any. Nothing reaches from one cell into the other. Draw no line between the cells.
 
 CELL 1: {subject} Places are given as shares of the width (x) and the height (y) of CELL 1. {details}

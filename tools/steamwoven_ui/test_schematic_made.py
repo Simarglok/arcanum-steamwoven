@@ -22,11 +22,15 @@ class Requests(unittest.TestCase):
         for art, record in data["records"].items():
             with self.subTest(art=art):
                 self.assertIn(int(art), known)
+                self.assertFalse(Path(record["item"]).is_absolute())
+                if record.get("fuse"):
+                    with self.assertRaises(ValueError):
+                        made.compose(data, int(art))
+                    continue
                 text = made.compose(data, int(art))
                 self.assertNotRegex(text, r"[{}]")
                 self.assertNotIn("ORIGINAL", text)
-                self.assertTrue(record["places"])
-                self.assertFalse(Path(record["item"]).is_absolute())
+                self.assertTrue(record.get("places") or record.get("cell"))
         with self.assertRaises(ValueError):
             made.compose(data, 1)
 
@@ -52,10 +56,17 @@ class Layout(unittest.TestCase):
         self.assertGreater(ink[80, 100], 0.3)
         self.assertEqual(ink[5, 5], 0)
 
-    def test_a_piece_and_a_cord_are_added(self):
-        _, mask = made.shape_of(self.cell(places=[{"from": [10, 20, 30, 70], "center": [50, 100], "height": 50}], cord={"width": 4, "lines": [[[200, 20], [210, 60], [200, 100]]]}))
-        self.assertEqual(np.flatnonzero(mask[100]).tolist(), [*range(40, 60), *np.flatnonzero(mask[100])[20:]])
-        self.assertTrue(mask[60, 209])
+    def test_a_piece_of_the_picture_and_a_whole_cell(self):
+        _, mask = made.shape_of(self.cell(places=[{"from": [10, 20, 30, 70], "center": [50, 100], "height": 50}]))
+        self.assertEqual(np.flatnonzero(mask[100]).tolist(), list(range(40, 60)))
+        self.cell().save(self.root / "cell.png")
+        self.assertEqual(np.asarray(self.cell(cell="cell.png")).tolist(), np.asarray(self.cell()).tolist())
+
+    def test_a_fuse_leaves_the_rest_of_the_record_alone(self):
+        base = Image.new("RGB", (core.MW, core.MH), (255, 255, 255))
+        out = np.asarray(made.fuse(base, [[[200, 200], [300, 100], [400, 300]], [[250, 220], [300, 100]]], [[200, 200]], None, 12.5, 1)).astype(int)
+        self.assertLess(out[270:300, 380:410].min(), 200)
+        self.assertTrue((out[350:] == 255).all() and (out[:, 450:] == 255).all())
 
     def test_a_drawing_loses_its_green_ground(self):
         drawing = Image.new("RGB", (40, 30), made.KEY)
@@ -63,13 +74,6 @@ class Layout(unittest.TestCase):
         rgba = np.asarray(made.unkeyed(drawing))
         self.assertEqual(int((rgba[..., 3] == 255).sum()), 200)
         self.assertEqual(rgba[0, 0].tolist(), [0, 0, 0, 0])
-
-    def test_a_shaded_part_alone_gets_darker(self):
-        cutout = np.full((core.MH, core.MW, 4), 200.0)
-        out = made.shade(cutout, [{"name": "neck", "box": [0, 0, 295, 100], "gain": 0.5}])
-        self.assertAlmostEqual(out[100, 500, 0], 100, 1)
-        self.assertAlmostEqual(out[600, 500, 0], 200, 1)
-        self.assertEqual(out[100, 500, 3], 200)
 
     def test_the_grain_of_a_calmed_strip_is_weaker_and_the_rest_stays(self):
         cutout = np.full((core.MH, core.MW, 4), 160.0)
@@ -80,15 +84,6 @@ class Layout(unittest.TestCase):
         self.assertLess(rows(out, 180), 0.6 * rows(cutout, 180))
         self.assertTrue((out[500:] == cutout[500:]).all())
         self.assertTrue((out[..., 3] == 255).all())
-
-    def test_a_vial_gets_a_lip_and_light_from_the_left(self):
-        cutout = np.zeros((core.MH, core.MW, 4))
-        cutout[139:440, 253:305] = cutout[440:740, 221:340] = (110, 80, 50, 255)
-        out = made.finish_vials(cutout, [{"neck": [253, 305], "glass": [221, 340], "liquid": [245, 327], "top": 139, "level": 455, "floor": 716}], 1)
-        self.assertGreater(out[133, 279, 3], 200)
-        self.assertEqual(out[120, 279, 3], 0)
-        light = out[480:640, :, 0].mean(0)
-        self.assertGreater(light[252:260].mean(), 1.3 * light[300:335].mean())
 
     def test_a_wire_and_a_cross_hatch_stay_in_their_places(self):
         cutout = np.full((core.MH, core.MW, 4), 150.0)

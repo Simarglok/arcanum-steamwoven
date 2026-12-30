@@ -2,11 +2,13 @@
 
     python3 -B tools/steamwoven_ui/schematic_made.py inbox --batch NAME --art ART [--local-root DIR]
     python3 -B tools/steamwoven_ui/schematic_made.py build --record ART=DRAWING.png [...] --out DIR [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematic_made.py draw-over --art ART --out DIR [--local-root DIR]
 
 The original cannot be the layout of such a drawing, so `prompts/schematic/made-items.json` says how the accepted HD picture of the item lies in the place of the old drawing.
-`inbox` writes one Codex batch with one tall picture of two cells: the drawing, and below it an accepted drawing of the same book (`made-item.txt`). `build` takes the upper cell,
+`inbox` writes one Codex batch: one tall picture of two cells, the drawing and below it an accepted drawing of the same book (`made-item.txt`), or with `alone` the drawing by itself
+(`made-item-alone.txt`). `build` takes the upper cell,
 cuts and fits it as `schematic.py build` does, but against that layout, and recolours it with the sepia ink of the original record; the original's broad shading is left out,
-because it is the shading of another object. It installs nothing. Exit codes: 0 = every record passes, 1 = one failed a check, 2 = an input could not be used."""
+because it is the shading of another object. `draw-over` adds a part to an accepted record by rule, without a request. It installs nothing. Exit codes: 0 = every record passes, 1 = one failed a check, 2 = an input could not be used."""
 from __future__ import annotations
 
 import argparse
@@ -43,8 +45,11 @@ def record_of(data: dict, art: int) -> dict:
 
 def compose(data: dict, art: int, folder: Path = FOLDER) -> str:
     record = record_of(data, art)
+    if "subject" not in record:
+        raise ValueError(f"art {art} is drawn by rule: nothing to ask for")
     style = json.loads((folder / "records.json").read_text(encoding="utf-8"))["variants"]["original"]["style"].replace("ORIGINAL", "LAYOUT")
-    text = (folder / "made-item.txt").read_text(encoding="utf-8").format(subject=record["subject"], details=record["details"], style=style)
+    text = (folder / ("made-item-alone.txt" if record.get("alone") else "made-item.txt")).read_text(encoding="utf-8").format(
+        subject=record["subject"], details=record["details"], style=style, more="".join(f"{extra['text']}\n" for extra in record.get("more", [])))
     if not text.isascii():
         raise ValueError(f"art {art}: the prompt is not plain ASCII")
     return text
@@ -72,38 +77,16 @@ def spline(points: list):
                            for a, b, c, d in zip(p, p[1:], p[2:], p[3:])])
 
 
-def cord(size: tuple[int, int], lines: list, width: float):
-    """Twisted cords along smooth curves through the given points (units)."""
-    import numpy as np
-    from PIL import Image, ImageDraw
-    out = Image.new("RGBA", size, (0, 0, 0, 0))
-    draw = ImageDraw.Draw(out)
-    wide = width * SCALE
-    for points in lines:
-        curve = spline(points)
-        curve = curve * SCALE + (10, 0)
-        for x, y in curve:
-            draw.ellipse([x - wide / 2, y - wide / 2, x + wide / 2, y + wide / 2], fill=(70, 46, 20, 255))
-        run, last = 0.0, curve[0]
-        for (x, y), (nx, ny) in zip(curve, curve[1:]):
-            run += float(np.hypot(nx - last[0], ny - last[1]))
-            last = (nx, ny)
-            if run >= wide * 0.55:
-                run = 0.0
-                step = np.array([nx - x, ny - y]) / max(np.hypot(nx - x, ny - y), 1e-6)
-                side = np.array([-step[1], step[0]]) * wide * 0.36
-                a, b = np.array([x, y]) - side - step * wide * 0.25, np.array([x, y]) + side + step * wide * 0.25
-                draw.line([tuple(a), tuple(b)], fill=(205, 170, 115, 255), width=max(round(wide * 0.3), 1))
-    return out
-
-
 def layout(data: dict, art: int, local_root: Path):
     """Cell 1 as RGBA (1200 x 900): the item in the place of the old drawing, in tones of ink."""
     import numpy as np
     from PIL import Image
     record = record_of(data, art)
-    with Image.open(local_root / record.get("layout", {}).get("picture", record["item"])) as source:
-        picture = unkeyed(source)
+    if record.get("cell"):                                       # laid out by hand as a whole
+        with Image.open(local_root / record["cell"]) as source:
+            return source.convert("RGBA").resize(CELL, Image.LANCZOS)
+    with Image.open(local_root / record["item"]) as source:
+        picture = source.convert("RGBA")
     out = Image.new("RGBA", CELL, (0, 0, 0, 0))
     for place in record["places"]:
         piece = picture.crop(tuple(place["from"])) if place.get("from") else picture
@@ -112,12 +95,9 @@ def layout(data: dict, art: int, local_root: Path):
         piece = piece.resize((round(piece.width * high / piece.height), high), Image.LANCZOS)
         out.alpha_composite(piece, (round(place["center"][0] * SCALE + 10 - piece.width / 2), round(place["center"][1] * SCALE - high / 2)))
     rgba = np.asarray(out).astype(float)
-    light = np.clip(rgba[..., :3] @ (0.299, 0.587, 0.114) / 255, 0, 1) ** (1.0 if record.get("layout") else LIFT)
+    light = np.clip(rgba[..., :3] @ (0.299, 0.587, 0.114) / 255, 0, 1) ** LIFT
     rgba[..., :3] = np.array(INK) + (np.array(PAPER) - INK) * light[..., None]
-    out = Image.fromarray(np.rint(rgba).astype(np.uint8), "RGBA")
-    if record.get("cord"):
-        out.alpha_composite(cord(CELL, record["cord"]["lines"], record["cord"]["width"]))
-    return out
+    return Image.fromarray(np.rint(rgba).astype(np.uint8), "RGBA")
 
 
 def references(data: dict, art: int, local_root: Path) -> list[tuple]:
@@ -128,7 +108,10 @@ def references(data: dict, art: int, local_root: Path) -> list[tuple]:
         companion = unkeyed(source)
     companion = companion.crop(companion.getchannel("A").getbbox())
     companion = companion.resize((round(companion.width * COMPANION_HEIGHT / companion.height), COMPANION_HEIGHT), Image.LANCZOS)
-    page.alpha_composite(companion, ((CANVAS[0] - companion.width) // 2, CELL[1] + (CANVAS[1] - CELL[1] - COMPANION_HEIGHT) // 2))
+    if record_of(data, art).get("alone"):
+        page = page.crop((0, 0, *CELL))
+    else:
+        page.alpha_composite(companion, ((CANVAS[0] - companion.width) // 2, CELL[1] + (CANVAS[1] - CELL[1] - COMPANION_HEIGHT) // 2))
     with Image.open(local_root / record_of(data, art)["item"]) as source:
         item = source.convert("RGBA")
     zoom = min(1100 / item.width, 1100 / item.height)
@@ -141,33 +124,109 @@ def references(data: dict, art: int, local_root: Path) -> list[tuple]:
             style.paste(source.convert("RGB").resize((600, 458), Image.LANCZOS), (5 + 610 * (n % 2), 8 + 470 * (n // 2)))
     with Image.open(local_root / data["strokes"]) as source:
         strokes = source.convert("RGB")
-    return [("LAYOUT", "layout.png", page.convert("RGB")), ("ITEM", "item.png", shown.convert("RGB")), ("STYLE", "style.png", style), ("STROKES", "strokes.png", strokes)]
+    more = []
+    for extra in record_of(data, art).get("more", []):
+        with Image.open(local_root / extra["path"]) as source:
+            picture = source.convert("RGB")
+        zoom = max(1200 // picture.width, 1)
+        more.append((extra["slot"], f"{extra['slot'].lower()}.png", picture.resize((picture.width * zoom, picture.height * zoom), Image.NEAREST)))
+    return [("LAYOUT", "layout.png", page.convert("RGB")), ("ITEM", "item.png", shown.convert("RGB")), ("STYLE", "style.png", style), ("STROKES", "strokes.png", strokes)] + more
 
 
 def inbox(batch: str, art: int, local_root: Path) -> Path:
     import batch_folder
     data = load()
     return batch_folder.write_batch(local_root, batch, lambda root: [batch_folder.write_item(
-        root, batch, f"art-{art}", f"schematic record {art} with the item it makes", compose(data, art), references(data, art, local_root), CANVAS, ValueError)], error=ValueError)
+        root, batch, f"art-{art}", f"schematic record {art} with the item it makes", compose(data, art), references(data, art, local_root), CELL if record_of(data, art).get("alone") else CANVAS, ValueError)], error=ValueError)
+
+
+def fuse(base, ropes: list[list], sockets: list, thread: list | None, width: float, seed: int):
+    """Cords drawn over the ink layer of an accepted record, in the pen strokes of the drawing: the grooves between the strands, fibres denser in the shade, a broken outline that
+    bulges with the strands. `ropes` are points in master px, the first one is long and ends frayed; `sockets` are the places where a cord leaves the paper, `thread` binds them."""
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter
+    zoom, random = 4, np.random.default_rng(seed)
+    dark, brown, tan, pale = (122, 74, 8), (150, 110, 32), (186, 156, 92), (230, 218, 188)
+    layer = Image.new("RGBA", (base.width * zoom, base.height * zoom), (*dark, 0))
+    draw = ImageDraw.Draw(layer)
+
+    def pen(points, colour, wide, strength=255):
+        for i, (x, y) in enumerate(points):
+            t = i / max(len(points) - 1, 1)
+            r = zoom * wide * (0.35 + 0.65 * np.sin(np.pi * min(max(t, 0.05), 0.95))) / 2
+            draw.ellipse([x * zoom - r, y * zoom - r, x * zoom + r, y * zoom + r], fill=(*colour, strength))
+
+    def rope(points):
+        curve = spline(points)
+        along = np.r_[0, np.cumsum(np.hypot(*np.diff(curve, axis=0).T))]
+        even = np.arange(0, along[-1], 0.5)
+        curve = np.c_[np.interp(even, along, curve[:, 0]), np.interp(even, along, curve[:, 1])]
+        ahead = np.gradient(curve, axis=0)
+        ahead /= np.maximum(np.hypot(*ahead.T), 1e-6)[:, None]
+        across = np.c_[-ahead[:, 1], ahead[:, 0]]
+        across *= np.where(across.sum(1) >= 0, 1, -1)[:, None]
+        for i in range(1, len(across)):                          # one side all along
+            if across[i] @ across[i - 1] < 0:
+                across[i] *= -1
+        shade = across @ np.array([0.7, 0.7])                    # over 0: this side is away from the light
+        for x, y in curve:
+            r = zoom * width / 2
+            draw.ellipse([x * zoom - r, y * zoom - r, x * zoom + r, y * zoom + r], fill=(*pale, 255))
+        inside = lambda i: min(max(int(i), 0), len(curve) - 1)
+        at = lambda i, side: curve[inside(i)] + across[inside(i)] * side * width / 2
+        step, run = 15, 17                                       # half px: a strand every 7.5 px
+        for i in np.arange(0, len(curve) - 6, step):
+            i = i + random.uniform(-1.5, 1.5)
+            pen([at(i + run * t, -1 + 2 * t) + random.normal(0, 0.12, 2) for t in np.linspace(0, 1, 26)], dark, random.uniform(1.2, 2.1), 235)
+            for _ in range(int(random.integers(5, 9))):
+                side = 1 if shade[inside(i)] >= 0 else -1
+                a = np.clip(side * random.beta(3, 1.6) * 2 - side, -1, 1)
+                b, off = a + random.uniform(-0.5, 0.5), random.uniform(3, 12)
+                pen([at(i + off + run * (a + 1) / 2 + run / 2 * (b - a) * t, a + (b - a) * t) for t in np.linspace(0, 1, 10)], brown if random.random() < 0.7 else dark, random.uniform(0.8, 1.3), 215)
+            if random.random() < 0.5:
+                pen([at(i + 7 + run * t * 0.5, -0.6 + t * 0.6) for t in np.linspace(0, 1, 8)], tan, 0.9, 200)
+        for side, wide in ((-1, 1.1), (1, 2.0)):
+            i = 0
+            while i < len(curve) - 4:
+                j, away = min(i + int(random.integers(26, 70)), len(curve) - 1), shade[i] * side
+                pen([at(q, side * (1 + 0.10 * np.sin(2 * np.pi * q / step))) for q in range(i, j)], dark, wide if away > 0 else 1.0)
+                i = j + (int(random.integers(0, 5)) if away <= 0 else 0)
+        return curve[-1], ahead[-1], across[-1]
+
+    end, ahead, across = rope(ropes[0])
+    for a in np.linspace(-1, 1, 6):                              # the cut end frays
+        reach = random.uniform(8, 17)
+        pen([end + across * a * 5 + (ahead * reach + across * a * random.uniform(2, 7)) * s + across * np.sin(s * 3) * random.uniform(-1, 1) for s in np.linspace(0, 1, 24)], dark if a > 0.3 else brown, 1.2)
+    for points in ropes[1:]:
+        rope(points)
+    for x, y in sockets:
+        for a in np.linspace(0.15, np.pi - 0.15, 11):
+            way = np.array([np.cos(a) * 1.5, np.sin(a) * 0.55])
+            pen([np.array([x, y]) + way * (6.5 + random.uniform(3, 7) * t) for t in np.linspace(0, 1, 8)], dark if a < 1.4 else brown, 1.3, 230)
+    for i in range(3 if thread else 0):
+        pen([np.array([thread[0] + 6 * i + 2 * np.sin(s * 3), thread[1] + 15 * s + i]) for s in np.linspace(0, 1, 20)], dark, 1.8)
+    out = base.convert("RGBA")
+    out.alpha_composite(layer.filter(ImageFilter.GaussianBlur(1.6)).resize(out.size, Image.LANCZOS))
+    return out.convert("RGB")
+
+
+def draw_over(art: int, local_root: Path, out: Path) -> Path:
+    """`<out>/<art>/ink.png`: the accepted ink of a record with what `fuse` adds, without a generator."""
+    from PIL import Image
+    record = record_of(load(), art)
+    if not record.get("fuse"):
+        raise ValueError(f"art {art} has nothing to draw over it")
+    with Image.open(local_root / record["base"]) as source:
+        made = fuse(source, record["fuse"]["ropes"], record["fuse"]["sockets"], record["fuse"].get("thread"), record["fuse"]["width"], art)
+    folder = out / str(art)
+    folder.mkdir(parents=True, exist_ok=True)
+    made.save(folder / "ink.png")
+    return folder / "ink.png"
 
 
 def upper_cell(picture):
     """Cell 1 of a returned picture, 4:3."""
     return picture.convert("RGB").crop((0, 0, picture.width, round(picture.width * CELL[1] / CELL[0])))
-
-
-def shade(cutout, parts: list[dict]):
-    """The drawing with the named parts (boxes in units) darkened by `gain`, with a soft border: the layout lifts the dark of a nearly black item, a part that has to stay dark gets it back."""
-    import numpy as np
-    import schematic_core as core
-    from scipy import ndimage as ndi
-    factor = np.ones(cutout.shape[:2])
-    for part in parts:
-        x0, y0, x1, y1 = (round(v * core.K) for v in part["box"])
-        factor[y0:y1, x0:x1] = part["gain"]
-    out = cutout.copy()
-    out[..., :3] *= ndi.gaussian_filter(factor, 2)[..., None]
-    return out
 
 
 def calm(cutout, parts: list[dict], seed: int):
@@ -252,85 +311,6 @@ def cross_hatch(cutout, parts: list[dict], seed: int):
     return out
 
 
-def finish_vials(cutout, vials: list[dict], seed: int):
-    """Glass vials whose item picture is cut off by its own border and too dark to show the glass: each neck gets a closed rounded lip, the glass its light from the upper left,
-    in pen strokes: a pale upright reflection at the left, a darker right side, a thin bright line at the level of the liquid. All places are master px: `neck` and `glass`
-    and `liquid` are [left, right], `top` the cut of the neck, `level` and `floor` the liquid's height."""
-    import numpy as np
-    import schematic_core as core
-    from PIL import Image, ImageDraw
-    zoom, random = 3, np.random.default_rng(seed)
-    size = (core.MW * zoom, core.MH * zoom)
-    cutout = cutout.copy()
-    for vial in vials:                                           # under the strokes: the liquid nearly as dark as in the item, the side away from the light darker still
-        (l0, l1), g1 = vial["liquid"], vial["glass"][1]
-        cutout[vial["level"]:vial["floor"], l0:l1, :3] *= 0.78
-        across = np.clip((np.arange(l0, g1) - l0) / (g1 - l0), 0, 1)
-        cutout[vial["level"] - 12:vial["floor"] + 20, l0:g1, :3] *= (1 - 0.5 * np.clip(across - 0.35, 0, 1) / 0.65)[None, :, None]
-    body = Image.fromarray(np.clip(np.rint(cutout), 0, 255).astype(np.uint8), "RGBA").resize(size, Image.LANCZOS)
-    solid, layer = (Image.new("RGBA", size, (0, 0, 0, 0)) for _ in range(2))      # the lips; the strokes, which never thin what lies under them
-    shapes, draw = ImageDraw.Draw(solid), ImageDraw.Draw(layer)
-    dark, brown, pale, tan = (40, 27, 14), (62, 42, 22), (244, 222, 178), (190, 150, 98)
-
-    def stroke(x0, y0, x1, y1, colour, width, strength=255, bend=0.0):
-        """One pen line that swells and thins; `bend` px sideways in its middle."""
-        steps = np.linspace(0, 1, max(int(np.hypot(x1 - x0, y1 - y0)), 2))
-        for t in steps:
-            x, y = x0 + (x1 - x0) * t + bend * 4 * t * (1 - t), y0 + (y1 - y0) * t
-            r = zoom * width * (0.35 + 0.65 * np.sin(np.pi * min(max(t, 0.04), 0.96))) / 2
-            draw.ellipse([x * zoom - r, y * zoom - r, x * zoom + r, y * zoom + r], fill=(*colour, strength))
-
-    for vial in vials:
-        (n0, n1), (g0, g1), (l0, l1), top, level, floor = (vial[k] for k in ("neck", "glass", "liquid", "top", "level", "floor"))
-        # the lip: a low ring a little wider than the neck, its closed top seen a little from above
-        a, b, rise, ry = n0 - 3.5, n1 + 3.5, top - 6, 5.5
-        box = lambda x0, y0, x1, y1: [v * zoom for v in (x0, y0, x1, y1)]
-        shapes.ellipse(box(a, top + 9 - ry, b, top + 9 + ry), fill=(*dark, 255))
-        shapes.rectangle(box(a, rise, b, top + 9), fill=(*dark, 255))
-        shapes.ellipse(box(a, rise - ry, b, rise + ry), fill=(*brown, 255), outline=(*dark, 255), width=4)
-        for _ in range(60):                                      # the ring's side: the slanting hatching of the neck goes on, lightest at the left third
-            t = random.uniform(0.05, 0.95)
-            lit = np.exp(-((t - 0.36) / 0.2) ** 2)
-            x, y = a + (b - a) * t, rise + ry * np.sqrt(1 - (2 * t - 1) ** 2) + random.uniform(1.5, 9)
-            stroke(x - 2.2, y + 1.6, x + 2.2, y - 1.6, tan if lit < 0.6 else pale, 1.1, round(45 + 150 * lit))
-        for k in range(9):                                       # the closed top: a few flat strokes
-            y = rise + random.uniform(-0.6, 0.6) * ry
-            half = 0.8 * (b - a) / 2 * np.sqrt(max(1 - ((y - rise) / ry) ** 2, 0))
-            middle = (a + b) / 2
-            stroke(middle - half, y, middle + half * random.uniform(-0.3, 1), y, tan if k % 3 else dark, 0.9, 130)
-        draw.arc(box(a + 1, rise - ry + 1, b - 1, rise + ry - 0.5), 150, 260, fill=(*pale, 230), width=5)
-        # the darker right side of glass and liquid: cross-hatching that gets denser to the right
-        for _ in range(420):
-            share = 1 - 0.42 * random.random() ** 1.6
-            x, y = l0 + (g1 - 2 - l0) * share, random.uniform(level + 6, floor + 6)
-            reach = random.uniform(4, 9)
-            lean = 1 if random.random() < 0.5 else -0.45
-            x1 = min(x + reach, g1 - 2)
-            stroke(x, y, x1, y - lean * reach * 1.2, dark, 1.3, round(70 + 110 * share ** 4))
-        # the pale upright reflection: broken strokes side by side, a second narrow one beside it
-        wide, high = l1 - l0, floor - level
-        for offset, share, count in ((random.uniform(0.12, 0.17), random.uniform(0.07, 0.12), int(random.integers(34, 50))), (random.uniform(0.28, 0.34), 0.03, int(random.integers(5, 10)))):
-            first, last = level + high * random.uniform(0.06, 0.14), level + high * random.uniform(0.6, 0.78)
-            for _ in range(count):
-                y = random.uniform(first, last)
-                fade = 1 - 0.55 * (y - first) / (last - first)            # weaker towards the floor
-                x = l0 + wide * (offset + share * fade * random.uniform(-0.5, 0.5))
-                stroke(x, y, x + random.uniform(-1.6, 1.6), y + random.uniform(10, 34), pale if random.random() < 0.45 else tan, random.uniform(0.7, 1.7), round(fade * random.integers(90, 215)), random.uniform(-0.8, 0.8))
-            for _ in range(count // 2):                          # the liquid's hatching goes on through it
-                x, y = l0 + wide * (offset + share * random.uniform(-0.7, 0.7)), random.uniform(first, last + 20)
-                stroke(x - 4, y + 4, x + 4, y - 4, brown, 1.0, 190)
-        for x in (g0 + 7, g0 + 10):                              # the lit outer wall at the left
-            stroke(x, level + 4, x, floor - 30 * random.random(), pale, 1.7, 200)
-        # the level: a thin bright line, dark under it
-        for shift, colour, width in ((3.2, dark, 1.8), (0.0, pale, 1.5)):
-            for t0, t1 in ((0.0, 0.2), (0.17, 0.4), (0.37, 0.58), (0.64, 0.82), (0.86, 1.0)):
-                rise0, rise1 = (3 * np.sin(np.pi * t) for t in (t0, t1))
-                stroke(l0 - 3 + (wide + 4) * t0, level + shift + rise0, l0 - 3 + (wide + 4) * t1, level + shift + rise1, colour, width, 215)
-    body.alpha_composite(solid)
-    body.alpha_composite(layer)
-    return np.asarray(body.resize((core.MW, core.MH), Image.LANCZOS)).astype(float)
-
-
 def shape_of(cell) -> tuple:
     """(ink, silhouette) of a layout at 295 x 225, as `schematic_core.register` and the checks take them."""
     import numpy as np
@@ -361,14 +341,12 @@ def build(records: list[tuple[int, Path]], local_root: Path, out: Path) -> int:
         cutout, report = core.cut(pngio.read(folder / "drawing.png"), "border")
         fitted = core.register(cutout, ink, mask)
         cutout = core.warp(cutout, (fitted["sx"], fitted["sy"], fitted["tx"], fitted["ty"]))
-        if record_of(data, art).get("vials"):
-            cutout = finish_vials(cutout, record_of(data, art)["vials"], art)
         cutout = cross_hatch(calm(cutout, record_of(data, art).get("calm", []), art), record_of(data, art).get("cross_hatch", []), art)
         if record_of(data, art).get("wires"):
             cutout = wires(cutout, record_of(data, art)["wires"])
         tone = int(record_of(data, art).get("tone_art", art))        # whose ink: the original record's own, unless its tones cannot carry the new thing
         picture = schematic_run.load_rgb(schematic_run.frame_path(local_root, tone, arts[tone]))
-        tones, colour = core.recolour(shade(cutout, record_of(data, art).get("shade", [])), picture, template, core.silhouette(picture, template), gain=(1.0, 1.0))
+        tones, colour = core.recolour(cutout, picture, template, core.silhouette(picture, template), gain=(1.0, 1.0))
         layer = core.multiply_layer(tones, cutout)
         small = core.box(cutout[..., 3], core.UW, core.UH) > 127
         shape = {"iou": round(core.iou(mask, small), 4), "outline_recall": round(core.outline_recall(mask, small), 4), "shift": [round(v, 3) for v in core.remaining_shift(cutout, ink)]}
@@ -395,7 +373,10 @@ def main(argv: list[str] | None = None) -> int:
     make = sub.add_parser("build", help="cut, fit, check and recolour returned pictures")
     make.add_argument("--record", action="append", required=True, help="ART=DRAWING.png (the returned picture with both cells)")
     make.add_argument("--out", required=True)
-    for command in (ask, make):
+    over = sub.add_parser("draw-over", help="an accepted record with a part drawn over it by rule (597: the fuse)")
+    over.add_argument("--art", required=True, type=int)
+    over.add_argument("--out", required=True)
+    for command in (ask, make, over):
         command.add_argument("--local-root", help="default: the main checkout's local/steamwoven-ui")
     args = parser.parse_args(argv)
     if not os.environ.get(schematic.IN_VENV):       # the locked dependencies, as schematic.py itself
@@ -405,6 +386,9 @@ def main(argv: list[str] | None = None) -> int:
         local_root = Path(args.local_root).expanduser() if args.local_root else prompt_library.default_local_root()
         if args.command == "inbox":
             print(f"schematic made: wrote {inbox(args.batch, args.art, schematic.checked_out_dir(local_root))}")
+            return 0
+        if args.command == "draw-over":
+            print(f"schematic made: wrote {draw_over(args.art, local_root, schematic.checked_out_dir(Path(args.out)))}")
             return 0
         return build([schematic.parse_record(r) for r in args.record], local_root, schematic.checked_out_dir(Path(args.out)))
     except (ValueError, OSError, KeyError) as error:
