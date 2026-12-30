@@ -1,0 +1,144 @@
+# The launcher: three grey layouts
+
+Part of the [gamepad interface concept](README.md), [#6736](https://github.com/Simarglok/arcanum-steamwoven/issues/6736), 2026-12-30. **Nothing here is implemented**: the [launcher of today](../../rendering/terrain-viewer.md#launcher-screen-arc-ui-014)
+stays as it is until the owner has chosen. The layouts are grey boxes and text with example folders and dates; colours and pictures come later ([#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420), after [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629)).
+
+**Decision: open.** The owner has not chosen yet.
+
+| Layout | In one sentence |
+| --- | --- |
+| 1. Rows | The launcher of today put in order: the panel in the middle, pages, rows of buttons, one or two lines of help, Play at the bottom of every page |
+| 2. List and details | A list of lines at the left; at the right everything about the line in focus: words, choices, sample |
+| 3. Rail and tiles | Play and the pages stand in a rail at the left on every page; each setting is a large tile |
+
+All three are one page to open in a browser, with no network: [launcher-layouts.html](launcher/launcher-layouts.html) (on GitHub it is shown as text; download it first). The bar above the layout chooses layout, state, size of the text and window.
+
+| Input | Does |
+| --- | --- |
+| Arrows, Enter, Esc, Q and E; the pad's cross or left stick, A, B, LB and RB; mouse; finger | What they do in the launcher |
+| 1, 2, 3, or Y on the pad | The layout |
+| Comma and full stop, or X on the pad (next only) | The state |
+| T, W, D | Text 100, 125, 150 %; 1920 x 1080 or 1280 x 800; the device in hand, whose signs are shown |
+| L | The rows of later tasks, to see that they have a place |
+| C, M | The bar away; the measurement of every screen |
+
+## The same in all three
+
+- **The first page holds Play and what needs the player**: one sentence with one button for each. What is in order has no line. With a game that can start, the focus is on Play and one A starts it; else it is on what is missing.
+- **Five pages, LB and RB:** Play, Screen, HD, Game, Advanced. Screen stands second, before HD and Game, because the line Window was the first thing the owner needed on Windows: one RB, and the focus is on it.
+- **The first run is short.** Game found: Play has the focus, above or beside it stand the folder, the rules and the offer of the HD. No game: three sentences ("The game is installed on this device", "I have the installer from GOG", "I own the game on Steam"), each with its way.
+- **An installation has the screen to itself:** what is done, the bar with numbers, the steps, what becomes of the game, and Cancel with what it leaves behind. The other pages wait. Only the download of a build leaves Play usable, as today; Play then stops the download.
+- **Help is one or two lines about the thing in focus** and replaces the seven lines of today.
+- **B goes one step back** and at last to Quit, which it does not press. It never loses a choice, because every choice is saved at once. Reset asks first.
+- The prompts stand at the bottom right in the order of [rules](rules.md#prompts), for the device in hand only; with a mouse or a finger there are none. The name of the build moves to the bottom left.
+- One arrangement serves mouse, finger, keys and pad. The folder list of the pad ([#6707](https://github.com/Simarglok/arcanum-steamwoven/issues/6707)) becomes a page like the others; mouse, keys and finger still get the system's window.
+
+## Compared
+
+Presses are counted from Play with the pad.
+
+| | 1. Rows | 2. List and details | 3. Rail and tiles |
+| --- | --- | --- | --- |
+| Start the game | 1 | 1 | 1 |
+| Reach the line Window | 1 | 1 | 1 |
+| Change Window from fullscreen to a window | 4 | 5 | 5 |
+| Turn HD off | 4 | 5 | 3 |
+| Seen without a press | all short choices of the page | the values of the page, the choices of one line | the values of the page, the state of each page |
+| Play in sight | on every page | on the first page, B from the others | on every page |
+| Page HD with text at 150 % in 1280 x 800 | scrolls | fits | scrolls |
+| Room for a long explanation or a sample | two lines, a narrow box | **half of the screen** | two lines, a strip |
+| Target for a finger | 64 px | 76 px | **132 px** |
+| New parts to build | the fewest: the rows of today, two more pages, the line of help | list, panel of details | rail, tiles, box with choices |
+
+**Recommendation: layout 2.** It is the arrangement of the pages of the gamepad interface (tabs on LB and RB, a list, details in a fixed panel), so the launcher and the game are learned once. The balance options ([#6064](https://github.com/Simarglok/arcanum-steamwoven/issues/6064)) will need a name,
+an explanation, a range and a default for each line, which only this one has room for, and the effects and fonts of the HD have their sample beside the choice. Its price is one press more for each change. Layout 1 is the cheap way and quick to use; layout 3 is the best for a finger and shows Play everywhere.
+
+## Inventory
+
+Every part of the launcher on `main` at e833868f8 and its place. The place is the same in the three layouts; only its shape differs (row, line, tile).
+
+| Today | Place |
+| --- | --- |
+| Play, Quit | First page; in layouts 1 and 3 on every page |
+| Reset settings | Advanced, asks first |
+| Why the screen opened: first run, folder gone, installation changed, new build | The heading and the sentences of the first page. "Installation changed" is a sentence there with "Another folder…", as on the first run |
+| "Opened on request", "Shown at every start" | **Dropped** from the screen: the player did it |
+| State of the settings file: "read", "none stored yet" | **Dropped**: in order |
+| The settings file is damaged, a newer build's, or cannot be read | A sentence on the first page; for a newer build's and an unreadable one with "Reset…" |
+| Game folder and its check in words | Game, "Game folder": the path in the line, the check in its help. A folder that cannot be opened: a sentence on the first page that names what is missing |
+| Buttons for the other folders found | Game, "Also found", one line each |
+| Choose folder… | Game, "Game folder"; on the first page when the game is missing |
+| Install from GOG installer… | Game, "GOG installer"; on the first page when the game is missing. innoextract missing: a sentence with how to get it |
+| Install from Steam…: guide, console, command, remark, stages, status, target, import, other place | The page "Install from Steam" below Game, in four steps and a line "If nothing happens" |
+| Cancel unpacking, Cancel copying, Cancel | Cancel of the installation's own screen |
+| Rules | Game; on the first run also a sentence on the first page |
+| Window | Screen, first line |
+| Monitor (with two or more) | Screen |
+| World zoom (HD On) | Screen; without HD the line stays and says that it needs HD |
+| Screen: Full width, Original 4:3 (HD On) | Screen, renamed "Picture shape", since the page has the name Screen |
+| HD Off, On | HD |
+| HD pack Auto, Game, Custom, and the note on what the next start reads | HD, "HD source"; the note is its help. Custom asks for the folder, as today |
+| Install from archive…, Install HD of DATE, the date, progress, Cancel | HD, "Installed HD"; a newer HD is a sentence on the first page; the progress is the installation's own screen |
+| HD archives: folder, what was found, Choose folder… or Change…, Forget | HD, "HD archives". What is only in the cloud, not whole or for another build is named in this line |
+| How an HD install ended | The help line after it; a failure is a sentence on the first page |
+| Tab HD effects: nine rows, sample, Back to defaults | The page "HD effects" below HD |
+| Tab HD fonts: nine rows with samples, Back to defaults | The page "HD fonts" below HD |
+| Show this screen at every start | Advanced, "Show this screen: When needed, At every start" |
+| Skip the three start-up movies | Game, "Start-up movies: Play, Skip" |
+| Hold Cmd+Q (Alt+F4) to quit | Advanced, "Hold to quit" |
+| Look for a new build at every start | Advanced, "Look for new builds" |
+| Separate rendering thread, and "not applied on macOS Metal" | Advanced, "Drawing thread: Safe, Separate"; the reason in its help |
+| Debug mode | Advanced |
+| New build: offer, download, Cancel, Restart now, Try again | A sentence with one button on the first page; the download has the installation's screen |
+| "This is the newest build." | Advanced, "This build" |
+| Open its page | Advanced, "This build", always there; the button of the sentence when the build cannot update itself |
+| Why an update failed, "The game was updated…" | A sentence on the first page; the second goes with the next start |
+| Preparing the game data (first Play) | The installation's own screen; the game starts by itself after it |
+| Notices: wait, unpacked, copied, reset, not written | The help line; a failure is a sentence on the first page |
+| The help text of seven lines | Cut up: each sentence is the help of its line |
+| Tooltips of Window, Screen, Monitor | The help of the choice in focus, so pad and finger get them too |
+| List of folders for the pad: place, remark, Up, Use this folder, new folder, rows, Cancel | A page like the others; B leaves it from its top |
+| Name of the build | Bottom left |
+| Title "Arcanum Steamwoven" | Top right in layouts 1 and 2; layout 3 has none |
+| Line of prompts, tabs | The prompts at the bottom right, the pages above |
+
+**What the build has to change below the screen:** today the folder, the rules, the monitor, "show at start", the movies, the thread and debug mode are stored by Play; here every choice is stored when it is made. The folder is the one exception: Play confirms it, as today.
+
+**World zoom stays.** The owner's «убери масштаб» of 2026-12-25 was about `uiScale`, a size of the interface that was stored and never used; it is gone since [#5789](https://github.com/Simarglok/arcanum-steamwoven/issues/5789). World zoom is another setting, the owner's own choice of 2026-11-20
+([#2937](https://github.com/Simarglok/arcanum-steamwoven/issues/2937), option C). Whether it is still wanted in the launcher is a question of its own for the owner.
+
+## Shared with the gamepad interface, and what waits
+
+| Part of the gamepad interface | Use in the launcher |
+| --- | --- |
+| Sizes, contrast, focus and prompts of [rules](rules.md) | As they are |
+| The signs of the pad in hand (`PromptStrip`, already used by `LauncherPadWords`) | As it is |
+| The behaviour of list and focus (`PadList`, `PadFocus`): a focus that is never lost, rows with a second text at the right | The same behaviour; whether the code can be shared is for the build to decide, since the launcher is made of the engine's own controls and must also serve mouse and keys |
+| The question with two answers (`PadQuestionPage`) | The shape for "Reset the settings?" |
+| Two quick presses are one | As it is; the launcher's own rule of one second after an install began ([#6724](https://github.com/Simarglok/arcanum-steamwoven/issues/6724)) stays |
+
+| Waits for | Its place |
+| --- | --- |
+| [#6627](https://github.com/Simarglok/arcanum-steamwoven/issues/6627), size of the text and margin for a television | Two lines on Screen (key L) |
+| [#6064](https://github.com/Simarglok/arcanum-steamwoven/issues/6064), balance options | A line on Game that opens a page made from the list of options (key L) |
+| [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629), the finished pictures, then [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) | The look of whichever layout is chosen |
+
+## Measured
+
+By the page itself (key M) in Chrome on macOS on 2026-12-30: 19 states, two of them also with HD Off, for each layout at 1920 x 1080 and 1280 x 800 with text at 100, 125 and 150 %, 378 screens in all; the rows of later tasks were shown on Screen and Game.
+Sizes are in units of a height of 1080 and count a text from a tall letter to a hanging one, as [rules](rules.md#text) do.
+
+| | Layouts 1, 2, 3 | Rule |
+| --- | --- | --- |
+| Smallest text (prompts, names on tiles) | 24.1 px | 18; prompts 22 |
+| Labels, values | 29.7 px | 22 |
+| Help | 27.8 px | 26 |
+| Titles | 37.1 px and more | 34 |
+| Lowest contrast | 4.8, 4.8 and 4.5 : 1 | 4.5 : 1 |
+| Smallest target | 64 px | 48 |
+| Text cut, over the edge or beside its box; targets over each other; focus out of view | 0 | 0 |
+| Controls the cross does not reach | 0 | 0 |
+
+- In the 1280 x 800 window everything is 0.74 times as large, so the smallest text is 17.9 px there; the floor for that size is 9.
+- The 88 px wanted for a finger on tabs and answers is met by Play and by the tiles of layout 3, not by tabs (64) and rows.
+- A television's margin (96 px at the sides) was not drawn. A real pad, the handheld and a finger were not tried with this page.
