@@ -477,7 +477,7 @@ replaced while they played: `RESULT SKIP`);
   it packages a newer commit (`./arcanum daily` runs the packaged commit's own builder).
 - **Project icon outside the packages, start-up splash** (ARC-DEV-3467): both `project.godot` files (the client and the tool
   project) name `ProjectArt/icon.png` as the icon of source runs and developer exports, and `ProjectArt/splash.png` as the
-  splash of every run and package: the wheel at 56 % of the window's height on the launcher's own ground colour.
+  splash of every run and package: the icon picture (the wheel with its transparent margin) at 56 % of the window's height on the launcher's own ground colour.
   The two folders hold the same files; their `.gdignore` keeps Godot from importing them (it reads both as plain files).
 - **Build line**: the package step sets the MSBuild properties `ArcanumPackageCommit`, `ArcanumPackageDate` and `ArcanumPackageTime` (the commit time in UTC, by which
   the launcher tells the newer build; as environment variables); the viewer project turns them into assembly metadata, and `ViewerBuildInfo` shows
