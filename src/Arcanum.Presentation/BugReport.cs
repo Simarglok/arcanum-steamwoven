@@ -214,7 +214,7 @@ public static class BugReportWriter
     };
 
     /// <summary>ARC-DEV-2947: the name the report's copy has in the Load Game list: <c>Bug report YYYY-MM-DD HH:MM - first words</c>. The
-    /// save list's bitmap font draws only characters up to 255 (an em dash or a Cyrillic letter would vanish), so the text is reduced to
+    /// name is kept in the letters every original font has (the list itself shows the others too, <see cref="AreaArtLetters"/>), so the text is reduced to
     /// plain one-line characters: Russian letters become Latin ones, other characters above 255 and control characters are dropped, and
     /// the words are cut at <see cref="MenuTextChars"/>; a text with nothing left gives the date alone.</summary>
     public static string LoadMenuName(DateTime takenLocal, string? text)

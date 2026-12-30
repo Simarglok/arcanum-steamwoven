@@ -29,17 +29,17 @@ public sealed class AreaHdTextFont : IAreaHdTextSource
     private const int MetricPerPixel = 100;
     private readonly int _metricSize, _rasterSize;
     private readonly AreaHdFontRaster _raster;
-    private readonly int _lineHeight;
+    private readonly int _lineHeight, _baseLine;
     /// <summary>The face this font draws (ARC-UI-4332); the default one when the font was made without a spec.</summary>
     public AreaHdTextFontSpec Spec { get; }
     private readonly Dictionary<int, AreaHdTextGlyph?> _glyphs = [];
 
-    private AreaHdTextFont(AreaHdFontRaster raster, int lineHeight, double em, AreaHdTextFontSpec spec)
+    private AreaHdTextFont(AreaHdFontRaster raster, int lineHeight, double em, AreaHdTextFontSpec spec, int baseLine)
     {
         Spec = spec;
         (_metricSize, _rasterSize) = ((int)Math.Round(em * MetricPerPixel), (int)Math.Round(em * Raster));
         _raster = raster;
-        _lineHeight = lineHeight;
+        (_lineHeight, _baseLine) = (lineHeight, baseLine);
     }
 
     /// <summary>True while the HD interface is on (the file was read, or there would be no source).</summary>
@@ -51,15 +51,16 @@ public sealed class AreaHdTextFont : IAreaHdTextSource
     /// <summary>Reads the font from <paramref name="data"/> (the TrueType file); null when it does not read as a font.</summary>
     /// <param name="em">The em in original pixels (<see cref="EmOriginalPixels"/> unless a smoke run measures another).</param>
     /// <param name="spec">The face; its weight axis is set when it has one (default: Alegreya SemiBold).</param>
-    public static AreaHdTextFont? FromData(byte[] data, int lineHeight, double em = EmOriginalPixels, AreaHdTextFontSpec? spec = null)
+    /// <param name="baseLine">The row of the original font's base line.</param>
+    public static AreaHdTextFont? FromData(byte[] data, int lineHeight, double em = EmOriginalPixels, AreaHdTextFontSpec? spec = null, int baseLine = BaselineRow)
     {
         spec ??= AreaHdTextFontSpec.All[0];
         ArgumentNullException.ThrowIfNull(data);
-        if (data.Length < 12 || lineHeight <= 0 || em is < 8 or > 16) return null;
+        if (data.Length < 12 || lineHeight <= 0 || em is < 4 or > 64) return null;
         try
         {
             if (AreaHdFontRaster.Open(data, spec.Weight) is not { } raster) return null;
-            var font = new AreaHdTextFont(raster, lineHeight, em, spec);
+            var font = new AreaHdTextFont(raster, lineHeight, em, spec, baseLine);
             return font.Glyph('a' - AreaArtFont.FirstFrameCharacter) is null ? null : font;
         }
         catch (Exception error) when (error is not OutOfMemoryException)
@@ -104,7 +105,7 @@ public sealed class AreaHdTextFont : IAreaHdTextSource
     {
         var value = frame + AreaArtFont.FirstFrameCharacter;
         // Controls have no glyph (0x7F and the cp1252 holes too): the original's frame is drawn.
-        if (value is < 32 or 0x7F or > 255) return null;
+        if (value is < 32 or 0x7F or > char.MaxValue || char.IsSurrogate((char)value)) return null;
         var character = AreaHdText.Cp1252(value);
         if (character < 32 || character is >= '\u007F' and <= '\u009F') return null;
         var metric = _raster.Shape(character.ToString(), _metricSize);
@@ -143,7 +144,7 @@ public sealed class AreaHdTextFont : IAreaHdTextSource
         {
             for (var y = 0; y < bitmap.GetHeight(); y++)
             {
-                var row = BaselineRow * Raster + offset.Y + y;
+                var row = _baseLine * Raster + offset.Y + y;
                 var rowInk = false;
                 for (var x = 0; x < bitmap.GetWidth(); x++)
                 {

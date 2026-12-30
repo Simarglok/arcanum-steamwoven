@@ -63,6 +63,28 @@ public sealed class FallenCompanionCell6228Tests
         Assert.AreEqual(Pulled, Hosted(later, npc, led: false).Tile(f.A), "pulled, then a load");
     }
 
+    // One that died exactly on its stored cell and facing has no companion cell, so a pull is recorded as the host's own place; the session's residency says the same as the host (ARC-COMBAT-6537).
+    [TestMethod]
+    public void The_residency_has_one_that_died_on_its_stored_cell_where_it_was_pulled()
+    {
+        using var f = Open();
+        var npc = NpcA(f);
+        var opened = AreaResidency.OpenWhole(f.Session, new(Map), new("test", new(MapResidentRowsStatus.Ready, [new(f.A, SessionResidentKind.Npc, Stored)], ""), new(8, 8)), null);
+        Assert.AreEqual(ResidencyStatus.Open, opened!.Residency.Status, opened.Residency.Detail);
+        Changed(f.Session.ForceJoinParty(f.Session.Version, f.A).Disposition);
+        var host = Hosted(f, npc, led: true);
+        Changed(f.Session.Kill(f.Session.Version, SessionLifeTarget.Critter(f.A, new LifeFacts(), default)).Disposition);
+        Assert.AreEqual(1, host.Regroup(SceneOf(f, npc, led: false)));
+        Assert.AreEqual(((long?)null, (long?)null), Recorded(f.Session, f.A), "nothing recorded at the death");
+        Assert.AreEqual(Stored, f.Session.QueryResidentNpcCell(new(Map), f.A, out _), "where it died");
+
+        Assert.IsTrue(host.PlaceBody(f.A, Pulled));
+        Assert.IsNull(Recorded(f.Session, f.A).Companion);
+        Assert.AreEqual(Pulled, host.Tile(f.A));
+        Assert.AreEqual(Pulled, f.Session.QueryResidentNpcCell(new(Map), f.A, out _));
+        Assert.AreEqual(Pulled, f.Session.QueryResidents(new(Map)).Residents.Single(r => r.Entity == f.A).Cell);
+    }
+
     [TestMethod]
     public void Only_a_living_follower_is_led_and_no_npc_of_the_host()
     {
