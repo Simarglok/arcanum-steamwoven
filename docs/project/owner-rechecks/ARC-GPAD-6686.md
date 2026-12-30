@@ -1,6 +1,6 @@
 ## ARC-GPAD-6686 — what the page of the bag tells after a use (2026-12-30)
 
-On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. A game with food, bandages, a schematic and lockpicks in the bag. The words stand beside the prompts at the lower edge.
+On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: Pad Interface. A game with food, bandages, a schematic and lockpicks in the bag. The words stand beside the prompts at the lower edge.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

@@ -1,6 +1,6 @@
 ## ARC-GPAD-6606 — searching and a companion's belongings (2026-12-30)
 
-On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. A chest or a body with several things in it, a companion or two, some gold and ammunition.
+On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: Pad Interface. A chest or a body with several things in it, a companion or two, some gold and ammunition.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

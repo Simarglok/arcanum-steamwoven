@@ -175,7 +175,7 @@ public partial class ViewerToolsApp
                         if (only?.Contains("hd-text") == true) await RunHdTextSmokeAsync();
                         // Only when named, the HD fonts of the eight places of the interface over the installed game and the active pack. (ARC-UI-6533)
                         if (only?.Contains("interface-fonts") == true) await RunInterfaceFontsSmokeAsync();
-                        // Only when named, the gamepad interface behind "A Direct" with a simulated pad: each window and the way back with B, the canvas, the change of the device in hand (--hero, the main map).
+                        // Only when named, the gamepad interface with a simulated pad: each window and the way back with B, the canvas, the change of the device in hand (--hero, the main map).
                         if (only?.Contains("pad") == true) await RunPadStageAsync();
                         // ARC-RENDER-3095: only when named, the copies of the direct HD frames made ahead: the first inventory and world map draw no mip chain and decode nothing on the main thread (--hero, the main map, ARC_HD_PACK).
                         if (only?.Contains("direct-warm") == true) await RunDirectWarmSmokeAsync();

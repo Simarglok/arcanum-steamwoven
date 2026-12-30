@@ -4,7 +4,7 @@ The pad cannot start a talk yet ([#6595](https://github.com/Simarglok/arcanum-st
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
-| 1 | Options, Controls, Controls: A Direct. Click on Virgil at the crash site, then press a pad button. | The original's band of answers goes. His line stands on a dark plate over his head, the answers in a list below, the first one light. No numbers, skills or prices. | open |
+| 1 | Options, Controls, Controls: Pad Interface. Click on Virgil at the crash site, then press a pad button. | The original's band of answers goes. His line stands on a dark plate over his head, the answers in a list below, the first one light. No numbers, skills or prices. | open |
 | 2 | Move with the D-pad or the left stick, then press A. | The answer in focus is given; the next line stands there with its first answer in focus. | open |
 | 3 | Press A twice quickly. | Only one answer is given. | open |
 | 4 | Press B. | The focus goes to the answer that ends the talk; nothing is said. A gives it and the talk ends. | open |

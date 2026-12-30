@@ -209,7 +209,7 @@ public sealed class AreaViewerRulesTests
         Assert.AreEqual("out of range", Plan(AreaOption.EvidenceLog, -1).Refusal);
         Assert.AreEqual(AreaOptionRoute.Rules, Plan(AreaOption.Rules, 0).Route);
         Assert.AreEqual("no such rule mode", Plan(AreaOption.Rules, 9).Refusal);
-        Assert.AreEqual("no such control scheme", Plan(AreaOption.ControlScheme, 9).Refusal);
+        Assert.AreEqual("no such choice of the controls", Plan(AreaOption.ControlScheme, 9).Refusal);
         Assert.AreEqual("no such prompt style", Plan(AreaOption.PromptStyle, 9).Refusal);
         Assert.AreEqual("Module is not offered", Plan(AreaOption.Module, 0).Refusal);
     }

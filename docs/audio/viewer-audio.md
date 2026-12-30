@@ -78,7 +78,7 @@ The viewer admits payloads by the [sound payload rules](sound-catalog.md#payload
   the same content root as the script content (any map of any module), and kept until exit.
 - `PlaySfx(id)` plays the original's non-positional effect: volume 127 and the centre pan (the
   plain play call), scaled by the effects channel at start (SN6).
-- Palette (Ctrl+Shift+F9 / Start): **Sound test: next interface sound** plays the next of the
+- Palette (Ctrl+Shift+F9): **Sound test: next interface sound** plays the next of the
   original's fixed interface sounds (3008, 3009, 3010, 3011, 3002–3007, 3027, 3028; SN31) and
   reports the outcome; the palette's sound line shows the device, the three settings, the
   catalogue and the last result, and the AREA status line shows the last result.

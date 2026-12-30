@@ -76,7 +76,7 @@ public partial class ViewerToolsApp
             ResetControllersForSelfTest();
             (_controllerClockForSelfTest, _worldFocusSimulationForSelfTest, _worldFocused, _gameBarForSelfTest) = (() => clock, true, true, true);
             SelectSimulatedPadForSelfTest();
-            _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             await Press(JoyButton.LeftStick);
             await Pass();
 

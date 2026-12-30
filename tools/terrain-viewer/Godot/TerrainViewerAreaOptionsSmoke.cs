@@ -229,14 +229,14 @@ public partial class ViewerToolsApp
             // ARC-GPAD-1463: the Controls line of the page Controls changes at run time, no restart, and is saved at once in the smoke's own settings
             // file; ARC-GPAD-1374: the prompt style is beside it. The strip shows nothing while the mouse is in hand and names the pad when one is used.
             Key(Godot.Key.C, 'c');
-            Require(_mainMenu!.Page == AreaOptionsPage.Controls && Controls()[0] == "Controls: Original", "the page Controls holds the Controls line before the prompt style: " + string.Join("|", Controls()));
+            Require(_mainMenu!.Page == AreaOptionsPage.Controls && Controls()[0] == "Controls: Pad Interface", "the page Controls holds the Controls line before the prompt style: " + string.Join("|", Controls()));
             panel.ChangeForSelfTest(0, 1);
-            Require(Controls()[0] == "Controls: A Direct" && _gameSettings is { Pad: Arcanum.Input.PadScheme.Direct, Touch: Arcanum.Input.TouchScheme.Off },
+            Require(Controls()[0] == "Controls: Original Windows" && _gameSettings.Control == Arcanum.Input.ControlChoice.Original,
                 "the Controls line changed at once: " + Controls()[0]);
-            Require(_gameSettingsStore is { Persistent: true } && _gameSettingsStore.Load() is { Pad: Arcanum.Input.PadScheme.Direct, Touch: Arcanum.Input.TouchScheme.Off },
+            Require(_gameSettingsStore is { Persistent: true } && _gameSettingsStore.Load().Control == Arcanum.Input.ControlChoice.Original,
                 "the Controls line is saved in the settings file");
             Key(Godot.Key.C, 'c');
-            Require(_mainMenu!.Page == AreaOptionsPage.Controls && Controls().SequenceEqual(["Controls: A Direct", "Prompt style: Auto", "Pad Pause: On", "Pad Holds: Hold",
+            Require(_mainMenu!.Page == AreaOptionsPage.Controls && Controls().SequenceEqual(["Controls: Original Windows", "Prompt style: Auto", "Pad Pause: On", "Pad Holds: Hold",
                 "Left Deadzone: 5/10", "Left Speed: 5/10", "Right Deadzone: 5/10", "Right Speed: 5/10"]), "the page Controls holds its eight lines: " + string.Join("|", Controls()));
             panel.ChangeForSelfTest(4, 1);
             Require(Controls()[4] == "Left Deadzone: 6/10" && _gameSettingsStore?.Load().PadPreferences.LeftStick.Deadzone == 6, "a stick's slider changed and is saved: " + Controls()[4]);
@@ -271,10 +271,8 @@ public partial class ViewerToolsApp
             panel.ChangeForSelfTest(1, 1); panel.ChangeForSelfTest(1, 1); panel.ChangeForSelfTest(1, 1);
             Require(_gameSettings.Prompts == Arcanum.Input.PromptStyle.Auto, "the prompt style wrapped back to Auto: " + Controls()[1]);
             Require(_mainMenu!.Page == AreaOptionsPage.Controls, "still on the page Controls");
-            panel.ChangeForSelfTest(0, 1); panel.ChangeForSelfTest(0, 1);
-            Require(_gameSettings is { Pad: Arcanum.Input.PadScheme.Off, Touch: Arcanum.Input.TouchScheme.TouchPad } && Controls()[0] == "Controls: C Touch+pad", "C Touch+pad: " + Controls()[0]);
             panel.ChangeForSelfTest(0, 1);
-            Require(_gameSettings is { Pad: Arcanum.Input.PadScheme.Off, Touch: Arcanum.Input.TouchScheme.Off } && Controls()[0] == "Controls: Original", "back to Original: " + Controls()[0]);
+            Require(_gameSettings.Control == Arcanum.Input.ControlChoice.Gamepad && Controls()[0] == "Controls: Pad Interface", "the list has two values and wraps: " + Controls()[0]);
             // ARC-DEV-350: the HD pack problem box: the reason on screen, Continue closes it, Close game quits (the smoke takes the quit over).
             var quits = 0;
             _hdPackProblemQuitForSelfTest = () => quits++;

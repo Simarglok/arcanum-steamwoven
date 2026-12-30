@@ -215,7 +215,7 @@ public partial class ViewerToolsApp
             Require(stickWalked >= 3, "the stick walked the hero at least three cells in some direction: " + stickWalked);
             // The gamepad interface: back the same way, a light push walks, a full one runs and a light one walks again, all in one run of the table and without a stand between the steps; Always Run has no say.
             events.Clear(); _alwaysRunOption = true;
-            _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ResetControllersForSelfTest(); ConfigureControllers();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ResetControllersForSelfTest(); ConfigureControllers();
             Controllers.Observe(DeviceSignal.PadButton(1, SimulatedPadId)); Controllers.Update(2);
             Require(_pad.Plays, "the pad has the interface");
             Arcanum.Simulation.Goals.GoalHandle? stickRun = null;

@@ -189,7 +189,7 @@ public sealed partial class PadTurnTests
         public AreaCompanionGroup? CompanionGroup => null;
         public AreaAiHost? BuiltAi => null;
         public bool TurnBasedSetting { get; set; } = true;
-        public void SaveTurnBasedSetting(bool value) { }
+        public void SaveTurnBasedSetting(bool value, bool chosen) { }
         public ISessionCombatWorld World() => _world;
         public AreaAiHost? Ai() => null;
         public SessionCombatExit CombatExit() => new();

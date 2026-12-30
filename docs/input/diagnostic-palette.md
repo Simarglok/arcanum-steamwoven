@@ -10,7 +10,7 @@ KM-01, KM-02, KM-05, KM-06, KM-07, KM-09 (variant B, chosen 2026-10-04), KM-10, 
 
 | Before | Now |
 | --- | --- |
-| F1 / HUD button / gamepad Start opened "input settings" | **Ctrl+Shift+F9**, the HUD button "Diagnostic palette (Ctrl+Shift+F9 / Start)" or gamepad **Start** opens the diagnostic palette (with Controls: A Direct, Start opens the [game menu](controller-schemes.md#menus-saves-and-questions-arc-gpad-6598)) |
+| F1 / HUD button / gamepad Start opened "input settings" | **Ctrl+Shift+F9**, the HUD button "Diagnostic palette (Ctrl+Shift+F9)" or gamepad **Start** opens the diagnostic palette (with a pad in hand and Controls: Pad Interface, the default, Start opens the [game menu](controller-schemes.md#menus-saves-and-questions-arc-gpad-6598)) |
 | `F` Fit, `R` reset scene, `L` reload | palette buttons **Fit**, **Reset scene**, **Reload current source** |
 | wheel and `+`/`-` world zoom | palette exact zoom: **100% (1.00)**, **200% (2.00)**, 300% (3.00) and the numeric editor (current zoom) |
 | W/A/S/D moved the actor by screen sectors | keyboard has **no actor route**; the gamepad left stick keeps the eight screen sectors |
@@ -91,7 +91,7 @@ its Close button. Contents:
 - The status line reports how a palette action ended: "Reset scene done", "Reload
   done: generation N published", or "Scene FAILED: stage=… code=…" (the old scene is not
   republished).
-- Input preferences (deadzones, sensitivities, camera image X/Y and actor screen X/Y
+- Input preferences (the deadzones act with Controls: Original Windows only, the pad's interface has its own on the options page Controls; deadzones, sensitivities, camera image X/Y and actor screen X/Y
   inversion) and **Reset preferences** (input defaults and zoom 2.00; the scene is
   not reset).
 - A short diagnostic summary (area kind, committed cell, phase, camera mode, last step

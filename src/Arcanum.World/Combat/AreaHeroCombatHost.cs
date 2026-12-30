@@ -39,7 +39,7 @@ public interface IHeroCombatLive
     /// <summary>The original's turn-based setting.</summary>
     bool TurnBasedSetting { get; set; }
     /// <summary>The setting is kept as the player's preference.</summary>
-    void SaveTurnBasedSetting(bool value);
+    void SaveTurnBasedSetting(bool value, bool chosen);
     /// <summary>The round's world for a session call.</summary>
     ISessionCombatWorld World();
     /// <summary>The map's AI host; asking may build it (and revise the session). Null without one.</summary>
@@ -235,7 +235,7 @@ public sealed class AreaHeroCombatHost
         var result = session.SwitchTurnBased(session.Version, _live.TurnBasedSetting, requested, _live.World(), !busy);
         if (result.Store) _live.TurnBasedSetting = requested;
         // ARC-UI-013: the same setting as the options window's default combat mode, kept as a user preference.
-        if (result.Store) _live.SaveTurnBasedSetting(requested);
+        if (result.Store) _live.SaveTurnBasedSetting(requested, chosen: true);
         _live.LogRound(result.Round?.Events ?? []);
         if (result.Round is { Disposition: GameSessionDisposition.Changed } && session.QueryCombatRound() is not null) _live.InterruptForRound();
         _live.TurnBasedNotice(result switch
@@ -462,7 +462,7 @@ public sealed class AreaHeroCombatHost
     public void SyncSetting(GameSessionOwner session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (session.QueryCombatRound() is not null) { _live.TurnBasedSetting = true; _live.SaveTurnBasedSetting(true); }
+        if (session.QueryCombatRound() is not null) { _live.TurnBasedSetting = true; _live.SaveTurnBasedSetting(true, chosen: false); }
         _sectorEntries.Clear();
     }
 

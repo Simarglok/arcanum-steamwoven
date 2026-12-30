@@ -108,7 +108,7 @@ public partial class ViewerToolsApp
         _controllerClockForSelfTest = () => clock;
         try
         {
-            _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             void Press(JoyButton button)
             {
                 foreach (var down in new[] { true, false })

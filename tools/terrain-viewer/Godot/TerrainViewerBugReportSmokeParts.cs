@@ -18,7 +18,8 @@ public partial class ViewerToolsApp
         var neutral = new RawInputFrame(SimulatedPadId, default);
         void PadFrame(RawInputFrame level) => WorldObservation(() => ApplyWorldObservedFrame(.1, true, new(-1, default), new[] { level }, "ARC-GPAD-6483 smoke: polled pad"));
         void ArmPad() { for (var frame = 0; frame < 3; frame++) PadFrame(neutral); }
-        SelectSimulatedPadForSelfTest();
+        var settings = _gameSettings;
+        SelectSimulatedPadForSelfTest(); OriginalWindowsForSelfTest();
         try
         {
             // Over the plain game the Menu button opens the palette.
@@ -52,7 +53,7 @@ public partial class ViewerToolsApp
             _mainMenu.Back(); escape(); // the options window takes no Escape
             require(!MainMenuOpen && !WorldModal, "Escape left the menu: " + BugReportWindows());
         }
-        finally { ReleaseSimulatedPadForSelfTest(); }
+        finally { ReleaseSimulatedPadForSelfTest(); _gameSettings = settings; ConfigureControllers(); }
     }
 
     // Native observation (ARC-DEV-051, map battery and ARC_AREA_MAP_SMOKE_ONLY=report): Ctrl+B opens the report over the game and over

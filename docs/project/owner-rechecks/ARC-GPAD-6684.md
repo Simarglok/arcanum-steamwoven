@@ -1,6 +1,6 @@
 ## ARC-GPAD-6684 — throwing a thing from the bag (2026-12-30)
 
-On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: A Direct. A game with two grenades in the bag.
+On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: Pad Interface. A game with two grenades in the bag.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

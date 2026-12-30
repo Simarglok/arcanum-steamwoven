@@ -1,6 +1,6 @@
 ## ARC-GPAD-6625 — touch, and the maps, rest, typing and start together (2026-12-30)
 
-On the ROG Ally X; Options, Controls, Controls: A Direct. Press a button of the pad once, so that the gamepad interface stands there, then use only a finger until the table says otherwise. The pages have checks of their own: the [land](ARC-GPAD-6620.md), the [town](ARC-GPAD-6621.md), [rest and fate](ARC-GPAD-6622.md), [typing](ARC-GPAD-6623.md).
+On the ROG Ally X; Options, Controls, Controls: Pad Interface. Press a button of the pad once, so that the gamepad interface stands there, then use only a finger until the table says otherwise. The pages have checks of their own: the [land](ARC-GPAD-6620.md), the [town](ARC-GPAD-6621.md), [rest and fate](ARC-GPAD-6622.md), [typing](ARC-GPAD-6623.md).
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

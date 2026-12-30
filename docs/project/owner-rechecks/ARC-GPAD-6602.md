@@ -1,6 +1,6 @@
 ## ARC-GPAD-6602 — the menu of a target (2026-12-30)
 
-Options, Controls, Controls: A Direct. Load a game in a town and press a pad button. Step 5 needs lockpicks in the bag, step 6 a companion better at locks.
+Options, Controls, Controls: Pad Interface. Load a game in a town and press a pad button. Step 5 needs lockpicks in the bag, step 6 a companion better at locks.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

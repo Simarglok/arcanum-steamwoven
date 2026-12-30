@@ -59,7 +59,7 @@ VENV_MODULES = frozenset(f"tools.steamwoven_ui.test_{name}" for name in (
     "bar_icons", "bottom_strip_build", "brass", "clock_fresco", "column_kit", "count_icons", "cover_foot", "cycle_ring_build", "family_backdrop", "follower_frame", "follower_plate_build",
     "hud_ring_build", "icon_rim", "iron_panes", "item_batch", "item_census", "item_core", "item_edge", "item_lettering", "item_twin", "lens_ring_build", "light_check", "logbook_backdrop", "map_backdrop", "map_cover", "marker_faces", "menu_backdrop", "menu_board_clean",
     "menu_plate_edge", "menu_ring_build", "menu_socket_build", "message_frame_build", "olive_plate", "options_backdrop", "page_plate", "page_sockets", "painted_controls", "pane_faces", "plank",
-    "pressed_centre", "rag_paper", "reading_backdrop", "reading_picture", "red_cover", "schem_rounds", "schematic", "schematic_other", "schematic_tool", "schematic_surface", "school_draw",
+    "pressed_centre", "rag_paper", "reading_backdrop", "reading_picture", "red_cover", "schem_rounds", "schematic", "schematic_other", "schematic_pair", "schematic_tool", "schematic_surface", "school_draw",
     "scroll_arrow_build", "sheet_backdrop", "sheet_sockets", "sheet_tab_signs", "slot_overlay", "spell_icon_edge", "stone_sign", "strip_details", "strip_panes", "symbol_centre", "tab_fit",
     "tab_render_check", "toggle_kit", "top_round_build", "top_strip_build", "top_strip_parts", "weapon_ring")) | frozenset((
     "tools.hd_pack.test_town_render",

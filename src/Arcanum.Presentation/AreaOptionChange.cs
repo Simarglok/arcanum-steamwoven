@@ -63,12 +63,9 @@ public static class AreaOptionChange
             // ARC-UI-1797: one line: 0 off, 1 on without a task, 2 to 9 on with Task 1 to 8.
             case AreaOption.EvidenceLog:
                 return value < 0 || value > 1 + AreaOptionTable.TestTaskCount ? OutOfRange : new(AreaOptionRoute.EvidenceLog);
-            // ARC-GPAD-1374, ARC-GPAD-1463: the Controls line (the original or scheme A, B or C) and the prompt style, switched at run time
-            // with no restart and saved at once; the original mouse and keyboard stay live.
+            // The Controls line and the prompt style change at run time with no restart; the original mouse and keyboard stay live.
             case AreaOption.ControlScheme:
-                if (!Enum.IsDefined((ControlChoice)value)) return Refused("no such control scheme");
-                var chosen = current.Controls.WithChoice((ControlChoice)value);
-                return Save(current with { Pad = chosen.Pad, Touch = chosen.Touch });
+                return Enum.IsDefined((ControlChoice)value) ? Save(current with { Control = (ControlChoice)value }) : Refused("no such choice of the controls");
             case AreaOption.PromptStyle:
                 return Enum.IsDefined((PromptStyle)value) ? Save(current with { Prompts = (PromptStyle)value }) : Refused("no such prompt style");
             case AreaOption.PadPause: return Switch(value, () => Pads(current, pads => pads with { PauseRealTime = value == 1 }));
