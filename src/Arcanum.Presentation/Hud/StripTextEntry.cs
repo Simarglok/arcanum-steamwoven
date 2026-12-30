@@ -72,6 +72,12 @@ public sealed class StripTextEntry
         _text = ""; Caret = 0; Overwrite = false; Revision++;
     }
 
+    /// <summary>No character can be typed at the caret.</summary>
+    public bool Full => Caret >= TypingLimit || !Overwrite && _text.Length > TypingLimit;
+
+    /// <summary>Whether the entry knows a character: from 0x20 up, in the original's one byte.</summary>
+    public static bool Takes(char c) => c is >= ' ' and <= (char)0xFF;
+
     /// <summary>A typed character (the entry's character event): Backspace removes the one before the caret; characters below 0x20 do nothing; others are
     /// inserted or overwritten under the length rule. Characters above 0xFF are not in the original's one-byte text and are refused.
     /// Returns whether the text changed.</summary>
@@ -83,13 +89,8 @@ public sealed class StripTextEntry
             _text = _text.Remove(Caret - 1, 1); Caret--; Revision++;
             return true;
         }
-        if (c < ' ' || c > 0xFF) return false;
-        if (Caret >= TypingLimit) return false;
-        if (!Overwrite)
-        {
-            if (_text.Length > TypingLimit) return false;
-            _text = _text.Insert(Caret, c.ToString());
-        }
+        if (!Takes(c) || Full) return false;
+        if (!Overwrite) _text = _text.Insert(Caret, c.ToString());
         else _text = Caret < _text.Length ? _text.Remove(Caret, 1).Insert(Caret, c.ToString()) : _text + c;
         Caret++; Revision++;
         return true;

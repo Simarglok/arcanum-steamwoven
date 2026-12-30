@@ -113,13 +113,6 @@ public static class PadPicture
             marks.Add(new(PadMarkKind.Fill, element.Thumb, Dim));
             return;
         }
-        if (element.Kind == PadElementKind.Grid)
-        {
-            marks.Add(new(PadMarkKind.Fill, box, Ground));
-            for (var i = 0; i <= element.Cells.Columns; i++) marks.Add(new(PadMarkKind.Fill, new(box.X + i * box.Width / element.Cells.Columns - 1, box.Y, 2, box.Height), Line));
-            for (var i = 0; i <= element.Cells.Rows; i++) marks.Add(new(PadMarkKind.Fill, new(box.X, box.Y + i * box.Height / element.Cells.Rows - 1, box.Width, 2), Line));
-            return;
-        }
         if (element.Kind == PadElementKind.Gauge)
         {
             marks.Add(new(PadMarkKind.Fill, box, Dark));
@@ -132,6 +125,13 @@ public static class PadPicture
             // Dark around light, so it is seen on snow and at night.
             marks.Add(new(PadMarkKind.Ring, box, Dark, RingLine + 4));
             marks.Add(new(PadMarkKind.Ring, box, Light, RingLine));
+            return;
+        }
+        if (element.Kind == PadElementKind.Grid)
+        {
+            marks.Add(new(PadMarkKind.Fill, box, Ground));
+            for (var i = 0; i <= element.Cells.Columns; i++) marks.Add(new(PadMarkKind.Fill, new(box.X + i * box.Width / element.Cells.Columns - 1, box.Y, 2, box.Height), Line));
+            for (var i = 0; i <= element.Cells.Rows; i++) marks.Add(new(PadMarkKind.Fill, new(box.X, box.Y + i * box.Height / element.Cells.Rows - 1, box.Width, 2), Line));
             return;
         }
         var on = focus && top;

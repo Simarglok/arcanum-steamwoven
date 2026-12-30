@@ -58,6 +58,16 @@ public sealed class PadTalkPageTests
         return talk;
     }
 
+    internal static IEnumerable<Func<PadScene>> Scenes()
+    {
+        yield return () =>
+        {
+            var talk = Open("You are standing on my rope.", Three);
+            talk.Driver.Wait(.5);
+            return new("talk", talk.Driver, () => string.Join(", ", talk.Chosen) + "|" + talk.Left, () => { });
+        };
+    }
+
     private static readonly (string, DialogOptionTransition)[] Three = [("Who are you?", Direct), ("Good evening.", Exit), ("Show me your goods.", Barter)];
 
     [TestMethod]
@@ -72,7 +82,9 @@ public sealed class PadTalkPageTests
     }
 
     [TestMethod]
-    [DataRow(0, 0, 1)]
+    [DataRow(0, 0, 0)] // the rule of two quick presses, whatever the player set for the answers
+    [DataRow(0, .2, 0)]
+    [DataRow(0, .27, 1)]
     [DataRow(.25, .2, 0)]
     [DataRow(.25, .27, 1)]
     [DataRow(.5, .45, 0)]
@@ -85,7 +97,7 @@ public sealed class PadTalkPageTests
         talk.OnChoose = _ => { talk.OnChoose = null; talk.Say("Two.", Three); };
         talk.Driver.Down(A).Up(A);
         if (after > 0) talk.Driver.Wait(after);
-        talk.Driver.Press(A);
+        talk.Driver.Quick(A);
         Assert.HasCount(1 + given, talk.Chosen);
     }
 

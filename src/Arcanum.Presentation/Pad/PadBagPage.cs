@@ -288,6 +288,14 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         return entries;
     }
 
+    /// <summary>What the player is told after the bag was put in order.</summary>
+    public static string WordsOf(SessionGridArrangement arranged)
+    {
+        ArgumentNullException.ThrowIfNull(arranged);
+        return arranged.Disposition == GameSessionDisposition.Rejected ? AreaInventoryHost.Refusal(arranged.Failure) : arranged.NoRoom ? "There is no room to put the bag in order."
+            : arranged.Moved == 0 ? "The bag is in order already." : "The bag is in order.";
+    }
+
     private static string RepairWords(SessionRepairForecast forecast) => forecast.Cannot != GameSessionFailure.None ? AreaInventoryHost.Refusal(forecast.Cannot)
         : forecast.Status != ItemRepairStatus.Repaired ? "restores nothing"
         : string.Create(CultureInfo.InvariantCulture, $"mends {forecast.Mends}{(forecast.Loses > 0 ? $", loses {forecast.Loses} for good" : "")}{(forecast.TakesFate ? ", takes the fate point" : "")}");

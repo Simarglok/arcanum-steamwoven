@@ -655,7 +655,6 @@ Arcanum.Simulation,WithPrice,,exempt,reference
 Arcanum.Simulation,WithProwlerLine,,pending,
 Arcanum.Simulation,WonReaction,,exempt,reference
 Arcanum.Simulation,WriteBit,,pending,
-Arcanum.TerrainViewer,AcceptMapNote,,exempt,host
 Arcanum.TerrainViewer,AcceptNoteEdit,,pending,
 Arcanum.TerrainViewer,AcceptOrderLine,,exempt,host
 Arcanum.TerrainViewer,ActivateHotkey,,pending,
@@ -707,6 +706,7 @@ Arcanum.TerrainViewer,DyingPending,,pending,
 Arcanum.TerrainViewer,Edit,,exempt,host
 Arcanum.TerrainViewer,EncounterSiteNow,,exempt,host
 Arcanum.TerrainViewer,EndDialogForHotkey,,exempt,host
+Arcanum.TerrainViewer,EndMapNote,,exempt,host
 Arcanum.TerrainViewer,EndSpellRunsLeavingMap,,pending,
 Arcanum.TerrainViewer,ExamineAllows,,pending,
 Arcanum.TerrainViewer,EyeCandyStand,,exempt,host
