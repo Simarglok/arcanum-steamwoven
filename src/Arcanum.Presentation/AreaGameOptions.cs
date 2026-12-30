@@ -22,7 +22,7 @@ public enum AreaOption
     Brightness, TextDuration, Floats, FloatSpeed, CombatTaunts,
     Effects, Voice, Music,
     Rules, ControlScheme, PromptStyle, EvidenceLog,
-    PadPause, PadHolds, LeftDeadzone, LeftSensitivity, RightDeadzone, RightSensitivity, PadGait, AnswersWait,
+    PadPause, PadHolds, LeftDeadzone, LeftSensitivity, RightDeadzone, RightSensitivity, PadGait, AnswersWait, NearSlots,
 }
 
 /// <param name="Max">The original's highest value (a slider's 10 unless its record says otherwise, a list's last message number; a
@@ -78,7 +78,7 @@ public static class AreaOptionTable
     /// <summary>ARC-GPAD-1374, ARC-GPAD-1463: the controller scheme controls' values (project lists, no game file): <see cref="ControlChoice"/> (the
     /// Controls line) and <see cref="Arcanum.Input.PromptStyle"/> in their order, the pad pause off and on, and <see cref="PadHoldMode"/> in its order.</summary>
     public const string ControlSchemes = "project:control scheme", PromptStyles = "project:prompt style",
-        PadPauses = "project:pad pause", PadHoldModes = "project:pad holds", PadGaits = "project:pad gait", AnswersWaits = "project:answers wait";
+        PadPauses = "project:pad pause", PadHoldModes = "project:pad holds", PadGaits = "project:pad gait", AnswersWaits = "project:answers wait", NearSlotsShown = "project:near slots";
 
     /// <summary>Every control of the original's table (0x5CCD78, three pages of eight slots; OP2).</summary>
     public static IReadOnlyList<AreaOptionControl> All { get; } = Array.AsReadOnly(new AreaOptionControl[]
@@ -111,8 +111,8 @@ public static class AreaOptionTable
         // ARC-GPAD-1376: the opt-in evidence log of the controller test (concept §0.8) and the marker of the test script's task (concept §5: the log's task
         // start and end lines, so the summariser can time it); off at every start, never saved. ARC-UI-1737: the original's Violence Filter needs a Game page
         // slot and the page holds eight lines, so the two test lines moved to the Video page; ARC-UI-1797: Text Duration needs the Video page's second slot,
-        // so the two lines became one: Off, On, then Task 1 to 8 (the log and the task marker at once).
-        new(AreaOption.EvidenceLog, AreaOptionsPage.Video, 5, AreaOptionKind.List, 1 + TestTaskCount, 1 + TestTaskCount, EvidenceLogValues, "evidence log", 0, null, Project: true),
+        // so the two lines became one: Off, On, then Task 1 to 8 (the log and the task marker at once). It left the full Video page to a line the player needs.
+        new(AreaOption.EvidenceLog, AreaOptionsPage.Sound, 3, AreaOptionKind.List, 1 + TestTaskCount, 1 + TestTaskCount, EvidenceLogValues, "evidence log", 0, null, Project: true),
         // ARC-UI-146: the HD graphics, HD interface and HD pack lines (ARC-UI-089, ARC-UI-095, ARC-DEV-350) moved to the launcher screen (ARC-UI-143).
         // The switches of the pad schemes; a stick's slider in the middle is the normal value.
         new(AreaOption.PadPause, AreaOptionsPage.Controls, 2, AreaOptionKind.List, 1, 1, PadPauses, "pad pause", 1, null, Project: true),
@@ -122,9 +122,10 @@ public static class AreaOptionTable
         new(AreaOption.RightDeadzone, AreaOptionsPage.Controls, 6, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "right stick deadzone", StickTuning.Middle, null, Project: true),
         new(AreaOption.RightSensitivity, AreaOptionsPage.Controls, 7, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "right stick sensitivity", StickTuning.Middle, null, Project: true),
         // The page Controls is full.
-        new(AreaOption.PadGait, AreaOptionsPage.Video, 6, AreaOptionKind.List, 1, 1, PadGaits, "pad gait", (int)PadGaitChoice.Tilt, null, Project: true),
+        new(AreaOption.PadGait, AreaOptionsPage.Video, 5, AreaOptionKind.List, 1, 1, PadGaits, "pad gait", (int)PadGaitChoice.Tilt, null, Project: true),
         // With the times of the texts.
-        new(AreaOption.AnswersWait, AreaOptionsPage.Video, 7, AreaOptionKind.List, 2, 2, AnswersWaits, "answers wait", (int)PadAnswersWait.Quarter, null, Project: true),
+        new(AreaOption.AnswersWait, AreaOptionsPage.Video, 6, AreaOptionKind.List, 2, 2, AnswersWaits, "answers wait", (int)PadAnswersWait.Quarter, null, Project: true),
+        new(AreaOption.NearSlots, AreaOptionsPage.Video, 7, AreaOptionKind.List, 1, 1, NearSlotsShown, "near slots", (int)PadNearSlots.Always, null, Project: true),
     });
 
     public static AreaOptionControl Of(AreaOption option) => All[(int)option];
@@ -169,6 +170,7 @@ public sealed record AreaGameOptions(int Difficulty, int CombatMode, bool AutoAt
         AreaOption.RightDeadzone => Schemes.Preferences.RightStick.Deadzone,
         AreaOption.RightSensitivity => Schemes.Preferences.RightStick.Sensitivity,
         AreaOption.AnswersWait => (int)Schemes.Preferences.AnswersWait,
+        AreaOption.NearSlots => (int)Schemes.Preferences.NearSlots,
         AreaOption.Floats => Floats,
         AreaOption.FloatSpeed => FloatSpeed,
         AreaOption.CombatTaunts => CombatTaunts ? 1 : 0,
@@ -395,6 +397,7 @@ public sealed class AreaOptionsTexts
         [AreaOption.RightDeadzone] = "Right Deadzone", [AreaOption.RightSensitivity] = "Right Speed",
         [AreaOption.PadGait] = "Walk and Run",
         [AreaOption.AnswersWait] = "Answers Wait",
+        [AreaOption.NearSlots] = "Near Slots",
     };
     private static readonly IReadOnlyDictionary<string, string[]> ProjectControlValues = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
@@ -406,6 +409,7 @@ public sealed class AreaOptionsTexts
         [AreaOptionTable.PadHoldModes] = ["Hold", "Toggle"],
         [AreaOptionTable.PadGaits] = ["By tilt", "By switch"],
         [AreaOptionTable.AnswersWaits] = ["Off", "1/4 second", "1/2 second"],
+        [AreaOptionTable.NearSlotsShown] = ["Always", "In a fight"],
     };
     private readonly Func<string, int, string?> _original;
 

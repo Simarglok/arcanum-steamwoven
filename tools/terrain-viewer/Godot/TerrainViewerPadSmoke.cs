@@ -61,6 +61,7 @@ public partial class ViewerToolsApp
             await PadTalkAsync(Require, Frames, Press, Mouse, Shift, Drawn);
             seen.Add(nameof(InterfaceMode.Dialog));
             await PadPagesAsync(Require, Frames, Press, Mouse, Shift, Drawn, Twice);
+            await PadSpellsAsync(Require, Frames, Press, Shift, Drawn);
             await PadHudAsync(Require, Frames, Press, Mouse, Shift);
             await PadReadingAsync(Require, Frames, Press, Mouse, Drawn);
             await PadTargetChoiceAsync(Require, Frames, Press, Shift);
@@ -303,6 +304,7 @@ public partial class ViewerToolsApp
                 await PadPicturesKeptAsync(name, require, frames, press, mouse, shift, () => _pad.Canvas is { Visible: true });
                 await PadPageCapturesAsync(require, frames, press, mouse, Save);
                 await PadReadingCapturesAsync(require, frames, press, mouse, Save);
+                await PadSpellsCaptureAsync(require, frames, press, mouse, Save);
                 await PadTalkCaptureAsync(require, frames, press, mouse, Save);
                 await PadMenuCapturesAsync(System.IO.Path.GetFullPath($"{prefix}-{name}"), frames, press, require);
                 await PadHudCapturesAsync(prefix, name, frames, press, mouse, require);

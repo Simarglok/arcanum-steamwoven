@@ -279,7 +279,7 @@ The viewer hosts the core (`src/Arcanum.Godot/Pad/ViewerPad.cs`, the Godot-free 
 ## Evidence log (ARC-GPAD-1376, merged)
 
 The metrics source of the human test (§0.8, §5). Off at every start and never saved; the owner turns it on for a test session
-in the game's Options window (Video page, **Evidence Log** line: Off, On, then Task 1 to 8 of §5, ARC-UI-1797 merged the log and its task marker into this
+in the game's Options window (Sound page since ARC-GPAD-6611, **Evidence Log** line: Off, On, then Task 1 to 8 of §5, ARC-UI-1797 merged the log and its task marker into this
 one line) and steps it to the task before each task, so the log carries the task's start and end. While on, the viewer writes one file per session, `evidence-yyyyMMdd-HHmmss.jsonl`
 (UTC in the name only), under `user://evidence/` of the device (the isolated folder in an automated run, `EVIDENCE_LOG_TEST_DIR` for
 tests). Nothing is sent anywhere; the owner copies the file by hand (on the ROG Xbox Ally X and the Mac the folder is the game's
@@ -419,7 +419,7 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **A covered target** stays for 0.5 s after another body hides it (`PadTargetWeights.CoveredSeconds`), unless the hero, steered by the stick, faces another that is clearly better, as beside a target in view; one that is gone, dead, hidden or out of reach is lost at once.
 - **The plate** (`PadPlate`) covers neither the target, the hero, a text over a head nor the pad's HUD (its usual places, `PadWorldPage.HudPlaces`, and what it shows now) nor what a refused page tells, and keeps its side while that fits: over the target, over what stands there, under it, right, left.
 - **Cost** in a debug build in the town: 0.04 to 0.1 ms a frame. The word is asked again every 0.1 s and at once when the target, his death, the combat mode or the turn changes, because at a body the question takes 0.4 to 0.6 ms.
-- **NOT READY:** the bags, the slots and the rest of the world's buttons have no row yet.
+- **NOT READY:** the bags and the rest of the world's buttons have no row yet; the slots have ([below](#the-ten-slots-and-the-two-last-actions-arc-gpad-6611)).
 - **Check:** `./arcanum smoke pr --stages pad-target`; `--env ARC_PAD_TARGET_CAPTURE=PREFIX` saves pictures, `ARC_PAD_TARGET_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_TARGET_HD=1` draws its interface in HD.
 
 #### Typing (ARC-GPAD-6623)
@@ -457,12 +457,25 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **The pause** of the scheme does not hold the world while the last cast plays or its missile flies; a thing in hand for a throw counts as a choice (`AreaPadPause`).
 - **Code:** a new kind of choice gets its value in `PadChoiceFor` and its line in each method of `ViewerPadChoiceAsks`; the page and the drawing need nothing.
 - **Cost** in a debug build in the town: 0.06 ms a frame, 4.9 ms for a new list of 13 things, every 0.25 s.
-- **NOT READY:** over an open inventory or loot window the choice is still the original's ([#6612](https://github.com/Simarglok/arcanum-steamwoven/issues/6612)). A thing without a name is not offered; the mark reaches its cell. A pocket has no chance before its window opens, and an item tells neither reach nor sight, because the hero walks to its target.
+- **NOT READY:** over an open inventory or loot window the choice is still the original's (the bag is [#6604](https://github.com/Simarglok/arcanum-steamwoven/issues/6604)). A thing without a name is not offered; the mark reaches its cell. A pocket has no chance before its window opens, and an item tells neither reach nor sight, because the hero walks to its target.
 - **Check:** `./arcanum smoke pr --stages pad-choice`; `--env ARC_PAD_CHOICE_CAPTURE=PREFIX` saves pictures, `ARC_PAD_CHOICE_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_CHOICE_HD=1` draws its interface in HD. Without Godot: `PadChoicePageTests`, `PadChoiceTests`.
+
+#### The ten slots and the two last actions (ARC-GPAD-6611)
+
+- **The same records** as the keys 1 to 0 and the bar of the original (`QueryHotkeys`), in that order: 1 to 4 lie on X, Y, RB and RT, 5 to 10 on X, Y, RB, RT, A and B with LT. The two last actions lie on D-pad left and right with LT, the names of everything near on D-pad up. The game remembers as a last action only what was chosen from its lists of spells and skills, never what a slot did.
+- **In view** stand the four near ones, each with its button, its name and what is left of the thing, the fatigue a spell costs, or that it is a skill. The line **Near Slots** (page Video of the options, `near slots` in `arcanum.cfg`: `always`, `fight`; always by default) hides them outside a fight; their buttons work all the same.
+- **LT** held brings the others until it is let go; a tap (under 0.3 s) keeps them open for one use, and a second tap closes them. With Hold: Toggle every press counts as a tap. The world goes on under them and the left stick still walks.
+- **A press** goes the way of the key (`PressHotkey`, `PressRecentAction`), so every guard, message and cost is the key's. What needs a target opens [the choice](#the-choice-of-a-target-arc-gpad-6610); there the slot's own button does what A does (the slots 5 to 8 with LT, and without it when LT was only tapped or Hold: Toggle is on), and another slot that chooses a target takes the place of the choice; prowling, or a thing that is put on, leaves it open with the slot that opened it. B always leaves, so slot 10 is confirmed with A. The rule of two quick presses holds for A and for the slots: the same button pressed again within `PadStack.QuietAfterA` does nothing when the slot did something and opened no choice, also when it is another slot by then (5 after a tap of LT, then 1).
+- **Grey** is what cannot act now, with the reason (`PadSlots.Of`): dead, unconscious, not your turn, few points, too tired, no use here. Every reason is an answer of the game's own test; "too tired" is `ForecastCast`, which the Original rules do not tell, and which refuses only a spell that would take the hero more than 15 under nothing. A grey slot is still pressed through the game, and the whole reason is told unless the game posted a message itself.
+- **An empty slot** says how it is filled: today with the mouse. Filling with the pad is [#6613](https://github.com/Simarglok/arcanum-steamwoven/issues/6613), which changes `PadSlots.HowToFill`.
+- **Place:** a slot has room for the longest of the 80 names of the spells beside the widest sign. A name of the target and the names of everything near keep free of the slots.
+- **Code:** `PadSlots` and `PadSlotsPage` (`src/Arcanum.Presentation/Pad`), `ViewerPadSlots` (`src/Arcanum.Godot/Pad`). `IPadPage.Watch` gives a page the raw frame before its actions, for the time LT is held.
+- **NOT READY:** in the bag, where a spell or a thing chooses a thing there, the slot's own button does not confirm; A does.
+- **Check:** `./arcanum smoke pr --stages pad-slots`; `--env ARC_PAD_SLOTS_CAPTURE=PREFIX` saves pictures. Without Godot: `PadSlotsPageTests`.
 
 #### The menu of a target (ARC-GPAD-6602)
 
-- **Buttons:** A held for 0.45 s opens it, with the share so far in the prompt "More", and then does not do what A alone does; X opens it only at the [names](#the-names-of-everything-near-arc-gpad-6600) (D-pad up, then X), so nothing has to be held; in the world X is the first of the slots ([#6611](https://github.com/Simarglok/arcanum-steamwoven/issues/6611)) and does nothing until they are there. With Pad Holds on Toggle nothing is held, so the names are the only way. Up and down choose, A orders, B goes back. The world's sticks rest while it is open. It closes when its target goes.
+- **Buttons:** A held for 0.45 s opens it, with the share so far in the prompt "More", and then does not do what A alone does; X opens it only at the [names](#the-names-of-everything-near-arc-gpad-6600) (D-pad up, then X), so nothing has to be held; in the world X is the first of the [slots](#the-ten-slots-and-the-two-last-actions-arc-gpad-6611). With Pad Holds on Toggle nothing is held, so the names are the only way. Up and down choose, A orders, B goes back. The world's sticks rest while it is open. It closes when its target goes.
 - **Entries** (`PadTargetMenu`), each only where it has a place: what A does, look closely, pick the pocket, pick the lock (the hero holds lockpicks), disarm the trap (the party knows it), attack, draw it nearer, without walking up. What cannot be done now is grey with the reason. Look closely shows the lines of the hover window in the
   same place and nothing more.
 - **No rule of its own.** `ViewerPadTargetMenu` (`src/Arcanum.Godot/Pad`) asks the game for every entry and orders through the functions behind the mouse's press: `PickPocketOn`, `PickLockOn` and `DisarmOn` take the key of the thing, and `AreaObjectPress` attacks (`AttackByKey`) or presses with Shift (`FromHere` tells whether that reaches). An
@@ -505,7 +518,7 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
   since the pane of spells is no mode, that the pad opened it as a page. A pane opened with the mouse is no page.
 - **Opening** goes through the function of the bar button or key (`ViewerPadPages.Open`), so refusals, sounds and scripts are the game's. A page that refuses is told beside the prompts for five seconds (in the world behind the values of the HUD), in the words of the game's own message where it posts one, and the frame goes on to the next. When all others refuse, the page that was open is opened again (when it now refuses too, the world is left with the notice). In the turn of another no page opens and the open one stays, as with the keys; the quantity box then takes no press either. The map waits
   for the hero to end the step, as with its key: the world stands there until it opens by itself.
-- **A page that is not built** shows the original's window (for Spells the pane in the lower strip); the prompt line names LB, RB, View and B. **A page is built** by one entry in `ViewerPadPages.Pages`: its layer comes from `PadPageFrame.Layer`, its two lines of tabs from `PadPageFrame.Elements`, LT and RT from `PadParts`, which keeps the focus of each part. The signs of these
+- **A page that is not built** shows the original's window; the prompt line names LB, RB, View and B. **A page is built** by one entry in `ViewerPadPages.Pages`: its layer comes from `PadPageFrame.Layer`, its two lines of tabs from `PadPageFrame.Elements`, LT and RT from `PadParts`, which keeps the focus of each part. The signs of these
   buttons stand at the tabs, so `PadLayer.Unnamed` keeps them out of the prompts. The bag has its own picture too, [below](#the-bag-arc-gpad-6604), and so has [the exchange screen](#the-exchange-screen-arc-gpad-6606).
 - **The list** (`PadList`): rows of 60 units, scrolled with the focus; rows out of sight are elements too (`PadElement.Hidden`). It goes round at a press, not while a direction is held; an empty one says so in a row that has the focus. The row chosen last stays marked while the focus is beside the list. A row of a thing carries its picture
   (`PadListRow.Picture`, the item's own from the bag, HD or original), all in one column and in their own proportions.
@@ -591,6 +604,17 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **NOT READY:** the notes of the map are neither shown nor written here ([#6621](https://github.com/Simarglok/arcanum-steamwoven/issues/6621)).
 - **Check:** `PadLandMapPageTests`; the stage `pad-map` plays an encounter, a stop, an arrival and a teleport on the installed land (`--env ARC_PAD_MAP_CAPTURE=PREFIX` saves pictures).
 
+#### The page of spells (ARC-GPAD-6612)
+
+- **What stands there** (`PadSpellsPage`): the sixteen colleges as a list, the five spells of the chosen one beside it with the pane's own icons, below them the kept-up spells and, when the hero holds a weapon with spells of its own, those with its charges; at the right the explanation of what has the focus, in the game's own text.
+- **Known and not** come from `AreaSpellsPage.Build`, whose cost is the one of `AreaSpellCasting.Known`: a known spell tells its cost and "kept up"; one that is not learned is dim, and the explanation says that it is learned on the page Character, with the level and the willpower it asks.
+- **The college** is the one the pane of spells remembers and the save keeps (ARC-MAGIC-5785). The focus that comes to a college chooses it, as a press on its button does; what the mouse chose meanwhile stays. Up and down beside the colleges stop at the first and the last row, so they never lead into them.
+- **A** casts: the page closes first, then the press goes the pane's way (`PressPaneSpell`, the weapon's `ActivateItemSlot`), so the last action, the refusals and the choice of a target are the game's. A spell for a thing opens the bag through `OpenInventoryForSpell`. A spell that is kept up can be cast again, on somebody else, as in the pane.
+  When the game refuses without a message of its own, the pad tells why beside the prompts.
+- **A on a kept-up spell** ends it (`StopMaintainSlot`, the click on its place of the bar) and asks nothing. The heading tells how many of the open places are taken; one whose end was asked already is dim.
+- **In the turn of another** nothing is cast, ended or chosen, as on the bar.
+- **Check:** the stage `pad` plays it in both rule modes with HD on and off; `PadSpellsPageTests` without Godot, one of them with `DAT_ROOT` over every installed name and explanation.
+
 #### The HUD (ARC-GPAD-6599)
 
 With the pad in hand the values of the original's two strips stand over the world as small plates, and the strips do not. `PadHud` lays them out as elements, `PadHudFacts` reads them from the running game, `PadHudMessages` keeps the
@@ -609,7 +633,7 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 | Lamps of the points in a round | "Your turn: 14 points", or who acts. Cost, order of the turns and the button to end it come with [#6615](https://github.com/Simarglok/arcanum-steamwoven/issues/6615) |
 | Combat button | The sign "Combat" while the hero is in combat mode or a round runs |
 | (told nowhere on the strips) | The sign "Prowling" |
-| Ten hotkeys | Come with [#6611](https://github.com/Simarglok/arcanum-steamwoven/issues/6611); their place right below is free |
+| Ten hotkeys | Right below: the [slots](#the-ten-slots-and-the-two-last-actions-arc-gpad-6611) |
 | Buttons of windows, spells, skills, sleep | No values; the pages and slots of the pad take their work |
 | Experience strip | Only on the sheet ([plan](../ui/console-interface/game-plan.md)) |
 | Lamp of the hotkeys (Shift is held) | Nothing: it belongs to the keyboard |

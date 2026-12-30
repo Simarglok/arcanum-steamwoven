@@ -68,7 +68,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>What a press of a button of the pane does, for the mouse and the gamepad.</summary>
-    private void UseSkillPane(SkillBarButton button)
+    private protected void UseSkillPane(SkillBarButton button)
     {
         // The in-game filter passes no button event while another combatant acts in a turn-based round (GB12, CT6).
         if (AnotherHasTheTurn) { _gameBarNotice = "skills: another critter's turn"; RefreshAreaStatus(); return; }

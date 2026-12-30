@@ -91,6 +91,12 @@ public partial class TerrainViewerApp
     {
         PlayBarSound(AreaGameBarLayout.PressSound, "spell pane college");
         _spellBarPressesForSelfTest++;
+        ChooseSpellCollege(college);
+    }
+
+    // The choice alone, for a press on the button and for the pad.
+    private void ChooseSpellCollege(int college)
+    {
         if (_spellCollege == college || AnotherHasTheTurn) return; // GB12
         _spellCollege = college;
         _spellBarShown = null;
