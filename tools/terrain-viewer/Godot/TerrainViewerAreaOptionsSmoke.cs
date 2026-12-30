@@ -338,9 +338,9 @@ public partial class ViewerToolsApp
                 });
             await Frames(1);
             Require(_mainMenu!.Window == AreaMenuWindow.Options && _mainMenu.Page == AreaOptionsPage.Sound && panel.ArtMode
-                && Controls().SequenceEqual(["Effects: 5/10", "Voice: 5/10", "Music: 5/10"]), "a click on Sound showed the Sound page: " + string.Join("|", Controls()));
+                && Controls().SequenceEqual(["Effects: 5/10", "Voice: 5/10", "Music: 5/10", "Evidence Log: Off"]), "a click on Sound showed the Sound page: " + string.Join("|", Controls()));
             await Frames(1);
-            Require(art.ControlPlacesForSelfTest().SequenceEqual([(261, 122), (261, 197), (261, 272)]), "the Sound page's sliders at slots 0..2: "
+            Require(art.ControlPlacesForSelfTest().SequenceEqual([(261, 122), (261, 197), (261, 272), (261, 347)]), "the Sound page's lines at slots 0..3: "
                 + string.Join(" ", art.ControlPlacesForSelfTest()));
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } soundCapture)
             {
