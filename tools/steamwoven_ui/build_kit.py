@@ -65,6 +65,9 @@ SCHEMATIC_GENERATED_ARTS = frozenset({"366", "510", "511", "512", "513", "514", 
 # Slice 6 (ARC-UI-4244), accepted by the owner on 2026-12-27; 732 and 742 are the drawing of 598. Arts 735, 736, 741, 743, 789 and 821 were refused by the picture
 # service and are not here, nor is 767, which waits for the equal picture 622.
 SCHEMATIC_GENERATED_ARTS |= {"731", "732", "733", "734", "737", "738", "739", "740", "742", "768", "769", "790", "807"}
+# ARC-UI-6347: refused records that came back when asked beside a peaceful picture, accepted by the owner on 2026-12-29 and 2026-12-30. Refused for good: 520, 526, 540, 544,
+# 618, 621, 622 (and so its equal picture 767), 708, 717 to 720, 725 and 741; 529 was refused again and keeps its older picture; 722, 723, 736 and 743 were not asked again.
+SCHEMATIC_GENERATED_ARTS |= {"534", "552", "600", "659", "697", "701", "704", "710", "715", "716", "726", "735", "789", "821"}
 PLATE_STATES = ["idle", "hover", "pressed", "disabled"]  # SWI-KIT-5: one button size's states are generated together
 FAMILY_OF_BATCH = {"B-BOARD": "BOARD", **{f"BD-{c}": f"BD-{c}" for c in "ABCDEFGH"}}
 

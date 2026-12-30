@@ -1,5 +1,5 @@
 {
- "note": "ARC-UI-6178: the record pictures that Codex moderation refused, described anew for another image service that the owner chooses (schematic_other.py). `what` names the item plainly, `item` says how the item sheet relates to the picture, `parts` are places in the original (shares of its width x and height y), `samples` are arts of accepted pen and wash drawings, `note` goes into the list.",
+ "note": "ARC-UI-6178: the record pictures that Codex moderation refused, described anew for another image service that the owner chooses (schematic_other.py). `what` names the item plainly, `item` says how the item sheet relates to the picture, `parts` are places in the original (shares of its width x and height y), `samples` are arts of accepted pen and wash drawings, `note` goes into the list, `done` names the task whose accepted picture ended the need: such a record is no longer packed or listed.",
  "same_picture": {
   "767": 622
  },
@@ -77,6 +77,7 @@
   },
   "534": {
    "slug": "hushed-pistol",
+   "done": "ARC-UI-6347",
    "title": "Hushed Pistol",
    "what": "An antique pistol with a huge drum-shaped silencer on its barrel, pointing to the left.",
    "item": "The same pistol from the same side: a dark iron drum with a spoked front, a dark lock, a pale ornamented grip.",
@@ -149,6 +150,7 @@
   },
   "552": {
    "slug": "feather-weight-axe",
+   "done": "ARC-UI-6347",
    "title": "Feather-Weight Axe",
    "what": "A light battle axe, lying slanted: a crescent blade held away from the head by thin metal rods, and a long curved wooden handle. In the game it is made of dwarven ore and an oak axe handle.",
    "item": "The same axe, standing upright there: steel blade, bright thin rods, dark head, brown wooden handle. In your picture it lies turned as in LAYOUT.",
@@ -168,6 +170,7 @@
   },
   "600": {
    "slug": "trap-springer",
+   "done": "ARC-UI-6347",
    "title": "Trap Springer",
    "what": "A clockwork tool that sets off mechanical traps from a safe distance, shown taken apart: a long coil spring between two round pivots at the left, a toothed ring with two prongs at the right.",
    "item": "The same tool, put together there: two dark round pivots with the spring, a brass toothed ring, the round screw and two copper prongs. In your picture the pieces lie APART as in LAYOUT.",
@@ -252,6 +255,7 @@
   },
   "659": {
    "slug": "explosives-emblem",
+   "done": "ARC-UI-6347",
    "title": "Explosives",
    "what": "The emblem on the title page of the chapter Explosives in the game's book of schematics: the well-known cartoon symbol of a round black bomb with a burning fuse. It is a sign, not an object.",
    "item": "There is no picture of an item for an emblem. Use LAYOUT alone.",
@@ -271,6 +275,7 @@
   },
   "697": {
    "slug": "anaesthisizer",
+   "done": "ARC-UI-6347",
    "title": "Anaesthisizer",
    "what": "A sleeping medicine: a metal pill tube with a screw cap and a long window in its side, through which a row of big dark round pills is seen. In the game it is made of two chemicals.",
    "item": "The same tube, very small, standing upright there: a dark window with a brass edge, a bright metal cap.",
@@ -290,6 +295,7 @@
   },
   "701": {
    "slug": "tesla-gun",
+   "done": "ARC-UI-6347",
    "title": "Tesla Gun",
    "what": "An electric gun bolted together from laboratory parts, which shoots lightning; it points to the upper left. In the game it is made of a Tesla rod and a rifle with a telescopic sight.",
    "item": "The same gun from the same side: two orange copper cylinders in front, a round dial, a green hook, the grip with its hose, a red-brown wooden stock with a steel plate.",
@@ -314,6 +320,7 @@
   },
   "704": {
    "slug": "pyrotechnic-bow",
+   "done": "ARC-UI-6347",
    "title": "Pyrotechnic Bow",
    "what": "A mechanical bow that shoots burning arrows, lying slanted: a double-railed upper limb like a ladder, a small brass box in the middle, a solid lower limb and a thin string. In the game it is made of a compound bow and a fire device.",
    "item": "The same bow, standing upright: red copper rails, the golden box with its lever, the green lower limb.",
@@ -357,6 +364,7 @@
   },
   "710": {
    "slug": "concussion-grenade",
+   "done": "ARC-UI-6347",
    "title": "Concussion Grenade",
    "what": "A stick grenade: a thick iron head with round bosses on a short handle, lying slanted, the handle at the lower left. In the game it is made of an explosive grenade and sheet metal.",
    "item": "The same grenade, very small, standing upright there: a rusty iron head with round studs and a thin handle.",
@@ -375,6 +383,7 @@
   },
   "715": {
    "slug": "acid-gun",
+   "done": "ARC-UI-6347",
    "title": "Acid Gun",
    "what": "A long gun that squirts acid: a trumpet-like funnel at its front, a glass jar of dark liquid on top, a wooden stock; it points to the upper left. In the game it is made of a repeater rifle and corrosive acid.",
    "item": "The same gun from the same side: copper funnel, grey metal front, jar with a black lid, polished steel tube, dark stock with worn patches.",
@@ -397,6 +406,7 @@
   },
   "716": {
    "slug": "charged-accelerator-gun",
+   "done": "ARC-UI-6347",
    "title": "Charged Accelerator Gun",
    "what": "A long gun that drives its bullet with an electric coil: an iron tube with wire wound round it, a leather-covered grip, a wide round end; it points to the upper left. In the game it is made of a repeater rifle and an electrical coil.",
    "item": "The same gun from the same side: black tube, brown boards and coil, thin black wires, the ragged leather grip, copper-red end.",
@@ -572,6 +582,7 @@
   },
   "726": {
    "slug": "envenomed-bow",
+   "done": "ARC-UI-6347",
    "title": "Envenomed Bow",
    "what": "A bow of flat metal plates that coats its arrows with poison from a small round flask, lying slanted. In the game it is made of a compound bow and a strong poison.",
    "item": "The same bow: green metal limbs with one bolt each, a red-brown open frame in the middle, the small black flask, thin wires, the string. The second picture on the sheet lies nearly as in LAYOUT.",
@@ -593,6 +604,7 @@
   },
   "735": {
    "slug": "pyrotechnic-axe",
+   "done": "ARC-UI-6347",
    "title": "Pyrotechnic Axe",
    "what": "A big battle axe with a small burner in it that sets the blade on fire, lying slanted, without flames. In the game it is made of a feather-weight axe and fuel.",
    "item": "The same axe, standing upright there: rough hammered blade, the slit with the small nozzle, the nut-like head, the brown handle with studded rings.",
@@ -677,6 +689,7 @@
   },
   "789": {
    "slug": "charged-axe",
+   "done": "ARC-UI-6347",
    "title": "Charged Axe",
    "what": "A battle axe charged with electricity, lying slanted: a crescent blade, a dark block with two electric terminals behind it, a thin spike, a wire-wound grip with a curved hand guard.",
    "item": "The same axe, standing upright there: black iron blade with a brass edge, brass terminals and thin wires, a copper handle, the pierced hand guard.",
@@ -700,6 +713,7 @@
   },
   "821": {
    "slug": "molotov-cocktail",
+   "done": "ARC-UI-6347",
    "title": "Molotov Cocktail",
    "what": "A glass bottle of fuel with a rag stuffed into its neck, lying slanted, not burning. In the game it is made of fuel and a rag.",
    "item": "The same bottle, very small, from the same side: yellowish glass, a dark neck, a pale torn rag.",
