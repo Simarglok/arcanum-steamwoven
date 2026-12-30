@@ -187,7 +187,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public bool AreaMode => true;
     public bool Entangled => AreaSpellHolds.Hero(_session).Entangled;
     public bool StepsHeld => AreaSpellHolds.HeroStepsHeld(_session);
-    public bool StickHeld => false;
+    public bool StickHeld { get; set; }
     public bool Attacking => false;
     public bool SpellGoal => false;
     /// <summary>ARC-DEV-4726: the round host once a scenario asked for it; it holds whether the last step was unpaid.</summary>

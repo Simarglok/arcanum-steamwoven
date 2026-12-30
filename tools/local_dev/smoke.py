@@ -167,6 +167,8 @@ STAGE_PASS = {
     "npc-tile": "ARC-DEV-206 native-smoke npc-tile PASS",
     "npc-wander": "ARC-AI-1313 native-smoke npc-wander PASS",
     "door-close": "ARC-DEV-138 native-smoke door-close PASS",
+    "stick-door": "native-smoke stick-door PASS",
+    "stick-door-inside": "native-smoke stick-door-inside PASS",
     "tile-ghost": "ARC-DEV-298 native-smoke tile-ghost PASS",
     "surround": "ARC-RENDER-3179 native-smoke surround PASS",
     "container-click": "ARC-DEV-299 native-smoke container-click PASS",
@@ -197,6 +199,7 @@ STAGE_PASS = {
     "pad": "ARC-GPAD-6639 native-smoke pad PASS",
     "pad-map": "native-smoke pad-map PASS",
     "pad-town": "native-smoke pad-town PASS",
+    "stick-walk": "native-smoke stick-walk PASS",
     "direct-warm": "ARC-RENDER-3095 native-smoke direct-warm PASS",
     "sleep": "ARC-WORLD-1160 native-smoke sleep PASS",
     "bed": "ARC-WORLD-1162 native-smoke bed PASS",
@@ -387,6 +390,9 @@ HERO_STAGES = frozenset({
     "slot-use",
     "soak",
     "soak-moves",
+    "stick-door",
+    "stick-door-inside",
+    "stick-walk",
     "stream",
     "stun-stand",
     "summon-flash",
@@ -496,6 +502,8 @@ ALONE_STAGES = frozenset({
     "slot-use",
     "soak",
     "soak-moves",
+    "stick-door",
+    "stick-door-inside",
     "stun-stand",
     "summon-flash",
     "summon-undead",
@@ -513,11 +521,12 @@ ALONE_STAGES = frozenset({
     "worn-light",
     "wreck",
 })
-# ARC-DEV-5513: stages that leave the first window (`dead-window` with the hero dead) and are dispatched among the LATE ones, which move the
+# ARC-DEV-5513: stages that leave the first window (`dead-window` with the hero dead, `stick-walk` by a window move) and are dispatched among the LATE ones, which move the
 # window themselves (`dead-window` prints NONE after `stream`) or need a living hero (`worldmap`): never in one process with those. Beside
 # `map` they go with the ALONE_STAGES, else into a process of their own.
 AWAY_STAGES = frozenset({
     "dead-window",
+    "stick-walk",
     "teleport-follow",
 })
 LATE_STAGES = frozenset({
@@ -574,6 +583,7 @@ RUINS = "elven ruins"
 SEWERS = "tarant sewers-02"  # a container with two items (`junk`) and a ladder (`press-ladder`)
 LIGHT_MAP = "tulla interior - battle - conveyance"  # an NPC there carries a light (`critter-light`; NONE on the main map, town, ruins, cave)
 GUARD_MAP = "tarant-city hall downstairs"  # guards and notify NPCs within 10 tiles of containers and doors (`guard-witness`)
+INN = "roseborough inn2"  # shut doors that are not locked (`stick-door-inside`)
 SCENE_MAP = "crematorium-lev 1"  # a map that is not the start map: `scene` offers a new game only there
 
 
@@ -670,6 +680,8 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "report": _needs(portable=True),
     "hover": _needs(),
     "door-close": _needs(sector=TOWN, only_sector=True),
+    "stick-door": _needs(sector=TOWN, only_sector=True),  # the gamepad's stick at a door of the town; places the hero and walks a few steps
+    "stick-door-inside": _needs(map=INN, not_maps=(MAIN_MAP, SCENE_MAP, LIGHT_MAP)),  # the same at a door of an interior
     "dead-window": _needs(**_MAIN_ONLY, only_sector=True),  # ends with the hero dead in a moved window; NONE after `stream` (the viewer runs it after the cheap stages, ARC-DEV-5513)
     "follower-far": _needs(**_MAIN_ONLY, debug=True),
     "teleport-follow": _needs(**_MAIN_ONLY),
@@ -688,6 +700,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "pad-target": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the same targets with a simulated pad; kills one NPC
     "pad-target-menu": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the menu of a target there; traps a chest, attacks one NPC
     "pad-town": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the map of the town with a simulated pad; walks a few steps
+    "stick-walk": _needs(**_MAIN_ONLY),  # the left stick held through the bushes and over a window move; leaves the hero far away
     "press-ladder": _needs(map=SEWERS),  # an exit that is a ladder
     "door-talk": _needs(**_MAIN_ONLY, sector=DOORS, only_sector=True, own=True),  # ARC-SCRIPT-3934: ends with the conversation closed and the hero moved
     "scenery-use": _needs(**_MAIN_ONLY, sector=SCENERY, only_sector=True, own=True),  # ARC-SCRIPT-3930: ends with the conversation closed and the hero moved

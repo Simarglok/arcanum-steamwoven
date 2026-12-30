@@ -236,6 +236,7 @@ World,GoalStepper.cs,Goals
 World,GridActorMath.cs,Movement
 World,GridInputQueue.cs,Movement
 World,HdPresentation.cs,Hd
+World,HeldStickWalk.cs,Goals
 World,HeroAdapter.cs,Goals
 World,HeroBody.cs,Animation
 World,HeroRequests.cs,Goals
@@ -261,6 +262,7 @@ World,SectorTerrain.cs,Residency
 World,ShownCastMap.cs,Magic
 World,SizedFilter.cs,Maps
 World,StaticSceneryScenePlan.cs,Maps
+World,StickDoorPush.cs,Locks
 World,TerrainCachePolicy.cs,Rendering
 World,TerrainLoad*.cs,Maps
 World,TerrainScenePlan.cs,Maps

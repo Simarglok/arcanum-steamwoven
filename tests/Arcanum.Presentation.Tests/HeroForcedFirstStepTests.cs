@@ -287,6 +287,34 @@ public sealed class HeroForcedFirstStepTests
         CollectionAssert.AreEqual(ours.Live.Adapter.PlanWalk(goal, false, false).Steps.ToArray(), ours.Plan(goal).Steps.ToArray());
     }
 
+    // The held stick turns aside from a retarget on the way, which the forced tile straight on would lead into the obstacle.
+    [TestMethod]
+    [DataRow(RuleMode.Original, 12, 6)]
+    [DataRow(RuleMode.Original, 10, 5)]
+    [DataRow(RuleMode.Steamwoven, 12, 6)]
+    public void AHeldStickWalksUpToAnObstacleAndRoundItWithoutAStand(RuleMode rules, int x, int y)
+    {
+        foreach (var wall in Enumerable.Range(12, 6))
+        {
+            using var f = new Fixture(rules, (0, 0), wall: new(wall, 10), timing: Timing(x, y));
+            var grid = (AreaGridSession)f.Actor.Session!;
+            var stick = new HeldStickWalk(() => new(f.Live.RouteSource(grid), (_, _) => false));
+            var requests = new HeroRequestHost(f.Live.Adapter);
+            var (stands, longest, frames) = (0, 0, 0);
+            for (; frames < 400 && f.At.X < wall + 4; frames++)
+            {
+                var answer = stick.Frame(new(NeighborDirection.XPlus, f.Live.StickHeld, false, f.Live.Adapter.HeroTile!.Value, f.Live.Runs.WalkRun is not null, false), 1000 + 50 * frames);
+                if (answer is { Action: HeroInputRules.HeldStickAction.Ask, Target: { } to }) requests.Apply(new WalkRequest(to, Ctrl: false, Held: true, Runs: false));
+                f.Live.StickHeld = true;
+                f.Run(1);
+                longest = Math.Max(longest, stands = grid.State.Phase == MovementPhase.Settled ? stands + 1 : 0);
+            }
+            Assert.IsTrue(f.At.X >= wall + 4, $"{rules}, wall at {wall}: {string.Join(" ", f.Trail)}");
+            Assert.IsTrue(longest <= 6, $"{rules}, wall at {wall}: he stands {longest * 50} ms");
+            Assert.AreEqual(f.Trail.Count, f.Trail.Distinct().Count(), "no cell twice");
+        }
+    }
+
     [TestMethod]
     public void TheMapsEdgeRefusesTheForcedStep()
     {

@@ -494,12 +494,12 @@ class PlanTests(unittest.TestCase):
             if needs.menu:
                 self.assertTrue(needs.own, stage)  # each menu stage starts and ends a game of its own
 
-    def test_a_full_set_runs_every_stage_once_in_23_processes(self) -> None:  # ARC-DEV-5513, and pad-start, which starts and ends a game of its own
+    def test_a_full_set_runs_every_stage_once_in_24_processes(self) -> None:  # ARC-DEV-5513, and pad-start, which starts and ends a game of its own, and stick-door-inside, whose map no other stage opens
         core = smoke.smoke_zones.stages_of((smoke.smoke_zones.CORE,), smoke.map_stages())
         steps = self.plan("pr", "--zones", "core", "--no-build")
         ran = [stage for step in steps for stage in step.requires]
         self.assertEqual(sorted(ran), sorted(core))  # none lost by a merge, none twice
-        self.assertLessEqual(len(steps), 23)
+        self.assertLessEqual(len(steps), 24)
         by_name = {step.name: set(step.requires) for step in steps}
         self.assertEqual(by_name["stages-main-menu-launcher-menu"], {"launcher", "menu"})
         self.assertEqual(by_name["stages-crash-site-cave"], {"tile-ghost", "surround", "bed", "bed-blow", "pad-covered", "relight", "tech-craft", "tech-products"})
@@ -524,7 +524,7 @@ class PlanTests(unittest.TestCase):
             if smoke.AWAY_STAGES.intersection(run.stages):
                 self.assertFalse(smoke.LATE_STAGES.intersection(run.stages), run)
         self.assertEqual(len(smoke.map_runs("stages", ("cast", "dead-window", "teleport-follow"), smoke.Pins(), None, self.said.append)), 1)
-        self.assertEqual({run.name: run.stages for run in runs}["stages-main-alone"], ("dead-window", "teleport-follow"))
+        self.assertEqual({run.name: run.stages for run in runs}["stages-main-alone"], ("dead-window", "teleport-follow", "stick-walk"))
 
     def test_a_merged_stage_still_runs_alone_on_its_own_configuration(self) -> None:  # ARC-DEV-5513
         for stage in ("menu", "bed", "relight", "tech-craft", "sleep", "encounters", "npc-throw", "fire-order", "talk-teleport", "critter-fall", "fidget",
@@ -535,7 +535,7 @@ class PlanTests(unittest.TestCase):
 
     def test_the_viewer_puts_the_first_window_back_before_a_stage_that_may_follow_one_that_left_it(self) -> None:  # ARC-DEV-5513
         source = (smoke.ROOT / smoke.VIEWER / "TerrainViewerNativeSmoke.cs").read_text(encoding="utf-8")
-        for stage in ("dead-window", "debug-travel", "follower-far", "teleport-follow", "talk-teleport", "follow-town", "inv-carry", "take-return", "fallen-place", "pad-map", "pad-town"):
+        for stage in ("dead-window", "debug-travel", "follower-far", "teleport-follow", "talk-teleport", "follow-town", "inv-carry", "take-return", "fallen-place", "pad-map", "pad-town", "stick-walk"):
             self.assertIn(f'only?.Contains("{stage}") == true) {{ await ReturnToSmokeBaselineWindowAsync("{stage}"); ', source)
         # `encounters` ends with the hero landed elsewhere: only stages with the return (or a process of their own) are dispatched after it
         after = source[source.index('Contains("encounters")'):]
