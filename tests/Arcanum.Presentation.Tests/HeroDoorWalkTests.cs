@@ -29,9 +29,10 @@ public sealed partial class PadTurnTests
         public bool Open => Doors!.DoorOpen(Door);
 
         /// <summary>The piece of the ground is a shut door. <paramref name="stops"/>: its trap or its script stops the use.</summary>
-        public Fight Shut(bool stops = false, int flags = 0)
+        public Fight Shut(bool stops = false, int flags = 0, bool leaves = false)
         {
-            var portals = AreaPortals.Of(new(Map), [new(Ground.Key(0), Door, new(AtDoor.X, AtDoor.Y), new(OpenableKind.Portal, flags, 0, 0), new(true, 3, 7), 10, false, [])]);
+            AreaPortal Leaf(int index, string entity) => new(Ground.Key(index), entity, new(AtDoor.X, AtDoor.Y), new(OpenableKind.Portal, flags, 0, 0), new(true, 3, 7), 10, false, []);
+            var portals = AreaPortals.Of(new(Map), leaves ? [Leaf(0, Door), Leaf(1, "oid:leaf")] : [Leaf(0, Door)]);
             Doors = new AreaDoorHost(Session, portals, () => [], (_, _) => { })
             {
                 HeroUse = _ => Round.ChargeAction(2, "use"),
@@ -76,6 +77,17 @@ public sealed partial class PadTurnTests
         fight.Finish();
         Assert.AreEqual((AtDoor, false, stops ? 1 : 0), (fight.At, fight.Open, fight.Uses.Count));
         Assert.IsNull(fight.Main, "nothing of the walk is left");
+    }
+
+    [TestMethod]
+    [DataRow(4)]
+    [DataRow(40)]
+    public void Two_leaves_on_one_step_are_used_once(int away)
+    {
+        using var fight = new Fight(ground: Passage with { Pieces = [.. Passage.Pieces!, (AtDoor, East, AreaStepEdgeRule.Block)] }).Shut(leaves: true).Peace();
+        fight.Order(new WalkRequest(Cells(away), Ctrl: false));
+        fight.Finish();
+        Assert.AreEqual((Cells(away), 1), (fight.At, fight.Uses.Count));
     }
 
     [TestMethod]

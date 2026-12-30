@@ -115,7 +115,7 @@ public partial class TerrainViewerApp
     // The opener of the viewer's door starts (the hero's click and step): the hero's goal run is the slices S10 and S11's.
     private const string DoorOpener = AreaPortalSteps.HeroOpener;
 
-    /// <summary>Per advance: the shut portals a started step crosses although no door goal opened them, which only a body that moves without the goal table does (<see cref="AreaPortalSteps.OpenCrossed"/>):
+    /// <summary>Per advance: the shut portals a started step crosses although no door goal opened them: the second leaf of a double door, and those of a body that moves without the goal table (<see cref="AreaPortalSteps.OpenCrossed"/>):
     /// the hero's walks open a door by his own goal 11 before the step.</summary>
     private void NoteMapPortals(GridAdvance advance)
     {

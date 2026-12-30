@@ -750,7 +750,7 @@ the executable as read in
   milliseconds later and the session's frame follows each step, so the portal is
   passable from the first step; the frames play at 1000 / fps ms each, with the
   portal's open sound. The actor does not wait for the animation. A diagonal step
-  opens every passable closed portal on its four legs one after another, the legs the step's
+  uses the first passable closed portal on its four legs and opens the others with it, the legs the step's
   evidence checks (parity NOT_VERIFIED).
 - **Closing by itself (ARC-DEV-138).** After its last open frame the door waits
   1.5 s (goal 72), then tests its own tile: in a turn-based round, or with a living

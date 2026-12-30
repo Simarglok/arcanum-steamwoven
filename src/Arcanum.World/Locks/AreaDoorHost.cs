@@ -71,6 +71,7 @@ public sealed class AreaDoorHost : IAiDoorWorld, IGoalStepHost
 
     /// <summary>
     /// The closed, idle door or window (its entity) on a step of a walker who may take that step (the walker's door test 0x440700 and the node 0x4284F0, for the hero); null when there is none, and when the step is shut to him: he does not try what his way does not lead through.
+    /// A step uses one door: the original names the first shut one alone (0x43FE00), and when the walker's goal pops that one still stands at its first frame while its run is on, so a second leaf on the same step is not asked.
     /// <paramref name="source"/> holds his own passages and rule for critters; <paramref name="pastCritters"/>: a creature in the way hides no door.
     /// </summary>
     public string? ShutOn(AreaRouteSource source, CellCoord from, CellCoord next, bool pastCritters)
@@ -80,8 +81,15 @@ public sealed class AreaDoorHost : IAiDoorWorld, IGoalStepHost
         var direction = RoutePlanner.Toward(from, next);
         AreaPortal? shut = null;
         // The doors come first: most steps cross none, and then nothing else is asked.
-        if (!source.ShutDoorOn(from, direction, step => (shut = _portals.CrossedClosed(_session, step, open: true).FirstOrDefault(door => DoorValid(door.Entity) && !DoorBusy(door.Entity))) is not null) || shut is null) return null;
+        if (!source.ShutDoorOn(from, direction, step => (shut = FirstShut(step)) is not null) || shut is null) return null;
         return source.Assess(from, direction) == RouteStepVerdict.Open || pastCritters && source.StepPastCritters(from, direction).Open ? shut.Entity : null;
+    }
+
+    private AreaPortal? FirstShut(AreaStepAssessment step)
+    {
+        // The leaf just used has perhaps left its first frame already.
+        foreach (var key in step.Portals) if (_portals.TryGet(key, out var portal) && GoalOf(portal) == GoalType.AnimateDoorOpen) return null;
+        return _portals.CrossedClosed(_session, step, open: true).FirstOrDefault(door => DoorValid(door.Entity)) is { } first && !DoorBusy(first.Entity) ? first : null;
     }
 
     /// <summary>ARC-AI-4169 (ledger LV4, DN2): whether an opener (the hero too, ARC-AI-4170) stands where its open attempt on the portal counts as leaving a building. Null: never.</summary>
