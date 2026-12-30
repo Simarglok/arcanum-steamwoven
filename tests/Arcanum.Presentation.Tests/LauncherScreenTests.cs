@@ -114,24 +114,23 @@ public sealed class LauncherScreenTests
         CollectionAssert.AreEqual(new[] { detected }, screen.Candidates.Select(c => c.Path).ToArray(), "ready candidates only");
         StringAssert.StartsWith(screen.FolderText, $"Game folder: {detected} (ready: installation, not the verified 1.0.7.4 executable");
         Assert.AreEqual("First start: confirm the game folder and the rules.", screen.ReasonText);
-        screen.SelectRules(RuleMode.Original);
-        screen.SetShowAtStart(true);
+        screen.Choose(settings => settings with { Rules = RuleMode.Original });
+        screen.Choose(settings => settings with { ShowAtStart = true });
         Assert.IsFalse(screen.Settings.DebugMode, "ARC-DEV-050: the debug mode is off by default");
-        screen.SetDebugMode(true);
+        screen.Choose(settings => settings with { DebugMode = true });
         Assert.IsTrue(screen.Settings.HoldToQuit, "ARC-DEV-2270: holding the quit key quits at once by default");
-        screen.SetHoldToQuit(false);
+        screen.Choose(settings => settings with { HoldToQuit = false });
         Assert.IsFalse(screen.Play()!.HoldToQuit, "Play stores the hold-to-quit choice");
         Assert.IsFalse(screen.Settings.SeparateRenderThread, "ARC-RENDER-3420: the separate rendering thread is off by default");
-        screen.SetSeparateRenderThread(true);
+        screen.Choose(settings => settings with { SeparateRenderThread = true });
         Assert.IsTrue(screen.Play()!.SeparateRenderThread, "Play stores the render thread choice");
         Assert.IsFalse(screen.Settings.SkipStartupMovies, "ARC-UI-3453: the start-up movies play by default");
-        screen.SetSkipStartupMovies(true);
+        screen.Choose(settings => settings with { SkipStartupMovies = true });
         Assert.IsTrue(screen.Play()!.SkipStartupMovies, "Play stores the start-up movies choice");
         var played = screen.Play()!;
         Assert.AreEqual((detected, RuleMode.Original, true, GameSource.Other, true), (played.GameRoot, played.Rules, played.ShowAtStart, played.GameSource, played.DebugMode));
         Assert.IsTrue(played.GameIdentity!.SameAs(startup.Folder!.Identity), "Play stores the identity, so a later change is noticed");
         Assert.AreEqual(LauncherSettings.Defaults.Display, played.Display, "the display at start is kept as stored");
-        Assert.Throws<ArgumentOutOfRangeException>(() => screen.SelectRules((RuleMode)7));
     }
 
     [TestMethod]
@@ -164,11 +163,11 @@ public sealed class LauncherScreenTests
         var screen = new LauncherScreen(newer, GameFolderStartup.Resolve(newer.Settings, Mac()), LauncherShowReason.FirstRun);
         Assert.IsFalse(screen.FileUsable);
         Assert.AreEqual("The settings file is a newer build's; it is kept until Reset settings replaces it.", screen.FileText);
-        screen.SelectRules(RuleMode.Original);
+        screen.Choose(settings => settings with { Rules = RuleMode.Original });
         Assert.AreEqual(LauncherSettings.Defaults, screen.Reset());
         screen.SetHdTextFont(HdTextFontChoice.YrsaSemiBold);
         screen.SetHdPlaceFont(27, "metamorphous");
-        screen.SetDebugMode(true);
+        screen.Choose(settings => settings with { DebugMode = true });
         var fonts = screen.Settings;
         Assert.AreEqual(LauncherSettings.Defaults with { HdTextFont = fonts.HdTextFont, HdPlaceFonts = fonts.HdPlaceFonts }, screen.Reset(), "the HD fonts have a reset of their own");
         screen.ResetDone(written: true);

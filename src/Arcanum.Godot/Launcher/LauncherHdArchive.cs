@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Arcanum.Data.Hd;
 using Arcanum.Presentation;
+using Arcanum.Presentation.Launcher;
 using Arcanum.Session.Launcher;
 using Godot;
 
@@ -106,9 +107,7 @@ internal sealed class LauncherHdArchive
             if (_screen.Offer?.File is { } found) _ = InstallAsync(found); else _panel.PickHdArchive();
             return;
         }
-        Cancel();
-        _screen.Stop();
-        Show();
+        _panel.AskStop(LauncherWorkKind.Hd, () => { Cancel(); _screen.Stop(); Show(); });
     }
 
     /// <summary>Which HD is installed and whether this build reads it; the pack's manifest alone has megabytes. What a killed install left goes too.</summary>

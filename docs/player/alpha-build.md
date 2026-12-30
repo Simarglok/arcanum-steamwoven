@@ -149,8 +149,8 @@ On the first start the **launcher** screen opens before the main menu:
    and keeps the result in the settings folder below, so later starts are not delayed. This needs the 1.0.7.4 `Arcanum.exe`;
    with another executable the screen says so. Your game folder is only read.
 
-To open the launcher again, **hold Shift** while the game starts. **Reset settings** on the launcher forgets the stored
-folder and rules. The launcher also has the **HD** (Off/On: the HD interface art and fonts and the relit night lighting) and **HD pack**
+To open the launcher again, **hold Shift**, or **View** on a gamepad, while the game starts. Every choice on the launcher is kept at once, also without **Play**; only the game folder is confirmed by **Play**. **Reset settings** on the launcher
+puts the rules and the other choices back and keeps the game folder. **Cancel** of an installation asks before it stops anything. The launcher also has the **HD** (Off/On: the HD interface art and fonts and the relit night lighting) and **HD pack**
 rows for an HD pack you have built or copied yourself, and with HD On a **World zoom** row (they are not in the
 Options window) and the tabs **HD effects** and **HD fonts**; each choice is saved at once, **Reset settings** leaves them alone,
 and the pack source applies from the next start.
@@ -170,7 +170,7 @@ movies still play.
 
 **Separate rendering thread (experimental)** is off by default. Turned on, it gives more frames per second when the hero walks or
 the view scrolls, but the engine warns that it may crash. After **Play** the game then closes and starts once more by itself (a
-few seconds). If it crashes, start the game again with **Shift** held and turn the box off.
+few seconds). If it crashes, start the game again with **Shift** (or **View** on a gamepad) held and turn the box off.
 On a Mac the option is not applied, because it leaks memory with Metal; the launcher says so and keeps your choice.
 
 ## 4a. The movies
@@ -214,8 +214,8 @@ Without a network, or when GitHub does not answer, nothing changes and the game 
    unpacks it beside the build you have. A broken file is thrown away and changes nothing.
 2. Press **Restart now**. The game closes, the new build takes the place of the old one and the launcher opens again (this takes a few seconds).
 
-To see the update line at any other time, hold **Shift** while the game starts, or tick **Show this screen at every start** and press **Play**; on a
-handheld without a keyboard tick that box.
+To see the update line at any other time, hold **Shift**, or **View** on a gamepad, while the game starts, or tick
+**Show this screen at every start**.
 
 - **Turn it off:** untick **Look for a new build at every start**. The choice is kept at once; the game then asks nobody, and the launcher does not open by itself for a build.
 - **What is sent:** an ordinary request for a public page of this project on GitHub. It names the program "launcher" and nothing else: no
@@ -258,7 +258,7 @@ the world map (key **W**, also inside buildings and caves) lists every area of t
 moves you to the selected area at once. Without it the world map has no area list and you travel only by clicking the map,
 as in the original game.
 
-**Turn it on:** hold **Shift** while the game starts to open the launcher, tick **Debug mode** and press **Play**. The
+**Turn it on:** hold **Shift** (or **View** on a gamepad) while the game starts to open the launcher, tick **Debug mode** and press **Play**. The
 choice is stored, so the next starts keep it until you untick it there (or press **Reset settings**). While it is on, the
 line in the bottom right corner of the main menu ends in `DEBUG MODE`.
 

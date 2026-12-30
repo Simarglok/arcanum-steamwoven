@@ -41,6 +41,9 @@ public sealed class LauncherUpdateScreen(ViewerBuildInfo running, LauncherUpdate
         _ => "",
     };
 
+    /// <summary>How much the build on offer downloads; empty without one.</summary>
+    public string Size => Package is { } package ? $"{Megabytes(package.Bytes)} MB" : "";
+
     /// <summary>The button's text; null without a button.</summary>
     public string? Action => State switch
     {

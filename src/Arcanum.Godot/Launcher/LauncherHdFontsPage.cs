@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Launcher;
 using Arcanum.Session.Launcher;
 using Arcanum.World;
 using Godot;
@@ -111,6 +112,14 @@ public partial class LauncherHdFontsPage : VBoxContainer
         list.Select(selected);
         list.Disabled = busy;
     }
+
+    /// <summary>The rows as the model takes them; without fonts before the tab was shown for the first time.</summary>
+    internal IReadOnlyList<LauncherFontChoice> Choices =>
+    [
+        Choice("General text", _text, AreaHdText.Art), .. _places.Select(row => Choice(row.Place.Name, row.List, row.Place.Art)),
+    ];
+
+    private static LauncherFontChoice Choice(string name, OptionButton list, int art) => new(name, [.. Enumerable.Range(0, list.ItemCount).Select(list.GetItemText)], list.Selected, Samples[art].Text);
 
     /// <summary>The samples with the letters of the game folder of <paramref name="module"/>, read once on a worker; without a folder or its fonts they are left out.</summary>
     internal void ShowSamples(string? module)

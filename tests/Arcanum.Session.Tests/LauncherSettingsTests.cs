@@ -323,6 +323,39 @@ public sealed class LauncherSettingsTests
         }
     }
 
+    /// <summary>Reset, Quit and a new start open the game, not a first run. (ARC-UI-6743)</summary>
+    [TestMethod]
+    public void Reset_keeps_the_stored_game_folder()
+    {
+        var path = Path.Combine(_root, "reset.cfg");
+        var stored = Full.WithGameFolder(GameFolderLocator.Check(Game(Path.Combine(_root, "game"))));
+        Assert.AreEqual(LauncherSettingsSaveStatus.Saved, LauncherSettingsFile.Save(path, stored));
+        Assert.AreEqual(LauncherSettingsSaveStatus.Saved, LauncherSettingsFile.Reset(path, stored));
+        var after = LauncherSettingsFile.Load(path).Settings;
+        Assert.AreEqual((stored.GameRoot, stored.GameSource, false, RuleMode.Steamwoven, false), (after.GameRoot, after.GameSource, after.ShowAtStart, after.Rules, after.DebugMode));
+        var start = GameFolderStartup.Resolve(after, Mac(_root));
+        Assert.AreEqual((true, false, false), (start.Ready, start.ShowLauncher, start.IdentityChanged), "the next start goes straight on");
+    }
+
+    /// <summary>One choice is stored without the others, and a file that is not this build's stays as it is. (ARC-UI-6743)</summary>
+    [TestMethod]
+    public void Change_stores_one_choice_at_once_and_leaves_a_foreign_file_alone()
+    {
+        var path = Path.Combine(_root, "change.cfg");
+        static LauncherSettings Show(LauncherSettings settings) => settings with { ShowAtStart = true };
+        Assert.AreEqual(LauncherSettingsSaveStatus.Saved, LauncherSettingsFile.Change(path, Show), "no file yet");
+        Assert.AreEqual((true, null), (LauncherSettingsFile.Load(path).Settings.ShowAtStart, LauncherSettingsFile.Load(path).Settings.GameRoot), "the folder is Play's to store");
+        Assert.AreEqual(LauncherSettingsSaveStatus.Saved, LauncherSettingsFile.Save(path, Full with { ShowAtStart = false }), "another run's file");
+        Assert.AreEqual(LauncherSettingsSaveStatus.Saved, LauncherSettingsFile.Change(path, Show));
+        Assert.AreEqual((Full.GameRoot, Full.Rules, true), (LauncherSettingsFile.Load(path).Settings.GameRoot, LauncherSettingsFile.Load(path).Settings.Rules, LauncherSettingsFile.Load(path).Settings.ShowAtStart));
+        const string newer = "launcher={\"schema\":2}\n";
+        File.WriteAllText(path, newer);
+        Assert.AreEqual(LauncherSettingsSaveStatus.RefusedOtherSchema, LauncherSettingsFile.Change(path, Show));
+        Assert.AreEqual(newer, File.ReadAllText(path));
+        Directory.CreateDirectory(Path.Combine(_root, "dir.cfg"));
+        Assert.AreNotEqual(LauncherSettingsSaveStatus.Saved, LauncherSettingsFile.Change(Path.Combine(_root, "dir.cfg"), Show), "a write that fails is told");
+    }
+
     [TestMethod]
     public void Reset_replaces_the_launcher_line_with_the_defaults_and_keeps_the_other_settings()
     {

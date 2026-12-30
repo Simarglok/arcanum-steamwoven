@@ -12,15 +12,13 @@ namespace Arcanum.TerrainViewer;
 // folder (for this start only), adds the identity of a stored folder that had none, and opens map mode on the main map with the main
 // menu, as ./arcanum area does. The developer launcher always passes its inputs, so its runs never come here.
 // ARC-UI-014: the launcher screen shows first on the first run, when the stored folder is gone, when the installation changed, with
-// "show at start", and on request (--launcher, or Shift held while the start waits for it); its Play stores the folder it opens with
-// the rule mode and "show at start". Every ordinary run, with inputs or without, takes its rule mode from the same file, and the
+// "show at start", and on request (--launcher, or Shift or View held while the start waits for it); its Play stores the folder it opens,
+// every other choice is stored when it is made. Every ordinary run, with inputs or without, takes its rule mode from the same file, and the
 // options window's Rules line writes it there.
 public partial class TerrainViewerApp
 {
     /// <summary>Names a test's settings file (<c>arcanum.cfg</c> format, ARC-UI-1130); an automated run without it has no file at all.</summary>
     public const string LauncherSettingsTestVariable = "LAUNCHER_SETTINGS_TEST_PATH";
-    /// <summary>ARC-UI-014: how long a start that would skip the launcher screen waits for Shift (an ordinary run only).</summary>
-    private const ulong LauncherShiftWaitMsec = 750;
 
     private protected bool _launcherPathResolved;
     private protected string? _launcherPath;
@@ -103,8 +101,8 @@ public partial class TerrainViewerApp
             _startUpdate = new(_launcherUpdatesForSelfTest ?? LauncherUpdateHost.Player(), LauncherSettingsPath());
             read = _startUpdate.ForgetInstalled(read);
             var reason = RenderThreadRestart.Reason(LauncherScreen.Decide(read.Settings, startup, requested, _startUpdate.Running), restarted);
-            // ARC-RENDER-3420: the restarted process continues a start the player already let go on, so it does not wait for Shift again.
-            if (reason == LauncherShowReason.None && !restarted && !ViewerAutomatedStorage.Automated && await ShiftDuringStart()) reason = LauncherShowReason.Requested;
+            // ARC-RENDER-3420: the restarted process continues a start the player already let go on, so it does not wait for Shift or View again.
+            if (reason == LauncherShowReason.None && !restarted && !ViewerAutomatedStorage.Automated && await LauncherStartHold.Asked(this, LauncherStartHold.Machine(GetWindow()), ShowStatus, () => _exiting)) reason = LauncherShowReason.Requested;
             GD.Print($"ARC-UI-014 launcher reason={reason}");
             if (reason == LauncherShowReason.None)
             {
@@ -130,19 +128,6 @@ public partial class TerrainViewerApp
         }
     }
 
-    /// <summary>Shift pressed at the start or while the start waits <see cref="LauncherShiftWaitMsec"/> for it.</summary>
-    private async Task<bool> ShiftDuringStart()
-    {
-        ShowStatus("Diagnostic mode unresolved | loading stage=GameFolder | hold Shift to open the launcher");
-        var end = Time.GetTicksMsec() + LauncherShiftWaitMsec;
-        while (!global::Godot.Input.IsPhysicalKeyPressed(Key.Shift) && !global::Godot.Input.IsKeyPressed(Key.Shift))
-        {
-            if (Time.GetTicksMsec() >= end || _exiting) return false;
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        }
-        return true;
-    }
-
     private void OpenLauncher(LauncherScreen screen)
     {
         _launcher = screen;
@@ -157,14 +142,8 @@ public partial class TerrainViewerApp
                 PrintGameFolder("chosen", check);
                 launcher.UseFolder(check);
             });
-            _launcherPanel.RulesRequested += mode => LauncherChange(launcher => launcher.SelectRules(mode));
-            _launcherPanel.ShowAtStartRequested += show => LauncherChange(launcher => launcher.SetShowAtStart(show));
-            _launcherPanel.DebugModeRequested += on => LauncherChange(launcher => launcher.SetDebugMode(on));
-            _launcherPanel.HoldToQuitRequested += on => LauncherChange(launcher => launcher.SetHoldToQuit(on));
-            _launcherPanel.RenderThreadRequested += on => LauncherChange(launcher => launcher.SetSeparateRenderThread(on));
-            _launcherPanel.SkipStartupMoviesRequested += on => LauncherChange(launcher => launcher.SetSkipStartupMovies(on));
+            LauncherKeptChoices.Attach(_launcherPanel, LauncherSettingsPath(), change => _launcherSettings = change(_launcherSettings), LauncherChange);
             _launcherPanel._fonts.Asked += LauncherChange;
-            _launcherPanel.MonitorRequested += monitor => LauncherChange(launcher => launcher.SetMonitor(monitor));
             _launcherPanel.WindowRequested += kind => SwitchWindowMode(kind is not null, kind);
             // ARC-UI-143: the HD lines, saved at once in the settings files.
             _launcherHd = new(_launcherPanel, LauncherHdPort());
@@ -336,8 +315,8 @@ public partial class TerrainViewerApp
         if (_launcher is not null) LauncherChange(launcher => launcher.SetWindowMode(mode, display.Kind));
         if (fullscreen is null || !ViewerAutomatedStorage.Automated) ViewerWindowMode.Set(window, now ? KindOf(display) : null);
         if (ViewerAutomatedStorage.Automated || LauncherSettingsPath() is not { } path) return;
-        // The file is read again, so another run's stored folder, rules and flags are kept (one field changes).
-        var saved = LauncherSettingsFile.Save(path, LauncherSettingsFile.Load(path).Settings with { Display = display });
+        var saved = LauncherSettingsFile.Change(path, stored => stored with { Display = display });
+        if (_launcher is not null) LauncherChange(launcher => launcher.Kept(saved));
         GD.Print($"ARC-UI-2771 window mode stored={(now ? "fullscreen" : "windowed")} save={saved} {ViewerWindowMode.Describe(window)}");
     }
 

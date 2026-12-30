@@ -55,6 +55,8 @@ public sealed class LauncherHdArchiveScreen(bool windows)
     /// <summary>The folder where archives are looked for; null without one.</summary>
     public string? Watched { get; private set; }
     public bool HasFolder => Watched is not null;
+    /// <summary>The name of that folder as it may be shown; empty without one.</summary>
+    public string WatchedName => _folder;
     /// <summary>A look is under way.</summary>
     public bool Looking { get; private set; }
     private const string NoFolderLine = "none; an install remembers the folder of its archive";
@@ -178,7 +180,7 @@ public sealed class LauncherHdArchiveScreen(bool windows)
 
     private void Say(string message, bool problem) => (Message, MessageIsProblem) = (message, problem);
 
-    private static string Date(DateTimeOffset date) => date.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    internal static string Date(DateTimeOffset date) => date.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     private static string Gigabytes(long bytes) => (bytes / 1e9).ToString("0.0", CultureInfo.InvariantCulture);
 }
 

@@ -1,6 +1,6 @@
 # The launcher: three grey layouts
 
-Part of the [gamepad interface concept](README.md), [#6736](https://github.com/Simarglok/arcanum-steamwoven/issues/6736), 2026-12-30. **Nothing here is implemented yet**: the [launcher of today](../../rendering/terrain-viewer.md#launcher-screen-arc-ui-014)
+Part of the [gamepad interface concept](README.md), [#6736](https://github.com/Simarglok/arcanum-steamwoven/issues/6736), 2026-12-30. **The new screen is not implemented yet**; its pages exist as a model, and Cancel, the choices, Reset and View behave as described here ([the build](#the-build)). The look of the [launcher of today](../../rendering/terrain-viewer.md#launcher-screen-arc-ui-014)
 stays until the chosen layout is [built](#the-build). The layouts are grey boxes and text with example folders and dates; colours and pictures come later ([#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420), after [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629)).
 
 **Decision: layout 2, list and details.** The owner, 2026-12-30, shown the three first pages and three states of layout 2 and asked whether to take it and begin to build it, without new graphics for now: «да, берём список и подробности, начинай строить» ("yes, we take the list and the details, begin to build"),
@@ -33,7 +33,7 @@ All three are one page to open in a browser, with no network: [launcher-layouts.
 - **Help is one or two lines about the thing in focus** and replaces the seven lines of today.
 - **B leads to Play** from every page ("To Play") and from there to Quit, which it does not press. From a page below another (HD effects, HD fonts, Steam, the list of folders) it leads first to whoever opened it ("To HD", "To Game"). It never loses a choice, because every choice is saved at once. Reset asks first.
 - **The prompts say what a button does now:** "A Play", "A Install it", "A Change", "A Open". One that does nothing is not shown: no LB on the first page, no RB on the last, no A on a choice that is taken already. They stand at the bottom right in the order of [rules](rules.md#prompts), for the device in hand only; with a mouse or a finger there are none.
-- **Help names a key only while mouse or keys are in hand** (H, F11, Shift, Alt+F4, W). The pad has no way of its own to the original look (H), so with it that sentence is left out. This screen at a start is opened by Shift, and with the pad by View once [#6737](https://github.com/Simarglok/arcanum-steamwoven/issues/6737) is built.
+- **Help names a key only while mouse or keys are in hand** (H, F11, Shift, Alt+F4, W). The pad has no way of its own to the original look (H), so with it that sentence is left out. This screen at a start is opened by Shift, and with the pad by View ([#6737](https://github.com/Simarglok/arcanum-steamwoven/issues/6737)); View is named beside Shift too, since it is no key.
 - What does not fit scrolls, with a bar that is always seen; the line in focus is always whole in view. The name of the build moves to the bottom left.
 - One arrangement serves mouse, finger, keys and pad. The folder list of the pad ([#6707](https://github.com/Simarglok/arcanum-steamwoven/issues/6707)) becomes a page like the others; mouse, keys and finger still get the system's window.
 
@@ -117,8 +117,8 @@ Every part of the launcher on `main` at e833868f8 and its place. The place is th
 | Title "Arcanum Steamwoven" | Top right in layouts 1 and 2; layout 3 has none |
 | Line of prompts, tabs | The prompts at the bottom right, the pages above |
 
-**What the build has to change below the screen:** today the folder, the rules, the monitor, "show at start", the movies, the thread, "hold to quit" and debug mode are stored by Play; here every choice is stored when it is made. The folder is the one exception: Play confirms it, as today.
-Reset has to keep the stored game folder too: today it writes the defaults without it, and only the open screen still holds it for Play, so Reset and then Quit makes the next start a first run.
+**What the build changed below the screen** ([#6743](https://github.com/Simarglok/arcanum-steamwoven/issues/6743)): before it the folder, the rules, the monitor, "show at start", the movies, the thread, "hold to quit" and debug mode were stored by Play; now every choice is stored when it is made. The folder is the one exception: Play confirms it.
+Reset keeps the stored game folder too: before, it wrote the defaults without it, so Reset and then Quit made the next start a first run.
 
 **World zoom stays.** The owner's «убери масштаб» of 2026-12-25 was about `uiScale`, a size of the interface that was stored and never used; it is gone since [#5789](https://github.com/Simarglok/arcanum-steamwoven/issues/5789). World zoom is another setting, the owner's own choice of 2026-11-20
 ([#2937](https://github.com/Simarglok/arcanum-steamwoven/issues/2937), option C). Whether it is still wanted in the launcher is a question of its own for the owner.
@@ -146,8 +146,8 @@ Three parts and one task beside them, in this order; after each the launcher on 
 
 | Issue | What it brings |
 | --- | --- |
-| [#6737](https://github.com/Simarglok/arcanum-steamwoven/issues/6737) | View held at a start opens the launcher, as Shift does; needs none of the others |
-| [#6743](https://github.com/Simarglok/arcanum-steamwoven/issues/6743) | Pages, lines, sentences and prompts as a model without Godot. In the screen of today: Cancel asks, choices are kept at once, Reset keeps the game folder |
+| [#6737](https://github.com/Simarglok/arcanum-steamwoven/issues/6737) | View held at a start opens the launcher, as Shift does. **Done** |
+| [#6743](https://github.com/Simarglok/arcanum-steamwoven/issues/6743) | Pages, lines, sentences and prompts as a model without Godot. In the screen of today: Cancel asks, choices are kept at once, Reset keeps the game folder. **Done**: `src/Arcanum.Presentation/Launcher` |
 | [#6744](https://github.com/Simarglok/arcanum-steamwoven/issues/6744) | The new screen in place of the old one: the five pages and the screen of an installation; the pages below keep their present content |
 | [#6745](https://github.com/Simarglok/arcanum-steamwoven/issues/6745) | HD effects, HD fonts, the steps for Steam and the list of folders in the new form |
 

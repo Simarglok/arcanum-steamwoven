@@ -7,6 +7,9 @@ namespace Arcanum.Presentation;
 /// <summary>Why the launcher screen shows before the main menu (owner decision 2026-10-28, ARC-RES-074 question 2 A).</summary>
 public enum LauncherShowReason { None, Requested, FirstRun, FolderGone, InstallationChanged, ShowAtStart, NewBuild }
 
+/// <summary>What a notice of the launcher says went wrong, so that the screen can offer the way out of it. (ARC-UI-6743)</summary>
+public enum LauncherTrouble { None, Folder, Installer, Steam, GameData, Settings }
+
 /// <summary>ARC-DEV-3519: the stages of the installation from Steam, in order.</summary>
 public enum SteamInstallStage { Waiting, Downloading, Found, Importing, Done }
 
@@ -62,6 +65,14 @@ public sealed class LauncherScreen
     public bool SteamGuideOpen { get; private set; }
     public bool FileUsable => FileStatus is LauncherSettingsReadStatus.Missing or LauncherSettingsReadStatus.Read or LauncherSettingsReadStatus.Invalid;
     public string? Notice { get; private set; }
+    /// <summary>What the notice says went wrong; none for a remark or a success. (ARC-UI-6743)</summary>
+    public LauncherTrouble Trouble { get; private set; }
+    /// <summary>How far the work under way is; null before its first word, and for the others.</summary>
+    public GogInstallProgress? InstallAt { get; private set; }
+    public SteamImportProgress? ImportAt { get; private set; }
+    public PrototypeProvisionProgress? PreparingAt { get; private set; }
+
+    private void Say(string? notice, LauncherTrouble trouble = LauncherTrouble.None) => (Notice, Trouble) = (notice, notice is null ? LauncherTrouble.None : trouble);
 
     /// <summary>The start's reason (Godot-free): requested first, then the first of a missing stored folder, a stored folder that is
     /// no longer a game folder, a changed installation, "show at start" and a newer build found by an earlier look (ARC-DEV-6423); none for a stored
@@ -87,7 +98,7 @@ public sealed class LauncherScreen
         ArgumentNullException.ThrowIfNull(check);
         if (Busy) return;
         Folder = check;
-        Notice = check.Ready ? null : "Not a game folder the game can open: " + Describe(check);
+        Say(check.Ready ? null : "Not a game folder the game can open: " + Describe(check), LauncherTrouble.Folder);
     }
 
     /// <summary>The <paramref name="index"/>-th ready candidate; false for an index out of range.</summary>
@@ -98,29 +109,28 @@ public sealed class LauncherScreen
         return true;
     }
 
-    public void SelectRules(RuleMode mode)
+    /// <summary>The player chose another value of a setting. The host stores it at once and says with <see cref="Kept"/> what the file answered. (ARC-UI-6743)</summary>
+    public void Choose(Func<LauncherSettings, LauncherSettings> change)
     {
-        if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
-        Settings = Settings with { Rules = mode };
-        Notice = null;
+        ArgumentNullException.ThrowIfNull(change);
+        Settings = change(Settings);
+        Say(null);
     }
 
-    public void SetShowAtStart(bool show) { Settings = Settings with { ShowAtStart = show }; Notice = null; }
-
-    /// <summary>ARC-DEV-050: the debug mode (every world-map area open to a teleport; never gameplay), stored by Play.</summary>
-    public void SetDebugMode(bool on) { Settings = Settings with { DebugMode = on }; Notice = null; }
-
-    /// <summary>ARC-DEV-2270: a held quit key (Cmd+Q) quits without the question; off, the held key asks as a short press does.</summary>
-    public void SetHoldToQuit(bool on) { Settings = Settings with { HoldToQuit = on }; Notice = null; }
-
-    /// <summary>ARC-RENDER-3420: the separate rendering thread (experimental), stored by Play, which restarts the game once to apply it.</summary>
-    public void SetSeparateRenderThread(bool on) { Settings = Settings with { SeparateRenderThread = on }; Notice = null; }
-
-    /// <summary>ARC-UI-3453: the three start-up movies skipped (off by default), stored by Play.</summary>
-    public void SetSkipStartupMovies(bool on) { Settings = Settings with { SkipStartupMovies = on }; Notice = null; }
+    /// <summary>The file took the last choice, or the screen says that it did not. The choice holds for this start in both cases.</summary>
+    public void Kept(LauncherSettingsSaveStatus status)
+    {
+        if (status == LauncherSettingsSaveStatus.Saved) { FileStatus = LauncherSettingsReadStatus.Read; return; }
+        Say(status switch
+        {
+            LauncherSettingsSaveStatus.RefusedOtherSchema => "This choice is for this start only: the settings file is a newer build's and is kept until Reset settings replaces it.",
+            LauncherSettingsSaveStatus.RefusedUnreadable => "This choice is for this start only: the settings file cannot be read and is kept until Reset settings replaces it.",
+            _ => "This choice is for this start only: the settings file could not be written.",
+        }, LauncherTrouble.Settings);
+    }
 
     /// <summary>Whether a start looks for a newer build. (ARC-DEV-6399)</summary>
-    public void SetLookForUpdates(bool on) { Settings = Settings with { LookForUpdates = on }; Notice = null; }
+    public void SetLookForUpdates(bool on) { Settings = Settings with { LookForUpdates = on }; Say(null); }
 
     /// <summary>The folder of the HD archives, null to forget it; stored by the host at once, and kept here so that Play does not write the older one. (ARC-DEV-6659)</summary>
     public void SetHdArchiveFolder(string? folder) => Settings = Settings with { HdArchiveFolder = folder };
@@ -129,7 +139,7 @@ public sealed class LauncherScreen
     public void SetFoundUpdate(LauncherFoundUpdate? found) => Settings = Settings with { FoundUpdate = found };
 
     /// <summary>ARC-UI-4332: the font of the HD interface's text (Alegreya SemiBold by default), stored by the host at once.</summary>
-    public void SetHdTextFont(HdTextFontChoice choice) { Settings = Settings with { HdTextFont = choice }; Notice = null; }
+    public void SetHdTextFont(HdTextFontChoice choice) { Settings = Settings with { HdTextFont = choice }; Say(null); }
 
     /// <summary>The HD font of one place of the interface (<see cref="AreaHdFontPlaces"/>); its default is stored as no choice. Stored by the host at once. (ARC-UI-6554)</summary>
     public void SetHdPlaceFont(int art, string variant)
@@ -137,14 +147,11 @@ public sealed class LauncherScreen
         var place = AreaHdFontPlaces.Standard.FirstOrDefault(place => place.Art == art) ?? throw new ArgumentOutOfRangeException(nameof(art));
         if (place.Variant(variant) is null) throw new ArgumentOutOfRangeException(nameof(variant));
         Settings = Settings with { HdPlaceFonts = Settings.HdPlaceFonts.With(art, variant == place.Default ? null : variant) };
-        Notice = null;
+        Say(null);
     }
 
     /// <summary>Every font of the HD interface back to its default; nothing else changes. (ARC-UI-6532)</summary>
-    public void ResetHdFonts() { Settings = Settings with { HdTextFont = HdTextFontChoices.Default, HdPlaceFonts = LauncherPlaceFonts.Standard }; Notice = null; }
-
-    /// <summary>ARC-UI-5789: the monitor the game opens on; Play stores it and moves the window there.</summary>
-    public void SetMonitor(LauncherMonitor monitor) { Settings = Settings with { Display = Settings.Display with { Monitor = monitor } }; Notice = null; }
+    public void ResetHdFonts() { Settings = Settings with { HdTextFont = HdTextFontChoices.Default, HdPlaceFonts = LauncherPlaceFonts.Standard }; Say(null); }
 
     /// <summary>Fullscreen of either kind or a window, as the window line and F11 chose it; stored by the host at once. (ARC-UI-6650)</summary>
     public void SetWindowMode(LauncherWindowMode mode, LauncherFullscreenKind? kind)
@@ -156,29 +163,29 @@ public sealed class LauncherScreen
     {
         if (Busy)
         {
-            Notice = Preparing ? "Wait for the game data to be prepared, or cancel it."
-                : Import is null ? "Wait for the unpacking to finish, or cancel it." : "Wait for the copy to finish, or cancel it.";
+            Say(Preparing ? "Wait for the game data to be prepared, or cancel it."
+                : Import is null ? "Wait for the unpacking to finish, or cancel it." : "Wait for the copy to finish, or cancel it.");
             return null;
         }
         if (!CanPlay)
         {
-            Notice = Folder is null ? "Choose the game folder first." : "Not a game folder the game can open: " + Describe(Folder);
+            Say(Folder is null ? "Choose the game folder first." : "Not a game folder the game can open: " + Describe(Folder), LauncherTrouble.Folder);
             return null;
         }
-        Notice = null;
+        Say(null);
         return Settings.WithGameFolder(Folder!);
     }
 
-    /// <summary>Every setting but the monitor (ARC-UI-5789) and the HD fonts (ARC-UI-6532) back to its default; the host writes the defaults over the file (<see cref="LauncherSettingsFile.Reset"/>)
-    /// and reports with <see cref="ResetDone"/>. The shown folder stays, to be stored again by Play.</summary>
+    /// <summary>Every setting but the game folder, the monitor (ARC-UI-5789) and the choices of HD back to its default; the host writes the defaults over the file (<see cref="LauncherSettingsFile.Reset"/>)
+    /// and reports with <see cref="ResetDone"/>. The shown folder stays too, for Play to store.</summary>
     public LauncherSettings Reset() => Settings = LauncherSettings.DefaultsKeeping(Settings);
 
     /// <summary>ARC-DEV-074: no <c>innoextract</c> on this machine; the install option cannot start (nothing was picked yet).</summary>
     public void InstallToolMissing()
     {
-        Notice = "Installing from the GOG installer needs the free innoextract tool, which was not found. "
+        Say("Installing from the GOG installer needs the free innoextract tool, which was not found. "
                  + (OperatingSystem.IsMacOS() ? "Install it with: brew install innoextract" : OperatingSystem.IsWindows() ? "Install innoextract and put it on PATH." : "Install the innoextract package of your system.")
-                 + " Then open this screen again, or unpack the installer by hand as the alpha instructions say.";
+                 + " Then open this screen again, or unpack the installer by hand as the alpha instructions say.", LauncherTrouble.Installer);
     }
 
     /// <summary>ARC-DEV-074: the unpack of <paramref name="installer"/> into <paramref name="target"/> starts; false (and nothing changes)
@@ -189,8 +196,8 @@ public sealed class LauncherScreen
         ArgumentNullException.ThrowIfNull(target);
         if (Busy) return false;
         Busy = true;
-        Install = (installer, target);
-        Notice = "Checking the installer…";
+        (Install, InstallAt) = ((installer, target), null);
+        Say("Checking the installer…");
         return true;
     }
 
@@ -198,7 +205,8 @@ public sealed class LauncherScreen
     {
         ArgumentNullException.ThrowIfNull(progress);
         if (!Busy) return;
-        Notice = Describe(progress);
+        InstallAt = progress;
+        Say(Describe(progress));
     }
 
     /// <summary>The unpack ended: a verified folder becomes the folder Play opens (stored by Play like any chosen folder); anything else
@@ -212,9 +220,9 @@ public sealed class LauncherScreen
         if (result.Succeeded && result.Folder is { Ready: true } folder)
         {
             UseFolder(folder);
-            Notice = $"Unpacked the GOG installer into {folder.Path}; the folder is chosen. Press Play to start.";
+            Say($"Unpacked the GOG installer into {folder.Path}; the folder is chosen. Press Play to start.");
         }
-        else Notice = Describe(result, target);
+        else Say(Describe(result, target), result.Status == GogInstallStatus.Cancelled ? LauncherTrouble.None : LauncherTrouble.Installer);
     }
 
     /// <summary>ARC-DEV-3515, ARC-DEV-3519: what the player does for "Install from Steam…"; it names nothing of the player's account.</summary>
@@ -242,7 +250,7 @@ public sealed class LauncherScreen
     {
         if (Busy) return;
         SteamGuideOpen = !SteamGuideOpen;
-        Notice = null;
+        Say(null);
         SteamRemark = "";
         SteamSay(SteamInstallStage.Waiting, SteamWaiting);
     }
@@ -264,7 +272,7 @@ public sealed class LauncherScreen
     {
         if (Busy) return;
         SteamSay(SteamInstallStage.Found, "Found the finished download.");
-        Notice = "Press \"Change…\" and pick a new or empty folder to copy the game into, then \"Import the download\".";
+        Say("Press \"Change…\" and pick a new or empty folder to copy the game into, then \"Import the download\".");
     }
 
     /// <summary>ARC-DEV-3519: a look at Steam's download folders in words; true when the screen changed.</summary>
@@ -289,7 +297,8 @@ public sealed class LauncherScreen
         {
             // An older remark (a download not found, a copied command) is out of date.
             changed |= Notice is not null || SteamRemark.Length > 0;
-            (Notice, SteamRemark) = (null, "");
+            Say(null);
+            SteamRemark = "";
         }
         return changed;
     }
@@ -303,7 +312,7 @@ public sealed class LauncherScreen
     public void SteamConsoleOpened(bool opened)
     {
         if (Busy) return;
-        Notice = null;
+        Say(null);
         SteamRemarkFailed = !opened;
         SteamRemark = opened ? "Asked Steam to open its console."
             : "Steam could not be opened from here. Start Steam with the -console option, or open " + SteamDepot.ConsoleUri + " in a browser.";
@@ -312,7 +321,7 @@ public sealed class LauncherScreen
     public void SteamCommandCopied()
     {
         if (Busy) return;
-        Notice = null;
+        Say(null);
         SteamRemarkFailed = false;
         SteamRemark = "Copied \"" + SteamDepot.ConsoleCommand + "\". Paste it into the Steam console and press Enter.";
     }
@@ -322,8 +331,8 @@ public sealed class LauncherScreen
     {
         ArgumentNullException.ThrowIfNull(looked);
         if (Busy) return;
-        Notice = "No downloaded depot was found" + (looked.Count > 0 ? " (looked in " + string.Join("; ", looked) + ")" : "")
-                 + ". Finish the download first, or press \"My download is somewhere else…\" and pick the folder the console names.";
+        Say("No downloaded depot was found" + (looked.Count > 0 ? " (looked in " + string.Join("; ", looked) + ")" : "")
+                 + ". Finish the download first, or press \"My download is somewhere else…\" and pick the folder the console names.", LauncherTrouble.Steam);
     }
 
     /// <summary>ARC-DEV-3515: the copy of the download <paramref name="source"/> into <paramref name="target"/> starts; false (and nothing
@@ -334,8 +343,8 @@ public sealed class LauncherScreen
         ArgumentNullException.ThrowIfNull(target);
         if (Busy) return false;
         Busy = true;
-        Import = (source, target);
-        (Notice, SteamRemark) = (null, "");
+        (Import, ImportAt, SteamRemark) = ((source, target), null, "");
+        Say(null);
         _steamBefore = (SteamStage, SteamStatus);
         SteamSay(SteamInstallStage.Importing, "Checking the download…");
         return true;
@@ -345,6 +354,7 @@ public sealed class LauncherScreen
     {
         ArgumentNullException.ThrowIfNull(progress);
         if (!Busy || Import is null) return;
+        ImportAt = progress;
         SteamSay(SteamInstallStage.Importing, Describe(progress));
     }
 
@@ -385,7 +395,8 @@ public sealed class LauncherScreen
     {
         if (Busy) return false;
         Busy = Preparing = true;
-        Notice = Describe(new PrototypeProvisionProgress(PrototypeProvisionStage.Checking));
+        PreparingAt = null;
+        Say(Describe(new PrototypeProvisionProgress(PrototypeProvisionStage.Checking)));
         return true;
     }
 
@@ -393,7 +404,8 @@ public sealed class LauncherScreen
     {
         ArgumentNullException.ThrowIfNull(progress);
         if (!Busy || !Preparing) return;
-        Notice = Describe(progress);
+        PreparingAt = progress;
+        Say(Describe(progress));
     }
 
     /// <summary>The preparation ended. A success leaves the notice empty (the host starts the game); anything else is named in words and
@@ -402,13 +414,13 @@ public sealed class LauncherScreen
     {
         ArgumentNullException.ThrowIfNull(result);
         Busy = Preparing = false;
-        Notice = result.Succeeded ? null : Describe(result);
+        Say(result.Succeeded ? null : Describe(result), result.Status == PrototypeProvisionStatus.Cancelled ? LauncherTrouble.None : LauncherTrouble.GameData);
     }
 
     public void ResetDone(bool written)
     {
         if (written) FileStatus = LauncherSettingsReadStatus.Read;
-        Notice = written ? "Settings reset to the defaults." : "The settings file could not be written; the defaults apply to this start only.";
+        Say(written ? "Settings reset to the defaults." : "The settings file could not be written; the defaults apply to this start only.", written ? LauncherTrouble.None : LauncherTrouble.Settings);
     }
 
     /// <summary>The reason line.</summary>
