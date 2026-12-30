@@ -86,6 +86,50 @@ public sealed class QuestScenarioSlotUseRealDataTests
     }
 
     [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void The_scroll_for_a_thing_of_the_bag_identifies_it_for_the_points_that_were_told(RuleMode mode)
+    {
+        using var world = Open();
+        if (world is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var combat = world.StartRound();
+        world.NpcsAct = false;
+        world.StartAi();
+        world.Frames(5);
+        var session = world.Session;
+        session.SelectRules(mode);
+        combat.ToggleTurnBased();
+        combat.ToggleCombatMode();
+        for (var i = 0; !(session.QueryCombatRound() is { Actor.IsHero: true } && combat.HeroIdle); i++) { Assert.IsTrue(i < 80, "the hero's subturn"); world.Frames(1); }
+        var records = world.AimLive.Records!;
+        string Scroll() => Potion(world, n => n >= 0 && n < records.Length && records[n] is { Areas: { IsDefaultOrEmpty: false } areas } && SpellUiRules.TargetsInventory(areas[0].Targets), AreaItemUseFacts.ScrollType);
+        var (scroll, thing) = (Scroll(), world.Give(15100));
+        var points = session.QueryCombatRound()!.ActionPoints;
+
+        void Choose(string item)
+        {
+            world.AimLive.WindowIsOpen = true;
+            var used = world.ItemAim.UseInHand(item, AreaItemUseSource.UseIcon, shift: false);
+            Assert.AreEqual(AiItemUseStep.Targeting, used.Step, used.Message);
+            used.After!();
+        }
+        Choose(scroll);
+        world.AimLive.CloseCursor();
+        Assert.AreEqual((true, points), (world.Held().Contains(scroll), session.QueryCombatRound()!.ActionPoints), "a choice that is left takes nothing");
+
+        Choose(scroll);
+        var aim = world.ItemAim.Current!;
+        var pick = world.ItemAim.PickAt(aim, thing, null);
+        Assert.IsTrue(pick is { Test.Passes: true }, "the thing of the bag fits");
+        var told = world.ItemAim.Forecast(aim, thing, SpellLocation.None);
+        Assert.AreEqual(new AreaItemAimForecast(null, TurnBasedRules.CastSpellCost), told);
+        Assert.IsFalse(session.QueryItemIdentified(thing));
+        world.ItemAim.Press(pick, false, false);
+        Assert.IsTrue(session.QueryItemIdentified(thing), world.ItemAim.Last);
+        Assert.AreEqual((false, points - told!.Value.Cost), (world.Held().Contains(scroll), session.QueryCombatRound()!.ActionPoints), "the scroll is spent and the points are what was told");
+    }
+
+    [TestMethod, TestCategory("RealData")]
     public void A_use_in_a_round_costs_four_points_once_and_waits_for_the_hero_s_turn()
     {
         using var world = Open();
