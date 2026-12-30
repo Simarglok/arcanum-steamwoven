@@ -111,7 +111,7 @@ public sealed partial class QuestWorld
         {
             var at = grid.Chart.ToWorld(chart);
             var session = world.Session;
-            var placement = new ActorPlacement(session.QueryActor().Map, new(checked((int)at.X), checked((int)at.Y)), grid.State.Facing);
+            var placement = new ActorPlacement(session.QueryActor().Map, new(checked((int)at.X), checked((int)at.Y)), Actor.StandingDirection);
             if (session.QueryActor() != placement) session.PlaceActor(session.Version, placement);
         }
         public void Entered(MapEntry entry)

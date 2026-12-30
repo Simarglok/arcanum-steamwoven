@@ -158,6 +158,8 @@ public interface IAiHeroWalkWorld
     bool AttackWalkInReach(string target) => false;
     /// <summary>The attack's start (0x432700): the turn, the animation and the weapon's action points; null when the attack cannot start (unpaid, no art for the body): the run is killed.</summary>
     AiAttackSwing? HeroBeginAttack(string target) => null;
+    /// <summary>The attempt attack's turn (node 3 of goal 19): the settled hero faces the target at once and goes on facing it.</summary>
+    void HeroFaceAttack(string target) { }
     /// <summary>The hit step at the action frame (0x42A630): the viewer's resolution tests the reach again, hits through the session or lets the swing go by.</summary>
     void HeroAttackHit(string target) { }
     /// <summary>The repeat test (0x429760) after the swing: true when the hero attacks the target again.</summary>

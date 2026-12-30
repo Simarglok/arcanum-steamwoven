@@ -36,7 +36,7 @@ public partial class TerrainViewerApp
     private bool SubmitMapChange(GameSessionOwner owner, AreaMapTransfer transfer, AreaGridSession grid)
     {
         var interfaceClosed = false;
-        var result = AreaMapChange.Submit(owner, transfer, grid.State.Facing, map => _mapTransfers?.Destinations.ContainsKey(map) == true,
+        var result = AreaMapChange.Submit(owner, transfer, _worldActor.StandingDirection, map => _mapTransfers?.Destinations.ContainsKey(map) == true,
             MapLive((request, destination, moveList) =>
             {
                 if (!interfaceClosed) { interfaceClosed = true; AfterScriptTeleportAccepted(transfer); }
@@ -83,7 +83,7 @@ public partial class TerrainViewerApp
     {
         // ARC-MAGIC-038 (CP10, ledger TP4): the area portal is a teleport spell's request (flags 0x120: no wait orders, blank screen), the world map's landing the blank screen alone.
         // ARC-DEV-4527: the request, the ping and the followers' split are Arcanum.World's AreaMapChange.Land (the quest kit lands by the same call).
-        var landed = AreaMapChange.Land(owner, caller, flags, startRuntime, landing, grid.State.Facing, MapLive(), keepCombatMode ? _ => { } : LeaveFollowersCombatMode,
+        var landed = AreaMapChange.Land(owner, caller, flags, startRuntime, landing, _worldActor.StandingDirection, MapLive(), keepCombatMode ? _ => { } : LeaveFollowersCombatMode,
             effects =>
             {
                 // ARC-DEV-204 (B16, CP1): the landing's request blanks the screen at once; the ping or the load's end gives the draw back.
@@ -183,7 +183,7 @@ public partial class TerrainViewerApp
     {
         PutBackGameCursorItem("the hero was teleported"); // the area portal opens no window that would have done it
         BeginTransitionLoad();
-        _mapHandoff = new(_areaSession, CurrentAreaMap, target, grid.State.Facing, origin, grid.Chart.ToWorld(grid.State.CommittedCell), target,
+        _mapHandoff = new(_areaSession, CurrentAreaMap, target, _worldActor.StandingDirection, origin, grid.Chart.ToWorld(grid.State.CommittedCell), target,
             Companions: companions, MoveList: null, ChangeOfPlace: changeOfPlace, WithinMap: !changeOfPlace, Bodyless: bodyless);
         _lastLoad = LoadTransferAsync(next);
     }
@@ -213,7 +213,7 @@ public partial class TerrainViewerApp
 
     // The Crash Site's exterior and cave are both loaded: the destination is always ready, the open switches the coordinator's map, and
     // the payload carries the companions that follow (ARC-WORLD-017) and leaves the others where they stand.
-    private sealed class CaveChangeHost(TerrainViewerApp app, AreaGridSession grid) : IChangeOfPlaceHost
+    private sealed class CaveChangeHost(TerrainViewerApp app) : IChangeOfPlaceHost
     {
         public IReadOnlyList<AreaCompanion>? Carried { get; private set; }
 
@@ -230,10 +230,10 @@ public partial class TerrainViewerApp
 
         public ChangeOfPlaceArrival Arrive(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList)
         {
-            if (app._areaCompanions is not { } group) return new(request.Destination, grid.State.Facing, []);
+            if (app._areaCompanions is not { } group) return new(request.Destination, app._worldActor.StandingDirection, []);
             var carry = group.Carry(destination, request.Destination, moveList);
             Carried = carry.Carried;
-            return new(request.Destination, grid.State.Facing, [.. carry.Changes, .. app.BodylessFollowers(moveList).SelectMany(f => AreaCompanionGroup.Arrive(f, group.Map, destination, request.Destination))]);
+            return new(request.Destination, app._worldActor.StandingDirection, [.. carry.Changes, .. app.BodylessFollowers(moveList).SelectMany(f => AreaCompanionGroup.Arrive(f, group.Map, destination, request.Destination))]);
         }
 
         // The open is the coordinator's map switch; the scene swap follows once the run returns (ProcessAreaTransition). No step fails, so

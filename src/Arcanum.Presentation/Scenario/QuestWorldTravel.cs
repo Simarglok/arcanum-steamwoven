@@ -49,7 +49,7 @@ public sealed partial class QuestWorld
         var transfer = _transfers?.Pending ?? throw new InvalidOperationException("QUEST_NO_PENDING_TRANSFER");
         _transfers.Clear();
         if (transfer.SameMap) throw new InvalidOperationException("QUEST_SAME_MAP_TRANSFER_NOT_MODELLED");
-        var facing = ((AreaGridSession)Hero.Session!).State.Facing;
+        var facing = Hero.StandingDirection;
         AreaMapChangeCarry? carry = null;
         var live = new MapLive(this, (request, destination, moveList) =>
         {
