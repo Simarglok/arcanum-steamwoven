@@ -21,6 +21,8 @@ internal interface IViewerPadTurnPort : IViewerPadTargetMenuPort
     /// <summary>A new order replaces the walk to a door and the attack.</summary>
     void EndOrders(string why);
     void Walk(WalkRequest walk);
+    /// <summary>The game lets the hero leave combat mode now.</summary>
+    bool MayLeaveCombat { get; }
 }
 
 /// <summary>
@@ -46,6 +48,7 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     private (object, (long, long), int, long, (long, long)?, AreaObjectKey?, ObjectPressAnswer, HitLocation, bool)? _plannedFor;
     private (object, (long, long), int, long, bool)? _reachFor;
     private double _plannedAt, _now, _goesUntil;
+    private bool _mayLeave;
     private PadTurn? _turn;
     private PadTurnSearch? _search;
     private PadGroundArea? _reach;
@@ -104,7 +107,7 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         if (now < _goesUntil && world.Target is { Body: var body } && AwayFrom(Roomy, body) is var way && way != default) client.MoveView(world.Ground(way) * (float)Math.Min(1, passed * 12));
         _turn ??= client.PlanTurn(world.Unseen);
         var stamp = (session, hero, round.ActionPoints, round.Turn, Choice.Marker, world.Meant?.Thing.Key, world.Meant?.Answer ?? default, Choice.Part, Choice.Walks);
-        if (_plannedFor != stamp || Math.Abs(now - _plannedAt) >= AskAgain) { (_plannedFor, _plannedAt) = (stamp, now); Choice.Plan(_turn); }
+        if (_plannedFor != stamp || Math.Abs(now - _plannedAt) >= AskAgain) { (_plannedFor, _plannedAt, _mayLeave) = (stamp, now, client.MayLeaveCombat); Choice.Plan(_turn); }
         Search((session, hero, round.ActionPoints, round.Turn, Choice.Walks));
         Show(round.ActionPoints, hero);
     }
@@ -151,7 +154,7 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
             // Smaller than the cells, so that they are told apart.
             Way = plan is null ? [] : [.. plan.Way.Select((cell, i) => (world.GroundBoxOf(cell, .6), i < (last ?? plan.Walked)))],
             Takes = Math.Min(points, last is not null ? Choice.NearerTakes : plan is null ? 0 : plan.WayCost + plan.BlowCost),
-            Foes = Foes().Any(foe => foe.Key != world.Target?.Key), Aims = aims, Attacks = attacks && Choice.MayAct && Choice.Word.Acts,
+            Foes = Foes().Any(foe => foe.Key != world.Target?.Key), Aims = aims, MayLeave = _mayLeave, Attacks = attacks && Choice.MayAct && Choice.Word.Acts,
         };
     }
 

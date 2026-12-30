@@ -124,6 +124,13 @@ public sealed class PadTarget(PadTargetWeights? weights = null)
         return true;
     }
 
+    /// <summary>What <see cref="Step"/> goes over: in combat mode the living, and everything where none of them is near.</summary>
+    public static IReadOnlyList<PadNearThing> StepsOver(IReadOnlyList<PadNearThing> near, bool combat)
+    {
+        ArgumentNullException.ThrowIfNull(near);
+        return combat && near.Where(thing => thing is { Kind: PadNearKind.Person, Dead: false }).ToArray() is { Length: > 0 } living ? living : near;
+    }
+
     /// <summary>The player lets the target go: none is faced until he moves the hero.</summary>
     public void Drop((long X, long Y) hero)
     {

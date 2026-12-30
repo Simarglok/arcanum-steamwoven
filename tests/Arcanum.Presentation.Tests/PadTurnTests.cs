@@ -61,6 +61,8 @@ public sealed partial class PadTurnTests
         public PadTurn Plan { get; }
         /// <summary>The player does not see the foe.</summary>
         public bool FoeUnseen { get; set; }
+        /// <summary>Somebody else whom the player does not see stands here.</summary>
+        public CellCoord? Hidden { get; set; }
         /// <summary>What a blow takes from the foe.</summary>
         public int Damage { get; init; }
         public CellCoord FoeCell { get; }
@@ -83,7 +85,7 @@ public sealed partial class PadTurnTests
             Session.PlaceActor(Session.Version, new(Session.QueryActor().Map, Start, NeighborDirection.XPlus));
             if (bow) Wield(CombatSkill.Bow, range);
             ground ??= new();
-            _actor.AreaOccupancy = () => new AreaOccupancy([], [FoeCell]);
+            _actor.AreaOccupancy = () => new AreaOccupancy([], Hidden is { } cell ? [FoeCell, cell] : [FoeCell]);
             _actor.Configure(ground.Steps(), SimulationTime.At(0), StepDuration.Of(1, 4), chart: new AreaChart(0, 0, Start, "TEST"), start: Start);
             _live = new QuestHeroLive(Session, _actor, name => name == "thing" ? Cells(4) : name == _f.A ? FoeCell : null, _ => false, advance => { if (!fast) Round!.ObserveRunSteps(advance); }) { AttackPorts = this, AttackGoal = () => _goal, FastTurnBased = fast };
             _live.UseGait(run ? MovementGait.Run : MovementGait.Walk);
@@ -104,7 +106,7 @@ public sealed partial class PadTurnTests
             blows.Combat = _f.Combat;
             blows.Cells = new() { [FoeKey] = FoeCell };
             blows.Critter = key => key == FoeKey ? Target : null;
-            Plan = new(_live, _live.Adapter, _strikes, () => FoeUnseen ? [(FoeKey, FoeCell)] : []);
+            Plan = new(_live, _live.Adapter, _strikes, () => FoeUnseen ? [(FoeKey, FoeCell)] : Hidden is { } cell ? [(FoeKey with { SourceIndex = 999 }, cell)] : []);
 
             Session.SetCombatMode(Session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
             Assert.AreEqual(GameSessionDisposition.Changed, Session.StartCombatRound(Session.Version, _world).Disposition);
