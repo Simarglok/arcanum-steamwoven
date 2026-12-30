@@ -163,6 +163,11 @@ public partial class ViewerToolsApp
                     lives.Add(other.Combat!.Target);
                     session.ApplyDamage(session.Version, other.Combat.Target, new LifeDamage { HitPoints = 1000 });
                 }
+                // Whether the map has a thing to take in view goes by the size of the view, so one of the hero's own lies at his feet.
+                var own = TechSmokeGive(await TechSmokeDataAsync(), 15100);
+                PadTurnRequire(_inventoryHost.GridMoveItem(session, own, _areaKitGridMove) is { } facts
+                    && session.DropHeroItem(session.Version, own, facts, _inventoryHost.ItemScripts(session), ItemTriggersNow()) is { Disposition: GameSessionDisposition.Changed, DeclinedBy: null }, $"{look}: the hero drops a thing");
+                SyncAreaInventory();
                 ResetAreaRoofs(); PublishWorldSelection(); _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
                 await Go(4);
                 // Under the Steamwoven rules a foe in sight may have begun the round himself.
@@ -331,10 +336,11 @@ public partial class ViewerToolsApp
                 PadTurnRequire(_pad.Layers.Top is PadWorldPage, $"{look}: after the fight the world: {State()}");
                 done.Add($"{look}: {shaded} cells shaded, {turns} turns, {blows} blows, {nearer} times nearer, {string.Join(", ", used.Where(use => use.Key.Look == look).Select(use => $"{use.Key.Goal} {use.Value}"))}");
             }
-            // The things around are few and one that is taken is gone, so each is asked once for a rule mode.
+            foreach (var (by, fast) in new[] { (RuleMode.Steamwoven, false), (RuleMode.Original, true), (RuleMode.Original, false), (RuleMode.Steamwoven, true) })
+                PadTurnRequire(used.ContainsKey(($"{by} {(fast ? "fast" : "normal")}", HeroClickGoal.Pickup)), $"{by} fast={fast}: a thing is taken in the round, used {string.Join(", ", used)}");
+            // The bodies and chests around are few, so one is asked once for a rule mode.
             foreach (var by in new[] { RuleMode.Steamwoven, RuleMode.Original })
-                foreach (var goal in new[] { HeroClickGoal.Pickup, HeroClickGoal.UseContainer })
-                    PadTurnRequire(used.Keys.Any(use => use.Goal == goal && use.Look.StartsWith(by.ToString(), StringComparison.Ordinal)), $"{by}: {goal} in a round, used {string.Join(", ", used)}");
+                PadTurnRequire(used.Keys.Any(use => use.Goal == HeroClickGoal.UseContainer && use.Look.StartsWith(by.ToString(), StringComparison.Ordinal)), $"{by}: a body or a chest is searched in the round, used {string.Join(", ", used)}");
             GD.Print("native-smoke pad-turn PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Done = done }));
         }
         finally
