@@ -83,12 +83,13 @@ public sealed class PadHudMessages
     public const int Most = 3;
     private const double LeastSeconds = 4, LettersASecond = 18;
 
-    private readonly List<(string Text, double Until)> _shown = [];
+    private readonly List<(string Text, double Until, bool Seen)> _shown = [];
     private readonly List<AreaMessageEntry> _told = [];
     // What came while the HUD did not stand and nothing else could tell it, the oldest first.
     private readonly List<string> _waiting = [];
     private AreaMessageEntry? _newest;
-    private int _posts;
+    private int _posts, _clears;
+    private double _last;
 
     public IReadOnlyList<string> Shown { get; private set; } = [];
 
@@ -106,14 +107,15 @@ public sealed class PadHudMessages
     public void Step(AreaMessageLog log, double seconds, string? notice = null, bool stands = true, bool waits = false)
     {
         ArgumentNullException.ThrowIfNull(log);
-        var changed = _shown.RemoveAll(message => message.Until <= seconds) > 0;
+        var changed = false;
+        // Only a log that was emptied takes its messages along, also when the next game has posted since.
+        if (_clears != log.Clears) { changed = _shown.Count > 0; _shown.Clear(); _waiting.Clear(); (_newest, _clears) = (null, log.Clears); }
+        // What the HUD showed when it went, as at the end of a talk that a trade follows, keeps the time it has left.
+        for (var i = 0; !stands && i < _shown.Count; i++) if (_shown[i].Seen) _shown[i] = _shown[i] with { Until = _shown[i].Until + seconds - _last };
+        _last = seconds;
+        changed |= _shown.RemoveAll(message => message.Until <= seconds) > 0;
         void Take(AreaMessageEntry entry) { if (waits || _waiting.Count > 0) Wait(entry); else Add(TextOf(entry), seconds); }
-        if (log.Count == 0)
-        {
-            // Only a log that was emptied takes its messages along; what was told stays beside a log that is empty still.
-            if (_newest is not null) { changed |= _shown.Count > 0; _shown.Clear(); _waiting.Clear(); }
-            (_newest, _posts) = (null, log.Posts);
-        }
+        if (log.Count == 0) (_newest, _posts) = (null, log.Posts);
         else if (log.Posts != _posts)
         {
             var (history, posts) = (log.History, log.Posts - _posts);
@@ -134,11 +136,16 @@ public sealed class PadHudMessages
         }
         for (; stands && _waiting.Count > 0 && _shown.Count < Most; _waiting.RemoveAt(0)) { Add(_waiting[0], seconds); changed = true; }
         if (_shown.Count > Most) _shown.RemoveRange(0, _shown.Count - Most);
+        for (var i = 0; stands && i < _shown.Count; i++) _shown[i] = _shown[i] with { Seen = true };
         if (changed) Shown = [.. _shown.Select(message => message.Text)];
     }
 
-    /// <summary>Forgets what waits: the original's message window tells it now.</summary>
-    public void Forget() => _waiting.Clear();
+    /// <summary>Nothing waits any more: the original's message window tells it now.</summary>
+    public void Forget()
+    {
+        _waiting.Clear();
+        for (var i = 0; i < _shown.Count; i++) _shown[i] = _shown[i] with { Seen = false };
+    }
 
     private void Wait(AreaMessageEntry entry)
     {
@@ -150,7 +157,7 @@ public sealed class PadHudMessages
     private void Add(string text, double seconds)
     {
         _shown.RemoveAll(message => message.Text == text);
-        if (text.Length > 0) _shown.Add((text, seconds + SecondsFor(text)));
+        if (text.Length > 0) _shown.Add((text, seconds + SecondsFor(text), false));
     }
 
     private static string TextOf(AreaMessageEntry entry) => string.Join(" ", new[] { entry.Title, entry.Line, entry.Detail }.Where(part => part.Length > 0));

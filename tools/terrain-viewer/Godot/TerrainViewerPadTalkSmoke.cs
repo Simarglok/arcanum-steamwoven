@@ -143,6 +143,7 @@ public partial class ViewerToolsApp
         require(talk.Options.Count == 5, $"the talk of the picture has five answers: {talk.Options.Count} {talk.Failure}");
         // By day, and as far from each other as people who talk are.
         AreaSmokePlace(_mapTransfers!.Map, AreaSmokeStandable(_mapTransfers.Map, PadTalker().HomeOrigin, 2));
+        ((IPadWorldHost)this).CentreView(); await frames(2);
         for (var hour = 0; hour < 24 && _areaAmbient!.Clock.Hour != 13; hour++) { _areaAmbient.AdvanceHours(1, AmbientSector()); LogAreaEvents(_areaAmbient); }
         PushAreaAmbient(); await frames(4);
         _conversationSpeaker = PadTalker().Speaker;

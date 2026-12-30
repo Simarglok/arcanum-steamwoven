@@ -60,7 +60,11 @@ public partial class ViewerToolsApp
         foreach (var text in told) PostMessage(AreaMessageEntry.Text(AreaMessageKind.Plain, text), "pad smoke");
         // Longer than any message stands.
         for (var i = 0; i < 10; i++) await press(JoyButton.Misc1);
-        EndConversation(); await frames(3);
+        // As a trade opens: the talk is over, the pad has seen the world, and in the same frame a window covers it for longer than a message stands.
+        EndConversation(); SyncControllerPrompts(); OpenInventory();
+        for (var i = 0; i < 10; i++) await press(JoyButton.Misc1);
+        require(InventoryOpen && !_pad.Hud.Stands, $"{look}: a window after the talk: {StackText()}");
+        await press(JoyButton.B); await frames(3);
         require(_pad.Layers.Top is PadWorldPage && _pad.Hud.Stands && told[..PadHudMessages.Most].All(text => PadHudTexts.Contains(text, StringComparison.Ordinal)), $"{look}: what came in the talk is told after it: {PadHudTexts}");
         for (var i = 0; i < 10; i++) await press(JoyButton.Misc1); // six seconds: the time of the first three, not of the last
         require(PadHudTexts.Contains(told[^1], StringComparison.Ordinal) && !PadHudTexts.Contains(told[0], StringComparison.Ordinal), $"{look}: the last one had to wait, the first one is not told twice: {PadHudTexts}");

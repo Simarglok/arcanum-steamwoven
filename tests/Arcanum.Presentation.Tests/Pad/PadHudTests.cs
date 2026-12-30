@@ -218,11 +218,11 @@ public sealed class PadHudTests
         var (log, messages) = (new AreaMessageLog(), new PadHudMessages());
         void Talk(double at) => messages.Step(log, at, stands: false, waits: true);
         void Post(string text, double at) => log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, text), (long)(at * 1000));
-        Post("Before.", 0); messages.Step(log, 0);
+        messages.Step(log, 0);
         for (var i = 1; i <= 4; i++) { Post("Message " + i, i); Talk(i); }
         messages.Tell(AreaMessageEntry.Text(AreaMessageKind.Hover, "A line of a script.")); Talk(5);
         Talk(90);
-        Assert.IsEmpty(messages.Shown, "nothing tells it in the talk, and what stood there before is over");
+        Assert.IsEmpty(messages.Shown, "nothing tells it in the talk");
         // The trade after the talk covers the HUD: it goes on waiting, and what the page there tells is told.
         messages.Step(log, 95, "Message 1", stands: false);
         messages.Step(log, 100);
@@ -236,7 +236,30 @@ public sealed class PadHudTests
         Assert.IsEmpty(messages.Shown, "each is told once");
         Post("The strips tell this.", 200); Talk(200); messages.Forget(); messages.Step(log, 201);
         Assert.IsEmpty(messages.Shown);
-        Post("Another game.", 210); Talk(210); log.Clear(); messages.Step(log, 211);
+        Post("Another game.", 210); Talk(210); log.Clear(); Post("Loaded.", 211); messages.Step(log, 211);
+        CollectionAssert.AreEqual(new[] { "Loaded." }, messages.Shown.ToArray());
+    }
+
+    [TestMethod]
+    public void A_message_keeps_its_time_while_a_talk_or_the_trade_after_it_hides_the_hud()
+    {
+        var (log, messages) = (new AreaMessageLog(), new PadHudMessages());
+        messages.Step(log, 0);
+        log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, "Before."), 1000); messages.Step(log, 1);
+        log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, "You gain 90 experience."), 2000); messages.Step(log, 2, stands: false, waits: true);
+        messages.Step(log, 40, stands: false, waits: true);
+        // The talk is over and the window of the trade opens later in the same frame.
+        messages.Step(log, 41);
+        CollectionAssert.AreEqual(new[] { "Before.", "You gain 90 experience." }, messages.Shown.ToArray());
+        messages.Step(log, 41.1, stands: false);
+        messages.Step(log, 300, stands: false);
+        messages.Step(log, 300.1);
+        CollectionAssert.AreEqual(new[] { "Before.", "You gain 90 experience." }, messages.Shown.ToArray());
+        messages.Step(log, 300.1 + PadHudMessages.SecondsFor("You gain 90 experience."));
+        Assert.IsEmpty(messages.Shown);
+        // With the mouse in hand the original's window tells it, and its time runs.
+        log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, "Another."), 400_000); messages.Step(log, 400);
+        messages.Step(log, 401, stands: false); messages.Forget(); messages.Step(log, 430, stands: false); messages.Step(log, 431);
         Assert.IsEmpty(messages.Shown);
     }
 
