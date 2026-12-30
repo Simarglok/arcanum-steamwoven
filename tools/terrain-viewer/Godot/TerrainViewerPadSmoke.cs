@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>
-    /// The stage "pad" (--hero, the main map): "A Direct" with a simulated pad, whose button and stick events go the way of a real one. B leads back once out of each window the original draws and out of a choice of a target;
+    /// The stage "pad" (--hero, the main map): the gamepad interface with a simulated pad, whose button and stick events go the way of a real one. B leads back once out of each window the original draws and out of a choice of a target;
     /// the eight pages are gone through both ways, with the logbook and the quantity box in the pad's own picture; a talk is played by its own layer in both rule modes, with HD on and off. A sample layer is drawn on the canvas, hides the open window behind it, goes when a mouse or a key is in hand, leaves the window as it was, and comes back with its focus.
     /// The window is <see cref="PadWholeWindowAsync"/>'s. Another scheme gets no canvas. ARC_PAD_CAPTURE=PREFIX (with a window) saves the canvas at 1920 x 1080 and 1280 x 800.
     /// </summary>
