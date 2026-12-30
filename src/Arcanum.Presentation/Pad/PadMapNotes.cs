@@ -30,7 +30,7 @@ internal sealed class PadMapNotes
     private readonly PadPageFrame _frame;
     private readonly Func<IPadLayers> _layers;
     private readonly Func<bool> _writes;
-    private readonly PadChoicePage _menu;
+    private readonly PadShortListPage _menu;
     private int _open;
 
     /// <param name="writes">Whether notes can be written now.</param>
@@ -48,6 +48,7 @@ internal sealed class PadMapNotes
         public void Open(IPadPage page) => layers().Open(page);
         public double Filled(string row) => layers().Filled(row);
         public void Close(string id) => layers().Close(id);
+        public bool IsOpen(string id) => layers().IsOpen(id);
     }
 
     public bool Writes => _writes();
@@ -75,7 +76,7 @@ internal sealed class PadMapNotes
         _layers().SetFocus(_menu.Layer.Id, Change);
     }
 
-    private IReadOnlyList<PadChoice> Choices() => _port.Notes.FirstOrDefault(note => note.Id == _open) is not { } note ? [] :
+    private IReadOnlyList<PadShortListEntry> Choices() => _port.Notes.FirstOrDefault(note => note.Id == _open) is not { } note ? [] :
     [
         new(new(Change, "Change the text"), () => _frame.Tell(_port.Write(note.PixelX, note.PixelY) ?? string.Empty)),
         new(new("remove", "Remove the note"), () => { _port.Remove(note.Id); _frame.Tell(string.Empty); }),

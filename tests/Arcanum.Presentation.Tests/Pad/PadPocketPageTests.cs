@@ -72,6 +72,13 @@ public sealed class PadPocketPageTests
             var (game, _, _, pad) = Open();
             return new("pocket", pad, () => string.Join(", ", game.Orders), () => { });
         };
+        yield return () =>
+        {
+            var (game, _, _, pad) = Open();
+            pad.Press(A).Wait(.5);
+            Assert.AreEqual(typeof(PadQuestionPage), pad.Stack.Top.GetType());
+            return new("question before an attempt", pad, () => string.Join(", ", game.Orders), () => { });
+        };
     }
 
     private static PadElement The(IPadPage page, string id) => page.Elements().Single(element => element.Id == id);

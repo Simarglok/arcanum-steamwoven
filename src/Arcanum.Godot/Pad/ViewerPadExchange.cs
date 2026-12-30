@@ -50,7 +50,7 @@ internal class ViewerPadExchange(IViewerPadPagesHost client, PadPageFrame frame,
         var answers = Client.HeroItems.Answers;
         answers.Begin();
         // In the window of trade the game posts what a script printed; in a search it stands nowhere else.
-        Act(window, () => window.Exchange(order, item, slot), words: () => window.CurrentView is not { } after ? string.Empty : companions ? words(after, answers) : PadExchangeWords.WithPrinted(words(after, answers), answers));
+        Act(window, () => window.Exchange(order, item, slot), words: () => window.CurrentView is not { } after ? companions ? string.Empty : PadExchangeWords.WithPrinted(string.Empty, answers) : companions ? words(after, answers) : PadExchangeWords.WithPrinted(words(after, answers), answers));
         // The page itself tells what was taken and what stays; a line of the game about one of the things does not take its place.
         if (order == PadExchangeOrder.TakeAll) Answered();
     }
