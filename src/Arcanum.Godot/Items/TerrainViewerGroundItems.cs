@@ -22,6 +22,8 @@ public partial class TerrainViewerApp
     private protected Dictionary<AreaObjectKey, AreaDrawCommand> _groundBodies = [];
     private Dictionary<AreaVisualKey, AreaVisualRecord> _extraVisuals = [];
     private protected Dictionary<AreaObjectKey, (string Entity, CellCoord Cell, AreaObjectRecord Row)> _groundOnly = [];
+    // The summoned creatures that stand on the shown map and are not drawn yet; only the pick reads them.
+    private protected readonly Dictionary<AreaObjectKey, (AreaDrawCommand Command, AreaObjectRecord Row)> _unseenBodies = [];
     private protected object? _groundStamp;
     // The rows of what lies here without a row of map data, from the prototypes of the module's content.
     private AreaGroundRows? _groundRows;
@@ -124,6 +126,7 @@ public partial class TerrainViewerApp
         if (_readyArea is not { } area || _areaSession is not { } session || !AttackMapActive && !InventoryActive)
         {
             _groundStamp = null;
+            _unseenBodies.Clear();
             if (_groundBodies.Count == 0) return false;
             _groundBodies = []; _groundOnly = [];
             return true;
@@ -239,12 +242,13 @@ public partial class TerrainViewerApp
         AddCreatedObjectBodies(area, bodies, only, Frame);
         // ARC-DEV-370 (E1-c2): the critters the session created, drawn from their prototypes' art and picked like map NPCs.
         lap?.Step("critters");
+        _unseenBodies.Clear();
         AddCreatedCritterBodies(area, frames, bodies, only);
         // A creature that lies when its body is first read is posed by the next sync of the fallen bodies.
         if (_bodies.AddOutsideBodies(area, session, bodies)) _fallen.RecheckFallenBodies();
         _groundBodies = bodies; _groundOnly = only;
         // A placed item without a row of this map is named and picked under its own key.
-        if (_hoverIndex is { } index && ReferenceEquals(_hoverIndexArea, area)) foreach (var placed in only.Values) index.Admit(placed.Item3, placed.Item1);
+        if (_hoverIndex is { } index && ReferenceEquals(_hoverIndexArea, area)) { foreach (var placed in only.Values) index.Admit(placed.Item3, placed.Item1); foreach (var unseen in _unseenBodies.Values) index.Admit(unseen.Row); }
         _groundStamp = stamp;
         return true;
     }
