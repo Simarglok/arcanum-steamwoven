@@ -13,9 +13,9 @@ public sealed class AreaOrderVoiceTests
 {
     private const string Module = "module";
 
-    private static BroadcastKeywords Words() => new([("hold", CompanionOrderType.Wait), ("come", CompanionOrderType.Follow), ("near", CompanionOrderType.StayClose),
+    private static BroadcastKeywords Words() => new([("hold", CompanionOrderType.Wait), ("come", CompanionOrderType.Follow), ("join up", CompanionOrderType.Follow), ("near", CompanionOrderType.StayClose),
         ("far", CompanionOrderType.SpreadOut), ("go", CompanionOrderType.WalkHere), ("hit", CompanionOrderType.Attack), ("stop", CompanionOrderType.BackOff)])
-        { Presets = ["#go", "#hit", "#near", "#far", "#stop", "come"] };
+        { Presets = ["#go", "#hit", "#near", "#far", "#stop", "Join up"] };
 
     private static (AreaOrderVoice Voice, SleepSpeechFilter Filter) Voice()
     {
@@ -33,7 +33,7 @@ public sealed class AreaOrderVoiceTests
         var voice = new AreaOrderVoice(_ => (AreaBroadcastKeywordsStatus.Ready, Words(), ""), _ => throw new AssertFailedException("filter read"));
         foreach (var (request, original, steamwoven) in new[]
         {
-            (All(CompanionOrderType.WalkHere), "#go", "go"), (All(CompanionOrderType.BackOff), "#stop", "stop"), (All(CompanionOrderType.Follow), "#come", "come"),
+            (All(CompanionOrderType.WalkHere), "#go", "go"), (All(CompanionOrderType.BackOff), "#stop", "stop"), (All(CompanionOrderType.Follow), "#Join up", "Join up"),
             (new(CompanionOrderType.Wait, CompanionOrderAddressing.Portrait, [], "a", "Wait"), "Virgil Wait", "Virgil Wait"),
         })
             foreach (var (profile, said) in new[] { (Original, original), (Steamwoven, steamwoven) })
@@ -48,8 +48,8 @@ public sealed class AreaOrderVoiceTests
     public void The_key_that_names_nobody_is_said_and_goes_out_as_its_text()
     {
         var spoken = Voice().Voice.Speak(Module, All(CompanionOrderType.None), false, false, Original, _ => null);
-        Assert.AreEqual("come", spoken.Text);
-        Assert.AreEqual((CompanionOrderAddressing.Text, "come"), (spoken.Request!.Addressing, spoken.Request.Text));
+        Assert.AreEqual("Join up", spoken.Text);
+        Assert.AreEqual((CompanionOrderAddressing.Text, "Join up"), (spoken.Request!.Addressing, spoken.Request.Text));
         Assert.AreEqual(0, CompanionOrderRules.TypedReceivers([new("a", "Virgil", 1)], spoken.Request.Text!, spoken.Request.Keywords!).Count);
     }
 
@@ -89,7 +89,8 @@ public sealed class AreaOrderVoiceTests
         var words = Words();
         for (var index = 0; index < CompanionOrderRules.Presets; index++)
             Assert.AreEqual(words.Presets[index], words.EverybodyText(CompanionOrderRules.Preset(index, Original).Type));
-        Assert.AreEqual("#come", words.EverybodyText(CompanionOrderType.Follow), "F6 of Steamwoven: the keyword after the sign");
+        Assert.AreEqual("#Join up", words.EverybodyText(CompanionOrderType.Follow), "F6 of Steamwoven: its own text after the sign");
+        Assert.AreEqual("#come", new BroadcastKeywords(words.Entries) { Presets = ["", "", "", "", "", "other"] }.EverybodyText(CompanionOrderType.Follow), "a text of F6 that is no such word: the first keyword");
         Assert.AreEqual("", words.EverybodyText(CompanionOrderType.Curse), "a type without a word");
     }
 

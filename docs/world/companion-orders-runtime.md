@@ -184,13 +184,13 @@ The viewer's one way out is `IssueAreaOrder`: the typed line, F1 to F6, the port
 
 - **The hero says it** (ARC-UI-6895, [R6895](../research/ledger/ARC-UI-6895.md)): the text of every order stands as a green bubble over him before the followers answer, also when it reaches
   nobody. A second order replaces the first one's bubble. Nothing is written to the message window.
-- **The text**: of a key the message 500 to 505 of the player's `mes\broadcast.mes`; of a menu row the follower's name and the row's label; of F6 in Steamwoven the keyword of "follow". The
+- **The text**: of a key the message 500 to 505 of the player's `mes\broadcast.mes`; of a menu row the follower's name and the row's label; of F6 in Steamwoven the same message 505 when it is a word for "follow", else the first such keyword. The
   gamepad's orders have the same texts. Without the line or the file there is no bubble and the order goes out as before (F6 of the Original rules is not sent without the file: it is nothing but its text).
 - **The `#`** a text begins with is shown in Original and left out of the bubble in Steamwoven (`OrderBubbleShowsMark`); the followers read the same text.
 - **F6 of the Original rules** is said, goes out as its text and reaches nobody.
 - **Awake hero**: a preset or a menu row goes on unchanged; a typed line gets its order words.
-- **Unconscious or sleeping hero**: the order becomes the text the original would send (the preset of `mes\broadcast.mes` 500 to 505 with that meaning; for F6 of Steamwoven `#` and the
-  keyword of "follow"; for a menu row the follower's name and the row's label), passes the filter and is read as typed text. With the installed words a preset then gives each follower in
+- **Unconscious or sleeping hero**: the order becomes the text the original would send (the preset of `mes\broadcast.mes` 500 to 505 with that meaning; for F6 of Steamwoven `#` and its
+  word for "follow"; for a menu row the follower's name and the row's label), passes the filter and is read as typed text. With the installed words a preset then gives each follower in
   reach an order of no type (its AI pass only), and a menu row reaches nobody. Both rule modes alike; F6 no longer calls waiting followers.
 - **One counter**: the filter's letters go on from one order to the next, whoever sent it.
 - Without a needed file (order words, sleep words) such an order is not sent and the HUD says why.

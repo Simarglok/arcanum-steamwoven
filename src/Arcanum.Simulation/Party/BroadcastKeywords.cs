@@ -34,12 +34,13 @@ public sealed class BroadcastKeywords
 
     /// <summary>
     /// The text of an order of <paramref name="type"/> to everybody: the preset whose key gives it (<see cref="CompanionOrderRules.Preset"/>; type none is F6 of the Original rules,
-    /// whose installed text names nobody), else (F6 of the Steamwoven rules) <c>#</c> with the first keyword of the type. Empty when the player's file has no such line.
+    /// whose installed text names nobody), else (F6 of the Steamwoven rules) <c>#</c> with that same text of F6 when it is a word of the type, or with the first keyword of the type. Empty when the player's file has no such line.
     /// </summary>
     public string EverybodyText(CompanionOrderType type)
     {
         for (var index = 0; index < CompanionOrderRules.Presets; index++)
             if (CompanionOrderRules.Preset(index, CompanionOrderRuleProfile.Original).Type == type) return index < Presets.Count ? Presets[index] : "";
+        if (Presets.Count == CompanionOrderRules.Presets && Lookup(Presets[^1]) == type) return "#" + Presets[^1];
         return _entries.FirstOrDefault(entry => entry.Type == type).Word is { Length: > 0 } word ? "#" + word : "";
     }
 
