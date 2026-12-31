@@ -44,6 +44,8 @@ The quantity window asks in barter and for junk piles, a worn item can be staked
 
 All 114 HD town maps of the Arcanum module draw at least 98 % of what the original's tiles draw; two interiors are captured without their roofs ([ARC-RENDER-6765](../../rendering/hd-world-town-map.md#rooms-under-closed-roofs-arc-render-6765)).
 
+The character sheet shows a companion without its name and without its armour's resistances ([#6867](https://github.com/Simarglok/arcanum-steamwoven/issues/6867), [#6865](https://github.com/Simarglok/arcanum-steamwoven/issues/6865)).
+
 The follower panel forgets after a restart whether it was hidden and how far it was scrolled (no issue, FP2).
 
 The Steamwoven interface's windows are the HD epics' ([#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446)).

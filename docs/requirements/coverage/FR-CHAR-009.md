@@ -10,7 +10,7 @@ The resistance changes of the race are read (ARC-MAGIC-1700) and a spell can cha
 
 ## Left
 
-The age change of an innate effect (no issue).
+The age change of an innate effect: the character sheet shows the age 20 for every race ([#6866](https://github.com/Simarglok/arcanum-steamwoven/issues/6866)).
 
 Race 11 stays out by decision (ARC-MAGIC-1631).
 
