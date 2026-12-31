@@ -262,6 +262,8 @@ public partial class TerrainViewerApp
             else _spellPane.Show(AreaSpellCasting.Known(_areaSession, _spellData?.Data), DiagnosticWeaponPane());
         }
         if (_spellTargeting is not null && (!SpellMapActive || TargetsDroppedByModal || ConversationOpen)) CancelSpellTargeting("a window opened or the map changed");
+        // The palette, which no longer sends a key's cancel ahead, drops the other cursors as it drops the spell's.
+        if (TargetsDroppedByModal && TargetCursorOpen) { CloseTargetCursor("a window opened"); RefreshAreaStatus(); }
         // Another map, actor or session rebuilds the host, which ends the goal through its own host first; no host ends it too.
         if (_spellGoal is not null && SpellCasterNow() is null) CancelSpellCast("the map changed");
         HeroCast.Tick();

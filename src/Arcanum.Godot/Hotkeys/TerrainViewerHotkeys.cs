@@ -1,4 +1,5 @@
 using Arcanum.Input;
+using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Hotkeys;
@@ -193,21 +194,22 @@ public partial class TerrainViewerApp
         if (planned is { Action: HotkeyItemAction.Use } waits && AnotherHasTheTurn && !session.Rules.Interface.QuickSlotClickIgnoresTurn) return UseItemFromSlot(waits.Item!, waits.TargetSelf);
         // 0x54FCF0: the item branch pops the dialog first, before it even tests that the hero still holds the item.
         EndDialogForHotkey();
+        // It takes the open cursor off as well (R6910-2); a use has its own way, which closes the window when no cursor is open.
+        if (planned is not { Action: HotkeyItemAction.Use }) LeaveCursorForSlot("a quick slot was pressed");
         if (planned is not { } plan) return "the item's facts do not read here";
         return plan.Action switch
         {
-            HotkeyItemAction.Wear => WearFromSlot(session, plan),
+            HotkeyItemAction.Wear => WearFromHotkey(session, plan.Item!, (EquipmentSlot)plan.WearSlot) ?? $"{plan.Item} worn",
             HotkeyItemAction.Use => UseSlotItem(plan.Item!, plan.TargetSelf),
             HotkeyItemAction.Hold => HoldItemOnGameCursor(plan.Item!, "hotkey") ?? $"{plan.Item} on the cursor: left-click a tile to throw it, right-click puts it back",
             _ => "nothing for this item",
         };
     }
 
-    // Every use of a quick slot takes the open cursor off first (0x54FCF0, R6910-2).
-    private string WearFromSlot(GameSessionOwner session, HotkeyItemPlan plan)
+    // PROJECT: the gamepad's choice of a target stays open under a slot that chooses none (docs/input/controller-schemes.md, the ten slots).
+    private void LeaveCursorForSlot(string why)
     {
-        CloseTargetCursor("a quick slot's item is worn");
-        return WearFromHotkey(session, plan.Item!, (EquipmentSlot)plan.WearSlot) ?? $"{plan.Item} worn";
+        if (_pad.Layers.Top is not PadChoicePage) CloseTargetCursor(why);
     }
 
     private HotkeyItemPlan? PlanItemHotkey(GameSessionOwner session, string item)
@@ -245,7 +247,7 @@ public partial class TerrainViewerApp
 
     private string ToggleProwlFromBar(GameSessionOwner session)
     {
-        CloseTargetCursor("prowling pressed"); // 0x579FA0 leaves the open mode for every skill but the repair
+        LeaveCursorForSlot("prowling pressed"); // 0x579FA0 leaves the open mode for every skill but the repair
         var result = session.ToggleHeroConcealment(session.Version);
         BindGaitPalette();
         return result.Disposition == GameSessionDisposition.Rejected ? $"prowl refused: {result.Failure}" : HeroConcealed ? "prowling" : "prowling off";

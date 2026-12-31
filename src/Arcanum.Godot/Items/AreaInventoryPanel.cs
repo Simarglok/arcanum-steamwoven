@@ -89,7 +89,7 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost, IPadEx
     public event Action<string>? UseRequested;
     /// <summary>ARC-MAGIC-1128: with <see cref="TargetPicking"/> a left press on an item of the own window names it as the spell's target (ledger IW44).</summary>
     public event Action<string>? ItemPicked;
-    /// <summary>ARC-MAGIC-1128: a right release in the window while a spell's cursor stands over it cancels the cursor.</summary>
+    /// <summary>ARC-MAGIC-1128: the gamepad's way back from the choice of an item cancels the cursor over the window.</summary>
     public event Action? PickCancelled;
     /// <summary>A right release on no item while the window picks a target: the game view gets it.</summary>
     public event Action? PickRightReleased;

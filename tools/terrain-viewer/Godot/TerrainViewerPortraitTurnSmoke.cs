@@ -152,6 +152,10 @@ public partial class ViewerToolsApp
                     fact($"{key} leaves {cursor} open", Open() && (mode != InterfaceMode.ItemTarget || session.Version == before), Seen());
                 }
                 Closes(cursor, () => !armed() && !TargetModeOpen(mode));
+                open();
+                var opened = Open();
+                foreach (var _ in new[] { 0, 1 }) ActivateHotkey(HotkeyEntry.ForSkill(SkillBarButton.Prowling), "smoke");
+                fact($"prowling from the number row closes {cursor}", opened && !armed() && !TargetModeOpen(mode) && TargetsMatchStack, $"opened {opened} {Seen()} '{_hotkeyNotice}'");
             }
 
             Turn(hero: false);

@@ -20,7 +20,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private protected string _combatModeNotice = "R toggles combat mode, a right click leaves it";
-    // A right press the world took (a macOS Ctrl+click, closing the spell cursor): its release does nothing more.
+    // A right press the world took (a macOS Ctrl+click): its release does nothing more.
     private bool _rightPressTaken;
     // ARC-DEV-201: the right press closed a window on a bar, so its release is no game-view release.
     private bool _rightPressPoppedWindow;

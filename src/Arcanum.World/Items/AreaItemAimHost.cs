@@ -109,7 +109,7 @@ public readonly record struct AreaItemAimForecast(CellCoord? WalksTo, int Cost)
 
 /// <summary>
 /// ARC-DEV-4455 (viewer rules slice S1b; ARC-DEV-365 T-g, ledger IA1–IA16): the item aiming cursor's host, moved out of the viewer so the quest kit runs the same code. An item the hero uses with no target and with
-/// OIF_NEEDS_TARGET opens the item target mode (16) with the mask of <see cref="AreaItemAiming.Mask"/>; a press picks and applies (the use at once or the item-use goals 39 and 41), a right press cancels (IA5), a
+/// OIF_NEEDS_TARGET opens the item target mode (16) with the mask of <see cref="AreaItemAiming.Mask"/>; a press picks and applies (the use at once or the item-use goals 39 and 41), a right click cancels (IA5), a
 /// press that finds nothing keeps the cursor open (IA6). Also here: the hero's item use world (0x462CC0), the trap devices (ARC-WORLD-124, ARC-WORLD-125) and the healing kit aimed at a critter (ARC-UI-1127, E8-g).
 /// The drawing, the pixel pick and the interface mode stay the viewer's, behind <see cref="IItemAimLive"/>. Caller-serialized.
 /// </summary>
