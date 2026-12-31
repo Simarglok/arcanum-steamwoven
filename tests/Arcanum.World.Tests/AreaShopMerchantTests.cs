@@ -95,16 +95,16 @@ public sealed partial class AreaShopMerchantTests
     private static MesFile Mes(string text) => MesFile.Parse(Encoding.ASCII.GetBytes(text)).File!;
 
     // Set 5 (the chest's) generates 25 coins and an axe (basic 4020).
-    private static AreaBarterData Data() => AreaBarterData.Create(Mes("{1}{A: 1,1}{2}{B: 1,1}{3}{C: 1,1}{4}{D: 1,1}{5}{Chest: 25,25 100,4020}"), null,
+    private static AreaBarterData Data(string? buy = null) => AreaBarterData.Create(Mes("{1}{A: 1,1}{2}{B: 1,1}{3}{C: 1,1}{4}{D: 1,1}{5}{Chest: 25,25 100,4020}"), buy is null ? null : Mes(buy),
         new Dictionary<int, CombatFields> { [KitSword] = Weapon(KitSword, 100), [Axe] = Weapon(Axe, 400), [AreaBarterData.GoldPrototype] = Gold() });
 
     private static AreaShopMap Shop() => AreaShopMap.From(new MapListEntry(5013, "ShopMap", new(31, 29)) { Type = MapListType.Shopping }, Map(), Read).Map!;
 
     // The new character's session on the shop map's start (as the viewer makes it: the kit hero, the shop map's runtime map and start).
-    private static GameSessionOwner Session(AreaShopMap map)
+    private static GameSessionOwner Session(AreaShopMap map, int swords = 1, int gold = 1000)
     {
         var hero = new SessionHeroDefinition(16086, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0,
-            null, null, 1000, [new SessionHeroKitItem(new(SessionItemType.Weapon, KitSword, 4100, 34100))]);
+            null, null, gold, [.. Enumerable.Repeat(new SessionHeroKitItem(new(SessionItemType.Weapon, KitSword, 4100, 34100)), swords)]);
         var load = new AreaHeroLoad(AreaHeroStatus.Ready, AreaStartingHero.Find("half-elf-male")!, hero, 2352, 0, null, "synthetic");
         return AreaTransitionCoordinator.CreateSession(ConversationSessionFixture.Clock, Guid.NewGuid(), Guid.NewGuid(),
             new(map.Start.X, map.Start.Y), map.RuntimeMap, load).Owner!;

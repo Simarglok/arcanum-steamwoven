@@ -124,7 +124,7 @@ modes ([rule modes](../world/rule-modes.md#registry), Technology row) and need n
 | A missing text is the shared missing-line text. | `null`; the host formats it. |
 
 One departure is an owner decision, not a bound: a product the installed table names wrongly is corrected at the read in both modes
-([DF8](data-fixes.md#schematic-products-df8), schematic 5040).
+([DF8 and DF9](data-fixes.md#schematic-products-df8), schematics 5040 and 5050).
 
 ## Installed original
 
