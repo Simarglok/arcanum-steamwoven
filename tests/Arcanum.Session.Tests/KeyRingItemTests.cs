@@ -292,13 +292,13 @@ public sealed class KeyRingItemTests
     }
 
     [TestMethod]
-    [DataRow(Guard, SessionCreatePlace.NpcList, new[] { 66 })]
-    [DataRow(Chest, SessionCreatePlace.ContainerList, new int[0])]
-    public void A_ring_made_in_a_list_takes_the_keys_of_a_critter_and_not_those_of_a_container(string holder, SessionCreatePlace place, int[] keys)
+    [DataRow(Guard, false, new[] { 66 })]
+    [DataRow(Chest, true, new int[0])]
+    public void A_ring_made_in_a_list_takes_the_keys_of_a_critter_and_not_those_of_a_container(string holder, bool container, int[] keys)
     {
         using var owner = Hero();
         var ring = owner.NextObjectEntity(SessionObjectOrigin.Made)!;
-        owner.CreateMadeItem(new(ring, RingKind, place, new SessionItemWeight(1, 0, 0), 0, holder));
+        owner.CreateMadeItem(new(ring, RingKind, container ? SessionCreatePlace.ContainerList : SessionCreatePlace.NpcList, new SessionItemWeight(1, 0, 0), 0, holder));
         CollectionAssert.AreEqual(keys, Keys(owner, ring));
         Assert.AreEqual(keys.Length == 0, owner.QueryHolderItems(holder)!.Any(item => item.Facts.Kind.Type == SessionItemType.Key));
     }
@@ -310,6 +310,6 @@ public sealed class KeyRingItemTests
         owner.AttachMapInventory(Exterior, Seed());
         PickUp(owner, "key-1", "key-2");
         var ring = GiveRing(owner);
-        Assert.AreEqual((0, 3), (Keys(owner, ring).Length, owner.QueryHeroGrid().Items.Count(item => item.Entity != SessionHeroGrid.GoldEntity)));
+        Assert.AreEqual((0, 2), (Keys(owner, ring).Length, Held(owner).Length));
     }
 }
