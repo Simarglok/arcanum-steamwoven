@@ -39,23 +39,23 @@ address,name,score,writes,reach,smoke,slice,row
 0x444500,burning scenery on tile,3,1,1,0,2,18
 0x463110,key ring key list,1,0,1,0,2,19
 0x4631A0,key ring finder,1,0,1,0,2,20
-0x564840,delete waypoint,6,2,1,1,3,1
-0x5618B0,world map window event handler,5,2,1,0,3,2
-0x5643E0,add waypoint,5,2,1,0,3,3
-0x560790,world map scripted open,3,1,1,0,3,4
-0x560EF0,world map walkable state,3,1,1,0,3,5
-0x560FA0,world map window build,3,1,1,0,3,6
-0x558DE0,random encounter roll,3,1,1,0,3,7
-0x558FB0,encounter terrain value,3,1,1,0,3,8
-0x4BE380,sector town map test,3,1,1,0,3,9
-0x4CB2A0,nearest known area,3,1,1,0,3,10
-0x4CAF50,area known,3,1,1,0,3,11
-0x4CAED0,area location,3,1,0,1,3,12
-0x4BD9E0,teleport ban lists load from the message files,2,1,0,0,3,13
-0x5581E0,random encounter table load,2,1,0,0,3,14
-0x558B80,random encounter chart load,2,1,0,0,3,15
-0x4CA9B0,area module load,2,1,0,0,3,16
-0x4CAE90,area name,1,0,1,0,3,17
+0x564840,delete waypoint,6,2,1,1,3,R6966-1
+0x5618B0,world map window event handler,5,2,1,0,3,R6966-2
+0x5643E0,add waypoint,5,2,1,0,3,R6966-3
+0x560790,world map scripted open,3,1,1,0,3,R6966-4
+0x560EF0,world map walkable state,3,1,1,0,3,R6966-5
+0x560FA0,world map window build,3,1,1,0,3,R6966-6
+0x558DE0,random encounter roll,3,1,1,0,3,R6966-7
+0x558FB0,encounter terrain value,3,1,1,0,3,R6966-8
+0x4BE380,sector town map test,3,1,1,0,3,R6966-9
+0x4CB2A0,nearest known area,3,1,1,0,3,R6966-10
+0x4CAF50,area known,3,1,1,0,3,R6966-11
+0x4CAED0,area location,3,1,0,1,3,R6966-12
+0x4BD9E0,teleport ban lists load from the message files,2,1,0,0,3,R6966-13
+0x5581E0,random encounter table load,2,1,0,0,3,R6966-14
+0x558B80,random encounter chart load,2,1,0,0,3,R6966-15
+0x4CA9B0,area module load,2,1,0,0,3,R6966-16
+0x4CAE90,area name,1,0,1,0,3,R6966-17
 0x41A290,town reveal line and learn,6,2,1,1,4,1
 0x41A230,town reveal step,4,1,1,1,4,2
 0x41A0F0,town directions step,4,1,1,1,4,3
