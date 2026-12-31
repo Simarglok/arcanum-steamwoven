@@ -240,6 +240,46 @@ public sealed class AreaHeroKnockdownTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AHeroFelledAgainInAnOrdersGetUpRisesFromTheSecondCutToo(bool faint)
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        session.SelectRules(Arcanum.Session.RuleMode.Original);
+        var live = new Live(session, Profile(true, true));
+        var host = new AreaHeroKnockdownHost(live);
+        void Tick(long ms) { live.Ms += ms; host.Tick(); }
+        host.Tick();
+        host.ForceDown(true);
+        Tick(0); Tick(150);
+        Assert.IsTrue(host.InterruptForSheet());
+        Assert.AreEqual(HeroOrderRise.Rising, host.RisesForOrder());
+        Tick(1);
+        Assert.AreEqual(AreaKnockdownStage.GettingUp, host.Stage);
+        if (faint) session.ApplyDamage(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { Fatigue = session.QueryHeroLife()!.Status.Fatigue + 3 });
+        else host.ForceDown(true);
+        Tick(1); Tick(150);
+        Assert.AreEqual(AreaKnockdownStage.Falling, host.Stage);
+        Assert.IsTrue(host.InterruptForSheet() && host.FallCut);
+        Tick(1);
+        if (faint)
+        {
+            session.Heal(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { Fatigue = 1000 });
+            live.InTurnBasedRound = true;
+            Tick(1);
+            Assert.AreEqual(AreaKnockdownStage.Falling, host.Stage, "the first order's payment does not raise him on another's subturn");
+            live.InTurnBasedRound = false;
+        }
+        else
+        {
+            Assert.IsFalse(host.LyingDown, "he takes the next order");
+            Assert.AreEqual(HeroOrderRise.Rising, host.RisesForOrder());
+        }
+        Tick(1); Tick(60_000);
+        Assert.AreEqual((AreaKnockdownStage.Standing, false), (host.Stage, host.LyingDown));
+    }
+
+    [TestMethod]
     [DataRow(Arcanum.Session.RuleMode.Original)]
     [DataRow(Arcanum.Session.RuleMode.Steamwoven)]
     public void TheSheetEndsTheGetUpStandingAtOnce(Arcanum.Session.RuleMode mode)

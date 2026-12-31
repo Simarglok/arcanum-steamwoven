@@ -123,7 +123,12 @@ public sealed class AreaHeroKnockdownHost
         if (_live.Session?.QueryHeroLife()?.Status is not { IsDead: false } status || !_live.Session.Rules.Interface.SheetEndsHeroFall
             || _live.InTurnBasedRound && _live.Session.QueryCombatRound() is not { Actor.IsHero: true }) return false;
         _forcedDown = false;
-        if (_knockdown.Stage == AreaKnockdownStage.Falling) _knockdown.Hold();
+        if (_knockdown.Stage == AreaKnockdownStage.Falling)
+        {
+            // A new fall: the order that got the hero up from the last one is over.
+            if (!FallCut) _risesForOrder = false;
+            _knockdown.Hold();
+        }
         else if (_knockdown.Stage == AreaKnockdownStage.GettingUp || FellDown && !status.IsUnconscious) StandAtOnce();
         else return true;
         LogStage(status, _live.Body?.Profile, FallCut ? "cut by the sheet" : "stood up by the sheet");
@@ -237,7 +242,8 @@ public sealed class AreaHeroKnockdownHost
         if (raised) { _forcedDown = false; down = status.IsUnconscious; _knockdown.Rebase(false, null); }
         if (DiedInFall(status) && (wasLying || settled)) _knockdown.Rebase(true, fall);
         // A faint gets up by its recovery (UC2), whatever cut its fall.
-        if (status.IsUnconscious) _knockdown.LetRise();
+        // The payment of an order's get-up that knocked the hero out is spent.
+        if (status.IsUnconscious) { _risesForOrder = false; _knockdown.LetRise(); }
         // The order that gets a cut fall up has paid for it already.
         _knockdown.Tick(elapsed, down, settled, _risesForOrder && FallCut ? () => true : MayGetUp, fall, getUp);
         if (!wasLying && down) _live.StopHeroForKnockdown();
