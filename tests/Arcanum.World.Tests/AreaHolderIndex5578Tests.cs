@@ -8,7 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
 
-/// <summary>ARC-DEV-5578: the lists of NPCs and containers <see cref="AreaCombatHost"/> keeps are read again when something they are listed by changes (<see cref="GameSessionOwner.QueryHolderListVersion"/>), for nothing else, and always equal
+/// <summary>The lists of NPCs and containers <see cref="AreaCombatHost"/> keeps are read again when something they are listed by changes (<see cref="GameSessionOwner.QueryHolderListVersion"/>), for nothing else, and always equal
 /// a full reading. Invented rows, no original data.</summary>
 [TestClass]
 public sealed class AreaHolderIndex5578Tests
