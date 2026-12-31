@@ -111,6 +111,7 @@ public partial class ViewerToolsApp
         require(HeroRunsHost()?.WalkRun is { Depth: 2 }, "one run holds both waypoints");
         CellCoord At() => ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
         var (frames, reached) = (0, false);
+        // frames: the stage's own clock steps a twentieth of a second per iteration, so the count bounds the walk's own time
         for (; frames < 40 * FarClickFrames && (HeroWalking || ((AreaGridSession)_worldActor.Session!).State.Phase != MovementPhase.Settled); frames++)
         {
             _areaSmokeTime++;
