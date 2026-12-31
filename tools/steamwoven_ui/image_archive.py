@@ -250,8 +250,9 @@ def _stored_now(root: Path) -> Stored | None:
     return Stored([rows[key] for key in sorted(rows)], True, frozenset(map(Registry.key, history)), pending is not None)
 
 
-def _signature(root: Path) -> tuple:
-    """Changes with every write: each one puts a new file in the place of the old one."""
+def signature(root: Path) -> tuple:
+    """Changes with every write of the registry, split or not: each one puts a new file in the place of the old one. A tool that keeps
+    rows for longer compares it, never the state of one file: `registry.jsonl` of a split registry stays the same for good."""
     found = []
     for name in (REGISTRY_NAME, FILES_NAME, HISTORY_NAME, PENDING_NAME):
         try:
@@ -265,14 +266,14 @@ def _signature(root: Path) -> tuple:
 def _stored(root: Path) -> tuple[Stored | None, tuple]:
     """What the registry holds (None: there is none) with its signature. A reader takes no lock, so it reads again when a write came between."""
     for _ in range(100):
-        before = _signature(root)
+        before = signature(root)
         try:
             stored = _stored_now(root)
         except (OSError, ValueError):
-            if _signature(root) == before:
+            if signature(root) == before:
                 raise
             continue
-        if _signature(root) == before:
+        if signature(root) == before:
             return stored, before
     raise ValueError(f"the registry in {root} was rewritten again and again while it was read; run the command again")
 
@@ -360,7 +361,7 @@ class Registry:
         """Apply this session's changes to the rows on disk. Only `writing()` calls it, under the lock; there is no
         public save, so no caller can write unlocked from a stale load (ARC-DEV-3500)."""
         self.root.mkdir(parents=True, exist_ok=True)
-        disk = self.loaded if _signature(self.root) == self.seen else self._read()  # unchanged since: the loaded rows are the ones on disk
+        disk = self.loaded if signature(self.root) == self.seen else self._read()  # unchanged since: the loaded rows are the ones on disk
         disk = self.loaded if disk is None else disk
         merged = self._merged(disk)
         if self.stored is not None and self.stored.split:
@@ -368,7 +369,7 @@ class Registry:
         else:
             _replace_file(self.path, _body(merged.values()))
             self.stored = Stored([])
-        self.seen = _signature(self.root)
+        self.seen = signature(self.root)
         for key in [k for k in self.rows if k not in merged]:
             del self.rows[key]
         for key, row in merged.items():

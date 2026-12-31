@@ -90,7 +90,7 @@ and `./arcanum tidy --scratch` removes orphan Claude scratch folders (T3).
 
 Every file of the image archive and every registered pipeline file has one row (JSON, one per line) in the registry in
 `local/steamwoven-ui/archive/`. `tools/steamwoven_ui/image_archive.py` is its only writer; a tool that reads it calls
-`image_archive.read_rows`, never a file by name. The registry has one of two layouts, and the tool works with both:
+`image_archive.read_rows` (`signature` tells it of a later write), never a file by name. The registry has one of two layouts, and the tool works with both:
 
 | Layout | Files |
 | --- | --- |

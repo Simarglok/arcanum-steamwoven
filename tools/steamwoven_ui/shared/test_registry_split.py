@@ -392,6 +392,14 @@ class OldToolTests(SplitCase):
                     (self.root / name).write_bytes(good[f"steamwoven-ui/archive/{name}"])
 
 
+class ReaderTests(unittest.TestCase):
+    def test_no_other_tool_names_a_file_of_the_registry(self) -> None:
+        tools = Path(ia.__file__).resolve().parents[1]
+        named = [path.relative_to(tools).as_posix() for path in sorted(tools.rglob("*.py")) if not path.name.startswith("test_") and path != Path(ia.__file__).resolve()
+                 and any(name in path.read_text(encoding="utf-8") for name in (ia.REGISTRY_NAME, ia.FILES_NAME, ia.HISTORY_NAME))]
+        self.assertEqual([], named, "a reader calls image_archive.read_rows and image_archive.signature")
+
+
 class OnASplitRegistry:
     """The archive's own tests once more, on a registry that is split from the start."""
 
