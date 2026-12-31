@@ -28,7 +28,7 @@ internal sealed class FollowerSpellFlags(ObjectFlagDomain flags)
     internal bool JoinOverflows(string follower, string leader = SessionSpellCaster.Hero) =>
         JoinCopiesTempusFugit(follower, leader) && !_flags.Flags.ContainsKey(follower) && _flags.Flags.Count >= ObjectFlagDomain.MaxObjectFlagCritters;
 
-    /// <summary>The copy of the join (the tail of 0x45DE90): a plain write, with no run and no count.</summary>
+    /// <summary>The copy at the end of the join: a plain write, with no run and no count.</summary>
     internal void WriteTempusFugitOnJoin(string follower) =>
         _flags.PutObjectFlags(follower, _flags.Flags.GetValueOrDefault(follower).With(SessionObjectFlagField.Spell, TempusFugit, true));
 

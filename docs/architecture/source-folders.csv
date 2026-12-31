@@ -306,6 +306,7 @@ Session,EquipBestStepRecord.cs,Equipment
 Session,EquipmentDomain.cs,Equipment
 Session,FireOnSupply.cs,Combat
 Session,FlightDomain*.cs,Combat
+Session,FollowerSpellFlags.cs,Party
 Session,GameRules.cs,Settings
 Session,GameSaveLibrary.cs,Saves
 Session,GameSessionAdvancement.cs,Character
