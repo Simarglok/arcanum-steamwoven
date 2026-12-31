@@ -2,6 +2,7 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Locks;
+using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -150,20 +151,40 @@ public sealed class AreaNpcDoorPassageTests
         Assert.IsTrue(host.DoorOpenerCapable(AreaHeroRunsHost.Hero));
     }
 
-    [TestMethod]
-    public void LeavingABuildingIsAskedFromTheWalkersTileToThePortal()
+    // The portal's tile (10,10) is indoor, the tile across its raw rotation 5 (11,10) is outdoor.
+    private static AreaStepSnapshot LeavingSteps(AreaObjectKey key)
     {
-        // The portal's tile (10,10) is indoor, the tile across its raw rotation 5 (11,10) is outdoor.
         var terrain = new Dictionary<AreaStepCell, AreaStepTerrainEvidence>();
         for (var x = 0; x < 24; x++) for (var y = 0; y < 24; y++)
             terrain[new(x, y)] = new(new(x, y), x > 10 ? 0x100u : 0u, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Open, AreaStepTerrainSource.TileName, "TEST");
-        var key = Portal("oid:door", 10, 0x1).Key;
-        var steps = new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain,
+        return new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain,
             new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(),
             new Dictionary<AreaStepCell, AreaStepWallEdge[]> { [new(10, 10)] = [new(key, new(10, 10), 5, false, AreaStepEdgeRule.Leaving, "PORTAL_LOCKED_LEAVING_ONLY", 5)] });
+    }
+
+    [TestMethod]
+    public void LeavingABuildingIsAskedFromTheWalkersTileToThePortal()
+    {
+        var key = Portal("oid:door", 10, 0x1).Key;
+        var steps = LeavingSteps(key);
         Assert.IsTrue(steps.LeavesThroughPortal(key, new(10, 10)), "on the portal's tile, inside");
         Assert.IsFalse(steps.LeavesThroughPortal(key, new(11, 10)), "across it, outside");
         Assert.IsFalse(steps.LeavesThroughPortal(key, new(13, 10)), "not beside it");
         Assert.IsFalse(steps.LeavesThroughPortal(Portal("oid:other", 3, 0).Key with { SourceIndex = 5 }, new(10, 10)), "no edge of that portal here");
+    }
+
+    [TestMethod]
+    [DataRow(10, false)] // inside, on the portal's tile
+    [DataRow(11, true)] // across it, outside
+    public void TheHerosAttemptAtALockedPortalAnswersAsHisWayWithoutAnAiHost(int x, bool refuses)
+    {
+        var locked = Portal("oid:door", 10, LockRules.LockedBit);
+        using var session = Session(RuleMode.Original);
+        var (portals, doors) = WorldAssembly.Doors(session, null!, null!, () => null, () => [], (_, _) => { }, prepared: AreaPortals.Of(new(1), [locked]));
+        Assert.IsTrue(doors.DoorRefusesOpen(AreaHeroRunsHost.Hero, "oid:door"), "no grid of the hero is bound");
+        var grid = new AreaGridSession(LeavingSteps(locked.Key), SimulationTime.At(0), StepDuration.Of(1), chart: new AreaChart(0, 0, new(0, 0), "TEST"), start: new CellCoord(x, 10));
+        WorldAssembly.BindHeroPassages(grid, portals, session);
+        Assert.AreEqual(refuses, doors.DoorRefusesOpen(AreaHeroRunsHost.Hero, "oid:door"));
+        Assert.IsTrue(doors.DoorRefusesOpen(Follower, "oid:door"), "another walker is asked of the AI host");
     }
 }

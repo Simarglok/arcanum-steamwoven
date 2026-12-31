@@ -225,6 +225,9 @@ public sealed class AreaPortals
         return OpenRefusal(session, portal, AreaHeroRunsHost.Hero) ?? (portal.OpenFrame == 0 ? AreaPortalUse.CannotOpen : AreaPortalUse.Opened);
     }
 
+    /// <summary>Whether the hero, from the tile he stands on, leaves a building through the portal (ledger LV4, LV5); null while no grid of his is bound (<see cref="WorldAssembly.BindHeroPassages"/>).</summary>
+    public Func<AreaObjectKey, bool>? HeroLeaves { get; set; }
+
     /// <summary>ARC-AI-4169 (ledger DN1, 0x45F550): whether a walker other than the hero may handle portals at all (an NPC whose AI parameter row's slot 16 is set); null admits every walker.</summary>
     public Func<string, bool>? WalkerHandlesPortals { get; set; }
 

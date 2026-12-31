@@ -61,7 +61,11 @@ public static class WorldAssembly
         var portals = prepared ?? AreaPortals.From(snapshot, plan);
         // ARC-AI-4169: an NPC handles doors as its AI parameter row says; without the AI host every walker may.
         portals.WalkerHandlesPortals = walker => ai()?.MayHandlePortals(walker) != false;
-        var doors = new AreaDoorHost(session, portals, critterCells, sound) { Leaving = (opener, portal) => ai()?.LeavingThrough(opener, portal.Key) == true };
+        var doors = new AreaDoorHost(session, portals, critterCells, sound)
+        {
+            // The hero stands on his own grid, also while no AI host is built: his attempt and his way answer alike.
+            Leaving = (opener, portal) => opener == AreaHeroRunsHost.Hero && portals.HeroLeaves is { } leaves ? leaves(portal.Key) : ai()?.LeavingThrough(opener, portal.Key) == true,
+        };
         configure?.Invoke(portals, doors);
         return (portals, doors);
     }
@@ -72,6 +76,7 @@ public static class WorldAssembly
         ArgumentNullException.ThrowIfNull(grid);
         ArgumentNullException.ThrowIfNull(portals);
         grid.Portals = () => portals.Passages(session);
+        portals.HeroLeaves = portal => grid.Snapshot.LeavesThroughPortal(portal, grid.Chart.ToWorld(grid.State.CommittedCell));
     }
 
     /// <summary>The NPCs of the shown map the AI host runs: the NPC holders of the map's seed with a row and a world cell that no companion of the group is and the hero does not lead (<see cref="Leads"/>).</summary>
