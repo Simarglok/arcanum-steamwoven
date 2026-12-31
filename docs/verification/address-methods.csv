@@ -243,6 +243,7 @@ Arcanum.Session,DestroyNamedItem,,exempt,reference
 Arcanum.Session,DestroyTransformedItem,,exempt,reference
 Arcanum.Session,DestroyUsedItemWithLines,,pending,
 Arcanum.Session,DestroyWornAtLine,,exempt,host
+Arcanum.Session,DisplayResistances,,exempt,host
 Arcanum.Session,DissolveJunkPile,,pending,
 Arcanum.Session,DollValues,,exempt,host
 Arcanum.Session,Drop,,exempt,host
@@ -336,6 +337,7 @@ Arcanum.Session,QueryGlobalVariable,,pending,
 Arcanum.Session,QueryHeroAssembly,,pending,
 Arcanum.Session,QueryHeroAttackChance,,pending,
 Arcanum.Session,QueryHeroDialogFacts,,pending,
+Arcanum.Session,QueryHeroDisplayResistances,,exempt,host
 Arcanum.Session,QueryHeroDollRatings,,exempt,host
 Arcanum.Session,QueryHeroEffectiveAge,,exempt,host
 Arcanum.Session,QueryHeroFate,,pending,
@@ -505,6 +507,7 @@ Arcanum.Simulation,DamageStep,AttackResolver,pending,
 Arcanum.Simulation,DamageStep,ItemSpellTriggerRules,pending,
 Arcanum.Simulation,Destination,,pending,
 Arcanum.Simulation,DifficultyReasons,,pending,
+Arcanum.Simulation,Displayed,,exempt,reference
 Arcanum.Simulation,Distance,ProjectileRules,pending,
 Arcanum.Simulation,Distance,SpellLocation,pending,
 Arcanum.Simulation,DoorOpenerCapable,,pending,
@@ -1028,6 +1031,7 @@ Arcanum.World,HeroBlockerAttacked,,exempt,host
 Arcanum.World,HeroBlowOccupant,,exempt,host
 Arcanum.World,HeroBoomerangBack,,exempt,host
 Arcanum.World,HeroCanTrade,,pending,
+Arcanum.World,HeroIdentified,,exempt,host
 Arcanum.World,HeroMayAttackBack,,exempt,host
 Arcanum.World,HeroStrike,,exempt,host
 Arcanum.World,HeroThrowThing,,exempt,host
