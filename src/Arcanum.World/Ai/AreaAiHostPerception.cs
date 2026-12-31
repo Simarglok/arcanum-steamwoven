@@ -122,7 +122,8 @@ public sealed partial class AreaAiHost
 
     private HostilityCritter? CritterFound(string id)
     {
-        if (Fields(id) is not { Critter: { } critter, Npc: { } npc } fields || Build(id) is not { } build) return null;
+        if (Fields(id) is not { Critter: { } critter, Npc: { } npc } fields) return null;
+        if (Build(id) is not { } build) { NoteWithoutValues(id); return null; }
         var status = Status(id);
         var state = LifeState(id) ?? build.Loaded;
         var danger = _session.QueryDanger(id);
@@ -134,7 +135,7 @@ public sealed partial class AreaAiHost
         return new HostilityCritter
         {
             Id = id, Kind = HostilityKind.Npc,
-            Destroyed = Gone(id), DontDraw = (ObjectFlagsOf(id, fields.Object.Flags) & DontDraw) != 0, ObjectInvisible = (ObjectFlagsOf(id, fields.Object.Flags) & ObjectInvisible) != 0,
+            Destroyed = Gone(id), Off = (ObjectFlagsOf(id, fields.Object.Flags) & OffObject) != 0, DontDraw = (ObjectFlagsOf(id, fields.Object.Flags) & DontDraw) != 0, ObjectInvisible = (ObjectFlagsOf(id, fields.Object.Flags) & ObjectInvisible) != 0,
             Invulnerable = (ObjectFlagsOf(id, fields.Object.Flags) & Invulnerable) != 0, NighInvulnerable = (critter.Flags2 & NighInvulnerable2) != 0,
             Dead = status?.IsDead ?? true, Unconscious = status?.IsUnconscious ?? false, Asleep = Sleeping(id),
             NonLethal = (critter.Flags & NonLethal) != 0, Undead = (CritterFlagsOf(id, critter.Flags) & Undead) != 0, Animal = (critter.Flags & Animal) != 0,
@@ -157,6 +158,14 @@ public sealed partial class AreaAiHost
             // ARC-AI-1560 (critter flag 0x1, 0x45EDE0, for any critter): a follower the hero's sneak hides is heard at the silent level and refused unseen when it prowls as a master.
             Concealed = npcConcealed, MasterProwler = npcConcealed && NpcSkill(id, Skill.Prowling)?.Training >= SkillTraining.Master,
         };
+    }
+
+    private readonly HashSet<string> _withoutValues = new(StringComparer.Ordinal);
+
+    // An NPC whose combat values do not build is out of the hostility rules, and nothing else: it is drawn, clicked, scripted and saved as any other. Its first question names it in the log.
+    private void NoteWithoutValues(string id)
+    {
+        if (_withoutValues.Add(id)) Log($"ARC-AI-6929 npc={id} has no combat values ({_scene.Combat.Build(_session, id).Failure}): the AI's scans leave it out");
     }
 
     public AwarenessResult See(string observer, string target) => SeeFacing(observer, target, null);

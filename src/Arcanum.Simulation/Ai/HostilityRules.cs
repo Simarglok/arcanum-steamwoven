@@ -224,7 +224,8 @@ public static class HostilityRules
     {
         if (npc.Invulnerable || npc.NighInvulnerable || npc.Decoy) return new(null, ScanStep.Refused, Ai.KillOnSight.No, null);
         var square = world.Square(npc.Id, AwarenessRules.PerceptionDistance(npc.Perception)) ?? throw new InvalidOperationException("The world gave no square.");
-        var candidates = square.Take(MaxScanCandidates).Select(id => Get(world, id)).ToArray();
+        // One the world cannot describe (an NPC whose combat values do not build) is left out; it must not stop the scan of the others.
+        var candidates = square.Take(MaxScanCandidates).Select(world.Find).OfType<HostilityCritter>().ToArray();
         if (candidates.Length > 1)
             candidates = candidates.OrderBy(c => (DecoyFor(npc, c) ? 0L : world.Distance(npc.Id, c.Id)) + (c.Unconscious ? UnconsciousKey : 0)).ToArray();
         string? concealed = null;
@@ -568,7 +569,8 @@ public static class HostilityRules
     {
         ArgumentNullException.ThrowIfNull(world);
         if (!Enum.IsDefined(loudness)) throw new ArgumentOutOfRangeException(nameof(loudness));
-        var w = Get(world, witness);
+        // A witness the world cannot describe does nothing, as one left out of the scan.
+        if (world.Find(witness) is not { } w) return new(WitnessResponse.None, false);
         var (a, v) = (Get(world, attacker), Get(world, victim));
         var leader = w.WaitingHere ? null : w.Leader;
         if (w.Id == v.Id || w.Id == a.Id || leader == a.Id || leader == v.Id) return new(WitnessResponse.None, false);

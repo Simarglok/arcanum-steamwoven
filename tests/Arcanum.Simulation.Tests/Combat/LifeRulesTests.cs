@@ -74,6 +74,23 @@ public sealed class LifeRulesTests
     }
 
     [TestMethod]
+    public void NegativePointsLowerTheMaximaWithNoBoundBelow()
+    {
+        // 0x43D5A0 and 0x45D670 read the stored points as they are: the NPC of prototype 17240 stores -9 hit point points.
+        var weak = Plain with { HitPointPoints = -9, HitPointAdjustment = 4 };
+        Assert.IsTrue(LifeRules.IsValid(weak));
+        Assert.AreEqual(LifeRules.MaxHitPoints(Plain with { HitPointPoints = 0, HitPointAdjustment = 0 }, 0) - 32, LifeRules.MaxHitPoints(weak, 0));
+        // A maximum of 0 or less is no error and is not raised to 1: the critter is dead (0x45D8D0).
+        var none = Plain with { HitPointPoints = -9, HitPointAdjustment = -LifeRules.MaxHitPoints(Plain with { HitPointPoints = -9, HitPointAdjustment = 0 }, 0) };
+        Assert.AreEqual((0, true), (LifeRules.Evaluate(LifeState.Unharmed, none).MaxHitPoints, LifeRules.Evaluate(LifeState.Unharmed, none).IsDead));
+        var below = LifeRules.Evaluate(LifeState.Unharmed, Plain with { HitPointPoints = -50, FatiguePoints = -50 });
+        Assert.IsTrue(below is { MaxHitPoints: < 0, IsDead: true, MaxFatigue: < 0, IsUnconscious: true, IsActive: false }, below.ToString());
+        Assert.IsTrue(LifeRules.IsValid(Plain with { HitPointPoints = -LifeLimits.MaxPoolPoints, FatiguePoints = -LifeLimits.MaxPoolPoints }));
+        Assert.IsFalse(LifeRules.IsValid(Plain with { HitPointPoints = -LifeLimits.MaxPoolPoints - 1 }));
+        Assert.IsFalse(LifeRules.IsValid(Plain with { FatiguePoints = int.MinValue }));
+    }
+
+    [TestMethod]
     public void PoisonLowersStrengthAndSoTheHitPointMaximum()
     {
         Assert.AreEqual((0, 0, 1, 2, 3, 3), (LifeRules.PoisonPenalty(0), LifeRules.PoisonPenalty(99), LifeRules.PoisonPenalty(100),
