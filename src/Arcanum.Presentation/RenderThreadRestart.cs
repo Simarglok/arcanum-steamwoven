@@ -10,7 +10,7 @@ public static class RenderThreadRestart
     /// <summary>The user argument that marks the restarted process: it never restarts again and goes past a "show at every start" screen.</summary>
     public const string Flag = "--render-thread-restart";
 
-    /// <summary>ARC-DEV-4696, ARC-RENDER-6655: why the setting is not applied here, in the player's words; null where it is. On macOS with the
+    /// <summary>Why the setting is not applied here (ARC-DEV-4696, ARC-RENDER-6655), in the player's words; null where it is applied. On macOS with the
     /// Metal driver the engine's separate rendering thread leaves Metal command buffers and drawables in native memory every frame (#4590).
     /// With OpenGL, which every Windows computer draws with, Godot 4.7 crashes on that thread: with ANGLE (<c>opengl3_angle</c>) before a window
     /// opens, with the card's own OpenGL (<c>opengl3</c>) when new letters are drawn (docs/rendering/terrain-viewer.md). The game then keeps the
