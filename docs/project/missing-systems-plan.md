@@ -57,7 +57,7 @@ Since 2026-11-11 a slice merges without waiting for the owner's in-game comparis
 | Gambling (FR-ITEM-019), identify window, heal another critter | **Stub / absent** | survey | Gambling read (S14) | E8 |
 | Misc sound callers (scenery loops, busting, NPC footsteps, item drop, non-death AI barks) | **Absent** (hero footsteps, pickups, doors, chests, attack and death barks are wired) | no caller of the misc, fidget and drop cue kinds | Sound ledger | E8 |
 | Options: module select, violence filter, brightness, auto-switch weapons, follower skills | **Hidden** with reasons (violence filter, brightness, auto switch and follower skills are built since) (the original has **no autosave timer**, OH6: not a missing system) | `AreaGameOptions.cs` | **Read** ([OH1–OH6](../research/ledger/ui-audio.md#hidden-options-arc-res-1107)) | E8 |
-| Gamepad in the game UI, UI scale, Windows and Linux validation | **Lab only / partial / Windows on one device, Linux not run** | survey; `export_presets.cfg` has a Windows package; the coverage matrix (FR-PRODUCT-005, not re-checked) says it has run on one Windows 11 device only | — | E9 |
+| Gamepad in the game UI, UI scale, Windows and Linux validation | **Lab only / partial / Windows on one device, Linux not run** | survey; `export_presets.cfg` has a Windows package; the coverage matrix (FR-PRODUCT-005) names play on one Windows 11 device only | — | E9 |
 | Network game, second module, mods, original-save import | **Absent** (requirements and research only) | no socket code; `ContentMountPlan` takes a module name but nothing selects one | Network read (NT1–NT16) | E10 |
 
 ## 4. Epics

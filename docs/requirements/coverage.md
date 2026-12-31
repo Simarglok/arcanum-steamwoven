@@ -27,7 +27,7 @@ How a remainder is marked under "Left" on a page (since ARC-RES-5366):
 
 A status is raised to Implemented only with evidence named on the page (a test class, a smoke stage or a document).
 
-"Viewer" is the Godot client `src/Arcanum.Godot`: the game started from the main menu, and the [map mode](../rendering/area-map-mode.md) for the interiors and the main world map in windows (`./arcanum area`, `./arcanum map NAME`). Packages for macOS and Windows are built from it ([packaging](../workflow/packaging.md)); the Windows package has been played on one Windows 11 device, a handheld PC, and on no other PC ([what was seen there](coverage/FR-PRODUCT-005.md)). Parity with the original `Arcanum.exe` is checked against the [verification ledger](../research/original-verification-ledger.md) and the [function register](../verification/README.md); the "checked against the exe" note refers to rules, not to the picture on screen.
+"Viewer" is the Godot client `src/Arcanum.Godot`: the game started from the main menu, and the [map mode](../rendering/area-map-mode.md) for the interiors and the main world map in windows (`./arcanum area`, `./arcanum map NAME`). Packages for macOS and Windows are built from it ([packaging](../workflow/packaging.md)); the Windows package has been played on one Windows 11 device, a handheld PC; play on another PC is not reported ([what was seen there](coverage/FR-PRODUCT-005.md)). Parity with the original `Arcanum.exe` is checked against the [verification ledger](../research/original-verification-ledger.md) and the [function register](../verification/README.md); the "checked against the exe" note refers to rules, not to the picture on screen.
 
 ## Summary
 
