@@ -383,7 +383,7 @@ public sealed partial class AreaTrapsTests
         });
     }
 
-    // ARC-WORLD-6828: a trap on the ground is told of as a used thing's is, and holds the hero back while it is there and he would not step over it.
+    // A trap on the ground is told of as a used thing's is, and holds the hero back while it is there and he would not step over it (ARC-WORLD-6828).
     [TestMethod]
     public void A_notice_before_a_trap_on_the_ground_is_told_and_only_a_told_trap_holds_the_hero_back()
     {
