@@ -8,7 +8,7 @@ kinds and their slot overrides, the class, race and NPC-line generators over the
 greeting and the reaction line by category and met before. Universal: any module, any NPC.
 Requirements: [FR-SOCIAL-002](../requirements/story-social-ai.md#fr-social-002) (the reputation greeting) and
 [FR-DIALOG-003](../requirements/story-social-ai.md#fr-dialog-003) (generated NPC lines). The NPC markers `i:`, `m:` and `r:`
-stay frontiers ([Not ready](#not-ready)).
+are the conversation runtime's; where they stay frontiers: [Not ready](#not-ready).
 
 ## Evidence
 
@@ -172,9 +172,10 @@ AREA map census (`AreaMapConversationOriginalTests`, `DAT_ROOT`): the 35 convers
 
 ## Not ready
 
-- The NPC markers `i:` (the hostile refusal line), `m:` (money request) and `r:` (rumor) stay `UnsupportedGeneratedText` frontiers.
-- The dialog start's hostile refusal (G_rce 1000 and end, 0x412FD0) and the floating greeting outside a conversation
-  (0x4132A0, the viewer's `GenericGreeting`) are not built.
+- The NPC markers `i:`, `m:` and `r:` are built, with cases that stay `UnsupportedGeneratedText` frontiers: see the
+  [NPC price and rumor lines](dialog-conversation-runtime.md#npc-price-and-rumor-lines-arc-script-1535) and the
+  [insulted line](dialog-conversation-runtime.md#insult-line-arc-script-1505).
+- What the dialog start (0x412FD0) and the generic greeting (0x4132A0) leave out is in their [registry](../verification/functions.csv) rows.
 - Floating lines are shown in the conversation panel with the conversation's end, not as speech over the NPC.
 - The PC option files (`gd_pc*`, `gd_cls_pc*`), the story files (`gd_sto_*`) and the broadcast lines (0x4133B0) have no consumer.
 - The logbook's reputation tab (FR-SOCIAL-008) is a later logbook task (owner decision 2026-10-21: greetings first).
