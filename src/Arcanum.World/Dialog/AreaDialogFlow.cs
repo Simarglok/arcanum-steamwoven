@@ -44,6 +44,8 @@ public interface IDialogFlowLive
     bool LeaveCombatModeForDialog();
     /// <summary>A scripted start that the live side holds or blocks before anything runs (a native smoke that does not observe scripted conversations, a panel outside the stack); true says it did, and logged why.</summary>
     bool ScriptedStartHeld(ScrDialogStart dialog, AreaSpeaker speaker);
+    /// <summary>The view goes to the pair, once (<see cref="AreaTalkView"/>); before the window of the talk opens, or before the last line of a talk that ends at its start.</summary>
+    void ShowPair(AreaSpeaker speaker);
     /// <summary>Opens the window of a conversation that starts, turning the hero to the speaker first (ARC-UI-2029) and describing the speaker after (ARC-UI-1120); the flow has set its state.</summary>
     void OpenWindow(AreaSpeaker speaker, AreaConversationStart start);
     /// <summary>Closes the dialog window (nothing resumes here: the flow's finish does).</summary>
@@ -459,6 +461,7 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
         Party = start.Party;
         Speaker = speaker;
         VoiceStart = start;
+        if (AreaTalkView.Moves(start)) live.ShowPair(speaker);
         live.SpeakFinalLine(conversation, bubble: true);
         live.Log($"ARC-UI-2028 dialog ended at its start end={conversation.End?.Kind} turns={conversation.Turn} effects={conversation.Effects.Count}");
         Finish(conversation, resume: true);
@@ -474,6 +477,7 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
         Party = start.Party;
         Speaker = speaker;
         VoiceStart = start;
+        if (AreaTalkView.Moves(start)) live.ShowPair(speaker);
         live.OpenWindow(speaker, start);
     }
 

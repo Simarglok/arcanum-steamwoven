@@ -400,7 +400,7 @@ public partial class TerrainViewerApp
 
     private protected int _dialogExaminesForSelfTest;
 
-    /// <summary>ARC-DEV-109: shows the conversation panel through the stack (mode 3); the smoke that holds a conversation open uses it too.</summary>
+    /// <summary>ARC-DEV-109: shows the conversation panel through the stack (mode 3), whose leave puts the view on the hero whatever ended the talk (0x551A80, 0x551A10); the smoke that holds a conversation open uses it too.</summary>
     private protected bool ShowConversationPanel(string title, DialogConversation? conversation, string? note) =>
         OpenWindowMode(InterfaceMode.Dialog, () =>
         {
@@ -411,7 +411,7 @@ public partial class TerrainViewerApp
             _conversationPanel.ClickBandsDrift = DialogReplyRowsDrift;
             _conversationPanel.DiagnosticChromeHidden = !DialogDiagnostics;
             _conversationPanel.Open(title, conversation, note);
-        }, () => _conversationPanel!.CloseView());
+        }, () => { _conversationPanel!.CloseView(); CentreGameViewOnHolder(); });
 
     private protected void EndConversation() => EndConversation(resume: false);
 
