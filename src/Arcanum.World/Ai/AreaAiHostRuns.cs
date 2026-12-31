@@ -400,6 +400,17 @@ public sealed partial class AreaAiHost
     /// <summary>The level of the can-speak test's interrupt (0x4AD800: <c>0x424070(NPC, 2, 0, 0)</c>).</summary>
     public const int TalkInterruptLevel = 2;
 
+    /// <summary>The interrupt the opening character sheet makes on the critter it shows (the end of 0x5597C0: 0x424070 at level 4). A follower's walk after its leader or to an ordered tile is the group's, no run
+    /// of the table, and ends with it, except beside a run the rule kept that walks the follower itself (a spread out), as at a round's start.</summary>
+    public void InterruptForSheet(string npc)
+    {
+        InterruptOwner(npc, SheetInterruptLevel);
+        if (!WalkGoesOn(npc)) _scene.Shared.Followers?.EndWalk(npc);
+    }
+
+    /// <summary>The level of the sheet's interrupt.</summary>
+    public const int SheetInterruptLevel = 4;
+
     // A drop of the NPC's own runs at the highest level, which every goal yields to (GS18): the host's own end of a run. The overlay runs beside them (an eye candy, the hover) go on, as they outlive the original's
     // same-map teleport and streaming (ledger ES11, ARC-WORLD-6395); a change of map ends or carries them in the session (ES10).
     private void DropRun(string npc) => InterruptRunsWhere(npc, GoalInterruptRules.MaxLevel, _ => true);

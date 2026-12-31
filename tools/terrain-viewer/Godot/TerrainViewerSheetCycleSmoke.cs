@@ -2,6 +2,8 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Messages;
 using Arcanum.Presentation;
 using Arcanum.Session;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
 using Arcanum.World;
 using Godot;
 
@@ -133,6 +135,24 @@ public partial class ViewerToolsApp
             }
 
             await PadSheetCycleAsync(order, Require);
+
+            // ARC-UI-6868: the open interrupts the shown follower (0x5597C0): one ordered to a tile stops, from the menu and from an arrow.
+            void Send(string entity)
+            {
+                var companion = _areaCompanions!.Companions.Single(c => c.Entity == entity);
+                var (follow, at) = (companion.Follow, companion.Grid.State);
+                var given = Enumerable.Range(3, 6).SelectMany(d => new CellCoord[] { new(at.CommittedCell.X + d, at.CommittedCell.Y), new(at.CommittedCell.X - d, at.CommittedCell.Y) }).Any(cell => follow.WalkTo(cell, at.Time));
+                Require(given && follow is { Ordered: true, Route.Status: RouteFollowStatus.Following }, $"{entity} is on its way: {follow.Route.Status}");
+            }
+            bool Ordered(string entity) => _areaCompanions!.Companions.Single(c => c.Entity == entity).Follow.Ordered;
+            if (SheetOpen) EndSheet();
+            Send(order[0]); Send(order[1]);
+            OpenFollowerSheet(order[0]);
+            Require(SheetOpen && !Ordered(order[0]), "the follower whose sheet opened stops");
+            Require(Ordered(order[1]), "the other one walks on");
+            Send(order[1]);
+            await ClickAsync(At(true), At(true));
+            Require(_sheetNpc?.Entity == order[1] && !Ordered(order[1]), "the follower the arrow leads to stops");
 
             // 2. A waiting follower is outside the array: no arrows on its sheet, and the others do not come to it.
             Require(session.WaitParty(session.Version, order[1]).Disposition == GameSessionDisposition.Changed, "the second follower waits");

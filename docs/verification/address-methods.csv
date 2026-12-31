@@ -1054,6 +1054,7 @@ Arcanum.World,InReach,,pending,
 Arcanum.World,Interrupt,,pending,
 Arcanum.World,InterruptForHold,AreaAiHost,pending,
 Arcanum.World,InterruptForHold,AreaHeroRunsHost,pending,
+Arcanum.World,InterruptForSheet,,exempt,host
 Arcanum.World,InterruptForTalk,,exempt,host
 Arcanum.World,InterruptGoals,,exempt,host
 Arcanum.World,Interrupted,,exempt,host

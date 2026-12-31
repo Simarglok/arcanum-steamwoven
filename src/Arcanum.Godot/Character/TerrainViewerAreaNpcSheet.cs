@@ -180,6 +180,8 @@ public partial class TerrainViewerApp
             ResetNpcSheet();
             return;
         }
+        // The end of the original's open (0x5597C0): what the shown critter does is interrupted; without an AI host only a companion's own walk can run.
+        if (AreaAiHostNow() is { } ai) ai.InterruptForSheet(entity); else _areaCompanions?.EndWalk(entity);
         _sheetStamp = (ObjectMark.Of(_areaSession!), _areaSession!.Version.Revision); _sheetStatus = null; _sheetNpcStatus = null;
         GD.Print($"ARC-UI-088 npc sheet open entity={entity} name={npc.View.Name} level={npc.View.Level} unspent={npc.View.UnspentPoints}");
         RefreshReadyStatus();

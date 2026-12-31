@@ -3114,4 +3114,21 @@ public sealed class AreaAiFollowerTests
         led.Scene.Host.LoyaltyCheck(led.Companion, followStarted: false);
         Assert.AreEqual(Pc, led.Scene.Host.Leader(led.Companion), "the hero's follower is the party's step, not the host's");
     }
+
+    /// <summary>The sheet of a follower (0x5597C0 → 0x424070 at level 4): its walk after the leader, which is the group's and no run of the table, ends too; a spread out, which may not be interrupted, keeps its steps.</summary>
+    [TestMethod]
+    public void The_opening_sheet_ends_the_followers_own_walk_but_not_a_spread_out()
+    {
+        var (session, host, walks, enemy, companion) = Open();
+        host.InterruptForSheet(enemy);
+        host.InterruptForSheet(companion);
+        CollectionAssert.AreEqual(new[] { enemy, companion }, walks.Ended.ToArray(), "asked once per open; the group passes by one that is no companion");
+
+        Assert.IsTrue(host.StartSpreadOut(companion), host.TraceOf(companion)?.Perform);
+        var spread = host.RunsOf(companion).Single();
+        Assert.AreEqual(SessionGoalFailure.None, session.ReplaceGoalFrames(spread.Handle, [spread.Bottom with { Path = [CompanionCell with { X = CompanionCell.X + 1 }] }]), "it walks the follower");
+        host.InterruptForSheet(companion);
+        Assert.AreEqual(GoalType.SpreadOut, host.RunsOf(companion).Single().Bottom.Goal, "left running");
+        Assert.HasCount(2, walks.Ended, "and its walk goes on");
+    }
 }
