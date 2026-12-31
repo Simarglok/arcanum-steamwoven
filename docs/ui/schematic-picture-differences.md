@@ -10,7 +10,7 @@ The pictures of the comparison are in the local image archive, not in git: `ARC-
 
 | Art | Schematic | The picture shows | The schematic makes | Difference | How certain |
 | --- | --- | --- | --- | --- | --- |
-| 515 | Illuminated Decoy (5050 of the table) | the Clockwork Decoy | 15176, the Medical Arachnid, with the picture of the folded spider; the same product as the table gives schematic 5040 (corrected there by DF8) | another item; a slip in the original's table: its item 15170, Illuminated Decoy, exists, has the decoy's picture and is made by no schematic | read in the table and the texts ([#6636](https://github.com/Simarglok/arcanum-steamwoven/issues/6636)) |
+| 515 | Illuminated Decoy (5050 of the table) | the Clockwork Decoy | 15176, the Medical Arachnid, with the picture of the folded spider; the same product as the table gives schematic 5040 (corrected there by DF8); since DF9 (ARC-TECHNOLOGY-6636) 5050 makes 15170 | another item; a slip in the original's table: its item 15170, Illuminated Decoy, exists, has the decoy's picture and is made by no schematic | read in the table and the texts ([#6636](https://github.com/Simarglok/arcanum-steamwoven/issues/6636)) |
 | 530 | Hallucinite | a holder with a hole and three vials pushed through it | three loose vials | partly: the holder | first look |
 | 533 | Healing Jacket | a long coat with sleeves and a high collar, devices fixed inside | the Regenerative Jacket (`i_regenarmor_m`): a short sleeveless leather corset with crossed straps and round buckles | another item | two looks |
 | 553 | Feather-Weight Chainmail | the Mithril Chainmail, drawn from its paper doll `p_mitheralchain_m`: collar, short sleeve, lacing, five straps, belt | the Feather-Weight Chain (`i_featherweightchain_*`): an open net without sleeves and collar, three straps across, a round plate below | another item | two looks; laid over each other, picture and doll fit in every part |
@@ -29,7 +29,7 @@ Owner's decisions of 2026-12-30 (ARC-UI-6174; [how they are made](steamwoven-int
 
 | Art | HD picture |
 | --- | --- |
-| 515 | unchanged: the drawing is right, the slip is in the original's table ([#6636](https://github.com/Simarglok/arcanum-steamwoven/issues/6636)) |
+| 515 | unchanged: the drawing is right, the slip was in the original's table and is corrected by [DF9](../formats/data-fixes.md#schematic-products-df8) ([#6636](https://github.com/Simarglok/arcanum-steamwoven/issues/6636)) |
 | 530 | the three ampoules in the loops of a leather bandolier, the owner's choice. Named exception to the fit bound: the height is scaled by 0.965, 3.5 % against the 3 % allowed (overlap 0.964, outline 0.950, both in bounds); accepted by look, the bound itself is unchanged |
 | 533 | the Regenerative Jacket |
 | 553 | the Feather-Weight Chain |
