@@ -156,6 +156,9 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     /// <summary>The chart cells on which the hero notices a trap (a scenario's set-up).</summary>
     public HashSet<CellCoord> NoticedTraps { get; } = [];
     public bool NoticesTrap(CellCoord cell) => NoticedTraps.Contains(cell);
+    /// <summary>The trap object's entity on a world cell, as the scenario sets it up.</summary>
+    internal Func<CellCoord, string?>? KnownTrapOn { get; set; }
+    public bool TrapHoldsBack(CellCoord next, Func<string, bool> noticed) => KnownTrapOn?.Invoke(next) is { } trap && noticed(trap);
     public void NextTurnDecides() => Round?.Invoke()?.StepNextTurn();
     public void EndHeroTurn() => Round?.Invoke()?.EndTurnOfRefusedOrder();
     public IAreaHeroPush? Push { get; internal set; }
