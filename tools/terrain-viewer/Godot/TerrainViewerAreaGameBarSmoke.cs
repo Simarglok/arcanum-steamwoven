@@ -459,7 +459,8 @@ public partial class ViewerToolsApp
                 $"hover: '{panel.HoverTextForSelfTest()}' frame {panel.FrameForSelfTest(AreaBarButton.Character)}");
             await CaptureHudAsync("name-rested", Frames);
             // A pointer that keeps moving over the button: a move in every frame, so no frame tells a rest (no wait for a draw: an undrawn window would let the pointer rest).
-            // The panel reads this smoke's clock from here to the rest that ends the part, 16 ms a move: a frame the Mac stalls is no rest (#6671).
+            // The panel reads this smoke's clock from here to the rest that ends the part, so the Mac's load counts for nothing (#6671). On that clock each frame stalls longer than a rest
+            // between the move it brought and the panel's own process: the frame that finds a move tells no rest (#6511, R6452-1).
             var pointerNow = AreaGameBarPanel.HostClock();
             async Task Moving(int count)
             {
@@ -468,6 +469,7 @@ public partial class ViewerToolsApp
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     pointerNow += 16;
                     Move(character + new Vector2(i % 2, 0));
+                    pointerNow += Arcanum.Presentation.Hud.PointerRest.RestMilliseconds + 4;
                 }
             }
             panel._pointerClock = () => pointerNow;
