@@ -130,6 +130,7 @@ public partial class TerrainCanvas
         }
     }
     internal (AreaDrawCommand? Under, AreaDrawCommand? Over) _areaRingDrawn;
+    internal readonly HoverRingPictures _ringPictures = new();
 
     public void PublishArea(AreaLoadResult area, ActorDiagnosticScenePlan actor, ActorDiagnosticPlacementInput placement, TerrainTextureCache textures)
         => PublishArea(area.Plan, area.Frames, actor, placement, textures);
@@ -658,6 +659,7 @@ public partial class TerrainCanvas
         // fallback draws Legacy, so the Legacy visible set stays resident under both profiles).
         lap?.Step("hd");
         var hd = BindAreaHd(visible); var hdScale = HdActive ? ActiveHdSource.Scale : 1;
+        if (HdActive) _ringPictures.Prepare();
         lap?.Step("items");
         while (_areaItems.Count < visible.Length)
         {
@@ -705,6 +707,9 @@ public partial class TerrainCanvas
             item.LayerMask = hd[index].Texture is not null && !mask && _areaChunkCommands.TryGetValue(command, out var layer) && layer.Split
                 ? new AreaLayerMask(texture, layer.Channel == AreaChunkChannels(layer.Chunk)[0]) : null;
             if (hd[index].Texture is { } hdTexture) { texture = hdTexture; item.HdScale = hdScale; item.TexturePad = 0; } else item.HdScale = 1;
+            // HD draws the rings by rule, in the place of the original's frames (ARC-UI-6872).
+            if (HdActive && (index == ringUnderIndex || index == ringOverIndex) && _ringPictures.For(index == ringUnderIndex ? _areaRing!.Under : _areaRing!.Over, command) is { } drawnRing)
+                (texture, command, item.HdScale) = (drawnRing.Texture, drawnRing.Command, AreaHoverRingDrawn.Scale);
             item.FrameTexture = texture; item.Command = command; item.Actor = isActor ? _actorPlan.Current : null; item.ShowGuide = _showActorGuides;
             // A roof is tinted by the outdoor light only (RF2); a covered tile's mask is black.
             if (mask) (item.Ambient, item.AmbientRight, item.Lattice, item.Carried, item.WeightAmbient) = (Colors.Black, Colors.Black, null, null, null);
@@ -808,5 +813,6 @@ public partial class TerrainCanvas
         ClearArea();
         _areaViewState.Dispose(); // after the items that read it
         ReleaseHd(); _hdOwnedSource?.Dispose(); _hdOwnedSource = null;
+        _ringPictures.Dispose();
     }
 }

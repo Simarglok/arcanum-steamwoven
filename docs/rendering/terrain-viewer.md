@@ -1006,8 +1006,8 @@ on the pick of ARC-UI-005.
   original's setter does nothing for the same handle). With the pad in hand its target takes the pointer's place, there the decision follows the moment, and a thing without rings has art 467 in white
   ([the target in the world](../input/controller-schemes.md#the-target-in-the-world-arc-gpad-6595)). The ring is the frame placed at the body's anchor plus the frame's delta less its centre (15 pixels lower
   for a wading body) and follows a moving body; each ring steps to the next frame of its art every 1000 / fps ms of art 467 or 468 (the periods the original fixes at start; 15 frames at installed data). Deviations:
-  the frame stamps start at the hover; an NPC with no reaction (no AI host: an automated run leaves it off, or no combat values) is white; HD does not apply
-  (the interface art stays Legacy); a body with no hotspot (a seam moved it without placing it from its frame) shows no ring; a missing art or colour file
+  the frame stamps start at the hover; an NPC with no reaction (no AI host: an automated run leaves it off, or no combat values) is white; with HD on the rings are drawn
+  [by rule](#the-hover-rings-of-hd-arc-ui-6872); a body with no hotspot (a seam moved it without placing it from its frame) shows no ring; a missing art or colour file
   degrades to no ring or white and is said once in the log (`ARC-UI-1117 hover-ring`).
 - **Window.** With the interface bars drawn the object is described in the message window (0x553BE0) and the floating
   tooltip is not shown: an item by its item window (its type icon and its name in its colour, as the hotkey bar's,
@@ -1060,6 +1060,18 @@ scenery; the line `ARC-UI-107 native-smoke hover-window fourth-line` prints each
 `ARC_AREA_HOVER_WINDOW_CAPTURE` saves readbacks) and the stage `life` (`ARC-UI-057 native-smoke hover-window critter PASS`: a
 follower's and another NPC's window with their name, image or portrait and bars; since ARC-UI-124 `ARC-UI-124 native-smoke hover combat-panel PASS`: in combat mode the other NPC's window shows the bullseye and the chance, out of it the image; `./arcanum smoke pr --stages life --map "bates mansion lev 2" --hero human-male`). Not verified: the exact pixel of the
 original's 16-bit additive blit (its pixel loop is not read), a portal's window on screen (the start map has none).
+
+### The hover rings of HD (ARC-UI-6872)
+
+The owner's choice of 2026-12-31 ([decisions](../architecture/decisions.md)). With HD on (`TerrainCanvas.HdActive`) the canvas draws the rings of arts 467, 468 and 555 from pictures painted by rule, not from the
+original's 40 pixel wide frames and not from the HD pack. Everything else is as with HD off: which art and colour, the frame of the moment, the place in the draw order, the additive unlit draw.
+
+- **The rule** (`AreaHoverRingDrawn`, Godot-free): brightness as a function of the place, fitted to the original's frames. The plain ring is one ellipse with a thin line of fixed brightness in a halo that swells
+  to the middle frame and back; the combat ring is three arcs a third of a turn apart, bright at the head and fading to the tail, seven frames to a third of a turn (the art's 14 frames are two such rounds). Against
+  the original over a whole frame the light is 1.00 to 1.02 (plain) and 0.99 to 1.00 (combat), and the plain ring's place is within 0.2 pixel; its line is 1.5 pixels wide at the sides against 2.0.
+- **The place.** Every picture is one box of 56 x 46 world pixels round the object's anchor at 8 picture pixels a world pixel, so nothing moves between frames whose sizes differ in the original.
+- **When.** `HoverRingPictures` paints the 22 pictures once, beside the game's thread, from the first picture of the world with HD on; until they are ready the original's frames are drawn. No file is written.
+- **Bounds.** An art with another number of frames than the measured one (15 and 14) is drawn as it is. An art changed by a module but with the same number of frames is drawn by the rule in HD.
 
 ### Original cursor art (ARC-UI-056)
 

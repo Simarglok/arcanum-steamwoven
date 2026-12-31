@@ -277,6 +277,7 @@ public partial class ViewerToolsApp
                         var reaction = entity is null ? null : _aiHost?.StandardReaction(entity);
                         ringSeen = $"{index.Row(key).PrototypeNumber}:arts={arts.Under}/{arts.Over}:reaction={reaction}:colour={colour.Item1},{colour.Item2},{colour.Item3}:brighter={brighter}/{total}:frames={frames}";
                         GD.Print($"ARC-UI-1117 native-smoke hover-ring name='{index.Name(key)}' {ringSeen}");
+                        GD.Print($"ARC-UI-6872 native-smoke hover-ring HD {await HoverRingHdStageAsync(key, capture, Require)}");
                     }
                     HoverAtForSelfTest(null);
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
