@@ -62,8 +62,9 @@ class StopTests(unittest.TestCase):
         process.poll.return_value, process.wait.side_effect, desktop.game.return_value = None, subprocess.TimeoutExpired("game", 30), None
         check = windows_window.Check(desktop, Path("work"), [])
         check.process = process
-        with mock.patch.object(subprocess, "run"), mock.patch("builtins.print"):
+        with mock.patch("builtins.print"):
             check.stop()
+        process.kill.assert_called_once_with()
         self.assertTrue(check.failed)
 
 

@@ -184,7 +184,7 @@ class Check:
             return
         code = self.process.poll()
         if code is None:
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(self.process.pid)], check=False, capture_output=True)
+            self.process.kill()
             try:
                 self.say(f"{self.log.stem}: the check ended the game, exit code {self.process.wait(30)}")
             except subprocess.TimeoutExpired:
