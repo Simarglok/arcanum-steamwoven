@@ -260,6 +260,7 @@ public partial class ViewerToolsApp
             Require(_arguments?.MainMenu == true && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Main, "the menu is open (run with --main-menu true)");
             await Frames(2);
             var single = _mainMenuPanel!.ButtonCentreForSelfTest(0) ?? throw new InvalidOperationException("ARC-UI-018 bar smoke: no menu button");
+            await FreeVoicesAsync(4);
             Move(single);
             Require(Sounded(AreaGameBarLayout.MenuHoverSound), "the pointer over a menu button played 3026: " + Sounds());
             SendButton(single, true);
@@ -508,6 +509,7 @@ public partial class ViewerToolsApp
                 }
                 finally { panel._pointerClock = AreaGameBarPanel.HostClock; }
                 Require(panel.HoverTextForSelfTest() == "Character Editor", $"the frames told the rest: '{panel.HoverTextForSelfTest()}' {pointer.State()}");
+                await FreeVoicesAsync(4);
                 _gameBarSoundsForSelfTest.Clear();
                 pointer.Hover();
                 pointer.Press();
@@ -556,6 +558,7 @@ public partial class ViewerToolsApp
             async Task Click(AreaBarButton button)
             {
                 var at = panel.ButtonCentreForSelfTest(button);
+                await FreeVoicesAsync(4); // before the motion: no frame runs between it and the press
                 Move(at); await Tap(at);
             }
             await Click(AreaBarButton.Inventory);
@@ -583,6 +586,7 @@ public partial class ViewerToolsApp
                 var control = pointer.Control;
                 var at = control.GetGlobalRect().GetCenter();
 
+                await FreeVoicesAsync(12); // the presses and releases of this button and the sounds of its window
                 Require(!isOpen(), $"{button} feedback check starts with its window closed: {pointer.State()}");
                 pointer.Hover();
                 await Frames(1);
@@ -721,6 +725,7 @@ public partial class ViewerToolsApp
             Require(InterfaceHd.Enabled == verifyHd, "the bar smoke is running in the requested interface mode");
             using (var pointer = new BarSmokePointer(this, panel, AreaBarButton.Combat))
             {
+                await FreeVoicesAsync(16); // every press and release of this block
                 pointer.Hover();
                 await Frames(1);
                 Require(panel.FrameForSelfTest(AreaBarButton.Combat) == 2, $"Combat starts at Hover: {pointer.State()}");
@@ -850,6 +855,7 @@ public partial class ViewerToolsApp
                     return verifyHd ? "Legacy fallback" : "Legacy";
                 }
 
+                await FreeVoicesAsync(12);
                 pointer.Hover();
                 await Frames(1);
                 Require(panel.FrameForSelfTest(button) == hoverFrame, $"{button} starts at Hover: {pointer.State()}");
