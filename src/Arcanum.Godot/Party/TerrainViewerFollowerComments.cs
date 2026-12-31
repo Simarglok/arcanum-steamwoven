@@ -63,8 +63,6 @@ public partial class TerrainViewerApp
     private AreaCanSpeak CanSpeak => _canSpeak ??= new(() => _areaSession, () => _combatHost, AreaAiHostNow, SpeakerDead, key => _areaCompanions?.InterruptGoals(key));
     private AreaCanSpeak? _canSpeak;
 
-    private CanSpeakFacts SpeakerCanSpeakFacts(GameSessionOwner session, AreaSpeaker speaker, string entity) => CanSpeak.Facts(session, speaker, entity);
-
     private protected int DialogStartCanSpeak(AreaSpeaker speaker) => CanSpeak.DialogStart(speaker);
 
     /// <summary>ARC-AI-1527 (0x4AEAB0): the shared near-death test (<see cref="AreaScriptCritterWrites.FollowerHurt"/>) over the viewer's hosts.</summary>

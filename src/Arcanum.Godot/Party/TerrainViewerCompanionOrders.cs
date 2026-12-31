@@ -174,7 +174,7 @@ public partial class TerrainViewerApp
             _followerPortraits.PortraitClicked += FollowerPortraitClick;
             _followerPortraits.PortraitHovered += FollowerPortraitHovered;
             _followerPortraits.PortraitHoverLeft += FollowerPortraitHoverLeft;
-            _followerPortraits.MenuFacts = FollowerMenuFacts;
+            _followerPortraits.MenuFacts = FollowerMenuDrawn;
             // ARC-UI-024: the frames stand at the window's top left, where the diagnostic HUD starts.
             _followerPortraits.EdgeChanged += MoveHudBesidePortraits;
         }

@@ -44,6 +44,12 @@ public sealed record CompanionOrderRuleProfile
     /// </summary>
     public bool RaisedRefusalIsSilent { get; init; }
 
+    /// <summary>
+    /// Ledger R6893-2 (doubtful behaviour, owner rule 2026-12-27): each drawing of the order menu (its open, the pointer entering or leaving a row) asks the can-open test, which ends the follower's walk (0x56B970, 0x575080), so
+    /// it stops because the player looks at its menu. In Steamwoven only opening its inventory does that.
+    /// </summary>
+    public bool OrderMenuDrawStopsFollower { get; init; }
+
     /// <summary>The original with every recorded fix; the default setting.</summary>
     public static readonly CompanionOrderRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -51,7 +57,7 @@ public sealed record CompanionOrderRuleProfile
     public static readonly CompanionOrderRuleProfile Original = new()
     {
         Name = "original", FollowOrderNeverUnwaits = true, PresetSixAddressesNobody = true, FarewellRangesSwapped = true,
-        PortraitAddressesByNamePrefix = true, RaisedRefusalIsSilent = true,
+        PortraitAddressesByNamePrefix = true, RaisedRefusalIsSilent = true, OrderMenuDrawStopsFollower = true,
     };
 
     /// <summary>Both settings, default first.</summary>

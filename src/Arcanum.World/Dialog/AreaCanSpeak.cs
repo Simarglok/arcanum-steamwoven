@@ -48,14 +48,19 @@ public sealed class AreaCanSpeak(Func<GameSessionOwner?> session, Func<AreaComba
     /// 0x4AAB00) refuses with 2 (surrender does not), else the NPC's runs are interrupted at level 2 (0x424070, once, its end nodes as the AI host ends a run; a companion's follow goal is dropped with it) and a refused interrupt
     /// answers 3. The interrupt stays when a later refusal comes. The other-partner test (4) cannot fire with one player character.
     /// </summary>
-    public int DialogStart(AreaSpeaker speaker)
+    public int DialogStart(AreaSpeaker speaker) => Whole(speaker, endsRuns: true);
+
+    /// <summary>The answer <see cref="DialogStart"/> would give now, which ends no run and changes nothing: for a look that is no act.</summary>
+    public int Forecast(AreaSpeaker speaker) => Whole(speaker, endsRuns: false);
+
+    private int Whole(AreaSpeaker speaker, bool endsRuns)
     {
         if (session() is not { } owner) return CanSpeakRules.Free;
         var entity = AreaConversationState.EntityId(speaker.Row);
         var host = ai();
         return CanSpeakRules.Test(Facts(owner, speaker, entity), skipsActivityTests: false,
             () => host?.ReadDanger(entity) is DangerState.CombatFocus or DangerState.Flee,
-            () => { if (host?.InterruptForTalk(entity) == false) return true; interruptGoals?.Invoke(speaker.Row.Key); return false; }, otherPartner: false);
+            () => { if (!endsRuns) return host?.RefusesTalkInterrupt(entity) == true; if (host?.InterruptForTalk(entity) == false) return true; interruptGoals?.Invoke(speaker.Row.Key); return false; }, otherPartner: false);
     }
 
     /// <summary>The head of the test alone, which ends no run: whether the speaker still can speak at all (not dead, gone, stunned, asleep or unconscious). Asked at the opening of a talk whose whole test was passed before.</summary>
