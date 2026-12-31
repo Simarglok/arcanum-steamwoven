@@ -79,6 +79,9 @@ public sealed record AdvancementModifiers(ImmutableArray<StatModifier> Stats, Im
     ImmutableArray<SkillModifier> TechSkills, ImmutableArray<EffectModifier> MaxHitPoints, ImmutableArray<EffectModifier> MaxFatigue,
     int PoisonLevel = 0)
 {
+    /// <summary>The place the critter stands in as the stat getter reads it (background, ground, hour, light); its poison level is not read, <see cref="PoisonLevel"/> is. The default changes nothing.</summary>
+    public CharacterStatContext Place { get; init; }
+
     public static AdvancementModifiers None { get; } = new([], [], [], [], []);
 
     /// <summary>The changes of one skill's level, in the effect list's order, as <see cref="SkillRules.Level"/> takes them.</summary>
@@ -195,7 +198,7 @@ public static class AutoLevelRules
     /// ±1,000,000, poison 0..1000.</summary>
     public static bool IsValid(AdvancementModifiers? modifiers) =>
         modifiers is not null && !modifiers.Stats.IsDefault && !modifiers.BasicSkills.IsDefault && !modifiers.TechSkills.IsDefault &&
-        !modifiers.MaxHitPoints.IsDefault && !modifiers.MaxFatigue.IsDefault && modifiers.PoisonLevel is >= 0 and <= CharacterStatRules.MaxPoisonLevel &&
+        !modifiers.MaxHitPoints.IsDefault && !modifiers.MaxFatigue.IsDefault && modifiers.PoisonLevel is >= 0 and <= CharacterStatRules.MaxPoisonLevel && modifiers.Place.Hour is >= 0 and <= 23 &&
         modifiers.Stats.All(m => CharacterStatRules.IsDefined(m.Stat) && Valid(m.Operator, m.Value)) &&
         modifiers.BasicSkills.All(m => m.Skill is >= 0 and < BasicSkills && Valid(m.Operator, m.Value)) &&
         modifiers.TechSkills.All(m => m.Skill is >= 0 and < TechSkills && Valid(m.Operator, m.Value)) &&
@@ -591,7 +594,7 @@ public static class AutoLevelRules
                 CharacterStat.TechPoints => TechPoints,
                 _ => throw new ArgumentOutOfRangeException(nameof(stat)),
             };
-            var context = new CharacterStatContext(0, poison < 0 ? _modifiers.PoisonLevel : poison);
+            var context = _modifiers.Place with { PoisonLevel = poison < 0 ? _modifiers.PoisonLevel : poison };
             var range = CharacterStatRules.Range(_sheet.Race, stat);
             var value = EffectModifiers.Apply(baseValue + CharacterStatRules.Situational(stat, context),
                 _modifiers.Stats.Where(m => m.Stat == stat).Select(m => new EffectModifier(m.Operator, m.Value)).ToArray());

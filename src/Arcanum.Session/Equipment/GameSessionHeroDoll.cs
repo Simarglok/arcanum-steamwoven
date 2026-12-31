@@ -8,18 +8,28 @@ namespace Arcanum.Session;
 public sealed partial class GameSessionOwner
 {
     /// <summary>
-    /// ARC-UI-1145 (the resistance function, ledger EQ8): the five resistance lines of the hero's character sheet: <paramref name="worn"/> (the worn armour's adjustments) over the hero's stored resistances (zero unless a TraitIdx write set them, ARC-MAGIC-1658) and the
-    /// poison bonus of <paramref name="constitution"/> under the innate (ARC-MAGIC-1700) and durable effects' resistance changes, clamped 0..95; the Magick line is the worn magic resistance under the
-    /// <c>resistmagic</c> changes (the same values as the doll's armour rating, <see cref="QueryHeroDollRatings"/>). All zero without a hero.
+    /// The hero's five resistances in their display form (0x43D6D0 with its identified-only argument, ledger EQ8, CS6), which the lines of its character sheet and the armour rating of its doll
+    /// (<see cref="QueryHeroDollRatings"/>) both read: the hero's stored resistances (zero unless a TraitIdx write set them, ARC-MAGIC-1658), the worn items' adjustments without the magic ones of a
+    /// magickal item that is not <paramref name="identified"/> (by wear slot), the poison bonus of <paramref name="constitution"/> and the innate (ARC-MAGIC-1700) and durable effects' resistance
+    /// changes, 0 to 95. All zero without a hero.
     /// </summary>
-    public (DamageResistances Damage, int Magic) QueryHeroSheetResistances(EquipmentResistances worn, int constitution)
+    public (DamageResistances Damage, int Magic) QueryHeroDisplayResistances(Func<EquipmentSlot, bool> identified, int constitution)
     {
         ThrowIfDisposed();
-        if (_hero is null) return (DamageResistances.None, 0);
+        ArgumentNullException.ThrowIfNull(identified);
+        return _hero is null ? (DamageResistances.None, 0) : HeroDisplayResistances(HeroDisplayedEquipment(identified), constitution);
+    }
+
+    private (DamageResistances Damage, int Magic) HeroDisplayResistances(EquipmentCombat displayed, int constitution)
+    {
         var effects = HeroEffectResistances();
         var stored = HeroStoredResistances();
-        return (CombatantRules.Resistances(stored.Damage, worn, constitution, false, effects), CombatantRules.MagicResistance(stored.Magic, worn.Magic, false, effects.Magic));
+        return (CombatantRules.Resistances(stored.Damage, displayed.Resistances, constitution, false, effects), CombatantRules.MagicResistance(stored.Magic, displayed.Resistances.Magic, false, effects.Magic));
     }
+
+    // The worn items' values in the display form of the armour class and the resistances.
+    private EquipmentCombat HeroDisplayedEquipment(Func<EquipmentSlot, bool> identified) =>
+        EquipmentRules.Evaluate(_equipment.Items().ToDictionary(pair => pair.Key, pair => EquipmentRules.Displayed(pair.Value, identified(pair.Key))), HeroAptitude(), HeroWeaponTraining(HeroSkills()));
 
     /// <summary>
     /// ARC-MAGIC-1658 (the stored resistance array, field 31, that the TraitIdx component writes): the hero's stored resistances as the combat resistance getter reads them, the base under the worn armour and the effects, each cut to the bound the
@@ -46,22 +56,15 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(identified);
         if (QueryHeroAttack() is not { } hero) return null;
-        var state = _life.Hero!.Value.State;
-        var snapshot = _hero!.Stats.Query(new(0, state.PoisonLevel, state.Conditions.HasFlag(LifeConditions.CrippledLegsBoth), SpeedShift: HeroTempusFugitShift())).Snapshot!;
+        var snapshot = _heroStats.Now()!;
         var effectiveness = AttackRules.AttackEffectiveness(hero.Skill, hero.SkillLevel, hero.Combatant.ExtraordinaryIntelligence, isPc: true, _difficulty,
             targetMagneticInversion: false);
         var damage = DollRatings.Damage(hero.Weapon, hero.Combatant.DamageBonus, hero.Skill, effectiveness);
-        // A magickal item that is not identified shows none of its magic adjustments (an item of a neutral or technological complexity always shows them).
         var slots = _equipment.Worn.Keys.ToHashSet();
-        var shown = _equipment.Items().ToDictionary(pair => pair.Key, pair => pair.Value is { MagickTechComplexity: > 0, Armor: { } armor } item && !identified(pair.Key)
-            ? item with { Armor = armor with { MagicAcAdjustment = 0, MagicResistances = EquipmentResistances.None } } : pair.Value);
-        var equipment = EquipmentRules.Evaluate(shown, HeroAptitude(), HeroWeaponTraining(HeroSkills()));
+        var equipment = HeroDisplayedEquipment(identified);
         var armorClass = AttackRules.ArmorClass(0, equipment.ArmorClassAdjustment, snapshot.GetEffective(CharacterStat.AcAdjustment),
             value => snapshot.ApplyEffects(CharacterStat.AcAdjustment, value), _rules.Combat);
-        var effects = HeroEffectResistances();
-        var stored = HeroStoredResistances();
-        var resistances = CombatantRules.Resistances(stored.Damage, equipment.Resistances, snapshot.GetEffective(CharacterStat.Constitution), false, effects);
-        var magic = CombatantRules.MagicResistance(stored.Magic, equipment.Resistances.Magic, false, effects.Magic);
+        var (resistances, magic) = HeroDisplayResistances(equipment, snapshot.GetEffective(CharacterStat.Constitution));
         var armour = DollRatings.Armour(armorClass, resistances.Normal, resistances.Fire, resistances.Electrical, resistances.Poison, magic);
         return new(damage, armour, slots.Contains(EquipmentSlot.Weapon) && DollRatings.TooHeavy(hero.Weapon.MinimumStrength, hero.Combatant.Strength))
         {

@@ -400,6 +400,22 @@ public sealed class AreaNewCharacterTests
         editor.Dispose();
     }
 
+    /// <summary>The creation's sheet reads the age under the race's effect, on the draft and on the started game alike.</summary>
+    [TestMethod]
+    public void The_editor_s_sheet_shows_the_age_of_the_chosen_race()
+    {
+        static EffectRule? Aged(int number) => number == 66 ? new(66, true, [new(EffectAttributeKind.Stat, 25, EffectChangeOperator.Add, 180)]) : Effect(number);
+        var (creation, read) = ElfWoman();
+        var hero = read with { Definition = read.Definition! with { Age = 20 } };
+        var draft = Session(hero);
+        Assert.IsNull(creation.ApplyChoices(draft, Aged));
+        using var editor = new AreaCreationEditor(creation, draft);
+        Assert.AreEqual(200, editor.Sheet()!.Age);
+        using var started = Session(hero);
+        Assert.IsNull(creation.Apply(started, Aged));
+        Assert.AreEqual((200, 20), (AreaCharacterSheet.Build(started, _ => true).View!.Age, started.QueryHeroStoredAge()));
+    }
+
     [TestMethod]
     public void The_editor_s_scheme_press_is_stored_in_the_draft_and_the_start_runs_it_without_spending_points()
     {

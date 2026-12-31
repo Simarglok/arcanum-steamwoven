@@ -63,7 +63,7 @@ public sealed partial class SessionSpellCaster
         if (target.Object is not { IsCritter: true } obj) return SpellComponentOutcome.None;
         if (data.Field != HitPointDamageField) return null;
         if (Life(obj.Id) is not { } life) return null;
-        var field = life.Status.MaxHitPoints - life.Status.HitPoints;
+        var field = life.Record.State.HitPointDamage;
         var passes = data.Comparison switch
         {
             0 => field == data.Value,

@@ -25,7 +25,7 @@ public sealed partial class SessionSpellCasterTraitIndexTests
 
     private static (int Normal, int Fire, int Electrical, int Poison) Sheet(GameSessionOwner owner, int constitution = 4)
     {
-        var damage = owner.QueryHeroSheetResistances(EquipmentResistances.None, constitution).Damage;
+        var damage = owner.QueryHeroDisplayResistances(_ => true, constitution).Damage;
         return (damage.Normal, damage.Fire, damage.Electrical, damage.Poison);
     }
 
@@ -46,7 +46,7 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         // Race 6, a half-orc: normal +50, poison +10, magic +5 of effect 70.
         Assert.AreEqual(GameSessionDisposition.Changed, owner.WriteHeroInnate(owner.Version, false, 6).Disposition);
         Assert.AreEqual((50, 0, 0, 10), Sheet(owner));
-        Assert.AreEqual(5, owner.QueryHeroSheetResistances(EquipmentResistances.None, 4).Magic);
+        Assert.AreEqual(5, owner.QueryHeroDisplayResistances(_ => true, 4).Magic);
         Assert.AreEqual(5, owner.HeroSaveMagicResistance(), "the save of a spell reads it");
         var combatant = owner.QueryHeroAttack()!.Combatant.Resistances;
         var poisonBonus = Sheet(owner, Effective(owner, CharacterStat.Constitution)).Poison - 10;
@@ -60,7 +60,7 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         // Back to a human: the half-orc's entry leaves with its resistances, the durable one and the woman's stay.
         Assert.AreEqual(GameSessionDisposition.Changed, owner.WriteHeroInnate(owner.Version, false, 0).Disposition);
         Assert.AreEqual((0, 20, 0, 10), Sheet(owner));
-        Assert.AreEqual(0, owner.QueryHeroSheetResistances(EquipmentResistances.None, 4).Magic);
+        Assert.AreEqual(0, owner.QueryHeroDisplayResistances(_ => true, 4).Magic);
         // A man's gender adds none: the woman's fire +20 leaves.
         Assert.AreEqual(GameSessionDisposition.Changed, owner.WriteHeroInnate(owner.Version, true, 1).Disposition);
         Assert.AreEqual((0, 0, 0, 10), Sheet(owner));

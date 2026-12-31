@@ -24,7 +24,7 @@ public sealed partial class GameSessionOwner
     {
         if (_hero is not { } hero) return null;
         var persuasion = HeroPersuasion();
-        var snapshot = hero.Stats.Query(new(0)).Snapshot!;
+        var snapshot = _heroStats.Now()!;
         var charisma = snapshot.GetEffective(CharacterStat.Charisma);
         var unclamped = charisma / 4 + (persuasion >= PersuasionTraining.Expert ? 1 : 0);
         var maxFollowers = Math.Clamp(CharacterStatRules.ApplyModifiers(CharacterStat.MaxFollowers, unclamped, snapshot.AppliedEffects),

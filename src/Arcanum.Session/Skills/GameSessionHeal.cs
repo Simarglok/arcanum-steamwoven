@@ -236,9 +236,8 @@ public sealed partial class GameSessionOwner
     /// </summary>
     private SkillCheckRequest HeroSkillRequest(Skill skill, ItemCondition? item)
     {
-        var hero = _hero!;
         var level = HeroSkills()[skill];
-        var snapshot = hero.Stats.Query(new(0, _life.Hero!.Value.State.PoisonLevel)).Snapshot!;
+        var snapshot = _heroStats.Now()!;
         var conditions = _life.Hero!.Value.State.Conditions;
         return new()
         {
@@ -258,7 +257,7 @@ public sealed partial class GameSessionOwner
                 ItemHitPoints = Math.Clamp(condition.HitPoints, 0, Math.Max(0, condition.MaximumHitPoints)),
                 ItemMaxHitPoints = Math.Max(0, condition.MaximumHitPoints),
             } : new(),
-            FateArmed = HeroSkillFate(skill) is { } fate && FateRules.IsArmed(hero.State.Fate, fate),
+            FateArmed = HeroSkillFate(skill) is { } fate && FateRules.IsArmed(_hero!.State.Fate, fate),
         };
     }
 

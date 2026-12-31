@@ -22,8 +22,8 @@ public sealed partial class AreaAiHost
         var fatigue = status is { MaxFatigue: not 0 } s ? (int)(100L * s.Fatigue / s.MaxFatigue) : 0;
         if (id == Pc)
         {
-            // The hero is a healer only in the heal step (not run yet): its stats without the poison's effect, as the setter's facts read them.
-            var stats = _session.QueryHeroStats(_session.HeroStatContext())?.Snapshot;
+            // The hero is a healer only in the heal step (not run yet): its stats, none of which the poison moves.
+            var stats = _session.QueryHeroStats();
             return new AiSupportCritter
             {
                 FatiguePercent = fatigue, CurrentFatigue = status?.Fatigue ?? 0, PoisonLevel = _session.QueryHeroLife()?.Record.State.PoisonLevel ?? 0,

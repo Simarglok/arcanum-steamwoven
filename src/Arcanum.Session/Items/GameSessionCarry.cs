@@ -5,7 +5,7 @@ namespace Arcanum.Session;
 
 /// <summary>
 /// The names by which the host and the rest of the session reach what an item weighs and what the hero carries. Each only passes on to <see cref="CarryDomain"/>, which says what the call does;
-/// the last two lines are what the weights ask back.
+/// the last line is what the weights ask back.
 /// </summary>
 public sealed partial class GameSessionOwner : ICarryPort
 {
@@ -31,6 +31,5 @@ public sealed partial class GameSessionOwner : ICarryPort
     private int ListedComplexity(string entity, SessionItemFacts listed) => _carry.ListedComplexity(entity, listed);
 
     // What the weights ask back.
-    CharacterStatContext ICarryPort.HeroStatContext(int poisonLevel, bool crippledLegs) => HeroStatContext(poisonLevel, crippledLegs);
     IEnumerable<(string Entity, SessionItemKind Kind)> ICarryPort.HeroHeld() => HeroHeld();
 }

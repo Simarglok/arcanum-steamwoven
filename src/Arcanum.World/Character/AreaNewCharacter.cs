@@ -180,7 +180,12 @@ public sealed class AreaNewCharacter
     /// entry with no changes, as the original's effect list does. ARC-UI-034: then the character editor's <see cref="Presses"/>, replayed
     /// in order. Null on success, else why the session refused it.
     /// </summary>
-    public string? Apply(GameSessionOwner owner, Func<int, EffectRule?> effects) => ApplyChoices(owner, effects) ?? Replay(owner);
+    public string? Apply(GameSessionOwner owner, Func<int, EffectRule?> effects)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        // The presses were made on the creation's ground, whatever map the started game shows: they are replayed there, or a purchase the editor allowed could be refused.
+        return owner.WithHeroOn(AreaCreationGround.Ground, () => ApplyChoices(owner, effects) ?? Replay(owner));
+    }
 
     /// <summary>ARC-UI-034: the presses of the character editor (window 14) that changed the character, in order.</summary>
     public IReadOnlyList<AreaCreationPress> Presses => _presses;
@@ -203,6 +208,8 @@ public sealed class AreaNewCharacter
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(effects);
+        // The race's and gender's rules come first: the editor's sheet shows the age and the resistances under them.
+        AreaInnateEffects.Attach(owner, effects);
         // ARC-UI-033: a name that passes Accept's check goes into the player-name field (0x10E) first, as the original's Accept stores
         // it; the default name, which the check refuses, is never stored.
         if (CharacterNameRules.Accept(Name, DefaultName) is { Accepted: true, Name: var accepted }

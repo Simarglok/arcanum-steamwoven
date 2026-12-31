@@ -8,6 +8,7 @@ using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
+using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -66,15 +67,21 @@ public partial class ViewerToolsApp
         // ARC-DEV-133: the search places the hero, and the safety gate opens only under focus. The smoke owns the focus from here on, as every
         // smoke does before its first placement, not the window's own, which a run behind another window does not have.
         _worldFocused = true; SelectSimulatedPadForSelfTest();
-        // ARC-DEV-089: the first NPC (weakest first) the hero can stand three cells from and see, with the hero standing there.
-        var target = candidates[0]; CellCoord? castStart = null;
-        foreach (var candidate in candidates.Take(24))
+        // ARC-DEV-089: the first NPC (weakest first) the hero can stand three cells from, see from there and cast at: the spell asks for a line of fire (0x456BC0).
+        var seen = 0;
+        bool Line(AreaObjectRecord row)
         {
-            var candidateCell = map.Chart.ToChart(new(candidate.Row.WorldX!.Value, candidate.Row.WorldY!.Value));
-            if (await AreaSmokeFightableStartAsync(map, commands[candidate.Row.Key], candidateCell, 3, 2, false) is not { } found) continue;
-            target = candidate; castStart = found; break;
+            seen++;
+            if (AreaLineOfFireNow() is not { } lines || HeroWorldCell() is not { } hero) return false;
+            var (x, y) = LiveWorldCell(row);
+            var trace = LineOfFireRules.Trace(hero, 0, 0, new(checked((int)x), checked((int)y)), lines, session.Rules.Combat);
+            return !trace.LineFailed && trace.Cost < SpellInvocationRules.NoLineOfFire && (trace.Blocker is null || trace.Blocker.Key == row.Key);
         }
-        if (castStart is null)
+        var chosen = await AttackSmokeTarget.FirstAsync(candidates,
+            c => AreaSmokeFightableStartAsync(map, commands[c.Row.Key], map.Chart.ToChart(new(c.Row.WorldX!.Value, c.Row.WorldY!.Value)), 3, 2, false), c => Line(c.Row));
+        // Seen but none with a line: the line of fire itself may be broken, so that is no missing target.
+        Require(chosen is not null || seen == 0, $"no line of fire to any of the {seen} NPCs the hero sees");
+        if (chosen is not (var target, var castStart))
         {
             GD.Print($"ARC-MAGIC-015 native-smoke cast NO-TARGET map={map.RuntimeMap} (no NPC the hero can stand near and see)");
             ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; RestoreWorldTestTime(testTime); return;
@@ -262,7 +269,7 @@ public partial class ViewerToolsApp
         {
             if (HeroInCombatMode) ToggleCombatMode();
             // The hero stands where the search saw the NPC from (three cells off) for both casts (placed once: the smoke's clock then runs on).
-            AreaSmokePlace(map, castStart!.Value);
+            AreaSmokePlace(map, castStart);
             _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
             PublishWorldSelection();
             var first = await CastOnce(spell!);

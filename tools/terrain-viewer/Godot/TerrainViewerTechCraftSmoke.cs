@@ -60,7 +60,7 @@ public partial class ViewerToolsApp
             }
 
             // 1. Degrees.
-            var intelligence = session.QueryHeroStats(new(0))!.Value.Snapshot!.GetEffective(Arcanum.Simulation.Character.CharacterStat.Intelligence);
+            var intelligence = session.QueryHeroStats()!.GetEffective(Arcanum.Simulation.Character.CharacterStat.Intelligence);
             var before = Enumerable.Range(0, 8).Select(d => TechSmokeDegree(session, d)).ToArray();
             TechSmokeRequire(before[TechDisciplineHerbology] == 0 && before[TechDisciplineGunSmithy] == 0, $"the hero starts without degrees in Herbology and Gun Smithy ({string.Join(",", before)})");
             TechSmokeEnsurePoints(session, 3);

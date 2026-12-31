@@ -86,7 +86,8 @@ host maps the reader's result (the mapping lives in the real-data test until the
 the 17 primary/derived stats and magick/tech points are kept; since ARC-SKILLS-002 the changes on basic and tech skills are
 kept too, as the hero's innate skill changes (`InnateSkills`, [hero skills](hero-skills-runtime.md)); changes on resistances, tech disciplines,
 special values, level, alignment, age, gender and race are not modelled and dropped (for the pre-made heroes: resistances,
-critical-hit chance, the bad-reaction adjustment and age, SH-09).
+critical-hit chance, the bad-reaction adjustment and age, SH-09). The resistances and the age are read later from the rules the host
+attaches (`AttachInnateEffects`, `QueryHeroEffectiveAge`).
 
 `Create` refuses (`InvalidHero`, before any component is built) a prototype below 1, an undefined race or gender, a
 stats list that is not ten values, a stored value outside the race's range (strict, as `SetBase`), level outside
@@ -103,6 +104,7 @@ A seed that lists a kit entity is `InventoryMismatch`.
 | Entry | Contract |
 | --- | --- |
 | `QueryHero()` | `SessionHeroState` (the saved fields) or `null` without a hero. |
+| `QueryHeroStats()` | The hero's stats here and now, as every reader of the game sees them; `null` without a hero. |
 | `QueryHeroStats(context)` | The character owner's `CharacterStatsQueryResult` under the context (base/effective/derived values, applied innate effects), or `null`. |
 | `QueryHeroDialogFacts()` | `DialogPcFacts` for DLG gates, or `null`: gender, **effective** intelligence (race and gender effects applied), the original's race index 0..10. `IsDumb` is false: the original sets it for backgrounds 55, 74 and 75 only (the dumb test, 0x45FC00), which is not applied yet (the hero's background id is held since ARC-WORLD-069; a pre-made hero's is 39..50). |
 | `QueryGold()` | The PC's gold (0 without a hero). |

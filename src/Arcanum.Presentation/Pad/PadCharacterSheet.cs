@@ -2,6 +2,7 @@ using Arcanum.Data.Messages;
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.World;
 
@@ -46,11 +47,11 @@ public sealed record PadHeroPages(AreaCharacterSheetView View, AreaStatsPageView
         return (ObjectMark.Of(session), session.Version.Revision, session.QueryHeroEditorFloor());
     }
 
-    /// <summary>The pages of a session's hero or of the draft of a new one; null without a hero.</summary>
-    public static PadHeroPages? Of(GameSessionOwner session, AreaCharacterSheetTexts texts, SkillTexts? skillTexts)
+    /// <summary>The pages of a session's hero or of the draft of a new one; null without a hero. <paramref name="identified"/> as in <see cref="AreaCharacterSheet.Build"/>.</summary>
+    public static PadHeroPages? Of(GameSessionOwner session, AreaCharacterSheetTexts texts, SkillTexts? skillTexts, Func<EquipmentSlot, bool> identified)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return AreaCharacterSheet.Build(session).View is { } view && AreaStatsPage.Build(session) is { } stats
+        return AreaCharacterSheet.Build(session, identified).View is { } view && AreaStatsPage.Build(session) is { } stats
             && AreaSkillsPage.Build(session, skillTexts, AreaHoverIndex.TextProfile) is { } skills && AreaTechPage.Build(session) is { } crafts
             ? new(view, stats, skills, crafts, AreaSchemesPage.BuildForHero(session, texts), session.QueryHeroEditorFloor()?.UnspentPoints) : null;
     }

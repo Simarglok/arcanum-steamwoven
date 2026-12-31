@@ -57,9 +57,13 @@ Derived formulas over effective inputs (C integer division, truncation toward ze
   background block (0 for an NPC and for any other background, which add nothing); `Hour` is 0..23 (an invalid hour is `InvalidContext`); the two tile facts come from
   `TileSoundTable.MageGround` over the cell's tile art word and are false where the sector cannot be locked (outside the map).
 
-The hero's callers read the context from the session (ARC-MAGIC-031): `GameSessionOwner.HeroStatContext(poison, crippledLegs)` adds the hero's background and the clock's hour to the ground the viewer supplies
-(`GameSessionOwner.HeroGround`, from `AreaHeroGround`: the sector adjustment of the hero's cell and its tile's outdoor and nature facts, neutral where the shown window holds none; ARC-DEV-398: its two terrain-sized indexes live exactly as long as their window snapshot, not in fields of the long-lived ground, so a reload's retired window is collectable). NPC stat reads and the attack
-paths that copy a stat owner still pass 0 ([ledger AQ wiring note](../research/ledger/magic.md#aptitude-inputs-arc-magic-028)).
+Every reader of the hero's stats asks one class, `HeroStatDomain` (from outside the session `GameSessionOwner.QueryHeroStats()`), so none forgets the place; `HeroStatReadTests` names who else may ask a character
+owner and why. Its context (ARC-MAGIC-031) holds the poison and the crippled legs of the life state and adds the hero's background and the clock's hour to the ground the viewer supplies
+(`GameSessionOwner.HeroGround`, from `AreaHeroGround`: the sector adjustment of the hero's cell and its tile's outdoor and nature facts, neutral where the shown window holds none; ARC-DEV-398: its two terrain-sized indexes live exactly as long as their window snapshot, not in fields of the long-lived ground, so a reload's retired window is collectable). The buying of points and the auto-level run get the same place in
+`AdvancementModifiers.Place`, and a new character stands on `AreaCreationGround` while it is made (ledger [R6861-6](../research/ledger/ARC-SKILLS-6861.md)). An NPC has no background.
+
+The place moves the maxima of hit points and fatigue too. `LifeFacts.Elsewhere` holds the hero's facts on the other side of his background's condition; with it `LifeRules` tells a hero whom damage brought down from
+one whom only the place did (switch `PlaceChangeKills`, [rule modes](rule-modes.md#registry)). Nothing of it is saved.
 
 ## Accepted departures
 

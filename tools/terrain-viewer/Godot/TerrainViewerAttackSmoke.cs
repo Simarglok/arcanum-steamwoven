@@ -2,6 +2,7 @@ using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
+using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -48,29 +49,16 @@ public partial class ViewerToolsApp
         try
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();
-            // ARC-DEV-089: the first NPC (weakest first) the hero can stand 2..3 cells from and see from there.
-            var target = candidates[0]; var found = false;
-            foreach (var candidate in candidates.Take(24))
-            {
-                var candidateCell = map.Chart.ToChart(new(candidate.Row.WorldX!.Value, candidate.Row.WorldY!.Value));
-                if (await AreaSmokeFightableStartAsync(map, commands[candidate.Row.Key], candidateCell, 3, 2, false) is null) continue;
-                target = candidate; found = true; break;
-            }
-            if (!found) { GD.Print($"ARC-COMBAT-005 native-smoke attack NO-TARGET map={map.RuntimeMap} (no NPC the hero can stand near and see)"); return; }
+            // ARC-DEV-089: the first NPC (weakest first) the hero can stand 2..4 cells from, see from there and walk to, so the click walks within reach first.
+            var seen = 0;
+            var chosen = await AttackSmokeTarget.FirstAsync(candidates,
+                c => AreaSmokeFightableStartAsync(map, commands[c.Row.Key], map.Chart.ToChart(new(c.Row.WorldX!.Value, c.Row.WorldY!.Value)), 3, 2, false),
+                c => ++seen > 0 && _worldActor.Session is AreaGridSession grid && LiveWorldCell(c.Row) is var (x, y) && AreaHeroAttackSteps.ApproachCell(grid, x, y) is not null);
+            // Seen but none with a way: the approach's own route search may be broken, so that is no missing target.
+            Require(chosen is not null || seen == 0, $"no route to any of the {seen} NPCs the hero sees");
+            if (chosen is not (var target, var start)) { GD.Print($"ARC-COMBAT-005 native-smoke attack NO-TARGET map={map.RuntimeMap} (no NPC the hero can stand near and see)"); return; }
             var key = target.Row.Key;
-            var targetCell = map.Chart.ToChart(new(target.Row.WorldX!.Value, target.Row.WorldY!.Value));
-            // A standable cell 2..4 cells from the target, so the click walks within reach first.
-            CellCoord? start = null;
-            foreach (var (dx, dy) in new[] { (3, 0), (-3, 0), (0, 3), (0, -3), (3, 3), (-3, -3), (2, 0), (-2, 0), (0, 2), (0, -2) })
-            {
-                var near = new CellCoord(targetCell.X + dx, targetCell.Y + dy);
-                if (!map.Chart.Contains(near)) continue;
-                CellCoord cell;
-                try { cell = AreaSmokeStandable(map, near, 1); } catch (InvalidOperationException) { continue; }
-                var d = Math.Max(Math.Abs(cell.X - targetCell.X), Math.Abs(cell.Y - targetCell.Y));
-                if (d >= 2) { start = cell; break; }
-            }
-            AreaSmokePlace(map, start ?? AreaSmokeStandable(map, targetCell, 1));
+            AreaSmokePlace(map, start);
             if (!HeroInCombatMode) ToggleCombatMode();
             Require(HeroInCombatMode, "the hero is in combat mode");
             _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);

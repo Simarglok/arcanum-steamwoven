@@ -49,7 +49,7 @@ public interface IHeroKnockdownLive
 /// (fatigue at or below 0, 0x45D800) and gets up when the recovery brings it round, as the original (ledger UC1–UC4; <see cref="AreaHeroKnockdown"/>).
 /// Going down stops what the hero was doing; while it lies (falling, down, getting up) it takes no world command (the original's world press handler
 /// 0x54ED30 returns at once for a PC that is not active, 0x45D790). In a turn-based round the hero gets up only on its own subturn, paying the
-/// get-up's 5 action points (A3, CT3). ARC-DEV-4516: the drive of the fall over the session, moved out of the viewer; Godot-free.
+/// get-up's 5 action points (A3, CT3); in Original a conscious hero whose get-up is refused stands at once instead (<see cref="FirstGetUp"/>). ARC-DEV-4516: the drive of the fall over the session, moved out of the viewer; Godot-free.
 /// </summary>
 public sealed class AreaHeroKnockdownHost
 {
@@ -69,6 +69,13 @@ public sealed class AreaHeroKnockdownHost
     // The stage the hero was in when its death was first seen (null while alive): a hero that already lay or fell keeps the fall whatever its goal's frame says (a conscious hero lying in its fall has no goal 62 left to mark it).
     private AreaKnockdownStage? _deathFrom;
 
+    // An order found the hero in a cut fall and waits until it stands.
+    private bool _risesForOrder;
+    // How long a hero whose fall ended conscious has lain, until his one get-up is asked for; null: none waits.
+    private long? _lainMs;
+    // The facing of the last step in a cut fall.
+    private int? _cutFacing;
+
     public AreaHeroKnockdownHost(IHeroKnockdownLive live) => _live = live ?? throw new ArgumentNullException(nameof(live));
 
     /// <summary>Where the hero is in its knockdown.</summary>
@@ -87,10 +94,16 @@ public sealed class AreaHeroKnockdownHost
     public void ForceDown(bool on) => _forcedDown = on;
 
     /// <summary>The fall has played to its last frame and the hero lies.</summary>
-    public bool FellDown => _knockdown.Stage == AreaKnockdownStage.Down;
+    public bool FellDown => _knockdown.Stage == AreaKnockdownStage.Down || FallCut;
+
+    /// <summary>The hero's own sheet cut its fall (<see cref="InterruptForSheet"/>): it stays on the frame of that moment.</summary>
+    public bool FallCut => _knockdown.Held;
 
     /// <summary>The hero lies dead: the last step of its dying goal (0x42FF40) gave its body the flat flag (0x4), which being brought back takes away at once (0x4B58C0). A knocked-out hero lies upright.</summary>
-    public bool LiesFlat => FellDown && _live.Session?.QueryHeroLife()?.Status.IsDead == true;
+    public bool LiesFlat => FellDown && Died;
+
+    // Dead by damage: a hero the place alone reads as dead stands where it is (LifeStatus.DeadOnlyHere).
+    private bool Died => _live.Session?.QueryHeroLife()?.Status is { IsDead: true, DeadOnlyHere: false };
 
     /// <summary>The hero stands on its feet: nothing falls, lies or gets up.</summary>
     public bool StandsUp => !_knockdown.Lying;
@@ -98,12 +111,51 @@ public sealed class AreaHeroKnockdownHost
     /// <summary>
     /// The dead hero's fall has not ended yet, so its pool of blood waits for it. A hero raised under its fall waits no more: the original's dying goal goes on over the raise and leaves the pool (ledger BP11); it ends early here.
     /// </summary>
-    public bool DyingPending => _live.Session?.QueryHeroLife()?.Status.IsDead == true && _knockdown.Stage is AreaKnockdownStage.Standing or AreaKnockdownStage.Falling;
+    public bool DyingPending => Died && _knockdown.Stage is AreaKnockdownStage.Standing or AreaKnockdownStage.Falling;
 
     /// <summary>The hero lies or is down in the session: it takes no world command.</summary>
     // ARC-DEV-189: a knock-down result on a conscious hero lies from the start of its goal 62 (the forced fall), before the drawn fall plays; the get-up stage is the machine's Lying.
-    public bool LyingDown => _knockdown.Lying || _forcedDown || _live.Session?.QueryHeroLife()?.Status is { IsDead: true } or { IsUnconscious: true }
+    // A conscious hero whose fall was cut takes orders (the original's press asks only for an active PC): the order gets it up first (RisesForOrder).
+    public bool LyingDown => _knockdown.Lying && (!FallCut || _risesForOrder) || _forcedDown || _live.Session?.QueryHeroLife()?.Status is { IsDead: true } or { IsUnconscious: true }
         || _live.DownRun is { Bottom.Goal: GoalType.KnockDown };
+
+    /// <summary>
+    /// The original's open of the hero's own sheet (0x5597C0) ends its knock-down and get-up (ledger R6875-1 to R6875-3; the Original setting, <c>InterfaceRuleProfile.SheetEndsHeroFall</c>). The knock-down goal has no end node, so a fall under way
+    /// stays on its frame; the get-up's end node, which the wait after the fall has too, shows the standing art at once. No action points are paid or given back. A fainted hero that lies has no run left, and on another's subturn no sheet opens there. False when the fall plays on (Steamwoven, or nothing to end); after true the caller ends the runs.
+    /// </summary>
+    public bool InterruptForSheet()
+    {
+        if (_live.Session?.QueryHeroLife()?.Status is not { IsDead: false } status || !_live.Session.Rules.Interface.SheetEndsHeroFall
+            || _live.InTurnBasedRound && _live.Session.QueryCombatRound() is not { Actor.IsHero: true }) return false;
+        _forcedDown = false;
+        if (_knockdown.Stage == AreaKnockdownStage.Falling)
+        {
+            // A new fall: the order that got the hero up from the last one is over.
+            if (!FallCut) _risesForOrder = false;
+            _knockdown.Hold();
+        }
+        else if (_knockdown.Stage == AreaKnockdownStage.GettingUp || FellDown && !status.IsUnconscious) StandAtOnce();
+        else return true;
+        LogStage(status, _live.Body?.Profile, FallCut ? "cut by the sheet" : "stood up by the sheet");
+        return true;
+    }
+
+    /// <summary>
+    /// What an order's run finds: the original's order nodes push the get-up when the fall's art shows (0x426F10), and the order goes on after it. A get-up that may not begin (0x42E590: not the hero's subturn, not active, or its action
+    /// points unpaid) ends the whole run, and its end node writes the standing art (ledger R6875-3).
+    /// </summary>
+    public HeroOrderRise RisesForOrder()
+    {
+        if (FallCut && !_risesForOrder)
+        {
+            if (!MayGetUp()) { StandAtOnce(); return HeroOrderRise.Refused; }
+            _risesForOrder = true;
+            _knockdown.LetRise();
+        }
+        return _risesForOrder ? HeroOrderRise.Rising : HeroOrderRise.Stands;
+    }
+
+    private void StandAtOnce() { _knockdown.Rebase(false, null); _risesForOrder = false; _live.GotUp(); }
 
     /// <summary>
     /// Whether the hero's fall or get-up can go on playing, so a knock-down or get-up run may keep waiting for it: an AREA map with a hero drawn, and for the get-up a hero that is active and, in a turn-based round,
@@ -127,6 +179,25 @@ public sealed class AreaHeroKnockdownHost
         return _live.Session.QueryCombatRound() is { Actor.IsHero: true } && _live.ChargeGetUp(TurnBasedRules.GetUpCost);
     }
 
+    // The wait for the one get-up begins when the fall ends with the hero conscious.
+    private void FallEnded(LifeStatus status) { if (_knockdown.Stage == AreaKnockdownStage.Down && status is { IsDead: false, IsUnconscious: false }) _lainMs = 0; }
+
+    /// <summary>
+    /// The one get-up of a conscious hero felled in a round, in Original (ledger R6878-1 to R6878-3): 200 ms after the fall its goal takes the place of the knock-down's (0x42E460), and a begin that is refused (0x42E590) ends in the
+    /// standing art (0x42B090). True when it may begin (paid), false while it waits or when it was refused (he stands then); null: the ordinary rule asks (<see cref="MayGetUp"/>).
+    /// </summary>
+    private bool? FirstGetUp(LifeStatus status, long elapsed, bool down)
+    {
+        if (status.IsDead || status.IsUnconscious || _knockdown.Stage != AreaKnockdownStage.Down || _live.Session?.Rules.Combat.RefusedGetUpStands != true || !_live.InTurnBasedRound) _lainMs = null;
+        if (_lainMs is not { } lain) return null;
+        _lainMs = lain += elapsed;
+        if (down || lain < AiExecutorRules.KnockDownGetUpWaitMs) return false;
+        _lainMs = null;
+        if (MayGetUp()) return true;
+        _knockdown.Rebase(false, null);
+        return false;
+    }
+
     /// <summary>Per world frame, before the hero's input: follows the session hero's consciousness and moves the fall or the get-up on
     /// by the world clock, and leaves what to draw in <see cref="Pose"/>.</summary>
     public void Tick()
@@ -140,6 +211,7 @@ public sealed class AreaHeroKnockdownHost
             Pose = null;
             return;
         }
+        if (status.DeadOnlyHere) status = status with { IsDead = false };
         var profile = body.Profile;
         static AreaKnockdownClip? Clip(ActorDiagnosticResource? art) => art is null ? null : new(art.FramesPerGroup, art.RawFramesPerSecond);
         var (fall, getUp) = (Clip(profile.FallDown), Clip(profile.GetUp));
@@ -159,9 +231,13 @@ public sealed class AreaHeroKnockdownHost
             _ms = now;
             if (down) LogStage(status, profile, "rebase");
         }
-        else if (!ReferenceEquals(_for.Profile, profile) && _knockdown.Lying)
+        else if (!ReferenceEquals(_for.Profile, profile) && _knockdown.Lying && !FallCut)
+        {
             // Another body (its ARTs read, armour changed): the lying hero keeps its stage on the new body's last fall frame.
+            var fell = _knockdown.Stage != AreaKnockdownStage.Down;
             _knockdown.Rebase(down || _knockdown.Stage != AreaKnockdownStage.GettingUp, fall);
+            if (fell) FallEnded(status);
+        }
         _for = (session.Version.Owner, body.Generation, profile);
         // ARC-COMBAT-1793: a hero killed standing (or getting up) plays the dying animation its dying goal names (the goal's frame, the starter 0x435080); a hero that already lies or falls keeps its fall, as an NPC does (0x45D730; DiedInFall):
         // the goal's count says so for an unconscious or knocked-down one, and the stage the death was first seen in for a conscious one lying in the fall (its goal 62 is gone). The goal may start a frame late (a kill inside a spell run
@@ -186,13 +262,23 @@ public sealed class AreaHeroKnockdownHost
         _ms = now;
         var settled = body.Settled;
         if (!_knockdown.Lying && down && settled) _octant = body.Facing;
+        // A turn of the hero in a cut fall (goal 53, 0x42C440) turns the art it shows.
+        if (FallCut && _cutFacing is { } facing && facing != body.StandingFacing) _octant = body.StandingFacing;
+        _cutFacing = FallCut ? body.StandingFacing : null;
         var wasLying = _knockdown.Lying;
         var stage = _knockdown.Stage;
         // Ledger R6321-1 (0x4B58C0): the raise writes the standing art first: no get-up plays and no action points are paid.
         if (raised) { _forcedDown = false; down = status.IsUnconscious; _knockdown.Rebase(false, null); }
         if (DiedInFall(status) && (wasLying || settled)) _knockdown.Rebase(true, fall);
-        _knockdown.Tick(elapsed, down, settled, MayGetUp, fall, getUp);
+        // A faint gets up by its recovery (UC2), whatever cut its fall.
+        // The payment of an order's get-up that knocked the hero out is spent.
+        if (status.IsUnconscious) { _risesForOrder = false; _knockdown.LetRise(); }
+        // The order that gets a cut fall up has paid for it already.
+        var first = FirstGetUp(status, elapsed, down);
+        _knockdown.Tick(elapsed, down, settled, first is { } may ? () => may : _risesForOrder && FallCut ? () => true : MayGetUp, fall, getUp);
+        if (stage != AreaKnockdownStage.Down) FallEnded(status);
         if (!wasLying && down) _live.StopHeroForKnockdown();
+        if (_knockdown.Stage is AreaKnockdownStage.Standing or AreaKnockdownStage.Down) _risesForOrder = false;
         if (_knockdown.Stage != stage) LogStage(status, profile, "tick");
         if (_dyingAnimation != 0 && !_dyingStarted && (rebased || _knockdown.Lying))
         {
@@ -233,9 +319,9 @@ public sealed class AreaHeroKnockdownHost
         if (cleared.Disposition == GameSessionDisposition.Changed) _live.Log("ARC-DEV-187 hero stun ended by its goal");
     }
 
-    private void LogStage(LifeStatus status, ActorDiagnosticProfile profile, string why) =>
+    private void LogStage(LifeStatus status, ActorDiagnosticProfile? profile, string why) =>
         _live.Log($"ARC-COMBAT-021 hero knockdown stage={_knockdown.Stage} frame={_knockdown.Frame} why={why} fatigue={status.Fatigue}/{status.MaxFatigue}"
-            + $" dead={status.IsDead} unconscious={status.IsUnconscious} art={(profile.FallDown is null ? "none" : "fall+getup")}");
+            + $" dead={status.IsDead} unconscious={status.IsUnconscious} art={(profile?.FallDown is null ? "none" : "fall+getup")}");
 
     /// <summary>The status line's part for a lying hero.</summary>
     public string Status() => _knockdown.Lying && _live.Session is { } session

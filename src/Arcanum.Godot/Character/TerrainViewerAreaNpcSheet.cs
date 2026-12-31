@@ -144,10 +144,10 @@ public partial class TerrainViewerApp
         // ARC-MAGIC-1475: the advancement starts from the base stats a spell wrote into the NPC; the sheet lays the written stats and resistances over the stored fields itself.
         if (AreaAdvancement.Npc(session, entity, fields, effects) is not { } loaded) return Refuse("the speaker gives no admissible sheet");
         AdoptSkillTexts();
-        var name = AreaHoverIndex.Text(row, _hoverNames?.Catalog) ?? entity;
+        var name = AreaNpcSheet.NameOf(row, _hoverNames?.Catalog) ?? entity;
         var life = _combatHost is { } combat ? AreaLife.Of(session, combat, entity) : null;
         // ARC-UI-1791 (ledger CHW25, 0x553D10): an NPC the local PC leads that stores a portrait shows it (a file that does not read leaves the slot empty); any other NPC shows its icon.
-        var pages = AreaNpcSheet.Build(session, name, fields, loaded, life, _skillTexts?.Texts, AreaHoverIndex.TextProfile, ShownPortrait(row)) ?? Refuse("the speaker is not a critter");
+        var pages = AreaNpcSheet.Build(session, name, fields, loaded, life, _combatHost?.Worn(session, entity), _skillTexts?.Texts, AreaHoverIndex.TextProfile, ShownPortrait(row)) ?? Refuse("the speaker is not a critter");
         _sheetNpcPortrait = pages?.View.PortraitId;
         return pages;
     }
@@ -180,6 +180,8 @@ public partial class TerrainViewerApp
             ResetNpcSheet();
             return;
         }
+        // The end of the original's open (0x5597C0): what the shown critter does is interrupted; without an AI host only a companion's own walk can run.
+        if (AreaAiHostNow() is { } ai) ai.InterruptForSheet(entity); else _areaCompanions?.EndWalk(entity);
         _sheetStamp = (ObjectMark.Of(_areaSession!), _areaSession!.Version.Revision); _sheetStatus = null; _sheetNpcStatus = null;
         GD.Print($"ARC-UI-088 npc sheet open entity={entity} name={npc.View.Name} level={npc.View.Level} unspent={npc.View.UnspentPoints}");
         RefreshReadyStatus();

@@ -320,7 +320,8 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
     // ARC-DEV-259: the objects a Destroy component destroyed whose runs have not heard of it yet (the original's 0x459740 call inside the
     // destroy); the session refuses a run action from inside the run rules, so they are told after the outer action or pass, in order.
     // ARC-DEV-301: the same list holds the endings a critter's life step calls for (death: object gone, going unconscious: demaintain) and those the AI gate and the object destroy ask for.
-    private readonly List<(SessionSpellRunActionKind Kind, string Id, int Processing)> _goneObjects = [];
+    // Each with how many runs were started by then: a run that starts before the ending is told (a later event of the pass, a later item of the firing) did not stand at that moment and goes on.
+    private readonly List<(SessionSpellRunActionKind Kind, string Id, int Processing, long Starts)> _goneObjects = [];
     private bool _tellingGone;
     // ARC-MAGIC-034: the summoned created critters a Dispel destroys once its run endings are told (the dispelling run, the entity).
     private readonly List<(int Run, string Entity)> _dispelDestroys = [];
@@ -587,7 +588,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
         if (SessionCreatedObject.KindOf(who.Id) is not null) return DestroyCreated(run, who.Id);
         if (!victim.IsItem || _owner.DestroyLyingItem(_owner.Version, who.Id).Disposition != GameSessionDisposition.Changed) return false;
         // The original tells the runs inside the destroy, while this run is processed (guard 0x5B0BA4): that run is left alone.
-        _goneObjects.Add((SessionSpellRunActionKind.ObjectGone, who.Id, run.Id));
+        _goneObjects.Add((SessionSpellRunActionKind.ObjectGone, who.Id, run.Id, _owner.SpellRunStarts));
         return true;
     }
 
@@ -596,7 +597,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
     // fainted source (0x457450) has no such exception (0x459740, ARC-MAGIC-6274).
     private void QueueRunEnd(SessionSpellRunActionKind kind, string id)
     {
-        if (_goneObjects.Count < MaxPendingRunEnds) _goneObjects.Add((kind, id, kind == SessionSpellRunActionKind.ObjectGone ? _owner.ProcessedSpellRun() : -1));
+        if (_goneObjects.Count < MaxPendingRunEnds) _goneObjects.Add((kind, id, kind == SessionSpellRunActionKind.ObjectGone ? _owner.ProcessedSpellRun() : -1, _owner.SpellRunStarts));
     }
 
     /// <summary>ARC-DEV-301 (0x4A8570's step 15, 0x457450): the AI gate ends the spells the NPC maintains once its leader is gone or out of combat mode: every run it is the source of, but those of technology or with item triggers and no maintenance period, ends by event.
@@ -634,11 +635,11 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
                     DestroyCreated(run, entity);
                     continue;
                 }
-                var (kind, id, processing) = _goneObjects[0];
+                var (kind, id, processing, starts) = _goneObjects[0];
                 // An id the session would refuse for good is dropped, so it cannot hold up the endings behind it.
                 if (!SessionValidation.Entity(id)) { _goneObjects.RemoveAt(0); continue; }
                 var before = _owner.QuerySpellRuns();
-                var result = _owner.ActOnSpellRun(_owner.Version, this, new(kind, kind is SessionSpellRunActionKind.ObjectGone or SessionSpellRunActionKind.EndByEvent or SessionSpellRunActionKind.Dispel ? processing : -1, id));
+                var result = _owner.ActOnSpellRun(_owner.Version, this, new(kind, kind is SessionSpellRunActionKind.ObjectGone or SessionSpellRunActionKind.EndByEvent or SessionSpellRunActionKind.Dispel ? processing : -1, id) { Starts = starts });
                 if (result.Failure is GameSessionFailure.InvalidSpellRun or GameSessionFailure.StaleVersion) break;
                 _goneObjects.RemoveAt(0);
                 Apply(result.Notes, runId => _owner.QuerySpellRuns()[runId] ?? before[runId]);

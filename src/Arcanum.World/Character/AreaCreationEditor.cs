@@ -35,6 +35,7 @@ public sealed class AreaCreationEditor : IDisposable
         Creation = creation ?? throw new ArgumentNullException(nameof(creation));
         Draft = draft ?? throw new ArgumentNullException(nameof(draft));
         if (creation.Presses.Count != 0) { draft.Dispose(); throw new ArgumentException("the character already has editor presses", nameof(creation)); }
+        draft.PlaceHeroOn(AreaCreationGround.Ground);
         // The original's creation-mode open (0x5597C0, mode 0): the snapshot of the new PC, the floor of every refund (CP1, CM3).
         var opened = draft.OpenHeroEditor();
         if (opened.Disposition != GameSessionDisposition.Changed)
@@ -50,7 +51,7 @@ public sealed class AreaCreationEditor : IDisposable
     public bool Disposed { get; private set; }
 
     /// <summary>The sheet of the draft's hero (the values the presses change), or null when it does not show.</summary>
-    public AreaCharacterSheetView? Sheet() => AreaCharacterSheet.Build(Draft).View;
+    public AreaCharacterSheetView? Sheet() => AreaCharacterSheet.Build(Draft, AreaWornIdentity.Marked(Draft)).View;
 
     public AreaStatsPageView? Stats() => AreaStatsPage.Build(Draft);
 

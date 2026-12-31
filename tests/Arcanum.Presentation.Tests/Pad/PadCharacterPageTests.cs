@@ -45,7 +45,7 @@ public sealed class PadCharacterPageTests
         public bool Open => Game.Window == Screen;
 
         public object? Stamp => Open ? (PadHeroPages.StampOf(Session), Person, Texts) : null;
-        public PadHeroPages? Hero => Open && Person is null ? PadHeroPages.Of(Session, Texts, SkillTexts) : null;
+        public PadHeroPages? Hero => Open && Person is null ? PadHeroPages.Of(Session, Texts, SkillTexts, _ => true) : null;
         public PointChange? Point(AdvancementTrack track, int index, bool spend) => Open && Person is null ? Session.QueryHeroPoint(track, index, spend) : null;
         public AreaNpcSheetPages? Person { get; set; }
         public AreaCharacterSheetTexts Texts { get; set; } = Words;

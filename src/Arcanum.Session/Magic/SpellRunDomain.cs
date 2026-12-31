@@ -36,6 +36,9 @@ internal sealed partial class SpellRunDomain(SessionCore core, GameClockOwner cl
     // Set while the run rules act (a call or a magic-tech event): a host port calling back into the runs is refused, so no
     // change is overwritten by the outer call's table.
     private bool _spellRunsBusy;
+    // How many runs this session has started and which of them each slot holds (0: a restored one): an ending told late must know the runs that stood when it was called for, and a slot is used again. Not saved, as no ending waits over a save.
+    private long _starts;
+    private readonly long[] _startOf = new long[SpellRunTable.Slots];
     // The last positive cost a payment charged (the original's global 0x5E762C, which its reflection charges, MG15); not saved.
     private int _spellLastCost;
     // ARC-MAGIC-026: the local player's maintain bar (the original's table 0x5CB3A8), changed with the runs; not saved, like them.
@@ -49,6 +52,7 @@ internal sealed partial class SpellRunDomain(SessionCore core, GameClockOwner cl
     internal MaintainBar Bar => _maintainBar;
     internal int LastCost => _spellLastCost;
     internal bool Busy => _spellRunsBusy;
+    internal long SpellRunStarts => _starts;
 
     // The runs, the maintain bar and the last charged cost of a loaded save, checked by ImportSpells.
     internal void RestoreSpellRuns(SpellRunTable runs, MaintainBar bar, int lastCost) => (_spellRuns, _maintainBar, _spellLastCost) = (runs, bar, lastCost);
@@ -139,6 +143,7 @@ internal sealed partial class SpellRunDomain(SessionCore core, GameClockOwner cl
         if (!SpellEventsFit(queued.Length)) return RejectRun(GameSessionFailure.EventBudgetExceeded);
         if (_core.Revision == long.MaxValue) return RejectRun(GameSessionFailure.RevisionExhausted);
         _spellRuns = creation.Table;
+        _startOf[creation.Run!.Id] = ++_starts;
         QueueSpellEvents(queued);
         _core.Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, creation, [], _core.Version);
@@ -171,6 +176,7 @@ internal sealed partial class SpellRunDomain(SessionCore core, GameClockOwner cl
     {
         var before = _maintainBar;
         var system = NewSpellSystem(host);
+        system.Stood = run => _startOf[run] <= action.Starts;
         BeginRunRules(system);
         try { _maintainBar = bar; Act(system, action); }
         finally { EndRunRules(); _maintainBar = before; _session.DrainCritterStarts(); }
@@ -205,7 +211,7 @@ internal sealed partial class SpellRunDomain(SessionCore core, GameClockOwner cl
             case SessionSpellRunActionKind.ForceEnd: system.ForceEnd(action.Run); break;
             case SessionSpellRunActionKind.Free: system.Free(action.Run, chargeBegin: false); break;
             case SessionSpellRunActionKind.FreeCharged: system.Free(action.Run, chargeBegin: true); break;
-            case SessionSpellRunActionKind.EndByEvent: system.EndByEvent(action.Run); break;
+            case SessionSpellRunActionKind.EndByEvent: if (system.Stood(action.Run)) system.EndByEvent(action.Run); break;
             case SessionSpellRunActionKind.DetachSource: system.DetachSource(action.Run); break;
             case SessionSpellRunActionKind.ClearSource: system.ClearSource(action.Run); break;
             case SessionSpellRunActionKind.Demaintain: system.Demaintain(action.Object!); break;

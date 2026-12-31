@@ -6,11 +6,9 @@ Status: Partial — in the viewer
 
 Innate effects 64+race and 330 from `effect.mes`, a change without stacking; the session hero in the viewer; the skill changes of race and gender are saved and counted in skill levels (ARC-SKILLS-002, schema 21).
 
-The resistance changes of the race are read (ARC-MAGIC-1700) and a spell can change race and gender (ARC-MAGIC-1658).
+The age change of the race counts in the age the sheet shows, in play and in the creation's editor (ARC-UI-6866). The resistance changes of the race are read (ARC-MAGIC-1700), since ARC-UI-6866 also in the editor, and a spell can change race and gender (ARC-MAGIC-1658).
 
 ## Left
-
-The age change of an innate effect (no issue).
 
 Race 11 stays out by decision (ARC-MAGIC-1631).
 

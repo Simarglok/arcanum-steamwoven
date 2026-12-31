@@ -110,7 +110,7 @@ The batched `run_tests.py` reads only `tools/local_dev/test_*.py`. 7 of the 34 `
 
 ### Checked and alive (so nobody re-checks)
 
-- Every `tools/` script and module (about 180 outside the HD tools) has a non-test caller, import or doc reference. The `tools/research/*.py` evidence tools (`area_topology_probe`, `game_clock_policy_probe`, `exe_export_extras`, `audio_resource_probe`) and the 7 research probe projects have exactly one doc each: alive as evidence tools.
+- Every `tools/` script and module (about 180 outside the HD tools) has a non-test caller, import or doc reference. The `tools/research/*.py` evidence tools (`area_topology_probe`, `game_clock_policy_probe`, `exe_export_extras`, `audio_resource_probe`) and the 7 research probe projects have exactly one doc each: alive as evidence tools. Since then ARC-DEV-6166 has removed 13 of the probes, among them the first two scripts (at commit `e68cd81c8`, [removed probes](method.md#removed-probes)).
 - The 27 `tools/local_dev/test_steamwoven_*.py` are 3-line re-export shims (ARC-DEV-2460), intentional.
 - `tools/steamwoven_ui/prompts/*.txt` and `zone_specs/*.json` are all referenced. Large files (`kit.json`, `oracle_functions.py`, `run_queue.py`, `smoke.py`) are all referenced.
 - Test fixtures and data (`ScriptTriggerRefusalBaseline.txt`, `dat_probe_adapter.py`, `tests/Shared/MethodIlHash.cs`) are used; no `[Ignore]`, `[Skip]` or `[Explicit]` tests; `Assert.Inconclusive` appears only as the opt-in guard for real data.

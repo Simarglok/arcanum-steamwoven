@@ -35,6 +35,7 @@ World,AreaContentRoot.cs,Maps
 World,AreaConversation.cs,Dialog
 World,AreaCreated*.cs,Objects
 World,AreaCreationEditor.cs,Character
+World,AreaCreationGround.cs,Character
 World,AreaCritterArtFiles.cs,Animation
 World,AreaCritterFlags.cs,Objects
 World,AreaCritterLights.cs,Lighting
@@ -54,6 +55,7 @@ World,AreaEyeCandyPlaces.cs,Animation
 World,AreaEyeCandyLights.cs,Lighting
 World,AreaFallenPoses.cs,Animation
 World,AreaFlatBodies.cs,Animation
+World,AreaInnateEffects.cs,Character
 World,AreaOpenGroundMap.cs,Travel
 World,AreaOutsideBodies.cs,Animation
 World,AreaOutsideLights.cs,Lighting
@@ -230,6 +232,7 @@ World,AreaWindowJumpTraps.cs,Traps
 World,AreaWindowRouteSteer.cs,Navigation
 World,AreaWispGlows.cs,Lighting
 World,AreaWorldMap.cs,Travel
+World,AreaWornIdentity.cs,Combat
 World,AreaWrittenCritterFields.cs,Character
 World,CrashSiteProfile.cs,Maps
 World,DiagnosticActorMotion.cs,Movement
@@ -250,6 +253,7 @@ World,HeldPressTraps.cs,Locks
 World,HeldStickWalk.cs,Goals
 World,HeroAdapter.cs,Goals
 World,HeroBody.cs,Animation
+World,HeroOrderRise.cs,Goals
 World,HeroRequests.cs,Goals
 World,IAreaAiFollowers.cs,Ai
 World,IAreaEventObjects.cs,Events
@@ -370,6 +374,7 @@ Session,GameSessionHeroOffset.cs,Movement
 Session,GameSessionHeroParty.cs,Party
 Session,GameSessionHeroPointRewield.cs,Equipment
 Session,GameSessionHeroStatContext.cs,Character
+Session,HeroStatDomain.cs,Character
 Session,GameSessionHeroThrow*.cs,Combat
 Session,GameSessionHeroWieldScripts.cs,Equipment
 Session,GameSessionHitScripts.cs,Combat

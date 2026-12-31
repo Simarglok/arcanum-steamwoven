@@ -39,49 +39,49 @@ address,name,score,writes,reach,smoke,slice,row
 0x545780,creation accept,5,2,1,0,2,R6854-18
 0x545B60,pre-made hero start action,5,2,1,0,2,R6854-19
 0x55A5C0,editor stat buttons,5,2,1,0,2,R6854-20
-0x45F2D0,sleeper into bed,5,2,1,0,3,VU1
-0x45F3A0,sleeper out of bed,5,2,1,0,3,VU2
-0x4A6D90,auto-level scheme setter,5,2,1,0,3,VU3
-0x55DF90,auto-level scheme page handler,5,2,1,0,3,VU4
-0x433020,hit blood eye candy,4,1,2,0,3,VU5
-0x4377C0,weapon hit eye candy,4,1,2,0,3,VU6
-0x4B02B0,degree intelligence check,4,1,1,1,3,VU7
-0x4B0490,stat getter,4,1,2,0,3,VU8
-0x4B0740,stat base level,4,1,1,1,3,VU9
-0x4B0FC0,stat minimum,4,1,2,0,3,VU10
-0x4B0FD0,stat maximum,4,1,2,0,3,VU11
-0x4C24B0,background description number,4,1,1,1,3,VU12
-0x4C2690,background of an object,4,1,1,1,3,VU13
-0x4C2A70,background base money,4,1,1,1,3,VU14
-0x4E9C20,effect parse,4,1,2,0,3,VU15
-0x545350,creation first gender button,4,1,1,1,3,VU16
-0x545440,creation second gender button,4,1,1,1,3,VU17
-0x4243E0,remove animated eye candy,3,1,1,0,4,VW1
-0x4298D0,fidget continue node,3,1,1,0,4,VW2
-0x44C7A0,script eye candy add,3,1,1,0,4,VW3
-0x44C800,script eye candy remove,3,1,1,0,4,VW4
-0x456E60,spell eye candy script play,3,1,1,0,4,VW5
-0x45A060,sector aptitude adjustment,3,0,2,1,4,VW6
-0x45CF30,critter experience table load,3,1,0,1,4,VW7
-0x4A6620,experience table load,3,1,0,1,4,VW8
-0x4C3F70,curse effect number,3,1,1,0,4,VW9
-0x4C4420,blessing effect number,3,1,1,0,4,VW10
-0x4C45C0,quest experience table load,3,1,0,1,4,VW11
-0x544FF0,creation button handler,3,1,1,0,4,VW12
-0x545490,creation previous race button,3,1,1,0,4,VW13
-0x5455D0,creation next race button,3,1,1,0,4,VW14
-0x549450,name field end,3,1,0,1,4,VW15
-0x5494C0,name field done,3,1,1,0,4,VW16
-0x5597C0,character editor open,3,1,1,0,4,VW17
-0x566F00,text edit key,3,1,1,0,4,VW18
-0x4502F0,spell willpower minimum,2,0,1,1,5,VX1
-0x4C2590,background name,2,0,1,1,5,VX2
-0x4C26D0,background description of an object,2,0,1,1,5,VX3
-0x4CE4A0,portrait draw,2,0,2,0,5,VX4
-0x4CE3C0,portrait path,1,0,1,0,5,VX5
-0x55A240,character sheet basic info,1,0,1,0,5,VX6
-0x55AE70,editor hint,1,0,1,0,5,VX7
-0x55B1B0,character sheet secondary stats,1,0,1,0,5,VX8
-0x55B2A0,character sheet stat draw,1,0,1,0,5,VX9
-0x55D060,auto-level scheme page build,1,0,1,0,5,VX10
-0x55D210,auto-level scheme page refresh,1,0,1,0,5,VX11
+0x45F2D0,sleeper into bed,5,2,1,0,3,R6858-1
+0x45F3A0,sleeper out of bed,5,2,1,0,3,R6858-2
+0x4A6D90,auto-level scheme setter,5,2,1,0,3,R6858-3
+0x55DF90,auto-level scheme page handler,5,2,1,0,3,R6858-4
+0x433020,hit blood eye candy,4,1,2,0,3,R6858-5
+0x4377C0,weapon hit eye candy,4,1,2,0,3,R6858-6
+0x4B02B0,degree intelligence check,4,1,1,1,3,R6858-7
+0x4B0490,stat getter,4,1,2,0,3,R6858-8
+0x4B0740,stat base level,4,1,1,1,3,R6858-9
+0x4B0FC0,stat minimum,4,1,2,0,3,R6858-10
+0x4B0FD0,stat maximum,4,1,2,0,3,R6858-11
+0x4C24B0,background description number,4,1,1,1,3,R6858-12
+0x4C2690,background of an object,4,1,1,1,3,R6858-13
+0x4C2A70,background base money,4,1,1,1,3,R6858-14
+0x4E9C20,effect parse,4,1,2,0,3,R6858-15
+0x545350,creation first gender button,4,1,1,1,3,R6858-16
+0x545440,creation second gender button,4,1,1,1,3,R6858-17
+0x4243E0,remove animated eye candy,3,1,1,0,4,R6863-1
+0x4298D0,fidget continue node,3,1,1,0,4,R6863-2
+0x44C7A0,script eye candy add,3,1,1,0,4,R6863-3
+0x44C800,script eye candy remove,3,1,1,0,4,R6863-4
+0x456E60,spell eye candy script play,3,1,1,0,4,R6863-5
+0x45A060,sector aptitude adjustment,3,0,2,1,4,R6863-6
+0x45CF30,critter experience table load,3,1,0,1,4,R6863-7
+0x4A6620,experience table load,3,1,0,1,4,R6863-8
+0x4C3F70,curse effect number,3,1,1,0,4,R6863-9
+0x4C4420,blessing effect number,3,1,1,0,4,R6863-10
+0x4C45C0,quest experience table load,3,1,0,1,4,R6863-11
+0x544FF0,creation button handler,3,1,1,0,4,R6863-12
+0x545490,creation previous race button,3,1,1,0,4,R6863-13
+0x5455D0,creation next race button,3,1,1,0,4,R6863-14
+0x549450,name field end,3,1,0,1,4,R6863-15
+0x5494C0,name field done,3,1,1,0,4,R6863-16
+0x5597C0,character editor open,3,1,1,0,4,R6863-17
+0x566F00,text edit key,3,1,1,0,4,R6863-18
+0x4502F0,spell willpower minimum,2,0,1,1,5,R6863-19
+0x4C2590,background name,2,0,1,1,5,R6863-20
+0x4C26D0,background description of an object,2,0,1,1,5,R6863-21
+0x4CE4A0,portrait draw,2,0,2,0,5,R6863-22
+0x4CE3C0,portrait path,1,0,1,0,5,R6863-23
+0x55A240,character sheet basic info,1,0,1,0,5,R6863-24
+0x55AE70,editor hint,1,0,1,0,5,R6863-25
+0x55B1B0,character sheet secondary stats,1,0,1,0,5,R6863-26
+0x55B2A0,character sheet stat draw,1,0,1,0,5,R6863-27
+0x55D060,auto-level scheme page build,1,0,1,0,5,R6863-28
+0x55D210,auto-level scheme page refresh,1,0,1,0,5,R6863-29

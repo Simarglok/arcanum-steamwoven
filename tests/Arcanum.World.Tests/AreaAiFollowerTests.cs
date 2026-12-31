@@ -914,7 +914,7 @@ public sealed class AreaAiFollowerTests
         {
             var fields = scene.Combat.Fields(npc) ?? throw new AssertFailedException("no fields");
             var loaded = AreaAdvancement.Npc(session, npc, fields, _ => null) ?? throw new AssertFailedException("no sheet");
-            Assert.AreEqual(host.AlignmentOf(npc)!.Value / 10, AreaNpcSheet.Build(session, "npc", fields, loaded, null, null, AreaHoverIndex.TextProfile)!.View.Alignment, npc);
+            Assert.AreEqual(host.AlignmentOf(npc)!.Value / 10, AreaNpcSheet.Build(session, "npc", fields, loaded, null, null, null, AreaHoverIndex.TextProfile)!.View.Alignment, npc);
         }
         Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, enemy, companion).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, session.WaitParty(session.Version, enemy, host.LeaderWaitFacts(enemy)).Disposition);
@@ -3113,5 +3113,25 @@ public sealed class AreaAiFollowerTests
         Assert.AreEqual(led.Companion, led.Scene.Host.Leader(led.Enemy), "a joined-by-script follower is forced: accepted");
         led.Scene.Host.LoyaltyCheck(led.Companion, followStarted: false);
         Assert.AreEqual(Pc, led.Scene.Host.Leader(led.Companion), "the hero's follower is the party's step, not the host's");
+    }
+
+    /// <summary>The sheet of a follower (0x5597C0 → 0x424070 at level 4): its walk after the leader, which is the group's and no run of the table, ends too; a spread out, which may not be interrupted, keeps its steps.</summary>
+    [TestMethod]
+    public void The_opening_sheet_ends_the_followers_own_walk_but_not_a_spread_out()
+    {
+        var (session, host, walks, enemy, companion) = Open();
+        host.InterruptForSheet(enemy);
+        host.InterruptForSheet(companion);
+        CollectionAssert.AreEqual(new[] { enemy, companion }, walks.Ended.ToArray(), "asked once per open; the group passes by one that is no companion");
+
+        Assert.IsTrue(host.StartSpreadOut(companion), host.TraceOf(companion)?.Perform);
+        var spread = host.RunsOf(companion).Single();
+        foreach (var given in new[] { 0, 1 }) // before its one step is given, and after
+        {
+            Assert.AreEqual(SessionGoalFailure.None, session.ReplaceGoalFrames(spread.Handle, [spread.Bottom with { Path = [CompanionCell with { X = CompanionCell.X + 1 }], PathIndex = given }]), "it walks the follower");
+            host.InterruptForSheet(companion);
+            Assert.AreEqual(GoalType.SpreadOut, host.RunsOf(companion).Single().Bottom.Goal, "left running");
+            Assert.HasCount(2, walks.Ended, $"and its walk goes on, steps given {given}");
+        }
     }
 }

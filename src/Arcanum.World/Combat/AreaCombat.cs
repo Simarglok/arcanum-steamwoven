@@ -707,13 +707,12 @@ public sealed class AreaCombatHost : IAreaEventObjects
         ArgumentNullException.ThrowIfNull(session);
         if (Build(session, entity).Combat is not { } built || Fields(entity) is not { } fields || Worn(session, entity) is not { } worn) return null;
         if (session.QueryLife(built.Target).View is not { } life) return null;
-        const uint IdentifiedItemFlag = 0x1;
-        var identified = worn.ToDictionary(item => item.Slot, item => item.Fields.Item is { } stored && (stored.Flags & IdentifiedItemFlag) != 0 || session.QueryItemIdentified(item.Entity));
+        var identified = AreaWornIdentity.Of(session, worn);
         var resistances = fields.Object.Resistances;
         try
         {
             return session.Levelled(built).DollValues(life.Status, life.Record.State, session.Rules.Combat, resistances.Count > 4 ? resistances[4] : 0,
-                slot => identified.GetValueOrDefault(slot), worn.Select(item => item.Slot).ToArray());
+                identified, worn.Select(item => item.Slot).ToArray());
         }
         catch (ArgumentException) { return null; }
     }
@@ -726,17 +725,23 @@ public sealed class AreaCombatHost : IAreaEventObjects
     public SessionDollRatings? HeroDollRatings(GameSessionOwner session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        const uint IdentifiedItemFlag = 0x1;
+        try { return session.QueryHeroDollRatings(HeroIdentified(session)); }
+        catch (ArgumentException) { return null; }
+    }
+
+    /// <summary>Whether the item the hero wears in a slot counts as identified (0x464370), for its doll and its character sheet: the session's mark, or the flag of its stored fields (<see cref="HeroDollRatings"/>).</summary>
+    public Func<Arcanum.Simulation.Equipment.EquipmentSlot, bool> HeroIdentified(GameSessionOwner session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
         var kinds = session.QueryHeroKit().Select(item => (item.Entity, item.Kind)).Concat(session.QueryPcInventory().Select(item => (item.Entity, item.Kind)))
             .Concat(session.QueryMadeItems().Select(item => (item.Entity, item.Kind))).GroupBy(pair => pair.Entity, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First().Kind, StringComparer.Ordinal);
         var identified = new Dictionary<Arcanum.Simulation.Equipment.EquipmentSlot, bool>();
         foreach (var worn in session.QueryEquipment().Worn)
         {
             var fields = Fields(worn.Entity) ?? (kinds.TryGetValue(worn.Entity, out var kind) ? _prototypes?.Invoke(kind.Prototype) : null);
-            identified[worn.Slot] = session.QueryItemIdentified(worn.Entity) || fields?.Item is { } stored && (stored.Flags & IdentifiedItemFlag) != 0;
+            identified[worn.Slot] = AreaWornIdentity.Of(session, worn.Entity, fields);
         }
-        try { return session.QueryHeroDollRatings(slot => identified.GetValueOrDefault(slot)); }
-        catch (ArgumentException) { return null; }
+        return slot => identified.GetValueOrDefault(slot);
     }
 
     /// <summary>ARC-DEV-075 (MIG2): <see cref="NpcItems(GameSessionOwner, int, string)"/> by identity: the items the NPC holds now, listed or

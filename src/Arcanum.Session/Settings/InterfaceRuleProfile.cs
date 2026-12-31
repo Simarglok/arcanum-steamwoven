@@ -116,11 +116,17 @@ public sealed record InterfaceRuleProfile
     /// </summary>
     public bool MapQuillUnreachable { get; init; }
 
+    /// <summary>
+    /// Ledger R6875-1 to R6875-4 (ARC-UI-6875): the open of the hero's own character sheet (0x5597C0) ends his knock-down and his get-up: from the get-up he stands at once, in the fall he stays on its frame until his next order.
+    /// Steamwoven lets both play on behind the sheet (doubtful behaviour, owner rule 2026-12-27: a window does not lift the hero from the ground).
+    /// </summary>
+    public bool SheetEndsHeroFall { get; init; }
+
     /// <summary>The original with every recorded fix and addition; the default setting.</summary>
     public static readonly InterfaceRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
-    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true, HeldListPressRepeats = true, QuantityAskedInHiddenBar = true, EscapeLeavesAskingShop = true, ActionChancesHidden = true, FollowerCycleButtonsSilent = true, QuickSlotClickIgnoresTurn = true, QuickSlotPackTargetUnseen = true, MapQuillUnreachable = true };
+    public static readonly InterfaceRuleProfile Original = new() { Name = "original", SheetEndsHeroFall = true, CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true, HeldListPressRepeats = true, QuantityAskedInHiddenBar = true, EscapeLeavesAskingShop = true, ActionChancesHidden = true, FollowerCycleButtonsSilent = true, QuickSlotClickIgnoresTurn = true, QuickSlotPackTargetUnseen = true, MapQuillUnreachable = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<InterfaceRuleProfile> All { get; } = new[] { Steamwoven, Original };

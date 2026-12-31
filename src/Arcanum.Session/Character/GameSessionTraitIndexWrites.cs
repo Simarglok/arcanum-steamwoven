@@ -42,15 +42,11 @@ public sealed partial class GameSessionOwner
     public int? QueryHeroEffectiveStatAt(CharacterStat stat, int baseValue)
     {
         ThrowIfDisposed();
-        if (_hero is not { } hero || !CharacterStatRules.IsPrimary(stat) || QueryHeroLife() is not { } life) return null;
+        if (_hero is not { } hero || !CharacterStatRules.IsPrimary(stat)) return null;
         var old = hero.State.Stats[(int)stat];
         var range = CharacterStatRules.Range(hero.State.Race, stat);
         if (hero.Stats.SetBase(stat, Math.Clamp(baseValue, range.Minimum, range.Maximum)).Disposition == CharacterStatsDisposition.Rejected) return null;
-        try
-        {
-            var state = life.Record.State;
-            return QueryHeroStats(HeroStatContext(Math.Clamp(state.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel), state.Conditions.HasFlag(Arcanum.Simulation.Combat.LifeConditions.CrippledLegsBoth)))?.Snapshot?.GetEffective(stat);
-        }
+        try { return HeroEffectiveStat(stat); }
         finally { hero.Stats.SetBase(stat, old); }
     }
 

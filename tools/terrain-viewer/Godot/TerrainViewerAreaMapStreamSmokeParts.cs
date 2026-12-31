@@ -147,6 +147,7 @@ public partial class ViewerToolsApp
         "take-return",
         "fallen-place",
         "outside-light",
+        "waiting-inventory",
         "hold-hero",
         "movement",
         "hd-text",

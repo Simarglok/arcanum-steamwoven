@@ -16,9 +16,7 @@ public static class WalkPaces
 
     public static GaitPace Hero(GameSessionOwner? session)
     {
-        if (session?.QueryHeroLife() is not { } life) return GaitPace.Base;
-        var state = life.Record.State;
-        return session.QueryHeroStats(session.HeroStatContext(state.PoisonLevel, state.Conditions.HasFlag(LifeConditions.CrippledLegsBoth)))?.Snapshot is { } stats
+        return session?.QueryHeroStats() is { } stats
             ? Of(stats.GetEffective(CharacterStat.Speed), session.QueryObjectFlags(SessionSpellCaster.Hero).Spell(0)) : GaitPace.Base;
     }
 

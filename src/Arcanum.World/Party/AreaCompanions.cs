@@ -577,7 +577,7 @@ public sealed class AreaCompanionGroup
     public bool EndWalkOnTrap(string entity) =>
         _companions.FirstOrDefault(c => c.Entity == entity) is { } companion && companion.Follow.EndWalkOnTrap(companion.Grid.State.Time);
 
-    /// <summary>The start of a turn-based round ends the companion's own walk, which is no run of the goal table (ledger TH6): its goal stops, a started step still ends at its cell centre as the hero's
+    /// <summary>The start of a turn-based round, and the opening of the companion's character sheet (under the same stop reason), end the companion's own walk, which is no run of the goal table (ledger TH6): its goal stops, a started step still ends at its cell centre as the hero's
     /// and the NPCs' do, and after the round the follow decision begins anew.</summary>
     public void EndWalk(string entity)
     {

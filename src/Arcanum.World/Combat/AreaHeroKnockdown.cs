@@ -44,12 +44,24 @@ public sealed class AreaHeroKnockdown
     /// <summary>Whether the hero is off its feet (falling, down or getting up): it takes no world command.</summary>
     public bool Lying => Stage != AreaKnockdownStage.Standing;
 
+    /// <summary>The fall was cut in the middle and stays on its frame (ledger R6875-1): nothing plays on until <see cref="LetRise"/>.</summary>
+    public bool Held { get; private set; }
+
+    private bool _mayRise;
+
+    /// <summary>Cuts a fall under way: its frame stays.</summary>
+    public void Hold() { if (Stage == AreaKnockdownStage.Falling) Held = true; }
+
+    /// <summary>A cut fall gets up as soon as the hero is conscious and may.</summary>
+    public void LetRise() { if (Held) _mayRise = true; }
+
     /// <summary>A new session or map: no fall plays, a hero already down lies on the fall's last frame.</summary>
     public void Rebase(bool down, AreaKnockdownClip? fall)
     {
         Stage = down ? AreaKnockdownStage.Down : AreaKnockdownStage.Standing;
         Frame = down && fall is { } clip ? clip.Frames - 1 : 0;
         _elapsedMs = 0;
+        Held = _mayRise = false;
     }
 
     /// <summary>
@@ -70,7 +82,8 @@ public sealed class AreaHeroKnockdown
                 if (down && settled) Start(fall is null ? AreaKnockdownStage.Down : AreaKnockdownStage.Falling, 0);
                 break;
             case AreaKnockdownStage.Falling:
-                Play(milliseconds, fall, AreaKnockdownStage.Down);
+                if (!Held) Play(milliseconds, fall, AreaKnockdownStage.Down);
+                else if (_mayRise && !down && mayGetUp()) Start(getUp is null ? AreaKnockdownStage.Standing : AreaKnockdownStage.GettingUp, 0);
                 break;
             case AreaKnockdownStage.Down:
                 if (!down && mayGetUp()) Start(getUp is null ? AreaKnockdownStage.Standing : AreaKnockdownStage.GettingUp, 0);
@@ -83,7 +96,7 @@ public sealed class AreaHeroKnockdown
         return before != (Stage, Frame);
     }
 
-    private void Start(AreaKnockdownStage stage, int frame) { Stage = stage; Frame = frame; _elapsedMs = 0; }
+    private void Start(AreaKnockdownStage stage, int frame) { Stage = stage; Frame = frame; _elapsedMs = 0; Held = _mayRise = false; }
 
     private void Play(double milliseconds, AreaKnockdownClip? clip, AreaKnockdownStage next)
     {
