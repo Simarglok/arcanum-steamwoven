@@ -99,41 +99,60 @@ public sealed class AreaLiftedPartsTests
     }
 
     [TestMethod]
-    public void OpenForFollower_uses_every_door_first_then_starts_the_runs_and_a_refusing_use_leaves_all_shut()
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Original, false)]
+    public void OpenForFollower_uses_the_first_leaf_alone_and_a_refusing_use_leaves_both_shut(RuleMode rules, bool otherOpens)
     {
         using var d = new Doors();
+        d.Session.SelectRules(rules);
         var step = Crossing(CardinalTraversalDisposition.Open, d.A.Key, d.B.Key);
 
         d.Stops = true;
         var refused = AreaPortalSteps.OpenForFollower(d.Portals, d.Session, d.Host, Walker, step);
         Assert.IsFalse(refused.Allowed);
         Assert.AreEqual(0, refused.Opened.Count);
-        CollectionAssert.AreEqual(new[] { Walker + ">" + DoorA }, d.Trap, "the first refusing use ends the check");
+        CollectionAssert.AreEqual(new[] { Walker + ">" + DoorA }, d.Trap);
         Assert.AreEqual((0, 0), (d.Portals.Frame(d.Session, d.A), d.Portals.Frame(d.Session, d.B)), "nothing opened");
         Assert.IsFalse(d.Host.DoorBusy(DoorA));
 
         d.Stops = false; d.Trap.Clear();
         var allowed = AreaPortalSteps.OpenForFollower(d.Portals, d.Session, d.Host, Walker, step);
         Assert.IsTrue(allowed.Allowed);
-        CollectionAssert.AreEqual(new[] { DoorA, DoorB }, allowed.Opened.Select(o => o.Portal.Entity).ToArray());
+        CollectionAssert.AreEqual(otherOpens ? new[] { DoorA, DoorB } : [DoorA], allowed.Opened.Select(o => o.Portal.Entity).ToArray());
         Assert.IsTrue(allowed.Opened.All(o => o.Started));
-        CollectionAssert.AreEqual(new[] { Walker + ">" + DoorA, Walker + ">" + DoorB }, d.Trap);
+        CollectionAssert.AreEqual(new[] { Walker + ">" + DoorA }, d.Trap, "one use, one trap meeting");
     }
 
     [TestMethod]
-    public void OpenForFollower_leaves_a_busy_door_to_its_run_and_lists_none_for_a_step_without_doors()
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Original, false)]
+    public void OpenForFollower_leaves_a_busy_door_to_its_run_and_lists_none_for_a_step_without_doors(RuleMode rules, bool otherOpens)
     {
         using var d = new Doors();
+        d.Session.SelectRules(rules);
         var step = Crossing(CardinalTraversalDisposition.Open, d.A.Key, d.B.Key);
         Assert.IsTrue(d.Host.Open(d.A, "oid:other"), "door A is already running");
         var result = AreaPortalSteps.OpenForFollower(d.Portals, d.Session, d.Host, Walker, step);
         Assert.IsTrue(result.Allowed);
-        Assert.AreEqual(DoorB, result.Opened.Single().Portal.Entity, "the busy door is left to its run and is not used again");
-        CollectionAssert.AreEqual(new[] { Walker + ">" + DoorB }, d.Trap);
-        // No door on the step: allowed, nothing opened; a step the walker's own verdict closes lists none (a null-disposition assessment is not an open step).
-        Assert.AreEqual((true, 0), (AreaPortalSteps.OpenForFollower(d.Portals, d.Session, d.Host, Walker, Crossing(CardinalTraversalDisposition.Open)).Allowed,
-            AreaPortalSteps.OpenForFollower(d.Portals, d.Session, d.Host, Walker, Crossing(CardinalTraversalDisposition.Open)).Opened.Count));
+        CollectionAssert.AreEqual(otherOpens ? new[] { DoorB } : [], result.Opened.Select(o => o.Portal.Entity).ToArray());
+        Assert.AreEqual(0, d.Trap.Count, "the first shut leaf has a run, so none is used");
+        // No door on the step: allowed, nothing opened.
+        var none = AreaPortalSteps.OpenForFollower(d.Portals, d.Session, d.Host, Walker, Crossing(CardinalTraversalDisposition.Open));
+        Assert.AreEqual((true, 0), (none.Allowed, none.Opened.Count));
         Assert.ThrowsExactly<ArgumentNullException>(() => AreaPortalSteps.OpenForFollower(d.Portals, null!, d.Host, Walker, step));
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, 2)]
+    [DataRow(RuleMode.Original, 1)]
+    public void A_body_without_door_goals_opens_one_leaf_in_Original_and_both_in_Steamwoven(RuleMode rules, int opens)
+    {
+        using var d = new Doors();
+        d.Session.SelectRules(rules);
+        var step = Crossing(CardinalTraversalDisposition.Open, d.A.Key, d.B.Key);
+        Assert.AreEqual(opens, AreaPortalSteps.OpenRest(d.Portals, d.Session, d.Host, step, Walker).Count);
+        Assert.AreEqual(0, AreaPortalSteps.OpenRest(d.Portals, d.Session, d.Host, step, Walker).Count, "nothing is left to open");
+        Assert.AreEqual((true, opens == 2, 0), (d.Host.DoorBusy(DoorA), d.Host.DoorBusy(DoorB), d.Trap.Count));
     }
 
     // ---- AreaAiFollowers: the group as the AI host walks it ----

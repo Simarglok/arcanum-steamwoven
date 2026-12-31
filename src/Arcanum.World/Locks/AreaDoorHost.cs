@@ -81,15 +81,18 @@ public sealed class AreaDoorHost : IAiDoorWorld, IGoalStepHost
         var direction = RoutePlanner.Toward(from, next);
         AreaPortal? shut = null;
         // The doors come first: most steps cross none, and then nothing else is asked.
-        if (!source.ShutDoorOn(from, direction, step => (shut = FirstShut(step)) is not null) || shut is null) return null;
+        if (!source.ShutDoorOn(from, direction, step => (shut = FirstShut(step, AreaHeroRunsHost.Hero)) is not null) || shut is null) return null;
         return source.Assess(from, direction) == RouteStepVerdict.Open || pastCritters && source.StepPastCritters(from, direction).Open ? shut.Entity : null;
     }
 
-    private AreaPortal? FirstShut(AreaStepAssessment step)
+    /// <summary>The door or window <paramref name="walker"/> (a critter's session entity, or <see cref="AreaHeroRunsHost.Hero"/>) uses on a step that is open to it: the first shut one, and none while that one has a run
+    /// (ledger R6808-1 and R6808-2). One rule for the hero, a companion and an NPC.</summary>
+    public AreaPortal? FirstShut(AreaStepAssessment step, string walker)
     {
-        // The leaf he has just used has perhaps left its first frame already; one that somebody else opens is passed over there.
+        ArgumentNullException.ThrowIfNull(step);
+        // The leaf it has just used has perhaps left its first frame already; one that somebody else opens is passed over there.
         foreach (var key in step.Portals)
-            if (_portals.TryGet(key, out var portal) && RunsOf(portal).FirstOrDefault()?.Top is { Goal: GoalType.AnimateDoorOpen, Target: AreaHeroRunsHost.Hero }) return null;
+            if (_portals.TryGet(key, out var portal) && RunsOf(portal).FirstOrDefault()?.Top is { Goal: GoalType.AnimateDoorOpen } run && run.Target == walker) return null;
         return _portals.CrossedClosed(_session, step, open: true).FirstOrDefault(door => DoorValid(door.Entity)) is { } first && !DoorBusy(first.Entity) ? first : null;
     }
 

@@ -117,6 +117,9 @@ public sealed class RuleModeTests
         // A use on a tile asks no always-run rule under Original only (R6718-3).
         Assert.IsTrue(GameRules.Original.Navigation.TileUseWalks);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.TileUseWalks);
+        // The second leaf of a double door on a step (R6808-3).
+        Assert.IsTrue(GameRules.Original.Navigation.OtherLeafStaysShut);
+        Assert.IsFalse(GameRules.Steamwoven.Navigation.OtherLeafStaysShut);
         // A Shift order out of reach costs the hero's turn under Original only (R6263).
         Assert.IsTrue(GameRules.Original.Combat.RefusedApproachEndsTurn);
         Assert.IsFalse(GameRules.Steamwoven.Combat.RefusedApproachEndsTurn);
