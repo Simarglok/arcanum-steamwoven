@@ -74,7 +74,7 @@ public partial class ViewerToolsApp
                 Require(TargetModeOpen(InterfaceMode.ItemTarget) && TargetsMatchStack && WindowPanelsMatchStack && ItemTargetOpen, $"mode 16 is on the stack: {StackText()}");
             }
             OpenCursor();
-            for (var frame = 0; frame < 20 && !WorldClickInputOpen; frame++) AreaSmokeFrame();
+            for (var frame = 0; frame < 20 && !WorldClickInputOpen; frame++) Frame();
             session.SetCombatMode(session.Version, SessionCombatant.Hero, true, new());
             InventoryKey(Key.J);
             Require(ItemTargetOpen, "a key that opens nothing leaves the item cursor open");
