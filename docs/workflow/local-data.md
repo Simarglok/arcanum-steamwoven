@@ -269,7 +269,7 @@ Backups are not touched by these rules: the copies of the kit have [their own](#
 
 | # | Rule |
 | --- | --- |
-| T1 | A task's `local/steamwoven-ui/work/<TASK>/` (captures, renders, variants, logs) is deleted by the task worker with `./arcanum tidy --task <TASK> --apply` after its PR merged (or the task closed without a PR) and after its images are in the archive (`archive/<TASK>/`, the accepted one in `final/`). A backup of the shared kit lives in `local/steamwoven-ui/backup-pre-<TASK>/`, never inside `work/`. This replaces R1's quarantine for `work/<TASK>`. |
+| T1 | A task's `local/steamwoven-ui/work/<TASK>/` (captures, renders, variants, logs) is deleted by the task worker with `./arcanum tidy --task <TASK> --apply` after its PR merged (or the task closed without a PR) and after its images are in the archive (`archive/<TASK>/`, the accepted one in `final/`). A picture outside `cap*` that is nowhere else is named and stays. A backup of the shared kit lives in `local/steamwoven-ui/backup-pre-<TASK>/`, never inside `work/`. This replaces R1's quarantine for `work/<TASK>`. |
 | T2 | Temporary files go only to the session scratchpad or `work/<TASK>/`, never to `/tmp` or any other place of the main checkout. |
 | T3 | A Claude scratch folder (`/private/tmp/claude-<uid>/<workspace path with every non-alphanumeric character replaced by ->`) of a workspace that no longer exists is deleted by the coordinator's sweep, `./arcanum tidy --scratch --apply`. |
 | T4 | Control: after relaying a task worker's report and releasing it, the coordinator checks that `work/<TASK>` is gone (or the report says why it stays) and runs the scratch sweep; it does both again before it ends. |
@@ -316,7 +316,7 @@ would happen to it and why. It runs from any worktree and is a dry run; only `--
 
 | Place | What goes | What is named and stays |
 | --- | --- | --- |
-| `work/<TASK>` | deleted by [T1](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128): PNG captures, renders and variants, logs and measured numbers told by their names (`*.log`, `log.txt`, `metrics.json`), checked candidate sets | any other file whose content is nowhere else: a script, a photo, notes, a prompt, a provenance record |
+| `work/<TASK>` | deleted by [T1](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128): the PNG captures in `cap*`, logs and measured numbers told by their names (`*.log`, `log.txt`, `metrics.json`), checked candidate sets, every file whose content stays elsewhere | any other file: a render or variant outside `cap*`, a script, a photo, notes, a prompt, a provenance record. The task's worker archives it or removes it by name |
 | `outbox/` | a picture whose content stays elsewhere | every other picture; the records of how pictures were made |
 | `inbox/` | a picture whose content stays elsewhere; what `item_batch.py` draws again from the game's files, with the prompts and lists when no picture stays | the rest; the whole folder when a picture of it was refused or failed |
 | `codex-work/` | the logs of the runs; a picture whose content stays elsewhere, also in the task's own `outbox/` or `inbox/` | the rest |

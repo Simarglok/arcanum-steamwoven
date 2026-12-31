@@ -322,14 +322,14 @@ class WorkTests(CleanupCase):
         self.put(f"{UI}/archive/{TASK}/composite/a.png", "a")
         for name in ("cap1/shot.png", "run.log", "metrics.json"):
             self.put(f"{self.WORK}/{name}", name)
-        for name in ("make.py", "photo.jpg", "notes.md", "notes.v1.json", "chosen.v2.json", "prompt.txt", "todo.txt", "a.provenance.json", "catalog.txt"):
+        for name in ("make.py", "photo.jpg", "notes.md", "notes.v1.json", "chosen.v2.json", "prompt.txt", "todo.txt", "a.provenance.json", "catalog.txt", "render.png", "v2/cap/look.png", "cap.png"):
             self.put(f"{self.WORK}/{name}", name)
         self.put(f"{UI}/work/{TASK}-idol/look.log")
         self.assertEqual({f"{self.WORK}/{name}" for name in ("cap1/shot.png", "run.log", "metrics.json")} | {f"{UI}/work/{TASK}-idol/look.log"}, self.removed(strict=True))
         self.assertEqual(0, self.report[0])
-        for name in ("photo.jpg", "notes.v1.json", "todo.txt", "a.provenance.json"):
+        for name in ("photo.jpg", "render.png", "notes.v1.json", "todo.txt", "a.provenance.json"):
             self.assertIn(f"stays {name}: {NOWHERE}", self.report[1])
-        self.assertIn("1 of the pictures are captures, renders and variants that are nowhere else", self.report[1])
+        self.assertIn("1 of the captures are nowhere else", self.report[1])
         self.assertEqual(set(), self.removed(strict=True))
 
     def test_archive_drafts_wait_while_a_candidate_set_goes(self):

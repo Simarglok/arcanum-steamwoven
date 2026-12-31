@@ -44,8 +44,9 @@ RUN_LOG = re.compile(r"(?:prompt|stderr)-.+\.txt|events-.+\.jsonl|result-.+\.jso
 RECORD = re.compile(r".+\.provenance(?:\..+)?\.json")
 # What item_batch.py draws from the game's own files alone; `ORIGINAL 2` is the second item of a sheet.
 GAME_SLOT = re.compile(r"(?:ORIGINAL|SOFT|WORN|INVENTORY|SCHEMATIC-ITEM|GROUND|RECORD)(?: \d+)?")
-# T1 in work/: captures, renders and variants (the project's tools write PNG), logs and measured numbers. A text of another name may be somebody's notes.
-WORK_DRAFT = re.compile(r".+\.(?:png|log|jsonl|pyc)|(?:.*[-_.])?(?:log|stdout|stderr|metrics|numbers|measured?|measurements|sizes|hashes)(?:[-_.0-9].*)?\.(?:json|txt|tsv|csv)", re.IGNORECASE)
+# T1 in work/: logs and measured numbers by name, and the captures, whose place is work/<TASK>/cap*. Another picture or text may be somebody's own.
+CAPTURE = re.compile(r"cap[^/]*/.+\.png", re.IGNORECASE)
+WORK_DRAFT = re.compile(r".+\.(?:log|jsonl|pyc)|(?:.*[-_.])?(?:log|stdout|stderr|metrics|numbers|measured?|measurements|sizes|hashes)(?:[-_.0-9].*)?\.(?:json|txt|tsv|csv)", re.IGNORECASE)
 OPEN_FILES_AGE = 5.0  # seconds one answer of lsof is used during a deletion
 Stamp = tuple[int, int, int]
 
@@ -277,13 +278,15 @@ class Judge:
                 place.goes[name] = Going(stamps[name], digest, "of a candidate set whose accepted pictures are kept (T1)")
             elif self._proven(place, name, digest, stamps[name]):
                 continue
+            elif CAPTURE.fullmatch(name):
+                place.goes[name] = Going(stamps[name], digest, "a capture of the task (T1)")
+                single += 1
             elif WORK_DRAFT.fullmatch(Path(name).name) or Path(name).name == JUNK:
-                place.goes[name] = Going(stamps[name], digest, "a capture, render or log of the task (T1)")
-                single += name.lower().endswith(".png")
+                place.goes[name] = Going(stamps[name], digest, "a log or a list of measured numbers of the task (T1)")
             else:
                 self._unproven(place, name, digest)
         if single:
-            place.notes.append(f"{single} of the pictures are captures, renders and variants that are nowhere else: T1 lets them go")
+            place.notes.append(f"{single} of the captures are nowhere else: T1 lets them go")
 
     def _outbox(self, place: Place, files: dict[str, str], stamps: dict[str, Stamp]) -> None:
         for name, digest in files.items():
