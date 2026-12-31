@@ -88,7 +88,7 @@ Refusals, in order, after input (`InvalidItem`), version (`StaleVersion`) and se
   (not in that holder's current list);
 - IN: `UnknownHolder` (not an NPC of that map); no match in the NPC's list and none in its substitute container's is no refusal but
   NoChange, and the dialog's string goes on (ARC-SCRIPT-6944, ledger [DAC5](../research/ledger/scripts.md)). The container is the one the `in`
-  condition asks (`AreaInventoryHost.SubstituteContainer`: no leader, within 20 tiles); one that is not on the actor's map or was broken holds nothing here;
+  condition asks (`AreaInventoryHost.SubstituteContainer`: no leader, within 20 tiles); one that is not on the actor's map or was broken holds nothing, for the condition and the action alike;
 - then the shared item rules: `ItemTypeUnsupported` (gold merges into the PC's gold; a key and a key ring are items that fold,
   [below](#key-items-arc-world-123); since ARC-WORLD-066 ammunition is admitted and merges into a held stack, [below](#ammunition-arc-world-066)), `WornItemUnsupported` (a parented item in slots 1000..1008, except the loot of a body, [below](#worn-items-of-a-looted-body-arc-dev-202)),
 `ItemScriptUnsupported` (an item `SAP_GET` for pickup, `SAP_REMOVE_ITEM` for loot and IN or `SAP_INSERT_ITEM` when the

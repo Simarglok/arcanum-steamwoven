@@ -1,3 +1,4 @@
+using Arcanum.Scripting.Dialog;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
@@ -142,6 +143,23 @@ public sealed class ObjectAttackStateTests
         // A broken container is no substitute any more: the open refuses it (the viewer then opens the merchant's own list).
         Assert.AreEqual(GameSessionFailure.UnknownHolder, owner.OpenBarter(owner.Version, "smith", "chest", true, pile, Accept).Failure);
         Assert.AreEqual(GameSessionDisposition.NoChange, owner.OpenBarter(owner.Version, "smith", null, true, pile, Accept).Disposition);
+    }
+
+    // The dialog's in condition and its give action agree on a broken shop container: what it spilled is neither offered nor given, and the talk goes on.
+    [TestMethod]
+    public void ABrokenShopContainerHoldsNothingForATalk()
+    {
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() }).Owner!;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, Seed() with { Holders = [.. Seed().Holders, new("smith", SessionHolderKind.Npc, false, true, [], [])] }).Failure);
+        DialogParticipantId pc = new(1), npc = new(2);
+        var holds = new SessionDialogItemHoldPort(owner, pc, _ => "smith", _ => "chest");
+        Assert.IsTrue(holds.NpcHolds(new(npc, pc, 5650)));
+        Assert.AreEqual(ObjectBreak.ContainerSpilled, BreakIt(owner, new() { Target = Target("chest", DamageableObjectKind.Container) }).Object!.Break);
+        Assert.IsFalse(holds.NpcHolds(new(npc, pc, 5650)), "the cup lies on the ground");
+        var before = owner.Version;
+        var give = new SessionDialogInventoryPort(owner, pc, _ => "smith", Accept, substituteOf: _ => "chest");
+        Assert.AreEqual(DialogCommandResult.Applied, give.Execute(new GiveItemCommand(npc, pc, 5650)));
+        Assert.AreEqual(before, owner.Version);
     }
 
     [TestMethod]
