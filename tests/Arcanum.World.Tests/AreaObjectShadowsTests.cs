@@ -124,6 +124,19 @@ public sealed class AreaObjectShadowsTests
     }
 
     [TestMethod]
+    public void A_critter_that_walks_on_water_has_the_weak_shadow_where_it_stands()
+    {
+        const int InWater = 0x20000, OnWater = 0x40000;
+        Assert.IsTrue(AreaBodyStyleRules.Of(InWater | OnWater, 0, true) is { WalksOverWater: true, Wades: null });
+        Assert.IsTrue(AreaBodyStyleRules.Of(InWater, 0, true) is { WalksOverWater: false, Wades: true });
+        Assert.IsFalse(AreaBodyStyleRules.Of(OnWater, 0, true).WalksOverWater, "on land");
+        Assert.IsTrue(AreaBodyStyleRules.Delta(AreaBodyStyle.Plain, AreaBodyStyleRules.Of(InWater | OnWater, 0, true)).WalksOverWater);
+        AreaShadowDraw One(bool over) => new AreaObjectShadows().Of(Settings(Plain), [Body(500, 300)], _ => false, Lighting(), Night, View, _ => over).Single();
+        Assert.AreEqual((100, 100 * 92 / 255), (One(false).Grey, One(true).Grey));
+        Assert.AreEqual(One(false).Command.Destination, One(true).Command.Destination, "no 15 pixels lower");
+    }
+
+    [TestMethod]
     public void A_critter_that_hides_keeps_its_last_shadow_under_the_Original_rules_only()
     {
         Assert.IsTrue(SceneRuleProfile.Original is { LightsCastNoShadows: true, ConcealedCritterKeepsShadow: true });

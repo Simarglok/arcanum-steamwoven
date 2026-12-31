@@ -46,7 +46,7 @@ public partial class TerrainCanvas
                 yield return style?.Wades is { } wades ? AreaBodyStyleRules.Sink(command, wades) : command;
             }
         }
-        var draws = _areaShadowsOf.Of(settings, Standing(), command => BodyStyleOf(command) is { Shrunk: true }, lighting, ambient.Pair, view);
+        var draws = _areaShadowsOf.Of(settings, Standing(), command => BodyStyleOf(command) is { Shrunk: true }, lighting, ambient.Pair, view, command => BodyStyleOf(command) is { WalksOverWater: true });
         foreach (var draw in draws) if (!frames.ContainsKey(draw.Command.Frame)) frames.Add(draw.Command.Frame, new(draw.Frame.Visual.Width, draw.Frame.Visual.Height, draw.Frame.Rgba));
         return draws;
     }

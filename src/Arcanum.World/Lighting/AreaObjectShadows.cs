@@ -107,7 +107,8 @@ public sealed class AreaObjectShadows
 
     /// <summary>The shadows of <paramref name="bodies"/> (upright critters, in the order they are drawn, as they are drawn) that meet <paramref name="view"/>.</summary>
     /// <param name="shrunkNow">Whether a spell made the body small, on top of its data.</param>
-    public IReadOnlyList<AreaShadowDraw> Of(AreaShadowSettings settings, IEnumerable<AreaDrawCommand> bodies, Func<AreaDrawCommand, bool> shrunkNow, AreaLocalLighting lighting, AmbientPair pair, TerrainRect view)
+    /// <param name="overWater">Whether it walks on the water it stands on: its shadow is not lower, but as weak as in water.</param>
+    public IReadOnlyList<AreaShadowDraw> Of(AreaShadowSettings settings, IEnumerable<AreaDrawCommand> bodies, Func<AreaDrawCommand, bool> shrunkNow, AreaLocalLighting lighting, AmbientPair pair, TerrainRect view, Func<AreaDrawCommand, bool>? overWater = null)
     {
         ArgumentNullException.ThrowIfNull(settings); ArgumentNullException.ThrowIfNull(bodies); ArgumentNullException.ThrowIfNull(shrunkNow); ArgumentNullException.ThrowIfNull(lighting);
         var draws = new List<AreaShadowDraw>();
@@ -138,15 +139,15 @@ public sealed class AreaObjectShadows
                 var command = kept ?? new AreaDrawCommand(frame.Visual.Key, AreaFrameKey.From(frame.Visual), null, new(0, 0, frame.Visual.Width, frame.Visual.Height), place, false, false, 3, body.MapX, body.MapY, 0, 0, 255, false)
                 { ArtClass = 9, Subtract = true, Unlit = true, PartOwner = key, PartSlot = i };
                 next.Add((shadow, command));
-                if (Meets(place, view)) draws.Add(new(command, Drawn(shadow.Grey, settings.GreyPastTable, body.Sunk), frame));
+                if (Meets(place, view)) draws.Add(new(command, Drawn(shadow.Grey, settings.GreyPastTable, body.Sunk || overWater?.Invoke(body) == true), frame));
             }
             _last[key] = next;
         }
         return draws;
     }
 
-    /// <summary>The grey as drawn: out of the table, and for a critter that stands in water times the alpha of the rows in it (0x43B390).</summary>
-    public static int Drawn(int grey, int pastTable, bool wades) => AreaShadowRules.Shown(grey, pastTable) is var shown && wades ? shown * AreaScenePlan.WadingAlpha / byte.MaxValue : shown;
+    /// <summary>The grey as drawn: out of the table, and for a critter that stands in water, one that walks on it too, times the alpha of the rows in it (0x43B390).</summary>
+    public static int Drawn(int grey, int pastTable, bool inWater) => AreaShadowRules.Shown(grey, pastTable) is var shown && inWater ? shown * AreaScenePlan.WadingAlpha / byte.MaxValue : shown;
 
     /// <summary>The rectangle of a picture about the anchor (<see cref="AreaBodyStyleRules.Sized"/>): the scale, rounded, then the half of a small object, for the size and the hotspot alike. A shadow is never mirrored.</summary>
     public static TerrainRect Place(AreaVisualRecord picture, long x, long y, int scale, bool shrunk)

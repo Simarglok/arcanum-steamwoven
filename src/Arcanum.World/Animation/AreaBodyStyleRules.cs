@@ -13,7 +13,8 @@ namespace Arcanum.World;
 /// <param name="Alpha">The constant alpha of the body: 255, or <see cref="AreaBodyStyleRules.TranslucentAlpha"/> for a translucent (or seen invisible) body.</param>
 /// <param name="Additive">ARC-RENDER-5610: whether the blit flags ask for the additive draw (0x10, what Body of Air, Fire and Water write, 0x452B00): the body's colours are added to the ground, unlit.</param>
 /// <param name="Wades">Whether the body stands in water, 15 pixels lower with its lowest rows see-through: true or false whatever the drawn command says, null as it is drawn.</param>
-public readonly record struct AreaBodyStyle(bool Drawn, bool Shrunk, int Alpha, bool Additive = false, bool? Wades = null)
+/// <param name="WalksOverWater">Whether it stands on a water tile and walks on the water: the body is drawn as on land, its shadow as weak as in water (0x43B390 asks the grey only for 0x20000).</param>
+public readonly record struct AreaBodyStyle(bool Drawn, bool Shrunk, int Alpha, bool Additive = false, bool? Wades = null, bool WalksOverWater = false)
 {
     /// <summary>The body as the data draws it.</summary>
     public static AreaBodyStyle Plain { get; } = new(true, false, 255);
@@ -43,7 +44,7 @@ public static class AreaBodyStyleRules
     /// </summary>
     public static AreaBodyStyle Of(int objectFlags, int blitFlags, bool seesInvisible) =>
         new(Drawn(objectFlags, seesInvisible), (objectFlags & Shrunk) != 0, ConstantAlpha(objectFlags, blitFlags), (blitFlags & AdditiveBlit) != 0,
-            AreaOverlayPartRules.Wades(unchecked((uint)objectFlags)) ? true : null);
+            AreaOverlayPartRules.Wades(unchecked((uint)objectFlags)) ? true : null, AreaOverlayPartRules.WalksOverWater(unchecked((uint)objectFlags)));
 
     /// <summary>The draw-list builder (0x43B390) skips the body of a don't-draw object (0x100) and of an invisible one (0x200) when the local player cannot see invisible; the overlays beside it are drawn either way.</summary>
     [OriginalFunction(0x43B390, OriginalFunctionScope.Partial)]
@@ -56,7 +57,7 @@ public static class AreaBodyStyleRules
 
     /// <summary>(Not built: an un-shrink, a run clearing a 0x80 the data stored, and a run clearing an additive 0x10 the data stored: the body stays as the data draws it.) The style that changes a body drawn as <paramref name="data"/> says (the data's own object flags) into the one <paramref name="now"/> asks for: what is left to apply to the commands the scene plan made.</summary>
     public static AreaBodyStyle Delta(AreaBodyStyle data, AreaBodyStyle now) =>
-        new(now.Drawn, now.Shrunk && !data.Shrunk, now.Alpha, now.Additive && !data.Additive, now.Wades ?? (data.Wades is null ? null : false));
+        new(now.Drawn, now.Shrunk && !data.Shrunk, now.Alpha, now.Additive && !data.Additive, now.Wades ?? (data.Wades is null ? null : false), now.WalksOverWater);
 
     /// <summary>
     /// The command with <paramref name="style"/> applied: the additive draw in place of any other blend, unlit (0x442520, 0x443170), or its constant alpha, lit as before (ARC-RENDER-5619: the object flags 0x40 and 0x200 keep the light's colour, only the blit flags lose it; a body that already blends another way keeps its blend), and the shrink (<see cref="Shrink"/>). The caller drops an undrawn body.
