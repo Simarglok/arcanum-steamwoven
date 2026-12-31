@@ -23,7 +23,7 @@ public sealed partial class QuestWorld
     public string? SaveInto(GameSaveLibrary library, Func<GameSessionOwner, GameSaveSummary>? summary = null)
     {
         var cell = HeroCell;
-        var placement = new ActorPlacement(new(MapNumber), new(cell.X, cell.Y), ((AreaGridSession)Hero.Session!).State.Facing);
+        var placement = new ActorPlacement(new(MapNumber), new(cell.X, cell.Y), Hero.StandingDirection);
         AreaHeroOffset.Record(Session, Hero, ShownKnockbacks);
         var saved = AreaQuickSave.Save(Session, placement, library, null, summary ?? (session => AreaSaveList.Summary(session, "scenario", "")));
         return saved.Saved ? saved.Library?.Name : null;

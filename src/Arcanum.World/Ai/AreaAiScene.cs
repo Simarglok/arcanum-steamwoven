@@ -28,6 +28,9 @@ public sealed record AreaAiScene
     public required AreaStepSnapshot Steps { get; init; }
     /// <summary>What the game and the quest kit read the same way (<see cref="AreaAiAssembly.Shared"/>): doors, companions, the removed objects, body timing, the heartbeat scripts.</summary>
     public required AreaAiSharedPorts Shared { get; init; }
+    /// <summary>Whether the scene shows a window of its map (the main map) and not the whole: the map goes on past the evidence of <see cref="Steps"/>, so an NPC may stand on a cell the scene does not hold (ARC-WORLD-6786).</summary>
+    public required bool ShowsWindow { get; init; }
+
     /// <summary>ARC-DEV-118 (MIG9 S5b, K1 §3.5): the host's chart over the loaded sectors (<c>LoadedSectorChart.Steps</c>), read at each question: while it
     /// answers a snapshot the planners and the steps read it instead of <see cref="Steps"/>, so a cell of a sector the session's cache has not loaded is
     /// outside the evidence; null before a first sector is read: <see cref="Steps"/>. No provider: the map is loaded whole.</summary>

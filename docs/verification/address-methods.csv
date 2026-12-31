@@ -842,6 +842,7 @@ Arcanum.TerrainViewer,StopScriptEyeCandy,,exempt,host
 Arcanum.TerrainViewer,SyncAreaBodyStyles,,exempt,host
 Arcanum.TerrainViewer,SyncClosing,ViewerMaintainBar,pending,
 Arcanum.TerrainViewer,SyncEyeCandyBodies,,pending,
+Arcanum.TerrainViewer,SyncHighlight,ViewerHoverRing,exempt,host
 Arcanum.TerrainViewer,SyncSpellCollege,,exempt,host
 Arcanum.TerrainViewer,TakeSummonEvent,,pending,
 Arcanum.TerrainViewer,TeleportPick,,pending,
@@ -1148,6 +1149,7 @@ Arcanum.World,Open,AreaBarter,pending,
 Arcanum.World,Open,AreaDoorHost,pending,
 Arcanum.World,Open,AreaItemAimHost,exempt,host
 Arcanum.World,OpenDialog,,pending,
+Arcanum.World,OpenDoor,AreaHeroRunsHost,exempt,reference
 Arcanum.World,OpenerRefuses,,pending,
 Arcanum.World,OpposedStat,,exempt,host
 Arcanum.World,OrderFacts,,exempt,host
@@ -1274,6 +1276,7 @@ Arcanum.World,ShooterTrace,,exempt,host
 Arcanum.World,Showing,,exempt,reference
 Arcanum.World,ShownPortrait,,exempt,host
 Arcanum.World,ShownWeapon,,pending,
+Arcanum.World,ShutOn,,exempt,host
 Arcanum.World,SlotInsertCheck,,exempt,host
 Arcanum.World,SnapFacing,,pending,
 Arcanum.World,SneakExcess,,pending,

@@ -136,7 +136,7 @@ public partial class TerrainViewerApp
         if (unsettled is not null) return (null, unsettled);
         var grid = (AreaGridSession)_worldActor.Session!;
         var cell = grid.Chart.ToWorld(grid.State.CommittedCell);
-        var placement = new ActorPlacement(new(CurrentAreaMap), new(checked((int)cell.X), checked((int)cell.Y)), grid.State.Facing);
+        var placement = new ActorPlacement(new(CurrentAreaMap), new(checked((int)cell.X), checked((int)cell.Y)), _worldActor.StandingDirection);
         if (!RecordAreaCompanions("bug report save")) return (null, "the companions could not be placed: " + _companionNotice);
         AreaHeroOffset.Record(_areaSession!, _worldActor, ShownKnockbackHost); // ARC-WORLD-5697
         var description = "Bug report " + takenLocal.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
@@ -155,7 +155,7 @@ public partial class TerrainViewerApp
         {
             var cell = grid.Chart.ToWorld(grid.State.CommittedCell);
             var summary = session is null ? null : AreaSaveList.Summary(session, "", "");
-            hero = $"map {CurrentAreaMap} cell ({cell.X},{cell.Y}) facing {grid.State.Facing}, sector ({cell.X >> 6},{cell.Y >> 6}), {grid.State.Phase}"
+            hero = $"map {CurrentAreaMap} cell ({cell.X},{cell.Y}) facing {_worldActor.StandingDirection}, sector ({cell.X >> 6},{cell.Y >> 6}), {grid.State.Phase}"
                 + (summary is null ? "" : $"; {summary.HeroName}, level {summary.Level}");
         }
         var combat = session is null ? "no game session"

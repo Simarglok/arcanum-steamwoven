@@ -24,6 +24,8 @@ public sealed class SessionDialogFollowerNamePort(
         if (query.PlayerCharacter != playerCharacter) throw new ArgumentException("Not the session PC.", nameof(query));
         foreach (var follower in _session.QueryParty().Followers)
         {
+            // The death takes an NPC off the follower array (ledger CW12); the session's party order keeps its place for a raise.
+            if (_session.QueryNpcDead(follower.Entity)) continue;
             var facts = _factsOf(follower.Entity) ?? throw new InvalidOperationException("A follower's record cannot be read.");
             if (!facts.MindControlled && facts.Name == query.Name) return true;
         }

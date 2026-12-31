@@ -281,9 +281,11 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     CellCoord? IViewerPadWorldPort.CellUnder(Vector2 screen) => PressedCell(screen);
     bool IViewerPadWorldPort.AreaRoofHit(Vector2 screen) => AreaRoofHit(screen);
     bool IViewerPadWorldPort.AcceptsCreature(AreaObjectKey creature, ulong mask) => AreaPointerPick.Settle(creature, _areaSession, ShownCastMapNow(), null, mask, _ => false) is not null;
+    bool? IViewerPadWorldPort.HeroSees(AreaObjectKey creature) => KnownObjects()?.CritterOf(creature) is { } npc ? AreaAiHostNow()?.HeroSees(npc) : null;
     (long X, long Y)? IViewerPadWorldPort.ActorCell() => _areaSession is null ? null : ActorCell();
     int IViewerPadWorldPort.HeroFacing => _worldActor.State.Facing;
     TerrainRect? IViewerPadWorldPort.HeroBody => _readyActor?.Destination;
+    bool IViewerPadWorldPort.RingsTarget(AreaObjectKey key, bool hasPlace) => _hoverRing.MarksTarget(key, hasPlace);
     PadHeroMotion IViewerPadWorldPort.HeroMotion => _stickHeld ? PadHeroMotion.Steered : HeroWalking ? PadHeroMotion.Sent : PadHeroMotion.Stands;
     ObjectPressAnswer IViewerPadWorldPort.WouldDo(AreaObjectKey key, ObjectPressKeys keys) => _objectPress.WouldDo(key, keys);
     ObjectPressOutcome IViewerPadWorldPort.PressByKey(AreaObjectKey key, ObjectPressKeys keys) => _objectPress.PressByKey(key, keys);

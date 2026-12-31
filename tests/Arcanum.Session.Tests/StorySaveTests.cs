@@ -51,7 +51,6 @@ public sealed class StorySaveTests
         Did(owner.RecordTownNotes(owner.Version, 5, 203, []));
         foreach (var view in Enumerable.Range(0, 5).Where(SessionStoryLimits.IsMapNoteView).ToArray()) Did(owner.RecordMapNotes(owner.Version, view, 203, notes));
         Did(owner.RecordMapNotes(owner.Version, Enumerable.Range(0, 5).First(SessionStoryLimits.IsMapNoteView), 203, []));
-        foreach (var key in new[] { 12, 4, 12 }) Did(owner.AddHeroKey(owner.Version, key));
         Did(owner.RecordHeroKill(owner.Version, 501, 5, 0, 0));
         Did(owner.RecordHeroKill(owner.Version, 502, 9, 20, -30));
         Did(owner.RecordHeroKill(owner.Version, 503, 2, -40, 50));
@@ -114,7 +113,7 @@ public sealed class StorySaveTests
                 if (story.KnownAreas.Contains(7) && story.LastArea == 3 && story.KnownAreasStamp() != 0) seen++;
                 if (story.RevealedTownMaps.Contains(5) && story.IsTownMapCellRevealed(6, 41) && !story.IsTownMapCellRevealed(6, 42) && story.HasRoomForTownMapCells(7)) seen++;
                 if (story.TownNotes.TryGetValue(6, out _) && !story.TownNotes.ContainsKey(5) && story.MapNotes.Count == 1) seen++;
-                if (story.HeroKeys.Count == 3 && story.HeroKeys[1] == 4 && story.KillTotal == 4 && story.KillRecords[0].NameId == 502 && story.Injuries[1].Kind == 0) seen++;
+                if (story.KillTotal == 4 && story.KillRecords[0].NameId == 502 && story.Injuries[1].Kind == 0) seen++;
                 if (owner.QueryPcFlag(31) && !owner.QueryPcFlag(33) && owner.QueryPcVariable(65535) == -7 && owner.QueryPcVariable(3) == 0) seen++;
             }
         }

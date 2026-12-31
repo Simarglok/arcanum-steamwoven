@@ -130,6 +130,10 @@ public interface IAreaHeroRunsViewer
     bool StepTowardClear(string target) => true;
     /// <summary>ARC-COMBAT-5060: the closed, idle door the hero's step crosses (<see cref="IAiHeroWalkWorld.ClosedDoorOn"/>).</summary>
     string? ClosedDoorOn(CellCoord from, CellCoord next) => null;
+    /// <inheritdoc cref="IAiHeroWalkWorld.ClosedDoorOnRoute"/>
+    string? ClosedDoorOnRoute(CellCoord destination) => null;
+    /// <inheritdoc cref="IAiHeroWalkWorld.HeldWalkerOpensDoor"/>
+    bool HeldWalkerOpensDoor => false;
     /// <summary>ARC-COMBAT-5212: <see cref="IAiHeroWalkWorld.WindowOn"/>.</summary>
     bool WindowOn(CellCoord from, CellCoord next) => false;
 
@@ -147,6 +151,8 @@ public interface IAreaHeroRunsViewer
     bool AttackWalkInReach(string target) => false;
     /// <summary>The attack's start: the turn, the animation, the action points; null when it cannot start.</summary>
     AiAttackSwing? HeroBeginAttack(string target) => null;
+    /// <summary>The attempt attack's turn (node 3 of goal 19): the settled hero faces the target at once and goes on facing it.</summary>
+    void HeroFaceAttack(string target) { }
     /// <summary>The hit step at the action frame.</summary>
     void HeroAttackHit(string target) { }
     /// <summary>The repeat test after the swing: the hero attacks again.</summary>
@@ -206,7 +212,8 @@ public enum HeroWalkAppendResult
     Same,
     /// <summary>The hero has no walk run to append to (the first waypoint's start was refused or its walk is over): the caller starts a fresh walk.</summary>
     NoRun,
-    /// <summary>The run holds eight goals. The original writes a ninth over the run's own tail and the next slot (never reproduced): the waypoint is dropped.</summary>
+    /// <summary>The run holds seven walks. A run has eight places and the walk under way needs one for its step or for a door on the way; the original writes a ninth goal over the run's own tail and the next slot (never
+    /// reproduced): the waypoint is dropped.</summary>
     StackFull,
     /// <summary>The movement gate or the table refused.</summary>
     Refused,
@@ -370,6 +377,9 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     /// <summary>The hero's walk run on the table now, or null.</summary>
     public GoalRun? WalkRun => _session.QueryGoals().RunsOf(Hero).FirstOrDefault(IsHeroWalk);
 
+    /// <summary>A run of the hero walks by the route follower (a far goal), so the table is asked at every door on the way.</summary>
+    public bool FollowsRoute => _session.QueryGoals().RunsOf(Hero).Any(run => run.Frames.Any(frame => (frame.Flags & GoalFrameFlags.RouteFollow) != 0));
+
     /// <summary>ARC-WORLD-4875 (0x4305D0, run flag 0x80000): whether the hero's walk run is a town-map route travel, whose view follow the run carries (a save keeps it).</summary>
     public bool TravelFollowing => TravelFollows(_session);
 
@@ -477,6 +487,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         if (_session.QueryGoals().RunRunningGoal(Hero, GoalType.MoveToTile, _session.Rules.Combat.OverlayHidesRun) is not { } running) return HeroWalkAppendResult.NoRun;
         if (run && MayTurnRunning) _session.TurnOnRunFlags(running.Handle, GoalRunFlags.Running);
         if (running.Bottom.Tile == destination) return HeroWalkAppendResult.Same;
+        if (running.Frames.Count(f => f.Goal is GoalType.MoveToTile or GoalType.RunToTile) >= GoalRun.MaxFrames - 1) return HeroWalkAppendResult.StackFull;
         var inserted = _session.InsertGoalAtBottom(running.Handle, new GoalFrame(GoalType.MoveToTile, tile: destination));
         if (inserted.Inserted) return HeroWalkAppendResult.Appended;
         return inserted.Outcome == GoalInsertOutcome.StackFull ? HeroWalkAppendResult.StackFull : HeroWalkAppendResult.Refused;
@@ -560,6 +571,15 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         // ARC-COMBAT-1948 (0x436ED0, 0x436C50): the click's use goals always carry run flag 0x4000, and Shift adds the no-walk flag 0x100 (no running then).
         var request = new GoalStartRequest(Hero, GoalStarters.Generic, new GoalFrame(container ? GoalType.UseContainer : GoalType.UseObject, target), GoalRunFlags.NearOccupied | (run ? GoalRunFlags.Running : GoalRunFlags.None) | (noWalk ? GoalRunFlags.NoWalk : GoalRunFlags.None));
         var started = StartHeroGoal(request, _ports);
+        foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_USE");
+        return started.Started;
+    }
+
+    /// <summary>The door goal 11 at a door the hero stands before, started as a use is (<see cref="Use"/>), with neither a walk nor a turn: what the original's walk pushes on its next step (0x4284F0). False when the gate or a run's refusal stopped it.</summary>
+    public bool OpenDoor(string door)
+    {
+        if (!MayTalk) return false;
+        var started = StartHeroGoal(new(Hero, GoalStarters.Generic, AiExecutorRules.OpenDoorFrame(door)), _ports);
         foreach (var end in started.Ended) EndNodes(end, "ROUTE_REPLACED_BY_USE");
         return started.Started;
     }
@@ -949,7 +969,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         if (stepped.Answer.NextDelayMs is null && stepped.End is not GoalStepperEnd.Finished) RouteEnds++;
         if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null) LastAttackEnd = $"{stepped.End} {stepped.Step?.Reason}";
         // ARC-COMBAT-2633: a Shift click that joined a walking attack run ends it at its next step; the viewer's status line gets the reason as the attack goal's own refusals give it.
-        if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason is AiExecutorReason.NoWalkStep or AiExecutorReason.WindowEndsRun && run.Bottom.Target is { } attacked) _viewer.AttackEnds(attacked, stepped.Step.Reason);
+        if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason is AiExecutorReason.NoWalkStep or AiExecutorReason.WindowEndsRun or AiExecutorReason.DoorStaysShut && run.Bottom.Target is { } attacked) _viewer.AttackEnds(attacked, stepped.Step.Reason);
         // ARC-COMBAT-2736: a Shift use, loot or pickup out of reach ends silently in the original; the status line of the viewer must not keep saying the goal started.
         if ((IsHeroUse(run) || IsHeroPickup(run)) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason == AiExecutorReason.NoWalkStep && run.Bottom.Target is { } clicked) _viewer.HeroClickNoWalkEnds(run.Bottom.Goal, clicked);
         // The same for one that a window jump at the end of its way ended (ledger R6352-3).
@@ -1056,7 +1076,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public bool StepPending(CellCoord from, CellCoord to) => host._viewer.StepPending(from, to);
         public bool FollowRoute(CellCoord destination) => host._viewer.FollowRoute(destination);
         public bool RouteFollowing(CellCoord destination) => host._viewer.Walking(destination);
-        public void StopRoute(CellCoord destination) => host._viewer.StopFarWalk(destination, "ROUTE_STOPPED_BY_NO_WALK");
+        public void StopRoute(CellCoord destination) => host._viewer.StopFarWalk(destination, "ROUTE_STOPPED_BY_RUN_END");
         public AiHeroTarget? ObjectTarget(string target) => host._viewer.ObjectTarget(target);
         public CellCoord? ApproachTile(string target, int range) => host._viewer.ApproachTile(target, range);
         public void OpenDialog(string target) => host._viewer.OpenDialog(target);
@@ -1065,6 +1085,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public void PickUpObject(string target) => host._viewer.PickUpObject(target);
         public IAiDoorWorld? Doors => host._viewer.Doors;
         public string? ClosedDoorOn(CellCoord from, CellCoord next) => host._viewer.ClosedDoorOn(from, next);
+        public string? ClosedDoorOnRoute(CellCoord destination) => host._viewer.ClosedDoorOnRoute(destination);
+        public bool HeldWalkerOpensDoor => host._viewer.HeldWalkerOpensDoor;
         public bool WindowOn(CellCoord from, CellCoord next) => host._viewer.WindowOn(from, next);
         public AiHeroAttackTarget? AttackTarget(string target) => host._viewer.AttackTarget(target);
         public bool AttackPossible(string target) => host._viewer.AttackPossible(target);
@@ -1072,6 +1094,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public CellCoord? AttackApproachTile(string target) => host._viewer.AttackApproachTile(target);
         public bool AttackWalkInReach(string target) => host._viewer.AttackWalkInReach(target);
         public AiAttackSwing? HeroBeginAttack(string target) => host._viewer.HeroBeginAttack(target);
+        public void HeroFaceAttack(string target) => host._viewer.HeroFaceAttack(target);
         public void HeroAttackHit(string target) => host._viewer.HeroAttackHit(target);
         public bool HeroAttackRepeats(string target) => host._viewer.HeroAttackRepeats(target);
         public void AttackEnds(string target, AiExecutorReason reason) => host._viewer.AttackEnds(target, reason);

@@ -1,6 +1,7 @@
 using System.Text;
 using Arcanum.Data.Audio;
 using Arcanum.Data.Content;
+using Arcanum.Data.Fixes;
 using Arcanum.Data.Messages;
 
 namespace Arcanum.Data.Technology;
@@ -240,7 +241,8 @@ public sealed class SchematicCatalog
     /// through <see cref="ParseAlternatives"/>. A missing entry is the original's missing-line message (it names the
     /// number and <c>rules\schematic.mes</c>): <c>atoi</c> reads it as 0, and the list parse reads its first three tokens as 0 and writes the
     /// other three past the field (TC6 class); Steamwoven keeps the three zeros and drops the rest in both modes. The
-    /// placeholder for a selection of −1 is <see cref="PlaceholderNumber"/>.</summary>
+    /// placeholder for a selection of −1 is <see cref="PlaceholderNumber"/>. In both modes a product the installed table names wrongly is corrected
+    /// (<see cref="SchematicProductFix"/>, DF8).</summary>
     [OriginalFunction(0x56DBD0, OriginalFunctionScope.Partial)]
     private static SchematicRecordRead ReadRecord(MesFile rules, int number)
     {
@@ -265,11 +267,12 @@ public sealed class SchematicCatalog
             }
             else values[line] = text is null ? 0 : SoundSchemeParser.Atoi(text);
         }
+        var product = lists[(int)SchematicLine.Product];
         return new(TechnologyDataStatus.Read, new()
         {
             Number = number, Kind = KindOf(number), NameText = values[(int)SchematicLine.Name], DescriptionText = values[(int)SchematicLine.Description],
             Art = values[(int)SchematicLine.Art], Component1 = lists[(int)SchematicLine.Component1], Component2 = lists[(int)SchematicLine.Component2],
-            Product = lists[(int)SchematicLine.Product], Quantity = values[(int)SchematicLine.Quantity], MissingLines = Array.AsReadOnly(missing),
+            Product = product with { Bases = SchematicProductFix.Apply(number, product.Bases) }, Quantity = values[(int)SchematicLine.Quantity], MissingLines = Array.AsReadOnly(missing),
         });
     }
 

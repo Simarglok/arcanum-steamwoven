@@ -83,7 +83,7 @@ public sealed class AreaAiHostRebindTests
             var empty = AreaAiEmptyScene.On(Map, new AreaChart(originX, 0, new(0, 0), "TEST") { MinimumCell = -64, MaximumCell = 127 }, own, npcs, Combat, () => HeroCell);
             return empty with
             {
-                LoadedSteps = withChart ? () => Loaded : null, SectorsTouched = withChart ? () => Touched++ : null,
+                ShowsWindow = withChart, LoadedSteps = withChart ? () => Loaded : null, SectorsTouched = withChart ? () => Touched++ : null,
             };
         }
 

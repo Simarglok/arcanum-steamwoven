@@ -87,7 +87,7 @@ public sealed class PadThingPanel(IPadThingsPort things)
         var kind = (item == SessionHeroGrid.GoldEntity ? SessionItemType.Gold : things.TypeOf(item)) switch
         {
             SessionItemType.Weapon => "Weapon", SessionItemType.Ammo => "Ammunition", SessionItemType.Armor => "Clothes", SessionItemType.Gold => "Money", SessionItemType.Food => "Potion or food",
-            SessionItemType.Scroll => "Scroll", SessionItemType.Key or SessionItemType.KeyRing => "Key", SessionItemType.Written => "Paper", _ => "Thing",
+            SessionItemType.Scroll => "Scroll", SessionItemType.Key => "Key", SessionItemType.KeyRing => "Key ring", SessionItemType.Written => "Paper", _ => "Thing",
         };
         var colour = told?.Colour switch { AreaMessageColour.Magick => "magickal", AreaMessageColour.Hexed => "hexed", _ => null };
         return string.Join(", ", new[] { kind, colour, Broken(view, item) ? "broken" : null }.OfType<string>());

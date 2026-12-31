@@ -277,9 +277,9 @@ public sealed partial class QuestWorld : IDisposable
         (_portals, _doors) = WorldAssembly.Doors(session, Area.Snapshot, Area.Plan, () => _ai, CritterTiles, (_, _) => { }, (portals, doors) =>
         {
             portals.UnlockScripts = (entity, opener) => UnlockRefused(entity, opener);
-            doors.HeroUse = _ => true; doors.HeroScript = portal => DoorUseStops(portal, Use.Pc); doors.HeroNotice = (portal, used) => Note(new("door", portal.Entity, used.ToString()));
+            doors.HeroUse = _ => RoundHost?.ChargeAction(TurnBasedRules.UseObjectCost, "use") ?? true; doors.HeroScript = portal => DoorUseStops(portal, Use.Pc); doors.HeroNotice = (portal, used) => Note(new("door", portal.Entity, used.ToString()));
             doors.OpenerScript = (opener, portal) => DoorUseStops(portal, new(CompanionHomeMap(opener) ?? MapNumber, opener));
-        });
+        }, hero: () => Hero.Session as AreaGridSession);
         var heroPortals = _portals; var heroDoors = _doors;
         WorldAssembly.BindHeroPassages((AreaGridSession)Hero.Session!, heroPortals, session);
         Actions = new QuestHeroLive(session, Hero, entity => CellOf(entity), key => PcOverlay.CritterDead(key), itemAim: () => _itemAim, targetCells: TargetCells, lockpickAsked: (target, item) => LockpickAsked = (target, item),
@@ -401,7 +401,7 @@ public sealed partial class QuestWorld : IDisposable
         // ARC-SCRIPT-4323: the shared part of the scene and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay. What the kit does not play stays as on an empty map.
         var scene = WithRound(WithHeroPush(WithSpells(WithKnockdown(WithProjectiles(WithScriptHooks(AreaAiEmptyScene.On(MapNumber, Chart, Steps, npcs, Combat, () => HeroCell) with { Shared = AreaAiAssembly.Shared(new KitAiSceneLive(this), Session, Chart) }))))));
         // ARC-DEV-4418 (ARC-DEV-116): the maps an NPC's change of place can name: the shown one and the destinations of its exits (the viewer's MapListedNow).
-        return scene with { LedOut = AreaAiAssembly.LedOut(Session, Map, (_bodies.Group?.Companions.Select(c => c.Entity) ?? []).ToHashSet(StringComparer.Ordinal), held), ConversationPartner = () => _current.Value?.ConversationPartner(), ConversationEnded = npc => _current.Value?.Dialog.Flow.EndAccepted(npc), HeroSwitchedOff = () => Travelling, MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
+        return scene with { ShowsWindow = Area.Snapshot.Window is not null, LedOut = AreaAiAssembly.LedOut(Session, Map, (_bodies.Group?.Companions.Select(c => c.Entity) ?? []).ToHashSet(StringComparer.Ordinal), held), ConversationPartner = () => _current.Value?.ConversationPartner(), ConversationEnded = npc => _current.Value?.Dialog.Flow.EndAccepted(npc), HeroSwitchedOff = () => Travelling, MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
     }
 
     private AreaAiHostStamp AiStamp() => AreaAiHostStamp.Of(Session, MapNumber, Area);

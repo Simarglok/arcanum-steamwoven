@@ -1,3 +1,4 @@
+using Arcanum.Data.Traversal;
 using Arcanum.Input;
 using Arcanum.Presentation.Pad;
 using Arcanum.Presentation.Tests.Pad;
@@ -36,7 +37,7 @@ public sealed partial class PadTurnTests
             PadStack? stack = null;
             var slots = new PadSlotsPage(new PadSlotsPageTests.Port(), () => stack!, () => PadHoldMode.Hold);
             _world.Page = new PadWorldPage(_world, _world, new PadGait(), () => PadGaitChoice.Tilt, slots);
-            _page = new(this, _world, _world, _world.Page, slots, () => stack!);
+            _page = new(this, _world, _world, _world.Page, slots);
             _world.Stack = stack = new PadStack(PadOriginalPage.Pages(() => { }, null, _world.Page, _page));
             Pad = new PadDriver(stack).Wait(.1);
             stack.Follow(PadPages.Turn);
@@ -79,11 +80,10 @@ public sealed partial class PadTurnTests
         void IPadTurnWorld.WalkTo(CellCoord cell, bool run) { Orders.Add((run ? "run " : "walk ") + (cell.X - Start.X)); _fight.PadWalk(cell, run); Choice.Marker = null; }
         void IPadTurnWorld.PressMeant() { Orders.Add("strike"); _fight.Attack(); }
 
-        // LB; the question comes while points are left.
+        // LB, held while points are left.
         public Player End()
         {
-            Pad.Press(LB);
-            if (Pad.Top != PadPages.Turn) Pad.Wait(.5).Press(LB);
+            Pad.Hold(LB, PadLayer.LongHold + .05);
             return this;
         }
     }
@@ -479,6 +479,26 @@ public sealed partial class PadTurnTests
                 var told = fight.Plan.AsSeen(fight.Plan.UseItem(use)!, plan => plan.UseItem(use));
                 CollectionAssert.AreEqual(PadTurnWords.Warned(empty.Plan.UseItem(use)!).ToArray(), PadTurnWords.Warned(told).ToArray(), name);
             }
+    }
+
+    [TestMethod]
+    public void A_skill_or_a_thing_with_a_wall_between_is_told_with_the_way_round_and_never_as_done_behind_one()
+    {
+        // The range test of the hero's skill and item goals (ledger R6350).
+        (CellCoord, int, AreaStepEdgeRule) Wall(CellCoord cell, NeighborDirection edge) => (cell, (int)edge, AreaStepEdgeRule.Block);
+        foreach (var (rules, fast) in Rounds)
+        {
+            var name = $"{rules} fast={fast}";
+            using var beside = new Fight(rules, run: true, fast: fast);
+            Assert.AreEqual((PadTurnOrder.Act, 0), beside.Plan.UseItem(new(Cells(1), 4)) is { } here ? (here.Order, here.WayCost) : default, name);
+            using var walled = new Fight(rules, new(Pieces: [Wall(Cells(0), NeighborDirection.XPlus)]), run: true, fast: fast);
+            var round = walled.Plan.UseItem(new(Cells(1), 1))!;
+            Assert.IsTrue(round is { End: PadTurnEnd.Strikes, Way.Length: > 0, WayCost: > 0 }, $"{name}: {round}");
+            Assert.AreEqual(0, walled.Plan.UseItem(new(Cells(1), 1) { OnGround = true })!.Way.Length, name + ": a tile asks for the distance alone");
+            using var shut = new Fight(rules, new(Pieces: [.. new[] { NeighborDirection.XPlus, NeighborDirection.XMinus, NeighborDirection.YPlus, NeighborDirection.YMinus }.Select(edge => Wall(Cells(4), edge))]), run: true, fast: fast);
+            foreach (var plan in new[] { shut.Plan.UseSkill("thing")!, shut.Plan.UseItem(new(Cells(4), 1))! })
+                Assert.AreEqual((PadTurnEnd.Blocked, PadTurnOrder.Nearer), (plan.End, plan.Order), name);
+        }
     }
 
     [TestMethod]

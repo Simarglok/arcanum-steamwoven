@@ -80,6 +80,13 @@ public sealed record CombatAnomalyProfile
     public bool UpsetPartyMatchesMissingLeader { get; init; }
 
     /// <summary>
+    /// R6772 (ARC-AI-6772, doubtful behaviour, owner rule 2026-12-27): an ally that flees or has surrendered calls the scanner against its
+    /// danger source although that source never fought it, so a townsman who only ran from a fight sets the guards on the hero's companion.
+    /// Off, the source must have fought the ally (see <see cref="Ai.HostilityRules.DangerUpdate"/>).
+    /// </summary>
+    public bool FrightenedBystanderCallsHelp { get; init; }
+
+    /// <summary>
     /// AW16 (owner decision 2026-10-20): an NPC inside both alert squares of an attack is handled twice, repeating its attacked
     /// reaction and target-choice roll (see <see cref="Ai.HostilityRules.NoiseWitnesses{T}"/>, ARC-WORLD-080).
     /// </summary>
@@ -363,6 +370,7 @@ public sealed record CombatAnomalyProfile
         SurrenderKeepsCombatModeFlag = true,
         LockedNoneStateFights = true,
         UpsetPartyMatchesMissingLeader = true,
+        FrightenedBystanderCallsHelp = true,
         WitnessHandledTwice = true,
         EnemyListFocusTakesSpellTarget = true,
         NoAttackSurvivesLeaving = true,

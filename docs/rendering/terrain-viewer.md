@@ -85,7 +85,7 @@ untrusted: at most 1 MB, 8 nested blocks, 32,768 entries and 64 libraries; a dam
 `SteamLibraryListStatus` that gives no library, and the Steam folder's own copy is still looked for. A network, relative
 or `..` path is passed over. A copy is offered on the launcher screen only when `GameFolderLocator.Check` finds it ready,
 under the labels the GOG folders have ("default folder", "CrossOver bottle"), after them; it is opened where it is and
-never copied. Synthetic tests only: not run on Windows or with a real Steam library
+never copied. Synthetic tests only: no try with a real Steam library, on Windows or macOS, is reported
 ([#3516](https://github.com/Simarglok/arcanum-steamwoven/issues/3516)).
 
 ### Launcher screen (ARC-UI-014)
@@ -127,11 +127,11 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   B are "Go on". No press that begins within 250 ms after the box came or went counts, whatever it comes from, so a double press neither answers it nor presses what lay under it; the box goes by itself when the work ends or comes to the part that is
   not cut off. The rule of one second below stays. Play still stops the download of a build and Quit everything, without a question.
 - **HD effects (ARC-UI-6538).** The settings of `HdEffects`, saved at once in the settings file and read only with HD On; an unknown or missing value is the default. The
-  [glow of the bottom strip](../ui/steamwoven-interface-trd.md) (ARC-UI-5807): Off/On (`strip glow`, off by default, the line of the former box "Lamp glow"), the strength Weak/Medium/Strong (`strip glow strength`, Medium), the experience lamps, the
-  health column and the fatigue column each Off/On (`strip glow lamps`, `strip glow health`, `strip glow fatigue`, on) and the smooth change of the levels (`strip glow smooth`, on); these lines say "Needs the glow On." while it is off. The
+  [glow of the bottom strip](../ui/steamwoven-interface-trd.md) (ARC-UI-5807): Off/On (`strip glow`, on by default since ARC-UI-6780, also once for a settings file older than the line `strip animation`, the line of the former box "Lamp glow"), the strength Weak/Medium/Strong (`strip glow strength`, Medium), the experience lamps, the
+  health column and the fatigue column each Off/On (`strip glow lamps`, `strip glow health`, `strip glow fatigue`, on) and the smooth change of the levels (`strip glow smooth`, on), the animation Off/On (`strip animation`, on) with the strengths of liquid, boiling, lamp flicker and line current (`strip liquid`, `strip boiling`, `strip lamp flicker`, `strip line current`, Off to 150 %, 100); these lines say "Needs the glow On." while it is off. The
   [light of the world](area-lighting.md#relit-look-numbers-by-surface-and-light-source-arc-render-2208), A, B or C for the ground and floors, for walls, scenery, items and roofs, and for people with the light sources (`hd light ground`, `hd light objects`,
   `hd light people`: `a`, `b`, `c`; A by default). **Back to defaults** resets this page alone; **Reset settings** leaves it alone. At the right, always in sight, a live sample shows both columns and the first lamps, drawn by the
-  views and the shader of the game over the kit's strip, with new levels every three seconds; without the kit's strip or the game's art it is left out. Opened by the line "HD effects" of the page HD. Check: the launcher self-test (every line, the defaults, reach
+  views and the shader of the game over the kit's strip, in a round of 11.6 seconds: calm, a gain of experience with a new lamp, columns that run out and nearly empty ones; without the kit's strip or the game's art it is left out. Opened by the line "HD effects" of the page HD. Check: the launcher self-test (every line, the defaults, reach
   and fit with the other pages) and the `launcher` smoke stage, which with `ARC_STEAMWOVEN_KIT` compares the sample's light and with `ARC_LAUNCHER_EFFECTS_SHOTS=DIR` saves the pages at 1280x800 and 1920x1080.
 - **HD lines (ARC-UI-143, ARC-RENDER-2076, ARC-UI-2174).** The page HD has two lines (a third, the experimental generated interface, was removed by ARC-UI-3142: HD On is the Steamwoven interface, HD Off the Original look) (the Game page of the options window had them until ARC-UI-146), one row of choices each:
   **HD** Off/On (the one HD setting, the `hd` line of `arcanum.cfg`, 0 or 1: On turns on the HD interface art and fonts and the relit night look, [relit look](area-lighting.md#relit-look-arc-render-2060),
@@ -164,7 +164,8 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   is `update-result.txt` in the user folder, renamed into place whole (ARC-DEV-6648) and shown by the next launcher. "Look for new builds" on the page Advanced (`lookForUpdates` of the `launcher` line, on by default, stored at once)
   turns every look off. A source run, an automated run, a [candidate](../workflow/packaging.md#candidate-build-arc-dev-3856) and a profiling package never look. The parts without Godot are `LauncherUpdate*.cs` in
   `src/Arcanum.Session/Launcher` and `LauncherUpdateScreen` (the words) in `src/Arcanum.Presentation`. Checked by `LauncherUpdate*Tests` (a local server, temporary folders, the real helper of the system)
-  and the launcher self-test. **Not tried:** a Windows 11 device, SmartScreen after an update, macOS App Management for an app in `/Applications`.
+  and the launcher self-test. Seen on one Windows 11 device (owner, 2026-12-30): the button updated the build,
+  and Windows asked about the unknown publisher once, at the first start, and not after the update. **Not tried:** another Windows PC, macOS App Management for an app in `/Applications`.
 - **Updates at every start (ARC-DEV-6423, owner 2026-12-27).** A start that goes straight to the game asks once too, behind the game (`LauncherStartUpdate`). A newer build is kept as `updateFound` of the
   `launcher` line (`answered`, and `build` in the form of `build.json` with this system's package); the next start then opens the screen (`LauncherShowReason.NewBuild`) and shows the offer at once, before the screen's own look
   confirms or replaces it. Play or Quit with the offer on the screen answers it: only a build newer than that one opens the screen again. A running build that is no longer older, or an answer without a newer build, clears the memory;
@@ -989,7 +990,8 @@ on the pick of ARC-UI-005.
   `art\interface` through `interface.mes`). The colour is white; an NPC's is its reaction category's row of `rules\reaction_colors.mes` (seven rows read at
   start, the category of the AI host's standard reaction; Neutral reads yellow in the installed data). While the hero is in combat mode an NPC's two arts are 555
   `hoverattack` (a PC or a trap keeps 467 and 468). Arts and colour are decided when the pointer enters the creature (a combat toggle under the pointer changes them at the next hover, as the
-  original's setter does nothing for the same handle). The ring is the frame placed at the body's anchor plus the frame's delta less its centre (15 pixels lower
+  original's setter does nothing for the same handle). With the pad in hand its target takes the pointer's place, there the decision follows the moment, and a thing without rings has art 467 in white
+  ([the target in the world](../input/controller-schemes.md#the-target-in-the-world-arc-gpad-6595)). The ring is the frame placed at the body's anchor plus the frame's delta less its centre (15 pixels lower
   for a wading body) and follows a moving body; each ring steps to the next frame of its art every 1000 / fps ms of art 467 or 468 (the periods the original fixes at start; 15 frames at installed data). Deviations:
   the frame stamps start at the hover; an NPC with no reaction (no AI host: an automated run leaves it off, or no combat values) is white; HD does not apply
   (the interface art stays Legacy); a body with no hotspot (a seam moved it without placing it from its frame) shows no ring; a missing art or colour file
@@ -1021,7 +1023,7 @@ on the pick of ARC-UI-005.
   (`Weight: N stone`) at the left and a weapon's, armour's or flagged generic item's hit points `current/maximum` at the right
   (not for a broken one). The builder is `AreaItemWindowLines` (Godot-free); the local PC's aptitude, weapon training and key count
   come from `GameSessionOwner.QueryItemViewer`, an item's units, charges and condition from the session by its entity (the fields'
-  own for an item no map entry is held by the session for). NOT READY: a key ring's own key count (the PC's is shown for every ring) and the observer other than the local PC (an item worn by another holder reads its holder). A line longer than its
+  own for an item no map entry is held by the session for). A key ring shows its own keys (ARC-WORLD-6249). NOT READY: the observer other than the local PC (an item worn by another holder reads its holder). A line longer than its
   291 × 18 rectangle is drawn as the original's 0x550A10 does with the original's font art (ARC-UI-1115, OH20; the label stand-in without the game folder is not checked): broken at the rectangle's width, only the lines
   its height holds drawn (one for a font 10 to 18 rows high), the rest not drawn, no cut of characters and no second layout; a
   right-aligned text wider than its rectangle starts at the left.
@@ -3475,8 +3477,7 @@ tab lists them all (up to 64 numbers per table), oldest first.
 
 ARC-UI-081 adds the **keys** tab (ledger LB20): the PC's key numbers (`QueryHeroKeys`, the session's list in the order they were added, repeats kept), each entry
 only the key's name from `mes\gamekey.mes` (message = the number; an empty line for a missing message, where the original would fault), plain black, no date line.
-The session keeps the list in the story section (`story.heroKeys`, snapshot schema 77, upgrade step 76 adds the empty list; `AddHeroKey` appends, at most 3000 keys).
-Since ARC-WORLD-123 a key item the hero takes (pickup, loot, a dialog's item) is folded into the list and the list feeds the open attempt of doors and containers (ledger KY1–KY5, [lock state](../world/lock-state-runtime.md)). NOT READY: the key-ring item and the key that stays loose (the session's hero always holds the ring) and every other source (a follower's key opens a lock but is not on this page, ARC-WORLD-5755), so in play the page fills from the keys the hero picks up; the native smoke carries
+The list is that of the key ring the original's finder names ([key items](../world/inventory-runtime.md#key-items-arc-world-123)); a loose key and a follower's key open a lock but are not on this page. In play the page fills from the keys that go onto the ring; the native smoke carries
 the module's keys on the detached copy and checks the tab lists them in that order.
 
 ARC-UI-082 adds the **kills and injuries** tab (ledger LB21): nine fixed plain lines (the kill total, the victims of the highest and lowest level, of the most positive and

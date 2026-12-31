@@ -30,7 +30,7 @@ public sealed partial class PadTurnTests
     // What stands on the ground: blocked cells, and pieces on the edges of cells.
     private sealed record Ground(CellCoord[]? Blocked = null, (CellCoord Cell, int Edge, AreaStepEdgeRule Rule)[]? Pieces = null, AreaPortalPassage? Passage = null)
     {
-        private static AreaObjectKey Key(int index) => new("s", 1, AreaSourceKind.Static, 0, index, index + 1, "piece" + index, 1);
+        public static AreaObjectKey Key(int index) => new("s", 1, AreaSourceKind.Static, 0, index, index + 1, "piece" + index, 1);
 
         public IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? Doors => Passage is { } p ? Pieces!.Select((_, i) => i).ToDictionary(Key, _ => p) : null;
 
@@ -46,7 +46,7 @@ public sealed partial class PadTurnTests
         }
     }
 
-    private sealed class Fight : IDisposable, IHeroCombatLive, IHeroPorts, IAreaHeroPushLive
+    private sealed partial class Fight : IDisposable, IHeroCombatLive, IHeroPorts, IAreaHeroPushLive
     {
         private readonly AreaAiHostRebindTests.Fixture _f;
         private readonly DiagnosticGridActor _actor = new();
@@ -94,7 +94,7 @@ public sealed partial class PadTurnTests
             _live.UseGait(run ? MovementGait.Run : MovementGait.Walk);
             // Num Lock leaves a walk with Ctrl what it is, a run.
             _live.Input = new(false, NumLockRun: run);
-            _step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => null), null, null, null, null, () => Glow, () => _live.Runs) };
+            _step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => Doors, new AreaAiGoalSteps(() => null), null, null, null, null, () => Glow, () => _live.Runs) };
             _world = new(AreaAiHostRebindTests.Map, () => AreaCombatScan.Order([new(SessionCombatant.Hero, Start, 0, null), new(Foe, Cells(2), 0, FoeKey)]),
                 entity => entity == Foe.Entity ? new SessionCombatantFacts { Speed = 7, Life = new LifeFacts() } : null);
             // The kit has 20 frames a second and its body is one frame behind the goals: slow steps keep that under half a step, as the client's frames do.
@@ -159,7 +159,7 @@ public sealed partial class PadTurnTests
         /// <summary>Gives an order; what the hero did before may still go on.</summary>
         public HeroRequestOutcome Order(HeroRequest request) => _live.Requests.Apply(request).Outcome;
 
-        /// <summary>Plays the frames until the hero is in the middle of a step from <paramref name="cell"/>.</summary>
+        /// <summary>Plays the frames until the hero is in the middle of a step to <paramref name="cell"/>.</summary>
         public void UntilStepFrom(CellCoord cell)
         {
             for (var from = _frame; At != cell || Grid.State.Phase == MovementPhase.Settled; ) { Assert.IsTrue(_frame < from + 2000, $"the hero walks (at {At})"); PlayFrame(); }
@@ -204,20 +204,25 @@ public sealed partial class PadTurnTests
         /// <summary>A run of his own goes on, a spell's glow apart; the foe's death is played by nobody here.</summary>
         public bool Acts => Session.QueryGoals().RunsOf(SessionSpellCaster.Hero).Any(run => run.Bottom.Goal != GoalType.EyeCandy);
 
-        private void UntilStill()
+        private void UntilStill() => UntilStillOr(() => false);
+
+        /// <summary>Plays the frames until nothing of the hero goes on or <paramref name="stops"/>, asked after each, says so.</summary>
+        public void UntilStillOr(Func<bool> stops)
         {
             for (int still = 0, from = _frame; still < 5;)
             {
-                Assert.IsTrue(_frame < from + 2000, $"the order ends (at {At})");
+                Assert.IsTrue(_frame < from + 6000, $"the order ends (at {At})");
                 PlayFrame();
+                if (stops()) return;
                 still = Acts || Grid.State.Phase != MovementPhase.Settled ? 0 : still + 1;
             }
         }
 
         private void PlayFrame()
         {
-            _step.AdvanceHost(50);
-            _live.Frame(++_frame);
+            _step.AdvanceHost(50 * Length - Late);
+            _live.Frame(_frame += Length);
+            if (Late > 0) _step.AdvanceHost(Late);
         }
 
         public void Dispose() => _f.Dispose();
