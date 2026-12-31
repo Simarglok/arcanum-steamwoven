@@ -1,4 +1,5 @@
 using Arcanum.Session;
+using Arcanum.Simulation.Residency;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
@@ -14,7 +15,7 @@ namespace Arcanum.World.Tests;
 public sealed class AreaAiSquare6929Tests
 {
     private const int HitPointPoints = 26, ObjectFlags = 18, OffFlag = 0x2;
-    private static readonly CellCoord Beside = new(63, 11);
+    private static readonly CellCoord Beside = new(63, 11), AcrossTheEdge = new(66, 10);
 
     // Field `slot` of the NPC's row with another value; the fixture's NPC B, moved beside NPC A.
     private static (Fixture Fixture, AreaAiHost Host, List<string> Log) Setup(int slot, long value)
@@ -42,6 +43,18 @@ public sealed class AreaAiSquare6929Tests
         Assert.AreEqual(TargetValidity.Valid, HostilityRules.Validate(host, f.A, f.B, CombatAnomalyProfile.Original));
         Off(f, true);
         CollectionAssert.AreEquivalent(new[] { AiSchedulerRules.Pc, f.A }, host.Square(f.A, 10).ToArray(), "and off again");
+    }
+
+    [TestMethod]
+    public void The_square_lists_a_critter_of_a_sector_that_is_not_loaded()
+    {
+        using var f = Open(changeB: row => row with { WorldX = AcrossTheEdge.X, WorldY = AcrossTheEdge.Y });
+        var host = f.Build(f.Scene(0, Arcanum.Data.Traversal.AreaStepSnapshot.Union([Sector(0, 0), Sector(1, 0)]), [NpcA(f), new AreaAiNpc(f.B, f.RowB, AcrossTheEdge)]));
+        var opened = AreaResidency.OpenWhole(f.Session, new(Map), new("test", new(MapResidentRowsStatus.Ready, [new(f.A, SessionResidentKind.Npc, new(62, 10)), new(f.B, SessionResidentKind.Npc, AcrossTheEdge)], ""), new(8, 8)), null);
+        Assert.AreEqual(ResidencyStatus.Open, opened!.Residency.Status, opened.Residency.Detail);
+        Assert.AreEqual(GameSessionFailure.None, f.Session.TouchSectors(f.Session.Version, new(Map), [new(62, 10)]).Failure);
+        Assert.AreEqual(false, f.Session.QuerySectorLoaded(new(Map), ResidentSector.Of(AcrossTheEdge)), "only the sector of A is loaded");
+        CollectionAssert.AreEquivalent(new[] { AiSchedulerRules.Pc, f.A, f.B }, host.Square(f.A, 10).ToArray());
     }
 
     [TestMethod]

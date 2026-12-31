@@ -42,10 +42,11 @@ public sealed partial class AreaAiHost
     }
 
     // Whether the original's rectangle list 0x440B40 has the critter: the timed fidget and the AI's squares (0x4AE4E0) read the same one.
+    // For critters it walks the index of the whole map by location (RL4, RL9), so one in a sector that is not loaded is in it.
     private bool Listed(string id)
     {
         if (id == Pc) return !_scene.HeroSwitchedOff();
-        if (Gone(id) || !SectorLoaded(id)) return false;
+        if (Gone(id)) return false;
         return Fields(id) is not { } fields || (ObjectFlagsOf(id, fields.Object.Flags) & UnlistedObject) == 0;
     }
 

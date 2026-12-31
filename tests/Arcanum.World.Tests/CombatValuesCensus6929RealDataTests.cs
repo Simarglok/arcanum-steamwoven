@@ -72,7 +72,7 @@ public sealed class CombatValuesCensus6929RealDataTests
         foreach (var line in negative) Console.WriteLine("ARC-AI-6929 negative " + line);
         foreach (var line in none) Console.WriteLine("ARC-AI-6929 none " + line);
         Console.WriteLine($"ARC-AI-6929 maps={maps} npcs={npcs} negative={negative.Count} none={none.Count}");
-        Assert.AreEqual((3792, 1), (npcs, negative.Count));
+        Assert.AreEqual((81, 3792, 1), (maps, npcs, negative.Count));
         Assert.IsTrue(negative[0].Contains("prototype=17240 ", StringComparison.Ordinal), negative[0]);
         Assert.AreEqual(0, none.Count, string.Join('\n', none));
     }

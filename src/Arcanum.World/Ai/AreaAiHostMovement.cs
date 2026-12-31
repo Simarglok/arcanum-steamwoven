@@ -499,7 +499,7 @@ public sealed partial class AreaAiHost
     public IReadOnlyList<string> Square(string npc, int halfSize) => Tile(npc) is { } center ? SquareAt(center, halfSize) : [];
 
     /// <summary>The critters of the square of half-size <paramref name="halfSize"/> around a tile, in the map's scan order (the hero included), as the original's list 0x440B40 has them (<see cref="Listed"/>):
-    /// a dead one is in it, one destroyed or switched off and one of a sector that is not loaded are not.</summary>
+    /// a dead one is in it and one of a sector that is not loaded, one destroyed or switched off is not.</summary>
     public IReadOnlyList<string> SquareAt(CellCoord center, int halfSize)
     {
         bool Inside(CellCoord cell) => Math.Abs((long)cell.X - center.X) <= halfSize && Math.Abs((long)cell.Y - center.Y) <= halfSize;
