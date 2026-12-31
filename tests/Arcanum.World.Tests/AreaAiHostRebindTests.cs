@@ -297,6 +297,8 @@ public sealed class AreaAiHostRebindTests
         public IReadOnlyList<AreaAiNpc> Npcs { get; } = members;
         public bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false) => true;
         public void Face(string entity, CellCoord toward) { }
+        public readonly List<CellCoord> Sent = [];
+        public bool SendBeyond(GameSessionOwner session, string entity, CellCoord cell) { Sent.Add(cell); return true; }
     }
 
     // ARC-COMBAT-4135: a join into the companion group ends no run of another critter and leaves no host mover beside the companion's body; a leave gives the NPC back.
@@ -385,6 +387,25 @@ public sealed class AreaAiHostRebindTests
         var held = unloaded.Build(unloaded.Scene(0, Sector(0, 0), [NpcA(unloaded)], withChart: true));
         held.RunStandpoints(unloaded.A);
         Assert.AreEqual(CellA, held.Tile(unloaded.A), "a sector the chart has not loaded does not hold it");
+    }
+
+    // The group has no body outside the window; only a script's teleport takes one of its members there.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void Only_a_script_takes_a_member_of_the_companion_group_out_of_the_window_not_its_day_or_night_place(bool loaded)
+    {
+        var place = new CellCoord(150, 10);
+        using var f = Open(standpointA: (place.X, place.Y));
+        f.Loaded = loaded ? AreaStepSnapshot.Union([Sector(0, 0), Sector(1, 0), Sector(2, 0)]) : Sector(0, 0);
+        var group = new Group(NpcA(f));
+        var host = f.Build(f.Scene(0, Sector(0, 0), [NpcB(f)], withChart: true) with { ShowsWindow = true, Shared = AreaAiEmptyScene.Shared with { Followers = group, Companions = () => [(f.A, NpcA(f).Row.Key, NpcA(f).Origin)] } });
+        host.RunStandpoints(f.A);
+        StringAssert.Contains(host.TraceOf(f.A)?.Route, loaded ? "refused the jump" : "not held", "its route's forced step was asked for and not made");
+        Assert.AreEqual(0, group.Sent.Count, "the step of its day does not leave the window");
+
+        host.PlaceTeleported(f.A, place);
+        CollectionAssert.AreEqual(new[] { place }, group.Sent, "a script's teleport does");
     }
 
     // A session with a sector cache over a whole map of 8 × 8 sectors, the NPC's sector loaded.

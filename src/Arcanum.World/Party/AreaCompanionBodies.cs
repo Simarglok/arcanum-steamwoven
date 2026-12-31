@@ -223,9 +223,19 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
         group.PlannedStepPassesNewPieces = () => session.Rules.Navigation.PlannedStepPassesNewPieces;
         group.StepDoors = live.StepDoors;
         group.StepTrap = live.TrapSpottedOn;
+        group.SentBeyond = _beyond.Sent;
         Group = group;
         return group;
     }
+
+    private readonly AreaCompanionsBeyond _beyond = new();
+
+    /// <summary>
+    /// Whether the group has to be built again before this frame's <see cref="Drive"/>: a script destroyed a companion of it (<see cref="AreaCompanionGroup.HoldsDestroyed"/>), or a follower that stood outside the loaded window is back
+    /// (<see cref="AreaCompanionsBeyond.CameBack"/>). The caller records where the others stand and builds it.
+    /// </summary>
+    public bool RosterChanged(GameSessionOwner owner, MovementState pc, SimulationTime frontier) =>
+        Group is { } group && (group.HoldsDestroyed(owner) | _beyond.CameBack(owner, group, pc, frontier, live.HoldOf));
 
     /// <summary>The group is gone (a map change, a quick load, a rebuild).</summary>
     public void Unbind() { Group = null; _leftOutDead = []; }
@@ -242,7 +252,10 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
     {
         if (Group is not { } group) return null;
         var round = owner.QueryCombatRound() is not null;
+        var tile = pc.CommittedCell;
         var driven = AreaCompanionFrame.Drive(group, owner, pc, frontier, round, tiles);
+        if (_beyond.TakeCameBack() is { Count: > 0 } back && tiles is not null)
+            driven = driven with { Entered = [.. group.Companions.Where(c => back.Contains(c.Entity)).Select(c => (c, tiles.ToWorld(tile))), .. driven.Entered] };
         IReadOnlyList<(AreaCompanion Companion, SessionLoyaltyResult Result)> loyalty = !round && talk is not null ? AreaCompanionFrame.Loyalty(group, owner, pc, frontier, talk, ai) : [];
         return new(driven, loyalty);
     }

@@ -239,8 +239,7 @@ public partial class TerrainViewerApp
         // Not yet part of the group: nothing to record for it, and nothing to rebuild when none is wanted and none was built.
         _createdCompanionLooked = wanted;
         if (wanted.Item3.Length == 0 && looked0 is null) return;
-        RecordAreaCompanions("created companions changed");
-        BindAreaCompanions();
+        RebindAreaCompanions("created companions changed");
     }
 
     /// <summary>The companion templates of the created critters of the shown map that are in the party, each with the frames its body draws (see <see cref="SyncCreatedCompanions"/>). Empty until the art, the prototypes
@@ -267,7 +266,7 @@ public partial class TerrainViewerApp
     private IReadOnlyList<AreaAiNpc> MapNpcs()
     {
         if (_areaSession is not { } session || _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is not { } map) return [];
-        var companions = (_areaCompanions?.Companions.Select(c => c.Key) ?? []).Concat(_areaCompanions?.Absent ?? new HashSet<AreaObjectKey>()).ToHashSet();
+        var companions = _areaCompanions?.HeldRows(session) ?? [];
         return [.. WorldAssembly.AiRoster(session, map, companions), .. _createdPrototypeRead is { } read ? CreatedCrittersOf(session, read).Npcs(new SessionMapId(CurrentAreaMap)) : []];
     }
 

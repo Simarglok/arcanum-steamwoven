@@ -1,4 +1,5 @@
 // smoke zones: as src/Arcanum.World/Ai/AreaAiHost.cs
+using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
 
@@ -26,6 +27,8 @@ public interface IAreaAiFollowers
     bool Jump(string entity, CellCoord cell, NeighborDirection facing) => Jump(entity, cell);
     /// <summary>ARC-RENDER-5384: moves the companion as <see cref="Jump"/> does for a push, which keeps its pixel offset (0x42FA50, ledger WO9).</summary>
     bool Push(string entity, CellCoord cell) => Jump(entity, cell);
+    /// <summary>Moves the companion to a world cell of this map outside the loaded window: the session records it there and its body leaves the group (<see cref="AreaCompanionGroup.SendBeyond"/>). False when it is not here.</summary>
+    bool SendBeyond(GameSessionOwner session, string entity, CellCoord cell) => false;
     /// <summary>Breaks off the companion's window jump under way: it stands on the tile it is on (<see cref="AreaAiMovers.BreakJump"/>); false when none is.</summary>
     bool BreakJump(string entity) => false;
     /// <summary>Ends the companion's own walk (after its leader or to an ordered tile) as a round's start does; a started step still ends at its cell's centre.</summary>

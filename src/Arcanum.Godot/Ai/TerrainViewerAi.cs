@@ -89,7 +89,7 @@ public partial class TerrainViewerApp
         // walks are read from the group of the moment). ARC-WORLD-119: the host runs the group's companions whether they follow or not,
         // and a group companion's leave ends its own run in the host (AreaAiHost.ObserveLeaves). ARC-COMBAT-4127: the hero's followers
         // outside the group join and leave the host's NPCs while it goes on (AreaAiHost.Reroster).
-        var companions = (_areaCompanions?.Companions.Select(c => c.Key) ?? []).Concat(_areaCompanions?.Absent ?? new HashSet<AreaObjectKey>()).ToHashSet();
+        var companions = _areaCompanions?.HeldRows(session) ?? [];
         var ledOut = AiLedOut(session, map, companions);
         var ledOutNow = string.Join(",", ledOut);
         var windowed = area.Snapshot.Window is not null;
