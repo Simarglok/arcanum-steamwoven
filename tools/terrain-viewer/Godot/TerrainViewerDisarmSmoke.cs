@@ -126,7 +126,7 @@ public partial class ViewerToolsApp
         }
     }
 
-    // ARC-WORLD-6823: a trap noticed while the button is held: the repeat leaves the container alone, and a new press forgets the notice. The door's side of the rule is wired to the shown map's door host.
+    // A trap is noticed while the button is held: the repeat leaves the container alone, and a new press forgets the notice. The door's side of the rule is wired to the shown map's door host (ARC-WORLD-6823).
     private void HeldPressOnNoticedTrap(string entity, Vector2 point, AreaTraps traps, Action<bool, string> require)
     {
         require(_areaDoors is { HeroHoldsBack: not null, HeroKnowsTrap: not null }, "the door host asks the held press");
