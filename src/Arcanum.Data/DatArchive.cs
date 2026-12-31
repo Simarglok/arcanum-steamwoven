@@ -103,6 +103,17 @@ public sealed class DatArchive : IDisposable
         }
     }
 
+    /// <summary>The stamp of the file behind the handle the entries are read from; false for a stream that is no file.</summary>
+    internal bool TryStamp(out Area.FileStamp stamp)
+    {
+        lock (_readGate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            stamp = default;
+            return _stream is FileStream file && Area.AreaPathStream.TryStamp(file.SafeFileHandle, out stamp);
+        }
+    }
+
     public byte[] ReadEntry(DatEntry entry) => ReadEntryCore(entry, null, default);
 
     internal byte[] ReadEntry(DatEntry entry, IDatEntryAdmission admission, CancellationToken token = default)
