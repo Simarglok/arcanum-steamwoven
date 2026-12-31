@@ -11,7 +11,7 @@ cast, build, steal, trade, travel. You will also meet bugs and missing pieces, s
 - Your own copy of Arcanum, from GOG or Steam; the launcher can import both. We test with the GOG release, version 1.0.7.4.
   The Steam copy is less tried: its import has not met a real Steam download yet.
 - A Mac with Apple Silicon (M1 or later) and macOS 13 or later, or a PC with Windows 11 (x64). So far the game has run only on
-  macOS 27; nobody has tried the Windows build on a real PC yet.
+  macOS 27 and on one Windows 11 device, a handheld PC; no other PC has been tried yet.
 - A build of the game from the [releases page](https://github.com/Simarglok/arcanum-steamwoven/releases).
   [How to start it](#get-it-running) is below.
 
@@ -78,6 +78,7 @@ art, so it stays on the player's device and is never shared here, and the tools 
 2. Install and start it. The builds are not signed by a known publisher, so macOS or Windows stops the first start;
    the [player's instruction](docs/player/alpha-build.md) shows how to allow it.
 3. Show it the folder of your Arcanum, choose the rules and press **Play**. Your Arcanum folder is only read, never changed.
+4. When a newer build is out, the launcher offers it: press **Download it**, then **Restart now**.
 
 No Windows at hand? The launcher can unpack the GOG installer on a Mac. This, a Steam copy and the place of your saves are in the
 same instruction.
