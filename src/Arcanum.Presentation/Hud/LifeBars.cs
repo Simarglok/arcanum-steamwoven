@@ -99,6 +99,13 @@ public static class LifeBarRules
         return filled < width ? filled + 1 : filled;
     }
 
+    /// <summary>The width of the empty bar of <paramref name="width"/> pixels, drawn over the full one from the right end: width × (100 − percent) / 100 rounded down, the percent clamped to 0–100 (the second blit of the function of <see cref="HoverFill"/>).</summary>
+    public static int HoverEmpty(int percent, int width)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(width);
+        return (int)((long)width * (100 - Math.Clamp(percent, 0, 100)) / 100);
+    }
+
     /// <summary>The text of a hovered critter's bar: "current/maximum" when it is the PC or one of the PC's followers
     /// (<paramref name="pcSide"/>), otherwise the unclamped percent with a percent sign.</summary>
     [OriginalFunction(0x553F70, OriginalFunctionScope.Partial)]

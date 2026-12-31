@@ -26,12 +26,13 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW, DAILY = ".github/workflows/tests.yml", ".github/workflows/daily.yml"
 ROOT_TESTS, VIEWER_TESTS, DOCS, SELF_TEST = "root-tests", "viewer-tests", "docs", "headless-self-test"
 JOBS = {ROOT_TESTS: "dotnet", VIEWER_TESTS: "dotnet-viewer", DOCS: "tooling", **{place: place for place in tooling_places.GITHUB}, SELF_TEST: "dotnet-viewer"}  # check -> job of the workflow
-DAILY_JOBS = {tooling_places.DAILY_MACOS: "tooling-macos"}  # only in DAILY; its .NET jobs have the names of JOBS
+WINDOW = "windows-window"  # ARC-DEV-6656: the check and its job
+DAILY_JOBS = {tooling_places.DAILY_MACOS: "tooling-macos", WINDOW: WINDOW}  # only in DAILY; its .NET jobs have the names of JOBS
 STEPS = frozenset(("Restore", "Build", "Test", "Documentation check", "Probe self-test", "Oracle self-test", "Tooling tests",
-                   "Restore the viewer", "Build the viewer", "Import", "Self-test"))  # the steps whose failure says something about the commit
+                   "Restore the viewer", "Build the viewer", "Import", "Self-test", "Export the game", "Check the window"))  # the steps whose failure says something about the commit
 # The lines a self-test ends with when it passed (ARC-DEV-5856); a green job without them did not run it.
 PROBE, ORACLE, VIEWER_END = "self-test: PASS", "oracle self-test: PASS", "ARC-WORLD-001 self-test PASS combined scene/control/lifecycle"
-ENDS = {DOCS: ("docs_check: 0 problem(s)",), tooling_places.TOOLING: (PROBE, ORACLE), SELF_TEST: (VIEWER_END,)}
+ENDS = {DOCS: ("docs_check: 0 problem(s)",), tooling_places.TOOLING: (PROBE, ORACLE), SELF_TEST: (VIEWER_END,), WINDOW: ("windows_window: PASS",)}
 PUSHED = "is it pushed, on a branch whose name begins with ARC- or arc-?"
 OK, RED, NONE = "ok", "red", "none"  # none: GitHub has no answer (no run, running, cancelled, unreachable), so a run on the Mac may stand in
 PR_LINE = re.compile(r"^Workflow-Change: *\S", re.MULTILINE)  # the line of a PR body that says why its workflow file differs from main's
@@ -244,15 +245,15 @@ def wait(sha: str, call: Call = github_compare.call, say: Callable[[str], None] 
 
 
 def daily_lines(call: Call = github_compare.call, now: Callable[[], float] = time.time) -> list[str]:
-    """ARC-DEV-5856: the last scheduled run for main, for the report of `./arcanum daily`: the .NET tests on Windows and the tooling tests on
-    macOS. It decides nothing."""
-    parts = {"windows-tests": (ROOT_TESTS, VIEWER_TESTS), "macos-tooling-tests": (tooling_places.DAILY_MACOS,)}
+    """ARC-DEV-5856: the last scheduled run for main, for the report of `./arcanum daily`: the .NET tests on Windows, the
+    window of the exported Windows game and the tooling tests on macOS. It decides nothing."""
+    parts = {"windows-tests": (ROOT_TESTS, VIEWER_TESTS), "windows-window": (WINDOW,), "macos-tooling-tests": (tooling_places.DAILY_MACOS,)}
     try:
         listed = json.loads(call("gh", "api", f"repos/{{owner}}/{{repo}}/actions/workflows/{Path(DAILY).name}/runs?branch=main&event=schedule&per_page=1"))
         if not listed["workflow_runs"]:
             return [f"{name} NONE: no scheduled run yet" for name in parts]
         last = listed["workflow_runs"][0]
-        run = next(attempts(last["head_sha"], call, DAILY))
+        run = next(one for one in attempts(last["head_sha"], call, DAILY) if one.number == last["id"])  # not a later one started by hand
         hours = (now() - datetime.fromisoformat(last["run_started_at"]).timestamp()) / 3600
         late = f", {hours:.0f} hours ago: the daily run on GitHub is LATE" if hours > DAILY_HOURS else ""
         lines = []

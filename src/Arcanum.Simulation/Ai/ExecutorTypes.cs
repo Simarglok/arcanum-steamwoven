@@ -70,7 +70,7 @@ public enum AiExecutorReason
     NoPath,
     /// <summary>A step was blocked (a living critter near the path's end, a spotted trap, a step that cannot start).</summary>
     StepBlocked,
-    /// <summary>ARC-DEV-302 (GT148): the mover is held (paralysed or stoned, an entangled hero in Steamwoven): the hero's walk waits in place for the hold to end (the original ends it, issue #6267), an NPC's melee approach or walk near ends (ARC-AI-5882).</summary>
+    /// <summary>ARC-DEV-302 (GT148): the mover is held (paralysed or stoned, an entangled hero in Steamwoven): the refused step start ended the run, and nothing of it is left when the hold ends (GT213).</summary>
     StepHeld,
     /// <summary>A step or an attack the owner cannot pay in its subturn: the run is killed.</summary>
     Unpaid,
@@ -201,8 +201,8 @@ public readonly record struct AiAttackFacts(
 public readonly record struct AiReachFacts(int Distance, int WeaponRange, bool Weapon, bool ClearLine);
 
 /// <summary>Whether a walk goal's next step is blocked: an occupied tile waits 0..300 ms before the walk gives up, a step that cannot
-/// start gives up at once (ledger EX20). ARC-DEV-302 (GT148): a held mover (paralysed or stoned, and in Steamwoven an entangled hero) starts no step. The hero's
-/// walk asks again in the next frame (the original ends it, issue #6267); an NPC's run ends (ARC-AI-5882, GT213).</summary>
+/// start gives up at once (ledger EX20). ARC-DEV-302 (GT148): a held mover (paralysed or stoned, and in Steamwoven an entangled hero) starts no step and its
+/// run ends (GT213); the hero's hold is asked by <see cref="IAiHeroWalkWorld.StepsHeld"/>.</summary>
 public enum AiStepBlock
 {
     Clear,
@@ -475,6 +475,14 @@ public interface IAiGoalWorld : IItemUseWorld
     /// <summary>The hit step at the action frame (0x42A630 → 0x4B3BB0 → the attack resolution 0x4B3170): the world resolves the
     /// attack (the resolver, the wear step, the missile, the notification).</summary>
     void Hit(string id, string target);
+    /// <summary>How the playing swing of <paramref name="id"/> fires on after its hit (<see cref="RealTimeCombatRules.FireOn(AttackClip)"/>); null when its weapon does not, or no swing plays (a restored one).</summary>
+    AttackFireOn? FireOnTiming(string id) => null;
+    /// <summary>The attacker still wields the weapon of its swing, with ammunition for one more shot (ledger R6797-3; an enemy's own store counts, though it spends nothing).</summary>
+    bool SuppliedToFireOn(string id) => false;
+    /// <summary>The NPC backs off (its flag 0x10000000).</summary>
+    bool BacksOff(string id) => false;
+    /// <summary>The swing goes back three frames and the attacker turns to where the target stands now.</summary>
+    void FireOn(string id, string target) { }
     /// <summary>Sets NO_FLEE for good (0x4AF1D0).</summary>
     void SetNoFlee(string id);
 

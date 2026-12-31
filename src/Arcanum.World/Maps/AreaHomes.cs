@@ -244,7 +244,7 @@ public sealed class AreaMapHomes(TerrainViewerArguments launch, Func<AreaSpeaker
         var catalog = WorldCatalog.Open(stack);
         var data = launch.DataRules ?? Arcanum.Data.Fixes.DataFixProfile.Steamwoven;
         if (catalog.Find(entry.Name) is not { } map) return new(null, $"the catalogue has no map {entry.Name}");
-        var window = map.SectorFiles.Count > AreaMapPlans.MaxSectorFiles;
+        var window = AreaMapPlans.OpensAsWindow(catalog, map);
         if (window && near is null) return new(null, $"map {entry.Name} opens only as a window and no stored cell was recorded to centre it on");
         var created = window
             ? AreaMapPlans.CreateWindow(stack, catalog, entry.Name, WorldSectorCoordinate.Containing(new(near!.Value.X, near.Value.Y)), data: data)

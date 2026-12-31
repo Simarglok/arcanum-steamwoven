@@ -25,6 +25,7 @@ public partial class ViewerToolsApp
         try
         {
             StopSceneSound();
+            await FreeVoicesAsync(2);
             var step = PlayHeroFootstep(grid);
             Require(step is { Id: >= 2900 and < 2940, Result.Started: true }, $"footstep {step?.Id} {step?.Result?.Status} ({_cueNotice})");
             // Far enough to the screen's right to be beyond the large maximum radius and the maximum pan distance.

@@ -12,11 +12,12 @@ public partial class ViewerToolsApp
     /// <summary>ARC-SCRIPT-040 native smoke (any map with dialog scripts loaded): the viewer's player for script sounds plays a
     /// play sound effect without a position and a play sound on the PC on its tile (under the view-centre listener). It does not
     /// run a script: no dialog run the viewer makes reaches a sound action yet.</summary>
-    private void RunAreaScriptSoundSmoke()
+    private async Task RunAreaScriptSoundSmokeAsync()
     {
         static void Require(bool value, string why) { if (value) return; GD.Print("ARC-SCRIPT-040 script sound smoke: FAIL " + why); throw new InvalidOperationException("ARC-SCRIPT-040 script sound smoke: " + why); }
         if (_conversationHost?.Scripts is not { } scripts) { GD.Print("ARC-SCRIPT-040 native-smoke script sounds NONE (no script host)"); return; }
         Require(_audio is not null && ActorCell() is not null, "no backend or actor");
+        await FreeVoicesAsync(2);
         var played = _scriptSoundsPlayed;
         PlayScriptSound(new(ScrSoundKind.Effect, InterfaceSoundIds[0]), target => PositionInDialog(scripts, target));
         Require(_scriptSoundsPlayed == played + 1, "play sound: " + _cueNotice);

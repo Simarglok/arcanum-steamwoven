@@ -96,6 +96,9 @@ public sealed class AreaTransitionScreen
     /// <summary>True when a fade-out is on its way to black: the change waits for <see cref="Shade"/> to be black.</summary>
     public bool FadingOut => Shade == AreaTransitionShade.FadingOut;
 
+    /// <summary>A fade-in is running.</summary>
+    public bool FadingIn => Shade == AreaTransitionShade.FadingIn;
+
     /// <summary>True when the screen is black and no fade moves it.</summary>
     public bool IsBlack => Shade == AreaTransitionShade.Black;
 

@@ -230,6 +230,14 @@ public sealed class ExecutorRulesTests
             Points[id] = Math.Max(Points.GetValueOrDefault(id) - cost, 0);
         }
 
+        public AttackFireOn? FireOn;
+        public bool Supplied = true;
+        public Action? Fired;
+        public AttackFireOn? FireOnTiming(string id) => FireOn;
+        public bool SuppliedToFireOn(string id) => Supplied;
+        public bool BacksOff(string id) => (Bits & DangerFlags.BackingOff) != 0;
+        void IAiGoalWorld.FireOn(string id, string target) { Calls.Add($"on {target}"); Fired?.Invoke(); }
+
         public void EndSubturn(string id) { Calls.Add("end subturn"); Actor = null; }
         public bool Active(string id) => true;
         public DangerState ReadDanger(string npc) => State;
@@ -1208,6 +1216,28 @@ public sealed class ExecutorRulesTests
             var again = AiExecutorRules.StartAttack(world, Npc, target, null, swinging);
             Assert.AreEqual((AiStartRefusal.AlreadyQueued, swinging, false), (again.Refusal, again.Run, again.Started), target);
         }
+    }
+
+    // 432990: an NPC's swing fires on while it is supplied, does not back off, the attack is possible and no round runs; every shot is a hit step of its own behind the reach test.
+    [TestMethod]
+    public void AnNpcsSwingFiresOnUntilOneOfItsConditionsFails()
+    {
+        foreach (var stop in new Action<World>[] { w => w.Supplied = false, w => w.Bits |= DangerFlags.BackingOff, w => w.Attack = new(TargetDead: true), w => w.Attack = new(AttackerInactive: true),
+            w => w.Attack = new(ForeignBlocker: true, NoPathToTarget: true), w => { w.Round = true; w.Actor = Npc; } })
+        {
+            var world = Arena(1);
+            world.FireOn = new(300, 100, 2, 100);
+            var fired = 0;
+            world.Fired = () => { if (++fired == 2) stop(world); };
+            var steps = Drive(AttackRun(), world, Steamwoven);
+            CollectionAssert.AreEqual(new[] { "swing pc", "hit pc", "on pc", "hit pc", "on pc", "hit pc" }, world.Calls);
+            CollectionAssert.AreEqual(new[] { 400, 300, 100, 300, 100, 300, 300, 0 }, steps.Select(s => s.DelayMs).ToArray());
+        }
+        var gone = Arena(1);
+        gone.FireOn = new(300, 100, 2, 100);
+        gone.Fired = () => gone.At[Foe] = new(30, 10);
+        Drive(AttackRun(), gone, Steamwoven);
+        CollectionAssert.AreEqual(new[] { "swing pc", "hit pc", "on pc" }, gone.Calls, "a target that left the range is not hit, and the swing does not fire on after a shot that did not happen");
     }
 
     // The ranged approach (80) ends the attack run at node 10; the melee approach (61) pops, plans and is refused again until the node guard ends the subturn and the run (GT148, ARC-AI-5882).

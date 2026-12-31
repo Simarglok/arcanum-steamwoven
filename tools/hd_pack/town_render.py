@@ -40,6 +40,8 @@ TILE_W, TILE_H = 256, 128
 SHOT_W, SHOT_H = 5120, 1296          # the viewer window of a shot (the height clamps at the screen)
 SECTOR = 64
 MAIN_MAP = "Arcanum1-024-fixed"
+# The maps that open as a window around a sector (`AreaMapPlans.OpensAsWindow`, docs/world/whole-map-plans.md): the main map and the two whose hero can walk into the generated sectors.
+WINDOW_MAPS = {MAIN_MAP.lower(), "k'na tha", "t'sen-ang"}
 # Terrain the viewer draws as filler beyond the loaded map (ARC-RES-2992): never taken as town pixels.
 FILLER = [(96, 96, 255), (200, 200, 128), (32, 128, 32), (32, 96, 32)]
 # The viewer's grey (76 or 77) where a whole map has nothing to draw (no sector file there, or beyond the map): only regions of at least 5 x 5 pixels count as filler, so a grey pixel of a stone texture stays.
@@ -154,7 +156,7 @@ def plan_windows(tmi, tiles, step=32, whole=False):
 
 
 def run_smoke(sector, job, extra=(), expect=None, map_name=MAIN_MAP):
-    """One viewer run of the capture seam. `sector` is the window centre of a map that opens as a window (the main map); a map that loads whole takes none."""
+    """One viewer run of the capture seam. `sector` is the window centre of a map that opens as a window (WINDOW_MAPS); a map that loads whole takes none."""
     command = [str(REPO / "arcanum"), "smoke", "map", map_name, "--stages", "door-close",
                *(["--sector", f"{sector[0]},{sector[1]}"] if sector is not None else []),
                "--no-config-check", "--env", f"ARC_TOWNCAP={job}", *extra]
@@ -189,7 +191,7 @@ def town_inputs(scan: Path, town: str):
 
 def cmd_plan(args):
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
-    whole = args.map.lower() != MAIN_MAP.lower()
+    whole = args.map.lower() not in WINDOW_MAPS
     seconds = 0.0
     if args.scan:
         tmi, tiles = town_inputs(Path(args.scan), args.town)
@@ -198,7 +200,7 @@ def cmd_plan(args):
         job = out / "job_info.json"
         if not (info_dir / "tiles.txt").exists():
             job.write_text(json.dumps({"out": str(info_dir), "w": 1280, "h": 720, "zoom": 1.0, "town": args.town, "hour": HOUR, "shots": []}))
-            ok, seconds = run_smoke(None if whole else args.info_sector, job, expect=info_dir / "tiles.txt", map_name=args.map)
+            ok, seconds = run_smoke(args.info_sector if args.map.lower() == MAIN_MAP.lower() else None, job, expect=info_dir / "tiles.txt", map_name=args.map)
             if not ok:
                 raise SystemExit("info run failed")
         tmi = read_tmi(info_dir / "tmi-all.tsv", args.town)
@@ -433,8 +435,8 @@ def cmd_towns(args):
         if not candidates:
             rows.append({**row, "status": "no-map", "note": "no sector of any map of the module carries this town map number"}); continue
         best, dist = pick_map(tmi, candidates)
-        whole = best["map"].lower() != MAIN_MAP.lower()
-        row.update({"map": MAIN_MAP if not whole else best["map"], "kind": "whole" if whole else "window", "origin_sector": f"{tmi['originX'] // SECTOR},{tmi['originY'] // SECTOR}",
+        whole = best["map"].lower() not in WINDOW_MAPS
+        row.update({"map": MAIN_MAP if best["map"].lower() == MAIN_MAP.lower() else best["map"], "kind": "whole" if whole else "window", "origin_sector": f"{tmi['originX'] // SECTOR},{tmi['originY'] // SECTOR}",
                     "map_sector_bounds": f"{best['min_x']},{best['min_y']}..{best['max_x']},{best['max_y']} ({best['sectors']} sectors)",
                     "other_maps": ";".join(f"{c['map']} ({c['sectors']} sectors, {c['min_x']},{c['min_y']}..{c['max_x']},{c['max_y']})" for c in candidates if c is not best)})
         if tiles:
@@ -656,7 +658,7 @@ def main(argv=None):
         p.add_argument("--out", required=True, help="working folder (under local/)")
         if name in ("plan", "run"):
             p.add_argument("--town", required=True)
-            p.add_argument("--map", default=MAIN_MAP, help="the map folder the town is drawn from (a map other than the main map loads whole and takes no sector)")
+            p.add_argument("--map", default=MAIN_MAP, help="the map folder the town is drawn from (every map but WINDOW_MAPS loads whole and takes no sector)")
             p.add_argument("--roofs", default="auto", choices=["auto", "closed", "off"], help="how the roofs are drawn (default: as the town's original tiles show them)")
             p.add_argument("--scan", help="a scan folder (the `scan` command): the .tmi record and tile list come from it, no info run")
             p.add_argument("--info-sector", default=(504, 976), type=lambda s: tuple(int(v) for v in s.split(",")), help="any sector of the main map (the info run)")

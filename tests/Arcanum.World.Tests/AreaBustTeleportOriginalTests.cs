@@ -41,10 +41,13 @@ public sealed class AreaBustTeleportOriginalTests
         var arguments = TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", Path.Combine(root, "modules", "Arcanum.dat"),
             "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test", "--actor-resource", Path.Combine(root, "arcanum1.dat"),
             "--game-root", root, "--area-map", "k'na tha"]);
-        var result = AreaLoadOperation.Execute(1, arguments, default);
-        var snapshot = result.Area!.Snapshot;
-        var steps = result.AreaStepSnapshot!;
-        var chart = result.Area.Plan.Chart;
+        // The map whole: the game shows a window of it, and the broken things lie all over it.
+        using var stack = ContentStack.OpenShared(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var plan = AreaMapPlans.Create(stack, Arcanum.Data.Maps.WorldCatalog.Open(stack), "k'na tha", Arcanum.Data.Fixes.DataFixProfile.Steamwoven).Plan!;
+        using var owner = plan.Open();
+        var snapshot = owner.LoadStrict(default);
+        var steps = Arcanum.Data.Traversal.AreaStepInspector.InspectWholeMap(snapshot, stack, plan.Map.AggregatePath, 1);
+        var chart = AreaMapLoadOperation.Chart(snapshot);
         var row = snapshot.Objects.First(o => o.Type == 16 && o.WorldX is not null);
         var companion = AreaUseScriptHost.EntityId(row);
         var start = new CellCoord(checked((int)row.WorldX!.Value), checked((int)row.WorldY!.Value));
@@ -110,10 +113,19 @@ public sealed class AreaBustTeleportOriginalTests
     private static SortedDictionary<int, string> Break(string map, int? catalogue, Func<int, bool> asked)
     {
         var broken = new SortedDictionary<int, string>();
-        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in bust teleport check; this is not a synthetic pass."); return broken; }
+        // K'na Tha opens as a window: its own sectors, 5..18 by 4..17, by windows of three.
+        if (map == "k'na tha") for (var i = 0; i < 25 && broken.Count < 14; i++) Break(broken, map, new(6 + 3 * (i % 5), 5 + 3 * (i / 5)), catalogue, asked);
+        else Break(broken, map, null, catalogue, asked);
+        foreach (var (script, outcome) in broken) Console.WriteLine($"BUST-TELEPORT|{script}|{outcome}");
+        return broken;
+    }
+
+    private static void Break(SortedDictionary<int, string> broken, string map, AreaSectorCoordinate? sector, int? catalogue, Func<int, bool> asked)
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in bust teleport check; this is not a synthetic pass."); return; }
         var arguments = TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", Path.Combine(root, "modules", "Arcanum.dat"),
             "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test", "--actor-resource", Path.Combine(root, "arcanum1.dat"),
-            "--game-root", root, "--area-map", map]);
+            "--game-root", root, "--area-map", map]) with { AreaMapSector = sector };
         var result = AreaLoadOperation.Execute(1, arguments, default);
         var snapshot = result.Area!.Snapshot;
         if (catalogue is { } expected) Assert.AreEqual(expected, snapshot.CatalogueMap);
@@ -135,7 +147,5 @@ public sealed class AreaBustTeleportOriginalTests
             broken[script] = $"{ran.Outcome} {ran.Detail}" + (ran.Outcome == AreaScriptedUseOutcome.Teleport ? $" -> {queued[^1].Outcome} {queued[^1].Reason}" : "");
             transfers.Clear();
         }
-        foreach (var (script, outcome) in broken) Console.WriteLine($"BUST-TELEPORT|{script}|{outcome}");
-        return broken;
     }
 }

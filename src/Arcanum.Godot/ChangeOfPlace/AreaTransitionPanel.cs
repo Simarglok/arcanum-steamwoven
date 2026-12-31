@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Steamwoven;
 using Arcanum.World;
 using Godot;
 
@@ -12,11 +13,13 @@ namespace Arcanum.TerrainViewer;
 public partial class AreaTransitionPanel : CanvasLayer
 {
     private ColorRect _veil = null!;
-    private TextureRect _clock = null!;
+    internal TextureRect _clock = null!;
     private AreaSaveLoadingTextView _loadingText = null!;
     private TextureRect _still = null!;
     private Texture2D[] _frames = [];
-    private int _framesPerSecond;
+    private Texture2D? _watch;
+    private AtlasTexture[] _watchFrames = [];
+    internal int _framesPerSecond;
     private (Vector2 Size, bool Steamwoven, int Width, int Height) _clockPlace;
 
     /// <summary>The veil's alpha as drawn (for the self-test).</summary>
@@ -72,12 +75,12 @@ public partial class AreaTransitionPanel : CanvasLayer
     /// <summary>ARC-UI-3503: gives the panel the saved game's loading line and its font (null: no line is drawn).</summary>
     public void SetLoadingText(AreaArtFontFace? face, string text) => _loadingText.SetContent(face, text);
 
-    /// <summary>Gives the panel the clock's frames (art 601) and their rate; none draws a black screen without the clock.</summary>
+    /// <summary>Gives the panel the clock's frames (art 601; with the Steamwoven look on the kit's watch is drawn for them, <see cref="KitGauges.WatchArt"/>) and their rate; none draws a black screen without the clock.</summary>
     public void SetClock(IReadOnlyList<AreaInterfaceFrame> frames, int framesPerSecond)
     {
         _framesPerSecond = framesPerSecond;
         _frames = [.. frames.Where(frame => frame.Width > 0 && frame.Height > 0 && frame.Rgba.Length == frame.Width * frame.Height * 4)
-            .Select(frame => (Texture2D)ImageTexture.CreateFromImage(Image.CreateFromData(frame.Width, frame.Height, false, Image.Format.Rgba8, frame.Rgba)))];
+            .Select(InterfaceHd.Texture)];
     }
 
     /// <summary>Draws <paramref name="screen"/>: the veil at its alpha, the clock at its frame in the top-right corner of the game view window.</summary>
@@ -96,11 +99,29 @@ public partial class AreaTransitionPanel : CanvasLayer
         var clockShown = screen.IndicatorShown && _frames.Length > 0;
         _clock.Visible = clockShown;
         ClockFrame = -1;
-        if (!clockShown) return;
+        if (!clockShown)
+        {
+            // The kit's sheet is let go with the clock.
+            (_clock.Texture, _watch, _watchFrames) = (null, null, []);
+            return;
+        }
         ClockFrame = screen.IndicatorFrame(_frames.Length, _framesPerSecond);
         var texture = _frames[ClockFrame];
-        _clock.Texture = texture;
+        _clock.Texture = WatchFrame(ClockFrame) ?? texture;
         PlaceClock(GetViewport().GetVisibleRect().Size, texture.GetWidth(), texture.GetHeight());
+    }
+
+    // The kit's picture of the frame: its cell of the one part that holds them all.
+    private AtlasTexture? WatchFrame(int frame)
+    {
+        if (_frames.Length != KitGauges.WatchFrames || AreaKitGauges.Texture(KitGauges.WatchArt, GetViewport().GetVisibleRect().Size) is not { } watch) return null;
+        if (watch != _watch)
+        {
+            _watch = watch;
+            var cell = watch.GetSize() / new Vector2(KitGauges.WatchColumns, KitGauges.WatchFrames / KitGauges.WatchColumns);
+            _watchFrames = [.. Enumerable.Range(0, KitGauges.WatchFrames).Select(n => new AtlasTexture { Atlas = watch, Region = new Rect2(new Vector2(n % KitGauges.WatchColumns, n / KitGauges.WatchColumns) * cell, cell), FilterClip = true })];
+        }
+        return _watchFrames[frame];
     }
 
     // ARC-UI-3504: the original's place in the top-right corner of the game view window, under the top strip, at the interface's scale. The
