@@ -13,4 +13,6 @@ Difference: the cast host tells the runs after the outer action, so after the jo
 
 A late ending touches only the runs that stood when it was called for (`SessionSpellRunAction.Starts`: how many runs the session had started by then), as the original ends them at that moment: a run that starts between the raise and the telling (a later event of the pass, a later item of the firing, a cast after a life step made outside the cast host) goes on. The same holds for the endings of a death, a faint, a Dispel and a broken entanglement, which share the list. In both modes.
 
+Limit of that: the original fires three item events (stunned, going unconscious, target going unconscious: 0x4CBB80, 0x4CBBF0, 0x4CBE00) before the kill 0x45DA20, so a run they start on the dying critter ends with it. Here item events fire after the life step, so a kill inside an item firing spares such a run, as a kill outside one did already. No installed record uses these triggers (ledger IC2).
+
 Open by reading only: Create Undead (58) on a body whose raise script refuses still lies on it, as a refusal does not stop the run (a body with the unrevivifiable flag is no target of 58, so nothing stays there). A later Resurrect that passes then ends that run, and its END kills the raised critter again, in the original as here.

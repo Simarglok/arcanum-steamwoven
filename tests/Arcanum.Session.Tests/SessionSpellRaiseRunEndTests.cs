@@ -204,12 +204,15 @@ public sealed class SessionSpellRaiseRunEndTests
     }
 
     [TestMethod]
-    [DataRow(RuleMode.Original)]
-    [DataRow(RuleMode.Steamwoven)]
-    public void A_spell_cast_on_the_raised_critter_in_the_same_firing_goes_on(RuleMode mode)
+    [DataRow(RuleMode.Original, 0)]
+    [DataRow(RuleMode.Steamwoven, 0)]
+    [DataRow(RuleMode.Original, 1000)]
+    [DataRow(RuleMode.Steamwoven, 1000)]
+    public void A_spell_cast_on_the_raised_critter_in_the_same_firing_goes_on(RuleMode mode, int lasts)
     {
         const string raiserItem = "oid:raiser", spiritItem = "oid:spirit";
-        var raise = Raise(0);
+        // A raise that is over at once leaves its slot to the next run, which the guard of that slot spares by itself; one that lasts does not.
+        var raise = Raise(lasts);
         var (owner, caster) = Session(raise);
         using var _ = owner;
         owner.SelectRules(mode);

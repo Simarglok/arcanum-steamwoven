@@ -325,6 +325,34 @@ public sealed class SpellRunSystemTests
         Assert.IsFalse(none.Changed(none.Table));
     }
 
+    // ARC-MAGIC-6856: an ending told after its moment touches only the runs the host says stood then, in each of the endings of an object.
+    [TestMethod]
+    public void AnEndingToldLateLeavesTheRunsThatStartedSinceAlone()
+    {
+        var host = new Host();
+        host.Records[7] = Record() with { MaintainPeriod = 5 };
+        var processed = SpellRunFlags.Active | SpellRunFlags.Processed;
+        SpellRun Aimed(int id) => new(id, 7, SpellRunAction.Begin, Hero, Hero, SpellLocation.None, Wand, SpellLocation.None, null, processed);
+        void Ends(string ending, Action<SpellRunSystem> tell, params SpellRun[] runs)
+        {
+            var system = System(host, runs);
+            system.Stood = id => id % 2 == 0;
+            tell(system);
+            CollectionAssert.AreEqual(runs.Where(run => run.Id % 2 == 0).Select(run => run.Id).ToArray(), system.Queued.Select(e => e.Run).ToArray(), ending);
+            foreach (var run in runs.Where(run => run.Id % 2 != 0)) Assert.AreEqual(run, system.Table[run.Id], ending);
+        }
+        var summoners = new[] { Run(4, flags: processed), Run(5, flags: processed) };
+        host.Summoned[4] = ["wand"]; host.Summoned[5] = ["wand"];
+        Ends("gone", system => system.ObjectGone("wand"), Run(0, source: Wand, parent: Wand, flags: processed), Run(1, source: Wand, parent: Wand, flags: processed), Aimed(2), Aimed(3));
+        Ends("summoned gone", system => system.ObjectGone("wand"), summoners);
+        Ends("fainted", system => system.Demaintain("hero"), Run(0, flags: processed), Run(1, flags: processed));
+        Ends("dispelled", system => system.Dispel("wand", processing: 9), [Run(0, source: Wand, parent: Hero, flags: processed), Run(1, source: Wand, parent: Hero, flags: processed), Aimed(2), Aimed(3), .. summoners]);
+        var cleared = System(host, Run(1, source: Wand, parent: Hero, flags: processed));
+        cleared.Stood = _ => false;
+        cleared.ObjectGone("wand");
+        Assert.AreEqual("wand", cleared.Table[1]!.Source?.Id, "a later run keeps its source");
+    }
+
     // ARC-MAGIC-1399 (#1399, ledger QC7): the casts queued on a creature are runs active from the click with a BEGIN never processed. When the
     // creature dies (0x45DA20 -> 0x459740 -> 0x4571E0 -> 0x456FA0 with the charge flag -> 0x4507D0) each of them is charged its BEGIN cost
     // once and freed, as the original does; the run being processed (the killing cast, paid at its own BEGIN) is neither charged nor ended.

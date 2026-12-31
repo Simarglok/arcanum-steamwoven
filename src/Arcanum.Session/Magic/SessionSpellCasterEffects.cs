@@ -126,8 +126,11 @@ public sealed partial class SessionSpellCaster
         PlayResisted(victim);
         _log.Add(new(SpellCastEventKind.EntangleBroken, run.Id, 0, victim));
         // 0x4571E0 only queues the run's interrupt: while the run rules are under way (a hit inside a spell's damage) the ending waits for the outer action, as the other endings do.
-        if (!_goneObjects.Any(g => g.Kind == SessionSpellRunActionKind.EndByEvent && g.Processing == run.Id) && _goneObjects.Count < MaxPendingRunEnds)
-            _goneObjects.Add((SessionSpellRunActionKind.EndByEvent, victim, run.Id, _owner.SpellRunStarts));
+        // An ending of the slot's run that waits already is brought up to date: the slot may hold a later run by now (ARC-MAGIC-6856).
+        var ending = (SessionSpellRunActionKind.EndByEvent, victim, run.Id, _owner.SpellRunStarts);
+        var waiting = _goneObjects.FindIndex(g => g.Kind == SessionSpellRunActionKind.EndByEvent && g.Processing == run.Id);
+        if (waiting >= 0) _goneObjects[waiting] = ending;
+        else if (_goneObjects.Count < MaxPendingRunEnds) _goneObjects.Add(ending);
         FirePendingItems();
         return true;
     }
