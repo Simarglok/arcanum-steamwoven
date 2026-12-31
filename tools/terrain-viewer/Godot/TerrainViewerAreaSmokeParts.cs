@@ -127,14 +127,14 @@ public partial class ViewerToolsApp
         => TryAreaPixel(command, AreaFramesOf(area), _canvas!.AreaVisibleCommands, image, GetViewport(), _hud!.Rect,
             _readyActor is { } actor ? new Rect2(actor.Destination.X - 5, actor.Destination.Y - 5,
                 actor.Destination.Width + 10, actor.Destination.Height + 10) : null,
-            _camera!.State.Zoom, out sample, out diagnostics, covers: _canvas.AreaVisibleCovers);
+            _camera!.State.Zoom, out sample, out diagnostics, covers: _canvas.AreaVisibleCovers, shadows: _canvas.AreaVisibleShadows);
 
     // The exact production observation path, with value inputs for public
     // native fixtures. The fixture must still publish via the real compositor.
     internal static bool TryAreaPixel(AreaDrawCommand command, IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> frames,
         IReadOnlyList<AreaDrawCommand> ordered, Image image, Viewport viewport, Rect2? hud, Rect2? actor,
         double zoom, out object sample, out AreaPixelDiagnostics diagnostics, Arcanum.Data.Lighting.AmbientColor? ambient = null,
-        Func<Vector2, (double R, double G, double B)>? tintAt = null, AreaVisibleCovers? covers = null)
+        Func<Vector2, (double R, double G, double B)>? tintAt = null, AreaVisibleCovers? covers = null, IReadOnlyList<AreaShadowDraw>? shadows = null)
     {
         sample = null!;
         var frame = frames[command.Frame]; var destination = command.Destination;
@@ -189,6 +189,8 @@ public partial class ViewerToolsApp
             // ordered list; a pixel one of them covers shows the cover, not the target.
             if (covers is { } over && ((command.Identity is null && over.Masks.Any(cover => CoverAt(cover, frames, transform, sx, sy)))
                 || over.Roofs.Any(cover => CoverAt(cover, frames, transform, sx, sy)))) { diagnostics.Reject("cover"); continue; }
+            // ARC-RENDER-6237: a critter's shadow is taken off what lies on the ground, so a pixel under one is darker than its source. The upright bodies (phase 4) are drawn over it.
+            if (command.Phase != 4 && shadows?.Any(shadow => shadow.Command.Destination is var on && actualWorld.X >= on.X && actualWorld.Y >= on.Y && actualWorld.X < on.X + on.Width && actualWorld.Y < on.Y + on.Height) == true) { diagnostics.Reject("shadow"); continue; }
             if (actor is { } a && a.HasPoint(actualWorld)) { diagnostics.Reject("actor-guide"); continue; }
             var observed = image.GetPixel(sx, sy);
             // Lit observation (ARC-RENDER-010): source channel times the applied ambient channel / 255.
