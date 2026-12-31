@@ -143,19 +143,10 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
                 definition.UnspentPoints, definition.Alignment, definition.RaceEffect, definition.GenderEffect, definition.Experience,
                 definition.Advancement, definition.InnateSkills, background: definition.Background,
                 backgroundDescription: definition.BackgroundDescription, playerName: definition.PlayerName, portrait: definition.Portrait, age: definition.Age);
-            var kit = definition.Kit?.ToArray();
-            if (hero is null || definition.Gold < 0 || kit is null || kit.Length > limits.MaxPcItems)
-                return Rejected(GameSessionFailure.InvalidHero);
+            if (hero is null || definition.Gold < 0 || !inventory.StartWithKit(definition.Kit, limits)) return Rejected(GameSessionFailure.InvalidHero);
             // A new PC's level set runs its scheme over the starting points (ARC-WORLD-036).
             if (CreationScheme(hero, descriptor.AutoLevel) is { } outcome)
                 hero.Apply(AdvancementDomain.WithSheet(hero.State, outcome.Sheet, hero.State.Experience));
-            for (var index = 0; index < kit.Length; index++)
-            {
-                if (kit[index] is not { } item || !Enum.IsDefined(item.Kind.Type) || !InventoryDomain.StartAdmitted(item.Kind.Type))
-                    return Rejected(GameSessionFailure.InvalidHero);
-                if (!item.Weight.IsValid) return Rejected(GameSessionFailure.InvalidHero);
-                inventory.StartWithItem(new(HeroDomain.KitEntity(index), item.Kind), item.Weight);
-            }
             inventory.StartWithGold(definition.Gold);
         }
         var clock = GameClockOwner.Bootstrap(descriptor.Clock);

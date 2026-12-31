@@ -2999,7 +2999,8 @@ Accept starts the game, its Back returns to the editor.
   when the draft's wear check allows them in the body-armour slot (`GameSessionOwner.CheckHeroWear`; the art lookup answered
   yes, as the viewer's start answers it), else the size's jacket (8118, 8110, 8126); then crude lockpicks (15178) for any
   pick-locks points and bandages (15179) for any heal points the editor bought. An item whose prototype is missing is skipped,
-  as the original's failed creation; an item with a get or insert-item script, which the transfer to the PC runs, refuses the
+  as the original's failed creation; the ammunition entries of one prototype are one item with all their units (ARC-WORLD-6857, ledger AM1;
+  installed only background 71, five entries of 10 bullets); an item with a get or insert-item script, which the transfer to the PC runs, refuses the
   shop with the reason, as a pre-made kit refuses it. The items keep their prototypes' item flags (the original marks the
   background's items identified, OS4: not modelled). The generic start reads the prototype files the kit can make once
   (`AreaHeroLoad.KitPrototypes`: every background's items, the clothes, jackets, lockpicks and bandages).

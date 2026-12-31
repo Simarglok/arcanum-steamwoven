@@ -362,6 +362,8 @@ public partial class ViewerToolsApp
             GD.Print("ARC-UI-033 native-smoke name and portrait PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Portraits = portraits.GameCount, FirstPortrait = firstPortrait, made.Portrait, NameBytes = made.PlayerName.Length,
                 DefaultNameBytes = creation.DefaultName.Length, Refusal = CharacterNameRules.RefusalMessage }));
+            // The next save and loads are of this character: its ammunition pile goes through them.
+            await BackgroundAmmunitionForSmoke(Require, Choose, texts);
             // ARC-DEV-387: a game saved here, then Last Save before any scene: the save's own map loads and the save into it.
             QuickKey(Key.F7);
             Require(_saveLibraryForSelfTest.AutoSlot.Exists, "F7 saved the game for the last-save check: " + _quickSaveStatus);

@@ -156,8 +156,7 @@ public sealed class InventorySeedsStateTests
         inventory.WatchLoads(npc => told.Add($"{npc}:{inventory.AddedTo(npc).Count}"), item => told.Add($"{item}:{inventory.Taken.Contains(item)}"), stack => told.Add($"{stack.Entity}:{inventory.Ammo.ContainsKey(stack.Entity)}"));
         void Told(params string[] what) { CollectionAssert.AreEqual(what, told, string.Join(", ", told)); told.Clear(); }
 
-        inventory.StartWithItem(new("kit:1", Herb), default);
-        inventory.StartWithItem(new("kit:2", Herb), default);
+        Assert.IsTrue(inventory.StartWithKit([new(Herb), new(Herb)], new()));
         inventory.TakeFromMap(new SessionPcItem("apple", Exterior, Herb), new(3));
         Told("kit:1:False", "kit:2:False", "apple:False");
 
