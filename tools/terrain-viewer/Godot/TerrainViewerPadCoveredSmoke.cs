@@ -461,6 +461,7 @@ public partial class ViewerToolsApp
             _gameSettings = settings; SyncInterfaceHd();
             _areaSmokeTime = (_areaSmokeTime + 19) / 20;
             ReleaseSimulatedPadForSelfTest(); ResetControllersForSelfTest(); _worldFocusSimulationForSelfTest = simulated; _worldFocused = focused; RestoreWorldTestTime(testTime);
+            SyncControllerPrompts(); // the pad's HUD goes now: the next stage may step its frames without one of the viewer's, and the HUD would hide the portraits there
             PublishWorldSelection();
         }
     }
