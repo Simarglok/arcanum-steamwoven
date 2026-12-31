@@ -1110,6 +1110,7 @@ Arcanum.World,LinkNpcLives,,exempt,reference
 Arcanum.World,List,,pending,
 Arcanum.World,LoopSounds,,exempt,reference
 Arcanum.World,LooseItems,,exempt,host
+Arcanum.World,LosesStun,AreaHeroKnockdownHost,exempt,host
 Arcanum.World,LowerThiefAlignment,,exempt,host
 Arcanum.World,LowestRows,,exempt,host
 Arcanum.World,LoyaltyCheck,,exempt,host
