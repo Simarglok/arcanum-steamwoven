@@ -185,6 +185,7 @@ public sealed partial class DialogConversation
     /// The price screen (ledger DTR5, RMR5, DIR4): the base price on the reaction scale in the NPC's class line 1000, and the yes and no replies; <paramref name="yes"/> makes
     /// the choice of the yes reply from the shown price, the no reply leaves by the reply's response.
     /// </summary>
+    [OriginalFunction(0x418A40, OriginalFunctionScope.Partial)]
     private void PresentPriceScreen(int basePrice, Func<int, TrainerChoice> yes)
     {
         if (ReadReactionValue(_talk!.Source) is not { } reaction) return;

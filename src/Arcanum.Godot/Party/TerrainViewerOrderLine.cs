@@ -22,7 +22,7 @@ public partial class TerrainViewerApp
     // The strip's mode when the line opened: a different one later is a bar mode change (0x5506C0 runs the closer).
     private (int PaneMode, bool Quantity)? _orderLineBarMode;
     // The one entry of every order: the typed line, the keys and the portrait menu (IssueAreaOrder).
-    private readonly AreaOrderVoice _orderVoice = new(log: text => GD.Print(text));
+    private protected readonly AreaOrderVoice _orderVoice = new(log: text => GD.Print(text));
     private protected string? _orderLineLastSent;
     // The keys whose press the line took: their release is the line's too, so no release-acting hotkey (M, K, E, ...) sees the typing.
     private readonly HashSet<Key> _orderLineTaken = [];
@@ -71,8 +71,8 @@ public partial class TerrainViewerApp
         IssueAreaOrder("Enter", new(CompanionOrderType.None, CompanionOrderAddressing.Text, [], Tile: PointerCell()) { Text = text, Target = OrderTarget(HoveredKeyNow) });
     }
 
-    /// <summary>OL2: the PC's own text is floated over the PC before anybody reads it (callback 0x5FDC88 of 0x4C31A0); of the typed line only so far.</summary>
-    private void SayTypedLine(string text)
+    /// <summary>OL2, R6895-1: the text of any order is floated over the PC before anybody reads it (callback 0x5FDC88 of 0x4C31A0), so also when it reaches nobody; an empty one makes no bubble.</summary>
+    private void SayOrder(string text)
     {
         _orderLineLastSent = text;
         Bubble(HeroFloater, text);

@@ -183,8 +183,8 @@ public sealed partial class GameSessionOwner
 
     private static bool Weighs(CarriedItem item) => item.Type != CarryRules.GoldType && (item.Weight != 0 || item.MagicWeight != 0);
 
-    // The map an NPC's timer belongs to: the one it stands on, the hero's for a companion that came along, else (one that waits, ARC-COMBAT-5710) the one its records place it on, else the map that lists it.
-    private SessionMapId NpcTimerMap(string npc, SessionMapId listed) => _party.Order.Contains(npc) ? _actor.Map : RecordedNpcMap(_maps, npc) ?? listed;
+    // The map an NPC's timer belongs to: the one it stands on, the hero's for a companion that came along, else (one that waits or lies dead, ARC-COMBAT-5710) the one its records place it on, else the map that lists it.
+    private SessionMapId NpcTimerMap(string npc, SessionMapId listed) => _followers.Hero.Contains(npc) ? _actor.Map : RecordedNpcMap(_maps, npc) ?? listed;
 
     // The map the records place an NPC on: its away record's (npc.map), else the one its companion cell is recorded on; null for one that stands where its map data puts it.
     // A critter the session created has its walked place on the map it stands on, whether or not a companion cell is recorded beside it.

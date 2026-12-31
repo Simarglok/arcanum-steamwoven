@@ -146,11 +146,11 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>An Educator hero teaches one of its followers (<see cref="EducatorRules.Teach"/>); <paramref name="loaded"/> and <paramref name="modifiers"/> as <see cref="LevelFollower"/> takes them. NoChange when the hero is
-    /// no Educator or the follower learns nothing. Refused, in order: an invalid sheet or modifiers, an NPC that is no direct follower of the hero, the version, the budget of records, the revision.</summary>
+    /// no Educator or the follower learns nothing. Refused, in order: an invalid sheet or modifiers, an NPC that is no living direct follower of the hero, the version, the budget of records, the revision.</summary>
     public SessionTeachingResult TeachFollower(GameSessionVersion expected, SessionNpcAdvancement loaded, AdvancementModifiers modifiers)
     {
         ThrowIfDisposed();
-        return FollowerTeaching.Teach(_core, _party, _advancement, _limits.MaxAdvancementRecords, _hero?.State.Background == EducatorRules.Background ? HeroSkills() : null, expected, loaded, modifiers);
+        return FollowerTeaching.Teach(_core, _followers, _advancement, _limits.MaxAdvancementRecords, _hero?.State.Background == EducatorRules.Background ? HeroSkills() : null, expected, loaded, modifiers);
     }
 
     private SessionSkillTrainingResult RejectSkill(GameSessionFailure failure) =>

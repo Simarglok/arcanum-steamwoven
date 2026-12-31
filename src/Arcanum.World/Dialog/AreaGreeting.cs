@@ -67,8 +67,8 @@ public sealed record AreaGreetingTexts(AreaGreetingTextsStatus Status, Generated
 /// ARC-WORLD-058: the greeting seam of one AREA speaker over the game session. The NPC's facts are its stored fields
 /// (<see cref="CombatFieldReader"/>: base stats gender 26, race 27 and intelligence 4 for the dumb test, social class); the
 /// PC's are the conversation's PC facts; the category is the speaker's effective reaction (<see cref="ReactionRules.Category"/>)
-/// and met before the session's. Of the states "NPC down" (the session holds a death time for it) and "surrendered" (its danger state, 0x4AF210) are modelled; the
-/// others (summoned associates, the PC's spell flags and art code) read as not that state. The NPC is led by the PC
+/// and met before the session's. The states are "NPC down" (the session holds a death time for it), "surrendered" (its danger state, 0x4AF210) and the
+/// player's (<see cref="PlayerStates"/>). The NPC is led by the PC
 /// (the barter phrase, ARC-SCRIPT-043) when it follows the PC (<see cref="AreaConversationState.Follows"/>). The override dialog is
 /// the DLG of the script at the speaker's SAP key 31 (<see cref="ScriptContent.Dialog"/>). Rolls are the session's
 /// labelled rolls (<c>dialog.greeting.line</c>, <c>dialog.greeting.reputation</c>, <c>dialog.greeting.pick</c>, and
@@ -98,6 +98,12 @@ public sealed class AreaGreeting : IDialogGreetingPort
         _sources = new(texts.Files, texts.ReputationLines, overrides, texts.RumorLines);
         OverrideScriptNumber = overrides is null ? null : OverrideScript(speaker);
     }
+
+    /// <summary>Whether the PC leads a summoned creature that is no familiar and no animal (<see cref="AreaUseScriptHost.HasBadAssociates"/>, the one test the scripts ask too); null, or a null answer, reads as none.</summary>
+    public Func<bool?>? BadAssociates { get; init; }
+
+    /// <summary>The armour part of the art the PC is shown with (<see cref="AreaHeroWearArt.ArmorPart"/>); null, or a null answer, reads as neither of the two parts the greeting asks for.</summary>
+    public Func<int?>? PcArtCode { get; init; }
 
     /// <summary>The NPC's override dialog, or null without one.</summary>
     public DlgDocument? Overrides => _sources.Overrides;
@@ -130,7 +136,24 @@ public sealed class AreaGreeting : IDialogGreetingPort
         // ARC-MAGIC-1551: the base stats a TraitIdx spell wrote into the NPC (gender, intelligence, race) lie over its stored ones.
         return FactsFor(AreaWrittenCritterFields.Read(_session, _speaker.Row), _pc, _state.Reaction(_speaker.Index), _state.MetBefore(_speaker.Index),
             _session.QueryLifeRecord(entity)?.DeathTimeMs is not null) is { } facts
-            ? facts with { NpcLedByPc = _state.Follows(_speaker.Index), States = facts.States | (_session.QueryDanger(entity).State == Arcanum.Simulation.Ai.DangerState.Surrender ? DialogGreetingStates.NpcSurrendered : DialogGreetingStates.None) } : null;
+            ? facts with { NpcLedByPc = _state.Follows(_speaker.Index), States = facts.States | PlayerStates(_session, BadAssociates?.Invoke(), PcArtCode?.Invoke()) | (_session.QueryDanger(entity).State == Arcanum.Simulation.Ai.DangerState.Surrender ? DialogGreetingStates.NpcSurrendered : DialogGreetingStates.None) } : null;
+    }
+
+    /// <summary>
+    /// The states of the player the greeting builder 0x419260 asks for: a bad associate (0x45F460), the spell flags of the PC (object field 0x14: invisible 0x1, one of the four elemental bodies 0x3C,
+    /// polymorphed 0x20000, shrunk 0x80000), whoever cast the spell, and the armour part of its current art (0x504030: 0 bare, 7 the barbarian's). The order and the lines are the builder's (<see cref="DialogGreeting"/>).
+    /// </summary>
+    public static DialogGreetingStates PlayerStates(GameSessionOwner session, bool? badAssociates, int? artCode)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var spell = session.QueryObjectFlags(SessionSpellCaster.Hero).Spell(0);
+        DialogGreetingStates Flag(int bits, DialogGreetingStates state) => (spell & bits) != 0 ? state : DialogGreetingStates.None;
+        return (badAssociates == true ? DialogGreetingStates.BadAssociates : DialogGreetingStates.None)
+            | Flag(SessionSpellCaster.InvisibleSpellFlag, DialogGreetingStates.PcInvisible)
+            | Flag(WalkPaces.ElementalBodySpellFlags, DialogGreetingStates.PcElementalBody)
+            | Flag(SessionSpellCaster.PolymorphedSpellFlag, DialogGreetingStates.PcPolymorphed)
+            | Flag(SessionSpellCaster.ShrunkSpellFlag, DialogGreetingStates.PcShrunk)
+            | artCode switch { 0 => DialogGreetingStates.PcArtCodeZero, 7 => DialogGreetingStates.PcArtCodeSeven, _ => DialogGreetingStates.None };
     }
 
     /// <summary>The greeting facts of an NPC's stored fields (null when they are not an NPC's), the PC's facts, the NPC's effective

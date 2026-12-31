@@ -76,7 +76,7 @@ public sealed class AreaCharacterSheetArtTests
     public void The_follower_cycle_takes_one_step_in_the_array_and_a_waiting_or_dead_follower_is_outside_it()
     {
         SessionCompanion Led(string entity, CompanionStanding standing = CompanionStanding.Following) => new(entity, standing, false, false, false);
-        var party = new SessionPartyState([Led("a"), Led("b"), Led("c")], [Led("w", CompanionStanding.Waiting)]);
+        var party = new SessionParty(new([Led("a"), Led("b"), Led("c")], [Led("w", CompanionStanding.Waiting)]), _ => false);
         string? Step(string shown, bool next, string? dead = null) => AreaNpcSheetCycle.Step(party, shown, next, entity => entity != dead);
         CollectionAssert.AreEqual(new[] { "b", "c", "a" }, new[] { Step("a", true), Step("b", true), Step("c", true) });
         CollectionAssert.AreEqual(new[] { "c", "a", "b" }, new[] { Step("a", false), Step("b", false), Step("c", false) });
@@ -84,7 +84,7 @@ public sealed class AreaCharacterSheetArtTests
         Assert.IsNull(Step("b", true, dead: "b"), "a dead follower's sheet has no arrows");
         Assert.IsNull(Step("w", true), "a waiting follower's sheet has no arrows");
         Assert.IsNull(Step("stranger", true));
-        Assert.IsNull(AreaNpcSheetCycle.Step(new SessionPartyState([Led("a")], [Led("w", CompanionStanding.Waiting)]), "a", true, _ => true), "one follower in the array: no arrows");
+        Assert.IsNull(AreaNpcSheetCycle.Step(new SessionParty(new([Led("a")], [Led("w", CompanionStanding.Waiting)]), _ => false), "a", true, _ => true), "one follower in the array: no arrows");
     }
 
     [TestMethod]
@@ -98,7 +98,7 @@ public sealed class AreaCharacterSheetArtTests
         void Kill(string entity) => Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Critter(entity, new Arcanum.Simulation.Combat.LifeFacts(), default)).Disposition);
         Assert.AreEqual("b", Step("a"));
         Kill("b");
-        Assert.IsTrue(session.QueryParty().Followers.Any(follower => follower.Entity == "b"), "the session keeps the dead follower in its order");
+        Assert.IsTrue(session.QueryParty().FollowersWithDead.Any(follower => follower.Entity == "b"), "the session keeps the dead follower in its order");
         Assert.AreEqual(("c", "a"), (Step("a"), Step("c")));
         Assert.IsNull(Step("b"));
         Kill("c");

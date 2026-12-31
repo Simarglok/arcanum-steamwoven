@@ -33,7 +33,7 @@ public sealed class CombatModeTests
         public SessionCombatantFacts? CombatantFacts(SessionMapId map, string entity) => Npc();
     }
 
-    private static GameSessionOwner Owner()
+    internal static GameSessionOwner Owner()
     {
         var result = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() });
         Assert.AreEqual(GameSessionFailure.None, result.Failure);

@@ -37,7 +37,7 @@ public sealed class AreaCompanionsBeyond
         {
             if (_looked is { } before && !ReferenceEquals(before.Session, look.Session)) { _passes.Clear(); _cameBack.Clear(); }
             _looked = look;
-            _beyond = [.. session.QueryFollowerTree(SessionEventKinds.PlayerEntity).Where(entity => Cell(session, group, entity) is { } cell && !group.Shows(cell))];
+            _beyond = [.. session.QueryFollowerTreeWithDead(SessionEventKinds.PlayerEntity).Where(entity => Cell(session, group, entity) is { } cell && !group.Shows(cell))];
             foreach (var entity in _passes.Keys.Except(_beyond).ToArray()) _passes.Remove(entity);
         }
         if (_beyond.Length == 0 || session.QueryCombatRound() is not null) return false;

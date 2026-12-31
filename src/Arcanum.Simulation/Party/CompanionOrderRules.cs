@@ -113,6 +113,13 @@ public static class CompanionOrderRules
         return null;
     }
 
+    /// <summary>What the hero is heard to say of an order's text (the bubble of 0x4C31A0): all of it in the Original setting; Steamwoven leaves out the <c>#</c> it begins with.</summary>
+    public static string SaidText(string text, CompanionOrderRuleProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(text); ArgumentNullException.ThrowIfNull(profile);
+        return !profile.OrderBubbleShowsMark && text.StartsWith('#') ? text[1..].TrimStart(' ') : text;
+    }
+
     /// <summary>
     /// Who a typed order text reaches, and with which type (ARC-UI-2305, OL2 and OL3, the walk of the broadcast order handler): the candidates are the
     /// followers in the array's order and in reach. A text starting with <c>#</c> reaches every one of them, the order word being the

@@ -2,6 +2,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Magic;
 
 namespace Arcanum.World;
@@ -394,22 +395,21 @@ public sealed partial class AreaUseScriptHost
     }
 
     /// <summary>
-    /// ARC-SCRIPT-1771 (CS12, exe read 2026-11-13: condition 11 at 0x4451B0 → 0x45F460): for the PC the PC itself, else the object's leader (0x45DE00: the hero, or since ARC-SCRIPT-1842 an NPC leader; none: false). True when one of the leader's followers (the hero's party, or the NPC leader's follower array)
+    /// ARC-SCRIPT-1771 (CS12, exe read 2026-11-13: condition 11 at 0x4451B0 → 0x45F460): for the PC the PC itself, else the player character at the top of the object's chain of leaders (0x45DDA0; none, also for a chain that ends at an NPC: false). True when one of its follower tree (0x441260, the asker included)
     /// is summoned (spell flag 0x4000), has no NPC flag 0x8000 and no animal critter flag and has neither object flag 0x102; a follower with 0x102 only logs a warning and the walk goes on. A follower this host cannot read (it has no row on the shown map) is unknown and the answer is null unless
-    /// another follower decides it. The followers of a follower (0x441260 recurses) are not held by the session and are not walked.
+    /// another follower decides it.
     /// </summary>
+    [OriginalFunction(0x45F460, OriginalFunctionScope.Partial)]
     public bool? HasBadAssociates(ScrObjectRef obj)
     {
         if (IsPc(obj)) { if (_session.QueryHero() is null) return null; }
         else
         {
             if (Row(obj) is not { } row) return null;
-            if (row.Type != NpcType || _session.QueryLeader(obj.Code) is null) return false;
+            if (row.Type != NpcType || _session.QueryPcLeader(obj.Code) is null) return false;
         }
-        var leader = IsPc(obj) ? AreaScriptHost.PcCode : _session.QueryLeader(obj.Code)!;
         var unknown = false;
-        var followers = leader == AreaScriptHost.PcCode ? _session.QueryParty().Followers.Select(f => f.Entity).ToList() : _session.QueryFollowers(leader);
-        foreach (var follower in followers)
+        foreach (var follower in _session.QueryFollowerTree(AreaScriptHost.PcCode))
         {
             var who = new ScrObjectRef(_shownMap, follower);
             if (SpellFlags(who) is not { } spell || Row(who) is not { } followerRow) { unknown = true; continue; }

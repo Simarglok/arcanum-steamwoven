@@ -217,6 +217,7 @@ public static class AreaBarterCycle
     /// backwards (<paramref name="next"/> false) or forwards, wrapping at either end, until a follower <paramref name="acceptable"/> is met
     /// (0x575080); the walk ends at the current follower, which the original always accepts (its window is open), so a full turn with no other follower
     /// acceptable changes nothing, as here. A current follower not in the list does not move the window.</summary>
+    [OriginalFunction(0x574FD0, OriginalFunctionScope.Partial)]
     public static string? Step(IReadOnlyList<string> followers, string current, bool next, Func<string, bool> acceptable)
     {
         ArgumentNullException.ThrowIfNull(followers);

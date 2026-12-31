@@ -194,7 +194,7 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return RejectOrder(GameSessionFailure.StaleVersion);
         var profile = _rules.Orders;
         CompanionOrderCandidate Candidate(string entity) => new(entity, facts[entity].KnownName, facts[entity].Distance);
-        var array = _party.Order.Where(facts.ContainsKey).Select(Candidate).ToArray();
+        var array = _followers.Hero.Where(facts.ContainsKey).Select(Candidate).ToArray();
 
         List<(string Entity, CompanionOrderType Type)> receivers;
         if (request.Addressing == CompanionOrderAddressing.Text)
@@ -205,7 +205,7 @@ public sealed partial class GameSessionOwner
         else if (request.Addressing == CompanionOrderAddressing.Portrait)
         {
             if (request.Clicked is not { } clicked || !SessionValidation.Entity(clicked)) return RejectOrder(GameSessionFailure.InvalidCompanion);
-            if (_party.Get(clicked).Standing != CompanionStanding.Following) return RejectOrder(GameSessionFailure.NotInParty);
+            if (!_followers.Hero.Contains(clicked)) return RejectOrder(GameSessionFailure.NotInParty);
             receivers = CompanionOrderRules.PortraitReceiver(array, clicked, request.Type, request.Label, profile) is { } one ? [one] : [];
         }
         else

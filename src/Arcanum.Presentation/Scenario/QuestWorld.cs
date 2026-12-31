@@ -10,6 +10,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Reaction;
 using Arcanum.World;
 using Arcanum.Simulation.Magic;
 
@@ -171,6 +172,10 @@ public sealed partial class QuestWorld : IDisposable
         talk.HealerHost = () => current.Value?._ai;
         // ARC-AI-5477: and its hostile check, asked at a talk's start and at a picked reply (DR2, HR1); without a started AI host nobody is hostile.
         talk.NpcHostile = entity => current.Value?._ai?.HostileToHero(entity) == true;
+        // The viewer's greeting question for the art the hero is shown with.
+        talk.PcArtCode = () => current.Value is { } shown ? AreaHeroWearArt.ArmorPart(shown.Session, entity => shown.Inventory.Wearable(shown.Session, entity, shown._premade?.KitWear)) : null;
+        // The can-speak test of a picked reply (0x413130), as the viewer's.
+        talk.SpeakerCanSpeak = speaker => current.Value is not { } shown || shown.CanSpeak.DialogStart(speaker) == CanSpeakRules.Free;
         current.Value = made; made._current = current; opening = null; made._transfers = transfers; made._worldMap = worldMap; made._mapArea = mapArea; made._records = records; made.WindowCentre = load.AreaMapWindowCentre;
         made.Dialog = new QuestDialogLive(made);
         made.BindSession();
@@ -426,6 +431,7 @@ public sealed partial class QuestWorld : IDisposable
         host.MissileEnds = end => _missiles?.EndNodes(end);
         host.KnockbackEnds = end => _knockbacks?.EndNodes(end);
         host.FollowerSpeaks = SayFollowerLine;
+        host.AiBarks = (entity, lines, listener) => Bark(entity, new(lines, null, false), listener);
     }
 
     private sealed class KitAiSceneLive(QuestWorld world) : IAiSceneLive

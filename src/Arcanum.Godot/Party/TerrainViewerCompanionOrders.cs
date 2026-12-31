@@ -56,13 +56,6 @@ public partial class TerrainViewerApp
         if (_orderKeyArmed != decision.Key) return true;
         _orderKeyArmed = null;
         var preset = CompanionOrderRules.Preset(decision.Key - WorldKey.F1, session.Rules.Orders);
-        if (!preset.All)
-        {
-            _companionNotice = $"{key}: no order (the original's preset names nobody)";
-            GD.Print($"{AreaCompanionOrders.LogPrefix} order source={key} type={preset.Type} reached=0 (names nobody)");
-            RefreshReadyStatus();
-            return true;
-        }
         // ARC-WORLD-117: the attack preset's target is the highlighted object at the release (0x43C570), whatever set it: the pointer, a follower's portrait or a maintain slot.
         IssueAreaOrder(key, new(preset.Type, CompanionOrderAddressing.All, [], Tile: PointerCell())
             { Target = preset.Type == CompanionOrderType.Attack ? OrderTarget(HoveredKeyNow) : null });
@@ -88,7 +81,7 @@ public partial class TerrainViewerApp
     {
         var typed = request.Addressing == CompanionOrderAddressing.Text;
         var (unconscious, sleeping) = HeroSpeechState();
-        var spoken = _orderVoice.Speak(_arguments?.ModulePath, request, unconscious, sleeping,
+        var spoken = _orderVoice.Speak(_arguments?.ModulePath, request, unconscious, sleeping, (_areaSession?.Rules ?? GameRules.Steamwoven).Orders,
             entity => _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion ? CompanionName(companion) : null);
         if (spoken.Request is null)
         {
@@ -97,7 +90,7 @@ public partial class TerrainViewerApp
             return null;
         }
         request = spoken.Request;
-        if (typed) SayTypedLine(spoken.Text!);
+        SayOrder(spoken.Text);
         if (_areaSession is not { } session || _areaCompanions is not { } group || _conversationHost is not { } host
             || _worldActor.Session is not AreaGridSession pc)
         {
@@ -116,7 +109,7 @@ public partial class TerrainViewerApp
             + (request.Type == CompanionOrderType.Attack || request.Addressing == CompanionOrderAddressing.Text ? $" | target={request.Target?.Entity ?? "none"} ai={ai is not null}" : ""));
         SayOrderAcknowledgements(result);
         _companionNotice = result.Failure != GameSessionFailure.None ? $"{source}: order refused ({result.Failure})"
-            : result.Outcomes.Count == 0 ? $"{source}: {(request.Addressing == CompanionOrderAddressing.Text ? (typed ? "the typed text" : "the text of a hero who is out") : request.Type)} reached no follower within {CompanionOrderRules.Reach} tiles"
+            : result.Outcomes.Count == 0 ? $"{source}: {(request.Addressing == CompanionOrderAddressing.Text ? (typed ? "the typed text" : "the text") : request.Type)} reached no follower within {CompanionOrderRules.Reach} tiles"
             : $"{source}: " + string.Join("; ", result.Outcomes.Select(AreaCompanionOrders.Describe))
                 + (noGoal.Count == 0 ? "" : $" (no goal started for {noGoal.Count}: tile off the map)");
         RefreshFollowerPortraits();
@@ -191,7 +184,7 @@ public partial class TerrainViewerApp
             _followerPortraits.PortraitRightReleased += () => RightReleaseClosesTarget();
             _followerPortraits.PortraitHovered += FollowerPortraitHovered;
             _followerPortraits.PortraitHoverLeft += FollowerPortraitHoverLeft;
-            _followerPortraits.MenuFacts = FollowerMenuFacts;
+            _followerPortraits.MenuFacts = FollowerMenuDrawn;
             // ARC-UI-024: the frames stand at the window's top left, where the diagnostic HUD starts.
             _followerPortraits.EdgeChanged += MoveHudBesidePortraits;
         }
@@ -389,7 +382,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-1975 (FP10): the label of a menu row's order, the message of the file the menu draws (the project's words without it); null: the row has no message, so no order.</summary>
-    private string? PortraitOrderLabel(FollowerMenuItem item) =>
+    private protected string? PortraitOrderLabel(FollowerMenuItem item) =>
         AreaCompanionOrders.OrderLabel(item, _followerPortraits?.MenuTexts ?? AreaFollowerMenuTexts.Project("no texts read"));
 
     /// <summary>ARC-UI-1736 (FP12, 0x56AB68, the editor 0x5597C0 with mode 2): the follower's character sheet, the NPC sheet (never greyed; the editor's own refusal for a dead hero).</summary>

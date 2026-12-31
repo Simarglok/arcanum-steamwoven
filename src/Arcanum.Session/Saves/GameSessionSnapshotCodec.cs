@@ -384,7 +384,7 @@ public static partial class GameSessionSnapshotCodec
 
             w.WriteStartObject("party");
             w.WriteStartArray("followers");
-            foreach (var follower in snapshot.Party.Followers)
+            foreach (var follower in snapshot.Party.FollowersWithDead)
             {
                 w.WriteStartObject();
                 w.WriteString("entity", follower.Entity);

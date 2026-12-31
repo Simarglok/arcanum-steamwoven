@@ -234,7 +234,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
     {
         if (live.Caster is not { } caster || live.CastMap is not { } map) return null;
         if (aim.Spell is { } spell) return caster.PickTarget(SessionSpellCaster.Hero, spell, aim.Mask, at, tile);
-        var followers = map.Object(SessionSpellCaster.Hero) is { } self ? map.Party(self).Select(o => o.Id).Where(id => id != SessionSpellCaster.Hero).ToHashSet(StringComparer.Ordinal) : [];
+        var followers = live.Session?.QueryFollowerTree(SessionSpellCaster.Hero) ?? [];
         var mask = aim.Mask;
         return SpellUiRules.Pick(mask, SessionSpellCaster.Hero, followers, at is null ? null : map.Object(at), tile, map,
             (candidate, _) => new SpellTargetTest(candidate is not null ? live.Session is not { } session || AreaPointerPick.Accepts(session, map, candidate) : (mask & SpellUiRules.TileBit) != 0));

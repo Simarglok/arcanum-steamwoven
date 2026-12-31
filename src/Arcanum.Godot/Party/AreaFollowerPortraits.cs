@@ -553,16 +553,14 @@ public partial class AreaFollowerPortraits : CanvasLayer
                 Text = texts.Text(item) ?? "", Size = new Vector2(width, height), Middle = true, Face = MenuFont, Colour = greyed ? MenuGrey : MenuWhite,
             };
             row.AddChild(word);
-            if (!greyed)
-            {
-                row.MouseEntered += () => word.Colour = MenuBright;
-                row.MouseExited += () => word.Colour = MenuWhite;
-            }
+            row.MouseEntered += () => RedrawMenu(item);
+            row.MouseExited += () => RedrawMenu(null);
             // The release on a row runs it after the menu closes (FP9, code 1); a right release over a row, or a left one over a greyed row, is taken by no menu row: it closes the menu.
             row.GuiInput += input =>
             {
                 if (input is not InputEventMouseButton { Pressed: false } release) return;
-                if (release.ButtonIndex == MouseButton.Left && !greyed) Choose(item);
+                // The row Inventory asks its test again at the release, so what was drawn does not decide: the fight may have ended under the resting pointer.
+                if (release.ButtonIndex == MouseButton.Left && (item == FollowerMenuItem.Inventory || !_menuRows.Any(one => one.Item == item && one.Greyed))) Choose(item);
                 else if (release.ButtonIndex is MouseButton.Left or MouseButton.Right) CloseMenu();
             };
             _menu.AddChild(row);
@@ -573,6 +571,20 @@ public partial class AreaFollowerPortraits : CanvasLayer
         _menuSlot = entry.Slot;
         PlaceMenu();
         _menu.Show();
+    }
+
+    // FP8: the whole menu is drawn again as the pointer enters or leaves a row, and its facts are asked again, so a row turns grey when a fight began under the open menu.
+    internal void RedrawMenu(FollowerMenuItem? under)
+    {
+        if (!_menu.Visible || _menuEntity is not { } entity) return;
+        var (mind, canOpen) = MenuFacts?.Invoke(entity) ?? (false, true);
+        for (var i = 0; i < _menuRows.Count; i++)
+        {
+            var (item, row, _) = _menuRows[i];
+            var greyed = AreaFollowerPanelRules.RowState(item, mind, canOpen) == FollowerMenuRowState.Greyed;
+            _menuRows[i] = (item, row, greyed);
+            row.GetChild<AreaArtLabel>(0).Colour = greyed ? MenuGrey : item == under ? MenuBright : MenuWhite;
+        }
     }
 
     private void Choose(FollowerMenuItem item)

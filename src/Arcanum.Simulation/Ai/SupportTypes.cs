@@ -109,8 +109,10 @@ public interface IAiSupportWorld : IHostilityWorld
 {
     /// <summary>The support facts of an object <see cref="IHostilityWorld.Find"/> knows.</summary>
     AiSupportCritter Support(string id);
-    /// <summary>The follower list with followers of followers (0x441260), in its order.</summary>
+    /// <summary>The follower array of a critter (0x4411C0's list): who follows it directly, in join order.</summary>
     IReadOnlyList<string> Followers(string id);
+    /// <summary>The follower list with followers of followers (0x441260), in its order: the direct ones first, then each one's own tree.</summary>
+    IReadOnlyList<string> FollowerTree(string id);
     AiSupportParameters SupportParameters(string npc);
     /// <summary>The global "NPC fighting" switch (0x5B50CC), on in a normal game.</summary>
     bool NpcFighting { get; }

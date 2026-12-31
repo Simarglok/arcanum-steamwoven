@@ -22,7 +22,7 @@ ARC-WORLD-2148: the dialog's UW of such a speaker first runs the follow check wi
 
 ARC-WORLD-2118 (0x4D3760, 0x45EE30, 0x45DE90, 0x45E040): the followers of a companion travel with the hero when the viewer can move them (created critters, critters of the companion group; ARC-WORLD-2132: map NPCs a companion leads get a body template of their map row, are group companions the group drives toward their NPC leader, and arrive with a placement edit; ARC-WORLD-2161: one whose follow facts or home row do not read is carried by placement edits alone, as a visitor, instead of staying behind; ARC-WORLD-2177: one the scene draws nothing for is an undrawn companion of the group, so it follows its leader on the destination), and the hero's concealment (toggle, attack, join, leave, save) covers the whole follower tree.
 
-ARC-WORLD-2130: an NPC-led follower runs the original's loyalty step in the host (the follow check against its NPC leader, an unforced leave with the leader's charisma, JILTED and the refusal line); a leader of another map gives no step (NOT READY).
+ARC-WORLD-2130: an NPC-led follower runs the original's loyalty step in the host (the follow check against its NPC leader, an unforced leave with the leader's charisma, JILTED and the refusal line, said to that leader, ARC-AI-6890); a leader of another map gives no step (NOT READY).
 
 An NPC leader's charisma is ARC-WORLD-2117;
 

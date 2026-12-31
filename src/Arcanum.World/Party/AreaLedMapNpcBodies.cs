@@ -69,7 +69,7 @@ public sealed class AreaLedMapNpcBodies
                 .Select(c => c.Key.Entity!).ToHashSet(StringComparer.Ordinal);
             _ever = ever = (ObjectMark.Of(session), map, seeded);
         }
-        foreach (var follower in session.QueryParty().Followers.Select(f => f.Entity))
+        foreach (var follower in session.QueryParty().FollowersWithDead.Select(f => f.Entity))
             if (session.QueryCompanion(follower).Standing != CompanionStanding.Free) ever.Entities.Add(follower);
         // ARC-WORLD-2132: a map NPC that a companion of the hero leads is in the follower tree the change of place's move list walks (0x4D3760): it has a body of the group too, so it travels with the hero.
         foreach (var follower in AreaLedMapNpcs.HeroTree(session)) ever.Entities.Add(follower);

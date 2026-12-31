@@ -110,10 +110,10 @@ effects, and so do the waiting followers by the rule setting (ARC-WORLD-047, led
   map this run covers, else its step is kept as missed in the session and applied when the companions bind on a map that
   covers it (a map load, a transfer, the main map's window), and before any later step it gets, in the array or waiting (when
   they cannot be applied, the new step is kept with them, or skipped for a follower in the array, never applied out of order).
-  Death is the session's (`QueryNpcDead`: its life record or a seed that marks it dead, wherever it waits). Missed steps belong
+  Death is the session's (`QueryNpcDead`: its life record, or without one a seed that marks it dead, wherever it waits; [R6904-1](../research/ledger/ARC-WORLD-6904.md)). Missed steps belong
   to the NPC, not to its standing: one that leaves the party keeps them until its sheet can be read; a dead one never gets them
-  (a dead follower in the array still gets the new step, as the original's array loop has no death test, A5, and its missed
-  steps stay stored: no revival is modelled; were one added, they would have to be dropped or applied first).
+  and gets no new step either: the original's loop over the hero's follower tree (followers of followers too, [R6898-4](../research/ledger/ARC-AI-6898.md)) has no death test (A5) and needs none, because the death took the follower out of the array
+  ([R6896-1](../research/ledger/ARC-WORLD-6896.md)). Its missed steps stay stored and come before the first step after its raise; the steps of the time it lay dead are lost, as in the original.
 
 The conversation reads a levelled follower's level from the session. The smoke log prints `ARC-WORLD-036 follower-level`,
 `ARC-WORLD-047 level step kept` and `ARC-WORLD-047 missed level steps applied`.

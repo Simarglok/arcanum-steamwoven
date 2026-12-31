@@ -48,7 +48,8 @@ public sealed class SpellCensusRealDataTests
         (71, "Destroy", "Destroy"),
         (72, "Destroy", "Destroy"),
         (73, "Destroy", "Destroy"),
-        (74, "ObjFlag", "ObjFlag"),
+        // The NPC flag of the creature is taken on an NPC; the hero has no such field.
+        (74, "ObjFlag", ""),
         (75, "ObjFlag", "ObjFlag"),
         // 85 adds effect 145 with the cause injury (7), which the session refuses as a spell effect cause (EffectDomain.OwnCause).
         (85, "EffectNotSaved", ""),

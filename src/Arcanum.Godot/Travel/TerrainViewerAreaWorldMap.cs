@@ -395,12 +395,8 @@ public partial class TerrainViewerApp
         if (notes.AddForObject(plan.Info, x, y, name) && RecordTownNotes(session, town, notes)) GD.Print($"ARC-UI-103 town map {town} note \"{name}\" at ({x},{y})");
     }
 
-    // ARC-UI-093 (WM81): the companions the party says follow the PC and stand on this map, at their committed cells now (waiting and free companions are not
-    // followers); a companion away on another map has no place here.
-    private IReadOnlyList<(long X, long Y)> TownFollowerLocations() =>
-        _areaCompanions is { } group && _areaSession is { } session && group.Map.RuntimeMap == CurrentAreaMap
-            ? [.. group.Companions.Where(c => session.QueryCompanion(c.Entity).Standing == CompanionStanding.Following).Select(c => group.WorldCell(c.Speaker))]
-            : [];
+    private protected IReadOnlyList<(long X, long Y)> TownFollowerLocations() =>
+        _areaSession is { } session ? AreaTownFollowers.Cells(session, CurrentAreaMap, _areaCompanions, _aiHost) : [];
 
     // ARC-UI-092, WM89, WM107, WM108: Travel in the town map closes the window and walks the PC to the first waypoint like a ground click; the other waypoints are stacked in the same run (ARC-DEV-322).
     private protected void StartTownTravel()

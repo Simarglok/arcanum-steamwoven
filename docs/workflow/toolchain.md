@@ -1417,6 +1417,9 @@ Concurrent collection stays on: switching it off costs frame time (#3414) and is
 repaired runtime into the exported game; an SDK 10 export with `net8.0` targets carries 8.0.34. Runtime 10.0.16 holds both fixes
 named above. What broke, the cost and the recommendation: [feasibility trial](../research/dotnet10-feasibility.md).
 
+**Godot 4.8 trial (ARC-DEV-3865).** The project stays on 4.7.2. What 4.8 changes, breaks and repairs, and whether to
+switch: [trial](../research/godot-48-trial.md).
+
 ### Command environment (ARC-DEV-041)
 
 `./arcanum run` starts its command with `ARCANUM_QUEUE_TICKET` and `ARCANUM_QUEUE_KIND` (for nested runs) and:

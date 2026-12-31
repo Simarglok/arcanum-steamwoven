@@ -51,6 +51,20 @@ public sealed class AreaEducatorTests
     }
 
     [TestMethod]
+    public void ADeadPupilLearnsNothingUntilItIsRaised()
+    {
+        using var session = Session(SkillTraining.Master);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Critter(Pupil, new LifeFacts(), default)).Disposition);
+        Assert.AreEqual(0, AreaEducator.Teach(session, Sheet).Count);
+        var loaded = Sheet(Pupil)!.Value;
+        Assert.AreEqual(GameSessionFailure.NotInParty, session.TeachFollower(session.Version, loaded.Loaded, loaded.Modifiers).Failure);
+        Assert.AreEqual(SkillTraining.None, Melee(session));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Heal(session.Version, SessionLifeTarget.Critter(Pupil, new LifeFacts(), default), new LifeHeal { Full = true, Resurrect = true }).Disposition);
+        Assert.AreEqual(1, AreaEducator.Teach(session, Sheet).Count);
+        Assert.AreEqual(SkillTraining.Expert, Melee(session));
+    }
+
+    [TestMethod]
     [DataRow("TR 2 3", SkillTraining.Expert)]
     [DataRow("TR 2 2", SkillTraining.Apprentice)]
     [DataRow("TR 0 1", SkillTraining.None)]

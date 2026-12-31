@@ -280,13 +280,13 @@ public sealed class CompanionLoyaltyStateTests
         Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, SessionLifeTarget.Critter(Npc, new LifeFacts(), LifeState.Unharmed)).Disposition);
         var after = owner.QueryCompanion(Npc);
         Assert.AreEqual((CompanionStanding.Following, true, false), (after.Standing, after.Forced, after.Jilted));
-        CollectionAssert.AreEqual(new[] { "oid:other", Npc }, owner.QueryParty().Followers.Select(f => f.Entity).ToArray(), "re-appended at the end of the array");
+        CollectionAssert.AreEqual(new[] { "oid:other", Npc }, owner.QueryParty().FollowersWithDead.Select(f => f.Entity).ToArray(), "re-appended at the end of the order");
         Assert.IsNull(owner.QueryWaitTimer(Npc));
         Assert.AreEqual(0, owner.QueryParty().NonForcedFollowers, "a forced follower does not count against the max followers");
         // The saved state is one the restore admits: the same record and order come back.
         using var restored = GameSessionOwner.Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())), RestoreOptions()).Owner!;
         Assert.AreEqual(after, restored.QueryCompanion(Npc));
-        CollectionAssert.AreEqual(new[] { "oid:other", Npc }, restored.QueryParty().Followers.Select(f => f.Entity).ToArray());
+        CollectionAssert.AreEqual(new[] { "oid:other", Npc }, restored.QueryParty().FollowersWithDead.Select(f => f.Entity).ToArray());
     }
 
     [TestMethod]
@@ -299,7 +299,8 @@ public sealed class CompanionLoyaltyStateTests
         var order = owner.QueryParty().Followers.Select(f => f.Entity).ToArray();
         Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, SessionLifeTarget.Critter(Npc, new LifeFacts(), LifeState.Unharmed)).Disposition);
         Assert.AreEqual(follower, owner.QueryCompanion(Npc), "an unforced follower stays an unforced follower");
-        CollectionAssert.AreEqual(order, owner.QueryParty().Followers.Select(f => f.Entity).ToArray(), "a follower's death does not re-append it");
+        CollectionAssert.AreEqual(order, owner.QueryParty().FollowersWithDead.Select(f => f.Entity).ToArray(), "a follower's death does not re-append it");
+        CollectionAssert.AreEqual(new[] { "oid:other" }, owner.QueryParty().Followers.Select(f => f.Entity).ToArray(), "it is out of the array");
         var before = owner.QueryParty();
         Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, SessionLifeTarget.Critter("oid:free", new LifeFacts(), LifeState.Unharmed)).Disposition);
         Assert.AreEqual(CompanionStanding.Free, owner.QueryCompanion("oid:free").Standing);

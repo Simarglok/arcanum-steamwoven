@@ -131,7 +131,7 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return RejectPeace(GameSessionFailure.StaleVersion);
         // ARC-AI-1634: with a host for the exit script, the call is checked whole first (a script cuts the real run in two, at each setter call).
         // ARC-WORLD-2119 (0x4AA4A0): for the PC the original recurses over its whole follower tree (0x441260: the followers of followers too); an NPC gets NO_ATTACK when the chain of its leaders reaches a PC.
-        var npcs = request.Combatant.IsHero ? FollowerTreeOf(SessionEventKinds.PlayerEntity).ToArray() : [request.Combatant.Entity!];
+        var npcs = request.Combatant.IsHero ? _followers.TreeOf(SessionEventKinds.PlayerEntity).ToArray() : [request.Combatant.Entity!];
         GameSessionFailure Build(DangerPlan plan, List<SessionPeaceStep> into) => PlanStopAttacking(plan, npcs, 0, request.Facts, into);
         var refused = PreviewDanger(Build, cut: request.Facts.Values.Any(facts => facts.Interrupt is not null));
         if (refused != GameSessionFailure.None) return RejectPeace(refused);
@@ -225,7 +225,7 @@ public sealed partial class GameSessionOwner
         if (calm.Failure != GameSessionFailure.None) return calm.Failure;
         return plan.Then(plan.HookCount > queued, rest =>
         {
-            var followers = FollowerTreeOf(head.IsHero ? SessionEventKinds.PlayerEntity : head.Entity!).ToArray();
+            var followers = _followers.TreeOf(head.IsHero ? SessionEventKinds.PlayerEntity : head.Entity!).ToArray();
             foreach (var follower in followers)
             {
                 rest.Update(follower, record => record with

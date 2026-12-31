@@ -4,4 +4,4 @@ Every hardware, button and schematic art of the interface census has a kit part 
 
 ## Left
 
-No picture is left to draw. The rings under a hovered creature are not wired to the HD pack's frames ([#6872](https://github.com/Simarglok/arcanum-steamwoven/issues/6872)). Lettering for other languages waits for them ([#3314](https://github.com/Simarglok/arcanum-steamwoven/issues/3314)).
+No picture is left to draw. Lettering for other languages waits for them ([#3314](https://github.com/Simarglok/arcanum-steamwoven/issues/3314)).

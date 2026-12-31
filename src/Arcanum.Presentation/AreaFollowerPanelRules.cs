@@ -99,6 +99,7 @@ public static class AreaFollowerPanelRules
     /// A row's state (FP8, FP11): Wait is greyed when the follower is mind controlled (spell flag 0x8000000), Inventory when the follower cannot be
     /// opened (the test 0x575080); every other row, Character Sheet included, is always normal.
     /// </summary>
+    [OriginalFunction(0x56B970, OriginalFunctionScope.Partial)]
     public static FollowerMenuRowState RowState(FollowerMenuItem item, bool mindControlled, bool canOpenInventory) => item switch
     {
         FollowerMenuItem.Wait when mindControlled => FollowerMenuRowState.Greyed,

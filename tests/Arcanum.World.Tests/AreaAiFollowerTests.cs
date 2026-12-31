@@ -222,6 +222,13 @@ public sealed class AreaAiFollowerTests
         return (scene.Session, scene.Host, scene.Companion, Key(1), scene.Inventory);
     }
 
+    // The same scene for a talk whose speaker's state changes under it: the enemy (free) and the companion with their combat facts.
+    internal static (GameSessionOwner Session, AreaAiHost Host, AreaCombatHost Combat, AreaInventoryHost Inventory, (string Entity, AreaObjectKey Key) Free, (string Entity, AreaObjectKey Key) Companion) OpenTalkScene(RuleMode mode)
+    {
+        var scene = Open(healer: true, mode: mode);
+        return (scene.Session, scene.Host, scene.Combat, scene.Inventory, (scene.Enemy, Key(0)), (scene.Companion, Key(1)));
+    }
+
     // Steps the host frame by frame (50 ms) until the run of the NPC ends (a fidget run it then holds in combat mode counts as ended, ARC-COMBAT-4061); the notices it gave.
     private static List<AreaAiNotice> Run(AreaAiHost host, string npc)
     {
@@ -943,6 +950,38 @@ public sealed class AreaAiFollowerTests
         Assert.AreEqual((0, 0), (host.AlignmentOf(enemy), host.Find(enemy)?.Alignment), "an NPC with no effect keeps its stored alignment");
     }
 
+    // 0x4AE0A0 over 0x441260: who follows a companion counts for the hero's party with its level, and stands on the town map (0x566130).
+    [TestMethod]
+    public void An_npc_led_by_the_heros_companion_counts_in_the_heros_party_and_has_its_marker_on_the_town_map()
+    {
+        var (session, host, _, enemy, companion) = Open();
+        PartyStrength Heros() => MoraleRules.Party(host, Pc, session.Rules.Combat);
+        IReadOnlyList<(long X, long Y)> Markers(int map = 1) => AreaTownFollowers.Cells(session, map, null, host);
+        Assert.AreEqual(2, Heros().Size);
+        CollectionAssert.AreEqual(new[] { (13L, 21L) }, Markers().ToArray());
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, enemy, companion).Disposition);
+        CollectionAssert.AreEqual(new[] { companion, enemy }, host.FollowerTree(Pc).ToArray());
+        CollectionAssert.AreEqual(new[] { companion }, host.Followers(Pc).ToArray());
+        Assert.AreEqual(new PartyStrength(3, host.Find(Pc)!.Level + host.Find(companion)!.Level + host.Find(enemy)!.Level), Heros());
+        CollectionAssert.AreEqual(new[] { (13L, 21L), (10L, 20L) }, Markers().ToArray(), "in the order of the tree");
+        Assert.AreEqual(0, Markers(2).Count, "another map");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WaitParty(session.Version, enemy).Disposition);
+        Assert.AreEqual(2, Heros().Size, "one that waits left the array");
+        Assert.AreEqual(1, Markers().Count);
+    }
+
+    // 0x4A8940: the healer's targets hold who follows another companion, and its own follower.
+    [TestMethod]
+    public void A_companion_heals_who_follows_it()
+    {
+        var (session, host, _, enemy, companion) = Open(healer: true);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, enemy, companion).Disposition);
+        var life = host.FollowerLifeTargets().Single(target => target.Entity == enemy);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyDamage(session.Version, life, new LifeDamage { HitPoints = session.QueryLife(life).View!.Status.MaxHitPoints / 3 }).Disposition);
+        Assert.IsTrue(host.Heal(companion));
+        StringAssert.Contains(host.TraceOf(companion)!.Item, $"heal {enemy} ");
+    }
+
     // ARC-WORLD-1840 (#1322): an NPC leads followers as in the original: the host answers the direct leader (0x45DE00), the chain's player character (0x45DDA0) and the followers of any
     // critter, one faction holds a leader and its followers, and a leave of an NPC leader ends the follower's run as the hero's leave does.
     [TestMethod]
@@ -1198,9 +1237,9 @@ public sealed class AreaAiFollowerTests
     public void A_preset_of_a_hero_who_is_out_leaves_the_follower_only_its_AI_pass(bool unconscious, bool sleeping)
     {
         var scene = Open();
-        var words = new BroadcastKeywords([("stop", CompanionOrderType.BackOff)]) { Presets = ["#stop"] };
+        var words = new BroadcastKeywords([("stop", CompanionOrderType.BackOff)]) { Presets = ["", "", "", "", "#stop", ""] };
         var voice = new AreaOrderVoice(_ => (AreaBroadcastKeywordsStatus.Ready, words, ""), _ => (AreaSleepFilterStatus.Ready, new SleepSpeechFilter("z", []), ""));
-        var spoken = voice.Speak("module", new(CompanionOrderType.BackOff, CompanionOrderAddressing.All, []), unconscious, sleeping, _ => null).Request!;
+        var spoken = voice.Speak("module", new(CompanionOrderType.BackOff, CompanionOrderAddressing.All, []), unconscious, sleeping, CompanionOrderRuleProfile.Original, _ => null).Request!;
         var facts = new CompanionOrderFacts(scene.Companion, "companion", 1, false, Consent(50), Combat: scene.Host.OrderFacts(scene.Companion));
         var outcome = AreaCompanionOrders.Send(scene.Session, spoken with { Followers = [facts] }, scene.Host).Outcomes.Single();
         Assert.AreEqual(CompanionOrderEffect.NoOrder, outcome.Effect);
@@ -2659,6 +2698,16 @@ public sealed class AreaAiFollowerTests
     }
 
     [TestMethod]
+    public void A_dead_companion_has_no_share_in_the_draw_of_the_comment_and_is_not_in_the_party_the_flee_test_counts()
+    {
+        var (session, host, _, _, companion) = Open();
+        CollectionAssert.AreEqual(new[] { companion }, host.Followers(AiSchedulerRules.Pc).ToArray());
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Critter(companion, new LifeFacts(), LifeState.Unharmed)).Disposition);
+        Assert.IsTrue(Enumerable.Range(0, 100).All(_ => host.AttackEnded(HitFacts()) is null));
+        Assert.AreEqual(0, host.Followers(AiSchedulerRules.Pc).Count);
+    }
+
+    [TestMethod]
     public void A_hit_that_takes_a_follower_from_a_fifth_of_its_hit_points_or_more_to_below_makes_it_say_the_near_death_line()
     {
         var (_, host, _, enemy, companion) = Open();
@@ -2714,6 +2763,29 @@ public sealed class AreaAiFollowerTests
         StringAssert.Contains(host.TraceOf(companion)!.Event, "Complain Good");
         CollectionAssert.AreEqual(new[] { (companion, new LoyaltyLines(4900, 4999), (string?)enemy) }, barked.Where(b => b.Speaker == companion).ToArray());
         Assert.AreEqual(0, floated.Count, "not the PC-listener path");
+    }
+
+    // R6900-1 (0x414370 → 0x4AD800): the follower the hero talks with says no upset line to its NPC leader; without the talk it can.
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Original, false)]
+    public void The_upset_line_to_an_npc_leader_is_said_out_of_a_talk_and_not_in_one(RuleMode mode, bool talks)
+    {
+        var opened = Open(companionAlignment: 5, dialogPartner: talks ? Entity(1) : null, mode: mode);
+        var (session, host, _, enemy, companion) = opened;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, companion, enemy).Disposition);
+        var canSpeak = new AreaCanSpeak(() => session, () => opened.Combat, () => host, _ => false);
+        var free = new List<bool>();
+        host.AiBarks = (speaker, lines, listener) =>
+        {
+            if (speaker != companion || lines != new LoyaltyLines(4900, 4999)) return;
+            Assert.AreEqual(enemy, listener);
+            free.Add(canSpeak.LineFree(session, new AreaSpeaker(1, Npc(1, CompanionCell, alignment: 5), 0, 0, 0), listener, refusesFightOrFlee: false));
+        };
+        host.SpellAttacked(enemy, Pc);
+        CollectionAssert.AreEqual(new[] { !talks }, free, host.TraceOf(companion)?.Event);
     }
 
     // ARC-AI-1677 (AC2, 0x413A90): the refusal range of each reason the hit's follow check can give. The check ignores the follower limit and refuses facts that name another leader, so
@@ -3157,6 +3229,28 @@ public sealed class AreaAiFollowerTests
         var accepted = OpenLed(Follow(0, 2000, 2000, 1000), charisma: 19);
         Assert.AreEqual(FollowConsent.Accepted, accepted.Scene.Host.NpcLoyaltyStep(accepted.Enemy, accepted.Companion, forced: false));
         Assert.AreEqual(accepted.Companion, accepted.Scene.Host.Leader(accepted.Enemy));
+    }
+
+    // 0x4AC380 gives 0x413A90 and the float callback the follower as speaker and its leader, whoever that is, as listener.
+    [TestMethod]
+    public void The_refusal_line_of_a_follower_that_leaves_an_npc_leader_is_said_to_that_leader()
+    {
+        (List<(string Speaker, LoyaltyLines Lines, string? Listener)> Barked, string Follower, string Leader) Step(int charisma, bool paralysed = false)
+        {
+            var (scene, follower, leader) = OpenLed(Follow(50, 2000, 2000, 1000), charisma: charisma);
+            var barked = new List<(string Speaker, LoyaltyLines Lines, string? Listener)>();
+            var toHero = Listen(scene);
+            scene.Host.AiBarks = (speaker, lines, listener) => barked.Add((speaker, lines, listener));
+            if (paralysed) scene.Session.WriteObjectFlag(scene.Session.Version, follower, SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag, true);
+            Assert.AreEqual(FollowConsent.Dislike, scene.Host.NpcLoyaltyStep(follower, leader, forced: false));
+            Assert.AreEqual(0, toHero.Count, "not the path whose listener is the hero");
+            return (barked, follower, leader);
+        }
+
+        var left = Step(charisma: 19);
+        CollectionAssert.AreEqual(new[] { (left.Follower, new LoyaltyLines(1800, 1899), (string?)left.Leader) }, left.Barked);
+        Assert.AreEqual(0, Step(charisma: 20).Barked.Count, "an extraordinary leader keeps it: no line");
+        Assert.AreEqual(0, Step(charisma: 19, paralysed: true).Barked.Count, "an inactive follower leaves in silence");
     }
 
     [TestMethod]
