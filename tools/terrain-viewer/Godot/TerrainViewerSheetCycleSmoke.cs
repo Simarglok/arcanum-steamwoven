@@ -145,14 +145,25 @@ public partial class ViewerToolsApp
                 Require(given && follow is { Ordered: true, Route.Status: RouteFollowStatus.Following }, $"{entity} is on its way: {follow.Route.Status}");
             }
             bool Ordered(string entity) => _areaCompanions!.Companions.Single(c => c.Entity == entity).Follow.Ordered;
-            if (SheetOpen) EndSheet();
-            Send(order[0]); Send(order[1]);
-            OpenFollowerSheet(order[0]);
-            Require(SheetOpen && !Ordered(order[0]), "the follower whose sheet opened stops");
-            Require(Ordered(order[1]), "the other one walks on");
-            Send(order[1]);
-            await ClickAsync(At(true), At(true));
-            Require(_sheetNpc?.Entity == order[1] && !Ordered(order[1]), "the follower the arrow leads to stops");
+            var aiBefore = _aiForSmoke;
+            try
+            {
+                // Without an AI host the open ends the companion's walk itself; with one, as in play, the host does.
+                foreach (var ai in new[] { false, true })
+                {
+                    _aiForSmoke = ai;
+                    if (SheetOpen) EndSheet();
+                    Require(AreaAiHostNow() is not null == ai, $"the AI host is {(ai ? "there" : "off")}");
+                    Send(order[0]); Send(order[1]);
+                    OpenFollowerSheet(order[0]);
+                    Require(SheetOpen && !Ordered(order[0]), $"the follower whose sheet opened stops, AI host {ai}");
+                    Require(Ordered(order[1]), $"the other one walks on, AI host {ai}");
+                    Send(order[1]);
+                    await ClickAsync(At(true), At(true));
+                    Require(_sheetNpc?.Entity == order[1] && !Ordered(order[1]), $"the follower the arrow leads to stops, AI host {ai}");
+                }
+            }
+            finally { _aiForSmoke = aiBefore; if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; } }
 
             // 2. A waiting follower is outside the array: no arrows on its sheet, and the others do not come to it.
             Require(session.WaitParty(session.Version, order[1]).Disposition == GameSessionDisposition.Changed, "the second follower waits");

@@ -3126,9 +3126,12 @@ public sealed class AreaAiFollowerTests
 
         Assert.IsTrue(host.StartSpreadOut(companion), host.TraceOf(companion)?.Perform);
         var spread = host.RunsOf(companion).Single();
-        Assert.AreEqual(SessionGoalFailure.None, session.ReplaceGoalFrames(spread.Handle, [spread.Bottom with { Path = [CompanionCell with { X = CompanionCell.X + 1 }] }]), "it walks the follower");
-        host.InterruptForSheet(companion);
-        Assert.AreEqual(GoalType.SpreadOut, host.RunsOf(companion).Single().Bottom.Goal, "left running");
-        Assert.HasCount(2, walks.Ended, "and its walk goes on");
+        foreach (var given in new[] { 0, 1 }) // before its one step is given, and after
+        {
+            Assert.AreEqual(SessionGoalFailure.None, session.ReplaceGoalFrames(spread.Handle, [spread.Bottom with { Path = [CompanionCell with { X = CompanionCell.X + 1 }], PathIndex = given }]), "it walks the follower");
+            host.InterruptForSheet(companion);
+            Assert.AreEqual(GoalType.SpreadOut, host.RunsOf(companion).Single().Bottom.Goal, "left running");
+            Assert.HasCount(2, walks.Ended, $"and its walk goes on, steps given {given}");
+        }
     }
 }

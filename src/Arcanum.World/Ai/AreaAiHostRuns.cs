@@ -405,7 +405,8 @@ public sealed partial class AreaAiHost
     public void InterruptForSheet(string npc)
     {
         InterruptOwner(npc, SheetInterruptLevel);
-        if (!WalkGoesOn(npc)) _scene.Shared.Followers?.EndWalk(npc);
+        // The path alone is asked, not whether steps are left: the last step may be given and not yet begun.
+        if (!RunsOf(npc).Any(run => !run.Done && run.Frames.Any(frame => !frame.Path.IsDefaultOrEmpty))) _scene.Shared.Followers?.EndWalk(npc);
     }
 
     /// <summary>The level of the sheet's interrupt.</summary>
