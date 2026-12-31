@@ -586,6 +586,7 @@ Arcanum.Simulation,PlaceOnce,,pending,
 Arcanum.Simulation,PlanItemSpell,,pending,
 Arcanum.Simulation,PlanWalk,,pending,
 Arcanum.Simulation,PleaseMoveNode,,exempt,host
+Arcanum.Simulation,PortraitText,,exempt,reference
 Arcanum.Simulation,PurgeEnemies,,exempt,reference
 Arcanum.Simulation,QueueRefused,,pending,
 Arcanum.Simulation,Raise,,pending,
@@ -760,6 +761,7 @@ Arcanum.TerrainViewer,HotkeySlotClicked,,pending,
 Arcanum.TerrainViewer,HoverCombatPanel,,pending,
 Arcanum.TerrainViewer,HoverPortrait,,pending,
 Arcanum.TerrainViewer,InventoryItemPicked,,exempt,host
+Arcanum.TerrainViewer,IssueAreaOrder,,exempt,host
 Arcanum.TerrainViewer,ItemAimClick,,pending,
 Arcanum.TerrainViewer,ItemAimInventoryPick,,exempt,host
 Arcanum.TerrainViewer,ItemAimPick,,pending,
@@ -824,6 +826,7 @@ Arcanum.TerrainViewer,RouteQuickSaveOverWindow,,pending,
 Arcanum.TerrainViewer,RouteSkillKey,,exempt,host
 Arcanum.TerrainViewer,RunMapEnteredSteps,,pending,
 Arcanum.TerrainViewer,SayFollowerLine,,exempt,host
+Arcanum.TerrainViewer,SayTypedLine,,exempt,host
 Arcanum.TerrainViewer,SchematicSlotEntry,,pending,
 Arcanum.TerrainViewer,ScrollLimitDistance,,pending,
 Arcanum.TerrainViewer,SetNoteText,,exempt,host

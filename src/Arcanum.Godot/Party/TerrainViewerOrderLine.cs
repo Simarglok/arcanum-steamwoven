@@ -71,6 +71,13 @@ public partial class TerrainViewerApp
         IssueAreaOrder("Enter", new(CompanionOrderType.None, CompanionOrderAddressing.Text, [], Tile: PointerCell()) { Text = text, Target = OrderTarget(HoveredKeyNow) });
     }
 
+    /// <summary>OL2: the PC's own text is floated over the PC before anybody reads it (callback 0x5FDC88 of 0x4C31A0); of the typed line only so far.</summary>
+    private void SayTypedLine(string text)
+    {
+        _orderLineLastSent = text;
+        Bubble(HeroFloater, text);
+    }
+
     /// <summary>The hero's state for the speech-state table (0x4F6B70): unconscious (0x45D800) or asleep (0x45D870, the session's overlay of the hero's critter flag 0x1000; the hero has no stored flags).</summary>
     private (bool Unconscious, bool Sleeping) HeroSpeechState() => _areaSession is { } session
         ? (session.QueryHeroLife()?.Status.IsUnconscious == true, (session.QueryObjectFlags(SessionSpellCaster.Hero).Critter(0) & SessionSpellCaster.SleepingCritterFlag) != 0)

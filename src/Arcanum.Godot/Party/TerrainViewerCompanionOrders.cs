@@ -94,8 +94,7 @@ public partial class TerrainViewerApp
             return null;
         }
         request = spoken.Request;
-        // OL2: the PC's own text is floated over the PC first (callback 0x5FDC88 of 0x4C31A0); of the typed line only so far.
-        if (typed) { _orderLineLastSent = spoken.Text; Bubble(HeroFloater, spoken.Text!); }
+        if (typed) SayTypedLine(spoken.Text!);
         if (_areaSession is not { } session || _areaCompanions is not { } group || _conversationHost is not { } host
             || _worldActor.Session is not AreaGridSession pc)
         {

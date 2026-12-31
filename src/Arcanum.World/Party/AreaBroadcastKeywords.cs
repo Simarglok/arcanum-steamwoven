@@ -1,5 +1,6 @@
 using Arcanum.Data.Content;
 using Arcanum.Data.Messages;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Party;
 
 namespace Arcanum.World;
@@ -17,6 +18,7 @@ public static class AreaBroadcastKeywords
     public const string BroadcastPath = "mes/broadcast.mes", RulesPath = "rules/broadcastrules.mes";
 
     /// <summary>The words and their types from the two parsed files (synthetic or real); a message that does not decode is read as empty.</summary>
+    [OriginalFunction(0x4C3B90, OriginalFunctionScope.Partial)]
     public static BroadcastKeywords Parse(MesFile broadcast, MesFile rules)
     {
         ArgumentNullException.ThrowIfNull(broadcast); ArgumentNullException.ThrowIfNull(rules);
