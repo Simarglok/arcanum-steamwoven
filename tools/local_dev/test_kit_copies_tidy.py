@@ -12,7 +12,7 @@ import time
 import unittest
 import unittest.mock
 
-from tools.local_dev import kit_copies_tidy, local_audit
+from tools.local_dev import kit_copies_tidy, local_audit, protected_data
 from tools.steamwoven_ui.kit import bake, kit_copies, kit_install
 
 DAY = 86400.0
@@ -140,9 +140,28 @@ class KitCopiesTidyTests(unittest.TestCase):
         self.put(self.root / "backup-mine/masters/plate.a.png", "now plate.a")
         code, text = self.run_tidy(4000, True, {str(self.root / "backup-pre-ARC-UI-3/masters/plate.a.png")}, {"backup-pre-ARC-UI-4"})
         self.assertEqual((code, self.copies()), (0, sorted([*names, broken, "backup-mine"])), text)
-        for reason in ("never touched", "holds a folder other-service", "no copy of the kit's folders", "in use:", "a tracked file names it", "holds a link", "not complete", "skipped backup-mine"):
+        for reason in ("old-masters/ (copy of one run", "is protected (", "holds masters/other-service/, which is protected (", "no copy of the kit's folders", "in use:", "a tracked file names it", "holds a link", "not complete", "skipped backup-mine"):
             self.assertIn(reason, text)
         self.assertTrue((self.root / "backup of me/masters/plate.a.png").is_file())
+
+    def test_protected_data_stays_when_it_came_after_the_plan(self) -> None:  # ARC-DEV-6941
+        name = self.partial("ARC-UI-7", 0, {"masters/plate.a.png": "now plate.a"})
+        judge = kit_copies_tidy._judge
+
+        def late(copy, *rest) -> None:
+            judge(copy, *rest)
+            self.put(copy.path / "other-service/a.png", "x")
+        with unittest.mock.patch.object(kit_copies_tidy, "_judge", late):
+            code, text = self.run_tidy(20, True)
+        self.assertEqual(1, code)
+        self.assertIn("holds other-service/, which is protected (", text)
+        self.assertTrue((self.root / name / "masters/plate.a.png").is_file())
+
+    def test_it_refuses_without_the_protected_list(self) -> None:
+        name = self.partial("ARC-UI-7", 0, {"masters/plate.a.png": "now plate.a"})
+        with unittest.mock.patch.object(protected_data, "LIST_PATH", self.main / "none.json"), self.assertRaises(protected_data.ProtectedDataError):
+            self.run_tidy(20, True)
+        self.assertEqual(self.copies(), [name])
 
     def test_it_refuses_without_lsof_and_waits_for_an_install(self) -> None:
         self.partial("ARC-UI-7", 0, {"masters/plate.a.png": "now plate.a"})

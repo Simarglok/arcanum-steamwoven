@@ -7,8 +7,9 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
-from tools.local_dev import tidy
+from tools.local_dev import protected_data, tidy
 from tools.steamwoven_ui import image_archive
 
 
@@ -235,6 +236,39 @@ class TaskAndScratchTests(unittest.TestCase):
     def test_task_refuses_a_loose_backup_file(self):
         put(self.work / "T1/backup-kit.zip")
         self.refused("holds backup-kit.zip (a backup is never deleted)")
+
+    def test_task_refuses_protected_data(self):  # ARC-DEV-6941
+        put(self.archive / "T1/a.png")
+        for name, said in {"other-service": "holds other-service/", "a/b/Other-Service": "holds a/b/Other-Service/"}.items():
+            put(self.work / "T1" / name / "a.png")
+            self.assertEqual((0, True), (self.task()[0], self.task()[1][0].startswith("REFUSED task T1")))
+            self.refused(said + ", which is protected (")
+            shutil_rm(self.work / "T1")
+        holder, whole = "ARC-UI-" + "2486", "ARC-UI-" + "6651"  # a quoted task code in a tracked file would hold local-sweep back from its folders
+        put(self.work / holder / "Icons/a.txt")
+        put(self.work / whole / "a.txt")
+        for task, said in {holder: "holds Icons/, which is protected (", whole: "MB stays): is protected ("}.items():
+            code, lines = self.task(task, apply=True, strict=True)
+            self.assertEqual(1, code, lines)
+            self.assertIn(said, "\n".join(lines))
+            self.assertTrue(any((self.work / task).rglob("a.txt")))
+
+    def test_task_looks_for_protected_data_again_before_the_removal(self):
+        put(self.work / "T1/log.txt")
+        size_of = tidy.size_of
+
+        def late(path):
+            put(self.work / "T1/other-service/a.txt")
+            return size_of(path)
+        with mock.patch.object(tidy, "size_of", late):
+            self.assertEqual(1, self.task(apply=True, strict=True)[0])
+        self.assertTrue((self.work / "T1/other-service/a.txt").is_file())
+
+    def test_task_refuses_without_the_list(self):
+        put(self.work / "T1/log.txt")
+        with mock.patch.object(protected_data, "LIST_PATH", self.base / "none.json"), self.assertRaises(protected_data.ProtectedDataError):
+            self.task(apply=True)
+        self.assertTrue((self.work / "T1/log.txt").is_file())
 
     # candidate sets (ARC-DEV-5388) -----------------------------------------------------------------------------------
     @property

@@ -1,0 +1,18 @@
+{
+  "comment": "ARC-DEV-6941: working data no clean-up command removes or moves (docs/workflow/local-data.md#protected-working-data-arc-dev-6941). Only the owner's word changes this list. 'names': a file or folder of this name at any depth of local/. 'paths': below local/ of the main checkout. Protected are the entry, all below it, and the folder that holds it from going whole.",
+  "names": [
+    {"name": "other-service", "why": "the owner's hand-made pictures from another service; many exist nowhere else"}
+  ],
+  "paths": [
+    {"path": "font-pilot/restricted", "why": "font files of the font pilot, which the project may not distribute"},
+    {"path": "steamwoven-ui/archive/ARC-UI-6201/last-try", "why": "pictures and notes of the task's last try, kept for the owner"},
+    {"path": "steamwoven-ui/backup-pre-2026-12-25-old-masters", "why": "old masters that exist nowhere else"},
+    {"path": "steamwoven-ui/work/ARC-UI-2486/grok", "why": "kept by the owner at the clean-up of 2027-01-01"},
+    {"path": "steamwoven-ui/work/ARC-UI-2486/icons", "why": "kept by the owner at the clean-up of 2027-01-01"},
+    {"path": "steamwoven-ui/work/ARC-UI-2486/m514", "why": "kept by the owner at the clean-up of 2027-01-01"},
+    {"path": "steamwoven-ui/work/ARC-UI-2486/other-service", "why": "hand-made pictures from another service, 105 of them nowhere else on 2027-01-01"},
+    {"path": "steamwoven-ui/work/ARC-UI-2486/refs-extra", "why": "kept by the owner at the clean-up of 2027-01-01"},
+    {"path": "steamwoven-ui/work/ARC-UI-2486/tools", "why": "kept by the owner at the clean-up of 2027-01-01"},
+    {"path": "steamwoven-ui/work/ARC-UI-6651", "why": "the owner's own picture and what was made from it"}
+  ]
+}

@@ -3,7 +3,7 @@
 Dry run by default. --apply renames each listed path to local/trash/<same relative path> and adds one row to
 local/trash/MANIFEST.tsv; the image registry then notes the rows of moved images. A rename never copies and never leaves the disk; nothing is ever deleted (R10). The end of a
 task is the closing of its GitHub issue; a period runs from the later of that and the newest write below the path.
-A path stays when it is open in a process, named by an open issue, an open workspace or a tracked file, or cannot be
+A path stays when it is or holds protected data (ARC-DEV-6941, protected_data.json), is open in a process, named by an open issue, an open workspace or a tracked file, or cannot be
 judged. work/<TASK> is not handled here: `./arcanum tidy --task` removes it (T1, which replaced R1).
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ import subprocess
 import time
 from typing import Callable
 
-from tools.local_dev import local_audit, tidy
+from tools.local_dev import local_audit, protected_data, tidy
 from tools.steamwoven_ui import image_archive
 
 DAY = 86400
@@ -38,8 +38,8 @@ TASK_CODE = re.compile(r"ARC-[A-Z]+-(\d+)(?:-[A-Za-z0-9]+)?")
 TASK_FOLDER = re.compile(r"(?:arc-[a-z]+-(\d+)(?:-.*)?|res(\d{4,}))", re.IGNORECASE)
 ISSUE_IN_NAME = re.compile(r"(?<!\d)\d{4,}(?!\d)")
 CODES_ARE_ISSUES_SINCE = "2026-11-12"  # an older code is no issue number (docs/workflow/task-naming.md)
-# The inventory lists every folder it once saw and the audit rules only class them: neither reads the data.
-NOT_READERS = ("docs/workflow/local-data.md", "tools/local_dev/local_audit_rules.json")
+# The inventory lists every folder it once saw, the audit rules only class them and the protected list is checked by itself: none reads the data.
+NOT_READERS = ("docs/workflow/local-data.md", "tools/local_dev/local_audit_rules.json", "tools/local_dev/protected_data.json")
 RENAME_EXCL = 0x4  # <sys/stdio.h> of macOS
 
 
@@ -71,6 +71,7 @@ class World:
     workspaces: tuple[str, ...]  # folder and branch name of every existing worktree
     tracked: Callable[[set[str]], str]  # the lines of tracked files that hold one of the needles
     open_paths: Callable[[], set[str] | None] = tidy.open_paths
+    protected: protected_data.ProtectedData = field(default_factory=protected_data.load)  # raises when the list cannot be used
 
 
 @dataclass(frozen=True)
@@ -267,6 +268,8 @@ def _closed(item: Item, world: World) -> tuple[str, float]:
 def _refusal(item: Item, local: Path, world: World, tracked: str, accepted: set[str], registry: bool) -> str:
     if not _plain(local, item.rel):
         return "a link is on the way or the path itself is one"
+    if held := world.protected.reasons(local, item.rel):
+        return "; ".join(held)
     if item.rel.startswith(UI + "/") and not registry:
         return "the image registry cannot be read"
     for number, text in world.open_issue_texts.items():
@@ -429,6 +432,9 @@ def apply_moves(main: Path, plan: Plan, world: World, now: float) -> tuple[list[
             if (not _plain(local, rel) or usage.unreadable or str(source).casefold() in _ancestors(held)
                     or now - usage.last_write < RULE_DAYS[move.item.rule] * DAY):
                 lines.append(f"kept local/{rel}: changed or opened just before the move")
+                continue
+            if protected := world.protected.reasons(local, rel):
+                lines.append(f"kept local/{rel}: {'; '.join(protected)}")
                 continue
             with _uninterrupted():
                 try:
