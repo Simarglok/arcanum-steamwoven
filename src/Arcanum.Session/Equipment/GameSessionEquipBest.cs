@@ -396,8 +396,7 @@ public sealed partial class GameSessionOwner
     /// original's one stack a critter field names).</summary>
     internal EquipmentChooser HeroChooser()
     {
-        var state = _life.Hero!.Value.State;
-        var snapshot = _hero!.Stats.Query(new(0, state.PoisonLevel, state.Conditions.HasFlag(LifeConditions.CrippledLegsBoth))).Snapshot!;
+        var snapshot = _heroStats.Now()!;
         var skills = HeroSkills();
         return new EquipmentChooser
         {

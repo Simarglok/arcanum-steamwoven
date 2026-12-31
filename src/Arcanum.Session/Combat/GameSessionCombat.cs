@@ -654,11 +654,7 @@ public sealed partial class GameSessionOwner
         return LifeRules.Evaluate(state, HeroLifeFacts(state));
     }
 
-    private int HeroStat(CharacterStat stat)
-    {
-        var state = _life.Hero!.Value.State;
-        return _hero!.Stats.Query(new(0, state.PoisonLevel, state.Conditions.HasFlag(LifeConditions.CrippledLegsBoth), SpeedShift: HeroTempusFugitShift())).Snapshot!.GetEffective(stat);
-    }
+    private int HeroStat(CharacterStat stat) => _heroStats.Now()!.GetEffective(stat);
 
     private bool CanAdvanceRoundClock()
     {

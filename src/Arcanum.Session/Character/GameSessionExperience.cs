@@ -373,7 +373,7 @@ public sealed partial class GameSessionOwner
         Func<int, int, int>? spend = null;
         if (_advancement.Rules is { } rules && rules.Scheme(schemeNumber) is { } scheme)
         {
-            var modifiers = AdvancementDomain.HeroModifiers(_hero!, _effects, life.PoisonLevel, HeroInnateRules());
+            var modifiers = AdvancementDomain.HeroModifiers(_hero!, _effects, _heroStats.Context(life), HeroInnateRules());
             spend = (level, unspent) =>
             {
                 var outcome = AutoLevelRules.Apply(sheet with { Level = level, UnspentPoints = unspent }, modifiers, scheme, null, npc: false,

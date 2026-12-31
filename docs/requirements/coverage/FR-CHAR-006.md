@@ -10,7 +10,7 @@ an NPC has no background.
 
 A created item keeps its complexity on drop, pickup, transfer to an NPC and in the save (ARC-WORLD-083, schema 41, checked against the exe MC1), so an assembly product refused to a Technophobia stays unavailable to them on the ground.
 
-The background can be chosen at creation and the session sets its effect; the mage backgrounds 62 to 65 move magick points (ARC-MAGIC-028) and 66 to 68 the four primary stats by the tile and light at the hero (ARC-SKILLS-4006, BG6).
+The background can be chosen at creation and the session sets its effect; the mage backgrounds 62 to 65 move magick points (ARC-MAGIC-028) and 66 to 68 the four primary stats by the tile and light at the hero (ARC-SKILLS-4006, BG6); every reader of the hero's stats sees it: the fight, the maxima, the skills, the dialogs, the buying of points and the creation (ARC-SKILLS-6861).
 
 The Educator background (51) teaches the followers (ARC-SKILLS-5772, [FR-CHAR-018](FR-CHAR-018.md)).
 

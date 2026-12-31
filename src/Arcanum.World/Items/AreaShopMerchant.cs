@@ -179,6 +179,7 @@ public sealed class AreaShopSession : IDisposable
         refused = null;
         var shopMap = new SessionMapId(map.RuntimeMap);
         if (owner.QueryActor().Map != shopMap) { refused = $"the session's actor is on runtime map {owner.QueryActor().Map.RuntimeMap}, not the shop map's {map.RuntimeMap}"; return null; }
+        owner.PlaceHeroOn(AreaCreationGround.Ground);
         var attached = owner.AttachMapInventory(shopMap, map.Inventory.Seed);
         if (attached.Disposition == GameSessionDisposition.Rejected) { refused = $"the shop map's inventory did not attach ({attached.Failure})"; return null; }
         // 0x4C0F50 (R6): the merchant forgets meeting the PC.

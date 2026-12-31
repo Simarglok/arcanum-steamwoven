@@ -100,7 +100,7 @@ public sealed class AreaHeroGround
         ArgumentNullException.ThrowIfNull(aptitude);
         ArgumentNullException.ThrowIfNull(art);
         var adjustment = aptitude.GetValueOrDefault(((long)cell.X >> 6, (long)cell.Y >> 6));
-        if (!art.TryGetValue((cell.X, cell.Y), out var tile)) return new(adjustment);
+        if (!art.TryGetValue((cell.X, cell.Y), out var tile)) return new(adjustment, Known: false);
         var (outdoor, nature) = tiles is not null ? tiles.MageGround(tile) : (TileSoundTable.IsOutdoor(tile), false);
         return new(adjustment, outdoor, nature, tiles?.IsWater(tile) ?? false);
     }

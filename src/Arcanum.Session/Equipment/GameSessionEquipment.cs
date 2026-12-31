@@ -641,7 +641,7 @@ public sealed partial class GameSessionOwner
     private SessionItemFacts CarriedFacts(string entity, int complexity = 0) => new(HeldKind(entity)!.Value, 0, complexity, -1, null, []);
 
     private int HeroAptitude() =>
-        Math.Clamp(_hero!.Stats.Query(HeroStatContext()).Snapshot!.GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
+        Math.Clamp(_heroStats.Now()!.GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
 
     /// <summary>The hero as a wearer: race, gender, aptitude, the crippled arms of its life state, (ARC-WORLD-069) the Magick Allergy
     /// background and (ARC-MAGIC-5530, EQ1) whether its spell flags hold a polymorph or a "body of" form, which wears nothing. The hero has no unique art.</summary>

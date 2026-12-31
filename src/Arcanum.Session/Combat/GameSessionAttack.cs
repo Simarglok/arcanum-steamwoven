@@ -937,8 +937,7 @@ public sealed partial class GameSessionOwner
     }
 
     // The stats an attack reads of the hero in the life state <paramref name="state"/>.
-    private CharacterStatsSnapshot HeroAttackStats(LifeState state) =>
-        _hero!.Stats.Query(new(0, state.PoisonLevel, state.Conditions.HasFlag(LifeConditions.CrippledLegsBoth), SpeedShift: HeroTempusFugitShift())).Snapshot!;
+    private CharacterStatsSnapshot HeroAttackStats(LifeState state) => _heroStats.In(state);
 
     /// <summary>ARC-RENDER-3362: the perception of <see cref="QueryHeroAttack"/>'s combatant, or null for a session without a hero. The AI asks for it with every look at
     /// the hero, many times a frame, and needs none of the rest of the attack (skills, equipment, resistances).</summary>

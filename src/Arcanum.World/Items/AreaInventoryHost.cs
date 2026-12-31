@@ -827,10 +827,7 @@ public sealed class AreaInventoryHost
     /// without a hero or a living record, or when the stats do not read.</summary>
     internal static int? HeroSpeed(GameSessionOwner session)
     {
-        if (session.QueryHero() is null || session.QueryHeroLife() is not { } life) return null;
-        var state = life.Record.State;
-        var query = session.QueryHeroStats(session.HeroStatContext(state.PoisonLevel, state.Conditions.HasFlag(LifeConditions.CrippledLegsBoth)));
-        return query?.Snapshot is { } stats ? stats.GetEffective(CharacterStat.Speed) : null;
+        return session.QueryHeroStats()?.GetEffective(CharacterStat.Speed);
     }
 
     /// <summary>The window's lines: the PC's list in order and, for <paramref name="holder"/> on <paramref name="runtimeMap"/>,

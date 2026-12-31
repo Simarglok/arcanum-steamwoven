@@ -90,7 +90,10 @@ public sealed class AreaHeroKnockdownHost
     public bool FellDown => _knockdown.Stage == AreaKnockdownStage.Down;
 
     /// <summary>The hero lies dead: the last step of its dying goal (0x42FF40) gave its body the flat flag (0x4), which being brought back takes away at once (0x4B58C0). A knocked-out hero lies upright.</summary>
-    public bool LiesFlat => FellDown && _live.Session?.QueryHeroLife()?.Status.IsDead == true;
+    public bool LiesFlat => FellDown && Died;
+
+    // Dead by damage: a hero the place alone reads as dead stands where it is (LifeStatus.DeadOnlyHere).
+    private bool Died => _live.Session?.QueryHeroLife()?.Status is { IsDead: true, DeadOnlyHere: false };
 
     /// <summary>The hero stands on its feet: nothing falls, lies or gets up.</summary>
     public bool StandsUp => !_knockdown.Lying;
@@ -98,7 +101,7 @@ public sealed class AreaHeroKnockdownHost
     /// <summary>
     /// The dead hero's fall has not ended yet, so its pool of blood waits for it. A hero raised under its fall waits no more: the original's dying goal goes on over the raise and leaves the pool (ledger BP11); it ends early here.
     /// </summary>
-    public bool DyingPending => _live.Session?.QueryHeroLife()?.Status.IsDead == true && _knockdown.Stage is AreaKnockdownStage.Standing or AreaKnockdownStage.Falling;
+    public bool DyingPending => Died && _knockdown.Stage is AreaKnockdownStage.Standing or AreaKnockdownStage.Falling;
 
     /// <summary>The hero lies or is down in the session: it takes no world command.</summary>
     // ARC-DEV-189: a knock-down result on a conscious hero lies from the start of its goal 62 (the forced fall), before the drawn fall plays; the get-up stage is the machine's Lying.
@@ -140,6 +143,7 @@ public sealed class AreaHeroKnockdownHost
             Pose = null;
             return;
         }
+        if (status.DeadOnlyHere) status = status with { IsDead = false };
         var profile = body.Profile;
         static AreaKnockdownClip? Clip(ActorDiagnosticResource? art) => art is null ? null : new(art.FramesPerGroup, art.RawFramesPerSecond);
         var (fall, getUp) = (Clip(profile.FallDown), Clip(profile.GetUp));

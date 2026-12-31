@@ -306,9 +306,8 @@ internal sealed class HeroDomain
     }
 
     /// <summary>The DLG reply-eligibility facts of this hero (see <see cref="GameSessionOwner.QueryHeroDialogFacts"/>).</summary>
-    internal DialogPcFacts DialogFacts()
+    internal DialogPcFacts DialogFacts(CharacterStatsSnapshot snapshot)
     {
-        var snapshot = Stats.Query(new(0)).Snapshot!;
         var gender = State.Gender == CharacterGender.Female ? DialogPcGender.Female : DialogPcGender.Male;
         return new(gender, snapshot.GetEffective(CharacterStat.Intelligence), false, SourceRace(State.Race));
     }

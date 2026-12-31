@@ -60,7 +60,7 @@ public partial class ViewerToolsApp
             PublishWorldSelection();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             void Frame() => TechSmokeFrame();
-            int Stat(CharacterStat stat) => session.QueryHeroStats(new(0))!.Value.Snapshot!.GetEffective(stat);
+            int Stat(CharacterStat stat) => session.QueryHeroStats()!.GetEffective(stat);
             int Effects() => session.QueryHeroEffects()!.Effects.Count;
 
             // 1. Degrees.

@@ -92,10 +92,8 @@ public static class AreaCharacterSheet
         if (refusal != AreaSheetRefusal.None) return new(refusal, null);
         var hero = session.QueryHero()!;
         var life = session.QueryHeroLife()!;
-        var state = life.Record.State;
         // The effective read of the source: poison lowers strength and dexterity, both crippled legs lower speed.
-        var query = session.QueryHeroStats(session.HeroStatContext(state.PoisonLevel, state.Conditions.HasFlag(LifeConditions.CrippledLegsBoth)))!.Value;
-        var stats = query.Snapshot ?? throw new InvalidOperationException("AREA_SHEET_STATS_" + query.Failure);
+        var stats = session.QueryHeroStats()!;
         var experience = session.QueryHeroExperience()!;
         var aptitude = stats.GetEffective(CharacterStat.MagickTechAptitude);
         var primary = PrimaryOrder.Select(stat => new AreaSheetValue(Label(stat), stats.GetEffective(stat), Mark(stats, stat))).ToArray();

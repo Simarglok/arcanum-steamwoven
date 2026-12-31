@@ -120,6 +120,7 @@ Implemented switches (the Original value is `true`; Steamwoven `false`):
 
 | Domain | Profile | Switch | Ledger ID | Original behaviour |
 | --- | --- | --- | --- | --- |
+| Combat | `CombatAnomalyProfile` | `PlaceChangeKills` | [R6861-1, R6861-2](../research/ledger/ARC-SKILLS-6861.md) | doubtful behaviour: the backgrounds 66 to 68 move the maxima of hit points and fatigue with the ground and the light, so a badly wounded or tired hero counts as dead or faints by walking through a door, without a fall or an end of the game, and can do nothing. Steamwoven lets only damage do it, because a player cannot see why he died: a hero the place alone takes to 0 keeps 1, the next hit that takes something kills him, nothing is healed (ARC-SKILLS-6861) |
 | Combat | `CombatAnomalyProfile` | `InvocationModifierCountedTwice` | A2 | the bed's −30 counts twice |
 | Combat | `CombatAnomalyProfile` | `ArmorClassEffectsCountedTwice` | A6 | AC-adjustment effects count twice |
 | Combat | `CombatAnomalyProfile` | `CriticalSelfHitRolledTwice` | A7 | a critical self-hit rolls the critical procedure twice |

@@ -35,6 +35,7 @@ World,AreaContentRoot.cs,Maps
 World,AreaConversation.cs,Dialog
 World,AreaCreated*.cs,Objects
 World,AreaCreationEditor.cs,Character
+World,AreaCreationGround.cs,Character
 World,AreaCritterArtFiles.cs,Animation
 World,AreaCritterFlags.cs,Objects
 World,AreaCritterLights.cs,Lighting
@@ -369,6 +370,7 @@ Session,GameSessionHeroOffset.cs,Movement
 Session,GameSessionHeroParty.cs,Party
 Session,GameSessionHeroPointRewield.cs,Equipment
 Session,GameSessionHeroStatContext.cs,Character
+Session,HeroStatDomain.cs,Character
 Session,GameSessionHeroThrow*.cs,Combat
 Session,GameSessionHeroWieldScripts.cs,Equipment
 Session,GameSessionHitScripts.cs,Combat
