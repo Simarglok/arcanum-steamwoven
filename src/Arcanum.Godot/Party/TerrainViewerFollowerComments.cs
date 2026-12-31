@@ -17,7 +17,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     /// <summary>
-    /// The follower <paramref name="entity"/> says a line of <paramref name="lines"/>: the can-speak test first (0x4AD800 with its second argument 1, its head and the unconscious test; its tail is not modelled), then the
+    /// The follower <paramref name="entity"/> says a line of <paramref name="lines"/> to the hero: the can-speak test first (0x4AD800 with its second argument 1), then the
     /// conversation host's float. Nothing is said without a conversation host, a speaker of it or line texts (a diagnostic run without the player's game).
     /// </summary>
     private void SayFollowerLine(string entity, LoyaltyLines lines) => SayLine(entity, lines, Arcanum.Simulation.Ai.AiSchedulerRules.Pc, refusesFightOrFlee: false);
@@ -41,7 +41,7 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-AI-1527 follower-line speaker={entity} {what} nothing said (no conversation host)");
             return;
         }
-        var bark = AreaFollowerSpeech.Say(talk, CanSpeak, session, entity, refusesFightOrFlee, say);
+        var bark = AreaFollowerSpeech.Say(talk, CanSpeak, session, entity, listener, refusesFightOrFlee, say);
         if (bark.Refusal != AreaBarkRefusal.None)
         {
             var why = bark.Refusal == AreaBarkRefusal.NotSpeaker ? "not a speaker of the map" : "cannot speak";
@@ -62,8 +62,6 @@ public partial class TerrainViewerApp
     /// <summary>ARC-SCRIPT-4308: the can-speak test (0x4AD800), shared with the headless quest kit (<see cref="AreaCanSpeak"/>): the talk start, the follower lines and the barter cycle ask it here.</summary>
     private AreaCanSpeak CanSpeak => _canSpeak ??= new(() => _areaSession, () => _combatHost, AreaAiHostNow, SpeakerDead, key => _areaCompanions?.InterruptGoals(key));
     private AreaCanSpeak? _canSpeak;
-
-    private CanSpeakFacts SpeakerCanSpeakFacts(GameSessionOwner session, AreaSpeaker speaker, string entity) => CanSpeak.Facts(session, speaker, entity);
 
     private protected int DialogStartCanSpeak(AreaSpeaker speaker) => CanSpeak.DialogStart(speaker);
 

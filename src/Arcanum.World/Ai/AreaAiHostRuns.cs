@@ -398,6 +398,9 @@ public sealed partial class AreaAiHost
     /// ARC-DEV-2074: a session failure of the call (an invalid entity, a table the spell-run rules hold) is the session's own wait, no run's refusal, so it answers true and the talk goes on without the interrupt.</summary>
     public bool InterruptForTalk(string npc) => !InterruptOwner(npc, TalkInterruptLevel).Refused;
 
+    /// <summary>Whether a run of the NPC would refuse <see cref="InterruptForTalk"/> now: the same rule over the session's table, whose changed copy is dropped, so nothing ends.</summary>
+    public bool RefusesTalkInterrupt(string npc) => !_session.QueryGoals().InterruptOwner(npc, TalkInterruptLevel).Succeeded;
+
     /// <summary>The level of the can-speak test's interrupt (0x4AD800: <c>0x424070(NPC, 2, 0, 0)</c>).</summary>
     public const int TalkInterruptLevel = 2;
 

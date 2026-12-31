@@ -30,7 +30,7 @@ public sealed partial class QuestWorld
     private void Bark(string entity, AreaOrderBark bark)
     {
         var listener = AreaScriptHost.PcCode;
-        var said = AreaFollowerSpeech.Say(Talk, CanSpeak, Session, entity, bark.RefusesFightOrFlee,
+        var said = AreaFollowerSpeech.Say(Talk, CanSpeak, Session, entity, listener, bark.RefusesFightOrFlee,
             (talk, speaker) => bark.RaceGroup is { } group ? talk.SayRaceLine(speaker, group, AiSchedulerRules.Pc) : talk.SayFollowerLine(speaker, bark.Lines!.Value, AiSchedulerRules.Pc));
         if (said.Line is { Text: not null } line) Barks.Add((entity, line));
         if (said.TurnsToListener && entity != listener) _ai?.FaceListener(entity, AiSchedulerRules.Pc);

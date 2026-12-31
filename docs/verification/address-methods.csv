@@ -124,7 +124,6 @@ Arcanum.Presentation,RightPressPops,,pending,
 Arcanum.Presentation,RightRelease,,pending,
 Arcanum.Presentation,Row,,exempt,reference
 Arcanum.Presentation,RowAt,,pending,
-Arcanum.Presentation,RowState,,exempt,reference
 Arcanum.Presentation,ScrollTop,,pending,
 Arcanum.Presentation,ShowItem,,pending,
 Arcanum.Presentation,ShowPaneName,,pending,
@@ -136,7 +135,6 @@ Arcanum.Presentation,SpellHint,,pending,
 Arcanum.Presentation,SpellIcon,,exempt,reference
 Arcanum.Presentation,Spread,,pending,
 Arcanum.Presentation,Starts,,pending,
-Arcanum.Presentation,Step,,exempt,reference
 Arcanum.Presentation,Telegram,,exempt,reference
 Arcanum.Presentation,TextAt,,exempt,reference
 Arcanum.Presentation,ThrowNow,,exempt,host
@@ -683,7 +681,6 @@ Arcanum.TerrainViewer,AttackCritterClick,,exempt,host
 Arcanum.TerrainViewer,BarterArrange,,exempt,host
 Arcanum.TerrainViewer,BarterArt,,pending,
 Arcanum.TerrainViewer,BarterCycle,,exempt,reference
-Arcanum.TerrainViewer,BarterCycleSpeaker,,exempt,reference
 Arcanum.TerrainViewer,BarterGambleEntered,,exempt,host
 Arcanum.TerrainViewer,BarterPointerStill,,pending,
 Arcanum.TerrainViewer,BedScriptAnswer,,exempt,host
@@ -725,7 +722,6 @@ Arcanum.TerrainViewer,FollowerAimPickPocket,,exempt,reference
 Arcanum.TerrainViewer,FollowerAimSpell,,exempt,reference
 Arcanum.TerrainViewer,FollowerAttackComments,,exempt,host
 Arcanum.TerrainViewer,FollowerHurt,,exempt,host
-Arcanum.TerrainViewer,FollowerMenuFacts,,exempt,reference
 Arcanum.TerrainViewer,FollowerPortraitClick,,pending,
 Arcanum.TerrainViewer,FollowerPortraitHoverLeft,,exempt,host
 Arcanum.TerrainViewer,Gamble,,exempt,host
@@ -1356,6 +1352,7 @@ Arcanum.World,TakeSoundBegins,,exempt,host
 Arcanum.World,TakeSoundCycles,,exempt,reference
 Arcanum.World,TakingDamageStops,,exempt,host
 Arcanum.World,TakingDamageVetoes,,pending,
+Arcanum.World,TalksToHero,AreaAiHost,exempt,host
 Arcanum.World,TargetClass,,exempt,host
 Arcanum.World,TellFollowers,,pending,
 Arcanum.World,ThrowPress,,exempt,host
