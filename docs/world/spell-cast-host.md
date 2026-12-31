@@ -183,7 +183,7 @@ The AREA viewer (`--hero`, exterior, cave and `--area-map`) casts as the origina
    tile under the pointer (the hero first, then the map's rows), else that tile. A scenery object stands for its occupant; an object
    that fails is tried once more as its own tile, which then is the target (a tile spell clicked on an NPC casts at the NPC's tile).
    A failure shows spell.mes 606 for "not damaged" (SU10), the last reason this pick's tests left, and keeps the cursor. The cursor stays open
-   after a cast, as in the original, until a right press, another activation, a window (inventory, sheet, logbook, dialog …) or a
+   after a cast, as in the original, until a right click on the hero's turn (its release), another activation, a window (inventory, sheet, logbook, dialog …) or a
    map change.
 4. **The cast** (`SessionSpellCaster.CastAt`, SU8): spell.mes 600 when the hero cannot afford the spell, 604 without a line of fire,
    then the run; its casting goal starts (`StartGoal`; a refusal ends it, `EndGoal(refused: true)`), and its eye candy (below,
