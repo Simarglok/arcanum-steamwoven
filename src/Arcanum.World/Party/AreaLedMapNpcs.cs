@@ -52,7 +52,8 @@ public static class AreaLedMapNpcs
             if (AreaCompanionPlacement.Where(session, new(away), entity) is not { Error: null } where || where.Map != shown) return null;
             return AreaCompanionPlacement.HomeCell(session, new(away), entity) is { } stored ? new(entity, new(away), stored, where.Placement?.Facing ?? facingOf(entity) ?? NeighborDirection.XPlus) : null;
         }
-        return rowCell(entity) is { } cell ? new(entity, shown, cell, AreaCompanionPlacement.Where(session, shown, entity).Placement?.Facing ?? facingOf(entity) ?? NeighborDirection.XPlus) : null;
+        // One of this map that stands outside the loaded window has no row here; its stored cell was recorded with its place.
+        return (rowCell(entity) ?? AreaCompanionPlacement.HomeCell(session, shown, entity)) is { } cell ? new(entity, shown, cell, AreaCompanionPlacement.Where(session, shown, entity).Placement?.Facing ?? facingOf(entity) ?? NeighborDirection.XPlus) : null;
     }
 }
 

@@ -284,6 +284,8 @@ public sealed class AreaCompanion
     public bool RunRefused { get; internal set; }
     /// <summary>ARC-COMBAT-5726: whether the follow decision's walk runs now; in the Original setting a companion that becomes overloaded then runs on until this run ends.</summary>
     internal bool FollowRunning { get; set; }
+    /// <summary>A script sent it out of the loaded window (<see cref="AreaCompanionGroup.SendBeyond"/>): the session has its place, and the group is built again without it.</summary>
+    public bool Beyond { get; internal set; }
     // The leader's step last compared, and the answer: a Speed is read once a step.
     private (ActiveSegment Step, bool Outpaced)? _leaderStep;
     /// <summary>Whether this companion's walk does not keep up with the step its leader takes (a stride up to a quarter longer still does); null while the leader stands.</summary>
@@ -592,6 +594,33 @@ public sealed class AreaCompanionGroup
         return true;
     }
 
+    /// <summary>
+    /// A script's move of the companion <paramref name="entity"/> alone to a place of this map outside the loaded window (0x43E770 moves the object and tests no place): its walk ends and the session records it on the world cell
+    /// <paramref name="world"/> with its facing and no pixel offset. Its body here stands for no one from then on (<see cref="AreaCompanion.Beyond"/>), so the host builds the group again. False for a companion not here or a refused record.
+    /// </summary>
+    public bool SendBeyond(GameSessionOwner session, string entity, CellCoord world)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (_companions.FirstOrDefault(c => c.Entity == entity) is not { } companion) return false;
+        var template = companion.Template;
+        // The record is written on its stored cell too: away from the window nothing else says where it stands.
+        IReadOnlyList<MapChangeEdit> edits = template.Created ? Arrive(template, _map, _map, world, companion.Facing)
+            : [.. AreaCompanionPlacement.Edits(entity, template.Home, template.HomeWorld, _map, world, companion.Facing), companion.MapOffset == (0, 0) ? NoOffset(template, _map) : OffsetEdit(template, _map, (0, 0))];
+        if (session.ApplyChanges(session.Version, null, edits).Disposition == GameSessionDisposition.Rejected) return false;
+        companion.Follow.Interrupt(companion.Grid.State.Time);
+        companion.Beyond = true;
+        SentBeyond?.Invoke(entity, companion.NextAiTick);
+        return true;
+    }
+
+    /// <summary>Told of a companion that <see cref="SendBeyond"/> took out of the window, with its next AI pass (null: none was scheduled).</summary>
+    internal Action<string, SimulationTime?>? SentBeyond { get; set; }
+
+    /// <summary>Whether this map's loaded window holds the world cell.</summary>
+    internal bool Shows(CellCoord world) => Admitted(_steps, _chart, Chart(_chart, world.X, world.Y));
+
+    internal CellCoord WorldOf(CellCoord cell) => WorldCell(_chart, cell);
+
     // ARC-WORLD-075: the session's rule switch SegmentEndCritterEndsWalk, read at each drive.
     private bool _segmentEndCritter;
 
@@ -683,7 +712,9 @@ public sealed class AreaCompanionGroup
     }
 
     // Whether the companion's AI pass is due (none scheduled: yes). A host clock that went back (a fresh actor session) leaves a tick further away than any delay: it is due now.
-    private static bool AiPassDue(AreaCompanion companion, SimulationTime now) => companion.NextAiTick is not { } due || now.Value >= due.Value
+    private static bool AiPassDue(AreaCompanion companion, SimulationTime now) => companion.NextAiTick is not { } due || PassDue(due, now);
+
+    internal static bool PassDue(SimulationTime due, SimulationTime now) => now.Value >= due.Value
         || due.Value > now.Value + ExactScalar.Create(AreaCompanionLoyalty.MaxAiTickDelayMs, 1000);
 
     // What the follow decision asks of this companion at the frame, with its leader's movement.
@@ -816,6 +847,7 @@ public sealed class AreaCompanionGroup
 
     private IReadOnlyList<MapChangeEdit> Stay(AreaCompanion companion)
     {
+        if (companion.Beyond) return []; // its record is where it was sent
         var state = companion.Grid.State; var world = _chart.ToWorld(state.CommittedCell);
         var edits = AreaCompanionPlacement.Edits(companion.Template, _map, new(checked((int)world.X), checked((int)world.Y)), state.Facing);
         return [.. edits, companion.MapOffset == (0, 0) && companion.Rest == (0, 0) ? NoOffset(companion.Template, _map) : OffsetEdit(companion.Template, _map, companion.Rest)];

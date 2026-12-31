@@ -18,10 +18,10 @@ public sealed partial class QuestWorld
     private string CreatedPartyNow() => AreaCompanionTemplate.CreatedPartyEntities(Session, new(MapNumber), entity => Combat.Target(Session, entity) is { Dead: true });
 
     // The viewer's SyncCreatedCompanions, SyncLedMapNpcCompanions, SyncDestroyedCompanions and RebuildGroupOnCompanionDeath: a created critter that joined, left, died or showed itself outside a dialog, a map NPC, with a dialog or without, that joined or left the party outside a dialog, a companion that a script destroyed, one that died and one raised on this map change the group in that frame, and the AI host with it: a destroyed one would else be asked for before the next frame.
-    private void SyncCompanions()
+    private void SyncCompanions(AreaGridSession pc)
     {
-        if (_companions is null || _bodies.Group is not { } group) return;
-        if (CreatedPartyNow() == _createdPartyLooked && !LedPartyChanged() && !group.HoldsDestroyed(Session)
+        if (_companions is null || _bodies.Group is null) return;
+        if (CreatedPartyNow() == _createdPartyLooked && !LedPartyChanged() && !_bodies.RosterChanged(Session, pc.State, pc.State.Time)
             && !_bodies.DeathsChanged(Session, new(MapNumber), CompanionFallen, SpeakerDead)) return;
         CompanionsChanged();
         _bodies.BuiltForDeaths(Session, CompanionFallen);
@@ -42,8 +42,9 @@ public sealed partial class QuestWorld
         Inventory.AttachFallenHolders(Session, map);
         _createdPartyLooked = CreatedPartyNow();
         var templates = _bodies.Living(Session, [.. _ownTemplates, .. visitors.Bodies, .. CreatedPartyTemplates(grid), .. led], SpeakerDead);
-        // A destroyed companion keeps its template (the group keeps its map row out of the scene) but has no body: the set of bodies changed.
-        var stamp = string.Join(",", templates.Select(t => AreaUseScriptHost.Destroyed(Session, t.Home.RuntimeMap, t.Entity) ? "gone " + t.Entity : t.Entity));
+        // A destroyed companion keeps its template (the group keeps its map row out of the scene) but has no body, nor has one that stands outside the window: the set of bodies changed.
+        bool Beyond(string entity) => AreaCompanionPlacement.StandingCell(Session, new(map), entity) is { } at && !grid.Chart.Contains(grid.Chart.ToChart(new(at.X, at.Y)));
+        var stamp = string.Join(",", templates.Select(t => AreaUseScriptHost.Destroyed(Session, t.Home.RuntimeMap, t.Entity) ? "gone " + t.Entity : Beyond(t.Entity) ? "beyond " + t.Entity : t.Entity));
         if (_bodies.Group is not null && stamp == _bodiesStamp) return false;
         _bodiesStamp = stamp;
         // The viewer's NoteFallenCompanions: a companion that died is recorded where it fell before the group goes on without it.
@@ -58,7 +59,7 @@ public sealed partial class QuestWorld
     private void DriveCompanions()
     {
         if (Hero.Session is not AreaGridSession pc) return;
-        SyncCompanions();
+        SyncCompanions(pc);
         if (_bodies.Drive(Session, pc.State, pc.State.Time, Area.Plan.Chart, Talk.State, _ai) is not { } frame) return;
         foreach (var (companion, result) in frame.Loyalty) Note(new("loyalty", ScriptOf(companion.Entity), $"{result.Disposition} {result.Step?.Kind}"));
         foreach (var (companion, cell) in frame.Driven.Entered)

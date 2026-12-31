@@ -408,7 +408,7 @@ public sealed partial class AreaAiHost
         if (cell.X < 0 || cell.Y < 0) return $"target {cell.X},{cell.Y} outside the cell range";
         // An NPC a script already sent to another map no longer stands here (review of ARC-WORLD-2039: a second move would clear the wrong map's placement); its record moves again only when its own map's host runs it.
         if (_session.QueryMapChange(new SessionMapId(_scene.RuntimeMap), AreaCompanionPlacement.MapKey(npc)) is { } away and >= 1 && away != _scene.RuntimeMap) return $"{npc} already stands on map {away}: a second script teleport of it is not modelled";
-        if (map == _scene.RuntimeMap) return TargetHeld(npc, cell) ? null : $"target {cell.X},{cell.Y} not held by the shown map";
+        if (map == _scene.RuntimeMap) return RecordedPlaceHeld(cell, heroCellHeld: false) ? null : $"target {cell.X},{cell.Y} not held by the shown map";
         // Another map: the NPC's record moves there; a created critter has no home map data to name (its edits are the session's own, not built for a script's departure).
         if (_created.Contains(npc)) return $"{npc} is a created critter: its departure to another map by a script is not modelled";
         if (cell.X >= SessionNpcPlacement.Axis || cell.Y >= SessionNpcPlacement.Axis) return $"target {cell.X},{cell.Y} outside the placement range";
@@ -535,7 +535,7 @@ public sealed partial class AreaAiHost
         if (target.X > int.MaxValue || target.Y > int.MaxValue) return $"target {target.X},{target.Y} outside the cell range";
         var cell = new CellCoord((int)target.X, (int)target.Y);
         if (Tile(npc) == cell) return $"already on {cell.X},{cell.Y}";
-        if (!TargetHeld(npc, cell)) return $"target {cell.X},{cell.Y} not held by the shown map";
+        if (!RecordedPlaceHeld(cell, heroCellHeld: false)) return $"target {cell.X},{cell.Y} not held by the shown map";
         Place(npc, _npcs[npc], cell);
         return $"{facts.Location.X},{facts.Location.Y} -> {cell.X},{cell.Y}";
     }
@@ -545,7 +545,7 @@ public sealed partial class AreaAiHost
         InterruptRuns(npc, FarPathLevel);
         if (Tile(npc) is not { } from) return "no tile";
         if (from == cell) return $"already on {cell.X},{cell.Y}";
-        if (!TargetHeld(npc, cell)) return $"target {cell.X},{cell.Y} not held by the shown map";
+        if (!RecordedPlaceHeld(cell, heroCellHeld: false)) return $"target {cell.X},{cell.Y} not held by the shown map";
         if (!Stand(npc, cell)) return "the companion's walk refused the jump";
         return $"{from.X},{from.Y} -> {cell.X},{cell.Y}";
     }
@@ -558,7 +558,7 @@ public sealed partial class AreaAiHost
             Place(npc, _npcs[npc], cell);
             return true;
         }
-        if (_scene.Shared.Followers is not { } followers || !followers.Jump(npc, cell)) return false;
+        if (_scene.Shared.Followers is not { } followers || !followers.Jump(npc, cell) && !(_scene.ShowsWindow && followers.SendBeyond(_session, npc, cell))) return false;
         _notices.Add(new(AreaAiNoticeKind.Entered, npc, null) { Cell = cell });
         return true;
     }
@@ -644,7 +644,7 @@ public sealed partial class AreaAiHost
     private bool PlaceHeld(CellCoord world, bool heroCellHeld = false) =>
         (_scene.LoadedSteps is not null || _scene.Chart.Contains(ToChart(world))) && Admitted(new AreaStepCell(world.X, world.Y)) && (heroCellHeld || _scene.HeroCell() != world);
 
-    // Whether an NPC is stood on the place the session recorded for it (ARC-WORLD-6786). A window shows nine sectors of the one map the NPC stands on, and the hero may come back to another window than the one
+    // Whether an NPC is stood on the place the session recorded for it (ARC-WORLD-6786), or can be put on a cell far from where it is (a route's jump, a script's teleport: 0x43E770 has one object and no window). A window shows nine sectors of the one map the NPC stands on, and the hero may come back to another window than the one
     // he left: a place in a sector that is not loaded is as good as any (the session recorded it when the NPC stood there), and an NPC put on its first cell instead would stay there. A map shown whole has the evidence of every cell.
     // Only a damaged value names a cell off the map; a host built with the map comes before the session's sector cache, which knows the extent, so the size of the main map, the largest shown as windows, stands in for it.
     private bool RecordedPlaceHeld(CellCoord world, bool heroCellHeld)
@@ -654,10 +654,6 @@ public sealed partial class AreaAiHost
         var sector = ResidentSector.Of(world);
         return sector.X >= 0 && sector.Y >= 0 && sector.X < extent.SectorsX && sector.Y < extent.SectorsY && (heroCellHeld || _scene.HeroCell() != world);
     }
-
-    // Whether an NPC can be put on a cell far from where it is (a route's jump, a script's teleport). The original has one object and no window (0x43E770), so for a map shown as one any place of the map will do; a companion's
-    // body lives on the shown chart alone.
-    private bool TargetHeld(string npc, CellCoord cell) => _followers.ContainsKey(npc) ? PlaceHeld(cell) : RecordedPlaceHeld(cell, heroCellHeld: false);
 
     // The sectors of the main map on each axis.
     private const int WindowedMapSectors = 2000;

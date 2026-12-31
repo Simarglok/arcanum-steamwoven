@@ -248,7 +248,14 @@ public sealed partial class QuestWorld : IDisposable
                 return $"{ai.ScriptAttack(attacker, victim)}";
             },
             ScriptReaction = aiHooks.Reaction,
-            CanSee = aiHooks.CanSee, CanHear = aiHooks.CanHear, StandardReaction = aiHooks.StandardReaction };
+            CanSee = aiHooks.CanSee, CanHear = aiHooks.CanHear, StandardReaction = aiHooks.StandardReaction,
+            // A script's teleport of an NPC alone waits in the AI host for the next ping (PingNpcChange), as the viewer's does.
+            NpcTeleportRefusal = teleport => _ai is { } ai ? ai.ScriptTeleportRefusal(teleport.Object.Code, teleport.RuntimeMap, new(teleport.X, teleport.Y)) : "no AI host",
+            RequestNpcTeleport = teleport =>
+            {
+                var (flags, seconds) = AreaChangeOfPlace.Flags(teleport.Fade);
+                _ai?.RequestScriptTeleport(teleport.Object.Code, teleport.RuntimeMap, new(teleport.X, teleport.Y), flags, seconds);
+            } };
         var use = Use = new AreaUseScriptHost(session, map, Area.Snapshot.Objects, [_records], _content, world)
         {
             Known = () => Known,

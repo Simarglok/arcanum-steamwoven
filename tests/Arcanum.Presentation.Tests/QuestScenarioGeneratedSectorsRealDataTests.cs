@@ -121,6 +121,111 @@ public sealed class QuestScenarioGeneratedSectorsRealDataTests
         Assert.IsTrue(world.CellOf(friend) is { } beside && Math.Max(Math.Abs(beside.X - hall.X), Math.Abs(beside.Y - hall.Y)) <= 4, $"the follower came along: {world.CellOf(friend)}");
     }
 
+    /// <summary>The same script takes a follower alone when he breaks its scenery: he stands on the cell in the window that holds it, still the hero's, and a follower who does not wait comes back to the hero as one left behind does.</summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void A_script_takes_a_follower_alone_to_a_place_of_knatha_outside_the_shown_window_and_he_comes_back(RuleMode mode)
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        const int ToTheHall = 2563; var hall = new CellCoord(812, 368);
+        var world = QuestWorld.Open(root, KnaTha, KnaThaArrival);
+        world.StartRound(); world.StartAi(); world.Frames(5);
+        world.UseRules(mode);
+        var session = world.Session; var map = world.MapNumber;
+        var friend = world.Ai.Scene.Npcs.Select(n => n.Entity).First(n => world.Ai.Tile(n) is not null && !session.QueryNpcDeadByLife(n));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, friend).Disposition);
+        world.Frames(5);
+        Assert.IsNotNull(world.CellOf(friend), "he is with the hero");
+
+        void Send()
+        {
+            var who = new SessionScriptRole(new(map), friend);
+            Assert.IsTrue(world.Talk.RunCall(new(ToTheHall, 0, who, who), out var detail), detail);
+            var change = world.PingNpcChange();
+            Assert.AreEqual(AreaMapChange.NpcChangeKind.PlacedByScript, change.Kind);
+            StringAssert.Contains(change.Placed, "->", change.Placed);
+            Assert.AreEqual(hall, AreaCompanionPlacement.StandingCell(session, new(map), friend), "the session has him in the hall");
+            Assert.AreEqual(SessionEventKinds.PlayerEntity, session.QueryPcLeader(friend), "still the hero's");
+        }
+
+        // In Steamwoven he comes back at once, in Original at his AI pass; the group has no body for him in between.
+        Send();
+        Assert.IsNull(world.Group()?.Companions.FirstOrDefault(c => c.Entity == friend), "no body of his is in the shown window");
+        var frames = 0;
+        while (world.Group()!.Companions.All(c => c.Entity != friend) && frames < 200) { world.Frames(1); frames++; }
+        Assert.IsTrue(mode == RuleMode.Original ? frames is > 1 and <= 101 : frames == 1, $"back after {frames} frames of 50 ms");
+        Assert.IsTrue(Near(world.CellOf(friend), world.HeroCell, 1), $"back beside the hero: {world.CellOf(friend)}");
+        Assert.IsNotNull(world.Group()!.Companions.FirstOrDefault(c => c.Entity == friend), "with a body of the group again");
+
+        // Ordered to wait he stays there, however long the hero stays away.
+        Send();
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WaitParty(session.Version, friend, null).Disposition);
+        world.Frames(200);
+        Assert.AreEqual(hall, AreaCompanionPlacement.StandingCell(session, new(map), friend), "one who waits does not come");
+        var there = world.StreamWindow(KnaTha, new(hall.X >> 6, hall.Y >> 6));
+        Assert.AreEqual(hall, there.CellOf(friend), "he stands on the script's cell in the window that holds it");
+        Assert.IsTrue(session.QueryCompanion(friend).LedByPc, "still the hero's");
+    }
+
+    /// <summary>One sent in his own turn of a round stays there while the round goes on; a save made meanwhile keeps his place, and a hero who goes after him takes him along like any follower.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_follower_sent_out_of_the_window_of_knatha_in_his_turn_waits_for_the_round_and_is_saved_and_travels_with_the_hero()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        const int ToTheHall = 2563; var hall = new CellCoord(812, 368);
+        var world = QuestWorld.Open(root, KnaTha, KnaThaArrival);
+        var combat = world.StartRound(); world.StartAi(); world.Frames(5);
+        world.UseRules(RuleMode.Original);
+        var map = world.MapNumber;
+        var friend = world.Ai.Scene.Npcs.Select(n => n.Entity).First(n => world.Ai.Tile(n) is not null && !world.Session.QueryNpcDeadByLife(n));
+        Assert.AreEqual(GameSessionDisposition.Changed, world.Session.ForceJoinParty(world.Session.Version, friend).Disposition);
+        for (var i = 0; !Near(world.CellOf(friend), world.HeroCell, 4); i++) { Assert.IsTrue(i < 1000, $"he walks up: {world.CellOf(friend)}"); world.Frames(1); }
+        CellCoord? Stands() => AreaCompanionPlacement.StandingCell(world.Session, new(map), friend);
+        void Send()
+        {
+            var who = new SessionScriptRole(new(map), friend);
+            Assert.IsTrue(world.Talk.RunCall(new(ToTheHall, 0, who, who), out var detail), detail);
+            Assert.IsTrue(world.PingNpcChange().LeftWindow);
+        }
+
+        combat.ToggleTurnBased(); combat.ToggleCombatMode();
+        Assert.IsNotNull(world.Session.QueryCombatRound(), world.CombatModeNotice);
+        for (var i = 0; world.Session.QueryCombatRound() is { } round && round.Actor.Entity != friend; i++)
+        {
+            Assert.IsTrue(i < 2000, $"his turn comes: actor {round.Actor.Entity ?? "hero"} ap {round.ActionPoints} idle {combat.HeroIdle} round {round.Turn} of {string.Join(",", round.Participants.Select(p => p.Entity ?? "hero"))}; he is {friend}; {world.TurnBasedNotice}");
+            if (round.Actor.IsHero && combat.HeroIdle && round.ActionPoints > 0) combat.EndSubturn();
+            world.Frames(1);
+        }
+        Send();
+        for (var i = 0; world.Session.QueryCombatRound() is { Actor.IsHero: false }; i++) { Assert.IsTrue(i < 2000, "the round goes on without him"); world.Frames(1); }
+        world.Frames(150);
+        Assert.IsNotNull(world.Session.QueryCombatRound());
+        Assert.AreEqual(hall, Stands(), "nobody is caught up in a round");
+        combat.ToggleCombatMode();
+        world.Frames(110);
+        Assert.IsTrue(Near(world.CellOf(friend), world.HeroCell, 4), $"after it he is: {world.CellOf(friend)}");
+
+        Send();
+        var folder = Directory.CreateTempSubdirectory("arcanum-knatha-sent-");
+        try { world = world.LoadInto(KnaTha, world.HeroCell, world.QuickSave(folder.FullName)); }
+        finally { folder.Delete(true); }
+        Assert.AreEqual(hall, Stands(), "the save has him where he was sent");
+        world.StartRound(); world.StartAi();
+        world.Frames(110);
+        Assert.IsTrue(Near(world.CellOf(friend), world.HeroCell, 4), $"and he comes back after a load: {world.CellOf(friend)}");
+
+        Send();
+        var pc = new SessionScriptRole(new(map), SessionEventKinds.PlayerEntity);
+        Assert.IsTrue(world.Talk.RunCall(new(ToTheHall, 0, pc, pc), out var said), said);
+        world = world.ApplyTransfer();
+        Assert.AreEqual(hall, world.HeroCell);
+        Assert.IsNotNull(world.Group()!.Companions.FirstOrDefault(c => c.Entity == friend), "he is with the hero");
+        Assert.AreEqual(hall, world.CellOf(friend));
+    }
+
+    private static bool Near(CellCoord? at, CellCoord to, int tiles) => at is { } cell && Math.Max(Math.Abs(cell.X - to.X), Math.Abs(cell.Y - to.Y)) <= tiles;
+
     [TestMethod, TestCategory("RealData")]
     public void The_forest_ends_at_the_border_of_the_map_where_a_held_stick_leaves_the_hero_standing()
     {

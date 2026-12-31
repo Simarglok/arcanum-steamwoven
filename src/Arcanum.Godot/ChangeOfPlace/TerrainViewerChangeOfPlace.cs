@@ -149,6 +149,7 @@ public partial class TerrainViewerApp
                 return;
             case AreaMapChange.NpcChangeKind.PlacedByScript:
                 GD.Print($"ARC-WORLD-1837 script-teleport-done npc={request!.Entity} cell={request.Destination.X},{request.Destination.Y} placed={change.Placed}");
+                if (change.LeftWindow) RebindAreaCompanions("a companion was sent out of the window");
                 RefreshAreaStatus();
                 return;
             case AreaMapChange.NpcChangeKind.Homecoming:

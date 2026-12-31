@@ -41,7 +41,6 @@ public partial class TerrainViewerApp
     {
         if (_readyMapName is null || _readyArea is null || _areaCompanions is null || _companionData?.Data is null) return;
         if (!_ledMapNpcBodies.Changed(session, CurrentAreaMap, CurrentMapRows(), _ownCompanionTemplates, ConversationOpen, _ledMapNpcEntities ??= LedMapNpcEntities)) return;
-        RecordAreaCompanions("the map NPCs in the party changed");
-        BindAreaCompanions();
+        RebindAreaCompanions("the map NPCs in the party changed");
     }
 }
