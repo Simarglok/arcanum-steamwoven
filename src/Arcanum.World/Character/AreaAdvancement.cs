@@ -88,7 +88,7 @@ public static class AreaAdvancement
     }
 
     /// <summary>
-    /// Passes an award's follower step on as the source does after the hero's level step: to everyone of the hero's follower tree (0x441260: the direct ones in
+    /// Passes an award's follower step on as the source does after the hero's level step: to everyone of the hero's follower tree (the direct ones in
     /// array order, then who follows each of them), each by the hero's old and new level, then to the waiting followers <see cref="ExperienceRules.WaitingFollowerGetsStep"/> admits under the session's rules (ARC-WORLD-047, ledger
     /// OL29, owner decision D7): the Original setting only one on the loaded map within the window's rectangle around the PC, Steamwoven
     /// every one wherever it waits. <paramref name="npc"/> gives an NPC's loaded sheet and effects (null when its map data cannot be
