@@ -1,6 +1,7 @@
 using Arcanum.Simulation.Reaction;
 using Arcanum.Simulation.Ai;
 using Arcanum.Presentation;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Magic;
 using Arcanum.Session;
@@ -302,21 +303,35 @@ public partial class ViewerToolsApp
             else Fact("the Inventory row is greyed and the click only closes the menu", !portraits.MenuShown && !BarterOpen, "greyed");
             for (var frame = 0; frame < 5; frame++) AreaSmokeFrame();
             // 11a. ARC-UI-6893 (0x575080): a follower that fights or flees is not opened, a surrendered one is; the menu that is open as the fight begins turns grey as the pointer enters a row.
-            foreach (var (state, opens) in new[] { (DangerState.CombatFocus, false), (DangerState.Flee, false), (DangerState.Surrender, true), (DangerState.None, true) })
+            // The AI host answers for the danger state; it is off in the other steps. No frame passes between a state and its answer, so no run of the fight reaches the next case.
+            var aiBefore = _aiForSmoke;
+            _aiForSmoke = true;
+            try
             {
-                var before = _areaSession!.QueryDanger(follower);
-                await ClickPortraitAsync(MouseButton.Right);
-                _areaSession.SetDangerState(_areaSession.Version, new SessionDangerRequest
+                bool Danger(DangerState state) => _areaSession!.SetDangerState(_areaSession.Version, new SessionDangerRequest
                 {
                     Entity = follower, State = state, Target = state == DangerState.None ? null : SessionCombatant.Hero,
                     Reaction = new(new(60, CharacterRace.Human, false, false), new(CharacterRace.HalfElf, 0, 0, [], [], [], false), 30),
-                });
-                portraits.RedrawMenu(FollowerMenuItem.Walk);
-                Fact($"the open menu shows the Inventory row of a follower in {state} {(opens ? "white" : "grey")}",
-                    (portraits.MenuRowStateForSelfTest(FollowerMenuItem.Inventory) == FollowerMenuRowState.Normal) == opens, $"{before.State} -> {_areaSession.QueryDanger(follower).State}");
-                if (state == DangerState.CombatFocus) await Capture("menu-fighting");
-                portraits.CloseMenu();
+                }).Failure == GameSessionFailure.None && _areaSession.QueryDanger(follower).State == state;
+                foreach (var (state, opens) in new[] { (DangerState.None, true), (DangerState.Flee, false), (DangerState.Surrender, true), (DangerState.CombatFocus, false) })
+                {
+                    await ClickPortraitAsync(MouseButton.Right);
+                    var set = Danger(state);
+                    portraits.RedrawMenu(FollowerMenuItem.Walk);
+                    var row = portraits.MenuRowStateForSelfTest(FollowerMenuItem.Inventory);
+                    Fact($"the open menu shows the Inventory row of a follower in {state} {(opens ? "white" : "grey")}", AreaAiHostNow() is not null && set && portraits.MenuShown && (row == FollowerMenuRowState.Normal) == opens, $"set {set}, row {row}");
+                    if (state == DangerState.CombatFocus)
+                    {
+                        await Capture("menu-fighting");
+                        await ReleaseAtAsync(portraits.MenuItemCentreForSelfTest(FollowerMenuItem.Inventory), MouseButton.Left);
+                        for (var frame = 0; frame < 5; frame++) AreaSmokeFrame();
+                        Fact("a click on the grey row closes the menu and opens nothing", !portraits.MenuShown && !BarterOpen && _companionNotice == "inventory: the follower cannot be opened now", $"{_companionNotice}");
+                    }
+                    portraits.CloseMenu();
+                    Danger(DangerState.None);
+                }
             }
+            finally { _aiForSmoke = aiBefore; RetireAiHost(); _aiHostStamp = null; }
 
             // 12a. ARC-UI-1736 (FP6): with a spell cursor open (a spell of the data the pick accepts for him), a left release on his portrait takes him as the target and casts at him
             // (no talk), exactly as a click on his body would. A portrait click is the ordinary click otherwise (step 3).

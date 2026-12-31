@@ -555,7 +555,8 @@ public partial class AreaFollowerPortraits : CanvasLayer
             row.GuiInput += input =>
             {
                 if (input is not InputEventMouseButton { Pressed: false } release) return;
-                if (release.ButtonIndex == MouseButton.Left && !_menuRows.Any(one => one.Item == item && one.Greyed)) Choose(item);
+                // The row Inventory asks its test again at the release, so what was drawn does not decide: the fight may have ended under the resting pointer.
+                if (release.ButtonIndex == MouseButton.Left && (item == FollowerMenuItem.Inventory || !_menuRows.Any(one => one.Item == item && one.Greyed))) Choose(item);
                 else if (release.ButtonIndex is MouseButton.Left or MouseButton.Right) CloseMenu();
             };
             _menu.AddChild(row);

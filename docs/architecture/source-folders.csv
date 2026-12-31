@@ -63,6 +63,7 @@ World,AreaOverlayPartRules.cs,Animation
 World,AreaPartOrder.cs,Animation
 World,AreaFireBurner.cs,Combat
 World,AreaFollowerMenuTexts.cs,Party
+World,AreaFollowerOpening.cs,Party
 World,AreaFollowerSpeech.cs,Party
 World,AreaFrameDriver.cs,Clock
 World,AreaGoalDestroy.cs,Goals

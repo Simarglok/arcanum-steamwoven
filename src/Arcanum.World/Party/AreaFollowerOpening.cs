@@ -23,7 +23,7 @@ public sealed class AreaFollowerOpening(AreaCanSpeak canSpeak, Func<AreaCombatHo
     /// <summary>The same answer for a look, which ends no run: the pad's pages and, outside the Original setting, the drawn menu.</summary>
     public bool CanOpen(GameSessionOwner session, AreaSpeaker follower, string? shown) => Passes(session, follower, shown, canSpeak.Forecast);
 
-    /// <summary>The answer for one drawing of the order menu (0x56B970): the original asks the test itself each time, so the follower stops
+    /// <summary>The answer for one drawing of the order menu: the original asks the test itself each time, so the follower stops
     /// (<see cref="Arcanum.Simulation.Party.CompanionOrderRuleProfile.OrderMenuDrawStopsFollower"/>); Steamwoven only looks.</summary>
     public bool Drawn(GameSessionOwner session, AreaSpeaker follower, string? shown) =>
         session.Rules.Orders.OrderMenuDrawStopsFollower ? Open(session, follower, shown) : CanOpen(session, follower, shown);
