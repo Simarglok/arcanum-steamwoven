@@ -102,6 +102,34 @@ directly in `steamwoven-ui/inbox/`, `outbox/`, `codex-work/`, `work/` and in `re
   stands alone counts when there is such an issue and it is no date, year or usual picture size. Any other number of an open issue in the name holds the folder back.
 - **The old folders without a task** are listed at the end of the sweep's dry run (`no known task`), those of `work/` and `pack-out/` too. Nothing touches them without the owner's word on the list.
 
+## The image registry (ARC-DEV-6952)
+
+Every file of the image archive and every registered pipeline file has one row (JSON, one per line) in the registry in
+`local/steamwoven-ui/archive/`. `tools/steamwoven_ui/image_archive.py` is its only writer; a tool that reads it calls
+`image_archive.read_rows` (`signature` tells it of a later write), never a file by name. The registry has one of two layouts, and the tool works with both:
+
+| Layout | Files |
+| --- | --- |
+| whole | `registry.jsonl` holds every row |
+| split | `registry-files.jsonl`: the rows of files that exist; `registry-history.jsonl`: the rows of quarantined and closed files; `registry.jsonl`: only a text that says so |
+
+- `image_archive.py split` counts the rows per status and task before and after and changes nothing; `split --apply`
+  splits. It holds the lock for the whole step, keeps the old registry as
+  `local/steamwoven-ui/registry-backups/registry.before-split.jsonl`, reads both files back and compares every row, and only
+  then puts the text in the place of `registry.jsonl`. After a stop the same command finishes the split; until then the whole
+  `registry.jsonl` is valid.
+- A row changes the file with its note: `quarantine`, `close`, the sweep's `--apply` and an `add` of the same content move it.
+  A write that changes both files goes through `registry-pending.json`, so a stopped one is read as done and the next writer
+  finishes it.
+- **A working copy older than the split** stops at the text with `ERROR: Expecting value: line 1 column 1 (char 0)` before it
+  changes a file or a row; its `tidy` and `local-sweep` then keep everything that needs the registry. Merge a fresh
+  `origin/main` into it. Do not run `split --apply` during a `local-sweep --apply` of such a copy: the sweep could then not note its
+  moves, and `image_archive.py quarantine` has to be run after it.
+- Never delete the text in `registry.jsonl`: an old tool would start an empty registry there. The new tool refuses a
+  registry of which one of the three files is missing or broken, or whose `registry.jsonl` is empty.
+- The whole layout comes back by joining the two files into `registry.jsonl`, while no `registry-pending.json` is there.
+- `registry.jsonl.bak-*` are copies older tasks made by hand. No tool reads them; `split` names them, the owner decides.
+
 ## Emptying the trash by age (ARC-DEV-6950)
 
 `./arcanum tidy --trash` removes from `local/trash/` what has lain there for 14 days (R10). It is a dry run unless `--apply`. Owner decision

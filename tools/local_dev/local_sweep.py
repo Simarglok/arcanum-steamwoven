@@ -172,12 +172,11 @@ def _names(folder: Path) -> list[str]:
 def load_registry(local: Path) -> list[dict] | None:
     """The rows of the image archive (tools/steamwoven_ui/image_archive.py, its only writer); None: not readable."""
     try:
-        with (local / UI / "archive/registry.jsonl").open(encoding="utf-8") as lines:
-            rows = [json.loads(line) for line in lines if line.strip()]
+        rows = image_archive.read_rows(local / UI / "archive")
         for row in rows:
             row["task"], row["file"], row["status"], row["sha256"]
         return rows
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
 
 
