@@ -50,10 +50,13 @@ public partial class ViewerToolsApp
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();
             // ARC-DEV-089: the first NPC (weakest first) the hero can stand 2..4 cells from, see from there and walk to, so the click walks within reach first.
+            var seen = 0;
             var chosen = await AttackSmokeTarget.FirstAsync(candidates,
                 c => AreaSmokeFightableStartAsync(map, commands[c.Row.Key], map.Chart.ToChart(new(c.Row.WorldX!.Value, c.Row.WorldY!.Value)), 3, 2, false),
-                c => _worldActor.Session is AreaGridSession grid && LiveWorldCell(c.Row) is var (x, y) && AreaHeroAttackSteps.ApproachCell(grid, x, y) is not null);
-            if (chosen is not (var target, var start)) { GD.Print($"ARC-COMBAT-005 native-smoke attack NO-TARGET map={map.RuntimeMap} (no NPC the hero can stand near, see and walk to)"); return; }
+                c => ++seen > 0 && _worldActor.Session is AreaGridSession grid && LiveWorldCell(c.Row) is var (x, y) && AreaHeroAttackSteps.ApproachCell(grid, x, y) is not null);
+            // Seen but none with a way: the approach's own route search may be broken, so that is no missing target.
+            Require(chosen is not null || seen == 0, $"no route to any of the {seen} NPCs the hero sees");
+            if (chosen is not (var target, var start)) { GD.Print($"ARC-COMBAT-005 native-smoke attack NO-TARGET map={map.RuntimeMap} (no NPC the hero can stand near and see)"); return; }
             var key = target.Row.Key;
             AreaSmokePlace(map, start);
             if (!HeroInCombatMode) ToggleCombatMode();
