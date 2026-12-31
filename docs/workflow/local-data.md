@@ -65,9 +65,9 @@ clean-up command removes or moves, each entry with its reason. `./arcanum tidy -
 `./arcanum local-sweep` (ARC-DEV-4431) lists what the [retention rules](#retention-rules-accepted-2026-12-10) R4, R5,
 R6 and R8 let go from the main checkout's `local/`: one line per move with size, rule and evidence. It is a dry run
 unless `--apply`, which renames each path to `local/trash/<same path below local/>` and adds its row (from, to, size in
-bytes, rule, evidence, date) to `local/trash/MANIFEST.tsv`. It is the only tool that writes `local/trash/`. A rename
+bytes, rule, evidence, date) to `local/trash/MANIFEST.tsv`. It and `tidy --task`, which uses its code, are the only ones that write `local/trash/`. A rename
 works on one disk only, never copies and never replaces a path; nothing is deleted (R10). A second move of the same path gets the ending `~2`.
-R1 has no part here: `./arcanum tidy --task` removes `work/<TASK>` ([T1](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)),
+R1 has no part here: `./arcanum tidy --task` removes `work/<TASK>` ([T1](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)) and makes the R4, R5 and R8 moves of its one task,
 and `./arcanum tidy --scratch` removes orphan Claude scratch folders (T3).
 
 - **When a period starts:** when the task's GitHub issue closed, or at the newest write below the path if that is later.
@@ -230,7 +230,7 @@ is a follow-up issue ([below](#scripts-and-rules-still-missing)).
 | R3 | `masters/`, `masters-rejected/`, `archive/*/final/` | kept forever; they are the owner record |
 | R4 | `archive/<TASK>/` other than `final/` | after merge of the task, move to the quarantine after 30 days |
 | R5 | `composites/` | the archive copy is the record; `composites/<TASK>` goes with R4 |
-| R6 | finished Codex batches in `inbox/`, `outbox/`, `codex-work/` | after the batch is installed or rejected, 14 days, then the quarantine |
+| R6 | finished Codex batches in `inbox/`, `outbox/`, `codex-work/` | once the task is closed, `./arcanum tidy --task` deletes what is kept elsewhere or is made again ([rules](#what-a-finished-task-leaves-arc-dev-6949)); the rest goes to the quarantine 14 days after the batch is installed or rejected |
 | R7 | `hd-pack-backups` | keep the newest 20 backups and every backup of the last 30 days; older ones need the owner's OK (rollback goes newest first); the tool refuses the backup the installed manifest still names: [`hd_pack.py backups prune`](hd-pack.md#prune-old-backups-arc-dev-4432), a dry run unless `--apply` |
 | R8 | `local/<task folder>` (`arc-*`, `res3xxx`) | a task folder belongs to its issue; 14 days after the issue closes it goes to the quarantine unless a tracked doc names it |
 | R9 | `~/.codex`, `~/.claude/projects`, Profiling, Godot `app_userdata` | outside the project: report the sizes monthly (`./arcanum local-audit --outside`); the owner decides; never touched by a script of the project |
@@ -242,6 +242,7 @@ is a follow-up issue ([below](#scripts-and-rules-still-missing)).
 | --- | --- | --- |
 | `./arcanum clean` ([build-retention](build-retention.md)) | `artifacts/`: removes only DISPOSABLE and FAILED build payloads and outdated packages | nothing in `local/`, nothing outside `artifacts/` |
 | `./arcanum local-sweep` ([above](#moving-outdated-data-arcanum-local-sweep)) | R4, R5, R6, R8: moves into `local/trash/` with a manifest row (dry run unless `--apply`) | deletes nothing; leaves `work/` to `tidy --task` |
+| `./arcanum tidy --task` ([below](#what-a-finished-task-leaves-arc-dev-6949)) | T1 and all other places of one finished task, with a list of what it removed (dry run unless `--apply`) | no copies of the kit, no `final/`, no file whose content is nowhere else |
 | `./arcanum tidy` (#4427, [orca](orca.md)) | a worktree's regenerable ignored caches (`bin/` `obj/` `.godot/` `__pycache__/` `.pytest_cache/`, the `local/original-oracle/venv` and `local/hd-font/venv` environments, the FFmpeg build `local/ffmpeg` (not the packages' copy in `~/.local/share/arcanum-steamwoven-ffmpeg`), a `.claude/settings.json` equal to the main checkout's); reports every other ignored path as `blocks Orca cleanup`, `--strict` exits 1; refuses in the main checkout (#4541) | other `local/` data, captures |
 | `hd_pack.py` ([hd-pack](hd-pack.md)) | one writer, backup before every change, `rollback`, `stage` only under `pack-out/`, `backups prune` by R7 (dry run unless `--apply`) | never prunes on its own |
 | `image_archive.py` | one registry of images, `final/` marking, `remove` of one image | no age rule, no sweep of non-final images |
@@ -268,17 +269,15 @@ Backups are not touched by these rules: the copies of the kit have [their own](#
 
 | # | Rule |
 | --- | --- |
-| T1 | A task's `local/steamwoven-ui/work/<TASK>/` (captures, renders, variants, logs) is deleted by the task worker with `./arcanum tidy --task <TASK> --apply` after its PR merged (or the task closed without a PR) and after its images are in the archive (`archive/<TASK>/`, the accepted one in `final/`). A backup of the shared kit lives in `local/steamwoven-ui/backup-pre-<TASK>/`, never inside `work/`. This replaces R1's quarantine for `work/<TASK>`. |
+| T1 | A task's `local/steamwoven-ui/work/<TASK>/` (captures, renders, variants, logs) is deleted by the task worker with `./arcanum tidy --task <TASK> --apply` after its PR merged (or the task closed without a PR) and after its images are in the archive (`archive/<TASK>/`, the accepted one in `final/`). A picture outside `cap*` that is nowhere else is named and stays. A backup of the shared kit lives in `local/steamwoven-ui/backup-pre-<TASK>/`, never inside `work/`. This replaces R1's quarantine for `work/<TASK>`. |
 | T2 | Temporary files go only to the session scratchpad or `work/<TASK>/`, never to `/tmp` or any other place of the main checkout. |
 | T3 | A Claude scratch folder (`/private/tmp/claude-<uid>/<workspace path with every non-alphanumeric character replaced by ->`) of a workspace that no longer exists is deleted by the coordinator's sweep, `./arcanum tidy --scratch --apply`. |
 | T4 | Control: after relaying a task worker's report and releasing it, the coordinator checks that `work/<TASK>` is gone (or the report says why it stays) and runs the scratch sweep; it does both again before it ends. |
 | T5 | Deleting frees nothing while Time Machine local snapshots hold the data; thinning them (`tmutil thinlocalsnapshots`) is the owner's call each time. |
 
-`./arcanum tidy --task TASK` (dry run; `--apply` deletes; runs from any worktree and acts on the main checkout's
-`local/`) refuses, and with `--strict` exits 1, when the folder is or holds [protected data](#protected-working-data-arc-dev-6941), when a file under the folder is open (`lsof`, a working directory
-counts; `lsof` failing also refuses), when it holds a `backup*` folder or file (named: move it to `backup-pre-<TASK>/`), when
-a candidate set in it is not safe to delete (below), or when it holds images and `archive/<TASK>/` is no plain folder outside it holding an image file of its own. A symlink on the way to `work/<TASK>` also refuses. It prints
-the size freed.
+`./arcanum tidy --task TASK` ([all its places](#what-a-finished-task-leaves-arc-dev-6949)) refuses `work/<TASK>` whole when it holds a `backup*` folder or
+file (named: move it to `backup-pre-<TASK>/`), when a candidate set in it is not safe to delete (below), or when it holds images and `archive/<TASK>/`
+is no plain folder outside it holding an image file of its own.
 
 **Candidate sets** (ARC-DEV-5388, owner decision 2026-12-23): the `masters*` and `baked*` folders a task made for
 itself inside `work/<TASK>` are deleted with it, only when every accepted picture is already in the shared
@@ -293,7 +292,7 @@ not recognise (another file type, a baked picture no manifest names, a symlink),
 is deleted. The dry run lists each set that goes and why, and each
 picture that goes without being in the shared `masters/`. What to do with a named picture:
 [playbook, the candidate set after the merge](../ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca).
-`backup*` folders and every folder outside `work/<TASK>` are never touched.
+`backup*` folders are never touched.
 
 `./arcanum tidy --scratch` (dry run; `--apply` deletes) lists the folders of `/private/tmp/claude-<uid>/` whose name
 is not the name of an existing worktree of this repository, of any Orca workspace beside it (this and the other
@@ -308,6 +307,40 @@ its names first, while the scratch folders of a removed project cannot be told a
 not named after a path (not starting with `-`), such as a hand-made `/private/tmp/claude-<uid>/shots`, is named as skipped and left for the owner (it breaks T2). Before each removal the 24 hour and open-file checks run
 again; `lsof` failing (exit above 1) refuses the whole sweep. It prints the count and size. Either mode changes nothing else and takes neither
 `artifacts/` nor the rest of `local/`.
+
+## What a finished task leaves (ARC-DEV-6949)
+
+Owner decision 2027-01-01 («да, удаляй всё из списка и заводи задачи по улучшениям. И будь аккуратнее чтобы не зацепить что-то важное. Перепроверяй
+перед удалением»). `./arcanum tidy --task TASK` lists every place of the main checkout's `local/` that belongs to one finished task, with its size, what
+would happen to it and why. It runs from any worktree and is a dry run; only `--apply` changes anything. `TASK` is a plain code with an issue number; the command takes every folder of that issue, those with an ending too.
+
+| Place | What goes | What is named and stays |
+| --- | --- | --- |
+| `work/<TASK>` | deleted by [T1](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128): the PNG captures in `cap*`, logs and measured numbers told by their names (`*.log`, `log.txt`, `metrics.json`), checked candidate sets, every file whose content stays elsewhere | any other file: a render or variant outside `cap*`, a script, a photo, notes, a prompt, a provenance record. The task's worker archives it or removes it by name |
+| `outbox/` | a picture whose content stays elsewhere | every other picture; the records of how pictures were made |
+| `inbox/` | a picture whose content stays elsewhere; what `item_batch.py` draws again from the game's files, with the prompts and lists when no picture stays | the rest; the whole folder when a picture of it was refused or failed |
+| `codex-work/` | the logs of the runs; a picture whose content stays elsewhere, also in the task's own `outbox/` or `inbox/` | the rest |
+| `res095/pack-out/` | the whole staged pack, when every picture is in the installed pack or in a pack backup that R7 keeps | otherwise all of it |
+| `archive/<TASK>/` but `final/`, `composites/<TASK>`, `local/<task folder>` | moved to `local/trash/` by R4, R5 and R8, when their time has come | `final/` always |
+| `backup-pre-<TASK>` | nothing | goes by [`tidy --kit-copies`](#copies-of-the-shared-kit-arc-dev-6405) |
+| any other folder with the task's number, two levels deep | nothing | named |
+
+- **"Elsewhere"** is a file with the same SHA-256 in `masters/`, `baked/`, `masters-rejected/`, `archive/` or the installed HD pack, or a copy the same run leaves.
+  A copy of the kit, a pack backup (but for `pack-out/`) and what goes to the trash in the same run prove nothing; while a candidate set goes, the archive drafts wait for the next run. What stays in a batch folder goes to the trash by R6.
+- **A file the image registry lists where it lies** goes only when it is not `final` and an archive file has its content; its row is dropped.
+- **Whose folder:** the task code in its name, also with an ending (`ARC-UI-6216-i9138b`), or a number of an issue that stands alone (`interface-items-6216`; not a date, a year or a usual picture size), or
+  the registry's rows of a batch. A folder of two tasks stays until both are closed, and so does one with the number of any other open issue in its name. When
+  the number is there but the owner is not clear, the folder is named and stays.
+- **Refused whole, with the reason:** its issue is open or unknown; it is or holds [protected data](#protected-working-data-arc-dev-6941); a file in it is open; a link is on
+  the way; an open issue, a tracked file on `origin/main` or an open workspace names it (the workspace the command runs in does not count, and for `work/` none does).
+- **Right before the removal** the folder is judged again and each file is compared with what was judged: size, date, content, open files, and that its copy is
+  still there. A file that changed or came since stays. `local/tidy-lists/<TASK>-<time>.tsv` lists each removed file with its size, SHA-256 and reason.
+- **Exit code:** 1 when GitHub, git or `lsof` does not answer (nothing is touched), when a step of `--apply` did not go as planned, or with `--strict` when a folder of `work/` is refused.
+  A stopped run is finished by the next one; only prompts and lists of a batch whose `batch.json` went already stay, for R6.
+
+**A doubtful file goes to an external disk, by the coordinator's hand.** The command itself writes to no other disk. What it names as existing nowhere else, and what
+the owner calls doubtful, the coordinator packs into one tar in the project's folder on an external disk, reads the tar back from there and compares the
+SHA-256 of every file with the original, and only then deletes the originals. When one file differs or the disk is not there, nothing is deleted.
 
 ## Copies of the shared kit (ARC-DEV-6405)
 

@@ -6,10 +6,13 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest import mock
 
-from tools.local_dev import protected_data, tidy
+from tools.local_dev import protected_data, task_cleanup, tidy
+from tools.local_dev.local_audit import Rules
+from tools.local_dev.local_sweep import Issue, World
 from tools.steamwoven_ui import image_archive
 
 
@@ -205,75 +208,80 @@ class TaskAndScratchTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def task(self, name="T1", apply=False, strict=False, held=None):
-        return tidy.tidy_task(self.wt, name, apply, strict, set() if held is None else held)
+    def task(self, name="ARC-UI-7001", apply=False, strict=False, held=None):
+        return self.run_task(name, apply, strict, set() if held is None else held)
+
+    def run_task(self, name, apply, strict, held):
+        issues = {number: Issue(False, time.time() - 60, "2026-12-20") for number in (2486, 6651, 7001, 7002, 7003)}
+        world = World(issues, {}, (), lambda needles: "", lambda: held)
+        code, lines = task_cleanup.tidy_task(self.wt, name, apply, strict, world=world, packs=self.base / "packs", backups=self.base / "pack-backups", rules=Rules((), (), ()))
+        return code, [line.strip() for line in lines]
 
     def test_task_dry_run_then_apply(self):
-        put(self.work / "T1/log.txt", "x" * 1000)
+        put(self.work / "ARC-UI-7001/log.txt", "x" * 1000)
         code, lines = self.task()
         self.assertEqual(code, 0)
-        self.assertIn("would remove", lines[0])
-        self.assertTrue((self.work / "T1").exists())
+        self.assertIn("delete local/steamwoven-ui/work/ARC-UI-7001/", lines[0])
+        self.assertTrue((self.work / "ARC-UI-7001").exists())
         code, lines = self.task(apply=True)
-        self.assertIn("removed", lines[0])
-        self.assertIn("MB freed", lines[0])
-        self.assertFalse((self.work / "T1").exists())
+        self.assertIn("removed 1 files", lines[-1])
+        self.assertFalse((self.work / "ARC-UI-7001").exists())
 
     def test_task_missing_is_fine(self):
-        self.assertEqual(self.task("nothing")[0], 0)
+        self.assertEqual((0, True), (self.task("ARC-UI-7002")[0], "nothing to remove" in self.task("ARC-UI-7002")[1][0]))
 
     def test_task_refuses_backup_folders(self):
         for name in ["backup-x", "Backup", "masters/backup-1"]:
-            put(self.work / "T1" / name / "a.png")
+            put(self.work / "ARC-UI-7001" / name / "a.png")
             put(self.shared / "a.png")
-            put(self.archive / "T1/a.png")
+            put(self.archive / "ARC-UI-7001/a.png")
             code, lines = self.task(strict=True, apply=True)
             self.assertEqual(code, 1, name)
             self.assertIn(f"holds {name}/ (a backup is never deleted)", "\n".join(lines))
-            self.assertTrue((self.work / "T1" / name / "a.png").exists())
-            shutil_rm(self.work / "T1")
+            self.assertTrue((self.work / "ARC-UI-7001" / name / "a.png").exists())
+            shutil_rm(self.work / "ARC-UI-7001")
 
     def test_task_refuses_a_loose_backup_file(self):
-        put(self.work / "T1/backup-kit.zip")
+        put(self.work / "ARC-UI-7001/backup-kit.zip")
         self.refused("holds backup-kit.zip (a backup is never deleted)")
 
     def test_task_refuses_protected_data(self):  # ARC-DEV-6941
-        put(self.archive / "T1/a.png")
+        put(self.archive / "ARC-UI-7001/a.png")
         for name, said in {"other-service": "holds other-service/", "a/b/Other-Service": "holds a/b/Other-Service/"}.items():
-            put(self.work / "T1" / name / "a.png")
-            self.assertEqual((0, True), (self.task()[0], self.task()[1][0].startswith("REFUSED task T1")))
+            put(self.work / "ARC-UI-7001" / name / "a.png")
+            self.assertEqual((0, True), (self.task()[0], self.task()[1][0].startswith("REFUSED local/steamwoven-ui/work/ARC-UI-7001/")))
             self.refused(said + ", which is protected (")
-            shutil_rm(self.work / "T1")
+            shutil_rm(self.work / "ARC-UI-7001")
         holder, whole = "ARC-UI-" + "2486", "ARC-UI-" + "6651"  # a quoted task code in a tracked file would hold local-sweep back from its folders
         put(self.work / holder / "Icons/a.txt")
         put(self.work / whole / "a.txt")
-        for task, said in {holder: "holds Icons/, which is protected (", whole: "MB stays): is protected ("}.items():
+        for task, said in {holder: "holds Icons/, which is protected (", whole: " MB): is protected ("}.items():
             code, lines = self.task(task, apply=True, strict=True)
             self.assertEqual(1, code, lines)
             self.assertIn(said, "\n".join(lines))
             self.assertTrue(any((self.work / task).rglob("a.txt")))
 
     def test_task_names_protected_data_beside_another_refusal(self):
-        put(self.work / "T1/backup-1/a.txt")
-        put(self.work / "T1/other-service/a.txt")
+        put(self.work / "ARC-UI-7001/backup-1/a.txt")
+        put(self.work / "ARC-UI-7001/other-service/a.txt")
         self.refused("holds other-service/, which is protected (", "holds backup-1/ (a backup is never deleted)")
 
     def test_task_looks_for_protected_data_again_before_the_removal(self):
-        put(self.work / "T1/log.txt")
+        put(self.work / "ARC-UI-7001/log.txt")
         size_of = tidy.size_of
 
         def late(path):
-            put(self.work / "T1/other-service/a.txt")
+            put(self.work / "ARC-UI-7001/other-service/a.txt")
             return size_of(path)
         with mock.patch.object(tidy, "size_of", late):
             self.assertEqual(1, self.task(apply=True, strict=True)[0])
-        self.assertTrue((self.work / "T1/other-service/a.txt").is_file())
+        self.assertTrue((self.work / "ARC-UI-7001/other-service/a.txt").is_file())
 
     def test_task_refuses_without_the_list(self):
-        put(self.work / "T1/log.txt")
+        put(self.work / "ARC-UI-7001/log.txt")
         with mock.patch.object(protected_data, "LIST_PATH", self.base / "none.json"), self.assertRaises(protected_data.ProtectedDataError):
             self.task(apply=True)
-        self.assertTrue((self.work / "T1/log.txt").is_file())
+        self.assertTrue((self.work / "ARC-UI-7001/log.txt").is_file())
 
     # candidate sets (ARC-DEV-5388) -----------------------------------------------------------------------------------
     @property
@@ -281,18 +289,18 @@ class TaskAndScratchTests(unittest.TestCase):
         return self.main / "local/steamwoven-ui/masters"
 
     def candidate(self, masters, folder="masters", baked="baked"):
-        """work/T1 with the candidate masters {name: content} and a baked set of them, and an archived composite."""
+        """work/ARC-UI-7001 with the candidate masters {name: content} and a baked set of them, and an archived composite."""
         for name, text in masters.items():
-            put(self.work / "T1" / folder / name, text)
+            put(self.work / "ARC-UI-7001" / folder / name, text)
         if baked:
             parts = []
             for name, text in masters.items():
-                put(self.work / "T1" / baked / "x1-2" / name, "half " + text)
+                put(self.work / "ARC-UI-7001" / baked / "x1-2" / name, "half " + text)
                 parts.append({"id": name[:-4], "master": {"sha256": sha(text)}, "sha256": sha("half " + text)})
-            put(self.work / "T1" / baked / "x1-2/manifest.json", json.dumps({"schema": 1, "parts": parts}))
-        put(self.archive / "T1/composite/look.png", "look")
+            put(self.work / "ARC-UI-7001" / baked / "x1-2/manifest.json", json.dumps({"schema": 1, "parts": parts}))
+        put(self.archive / "ARC-UI-7001/composite/look.png", "look")
 
-    def row(self, text, status, file, task="T1", location="archive", **fields):
+    def row(self, text, status, file, task="ARC-UI-7001", location="archive", **fields):
         put(self.archive / task / file, text)
         with (self.archive / "registry.jsonl").open("a") as out:
             out.write(json.dumps({"task": task, "file": file, "location": location, "status": status, "sha256": sha(text), **fields}) + "\n")
@@ -302,13 +310,13 @@ class TaskAndScratchTests(unittest.TestCase):
         self.assertEqual(code, 1)
         for text in texts:
             self.assertIn(text, "\n".join(lines))
-        self.assertTrue((self.work / "T1").exists())
+        self.assertTrue((self.work / "ARC-UI-7001").exists())
         return lines
 
     def test_candidate_set_goes_when_shared_holds_every_picture(self):
         self.candidate({"plate.a.png": "A", "plate.b.png": "B"})
-        put(self.work / "T1/masters/steps/x1-3/plate.a.png", "A3")
-        put(self.work / "T1/masters/steps/x1-3/plate.a.json", "{}")
+        put(self.work / "ARC-UI-7001/masters/steps/x1-3/plate.a.png", "A3")
+        put(self.work / "ARC-UI-7001/masters/steps/x1-3/plate.a.json", "{}")
         put(self.shared / "plate.a.png", "A")
         put(self.shared / "renamed.png", "B")  # the content counts, not the name
         put(self.shared / "steps/x1-3/plate.a.png", "A3")
@@ -317,20 +325,20 @@ class TaskAndScratchTests(unittest.TestCase):
         put(self.shared / "steps/x1-3/plate.a.json", "{}")
         code, lines = self.task(strict=True)
         self.assertEqual(code, 0, lines)
-        self.assertIn("candidate set baked/", lines[0])
-        self.assertIn("candidate set masters/", lines[1])
-        self.assertTrue((self.work / "T1/masters").exists())
+        self.assertIn("candidate set baked/", "\n".join(lines))
+        self.assertIn("candidate set masters/", "\n".join(lines))
+        self.assertTrue((self.work / "ARC-UI-7001/masters").exists())
         self.assertEqual(self.task(apply=True, strict=True)[0], 0)
-        self.assertFalse((self.work / "T1").exists())
+        self.assertFalse((self.work / "ARC-UI-7001").exists())
         self.assertTrue((self.shared / "plate.a.png").exists())
 
     def test_one_missing_accepted_master_stops_everything(self):
         self.candidate({"plate.a.png": "A", "plate.b.png": "B"})
         put(self.shared / "plate.a.png", "A")
         lines = self.refused("masters/plate.b.png is not in")
-        self.assertEqual(len(lines), 2)  # the picture and the pointer to the playbook; its baked picture does not repeat it
-        self.assertTrue((self.work / "T1/masters/plate.a.png").exists())
-        self.assertTrue((self.work / "T1/baked/x1-2/plate.a.png").exists())
+        self.assertEqual(sum(line.startswith("REFUSED") for line in lines), 2)  # the picture and the pointer to the playbook; its baked picture does not repeat it
+        self.assertTrue((self.work / "ARC-UI-7001/masters/plate.a.png").exists())
+        self.assertTrue((self.work / "ARC-UI-7001/baked/x1-2/plate.a.png").exists())
 
     def test_same_name_with_other_content_stops(self):
         self.candidate({"plate.a.png": "A"})
@@ -339,7 +347,7 @@ class TaskAndScratchTests(unittest.TestCase):
 
     def test_baked_alone_is_judged_by_its_master(self):
         self.candidate({"plate.a.png": "A"})
-        shutil_rm(self.work / "T1/masters")
+        shutil_rm(self.work / "ARC-UI-7001/masters")
         self.refused("the master of baked/x1-2/plate.a.png is not in")
         put(self.shared / "plate.a.png", "A")
         self.assertEqual(self.task(apply=True, strict=True)[0], 0)
@@ -347,7 +355,7 @@ class TaskAndScratchTests(unittest.TestCase):
     def test_baked_step_picture_must_be_shared(self):
         self.candidate({"plate.a.png": "A"})
         put(self.shared / "plate.a.png", "A")
-        manifest = self.work / "T1/baked/x1-2/manifest.json"
+        manifest = self.work / "ARC-UI-7001/baked/x1-2/manifest.json"
         data = json.loads(manifest.read_text())
         data["parts"][0]["step_picture_sha256"] = sha("half A")
         manifest.write_text(json.dumps(data))
@@ -366,38 +374,38 @@ class TaskAndScratchTests(unittest.TestCase):
         self.refused("masters/plate.b.png is accepted (final) in the task's archive and not in the shared")
 
     def test_accepted_picture_a_later_task_replaced_goes(self):  # ARC-UI-6090
-        by = {"task": "T2", "part": "plate.a"}
+        by = {"task": "ARC-UI-7002", "part": "plate.a"}
         registry = self.archive / "registry.jsonl"
         self.candidate({"plate.a.png": "A"})
         put(self.shared / "plate.a.png", "A2")
         self.row("A", "final", "master/plate.a.png", replaced_by=by)
-        self.refused("noted as replaced by T2, whose archive holds no accepted picture of plate.a")  # an unknown task
+        self.refused("noted as replaced by ARC-UI-7002, whose archive holds no accepted picture of plate.a")  # an unknown task
         for text, status, file in (("A2", "rejected", "master/plate.a.png"), ("A2", "final", "master/plate.ab.png"), ("A", "final", "final/plate.a.png")):
             before = registry.read_text()
-            self.row(text, status, file, task="T2")  # not accepted, another part, the same picture
+            self.row(text, status, file, task="ARC-UI-7002")  # not accepted, another part, the same picture
             self.refused("whose archive holds no accepted picture of plate.a")
             registry.write_text(before)
-        self.row("A2", "final", "final/plate.a-B.png", task="T2")
-        put(self.archive / "T2/final/plate.a-B.png", "other")  # another hash
+        self.row("A2", "final", "final/plate.a-B.png", task="ARC-UI-7002")
+        put(self.archive / "ARC-UI-7002/final/plate.a-B.png", "other")  # another hash
         self.refused("whose archive holds no accepted picture of plate.a")
-        put(self.archive / "T2/final/plate.a-B.png", "A2")
-        self.assertIn("masters/plate.a.png goes: the task's archive holds it as accepted, and T2 replaced it", self.task(strict=True)[1])
-        (self.archive / "T1/master/plate.a.png").unlink()
+        put(self.archive / "ARC-UI-7002/final/plate.a-B.png", "A2")
+        self.assertIn("masters/plate.a.png goes: the task's archive holds it as accepted, and ARC-UI-7002 replaced it", self.task(strict=True)[1])
+        (self.archive / "ARC-UI-7001/master/plate.a.png").unlink()
         self.refused("no file of its archive holds it as final")
-        put(self.archive / "T1/master/plate.a.png", "A")
+        put(self.archive / "ARC-UI-7001/master/plate.a.png", "A")
         self.assertEqual(self.task(apply=True, strict=True)[0], 0)
-        self.assertTrue((self.archive / "T1/master/plate.a.png").exists())
+        self.assertTrue((self.archive / "ARC-UI-7001/master/plate.a.png").exists())
 
     def test_a_comparison_sheet_replaces_nothing(self):
         self.candidate({"plate.a.png": "A"})
-        self.row("A", "final", "master/plate.a.png", replaced_by={"task": "T2", "part": "plate.a"})
-        self.row("sheet", "final", "final/plate.a-before-after.png", task="T2", kind="composite")
+        self.row("A", "final", "master/plate.a.png", replaced_by={"task": "ARC-UI-7002", "part": "plate.a"})
+        self.row("sheet", "final", "final/plate.a-before-after.png", task="ARC-UI-7002", kind="composite")
         self.refused("holds no accepted picture of plate.a")
 
     def test_an_accepted_pipeline_row_of_the_task_stops(self):
         self.candidate({"plate.a.png": "A"})
         with (self.archive / "registry.jsonl").open("a") as out:
-            out.write(json.dumps({"task": "T1", "file": "outbox/x.png", "location": "pipeline", "status": "final", "sha256": sha("A")}) + "\n")
+            out.write(json.dumps({"task": "ARC-UI-7001", "file": "outbox/x.png", "location": "pipeline", "status": "final", "sha256": sha("A")}) + "\n")
         self.row("A", "rejected", "master/old-plate.a.png", task="T3")
         self.refused("is accepted (final) by the task")
         self.row("A", "rejected", "master/plate.a.png")
@@ -405,22 +413,22 @@ class TaskAndScratchTests(unittest.TestCase):
 
     def test_a_task_does_not_replace_its_own_accepted_picture(self):
         self.candidate({"plate.a.png": "A"})
-        self.row("A", "final", "master/plate.a.png", replaced_by={"task": "T1", "part": "plate.a"})
+        self.row("A", "final", "master/plate.a.png", replaced_by={"task": "ARC-UI-7001", "part": "plate.a"})
         self.row("A2", "final", "master/plate.a-2.png")
-        self.refused("noted as replaced by T1")
+        self.refused("noted as replaced by ARC-UI-7001")
 
     def test_an_accepted_item_master_goes(self):  # ARC-UI-6297: the HD pack takes it from the archive, the shared masters/ never hold it
         self.candidate({"inventory-2701-p1.png": "A"})
-        put(self.work / "T1/masters/metrics.json", "{}")  # the numbers item_batch.py writes beside its masters
+        put(self.work / "ARC-UI-7001/masters/metrics.json", "{}")  # the numbers item_batch.py writes beside its masters
         self.refused("masters/inventory-2701-p1.png is not in")
         self.row("A", "intermediate", "master/inventory-2701-p1.png")
         self.refused("masters/inventory-2701-p1.png is not in")
         self.row("A", "final", "final/b-inventory-2701-p1.png", kind="master")
-        (self.archive / "T1/final/b-inventory-2701-p1.png").write_text("B")  # the archive's file changed since
+        (self.archive / "ARC-UI-7001/final/b-inventory-2701-p1.png").write_text("B")  # the archive's file changed since
         self.refused("no file of its archive holds it as final")
-        (self.archive / "T1/final/b-inventory-2701-p1.png").write_text("A")
+        (self.archive / "ARC-UI-7001/final/b-inventory-2701-p1.png").write_text("A")
         self.assertEqual(self.task(apply=True, strict=True)[0], 0)
-        self.assertTrue((self.archive / "T1/final/b-inventory-2701-p1.png").exists())
+        self.assertTrue((self.archive / "ARC-UI-7001/final/b-inventory-2701-p1.png").exists())
 
     def test_an_accepted_item_master_with_a_free_name_goes(self):  # ARC-DEV-6644
         names = ("paper-161-bands.png", "inventory-120-dark-ring.png", "codex-paper-142.png")
@@ -435,14 +443,14 @@ class TaskAndScratchTests(unittest.TestCase):
                 self.row("other", "final", f"final/{name}", kind="master")  # the name alone proves nothing
                 self.refused("masters/paper-161.png is not in")
                 self.row("A", "final", f"final/{name}", kind="master")
-                put(self.archive / "T1/final" / name, "changed")
+                put(self.archive / "ARC-UI-7001/final" / name, "changed")
                 self.refused("no file of its archive holds it as final")
-                put(self.archive / "T1/final" / name, "A")
+                put(self.archive / "ARC-UI-7001/final" / name, "A")
                 code, lines = self.task(apply=True, strict=True)
                 self.assertEqual(code, 0, lines)
                 self.assertIn(f"under the free name {name}", "\n".join(lines))
-                self.assertFalse((self.work / "T1").exists())
-                self.assertEqual((self.archive / "T1/final" / name).read_text(), "A")
+                self.assertFalse((self.work / "ARC-UI-7001").exists())
+                self.assertEqual((self.archive / "ARC-UI-7001/final" / name).read_text(), "A")
 
     def test_a_kit_part_is_not_taken_for_an_item_picture(self):  # ARC-DEV-6644: its place is the shared masters/
         self.candidate({"plate.a.png": "A"})
@@ -475,8 +483,8 @@ class TaskAndScratchTests(unittest.TestCase):
         self.candidate({"plate.a.png": "A", "plate.b.png": "B"})
         self.refused("masters/plate.a.png is not in", "masters/plate.b.png is not in")
         put(self.shared / "plate.a.png", "A")
-        task = "ARC-UI-1"
-        (self.work / "T1").rename(self.work / task)
+        task = "ARC-UI-7003"
+        (self.work / "ARC-UI-7001").rename(self.work / task)
         mine = self.work / task / "masters"
         with image_archive.writing(self.archive) as registry:
             image_archive.register_pipeline(registry, task, [self.shared / "plate.a.png"], status="final")
@@ -488,7 +496,7 @@ class TaskAndScratchTests(unittest.TestCase):
     def test_old_copy_of_a_replaced_master_needs_an_archive_row(self):
         self.candidate({"plate.c.png": "old"})
         put(self.shared / "plate.c.png", "new")
-        put(self.main / "local/steamwoven-ui/backup-pre-T2/masters/plate.c.png", "old")  # shared once; it may be accepted again
+        put(self.main / "local/steamwoven-ui/backup-pre-ARC-UI-7002/masters/plate.c.png", "old")  # shared once; it may be accepted again
         self.refused("masters/plate.c.png differs from")
         self.row("old", "rejected", "master/plate.c.png")
         self.assertEqual(self.task(apply=True, strict=True)[0], 0)
@@ -496,39 +504,39 @@ class TaskAndScratchTests(unittest.TestCase):
     def test_archive_rows_that_prove_nothing(self):
         self.candidate({"plate.b.png": "B"})
         self.row("B", "unknown", "master/u.png")
-        self.row("B", "rejected", "master/other.png", task="T2")
+        self.row("B", "rejected", "master/other.png", task="ARC-UI-7002")
         self.row("B", "rejected", "masters/plate.b.png", location="pipeline")
         self.row("B", "intermediate", "master/plate.b.png")  # what the merge step gives a forgotten accepted master too
         self.row("B", "rejected", "master/changed.png")
-        put(self.archive / "T1/master/changed.png", "rewritten")
+        put(self.archive / "ARC-UI-7001/master/changed.png", "rewritten")
         self.refused("masters/plate.b.png is not in")
 
     def test_unrecognised_files_in_a_set_stop(self):
         for rel in ["masters/notes.txt", "masters/plate.a.json", "baked/x1-2/extra.png", "baked/loose.png", "baked/x1-3/manifest.json"]:
             self.candidate({"plate.a.png": "A"})
             put(self.shared / "plate.a.png", "A")
-            put(self.work / "T1" / rel, "A")
+            put(self.work / "ARC-UI-7001" / rel, "A")
             self.refused(f"{rel} is not a picture")
-            shutil_rm(self.work / "T1")
+            shutil_rm(self.work / "ARC-UI-7001")
 
     def test_changed_baked_picture_and_symlinks_stop(self):
         self.candidate({"plate.a.png": "A"})
         put(self.shared / "plate.a.png", "A")
-        put(self.work / "T1/baked/x1-2/plate.a.png", "edited")
+        put(self.work / "ARC-UI-7001/baked/x1-2/plate.a.png", "edited")
         self.refused("baked/x1-2/plate.a.png is not a picture")
-        shutil_rm(self.work / "T1/baked")
-        (self.work / "T1/baked").symlink_to(self.shared)
-        (self.work / "T1/masters/link.png").symlink_to(self.shared / "plate.a.png")
-        (self.work / "T1/masters/dir").symlink_to(self.shared)
+        shutil_rm(self.work / "ARC-UI-7001/baked")
+        (self.work / "ARC-UI-7001/baked").symlink_to(self.shared)
+        (self.work / "ARC-UI-7001/masters/link.png").symlink_to(self.shared / "plate.a.png")
+        (self.work / "ARC-UI-7001/masters/dir").symlink_to(self.shared)
         self.refused("baked is a symlink", "masters/link.png is not a plain file", "masters/dir is a symlink")
 
     def test_shared_masters_linked_to_the_candidates_prove_nothing(self):
         self.candidate({"plate.a.png": "A"})
-        self.shared.symlink_to(self.work / "T1/masters")
+        self.shared.symlink_to(self.work / "ARC-UI-7001/masters")
         self.refused("masters/plate.a.png is not in")
         self.shared.unlink()
         self.shared.mkdir()
-        (self.shared / "plate.a.png").symlink_to(self.work / "T1/masters/plate.a.png")
+        (self.shared / "plate.a.png").symlink_to(self.work / "ARC-UI-7001/masters/plate.a.png")
         self.refused("masters/plate.a.png is not in")
 
     def test_nested_and_suffixed_sets_are_judged(self):
@@ -539,70 +547,70 @@ class TaskAndScratchTests(unittest.TestCase):
 
     def test_many_missing_pictures_are_counted(self):
         self.candidate({f"p{i:02}.png": f"P{i}" for i in range(25)})
-        self.assertIn("and 5 more", self.refused()[-2])
+        self.assertIn("and 5 more", "\n".join(self.refused()))
 
     def test_task_refuses_images_without_archive(self):
-        put(self.work / "T1/cap1/a.png")
+        put(self.work / "ARC-UI-7001/cap1/a.png")
         code, lines = self.task(strict=True)
         self.assertEqual(code, 1)
         self.assertIn("archive", lines[0])
         self.assertEqual(self.task()[0], 0)  # without --strict only reported
         self.task(apply=True)
-        self.assertTrue((self.work / "T1/cap1/a.png").exists())
-        put(self.archive / "T1/a.png")
+        self.assertTrue((self.work / "ARC-UI-7001/cap1/a.png").exists())
+        put(self.archive / "ARC-UI-7001/a.png")
         self.assertEqual(self.task(strict=True)[0], 0)
         self.task(apply=True)
-        self.assertFalse((self.work / "T1").exists())
+        self.assertFalse((self.work / "ARC-UI-7001").exists())
 
     def test_task_without_images_needs_no_archive(self):
-        put(self.work / "T1/log.txt")
+        put(self.work / "ARC-UI-7001/log.txt")
         self.task(apply=True)
-        self.assertFalse((self.work / "T1").exists())
+        self.assertFalse((self.work / "ARC-UI-7001").exists())
 
     def test_task_refuses_open_file(self):
-        put(self.work / "T1/log.txt")
-        held = {str(self.work / "T1/log.txt")}
+        put(self.work / "ARC-UI-7001/log.txt")
+        held = {str(self.work / "ARC-UI-7001/log.txt")}
         code, lines = self.task(strict=True, held=held)
         self.assertEqual(code, 1)
         self.assertIn("open", lines[0])
         self.task(apply=True, held=held)
-        self.assertTrue((self.work / "T1").exists())
+        self.assertTrue((self.work / "ARC-UI-7001").exists())
 
     def test_task_refuses_when_lsof_unknown(self):
-        put(self.work / "T1/log.txt")
-        code, _ = tidy.tidy_task(self.wt, "T1", True, True, None)
-        self.assertEqual(code, 1)
-        self.assertTrue((self.work / "T1").exists())
+        put(self.work / "ARC-UI-7001/log.txt")
+        with self.assertRaisesRegex(tidy.TidyError, "lsof"):
+            self.run_task("ARC-UI-7001", True, True, None)
+        self.assertTrue((self.work / "ARC-UI-7001").exists())
 
     def test_task_refuses_bad_name_and_symlink(self):
         self.assertEqual(self.task("../x")[0], 2)
         put(self.base / "elsewhere/f.txt")
         self.work.mkdir(parents=True)
-        (self.work / "T1").symlink_to(self.base / "elsewhere")
+        (self.work / "ARC-UI-7001").symlink_to(self.base / "elsewhere")
         self.task(apply=True)
         self.assertTrue((self.base / "elsewhere/f.txt").exists())
 
     def test_task_refuses_symlinked_work_parent(self):
         elsewhere = self.base / "elsewhere"
-        put(elsewhere / "T1/f.txt")
+        put(elsewhere / "ARC-UI-7001/f.txt")
         (self.main / "local/steamwoven-ui").mkdir(parents=True)
         (self.main / "local/steamwoven-ui/work").symlink_to(elsewhere)
         code, lines = self.task(apply=True, strict=True)
         self.assertEqual(code, 1)
-        self.assertTrue((elsewhere / "T1/f.txt").exists())
+        self.assertTrue((elsewhere / "ARC-UI-7001/f.txt").exists())
 
     def test_task_refuses_archive_symlinked_back_to_work(self):
-        put(self.work / "T1/cap/a.png")
+        put(self.work / "ARC-UI-7001/cap/a.png")
         self.archive.mkdir(parents=True)
-        (self.archive / "T1").symlink_to(self.work / "T1")
+        (self.archive / "ARC-UI-7001").symlink_to(self.work / "ARC-UI-7001")
         self.assertEqual(self.task(apply=True, strict=True)[0], 1)
-        self.assertTrue((self.work / "T1/cap/a.png").exists())
+        self.assertTrue((self.work / "ARC-UI-7001/cap/a.png").exists())
 
     def test_task_refuses_archive_without_any_image(self):
-        put(self.work / "T1/cap/a.png")
-        put(self.archive / "T1/notes.txt")
+        put(self.work / "ARC-UI-7001/cap/a.png")
+        put(self.archive / "ARC-UI-7001/notes.txt")
         self.assertEqual(self.task(apply=True, strict=True)[0], 1)
-        self.assertTrue((self.work / "T1/cap/a.png").exists())
+        self.assertTrue((self.work / "ARC-UI-7001/cap/a.png").exists())
 
     def test_lsof_failure_gives_none(self):
         from unittest import mock
