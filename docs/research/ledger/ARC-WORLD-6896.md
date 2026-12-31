@@ -28,7 +28,7 @@ Living means the array without the dead.
 | Concealment of a group | no (changed) | 0x45EE30 walks the tree; the dead one is hidden no more since its death (R6896-3) |
 | Alignment marks of the loyalty | no (changed) | the stat setter walks the array |
 | Orders by portrait, key and text | no (changed) | OL16 |
-| The followers' markers of the town map | no | they are drawn from the companion group, which holds no dead one |
+| The followers' markers of the town map | no | they are drawn from the follower tree ([R6898-8](ARC-AI-6898.md)), which holds no dead one |
 | Follow limit, keys of the party | no | as before, over the one array |
 | Portraits, pad HUD and pad orders, the barter window's step and its background, the NPC sheet's arrows, the click-through in combat | no | the companion group holds no dead one; the array has none now either |
 | Change of place: who travels | no | the dead one is named among those left behind (CW24); a dead follower of a follower no longer travels either (changed) |
