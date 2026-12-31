@@ -52,7 +52,8 @@ public sealed class MoraleRulesTests
             return Squares.GetValueOrDefault(npc, []);
         }
         public MoraleParameters MoraleParameters(string npc) => Row;
-        public IReadOnlyList<string> Followers(string id) => FollowerLists.GetValueOrDefault(id, []);
+        public IReadOnlyList<string> FollowerTree(string id) => [.. Direct(id), .. Direct(id).SelectMany(FollowerTree)];
+        private IReadOnlyList<string> Direct(string id) => FollowerLists.GetValueOrDefault(id, []);
     }
 
     /// <summary>Rolls from a queue, recording each request.</summary>
@@ -120,7 +121,7 @@ public sealed class MoraleRulesTests
         world.Edit("pc", p => p with { Level = 10 });
         world.Add("virgil", HostilityKind.Npc, 3, v => v with { Level = 4, Leader = "pc", PcLeader = "pc" });
         world.Add("dog", HostilityKind.Npc, 3, d => d with { Level = 2, Leader = "virgil", PcLeader = "pc" });
-        world.FollowerLists["pc"] = ["virgil", "dog"];
+        world.FollowerLists["pc"] = ["virgil"];
         world.FollowerLists["virgil"] = ["dog"];
         foreach (var profile in new[] { Steamwoven, Original })
         {

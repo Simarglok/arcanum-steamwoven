@@ -1338,6 +1338,8 @@ public sealed class AreaCompanionTests
         var group = AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
         Assert.AreEqual(1, group.Companions.Count, "the group holds a body for the led NPC");
         Assert.AreNotEqual(CompanionStanding.Following, group.Companions[0].Standing, "it follows its own leader, not the hero");
+        CollectionAssert.AreEqual(new[] { group.WorldCell(group.Companions[0].Speaker) }, AreaTownFollowers.Cells(session, 1, group, null).ToArray(), "its body is marked on the town map; its leader has none here and is left out");
+        Assert.AreEqual(0, AreaTownFollowers.Cells(session, 2, group, null).Count, "a group of another map");
 
         // The viewer names it (it is a companion of the group) as a follower of the follower; the move list carries it before its leader.
         var list = session.QueryTransferMoveList(new() { FollowersOf = leader => session.QueryFollowers(leader).Where(follower => group.Companions.Any(c => c.Entity == follower)).ToArray() });

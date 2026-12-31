@@ -143,7 +143,7 @@ while an NPC leads it.
   leader answer; the installed scripts test a following leader named by the triggerer or the looped object and make followers under them
   (`ScrLeaderQueryCensusRealDataTests`, script numbers only). The thrown-item host and the conversation host have no cross-map test; whether the installed scripts reach them was not shown. A free Create Undead whose caster is a looped NPC (the dying scripts 30118 and 30127) reaches the cast host
   with that caster, whose join makes the risen critter its follower (ARC-MAGIC-1841).
-  Condition 11 (bad associates, 0x45F460) walks the NPC leader's follower array as it walks the hero's party; the schematic
+  Condition 11 (bad associates, 0x45F460) walks the hero's follower tree for the hero and for whoever its chain leads (0x45DDA0), and answers false for a chain that ends at an NPC ([R6898-5](../research/ledger/ARC-AI-6898.md)); the schematic
   window of a talk takes the first PC up the speaker's chain (0x45DDA0) as its viewer, so an NPC led by an NPC alone opens none.
   A script destroy (68) of an NPC that leads or follows an NPC is refused whole: it writes a map change only and never reaches the
   session's unlink.

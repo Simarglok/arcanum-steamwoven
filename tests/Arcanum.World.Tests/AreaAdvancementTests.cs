@@ -145,6 +145,22 @@ public sealed class AreaAdvancementTests
         Assert.AreEqual(0, AreaAdvancement.LevelFollowers(session, award with { Followers = null }, Sheet, _ => new(false, null)).Raised.Count);
     }
 
+    /// <summary>The loop of 0x4A69C0 walks the tree 0x441260: the direct followers, then who follows each; every one steps by the hero's levels. One without a readable sheet is skipped, who follows it is not.</summary>
+    [TestMethod]
+    public void AnAwardsFollowerStepLevelsTheFollowersOfFollowers()
+    {
+        using var session = Session();
+        foreach (var entity in new[] { "nobody", "virgil" }) Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, entity).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, "far", "nobody").Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, "near", "far").Disposition);
+        // Scheme 0 spends nothing: the level rises and the point stays.
+        (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers)? Read(string entity) => entity == "near" ? AreaAdvancement.Npc(entity, Follower(scheme: 0), Effect) : Sheet(entity);
+        var report = AreaAdvancement.LevelFollowers(session, new SessionExperienceAward(2100, 1, 1, new(1, 2)), Read, _ => new(false, null));
+        CollectionAssert.AreEqual(new[] { "virgil", "far", "near" }, report.Raised.Select(r => r.Record!.Entity).ToArray());
+        Assert.IsTrue(report.Raised.All(r => r.Record!.Sheet.Level == 2));
+        Assert.AreEqual((0, 1), (report.Raised[1].Record!.Sheet.UnspentPoints, report.Raised[2].Record!.Sheet.UnspentPoints));
+    }
+
     /// <summary>ARC-COMBAT-5703 (0x4A76B0, 0x4C5EB0): a level step's purchases read the effect list the session holds now, as the skill checks do: a melee spell on the follower satisfies the scheme's melee step, so the point goes to the next one;
     /// the step after the spell buys the melee it left out.</summary>
     [TestMethod]

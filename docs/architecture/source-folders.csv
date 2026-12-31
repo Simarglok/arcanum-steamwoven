@@ -218,6 +218,7 @@ World,AreaThrownItemScripts.cs,Combat
 World,AreaTileList.cs,Maps
 World,AreaTimedFidget.cs,Ai
 World,AreaTooHeavyLine.cs,Items
+World,AreaTownFollowers.cs,Travel
 World,AreaTownWaypoints.cs,Travel
 World,AreaTraitEquipment.cs,Magic
 World,AreaTransition.cs,ChangeOfPlace

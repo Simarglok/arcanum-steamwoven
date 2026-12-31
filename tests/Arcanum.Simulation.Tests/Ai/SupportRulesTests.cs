@@ -69,6 +69,8 @@ public sealed class SupportRulesTests
         // Support.
         public AiSupportCritter Support(string id) => Facts[id];
         public IReadOnlyList<string> Followers(string id) => FollowerLists.GetValueOrDefault(id, []);
+        public IReadOnlyList<string> FollowerTree(string id) => [.. Direct(id), .. Direct(id).SelectMany(FollowerTree)];
+        private IReadOnlyList<string> Direct(string id) => FollowerLists.GetValueOrDefault(id, []);
         public AiSupportParameters SupportParameters(string npc) => Row;
         public bool NpcFighting { get; set; } = true;
         public AiGlobalLists GlobalLists => Global;
@@ -485,6 +487,20 @@ public sealed class SupportRulesTests
         foreach (var spell in new[] { 61, 62, 63, 64 }) w.Known.Add(("healer", spell));
         w.Dangers["healer"] = new(DangerState.CombatFocus, "orc", "orc", null, []);
         return w;
+    }
+
+    [TestMethod]
+    public void HealTriesTheDirectFollowersThenEachOnesTree()
+    {
+        var w = Party();
+        foreach (var id in new[] { "imp", "rat", "pet" }) w.Add(id, HostilityKind.Npc, 2);
+        w.FollowerLists["healer"] = ["pet"];
+        w.FollowerLists["squire"] = ["imp"];
+        w.FollowerLists["imp"] = ["rat"];
+        w.Edit("rat", c => c with { HealthPercent = 20 });
+        var heal = AiSupportRules.Heal(w, "healer", new Rolls(1, 1), Steamwoven);
+        CollectionAssert.AreEqual(new[] { "healer", "chief", "squire", "pet", "imp", "rat" }, heal.Attempts.Select(a => a.Target).ToArray());
+        Assert.AreEqual("rat", heal.Choice!.Target);
     }
 
     [TestMethod]
