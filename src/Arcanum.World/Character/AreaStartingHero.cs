@@ -252,7 +252,8 @@ public static class AreaStartingHero
     /// items of <paramref name="items"/> (basic prototype numbers in creation order, <see cref="OpeningKitRules.Items"/>) read from
     /// <see cref="AreaHeroLoad.KitPrototypes"/>, with the kit's tables (wear, healing, lockpicks, durability, art, item spells, grid,
     /// use) built from the same files. An item whose prototype is missing is skipped, as the original's failed creation skips it
-    /// (<paramref name="skipped"/> counts them); any other refusal of the item reader fails it. Null with the reason when the load is not
+    /// (<paramref name="skipped"/> counts them); any other refusal of the item reader fails it. ARC-WORLD-6857: the ammunition of one
+    /// prototype is one kit item with all its units (<see cref="SessionHeroKitItem.Add"/>). Null with the reason when the load is not
     /// the new character's or an item is refused.
     /// </summary>
     public static AreaHeroLoad? WithKit(AreaHeroLoad hero, int gold, IReadOnlyList<int> items, out int skipped, out string? detail)
@@ -273,7 +274,10 @@ public static class AreaStartingHero
             var failure = PremadeHeroReader.ReadItem(prototypes, basic, out var item, out var number);
             if (failure == PremadeHeroFailure.ItemPrototypeMissing) { skipped++; continue; }
             if (failure != PremadeHeroFailure.None) { detail = $"kit prototype {number} {failure}"; return null; }
-            kit.Add(new(new((SessionItemType)item!.Type, item.Prototype, item.Name, item.Description)) { Weight = new(item.Weight, item.MagicWeight, item.Complexity) });
+            var made = new SessionHeroKitItem(new((SessionItemType)item!.Type, item.Prototype, item.Name, item.Description)) { Weight = new(item.Weight, item.MagicWeight, item.Complexity) };
+            if (made.Kind.Type == SessionItemType.Ammo)
+                made = made with { Ammunition = CombatFieldReader.ReadPrototype(prototypes, number).Fields?.Ammo is { } ammo ? new(ammo.AmmoType, ammo.Quantity) : null };
+            if (made.Kind.Type == SessionItemType.Ammo && made.Ammunition is not { IsValid: true } || !SessionHeroKitItem.Add(kit, made)) { detail = $"kit prototype {number} ammunition out of bounds"; return null; }
         }
         return Tables(hero, prototypes, definition with { Gold = gold, Kit = kit.AsReadOnly() }, out detail);
     }
