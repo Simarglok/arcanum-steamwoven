@@ -1,0 +1,191 @@
+using Arcanum.Data.Magic;
+using Arcanum.Simulation.Clock;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Magic;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using static Arcanum.Session.Tests.HeroStateTests;
+using static Arcanum.Session.Tests.SessionFixtures;
+using static Arcanum.Session.Tests.SessionSpellRecordsTests;
+
+namespace Arcanum.Session.Tests;
+
+// A raise that passed its refusals ends the runs that act on the body (0x4B58C0 → 0x459740), but the raising one, which the guard 0x5B0BA4 spares. The records, critters and numbers are invented;
+// the shapes are those of the installed ones (Conjure Spirit's flag on the body; a raise that ends at once and one that lasts on).
+[TestClass]
+public sealed class SessionSpellRaiseRunEndTests
+{
+    private const string Rat = "oid:rat", Thug = "oid:thug", Hero = SessionSpellCaster.Hero;
+    private const int Spirit = 90, Raiser = 91, SpokenWith = 0x2000000, EndMark = 3;
+    private static readonly SpellLocation HeroTile = new(30, 30), RatTile = new(6, 5), ThugTile = new(7, 5);
+
+    private sealed class Map(GameSessionOwner owner) : ISpellCastMap
+    {
+        private static readonly SpellCastCritter RatFacts = Npc(Rat), ThugFacts = Npc(Thug);
+
+        public SpellTargetObject? Object(string id) => id switch
+        {
+            Hero => new(id, SpellTargetObject.Pc, HeroTile, HitPoints: owner.QueryHeroLife()!.Status.HitPoints),
+            Rat => new(id, SpellTargetObject.Npc, RatTile, HitPoints: 20),
+            Thug => new(id, SpellTargetObject.Npc, ThugTile, HitPoints: 20),
+            _ => null,
+        };
+        public IReadOnlyList<SpellTargetObject> ObjectsInSquare(SpellLocation centre, int radius, int typeMask) => [];
+        public IReadOnlyList<SpellTargetObject> ObjectsAt(SpellLocation tile, int typeMask) => [];
+        public bool TileBlocked(SpellLocation tile) => false;
+        public bool PathExists(SpellTargetObject source, SpellLocation tile) => true;
+        public int SectorKind(SpellLocation location) => 0;
+        public int Direction(SpellLocation from, SpellLocation to) => 0;
+        public IReadOnlyList<SpellTargetObject> Party(SpellTargetObject source) => [];
+        public SpellLineOfFire LineOfFire(SpellObjectFacts parent, SpellLocation tile) => new(0, null);
+        public SpellCastCritter? Critter(string entity) => entity == Rat ? RatFacts : entity == Thug ? ThugFacts : null;
+        public CombatWeapon WieldedWeapon(string entity) => CombatWeapon.Unarmed();
+        public IReadOnlyList<SpellAcidItem> WornItems(string entity) => [];
+        public (Combatant Combatant, AttackTargetKind Kind)? ObjectCombat(string id) => null;
+        public bool DamageObject(string id, AttackDamage damage) => false;
+    }
+
+    private sealed class Events : ISessionEventWorld
+    {
+        public LifeFacts? CritterFacts(SessionMapId map, string entity) => null;
+    }
+
+    private static SpellCastCritter Npc(string entity)
+    {
+        var stats = AttackStateTests.Stats(willpower: 9);
+        stats[4] = 12;
+        return new(SessionCritterCombat.From(entity, AttackStateTests.Npc(stats: stats, critterFlags: 0, worth: 160, pool: 160)).Combat!, 0, 0, 0, 0, 0);
+    }
+
+    private static SpellComponent Mark(SpellAction action) => new(action, SpellComponentType.EyeCandy, new(0, 0, 0, 0, -1), 0, 0, new EyeCandyData(EndMark, false, 0));
+
+    private static SpellComponent Flag(SpellAction action, bool on) =>
+        new(action, SpellComponentType.ObjFlag, new(0x4, 0, 0, 0, -1), 0, 0, new ObjectFlagData(SessionSpellCaster.SpellFlagsField, SpokenWith, on));
+
+    private static SessionSpellRecord Spell(int number, int seconds, params SpellComponent[] components) =>
+        SessionSpellRecords.Translate(Record(number: number, beginTargets: 0x4, components: components) with
+        {
+            Areas = [.. Enumerable.Repeat(new SpellArea(0x4, 0, 0, 0, -1), 5)], Cost = 0, MaintainCost = 0, MaintainPeriod = 0, Range = 99, DurationSeconds = seconds, DurationStat = -1,
+            DurationTriggerCount = 0, ResistStat = -1, NoStack = 0, DisallowedCasterSpellFlags = 0, DisallowedTargetSpellFlags = 0, DisallowedTargetCritterFlags = 0, CancelsSpellFlags = 0, MinimumWillpower = 0,
+        });
+
+    // Conjure Spirit's shape: a spell flag on the body from its BEGIN to its END.
+    private static readonly SessionSpellRecord Conjure = Spell(Spirit, 1000, Flag(SpellAction.Begin, true), Flag(SpellAction.End, false), Mark(SpellAction.End));
+
+    // The raise: at once over (0 seconds), or lasting on with an END of its own.
+    private static SessionSpellRecord Raise(int seconds) => Spell(Raiser, seconds,
+        new SpellComponent(SpellAction.Begin, SpellComponentType.Heal, new(0, 0, 0, 0, -1), 0, 0, new DamageData(0, 0, 0, SpellDamageFlags.Full | SpellDamageFlags.Raise)), Mark(SpellAction.End));
+
+    private static SessionSpellCaster Caster(GameSessionOwner owner, SessionSpellRecord raise) =>
+        new(owner, n => n == Raiser ? raise : n == Spirit ? Conjure : null, new Map(owner), new Events()) { EyeCandyPlays = _ => true };
+
+    private static (GameSessionOwner Owner, SessionSpellCaster Caster) Session(SessionSpellRecord raise)
+    {
+        var result = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf(), Experience = ExperienceStateTests.Rules() });
+        Assert.AreEqual(GameSessionFailure.None, result.Failure);
+        return (result.Owner!, Caster(result.Owner!, raise));
+    }
+
+    private static int Cast(GameSessionOwner owner, SessionSpellCaster caster, SessionSpellRecord record, string source, string target)
+    {
+        var (by, to) = (caster.Facts(source)!, caster.Facts(target)!);
+        var started = owner.StartSpellRun(owner.Version, new(new(record.Data.Number, by, by, to, to.Location, ParentIsLocalPlayer: source == Hero), Free: true), record.Run, caster.InvocationWorld(), owner.SpellRolls);
+        Assert.AreEqual(GameSessionDisposition.Changed, started.Disposition, $"{started.Failure} {started.Creation?.Status} {started.Creation?.Check}");
+        var run = started.Creation!.Run!.Id;
+        Assert.AreEqual(GameSessionDisposition.Changed, caster.Act(new(SessionSpellRunActionKind.Begin, run)).Disposition);
+        return run;
+    }
+
+    private static void Pass(GameSessionOwner owner, SessionSpellCaster caster)
+    {
+        Assert.AreEqual(ClockMutationDisposition.Changed, owner.AdvanceGameTime(owner.QueryClockSnapshot().Token, 5, ClockAdvanceReason.OrdinaryAdvance).Disposition);
+        caster.ProcessEvents();
+    }
+
+    private static void Kill(GameSessionOwner owner, SessionSpellCaster caster, string id)
+    {
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, caster.LifeTarget(id)!).Disposition);
+        Pass(owner, caster);
+    }
+
+    private static int Ends(SessionSpellCaster caster, int run, int spell) =>
+        caster.Log.Count(e => e.Kind == SpellCastEventKind.EyeCandyRemoved && e.Run == run && e.Value == SpellEyeCandyRules.EntryIndex(spell, EndMark));
+
+    private static bool Dead(GameSessionOwner owner, SessionSpellCaster caster, string id) => owner.QueryLife(caster.LifeTarget(id)!).View!.Status.IsDead;
+    private static bool Marked(GameSessionOwner owner, string id) => (owner.QueryObjectFlags(id).Spell(0) & SpokenWith) != 0;
+
+    [TestMethod]
+    [DataRow(RuleMode.Original, 0)]
+    [DataRow(RuleMode.Steamwoven, 0)]
+    [DataRow(RuleMode.Original, 1000)]
+    [DataRow(RuleMode.Steamwoven, 1000)]
+    public void A_raise_ends_what_lies_on_the_body_and_spares_itself_and_the_runs_on_others(RuleMode mode, int lasts)
+    {
+        var raise = Raise(lasts);
+        var (owner, caster) = Session(raise);
+        using var _ = owner;
+        owner.SelectRules(mode);
+        Kill(owner, caster, Rat);
+        var onRat = Cast(owner, caster, Conjure, Hero, Rat);
+        var onThug = Cast(owner, caster, Conjure, Hero, Thug);
+        Pass(owner, caster);
+        Assert.IsTrue(Marked(owner, Rat) && Marked(owner, Thug) && owner.QuerySpellRuns()[onRat] is not null, "the spell lies on the body");
+        var run = Cast(owner, caster, raise, Hero, Rat);
+        Assert.IsFalse(Dead(owner, caster, Rat));
+        Pass(owner, caster);
+        Assert.AreEqual((1, false), (Ends(caster, onRat, Spirit), Marked(owner, Rat)), "ended with its END components, once");
+        Assert.IsNull(owner.QuerySpellRuns()[onRat]);
+        Assert.IsTrue(owner.QuerySpellRuns()[onThug] is not null && Marked(owner, Thug), "a run on another critter goes on");
+        Assert.AreEqual(lasts > 0, owner.QuerySpellRuns()[run] is not null, "a raise that lasts is not ended by itself");
+        if (lasts > 0) Assert.AreEqual(0, Ends(caster, run, Raiser));
+    }
+
+    [TestMethod]
+    public void A_raise_the_bodys_script_refuses_ends_nothing()
+    {
+        var raise = Raise(0);
+        var (owner, caster) = Session(raise);
+        using var _ = owner;
+        caster.RaiseScript = (_, _) => false;
+        Kill(owner, caster, Rat);
+        var onRat = Cast(owner, caster, Conjure, Hero, Rat);
+        Cast(owner, caster, raise, Hero, Rat);
+        Pass(owner, caster);
+        Assert.IsTrue(Dead(owner, caster, Rat) && Marked(owner, Rat) && owner.QuerySpellRuns()[onRat] is not null);
+        Assert.AreEqual(0, Ends(caster, onRat, Spirit));
+    }
+
+    // A full heal of a living critter carries the raise flag too (Resurrect on the living), and raises nobody.
+    [TestMethod]
+    public void The_same_spell_on_a_living_critter_ends_nothing()
+    {
+        var raise = Raise(0);
+        var (owner, caster) = Session(raise);
+        using var _ = owner;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyDamage(owner.Version, caster.LifeTarget(Rat)!, new LifeDamage { HitPoints = 1 }).Disposition);
+        var onRat = Cast(owner, caster, Conjure, Hero, Rat);
+        Cast(owner, caster, raise, Hero, Rat);
+        Pass(owner, caster);
+        Assert.IsTrue(Marked(owner, Rat) && owner.QuerySpellRuns()[onRat] is not null);
+    }
+
+    [TestMethod]
+    public void A_save_between_the_death_and_the_raise_changes_nothing()
+    {
+        var raise = Raise(0);
+        var (owner, caster) = Session(raise);
+        int onRat;
+        GameSessionOwner restored;
+        using (owner)
+        {
+            Kill(owner, caster, Rat);
+            onRat = Cast(owner, caster, Conjure, Hero, Rat);
+            restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        }
+        using var _ = restored;
+        var again = Caster(restored, raise);
+        Assert.IsTrue(Marked(restored, Rat) && restored.QuerySpellRuns()[onRat] is not null);
+        Cast(restored, again, raise, Hero, Rat);
+        Pass(restored, again);
+        Assert.IsTrue(restored.QuerySpellRuns()[onRat] is null && !Marked(restored, Rat) && !Dead(restored, again, Rat));
+    }
+}
