@@ -29,7 +29,7 @@ internal sealed class HoverRingPictures : IDisposable
         var (painted, milliseconds) = _painting.GetAwaiter().GetResult();
         _textures = Array.ConvertAll(painted, pixels =>
         {
-            using var image = Image.CreateFromData(AreaHoverRingDrawn.Width * AreaHoverRingDrawn.Scale, AreaHoverRingDrawn.Height * AreaHoverRingDrawn.Scale, false, Image.Format.L8, pixels);
+            using HeldImage image = Image.CreateFromData(AreaHoverRingDrawn.Width * AreaHoverRingDrawn.Scale, AreaHoverRingDrawn.Height * AreaHoverRingDrawn.Scale, false, Image.Format.L8, pixels);
             return ImageTexture.CreateFromImage(image);
         });
         _painting = null;
