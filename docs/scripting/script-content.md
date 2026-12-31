@@ -62,10 +62,12 @@ Data API and the AREA viewer's conversation host. Godot-independent.
   entries, a failed load not kept). `Script` and `VerifySeen` compare the stamp of the
   file behind the path (size, write and change times, device and inode; on Windows
   size and write time), and read the bytes again only when it moved or when the
-  file was written less than three seconds before the read. An archive is
-  stamped through its open handle, the one its entries are read from. So a changed
-  file is still noticed at the next call; not noticed is an edit that keeps
-  the size and all times. The programs go with the content object: another
+  file was written less than three seconds before the read (one dated in the
+  future is read at every call), and two first calls at the same moment may both read.
+  An archive is stamped through its open handle, the one its entries are read from. So a
+  changed file is still noticed at the next call; not noticed are an edit that keeps
+  the size and all times and, as before, an archive replaced by another file, whose
+  old one the handle still reads. The programs go with the content object: another
   module or game folder opens a new one. There is no limit on how many are kept: a
   content object that has read every installed script holds 23,872 lines.
   A dialog is read and parsed at each call. `ScriptContent.Cost` counts reads,

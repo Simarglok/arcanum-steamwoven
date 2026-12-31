@@ -178,6 +178,19 @@ public sealed class ScriptContentTests
     }
 
     [TestMethod]
+    public void A_file_written_just_now_is_compared_by_its_bytes()
+    {
+        Base();
+        Loose("scr/00001now.scr", Script(1));
+        Age("scr/00001now.scr", days: -1); // a time ahead of the clock counts as just written, however slow the test runs
+        using var content = Open();
+        var first = content.Script(1).Program;
+        Assert.AreSame(first, content.Script(1).Program);
+        Assert.IsTrue(content.VerifySeen());
+        Assert.AreEqual((3L, 1L), (content.Cost.Reads, content.Cost.ScriptsParsed), "read at each call, parsed once");
+    }
+
+    [TestMethod]
     public void A_kept_script_notices_its_file_written_again_replaced_or_gone()
     {
         Base();
