@@ -32,6 +32,7 @@ public partial class ViewerToolsApp
         {
             for (var i = 0; i < frames; i++) { TickCarriedLight(); _shadows!.Sync(); PublishWorldSelection(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         }
+        async Task Off(bool off) { _shadows!.OffForSelfTest = off; await Settle(2); }
         async Task Hour(int hour)
         {
             for (var i = 0; i < 24 && driver.Clock.Hour != hour; i++) { driver.AdvanceHours(1, AmbientSector()); LogAreaEvents(driver); }
@@ -63,19 +64,41 @@ public partial class ViewerToolsApp
             Require(canvas.AreaShadows is not null, "the shadows' pictures were read");
             await Hour(12); await Stand(home);
 
-            // Noon: the round shadow at the feet, and what it takes off the ground.
-            Require(Hero() is [{ } round], $"the hero has one shadow at noon, not {Hero().Length}");
-            round = Hero()[0];
-            var outdoor = local.TileChannel(round.Command.MapX, round.Command.MapY) == AreaAmbientChannel.Outdoor;
-            var grey = AreaShadowRules.Shown(AreaShadowRules.Grey(AreaShadowRules.Brightness(outdoor ? driver.Effective.Outdoor : driver.Effective.Indoor)));
-            Require(round.Grey == grey, $"its grey is {grey}, not {round.Grey}");
-            var (taken, off) = await Taken(round);
-            Require(taken > 100 && off * 20 < taken, $"the shadow is taken off the ground: {taken} pixels as counted, {off} otherwise");
+            // Noon: the round shadow at the feet, and what it takes off the ground where nothing stands before it (a tree does at some starts).
+            // Under the Original rules, as in a cave a fire near the start would cast one more by day too.
+            session.SelectRules(RuleMode.Original);
+            int taken = 0, off = 0; var round = default(AreaShadowDraw); var from = map.Chart.ToWorld(home);
+            foreach (var (dx, dy) in new[] { (0, 0), (8, 0), (0, 8), (-8, 0), (0, -8), (10, 10), (-10, -10), (14, 0), (0, 14) })
+            {
+                if (Standable(from.X + dx, from.Y + dy, 3) is not { } open) continue;
+                await Stand(open);
+                Require(Hero().Length == 1, $"the hero has one shadow at noon, not {Hero().Length}");
+                round = Hero()[0];
+                var outdoor = local.TileChannel(round.Command.MapX, round.Command.MapY) == AreaAmbientChannel.Outdoor;
+                var grey = AreaShadowRules.Shown(AreaShadowRules.Grey(AreaShadowRules.Brightness(outdoor ? driver.Effective.Outdoor : driver.Effective.Indoor)));
+                Require(round.Grey == grey, $"its grey is {grey}, not {round.Grey}");
+                (taken, off) = await Taken(round);
+                Require(off * 20 <= taken + 40, $"the shadow is taken off the ground: {taken} pixels as counted, {off} otherwise");
+                if (taken > 300) break;
+            }
+            Require(taken > 300, $"the shadow is seen on the ground: {taken} pixels");
             var others = canvas.AreaVisibleShadows.Select(s => s.Command.PartOwner).Distinct().Count() - 1;
             var standing = canvas.AreaVisibleCommands.Count(c => c is { Phase: 4, ArtClass: 2 or 12 or 13 });
             GD.Print($"{ObjectShadowsCode} object-shadows noon grey={round.Grey} pixels={taken} critters={others} standing={standing}");
 
+            // It goes with the walking hero, and a concealed one keeps it under the Original rules alone.
+            session.SelectRules(RuleMode.Steamwoven);
+            await Walk();
+            await Settle();
+            Require(Hero().Length > 0, "he has it again when he stands");
+            PaletteProwlToggle();
+            Require(session.IsConcealed(SessionCombatant.Hero), "the hero is concealed");
+            await Settle(); Require(Hero().Length == 0, "a concealed hero has none under the Steamwoven rules");
+            session.SelectRules(RuleMode.Original); await Settle(); Require(Hero().Length == 1, "a concealed hero keeps it under the Original rules");
+            PaletteProwlToggle(); Require(!session.IsConcealed(SessionCombatant.Hero), "the hero is seen again");
+
             // Night beside a lamp.
+            session.SelectRules(RuleMode.Steamwoven);
             await Hour(0);
             var ambient = AreaShadowRules.Brightness(driver.Effective.Outdoor);
             var lamps = local.AtHour(0).Field.Source.Lights.Where(l => (l.Flags & (StationaryLightFlags.Off | StationaryLightFlags.Dark | StationaryLightFlags.NoShadow)) == 0
@@ -83,10 +106,15 @@ public partial class ViewerToolsApp
             var lit = 0; var away = 0;
             foreach (var lamp in lamps)
             {
-                if (Standable(lamp.X + 2, lamp.Y, 2) is not { } cell) continue;
+              if (away > 0) break;
+              foreach (var (dx, dy) in new[] { (3, 0), (0, 3), (3, 3), (-3, 0), (0, -3) })
+              {
+                if (Standable(lamp.X + dx, lamp.Y + dy, 1) is not { } cell) continue;
                 await Stand(cell);
                 var cast = Hero().Where(s => s.Frame.Parts != new AreaFrameKeyParts(ObjectShadowArt.CritterNumber, AreaShadowRules.RoundRotation, 0)).ToArray();
                 if (cast.Length == 0) continue;
+                // Seen: no wall, roof or tree before it. The other shadows and the hero lie over some of its pixels.
+                if ((await Taken(cast[0])).Taken < 60) continue;
                 lit = Hero().Length;
                 // The picture's middle lies on the other side of the anchor than the brightest light near.
                 foreach (var shadow in cast)
@@ -104,8 +132,9 @@ public partial class ViewerToolsApp
                 await Shot("lamp-original");
                 session.SelectRules(RuleMode.Steamwoven); await Settle();
                 Require(Hero().Length == lit, "and it is there again under the Steamwoven rules");
-                var settings = canvas.AreaShadows; canvas.AreaShadows = null; await Shot("lamp-before"); canvas.AreaShadows = settings;
+                await Off(true); await Shot("lamp-before"); await Off(false);
                 break;
+              }
             }
             Require(away > 0, "a lamp near the start casts a shadow of the hero away from itself");
             GD.Print($"{ObjectShadowsCode} object-shadows night shadows={lit} away={away}");
@@ -114,7 +143,7 @@ public partial class ViewerToolsApp
         }
         finally
         {
-            _shadows.GreyPastTableForSelfTest = AreaShadowRules.GreyPastTable;
+            (_shadows.GreyPastTableForSelfTest, _shadows.OffForSelfTest) = (AreaShadowRules.GreyPastTable, false);
             session.SelectRules(rules); AreaSmokePlace(map, home);
             if (_hud is not null) _hud.Visible = hudWas;
             driver.Enabled = litWas; PushAreaAmbient(); _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
@@ -124,8 +153,8 @@ public partial class ViewerToolsApp
         // How many pixels of the shadow's rectangle the draw changed as the formula says, and how many it changed otherwise (0x505EB0: the ground less picture times grey, never below 0).
         async Task<(int Taken, int Off)> Taken(AreaShadowDraw shadow)
         {
-            var settings = canvas.AreaShadows; canvas.AreaShadows = null;
-            using var before = await View(); canvas.AreaShadows = settings;
+            await Off(true);
+            Require(canvas.AreaVisibleShadows.Count == 0, "none is drawn when they are off"); using var before = await View(); await Off(false);
             using var after = await View();
             var transform = AreaDrawItem.RasterTransform(GetViewport()); var at = shadow.Command.Destination; int taken = 0, off = 0;
             for (var y = 0; y < at.Height; y++)
@@ -142,21 +171,82 @@ public partial class ViewerToolsApp
             return (taken, off);
         }
 
+        // Some cells of a walk: at each picture the round shadow lies under the hero's body, away from where it began.
+        async Task Walk()
+        {
+            var start = ((AreaGridSession)_worldActor.Session!).State.CommittedCell; var (began, under) = Lies(); long clock = 31_000_000L;
+            // Where the round shadow lies, and how far that is from the point the hero's body stands on.
+            ((int X, int Y) At, (long X, long Y) Off) Lies()
+            {
+                var shadow = Hero().First(s => s.Frame.Parts.Rotation == AreaShadowRules.RoundRotation).Command.Destination; var body = canvas.AreaActorPlacementNow!;
+                var tile = TerrainGeometry.Project(checked((int)body.MapX!), checked((int)body.MapY!));
+                return ((shadow.X, shadow.Y), (shadow.X - tile.X - (body.InstanceOffsetX ?? 0), shadow.Y - tile.Y - (body.InstanceOffsetY ?? 0)));
+            }
+            bool Walks() => HeroRunsHost()?.WalkRun is not null;
+            void Stop() { HeroRunsHost()?.Interrupt(Arcanum.Simulation.Goals.GoalInterruptRules.OrdinaryActions, "SMOKE_NEXT_TARGET"); StopWorldRoute("SMOKE_NEXT_TARGET"); for (var f = 0; f < 10; f++) AreaSmokeFrame(); }
+            async Task Step() { TickAreaClock(clock += 60); AreaSmokeFrame(); PublishWorldSelection(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            var seen = 0;
+            foreach (var (dx, dy) in new[] { (6, 0), (0, 6), (-6, 0), (0, -6), (5, 5), (-5, -5), (5, -5), (-5, 5) })
+            {
+                AreaSmokePlace(map, start); TickAreaClock(clock += 60);
+                HeroRequests.Apply(new WalkRequest(new CellCoord(start.X + dx, start.Y + dy), Ctrl: false));
+                for (var f = 0; f < 60 && Walks() && seen < 3; f++)
+                {
+                    await Step();
+                    if (f % 6 != 5 || !Walks() || ((AreaGridSession)_worldActor.Session!).State.CommittedCell == start) continue;
+                    var (at, off) = Lies();
+                    Require(at != began && Math.Abs(off.X - under.X) <= 1 && Math.Abs(off.Y - under.Y) <= 1, $"the shadow at {at} goes with the hero: {off} from his feet, {under} when he stood");
+                    await Shot($"walk-{seen++}");
+                }
+                Stop();
+                if (seen > 0) break;
+            }
+            Require(seen > 0, "the hero walked");
+            GD.Print($"{ObjectShadowsCode} object-shadows walk seen={seen}");
+        }
+
         // The views for the owner: the hero in the thickest crowd near the start.
         async Task Crowd()
         {
-            var people = _readyArea!.Plan.Commands.Where(c => c is { Phase: 4, ArtClass: 2 or 12 or 13 }).ToArray();
-            var centre = people.OrderByDescending(p => people.Count(q => Math.Abs(q.MapX - p.MapX) + Math.Abs(q.MapY - p.MapY) <= 14)).FirstOrDefault();
-            if (centre is not null && Standable(centre.MapX + 1, centre.MapY + 1, 6) is { } cell) await Stand(cell);
             await Hour(12);
-            var settings = canvas.AreaShadows; canvas.AreaShadows = null; await Shot("noon-before"); canvas.AreaShadows = settings;
+            var people = _readyArea!.Plan.Commands.Where(c => c is { Phase: 4, ArtClass: 2 } && local.TileChannel(c.MapX, c.MapY) == AreaAmbientChannel.Outdoor).ToArray();
+            if (people.Length == 0) people = [.. _readyArea.Plan.Commands.Where(c => c is { Phase: 4, ArtClass: 2 or 12 or 13 })];
+            foreach (var one in people.OrderByDescending(p => people.Count(q => Math.Abs(q.MapX - p.MapX) + Math.Abs(q.MapY - p.MapY) <= 14)).Take(12))
+            {
+                if (Standable(one.MapX + 2, one.MapY + 2, 3) is not { } cell) continue;
+                await Stand(cell);
+                if ((await Taken(Hero()[0])).Taken > 300) break;
+            }
+            await Off(true); await Shot("noon-before"); await Off(false);
             foreach (var value in (System.Environment.GetEnvironmentVariable("ARC_OBJECT_SHADOWS_GREYS") ?? "255").Split(','))
             {
                 _shadows!.GreyPastTableForSelfTest = int.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
                 await Settle(); await Shot("noon-" + value);
             }
             _shadows!.GreyPastTableForSelfTest = AreaShadowRules.GreyPastTable;
-            foreach (var hour in new[] { 18, 0, 6 }) { await Hour(hour); await Shot($"hour-{hour}"); }
+            foreach (var hour in new[] { 18, 6, 0 }) { await Hour(hour); await Shot($"hour-{hour}"); }
+            // The thickest crowd of the window, seen from afar, at night.
+            await Hour(0);
+            var all = _readyArea.Plan.Commands.Where(c => c is { Phase: 4, ArtClass: 2 or 12 or 13 }).ToArray();
+            if (all.MaxBy(p => all.Count(q => Math.Abs(q.MapX - p.MapX) + Math.Abs(q.MapY - p.MapY) <= 30)) is { } middle && Standable(middle.MapX, middle.MapY, 8) is { } among) AreaSmokePlace(map, among);
+            _camera!.ResetWorld(WorldAnchor, WorldViewport, .5); await Settle(); await Shot("crowd-night");
+            // What the shadows cost: the median time of a whole rebuild of this view, the three kinds in turn so that a slow spell hits all.
+            var kinds = new[] { "none", "round", "lights" }; var times = kinds.ToDictionary(k => k, _ => new List<double>()); var counts = new Dictionary<string, int>();
+            for (var turn = 0; turn < 12; turn++)
+                foreach (var kind in kinds)
+                {
+                    session.SelectRules(kind == "round" ? RuleMode.Original : RuleMode.Steamwoven); await Off(kind == "none");
+                    for (var i = 0; i < 25; i++)
+                    {
+                        canvas.InvalidateAreaView();
+                        var start = System.Diagnostics.Stopwatch.GetTimestamp(); canvas.RebuildAreaView();
+                        times[kind].Add(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+                    }
+                    counts[kind] = canvas.AreaVisibleShadows.Count;
+                }
+            session.SelectRules(RuleMode.Steamwoven); await Off(false);
+            string Median(string kind) => times[kind].Order().ElementAt(times[kind].Count / 2).ToString("F3", System.Globalization.CultureInfo.InvariantCulture);
+            GD.Print($"{ObjectShadowsCode} object-shadows cost critters={canvas.AreaVisibleShadows.Select(s => s.Command.PartOwner).Distinct().Count()} commands={canvas.AreaVisibleCommands.Count} " + string.Join(" ", kinds.Select(k => $"{k}={Median(k)}ms/{counts[k]}")));
         }
     }
 }

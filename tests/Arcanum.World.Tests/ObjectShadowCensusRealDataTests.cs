@@ -57,6 +57,11 @@ public sealed class ObjectShadowCensusRealDataTests
         var round = art.Frame(ObjectShadowArt.CritterNumber, AreaShadowRules.RoundRotation, 0);
         Assert.AreEqual((64, 32, 31, 15), (round.Visual.Width, round.Visual.Height, round.Visual.HotX, round.Visual.HotY));
         Assert.AreEqual(184, Levels(round).Max(), "the darkest point of the round shadow");
+        // How far a picture reaches from the feet: what lies farther outside the view needs no look.
+        var pictures = Enumerable.Range(0, 32 * 7).Select(i => art.Frame(ObjectShadowArt.CritterNumber, i / 7, i % 7).Visual).ToArray();
+        var reach = (Side: pictures.Max(p => Math.Max(p.HotX, p.Width - p.HotX)), Up: pictures.Max(p => p.HotY), Down: pictures.Max(p => p.Height - p.HotY));
+        Assert.AreEqual((130, 63, 63), reach);
+        Assert.IsTrue(reach.Side <= AreaObjectShadows.ReachAside && reach.Up <= AreaObjectShadows.ReachUp && reach.Down <= AreaObjectShadows.ReachUp);
         // Every place of the map gives a picture; those on the far side of the light have their weight there.
         int lit = 0, away = 0;
         for (var y = -91; y <= 91; y++)

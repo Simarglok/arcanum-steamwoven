@@ -572,10 +572,14 @@ public sealed class AreaUprightOrder
         _bodies = commands.Where(command => command.Phase == 4).OrderBy(command => command.MapY)
             .ThenBy(command => command.MapX).ThenBy(command => command.SecondRank).ThenBy(command => command.FirstRank)
             .ThenBy(command => command.Identity?.Kind).ThenBy(command => command.Identity?.SourceIndex).ThenBy(command => command.Identity?.Offset).ToArray();
+        BodyDestinations = Array.ConvertAll(_bodies, command => command.Destination);
     }
 
     /// <summary>ARC-RENDER-3417: the destination of each body in this order, for an index that answers which bodies a view may meet.</summary>
-    public IReadOnlyList<TerrainRect> BodyDestinations => Array.ConvertAll(_bodies, command => command.Destination);
+    public IReadOnlyList<TerrainRect> BodyDestinations { get; }
+
+    /// <summary>Whether the body at an index of this order is drawn from the art of a critter, a monster or a unique NPC.</summary>
+    public bool IsCritter(int index) => _bodies[index].ArtClass is 2 or 12 or 13;
 
     public IReadOnlyList<AreaDrawCommand> With(ActorDiagnosticPlacementInput placement, ActorDiagnosticDrawCommand actor, AreaObjectKey actorIdentity)
         => With(placement, actor, actorIdentity, _bodies);

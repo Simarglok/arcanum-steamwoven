@@ -28,11 +28,14 @@ internal sealed class ViewerObjectShadows(ViewerScene scene, IHoverRingPort map,
     /// <summary>What a grey past the original's table is drawn as; a picture for the owner compares other values.</summary>
     internal int GreyPastTableForSelfTest { get; set; } = AreaShadowRules.GreyPastTable;
 
+    /// <summary>No shadow is drawn: the view to compare with.</summary>
+    internal bool OffForSelfTest { get; set; }
+
     /// <summary>Per frame: the canvas gets new settings when the map, the rules or who is concealed changed.</summary>
     internal void Sync()
     {
         if (_map.Canvas is not { } canvas) return;
-        if (_scene.Mode != TerrainViewerMode.Area || _scene.Session is not { } session || _map.HoverIndex is not { } index || Art() is not { } art) { canvas.AreaShadows = null; _stamp = null; _index = null; _known = []; return; }
+        if (OffForSelfTest || _scene.Mode != TerrainViewerMode.Area || _scene.Session is not { } session || _map.HoverIndex is not { } index || Art() is not { } art) { canvas.AreaShadows = null; _stamp = null; _index = null; _known = []; return; }
         var rules = _scene.ActiveRules.Scene;
         // Another map: its critters are asked anew.
         if (!ReferenceEquals(_index, index)) { _index = index; _known = []; _stamp = null; }

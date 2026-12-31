@@ -80,8 +80,22 @@ public readonly record struct AreaShadowDraw(AreaDrawCommand Command, int Grey, 
 /// </summary>
 public sealed class AreaObjectShadows
 {
-    /// <summary>How far a shadow may reach beyond its critter's body, so how far outside the view a critter is still looked at.</summary>
-    public const int Reach = 192;
+    /// <summary>How far a shadow may reach from the critter's feet to the side and up or down (the installed pictures 130 and 63 pixels), so how far outside the view a critter is still looked at.</summary>
+    public const int ReachAside = 160, ReachUp = 80;
+
+    /// <summary>Of the bodies near a view, those that meet it and the critters beside it: of what stands outside only a critter's shadow may show.</summary>
+    /// <param name="near">Indices into <paramref name="order"/>, ascending.</param>
+    public static IReadOnlyList<int> Beside(AreaUprightOrder order, IReadOnlyList<int> near, double left, double top, double right, double bottom)
+    {
+        ArgumentNullException.ThrowIfNull(order); ArgumentNullException.ThrowIfNull(near);
+        var kept = new List<int>(near.Count);
+        for (var i = 0; i < near.Count; i++)
+        {
+            var at = order.BodyDestinations[near[i]];
+            if (order.IsCritter(near[i]) || at.X < right && at.Y < bottom && (long)at.X + at.Width > left && (long)at.Y + at.Height > top) kept.Add(near[i]);
+        }
+        return kept;
+    }
 
     // The shadows a critter was last drawn with, by the critter: their commands are used again, and a concealed one may keep them.
     private readonly Dictionary<AreaObjectKey, List<(AreaShadow Shadow, AreaDrawCommand Command)>> _last = [];
@@ -106,7 +120,7 @@ public sealed class AreaObjectShadows
             _shadows.Clear();
             if (!subject.Concealed)
             {
-                if (settings.LightsCast && !lit) { lighting.ShadowLights(pair, view, Reach + ObjectShadowArt.MapWidth / 2, _lights); lit = true; }
+                if (settings.LightsCast && !lit) { lighting.ShadowLights(pair, view, ReachAside + ObjectShadowArt.MapWidth / 2 + 1, _lights); lit = true; }
                 // The lights stand at their anchors; the drop of a critter in water is none of its own place.
                 AreaShadowRules.Of(settings.Art, x, body.Sunk ? y - AreaOverlayPartRules.WadingShift : y, AreaShadowRules.Brightness(AreaLocalLighting.Ambient(lighting.TileChannel(body.MapX, body.MapY), pair)),
                     settings.LightsCast ? _lights : null, key, _shadows);

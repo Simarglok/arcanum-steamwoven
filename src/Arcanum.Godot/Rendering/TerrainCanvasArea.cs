@@ -99,7 +99,7 @@ public partial class TerrainCanvas
     internal (int Visible, int Culled, int Chunks, int ChunkLevel, int ResidentChunks, long ResidentBytes) AreaStatusCounts
         => (_areaVisibleCount, (_area?.Commands.Count ?? 0) - _areaVisibleCount, _areaChunkCount, _areaChunkLevel, _areaChunkTextures.Count, _areaChunkTextures.Bytes);
     private (Rect2 View, Transform2D Transform, ActorDiagnosticDrawCommand Actor,
-        ActorDiagnosticPlacementInput Placement, bool ActorVisible, bool BodiesVisible, bool Chunks, int Moving, AreaObjectKey? Highlight, AreaHoverRingDraw? Ring, bool HideCritters)? _areaView;
+        ActorDiagnosticPlacementInput Placement, bool ActorVisible, bool BodiesVisible, bool Chunks, int Moving, AreaObjectKey? Highlight, AreaHoverRingDraw? Ring, bool HideCritters, AreaShadowSettings? Shadows)? _areaView;
 
     /// <summary>ARC-UI-057 (ledger OH2, OH3): the hovered portal, container, scenery or item, drawn once more after the bodies and before the
     /// roofs, additive with the constant colour (200, 200, 200) and unlit, without its alpha modes (0x43C690 masks them off); null none.</summary>
@@ -490,7 +490,7 @@ public partial class TerrainCanvas
     private bool _areaViewStale, _areaViewQueued, _areaViewHeld;
     // _areaViewHeld: another input changed the view since the last publication, so a read answers with the last submission until the canvas's
     // own update rebuilds; a later highlight or ring change does not turn the read into a rebuild over a plan not yet published.
-    private void InvalidateAreaView() { _areaView = null; _areaViewStale = false; _areaViewHeld = true; QueueRedraw(); }
+    internal void InvalidateAreaView() { _areaView = null; _areaViewStale = false; _areaViewHeld = true; QueueRedraw(); }
     /// <summary>ARC-RENDER-3417 self-test seam: the visible-view rebuilds made so far.</summary>
     internal long AreaRebuildCount { get; private set; }
     private void RequestAreaView()
@@ -507,7 +507,7 @@ public partial class TerrainCanvas
         if (IsInstanceValid(this)) RebuildAreaView();
     }
     internal void EnsureAreaView() { if (_areaViewStale) RebuildAreaView(); }
-    private void RebuildAreaView()
+    internal void RebuildAreaView()
     {
         try { UpdateAreaVisible(); }
         catch (Exception error) { AreaFailure?.Invoke(error); }
@@ -539,7 +539,7 @@ public partial class TerrainCanvas
         _areaViewHeld = false;
         _areaViewStale = false; // first, so a read made while rebuilding (a failure's status) asks for no second one
         var view = GetViewport().GetVisibleRect(); var inverse = GetViewport().GetCanvasTransform().AffineInverse();
-        var state = (view, GetViewport().GetCanvasTransform(), _actorPlan.Current, _areaActorPlacement, _showActor, _showStatics, AreaTerrainChunksEnabled, _areaMovingStamp, _areaHighlight, _areaRing, HideCritters);
+        var state = (view, GetViewport().GetCanvasTransform(), _actorPlan.Current, _areaActorPlacement, _showActor, _showStatics, AreaTerrainChunksEnabled, _areaMovingStamp, _areaHighlight, _areaRing, HideCritters, _areaShadowSettings);
         // Pending HD frames that became ready rebind the same view (ARC-RENDER-014).
         if (_areaView == state && !HdRefreshDue()) { TrimAreaPool(); return; }
         // ARC-RENDER-3126: with the timing probe on, the rebuild's milliseconds (what a pushed lighting view costs at the next draw) are counted.
@@ -561,10 +561,12 @@ public partial class TerrainCanvas
         int Shift(AreaDrawCommand command) => BodyStyleOf(command) is { } style && style.Wades != command.Sunk ? AreaOverlayPartRules.WadingShift : 0;
         bool Intersects(AreaDrawCommand command) => new Rect2(command.Destination.X, command.Destination.Y - (command.Sunk ? Shift(command) : 0), command.Destination.Width,
             command.Destination.Height + Shift(command)).Intersects(world);
-        var upright = _areaUpright!.With(_areaActorPlacement, _actorPlan.Current, ActorSentinel, _areaParts.Bodies,
-            _areaBodyIndex!.Candidates(world.Position.X, world.Position.Y - AreaOverlayPartRules.WadingShift, world.End.X, world.End.Y + AreaOverlayPartRules.WadingShift));
-        _areaShadowDraws = AreaShadowsNow(_areaShadowSettings is null ? upright : _areaUpright!.With(_areaActorPlacement, _actorPlan.Current, ActorSentinel, _areaParts.Bodies,
-            _areaBodyIndex!.Candidates(world.Position.X - AreaObjectShadows.Reach, world.Position.Y - AreaObjectShadows.Reach, world.End.X + AreaObjectShadows.Reach, world.End.Y + AreaObjectShadows.Reach)), world);
+        const int Water = AreaOverlayPartRules.WadingShift, Aside = AreaObjectShadows.ReachAside, Up = AreaObjectShadows.ReachUp;
+        var near = _areaShadowSettings is null ? _areaBodyIndex!.Candidates(world.Position.X, world.Position.Y - Water, world.End.X, world.End.Y + Water)
+            : AreaObjectShadows.Beside(_areaUpright!, _areaBodyIndex!.Candidates(world.Position.X - Aside, world.Position.Y - Up, world.End.X + Aside, world.End.Y + Up),
+                world.Position.X, world.Position.Y - Water, world.End.X, world.End.Y + Water);
+        var upright = _areaUpright!.With(_areaActorPlacement, _actorPlan.Current, ActorSentinel, _areaParts.Bodies, near);
+        _areaShadowDraws = AreaShadowsNow(upright, world);
         var flat = _areaIndex!.Candidates(world.Position.X, world.Position.Y, world.End.X, world.End.Y);
         // ARC-RENDER-033: flat moved bodies (an item lying where no T0 body stood) join the flat commands in plan order.
         var flatCommands = flat.Select(index => _areaFlat[index]);

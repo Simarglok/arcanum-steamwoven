@@ -106,6 +106,14 @@ public sealed class AreaObjectShadowsTests
     }
 
     [TestMethod]
+    public void Beside_the_view_only_critters_are_looked_at()
+    {
+        AreaDrawCommand At(int index, int x, int artClass) => new(default, default!, Key(index), new(0, 0, 10, 10), new(x, 0, 10, 10), false, false, 4, 92929, 82560 + index, 0, 0, 255, false) { ArtClass = artClass };
+        var order = new AreaUprightOrder([At(1, 50, 4), At(2, 105, 4), At(3, 105, 2), At(4, 105, 12), At(5, -5, 1)]);
+        CollectionAssert.AreEqual(new[] { 0, 2, 3, 4 }, AreaObjectShadows.Beside(order, [0, 1, 2, 3, 4], 0, 0, 100, 100).ToArray());
+    }
+
+    [TestMethod]
     public void Only_a_known_critter_in_view_has_one()
     {
         var shadows = new AreaObjectShadows(); var light = Lighting();

@@ -34,7 +34,7 @@ public partial class TerrainCanvas
         if (_areaShadowSettings is not { } settings || HideCritters || _areaAmbient is not { } ambient || (_areaCarriedNow ?? ambient.Local?.Lighting) is not { } lighting
             || _areaFrames is not AreaFrameOverlay frames) return [];
         var view = new TerrainRect((int)Math.Floor(world.Position.X), (int)Math.Floor(world.Position.Y), (int)Math.Ceiling(world.Size.X) + 1, (int)Math.Ceiling(world.Size.Y) + 1);
-        var near = new Rect2(world.Position, world.Size).Grow(AreaObjectShadows.Reach);
+        var near = world.GrowIndividual(AreaObjectShadows.ReachAside, AreaObjectShadows.ReachUp, AreaObjectShadows.ReachAside, AreaObjectShadows.ReachUp);
         IEnumerable<AreaDrawCommand> Standing()
         {
             foreach (var command in upright)
