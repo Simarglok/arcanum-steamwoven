@@ -96,9 +96,9 @@ while an NPC leads it.
   the no-attack order, the Tempus Fugit flag, a wait timer), then it is appended, forced, jilted cleared, the leader's concealment
   taken (0x45EE30) and the leader's Tempus Fugit flag copied (TF3; an NPC leader's from the session's written flags only). Every join
   of the hero's party leaves an NPC leader first. The hero follows no one, a critter does not lead itself, and a join that would close
-  a cycle of leaders is refused (`InvalidCompanion`): the original's chain query would not end on one. The unforced joins the session
-  models are the hero's (dialog, unwait), so every NPC-led follower is forced (the script follow, 0x447220, and mind control join with
-  force 1).
+  a cycle of leaders is refused (`InvalidCompanion`): the original's chain query would not end on one. The script follow (0x447220)
+  and mind control join with force 1; a follower is unforced after an unwait by the follow check (`UnwaitNpcLed`) or a raise
+  (`RaisedFollowers`), and a save holds and loads both ([R6902-1](../research/ledger/ARC-WORLD-6902.md)).
 - `LeaveParty` leaves an NPC leader too: out of its array, the Tempus Fugit flag cleared, the concealment ended; an unforced leave
   reads `PartyLeave.LeaderCharisma` and `MindControlled` (the session does not hold an NPC's charisma). No jilted mark is written.
 - A destroyed critter (a created one) leaves its NPC leader (0x45E180), and the followers it led lose their leader without a leave of

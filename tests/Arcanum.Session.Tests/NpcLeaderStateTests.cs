@@ -149,12 +149,16 @@ public sealed class NpcLeaderStateTests
         using var restored = Restore(Decode(text));
         Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
         CollectionAssert.AreEqual(new[] { Summon, Virgil }, restored.QueryFollowers(Mage).ToArray());
-        // A follower listed twice is not canonical; one the hero leads, the hero, an unforced one, leaders out of order and a cycle are refused by restore.
+        // A follower listed twice is not canonical; one the hero leads, the hero as follower or leader, its own leader, leaders out of order and a cycle are refused by restore.
         var twice = GameSessionSnapshotCodec.TryDecode(text.Replace("\"entity\":\"oid:virgil\",\"leader\"", "\"entity\":\"oid:critter:1\",\"leader\""));
         Assert.AreEqual((SnapshotDecodeFailure.NotCanonical, "$.party.npcLed[1].entity"), (twice.Failure, twice.Path));
         var saved = owner.Capture();
         Assert.AreEqual(GameSessionFailure.InvalidCompanion, WaitFlagStateTests.RestoreFailure(saved, Party(new SessionNpcFollower(Hero, Mage, true))));
-        Assert.AreEqual(GameSessionFailure.InvalidCompanion, WaitFlagStateTests.RestoreFailure(saved, Party(new SessionNpcFollower(Summon, Mage, false))));
+        foreach (var forced in new[] { true, false })
+        {
+            Assert.AreEqual(GameSessionFailure.InvalidCompanion, WaitFlagStateTests.RestoreFailure(saved, Party(new SessionNpcFollower(Summon, Hero, forced))));
+            Assert.AreEqual(GameSessionFailure.InvalidCompanion, WaitFlagStateTests.RestoreFailure(saved, Party(new SessionNpcFollower(Summon, Summon, forced))));
+        }
         Assert.AreEqual(GameSessionFailure.InvalidSnapshot, WaitFlagStateTests.RestoreFailure(saved, Party(new(Summon, Orc, true), new(Imp, Mage, true))));
         Assert.AreEqual(GameSessionFailure.InvalidSnapshot, WaitFlagStateTests.RestoreFailure(saved, Party(new(Summon, Imp, true), new(Imp, Summon, true))));
         var heroLed = new SessionPartyState([new(Summon, CompanionStanding.Following, true, false, false)], [], [new(Summon, Mage, true)]);

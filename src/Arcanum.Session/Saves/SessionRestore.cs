@@ -252,12 +252,13 @@ internal static partial class SessionRestore
             party.Put(record, false);
         }
         // ARC-WORLD-1840: the followers of NPC leaders, grouped by leader in ordinal order, each once, none the hero's follower or waiting NPC, none the hero, none its own leader, and no cycle of leaders.
+        // Forced or not: an unwait (0x4AA8C0) and a raise (0x4B58C0) join one again unforced (ledger R6902-1).
         if (saved.NpcLed.Count > GameSessionOwner.MaxNpcFollowers) return GameSessionFailure.BudgetExceeded;
         string? leaderBefore = null;
         foreach (var record in saved.NpcLed)
         {
             if (!SessionValidation.Entity(record.Entity) || !SessionValidation.Entity(record.Leader) || record.Entity == SessionEventKinds.PlayerEntity ||
-                record.Leader == SessionEventKinds.PlayerEntity || record.Entity == record.Leader || !record.Forced) return GameSessionFailure.InvalidCompanion;
+                record.Leader == SessionEventKinds.PlayerEntity || record.Entity == record.Leader) return GameSessionFailure.InvalidCompanion;
             if (party.NpcLed.ContainsKey(record.Entity) || party.Get(record.Entity).Standing != CompanionStanding.Free ||
                 (leaderBefore is not null && string.CompareOrdinal(leaderBefore, record.Leader) > 0)) return GameSessionFailure.InvalidSnapshot;
             leaderBefore = record.Leader;
