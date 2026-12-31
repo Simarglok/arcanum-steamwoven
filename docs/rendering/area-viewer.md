@@ -387,7 +387,7 @@ the player does. Its parts:
   consumed by GUI) start the goal table's walk: a detour around the 5,1 blocker, a new
   click mid-step, the same goal kept, a stick takeover, the palette stop with the started
   step ending at its cell centre, an occupied goal, and the gait of a plain press, a Ctrl
-  press (also as macOS sends it) and Num Lock (`ARC-WORLD-007 AREA route synthetic PASS`).
+  press (also as macOS sends it), Num Lock and the palette's Always Run (`ARC-WORLD-007 AREA route synthetic PASS`).
 - **Moving overlap**, below.
 - **Camera**: R restores the stored preferred zoom in Follow; Fit centers the complete
   envelope, reports `Fit limited by minimum zoom` at 0.125 and leaves the preference

@@ -179,8 +179,8 @@ the wielded weapon in it ([when both hold](../research/ledger/ARC-RENDER-6340.md
   profile, run permits and the drawn run action, fixed duration without timing) and
   `AreaCompanionTests.AFarCompanionRunsAndANearOneWalksWithGaitTiming`.
 - Viewer self-test, stage `AreaGrid`: case `gait` (a plain click walks, Ctrl runs, also in the
-  macOS right-press form, and Num Lock's key makes a plain click run). The option, and Ctrl with
-  the option on: `HeroInputRulesTests` and `HeroRequestsTests`; an object approach: `HeroRequestsTests`.
+  macOS right-press form, Num Lock's key makes a plain click run, and with the palette's Always
+  Run on a plain click runs and Ctrl walks). An object approach: `HeroRequestsTests`.
 - `ActorGaitTests.StridesAreTheFrameOffsetSumsOfTheInstalledArt` (RealData, opt-in
   `ARC_AREA_ORIGINAL=1`, `ARC_AREA_RESOURCE1`).
 - Native smoke on the installed original: `ARC-WORLD-020 native-smoke run PASS` (Ctrl

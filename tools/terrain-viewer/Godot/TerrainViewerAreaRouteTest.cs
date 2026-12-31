@@ -151,6 +151,12 @@ public partial class ViewerToolsApp
             InputWorld(new InputEventKey { Keycode = Key.Numlock, PhysicalKeycode = Key.Numlock, Pressed = false });
             Require(_numLockRun, "Num Lock turns the always-run lock on");
             Walks("a plain press under Num Lock", MovementGait.Run, new(9, 1));
+            // The palette's option: a plain press runs, Ctrl walks once.
+            _numLockRun = false; PaletteAlwaysRunToggle();
+            Require(_alwaysRunOption && GetSelfTestSnapshot().Hud.Contains("Always Run on", StringComparison.Ordinal), "the palette turns Always Run on and the HUD says so");
+            Walks("a plain press under Always Run", MovementGait.Run, new(9, 1));
+            Walks("a Ctrl press under Always Run", MovementGait.Walk, new(9, 1), ctrl: true);
+            PaletteAlwaysRunToggle(); Require(!_alwaysRunOption, "the palette turns Always Run off");
             Case("gait");
         }
         finally { (_alwaysRunOption, _numLockRun, _worldGait, _gaitOrigin) = (alwaysRun, numLock, MovementGait.Walk, "no move yet"); }
