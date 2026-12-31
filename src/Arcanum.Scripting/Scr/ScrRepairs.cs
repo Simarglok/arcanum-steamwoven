@@ -41,7 +41,7 @@ internal static class ScrRepairs
     private const int DeadEmbittered = 1841, DeadLaterSelf = 1847, Dead = 1849;
     /// <summary>The flag of the Virgil who came back from Caladon.</summary>
     private const int CameBack = 2449;
-    private const int Dante = 1013, DeadDante = 2461, DeadWaromon = 2277, DeadTorian = 1844;
+    private const int Dante = 1013, DeadDante = 2461, DeadWaromon = 2277, DeadTorian = 1844, Joachim = 1863;
     /// <summary>The local flag of one that was asked to come back; the dialog script is replaced later, its flags stay with the slot.</summary>
     private const int Asked = 30;
 
@@ -70,6 +70,9 @@ internal static class ScrRepairs
         // Torian Kel's thanks float over him alone.
         new(DeadTorian, 12, rules => rules.RaisedCompanionOfferSlips,
             new ScrLineRepair(3, Clause(ScrCatalogue.Action.FloatLine, Number(Thanks), (Focus(ScrFocusKind.AnyoneInVicinity), 0)), Always, Say(Thanks), Nothing)),
+        // Elder Joachim's spirit has said its words once: the line after them is a reply of the hero's, his own is the one his twin 1912 has there.
+        new(Joachim, 40, rules => rules.SpiritWordsUnheard,
+            new ScrLineRepair(38, Say(65), Always, Say(69), Nothing)),
     ];
 
     private static readonly Dictionary<int, ScrRepair> ByScript = Installed.ToDictionary(repair => repair.Script);
@@ -93,7 +96,7 @@ internal static class ScrRepairs
             && Same(ScrClauseSide.OnTrue, line.Installed, stored.OnTrue) && (line.InstalledCondition is null || Same(ScrClauseSide.OnFalse, line.InstalledOnFalse ?? Nothing, stored.OnFalse)));
 
     // An operand no type reads holds what the editor left there, and so does the value of an object operand.
-    private static bool Same(ScrClauseSide side, ScrClause installed, ScrClause stored)
+    internal static bool Same(ScrClauseSide side, ScrClause installed, ScrClause stored)
     {
         if (installed.Type != stored.Type) return false;
         var roles = ScrCatalogue.Signature(side, installed.Type);
@@ -102,17 +105,18 @@ internal static class ScrRepairs
         return true;
     }
 
-    private static ScrClause Always => Clause(ScrCatalogue.Condition.True);
+    internal static ScrClause Always => Clause(ScrCatalogue.Condition.True);
     private static ScrClause Nothing => Clause(ScrCatalogue.Action.DoNothing);
     private static ScrClause IsSet(int flag) => Clause(ScrCatalogue.Condition.Equal, (ScrValueKind.GlobalFlag, flag), (ScrValueKind.Number, 1));
     /// <summary>The attachee gets the dialog script.</summary>
     private static ScrClause SetDialog(int script) => Clause(ScrCatalogue.Action.ChangeScript, Attachee, (ScrValueKind.Number, ScrPoint.Dialog), (ScrValueKind.Number, script));
     /// <summary>The attachee says the line of its dialog over its head.</summary>
-    private static ScrClause Say(int line) => Clause(ScrCatalogue.Action.FloatLine, (ScrValueKind.Number, line), Attachee);
+    internal static ScrClause Say(int line) => Clause(ScrCatalogue.Action.FloatLine, (ScrValueKind.Number, line), Attachee);
 
-    private static ScrClause Goto(int line) => Clause(ScrCatalogue.Action.Goto, Number(line));
+    internal static ScrClause Goto(int line) => Clause(ScrCatalogue.Action.Goto, Number(line));
     /// <summary>The attachee's dialog window opens at the node.</summary>
-    private static ScrClause Open(int node) => Clause(ScrCatalogue.Action.Dialog, Number(node));
+    internal static ScrClause Open(int node) => Clause(ScrCatalogue.Action.Dialog, Number(node));
+    internal static ScrClause IsDead => Clause(ScrCatalogue.Condition.IsDead, Attachee);
     private static ScrClause IsAsked => Clause(ScrCatalogue.Condition.LocalFlag, Number(Asked));
     private static ScrClause Follows => Clause(ScrCatalogue.Condition.FollowingPc, Attachee, Hero);
 

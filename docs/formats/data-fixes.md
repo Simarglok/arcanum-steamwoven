@@ -113,6 +113,11 @@ A new case is a row, and a switch of its own name with its line in the [rule mod
 | --- | --- | --- | --- | --- |
 | [R6934](../research/ledger/ARC-SCRIPT-6934.md) | `RaisedVirgilLosesHisWords` | 1801 line 2, 1849 lines 9 and 10, 1997 (kept dialogs 1841, 1847, 1849) | Virgil's thanks after a raise are a missing line, his later self loses its dialog, a fight takes the talk away. | The thanks are said, the later self has its own words and dialog, the talk outlasts a fight (ARC-SCRIPT-6934). |
 | [R6935](../research/ledger/ARC-SCRIPT-6935.md) | `RaisedCompanionOfferSlips` | 2461 lines 4 to 8, 2277 line 1, 1844 line 3 | Dante's offer opens again after he took it and its flag leaves him one line for good; Waromon, left behind, makes no offer; Torian Kel's thanks float over everybody near. | Dante's talk ends and the flag goes off, Waromon makes his offer, the thanks float over Torian Kel alone (ARC-SCRIPT-6935). |
+| [R6955](../research/ledger/ARC-SCRIPT-6955.md) | `SpiritWordsUnheard` | 1863 line 38; the scripts of `ScrSpirits`, below | Elder Joachim's spirit would answer with a reply of the hero's (dialog line 65); it is never heard there. | He says his own last line, 69 (ARC-SCRIPT-6955). |
+
+`ScrSpirits.Installed` names the 15 installed dialog scripts that count as having the death speech flag 0x8 while `SpiritWordsUnheard` is off, so a called spirit says the words they hold for it: 1839, 1855, 1858, 1874, 1886, 2265, 2275, 2277, 2835, 2871, 2872,
+2887 and 3095 (companions), 1072 (Dr. Fenwick) and 1863 (Elder Joachim). A row applies only while the script has its count of lines and the lines that lead to those words. The flag counts in a talk with the spirit only; a script that calls a line of such a
+script on the dead one is refused as before.
 
 ## Coverage
 
@@ -128,6 +133,7 @@ A new case is a row, and a switch of its own name with its line in the [rule mod
 - [`SchematicProductFixTests`](../../tests/Arcanum.Data.Tests/Fixes/SchematicProductFixTests.cs) (synthetic) and `SchematicRealDataTests` (installed table: only 5040 and 5050 change): DF8 and DF9;
   `QuestScenarioCraftedArachnidRealDataTests` (`RealData`): made in the bag, thrown, it follows and heals the hero in both modes.
 - [`InventoryStockFixTests`](../../tests/Arcanum.Data.Tests/Fixes/InventoryStockFixTests.cs) (synthetic) and `IlluminatedDecoyPaperRealDataTests` (`RealData`): DF10.
+- [`ScrSpiritsTests`](../../tests/Arcanum.Scripting.Tests/Scr/ScrSpiritsTests.cs) (synthetic, and `RealData`: every row fits its installed script, which lacks the flag); `QuestScenarioNeverHeardRealDataTests` calls the 15 spirits in both modes.
 - [`ScrRepairsTests`](../../tests/Arcanum.Scripting.Tests/Scr/ScrRepairsTests.cs) (synthetic, and `RealData`: every row fits its installed script); `QuestScenarioCompanionsAfterDeathRealDataTests` plays the rows of both tables' companions (Virgil, Dante, Waromon, Torian Kel; DF11: Magnus, Raven) in both modes.
 
 ## Limits and NOT READY

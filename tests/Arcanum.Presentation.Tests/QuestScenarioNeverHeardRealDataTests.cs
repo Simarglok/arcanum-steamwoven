@@ -11,7 +11,8 @@ namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in scenario (<c>DAT_ROOT</c>, the game folder): the lines written for the dead and the raised that the installed data never lets anybody hear, each with its cause (docs/research/ledger/ARC-SCRIPT-6926.md): the script has no
-/// death speech flag, it stands at no attachment point, or it runs while the NPC is still dead. Script and line numbers only, never original text.
+/// death speech flag, it stands at no attachment point, or it runs while the NPC is still dead. Under the Steamwoven rules the spirits without the flag say their own words (docs/research/ledger/ARC-SCRIPT-6955.md).
+/// Script and line numbers only, never original text.
 /// </summary>
 [TestClass]
 public sealed class QuestScenarioNeverHeardRealDataTests
@@ -19,26 +20,34 @@ public sealed class QuestScenarioNeverHeardRealDataTests
     private const string Main = "Arcanum1-024-fixed";
     private static readonly CellCoord CrashSite = new(92958, 82592);
 
-    /// <summary>The companions with a script for their raise only: each has a line for its spirit (condition "is dead") and no death speech flag, so the called spirit says the general line.</summary>
+    private static readonly (string? Map, int X, int Y, int Talk, int Dying, int Raised)[] Companions =
+    [
+        ("wheel clan", 480, 224, 1758, 2263, 1839),
+        (Main, 70245, 92172, 1677, 2270, 1855),
+        (Main, 32343, 62443, 1358, 2161, 1858),
+        ("qintarra", 1976, 2060, 1074, 2175, 1874),
+        ("t'sen-ang", 2042, 1999, 1649, 2264, 1886),
+        (null, 0, 0, 1646, 2266, 2265),
+        ("dernholm pits", 355, 303, 1647, 2276, 2275),
+        (Main, 75474, 20073, 1645, 2278, 2277),
+        (null, 0, 0, 2834, 2836, 2835),
+        ("void", 1190, 1052, 1114, 2868, 2871),
+        ("void", 907, 850, 1113, 2870, 2872),
+        (Main, 79148, 105635, 2886, 2888, 2887),
+        ("qintarra", 2039, 1991, 1381, 2128, 3095),
+    ];
+
+    public static IEnumerable<object?[]> CompanionsInBothModes => from rules in new[] { RuleMode.Original, RuleMode.Steamwoven } from of in Companions select new object?[] { rules, of.Map, of.X, of.Y, of.Talk, of.Dying, of.Raised };
+
+    /// <summary>The companions with a script for their raise only: each has a line for its spirit (condition "is dead", line 16) and no death speech flag, so the called spirit says the general line under Original, its own under Steamwoven.</summary>
     [TestMethod, TestCategory("RealData")]
-    [DataRow("wheel clan", 480, 224, 1758, 2263, 1839)]
-    [DataRow(Main, 70245, 92172, 1677, 2270, 1855)]
-    [DataRow(Main, 32343, 62443, 1358, 2161, 1858)]
-    [DataRow("qintarra", 1976, 2060, 1074, 2175, 1874)]
-    [DataRow("t'sen-ang", 2042, 1999, 1649, 2264, 1886)]
-    [DataRow(null, 0, 0, 1646, 2266, 2265)]
-    [DataRow("dernholm pits", 355, 303, 1647, 2276, 2275)]
-    [DataRow(Main, 75474, 20073, 1645, 2278, 2277)]
-    [DataRow(null, 0, 0, 2834, 2836, 2835)]
-    [DataRow("void", 1190, 1052, 1114, 2868, 2871)]
-    [DataRow("void", 907, 850, 1113, 2870, 2872)]
-    [DataRow(Main, 79148, 105635, 2886, 2888, 2887)]
-    [DataRow("qintarra", 2039, 1991, 1381, 2128, 3095)]
-    public void The_spirit_of_a_companion_with_a_raise_only_says_the_general_line(string? map, int x, int y, int talk, int dying, int raised)
+    [DynamicData(nameof(CompanionsInBothModes))]
+    public void The_spirit_of_a_companion_with_a_raise_only_says_its_line_in_Steamwoven_only(RuleMode rules, string? map, int x, int y, int talk, int dying, int raised)
     {
         if (Root() is not { } root) return;
         // Two whose town is the centre of Tarant (#6929) follow the hero at the Crash Site instead.
         using var world = QuestWorld.Open(root, map ?? Main, map is null ? CrashSite : new CellCoord(x + 2, y), premade: "human-male");
+        world.UseRules(rules);
         world.MakeCaster();
         foreach (var flag in new[] { 1050, 2616, 2158 }) world.SetFlag(flag, true); // the stages in which King Loghaire and Waromon appear
         world.RaiseStory(17); // and Franklin Payne and Raven
@@ -58,29 +67,54 @@ public sealed class QuestScenarioNeverHeardRealDataTests
         Assert.AreEqual((ScrCatalogue.Condition.IsDead, 0u), (program.Lines[0].Condition.Type, program.FileFlags & ScrCatalogue.FileFlag.DeathSpeech), "a line for the dead, and no flag that lets them speak");
         world.EndFight(); // the beasts of the void break the hero's cast
         Assert.IsNull(world.CallSpirit(npc));
-        OnlyGreets(world, npc);
+        if (rules == RuleMode.Original) { OnlyGreets(world, npc); return; }
+        for (var talk = 1; talk <= 2; talk++)
+        {
+            Assert.AreEqual(new QuestHeard(QuestHeardKind.Line, raised, 16), world.Ask(npc), $"talk {talk}");
+            Assert.IsNull(world.Dialog.Open, "a line over the head, no window");
+        }
+        Assert.AreEqual(raised, world.Use.Slot(new(world.MapNumber, npc), ScrPoint.Dialog)?.Script, "the script of his raise stays");
+        // The thanks and the offer after a raise are played in QuestScenarioCompanionsAfterDeathRealDataTests, after the call of the spirit.
     }
 
-    /// <summary>Two townspeople of Tarant and Caladon with a line for their spirit and no death speech flag: Dr. Fenwick (1072, line 178), and Elder Joachim for an evil hero (1863, line 60).</summary>
+    /// <summary>Dr. Fenwick of Tarant has words for his spirit (1072, line 178) and no death speech flag. Under Steamwoven they are a window, whose replies end the talk or lead to his other words for the dead (185); then he can be asked again.</summary>
     [TestMethod, TestCategory("RealData")]
-    public void The_spirit_of_dr_fenwick_says_the_general_line()
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void The_spirit_of_dr_fenwick_says_his_words_in_Steamwoven_only(RuleMode rules)
     {
         if (Root() is not { } root) return;
-        using var world = Open(root, Main, new(61978, 65597));
+        using var world = Open(root, Main, new(61978, 65597), rules);
         world.NpcsAct = false;
         var fenwick = world.EntityOf(1072);
         Assert.IsTrue(world.Slay(fenwick, null));
         Assert.IsNull(world.CallSpirit(fenwick));
-        OnlyGreets(world, fenwick);
+        if (rules == RuleMode.Original) OnlyGreets(world, fenwick);
+        else
+        {
+            Assert.AreEqual(Window(1072, 178), world.Ask(fenwick));
+            Assert.AreEqual(default(QuestHeard), world.Answer(fenwick, 182), "nothing of the living man's talk");
+            world.SetFlag(1057, true); // the hero has asked about the giant
+            Assert.AreEqual(Window(1072, 178), world.Ask(fenwick));
+            Assert.AreEqual(Window(1072, 185), world.Answer(fenwick, 179));
+            Assert.IsTrue(world.Flag(1054), "he has told that the giant is a hoax");
+            Assert.AreEqual(default(QuestHeard), world.Answer(fenwick, 187), "nothing of the living man's talk");
+        }
         Assert.IsNull(world.Raise(fenwick));
-        Assert.AreEqual((QuestHeardKind.Window, 1072), (world.Ask(fenwick) is var heard ? heard.Kind : default, heard.Script), "raised he talks as before");
+        var heard = world.Ask(fenwick);
+        Assert.AreEqual((QuestHeardKind.Window, 1072), (heard.Kind, heard.Script), "raised he talks as before");
+        Assert.AreNotEqual(178, heard.Line, "the words of the living man");
     }
 
+    /// <summary>Elder Joachim, the one an evil hero meets in Caladon, has words for his spirit (1863, line 60) and no death speech flag. Under Steamwoven they are a window, once; then he has his last line (69), where the installed script names a reply of the hero's (65).</summary>
     [TestMethod, TestCategory("RealData")]
-    public void The_spirit_of_joachim_for_an_evil_hero_says_the_general_line()
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void The_spirit_of_joachim_for_an_evil_hero_says_his_words_in_Steamwoven_only(RuleMode rules)
     {
         if (Root() is not { } root) return;
         using var world = QuestWorld.Open(root, Main, new CellCoord(102727, 116894), premade: "human-male");
+        world.UseRules(rules);
         world.MakeCaster();
         world.AddCompanion(1324); // he shows himself (heartbeat 2036) to a hero whom Virgil follows
         world.SetFlag(2010, true); world.SetFlag(2444, true); world.RaiseStory(15);
@@ -93,7 +127,16 @@ public sealed class QuestScenarioNeverHeardRealDataTests
         world.Session.ChangeHeroAlignment(world.Session.Version, -2000);
         Assert.IsTrue(world.Slay(here, null));
         Assert.IsNull(world.CallSpirit(here));
-        OnlyGreets(world, here);
+        if (rules == RuleMode.Original) OnlyGreets(world, here);
+        else
+        {
+            Assert.AreEqual(Window(1863, 60), world.Ask(here));
+            Assert.AreEqual(Window(1863, 64), world.Answer(here, 61));
+            Assert.AreEqual(default(QuestHeard), world.Answer(here, 65), "nothing of the living man's talk");
+            for (var talk = 1; talk <= 2; talk++) Assert.AreEqual(new QuestHeard(QuestHeardKind.Line, 1863, 69), world.Ask(here), $"talk {talk}");
+        }
+        Assert.IsNull(world.Raise(here));
+        Assert.AreEqual(Window(1863, 1), world.Ask(here), "raised he talks as before");
     }
 
     /// <summary>
@@ -186,9 +229,12 @@ public sealed class QuestScenarioNeverHeardRealDataTests
         for (var talk = 1; talk <= 2; talk++) Assert.AreEqual(QuestHeardKind.Greeting, world.Ask(spirit).Kind, $"{world.ScriptOf(spirit)}, talk {talk}");
     }
 
-    private static QuestWorld Open(string root, string map, CellCoord hero)
+    private static QuestHeard Window(int script, int node) => new(QuestHeardKind.Window, script, node);
+
+    private static QuestWorld Open(string root, string map, CellCoord hero, RuleMode rules = RuleMode.Steamwoven)
     {
         var world = QuestWorld.Open(root, map, hero, premade: "human-male");
+        world.UseRules(rules);
         world.MakeCaster(); world.StartRound(); world.StartAi(); world.Frames(2);
         return world;
     }

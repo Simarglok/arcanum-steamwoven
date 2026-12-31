@@ -25,7 +25,7 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
     /// <param name="Thanks">The line of thanks of one that is back in the party.</param>
     public sealed record Companion(string Name, string Map, int X, int Y, int Talk, int After, int Thanks)
     {
-        /// <summary>The spirit's line; 0: its script has no death speech, so only the general line of the dead is heard; null: no spirit comes (an animal).</summary>
+        /// <summary>The spirit's line; 0: its script has no death speech flag and is played as installed, so only the general line of the dead is heard; null: no spirit comes (an animal).</summary>
         public int? Spirit { get; init; } = 0;
         /// <summary>The dialog script it has again after the thanks.</summary>
         public int? Then { get; init; }
@@ -68,7 +68,7 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         /// <summary>One of the three of the Void whose deaths are counted together.</summary>
         public bool Counted { get; init; }
         /// <summary>The rules it is played under: the words of Virgil (<see cref="ScrRuleProfile.RaisedVirgilLosesHisWords"/>), Dante, Waromon and Torian Kel (<see cref="ScrRuleProfile.RaisedCompanionOfferSlips"/>), Magnus and Raven
-        /// (<see cref="Arcanum.Data.Fixes.DataFixProfile.RaisedCompanionRefusalForgotten"/>) differ.</summary>
+        /// (<see cref="Arcanum.Data.Fixes.DataFixProfile.RaisedCompanionRefusalForgotten"/>), and the spirits of those with a raise script only (<see cref="ScrRuleProfile.SpiritWordsUnheard"/>) differ.</summary>
         public RuleMode Rules { get; init; } = RuleMode.Steamwoven;
         public override string ToString() => $"{Name} {Talk} {Rules}";
     }
@@ -98,21 +98,21 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         Pattern(new("Weldo Rubin", Main, 29872, 47351, 1077, 3083, 30) { Spirit = 20, Stage = Story, Alone = -1000, Quests = [1047] }) with { Again = 21, ReplyAgain = 22 },
         Pattern(new("The Bane of Kree", "void", 1176, 858, 1115, 2394, 34) { Spirit = 20, Mark = 2695, Flags = [2683, 2099], Slides = (5, 0), Counted = true }),
         Pattern(new("Arronax", "void - arronax's interior", 351, 331, 1116, 2393, 34) { Spirit = 20, Forced = true, Mark = 2043, Flags = [2091], Slides = (39, 0) }),
-        new("Loghaire", "wheel clan", 480, 224, 1758, 1839, 17) { Mark = 2690, MarkComesOff = false, Flags = [1050, 2616], Slides = (31, 32) },
-        new("Franklin Payne", Main, 70245, 92172, 1677, 1855, 17) { Stage = Story },
-        new("Geoffrey Tarellond-Ashe", Main, 32343, 62443, 1358, 1858, 17) { Quests = [1075] },
-        new("Raven", "qintarra", 1976, 2060, 1074, 1874, 17) { Stage = Story, Quests = [1046, 1019] },
+        new("Loghaire", "wheel clan", 480, 224, 1758, 1839, 17) { Spirit = 16, Mark = 2690, MarkComesOff = false, Flags = [1050, 2616], Slides = (31, 32) },
+        new("Franklin Payne", Main, 70245, 92172, 1677, 1855, 17) { Spirit = 16, Stage = Story },
+        new("Geoffrey Tarellond-Ashe", Main, 32343, 62443, 1358, 1858, 17) { Spirit = 16, Quests = [1075] },
+        new("Raven", "qintarra", 1976, 2060, 1074, 1874, 17) { Spirit = 16, Stage = Story, Quests = [1046, 1019] },
         new("Raven", "qintarra", 1976, 2060, 1074, 1874, 17) { Again = 1, ReplyAgain = 2, Stage = Story, Quests = [1046, 1019], Rules = RuleMode.Original },
-        new("Z'an Al'urin", "t'sen-ang", 2042, 1999, 1649, 1886, 17),
-        new("Perriman Smythe", Main, 70245, 92172, 1646, 2265, 17) { Flags = [2209], Away = true },
-        new("Tollo Underhill", "dernholm pits", 355, 303, 1647, 2275, 17),
-        new("Waromon", Main, 75474, 20073, 1645, 2277, 17) { Flags = [2158] },
+        new("Z'an Al'urin", "t'sen-ang", 2042, 1999, 1649, 1886, 17) { Spirit = 16 },
+        new("Perriman Smythe", Main, 70245, 92172, 1646, 2265, 17) { Spirit = 16, Flags = [2209], Away = true },
+        new("Tollo Underhill", "dernholm pits", 355, 303, 1647, 2275, 17) { Spirit = 16 },
+        new("Waromon", Main, 75474, 20073, 1645, 2277, 17) { Spirit = 16, Flags = [2158] },
         new("Waromon", Main, 75474, 20073, 1645, 2277, 17) { Flags = [2158], NoOffer = true, Rules = RuleMode.Original },
-        new("Sebastian", Main, 62257, 65649, 2834, 2835, 17) { Stage = world => world.Session.LearnRumor(world.Session.Version, 2139) },
-        new("Kraka-tur", "void", 1190, 1052, 1114, 2871, 17) { Counted = true },
-        new("Gorgoth", "void", 907, 850, 1113, 2872, 17) { Counted = true, Before = EndTheBeasts },
-        new("Jayna Stiles", Main, 79148, 105635, 2886, 2887, 17),
-        new("Jormund", "qintarra", 2039, 1991, 1381, 3095, 17) { Quests = [1081] },
+        new("Sebastian", Main, 62257, 65649, 2834, 2835, 17) { Spirit = 16, Stage = world => world.Session.LearnRumor(world.Session.Version, 2139) },
+        new("Kraka-tur", "void", 1190, 1052, 1114, 2871, 17) { Spirit = 16, Counted = true },
+        new("Gorgoth", "void", 907, 850, 1113, 2872, 17) { Spirit = 16, Counted = true, Before = EndTheBeasts },
+        new("Jayna Stiles", Main, 79148, 105635, 2886, 2887, 17) { Spirit = 16 },
+        new("Jormund", "qintarra", 2039, 1991, 1381, 3095, 17) { Spirit = 16, Quests = [1081] },
         new("The dog", Main, 32233, 62469, 2911, 3091, 12) { Spirit = null, Again = 1, Reply = 5, ReplyAgain = 5, Joined = 20, Mark = 2368, MarkComesOff = false, Forced = true, ThanksLater = true },
     ];
 

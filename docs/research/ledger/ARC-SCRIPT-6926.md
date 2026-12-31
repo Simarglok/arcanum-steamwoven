@@ -40,7 +40,7 @@ themselves, and what a talk then brings is compared with the installed script. N
 | Gilbert Bates | 1051 | Confirmed by the data. | No object, prototype, tile or sector holds it, and no script gives or calls it. |
 | Virgil | 1847 | Confirmed by the data. | The same. Its lines are for a death after his return in Caladon; his dying script 1801 gives him 1849 instead, whose raise sets his first dialog 1324 again (read in the scripts, not run). |
 
-**The spirits of the companions who have only a raise**: all 13 say the general line. In each the dying script gives the script of the raise, its first line asks "is dead" and has a line for it, and the file lacks flag 0x8.
+**The spirits of the companions who have only a raise**: all 13 say the general line (since [ARC-SCRIPT-6955](ARC-SCRIPT-6955.md) under the Original rules only). In each the dying script gives the script of the raise, its first line asks "is dead" and has a line for it, and the file lacks flag 0x8.
 
 | Companion | Talk | Raise script, unheard line | | Companion | Talk | Raise script, unheard line |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -97,13 +97,13 @@ For the owner to choose from; Steamwoven mode only, the original stays without t
 
 | Idea | What a player would get | What it takes |
 | --- | --- | --- |
-| The 13 companions' spirits | A line of their own when called, as the ten others have | One rule: the scripts named here count as having flag 0x8 |
+| The 13 companions' spirits (built: [ARC-SCRIPT-6955](ARC-SCRIPT-6955.md)) | A line of their own when called, as the ten others have | One rule: the scripts named here count as having flag 0x8 |
 | Vollinger can be raised | His line for the dead by a called spirit, thanks after the raise, the offer to come along again | 2273 answers at his dialog point after his death, not at the raise point |
 | Jyheirad thanks | His thanks once after the raise | The call of 2717 waits until he is alive |
 | Brehgo attacks the one who raised him | The fight his script wants after his angry line | The attack waits until he is alive; whether it should come at the first raise is worth a thought, since he is a source for quest 1158 |
 | Virgil's second death ([#6934](https://github.com/Simarglok/arcanum-steamwoven/issues/6934)) | After Caladon: other words for his spirit and raise, and he keeps his later dialog 1712 instead of falling back to 1324 | His dying script gives 1847 after Caladon |
 | Sogg after a raise | Thanks and the offer to come along, as the others | He gets dying script 2272, and the last line of 2271 gives back 1644, not 1646 |
-| Dr. Fenwick's and Joachim's spirits | A line of reproach to their killer | The same rule as for the 13 |
+| Dr. Fenwick's and Joachim's spirits (built: the same) | A line of reproach to their killer | The same rule as for the 13 |
 | Gilbert Bates raised | One line, kind or bitter by what he thinks of the hero | 1051 is given to his raise point; what variable 1009 is for has to be read first |
 
 ## Limits

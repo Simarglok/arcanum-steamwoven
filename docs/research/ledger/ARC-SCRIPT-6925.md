@@ -7,7 +7,7 @@ states; since ARC-SCRIPT-6934 his three rows run in both rule modes, since ARC-S
 thanks and has its own dialog again; it dies again and is raised when the hero may lead no more, so it stays behind and shows the offer; the reply is refused, the next talk begins at the second node; with room it joins, and
 the reply after the join ends the talk. Both casts are the hero's own. Flags, quests, the count of the Void and the queued ending slides are compared when it lives, after each death and each raise, and after the offer.
 
-All 26 rows run as the installed scripts have it: **no difference of ours was found**. "General" is the general line of the dead: the script has no death speech (flag 0x8). "a" is: refused in a full party, taken with room; the reply after the join then gives the companion its own dialog back at once, and no thanks are
+All 26 rows run as the installed scripts have it: **no difference of ours was found**. "General" is the general line of the dead: the script has no death speech (flag 0x8); under Steamwoven those with a line 16 say it since [ARC-SCRIPT-6955](ARC-SCRIPT-6955.md). "a" is: refused in a full party, taken with room; the reply after the join then gives the companion its own dialog back at once, and no thanks are
 said. "b" is: the same, but it keeps the dialog of the dead, and the thanks come at the next talk.
 
 | Companion | Dialog | Dying script | Dialog of the dead | Spirit's line | Thanks in the party | Offer: first, next node | Reply | Marks, quests, slides |

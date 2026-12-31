@@ -101,6 +101,12 @@ public sealed record ScrRuleProfile
     /// </summary>
     public bool RaisedCompanionOfferSlips { get; init; }
 
+    /// <summary>
+    /// The spirits of 13 companions, of Dr. Tristan Fenwick and of Elder Joachim say the general line of the dead, though their dialog scripts have words for them: the files lack the death speech flag (ledger R6955). Steamwoven has them say those
+    /// words (<see cref="ScrSpirits"/>), and Joachim's second answer is his own line, not a reply of the hero's (<see cref="ScrRepairs"/>).
+    /// </summary>
+    public bool SpiritWordsUnheard { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly ScrRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -108,7 +114,7 @@ public sealed record ScrRuleProfile
     public static readonly ScrRuleProfile Original = new() { Name = "original", GlobalFlagWriteSpills = true, TileScriptChangesDiscarded = true, CallDelayWraps = true,
         VicinityListCapped = true, CreatedItemsUnbounded = true, HelmetUnwieldKeepsEffect = true,
         CreatureRunTileNeverRuns = true, DialogEndStoreOverwritesFirstLine = true, TileVicinityKeepsEntryOrder = true, FarCompanionMissesHisWord = true, RaisedVirgilLosesHisWords = true,
-        RaisedCompanionOfferSlips = true };
+        RaisedCompanionOfferSlips = true, SpiritWordsUnheard = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ScrRuleProfile> All { get; } = new[] { Steamwoven, Original };
