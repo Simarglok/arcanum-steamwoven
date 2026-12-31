@@ -108,6 +108,7 @@ public partial class ViewerToolsApp
     /// <summary>The same script takes a follower alone: his body leaves the shown window, the session has him on the script's cell while he waits there, and once he follows again he is stood beside the hero.</summary>
     private async Task<object> FollowerSentAloneAsync(GameSessionOwner session, int runtimeMap, Action<bool, string> require)
     {
+        bool GroupHolds(string entity) => _areaCompanions?.Companions.Any(c => c.Entity == entity) == true;
         // The AI host the script teleport asks is off in a smoke run: on for this step only.
         _aiForSmoke = true;
         try
@@ -124,7 +125,7 @@ public partial class ViewerToolsApp
             // He waits there, or the catch-up brings him back within the frame that sends him.
             require(session.WaitParty(session.Version, who!).Disposition == GameSessionDisposition.Changed, "he was told to wait");
             for (long until = 0; GroupHolds(who!) && SmokeWaiting(ref until);) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
-            var place = AreaCompanionPlacement.StandingCell(session, new(runtimeMap), who!);
+            var place = AreaCompanionPlacement.Where(session, new(runtimeMap), who!).Placement?.World;
             var grid = (AreaGridSession)_worldActor.Session!;
             require(!GroupHolds(who!) && place is { } cell && !grid.Chart.Contains(grid.Chart.ToChart(new(cell.X, cell.Y))), $"his body left the window, the session has him on {place}");
             require(session.ForceJoinParty(session.Version, who!).Disposition == GameSessionDisposition.Changed, "he follows again");
