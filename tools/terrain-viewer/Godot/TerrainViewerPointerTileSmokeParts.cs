@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>
-    /// ARC-INPUT-6271 (0x4F28A0): beside the picture of a thing, on its tile, the pointer and a press name it, and on an empty tile nothing. Looks at one thing of
+    /// Beside the picture of a thing, on its tile, the pointer and a press name it, and on an empty tile nothing. Looks at one thing of
     /// each type the shown map has, a few of a type until one lies so that its tile shows beside it; prints what a press on it would do and what the pick over ground costs a frame.
     /// </summary>
     private async Task<string> PointerTileAsync(Action<bool, string> require)

@@ -86,7 +86,7 @@ public sealed class AreaObjectStandingStamp5515Tests
         Assert.IsFalse(Gone(HiddenNpc), "the data's off flag cleared");
     }
 
-    // ARC-INPUT-6271 (R6271-4): only a trap that stands and that nobody spotted is there for the pick without a picture.
+    // Only a trap that stands and that nobody spotted is there for the pick without a picture.
     [TestMethod]
     public void An_unspotted_trap_stands_undrawn_until_it_is_spotted_or_gone()
     {

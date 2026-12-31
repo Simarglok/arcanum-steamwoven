@@ -8,7 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-INPUT-6271 opt-in census (<c>DAT_ROOT</c>, ledger R6271-4): the placed objects the installed maps store undrawn (don't-draw 0x100) that the screen pick could still find: not carried, destroyed, off or click-through. By type; numbers only.
+/// Opt-in census (<c>DAT_ROOT</c>, ledger R6271-4): the placed objects the installed maps store undrawn (don't-draw 0x100) that the screen pick could still find: not carried, destroyed, off or click-through. By type; numbers only.
 /// </summary>
 [TestClass]
 public sealed class AreaUndrawnRowsCensusRealDataTests

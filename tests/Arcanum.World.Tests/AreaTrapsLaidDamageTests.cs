@@ -58,7 +58,7 @@ public sealed partial class AreaTrapsTests
         return (host, traps, map, caster);
     }
 
-    // ARC-INPUT-6271: a laid marker is no row of the map, and a pointer on its tile finds it.
+    // A laid marker is no row of the map, and a pointer on its tile finds it.
     [TestMethod]
     public void The_marker_is_an_object_of_its_tile_that_blocks_nothing()
     {

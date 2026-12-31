@@ -143,7 +143,7 @@ public partial class ViewerToolsApp
             Require(Hidden(entity) && !Drawn(entity), "the creature is hidden (OF_DONTDRAW) while the animation plays");
             Step(5);
             Require(Hidden(entity) && !Drawn(entity), "still hidden a quarter of a second into the animation");
-            // ARC-INPUT-6271: the pointer finds the body that is not drawn yet and refuses it, so on its pixels it takes no picture behind it.
+            // The pointer finds the body that is not drawn yet and refuses it, so on its pixels it takes no picture behind it.
             Require(_unseenBodies.TryGetValue(CreatedCrittersRow(entity)!.Key, out var unseen), "the pick knows the hidden creature");
             var (over, refused) = (0, 0);
             var raster = AreaDrawItem.RasterTransform(GetViewport());

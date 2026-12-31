@@ -22,7 +22,7 @@ public partial class TerrainViewerApp
     private protected Dictionary<AreaObjectKey, AreaDrawCommand> _groundBodies = [];
     private Dictionary<AreaVisualKey, AreaVisualRecord> _extraVisuals = [];
     private protected Dictionary<AreaObjectKey, (string Entity, CellCoord Cell, AreaObjectRecord Row)> _groundOnly = [];
-    // ARC-INPUT-6271: the summoned creatures that stand on the shown map and are not drawn yet; only the pick reads them.
+    // The summoned creatures that stand on the shown map and are not drawn yet; only the pick reads them.
     private protected readonly Dictionary<AreaObjectKey, (AreaDrawCommand Command, AreaObjectRecord Row)> _unseenBodies = [];
     private protected object? _groundStamp;
     // The rows of what lies here without a row of map data, from the prototypes of the module's content.

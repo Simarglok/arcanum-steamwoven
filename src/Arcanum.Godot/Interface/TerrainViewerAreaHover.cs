@@ -156,7 +156,7 @@ public partial class TerrainViewerApp
         // ARC-UI-004: an item the PC took is no longer in the world.
         // ARC-WORLD-016: a companion is picked where it is drawn now, never on its T0 cell.
         // ARC-WORLD-017: a companion standing on another map is not picked on its T0 cell here.
-        // ARC-INPUT-6271: a body that is not drawn at all (a trap nobody spotted, a summoned creature before it shows) is found as any other, and then refused.
+        // A body that is not drawn at all (a trap nobody spotted, a summoned creature before it shows) is found as any other, and then refused.
         var found = underRoof ? null : index.Pick(command => (!AreaTakenByPc(command) || StandsUndrawn(command.Identity!.Value)) && _areaCompanions?.Absent.Contains(command.Identity!.Value) != true
             // ARC-INPUT-5724: a body a spell shrank is picked at the size it is drawn.
             && AreaAlphaAt(_canvas?.AreaPickedBody(command) ?? command, AreaFrames(), transform, sx, sy) != 0
