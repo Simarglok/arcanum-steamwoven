@@ -9,6 +9,6 @@ Source: [#6856](https://github.com/Simarglok/arcanum-steamwoven/issues/6856). It
 
 Installed records (census `SpellRaiseCensusRealDataTests`): seven raise (58, 64, 100, 109, 121, 190, 194), all with the full heal, so a raise is never a step that changes nothing; 56, 136 and 216 set the flag 0x2000000 on a body and last.
 
-Difference: the cast host tells the runs after the outer action, so after the join and the heal amounts; the END comes with the event 1 ms later in both, so nothing between them reads it.
+Difference: the cast host tells the runs after the outer action, so after the join and the heal amounts. For a cast with a goal that is at once, and the END comes with the event 1 ms later in both. A raise fired inside an event pass (a script's 121) is told when the whole pass is over, as a death is: another run on the body whose BEGIN falls into the same pass acts first and ends afterwards, where the original frees it before its BEGIN, and a run started on the raised critter later in that pass ends with the others. By reading; whether an installed script reaches it is not checked.
 
 Open by reading only: Create Undead (58) on a body whose raise script refuses still lies on it, as a refusal does not stop the run (a body with the unrevivifiable flag is no target of 58, so nothing stays there). A later Resurrect that passes then ends that run, and its END kills the raised critter again, in the original as here.
