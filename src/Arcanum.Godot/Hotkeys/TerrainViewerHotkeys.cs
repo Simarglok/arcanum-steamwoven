@@ -206,10 +206,10 @@ public partial class TerrainViewerApp
         };
     }
 
-    // PROJECT: the gamepad's choice of a target stays open under a slot that chooses none (docs/input/controller-schemes.md, the ten slots).
+    // PROJECT: the gamepad's choice of a target stays open under a slot that chooses none (docs/input/controller-schemes.md, the ten slots). Its page follows the screen with the mouse in hand too.
     private void LeaveCursorForSlot(string why)
     {
-        if (_pad.Layers.Top is not PadChoicePage) CloseTargetCursor(why);
+        if (!(_pad.Plays && _pad.Layers.Top is PadChoicePage)) CloseTargetCursor(why);
     }
 
     private HotkeyItemPlan? PlanItemHotkey(GameSessionOwner session, string item)

@@ -1,3 +1,4 @@
+using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Magic;
@@ -153,9 +154,11 @@ public partial class ViewerToolsApp
                 }
                 Closes(cursor, () => !armed() && !TargetModeOpen(mode));
                 open();
-                var opened = Open();
+                // The pad's layers follow the screen at the next frames, with the mouse in hand too.
+                for (var frame = 0; frame < 5; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                var opened = Open() && !_pad.Plays && _pad.Layers.Top is PadChoicePage;
                 foreach (var _ in new[] { 0, 1 }) ActivateHotkey(HotkeyEntry.ForSkill(SkillBarButton.Prowling), "smoke");
-                fact($"prowling from the number row closes {cursor}", opened && !armed() && !TargetModeOpen(mode) && TargetsMatchStack, $"opened {opened} {Seen()} '{_hotkeyNotice}'");
+                fact($"prowling from the number row closes {cursor}", opened && !armed() && !TargetModeOpen(mode) && TargetsMatchStack, $"opened {opened} page {_pad.Layers.Top?.GetType().Name} pad {_pad.Plays} {Seen()} '{_hotkeyNotice}'");
             }
 
             Turn(hero: false);
