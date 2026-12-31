@@ -4,6 +4,7 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
+using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -173,6 +174,7 @@ public partial class ViewerToolsApp
             var (_, item, wearable) = WieldInstalledBow();
             async Task<(int Shots, int Swings, int Turns, long[] AtMs)> Swing(string name, bool held, int wanted)
             {
+                // frames: counts tries, not time; a critical miss takes the bow or stuns the hero, and the swing is made again
                 for (var tries = 0; tries < 20; tries++)
                 {
                     Heal(); ClearAreaProjectiles("the next swing");
@@ -182,6 +184,8 @@ public partial class ViewerToolsApp
                     PublishWorldSelection();
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     CancelAreaAttack(null);
+                    // The count goes on from the time the world has seen, else the world's clock, and the drawn swing with it, stands still until the count has caught up.
+                    _areaSmokeTime = Math.Max(_areaSmokeTime, SelfTestFrameClock.StageStart(0, WorldTime, _worldGridInput.Newest, _worldActor.Session?.State.Time) * 20);
                     var goal = _attack = new(pick.Target, pick.Target.Build.Combat!, null);
                     StartAttackGoal(goal);
                     AttackSettleForSelfTest();
@@ -191,6 +195,7 @@ public partial class ViewerToolsApp
                     var (player, began, turns, swings) = (goal.Player, _areaSmokeTime, 0, 1);
                     var at = new List<long>();
                     var away = false;
+                    // frames: each iteration steps the smoke's own clocks by 50 ms
                     for (var frames = 0; frames < 400 && _attack == goal && goal.Attacks < wanted; frames++)
                     {
                         var before = goal.Attacks;
@@ -202,6 +207,8 @@ public partial class ViewerToolsApp
                         if (goal.Attacks > before)
                         {
                             at.Add((_areaSmokeTime - began) * 50L);
+                            var (shownFrame, action) = (goal.Player?.Playback.Frame ?? -1, goal.Player?.Clip.ActionFrame ?? -1);
+                            Require(Math.Abs(shownFrame - action) <= 1 && _worldActor.AttackPose?.Frame is { } posed && Math.Abs(posed - action) <= 1, $"shot {goal.Attacks} is drawn on the action frame ({shownFrame}, pose {_worldActor.AttackPose}, action {action})");
                             if (!held) { _worldActor.TurnInPlace((HeroOctantToward(pick.Target.Row) + 4) % 8); away = true; }
                         }
                         if (string.IsNullOrWhiteSpace(capture) || frames >= 60) continue;

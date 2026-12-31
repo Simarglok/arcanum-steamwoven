@@ -22,7 +22,8 @@ Milliseconds between two shots at Speed 8, untrained:
 
 An NPC gained more: its goal ended after one shot, and the next came with its next AI pass (250 ms beside the PC, later farther away).
 
-Steamwoven: node 4 of goal 19 is the test (`AiExecutorRules`), `RealTimeCombatRules.FireOn` its timing, `AreaHeroAttackSteps.FiresOn` and `AreaAiHost.SuppliedToFireOn` the facts. The weapon must be the one the swing began with, where the original
-reads the art shown now. The hero's hit step asks the whole reach test (R6797-5), where it asked the range alone. A swing a load cut after its hit plays out without another shot. Both rule modes are the same.
+Steamwoven: node 4 of goal 19 is the test (`AiExecutorRules`), `RealTimeCombatRules.FireOn` its timing, `AreaHeroAttackSteps.FiresOn` and `AreaAiHost.SuppliedToFireOn` the facts. The hero's weapon must be the one the swing began with, an NPC's of the same
+weapon part, where the original reads the part of the art shown now. The hero's hit step asks the whole reach test (R6797-5), where it asked the range alone. A swing a load cut after its hit plays out without another shot; of one cut before it the hero's, which is played again, fires on, and an NPC's shoots that once.
+An elemental hero in Body of Air, who may attack in the original, does not fire on: his attack click is refused as well. Both rule modes are the same.
 
 Tests: `RealTimeCombatRulesTests`, `HeroAttackGoalsTests`, `ExecutorRulesTests`, `NpcAmmoStateTests`, `AreaAiHostFiresOnTests`, `FiresOnArtCensusRealDataTests`, `QuestScenarioHeroShotRealDataTests`; the smoke stage `ranged` (line `fires-on`).

@@ -449,7 +449,7 @@ public static class AreaHeroAttackSteps
         var foreign = AreaHeroStrikes.Interceptor(AreaHeroStrikes.Trace(live, owner, hero, goal.Row), goal.Row) is not null;
         var at = live.NpcCell(goal.Row);
         return RealTimeCombatRules.FiresOn(owner.QueryCombatRound() is not null, !owner.HeroLacksAmmunition, backingOff: false, AiExecutorRules.AttackPossible(new(
-            AttackerInactive: owner.QueryHeroLife() is not { Status.IsActive: true }, TargetDead: Target(live, owner, goal).Dead, ForeignBlocker: foreign,
+            AttackerInactive: owner.QueryHeroLife() is not { Status.IsActive: true }, BodyOfAir: AreaSpellHolds.HeroForms(owner).BodyOfAir, TargetDead: Target(live, owner, goal).Dead, ForeignBlocker: foreign,
             NoPathToTarget: foreign && (AreaHeroBlows.Distance(live, goal.Row, hero) <= 1 || ApproachCell(grid, at.X, at.Y) is null))));
     }
 
