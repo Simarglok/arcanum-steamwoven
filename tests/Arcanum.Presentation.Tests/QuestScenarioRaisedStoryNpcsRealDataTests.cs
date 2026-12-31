@@ -136,7 +136,7 @@ public sealed class QuestScenarioRaisedStoryNpcsRealDataTests
         Assert.AreEqual(new QuestHeard(QuestHeardKind.Window, VirgilRaised, 80), cellar.Ask(virgil), "the talk with a follower");
     }
 
-    /// <summary>The 62 bodies of the installed maps a raise accepts (ledger R6904-2) have an AI tick after it, as 0x4B58C0 queues one. Without <see cref="QuestWorld.UseResidency"/>, which the client always has, none of them would.</summary>
+    /// <summary>The 62 raisable bodies of ledger R6904-2 (James is on the main map and not among them) have an AI tick after it, as 0x4B58C0 queues one. Without <see cref="QuestWorld.UseResidency"/>, which the client always has, none of them would.</summary>
     [TestMethod, TestCategory("RealData")]
     [DataRow("void-kerghans castle", 43)]
     [DataRow("bmc", 8)]
