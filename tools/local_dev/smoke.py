@@ -244,6 +244,7 @@ STAGE_PASS = {
     "trait-body": "ARC-MAGIC-046 native-smoke trait-body PASS",
     "weapon-art": "ARC-RENDER-1544 native-smoke weapon-art PASS",
     "body-styles": "ARC-MAGIC-045 native-smoke body-styles PASS",
+    "object-shadows": "ARC-RENDER-6237 native-smoke object-shadows PASS",
     "perf-menu": "ARC-DEV-367 native-smoke perf-menu PASS",
 }
 # ARC-DEV-1556: a stage whose own PASS line is not the whole check: the lines that must also be in the log. `transfer` reports the
@@ -361,6 +362,7 @@ HERO_STAGES = frozenset({
     "npc-tile",
     "npc-wander",
     "object-art",
+    "object-shadows",
     "pad",
     "pad-choice",
     "pad-covered",
@@ -470,6 +472,7 @@ ALONE_STAGES = frozenset({
     "npc-tile",
     "npc-wander",
     "object-art",
+    "object-shadows",
     "options",
     "pad",
     "pad-choice",
@@ -760,6 +763,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "trait-body": _needs(),
     "weapon-art": _needs(),
     "body-styles": _needs(),
+    "object-shadows": _needs(sector=TOWN),  # a lamp near the start; also on the other lit maps
     "perf": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # needs a map exit in the window
     "soak-moves": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # ARC-DEV-3845: the soak's window moves alone, the AI host on, no map unload
     "soak": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # ARC-DEV-1398: windows, quick save/load and map exits in a loop; needs a map exit in the window

@@ -215,7 +215,7 @@ the largest of the worn items' light sizes, each shrinking with its effective po
   lists it: its light comes from its own row (`ObjectLightReader.CritterPrimary`), for the created critters the AI host runs that are neither destroyed nor switched off (`AreaAiHost.CreatedLit`), and stands by the mover's pose, dead or alive; one in the
   party is lit as a companion. A recalculated light replaces it as any NPC's. In the installed data the scripts 30098 and 30121 and one monster generator make such critters; no summon and no random encounter does (an encounter row's basic number 27336 is file
   27356, which has no light). The stage `critter-light` makes one, kills it and destroys it (`created-critter-light`; `ARC_CREATED_LIGHT_CAPTURE`, a path prefix, saves a view).
-- **Not drawn yet:** shadows; the NPC's light after the other callers of the recalculation (a barter, give or loot that moves a worn light item).
+- **Shadows** under critters: [ledger ARC-RENDER-6237](../research/ledger/ARC-RENDER-6237.md). **Not drawn yet:** the NPC's light after the other callers of the recalculation (a barter, give or loot that moves a worn light item).
 
 ### Live light of a lit eye candy (ARC-MAGIC-1229, FR-LIGHT-011, ledger IW2–IW6)
 
@@ -583,7 +583,7 @@ the original draws outside the map's own cells is unread, so "ours matches" hold
 
 ## Open reads (F0)
 
-Not read in the executable yet (from the lights-on-all-maps research, ARC-RES-069, now ledger LT1-LT15): the lighter and darker buffers and their arithmetic (0x4DE900, which stay as the [time and lighting contract](../world/time-lighting-contract.md) reads them); what `OF_DONTLIGHT` (object flag 0x100000, carried by 3,152 sector objects) does in the object renderer; the shadow builder (0x4D9B20) and `art\light\shadowmap.bmp` (0x4DE5D0), read by the slice that draws shadows; whether a light listed twice (A2) is drawn twice; the light ART loading time.
+Not read in the executable yet (from the lights-on-all-maps research, ARC-RES-069, now ledger LT1-LT15): the lighter and darker buffers and their arithmetic (0x4DE900, which stay as the [time and lighting contract](../world/time-lighting-contract.md) reads them); what `OF_DONTLIGHT` (object flag 0x100000, carried by 3,152 sector objects) does in the object renderer; whether a light listed twice (A2) is drawn twice; the light ART loading time.
 
 ## NPCs the AI walked are lit where they stand (ARC-RENDER-4188)
 
@@ -616,7 +616,7 @@ is switched (`StationaryLightField.NearKey`: a torch carrier and an animated lam
 colour (and weighs its night by it without the carried lights) and adds its own per-pixel light on top, which still follows the body smoothly and is not changed. A map's start and a load forget all. Differences: the original's moved light takes effect one frame later (its
 map ping runs before the walk), ours in the same frame; it takes the tiles of the union of a light's old and new rectangle, ours those of either; a critter that starts or stops
 sneaking inside a tile is lit anew there in the original, ours at the next tile (the draw command does not tell the gait, and the light differs by less than a tile's step); ours samples at the first rebuilt view after the border, so the
-offsets are those of our frame, not of the original's animation step. `AreaLocalLighting.LightLevel` (the light a check reads, LL1) stays at the tile's centre. The object shadows, kept the same way in the original, are not drawn yet.
+offsets are those of our frame, not of the original's animation step. `AreaLocalLighting.LightLevel` (the light a check reads, LL1) stays at the tile's centre. The [critters' shadows](../research/ledger/ARC-RENDER-6237.md) are made from the present place at each submission.
 Check: `AreaLocalLightingTests` (the edge, a changed light, an animated lamp) and the last part of stage `walked-offset`, which stands an NPC at six moments of a walk beside a lamp.
 
 Check: stage `walked-offset` (ARC-RENDER-5144; on `crematorium-lev 1`, which has three such NPCs; its second part, ARC-RENDER-5382, compares the blood on a stepping NPC with the body's anchor and order in every frame; its third, ARC-RENDER-5383, hears an NPC's footsteps on both sides of a border of two ground kinds; its fourth, ARC-RENDER-5421, compares the blood on the walking hero with the placement the canvas draws it at; its fifth, ARC-RENDER-5551, stuns an NPC in the middle of a knockback's slide and requires its body at the slide's last sample and, once centred, on the tile's centre), and stage `critter-light`, part walked-npc-tint (main map by day and the Tulla interior; needs `--hero`): an NPC whose T0 cell is darker than a cell

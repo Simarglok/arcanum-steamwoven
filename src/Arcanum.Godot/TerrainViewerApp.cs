@@ -439,7 +439,7 @@ public partial class TerrainViewerApp : Node
             }
             // ARC-UI-026: the hero's death, on the frame's real time.
             SyncHeroDeath(delta);
-            if (_bodies.FollowWading(CueContent().Tiles)) FollowEyeCandyBodies(); SyncPassabilityOverlay(); SyncAreaInventory(); UpdateAreaHover(); _pad.FollowWorld(delta); _hoverRing.SyncHoverRing(); ProcessGameCursorItem(); _cursor.SyncCursorArt();
+            if (_bodies.FollowWading(CueContent().Tiles)) FollowEyeCandyBodies(); SyncPassabilityOverlay(); SyncAreaInventory(); UpdateAreaHover(); _pad.FollowWorld(delta); _hoverRing.SyncHoverRing(); _shadows.Sync(); ProcessGameCursorItem(); _cursor.SyncCursorArt();
             // ARC-DEV-051: the session-event lines of the bug report's log.
             SyncBugReport();
             SyncOwnerQa();

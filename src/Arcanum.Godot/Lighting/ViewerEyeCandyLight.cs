@@ -43,8 +43,8 @@ internal sealed partial class ViewerEyeCandy
             if (lit.Owner == SessionSpellCaster.Hero)
             {
                 if (placement.MapX is { } x && placement.MapY is { } y)
-                    stood = AreaEyeCandyLights.ToLight(lit, checked(local.Chart.OriginX + x), checked(local.Chart.OriginY + y), placement.InstanceOffsetX ?? 0, placement.InstanceOffsetY ?? 0, null);
-                else if (_client.HeroWorldCell() is { } cell) stood = AreaEyeCandyLights.ToLight(lit, cell.X, cell.Y, 0, 0, null);
+                    stood = AreaEyeCandyLights.ToLight(lit, checked(local.Chart.OriginX + x), checked(local.Chart.OriginY + y), placement.InstanceOffsetX ?? 0, placement.InstanceOffsetY ?? 0, TerrainCanvas.ActorSentinel);
+                else if (_client.HeroWorldCell() is { } cell) stood = AreaEyeCandyLights.ToLight(lit, cell.X, cell.Y, 0, 0, TerrainCanvas.ActorSentinel);
             }
             else if (_client.SpellCastMap?.Row(lit.Owner) is { } row)
             {
