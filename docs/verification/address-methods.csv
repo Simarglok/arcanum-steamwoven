@@ -1317,6 +1317,7 @@ Arcanum.World,SpellReaction,,pending,
 Arcanum.World,SpellRedirect,,exempt,host
 Arcanum.World,SpellStopFleeing,,pending,
 Arcanum.World,SquareAround,,pending,
+Arcanum.World,SquareAt,,exempt,host
 Arcanum.World,StandOf,AreaAiMovers,exempt,host
 Arcanum.World,StandOf,AreaCompanionGroup,exempt,host
 Arcanum.World,StandUp,,exempt,reference

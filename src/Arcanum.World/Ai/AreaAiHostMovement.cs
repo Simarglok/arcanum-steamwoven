@@ -496,6 +496,7 @@ public sealed partial class AreaAiHost
     }
 
     /// <summary>The critters of the square of half-size <paramref name="halfSize"/> around the object, in the map's scan order.</summary>
+    [OriginalFunction(0x4AE4E0, OriginalFunctionScope.Partial)]
     public IReadOnlyList<string> Square(string npc, int halfSize) => Tile(npc) is { } center ? SquareAt(center, halfSize) : [];
 
     /// <summary>The critters of the square of half-size <paramref name="halfSize"/> around a tile, in the map's scan order (the hero included), as the original's list 0x440B40 has them (<see cref="Listed"/>):
