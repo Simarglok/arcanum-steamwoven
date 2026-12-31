@@ -19,23 +19,23 @@ address,name,score,writes,reach,smoke,slice,row
 0x45FC00,dumb test,4,1,2,0,1,R6938-18
 0x4C4CB0,quest state get,4,1,2,0,1,R6938-19
 0x4C4C00,quest reply chooser,4,1,1,1,1,R6938-20
-0x4BF270,newspaper daily event,6,2,1,1,2,1
-0x4BF2C0,newspaper pop,6,2,1,1,2,2
-0x5678D0,dialog end callback,5,2,1,0,2,3
-0x413280,dialog end,5,2,1,0,2,4
-0x5679C0,dialog slot close,5,2,0,1,2,5
-0x41A8C0,newspaper issue given,5,2,0,1,2,6
-0x4BF210,written item kind test,5,2,0,1,2,7
-0x414E60,dialogue reply list,4,1,2,0,2,8
-0x416C10,dialogue option builder,4,1,2,0,2,9
-0x419260,greeting builder,4,1,2,0,2,10
-0x4197D0,greeting slot override applied,4,1,2,0,2,11
-0x568540,speech display,4,1,2,0,2,12
-0x418A40,dialog money request,4,1,1,1,2,13
-0x418FC0,tell rumors from list,4,1,1,1,2,14
-0x4191E0,dialogue insult,4,1,1,1,2,15
-0x568480,dialog script resume,4,1,1,1,2,16
-0x417F90,number list expand,3,1,0,1,2,17
+0x4BF270,newspaper daily event,6,2,1,1,2,R6939-1
+0x4BF2C0,newspaper pop,6,2,1,1,2,R6939-2
+0x5678D0,dialog end callback,5,2,1,0,2,R6939-3
+0x413280,dialog end,5,2,1,0,2,R6939-4
+0x5679C0,dialog slot close,5,2,0,1,2,R6939-5
+0x41A8C0,newspaper issue given,5,2,0,1,2,R6939-6
+0x4BF210,newspaper item make,5,2,0,1,2,R6939-7
+0x414E60,dialogue reply list,4,1,2,0,2,R6939-8
+0x416C10,dialogue option builder,4,1,2,0,2,R6939-9
+0x419260,greeting builder,4,1,2,0,2,R6939-10
+0x4197D0,greeting slot override applied,4,1,2,0,2,R6939-11
+0x568540,speech display,4,1,2,0,2,R6939-12
+0x418A40,dialog money request,4,1,1,1,2,R6939-13
+0x418FC0,tell rumors from list,4,1,1,1,2,R6939-14
+0x4191E0,dialogue insult,4,1,1,1,2,R6939-15
+0x568480,dialog script resume,4,1,1,1,2,R6939-16
+0x417F90,number list expand,3,1,0,1,2,R6939-17
 0x4BF330,newspaper random choice,4,1,1,1,3,1
 0x41A880,newspaper price step,3,1,0,1,3,2
 0x4C4860,quest reply table fill,3,1,0,1,3,3
