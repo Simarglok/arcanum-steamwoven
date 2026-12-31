@@ -473,6 +473,14 @@ public interface IAiGoalWorld : IItemUseWorld
     /// <summary>The hit step at the action frame (0x42A630 → 0x4B3BB0 → the attack resolution 0x4B3170): the world resolves the
     /// attack (the resolver, the wear step, the missile, the notification).</summary>
     void Hit(string id, string target);
+    /// <summary>How the playing swing of <paramref name="id"/> fires on after its hit (<see cref="RealTimeCombatRules.FireOn(AttackClip)"/>); null when its weapon does not, or no swing plays (a restored one).</summary>
+    AttackFireOn? FireOnTiming(string id) => null;
+    /// <summary>The attacker still wields the weapon of its swing, with ammunition for one more shot (ledger R6797-3; an enemy's own store counts, though it spends nothing).</summary>
+    bool SuppliedToFireOn(string id) => false;
+    /// <summary>The NPC backs off (its flag 0x10000000).</summary>
+    bool BacksOff(string id) => false;
+    /// <summary>The swing goes back three frames and the attacker turns to where the target stands now.</summary>
+    void FireOn(string id, string target) { }
     /// <summary>Sets NO_FLEE for good (0x4AF1D0).</summary>
     void SetNoFlee(string id);
 

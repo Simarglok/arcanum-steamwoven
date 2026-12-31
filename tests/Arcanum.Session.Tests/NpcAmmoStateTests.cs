@@ -68,4 +68,19 @@ public sealed class NpcAmmoStateTests
         }
         Assert.AreEqual(1, Units(owner));
     }
+
+    [TestMethod]
+    public void ASwingFiresOnOnlyWithAmmunitionForOneMoreShotOfAnEnemyToo()
+    {
+        foreach (var companion in new[] { true, false })
+            foreach (var (units, has) in new[] { (0, false), (1, false), (2, true) })
+            {
+                var (owner, archer) = Open(companion, units);
+                var bow = new CombatWeapon { Kind = WeaponKind.Weapon, AmmoType = 0, AmmoConsumption = 2 };
+                Assert.AreEqual(has, FireOnSupply.Has(owner, Archer, bow), $"{companion} {units}");
+                Assert.IsFalse(FireOnSupply.Has(owner, Archer, bow with { AmmoType = 1 }), "no bullets");
+                Assert.IsTrue(FireOnSupply.Has(owner, Archer, bow with { AmmoType = null }));
+                Assert.IsTrue(FireOnSupply.Has(owner, Archer, new CombatWeapon()));
+            }
+    }
 }

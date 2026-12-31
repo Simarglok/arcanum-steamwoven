@@ -293,6 +293,7 @@ Session,EffectDomain.cs,Character
 Session,EncounterSpots.cs,Travel
 Session,EquipBestStepRecord.cs,Equipment
 Session,EquipmentDomain.cs,Equipment
+Session,FireOnSupply.cs,Combat
 Session,FlightDomain*.cs,Combat
 Session,GameRules.cs,Settings
 Session,GameSaveLibrary.cs,Saves
