@@ -10,6 +10,13 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
+    /// <summary>A round of the hero and one other, who is no object of the map: the hero can be alone in a window (a town sector).</summary>
+    private sealed class HeroAndOne(CellCoord hero) : ISessionCombatWorld
+    {
+        public IReadOnlyList<SessionCombatCandidate> ScanCombatants(SessionMapId map) => [new(SessionCombatant.Hero, hero), new(SessionCombatant.Critter("smoke:another"), new(hero.X + 2, hero.Y))];
+        public SessionCombatantFacts? CombatantFacts(SessionMapId map, string entity) => new() { Speed = 7, Life = new LifeFacts() };
+    }
+
     // ARC-COMBAT-021 native observation (with --hero, on the installed exterior and in map mode): the windowed stub (ARC-DEV-4516). A fatigue packet leaves the hero unconscious; it falls, the fall's last
     // frame is drawn and uploaded and the status line names it; a press on the ground and the stick do nothing (the viewer's own gates); healed, it gets up (drawn), stands and takes a press again; knocked out once more and killed in the fall, it is drawn lying at the next step.
     // The game state (the recovery event, the stun, the knock-down goal, the dying animations, the monster body, an NPC's stun) is the opt-in QuestScenarioHeroKnockdownRealDataTests.
@@ -166,7 +173,7 @@ public partial class ViewerToolsApp
                     foreach (var original in new[] { true, false })
                     {
                         session.SelectRules(original ? RuleMode.Original : RuleMode.Steamwoven);
-                        var world = AreaCombatWorldNow();
+                        var world = new HeroAndOne(HeroWorldCell()!.Value);
                         Require(session.StartCombatRound(session.Version, world).Disposition == GameSessionDisposition.Changed, "a round starts");
                         if (session.QueryCombatRound() is { Actor.IsHero: true } own) session.EndCombatTurn(session.Version, own.Actor, world);
                         Require(session.QueryCombatRound() is { Actor.IsHero: false }, "another has the turn");
