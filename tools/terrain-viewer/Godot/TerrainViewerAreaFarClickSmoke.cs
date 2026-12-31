@@ -90,7 +90,7 @@ public partial class ViewerToolsApp
             Parity = "NOT_VERIFIED (rule read in the original executable, LR4/LR7; no original-runtime run)" }));
     }
 
-    // ARC-WORLD-6809: a route of the town map (as Travel begins it) whose first waypoint is the far cell and whose second is near it. The list outlives a travel, so a second Travel from the route's end begins so.
+    // A route of the town map (as Travel begins it) whose first waypoint is the far cell and whose second is near it. The list outlives a travel, so a second Travel from the route's end begins so (ARC-WORLD-6809).
     private async Task RunFarTownRouteSmokeAsync(GameSessionOwner session, AreaGridSession shown, AreaRouteSource routes, CellCoord start, CellCoord far, HashSet<Arcanum.Data.Traversal.AreaStepCell> exits, Action<bool, string> require)
     {
         CellCoord? beyond = null; var from = far;
