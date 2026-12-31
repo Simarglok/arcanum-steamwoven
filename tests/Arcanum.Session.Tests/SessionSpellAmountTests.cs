@@ -10,7 +10,7 @@ using static Arcanum.Session.Tests.SessionSpellRecordsTests;
 
 namespace Arcanum.Session.Tests;
 
-/// <summary>ARC-GPAD-6920: what a spell tells of its amounts before the cast is what its cast does, for the hero's own spells and those of a held item. Entities and values are invented, but for the opt-in checks of the installed records.</summary>
+/// <summary>What a spell tells of its amounts before the cast is what its cast does, for the hero's own spells and those of a held item. Entities and values are invented, but for the opt-in checks of the installed records (ARC-GPAD-6920).</summary>
 [TestClass]
 public sealed class SessionSpellAmountTests
 {
