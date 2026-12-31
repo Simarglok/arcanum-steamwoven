@@ -52,11 +52,13 @@ public sealed class AreaHeroKnockdownTests
     {
         public int GotUps;
         public long Ms;
-        public Arcanum.Session.GameSessionOwner? Session => session;
+        public Arcanum.Session.GameSessionOwner? Loaded;
+        public long Generation = 1;
+        public Arcanum.Session.GameSessionOwner? Session => Loaded ?? session;
         public bool Settled = true;
         public int Facing = 4;
         public ActorDiagnosticProfile? Body2;
-        public AreaKnockdownBody? Body => new(1, Body2 ?? profile, Settled, 4, Facing);
+        public AreaKnockdownBody? Body => new(Generation, Body2 ?? profile, Settled, 4, Facing);
         public long Milliseconds => Ms;
         public bool ViolenceFilter => false;
         public Arcanum.Simulation.Goals.GoalRun? DownRun { get; set; }
@@ -529,6 +531,53 @@ public sealed class AreaHeroKnockdownTests
         Stun(session);
         Assert.IsTrue(host.LosesStun());
         Assert.AreEqual(AreaKnockdownStage.Standing, host.Stage);
+    }
+
+    // A goal's step can come before the first Tick after a load or on a new map: the fall of before is not this hero's, so his stun plays.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AStunOfALoadedHeroIsNotLostInTheFallOfBefore(bool load)
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        using var loaded = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        session.SelectRules(Arcanum.Session.RuleMode.Original);
+        loaded.SelectRules(Arcanum.Session.RuleMode.Original);
+        var live = new Live(session, Profile(true, true));
+        var host = new AreaHeroKnockdownHost(live);
+        host.Tick();
+        host.ForceDown(true);
+        host.Tick();
+        live.Ms += 50; host.Tick();
+        Assert.AreEqual(AreaKnockdownStage.Falling, host.Stage);
+        if (load) live.Loaded = loaded; else live.Generation++;
+        Stun(live.Session!);
+        Assert.IsFalse(host.LosesStun());
+        host.Tick();
+        Assert.AreEqual((AreaKnockdownStage.Standing, false, 0), (host.Stage, host.LosesStun(), live.GotUps));
+    }
+
+    // Ledger R6861-1: in Original the place alone can read a wounded hero as dead; his fall goes on as a living hero's, and so does the loss of the stun.
+    [TestMethod]
+    public void AStunInTheFallIsLostWhenThePlaceAloneReadsTheHeroAsDead()
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero(background: 66);
+        session.SelectRules(Arcanum.Session.RuleMode.Original);
+        session.HeroGround = () => new(0, OutdoorTile: true);
+        session.ApplyDamage(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { HitPoints = session.QueryHeroLife()!.Status.HitPoints - 1 });
+        var live = new Live(session, Profile(true, true));
+        var host = new AreaHeroKnockdownHost(live);
+        host.Tick();
+        host.ForceDown(true);
+        host.Tick();
+        live.Ms += 50; host.Tick();
+        Stun(session);
+        host.ForceDown(false);
+        session.HeroGround = () => new(0);
+        Assert.IsTrue(session.QueryHeroLife()!.Status is { IsDead: true, DeadOnlyHere: true });
+        live.Ms += 60_000; host.Tick();
+        Assert.AreEqual(AreaKnockdownStage.Down, host.Stage);
+        Assert.AreEqual((true, AreaKnockdownStage.Standing), (host.LosesStun(), host.Stage));
     }
 
     // The stun of a hero who stands or gets up plays (the art is not the fall's), and a faint or a death keeps the hero down.
