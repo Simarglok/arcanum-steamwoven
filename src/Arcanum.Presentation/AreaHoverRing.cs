@@ -17,6 +17,8 @@ public sealed record AreaHoverRingFrame(AreaVisualRecord Visual, AreaFrameKey Ke
 {
     public int Width => Visual.Width;
     public int Height => Visual.Height;
+    /// <summary>The picture of <see cref="AreaHoverRingDrawn"/> that HD draws in its place; null when HD has none and draws this frame.</summary>
+    public int? Drawn { get; init; }
 }
 
 /// <summary>One hover ring art (interface art 467, 468 or 555): its frames of group 0 and the header's frame rate.</summary>
@@ -261,7 +263,7 @@ public static class AreaHoverRingArts
                 var visual = new AreaVisualRecord(VisualKey(number, i), raw, raw, entry, payload, view, 0, 0, 0, i, 0, decoded.EffectivePaletteSlot, false,
                     decoded.Width, decoded.Height, decoded.Frame.HotX, decoded.Frame.HotY, decoded.Frame.OffsetX, decoded.Frame.OffsetY, 0, 0, 100,
                     decoded.Frame.EncodedPayloadLength, rgba.Length, Digest(rgba), Policy);
-                frames.Add(new(visual, AreaFrameKey.From(visual), new(decoded.Width, decoded.Height, rgba), decoded.Frame.OffsetX, decoded.Frame.OffsetY));
+                frames.Add(new(visual, AreaFrameKey.From(visual), new(decoded.Width, decoded.Height, rgba), decoded.Frame.OffsetX, decoded.Frame.OffsetY) { Drawn = AreaHoverRingDrawn.Picture(number, i, count) });
             }
             return new(number, AreaHoverRingArtStatus.Ready, new(number, frames, metadata.Header.FramesPerSecond), $"{path} {count} frames");
         }

@@ -1,3 +1,6 @@
+using Arcanum.Data.Terrain;
+using Arcanum.World;
+
 namespace Arcanum.Presentation;
 
 /// <summary>
@@ -14,33 +17,42 @@ public static class AreaHoverRingDrawn
     public const int PlainFrames = 15, AttackFrames = 14;
     /// <summary>Different frames of the attack ring: after them it repeats.</summary>
     public const int AttackPeriod = 7;
+    /// <summary>All the pictures: those of the plain ring, then those of the attack ring.</summary>
+    public const int Pictures = PlainFrames + AttackPeriod;
 
     private const int Tails = 3;
 
-    /// <summary>How many different pictures the art has, or 0 for an art that is not drawn by rule.</summary>
-    public static int Pictures(int art, int frames) => art switch
+    /// <summary>The picture of <paramref name="frame"/> of an art that has <paramref name="frames"/> frames; null for an art that is not drawn by rule.</summary>
+    public static int? Picture(int art, int frame, int frames) => art switch
     {
-        AreaHoverRingRules.UnderArt or AreaHoverRingRules.OverArt when frames == PlainFrames => PlainFrames,
-        AreaHoverRingRules.AttackArt when frames == AttackFrames => AttackPeriod,
-        _ => 0,
+        _ when frame < 0 || frame >= frames => null,
+        AreaHoverRingRules.UnderArt or AreaHoverRingRules.OverArt when frames == PlainFrames => frame,
+        AreaHoverRingRules.AttackArt when frames == AttackFrames => PlainFrames + frame % AttackPeriod,
+        _ => null,
     };
 
-    /// <summary>The brightness (0 to 255) of <paramref name="frame"/> of <paramref name="art"/> at a point given in world pixels from the object's anchor.</summary>
-    public static double Brightness(int art, int frame, double x, double y) =>
-        Math.Clamp(art == AreaHoverRingRules.AttackArt ? Attack(frame % AttackPeriod, x, y) : Plain(frame, x, y), 0, 255);
-
-    /// <summary>The picture of one frame as opaque grey RGBA: the additive draw tints it.</summary>
-    public static byte[] Render(int art, int frame)
+    /// <summary>The command that draws the picture in the place of <paramref name="frame"/>, which <paramref name="ring"/> draws: the same anchor, the box of all pictures.</summary>
+    public static AreaDrawCommand Command(AreaDrawCommand ring, AreaHoverRingFrame frame)
     {
+        ArgumentNullException.ThrowIfNull(ring); ArgumentNullException.ThrowIfNull(frame);
+        var x = checked(ring.Destination.X - frame.DeltaX + frame.Visual.HotX + Left);
+        var y = checked(ring.Destination.Y - frame.DeltaY + frame.Visual.HotY + Top);
+        return ring with { Source = new TerrainRect(0, 0, Width, Height), Destination = new TerrainRect(x, y, Width, Height) };
+    }
+
+    /// <summary>The brightness (0 to 255) of a picture at a point given in world pixels from the object's anchor.</summary>
+    public static double Brightness(int picture, double x, double y) =>
+        Math.Clamp(picture < PlainFrames ? Plain(picture, x, y) : Attack(picture - PlainFrames, x, y), 0, 255);
+
+    /// <summary>The picture as rows of one grey byte a pixel: the additive draw tints it.</summary>
+    public static byte[] Render(int picture)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(picture); ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(picture, Pictures);
         const int wide = Width * Scale, high = Height * Scale;
-        var pixels = new byte[wide * high * 4];
+        var pixels = new byte[wide * high];
         for (var row = 0; row < high; row++)
         for (var column = 0; column < wide; column++)
-        {
-            var value = (byte)Math.Round(Brightness(art, frame, Left + (column + .5) / Scale, Top + (row + .5) / Scale));
-            var at = (row * wide + column) * 4;
-            pixels[at] = pixels[at + 1] = pixels[at + 2] = value; pixels[at + 3] = 255;
-        }
+            pixels[row * wide + column] = (byte)Math.Round(Brightness(picture, Left + (column + .5) / Scale, Top + (row + .5) / Scale));
         return pixels;
     }
 

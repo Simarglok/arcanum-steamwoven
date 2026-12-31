@@ -37,6 +37,49 @@ public sealed class AreaHoverRingTests
     }
 
     [TestMethod]
+    public void HdDrawsTheMeasuredArtsByRuleAndNoOther()
+    {
+        Assert.AreEqual(14, AreaHoverRingDrawn.Picture(AreaHoverRingRules.UnderArt, 14, 15));
+        Assert.AreEqual(3, AreaHoverRingDrawn.Picture(AreaHoverRingRules.OverArt, 3, 15));
+        Assert.AreEqual(15, AreaHoverRingDrawn.Picture(AreaHoverRingRules.AttackArt, 0, 14));
+        Assert.AreEqual(16, AreaHoverRingDrawn.Picture(AreaHoverRingRules.AttackArt, 8, 14), "the attack ring repeats after seven frames");
+        Assert.IsNull(AreaHoverRingDrawn.Picture(AreaHoverRingRules.UnderArt, 0, 14), "another count of frames is another picture");
+        Assert.IsNull(AreaHoverRingDrawn.Picture(AreaHoverRingRules.AttackArt, 14, 14));
+        Assert.IsNull(AreaHoverRingDrawn.Picture(352, 0, 15));
+        Assert.IsNull(Frame(AreaHoverRingRules.UnderArt, 0, 40, 28, 20, 14).Drawn);
+    }
+
+    [TestMethod]
+    public void TheRingByRuleStandsAtTheAnchorWhateverTheFramesSize()
+    {
+        var body = Body(100, 200, (20, 50));
+        foreach (var frame in new[] { Frame(467, 0, 39, 27, 19, 13, 2, -1), Frame(467, 7, 41, 28, 20, 14, -3, 4) })
+        {
+            var ring = AreaHoverRingDrawn.Command(AreaHoverRingRules.Command(body, frame)!, frame);
+            Assert.AreEqual(new TerrainRect(120 + AreaHoverRingDrawn.Left, 250 + AreaHoverRingDrawn.Top, AreaHoverRingDrawn.Width, AreaHoverRingDrawn.Height), ring.Destination);
+            Assert.AreEqual(new TerrainRect(0, 0, AreaHoverRingDrawn.Width, AreaHoverRingDrawn.Height), ring.Source);
+            Assert.IsTrue(ring is { Additive: true, Unlit: true, Alpha: 255 });
+        }
+    }
+
+    [TestMethod]
+    public void ThePicturesByRuleAreWholeAndDarkAtTheirEdgesAndInTheMiddle()
+    {
+        const int wide = AreaHoverRingDrawn.Width * AreaHoverRingDrawn.Scale, high = AreaHoverRingDrawn.Height * AreaHoverRingDrawn.Scale;
+        for (var picture = 0; picture < AreaHoverRingDrawn.Pictures; picture++)
+        {
+            var pixels = AreaHoverRingDrawn.Render(picture);
+            Assert.AreEqual(wide * high, pixels.Length);
+            for (var x = 0; x < wide; x++) Assert.IsTrue(pixels[x] == 0 && pixels[(high - 1) * wide + x] == 0, $"picture {picture} is cut at the top or the bottom");
+            for (var y = 0; y < high; y++) Assert.IsTrue(pixels[y * wide] == 0 && pixels[y * wide + wide - 1] == 0, $"picture {picture} is cut at a side");
+            Assert.AreEqual(0, pixels[-AreaHoverRingDrawn.Top * AreaHoverRingDrawn.Scale * wide - AreaHoverRingDrawn.Left * AreaHoverRingDrawn.Scale], $"picture {picture} is dark at the anchor");
+            Assert.IsTrue(pixels.Max() > 100, $"picture {picture} shows a ring");
+        }
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => AreaHoverRingDrawn.Render(AreaHoverRingDrawn.Pictures));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => AreaHoverRingDrawn.Render(-1));
+    }
+
+    [TestMethod]
     public void OnlyCrittersAndTrapsGetRings()
     {
         foreach (var type in new[] { 15, 16, 17 }) Assert.IsTrue(AreaHoverRingRules.Applies(type), $"type {type}");

@@ -153,7 +153,7 @@ The original look is the original's frames and rules; the Steamwoven look is the
 | Art | Original | Viewer today | Note |
 | --- | --- | --- | --- |
 | 21 `spellcur` (and 0 `cursor`, 352 `skillcur`, 353 `battlecur`, called shot cursors) | 7 frames at 100 ms, hot point from the frame header | **Legacy only**: Godot OS cursors from the Legacy RGBA, never an HD frame (owner 2026-11-07); `spellcur` steps its 7 frames every 100 ms | cursors stay out of the kit ([#2893](https://github.com/Simarglok/arcanum-steamwoven/issues/2893) keeps them last) |
-| 467 `hoverunder`, 468 `hoverover`, 555 `hoverattack` | additive rings, tinted by the reaction category, 15 fps | **Legacy only**: the rings are drawn additive and tinted by `AreaRing`, HD does not apply (ARC-UI-1117); the frame stamps start at the hover | the tint is code; the frames are the three loops |
+| 467 `hoverunder`, 468 `hoverover`, 555 `hoverattack` | additive rings, tinted by the reaction category, 15 fps | drawn additive and tinted by `AreaRing` (ARC-UI-1117); **with HD on drawn by rule** instead of from the frames (ARC-UI-6872); the frame stamps start at the hover | the tint is code; the frames are the three loops |
 | 18 `redvial`, 19 `bluvial` | frame 0 only, the fill is a crop of frame 0 | the same (frame 0 only, 14 HD frames unused) | not a difference; flagged because the HD pack holds 28 frames nothing draws |
 | 204 to 206, 814 markers | frame 0 only | the same (the second frame is not drawn) | not a difference |
 | 23, 24, 770, 771, 804, 805 | frame 3 never drawn | the same | not a difference |
@@ -192,7 +192,7 @@ Kinds of production, from the cheapest to the most special. Every rule keeps the
   (frame 1 is added only if a hover highlight is ever wanted).
 - **K5 Animation sheet** (`ANIM`). One sheet of the frames in order, generated together, played by the same timer (601, the load indicator, is stepped by load steps, not by a timer):
   the hover rings (467 and 468 together, plus 555 so the three loops match) at **66 ms a frame**, 15 frames, 14 for `hoverattack`.
-  The tint stays in code. The rings and the cursors are Legacy today (AC2); the sheet is only needed if the owner moves them to the kit.
+  The tint stays in code. No sheet is made for the rings: with HD on the game draws them by rule (ARC-UI-6872). The cursors stay Legacy (AC2); theirs is only needed if the owner moves them to the kit.
 - **K6 Value layer** (`VIAL`, `VALUE`, table B gauges). The value drives the layer, not a frame sequence (SWI-KIT-6): the vial is
   glass, housing and liquid, the fill is cropped from the value exactly as the original crops frame 0 (PA3, CH7), the empty vial is drawn
   over the top part, and **the poisoned yellow is its own liquid layer**; the alignment needle is **one needle rotated by the value
@@ -213,7 +213,7 @@ and the largest batch (their bevel pair is two parts).
    two frames; adding a third for Steamwoven is a design choice, not an original fact.
 3. **Spell and skill icons frame 1.** Answered by [#2978](https://github.com/Simarglok/arcanum-steamwoven/issues/2978) (CHW26) and [#5180](https://github.com/Simarglok/arcanum-steamwoven/issues/5180) (CHW27): the spells page draws its icons as frame 0 only and the skills page draws no skill icon, but the bottom bar puts the 80 spell icons and skill icons 278, 279, 280, 282 on library buttons (pages 1, 2, 8 and the two quick slots), which show frame 1 while pressed, so those icons need the pressed bevel variant; arts 275, 276, 277, 281, 129, 130 have no user in the export (F0, keep 2 frames). Open: hotkey-bar slots and drag cursor frames.
 4. **College tabs: the selected frame.** Answered (CHW26): the selected tab shows frame 1 (pressed), no hover frame while selected; the viewer's pressed frame is right.
-5. **Do the rings and cursors move to the kit?** Cursors: no, they stay Legacy (owner 2026-11-24, [#3144](https://github.com/Simarglok/arcanum-steamwoven/issues/3144)). Rings: Legacy today with no recorded decision of their own, open in [#6872](https://github.com/Simarglok/arcanum-steamwoven/issues/6872).
+5. **Do the rings and cursors move to the kit?** Cursors: no, they stay Legacy (owner 2026-11-24, [#3144](https://github.com/Simarglok/arcanum-steamwoven/issues/3144)). Rings: no kit sheet and no pack frames; with HD on the game draws them by rule (owner 2026-12-31, [#6872](https://github.com/Simarglok/arcanum-steamwoven/issues/6872)).
 6. **`wp_iso` and the unread arts**: answered by [#2977](https://github.com/Simarglok/arcanum-steamwoven/issues/2977) (OF12 to OF16): all dead or editor only except 601, which retail play draws during sector loads; whether and how the viewer shows it is a separate issue.
 7. **Frame differences per plate size** are measured from the original's frames when the kit manifest is built
    ([#2454](https://github.com/Simarglok/arcanum-steamwoven/issues/2454)); this note only states the rule (no global sign).

@@ -57,10 +57,10 @@ picture.generalmedalionicon	414	B-ICONS	elsewhere	HD pack	#3144	item, critter an
 picture.generalmeleeicon	391	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
 picture.generalringicon	411	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
 picture.generaltechicon	434	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
-picture.hoverattack	555	B-ICONS	gap	original	#6872	wiring only: the owner chose the HD pack for this batch (#3144) and it has the frames, but the game draws the original's rings
+picture.hoverattack	555	B-ICONS	elsewhere	code	#6872	the game draws the ring by rule, the owner's choice of 2026-12-31
 picture.hovercompass	file:hovercompass	B-ICONS	not needed	none	#2451	no window of the game draws it (census: no window row)
-picture.hoverover	468	B-ICONS	gap	original	#6872	wiring only: the owner chose the HD pack for this batch (#3144) and it has the frames, but the game draws the original's rings
-picture.hoverunder	467	B-ICONS	gap	original	#6872	wiring only: the owner chose the HD pack for this batch (#3144) and it has the frames, but the game draws the original's rings
+picture.hoverover	468	B-ICONS	elsewhere	code	#6872	the game draws the ring by rule, the owner's choice of 2026-12-31
+picture.hoverunder	467	B-ICONS	elsewhere	code	#6872	the game draws the ring by rule, the owner's choice of 2026-12-31
 picture.icon_chaotic	389	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
 picture.icon_evil	390	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
 picture.icon_good	387	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
