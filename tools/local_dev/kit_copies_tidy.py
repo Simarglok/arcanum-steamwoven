@@ -3,7 +3,8 @@
 The rule is docs/workflow/local-data.md#copies-of-the-shared-kit-arc-dev-6405 (owner decision 2026-12-27): the last three full copies stay, and
 the copy of one run stays 14 days. A copy is told by its content, not only by its name: before ARC-DEV-6405 a full copy was called
 `backup-pre-<TASK>` too. Of a copy that goes, a master or record whose content is neither in the kit, nor in the image archive, nor in a copy that
-stays is named and left where it is, as is every file that is no part of the kit's layout.
+stays is named and left where it is, as is every file that is no part of the kit's layout. A copy that is or holds protected data
+(ARC-DEV-6941, protected_data.json) stays whole.
 """
 from __future__ import annotations
 
@@ -14,14 +15,12 @@ from pathlib import Path
 import re
 import time
 
-from tools.local_dev import tidy
+from tools.local_dev import protected_data, tidy
 from tools.steamwoven_ui.kit import bake, kit_copies, kit_install
 
 KEPT_FULL = 3
 PARTIAL_DAYS = 14
 NAME = re.compile(r"backup-(?:pre|full)-[A-Za-z0-9._-]*[A-Za-z0-9]")
-NEVER = "backup-pre-2026-12-25-old-masters"  # the owner's: masters that exist nowhere else
-NEVER_INSIDE = "other-service"  # the owner's: a copy that holds a folder of this name stays whole
 # Top-level files of a copy that only describe it; they go with the last file they describe.
 NOTES = re.compile(r"copy\.json|[A-Za-z0-9._-]+\.sha(?:256)?|backup-check\.txt")
 FULL, PARTIAL, OTHER = "full copy", "copy of one run", "of another shape"
@@ -61,7 +60,13 @@ def _is_full(path: Path, files: set[str]) -> bool:
     return sum(f"masters/{part_id}.png" in files for part_id in ids) * 10 >= len(ids) * 9
 
 
-def read_copy(path: Path) -> Copy:
+def _protected(path: Path, protected: protected_data.ProtectedData) -> str:
+    """Why the copy stays whole: it is or holds protected data; '' when it does not."""
+    local = path.parents[1]
+    return "; ".join(protected.reasons(local, path.relative_to(local).as_posix()))
+
+
+def read_copy(path: Path, protected: protected_data.ProtectedData) -> Copy:
     files, made, size, odd = [], getattr(path.lstat(), "st_birthtime", 0.0), 0, ""
     def fail(error: OSError) -> None:
         raise error
@@ -74,13 +79,11 @@ def read_copy(path: Path) -> Copy:
             elif name in names:
                 files.append(item.relative_to(path).as_posix())
                 made, size = max(made, info.st_mtime), size + info.st_size
-        if NEVER_INSIDE in folders:
-            odd = f"holds a folder {NEVER_INSIDE}, which is never touched"
     found = set(files)
     kind = FULL if _is_full(path, found) else PARTIAL if any(_is_kit_file(name) for name in files) else OTHER
     copy = Copy(path, sorted(files), made or path.lstat().st_mtime, size, kind, odd)
-    if path.name == NEVER:
-        copy.why = "the owner's, never touched"
+    if held := _protected(path, protected):
+        copy.why = held
     elif kit_copies.FULL_NAME.fullmatch(path.name) and kind != FULL:
         copy.why = "a full copy that is not complete: look at it"
     elif kind == OTHER:
@@ -162,19 +165,21 @@ def _remove(copy: Copy) -> None:
 
 def tidy_kit_copies(start: Path, apply: bool, *, now: float | None = None, open_paths=tidy.open_paths, named: set[str] | None = None) -> tuple[int, list[str]]:
     """(exit code, lines). The dry run takes no lock; --apply decides and removes under the kit's lock, so no install runs meanwhile."""
+    protected = protected_data.load()  # a list that cannot be used raises: nothing is looked at
     root = tidy.main_checkout_of(tidy.worktree_root(start)) / "local" / "steamwoven-ui"
     if not root.is_dir() or root.is_symlink():
         return 0, ["TIDY kit copies: no local/steamwoven-ui/, nothing to remove"]
     if not apply:
-        return _run(start, root, False, now, open_paths, named)
+        return _run(start, root, False, now, open_paths, named, protected)
     try:
         with kit_install.kit_lock(root):
-            return _run(start, root, True, now, open_paths, named)
+            return _run(start, root, True, now, open_paths, named, protected)
     except kit_copies.InstallError as error:
         return 1, [f"REFUSED kit copies: {error}"]
 
 
-def _run(start: Path, root: Path, apply: bool, now: float | None, open_paths, named: set[str] | None) -> tuple[int, list[str]]:
+def _run(start: Path, root: Path, apply: bool, now: float | None, open_paths, named: set[str] | None,
+         protected: protected_data.ProtectedData) -> tuple[int, list[str]]:
     now = time.time() if now is None else now
     open_set = open_paths()
     if open_set is None:
@@ -185,7 +190,7 @@ def _run(start: Path, root: Path, apply: bool, now: float | None, open_paths, na
             lines.append(f"skipped {path.name} (not named like a copy of the kit)")
             continue
         try:
-            copies.append(read_copy(path))
+            copies.append(read_copy(path, protected))
         except (OSError, kit_copies.InstallError) as error:
             lines.append(f"skipped {path.name} (cannot be read: {error})")
     going = plan(root, copies, now, named_in_tracked_files(start) if named is None else named, open_set)
@@ -206,6 +211,8 @@ def _run(start: Path, root: Path, apply: bool, now: float | None, open_paths, na
             try:
                 if held:
                     raise OSError(f"in use: {held}")
+                if held := _protected(copy.path, protected):
+                    raise OSError(held)
                 _remove(copy)
             except OSError as error:
                 failed += 1

@@ -16,7 +16,7 @@ import time
 import unittest
 from unittest import mock
 
-from tools.local_dev import local_sweep, tidy
+from tools.local_dev import local_sweep, protected_data, tidy
 from tools.local_dev.local_audit import Rule, Rules
 from tools.local_dev.local_sweep import Issue, SweepError, World
 from tools.steamwoven_ui import image_archive
@@ -151,6 +151,32 @@ class SweepTests(SweepCase):
         self.tracked = 'run local/res3000/tool.py\nDIR = ROOT / "ARC-UI-2000"\n'
         for rel in ("res3000", f"{UI}/archive/ARC-UI-2000/composite", f"{UI}/composites/ARC-UI-2000"):
             self.assertEqual("a tracked file on origin/main names it", self.reason(rel))
+
+    def test_protected_data_is_refused(self):  # ARC-DEV-6941
+        paths = {f"{UI}/archive/ARC-UI-2000/composite": "a path"}
+        self.put("res3000/deep/Other-Service/a.bin")
+        self.put(f"{UI}/outbox/B-KIT-2001/set/kept/a.png")
+        listed = protected_data.ProtectedData({"other-service": "a name"}, {key.casefold(): why for key, why in {**paths, f"{UI}/outbox/B-KIT-2001/set/kept": "held"}.items()})
+        world = self.world()
+        world.protected = listed
+        self.world = lambda: world
+        self.assertEqual("holds deep/Other-Service/, which is protected (a name)", self.reason("res3000"))
+        self.assertEqual("is protected (a path)", self.reason(f"{UI}/archive/ARC-UI-2000/composite"))
+        self.assertEqual("holds set/kept/, which is protected (held)", self.reason(f"{UI}/outbox/B-KIT-2001"))
+        self.assertEqual({f"{UI}/composites/ARC-UI-2000"}, self.planned())
+
+    def test_protected_data_that_came_after_the_plan_stays(self):
+        plan = self.plan()
+        self.put("res3000/other-service/a.bin")
+        lines, failed = local_sweep.apply_moves(self.main, plan, self.world(), NOW)
+        self.assertEqual(0, failed)
+        self.assertTrue(any(line.startswith("kept local/res3000: holds other-service/, which is protected") for line in lines), lines)
+        self.assertTrue((self.local / "res3000/other-service/a.bin").is_file())
+
+    def test_no_list_no_sweep(self):
+        with mock.patch.object(protected_data, "LIST_PATH", self.main / "none.json"), self.assertRaises(protected_data.ProtectedDataError):
+            self.run_sweep(True)
+        self.assertEqual(self.ALL, self.planned())
 
     def test_links_are_refused(self):
         outside = self.main / "outside"

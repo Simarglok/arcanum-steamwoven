@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import time
 
+from tools.local_dev import protected_data
 from tools.steamwoven_ui import image_archive
 
 TARGET_NAMES = {"bin", "obj"}
@@ -490,9 +491,11 @@ def _candidate_sets(target: Path) -> list[Path]:
 
 
 def tidy_task(start: Path, task: str, apply: bool, strict: bool = False, held: set[str] | None | bool = False) -> tuple[int, list[str]]:
-    """T1: remove the main checkout's local/steamwoven-ui/work/<TASK>/ of a finished task. Refuses when a file is open, a
+    """T1: remove the main checkout's local/steamwoven-ui/work/<TASK>/ of a finished task. Refuses when it is or holds protected
+    data (ARC-DEV-6941; a list that cannot be used raises ProtectedDataError), a file is open, a
     backup* folder or file is inside, a masters*/baked* candidate set is not safe to delete (judge_candidates), or images are
     inside and archive/<TASK>/ is missing or empty."""
+    protected = protected_data.load()
     if not TASK_NAME.fullmatch(task):
         return 2, [f"REFUSED: {task!r} is not a task folder name"]
     main = main_checkout_of(worktree_root(start))
@@ -504,7 +507,8 @@ def tidy_task(start: Path, task: str, apply: bool, strict: bool = False, held: s
     chain = [main / "local", main / "local/steamwoven-ui", work, target]
     if any(item.is_symlink() for item in chain) or not target.is_dir() or target.resolve() != main.resolve() / WORK_REL / task:
         return 1 if strict else 0, [f"REFUSED task {task}: {WORK_REL}/{task} is not a plain folder of work/ (a symlink on the way or no folder)"]
-    refusals: list[str] = []
+    rel_target = target.relative_to(main / "local").as_posix()
+    refusals = protected.reasons(main / "local", rel_target)
     keep = sorted(
         Path(base, d).relative_to(target).as_posix() + ("/" if d in dirs else "")
         for base, dirs, files in os.walk(target) for d in dirs + files if d.lower().startswith(KEEP_PREFIXES))
@@ -527,6 +531,8 @@ def tidy_task(start: Path, task: str, apply: bool, strict: bool = False, held: s
     size = size_of(target)
     why = [f"candidate set {item.relative_to(target).as_posix()}/ ({size_of(item) / 1e6:.1f} MB) {'goes' if not apply else 'went'} too: every "
            f"accepted picture is in {MASTERS_REL}/ or kept in the archive" for item in sets] + notes
+    if not refusals:  # again, last before the removal: the checks above can take minutes
+        refusals = protected.reasons(main / "local", rel_target)
     if refusals:
         lines = [f"REFUSED task {task} ({size / 1e6:.1f} MB stays): {item}" for item in refusals]
         return (1 if strict else 0), lines
