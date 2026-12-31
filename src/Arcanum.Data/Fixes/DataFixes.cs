@@ -42,6 +42,10 @@ public sealed record DataFixProfile
     /// Steamwoven leaves that slot empty (no damage) and takes the effect off with the item (<see cref="ItemWieldOffFix"/>).</summary>
     public bool ItemWieldOffEffectsStay { get; init; }
 
+    /// <summary>DF11 (ARC-SCRIPT-6935, ledger R6935): the replies that ask the raised Magnus and Raven back write local flag 1 (one of Raven's writes 0 into it), while their scripts ask for flag 30, so each talk after a refusal begins
+    /// with the first thanks. Steamwoven has the replies set flag 30, as those of the other companions do.</summary>
+    public bool RaisedCompanionRefusalForgotten { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly DataFixProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -49,25 +53,25 @@ public sealed record DataFixProfile
     public static readonly DataFixProfile Original = new()
     {
         Name = "original", StoneExamineTextLost = true, NpcLineEffectsInResponseLost = true, ReplyFinalLineInResponseLost = true,
-        MapPatchScriptZeroIgnored = true, RepeatedDamageFlagsLost = true, ItemWieldOffEffectsStay = true,
+        MapPatchScriptZeroIgnored = true, RepeatedDamageFlagsLost = true, ItemWieldOffEffectsStay = true, RaisedCompanionRefusalForgotten = true,
     };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<DataFixProfile> All { get; } = new[] { Steamwoven, Original };
 
     /// <summary>The ledger rows this profile has a switch for.</summary>
-    public static IReadOnlySet<string> Rows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF4", "DF5", "MP7" };
+    public static IReadOnlySet<string> Rows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF4", "DF5", "DF11", "MP7" };
 
     /// <summary>The rows fixed in both rule modes without a switch: a technical bug (owner rule 2026-10-28) or an owner decision for that row. DF6 (ARC-SCRIPT-5426): the response of
     /// reply 66 of dialog 1718 names a Player record, one past the NPC line its twin names, so the talk after the refused expert teacher has no NPC line.
     /// DF7 (ARC-SCRIPT-5437, owner decision 2026-12-23): reply 294 of dialog 1605 joins with <c>jo 300</c>, one operand short, so the join names no node and the NPC's acceptance, record 300, is never said.
     /// DF8 (ARC-TECHNOLOGY-6774, owner decision 2026-12-30): schematic 5040 makes a dead twin of the working Medical Arachnid (<see cref="SchematicProductFix"/>).
     /// DF9 and DF10 (ARC-TECHNOLOGY-6636, the same decision): schematic 5050 makes that twin too instead of the Illuminated Decoy, and no stock list holds its paper (<see cref="InventoryStockFix"/>).
-    /// DF11 (ARC-SCRIPT-6942, owner decision 2027-01-01): the masters of the colleges offer the test of the mastery without the five spells it needs (<see cref="MasteryTestFix"/>).</summary>
+    /// DF12 (ARC-SCRIPT-6942, owner decision 2027-01-01): the masters of the colleges offer the test of the mastery without the five spells it needs (<see cref="MasteryTestFix"/>).</summary>
     public static IReadOnlySet<string> BothModesRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF6", "DF7", MasteryTestFix.Row, SchematicProductFix.MedicalArachnidRow, SchematicProductFix.IlluminatedDecoyRow, InventoryStockFix.IlluminatedDecoyPaperRow };
 
     /// <summary>The rows whose fixes are DLG catalogue entries (MP7 is applied by the map patch, not by a catalogue entry).</summary>
-    public static IReadOnlySet<string> DialogRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF6", "DF7", MasteryTestFix.Row };
+    public static IReadOnlySet<string> DialogRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF6", "DF7", "DF11", MasteryTestFix.Row };
 
     /// <summary>Whether the fixes of a ledger row apply under this profile (a row of <see cref="BothModesRows"/> under every one); an unknown row never does.</summary>
     public bool Applies(string ledgerId) => ledgerId switch
@@ -78,6 +82,7 @@ public sealed record DataFixProfile
         "MP7" => !MapPatchScriptZeroIgnored,
         "DF4" => !RepeatedDamageFlagsLost,
         "DF5" => !ItemWieldOffEffectsStay,
+        "DF11" => !RaisedCompanionRefusalForgotten,
         _ => BothModesRows.Contains(ledgerId),
     };
 }
@@ -109,6 +114,8 @@ public enum DlgFixOperation
     /// <summary>A player reply's whole action is <c>jo n</c>, where n names an NPC record: it becomes <c>jo 1 n</c>. The original reads n as the first operand, and any but 0 forces
     /// the join (ledger DFJ1), so the join stays the forced one and only gets its node.</summary>
     NameJoinNode,
+    /// <summary>A player reply's action begins with <c>lf1 1,</c> or with <c>lf 1,</c>, which lacks its second operand: it begins with <c>lf30 1,</c> then, the flag the script of the raised companions asks for.</summary>
+    SetAskedFlag,
     /// <summary>The player replies that lead to the NPC record named ask for the five spells of the fix's college (<see cref="MasteryTestFix"/>).</summary>
     AskFiveSpells,
 }
@@ -179,6 +186,8 @@ public sealed class DlgDataFixCatalogue
         new("DF3", "dlg/01009mayor_blackroot.dlg", "fc3acfae557c1de492d63de44aae066fac9d8542b50cfc49785a7d06120eee43", DlgFixOperation.MoveResponseToActions, 361),
         new("DF6", "dlg/01718theo_brightstart.dlg", "32494da8dd0e0727ba665d3c5c0dc13c1add2f57a221732a19d063d8ab5499a0", DlgFixOperation.LowerResponseToNpcRecord, 66),
         new("DF7", "dlg/01605gar.dlg", "d911b1b01d8e0d4f0b857a1ae98ac4a3271138b35c39ab862853deb852110c7c", DlgFixOperation.NameJoinNode, 294),
+        .. new[] { 2, 3, 8, 9 }.Select(reply => new DlgDataFix("DF11", "dlg/01869magnus_ressurect.dlg", "3c8aed59637dacccc254985033b971f324ea88840040d5fc3830867d792677e8", DlgFixOperation.SetAskedFlag, reply)),
+        .. new[] { 2, 3, 8, 9 }.Select(reply => new DlgDataFix("DF11", "dlg/01874raven _resurrect.dlg", "5807fd1d88fb6dcd910818035dbaeda2e62fb88b930f2d27b8b3f21825caa693", DlgFixOperation.SetAskedFlag, reply)),
         .. MasteryTestFix.Fixes,
     ]);
 
@@ -203,7 +212,8 @@ public sealed class DlgDataFixCatalogue
                 DlgFixOperation.LowerResponseToNpcRecord => LowerResponseToNpcRecord(current, fix.RecordId),
                 DlgFixOperation.AskFiveSpells => TryRead(current) is { } document && MasteryTestFix.AskFiveSpells(current, document, fix.RecordId, fix.College) is { } asked
                     && TryRead(asked) is { } after && after.Records.Count == document.Records.Count && after.StopReason == document.StopReason ? asked : null,
-                _ => NameJoinNode(current, fix.RecordId),
+                DlgFixOperation.NameJoinNode => NameJoinNode(current, fix.RecordId),
+                _ => SetAskedFlag(current, fix.RecordId),
             };
             attempts.Add(new(fix, edited is null ? DlgFixOutcome.Refused : DlgFixOutcome.Applied));
             current = edited ?? current;
@@ -272,6 +282,18 @@ public sealed class DlgDataFixCatalogue
             || !document.TryGetRecord(node, out var named) || named!.Role != DlgRecordRole.Npc) return null;
         var operand = record.Action.PayloadOffset + "jo ".Length;
         var edited = bytes[..operand].Concat("1 "u8.ToArray()).Concat(bytes[operand..]).ToArray();
+        return TryRead(edited) is { } after && after.Records.Count == document.Records.Count && after.StopReason == document.StopReason ? edited : null;
+    }
+
+    // The defect: one player reply with this id, whose action begins with the flag 1 of the living companion's dialog, with its value or without.
+    private static byte[]? SetAskedFlag(byte[] bytes, int recordId)
+    {
+        if (TryRead(bytes) is not { } document || document.Records.Count(r => r.Id == recordId) != 1) return null;
+        var record = document.Records.Single(r => r.Id == recordId);
+        var text = System.Text.Encoding.Latin1.GetString(record.Action.Bytes.ToArray());
+        if (record.Role != DlgRecordRole.Player || new[] { "lf1 1,", "lf 1," }.FirstOrDefault(head => text.StartsWith(head, StringComparison.Ordinal)) is not { } slip) return null;
+        var action = record.Action.PayloadOffset;
+        var edited = bytes[..action].Concat("lf30 1,"u8.ToArray()).Concat(bytes[(action + slip.Length)..]).ToArray();
         return TryRead(edited) is { } after && after.Records.Count == document.Records.Count && after.StopReason == document.StopReason ? edited : null;
     }
 }

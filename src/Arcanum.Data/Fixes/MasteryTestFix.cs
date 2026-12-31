@@ -5,13 +5,13 @@ using System.Text.RegularExpressions;
 namespace Arcanum.Data.Fixes;
 
 /// <summary>
-/// DF11 (ARC-SCRIPT-6942, owner decision 2027-01-01, both rule modes): the masters of the sixteen colleges offer the test for the mastery of their college. The mastery itself asks for all five spells of the college (0x4B1CF0, ledger SB7), and
+/// DF12 (ARC-SCRIPT-6942, owner decision 2027-01-01, both rule modes): the masters of the sixteen colleges offer the test for the mastery of their college. The mastery itself asks for all five spells of the college (0x4B1CF0, ledger SB7), and
 /// the offers do not, so a hero without them passes the test for nothing; the water master asks for the five spells of Divination instead of his own. Under the fix every reply that leads to an offer asks for the five spells of the
 /// master's college. The numbers are the installed dialogs' records (no game text).
 /// </summary>
 public static partial class MasteryTestFix
 {
-    public const string Row = "DF11";
+    public const string Row = "DF12";
 
     /// <summary>The dialog of the first college's master; the others follow in the order of the colleges.</summary>
     public const int FirstDialog = 1970;

@@ -1,7 +1,7 @@
 # The companions after their death: spirit, raise, offer (ARC-SCRIPT-6925)
 
 Source: the installed scripts and dialogs, read by the kit's own readers, and one opt-in scenario over a table, `QuestScenarioCompanionsAfterDeathRealDataTests` (`DAT_ROOT`; 26 rows for the 24 companions of #6919, Virgil in three
-states; since ARC-SCRIPT-6934 his three rows run in both rule modes). Nothing new was read in the executable: the raise 0x4B58C0 with its follow check is [R6500-1](ARC-COMBAT-6500.md), the float of a line FL4 in [scripts](scripts.md). Steamwoven rules; Virgil's rows below are the installed behaviour, which is now that of the Original rules ([what Steamwoven does](ARC-SCRIPT-6934.md)). Ids only.
+states; since ARC-SCRIPT-6934 his three rows run in both rule modes, since ARC-SCRIPT-6935 those of Magnus, Raven, Waromon, Dante and Torian Kel too). Nothing new was read in the executable: the raise 0x4B58C0 with its follow check is [R6500-1](ARC-COMBAT-6500.md), the float of a line FL4 in [scripts](scripts.md). Steamwoven rules; the rows below of Virgil and of the five of #6935 are the installed behaviour, which is now that of the Original rules (what Steamwoven does: [Virgil](ARC-SCRIPT-6934.md), [the five](ARC-SCRIPT-6935.md)). Ids only.
 
 **What each row does.** The companion joins, dies in the party (its dying script gives it the dialog script of the dead), Conjure Spirit is cast and it is talked to twice; Resurrect is cast with room in the party, it follows, says its
 thanks and has its own dialog again; it dies again and is raised when the hero may lead no more, so it stays behind and shows the offer; the reply is refused, the next talk begins at the second node; with room it joins, and
@@ -49,7 +49,7 @@ said. "b" is: the same, but it keeps the dialog of the dead, and the thanks come
 
 ## Doubtful in the original, to be split by rule mode
 
-Each has its issue: Loghaire's mark (#6933), Virgil's thanks and his return after Caladon ([split by ARC-SCRIPT-6934](ARC-SCRIPT-6934.md)), the slips of Magnus, Raven, Waromon, Dante and Torian Kel (#6935).
+Each has its issue: Loghaire's mark (#6933), Virgil's thanks and his return after Caladon ([split by ARC-SCRIPT-6934](ARC-SCRIPT-6934.md)), the slips of Magnus, Raven, Waromon, Dante and Torian Kel ([split by ARC-SCRIPT-6935](ARC-SCRIPT-6935.md)).
 
 ## How the stages are set
 
@@ -61,4 +61,4 @@ Each has its issue: Loghaire's mark (#6933), Virgil's thanks and his return afte
 - Virgil after Caladon has flag 2449 and dialog 1712 set by hand. The way there is read, not run: script 2023 sends him away with that dialog and the first heartbeat script
   3092, which has him killed by script 3093 in the cellar of map 5023. He does not follow the hero then, so that death keeps dialog 1712; the row begins with him raised.
 - Each time one stays behind the reason is checked: the full party, for Weldo Rubin the alignment.
-- Not run: the thanks of Torian Kel over the others near (his own is), and quest 1111, which Arronax's dying script 1637 sets for a killer; both are read in the scripts.
+- Not run: quest 1111, which Arronax's dying script 1637 sets for a killer; it is read in the script.

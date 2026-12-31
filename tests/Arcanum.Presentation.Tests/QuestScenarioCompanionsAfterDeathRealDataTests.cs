@@ -44,6 +44,10 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         public bool Forced { get; init; }
         /// <summary>It gives the thanks also when it stayed behind, and has its first dialog again: there is no offer.</summary>
         public bool NoOffer { get; init; }
+        /// <summary>The thanks in the party float over others near as well (Torian Kel as installed).</summary>
+        public bool ThanksOverAll { get; init; }
+        /// <summary>What the first talk of its own is after it took the offer, where that is worth its number: as installed Dante has one line left for good, since the offer's flag is the one his living dialog has for "settled at home".</summary>
+        public (QuestHeardKind Kind, int Line)? Later { get; init; }
         /// <summary>The hero's alignment it stays behind for: nobody else stands on its map who could fill the party.</summary>
         public int? Alone { get; init; }
         /// <summary>It came with the hero to the place X, Y from another window of the main map. Perriman's own place in Tarant stops the frame (#6929).</summary>
@@ -63,7 +67,8 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         public bool QuestsComeBack { get; init; }
         /// <summary>One of the three of the Void whose deaths are counted together.</summary>
         public bool Counted { get; init; }
-        /// <summary>The rules it is played under: the words Virgil has after his death differ (<see cref="Arcanum.Scripting.Scr.ScrRuleProfile.RaisedVirgilLosesHisWords"/>).</summary>
+        /// <summary>The rules it is played under: the words of Virgil (<see cref="ScrRuleProfile.RaisedVirgilLosesHisWords"/>), Dante, Waromon and Torian Kel (<see cref="ScrRuleProfile.RaisedCompanionOfferSlips"/>), Magnus and Raven
+        /// (<see cref="Arcanum.Data.Fixes.DataFixProfile.RaisedCompanionRefusalForgotten"/>) differ.</summary>
         public RuleMode Rules { get; init; } = RuleMode.Steamwoven;
         public override string ToString() => $"{Name} {Talk} {Rules}";
     }
@@ -81,23 +86,28 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         Pattern(new("Virgil, embittered", Main, 92959, 82594, 1324, 1841, 35) { Spirit = 20, Then = 1842, Flags = [2444], Rules = RuleMode.Original }) with { Again = 26, ReplyAgain = 27 },
         Pattern(new("Virgil after Caladon", Main, 92959, 82594, 1712, 1847, 34) { Spirit = 20, First = 1324, Flags = [2449] }),
         Pattern(new("Virgil after Caladon", Main, 92959, 82594, 1712, 1849, 30) { Spirit = 20, Leave = (QuestHeardKind.Line, 30), First = 1324, Then = 1324, Flags = [2449], Rules = RuleMode.Original }),
-        new("Magnus", Main, 62115, 65641, 1046, 1869, 17) { Spirit = 16, Again = 1, ReplyAgain = 2, Mark = 1021, Flags = [2462], Slides = (34, 33), ThanksLater = true },
+        new("Magnus", Main, 62115, 65641, 1046, 1869, 17) { Spirit = 16, Mark = 1021, Flags = [2462], Slides = (34, 33), ThanksLater = true },
+        new("Magnus", Main, 62115, 65641, 1046, 1869, 17) { Spirit = 16, Again = 1, ReplyAgain = 2, Mark = 1021, Flags = [2462], Slides = (34, 33), ThanksLater = true, Rules = RuleMode.Original },
         Pattern(new("Gar", Main, 62025, 65646, 1605, 1837, 30) { Spirit = 20 }) with { Again = 21, ReplyAgain = 22 },
-        Pattern(new("Dante", Main, 70134, 92108, 1013, 2461, 34) { Spirit = 20, Leave = (QuestHeardKind.Window, 25), ThanksLater = true }),
+        Pattern(new("Dante", Main, 70134, 92108, 1013, 2461, 34) { Spirit = 20, Later = (QuestHeardKind.Window, 220) }),
+        Pattern(new("Dante", Main, 70134, 92108, 1013, 2461, 34) { Spirit = 20, Leave = (QuestHeardKind.Window, 25), ThanksLater = true, Later = (QuestHeardKind.Line, 329), Rules = RuleMode.Original }),
         Pattern(new("Thorvald", Main, 20702, 55924, 1066, 2377, 34) { Spirit = 20, Mark = 1052, Quests = [1042], QuestsComeBack = true }),
         Pattern(new("Chukka", "bates mansion lev 2", 95, 82, 1166, 2395, 34) { Spirit = 20 }),
         Pattern(new("Torian Kel", "temple of the derian ka", 325, 368, 1661, 1844, 34) { Spirit = 20, Flags = [2559] }),
+        Pattern(new("Torian Kel", "temple of the derian ka", 325, 368, 1661, 1844, 34) { Spirit = 20, Flags = [2559], ThanksOverAll = true, Rules = RuleMode.Original }),
         Pattern(new("Weldo Rubin", Main, 29872, 47351, 1077, 3083, 30) { Spirit = 20, Stage = Story, Alone = -1000, Quests = [1047] }) with { Again = 21, ReplyAgain = 22 },
         Pattern(new("The Bane of Kree", "void", 1176, 858, 1115, 2394, 34) { Spirit = 20, Mark = 2695, Flags = [2683, 2099], Slides = (5, 0), Counted = true }),
         Pattern(new("Arronax", "void - arronax's interior", 351, 331, 1116, 2393, 34) { Spirit = 20, Forced = true, Mark = 2043, Flags = [2091], Slides = (39, 0) }),
         new("Loghaire", "wheel clan", 480, 224, 1758, 1839, 17) { Mark = 2690, MarkComesOff = false, Flags = [1050, 2616], Slides = (31, 32) },
         new("Franklin Payne", Main, 70245, 92172, 1677, 1855, 17) { Stage = Story },
         new("Geoffrey Tarellond-Ashe", Main, 32343, 62443, 1358, 1858, 17) { Quests = [1075] },
-        new("Raven", "qintarra", 1976, 2060, 1074, 1874, 17) { Again = 1, ReplyAgain = 2, Stage = Story, Quests = [1046, 1019] },
+        new("Raven", "qintarra", 1976, 2060, 1074, 1874, 17) { Stage = Story, Quests = [1046, 1019] },
+        new("Raven", "qintarra", 1976, 2060, 1074, 1874, 17) { Again = 1, ReplyAgain = 2, Stage = Story, Quests = [1046, 1019], Rules = RuleMode.Original },
         new("Z'an Al'urin", "t'sen-ang", 2042, 1999, 1649, 1886, 17),
         new("Perriman Smythe", Main, 70245, 92172, 1646, 2265, 17) { Flags = [2209], Away = true },
         new("Tollo Underhill", "dernholm pits", 355, 303, 1647, 2275, 17),
-        new("Waromon", Main, 75474, 20073, 1645, 2277, 17) { Flags = [2158], NoOffer = true },
+        new("Waromon", Main, 75474, 20073, 1645, 2277, 17) { Flags = [2158] },
+        new("Waromon", Main, 75474, 20073, 1645, 2277, 17) { Flags = [2158], NoOffer = true, Rules = RuleMode.Original },
         new("Sebastian", Main, 62257, 65649, 2834, 2835, 17) { Stage = world => world.Session.LearnRumor(world.Session.Version, 2139) },
         new("Kraka-tur", "void", 1190, 1052, 1114, 2871, 17) { Counted = true },
         new("Gorgoth", "void", 907, 850, 1113, 2872, 17) { Counted = true, Before = EndTheBeasts },
@@ -199,7 +209,10 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
 
         void Thanks(string when, bool follows = true)
         {
+            var shown = world.Log.Events.Count;
             Assert.AreEqual(Said(of.Thanks), world.Ask(npc), $"the thanks, {when}");
+            var over = world.Log.Events.Skip(shown).Count(logged => logged.Event.Kind == "said" && logged.Event.Detail == $"{of.After}:{of.Thanks}");
+            Assert.IsTrue(of.ThanksOverAll ? over > 1 : over == 1, $"the thanks are read over {over}, {when}");
             Own(when, follows);
         }
 
@@ -209,6 +222,7 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
             Assert.AreEqual(follows, Led(), when);
             var next = world.Ask(npc);
             Assert.IsTrue(next.Kind is QuestHeardKind.Window or QuestHeardKind.Line && next.Script == (of.Then ?? of.Talk), $"the next talk is its own, {when}: {next}");
+            if (when == "after the offer" && of.Later is { } later) Assert.AreEqual(new QuestHeard(later.Kind, of.Talk, later.Line), next, $"its own talk, {when}");
             world.EndTalk();
         }
 

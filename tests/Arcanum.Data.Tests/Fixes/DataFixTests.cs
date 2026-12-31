@@ -21,15 +21,15 @@ public sealed class DataFixTests
     [TestMethod]
     public void Profiles_enable_every_fix_in_Steamwoven_and_none_in_Original()
     {
-        foreach (var id in new[] { "DF1", "DF2", "DF3", "DF4", "DF5", "MP7" })
+        foreach (var id in new[] { "DF1", "DF2", "DF3", "DF4", "DF5", "DF11", "MP7" })
         {
             Assert.IsTrue(DataFixProfile.Steamwoven.Applies(id), id);
             Assert.IsFalse(DataFixProfile.Original.Applies(id), id);
         }
         Assert.IsFalse(DataFixProfile.Steamwoven.Applies("DF99"));
-        foreach (var id in new[] { "DF6", "DF7", "DF8", "DF9", "DF10", "DF11" }) Assert.IsTrue(DataFixProfile.All.All(profile => profile.Applies(id)), $"{id} has no switch");
-        CollectionAssert.AreEquivalent(new[] { "DF6", "DF7", "DF8", "DF9", "DF10", "DF11" }, DataFixProfile.BothModesRows.ToArray());
-        CollectionAssert.AreEquivalent(new[] { "DF1", "DF2", "DF3", "DF4", "DF5", "MP7" }, DataFixProfile.Rows.ToArray(), "every switch row, and only those");
+        foreach (var id in new[] { "DF6", "DF7", "DF8", "DF9", "DF10", "DF12" }) Assert.IsTrue(DataFixProfile.All.All(profile => profile.Applies(id)), $"{id} has no switch");
+        CollectionAssert.AreEquivalent(new[] { "DF6", "DF7", "DF8", "DF9", "DF10", "DF12" }, DataFixProfile.BothModesRows.ToArray());
+        CollectionAssert.AreEquivalent(new[] { "DF1", "DF2", "DF3", "DF4", "DF5", "DF11", "MP7" }, DataFixProfile.Rows.ToArray(), "every switch row, and only those");
         Assert.IsFalse((DataFixProfile.Steamwoven with { Name = "mix", NpcLineEffectsInResponseLost = true }).Applies("DF2"));
         Assert.IsFalse((DataFixProfile.Steamwoven with { Name = "mix", MapPatchScriptZeroIgnored = true }).Applies("MP7"));
         Assert.IsFalse((DataFixProfile.Steamwoven with { Name = "mix", RepeatedDamageFlagsLost = true }).Applies("DF4"));
@@ -129,13 +129,34 @@ public sealed class DataFixTests
         }
     }
 
-    // The masters in Tulla (DF11)
+    // The offers of Magnus and Raven (DF11, ARC-SCRIPT-6935).
+    [TestMethod]
+    public void A_reply_that_asks_the_raised_companion_back_sets_the_flag_its_script_asks_for_in_Steamwoven_only()
+    {
+        var bytes = Encoding.Latin1.GetBytes("{1}{Npc.}{}{}{}{}{lf1 1, jo 0 5}\r\n{2}{A.}{}{5}{}{11}{lf 1, jo 0 5}\r\n{3}{B.}{}{-4}{}{11}{lf1 1, jo 0 5}\r\n{4}{C.}{}{1}{}{0}{}\r\n"
+            + "{5}{D.}{}{1}{}{11}{lf30 1, jo 0 5}\r\n{6}{E.}{}{1}{}{11}{jo 0 5, lf1 1,}\r\n{7}{F.}{}{1}{}{11}{lf1 0, jo 0 5}\r\n{8}{G.}{}{1}{}{11}{lf 1 1, jo 0 5}\r\n");
+        DlgDataFix Fix(int record) => new("DF11", "dlg/00001a.dlg", Sha(bytes), DlgFixOperation.SetAskedFlag, record);
+        var both = new DlgDataFixCatalogue([Fix(2), Fix(3)]);
+        var result = both.Apply("dlg/00001a.dlg", bytes, DataFixProfile.Steamwoven);
+        Assert.AreEqual(2, result.Applied.Count());
+        Assert.AreEqual(Encoding.Latin1.GetString(bytes).Replace("{5}{}{11}{lf 1,", "{5}{}{11}{lf30 1,").Replace("{-4}{}{11}{lf1 1,", "{-4}{}{11}{lf30 1,"), Encoding.Latin1.GetString(result.Bytes), "only the flag changes");
+        Assert.AreSame(bytes, both.Apply("dlg/00001a.dlg", bytes, DataFixProfile.Original).Bytes);
+        // An NPC line, no action, the right flag, the flag after the join, its other value, another writing, no such record.
+        foreach (var record in new[] { 1, 4, 5, 6, 7, 8, 77 })
+        {
+            var refused = new DlgDataFixCatalogue([Fix(record)]).Apply("dlg/00001a.dlg", bytes, DataFixProfile.Steamwoven);
+            Assert.AreEqual(DlgFixOutcome.Refused, refused.Attempts.Single().Outcome, $"{record}");
+            Assert.AreSame(bytes, refused.Bytes, $"{record}");
+        }
+    }
+
+    // The masters in Tulla (DF12)
     [TestMethod]
     public void Every_reply_to_an_offer_asks_for_the_five_spells_of_the_masters_college_in_both_modes()
     {
         var bytes = Encoding.Latin1.GetBytes("{9}{Npc.}{}{}{}{}{}\r\n{10}{A.}{}{5}{gf2411 0, ma30}{20}{}\r\n{11}{B.}{}{-4}{}{20}{et 3 9}\r\n{12}{C.}{}{1}{sc1 5, lf7 1}{20}{}\r\n"
             + "{13}{D.}{}{1}{sc12 5}{20}{}\r\n{14}{E.}{}{1}{ma30}{9}{}\r\n{20}{Offer.}{}{}{}{}{}\r\n{21}{F.}{}{1}{}{0}{in 5}\r\n");
-        DlgDataFix Fix(int record) => new("DF11", "dlg/00001a.dlg", Sha(bytes), DlgFixOperation.AskFiveSpells, record) { College = 12 };
+        DlgDataFix Fix(int record) => new("DF12", "dlg/00001a.dlg", Sha(bytes), DlgFixOperation.AskFiveSpells, record) { College = 12 };
         foreach (var profile in DataFixProfile.All)
         {
             var result = new DlgDataFixCatalogue([Fix(20)]).Apply("dlg/00001a.dlg", bytes, profile);
@@ -177,10 +198,11 @@ public sealed class DataFixTests
             new("DF2", "dlg/00001a.dlg", sha, DlgFixOperation.MoveResponseToActions),
             new("DF6", "dlg/00001a.dlg", sha, DlgFixOperation.LowerResponseToNpcRecord),
             new("DF7", "dlg/00001a.dlg", sha, DlgFixOperation.NameJoinNode),
+            new("DF11", "dlg/00001a.dlg", sha, DlgFixOperation.SetAskedFlag),
             new("DF2", "dlg/00001a.dlg", sha, (DlgFixOperation)9, 1),
-            new("DF11", "dlg/00001a.dlg", sha, DlgFixOperation.AskFiveSpells),
-            new("DF11", "dlg/00001a.dlg", sha, DlgFixOperation.AskFiveSpells, 1) { College = 16 },
-            new("DF11", "dlg/00001a.dlg", sha, DlgFixOperation.AskFiveSpells, 1) { College = -1 },
+            new("DF12", "dlg/00001a.dlg", sha, DlgFixOperation.AskFiveSpells),
+            new("DF12", "dlg/00001a.dlg", sha, DlgFixOperation.AskFiveSpells, 1) { College = 16 },
+            new("DF12", "dlg/00001a.dlg", sha, DlgFixOperation.AskFiveSpells, 1) { College = -1 },
             new("DF7", "dlg/00001a.dlg", sha, DlgFixOperation.NameJoinNode, 1) { College = 3 },
             new("", "dlg/00001a.dlg", sha, DlgFixOperation.CompleteLastRecord),
             new("DF4", "dlg/00001a.dlg", sha, DlgFixOperation.CompleteLastRecord), // the spell reader's fix, not a DLG entry
@@ -191,7 +213,7 @@ public sealed class DataFixTests
             Assert.ThrowsExactly<ArgumentException>(() => new DlgDataFixCatalogue([bad]), bad.ToString());
         var fix = new DlgDataFix("DF1", "dlg/00001a.dlg", sha, DlgFixOperation.CompleteLastRecord);
         Assert.ThrowsExactly<ArgumentException>(() => new DlgDataFixCatalogue([fix, fix]));
-        Assert.AreEqual(25, DlgDataFixCatalogue.Installed.Fixes.Count);
+        Assert.AreEqual(33, DlgDataFixCatalogue.Installed.Fixes.Count);
     }
 
     [TestMethod]

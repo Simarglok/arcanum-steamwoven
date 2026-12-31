@@ -11,9 +11,9 @@ namespace Arcanum.Scripting.Tests.Scr;
 [TestClass]
 public sealed class ScrRepairsTests
 {
-    private const byte Attachee = 1;
+    private const byte Attachee = 1, AnyoneInVicinity = 9, Player = 21;
     private const int CameBack = 2449;
-    private static readonly ScrAdmissionSet Commands = new("test-repairs", [ScrCatalogue.Condition.True, ScrCatalogue.Condition.Equal],
+    private static readonly ScrAdmissionSet Commands = new("test-repairs", [ScrCatalogue.Condition.True, ScrCatalogue.Condition.Equal, ScrCatalogue.Condition.LocalFlag, ScrCatalogue.Condition.FollowingPc],
         [ScrCatalogue.Action.DoNothing, ScrCatalogue.Action.ReturnSkipDefault, ScrCatalogue.Action.ChangeScript, ScrCatalogue.Action.FloatLine], ScrAdmissionSet.S3.ValueKinds, ScrAdmissionSet.S3.FocusKinds);
 
     // The value of an object operand is what the editor left there, and so is an operand no type reads.
@@ -88,6 +88,70 @@ public sealed class ScrRepairsTests
         Assert.IsTrue(ScrRepairs.Fits(conditional, Asking(5)));
         Assert.IsFalse(ScrRepairs.Fits(conditional, Asking(6)), "another flag");
         Assert.IsFalse(ScrRepairs.Fits(new ScrRepair(700, 1, _ => false, line), Asking(5)), "a row without a condition is for a line that always runs");
+        var other = new ScrRepair(700, 1, _ => false, line with { InstalledCondition = Asking(5).Lines[0].Condition, InstalledOnFalse = Of(C(ScrCatalogue.Action.Goto, N(8))) });
+        Assert.IsFalse(ScrRepairs.Fits(other, Asking(5)), "another action when the condition fails");
+    }
+
+    // The raised companions left behind and back in the party (ARC-SCRIPT-6935). The lines have the shape a row fits.
+    private static readonly Clause Follows = C(ScrCatalogue.Condition.FollowingPc, (Attachee, 0), (Player, 0)), Asked = C(ScrCatalogue.Condition.LocalFlag, N(30)), Skip = C(ScrCatalogue.Action.ReturnSkipDefault);
+    private static Clause Goto(int line) => C(ScrCatalogue.Action.Goto, N(line));
+    private static Clause Open(int node) => C(ScrCatalogue.Action.Dialog, N(node));
+    private static Clause Float(int line, byte over) => C(ScrCatalogue.Action.FloatLine, N(line), (over, 0));
+    private static readonly Clause Nothing = C(ScrCatalogue.Action.DoNothing);
+
+    // The way of the installed scripts with lines 20, 25 and 34.
+    private static ScrProgram Offer(byte over, int own) => Program(Do(Goto(2)), Do(Skip), L(Follows, Nothing, Goto(6)), Do(Float(34, over)), Do(SetDialog(own)), Do(Skip), L(Asked, Open(25), Goto(8)), Do(Skip), Do(Open(1)), Do(Skip), Do(SetDialog(own)), Do(Skip));
+
+    private static ScrRunResult Talk(int number, ScrProgram program, ScrRuleProfile rules, bool follows, bool asked = false, int line = 0)
+    {
+        var host = new FakeHost();
+        if (follows) host.Leaders[Npc] = Pc;
+        host.Attach(Npc, ScrPoint.Dialog, number, program, asked ? 1u << 30 : 0);
+        var set = new ScrAdmissionSet("test-offers", Commands.Conditions, Commands.Actions.Concat([ScrCatalogue.Action.Goto, ScrCatalogue.Action.Dialog, ScrCatalogue.Action.ClearLocalFlag]), Commands.ValueKinds,
+            Commands.FocusKinds.Append(ScrFocusKind.AnyoneInVicinity));
+        var run = ScrDispatcher.RunObject(new(ScrPoint.Dialog, Npc, Pc, null) { Line = line }, new ScrTalkCommandTests.TalkHost(host) { Critters = { Npc, Pc } }, new() { Admission = set, Rules = rules });
+        Assert.AreEqual(0, run.LineFailures.Count, string.Join("; ", run.LineFailures));
+        return run;
+    }
+
+    [TestMethod]
+    public void Dantes_talk_ends_when_he_took_the_offer_and_the_offers_flag_goes_off_in_Steamwoven_only()
+    {
+        var dante = Offer(Attachee, 1013);
+        foreach (var rules in ScrRuleProfile.All)
+        {
+            Assert.AreEqual(1, Talk(2461, dante, rules, follows: false).Effects.Dialog?.Node, rules.Name);
+            Assert.AreEqual(25, Talk(2461, dante, rules, follows: false, asked: true).Effects.Dialog?.Node, rules.Name);
+            Assert.AreEqual(34, Talk(2461, dante, rules, follows: true, asked: true).Effects.Floats.Single().Line, rules.Name);
+        }
+        // The reply after the join leads to line 6.
+        Assert.AreEqual(25, Talk(2461, dante, ScrRuleProfile.Original, follows: true, asked: true, line: 6).Effects.Dialog?.Node);
+        foreach (var line in new[] { 0, 6 })
+        {
+            var run = Talk(2461, dante, ScrRuleProfile.Steamwoven, follows: true, asked: true, line);
+            Assert.IsNull(run.Effects.Dialog, $"from line {line}");
+            Assert.AreEqual((1013, 0u), (run.Effects.Writeback?.Slot.Script, run.Effects.Writeback?.Slot.LocalFlags), $"from line {line}");
+        }
+        Assert.AreEqual(1u << 30, Talk(2461, dante, ScrRuleProfile.Original, follows: true, asked: true).Effects.Writeback?.Slot.LocalFlags);
+    }
+
+    [TestMethod]
+    public void Torian_Kels_thanks_float_over_him_alone_in_Steamwoven_only()
+    {
+        var torian = Offer(AnyoneInVicinity, 1661);
+        CollectionAssert.AreEqual(new[] { Npc }, Talk(1844, torian, ScrRuleProfile.Steamwoven, follows: true).Effects.Floats.Select(f => f.Speaker).ToArray());
+        CollectionAssert.AreEquivalent(new[] { Npc, Pc }, Talk(1844, torian, ScrRuleProfile.Original, follows: true).Effects.Floats.Select(f => f.Speaker).ToArray());
+    }
+
+    [TestMethod]
+    public void Waromon_is_asked_whether_he_follows_in_Steamwoven_only()
+    {
+        var met = C(ScrCatalogue.Condition.MetPcBefore, (Attachee, 0), (Player, 0));
+        var waromon = Program(Do(Nothing), L(met, Goto(9), Nothing), L(Asked, Goto(5), Nothing), Do(Open(1)), Do(Skip), Do(Open(7)), Do(Skip), Do(Float(16, Attachee)), Do(Skip), Do(Float(17, Attachee)), Do(SetDialog(1645)), Do(Skip));
+        Assert.AreEqual(1, Talk(2277, waromon, ScrRuleProfile.Steamwoven, follows: false).Effects.Dialog?.Node);
+        Assert.AreEqual(7, Talk(2277, waromon, ScrRuleProfile.Steamwoven, follows: false, asked: true).Effects.Dialog?.Node);
+        Assert.AreEqual(17, Talk(2277, waromon, ScrRuleProfile.Steamwoven, follows: true).Effects.Floats.Single().Line);
+        Assert.IsNull(ScrRepairs.Of(2277, waromon, ScrRuleProfile.Original), "as installed");
     }
 
     [TestMethod]

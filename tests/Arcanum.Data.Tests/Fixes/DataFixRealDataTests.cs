@@ -42,6 +42,15 @@ public sealed class DataFixRealDataTests
             {
                 DlgRecord Record(DlgDocument document) => document.Records.Single(r => r.Id == fix.RecordId);
                 var before = Record(original.Document); var after = Record(steamwoven.Document);
+                if (fix.Operation == DlgFixOperation.SetAskedFlag)
+                {
+                    // DF11: the flag of the offer, and the join as it was.
+                    static string Action(DlgRecord record) => System.Text.Encoding.Latin1.GetString(record.Action.Bytes.ToArray());
+                    Assert.AreEqual(path.Contains("01874") && fix.RecordId == 2 ? "lf 1, jo 0 5" : "lf1 1, jo 0 5", Action(before), $"{path} {fix.RecordId}");
+                    Assert.AreEqual("lf30 1, jo 0 5", Action(after), $"{path} {fix.RecordId}");
+                    Assert.AreEqual(before.ResponseValue, after.ResponseValue, $"{path} {fix.RecordId}");
+                    continue;
+                }
                 Assert.AreEqual(0, after.Response.Length, $"{path} {fix.RecordId}");
                 var separator = before.Action.Length > 0 ? 2 : 0;
                 Assert.AreEqual(before.Action.Length + separator + before.Response.Length, after.Action.Length, $"{path} {fix.RecordId}");
@@ -99,7 +108,7 @@ public sealed class DataFixRealDataTests
         }
     }
 
-    // The masters in Tulla (DF11)
+    // The masters in Tulla (DF12)
     [TestMethod, TestCategory("RealData")]
     public void No_master_gives_the_medallion_without_the_five_spells_of_the_college_in_both_modes()
     {
@@ -138,7 +147,7 @@ public sealed class DataFixRealDataTests
             foreach (var profile in DataFixProfile.All)
             {
                 var read = content.Dialog(1970 + college, profile);
-                Assert.IsTrue(read.Fixes.Count > 0 && read.Fixes.All(a => a is { Fix.LedgerId: "DF11", Outcome: DlgFixOutcome.Applied }), $"college {college} {profile.Name}");
+                Assert.IsTrue(read.Fixes.Count > 0 && read.Fixes.All(a => a is { Fix.LedgerId: "DF12", Outcome: DlgFixOutcome.Applied }), $"college {college} {profile.Name}");
                 Assert.IsFalse(Trap(read.Document!), $"college {college} {profile.Name}");
                 // The dumb replies (a negative intelligence) lead to no offer.
                 Assert.IsTrue(read.Document!.Records.Where(r => r.Role == DlgRecordRole.Player && read.Fixes.Any(f => f.Fix.RecordId == r.ResponseValue)).All(r => Text(r.Iq) == "5"), $"college {college}");
