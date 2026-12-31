@@ -459,7 +459,7 @@ public partial class TerrainViewerApp
                 && Near(checked(local.Chart.OriginX + x), checked(local.Chart.OriginY + y), placement.InstanceOffsetX ?? 0, placement.InstanceOffsetY ?? 0))
             {
                 lights.Add(CarriedLightRules.ToLight(new CarriedLight(checked(local.Chart.OriginX + x), checked(local.Chart.OriginY + y),
-                    placement.InstanceOffsetX ?? 0, placement.InstanceOffsetY ?? 0, size)));
+                    placement.InstanceOffsetX ?? 0, placement.InstanceOffsetY ?? 0, size)) with { Owner = TerrainCanvas.ActorSentinel });
                 frames.TryAdd(CarriedLightRules.ArtNumber, lighting.CarriedFrame!);
             }
             var poses = CritterPoses(_critterPosesLights);
@@ -486,7 +486,7 @@ public partial class TerrainViewerApp
                 if (carried.Size == CarriedLightSize.None || lighting.CarriedFrame is null || absent?.Contains(key) == true) continue;
                 var (cellX, cellY, offsetX, offsetY) = AreaCritterLights.Stand(carried.X, carried.Y, carried.OffsetX, carried.OffsetY, !carried.Lies && poses.TryGetValue(key, out var pose) ? pose : null);
                 if (!Near(cellX, cellY, offsetX, offsetY)) continue;
-                lights.Add(CarriedLightRules.ToLight(new CarriedLight(cellX, cellY, offsetX, offsetY, carried.Size)));
+                lights.Add(CarriedLightRules.ToLight(new CarriedLight(cellX, cellY, offsetX, offsetY, carried.Size)) with { Owner = key });
                 frames.TryAdd(CarriedLightRules.ArtNumber, lighting.CarriedFrame);
             }
             // ARC-RENDER-5795: the saved light of a visitor stands on its body; one whose light ART the shown map did not load is left out.

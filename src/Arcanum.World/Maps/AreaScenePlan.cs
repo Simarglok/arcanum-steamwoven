@@ -33,6 +33,9 @@ public sealed record AreaDrawCommand(AreaVisualKey Visual, AreaFrameKey Frame, A
     /// beneath it; transparent pixels leave it unchanged.</summary>
     public bool Multiply { get; init; }
 
+    /// <summary>The colour is taken off what lies beneath, down to black (blit <c>0x20</c>): an object's shadow (<see cref="AreaObjectShadows"/>).</summary>
+    public bool Subtract { get; init; }
+
     /// <summary>ARC-RENDER-4992: the screen offset a moved body has left inside its present cell (the object's current pixel offsets, fields 3 and 4, on top of the visual's own),
     /// the sample point of its light (<see cref="AreaLocalLighting.Body(AreaDrawCommand, AreaAmbientChannel, AmbientPair, bool)"/>); 0 for a body at its T0 place.</summary>
     public int StepOffsetX { get; init; }
@@ -64,7 +67,7 @@ public sealed record AreaDrawCommand(AreaVisualKey Visual, AreaFrameKey Frame, A
 
     /// <summary>True when the drawn pixels are not the source pixels over the destination (any blend, constant alpha
     /// or wading); pixel observations that expect source pixels skip such commands.</summary>
-    public bool Blended => Additive || Multiply || Alpha != 255 || WadeRows > 0;
+    public bool Blended => Additive || Multiply || Subtract || Alpha != 255 || WadeRows > 0;
 }
 
 /// <summary>ARC-RENDER-022: one roof block and the command that draws its frame (drawn after every body, when the block is
@@ -587,10 +590,14 @@ public sealed class AreaUprightOrder
         _bodies = commands.Where(command => command.Phase == 4).OrderBy(command => command.MapY)
             .ThenBy(command => command.MapX).ThenBy(command => command.SecondRank).ThenBy(command => command.FirstRank)
             .ThenBy(command => command.Identity?.Kind).ThenBy(command => command.Identity?.SourceIndex).ThenBy(command => command.Identity?.Offset).ToArray();
+        BodyDestinations = Array.ConvertAll(_bodies, command => command.Destination);
     }
 
     /// <summary>ARC-RENDER-3417: the destination of each body in this order, for an index that answers which bodies a view may meet.</summary>
-    public IReadOnlyList<TerrainRect> BodyDestinations => Array.ConvertAll(_bodies, command => command.Destination);
+    public IReadOnlyList<TerrainRect> BodyDestinations { get; }
+
+    /// <summary>Whether the body at an index of this order is drawn from the art of a critter, a monster or a unique NPC.</summary>
+    public bool IsCritter(int index) => _bodies[index].ArtClass is 2 or 12 or 13;
 
     public IReadOnlyList<AreaDrawCommand> With(ActorDiagnosticPlacementInput placement, ActorDiagnosticDrawCommand actor, AreaObjectKey actorIdentity)
         => With(placement, actor, actorIdentity, _bodies);
