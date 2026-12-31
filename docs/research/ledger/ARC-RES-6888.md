@@ -36,7 +36,7 @@ state, **G** a gap that writes different state.
 - **G3** [#6893](https://github.com/Simarglok/arcanum-steamwoven/issues/6893): the inventory of a follower that fights, flees or is busy opens. Met in any fight with a companion, by the menu and by the arrows of the exchange window.
 - **G4** [#6894](https://github.com/Simarglok/arcanum-steamwoven/issues/6894): a reply to an NPC that can no longer speak still runs its action. Met when the partner of a talk falls before the reply is clicked; the world goes on during a talk.
 - **G5** [#6895](https://github.com/Simarglok/arcanum-steamwoven/issues/6895): the hero does not say the order of a key or of the menu.
-- **G6** [#6900](https://github.com/Simarglok/arcanum-steamwoven/issues/6900): an NPC in a talk with the hero still says lines to others. Met when somebody attacks the partner of a talk.
+- **G6** [#6900](https://github.com/Simarglok/arcanum-steamwoven/issues/6900): an NPC in a talk with the hero still says lines to others. Met when the partner of a talk flees from or surrenders to another attacker.
 
 The gaps were found by reading both sides; none was reproduced in a running game. The rule modes: G1, G2, G4 and G6 are the same in both. In G3 the
 original also stops the follower's low runs each time it draws the menu, and in G5 it shows the `#` of the preset texts; the issues leave both to
