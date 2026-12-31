@@ -27,6 +27,8 @@ public sealed class HeroRequestsTests
         public bool IdleRestart() { if (Restart is null) return false; Calls.Add("restart"); State = Restart(State); return State.HoldsFidget; }
         public void WriteFacing(int rotation) => Calls.Add("write " + rotation);
         public bool Walking;
+        public Action? Steering;
+        public void EndSteering() => Steering?.Invoke();
         public bool EndHeldWalk() { Calls.Add("end held walk"); return Walking; }
         public HeroClickFacts Click = new(true, false, false, false, false, HeroClickTarget.Critter);
         public bool TalkStarts = true;
@@ -51,6 +53,37 @@ public sealed class HeroRequestsTests
         public bool StartThrow(string item, CellCoord tile, AreaObjectKey? pressed) { Calls.Add($"throw {item} {tile.X},{tile.Y}"); return TalkStarts; }
         public bool StartUseItem(string item, string target, bool run, bool noWalk, bool skill) { Calls.Add($"use-item {item} {target} run={run} nowalk={noWalk}{(skill ? " skill" : "")}"); return TalkStarts; }
         public bool StartUseItemOnTile(string item, CellCoord tile, bool run) { Calls.Add($"use-item-tile {item} {tile.X},{tile.Y} run={run}"); return TalkStarts; }
+    }
+
+    [TestMethod]
+    public void AnOrderOfThePlayerEndsTheSteeringAndTheSticksOwnRequestsAndRefusedOnesDoNot()
+    {
+        CellCoord tile = new(12, 10);
+        int Ends(HeroRequest request, Action<Hero>? with = null)
+        {
+            var (hero, ends) = (new Hero(), 0);
+            with?.Invoke(hero);
+            hero.Steering = () => ends++;
+            new HeroRequestHost(hero).Apply(request);
+            return ends;
+        }
+        foreach (var order in new HeroRequest[] { new WalkRequest(tile, false), new StopRequest(null), new ObjectClickRequest("npc"), new ThrowRequest("knife", tile, null), new ThrowRequest("knife", tile, Foe),
+            new PickPocketRequest("npc", "coin", false), new LockpickRequest("door", "pick"), new UseItemRequest("salve", "npc", false, false), new UseItemOnTileRequest("mine", tile) })
+        {
+            Assert.AreEqual(1, Ends(order), $"{order}");
+            if (order is not WalkRequest) Assert.AreEqual(0, Ends(order, hero => (hero.State, hero.Click) = (hero.State with { Active = false }, hero.Click with { HeroActive = false })), $"a hero who cannot act: {order}");
+        }
+        foreach (var other in new HeroRequest[] { new WalkRequest(tile, false, Held: true, Runs: true), new WalkRequest(tile, false, Repeat: true), new WalkRequest(tile, false, Shift: true), new ReleaseWalkRequest(),
+            new FaceRequest(tile), new OpenDoorRequest("door"), new CastRequest(1, null) }) Assert.AreEqual(0, Ends(other), $"{other}");
+        Assert.AreEqual(0, Ends(new StopRequest(null), hero => hero.State = hero.State with { HighestRunPriority = 4 }), "a stop that is refused");
+    }
+
+    [TestMethod]
+    public void InARoundThePressOnAnObjectIsAskedAfterTheSticksWalkEnded()
+    {
+        var hero = new Hero { State = new(new CellCoord(10, 10), 5, true, 2, true, true, true) };
+        hero.Steering = () => hero.State = hero.State with { HighestRunPriority = 0, HasMainRun = false };
+        Assert.AreEqual(HeroRequestOutcome.Done, new HeroRequestHost(hero).Apply(new ObjectClickRequest("npc")).Outcome);
     }
 
     [TestMethod]

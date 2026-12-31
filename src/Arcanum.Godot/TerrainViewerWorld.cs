@@ -539,7 +539,7 @@ public partial class TerrainViewerApp
         _worldGate.ObserveCompleteFrame(_worldFocused, WorldModal || WorldUiFocus || _worldLifecycleSession is not null, complete, neutral);
         if (!wasOpen || !_worldGate.IsOpen || _readyActorPlan is null || _readyMode is null)
         {
-            AdvanceWorldGrid(default);
+            HeroAdapter.Stick.Seen(controllers.Aggregate(default(Vec2), (sum, raw) => sum + Vec2.CircularDeadzone(raw.LeftStick, context.ActorDeadzone))); AdvanceWorldGrid(default);
             // ARC-DEV-200 (SA44): the view scrolls in the dialog's mode, which the hero's input gate is closed for. Only a modal window closes the
             // gate here for this purpose: a gate waiting for a neutral frame, a lifecycle session or a transfer keeps the camera still.
             if (context.ScrollUnderModal && _worldLifecycleSession is null && !AreaTransferPending && _readyActorPlan is not null && _readyMode is not null) ScrollGameViewUnderWindow(intents);
@@ -553,7 +553,7 @@ public partial class TerrainViewerApp
         if (!double.IsFinite(pan.X) || !double.IsFinite(pan.Y)) { QuarantineWorld(sticksGoOn: false); return; }
         try
         {
-            AdvanceWorldGrid(actor, _pad.StickRuns(intents.Max(intent => intent.StickTilt)));
+            AdvanceWorldGrid(HeroAdapter.Stick.Heard(actor, intents.Max(intent => intent.StickTilt)), _pad.StickRuns(intents.Max(intent => intent.StickTilt)));
             var triggerHeld = context.TriggersZoom && controllers.Where(raw => raw.DeviceId == active)
                 .Any(raw => InputStateReducer.EffectiveTrigger(raw.LeftTrigger) > 0 || InputStateReducer.EffectiveTrigger(raw.RightTrigger) > 0);
             // Zoom-only is neither pan nor a neutral opportunity to arm Manual

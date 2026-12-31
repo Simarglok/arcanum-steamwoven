@@ -91,6 +91,54 @@ public partial class ViewerToolsApp
         Require(State().Phase == MovementPhase.Settled && !Interrupted() && Over(), "he stands when the stick is let go");
         Case("stick-takeover");
 
+        // A click while the stick is held takes him from it: he walks to the click, whenever the stick is let go, and round the blocker as after any click; a shake of the stick is no turn.
+        foreach (var after in (int[])[0, 1, 4, 400])
+        {
+            Prepare(); Stick(true, Key.S, Key.D); Run(8);
+            Require(_stickHeld && !Over(), "the stick walks him before the click: " + Walk());
+            Click(new(8, 5)); events.Clear();
+            Require(!_stickHeld && HeroWalkGoal == new CellCoord(8, 5), "the click takes him from the stick: " + Walk());
+            for (var i = 0; i < after && !(Over() && State().Phase == MovementPhase.Settled); i++) { level = StickLevel(i % 2 == 0 ? new(.9, .5) : new(.5, .9)); Run(1); }
+            if (after == 400) { Settled(new(8, 5), "the click under a held stick"); Run(30); Settled(new(8, 5), "the stick stays silent after he arrived"); }
+            Stick(false, Key.S, Key.D); Finish();
+            Settled(new(8, 5), $"the stick let go {after} frames after the click");
+            Require(!Interrupted(), "the step under way at the click ended");
+        }
+        Case("click-before-stick-release");
+
+        // The stick walks him again when it turns to another direction while it is still held, and when it is pushed anew.
+        foreach (var turns in (bool[])[true, false])
+        {
+            Prepare(); Stick(true, Key.S, Key.D); Run(8); Click(new(14, 5)); Run(4);
+            Stick(false, Key.S, Key.D); if (!turns) Run(1);
+            Require(!_stickHeld && HeroWalkGoal == new CellCoord(14, 5), "he walks to the click: " + Walk());
+            Stick(true, Key.W, Key.A); Run(1);
+            Require(_stickHeld && HeroWalkGoal != new CellCoord(14, 5), $"the stick takes over again, turned while held {turns}: " + Walk());
+            Stick(false, Key.W, Key.A); Finish();
+            Require(State().CommittedCell != new CellCoord(14, 5), "and its release ends its own walk");
+        }
+        Case("stick-after-click");
+
+        // A mouse button is held and repeats its press; the stick pushed after it takes him, and the button repeats no more, also when the stick is let go.
+        Prepare();
+        try
+        {
+            var under = (AreaWorldScreenForSelfTest(new(14, 5)), false);
+            HeldMouseForSelfTest(true, 10_000, under);
+            NoteLeftPress(); WorldRouteClick(under.Item1);
+            HeldMouseForSelfTest(true, 10_251, under); Run(1);
+            Require(_heldRepeats > 0 && HeroWalkGoal == new CellCoord(14, 5), "the held button repeats its press: " + Walk());
+            var repeats = _heldRepeats;
+            // One more is due in the very frame the push begins in.
+            HeldMouseForSelfTest(true, 10_502, under); Stick(true, Key.S, Key.D); Run(1);
+            Require(_heldRepeats == repeats + 1 && _stickHeld, "the push that begins is later than the repeat of its frame");
+            for (var ms = 10_753UL; ms < 11_600; ms += 251) { HeldMouseForSelfTest(true, ms, under); Run(1); Require(_heldRepeats == repeats + 1 && _stickHeld && HeroWalkGoal != new CellCoord(14, 5), "the stick steers him alone: " + Walk()); }
+            Stick(false, Key.S, Key.D); Run(1); HeldMouseForSelfTest(true, 12_000, under); Run(12);
+            Require(_heldRepeats == repeats + 1 && Over() && State().Phase == MovementPhase.Settled, "he stands, the button still down: " + Walk());
+        }
+        finally { HeldMouseForSelfTest(null, null, null); NoteLeftRelease(); }
+        Case("stick-over-held-button");
+
         // The palette (a quarantine) stops the route; the started step ends at its cell centre.
         Prepare(); Click(new(14, 1)); Run(6);
         var stepping = State().Segment ?? throw new InvalidOperationException("AREA route: palette case needs a step in progress");

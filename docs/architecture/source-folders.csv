@@ -278,6 +278,7 @@ World,ShownCastMap.cs,Magic
 World,SizedFilter.cs,Maps
 World,StaticSceneryScenePlan.cs,Maps
 World,StickDoorPush.cs,Locks
+World,StickSilence.cs,Goals
 World,TerrainCachePolicy.cs,Rendering
 World,TerrainLoad*.cs,Maps
 World,TerrainScenePlan.cs,Maps
