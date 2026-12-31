@@ -134,6 +134,20 @@ public sealed class StationaryLightField
     public IReadOnlyList<(StationaryLight Light, TerrainRect Rect)> PlacementsAt(IReadOnlyDictionary<int, LightPose>? poses) =>
         poses is null || poses.Count == 0 ? Placements : PatchPoses(poses);
 
+    /// <summary>Gives <paramref name="found"/> each light that casts shadows and whose anchor lies in <paramref name="view"/> or up to <paramref name="reach"/> pixels around it, with the anchor of its loaded place and its tint.</summary>
+    public void ShadowLights(AmbientPair pair, TerrainRect view, int reach, Action<StationaryLight, TerrainPoint, AmbientColor> found)
+    {
+        ArgumentNullException.ThrowIfNull(found);
+        for (var index = 0; index < _placements.Length; index++)
+        {
+            var light = _placements[index].Light;
+            if ((light.Flags & (StationaryLightFlags.Off | StationaryLightFlags.Dark | StationaryLightFlags.NoShadow)) != 0) continue;
+            long x = (long)_tiles[index].X + light.OffsetX + 40, y = (long)_tiles[index].Y + light.OffsetY + 20;
+            if (x < (long)view.X - reach || y < (long)view.Y - reach || x >= (long)view.X + view.Width + reach || y >= (long)view.Y + view.Height + reach) continue;
+            found(light, new((int)x, (int)y), Tint(light, pair));
+        }
+    }
+
     // Only the animated lights have poses: copy the loaded placements and replace those.
     private IReadOnlyList<(StationaryLight Light, TerrainRect Rect)> PatchPoses(IReadOnlyDictionary<int, LightPose> poses)
     {

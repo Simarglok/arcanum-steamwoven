@@ -16,11 +16,23 @@ public sealed record SceneRuleProfile
     /// </summary>
     public bool FlatWadingShowsLowestRowsOnly { get; init; }
 
+    /// <summary>
+    /// Ledger R6237-3 (an idea of the original nobody can reach, the owner's rule of 2026-12-30): lamps, fires and carried lights cast shadows of the critters near them only with <c>shadows=1</c> in <c>arcanum.cfg</c>, which is 0 and which no
+    /// window of the game offers. So each critter has the one round shadow. Steamwoven has the shadows of the lights as well.
+    /// </summary>
+    public bool LightsCastNoShadows { get; init; }
+
+    /// <summary>
+    /// Ledger R6237-6 (doubtful behaviour, the owner's rule of 2026-12-27): the shadow builder 0x4D9B20 makes none for a concealed critter but leaves the one it had, so a critter that hides after it was drawn keeps its last shadow. Steamwoven takes it
+    /// away.
+    /// </summary>
+    public bool ConcealedCritterKeepsShadow { get; init; }
+
     /// <summary>The original with every recorded fix; the default setting.</summary>
     public static readonly SceneRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
-    public static readonly SceneRuleProfile Original = new() { Name = "original", FlatWadingShowsLowestRowsOnly = true };
+    public static readonly SceneRuleProfile Original = new() { Name = "original", FlatWadingShowsLowestRowsOnly = true, LightsCastNoShadows = true, ConcealedCritterKeepsShadow = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<SceneRuleProfile> All { get; } = [Steamwoven, Original];

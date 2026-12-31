@@ -41,7 +41,7 @@ public static class AreaEyeCandyLights
     }
 
     /// <summary>The sector light the live light stands for at a world cell and screen offsets (ART class 9 of the entry's number, frame 0, flags 0x20, the entry's colour); <paramref name="owner"/> is
-    /// the object's key (null for the hero, which is no map object).</summary>
+    /// the object's key (the hero's own mark for the hero, which is no map object).</summary>
     public static StationaryLight ToLight(EyeCandyLight light, long cellX, long cellY, int offsetX, int offsetY, AreaObjectKey? owner)
     {
         var sector = new AreaSectorCoordinate(cellX >> 6, cellY >> 6).Packed;

@@ -49,7 +49,7 @@ public static class AreaMapStreamPolicy
 
 /// <summary>
 /// ARC-DEV-4446 (viewer rules S2c): the streamed main map's window state, kept out of the viewer so the viewer and the quest kit's walk keep it alike: the centre sector of the shown window (null for a map
-/// shown whole), the sector whose window failed, the far route goal and the moves published. A load of another whole map drops the state; a window move keeps the far goal until the arrival resumes it.
+/// shown whole), the sector whose window failed, the far route goal and the moves published. A load of another map drops the state; a window move keeps the far goal until the arrival resumes it.
 /// </summary>
 public sealed class AreaMapWindow
 {
@@ -63,11 +63,14 @@ public sealed class AreaMapWindow
 
     public int Moves { get; private set; }
 
-    /// <summary>A load is published: its window centre, or null for a whole map, which drops the failed sector, the far goal and the moves.</summary>
-    public void Show(AreaSectorCoordinate? centre)
+    private int? _map;
+
+    /// <summary>A load of <paramref name="map"/> is published: its window centre, or null for a whole map. A whole map and another map drop the failed sector, the far goal and the moves.</summary>
+    public void Show(AreaSectorCoordinate? centre, int map)
     {
         Centre = centre;
-        if (centre is null) { FailedAt = null; FarGoal = null; Moves = 0; }
+        if (centre is null || _map != map) { FailedAt = null; FarGoal = null; Moves = 0; }
+        _map = map;
     }
 
     /// <summary>The sector whose window is to be loaded now for the actor at <paramref name="cell"/> (<see cref="AreaMapStreamPolicy.Decide"/>), or null; standing in the centre forgets a failed sector.</summary>

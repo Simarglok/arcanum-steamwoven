@@ -201,13 +201,13 @@ internal static class AreaMapLoadOperation
         return (overview, null);
     }
 
-    /// <summary>ARC-RENDER-024: the centre of the window a map opens as, or null when it loads whole. A map with more sector
-    /// files than <see cref="AreaMapPlans.MaxSectorFiles"/> opens as a window around the sector of the transfer's (or quick
+    /// <summary>ARC-RENDER-024: the centre of the window a map opens as, or null when it loads whole. A map that opens as
+    /// a window (<see cref="AreaMapPlans.OpensAsWindow"/>) does so as a window around the sector of the transfer's (or quick
     /// load's, or window move's) arrival, else the asked sector, else the sector of its map-list start tile (the new-game
     /// start of the main map: the map list's start tile, not <c>gameinit.mes</c>, whose start map and location are unused).</summary>
     internal static AreaSectorCoordinate? WindowCentre(ContentStack stack, WorldCatalog catalog, string mapName, TerrainViewerArguments arguments)
     {
-        if (catalog.Find(mapName) is not { } map || map.SectorFiles.Count <= AreaMapPlans.MaxSectorFiles) return null;
+        if (catalog.Find(mapName) is not { } map || !AreaMapPlans.OpensAsWindow(catalog, map)) return null;
         if (arguments.AreaMapArrival is null && arguments.AreaMapSector is { } asked) return asked;
         var tile = arguments.AreaMapArrival ?? MapList.Read(stack).Find(map.Name)?.Start ?? throw new InvalidOperationException("AREA_MAP_WINDOW_NO_START");
         var sector = WorldSectorCoordinate.Containing(tile);
@@ -413,13 +413,12 @@ public static class AreaMapWalk
 
 /// <summary>ARC-RENDER-027: the maps of a game folder's content stack the map census opens, in catalogue order: every
 /// catalogued map with its listing (<c>rules/maplist.mes</c>, the transfer destinations), its sector file count and its
-/// map-list start tile. Map mode opens a map with at least one sector file; a window (more than
-/// <see cref="AreaMapPlans.MaxSectorFiles"/>) also needs its map-list start.</summary>
+/// map-list start tile. Map mode opens a map with at least one sector file; a window
+/// (<see cref="AreaMapPlans.OpensAsWindow"/>) also needs its map-list start.</summary>
 public static class AreaMapCensus
 {
-    public sealed record Entry(string Name, bool Listed, int SectorFiles, WorldLocation? Start)
+    public sealed record Entry(string Name, bool Listed, int SectorFiles, WorldLocation? Start, bool Window)
     {
-        public bool Window => SectorFiles > AreaMapPlans.MaxSectorFiles;
         public bool Openable => SectorFiles > 0 && (!Window || Start is not null);
     }
 
@@ -440,6 +439,6 @@ public static class AreaMapCensus
         var catalog = WorldCatalog.Open(stack);
         var list = MapList.Read(stack);
         return catalog.Maps.Select(m => list.Status == MapListStatus.Read && list.Find(m.Name) is { } row
-            ? new Entry(m.Name, true, m.SectorFiles.Count, row.Start) : new Entry(m.Name, false, m.SectorFiles.Count, null)).ToArray();
+            ? new Entry(m.Name, true, m.SectorFiles.Count, row.Start, AreaMapPlans.OpensAsWindow(catalog, m)) : new Entry(m.Name, false, m.SectorFiles.Count, null, AreaMapPlans.OpensAsWindow(catalog, m))).ToArray();
     }
 }

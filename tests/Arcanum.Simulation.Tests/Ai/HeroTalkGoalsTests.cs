@@ -39,6 +39,7 @@ public sealed class HeroTalkGoalsTests
 
         public AiStepBlock Block = AiStepBlock.Clear;
         public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => Block;
+        public bool StepsHeld => Block == AiStepBlock.Held;
         public bool Refuses, Unpaid;
         bool IAiHeroWalkWorld.StepUnpaid => Unpaid;
         public CellCoord? RefusedCell;
@@ -567,6 +568,18 @@ public sealed class HeroTalkGoalsTests
         var near = new World { Npc = new(11, 10), Range = 1 };
         Drive(NoWalk(UseRun()), near);
         Assert.AreEqual(0, near.GuardEnds, "in reach");
+    }
+
+    [TestMethod]
+    public void AHeldHerosWayToAThingEndsAndTheHostHearsOfTheGuard()
+    {
+        foreach (var run in new[] { UseRun(), UseRun(GoalType.UseContainer), PickupRun(), UseRun(GoalType.Talk) })
+        {
+            var w = new World { Npc = new(16, 10), Range = 1, Block = AiStepBlock.Held };
+            var (last, _) = Drive(run, w);
+            Assert.AreEqual((AiRunEnd.EndStep, AiExecutorReason.StepHeld, 1), (last.End, last.Reason, w.GuardEnds), run.Bottom.Goal.ToString());
+            Assert.IsFalse(w.Log.Any(l => !l.StartsWith("plan", StringComparison.Ordinal)), string.Join(", ", w.Log));
+        }
     }
 
     [TestMethod]

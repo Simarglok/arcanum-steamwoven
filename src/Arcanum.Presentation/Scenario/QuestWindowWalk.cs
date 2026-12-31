@@ -36,7 +36,7 @@ public sealed class QuestWindowWalk
 
     private QuestWindowWalk(TerrainViewerArguments arguments, GameSessionOwner session, TerrainLoadResult load)
     {
-        _arguments = arguments; _shown = arguments; Session = session; _window.Show(load.AreaMapWindowCentre ?? throw new InvalidOperationException("QUEST_NOT_A_WINDOW_MAP"));
+        _arguments = arguments; _shown = arguments; Session = session; _window.Show(load.AreaMapWindowCentre ?? throw new InvalidOperationException("QUEST_NOT_A_WINDOW_MAP"), load.Area!.Snapshot.RuntimeMap);
     }
 
     /// <summary>The game session carried across every window move.</summary>
@@ -90,7 +90,7 @@ public sealed class QuestWindowWalk
     {
         var area = load.Area!; var steps = load.AreaStepSnapshot!;
         _actor.Configure(steps, SimulationTime.At(Frames), chart: area.Plan.Chart, start: area.Plan.Chart.ToChart(at), facing: facing);
-        _window.Show(load.AreaMapWindowCentre ?? Centre);
+        _window.Show(load.AreaMapWindowCentre ?? Centre, area.Snapshot.RuntimeMap);
         WriteLocation();
     }
 
