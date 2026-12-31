@@ -51,7 +51,7 @@ public sealed class AreaCreationEditor : IDisposable
     public bool Disposed { get; private set; }
 
     /// <summary>The sheet of the draft's hero (the values the presses change), or null when it does not show.</summary>
-    public AreaCharacterSheetView? Sheet() => AreaCharacterSheet.Build(Draft).View;
+    public AreaCharacterSheetView? Sheet() => AreaCharacterSheet.Build(Draft, AreaWornIdentity.Marked(Draft)).View;
 
     public AreaStatsPageView? Stats() => AreaStatsPage.Build(Draft);
 

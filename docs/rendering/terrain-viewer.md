@@ -1981,10 +1981,10 @@ area (exterior, cave and `--area-map`). It shows what the original sheet of the 
 - the eight derived stats (carry weight, damage bonus, AC adjustment, speed, heal rate, poison recovery, reaction
   modifier, max followers) at their effective value; max followers is the party rules' value (`QueryHeroPartySide`), with
   the follower the stat getter (0x4B0490, ledger AP4) adds at Persuasion training Expert or Master (ARC-COMBAT-5702);
-- the five resistances (normal, magick, fire, poison, electrical) clamped to 0..95: worn armour and the constitution
-  bonus to poison `5 × (CN − 4)` only. **Partial:** the session has no base resistance field, effect changes of
-  resistances (a half-orc's +10 poison, a half-ogre's +10 normal) are inert in the session, and every worn item counts as
-  identified.
+- the five resistances (normal, magick, fire, poison, electrical) in the display form of the original (0x43D6D0, ledger
+  [R6865-1](../research/ledger/ARC-UI-6865.md)), which the armour rating of the inventory's doll reads too: the stored
+  values, the worn armour, the constitution's bonus to poison `5 × (CN − 4)` and the effects, 0 to 95. A magickal item
+  that is not identified adds only its plain part.
 
 The sheet opens from the world only (no palette, dialog, inventory window or UI focus), never for a dead hero (the
 original refuses it) and only with `--hero` (without a hero the status line says so). Like the inventory window it is
@@ -2179,14 +2179,14 @@ the creation editor keeps its draft's snapshot until the game starts).
 **NPC sheet (ARC-UI-088, ledger [CHW24](../research/ledger/character.md#character-sheet-original-look-arc-ui-075)):** the dialog reply action c-e ends the talk and
 opens the speaker's character sheet in the original's mode 2 (`Godot/TerrainViewerAreaNpcSheet.cs`, `src/Arcanum.World/Character/AreaNpcSheet.cs`): the same window over the NPC's
 values (name, level, points, experience to the next level from its stored experience, the eight stats with the colour of its effects, the stats and derived stats as
-the fight reads them, `GameSessionOwner.Levelled`, ARC-COMBAT-5647, stored resistances with the constitution bonus under the NPC's effect list (the session's, else the map data's; the Magick line shows the `resistmagic` changes too, ARC-UI-1145), hit points and fatigue from its life, skills under the same effect list and poison (ARC-COMBAT-5703), spell book and tech degrees), no +
+the fight reads them, `GameSessionOwner.Levelled`, ARC-COMBAT-5647, the resistances in the same display form as the hero's, with the armour the NPC wears now and no limit of 0 to 95 for a monstrous one (ledger [R6865-1](../research/ledger/ARC-UI-6865.md)), under its effect list (the session's, else the map data's), hit points and fatigue from its life, skills under the same effect list and poison (ARC-COMBAT-5703), spell book and tech degrees), no +
 or − on any page (`ReadOnly` of the art view and pages), the next spell grey, no editor snapshot, no pause; a monstrous NPC shows no race or gender. The sheet is the
 talk's moment: the session's later changes do not rebuild it. A release in the close rectangle or `C` closes it, the dialog does not resume, and the next `C`
 opens the hero's sheet. The scheme page is built (ARC-UI-1742, below): the NPC's scheme name shows and the list scrolls, the rows answer nothing (ALP7). The portrait slot is built (ARC-UI-1791, CHW25): a follower the hero leads shows its stored portrait, any other NPC its icon (critter flags, else its race), the hero's slot is its portrait and the age line stands under the race and gender for the hero only. The follower arrows are built
 (ARC-UI-3364, ledger CHW28): arts 827 and 828 beside the portrait and name block when the hero leads the shown NPC and has another follower in his array; a release opens the sheet of the previous or next one on the skills page,
 without a sound; over the kit's background they are the kit faces `plate.followercycleleft` / `plate.followercycleright` (the arts' own frames when a face is missing). In the places of the skills page's absent + and − the original shows the plain domes its page art 29 paints; the kit's page sheet has black
-sockets there, so the viewer cuts the eight domes out of the page's own art and puts each on its socket (ARC-UI-5500, `AreaSheetPlainDomes`; no kit part); the slots of the technology and spells pages are empty in the original too. Not built: the NPC's worn
-armour in its resistances; the item windows `ii` and `ri` of the same reply family stay blocked. Known gaps: a stat's colour counts every effect of the NPC (the
+sockets there, so the viewer cuts the eight domes out of the page's own art and puts each on its socket (ARC-UI-5500, `AreaSheetPlainDomes`; no kit part); the slots of the technology and spells pages are empty in the original too. Not built:
+the item windows `ii` and `ri` of the same reply family stay blocked. Known gaps: a stat's colour counts every effect of the NPC (the
 hero's excludes its innate race, background, class and gender causes, which the session's NPC record does not keep); the experience to the next level uses the
 experience stored in the map file against the session's level (a follower the session levelled after the file was written shows an inflated figure); the
 spell hover texts read the hero's spell book; without the player's game folder the plain fallback panel draws its + and − inert; a stored primary stat above the

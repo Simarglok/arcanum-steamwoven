@@ -914,7 +914,7 @@ public sealed class AreaAiFollowerTests
         {
             var fields = scene.Combat.Fields(npc) ?? throw new AssertFailedException("no fields");
             var loaded = AreaAdvancement.Npc(session, npc, fields, _ => null) ?? throw new AssertFailedException("no sheet");
-            Assert.AreEqual(host.AlignmentOf(npc)!.Value / 10, AreaNpcSheet.Build(session, "npc", fields, loaded, null, null, AreaHoverIndex.TextProfile)!.View.Alignment, npc);
+            Assert.AreEqual(host.AlignmentOf(npc)!.Value / 10, AreaNpcSheet.Build(session, "npc", fields, loaded, null, null, null, AreaHoverIndex.TextProfile)!.View.Alignment, npc);
         }
         Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, enemy, companion).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, session.WaitParty(session.Version, enemy, host.LeaderWaitFacts(enemy)).Disposition);

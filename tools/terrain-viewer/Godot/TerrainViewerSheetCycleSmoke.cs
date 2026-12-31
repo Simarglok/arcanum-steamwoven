@@ -75,6 +75,9 @@ public partial class ViewerToolsApp
                 if (art is null) { art = _sheetPanel!._artView!; art.SoundRequested += Heard; }
                 return art.CycleShown;
             }
+            // The shown sheet and the doll read the same worn items: 0x43D6D0 in its display form.
+            bool ReadsAsTheDoll(SessionDollRatings? doll) => doll?.Detail is { } rated
+                && art!.ViewForSelfTest()!.Resistances.Select(line => line.Value).SequenceEqual([rated.Normal, rated.Magic, rated.Fire, rated.Poison, rated.Electrical]);
             Vector2 At(bool next) { var (_, x, y) = AreaCharacterSheetArtLayout.Cycle(next); return art!.PointForSelfTest(x + 6, y + 9.5); }
             // ARC-DEV-3746: no frame between the press and the release, so no press is held in the GUI across a frame.
             async Task ClickAsync(Vector2 press, Vector2 release)
@@ -85,6 +88,12 @@ public partial class ViewerToolsApp
             }
 
             // 1. Every follower's sheet has the arrows, and both directions walk the party's order and wrap.
+            Require(order.Any(entity => _combatHost!.Worn(session, entity)!.Any(item => item.Fields.Armor is { } armor && armor.ResistanceAdjustment.Any(value => value != 0))), "a follower wears armour with a resistance");
+            foreach (var entity in order)
+            {
+                await OpenAsync(entity);
+                Require(ReadsAsTheDoll(_combatHost!.DollRatings(session, entity)), $"the resistances of {entity}'s sheet are its doll's: {string.Join(' ', art!.ViewForSelfTest()!.Resistances)}");
+            }
             Require(await OpenAsync(order[0]), "a follower with another one has the arrows");
             var visited = 0;
             foreach (var next in new[] { true, false })
@@ -140,6 +149,8 @@ public partial class ViewerToolsApp
             EndSheet();
             OpenSheet();
             Require(SheetOpen && _sheetNpc is null && !art!.CycleShown && !art.ReadOnly, "the hero's sheet has no arrows");
+            await Frames(1);
+            Require(ReadsAsTheDoll(_combatHost!.HeroDollRatings(session)), "the resistances of the hero's sheet are its doll's");
             EndSheet();
             GD.Print("ARC-UI-3364 native-smoke sheet-cycle PASS " + System.Text.Json.JsonSerializer.Serialize(new { Followers = order.Length, Switches = visited }));
         }

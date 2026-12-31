@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Session;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -50,13 +51,13 @@ public sealed class AreaCombatHostIndexedWritesTests
         var guard = Entity(0);
         Assert.AreEqual(SessionCritterCombatFailure.None, host.Build(1, guard).Failure);
         Assert.AreEqual((8, 5), (host.Fields(guard)!.Critter!.BaseStats[0], host.Fields(guard)!.Object.Resistances[1]));
-        Assert.AreEqual((8, 5), (host.Critter(1, guard)!.Facts.Strength, host.Critter(1, guard)!.SheetResistances(8, 20).Damage.Fire), "built and cached before the write");
+        Assert.AreEqual((8, 5), (host.Critter(1, guard)!.Facts.Strength, host.Critter(1, guard)!.DisplayResistances(LifeState.Unharmed, 20, _ => true).Damage.Fire), "built and cached before the write");
         Write(session, guard, false, 0, 13);
         Write(session, guard, true, 1, 50);
         var fields = host.Fields(guard)!;
         Assert.AreEqual((13, 50), (fields.Critter!.BaseStats[0], fields.Object.Resistances[1]), "the written strength and fire resistance over the stored ones");
-        Assert.AreEqual((13, 50), (host.Critter(1, guard)!.Facts.Strength, host.Critter(1, guard)!.SheetResistances(8, 20).Damage.Fire), "the cached build follows a new write");
-        Assert.AreEqual((13, 50), (host.Critter(guard)!.Facts.Strength, host.Critter(guard)!.SheetResistances(8, 20).Damage.Fire), "by identity");
+        Assert.AreEqual((13, 50), (host.Critter(1, guard)!.Facts.Strength, host.Critter(1, guard)!.DisplayResistances(LifeState.Unharmed, 20, _ => true).Damage.Fire), "the cached build follows a new write");
+        Assert.AreEqual((13, 50), (host.Critter(guard)!.Facts.Strength, host.Critter(guard)!.DisplayResistances(LifeState.Unharmed, 20, _ => true).Damage.Fire), "by identity");
         Write(session, guard, false, 0, 14);
         Assert.AreEqual(14, host.Critter(1, guard)!.Facts.Strength, "a later write rebuilds again");
         // The session-less build alone (no session worn set): the written values follow a later write and an unchanged signature keeps the cached build.
@@ -76,7 +77,7 @@ public sealed class AreaCombatHostIndexedWritesTests
         var (plain, _) = Host(null);
         Write(session, guard, true, 1, 50);
         Assert.AreEqual(5, plain.Fields(guard)!.Object.Resistances[1]);
-        Assert.AreEqual(5, plain.Critter(1, guard)!.SheetResistances(8, 20).Damage.Fire);
+        Assert.AreEqual(5, plain.Critter(1, guard)!.DisplayResistances(LifeState.Unharmed, 20, _ => true).Damage.Fire);
 
         var (host, inventory) = Host(session);
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));

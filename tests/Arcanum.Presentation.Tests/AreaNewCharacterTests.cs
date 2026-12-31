@@ -413,7 +413,7 @@ public sealed class AreaNewCharacterTests
         Assert.AreEqual(200, editor.Sheet()!.Age);
         using var started = Session(hero);
         Assert.IsNull(creation.Apply(started, Aged));
-        Assert.AreEqual((200, 20), (AreaCharacterSheet.Build(started).View!.Age, started.QueryHeroStoredAge()));
+        Assert.AreEqual((200, 20), (AreaCharacterSheet.Build(started, _ => true).View!.Age, started.QueryHeroStoredAge()));
     }
 
     [TestMethod]
