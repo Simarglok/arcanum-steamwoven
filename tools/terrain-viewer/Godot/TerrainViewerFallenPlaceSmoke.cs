@@ -141,13 +141,13 @@ public partial class ViewerToolsApp
                 _canvas!.SetAreaMovingBodies(AreaMovingCommands());
                 var command = Drawn(row.Key).Single();
                 var transform = AreaDrawItem.RasterTransform(GetViewport()); var size = GetViewport().GetVisibleRect().Size;
-                bool found = false, opaque = false;
+                bool found = false, opaque = false, full = false;
                 for (var y = 0; y < (int)size.Y && !found; y += 2)
                     for (var x = 0; x < (int)size.X && !found; x += 2)
-                        if (AreaAlphaAt(command, AreaFrames(), transform, x, y) != 0) { opaque = true; found = AreaObjectAtScreen(new(x + .5f, y + .5f)) == row.Key; }
+                        if (AreaAlphaAt(command, AreaFrames(), transform, x, y) != 0) { opaque = true; found = AreaObjectAtScreen(new(x + .5f, y + .5f), mask: 0) == row.Key; full = found && AreaObjectAtScreen(new(x + .5f, y + .5f)) == row.Key; }
                 if (_hud is not null) _hud.Visible = hudWas;
                 _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
-                Require(opaque && found, $"{when}: the pointer finds {entity}: opaque={opaque}");
+                Require(opaque && found && full, $"{when}: the pointer finds {entity}: opaque={opaque} picture={found} full={full}");
                 Require(HoverIndex()!.Name(row.Key) is { Length: > 0 }, $"{when}: {entity} is named");
                 if (session.QueryNpcDeadByLife(entity)) Require(PressedInventoryTarget(row.Key) is { } target && target.Entity == entity, $"{when}: a press on {entity} searches it");
             }
