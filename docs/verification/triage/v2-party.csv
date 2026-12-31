@@ -1,0 +1,46 @@
+address,name,score,writes,reach,smoke,slice,row
+0x45D0C0,set faction,6,2,1,1,1,R6887-1
+0x4AA990,npc wait timeout,6,2,1,1,1,R6887-2
+0x4AC380,follower ai pass,6,2,2,0,1,R6887-3
+0x4C11D0,trade reaction change,6,2,1,1,1,R6887-4
+0x4C1D20,reputation add,6,2,1,1,1,R6887-5
+0x4C1E10,reputation remove,6,2,1,1,1,R6887-6
+0x45D110,faction same,5,1,2,1,1,R6887-7
+0x45DE90,join party,5,2,1,0,1,R6887-8
+0x45DFC0,leave party,5,2,1,0,1,R6887-9
+0x45E040,follower removal,5,2,1,0,1,R6887-10
+0x45E180,disband on destroy,5,2,0,1,1,R6887-11
+0x4AA7A0,npc wait,5,2,1,0,1,R6887-12
+0x4C10A0,conversation end reaction,5,2,1,0,1,R6887-13
+0x4C1500,reaction term,5,1,2,1,1,R6887-14
+0x4C1AC0,reputation reaction sum,5,1,2,1,1,R6887-15
+0x4C31A0,broadcast order handler,5,2,1,0,1,R6887-16
+0x4411C0,direct followers list,4,1,2,0,1,R6887-17
+0x441260,all followers list,4,1,2,0,1,R6887-18
+0x4ADB50,check leader,4,1,2,0,1,R6887-19
+0x45E3F0,follower count,3,1,1,0,1,R6887-20
+0x42BF40,follow range node,4,1,2,0,2,s2-1
+0x4AA0D0,area alert against a user,4,2,0,0,2,s2-2
+0x4AD800,can speak head,4,1,2,0,2,s2-3
+0x4C1CB0,reputation held,4,1,1,1,2,s2-4
+0x45D080,faction,3,0,2,1,2,s2-5
+0x45D290,origin,3,0,2,1,2,s2-6
+0x4C1020,conversation start reaction,3,1,1,0,2,s2-7
+0x4C1150,buy price reaction scale,3,1,1,0,2,s2-8
+0x4C3BE0,order preset,3,1,1,0,2,s2-9
+0x56A9D0,follower portrait menu,3,1,1,0,2,s2-10
+0x571950,typed order submit,3,1,1,0,2,s2-11
+0x4AAA60,ai parameters of an object,2,0,2,0,2,s2-12
+0x4C0C40,met before,1,0,1,0,2,s2-13
+0x4A8320,ai init,3,1,0,1,3,s3-1
+0x4C1620,reputation module load,3,1,0,1,3,s3-2
+0x4C1730,reputation table parse,3,1,0,1,3,s3-3
+0x4133B0,leave farewell line,2,0,1,1,3,s3-4
+0x413A90,follower leave refusal line,2,0,1,1,3,s3-5
+0x413BE0,follower acknowledgement line,2,0,1,1,3,s3-6
+0x413C90,follower cannot do line,2,0,1,1,3,s3-7
+0x414290,follower leader warning line,2,0,1,1,3,s3-8
+0x4C1BD0,reputation name,2,0,1,1,3,s3-9
+0x4C1F80,reputation greeting pick,2,0,1,1,3,s3-10
+0x4C2100,reputation greeting line,2,0,1,1,3,s3-11
+0x4C2C10,spoken orders table load,2,1,0,0,3,s3-12
