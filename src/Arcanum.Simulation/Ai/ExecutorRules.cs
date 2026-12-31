@@ -626,7 +626,15 @@ public static partial class AiExecutorRules
                 // The action frame: in reach → the hit step; out of reach → no hit, the action points are spent.
                 var hit = world.Tile(target) is not null && InReach(world.Reach(owner, target));
                 if (hit) world.Hit(owner, target);
+                if (hit && world.FireOnTiming(owner) is { } next) return new(Move.Next, 4, Delay: next.TestMs, Reason: AiExecutorReason.AttackHit);
                 return new(Move.Next, 3, Delay: Math.Max(goal.RestMs, 1), Reason: hit ? AiExecutorReason.AttackHit : AiExecutorReason.AttackOutOfReach);
+            case 4:
+                return FireOnNode(goal, world.FireOnTiming(owner), () =>
+                {
+                    if (!RealTimeCombatRules.FiresOn(world.InRound, world.SuppliedToFireOn(owner), world.BacksOff(owner), AttackPossible(world.AttackFacts(owner, target)))) return false;
+                    world.FireOn(owner, target);
+                    return true;
+                });
             default:
                 // The repeat test (0x429760) lets only a PC in combat mode with auto-attack go on; an NPC's goal ends after one attack.
                 return new(Move.Pop);

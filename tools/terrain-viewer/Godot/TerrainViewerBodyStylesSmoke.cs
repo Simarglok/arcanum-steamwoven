@@ -112,7 +112,7 @@ public partial class ViewerToolsApp
             Require(Drawn() is { Alpha: 255 } back && Math.Abs(Ratio(back) - plainRatio) < 0.05, "clearing translucent draws the body plain again");
 
             // ARC-INPUT-5724: over the opaque pixels of the full-size body, how many the pick answers for it outside and inside the half-size rectangle.
-            (int Outside, int Inside, int Opaque, Vector2? Point) Picks()
+            (int Outside, int Inside, int Opaque, Vector2? Point) Picks(ulong mask = 0)
             {
                 if ((AreaMovingCommands()?.FirstOrDefault(c => c.Identity == key) ?? HoverIndex()!.Bodies.FirstOrDefault(c => c.Identity == key)) is not { } whole) return default;
                 var transform = AreaDrawItem.RasterTransform(GetViewport()); var size = GetViewport().GetVisibleRect().Size; var half = AreaBodyStyleRules.Shrink(whole);
@@ -121,7 +121,7 @@ public partial class ViewerToolsApp
                 for (var x = Math.Max(0, (int)(transform.Origin.X + transform.X.X * whole.Destination.X)); x < Math.Min(size.X, transform.Origin.X + transform.X.X * (whole.Destination.X + whole.Destination.Width)); x++)
                 {
                     var p = new Vector2(x + .5f, y + .5f);
-                    var hit = _hud?.Rect.HasPoint(p) != true && AreaObjectAtScreen(p) == key;
+                    var hit = _hud?.Rect.HasPoint(p) != true && AreaObjectAtScreen(p, mask: mask) == key;
                     if (AreaAlphaAt(half, AreaFrames(), transform, x, y) != 0) { if (hit) inside++; continue; }
                     if (AreaAlphaAt(whole, AreaFrames(), transform, x, y) == 0) { Require(!hit, $"the pick finds the body at {p}, where neither size has a pixel"); continue; }
                     opaque++;
@@ -175,7 +175,7 @@ public partial class ViewerToolsApp
             // The screen pick still finds the hidden body; the pointer's target test (0x4F2D20) refuses it for the hover and every press, unless it sleeps (as in a bed).
             var over = PointOf() ?? new Vector2(-1, -1);
             Require(over.X >= 0, "the screen pick finds the hidden body by its pixels");
-            Require(Picks() is { Outside: 0, Inside: 0, Opaque: > 0 }, $"the target test refuses the hidden body everywhere ({Picks()})");
+            Require(Picks(AreaPointerPick.PressMask) is { Outside: 0, Inside: 0, Opaque: > 0 }, $"the target test refuses the hidden body everywhere ({Picks(AreaPointerPick.PressMask)})");
             Require(HoverOver(over) != key, "the hover does not name it");
             Write(entity, SessionObjectFlagField.Critter, SpellTargetObject.Sleeping, true);
             Require(AreaObjectAtScreen(over) == key && HoverOver(over) == key, "a hidden sleeper is pressed and named");

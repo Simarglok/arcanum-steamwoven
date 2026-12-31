@@ -26,6 +26,7 @@ Findings (each is an error, the exit code is 1 when there is one):
               the ledger (ARC-DEV-6036).
 * ``conflict`` a line of a page that starts with a merge-conflict marker (``<<<<<<<`` or ``>>>>>>>`` plus a space or the
               line end), outside fenced code (ARC-DEV-3220).
+* ``empty``   a page under ``docs/`` that has no text: 0 bytes or only white space (ARC-DEV-6508).
 * ``stale``   an entry of ``KNOWN_ORPHANS`` that no longer exists or is no longer an orphan, or of ``KNOWN_MISSING_SOURCES`` that
               counts more than the page names.
 * ``root-checks`` the root check block of ``AGENTS.md`` or of ``docs/workflow/toolchain.md`` is missing or differs from
@@ -337,6 +338,8 @@ def check(root: Path, files: list[str], known_orphans: tuple[str, ...] | None = 
     records = {page: texts[page] for page in pages if page in texts}
     problems += coverage_problems(records) + ledger_problems(records, LEDGER_AREA_LINES if known_orphans is None else 0)
 
+    problems += [f"{page}: empty: the page has no text" for page in pages
+                 if page.startswith("docs/") and page in texts and not texts[page].strip()]
     for page in pages:
         for number, line in enumerate(strip_fences(texts.get(page, "")).split("\n"), 1):
             if CONFLICT_MARKER.match(line):
@@ -467,6 +470,14 @@ def self_test() -> int:
         found = [line for line in check(root, walk_files(root), ()) if ": conflict:" in line]
         if [line.split(": conflict:")[0] for line in found] != ["docs/m.md:3", "docs/m.md:7"]:
             print("self-test: conflict markers wrong:", found)
+            return 1
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        _write(root, {"docs/README.md": "# Index\n\n[e](empty.md) [b](sub/blank.md) [f](full.md)\n", "docs/empty.md": "",
+                      "docs/sub/blank.md": " \n\t\n", "docs/full.md": "x\n", "tools/empty.md": ""})
+        found = check(root, walk_files(root), ())
+        if [line.split(": empty:")[0] for line in found] != ["docs/empty.md", "docs/sub/blank.md"]:
+            print("self-test: empty pages are wrong:", found)
             return 1
     texts = {"docs/a.md": "`src/A/X.cs` [x](../src/A/X.cs) src/A/Gone.cs:12 src/A/Gone.cs tools/lab.py\nhttps://host/blob/0123abc/src/A/Old.cs src/A/*.cs\n",
              "experiments/lab/README.md": "tools/run.sh tools/none.sh\n", "tools/test_x.py": "src/Invented.cs\n"}

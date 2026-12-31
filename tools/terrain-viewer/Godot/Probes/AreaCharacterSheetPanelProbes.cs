@@ -8,8 +8,9 @@ namespace Arcanum.TerrainViewer;
 /// <summary>ARC-DEV-4720: what the smoke stages and the self-test read from <see cref="AreaCharacterSheetPanel"/>; kept out of the player's game.</summary>
 internal static class AreaCharacterSheetPanelProbes
 {
-    /// <summary>The pointer has rested for <paramref name="milliseconds"/> since the motion just pushed, counted from the motion's own time and not from the clock (#6671), with no frame between (a frame can take the hover away). False when that is no rest yet, or none is waited for.</summary>
-    internal static bool RestForSelfTest(this AreaCharacterSheetPanel self, long milliseconds = PointerRest.RestMilliseconds) => self._pointerRest.MovedAt is { } moved && self.TellRest(moved + milliseconds);
+    /// <summary>The pointer has rested for <paramref name="milliseconds"/> since the motion just pushed (one poll finds the motion, the next one the rest), counted from the motion's own time and not from the clock (#6671), with no frame between (a frame can take the hover away). False when that is no rest yet, or none is waited for.</summary>
+    internal static bool RestForSelfTest(this AreaCharacterSheetPanel self, long milliseconds = PointerRest.RestMilliseconds)
+        => self._pointerRest.MovedAt is { } moved && (self.TellRest(moved) || self.TellRest(moved + milliseconds));
 
     /// <summary>ARC-UI-3035: the smoke shows the page of a tab as a click on the tab does.</summary>
     internal static void SelectTabForSelfTest(this AreaCharacterSheetPanel self, AreaSheetTab tab)

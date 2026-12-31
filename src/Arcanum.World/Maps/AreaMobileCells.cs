@@ -45,7 +45,7 @@ public static class AreaMobileCells
             if (list.Status != MapListStatus.Read || list.ByRuntime(runtimeMap) is not { } entry) return null;
             if (WorldCatalog.Open(stack) is not { } catalog || catalog.Find(entry.Name) is not { } map) return null;
             var cells = new Dictionary<string, CellCoord>(StringComparer.Ordinal);
-            if (map.SectorFiles.Count <= AreaMapPlans.MaxSectorFiles) return cells;
+            if (!AreaMapPlans.OpensAsWindow(catalog, map)) return cells;
             // The objects read before an aggregate issue keep their cells; a later one has none, and the resolver then says it found nothing.
             var mobiles = catalog.ReadMobiles(map);
             foreach (var item in mobiles.Objects)

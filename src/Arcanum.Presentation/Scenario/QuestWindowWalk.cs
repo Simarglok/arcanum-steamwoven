@@ -36,7 +36,7 @@ public sealed class QuestWindowWalk
 
     private QuestWindowWalk(TerrainViewerArguments arguments, GameSessionOwner session, TerrainLoadResult load)
     {
-        _arguments = arguments; _shown = arguments; Session = session; _window.Show(load.AreaMapWindowCentre ?? throw new InvalidOperationException("QUEST_NOT_A_WINDOW_MAP"));
+        _arguments = arguments; _shown = arguments; Session = session; _window.Show(load.AreaMapWindowCentre ?? throw new InvalidOperationException("QUEST_NOT_A_WINDOW_MAP"), load.Area!.Snapshot.RuntimeMap);
     }
 
     /// <summary>The game session carried across every window move.</summary>
@@ -90,7 +90,7 @@ public sealed class QuestWindowWalk
     {
         var area = load.Area!; var steps = load.AreaStepSnapshot!;
         _actor.Configure(steps, SimulationTime.At(Frames), chart: area.Plan.Chart, start: area.Plan.Chart.ToChart(at), facing: facing);
-        _window.Show(load.AreaMapWindowCentre ?? Centre);
+        _window.Show(load.AreaMapWindowCentre ?? Centre, area.Snapshot.RuntimeMap);
         WriteLocation();
     }
 
@@ -143,7 +143,7 @@ public sealed class QuestWindowWalk
         if (_window.Due(Cell) is not { } sector) return;
         var started = System.Diagnostics.Stopwatch.StartNew();
         var at = Cell;
-        var next = AreaMapWindow.Load(_shown, sector, at) with { DataRules = Session.Rules.Data };
+        var next = AreaRecordedPlaces.For(AreaMapWindow.Load(_shown, sector, at), Session);
         var load = AreaLoadOperation.Execute(Frames + 1, next, default);
         var loadMs = started.ElapsedMilliseconds;
         // The actor walks on while the window loads: the smoke's frame a second of wall time.
@@ -156,7 +156,7 @@ public sealed class QuestWindowWalk
         if (route is { Status: RouteFollowStatus.Following or RouteFollowStatus.Arrived, Target: { } target })
             goal = AreaMapStreamPolicy.HandOnGoal(_window.FarGoal, Grid.Chart.ToWorld(target), route.Status == RouteFollowStatus.Following);
         var facing = Grid.State.Facing; var from = Centre;
-        _shown = AreaMapWindow.Load(_shown, sector, now) with { DataRules = Session.Rules.Data };
+        _shown = AreaRecordedPlaces.For(AreaMapWindow.Load(_shown, sector, now), Session);
         Stand(load, now, facing);
         _window.FarGoal = null;
         var placed = Grid; var resumed = false;

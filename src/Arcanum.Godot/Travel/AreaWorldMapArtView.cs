@@ -189,6 +189,7 @@ public partial class AreaWorldMapArtView : Control
         AddChild(_note);
         AddChild(_chrome);
         _chrome.AddChild(_lensRing); // ARC-UI-3296: over the chrome's own draws (the frozen lens's fill)
+        AddChild(_faces);
         AddChild(_rings); // ARC-UI-5204: the Travel and compass buttons' kit faces, over the chrome that holds their art otherwise
         GetViewport().SizeChanged += Place;
         AreaGameBarPanel.InsetsChanged += Place;
@@ -361,6 +362,8 @@ public partial class AreaWorldMapArtView : Control
     private readonly AreaKitLensRingView _lensRing = new();
     // ARC-UI-5204: the Travel button (art 813) and the compass (139) from the kit, through the round-part layer (their pointer areas are the buttons' own).
     internal readonly AreaKitRoundPartsLayer _rings = new();
+    // The Zoom and Whole map buttons (arts 811, 812) from the kit: flat faces in the arts' own rectangles. (ARC-UI-6769)
+    internal readonly AreaKitFaceLayer _faces = new();
 
     /// <summary>ARC-UI-134 (WM141): the lens shows no game view while a journey runs: the executable's travel state (0x5615D0(2)) turns the view-window mode to its
     /// second kind (0x550DA0(2)), which fills the lens's rectangle black and draws art 198 over it; the end of the journey turns the live view on again.</summary>
@@ -1246,6 +1249,7 @@ public partial class AreaWorldMapArtView : Control
             canvas.DrawTexture(lens[0], new Vector2(lensX, lensY));
         }
         var rings = new List<AreaKitRoundPartsLayer.Item>();
+        var faces = new List<AreaKitFaceLayer.Item>();
         foreach (var button in Enum.GetValues<AreaWorldMapArtButton>())
         {
             if (!Shown(button)) continue;
@@ -1254,9 +1258,11 @@ public partial class AreaWorldMapArtView : Control
             var frame = AreaCharacterArtDraw.Frame(frames.Length, _pressed is not null, _pressed == button, _hovered == button);
             // ARC-UI-5204: a button with a kit face (the set holds its idle plate) is drawn by the round-part layer, the art's own frame otherwise.
             if (IsInsideTree() && AreaKitRingFaces.Face(art, frame, GetViewportRect().Size) is { } face && AreaKitRoundPartsLayer.KitItem(art, face, (x, y), 1f) is { } item) { rings.Add(item); continue; }
+            if (IsInsideTree() && AreaKitFlatFaces.Item(art, frame, new Rect2(x, y, frames[0].GetSize()), this) is { } flat) { faces.Add(flat); continue; }
             canvas.DrawTexture(frames[Math.Min(frame, frames.Length - 1)], new Vector2(x, y));
         }
         _rings.Show(rings);
+        _faces.Show(faces);
         // WM51: each box is filled black and its text written at its corner, in the white of the type 0 font with the shadow.
         if (_readoutPixel is { } pixel && _map is { } map)
         {

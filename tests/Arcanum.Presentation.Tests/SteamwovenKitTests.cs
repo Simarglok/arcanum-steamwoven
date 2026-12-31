@@ -987,7 +987,7 @@ public sealed class SteamwovenKitTests
         // The stone buttons under the followers' portraits; only the two scroll arrows have a pressed face. (ARC-UI-5960)
         int[] followers = [501, 502, 506, 507, 508, 509], still = [501, 502, 507, 509];
         Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(469));
-        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 503, 676, 677, 804, 805 }.Concat(icons).Concat(boxes).Concat(plates).Concat(wells).Concat(counters).Concat(followers).Concat(AreaMaintainBarLayout.ArtNumbers).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
+        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 503, 676, 677, 804, 805, 811, 812 }.Concat(icons).Concat(boxes).Concat(plates).Concat(wells).Concat(counters).Concat(followers).Concat(AreaMaintainBarLayout.ArtNumbers).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
         Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(289));
         // ARC-UI-3189: the maintain bar's slots and plugs, each its own part.
         CollectionAssert.AreEqual(new[] { "splslt1", "splslt2", "splslt3", "splslt4", "splslt5", "sp_plugged1", "sp_plugged2", "sp_plugged3", "sp_plugged4", "sp_plugged5" },
@@ -1009,6 +1009,9 @@ public sealed class SteamwovenKitTests
         // ARC-UI-5216: the reading window's book arrows have three states.
         foreach (var arrow in new[] { "plate.wrtnbooklarro", "plate.wrtnbookrarro" }) Assert.IsTrue(parts.ContainsKey(arrow + "_hover"), arrow);
         Assert.AreEqual(("plate.wrtnbooklarro", "plate.wrtnbookrarro"), (SteamwovenKitTable.FlatFaces[495].Part, SteamwovenKitTable.FlatFaces[496].Part));
+        // The world map's two buttons with a map beside the dome; the original has no hover frame of them. (ARC-UI-6769)
+        Assert.AreEqual(("plate.mapzoombut", "plate.mapwholebut"), (SteamwovenKitTable.FlatFaces[811].Part, SteamwovenKitTable.FlatFaces[812].Part));
+        foreach (var map in new[] { "plate.mapzoombut", "plate.mapwholebut" }) Assert.IsFalse(parts.ContainsKey(map + "_hover"), map);
         foreach (var scroll in new[] { 320, 324, 325 }) Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(scroll), $"scroll {scroll}");
         // The two arts are not drawn through another kit path as well.
         foreach (var art in SteamwovenKitTable.FlatFaces.Keys)

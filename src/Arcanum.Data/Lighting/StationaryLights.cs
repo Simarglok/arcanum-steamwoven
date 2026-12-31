@@ -6,7 +6,7 @@ namespace Arcanum.Data.Lighting;
 
 /// <summary>Serialized light flag bits whose disposition is established (RES-018; exe-checked LT8, LT14 of ARC-RES-069): OFF
 /// excludes the light, DARK subtracts instead of adding, INDOOR/OUTDOOR take the emitter tint from the current ambient pair
-/// (INDOOR first), NO_SHADOW (0x40) only keeps the light out of the original's object shadows, which are not drawn. Any
+/// (INDOOR first), NO_SHADOW (0x40) only keeps the light out of the critters' shadows. Any
 /// other bit is refused, never guessed.</summary>
 [Flags]
 public enum StationaryLightFlags : uint

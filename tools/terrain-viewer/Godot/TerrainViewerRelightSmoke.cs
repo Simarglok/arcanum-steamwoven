@@ -64,6 +64,8 @@ public partial class ViewerToolsApp
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();
             driver.Enabled = true;
+            // The stage compares the look of bodies and ground. A shadow is taken off the ground after the look: what it takes down to black in Legacy keeps a rest under a light, and it would count as a pixel of the hero.
+            _shadows.OffForSelfTest = true;
             // ARC-RENDER-2076: the Legacy baselines below need Legacy (an HD profile would turn the look on).
             _canvas.SetVisualProfile(VisualProfile.Legacy, _canvas.HdSource, _canvas.HdBudget); SyncRelitLook();
             AreaRelight.SetMode(AreaRelight.Mode.Off); PushAreaAmbient();
@@ -452,6 +454,7 @@ public partial class ViewerToolsApp
             AreaRelight.Extra.Clear(); AreaRelight.SetMode(wasMode);
             DisplayServer.WindowSetVsyncMode(wasVsync);
             if (worn) Wear(wielded.Item);
+            _shadows.OffForSelfTest = false;
             driver.Enabled = wasEnabled; PushAreaAmbient();
             _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; _worldTestTime = testTime;
             try { AreaSmokePlace(map, home); } catch (InvalidOperationException) { }

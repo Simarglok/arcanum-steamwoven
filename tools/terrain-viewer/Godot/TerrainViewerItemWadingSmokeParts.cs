@@ -38,7 +38,7 @@ public partial class ViewerToolsApp
             var found = 0; var at = body.Destination;
             for (var y = 0; y < at.Height; y += 2)
                 for (var x = 0; x < at.Width; x += 2)
-                    if (AreaObjectAtScreen(_canvas.GetGlobalTransformWithCanvas() * new Vector2(at.X + x + .5f, at.Y + y + .5f), roofs: false, spared: other => other != body.Identity) == body.Identity) found++;
+                    if (AreaObjectAtScreen(_canvas.GetGlobalTransformWithCanvas() * new Vector2(at.X + x + .5f, at.Y + y + .5f), roofs: false, spared: other => other != body.Identity, mask: 0) == body.Identity) found++;
             require(found > 0, $"{entity} is picked where it is drawn ({at})");
         }
 

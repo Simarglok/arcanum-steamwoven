@@ -209,6 +209,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("weapon-art") == true) await RunAreaWeaponArtStageAsync();
                         // ARC-MAGIC-045 (E4-a2): only when named, the object flags a spell writes (translucent, shrunk, don't-draw, invisible) change how an NPC's body is drawn, and a hit on a shielded critter plays the run spell's hit eye candy (--hero, a map window with the inventory).
                         if (only?.Contains("body-styles") == true) await RunAreaBodyStylesStageAsync();
+                        // The shadows under the critters by day and beside a lamp at night, in both rule modes (--hero, a lit map).
+                        if (only?.Contains("object-shadows") == true) await RunObjectShadowsSmokeAsync(result);
                         // ARC-DEV-371 (E1-c3): only when named, the installed tile script 1629 creates critters next to the hero (--hero, a map window with the inventory): flagged, hosted by the AI host, notified, destroyed.
                         if (only?.Contains("script-critters") == true) await RunAreaScriptCrittersStageAsync();
                         // ARC-DEV-352 (E1-b): only when named, Fireflash's flash on an empty tile and none on an occupied one; Wall of Fire's pieces, their burn and their END (--hero, a map window).
@@ -327,6 +329,8 @@ public partial class ViewerToolsApp
                 if (_readyMapName is not null && only?.Contains("take-return") == true) { await ReturnToSmokeBaselineWindowAsync("take-return"); await RunAreaTakeReturnSmokeAsync(); }
                 // Only when named (with --hero, a main-map window with an exit), creatures killed off their first cells lie there after a map exit and the exit back.
                 if (_readyMapName is not null && only?.Contains("fallen-place") == true) { await ReturnToSmokeBaselineWindowAsync("fallen-place"); await RunAreaFallenPlaceSmokeAsync(); }
+                // Only when named (with --debug-mode and --hero), creatures that give light walk into a window that does not hold their first cells.
+                if (_readyMapName is not null && only?.Contains("outside-light") == true) { await ReturnToSmokeBaselineWindowAsync("outside-light"); await RunAreaOutsideLightSmokeAsync(); }
                 // ARC-RENDER-027: only when named, every map of the catalogue in turn (last: it leaves the last map shown).
                 if (only?.Contains("census") == true) await RunAreaMapCensusAsync();
                 stageClock.Finish();

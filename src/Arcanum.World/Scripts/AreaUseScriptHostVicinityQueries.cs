@@ -32,7 +32,6 @@ public sealed partial class AreaUseScriptHost
     /// ARC-SCRIPT-2976 (ledger VL5, SO2): the objects of the tile lists within reach in the original's walk: tile rows from the low y, the tiles of a row from the low x (a raster across the sector edges), and inside a tile the draw order: flat
     /// objects (object flag 0x4) first in insert order, a flat scenery with scenery flag 0x200 at the very front; then ascending by the second rank (v + h) and the first (v - h) of the offsets (<see cref="AreaScenePlan.BodyRanks"/>: the offsets' ranks, a portal's fixed offset by its art rotation), an equal pair in insert order, which for map-loaded objects is the file's record order, taken as the snapshot's. Not modelled: the wall rules of the insert (a wall on the tile can reorder portals and scenery; walls are no part of these lists), sectors that fail to lock, the moves and later inserts of objects (a moved or created object counts as newest) and the order of a fold.
     /// </summary>
-    [OriginalFunction(0x4F20A0, OriginalFunctionScope.Partial)]
     private IReadOnlyList<ScrObjectRef> TileListAround(List<(string Entity, AreaObjectRecord Row)> list, CellCoord at)
     {
         return list.Select((s, index) => (s, index))

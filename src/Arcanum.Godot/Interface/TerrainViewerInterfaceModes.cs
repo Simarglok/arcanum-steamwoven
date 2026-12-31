@@ -34,6 +34,8 @@ public partial class TerrainViewerApp : IFateWindowPort
     /// <summary>The cursor's art and the ring round the hovered object; their old names are in TerrainViewerCursorPort.cs.</summary>
     private protected readonly ViewerCursor _cursor;
     private readonly ViewerHoverRing _hoverRing;
+    /// <summary>The shadows under the critters.</summary>
+    private protected readonly ViewerObjectShadows _shadows;
     private readonly ViewerHeroItems _heroItems;
     /// <summary>The bar of the maintained spells; its old names are in TerrainViewerMaintainBarPort.cs.</summary>
     private readonly ViewerMaintainBar _maintainBar;
@@ -60,6 +62,7 @@ public partial class TerrainViewerApp : IFateWindowPort
         _heroThrow = new(_scene, this, _sound, _cursorItem);
         _cursor = new(_scene, this, _cursorItem);
         _hoverRing = new(_scene, this);
+        _shadows = new(_scene, this, this);
         _heroItems = new(_scene, this);
         _maintainBar = new(_scene, this);
         _followerSkills = new(_scene, this);

@@ -45,7 +45,7 @@ public sealed class AreaObjectTargets
     private readonly HashSet<AreaObjectKey> _dataOff = [];
     // The night scenery by key: whether it stands on an outdoor tile, where the hour switches it (ledger R5759-1).
     private readonly Dictionary<AreaObjectKey, bool> _night = [];
-    private readonly List<AreaObjectKey> _dontDrawTraps = [];
+    private readonly HashSet<AreaObjectKey> _dontDrawTraps = [];
     private readonly List<(AreaObjectKey Key, string Entity, CellCoord Cell, int Flags)> _traps = [];
     // ARC-WORLD-114: the NPC rows by key, with their session entity, which a script can switch off.
     // ARC-SCRIPT-1360: with the map data's object flags, since a toggle state switches an NPC the data stores off on.
@@ -278,6 +278,13 @@ public sealed class AreaObjectTargets
         return result;
     }
 
+    /// <summary>Whether <paramref name="key"/> is a trap object that stands on the map and is not drawn, since nobody spotted it: the original's screen pick finds it all the same, and its target test then refuses it (ledger R6271-4).</summary>
+    public bool StandsUndrawn(GameSessionOwner session, AreaObjectKey key)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return _dontDrawTraps.Contains(key) && !session.TrapSpotRecorded(new(_map, _objects[key].Entity)) && !IsGone(session, key);
+    }
+
     /// <summary>ARC-RENDER-3126: whether <paramref name="key"/> is one of <see cref="Gone"/> now, read for that one object. <see cref="Gone"/> walks every object of the map again after each change of
     /// what it reads; a question about one object asks here.</summary>
     public bool IsGone(GameSessionOwner session, AreaObjectKey key)
@@ -306,6 +313,17 @@ public sealed class AreaObjectTargets
         || AreaUseScriptHost.Destroyed(session, _map.RuntimeMap, entity)
         // ARC-WORLD-2039 (FM1): an NPC a script's teleport moved to another map is no object of this map's lists (the original moves its record; this map's away change names where it stands).
         || session.QueryMapChange(_map, AreaCompanionPlacement.MapKey(entity)) is { } away and >= 1 && away != _map.RuntimeMap;
+
+    /// <summary>
+    /// Whether the light of the creature <paramref name="key"/> is out because the session took the creature away (destroyed it, switched it off, or moved it to another map), null when it is no creature of the map's rows (ledger R6816-2).
+    /// One that only its map data stores off keeps its light, as in the original (R6816-1).
+    /// </summary>
+    public bool? CreatureLightOut(GameSessionOwner session, AreaObjectKey key)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        // Asked as if the data stored it on: what is left is the session's doing.
+        return _npcs.TryGetValue(key, out var npc) ? NpcGone(session, npc.Entity, npc.Flags & ~(long)AreaUseScriptHost.OffObjectFlagBit) : null;
+    }
 
     private (GameSessionVersion Version, IReadOnlyList<(AreaObjectKey Key, string Entity, CellCoord World)> Npcs)? _switchedOn;
 

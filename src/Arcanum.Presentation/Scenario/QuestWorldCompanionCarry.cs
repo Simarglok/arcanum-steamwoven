@@ -94,7 +94,22 @@ public sealed partial class QuestWorld
         var landed = AreaMapChange.Land(Session, ChangeOfPlaceCaller.WorldMapLanding, AreaChangeOfPlace.LandingFlags, start, new(checked((int)landing.X), checked((int)landing.Y)), facing, Live,
             _ => { }, _ => { }, run => Note(new("change-of-place", "hero", run.Status.ToString())), (_, _) => ChangeOfPlaceReadiness.Failed);
         if (landed.Status != AreaMapChange.SubmitStatus.Completed) throw new InvalidOperationException("QUEST_LANDING_REFUSED " + landed.Refusal);
-        var next = Open(_root, Launch.AreaMapName!, default, 8, Session, AreaInventoryCarry.Of(Inventory, Session), new AreaSectorCoordinate(landing.X >> 6, landing.Y >> 6));
+        return Landed(landed, facing, default, new AreaSectorCoordinate(landing.X >> 6, landing.Y >> 6));
+    }
+
+    // A transfer to a place of this map outside the shown window, as the viewer's SubmitBeyondWindow takes it.
+    private QuestWorld LandBeyondWindow(AreaMapTransfer transfer)
+    {
+        var facing = Hero.StandingDirection;
+        var landed = AreaMapChange.Land(Session, transfer, facing, Live, _ => { }, run => Note(new("change-of-place", "hero", run.Status.ToString())));
+        if (landed.Status != AreaMapChange.SubmitStatus.Completed) throw new InvalidOperationException("QUEST_LANDING_REFUSED " + landed.Refusal);
+        return Landed(landed, facing, new(checked((int)transfer.Arrival.X), checked((int)transfer.Arrival.Y)), null);
+    }
+
+    private QuestWorld Landed(AreaMapChange.Landed landed, NeighborDirection facing, CellCoord arrival, AreaSectorCoordinate? sector)
+    {
+        var start = MapNumber;
+        var next = Open(_root, Launch.AreaMapName!, arrival, 8, Session, AreaInventoryCarry.Of(Inventory, Session), sector);
         foreach (var (frame, @event) in Log.Events) next.Log.Add(frame, @event);
         next.FrameCount = FrameCount;
         var here = new SessionMapId(next.MapNumber);
@@ -102,6 +117,7 @@ public sealed partial class QuestWorld
         var placed = AreaMapChange.PlaceArrival(Session, new(start, facing, false, landed.Leaving, landed.Bodyless), null, here, cell);
         if (placed.Disposition == GameSessionDisposition.Rejected) throw new InvalidOperationException("QUEST_ARRIVAL_REFUSED " + placed.Failure);
         next.TakeMarks(here);
+        foreach (var notice in AreaMapChange.LandedNotices(Session, landed.Travelled, here, cell)) next.TeleportedNotices.Add(notice);
         next.BindCompanions();
         next.Note(new("landed", "hero", $"{next.HeroCell.X},{next.HeroCell.Y}"));
         return next;

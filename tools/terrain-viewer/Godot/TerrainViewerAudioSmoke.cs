@@ -44,7 +44,7 @@ public partial class ViewerToolsApp
         await RunAreaSchemeSmokeAsync();
         await RunAreaCueSmokeAsync();
         await RunAreaVoiceSmokeAsync();
-        RunAreaScriptSoundSmoke();
+        await RunAreaScriptSoundSmokeAsync();
         await RunAreaInterfaceSoundSmokeAsync();
     }
 
