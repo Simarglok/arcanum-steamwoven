@@ -38,9 +38,9 @@ class Arcanum.TerrainViewer.ViewerEyeCandy: 22 ways back kept (limit 40), 1 pass
   passed, 1 by AddEyeCandyLights(near): Func`5<...>: near
 ```
 
-- **Kept**: what the class has all the time. That is what its constructor is given, members that others set, its events, lists that others fill, and a parameter that its method puts into the object
-  or into a static field of the class, itself or by what it calls. For a planned cut the members of the old class that it uses come first (`change`, `read`). **The limit is for this number.**
-- **Passed with calls**: every other interface, delegate or record of them that a method gets as a parameter. The class can use it while the call runs. It is printed beside the limit with its names, never left out:
+- **Kept**: what the class has all the time. That is what its constructor is given, members that others set, its events, lists that others fill, and a parameter that its method, static or not, puts into the object,
+  into another object of the class that it is given or into a static field of the class, itself or by what it calls. For a planned cut the members of the old class that it uses come first (`change`, `read`). **The limit is for this number.**
+- **Passed with calls**: every other interface, delegate or record of them that a method gets as a parameter, also a static method, so a static class has these too. The class can use it while the call runs. It is printed beside the limit with its names, never left out:
   through it the class does reach the rest of the game.
 - **Set back in a `finally`** is passed too: a field that takes the parameter for the length of the call (`_activeSpellSystem` of the spell runs), when the same method sets it to null in a
   `finally` that no condition, no way out and no call before the `try` can skip, and no method of the class copies the field. Set back in any other way counts as kept.
@@ -68,7 +68,7 @@ class Arcanum.TerrainViewer.ViewerEyeCandy: 22 ways back kept (limit 40), 1 pass
 - The class itself given to other code, or put into another object, counts as one, `this to NAME`; it stands for every member that
   code uses, so look at it.
 - The line also says how many of the slice's own members the rest of the old class uses, and a line below names them: the size of the new class's open side.
-- Not counted but listed: members from the `core` row and static methods, which go wherever they belong.
+- Not counted but listed: members from the `core` row and static methods of the old class that the slice uses, which go wherever they belong. What a static method of the slice is given counts like that of any other method.
 - The number is of today's code. A member that only the slice uses can move along with it; adding its file, or the part of
   the file it stands in, to the row shows the effect.
 
