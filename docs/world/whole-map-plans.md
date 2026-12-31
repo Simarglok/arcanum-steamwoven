@@ -241,7 +241,8 @@ draw.
 ## Window plans (ARC-DATA-032)
 
 `AreaMapPlans.CreateWindow(stack, catalog, map, centre, radius = 1)` plans the sectors around one sector of any map, the
-main world map included, through the same area owner. It is how the main map loads through the universal path.
+main world map included, through the same area owner. It is how the main map loads through the universal path, and two maps more
+([which maps](#which-maps-open-as-a-window-arc-world-6436)).
 
 - **Selection.** The core is the `(2·radius + 1)²` sectors around the centre (radius 1, the default, is the 3×3 the original
   loads around the PC when it teleports, [ledger SS4](../research/ledger/world.md#main-map-streaming-arc-data-030)),
@@ -371,7 +372,35 @@ neighbours; a neighbour outside the map stays empty) in `AreaSourcePlan.Surround
 - **Who asks.** The viewer's map load alone (`AreaMapLoadOperation`). Home maps, the quest kit and the data checks read a map's own data and ask for none.
 - **One ring** (64 tiles) is what a view centred on one of the map's own tiles reaches at scale 1: a view of W x H pixels reaches W/160 + H/80 tiles along an axis, 51 at 3840 x 2160.
 - **Never the reason a map does not open.** A template that cannot be read leaves the map without its surroundings (the log's `load stage=plan` line says `around=0`), one that cannot be built makes the map load once more without them (`load stage=surround refused=`), and a map whose files and neighbours pass `MaxDrawnSectors` (512) together gets none.
-- **Not drawn or run:** roofs, lights and the animation of a surrounding sector (the installed templates of these neighbours hold no light), and the player cannot
-  walk into it ([#6436](https://github.com/Simarglok/arcanum-steamwoven/issues/6436)).
+- **Not drawn or run:** roofs, lights and the animation of a surrounding sector (the installed templates of these neighbours hold no light), and no open cell of
+  the map leads into it: a map with such a cell opens [as a window](#which-maps-open-as-a-window-arc-world-6436).
 - **Check:** smoke stage `surround` (the Crash Site cave: one own sector, eight of water around it) and
   `AreaWindowHeldItemPlanTests.A_whole_map_binds_the_generated_sectors_around_its_own_only_when_asked_and_keeps_them_apart_from_the_map`.
+
+## Which maps open as a window (ARC-WORLD-6436)
+
+In the original the generated sectors are part of every map: the hero walks into them, their scripts run, and the end of the ground is the end of the map
+([ledger R3179-1](../research/ledger/ARC-RENDER-3179.md)). `AreaMapPlans.OpensAsWindow` opens a map as a [window](#window-plans-arc-data-032) when
+
+- it has more than `MaxSectorFiles` (256) sector files, or
+- two open cells face each other over a border between one of its own sectors and a generated one (`SectorTileBlocks`: the tile's own block and the serialized block mask; objects are not
+  looked at, so the answer can be a window for a map whose wall closes it, never whole for a map with a way out over a straight step).
+
+| Map | Own sectors | Size in sectors | Way out |
+| --- | --- | --- | --- |
+| `Arcanum1-024-fixed` | 621 | 2000 × 2000 | everywhere |
+| `k'na tha` | 77 | 25 × 25 (548 generated) | from the way in through four locked doors to the forest in the north |
+| `t'sen-ang` | 14 | 64 × 64 | only from its own sector (30, 32), which no walk from the rest of the map reaches |
+
+Every other installed map loads whole as before (`AreaMapWindowOriginalTests` and the census pin the three). Steps, sector and tile scripts, sounds, lights, the sector cache and the residency then
+work as in a window of the main map, and the load does not grow with the forest. Where a comment or a page says "a window of the main map", it holds for these two as well.
+
+- **Cost of the question**, on the owner's Mac, 2026-12-31: 0.0 to 0.1 ms for a house and for Tarant's sewers, 3 to 6 ms for K'na Tha, 23 to 32 ms for T'sen-Ang, 50 ms for Drog's cave (the most,
+  first read). It reads what the plan reads next. K'na Tha's load after it: 0.5 to 1.5 s, 5.5 to 8.6 s when it loaded whole.
+- **A teleport on the same map** whose arrival is outside the loaded window loads the window around the arrival (`AreaMapTransfer.BeyondWindow`, `AreaMapChange.Land`), as a landing does.
+  An NPC a script sends there is recorded there and stands there when a window holds the place.
+- **Saves** hold no sign of how the map was loaded, so one made while K'na Tha loaded whole opens in the window around the hero.
+- **Not ready.** A companion a script sends alone to a place outside the window stays where it is. Seen from far (zoomed out) the parts of the map outside the 3×3 sectors are the flat
+  [terrain overview](../rendering/area-map-mode.md#the-main-world-map-arc-render-024), as on the main map.
+- **Tests:** `AreaWindowPlanTests.A_map_opens_as_a_window_when_two_open_cells_face_each_other_over_the_border_of_its_own_sectors` (synthetic), `QuestScenarioGeneratedSectorsRealDataTests` (the walk
+  out and back on both maps, the end of the map, teleports) and `TemplateSectorPlantsOriginalTests` (the script on entry).

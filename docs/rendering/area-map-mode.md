@@ -290,7 +290,7 @@ and sector script the player enters runs since ARC-SCRIPT-017
   and a reset or reload drops it; a reset puts the actor on its start without
   firing the start tile, as a load does.
 - **Destinations.** A transfer applies once the actor is settled. On the same
-  map the actor moves to the authored arrival. Another map must be one map mode
+  map the actor moves to the authored arrival (outside the loaded window of a map shown as one, the window around it is loaded for him). Another map must be one map mode
   can open: listed in the map list with a sector file (every installed map folder
   of the list since ARC-RENDER-024: a map with more than 256 sector files, the
   2000 × 2000 start map, opens as a window around the arrival; before it every exit
@@ -850,7 +850,8 @@ ring (25 sectors), with the [window step evidence](../world/area-step-assessment
 lighting and stationary lights (ARC-DATA-035), its transitions and its dialog NPCs, through the same load path as any
 map.
 
-- **Where it opens.** A map with more than `AreaMapPlans.MaxSectorFiles` (256) sector files opens as a window around
+- **Where it opens.** A map with more than `AreaMapPlans.MaxSectorFiles` (256) sector files, or one whose own sectors have an open way into the generated ones (K'na Tha, T'sen-Ang:
+  [which maps](../world/whole-map-plans.md#which-maps-open-as-a-window-arc-world-6436)), opens as a window around
   the sector of a transfer's or quick load's arrival, else around `--area-map-sector X,Y` (launcher
   `./arcanum map NAME --sector X,Y`), else around the sector of its map-list start tile. A transfer or quick load to
   another map drops the opening sector, so the destination opens at its own arrival. That start tile is the new-game start: row 5000 of

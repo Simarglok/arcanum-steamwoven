@@ -102,7 +102,8 @@ public sealed class AreaMapWindowOriginalTests
             maps.Where(m => !m.Listed).Select(m => m.Name).ToArray());
         var main = maps.Single(m => m.Name.Equals(MainMap, StringComparison.OrdinalIgnoreCase));
         Assert.AreEqual((true, (WorldLocation?)new WorldLocation(92958, 82592)), (main.Window, main.Start));
-        Assert.AreEqual(1, maps.Count(m => m.Window));
+        // Beside it the two small maps whose own sectors have open ground toward the forest the original makes around them (ledger R3179-1).
+        CollectionAssert.AreEquivalent(new[] { main.Name, "k'na tha", "t'sen-ang" }, maps.Where(m => m.Window).Select(m => m.Name).ToArray());
     }
 
     private static string Root()

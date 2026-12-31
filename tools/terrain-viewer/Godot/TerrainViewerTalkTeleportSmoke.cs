@@ -1,5 +1,6 @@
 using Arcanum.Session;
 using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
@@ -15,7 +16,7 @@ public partial class ViewerToolsApp
     // change ends the dialog (0x4D3E20 → 0x4601D0 → 0x568830 → 0x5678D0). (2) With no window open, the installed script 2595 (a door script of map 5068: the hero to the main map)
     // is run the same way from the new map and brings the hero back. Both moves must land the hero on the pending transfer's arrival cell with no transfer left pending.
     // Viewer lines: `ARC-WORLD-2038 script-teleport hero outcome=...` (the queue) and the PASS line below.
-    private const int TalkTeleportToKnaTha = 2591, TalkTeleportToMain = 2595;
+    private const int TalkTeleportToKnaTha = 2591, TalkTeleportToMain = 2595, TalkTeleportOnKnaTha = 2563;
 
     private async Task RunAreaTalkTeleportSmokeAsync()
     {
@@ -47,6 +48,7 @@ public partial class ViewerToolsApp
             Require(!ConversationOpen && conversation.ReactionOpen is null, "the change of map ended the open conversation and closed its reaction slot");
             // The hero is on another map now: the second move runs from its host, with no window open.
             Require(_conversationHost is { } arrivedHost && _mapTransfers is not null, "the new map has a conversation host and transfers");
+            var beyondWindow = await RunBeyondWindowAsync(Require);
             var withoutDialog = await RunFateOverMapChangeAsync(() => RunTalkTeleportAsync(_conversationHost!, TalkTeleportToMain, Require), Require);
             // ARC-SCRIPT-3603 (ledger IV59-IV61): the hero stands on the main map again: the same teleports with the inventory, barter and loot windows open.
             var windows = await RunWindowTeleportsAsync(Require);
@@ -54,9 +56,33 @@ public partial class ViewerToolsApp
             var menus = await RunMenuTeleportsAsync(Require);
             // ARC-SCRIPT-3631 (ledger IV60, IV62): a script's teleport of the speaker alone to another map ends the dialog it is a party of; the hero stays.
             var departure = await RunNpcDepartureAsync(Require);
-            GD.Print("ARC-WORLD-2261 native-smoke talk-teleport PASS " + System.Text.Json.JsonSerializer.Serialize(new { From = from, WithDialog = withDialog, WithoutDialog = withoutDialog, CallDialog = withCall, Windows = windows, Menus = menus, NpcDeparture = departure }));
+            GD.Print("ARC-WORLD-2261 native-smoke talk-teleport PASS " + System.Text.Json.JsonSerializer.Serialize(new { From = from, WithDialog = withDialog, BeyondWindow = beyondWindow, WithoutDialog = withoutDialog, CallDialog = withCall, Windows = windows, Menus = menus, NpcDeparture = departure }));
         }
         finally { _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; _smokeTakesScriptedConversations = takesScripted; }
+    }
+
+    /// <summary>
+    /// K'na Tha is shown as a window (ARC-WORLD-6436): a script takes the hero to a cell of the same map outside of it. The window around the arrival loads under the same session, the inventory open before closes, and the hero stands there.
+    /// </summary>
+    private async Task<object> RunBeyondWindowAsync(Action<bool, string> require)
+    {
+        var session = _areaSession!; var map = _mapTransfers!.Map; var from = _mapWindowCentre;
+        require(from is not null, $"{_readyMapName} is shown as a window");
+        for (long until = 0; !InventoryActive && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        OpenInventory();
+        require(WindowOpen(InterfaceMode.Inventory), $"the inventory opened: {StackText()}");
+        var pc = new SessionScriptRole(new SessionMapId(map.RuntimeMap), SessionEventKinds.PlayerEntity);
+        require(_conversationHost!.RunCall(new(TalkTeleportOnKnaTha, 0, pc, pc), out var detail), $"script {TalkTeleportOnKnaTha} ran as a deferred call: {detail}");
+        require(_mapTransfers.Pending is { SameMap: true, BeyondWindow: true }, $"its teleport queued to a cell of this map outside the window around {from} ({detail})");
+        var arrival = _mapTransfers.Pending!.Arrival;
+        AreaSmokeFrame();
+        await (_lastLoad ?? Task.CompletedTask);
+        require(ReferenceEquals(_areaSession, session) && _mapTransfers is { Pending: null } && _mapTransfers.Map.RuntimeMap == map.RuntimeMap, $"the same session on the same map: {_readyMapName} {_areaUseStatus}");
+        require(_mapWindowCentre is { } centre && centre != from && centre.X == arrival.X >> 6 && centre.Y == arrival.Y >> 6, $"the window opened around the arrival {arrival}: {_mapWindowCentre}");
+        var grid = (AreaGridSession)_worldActor.Session!;
+        require(grid.Chart.ToWorld(grid.State.CommittedCell) == arrival && session.QueryActor().Cell == new CellCoord(checked((int)arrival.X), checked((int)arrival.Y)), $"the hero stands on the arrival cell {arrival}: {grid.Chart.ToWorld(grid.State.CommittedCell)}");
+        require(!AnyWindowOpen && WindowPanelsMatchStack, $"the inventory closed with the scene under it: {StackText()}");
+        return new { Script = TalkTeleportOnKnaTha, From = from, To = _mapWindowCentre, Arrival = arrival };
     }
 
     /// <summary>

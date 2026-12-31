@@ -15,6 +15,9 @@ public sealed record AreaMapTransfer(MapTransitionSite Site, int FromMap, AreaMa
 {
     public bool SameMap => To.Runtime == FromMap;
 
+    /// <summary>The arrival is on the map shown but not in the window of it that is loaded: the window around the arrival is loaded for it, as for a landing (the original loads the sectors around the arrival, RL24).</summary>
+    public bool BeyondWindow { get; init; }
+
     /// <summary>ARC-DEV-113: the extras of a script's fade-and-teleport (action 102, ledger TR2), or null for a jump point, a plain
     /// teleport (action 44) and an unconditional site, which request with flags 0 (TR1, TR3).</summary>
     public ScrTeleportFade? Fade { get; init; }
@@ -341,21 +344,26 @@ public sealed class AreaMapTransfers
         return site with { DestinationCatalogue = catalogue, DestinationRuntime = runtime, Arrival = new(teleport.X, teleport.Y) };
     }
 
-    /// <summary>Why a site's transfer cannot be queued (its destination is not opened in map mode, or a same-map arrival is
-    /// not admitted), or null when it can.</summary>
+    /// <summary>Why a site's transfer cannot be queued (its destination is not opened in map mode, or an arrival on this map, shown whole, is
+    /// not admitted), or null when it can. A map shown as a window takes an arrival outside of it (<see cref="AreaMapTransfer.BeyondWindow"/>).</summary>
     public string? Refusal(MapTransitionSite site)
     {
         ArgumentNullException.ThrowIfNull(site);
         if (!_destinations.TryGetValue(site.DestinationRuntime, out var destination)) return $"DESTINATION_NOT_OPENED_IN_MAP_MODE {site.DestinationCatalogue}";
+        return destination.Runtime == Map.RuntimeMap && !Loaded(site) && (Map.Snapshot.Window is null || site.Arrival.X < 0 || site.Arrival.Y < 0) ? "ARRIVAL_NOT_ADMITTED" : null;
+    }
+
+    private bool Loaded(MapTransitionSite site)
+    {
         var arrival = new AreaStepCell(site.Arrival.X, site.Arrival.Y);
-        if (destination.Runtime == Map.RuntimeMap && (!Map.Steps.IsAdmitted(arrival) || !Map.Chart.Contains(Map.Chart.ToChart(arrival)))) return "ARRIVAL_NOT_ADMITTED";
-        return null;
+        return Map.Steps.IsAdmitted(arrival) && Map.Chart.Contains(Map.Chart.ToChart(arrival));
     }
 
     private AreaMapUseResult Queue(MapTransitionSite site, AreaObjectKey? trigger, int distance, ScrTeleportFade? fade = null)
     {
         if (Refusal(site) is { } refusal) return new(AreaUseOutcome.DestinationUnavailable, site, distance, refusal);
-        Pending = new(site, Map.RuntimeMap, _destinations[site.DestinationRuntime], new(site.Arrival.X, site.Arrival.Y), trigger) { Fade = fade };
+        Pending = new(site, Map.RuntimeMap, _destinations[site.DestinationRuntime], new(site.Arrival.X, site.Arrival.Y), trigger)
+            { Fade = fade, BeyondWindow = site.DestinationRuntime == Map.RuntimeMap && !Loaded(site) };
         return new(AreaUseOutcome.Accepted, site, distance, "QUEUED");
     }
 

@@ -168,6 +168,7 @@ The two callers that are not transfers make the hero's request through the S2 sl
   The viewer then loads the map window around the landing and stands the actor and the followers that travel on the cell the window admits
   (the shipped stand-up of a window move, CD8's rule). From another map (the debug teleport of ARC-DEV-050) the plan writes the
   travellers on the start map: the scene load is the destination readied (CD6) and its arrival resumes the change, as a jump point's does.
+  A hero's teleport on the same map to a place outside the shown window goes the same way with its own caller, flags and fade (`AreaMapTransfer.BeyondWindow`, ARC-WORLD-6436).
   The landing's caller empties the session's sector cache before the request (S3, `EmptyCacheBefore`, RL24); the viewer opens no cache, so
   there is nothing to empty.
 - **New game** (`Arcanum.World.AreaNewGameStart`): after the wield (OS5) the start requests the hero's teleport to the start

@@ -1,6 +1,6 @@
 # [FR-WORLD-005](FR-WORLD-005.md), ARC-RENDER-3179
 
-A map that loads whole draws the generated sectors next to its own files, as a main-map window does (stage `surround`); the rules do not know them yet, so the player cannot enter one ([#6436](https://github.com/Simarglok/arcanum-steamwoven/issues/6436)).
+A map that loads whole draws the generated sectors next to its own files, as a main-map window does (stage `surround`); the maps whose player can walk into them open as windows ([ARC-WORLD-6436](FR-WORLD-005.ARC-WORLD-6436.md)).
 
 ## Documents
 

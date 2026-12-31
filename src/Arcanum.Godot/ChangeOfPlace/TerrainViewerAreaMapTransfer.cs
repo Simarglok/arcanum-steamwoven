@@ -18,7 +18,7 @@ namespace Arcanum.TerrainViewer;
 // with the actor where it stood. A reset or reload drops a queued transfer.
 public partial class TerrainViewerApp
 {
-    // ARC-RENDER-024: Stream moves the window of a map too large to load whole (the main map) around the walking actor.
+    // ARC-RENDER-024: Stream moves the window of a map that opens as a window around the walking actor.
     private protected enum MapHandoffKind { Transfer, QuickLoad, Stream }
     private protected AreaMapTransfers? _mapTransfers;
     private protected MapTransferHandoff? _mapHandoff;
@@ -463,7 +463,7 @@ public partial class TerrainViewerApp
         // ARC-DEV-113 (MIG11 S2): with a session the transfer is the session's change of place, requested and run by this frame's ping.
         if (_areaSession is { } owner) return RequestMapChange(owner, transfer, session);
         AfterScriptTeleportAccepted(transfer);   // no session to refuse it: accepted at once
-        if (transfer.SameMap) { MoveOnThisMap(transfer, session); return true; }
+        if (transfer is { SameMap: true, BeyondWindow: false }) { MoveOnThisMap(transfer, session); return true; }
         BeginMapLoadTransfer(transfer, session);
         return true;
     }

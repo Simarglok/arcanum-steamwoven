@@ -35,6 +35,7 @@ public partial class TerrainViewerApp
     // The request of a settled map-mode transfer and this frame's ping (after the fade-out, when it has one).
     private bool SubmitMapChange(GameSessionOwner owner, AreaMapTransfer transfer, AreaGridSession grid)
     {
+        if (transfer.BeyondWindow) return SubmitBeyondWindow(owner, transfer, grid);
         var interfaceClosed = false;
         var result = AreaMapChange.Submit(owner, transfer, _worldActor.StandingDirection, map => _mapTransfers?.Destinations.ContainsKey(map) == true,
             MapLive((request, destination, moveList) =>
@@ -61,8 +62,20 @@ public partial class TerrainViewerApp
     {
         PutBackGameCursorItem("the hero was teleported");
         if (!transfer.ByTalkScript) return;
-        LeaveInterfaceForHeroTeleport(transfer.SameMap);
+        LeaveInterfaceForHeroTeleport(transfer.SameMap && !transfer.BeyondWindow);
         NoteTeleportUnderSaveList();
+    }
+
+    // A teleport to a place of this map outside the shown window goes as a landing does: the session writes the hero there, then the window around him loads and stands him and the followers. The windows close, as the scene under them is replaced.
+    private bool SubmitBeyondWindow(GameSessionOwner owner, AreaMapTransfer transfer, AreaGridSession grid)
+    {
+        var landed = AreaMapChange.Land(owner, transfer, _worldActor.StandingDirection, MapLive(fade: transfer.Fade),
+            effects => { if ((effects & ChangeOfPlaceRequestEffects.BlankScreen) != 0) { _transitionScreen.Blank(); DrawTransitionScreen(); } }, LogChangeOfPlace);
+        if (landed.Status != AreaMapChange.SubmitStatus.Completed) return RefuseMapChange(transfer, landed.Refusal ?? landed.Status.ToString());
+        AfterScriptTeleportAccepted(transfer);
+        var origin = _arguments!;
+        BeginLandingLoad(grid, origin, origin with { AreaMapArrival = new(transfer.Arrival.X, transfer.Arrival.Y), AreaMapSector = null }, _readyMapName!, landed.Leaving, changeOfPlace: false, bodyless: landed.Bodyless);
+        return true;
     }
 
     /// <summary>
