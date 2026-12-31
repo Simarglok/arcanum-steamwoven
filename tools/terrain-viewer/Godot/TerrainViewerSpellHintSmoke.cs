@@ -3,6 +3,7 @@ using Arcanum.Data.Magic;
 using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Magic;
 using Arcanum.World;
@@ -85,9 +86,26 @@ public partial class ViewerToolsApp
                 }
                 finally { session.HeroGround = ground; session.RemoveHeroEffect(session.Version, effect); }
 
+                // A spell of the weapon in his hand, lent for the check, by his own aptitude; one beyond the colleges has a name too long for a number.
+                var weapon = session.QueryEquipment().Worn.FirstOrDefault(worn => worn.Slot == EquipmentSlot.Weapon);
+                require(weapon is not null, look + ": he holds a weapon");
+                _lentItemSpellsForSelfTest = new(weapon!.Entity, SessionSpellCaster.Hero, 14, [harm, 10000, 10000, 10000, 10000], 7, 60, ItemSpellPaneRules.IdentifiedFlag);
+                try
+                {
+                    require(Hovered(HotkeyEntry.ForItemSpell(weapon.Entity, harm)).Amount == Now("Damage", 3, 40), $"{look}: the weapon's spell tells '{Now("Damage", 3, 40)}': '{_messageLog.Shown!.Amount}'");
+                    require(Hovered(HotkeyEntry.ForItemSpell(weapon.Entity, 205)).Amount.Length == 0, look + ": a spell beyond the colleges tells no number");
+                }
+                finally { _lentItemSpellsForSelfTest = null; }
                 // A spell of a thing he does not hold has no caster, so no number.
                 require(Hovered(HotkeyEntry.ForItemSpell("oid:nothing", harm)).Amount.Length == 0, look + ": a thing he does not hold tells no number");
             }
+            // Another's sheet is drawn by the same panel, and the number is the hero's.
+            var other = _companionTemplates.First(template => template.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(template.Speaker));
+            OpenNpcSheet(() => BuildNpcSheet(other.Speaker.Row, other.Entity), other.Entity);
+            require(SheetOpen && _sheetNpc is not null, "the sheet of another opens: " + _sheetNpcStatus);
+            require(_sheetPanel!.SpellEntry?.Invoke(harm) is { Title.Length: > 0, Amount.Length: 0 }, $"the sheet of {_sheetNpc!.View.Name} tells no number of the hero: '{_sheetPanel.SpellEntry?.Invoke(harm)?.Amount}'");
+            told.Add("none for " + _sheetNpc.View.Name);
+            EndSheet();
             GD.Print($"ARC-UI-6921 spell hints PASS {string.Join(", ", told)}");
         }
         finally

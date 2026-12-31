@@ -59,7 +59,7 @@ public static class SpellAmountText
             if (Amount(kind, SpellAmountTime.AtOnce) is { } cast) return kind.Key is (false, not ((int)DamageType.Poison or (int)DamageType.Fatigue), SpellAmountWhole.All) ? "Kills" : $"{Name(kind.First())}: {cast}";
             if (Amount(kind, SpellAmountTime.Upkeep) is { } upkeep) return $"{Name(kind.First())}: {upkeep}, {Each(forecast)}";
         }
-        return SpellEffectText.Headline(forecast);
+        return forecast.Summons is null ? SpellEffectText.Headline(forecast) : string.Empty;
     }
 
     private static IEnumerable<IGrouping<(bool Heals, int DamageType, SpellAmountWhole Whole), SpellAmountPart>> Kinds(SpellAmountForecast forecast) => forecast.Parts.GroupBy(part => (part.Heals, part.DamageType, part.Whole));

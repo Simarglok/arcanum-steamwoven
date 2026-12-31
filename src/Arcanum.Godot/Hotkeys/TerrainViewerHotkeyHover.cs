@@ -58,9 +58,13 @@ public partial class TerrainViewerApp
         var hint = hover.Kind == AreaHotkeyHoverKind.Skill
             ? AreaHoverDescriptions.SkillHint(_skillTexts?.Texts, content.Texts, hover.Index)
             : AreaHoverDescriptions.SpellHint(hover.Index, AreaHoverDescriptions.SpellRow(session, data, hover.Index), data, content.Texts)
-                with { Amount = SpellAmountText.Headline(SpellCasterNow()?.ForecastAmounts(hover.Index, entry.Kind == HotkeyKind.ItemSpell ? entry.Item : null)) };
+                with { Amount = SpellHintAmount(hover.Index, entry.Kind == HotkeyKind.ItemSpell ? entry.Item : null) };
         PostMessage(hint, hover.Kind == AreaHotkeyHoverKind.Skill ? "skill hint" : "spell hint", ofPointer: true);
     }
+
+    /// <summary>What the hero's spell, or that of an item he holds, does now. Only the spells of the sixteen colleges: the names of the other records leave no room for it.</summary>
+    private protected string SpellHintAmount(int spell, string? item = null) =>
+        spell is >= 0 and < Arcanum.Data.Magic.SpellRecord.CollegeSpells ? SpellAmountText.Headline(SpellCasterNow()?.ForecastAmounts(spell, item)) : string.Empty;
 
     /// <summary>The weapon's spells replaced the spells or the other way round: the old mode's name goes (0x5506C0's mode build).</summary>
     private protected void ClearMessagePaneName()

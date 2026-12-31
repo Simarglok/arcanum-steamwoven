@@ -37,5 +37,8 @@ public sealed class SpellHintFitRealDataTests
         Console.WriteLine(string.Join("\n", told));
         Assert.IsEmpty(wide, string.Join("; ", wide));
         Assert.IsGreaterThan(30, told.Count);
+        // An item casts records beyond the colleges, which have a name and no description.
+        var labels = AreaGameBarTexts.Project("test");
+        for (var spell = SpellRecord.CollegeSpells; spell < SpellRecord.Count; spell++) Assert.AreEqual("", AreaHoverDescriptions.SpellHint(spell, null, spells, labels).Detail);
     }
 }

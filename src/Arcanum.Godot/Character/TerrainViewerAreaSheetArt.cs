@@ -83,7 +83,8 @@ public partial class TerrainViewerApp
             var data = _spellData?.Data;
             _sheetSpellEntries[spell] = hint = AreaHoverDescriptions.SpellHint(spell, AreaHoverDescriptions.SpellRow(_areaSession, data, spell), data, content.Texts);
         }
-        return hint with { Amount = SpellAmountText.Headline(SpellCasterNow()?.ForecastAmounts(spell)) };
+        // The panel shows the sheets of others too, and the number is the hero's.
+        return _sheetNpc is null ? hint with { Amount = SpellHintAmount(spell) } : hint;
     }
 
     private readonly Dictionary<int, AreaMessageEntry> _sheetSpellEntries = [];

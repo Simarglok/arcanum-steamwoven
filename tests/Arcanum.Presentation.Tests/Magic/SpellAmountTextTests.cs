@@ -72,7 +72,7 @@ public sealed class SpellAmountTextTests
         Assert.AreEqual("Kills", Of(0, (SpellAmountTime.AtOnce, false, 2, 30000, 30000, 0)), "Disintegrate");
         Assert.AreEqual("", Of(10, (SpellAmountTime.AtOnce, true, 0, 0, 0, SpellDamageFlags.Full | SpellDamageFlags.Raise), (SpellAmountTime.AtOnce, true, 1, 32000, 32000, 0)), "one that raises has its description");
         Assert.AreEqual("", SpellAmountText.Headline(null));
-        Assert.AreEqual("", SpellAmountText.Headline(new([], 10, GameDifficulty.Normal) { Summons = new(1, 2) }), "a creature is no number");
+        Assert.AreEqual("", SpellAmountText.Headline(new([], 10, GameDifficulty.Normal) { Summons = new(1, 2), Effects = [Stat(0, EffectChangeOperator.Add, 4)] }), "a creature is no number");
     }
 
     [TestMethod]

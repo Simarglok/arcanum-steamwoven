@@ -51,9 +51,12 @@ aptitude without a revision of the session.
    does not change with the aptitude: Shield of Protection "Resistances: +33 (max 50)", Body of Stone "Resists damage: at least 50".
 3. Nothing for a spell that raises the dead or brings a creature, and for one without a number: its description tells it.
 
+A companion's sheet, and that of anybody else, tells no number: the question is about the hero. Neither does a spell beyond the eighty on a hotkey of an item,
+whose name can fill the line.
+
 What stands on the page of the gamepad only: further effects, the share of the difficulty, creatures. A hotkey of a held item's spell asks for
 that item. The panes of the bar (spells, weapon's spells) write only a name, as in the original. The Original rules tell no number.
-`SpellHintFitRealDataTests` holds in the original's fonts, and the smoke stage `cast` in both looks, that no number touches the name beside it;
+`SpellHintFitRealDataTests` holds in the original's fonts, and the smoke stage `cast` in both looks, that none of the eighty numbers touches the name beside it;
 the closest is Shield of Protection. `ARC_SPELL_HINT_CAPTURE=PREFIX` (an `--env` of that stage) saves the hints of six spells.
 
 ## The eighty spells
