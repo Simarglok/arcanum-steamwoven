@@ -328,7 +328,7 @@ public sealed class AreaAiHostRebindTests
         Assert.AreSame(run, host.RunOf(f.B), "no other run ends at a leave");
     }
 
-    // ARC-WORLD-6822: the heartbeat of a follower ends beyond the window (0x4AD4D0: its sector is not loaded and it is not caught up); back in the group he needs one again, as the callers schedule ticks for a count above 0.
+    // The heartbeat of a follower ends beyond the window (0x4AD4D0: its sector is not loaded and it is not caught up); back in the group he needs one again, as the callers schedule ticks for a count above 0.
     [TestMethod]
     public void A_follower_back_in_the_companion_group_without_a_tick_is_counted_and_gets_one()
     {
