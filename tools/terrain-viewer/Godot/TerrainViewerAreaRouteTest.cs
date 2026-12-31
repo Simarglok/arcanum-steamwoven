@@ -91,6 +91,34 @@ public partial class ViewerToolsApp
         Require(State().Phase == MovementPhase.Settled && !Interrupted() && Over(), "he stands when the stick is let go");
         Case("stick-takeover");
 
+        // A click while the stick is held takes him from it: he walks to the click, whenever the stick is let go, and round the blocker as after any click; a shake of the stick is no turn.
+        foreach (var after in (int[])[0, 1, 4, 400])
+        {
+            Prepare(); Stick(true, Key.S, Key.D); Run(8);
+            Require(_stickHeld && !Over(), "the stick walks him before the click: " + Walk());
+            Click(new(8, 5)); events.Clear();
+            Require(!_stickHeld && HeroWalkGoal == new CellCoord(8, 5), "the click takes him from the stick: " + Walk());
+            for (var i = 0; i < after && !(Over() && State().Phase == MovementPhase.Settled); i++) { level = StickLevel(i % 2 == 0 ? new(.9, .5) : new(.5, .9)); Run(1); }
+            if (after == 400) { Settled(new(8, 5), "the click under a held stick"); Run(30); Settled(new(8, 5), "the stick stays silent after he arrived"); }
+            Stick(false, Key.S, Key.D); Finish();
+            Settled(new(8, 5), $"the stick let go {after} frames after the click");
+            Require(!Interrupted(), "the step under way at the click ended");
+        }
+        Case("click-before-stick-release");
+
+        // The stick walks him again when it turns to another direction while it is still held, and when it is pushed anew.
+        foreach (var turns in (bool[])[true, false])
+        {
+            Prepare(); Stick(true, Key.S, Key.D); Run(8); Click(new(14, 5)); Run(4);
+            Stick(false, Key.S, Key.D); if (!turns) Run(1);
+            Require(!_stickHeld && HeroWalkGoal == new CellCoord(14, 5), "he walks to the click: " + Walk());
+            Stick(true, Key.W, Key.A); Run(1);
+            Require(_stickHeld && HeroWalkGoal != new CellCoord(14, 5), $"the stick takes over again, turned while held {turns}: " + Walk());
+            Stick(false, Key.W, Key.A); Finish();
+            Require(State().CommittedCell != new CellCoord(14, 5), "and its release ends its own walk");
+        }
+        Case("stick-after-click");
+
         // The palette (a quarantine) stops the route; the started step ends at its cell centre.
         Prepare(); Click(new(14, 1)); Run(6);
         var stepping = State().Segment ?? throw new InvalidOperationException("AREA route: palette case needs a step in progress");

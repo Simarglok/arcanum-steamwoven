@@ -9,11 +9,12 @@ namespace Arcanum.TerrainViewer;
 // ARC-DEV-147 (MIG13 S10c): the hero's stick is a held walk of the goal table. The original has no stick; its nearest input is the held left button, whose polled repeats (every 250 ms, GT106) walk the hero to the
 // tile under the pointer through the same starter as the press and mark the run as a flight (0x400, a straight line, GT109, GT110). The stick asks the same (HeldStickWalk): a WalkRequest with Held to a tile ahead of the
 // hero, or on the way round a small obstacle, and the table's walk (planned as a straight line, stepped by the stepper over the hero ports) is the hero's mover. The grid actor takes no stick intent any more.
-// Releasing the stick ends the walk (a ReleaseWalkRequest, Steamwoven's decision: the original's release changes nothing, GT112). A session with no hero host (the synthetic WORLD diagnostic) keeps the grid actor as the
+// Releasing the stick ends the walk (a ReleaseWalkRequest, Steamwoven's decision: the original's release changes nothing, GT112), and so does an order of the player, after which the stick is silent for a while (StickSilence). A session with no hero host (the synthetic WORLD diagnostic) keeps the grid actor as the
 // stick's mover.
 public partial class TerrainViewerApp
 {
     private HeldStickWalk? _stickWalk;
+    private protected bool _stickHeld;
     private protected int _stickRequests;
     private ObjectMark? _stickHost;
 
@@ -52,7 +53,8 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-DEV-147 stick released held walk={released.Outcome}");
             return;
         }
-        // The stick takes over at once: what the hero was walking to or doing is replaced, as a click replaces it. Only the use of the door he is pushed at goes on.
+        // The stick takes over at once: what the hero was walking to or doing is replaced, as a click replaces it, and a mouse button still down repeats its press no more. Only the use of the door he is pushed at goes on.
+        if (!_stickHeld) NoteLeftRelease();
         var uses = _pad.StickPushed && _pad.Doors.Uses(host);
         if (!uses) { CancelAreaUseApproach("the stick took over"); CancelInventoryApproach("the stick took over"); }
         CancelTalkApproach("the stick took over"); CancelAreaAttack("the stick took over");

@@ -212,6 +212,24 @@ the coordinator, 2026-12-30). The walk of the mouse and its held button are as t
   program was in front) the buttons, keys and triggers must rest for two frames, a stick need not
   (`InputStateReducer.Quarantine`).
 
+### An order while the stick is held (ARC-INPUT-6847)
+
+The last thing the player asked of the hero wins (decision of the coordinator, 2026-12-31; the original has no stick, and both rule modes do the same).
+
+- **What takes him from the stick.** A click or a touch on the ground, on a thing or on somebody, a button of the pad that sends him
+  to its target, a throw, a skill or a thing used on something, and the stop (a right click). The stick's walk ends as a run
+  of its own (`HeroAdapter.EndSteering`), so the walk to the click finds its way round obstacles and has the gait of a click; a step
+  that began is ended first. In a round the press is therefore not turned away because of the stick's walk. A press that sends him nowhere
+  (with Shift on the ground, a refused one, the Alt pull) changes nothing, and neither does a cast: it holds the stick only while it plays.
+- **The stick is silent** after that (`StickSilence`) until it was let go and is pushed again by at least 0.2 of its way, or until it is turned
+  by 45 degrees or more from where it was at the order while it is pushed at least half way. 45 degrees are one of the eight
+  directions: a thumb that shakes on the border between two of them is no turn, and every such turn is another direction. The two pushes keep
+  out the angles of a stick on its way back to the middle, and one that swings past the middle or trembles there.
+- **Letting it go** ends only a walk of its own. A window, a talk, a fall or a change of the map in between does not wake a silent stick.
+- **The other way round** the stick wins too: pushed while a mouse button is held, it takes him from the walk of the button, whose repeats end until the next press.
+
+### When a held stick does not go on
+
 A stick still held does not carry over, as before, after:
 
 - a page, a question, a talk or the slots of the gamepad interface, which use the stick themselves (`ViewerPad.Sticks`);
@@ -221,5 +239,6 @@ A stick still held does not carry over, as before, after:
 
 After a load, a change of the map and a window of the Original controls it goes on.
 
-Checks: `HeldWayTests`, `HeldStickWalkTests`, `HeldStickRestTests`, the stage `stick-walk`; with `ARC_STICK_WAYS=N` the
+Checks: `HeldWayTests`, `HeldStickWalkTests`, `HeldStickRestTests`, `StickSilenceTests`, `HeroRequestsTests`, the cases `stick-takeover`,
+`click-before-stick-release` and `stick-after-click` of the self-test's area grid, the stage `stick-walk`; with `ARC_STICK_WAYS=N` the
 stage holds the stick over long ways and names every stand of more than 0.3 s.

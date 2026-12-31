@@ -88,8 +88,8 @@ public interface IHeroLive
     bool Entangled { get; }
     /// <summary>A hold refuses the hero's step start (paralysis, stone, and entangled in Steamwoven).</summary>
     bool StepsHeld { get; }
-    /// <summary>The stick is held (a held walk repeats).</summary>
-    bool StickHeld { get; }
+    /// <summary>The stick is held (a held walk repeats); an order of the player ends that (<see cref="StickSilence"/>).</summary>
+    bool StickHeld { get; set; }
     /// <summary>The viewer's attack goes on (it holds a pending turn back).</summary>
     bool Attacking { get; }
     /// <summary>A spell goal runs (its priority 4 shows in the hero's facts).</summary>
@@ -429,6 +429,20 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public HeldPressTraps HeldTraps { get; } = new();
 
     public void Ordered(bool repeat) => HeldTraps.Ordered(repeat);
+
+    /// <summary>The gamepad's stick after an order of the player.</summary>
+    public StickSilence Stick { get; } = new();
+
+    public void EndSteering()
+    {
+        // A repeat of a held mouse button is no new decision: a stick pushed after the press goes on.
+        if (HeldTraps.Repeats) return;
+        Stick.Order();
+        if (!_live.StickHeld) return;
+        // The stick's walk ends as a run, so the order is not its retarget: that would keep the straight way and the gait of the stick.
+        EndHeldWalk();
+        _live.StickHeld = false;
+    }
 
     /// <summary>Whether a repeat of a held press leaves the thing alone because its trap was noticed during the hold.</summary>
     public bool HeldPressStops(string entity) => _live.Session?.Rules.Navigation.HeldPressSpringsNoticedTrap != true && HeldTraps.Noticed(entity);

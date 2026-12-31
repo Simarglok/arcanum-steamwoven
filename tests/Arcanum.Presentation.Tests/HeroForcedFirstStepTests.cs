@@ -315,6 +315,33 @@ public sealed class HeroForcedFirstStepTests
         }
     }
 
+    // The stick's walk is a straight one; a click that only sent it elsewhere would stay so and stand before the wall.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void AClickUnderAHeldStickIsAWalkOfItsOwnRoundAnObstacle(RuleMode rules)
+    {
+        using var f = new Fixture(rules, (0, 0), wall: new(14, 10), timing: Timing(12, 6));
+        var requests = new HeroRequestHost(f.Live.Adapter);
+        f.Live.Adapter.Stick.Heard(new(1, 0), 1);
+        requests.Apply(new WalkRequest(new(18, 10), Ctrl: false, Held: true, Runs: true));
+        f.Live.StickHeld = true;
+        f.Run(4);
+        var steered = f.Live.Runs.WalkRun;
+        requests.Apply(new WalkRequest(new(18, 10), Ctrl: false));
+        Assert.IsTrue(!f.Live.StickHeld && f.Live.Adapter.Stick.Silent, "the stick is silent");
+        Assert.AreNotSame(steered, f.Live.Runs.WalkRun, "the same tile, another walk");
+        Assert.IsFalse(f.Live.Runs.WalkRunning, "a click without the run keys walks");
+        f.Run(400);
+        Assert.AreEqual(new CellCoord(18, 10), f.At, string.Join(" ", f.Trail));
+
+        f.Live.Adapter.Stick.Heard(default, 0); f.Live.Adapter.Stick.Heard(new(-1, 0), 1);
+        requests.Apply(new WalkRequest(new(10, 10), Ctrl: false, Held: true, Runs: false));
+        f.Live.StickHeld = true;
+        requests.Apply(new WalkRequest(new(20, 10), Ctrl: false, Repeat: true));
+        Assert.IsTrue(f.Live.StickHeld && !f.Live.Adapter.Stick.Silent, "a repeat of the held mouse button is no new order");
+    }
+
     [TestMethod]
     public void TheMapsEdgeRefusesTheForcedStep()
     {

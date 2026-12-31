@@ -49,8 +49,6 @@ public partial class TerrainViewerApp
     /// <summary>The stick (a project input): the default gait, without Ctrl.</summary>
     private void SetStickGait() => SetWorldGait(EffectiveAlwaysRun(false) ? MovementGait.Run : MovementGait.Walk, "stick");
 
-    private protected bool _stickHeld;
-
     private void SetWorldGait(MovementGait gait, string origin)
     {
         if (_worldGait != gait || _gaitOrigin != origin) GD.Print($"ARC-WORLD-020 gait={gait} via={origin}");

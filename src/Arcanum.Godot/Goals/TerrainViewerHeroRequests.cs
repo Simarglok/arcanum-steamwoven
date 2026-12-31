@@ -119,7 +119,7 @@ public partial class TerrainViewerApp : IObjectPressPort
         public bool AreaMode => app.CombatModeActive;
         public bool Entangled => app.HeroHolds().Entangled;
         public bool StepsHeld => app.HeroStepsHeld();
-        public bool StickHeld => app._stickHeld;
+        public bool StickHeld { get => app._stickHeld; set => app._stickHeld = value; }
         public bool Attacking => app._attack is not null;
         public bool SpellGoal => app._spellGoal is not null;
         public bool StepUnpaid { get => app.HeroCombat.StepUnpaid; set => app.HeroCombat.StepUnpaid = value; }
