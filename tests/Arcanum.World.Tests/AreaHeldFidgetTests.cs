@@ -4,6 +4,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Residency;
 using Arcanum.World;
 using GamepadLab.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -124,6 +125,39 @@ public sealed class AreaHeldFidgetTests
         step.AdvanceHost(500);
 
         Assert.IsNull(Held(f, f.B), "an interrupt restarts nothing and the NPC was inserted already");
+    }
+
+    [TestMethod]
+    public void An_auto_animator_gets_its_fidget_at_each_load_of_its_sector()
+    {
+        using var f = AreaAiHostRebindTests.Open(changeB: row => row with { EffectiveFields = [.. row.EffectiveFields.Select(x => x.Slot == 37 ? x with { Number = 0x2 } : x)] });
+        var map = new SessionMapId(AreaAiHostRebindTests.Map);
+        var at = AreaAiHostRebindTests.HeroCell;
+        var opened = AreaResidency.OpenWhole(f.Session, map, new("test", new(MapResidentRowsStatus.Ready, [new(f.B, SessionResidentKind.Npc, at)], ""), new(8, 8)), null);
+        Assert.AreEqual(ResidencyStatus.Open, opened!.Residency.Status, opened.Residency.Detail);
+        void Touch(CellCoord cell) => Assert.AreEqual(GameSessionFailure.None, f.Session.TouchSectors(f.Session.Version, map, [cell]).Failure);
+        bool Loaded() => f.Session.QuerySectorLoaded(map, ResidentSector.Of(at)) == true;
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [new AreaAiNpc(f.B, f.RowB, at)]) with { AnimationClip = (_, animation) => animation == 0 ? new(Frames, 10) : null });
+        host.Frames();
+
+        host.Frame(0);
+        Assert.IsFalse(Loaded(), "setup: its sector is not loaded");
+        Assert.IsNull(Held(f, f.B), "it is in no sector's list yet");
+
+        Touch(at);
+        host.Frame(20);
+        Assert.IsNotNull(Held(f, f.B), "the load inserts it");
+
+        f.Session.KillGoals(f.B);
+        host.Frame(40);
+        Assert.IsNull(Held(f, f.B), "the same loaded sector gives no second one");
+        for (var i = 0; i < 40 && Loaded(); i++) Touch(new((1 + i % 7) * 64, (1 + i / 7) * 64));
+        Assert.IsFalse(Loaded(), "setup: the other sectors evicted it");
+        host.Frame(60);
+        Assert.IsNull(Held(f, f.B));
+        Touch(at);
+        host.Frame(80);
+        Assert.IsNotNull(Held(f, f.B), "and the next load again");
     }
 
     [TestMethod]
