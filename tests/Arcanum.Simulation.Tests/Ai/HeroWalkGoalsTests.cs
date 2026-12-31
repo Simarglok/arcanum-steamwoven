@@ -61,6 +61,7 @@ public sealed class HeroWalkGoalsTests
         int IAiHeroWalkWorld.Encumbrance => Encumbrance;
         bool IAiHeroWalkWorld.Down => Down;
         bool IAiHeroWalkWorld.HeldOnly => HeldOnly;
+        bool IAiHeroWalkWorld.StepsHeld => Held;
         bool IAiHeroWalkWorld.InRound => InRound;
         bool IAiHeroWalkWorld.HeroSettled => Settled;
         public int RouteStops;
@@ -87,7 +88,7 @@ public sealed class HeroWalkGoalsTests
             return new(AiHeroPlanOutcome.Found, [.. cells], StraightPlan);
         }
 
-        public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => Held ? AiStepBlock.Held : Piece == next ? AiStepBlock.Replan : Blocked && lastOfSegment ? AiStepBlock.Occupied : AiStepBlock.Clear;
+        public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => Piece == next ? AiStepBlock.Replan : Blocked && lastOfSegment ? AiStepBlock.Occupied : AiStepBlock.Clear;
 
         public readonly List<string> Gaits = [];
         public void WalkGait(bool running) => Gaits.Add(running ? "run" : "walk");
@@ -159,24 +160,82 @@ public sealed class HeroWalkGoalsTests
     }
 
     [TestMethod]
-    public void AHeldHeroTakesNoStepAndWalksOnToTheOldDestinationWhenTheHoldEnds()
+    [DataRow(false, true)]
+    [DataRow(false, false)] // an entangled hero in Steamwoven: he can act and takes no step
+    [DataRow(true, true)]
+    [DataRow(true, false)]
+    public void AHeldHerosWalkEndsAtItsNextStep(bool run, bool cannotAct)
     {
-        // ARC-DEV-302 (GT148): the step start refuses; the run stays and asks again in a frame, so the walk resumes when the hold ends.
-        // The hero cannot act (a paralysis) but is not down: the walk is not ended as for a fall.
-        var w = new World { Held = true, Down = true, HeldOnly = true };
-        var run = Run(new(14, 10));
-        for (var i = 0; i < 8; i++)
+        var w = new World();
+        var going = Run(new(14, 10), run);
+        while (w.At == Start) going = AiExecutorRules.StepHeroWalk(going, w).Run!;
+        var stood = w.At;
+        (w.Held, w.Down, w.HeldOnly) = (true, cannotAct, cannotAct);
+        var steps = Drive(going, w);
+        Assert.AreEqual((AiRunEnd.EndStep, AiExecutorReason.StepHeld, stood, 0), (steps[^1].Step.End, steps[^1].Step.Reason, w.At, w.GuardEnds));
+        Assert.AreEqual(1, w.Plans.Count, "no other way is looked for");
+    }
+
+    [TestMethod]
+    public void AHoldIsAskedWhenTheTileUnderWayEnds()
+    {
+        foreach (var lasts in new[] { true, false })
         {
-            var step = AiExecutorRules.StepHeroWalk(run, w);
-            Assert.IsFalse(step.Ended, $"step {i}");
-            run = step.Run!;
+            var w = new World();
+            var going = Run(new(14, 10));
+            while (w.At == Start) going = AiExecutorRules.StepHeroWalk(going, w).Run!;
+            (w.Settled, w.Held, w.Down, w.HeldOnly) = (false, true, true, true);
+            var under = AiExecutorRules.StepHeroWalk(going, w);
+            Assert.AreEqual((false, AiExecutorRules.HeroRoutePollMs), (under.Ended, under.DelayMs), "his tile is under way");
+            (w.Settled, w.Held, w.Down, w.HeldOnly) = (true, lasts, lasts, lasts);
+            Drive(under.Run!, w);
+            Assert.AreEqual(new CellCoord(lasts ? 11 : 14, 10), w.At, "a hold that is over by then refuses nothing");
         }
-        Assert.AreEqual(Start, w.At);
-        Assert.IsFalse(w.Log.Any(l => l.StartsWith("walk ", StringComparison.Ordinal)), "no step was given");
-        Assert.AreEqual(1, w.Plans.Count, "the plan stays: no replan while held");
-        w.Held = w.Down = w.HeldOnly = false;
-        Drive(run, w);
-        Assert.AreEqual(new CellCoord(14, 10), w.At);
+    }
+
+    [TestMethod]
+    public void AStepAHeldBodyDoesNotBeginEndsTheWalk()
+    {
+        var w = new World { Queue = true };
+        var going = Run(new(14, 10));
+        while (w.Pending is null) going = AiExecutorRules.StepHeroWalk(going, w).Run!;
+        w.Held = true;
+        Assert.AreEqual(AiExecutorReason.StepHeld, AiExecutorRules.StepHeroWalk(going, w).Reason);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AHeldHerosFarWalkEndsWithItsRouteOnceHeStands(bool lasts)
+    {
+        var w = new World { Far = true };
+        var going = AiExecutorRules.StepHeroWalk(Run(new(90, 10)), w).Run!;
+        (w.Settled, w.Held, w.Down, w.HeldOnly) = (false, true, true, true);
+        going = AiExecutorRules.StepHeroWalk(going, w).Run!;
+        Assert.AreEqual(0, w.RouteStops, "his tile is under way");
+        (w.Settled, w.Held, w.Down, w.HeldOnly) = (true, lasts, lasts, lasts);
+        var next = AiExecutorRules.StepHeroWalk(going, w);
+        Assert.AreEqual((lasts, lasts ? 1 : 0), (next.Ended, w.RouteStops));
+        if (lasts) Assert.AreEqual(AiExecutorReason.StepHeld, next.Reason);
+    }
+
+    [TestMethod]
+    [DataRow(GoalType.UseObject, null, false, true)]
+    [DataRow(GoalType.UseContainer, null, false, true)]
+    [DataRow(GoalType.PickupItem, null, false, true)]
+    [DataRow(GoalType.Talk, null, false, true)]
+    [DataRow(GoalType.UseItem, null, false, true)]
+    [DataRow(GoalType.UseSkill, null, false, false)]
+    [DataRow(GoalType.Attack, "npc:1", false, true)]
+    [DataRow(GoalType.Attack, "npc:1", true, false)]
+    [DataRow(GoalType.RunToTile, null, false, false)]
+    public void TheWaysThatAreGoal61InTheOriginal(GoalType bottom, string? walksTo, bool ranged, bool expected)
+    {
+        var run = new GoalRun("pc", default, new GoalFrame(bottom, "npc:1"));
+        var walk = new GoalFrame(GoalType.MoveToTile, walksTo, new CellCoord(14, 10));
+        Assert.IsFalse(AiExecutorRules.HeroWalksByGoal61(run, ranged), "he does not walk");
+        Assert.AreEqual(expected, AiExecutorRules.HeroWalksByGoal61(run.WithFrames([run.Bottom, walk, walk with { Goal = GoalType.AttemptMove }]), ranged));
+        Assert.AreEqual(expected, AiExecutorRules.HeroWalksByGoal61(run.WithFrames([run.Bottom, walk with { Flags = GoalFrameFlags.RouteFollow }]), ranged), "a far way");
     }
 
     [TestMethod]
@@ -417,7 +476,7 @@ public sealed class HeroWalkGoalsTests
     {
         var w = new World { Door = "door:1", Held = true, HeldOnly = true, HeldWalkerOpensDoor = original };
         var (pushed, run, _) = UntilDoor(w, Run(new(14, 10)));
-        Assert.AreEqual((original, true, Start), (pushed, run is not null, w.At));
+        Assert.AreEqual((original, original, Start), (pushed, run is not null, w.At), "without the door goal his walk is over");
     }
 
     [TestMethod]

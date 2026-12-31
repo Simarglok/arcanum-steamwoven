@@ -143,6 +143,7 @@ public partial class TerrainViewerApp
         public void AttackEnds(string target, AiExecutorReason reason) => app.HeroAttackEnds(target, reason);
         public void HeroClickNoWalkEnds(GoalType goal, string target) { if (goal == GoalType.UseItem) app.ItemAimHost.NotReached(behindWindow: false); else app.HeroClickNoWalkEnds(goal, target); }
         public void HeroClickWindowEnds(GoalType goal, string target) { if (goal == GoalType.UseItem) app.ItemAimHost.NotReached(behindWindow: true); else app.HeroClickNoWalkEnds(goal, target, "the walk ended behind the window"); }
+        public void HeroClickHeldEnds(GoalType goal, string target) { if (goal == GoalType.UseItem) app.ItemAimHost.NotReachedHeld(); else app.HeroClickNoWalkEnds(goal, target, AreaItemAimHost.HeldLine); }
         public AiAttackSwing? HeroBeginThrow(string item, CellCoord tile) => app.HeroBeginThrow(item, tile);
         public bool HeroThrowItem(string item, CellCoord tile) => app.HeroThrowItem(item, tile);
         public void HeroThrowEnds(string item, AiExecutorReason reason) => app.HeroThrowEnds(item, reason);

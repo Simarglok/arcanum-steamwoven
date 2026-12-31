@@ -57,6 +57,8 @@ public interface IAreaHeroRunsViewer
     bool HeroDown { get; }
     /// <summary>ARC-DEV-302 (GT148): the hero cannot act only because a hold (paralysis, stone) is on it: a walk waits at its step start instead of ending (the other goals read <see cref="HeroDown"/>).</summary>
     bool HeroHeldOnly => false;
+    /// <inheritdoc cref="IAiHeroWalkWorld.StepsHeld"/>
+    bool HeroStepsHeld => false;
     /// <summary>ARC-DEV-149: the hero stands settled on its cell and can act (goal 53's turn plays only then).</summary>
     bool HeroSettled { get; }
     /// <summary>ARC-DEV-149: a turn-based round runs with the hero in combat mode.</summary>
@@ -163,6 +165,8 @@ public interface IAreaHeroRunsViewer
     void HeroClickNoWalkEnds(GoalType goal, string target) { }
     /// <summary>A use, loot, pickup or item use ended behind the window the hero jumped (Original, ledger R6352-3): the status line must not keep saying it started.</summary>
     void HeroClickWindowEnds(GoalType goal, string target) { }
+    /// <summary>A use, loot, pickup or item use ended on its way because the hero cannot move (a hold).</summary>
+    void HeroClickHeldEnds(GoalType goal, string target) { }
     /// <summary>ARC-DEV-182: the throw's start (the art 14, the action points); null when it cannot start.</summary>
     AiAttackSwing? HeroBeginThrow(string item, CellCoord tile) => null;
     /// <summary>ARC-DEV-182: the throw at the action frame.</summary>
@@ -835,18 +839,23 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
 
     /// <summary>
     /// ARC-DEV-302 (GT146, GT147, GT153): an ObjFlag component set entangled or paralysed on the hero: its runs whose bottom goal is 3 (a walk) or whose current goal is 61 are interrupted
-    /// at level 6 (0x44E4D0 with the author −1), each with its end nodes (a walk's stops the route at the cell it is walking to). A run (goal 4) is not ended: it keeps running in Original,
-    /// and in Steamwoven its steps are held. Answers how many runs ended.
+    /// at level 6 (0x44E4D0 with the author −1), each with its end nodes (a walk's stops the route at the cell it is walking to). The hero's table has no goal 61: its walks that are goal 61 in the original end the same way
+    /// (<see cref="AiExecutorRules.HeroWalksByGoal61"/>, ledger R6267). A run (goal 4) is not ended here: its next step is refused. Answers how many runs ended.
     /// </summary>
     public int InterruptForHold()
     {
         var ended = 0;
-        foreach (var run in HoldInterrupt.Runs(_session.QueryGoals(), Hero))
+        var goals = _session.QueryGoals();
+        var ranged = _session.QueryHeroAttack()?.RangedPath == true;
+        foreach (var run in HoldInterrupt.Runs(goals, Hero).Union(goals.RunsOf(Hero).Where(r => !r.Done && AiExecutorRules.HeroWalksByGoal61(r, ranged))).ToArray())
         {
             var change = _session.InterruptGoal(run.Handle, GoalInterruptRules.MaxLevel);
             foreach (var step in change.Steps)
                 if (step.Ended is { } end) EndNodes(end, "HOLD");
-            if (change.Succeeded) ended++;
+            if (!change.Succeeded) continue;
+            ended++;
+            if (IsHeroAttack(run) && run.Bottom.Target is { } attacked) _viewer.AttackEnds(attacked, AiExecutorReason.StepHeld);
+            else TellHeld(run);
         }
         if (ended > 0) _viewer.HeroBreaksJump();
         return ended;
@@ -970,12 +979,18 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         if (stepped.Answer.NextDelayMs is null && stepped.End is not GoalStepperEnd.Finished) RouteEnds++;
         if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null) LastAttackEnd = $"{stepped.End} {stepped.Step?.Reason}";
         // ARC-COMBAT-2633: a Shift click that joined a walking attack run ends it at its next step; the viewer's status line gets the reason as the attack goal's own refusals give it.
-        if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason is AiExecutorReason.NoWalkStep or AiExecutorReason.WindowEndsRun or AiExecutorReason.DoorStaysShut && run.Bottom.Target is { } attacked) _viewer.AttackEnds(attacked, stepped.Step.Reason);
+        if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason is AiExecutorReason.NoWalkStep or AiExecutorReason.WindowEndsRun or AiExecutorReason.DoorStaysShut or AiExecutorReason.StepHeld && run.Bottom.Target is { } attacked) _viewer.AttackEnds(attacked, stepped.Step.Reason);
         // A Shift use, loot, pickup or item use out of reach ends silently in the original; the status line of the viewer must not keep saying the goal started.
         if ((IsHeroUse(run) || IsHeroPickup(run) || IsHeroItemUse(run)) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason == AiExecutorReason.NoWalkStep && run.Bottom.Target is { } clicked) _viewer.HeroClickNoWalkEnds(run.Bottom.Goal, clicked);
         // The same for one that a window jump at the end of its way ended (ledger R6352-3).
         if ((IsHeroUse(run) || IsHeroPickup(run) || IsHeroItemUse(run)) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason == AiExecutorReason.WindowEndsRun && run.Bottom.Target is { } behind) _viewer.HeroClickWindowEnds(run.Bottom.Goal, behind);
+        if (stepped.Answer.NextDelayMs is null && stepped.Step?.Reason == AiExecutorReason.StepHeld) TellHeld(run);
         return stepped.Answer;
+    }
+
+    private void TellHeld(GoalRun run)
+    {
+        if ((IsHeroUse(run) || IsHeroPickup(run) || IsHeroItemUse(run)) && run.Bottom.Target is { } clicked) _viewer.HeroClickHeldEnds(run.Bottom.Goal, clicked);
     }
 
     /// <summary>
@@ -1024,6 +1039,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public void WalkGait(bool running) => host._viewer.WalkGait(running);
         public bool Down => host._viewer.HeroDown;
         public bool HeldOnly => host._viewer.HeroHeldOnly;
+        public bool StepsHeld => host._viewer.HeroStepsHeld;
         public bool InRound => host._viewer.InRound;
         public AiHeroPlan PlanWalk(CellCoord destination, bool running, bool straight) => host._viewer.PlanWalk(destination, running, straight);
         public AiHeroPlan PlanOwnWalk(CellCoord destination, bool running, bool straight) => host._viewer.PlanOwnWalk(destination, running, straight);

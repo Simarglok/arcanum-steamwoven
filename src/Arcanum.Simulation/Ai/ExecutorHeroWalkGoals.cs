@@ -43,9 +43,10 @@ public interface IAiHeroWalkWorld
     void WalkGait(bool running) { }
     /// <summary>The hero is down (falling, unconscious, getting up, dead): it takes no step (the hero's own hosts get it up).</summary>
     bool Down { get; }
-    /// <summary>ARC-DEV-302 (GT148): the hero is not able to act only because a hold (paralysis, stone) is on it: a walk is not ended as for a hero that is down, its step start waits
-    /// (<see cref="StepBlocked"/> answers <see cref="AiStepBlock.Held"/>).</summary>
+    /// <summary>ARC-DEV-302 (GT148): the hero is not able to act only because a hold (paralysis, stone) is on it: a walk is not ended as for a hero that is down, but at its step start (<see cref="StepsHeld"/>).</summary>
     bool HeldOnly => false;
+    /// <summary>A hold refuses the hero's step start: paralysis and stone, and entanglement where the rule mode says so (<c>NavigationRuleProfile.EntangledPcKeepsMoving</c>).</summary>
+    bool StepsHeld => false;
     /// <summary>A turn-based round runs (the no-path wait ends the run at once).</summary>
     bool InRound { get; }
     /// <summary>The planner 0x426040 for the walk to <paramref name="destination"/> (the walk's budget, LR2, and the PC's straight-line retry, LR4; <paramref name="straight"/> plans the straight line at once).</summary>
@@ -248,7 +249,8 @@ public static partial class AiExecutorRules
         var frames = run.Frames.ToBuilder();
         var state = new HeroWalkState(run.Flags, run.PathFlags)
         {
-            Approach = run.Bottom.Goal is GoalType.UseObject or GoalType.UseContainer or GoalType.PickupItem || run.Bottom is { Goal: GoalType.UseItem, Skill: null },
+            Approach = IsApproachRun(run),
+            Talk = run.Bottom.Goal == GoalType.Talk,
             OwnWalk = run.Bottom.Goal is GoalType.MoveToTile or GoalType.RunToTile,
         };
         var reason = AiExecutorReason.None;
@@ -360,6 +362,8 @@ public static partial class AiExecutorRules
         public GoalPathFlags PathFlags = pathFlags;
         /// <summary>The walk is the approach of a use (38), loot (81), pickup (15) or item use (39) run, but not of a healing kit on somebody else, a skill's walk (goals 33 and 5) in the original (the original's goals 8 and 61); the hero's own walk goals 3 and 4 and the walks of other goals (attack, cast, skills) are not covered (not read).</summary>
         public bool Approach;
+        /// <summary>The run is a talk, whose walk is goal 61 in the original too; its no-walk order ends at a node of its own.</summary>
+        public bool Talk;
         /// <summary>The frame of the goal 8 under which the walk step on top runs (<see cref="ReplanningApproach"/>), null under any other goal.</summary>
         public GoalFrame? Near;
         /// <summary>ARC-WORLD-5393: the run is the hero's own walk (goal 3 or 4 at the bottom), which plans its first step along the facing (<see cref="IAiHeroWalkWorld.PlanOwnWalk"/>).</summary>
@@ -454,6 +458,7 @@ public static partial class AiExecutorRules
                 return new(Move.Next, 1, Top: goal with { Flags = goal.Flags & ~GoalFrameFlags.RouteFollow, RunSteps = handed });
             }
             if ((state.Flags & GoalRunFlags.NoWalk) != 0) return FarWalkRefused(goal, tile, state, world);
+            if (at != tile && HoldEndsWalk(state, world)) return HeldFarWalk(goal, tile, state, world);
             StepRunning(state, world); // the follower's steps take the run's gait too (ARC-WORLD-5393)
             // The follower's last step ends and it reports the arrival before the walk is over: until then the feet are the follower's, and the walk behind it (the next waypoint) would get no step.
             if (at == tile && !world.Down && world.RouteFollowing(tile)) return new(Move.Restart, Delay: HeroRoutePollMs);
@@ -533,6 +538,29 @@ public static partial class AiExecutorRules
             : NoWalkRefused(goal, state, world);
     }
 
+    // The one question whether a hold ends the walk now (ledger R6267): asked before each step, near or far. A walk with run flag 0x100 is refused for that flag first.
+    private static bool HoldEndsWalk(HeroWalkState state, IAiHeroWalkWorld world) => world.StepsHeld && (state.Flags & GoalRunFlags.NoWalk) == 0;
+
+    // The tile under way is walked to its end: the held body lies nowhere, so it settles.
+    private static bool HeldStepUnderWay(IAiHeroWalkWorld world) => !world.HeroSettled && (!world.Down || world.HeldOnly);
+
+    // The refused step start of a held hero (0x42E9B0, node 10 0x433270): the whole run ends, whatever lies under the walk, and nothing of it is left when the hold ends (GT213). A walk the original does with goal 61 runs into
+    // the node guard, as one with run flag 0x100 does.
+    private static Transition HeldRefused(GoalFrame goal, HeroWalkState state, IAiHeroWalkWorld world)
+    {
+        if (HeldStepUnderWay(world)) return new(Move.Restart, Delay: HeroRoutePollMs);
+        if (state.Talk || ByGoal61(goal, state, world)) world.NoWalkApproachRefused();
+        return End(AiExecutorReason.StepHeld);
+    }
+
+    // The same for a walk of the route follower, which gives a held body no step; it keeps the route until the tile under way ends, so a hold that is over by then costs nothing. An attack that reaches from here tests its range.
+    private static Transition HeldFarWalk(GoalFrame goal, CellCoord destination, HeroWalkState state, IAiHeroWalkWorld world)
+    {
+        if (HeldStepUnderWay(world)) return new(Move.Restart, Delay: HeroRoutePollMs);
+        if (world.RouteFollowing(destination)) world.StopRoute(destination);
+        return goal.Target is { } target && world.AttackWalkInReach(target) ? new(Move.RouteStopped, Reason: AiExecutorReason.RunToTile) : HeldRefused(goal, state, world);
+    }
+
     // ARC-WORLD-5698 (ledger WO4): the run stopped for want of action points runs its end nodes, which write the pixel offset 0, 0.
     private static Transition Unpaid(IAiHeroWalkWorld world)
     {
@@ -567,6 +595,8 @@ public static partial class AiExecutorRules
         // A step the body only queued (it begins at the end of the step under way) is no refusal: the goal looks again in a frame (ARC-DEV-163).
         if (index > 0 && index <= goal.Path.Length && goal.Path[index - 1] != at)
         {
+            // A held body does not begin the step it was given.
+            if (HoldEndsWalk(state, world)) return HeldRefused(goal, state, world);
             if (world.StepPending(at, goal.Path[index - 1])) return new(Move.Restart, Delay: HeroRoutePollMs);
             // ARC-MAGIC-5460: a created piece that came between the step's order and its start refused it.
             if (!world.StepUnpaid && !straightRun && world.StepBlocked(at, goal.Path[index - 1], lastOfSegment: false) == AiStepBlock.Replan) return ReplanWalk(state);
@@ -594,14 +624,16 @@ public static partial class AiExecutorRules
         // The refusal pops goal 61 to goal 8, which tests its range first (0x425130, ledger R6303-2): a target in reach by now, behind a jumped window, is acted on.
         if (state.Approach && (state.Flags & GoalRunFlags.NoWalk) != 0)
             return state.Near is { } near && NearReached(near, world) == true ? new(Move.PopTwo, Reason: AiExecutorReason.FollowInRange) : NoWalkRefused(goal, state, world);
+        if (HoldEndsWalk(state, world))
+        {
+            // Ledger R5882-4: the door nodes ask for no hold; in Steamwoven who cannot move opens no door.
+            return world.HeldWalkerOpensDoor && world.HeroSettled && world.Doors is not null && world.ClosedDoorOn(from, next) is { } reached
+                ? new(Move.Push, Frame: OpenDoorFrame(reached), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush)
+                : HeldRefused(goal, state, world);
+        }
+        // ARC-COMBAT-2633 (0x42E9B0): the step start tests run flag 0x100 before the hold (a door or window on the step is handled before both).
+        if (world.StepsHeld) return NoWalkRefused(goal, state, world);
         var block = world.StepBlocked(from, next, lastOfSegment: index == goal.Path.Length - 1);
-        // ARC-DEV-302 (GT148, D8): a held hero takes no step; the walk asks again in a frame and goes on to its destination when the hold ends.
-        // ARC-COMBAT-2633 (0x42E9B0, one reader): the step start tests run flag 0x100 before the held test (a door or window on the step is handled before both, which StepBlocked covers), so a no-walk run with a held hero ends at once instead of waiting.
-        if (block == AiStepBlock.Held && (state.Flags & GoalRunFlags.NoWalk) != 0) return NoWalkRefused(goal, state, world);
-        // Ledger R5882-4: the door nodes ask for no hold; in Steamwoven who cannot move opens no door.
-        if (block == AiStepBlock.Held && world.HeldWalkerOpensDoor && world.HeroSettled && world.Doors is not null && world.ClosedDoorOn(from, next) is { } reached)
-            return new(Move.Push, Frame: OpenDoorFrame(reached), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);
-        if (block == AiStepBlock.Held) return new(Move.Restart, Delay: HeroRoutePollMs, Reason: AiExecutorReason.StepHeld);
         // ARC-COMBAT-5524: a window is vaulted as on any walk (node 6, 0x427640), in Original the row's first tile alone.
         var fast = world.FastWalk && (state.Flags & GoalRunFlags.NoWalk) == 0 && !world.WindowOn(from, next);
         if (fast && world.FastWalkIsOneJump)
@@ -702,6 +734,16 @@ public static partial class AiExecutorRules
     {
         if (ByGoal61(goal, state, world)) world.NoWalkApproachRefused();
         return End(AiExecutorReason.NoWalkStep);
+    }
+
+    private static bool IsApproachRun(GoalRun run) => run.Bottom.Goal is GoalType.UseObject or GoalType.UseContainer or GoalType.PickupItem || run.Bottom is { Goal: GoalType.UseItem, Skill: null };
+
+    /// <summary>The run walks now with what is goal 61 in the original: the way of a use, loot, pickup, talk or item use, and of a melee attack (<paramref name="ranged"/>: the attack's way is goal 80).</summary>
+    public static bool HeroWalksByGoal61(GoalRun run, bool ranged)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        return (run.Top.Goal == GoalType.AttemptMove || (run.Top.Flags & GoalFrameFlags.RouteFollow) != 0)
+            && (IsApproachRun(run) || run.Bottom.Goal == GoalType.Talk || run.Top.Target is not null && !ranged);
     }
 
     // The original walks this step with goal 61, whose refusal pops to a range test; its goals 5 and 80 end the run.
