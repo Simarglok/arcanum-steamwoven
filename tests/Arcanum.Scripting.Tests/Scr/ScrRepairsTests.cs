@@ -164,8 +164,8 @@ public sealed class ScrRepairsTests
         {
             var host = new FakeHost();
             host.Flags.Add(dead);
-            host.Attach(Npc, ScrPoint.Resurrect, 3054, raise);
-            var run = ScrDispatcher.RunObject(new(ScrPoint.Resurrect, Npc, Pc, null), new ScrTalkCommandTests.TalkHost(host) { Critters = { Npc, Pc } }, new() { Admission = set, Rules = rules });
+            host.Attach(Npc, ScrPoint.Raise, 3054, raise);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Raise, Npc, Pc, null), new ScrTalkCommandTests.TalkHost(host) { Critters = { Npc, Pc } }, new() { Admission = set, Rules = rules });
             Assert.AreEqual(0, run.LineFailures.Count, string.Join("; ", run.LineFailures));
             Assert.AreEqual(new ScrFlagWrite(dead, rules.RaisedLoghaireCountsAsDead), run.Effects.GlobalFlags.Single(), rules.Name);
         }
