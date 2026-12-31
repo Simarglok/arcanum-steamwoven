@@ -8,8 +8,8 @@ namespace Arcanum.World.Tests;
 
 /// <summary>
 /// Opt-in census (DAT_ROOT = the game folder): the NPCs the installed maps hold dead from the start. The session takes the life record of an NPC for the truth once there is one, so a record made of the
-/// stored state of a body nobody raised must still say dead: all but one store the damage of a death. The one, in the lowest level of the Schuylers' cellars, stores 45, over its maximum: with a
-/// record and no raise only the test by life (<see cref="GameSessionOwner.QueryNpcDeadByLife"/>) has it dead, and no play is known to make such a record (a dead one takes no damage, spell or timer).
+/// stored state of a body nobody raised must still say dead: all but one store the damage of a death. The one, in the lowest level of the Schuylers' cellars, stores 45, over its maximum: the session gives its first record
+/// the damage of a death.
 /// </summary>
 [TestClass]
 public sealed class BodiesDeadInDataCensusRealDataTests

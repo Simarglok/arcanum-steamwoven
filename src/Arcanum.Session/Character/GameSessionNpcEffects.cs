@@ -364,7 +364,7 @@ public sealed partial class GameSessionOwner
         if (!held && _effects.Critters.Count >= SessionNpcEffectLimits.MaxCritters) return RejectEffect(GameSessionFailure.EffectCapacityExceeded);
 
         var recorded = _life.Critters.TryGetValue(entity, out var life);
-        if (!recorded) life = new(target.Loaded, null);
+        if (!recorded) life = new(LoadedLife(target), null);
         var host = WithHoldFlags(entity, WithLevelledLife(entity, target.Facts!));
         var state = life.State;
         var facts = WithCritterEffects(host, entries, definitions);

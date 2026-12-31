@@ -63,13 +63,22 @@ public sealed class RaisedBodyOfTheMap6904Tests
         using (var loaded = Loaded(owner)) Dead(true, loaded, "loaded after the new death");
     }
 
+    // The timer of its load is the way a player gives a body a record without an effect: things put on it until it carries too much.
     [TestMethod]
-    public void A_record_of_a_body_nobody_raised_still_has_it_dead()
+    [DataRow(LifeLimits.DeathHitPointDamage, false)]
+    [DataRow(LifeLimits.DeathHitPointDamage, true)]
+    [DataRow(45, false)]
+    [DataRow(45, true)]
+    public void A_record_of_a_body_nobody_raised_still_has_it_dead(int stored, bool byLoad)
     {
         using var owner = Session();
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetBlinded(owner.Version, Body, true).Disposition);
+        var body = SessionLifeTarget.Critter(Corpse, new LifeFacts(), LifeState.Unharmed with { HitPointDamage = stored });
+        if (byLoad) owner.ScheduleNpcEncumbranceDrain(body, Exterior, 60_000);
+        else Assert.AreEqual(GameSessionDisposition.Changed, owner.SetBlinded(owner.Version, body, true).Disposition);
         Assert.IsNotNull(owner.QueryLifeRecord(Corpse));
-        Dead(true, owner, "blinded");
+        Dead(true, owner, "recorded");
+        using var loaded = Loaded(owner);
+        Dead(true, loaded, "recorded and loaded");
     }
 
     // Gloves put on a body run their wield-on script on it, and an effect that lowers the maximum moves the stored damage with it.

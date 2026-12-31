@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Arcanum.Data.Technology;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Technology;
 
 namespace Arcanum.Session;
@@ -278,6 +279,11 @@ public sealed partial class GameSessionOwner
         if (!SessionValidation.Entity(npc)) throw new ArgumentException("Invalid entity id.", nameof(npc));
         return KnownNpc(npc);
     }
+
+    // The state a critter without a life record is in: what its data stores. The record made of it is what tells from then on whether it is dead, so a body that stores less damage than a death's gets that here.
+    private LifeState LoadedLife(SessionLifeTarget target) =>
+        target is { IsHero: false, Entity: { } entity, Loaded.HitPointDamage: > 0 and < LifeLimits.DeathHitPointDamage } && !_life.Critters.ContainsKey(entity) && NpcDead(entity)
+            ? target.Loaded with { HitPointDamage = LifeLimits.DeathHitPointDamage } : target.Loaded;
 
     private bool NpcDead(string npc) => _life.Critters.ContainsKey(npc) ? KilledNpc(npc) :
         _inventory.Seeds.Values.Any(seed => seed.Holders.TryGetValue(npc, out var holder) && holder.Kind == SessionHolderKind.Npc && holder.Dead);
