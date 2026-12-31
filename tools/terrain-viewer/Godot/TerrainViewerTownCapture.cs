@@ -72,7 +72,7 @@ public partial class ViewerToolsApp
         try
         {
             // Only the world: every overlay layer of the viewer is hidden, the hero and the critters are not drawn, the roofs stay closed.
-            foreach (var child in GetChildren())
+            foreach (var child in this.ChildList())
             {
                 if (child is CanvasLayer layer && layer.Visible && !layer.IsAncestorOf(_canvas)) { layer.Visible = false; hiddenLayers.Add(layer); }
                 else if (child is CanvasItem item && item.Visible && item != _canvas && !item.IsAncestorOf(_canvas)) { item.Visible = false; hidden.Add(item); }

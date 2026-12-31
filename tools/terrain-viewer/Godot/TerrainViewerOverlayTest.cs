@@ -60,7 +60,7 @@ public partial class ViewerToolsApp
         var settings = _worldSettings; var session = _worldActor.Session; var gate = _worldGate.IsOpen;
         var check = (CheckButton)_worldPanel!.FindChild("PassabilityOverlay", true, false)!;
         Require(!check.Disabled && !check.ButtonPressed && check.Text == "Show passability (read-only)", "checkbox available and OFF");
-        var scroll = _worldPanel.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().Single();
+        var scroll = _worldPanel.Descendants<ScrollContainer>().Single();
         scroll.EnsureControlVisible(check); await NextFrameAsync(); scroll.EnsureControlVisible(check); await NextFrameAsync();
         var point = check.GetGlobalRect().GetCenter();
         viewport.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = point });

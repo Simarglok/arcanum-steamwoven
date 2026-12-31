@@ -586,6 +586,7 @@ Godot,AutomatedPointerGate.cs,Diagnostics
 Godot,BarTurnKeys.cs,Input
 Godot,BugReportLogger.cs,Diagnostics
 Godot,ChildNodes.cs,Rendering
+Godot,ConnectedPads.cs,Pad
 Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd
 Godot,FateWindow.cs,Character

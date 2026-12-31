@@ -27,7 +27,7 @@ public static partial class TerrainViewerSelfTest
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             if (native) await host.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         }
-        AreaDrawItem Item(bool actor) => canvas.GetChildren().OfType<AreaDrawItem>().Single(node => node.Visible && (node.Actor is not null) == actor);
+        AreaDrawItem Item(bool actor) => canvas.ChildList().OfType<AreaDrawItem>().Single(node => node.Visible && (node.Actor is not null) == actor);
         void Expect(string label, Color itemAmbient, (int R, int G, int B) marker)
         {
             if (Item(false).Ambient != itemAmbient) throw new InvalidOperationException("AREA_LIGHTING_ITEM_AMBIENT:" + label);

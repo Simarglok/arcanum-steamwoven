@@ -10,7 +10,7 @@ public partial class ViewerToolsApp
     private static IEnumerable<AreaKitRoundPartsLayer> RoundPartLayers(Node from)
     {
         if (from is AreaKitRoundPartsLayer layer && layer.IsVisibleInTree()) yield return layer;
-        foreach (var child in from.GetChildren())
+        foreach (var child in from.ChildList())
             foreach (var found in RoundPartLayers(child)) yield return found;
     }
 

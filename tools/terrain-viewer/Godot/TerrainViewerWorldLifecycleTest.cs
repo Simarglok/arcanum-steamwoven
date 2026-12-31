@@ -216,7 +216,7 @@ public partial class ViewerToolsApp
         _worldPanel.ResetRequested += ResetRequested;
         async Task ClickAsync(Control control)
         {
-            var scroll = _worldPanel.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().Single();
+            var scroll = _worldPanel.Descendants<ScrollContainer>().Single();
             scroll.EnsureControlVisible(control);
             await NextFrameAsync();
             // The actual window can reflow the longer zoom status one frame
@@ -235,7 +235,7 @@ public partial class ViewerToolsApp
         {
             _worldReducer.SetStartupDevices(Array.Empty<int>()); ResetWorldScene();
             if (!WorldModal) ToggleWorldSettings();
-            var toggles = _worldPanel.FindChildren("*", "CheckButton", true, false).Cast<CheckButton>().Where(c => c.Name != "PassabilityOverlay").ToArray();
+            var toggles = _worldPanel.Descendants<CheckButton>().Where(c => c.Name != "PassabilityOverlay").ToArray();
             Require(toggles.Length == 4, "four independent camera/actor controls required");
             foreach (var x in new[] { false, true }) foreach (var y in new[] { false, true })
             foreach (var axis in new[] { 0, 1, 2, 3 })
@@ -298,7 +298,7 @@ public partial class ViewerToolsApp
             for (var i = 0; i < 3; i++) WorldFrameForSelfTest(none, Array.Empty<RawInputFrame>(), .1);
             // Reset preferences is a real native button click, not a default-property
             // oracle; it no longer resets the scene (Reset scene is its own action).
-            var buttons = _worldPanel.FindChildren("*", "Button", true, false).Cast<Button>().ToArray();
+            var buttons = _worldPanel.Descendants<Button>().ToArray();
             var reset = buttons.Single(b => b.Text == "Reset preferences");
             reset.GrabFocus(); await NextFrameAsync();
             changes = 0; resets = 0; await ClickAsync(reset);
@@ -354,8 +354,8 @@ public partial class ViewerToolsApp
         var probe = new CanvasLayer { Layer = 2 };
         var backdrop = new ColorRect { MouseFilter = Control.MouseFilterEnum.Ignore };
         probe.AddChild(backdrop); AddChild(probe);
-        var panel = _worldPanel!.GetChildren().OfType<PanelContainer>().Single();
-        var header = _worldPanel.FindChild("WorldSettingsLimitation", true, false) as Label;
+        var panel = _worldPanel!.ChildList().OfType<PanelContainer>().Single();
+        var header = _worldPanel!.FindChild("WorldSettingsLimitation", true, false) as Label;
         var actor = _worldActor.State;
         try
         {
@@ -427,7 +427,7 @@ public partial class ViewerToolsApp
             KeyEvent(Key.Shift,false); KeyEvent(Key.Ctrl,false);
             Require(WorldModal, "actual Ctrl+Shift+F9 did not open"); Frame(none); Frame(none); Frame(none);
             // Four input numbers, the zoom editor and the three volumes (ARC-UI-044).
-            var spins = _worldPanel!.FindChildren("*","SpinBox",true,false).Cast<SpinBox>().ToArray();
+            var spins = _worldPanel!.Descendants<SpinBox>().ToArray();
             Require(spins.Length == 8 && GetViewport().GuiGetFocusOwner() == spins[0].GetLineEdit(), "initial native numeric focus");
             var position = _worldActor.State.Position; var center = _camera!.State;
             KeyEvent(Key.Down,true);
@@ -461,7 +461,7 @@ public partial class ViewerToolsApp
             Require(_worldActor.State.Position == position && _camera.State == center && !_worldActor.IsPlaying && !_worldGate.IsOpen
                 && !_camera.FollowState.RecenterArmed, "UI ownership moved world or armed Follow");
             // Controller digital navigation uses the SAME aggregation/pulse seam.
-            _worldPanel.Open(_worldSettings); _worldReducer.SetStartupDevices(new[] { SimulatedPadId }); QuarantineWorld();
+            _worldPanel!.Open(_worldSettings); _worldReducer.SetStartupDevices(new[] { SimulatedPadId }); QuarantineWorld();
             var pad = new RawInputFrame(SimulatedPadId,default);
             Frame(none,.1,pad); Frame(none,.1,pad); Frame(none,.1,pad);
             Frame(none,.1,pad with { MenuDown = true });

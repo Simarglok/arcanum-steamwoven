@@ -15,7 +15,7 @@ internal static class LauncherStartHold
     public const string Hint = "hold Shift, or View on a gamepad, to open the launcher";
 
     public static LauncherStartKeys Machine(Window window) => new(window.HasFocus, () => global::Godot.Input.IsPhysicalKeyPressed(Key.Shift) || global::Godot.Input.IsKeyPressed(Key.Shift),
-        () => global::Godot.Input.GetConnectedJoypads().Select(id => (int)id), global::Godot.Input.IsJoyButtonPressed);
+        () => ConnectedPads.Ids, global::Godot.Input.IsJoyButtonPressed);
 
     private static bool Held(LauncherStartKeys keys) => keys.Shift() || keys.Focused() && keys.Pads().Any(pad => keys.Pressed(pad, JoyButton.Back));
 

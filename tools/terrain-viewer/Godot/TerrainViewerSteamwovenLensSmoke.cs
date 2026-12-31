@@ -135,7 +135,7 @@ public partial class ViewerToolsApp
         Shader? viewShader = null;
         if (computedLens is null)
         {
-            var layer = GetTree().Root.FindChildren("*", nameof(CanvasLayer), true, false).OfType<AreaRoundView>().Single(layer => layer.Visible);
+            var layer = GetTree().Root.Descendants<AreaRoundView>().Single(layer => layer.Visible);
             view = (ShaderMaterial)layer.GetChild<ColorRect>(0).Material;
             viewShader = view.Shader;
             const string copy = "texture(screen_texture, SCREEN_UV + delta / hole_side * span).rgb";

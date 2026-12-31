@@ -10,7 +10,7 @@ internal static class AreaReadingPanelProbes
 {
     internal static string TextForSelfTest(this AreaReadingPanel self) => self._left.GetParsedText() + "\n" + self._right.GetParsedText();
 
-    internal static string HeaderForSelfTest(this AreaReadingPanel self) => string.Join("  ·  ", self._masthead.GetChildren().OfType<Label>().Select(label => label.Text));
+    internal static string HeaderForSelfTest(this AreaReadingPanel self) => string.Join("  ·  ", self._masthead.ChildList().OfType<Label>().Select(label => label.Text));
 
-    internal static IReadOnlyList<int> HeaderSizesForSelfTest(this AreaReadingPanel self) => self._masthead.GetChildren().OfType<Label>().Select(label => label.GetThemeFontSize("font_size")).ToArray();
+    internal static IReadOnlyList<int> HeaderSizesForSelfTest(this AreaReadingPanel self) => self._masthead.ChildList().OfType<Label>().Select(label => label.GetThemeFontSize("font_size")).ToArray();
 }

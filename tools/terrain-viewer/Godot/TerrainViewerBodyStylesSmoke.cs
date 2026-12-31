@@ -319,7 +319,7 @@ public partial class ViewerToolsApp
         var overlay = SpellEyeCandyRules.EntryIndex(ShrinkSpell, SpellEyeCandyRules.Cast);
         var underlay = EyeCandyEntryRef.Make(EyeCandyList.Script, ScriptUnderlay) ?? throw new InvalidOperationException("AREA_BODY_STYLES_UNDERLAY_ENTRY");
         AreaDrawCommand? Body(string who) => who == SessionSpellCaster.Hero
-            ? _canvas!.GetChildren().OfType<AreaDrawItem>().FirstOrDefault(i => i.Visible && i.Actor is not null)?.Command
+            ? _canvas!.ChildList().OfType<AreaDrawItem>().FirstOrDefault(i => i.Visible && i.Actor is not null)?.Command
             : _canvas!.AreaVisibleCommands.FirstOrDefault(c => c.Identity == npcKey);
         // The parts drawn on the object now, by variant.
         Dictionary<int, AreaDrawCommand> Parts(string who, int entry)
@@ -432,7 +432,7 @@ public partial class ViewerToolsApp
             foreach (var who in new[] { npc, SessionSpellCaster.Hero }) foreach (var entry in new[] { overlay, underlay }) ShownEyeCandyHost?.Remove(who, entry, -1, true);
         }
         // The hero's marker carries no source of its own: its frame is the actor plan's.
-        int BodyFrameWidth(AreaDrawCommand command) => Math.Max(1, command.Source.Width > 0 ? command.Source.Width : _canvas!.GetChildren().OfType<AreaDrawItem>().First(i => i.Visible && i.Actor is not null).Actor!.Destination.Width);
+        int BodyFrameWidth(AreaDrawCommand command) => Math.Max(1, command.Source.Width > 0 ? command.Source.Width : _canvas!.ChildList().OfType<AreaDrawItem>().First(i => i.Visible && i.Actor is not null).Actor!.Destination.Width);
     }
 
     // ARC-RENDER-5619 (part of stage "body-styles", ledger OD3): at night a translucent body takes the light of its cell alike from the map's plan (standing) and from the mover's moving command.

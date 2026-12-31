@@ -44,7 +44,7 @@ public static partial class TerrainViewerSelfTest
             }
             // Magnification 2: the tinted HD texels are visible; every candidate is in view.
             viewport.CanvasTransform = new Transform2D(0, new Vector2(2, 2), 0, new Vector2(60, 200));
-            AreaDrawItem[] Shown() => canvas.GetChildren().OfType<AreaDrawItem>().Where(item => item.Visible).ToArray();
+            AreaDrawItem[] Shown() => canvas.ChildList().OfType<AreaDrawItem>().Where(item => item.Visible).ToArray();
             int HdItems() => Shown().Count(item => item.HdScale != 1);
             async Task<byte[]> Frame()
             {
