@@ -59,8 +59,10 @@ public partial class ViewerToolsApp
             var departure = await RunNpcDepartureAsync(Require);
             // The teleports above end in the wild: the kill needs the town's people.
             await ReturnToSmokeBaselineWindowAsync("talk-teleport by a kill");
+            var onTheWalk = await RunDyingTeleportOnTheWalkAsync(Require);
+            await ReturnToSmokeBaselineWindowAsync("talk-teleport by the hero's blow");
             var byKill = await RunDyingTeleportAsync(Require);
-            GD.Print("ARC-WORLD-2261 native-smoke talk-teleport PASS " + System.Text.Json.JsonSerializer.Serialize(new { From = from, WithDialog = withDialog, BeyondWindow = beyondWindow, WithoutDialog = withoutDialog, CallDialog = withCall, Windows = windows, Menus = menus, NpcDeparture = departure, ByKill = byKill }));
+            GD.Print("ARC-WORLD-2261 native-smoke talk-teleport PASS " + System.Text.Json.JsonSerializer.Serialize(new { From = from, WithDialog = withDialog, BeyondWindow = beyondWindow, WithoutDialog = withoutDialog, CallDialog = withCall, Windows = windows, Menus = menus, NpcDeparture = departure, ByKill = byKill, OnTheWalk = onTheWalk }));
         }
         finally { _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; _smokeTakesScriptedConversations = takesScripted; }
     }

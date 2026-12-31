@@ -10,6 +10,7 @@ Both rule modes, no switch, no save schema change.
 | R6932-2 | who is sent | The scripts 1095 and 1252 name the player (focus 21), not the killer. So it does not matter whether the hero, a companion, a bystander or nobody struck. | In the original; the same |
 | R6932-3 | the fight | The hero and every follower that travels leave combat mode on the way to another map (0x4D3E20 over 0x4B3F20), which ends a turn-based fight. The viewer did so already; the scenario kit does so too now. | The same |
 | R6932-4 | the kill without a journey | When the hero sided with both (flags 2088 and 2089), script 1174 first writes 0 into Kan Hua's slot 12 (action 99) and then kills him (action 58). His dying script does not run, so nobody is sent. | In the original; the same |
+| R6932-5 | a hero who walks meanwhile | The preparation of every moved object, 0x4D3D60, interrupts what it does (0x424070, level 5). In ours a script's teleport waited until the hero had walked his route to its end, which a companion's kill makes possible; now it ends the walk with the step he is in. The same holds for the item, bust and talk points. | Project fault, fixed |
 
 ## Who carries the scripts
 
@@ -27,7 +28,7 @@ Both scripts send the player with no condition. A hero who kills Kan Hua in the 
 
 - `QuestScenarioVoidByKillRealDataTests` (opt-in): all five places; for Kan Hua at the ring a blow, a spell and a companion's attack, each in real time and in turns. The victim is dead, the hero stands on map 5007 at (1055,1180) with the
   story state 20, no fight is left, the companion came along, and a save made at once loads there. The case of R6932-4 is a test too.
-- Smoke stage `talk-teleport`, last step: in the client the hero kills a townsman who was given script 1095, with his own attack in a turn-based fight.
+- Smoke stage `talk-teleport`, last step: in the client the hero kills a townsman who was given script 1095, with his own attack in a turn-based fight; before that one dies by another's hand while the hero walks.
 - `AreaDyingScriptTests`: the lines after the teleport apply, "skip default" still stops the death, a refused teleport queues nothing.
 
 ## Limits

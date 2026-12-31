@@ -464,7 +464,13 @@ public partial class TerrainViewerApp
         if (TransitionFadePending) { _mapTransfers.Clear(); return false; }
         if (_mapTransfers.Pending is null) ProcessAreaMapStream(session);
         // ARC-WORLD-2261, ARC-SCRIPT-3603 (ledger TT20, IV58, IV63): the original's ping applies a script's teleport at the next frame under every interface mode, so the hero's teleport a script run of the talk, deferred-call and item hosts asked for waits for no window, nor for the Esc menu, the options screen or the save and load lists (ARC-SCRIPT-3630); their confirm boxes and the viewer's own surfaces (palette, report box, covers, movies) still hold it.
-        if (_mapTransfers.Pending is not { } transfer || (transfer.ByTalkScript ? ScriptTeleportHeld : WorldModal) || session.State.Phase != MovementPhase.Settled) return false;
+        if (_mapTransfers.Pending is not { } transfer || (transfer.ByTalkScript ? ScriptTeleportHeld : WorldModal)) return false;
+        if (session.State.Phase != MovementPhase.Settled)
+        {
+            // The original's preparation interrupts the mover (0x4D3D60): a script's teleport that meets a walking hero (a companion's kill, ledger R6932-5) ends the walk with this step, not at the end of the route.
+            if (transfer.ByTalkScript) StopWorldRoute("ROUTE_REPLACED_BY_TRANSFER");
+            return false;
+        }
         _mapTransfers.Clear();
         // ARC-SCRIPT-3633 (IV59-IV61, IV63): the interface's part of a script's teleport is not here: the original closes the windows in the preparation, after the request was accepted and, with a fade-out, once the screen is
         // black (SubmitMapChange, AfterScriptTeleportAccepted); until then they stay open and take no input (InputWorld).
