@@ -88,6 +88,7 @@ public partial class ViewerToolsApp
             }
 
             // 1. Every follower's sheet has the arrows, and both directions walk the party's order and wrap.
+            Require(order.Any(entity => _combatHost!.Worn(session, entity)!.Any(item => item.Fields.Armor is { } armor && armor.ResistanceAdjustment.Any(value => value != 0))), "a follower wears armour with a resistance");
             foreach (var entity in order)
             {
                 await OpenAsync(entity);
