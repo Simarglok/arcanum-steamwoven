@@ -120,7 +120,7 @@ public partial class ViewerToolsApp
                 {
                     var inNew = AreaAlphaAt(drawn, frames, transform, x, y) != 0; var inOld = AreaAlphaAt(t0, frames, transform, x, y) != 0;
                     if (inNew && !inOld) newOnly++; else if (inOld && !inNew) oldOnly++;
-                    var hit = AreaObjectAtScreen(new(x + .5f, y + .5f), roofs: false, spared: other => other != key) == key;
+                    var hit = AreaObjectAtScreen(new(x + .5f, y + .5f), roofs: false, spared: other => other != key, mask: 0) == key;
                     if (inNew && !hit) missed++; else if (hit && !inNew) { if (inOld) stale++; else stray++; }
                 }
             GD.Print($"object-art pick newOnly={newOnly} oldOnly={oldOnly} missed={missed} stale={stale} stray={stray}");
