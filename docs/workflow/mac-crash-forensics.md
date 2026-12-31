@@ -197,13 +197,15 @@ the last 90 s, against the same 12 MiB. In the failed run the lower level stayed
 | --- | --- |
 | two levels of any distance in any order, the lower one seen in the last 90 s | pass |
 | a level that rises once for a while and falls again | pass |
-| a steady leak of 1.5 MiB or more a cycle, also under two levels that alternate | fail |
+| a steady leak of 1.5 MiB or more a cycle, also under two levels of which the lower one returns at least every fifth cycle | fail |
 | a step of more than 12 MiB that stays, seen in the whole of the last 90 s | fail |
 
 A step that stays cannot be told from a leak of that size, so it fails; a run that moves to the upper level for its last 90 s would be a false red.
 The cycle lines show which it is: run the stage again, longer. What the check does not see: growth that has not added 12 MiB by 90 s before the end,
 so in the default 6 minutes a steady leak below about 5 MiB a minute (it was 3; a longer run, `ARC_SOAK_STAGE_MINUTES`, narrows it), and growth up
-to the distance of the levels when the first 90 s stand wholly on the upper one. The other counters are judged as before, and `soak-moves` keeps
+to the distance of the levels plus the 12 MiB when the first 90 s stand wholly on the upper one, less of it when the lower level comes late in them.
+A run of 4 minutes, the shortest, keeps about 120 s after the warm-up, so its two floors lie only about 30 s apart: it sees no leak below about 24
+MiB a minute and no step in its last 90 s. Use 6 minutes or more to judge video memory. The other counters are judged as before, and `soak-moves` keeps
 its own floors of 60 s.
 
 ### Soak of window moves (ARC-DEV-3845)
