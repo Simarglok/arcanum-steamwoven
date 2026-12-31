@@ -7,10 +7,10 @@ namespace Arcanum.Session;
 
 /// <summary>
 /// ARC-UI-108: what the item window reads of the local PC (0x554F10 with the observer 0x57CCF0 gives it, ledger OH12–OH18): the PC's
-/// effective magick/tech aptitude (stat 16, clamped to the equipment rules' range as the attack does), its training in the skill of each
-/// weapon kind (melee, bow, throwing, firearms, for the weapon speed 0x465CF0), and the count of the key numbers on its key ring (0x463110).
+/// effective magick/tech aptitude (stat 16, clamped to the equipment rules' range as the attack does) and its training in the skill of each
+/// weapon kind (melee, bow, throwing, firearms, for the weapon speed 0x465CF0).
 /// </summary>
-public sealed record SessionItemViewer(int Aptitude, IReadOnlyList<SkillTraining> WeaponTraining, int KeyCount)
+public sealed record SessionItemViewer(int Aptitude, IReadOnlyList<SkillTraining> WeaponTraining)
 {
     /// <summary>The PC's training in the weapon skill with <paramref name="weaponSkill"/> 0 melee, 1 bow, 2 throwing, 3 firearms
     /// (<c>CombatWeaponSkill</c>), none for another number.</summary>
@@ -29,6 +29,6 @@ public sealed partial class GameSessionOwner
         var skills = HeroSkills();
         var training = new[] { CombatSkill.Melee, CombatSkill.Bow, CombatSkill.Throwing, CombatSkill.Firearms }
             .Select(skill => skills[SkillRules.Of(skill)].Training).ToArray();
-        return new(HeroAptitude(), Array.AsReadOnly(training), _story.HeroKeys.Count);
+        return new(HeroAptitude(), Array.AsReadOnly(training));
     }
 }

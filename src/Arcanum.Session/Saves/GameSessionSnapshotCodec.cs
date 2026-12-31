@@ -58,7 +58,7 @@ public static partial class GameSessionSnapshotCodec
     private static readonly string[] SectorChangeFields = ["scope", "sector", "property", "value"];
     private static readonly string[] EntityChangeFields = ["scope", "entity", "property", "value"];
     private static readonly string[] StoryFields = ["quests", "globalQuests", "rumors", "quelledRumors", "knownAreas", "lastArea", "reputations", "storyState",
-        "revealedTownMaps", "townMapCells", "heroKeys", "killLog", "townNotes", "mapNotes"];
+        "revealedTownMaps", "townMapCells", "killLog", "townNotes", "mapNotes"];
     private static readonly string[] KillLogFields = ["total", "records", "injuries"];
     private static readonly string[] TownMapCellFields = ["townMap", "bits"];
     private static readonly string[] TownNotesFields = ["townMap", "nextId", "notes"];
@@ -87,7 +87,7 @@ public static partial class GameSessionSnapshotCodec
     // generated-once containers; ARC-WORLD-103 (schema 57): the dressed NPCs' worn items. The junk piles (schema 46), the pools of blood (schema 58) and the number marks (schema 60)
     // were inventory fields until schema 61 moved them to the objects section (ARC-DEV-091).
     private static readonly string[] InventoryFields = ["gold", "kit", "pc", "made", "npcs", "placed", "ammo", "given", "piles", "scriptSlots", "weights",
-        "identified", "lastDiscardedMade", "grid", "generated", "npcWorn", "itemFields", "holderSlots", "lastDrops", "npcBodyArt", "npcWornLight"];
+        "identified", "lastDiscardedMade", "grid", "generated", "npcWorn", "itemFields", "holderSlots", "lastDrops", "npcBodyArt", "npcWornLight", "keyRings"];
     // ARC-SCRIPT-1279 (schema 94): the item fields scripts wrote.
     private static readonly string[] ItemFieldFields = ["entity", "writtenStart", "displayFlipped"];
     // ARC-RES-1441 (schema 95): the arranged slots of seed holders.
@@ -103,7 +103,8 @@ public static partial class GameSessionSnapshotCodec
     private static readonly string[] NpcWearFields = ["npc", "worn"];
     private static readonly string[] NpcWornItemFields = ["slot", "item"];
     private static readonly string[] ScriptSlotFields = ["entity", "point", "script", "localFlags", "counters"];
-    private static readonly string[] WeightFields = ["entity", "weight", "magicWeight", "complexity", "hexed", "unknownDescription", "spellFlags", "itemFlags"];
+    private static readonly string[] KeyRingFields = ["entity", "keys"];
+    private static readonly string[] WeightFields = ["entity", "weight", "magicWeight", "complexity", "hexed", "unknownDescription", "spellFlags", "itemFlags", "keyId"];
     private static readonly string[] JunkPileFields = ["entity", "map", "x", "y", "items"];
     private static readonly string[] JunkPileItemFields = ["entity", "slot", "width", "height"];
     private static readonly string[] AmmoFields = ["entity", "ammoType", "units"];
@@ -315,10 +316,6 @@ public static partial class GameSessionSnapshotCodec
                 w.WriteString("bits", Convert.ToHexString(cells.Bits.ToArray()).ToLowerInvariant());
                 w.WriteEndObject();
             }
-            w.WriteEndArray();
-            // ARC-UI-081 (schema 77): the PC's key numbers in the order added.
-            w.WriteStartArray("heroKeys");
-            foreach (var key in story.HeroKeys) w.WriteNumberValue(key);
             w.WriteEndArray();
             // ARC-UI-082 (schema 78): the PC's kill statistics (the total, six [description number, value] slots) and injuries ([description number, kind], oldest first).
             w.WriteStartObject("killLog");
@@ -599,6 +596,7 @@ public static partial class GameSessionSnapshotCodec
                 w.WriteNumber("unknownDescription", row.Facts.UnknownDescription);
                 w.WriteNumber("spellFlags", row.Facts.SpellFlags);
                 w.WriteNumber("itemFlags", row.Facts.ItemFlags);
+                if (row.Facts.KeyId is { } keyId) w.WriteNumber("keyId", keyId); else w.WriteNull("keyId");
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -695,6 +693,18 @@ public static partial class GameSessionSnapshotCodec
             // The NPCs that wore a light item, in ordinal order (ARC-RENDER-6242, schema 116).
             w.WriteStartArray("npcWornLight");
             foreach (var npc in snapshot.Inventory.NpcWornLight) w.WriteStringValue(npc);
+            w.WriteEndArray();
+            // The key rings that hold a key, by entity in ordinal order, each with its numbers in the order added (schema 117).
+            w.WriteStartArray("keyRings");
+            foreach (var ring in snapshot.Inventory.KeyRings)
+            {
+                w.WriteStartObject();
+                w.WriteString("entity", ring.Entity);
+                w.WriteStartArray("keys");
+                foreach (var key in ring.Keys) w.WriteNumberValue(key);
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
             w.WriteEndArray();
             w.WriteEndObject();
 
@@ -1805,10 +1815,6 @@ public static partial class GameSessionSnapshotCodec
             if (text.Length / 2 > SessionStoryLimits.LastTownMapCell / 8 + 1) throw new DecodeException(SnapshotDecodeFailure.OutOfRange, path + ".bits");
             townMapCells[i] = new(townMap, Convert.FromHexString(text));
         }
-        // ARC-UI-081 (schema 77): the PC's key numbers in the order added (repeats and any order are kept).
-        items = Array(f["heroKeys"], p + ".heroKeys", SessionStoryLimits.MaxKeys);
-        var heroKeys = new int[items.Length];
-        for (var i = 0; i < items.Length; i++) heroKeys[i] = Int(items[i], $"{p}.heroKeys[{i}]", 0, int.MaxValue);
         // ARC-UI-082 (schema 78): the PC's kill statistics: the total, six slots of a description number and a value, and the injuries, each a description
         // number and a kind 0..3 (a description number is never negative).
         var logPath = p + ".killLog";
@@ -1890,7 +1896,7 @@ public static partial class GameSessionSnapshotCodec
             }
             mapNotes[i] = new(view, nextId, noteList);
         }
-        return new(quests, globals, rumors, quelled, areas, last, reputations, storyState, townMaps, townMapCells, heroKeys, killLog, townNotes, mapNotes);
+        return new(quests, globals, rumors, quelled, areas, last, reputations, storyState, townMaps, townMapCells, killLog, townNotes, mapNotes);
     }
 
     private static SessionPartyState Party(JsonElement element)
@@ -2266,7 +2272,8 @@ public static partial class GameSessionSnapshotCodec
             weights[i] = new(entity, new(Int(row["weight"], path + ".weight", -Arcanum.Simulation.Items.CarryLimits.MaxWeight, Arcanum.Simulation.Items.CarryLimits.MaxWeight),
                 Int(row["magicWeight"], path + ".magicWeight", -Arcanum.Simulation.Items.CarryLimits.MaxWeight, Arcanum.Simulation.Items.CarryLimits.MaxWeight),
                 Complexity(row, path), Bool(row["hexed"], path + ".hexed"), Int(row["unknownDescription"], path + ".unknownDescription", 0, int.MaxValue),
-                Int(row["spellFlags"], path + ".spellFlags", 0, int.MaxValue), Int(row["itemFlags"], path + ".itemFlags", 0, int.MaxValue)));
+                Int(row["spellFlags"], path + ".spellFlags", 0, int.MaxValue), Int(row["itemFlags"], path + ".itemFlags", 0, int.MaxValue),
+                row["keyId"].ValueKind == JsonValueKind.Null ? null : Int(row["keyId"], path + ".keyId", 0, int.MaxValue)));
         }
         // ARC-WORLD-090: the identified items by entity in strictly ascending ordinal order.
         var identifiedRows = Array(f["identified"], p + ".identified", SessionInventoryState.MaxIdentified);
@@ -2383,8 +2390,23 @@ public static partial class GameSessionSnapshotCodec
             return marks;
         }
         var (npcBodyArt, npcWornLight) = (Marks("npcBodyArt"), Marks("npcWornLight"));
+        // The key rings with keys by entity in strictly ascending ordinal order, each with one number or more in the order added (repeats and any order are kept).
+        var ringRows = Array(f["keyRings"], p + ".keyRings", SessionInventoryState.MaxKeyRings);
+        var keyRings = new SessionKeyRingRecord[ringRows.Length];
+        for (var i = 0; i < ringRows.Length; i++)
+        {
+            var path = $"{p}.keyRings[{i}]";
+            var row = Fields(ringRows[i], path, KeyRingFields);
+            var entity = Entity(row["entity"], path + ".entity");
+            if (i > 0 && string.CompareOrdinal(keyRings[i - 1].Entity, entity) >= 0) throw new DecodeException(SnapshotDecodeFailure.NotCanonical, path + ".entity");
+            var numbers = Array(row["keys"], path + ".keys", SessionStoryLimits.MaxKeys);
+            if (numbers.Length == 0) throw new DecodeException(SnapshotDecodeFailure.NotCanonical, path + ".keys");
+            var keys = new int[numbers.Length];
+            for (var k = 0; k < keys.Length; k++) keys[k] = Int(numbers[k], $"{path}.keys[{k}]", 0, int.MaxValue);
+            keyRings[i] = new(entity, System.Array.AsReadOnly(keys));
+        }
         return new(gold, kit, pc, made, npcs, placed, ammo, given, piles, scriptSlots, weights, identified,
-            Int(f["lastDiscardedMade"], p + ".lastDiscardedMade", 0, int.MaxValue), grid, generated, npcWorn) { ItemFields = itemFields, HolderSlots = holderSlots, LastDrops = lastDrops, NpcBodyArt = npcBodyArt, NpcWornLight = npcWornLight };
+            Int(f["lastDiscardedMade"], p + ".lastDiscardedMade", 0, int.MaxValue), grid, generated, npcWorn) { ItemFields = itemFields, HolderSlots = holderSlots, LastDrops = lastDrops, NpcBodyArt = npcBodyArt, NpcWornLight = npcWornLight, KeyRings = keyRings };
     }
 
     // ARC-DEV-091 (MIG6d-3, schema 61): the created objects the directory records, in the order they were made; the owner's restore checks the rest.

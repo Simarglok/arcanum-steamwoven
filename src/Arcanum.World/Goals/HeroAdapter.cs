@@ -398,7 +398,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public bool StartLockpick(string portal, string item, bool run) => Begin("ROUTE_REPLACED_BY_SKILL", host => host.PickLock(portal, item, run), gate: false, farGoal: false);
 
-    public bool StartUseItem(string item, string target, bool run, bool noWalk) => Begin("ROUTE_REPLACED_BY_ITEM_USE", host => host.UseItem(item, target, run, noWalk));
+    public bool StartUseItem(string item, string target, bool run, bool noWalk, bool skill) => Begin("ROUTE_REPLACED_BY_ITEM_USE", host => host.UseItem(item, target, run, noWalk, skill));
 
     public bool StartUseItemOnTile(string item, CellCoord tile, bool run) => Begin("ROUTE_REPLACED_BY_ITEM_USE", host => host.UseItemOnTile(item, tile, run));
 

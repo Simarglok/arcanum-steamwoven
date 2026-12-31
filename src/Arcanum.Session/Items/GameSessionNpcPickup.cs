@@ -16,7 +16,7 @@ public sealed partial class GameSessionOwner
     /// record a saved NPC list needs for an item that is no made one) so the hero's loot of it returns it to the list it came from, as <see cref="GiveItemToNpc"/> does. Ammunition merges into the NPC's first stack of its prototype (its units added, the item deleted, AM1). The insert sets the NPC's re-wield bit
     /// (NPC flag 0x40, <see cref="Arcanum.Simulation.Ai.DangerFlags.CheckWield"/>) unless it merged. One revision. Refused before any effect: an invalid input
     /// (<see cref="GameSessionFailure.InvalidItem"/>), the version, an NPC the session does not know (<see cref="GameSessionFailure.UnknownHolder"/>), an item that is not on the ground or in a pile of the shown map,
-    /// in flight or destroyed (<see cref="GameSessionFailure.ItemNotAvailable"/>), gold or keys (<see cref="GameSessionFailure.ItemTypeUnsupported"/>: the lists do not admit them), an item with a get or insert-item
+    /// in flight or destroyed (<see cref="GameSessionFailure.ItemNotAvailable"/>), gold (<see cref="GameSessionFailure.ItemTypeUnsupported"/>: the lists do not admit them), an item with a get or insert-item
     /// script, which the session does not run for an NPC (<see cref="GameSessionFailure.ItemScriptUnsupported"/>), a full list, store or ammunition budget or a sum past 32 bits
     /// (<see cref="GameSessionFailure.BudgetExceeded"/>), the revision, the host's verdict (<see cref="GameSessionFailure.InsertRefused"/>; a call back into the owner from it is
     /// <see cref="GameSessionFailure.StaleVersion"/>). ARC-AI-1486: <paramref name="mapPile"/> names a standing junk pile of the map's data (a container holder of the actor's map's seed, <see cref="SessionObjectBaseline.JunkPile"/>)
@@ -124,6 +124,7 @@ public sealed partial class GameSessionOwner
         }
         if (into is null && (_inventory.AddedTo(npc).Count + SeedItemCount(npc) >= SessionMapInventorySeed.MaxListLength || _inventory.NpcHeld >= _limits.MaxNpcItems))
             return RejectItem(GameSessionFailure.BudgetExceeded);
+        if (KeyFoldRefusal(npc, item, facts.Kind.Type) is not GameSessionFailure.None and var unfolded) return RejectItem(unfolded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         var (revision, seeds, map, flagVersion) = (_revision, _inventory.SeedGeneration, _actor.Map, _flags.Version);
         bool Stale() => _revision != revision || _inventory.SeedGeneration != seeds || _actor.Map != map || _flags.Version != flagVersion || _inventory.PlacedItem(item) != placed ||
@@ -203,9 +204,11 @@ public sealed partial class GameSessionOwner
             if (runs.Failure == GameSessionFailure.None && hasInsert && !_durability.Destroyed.Contains(item)) lineInsert = runs.Run(SessionScriptPoint.InsertItem, item, npc, null);
             ThrowIfDisposed();
             if (into is not null && !_durability.Destroyed.Contains(item)) DestroyObject(item);
+            if (FoldKeys(npc, item)) Revise();
             return AtLineEnded(runs, into?.Entity ?? item, verdict, lineInsert, moved);
         }
         Move(true);
+        FoldKeys(npc, item);
         if (pile is not null) _inventory.LeavePile(item);
         CancelDecay(item);
         // ARC-AI-1486 (JP5, 0x467860 at 0x467C26): the removal checks a container it took an item from while no container's loot window is open (the switch 0x5E8800 above 0, which the goal's end 0x42AA70 tested before it

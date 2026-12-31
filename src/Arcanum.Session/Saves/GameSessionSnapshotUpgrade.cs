@@ -97,7 +97,42 @@ public static partial class GameSessionSnapshotCodec
         [114] = root => AddField(root, "$", "heroOffset", null),
         // The NPCs that wore a light item. An older save kept no such history: none, so the light of the map data stands as it did (ARC-RENDER-6242, schema 116).
         [115] = root => AddField(Section(root, "inventory"), "$.inventory", "npcWornLight", new JsonArray()),
+        // Schema 117: the hero's key list becomes a key ring item (ARC-WORLD-6249). The ring is a new made item of the installation's one ring prototype with the same numbers in the same order; without a grid row it takes the first free place of
+        // the bag at the restore, and waits outside it while there is none (its keys open and are listed all the same). Its weight comes with the prototype weights. A list without a key becomes nothing: that hero holds no ring yet, as in the original.
+        [116] = root =>
+        {
+            if (Take(Section(root, "story"), "$.story", "heroKeys") is not JsonArray keys) throw new DecodeException(SnapshotDecodeFailure.WrongType, "$.story.heroKeys");
+            var inventory = Section(root, "inventory");
+            if (!inventory.TryGetPropertyValue("weights", out var node)) throw new DecodeException(SnapshotDecodeFailure.MissingField, "$.inventory.weights");
+            if (node is not JsonArray rows) throw new DecodeException(SnapshotDecodeFailure.WrongType, "$.inventory.weights");
+            for (var i = 0; i < rows.Count; i++) AddField(rows[i] as JsonObject ?? throw new DecodeException(SnapshotDecodeFailure.WrongType, $"$.inventory.weights[{i}]"), $"$.inventory.weights[{i}]", "keyId", null);
+            var rings = new JsonArray();
+            if (keys.Count > 0)
+            {
+                if (!inventory.TryGetPropertyValue("made", out var madeNode)) throw new DecodeException(SnapshotDecodeFailure.MissingField, "$.inventory.made");
+                if (madeNode is not JsonArray made) throw new DecodeException(SnapshotDecodeFailure.WrongType, "$.inventory.made");
+                var ring = SessionMadeItem.EntityOf(UnusedMadeNumber(root, inventory));
+                made.Add(new JsonObject { ["entity"] = ring, ["type"] = "KeyRing", ["prototype"] = 13081, ["name"] = 4800, ["description"] = 13061, ["complexity"] = 0 });
+                rings.Add(new JsonObject { ["entity"] = ring, ["keys"] = keys });
+            }
+            AddField(inventory, "$.inventory", "keyRings", rings);
+        },
     };
+
+    // One past every made number the save names anywhere (an item, a destroyed one, a record or a discarded one).
+    private static int UnusedMadeNumber(JsonObject root, JsonObject inventory)
+    {
+        var highest = inventory["lastDiscardedMade"] is JsonValue kept && kept.TryGetValue<int>(out var discarded) ? discarded : 0;
+        void Look(string? text) { if (text is not null && SessionMadeItem.Number(text) is { } number) highest = Math.Max(highest, number); }
+        void Walk(JsonNode? node)
+        {
+            if (node is JsonArray list) foreach (var item in list) Walk(item);
+            else if (node is JsonObject row) foreach (var (name, value) in row) { Look(name); Walk(value); }
+            else if (node is JsonValue leaf && leaf.TryGetValue<string>(out var text)) Look(text);
+        }
+        Walk(root);
+        return highest == int.MaxValue ? throw new DecodeException(SnapshotDecodeFailure.OutOfRange, "$.inventory.made") : highest + 1;
+    }
 
     /// <summary>The schemas with an upgrade step to the next one, ascending: every schema from
     /// <see cref="OldestReadableSchemaVersion"/> up to the one before the current.</summary>
