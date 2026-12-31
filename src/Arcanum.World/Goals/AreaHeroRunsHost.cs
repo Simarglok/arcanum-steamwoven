@@ -955,7 +955,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
             _restartAfterStep = true; _viewer.HeroFidgetEnds();
             return SessionGoalStepAnswer.End;
         }
-        // ARC-DEV-189: the hero's states. The knock-down (62) forces the viewer's fall and ends when it lies (an unconscious hero stays down by its life state; a conscious one gets up by the viewer's own rule, the 200 ms wait and the get-up
+        // ARC-DEV-189: the hero's states. The knock-down (62) forces the viewer's fall and ends when it lies (an unconscious hero stays down by its life state; a conscious one gets up by the viewer's own rule (AreaHeroKnockdownHost, with the 200 ms wait in a round in Original), and the get-up
         // goal the NPC's node pushes are not modelled); the get-up (63) ends when the hero stands; dying (31) waits for the viewer's fall to end (ARC-COMBAT-1741; the death flow reads the life state, the dying animation is the viewer's).
         if (IsHeroDown(run))
         {

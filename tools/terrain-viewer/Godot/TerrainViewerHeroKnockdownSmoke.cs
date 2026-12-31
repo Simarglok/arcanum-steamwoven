@@ -155,6 +155,45 @@ public partial class ViewerToolsApp
                 GD.Print("ARC-UI-6875 native-smoke sheet in the fall PASS");
             }
 
+            // Ledger R6878-1 to R6878-3: a conscious hero felled on another's subturn stands 200 ms after his fall in Original, for nothing; in Steamwoven he lies until his own and pays. With no AI host a foe's
+            // subturn ends in the round's next frame, so while it is held only the knock-down's own frame runs, and the fall is forced as the knock-down goal's step forces it (goal and round: QuestScenarioHeroKnockdownRealDataTests).
+            async Task FelledOnAnothersSubturn()
+            {
+                void Held() { _areaSmokeTime++; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20); ProcessHeroKnockdown(); }
+                var mode = session.Rules;
+                try
+                {
+                    foreach (var original in new[] { true, false })
+                    {
+                        session.SelectRules(original ? RuleMode.Original : RuleMode.Steamwoven);
+                        var world = AreaCombatWorldNow();
+                        Require(session.StartCombatRound(session.Version, world).Disposition == GameSessionDisposition.Changed, "a round starts");
+                        if (session.QueryCombatRound() is { Actor.IsHero: true } own) session.EndCombatTurn(session.Version, own.Actor, world);
+                        Require(session.QueryCombatRound() is { Actor.IsHero: false }, "another has the turn");
+                        HeroForcedDown(true);
+                        for (var i = 0; i < 100 && _heroKnockdown.Stage != AreaKnockdownStage.Down; i++) Held();
+                        HeroForcedDown(false);
+                        Require(_heroKnockdown.Stage == AreaKnockdownStage.Down, $"the fall ends: {_heroKnockdown.Stage}");
+                        var drawn = 0;
+                        for (var i = 0; i < 20; i++) { Held(); if (_heroKnockdown.Stage == AreaKnockdownStage.GettingUp) drawn++; }
+                        Require(session.QueryCombatRound() is { Actor.IsHero: false } && drawn == 0, "still another's subturn, and no get-up plays");
+                        Require(_heroKnockdown.Lying == !original && (_worldActor.DownPose is null) == original, $"original={original}: {_heroKnockdown.Stage} {_worldActor.DownPose}");
+                        await Shot($"others-subturn-{(original ? "original" : "steamwoven")}");
+                        for (var i = 0; i < 64 && session.QueryCombatRound() is { Actor.IsHero: false } other; i++) session.EndCombatTurn(session.Version, other.Actor, world);
+                        var points = session.QueryCombatRound()?.ActionPoints ?? 0;
+                        Require(points >= TurnBasedRules.GetUpCost, $"the hero's own subturn came: {points}");
+                        for (var i = 0; i < 200 && _heroKnockdown.Lying; i++) { Frame(); if (_heroKnockdown.Stage == AreaKnockdownStage.GettingUp) drawn++; }
+                        Require(!_heroKnockdown.Lying && (drawn > 1) == !original, $"original={original}: he got up over {drawn} frames");
+                        Require(session.QueryCombatRound() is { Actor.IsHero: true } after && after.ActionPoints == points - (original ? 0 : TurnBasedRules.GetUpCost), $"original={original}: {points} -> {session.QueryCombatRound()?.ActionPoints}");
+                        session.EndCombatRound(session.Version);
+                        HeroRunsHost()?.Interrupt(Arcanum.Simulation.Goals.GoalInterruptRules.MaxLevel, "SMOKE_DONE");
+                        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    }
+                }
+                finally { if (session.QueryCombatRound() is not null) session.EndCombatRound(session.Version); session.SelectRules(mode); }
+                GD.Print("knockdown native-smoke felled on another's subturn PASS");
+            }
+
             // The fatigue packet: current fatigue to −3, as in the owner's report.
             var fatigue = session.QueryHeroLife()!.Status.Fatigue;
             Require(fatigue > 0 && !HeroLyingDown, $"the hero starts conscious and standing (fatigue {fatigue})");
@@ -206,6 +245,7 @@ public partial class ViewerToolsApp
             HeroRunsHost()?.Interrupt(Arcanum.Simulation.Goals.GoalInterruptRules.OrdinaryActions, "SMOKE_DONE"); StopWorldRoute("SMOKE_DONE");
             // First: the game clock stands still here, so a second death of the hero has the time of the first and counts as seen.
             await SheetInTheFall();
+            await FelledOnAnothersSubturn();
             await RaiseInTheFall();
             await KillInTheFall();
             GD.Print($"ARC-COMBAT-021 native-smoke knockdown PASS map={_readyMapName ?? "crash-site"} rose={rose}");
