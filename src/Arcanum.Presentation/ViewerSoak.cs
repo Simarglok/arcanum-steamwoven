@@ -311,7 +311,7 @@ public static class ViewerSoakLimits
         return FloorGrowth(steady, x => x.VideoBytes, VideoFloorSeconds);
     }
 
-    /// <summary>The longest span of a floor of the working set in the <c>soak</c> stage: what the system leaves resident jumps by 300 MiB within ten
+    /// <summary>The longest span of a floor of the working set in the <c>soak</c> stage: what the system leaves resident jumps by 225 MiB within ten
     /// seconds and may stay high for a minute and a half, while the live memory is flat (the run of issue 6883).</summary>
     public const int WorkingSetFloorSeconds = 120;
 
