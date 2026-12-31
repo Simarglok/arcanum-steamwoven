@@ -203,8 +203,8 @@ facing selects the ART rotation; a stand is animation 0 frame 0 (ST1, and the en
   in place is drawn at once; only unmoved and facing as its map data it keeps its T0 frame. An AI mover: walking or running while
   its step lasts (`AreaAiMover.Stepping`, `Running` from the run's gait), else its stand frame turned as it faces (a
   turn in place is drawn at once); until it first moves, standing with its T0 facing keeps its T0 frame. Once moved, a
-  body always stands on its stand ART: the T0 frame of a mirrored critter is placed by its unmirrored hotspot (the T0
-  plan's rule), and going back to it would shift the body sideways.
+  body always stands on its stand ART: the T0 frame of a mirrored critter is placed by its
+  mirrored hotspot too (`AreaScenePlan.Hotspot`, ARC-RENDER-6807), so its first step, turn or fall does not shift it.
 - **Bounded.** The frame rate follows the walker's Speed ([pace by Speed](gait-runtime.md#pace-by-speed-arc-world-5458)); the sprite moves
   linearly across the step, not by the ART's frame offsets; the vault, stealth walk, attack, cast and other NPC
   animations are not drawn (a follower's window step shows the walk); no footstep sounds for NPCs. The move ARTs are

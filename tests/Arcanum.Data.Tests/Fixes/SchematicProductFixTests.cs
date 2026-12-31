@@ -25,8 +25,15 @@ public sealed class SchematicProductFixTests
         CollectionAssert.AreEqual(new[] { 15170, 15170, 15170 }, Read(5040, "15170").Product.Bases.ToArray());
         CollectionAssert.AreEqual(new[] { 15176, 15170, 15170 }, Read(5040, "15176 15170").Product.Bases.ToArray());
         Assert.IsTrue(Read(5040, "").Product.IsEmpty);
-        // Schematic 5050 names the same product and is not this row's.
-        CollectionAssert.AreEqual(new[] { 15176, 15176, 15176 }, Read(5050, "15176").Product.Bases.ToArray());
+    }
+
+    [TestMethod]
+    public void The_decoys_schematic_makes_the_decoy_only_while_the_table_names_the_arachnid()
+    {
+        CollectionAssert.AreEqual(new[] { 15170, 15170, 15170 }, Read(5050, "15176").Product.Bases.ToArray());
+        CollectionAssert.AreEqual(new[] { 15212, 15212, 15212 }, Read(5050, "15212").Product.Bases.ToArray());
+        // A schematic without a row keeps the same number.
+        CollectionAssert.AreEqual(new[] { 15176, 15176, 15176 }, Read(5060, "15176").Product.Bases.ToArray());
     }
 
     [TestMethod]

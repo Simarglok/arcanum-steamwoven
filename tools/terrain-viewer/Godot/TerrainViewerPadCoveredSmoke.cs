@@ -17,7 +17,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>
-    /// The native stage "pad-covered" (only when named, with a hero, in the Crash Site cave): a foe whose whole picture lies behind a companion, and one whose whole picture lies behind the walls while the hero sees him, are targets of a
+    /// The native stage "pad-covered" (only when named, with a hero, in the Crash Site cave): a foe whose whole picture lies behind the hero, behind a companion, and one whose whole picture lies behind the walls while the hero sees him, are targets of a
     /// simulated pad, in a round and without one: by the D-pad, by the marker on his cell, among the names and for a spell. The plate and the ring are drawn, and A attacks him.
     /// ARC_PAD_COVERED_CAPTURE=PREFIX (with a window) saves the pictures at 1280 x 800.
     /// </summary>
@@ -43,6 +43,7 @@ public partial class ViewerToolsApp
         var (done, joined, held, lives) = (new List<string>(), new List<string>(), new List<string>(), new List<SessionLifeTarget>());
         var (world, turn) = (_pad._world, _pad.Turn);
         IViewerPadWorldPort port = this;
+        string? shrunk = null;
 
         async Task Go(int frames)
         {
@@ -74,15 +75,15 @@ public partial class ViewerToolsApp
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             return GetViewport().GetTexture().GetImage();
         }
-        // The pixels at the ring that grew brighter in its colour: red to yellow, never blue, unlike all the pad draws itself.
-        int Coloured(Image without, Image with)
+        // The pixels at the ring that grew brighter in its colour: red to yellow, never blue, unlike all the pad draws itself; round the hero it is white.
+        int Coloured(Image without, Image with, bool white)
         {
             if (_canvas!.AreaRingDrawnForSelfTest().Under is not { Destination: var at }) return 0;
             var box = (AreaDrawItem.RasterTransform(GetViewport()) * new Rect2(at.X, at.Y, at.Width, at.Height)).Intersection(GetViewport().GetVisibleRect());
             var count = 0;
             for (var y = (int)box.Position.Y; y < (int)box.End.Y; y++)
                 for (var x = (int)box.Position.X; x < (int)box.End.X; x++)
-                    if (with.GetPixel(x, y) is var a && without.GetPixel(x, y) is var b && Math.Max(a.R - b.R, a.G - b.G) is > .15f and var more && a.B - b.B < more / 3) count++;
+                    if (with.GetPixel(x, y) is var a && without.GetPixel(x, y) is var b && Math.Max(a.R - b.R, a.G - b.G) is > .15f and var more && (white || a.B - b.B < more / 3)) count++;
             return count;
         }
         AreaDrawCommand? Body(AreaObjectKey key) => port.AreaMovingCommands()?.FirstOrDefault(body => body.Identity == key) ?? HoverIndex()!.Bodies.FirstOrDefault(body => body.Identity == key);
@@ -145,7 +146,7 @@ public partial class ViewerToolsApp
         {
             Require(PadRingFault(foe) is null, $"{look}: his ring: {PadRingFault(foe)}");
             using var with = await Drawn();
-            var pixels = Coloured(without, with);
+            var pixels = Coloured(without, with, foe == TerrainCanvas.ActorSentinel);
             GD.Print($"pad-covered {look}: {pixels} pixels of the ring are seen");
             // Measured at scale 1: the whole ring has 245 to 286 of them and that of the attack 401 to 430; without the lower part over what covers him 105 to 113 and 263 to 276.
             var least = (HeroInCombatMode ? 330 : 180) * Math.Pow(AreaDrawItem.RasterTransform(GetViewport()).Scale.X, 2);
@@ -229,6 +230,26 @@ public partial class ViewerToolsApp
                 Require(await Until(() => session.QueryCombatRound() is not { } now || now.ActionPoints < points, 400), $"{look}: A goes at him for points: {State(foe.Key)}");
             }
             done.Add(what);
+        }
+        // Every pixel of the body lies under the hero's own picture, who is drawn after it.
+        bool UnderHero(AreaObjectKey key)
+        {
+            if (Body(key) is not { } found || _readyActor is not { } hero || ActorCell() is not { } cell || (found.MapY, found.MapX).CompareTo(((int)cell.Y, (int)cell.X)) >= 0 || !_cache.TryGetActorHd(hero.TextureKey, out _, out var pixels)) return false;
+            var (body, over, any) = (_canvas!.AreaPickedBody(found), hero.Destination, false);
+            for (var y = body.Destination.Y; y < body.Destination.Y + body.Destination.Height; y++)
+                for (var x = body.Destination.X; x < body.Destination.X + body.Destination.Width; x++)
+                {
+                    if (AreaAlphaAt(body, AreaFrames(), Transform2D.Identity, x, y) == 0) continue;
+                    any = true;
+                    var (column, row) = (hero.FlipX ? over.X + over.Width - 1 - x : x - over.X, y - over.Y);
+                    if (column < 0 || row < 0 || column >= over.Width || row >= over.Height || pixels[(row * over.Width + column) * 4 + 3] == 0) return false;
+                }
+            return any;
+        }
+        void Grow()
+        {
+            if (shrunk is { } npc) session.WriteObjectFlag(session.Version, npc, SessionObjectFlagField.Object, AreaBodyStyleRules.Shrunk, false, false);
+            shrunk = null;
         }
         void Rest()
         {
@@ -329,6 +350,73 @@ public partial class ViewerToolsApp
                 break;
             }
             Require(place != default, "an open place");
+
+            // ---- behind the hero himself: the foe on the cell above him, smaller by a spell where his own size shows beside the hero ----
+            Place(map.Chart.ToChart(new(place.X, place.Y)));
+            Require(AreaAiHostNow()!.PlaceTeleported(foe.Entity, new(place.X - 1, place.Y - 1)) is var above && AreaAiHostNow()!.Tile(foe.Entity) == new CellCoord(place.X - 1, place.Y - 1), "the foe stands above the hero: " + above);
+            foreach (var fights in new[] { false, true })
+            {
+                var look = "hero, " + (fights ? "in combat mode" : "in peace");
+                if (HeroInCombatMode != fights) ToggleCombatMode();
+                await Go(20);
+                foreach (var small in new[] { false, true })
+                {
+                    if (small) { session.WriteObjectFlag(session.Version, foe.Entity, SessionObjectFlagField.Object, AreaBodyStyleRules.Shrunk, true, false); shrunk = foe.Entity; }
+                    foreach (var (x, y) in new[] { (1, 1), (0, 1), (1, 0), (-1, 0), (0, -1), (-1, 1), (1, -1), (-1, -1) })
+                    {
+                        if (UnderHero(foe.Key)) break;
+                        HeroRequests.Apply(new FaceRequest(map.Chart.ToChart(new(place.X + x, place.Y + y))));
+                        await Go(8);
+                    }
+                    if (UnderHero(foe.Key)) break;
+                }
+                Require(UnderHero(foe.Key), $"{look}: the hero covers his whole picture, {port.HeroBody} before {Body(foe.Key)?.Destination}: {State(foe.Key)}");
+                await Press(JoyButton.B);
+                using var without = await Drawn();
+                // frames: each round is one press of the D-pad
+                for (var i = 0; i < 12 && world.Target?.Key != foe.Key; i++) await Press(JoyButton.DpadRight);
+                await Go(8);
+                await Picture(look.Replace(", ", "-").Replace(' ', '-'));
+                Require(world.Target?.Key == foe.Key && UnderHero(foe.Key), $"{look}: he is the target and still covered: {State(foe.Key)}");
+                await RingSeen(look, foe.Key, without);
+                var asked = new double[200];
+                for (var i = 0; i < asked.Length; i++) { var start = System.Diagnostics.Stopwatch.GetTimestamp(); _canvas!.AreaBodyHidden(foe.Key); asked[i] = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds; }
+                Array.Sort(asked);
+                GD.Print($"pad-covered {look}: hero {port.HeroBody} before {Body(foe.Key)?.Destination}, small {shrunk is not null}, asked in {Math.Round(asked[100], 4)} ms");
+                // In view again the ring lies round him as the original draws it, but only after a moment.
+                Require(AreaAiHostNow()!.PlaceTeleported(foe.Entity, new(place.X - 2, place.Y + 1)) is var beside && AreaAiHostNow()!.Tile(foe.Entity) == new CellCoord(place.X - 2, place.Y + 1), "the foe stands beside the hero: " + beside);
+                await Go(3);
+                Require(_canvas!.AreaRing is { OverBodies: true }, $"{look}: the ring stays up for a moment");
+                Require(await Until(() => _canvas!.AreaRing is { OverBodies: false } ring && ring.Target == foe.Key, 40), $"{look}: and comes down when he stays in view: {State(foe.Key)}");
+                AreaAiHostNow()!.PlaceTeleported(foe.Entity, new(place.X - 1, place.Y - 1));
+                await Go(4);
+            }
+            Grow();
+            Rest();
+            done.Add("hero");
+
+            // ---- the hero himself behind the walls, meant by a spell ----
+            var self = false;
+            foreach (var cell in walls.SelectMany(wall => Enumerable.Range(0, 16).Select(by => new CellCoord(wall.MapX - by % 4, wall.MapY - by / 4))).Distinct())
+            {
+                if (!Standable(cell, out _) || Reached(cell) is not { } chart) continue;
+                Place(chart);
+                await Go(1);
+                if (!_canvas!.AreaBodyHidden(TerrainCanvas.ActorSentinel)) continue;
+                await Go(4);
+                using var without = await Drawn();
+                await Press(JoyButton.X);
+                await Go(8);
+                GD.Print($"pad-covered myself: {cell}, aim {_pad._choice.AimForSelfTest.Thing?.Name}");
+                if (_pad.MarkedTarget != TerrainCanvas.ActorSentinel) { await Press(JoyButton.B); break; }
+                await Picture("myself");
+                await RingSeen("myself", TerrainCanvas.ActorSentinel, without);
+                self = true;
+                await Press(JoyButton.B);
+                break;
+            }
+            Require(self, "a cell behind the walls where a spell means the hero himself");
+            done.Add("myself");
             foreach (var kind in big)
             {
                 Place(map.Chart.ToChart(new(place.X + 2, place.Y - 2)));
@@ -357,7 +445,7 @@ public partial class ViewerToolsApp
         }
         finally
         {
-            Rest();
+            Rest(); Grow();
             foreach (var npc in held) session.WriteObjectFlag(session.Version, npc, SessionObjectFlagField.Critter, 0x40, false, false);
             foreach (var npc in joined) { session.LeaveParty(session.Version, npc, new PartyLeave(Force: true)); session.DestroyCreatedObject(session.Version, npc); }
             SyncCreatedCompanions(session);

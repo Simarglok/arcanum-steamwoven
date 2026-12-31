@@ -286,11 +286,16 @@ public sealed class AreaGameBarTexts
     private static readonly IReadOnlyList<string> ProjectSkillButtonNames = ["Prowling", "Pick Pocket", "Disarm Traps", "Repair"];
     private readonly IReadOnlyDictionary<int, string> _game;
     private readonly IReadOnlyDictionary<int, string> _skillButtons;
-    // ARC-SKILLS-010: the skill bar's pick-pocket lines (skill_ui.mes 500 success, 501 failure, 525 a target that cannot be robbed).
+    // The lines that tell how a skill's work ended, and of a target that cannot be robbed (skill_ui.mes).
     private static readonly IReadOnlyDictionary<int, string> ProjectSkillLines = new Dictionary<int, string>
     {
-        [Arcanum.Simulation.Skills.PickPocketRules.SuccessLine] = "Pick pocket: success",
-        [Arcanum.Simulation.Skills.PickPocketRules.FailureLine] = "Pick pocket: failure",
+        [Arcanum.Simulation.Skills.SkillResultLines.Success] = "Success",
+        [Arcanum.Simulation.Skills.SkillResultLines.Failure] = "Failure",
+        [Arcanum.Simulation.Skills.SkillResultLines.NothingToRepair] = "Nothing to repair",
+        [Arcanum.Simulation.Skills.SkillResultLines.LockSuccess] = "The lock yields",
+        [Arcanum.Simulation.Skills.SkillResultLines.LockFailure] = "The lock holds",
+        [Arcanum.Simulation.Skills.SkillResultLines.TrapSuccess] = "The trap is disarmed",
+        [Arcanum.Simulation.Skills.SkillResultLines.TrapFailure] = "No trap was disarmed",
         [Arcanum.Simulation.Skills.PickPocketRules.NotAllowedLine] = "That pocket cannot be picked",
     };
     private readonly IReadOnlyDictionary<int, string> _skillLines;

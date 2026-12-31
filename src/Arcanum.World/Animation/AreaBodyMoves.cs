@@ -63,12 +63,18 @@ public sealed class AreaBodyArt
     /// <summary>ARC-RENDER-038: the ART's action frame (an attack's hit).</summary>
     public int ActionFrame { get; }
 
+    /// <summary>The group a critter ART of eight rotations draws a facing from, and whether it is mirrored.</summary>
+    internal static (int Group, bool Mirror) GroupOf(int octant)
+    {
+        if (octant is < 0 or > 7) throw new ArgumentOutOfRangeException(nameof(octant));
+        return octant is 1 or 2 or 3 ? (8 - octant, true) : (octant, false);
+    }
+
     /// <summary>The frame <paramref name="frame"/> (taken modulo the cycle) of facing <paramref name="octant"/>.</summary>
     public AreaBodyPose Pose(int octant, int frame)
     {
-        if (octant is < 0 or > 7) throw new ArgumentOutOfRangeException(nameof(octant));
-        var mirror = octant is 1 or 2 or 3;
-        var group = _groups == 1 ? 0 : mirror ? 8 - octant : octant;
+        var (group, mirror) = GroupOf(octant);
+        if (_groups == 1) group = 0;
         if (group >= _groups) throw new ArtException($"AREA_BODY_ART_GROUP {group}");
         frame = ((frame % FramesPerGroup) + FramesPerGroup) % FramesPerGroup;
         if (!_poses.TryGetValue((group, frame), out var pose))
@@ -214,8 +220,8 @@ public static class AreaBodyMoveArt
     /// <paramref name="command"/> (the body of <paramref name="body"/> drawn from <paramref name="visual"/>, moved where it stands)
     /// with the frame of <paramref name="action"/> facing <paramref name="octant"/> on frame <paramref name="frame"/> of the gait's cycle (<see cref="AreaBodyCycle"/>): a
     /// walk or run cycle frame, or frame 0 of the stand ART. A body that has not <paramref name="moved"/> standing with its T0 facing,
-    /// or one without the ART, keeps its command (once moved it stands on its stand ART whatever its facing, so a stop never shifts it
-    /// to the T0 frame's placement). Placed by <see cref="AreaScenePlan.Repose"/> at the same anchor; the object's own flip stays.
+    /// or one without the ART, keeps its command (once moved it stands on frame 0 of its stand ART whatever its facing; the T0 frame of the same
+    /// picture has the same place, <see cref="AreaScenePlan.Hotspot"/>). Placed by <see cref="AreaScenePlan.Repose"/> at the same anchor; the object's own flip stays.
     /// </summary>
     public static (AreaDrawCommand Command, AreaBodyPose? Pose) Animate(AreaDrawCommand command, AreaObjectRecord body, AreaVisualRecord visual,
         AreaBodyMoves moves, ActorDiagnosticAction action, int octant, long frame, bool moved = false)
@@ -319,12 +325,22 @@ public static class AreaBodyMoveArt
         return Place(command, body, visual, art.Pose(octant, frame));
     }
 
-    private static (AreaDrawCommand Command, AreaBodyPose Pose) Place(AreaDrawCommand command, AreaObjectRecord body, AreaVisualRecord visual, AreaBodyPose pose)
+    internal static (AreaDrawCommand Command, AreaBodyPose Pose) Place(AreaDrawCommand command, AreaObjectRecord body, AreaVisualRecord visual, AreaBodyPose pose)
     {
         var objectFlip = command.FlipX != visual.Mirrored;
         var posed = AreaScenePlan.Repose(command, body, visual, pose.Key, pose.Frame.Width, pose.Frame.Height, pose.HotX, pose.HotY)
             with { FlipX = pose.FlipX != objectFlip };
         return (posed, pose);
+    }
+
+    /// <summary>
+    /// <paramref name="command"/> (the body of <paramref name="body"/> drawn from <paramref name="was"/>) on the art of what it wears now, <paramref name="worn"/> with its stand <paramref name="pose"/>
+    /// (<see cref="AreaCreatedCritterArt.Load"/>): at the same anchor, each picture by its own hotspot, mirrored as its facing asks; the object's own flip stays.
+    /// </summary>
+    public static AreaDrawCommand Redress(AreaDrawCommand command, AreaObjectRecord body, AreaVisualRecord was, AreaVisualRecord worn, AreaBodyPose pose)
+    {
+        ArgumentNullException.ThrowIfNull(worn); ArgumentNullException.ThrowIfNull(pose);
+        return Place(command, body, was, pose).Command with { Visual = worn.Key };
     }
 
     private static AreaBodyMoves Refused(AreaBodyMoveStatus status, string detail) => new(status, null, null, null, detail);

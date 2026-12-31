@@ -422,7 +422,7 @@ class LauncherSyncTests(unittest.TestCase):
         self.assertEqual((arguments.func, arguments.rules), (project["log_watchdog"].run, True))
         toolchain = (REPO / "docs/workflow/toolchain.md").read_text()
         self.assertIn("### Log watchdog (ARC-DEV-4150)", toolchain)
-        for rule in project["log_watchdog"].RULES:
+        for rule in project["log_watchdog"].ALL_RULES:
             self.assertIn(f"`{rule.name}`", toolchain)
 
     def test_write_inputs_fails_closed_without_the_map_roles(self):

@@ -79,6 +79,7 @@ public sealed class SessionHostErrorTests
         "GameSessionNpcThrowLocation.cs|ArgumentException|2",
         "GameSessionNpcThrowScripts.cs|ArgumentException|3",
         "GameSessionObjects.cs|ArgumentException|1",
+        "NpcShotSupply.cs|ArgumentException|1",
     ];
 
     [TestMethod]
