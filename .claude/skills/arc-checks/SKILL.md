@@ -18,7 +18,7 @@ section: `arc-finish` (a task that merges alone) or the joining worker (`arc-gro
 | Code in `src/`, `tests/` | build, own tests, guard tests | the same, and the smoke `--auto` selects |
 | A rule several callers share | also the whole test projects of the layers that call it, in one ticket, although GitHub runs them too | the same |
 | Client or smoke code | also the build of the tools project | the same |
-| What reads original data | also the data classes that read it | the same, and your data classes again; the joining worker, and a change to a check or a rule `data-checks` covers, runs all of `data-checks` (`verify-pr` does not ask for it) |
+| What reads original data | also the data classes that read it | the same, and your data classes again; a change to a check or a rule that `data-checks` covers runs that class or all of `data-checks`, the joining worker all of it (`verify-pr` does not ask for it) |
 | The hero's walking or clicks on the world | also `--stages map` and the windowed self-test | the same, both again |
 | Camera, view, drawing | also the windowed self-test and the stage that shows it | the same |
 | A function `./arcanum oracle --help` lists | also `./arcanum oracle --function ADDR`; commit its receipts | the same |

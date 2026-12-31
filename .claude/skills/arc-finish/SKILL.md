@@ -23,7 +23,7 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    `gh pr view P --json title,closingIssuesReferences` lists only your issue. Set the [workspace card](../../../docs/workflow/orca.md#the-workspace-card) to `in-review`. A slice of a stack that merges one PR at a time
    follows [stacked PRs](../../../docs/workflow/tasks.md#stacked-prs) here and in steps 5 to 7.
 5. **A look the owner must choose** and a PR the owner asked to review stop here: report the PR as open and not done.
-6. **Merge turn and final head.** Docs-only: no turn; merge `origin/main`, `docs_check`, push, `verify-pr`. Else:
+6. **Merge turn and final head.** Docs-only (`verify-pr` says it; a page that a test reads is not): no turn; merge `origin/main`, `docs_check`, push, `verify-pr`. Else:
    1. `./arcanum merge-turn take` blocks until it prints `merge turn: held by this checkout`; run it in the background and
       start no full run meanwhile ([merge turn](../../../docs/workflow/tasks.md#merge-turn)).
    2. `git fetch origin main && git merge origin/main`; no conflict markers are left, and `git diff origin/main...HEAD --stat`
