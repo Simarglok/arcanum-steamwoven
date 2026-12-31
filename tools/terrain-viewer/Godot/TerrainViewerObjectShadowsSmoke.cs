@@ -91,10 +91,12 @@ public partial class ViewerToolsApp
             await Walk();
             await Settle();
             Require(Hero().Length > 0, "he has it again when he stands");
+            // He hides after he was seen, so under the Original rules the shadow he had stays.
+            session.SelectRules(RuleMode.Original); await Settle();
             PaletteProwlToggle();
             Require(session.IsConcealed(SessionCombatant.Hero), "the hero is concealed");
-            await Settle(); Require(Hero().Length == 0, "a concealed hero has none under the Steamwoven rules");
-            session.SelectRules(RuleMode.Original); await Settle(); Require(Hero().Length == 1, "a concealed hero keeps it under the Original rules");
+            await Settle(); Require(Hero().Length == 1, "a concealed hero keeps it under the Original rules");
+            session.SelectRules(RuleMode.Steamwoven); await Settle(); Require(Hero().Length == 0, "a concealed hero has none under the Steamwoven rules");
             PaletteProwlToggle(); Require(!session.IsConcealed(SessionCombatant.Hero), "the hero is seen again");
 
             // Night beside a lamp.
