@@ -37,8 +37,8 @@ public partial class ViewerToolsApp
         foreach (var name in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             // ARC-UI-2890: "column" is the fitted column mode; "legacy" is the Original look (its pass takes no layout checks). ARC-UI-3143: the unfitted variant "column-wood" went with the generated wood.
-            var options = name switch { "column" or "kit" or "legacy" or "hotkeydrag" or "panels" or "sheetcycle" or "roundshadow" or "hexed" or "skillsigns" or "logbook" or "reading" or "schematic" or "roundcentres" or "toprounds" or "experience" or "glow" or "worldmap" or "inventorykit" or "strips" or "stones" or "screen" or "sources" => SteamwovenLayoutOptions.ColumnFitted, _ => null };
-            if (options is null) throw new InvalidOperationException($"ARC-UI-2452 steamwoven smoke: ARC_STEAMWOVEN_VARIANTS entry '{name}' is not column, kit, legacy, hotkeydrag, panels, sheetcycle, roundshadow, hexed, skillsigns, logbook, reading, schematic, roundcentres, toprounds, experience, worldmap, inventorykit, strips, glow, screen, stones or sources");
+            var options = name switch { "column" or "kit" or "legacy" or "hotkeydrag" or "panels" or "sheetcycle" or "roundshadow" or "hexed" or "skillsigns" or "logbook" or "reading" or "schematic" or "roundcentres" or "toprounds" or "experience" or "glow" or "worldmap" or "inventorykit" or "strips" or "stones" or "screen" or "sources" or "gauges" => SteamwovenLayoutOptions.ColumnFitted, _ => null };
+            if (options is null) throw new InvalidOperationException($"ARC-UI-2452 steamwoven smoke: ARC_STEAMWOVEN_VARIANTS entry '{name}' is not column, kit, legacy, hotkeydrag, panels, sheetcycle, roundshadow, hexed, skillsigns, logbook, reading, schematic, roundcentres, toprounds, experience, worldmap, inventorykit, strips, glow, screen, stones, sources or gauges");
             list.Add((name, options));
         }
         return list;
@@ -197,6 +197,12 @@ public partial class ViewerToolsApp
                 if (variant == "sources")
                 {
                     await CaptureInterfaceSourcesAsync(panel, window, frames, Require);
+                    SteamwovenHud.Options = options;
+                    continue;
+                }
+                if (variant == "gauges")
+                {
+                    await CheckKitGaugeLooksAsync(panel, window, frames, Require);
                     SteamwovenHud.Options = options;
                     continue;
                 }

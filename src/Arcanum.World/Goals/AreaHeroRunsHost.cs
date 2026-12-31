@@ -378,7 +378,12 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     public GoalRun? WalkRun => _session.QueryGoals().RunsOf(Hero).FirstOrDefault(IsHeroWalk);
 
     /// <summary>A run of the hero walks by the route follower (a far goal), so the table is asked at every door on the way.</summary>
-    public bool FollowsRoute => _session.QueryGoals().RunsOf(Hero).Any(run => run.Frames.Any(frame => (frame.Flags & GoalFrameFlags.RouteFollow) != 0));
+    public bool FollowsRoute => RouteFrame is not null;
+
+    /// <summary>What the walk by the route follower goes to, when its goal names it (an attack's walk does), or null.</summary>
+    public string? RouteTarget => RouteFrame?.Target;
+
+    private GoalFrame? RouteFrame => _session.QueryGoals().RunsOf(Hero).SelectMany(run => run.Frames).FirstOrDefault(frame => (frame.Flags & GoalFrameFlags.RouteFollow) != 0);
 
     /// <summary>ARC-WORLD-4875 (0x4305D0, run flag 0x80000): whether the hero's walk run is a town-map route travel, whose view follow the run carries (a save keeps it).</summary>
     public bool TravelFollowing => TravelFollows(_session);

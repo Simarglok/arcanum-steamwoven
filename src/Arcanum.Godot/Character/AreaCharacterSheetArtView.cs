@@ -395,10 +395,13 @@ public partial class AreaCharacterSheetArtView : Control
             if (!KitBackgroundShown || !AreaKitFixtures.DrawRegion(this, 1, AreaKitStandIns.NeedlePart, x, y, cellX, cellY, cell, cell))
                 DrawTextureRect(needle, new Rect2(x, y, needle.GetWidth(), needle.GetHeight()), false);
         }
+        var faces = new List<AreaKitFaceLayer.Item>();
         if (Art(AreaCharacterSheetArtLayout.AptitudeArt) is { } marker)
         {
             var (x, y) = AreaCharacterSheetArtLayout.AptitudeMarker(view.MagickAptitude - view.TechAptitude);
-            DrawTextureRect(marker, new Rect2(x, y, marker.GetWidth(), marker.GetHeight()), false);
+            var at = new Rect2(x, y, marker.GetWidth(), marker.GetHeight());
+            if (AreaKitGauges.Item(AreaCharacterSheetArtLayout.AptitudeArt, at, this) is { } kit) faces.Add(kit);
+            else DrawTextureRect(marker, at, false);
         }
         foreach (var text in AreaCharacterSheetArtLayout.Texts(view, _texts, (font, value) => fonts.For(font).Font.Measure(value).Width))
         {
@@ -406,7 +409,6 @@ public partial class AreaCharacterSheetArtView : Control
             AreaArtTextDraw.Text(this, face, text.Text, AreaCharacterSheetArtLayout.Left(text, face.Font.Measure(text.Text).Width), text.Y,
                 AreaCharacterSheetArtLayout.Rgb(text.Colour));
         }
-        var faces = new List<AreaKitFaceLayer.Item>();
         _ownFaceArts.Clear(); _kitTabArts.Clear();
         foreach (var hit in Hits)
         {

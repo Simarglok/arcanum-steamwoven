@@ -1,8 +1,8 @@
 namespace Arcanum.World;
 
 /// <summary>
-/// The doors and containers whose trap the hero, or a companion of his, noticed while a mouse button is held. The player has decided nothing since the notice, so the repeats of the held button
-/// (every 250 ms, <see cref="Arcanum.Simulation.Goals.HeroInputRules.HeldRepeatMs"/>) use none of them (<c>NavigationRuleProfile.HeldPressSpringsNoticedTrap</c>); a new press does.
+/// The doors, containers and trap objects on the ground whose trap the hero, or a companion of his, noticed while a mouse button is held. The player has decided nothing since the notice, so the repeats of the held button
+/// (every 250 ms, <see cref="Arcanum.Simulation.Goals.HeroInputRules.HeldRepeatMs"/>) use none of them and step onto none (<c>NavigationRuleProfile.HeldPressSpringsNoticedTrap</c>); a new press does.
 /// </summary>
 public sealed class HeldPressTraps
 {

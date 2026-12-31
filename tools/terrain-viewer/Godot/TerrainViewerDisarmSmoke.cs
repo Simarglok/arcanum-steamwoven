@@ -4,6 +4,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
 using Arcanum.Simulation.Skills;
 using Arcanum.Simulation.Traps;
 using Arcanum.World;
@@ -101,6 +102,7 @@ public partial class ViewerToolsApp
             Require(session.MarkTrapSpotted(session.Version, AreaUseScriptHost.Trapped(target), host.TrapBaseline(target)!.Value, TrapObserver.Player).Disposition == GameSessionDisposition.Changed, "the spot mark");
             Require(traps.KnownTrap(target), "the hero knows the trap now");
             HeldPressOnNoticedTrap(entity, point, traps, Require);
+            await HeldWalkBeforeNoticedTrapAsync(session, mapId, traps, Require);
             Require(session.GrantHeroFatePoint(session.Version).Disposition == GameSessionDisposition.Changed, "a fate point");
             Require(session.ArmHeroFate(session.Version, FateKind.DisarmTraps).Disposition == GameSessionDisposition.Changed, "the disarm fate armed");
             ActivateHotkey(hotkey, "smoke");
@@ -160,6 +162,40 @@ public partial class ViewerToolsApp
             GD.Print("ARC-WORLD-6823 held press on a noticed trap: left alone");
         }
         finally { HeldMouseForSelfTest(null, null, null); NoteLeftRelease(); }
+    }
+
+    // A trap on the tile beside the hero is noticed while the button is held: the repeat's walk onto it ends where he stands, and a new press is not held back (ARC-WORLD-6828).
+    private async Task HeldWalkBeforeNoticedTrapAsync(GameSessionOwner session, SessionMapId map, AreaTraps traps, Action<bool, string> require)
+    {
+        var data = await TechSmokeDataAsync();
+        var grid = (AreaGridSession)_worldActor.Session!;
+        CellCoord World(CellCoord at) => grid.Chart.ToWorld(at) is var to ? new(checked((int)to.X), checked((int)to.Y)) : default;
+        var from = grid.State.CommittedCell;
+        var open = Enumerable.Range(0, 8).Select(way => RoutePlanner.Neighbor(from, (NeighborDirection)way)).Where(at => grid.StepOpen(from, at) && traps.TrapObjectsOn(World(at)).Count == 0).Cast<CellCoord?>().FirstOrDefault();
+        require(open is not null && data.Kind(15100) is not null, "a free tile beside the hero and a trap device");
+        var (tile, cell) = (open!.Value, World(open.Value));
+        var device = TechSmokeGive(data, 15100);
+        var placed = session.PlaceScriptTrapDevice(session.Version, device, map, cell, null, new(30001, 0, 0x0000_190F), 26021);
+        require(placed is { Disposition: GameSessionDisposition.Changed, Marker: not null }, $"the trap lies beside the hero: {placed.Failure}");
+        var marker = placed.Marker!.Entity;
+        try
+        {
+            HeroAdapter.HeldTraps.NewPress();
+            require(!HeroAdapter.HeldWalkStopsBefore(cell), "a trap he knew stops no press");
+            traps.Noticed!(marker);
+            HeroRequests.Apply(new WalkRequest(tile, Ctrl: false, Held: true, Repeat: true));
+            require(HeroAdapter.HeldWalkStopsBefore(cell), "the repeat stops before the trap noticed during the hold");
+            for (var frame = 0; frame < 40; frame++)
+            {
+                if (HeroRunsHost()?.WalkRun is not null) TickAreaClock(_talkSmokeHostMs += 100);
+                AreaSmokeFrame();
+            }
+            require(_worldActor.Session!.State.CommittedCell == from && HeroRunsHost()?.WalkRun is null && session.QueryScriptTrapMarkers(map, cell).Count == 1, $"he stands before the trap: {_worldActor.Session.State.CommittedCell} from {from}, run {HeroRunsHost()?.WalkRun?.Bottom.Goal}, traps {session.QueryScriptTrapMarkers(map, cell).Count}");
+            HeroAdapter.HeldTraps.NewPress();
+            require(!HeroAdapter.HeldWalkStopsBefore(cell), "a new press is not held back");
+            GD.Print("ARC-WORLD-6828 held walk before a noticed trap: he stands");
+        }
+        finally { session.DestroyCreatedObject(session.Version, marker); SyncAreaInventory(); }
     }
 
     // ARC-COMBAT-1777: the hand-over step of the disarm stage (see the call). It uses a second container (the first one's trap was removed by step 3, and a removal cannot be undone): trapped and known to the hero, a following NPC of the map that

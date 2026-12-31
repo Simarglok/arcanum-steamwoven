@@ -65,6 +65,21 @@ public sealed class LifeBarsTests
     }
 
     [TestMethod]
+    [DataRow(-7, 235)]
+    [DataRow(0, 235)]
+    [DataRow(1, 232)]
+    [DataRow(37, 148)]
+    [DataRow(50, 117)]
+    [DataRow(99, 2)]
+    [DataRow(100, 0)]
+    [DataRow(140, 0)]
+    public void The_empty_hover_bar_covers_the_rest_from_the_right_end(int percent, int width)
+    {
+        Assert.AreEqual(width, LifeBarRules.HoverEmpty(percent, 235));
+        Assert.IsTrue(LifeBarRules.HoverFill(percent, 235) + width >= 235, "no gap between the two");
+    }
+
+    [TestMethod]
     public void Portrait_bars_crop_their_art_to_the_percent_and_tint_below_twenty()
     {
         Assert.AreEqual(0, LifeBarRules.PortraitFill(0, 34));

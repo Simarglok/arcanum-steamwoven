@@ -1,5 +1,6 @@
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Steamwoven;
 using Arcanum.World;
 using Godot;
 
@@ -57,7 +58,7 @@ public partial class AreaLifeBar : Control
 /// </summary>
 public partial class AreaVialGauge : Control
 {
-    private Texture2D? _fillArt, _emptyArt;
+    internal Texture2D? _fillArt, _emptyArt;
     private Color _fallback = AreaLifeBar.HealthColor;
     public int Filled { get; private set; }
     /// <summary>The fill art's number drawn (null for the plain fallback) and whether the empty vial art is drawn.</summary>
@@ -110,6 +111,8 @@ public partial class AreaVialGauge : Control
         if (moved && !_level.Moving) QueueRedraw();
         if (filled == Filled && FillArt == (fillArt is null ? null : art) && _fillArt == fillArt && _emptyArt == emptyArt && _fallback == fallback) return;
         Filled = filled; FillArt = fillArt is null ? null : art; _fillArt = fillArt; _emptyArt = emptyArt; _fallback = fallback;
+        // The kit's picture is near the screen's own size, not at it.
+        TextureFilter = emptyArt is not null && SteamwovenKitStore.PartOf(emptyArt) is not null ? TextureFilterEnum.Linear : TextureFilterEnum.ParentNode;
         Pour();
         QueueRedraw();
     }
@@ -128,18 +131,28 @@ public partial class AreaVialGauge : Control
         var width = AreaGameBarLayout.HealthGauge.Width;
         if (_liquid is not null)
         {
-            if (_emptyArt is not null) DrawTextureRectRegion(_emptyArt, new Rect2(0, 0, width, LifeBarRules.GaugeHeight), new Rect2(0, 0, Math.Min(width, _emptyArt.GetWidth()), Math.Min(LifeBarRules.GaugeHeight, _emptyArt.GetHeight())));
+            if (_emptyArt is not null) Glass(LifeBarRules.GaugeHeight);
             return;
         }
         if (_level.Moving) { DrawMoving(); return; }
         var (empty, top, source, rows) = LifeBarRules.GaugeArt(Filled, LifeBarRules.GaugeHeight);
         // Each part is cut from its art's top left (the empty vial is wider and taller than the gauge).
-        if (_emptyArt is not null && empty > 0)
-            DrawTextureRectRegion(_emptyArt, new Rect2(0, 0, width, empty), new Rect2(0, 0, Math.Min(width, _emptyArt.GetWidth()), Math.Min(empty, _emptyArt.GetHeight())));
+        if (_emptyArt is not null && empty > 0) Glass(empty);
         if (rows <= 0) return;
         if (_fillArt is null) { DrawRect(new Rect2(0, LifeBarRules.GaugeHeight - Filled, width, Filled), _fallback); return; }
-        var shown = Math.Min(rows, _fillArt.GetHeight() - source);
-        if (shown > 0) DrawTextureRectRegion(_fillArt, new Rect2(0, top, width, shown), new Rect2(0, source, Math.Min(width, _fillArt.GetWidth()), shown));
+        Cut(_fillArt, FillSize, new Rect2(0, top, width, rows), source);
+    }
+
+    // The arts' sizes, units: the picture may have any number of pixels a unit (the kit's has the window's).
+    private static readonly Vector2 FillSize = new(AreaGameBarLayout.HealthGauge.Width, LifeBarRules.GaugeHeight + LifeBarRules.GaugeLip), EmptySize = new(34, 90);
+
+    private void Glass(float height) => Cut(_emptyArt!, EmptySize, new Rect2(0, 0, AreaGameBarLayout.HealthGauge.Width, height), 0);
+
+    private void Cut(Texture2D art, Vector2 units, Rect2 place, float from)
+    {
+        var pixels = art.GetSize() / units;
+        DrawTextureRectRegion(art, place, new Rect2(new Vector2(0, from) * pixels, place.Size * pixels));
+        if (AreaSourceProbe.On && SteamwovenKitStore.PartOf(art) is not null) AreaSourceProbe.Texture(this, place, art);
     }
 
     // The same two parts at a height between two units, on a whole device pixel.
@@ -147,12 +160,11 @@ public partial class AreaVialGauge : Control
     {
         float width = AreaGameBarLayout.HealthGauge.Width, height = LifeBarRules.GaugeHeight, scale = Math.Max(GetGlobalTransformWithCanvas().Scale.Y, 0.01f);
         var empty = Math.Clamp(height - MathF.Round((float)_level.Shown * scale) / scale, 0, height);
-        if (_emptyArt is not null && empty > 0)
-            DrawTextureRectRegion(_emptyArt, new Rect2(0, 0, width, empty), new Rect2(0, 0, Math.Min(width, _emptyArt.GetWidth()), empty));
+        if (_emptyArt is not null && empty > 0) Glass(empty);
         if (empty >= height) return;
         if (_fillArt is null) { DrawRect(new Rect2(0, empty, width, height - empty), _fallback); return; }
         var top = Math.Max(0, empty - LifeBarRules.GaugeLip);
-        DrawTextureRectRegion(_fillArt, new Rect2(0, top, width, height - top), new Rect2(0, top - empty + LifeBarRules.GaugeLip, Math.Min(width, _fillArt.GetWidth()), height - top));
+        Cut(_fillArt, FillSize, new Rect2(0, top, width, height - top), top - empty + LifeBarRules.GaugeLip);
     }
 }
 
@@ -281,17 +293,17 @@ public partial class AreaHeroGauges : CanvasLayer
         StripGlow.Changed += LevelsAtOnce;
         _root.AddChild(_health); _root.AddChild(_fatigue); _root.AddChild(_compact);
         _root.AddChild(_healthNumber); _root.AddChild(_fatigueNumber); _root.AddChild(_poison);
-        GetViewport().SizeChanged += Place;
-        AreaGameBarPanel.InsetsChanged += Place;
-        InterfaceHd.Changed += Place;
+        GetViewport().SizeChanged += LookChanged;
+        AreaGameBarPanel.InsetsChanged += LookChanged;
+        InterfaceHd.Changed += LookChanged;
         Hide();
     }
 
     public override void _ExitTree()
     {
-        GetViewport().SizeChanged -= Place;
-        AreaGameBarPanel.InsetsChanged -= Place;
-        InterfaceHd.Changed -= Place;
+        GetViewport().SizeChanged -= LookChanged;
+        AreaGameBarPanel.InsetsChanged -= LookChanged;
+        InterfaceHd.Changed -= LookChanged;
         StripGlow.Changed -= LevelsAtOnce;
     }
 
@@ -331,18 +343,33 @@ public partial class AreaHeroGauges : CanvasLayer
         _of = of;
         _life = value;
         _bars = bars;
-        var healthArt = value.Poisoned ? AreaGameBarLayout.PoisonedVialArt : AreaGameBarLayout.HealthVialArt;
-        var empty = bars?.ArtFrame(AreaGameBarLayout.EmptyVialArt);
-        _health.Set(LifeBarRules.GaugeFill(value.Health, value.MaxHealth, LifeBarRules.GaugeHeight), healthArt, bars?.ArtFrame(healthArt), empty,
-            value.Poisoned ? AreaLifeBar.PoisonedHealthColor : AreaLifeBar.HealthColor, atOnce);
-        _fatigue.Set(LifeBarRules.GaugeFill(value.Fatigue, value.MaxFatigue, LifeBarRules.GaugeHeight), AreaGameBarLayout.FatigueVialArt,
-            bars?.ArtFrame(AreaGameBarLayout.FatigueVialArt), empty, AreaLifeBar.FatigueColor, atOnce);
+        Vials(atOnce);
         _healthNumber.Text = LifeBarRules.GaugeNumber(value.Health);
         _fatigueNumber.Text = LifeBarRules.GaugeNumber(value.Fatigue);
         _poison.Text = value.Poisoned ? LifeBarRules.GaugeNumber(value.Poison) : "";
         _compact.Set(value);
         _compact.MouseFilter = barHidden ? Control.MouseFilterEnum.Stop : Control.MouseFilterEnum.Ignore;
         Show();
+        Place();
+    }
+
+    // The vials' values and pictures: the kit's of the window's own step while the Steamwoven look is on, else the bars' frames.
+    private void Vials(bool atOnce)
+    {
+        var healthArt = _life.Poisoned ? AreaGameBarLayout.PoisonedVialArt : AreaGameBarLayout.HealthVialArt;
+        var screen = GetViewport().GetVisibleRect().Size;
+        Texture2D? Art(int number) => _bars is null ? null : AreaKitGauges.Texture(number, screen) ?? _bars.ArtFrame(number);
+        var empty = Art(AreaGameBarLayout.EmptyVialArt);
+        _health.Set(LifeBarRules.GaugeFill(_life.Health, _life.MaxHealth, LifeBarRules.GaugeHeight), healthArt, Art(healthArt), empty,
+            _life.Poisoned ? AreaLifeBar.PoisonedHealthColor : AreaLifeBar.HealthColor, atOnce);
+        _fatigue.Set(LifeBarRules.GaugeFill(_life.Fatigue, _life.MaxFatigue, LifeBarRules.GaugeHeight), AreaGameBarLayout.FatigueVialArt,
+            Art(AreaGameBarLayout.FatigueVialArt), empty, AreaLifeBar.FatigueColor, atOnce);
+    }
+
+    // Another look or window size: the shown vials take its pictures at once, not with the next change of the hero.
+    private void LookChanged()
+    {
+        if (Visible) Vials(atOnce: false);
         Place();
     }
 
@@ -436,7 +463,7 @@ public partial class AreaHoverLifeBars : VBoxContainer
 /// <summary>ARC-UI-057 (ledger CH8, OH7): the hovered critter's bars in the message window, in the bottom strip's own frame: health on the
 /// third line (290, 546) and fatigue on the fourth (290, 564), each 235 px long (its art's width) with its text (<see cref="LifeBarRules.HoverText"/>)
 /// right-aligned on its line; the health bar takes the poisoned colour while the critter is poisoned. The original's bar art (463–466,
-/// 665, 666) is not drawn: the viewer's bar colours stand in.</summary>
+/// 665, 666) is the kit's with the Steamwoven look on (<see cref="KitGauges"/>): the full bar from the left, over it the empty one from the right; without it the viewer's bar colours stand in.</summary>
 public partial class AreaWindowLifeBars : Control
 {
     /// <summary>ARC-UI-2795 (exe 0x554640): the bar is drawn at its art's own width, 235 (arts 463-466, 665, 666 are 235 × 11), not at its rectangle's 291; the text is right-aligned to the rectangle's right edge (flag 2, 0x550A10), so it stands beside the bar, not on it.</summary>
@@ -449,11 +476,14 @@ public partial class AreaWindowLifeBars : Control
     internal AreaArtLabel _healthText = null!;
     internal AreaArtLabel _fatigueText = null!;
     private AreaArtFontFace? _font;
+    internal readonly AreaKitFaceLayer _kitBars = new() { Name = "KitBars" };
+    private (int Health, int Fatigue, bool Poisoned) _percents;
 
     public override void _Ready()
     {
         Name = "HoverWindowLifeBars";
         MouseFilter = MouseFilterEnum.Ignore;
+        AddChild(_kitBars);
         (_health, _healthText) = Line("Health", HealthLine);
         (_fatigue, _fatigueText) = Line("Fatigue", FatigueLine);
         Visible = false;
@@ -490,5 +520,30 @@ public partial class AreaWindowLifeBars : Control
         _healthText.Text = LifeBarRules.HoverText(life.Health, life.MaxHealth, shown.PcSide);
         _fatigueText.Text = LifeBarRules.HoverText(life.Fatigue, life.MaxFatigue, shown.PcSide);
         Visible = true;
+        var percents = (LifeBarRules.Percent(life.Health, life.MaxHealth), LifeBarRules.Percent(life.Fatigue, life.MaxFatigue), life.Poisoned);
+        if (percents == _percents) return;
+        _percents = percents;
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        var items = new List<AreaKitFaceLayer.Item>();
+        Bar(_percents.Health, HealthLine, _percents.Poisoned ? KitGauges.PoisonedFull : KitGauges.HealthFull, _percents.Poisoned ? KitGauges.PoisonedEmpty : KitGauges.HealthEmpty);
+        Bar(_percents.Fatigue, FatigueLine, KitGauges.FatigueFull, KitGauges.FatigueEmpty);
+        _kitBars.Show(items);
+        _health.Visible = _fatigue.Visible = items.Count == 0;
+
+        void Bar(int percent, (int X, int Y) at, int full, int empty)
+        {
+            var top = at.Y - AreaGameBarLayout.BottomTop;
+            Part(full, 0, LifeBarRules.HoverFill(percent, KitGauges.HoverBarWidth));
+            Part(empty, KitGauges.HoverBarWidth - LifeBarRules.HoverEmpty(percent, KitGauges.HoverBarWidth), KitGauges.HoverBarWidth);
+
+            void Part(int art, int from, int to)
+            {
+                if (from < to && AreaKitGauges.Item(art, new Rect2(at.X + from, top, to - from, KitGauges.HoverBarHeight), this, (from, to, KitGauges.HoverBarWidth)) is { } item) items.Add(item);
+            }
+        }
     }
 }

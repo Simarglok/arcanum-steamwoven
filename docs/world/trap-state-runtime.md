@@ -182,7 +182,9 @@ is `AreaUseScriptHost.EntityId`, as for the object damage domain.
   lets the step go, so a full budget cannot block the tile for good), as the walk goal's
   next-step check leads to its end node (ledger [EX20](../research/ledger/npc-ai.md)). The
   check comes before the turn-based step charge, as the walk goal's check (0x4270B0) runs
-  before its step start (0x42E9B0).
+  before its step start (0x42E9B0). While a mouse button is held, Steamwoven's repeats lead the
+  hero no further onto a trap that he or a companion noticed during the hold
+  (`AreaTraps.HoldsHeroBack`, [R6828-1](../research/ledger/ARC-WORLD-6828.md)).
 - **Step.** Each step the PC starts onto a tile meets the first trap object there
   (`TriggerTrap(Step, …)`, 0x4305D0, TT9): the PC's spell flag 0x2 or 0x4 steps over it, a
   known trap fires too; a trap spotted or fired ends the walk on that tile, and since ARC-WORLD-1582 so does any trap object on it the mover does not step over (`AreaTraps.StepEndsWalk`, TT17: an ordinary script, a 30002 shot or a refused meeting end it too). The original
