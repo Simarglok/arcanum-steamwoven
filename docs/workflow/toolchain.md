@@ -1927,10 +1927,10 @@ the latter holds for a public repository the page does not say. `tests.yml` uplo
 and stay 90 days. On 2026-12-25 37 runs had started by 17:34, with 3 to 23 s of waiting for a runner.
 
 **Once a day** (ARC-DEV-5856): `.github/workflows/daily.yml` runs, by a schedule and for `main`, the .NET tests on `windows-latest`, because Windows is a
-player's system and the run is too long for every push, the [window of the exported Windows game](#the-window-of-the-windows-game-arc-dev-6656), and the nine tooling modules above on `macos-latest`. It counts for no merge; `./arcanum daily` names the last
-results (`windows-tests`, `windows-window` and `macos-tooling-tests`, each `PASS|FAIL|NONE`, and `LATE` when it is older than 30 hours: GitHub stops the schedules of a repository without activity). A red one becomes an issue. Besides the skips the tests name themselves, a test
+player's system and the run is too long for every push, the [window of the exported Windows game](#the-window-of-the-windows-game-arc-dev-6656), and the tooling modules of `ALSO_DAILY` (`tooling_places.py`) on `macos-latest`. It counts for no merge; `./arcanum daily` names the last
+results (`windows-tests`, `windows-window` and `macos-tooling-tests`, each `PASS|FAIL|NONE`, and `LATE` when it is older than 30 hours: GitHub stops the schedules of a repository without activity). A run is held to the modules and test projects of its own commit, not of the checkout that reads it (ARC-DEV-6266). A red one becomes an issue. Besides the skips the tests name themselves, a test
 there meets three differences: a file we hold open cannot be rewritten, replaced or deleted (close it first; an archive under an open `ContentStack` never changes),
-a checkout has CRLF line ends (`ReplaceLineEndings` on a repository text a test compares), and `/opt/...` is not a full path.
+a checkout has CRLF line ends (`ReplaceLineEndings` on a repository text a test compares, and on a raw string of the test's own source in which it looks for a line end), and `/opt/...` is not a full path.
 
 The logs of a public repository can be read by anyone, so a workflow has only the `push` trigger (`daily.yml` only a daily `schedule` and a start by hand without inputs), `contents: read`, no secret, GitHub's own runners and
 actions pinned to a commit hash. A download has a fixed version and its SHA-256 checked in the next line (Godot), Python packages come only through the

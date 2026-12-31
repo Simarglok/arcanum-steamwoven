@@ -84,6 +84,23 @@ def wanted_results(check: str, root: Path = ROOT) -> tuple[str, ...]:
     return projects(check, root) + tooling_places.PLACES.get(check, ()) + ENDS.get(check, ())
 
 
+def wanted_at(sha: str, check: str, call: Call = github_compare.call) -> tuple[str, ...]:
+    """ARC-DEV-6266: `wanted_results` of another commit than this checkout's, whose run knew only its own modules and test projects."""
+    if check == tooling_places.DAILY_MACOS:
+        places: dict[str, Any] = {"__name__": "tooling_places_of_the_run"}
+        exec(call("git", "show", f"{sha}:tools/local_dev/tooling_places.py"), places)  # a file of main's own history
+        wanted = tuple(places["ALSO_DAILY"])
+    elif check in (ROOT_TESTS, VIEWER_TESTS):
+        files = map(Path, call("git", "ls-tree", "-r", "--name-only", sha, "tests/").splitlines())
+        names = sorted(path.stem for path in files if len(path.parts) == 3 and path.suffix == ".csproj" and path.stem.endswith(".Tests"))
+        wanted = tuple(name for name in names if (name == github_compare.VIEWER) == (check == VIEWER_TESTS))
+    else:
+        return wanted_results(check)
+    if not wanted:
+        raise ValueError(f"commit {sha[:9]} names nothing for {check}")
+    return wanted
+
+
 def missing_modules(text: str, wanted: Sequence[str]) -> list[str]:
     """The modules and self-test ends a log does not show as passed (run_tests.py prints one `ok` or `FAIL` line per module or part)."""
     lines = re.findall(r"^(ok  |FAIL) (tools\.[\w.-]+)", text, re.MULTILINE)
@@ -246,7 +263,7 @@ def wait(sha: str, call: Call = github_compare.call, say: Callable[[str], None] 
 
 def daily_lines(call: Call = github_compare.call, now: Callable[[], float] = time.time) -> list[str]:
     """ARC-DEV-5856: the last scheduled run for main, for the report of `./arcanum daily`: the .NET tests on Windows, the
-    window of the exported Windows game and the tooling tests on macOS. It decides nothing."""
+    window of the exported Windows game and the tooling tests on macOS, against what that commit had to run. It decides nothing."""
     parts = {"windows-tests": (ROOT_TESTS, VIEWER_TESTS), "windows-window": (WINDOW,), "macos-tooling-tests": (tooling_places.DAILY_MACOS,)}
     try:
         listed = json.loads(call("gh", "api", f"repos/{{owner}}/{{repo}}/actions/workflows/{Path(DAILY).name}/runs?branch=main&event=schedule&per_page=1"))
@@ -258,7 +275,7 @@ def daily_lines(call: Call = github_compare.call, now: Callable[[], float] = tim
         late = f", {hours:.0f} hours ago: the daily run on GitHub is LATE" if hours > DAILY_HOURS else ""
         lines = []
         for name, checks in parts.items():
-            answers = [judge(run, check, wanted_results(check), call) for check in checks]
+            answers = [judge(run, check, wanted_at(last["head_sha"], check, call), call) for check in checks]
             states = {answer.state for answer in answers}
             state = "FAIL" if RED in states else "PASS" if states == {OK} else "NONE"
             lines.append(f"{name} {state} commit {last['head_sha'][:10]} {last['run_started_at']}{late}: " + "; ".join(answer.detail for answer in answers))

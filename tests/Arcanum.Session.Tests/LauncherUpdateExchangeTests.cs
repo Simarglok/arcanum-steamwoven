@@ -30,10 +30,12 @@ public sealed class LauncherUpdateExchangeTests
     }
 
     [TestCleanup]
-    public void Remove()
+    public void Remove() => Remove(_root);
+
+    private static void Remove(string folder)
     {
         for (var tries = 0; ; tries++)
-            try { Directory.Delete(_root, recursive: true); return; }
+            try { Directory.Delete(folder, recursive: true); return; }
             catch (Exception error) when (tries < 40 && error is IOException or UnauthorizedAccessException) { Thread.Sleep(250); } // the started program may still end
     }
 
@@ -287,7 +289,7 @@ public sealed class LauncherUpdateExchangeTests
             CollectionAssert.AreEquivalent(before.Keys, after.Keys, what);
             foreach (var (name, text) in before) Assert.AreEqual(text, after[name], what + ": " + name);
             await Task.Delay(500, TestContext.CancellationToken);
-            Directory.Delete(_game, recursive: true);
+            Remove(_game); // Windows may still hold the program it refused to start
             Directory.CreateDirectory(_game);
         }
     }
