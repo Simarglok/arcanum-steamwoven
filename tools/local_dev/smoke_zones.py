@@ -116,7 +116,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("tools/steamwoven_ui/", _NONE, "Steamwoven kit tools"),
     ("tools/original-oracle/", _NONE, "oracle"), ("tools/terrain-inspect/", _NONE, "inspect tool"), ("tools/il-compare/", _NONE, "comparison of compiled code"), ("tools/input/", _NONE, "input evidence summary"),
     ("tools/local_dev/*", _NONE, "launcher tooling"), ("tools/menubar/", _NONE, "queue menu-bar app (ARC-DEV-1344)"),
-    ("tools/docs_check.py", _NONE, "documentation check"), ("*.uid", _NONE, "Godot ids"),
+    ("tools/docs_check.py", _NONE, "documentation check"), ("tools/reconstruction_names.json", _NONE, "list of the documentation check and a root test"), ("*.uid", _NONE, "Godot ids"),
     (_V + "tools/", _NONE, "viewer export and validation scripts"),
     (_V + "HdReview/", _NONE, "the HD review viewer (a debug mode, no smoke)"),
     # the runner itself: one zone proves it still runs
