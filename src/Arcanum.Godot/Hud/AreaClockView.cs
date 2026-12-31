@@ -20,12 +20,15 @@ public partial class AreaClockView : Control
     /// <summary>Whether the needle was drawn at the last draw.</summary>
     internal bool NeedleForSelfTest { get; private set; }
 
+    internal readonly AreaKitFaceLayer _kitNeedle = new() { Name = "KitNeedle" };
+
     public override void _Ready()
     {
         Name = "Clock";
         MouseFilter = MouseFilterEnum.Stop;
         Position = new Vector2(AreaClockLayout.WindowX, AreaClockLayout.WindowY);
         Size = CustomMinimumSize = new Vector2(AreaClockLayout.WindowWidth, AreaClockLayout.WindowHeight);
+        AddChild(_kitNeedle);
     }
 
     // The kit's day and night, sampled linear, drawn over the arts' own units; null: the arts' frames are drawn.
@@ -66,6 +69,13 @@ public partial class AreaClockView : Control
         }
         SlicesForSelfTest = slices;
         NeedleForSelfTest = _face is not null && _needle is not null;
-        if (NeedleForSelfTest) DrawTexture(_needle!, new Vector2(AreaClockLayout.NeedleX - AreaClockLayout.WindowX, AreaClockLayout.NeedleY - AreaClockLayout.WindowY));
+        var kit = new List<AreaKitFaceLayer.Item>();
+        if (NeedleForSelfTest)
+        {
+            var at = new Rect2(AreaClockLayout.NeedleX - AreaClockLayout.WindowX, AreaClockLayout.NeedleY - AreaClockLayout.WindowY, _needle!.GetSize());
+            if (AreaKitGauges.Item(AreaClockLayout.NeedleArt, at, this) is { } own) kit.Add(own);
+            else DrawTexture(_needle, at.Position);
+        }
+        _kitNeedle.Show(kit);
     }
 }

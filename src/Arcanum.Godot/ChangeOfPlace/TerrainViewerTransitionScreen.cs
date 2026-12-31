@@ -65,7 +65,7 @@ public partial class TerrainViewerApp
         if (panel.ClockFrame >= 0) _transitionClockFramesDrawn++;
     }
 
-    private AreaTransitionPanel TransitionPanel()
+    private protected AreaTransitionPanel TransitionPanel()
     {
         if (_transitionPanel is null)
         {
@@ -76,7 +76,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Reads the clock's art once a module; without a game folder (the self-test) or when it does not read, a load shows black alone.</summary>
-    private void EnsureTransitionClock()
+    private protected void EnsureTransitionClock()
     {
         if (_transitionClockRead) return;
         // ARC-UI-1362: a save chosen in the main menu loads before any map was published, so the module comes from the launch arguments then;

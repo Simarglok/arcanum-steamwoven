@@ -229,6 +229,7 @@ def new_parts() -> list[dict]:
     parts.extend(cycle_ring_parts())
     parts.extend(pane_ring_parts())
     parts.extend(top_rivet_parts())
+    parts.append(load_watch_part())
     parts.append(wide_button_part())
     parts.extend(tab_pressed_parts())
     parts.extend(note_tab_pressed_parts())
@@ -299,6 +300,15 @@ def cycle_ring_parts() -> list[dict]:
                      "the brass ring of a follower barter cycle button socket (arts 757, 758), laid twice, centred: a true circle with the original's light by angle, common brass; "
                      "cycle_ring_build.py, ARC-UI-5976; 108 x 108 px",
                      master=True, provenance="rule:cycle_ring_build:hardware.cycle_ring")]
+
+
+def load_watch_part() -> dict:
+    """The load screen's watch as the owner chose it on 2026-12-31 (ARC-UI-6768): the 30 frames of art 601 in one picture, six in a row."""
+    part = new_part("hardware.loadwatch", "hardware", "world", ["H10"], None, "B-HARDWARE",
+                    "864 x 900 px: art 601 whole, its 30 frames of 144 x 180 px six in a row: the HD pack's dial and hands in an even case with the metal of the original's by measure; watch_build.py, ARC-UI-6768",
+                    master=True, provenance="rule:watch_build:hardware.loadwatch")
+    part["frames"] = 30
+    return part
 
 
 def top_rivet_parts() -> list[dict]:

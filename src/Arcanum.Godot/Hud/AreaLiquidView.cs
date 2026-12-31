@@ -170,5 +170,6 @@ internal sealed partial class AreaLiquidView : Control
         // Below the still surface the art as the gauge draws it; what a wave lifts over it has the colour of the art's first rows there.
         if (_top > from) DrawTextureRectRegion(_art, new Rect2(0, from, width, _top - from), new Rect2(0, (_row + 1) * unit, across, unit));
         DrawTextureRectRegion(_art, new Rect2(0, _top, width, height), new Rect2(0, _row * unit, across, height * unit));
+        if (AreaSourceProbe.On && SteamwovenKitStore.PartOf(_art) is not null) AreaSourceProbe.Texture(this, new Rect2(0, _top, width, height), _art);
     }
 }
