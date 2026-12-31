@@ -116,6 +116,9 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
     // ARC-WORLD-1864: whether the chain of leaders of `critter` reaches the hero (0x45DDA0 not null), the test of the original's "PC leader" sites; LedByPc is the direct test (0x45DE00 names the hero).
     internal bool PcLeads(string critter) => _followers.PcLeaderOf(critter) is not null;
 
+    // The death of the array's leave (0x45DA20): the time is written once the dying script let it go on, and stays after a raise, so both are asked. Without a life record the map's data tells.
+    private bool DeathGoneThrough(string entity) => _life.Critters.TryGetValue(entity, out var life) ? life.DeathTimeMs is not null && KilledNpc(entity) : NpcDead(entity);
+
     // Whether the critter waits under an NPC leader: the wait flag with an NPC leader kept (the hero's waiting NPC is a standing, a leaderless one has no leader).
     private bool WaitsUnderNpcLeader(string entity) => _party.NpcLed.ContainsKey(entity) && _party.Get(entity).WaitFlag;
 
@@ -199,8 +202,7 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
     private FollowConsent NpcLeaderConsent(string entity, string leader, NpcLeaderUnwaitFacts facts, bool mindControlAccepted, string? except = null)
     {
         var onEnemyList = _danger.Get(entity).Enemies.Contains(SessionCombatant.Critter(leader));
-        var nonForced = _party.NpcFollowersOf(leader) is { } array
-            ? array.Count(member => member != except && !NpcDead(member) && !_party.NpcLed[member].Forced && !_party.Get(member).WaitFlag) : 0;
+        var nonForced = _followers.Of(leader).Count(member => member != except && !_party.NpcLed[member].Forced);
         return FollowConsentRules.Evaluate(new(mindControlAccepted, facts.LeaderPersuasion, 0, facts.LeaderAlignment, facts.LeaderLevel, null, false,
             onEnemyList ? 0 : NpcLeaderFixedReaction, facts.Thresholds, facts.NpcAlignment, facts.NpcLevel, facts.MaxFollowers, nonForced, false));
     }

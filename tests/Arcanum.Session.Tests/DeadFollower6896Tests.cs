@@ -76,6 +76,40 @@ public sealed class DeadFollower6896Tests
     }
 
     [TestMethod]
+    public void A_death_the_dying_script_stops_leaves_it_in_the_array_and_the_script_finds_it_there()
+    {
+        using var owner = Party(Virgil, Dog);
+        var goesOn = false;
+        string[] during = [];
+        owner.DyingScript = _ => { during = Living(owner); return goesOn; };
+        Kill(owner, Virgil);
+        CollectionAssert.AreEqual(new[] { Virgil, Dog }, during);
+        CollectionAssert.AreEqual(new[] { Virgil, Dog }, Living(owner), "0x45DA20 ends before its forced leave");
+        List<string> asked = [];
+        owner.LeaderKillingScript = request => asked.Add(request.Follower);
+        owner.RunLeaderKilling("oid:rat");
+        CollectionAssert.AreEqual(new[] { Virgil, Dog }, asked);
+
+        goesOn = true;
+        Kill(owner, Dog);
+        CollectionAssert.AreEqual(new[] { Virgil, Dog }, during);
+        CollectionAssert.AreEqual(new[] { Virgil }, Living(owner));
+        asked.Clear();
+        owner.RunLeaderKilling(Dog);
+        CollectionAssert.AreEqual(new[] { Virgil, Dog }, asked, "the victim itself leaves after the loop");
+    }
+
+    [TestMethod]
+    public void One_the_map_has_dead_is_in_the_array_when_it_joins_after_a_raise()
+    {
+        using var owner = Party();
+        var body = SessionLifeTarget.Critter("corpse", new LifeFacts(), LifeState.Unharmed with { HitPointDamage = LifeLimits.DeathHitPointDamage });
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Heal(owner.Version, body, new LifeHeal { Full = true, Resurrect = true }).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "corpse").Disposition);
+        CollectionAssert.AreEqual(new[] { "corpse" }, Living(owner));
+    }
+
+    [TestMethod]
     public void The_item_condition_and_the_hand_over_pass_the_corpse_by()
     {
         using var owner = Party(Virgil);

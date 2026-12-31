@@ -115,7 +115,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _restocks = new(_core, clock, frame, events, inventory, _restockPlans, this);
         _frame = frame;
         _clock = clock; _flags = flags; _flagView = new(flags); _limits = limits; _maps = maps;
-        _story = story; _party = party; _followers = new(party, NpcDead); _hero = hero; _inventory = inventory; _equipment = equipment; _effects = effects;
+        _story = story; _party = party; _followers = new(party, DeathGoneThrough); _hero = hero; _inventory = inventory; _equipment = equipment; _effects = effects;
         _experience = experience; _advancement = advancement; _life = life; _reactions = reactions;
         _combat = combat;
         _lighting = lighting;
@@ -813,7 +813,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     }
 
     /// <summary>Detached copy of the party: the follower array in order (the living, <see cref="SessionParty.Followers"/>), then waiting and flagged free NPCs.</summary>
-    public SessionParty QueryParty() { ThrowIfDisposed(); return new(_party.Capture(), NpcDead); }
+    public SessionParty QueryParty() { ThrowIfDisposed(); return new(_party.Capture(), _followers.Left); }
 
     /// <summary>
     /// Dialog <c>JO force node</c> (ARC-RES-024 C1, C5): runs the follow check with the charisma limit ignored when
@@ -2363,7 +2363,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         var deathStopped = false;
         if (dying)
         {
-            try { deathStopped = !DyingScript!(new(target.Entity!, map, killer ?? damageStep?.Parties.Killer)); }
+            try { deathStopped = !_followers.BeforeTheLeave(target.Entity!, () => DyingScript!(new(target.Entity!, map, killer ?? damageStep?.Parties.Killer))); }
             catch (Exception error) when (SessionHostErrors.Caught(error, nameof(DyingScript))) { deathStopped = false; }
         }
         // GT34 order: out of combat mode (4), the death time (5), the spell runs' ending (6), then the kill notice's unwaiting of the NPC (8).

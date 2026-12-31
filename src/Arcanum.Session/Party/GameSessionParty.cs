@@ -68,8 +68,8 @@ public class SessionPartyState
 /// <summary>The party as the session holds it now (<see cref="GameSessionOwner.QueryParty"/>).</summary>
 public sealed class SessionParty : SessionPartyState
 {
-    internal SessionParty(SessionPartyState state, Func<string, bool> dead) : base([.. state.FollowersWithDead], [.. state.Others], [.. state.NpcLed]) =>
-        Followers = Array.AsReadOnly(state.FollowersWithDead.Where(companion => !dead(companion.Entity)).ToArray());
+    internal SessionParty(SessionPartyState state, Func<string, bool> left) : base([.. state.FollowersWithDead], [.. state.Others], [.. state.NpcLed]) =>
+        Followers = Array.AsReadOnly(state.FollowersWithDead.Where(companion => !left(companion.Entity)).ToArray());
 
     /// <summary>The hero's follower array as the original has it (field 0xF1, read by 0x4411C0): the direct followers in join order, without the waiting ones and without the dead.</summary>
     public IReadOnlyList<SessionCompanion> Followers { get; }
