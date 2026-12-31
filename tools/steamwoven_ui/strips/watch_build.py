@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """ARC-UI-6768: the watch of the load screen (art 601, 30 frames) as the owner chose it on 2026-12-31: the HD pack's dial and hands in an even case, whose metal follows the original's by measure.
 
-    PY -B tools/steamwoven_ui/strips/watch_build.py build --out DIR --pack PACK [--rim plain|seen] [--local-root DIR]      # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/strips/watch_build.py build --out DIR --pack PACK [--local-root DIR]      # PY: the private venv of schematic.py (numpy, scipy, Pillow)
     PY -B tools/steamwoven_ui/strips/watch_build.py check DIR                                           # the dial and the case are the same in all frames, the hands stand at the original's angles
     PY -B tools/steamwoven_ui/strips/watch_build.py self-test
 
 The pack redrew each of the 30 frames alone, so its dial moves by a pixel and its case has the original's pixel steps. Here one dial is made of two of its frames (each gives what the other's hands cover). Of each frame only the hands
-are taken, brought to the common axis. The case's metal is read off the original's own frames in the local census, by angle and radius (`Metal`): gold only in the arc above, brown at the sides, next to none below, a silver gleam at the
+are taken, brought to the common axis. The case's metal is read off the original's own frames in the local census, by angle and radius (`Metal`): gold only in the arc above, brown at the sides, next to none below but a faint brown edge, a silver gleam at the
 bottom, and a dark gap between the gold and the dial above. Its edges are true circles, the bow is a thin wire, and the fine wear comes from the large cut of the kit's `gauge.loadindicator`.
 PACK is the folder of the pack's 30 frames (`f000.png` ..). They become one part of the local kit, `hardware.loadwatch`: the pack itself would cut the even edge back to the original's pixel steps. Derived from its pictures, never in git.
 """
@@ -49,7 +49,7 @@ GOLD = ((0.0, "080401"), (0.2, "2c1703"), (0.4, "744408"), (0.6, "b87012"), (0.7
 WEAR = 0.45                            # how much of the cut's own fine light and dark stays in the metal
 GAP = ((0, 0.95), (45, 0.90), (60, 0.62), (75, 0.40), (95, 0.15), (180, 0.10))      # the dark gap on the dial along the metal: its depth by the angle from the top
 GAP_WIDE = (15.7, 16.8)                # units: where the gap begins and where it is whole
-RIM = np.array((60.0, 42.0, 19.0))     # `--rim seen`: the least colour of the outer edge below, so the watch does not melt into the black screen
+RIM = np.array((60.0, 42.0, 19.0))     # the least colour of the outer edge below, so the watch does not melt into the black screen (owner decision 2026-12-31, variant B)
 WIRE = (4.5, 4.05, 4.6, 0.42)          # units: the bow's half axes, its middle's height, half the wire
 WIRE_COLOUR = np.array((224.0, 174.0, 88.0))
 CROWN = ((3.95, 1.5), (4.15, 2.0), (4.85, 2.05), (5.1, 1.75), (5.75, 1.75), (6.0, 2.6), (6.25, 2.9), (6.75, 2.85), (7.05, 1.9), (7.8, 1.45), (8.1, 1.05), (8.9, 1.1), (9.4, 1.6), (10.0, 2.4), (10.6, 3.0))      # height, half the width
@@ -185,14 +185,13 @@ def crown(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return colour + (grey - colour) * silver, seen
 
 
-def case(metal: Metal, cut: np.ndarray, x: np.ndarray, y: np.ndarray, rim: str = "plain") -> tuple[np.ndarray, np.ndarray]:
+def case(metal: Metal, cut: np.ndarray, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """The case, its crown and its bow, with no glass: RGB and cover."""
     radius, turn = np.hypot(x - AXIS[0], y - AXIS[1]), np.degrees(np.arctan2(x - AXIS[0], AXIS[1] - y))
     ring = (radius <= OUTER) & (radius >= GLASS)
     colour = metal.at(turn, radius) * wear(cut, x, y)[..., None]
-    if rim == "seen":
-        share = np.clip((np.abs(turn) - 80) / 40, 0, 1) * np.exp(-0.5 * ((radius - 19.4) / 0.32) ** 2)
-        colour = np.maximum(colour, RIM * share[..., None])
+    share = np.clip((np.abs(turn) - 80) / 40, 0, 1) * np.exp(-0.5 * ((radius - 19.4) / 0.32) ** 2)
+    colour = np.maximum(colour, RIM * share[..., None])
     cover = ring
     for part, seen in (bow(x, y), crown(x, y)):
         seen = seen & ~ring
@@ -212,7 +211,7 @@ def down(values: np.ndarray) -> np.ndarray:
     return values.reshape(h // FINE, FINE, w // FINE, FINE, -1).mean((1, 3))
 
 
-def pictures(pack: list[np.ndarray], cut: np.ndarray, original: np.ndarray, rim: str = "plain") -> list[np.ndarray]:
+def pictures(pack: list[np.ndarray], cut: np.ndarray, original: np.ndarray) -> list[np.ndarray]:
     """The 30 frames, RGBA 0..255."""
     x, y = grid()
     model = pack[DIAL]
@@ -228,7 +227,7 @@ def pictures(pack: list[np.ndarray], cut: np.ndarray, original: np.ndarray, rim:
     other = np.clip(other + np.median(dial[inside], 0) - np.median(other[inside], 0), 0, 255)
     lighter = np.clip((ndi.gaussian_filter((other - dial) @ LUMA, FINE / 2) + 6) / 6, 0, 1)[..., None]      # not where the other frame has a hand of its own
     dial = dial + (other - dial) * covered * lighter
-    metal, cover = case(Metal(original), cut, x, y, rim)
+    metal, cover = case(Metal(original), cut, x, y)
     shade = glass_shadow(x, y)[..., None]
     frames = []
     for n, picture in enumerate(pack):
@@ -261,8 +260,8 @@ def original_of(folder: Path) -> np.ndarray:
     return np.median([read(folder / f"f{n}.png") for n in range(FRAMES)], 0)
 
 
-def build(root: Path, pack: Path, out: Path, rim: str = "plain") -> Path:
-    made = pictures([read(pack / f"f{n:03d}.png") for n in range(FRAMES)], read(root / CASE), original_of(root / ORIGINAL), rim)
+def build(root: Path, pack: Path, out: Path) -> Path:
+    made = pictures([read(pack / f"f{n:03d}.png") for n in range(FRAMES)], read(root / CASE), original_of(root / ORIGINAL))
     out.mkdir(parents=True, exist_ok=True)
     path = out / f"{PART}.png"
     Image.fromarray(np.rint(sheet_of(made)).astype(np.uint8), "RGBA").save(path)
@@ -311,7 +310,6 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("self-test")
     make.add_argument("--out", type=Path, required=True)
     make.add_argument("--pack", type=Path, required=True)
-    make.add_argument("--rim", choices=("plain", "seen"), default="plain")
     make.add_argument("--local-root", type=Path)
     look.add_argument("folder", type=Path)
     args = parser.parse_args(argv)
@@ -329,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
     if root.resolve() not in args.out.resolve().parents:
         print("the output must lie below the ignored local/steamwoven-ui folder", file=sys.stderr)
         return 2
-    print(build(root, args.pack, args.out, args.rim))
+    print(build(root, args.pack, args.out))
     return 0
 
 

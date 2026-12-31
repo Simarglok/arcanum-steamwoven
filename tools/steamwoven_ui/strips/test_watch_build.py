@@ -50,7 +50,6 @@ class WatchTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.frames = b.pictures([pack_frame(n) for n in range(b.FRAMES)], cut(), original())
-        cls.seen = b.pictures([pack_frame(n) for n in range(b.FRAMES)], cut(), original(), "seen")[0]
 
     def test_thirty_frames_of_the_kits_size(self) -> None:
         self.assertEqual([f.shape for f in self.frames], [(180, 144, 4)] * 30)
@@ -82,19 +81,17 @@ class WatchTests(unittest.TestCase):
         return frame[int(y) - 1:int(y) + 2, int(x) - 1:int(x) + 2, :3].mean((0, 1))
 
     def test_the_metal_follows_the_original_by_angle(self) -> None:
-        for angle, wanted in ((45, (133, 87, 16)), (-45, (80, 52, 10)), (90, (44, 28, 4)), (130, (7, 4, 0))):
+        for angle, wanted in ((45, (133, 87, 16)), (-45, (80, 52, 10)), (90, (44, 28, 4))):
             np.testing.assert_allclose(self.ring(self.frames[0], angle, 18.9), wanted, atol=20, err_msg=str(angle))
         light = {at: self.ring(self.frames[0], *at) @ b.LUMA for at in ((60, 18.9), (-60, 18.9), (45, 18.4), (45, 19.4))}
         self.assertGreater(light[60, 18.9], 1.3 * light[-60, 18.9])      # not mirrored
         self.assertGreater(light[45, 18.4], 1.2 * light[45, 19.4])       # not inside out
-        self.assertLess(self.ring(self.frames[0], 130, 19.2).max(), 30)
+        self.assertLess(self.ring(self.frames[0], 130, 18.5).max(), 30)
         self.assertGreater(self.ring(self.frames[0], 180, 18.6).min(), 70)      # the gleam at the bottom
 
-    def test_the_seen_rim_changes_only_the_outer_edge_below(self) -> None:
-        moved = np.abs(self.seen - self.frames[0]).max(-1)
-        self.assertEqual(moved[:90].max(), 0)
-        self.assertGreater(self.ring(self.seen, 135, 19.4)[0], self.ring(self.frames[0], 135, 19.4)[0] + 15)
-        self.assertLess(self.ring(self.seen, 135, 19.4)[0], 80)
+    def test_the_outer_edge_below_shows_faintly_on_black(self) -> None:
+        for angle in (120, 140, -140, -120):
+            np.testing.assert_allclose(self.ring(self.frames[0], angle, 19.4), b.RIM, atol=22, err_msg=str(angle))
 
     def test_the_gap_above_is_dark_and_the_dial_below_is_not(self) -> None:
         self.assertLess(self.ring(self.frames[0], 20, 17).max(), 40)
