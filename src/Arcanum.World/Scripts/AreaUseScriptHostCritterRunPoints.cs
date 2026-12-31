@@ -80,7 +80,8 @@ public sealed partial class AreaUseScriptHost
         ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
         if (_nesting.IsRunning(ScrPoint.TakingDamage)) return NestingBlocked(ScrNestingVerdict.DamageGuard, "taking-damage", 0, ScrPoint.TakingDamage);
         var attachee = new ScrObjectRef(_shownMap, victim);
-        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.TakingDamage) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        // A critter its own transform destroyed is asked again by the next damage of the blow (Original).
+        if ((Row(attachee) ?? Gone(attachee)?.Row) is not { } row || SlotOf(row, attachee, ScrPoint.TakingDamage) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, ScrPoint.TakingDamage);
         using var nested = _nesting.Enter(ScrPoint.TakingDamage, victim);
         if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "taking-damage", useSlot.Script, ScrPoint.TakingDamage);

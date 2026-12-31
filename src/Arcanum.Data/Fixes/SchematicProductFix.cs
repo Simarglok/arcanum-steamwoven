@@ -9,11 +9,16 @@ public sealed record SchematicProductFix(string LedgerId, int Schematic, int Ins
     /// <summary>The ledger row of the Medical Arachnid's schematic, one of <see cref="DataFixProfile.BothModesRows"/>.</summary>
     public const string MedicalArachnidRow = "DF8";
 
+    /// <summary>The ledger row of the Illuminated Decoy's schematic, one of <see cref="DataFixProfile.BothModesRows"/>.</summary>
+    public const string IlluminatedDecoyRow = "DF9";
+
     /// <summary>The corrections of the installed table. Each holds in both rule modes, so its row stands in <see cref="DataFixProfile.BothModesRows"/> and the reader asks no profile.
-    /// DF8 (owner decision 2026-12-30, ledger R6636-8): schematic 5040 makes 15176, an item without a script that only lies on the ground; 15212 is the one that follows and heals.</summary>
+    /// DF8 (owner decision 2026-12-30, ledger R6636-8): schematic 5040 makes 15176, an item without a script that only lies on the ground; 15212 is the one that follows and heals.
+    /// DF9 (owner decision 2026-12-30, ledger R6636-9): schematic 5050 makes the same 15176; its own item, the Illuminated Decoy, is 15170.</summary>
     public static IReadOnlyList<SchematicProductFix> Table { get; } = Array.AsReadOnly<SchematicProductFix>(
     [
         new(MedicalArachnidRow, Schematic: 5040, Installed: 15176, Corrected: 15212),
+        new(IlluminatedDecoyRow, Schematic: 5050, Installed: 15176, Corrected: 15170),
     ]);
 
     /// <summary>The product bases of a schematic after the corrections; the same list when none applies.</summary>

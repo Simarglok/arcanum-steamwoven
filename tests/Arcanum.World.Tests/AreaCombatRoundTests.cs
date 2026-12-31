@@ -203,6 +203,23 @@ public sealed class AreaCombatRoundTests
     }
 
     [TestMethod]
+    public void A_press_on_a_thing_without_a_trap_is_told_only_while_the_hero_could_pay_for_the_work()
+    {
+        using var owner = Owner();
+        var world = Fight(owner);
+        Assert.AreEqual(561, AreaSkillLines.NoKnownTrap(owner), "no round");
+        owner.StartCombatRound(owner.Version, world);
+        Assert.IsNull(AreaSkillLines.NoKnownTrap(owner), "another's subturn");
+        AreaTurnBased.Step(owner, world, true);
+        Assert.AreEqual(561, AreaSkillLines.NoKnownTrap(owner), "his own subturn");
+        AreaTurnBased.ChargeHero(owner, owner.QueryCombatRound()!.ActionPoints - 1, world);
+        Assert.AreEqual((1, true), (owner.QueryCombatRound()!.ActionPoints, owner.QueryCombatRound()!.Actor.IsHero));
+        Assert.AreEqual(561, AreaSkillLines.NoKnownTrap(owner), "he would overexert");
+        owner.ApplyDamage(owner.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = owner.QueryHeroLife()!.Status.Fatigue - 1 });
+        Assert.IsNull(AreaSkillLines.NoKnownTrap(owner), "neither points nor fatigue left");
+    }
+
+    [TestMethod]
     public void The_heros_charges_pay_overexert_and_then_refuse_passing_the_turn_on()
     {
         using var owner = Owner();

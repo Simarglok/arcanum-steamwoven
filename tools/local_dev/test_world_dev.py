@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from tools.local_dev import config, launch, manifests, retention
 from tools.local_dev import test_local_dev as fixtures
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 
 class WorldDevTests(unittest.TestCase):
@@ -183,7 +184,7 @@ class WorldDevTests(unittest.TestCase):
     def test_closed_shell_task_rejects_before_build_or_export(self):
         script = Path(__file__).resolve().parents[1] / "terrain-viewer/Godot/tools/validate-macos.sh"
         result = subprocess.run(["/bin/sh",str(script)], env=dict(os.environ,ARCANUM_TERRAIN_EXPORT_TASK="ARC-UNKNOWN"),
-            capture_output=True,text=True,timeout=5)
+            capture_output=True,text=True,timeout=HANG_GUARD_SECONDS)
         self.assertEqual(result.returncode,2); self.assertIn("Unsupported terrain export task",result.stderr)
 
 

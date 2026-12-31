@@ -166,8 +166,10 @@ public partial class ViewerToolsApp
                     // The witnesses are the AI host's rule: a native smoke has the host off, so it is lent for the one pick (the next ask with it off retires it).
                     var aiBefore = _aiForSmoke; _aiForSmoke = true;
                     var guardsAsked = AreaAiHostNow() is not null;
+                    var toldBefore = WatchSkillLine();
                     try { PickContainer(lockedBox, picks); } finally { _aiForSmoke = aiBefore; }
                     var pick = _lastContainerPick;
+                    RequireSkillLine(toldBefore, pick?.Outcome?.Result == Arcanum.Simulation.Skills.PickLockResult.Unlocked ? Arcanum.Simulation.Skills.SkillResultLines.LockSuccess : Arcanum.Simulation.Skills.SkillResultLines.LockFailure, "lock pick", Require);
                     Require(pick is not null && pick.Disposition != GameSessionDisposition.Rejected && pick.Outcome is not null, $"PickContainer ran the session's pick: {pick?.Disposition} {pick?.Failure} {_portalNotice}");
                     var (cx, cy) = LiveWorldCell(lockedBox.Row);
                     Require(LastContainerPickLightForSelfTest == AreaCellLightLevel(checked((int)cx), checked((int)cy)), $"the pick read the light at the container's cell ({LastContainerPickLightForSelfTest})");
@@ -181,6 +183,7 @@ public partial class ViewerToolsApp
                     Require(opens == (session.AttemptOpen(new(pickId, lockedBox.Entity), AreaObjectTargets.ContainerBaseline(lockedBox.Row, Arcanum.Data.Combat.CombatFieldReader.ReadBreakable(lockedBox.Row).Fields!), false) == OpenAttempt.Opens),
                         $"the container's open attempt follows the pick ({pick.Outcome.Value.Result})");
                     pickResult = pick.Outcome.Value.Result.ToString();
+                    FollowerPickTold(session, lockedBox.Row, Require);
                     GD.Print($"ARC-DEV-4556 item-aim container-pick entity={lockedBox.Entity} result={pickResult} light={LastContainerPickLightForSelfTest} witnesses-called={pick.Outcome.Value.WitnessesCalled} host={guardsAsked} asked={LastGuardWitnessesForSelfTest?.Witnesses}");
                 }
             }

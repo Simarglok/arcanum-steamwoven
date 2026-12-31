@@ -80,6 +80,7 @@ public partial class ViewerToolsApp
             Require(owner.QueryEquipment().Worn.Any(worn => worn.Slot == free && worn.Entity == choice.Ware.Entity) && owner.QueryGold() == view.HeroGold - choice.Ware.Quote.Price, $"{choice.Ware.Text} is bought and worn on {free}: {_barterText.Message}");
             await Save("bought");
         }
+        await ShopMerchantDollSmokeAsync(shop, Require, Save);
         area.SetHeroDoll(false);
         GD.Print($"native-smoke shop doll PASS coins ware={slotless?.Entity ?? "not driven (none without a slot is shown)"} worn={clothes.Entity} bought={(choice.Slot is { } on ? $"{choice.Ware!.Text} on {on}" : "not driven (none she can pay fits an empty slot)")}");
     }

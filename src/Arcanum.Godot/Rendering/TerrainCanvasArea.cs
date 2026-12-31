@@ -717,6 +717,7 @@ public partial class TerrainCanvas
         TrimAreaPool();
         _areaVisibleCommands = Array.AsReadOnly(logical.Where(command => command.Identity != ActorSentinel).ToArray());
         _areaVisibleCount = _areaVisibleCommands.Count;
+        (_areaDrawnBodies, _areaDrawnView) = (Array.FindAll(logical, command => command.Identity is not null), world);
         _areaView = state;
         if (rebuildStart != 0) LightAnimationProbe.Shared.Rebuild(System.Diagnostics.Stopwatch.GetElapsedTime(rebuildStart).TotalMilliseconds);
     }
@@ -788,7 +789,7 @@ public partial class TerrainCanvas
         // ARC-RENDER-1355: the hover ring's frames live in the repository of the scene just cleared; the viewer sets the ring again from the next scene's own repository.
         _areaRing = null;
         foreach (var item in _areaItems) { item.FrameTexture = null; RemoveChild(item); item.Free(); }
-        _areaItems.Clear(); _areaSlots.Reset(); _areaVisibleCount = 0; _areaVisibleCommands = Array.Empty<AreaDrawCommand>(); _areaVisibleCovers = AreaVisibleCovers.None;
+        _areaItems.Clear(); _areaSlots.Reset(); _areaVisibleCount = 0; _areaVisibleCommands = Array.Empty<AreaDrawCommand>(); _areaDrawnBodies = []; _areaVisibleCovers = AreaVisibleCovers.None;
         _areaMappings.Clear(); // after the items stopped sampling the rows
         _areaChunkTextures.Clear(); _areaChunks = null; _areaChunkCommands.Clear(); _areaChunkParts.Clear(); _areaChunkSplit = false; _areaChunkCount = 0; _areaChunkChannels.Clear();
         ReleaseAreaHd(); // after the items stopped sampling HD textures

@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 
@@ -96,8 +97,33 @@ public sealed class AreaLedMapNpcBodies
         foreach (var template in templates)
             if (AreaCompanionPlacement.SeedFromNpcPlace(session, template, new(area.Snapshot.RuntimeMap)) is var failure && failure != GameSessionFailure.None)
                 log($"ARC-AI-1622 led-map-npc entity={template.Entity} place not seeded ({failure})");
-        foreach (var missing in entities.Where(e => templates.All(t => t.Entity != e)))
+        var visiting = SeedFromOutside(session, area.Snapshot, entities, log);
+        foreach (var missing in entities.Where(e => !visiting.Contains(e) && templates.All(t => t.Entity != e)))
             log($"ARC-AI-1622 led-map-npc entity={missing} has no body template (its AI row or fields do not read; the scene drawing nothing for it does not stop one since ARC-WORLD-2177)");
         return templates;
+    }
+
+    // One whose first cell is in the sectors around the window (AreaOutsideBodies) has no body in the scene's plan. It joins as a companion of another window stands here: with the cell it stands on and the one it is stored at
+    // recorded, the group reads its body from the window of its first cell (AreaVisitors.Here), now and after a load. Returns those that are recorded so.
+    private static HashSet<string> SeedFromOutside(GameSessionOwner session, AreaSnapshot snapshot, IReadOnlySet<string> entities, Action<string> log)
+    {
+        var visiting = new HashSet<string>(StringComparer.Ordinal);
+        var map = new SessionMapId(snapshot.RuntimeMap);
+        foreach (var row in entities.Count == 0 ? [] : snapshot.Objects)
+        {
+            if (row is not { Type: 16, Scope: AreaScope.Context, WorldX: { } x, WorldY: { } y }) continue;
+            var entity = AreaConversationState.EntityId(row);
+            if (!entities.Contains(entity)) continue;
+            var where = AreaCompanionPlacement.Where(session, map, entity);
+            if (where.Error is null && where.Map == map && where.Placement is null && session.QueryNpcPlace(entity) is { } place && place.Map == map && session.QueryCompanion(entity).Standing != CompanionStanding.Free)
+            {
+                var stored = new CellCoord(checked((int)x), checked((int)y));
+                var result = session.ApplyChanges(session.Version, null, AreaCompanionPlacement.Edits(entity, map, stored, map, place.World, place.Facing));
+                if (result.Disposition == GameSessionDisposition.Rejected) { log($"ARC-RENDER-6791 led-map-npc entity={entity} place not seeded ({result.Failure})"); continue; }
+                where = AreaCompanionPlacement.Where(session, map, entity);
+            }
+            if (where.Placement is not null) visiting.Add(entity);
+        }
+        return visiting;
     }
 }
