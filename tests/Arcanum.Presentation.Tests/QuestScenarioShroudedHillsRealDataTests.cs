@@ -209,7 +209,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
         }, [new("at", "1280", "within 0 of 90218,84155")]),
     ];
 
-    // Seeds whose rolls bring a set-up about: Doc keeps the dead robber as his focus for the frame of his talk (about one seed in ten), and the beast hears him in both rule modes (one in ninety).
+    // Seeds whose rolls bring a set-up about: Doc keeps the dead robber as his focus long enough for the click to find the talk still waiting (he always does for a frame), and the beast hears him in both rule modes; both are rare.
     // A change of the frames before, as of the hero's walk or of a creature's place, moves them.
     private const uint TalkWaits = 26, BeastHears = 86;
 

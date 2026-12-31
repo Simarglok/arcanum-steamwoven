@@ -43,7 +43,11 @@ public sealed class SentHomeSector6846Tests
             [new(f.A, SessionResidentKind.Npc, Led), new(f.B, SessionResidentKind.Npc, Neighbour)], ""), new(8, 8)), null);
         Assert.AreEqual(ResidencyStatus.Open, opened!.Residency.Status, opened.Residency.Detail);
         var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [new(f.A, f.RowA, Led)], withChart: true) with { HeroCell = () => new(500, 500) });
-        if (!encounter) return (f, host, f.A);
+        return (f, host, encounter ? Make(f, host) : f.A);
+    }
+
+    private static string Make(AreaAiHostRebindTests.Fixture f, AreaAiHost host)
+    {
         var created = new AreaCreatedCritters(f.Session, made => new CreatedObjectRowResult(CreatedRowFailure.None,
             AreaAiHostRebindTests.NpcWith(new("created", made.Map.RuntimeMap, AreaSourceKind.Mobile, null, 0, 0, CreatedObjectRows.KeyId(made.Entity), 0), made.Cell, (Home.X, Home.Y))));
         var made = f.Session.CreateCritterNear(f.Session.Version, 28359, new(Map), Led, new OpenMap());
@@ -51,7 +55,7 @@ public sealed class SentHomeSector6846Tests
         f.Inventory.Resolver.SetCreated(created.Maps(new(Map)));
         host.SyncCreated(created.Npcs(new(Map)));
         Assert.IsTrue(host.IsEncounterCreature(made.Object!.Entity));
-        return (f, host, made.Object.Entity);
+        return made.Object.Entity;
     }
 
     [TestMethod]
@@ -95,6 +99,21 @@ public sealed class SentHomeSector6846Tests
         Assert.AreEqual(0, host.TakeDestroyedCreated().Count);
         Assert.AreEqual(GameSessionFailure.None, f.Session.TouchSectors(f.Session.Version, new(Map), [Led]).Failure);
         Assert.IsNotNull(f.Session.QueryAiTick(creature));
+    }
+
+    /// <summary>Ledger R6846-5: one made in play beyond the loaded sectors loads the one it stands in, as its placing does in the original, and acts at once: it may be near the hero.</summary>
+    [TestMethod]
+    public void One_made_in_play_beyond_the_loaded_sectors_acts_at_once()
+    {
+        var (f, host, _) = Open(encounter: false);
+        using var _1 = f;
+        host.SyncCreated([]);
+        var creature = Make(f, host);
+        Assert.AreEqual(true, Loaded(f, Led));
+        Assert.AreEqual(true, f.Session.QueryAiTick(creature)!.Value.WakeUp, "the fold's tick takes the place of the delayed one of its creation");
+        var tick = Pass(f, host, 60_000).Single(t => t.Entity == creature).Tick!;
+        Assert.AreEqual(AiTickNext.Delay, tick.Next, $"{tick.Steps}");
+        Assert.AreEqual(0, host.TakeDestroyedCreated().Count);
     }
 
     /// <summary>The move counts as a use of a sector that is loaded already, as every read of the original does (RL2).</summary>

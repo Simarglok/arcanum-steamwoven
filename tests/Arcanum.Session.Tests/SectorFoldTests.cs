@@ -74,6 +74,22 @@ public sealed class SectorFoldTests
         Assert.IsNull(owner.QueryAiTick(Smith), "whose sector is not loaded waits for that");
     }
 
+    /// <summary>Ledger R6846-5: an encounter creature that follows the hero keeps no tick either: told to wait, it would be destroyed when the tick found its sector not loaded.</summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TheTickOfAnEncounterCreatureTheHeroLeadsEndsWithTheOpen(bool waits)
+    {
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() }).Owner!;
+        var creature = owner.CreateCritterNear(owner.Version, 28464, Exterior, new(300, 300), new CreatedItemsStateTests.OpenMap()).Object!.Entity;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, creature).Disposition);
+        if (waits) Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, creature).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ScheduleAiTick(owner.Version, new() { Entity = creature, Start = SessionAiTickStart.Delayed, DistanceToPc = 30 }).Disposition);
+        Assert.AreEqual(ResidencyStatus.Open, owner.OpenResidency(Exterior, Rows()).Status);
+        Assert.AreEqual(SectorsOpenStatus.Open, owner.OpenSectors(Exterior, Extent));
+        Assert.IsNull(owner.QueryAiTick(creature));
+    }
+
     [TestMethod]
     public void TheCacheOpensOnlyOverAnOpenResidencyAndCloses()
     {

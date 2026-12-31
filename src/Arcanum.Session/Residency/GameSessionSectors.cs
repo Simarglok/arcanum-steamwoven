@@ -86,10 +86,13 @@ public sealed partial class GameSessionOwner
 
     // The original saves no AI event and its map open starts none (RL16, RL17): an NPC ticks again when its sector is loaded. The session keeps the ticks over a load (OQ2), so those that find the new, empty cache end here; the fold
     // of a sector's load gives its NPCs their next one. Else the tick of an encounter creature whose sector the load does not fetch would come due and destroy it. One the hero leads keeps its tick, whose far path brings it to him.
+    // An encounter creature he leads does not: the far path refuses one that waits, is paralysed or lies unconscious, and would then destroy it.
     private void EndTicksWithoutSector(SessionMapId map)
     {
         if (_revision == long.MaxValue) return;
-        if (_events.RemoveAll(SessionEventKinds.AiTick, e => e.ScopeMap == map.RuntimeMap && !PcLeads(e.Payload.Entities[0].Code)).Length > 0) Revise();
+        if (_events.RemoveAll(SessionEventKinds.AiTick, e => e.ScopeMap == map.RuntimeMap && (!PcLeads(e.Payload.Entities[0].Code) || Encounter(e.Payload.Entities[0].Code))).Length > 0) Revise();
+
+        bool Encounter(string npc) => (QueryObjectFlags(npc).CritterSet & SessionCreatedObject.EncounterCritterFlag) != 0;
     }
 
     /// <summary>ARC-DEV-104: the sector cache of <paramref name="map"/> while its residency is open (the open map), or null.</summary>
