@@ -1018,7 +1018,6 @@ Arcanum.World,GoesBack,,exempt,host
 Arcanum.World,Gone,,exempt,reference
 Arcanum.World,Grenade,,pending,
 Arcanum.World,GridInsertCheck,,exempt,host
-Arcanum.World,HasBadAssociates,,exempt,host
 Arcanum.World,HasCritter,,pending,
 Arcanum.World,HasSkillArt,,pending,
 Arcanum.World,HasThrowingPoints,,pending,
