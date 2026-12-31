@@ -715,8 +715,8 @@ Owner decision 2026-11-24 (option A, [#3098](https://github.com/Simarglok/arcanu
 
 - **SWI-PRV-5** Image archive (ARC-DEV-3277, owner rule 2026-11-25): every image of a task (raw Codex outputs, collages, masters, composites, screenshots, sheets) is
   kept in `local/steamwoven-ui/archive/<TASK>/` of the main checkout (`<kind>/` folders; the accepted version also in `<TASK>/final/`, a replaced copy in `<TASK>/superseded/`; files with no determinable task in
-  `_unsorted/<bucket>/`) and described by one row per file in `archive/registry.jsonl` (task, file, location, kind, status final/rejected/intermediate/unknown, sources,
-  sha256, size, date, basis of the task and kind). `tools/steamwoven_ui/image_archive.py` (`dir`, `add`, `mark`, `scan`, `pipeline`, `remove`, `retask`, `forget`, `index`, `verify`) is the only writer.
+  `_unsorted/<bucket>/`) and described by one row per file in the [image registry](../workflow/local-data.md#the-image-registry-arc-dev-6952) (task, file, location, kind, status final/rejected/intermediate/unknown, sources,
+  sha256, size, date, basis of the task and kind). `tools/steamwoven_ui/image_archive.py` (`dir`, `add`, `mark`, `scan`, `pipeline`, `remove`, `retask`, `forget`, `index`, `split`, `verify`) is the only writer.
   Rows under a wrong task are repaired with two commands, on archive rows only (ARC-DEV-3440, owner decision 2026-12-02): `remove <TASK> FILE...` deletes a row, its file
   and the `final/` copy of its content (`superseded/` files stay), only while an archive row of another task (not a pipeline row; for a `final` row, a `final` one) holds the same bytes in an unchanged file of its own, reached through no link; `retask <TASK> FILE... --to
   <TASK>` moves the row, its file and `final/` copy to another task (kind, status and note stay, `basis.retask_from` names the old task, a taken path gets the hash in its

@@ -81,13 +81,13 @@ class Statuses:
     """What the image registry says of a content, read again when another session has written it."""
 
     def __init__(self, local: Path) -> None:
-        self.local, self.path = local, local / local_sweep.UI / "archive/registry.jsonl"
-        self.stamp: task_cleanup.Stamp | None = None
+        self.local, self.archive = local, local / local_sweep.UI / "archive"
+        self.stamp: tuple | None = None
         self.known: dict[str, set[str]] = {}
 
     def of(self, digest: str) -> set[str]:
-        stamp = task_cleanup._stamp(self.path)
-        if stamp is None or stamp != self.stamp:
+        stamp = image_archive.signature(self.archive)
+        if stamp != self.stamp:
             rows = local_sweep.load_registry(self.local)
             if rows is None:
                 raise tidy.TidyError("the image registry cannot be read")

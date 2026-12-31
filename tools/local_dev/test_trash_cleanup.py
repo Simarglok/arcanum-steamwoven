@@ -211,6 +211,19 @@ class TrashTests(unittest.TestCase):
         code, text = self.late(lambda: (self.local / UI / "archive/registry.jsonl").write_text(""))
         self.assertEqual((1, True), (code, path.is_file()))
 
+    def test_on_a_split_registry_too_a_draft_accepted_since_stays(self):
+        path, archive = self.draft(), self.local / UI / "archive"
+        image_archive.split(archive, apply=True)
+        with image_archive.writing(archive) as registry:  # noted before the run: the late change writes the history file only
+            image_archive.note_quarantined(registry)
+        text = (archive / "registry.jsonl").read_text()
+        code, told = self.late(lambda: self.known(("a", "final")))
+        self.assertEqual((1, True, text), (code, path.is_file(), (archive / "registry.jsonl").read_text()))
+        self.assertIn("accepted (final) since", told)
+        self.known(("a", "intermediate"))
+        self.assertEqual(0, self.clean(True)[0])
+        self.assertFalse(path.exists())
+
     def test_no_file_goes_that_the_list_cannot_name(self):
         path = self.draft()
         add = local_sweep._add_row
