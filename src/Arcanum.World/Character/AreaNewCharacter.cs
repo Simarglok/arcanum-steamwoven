@@ -197,7 +197,7 @@ public sealed class AreaNewCharacter
 
     /// <summary>
     /// The window's choices on <paramref name="owner"/> as <see cref="Apply"/> sets them, without the editor's presses: the name,
-    /// the auto-level scheme (ARC-UI-1792) and the background (the draft session the editor works on is made with this).
+    /// the auto-level scheme (ARC-UI-1792) and the background, whose damage is cleared (<see cref="StartWhole"/>; the draft session the editor works on is made with this).
     /// </summary>
     public string? ApplyChoices(GameSessionOwner owner, Func<int, EffectRule?> effects)
     {
@@ -215,7 +215,20 @@ public sealed class AreaNewCharacter
         if (Chosen is not { } choice) return null;
         var effect = effects(choice.Effect) is { } rule ? SessionEffectDefinition.FromRule(rule) : new SessionEffectDefinition(choice.Effect, []);
         var set = owner.SetHeroBackground(owner.Version, choice, effect);
-        return set.Disposition == GameSessionDisposition.Rejected ? $"the background {choice.Background} was refused ({set.Failure})" : null;
+        return set.Disposition == GameSessionDisposition.Rejected ? $"the background {choice.Background} was refused ({set.Failure})" : StartWhole(owner);
+    }
+
+    /// <summary>
+    /// A new character starts whole: the damage the background's effect left when it raised a maximum (0x4E9F70) goes. The original sets hit-point
+    /// and fatigue damage to 0 when the character editor opens in creation mode and again when it closes (ledger CM3); no press of the editor adds
+    /// damage, so clearing once before the presses covers both. The original's second pass through the window (mode 3, CM1) clears nothing: a slip,
+    /// fixed in both rule modes.
+    /// </summary>
+    private static string? StartWhole(GameSessionOwner owner)
+    {
+        if (owner.QueryLife(SessionLifeTarget.Hero).View?.Record.State is not { } state) return "the new character's health does not read";
+        var healed = owner.Heal(owner.Version, SessionLifeTarget.Hero, new() { HitPoints = state.HitPointDamage, Fatigue = state.FatigueDamage });
+        return healed.Disposition == GameSessionDisposition.Rejected ? $"the new character's health was refused ({healed.Failure})" : null;
     }
 
     /// <summary>ARC-UI-034: the editor's presses on the started session, inside an editor of its own opened on the same sheet the draft's
