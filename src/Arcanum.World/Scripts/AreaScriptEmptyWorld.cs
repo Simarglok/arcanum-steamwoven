@@ -13,7 +13,7 @@ internal static class AreaScriptEmptyWorld
     public static AreaScriptWorld World { get; } = new()
     {
         // No map is shown, so the PC stands where the session placed it and nothing can be created.
-        PcCell = () => null, Gone = _ => false, Item = _ => null, DropMap = () => null, MapArea = () => null, StartMapAreaAt = _ => null, SectorAptitude = _ => 0, SectorEntries = () => null, Openable = _ => null, ArtExists = null,
+        PcCell = () => null, Gone = _ => false, Item = _ => null, TakenBack = (_, item) => item, DropMap = () => null, MapArea = () => null, StartMapAreaAt = _ => null, SectorAptitude = _ => 0, SectorEntries = () => null, Openable = _ => null, ArtExists = null,
         // Every object stands where its row puts it; nobody travels with the hero and nobody was created.
         CritterCell = _ => null, NpcFacing = _ => null, Companions = () => [], CreatedRow = _ => null, Critter = _ => false,
         // Nothing is known of any critter.

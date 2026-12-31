@@ -85,7 +85,7 @@ untrusted: at most 1 MB, 8 nested blocks, 32,768 entries and 64 libraries; a dam
 `SteamLibraryListStatus` that gives no library, and the Steam folder's own copy is still looked for. A network, relative
 or `..` path is passed over. A copy is offered on the launcher screen only when `GameFolderLocator.Check` finds it ready,
 under the labels the GOG folders have ("default folder", "CrossOver bottle"), after them; it is opened where it is and
-never copied. Synthetic tests only: not run on Windows or with a real Steam library
+never copied. Synthetic tests only: no try with a real Steam library, on Windows or macOS, is reported
 ([#3516](https://github.com/Simarglok/arcanum-steamwoven/issues/3516)).
 
 ### Launcher screen (ARC-UI-014)
@@ -164,7 +164,8 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   is `update-result.txt` in the user folder, renamed into place whole (ARC-DEV-6648) and shown by the next launcher. "Look for new builds" on the page Advanced (`lookForUpdates` of the `launcher` line, on by default, stored at once)
   turns every look off. A source run, an automated run, a [candidate](../workflow/packaging.md#candidate-build-arc-dev-3856) and a profiling package never look. The parts without Godot are `LauncherUpdate*.cs` in
   `src/Arcanum.Session/Launcher` and `LauncherUpdateScreen` (the words) in `src/Arcanum.Presentation`. Checked by `LauncherUpdate*Tests` (a local server, temporary folders, the real helper of the system)
-  and the launcher self-test. **Not tried:** a Windows 11 device, SmartScreen after an update, macOS App Management for an app in `/Applications`.
+  and the launcher self-test. Seen on one Windows 11 device (owner, 2026-12-30): the button updated the build,
+  and Windows asked about the unknown publisher once, at the first start, and not after the update. **Not tried:** another Windows PC, macOS App Management for an app in `/Applications`.
 - **Updates at every start (ARC-DEV-6423, owner 2026-12-27).** A start that goes straight to the game asks once too, behind the game (`LauncherStartUpdate`). A newer build is kept as `updateFound` of the
   `launcher` line (`answered`, and `build` in the form of `build.json` with this system's package); the next start then opens the screen (`LauncherShowReason.NewBuild`) and shows the offer at once, before the screen's own look
   confirms or replaces it. Play or Quit with the offer on the screen answers it: only a build newer than that one opens the screen again. A running build that is no longer older, or an answer without a newer build, clears the memory;
@@ -1022,7 +1023,7 @@ on the pick of ARC-UI-005.
   (`Weight: N stone`) at the left and a weapon's, armour's or flagged generic item's hit points `current/maximum` at the right
   (not for a broken one). The builder is `AreaItemWindowLines` (Godot-free); the local PC's aptitude, weapon training and key count
   come from `GameSessionOwner.QueryItemViewer`, an item's units, charges and condition from the session by its entity (the fields'
-  own for an item no map entry is held by the session for). NOT READY: a key ring's own key count (the PC's is shown for every ring) and the observer other than the local PC (an item worn by another holder reads its holder). A line longer than its
+  own for an item no map entry is held by the session for). A key ring shows its own keys (ARC-WORLD-6249). NOT READY: the observer other than the local PC (an item worn by another holder reads its holder). A line longer than its
   291 × 18 rectangle is drawn as the original's 0x550A10 does with the original's font art (ARC-UI-1115, OH20; the label stand-in without the game folder is not checked): broken at the rectangle's width, only the lines
   its height holds drawn (one for a font 10 to 18 rows high), the rest not drawn, no cut of characters and no second layout; a
   right-aligned text wider than its rectangle starts at the left.
@@ -3476,8 +3477,7 @@ tab lists them all (up to 64 numbers per table), oldest first.
 
 ARC-UI-081 adds the **keys** tab (ledger LB20): the PC's key numbers (`QueryHeroKeys`, the session's list in the order they were added, repeats kept), each entry
 only the key's name from `mes\gamekey.mes` (message = the number; an empty line for a missing message, where the original would fault), plain black, no date line.
-The session keeps the list in the story section (`story.heroKeys`, snapshot schema 77, upgrade step 76 adds the empty list; `AddHeroKey` appends, at most 3000 keys).
-Since ARC-WORLD-123 a key item the hero takes (pickup, loot, a dialog's item) is folded into the list and the list feeds the open attempt of doors and containers (ledger KY1–KY5, [lock state](../world/lock-state-runtime.md)). NOT READY: the key-ring item and the key that stays loose (the session's hero always holds the ring) and every other source (a follower's key opens a lock but is not on this page, ARC-WORLD-5755), so in play the page fills from the keys the hero picks up; the native smoke carries
+The list is that of the key ring the original's finder names ([key items](../world/inventory-runtime.md#key-items-arc-world-123)); a loose key and a follower's key open a lock but are not on this page. In play the page fills from the keys that go onto the ring; the native smoke carries
 the module's keys on the detached copy and checks the tab lists them in that order.
 
 ARC-UI-082 adds the **kills and injuries** tab (ledger LB21): nine fixed plain lines (the kill total, the victims of the highest and lowest level, of the most positive and

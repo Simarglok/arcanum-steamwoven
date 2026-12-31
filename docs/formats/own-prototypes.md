@@ -1,6 +1,6 @@
 # Our own prototypes
 
-Status: **Implemented bounded component** (ARC-TECHNOLOGY-6775). What the game adds to the installed prototypes: items that lie dead in the original and creatures of our own. Not taken from any patch; nothing is written into the player's files.
+Status: **Implemented bounded component** (ARC-TECHNOLOGY-6775, ARC-TECHNOLOGY-6636, ARC-TECHNOLOGY-6788). What the game adds to the installed prototypes: items that lie dead in the original and creatures of our own. Not taken from any patch; nothing is written into the player's files.
 
 `OwnPrototypes` (`Arcanum.Data/Objects`) is one small table of numbers. Each row is **derived from installed prototypes** when a prototype record is read (`PrototypeRecords.Read`, the one reader behind the throw, the art, the AI, the name, the sounds and the save), so no rule asks for an item number. The rows of a mod would go here; no file is read for it yet, and the table is no plugin interface.
 
@@ -8,14 +8,16 @@ Status: **Implemented bounded component** (ARC-TECHNOLOGY-6775). What the game a
 
 | Row | What it says |
 | --- | --- |
-| `OwnItemRow` | An installed item takes the scripts, the item flags and the generic flags of another installed item. Where the script it took makes one creature, it makes ours instead (`OwnPrototypes.Made`, asked by the run of a thrown item). |
-| `OwnCreatureRow` | A creature of ours: an installed creature under our number, with the description of an item as its name (known and unknown). `DeathCharge` is the item that goes off at its death, `Spent` the creature it is afterwards. |
+| `OwnItemRow` | An installed item takes the scripts, the item flags and the generic flags of another installed item. Where the script it took makes one creature, it makes ours instead (`OwnPrototypes.Made`, asked by the run of a thrown item), and where the talk script of ours names the item it acts as, it gives its own back (`OwnPrototypes.TakenBack`, asked by the transform of a talk; [R6788-5](../research/ledger/ARC-TECHNOLOGY-6788.md)). |
+| `OwnCreatureRow` | A creature of ours: an installed creature under our number, with the description of an item as its name (known and unknown). `DeathCharge` is the item that goes off at its death, `Spent` the creature it is afterwards. `FollowsAs` is an installed follower whose internal name, scripts, AI values and Speed it has; `LitBy` an item whose light it gives off; `NeverFights` sets the NPC flag NO_ATTACK and the critter flag NO_FLEE. |
 
 | Number | Row | Derived from |
 | --- | --- | --- |
 | 15191 | the item of schematic 5060, Explosive Decoy | acts as the Clockwork Decoy item 15136 (script 29017); its creature 27411 becomes 990191 |
 | 990191 | the Explosive Decoy, standing | creature 27411 (internal name 6719, which the AI treats as a decoy), named as 15191; charge 15152, the Explosive Grenade that schematic 5060 uses up; spent 990192 |
 | 990192 | the same after its blast | creature 27411, named as 15191 |
+| 15190 | the item of schematic 5050, Illuminated Decoy | acts as the Mechanized Arachnid item 15086 (script 1022, a forced follow outside the follower limit); its creature 28480 becomes 990193 |
+| 990193 | the Illuminated Decoy, following | the body, the look and the life of creature 27411, named as 15190; internal name 6400, talk script 1023, AI values and Speed of the Mechanized Arachnid 28480; the light of 15090, the Electric Light that schematic 5050 uses up |
 
 **Numbers.** Our creatures have the prototype files 990000 to 990999 (`FirstNumber`, `LastNumber`); a new row takes a free number there. A number once given is in saves and is never given another meaning.
 
@@ -46,11 +48,18 @@ The hero is the thrower. When he is dead the creature answers for itself and nob
 | a script's destroy, a script's transform (the talk that takes it up again) | no death: no blast |
 | the hero leaves the map | it stays there with its charge |
 
+## The Illuminated Decoy
+
+- **It follows** as the Mechanized Arachnid does and takes no place in the follower limit. The Clockwork Decoy's Speed 5 would leave it behind, so it has the arachnid's 20.
+- **Its light** is written in the creature's own light fields, as the original saves a critter's light: extra large, the lamp's full size. The [carried light](../rendering/area-lighting.md) of a critter draws it on its body, by day and night, on every map and after a load. The installed Electric Light has no charges, so
+  nothing is spent, and there is no state to keep. A dead one still shines where it lies, as any critter with a saved light.
+- **It never fights.** The AI host reads NO_ATTACK from the creature's record (`DangerSetterFacts.NoAttack`): a fight or a flight it is asked for ends as no danger, also when the player orders an attack. No installed NPC stores the flag (`NoAttackFlagCensusRealDataTests`). The flag does not cover an attack scroll or wand in its own hands, which the AI may use before it is asked for a fight; it has no inventory source and as a mechanical creature picks nothing up, so nothing but a script or a planted item could give it one.
+- **It is no decoy to the AI**: only the internal name 6719 is. Enemies treat it as any follower of the hero, so they may strike it.
+
 ## Limits
 
-- Taking it up again by talking is refused, as for the Clockwork Decoy ([#6788](https://github.com/Simarglok/arcanum-steamwoven/issues/6788)).
 - Only the hero's throw makes a creature; an NPC's thrown item runs no script.
 - An item row reaches the objects made from the prototype. A placed map object 15191 would keep the map's own record; no map holds one.
 - No save schema change: a save holds the prototype number as before. A build without the table cannot build a creature of our numbers and leaves it out.
 
-Evidence: `OwnPrototypesTests`, `SessionDeathChargeTests`, `QuestScenarioExplosiveDecoyRealDataTests` (`DAT_ROOT`), smoke stage `created-critter`.
+Evidence: `OwnPrototypesTests`, `SessionDeathChargeTests`, `QuestScenarioExplosiveDecoyRealDataTests`, `QuestScenarioIlluminatedDecoyRealDataTests`, `QuestScenarioCreatureBackToItemRealDataTests` (`DAT_ROOT`), smoke stage `created-critter`.

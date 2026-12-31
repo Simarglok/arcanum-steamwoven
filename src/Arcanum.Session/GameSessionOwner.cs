@@ -151,7 +151,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
                 hero.Apply(AdvancementDomain.WithSheet(hero.State, outcome.Sheet, hero.State.Experience));
             for (var index = 0; index < kit.Length; index++)
             {
-                if (kit[index] is not { } item || !Enum.IsDefined(item.Kind.Type) || !InventoryDomain.KitAdmitted(item.Kind.Type))
+                if (kit[index] is not { } item || !Enum.IsDefined(item.Kind.Type) || !InventoryDomain.StartAdmitted(item.Kind.Type))
                     return Rejected(GameSessionFailure.InvalidHero);
                 if (!item.Weight.IsValid) return Rejected(GameSessionFailure.InvalidHero);
                 inventory.StartWithItem(new(HeroDomain.KitEntity(index), item.Kind), item.Weight);
@@ -1160,7 +1160,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     /// scripts a kit or made item kept or inherits run through <paramref name="scripts"/> (ARC-SCRIPT-4002), and a
     /// thrown item still in flight (ARC-COMBAT-017, hidden until it lands) is <see cref="GameSessionFailure.ItemNotAvailable"/>. Reach, the walk to the item and the combat action-point cost belong to the host. Refused before any
     /// effect: an item with an item <c>SAP_GET</c> script and no host (ARC-SCRIPT-041: with one it runs before the insert check and
-    /// can decline, <see cref="InventoryMutationResult.DeclinedBy"/>), gold or a key ring (not modelled; a key folds into the hero's key list, ARC-WORLD-123, a key for a session without a hero is refused),
+    /// can decline, <see cref="InventoryMutationResult.DeclinedBy"/>), gold (not modelled), a key or a key ring that the rings have no room for (<c>KeyFoldRefusal</c>; what folds: <c>FoldKeys</c>),
     /// and a refusal of <paramref name="insertCheck"/>, which runs after every other check. Since ARC-WORLD-066 an ammunition item
     /// merges into the hero's stack of its prototype (or starts one; a sum past 32 bits is <see cref="GameSessionFailure.BudgetExceeded"/>). An item
     /// <c>SAP_INSERT_ITEM</c> script runs through <paramref name="scripts"/> (ARC-SCRIPT-013, see <see cref="ISessionItemScriptHost"/>);
@@ -1975,11 +1975,9 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         var into = placed.Kind.Type == SessionItemType.Ammo ? HeroStackOfPrototype(placed.Kind.Prototype) : null;
         if (into is { } target && ((long)target.Units + _inventory.Ammo[placed.Entity].Units > int.MaxValue ||
             !_durability.Records.ContainsKey(placed.Entity) && _durability.Count >= _limits.MaxDurabilityRecords)) return RejectItem(GameSessionFailure.BudgetExceeded);
-        // ARC-WORLD-5752: a key of another map's data goes onto the key ring as a loose key of this map does (ARC-WORLD-123, 0x466A00, ledger KY2); its number is its row's, so one no attached seed lists stays on the ground.
-        var folds = placed.Kind.Type == SessionItemType.Key;
-        if (folds && (!HeroHoldsKeyRing || listed?.Facts.KeyId is not { } keyNumber || !SessionStoryLimits.IsKey(keyNumber))) return RejectItem(GameSessionFailure.InvalidItem);
-        if (folds && _story.HeroKeys.Count >= SessionStoryLimits.MaxKeys) return RejectItem(GameSessionFailure.KeyRingFull);
-        if (folds && !_durability.Records.ContainsKey(placed.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+        // A key goes onto the ring the hero holds, a ring takes the loose keys (ledger KY2, R6249-2).
+        if (KeyFoldRefusal(SessionEventKinds.PlayerEntity, placed.Entity, placed.Kind.Type) is not GameSessionFailure.None and var unfolded) return RejectItem(unfolded);
+        var folds = placed.Kind.Type == SessionItemType.Key && HoldsKeyRing(SessionEventKinds.PlayerEntity);
         // ARC-WORLD-081: a created item enters the hero's list, so it needs the hero's room.
         if (placed.Source == SessionPlacedSource.Created && _inventory.Held >= _limits.MaxPcItems) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
@@ -2020,8 +2018,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         if (runs is not null)
         {
             // The original's order (0x461810, 0x461CA0 from a pile): the move is made, then remove item 28 (from a pile) and insert item 21 run at their lines; a merge into a stack deletes the incoming item after them.
-            if (folds) _story.PutKeyOnRing(listed!.Facts.KeyId!.Value);
-            else if (into is { } joined) _inventory.JoinUnits(joined, _inventory.Ammo[placed.Entity].Units);
+            if (into is { } joined) _inventory.JoinUnits(joined, _inventory.Ammo[placed.Entity].Units);
             else _inventory.Return(placed);
             Revise();
             var moved = _revision;
@@ -2029,21 +2026,18 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             if (hasRemove) runs.Run(SessionScriptPoint.RemoveItem, placed.Entity, pile!, null);
             if (runs.Failure == GameSessionFailure.None && hasInsert && !_durability.Destroyed.Contains(placed.Entity)) lineInsert = runs.Run(SessionScriptPoint.InsertItem, placed.Entity, SessionEventKinds.PlayerEntity, null);
             ThrowIfDisposed();
-            if ((folds || into is not null) && !_durability.Destroyed.Contains(placed.Entity)) DestroyObject(placed.Entity);
+            if (into is not null && !_durability.Destroyed.Contains(placed.Entity)) DestroyObject(placed.Entity);
+            if (FoldKeys(SessionEventKinds.PlayerEntity, placed.Entity)) Revise();
             return AtLineEnded(runs, placed.Entity, verdict, lineInsert, moved);
         }
-        if (folds)
-        {
-            DestroyObject(placed.Entity);
-            _story.PutKeyOnRing(listed!.Facts.KeyId!.Value);
-        }
-        else if (into is { } stack)
+        if (into is { } stack)
         {
             var units = _inventory.Ammo[placed.Entity].Units;
             DestroyObject(placed.Entity);
             _inventory.JoinUnits(stack, units);
         }
         else _inventory.Return(placed);
+        FoldKeys(SessionEventKinds.PlayerEntity, placed.Entity);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, placed.Entity, verdict, new(_identity, _revision));
     }
@@ -2115,7 +2109,6 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     // recipient's transfer script with the holder as triggerer and the item as extra object, which can cancel, then the insert
     // check, the removal's remove-item script (0x467860, the holder as triggerer) and the insert-item script.
     [Arcanum.Simulation.OriginalFunction(0x466640, Arcanum.Simulation.OriginalFunctionScope.Partial)]
-    [Arcanum.Simulation.OriginalFunction(0x466A00, Arcanum.Simulation.OriginalFunctionScope.Partial)]
     private InventoryMutationResult Take(InventoryDomain.Seed seed, SessionInventoryItem item, string? holder, SessionInsertCheck insertCheck,
         ISessionItemScriptHost? scripts, SessionMapId? seedMap = null, bool unwield = false, bool toFeet = false, SessionNpcWieldScripts? npcWearer = null)
     {
@@ -2138,11 +2131,10 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         // the insert check: the no-drop flag refuses it (worn or not), with message 111 for the PC. Only the dialog's negative IN goes on, to the PC's feet.
         var noDrop = parented && HolderItemNoDrop(seed, item);
         if (noDrop && scripts is null && !toFeet) return NoDropRefusal();
-        // ARC-WORLD-123: a key item goes onto the key ring the hero holds (the insertion's last step, 0x466A00, ledger KY2); no other key is modelled.
-        var folds = facts.Kind.Type == SessionItemType.Key && HeroHoldsKeyRing;
-        if (!folds && !InventoryDomain.Admitted(facts.Kind.Type)) return RejectItem(GameSessionFailure.ItemTypeUnsupported);
-        if (folds && (facts.KeyId is not { } keyNumber || !SessionStoryLimits.IsKey(keyNumber))) return RejectItem(GameSessionFailure.InvalidItem);
-        if (folds && _story.HeroKeys.Count >= SessionStoryLimits.MaxKeys) return RejectItem(GameSessionFailure.KeyRingFull);
+        if (!InventoryDomain.Admitted(facts.Kind.Type)) return RejectItem(GameSessionFailure.ItemTypeUnsupported);
+        // A key goes onto the ring the hero holds, a ring takes the loose keys: the insertion's last step (ledger KY2, R6249-2).
+        if (KeyFoldRefusal(SessionEventKinds.PlayerEntity, item.Entity, facts.Kind.Type) is not GameSessionFailure.None and var unfolded) return RejectItem(unfolded);
+        var folds = facts.Kind.Type == SessionItemType.Key && HoldsKeyRing(SessionEventKinds.PlayerEntity);
         // ARC-DEV-202 (B03): the removal 0x466E00 → 0x467860 of a looted body's item takes a worn one off its slot (wield-off event 25, then
         // remove-item 28; PI2, NT3); the transfer 0x461CA0 and Take all (0x579770) test no worn state. The loot and the dialog's negative IN (ARC-SCRIPT-1987, `unwield`) take worn
         // items; the other paths of a parented move keep refusing them.
@@ -2180,8 +2172,6 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             }
             else if (!_inventory.Ammo.ContainsKey(item.Entity) && AmmoRecordCount >= _limits.MaxAmmoRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         }
-        // A folded key takes no place in the list, but its deletion is a durability record like an ammunition stack's.
-        if (folds && !_durability.Records.ContainsKey(item.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (into is null && !folds && _inventory.Held >= _limits.MaxPcItems) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         // A dry run does not ask for the executors (a host may build its cast host for the answer): that a host is set is enough.
@@ -2241,7 +2231,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             // ARC-WORLD-1131 (0x415BA0 case 9, n < 0): the transfer did not end with the PC, so the item is taken out of the NPC's list (0x466E00, its remove-item script)
             // and laid on the PC's tile (0x466E50: a junk pile or a new one, then the decay timer). The insertion never happened: no ring, no stack merge, no insert-item script.
             if (!DropCellFits(_actor.Cell)) return RejectItem(GameSessionFailure.DropTileUnfit, shown) with { Scripts = runs?.Runs ?? [] };
-            (folds, into) = (false, null);
+            into = null;
             if (_inventory.Held >= _limits.MaxPcItems) return RejectItem(GameSessionFailure.BudgetExceeded, shown) with { Scripts = runs?.Runs ?? [] };
             if (ammo is not null && !_inventory.Ammo.ContainsKey(item.Entity) && AmmoRecordCount >= _limits.MaxAmmoRecords)
                 return RejectItem(GameSessionFailure.BudgetExceeded, shown) with { Scripts = runs?.Runs ?? [] };
@@ -2258,13 +2248,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
 
         void Move(bool destroy)
         {
-            if (folds)
-            {
-                // The key number goes to the end of the ring's list and the key item is destroyed (0x466A00 → 0x466A50, ledger LB20).
-                if (destroy) DestroyObject(item.Entity);
-                _story.PutKeyOnRing(facts.KeyId!.Value);
-            }
-            else if (into is { } stack)
+            if (into is { } stack)
             {
                 // The inserted stack's units join the held one and the inserted item is deleted (from the NPC's added items too).
                 if (destroy) DestroyObject(item.Entity);
@@ -2292,6 +2276,9 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             // The original's order (0x461CA0: the removal 0x467860 or the ground, then the insertion 0x466640): the move is made, then wield off 25 (a worn item), remove item 28 (from a holder) and insert item 21 run at their lines.
             // A merge into a stack and a key's fold destroy the incoming item after its scripts. A refused insertion laid at the feet (IN, toFeet) never reaches the insert-item script.
             Move(false);
+            // A key folds after its scripts; without any it folds in the move's own revision.
+            if (!refused && !facts.HasScript(SessionScriptPoint.InsertItem) && !(parented && facts.HasScript(SessionScriptPoint.RemoveItem)))
+                FoldKeys(SessionEventKinds.PlayerEntity, item.Entity);
             if (refused) PlaceHeroItem(item.Entity, _actor.Cell);
             else Revise();
             var moved = _revision;
@@ -2303,14 +2290,19 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             if (runs.Failure == GameSessionFailure.None && !refused && facts.HasScript(SessionScriptPoint.InsertItem) && !_durability.Destroyed.Contains(item.Entity))
                 lineInsert = runs.Run(SessionScriptPoint.InsertItem, item.Entity, SessionEventKinds.PlayerEntity, null);
             ThrowIfDisposed();
-            if ((folds || into is not null) && !_durability.Destroyed.Contains(item.Entity)) DestroyObject(item.Entity);
+            if (into is not null && !_durability.Destroyed.Contains(item.Entity)) DestroyObject(item.Entity);
+            if (!refused && FoldKeys(SessionEventKinds.PlayerEntity, item.Entity)) Revise();
             var ended = AtLineEnded(runs, item.Entity, shown, lineInsert, moved) with { ItemSpells = spells?.Steps ?? [] };
             return noDrop ? ended with { PcMessage = NoDropMessage } : ended;
         }
         if (_transferDryRun) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, item.Entity, shown, Version);
         Move(true);
         if (refused) PlaceHeroItem(item.Entity, _actor.Cell);
-        else Revise();
+        else
+        {
+            FoldKeys(SessionEventKinds.PlayerEntity, item.Entity);
+            Revise();
+        }
         spells?.AfterWieldOff(destroyed: false);
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, item.Entity, shown, new(_identity, _revision))
             { PcMessage = noDrop ? NoDropMessage : null, ItemSpells = spells?.Steps ?? [] };
@@ -2491,7 +2483,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     };
 
     // The record and facts of a target: the hero's own, or an NPC's record (else its loaded state) under the host's facts.
-    private GameSessionFailure Resolve(SessionLifeTarget target, out SessionLifeRecord record, out LifeFacts? facts, out bool recorded)
+    internal GameSessionFailure Resolve(SessionLifeTarget target, out SessionLifeRecord record, out LifeFacts? facts, out bool recorded)
     {
         record = default;
         facts = null;

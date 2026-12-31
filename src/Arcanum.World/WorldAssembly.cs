@@ -54,14 +54,20 @@ public static class WorldAssembly
     /// <param name="sound">Plays a door's sound at its place.</param>
     /// <param name="configure">The caller's side of the doors: the hero's use and script, the notice, the opener's script and the unlock scripts (null: none).</param>
     /// <param name="prepared">ARC-RENDER-3458: the portals of this snapshot and plan made ahead on the load worker and given to no other caller; null reads them here.</param>
+    /// <param name="hero">The hero's grid now: asked at each attempt, never kept, so no replaced map stays held.</param>
     public static (AreaPortals Portals, AreaDoorHost Doors) Doors(GameSessionOwner session, AreaSnapshot snapshot, AreaScenePlan plan, Func<AreaAiHost?> ai, Func<IEnumerable<AreaStepCell>> critterCells,
-        Action<AreaPortal, DoorSound> sound, Action<AreaPortals, AreaDoorHost>? configure = null, AreaPortals? prepared = null)
+        Action<AreaPortal, DoorSound> sound, Action<AreaPortals, AreaDoorHost>? configure = null, AreaPortals? prepared = null, Func<AreaGridSession?>? hero = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         var portals = prepared ?? AreaPortals.From(snapshot, plan);
         // ARC-AI-4169: an NPC handles doors as its AI parameter row says; without the AI host every walker may.
         portals.WalkerHandlesPortals = walker => ai()?.MayHandlePortals(walker) != false;
-        var doors = new AreaDoorHost(session, portals, critterCells, sound) { Leaving = (opener, portal) => ai()?.LeavingThrough(opener, portal.Key) == true };
+        var doors = new AreaDoorHost(session, portals, critterCells, sound)
+        {
+            // The hero stands on his own grid, also while no AI host is built: his attempt and his way answer alike.
+            Leaving = (opener, portal) => opener == AreaHeroRunsHost.Hero && hero?.Invoke() is { } grid
+                ? grid.Snapshot.LeavesThroughPortal(portal.Key, grid.Chart.ToWorld(grid.State.CommittedCell)) : ai()?.LeavingThrough(opener, portal.Key) == true,
+        };
         configure?.Invoke(portals, doors);
         return (portals, doors);
     }

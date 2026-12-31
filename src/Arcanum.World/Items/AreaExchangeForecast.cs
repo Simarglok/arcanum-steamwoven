@@ -22,7 +22,7 @@ public sealed record AreaExchangeForecast(SessionInsertVerdict Verdict, Inventor
         var joins = kind.Type switch
         {
             SessionItemType.Gold => session.QueryGold() > 0, SessionItemType.Ammo => held.Any(own => own.Type == SessionItemType.Ammo && own.Prototype == kind.Prototype),
-            SessionItemType.Key => held.Any(own => own.Type == SessionItemType.KeyRing), _ => false,
+            SessionItemType.Key => session.HoldsKeyRing(SessionEventKinds.PlayerEntity), _ => false,
         };
         if (joins) return new(SessionInsertVerdict.Accepted, Joins: true);
         // A switched-off thing keeps its cells, so the grid of the session is asked, not the one of a window.

@@ -106,7 +106,7 @@ public partial class ViewerToolsApp
         void Lies(AreaVisualRecord body, string when, bool last = false)
         {
             if (!_lyingShows.TryGetValue((map, entity), out var show) || !_fallenBodies.TryGetValue(key, out var lying)) { faults.Add(when + ": the NPC does not lie"); return; }
-            var load = ReadFallenPose(area, body, show.Wanted);
+            var load = ReadFallenPose(area, body, show.Wanted, show.Load.Facing);
             GD.Print($"ARC-RENDER-6353 trait-corpse {when}: art=0x{body.RawArt:X8} wanted={show.Wanted} shows={show.Load.Pose?.Animation}/{show.Frames} own-pose={load.Pose?.Animation}/{load.Frames.Count} frame={lying.Frame.Frame}");
             if (load.Pose is null || show.Load.Pose?.Key != load.Pose.Key) faults.Add(when + ": it does not lie in the art of its body");
             var frames = last ? load.Frames.TakeLast(1) : load.Frames;

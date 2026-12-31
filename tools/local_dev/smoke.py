@@ -1247,6 +1247,16 @@ def log_watchdog_hits(log: Path | None) -> list[log_watchdog.Hit]:
         return []
 
 
+def fence_timeouts(hits: Sequence[log_watchdog.Hit]) -> list[log_watchdog.Hit]:
+    """ARC-DEV-6725: the failing hits for the engine's fence timeouts: no stage of such a process counts as passed."""
+    return [hit for hit in hits if hit.rule == log_watchdog.FENCE_TIMEOUT and hit.severity == log_watchdog.FAIL]
+
+
+def only_fence_timeouts(code: int, log: Path | None) -> bool:
+    """ARC-DEV-6725: whether a step passed but for the engine's fence timeouts, its only failing hits in the watchdog."""
+    return code == WATCHDOG_FAIL and {hit.rule for hit in log_watchdog_hits(log) if hit.severity == log_watchdog.FAIL} == {log_watchdog.FENCE_TIMEOUT}
+
+
 def run_log_crash(log: Path) -> bool:
     """ARC-DEV-2412: whether the step's log ends in the finalizer-thread crash of Godot's .NET runtime."""
     try:
@@ -1436,12 +1446,15 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             if stopped:
                 say(f"  {step.name}: {stopped}")
                 why = [run_log.excerpt_line(stopped), *why][:run_log.EXCERPT_LINES]
+        fenced = fence_timeouts(hits)
+        if fenced and code != WATCHDOG_FAIL:  # a stage failed too: the fence timeouts may be its cause
+            why = [*(run_log.excerpt_line(f"log watchdog: {hit.rule} x{hit.count}") for hit in fenced), *why][:run_log.EXCERPT_LINES]
         if why:
             reasons_by_step[step.name] = why
         else:
             reasons_by_step.pop(step.name, None)
         known_only = False
-        if known and 0 != code < STOPPED and not step.gate:
+        if known and 0 != code < STOPPED and not step.gate and not fenced:
             hits, others = known_on_main(known, step, logs[-1] if logs else None)
             if hits:
                 say("  known on main, not this PR: " + ", ".join(f"{entry.stage} ({entry.task}, since {entry.since})"
@@ -1461,7 +1474,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
                     record["sleep"] = warning
                 if why:  # ARC-DEV-3170: the log is removed after 200 newer runs, this line stays
                     record["failure"] = why
-                if code not in (0, WATCHDOG_FAIL) and step.requires:  # a watchdog failure credits no stage (ARC-DEV-4150); the stages a failed process still passed before it stopped (smoke_verify credits them)
+                if code not in (0, WATCHDOG_FAIL) and step.requires and not fenced:  # a watchdog failure credits no stage (ARC-DEV-4150); the stages a failed process still passed before it stopped (smoke_verify credits them)
                     missing = stages_not_run(logs[-1] if logs else None, step.requires)[0]
                     record["passed"] = [stage for stage in step.requires if stage not in missing]
 
@@ -1473,7 +1486,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
         return code, logs[-1] if logs else None
 
     order_dependent: dict[str, list[str]] = {}  # ARC-DEV-396: a failed group whose every unfinished stage passed alone
-    engine_retried: list[tuple[str, int, int]] = []  # ARC-DEV-2412: (step, first exit, exit of the one more run)
+    engine_retried: list[tuple[str, str, int, int]] = []  # ARC-DEV-2412, ARC-DEV-6725: (step, what the engine did, first exit, exit of the one more run)
     place: dict[str, int] = {}  # the plan's place of each step that ran, a retry's is its step's
     done: set[int] = set()
 
@@ -1486,15 +1499,22 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
         done.add(index)
         # ARC-DEV-2412: a step that died in the finalizer thread of Godot's .NET runtime (an engine crash under load, none of
         # its stages failed) runs once more; the summary names it, and a second crash is a failure like any other.
+        # ARC-DEV-6725: so does a step that passed but for fence timeouts (a loaded GPU may cause one; a defect of ours causes them again).
         crashed_twice = False
+        engine: str | None = None
         if 0 != code < STOPPED and code != run_queue.TIMEOUT_EXIT and log is not None and run_log_crash(log):
+            engine = "engine crash: {} died in Godot's finalizer thread (exit={}, ARC-DEV-2412)"
             say(f"  {step.name}: Godot crashed in a type's Finalize on the .NET finalizer thread (ARC-DEV-2412, exit={code}); running the step once more")
+        elif only_fence_timeouts(code, log):
+            engine = "fence timeout: {} drew on after the engine stopped waiting for the GPU (exit={}, ARC-DEV-6725)"
+            say(f"  {step.name}: the engine stopped waiting for the GPU (ARC-DEV-6725, exit={code}); running the step once more")
+        if engine is not None:
             results.remove((step.name, code))  # the first run's result is replaced by the second's (its record stays in the history and the times)
             if step.name in only_known:
                 only_known.remove(step.name)
             first = code
             code, log = run_step(step)
-            engine_retried.append((step.name, first, code))
+            engine_retried.append((step.name, engine, first, code))
             crashed_twice = code != 0 and log is not None and run_log_crash(log)  # a second crash is the step's result: no per-stage retry hides it as order dependence
         if code >= STOPPED or (code != 0 and step.gate):
             return False
@@ -1518,7 +1538,8 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             if code >= STOPPED:
                 return False
             # a timeout is not a sign of order: the hung stage would pass alone only by luck (and the retry is not counted then)
-            if unfinished and not alone_failed and code != run_queue.TIMEOUT_EXIT:
+            # ARC-DEV-6725: nor are fence timeouts: the stages that passed in that process cannot be trusted
+            if unfinished and not alone_failed and code != run_queue.TIMEOUT_EXIT and not fence_timeouts(log_watchdog_hits(log)):
                 order_dependent[step.name] = list(unfinished)
         return True
 
@@ -1535,8 +1556,8 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
     say("SMOKE summary")
     for name, code in results:
         say(f"  {name:<{width}}  {'ORDER' if name in order_dependent else 'PASS' if code == 0 else 'FAIL'} exit={code}")
-    for name, first, again_code in engine_retried:  # ARC-DEV-2412: said in the summary, never hidden
-        say(f"  engine crash: {name} died in Godot's finalizer thread (exit={first}, ARC-DEV-2412) and ran once more: "
+    for name, engine, first, again_code in engine_retried:  # ARC-DEV-2412, ARC-DEV-6725: said in the summary, never hidden
+        say(f"  {engine.format(name, first)} and ran once more: "
             + ("PASS" if again_code == 0 else f"FAIL exit={again_code}"))
     for name, warning in slept:  # ARC-DEV-3777: said in the summary, it qualifies the step's result and times
         say(f"  sleep: {name}: {warning}")

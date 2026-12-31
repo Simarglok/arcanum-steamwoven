@@ -52,8 +52,10 @@ public static class AreaPickPocket
         if (ai.Find(npc) is not { } target) return new(null, "the AI host does not know the critter");
         var heroDead = session.QueryHeroLife()?.Status.IsDead ?? true;
         var sight = ai.SeeToward(Pc, npc);
+        // The flags as they are now, with what a spell or a summoning wrote.
+        var written = session.QueryObjectFlags(npc);
         var facts = new PickPocketOpenFacts(heroDead, npc == Pc, ai.Stoned(npc),
-            (critter.Flags2 & PickPocketRules.NoPickpocketFlag2) != 0, (critter.Flags & PickPocketRules.MechanicalFlag) != 0, target.Dead, sight.Excess == 0);
+            (written.Critter2(unchecked((int)critter.Flags2)) & PickPocketRules.NoPickpocketFlag2) != 0, (written.Critter(unchecked((int)critter.Flags)) & PickPocketRules.MechanicalFlag) != 0, target.Dead, sight.Excess == 0);
         return new(PickPocketRules.Open(facts), $"sight={sight.Excess}/{sight.Reason} flags=0x{critter.Flags:X8} flags2=0x{critter.Flags2:X8} dead={target.Dead}") { Sight = sight.Reason };
     }
 

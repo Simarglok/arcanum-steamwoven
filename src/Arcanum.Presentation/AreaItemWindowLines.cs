@@ -13,13 +13,15 @@ namespace Arcanum.Presentation;
 /// the item's own state the session keeps (units, charges, condition), or none of them (the fields' own are then read).</summary>
 /// <param name="Fields">The item's stored fields (its object row's when a map holds it, else its prototype's); an item type 5..14.</param>
 /// <param name="Identified">The identification test (0x464370): complexity 0 or less, else the stored flag or the session's mark.</param>
-/// <param name="Viewer">The local PC (<see cref="GameSessionOwner.QueryItemViewer"/>): its aptitude, weapon training and key ring.</param>
+/// <param name="Viewer">The local PC (<see cref="GameSessionOwner.QueryItemViewer"/>): its aptitude and weapon training.</param>
 public sealed record AreaItemWindowInput(CombatFields Fields, bool Identified, SessionItemViewer Viewer)
 {
     /// <summary>The item's effects description text (field 0x63 through 0x4D4080, <c>item_effect.mes</c>); null or empty none.</summary>
     public string? EffectsText { get; init; }
     /// <summary>The units of an ammunition stack the session keeps (else the fields' quantity).</summary>
     public int? Units { get; init; }
+    /// <summary>How many key numbers hang on this key ring (0x463110), whoever holds it.</summary>
+    public int RingKeys { get; init; }
     /// <summary>The quantity of a gold pile (field 0xA5); null reads as 0.</summary>
     public int? GoldQuantity { get; init; }
     /// <summary>The spell charges the session left (field 0x69), else the item's own.</summary>
@@ -119,7 +121,7 @@ public static class AreaItemWindowLines
             case 11:
                 return "";
             case 12:
-                return Format("{0}: {1}", label(KeysMessage), input.Viewer.KeyCount);
+                return Format("{0}: {1}", label(KeysMessage), input.RingKeys);
             default:
                 if (effects.Length > 0) return effects;
                 // A generic item without a text: its usage bonus (flag 0x2 a lockpick bonus, else flag 0x8 a healing bonus), "%s: %+d%%" (0x555240).

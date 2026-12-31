@@ -63,7 +63,12 @@ public sealed partial class AreaUseScriptHost
     {
         // ARC-SCRIPT-1594 (VT8): a made or kit item reads the slot the session kept for it, else its prototype's element.
         if (IsPrototypeItem(attachee)) return _session.QueryItemScriptSlot(attachee.Code, point) is { } own ? new(own.Script, own.LocalFlags, own.Counters) : null;
-        if (Row(attachee) is not { } row || LoadedOrPlaced(row, attachee.Code, point) is not { } loaded) return null;
+        return Row(attachee) is { } row ? SlotOf(row, attachee, point) : null;
+    }
+
+    private ScrSlot? SlotOf(AreaObjectRecord row, ScrObjectRef attachee, int point)
+    {
+        if (LoadedOrPlaced(row, attachee.Code, point) is not { } loaded) return null;
         if (!KeepsSlot(row, point)) return loaded;
         // ARC-SCRIPT-3717: a map item's wield-on slot the session's item runs kept is the one they and this host read (the original has the one element).
         if (IsMapItemWieldSlot(row, point) && _session.QueryItemScriptSlot(attachee.Code, point) is { } wielded) return new(wielded.Script, wielded.LocalFlags, wielded.Counters);

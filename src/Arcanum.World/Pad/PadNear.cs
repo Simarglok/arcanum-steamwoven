@@ -86,8 +86,6 @@ public sealed class PadNear
     private const int DrawnAway = 2;
     // The side of a square of the map's picture by which bodies in front are found, as a power of two.
     private const int BlockBits = 8;
-    // Points tried along each side of a body: a few first, which finds nearly all, then a close net for a thin or half hidden one.
-    private const int CoarseNet = 4, CloseNet = 12;
 
     private readonly List<PadNearThing> _things = [], _covered = [];
     private readonly List<(PadNearThing Thing, AreaDrawCommand Body, int Order)> _candidates = [];
@@ -117,14 +115,6 @@ public sealed class PadNear
     {
         foreach (var (thing, body, _) in _candidates) if (thing.Key == key) return body;
         return null;
-    }
-
-    /// <summary>Other bodies hide the whole picture of a thing of the last <see cref="Read"/>, also when the hero sees it or the press goes through them.</summary>
-    public bool Hides(IPadNearLive live, AreaObjectKey key)
-    {
-        ArgumentNullException.ThrowIfNull(live);
-        foreach (var (thing, body, order) in _candidates) if (thing.Key == key) return !Reached(live, body, order, null, out var behind) && behind;
-        return false;
     }
 
     /// <summary>The list as it is now. The returned list is used again by the next call.</summary>
@@ -235,19 +225,16 @@ public sealed class PadNear
         if (box.IsEmpty) return false;
         InFront(live, body, order, spared);
         var covered = false;
-        var reached = Tried(CoarseNet) || Tried(CloseNet);
+        var reached = Tried(new(box, PadPictureNet.Coarse)) || Tried(new(box, PadPictureNet.Close));
         behind = !reached && covered;
         return reached;
 
-        bool Tried(int net)
+        bool Tried(PadPictureNet net)
         {
-            int width = box.Right - box.Left, height = box.Bottom - box.Top, columns = Math.Min(net, width), rows = Math.Min(net, height);
-            for (var row = 0; row < rows; row++)
-                for (var column = 0; column < columns; column++)
+            for (var row = 0; row < net.Rows; row++)
+                for (var column = 0; column < net.Columns; column++)
                 {
-                    // The middle of each part, so that no point lies on the empty edge of a picture.
-                    var x = box.Left + (2 * column + 1) * width / (2 * columns);
-                    var y = box.Top + (2 * row + 1) * height / (2 * rows);
+                    var (x, y) = net.At(column, row);
                     if (!live.Opaque(body, x, y)) continue;
                     if (CoveredAt(live, x, y)) covered = covered || !live.RoofAt(x, y);
                     else if (!live.RoofAt(x, y)) return true;

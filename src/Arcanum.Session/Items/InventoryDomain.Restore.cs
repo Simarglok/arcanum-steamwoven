@@ -27,7 +27,7 @@ internal sealed partial class InventoryDomain
         var next = 0;
         foreach (var item in saved.Kit)
         {
-            if (!Enum.IsDefined(item.Kind.Type) || !KitAdmitted(item.Kind.Type)) return GameSessionFailure.InvalidItem;
+            if (!Enum.IsDefined(item.Kind.Type) || !StartAdmitted(item.Kind.Type)) return GameSessionFailure.InvalidItem;
             while (next < limits.MaxPcItems + destroyed.Count + placedKit.Count &&
                 (destroyed.Contains(HeroDomain.KitEntity(next)) || placedKit.Contains(HeroDomain.KitEntity(next)))) next++;
             if (item.Entity != HeroDomain.KitEntity(next++)) return GameSessionFailure.InvalidSnapshot;
@@ -103,10 +103,8 @@ internal sealed partial class InventoryDomain
             if (!hero && item?.Source != SessionPlacedSource.Created) return GameSessionFailure.InvalidSnapshot;
             // ARC-UI-091: a gold pile the hero dropped is a made item with a coin record.
             var droppedGold = item?.Kind.Type == SessionItemType.Gold && item.Source == SessionPlacedSource.Made && inventory.Piles.ContainsKey(item.Entity);
-            // ARC-WORLD-5752 (owner decision 2026-12-25): a key of a map's data lies on another map where the body of its holder decayed; its origin is checked below.
-            var mapKey = item is { Kind.Type: SessionItemType.Key, Source: SessionPlacedSource.Pc };
             if (item is null || !SessionValidation.Entity(item.Entity) || !Enum.IsDefined(item.Source) || !Enum.IsDefined(item.Kind.Type) ||
-                !Admitted(item.Kind.Type) && !droppedGold && !mapKey) return GameSessionFailure.InvalidItem;
+                !Admitted(item.Kind.Type) && !droppedGold) return GameSessionFailure.InvalidItem;
             var sourceFits = item.Source switch
             {
                 SessionPlacedSource.Kit => HeroDomain.KitNumber(item.Entity) is { } number && number <= kitNumbers && item.Origin is null,
@@ -156,6 +154,7 @@ internal sealed partial class InventoryDomain
         if (inventory.RestoreNpcWear(saved.NpcWorn, saved.NpcBodyArt, saved.NpcWornLight, destroyed) is not GameSessionFailure.None and var badWear) return badWear;
         if (inventory.RestoreScriptSlots(saved.ScriptSlots, destroyed) is not GameSessionFailure.None and var badScript) return badScript;
         if (inventory.RestoreAmmo(saved.Ammo, limits, destroyed) is not GameSessionFailure.None and var badStack) return badStack;
-        return inventory.RestoreWeights(saved.Weights, destroyed);
+        if (inventory.RestoreWeights(saved.Weights, destroyed) is not GameSessionFailure.None and var badWeight) return badWeight;
+        return inventory.RestoreKeyRings(saved.KeyRings, destroyed);
     }
 }

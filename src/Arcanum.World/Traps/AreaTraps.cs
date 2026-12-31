@@ -147,6 +147,9 @@ public sealed class AreaTraps
     // The rows of the laid markers met so far, by entity (a marker never changes its cell or its prototype).
     private readonly Dictionary<string, AreaObjectRecord> _markers = new(StringComparer.Ordinal);
 
+    /// <summary>Told of the entity of a used thing (a door, a container) whose trap the hero or a companion of his has just noticed.</summary>
+    public Action<string>? Noticed { get; init; }
+
     /// <param name="shown">The shown map's rows (its snapshot's): its trap objects (type 17) in snapshot order are the ones a step meets.</param>
     /// <param name="gone">Whether the session destroyed or switched off a row (a removed trap object is destroyed).</param>
     /// <param name="effects">The cast host's side now, or null while there is none.</param>
@@ -494,6 +497,8 @@ public sealed class AreaTraps
         var result = _session.TriggerTrap(_session.Version, trapped, baseline, observer, cause, spotted, cause == SessionTrapCause.Step ? moverFlags : 0);
         var effect = result.Outcome == SessionTrapOutcome.Fired && result.Run is { Effect: not NativeTrapEffect.None } run ? apply(row, run, baseline.Counters, result.State.ObjectFlags) : null;
         EndMarker(row, result.State.Removed);
+        // A free NPC's notice tells the player nothing (TT4).
+        if (cause == SessionTrapCause.Use && result.Outcome == SessionTrapOutcome.Spotted && observer != TrapObserver.FreeNpc) Noticed?.Invoke(AreaUseScriptHost.EntityId(row));
         return new(row, cause, result, effect);
     }
 }

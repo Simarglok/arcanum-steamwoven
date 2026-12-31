@@ -12,6 +12,7 @@ import unittest
 from unittest import mock
 
 from tools.local_dev import focus_guard, own_home, run_tests, smoke, temp_folders
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
 OLD = 3 * 86400
@@ -101,11 +102,11 @@ class MakerTests(TempCase):
         with child.stdout:
             self.assertEqual(child.stdout.readline(), "ready\n")
             child.send_signal(number)
-            return child.wait(30)
+            return child.wait(HANG_GUARD_SECONDS)
 
     def test_a_stopped_run_removes_its_folder_and_a_killed_ones_goes_with_the_next(self) -> None:
         body = ("import time\nfrom tools.local_dev import temp_folders as t\n"
-                "with t.stoppable(), t.folder(t.SMOKE):\n print('ready', flush=True)\n time.sleep(60)\n")
+                "with t.stoppable(), t.folder(t.SMOKE):\n print('ready', flush=True)\n time.sleep(120)\n")
         for number in temp_folders.STOP_SIGNALS:
             self.assertEqual(self.child(body, number), 128 + number)
             self.assertEqual(self.left(), [])
@@ -117,7 +118,7 @@ class MakerTests(TempCase):
 
     def test_a_smoke_stopped_in_a_step_leaves_nothing(self) -> None:
         body = ("import argparse, os, time\nfrom unittest import mock\nfrom tools.local_dev import run_queue, smoke\nos.environ.pop(run_queue.TICKET_ENV, None)\n"
-                "def wait(*a, **k):\n print('ready', flush=True)\n time.sleep(60)\n"
+                "def wait(*a, **k):\n print('ready', flush=True)\n time.sleep(120)\n"
                 "step = smoke.Step('main', 'window', ('g',), settings='main')\n"
                 "with mock.patch.object(smoke, 'plan', return_value=[step]), mock.patch.object(smoke, 'execute', wait), \\\n"
                 "     mock.patch.object(smoke, 'focus_guard_library', return_value=None), mock.patch.object(smoke.os, 'access', return_value=True), \\\n"
@@ -128,7 +129,7 @@ class MakerTests(TempCase):
 
     def test_run_tests_stopped_ends_its_test_process_and_removes_the_homes(self) -> None:
         body = ("import os, sys, threading, time\nfrom pathlib import Path\nfrom unittest import mock\nfrom tools.local_dev import run_tests\n"
-                "code = \"from tools.local_dev import own_home; import subprocess, sys, time; own_home.use(); subprocess.Popen([sys.executable, '-c', 'import signal, time; signal.signal(15, signal.SIG_IGN); time.sleep(60)']); open('started', 'w').close(); time.sleep(60)\"\n"
+                "code = \"from tools.local_dev import own_home; import subprocess, sys, time; own_home.use(); subprocess.Popen([sys.executable, '-c', 'import signal, time; signal.signal(15, signal.SIG_IGN); time.sleep(120)']); open('started', 'w').close(); time.sleep(120)\"\n"
                 "def tell():\n while not Path(os.environ['TMPDIR'], 'started').exists(): time.sleep(0.05)\n os.write(1, b'ready\\n')\n"
                 "threading.Thread(target=tell, daemon=True).start()\n"
                 "with mock.patch.object(run_tests, 'command_for', lambda *a: ([sys.executable, '-B', '-c', code.replace(\"'started'\", repr(os.environ['TMPDIR'] + '/started'))], run_tests.ROOT)):\n"

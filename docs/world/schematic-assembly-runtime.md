@@ -58,7 +58,7 @@ a creation fails):
   item's state the session's durability record);
 - a record without a product at the found index or with a quantity below 1 is `InvalidSchematics`;
 - the product kind (`productKind`, the product prototype's type, name and description) must be a type the hero's lists admit
-  (gold, keys and key rings are not: `ItemTypeUnsupported`; an ammunition product needs its type and units, `productAmmo`, and
+  (gold and keys are not: `ItemTypeUnsupported`; an ammunition product needs its type and units, `productAmmo`, and
   merges into the hero's stack of its prototype since ARC-WORLD-066, [ammunition](inventory-runtime.md#ammunition-arc-world-066));
 - the insert check is asked for each of the "quantity" products; the host answers each unit as if both components were already
   gone and the earlier units already inserted (the session asks before it changes anything). The original creates each product on

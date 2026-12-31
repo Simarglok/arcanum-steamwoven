@@ -16,6 +16,7 @@ import unittest
 from unittest.mock import patch
 
 from tools.local_dev import daily, run_queue
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
 TOOLS = REPO / "tools"
@@ -140,7 +141,7 @@ class SignalGroupGuardTests(unittest.TestCase):
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True)
         try:
             run_queue._signal_group(child.pid, signal.SIGTERM)
-            self.assertEqual(-signal.SIGTERM, child.wait(10))
+            self.assertEqual(-signal.SIGTERM, child.wait(HANG_GUARD_SECONDS))
         finally:
             if child.poll() is None:
                 child.kill()

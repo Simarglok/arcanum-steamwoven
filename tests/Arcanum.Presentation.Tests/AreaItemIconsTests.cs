@@ -39,6 +39,18 @@ public sealed class AreaItemIconsTests
     }
 
     [TestMethod]
+    public void A_key_ring_has_the_picture_1_without_a_key_and_the_picture_0_with_one()
+    {
+        // 0x466BD0: bits 17 to 27 of the art id are the number; every other bit stays, and no other item's picture changes.
+        const uint art = CombatItemArt.ItemArtType << 28 | 1u << 17 | 0x1C1;
+        Assert.AreEqual(art, CombatItemArt.KeyRing(true, art, false));
+        Assert.AreEqual(art & ~0x20000u, CombatItemArt.KeyRing(true, art, true));
+        Assert.AreEqual(art, CombatItemArt.KeyRing(true, art & ~0x20000u, false), "emptied again");
+        Assert.AreEqual(art, CombatItemArt.KeyRing(false, art, true));
+        Assert.AreEqual(0x20000u, CombatItemArt.KeyRing(true, 0x20000u, true), "no item art");
+    }
+
+    [TestMethod]
     public void A_plain_prototype_reads_as_the_hexed_magickal_item_the_session_kept_for_it()
     {
         // ARC-WORLD-4191: the Hexed Dagger is a plain dagger prototype (complexity 0, no flags) whose map instance is magickal and hexed; away from the map the session's row says so.

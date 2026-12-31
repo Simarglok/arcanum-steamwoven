@@ -163,7 +163,11 @@ public partial class TerrainViewerApp
                 _inventoryStatus = AreaPickPocket.LootStatus(name, HeroRequests.Apply(new ObjectClickRequest(InventoryTargetOf(body.Row.Key), Alt: false)));
                 RefreshAreaStatus();
                 return;
-            case PickPocketOpen.NotAllowed: _inventoryStatus = $"{name}: {SkillLine(PickPocketRules.NotAllowedLine)}"; break;
+            case PickPocketOpen.NotAllowed:
+                _inventoryStatus = $"{name}: {SkillLine(PickPocketRules.NotAllowedLine)}";
+                // The original floats this one alone, in white and over the thief, and leaves the message window as it is (0x57A320).
+                FloatText(HeroFloater, SkillLine(PickPocketRules.NotAllowedLine), FloaterColor.White);
+                break;
             case PickPocketOpen.NotSeen: _inventoryStatus = $"{name}: not seen, nothing happens"; break;
             case PickPocketOpen.Refused: _inventoryStatus = $"{name}: refused"; break;
             default: _inventoryStatus = $"{name}: pick pocket not ready ({start.Detail})"; break;
@@ -266,6 +270,18 @@ public partial class TerrainViewerApp
         PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, SkillLine(line)), "pick pocket", toldByPad: padTells);
         if (!padTells) FloatText(HeroFloater, SkillLine(line), line == PickPocketRules.SuccessLine ? FloaterColor.White : FloaterColor.Red);
     }
+
+    /// <summary>The line of a repair, a lock or a trap (<see cref="AreaSkillLines"/>) in the message window and over the one who acted, after all the work did; null tells nothing. With the pad in hand its HUD alone tells it, as the plate
+    /// of the target would cover a line over the head. <paramref name="padTells"/>: a notice of the pad tells it, in full and alone.</summary>
+    private void TellSkill(int? told, string actor = HeroFloater, bool padTells = false)
+    {
+        if (told is not { } line) return;
+        FlushLevelUps(TimeSpan.Zero);
+        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, SkillLine(line)), "skill", toldByPad: padTells);
+        if (!padTells && !_pad.Plays) FloatText(actor, SkillLine(line), SkillResultLines.Good(line) ? FloaterColor.White : FloaterColor.Red);
+    }
+
+    void IHeroItemsPort.TellRepair(SessionRepairResult result) => TellSkill(AreaSkillLines.Repair(result), padTells: _pad.TellsRepair);
 
     private void RenderPickPocket(string message)
     {

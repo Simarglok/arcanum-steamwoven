@@ -51,6 +51,7 @@ public sealed partial class AreaUseScriptHost
     private AreaScriptVitals? Vitals(ScrObjectRef obj)
     {
         if (IsPc(obj)) return _session.QueryHeroLife() is { } life ? new(life.Status.HitPoints, life.Status.MaxHitPoints, life.Status.Fatigue, life.Status.MaxFatigue, life.Record.State.PoisonLevel) : null;
+        if (Gone(obj) is { } gone) return gone.Vitals;
         return StandsHere(obj) ? _world?.Vitals(obj.Code) : null;
     }
 

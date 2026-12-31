@@ -198,7 +198,7 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// The stand body of a created critter at its row's cell: its visual (kept among the extra visuals), the pose's frame (added to <paramref name="frames"/>) and the command that draws it, under the key of its row
-    /// (placed upright as a map NPC's T0 body is: the visual's unmirrored hotspot, flipped by its Mirrored flag). Null when the art does not read (said once; the critter stays in the session and acts).
+    /// (placed upright as a map NPC's T0 body is: flipped, its hotspot with it, by the visual's Mirrored flag). Null when the art does not read (said once; the critter stays in the session and acts).
     /// ARC-MAGIC-050: the body of a created critter that joined the party is this command too (<see cref="CreatedCompanionTemplates"/>).
     /// </summary>
     private (AreaDrawCommand Command, AreaVisualRecord Visual, AreaBodyPose Pose)? CreatedCritterBody(AreaLoadResult area, AreaFrameOverlay frames, AreaExtraArt extra, AreaAiNpc npc)

@@ -15,6 +15,7 @@ import unittest
 from unittest.mock import patch
 
 from tools.local_dev import run_log, run_queue
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
 ARCANUM = REPO / "arcanum"
@@ -198,7 +199,7 @@ class WrapperTests(unittest.TestCase):
         # The start check has its own tests (test_start_check); these commands print no start line.
         return subprocess.run([sys.executable, "-B", str(ARCANUM), "run", "--kind", "headless", "--start-within", "0",
                                *extra, "--",
-                               sys.executable, "-c", code], capture_output=True, text=True, env=self.env, timeout=60)
+                               sys.executable, "-c", code], capture_output=True, text=True, env=self.env, timeout=HANG_GUARD_SECONDS)
 
     def test_a_running_run_keeps_its_log_while_newer_runs_start(self) -> None:  # ARC-DEV-3818
         code = (f"import sys; sys.path.insert(0, {str(REPO)!r})\n"
@@ -262,7 +263,7 @@ class WrapperTests(unittest.TestCase):
         inner = f"{sys.executable} -B {ARCANUM} run --kind headless -- {sys.executable} -c \"print('inner says hi')\""
         result = subprocess.run([sys.executable, "-B", str(ARCANUM), "run", "--kind", "headless", "--start-within", "0",
                                  "--", "sh", "-c", inner],
-                                capture_output=True, text=True, env=self.env, timeout=60)
+                                capture_output=True, text=True, env=self.env, timeout=HANG_GUARD_SECONDS)
         self.assertEqual(result.returncode, 0, result.stderr)
         out = result.stdout.splitlines()
         self.assertEqual(len(out), 1, out)
@@ -282,7 +283,7 @@ class WrapperTests(unittest.TestCase):
         # ARC-DEV-041: a Python command (the export endpoint) wrote nothing to the log until it ended; the queue now runs
         # it unbuffered, so the start check can read the log while the command still runs.
         release = Path(self.temp.name) / "release"
-        code = (f"import os, time\nprint('first line')\ndeadline = time.time() + 30\n"
+        code = (f"import os, time\nprint('first line')\ndeadline = time.time() + {2 * HANG_GUARD_SECONDS}\n"
                 f"while not os.path.exists({str(release)!r}) and time.time() < deadline: time.sleep(0.05)\n"
                 f"print('second line')")
         process = subprocess.Popen([sys.executable, "-B", str(ARCANUM), "run", "--kind", "headless", "--start-within",
@@ -290,14 +291,14 @@ class WrapperTests(unittest.TestCase):
                                    text=True, env=self.env)
         try:
             logs = Path(self.env["ARCANUM_LOCAL_HOME"]) / "run-logs"
-            deadline = time.monotonic() + 20
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             while not any("first line" in item.read_text() for item in logs.glob("run-*.log")):
                 self.assertIsNone(process.poll(), "the command ended before its first line reached the log")
                 self.assertLess(time.monotonic(), deadline, "the first line did not reach the log while the run went")
                 time.sleep(0.05)
         finally:
             release.touch()
-            out, err = process.communicate(timeout=60)
+            out, err = process.communicate(timeout=HANG_GUARD_SECONDS)
         self.assertEqual(process.returncode, 0, err)
         self.assertIn("second line", Path(out.splitlines()[0].split("log=", 1)[1]).read_text())
 
@@ -308,7 +309,7 @@ class WrapperTests(unittest.TestCase):
         (other / "dotnet").chmod(0o755)
         env = {**self.env, "DOTNET_ROOT": str(root), "PATH": f"{other}:/usr/bin:/bin"}
         result = subprocess.run([sys.executable, "-B", str(ARCANUM), "run", "--kind", "dotnet", "--", "sh", "-c",
-                                 'dotnet; echo "root=$DOTNET_ROOT"'], capture_output=True, text=True, env=env, timeout=60)
+                                 'dotnet; echo "root=$DOTNET_ROOT"'], capture_output=True, text=True, env=env, timeout=HANG_GUARD_SECONDS)
         return result, Path(result.stdout.splitlines()[0].split("log=", 1)[1]).read_text()
 
     def test_dotnet_is_the_pinned_sdk_not_the_first_on_path(self) -> None:
@@ -326,7 +327,7 @@ class WrapperTests(unittest.TestCase):
     def test_a_missing_pinned_sdk_refuses_the_run_with_the_install_line(self) -> None:  # ARC-DEV-3775: never another SDK from PATH
         env = {**self.env, "DOTNET_ROOT": str(Path(self.temp.name) / "no-sdk"), "PATH": "/usr/bin:/bin"}
         result = subprocess.run([sys.executable, "-B", str(ARCANUM), "run", "--kind", "dotnet", "--", "sh", "-c", "dotnet --version"],
-                                capture_output=True, text=True, env=env, timeout=60)
+                                capture_output=True, text=True, env=env, timeout=HANG_GUARD_SECONDS)
         self.assertEqual((result.returncode, result.stdout), (run_queue.MISSING_SDK_EXIT, ""))
         self.assertEqual(result.stderr.count("\n"), 1, result.stderr)
         self.assertIn("install it with: ", result.stderr)
@@ -351,7 +352,7 @@ class ExportStepTests(unittest.TestCase):
             script = root / "steps.sh"
             script.write_text("set -eu\n" + function + "run_log ok.log sh -c 'echo fine'\n"
                               "run_log bad.log sh -c 'echo first; echo why it broke; exit 7'\necho after\n")
-            result = subprocess.run(["/bin/sh", str(script)], capture_output=True, text=True, timeout=30,
+            result = subprocess.run(["/bin/sh", str(script)], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS,
                                     env={**os.environ, "task": "ARC-DEV-015", "area_task": "0", "build_root": str(root)})
             self.assertEqual(result.returncode, 7, result.stderr)
             evidence = root / "evidence"
@@ -390,12 +391,12 @@ class ExportGatesRunTests(unittest.TestCase):
             for arguments in (("init", "-q"), ("add", "tools", "src", "global.json"), ("commit", "-qm", "c")):
                 subprocess.run(["git", *arguments], cwd=repo, check=True, capture_output=True, env=environment)
             command = ["/bin/sh", "tools/terrain-viewer/Godot/tools/validate-macos.sh"]
-            result = subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=60, env=environment)
+            result = subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, env=environment)
             self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
             self.assertIn("validate-macos: step locked-restore.log FAILED exit=7", result.stdout)
             self.assertIn("synthetic restore failure", result.stdout)
             self.assertFalse((repo / "artifacts").exists(), "nothing is written where a real export registers")
-            again = subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=60, env=environment)
+            again = subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, env=environment)
             self.assertEqual(again.returncode, 2)
             self.assertIn("must not exist yet", again.stderr)
 
