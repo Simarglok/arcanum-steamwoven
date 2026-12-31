@@ -33,7 +33,7 @@ public sealed class SectorTileBlocks
     }
 
     // The name table is read as the original's start reads it (the first base source); without one, or with a malformed one, only the masks and the facade bits speak.
-    private static bool[][]? Names(ContentStack stack)
+    internal static bool[][]? Names(ContentStack stack)
     {
         if (ContentPhase.Candidate(stack, TileNames, ContentLoadPhase.GameStart) is not { } candidate) return null;
         var read = stack.Read(candidate);
@@ -47,8 +47,26 @@ public sealed class SectorTileBlocks
     {
         if (_catalog.ReadResolvedSector(_map, _catalog.ResolveSector(_map, sector, _grid)).Sector is not { } read) return null;
         var blocked = new bool[Cells];
-        for (var i = 0; i < Cells; i++) blocked[i] = read.BlockMask?.GetDispositionByOrdinal(i) == TerrainObstructionDisposition.Blocked || TileBlocks(read.Tiles[i], _names);
+        for (var i = 0; i < Cells; i++) blocked[i] = Blocks(read, i, _names);
         return blocked;
+    }
+
+    private static bool Blocks(WorldSector sector, int cell, bool[][]? names) =>
+        sector.BlockMask?.GetDispositionByOrdinal(cell) == TerrainObstructionDisposition.Blocked || TileBlocks(sector.Tiles[cell], names);
+
+    /// <summary>The open cells along the four sides of a sector, by the same rules.</summary>
+    internal static SectorSides OpenSides(WorldSector sector, bool[][]? names)
+    {
+        ulong left = 0, right = 0, top = 0, bottom = 0;
+        for (var i = 0; i < 64; i++)
+        {
+            var bit = 1UL << i;
+            if (!Blocks(sector, 64 * i, names)) left |= bit;
+            if (!Blocks(sector, 63 + 64 * i, names)) right |= bit;
+            if (!Blocks(sector, i, names)) top |= bit;
+            if (!Blocks(sector, i + 64 * 63, names)) bottom |= bit;
+        }
+        return new(left, right, top, bottom);
     }
 
     /// <summary>The tile word's own answer, after the mask: class 11 (a facade) by its walkability bit, class 0 by the tile name's flags.</summary>
@@ -58,4 +76,12 @@ public sealed class SectorTileBlocks
         0 => names is not null && AreaStepRules.TileBlocks(word, names) == true,
         _ => false,
     };
+}
+
+/// <summary>The open cells along the sides of a sector, one bit a cell: <paramref name="Left"/> (x 0) and <paramref name="Right"/> (x 63) by y, <paramref name="Top"/> (y 0) and <paramref name="Bottom"/> (y 63) by x.</summary>
+internal readonly record struct SectorSides(ulong Left, ulong Right, ulong Top, ulong Bottom)
+{
+    /// <summary>Whether somebody can step over the side toward (<paramref name="dx"/>, <paramref name="dy"/>), one of the four neighbours, into <paramref name="next"/>: two open cells face each other there.</summary>
+    public bool OpensTo(SectorSides next, int dx, int dy) =>
+        (dx > 0 ? Right & next.Left : dx < 0 ? Left & next.Right : dy > 0 ? Bottom & next.Top : Top & next.Bottom) != 0;
 }

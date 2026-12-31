@@ -18,19 +18,22 @@ public sealed class TemplateSectorPlantsOriginalTests
 {
     private const int Generator = 30285, MarkerName = 1673, NameSlot = 21;
 
+    // The main map, and K'na Tha, a small map whose own sectors have the forest around them.
     [TestMethod, TestCategory("RealData")]
-    public void The_plant_generator_of_a_generated_sector_creates_its_herbs_beside_the_marker()
+    [DataRow("Arcanum1-024-fixed", 1384, 239)]
+    [DataRow("k'na tha", 16, 9)]
+    public void The_plant_generator_of_a_generated_sector_creates_its_herbs_beside_the_marker(string map, int sectorX, int sectorY)
     {
         var root = Root();
         var arguments = TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", Path.Combine(root, "modules", "Arcanum.dat"),
             "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test", "--actor-resource", Path.Combine(root, "arcanum1.dat"),
-            "--game-root", root, "--area-map", "Arcanum1-024-fixed", "--area-map-sector", "1384,239"]);
+            "--game-root", root, "--area-map", map, "--area-map-sector", $"{sectorX},{sectorY}"]);
         var result = AreaLoadOperation.Execute(5, arguments, default);
         var snapshot = result.Area!.Snapshot;
         // Every scripted template sector of the window runs the generator; the generated elven forest sector asked is one of them.
         Assert.IsTrue(result.MapTemplateScripts.Count > 0);
         Assert.IsTrue(result.MapTemplateScripts.All(p => p.Script == Generator && p.Trigger == MapTransitionTrigger.SectorEntry));
-        var placed = result.MapTemplateScripts.Single(p => p.Sector == new WorldSectorCoordinate(1384, 239));
+        var placed = result.MapTemplateScripts.Single(p => p.Sector == new WorldSectorCoordinate(sectorX, sectorY));
         // Each template holds exactly one marker: the scenery whose instance name is 1673 (ARC-RES-073).
         var marker = snapshot.Objects.Single(row => row.Type == 3 && row.WorldX is { } x && row.WorldY is { } y
             && WorldSectorCoordinate.Containing(new WorldLocation(x, y)) == placed.Sector
@@ -57,6 +60,14 @@ public sealed class TemplateSectorPlantsOriginalTests
             }
             return session.QueryPlacedItems().Count(p => CreatedItemRules.Near(at, p.Cell));
         }
+
+        // The step over the sector's side runs that script.
+        var transfers = new AreaMapTransfers(new(snapshot, result.AreaStepSnapshot!, result.Area.Plan.Chart), result.MapTransitions!, result.MapDestinations!, result.MapTemplateScripts);
+        MapPlacedScript? run = null;
+        transfers.PlacedRunner = (script, _) => { run = script; return host.RunPlaced(script, session.Rules.Scripts); };
+        long left = sectorX * 64L, middle = sectorY * 64L + 32;
+        Assert.IsNotNull(transfers.EnterSector(new(left - 1, middle), new(left, middle)));
+        Assert.AreEqual(placed, run);
 
         Assert.AreEqual(CreatedItemRules.Limit, Entered(40), "forty crossings fill the patch to the Steamwoven limit");
         var created = host.TakeCreations();

@@ -224,6 +224,46 @@ public sealed class AreaWindowPlanTests
         Assert.AreEqual((AreaMapPlanStatus.UnsupportedSource, "sector (2, 2) is Fill"), (filled.Status, filled.Detail));
     }
 
+    [TestMethod]
+    public void A_map_opens_as_a_window_when_two_open_cells_face_each_other_over_the_border_of_its_own_sectors()
+    {
+        // The own sector (1, 1) of a 3×3 map in the middle of the template's grass. One blocked side cell of each keeps the other's open one shut.
+        Write("modules/Mod/maps/alpha/map.prp", Properties(3 * 64, 3 * 64));
+        Write("modules/Mod/maps/alpha/terrain.tdf", Grid(3, 3, new ushort[9]));
+        Write("data/terrain/terrain.mes", "{0}{Grass}\n"u8.ToArray());
+        var own = $"modules/Mod/maps/alpha/{new Arcanum.Data.Maps.WorldSectorCoordinate(1, 1).Id}.sec";
+        Assert.IsTrue(Opens(_ => false, _ => false), "open ground on both sides");
+        Assert.IsFalse(Opens(_ => true, _ => false), "the map's own sector is blocked");
+        Assert.IsFalse(Opens(_ => false, _ => true), "the ground around it is blocked");
+        Assert.IsFalse(Opens(cell => cell != 63 + 64 * 5, cell => cell != 64 * 6), "the open cells do not face each other");
+        Assert.IsTrue(Opens(cell => cell != 63 + 64 * 5, cell => cell != 64 * 5), "one pair to the east");
+        Assert.IsTrue(Opens(cell => cell != 64 * 5, cell => cell != 63 + 64 * 5), "one pair to the west");
+        Assert.IsTrue(Opens(cell => cell != 9, cell => cell != 9 + 64 * 63), "one pair to the north");
+        Assert.IsTrue(Opens(cell => cell != 9 + 64 * 63, cell => cell != 9), "one pair to the south");
+        Write("data/terrain/terrain.mes", "{0}{Rock}\n"u8.ToArray());
+        Assert.IsFalse(Opens(_ => false, _ => false), "a sector the original would fill has no template to walk on");
+
+        bool Opens(Func<int, bool> ownBlocked, Func<int, bool> templateBlocked)
+        {
+            Write(own, MaskedSector(ownBlocked)); Write("data/terrain/grass/0.sec", MaskedSector(templateBlocked));
+            using var stack = Stack();
+            var catalog = Arcanum.Data.Maps.WorldCatalog.Open(stack);
+            return AreaMapPlans.OpensAsWindow(catalog, catalog.Find("alpha")!);
+        }
+    }
+
+    /// <summary>A sector without objects whose block mask blocks the cells (x + 64·y) the caller names.</summary>
+    private static byte[] MaskedSector(Func<int, bool> blocked)
+    {
+        using var s = new MemoryStream();
+        I32(s, 0); s.Write(new byte[16384]); I32(s, 1); I32(s, 0xAA0004);
+        I32(s, 0); s.Write(new byte[12]); I32(s, 2); s.Write(new byte[20]);
+        var mask = new byte[512];
+        for (var cell = 0; cell < 4096; cell++) if (blocked(cell)) mask[cell / 8] |= (byte)(1 << (cell % 8));
+        s.Write(mask); I32(s, 0);
+        return s.ToArray();
+    }
+
     private ContentStack Stack()
     {
         var discovery = ContentMountPlan.Discover(_root, "Mod");

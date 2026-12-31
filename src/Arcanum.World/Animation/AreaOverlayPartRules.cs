@@ -17,6 +17,9 @@ public static class AreaOverlayPartRules
     /// <summary>Whether these object flags say the object wades: it stands in water and does not walk on it.</summary>
     public static bool Wades(uint objectFlags) => (objectFlags & (Wading | WalksOnWater)) == Wading;
 
+    /// <summary>Whether they say that it stands on a water tile and walks on the water.</summary>
+    public static bool WalksOverWater(uint objectFlags) => (objectFlags & (Wading | WalksOnWater)) == (Wading | WalksOnWater);
+
     /// <summary>How many pixels lower a part of an object is drawn that wades or not.</summary>
     public static int WadingDrop(bool wades) => wades ? WadingShift : 0;
 

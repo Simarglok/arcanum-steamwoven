@@ -114,6 +114,9 @@ public sealed partial class GameSessionOwner
         return critter.IsHero ? _hero is not null && _combat.HeroConcealed : critter.Entity is { } entity && _combat.Concealed.Contains(entity);
     }
 
+    /// <summary>The critters but the hero that are concealed now.</summary>
+    public IReadOnlyCollection<string> ConcealedCritters => _combat.Concealed;
+
     /// <summary>
     /// The skill bar's prowling button (0x579FA0 → 0x57A0A0 → 0x45EE30, ledger ST1): the hero's concealment turns to the opposite
     /// and every follower in the follower list takes the hero's new state; a waiting NPC has left that list (HK2) and is not touched. No check, no action points, no fate, no experience.

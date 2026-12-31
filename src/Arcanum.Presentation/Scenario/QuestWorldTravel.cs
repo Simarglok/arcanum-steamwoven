@@ -41,13 +41,14 @@ public sealed partial class QuestWorld
     public AreaMapTransfer? PendingTransfer => _transfers?.Pending;
 
     /// <summary>
-    /// Applies the pending transfer to another map: returns the world of the destination over the same session, the hero and the travelling followers
+    /// Applies the pending transfer to another map, or to a place of this one outside its window: returns the world of the destination over the same session, the hero and the travelling followers
     /// there. This world is spent (its hosts belong to the map left). Throws when the session refuses the change or the transfer stays on the map.
     /// </summary>
     public QuestWorld ApplyTransfer()
     {
         var transfer = _transfers?.Pending ?? throw new InvalidOperationException("QUEST_NO_PENDING_TRANSFER");
         _transfers.Clear();
+        if (transfer.BeyondWindow) return LandBeyondWindow(transfer);
         if (transfer.SameMap) throw new InvalidOperationException("QUEST_SAME_MAP_TRANSFER_NOT_MODELLED");
         var facing = Hero.StandingDirection;
         AreaMapChangeCarry? carry = null;
