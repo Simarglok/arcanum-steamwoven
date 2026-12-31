@@ -187,8 +187,8 @@ public sealed class SchedulerRulesTests
     [TestMethod]
     [DataRow(DangerState.CombatFocus, true, false, false, true, DisplayName = "hunts a living enemy")]
     [DataRow(DangerState.CombatFocus, false, false, true, true, DisplayName = "its enemy is dead")]
-    [DataRow(DangerState.Flee, true, false, true, true, DisplayName = "flees")]
-    [DataRow(DangerState.Surrender, true, false, true, true, DisplayName = "has surrendered")]
+    [DataRow(DangerState.Flee, true, false, true, true, DisplayName = "flees and has not struck")]
+    [DataRow(DangerState.Surrender, true, false, true, true, DisplayName = "has surrendered, out of combat mode")]
     [DataRow(DangerState.None, true, false, true, true, DisplayName = "not in a fight")]
     [DataRow(DangerState.None, true, true, false, true, DisplayName = "lies unconscious")]
     public void AWakeUpSendsHomeWhoeverIsNotInAFight(DangerState state, bool enemyLives, bool unconscious, bool steamwoven, bool original)
