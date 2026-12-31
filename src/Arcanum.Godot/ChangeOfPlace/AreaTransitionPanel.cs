@@ -19,7 +19,7 @@ public partial class AreaTransitionPanel : CanvasLayer
     private Texture2D[] _frames = [];
     private Texture2D? _watch;
     private AtlasTexture[] _watchFrames = [];
-    private int _framesPerSecond;
+    internal int _framesPerSecond;
     private (Vector2 Size, bool Steamwoven, int Width, int Height) _clockPlace;
 
     /// <summary>The veil's alpha as drawn (for the self-test).</summary>

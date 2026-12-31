@@ -301,7 +301,7 @@ def cycle_ring_parts() -> list[dict]:
 def load_watch_part() -> dict:
     """The load screen's watch as the owner chose it on 2026-12-31 (ARC-UI-6768): the 30 frames of art 601 in one picture, six in a row."""
     part = new_part("hardware.loadwatch", "hardware", "world", ["H10"], None, "B-HARDWARE",
-                    "864 x 900 px: art 601 whole, its 30 frames of 144 x 180 px six in a row: the HD pack's dial and hands in the even case of gauge.loadindicator, in the original's gold; watch_build.py, ARC-UI-6768",
+                    "864 x 900 px: art 601 whole, its 30 frames of 144 x 180 px six in a row: the HD pack's dial and hands in an even case with the metal of the original's by measure; watch_build.py, ARC-UI-6768",
                     master=True, provenance="rule:watch_build:hardware.loadwatch")
     part["frames"] = 30
     return part

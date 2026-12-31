@@ -211,12 +211,12 @@ def note_of(part: str, frames: int = 1) -> str:
     how = coverage()[part]
     if part == "gauge.loadindicator":
         return ("Codex collage gauge-watch, frame 0 of the original's 30; not drawn: owner decision 2026-12-31 (ARC-UI-6768), the load screen draws hardware.loadwatch: "
-                "the HD pack's dial and hands in this part's case (watch_build.py)")
+                "the HD pack's dial and hands in a case after the original's (watch_build.py)")
     if part in RULE_PARTS:
         folder, frame, axis = RULE_PARTS[part]
         text = ("the original's flat colour of the last damage frame; the nine frames are a linear ramp the runtime draws from the value" if axis == "flat"
                 else "by rule from the original's frame, resampled smoothly, nothing redrawn or added; no Codex" if axis == "smooth"
-                else "every column in the median of the original's; the cap's shadow over it one soft slanting edge (ARC-UI-6768); no Codex" if axis == "glass"
+                else "every column in the original's median with a fine grain as its own; the cap's shadow over it one soft slanting edge (ARC-UI-6768); no Codex" if axis == "glass"
                 else "a clear layer over the rail's unlit unit: its burning tube and red light, read off the original's frame, no ground of its own; no Codex" if axis == "lit"
                 else "by rule from the original's frame: dither replaced by the band median, resampled smoothly; no Codex, nothing added")
         text += " (gauge_kit.py rule)"
@@ -937,8 +937,8 @@ def rule_part(part: str, frames: Path, manifest: dict) -> tuple[pngio.Image, dic
     if axis == "lit":
         n = int(part.removeprefix("gauge.xp_pip")) - 1
         return lit_section(want, *lit_tube(n)), {"axis": axis, "source_size": [image.w, image.h]}
-    if axis in ("glass", "grained glass"):
-        return empty_glass(image, want, axis != "glass"), {"axis": axis, "source_size": [image.w, image.h]}
+    if axis == "glass":
+        return empty_glass(image, want), {"axis": axis, "source_size": [image.w, image.h]}
     if axis == "smooth":
         return fit.resample_image(image, (0, 0, image.w, image.h), want[0], want[1]), {"axis": axis, "source_size": [image.w, image.h]}
     cleaned = denoise(image, axis)
@@ -964,22 +964,21 @@ def glass_unevenness(image: pngio.Image) -> list[float]:
     return [statistics.fmean(own[max(0, x - 1):x + 2]) if own[x] > 1 else own[x] for x in range(image.w)]
 
 
-def empty_glass(image: pngio.Image, want: tuple[int, int], grained: bool = False) -> pngio.Image:
+def empty_glass(image: pngio.Image, want: tuple[int, int]) -> pngio.Image:
     """ARC-UI-6768: the empty vial. Every column has the median colour of the original's column all the way down; the shadow of the cap over it, pixel steps in the original, is one soft slanting edge at the same height."""
     column = [[int(statistics.median(image.pixel(x, y)[k] for y in range(image.h // 6, image.h * 5 // 6))) for k in range(3)] for x in range(image.w)]
     flat = pngio.Image(image.w, 4, bytearray(b"".join(bytes((*c, 255)) for c in column) * 4))
     out = fit.resample_image(flat, (0, 0, flat.w, flat.h), *want)
-    if grained:
-        share, wide, seed = GLASS_GRAIN
-        noise, uneven = soft_noise(*want, wide, seed), glass_unevenness(image)
-        for x in range(want[0]):
-            at = min(max((x + 0.5) * image.w / want[0] - 0.5, 0), image.w - 1.001)
-            spread = share * (uneven[int(at)] * (1 - at % 1) + uneven[int(at) + 1] * (at % 1))
-            here = out.pixel(x, 0)
-            light = max(0.299 * here[0] + 0.587 * here[1] + 0.114 * here[2], 1)
-            for y in range(want[1]):
-                o = (y * want[0] + x) * 4
-                out.data[o:o + 3] = bytes(min(255, max(0, round(v * (1 + spread * noise[y][x] / light)))) for v in here[:3])
+    share, wide, seed = GLASS_GRAIN
+    noise, uneven = soft_noise(*want, wide, seed), glass_unevenness(image)
+    for x in range(want[0]):
+        at = min(max((x + 0.5) * image.w / want[0] - 0.5, 0), image.w - 1.001)
+        spread = share * (uneven[int(at)] * (1 - at % 1) + uneven[int(at) + 1] * (at % 1))
+        here = out.pixel(x, 0)
+        light = max(0.299 * here[0] + 0.587 * here[1] + 0.114 * here[2], 1)
+        for y in range(want[1]):
+            o = (y * want[0] + x) * 4
+            out.data[o:o + 3] = bytes(min(255, max(0, round(v * (1 + spread * noise[y][x] / light)))) for v in here[:3])
     left, right, x0, x1, soft = GLASS_SHADOW
     for x in range(want[0]):
         t = min(1.0, max(0.0, ((x + 0.5) * image.w / want[0] - x0) / (x1 - x0)))

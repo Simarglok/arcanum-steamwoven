@@ -294,8 +294,8 @@ class GrainedGlassTests(unittest.TestCase):
         for y in range(90):      # an uneven left half, a clean right one
             for x in range(17):
                 image.data[(y * 34 + x) * 4:(y * 34 + x) * 4 + 3] = bytes((c + (8 if (x + y) % 2 else -8)) for c in (120, 110, 130))
-        made = gk.empty_glass(image, (120, 324), grained=True)
-        self.assertEqual(made.data, gk.empty_glass(image, (120, 324), grained=True).data)
+        made = gk.empty_glass(image, (120, 324))
+        self.assertEqual(made.data, gk.empty_glass(image, (120, 324)).data)
         def spread(x: int) -> float:
             values = [made.pixel(x, y)[1] for y in range(20, 324)]
             mean = sum(values) / len(values)

@@ -59,10 +59,13 @@ public partial class ViewerToolsApp
         finally { cover.Apply(new AreaTransitionScreen()); }
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_BAR_CAPTURE") is { Length: > 0 })
         {
-            // The picture is of the host's own load screen, which it draws by itself every frame.
+            // The picture is of the host's own load screen, which it draws by itself every frame; at a frame a second every look shows the same hands.
+            var rate = cover._framesPerSecond;
+            cover._framesPerSecond = 1;
             _transitionScreen.BeginLoad();
+            _transitionScreen.Advance(7100);
             try { await CaptureHudAsync($"gauges-{tag}-watch", frames); }
-            finally { _transitionScreen.Clear(); await frames(2); }
+            finally { cover._framesPerSecond = rate; _transitionScreen.Clear(); await frames(2); }
         }
 
         // The hero's vials: the liquids and the empty glass, all of one source, at the art's own cut.

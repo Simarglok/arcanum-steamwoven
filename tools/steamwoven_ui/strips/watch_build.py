@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""ARC-UI-6768: the watch of the load screen (art 601, 30 frames) as the owner chose it on 2026-12-31: the HD pack's dial and hands in the kit's even case.
+"""ARC-UI-6768: the watch of the load screen (art 601, 30 frames) as the owner chose it on 2026-12-31: the HD pack's dial and hands in an even case, whose metal follows the original's by measure.
 
-    PY -B tools/steamwoven_ui/strips/watch_build.py build --out DIR --pack PACK [--local-root DIR]      # PY: the private venv of schematic.py (numpy, scipy, Pillow)
+    PY -B tools/steamwoven_ui/strips/watch_build.py build --out DIR --pack PACK [--rim plain|seen] [--local-root DIR]      # PY: the private venv of schematic.py (numpy, scipy, Pillow)
     PY -B tools/steamwoven_ui/strips/watch_build.py check DIR                                           # the dial and the case are the same in all frames, the hands stand at the original's angles
     PY -B tools/steamwoven_ui/strips/watch_build.py self-test
 
-The pack redrew each of the 30 frames alone, so its dial moves by a pixel and its case has the original's pixel steps. Here one dial is made of two of its frames (each gives what the other's hands cover), and one case from the large
-cut of the kit's `gauge.loadindicator`, in the original's gold: bright above, in shadow below, with true circles for its edges. Of each frame only the hands are taken, brought to the common axis.
+The pack redrew each of the 30 frames alone, so its dial moves by a pixel and its case has the original's pixel steps. Here one dial is made of two of its frames (each gives what the other's hands cover). Of each frame only the hands
+are taken, brought to the common axis. The case's metal is read off the original's own frames in the local census, by angle and radius (`Metal`): gold only in the arc above, brown at the sides, next to none below, a silver gleam at the
+bottom, and a dark gap between the gold and the dial above. Its edges are true circles, the bow is a thin wire, and the fine wear comes from the large cut of the kit's `gauge.loadindicator`.
 PACK is the folder of the pack's 30 frames (`f000.png` ..). They become one part of the local kit, `hardware.loadwatch`: the pack itself would cut the even edge back to the original's pixel steps. Derived from its pictures, never in git.
 """
 from __future__ import annotations
@@ -18,6 +19,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
+from scipy.spatial import cKDTree
 
 ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
@@ -33,17 +35,25 @@ MASTER = 3.6                           # px a unit of the kit's master
 FINE = 4                               # samples a pixel and side
 LUMA = np.array([0.299, 0.587, 0.114])
 AXIS = (20.0, 30.0)                    # units: the hands' axis and the case's middle (art 601)
-OUTER, INNER = 19.85, 17.15            # units: the case's two edges
+OUTER, INNER, GLASS = 19.9, 18.0, 17.5  # units: the metal's two edges, and the dial's, with the bezel's thin line between them
 PACK_AXIS = (20.5, 30.0)               # units: about where the pack's frames have it; found to a fraction of a pixel (`axis_of`)
 PACK_GLASS = 17.55                     # units: the radius of the pack's glass
 DIAL, COVERED = 7, 20                  # the frame the dial is taken from, and the one that gives what its hands cover
 CASE = Path("work/B-GAUGES/gauge.loadindicator.png")
 CASE_AXIS = (0.5010, 0.5930)           # of the cut's size
 CASE_RADIUS = 0.4960                   # of its width: the outer edge
+ORIGINAL = Path("census/frames/601-loadindicator")                        # f0.png .. f29.png, 40x50
+RADII = (17.75, 18.25, 18.75, 19.25, 19.75)                              # units: where the original's metal is read; the first is the bezel's line
+TURN = 7.0                             # degrees: over how wide an arc its pixels are taken together
 GOLD = ((0.0, "080401"), (0.2, "2c1703"), (0.4, "744408"), (0.6, "b87012"), (0.78, "f0a024"), (0.9, "ffd865"), (1.0, "fffbd8"))   # the original's metal, dark to bright
-LEVEL = ((0, 0.72), (20, 0.69), (45, 0.60), (70, 0.50), (100, 0.41), (140, 0.33), (180, 0.31))        # the case's light by the angle from the top, degrees
-GRAIN = 0.55                           # how much of the cut's own light and dark stays in the metal
-SHADOW = (1.5, 0.62)                   # units, share: the case's soft shadow on the glass at the top and the left
+WEAR = 0.45                            # how much of the cut's own fine light and dark stays in the metal
+GAP = ((0, 0.95), (45, 0.90), (60, 0.62), (75, 0.40), (95, 0.15), (180, 0.10))      # the dark gap on the dial along the metal: its depth by the angle from the top
+GAP_WIDE = (15.7, 16.8)                # units: where the gap begins and where it is whole
+RIM = np.array((60.0, 42.0, 19.0))     # `--rim seen`: the least colour of the outer edge below, so the watch does not melt into the black screen
+WIRE = (4.5, 4.05, 4.6, 0.42)          # units: the bow's half axes, its middle's height, half the wire
+WIRE_COLOUR = np.array((224.0, 174.0, 88.0))
+CROWN = ((3.95, 1.5), (4.15, 2.0), (4.85, 2.05), (5.1, 1.75), (5.75, 1.75), (6.0, 2.6), (6.25, 2.9), (6.75, 2.85), (7.05, 1.9), (7.8, 1.45), (8.1, 1.05), (8.9, 1.1), (9.4, 1.6), (10.0, 2.4), (10.6, 3.0))      # height, half the width
+CROWN_LIGHT = ((3.95, 0.62), (4.4, 0.80), (4.9, 0.66), (5.15, 0.32), (5.7, 0.34), (6.05, 0.62), (6.4, 0.78), (6.8, 0.62), (7.1, 0.28), (7.8, 0.34), (8.1, 0.52), (9.0, 0.58), (9.7, 0.80), (10.6, 0.92))
 HAND = (1.5, 0.5)                      # units: half the width beside a hand's line in which its pixels are taken, and the soft end
 DARKER = (7.0, 26.0)                   # luma under the dial's where a hand begins and where it is whole
 
@@ -115,41 +125,86 @@ def whole_glass(picture: np.ndarray) -> np.ndarray:
 
 
 def laid(picture: np.ndarray, axis: tuple[float, float], x: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """A pack frame on the sample grid: its axis on the common one, its glass as wide as the case's opening."""
-    scale = PACK_GLASS / INNER * SCALE
+    """A pack frame on the sample grid: its axis on the common one, at its own size, which is the original's."""
+    scale = SCALE
     return sample(whole_glass(picture)[..., :3], (x - AXIS[0]) * scale + axis[0], (y - AXIS[1]) * scale + axis[1])
 
 
-def case(cut: np.ndarray, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """The case, its crown and its bow, with no glass: RGB and cover."""
+class Metal:
+    """The original's metal by angle and radius, read off its frames: the hands never reach it, so the frames' median is the case."""
+
+    def __init__(self, original: np.ndarray) -> None:
+        yy, xx = np.mgrid[:UNITS[1], :UNITS[0]] + 0.5
+        radius, turn = np.hypot(xx - AXIS[0], yy - AXIS[1]), np.degrees(np.arctan2(xx - AXIS[0], AXIS[1] - yy))
+        self.table = np.zeros((361, len(RADII), 3))
+        for angle in range(361):
+            near = np.exp(-0.5 * (((turn - angle + 180) % 360 - 180) / TURN) ** 2) * (original[..., 3] > 0)
+            for k, at in enumerate(RADII):
+                weight = near * np.clip(1 - np.abs(radius - at) / 0.6, 0, 1)
+                self.table[angle, k] = (original[..., :3] * weight[..., None]).sum((0, 1)) / max(weight.sum(), 1e-9)
+
+    def at(self, turn: np.ndarray, radius: np.ndarray) -> np.ndarray:
+        """The bezel's line inside `INNER`, the metal outside it: the line's grey does not run into the gold."""
+        column = np.where(radius < INNER, 0, np.interp(radius, RADII[1:], range(1, len(RADII))))
+        return np.stack([ndi.map_coordinates(self.table[..., k], (turn % 360, column), order=1, mode="nearest") for k in range(3)], -1)
+
+
+def wear(cut: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """The fine light and dark of the cut's metal, about 1; its own large light is taken out."""
     size = cut.shape[1]
     scale = CASE_RADIUS * size / OUTER
-    ax, ay = CASE_AXIS[0] * size, CASE_AXIS[1] * cut.shape[0]
-    soft = ndi.gaussian_filter(np.where(cut[..., 3:] > 128, cut, 0), (scale / MASTER / FINE / 2, scale / MASTER / FINE / 2, 0))
-    seen = sample(soft, (x - AXIS[0]) * scale + ax, (y - AXIS[1]) * scale + ay, 1)
-    radius, turn = np.hypot(x - AXIS[0], y - AXIS[1]), np.degrees(np.arctan2(np.abs(x - AXIS[0]), AXIS[1] - y))
-    ring = (radius <= OUTER) & (radius >= INNER)
-    top = AXIS[1] - ay / scale
-    above = (radius > OUTER) & (y > top) & (y < AXIS[1] - OUTER + 1.2) & (np.abs(x - AXIS[0]) < np.where(y > AXIS[1] - OUTER - 0.35, 2.6, UNITS[0])) & (seen[..., 3] > 128)
-    light = seen[..., :3] @ LUMA / np.maximum(seen[..., 3] / 255, 0.3)
-    usual = np.median(light[ring])
-    detail = np.clip(light / usual - 1, -0.8, 0.9) * GRAIN * 0.5
-    level = np.interp(turn, *zip(*LEVEL, strict=True))
-    # a rounded band: a bright line where it faces the light, falling to both edges
-    across = np.clip((radius - INNER) / (OUTER - INNER), 0, 1)
-    round_ = np.sin(np.pi * np.clip(across * 0.92 + 0.04, 0, 1)) ** 0.6
-    leaning = np.cos(np.radians(np.degrees(np.arctan2(x - AXIS[0], AXIS[1] - y)) + 25))              # 1 at the upper left
-    band = level * (0.62 + 0.38 * round_) + 0.17 * np.clip(leaning, 0, 1) ** 6 * np.exp(-0.5 * ((across - 0.62) / 0.11) ** 2) + 0.07 * np.exp(-0.5 * ((across - 0.06) / 0.05) ** 2)
-    lone = 0.60 + 0.03 * (AXIS[1] - OUTER - y) / 5 + 0.10 * np.clip(AXIS[0] - x, -3, 3) / 3
-    return gold(np.clip(np.where(ring, band, lone) + detail * np.where(ring, 0.5 + level, 1.0), 0, 1)), (ring | above).astype(float)
+    radius, turn = np.hypot(x - AXIS[0], y - AXIS[1]), np.arctan2(x - AXIS[0], AXIS[1] - y)
+    middle = 18.6 + 0.6 * np.clip(radius - 19, -1, 1)      # within the cut's own ring
+    light = ndi.gaussian_filter(cut[..., :3] @ LUMA, scale / MASTER / FINE / 2)
+    fine = light / np.maximum(ndi.gaussian_filter(light, scale * 0.35), 8)
+    seen = sample(fine[..., None], middle * np.sin(turn) * scale + CASE_AXIS[0] * size, -middle * np.cos(turn) * scale + CASE_AXIS[1] * cut.shape[0], 1)[..., 0]
+    return 1 + WEAR * np.clip(seen - 1, -0.5, 0.5)
+
+
+def bow(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The thin wire over the crown and its two short arms: RGB and cover."""
+    wide, high, middle, half = WIRE
+    turn = np.radians(np.arange(-100, 100.5, 0.5))
+    path = np.stack([AXIS[0] + wide * np.sin(turn), middle - high * np.cos(turn) * np.where(np.abs(turn) > np.pi / 2, 0.9, 1)], -1)
+    ends = [np.stack([np.linspace(path[k, 0], AXIS[0], 60), np.linspace(path[k, 1], 5.5, 60)], -1) for k in (0, -1)]
+    path = np.concatenate([path, *ends])
+    far, nearest = cKDTree(path).query(np.stack([x, y], -1), distance_upper_bound=2.0)
+    aside = np.where(np.isfinite(far), (y - path[np.minimum(nearest, len(path) - 1), 1]) + 0.6 * (x - path[np.minimum(nearest, len(path) - 1), 0]), 0) / half
+    light = np.where(y > 4.95, 0.62, 1.0) - 0.20 * np.clip(aside, -1, 1) - 0.12 * np.clip(far / half, 0, 1) ** 2
+    return WIRE_COLOUR * light[..., None], far <= half
+
+
+def crown(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    half = np.interp(y, *zip(*CROWN, strict=True))
+    seen = (np.abs(x - AXIS[0]) <= half) & (y >= CROWN[0][0]) & (y < CROWN[-1][0]) & (np.hypot(x - AXIS[0], y - AXIS[1]) > OUTER - 0.05)
+    across = np.clip((x - AXIS[0]) / half, -1, 1)
+    light = np.interp(y, *zip(*CROWN_LIGHT, strict=True)) * (1 - 0.62 * np.abs(across + 0.18).clip(0, 1) ** 2.2)
+    colour = gold(np.clip(light, 0, 1))
+    silver = np.interp(y, (7.8, 8.2, 9.2, 10.0), (0, 0.75, 0.6, 0))[..., None]      # the neck is steel
+    grey = (colour @ LUMA)[..., None] * np.array((1.04, 0.99, 0.94))
+    return colour + (grey - colour) * silver, seen
+
+
+def case(metal: Metal, cut: np.ndarray, x: np.ndarray, y: np.ndarray, rim: str = "plain") -> tuple[np.ndarray, np.ndarray]:
+    """The case, its crown and its bow, with no glass: RGB and cover."""
+    radius, turn = np.hypot(x - AXIS[0], y - AXIS[1]), np.degrees(np.arctan2(x - AXIS[0], AXIS[1] - y))
+    ring = (radius <= OUTER) & (radius >= GLASS)
+    colour = metal.at(turn, radius) * wear(cut, x, y)[..., None]
+    if rim == "seen":
+        share = np.clip((np.abs(turn) - 80) / 40, 0, 1) * np.exp(-0.5 * ((radius - 19.4) / 0.32) ** 2)
+        colour = np.maximum(colour, RIM * share[..., None])
+    cover = ring
+    for part, seen in (bow(x, y), crown(x, y)):
+        seen = seen & ~ring
+        colour, cover = np.where(seen[..., None], part, colour), cover | seen
+    return colour.clip(0, 255), cover.astype(float)
 
 
 def glass_shadow(x: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """What the case's shadow leaves of the dial's light: soft all round, deeper at the top and the left."""
-    inside = INNER - np.hypot(x - AXIS[0], y - AXIS[1])
-    leaning = np.cos(np.arctan2(x - AXIS[0], AXIS[1] - y) + np.radians(25))
-    depth = SHADOW[1] * (0.62 + 0.38 * leaning)
-    return 1 - depth * np.exp(-np.clip(inside, 0, None) / (SHADOW[0] * (0.55 + 0.25 * (leaning + 1) / 2)))
+    """What the dark gap between the metal and the dial leaves of the dial's light."""
+    radius, turn = np.hypot(x - AXIS[0], y - AXIS[1]), np.degrees(np.arctan2(np.abs(x - AXIS[0]), AXIS[1] - y))
+    inward = np.clip((radius - GAP_WIDE[0]) / (GAP_WIDE[1] - GAP_WIDE[0]), 0, 1)
+    return 1 - np.interp(turn, *zip(*GAP, strict=True)) * inward * inward * (3 - 2 * inward)
 
 
 def down(values: np.ndarray) -> np.ndarray:
@@ -157,7 +212,7 @@ def down(values: np.ndarray) -> np.ndarray:
     return values.reshape(h // FINE, FINE, w // FINE, FINE, -1).mean((1, 3))
 
 
-def pictures(pack: list[np.ndarray], cut: np.ndarray) -> list[np.ndarray]:
+def pictures(pack: list[np.ndarray], cut: np.ndarray, original: np.ndarray, rim: str = "plain") -> list[np.ndarray]:
     """The 30 frames, RGBA 0..255."""
     x, y = grid()
     model = pack[DIAL]
@@ -167,13 +222,13 @@ def pictures(pack: list[np.ndarray], cut: np.ndarray) -> list[np.ndarray]:
         dx, dy = shift_to(picture, model)
         axes.append((middle[0] + dx, middle[1] + dy))
     dial, other = laid(model, axes[DIAL], x, y), laid(pack[COVERED], axes[COVERED], x, y)
-    inside = np.hypot(x - AXIS[0], y - AXIS[1]) <= INNER
+    inside = np.hypot(x - AXIS[0], y - AXIS[1]) <= GLASS
     hub = np.clip((1.75 - np.hypot(x - AXIS[0], y - AXIS[1])) / 0.25, 0, 1)
     covered = np.clip(near_hands(x, y, DIAL, 1.9, 0.8) - hub, 0, 1)[..., None]
     other = np.clip(other + np.median(dial[inside], 0) - np.median(other[inside], 0), 0, 255)
     lighter = np.clip((ndi.gaussian_filter((other - dial) @ LUMA, FINE / 2) + 6) / 6, 0, 1)[..., None]      # not where the other frame has a hand of its own
     dial = dial + (other - dial) * covered * lighter
-    metal, cover = case(cut, x, y)
+    metal, cover = case(Metal(original), cut, x, y, rim)
     shade = glass_shadow(x, y)[..., None]
     frames = []
     for n, picture in enumerate(pack):
@@ -202,8 +257,12 @@ def frames_of(sheet: np.ndarray) -> list[np.ndarray]:
     return [cell for row in np.vsplit(sheet, FRAMES // COLUMNS) for cell in np.hsplit(row, COLUMNS)]
 
 
-def build(root: Path, pack: Path, out: Path) -> Path:
-    made = pictures([read(pack / f"f{n:03d}.png") for n in range(FRAMES)], read(root / CASE))
+def original_of(folder: Path) -> np.ndarray:
+    return np.median([read(folder / f"f{n}.png") for n in range(FRAMES)], 0)
+
+
+def build(root: Path, pack: Path, out: Path, rim: str = "plain") -> Path:
+    made = pictures([read(pack / f"f{n:03d}.png") for n in range(FRAMES)], read(root / CASE), original_of(root / ORIGINAL), rim)
     out.mkdir(parents=True, exist_ok=True)
     path = out / f"{PART}.png"
     Image.fromarray(np.rint(sheet_of(made)).astype(np.uint8), "RGBA").save(path)
@@ -252,6 +311,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("self-test")
     make.add_argument("--out", type=Path, required=True)
     make.add_argument("--pack", type=Path, required=True)
+    make.add_argument("--rim", choices=("plain", "seen"), default="plain")
     make.add_argument("--local-root", type=Path)
     look.add_argument("folder", type=Path)
     args = parser.parse_args(argv)
@@ -269,7 +329,7 @@ def main(argv: list[str] | None = None) -> int:
     if root.resolve() not in args.out.resolve().parents:
         print("the output must lie below the ignored local/steamwoven-ui folder", file=sys.stderr)
         return 2
-    print(build(root, args.pack, args.out))
+    print(build(root, args.pack, args.out, args.rim))
     return 0
 
 

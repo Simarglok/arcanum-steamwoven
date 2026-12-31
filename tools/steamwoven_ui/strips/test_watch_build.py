@@ -35,10 +35,20 @@ def cut() -> np.ndarray:
     return np.dstack([np.where((far < 400)[..., None], 150.0, np.array((120.0, 95.0, 40.0))), np.where(seen, 255.0, 0.0)])
 
 
+def original() -> np.ndarray:
+    """The original's case in its own pixels: gold above, brown at the sides, black below with a silver gleam."""
+    yy, xx = np.mgrid[:50, :40] + 0.5
+    far, turn = np.hypot(xx - 20, yy - 30), np.degrees(np.arctan2(np.abs(xx - 20), 30 - yy))
+    rgb = np.stack([np.interp(turn, (0, 30, 60, 90, 130, 165, 175), v) for v in ((250, 230, 130, 60, 10, 20, 130), (230, 150, 85, 38, 5, 20, 125), (150, 30, 14, 6, 0, 20, 120))], -1)
+    rgb[far < 18] = 80
+    return np.dstack([rgb, np.where(far < 20, 255.0, 0.0)])
+
+
 class WatchTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.frames = b.pictures([pack_frame(n) for n in range(b.FRAMES)], cut())
+        cls.frames = b.pictures([pack_frame(n) for n in range(b.FRAMES)], cut(), original())
+        cls.seen = b.pictures([pack_frame(n) for n in range(b.FRAMES)], cut(), original(), "seen")[0]
 
     def test_thirty_frames_of_the_kits_size(self) -> None:
         self.assertEqual([f.shape for f in self.frames], [(180, 144, 4)] * 30)
@@ -65,9 +75,32 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(alpha[below & (far < b.OUTER - 0.3)].min(), 255)
         self.assertEqual(alpha[below & (far > b.OUTER + 0.3)].max(), 0)
 
-    def test_the_case_is_bright_above_and_dark_below(self) -> None:
-        light = self.frames[0][..., :3] @ b.LUMA
-        self.assertGreater(light[38:46, 54:63].mean(), 2 * light[171:177, 68:76].mean())
+    def ring(self, frame: np.ndarray, angle: float, radius: float) -> np.ndarray:
+        x, y = ((c + radius * way) * b.MASTER for c, way in zip(b.AXIS, (np.sin(np.radians(angle)), -np.cos(np.radians(angle))), strict=True))
+        return frame[int(y) - 1:int(y) + 2, int(x) - 1:int(x) + 2, :3].mean((0, 1))
+
+    def test_the_metal_follows_the_original_by_angle(self) -> None:
+        for angle, wanted in ((0, (250, 230, 150)), (45, (180, 117, 22)), (-90, (60, 38, 6)), (130, (10, 5, 0))):
+            np.testing.assert_allclose(self.ring(self.frames[0], angle, 18.9), wanted, atol=32, err_msg=str(angle))
+        self.assertLess(self.ring(self.frames[0], 130, 19.2).max(), 30)
+        self.assertGreater(self.ring(self.frames[0], 180, 18.6).min(), 70)      # the gleam at the bottom
+
+    def test_the_seen_rim_changes_only_the_outer_edge_below(self) -> None:
+        moved = np.abs(self.seen - self.frames[0]).max(-1)
+        self.assertEqual(moved[:90].max(), 0)
+        self.assertGreater(self.ring(self.seen, 135, 19.4)[0], self.ring(self.frames[0], 135, 19.4)[0] + 15)
+        self.assertLess(self.ring(self.seen, 135, 19.4)[0], 80)
+
+    def test_the_gap_above_is_dark_and_the_dial_below_is_not(self) -> None:
+        self.assertLess(self.ring(self.frames[0], 20, 17).max(), 40)
+        self.assertGreater(self.ring(self.frames[0], 160, 17).min(), 90)
+
+    def test_the_bow_is_a_thin_wire(self) -> None:
+        alpha = self.frames[0][round(3 * b.MASTER), :, 3] / 255
+        self.assertAlmostEqual(alpha.sum() / b.MASTER, 2 * 2 * b.WIRE[3], delta=0.5)
+
+    def test_nothing_of_the_crown_lies_below_the_case(self) -> None:
+        self.assertLess(np.abs(self.frames[0][176:, 60:84, :3] - self.frames[0][176:, 60:84, :3].mean(-1, keepdims=True)).max(), 40)
 
     def test_a_moved_dial_is_found(self) -> None:
         dx, dy = b.shift_to(np.roll(pack_frame(7), (1, -1), (0, 1)), pack_frame(7))
