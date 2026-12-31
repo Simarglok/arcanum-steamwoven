@@ -15,7 +15,7 @@ two months, so "30 d" close to the size means "all of it is new".
 ## Rules of this page
 
 1. **Nothing is deleted** by hand. Legacy items are *moved* into `local/trash/<same relative path>` with `mv` on
-   the same disk; the owner's words 2026-12-10: the trash is a temporary quarantine so nothing important is lost now.
+   the same disk, and a move by hand adds its row to `MANIFEST.tsv`; the owner's words 2026-12-10: the trash is a temporary quarantine so nothing important is lost now.
    Since 2027-01-01 it [empties by age](#emptying-the-trash-by-age-arc-dev-6950), and only that command deletes in it. The quarantine of 2026-12-10 is no longer in the checkout
    ([where it is](#what-was-moved)).
 2. Nothing outside the main checkout's `local/` is moved by this task. Outside items are only listed and classed.
@@ -97,7 +97,8 @@ and `./arcanum tidy --scratch` removes orphan Claude scratch folders (T3).
 
 - **The age** is that of the file's row in `MANIFEST.tsv` (decision of the coordinator): it may go from the 14th day after the row's date. The file's own date does not count. When
   several rows cover a place, the newest counts. Rows are never changed or removed: they are the record of the moves.
-- **What goes:** a file whose content (SHA-256) the image registry knows. An accepted picture (`final` in any row) goes only when a file in `masters/`,
+  A file that came more than a day after its row stays and is named. A folder moved by hand into a place that has an old row counts as old when nobody adds a row for it.
+- **What goes:** a file whose content (SHA-256) the image registry knows, also with the status `unknown`, which the dry run counts apart: nobody has judged these pictures. An accepted picture (`final` in any row) goes only when a file in `masters/`,
   `baked/`, `masters-rejected/`, `archive/` or the installed HD pack has the same content.
 - **What is named and stays**, however old: a file without a row; a content the registry does not know (every text, log and script); an accepted picture without
   such a copy; [protected data](#protected-working-data-arc-dev-6941), by its name and by the place it came from; an open file; a link. The owner or the coordinator decides

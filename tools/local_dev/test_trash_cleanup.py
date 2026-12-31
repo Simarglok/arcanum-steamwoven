@@ -6,6 +6,7 @@ import hashlib
 import importlib.machinery
 import importlib.util
 import os
+from datetime import date, timedelta
 from pathlib import Path
 import tempfile
 import time
@@ -17,8 +18,9 @@ from tools.steamwoven_ui import image_archive
 
 UI = "steamwoven-ui"
 DAY = 86400
-NOW = time.mktime((2027, 1, 20, 12, 0, 0, 0, 0, -1))
-OLD, YOUNG = "2027-01-06", "2027-01-07"  # 14 and 13 days before
+NOW = time.time() + 14 * DAY  # the files are made today, and the system's note of that cannot be set
+TODAY = date.fromtimestamp(NOW)
+OLD, YOUNG = str(TODAY - timedelta(14)), str(TODAY - timedelta(13))
 FOLDER = f"{UI}/archive/ARC-UI-7001/composite"
 
 
@@ -103,7 +105,7 @@ class TrashTests(unittest.TestCase):
         path = self.draft(day=YOUNG)  # the file itself is 90 days old
         code, text = self.clean(True)
         self.assertEqual((0, True), (code, path.is_file()))
-        self.assertIn("1 files are not due; the first on 2027-01-21", text)
+        self.assertIn(f"1 files are not due; the first on {TODAY + timedelta(1)}", text)
         self.moves.clear()
         self.move(FOLDER)
         os.utime(path, (NOW, NOW))
@@ -120,6 +122,15 @@ class TrashTests(unittest.TestCase):
         self.draft()
         self.known(("b", "intermediate"))
         self.stays(self.put(f"trash/{FOLDER}~2/b.png", "b"), "no row in MANIFEST.tsv")
+
+    def test_a_file_put_at_an_old_place_later_stays(self):
+        self.stays(self.draft(day=str(TODAY - timedelta(16))), "it came to the trash after its row")
+
+    def test_a_picture_nobody_judged_is_told_apart(self):
+        path = self.draft("a", "unknown")
+        self.assertIn("1 files: known to the image registry, but nobody has judged it", self.clean()[1])
+        self.clean(True)
+        self.assertFalse(path.exists())
 
     def test_an_unknown_content_stays(self):
         self.draft()

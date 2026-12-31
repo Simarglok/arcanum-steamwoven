@@ -8,6 +8,7 @@ local/tidy-lists/. The manifest is never changed: its rows are the record of the
 """
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 import contextlib
 from dataclasses import dataclass, field
@@ -27,6 +28,9 @@ TRASH_DAYS = 14
 TRASH, MANIFEST = local_sweep.TRASH, local_sweep.MANIFEST
 NO_ROW = f"no row in {MANIFEST} covers it"
 UNKNOWN = "the image registry does not know its content"
+CAME_LATER = "it came to the trash after its row was written"
+DRAFT = "a draft the image registry knows (R10)"
+UNJUDGED = "known to the image registry, but nobody has judged it: status unknown (R10)"
 LAST_FINAL = "an accepted picture (final) without a copy outside the trash"
 
 
@@ -113,6 +117,15 @@ class Trash:
                 places.append("/".join([row.origin.removeprefix("local/"), *rel.split("/")[row.to.count("/") + 1:]]))
         return "; ".join(dict.fromkeys(reason for place in places for reason in self.protected.reasons(self.local, place)))
 
+    def _came_later(self, path: Path, due: date) -> bool:
+        """The system notes a move of a file as a change of its entry. More than a day after the row it is another file at an old place
+        (a sweep over midnight is not). A file inside a moved folder keeps its older note."""
+        try:
+            changed = date.fromtimestamp(path.lstat().st_ctime)
+        except OSError:
+            return False  # gone or unreadable: the next checks name it
+        return changed > due - timedelta(TRASH_DAYS - 1)
+
     def plan(self) -> Plan:
         plan = Plan()
         rows = read_rows(self.root / MANIFEST)
@@ -134,6 +147,8 @@ class Trash:
                 plan.stays[rel] = NO_ROW
             elif (due := max(row.due for row in plan.rows[rel])) > today:
                 plan.waits[rel] = due
+            elif self._came_later(path, due):
+                plan.stays[rel] = CAME_LATER
             elif reason := self._protected(rel, plan.rows[rel]):
                 plan.stays[rel] = reason
             elif (stamp := task_cleanup._stamp(path)) is None:
@@ -150,7 +165,7 @@ class Trash:
                 if not statuses:
                     plan.stays[rel] = UNKNOWN
                 elif "final" not in statuses:
-                    plan.goes[rel] = Going(stamp, digest, "a draft the image registry knows (R10)")
+                    plan.goes[rel] = Going(stamp, digest, UNJUDGED if statuses == {"unknown"} else DRAFT)
                 else:
                     copies = copies or self._copies()
                     if found := copies.find(digest, stamp[1]):
@@ -230,6 +245,7 @@ def _report(plan: Plan) -> list[str]:
     for rel, item in plan.goes.items():
         groups.setdefault(max((row.to for row in plan.rows[rel]), key=len), []).append(item.stamp[1])
     lines = [f"delete local/{TRASH}/{to}: {len(sizes)} files, {task_cleanup._mb(sum(sizes))}" for to, sizes in groups.items()]
+    lines += [f"    {count} files: {why}" for why, count in Counter(item.why for item in plan.goes.values()).most_common()]
     lines += [f"stays local/{TRASH}/{rel}: {why}" for rel, why in plan.stays.items()]
     if plan.waits:
         lines.append(f"{len(plan.waits)} files are not due; the first on {min(plan.waits.values())}, the last on {max(plan.waits.values())}")
