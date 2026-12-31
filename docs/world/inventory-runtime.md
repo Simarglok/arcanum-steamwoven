@@ -18,7 +18,7 @@ real-data test below.
 **Seed (baseline, not state).** The host attaches one `SessionMapInventorySeed` per loaded map with
 `AttachMapInventory(map, seed)`: every holder (container or NPC) with its list in serialized order, script attachment
 points, a non-null substitute-inventory handle and its life fact (`Dead`, set only when the host knows the NPC is
-dead), and every item with its facts (`SessionItemKind`: type, prototype, name class `OBJ_F_NAME`, description number;
+dead; it counts until the NPC has a life record, [R6904-1](../research/ledger/ARC-WORLD-6904.md)), and every item with its facts (`SessionItemKind`: type, prototype, name class `OBJ_F_NAME`, description number;
 weight, complexity, inventory location, quantity, script attachment points) and either a ground cell or exactly one
 listing holder. For the Crash Site the host builds it from the [T0 inventory view](area-inventory-view.md)
 (ARC-DATA-012) and life from the [step rules](area-step-assessment.md) (`CRITTER_DEAD` evidence); the viewer's

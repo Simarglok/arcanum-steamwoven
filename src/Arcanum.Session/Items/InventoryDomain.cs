@@ -157,17 +157,17 @@ internal sealed partial class InventoryDomain
     /// <summary>ARC-WORLD-083: the facts of an item in an NPC's added list, with its complexity and tracked units.</summary>
     internal SessionItemFacts AddedFacts(SessionMadeItem item) => WithAmmo(item.Entity, MadeFacts(item.Kind, AddedComplexity(item)));
 
-    /// <summary>The map's current inventory; an NPC holder is dead when its seed says so or <paramref name="killed"/> (the session's
-    /// life records, ARC-COMBAT-005) does. Ground items in seed order, then each spilled container's items at its cell (a container
+    /// <summary>The map's current inventory; an NPC holder is dead when <paramref name="dead"/> says so (its life record, or without
+    /// one what its seed says, which it is given). Ground items in seed order, then each spilled container's items at its cell (a container
     /// an attack broke holds nothing, ARC-COMBAT-008), then the NPC items a critical dropped at their cells (ARC-COMBAT-009,
     /// <paramref name="dropped"/>), which leave their holder's list, then the hero's items placed on this map (ARC-WORLD-059) in
     /// placing order.</summary>
-    internal SessionMapInventory View(SessionMapId map, Seed seed, Func<string, bool> killed, Func<string, CellCoord?> spilled,
+    internal SessionMapInventory View(SessionMapId map, Seed seed, Func<string, bool, bool> dead, Func<string, CellCoord?> spilled,
         Func<string, CellCoord?> dropped, Func<string, CellCoord?>? moved = null)
     {
         // ARC-WORLD-063: an item in a junk pile lies in the pile, not on the ground.
         var inPile = Objects.Piles.Where(pile => pile.Map == map).SelectMany(pile => pile.Items).Select(item => item.Entity).ToHashSet(StringComparer.Ordinal);
-        var inventory = WithPiled(map, seed, killed, spilled, dropped, moved);
+        var inventory = WithPiled(map, seed, dead, spilled, dropped, moved);
         var ground = inventory.Ground.ToDictionary(item => item.Item.Entity, StringComparer.Ordinal);
         return new(map, inventory.Ground.Where(item => !inPile.Contains(item.Item.Entity)).ToArray(), inventory.Holders.ToArray(),
             Objects.Piles.Where(pile => pile.Map == map).Select(pile => new SessionJunkPileInventory(pile.Entity, pile.Cell,
@@ -176,7 +176,7 @@ internal sealed partial class InventoryDomain
     }
 
     /// <summary>The map's inventory with every item on its ground, those in junk piles included (ARC-WORLD-063).</summary>
-    internal SessionMapInventory WithPiled(SessionMapId map, Seed seed, Func<string, bool> killed, Func<string, CellCoord?> spilled,
+    internal SessionMapInventory WithPiled(SessionMapId map, Seed seed, Func<string, bool, bool> dead, Func<string, CellCoord?> spilled,
         Func<string, CellCoord?> dropped, Func<string, CellCoord?>? moved = null) => new(map,
         // ARC-MAGIC-1230: a pushed item of the map's data lies on the cell the push left it on (the session's record), wherever its data puts it.
         seed.Source.Items.Where(item => item.Cell is not null && !Taken.Contains(item.Entity))
@@ -191,12 +191,12 @@ internal sealed partial class InventoryDomain
                 .Select(entity => new SessionGroundItem(new(entity, WithAmmo(entity, seed.Items[entity].Facts)), moved?.Invoke(entity) ?? dropped(entity)!.Value))))
             .Concat(Placed.Where(item => item.Map == map).Select(item => new SessionGroundItem(new(item.Entity, WithAmmo(item.Entity, MadeFacts(item.Kind, PlacedComplexity(item)))), item.Cell)))
             .ToArray(),
-        seed.Source.Holders.Select(holder => HolderView(seed, holder, killed, spilled, dropped)).ToArray());
+        seed.Source.Holders.Select(holder => HolderView(seed, holder, dead, spilled, dropped)).ToArray());
 
     /// <summary>One holder as the map's inventory lists it.</summary>
-    internal SessionHolderInventory HolderView(Seed seed, SessionSeedHolder holder, Func<string, bool> killed, Func<string, CellCoord?> spilled,
+    internal SessionHolderInventory HolderView(Seed seed, SessionSeedHolder holder, Func<string, bool, bool> dead, Func<string, CellCoord?> spilled,
         Func<string, CellCoord?> dropped) => new(holder.Entity, holder.Kind,
-            holder.Dead || holder.Kind == SessionHolderKind.Npc && killed(holder.Entity),
+            holder.Kind == SessionHolderKind.Npc ? dead(holder.Entity, holder.Dead) : holder.Dead,
             holder.Kind == SessionHolderKind.Container && spilled(holder.Entity) is not null ? Array.Empty<SessionInventoryItem>()
                 : Array.AsReadOnly(Current(seed, holder, dropped).ToArray()));
 

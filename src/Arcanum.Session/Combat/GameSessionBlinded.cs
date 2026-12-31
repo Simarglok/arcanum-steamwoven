@@ -30,7 +30,7 @@ public sealed partial class GameSessionOwner
         }
         if (target.Entity is not { } entity || !SessionValidation.Entity(entity)) return Reject(GameSessionFailure.InvalidLifeTarget);
         var recorded = _life.Critters.TryGetValue(entity, out var record);
-        var state = recorded ? record.State : target.Loaded;
+        var state = recorded ? record.State : LoadedLife(target);
         var changed = With(state, blinded);
         if (changed == state) return NoChange();
         if (!recorded && _life.Critters.Count >= _limits.MaxLifeRecords) return Reject(GameSessionFailure.BudgetExceeded);
