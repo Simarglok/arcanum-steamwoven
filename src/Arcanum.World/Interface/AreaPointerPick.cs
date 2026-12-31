@@ -14,7 +14,9 @@ public static class AreaPointerPick
     public const ulong HoverMask = 0x4;
 
     /// <summary>What a plain press, and the hover in combat mode, ask (0x551F80): any object but a wall. The bits that spare the followers and the dead are the pick's own (<see cref="AreaPickSparing"/>).</summary>
-    public const ulong PressMask = HoverMask | 0x200UL << 32;
+    public const ulong PressMask = HoverMask | NotAWall;
+
+    private const ulong NotAWall = 0x200UL << 32;
 
     /// <summary>
     /// The object the pointer names: <paramref name="found"/> when the target test passes it. With no picture under the pointer, and behind a refused body, the original looks for no other picture: it takes the first object of the
@@ -32,8 +34,8 @@ public static class AreaPointerPick
         if (session is null || map is null) return found;
         if (found is { } body)
         {
-            // Asked first, as nearly every body stands unhidden; what else the test refuses (destroyed, switched off) the view does not pick.
-            if (map.IdOf(body) is not { } id || (AreaObjectFlags.Of(session, id, 0u) & SpellTargetObject.DontDraw) == 0) return found;
+            // Asked first, as nearly every body stands unhidden and is no wall; what else the test refuses (destroyed, switched off) the view does not pick.
+            if (map.IdOf(body) is not { } id || (AreaObjectFlags.Of(session, id, 0u) & SpellTargetObject.DontDraw) == 0 && !((mask & NotAWall) != 0 && map.Row(id)?.Type == AreaHoverIndex.WallType)) return found;
             if (map.Object(id) is not { } candidate || Accepts(session, map, candidate, mask)) return found;
         }
         if (tile is not { } at) return null;

@@ -75,6 +75,10 @@ public sealed class AreaPointerPickTests
         AreaObjectKey? Pick(ulong mask) => AreaPointerPick.Settle(f.RowA.Key, f.Session, map, TileOfB, mask, _ => true);
         Assert.AreEqual(f.RowB.Key, Pick(AreaPointerPick.PressMask), "the mask of a press names no wall");
         Assert.AreEqual(wall.Key, Pick(AreaPointerPick.HoverMask), "the hover's mask has no such bit");
+        AreaObjectKey? On(ulong mask) => AreaPointerPick.Settle(wall.Key, f.Session, map, TileOfA, mask, _ => true);
+        Hide(f, f.A, false);
+        Assert.AreEqual(f.RowA.Key, On(AreaPointerPick.PressMask), "the picture of a wall leaves a press to the pointer's tile");
+        Assert.AreEqual(wall.Key, On(AreaPointerPick.HoverMask), "and the hover names it");
     }
 
     [TestMethod]

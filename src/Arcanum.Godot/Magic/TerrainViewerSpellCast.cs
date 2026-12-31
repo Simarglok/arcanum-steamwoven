@@ -488,8 +488,8 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>What the cursor would cast at under the screen point (ARC-MAGIC-021: the pick 0x4F28A0's order, SU15–SU19): the object
-    /// the screen pick finds there (seeing through what the mask spares), else the objects on the tile under the point (the hero
-    /// first, then the map's rows), else the tile; an object that fails stands for its own tile once more. Null when the cursor is
+    /// the screen pick finds there (seeing through what the mask spares), else the objects on the tile under the point (in the
+    /// order of its list, <see cref="AreaTileList"/>), else the tile; an object that fails stands for its own tile once more. Null when the cursor is
     /// closed or there is no cast host; with no tile under the point only the object is tried.</summary>
     private protected (string? Object, SpellLocation Tile, SpellTargetTest Test)? SpellTargetAt(Vector2 screen)
     {

@@ -126,8 +126,9 @@ public partial class TerrainViewerApp
         if (_readyArea is not { } area || _areaSession is not { } session || !AttackMapActive && !InventoryActive)
         {
             _groundStamp = null;
+            _unseenBodies.Clear();
             if (_groundBodies.Count == 0) return false;
-            _groundBodies = []; _groundOnly = []; _unseenBodies.Clear();
+            _groundBodies = []; _groundOnly = [];
             return true;
         }
         // The inventory host (its attached seeds), the kit's art and the object targets change without a session revision.
