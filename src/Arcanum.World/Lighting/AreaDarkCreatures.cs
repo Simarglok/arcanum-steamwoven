@@ -11,7 +11,7 @@ namespace Arcanum.World;
 public sealed class AreaDarkCreatures
 {
     private static readonly IReadOnlySet<AreaObjectKey> None = System.Collections.Frozen.FrozenSet<AreaObjectKey>.Empty;
-    private (WeakReference<AreaObjectTargets> Targets, WeakReference<GameSessionOwner> Session, SessionObjectStandingStamp Stamp, bool SavedOffShines)? _read;
+    private (WeakReference<AreaObjectTargets> Targets, SessionObjectStandingStamp Stamp, bool SavedOffShines)? _read;
     private IReadOnlySet<AreaObjectKey> _keys = None;
 
     /// <summary>The owners of <paramref name="lights"/> (<see cref="AreaLocalLighting.CritterLights"/> of the map <paramref name="targets"/> is of) that give no light now.</summary>
@@ -20,9 +20,8 @@ public sealed class AreaDarkCreatures
         ArgumentNullException.ThrowIfNull(lights);
         if (session is null || targets is null || lights.Count == 0) { _read = null; return _keys = None; }
         var stamp = session.ObjectStandingStamp;
-        if (_read is { } read && read.Stamp == stamp && read.SavedOffShines == savedOffShines && read.Targets.TryGetTarget(out var known) && ReferenceEquals(known, targets)
-            && read.Session.TryGetTarget(out var of) && ReferenceEquals(of, session)) return _keys;
-        _read = (new(targets), new(session), stamp, savedOffShines);
+        if (_read is { } read && read.Stamp == stamp && read.SavedOffShines == savedOffShines && read.Targets.TryGetTarget(out var known) && ReferenceEquals(known, targets)) return _keys;
+        _read = (new(targets), stamp, savedOffShines);
         HashSet<AreaObjectKey>? dark = null;
         foreach (var light in lights)
             if (targets.CreatureLightOut(session, light.Object, savedOffShines) == true) (dark ??= []).Add(light.Object);

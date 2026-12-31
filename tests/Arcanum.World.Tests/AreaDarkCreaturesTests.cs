@@ -68,20 +68,22 @@ public sealed class AreaDarkCreaturesTests
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
         var catalog = WorldCatalog.Open(stack);
-        AreaNumbers Read(WorldObject placed) => new(slot => (placed.Fields.TryGetValue(slot, out var own) ? own : placed.PrototypeNumber is { } number ? catalog.ReadPrototype(number).Prototype?.Fields.GetValueOrDefault(slot) : null)?.Number);
+        // The object flags, the primary light and the overlay lights' ART words, the instance's or the prototype's.
+        const int FlagsSlot = 12, ArtSlot = 13, OverlayArtSlot = 16;
+        static bool Lights(long? art) => art is { } value && unchecked((uint)value) != uint.MaxValue;
         var found = new List<string>(); var lit = 0;
         foreach (var map in catalog.Maps)
             foreach (var placed in map.SectorFiles.SelectMany(c => catalog.ReadSector(map, c).Sector?.Objects ?? []).Concat(catalog.ReadMobiles(map).Objects))
             {
                 if (placed.Type != ObjectLightReader.CritterType) continue;
-                var fields = Read(placed);
-                if (fields.Of(13) is not { } art || unchecked((uint)art) == uint.MaxValue) continue;
+                var prototype = placed.PrototypeNumber is { } number ? catalog.ReadPrototype(number).Prototype : null;
+                var overlays = (placed.Fields.TryGetValue(OverlayArtSlot, out var array) ? array : prototype?.Fields.GetValueOrDefault(OverlayArtSlot))?.Elements.Count(e => e.Words.Count > 0 && Lights(e.Words[0])) ?? 0;
+                long? Number(int slot) => (placed.Fields.TryGetValue(slot, out var own) ? own : prototype?.Fields.GetValueOrDefault(slot))?.Number;
+                if (!Lights(Number(ArtSlot)) && overlays == 0) continue;
                 lit++;
-                if (((fields.Of(ObjectFlags) ?? 0) & Off) != 0) found.Add($"{map.Name}:p{placed.PrototypeNumber}:light{fields.Of(12) ?? 0:X}");
+                if (((Number(ObjectFlags) ?? 0) & Off) != 0) found.Add($"{map.Name}:p{placed.PrototypeNumber}:light{Number(FlagsSlot) ?? 0:X}:overlays{overlays}");
             }
         Console.WriteLine($"ARC-RENDER-6816 lit={lit} off={string.Join(",", found.Order(StringComparer.Ordinal))}");
-        Assert.AreEqual("arcanum1-024-fixed:p27333:light0", string.Join(",", found));
+        Assert.AreEqual("arcanum1-024-fixed:p27333:light0:overlays0", string.Join(",", found));
     }
-
-    private readonly record struct AreaNumbers(Func<int, long?> Of);
 }

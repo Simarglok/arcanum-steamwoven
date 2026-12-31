@@ -613,8 +613,8 @@ public readonly record struct ScrCreateRequest(int Prototype, ScrObjectRef Near)
 /// <summary>ARC-WORLD-114: what a toggle-state (56) or kill (58) action asks of one object (ledger SU6, PM1).</summary>
 public enum ScrObjectStateChange
 {
-    /// <summary>Toggle state (56): the object flag "off" (0x2) is flipped by the raw field writes (0x4EFEE0, 0x4EFF50), not the
-    /// object flag setter (0x43D0E0), so the object's lights are left as they are.</summary>
+    /// <summary>Toggle state (56): the object flag "off" (0x2) is flipped through the object flag setters (0x43D280 and
+    /// 0x43D0E0, by way of 0x4EFEE0 and 0x4EFF50), so the object's lights go off and on with it (ledger PM2, R6816-2).</summary>
     ToggleOff,
     /// <summary>Kill (58): a death with no killer (0x45D900).</summary>
     Kill,

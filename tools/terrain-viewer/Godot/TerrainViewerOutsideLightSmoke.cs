@@ -79,11 +79,14 @@ public partial class ViewerToolsApp
         try
         {
             SetWispGlow(true); AreaRelight.SetMode(AreaRelight.Mode.NightAdd);
-            // The one creature the map data stores switched off with a light (a generator's template), in its own window: its light burns in the Original rules alone (ledger R6816-1).
+            // The one creature the map data stores switched off with a light (a generator's template), in its own window (its copies may stand beside it): its light burns in the Original rules alone (ledger R6816-1).
             var template = new CellCoord(75606, 93720);
             await Land(template.X >> 6, template.Y >> 6);
-            var off = AreaAiHostNow()!.Scene.Npcs.Single(n => n.Row.PrototypeNumber == 27333 && n.Origin == template);
+            var off = AreaAiHostNow()!.Scene.Npcs.Single(n => n.Row.PrototypeNumber == 27333 && n.Origin == template && !n.Entity.StartsWith(Arcanum.Session.SessionCreatedObject.CritterPrefix, StringComparison.Ordinal));
             Require(AreaAiHostNow()!.Gone(off.Entity), "the template is switched off");
+            // The copies it made have lights of their own: they are taken away, so what is left on the ground is the template's.
+            foreach (var copy in AreaAiHostNow()!.CreatedLit())
+                Require(_areaSession!.DestroyCreatedObject(_areaSession.Version, copy.Entity).Disposition == Arcanum.Session.GameSessionDisposition.Changed, "a copy is taken away");
             foreach (var (rules, expected) in new[] { (Arcanum.Session.RuleMode.Original, 1), (Arcanum.Session.RuleMode.Steamwoven, 0) })
             {
                 var chosen = _areaSession!.Rules.Mode;
