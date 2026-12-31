@@ -137,8 +137,8 @@ no such number, so it answers nothing under the Original rules (`InterfaceRulePr
   (`AoE_SF:`): Call Winds harms a Body of Air alone, and Squall of Ice does its second harm of each upkeep to a Body of Fire alone.
 - **In words, not as a number:** the full and the death flag, a raise, and an amount from 10000 up, by which the data means "all of
   it" (Disintegrate 30000, the cures of all poison 32000). The installed Quench Life (59) has neither flag: it is a scaled 50 to 100.
-- **Nothing** is told for a Damage component without an amount (Disarm, Stun), nor for a spell that harms by other means: a
-  summoned creature, a wall, an effect, a push (Call Winds).
+- **No amount** is told for a Damage component without one (Disarm, Stun), nor for a spell that harms by other means. What it tells
+  instead (effects, a creature, cost, upkeep, area), spell by spell: [what a spell tells](spell-amounts.md).
 - **What it leaves out:** the target's resistance and saving throw. The difficulty's share of hit-point damage (DH6) is told beside the number.
 
 `SpellAmountText` (Presentation) has the words for every screen; the gamepad's page of spells shows them. `SessionSpellAmountTests`

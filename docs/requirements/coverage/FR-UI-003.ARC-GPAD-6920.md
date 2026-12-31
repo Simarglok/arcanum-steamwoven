@@ -1,6 +1,6 @@
 # [FR-UI-003](FR-UI-003.md), ARC-GPAD-6920
 
-The gamepad's page of spells tells what a spell harms or heals now, its range, its kind, its upkeep and whether it falls on an area (`SpellAmountText`); a kill is told in words.
+The gamepad's page of spells tells what a spell harms or heals now, the most it can become, its kind and its upkeep (`SpellAmountText`); a kill is told in words.
 
 ## Left
 

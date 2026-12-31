@@ -90,7 +90,7 @@ public sealed class SessionSpellAmountTests
         var (owner, caster) = Session(more);
         using var _ = owner;
         var before = (owner.Version, owner.QueryRandom(), caster.Log.Count);
-        var told = caster.ForecastAmounts(90, item is not null)!;
+        var told = caster.ForecastAmounts(90, item)!;
         Assert.AreEqual(before, (owner.Version, owner.QueryRandom(), caster.Log.Count));
         var part = told.Parts.Single();
         var aptitude = caster.RunObject(Hero)!.Aptitude;
@@ -101,13 +101,13 @@ public sealed class SessionSpellAmountTests
 
     /// <summary>Owner, 2026-12-31: the values follow the hero's present stats. Nothing is kept between two questions.</summary>
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void The_amount_follows_the_heros_stats_from_one_question_to_the_next(bool fromItem)
+    [DataRow(null)]
+    [DataRow(Wand)]
+    public void The_amount_follows_the_heros_stats_from_one_question_to_the_next(string? item)
     {
         var (owner, caster) = Session(40);
         using var _ = owner;
-        int Now() { var part = caster.ForecastAmounts(90, fromItem)!.Parts.Single(); Assert.AreEqual(1 + Math.Max(0, caster.RunObject(Hero)!.Aptitude) / 10, part.Least); return part.Least; }
+        int Now() { var part = caster.ForecastAmounts(90, item)!.Parts.Single(); Assert.AreEqual(1 + Math.Max(0, caster.RunObject(Hero)!.Aptitude) / 10, part.Least); return part.Least; }
         var before = Now();
         // What a worn technological thing does to him: its effect adds technology, which takes aptitude for magick.
         Assert.AreEqual(GameSessionDisposition.Changed, owner.AddHeroEffect(owner.Version, new(58, [new(EffectAttributeKind.Stat, 23, EffectChangeOperator.Add, 4)]), EffectCause.Item).Disposition);
@@ -131,7 +131,7 @@ public sealed class SessionSpellAmountTests
         var plain = caster.ForecastAmounts(90)!.Parts[0].Least;
         owner.GrantHeroFatePoint(owner.Version);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.ArmHeroFate(owner.Version, FateKind.SpellAtMaximum).Disposition);
-        var told = caster.ForecastAmounts(90, item is not null)!.Parts[0].Least;
+        var told = caster.ForecastAmounts(90, item)!.Parts[0].Least;
         Assert.AreEqual(item is null ? 11 : plain, told);
         Assert.AreNotEqual(11, plain);
         Assert.IsTrue(owner.HeroFateArmed(FateKind.SpellAtMaximum), "the telling leaves it armed");
@@ -145,8 +145,11 @@ public sealed class SessionSpellAmountTests
         var (owner, caster) = Session(0);
         using var _ = owner;
         Assert.IsNull(caster.ForecastAmounts(91), "no such spell");
+        Assert.IsNull(caster.ForecastAmounts(90, "nobody's"), "no such item");
+        Assert.AreEqual((int?)1, caster.ForecastCost(90));
         owner.SelectRules(RuleMode.Original);
         Assert.IsNull(caster.ForecastAmounts(90));
+        Assert.IsNull(caster.ForecastCost(90));
     }
 
     [TestMethod]
@@ -157,12 +160,12 @@ public sealed class SessionSpellAmountTests
             Damage(SpellAction.End, 0, 0, 0, SpellDamageFlags.Death), Damage(SpellAction.Maintain, 1, 2, 6, 0), Damage(SpellAction.Begin, 4, 3, 5, 0),
             Damage(SpellAction.Begin, 0, 0, 0, SpellDamageFlags.Stunned), new(SpellAction.Callback, SpellComponentType.Heal, plain, 0, 0x2000, new DamageData(0, 4, 4, 0))])
             with { ItemTriggers = triggers, MaintainPeriod = 10, Areas = [new(0x50, 0, 0, 2, -1), new(0x40, 0, 0, 0, -1), new(0x40, 0, 0, 0, -1), plain, plain] });
-        var caster = new SpellRunObject("mage", SpellObjectFacts.PcType, 50);
-        var told = SpellAmountForecast.Of(Of(0x2000), caster, GameDifficulty.Hard)!;
+        var caster = Mage(50);
+        var told = SpellAmountForecast.Of(Of(0x2000), caster, GameDifficulty.Hard);
         CollectionAssert.AreEqual(new[] { (SpellAmountTime.AtOnce, 4, SpellAmountReach.Area, 3, 5), (SpellAmountTime.Upkeep, 1, SpellAmountReach.Target, 2, 6), (SpellAmountTime.End, 0, SpellAmountReach.Target, 0, 0) },
             told.Parts.AsEnumerable().Select(part => (part.Time, part.DamageType, part.Reach, part.Least, part.Most)).ToArray());
         Assert.AreEqual((SpellAmountWhole.All, 10, GameDifficulty.Hard), (told.Parts[2].Whole, told.UpkeepPeriod, told.Difficulty));
-        Assert.IsTrue(SpellAmountForecast.Of(Of(0), caster, GameDifficulty.Normal)!.Parts.Any(part => part.Heals), "without triggers of the record nothing waits");
+        Assert.IsTrue(SpellAmountForecast.Of(Of(0), caster, GameDifficulty.Normal).Parts.Any(part => part.Heals), "without triggers of the record nothing waits");
     }
 
     [TestMethod]
@@ -170,13 +173,15 @@ public sealed class SessionSpellAmountTests
     {
         SessionSpellRecord Of(ulong action, SpellArea component) => SessionSpellRecords.Translate(Record(components: [new(SpellAction.Begin, SpellComponentType.Damage, component, 0, 0, new DamageData(0, 5, 5, 0))])
             with { ItemTriggers = 0, MaintainPeriod = 0, Areas = [.. Enumerable.Repeat(new SpellArea(action, 0, 0, 2, -1), 5)] });
-        SpellAmountForecast? Told(ulong action, SpellArea component) => SpellAmountForecast.Of(Of(action, component), new("mage", SpellObjectFacts.PcType, 50), GameDifficulty.Normal);
-        Assert.IsNull(Told(0x50, new(0x40, 0x4, 0, 0, -1)), "only a target with this spell flag is harmed, so nothing is told");
-        Assert.AreEqual(SpellAmountReach.Area, Told(0x50, new(0x40, 0, 0x4, 0, -1))!.Parts.Single().Reach, "one with the flag is spared, the others are not");
-        Assert.AreEqual(SpellAmountReach.AreaSparingParty, Told(0x50 | SpellTargetRules.NonParty, new(0x40, 0, 0, 0, -1))!.Parts.Single().Reach);
-        Assert.AreEqual(SpellAmountReach.AreaSparingParty, Told(0x50, new(0x40 | SpellTargetRules.NonParty, 0, 0, 0, -1))!.Parts.Single().Reach);
-        Assert.AreEqual(SpellAmountReach.Party, Told(0x45 | SpellTargetRules.SourceParty, new(0x40, 0, 0, 0, -1))!.Parts.Single().Reach);
+        SpellAmountForecast Told(ulong action, SpellArea component) => SpellAmountForecast.Of(Of(action, component), Mage(50), GameDifficulty.Normal);
+        Assert.IsEmpty(Told(0x50, new(0x40, 0x4, 0, 0, -1)).Parts, "only a target with this spell flag is harmed, so nothing is told");
+        Assert.AreEqual(SpellAmountReach.Area, Told(0x50, new(0x40, 0, 0x4, 0, -1)).Parts.Single().Reach, "one with the flag is spared, the others are not");
+        Assert.AreEqual(SpellAmountReach.AreaSparingParty, Told(0x50 | SpellTargetRules.NonParty, new(0x40, 0, 0, 0, -1)).Parts.Single().Reach);
+        Assert.AreEqual(SpellAmountReach.AreaSparingParty, Told(0x50, new(0x40 | SpellTargetRules.NonParty, 0, 0, 0, -1)).Parts.Single().Reach);
+        Assert.AreEqual(SpellAmountReach.Party, Told(0x45 | SpellTargetRules.SourceParty, new(0x40, 0, 0, 0, -1)).Parts.Single().Reach);
     }
+
+    private static SpellForecastCaster Mage(int aptitude) => new(new("mage", SpellObjectFacts.PcType, aptitude), new(true, 0, SpellBookRules.NoMastery));
 
     private static SessionSpellRecord[] Installed()
     {
@@ -232,13 +237,12 @@ public sealed class SessionSpellAmountTests
     [TestMethod, TestCategory("RealData")]
     public void The_installed_spells_that_tell_an_amount()
     {
-        var mage = new SpellRunObject("mage", SpellObjectFacts.PcType, 50);
-        var told = Installed().Take(SpellRecord.CollegeSpells).Select(record => (record.Data.Number, Told: SpellAmountForecast.Of(record, mage, GameDifficulty.Normal))).Where(spell => spell.Told is not null).ToArray();
+        var told = Installed().Take(SpellRecord.CollegeSpells).Select(record => (record.Data.Number, Told: SpellAmountForecast.Of(record, Mage(50), GameDifficulty.Normal))).Where(spell => spell.Told.Parts.Length > 0).ToArray();
         CollectionAssert.AreEqual(new[] { 11, 16, 22, 27, 31, 33, 34, 54, 55, 58, 59, 60, 61, 62, 64 }, told.Select(spell => spell.Number).ToArray());
-        CollectionAssert.AreEqual(new[] { 34, 58, 64 }, told.Where(spell => spell.Told!.Parts.All(part => part.Whole != SpellAmountWhole.None)).Select(spell => spell.Number).ToArray(), "Disintegrate, Create Undead, Resurrect");
-        CollectionAssert.AreEqual(new[] { 11, 22, 27, 31 }, told.Where(spell => spell.Told!.Parts.All(part => part.Reach == SpellAmountReach.AreaSparingParty)).Select(spell => spell.Number).ToArray(), "the spells of an area, which spare the party");
-        CollectionAssert.AreEqual(new[] { 54 }, told.Where(spell => spell.Told!.Parts.Any(part => part.Reach is SpellAmountReach.Party or SpellAmountReach.Area)).Select(spell => spell.Number).ToArray(), "Regenerate heals the party");
-        CollectionAssert.AreEqual(new[] { (1, 1) }, told.Single(spell => spell.Number == 27).Told!.Parts.Where(part => part.Time == SpellAmountTime.Upkeep).Select(part => (part.Least, part.Most)).ToArray(), "Squall of Ice harms more only a Body of Fire");
-        CollectionAssert.AreEqual(new[] { 11, 27, 54 }, told.Where(spell => spell.Told!.Parts.Any(part => part.Time == SpellAmountTime.Upkeep)).Select(spell => spell.Number).ToArray());
+        CollectionAssert.AreEqual(new[] { 34, 58, 64 }, told.Where(spell => spell.Told.Parts.All(part => part.Whole != SpellAmountWhole.None)).Select(spell => spell.Number).ToArray(), "Disintegrate, Create Undead, Resurrect");
+        CollectionAssert.AreEqual(new[] { 11, 22, 27, 31 }, told.Where(spell => spell.Told.Parts.All(part => part.Reach == SpellAmountReach.AreaSparingParty)).Select(spell => spell.Number).ToArray(), "the spells of an area, which spare the party");
+        CollectionAssert.AreEqual(new[] { 54 }, told.Where(spell => spell.Told.Parts.Any(part => part.Reach is SpellAmountReach.Party or SpellAmountReach.Area)).Select(spell => spell.Number).ToArray(), "Regenerate heals the party");
+        CollectionAssert.AreEqual(new[] { (1, 1) }, told.Single(spell => spell.Number == 27).Told.Parts.Where(part => part.Time == SpellAmountTime.Upkeep).Select(part => (part.Least, part.Most)).ToArray(), "Squall of Ice harms more only a Body of Fire");
+        CollectionAssert.AreEqual(new[] { 11, 27, 54 }, told.Where(spell => spell.Told.Parts.Any(part => part.Time == SpellAmountTime.Upkeep)).Select(spell => spell.Number).ToArray());
     }
 }

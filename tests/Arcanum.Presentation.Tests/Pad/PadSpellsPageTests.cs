@@ -1,5 +1,7 @@
+using Arcanum.Data.Characters;
 using Arcanum.Data.Content;
 using Arcanum.Data.Magic;
+using Arcanum.Data.Messages;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
@@ -42,6 +44,10 @@ public sealed class PadSpellsPageTests
         public string Picture(int spell) => $"icon {spell}";
         public Func<int, bool, SpellAmountForecast?> Tells { get; set; } = (_, _) => null;
         public SpellAmountForecast? Amounts(int spell, bool held) => Tells(spell, held);
+        public int? Fatigue { get; set; }
+        public int? Cost(int spell) => Fatigue;
+        public string? Creature(int prototype) => Names(prototype);
+        public Func<int, string?> Names { get; set; } = prototype => $"Creature {prototype}";
         public int CastPoints => 4;
         public bool Locked { get; set; }
         public string? Cast(int spell) { Asked.Add($"cast {spell}, page {(Game.Pane ? "open" : "closed")}"); return Refuses; }
@@ -235,26 +241,40 @@ public sealed class PadSpellsPageTests
     public void A_spell_tells_what_it_does_now_also_one_not_learned_and_one_of_the_held_thing()
     {
         SpellAmountForecast Harm(int now) => new([new(false, 0, SpellAmountWhole.None, now, now, 3, 40)], 0, Arcanum.Simulation.Combat.GameDifficulty.Normal);
+        SpellAmountForecast Own(int now) => Harm(now) with { Price = new(1, 0, true) };
         var play = new Play(mage =>
         {
-            mage.Tells = (spell, held) => held ? Harm(9) : spell is 15 or 19 ? Harm(21) : null;
+            mage.Tells = (spell, held) => held ? Own(9) : spell is 15 or 19 ? Harm(21) : null;
             mage.Held = new("Staff", "3 charges", [new(0, 55, "Own", true, "icon 55"), new(1, 56, "By itself", false, "icon 56")]);
         });
         string[] Facts() => [.. play.Page.Elements().Where(element => element.Id.StartsWith("fact ", StringComparison.Ordinal)).Select(element => element.Text + (element.Detail.Length > 0 ? ": " + element.Detail : ""))];
         void At(string focus) { play.Stack.SetFocus(focus); play.Pad.Wait(.02); }
         At("spell 15");
-        CollectionAssert.IsSubsetOf(new[] { "Damage: 21 of 3 to 40", SpellAmountText.Resistance }, Facts());
+        CollectionAssert.IsSubsetOf(new[] { "Damage: 21 (max 40)" }, Facts());
         play.Mage.Tells = (spell, held) => Harm(held ? 9 : 14);
-        CollectionAssert.Contains(Facts(), "Damage: 14 of 3 to 40", "the open page asks anew each time it is drawn");
-        play.Mage.Tells = (spell, held) => held ? Harm(9) : spell is 15 or 19 ? Harm(21) : null;
+        CollectionAssert.Contains(Facts(), "Damage: 14 (max 40)", "the open page asks anew each time it is drawn");
+        play.Mage.Tells = (spell, held) => held ? Own(9) : spell is 15 or 19 ? Harm(21) : null;
         At("spell 19");
-        CollectionAssert.AreEqual(new[] { "Not learned: learn it on the page Character", "Damage: 21 of 3 to 40", SpellAmountText.Resistance }, Facts().Take(3).ToArray());
+        CollectionAssert.AreEqual(new[] { "Not learned: learn it on the page Character", "Damage: 21 (max 40)" }, Facts().Take(2).ToArray());
         At("spell 16");
         Assert.IsFalse(Facts().Any(fact => fact.StartsWith("Damage", StringComparison.Ordinal)));
         At("held 0");
-        CollectionAssert.AreEqual(new[] { "Left: 3 charges", "Damage: 9 of 3 to 40", SpellAmountText.Resistance, "In a turn: 4 points" }, Facts());
+        CollectionAssert.AreEqual(new[] { "Left: 3 charges", "Damage: 9 (max 40)", "Cost: 1 charge", "In a turn: 4 points" }, Facts());
         At("held 1");
         CollectionAssert.AreEqual(new[] { "Left: 3 charges" }, Facts(), "one that acts by itself is not cast from here");
+    }
+
+    [TestMethod]
+    public void The_cost_is_what_the_cast_takes_in_the_list_and_beside_it_and_the_effects_stand_before_it()
+    {
+        var play = new Play(mage =>
+        {
+            mage.Fatigue = 3;
+            mage.Tells = (_, _) => new([], 20, Arcanum.Simulation.Combat.GameDifficulty.Normal) { Effects = [new(EffectAttributeKind.Stat, 10, EffectChangeOperator.Add, 10, 10)], Price = new(3, 1, false), Summons = new(7, 8) };
+        });
+        CollectionAssert.AreEqual(new[] { "College 4 spell 1/3 fatigue", "College 4 spell 2/3 fatigue" }, play.List("spells").Take(2).ToArray());
+        CollectionAssert.AreEqual(new[] { "Armor class: +10", "Brings: Creature 7", "At best: Creature 8", "Cost: 3 fatigue", "While kept up: 1 in 20 seconds", "In a turn: 4 points" },
+            play.Page.Elements().Where(element => element.Id.StartsWith("fact ", StringComparison.Ordinal)).Select(element => $"{element.Text}: {element.Detail}").ToArray());
     }
 
     [TestMethod]
@@ -356,12 +376,15 @@ public sealed class PadSpellsPageTests
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
         var data = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original).Data!;
         var (faults, texts) = (new List<string>(), 0);
-        // The hard game has the most lines, and the caster's aptitude the widest numbers.
-        var caster = new SpellRunObject("mage", SpellObjectFacts.PcType, 99);
+        // The hard game has the most lines, and the caster's aptitude the widest numbers. The creatures have their own names.
+        var effects = MesFile.Parse(stack.Read(ContentPhase.Candidate(stack.Resolve("rules/effect.mes"), ContentLoadPhase.GameStart)!).Bytes!).File!;
+        var (prototypes, descriptions, names) = (ContentPrototypes.Open(stack), ObjectDescriptionCatalog.Load(stack).Catalog!, new AreaCreatureNames());
+        SpellForecastCaster Caster(int mastered) => new(new("mage", SpellObjectFacts.PcType, 99), new(true, SpellCostRules.DwarfRace, mastered), number => EffectRules.ReadLoaded(effects, null, number) is { } rule ? SessionEffectDefinition.FromRule(rule) : null,
+            file => names.Of(prototypes.Read, descriptions, file) is null ? null : new(SessionSpellCaster.CritterObjectType, 0));
         foreach (var rank in new[] { 0, SpellBookRules.Ranks })
             for (var college = 0; college < SpellBookRules.Colleges; college++)
             {
-                var play = new Play(mage => { (mage.Data, mage.College, mage.Mastered) = (data, college, rank > 0); mage.Ranks[college] = rank; mage.Tells = (spell, _) => SpellAmountForecast.Of(SessionSpellRecords.Translate(data.Records[spell]), caster, Arcanum.Simulation.Combat.GameDifficulty.Hard); });
+                var play = new Play(mage => { (mage.Data, mage.College, mage.Mastered) = (data, college, rank > 0); mage.Ranks[college] = rank; mage.Names = file => names.Of(prototypes.Read, descriptions, file); mage.Tells = (spell, _) => SpellAmountForecast.Of(SessionSpellRecords.Translate(data.Records[spell]), Caster(rank > 0 ? college : SpellBookRules.NoMastery), Arcanum.Simulation.Combat.GameDifficulty.Hard); });
                 for (var kept = 0; rank > 0 && kept < SpellBookRules.Ranks; kept++) play.Mage.Keep(kept, college * SpellBookRules.Ranks + kept);
                 foreach (var focus in Enumerable.Range(college * SpellBookRules.Ranks, SpellBookRules.Ranks).Select(spell => $"spell {spell}").Append($"college {college}"))
                 {

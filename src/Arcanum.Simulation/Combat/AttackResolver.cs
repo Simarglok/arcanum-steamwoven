@@ -413,17 +413,7 @@ public static class AttackResolver
             }
             rolled = rolled.With(type, value);
         }
-        if (weapon.Kind == WeaponKind.Unarmed)
-        {
-            rolled = attacker.UnarmedBodySpell switch
-            {
-                UnarmedBodySpell.BodyOfEarth => rolled with { Normal = rolled.Normal + 5 },
-                UnarmedBodySpell.BodyOfFire => rolled with { Fire = rolled.Fire + 15 },
-                UnarmedBodySpell.BodyOfWater => rolled with { Fatigue = rolled.Fatigue + 15 },
-                UnarmedBodySpell.HardenedHands => rolled with { Normal = rolled.Normal + 2 },
-                _ => rolled,
-            };
-        }
+        if (weapon.Kind == WeaponKind.Unarmed && UnarmedBodyRules.Bonus(attacker.UnarmedBodySpell) is { } body) rolled = rolled.With(body.Type, rolled[body.Type] + body.Points);
 
         return Step(recipientRole, recipient, recipientKind, rolled, weapon, attacker.IsPc, request.Difficulty, crit,
             critical && recipientIsCritter
