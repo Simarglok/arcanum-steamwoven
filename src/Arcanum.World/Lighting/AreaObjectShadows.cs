@@ -102,7 +102,7 @@ public sealed class AreaObjectShadows
     private readonly List<AreaShadowLight> _lights = [];
     private readonly List<AreaShadow> _shadows = [];
 
-    /// <summary>Forgets every critter: another map is shown.</summary>
+    /// <summary>Forgets every critter: another map is shown. Not at the move of a map's window, over which a hidden critter keeps its shadow.</summary>
     public void Clear() => _last.Clear();
 
     /// <summary>The shadows of <paramref name="bodies"/> (upright critters, in the order they are drawn, as they are drawn) that meet <paramref name="view"/>.</summary>
@@ -134,7 +134,7 @@ public sealed class AreaObjectShadows
                 var shadow = _shadows[i];
                 var frame = settings.Art.Frame(subject.ArtNumber, shadow.Rotation, shadow.Distance);
                 var place = Place(frame.Visual, x, y, subject.Scale, shrunk);
-                var kept = last is not null && i < last.Count && last[i].Command is var old && old.Visual == frame.Visual.Key && old.Destination == place ? old : null;
+                var kept = last is not null && i < last.Count && last[i].Command is var old && old.Visual == frame.Visual.Key && old.Destination == place && (old.MapX, old.MapY) == (body.MapX, body.MapY) ? old : null;
                 var command = kept ?? new AreaDrawCommand(frame.Visual.Key, AreaFrameKey.From(frame.Visual), null, new(0, 0, frame.Visual.Width, frame.Visual.Height), place, false, false, 3, body.MapX, body.MapY, 0, 0, 255, false)
                 { ArtClass = 9, Subtract = true, Unlit = true, PartOwner = key, PartSlot = i };
                 next.Add((shadow, command));

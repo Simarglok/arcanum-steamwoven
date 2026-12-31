@@ -63,7 +63,11 @@ public partial class TerrainCanvas
         _areaShadowSeal.Cover(cover);
     }
 
-    private void ClearShadows() { _areaShadowsOf.Clear(); _areaShadowDraws = []; _areaShadowSeal?.Cover(default); }
+    // What each critter was last drawn with stays: a map window's move clears the scene as well, and a hidden critter keeps its shadow over it.
+    private void ClearShadows() { _areaShadowDraws = []; _areaShadowSeal?.Cover(default); }
+
+    /// <summary>Another map or another game follows: no critter keeps a shadow from before.</summary>
+    internal void ForgetShadows() => _areaShadowsOf.Clear();
 }
 
 /// <summary>The subtracting blend takes the picture's alpha off the screen's too, so a capture of the screen (a save's preview, a bug report) would have holes where the shadows are. This adds the alpha back and no colour.</summary>

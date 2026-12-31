@@ -370,7 +370,7 @@ public partial class TerrainViewerApp : Node
         RetireAreaOverview();
         ClearReadyMetrics();
         lap.Step("canvas");
-        _canvas!.ClearScene();
+        _canvas!.ClearScene(); if (!windowMove) _canvas.ForgetShadows();
         lap.Step("art");
         _hoverRing.RetireHoverRing(); _pad.LeaveMap(windowMove);
         RetireSceneryArt();

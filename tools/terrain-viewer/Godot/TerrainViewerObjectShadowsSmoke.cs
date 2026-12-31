@@ -141,6 +141,7 @@ public partial class ViewerToolsApp
             Require(away > 0, "a lamp near the start casts a shadow of the hero away from itself");
             GD.Print($"{ObjectShadowsCode} object-shadows night shadows={lit} away={away}");
             if (capture is { Length: > 0 }) await Crowd();
+            await WindowMoves();
             GD.Print($"{ObjectShadowsCode} native-smoke object-shadows PASS map={_readyMapName} pixels={taken} critters={others} night={lit}");
         }
         finally
@@ -171,6 +172,30 @@ public partial class ViewerToolsApp
                     if (Near(was.R, now.R) && Near(was.G, now.G) && Near(was.B, now.B)) taken++; else off++;
                 }
             return (taken, off);
+        }
+
+        // The map's window moves on by a sector and back while the hero is hidden: under the Original rules he keeps the shadow he had. The last check, since the scene is another one after it.
+        async Task WindowMoves()
+        {
+            if (_mapWindowCentre is not { } centre) return;
+            await Stand(home);
+            session.SelectRules(RuleMode.Original); await Settle();
+            PaletteProwlToggle(); await Settle();
+            var grey = Hero().Single().Grey;
+            // One sector on; the client brings the window back to the hero's own by itself, else the stage does.
+            var scene = _readyArea; var moves = 0;
+            foreach (var next in new[] { new Arcanum.Data.Area.AreaSectorCoordinate(centre.X + 1, centre.Y), centre })
+            {
+                var grid = (AreaGridSession)_worldActor.Session!;
+                if (_mapWindowCentre != next) BeginMapStream(grid, grid.Chart.ToWorld(grid.State.CommittedCell), next);
+                for (long until = 0; MapStreamInFlight && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (!ReferenceEquals(scene, _readyArea)) { moves++; scene = _readyArea; }
+                map = _mapTransfers!.Map; _camera!.ResetWorld(WorldAnchor, WorldViewport, 1); await Settle();
+                Require(session.IsConcealed(SessionCombatant.Hero) && Hero().Length == 1 && Hero()[0].Grey == grey, $"the hidden hero keeps his shadow when the window moves: {Hero().Length} {_mapStreamStatus}");
+            }
+            Require(moves > 0 && _mapWindowCentre == centre && !MapStreamInFlight, $"the window moved and came back to {centre}: {moves} {_mapWindowCentre} {_mapStreamStatus}");
+            PaletteProwlToggle();
+            GD.Print($"{ObjectShadowsCode} object-shadows window-moves={moves}");
         }
 
         // Some cells of a walk: at each picture the round shadow lies under the hero's body, away from where it began.
