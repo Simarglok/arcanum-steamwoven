@@ -44,7 +44,7 @@ The quantity window asks in barter and for junk piles, a worn item can be staked
 
 All 114 HD town maps of the Arcanum module draw at least 98 % of what the original's tiles draw; two interiors are captured without their roofs ([ARC-RENDER-6765](../../rendering/hd-world-town-map.md#rooms-under-closed-roofs-arc-render-6765)).
 
-The character sheet shows a companion without its name and without its armour's resistances ([#6867](https://github.com/Simarglok/arcanum-steamwoven/issues/6867), [#6865](https://github.com/Simarglok/arcanum-steamwoven/issues/6865)).
+The character sheet of an NPC (a companion, a dialog's speaker, a target of Read Aura) has not its known name, leaves out its armour's resistances and does not interrupt what it does ([#6867](https://github.com/Simarglok/arcanum-steamwoven/issues/6867), [#6865](https://github.com/Simarglok/arcanum-steamwoven/issues/6865), [#6868](https://github.com/Simarglok/arcanum-steamwoven/issues/6868)).
 
 The follower panel forgets after a restart whether it was hidden and how far it was scrolled (no issue, FP2).
 
