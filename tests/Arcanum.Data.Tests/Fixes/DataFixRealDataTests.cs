@@ -98,4 +98,56 @@ public sealed class DataFixRealDataTests
                         CollectionAssert.AreEqual(before.Fields[field].Bytes.ToArray(), after.Fields[field].Bytes.ToArray(), $"{before.Id} field {field}");
         }
     }
+
+    // ARC-SCRIPT-6942 (DF11)
+    [TestMethod, TestCategory("RealData")]
+    public void No_master_gives_the_medallion_without_the_five_spells_of_the_college_in_both_modes()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the opt-in data fix check; this is not a synthetic pass.");
+        using var content = ScriptContent.Open(ContentMountPlan.Discover(root).Plan!).Content!;
+        static string Text(DlgField field) => System.Text.Encoding.Latin1.GetString(field.Bytes.ToArray());
+        for (var college = 0; college < 16; college++)
+        {
+            var asked = $"sc{college} 5";
+            // Whether a record that gives the medallion is reached from the start of the talk without a reply that asks for the five spells.
+            bool Trap(DlgDocument document)
+            {
+                var gives = document.Records.Where(r => Text(r.Action).Split(',').Any(a => System.Text.RegularExpressions.Regex.IsMatch(a.Trim(), $@"^in\s*-?{2832 + college}$"))).Select(r => r.Id).ToHashSet();
+                Assert.IsTrue(gives.Count > 0, $"college {college}: the medallion is given");
+                var records = document.Records.ToArray();
+                // A record no reply names is an opening line of the talk.
+                var named = records.Where(r => r.ResponseValue is > 0).Select(r => r.ResponseValue!.Value).ToHashSet();
+                var open = new Queue<int>(records.Where(r => r.Role == DlgRecordRole.Npc && !named.Contains(r.Id)).Select(r => r.Id));
+                var seen = open.ToHashSet();
+                while (open.TryDequeue(out var line))
+                {
+                    if (gives.Contains(line)) return true;
+                    // The replies of a line are the player records that follow it.
+                    foreach (var reply in records.SkipWhile(r => r.Id != line).Skip(1).TakeWhile(r => r.Role == DlgRecordRole.Player))
+                    {
+                        if (Text(reply.Condition).Contains(asked, StringComparison.Ordinal)) continue;
+                        if (gives.Contains(reply.Id)) return true;
+                        if (reply.ResponseValue is > 0 and var next && seen.Add(next)) open.Enqueue(next);
+                    }
+                }
+                return false;
+            }
+            var stored = content.Dialog(1970 + college).Document!;
+            Assert.IsTrue(Trap(stored), $"college {college}: the installed dialog still holds the gap");
+            foreach (var profile in DataFixProfile.All)
+            {
+                var read = content.Dialog(1970 + college, profile);
+                Assert.IsTrue(read.Fixes.Count > 0 && read.Fixes.All(a => a is { Fix.LedgerId: "DF11", Outcome: DlgFixOutcome.Applied }), $"college {college} {profile.Name}");
+                Assert.IsFalse(Trap(read.Document!), $"college {college} {profile.Name}");
+                // The dumb replies (a negative intelligence) lead to no offer.
+                Assert.IsTrue(read.Document!.Records.Where(r => r.Role == DlgRecordRole.Player && read.Fixes.Any(f => f.Fix.RecordId == r.ResponseValue)).All(r => Text(r.Iq) == "5"), $"college {college}");
+                Assert.AreEqual(stored.Records.Count, read.Document!.Records.Count);
+                foreach (var (before, after) in stored.Records.Zip(read.Document.Records))
+                    for (var field = 0; field < before.Fields.Count; field++)
+                        if (field != (int)DlgFieldKind.Condition)
+                            CollectionAssert.AreEqual(before.Fields[field].Bytes.ToArray(), after.Fields[field].Bytes.ToArray(), $"{before.Id} field {field}");
+            }
+        }
+    }
 }

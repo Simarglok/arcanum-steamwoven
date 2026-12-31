@@ -3,7 +3,7 @@
 Scope: how Steamwoven fixes defects in the installed game data that make the
 retail 1.0.7.4 game lose content, without editing the player's files and without
 storing game text in this repository. Status: mechanism for DLG files and the
-three fixes found by ARC-SCRIPT-012, DF6 (ARC-SCRIPT-5426) and DF7 (ARC-SCRIPT-5437), for products of `rules/schematic.mes` (DF8, ARC-TECHNOLOGY-6774; DF9, ARC-TECHNOLOGY-6636) and for stock lists of `rules/InvenSource.mes` (DF10, ARC-TECHNOLOGY-6636). Godot-independent (`Arcanum.Data.Fixes`).
+three fixes found by ARC-SCRIPT-012, DF6 (ARC-SCRIPT-5426), DF7 (ARC-SCRIPT-5437) and DF11 (ARC-SCRIPT-6942), for products of `rules/schematic.mes` (DF8, ARC-TECHNOLOGY-6774; DF9, ARC-TECHNOLOGY-6636) and for stock lists of `rules/InvenSource.mes` (DF10, ARC-TECHNOLOGY-6636). Godot-independent (`Arcanum.Data.Fixes`).
 
 Owner decision (2026-10-17, option B of the
 [analysis of the 38 strict DLG refusals](dlg-reader.md#the-38-strict-refusals-arc-script-012)):
@@ -46,7 +46,7 @@ the item script runs apply (`ItemWieldOffFix` names the installed numbers; the r
   `GameRules.Data`: one boolean per ledger row, named after the original's
   behaviour, `true` in Original. `Applies(ledgerId)` says whether a row's fixes
   apply. A row in `BothModesRows` has no switch and is fixed in both modes: DF6 is a technical bug
-  ([owner rule](../world/rule-modes.md#what-is-a-mode-difference)), DF7 to DF10 are owner decisions for one reply, two schematics and one paper.
+  ([owner rule](../world/rule-modes.md#what-is-a-mode-difference)), DF7 to DF11 are owner decisions for one reply, two schematics, one paper and the offers of the sixteen masters in Tulla.
 - **Where it applies.** `ScriptContent.Dialog(number, rules)` applies the fixes
   of the given profile after reading the winning copy; without a profile it reads
   the file as the retail game does, with no fix at all (a tool's view), so a caller in a game session
@@ -65,6 +65,7 @@ the item script runs apply (`ItemWieldOffFix` names the installed numbers; the r
 | DF3 | `ReplyFinalLineInResponseLost` | `dlg/01009mayor_blackroot.dlg` record 361 (`MoveResponseToActions`) | A low-intelligence reply holds its final-line action (`fl 370`) in the response field; `atoi` reads 0 and the reply ends the talk after its reaction change. | The final-line action follows the reaction change, as in the 1,197 installed player replies whose response is empty and whose effects end with an `fl N` operation that starts the field or follows a comma. |
 | DF6 | none (both modes) | `dlg/01718theo_brightstart.dlg` reply 66 (`LowerResponseToNpcRecord`) | The reply asks for an expert teacher and its response is 73, a Player record; its twin 65 and the copies 75 and 76 have 72, the NPC line before it. After the teacher's refusal the talk follows 73: a male hero gets the raw marker as the NPC's line, for a female hero the game very likely crashes (inferred, [FLM3](../research/ledger/scripts.md#final-line-to-a-node-the-dlg-lacks-arc-script-2790)). | The response is 72 (ARC-SCRIPT-5426). |
 | DF7 | none (both modes) | `dlg/01605gar.dlg` reply 294 (`NameJoinNode`) | The reply asks the NPC to join again with `jo 300`, one operand short (the file's other joins are `jo 0 330`): 300 is read as the first operand, which forces the join, and the node is missing. The NPC joins and the window goes blank ([DFJ4, DFJ5](../research/ledger/scripts.md#forced-join-and-unwait-of-a-dialog-arc-script-5410)). | The action is `jo 1 300`: the join stays the forced one, and the NPC says record 300, the acceptance, with that record's replies. A departure from the original in both modes by the owner's decision of 2026-12-23 (ARC-SCRIPT-5437): "Да, показывай реплику согласия Гара в обоих режимах". A refused join is unchanged: the refusal line, then 610. |
+| DF11 | none (both modes) | The dialogs 1970 to 1985 of the masters in Tulla, each named with the record of its offer (`AskFiveSpells`; 1975 has two) | The replies to the offer of the mastery test do not ask for the five spells the mastery needs; the water master asks for those of Divination ([R6942-1, R6942-2](../research/ledger/ARC-SCRIPT-6942.md)). | Every reply that leads to the named record asks for the five spells of the master's college: `scC 5` is added to its condition, or takes the place of another college's. A departure from the original in both modes by the owner's decision of 2027-01-01 (ARC-SCRIPT-6942): "По этой школе фикс в оба режима". |
 
 The digests are in the catalogue; every file has one copy in the installed game, except DF6's: the fix names the winning copy
 (`arcanum4.dat`), and the one it replaces (`arcanum3.dat`) holds the same slip.
@@ -103,14 +104,16 @@ A merchant whose stock is made keeps it: only the next [restock](../world/barter
 `ScrRepairs.Installed` (`Arcanum.Scripting`) holds one row for each installed script that runs with corrected lines: its number, its count of lines, the switch of `ScrRuleProfile` that keeps it as installed, and for each corrected line the
 action the installed script runs there, its condition when it has one, and the whole line that runs in its place. The interpreter asks the table when a run begins, so an event, a call, a call-ex and the run after a reply all see the corrected script, and the
 switch is read at each run. A row applies only while the script has that many lines and every named condition and action; the copy of a patch or a mod runs as it stands. Neither the player's files nor `ScriptContent` change, and a save holds script
-numbers only. A row can also name dialog scripts that this script's change script leaves in the dialog slot (`KeptDialogs`).
+numbers only. A row can also name dialog scripts that this script's change script leaves in the dialog slot (`KeptDialogs`), and
+lines that follow the installed ones (`Added`), which a corrected line jumps to.
 
-A new case is a row, and a switch of its own name with its line in the [rule modes](../world/rule-modes.md). Two older repairs, of a jump and of a call whose line is computed or passed on (`CreatureRunTileNeverRuns`,
+A new case is a row, and a switch of its own name with its line in the [rule modes](../world/rule-modes.md); a repair the owner wants in both modes has none. Two older repairs, of a jump and of a call whose line is computed or passed on (`CreatureRunTileNeverRuns`,
 `HelmetUnwieldKeepsEffect`), are in `ScrInterpreter` itself.
 
 | Ledger | Switch (Original `true`) | Scripts | Original behaviour | Steamwoven |
 | --- | --- | --- | --- | --- |
 | [R6934](../research/ledger/ARC-SCRIPT-6934.md) | `RaisedVirgilLosesHisWords` | 1801 line 2, 1849 lines 9 and 10, 1997 (kept dialogs 1841, 1847, 1849) | Virgil's thanks after a raise are a missing line, his later self loses its dialog, a fight takes the talk away. | The thanks are said, the later self has its own words and dialog, the talk outlasts a fight (ARC-SCRIPT-6934). |
+| [R6942-3](../research/ledger/ARC-SCRIPT-6942.md) | none (both modes) | 2698 line 0, and 49 added lines | The end of the mastery test in Tulla asks for the medallion only: without the five spells the one test is used up and gives no mastery. | A college counts only with its medallion and its fifth spell; when none counts, the hero is back in Tulla with nothing marked (ARC-SCRIPT-6942, owner decision 2027-01-01). |
 
 ## Coverage
 
@@ -121,12 +124,12 @@ A new case is a row, and a switch of its own name with its line in the [rule mod
   rules and change detection on the stored file.
 - [`DataFixRealDataTests`](../../tests/Arcanum.Data.Tests/Fixes/DataFixRealDataTests.cs)
   (`RealData`, `DAT_ROOT`): every installed fix matches its file and applies in
-  Steamwoven only, DF6 and DF7 in both modes with no other field changed; DF1 turns an empty file into one record, DF2 and DF3 keep
+  Steamwoven only, DF6, DF7 and DF11 in both modes with no other field changed (DF11: no way through any of the sixteen talks to the medallion without the five spells); DF1 turns an empty file into one record, DF2 and DF3 keep
   every record and move exactly the response bytes. Structure only.
 - [`SchematicProductFixTests`](../../tests/Arcanum.Data.Tests/Fixes/SchematicProductFixTests.cs) (synthetic) and `SchematicRealDataTests` (installed table: only 5040 and 5050 change): DF8 and DF9;
   `QuestScenarioCraftedArachnidRealDataTests` (`RealData`): made in the bag, thrown, it follows and heals the hero in both modes.
 - [`InventoryStockFixTests`](../../tests/Arcanum.Data.Tests/Fixes/InventoryStockFixTests.cs) (synthetic) and `IlluminatedDecoyPaperRealDataTests` (`RealData`): DF10.
-- [`ScrRepairsTests`](../../tests/Arcanum.Scripting.Tests/Scr/ScrRepairsTests.cs) (synthetic, and `RealData`: every row fits its installed script); `QuestScenarioCompanionsAfterDeathRealDataTests` plays Virgil's rows in both modes.
+- [`ScrRepairsTests`](../../tests/Arcanum.Scripting.Tests/Scr/ScrRepairsTests.cs) (synthetic, and `RealData`: every row fits its installed script); `QuestScenarioCompanionsAfterDeathRealDataTests` plays Virgil's rows in both modes, `QuestScenarioTullaMasteryRealDataTests` the row of 2698.
 
 ## Limits and NOT READY
 

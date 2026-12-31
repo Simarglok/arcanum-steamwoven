@@ -100,13 +100,15 @@ public sealed class ScrProgram
     public IReadOnlyList<ScrLine> Lines => _lines;
     public int Count => _lines.Count;
 
-    /// <summary>This script with each line of <paramref name="lines"/> in the place of the stored one of its number; the header stays, and this object does not change.</summary>
+    /// <summary>This script with each line of <paramref name="lines"/> in the place of the stored one of its number, or after the last one when its number is the next; the header stays, and this object does not change.</summary>
     public ScrProgram WithLines(IEnumerable<ScrLine> lines)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        var all = _lines.ToArray();
-        foreach (var line in lines) all[line.Number] = line;
-        return new(InitialLocalFlags, InitialCounters, FileFlags, Capacity, all);
+        var all = _lines.ToList();
+        foreach (var line in lines)
+            if (line.Number == all.Count) all.Add(line);
+            else all[line.Number] = line;
+        return new(InitialLocalFlags, InitialCounters, FileFlags, Math.Max(Capacity, all.Count), [.. all]);
     }
 
     /// <summary>Frames the whole payload strictly: the header, a non-negative line count, a

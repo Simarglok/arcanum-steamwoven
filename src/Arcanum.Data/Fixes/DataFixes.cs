@@ -62,11 +62,12 @@ public sealed record DataFixProfile
     /// reply 66 of dialog 1718 names a Player record, one past the NPC line its twin names, so the talk after the refused expert teacher has no NPC line.
     /// DF7 (ARC-SCRIPT-5437, owner decision 2026-12-23): reply 294 of dialog 1605 joins with <c>jo 300</c>, one operand short, so the join names no node and the NPC's acceptance, record 300, is never said.
     /// DF8 (ARC-TECHNOLOGY-6774, owner decision 2026-12-30): schematic 5040 makes a dead twin of the working Medical Arachnid (<see cref="SchematicProductFix"/>).
-    /// DF9 and DF10 (ARC-TECHNOLOGY-6636, the same decision): schematic 5050 makes that twin too instead of the Illuminated Decoy, and no stock list holds its paper (<see cref="InventoryStockFix"/>).</summary>
-    public static IReadOnlySet<string> BothModesRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF6", "DF7", SchematicProductFix.MedicalArachnidRow, SchematicProductFix.IlluminatedDecoyRow, InventoryStockFix.IlluminatedDecoyPaperRow };
+    /// DF9 and DF10 (ARC-TECHNOLOGY-6636, the same decision): schematic 5050 makes that twin too instead of the Illuminated Decoy, and no stock list holds its paper (<see cref="InventoryStockFix"/>).
+    /// DF11 (ARC-SCRIPT-6942, owner decision 2027-01-01): the masters of the colleges offer the test of the mastery without the five spells it needs (<see cref="MasteryTestFix"/>).</summary>
+    public static IReadOnlySet<string> BothModesRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF6", "DF7", MasteryTestFix.Row, SchematicProductFix.MedicalArachnidRow, SchematicProductFix.IlluminatedDecoyRow, InventoryStockFix.IlluminatedDecoyPaperRow };
 
     /// <summary>The rows whose fixes are DLG catalogue entries (MP7 is applied by the map patch, not by a catalogue entry).</summary>
-    public static IReadOnlySet<string> DialogRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF6", "DF7" };
+    public static IReadOnlySet<string> DialogRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF6", "DF7", MasteryTestFix.Row };
 
     /// <summary>Whether the fixes of a ledger row apply under this profile (a row of <see cref="BothModesRows"/> under every one); an unknown row never does.</summary>
     public bool Applies(string ledgerId) => ledgerId switch
@@ -108,11 +109,17 @@ public enum DlgFixOperation
     /// <summary>A player reply's whole action is <c>jo n</c>, where n names an NPC record: it becomes <c>jo 1 n</c>. The original reads n as the first operand, and any but 0 forces
     /// the join (ledger DFJ1), so the join stays the forced one and only gets its node.</summary>
     NameJoinNode,
+    /// <summary>The player replies that lead to the NPC record named ask for the five spells of the fix's college (<see cref="MasteryTestFix"/>).</summary>
+    AskFiveSpells,
 }
 
 /// <summary>One fix: the file it was written for (content-stack key and SHA-256 of that exact copy), the operation, the
 /// record it edits (every operation but <see cref="DlgFixOperation.CompleteLastRecord"/>) and its ledger row, which says in which modes it applies.</summary>
-public sealed record DlgDataFix(string LedgerId, string Path, string Sha256, DlgFixOperation Operation, int RecordId = 0);
+public sealed record DlgDataFix(string LedgerId, string Path, string Sha256, DlgFixOperation Operation, int RecordId = 0)
+{
+    /// <summary>The college of <see cref="DlgFixOperation.AskFiveSpells"/>.</summary>
+    public int College { get; init; }
+}
 
 public enum DlgFixOutcome { Applied, Refused }
 
@@ -151,6 +158,8 @@ public sealed class DlgDataFixCatalogue
                 throw new ArgumentException($"Fix {fix.LedgerId} {fix.Path}: the digest must be 64 lower-case hex digits.", nameof(fixes));
             if (!Enum.IsDefined(fix.Operation) || (fix.Operation != DlgFixOperation.CompleteLastRecord) != (fix.RecordId != 0))
                 throw new ArgumentException($"Fix {fix.LedgerId} {fix.Path}: a record is named exactly when the operation edits one.", nameof(fixes));
+            if (fix.Operation == DlgFixOperation.AskFiveSpells ? fix.College is < 0 or >= MasteryTestFix.Colleges : fix.College != 0)
+                throw new ArgumentException($"Fix {fix.LedgerId} {fix.Path}: a college is named exactly when the operation asks for its spells.", nameof(fixes));
         }
         if (list.Distinct().Count() != list.Length) throw new ArgumentException("A fix is listed twice.", nameof(fixes));
         Fixes = Array.AsReadOnly(list);
@@ -170,6 +179,7 @@ public sealed class DlgDataFixCatalogue
         new("DF3", "dlg/01009mayor_blackroot.dlg", "fc3acfae557c1de492d63de44aae066fac9d8542b50cfc49785a7d06120eee43", DlgFixOperation.MoveResponseToActions, 361),
         new("DF6", "dlg/01718theo_brightstart.dlg", "32494da8dd0e0727ba665d3c5c0dc13c1add2f57a221732a19d063d8ab5499a0", DlgFixOperation.LowerResponseToNpcRecord, 66),
         new("DF7", "dlg/01605gar.dlg", "d911b1b01d8e0d4f0b857a1ae98ac4a3271138b35c39ab862853deb852110c7c", DlgFixOperation.NameJoinNode, 294),
+        .. MasteryTestFix.Fixes,
     ]);
 
     /// <summary>Applies the fixes the profile enables to one file read through the content stack; a file no fix names
@@ -191,6 +201,8 @@ public sealed class DlgDataFixCatalogue
                 DlgFixOperation.CompleteLastRecord => CompleteLastRecord(current),
                 DlgFixOperation.MoveResponseToActions => MoveResponseToActions(current, fix.RecordId),
                 DlgFixOperation.LowerResponseToNpcRecord => LowerResponseToNpcRecord(current, fix.RecordId),
+                DlgFixOperation.AskFiveSpells => TryRead(current) is { } document && MasteryTestFix.AskFiveSpells(current, document, fix.RecordId, fix.College) is { } asked
+                    && TryRead(asked) is { } after && after.Records.Count == document.Records.Count && after.StopReason == document.StopReason ? asked : null,
                 _ => NameJoinNode(current, fix.RecordId),
             };
             attempts.Add(new(fix, edited is null ? DlgFixOutcome.Refused : DlgFixOutcome.Applied));

@@ -101,6 +101,50 @@ public sealed class ScrRepairsTests
         for (var i = 0; i < stored.Count; i++) if (i is not (9 or 10)) Assert.AreEqual(stored.Lines[i], repaired.Program.Lines[i], $"line {i}");
     }
 
+    /// <summary>The marks of a run of the repaired end of the mastery test, and the line it leaves the table at: the reputations or the way back.</summary>
+    private static (int[] Marks, int Then) EndOfTheTest(ScrProgram program, int[] medallions, int[] spells)
+    {
+        var marks = new List<int>(); var line = 0;
+        for (var steps = 0; steps < 200; steps++)
+        {
+            var (condition, yes, no) = (program.Lines[line].Condition, program.Lines[line].OnTrue, program.Lines[line].OnFalse);
+            var holds = condition.Type == ScrCatalogue.Condition.True || (condition.Type == ScrCatalogue.Condition.HasItemNamed ? medallions.Contains(condition.Value(1))
+                : condition.Type == ScrCatalogue.Condition.KnowsSpell ? spells.Contains(condition.Value(1)) : marks.Contains(condition.Value(0)));
+            var action = holds ? yes : no;
+            line++;
+            if (action.Type == ScrCatalogue.Action.Assign) marks.Add(action.Value(0));
+            else if (action.Type == ScrCatalogue.Action.Goto && action.Value(0) < 53) return ([.. marks], action.Value(0));
+            else if (action.Type == ScrCatalogue.Action.Goto) line = action.Value(0);
+        }
+        throw new AssertFailedException("the table does not end");
+    }
+
+    [TestMethod]
+    [DataRow("steamwoven")]
+    [DataRow("original")]
+    public void The_end_of_the_mastery_test_counts_a_medallion_only_with_the_fifth_spell_of_its_college(string rules)
+    {
+        const byte triggerer = 0;
+        var lines = Enumerable.Range(0, 53).Select(i => Do(C(i == 52 ? ScrCatalogue.Action.ReturnRunDefault : ScrCatalogue.Action.DoNothing))).ToArray();
+        lines[0] = Do(C(ScrCatalogue.Action.Assign, (GlobalFlag, 2615), N(1)));
+        lines[18] = L(C(ScrCatalogue.Condition.Equal, (GlobalFlag, 2412), N(1)), C(ScrCatalogue.Action.AddReputation, (triggerer, 5), N(1026)), C(ScrCatalogue.Action.DoNothing));
+        lines[51] = Do(C(ScrCatalogue.Action.Teleport, (triggerer, 0), N(5031), N(507), N(221)));
+        var stored = Program(lines);
+        var program = ScrRepairs.Of(2698, stored, ScrRuleProfile.FromName(rules)!)!.Program;
+        for (var college = 0; college < 16; college++)
+        {
+            var (marks, then) = EndOfTheTest(program, [2832 + college], [college * 5 + 4]);
+            CollectionAssert.AreEqual(new[] { 2412 + college, 2615 }, marks, $"college {college}");
+            Assert.AreEqual(18, then);
+            // Four spells, or all five without the medallion: the way back and nothing marked.
+            Assert.AreEqual((0, 51), EndOfTheTest(program, [2832 + college], [college * 5 + 3]) is var (none, back) ? (none.Length, back) : default);
+            Assert.AreEqual((0, 51), EndOfTheTest(program, [], [college * 5 + 4]) is var (lost, home) ? (lost.Length, home) : default);
+        }
+        CollectionAssert.AreEqual(new[] { 2414, 2615 }, EndOfTheTest(program, [2832, 2834, 2847], [14]).Marks, "a second medallion without its spells counts nothing");
+        Assert.AreEqual(53, stored.Count, "the stored script does not change");
+        Assert.IsNull(ScrRepairs.Of(2698, Script(53), ScrRuleProfile.Steamwoven), "other data");
+    }
+
     [TestMethod, TestCategory("RealData")]
     public void Every_row_fits_the_installed_script()
     {
@@ -111,7 +155,8 @@ public sealed class ScrRepairsTests
             var program = content.Script(repair.Script).Program!;
             Assert.IsTrue(ScrRepairs.Fits(repair, program), $"script {repair.Script}");
             Assert.IsNotNull(ScrRepairs.Of(repair.Script, program, ScrRuleProfile.Steamwoven), $"script {repair.Script}, Steamwoven");
-            Assert.IsNull(ScrRepairs.Of(repair.Script, program, ScrRuleProfile.Original), $"script {repair.Script}, Original");
+            // The end of the mastery test has no switch (owner decision 2027-01-01).
+            Assert.AreEqual(repair.Script == 2698, ScrRepairs.Of(repair.Script, program, ScrRuleProfile.Original) is not null, $"script {repair.Script}, Original");
         }
     }
 }

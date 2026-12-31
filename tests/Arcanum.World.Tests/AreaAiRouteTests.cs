@@ -1212,6 +1212,8 @@ public sealed class AreaAiRouteTests
         scene.Host.PushSlide(scene.Npc, new CellCoord(22, 20), 100, 1000);
         var slid = scene.Host.DrainNotices().Where(n => n.Kind == AreaAiNoticeKind.Entered).ToArray();
         Assert.AreEqual((scene.Npc, new CellCoord(22, 20)), (slid.Single().Npc, slid.Single().Cell!.Value), "a knockback's slide");
+        // ARC-SCRIPT-6942 (0x42FA50, 0x43E770, 0x444270): the notification of a push has no life test, a step's critter lives.
+        Assert.AreEqual((true, false), (slid.Single().Body, stepped.Single().Body), "the tile's script runs for a pushed body too");
     }
 
     [TestMethod]
@@ -1234,6 +1236,7 @@ public sealed class AreaAiRouteTests
         Assert.AreEqual(new CellCoord(22, 20), scene.Walks.Cells[scene.Npc]);
         var landed = scene.Host.DrainNotices().Where(n => n.Kind == AreaAiNoticeKind.Entered).ToArray();
         Assert.AreEqual((scene.Npc, new CellCoord(22, 20)), (landed.Single().Npc, landed.Single().Cell!.Value));
+        Assert.IsTrue(landed.Single().Body, "for a dead one too");
     }
 
     [TestMethod]
