@@ -3,8 +3,8 @@
     python3 -B tools/local_dev/windows_window.py [-- ARGUMENT...]    (the arguments go to the game's start as they are)
 
 .github/workflows/daily.yml runs it on what windows_export.py exported. The moments checked: a first start (no settings file), the
-way back from a window with F11, Play after Escape made it a window, and the return from another program. At each the window must have no title bar, reach every edge of the screen and
-lie above the taskbar. The folder artifacts/windows-window keeps the report (report.txt, with the game's exit codes) and the game's logs, with
+way back from a window with F11, Play after Escape made it a window, and the return from another program. At each the window must have
+no title bar, reach every edge of the screen and lie above the taskbar. The folder artifacts/windows-window keeps the report (report.txt, with the game's exit codes) and the game's logs, with
 every path taken out, because anyone can read an artifact of a public repository.
 """
 from __future__ import annotations
