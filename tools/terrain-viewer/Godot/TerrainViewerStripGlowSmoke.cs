@@ -184,8 +184,8 @@ public partial class ViewerToolsApp
                     using var again = await Shot("off", name, life, progress);
                     require(Differ(off, again) == 0, $"[{size} {name}] switched off again the strip is as before: {Differ(off, again)}");
                 }
-                // The HD option is switched once a size: each switch reads the pack anew.
-                foreach (var (name, life, progress) in GlowStates) if (capture) (await Shot("original", name, life, progress)).Dispose();
+                // The HD option is switched once a size: each switch reads the pack anew. Without captures one picture is enough: the living strip is checked after HD was off and on. (ARC-UI-6803)
+                foreach (var (name, life, progress) in capture ? GlowStates : GlowStates.Take(1)) (await Shot("original", name, life, progress)).Dispose();
                 await CheckStripLifeAsync(panel, strip, Strip, size, frames, require);
                 if (size == SteamwovenSizes()[0]) await RecordGlowAsync(panel, strip, frames, require);
             }

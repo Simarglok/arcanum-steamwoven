@@ -199,7 +199,7 @@ public sealed partial class QuestWorld
             ObjectHit(target, result, weapon);
         }
         public void WallRewield(AreaObjectRecord wall, SessionObjectAttackResult result) => world.WieldAfterOwnMiss(result.Resolution, result.Criticals, result.Wear);
-        public void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine, AreaStrikeWeapon? weapon) => WallHit(wall, result, weapon);
+        public void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, AreaStrikeWeapon? weapon) => WallHit(wall, result, weapon);
         public void ShotPending(SessionAttackResult? critter) { if (critter is not null) world.HeroAttackResult = critter; }
         public void CritterStruck(AreaHeroAttackGoal struck, SessionAttackResult result, bool selfHitReachesTaunt, AreaStrikeWeapon? weapon)
         {

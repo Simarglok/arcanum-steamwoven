@@ -110,7 +110,7 @@ Frames that no code reads. They need no HD frame unless a window starts to draw 
 | ---: | --- | --- | --- |
 | 140, 199 | `wp_main`, `WP_Cover` | 130x152 | Not in the world map's art list; [viewer status](../project/status/viewer.md) says drawn by no window |
 | 257, 258 | `SP_Minus`, `SP_Plus` | 22x13 (2 frames) | The sheet draws 23/24, 624/625 and 647/648 instead |
-| 463 | `MesHealthBar_Full` | 235x11 | The hovered critter's bar is a coloured rectangle and a code comment says arts 463-466, 665, 666 are not drawn (the [census](../ui/steamwoven-interface-census-arts.tsv) lists 463 as drawn by H21; the code reading of 2026-11-19 overrides it) |
+| 463 | `MesHealthBar_Full` | 235x11 | The hovered critter's bar is a coloured rectangle and a code comment says arts 463-466, 665, 666 are not drawn (the [census](../ui/steamwoven-interface-census-arts.tsv) lists 463 as drawn by H21; the code reading of 2026-11-19 overrides it). Drawn since ARC-UI-6793, with 464 to 466, 665 and 666 |
 | 1 | `cur_del` | 16x22 | Not in the cursor art list |
 | 620 | `TechCur` | 24x28 | Same |
 | 498, 499 | `Cursor_UP`, `Cursor_DWN` | 17x17 | Not built (ledger CU6) |

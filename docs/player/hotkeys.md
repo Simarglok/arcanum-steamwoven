@@ -53,7 +53,7 @@ With the option Pad Holds on Toggle one press starts the second and another pres
 | Space | Turn-based on or off (also the default combat mode of the options) |
 | E | End the hero's turn in a turn-based round (on the key's release) |
 | `,` `.` `/` held while clicking a foe | Called shot at the head, the arms, the legs |
-| Alt + left click (combat mode) | Attack an object (a door, a window, a container, scenery, a wall) or loot a corpse; with the left Alt key, attack a follower |
+| Alt + left click (combat mode) | Attack an object (a door, a window, a container, scenery) or loot a corpse; with the left Alt key, attack a follower |
 
 **Quick bar**
 

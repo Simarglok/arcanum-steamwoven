@@ -19,11 +19,11 @@ public static class AreaHeroAttackEvents
         return live.CastMap?.IdOf(key) ?? entity;
     }
 
-    /// <summary>The id the AI host knows the goal's target by; null for a wall, whose event ends at once.</summary>
-    public static string? IdOf(IProjectileLive live, AreaHeroAttackGoal goal)
+    /// <summary>The id the AI host knows the goal's target by.</summary>
+    public static string IdOf(IProjectileLive live, AreaHeroAttackGoal goal)
     {
         ArgumentNullException.ThrowIfNull(goal);
-        return goal.Wall ? null : goal.Combat is not null ? goal.Entity : ObjectId(live, goal.Row.Key, goal.Entity);
+        return goal.Combat is not null ? goal.Entity : ObjectId(live, goal.Row.Key, goal.Entity);
     }
 
     /// <summary>

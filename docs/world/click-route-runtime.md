@@ -336,7 +336,7 @@ client answers through `IObjectPressPort`, each branch beside what it does.
 | --- | --- | --- |
 | Guards | No world or closed input, a change of place, the open follower menu (the press closes it), a hero who is down, another's turn | `ARC-INPUT-3133 world click dropped reason=...` |
 | Attacker | Out of combat mode a creature that attacks the hero or a follower takes him into it; in a round another opens, the press waits | `ARC-COMBAT-1944 click on an attacker ...` |
-| Attack | In combat mode a creature, with Alt a thing or a wall; else the running attack ends | `ARC-COMBAT-005`, `ARC-COMBAT-008`, `ARC-COMBAT-1949` |
+| Attack | In combat mode a creature, with Alt a thing (never a wall: the pick gives the pointer's tile, [R6271-5](../research/ledger/ARC-INPUT-6271.md)); else the running attack ends | `ARC-COMBAT-005`, `ARC-COMBAT-008`, `ARC-COMBAT-1949` |
 | Talk | A dialog NPC | `ARC-DEV-169 talk-click ...` |
 | Use | An exit, a bed, a scripted scenery | `ARC-DEV-174 use-click ...` |
 | Door | A door or window | `ARC-DEV-176 portal-click ...` |

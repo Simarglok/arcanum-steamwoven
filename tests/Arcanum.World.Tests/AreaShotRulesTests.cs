@@ -79,7 +79,7 @@ public sealed class AreaShotRulesTests
     [TestMethod]
     public void TheShotOfADefaultThrowCarriesTheWeightAndTheGoalsTile()
     {
-        var goal = new AreaHeroAttackGoal(Body(0) with { Type = 0, WorldX = 10, WorldY = 20 }, null);
+        var goal = new AreaHeroAttackGoal(Body(0) with { WorldX = 10, WorldY = 20 }, "npc:0", null);
         Assert.IsNull(AreaDefaultThrow.OfGoal(null, goal), "the weapon stays in the hand");
         var thrown = AreaDefaultThrow.OfGoal(40, goal)!;
         Assert.AreEqual(40, thrown.Weight);

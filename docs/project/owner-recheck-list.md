@@ -32,7 +32,7 @@ All 23 PRs below were read with `gh pr view` on 2026-11-14 and are **merged** in
 - #1967 (2026-11-14): ARC-COMBAT-1929 backstab from behind
 - #1969 (2026-11-14): ARC-COMBAT-1935 combat-mode exit gate for R, right release, dialog start
 - #1970 (2026-11-14): ARC-COMBAT-1766 projectile end scripts
-- #1972 (2026-11-14): ARC-COMBAT-1941 Shift+Alt on objects, Alt on a wall
+- #1972 (2026-11-14): ARC-COMBAT-1941 Shift+Alt on objects
 - #1974 (2026-11-14): ARC-COMBAT-1930 missed shot alerts nobody, weapon loudness
 - #1976 (2026-11-14): ARC-UI-1940 world map opener asks the exit gate
 - #1977 (2026-11-14): ARC-COMBAT-1968 a throw or a shot is never a backstab
@@ -1582,14 +1582,13 @@ Moved here from the owner test checklist of 2026-11-14 (item B1, the **W** half;
 | 1 | In combat mode with an NPC that fights you (or a companion) close by, press **W**. | While the fight lasts **W** shows message 600 and opens no map. | open |
 | 2 | Let things calm down and press **W** again. | **W** leaves combat mode and opens the map. | open |
 
-## ARC-COMBAT-1941 — Shift+Alt on objects and Alt on a wall in combat mode (PR #1972, 2026-11-14)
+## ARC-COMBAT-1941 — Shift+Alt on objects in combat mode (PR #1972, 2026-11-14)
 
 Moved here from the owner test checklist of 2026-11-14 (item B2).
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
 | 1 | In combat mode press Shift+Alt on a door, window, container or scenery. | Shift+Alt is the attempt attack without a walk or a run. | open |
-| 2 | In combat mode press Alt on a wall (the Crash Site cave has walls). | The hero walks up and swings at the wall (it used to walk to the ground tile). The wall takes no damage. | open |
 
 ## ARC-COMBAT-1930 — A missed shot alerts nobody, the weapon's loudness (PR #1974, 2026-11-14)
 
