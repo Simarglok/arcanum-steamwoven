@@ -90,7 +90,8 @@ The Windows build is **not signed** (a code-signing certificate costs money), so
    block an unsigned app outright, with no "Run anyway" button. Smart App Control has no per-app exception; the build
    cannot start there unless you turn it off, which is your own decision for the whole PC.
 
-These steps follow Microsoft's documentation; they have not yet been tried with this build on a Windows 11 PC.
+These steps follow Microsoft's documentation. The game has been started on one Windows 11 device, a handheld PC, where Windows asked about the
+unknown publisher once, at the first start. Smart App Control and other PCs have not been tried yet.
 
 ## 4. Point the game at your Arcanum files
 
@@ -237,8 +238,8 @@ To see the offer at any other time, hold **Shift**, or **View** on a gamepad, wh
   secure connection, and the check sum finds a file that was damaged on the way. It does not protect you if somebody takes over the project's
   GitHub account: the check sum comes from the same place as the file.
 
-The updated game should open without the questions of sections 2 and 3, because a file fetched by the game itself carries no download mark. This has
-not been tried on a Windows 11 PC yet.
+The updated game should open without the questions of sections 2 and 3, because a file fetched by the game itself carries no download mark. This was
+seen on one Windows 11 device: Windows asked about the unknown publisher once, at the first start, and not after the update by the launcher.
 
 **By hand:** the builds are on the [releases page](https://github.com/Simarglok/arcanum-steamwoven/releases). On macOS
 drag the new app from its disk image over the old one and allow it once more (section 2); on Windows delete the old program files (`Arcanum Steamwoven.exe`,
