@@ -927,6 +927,7 @@ Arcanum.World,BeginConversation,,exempt,host
 Arcanum.World,BeginDeadTalk,,exempt,host
 Arcanum.World,BeginName,,pending,
 Arcanum.World,BeginShow,,exempt,reference
+Arcanum.World,BlanksBubble,AreaBark,exempt,host
 Arcanum.World,BlastRadius,,pending,
 Arcanum.World,Blocks,,exempt,host
 Arcanum.World,BodyRanks,,pending,
