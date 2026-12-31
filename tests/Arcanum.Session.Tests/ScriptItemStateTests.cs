@@ -157,7 +157,7 @@ public sealed class ScriptItemStateTests
     }
 
     [TestMethod]
-    public void Transfer_item_between_npcs_keeps_a_no_drop_item_a_full_pack_and_a_key()
+    public void Transfer_item_between_npcs_keeps_a_no_drop_item_and_a_full_pack_and_moves_a_key()
     {
         using var owner = Pair();
         var revision = owner.Version.Revision;
@@ -167,11 +167,11 @@ public sealed class ScriptItemStateTests
         var full = owner.TransferNamedItem(owner.Version, "giver", "full", 5003, Accept);
         Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.InsertRefused), (full.Disposition, full.Failure));
         Assert.IsNull(owner.QueryNamedItemTransfer("giver", "full", 5003).Refusal, "a full pack refuses the item, not the run");
-        var key = owner.TransferNamedItem(owner.Version, "giver", "empty", 5002, Accept);
-        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.ItemTypeUnsupported), (key.Disposition, key.Failure));
         Assert.AreEqual(revision, owner.Version.Revision);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.TransferNamedItem(owner.Version, "giver", "empty", 5003, Accept).Disposition);
         CollectionAssert.AreEqual(new[] { "trinket" }, List(owner, "empty"));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.TransferNamedItem(owner.Version, "giver", "empty", 5002, Accept).Disposition);
+        CollectionAssert.AreEqual(new[] { "trinket", "key" }, List(owner, "empty"));
         foreach (var npc in new[] { "giver", "empty" })
             Assert.IsTrue(owner.QueryDanger(npc).Flags.HasFlag(Arcanum.Simulation.Ai.DangerFlags.CheckWield), $"{npc} re-wields");
     }
@@ -268,7 +268,9 @@ public sealed class ScriptItemStateTests
         }
         // A new holder with a transfer script: the move starts with it (0x4617F0) and the session runs none.
         Planned(null, "warden", owner.QueryHeroKit()[0].Kind.Name, GameSessionFailure.HolderScriptUnsupported);
-        // Gold is the coin total's, a key goes only onto the ring with a number.
+        // Gold is the coin total's; a key without a number cannot go onto the ring the hero holds.
+        GiveRing(owner);
+        revision = owner.Version.Revision;
         Planned("merchant", null, 3200, GameSessionFailure.ItemTypeUnsupported);
         Planned("smith", null, 5710, GameSessionFailure.InvalidItem);
         Assert.AreEqual(revision, owner.Version.Revision);

@@ -207,10 +207,11 @@ public partial class TerrainViewerApp
         var identified = session.QueryItemIdentified(item);
         // ARC-WORLD-5810: the item's own row, wherever its map is; an icon made while the row was not read yet is not kept for the time after.
         var found = _inventoryHost?.KnownRow(item);
-        var key = item + (identified ? "|identified" : "") + (found is null ? "|no-row" : "");
+        var ringWithKeys = session.QueryRingKeys(item).Count > 0;
+        var key = item + (ringWithKeys ? "|keys" : "") + (identified ? "|identified" : "") + (found is null ? "|no-row" : "");
         if (_hotkeyItemIconCache.TryGetValue(key, out var known)) return known;
         var row = found is null ? null : CombatFieldReader.Read(found).Fields;
-        var icon = icons.Icon(kind, row, identified, session.QueryItemWeight(item));
+        var icon = icons.Icon(kind, row, identified, session.QueryItemWeight(item), ringWithKeys);
         (Texture2D[]? Icon, string Detail, int? TypeIcon) shown = icon.Status switch
         {
             AreaItemIconStatus.InventoryArt => ([ItemPictures.Texture(icon.Art!)], icon.Detail, null),

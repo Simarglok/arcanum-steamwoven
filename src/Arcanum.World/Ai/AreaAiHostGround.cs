@@ -140,6 +140,8 @@ public sealed partial class AreaAiHost
     // The insert check for an NPC (0x466510): the item's weight with the NPC as holder against its carry weight, then the room in its grid (ARC-AI-1654); the PC-only Technophobia does not apply to an NPC's list.
     private SessionInsertVerdict NpcInsertVerdict(string npc, SessionMapInventory? view, SessionInventoryItem item, bool room = true)
     {
+        // A key for the holder of a ring needs neither weight nor room (KY3).
+        if (item.Facts.Kind.Type == SessionItemType.Key && _session.HoldsKeyRing(npc)) return SessionInsertVerdict.Accepted;
         if (Build(npc) is not { } build || LifeState(npc) is not { } state) return SessionInsertVerdict.TooHeavy;
         var aptitude = Math.Clamp(build.EffectiveStat(CharacterStat.MagickTechAptitude, state), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
         var carry = build.EffectiveStat(CharacterStat.CarryWeight, state);

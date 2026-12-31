@@ -110,13 +110,13 @@ public sealed class BarterSellWornScriptTests
         StringAssert.Contains(text, Saved);
         using (var restored = Restore(Decode(text))) Assert.IsTrue(restored.QueryNpcWoreLight(Merchant));
         // A save of schema 115 kept no such note: it loads without one and writes the empty field.
-        using (var older = Restore(Decode(text.Replace("\"schemaVersion\":116", "\"schemaVersion\":115", StringComparison.Ordinal).Replace(Saved, "", StringComparison.Ordinal))))
+        using (var older = Restore(Decode(text.BeforeKeyRings().Replace("\"schemaVersion\":116", "\"schemaVersion\":115", StringComparison.Ordinal).Replace(Saved, "", StringComparison.Ordinal))))
         {
             Assert.IsFalse(older.QueryNpcWoreLight(Merchant));
             Assert.AreEqual(text.Replace(Saved, ",\"npcWornLight\":[]", StringComparison.Ordinal), GameSessionSnapshotCodec.Encode(older.Capture()));
         }
         // A field an older schema cannot carry, a missing one, a repeated note and a note of an NPC without a worn record are refused.
-        Assert.AreEqual(SnapshotDecodeFailure.UnknownField, GameSessionSnapshotCodec.TryDecode(text.Replace("\"schemaVersion\":116", "\"schemaVersion\":115", StringComparison.Ordinal)).Failure);
+        Assert.AreEqual(SnapshotDecodeFailure.UnknownField, GameSessionSnapshotCodec.TryDecode(text.BeforeKeyRings().Replace("\"schemaVersion\":116", "\"schemaVersion\":115", StringComparison.Ordinal)).Failure);
         Assert.AreEqual(SnapshotDecodeFailure.MissingField, GameSessionSnapshotCodec.TryDecode(text.Replace(Saved, "", StringComparison.Ordinal)).Failure);
         Assert.AreEqual(SnapshotDecodeFailure.NotCanonical, GameSessionSnapshotCodec.TryDecode(text.Replace(Saved, Saved.Replace("]", ",\"" + Merchant + "\"]", StringComparison.Ordinal), StringComparison.Ordinal)).Failure);
         Assert.AreEqual(GameSessionFailure.InvalidSnapshot, GameSessionOwner.Restore(Decode(text.Replace(Saved, ",\"npcWornLight\":[\"nobody\"]", StringComparison.Ordinal)), RestoreOptions()).Failure);
