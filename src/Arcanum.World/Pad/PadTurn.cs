@@ -438,7 +438,7 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         return PadTurnEnd.Arrives;
     }
 
-    // The far walk of the Steamwoven rules (RouteFollower.SetTarget): a corridor over the whole ground, from waypoint to waypoint. A fast walk takes one segment of it at a time and is stopped like any other; the ordinary one follows the corridor to its end.
+    // The far walk of the Steamwoven rules (RouteFollower.SetTarget): a corridor over the whole ground, from waypoint to waypoint. A fast walk takes one segment of it at a time; the ordinary one follows the corridor to its end. Both are stopped like any other walk.
     private PadTurnEnd FarWalk(Route route, CellCoord goal, bool oneSegment, Func<CellCoord, bool>? stopsAt)
     {
         var source = hero.RouteSource(Grid);
@@ -456,7 +456,7 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
                     if (!open) return PadTurnEnd.Blocked;
                     route.Legs.Add(new(cell, (route.Legs.Count - begun) % RealTimeCombatRules.RunSegmentTiles == 0, window, false, Door: shut));
                     route.At = cell;
-                    if (oneSegment && stopsAt?.Invoke(cell) == true) return PadTurnEnd.Arrives;
+                    if (stopsAt?.Invoke(cell) == true) return PadTurnEnd.Arrives;
                 }
                 if (oneSegment) return PadTurnEnd.Arrives;
             }

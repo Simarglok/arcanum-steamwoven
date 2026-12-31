@@ -83,6 +83,21 @@ public sealed class RouteCorridorTests
     }
 
     [TestMethod]
+    [DataRow(1)]
+    [DataRow(4)]
+    public void What_ends_a_walk_is_asked_of_each_cell_before_the_next_step(int framesPerStep)
+    {
+        var source = Maze();
+        var host = new RouteHost(source, new(0, 4), Step);
+        var asked = new List<CellCoord>();
+        var follower = new RouteFollower(source, corridorLimits: new()) { EndsWalk = (cell, _) => { if (asked.LastOrDefault() != cell || asked.Count == 0) asked.Add(cell); return cell.X == 30 ? "SEEN" : null; } };
+        follower.SetTarget(new(110, 4), host.State.Time);
+        host.Frames(follower, framesPerStep * 60, framesPerStep);
+        Assert.AreEqual((RouteFollowStatus.Stopped, "SEEN", 30, MovementPhase.Settled), (follower.Status, follower.StopReason, host.State.CommittedCell.X, host.State.Phase));
+        CollectionAssert.AreEqual(new[] { new CellCoord(0, 4) }.Concat(host.Committed()).ToArray(), asked);
+    }
+
+    [TestMethod]
     public void A_walled_in_goal_beyond_reach_is_walked_toward_and_stops_partial_and_one_off_the_source_is_refused()
     {
         // The goal (55, 1) lies behind a wall from top to bottom at x 50: the corridor ends at (49, 1).
