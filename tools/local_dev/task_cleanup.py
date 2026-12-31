@@ -46,7 +46,8 @@ RECORD = re.compile(r".+\.provenance(?:\..+)?\.json")
 GAME_SLOT = re.compile(r"(?:ORIGINAL|SOFT|WORN|INVENTORY|SCHEMATIC-ITEM|GROUND|RECORD)(?: \d+)?")
 # T1 in work/: logs and measured numbers by name, and the captures, whose place is work/<TASK>/cap*. Another picture or text may be somebody's own.
 CAPTURE = re.compile(r"cap[^/]*/.+\.png", re.IGNORECASE)
-WORK_DRAFT = re.compile(r".+\.(?:log|jsonl|pyc)|(?:.*[-_.])?(?:log|stdout|stderr|metrics|numbers|measured?|measurements|sizes|hashes)(?:[-_.0-9].*)?\.(?:json|txt|tsv|csv)", re.IGNORECASE)
+# The word ends a name without dots: `plate.log_but_hover.json` is the record of the logbook button.
+WORK_DRAFT = re.compile(r".+\.(?:log|jsonl|pyc)|(?:[^.]*[-_])?(?:log|stdout|stderr|metrics|numbers|measured?|measurements|sizes|hashes)(?:[-_]?\d+)?\.(?:json|txt|tsv|csv)", re.IGNORECASE)
 OPEN_FILES_AGE = 5.0  # seconds one answer of lsof is used during a deletion
 Stamp = tuple[int, int, int]
 

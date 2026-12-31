@@ -336,7 +336,7 @@ would happen to it and why. It runs from any worktree and is a dry run; only `--
 - **Right before the removal** the folder is judged again and each file is compared with what was judged: size, date, content, open files, and that its copy is
   still there. A file that changed or came since stays. `local/tidy-lists/<TASK>-<time>.tsv` lists each removed file with its size, SHA-256 and reason.
 - **Exit code:** 1 when GitHub, git or `lsof` does not answer (nothing is touched), when a step of `--apply` did not go as planned, or with `--strict` when a folder of `work/` is refused.
-  A stopped run is finished by the next one.
+  A stopped run is finished by the next one; only prompts and lists of a batch whose `batch.json` went already stay, for R6.
 
 **A doubtful file goes to an external disk, by the coordinator's hand.** The command itself writes to no other disk. What it names as existing nowhere else, and what
 the owner calls doubtful, the coordinator packs into one tar in the project's folder on an external disk, reads the tar back from there and compares the

@@ -317,15 +317,16 @@ BATCH_FOLDERS = task_cleanup.BATCHES
 
 class WorkTests(CleanupCase):
     WORK = f"{UI}/work/{TASK}"
+    DRAFTS = ("cap1/shot.png", "run.log", "metrics.json", "log.txt", "run-log-2.txt")
 
     def test_drafts_go_and_unknown_files_stay(self):
         self.put(f"{UI}/archive/{TASK}/composite/a.png", "a")
-        for name in ("cap1/shot.png", "run.log", "metrics.json"):
+        for name in self.DRAFTS:
             self.put(f"{self.WORK}/{name}", name)
-        for name in ("make.py", "photo.jpg", "notes.md", "notes.v1.json", "chosen.v2.json", "prompt.txt", "todo.txt", "a.provenance.json", "catalog.txt", "render.png", "v2/cap/look.png", "cap.png"):
+        for name in ("make.py", "photo.jpg", "notes.md", "notes.v1.json", "chosen.v2.json", "prompt.txt", "todo.txt", "a.provenance.json", "catalog.txt", "plate.log_but_hover.json", "state.log_on.json", "plate.log.json", "x.measure.provenance.json", "sizes-notes.txt", "render.png", "v2/cap/look.png", "cap.png"):
             self.put(f"{self.WORK}/{name}", name)
         self.put(f"{UI}/work/{TASK}-idol/look.log")
-        self.assertEqual({f"{self.WORK}/{name}" for name in ("cap1/shot.png", "run.log", "metrics.json")} | {f"{UI}/work/{TASK}-idol/look.log"}, self.removed(strict=True))
+        self.assertEqual({f"{self.WORK}/{name}" for name in self.DRAFTS} | {f"{UI}/work/{TASK}-idol/look.log"}, self.removed(strict=True))
         self.assertEqual(0, self.report[0])
         for name in ("photo.jpg", "render.png", "notes.v1.json", "todo.txt", "a.provenance.json"):
             self.assertIn(f"stays {name}: {NOWHERE}", self.report[1])
