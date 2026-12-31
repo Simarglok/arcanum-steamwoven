@@ -60,13 +60,14 @@ public sealed partial class GameSessionOwner
     /// grid and for the junk piles; without an answer it keeps the seed's size or 1 × 1. Not state: it is never saved and is attached again
     /// after a restore; null detaches it. Attaching it lays out again every grid item whose kept size differs from its art's (a grid made
     /// before the art was known, such as a new hero's kit or a save from before ARC-UI-055): those items leave their slots and take the
-    /// first free place for their size in list order (PROJECT; the original's sizes never change), one revision when anything moved.
+    /// first free place for their size in list order (PROJECT; the original's sizes never change), one revision when anything moved. An item that
+    /// waits outside the grid takes a place now if one is free for it (the ring made of an older save's key list, schema 117).
     /// </summary>
     public void AttachItemArtSizes(Func<string, SessionItemKind, (uint Width, uint Height)?>? sizes)
     {
         ThrowIfDisposed();
         _itemArtSizes = sizes;
-        if (sizes is null || !_inventory.Grid.Values.Any(SizeChanged) || _revision == long.MaxValue) return;
+        if (sizes is null || !_inventory.Grid.Values.Any(SizeChanged) && !GridMembers().Any(item => !_inventory.Grid.ContainsKey(item) && HeroGridRoom(item, null)) || _revision == long.MaxValue) return;
         _core.ReviseWithoutSettling();
         SettleHeroGrid();
         MarkHotkeyPlaces();
@@ -159,6 +160,8 @@ public sealed partial class GameSessionOwner
         if (_revision != revision || _actor.Map != map) return RejectWear(GameSessionFailure.StaleVersion, verdict: verdict);
         if (verdict != SessionInsertVerdict.Accepted) return RejectWear(GameSessionFailure.InsertRefused, verdict: verdict);
         _inventory.LayInGrid(new(entity, slot, width, height));
+        // The original takes the item out and inserts it again, so a moved ring meets the other one (ledger R6249-3).
+        if (kind.Type == SessionItemType.KeyRing && _rules.Items.MovedKeyRingGivesItsKeys) FoldKeys(SessionEventKinds.PlayerEntity, entity);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, EquipmentRefusal.None, null, verdict, Version);
     }
@@ -274,7 +277,7 @@ public sealed partial class GameSessionOwner
     private bool HeroTakeRoom(string entity, bool merges) => merges || HeroGridRoom(entity, null);
 
     /// <summary>What the insert check answers now for an item another holder has, coins and ammunition with the whole stack, before anything moves (0x57431D, 0x579770; ledger R6490-2, R6490-5).</summary>
-    public SessionInsertVerdict QueryHeroInsertVerdict(SessionInventoryItem item, SessionInsertCheck host) => item.Facts.Kind.Type == SessionItemType.Key && HeroHoldsKeyRing
+    public SessionInsertVerdict QueryHeroInsertVerdict(SessionInventoryItem item, SessionInsertCheck host) => item.Facts.Kind.Type == SessionItemType.Key && HoldsKeyRing(SessionEventKinds.PlayerEntity)
         ? HeroInsertVerdict(SessionInsertVerdict.Accepted, item.Facts.Complexity)
         : HeroInsertVerdict(host(item), item.Facts.Complexity, Incoming(item.Entity, item.Facts), item.Facts.Kind.Type == SessionItemType.Gold
             ? !HeroGoldNeedsGround() : HeroTakeRoom(item.Entity, item.Facts.Kind.Type == SessionItemType.Ammo && HeroStackOfPrototype(item.Facts.Kind.Prototype) is not null));

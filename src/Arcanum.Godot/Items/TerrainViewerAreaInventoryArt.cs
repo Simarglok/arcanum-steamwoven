@@ -20,7 +20,7 @@ public partial class TerrainViewerApp
     private bool _inventoryItemIconsRead;
     private string? _inventoryItemIconsModule;
     private string _inventoryItemIconsDetail = "not read";
-    private readonly Dictionary<(string Item, SessionItemKind Kind), (uint Width, uint Height)?> _inventoryItemSizeCache = new();
+    private readonly Dictionary<(string Item, SessionItemKind Kind, bool RingWithKeys), (uint Width, uint Height)?> _inventoryItemSizeCache = new();
     private ObjectMark? _inventoryItemSizeSession;
 
     /// <summary>The window's original look for the current module, read on first use; null when its art did not read.</summary>
@@ -89,11 +89,12 @@ public partial class TerrainViewerApp
     {
         if (InventoryItemIcons() is not { } icons) return null;
         if (!ReferenceEquals(_inventoryItemSizeSession, ObjectMark.Of(session))) { _inventoryItemSizeCache.Clear(); _inventoryItemSizeSession = ObjectMark.Of(session); }
-        if (_inventoryItemSizeCache.TryGetValue((item, kind), out var known)) return known;
-        var (frame, detail) = icons.InventoryFrame(kind, InventoryItemRow(item, session));
+        var ringWithKeys = kind.Type == SessionItemType.KeyRing && session.QueryRingKeys(item).Count > 0;
+        if (_inventoryItemSizeCache.TryGetValue((item, kind, ringWithKeys), out var known)) return known;
+        var (frame, detail) = icons.InventoryFrame(kind, InventoryItemRow(item, session), ringWithKeys);
         (uint, uint)? size = frame is null ? null : ((uint)frame.Width, (uint)frame.Height);
         if (frame is null) GD.Print($"ARC-UI-055 inventory item-size item={item} not read: {detail}");
-        _inventoryItemSizeCache[(item, kind)] = size;
+        _inventoryItemSizeCache[(item, kind, ringWithKeys)] = size;
         return size;
     }
 
@@ -118,7 +119,7 @@ public partial class TerrainViewerApp
     {
         var shown = _barterInShop && BarterOpen ? _barterSession : _areaSession;
         if (shown is not { } session || InventoryItemIcons() is not { } icons) return null;
-        return _inventoryItemPictures.Of(item, worn, ObjectMark.Of(session), icons, () => InventoryItemKind(session, item) is { } kind ? (kind, InventoryItemRow(item, session)) : null);
+        return _inventoryItemPictures.Of(item, worn, ObjectMark.Of(session), icons, () => InventoryItemKind(session, item) is { } kind ? (kind, InventoryItemRow(item, session)) : null, session.QueryRingKeys(item).Count > 0);
     }
 
     /// <summary>ARC-UI-052: the kind of an item the hero holds or the open loot window's holder holds (ARC-UI-064: or the barter window's

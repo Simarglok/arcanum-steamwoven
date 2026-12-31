@@ -27,7 +27,7 @@ public sealed partial class GameSessionOwner
     /// attached seed, a party record, or an NPC that already holds added items (<see cref="GameSessionFailure.UnknownHolder"/>);
     /// its life is the caller's concern. The item is <c>made:n</c>, one past every made number the session knows. Refused before
     /// any effect: an invalid input (<see cref="GameSessionFailure.InvalidItem"/>), the version, an item type the lists do not
-    /// admit (<see cref="GameSessionFailure.ItemTypeUnsupported"/>: gold, keys, key rings), ammunition without its type and units
+    /// admit (<see cref="GameSessionFailure.ItemTypeUnsupported"/>: gold, keys), ammunition without its type and units
     /// or with a type out of 0..3 or negative units (<see cref="GameSessionFailure.InvalidAmmo"/>), a full list
     /// (<see cref="SessionMapInventorySeed.MaxListLength"/> with the NPC's current seed items) or store
     /// (<see cref="GameSessionLimits.MaxNpcItems"/>) or no free made number (<see cref="GameSessionFailure.BudgetExceeded"/>), the
@@ -48,7 +48,7 @@ public sealed partial class GameSessionOwner
             return RejectItem(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
         if (!KnownNpc(npc)) return RejectItem(GameSessionFailure.UnknownHolder);
-        if (!InventoryDomain.Admitted(kind.Type)) return RejectItem(GameSessionFailure.ItemTypeUnsupported);
+        if (!InventoryDomain.MadeAdmitted(kind.Type)) return RejectItem(GameSessionFailure.ItemTypeUnsupported);
         if ((kind.Type == SessionItemType.Ammo) != ammo.HasValue || ammo is { } given && (given.AmmoType is < 0 or >= SessionAmmoRecord.AmmoTypes || given.Units < 0))
             return RejectItem(GameSessionFailure.InvalidAmmo);
         if (ammo is { } units && NpcStacks(npc).Where(pair => pair.Prototype == kind.Prototype).Select(pair => pair.Stack).Cast<SessionAmmoRecord?>().FirstOrDefault() is { } stack)
