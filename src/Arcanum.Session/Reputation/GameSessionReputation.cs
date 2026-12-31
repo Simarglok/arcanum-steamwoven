@@ -91,6 +91,6 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (_hero is null) return null;
         var sum = QueryReputationReaction(npcOrigin, npcFaction);
-        return ReactionDomain.HeroFacts(_hero, _effects, HeroInnateRules()) with { ReputationAdjustment = (int)Math.Clamp(sum, int.MinValue, int.MaxValue) };
+        return ReactionDomain.HeroFacts(_hero, _heroStats.Now()!, _effects, HeroInnateRules()) with { ReputationAdjustment = (int)Math.Clamp(sum, int.MinValue, int.MaxValue) };
     }
 }

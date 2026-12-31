@@ -132,10 +132,8 @@ public partial class TerrainViewerApp
     /// <summary>ARC-MAGIC-1509: gives the session the rules of the innate effects (race 64 to 74, the woman's 330) from the hero's effect tables, which an NPC's race or gender change by a spell adds (the base stat setter's gender and race cases); the session does not save them.</summary>
     private void AttachAreaInnateEffects(GameSessionOwner session)
     {
-        var rules = _areaEffectRules;
-        var numbers = Enumerable.Range(GameSessionOwner.RaceEffectBase, 11).Append(GameSessionOwner.FemaleEffectNumber);
-        try { session.AttachInnateEffects(rules is null ? null : numbers.Select(number => rules(number)).OfType<Arcanum.Data.Characters.EffectRule>().Select(SessionEffectDefinition.FromRule).ToArray()); }
-        catch (ArgumentException) { session.AttachInnateEffects(null); GD.Print("ARC-MAGIC-1509 innate effects refused: no race or gender swap, and no innate resistance changes for the hero (ARC-MAGIC-1700)"); }
+        if (!AreaInnateEffects.Attach(session, _areaEffectRules))
+            GD.Print("ARC-MAGIC-1509 innate effects refused: no race or gender swap, and no innate resistance changes for the hero (ARC-MAGIC-1700)");
     }
 
     private void SyncLevelMessageSession() => _heroMessages.Sync(MessagesLive);

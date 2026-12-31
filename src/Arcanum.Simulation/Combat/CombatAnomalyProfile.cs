@@ -363,6 +363,13 @@ public sealed record CombatAnomalyProfile
     /// Steamwoven asks the main run: a glow is nothing a critter does.</summary>
     public bool OverlayHidesRun { get; init; }
 
+    /// <summary>
+    /// Ledger BG6 (0x4B0490, 0x43D5A0, 0x45D670), doubtful behaviour: the backgrounds 66 to 68 move strength and willpower with the ground and the light, the current hit points and fatigue are the maximum less
+    /// the damage at every read, and nothing asks why the maximum fell. So a badly wounded or tired hero is dead or faints by walking through a door or by a lamp going out. Under this switch the game keeps
+    /// that. Steamwoven lets only damage do it: a hero the place alone takes to 0 keeps 1 (<see cref="LifeFacts.Elsewhere"/>).
+    /// </summary>
+    public bool PlaceChangeKills { get; init; }
+
     /// <summary>The original with every recorded D2 fix; the default setting.</summary>
     public static readonly CombatAnomalyProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -370,6 +377,7 @@ public sealed record CombatAnomalyProfile
     public static readonly CombatAnomalyProfile Original = new()
     {
         Name = "original",
+        PlaceChangeKills = true,
         InvocationModifierCountedTwice = true,
         ArmorClassEffectsCountedTwice = true,
         CriticalSelfHitRolledTwice = true,

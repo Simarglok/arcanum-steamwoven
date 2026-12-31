@@ -436,13 +436,13 @@ public sealed partial class GameSessionOwner
     private LifeFacts? TrialFacts(HeroDomain trial, IReadOnlyList<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions,
         LifeState state, ImmutableArray<SessionEffectDefinition> innate)
     {
-        var facts = LifeDomain.HeroFacts(trial.Stats, trial.State, state, HeroNormalResistance(entries, definitions, innate),
+        var facts = _heroStats.Facts(trial.Stats, trial.State, state, HeroNormalResistance(entries, definitions, innate),
             EffectDomain.Modifiers(entries, definitions, EffectSpecial.MaxHitPoints, innate), EffectDomain.Modifiers(entries, definitions, EffectSpecial.MaxFatigue, innate));
         return LifeRules.IsValid(facts) ? facts : null;
     }
 
     /// <summary>The hero's life facts at a state, with its worn armour and durable effects.</summary>
-    private LifeFacts HeroLifeFacts(LifeState state) => WithWrittenHolds(SessionEventKinds.PlayerEntity, LifeDomain.HeroFacts(_hero!.Stats, _hero.State, state, HeroNormalResistance(),
+    private LifeFacts HeroLifeFacts(LifeState state) => WithWrittenHolds(SessionEventKinds.PlayerEntity, _heroStats.Facts(_hero!.Stats, _hero.State, state, HeroNormalResistance(),
         _effects.Maximum(EffectSpecial.MaxHitPoints, HeroInnateRules()), _effects.Maximum(EffectSpecial.MaxFatigue, HeroInnateRules())), []);
 
     private SessionEffectResult RejectEffect(GameSessionFailure failure) =>

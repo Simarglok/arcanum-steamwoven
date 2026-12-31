@@ -300,7 +300,8 @@ internal sealed class EffectDomain
         var used = effects._entries.Select(e => e.Number).ToHashSet();
         if (effects._definitions.Keys.Any(number => !used.Contains(number))) return GameSessionFailure.InvalidEffect;
         // The stats and maxima under every saved entry: the life rules must admit the hero's facts at its saved state.
-        var facts = LifeDomain.HeroFacts(hero.Stats, hero.State, life.Hero!.Value.State, 0,
+        // A restore has no place yet; the stats are cut to their ranges in every place, so the bounds hold in all of them.
+        var facts = LifeDomain.HeroFacts(hero.Stats, hero.State, new(0), 0,
             effects.Maximum(EffectSpecial.MaxHitPoints), effects.Maximum(EffectSpecial.MaxFatigue));
         return LifeRules.IsValid(facts) ? GameSessionFailure.None : GameSessionFailure.InvalidEffect;
     }

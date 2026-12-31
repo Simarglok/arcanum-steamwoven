@@ -207,10 +207,10 @@ public static class AreaPremadeBrowserArtLayout
         character == '\t' ? (font.TabAdvanceU, font.TabWidthU, null) : font.Glyph(character) is { } glyph ? (glyph.AdvanceU, glyph.WidthU, glyph) : (0, 0, null);
 
     /// <summary>The effective stats of a hero definition at its start, in <see cref="StatOrder"/>: its stored stats under its race and
-    /// gender effects (as the session's hero owner reads them, no context); null when the owner refuses them. ARC-UI-068: with the
+    /// gender effects (as the session's hero owner reads them); null when the owner refuses them. ARC-UI-068: with the
     /// stat part of a chosen background's effect (<paramref name="background"/>, the background cause) too, as the new character's
-    /// object carries it (BD5).</summary>
-    public static IReadOnlyList<int>? StatValues(SessionHeroDefinition hero, StatEffectDefinition? background = null)
+    /// object carries it (BD5), and what the background number (<paramref name="number"/>) makes of the ground the new character stands on. No pre-made hero has a background of the ground (theirs are 39 to 50).</summary>
+    public static IReadOnlyList<int>? StatValues(SessionHeroDefinition hero, StatEffectDefinition? background = null, int number = SessionBackgrounds.None)
     {
         ArgumentNullException.ThrowIfNull(hero);
         var races = hero.RaceEffect is null ? ImmutableDictionary<CharacterRace, StatEffectDefinition>.Empty
@@ -222,7 +222,7 @@ public static class AreaPremadeBrowserArtLayout
         for (var index = 0; index < hero.Stats.Count; index++)
             if (owner.SetBase(SessionHeroLimits.StoredStats[index], hero.Stats[index]).Disposition == CharacterStatsDisposition.Rejected) return null;
         if (background is not null && owner.AddEffect(background, EffectCause.Background).Disposition == CharacterStatsDisposition.Rejected) return null;
-        if (owner.Query(new(0)).Snapshot is not { } snapshot) return null;
+        if (owner.Query(AreaCreationGround.Context(number)).Snapshot is not { } snapshot) return null;
         return [.. StatOrder.Select(number => snapshot.GetEffective(Stat(number)))];
     }
 
@@ -328,7 +328,7 @@ public sealed record AreaPremadeBrowserArtContent(IReadOnlyDictionary<int, AreaI
         ArgumentNullException.ThrowIfNull(creation);
         if (!NewCharacterArtReady || creation.Hero(out _) is not { Definition: { } definition }) return null;
         var background = creation.Chosen is { } chosen ? AreaStartingHero.StatEffect(creation.Generic.Effects?.Invoke(chosen.Effect)) : null;
-        if (AreaPremadeBrowserArtLayout.StatValues(definition, background) is not { } values) return null;
+        if (AreaPremadeBrowserArtLayout.StatValues(definition, background, creation.Background) is not { } values) return null;
         // The object's field 0x102: the last background press's number, else the generic prototype's (0 installed).
         var number = creation.Chosen?.Description ?? definition.BackgroundDescription;
         var description = Backgrounds!.Text(number);

@@ -44,12 +44,41 @@ public static class LifeRules
         4L * facts.FatiguePoints + facts.FatigueAdjustment + 2 * (facts.Level + facts.Constitution) + facts.Willpower + 4,
         facts.MaxFatigueEffects.IsDefault ? [] : facts.MaxFatigueEffects);
 
+    /// <summary>The current hit points: the maximum less the damage, but 1 while only the place takes them to 0 (<see cref="LifeFacts.Elsewhere"/>).</summary>
+    public static int HitPoints(LifeState state, LifeFacts facts)
+    {
+        var left = RawHitPoints(state, facts);
+        return left <= 0 && facts is { PlaceKills: false, Elsewhere: { } elsewhere } && RawHitPoints(state, elsewhere) > 0 ? 1 : left;
+    }
+
+    /// <summary>The current fatigue, as <see cref="HitPoints"/>.</summary>
+    public static int Fatigue(LifeState state, LifeFacts facts)
+    {
+        var left = MaxFatigue(facts) - state.FatigueDamage;
+        return left <= 0 && facts is { PlaceKills: false, Elsewhere: { } elsewhere } && MaxFatigue(elsewhere) - state.FatigueDamage > 0 ? 1 : left;
+    }
+
+    private static int RawHitPoints(LifeState state, LifeFacts facts) => MaxHitPoints(facts, state.PoisonLevel) - state.HitPointDamage;
+
+    // Whether a damage step killed: it left no hit points and took some (or some strength, by its poison). A critter the place alone holds at 1 dies of any hit that takes something.
+    private static bool Killed(LifeState before, LifeState after, LifeFacts facts) =>
+        IsDead(after, facts) || RawHitPoints(after, facts) is var left && left <= 0 && left < RawHitPoints(before, facts);
+
+    /// <summary>
+    /// <paramref name="after"/>, a state with more fatigue damage than <paramref name="before"/>, as it is stored: a critter it makes faint is unconscious in every place, so the damage reaches the larger of
+    /// the two maxima and a change of ground, hour or light does not wake it. Where the place may do it too (<see cref="LifeFacts.PlaceKills"/>) it is stored as it is.
+    /// </summary>
+    public static LifeState Tired(LifeState before, LifeState after, LifeFacts facts) =>
+        facts is { PlaceKills: false, Elsewhere: { } elsewhere } && after.FatigueDamage > before.FatigueDamage && MaxFatigue(facts) - after.FatigueDamage <= 0
+            ? after with { FatigueDamage = Math.Max(after.FatigueDamage, MaxFatigue(elsewhere)) }
+            : after;
+
     [OriginalFunction(0x45D8D0, OriginalFunctionScope.Partial)]
-    public static bool IsDead(LifeState state, LifeFacts facts) => MaxHitPoints(facts, state.PoisonLevel) - state.HitPointDamage <= 0;
+    public static bool IsDead(LifeState state, LifeFacts facts) => HitPoints(state, facts) <= 0;
 
     [OriginalFunction(0x45D800, OriginalFunctionScope.Partial)]
     public static bool IsUnconscious(LifeState state, LifeFacts facts) =>
-        !facts.Traits.HasFlag(LifeTraits.Undead) && MaxFatigue(facts) - state.FatigueDamage <= 0;
+        !facts.Traits.HasFlag(LifeTraits.Undead) && Fatigue(state, facts) <= 0;
 
     [OriginalFunction(0x45D700, OriginalFunctionScope.Full)]
     public static LifeStatus Evaluate(LifeState state, LifeFacts facts)
@@ -61,7 +90,8 @@ public static class LifeRules
         var unconscious = IsUnconscious(state, facts);
         var active = !dead && !unconscious && !state.Conditions.HasFlag(LifeConditions.Stunned) &&
             (facts.Traits & (LifeTraits.Paralyzed | LifeTraits.Stoned)) == 0;
-        return new(maxHp, maxHp - state.HitPointDamage, maxFatigue, maxFatigue - state.FatigueDamage, dead, unconscious, active);
+        return new(maxHp, HitPoints(state, facts), maxFatigue, Fatigue(state, facts), dead, unconscious, active)
+        { DeadOnlyHere = dead && facts.Elsewhere is { } elsewhere && RawHitPoints(state, elsewhere) > 0 };
     }
 
     /// <summary>
@@ -105,10 +135,10 @@ public static class LifeRules
         if (IsDead(state, facts)) events |= LifeEvents.AlreadyDead;
         else if ((facts.Traits & (LifeTraits.Invulnerable | LifeTraits.NighInvulnerable)) == 0)
         {
-            current = MaxHitPoints(facts, state.PoisonLevel) - state.HitPointDamage;
+            current = HitPoints(state, facts);
             printed = current;
             s = s with { HitPointDamage = AddDamage(s.HitPointDamage, current), PoisonLevel = PoisonLevel(s.PoisonLevel, facts) };
-            if (IsDead(s, facts))
+            if (Killed(state, s, facts))
             {
                 events |= LifeEvents.Died;
                 death = DeathAnimation.Plain;
@@ -320,7 +350,7 @@ public static class LifeRules
     {
         Check(state, facts);
         if (amount is < 1 or > LifeLimits.MaxAmount) throw new ArgumentOutOfRangeException(nameof(amount));
-        var after = state with { FatigueDamage = AddDamage(state.FatigueDamage, amount) };
+        var after = Tired(state, state with { FatigueDamage = AddDamage(state.FatigueDamage, amount) }, facts);
         return new(state, after, Consciousness(state, after, facts), 0, DeathAnimation.None);
     }
 
@@ -357,7 +387,8 @@ public static class LifeRules
         !facts.MaxHitPointEffects.IsDefault && !facts.MaxFatigueEffects.IsDefault &&
         EffectModifiers.IsValid(facts.MaxHitPointEffects, LifeLimits.MaxMaximumEffects, LifeLimits.MaxMaximumEffectMagnitude) &&
         EffectModifiers.IsValid(facts.MaxFatigueEffects, LifeLimits.MaxMaximumEffects, LifeLimits.MaxMaximumEffectMagnitude) &&
-        Math.Abs((long)MaxFatigue(facts)) < LifeLimits.DeathHitPointDamage && PoisonedPoolsBounded(facts);
+        Math.Abs((long)MaxFatigue(facts)) < LifeLimits.DeathHitPointDamage && PoisonedPoolsBounded(facts) &&
+        (facts.Elsewhere is null || facts.Elsewhere.Elsewhere is null && IsValid(facts.Elsewhere));
 
     private static bool Stat(int value) => value is >= 0 and <= LifeLimits.MaxStat;
 
@@ -423,7 +454,7 @@ public static class LifeRules
             if (effects.HasFlag(CriticalHitEffects.Knockout) && !IsUnconscious(s, facts))
             {
                 var extra = rolls.Roll(CombatRollPurpose.KnockoutFatigue, 10, 20);
-                s = s with { FatigueDamage = AddDamage(0, (long)MaxFatigue(facts) + extra) };
+                s = Tired(s, s with { FatigueDamage = AddDamage(0, (long)MaxFatigue(facts) + extra) }, facts);
                 events |= LifeEvents.KnockedOut;
             }
         }
@@ -461,12 +492,12 @@ public static class LifeRules
             events |= LifeEvents.CrippledLegs;
         }
         s = s with { Conditions = conditions, HitPointDamage = AddDamage(s.HitPointDamage, hitPoints) };
-        if (!facts.Traits.HasFlag(LifeTraits.FatigueImmune) && fatigue > 0) s = s with { FatigueDamage = AddDamage(s.FatigueDamage, fatigue) };
+        if (!facts.Traits.HasFlag(LifeTraits.FatigueImmune) && fatigue > 0) s = Tired(s, s with { FatigueDamage = AddDamage(s.FatigueDamage, fatigue) }, facts);
         // The source writes the poison level on every damage step, so the extraordinary-constitution reset happens here too.
         s = s with { PoisonLevel = PoisonLevel(s.PoisonLevel + poison, facts) };
 
         var death = DeathAnimation.None;
-        if (IsDead(s, facts))
+        if (Killed(state, s, facts))
         {
             death = hitPoints <= 20 || damage.PlainDeath ? DeathAnimation.Plain : damage.Location switch
             {

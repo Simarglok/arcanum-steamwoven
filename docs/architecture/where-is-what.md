@@ -67,7 +67,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 
 | Behaviour | Formula | State | Host | Window | Contract |
 | --- | --- | --- | --- | --- | --- |
-| Stats and what changes them (effects) | `CharacterStatRules`, `CharacterStatsOwner`, `EffectModifiers` | `GameSessionHero`, `GameSessionEffects`, `GameSessionNpcEffects`, `EffectDomain` | `AreaScriptNpcStats` | - | [character-stats-runtime](../world/character-stats-runtime.md) |
+| Stats and what changes them (effects) | `CharacterStatRules`, `CharacterStatsOwner`, `EffectModifiers` | `GameSessionHero`, `GameSessionEffects`, `GameSessionNpcEffects`, `EffectDomain`, the hero here and now `HeroStatDomain` | `AreaScriptNpcStats` | - | [character-stats-runtime](../world/character-stats-runtime.md) |
 | Experience, levels, character points, automatic level-ups | `ExperienceRules`, `CharacterPointRules`, `AutoLevelRules` | `GameSessionExperience`, `GameSessionPoints`, `GameSessionAdvancement` | `AreaAdvancement` | `TerrainViewerLevelMessages` | [experience-runtime](../world/experience-runtime.md) |
 | Character sheet: its pages, buttons and lists | - | - | `AreaCharacterSheet`, `AreaSkillsPage`, `AreaSpellsPage`, `AreaSchemesPage` | `TerrainViewerAreaSheet`, `AreaCharacterSheetArtView`, `AreaCharacterSheetPageView`, `AreaCharacterSheetSpellsView`, `AreaCharacterSheetSchemesView` | [terrain-viewer](../rendering/terrain-viewer.md) |
 | A new character: race, background, opening kit | `CharacterCreationRules`, `OpeningKitRules` | `GameSessionBackground` | `AreaNewCharacter`, `AreaCreationEditor`, `AreaOpeningShop` | `TerrainViewerAreaCreationEditor`, `AreaNewCharacterArtView` | [terrain-viewer](../rendering/terrain-viewer.md) |

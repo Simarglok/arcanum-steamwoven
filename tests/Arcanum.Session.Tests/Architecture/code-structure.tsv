@@ -25,8 +25,6 @@ field-written-elsewhere	GameSessionOwner.DangerHookScript	3
 field-written-elsewhere	GameSessionOwner.DropScript	2
 field-written-elsewhere	GameSessionOwner.DyingScript	3
 field-written-elsewhere	GameSessionOwner.GenerateOnceWorld	1
-field-written-elsewhere	GameSessionOwner.HeroGround	1
-field-written-elsewhere	GameSessionOwner.HeroLight	1
 field-written-elsewhere	GameSessionOwner.HeroRewieldRefused	1
 field-written-elsewhere	GameSessionOwner.HeroWearerScripts	1
 field-written-elsewhere	GameSessionOwner.ItemRunOutput	1

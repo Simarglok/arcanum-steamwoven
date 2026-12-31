@@ -46,8 +46,7 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(identified);
         if (QueryHeroAttack() is not { } hero) return null;
-        var state = _life.Hero!.Value.State;
-        var snapshot = _hero!.Stats.Query(new(0, state.PoisonLevel, state.Conditions.HasFlag(LifeConditions.CrippledLegsBoth), SpeedShift: HeroTempusFugitShift())).Snapshot!;
+        var snapshot = _heroStats.Now()!;
         var effectiveness = AttackRules.AttackEffectiveness(hero.Skill, hero.SkillLevel, hero.Combatant.ExtraordinaryIntelligence, isPc: true, _difficulty,
             targetMagneticInversion: false);
         var damage = DollRatings.Damage(hero.Weapon, hero.Combatant.DamageBonus, hero.Skill, effectiveness);

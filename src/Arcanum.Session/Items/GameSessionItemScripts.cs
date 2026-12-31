@@ -1336,7 +1336,7 @@ public sealed partial class GameSessionOwner
     {
         var trial = TrialHero(stored);
         foreach (var entry in entries) EffectDomain.ApplyStats(trial.Stats, entry, definitions);
-        return Math.Clamp(trial.Stats.Query(HeroStatContext()).Snapshot!.GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
+        return Math.Clamp(_heroStats.Of(trial.Stats, _life.Hero?.State ?? LifeState.Unharmed).GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
     }
 
     /// <summary>
@@ -1351,9 +1351,7 @@ public sealed partial class GameSessionOwner
         if (EffectiveScriptStat(stat) is not { } effective || QueryHeroLife() is not { } life) return null;
         var trial = TrialHero(stored);
         foreach (var entry in entries) EffectDomain.ApplyStats(trial.Stats, entry, definitions);
-        var state = life.Record.State;
-        var read = trial.Stats.Query(new(0, Math.Clamp(state.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel), state.Conditions.HasFlag(LifeConditions.CrippledLegsBoth)));
-        return read.Snapshot?.GetEffective(effective);
+        return _heroStats.Of(trial.Stats, life.Record.State).GetEffective(effective);
     }
 
     /// <summary>

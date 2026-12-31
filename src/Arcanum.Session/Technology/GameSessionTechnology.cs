@@ -24,7 +24,7 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (_hero is null) return null;
         var degrees = _hero.State.Advancement.TechDegrees;
-        var intelligence = _hero.Stats.Query(new(0)).Snapshot!.GetEffective(CharacterStat.Intelligence);
+        var intelligence = _heroStats.Now()!.GetEffective(CharacterStat.Intelligence);
         var changes = _effects.Entries.SelectMany(entry => _effects.Definitions[entry.Number].Changes)
             .Where(change => change.Kind == EffectAttributeKind.TechDiscipline).ToArray();
         var result = ImmutableArray.CreateBuilder<SessionTechDiscipline>(TechDegreeRules.Disciplines);

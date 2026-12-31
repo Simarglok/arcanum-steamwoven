@@ -271,7 +271,7 @@ public partial class TerrainViewerApp
     /// <summary>The viewer as the death's host.</summary>
     private protected sealed class DeathHost(TerrainViewerApp app) : IAreaDeathHost
     {
-        public bool HeroDead => app._areaSession?.QueryHeroLife()?.Status.IsDead == true;
+        public bool HeroDead => app._areaSession?.QueryHeroLife()?.Status is { IsDead: true, DeadOnlyHere: false };
         // ARC-COMBAT-1741: the hero's dying goal on the table (it waits for the fall animation to play out).
         public bool HeroDying => app.ShownHeroRunsHost?.DownRun is { Bottom.Goal: Arcanum.Simulation.Goals.GoalType.Dying };
         public bool MenuOpen => app.MainMenuOpen || app.SaveListOpen || app._mainMenu is not null;

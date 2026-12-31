@@ -27,7 +27,7 @@ public sealed class CodeStructureTests
         ("Arcanum.Godot", ["Arcanum.Presentation"], []),
     ];
 
-    private static readonly Lazy<SourceModel> Game = new(() => new(Allowed.Select(project => new SourceProject(project.Folder, Files(project.Folder), project.Projects)).ToList()));
+    internal static readonly Lazy<SourceModel> Game = new(() => new(Allowed.Select(project => new SourceProject(project.Folder, Files(project.Folder), project.Projects)).ToList()));
 
     [TestMethod]
     public void AProjectRefersOnlyToWhatItMay()

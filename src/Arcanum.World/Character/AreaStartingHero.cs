@@ -586,7 +586,8 @@ public static class AreaStartingHero
     /// ARC-WORLD-015 real-data test). Level-1 defaults per <see cref="PremadeHero"/>; effect changes on stats the character
     /// owner models (primary, derived, magick and tech points) are kept, and since ARC-SKILLS-002 the changes on basic and tech
     /// skills too, as the hero's innate skill changes; since ARC-MAGIC-1700 the resistance changes are read from the attached innate rules
-    /// (not dropped); the others (tech disciplines, special values, level, alignment, age …) are dropped and counted in <paramref name="dropped"/>.
+    /// (not dropped); the others (tech disciplines, special values, level, alignment, age …) are dropped and counted in <paramref name="dropped"/>;
+    /// the age the sheet shows reads its change from the attached rules too (<see cref="GameSessionOwner.QueryHeroEffectiveAge"/>).
     /// </summary>
     public static SessionHeroDefinition Definition(PremadeHero hero, out int dropped)
     {

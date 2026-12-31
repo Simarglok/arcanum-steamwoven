@@ -53,7 +53,7 @@ public sealed class QuestDeathHost(QuestWorld world, GameSaveLibrary library) : 
     public int Loads { get; private set; }
     public int Resets { get; private set; }
 
-    public bool HeroDead => world.Session.QueryHeroLife()?.Status.IsDead == true;
+    public bool HeroDead => world.Session.QueryHeroLife()?.Status is { IsDead: true, DeadOnlyHere: false };
     public bool MenuOpen { get; set; }
     public AreaSlideTable Slides => world.DeathSlides();
     public IReadOnlyList<int> SlideQueue(AreaSlideKind kind) => AreaSlideScripts.Run(kind, world.Content, world.Session).Slides;

@@ -27,13 +27,14 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// ARC-UI-1791: the hero's age as the effective stat getter (0x4B0490, stat 25) gives it: the stored base age under the range the getter clamps to (0x4B0FC0, 0x4B0FD0: 20 to 1000).
-    /// The session models no effect on stat 25, so the stored age is the base. Null without a hero or when the session has not read the age (<see cref="QueryHeroStoredAge"/>).
+    /// ARC-UI-1791: the hero's age as the effective stat getter (0x4B0490, stat 25) gives it: the stored age under the changes of the effect list (0x4EA690),
+    /// the innate effects of the race and gender first, then clamped to the stat's range (0x4B0FC0, 0x4B0FD0: 20 to 1000). A new elf stores 20 and is 200 years old. Null without a hero or when the session has not read the age (<see cref="QueryHeroStoredAge"/>).
     /// </summary>
     public int? QueryHeroEffectiveAge()
     {
         ThrowIfDisposed();
-        return _hero is { } hero && hero.State.Age is { } age && CharacterStatRules.StoredRange(hero.State.Race, 25) is { } range ? Math.Clamp(age, range.Minimum, range.Maximum) : null;
+        return _hero is { } hero && hero.State.Age is { } age && CharacterStatRules.StoredRange(hero.State.Race, 25) is { } range
+            ? Math.Clamp(EffectModifiers.Apply(age, EffectDomain.StatChanges(_effects.Entries, _effects.Definitions, 25, HeroInnateRules())), range.Minimum, range.Maximum) : null;
     }
 
     /// <summary>Stores resistance <paramref name="index"/> of the hero's array as the indexed write does: the value is kept as it is, unclamped.</summary>

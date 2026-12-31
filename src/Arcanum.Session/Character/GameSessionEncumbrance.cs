@@ -94,7 +94,9 @@ public sealed partial class GameSessionOwner
     // The state the recalculation compares, or null without a hero (or stats the character owner cannot answer).
     private EncumbranceMark? EncumbranceNow()
     {
-        if (_hero is null || HeroCarryFacts() is not { } carry || _hero.Stats.Query(new(0)).Snapshot is not { } stats) return null;
+        if (HeroCarryFacts() is not { } carry) return null;
+        // The strength without the place: the original recalculates after a write to the strength or the effects, never because the hero walked.
+        var stats = _heroStats.Placeless();
         var members = HeroHeld().Select(item => item.Entity).ToImmutableHashSet(StringComparer.Ordinal);
         var units = members.Where(_inventory.Ammo.ContainsKey).ToImmutableDictionary(entity => entity, entity => _inventory.Ammo[entity].Units, StringComparer.Ordinal);
         return new(members, units, stats.GetBase(CharacterStat.Strength), stats.GetEffective(CharacterStat.Strength),
@@ -179,8 +181,8 @@ public sealed partial class GameSessionOwner
         var drain = CarryRules.Drain(status.Fatigue, steps);
         if (drain > 0)
         {
-            var result = Life(Version, SessionLifeTarget.Hero, true, (state, _, _) => new LifeOutcome(state,
-                state with { FatigueDamage = (int)Math.Min((long)state.FatigueDamage + drain, LifeLimits.MaxDamage) }, LifeEvents.None, 0, DeathAnimation.None));
+            var result = Life(Version, SessionLifeTarget.Hero, true, (state, tired, _) => new LifeOutcome(state,
+                LifeRules.Tired(state, state with { FatigueDamage = (int)Math.Min((long)state.FatigueDamage + drain, LifeLimits.MaxDamage) }, tired), LifeEvents.None, 0, DeathAnimation.None));
             _passFirings?.Add(new(firing.Event, result));
         }
         if (QueryHeroCarry() is { } carry && CarryRules.DrainIntervalMs(carry.Level) is { } delay) ScheduleEncumbranceDrain(delay);
