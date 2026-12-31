@@ -39,7 +39,7 @@ public partial class ViewerToolsApp
             var before = State();
             _quickSaveStatus = null;
             QuickKey(Key.F7);
-            require(State() == before && _quickSaveStatus?.StartsWith("F7 save refused", StringComparison.Ordinal) == true, $"F7 does nothing on another's turn {where}: {before} -> {State()} {_quickSaveStatus}");
+            require(State() == before && _quickSaveStatus?.StartsWith("F7 save refused", StringComparison.Ordinal) == true, $"F7 does nothing on another's turn {where}: status {_quickSaveStatus ?? "none"} same={State() == before} active={QuickKeysActive}");
             if (InventoryOpen) EndInventory();
         }
         OpenSheet();
