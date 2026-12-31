@@ -228,6 +228,87 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
         Assert.Fail($"no creature's subturn outlasted the hero's fall in {tried} tries");
     }
 
+    /// <summary>Ledger R6878-1 to R6878-3 (0x42E460, 0x42E590, 0x42B090) in real time: the get-up of a conscious hero comes 200 ms after his fall in Original, and paralysed by then he stands at once with no get-up; in Steamwoven he gets up
+    /// at once, and paralysed he lies until he can act.</summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    public void In_real_time_a_felled_hero_waits_and_a_paralysed_one_stands_at_once_in_Original_only(RuleMode mode, bool paralysed)
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, hero, session) = (scene.World, scene.Hero, scene.Session);
+        void Paralyse(bool on) => session.WriteObjectFlag(session.Version, SessionSpellCaster.Hero, SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag, on);
+        session.SelectRules(mode);
+        session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Knockdown });
+        scene.Until(() => hero.Stage == AreaKnockdownStage.Falling, 20, "the fall");
+        if (paralysed) { Paralyse(true); Assert.IsTrue(scene.Life is { IsActive: false, IsUnconscious: false }, "the hero is paralysed in his fall"); }
+        scene.Until(() => hero.Stage == AreaKnockdownStage.Down, 200, "the fall's end");
+        var frames = 0;
+        for (; frames < 60 && hero.Stage == AreaKnockdownStage.Down; frames++) world.Frames(1);
+        Assert.AreEqual((mode, paralysed) switch
+        {
+            // A frame is 50 ms.
+            (RuleMode.Original, true) => (AreaKnockdownStage.Standing, 4),
+            (RuleMode.Original, false) => (AreaKnockdownStage.GettingUp, 4),
+            (_, true) => (AreaKnockdownStage.Down, 60),
+            _ => (AreaKnockdownStage.GettingUp, 1),
+        }, (hero.Stage, frames));
+        if (paralysed) Paralyse(false);
+        scene.Until(() => !hero.Lying && scene.Runs.DownRun is null, 200, "the hero stands");
+    }
+
+    /// <summary>Ledger R6881-1, R6881-2 (GT36, GT37 e): a stun that finds the hero in the fall of a conscious knock-down is lost at once in Original, and he stands with no get-up; in the 200 ms after the fall he stands at once and the stun plays. In Steamwoven it lasts its plays while he lies, and he gets up after it.</summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    public void A_stun_on_a_hero_in_his_fall_is_lost_at_once_in_Original_only(RuleMode mode, bool falling)
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, hero, session) = (scene.World, scene.Hero, scene.Session);
+        session.SelectRules(mode);
+        session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Knockdown });
+        if (falling) scene.Until(() => hero is { Stage: AreaKnockdownStage.Falling, Pose.Frame: > 1 }, 100, "the middle of the fall");
+        else
+        {
+            scene.Until(() => hero.Stage == AreaKnockdownStage.Down, 200, "the fall's end");
+            // The last frame of the 200 ms: the stun interrupts the get-up's goal.
+            if (mode == RuleMode.Original) world.Frames(3);
+        }
+        Assert.AreEqual(falling ? AreaKnockdownStage.Falling : AreaKnockdownStage.Down, hero.Stage);
+        var hit = session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Stun });
+        Assert.IsTrue(hit.Outcome?.Events.HasFlag(LifeEvents.Stunned) == true && scene.Runs.StunRun is not null, $"the stun landed: {hit.Disposition} {hit.Failure}");
+        var plays = scene.Runs.StunRun!.Bottom.Count;
+        var (frames, rose, lay) = (0, false, 0);
+        scene.Until(() => scene.Runs.StunRun is null, 2000, "the stun's end", () => { frames++; if (hero.Lying) lay++; rose |= scene.Runs.StunRun is not null && hero.Stage == AreaKnockdownStage.GettingUp; });
+        world.Frames(1);
+        Assert.IsTrue(!rose && scene.Life.IsActive, $"no get-up while he is stunned, and he can act after it: {scene.Life}");
+        if (mode == RuleMode.Original)
+        {
+            Assert.IsTrue(lay <= 2, $"he stands at once: {lay} frames");
+            if (falling) Assert.IsTrue(frames <= 2, $"the stun is lost at once: {frames} frames of {plays} plays");
+            else StunLasts();
+            Assert.AreEqual((AreaKnockdownStage.Standing, false), (hero.Stage, hero.LyingDown), "he stands, with no animation");
+            Assert.IsNull(hero.Pose);
+            return;
+        }
+        StunLasts();
+        scene.Until(() => hero.Stage == AreaKnockdownStage.GettingUp, 3, "the get-up after the stun");
+        scene.Until(() => !hero.Lying, 200, "the hero stands");
+
+        void StunLasts()
+        {
+            var art = scene.World.HeroProfile.StunArt.Resource;
+            var constitution = session.QueryHeroStats(new(0))!.Value.Snapshot!.GetEffective(CharacterStat.Constitution);
+            Assert.IsTrue(frames >= StunFrames(constitution, art.FramesPerGroup, art.RawFramesPerSecond), $"the stun lasts its {plays} plays: {frames} frames");
+        }
+    }
+
     /// <summary>Ledger R6875-3 (0x42E590, 0x423560): in a round the get-up of an order is paid; with too few points and no fatigue to pay with the order ends, the hero stands, and the round goes on.</summary>
     [TestMethod, TestCategory("RealData")]
     [DataRow(1, false)]
