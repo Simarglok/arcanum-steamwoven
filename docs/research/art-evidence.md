@@ -44,7 +44,8 @@ correctness, source authenticity, or reuse permission.
 
 ## Read-only corpus and selection
 
-The harness is `tools/research/Arcanum.ArtProbe`. It opens each DAT through the
+The harness is `tools/research/Arcanum.ArtProbe` (removed, at commit `e68cd81c8`:
+[removed probes](method.md#removed-probes)). It opens each DAT through the
 merged `Arcanum.Data` `DatArchive` reader; no new DAT parser is introduced. It
 reads index metadata to aggregate `.art` entries, then reads at most 48 eligible
 payloads of at most 1 MiB. The completed run needed only 12 payload reads.
@@ -117,7 +118,7 @@ name.
 
 The following commands are parameterized so no installation path is committed.
 They require the repository-local SDK selected by `global.json` and a lawful,
-unchanged local `DAT_ROOT`:
+unchanged local `DAT_ROOT`, and run in a checkout of commit `e68cd81c8`:
 
 ```sh
 export DOTNET_ROOT="$(python3 -B tools/local_dev/sdk.py)"

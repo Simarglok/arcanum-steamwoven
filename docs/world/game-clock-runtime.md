@@ -275,9 +275,11 @@ Research-only raw/carry/startup/admission/gate/menu/delay/due rows are **outside
 this runtime; source facts are not copied into a source clock. Jump/Restore/
 generation-overflow/generation-advance (huge generation) and all consumer rows are
 also **outside**, not fake production PASS or failed mandatory component acceptance.
-The [96-case worksheet](../../tools/research/game_clock_policy_cases.json) and its
-[self-test](../../tools/research/game_clock_policy_probe.py) still establish only
+The [96-case worksheet](https://github.com/Simarglok/arcanum-steamwoven/blob/e68cd81c8eb722f4c5afce6259f96141953a5089/tools/research/game_clock_policy_cases.json) and its
+[self-test](https://github.com/Simarglok/arcanum-steamwoven/blob/e68cd81c8eb722f4c5afce6259f96141953a5089/tools/research/game_clock_policy_probe.py) still establish only
 **table conformance** and include these unimplemented proposals.
+Both left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
+run its commands in a checkout of that commit ([removed probes](../research/method.md#removed-probes)).
 
 Run from root using the [pinned toolchain](../workflow/toolchain.md):
 
@@ -288,7 +290,6 @@ Run from root using the [pinned toolchain](../workflow/toolchain.md):
   --filter "FullyQualifiedName~Arcanum.Simulation.Tests.Clock"
 "$DOTNET" test Arcanum.Steamwoven.sln --no-build --filter "TestCategory!=RealData"
 python3 -B tools/research/dat_probe.py --self-test
-python3 -B tools/research/game_clock_policy_probe.py --self-test
 ```
 
 Mandatory local checks and exact-head independent review remain required.

@@ -42,7 +42,7 @@ Addresses name the relevant caller/callee.
 | E08 | Placement (0x466E50, 0x466EF0), ground drop (0x4415C0) | Existing/new junk pile or ground; gathering other items; no typed success receipt, destroyed-object drop early return. |
 | E09 | Decay eligibility, scheduling and cancellation (0x467FC0, 0x468010, 0x468090, 0x468110, 0x468150) | Conditional schedule with delay172800000 at transfer/placement callers, not guaranteed destruction or successful scheduler write. |
 | E10 | Script dispatch/writeback (0x441980) | Triggerer/attachee/extra, editor bypass, absent attachment success, execution and attachment writeback; return false need not mean no effects. |
-| E11 | [RES-019 E5 / IN trace (retired proposal)](https://github.com/Simarglok/arcanum-steamwoven/blob/e4f18fd4bd5c7798aab3f451ed52dc24e8ec2420/docs/scripting/dialog-state-contract.md), evidence in the [conversation runtime](dialog-conversation-runtime.md#original-dialog-evidence-carried-from-the-state-contract), [existing worksheet](../../tools/research/dialog_state_probe.py) | Reuse selected static negative-form evidence; quantity and live inventory are not inferred from that operand or display. |
+| E11 | [RES-019 E5 / IN trace (retired proposal)](https://github.com/Simarglok/arcanum-steamwoven/blob/e4f18fd4bd5c7798aab3f451ed52dc24e8ec2420/docs/scripting/dialog-state-contract.md), evidence in the [conversation runtime](dialog-conversation-runtime.md#original-dialog-evidence-carried-from-the-state-contract), [existing worksheet](https://github.com/Simarglok/arcanum-steamwoven/blob/e68cd81c8eb722f4c5afce6259f96141953a5089/tools/research/dialog_state_probe.py) (removed, at commit `e68cd81c8`) | Reuse selected static negative-form evidence; quantity and live inventory are not inferred from that operand or display. |
 
 ## Literal source trace and identity/quantity distinctions
 
@@ -383,7 +383,9 @@ or a missing runtime implementation prerequisite for accepting this document.
 ## Verification and future boundaries
 
 Use Python3.10+ and [canonical toolchain](../workflow/toolchain.md). Existing
-worksheets may be rechecked without changing them:
+worksheets may be rechecked without changing them.
+`dialog_state_probe.py` left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
+run its commands in a checkout of that commit ([removed probes](../research/method.md#removed-probes)).
 
 ```sh
 python3 -B tools/research/dat_probe.py --self-test

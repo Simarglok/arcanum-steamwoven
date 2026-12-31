@@ -86,7 +86,8 @@ inference is made for a record whose offset is absent or prototype-derived.
 
 ## Synthetic overlap comparison
 
-`tools/research/Arcanum.StaticSceneryProbe` creates public in-memory 8-bpp ART
+`tools/research/Arcanum.StaticSceneryProbe` (removed, at commit `e68cd81c8`:
+[removed probes](method.md#removed-probes)) creates public in-memory 8-bpp ART
 fixtures, decodes them through `Arcanum.Data.ArtDecoder`, and draws only into an
 in-memory synthetic canvas. It neither opens original data nor writes an image.
 The expected landmarks are hard-coded independently of the placement/raster
@@ -180,6 +181,8 @@ walls, roofs, occlusion, lighting, palette or visual parity.
 Use the project-pinned SDK where available. The current local focused evidence
 used installed SDK 8.0.131 from a scratch working directory because pinned SDK
 8.0.425 is unavailable; no repository or global SDK configuration was changed.
+`Arcanum.StaticSceneryProbe` left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
+run its commands in a checkout of that commit ([removed probes](method.md#removed-probes)).
 
 ```text
 dotnet restore tools/research/Arcanum.CrashSiteProbe/Arcanum.CrashSiteProbe.csproj --locked-mode

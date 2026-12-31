@@ -146,9 +146,11 @@ glyph coverage, voice resolution and generated/localized text remain NOT_VERIFIE
 
 ## Reproduction and instrumentation policy
 
-The independently authored [NpcDialogProbe](../../tools/research/Arcanum.NpcDialogProbe/Program.cs)
+The independently authored [NpcDialogProbe](https://github.com/Simarglok/arcanum-steamwoven/blob/e68cd81c8eb722f4c5afce6259f96141953a5089/tools/research/Arcanum.NpcDialogProbe/Program.cs)
 uses production `DatArchive.Open/Entries/ReadEntry` and `DlgReader.Read`.
-It is outside the solution and must be built/tested explicitly:
+It is outside the solution and must be built/tested explicitly.
+The probe left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
+run its commands in a checkout of that commit ([removed probes](method.md#removed-probes)).
 
 ```sh
 dotnet build tools/research/Arcanum.NpcDialogProbe/Arcanum.NpcDialogProbe.csproj

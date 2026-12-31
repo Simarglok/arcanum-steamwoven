@@ -918,7 +918,8 @@ instance identities of the selected Virgil chain are in the
   selected gender/IQ/RE predicates gave eligible subsets `[2,6]`, `[3]`, `[4,7]`,
   `[5]` (at most 2) for the diagnostic selector domain 0/1: worksheet results,
   not observed sessions (worksheet
-  [`dialog_state_probe.py`](../../tools/research/dialog_state_probe.py)).
+  [`dialog_state_probe.py`](https://github.com/Simarglok/arcanum-steamwoven/blob/e68cd81c8eb722f4c5afce6259f96141953a5089/tools/research/dialog_state_probe.py),
+  removed, at commit `e68cd81c8`: [removed probes](../research/method.md#removed-probes)).
 
 **Operation, representation and ownership.** Metavariables below are not original
 values; DLG fields are ASCII decimal, not SCR's tagged instructions; `+`/`-`

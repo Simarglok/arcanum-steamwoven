@@ -157,7 +157,9 @@ resource precedence, or visual parity.
 
 The following command was run against the frozen module and one explicitly
 chosen local resource archive. Paths are supplied by the operator and are not
-recorded here:
+recorded here.
+`Arcanum.TerrainProbe` left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
+run its commands in a checkout of that commit ([removed probes](method.md#removed-probes)).
 
 ```text
 export DOTNET_ROOT="$(python3 -B tools/local_dev/sdk.py)"

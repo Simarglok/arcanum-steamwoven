@@ -107,7 +107,7 @@ runtime lives in the [conversation runtime](../scripting/dialog-conversation-run
 ## Research subset: observed grammar and bounded policy
 
 Carried from the former seven-field research record of
-`tools/research/Arcanum.DialogProbe` (one explicit archive path and one exact
+`tools/research/Arcanum.DialogProbe` (removed, at commit `e68cd81c8`: [removed probes](../research/method.md#removed-probes); one explicit archive path and one exact
 raw DLG identifier, `dlg\basename.dlg`: printable ASCII, no drive, separator
 or traversal forms). The initial inspection candidate was `dlg\01324Virgil.dlg` in
 `arcanum3.dat` (ordinal 160; declared/stored bytes 56,782/12,335; archive SHA-256

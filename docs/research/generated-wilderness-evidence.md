@@ -24,6 +24,9 @@ Its v119 record walker uses this project's own wire descriptors
 
 ## Reproduction and inputs
 
+`terrain_template_probe.py` left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
+run its commands in a checkout of that commit ([removed probes](method.md#removed-probes)).
+
 ```text
 python3 -B tools/research/terrain_template_probe.py --self-test
 python3 -B tools/research/terrain_template_probe.py --game-root <installed game folder> [--map Arcanum1-024-fixed]
@@ -411,7 +414,7 @@ checked in the executable ([ledger TR1–TR5](ledger/world.md#terrain-templates-
   0x405110–0x40D670, tiles 0x4D6840–0x4D7E90, paths 0x41F3C0–0x421AE0, maps
   0x40EA90–0x412C90 and random encounters 0x5581B0–0x559640; earlier provenance is
   in git history.
-- Project: `tools/research/terrain_template_probe.py`,
+- Project: `tools/research/terrain_template_probe.py` (at commit `e68cd81c8`),
   `tools/research/dat_probe.py`, the v119 descriptors in
   `src/Arcanum.Data/StaticObjects/StaticObjectLoader.cs`, and
   [content-precedence.md](content-precedence.md), [crash-site-framing.md](crash-site-framing.md).

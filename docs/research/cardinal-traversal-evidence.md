@@ -134,7 +134,9 @@ Local-only; CI **NOT_REQUIRED** by accepted task. Existing canonical SDK8.0.425,
 Python3.14.6,181GiB capacity were actually exercised. No installation/export/cache
 cleanup/global change. Root solution does **not** build the standalone probe.
 Use the process-local canonical tooling in [toolchain](../workflow/toolchain.md).
-Only caller-defined local input variables below, never tracked personal paths:
+Only caller-defined local input variables below, never tracked personal paths.
+`grid_movement_probe.py` left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
+run its commands in a checkout of that commit ([removed probes](method.md#removed-probes)).
 
 ```sh
 "$DOTNET" restore Arcanum.Steamwoven.sln --locked-mode

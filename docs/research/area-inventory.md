@@ -264,6 +264,9 @@ Use the pinned SDK from [toolchain](../workflow/toolchain.md). Public fixtures a
 synthetic; all opt-in output should remain in ignored task-owned evidence.
 The original installation stays external and read-only.
 
+`area_topology_probe.py` left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
+run its commands in a checkout of that commit ([removed probes](method.md#removed-probes)).
+
 ```sh
 "$DOTNET" restore tools/research/Arcanum.CrashSiteProbe/Arcanum.CrashSiteProbe.csproj --locked-mode
 "$DOTNET" build tools/research/Arcanum.CrashSiteProbe/Arcanum.CrashSiteProbe.csproj --no-restore

@@ -200,6 +200,9 @@ not an original-runtime oracle.
 
 ## Reproduction
 
+`Arcanum.ActorVisualProbe` left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
+run its commands in a checkout of that commit ([removed probes](method.md#removed-probes)).
+
 ```text
 <canonical-dotnet> restore tools/research/Arcanum.ActorVisualProbe/Arcanum.ActorVisualProbe.csproj --locked-mode
 <canonical-dotnet> build tools/research/Arcanum.ActorVisualProbe/Arcanum.ActorVisualProbe.csproj --no-restore
