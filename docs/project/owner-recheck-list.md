@@ -318,7 +318,7 @@ The hero's character sheet, inventory, carry weight and equipment now read the s
 
 Known differences (documented, not bugs):
 
-- Only the hero reads the ground. An NPC's aptitude does not follow its sector here, the weapon aptitude in a hero's attack reads the stat owner without the ground, and backgrounds 66–68 are not built.
+- Only the hero reads the ground. An NPC's aptitude does not follow its sector here. (The hero's attack and backgrounds 66–68 read the ground since ARC-SKILLS-6861.)
 - The ground comes from the shown window of the map: at the very edge of a window move, or on a cell the window holds no tile for, the hero has the neutral ground until the window moves.
 
 
@@ -577,7 +577,7 @@ The creature a script creates gets its goods the way the original's creation fin
 
 Known differences (documented, not bugs):
 
-- The goods are generated one frame after the creation, not inside the creating action: a script that reads the new creature's inventory in the same run sees it empty. A save written in that frame, or a creation in the first seconds after the module opens (the barter data is still loading), keeps the creature empty.
+- The goods are generated one frame after the creation, not inside the creating action: a script that reads the new creature's inventory in the same run sees it empty. A save and a change of map make the goods first, also in the first seconds after the module opens (ARC-WORLD-6874).
 - A creature whose prototype has no inventory source gets nothing, as in the original (it is not cleared or dressed either).
 - The prototype's own list of inventory entries is not read, and the holder has no script points (a transfer script of the prototype is not checked).
 - A created creature has no conversation or barter (no dialog identity yet).
