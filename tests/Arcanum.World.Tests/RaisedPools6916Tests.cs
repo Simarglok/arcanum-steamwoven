@@ -78,6 +78,20 @@ public sealed class RaisedPools6916Tests
     }
 
     [TestMethod]
+    public void The_art_a_script_gave_the_scenery_counts()
+    {
+        using var session = ConversationSessionFixture.Create();
+        Link(session, Row(1, 3, Pool), Row(2, 3, Pool | 1u << 19));
+        Art(1, Pool | 1u << 19); Art(2, Pool);
+        Kill(session, Npc);
+        Assert.IsTrue(Raise(session));
+        Assert.AreEqual((false, true), (Gone(session, 1), Gone(session, 2)));
+
+        void Art(int index, uint art) => Assert.AreEqual(GameSessionDisposition.Changed,
+            session.ApplyChanges(session.Version, null, [new(Map, SessionObjectArt.Key(Entity(index)), art)]).Disposition);
+    }
+
+    [TestMethod]
     public void A_pool_switched_off_is_not_of_the_tile_and_its_own_pool_elsewhere_stays()
     {
         using var session = ConversationSessionFixture.Create();

@@ -21,7 +21,7 @@ public sealed partial class AreaUseScriptHost
     /// <summary>Destroys the first pool of blood the map's data has on <paramref name="tile"/> and says whether there was one. One its destroy script keeps counts too: the original asks for no second.</summary>
     internal bool DestroyFirstMapPool(CellCoord tile)
     {
-        var pools = _scenery.Where(s => s.Row.WorldX == tile.X && s.Row.WorldY == tile.Y && IsPoolArt(unchecked((uint)(Number(s.Row, CurrentArtSlot) ?? 0)))
+        var pools = _scenery.Where(s => s.Row.WorldX == tile.X && s.Row.WorldY == tile.Y && IsPoolArt(unchecked((uint)(_session.QueryObjectArt(new(_shownMap), s.Entity) ?? Number(s.Row, CurrentArtSlot) ?? 0)))
             && new ScrObjectRef(_shownMap, s.Entity) is var pool && !AlreadyDestroyed(pool) && IsSwitchedOff(pool) != true).ToList();
         if (pools.Count == 0 || TileListAround(pools, tile) is not [var first, ..]) return false;
         DestroyScenery(first);

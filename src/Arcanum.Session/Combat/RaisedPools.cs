@@ -22,7 +22,7 @@ public sealed class RaisedPools
 
     /// <summary>
     /// The host's side. <paramref name="tile"/> gives the tile of a critter that stands or lies on the hero's map (<see cref="SessionEventKinds.PlayerEntity"/> for the hero). <paramref name="takeOfTheMap"/> destroys the first pool the
-    /// map's data has on that tile and says whether there was one. None bound, a throw or no tile: only the pool of the raised one's latest death is known to lie under it, and that one goes.
+    /// map's data has on that tile and says whether there was one. None bound or no tile known: only the pool of the raised one's latest death is known to lie under it, and that one goes. A throw on a known tile counts as no pool of the map.
     /// </summary>
     public void Bind(Func<string, CellCoord?>? tile, Func<CellCoord, bool>? takeOfTheMap) => (_tile, _takeOfTheMap) = (tile, takeOfTheMap);
 

@@ -4,7 +4,7 @@ Source: [BP10](combat.md#pool-of-blood-arc-render-041), read again on 2026-12-31
 
 | ID | Subject | Finding | Verdict |
 | --- | --- | --- | --- |
-| R6916-1 | which pool | The raise lists the scenery of the target's exact tile (0x4407C0 with the scenery bit; what is off or destroyed is not in the list) and destroys the first whose art is scenery kind 15 number 0. One only, whoever left it; nothing under the raised one means nothing happens. The frame and the prototype are not read. | Original (built) |
+| R6916-1 | which pool | The raise lists the scenery of the target's exact tile (0x4407C0 with the scenery bit; what is off or destroyed is not in the list) and destroys the first whose art is scenery kind 15 number 0. One only, whoever left it; nothing under the raised one means nothing happens. The art is the one it has now, a script's change included; its frame and the prototype are not read. | Original (built) |
 | R6916-2 | the order | The tile's list has flat objects in the order they came ([SO2](world.md), [R6271-2](ARC-INPUT-6271.md)). So the map's own pool goes before one the session left, and of those the older one first. | Original (built) |
 | R6916-3 | how it goes | By the object destroy 0x43CCA0, whose first step is the pool's destroy script. Ours destroys a pool of the map as a script destroys a scenery (`AreaUseScriptHost.DestroyFirstMapPool`): the object condition of the save, so it stays away after a load. A pool its script keeps still was the one taken. | Original (built) |
 | R6916-4 | installed data | Each of the eight bodies of the Black Mountain Clan mines that can be raised lies on exactly one such scenery. | Data |
