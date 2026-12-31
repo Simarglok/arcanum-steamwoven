@@ -55,6 +55,7 @@ World,AreaEyeCandyPlaces.cs,Animation
 World,AreaEyeCandyLights.cs,Lighting
 World,AreaFallenPoses.cs,Animation
 World,AreaFlatBodies.cs,Animation
+World,AreaInnateEffects.cs,Character
 World,AreaOpenGroundMap.cs,Travel
 World,AreaOutsideBodies.cs,Animation
 World,AreaOutsideLights.cs,Lighting
