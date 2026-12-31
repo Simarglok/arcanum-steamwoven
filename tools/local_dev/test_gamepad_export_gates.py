@@ -15,6 +15,7 @@ import unittest
 from unittest.mock import patch
 from tools.local_dev import gamepad_export_gates as gates
 from tools.local_dev import run_queue
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 HEAD = 'a' * 40
 
@@ -169,25 +170,25 @@ class GamepadGateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'restart'): gates.validate_persistence(self.evidence, 'source', HEAD)
 
 
-# Bounded sleeps, so even a broken gate leaves no lasting process behind.
+# Bounded sleeps, longer than the hang guard, so even a broken gate leaves no lasting process behind.
 GRANDCHILD = textwrap.dedent("""
     import os, signal, sys, time
     if sys.argv[2] == 'stubborn': signal.signal(signal.SIGTERM, signal.SIG_IGN)
     with open(sys.argv[1] + '.new', 'w') as stream: stream.write(str(os.getpid()))
     os.rename(sys.argv[1] + '.new', sys.argv[1])
-    time.sleep(40)
+    time.sleep(120)
 """)
 CHILD = textwrap.dedent("""
     import os, signal, subprocess, sys, time
     subprocess.Popen([sys.executable, '-c', sys.argv[1], sys.argv[2], sys.argv[3]])
     while not os.path.exists(sys.argv[2]): time.sleep(0.01)
     if sys.argv[4] == 'killed': os.kill(os.getpid(), signal.SIGKILL)
-    if sys.argv[4] == 'sleeps': time.sleep(40)
+    if sys.argv[4] == 'sleeps': time.sleep(120)
     raise SystemExit(int(sys.argv[4]))
 """)
 RUNNER = textwrap.dedent("""
     from tools.local_dev import gamepad_export_gates as gates
-    gates.GATE_GRACE_SECONDS = 60.0
+    gates.GATE_GRACE_SECONDS = 600.0
     raise SystemExit(gates.main())
 """)
 
@@ -218,7 +219,7 @@ class GamepadGateProcessGroupTests(unittest.TestCase):
         return code, log
 
     def test_timed_out_gate_ends_the_grandchild(self):
-        with patch.object(gates, 'GATE_BUDGET_SECONDS', 5):
+        with patch.object(gates, 'GATE_BUDGET_SECONDS', 5):  # the limit this test checks, not a hang guard
             code, log = self.gate('sleeps')
         self.assertEqual(code, 124)
         self.assertIn(b'GAMEPAD_GATE_TIMEOUT_5s', log)
@@ -249,12 +250,12 @@ class GamepadGateProcessGroupTests(unittest.TestCase):
         finally:
             signal.signal(number, inherited)
         try:
-            deadline = time.monotonic() + 20
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             while not self.marker.exists() and time.monotonic() < deadline:
                 time.sleep(0.01)
             self.assertTrue(self.marker.exists())
             runner.send_signal(number)
-            self.assertEqual(runner.wait(30), -number)
+            self.assertEqual(runner.wait(HANG_GUARD_SECONDS), -number)
         finally:
             if runner.poll() is None:
                 runner.kill(); runner.wait()

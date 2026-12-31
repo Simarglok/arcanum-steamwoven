@@ -113,8 +113,7 @@ public partial class TerrainViewerApp
     private void BarterWearDrop(AreaInventoryDrop drop)
     {
         if (!BarterOpen || _barter is null || !BarterActive) return;
-        // What the merchant of the shop before a new game would wear is not built (issue 6767): there a thing released on his doll goes back.
-        if (_barterSession is not { } session || HeroDollOf(session) is not { } doll || _barterInShop && drop.Kind == AreaInventoryDropKind.SellWear) { _sound.PlayReleasedItemSounds(drop.Held.Entity, drop.Kind); SyncAreaBarter(force: true); return; }
+        if (_barterSession is not { } session || HeroDollOf(session) is not { } doll) { _sound.PlayReleasedItemSounds(drop.Held.Entity, drop.Kind); SyncAreaBarter(force: true); return; }
         var (item, slot) = (drop.Held.Entity, drop.Slot!.Value);
         var name = doll.Host.ItemName(session, item, _hoverNames?.Catalog);
         if (drop.Kind == AreaInventoryDropKind.BuyWear)
@@ -140,9 +139,9 @@ public partial class TerrainViewerApp
         if (drop.Kind == AreaInventoryDropKind.SellWear)
         {
             // ARC-UI-2138 (IW35, BW5): the hero's item sold onto a slot of the merchant's doll, which the merchant wears. The wear test and a filled slot put it back silently.
-            var sellable = doll.Host.Wearable(session, item, _areaKitWear);
+            var sellable = doll.Host.Wearable(session, item, doll.KitWear);
             if (sellable is null) { GD.Print($"ARC-UI-2138 barter sell-wear item={item} slot={slot} put back (no wear facts)"); _barterText.Note(""); SyncAreaBarter(force: true); return; }
-            var trade = _barter.SellOnSlot(item, slot, sellable, ItemTriggersNow());
+            var trade = _barter.SellOnSlot(item, slot, sellable, doll.Triggers, doll.Scripts);
             GD.Print($"ARC-UI-2138 barter sell-wear item={item} slot={slot} moved={trade.Moved} total={trade.Total} failure={trade.Result.Failure} text={trade.Text}");
             ShowTrade(trade);
             return;

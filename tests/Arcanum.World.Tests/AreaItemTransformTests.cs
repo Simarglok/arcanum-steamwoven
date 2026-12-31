@@ -212,7 +212,7 @@ public sealed class AreaItemTransformTests
             var attacker = new ScrObjectRef(1, AreaUseScriptHost.EntityId(npc));
             var ran = host.RunCombatPoint(ScrPoint.CritterHits, attacker, host.Pc, host.Pc, session.Rules.Scripts);
             Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, ran.Outcome, ran.Detail);
-            StringAssert.Contains(ran.Detail, "no critter prototype");
+            StringAssert.Contains(ran.Detail, "its hit points and fatigue are unknown", "the attachee is the creature it is, not the item in use");
         });
     }
 

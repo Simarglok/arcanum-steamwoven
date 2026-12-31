@@ -42,6 +42,55 @@ public sealed partial class PadTurnTests
             return this;
         }
 
+        /// <summary>The door is shut and trapped: its first use notices the trap (unless it is <paramref name="known"/>), every use after it sets the trap off.</summary>
+        public Fight Trapped(bool known = false)
+        {
+            Shut();
+            Knows = known;
+            WireHold();
+            Doors!.HeroScript = _ =>
+            {
+                if (Knows) SetOff++;
+                else NoticeTrap();
+                return true;
+            };
+            return this;
+        }
+
+        /// <summary>The door host asks as the client's does.</summary>
+        public void WireHold() => (Doors!.HeroKnowsTrap, Doors.HeroHoldsBack) = (_ => Knows, _live.Adapter.HeldWalkStopsAt);
+
+        public bool Knows { get; set; }
+        /// <summary>How often the trap went off.</summary>
+        public int SetOff { get; private set; }
+        public void NoticeTrap() { Knows = true; _live.Adapter.HeldTraps.Notice(Door); }
+
+        /// <summary>The button stays down over a thing or a foe behind the door: each of its presses orders the way there anew.</summary>
+        public void HoldOnThing(bool foe, int presses)
+        {
+            for (var i = 0; i < presses; i++)
+            {
+                _live.Adapter.Ordered(repeat: i > 0);
+                Assert.IsTrue(foe ? _live.Runs.Attack((_goal = new(Target, Target.Build.Combat!, null)).Name, run: true) : _live.Runs.Use("thing", container: true, run: true));
+                for (var frame = 0; frame < 5; frame++) PlayFrame();
+            }
+            Finish();
+        }
+
+        /// <summary>The hero uses the door itself, as the gamepad's stick orders it.</summary>
+        public void UseDoor() { Order(new OpenDoorRequest(Door)); Finish(); }
+
+        /// <summary>The button stays down over a cell for so many of its repeats, each a quarter of a second.</summary>
+        public void Hold(CellCoord over, int repeats, bool marks = true)
+        {
+            for (var i = 0; i < repeats; i++)
+            {
+                Order(new WalkRequest(over, Ctrl: false, Held: marks, Repeat: true));
+                for (var frame = 0; frame < 5; frame++) PlayFrame();
+            }
+            Finish();
+        }
+
         /// <summary>The part of a frame, in milliseconds, that the goals get only after the body moved, as the client's short frames do.</summary>
         public int Late { get; set; }
         /// <summary>How many twentieths of a second a frame takes.</summary>
@@ -233,5 +282,114 @@ public sealed partial class PadTurnTests
         var reach = fight.Plan.Reach()!.Walking;
         Assert.AreEqual((2, 6, 8), (reach[Cells(1)], reach[Cells(2)], reach[Cells(3)]));
         Assert.IsFalse(reach.ContainsKey(Cells(4)));
+    }
+
+    [TestMethod]
+    [DataRow(4, RuleMode.Steamwoven)]
+    [DataRow(30, RuleMode.Steamwoven)] // a held walk is a straight line of at most 32 tiles (GT110)
+    [DataRow(4, RuleMode.Original)]
+    public void A_held_button_goes_no_further_through_a_door_whose_trap_he_has_just_noticed(int away, RuleMode rules)
+    {
+        using var fight = new Fight(rules, Passage).Trapped().Peace();
+        fight.Order(new WalkRequest(Cells(away), Ctrl: false));
+        fight.Hold(Cells(away), 12);
+        Assert.AreEqual((AtDoor, false, true), (fight.At, fight.Open, fight.Knows));
+        if (rules == RuleMode.Original) { Assert.IsTrue(fight.SetOff > 0, "the next repeat sets it off"); return; }
+        Assert.AreEqual(0, fight.SetOff);
+        Assert.IsNull(fight.Main, "nothing of the walk is left");
+
+        // The held button still leads him elsewhere, and back to the door it means no more than before.
+        fight.Hold(Start, 6);
+        Assert.AreEqual(Start, fight.At);
+        fight.Hold(Cells(away), 12);
+        Assert.AreEqual((AtDoor, 0), (fight.At, fight.SetOff));
+
+        // A new click is the player's own decision, however long he keeps the button down.
+        fight.Order(new WalkRequest(Cells(away), Ctrl: false));
+        fight.Hold(Cells(away), 1);
+        Assert.IsTrue(fight.SetOff > 0);
+    }
+
+    [TestMethod]
+    public void A_hold_that_began_on_the_door_does_not_go_through_it_from_the_ground_behind()
+    {
+        using var fight = new Fight(ground: Passage).Trapped().Peace();
+        fight.NoticeTrap();
+        fight.Hold(Cells(4), 8, marks: false);
+        Assert.AreEqual((AtDoor, 0), (fight.At, fight.SetOff));
+    }
+
+    [TestMethod]
+    [DataRow(false, RuleMode.Steamwoven)]
+    [DataRow(true, RuleMode.Steamwoven)]
+    [DataRow(false, RuleMode.Original)]
+    public void A_button_held_on_something_behind_the_door_does_not_go_through_it_either(bool foe, RuleMode rules)
+    {
+        using var fight = new Fight(rules, Passage, foe: Cells(4)).Trapped().Peace();
+        fight.HoldOnThing(foe, 12);
+        Assert.AreEqual((AtDoor, true, rules == RuleMode.Original), (fight.At, fight.Knows, fight.SetOff > 0));
+        var before = fight.SetOff;
+        fight.HoldOnThing(foe, 1); // a new press
+        Assert.IsTrue(fight.SetOff > before);
+    }
+
+    [TestMethod]
+    public void The_use_of_the_door_itself_is_not_held_back()
+    {
+        using var fight = new Fight(ground: Passage).Trapped().Peace();
+        fight.Order(new WalkRequest(AtDoor, Ctrl: false));
+        fight.Finish();
+        fight.NoticeTrap();
+        fight.Hold(Cells(4), 2);
+        Assert.AreEqual((AtDoor, 0), (fight.At, fight.SetOff));
+        fight.UseDoor();
+        Assert.AreEqual(1, fight.SetOff);
+    }
+
+    [TestMethod]
+    public void A_trap_he_knew_at_the_press_does_not_stop_the_held_button()
+    {
+        using var fight = new Fight(ground: Passage).Trapped(known: true).Peace();
+        fight.Order(new WalkRequest(Cells(4), Ctrl: false));
+        fight.Hold(Cells(4), 8);
+        Assert.IsTrue(fight.SetOff > 0);
+    }
+
+    [TestMethod]
+    public void A_trap_a_companion_notices_during_the_hold_stops_it_and_one_that_is_gone_does_not()
+    {
+        using var fight = new Fight(ground: Passage).Trapped().Peace();
+        fight.Order(new WalkRequest(Start, Ctrl: false));
+        fight.NoticeTrap();
+        fight.Hold(Cells(4), 8);
+        Assert.AreEqual((AtDoor, 0), (fight.At, fight.SetOff));
+        fight.Knows = false; // disarmed
+        fight.Doors!.HeroScript = _ => false;
+        fight.Hold(Cells(4), 8);
+        Assert.AreEqual(Cells(4), fight.At);
+    }
+
+    [TestMethod]
+    [DataRow(4)]
+    [DataRow(30)]
+    public void A_held_button_does_not_stutter_at_a_door_without_a_trap(int away)
+    {
+        using var fight = new Fight(ground: Passage).Shut().Peace();
+        fight.WireHold();
+        fight.Order(new WalkRequest(Cells(away), Ctrl: false));
+        fight.Hold(Cells(away), 12);
+        Assert.AreEqual((Cells(away), 1), (fight.At, fight.Uses.Count));
+    }
+
+    [TestMethod]
+    public void In_a_round_the_held_button_pays_for_the_door_once()
+    {
+        using var fight = new Fight(ground: Passage).Trapped();
+        fight.Order(new WalkRequest(Cells(4), Ctrl: false));
+        fight.Finish();
+        var points = fight.Points;
+        Assert.AreEqual((AtDoor, true), (fight.At, fight.Knows));
+        fight.Hold(Cells(4), 8);
+        Assert.AreEqual((AtDoor, 0, points), (fight.At, fight.SetOff, fight.Points));
     }
 }

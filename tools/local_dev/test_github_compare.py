@@ -26,7 +26,6 @@ SCHEDULED = "daily.yml"  # ARC-DEV-5856: the one workflow that runs by the clock
 CRON = re.compile(r"'\d+ \d+ \* \* \*'")  # once a day
 DOWNLOAD = re.compile(r'curl -sSfL --retry \d+ -o ("\$RUNNER_TEMP/[\w.-]+") https://github\.com/[\w./-]+')  # the only form, a line of its own, checked in the next one
 COMMANDS = tuple(map(re.compile, (  # the only commands a step runs, `&&` between them: whatever else could fetch something or hide a failure
-    r"sudo apt-get update -q", r"sudo apt-get install -q -y --no-install-recommends (?:ffmpeg|imagemagick)",
     r"dotnet restore [\w./-]+ --locked-mode -v q", r"dotnet build [\w./-]+ --no-restore -v q",
     r'dotnet test [\w./-]+ --no-build --filter "TestCategory!=RealData" --logger "console;verbosity=minimal" --blame-hang-timeout 3m --blame-hang-dump-type none',
     r"python3(?:\.14)? -B tools/(?:[\w-]+/)*\w+\.py(?: --[\w-]+(?: [\w-]+)?)?", r'echo "[0-9a-f]{64}  \$RUNNER_TEMP/[\w.-]+" \| sha256sum -c -',
@@ -165,7 +164,7 @@ class WorkflowTests(unittest.TestCase):
         for old, new in ((check + "\n", ""), (check, check + " -"), (check, "          sleep 1\n" + check), (digest, digest[:-1]), ("$RUNNER_TEMP/godot.zip\" | sha", "$RUNNER_TEMP/other.zip\" | sha"),
                          (docs, "run: pip install x"), (docs, "run: curl -sSfL https://example.org/x -o x"), (docs, "run: python3 -m pip install x"),
                          (docs, "run: |\n          wget example.org/x"), *((docs, f"run: {command}") for command in (
-                             "pipx run x", "uvx x", "docker run x/y", "git fetch git://x/y", "dotnet add package X", "yarn add x", "sudo apt-get install -y ./x.deb",
+                             "pipx run x", "uvx x", "docker run x/y", "git fetch git://x/y", "dotnet add package X", "yarn add x", "sudo apt-get install -y ./x.deb", "sudo apt-get install -q -y --no-install-recommends ffmpeg",
                              "sudo apt-get install -q -y --no-install-recommends ./x.deb", "python3 -B tools/docs_check.py &", "set -u +e", "python3 -B tools/docs_check.py | cat",
                              "dotnet restore x --source https://x.org", "python3 -B tools/$(id).py", "python3 -B tools/../../x.py", "dotnet restore Arcanum.Steamwoven.sln", "dotnet restore Arcanum.Steamwoven.sln --locked-mode --force-evaluate -v q",
                              f"{fetch} && {unpack}", f"sudo apt-get update -q && {fetch}")),

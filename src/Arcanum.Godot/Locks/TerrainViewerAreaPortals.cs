@@ -63,7 +63,7 @@ public partial class TerrainViewerApp
             var (builtPortals, builtDoors) = WorldAssembly.Doors(session, area.Snapshot, area.Plan, () => _aiHost, DoorCritterCells, PlayDoorSound, (portals, doors) =>
             {
                 portals.UnlockScripts = PortalUnlockScript;
-                doors.HeroUse = HeroDoorUse; doors.HeroScript = HeroDoorScript; doors.HeroNotice = HeroDoorNotice; doors.OpenerScript = OpenerDoorScript; doors.HeroKnowsTrap = portal => KnownTrapOf(portal.Key) is not null;
+                doors.HeroUse = HeroDoorUse; doors.HeroScript = HeroDoorScript; doors.HeroNotice = HeroDoorNotice; doors.OpenerScript = OpenerDoorScript; doors.HeroKnowsTrap = portal => KnownTrapOf(portal.Key) is not null; doors.HeroHoldsBack = HeroAdapter.HeldWalkStopsAt;
             }, PreparedFor(area)?.TakePortals(), () => _worldActor.Session as AreaGridSession);
             _areaPortals = builtPortals;
             _areaPortalsStamp = stamp; _portalBodies = []; _lockpickPending = null; _lockpickTrying = false;
@@ -303,6 +303,7 @@ public partial class TerrainViewerApp
         // ARC-AI-2084 (0x4C7160 → 0x4AEE50): the guards near the portal see or hear the hero's pick, silent (mode 0: the lock opened, mode 1: it failed).
         if (result.Disposition != Arcanum.Session.GameSessionDisposition.Rejected && ObjectRowByEntity(portal.Entity) is { } portalRow)
             WitnessesOfLockPick(portal.Entity, portalRow, Arcanum.Simulation.Ai.AiSchedulerRules.Pc, result.Outcome);
+        TellSkill(AreaSkillLines.PickLock(result, hero: true));
         RefreshAreaStatus();
     }
 

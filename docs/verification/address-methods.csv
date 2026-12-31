@@ -1343,6 +1343,7 @@ Arcanum.World,TileCritters,,exempt,host
 Arcanum.World,TraitArt,,pending,
 Arcanum.World,TransferFacts,,pending,
 Arcanum.World,TransformDamage,,exempt,reference
+Arcanum.World,TransformGone,,exempt,host
 Arcanum.World,TrapMetByUse,,exempt,host
 Arcanum.World,TrapMetOn,,exempt,host
 Arcanum.World,TrapName,,exempt,host

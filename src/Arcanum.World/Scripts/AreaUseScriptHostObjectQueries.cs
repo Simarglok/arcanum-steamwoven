@@ -90,6 +90,7 @@ public sealed partial class AreaUseScriptHost
     {
         if (IsPc(obj)) return _world?.PcCell() ?? _session.QueryActor().Cell;
         if (_thrown is { } thrown && thrown.Item == obj) return thrown.Tile;
+        if (Gone(obj) is { } gone) return gone.Cell;
         // ARC-SCRIPT-3530: a companion stands where the party holds it; the record's cell is its home map's, so it answers only on that map's number.
         if (Companion(obj) is { } carried && _world?.CritterCell(new(carried.HomeMap, obj.Code)) is { } held) return held;
         if (CarriedFromAway(obj)) return _world?.CritterCell(obj) ?? Known?.Invoke()?.Place(obj.Code)?.Cell;

@@ -477,6 +477,9 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         Notice(Use(asked.Item, facts, asked.Target, asked.Tile is { } t ? new SpellLocation(checked((uint)t.X), checked((uint)t.Y)) : null));
     }
 
+    /// <summary>The way to the target of an item use ended before it: with Shift no step is taken (ledger R6302), and in Original a window at the end of the way ends the order (R6352-3). The original says nothing.</summary>
+    public void NotReached(bool behindWindow) => Notice(behindWindow ? "not used: the walk ended behind the window" : "not used: Shift: the target is not in reach from here");
+
     // ---- the healing kit (ARC-SKILLS-005, ARC-UI-1127) ----
 
     /// <summary>

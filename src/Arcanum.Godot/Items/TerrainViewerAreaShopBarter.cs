@@ -178,7 +178,7 @@ public partial class TerrainViewerApp
                 (item, kind) => names.ItemName(owner, item, catalog, kind),
                 AreaHoverIndex.Text(map.MerchantRow, catalog) ?? "merchant", out why, hero.Effects, ShopScriptContent,
                 // ARC-SCRIPT-2811 (NM3): the bet lines' @npcname@ is the merchant's recognized description, the window's name its not-yet-met one.
-                AreaDialogNames.NpcNameSource(() => _hoverNames?.Catalog));
+                AreaDialogNames.NpcNameSource(() => _hoverNames?.Catalog), CritterArtFileExists);
         }
         finally { _shopOpening = false; }
         if (shop is null) { owner.Dispose(); ReleaseShopContent(); (_shopInventoryHost, _shopInventorySession) = (null, null); return null; }
@@ -195,7 +195,7 @@ public partial class TerrainViewerApp
         var map = shop.Map.RuntimeMap;
         var inventory = host.View(owner, _hoverNames?.Catalog, map, merchant.Container ?? merchant.Entity, hero.KitHealing, hero.KitLockpicks,
             hero.KitDurability, hero.KitWear, hero.KitUse) with { HolderImage = host.HolderImage(map, merchant.Entity), HolderPortrait = host.HolderPortrait(owner, map, merchant.Entity) };
-        // ARC-UI-1917: the merchant's doll view, from the merchant's own view when a substitute container is the shown grid (the shop map has no combat host: no ratings).
+        // ARC-UI-1917: the merchant's doll view, from the merchant's own view when a substitute container is the shown grid (this window host has no combat values: no ratings).
         if (merchant.Container is not null)
             inventory = WithMerchantDoll(inventory, host.View(owner, _hoverNames?.Catalog, map, merchant.Entity, hero.KitHealing, hero.KitLockpicks, hero.KitDurability, hero.KitWear, hero.KitUse));
         var frame = new AreaBarterFrame(AreaBarterArtLayout.Background(merchant.Follower, owner.QueryParty().Followers.Count), merchant.Name, _barterText.Quote);
