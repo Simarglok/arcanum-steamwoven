@@ -516,6 +516,7 @@ Session,HolderStocks.cs,Items
 Session,NpcShotSupply.cs,Combat
 Session,Steam*.cs,Launcher
 Session,Story.cs,Story
+Session,TicksWithoutSector.cs,Residency
 Godot,AlwaysRunSettingsStore.cs,Settings
 Godot,AreaActionPointGaugeView.cs,Hud
 Godot,AreaArt*.cs,Interface

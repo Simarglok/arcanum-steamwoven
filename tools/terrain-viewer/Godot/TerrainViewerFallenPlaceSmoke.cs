@@ -197,10 +197,19 @@ public partial class ViewerToolsApp
             var pool = session.QueryBloodPools(new(home)).Any(p => p.Cell == died[led.Entity]);
             Require(pool, $"a pool of blood lies under the led creature {led.Entity} on {died[led.Entity]}: {string.Join(" ", session.QueryBloodPools(new(home)).Select(p => p.Cell))}");
             await Show("death", died[led.Entity]);
+            // A creature a script made there (28464, the snapping twig's) is led west too: it outlives the way out of the map and is on its own place when he comes back (ledger R6846-1, R6846-3).
+            var made = session.CreateCritterNear(session.Version, 28464, new(home), new(guest.Origin.X + 4, guest.Origin.Y), AreaDropMapNow()!).Object;
+            Require(made is not null, "a script's creature is made");
+            SyncCreatedCritters(session, AreaAiHostNow()!);
+            while (AreaAiHostNow()!.Tile(made!.Entity) is { } at && at.X >= (_mapWindowCentre!.Value.X + 1) * 64 - 4) AreaAiHostNow()!.BeginCritterUntestedStep(made.Entity, new(at.X - 1, at.Y), true);
             if (await UseMapExitAsync(site => site.DestinationRuntime != home) is null) { GD.Print($"ARC-WORLD-6786 native-smoke fallen-place NONE (no usable exit to another map in the window)"); return; }
             Frames(5);
             Require(await UseMapExitAsync(site => site.DestinationRuntime == home) is not null && ReferenceEquals(_areaSession, session), "an exit leads back in the same session");
             Frames(5);
+            Require(session.QueryCreatedObject(made.Entity) is not null && session.QueryNpcPlace(made.Entity)?.World == made.Cell, $"the script's creature is on its place {made.Cell} after the way back: {session.QueryNpcPlace(made.Entity)?.World} {AreaAiHostNow()?.TraceOf(made.Entity)?.Route}");
+            // It would join the fights of the rest of the stage.
+            Require(session.DestroyCreatedObject(session.Version, made.Entity).Disposition == GameSessionDisposition.Changed, "it is taken out of the stage");
+            Frames(1);
             var outside = !((AreaGridSession)_worldActor.Session!).Snapshot.IsAdmitted(new(died[led.Entity].X, died[led.Entity].Y));
             await Show("back", died[led.Entity]);
             await Show("back-first-cell", led.Origin);

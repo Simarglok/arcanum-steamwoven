@@ -330,7 +330,7 @@ Everything above except the sector model (S2), the residents (S3, §3.2), the fo
 open map is built since S5c (a window move rebinds it; it still lives in the viewer's core, not in `Arcanum.World`); the main map opens a residency since S5b (the viewer loads it as windows, and a window move keeps the cache). The waypoint and standpoint steps of the fold run since S4b (ARC-DEV-117). Since S6 a restored session gives its cache the saved history, so the arrival
 pre-cache after a load folds a sector the save listed without the marker and the others with it (as the original does); a game saved by an older build or with no cache open
 lists none and folds every sector once. The light state of the loaded sectors is a record only: no drawing follows it. The emptying passes (a teleport within the map, a
-world-map landing: `EvictUnlocked`) and the relocation's wading touch have no caller yet (MIG11). On a whole map larger than the touched sectors, a
+world-map landing: `EvictUnlocked`) have no caller yet (MIG11); the relocation's wading touch has one, an NPC's forced step to its place ([R6846-1](../research/ledger/ARC-WORLD-6846.md)). On a whole map larger than the touched sectors, a
 far NPC of an unloaded sector now ends its chain after the host's delayed first tick (RL16, RL17), which the fold of the next touch revives; the
 main map's whole mobile read is not
 built, the 6 whole maps whose inventory seed the reader refuses have no rows, a visitor's own items are not listed (they are rows of its home map),

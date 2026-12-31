@@ -209,9 +209,9 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
         }, [new("at", "1280", "within 0 of 90218,84155")]),
     ];
 
-    // Seeds whose rolls bring a set-up about: Doc keeps the dead robber as his focus for the frame of his talk (about every second seed), and the beast hears him (one in twenty).
+    // Seeds whose rolls bring a set-up about: Doc keeps the dead robber as his focus long enough for the click to find the talk still waiting (he always does for a frame), and the beast hears him in both rule modes; both are rare.
     // A change of the frames before, as of the hero's walk or of a creature's place, moves them.
-    private const uint TalkWaits = 2, BeastHears = 22;
+    private const uint TalkWaits = 26, BeastHears = 86;
 
     /// <summary>
     /// The payment talk is asked for while Doc still has the last robber as his focus. Under the Original rules it is refused and never asked again (ledger R6729-2, R6729-4). In both rule modes a click on him opens the same
@@ -294,6 +294,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     [TestMethod, TestCategory("RealData")]
     [DataRow(0u, DisplayName = "Shrouded Hills seed 00")]
     [DataRow(1u, DisplayName = "Shrouded Hills seed 01")]
+    [DataRow(2u, DisplayName = "Shrouded Hills seed 02")]
     [DataRow(3u, DisplayName = "Shrouded Hills seed 03")]
     [DataRow(4u, DisplayName = "Shrouded Hills seed 04")]
     [DataRow(5u, DisplayName = "Shrouded Hills seed 05")]

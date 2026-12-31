@@ -29,9 +29,6 @@ public partial class TerrainViewerApp
     {
         if (_createdPrototypeRead is not { } read || _inventoryHost is not { } inventory) return;
         var critters = CreatedCrittersOf(session, read);
-        // ARC-DEV-371: the hero left the map these critters were made on: the original's encounter creatures are destroyed when their sector is no longer loaded, and a map change unloads them all.
-        if (_createdCrittersMap != 0 && _createdCrittersMap != CurrentAreaMap && _createdCritters.Of(session) is not null)
-            DestroyEncounterCritters(session, new SessionMapId(_createdCrittersMap), "left-map");
         var revision = session.Version.Revision;
         if (revision == _createdCrittersRevision && ReferenceEquals(_createdCrittersHost, ObjectMark.Of(host)) && _createdCrittersMap == CurrentAreaMap) return;
         _createdCrittersRevision = revision; _createdCrittersHost = ObjectMark.Of(host); _createdCrittersMap = CurrentAreaMap;
@@ -131,17 +128,6 @@ public partial class TerrainViewerApp
             var destroyed = session.DestroyCreatedObject(session.Version, gone, scripts: _inventoryHost?.ItemScripts(session));
             PostScriptLines(destroyed.Messages);
             GD.Print($"ARC-DEV-371 encounter-creature-destroyed entity={gone} disposition={destroyed.Disposition} failure={destroyed.Failure}");
-        }
-    }
-
-    /// <summary>The critters of <paramref name="map"/> that carry the encounter flag are destroyed in the session.</summary>
-    private void DestroyEncounterCritters(GameSessionOwner session, SessionMapId map, string why)
-    {
-        foreach (var made in session.QueryCreatedObjects(map).Where(o => o.Kind == SessionCreatedKind.Critter && (session.QueryObjectFlags(o.Entity).CritterSet & SessionCreatedObject.EncounterCritterFlag) != 0).ToArray())
-        {
-            var destroyed = session.DestroyCreatedObject(session.Version, made.Entity, scripts: _inventoryHost?.ItemScripts(session));
-            PostScriptLines(destroyed.Messages);
-            GD.Print($"ARC-DEV-371 encounter-creature-destroyed entity={made.Entity} why={why} disposition={destroyed.Disposition} failure={destroyed.Failure}");
         }
     }
 
