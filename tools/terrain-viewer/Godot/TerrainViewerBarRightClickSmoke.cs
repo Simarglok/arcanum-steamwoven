@@ -15,11 +15,11 @@ public partial class ViewerToolsApp
     private async Task RightClickOnBarAsync(GameSessionOwner session, Func<bool, bool> turn, Action<string, bool, string> fact)
     {
         var (entries, simulated) = (session.QueryHotkeys().Entries.ToArray(), _gameBarForSelfTest);
-        // An automated run shows no bars of itself.
-        _gameBarForSelfTest = true; SyncGameBar();
-        await FramesAsync(3);
         foreach (var hidden in new[] { false, true })
         {
+            // An automated run shows no bars of itself.
+            _gameBarForSelfTest = true; SyncGameBar();
+            await FramesAsync(3);
             if (hidden) await HdScreenBarsAsync(FramesAsync);
             try
             {
@@ -65,9 +65,9 @@ public partial class ViewerToolsApp
                 CancelTargetModes("the smoke ended");
                 for (var i = 3; i <= 5; i++) Put(i, entries[i]);
                 if (hidden) await HdScreenBarsAsync(FramesAsync);
+                _gameBarForSelfTest = simulated; SyncGameBar();
             }
         }
-        _gameBarForSelfTest = simulated; SyncGameBar();
 
         bool Armed() => _lockpickArmed is not null && TargetModeOpen(InterfaceMode.ItemTarget) && TargetsMatchStack;
         HotkeyEntry Entry(int i) => session.QueryHotkeys().Entries[i];
