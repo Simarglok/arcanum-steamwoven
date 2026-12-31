@@ -359,6 +359,7 @@ public sealed class AreaConversationHost
         host.SpreadOutStart = SpreadOutStart;
         host.HeroAttackAvailable = HeroAttackAvailable;
         host.NpcHostile = NpcHostile;
+        host.SpeakerCanSpeak = SpeakerCanSpeak;
         host.HealerHost = HealerHost;
         host.SpellName = SpellName;
         host.KillNpc = KillNpc;
@@ -934,7 +935,9 @@ public sealed class AreaConversationHost
                     : new HealerPort(this, healerAi, AreaConversationState.EntityId(speaker.Row), AreaConversationState.Npc(speaker.Index)),
 
                 // ARC-UI-1739: the p: reply reads the session's issue queue and the newspaper file's headlines, and gives the printed issue through the viewer's item maker.
-                NewspaperStand: _greetingTexts?.Written is { } written && GiveHeroItem is not null && _session.QueryHero() is not null ? new NewspaperStandPort(this, written) : null));
+                NewspaperStand: _greetingTexts?.Written is { } written && GiveHeroItem is not null && _session.QueryHero() is not null ? new NewspaperStandPort(this, written) : null,
+                // A picked reply first asks whether the speaker can still speak.
+                Speech: SpeakerCanSpeak is null ? null : new SpeechPort(this)));
         return new(AreaConversationStartStatus.Started, conversation, speaker, $"script {dialog.Script} SCR line {dialog.Line} -> DLG node {dialog.Node}", party,
             document, dialog.Script) { Greeting = greeting };
     }
@@ -1044,6 +1047,10 @@ public sealed class AreaConversationHost
     /// check is not made.</summary>
     public Func<string, bool>? NpcHostile { get; set; }
 
+    /// <summary>Whether the speaker can speak to the hero now, asked at every picked reply before anything of it (0x413130): the whole can-speak test of a talk's start (<see cref="AreaCanSpeak.DialogStart"/>), which also ends the speaker's
+    /// low runs. Null: the test is not made.</summary>
+    public Func<AreaSpeaker, bool>? SpeakerCanSpeak { get; set; }
+
     /// <summary>ARC-SCRIPT-1732: the shown map's AI host (the viewer's), which answers the healer menu's facts and starts its heal and spells; null or answering null: the <c>h:</c> reply stays blocked.</summary>
     public Func<AreaAiHost?>? HealerHost { get; set; }
 
@@ -1109,6 +1116,13 @@ public sealed class AreaConversationHost
     {
         public bool Hostile(DialogHostileQuery query) =>
             query.PlayerCharacter == AreaConversationState.PcParticipant && host.SpeakerEntity(query.Npc) is { } entity && host.NpcHostile is { } hostile && hostile(entity);
+    }
+
+    // The can-speak test of a picked reply (0x413130): the speaker as this host lists it.
+    private sealed class SpeechPort(AreaConversationHost host) : IDialogSpeechPort
+    {
+        public bool CanSpeak(DialogSpeechQuery query) =>
+            query.PlayerCharacter != AreaConversationState.PcParticipant || host.SpeakerOf(query.Npc) is not { } speaker || host.SpeakerCanSpeak is not { } asks || asks(speaker);
     }
 
     // nk (ledger PN4): the speaker is killed with no killer (0x45D900), as a script's kill action does; the talk goes on.
@@ -1298,8 +1312,9 @@ public sealed class AreaConversationHost
         }
     }
 
-    private string? SpeakerEntity(DialogParticipantId npc) =>
-        npc.Value - 1000 is var index && index >= 0 && index < Speakers.Count ? AreaConversationState.EntityId(Speakers[(int)index].Row) : null;
+    private AreaSpeaker? SpeakerOf(DialogParticipantId npc) => npc.Value - 1000 is var index && index >= 0 && index < Speakers.Count ? Speakers[(int)index] : null;
+
+    private string? SpeakerEntity(DialogParticipantId npc) => SpeakerOf(npc) is { } speaker ? AreaConversationState.EntityId(speaker.Row) : null;
 }
 
 /// <summary>

@@ -106,7 +106,8 @@ public sealed record DialogConversationPorts(
     IDialogDirectionsPort? Directions = null,
     IDialogQuestReplyPort? QuestReplies = null,
     IDialogNewspaperStandPort? NewspaperStand = null,
-    IDialogHealerPort? Healer = null);
+    IDialogHealerPort? Healer = null,
+    IDialogSpeechPort? Speech = null);
 
 public enum DialogReactionMode
 {

@@ -152,6 +152,7 @@ Arcanum.Scripting,FinishJoinWithoutNode,,exempt,reference
 Arcanum.Scripting,FormatName,,exempt,reference
 Arcanum.Scripting,Guard,,exempt,host
 Arcanum.Scripting,MissingLine,,pending,
+Arcanum.Scripting,NpcStillSpeaks,,exempt,host
 Arcanum.Scripting,OpenService,,exempt,host
 Arcanum.Scripting,OpensWindow,,pending,
 Arcanum.Scripting,ParseSlots,,pending,
