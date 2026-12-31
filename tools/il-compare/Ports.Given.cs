@@ -16,7 +16,7 @@ internal sealed partial class Ports
         kept.Select(g => (Word: "kept", Way: g)).Concat(passed.Select(g => (Word: "passed", Way: g))).Select(l => $"  {l.Word}, {l.Way.Names.Count} by {l.Way.By}: {AssemblyCode.Readable(l.Way.Type)}{l.Way.Mark}: {string.Join(", ", l.Way.Names)}");
 
     /// <summary>
-    /// Constructors, members that can be set and lists that others can fill are kept. So is a parameter that its method puts into the object or a static field of the class, itself or by
+    /// Constructors, members that can be set and lists that others can fill are kept. So is a parameter that its method, static or not, puts into an object or a static field of the class, itself or by
     /// what it calls, and what such a parameter hands out when the class has a place for it. Every other parameter is passed. What is both counts as kept.
     /// </summary>
     /// <param name="old">The classes that a passed interface may lead back to.</param>

@@ -81,7 +81,7 @@ internal sealed partial class AssemblyCode
             }
         }
 
-        /// <summary>The parameters that a method keeps: puts, itself or by what it calls, into its object or a static field of its class, also something that the parameter hands out. What a finally takes out again is not kept. A method without code here keeps all, in doubt.</summary>
+        /// <summary>The parameters that a method keeps: puts, itself or by what it calls, into its object, another object of its class that it is given or a static field of its class, also something that the parameter hands out. What a finally takes out of its own object or a static field again is not kept. In doubt all is: by a method without code here, and what goes into the other object, whatever the field and even when a finally takes it out.</summary>
         public IReadOnlyList<string> KeptOf(Method method)
         {
             var kept = LeftBy(method);
@@ -99,7 +99,23 @@ internal sealed partial class AssemblyCode
 
         private IReadOnlyList<string> LeftBy(Method method) => method.Code._md.GetMethodDefinition(method.Handle).RelativeVirtualAddress == 0
             ? [.. method.Code.ParametersOf(method.Handle).Select((_, i) => method.Code.ParameterName(method.Handle, i + 1))]
-            : [.. Of(method).Left.Where(k => int.TryParse(k.What.At, out var at) && at > 0).Select(k => method.Code.ParameterName(method.Handle, int.Parse(k.What.At))).Distinct()];
+            : [.. Of(method) is var of ? of.Left.Select(k => k.What.At).Concat(of.Kept.Where(k => Number(k.Into) is > 0 and var into && IsOne(method, method.Code.ParametersOf(method.Handle)[into - 1])).Select(k => k.What.At))
+                .Select(Number).Where(n => n > 0).Distinct().Select(n => method.Code.ParameterName(method.Handle, n)) : []];
+
+        /// <summary>Whether an argument is an object of the class in focus, by its own type, one above or below it or the bound of a type parameter, or a list of them.</summary>
+        private bool IsOne(Method method, string type, HashSet<string>? asked = null)
+        {
+            var (name, parts) = Ports.Parts(Bare(type));
+            asked ??= [];
+            // A type parameter may be bound by itself.
+            if (name.StartsWith("!!", StringComparison.Ordinal))
+                return asked.Add(name) && method.Code._md.GetMethodDefinition(method.Handle).GetGenericParameters().Select(method.Code._md.GetGenericParameter).Where(p => name == $"!!{p.Index}")
+                    .SelectMany(p => p.GetConstraints()).Any(c => IsOne(method, method.Code._names.Type(method.Code._md.GetGenericParameterConstraint(c).Type), asked));
+            return name == focus || _types.ContainsKey(name) && Bases.Contains(name) || (_family ??= [.. AllBelow(focus)]).Contains(name) || parts.Any(p => IsOne(method, p, asked));
+        }
+        private HashSet<string>? _family;
+
+        private static int Number(string at) => int.TryParse(at, out var number) ? number : 0;
 
         /// <summary>The types of this repository that are, at any depth, below a class or an interface.</summary>
         public IReadOnlyList<string> AllBelow(string type)
@@ -663,7 +679,7 @@ internal sealed partial class AssemblyCode
                             Change(value, label, change.Deep);
                         }
                         foreach (var kept in summary.Kept.ToArray().GroupBy(k => k.Into).Where(k => k.Key != "static")) Keep(kept.Key == "0" ? on : given.ElementAtOrDefault(int.Parse(kept.Key) - 1) ?? None, kept.SelectMany(k => Named(k.What)), told: kept.Key == "0" && Tells(callee, on));
-                        foreach (var (into, field, what, late) in summary.Left.ToArray().Where(l => l.Into == "static" ? callee.Type == flow.Focus : Tells(callee, on)))
+                        foreach (var (into, field, what, late) in summary.Left.ToArray().Where(l => l.Into == "static" ? callee.Type == flow.Focus || flow.Bases.Contains(callee.Type) : Tells(callee, on)))
                             Leave(into, field, Named(what), late || _here == int.MaxValue);
                         back.UnionWith(summary.Returned.ToArray().SelectMany(Named));
                         if (summary.Fresh) { back.Add(new(site)); Put(Cell(site, "*"), summary.Inside.ToArray().SelectMany(Named)); }
@@ -701,7 +717,7 @@ internal sealed partial class AssemblyCode
             {
                 var (type, name, carries) = flow.FieldOf(code, handle);
                 var (own, inherited) = (type == flow.Focus, flow.Bases.Contains(type));
-                if (on is null) return type.Length == 0 ? address ? [new($"Nshared|{name}")] : Cell("Nshared", name) : !address && !carries ? None : [new("static", !address, own ? name : null)];
+                if (on is null) return type.Length == 0 ? address ? [new($"Nshared|{name}")] : Cell("Nshared", name) : !address && !carries ? None : [new("static", !address, own || inherited ? name : null)];
                 if (inherited && _inFocus) say?.Invoke(name, false);
                 if (!address && !carries) return None;
                 var (found, seen, todo) = (new HashSet<Root>(), new HashSet<Root>(), new Stack<Root>(on));

@@ -249,7 +249,7 @@ The report tells apart what a class keeps and what callers pass to it with a cal
 | `CarryDomain` | 10 | 3 | 0 | - |
 | `ObjectFlagDomain` | 10 | 0 | 0 | - |
 | `SpellRunDomain` | 10 | 3 | 31 | `ISpellRunHost` (27) and `ISpellInvocationWorld` (4); both lead back to `GameSessionOwner` |
-| `SessionRestore` | 10 | 0 | 1 | The question for the hero's map (`heroMap` of `Read`), read from the code: the report does not see a delegate given to a static class ([#6153](https://github.com/Simarglok/arcanum-steamwoven/issues/6153)) |
+| `SessionRestore` | 10 | 0 | 1 | The question for the hero's map (`heroMap` of `Read`). A static class: measured on `97d40c4b4` of 2026-12-31, since when the report counts static methods ([#6153](https://github.com/Simarglok/arcanum-steamwoven/issues/6153)) |
 | `ViewerSound` | 40 | 26 | 1 | The question where an object of a script stands (`where` of `PlayScriptSound`) |
 | `ViewerEyeCandy` | 40 | 22 | 1 | The question whether a light is near enough (`near` of `AddEyeCandyLights`) |
 | `ViewerBodies` | 40 | 25 | 0 | - |
