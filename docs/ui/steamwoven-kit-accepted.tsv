@@ -1,0 +1,360 @@
+art_id	name	batch	part	pictures	issues	prs	archive
+6	bgrn_but	B-BUTTONS	plate.bgrn_but	3	#5956 #3269	#6306 #3355	ARC-UI-5956/final/
+7	mess_rot	B-HARDWARE	hardware.mess_rot	1	#3278	#3329	ARC-UI-3278/final/hardware.mess_rot-cbcefd26.png
+8	spell_ro	B-BUTTONS	plate.spell_ro	1	#6371	#6442	ARC-UI-6371/final/plate.spell_ro-2c329657.png
+9	m_dnbut	B-BUTTONS	plate.m_dnbut	4	#3269	#3355	ARC-UI-3269/final/merged-plate.m_dnbut.png
+10	m_upbut	B-BUTTONS	plate.m_upbut	4	#3269	#3355	ARC-UI-3269/final/merged-plate.m_upbut.png
+11	s_conveyance	B-BUTTONS	plate.s_conveyance	4	#4224 #3270	#6104 #3357	ARC-UI-4224/final/variant-c3.plate.s_conveyance.png
+23	char_minus	B-BUTTONS	plate.char_minus	4	#5975 #3270	#6135 #3357	ARC-UI-5975/final/plate.char_minus-6103.png
+24	char_plus	B-BUTTONS	plate.char_plus	4	#5975 #3270	#6135 #3357	ARC-UI-5975/final/plate.char_plus-6103.png
+32	cncl_big	B-BUTTONS	plate.cncl_big	4	#5881 #2934	#5957 #5938	ARC-UI-5881/final/plate.cler_big.png
+33	done_big	B-BUTTONS	plate.done_big	4	#5881	#5957	ARC-UI-5881/final/plate.cler_big.png
+34	char_Common_Skills	B-BUTTONS	plate.char_common_skills	4	#4488 #5961	#4564 #6104	ARC-UI-4488/final/
+35	char_Tech_Skills	B-BUTTONS	plate.char_tech_skills	4	#4488 #5961	#4564 #6104	ARC-UI-4488/final/
+36	char_Spells_Skills	B-BUTTONS	plate.char_spells_skills	4	#4488 #5961	#4564 #6104	ARC-UI-4488/final/
+38	s_air	B-BUTTONS	plate.s_air	4	#4224 #3270	#6104 #3357	ARC-UI-4224/final/variant-c3.plate.s_air.png
+44	s_divination	B-BUTTONS	plate.s_divination	4	#4224 #3270	#6104 #3357	ARC-UI-4224/final/variant-c3.plate.s_divination.png
+50	s_fire	B-BUTTONS	plate.s_fire	4	#4224 #3270	#6104 #3357	ARC-UI-4224/final/variant-c3.plate.s_fire.png
+56	s_forc	B-BUTTONS	plate.s_forc	4	#4224 #3270	#6104 #3357	ARC-UI-4224/final/variant-c3.plate.s_forc.png
+62	s_meta	B-BUTTONS	plate.s_meta	4	#4224 #3270	#6104 #3357	ARC-UI-4224/final/variant-c3.plate.s_meta.png
+68	s_morph	B-BUTTONS	plate.s_morph	4	#4224 #3270	#6104 #3357	ARC-UI-4224/final/variant-c3.plate.s_morph.png
+74	s_nature	B-BUTTONS	plate.s_nature	4	#4224 #3270	#6104 #3357	ARC-UI-4224/final/variant-c3.plate.s_nature.png
+80	s_phantasm	B-BUTTONS	plate.s_phantasm	4	#4224 #3270	#6104 #3357	ARC-UI-4224/final/variant-c3.plate.s_phantasm.png
+86	s_water	B-BUTTONS	plate.s_water	4	#4224 #3270	#6104 #3357	ARC-UI-4224/final/variant-c3.plate.s_water.png
+92	s_earth	B-BUTTONS	plate.s_earth	4	#4224 #3270	#6104 #3357	ARC-UI-4224/final/variant-c3.plate.s_earth.png
+98	s_mental	B-BUTTONS	plate.s_mental	4	#4224 #3270	#6104 #3357	ARC-UI-4224/final/variant-c3.plate.s_mental.png
+104	s_evilnecro	B-BUTTONS	plate.s_evilnecro	4	#4224 #3270	#6104 #3357	ARC-UI-4224/final/variant-c3.plate.s_evilnecro.png
+110	s_goodnecro	B-BUTTONS	plate.s_goodnecro	4	#4224 #3270	#6104 #3357	ARC-UI-4224/final/variant-c3.plate.s_goodnecro.png
+116	s_summoning	B-BUTTONS	plate.s_summoning	4	#4224 #3270	#6104 #3357	ARC-UI-4224/final/variant-c3.plate.s_summoning.png
+122	s_temporal	B-BUTTONS	plate.s_temporal	4	#4224 #3270	#6104 #3357	ARC-UI-4224/final/variant-c3.plate.s_temporal.png
+137	lilgrnbut	B-BUTTONS	plate.lilgrnbut	2	#5869	#5884	ARC-UI-5869/final/
+139	navbutton	B-BUTTONS	plate.navbutton	3	#3271	#5211	ARC-UI-3271/final/
+141	mm_chest	B-BUTTONS	glyph.mm_chest	1	#3207	#3349	ARC-UI-3207/final/glyph.mm_chest.png
+142	mm_note	B-BUTTONS	glyph.mm_note	1	#3207	#3349	ARC-UI-3207/final/glyph.mm_note.png
+143	mm_ques	B-BUTTONS	glyph.mm_ques	1	#3207	#3349	ARC-UI-3207/final/glyph.mm_ques.png
+144	mm_skull	B-BUTTONS	glyph.mm_skull	1	#3207	#3349	ARC-UI-3207/final/glyph.mm_skull-neutral.png
+145	mmb_chest	B-BUTTONS	plate.mmb_chest	3	#6170 #3270	#6306 #3357	ARC-UI-5956/final/
+146	mmb_note	B-BUTTONS	plate.mmb_note	3	#6170 #3270	#6306 #3357	ARC-UI-5956/final/
+147	mmb_ques	B-BUTTONS	plate.mmb_ques	3	#3347 #3270	#3376 #3357	ARC-UI-3347/final/plate.mmb_ques.png
+148	mmb_skull	B-BUTTONS	plate.mmb_skull	3	#6170 #3270	#6306 #3357	ARC-UI-5956/final/
+169	Char_But	B-BUTTONS	plate.char_but	5	#5835	#5936	ARC-UI-5835/final/
+170	Char_ON	B-BUTTONS	state.char_on	1	#5835	#5936	ARC-UI-5835/final/
+172	HKSlt0	B-HARDWARE	hardware.hkslt0	1	#3261	#3295	ARC-UI-3261/final/hardware.hkslt0.png
+173	HKSlt1	B-HARDWARE	hardware.hkslt1	1	#3261	#3295	ARC-UI-3261/final/hardware.hkslt0.png
+174	HKSlt2	B-HARDWARE	hardware.hkslt2	1	#3261	#3295	ARC-UI-3261/final/hardware.hkslt0.png
+175	HKSlt3	B-HARDWARE	hardware.hkslt3	1	#3261	#3295	ARC-UI-3261/final/hardware.hkslt0.png
+176	HKSlt4	B-HARDWARE	hardware.hkslt4	1	#3261	#3295	ARC-UI-3261/final/hardware.hkslt0.png
+177	HKSlt5	B-HARDWARE	hardware.hkslt5	1	#3261	#3295	ARC-UI-3261/final/hardware.hkslt0.png
+178	HKSlt6	B-HARDWARE	hardware.hkslt6	1	#3261	#3295	ARC-UI-3261/final/hardware.hkslt0.png
+179	HKSlt7	B-HARDWARE	hardware.hkslt7	1	#3261	#3295	ARC-UI-3261/final/hardware.hkslt0.png
+180	HKSlt8	B-HARDWARE	hardware.hkslt8	1	#3261	#3295	ARC-UI-3261/final/hardware.hkslt0.png
+181	HKSlt9	B-HARDWARE	hardware.hkslt9	1	#3261	#3295	ARC-UI-3261/final/hardware.hkslt0.png
+182	HKTshOFF	B-BUTTONS	plate.hktshoff	1	#5889	#5957	ARC-UI-5889/final/
+183	HKTshON	B-BUTTONS	plate.hktshon	1	#5889	#5957	ARC-UI-5889/final/
+186	Invn_But	B-BUTTONS	plate.invn_but	5	#5835	#5936	ARC-UI-5835/final/
+187	Log_But	B-BUTTONS	plate.log_but	5	#5835 #3138	#5936 #6104	ARC-UI-5835/final/
+188	SplSlt1	B-HARDWARE	hardware.splslt1	1	#3189	#5870	ARC-UI-3189/final/
+189	SplSlt2	B-HARDWARE	hardware.splslt2	1	#3189	#5870	ARC-UI-3189/final/
+190	SplSlt3	B-HARDWARE	hardware.splslt3	1	#3189	#5870	ARC-UI-3189/final/
+191	SplSlt4	B-HARDWARE	hardware.splslt4	1	#3189	#5870	ARC-UI-3189/final/
+192	SplSlt5	B-HARDWARE	hardware.splslt5	1	#3189	#5870	ARC-UI-3189/final/
+193	TMap_But	B-BUTTONS	plate.tmap_but	5	#5835	#5936	ARC-UI-5835/final/
+194	WMap_But	B-BUTTONS	plate.wmap_but	5	#5835	#5936	ARC-UI-5835/final/
+195	WMap_ON	B-BUTTONS	state.wmap_on	2	#5835	#5936	ARC-UI-5835/final/
+198	PCWinCvr	B-HARDWARE	hardware.pcwincvr	1	#3261	#3295	ARC-UI-3261/final/
+200	MpWt_Rot	B-HARDWARE	hardware.mpwt_rot	1	#5803	#6173	ARC-UI-5803/final/hardware.mpwt_rot.png
+201	Cler_Big	B-BUTTONS	plate.cler_big	4	#5881 #6169	#5957 #6306	ARC-UI-5881/final/plate.cler_big.png
+202	cncl_big	B-BUTTONS	plate.cncl_big	4	#5881 #2934	#5957 #5938	ARC-UI-5881/final/plate.cler_big.png
+203	done_big	B-BUTTONS	plate.done_big	4	#5881	#5957	ARC-UI-5881/final/plate.cler_big.png
+204	MM_Cross	B-BUTTONS	glyph.mm_cross	2	#5672	#6072	ARC-UI-5672/final/glyph.mm_cross.png
+205	MM_Loc	B-BUTTONS	glyph.mm_loc	2	#3207	#3349	ARC-UI-3207/final/glyph.mm_loc.png
+206	MM_WayP	B-BUTTONS	glyph.mm_wayp	2	#3207	#3349	ARC-UI-3207/final/glyph.mm_wayp.png
+217	Nav_Cvr	B-HARDWARE	hardware.nav_cvr	1	#5674	#5923	ARC-UI-5674/final/hardware.nav_cvr.png
+222	Char_PCC	B-HARDWARE	hardware.char_pcc	1	#3261	#3295	ARC-UI-3261/final/
+224	Drop_OFF	B-BUTTONS	plate.drop_off	1	#5368	#5463	ARC-UI-5368/final/
+225	Drop_ON	B-BUTTONS	state.drop_on	1	#5368	#5463	ARC-UI-5368/final/
+231	Lns_Bart	B-HARDWARE	hardware.lns_bart	1	#3261	#3295	ARC-UI-3261/final/
+232	Lns_Loot	B-HARDWARE	hardware.lns_loot	1	#3261	#3295	ARC-UI-3261/final/
+233	Lns_Papr	B-HARDWARE	hardware.lns_papr	1	#3261	#3295	ARC-UI-3261/final/
+241	CVR_Helmet	B-BUTTONS	glyph.cvr_helmet	1	#3207	#3349	ARC-UI-3207/final/glyph.cvr_helmet.png
+242	CVR_Boot	B-BUTTONS	glyph.cvr_boot	1	#3207	#3349	ARC-UI-3207/final/glyph.cvr_boot.png
+243	CVR_Gauntlet	B-BUTTONS	glyph.cvr_gauntlet	1	#3207	#3349	ARC-UI-3207/final/glyph.cvr_gauntlet.png
+244	CVR_Armor	B-BUTTONS	glyph.cvr_armor	1	#3207	#3349	ARC-UI-3207/final/glyph.cvr_armor.png
+245	CVR_Medalion	B-BUTTONS	glyph.cvr_medalion	1	#5525	#5592	ARC-UI-5525/final/
+246	CVR_Ring1	B-BUTTONS	glyph.cvr_ring1	1	#5525	#5592	ARC-UI-5525/final/
+247	CVR_Ring2	B-BUTTONS	glyph.cvr_ring2	1	#5525	#5592	ARC-UI-5525/final/
+248	CVR_Shield	B-BUTTONS	glyph.cvr_shield	1	#3207	#3349	ARC-UI-3207/final/glyph.cvr_shield.png
+249	CVR_Weapon	B-BUTTONS	glyph.cvr_weapon	1	#5525	#5592	ARC-UI-5525/final/
+257	SP_Minus	B-BUTTONS	plate.sp_minus	3	#3323	#3330	ARC-UI-3323/final/plate.sp_minus.png
+258	SP_Plus	B-BUTTONS	plate.sp_plus	3	#3323	#3330	ARC-UI-3323/final/plate.sp_plus.png
+265	Tab_Note	B-BUTTONS	plate.tab_note	2	#5209	#5791	ARC-UI-5209/final/
+266	Tab_BlessCurse	B-BUTTONS	plate.tab_blesscurse	2	#5209	#5791	ARC-UI-5209/final/
+267	Tab_Quest	B-BUTTONS	plate.tab_quest	2	#5209	#5791	ARC-UI-5209/final/
+268	Tab_BackGrnd	B-BUTTONS	plate.tab_backgrnd	2	#5209	#5791	ARC-UI-5209/final/
+269	Tab_Keys	B-BUTTONS	plate.tab_keys	2	#5209	#5791	ARC-UI-5209/final/
+270	Tab_EgoInjure	B-BUTTONS	plate.tab_egoinjure	2	#5209	#5791	ARC-UI-5209/final/
+271	Tab_Rep	B-BUTTONS	plate.tab_rep	2	#5209	#5791	ARC-UI-5209/final/
+272	PageTurn_L	B-BUTTONS	plate.pageturn_l	4	#3310 #3272	#5231 #3361	ARC-UI-3310/final/
+273	PageTurn_R	B-BUTTONS	plate.pageturn_r	4	#3310 #3272	#5231 #3361	ARC-UI-3310/final/
+274	Skill_Rot	B-HARDWARE	hardware.skill_rot	1	#5803	#6173	ARC-UI-5803/final/hardware.skill_rot.png
+283	Big_Grn_L	B-BUTTONS	plate.big_grn_l	4	#2934	#5938	ARC-UI-2934/final/plate.big_grn_l-v3.png
+284	Big_Grn_R	B-BUTTONS	plate.big_grn_r	4	#2934	#5938	ARC-UI-2934/final/plate.big_grn_l-v3.png
+288	Combine_Rot	B-HARDWARE	hardware.combine_rot	1	#3278	#3329	ARC-UI-3278/final/hardware.combine_rot-b1fe1525.png
+289	Trap_Button	B-BUTTONS	plate.trap_button	3	#3306	#5303	ARC-UI-5253/final/
+290	Trap_Rot	B-HARDWARE	hardware.trap_rot	1	#3278	#3329	ARC-UI-3278/final/hardware.trap_rot-ce3a2a16.png
+291	Broadcast_Rot	B-HARDWARE	hardware.broadcast_rot	1	#5803	#6173	ARC-UI-5803/final/hardware.broadcast_rot.png
+292	Fate_Base	B-HARDWARE	hardware.fate_base	1	#5802	#6360	ARC-UI-5802/final/
+293	FateBut	B-BUTTONS	plate.fatebut	3	#3311	#5229	ARC-UI-3311/final/
+297	EndTurn_But	B-BUTTONS	plate.endturn_but	4	#3311	#5229	ARC-UI-3311/final/
+298	MultiMove_Base	B-HARDWARE	hardware.multimove_base	1	#5803	#6173	ARC-UI-5803/final/hardware.multimove_base.png
+299	Sm_RightArrow	B-BUTTONS	plate.sm_rightarrow	4	#5993 #3270	#6104 #3357	ARC-UI-5993/final/plate.sm_rightarrow.png
+302	Combat_But	B-BUTTONS	plate.combat_but	4	#4224 #3204	#6104 #3291	ARC-UI-4224/final/variant-c3.plate.combat_but.png
+303	Thieving_But	B-BUTTONS	plate.thieving_but	4	#4224 #3204	#6104 #3291	ARC-UI-4224/final/variant-c3.plate.thieving_but.png
+304	Social_But	B-BUTTONS	plate.social_but	4	#4224 #3204	#6104 #3291	ARC-UI-4224/final/variant-c3.plate.social_but.png
+305	Technological_But	B-BUTTONS	plate.technological_but	4	#4224 #3204	#6104 #3291	ARC-UI-4224/final/variant-c3.plate.technological_but.png
+306	Anatomical_But	B-BUTTONS	plate.anatomical_but	4	#4224 #3204	#6104 #3291	ARC-UI-4224/final/variant-c3.plate.anatomical_but.png
+307	Chemistry_But	B-BUTTONS	plate.chemistry_but	4	#4224 #3204	#6104 #3291	ARC-UI-4224/final/variant-c3.plate.chemistry_but.png
+308	Electrical_But	B-BUTTONS	plate.electrical_but	4	#4224 #3204	#6104 #3291	ARC-UI-4224/final/variant-c3.plate.electrical_but.png
+309	Explosives_But	B-BUTTONS	plate.explosives_but	4	#4224 #3204	#6104 #3291	ARC-UI-4224/final/variant-c3.plate.explosives_but.png
+310	GunSmithy_But	B-BUTTONS	plate.gunsmithy_but	4	#4224 #3204	#6104 #3291	ARC-UI-4224/final/variant-c3.plate.gunsmithy_but.png
+311	Mechanical_But	B-BUTTONS	plate.mechanical_but	4	#4224 #3204	#6104 #3291	ARC-UI-4224/final/variant-c3.plate.mechanical_but.png
+312	Smithy_But	B-BUTTONS	plate.smithy_but	4	#4224 #3204	#6104 #3291	ARC-UI-4224/final/variant-c3.plate.smithy_but.png
+313	Therapeutics_But	B-BUTTONS	plate.therapeutics_but	4	#4224 #3204	#6104 #3291	ARC-UI-4224/final/variant-c3.plate.therapeutics_but.png
+314	RollerTemplate	B-HARDWARE	hardware.rollertemplate	1	#3261	#3295	ARC-UI-3261/final/hardware.rollertemplate.png
+317	ScrllUP	B-BUTTONS	plate.scrllup	4	#5977 #3323	#6104 #3330	ARC-UI-5977/final/plate.scrllup.png
+318	ScrllDWN	B-BUTTONS	plate.scrlldwn	4	#5977 #3323	#6104 #3330	ARC-UI-5977/final/plate.scrlldwn.png
+320	ChoosBack	B-BUTTONS	plate.choosback	1	#3311	#5229	ARC-UI-3311/final/
+321	NextBut	B-BUTTONS	plate.nextbut	4	#3271 #5974	#5211 #6098	ARC-UI-3271/final/
+323	BackBut	B-BUTTONS	plate.backbut	4	#3271 #5974	#5211 #6098	ARC-UI-3271/final/
+324	ChoosCharRace	B-BUTTONS	plate.chooscharrace	1	#3311	#5229	ARC-UI-3311/final/
+325	ChoosPortCust	B-BUTTONS	plate.choosportcust	1	#3311	#5229	ARC-UI-3311/final/
+328	MenuPlaque	B-HARDWARE	hardware.menuplaque	1	#3278	#3329	ARC-UI-3278/final/hardware.menuplaque-2c74b423.png
+332	PortSelect	B-HARDWARE	hardware.portselect	1	#3261	#3295	ARC-UI-3261/final/hardware.portselect.png
+338	PD_lil_butt	B-BUTTONS	plate.pd_lil_butt	3	#3270	#3357	ARC-UI-3270/final/plate.pd_lil_butt.png
+339	Inven_lil_butt	B-BUTTONS	plate.inven_lil_butt	3	#3270	#3357	ARC-UI-3270/final/plate.inven_lil_butt.png
+340	tiny_butt	B-BUTTONS	plate.tiny_butt	3	#3270	#3357	ARC-UI-3270/final/plate.tiny_butt.png
+342	Use_Box_OFF	B-BUTTONS	plate.use_box_off	1	#5368	#5463	ARC-UI-5368/final/
+343	Use_Box_ON	B-BUTTONS	state.use_box_on	1	#5368	#5463	ARC-UI-5368/final/
+344	Gamble_Box_ON	B-BUTTONS	state.gamble_box_on	1	#5368	#5463	ARC-UI-5368/final/
+345	Gamble_Box_OFF	B-BUTTONS	plate.gamble_box_off	1	#5368	#5463	ARC-UI-5368/final/
+346	Gamble_Box_ILL	B-BUTTONS	state.gamble_box_ill	1	#5368	#5463	ARC-UI-5368/final/
+347	Use_Box_ILL	B-BUTTONS	state.use_box_ill	1	#5368	#5463	ARC-UI-5368/final/
+348	Drop_ILL	B-BUTTONS	state.drop_ill	1	#5368	#5463	ARC-UI-5368/final/
+354	DialogueWindow	B-HARDWARE	hardware.dialoguewindow	1	#5994	#6098	ARC-UI-5994/final/hardware.dialoguewindow.png
+355	Anatomical_Tab	B-BUTTONS	plate.anatomical_tab	2	#4331	#4383	ARC-UI-4331/final/
+356	Chemistry_Tab	B-BUTTONS	plate.chemistry_tab	2	#4331	#4383	ARC-UI-4331/final/
+357	CombineButt	B-BUTTONS	plate.combinebutt	3	#5743 #3365	#6072 #3369	ARC-UI-5743/final/plate.combinebutt.png
+361	Electrical_Tab	B-BUTTONS	plate.electrical_tab	2	#4331	#4383	ARC-UI-4331/final/
+362	Explosives_Tab	B-BUTTONS	plate.explosives_tab	2	#4331	#4383	ARC-UI-4331/final/
+363	GunSmithy_Tab	B-BUTTONS	plate.gunsmithy_tab	2	#4331	#4383	ARC-UI-4331/final/
+364	Mechanical_Tab	B-BUTTONS	plate.mechanical_tab	2	#4331	#4383	ARC-UI-4331/final/
+366	Schm_MechAracnid	B-SCHEMATIC	picture.schm_mecharacnid	1	#6369	#6378	ARC-UI-6369/final/picture.schm_mecharacnid.png
+367	Schm_PC_Lens	B-HARDWARE	hardware.schm_pc_lens	1	#3261	#3295	ARC-UI-3261/final/
+368	Smithy_Tab	B-BUTTONS	plate.smithy_tab	2	#4331	#4383	ARC-UI-4331/final/
+369	Theraputics_Tab	B-BUTTONS	plate.theraputics_tab	2	#4331	#4383	ARC-UI-4331/final/
+372	Schm_LArrow	B-BUTTONS	plate.schm_larrow	4	#4330 #3272 #5087	#4389 #3361 #5114	ARC-UI-4330/final/
+373	Schm_RArrow	B-BUTTONS	plate.schm_rarrow	4	#4330 #3272 #5087	#4389 #3361 #5114	ARC-UI-4330/final/
+470	Combat_Button	B-BUTTONS	plate.combat_button	4	#5889 #5803	#5957 #6173	ARC-UI-5889/final/
+471	Schematics_Button	B-BUTTONS	plate.schematics_button	4	#5889 #5803	#5957 #6173	ARC-UI-5889/final/
+472	Skills_Button	B-BUTTONS	plate.skills_button	4	#5889 #5803	#5957 #6173	ARC-UI-5889/final/
+473	Spells_Button	B-BUTTONS	plate.spells_button	4	#5889 #5803	#5957 #6173	ARC-UI-5889/final/
+495	WrtnBookLArro	B-BUTTONS	plate.wrtnbooklarro	4	#5216 #3272	#5439 #3361	ARC-UI-5216/final/
+496	WrtnBookRArro	B-BUTTONS	plate.wrtnbookrarro	4	#5216 #3272	#5439 #3361	ARC-UI-5216/final/
+501	FollowerArrow_DWN	B-BUTTONS	plate.followerarrow_dwn	2	#3356 #3206	#6104 #3326	ARC-UI-3356/final/
+502	FollowerArrow_UP	B-BUTTONS	plate.followerarrow_up	2	#3356 #3206	#6104 #3326	ARC-UI-3356/final/
+503	FollowerFrame	B-HARDWARE	hardware.followerframe	1	#5994	#6098	ARC-UI-5994/final/hardware.followerframe.png
+506	Follow_Scroll_up	B-BUTTONS	plate.follow_scroll_up	3	#3356 #3323	#6104 #3330	ARC-UI-3356/final/
+507	Follow_Scroll_up_OFF	B-BUTTONS	plate.follow_scroll_up_off	2	#3356 #3323	#6104 #3330	ARC-UI-3356/final/
+508	Follow_Scroll_dwn	B-BUTTONS	plate.follow_scroll_dwn	3	#3356 #3323	#6104 #3330	ARC-UI-3356/final/
+509	Follow_Scroll_dwn_OFF	B-BUTTONS	plate.follow_scroll_dwn_off	2	#3356 #3323	#6104 #3330	ARC-UI-3356/final/
+510	acid_scheme	B-SCHEMATIC	picture.acid_scheme	1	#4240	#6222	ARC-UI-4240/final/
+511	animal_lure_scheme	B-SCHEMATIC	picture.animal_lure_scheme	1	#2486	#4444	ARC-UI-2486/final/
+512	animal_scent_scheme	B-SCHEMATIC	picture.animal_scent_scheme	1	#2486	#4444	ARC-UI-2486/final/
+513	boost_all_stats_scheme	B-SCHEMATIC	picture.boost_all_stats_scheme	1	#2486	#4444	ARC-UI-2486/final/
+514	boost_mental_faculties_scheme	B-SCHEMATIC	picture.boost_mental_faculties_scheme	1	#4480	#6130	ARC-UI-4480/final/picture.boost_mental_faculties_scheme.png
+515	clockwotk_decoy_scheme	B-SCHEMATIC	picture.clockwotk_decoy_scheme	1	#2486	#4444	ARC-UI-2486/final/
+516	cure_all_scheme	B-SCHEMATIC	picture.cure_all_scheme	1	#4480	#6130	ARC-UI-4480/final/picture.cure_all_scheme.png
+517	cure_poison_scheme	B-SCHEMATIC	picture.cure_poison_scheme	1	#6369	#6378	ARC-UI-6369/final/picture.cure_poison_scheme-v2.png
+518	dwarven_gauntlet_scheme	B-SCHEMATIC	picture.dwarven_gauntlet_scheme	1	#2486	#4444	ARC-UI-2486/final/
+519	electric_light_scheme	B-SCHEMATIC	picture.electric_light_scheme	1	#2486	#4444	ARC-UI-2486/final/
+520	elephant_gun_scheme	B-SCHEMATIC	picture.elephant_gun_scheme	1	#6347	#6832	ARC-UI-6347/final/
+521	ElitePlate_Schematic	B-SCHEMATIC	picture.eliteplate_schematic	1	#2486	#4444	ARC-UI-2486/final/
+522	energizer_scheme	B-SCHEMATIC	picture.energizer_scheme	1	#4480	#6130	ARC-UI-4480/final/picture.energizer_scheme.png
+523	explosive_grenade_scheme	B-SCHEMATIC	picture.explosive_grenade_scheme	1	#6369	#6378	ARC-UI-6369/final/picture.explosive_grenade_scheme.png
+524	fatigue_limiter_scheme	B-SCHEMATIC	picture.fatigue_limiter_scheme	1	#2486	#4444	ARC-UI-2486/final/
+525	fatigue_restore_scheme	B-SCHEMATIC	picture.fatigue_restore_scheme	1	#2486	#4444	ARC-UI-2486/final/
+526	fine_pistol.scheme	B-SCHEMATIC	picture.fine_pistol_scheme	1	#6347	#6832	ARC-UI-6347/final/
+527	fire_obstruction_scheme	B-SCHEMATIC	picture.fire_obstruction_scheme	1	#4480	#6130	ARC-UI-4480/final/picture.fire_obstruction_scheme.png
+528	flash_grenadescheme	B-SCHEMATIC	picture.flash_grenadescheme	1	#2486	#4444	ARC-UI-2486/final/
+529	folding_rifle_scheme	B-SCHEMATIC	picture.folding_rifle_scheme	1	#6347	#6832	ARC-UI-6347/final/
+530	hallicinite_scheme	B-SCHEMATIC	picture.hallicinite_scheme	1	#2486	#4444	ARC-UI-2486/final/
+531	heal_accelerator_scheme	B-SCHEMATIC	picture.heal_accelerator_scheme	1	#2486	#4444	ARC-UI-2486/final/
+532	heal_lite_scheme	B-SCHEMATIC	picture.heal_lite_scheme	1	#4240	#6222	ARC-UI-4240/final/
+533	healing_jacket_scheme	B-SCHEMATIC	picture.healing_jacket_scheme	1	#4240	#6222	ARC-UI-4240/final/
+534	hushed_pistol_scheme	B-SCHEMATIC	picture.hushed_pistol_scheme	1	#6347	#6713	ARC-UI-6347/final/
+535	intelligence_booster_scheme	B-SCHEMATIC	picture.intelligence_booster_scheme	1	#4240	#6222	ARC-UI-4240/final/
+536	inv_mag_hat_scheme	B-SCHEMATIC	picture.inv_mag_hat_scheme	1	#4240	#6222	ARC-UI-4240/final/
+537	looking_glass_rifle_scheme	B-SCHEMATIC	picture.looking_glass_rifle_scheme	1	#4240	#6222	ARC-UI-4240/final/
+538	magic_detector_scheme	B-SCHEMATIC	picture.magic_detector_scheme	1	#4240	#6222	ARC-UI-4240/final/
+539	magic_detector02_scheme	B-SCHEMATIC	picture.magic_detector02_scheme	1	#4240	#6222	ARC-UI-4240/final/
+540	mechanized_gun_scheme	B-SCHEMATIC	picture.mechanized_gun_scheme	1	#6347	#6832	ARC-UI-6347/final/
+541	perception_booster_scheme	B-SCHEMATIC	picture.perception_booster_scheme	1	#4240	#6222	ARC-UI-4240/final/
+542	poison_scheme	B-SCHEMATIC	picture.poison_scheme	1	#4240	#6222	ARC-UI-4240/final/
+543	pure_ore_scheme	B-SCHEMATIC	picture.pure_ore_scheme	1	#4240	#6222	ARC-UI-4240/final/
+544	repeater_rifle_scheme	B-SCHEMATIC	picture.repeater_rifle_scheme	1	#6347	#6832	ARC-UI-6347/final/
+545	shocking_staff_scheme	B-SCHEMATIC	picture.shocking_staff_scheme	1	#4240	#6222	ARC-UI-4240/final/
+546	smoke_grenade_scheme	B-SCHEMATIC	picture.smoke_grenade_scheme	1	#4240	#6222	ARC-UI-4240/final/
+547	strength_booster_scheme	B-SCHEMATIC	picture.strength_booster_scheme	1	#4240	#6222	ARC-UI-4240/final/
+548	stun_grenade_scheme	B-SCHEMATIC	picture.stun_grenade_scheme	1	#4240	#6222	ARC-UI-4240/final/
+549	sword_of_balance_scheme	B-SCHEMATIC	picture.sword_of_balance_scheme	1	#4240	#6222	ARC-UI-4240/final/
+550	telsa_rod_scheme	B-SCHEMATIC	picture.telsa_rod_scheme	1	#4240	#6222	ARC-UI-4240/final/
+551	ultralite_axe_scheme	B-SCHEMATIC	picture.ultralite_axe_scheme	1	#4240	#6222	ARC-UI-4240/final/
+552	ultralite_axe_scheme_2	B-SCHEMATIC	picture.ultralite_axe_scheme_2	1	#6347	#6713	ARC-UI-6347/final/
+553	ultralite_chain_mail_scheme	B-SCHEMATIC	picture.ultralite_chain_mail_scheme	1	#4240	#6222	ARC-UI-4240/final/
+554	wonder_drug_scheme	B-SCHEMATIC	picture.wonder_drug_scheme	1	#4240	#6222	ARC-UI-4240/final/
+558	TMap_ON	B-BUTTONS	state.tmap_on	2	#5835	#5936	ARC-UI-5835/final/
+559	Invn_ON	B-BUTTONS	state.invn_on	2	#5835	#5936	ARC-UI-5835/final/
+560	Log_ON	B-BUTTONS	state.log_on	2	#5835 #3138	#5936 #6104	ARC-UI-5835/final/
+561	Char_ON	B-BUTTONS	state.char_on	1	#5835	#5936	ARC-UI-5835/final/
+563	MagickWeapon_Butt	B-BUTTONS	plate.magickweapon_butt	4	#5960 #3271	#6357 #5211	ARC-UI-5960/final/plate.magickweapon_butt.png
+564	MagickWeapon_Rot	B-HARDWARE	hardware.magickweapon_rot	1	#5803	#6173	ARC-UI-5803/final/hardware.magickweapon_rot.png
+565	Sleep_Base	B-HARDWARE	hardware.sleep_base	1	#5802	#6360	ARC-UI-5802/final/
+568	char_Schem_Skills	B-BUTTONS	plate.char_schem_skills	4	#3272 #3204	#3361 #3291	ARC-UI-3272/final/plate.char_schem_skills-aa597e20.png
+569	Automaton_Schem	B-SCHEMATIC	picture.automaton_schem	1	#6369	#6378	ARC-UI-6369/final/picture.automaton_schem.png
+589	Bullets_scheme	B-SCHEMATIC	picture.bullets_scheme	1	#4241	#6301	ARC-UI-4241/final/
+590	Charges_scheme	B-SCHEMATIC	picture.charges_scheme	1	#4241	#6301	ARC-UI-4241/final/
+591	fuel_scheme	B-SCHEMATIC	picture.fuel_scheme	1	#4241	#6301	ARC-UI-4241/final/
+592	boost_all_stats_scheme	B-SCHEMATIC	picture.boost_all_stats_scheme	1	#2486	#4444	ARC-UI-2486/final/
+593	S_Auto_Skeleton_Key	B-SCHEMATIC	picture.s_auto_skeleton_key	1	#4241	#6301	ARC-UI-4241/final/
+594	S_bear_trap	B-SCHEMATIC	picture.s_bear_trap	1	#4241	#6301	ARC-UI-4241/final/
+595	S_charged_ring	B-SCHEMATIC	picture.s_charged_ring	1	#4241	#6301	ARC-UI-4241/final/
+596	S_dex_booster	B-SCHEMATIC	picture.s_dex_booster	1	#4241	#6301	ARC-UI-4241/final/
+597	S_dynamite	B-SCHEMATIC	picture.s_dynamite	1	#4241	#6301	ARC-UI-4241/final/
+598	S_eye_gear	B-SCHEMATIC	picture.s_eye_gear	1	#4241	#6301	ARC-UI-4241/final/
+599	S_spike_trap	B-SCHEMATIC	picture.s_spike_trap	1	#4241	#6301	ARC-UI-4241/final/
+600	S_trap_springer	B-SCHEMATIC	picture.s_trap_springer	1	#6347	#6713	ARC-UI-6347/final/
+618	hushed_revolver_schem	B-SCHEMATIC	picture.hushed_revolver_schem	1	#6347	#6832	ARC-UI-6347/final/
+619	Helmet_of_Vision_Schem	B-SCHEMATIC	picture.helmet_of_vision_schem	1	#4241	#6301	ARC-UI-4241/final/
+621	revolver_schem	B-SCHEMATIC	picture.revolver_schem	1	#6347	#6832	ARC-UI-6347/final/
+622	Crude_Flintlock_schem	B-SCHEMATIC	picture.crude_flintlock_schem	1	#6347	#6832	ARC-UI-6347/final/
+624	SkilAddBut	B-BUTTONS	plate.skiladdbut	4	#5666	#5690	ARC-UI-5666/final/
+625	SkilMinusBut	B-BUTTONS	plate.skilminusbut	4	#5666	#5690	ARC-UI-5666/final/
+628	SP_Plugged1	B-HARDWARE	hardware.sp_plugged1	1	#3189	#5870	ARC-UI-3189/final/
+629	SP_Plugged2	B-HARDWARE	hardware.sp_plugged2	1	#3189	#5870	ARC-UI-3189/final/
+630	SP_Plugged3	B-HARDWARE	hardware.sp_plugged3	1	#3189	#5870	ARC-UI-3189/final/
+631	SP_Plugged4	B-HARDWARE	hardware.sp_plugged4	1	#3189	#5870	ARC-UI-3189/final/
+632	SP_Plugged5	B-HARDWARE	hardware.sp_plugged5	1	#3189	#5870	ARC-UI-3189/final/
+642	PrivMes_Window	B-HARDWARE	hardware.privmes_window	1	#5980	#6104	ARC-UI-5980/final/hardware.privmes_window-B.png
+646	Portrait_Highlight	B-HARDWARE	hardware.portrait_highlight	1	#3261	#3295	ARC-UI-3261/final/hardware.portrait_highlight.png
+647	SpellTech_Add	B-BUTTONS	plate.spelltech_add	4	#3356 #3204	#6104 #3291	ARC-UI-3356/final/
+648	SpellTech_Minus	B-BUTTONS	plate.spelltech_minus	4	#3356 #3204	#6104 #3291	ARC-UI-3356/final/
+657	SchemTitle_Chemical	B-SCHEMATIC	picture.schemtitle_chemical	1	#4241	#6301	ARC-UI-4241/final/
+658	SchemTitle_Electric	B-SCHEMATIC	picture.schemtitle_electric	1	#4241	#6301	ARC-UI-4241/final/
+659	SchemTitle_Explosive	B-SCHEMATIC	picture.schemtitle_explosive	1	#6347	#6713	ARC-UI-6347/final/
+660	SchemTitle_GunSmith	B-SCHEMATIC	picture.schemtitle_gunsmith	1	#4241	#6301	ARC-UI-4241/final/
+661	SchemTitle_Herbal	B-SCHEMATIC	picture.schemtitle_herbal	1	#4241	#6301	ARC-UI-4241/final/
+662	SchemTitle_Mechanical	B-SCHEMATIC	picture.schemtitle_mechanical	1	#4241	#6301	ARC-UI-4241/final/
+663	SchemTitle_Smithy	B-SCHEMATIC	picture.schemtitle_smithy	1	#4241	#6301	ARC-UI-4241/final/
+664	SchemTitle_Threu	B-SCHEMATIC	picture.schemtitle_threu	1	#4241	#6301	ARC-UI-4241/final/
+667	SldrButt_L_Arrow	B-BUTTONS	plate.sldrbutt_l_arrow	4	#5666 #3323	#5690 #3330	ARC-UI-5666/final/
+668	SldrButt_R_Arrow	B-BUTTONS	plate.sldrbutt_r_arrow	4	#5666 #3323	#5690 #3330	ARC-UI-5666/final/
+670	OptionsPCLens	B-HARDWARE	hardware.optionspclens	1	#3261	#3295	ARC-UI-3261/final/
+671	OptionMultiChoice	B-HARDWARE	hardware.optionmultichoice	1	#3279	#5683	ARC-UI-3279/final/
+676	TotalAttack	B-BUTTONS	plate.totalattack	4	#3306	#5303	ARC-UI-5253/final/
+677	TotalDefens	B-BUTTONS	plate.totaldefens	4	#3306	#5303	ARC-UI-5253/final/
+688	OptionSlider	B-HARDWARE	hardware.optionslider	1	#6768	#6840	ARC-UI-6768/final/
+689	S_Wheel_Clan_Spectacles	B-SCHEMATIC	picture.s_wheel_clan_spectacles	1	#4242	#6318	ARC-UI-4242/final/
+690	S_Invigorator	B-SCHEMATIC	picture.s_invigorator	1	#4242	#6318	ARC-UI-4242/final/
+691	S_Reanimator	B-SCHEMATIC	picture.s_reanimator	1	#4242	#6318	ARC-UI-4242/final/
+692	S_Clockwork_Physician	B-SCHEMATIC	picture.s_clockwork_physician	1	#4242	#6318	ARC-UI-4242/final/
+693	S_Miracle_Cure	B-SCHEMATIC	picture.s_miracle_cure	1	#4242	#6318	ARC-UI-4242/final/
+694	S_Mental_Inhibitor	B-SCHEMATIC	picture.s_mental_inhibitor	1	#4242	#6318	ARC-UI-4242/final/
+695	S_Necromizer	B-SCHEMATIC	picture.s_necromizer	1	#6369	#6378	ARC-UI-6369/final/picture.s_necromizer-v2.png
+696	S_Fortifier	B-SCHEMATIC	picture.s_fortifier	1	#4242	#6318	ARC-UI-4242/final/
+697	S_Sleep_Aid	B-SCHEMATIC	picture.s_sleep_aid	1	#6347	#6713	ARC-UI-6347/final/
+698	S_Potion_of_Paralysis	B-SCHEMATIC	picture.s_potion_of_paralysis	1	#4242	#6318	ARC-UI-4242/final/
+699	S_Charged_Sword	B-SCHEMATIC	picture.s_charged_sword	1	#4242	#6318	ARC-UI-4242/final/
+700	S_Flow_Disruptor	B-SCHEMATIC	picture.s_flow_disruptor	1	#4242	#6318	ARC-UI-4242/final/
+701	S_Tesla_Gun	B-SCHEMATIC	picture.s_tesla_gun	1	#6347	#6713	ARC-UI-6347/final/
+702	S_Bellringer	B-SCHEMATIC	picture.s_bellringer	1	#4242	#6318	ARC-UI-4242/final/
+703	S_Electro_Armor	B-SCHEMATIC	picture.s_electro_armor	1	#4242	#6318	ARC-UI-4242/final/
+704	S_Pyrotechnic_Bow	B-SCHEMATIC	picture.s_pyrotechnic_bow	1	#6347	#6713	ARC-UI-6347/final/
+705	S_Knock_Out_Gas	B-SCHEMATIC	picture.s_knock_out_gas	1	#4242	#6318	ARC-UI-4242/final/
+706	S_Hallucination_Grenade	B-SCHEMATIC	picture.s_hallucination_grenade	1	#4242	#6318	ARC-UI-4242/final/
+707	S_Electrocution_Grenade	B-SCHEMATIC	picture.s_electrocution_grenade	1	#4242	#6318	ARC-UI-4242/final/
+708	S_Grenade_Launcher	B-SCHEMATIC	picture.s_grenade_launcher	1	#6347	#6832	ARC-UI-6347/final/
+709	S_Time_Bomb	B-SCHEMATIC	picture.s_time_bomb	1	#4242	#6318	ARC-UI-4242/final/
+710	S_Concussion_Grenade	B-SCHEMATIC	picture.s_concussion_grenade	1	#6347	#6713	ARC-UI-6347/final/
+711	S_Paralysis_Grenade	B-SCHEMATIC	picture.s_paralysis_grenade	1	#4243	#6332	ARC-UI-4243/final/
+712	S_Mustard_Gas_Grenade	B-SCHEMATIC	picture.s_mustard_gas_grenade	1	#4243	#6332	ARC-UI-4243/final/
+713	S_Plastique	B-SCHEMATIC	picture.s_plastique	1	#4243	#6332	ARC-UI-4243/final/
+714	S_Detonator	B-SCHEMATIC	picture.s_detonator	1	#4243	#6332	ARC-UI-4243/final/
+715	S_Acid_Gun	B-SCHEMATIC	picture.s_acid_gun	1	#6347	#6713	ARC-UI-6347/final/
+716	S_Charged_Accelerator_Gun	B-SCHEMATIC	picture.s_charged_accelerator_gun	1	#6347	#6713	ARC-UI-6347/final/
+717	S_Pyrotechnic_Gun	B-SCHEMATIC	picture.s_pyrotechnic_gun	1	#6347	#6832	ARC-UI-6347/final/
+718	S_Blade_Launcher	B-SCHEMATIC	picture.s_blade_launcher	1	#6347	#6832	ARC-UI-6347/final/
+719	S_High_Velocity_Pistol	B-SCHEMATIC	picture.s_high_velocity_pistol	1	#6347	#6832	ARC-UI-6347/final/
+720	S_Schrecks_Pistol	B-SCHEMATIC	picture.s_schrecks_pistol	1	#6347	#6832	ARC-UI-6347/final/
+721	S_Bronwycks_Gun	B-SCHEMATIC	picture.s_bronwycks_gun	1	#4243	#6332	ARC-UI-4243/final/
+722	S_Long_Range_Pistol	B-SCHEMATIC	picture.s_long_range_pistol	1	#6347	#6832	ARC-UI-6347/final/
+723	S_Tranquilizer_Gun	B-SCHEMATIC	picture.s_tranquilizer_gun	1	#6347	#6832	ARC-UI-6347/final/
+724	MachinedPlate_Schematic	B-SCHEMATIC	picture.machinedplate_schematic	1	#4243	#6332	ARC-UI-4243/final/
+725	S_Compound_Bow	B-SCHEMATIC	picture.s_compound_bow	1	#6347	#6832	ARC-UI-6347/final/
+726	S_Envenomed_Bow	B-SCHEMATIC	picture.s_envenomed_bow	1	#6347	#6713	ARC-UI-6347/final/
+727	S_Medical_Arachnid	B-SCHEMATIC	picture.s_medical_arachnid	1	#4243	#6332	ARC-UI-4243/final/
+728	S_Illuminated_Decoy	B-SCHEMATIC	picture.s_illuminated_decoy	1	#4243	#6332	ARC-UI-4243/final/
+729	S_Explosive_Decoy	B-SCHEMATIC	picture.s_explosive_decoy	1	#4243	#6332	ARC-UI-4243/final/
+730	S_Automaton_Gunner	B-SCHEMATIC	picture.s_automaton_gunner	1	#4243	#6332	ARC-UI-4243/final/
+731	S_Goggled_Helmet	B-SCHEMATIC	picture.s_goggled_helmet	1	#4244	#6304	ARC-UI-4244/final/
+732	S_Envenomed_Sword	B-SCHEMATIC	picture.s_envenomed_sword	1	#4244	#6304	ARC-UI-4244/final/
+733	S_Envenomed_Axe	B-SCHEMATIC	picture.s_envenomed_axe	1	#4244	#6304	ARC-UI-4244/final/
+734	S_Miners_Helmet	B-SCHEMATIC	picture.s_miners_helmet	1	#4244	#6304	ARC-UI-4244/final/
+735	S_Pyrotechnic_Axe	B-SCHEMATIC	picture.s_pyrotechnic_axe	1	#6347	#6713	ARC-UI-6347/final/
+736	S_Rifled_Cannon	B-SCHEMATIC	picture.s_rifled_cannon	1	#6347	#6832	ARC-UI-6347/final/
+737	S_Mechanical_Dagger	B-SCHEMATIC	picture.s_mechanical_dagger	1	#4244	#6304	ARC-UI-4244/final/
+738	S_Elixir_of_Hypnotic_Suggestion	B-SCHEMATIC	picture.s_elixir_of_hypnotic_suggestion	1	#4244	#6304	ARC-UI-4244/final/
+739	S_Brain_Builder	B-SCHEMATIC	picture.s_brain_builder	1	#4244	#6304	ARC-UI-4244/final/
+740	S_Muscle_Maker	B-SCHEMATIC	picture.s_muscle_maker	1	#4244	#6304	ARC-UI-4244/final/
+741	S_Flame_Thrower	B-SCHEMATIC	picture.s_flame_thrower	1	#6347	#6832	ARC-UI-6347/final/
+742	S_Charges	B-SCHEMATIC	picture.s_charges	1	#4244	#6304	ARC-UI-4244/final/
+743	s_hand_cannon	B-SCHEMATIC	picture.s_hand_cannon	1	#6347	#6832	ARC-UI-6347/final/
+746	SaveLoadPCLens	B-HARDWARE	hardware.saveloadpclens	1	#3261	#3295	ARC-UI-3261/final/
+747	TextToggle	B-HARDWARE	hardware.texttoggle	1	#5675	#6145	ARC-UI-5675/final/hardware.texttoggle-v2.png
+748	SaveShotCover	B-HARDWARE	hardware.saveshotcover	1	#2934	#5938	ARC-UI-2934/final/hardware.saveshotcover-v3.png
+751	BookmarkButt	B-BUTTONS	plate.bookmarkbutt	4	#3310 #3270	#5231 #3357	ARC-UI-3310/final/
+752	UnBookmarkButt	B-BUTTONS	plate.unbookmarkbutt	4	#3310 #3270	#5231 #3357	ARC-UI-3310/final/
+757	MPCycleLeftButton	B-BUTTONS	plate.mpcycleleftbutton	4	#5979 #3270	#6104 #3357	ARC-UI-5979/final/
+758	MPCycleRightButton	B-BUTTONS	plate.mpcyclerightbutton	4	#5979 #3270	#6104 #3357	ARC-UI-5979/final/
+767	s_Drochs_Warbringer	B-SCHEMATIC	picture.s_drochs_warbringer	1	#6347	#6832	ARC-UI-6347/final/
+768	s_vivifier	B-SCHEMATIC	picture.s_vivifier	1	#4244	#6304	ARC-UI-4244/final/
+769	s_Vendigrothian_War_Guantlets	B-SCHEMATIC	picture.s_vendigrothian_war_guantlets	1	#4244	#6304	ARC-UI-4244/final/
+770	Char_HTFTMinus	B-BUTTONS	plate.char_htftminus	4	#5975 #3270	#6135 #3357	ARC-UI-5975/final/plate.char_htftminus-6103.png
+771	Char_HTFTPlus	B-BUTTONS	plate.char_htftplus	4	#5975 #3270	#6135 #3357	ARC-UI-5975/final/plate.char_htftplus-6103.png
+789	S_charged_axe	B-SCHEMATIC	picture.s_charged_axe	1	#6347	#6713	ARC-UI-6347/final/
+790	S_noise_maker_decoy	B-SCHEMATIC	picture.s_noise_maker_decoy	1	#4244	#6304	ARC-UI-4244/final/
+791	HexedMeleeicon	B-BUTTONS	plate.hexedmeleeicon	2	#3306	#5303	ARC-UI-5253/final/
+792	hexedBowIcon	B-BUTTONS	plate.hexedbowicon	2	#3306	#5303	ARC-UI-5253/final/
+793	HexedShieldicon	B-BUTTONS	plate.hexedshieldicon	2	#3306	#5303	ARC-UI-5253/final/
+794	HexedClothesIcon	B-BUTTONS	plate.hexedclothesicon	2	#3306	#5303	ARC-UI-5253/final/
+795	hexedMedalionIcon	B-BUTTONS	plate.hexedmedalionicon	2	#3306	#5303	ARC-UI-5253/final/
+796	HexedRingIcon	B-BUTTONS	plate.hexedringicon	2	#3306	#5303	ARC-UI-5253/final/
+797	HexedRobesIcon	B-BUTTONS	plate.hexedrobesicon	2	#3306	#5303	ARC-UI-5253/final/
+804	OldChar_Minus	B-BUTTONS	plate.oldchar_minus	4	#5981 #3323	#6104 #3330	ARC-UI-5981/final/plate.oldchar_minus.png
+805	OldChar_Plus	B-BUTTONS	plate.oldchar_plus	4	#5981 #3323	#6104 #3330	ARC-UI-5981/final/plate.oldchar_plus.png
+807	Iron_Clan_Key_schematic	B-SCHEMATIC	picture.iron_clan_key_schematic	1	#4244	#6304	ARC-UI-4244/final/
+808	TakeAllButt	B-BUTTONS	plate.takeallbutt	4	#3271	#5211	ARC-UI-3271/final/
+811	MapZoomBut	B-BUTTONS	plate.mapzoombut	2	#6769	#6834	ARC-UI-6769/final/
+812	MapWholeBut	B-BUTTONS	plate.mapwholebut	2	#6769	#6834	ARC-UI-6769/final/
+813	MapTravelBut	B-BUTTONS	plate.maptravelbut	3	#5973 #3271	#6098 #5211	ARC-UI-5973/final/plate.maptravelbut.png
+814	MM_LocNew	B-BUTTONS	glyph.mm_locnew	2	#3207	#3349	ARC-UI-3207/final/glyph.mm_locnew.png
+821	Molitov_Schematic	B-SCHEMATIC	picture.molitov_schematic	1	#6347	#6713	ARC-UI-6347/final/
+822	DialogueBox	B-HARDWARE	hardware.dialoguebox	1	#3278	#3329	ARC-UI-3278/final/hardware.dialoguebox-c32c33aa.png
+823	Lil_Accept	B-BUTTONS	plate.lil_accept	4	#3270	#3357	ARC-UI-3270/final/plate.lil_accept.png
+824	Lil_Cancel	B-BUTTONS	plate.lil_cancel	4	#3270	#3357	ARC-UI-3270/final/plate.lil_cancel.png
+826	FollwerComandMenu	B-HARDWARE	hardware.follwercomandmenu	1	#5802	#6360	ARC-UI-5802/final/
+827	FollowerCycleLeft	B-BUTTONS	plate.followercycleleft	4	#5981 #3272	#6104 #3361	ARC-UI-5981/final/plate.followercycleleft.png
+828	FollowerCycleRight	B-BUTTONS	plate.followercycleright	4	#5981 #3272	#6104 #3361	ARC-UI-5981/final/plate.followercycleright.png
+830	Schem_NO_Item	B-HARDWARE	hardware.schem_no_item	1	#5676	#6072	ARC-UI-5676/final/hardware.schem_no_item-v3.png
+831	Schem_Have_Item	B-HARDWARE	hardware.schem_have_item	1	#5676	#6072	ARC-UI-5676/final/hardware.schem_have_item-v3.png
+842	MP_KickBanRotWindow	B-HARDWARE	hardware.mp_kickbanrotwindow	1	#3278	#3329	ARC-UI-3278/final/hardware.mp_kickbanrotwindow-e7c1316b.png
+file:optionminibackground	optionminibackground	B-HARDWARE	hardware.optionminibackground	1	#5802	#6360	ARC-UI-5802/final/

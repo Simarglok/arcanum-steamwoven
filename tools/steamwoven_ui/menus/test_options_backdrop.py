@@ -170,7 +170,7 @@ class OptionsTests(unittest.TestCase):
         rows = {part["id"]: part for part in kit["parts"]}
         self.assertEqual((rows[ob.PART]["status"], tuple(rows[ob.PART]["size"])), ("master", ob.SIZE))
         for name in build_kit.UNDRAWN_PLATES:
-            self.assertEqual((rows[name]["status"], rows[name]["note"]), ("planned", build_kit.UNDRAWN_PLATES[name]))
+            self.assertEqual((rows[name]["status"], rows[name]["note"]), ("not-made", build_kit.UNDRAWN_PLATES[name]))
 
     def test_missing_and_changed_inputs_and_an_open_output_are_refused(self):
         with tempfile.TemporaryDirectory() as folder:
