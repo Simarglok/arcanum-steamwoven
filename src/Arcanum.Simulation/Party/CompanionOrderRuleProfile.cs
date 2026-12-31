@@ -44,6 +44,12 @@ public sealed record CompanionOrderRuleProfile
     /// </summary>
     public bool RaisedRefusalIsSilent { get; init; }
 
+    /// <summary>
+    /// Ledger R6895-2 (doubtful behaviour, owner rule 2026-12-27): the hero is heard to say an order's text with the <c>#</c> it begins with (0x4C31A0 hands the text on as it is). The sign only tells the
+    /// order walk that everybody is meant, so in Steamwoven the bubble leaves it out; the text the followers read is the same.
+    /// </summary>
+    public bool OrderBubbleShowsMark { get; init; }
+
     /// <summary>The original with every recorded fix; the default setting.</summary>
     public static readonly CompanionOrderRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -51,7 +57,7 @@ public sealed record CompanionOrderRuleProfile
     public static readonly CompanionOrderRuleProfile Original = new()
     {
         Name = "original", FollowOrderNeverUnwaits = true, PresetSixAddressesNobody = true, FarewellRangesSwapped = true,
-        PortraitAddressesByNamePrefix = true, RaisedRefusalIsSilent = true,
+        PortraitAddressesByNamePrefix = true, RaisedRefusalIsSilent = true, OrderBubbleShowsMark = true,
     };
 
     /// <summary>Both settings, default first.</summary>

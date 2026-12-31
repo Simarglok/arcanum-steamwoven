@@ -29,7 +29,7 @@ bug, the Original setting keeps it. Parity of the viewer's goals NOT_VERIFIED.
 | `Lines(line)` | Acknowledgement 2100–2199, "cannot" 2200–2299, farewells 1900–1999 and 2000–2099, in the generated NPC line files by both genders (the host's choice and can-speak test). | OL12 |
 | `IsCombat(type)` | Attack, back off and curse belong to stage A7 (slice I9). | OL10, OL11 |
 
-`CompanionOrderRuleProfile` holds the four switches of decisions D1–D4 ([rule modes](rule-modes.md#registry)):
+`CompanionOrderRuleProfile` holds, with two later ones for doubtful behaviour (`RaisedRefusalIsSilent`, `OrderBubbleShowsMark`), the four switches of decisions D1–D4 ([rule modes](rule-modes.md#registry)):
 `FollowOrderNeverUnwaits` (OL6), `PresetSixAddressesNobody` (OL14), `FarewellRangesSwapped` (OL13) and
 `PortraitAddressesByNamePrefix` (OL15); each is true in Original and false in Steamwoven, and each is a separate switch so another
 owner answer changes one value. `GameRules.Orders` is the active profile, read at each order.
@@ -182,6 +182,12 @@ follower module; its Godot-free rules are `AreaFollowerPanelRules` (tools/terrai
 The original sends every order as one text through 0x4C2F00 into 0x4C31A0, which first passes it through the sleeping speech filter (0x4F6840, [BM5f](../research/ledger/ui-audio.md)).
 The viewer's one way out is `IssueAreaOrder`: the typed line, F1 to F6, the portrait menu and the gamepad's orders. It asks `AreaOrderVoice.Speak` (`Arcanum.World`) first:
 
+- **The hero says it** (ARC-UI-6895, [R6895](../research/ledger/ARC-UI-6895.md)): the text of every order stands as a green bubble over him before the followers answer, also when it reaches
+  nobody. A second order replaces the first one's bubble. Nothing is written to the message window.
+- **The text**: of a key the message 500 to 505 of the player's `mes\broadcast.mes`; of a menu row the follower's name and the row's label; of F6 in Steamwoven the keyword of "follow". The
+  gamepad's orders have the same texts. Without the line or the file there is no bubble and the order goes out as before.
+- **The `#`** a text begins with is shown in Original and left out of the bubble in Steamwoven (`OrderBubbleShowsMark`); the followers read the same text.
+- **F6 of the Original rules** is said, goes out as its text and reaches nobody.
 - **Awake hero**: a preset or a menu row goes on unchanged; a typed line gets its order words.
 - **Unconscious or sleeping hero**: the order becomes the text the original would send (the preset of `mes\broadcast.mes` 500 to 505 with that meaning; for F6 of Steamwoven `#` and the
   keyword of "follow"; for a menu row the follower's name and the row's label), passes the filter and is read as typed text. With the installed words a preset then gives each follower in
@@ -189,7 +195,6 @@ The viewer's one way out is `IssueAreaOrder`: the typed line, F1 to F6, the port
 - **One counter**: the filter's letters go on from one order to the next, whoever sent it.
 - Without a needed file (order words, sleep words) such an order is not sent and the HUD says why.
 
-**Not ready:** the hero says only the typed line as a bubble (#6895); F6 of the Original rules, which names nobody, ends before this entry, so its text does not move the counter.
 The gamepad's walk and attack for everybody wait for a target, which an unconscious hero cannot pick (OL1), so they send nothing.
 
 ## The menu on another participant's turn (ARC-UI-6892)

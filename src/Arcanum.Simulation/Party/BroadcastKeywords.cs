@@ -33,11 +33,15 @@ public sealed class BroadcastKeywords
     public IReadOnlyList<string> Presets { get; init; } = [];
 
     /// <summary>
-    /// The text that gives every follower in reach an order of <paramref name="type"/>: the first preset that starts with <c>#</c> and reads as that type, else (F6 of the
-    /// Steamwoven rules, whose installed text names nobody) <c>#</c> with the first keyword of the type.
+    /// The text of an order of <paramref name="type"/> to everybody: the preset whose key gives it (<see cref="CompanionOrderRules.Preset"/>; type none is F6 of the Original rules,
+    /// whose installed text names nobody), else (F6 of the Steamwoven rules) <c>#</c> with the first keyword of the type. Empty when the player's file has no such line.
     /// </summary>
-    public string EverybodyText(CompanionOrderType type) =>
-        Presets.FirstOrDefault(preset => preset.StartsWith('#') && Lookup(preset[1..]) == type) ?? "#" + _entries.FirstOrDefault(entry => entry.Type == type).Word;
+    public string EverybodyText(CompanionOrderType type)
+    {
+        for (var index = 0; index < CompanionOrderRules.Presets; index++)
+            if (CompanionOrderRules.Preset(index, CompanionOrderRuleProfile.Original).Type == type) return index < Presets.Count ? Presets[index] : "";
+        return _entries.FirstOrDefault(entry => entry.Type == type).Word is { Length: > 0 } word ? "#" + word : "";
+    }
 
     /// <summary>The words with their types, in keyword order.</summary>
     public IReadOnlyList<(string Word, CompanionOrderType Type)> Entries => _entries;
