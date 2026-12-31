@@ -163,7 +163,7 @@ largest rise, a rise under one unit (1 MiB, or a count of 1) taken as one unit, 
 | live .NET heap (`gcLive`) | 548.0 to 557.1 MiB | 9.1 MiB | 19 MiB |
 | Godot static memory | 62.4 to 62.7 MiB | 0.3 MiB | 2 MiB |
 | video memory | 129.7 to 135.5 MiB | 5.8 MiB | 12 MiB |
-| working set | 812 to 945 MiB | 94.6 MiB | 190 MiB |
+| working set (floors of 120 s, [own run](#working-set-that-jumps-arc-dev-6883)) | 1,163 to 1,519 MiB | 126.3 MiB | 253 MiB |
 | objects | 5,387 to 5,388 | 1 | 2 |
 | resources | 38 | 0 | 2 |
 | nodes | 518 | 0 | 2 |
@@ -177,7 +177,7 @@ does not report it there ([#3333](https://github.com/Simarglok/arcanum-steamwove
 8796093022208.0 MiB, 2^63 bytes); the video memory, which holds the textures, is judged. Two shorter
 runs of the same day (4 minutes; 11 minutes, ended by a fault of the walk that this task fixed: a slow window load let the hero reach the
 goal before the move after it had begun) showed the same ranges for these counters. To retune: run the stage for 30 to 60 minutes, take
-each counter's `rise` from the `ARC-DEV-2279 soak summary` line, put it into `ViewerSoakLimits.Allowances` (the number `FromRise` is given)
+each counter's `rise` from the `ARC-DEV-2279 soak summary` line (not the working set's: [its floors](#working-set-that-jumps-arc-dev-6883)), put it into `ViewerSoakLimits.Allowances` (the number `FromRise` is given)
 and replace this table; `ViewerSoakTests` pins the results.
 
 ### Video memory between two levels (ARC-DEV-6403)
@@ -205,8 +205,31 @@ The cycle lines show which it is: run the stage again, longer. What the check do
 so in the default 6 minutes a steady leak below about 5 MiB a minute (it was 3; a longer run, `ARC_SOAK_STAGE_MINUTES`, narrows it), and growth up
 to the distance of the levels plus the 12 MiB when the first 90 s stand wholly on the upper one, less of it when the lower level comes late in them.
 A run of 4 minutes, the shortest, keeps about 120 s after the warm-up, so its two floors lie only about 30 s apart: it sees no leak below about 24
-MiB a minute and no step in its last 90 s. Use 6 minutes or more to judge video memory. The other counters are judged as before, and `soak-moves` keeps
-its own floors of 60 s.
+MiB a minute and no step in its last 90 s. Use 6 minutes or more to judge video memory. The other counters but the
+working set are judged as before, and `soak-moves` keeps its own floors of 60 s.
+
+### Working set that jumps (ARC-DEV-6883)
+
+On 2026-12-31 the `soak` stage failed with "workingSet grew by 243761152" (queue run 174531), while the live .NET heap, objects, nodes, video and
+Godot's static memory were flat. The working set is what the system leaves resident: it moved between 875 and 1,320 MiB, by up to 225 MiB within ten
+seconds. Two single readings compare chance: in the 30-minute run below they differ by more than the old allowance of 190 MiB in 9 of 220
+stretches of 4 minutes, the length that a 6-minute run judges.
+
+`ViewerSoakLimits.WorkingSetGrowth` compares **floors**: the least reading of the first 120 s after the warm-up with that of the last 120 s (of half
+the readings' span when a run is too short for two of them). Run 174531 grows by 37.5 MiB so, the passing run 174597 after it by 31.8 MiB. Floors of
+90 s were tried on the same readings: 144.1 MiB in run 174531, since the set stayed high for its last minute and a half.
+
+**The allowance**, measured on 2026-12-31, 30 minutes (`./arcanum smoke pr --stages soak --env ARC_SOAK_STAGE_MINUTES=30`, queue run 174611, Debug
+viewer, other workers' runs in the queue, PASS): 271 cycles, 1,350 window moves; the working set went from 1,163 to 1,519 MiB, its first floor was
+1,235.5 and its last 1,198.4 MiB, and the largest rise of a later floor above an earlier one was 126.3 MiB. `FromRise` makes 253 MiB of it. The
+rises of the other counters stayed within those of the table above.
+
+What it finds: a steady rise from about 127 MiB a minute in the default 6 minutes, whose floors lie two minutes apart (by the old rule nominally from
+48, but chance of that size hid or feigned it), from about 10 MiB a minute in 30 minutes, and only from about 253 in 4 minutes; a step of more than
+253 MiB that stays for the whole last 120 s. The jumps move that bound: with a leak added to the 220 stretches of run 174611 the stage finds it from
+126 MiB a minute in the median, 157 in nine of ten and 197 in all; in the whole 30 minutes from 12. A slower leak of the heap, of Godot's memory or of video memory is found by those counters, whose
+allowances are 2 to 19 MiB; a slow leak of other native memory needs the longer run. To retune: take the largest rise of the 120 s floors from the
+cycle lines of a run of 30 to 60 minutes.
 
 ### Soak of window moves (ARC-DEV-3845)
 
