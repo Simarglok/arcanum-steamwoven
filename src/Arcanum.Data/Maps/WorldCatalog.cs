@@ -21,6 +21,7 @@ public sealed class WorldCatalog
     private const int JumpPointBytes = 32;
     private const int AggregateGuidBytes = 16;
     private readonly ContentStack _stack;
+    private readonly Lazy<bool[][]?> _tileNames;
     private readonly WorldLoaderOptions _options;
     private readonly IReadOnlyDictionary<string, WorldMap> _byName;
     /// <summary>ARC-WORLD-4984: true when the catalogue reads under the default <see cref="WorldLoaderOptions"/> (none were given), so a read of
@@ -32,7 +33,7 @@ public sealed class WorldCatalog
     private WorldCatalog(ContentStack stack, WorldLoaderOptions options, IReadOnlyList<WorldMap> maps, ContentPrototypes prototypes, IReadOnlyList<WorldIssue> issues,
         TerrainTypeLoad terrainTypes)
     {
-        _stack = stack; _options = options; Maps = maps; Prototypes = prototypes; Issues = issues; TerrainTypes = terrainTypes;
+        _stack = stack; _tileNames = new(() => SectorTileBlocks.Names(stack)); _options = options; Maps = maps; Prototypes = prototypes; Issues = issues; TerrainTypes = terrainTypes;
         _byName = maps.ToDictionary(m => m.Name, StringComparer.Ordinal);
     }
 
@@ -131,10 +132,10 @@ public sealed class WorldCatalog
     }
 
     /// <summary>ARC-WORLD-4984: what a map plan counts of a sector read from <paramref name="source"/> (<see cref="ReadResolvedSector"/>): its
-    /// object count and the distinct prototype numbers of its objects, or null when the sector is not read (no file, refused). A sector read from an
+    /// object count, the distinct prototype numbers of its objects and the open cells of its sides, or null when the sector is not read (no file, refused). A sector read from an
     /// archive member by a catalogue under the default options is remembered against that member of the stack's index (<see cref="SectorFacts"/>),
     /// so a window move that plans the same sector again does not parse it again.</summary>
-    internal (int Objects, IReadOnlyList<int> Prototypes)? ReadSectorFacts(WorldMap map, WorldSectorSource source)
+    internal SectorFactsEntry? ReadSectorFacts(WorldMap map, WorldSectorSource source)
     {
         ArgumentNullException.ThrowIfNull(map); ArgumentNullException.ThrowIfNull(source);
         var path = source.Kind switch
@@ -144,20 +145,20 @@ public sealed class WorldCatalog
             _ => null,
         };
         var member = DefaultOptions && path is not null ? _stack.Resolve(path).Winner?.Entry : null;
-        if (member is not null && SectorFacts.TryGetValue(member, out var known)) return (known.Objects, known.Prototypes);
+        if (member is not null && SectorFacts.TryGetValue(member, out var known)) return known;
         if (ReadResolvedSector(map, source).Sector is not { } sector) return null;
         var prototypes = new SortedSet<int>();
         foreach (var item in sector.Objects) if (item.PrototypeNumber is { } number) prototypes.Add(number);
-        var facts = new SectorFactsEntry(sector.Objects.Count, Array.AsReadOnly(prototypes.ToArray()));
+        var facts = new SectorFactsEntry(sector.Objects.Count, Array.AsReadOnly(prototypes.ToArray()), SectorTileBlocks.OpenSides(sector, _tileNames.Value));
         if (member is not null) SectorFacts.AddOrUpdate(member, facts);
-        return (facts.Objects, facts.Prototypes);
+        return facts;
     }
 
     // ARC-WORLD-4984: a sector's plan facts per archive member of a stack's index. The table holds an entry only while its member (so the index
     // that read it) is alive: a shared stack keeps its index across window loads until an archive changes size or time, the host resets the
     // sharing or the plan is evicted (ContentStack.OpenShared); then the members and their facts go with it. Retained: an object count and the
-    // distinct prototype numbers (a few dozen ints) per sector member planned. Thread-safe (ConditionalWeakTable); an entry is immutable.
-    private sealed record SectorFactsEntry(int Objects, IReadOnlyList<int> Prototypes);
+    // distinct prototype numbers (a few dozen ints) and four side masks per sector member planned. Thread-safe (ConditionalWeakTable); an entry is immutable.
+    internal sealed record SectorFactsEntry(int Objects, IReadOnlyList<int> Prototypes, SectorSides Sides);
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DatEntry, SectorFactsEntry> SectorFacts = new();
 
     /// <summary>Reads one sector file. A sector without a file is <see cref="WorldSectorStatus.NoFile"/>;

@@ -72,7 +72,7 @@ public sealed record AreaMapPlanResult(AreaMapPlanStatus Status, AreaMapPlan? Pl
 public static class AreaMapPlans
 {
     /// <summary>Largest map a whole-map plan loads at once (the largest interior has 79 sector
-    /// files). The main map is generated and streamed, not loaded whole.</summary>
+    /// files). The main map is generated and streamed, not loaded whole; which maps are, <see cref="OpensAsWindow"/> says.</summary>
     public const int MaxSectorFiles = 256;
     /// <summary>The most sectors a whole map draws, its own files and the generated ones around them together (the largest installed map has 166).</summary>
     public const int MaxDrawnSectors = 2 * MaxSectorFiles;
@@ -103,6 +103,27 @@ public static class AreaMapPlans
         // ARC-RENDER-4881: the eye candy names, for the class 14 body art of the installed traps.
         (AreaMappingRole.EyeCandy, "art/eye_candy/eye_candy.mes"),
     ];
+
+    /// <summary>
+    /// Whether the game opens <paramref name="map"/> as a window around the hero (<see cref="CreateWindow"/>) instead of whole: it has more sector files than <see cref="MaxSectorFiles"/>, or the hero can walk out of its own
+    /// sectors into the generated ones around them, since two open cells face each other over a border between the two (<see cref="SectorSides"/>). The original makes a sector without a file on every map
+    /// (ledger R3179-1); a window has them in full, at a cost that does not grow with their number. A map closed off by its own blocked tiles, by water or by mountains is read whole. The sectors looked at are those
+    /// at a generated neighbour, up to the first open border, and what is read of them is what the map's plan reads next (the catalogue remembers it).
+    /// </summary>
+    public static bool OpensAsWindow(WorldCatalog catalog, WorldMap map)
+    {
+        ArgumentNullException.ThrowIfNull(catalog); ArgumentNullException.ThrowIfNull(map);
+        if (map.SectorFiles.Count > MaxSectorFiles) return true;
+        if (map.SectorFiles.Count == 0 || catalog.TerrainTypes.Table is null || catalog.ReadTerrain(map).Grid is not { } grid) return false;
+        foreach (var own in map.SectorFiles)
+            foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1) })
+            {
+                var next = catalog.ResolveSector(map, new(own.X + dx, own.Y + dy), grid);
+                if (next.Kind != WorldSectorSourceKind.Template || catalog.ReadSectorFacts(map, next) is not { } around || around.Sides == default) continue;
+                if (catalog.ReadSectorFacts(map, new(own, WorldSectorSourceKind.Own, null, null, null)) is { } inside && inside.Sides.OpensTo(around.Sides, dx, dy)) return true;
+            }
+        return false;
+    }
 
     /// <param name="data">The data-fix rules the map opens under (ARC-DATA-037: the <c>map.patch</c> switch MP7); null reads the
     /// retail data (<see cref="Fixes.DataFixProfile.Original"/>).</param>

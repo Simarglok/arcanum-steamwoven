@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Arcanum.Data.Area;
+using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
 using Arcanum.Data.Traversal;
 using Arcanum.World;
@@ -19,7 +20,7 @@ internal static class InteriorLoads
 {
     private static readonly ConcurrentDictionary<(string Root, string Map), Lazy<InteriorLoad?>> Loads = new();
 
-    /// <summary>The interior as map mode loads it, or null when the load publishes no area. A load that throws throws the same exception to every census that asks for the map.</summary>
+    /// <summary>The interior as map mode loads it, or all of it where map mode shows a window (K'na Tha, T'sen-Ang), or null when the load publishes no area. A load that throws throws the same exception to every census that asks for the map.</summary>
     internal static InteriorLoad? Load(string root, string map) =>
         Loads.GetOrAdd((root, map.ToLowerInvariant()), _ => new(() => Execute(root, map))).Value;
 
@@ -28,6 +29,19 @@ internal static class InteriorLoads
         var result = AreaLoadOperation.Execute(1, TerrainViewerArguments.Parse(["--mode", "crash-site-area",
             "--module", Path.Combine(root, "modules", "Arcanum.dat"), "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
             "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", map]), default);
-        return result.Area is { } area ? new(area.Snapshot, result.AreaStepSnapshot, area.Plan.Chart, result.MapTransitions, result.MapDestinations) : null;
+        if (result.Area is not { } area) return null;
+        return (area.Snapshot.Window is null ? null : Whole(root, map, result)) ?? new(area.Snapshot, result.AreaStepSnapshot, area.Plan.Chart, result.MapTransitions, result.MapDestinations);
+    }
+
+    // A census counts every sector file of the map, not the nine sectors around its start. Null for the main map, which no plan reads whole.
+    private static InteriorLoad? Whole(string root, string map, TerrainLoadResult window)
+    {
+        using var stack = ContentStack.OpenShared(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var plan = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), map, Arcanum.Data.Fixes.DataFixProfile.Steamwoven).Plan;
+        if (plan is null) return null;
+        using var owner = plan.Open();
+        var snapshot = owner.LoadStrict(default); var shown = window.Area!.Plan.Chart; var chart = AreaMapLoadOperation.Chart(snapshot);
+        return new(snapshot, AreaStepInspector.InspectWholeMap(snapshot, stack, plan.Map.AggregatePath, 1), chart with { Spawn = chart.ToChart(shown.ToWorld(shown.Spawn)) },
+            window.MapTransitions, window.MapDestinations);
     }
 }

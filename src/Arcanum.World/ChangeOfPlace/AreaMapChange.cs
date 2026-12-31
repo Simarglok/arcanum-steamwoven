@@ -234,33 +234,46 @@ public static class AreaMapChange
     /// <summary>What the request of a landing did: <see cref="SubmitStatus.Awaiting"/> another map is being loaded (<c>elsewhere</c> was asked for it), <see cref="SubmitStatus.Completed"/> the start map is shown and
     /// the session wrote the hero's landing; the followers that travel (<c>Leaving</c>, <c>Bodyless</c>) are stood by the load of the window around it.</summary>
     public sealed record Landed(SubmitStatus Status, ChangeOfPlaceRequestEffects Effects, IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)>? Leaving,
-        IReadOnlyList<AreaBodylessFollower>? Bodyless, ChangeOfPlaceRun? Run, string? Refusal);
+        IReadOnlyList<AreaBodylessFollower>? Bodyless, ChangeOfPlaceRun? Run, string? Refusal)
+    {
+        /// <summary>The followers the move list took along on the map shown (entity keys); each is notified on the arrival cell (<see cref="LandedNotices"/>).</summary>
+        public IReadOnlyList<string> Travelled { get; init; } = [];
+    }
+
+    /// <summary>The followers a landing on the map shown took along stand on the arrival cell and each runs its tile script (ledger TQ8). The move within a map writes no teleported mark, so the load of the window around it finds none to take.</summary>
+    public static IReadOnlyList<TeleportedNotice> LandedNotices(GameSessionOwner session, IReadOnlyList<string> travelled, SessionMapId here, CellCoord cell) =>
+        [.. travelled.Select(follower => new TeleportedNotice(follower, EntityHomes.HomeOf(session, follower) ?? here.RuntimeMap, cell))];
 
     /// <summary>
     /// ARC-DEV-115 (MIG11 S4, WT12, RL24, RL29), ARC-DEV-4527: the request of a landing on the start map (the world map's journey, the teleport mode's pick, an area portal, the debug teleport) and this frame's
     /// ping. From another map <paramref name="elsewhere"/> readies the destination with the followers that leave (their places recorded). On the start map the session writes the hero and the followers stay in
     /// their rows until the window around the landing stands them (a failed load must not have moved them). The viewer's RequestWorldMapLanding and the quest kit call this one.
     /// </summary>
+    public static Landed Land(GameSessionOwner owner, AreaMapTransfer transfer, NeighborDirection facing, IMapChangeLive live, Action<ChangeOfPlaceRequestEffects> blank, Action<ChangeOfPlaceRun> log) =>
+        Land(owner, AreaChangeOfPlace.Caller(transfer.Site.Trigger), AreaChangeOfPlace.Flags(transfer.Fade).Flags, transfer.FromMap, new(checked((int)transfer.Arrival.X), checked((int)transfer.Arrival.Y)), facing, live,
+            _ => { }, blank, log, (_, _) => ChangeOfPlaceReadiness.Failed, transfer.Fade);
+
     public static Landed Land(GameSessionOwner owner, ChangeOfPlaceCaller caller, ChangeOfPlaceFlags flags, int startRuntime, CellCoord landing, NeighborDirection facing, IMapChangeLive live,
         Action<SessionMoveList> leaveCombatMode, Action<ChangeOfPlaceRequestEffects> blank, Action<ChangeOfPlaceRun> log,
-        Func<IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)>, IReadOnlyList<AreaBodylessFollower>, ChangeOfPlaceReadiness> elsewhere)
+        Func<IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)>, IReadOnlyList<AreaBodylessFollower>, ChangeOfPlaceReadiness> elsewhere, ScrTeleportFade? fade = null)
     {
-        var submitted = owner.RequestHeroChangeOfPlace(caller, startRuntime, landing, flags, 0, map => map == startRuntime);
+        var submitted = owner.RequestHeroChangeOfPlace(caller, startRuntime, landing, flags, AreaChangeOfPlace.Flags(fade).Seconds, map => map == startRuntime);
         if (!submitted.Accepted) return new(SubmitStatus.Refused, default, null, null, null, $"{submitted.Status} {submitted.Failure}");
         blank(submitted.Effects);
-        var host = new LandingHost(live, startRuntime, facing, leaveCombatMode, elsewhere);
+        var host = new LandingHost(live, startRuntime, facing, leaveCombatMode, elsewhere, fade);
         var run = owner.ProcessChangeOfPlace(host);
         log(run);
         if (run.Status == ChangeOfPlaceRunStatus.AwaitingDestination) return new(SubmitStatus.Awaiting, submitted.Effects, host.Leaving, host.Bodyless, run, null);
         if (run.Status != ChangeOfPlaceRunStatus.Completed) return new(SubmitStatus.Refused, submitted.Effects, null, null, run, $"{run.Status} {run.Failure} at {run.StoppedAt}");
-        return new(SubmitStatus.Completed, submitted.Effects, host.Leaving, host.Bodyless, run, null);
+        return new(SubmitStatus.Completed, submitted.Effects, host.Leaving, host.Bodyless, run, null) { Travelled = host.Travelled };
     }
 
     private sealed class LandingHost(IMapChangeLive live, int startRuntime, NeighborDirection facing, Action<SessionMoveList> leaveCombatMode,
-        Func<IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)>, IReadOnlyList<AreaBodylessFollower>, ChangeOfPlaceReadiness> elsewhere) : IChangeOfPlaceHost
+        Func<IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)>, IReadOnlyList<AreaBodylessFollower>, ChangeOfPlaceReadiness> elsewhere, ScrTeleportFade? fade) : IChangeOfPlaceHost
     {
         public IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)>? Leaving { get; private set; }
         public IReadOnlyList<AreaBodylessFollower>? Bodyless { get; private set; }
+        public IReadOnlyList<string> Travelled { get; private set; } = [];
 
         public bool DestinationListed(int map) => map == startRuntime;
 
@@ -278,10 +291,11 @@ public static class AreaMapChange
         {
             Leaving = LeavingCompanions(live, moveList);
             Bodyless = BodylessFollowers(live, moveList);
+            Travelled = moveList.Travelling;
             return new(request.Destination, facing, []);
         }
 
-        public bool Run(ChangeOfPlaceStep step, ChangeOfPlaceRequest request) => live.RunStep(step, null);
+        public bool Run(ChangeOfPlaceStep step, ChangeOfPlaceRequest request) => live.RunStep(step, fade);
 
         public void CarrySpellRuns(SessionMoveList moveList) => live.CarrySpellRuns(moveList);
     }

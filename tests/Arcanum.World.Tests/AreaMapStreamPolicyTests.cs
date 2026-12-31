@@ -46,7 +46,7 @@ public sealed class AreaMapStreamPolicyTests
         var next = new AreaSectorCoordinate(past.X >> 6, past.Y >> 6);
         var window = new AreaMapWindow();
         Assert.IsNull(window.Due(past), "a whole map has no window to move");
-        window.Show(Centre);
+        window.Show(Centre, 1);
         Assert.AreEqual(next, window.Due(past));
         window.Failed(next);
         Assert.IsNull(window.Due(past), "the failed sector waits");
@@ -55,9 +55,11 @@ public sealed class AreaMapStreamPolicyTests
         window.Failed(next); window.FarGoal = (past, past);
         window.Published();
         Assert.AreEqual(1, window.Moves); Assert.IsNull(window.FailedAt);
-        window.Show(next);
+        window.Show(next, 1);
         Assert.AreEqual(1, window.Moves, "another window of the streamed map keeps the state"); Assert.IsNotNull(window.FarGoal);
-        window.Show(null);
+        window.Show(next, 68);
+        Assert.AreEqual((0, true), (window.Moves, window.FarGoal is null), "a window of another map starts anew");
+        window.Published(); window.Show(null, 5);
         Assert.AreEqual(0, window.Moves); Assert.IsNull(window.FarGoal); Assert.IsNull(window.Centre);
     }
 
