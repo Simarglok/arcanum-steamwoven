@@ -1,6 +1,6 @@
 # [FR-SCENE-014](../scene.md#fr-scene-014) — Opening and closing a door are consistent with passability
 
-Status: Partial — in the viewer
+Status: Implemented
 
 ## Implemented
 
@@ -22,7 +22,7 @@ The unlock script of a door runs at its open attempt (ARC-SCRIPT-2860), a trappe
 
 ## Left
 
-The key ring as an item ([#6249](https://github.com/Simarglok/arcanum-steamwoven/issues/6249), FR-ITEM-004).
+None.
 
 ## Documents
 

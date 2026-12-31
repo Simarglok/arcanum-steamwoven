@@ -1160,7 +1160,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     /// scripts a kit or made item kept or inherits run through <paramref name="scripts"/> (ARC-SCRIPT-4002), and a
     /// thrown item still in flight (ARC-COMBAT-017, hidden until it lands) is <see cref="GameSessionFailure.ItemNotAvailable"/>. Reach, the walk to the item and the combat action-point cost belong to the host. Refused before any
     /// effect: an item with an item <c>SAP_GET</c> script and no host (ARC-SCRIPT-041: with one it runs before the insert check and
-    /// can decline, <see cref="InventoryMutationResult.DeclinedBy"/>), gold or a key ring (not modelled; a key folds into the hero's key list, ARC-WORLD-123, a key for a session without a hero is refused),
+    /// can decline, <see cref="InventoryMutationResult.DeclinedBy"/>), gold (not modelled), a key or a key ring that the rings have no room for (<c>KeyFoldRefusal</c>; what folds: <c>FoldKeys</c>),
     /// and a refusal of <paramref name="insertCheck"/>, which runs after every other check. Since ARC-WORLD-066 an ammunition item
     /// merges into the hero's stack of its prototype (or starts one; a sum past 32 bits is <see cref="GameSessionFailure.BudgetExceeded"/>). An item
     /// <c>SAP_INSERT_ITEM</c> script runs through <paramref name="scripts"/> (ARC-SCRIPT-013, see <see cref="ISessionItemScriptHost"/>);

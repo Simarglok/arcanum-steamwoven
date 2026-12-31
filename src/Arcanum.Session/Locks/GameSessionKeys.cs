@@ -102,6 +102,8 @@ public sealed partial class GameSessionOwner
     {
         var held = KeysHeldBy(critter).ToArray();
         if (held.FirstOrDefault(item => item.Entity == entity) is not { Entity: not null } came) return false;
+        // A made ring and one moved in the bag come without that question: past a bound nothing folds.
+        if (KeyFoldRefusal(critter, entity, came.Type) != GameSessionFailure.None) return false;
         var ring = KeyRingOf(critter, entity);
         if (came.Type == SessionItemType.Key) return ring is not null && PutOnRing(ring, entity);
         if (ring is not null)

@@ -1,6 +1,6 @@
 # [FR-AI-003](../story-social-ai.md#fr-ai-003) — Doors and portals as NPC interaction
 
-Status: Partial — in the viewer
+Status: Implemented
 
 ## Implemented
 
@@ -18,7 +18,7 @@ An NPC jumps a window as its body allows, a calm one under Steamwoven only when 
 
 ## Left
 
-Key rings are not read ([#6249](https://github.com/Simarglok/arcanum-steamwoven/issues/6249), FR-ITEM-004).
+None.
 
 ## Documents
 

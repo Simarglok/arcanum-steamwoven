@@ -77,7 +77,7 @@ public sealed partial class GameSessionOwner
     /// finder 0x462930 join it to that stack: AM1); every other item needs a free rectangle of its size (<see cref="QueryItemCells"/>: 10 columns by 12 rows for an NPC, 96 for a container)
     /// at the first free place of the grid the list's items fill (<see cref="InventoryGridRules.HolderFreeSlot"/>: each item marks its rectangle from its location, seed data or the slot
     /// an arrangement gave it, <see cref="ArrangeHolderGrid"/>; the worn and quick-slot items take no cell; an item with no place, a made, given or picked-up one, takes the first free one
-    /// in list order). A holder no attached seed lists has an empty grid; a junk pile the session made answers for its own 96 rows. The item's own entry in the list, when it is already there, is left out. PROJECT: gold and keys are not admitted by an NPC's list
+    /// in list order). A holder no attached seed lists has an empty grid; a junk pile the session made answers for its own 96 rows. The item's own entry in the list, when it is already there, is left out. PROJECT: gold is not admitted by an NPC's list
     /// (a key going onto a key ring needs no place, KY3); the item's size is the session's (art first, else the seed row's, else 1 × 1).
     /// </summary>
     public bool QueryHolderRoom(string holder, SessionInventoryItem item)
@@ -108,15 +108,15 @@ public sealed partial class GameSessionOwner
     /// (field 0x5E), so the item keeps it whatever else leaves the list. Called right after an item entered a holder's list as an item of its own (not merged into an ammunition stack): the first free place of
     /// the grid as the list lies now (<see cref="HolderFreeSlotFor"/>, the same as <see cref="QueryHolderRoom"/> searches) goes to the inventory's map of holder slots (saved with the inventory section,
     /// schema 95, no schema step; the wear record of an NPC drops the slot of an item it puts on), where <see cref="SessionInventoryState.Current"/> reads it for the list's location. An NPC's list (the default) takes
-    /// no worn item, gold pile or key (the original's insert folds those into the coin count and the key ring: the key fold 0x466A00 and the key-ring merge 0x466AA0 run only for a holder that is no container, no list place). ARC-AI-1753:
-    /// with <paramref name="container"/> a container's list takes every kind of item, the key too (those two branches are skipped for a container, the slot is written at 0x4668D1..0x4668E8
+    /// no worn item or gold pile (the original's insert folds the coins into the coin count); a key gets a place like any item and loses it when it folds onto a ring. ARC-AI-1753:
+    /// with <paramref name="container"/> a container's list takes every kind of item, the key too (the key branches are skipped for a container, the slot is written at 0x4668D1..0x4668E8
     /// whatever the item's type), in its 96 rows; a gold pile that joins a same-prototype pile is no entry of its own and the callers do not come here. No place found, or a save already keeping the slots of
     /// <see cref="SessionInventoryState.MaxHolderSlots"/> other holders leaves the item without one (the earlier first-free-place derivation answers for it). <paramref name="wanted"/>, the released cell, is taken when it is free (R6489-1). Writes no revision (the caller's insert holds the one).
     /// </summary>
     private void StoreInsertPlace(string holder, string item, bool container = false, int? wanted = null)
     {
         if (QueryHolderItems(holder)?.FirstOrDefault(listed => listed.Entity == item) is not { } listed) return;
-        if (!container && (listed.Facts.Worn || listed.Facts.Kind.Type is SessionItemType.Gold or SessionItemType.Key)) return;
+        if (!container && (listed.Facts.Worn || listed.Facts.Kind.Type == SessionItemType.Gold)) return;
         if (!_inventory.CanLayIn(holder)) return;
         var slot = HolderFreeSlotFor(holder, listed, container, wanted);
         if (slot < 0) return;

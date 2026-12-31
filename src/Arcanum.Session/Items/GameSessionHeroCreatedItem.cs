@@ -12,7 +12,7 @@ public sealed partial class GameSessionOwner
     /// free grid place, <see cref="HeroInsertVerdict"/>), else it stays where it was created, on the hero's tile (the answer's
     /// <see cref="InventoryMutationResult.Verdict"/> is then the refusal and the disposition still Changed, as a pick-up refused for room). Ammunition
     /// is created with <paramref name="ammo"/> (its type and units, the prototype's fields; ARC-TECHNOLOGY-5494): it joins the hero's first stack of the prototype, whose entity is the answer's item, and needs no grid place then, else it is one new stack; without
-    /// it, and for gold, keys and key rings, nothing is created here. One revision. Refused before any effect: no hero (<see cref="GameSessionFailure.InvalidItem"/>),
+    /// it, and for gold and keys (a prototype has no key number), nothing is created here; a key ring takes the hero's loose keys. One revision. Refused before any effect: no hero (<see cref="GameSessionFailure.InvalidItem"/>),
     /// the version, an item type the lists do not admit (<see cref="GameSessionFailure.ItemTypeUnsupported"/>), ammunition facts out of range or given for another type (<see cref="GameSessionFailure.InvalidAmmo"/>), ammunition with a get or insert-item script (<see cref="GameSessionFailure.ItemScriptUnsupported"/>), no free made
     /// number (<see cref="GameSessionFailure.BudgetExceeded"/>; a pack at its item limit counts as no room and leaves the item on the tile), a tile the ground cannot hold when the item must lie there
     /// (<see cref="GameSessionFailure.DropTileUnfit"/>), the revision.

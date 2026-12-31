@@ -33,8 +33,8 @@ public sealed class AreaItemWindowLinesTests
         new(CombatFieldOrigin.Prototype, Common(5, points), Item(weight, complexity, charges), weapon, null, null, null, null, null);
 
     private static AreaItemLines Lines(CombatFields fields, bool identified = true, string? effects = null, int? units = null, int? gold = null, int? charges = null,
-        ItemCondition? condition = null, SessionItemViewer? viewer = null) =>
-        AreaItemWindowLines.Build(new(fields, identified, viewer ?? Viewer) { EffectsText = effects, Units = units, GoldQuantity = gold, Charges = charges, Condition = condition },
+        ItemCondition? condition = null, SessionItemViewer? viewer = null, int ringKeys = 0) =>
+        AreaItemWindowLines.Build(new(fields, identified, viewer ?? Viewer) { EffectsText = effects, Units = units, GoldQuantity = gold, Charges = charges, Condition = condition, RingKeys = ringKeys },
             Labels, Ammo)!;
 
     [TestMethod]
@@ -147,7 +147,8 @@ public sealed class AreaItemWindowLinesTests
         Assert.AreEqual("Weight: 0 stone", Lines(gold, gold: 120).Weight, "gold weighs nothing");
 
         var ring = new CombatFields(CombatFieldOrigin.Prototype, Common(12), Item(1), null, null, null, null, null, null);
-        Assert.AreEqual("Keys: 3", Lines(ring).Second);
+        Assert.AreEqual("Keys: 3", Lines(ring, ringKeys: 3).Second);
+        Assert.AreEqual("Keys: 0", Lines(ring).Second, "each ring counts its own keys");
         var key = new CombatFields(CombatFieldOrigin.Prototype, Common(11), Item(1), null, null, null, null, null, null);
         Assert.AreEqual("", Lines(key).Second);
     }

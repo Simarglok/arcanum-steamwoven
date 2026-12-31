@@ -1,5 +1,7 @@
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Locks;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Skills;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.SessionFixtures;
 
@@ -206,5 +208,108 @@ public sealed class KeyRingItemTests
         owner.DestroyObject("ring-ground");
         Assert.AreEqual((0, 0, OpenAttempt.Locked), (Held(owner).Length, owner.QueryHeroKeys()!.Count, Asks(owner, 11)));
         Assert.AreEqual(0, owner.Capture().Inventory.KeyRings.Count);
+    }
+
+    [TestMethod]
+    public void A_stolen_key_goes_onto_the_thiefs_ring_and_a_stolen_ring_brings_its_keys()
+    {
+        var stats = HeroStateTests.Defaults(); stats[2] = 20;
+        var basic = new int[12]; basic[(int)Skill.PickPocket] = 20 | (int)SkillTraining.Master << 6;
+        var thief = HeroStateTests.HalfElf(stats) with { Advancement = SessionHeroAdvancement.None with { BasicSkills = [.. basic] } };
+        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = thief }).Owner!;
+        owner.AttachMapInventory(Exterior, Seed());
+        void Steal(string npc, string item)
+        {
+            for (var tries = 0; tries < 40; tries++)
+            {
+                var result = owner.PickPocket(owner.Version, new(npc), PickPocketDirection.Steal, item, default, Accept);
+                Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure));
+                if (result.Moved == 1) return;
+            }
+            Assert.Fail("no theft succeeded");
+        }
+        PickUp(owner, "ring-ground");
+        Did(owner.GiveItemToNpc(owner.Version, Pal, "ring-ground", Accept));
+        Steal(Guard, "key-guard");
+        Assert.AreEqual((1, 0), (Held(owner).Length, owner.QueryHeroKeys()!.Count), "loose without a ring");
+        Steal(Pal, "ring-ground");
+        CollectionAssert.AreEqual(new[] { "ring-ground" }, Held(owner));
+        CollectionAssert.AreEqual(new[] { 55, 66 }, owner.QueryHeroKeys()!.ToArray(), "the loose key folds into the stolen ring");
+        Did(owner.GiveItemToNpc(owner.Version, Pal, "ring-ground", Accept));
+        Did(owner.LootItem(owner.Version, Chest, "ring-chest", Accept));
+        PickUp(owner, "key-3");
+        Did(owner.LootItem(owner.Version, Chest, "key-chest", Accept));
+        CollectionAssert.AreEqual(new[] { 33, 44 }, owner.QueryHeroKeys()!.ToArray());
+    }
+
+    [TestMethod]
+    public void A_loose_key_an_NPC_gets_keeps_its_place_in_the_list()
+    {
+        using var owner = Hero();
+        PickUp(owner, "key-1", "key-2");
+        Did(owner.GiveItemToNpc(owner.Version, Guard, "key-1", Accept));
+        Did(owner.GiveItemToNpc(owner.Version, Guard, "key-2", Accept));
+        int Place(string item) => owner.QueryHolderItems(Guard)!.Single(held => held.Entity == item).Facts.InventoryLocation;
+        var second = Place("key-2");
+        Assert.IsTrue(Place("key-1") >= 0 && second >= 0 && second != Place("key-1"));
+        Did(owner.TakeItemFromNpc(owner.Version, Guard, "key-1", Accept));
+        Assert.AreEqual(second, Place("key-2"));
+    }
+
+    [TestMethod]
+    public void A_ring_put_back_on_the_ground_keeps_its_keys_through_a_save()
+    {
+        var owner = Hero();
+        try
+        {
+            PickUp(owner, "key-1", "key-2", "ring-ground");
+            Did(owner.DropHeroItem(owner.Version, "ring-ground", new SessionGridMoveItem(RingKind, false, [])));
+            Assert.AreEqual((0, OpenAttempt.Locked), (owner.QueryHeroKeys()!.Count, Asks(owner, 11)));
+            owner = Reload(owner);
+            var piled = owner.QueryJunkPiles().FirstOrDefault(pile => pile.Items.Any(item => item.Entity == "ring-ground"));
+            Did(piled is null ? owner.PickUpItem(owner.Version, "ring-ground", Accept) : owner.LootItem(owner.Version, piled.Entity, "ring-ground", Accept));
+            CollectionAssert.AreEqual(new[] { 22, 11 }, owner.QueryHeroKeys()!.ToArray());
+        }
+        finally { owner.Dispose(); }
+    }
+
+    [TestMethod]
+    public void An_older_save_keeps_its_keys_beside_a_ring_that_lies_elsewhere()
+    {
+        using var before = Hero();
+        before.DestroyObject("key-guard");
+        PickUp(before, "ring-ground");
+        Did(before.GiveItemToNpc(before.Version, Guard, "ring-ground", Accept));
+        var text = GameSessionSnapshotCodec.Encode(before.Capture()).BeforeKeyRings().Replace("\"heroKeys\":[]", "\"heroKeys\":[7,8]", StringComparison.Ordinal);
+        using var older = Restore(Decode(text));
+        Assert.AreEqual(GameSessionDisposition.Changed, older.AttachMapInventory(Exterior, Seed()).Disposition);
+        CollectionAssert.AreEqual(new[] { 7, 8 }, older.QueryHeroKeys()!.ToArray());
+        Assert.IsTrue(older.QueryHolderItems(Guard)!.Any(item => item.Entity == "ring-ground"));
+        // The guard's ring is empty, so it takes nothing from the hero's when the hero gets it back.
+        Did(older.TakeItemFromNpc(older.Version, Guard, "ring-ground", Accept));
+        CollectionAssert.AreEqual(new[] { 7, 8 }, older.QueryHeroKeys()!.ToArray());
+        Assert.AreEqual(0, Keys(older, "ring-ground").Length);
+    }
+
+    [TestMethod]
+    [DataRow(Guard, SessionCreatePlace.NpcList, new[] { 66 })]
+    [DataRow(Chest, SessionCreatePlace.ContainerList, new int[0])]
+    public void A_ring_made_in_a_list_takes_the_keys_of_a_critter_and_not_those_of_a_container(string holder, SessionCreatePlace place, int[] keys)
+    {
+        using var owner = Hero();
+        var ring = owner.NextObjectEntity(SessionObjectOrigin.Made)!;
+        owner.CreateMadeItem(new(ring, RingKind, place, new SessionItemWeight(1, 0, 0), 0, holder));
+        CollectionAssert.AreEqual(keys, Keys(owner, ring));
+        Assert.AreEqual(keys.Length == 0, owner.QueryHolderItems(holder)!.Any(item => item.Facts.Kind.Type == SessionItemType.Key));
+    }
+
+    [TestMethod]
+    public void A_made_ring_takes_no_key_when_the_list_of_destroyed_things_is_full()
+    {
+        using var owner = GameSessionOwner.Create(Descriptor(new(maxDurabilityRecords: 1)) with { Hero = HeroStateTests.HalfElf() }).Owner!;
+        owner.AttachMapInventory(Exterior, Seed());
+        PickUp(owner, "key-1", "key-2");
+        var ring = GiveRing(owner);
+        Assert.AreEqual((0, 3), (Keys(owner, ring).Length, owner.QueryHeroGrid().Items.Count(item => item.Entity != SessionHeroGrid.GoldEntity)));
     }
 }

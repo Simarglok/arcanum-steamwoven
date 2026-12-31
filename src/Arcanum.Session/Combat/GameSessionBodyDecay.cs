@@ -79,7 +79,7 @@ public sealed partial class GameSessionOwner
     /// as it is (the original's error line, no further action). A map NPC's destroy is the script destroy's map change (<see cref="ObjectDestroyedProperty"/>); a created critter's is <see cref="DestroyObject"/>'s.
     /// The host's runs of the critter end (<see cref="ISessionAiWorld.Destroy"/>). ARC-SCRIPT-4203 (ledger BD8): between the walk and the destroy the pass world is asked (<see cref="ISessionBodyWorld.BodyMayDestroy"/>, the destroy point of 0x43CCA0); a refusal keeps the critter
     /// (<see cref="SessionBodyDecayOutcome.Kept"/>), its inventory gone. Revision steps: the walk's change when it writes one, the destroy's map change of a map NPC and the event's own. ARC-WORLD-5752: a companion that died on a map of another number goes too: its record and list are its home map's, its cell the recorded one, its items get ground records here (<see cref="LayWalkItem"/>). One that died in another window of its home map's number goes from its recorded cell too (<see cref="OtherWindowBodyCell"/>). Limits: such a body waits
-    /// while its list cannot be laid down whole (<see cref="CanLayAway"/>: a key ring of its map data, a destroy script of its own), a drop script is not run (the original's flag-1 walk is not read for it; the spill of a container does the same), the hero's death queues no event, a made item's flags read as clear (its prototype is the host's, not the session's), a key or key ring added to the NPC (the ground holds none)
+    /// while its list cannot be laid down whole (<see cref="CanLayAway"/>: a destroy script of its own), a drop script is not run (the original's flag-1 walk is not read for it; the spill of a container does the same), the hero's death queues no event, a made item's flags read as clear (its prototype is the host's, not the session's)
     /// and, in a session with no hero, a given item, gold pile or ammunition stack (their ground records exist only as a hero's drops) are destroyed with the body (<see cref="AddedBodyItem"/>), and a map NPC's other pending events (a restock, a life timer) stay queued, as after a script's destroy, until they are due and the pass drops them (ARC-SCRIPT-4154).
     /// </summary>
     [OriginalFunction(0x463860, OriginalFunctionScope.Partial)]
@@ -318,8 +318,7 @@ public sealed partial class GameSessionOwner
     /// ARC-WORLD-1299 (ledger BD3, the dead body's inventory walk of FireBodyDecay): what an item the session added to the dying NPC becomes. It is laid down like every other item unless its flags say it is destroyed: a made item's flags are not known to the session
     /// (its prototype is the host's), so it reads as clear, a given taken item's come from its origin seed's row when that seed is attached (else clear), a given kit item's read as clear. The ground record is the one the hero's own
     /// drops make, so that a save of it restores: a given kit or taken item goes back to the placed kit or taken items with its origin, a gold pile or an ammunition stack the made items of the hero with their coin or unit record, any other
-    /// made item (not a key or key ring, which the ground does not hold) the created items. The limits left: a key or key ring is destroyed with the body, and so is every item whose ground record only a hero's drop makes (given, pile, stack) in a session
-    /// with no hero.
+    /// made item (a key ring too, with its keys) the created items. The limit left: destroyed with the body is every item whose ground record only a hero's drop makes (given, pile, stack) in a session with no hero.
     /// </summary>
     private BodyItem AddedBodyItem(SessionMadeItem item, SessionMapId map, CellCoord where)
     {

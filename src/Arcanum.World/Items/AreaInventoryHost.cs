@@ -466,7 +466,7 @@ public sealed class AreaInventoryHost
 
     /// <summary>The ground item, dead NPC or (ARC-WORLD-101) standing container a press on <paramref name="key"/> acts on; null for
     /// anything else (a taken item, a living NPC, a broken container, an object of a map without a seed). A ground item the session will
-    /// refuse (gold, ammunition, a key ring, a pickup or insert script) is still a target: the click reports the refusal, as a locked container's
+    /// refuse (gold, ammunition, a pickup or insert script) is still a target: the click reports the refusal, as a locked container's
     /// open does.</summary>
     public AreaInventoryTarget? Target(GameSessionOwner session, int runtimeMap, AreaObjectKey key)
     {

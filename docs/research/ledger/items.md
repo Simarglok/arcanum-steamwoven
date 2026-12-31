@@ -537,14 +537,11 @@ the ring finder 0x4631A0 and a scan of every direct call in `.text` (0x401000..0
 | KY4 | open attempts 0x4AEB70, 0x4AED80 → key in party 0x463370 | Both call the key-in-party search after the lock test (LK7, LK8, LK9): the holders are the PC at the top of the walker's leader chain and its followers, an inventory matches by a key item's field 0xBA or by a key ring's array (field 0xC2) with the match rule 0x463340 (`LockRules.KeyFits`). | Original (key items of the whole tree since ARC-WORLD-5755, [R5755-1](ARC-WORLD-5755.md); of rings only the PC's list, R5755-2) |
 | KY5 | the start of the game | No pre-made PC prototype lists a key ring (none of the twelve installed kits is refused for its type, [starting hero](../../world/starting-hero-runtime.md)) and the executable holds no immediate for the key-ring prototype's number (13081, the installation's only ring; the keys are 12080..12082): the PC holds no ring until it takes one (whether a background's gift item can be a ring was not read). Until then a key it takes is an ordinary item. | Original |
 
-**Steamwoven (ARC-WORLD-123).** The session has no ring item (NOT READY): the hero of a session always holds the one ring whose list is the
-story section's key list (ARC-UI-081, schema 77), so a key item the hero takes through `PickUpItem`, `LootItem` or `GiveItemToPc` is folded
-at once (KY2, KY3): no insert check is asked (weight and room skipped), the Technophobia refusal still applies, the key item is destroyed
-(`DestroyObject`, the same removal as an ammunition stack merged into a held one) and its number goes to the end of the list. The original
-keeps such a key as a loose item until the PC takes a ring (KY5); the loose item, the key ring item (`ItemTypeUnsupported`) and the merge
-0x466AA0 are not modelled. A key item without a number, or with a negative one, is `InvalidItem`; a full list (3000, project policy) is
-`KeyRingFull`; both change nothing. Every transfer that ends in `Take` folds (also a purchase, a steal from a merchant, container and junk-pile loot); the pick-pocket steal, assembly, a script's created key and a key given to an NPC stay refused, and a follower's keys stay its own (the open attempt reads them since ARC-WORLD-5755, [R5755-1](ARC-WORLD-5755.md)). The open attempt (`AttemptOpen`)
-reads the hero's list (KY4), so a door or container whose lock key the list holds opens.
+**Steamwoven (ARC-WORLD-6249).** A key and a key ring are items in the hero's, an NPC's and a container's list and on the ground, as in the original: before
+the first ring a key is loose (KY5), a critter that gets a ring or a key folds as KY2 and KY3 say, and a second ring gives its numbers to the held one
+([R6249-1 to R6249-6](ARC-WORLD-6249.md)). A folded key is destroyed with `DestroyObject`. A key without a number, or with a negative one, cannot go onto a ring
+(`InvalidItem`); a full ring (3000, project policy) is `KeyRingFull`; both change nothing. From ARC-WORLD-123 until schema 117 the hero always held one ring that no window showed. The open attempt (`AttemptOpen`)
+reads every key and ring of the hero's list and of its follower tree (KY4, [R5755-1](ARC-WORLD-5755.md)), so a door or container whose lock key one of them holds opens.
 
 ## Item aiming and use with a target (ARC-RES-113)
 

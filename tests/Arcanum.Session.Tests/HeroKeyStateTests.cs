@@ -67,9 +67,9 @@ public sealed class HeroKeyStateTests
         Fails(saved.Replace("," + rings, ""), SnapshotDecodeFailure.MissingField, "");
         Fails(saved.Replace("[12,5]", "[" + string.Join(",", Enumerable.Range(0, SessionStoryLimits.MaxKeys + 1)) + "]"), SnapshotDecodeFailure.BudgetExceeded, "[0].keys");
         // Numbers under the name of an item that is no ring.
-        var kit = Decode(saved.Replace(rings, "\"keyRings\":[{\"entity\":\"kit:1\",\"keys\":[12]}]"));
-        using var kitless = Owner();
-        if (kitless.QueryHeroKit().Count > 0) Assert.AreEqual(GameSessionFailure.InvalidSnapshot, GameSessionOwner.Restore(kit, RestoreOptions()).Failure);
+        var charm = owner.CreateItemForHero(owner.Version, new(SessionItemType.Generic, 15001, 9500, 31000), _ => SessionInsertVerdict.Accepted).Item!;
+        var wrong = GameSessionSnapshotCodec.Encode(owner.Capture()).Replace(rings, rings.Replace(ring, charm));
+        Assert.AreEqual(GameSessionFailure.InvalidSnapshot, GameSessionOwner.Restore(Decode(wrong), RestoreOptions()).Failure);
     }
 
     // The present save as schema 116 wrote it: the key list in the story, no ring.

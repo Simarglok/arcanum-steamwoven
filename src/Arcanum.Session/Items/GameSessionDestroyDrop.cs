@@ -11,7 +11,7 @@ public sealed partial class GameSessionOwner
     // The walk of 0x4639E0 over the holder's list (an NPC's or a container's: the added items, then the seed's, so reversed it runs last item first), the items with object flag 0x400000 only, and the budget refusal of laying them down.
     // ARC-WORLD-2502: <paramref name="survivors"/> are the items a regeneration of the container keeps (0x463B30, RK5): the walk runs after it, over those only.
     // ARC-SCRIPT-4119: <paramref name="dropMap"/> is the map the holder stands on when it is not the one that keeps its record (a companion carried from its home map): the seed's items become placed items there with their origin, which only the
-    // hero's ground record holds (no hero, a gold pile, a key or a key ring refuses the whole destroy).
+    // hero's ground record holds (no hero or a gold pile refuses the whole destroy).
     private (List<BodyItem> Walk, GameSessionFailure Refusal) PlanHolderDestroyDrop(SessionMapId map, string entity, CellCoord cell, SessionHolderKind kind, IReadOnlySet<string>? survivors = null,
         SessionMapId? dropMap = null)
     {
