@@ -32,15 +32,15 @@ address,name,score,writes,reach,smoke,slice,row
 0x571950,typed order submit,3,1,1,0,2,R6888-11
 0x4AAA60,ai parameters of an object,2,0,2,0,2,R6888-12
 0x4C0C40,met before,1,0,1,0,2,R6888-13
-0x4A8320,ai init,3,1,0,1,3,s3-1
-0x4C1620,reputation module load,3,1,0,1,3,s3-2
-0x4C1730,reputation table parse,3,1,0,1,3,s3-3
-0x4133B0,leave farewell line,2,0,1,1,3,s3-4
-0x413A90,follower leave refusal line,2,0,1,1,3,s3-5
-0x413BE0,follower acknowledgement line,2,0,1,1,3,s3-6
-0x413C90,follower cannot do line,2,0,1,1,3,s3-7
-0x414290,follower leader warning line,2,0,1,1,3,s3-8
-0x4C1BD0,reputation name,2,0,1,1,3,s3-9
-0x4C1F80,reputation greeting pick,2,0,1,1,3,s3-10
-0x4C2100,reputation greeting line,2,0,1,1,3,s3-11
-0x4C2C10,spoken orders table load,2,1,0,0,3,s3-12
+0x4A8320,ai init,3,1,0,1,3,R6889-1
+0x4C1620,reputation module load,3,1,0,1,3,R6889-2
+0x4C1730,reputation table parse,3,1,0,1,3,R6889-3
+0x4133B0,leave farewell line,2,0,1,1,3,R6889-4
+0x413A90,follower leave refusal line,2,0,1,1,3,R6889-5
+0x413BE0,follower acknowledgement line,2,0,1,1,3,R6889-6
+0x413C90,follower cannot do line,2,0,1,1,3,R6889-7
+0x414290,follower leader warning line,2,0,1,1,3,R6889-8
+0x4C1BD0,reputation name,2,0,1,1,3,R6889-9
+0x4C1F80,reputation greeting pick,2,0,1,1,3,R6889-10
+0x4C2100,reputation greeting line,2,0,1,1,3,R6889-11
+0x4C2C10,spoken orders table load,2,1,0,0,3,R6889-12

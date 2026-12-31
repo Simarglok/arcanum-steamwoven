@@ -3231,6 +3231,28 @@ public sealed class AreaAiFollowerTests
         Assert.AreEqual(accepted.Companion, accepted.Scene.Host.Leader(accepted.Enemy));
     }
 
+    // 0x4AC380 gives 0x413A90 and the float callback the follower as speaker and its leader, whoever that is, as listener.
+    [TestMethod]
+    public void The_refusal_line_of_a_follower_that_leaves_an_npc_leader_is_said_to_that_leader()
+    {
+        (List<(string Speaker, LoyaltyLines Lines, string? Listener)> Barked, string Follower, string Leader) Step(int charisma, bool paralysed = false)
+        {
+            var (scene, follower, leader) = OpenLed(Follow(50, 2000, 2000, 1000), charisma: charisma);
+            var barked = new List<(string Speaker, LoyaltyLines Lines, string? Listener)>();
+            var toHero = Listen(scene);
+            scene.Host.AiBarks = (speaker, lines, listener) => barked.Add((speaker, lines, listener));
+            if (paralysed) scene.Session.WriteObjectFlag(scene.Session.Version, follower, SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag, true);
+            Assert.AreEqual(FollowConsent.Dislike, scene.Host.NpcLoyaltyStep(follower, leader, forced: false));
+            Assert.AreEqual(0, toHero.Count, "not the path whose listener is the hero");
+            return (barked, follower, leader);
+        }
+
+        var left = Step(charisma: 19);
+        CollectionAssert.AreEqual(new[] { (left.Follower, new LoyaltyLines(1800, 1899), (string?)left.Leader) }, left.Barked);
+        Assert.AreEqual(0, Step(charisma: 20).Barked.Count, "an extraordinary leader keeps it: no line");
+        Assert.AreEqual(0, Step(charisma: 19, paralysed: true).Barked.Count, "an inactive follower leaves in silence");
+    }
+
     [TestMethod]
     public void The_loyalty_check_of_the_pass_skips_a_follow_start_and_runs_no_step_for_a_hero_led_or_forced_follower()
     {

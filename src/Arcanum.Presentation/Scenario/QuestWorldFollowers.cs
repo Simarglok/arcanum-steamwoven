@@ -27,13 +27,12 @@ public sealed partial class QuestWorld
 
     private void SayFollowerLine(string entity, LoyaltyLines lines) => Bark(entity, new(lines, null, false));
 
-    private void Bark(string entity, AreaOrderBark bark)
+    private void Bark(string entity, AreaOrderBark bark, string? listener = AiSchedulerRules.Pc)
     {
-        var listener = AreaScriptHost.PcCode;
         var said = AreaFollowerSpeech.Say(Talk, CanSpeak, Session, entity, listener, bark.RefusesFightOrFlee,
-            (talk, speaker) => bark.RaceGroup is { } group ? talk.SayRaceLine(speaker, group, AiSchedulerRules.Pc) : talk.SayFollowerLine(speaker, bark.Lines!.Value, AiSchedulerRules.Pc));
+            (talk, speaker) => bark.RaceGroup is { } group ? talk.SayRaceLine(speaker, group, listener) : talk.SayFollowerLine(speaker, bark.Lines!.Value, listener));
         if (said.Line is { Text: not null } line) Barks.Add((entity, line));
-        if (said.TurnsToListener && entity != listener) _ai?.FaceListener(entity, AiSchedulerRules.Pc);
+        if (said.TurnsToListener && listener is not null && entity != listener) _ai?.FaceListener(entity, listener);
     }
 
     /// <summary>The object of the shown map as an attack order's target, as the viewer's highlighted one.</summary>
