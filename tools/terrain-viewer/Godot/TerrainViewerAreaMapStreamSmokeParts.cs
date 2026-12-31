@@ -144,6 +144,7 @@ public partial class ViewerToolsApp
         "inv-carry",
         "take-return",
         "fallen-place",
+        "outside-light",
         "hold-hero",
         "movement",
         "hd-text",

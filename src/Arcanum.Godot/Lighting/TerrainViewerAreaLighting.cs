@@ -312,7 +312,7 @@ public partial class TerrainViewerApp
     // ARC-RENDER-5795: Lies: the body of a companion that died away from its home map, which neither the scene nor the group lists: the light stands where the body lies, no pose moves it.
     private readonly record struct NpcCarried(CarriedLightSize Size, long X, long Y, int OffsetX, int OffsetY, bool Lies = false);
 
-    private (ObjectMark? Session, ObjectMark Host, ObjectMark Scene, ObjectMark Npcs, GameSessionVersion Version, ObjectMark? Group, long Seeds)? _npcLightRead;
+    private (ObjectMark? Session, ObjectMark Host, ObjectMark Scene, ObjectMark Npcs, GameSessionVersion Version, ObjectMark? Group, long Seeds, int Outside)? _npcLightRead;
     private IReadOnlyDictionary<AreaObjectKey, NpcCarried> _npcLights = new Dictionary<AreaObjectKey, NpcCarried>();
     private int _npcLightsKey;
     // ARC-RENDER-5795: the saved primary lights of the companions that no light of the shown map's plan is for (their home map's plan has it) and whose worn items the session never recalculated, with whether it lies dead; and those of the critters the session created here, which no plan has (ARC-RENDER-5857).
@@ -321,26 +321,27 @@ public partial class TerrainViewerApp
     private (IReadOnlyDictionary<AreaObjectKey, NpcCarried> Lights, int Key) NpcCarriedLights()
     {
         if (_areaSession is not { } session || _aiHost is not { } ai || !ReferenceEquals(ai.Session, session)) { _npcLightRead = null; _visitorLights = []; return (_npcLights = new Dictionary<AreaObjectKey, NpcCarried>(), _npcLightsKey = 0); }
-        var read = (ObjectMark.Of(session), ObjectMark.Of(ai), ObjectMark.Of(ai.Scene), ObjectMark.Of(ai.Scene.Npcs), session.Version, ObjectMark.Of(_areaCompanions), session.QueryInventorySeedGeneration());
+        var read = (ObjectMark.Of(session), ObjectMark.Of(ai), ObjectMark.Of(ai.Scene), ObjectMark.Of(ai.Scene.Npcs), session.Version, ObjectMark.Of(_areaCompanions), session.QueryInventorySeedGeneration(), _bodies.OutsideCount);
         if (_npcLightRead is { } known && ReferenceEquals(known.Session, read.Item1) && ReferenceEquals(known.Host, read.Item2) && ReferenceEquals(known.Scene, read.Item3) && ReferenceEquals(known.Npcs, read.Item4) && known.Version == read.Item5
-            && ReferenceEquals(known.Group, read.Item6) && known.Seeds == read.Item7) return (_npcLights, _npcLightsKey);
+            && ReferenceEquals(known.Group, read.Item6) && known.Seeds == read.Item7 && known.Outside == read.Item8) return (_npcLights, _npcLightsKey);
         var npcs = AreaCompanionGroup.WithCarried(ai.Scene.Npcs, _areaCompanions);
         // The restock host still loading: nothing is known, nothing is kept (the saved lights stand) and the next frame asks again.
         var fallen = _inventoryHost?.FallenStands(session, CurrentAreaMap) ?? [];
         var found = AreaEvents.NpcLights(npcs.Select(npc => npc.Entity).Concat(fallen.Select(body => body.Npc.Entity)));
         if (found is null) { _npcLightRead = null; _visitorLights = []; return (_npcLights = new Dictionary<AreaObjectKey, NpcCarried>(), _npcLightsKey = 0); }
         _npcLightRead = read;
+        var (guests, dark) = AreaOutsideLights.Part(ai.Scene.Npcs, _bodies.OutsideRows, _areaCompanions, ai.Gone);
         var lights = new Dictionary<AreaObjectKey, NpcCarried>();
         var hash = new HashCode();
         foreach (var npc in npcs)
         {
-            if (!found.TryGetValue(npc.Entity, out var size)) continue;
+            if (!found.TryGetValue(npc.Entity, out var size) || dark.Contains(npc.Entity)) continue;
             var (offsetX, offsetY) = npc.MapOffset;
             lights[npc.Row.Key] = new(size, npc.Origin.X, npc.Origin.Y, offsetX, offsetY);
         }
         foreach (var (npc, offsetX, offsetY) in fallen)
             if (found.TryGetValue(npc.Entity, out var size)) lights.TryAdd(npc.Row.Key, new(size, npc.Origin.X, npc.Origin.Y, offsetX, offsetY, Lies: true));
-        var saved = AreaCritterLights.Visitors(ai.Scene.Npcs, npcs, fallen, ai.CreatedLit(), found.Keys);
+        var saved = AreaCritterLights.Visitors(ai.Scene.Npcs, npcs, fallen, ai.CreatedLit(), found.Keys, guests);
         _visitorLights = saved;
         // The canvas keeps the source it was given with these places: a companion that dies, is raised or whose body is pulled is another key.
         foreach (var (key, carried) in lights) { hash.Add(key); hash.Add(carried); }
