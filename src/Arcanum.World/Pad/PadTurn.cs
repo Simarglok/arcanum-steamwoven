@@ -180,9 +180,10 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
     public PadTurnPlan? UseSkill(string name)
     {
         if (Begin() is not { } turn || adapter.ObjectTarget(name) is not { } there) return null;
-        var (route, at) = (new Route(Grid.State.CommittedCell), World(Grid.State.CommittedCell));
-        var here = Math.Max(Math.Abs(at.X - there.Tile.X), Math.Abs(at.Y - there.Tile.Y)) <= AiExecutorRules.HeroSkillRange;
-        return Price(turn, route, here ? PadTurnEnd.Strikes : WalkBeside(route, name, AiExecutorRules.HeroSkillRange), TurnBasedRules.UseSkillCost, RunsBySetting);
+        var route = new Route(Grid.State.CommittedCell);
+        var end = Reaches(route.At, there.Tile, AiExecutorRules.HeroSkillRange, there.Portal) ? PadTurnEnd.Strikes
+            : BehindAWall(route, WalkBeside(route, name, AiExecutorRules.HeroSkillRange), there.Tile, there.Portal);
+        return Price(turn, route, end, TurnBasedRules.UseSkillCost, RunsBySetting);
     }
 
     /// <summary>A thing used on somebody, on something or on a place: he walks up beside it first, or uses it from where he stands. Null when it is not his turn to act.</summary>
@@ -192,9 +193,18 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         if (Begin() is not { } turn) return null;
         var (route, range) = (new Route(Grid.State.CommittedCell), AiExecutorRules.HeroItemUseRange);
         var run = use.OnGround ? RunsBySetting && hero.Session?.Rules.Navigation.TileUseWalks != true : !use.Skill || RunsBySetting;
-        return Price(turn, route, AiExecutorRules.Distance(World(Grid.State.CommittedCell), there) <= range ? PadTurnEnd.Strikes
-            : WalkUp(route, use.OnGround ? adapter.ApproachCell(Grid, there.X, there.Y, range) : adapter.ReachCell(Grid, there.X, there.Y, range, use.Portal)), use.Cost, run);
+        var end = use.OnGround
+            ? AiExecutorRules.Distance(World(route.At), there) <= range ? PadTurnEnd.Strikes : WalkUp(route, adapter.ApproachCell(Grid, there.X, there.Y, range))
+            : Reaches(route.At, there, range, use.Portal) ? PadTurnEnd.Strikes : BehindAWall(route, WalkUp(route, adapter.ReachCell(Grid, there.X, there.Y, range, use.Portal)), there, use.Portal);
+        return Price(turn, route, end, use.Cost, run);
     }
+
+    // The range test of the hero's skill and item goals (ledger R6350) from a cell of the chart.
+    private bool Reaches(CellCoord from, CellCoord there, int range, bool portal) => AiExecutorRules.Distance(World(from), there) <= range && adapter.StepClear(Grid, from, there, portal);
+
+    // Where no cell without a wall is reached the hero walks up all the same, and his order ends there with nothing done.
+    private PadTurnEnd BehindAWall(Route route, PadTurnEnd end, CellCoord there, bool portal) =>
+        end != PadTurnEnd.Strikes || adapter.StepClear(Grid, route.At, there, portal) ? end : route.Legs.Count == 0 ? PadTurnEnd.NoWay : PadTurnEnd.Blocked;
 
     /// <summary>One theft from a pocket. To look into it takes no step and no points, but each theft walks up and takes its own.</summary>
     public PadTurnPlan? Steal(AreaObjectKey victim) => strikes.TargetOf(victim) is { } target ? UseSkill(hero.PickPocketTarget(target.Entity)) : null;

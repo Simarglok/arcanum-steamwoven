@@ -14,7 +14,10 @@ public sealed class HeroSkillGoalsTests
     private sealed class World : IAiHeroWalkWorld
     {
         public CellCoord At = new(10, 10), Npc = new(11, 10);
-        public bool Gone, CannotTurn;
+        public bool Gone, CannotTurn, NoApproach;
+        public HashSet<CellCoord> WalledFrom = [];
+        public CellCoord? Approach;
+        public bool StepTowardClear(string target) => !WalledFrom.Contains(At);
         public readonly List<string> Log = [];
 
         public CellCoord? Tile() => At;
@@ -39,7 +42,7 @@ public sealed class HeroSkillGoalsTests
         public int TurnStep(int rotation) => 0;
 
         public AiHeroTarget? ObjectTarget(string target) => Gone ? null : new(Npc);
-        public CellCoord? ApproachTile(string target, int range) => new(Npc.X - 1, Npc.Y);
+        public CellCoord? ApproachTile(string target, int range) => NoApproach ? null : Approach ?? new(Npc.X - 1, Npc.Y);
         public bool HeroFaceSkill(string target) { Log.Add("face"); return !CannotTurn; }
         public void HeroPickPocket(string target, string item, bool plant) => Log.Add($"attempt {item} plant={plant}");
         /// <summary>The answers of the viewer after the attempt, in turn; none left: nothing plays.</summary>
@@ -122,6 +125,24 @@ public sealed class HeroSkillGoalsTests
         var stuck = new World { CannotTurn = true };
         Assert.AreEqual(AiRunEnd.EndStep, Drive(Run(), stuck).End);
         CollectionAssert.AreEqual(new[] { "face" }, stuck.Log);
+    }
+
+    [TestMethod]
+    [DataRow(AiExecutorRules.PickpocketSkill, "attempt item:1 plant=False")]
+    [DataRow(AiExecutorRules.PickLocksSkill, "pick item:1")]
+    public void ASkillWithAWallBetweenWalksToAClearCellFirstAndIsNotTriedWithoutOne(int skill, string attempt)
+    {
+        // The target is in range at once, but a wall stands on the first step toward it (0x425130, ledger R6350).
+        GoalRun Order() => new("pc", default, new GoalFrame(GoalType.UseSkill, Victim) { Item = "item:1", Skill = skill });
+        var w = new World { WalledFrom = { new(10, 10) }, Approach = new(11, 11) };
+        Drive(Order(), w);
+        CollectionAssert.AreEqual(new[] { "step 11,11", "face", attempt }, w.Log.Take(3).ToArray());
+        foreach (var beside in new[] { false, true })
+        {
+            w = new World { WalledFrom = { new(10, 10) }, NoApproach = !beside, Approach = new(10, 10) };
+            Drive(Order(), w);
+            Assert.AreEqual(0, w.Log.Count, string.Join(" ", w.Log));
+        }
     }
 
     // ARC-DEV-185 (MIG13 S12e): skill 14 goes to goal 67.
