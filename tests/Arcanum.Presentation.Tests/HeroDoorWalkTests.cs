@@ -65,6 +65,21 @@ public sealed partial class PadTurnTests
         public int SetOff { get; private set; }
         public void NoticeTrap() { Knows = true; _live.Adapter.HeldTraps.Notice(Door); }
 
+        /// <summary>The button stays down over a thing or a foe behind the door: each of its presses orders the way there anew.</summary>
+        public void HoldOnThing(bool foe, int presses)
+        {
+            for (var i = 0; i < presses; i++)
+            {
+                _live.Adapter.Ordered(repeat: i > 0);
+                Assert.IsTrue(foe ? _live.Runs.Attack((_goal = new(Target, Target.Build.Combat!, null)).Name, run: true) : _live.Runs.Use("thing", container: true, run: true));
+                for (var frame = 0; frame < 5; frame++) PlayFrame();
+            }
+            Finish();
+        }
+
+        /// <summary>The hero uses the door itself, as the gamepad's stick orders it.</summary>
+        public void UseDoor() { Order(new OpenDoorRequest(Door)); Finish(); }
+
         /// <summary>The button stays down over a cell for so many of its repeats, each a quarter of a second.</summary>
         public void Hold(CellCoord over, int repeats, bool marks = true)
         {
@@ -302,6 +317,33 @@ public sealed partial class PadTurnTests
         fight.NoticeTrap();
         fight.Hold(Cells(4), 8, marks: false);
         Assert.AreEqual((AtDoor, 0), (fight.At, fight.SetOff));
+    }
+
+    [TestMethod]
+    [DataRow(false, RuleMode.Steamwoven)]
+    [DataRow(true, RuleMode.Steamwoven)]
+    [DataRow(false, RuleMode.Original)]
+    public void A_button_held_on_something_behind_the_door_does_not_go_through_it_either(bool foe, RuleMode rules)
+    {
+        using var fight = new Fight(rules, Passage, foe: Cells(4)).Trapped().Peace();
+        fight.HoldOnThing(foe, 12);
+        Assert.AreEqual((AtDoor, true, rules == RuleMode.Original), (fight.At, fight.Knows, fight.SetOff > 0));
+        var before = fight.SetOff;
+        fight.HoldOnThing(foe, 1); // a new press
+        Assert.IsTrue(fight.SetOff > before);
+    }
+
+    [TestMethod]
+    public void The_use_of_the_door_itself_is_not_held_back()
+    {
+        using var fight = new Fight(ground: Passage).Trapped().Peace();
+        fight.Order(new WalkRequest(AtDoor, Ctrl: false));
+        fight.Finish();
+        fight.NoticeTrap();
+        fight.Hold(Cells(4), 2);
+        Assert.AreEqual((AtDoor, 0), (fight.At, fight.SetOff));
+        fight.UseDoor();
+        Assert.AreEqual(1, fight.SetOff);
     }
 
     [TestMethod]

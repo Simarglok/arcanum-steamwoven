@@ -1031,6 +1031,7 @@ public partial class TerrainViewerApp
         // The object under the pointer takes the press by its key (AreaObjectPress: an attacker's combat mode, attack, talk, use, door, inventory); one that takes none leaves it to the ground.
         if (pressed is { } key)
         {
+            HeroAdapter.Ordered(repeat);
             var outcome = _objectPress.Press(key, new(alt, LeftAltHeld, shift, ctrl, HeldAim()));
             if (outcome == ObjectPressOutcome.WaitsForTurn) HeroTurnAwaited(repeat);
             if (outcome != ObjectPressOutcome.NotTaken) return;

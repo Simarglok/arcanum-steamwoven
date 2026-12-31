@@ -150,8 +150,8 @@ public interface IHeroActions
     HeroInputOptions Options();
     /// <summary>Sets the hero's walk goal to <paramref name="tile"/>, running when <paramref name="run"/>, replacing a walk already under way (retarget in place); false when the same goal was kept. <paramref name="held"/>: a repeat of a held input (see <see cref="WalkRequest.Held"/>). <paramref name="slows"/>: a run under way becomes a walk (<see cref="WalkRequest.Runs"/>).</summary>
     bool SetWalkTarget(CellCoord tile, bool run, bool held, bool slows);
-    /// <summary>A walk is about to be asked for: by a repeat of a held input (<paramref name="repeat"/>), or by a new decision of the player.</summary>
-    void WalkAsked(bool repeat) { }
+    /// <summary>An order is about to be given: by a repeat of the held mouse button (<paramref name="repeat"/>), or by a new decision of the player.</summary>
+    void Ordered(bool repeat) { }
     /// <summary>Interrupts the hero's runs at level 3 (its walk, its approach intents, its attack); the caller has checked that none refuses.</summary>
     void InterruptOrdinary(string why);
     /// <summary>Starts goal 53, turning the hero to <paramref name="rotation"/> 45 degrees at a time.</summary>
@@ -210,6 +210,8 @@ public sealed class HeroRequestHost
     public HeroRequestResult Apply(HeroRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        // An armed cursor takes one press and none of its repeats, and the gamepad's orders have none.
+        if (request is UseItemRequest or UseItemOnTileRequest or LockpickRequest or PickPocketRequest) _hero.Ordered(repeat: false);
         return request switch
         {
             WalkRequest walk => Walk(walk),
@@ -233,7 +235,7 @@ public sealed class HeroRequestHost
         // GT107: after the can-act test a Shift key (scan codes 0x2A, 0x36) returns at once: no walk, no run choice, no held flag.
         if (request.Shift) return new(HeroRequestOutcome.Ignored);
         var run = request.Runs ?? _hero.Options().Runs(request.Ctrl);
-        _hero.WalkAsked(request.Held || request.Repeat);
+        _hero.Ordered(request.Repeat);
         return new(_hero.SetWalkTarget(request.Tile, run, request.Held, slows: request.Runs == false) ? HeroRequestOutcome.Done : HeroRequestOutcome.Unchanged, run);
     }
 

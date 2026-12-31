@@ -10,6 +10,6 @@ Sources: the decompiled exports of the retail 1.0.7.4 executable and the goal no
 
 Not read: whether the effect of a trap that went off keeps the hero from acting at the following repeats (0x4BCDC0, 0x45D790).
 
-How ours does it: `AreaTraps.Noticed` tells `HeldPressTraps` (held by `HeroAdapter`) of a trap noticed at a use; a new press, and a walk no repeat asked for, forget it. On a walk that a repeat asked for, the hero's door goal refuses such a door
+How ours does it: `AreaTraps.Noticed` tells `HeldPressTraps` (held by `HeroAdapter`) of a trap noticed at a use; a new press, and an order no repeat gave, forget it. On a way that a repeat asked for (a walk, or the way to a talk, a use, a search or an attack behind the door), the hero's door goal refuses such a door
 (`AreaDoorHost.HeroHoldsBack`) while the trap is known by the answer the gamepad's stick asks (`AreaDoorHost.HeroKnowsTrap`), before any action point is paid; a repeat over such a container or door is dropped (`WorldRouteClickMode0`). The stick itself is
 unchanged. Tests: `HeroDoorWalkTests` (the part of `PadTurnTests` over the grid, the route and the goals), `AreaTrapsTests`, the smoke stage `disarm`.
