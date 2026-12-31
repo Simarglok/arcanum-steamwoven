@@ -101,10 +101,10 @@ public sealed class LauncherWindowsMonitorsTests
         Assert.AreEqual("", LauncherWindowsMonitors.TargetName(target.AsSpan(0, 419)));
 
         var monitor = new byte[104];
-        foreach (var (side, value) in new[] { (4, -2560), (8, -200), (12, 0), (16, 1240) }) BinaryPrimitives.WriteInt32LittleEndian(monitor.AsSpan(side), value);
         Write(monitor, 40, One);
-        Assert.AreEqual(new WindowsDesktopMonitor(One, Left), LauncherWindowsMonitors.Monitor(monitor));
-        Assert.IsNull(LauncherWindowsMonitors.Monitor(monitor.AsSpan(0, 103)));
+        Assert.AreEqual(One, LauncherWindowsMonitors.MonitorDevice(monitor));
+        Assert.AreEqual("", LauncherWindowsMonitors.MonitorDevice(monitor.AsSpan(0, 103)));
+        Assert.AreEqual(Left, LauncherWindowsMonitors.Area([-2560, -200, 0, 1240]));
 
         static void Write(byte[] record, int offset, string text) => Encoding.Unicode.GetBytes(text, record.AsSpan(offset));
     }

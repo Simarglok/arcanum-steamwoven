@@ -28,7 +28,7 @@ public static class LauncherWindowsMonitors
 
     /// <summary>The names of the engine's screens in its order, or none at all when Windows and the engine do not see the same number of monitors.
     /// <para>The engine's screen and the monitor are matched by the rectangle, counted from the primary monitor's corner, which is 0, 0 on Windows. The
-    /// engine asks for its rectangles with the same call in the same process, so both are scaled alike when the monitors' scale factors differ; the display
+    /// engine takes its rectangles from the same call (EnumDisplayMonitors) in the same process, so both are scaled alike when the monitors' scale factors differ; the display
     /// paths give true pixels instead, so they are tied to a monitor by its device. A screen without exactly one monitor has no name.</para></summary>
     public static string?[] Names(IReadOnlyList<ScreenArea> screens, IReadOnlyList<WindowsDesktopMonitor> monitors, IReadOnlyList<WindowsDisplayName> displays)
     {
@@ -90,13 +90,11 @@ public static class LauncherWindowsMonitors
         return request;
     }
 
-    /// <summary>The monitor of an answered <see cref="MonitorRequest"/>.</summary>
-    public static WindowsDesktopMonitor? Monitor(ReadOnlySpan<byte> answer)
-    {
-        if (answer.Length < MonitorInfoSize) return null;
-        var sides = MemoryMarshal.Cast<byte, int>(answer[4..20]);
-        return new(Text(answer[40..MonitorInfoSize]), new(sides[0], sides[1], sides[2] - sides[0], sides[3] - sides[1]));
-    }
+    /// <summary>The device of an answered <see cref="MonitorRequest"/>.</summary>
+    public static string MonitorDevice(ReadOnlySpan<byte> answer) => answer.Length < MonitorInfoSize ? "" : Text(answer[40..MonitorInfoSize]);
+
+    /// <summary>The rectangle of a RECT: left, top, right, bottom.</summary>
+    public static ScreenArea Area(ReadOnlySpan<int> sides) => sides.Length < 4 ? default : new(sides[0], sides[1], sides[2] - sides[0], sides[3] - sides[1]);
 
     /// <summary>UTF-16 up to the first zero, or the whole field.</summary>
     private static string Text(ReadOnlySpan<byte> field)

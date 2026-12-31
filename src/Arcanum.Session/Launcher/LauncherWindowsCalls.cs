@@ -14,16 +14,22 @@ public static class LauncherWindowsCalls
     {
         try
         {
-            var handles = new List<IntPtr>();
-            EachMonitor add = (monitor, _, _, _) => { handles.Add(monitor); return 1; };
+            var found = new List<(IntPtr Handle, int[] Sides)>();
+            EachMonitor add = (monitor, _, area, _) =>
+            {
+                var sides = new int[4];
+                Marshal.Copy(area, sides, 0, sides.Length);
+                found.Add((monitor, sides));
+                return 1;
+            };
             var listed = EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, add, IntPtr.Zero);
             GC.KeepAlive(add);
             if (listed == 0) return [];
             var monitors = new List<WindowsDesktopMonitor>();
-            foreach (var handle in handles)
+            foreach (var (handle, sides) in found)
             {
                 var info = LauncherWindowsMonitors.MonitorRequest();
-                if (GetMonitorInfoW(handle, info) != 0 && LauncherWindowsMonitors.Monitor(info) is { } monitor) monitors.Add(monitor);
+                if (GetMonitorInfoW(handle, info) != 0) monitors.Add(new(LauncherWindowsMonitors.MonitorDevice(info), LauncherWindowsMonitors.Area(sides)));
             }
             return monitors;
         }
