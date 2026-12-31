@@ -597,8 +597,8 @@ public sealed partial class QuestWorld : IDisposable
         // A companion of the group stands where its own walk put it (the viewer's SpeakerCell: the group's live cell first).
         if (_bodies?.Group?.Companions.FirstOrDefault(c => c.Entity == entity) is { } follower && Chart.ToWorld(follower.Grid.State.CommittedCell) is var live) return new(checked((int)live.X), checked((int)live.Y));
         if (_ai?.Tile(entity) is { } at) return at;
-        // One of another map that lies or stands here outside the group (Virgil in the cellar of Caladon): its recorded place.
-        if (Session.QueryMapChange(new(MapNumber), AreaCompanionPlacement.Key(entity)) is { } placed && AreaCompanionPlacement.Decode(placed)?.World is { } here) return new(checked((int)here.X), checked((int)here.Y));
+        // One of another map that lies here outside the group (Virgil in the cellar of Caladon).
+        if (Known.Place(entity) is { } placed) return placed.Cell;
         return Talk.Speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == entity) is { } speaker ? new(checked((int)speaker.WorldX), checked((int)speaker.WorldY)) : null;
     }
 

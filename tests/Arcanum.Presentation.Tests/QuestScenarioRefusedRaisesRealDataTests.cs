@@ -50,8 +50,7 @@ public sealed class QuestScenarioRefusedRaisesRealDataTests
             Assert.IsTrue(world.Session.QueryNpcDead(npc));
         }
         Assert.IsNull(world.CallSpirit(npc));
-        var said = world.Ask(npc);
-        Assert.AreEqual(heard == QuestHeardKind.Greeting ? new(heard) : new QuestHeard(heard, talk, spirit), said);
+        for (var ask = 1; ask <= 2; ask++) Assert.AreEqual(heard == QuestHeardKind.Greeting ? new(heard) : new QuestHeard(heard, talk, spirit), world.Ask(npc), $"talk {ask}");
     }
 
     /// <summary>Who refuses, over the whole install: the flags of the NPCs of all maps, and the raise scripts that answer "skip the default".</summary>
@@ -85,7 +84,8 @@ public sealed class QuestScenarioRefusedRaisesRealDataTests
         var refusing = found.Where(npc => (npc.Flags & RefusesResurrect) != 0).ToArray();
         Assert.AreEqual((46, 35), (refusing.Length, refusing.Count(npc => (npc.Flags & RefusesReanimate) != 0)), "Resurrect, and Reanimate too");
         CollectionAssert.AreEqual(new[] { 1054, 1059, 1172, 1405, 1921, 2294, 2419 }, refusing.Select(npc => npc.Talk).Where(talk => talk != 0).Order().ToArray(), "those with a dialog");
-        Assert.AreEqual(3, found.Count(npc => npc.Raise == 2421), "three women of Caladon by their raise script (one of them without the flag)");
+        Assert.AreEqual(3, found.Count(npc => npc.Raise == 2421), "three women of Caladon by their raise script");
+        Assert.AreEqual(1, refusing.Count(npc => npc.Raise == 2421), "of whom one has the flag");
         Assert.AreEqual(1, found.Count(npc => npc.Raise == 2273), "and Vollinger");
 
         static int Script(WorldFieldValue? scripts, int point) => scripts?.Elements.FirstOrDefault(slot => slot.Key == point && slot.Words.Count == 3) is { } held ? (int)held.Words[2] : 0;

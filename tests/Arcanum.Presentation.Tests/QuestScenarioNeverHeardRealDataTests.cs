@@ -58,7 +58,7 @@ public sealed class QuestScenarioNeverHeardRealDataTests
         Assert.AreEqual((ScrCatalogue.Condition.IsDead, 0u), (program.Lines[0].Condition.Type, program.FileFlags & ScrCatalogue.FileFlag.DeathSpeech), "a line for the dead, and no flag that lets them speak");
         world.EndFight(); // the beasts of the void break the hero's cast
         Assert.IsNull(world.CallSpirit(npc));
-        Assert.AreEqual(QuestHeardKind.Greeting, world.Ask(npc).Kind);
+        OnlyGreets(world, npc);
     }
 
     /// <summary>Two townspeople of Tarant and Caladon with a line for their spirit and no death speech flag: Dr. Fenwick (1072, line 178), and Elder Joachim for an evil hero (1863, line 60).</summary>
@@ -71,7 +71,7 @@ public sealed class QuestScenarioNeverHeardRealDataTests
         var fenwick = world.EntityOf(1072);
         Assert.IsTrue(world.Slay(fenwick, null));
         Assert.IsNull(world.CallSpirit(fenwick));
-        Assert.AreEqual(QuestHeardKind.Greeting, world.Ask(fenwick).Kind);
+        OnlyGreets(world, fenwick);
         Assert.IsNull(world.Raise(fenwick));
         Assert.AreEqual((QuestHeardKind.Window, 1072), (world.Ask(fenwick) is var heard ? heard.Kind : default, heard.Script), "raised he talks as before");
     }
@@ -90,9 +90,10 @@ public sealed class QuestScenarioNeverHeardRealDataTests
         world.NpcsAct = false;
         world.EndTalk();
         var here = joachim.First(npc => !world.IsOff(npc));
+        world.Session.ChangeHeroAlignment(world.Session.Version, -2000);
         Assert.IsTrue(world.Slay(here, null));
         Assert.IsNull(world.CallSpirit(here));
-        Assert.AreEqual(QuestHeardKind.Greeting, world.Ask(here).Kind);
+        OnlyGreets(world, here);
     }
 
     /// <summary>
@@ -110,7 +111,7 @@ public sealed class QuestScenarioNeverHeardRealDataTests
         if (follows) Assert.IsTrue(world.Join(vollinger));
         Assert.IsTrue(world.Slay(vollinger, null));
         Assert.IsNull(world.CallSpirit(vollinger));
-        Assert.AreEqual(QuestHeardKind.Greeting, world.Ask(vollinger).Kind, "neither 1650 nor 2273 has the death speech flag");
+        OnlyGreets(world, vollinger);
         for (var raise = 1; raise <= 2; raise++)
         {
             StringAssert.Contains(world.Raise(vollinger), "Message:605", "the raise is refused");
@@ -133,12 +134,17 @@ public sealed class QuestScenarioNeverHeardRealDataTests
         Assert.IsTrue(world.Slay(jyheirad, null));
         world.EndFight();
         Assert.IsNull(world.CallSpirit(jyheirad));
-        Assert.AreEqual(QuestHeardKind.Greeting, world.Ask(jyheirad).Kind);
+        OnlyGreets(world, jyheirad);
         world.EndTalk();
         Assert.IsNull(world.Raise(jyheirad));
         Assert.IsFalse(world.Dialog.ConversationOpen, "no thanks");
         Assert.IsTrue(world.Flag(2630));
-        Assert.AreEqual(new QuestHeard(QuestHeardKind.Window, 2715, 1), world.Ask(jyheirad));
+        for (var talk = 1; talk <= 2; talk++) Assert.AreEqual(new QuestHeard(QuestHeardKind.Window, 2715, 1), world.Ask(jyheirad));
+        world.EndTalk();
+        world.SetFlag(2630, false);
+        Assert.IsTrue(world.Slay(jyheirad, null));
+        Assert.IsNull(world.Raise(jyheirad), "a second raise");
+        Assert.IsFalse(world.Dialog.ConversationOpen || world.Flag(2630), "his raise script removed itself at the first");
     }
 
     /// <summary>Sogg Mead Mug has no dying script, so nothing gives him the script written for his raise (2271, by 2272): he comes back as he was.</summary>
@@ -153,7 +159,7 @@ public sealed class QuestScenarioNeverHeardRealDataTests
         Assert.IsTrue(world.Slay(sogg, null));
         Assert.AreEqual(0, world.Log.Of("dying").Count);
         Assert.IsNull(world.CallSpirit(sogg));
-        Assert.AreEqual(QuestHeardKind.Greeting, world.Ask(sogg).Kind);
+        OnlyGreets(world, sogg);
         Assert.IsNull(world.Raise(sogg));
         Assert.AreEqual(1644, world.Ask(sogg).Script);
     }
@@ -173,6 +179,11 @@ public sealed class QuestScenarioNeverHeardRealDataTests
             Assert.IsFalse(reach.Contains(script), $"{script} is given to nobody");
         }
         foreach (var script in new[] { 2273, 2717, 1712, 1849 }) Assert.IsTrue(reach.Contains(script), $"{script} can run");
+    }
+
+    private static void OnlyGreets(QuestWorld world, string spirit)
+    {
+        for (var talk = 1; talk <= 2; talk++) Assert.AreEqual(QuestHeardKind.Greeting, world.Ask(spirit).Kind, $"{world.ScriptOf(spirit)}, talk {talk}");
     }
 
     private static QuestWorld Open(string root, string map, CellCoord hero)

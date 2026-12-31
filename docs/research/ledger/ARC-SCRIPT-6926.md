@@ -28,12 +28,12 @@ themselves, and what a talk then brings is compared with the installed script. N
 
 ## Written, never heard
 
-"Confirmed" means that the run brought the general line, or that no way to the script exists.
+"Confirmed" means that the run brought the general line, at a second call too, or that no way to the script exists.
 
 | NPC | Script, line | Result | Cause |
 | --- | --- | --- | --- |
 | Vollinger | 2273 | **Partly heard**: his line for the dead (16) is said at every try to raise him, follower or not, and the raise is refused each time. Lines 1 to 11 and 17 are confirmed. | 2273 stands at the raise point, where he is still dead; its branch for the dead ends with "skip the default", which refuses the raise. It is the kind of script other companions have at the dialog point. |
-| Jyheirad, Pit of Fires | 2715:230 | Confirmed. He is raised, flag 2630 is set, no thanks; then he talks as if they had not met (2715:1). | The raise script 2717 asks for the line while he is still dead, and 2715 has no flag 0x8 (TZ72). |
+| Jyheirad, Pit of Fires | 2715:230 | Confirmed. He is raised, flag 2630 is set, no thanks; then he talks as if they had not met (2715:1), and again so at a second call. A second raise runs no script: 2717 has removed itself. | The raise script 2717 asks for the line while he is still dead, and 2715 has no flag 0x8 (TZ72). |
 | Sogg Mead Mug | 2271, 2272 | Confirmed. Raised, he keeps 1644. | He has no dying script; 2272, which would give him 2271, stands nowhere. Its last line would also give him the dialog of Perriman Smythe (1646). |
 | Dr. Tristan Fenwick | 1072:178 | Confirmed; raised, he talks as before. | 1072 has no flag 0x8. |
 | Elder Joachim for an evil hero | 1863:60 (and 65) | Confirmed, for the first of the two men of that dialog who showed himself. | 1863 has no flag 0x8. |
@@ -56,7 +56,7 @@ The dog (2911, raise 3091) is not among the 13 and belongs to the companions' sl
 
 ## Refused raises
 
-A refused raise shows message 605 and the body stays dead; each was tried twice.
+A refused raise shows message 605 and the body stays dead. Each was tried twice, and each spirit asked twice with the same answer.
 
 | NPC | Refused by | The called spirit |
 | --- | --- | --- |
@@ -65,12 +65,13 @@ A refused raise shows message 605 and the body stays dead; each was tried twice.
 | Pelonious Schuyler 1054 | flag | 1054:55, a line, outside the seance |
 | Kendrick Wales 2294 | flag | general line |
 | Kan Hua 1172 | flag | general line |
-| Two city women of Caladon 2419 | flag and raise script 2421 | 2419:1, a window |
-| A third woman of Caladon, no dialog | raise script 2421 | not run: she has nothing to say |
+| A city woman of Caladon 2419, at (102641, 116868) | flag and raise script 2421 | 2419:1, a window |
+| A second 2419, at (102570, 116852) | raise script 2421 alone | 2419:1, a window |
+| A third woman of Caladon, no dialog | raise script 2421 (she has the flag against Reanimate only) | not run: she has nothing to say |
 | The receptionist 1059, centre of Tarant | flag | not run: #6929. The flag is read from the data. |
 | Vollinger | raise script 2273 | general line |
 
-Over all maps 46 NPCs carry the flag that refuses Resurrect (critter flag 0x1000000, their prototype's counted), 35 of them the one that refuses Reanimate too (0x800000). Seven of the 46 have a dialog, those above. Of the raise scripts in the data
+Over all maps 46 NPCs carry the flag that refuses Resurrect (critter flag 0x1000000, their prototype's counted), 35 of them the one that refuses Reanimate too (0x800000). Seven of the 46 have a dialog, those with "flag" above. Of the raise scripts in the data
 only 2273 and 2421 refuse. Three townspeople of one place without flag 0x8, killed and called, said the general line, each twice.
 
 ## Found on the way
@@ -80,11 +81,19 @@ only 2273 and 2421 refuse. Three townspeople of one place without flag 0x8, kill
 | [#6932](https://github.com/Simarglok/arcanum-steamwoven/issues/6932) | Killing Kan Hua (dying script 1095), or the counterpart 1171 (1252), should take the hero to the Void. The teleport of a dying script is refused; the quests and story state 20 do come. |
 | [#6930](https://github.com/Simarglok/arcanum-steamwoven/issues/6930) | A raised body of the map's data has no AI pass until a load. |
 
-No behaviour here is split by rule mode: where the game does something odd (Vollinger, Brehgo, Jyheirad) it is a slip of the data, the original does the same, and what Steamwoven should do is the owner's choice below.
+## Doubtful behaviour, by rule mode
+
+Three results are odd, and the original has them too ([doubtful behaviour](../../world/rule-modes.md#doubtful-behaviour)). Steamwoven has no switch for them yet and behaves as the original in both modes.
+
+| Case | Original | Steamwoven, what we hold to be more logical |
+| --- | --- | --- |
+| Vollinger's raise | refused for ever, with a line in which he speaks as one dead | he can be raised, as every other companion |
+| Jyheirad's raise | no word; a stranger afterwards | he thanks once he stands |
+| Brehgo's raise | an angry line, then peace | the attack his script orders comes once he stands |
 
 ## Ideas of the data that never come to life
 
-For the owner to choose from; Steamwoven mode only, the original stays without them ([rule modes](../../world/rule-modes.md)). None has an issue yet.
+For the owner to choose from; Steamwoven mode only, the original stays without them ([rule modes](../../world/rule-modes.md)). The first three of the table above are here too, with what they take. None has an issue yet.
 
 | Idea | What a player would get | What it takes |
 | --- | --- | --- |
@@ -100,5 +109,5 @@ For the owner to choose from; Steamwoven mode only, the original stays without t
 ## Limits
 
 - Conjure Spirit and Resurrect were cast by the hero, who got the willpower and intelligence for it as a set-up; stages of the story were set by flags, story state and one rumor.
-- The people round the scene stand still, and beasts and thugs die first (`EndFight`), so no result hangs on a roll.
+- The people round the scene stand still or, where the raised one has to act, the beasts, thugs and bandits near are killed first (`EndFight`). All three classes passed with the seeds 0 to 3.
 - In Caladon the last blow on Virgil is the test's; who of the four men strikes when is luck.

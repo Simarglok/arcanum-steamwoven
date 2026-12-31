@@ -17,7 +17,7 @@ namespace Arcanum.Presentation.Tests;
 public sealed class QuestScenarioRaisedStoryNpcsRealDataTests
 {
     private const string Main = "Arcanum1-024-fixed";
-    private const int James = 2284, Brehgo = 2789, Virgil = 1324, VirgilRaised = 1712, Joachim = 1912, Cellar = 24;
+    private const int James = 2284, Bandit = 2652, Brehgo = 2789, Virgil = 1324, VirgilRaised = 1712, Joachim = 1912, Cellar = 24;
 
     [TestMethod, TestCategory("RealData")]
     public void Professor_james_thanks_warns_and_runs_off()
@@ -26,8 +26,12 @@ public sealed class QuestScenarioRaisedStoryNpcsRealDataTests
         using var world = QuestWorld.Open(root, Main, new CellCoord(45521, 65385), premade: "human-male");
         world.MakeCaster(); world.StartRound(); world.StartAi();
         // The bandit beside him speaks to the hero first; that talk is not this scenario's.
-        world.WaitUntil(() => world.Dialog.ConversationOpen, 40);
+        Assert.IsTrue(world.WaitUntil(() => world.Dialog.ConversationOpen, 40));
+        Assert.AreEqual(Bandit, Now(world).Item1);
         world.EndTalk();
+        foreach (var bandit in world.Talk.Speakers.Where(speaker => speaker.ScriptId == Bandit).Select(speaker => AreaConversationState.EntityId(speaker.Row)).ToArray())
+            if (!world.Session.QueryNpcDead(bandit)) Assert.IsTrue(world.Slay(bandit, null));
+        world.EndFight();
         var james = world.EntityOf(James);
         Assert.IsTrue(world.Session.QueryNpcDead(james), "the map's data holds him dead");
         Assert.IsNull(world.Raise(james));
@@ -54,7 +58,11 @@ public sealed class QuestScenarioRaisedStoryNpcsRealDataTests
         world.MakeCaster(); world.StartRound(); world.StartAi();
         world.NpcsAct = false; // the beasts of the cave
         world.Frames(5);
+        world.EndFight();
         var brehgo = world.EntityOf(Brehgo);
+        Assert.IsNull(world.CallSpirit(brehgo));
+        Assert.AreEqual(new QuestHeard(QuestHeardKind.Window, Brehgo, 2), world.Ask(brehgo), "his spirit");
+        world.EndTalk();
         for (var raise = 1; raise <= 2; raise++)
         {
             Assert.IsTrue(world.Session.QueryNpcDead(brehgo));
@@ -95,15 +103,16 @@ public sealed class QuestScenarioRaisedStoryNpcsRealDataTests
 
         cellar.EndFight();
         Assert.IsNull(cellar.CallSpirit(virgil));
-        Assert.AreEqual(QuestHeardKind.Greeting, cellar.Ask(virgil).Kind, "script 1712 has no words for a spirit");
+        for (var talk = 1; talk <= 2; talk++) Assert.AreEqual(QuestHeardKind.Greeting, cellar.Ask(virgil).Kind, "script 1712 has no words for a spirit");
         Assert.IsTrue(cellar.IsOff(cellar.EntityOf(Joachim)), "Joachim is not here yet");
         Assert.IsNull(cellar.Raise(virgil));
         Assert.AreEqual(new QuestHeard(QuestHeardKind.Window, VirgilRaised, 1), cellar.Ask(virgil));
         Assert.IsTrue(cellar.Flag(2388), "the line calls Joachim");
+        Replies(cellar, 2, 6, 10, 13, 16, 19, 22, 25);
+        Assert.AreEqual((VirgilRaised, 27), Now(cellar), "Joachim is not near yet: the talk goes on without him");
         cellar.NpcsAct = true;
         cellar.EndTalk();
         Assert.IsTrue(cellar.WaitUntil(() => !cellar.IsOff(cellar.EntityOf(Joachim)), 200), "Joachim comes (heartbeat 2035)");
-        // Virgil turns to him only when he is near; before he has walked in, the talk goes on without him (line 27).
         Assert.IsTrue(cellar.WaitUntil(() => cellar.CellOf(cellar.EntityOf(Joachim)) == new CellCoord(93, 97), 1500), $"at his place: {cellar.CellOf(cellar.EntityOf(Joachim))}");
         cellar.NpcsAct = false;
         Assert.AreEqual(new QuestHeard(QuestHeardKind.Window, VirgilRaised, 1), cellar.Ask(virgil));
