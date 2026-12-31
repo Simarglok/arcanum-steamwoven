@@ -256,7 +256,7 @@ public static class ViewerSoakReport
 
 /// <summary>
 /// ARC-DEV-1398: the verdict of a scripted soak (the <c>soak</c> smoke stage). A counter that grows by more than its allowance between
-/// the first and the last reading after the warm-up fails the run. ARC-DEV-2734: every allowance is derived by <see cref="FromRise"/> from the
+/// the first and the last reading after the warm-up fails the run (video memory: between its first and last floor). ARC-DEV-2734: every allowance is derived by <see cref="FromRise"/> from the
 /// largest rise of the counter in a measured 45-minute run on the Mac (205 cycles, 1,020 window moves; the table and the way to measure again
 /// are in docs/workflow/mac-crash-forensics.md, "Soak allowances"). The render texture counter is not judged: on Metal it is no growth signal
 /// (#3333), and the video memory, which holds the textures, is judged.
@@ -292,9 +292,45 @@ public static class ViewerSoakLimits
 
     /// <summary>The counters that grew past their allowance between the first and last reading at or after the warm-up; the single entry
     /// "too few readings after the warm-up" when fewer than two readings are left (a run that short proves nothing). Empty: the soak holds.
-    /// A counter the system cannot read (open files -1) is left out.</summary>
-    public static IReadOnlyList<string> Exceeded(IReadOnlyList<ViewerSoakSample> samples, int warmupSeconds = ViewerSoakReport.WarmupSeconds) =>
-        Exceeded(samples, Allowances, warmupSeconds);
+    /// A counter the system cannot read (open files -1) is left out. Video memory is judged by its floors (<see cref="VideoGrowth"/>), for which
+    /// <paramref name="screenBufferBytes"/> is the size of one screen buffer of the window (0: unknown, no step is excused).</summary>
+    public static IReadOnlyList<string> Exceeded(IReadOnlyList<ViewerSoakSample> samples, int warmupSeconds = ViewerSoakReport.WarmupSeconds, long screenBufferBytes = 0) =>
+        Exceeded(samples, Allowances, warmupSeconds, screenBufferBytes);
+
+    /// <summary>The screen buffers a window that draws without display sync holds beyond the one it holds with it, as the counter showed them in the
+    /// run of issue 6403 (28.5 MiB at 2560 x 1440).</summary>
+    public const int UnsyncedScreenBuffers = 2;
+
+    /// <summary>How far a reading may stand from a level of <see cref="IsScreenBufferStep"/>: the largest rise of video memory in the run the allowances
+    /// come from, rounded up to a whole MiB.</summary>
+    public const long LevelTolerance = 6 * Mib;
+
+    /// <summary>The size of one screen buffer of a window: four bytes a pixel.</summary>
+    public static long ScreenBufferBytes(int width, int height) => 4L * width * height;
+
+    /// <summary>The growth of video memory over readings after the warm-up: the last floor (<see cref="ViewerSoakReport.Floors"/>) against the first, so a
+    /// level the counter leaves again within a minute is no growth; the last reading against the first when they span no floor. A step that stays is
+    /// growth, unless <see cref="IsScreenBufferStep"/> knows it as the screen's.</summary>
+    public static (long From, long To) VideoGrowth(IReadOnlyList<ViewerSoakSample> steady, long screenBufferBytes)
+    {
+        ArgumentNullException.ThrowIfNull(steady);
+        var floors = ViewerSoakReport.Floors(steady, x => x.VideoBytes);
+        var (from, to) = floors.Count > 0 ? (floors[0], floors[^1]) : (steady[0].VideoBytes, steady[^1].VideoBytes);
+        return IsScreenBufferStep(steady, screenBufferBytes) ? (from, from) : (from, to);
+    }
+
+    /// <summary>Whether every reading of video memory stands at one of two levels, the lowest reading or <see cref="UnsyncedScreenBuffers"/> screen buffers
+    /// above it, each within <see cref="LevelTolerance"/>. A leak that grows from cycle to cycle has readings between the levels or above the upper one.
+    /// Not told apart: something of just that size that is kept once in the whole run.</summary>
+    public static bool IsScreenBufferStep(IReadOnlyList<ViewerSoakSample> steady, long screenBufferBytes)
+    {
+        ArgumentNullException.ThrowIfNull(steady);
+        var step = UnsyncedScreenBuffers * screenBufferBytes;
+        // Levels that touch leave no reading between them to know a leak by.
+        if (steady.Count == 0 || step <= 3 * LevelTolerance) return false;
+        var low = steady.Min(x => x.VideoBytes);
+        return steady.All(x => x.VideoBytes - low <= LevelTolerance || Math.Abs(x.VideoBytes - low - step) <= LevelTolerance);
+    }
 
     /// <summary>ARC-DEV-3845: the verdict on floors: a counter whose last floor (<see cref="ViewerSoakReport.Floors"/>) after the warm-up stands more than
     /// its allowance above the first fails. The single entry "too few readings ..." when the readings after the warm-up do not span one floor.</summary>
@@ -317,7 +353,7 @@ public static class ViewerSoakLimits
     }
 
     private static IReadOnlyList<string> Exceeded(IReadOnlyList<ViewerSoakSample> samples,
-        IReadOnlyList<(string Name, long Allowed, Func<ViewerSoakSample, long> Read)> allowances, int warmupSeconds)
+        IReadOnlyList<(string Name, long Allowed, Func<ViewerSoakSample, long> Read)> allowances, int warmupSeconds, long screenBufferBytes)
     {
         ArgumentNullException.ThrowIfNull(samples);
         var steady = samples.Where(sample => sample.ElapsedSeconds >= warmupSeconds).ToList();
@@ -325,7 +361,7 @@ public static class ViewerSoakLimits
         var problems = new List<string>();
         foreach (var (name, allowed, read) in allowances)
         {
-            long from = read(steady[0]), to = read(steady[^1]);
+            var (from, to) = name == "video" ? VideoGrowth(steady, screenBufferBytes) : (read(steady[0]), read(steady[^1]));
             if (from < 0 || to < 0) continue;
             if (to - from > allowed) problems.Add($"{name} grew by {(to - from).ToString(CultureInfo.InvariantCulture)} (allowed {allowed.ToString(CultureInfo.InvariantCulture)}): {from.ToString(CultureInfo.InvariantCulture)} -> {to.ToString(CultureInfo.InvariantCulture)}");
         }

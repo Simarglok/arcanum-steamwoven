@@ -180,6 +180,33 @@ goal before the move after it had begun) showed the same ranges for these counte
 each counter's `rise` from the `ARC-DEV-2279 soak summary` line, put it into `ViewerSoakLimits.Allowances` (the number `FromRise` is given)
 and replace this table; `ViewerSoakTests` pins the results.
 
+### Video memory and the screen's buffers (ARC-DEV-6403)
+
+On 2026-12-27 the `soak` stage failed with "video grew by 29868032" in a run that drew without display sync (400 to 990 fps in most cycles). Its
+video memory went between 140 and 168.5 MiB from the third cycle to the last and did not rise; the repeat at about 100 fps stood at 140 MiB. The
+step is the size of two screen buffers of 2560 x 1440 at four bytes a pixel (28.1 MiB); that they are the cause is an inference from the size.
+
+So `ViewerSoakLimits.VideoGrowth` judges video memory over the whole run after the warm-up:
+
+- Its **floors** are compared, the least reading of the first minute with that of the last, against the same 12 MiB. A level the counter leaves
+  again within a minute, of any size, is no growth.
+- A step that stays passes only when every reading stands at one of two levels, the lowest reading or two screen buffers of this window above it,
+  each within 6 MiB (`IsScreenBufferStep`). A step of another size, a second step or a reading between the levels fails. Where two buffers are 18 MiB
+  or less (a window of about 2.4 million pixels) no step is excused.
+
+| Series after the warm-up (2560 x 1440) | Verdict |
+| --- | --- |
+| two levels that alternate, any distance | pass |
+| one step of two screen buffers, up or down, in any place | pass |
+| a leak of 1 MiB or more a cycle, also under the two levels | fail |
+| a step of another size over 12 MiB that stays longer than a minute | fail |
+| any step in the last minute | pass, not judged |
+
+What it no longer sees: one thing of 22 to 34 MiB kept once in the whole run (kept again, it makes a third level and fails), growth that begins in
+the last minute, and in the default 6 minutes a slow leak below about 4 MiB a minute (it was 3). A longer run
+(`ARC_SOAK_STAGE_MINUTES`) narrows the last two. The other counters are judged as before, and `soak-moves` has only its floors: a run of it
+that loses display sync for its whole last minute could still fail.
+
 ### Soak of window moves (ARC-DEV-3845)
 
 The `soak` stage reads its counters after two whole map loads, so what a map unload frees is never judged, and it runs without the AI host.

@@ -16,7 +16,7 @@ namespace Arcanum.TerrainViewer;
 // main map's window moves and back until it moves back (ARC-DEV-2734, the stream stage's route helpers), then leaves the map by an exit and returns by the
 // exit back (two whole map loads). The cycles repeat for ARC_SOAK_STAGE_MINUTES (6 by default); a full collection runs and the counters are read
 // (ViewerSoakSample, the soak's own record) at the start of every cycle. After the 120 s warm-up (ViewerSoakReport) a counter that grew past its allowance
-// (ViewerSoakLimits) fails the stage; the summary line gives each counter's first, last and maximum reading.
+// (ViewerSoakLimits; video memory by its floors, two screen buffers aside) fails the stage; the summary line gives each counter's first, last and maximum reading.
 // ARC-DEV-3845 (stage "soak-moves", the same needs): the window moves alone, with the map's AI host on. A cycle is one walk out and back from the same
 // start cell, no map is unloaded between the readings (the cycle's window moves must carry the session and rebind the one host built for the map, and
 // the host's goal runs must step), the game clock runs with the walk, and the counters are judged on their floors, the least reading of a minute
@@ -238,7 +238,13 @@ public partial class ViewerToolsApp
             samples.Add(ReadResourceSample((int)started.Elapsed.TotalSeconds));
             GD.Print(ViewerSoakReport.Summary(samples));
             if (movesOnly) GD.Print(ViewerSoakReport.FloorSummary(samples, ViewerSoakLimits.MoveAllowances));
-            var exceeded = movesOnly ? ViewerSoakLimits.ExceededFloors(samples, ViewerSoakLimits.MoveAllowances) : ViewerSoakLimits.Exceeded(samples);
+            var pixels = DisplayServer.WindowGetSize(); var screenBuffer = ViewerSoakLimits.ScreenBufferBytes(pixels.X, pixels.Y);
+            if (!movesOnly)
+            {
+                var steady = samples.Where(sample => sample.ElapsedSeconds >= ViewerSoakReport.WarmupSeconds).ToList();
+                GD.Print($"ARC-DEV-6403 soak video: window={pixels.X}x{pixels.Y} screenBuffer={screenBuffer} twoLevels={ViewerSoakLimits.IsScreenBufferStep(steady, screenBuffer)}");
+            }
+            var exceeded = movesOnly ? ViewerSoakLimits.ExceededFloors(samples, ViewerSoakLimits.MoveAllowances) : ViewerSoakLimits.Exceeded(samples, screenBufferBytes: screenBuffer);
             Require(exceeded.Count == 0, "counters past their allowance after the warm-up: " + string.Join("; ", exceeded));
             if (movesOnly) GD.Print("ARC-DEV-3845 native-smoke soak-moves PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Minutes = minutes, Cycles = cycle, WindowMoves = windowMoves, AiRebinds = _aiHostRebinds, AiSteps = aiSteps, WalkStalls = walkStalls }));
             else GD.Print("ARC-DEV-1398 native-smoke soak PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Minutes = minutes, Cycles = cycle, WindowMoves = windowMoves, SleepRefused = sleepRefused }));

@@ -114,6 +114,50 @@ public sealed class ViewerSoakTests
         StringAssert.Contains(problems[0], "video grew by");
     }
 
+    // One reading every 12 s from the end of the warm-up, as the stage's cycles give them; video memory in MiB.
+    private static ViewerSoakSample[] VideoRun(params double[] mib)
+        => [.. mib.Select((value, i) => Sample(120 + 12 * i, 1, objects: 5000, video: (long)(value * 1024 * 1024)))];
+
+    private static double[] Series(Func<int, double> mib) => [.. Enumerable.Range(0, 21).Select(mib)];
+
+    private static IReadOnlyList<string> VideoVerdict(double[] mib)
+        => ViewerSoakLimits.Exceeded(VideoRun(mib), screenBufferBytes: ViewerSoakLimits.ScreenBufferBytes(2560, 1440));
+
+    [TestMethod]
+    public void VideoMemoryThatGoesBetweenTwoLevelsPasses()
+    {
+        // The readings after the warm-up of the run of 2026-12-27 that failed with "video grew by 29868032" while it drew at 400 to 990 fps.
+        double[] measured = [140.0, 168.4, 139.8, 168.4, 168.6, 168.6, 168.6, 140.0, 168.6, 140.0, 168.4, 168.4, 168.6, 168.6, 168.6, 139.8, 168.4, 140.0, 168.4];
+        Assert.AreEqual(0, VideoVerdict(measured).Count);
+        // The levels come back within a minute, so their distance does not matter and neither does the size of the screen.
+        Assert.AreEqual(0, ViewerSoakLimits.Exceeded(VideoRun(measured)).Count);
+        Assert.AreEqual(0, VideoVerdict(Series(i => i % 3 == 0 ? 140 : 200)).Count);
+        // The two buffers of the screen in any order: from the middle on, from the start until the middle, in one stretch.
+        Assert.AreEqual(0, VideoVerdict(Series(i => i < 10 ? 140 : 168.5)).Count);
+        Assert.AreEqual(0, VideoVerdict(Series(i => i < 10 ? 168.5 : 140)).Count);
+        Assert.AreEqual(0, VideoVerdict(Series(i => i is > 6 and < 15 ? 168.5 : 140)).Count);
+        // A step in the last minute is not judged yet: nothing shows whether it stays.
+        Assert.AreEqual(0, VideoVerdict(Series(i => i < 19 ? 140 : 200)).Count);
+    }
+
+    [TestMethod]
+    public void VideoMemoryThatRisesOverTheRunFails()
+    {
+        void Fails(string what, Func<int, double> mib) => StringAssert.Contains(VideoVerdict(Series(mib)).SingleOrDefault() ?? "passed: " + what, "video grew by", what);
+        foreach (var leak in new[] { 1.0, 1.42, 2, 3, 5, 14, 28.5 }) Fails($"{leak} MiB a cycle", i => 140 + leak * i);
+        Fails("3 MiB a cycle under the two levels", i => 140 + 3 * i + (i % 2 == 0 ? 28.5 : 0));
+        Fails("3 MiB a cycle that starts on the upper level", i => i == 0 ? 168.5 : 140 + 3 * i);
+        // A step that stays is the screen's only when it has the size of two of its buffers, and only once.
+        Fails("a step of 14 MiB", i => i < 10 ? 140 : 154);
+        Fails("a step of 20 MiB", i => i < 10 ? 140 : 160);
+        Fails("a step of 40 MiB", i => i < 10 ? 140 : 180);
+        Fails("two steps of the screen's size", i => i < 7 ? 140 : i < 14 ? 168.5 : 197);
+        // Without the size of the screen no step is excused, nor where two buffers are too small to leave a gap between the levels.
+        var step = VideoRun(Series(i => i < 10 ? 140 : 168.5));
+        Assert.AreEqual(1, ViewerSoakLimits.Exceeded(step).Count);
+        Assert.AreEqual(1, ViewerSoakLimits.Exceeded(VideoRun(Series(i => i < 10 ? 140 : 155)), screenBufferBytes: ViewerSoakLimits.ScreenBufferBytes(1600, 1200)).Count);
+    }
+
     [TestMethod]
     public void TheTextureCounterIsNotReadOnMetal()
     {
