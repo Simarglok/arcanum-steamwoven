@@ -695,8 +695,10 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     {
         if (Ports.UsableFromHere(target) is { } usable) return usable;
         if (Grid is not { } grid || Ports.ObjectTarget(target) is not { } known) return false;
-        return ReachStepClear(_live.RouteSource(grid), grid.State.CommittedCell, Chart(grid, known.Tile), known.Portal);
+        return StepClear(grid, grid.State.CommittedCell, known.Tile, known.Portal);
     }
+    /// <summary>The step half of the range test from the chart cell <paramref name="from"/> toward the world tile <paramref name="target"/>.</summary>
+    public bool StepClear(AreaGridSession grid, CellCoord from, CellCoord target, bool portal) => ReachStepClear(_live.RouteSource(grid), from, Chart(grid, target), portal);
     /// <summary>The goal a click builds on <paramref name="target"/> would act from the hero's cell, without a step (<see cref="AiExecutorRules.HeroActsFrom"/>).</summary>
     public bool ActsFromHere(HeroClickGoal goal, string target) => Grid is { } grid && Ports.ObjectTarget(target) is { } there && goal switch
     {
