@@ -1191,6 +1191,23 @@ public sealed class AreaAiFollowerTests
         return AreaCompanionOrders.Send(scene.Session, new(type, CompanionOrderAddressing.All, [facts]) { Target = target }, withHost ? scene.Host : null, goals, speak);
     }
 
+    // The original: an order of no type is only the follower's AI pass (0x4C31A0, call 0x4C389D), which is all that is left of a preset said by a hero who is out.
+    [TestMethod]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    public void A_preset_of_a_hero_who_is_out_leaves_the_follower_only_its_AI_pass(bool unconscious, bool sleeping)
+    {
+        var scene = Open();
+        var words = new BroadcastKeywords([("stop", CompanionOrderType.BackOff)]) { Presets = ["#stop"] };
+        var voice = new AreaOrderVoice(_ => (AreaBroadcastKeywordsStatus.Ready, words, ""), _ => (AreaSleepFilterStatus.Ready, new SleepSpeechFilter("z", []), ""));
+        var spoken = voice.Speak("module", new(CompanionOrderType.BackOff, CompanionOrderAddressing.All, []), unconscious, sleeping, _ => null).Request!;
+        var facts = new CompanionOrderFacts(scene.Companion, "companion", 1, false, Consent(50), Combat: scene.Host.OrderFacts(scene.Companion));
+        var outcome = AreaCompanionOrders.Send(scene.Session, spoken with { Followers = [facts] }, scene.Host).Outcomes.Single();
+        Assert.AreEqual(CompanionOrderEffect.NoOrder, outcome.Effect);
+        Assert.IsNull(outcome.Stop);
+        Assert.IsNotNull(outcome.Pass, "its AI pass ran");
+    }
+
     [TestMethod]
     public void The_attack_orders_target_is_the_highlighted_objects_entity()
     {

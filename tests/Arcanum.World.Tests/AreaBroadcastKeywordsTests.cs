@@ -26,6 +26,7 @@ public sealed class AreaBroadcastKeywordsTests
         Assert.AreEqual(CompanionOrderType.Follow, words.Lookup("COME"));
         Assert.AreEqual(CompanionOrderType.SpreadOut, words.Lookup("scatter"));
         Assert.AreEqual(CompanionOrderType.None, words.Lookup("lost"));
+        CollectionAssert.AreEqual(new[] { "#walk", "", "", "", "", "" }, words.Presets.ToArray(), "messages 500 to 505, a missing one is empty");
     }
 
     [TestMethod]

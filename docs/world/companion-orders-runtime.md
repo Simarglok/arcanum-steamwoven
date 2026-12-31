@@ -11,7 +11,7 @@ the order part of [FR-SOCIAL-004](../requirements/story-social-ai.md#fr-social-0
 The combat orders (attack, back off/stop, curse) are the NPC AI's slice I9 (ARC-WORLD-091, [AI followers](ai-followers.md)) through
 the same entry.
 
-**NOT READY:** without the AI host (the AI off) the attack order is sent without a target (it does nothing) and no AI pass runs after an order; the typed order text is the bottom strip's order line ([ARC-UI-2305](#typed-order-line-arc-ui-2305)) without the sleeping transform and the no-name fallback (#2310); the move order's "please move" goal
+**NOT READY:** without the AI host (the AI off) the attack order is sent without a target (it does nothing) and no AI pass runs after an order; the typed order text is the bottom strip's order line ([ARC-UI-2305](#typed-order-line-arc-ui-2305)), without the no-name fallback, which only logs in single player (BM5f); the move order's "please move" goal
 is not run by the viewer; lines are named by their message range, no line text or speech
 is loaded; the spread-out step is a project approximation (below). Owner decisions D1–D4 (2026-10-21): the Steamwoven setting fixes each
 bug, the Original setting keeps it. Parity of the viewer's goals NOT_VERIFIED.
@@ -175,6 +175,21 @@ follower module; its Godot-free rules are `AreaFollowerPanelRules` (tools/terrai
 "$DOTNET" test tests/Arcanum.Session.Tests --no-build --filter "FullyQualifiedName~CompanionOrder"
 "$DOTNET" test tests/Arcanum.TerrainViewer.Tests --no-build --filter "FullyQualifiedName~AreaCompanionOrder"
 ```
+
+## One entry for every order (ARC-WORLD-6891)
+
+The original sends every order as one text through 0x4C2F00 into 0x4C31A0, which first passes it through the sleeping speech filter (0x4F6840, [BM5f](../research/ledger/ui-audio.md)).
+The viewer's one way out is `IssueAreaOrder`: the typed line, F1 to F6, the portrait menu and the gamepad's orders. It asks `AreaOrderVoice.Speak` (`Arcanum.World`) first:
+
+- **Awake hero**: a preset or a menu row goes on unchanged; a typed line gets its order words.
+- **Unconscious or sleeping hero**: the order becomes the text the original would send (the preset of `mes\broadcast.mes` 500 to 505 with that meaning; for F6 of Steamwoven `#` and the
+  keyword of "follow"; for a menu row the follower's name and the row's label), passes the filter and is read as typed text. With the installed words a preset then gives each follower in
+  reach an order of no type (its AI pass only), and a menu row reaches nobody. Both rule modes alike; F6 no longer calls waiting followers.
+- **One counter**: the filter's letters go on from one order to the next, whoever sent it.
+- Without a needed file (order words, sleep words) such an order is not sent and the HUD says why.
+
+**Not ready:** the hero says only the typed line as a bubble (#6895); F6 of the Original rules, which names nobody, ends before this entry, so its text does not move the counter.
+The gamepad's walk and attack for everybody wait for a target, which an unconscious hero cannot pick (OL1), so they send nothing.
 
 ## Typed order line (ARC-UI-2305)
 
