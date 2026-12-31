@@ -1043,9 +1043,7 @@ public partial class TerrainViewerApp
             // ARC-INPUT-3133: the pick answers null only for a non-finite or out-of-reach chart point.
             DropWorldClick($"ignored (no cell picked at chart {chart.X:0.#},{chart.Y:0.#})", repeat); return;
         }
-        // ARC-DEV-145: the click is a WalkRequest; the host decides the gait (0x4304C0) and the port replaces the approach intents and the route.
-        // ARC-INPUT-1936 (GT107): with a Shift key held the tile press does nothing; the host answers Ignored and the hero stays as it was.
-        // ARC-INPUT-1938 (GT109): the first press does not mark the run 0x400, every repeat (a press while the held flag is 1) does; the tail sets the flag whether the starter succeeded or not.
+        // ARC-DEV-145: the click is a WalkRequest; the host decides the gait (0x4304C0) and the port replaces the approach intents and the route. ARC-INPUT-1936 (GT107): with a Shift key held the tile press does nothing; the host answers Ignored and the hero stays as it was. ARC-INPUT-1938 (GT109): the first press does not mark the run 0x400, every repeat (a press while the held flag is 1) does; the tail sets the flag whether the starter succeeded or not.
         var walk = HeroRequests.Apply(new WalkRequest(cell, ctrl, Held: _heldWalkFlag, Shift: shift, Repeat: repeat));
         if (!shift && _leftStampMs is not null) _heldWalkFlag = true;
         var accepted = walk.Outcome == HeroRequestOutcome.Done;
