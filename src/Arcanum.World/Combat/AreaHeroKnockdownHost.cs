@@ -162,7 +162,11 @@ public sealed class AreaHeroKnockdownHost
     /// </summary>
     public bool LosesStun()
     {
-        if (_live.Session is not { } session || !session.Rules.Combat.RefusedGetUpStands || session.QueryHeroLife()?.Status is not { IsDead: false, IsUnconscious: false } status
+        if (_live.Session is not { } session || !session.Rules.Combat.RefusedGetUpStands
+            // A goal's step can come before the first Tick after a load or on a new map: the fall is the old hero's until that Tick rebases it.
+            || _for.Session != session.Version.Owner || _for.Generation != _live.Body?.Generation
+            // As in Tick, a hero the place alone reads as dead counts as alive.
+            || session.QueryHeroLife()?.Status is not { IsUnconscious: false } status || status is { IsDead: true, DeadOnlyHere: false }
             || _knockdown.Stage is not (AreaKnockdownStage.Falling or AreaKnockdownStage.Down)) return false;
         var lost = _lainMs is null;
         _lainMs = null;
