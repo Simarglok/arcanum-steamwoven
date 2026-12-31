@@ -144,7 +144,7 @@ public partial class AreaReadingPanel : CanvasLayer
         _previous.Disabled = !view.HasPrevious; _next.Disabled = !view.HasNext;
         _header.Text = $"{title} | {view.Subtype} | background art {(view.BackgroundArt < 0 ? "none" : view.BackgroundArt)}, frame art {WrittenTexts.FrameArt}"
             + (book ? $" | spread {view.Spread + 1}/{view.Spreads}" : "");
-        foreach (var child in _masthead.GetChildren()) { _masthead.RemoveChild(child); child.QueueFree(); }
+        foreach (var child in _masthead.ChildList()) { _masthead.RemoveChild(child); child.QueueFree(); }
         var factor = AreaGameBarPanel.ScreenFactor(GetViewport().GetVisibleRect().Size);
         for (var i = 0; i < view.Header.Count; i++)
         {

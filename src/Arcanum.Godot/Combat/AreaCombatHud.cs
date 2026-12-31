@@ -189,7 +189,7 @@ public partial class AreaCombatHud : CanvasLayer
         if (key != _rowsKey)
         {
             _rowsKey = key;
-            foreach (var child in _rows.GetChildren()) { _rows.RemoveChild(child); child.QueueFree(); }
+            foreach (var child in _rows.ChildList()) { _rows.RemoveChild(child); child.QueueFree(); }
             if (view.Rows is { } rows)
             {
                 AddRow($"Round {view.Round}", false);

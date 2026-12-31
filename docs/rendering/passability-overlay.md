@@ -111,12 +111,12 @@ last attempted step (`from->to direction coverage/disposition reason`) and the l
   cases (Open, fill, edge-only and asymmetric, Unknown, Outside/context mismatch, chart
   boundary, missing neighbour, budget/cache, authority failure, replacement) and the
   production AREA assessor on the public strict fixture.
-- Godot self-test `ARC-RENDER-008 overlay matrix PASS` (WORLD synthetic) and the AREA
-  grid probe (`mode=area`): OFF at launch and zero assessment while OFF; F3
+- Godot self-test `ARC-RENDER-008 overlay matrix PASS` (WORLD synthetic, and `mode=area` in the
+  stage `AreaGrid`): OFF at launch and zero assessment while OFF; F3
   inert; click/controller/keyboard single toggles; display-only invariants; literal
   blocked/open/outside classes; rasters (graphical) for red fill (exact blend), untouched
   Open cell, gray hatch and a directed red mark at zoom 0.5/1/2 and 1280x800/2560x1440,
-  HUD pixels unchanged; Fit keeps classes; equal movement traces ON vs OFF;
+  HUD pixels unchanged; Fit keeps classes; equal movement traces ON vs OFF (WORLD);
   `ARC-RENDER-008 overlay invalidation PASS` (republish rebinds, failure drops cells).
 - Original data, inside the WORLD and AREA native observations:
   `ARC-RENDER-008 original overlay PASS` with the matched Open `(6,1)->(7,1)`, Blocked

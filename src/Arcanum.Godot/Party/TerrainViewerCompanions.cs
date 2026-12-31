@@ -32,6 +32,9 @@ public partial class TerrainViewerApp
     // ARC-SCRIPT-3530: the companions as the use-script host reads them, built once per group: a script asks for them for every object it places.
     private IReadOnlyList<AreaScriptCompanion> ScriptCompanions() => CompanionBodies.ScriptRows();
 
+    // The others go on from where they stand: a group built again starts each companion on its recorded cell.
+    private void RebindAreaCompanions(string why) { RecordAreaCompanions(why); BindAreaCompanions(); }
+
     /// <summary>Rebuilds the companions of the shown map from the session (placement and standing), at the PC's time.</summary>
     private protected void BindAreaCompanions()
     {
@@ -103,8 +106,7 @@ public partial class TerrainViewerApp
     {
         if (_rebuildingOnDeath || !CompanionBodies.DeathsChanged(session, new(CurrentAreaMap), c => CompanionFallen(session, c), InventoryActive ? SpeakerDead : null)) return;
         _rebuildingOnDeath = true;
-        // The others go on from where they stand: the new group starts each companion on its recorded cell.
-        try { RecordAreaCompanions("a companion died or was raised"); BindAreaCompanions(); }
+        try { RebindAreaCompanions("a companion died or was raised"); }
         finally { _rebuildingOnDeath = false; }
         CompanionBodies.BuiltForDeaths(session, c => CompanionFallen(session, c));
     }
@@ -252,18 +254,17 @@ public partial class TerrainViewerApp
         return false;
     }
 
-    // ARC-SCRIPT-4119: a companion a script destroyed leaves the group, its body and its portrait with it; the others keep where they stand.
-    private void SyncDestroyedCompanions(GameSessionOwner session)
+    // ARC-SCRIPT-4119: a companion a script destroyed leaves the group, its body and its portrait with it, and one that stood outside the loaded window comes back to it; the others keep where they stand.
+    private void SyncDestroyedCompanions(GameSessionOwner session, IGridSession grid, SimulationTime frontier)
     {
-        if (_readyMapName is null || _areaCompanions is not { } group || !group.HoldsDestroyed(session)) return;
-        RecordAreaCompanions("a companion was destroyed");
-        BindAreaCompanions();
+        if (_readyMapName is null || grid is not AreaGridSession pc || !CompanionBodies.RosterChanged(session, pc.State, frontier)) return;
+        RebindAreaCompanions("a companion was destroyed or came back");
     }
 
     /// <summary>One frame after the PC's advance to <paramref name="frontier"/>: every following companion drives to it.</summary>
     private void DriveAreaCompanions(IGridSession session, SimulationTime frontier)
     {
-        if (_areaSession is { } created) { SyncCreatedCompanions(created); SyncLedMapNpcCompanions(created); SyncDestroyedCompanions(created); }
+        if (_areaSession is { } created) { SyncCreatedCompanions(created); SyncLedMapNpcCompanions(created); SyncDestroyedCompanions(created, session, frontier); }
         if (_areaCompanions is null || _areaSession is not { } owner || session is not AreaGridSession pc) return;
         // ARC-COMBAT-020 / ARC-SCRIPT-4298 / ARC-SCRIPT-4328: the drive (in a round only the companions the AI holds), the tiles its steps entered and the loyalty pass are the shared AreaCompanionBodies'
         // (the headless quest kit calls it too); the logs, the notice, the tile scripts and traps are this side's.

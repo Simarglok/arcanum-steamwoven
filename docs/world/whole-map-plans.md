@@ -400,8 +400,12 @@ work as in a window of the main map, and the load does not grow with the forest.
 - **A teleport on the same map** whose arrival is outside the loaded window loads the window around the arrival (`AreaMapTransfer.BeyondWindow`, `AreaMapChange.Land`), as a landing does.
   The followers who travel run the arrival cell's script as the hero does (on a landing of the main map too), and a fade-in waits for the window.
   An NPC a script sends there is recorded there and stands there when a window holds the place.
+- **A companion a script sends there alone** (`AreaCompanionGroup.SendBeyond`, [#6822](https://github.com/Simarglok/arcanum-steamwoven/issues/6822), the main map too) is recorded on the cell as its companion cell (`npc.cell`, no
+  save schema change) and leaves the group: no body, portrait or light in the shown window. He is a follower as before. `AreaCompanionsBeyond` brings him back as one left behind
+  ([STF2](../research/ledger/scripts.md#script-teleport-of-a-follower-arc-script-4278), CX9): more than 30 tiles away, not waiting, able to act and outside a round he is stood on the hero's tile, in Original at his AI pass
+  (up to 5 seconds), in Steamwoven at once (`FollowWaitsForAiPass`). One who waits stays and stands there when a window holds the place. A hero who changes place takes him along; a save keeps the place.
 - **Saves** hold no sign of how the map was loaded, so one made while K'na Tha loaded whole opens in the window around the hero.
-- **Not ready.** The inventory, barter, loot and dialog windows close on such a teleport, as on a change of map (the original keeps them on the same map); the menu and the save list stay. A companion a script sends alone to a place outside the window stays where it is ([#6822](https://github.com/Simarglok/arcanum-steamwoven/issues/6822)). Seen from far (zoomed out) the parts of the map outside the 3×3 sectors are the flat
+- **Not ready.** The inventory, barter, loot and dialog windows close on such a teleport, as on a change of map (the original keeps them on the same map); the menu and the save list stay. Seen from far (zoomed out) the parts of the map outside the 3×3 sectors are the flat
   [terrain overview](../rendering/area-map-mode.md#the-main-world-map-arc-render-024), as on the main map.
 - **Tests:** `AreaWindowPlanTests.A_map_opens_as_a_window_when_two_open_cells_face_each_other_over_the_border_of_its_own_sectors` (synthetic), `QuestScenarioGeneratedSectorsRealDataTests` (the walk
-  out and back on both maps, the end of the map, teleports) and `TemplateSectorPlantsOriginalTests` (the script on entry).
+  out and back on both maps, the end of the map, teleports of the hero, an NPC and a follower) and `TemplateSectorPlantsOriginalTests` (the script on entry).

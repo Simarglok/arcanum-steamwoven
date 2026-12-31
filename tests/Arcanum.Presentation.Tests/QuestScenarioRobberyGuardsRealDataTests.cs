@@ -50,7 +50,8 @@ public sealed class QuestScenarioRobberyGuardsRealDataTests
     }
 
     /// <summary>
-    /// Under Steamwoven rules no guard turns on the party, whoever is in it. With the first seed a townsman runs from Virgil, as in the issue. The test asks for nothing the rolls decide:
+    /// Under Steamwoven rules no guard turns on the party, whoever is in it. Whether a townsman runs from one of them is the luck of the rolls; the scene with one who does is
+    /// <c>With_a_frightened_townsman_the_guards_of_the_original_turn_on_Virgil</c>. The test asks for nothing the rolls decide:
     /// the Original rules keep the guards' attack, which comes with few seeds (counted in the ledger), so it is not asked here.
     /// </summary>
     [TestMethod, TestCategory("RealData")]

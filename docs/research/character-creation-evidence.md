@@ -163,10 +163,10 @@ document.
   advance (0x5480C0)).
 - **Shop.** Opening it calls `item_generate_inventory(pc)`: it destroys the
   PC's whole inventory, applies the background's money and items, and if no
-  item sits in the armor slot it creates clothes by gender and armor size
-  (falling back to a jacket if they cannot be worn). Background items go to
-  free pack slots, so the armor slot is in practice always empty here and
-  clothes are always made (inferred). It then adds crude lockpicks if the PC
+  item of the inventory is body armor it creates clothes by gender and armor
+  size (falling back to a jacket if they cannot be worn). The test asks for the
+  item's kind, not its place, so a background that gives body armor gets no
+  clothes ([R6848-5](ledger/ARC-RES-6848.md)). It then adds crude lockpicks if the PC
   has pick-locks points and bandages if it has heal points. Then, if the map list has
   a `SHOPPING_MAP`, it flags the new game and opens barter with the first NPC
   found on the current map (with no NPC it starts at once)

@@ -97,7 +97,7 @@ before the game starts, and the AI does it for NPCs. `EquipmentChoice` holds the
 
 | Rule | Value |
 | --- | --- |
-| Worth (`Worth`, `Identified`) | an unidentified magickal item (complexity > 0 without the identified flag) 300; else the stored worth, at least 2 |
+| Worth (`Worth`, `Identified`) | an unidentified magickal item (complexity > 0 without the identified flag, stored or marked by the session) 300; else the stored worth, at least 2 |
 | Thrown damage (`ThrownDamage`) | a throwable weapon its own ranges; anything else normal `(weight + 99) / 100 .. (weight + 49) / 50` from the caller's weight |
 | Weapon score (`WeaponScore`) | null without the ammunition for one use; else the sum over the five types of the average of the wielder's damage range (`AttackRules.WeaponDamageRange`: melee DamageBonus, magic adjustments, caps), times the attack effectiveness of the weapon's skill / 100; a skill at level 0 other than melee, or an effectiveness of 0, counts −1 |
 | Choice (`ChooseBest`) | weapon slot: the eligible weapon with the highest score, a tie to the later candidate (the original compares object handles, which the session has not; candidates come in creation order); with a target the best weapon that reaches it wins; other slots: the eligible item worn nowhere with a strictly higher worth than the kept item and every earlier one |
@@ -116,11 +116,12 @@ mismatched facts, a callback that moved the session. Over the shown map's script
 with item spells is wielded with its mark and its wear spells, and a marked one leaves its slot after its unwear, as in the original (0x464AE0, 0x464C80;
 [R6351-1](../research/ledger/ARC-MAGIC-6351.md)). **Project policy** without the hosts: a chosen item with a move script (no script host) or with item spells (no
 executors, or ones that do not know the item) is not wielded, its step names it and the call goes on; without a script host the slot keeps what it
-held when the call began (a failing item taken off at the start goes back on). The two starts of a new game run before either host exists.
+held when the call began (a failing item taken off at the start goes back on). A pre-made hero's start and a new character's
+start without a shop run before either host exists; the start from the opening shop has the shop's script host and no executors.
 
-ARC-UI-036: `GameSessionOwner.WieldStartBest(expected, items, artCheck, insertCheck)` is the new character's start (the original's
+ARC-UI-036: `GameSessionOwner.WieldStartBest(expected, items, artCheck, insertCheck, scripts)` is the new character's start (the original's
 menu close 0x5412E0 with the best-items flag, [ledger OS5](../research/ledger/character.md#opening-shop-arc-ui-036)): the same plan,
-refusals, policy and single revision, but only the weapon slot (1004) and then the body-armour slot (1006), each only when it is
+refusals and policy (a single revision without a script host, one move at a time with one), but only the weapon slot (1004) and then the body-armour slot (1006), each only when it is
 empty. `GameSessionOwner.CheckHeroWear(item, slot, artCheck)` answers the wear rules above for an item the hero need not hold, with the hero's
 worn items (the opening shop's kit asks it for the clothes it made, OS3).
 

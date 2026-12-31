@@ -116,7 +116,7 @@ public static partial class TerrainViewerSelfTest
             var hd = await Capture();
             Counts("nearest", candidates);
             if (canvas.HdResidentCount != candidates) throw new InvalidOperationException("HD_SELFTEST_RESIDENT:" + canvas.HdResidentCount);
-            var items = canvas.GetChildren().OfType<AreaDrawItem>().Where(item => item.Visible).ToArray();
+            var items = canvas.ChildList().OfType<AreaDrawItem>().Where(item => item.Visible).ToArray();
             // Every visible character/object item of the last view binds an HD texture of exactly N·w × N·h.
             if (items.Length == 0 || items.Any(item => item.HdScale != 4 || item.FrameTexture!.GetWidth() % 4 != 0 || item.FrameTexture.GetHeight() % 4 != 0))
                 throw new InvalidOperationException("HD_SELFTEST_ITEMS");

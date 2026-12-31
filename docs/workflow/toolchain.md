@@ -600,7 +600,8 @@ a budget or a regression gate. Other optimisations are shown with it: run before
   120 s, the change, the maximum and the largest rise) and fails when a counter grew past its allowance (`ViewerSoakLimits` in
   `src/Arcanum.Presentation/ViewerSoak.cs`: live .NET heap 19 MiB, Godot static memory 2 MiB, video memory 12 MiB, working set 190 MiB, objects,
   resources, nodes and orphan nodes 2, threads 8, open files 4; derived from a measured run, [soak
-  allowances](mac-crash-forensics.md#soak-allowances-arc-dev-2734); the texture counter is not judged, #3333). Limits: the counters of this stage are read
+  allowances](mac-crash-forensics.md#soak-allowances-arc-dev-2734); the texture counter is not judged, #3333; video memory is judged on its
+  [floors of 90 s](mac-crash-forensics.md#video-memory-between-two-levels-arc-dev-6403)). Limits: the counters of this stage are read
   once a cycle, after the two map loads, so what a window move retains only until the next map unload is not seen here, and the AI host is off, as in
   every native smoke; `soak-moves` covers both. The zone runs only when named: a
   diff never selects it and `complete` (the daily build) leaves it out. A headless run prints `NONE`. The viewer's own log carries the resource line
@@ -2035,7 +2036,8 @@ python3 -B tools/docs_check.py
 `tools/docs_check.py` (ARC-DEV-406) needs only Python and the tracked files: it fails on a relative Markdown link whose file
 or heading does not exist, on a `docs/...` path that code, tests, tables or a page name and that does not exist, and on a page
 under `docs/` that no page links to or that has no text (ARC-DEV-6508), and on a row of the [owner checks](owner-checks.md) with a bad step id, a missing column or an
-unknown status (ARC-DEV-2186); `--self-test` runs it on a synthetic tree. A change that moves, renames or deletes a
+unknown status (ARC-DEV-2186), and on a line of a page that names the source reconstruction, by the list the root test
+`NoTrackedFileNamesTheReconstruction` reads too (`tools/reconstruction_names.json`, ARC-DEV-6831); `--self-test` runs it on a synthetic tree. A change that moves, renames or deletes a
 page runs it and fixes every finding in the same PR.
 
 The `OriginalExe` tests are part of the solution run and stay inconclusive without
@@ -3309,8 +3311,8 @@ the exact semantics.
 | Switch | Value | Read in | Effect |
 | --- | --- | --- | --- |
 | `ARC_AREA_*_CAPTURE` and `ARC_*_CAPTURE` (the smoke captures listed below) | a path (file, prefix or folder as the smoke part says) | the smoke part named in its comment | the smoke part saves its screenshot there; ignored paths only, the pictures are never committed |
-| `ARC_AREA_*_PROBE` | `1` | `TerrainViewerSelfTest.cs` | an extra self-test probe: `ADMISSION`, `COMPOSITION`, `INDEX`, `NEAREST`, `OWNER`, `STABILITY`; `ARC_WORLD_MAIN_SETTINGS_PROBE` the same for the main settings |
-| `ARC_AREA_REPORT`, `ARC_AREA_GRID_REPORT`, `ARC_DEFERRED_CALL_REPORT`, `ARC_DESTROY_PATH_REPORT`, `ARC_DESTROY_POINT_REPORT`, `ARC_FOLLOWER_TELEPORT_REPORT`, `ARC_GROUP_FOCUS_REPORT`, `ARC_HELD_STATE_REPORT` | a file path | the area index/admission/grid tests and the real-data census tests (`tests/Arcanum.World.Tests`) | the test writes its census or report there |
+| `ARC_AREA_*_PROBE` | `1` | `TerrainViewerSelfTest.cs` | an extra self-test probe: `ADMISSION`, `COMPOSITION`, `GRID` (the stage `AreaGrid` alone; every self-test runs it), `INDEX`, `NEAREST`, `OWNER`, `STABILITY`; `ARC_WORLD_MAIN_SETTINGS_PROBE` the same for the main settings |
+| `ARC_AREA_REPORT`, `ARC_DEFERRED_CALL_REPORT`, `ARC_DESTROY_PATH_REPORT`, `ARC_DESTROY_POINT_REPORT`, `ARC_FOLLOWER_TELEPORT_REPORT`, `ARC_GROUP_FOCUS_REPORT`, `ARC_HELD_STATE_REPORT` | a file path | the area index/admission tests and the real-data census tests (`tests/Arcanum.World.Tests`) | the test writes its census or report there |
 | `ARC_BUG_REPORT_CAPTURE` | a folder | `TerrainViewerBugReportSmokeParts.cs` | the bug-report smoke recursively copies the whole written report into it, overwriting files (the run's own folder is deleted at exit) |
 | `ARC_SAVE_HD_VERIFY` | `1` (with `ARC_HD_PACK`) | save list and main menu smoke parts | the save window's part runs with the HD interface on, never persisted; `tools/local_dev/smoke.py` sets it itself in the complete HD checks (`HD_SWITCHES`) |
 | `ARC_SMOKE_THROW_SEED` | an unsigned integer | `TerrainViewerAttackSmoke.cs` | the throw smoke's random seed instead of its fixed one |

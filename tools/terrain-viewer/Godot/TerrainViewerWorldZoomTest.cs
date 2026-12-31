@@ -105,9 +105,9 @@ public partial class ViewerToolsApp
         var actorPosition=_worldActor.State.Position; var settings=_worldSettings;
         var zoomControl=_worldPanel!.GetNodeOrNull<SpinBox>("WorldZoom") ?? _worldPanel.FindChild("WorldZoom",true,false) as SpinBox;
         Require(zoomControl is not null,"zoom editor");
-        var buttons=_worldPanel.FindChildren("*","Button",true,false).OfType<Button>().ToArray();
+        var buttons=_worldPanel.Descendants<Button>().ToArray();
         var close=buttons.Single(b=>b.Text.StartsWith("Close",StringComparison.Ordinal));
-        var scroll=_worldPanel.FindChildren("*","ScrollContainer",true,false).OfType<ScrollContainer>().Single();
+        var scroll=_worldPanel.Descendants<ScrollContainer>().Single();
         var operations=0; void Count(double _) => operations++;
         _worldPanel.ZoomRequested+=Count;
         async Task Click(Control control)

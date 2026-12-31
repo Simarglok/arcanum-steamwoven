@@ -40,6 +40,8 @@ public sealed class AreaCompanionTests
 
     internal static AreaCompanionTemplate SyntheticTemplate() => Templates(Load()).Single();
 
+    internal static (AreaStepSnapshot Steps, AreaCompanionTemplate Template) SyntheticGround() => Load() is var f ? (f.Steps, Templates(f).Single()) : default;
+
     private static AreaStepAssessment Assess(AreaStepSnapshot steps, CellCoord from, NeighborDirection direction) =>
         steps.Assess(steps.Request(AreaGridSession.Cell(from), AreaGridSession.Cell(RoutePlanner.Neighbor(from, direction)), GridReplayDirection(direction)));
 

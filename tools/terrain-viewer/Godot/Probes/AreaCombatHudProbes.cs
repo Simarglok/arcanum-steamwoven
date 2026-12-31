@@ -38,7 +38,7 @@ internal static class AreaCombatHudProbes
 
     internal static bool ListShownForSelfTest(this AreaCombatHud self) => self._list.Visible;
 
-    internal static IReadOnlyList<string> RowTextsForSelfTest(this AreaCombatHud self) => self._rows.GetChildren().OfType<AreaArtLabel>().Select(l => l.Text).ToArray();
+    internal static IReadOnlyList<string> RowTextsForSelfTest(this AreaCombatHud self) => self._rows.ChildList().OfType<AreaArtLabel>().Select(l => l.Text).ToArray();
 
     internal static bool ShownForSelfTest(this AreaCombatHud self) => self.Visible;
 

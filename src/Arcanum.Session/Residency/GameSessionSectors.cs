@@ -56,7 +56,7 @@ public sealed partial class GameSessionOwner
     /// empty eviction history (the original clears it at every map close but a game load's, CX6), except that the history a restore left for this
     /// map (schema 68, ARC-DEV-106, <see cref="SessionResidencyState"/>) goes into the new cache and is taken out of the session's keeping; one
     /// longer than the cache's own bound (twice its slot count) keeps its newest records, as a free drops the oldest. Derived data apart from that history: no
-    /// revision, dropped with the residency (a close, the hero's map change, a restore).
+    /// revision, dropped with the residency (a close, the hero's map change, a restore). One revision when AI ticks a load brought back end with it (ledger R6846-5).
     /// </summary>
     public SectorsOpenStatus OpenSectors(SessionMapId map, SectorMapExtent extent, SectorCacheLimits? limits = null)
     {
@@ -80,6 +80,7 @@ public sealed partial class GameSessionOwner
         if (opened.Failure != SectorCacheFailure.None) return SectorsOpenStatus.InvalidExtent;
         _sectors = new(map, opened.State, ImmutableDictionary<long, int>.Empty);
         if (claim) _pendingHistory = null;
+        if (_revision < long.MaxValue && TicksWithoutSector.End(_events, map, PcLeads, npc => QueryObjectFlags(npc).CritterSet)) Revise();
         return SectorsOpenStatus.Open;
     }
 

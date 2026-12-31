@@ -59,6 +59,7 @@ public partial class TerrainViewerApp : Node
         Arcanum.Scripting.Scr.ScrEngineThread.BindCurrent();
         // ARC-DEV-051: the bug report's 120 s log is filled from the first line on.
         BugReportLogger.Install();
+        ConnectedPads.Watch();
         // ARC-SCRIPT-3555: one log line per new entry of the run-time record of script refusals (the Ctrl+B report carries the whole record).
         Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Added -= LogScriptRefusal;
         Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Added += LogScriptRefusal;
@@ -567,6 +568,7 @@ public partial class TerrainViewerApp : Node
         // ARC-DEV-032: the main app (not a self-test's child) removes the automated run's own folder after its last save.
         if (!SelfTestBootstrap) ViewerAutomatedStorage.Delete();
         if (!SelfTestBootstrap) BugReportLogger.Remove();
+        if (_mainScene || !SelfTestBootstrap) ConnectedPads.Stop(); // a settings test of the main app turns the flag on later
         // ARC-DEV-3304: last, after everything above let go of its engine objects.
         if (_mainScene) ViewerEngineTeardown.Run();
     }

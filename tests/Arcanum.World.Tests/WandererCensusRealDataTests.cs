@@ -16,7 +16,7 @@ public sealed class WandererCensusRealDataTests
 {
     private sealed class Counts
     {
-        public int Routes, Wanders, InDark, Both, WithStandpoint, OnBed, RefusedSectors;
+        public int Routes, Wanders, InDark, Both, WithStandpoint, OnBed, RefusedSectors, NoPlace;
         /// <summary>Wanderers by the sector of their night standpoint and kind (plain only, dark only, both).</summary>
         public readonly SortedDictionary<(long X, long Y, string Kind), int> PerSector = [];
     }
@@ -41,11 +41,13 @@ public sealed class WandererCensusRealDataTests
                 foreach (var pair in one.PerSector) Console.WriteLine($"ARC-AI-1443 main sector={pair.Key.X},{pair.Key.Y} kind={pair.Key.Kind} n={pair.Value}");
             Console.WriteLine($"ARC-AI-1443 map {map.Name}: routes={one.Routes} wanders={one.Wanders} in-dark={one.InDark} both={one.Both} with-standpoint={one.WithStandpoint} on-bed={one.OnBed} refused-sectors={one.RefusedSectors}");
             if (map.SectorFiles.Count > AreaMapPlans.MaxSectorFiles) main = one;
-            total.Routes += one.Routes; total.Wanders += one.Wanders; total.InDark += one.InDark; total.Both += one.Both; total.WithStandpoint += one.WithStandpoint; total.OnBed += one.OnBed; total.RefusedSectors += one.RefusedSectors;
+            total.Routes += one.Routes; total.Wanders += one.Wanders; total.InDark += one.InDark; total.Both += one.Both; total.WithStandpoint += one.WithStandpoint; total.OnBed += one.OnBed; total.RefusedSectors += one.RefusedSectors; total.NoPlace += one.NoPlace;
         }
         Console.WriteLine($"ARC-AI-1443 total: routes={total.Routes} wanders={total.Wanders} in-dark={total.InDark} both={total.Both} with-standpoint={total.WithStandpoint} on-bed={total.OnBed} refused-sectors={total.RefusedSectors}");
         Assert.IsNotNull(main, "the main world map was not read");
         Assert.AreEqual(0, total.RefusedSectors, "a sector file was refused: the census would be short");
+        Console.WriteLine($"ARC-WORLD-6844 without a day or night standpoint: total={total.NoPlace} main={main.NoPlace}");
+        Assert.AreEqual((0, 0), (total.NoPlace, main.NoPlace), "every NPC row stores both standpoints (ledger R6844-2)");
         Assert.AreEqual((RoutesTotal, WandersTotal, InDarkTotal, BothTotal, WithStandpointTotal, OnBedTotal), (total.Routes, total.Wanders, total.InDark, total.Both, total.WithStandpoint, total.OnBed), "the wanderer census of the installed data changed");
         Assert.AreEqual((MainRoutes, MainWanders, MainInDark, MainBoth, MainWithStandpoint, MainOnBed), (main.Routes, main.Wanders, main.InDark, main.Both, main.WithStandpoint, main.OnBed), "the main map's wanderer census changed");
     }
@@ -84,6 +86,8 @@ public sealed class WandererCensusRealDataTests
         {
             if (AreaNpcRouteReader.Read(Row(item, Effective)) is not { Status: AreaNpcRouteStatus.Ready, Route: { } route }) continue;
             census.Routes++;
+            // The forced step would put such an NPC on the map's corner (ledger R6844-2).
+            if (route.StandpointDay is { X: 0, Y: 0 } || route.StandpointNight is { X: 0, Y: 0 }) census.NoPlace++;
             var wanders = (route.NpcFlags & 0x1000) != 0; var dark = (route.NpcFlags & 0x2000) != 0;
             if (!wanders && !dark) continue;
             if (wanders) census.Wanders++; if (dark) census.InDark++; if (wanders && dark) census.Both++;

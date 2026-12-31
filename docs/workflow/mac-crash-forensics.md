@@ -180,6 +180,34 @@ goal before the move after it had begun) showed the same ranges for these counte
 each counter's `rise` from the `ARC-DEV-2279 soak summary` line, put it into `ViewerSoakLimits.Allowances` (the number `FromRise` is given)
 and replace this table; `ViewerSoakTests` pins the results.
 
+### Video memory between two levels (ARC-DEV-6403)
+
+On 2026-12-27 the `soak` stage failed with "video grew by 29868032" in a run that drew at 400 to 990 fps in most cycles. Its video memory went
+between 140 and 168.5 MiB from the third cycle to the last and did not rise; the first reading after the warm-up stood on the lower level, the last
+on the upper. The repeat at about 100 fps stood at 140 MiB.
+
+**The cause of the step is not known.** It was thought to be two more screen buffers of 2560 x 1440, but that is the monitor: the stage's window is
+1280 x 800, about 4 MiB a buffer. A trial of 2026-12-31 (4 minutes, display sync switched every second cycle) read 141.5 to 145.7 MiB with sync
+on and off alike, at about 100 fps, and never the step. So no size of step is excused.
+
+`ViewerSoakLimits.VideoGrowth` compares **floors** instead of two single readings: the least reading of the first 90 s after the warm-up with that of
+the last 90 s, against the same 12 MiB. In the failed run the lower level stayed away for at most about 80 s.
+
+| Series after the warm-up (default 6 minutes, a cycle of 13 s) | Verdict |
+| --- | --- |
+| two levels of any distance in any order, the lower one seen in the last 90 s | pass |
+| a level that rises once for a while and falls again | pass |
+| a steady leak of 1.5 MiB or more a cycle, also under two levels of which the lower one returns at least every fifth cycle | fail |
+| a step of more than 12 MiB that stays, seen in the whole of the last 90 s | fail |
+
+A step that stays cannot be told from a leak of that size, so it fails; a run that moves to the upper level for its last 90 s would be a false red.
+The cycle lines show which it is: run the stage again, longer. What the check does not see: growth that has not added 12 MiB by 90 s before the end,
+so in the default 6 minutes a steady leak below about 5 MiB a minute (it was 3; a longer run, `ARC_SOAK_STAGE_MINUTES`, narrows it), and growth up
+to the distance of the levels plus the 12 MiB when the first 90 s stand wholly on the upper one, less of it when the lower level comes late in them.
+A run of 4 minutes, the shortest, keeps about 120 s after the warm-up, so its two floors lie only about 30 s apart: it sees no leak below about 24
+MiB a minute and no step in its last 90 s. Use 6 minutes or more to judge video memory. The other counters are judged as before, and `soak-moves` keeps
+its own floors of 60 s.
+
 ### Soak of window moves (ARC-DEV-3845)
 
 The `soak` stage reads its counters after two whole map loads, so what a map unload frees is never judged, and it runs without the AI host.
@@ -448,6 +476,41 @@ agent checks while the game is open) is [#3496](https://github.com/Simarglok/arc
   kernel function.
 - Mitigation to decide (owner): hold shell-heavy agent work (Claude Code and Codex threads) while the owner plays, not only the
   queue's own runs; the queue's playing mode covers only our queue (#3115 AC3, open).
+
+## A crash in Array::size (ARC-DEV-6801)
+
+One smoke process ended by SIGBUS on 2026-12-31 at 01:47, 5 s after its start, while `tarant sewers-02` loaded. The report fits a
+known fault of Godot 4.7.2 .NET that a call of ours ran into; no other kept Godot report on this Mac (2026-12-24 to 2026-12-31) holds
+its two frames.
+
+- **The two engine frames**, read from the arm64 code of the installed editor (the run used the editor, not the release template;
+  same image UUID as in the report) against the public 4.7.2 source: 0x4afb054 is the first instruction of `Array::size()`, called
+  from 0x133c820 in `godotsharp_array_size`, the last entry (237th) of the table of calls the C# side is given.
+- **The fault.** C# `Array.Count` passes that function the address of a field of the managed wrapper and does not pin it. During the
+  call the garbage collector may move the wrapper. The report fits it: the address read is the argument itself, in a region of
+  memory with no access rights, right after a region that has them, as the collector leaves memory it gave back. The move
+  itself is inferred: the report shows no collection.
+- **Our call:** `AreaFollowerPortraits.RedrawTextures`, a `foreach` over `FindChildren`, from the panel's `_Ready` (`Place`,
+  `PlaceMenu`) when the viewer adds the panel. The report has no managed names. One ordinary run of the same process with
+  .NET's method map gave them: the methods lie in the order of their first call, and after one common shift ten of the 13
+  managed frames between the two engine calls fall inside that chain, from the panel's `InvokeGodotClassMethod` to the native call. The other three lie
+  in other areas of memory and are not named.
+- **Upstream:** [godot#124016](https://github.com/godotengine/godot/issues/124016), open, the same function;
+  [godot#125385](https://github.com/godotengine/godot/issues/125385), closed for its form, explains the mechanism. Godot 4.8 no longer calls
+  the engine for the count ([godot#121334](https://github.com/godotengine/godot/pull/121334)). The release of `Array`, `Dictionary`, `StringName`, `NodePath` and `Variant`
+  passes such a pointer too, writes through it and is not repaired in 4.8. That fits the crashes on the finalizer thread
+  ([#2680](https://github.com/Simarglok/arcanum-steamwoven/issues/2680)), which is a hypothesis: none of those was read this way.
+- **What we avoid.** `Count` is what fails, and with it every `foreach`, LINQ call, index, `Contains` and `IndexOf` of an `Array`. `Dictionary` and
+  the array's `Add`, `Clear`, `Max` pass the engine a copy on the stack and are safe
+  from the move; the typed `Array<T>.Max` never releases the entry it is given, so ask the untyped array. The client and the smoke and test code walk nodes with `ChildNodes`
+  (`ChildList`, `Descendants`), which makes no engine array. The connected pads, which the world asks for in every frame, are kept in `ConnectedPads`: read once
+  at the start, then changed by the engine's connection signal. The HD font reader (`AreaHdFontRaster.Shape`) takes the one glyph out of
+  `ShapedTextGetGlyphs` with `Max`, after `ShapedTextGetGlyphCount` said there is one ([#6845](https://github.com/Simarglok/arcanum-steamwoven/issues/6845)).
+- **What is left.** One count of the pads at the start, and in the self-test the engine's own lists the client's are held against and the number of a signal's
+  connections. `GodotArrayReadTests` names each and fails on a new `GetChildren`, `FindChildren` or another method of its list in `src/Arcanum.Godot` and `tools/terrain-viewer`.
+- **Reading such a report again.** Set `DOTNET_PerfMapEnabled=3` and `DOTNET_PerfMapJitDumpPath=FOLDER` in the shell before the smoke command
+  (`--env` takes upper-case names only); `perf-PID.map` then lists each method's address and size. Compare distances between
+  frames, not addresses. It works for methods called for the first time shortly before the crash.
 
 ## How to read the next incident
 

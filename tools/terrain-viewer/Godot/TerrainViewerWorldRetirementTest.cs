@@ -195,11 +195,11 @@ public partial class ViewerToolsApp
         // and one live panel. Test the native HUD event, not a direct Toggle call.
         InitializeWorld(); var successorPanel = _worldPanel!; InitializeWorld();
         Require(_worldInitialized && Connections() == connectedCount && FocusConnections() == focusCount && ReferenceEquals(successorPanel, _worldPanel)
-            && !ReferenceEquals(retiredPanel, successorPanel) && GetChildren().OfType<DiagnosticInputSettingsPanel>().Count() == 1
+            && !ReferenceEquals(retiredPanel, successorPanel) && this.ChildList().OfType<DiagnosticInputSettingsPanel>().Count() == 1
             && !_worldGate.IsOpen && _worldPreferredZoom == 3,
             "reinitialization duplicated or lost ownership or bypassed quarantine");
         var settingsButton = _hud!.GetNode<VBoxContainer>("TerrainDiagnosticPanel/DiagnosticContents")
-            .GetChildren().OfType<Button>().Single(button => button.Text == "Diagnostic palette (Ctrl+Shift+F9)");
+            .ChildList().OfType<Button>().Single(button => button.Text == "Diagnostic palette (Ctrl+Shift+F9)");
         settingsButton.EmitSignal(BaseButton.SignalName.Pressed);
         Require(successorPanel.IsOpen, "reowned HUD settings subscription absent or duplicated");
         settingsButton.EmitSignal(BaseButton.SignalName.Pressed);

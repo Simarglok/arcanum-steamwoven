@@ -43,7 +43,7 @@ internal static class AreaFollowerPortraitsProbes
 
     /// <summary>ARC-UI-1786: the word an open menu's row draws, null when the row is not drawn (its message is missing).</summary>
     internal static string? MenuRowTextForSelfTest(this AreaFollowerPortraits self, FollowerMenuItem item) =>
-        self._menuRows.Where(row => row.Item == item).Select(row => row.Row.GetChildren().OfType<AreaArtLabel>().FirstOrDefault()?.Text).FirstOrDefault();
+        self._menuRows.Where(row => row.Item == item).Select(row => row.Row.ChildList().OfType<AreaArtLabel>().FirstOrDefault()?.Text).FirstOrDefault();
 
     /// <summary>ARC-UI-1736: a menu row's size in the menu's own pixels (FP8: 118 × 15).</summary>
     internal static Vector2? MenuRowSizeForSelfTest(this AreaFollowerPortraits self, FollowerMenuItem item) => self._menuRows.Where(row => row.Item == item).Select(row => (Vector2?)row.Row.Size).FirstOrDefault();

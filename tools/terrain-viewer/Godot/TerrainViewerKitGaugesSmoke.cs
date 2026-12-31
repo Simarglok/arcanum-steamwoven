@@ -81,14 +81,14 @@ public partial class ViewerToolsApp
                     gauges.Show(shown, panel, false, (null, -7000 - shown.Health));
                     AreaSourceProbe.On = true;
                     AreaSourceProbe.Clear();
-                    foreach (var gauge in new[] { gauges._health, gauges._fatigue }) { gauge.QueueRedraw(); foreach (var child in gauge.GetChildren()) ((CanvasItem)child).QueueRedraw(); }
+                    foreach (var gauge in new[] { gauges._health, gauges._fatigue }) { gauge.QueueRedraw(); foreach (var child in gauge.ChildList()) ((CanvasItem)child).QueueRedraw(); }
                     await frames(2);
                     foreach (var (gauge, liquid) in new[] { (gauges._health, shown.Poisoned ? AreaGameBarLayout.PoisonedVialArt : AreaGameBarLayout.HealthVialArt), (gauges._fatigue, AreaGameBarLayout.FatigueVialArt) })
                     {
                         require(gauge._fillArt is not null && gauge._emptyArt is not null && gauge.FillArt == liquid
                             && SteamwovenKitStore.PartOf(gauge._fillArt) == (kit ? KitGauges.Parts[liquid].Part : null) && SteamwovenKitStore.PartOf(gauge._emptyArt) == (kit ? KitGauges.Parts[AreaGameBarLayout.EmptyVialArt].Part : null),
                             $"[{tag}] the {gauge.Name} at {name} takes its liquid and its glass from {(kit ? "the kit" : "the arts' own frames")}");
-                        var notes = new[] { (CanvasItem)gauge }.Concat(gauge.GetChildren().OfType<CanvasItem>()).SelectMany(view => AreaSourceProbe.Of(view.GetCanvasItem()) ?? []).Where(note => note.Label.StartsWith("gauge.", StringComparison.Ordinal)).ToArray();
+                        var notes = new[] { (CanvasItem)gauge }.Concat(gauge.ChildList().OfType<CanvasItem>()).SelectMany(view => AreaSourceProbe.Of(view.GetCanvasItem()) ?? []).Where(note => note.Label.StartsWith("gauge.", StringComparison.Ordinal)).ToArray();
                         var filled = LifeBarRules.GaugeFill(shown.Fatigue, 100, LifeBarRules.GaugeHeight);
                         // The liquid's picture begins at its level, or in a still vial at the art's lip over it.
                         require(kit ? notes.Any(note => note.Label == KitGauges.Parts[liquid].Part && note.Rect.End.Y == LifeBarRules.GaugeHeight && note.Rect.Size.X == 28 && note.Rect.Size.Y >= filled - .5f && note.Rect.Size.Y <= filled + LifeBarRules.GaugeLip + .5f) : notes.Length == 0,

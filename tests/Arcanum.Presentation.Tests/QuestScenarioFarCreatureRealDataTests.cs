@@ -120,6 +120,7 @@ public sealed class QuestScenarioFarCreatureRealDataTests
     public void The_recorded_places_add_little_to_a_windows_load()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        const int LeastTurns = 5, MostTurns = 20;
         var launch = QuestWorld.Open(root, Map, CrashSite).Launch with { AreaMapArrival = new(CrashSite.X, CrashSite.Y) };
         using var stack = Arcanum.Data.Content.ContentStack.Open(Arcanum.Data.Content.ContentMountPlan.Discover(root).Plan!).Stack!;
         var catalog = WorldCatalog.Open(stack);
@@ -128,18 +129,24 @@ public sealed class QuestScenarioFarCreatureRealDataTests
         var guests = npcs.Where(npc => Math.Abs(npc.Cell.X - CrashSite.X) > 1000).Take(40).Select(npc => npc.Entity).ToHashSet(StringComparer.Ordinal);
         foreach (var (entity, cell) in npcs)
             Assert.AreEqual(GameSessionDisposition.Changed, session.RecordNpcPlace(session.Version, new(1), entity, guests.Contains(entity) ? CrashSite : cell, NeighborDirection.XPlus).Disposition);
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        for (var i = 0; i < 100; i++) _ = AreaRecordedPlaces.For(launch, session);
-        var ask = clock.Elapsed.TotalMilliseconds / 100;
-        (double Ms, AreaSnapshot Shown) Load(TerrainViewerArguments of)
-        {
-            var best = double.MaxValue; AreaSnapshot? shown = null;
-            for (var i = 0; i < 5; i++) { clock.Restart(); shown = AreaLoadOperation.Execute(1, of, default).Area!.Snapshot; best = Math.Min(best, clock.Elapsed.TotalMilliseconds); }
-            return (best, shown!);
-        }
-        var (plain, told) = (Load(launch), Load(AreaRecordedPlaces.For(launch, session)));
+        var clock = new System.Diagnostics.Stopwatch();
+        var ask = double.MaxValue; var with = launch;
+        for (var i = 0; i < 100; i++) { clock.Restart(); with = AreaRecordedPlaces.For(launch, session); ask = Math.Min(ask, clock.Elapsed.TotalMilliseconds); }
+        // The two loads take turns, so other work on the machine meets both, and the best of each counts. Each further turn only brings the two nearer to their own cost, so a busy machine gets more of them.
+        // The plain load comes last: a machine that falls quiet during a turn would else show the places' load quiet, the plain one still busy, and end the turns there.
+        (double Ms, AreaSnapshot Shown) plain = (double.MaxValue, null!), told = plain;
+        var turns = 0;
+        do { told = Load(with, told.Ms); plain = Load(launch, plain.Ms); } while (++turns < LeastTurns || turns < MostTurns && !Little());
         Assert.AreEqual(40, told.Shown.Objects.Count(o => guests.Contains(AreaUseScriptHost.EntityId(o))), "the far ones are in the window");
-        Console.WriteLine($"window load without places {plain.Ms:F0} ms, with {npcs.Length} places and 40 guests {told.Ms:F0} ms, rows {plain.Shown.Objects.Count}/{told.Shown.Objects.Count}; asking the session {ask:F2} ms");
-        Assert.IsTrue(ask < 20 && told.Ms < plain.Ms * 1.5 + 50, $"{plain.Ms} {told.Ms} {ask}");
+        Console.WriteLine($"window load without places {plain.Ms:F0} ms, with {npcs.Length} places and 40 guests {told.Ms:F0} ms, rows {plain.Shown.Objects.Count}/{told.Shown.Objects.Count}, {turns} turns; asking the session {ask:F2} ms");
+        Assert.IsTrue(ask < 20 && Little(), $"{plain.Ms} {told.Ms} {ask}, {turns} turns");
+
+        bool Little() => told.Ms < plain.Ms * 1.5 + 50;
+        (double Ms, AreaSnapshot Shown) Load(TerrainViewerArguments of, double best)
+        {
+            clock.Restart();
+            var shown = AreaLoadOperation.Execute(1, of, default).Area!.Snapshot;
+            return (Math.Min(best, clock.Elapsed.TotalMilliseconds), shown);
+        }
     }
 }

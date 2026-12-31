@@ -754,7 +754,7 @@ public sealed partial class GameSessionOwner
             else if (given is { } own) placed = new(item.Entity, sold.Kind, own.Origin is null ? SessionPlacedSource.Kit : SessionPlacedSource.Pc, own.Origin, map, cell);
             else if (SessionMadeItem.Number(item.Entity) is not null)
                 placed = ammunition ? new(item.Entity, sold.Kind, SessionPlacedSource.Made, null, map, cell, sold.Complexity)
-                    : InventoryDomain.KitAdmitted(sold.Kind.Type) ? new(item.Entity, sold.Kind, SessionPlacedSource.Created, null, map, cell, sold.Complexity) : null;
+                    : InventoryDomain.CreatedAdmitted(sold.Kind.Type) ? new(item.Entity, sold.Kind, SessionPlacedSource.Created, null, map, cell, sold.Complexity) : null;
             steps.Add(new(item.Entity, placed is null ? SpillFate.Destroyed : SpillFate.Placed, placed));
         }
         steps.Reverse();

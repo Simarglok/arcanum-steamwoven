@@ -114,6 +114,46 @@ public sealed class ViewerSoakTests
         StringAssert.Contains(problems[0], "video grew by");
     }
 
+    // One reading every 13 s from the end of the warm-up, as the stage's cycles give them; video memory in MiB.
+    private static IReadOnlyList<string> VideoVerdict(IEnumerable<double> mib)
+        => ViewerSoakLimits.Exceeded([.. mib.Select((value, i) => Sample(120 + 13 * i, 1, objects: 5000, video: (long)(value * 1024 * 1024)))]);
+
+    private static double[] Series(Func<int, double> mib) => [.. Enumerable.Range(0, 19).Select(mib)];
+
+    [TestMethod]
+    public void VideoMemoryThatGoesBetweenTwoLevelsPasses()
+    {
+        // The readings after the warm-up of the run of 2026-12-27 that failed with "video grew by 29868032", ended at any cycle of it.
+        double[] measured = [140.0, 168.4, 139.8, 168.4, 168.6, 168.6, 168.6, 140.0, 168.6, 140.0, 168.4, 168.4, 168.6, 168.6, 168.6, 139.8, 168.4, 140.0, 168.4];
+        for (var count = 8; count <= measured.Length; count++) Assert.AreEqual(0, VideoVerdict(measured.Take(count)).Count, "cycles: " + count);
+        // The distance of the levels does not matter, nor which comes first.
+        Assert.AreEqual(0, VideoVerdict(Series(i => i % 3 == 0 ? 140 : 200)).Count);
+        Assert.AreEqual(0, VideoVerdict(Series(i => i % 3 == 0 ? 200 : 140)).Count);
+        Assert.AreEqual(0, VideoVerdict(Series(i => i < 9 ? 168.5 : 140)).Count);
+        Assert.AreEqual(0, VideoVerdict(Series(i => i is > 4 and < 14 ? 168.5 : 140)).Count);
+    }
+
+    [TestMethod]
+    public void VideoMemoryThatRisesOverTheRunFails()
+    {
+        void Fails(string what, Func<int, double> mib) => StringAssert.Contains(VideoVerdict(Series(mib)).SingleOrDefault() ?? "passed: " + what, "video grew by", what);
+        foreach (var leak in new[] { 1.5, 2, 3, 5, 14, 28.5 }) Fails($"{leak} MiB a cycle", i => 140 + leak * i);
+        Fails("3 MiB a cycle under two levels", i => 140 + 3 * i + (i % 2 == 0 ? 28.5 : 0));
+        Fails("3 MiB a cycle that starts on the upper level", i => i == 0 ? 168.5 : 140 + 3 * i);
+        Fails("8 MiB every fourth cycle", i => 140 + 8 * (i / 4));
+        // A step that stays is growth, whatever its size.
+        foreach (var step in new[] { 13.0, 28.5, 60 }) Fails($"a step of {step} MiB", i => i < 9 ? 140 : 140 + step);
+    }
+
+    [TestMethod]
+    public void VideoMemoryGrowthTheFloorsDoNotSee()
+    {
+        // The limits named in docs/workflow/mac-crash-forensics.md: a step in the last 90 s, a slow leak, and a first floor that knows only the upper level.
+        Assert.AreEqual(0, VideoVerdict(Series(i => i < 13 ? 140 : 200)).Count);
+        Assert.AreEqual(0, VideoVerdict(Series(i => 140 + i)).Count);
+        Assert.AreEqual(0, VideoVerdict(Series(i => 140 + 2.5 * i + (i < 7 ? 28.5 : 0))).Count);
+    }
+
     [TestMethod]
     public void TheTextureCounterIsNotReadOnMetal()
     {

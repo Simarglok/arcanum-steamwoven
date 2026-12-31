@@ -34,7 +34,7 @@ public partial class ViewerToolsApp
     /// <summary>The voices of the sound output busy now, grouped by bus and length: how many, whether they loop and how far they have played.</summary>
     private string BusyVoices()
     {
-        var players = GetTree().Root.FindChildren("*", nameof(AudioStreamPlayer), true, false).OfType<AudioStreamPlayer>().Where(player => player.Stream is not null).ToArray();
+        var players = GetTree().Root.Descendants<AudioStreamPlayer>().Where(player => player.Stream is not null).ToArray();
         return $"; {_audio?.ActiveVoices} of {ViewerAudioBackend.MaxVoices} voices busy: " + string.Join("; ", players
             .GroupBy(player => $"{player.Bus} {player.Stream.GetLength():0.00} s{(player.Stream is AudioStreamWav { LoopMode: not AudioStreamWav.LoopModeEnum.Disabled } or AudioStreamMP3 { Loop: true } ? " loop" : "")}")
             .Select(group => $"{group.Count()} x {group.Key} at {string.Join(", ", group.Select(player => player.GetPlaybackPosition().ToString("0.00")))}"));

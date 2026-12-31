@@ -235,7 +235,7 @@ internal sealed class ViewerPad
     internal int[]? _hostPadsForSelfTest;
 
     /// <summary>The pads connected to the machine.</summary>
-    private IEnumerable<int> HostPads() => _hostPadsForSelfTest ?? global::Godot.Input.GetConnectedJoypads().Select(id => (int)id);
+    private IEnumerable<int> HostPads() => _hostPadsForSelfTest ?? ConnectedPads.Ids;
 
     /// <summary>ARC-DEV-3487: the pads the world reads. An automated run reads none of the machine's: its pads are the simulated ones its test
     /// selects. A connected pad otherwise becomes the reducer's active device, a test frame (simulated sticks only) is then incomplete and the

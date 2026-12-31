@@ -31,7 +31,7 @@ public sealed partial class GameSessionOwner
     private GameSessionFailure? CreateRefusal(SessionItemKind kind, SessionMapId map, CellCoord near, int count)
     {
         if (!Enum.IsDefined(kind.Type) || !SessionValidation.Map(map) || !DropCellFits(near) || count < 1) return GameSessionFailure.InvalidItem;
-        if (!InventoryDomain.KitAdmitted(kind.Type) || !InventoryDomain.MadeAdmitted(kind.Type)) return GameSessionFailure.ItemTypeUnsupported;
+        if (!InventoryDomain.CreatedAdmitted(kind.Type) || !InventoryDomain.MadeAdmitted(kind.Type)) return GameSessionFailure.ItemTypeUnsupported;
         if ((long)_inventory.Created + count > _limits.MaxCreatedItems) return GameSessionFailure.BudgetExceeded;
         return null;
     }
