@@ -3,11 +3,15 @@ using Arcanum.Data.Scripts;
 
 namespace Arcanum.Scripting.Scr;
 
-/// <summary>One line of a repair: the always run action the installed script has there, and the line that runs in its place.</summary>
-internal sealed record ScrLineRepair(int Line, ScrClause Installed, ScrClause Condition, ScrClause OnTrue, ScrClause OnFalse);
+/// <summary>One line of a repair: the action the installed script has there for a condition that holds, and the line that runs in its place.</summary>
+internal sealed record ScrLineRepair(int Line, ScrClause Installed, ScrClause Condition, ScrClause OnTrue, ScrClause OnFalse)
+{
+    /// <summary>The installed condition of the line; null: the line always runs its action.</summary>
+    public ScrClause? InstalledCondition { get; init; }
+}
 
 /// <summary>
-/// The repair of one installed script. It applies while <paramref name="AsInstalled"/> is off and the script has <paramref name="Count"/> lines with the installed action at each line of <paramref name="Lines"/>; another copy (a patch,
+/// The repair of one installed script. It applies while <paramref name="AsInstalled"/> is off and the script has <paramref name="Count"/> lines with the installed condition and action at each line of <paramref name="Lines"/>; another copy (a patch,
 /// a mod) runs as it stands.
 /// </summary>
 /// <param name="AsInstalled">The switch: true keeps the installed script.</param>
@@ -66,13 +70,14 @@ internal static class ScrRepairs
 
     /// <summary>Whether <paramref name="program"/> is the script <paramref name="repair"/> was written for.</summary>
     internal static bool Fits(ScrRepair repair, ScrProgram program) => program.Count == repair.Count &&
-        repair.Lines.All(line => program.Lines[line.Line] is { Condition.Type: ScrCatalogue.Condition.True } stored && Same(line.Installed, stored.OnTrue));
+        repair.Lines.All(line => program.Lines[line.Line] is var stored && Same(ScrClauseSide.Condition, line.InstalledCondition ?? Always, stored.Condition)
+            && Same(ScrClauseSide.OnTrue, line.Installed, stored.OnTrue));
 
     // An operand no type reads holds what the editor left there, and so does the value of an object operand.
-    private static bool Same(ScrClause installed, ScrClause stored)
+    private static bool Same(ScrClauseSide side, ScrClause installed, ScrClause stored)
     {
         if (installed.Type != stored.Type) return false;
-        var roles = ScrCatalogue.Signature(ScrClauseSide.OnTrue, installed.Type);
+        var roles = ScrCatalogue.Signature(side, installed.Type);
         for (var i = 0; i < (roles?.Count ?? 0); i++)
             if (roles![i] != ScrOperandRole.Unused && (installed.Kind(i) != stored.Kind(i) || roles[i] == ScrOperandRole.Number && installed.Value(i) != stored.Value(i))) return false;
         return true;

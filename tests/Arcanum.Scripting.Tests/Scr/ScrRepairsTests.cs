@@ -79,6 +79,18 @@ public sealed class ScrRepairsTests
     }
 
     [TestMethod]
+    public void A_row_for_a_conditional_line_fits_only_its_installed_condition()
+    {
+        static ScrClause Of(Clause clause) => Program(Do(clause)).Lines[0].OnTrue;
+        static ScrProgram Asking(int flag) => Program(L(C(ScrCatalogue.Condition.Equal, (GlobalFlag, flag), N(1)), C(ScrCatalogue.Action.ReturnSkipDefault), C(ScrCatalogue.Action.DoNothing)));
+        var line = new ScrLineRepair(0, Of(C(ScrCatalogue.Action.ReturnSkipDefault)), Of(C(ScrCatalogue.Condition.True)), Of(C(ScrCatalogue.Action.DoNothing)), Of(C(ScrCatalogue.Action.DoNothing)));
+        var conditional = new ScrRepair(700, 1, _ => false, line with { InstalledCondition = Asking(5).Lines[0].Condition });
+        Assert.IsTrue(ScrRepairs.Fits(conditional, Asking(5)));
+        Assert.IsFalse(ScrRepairs.Fits(conditional, Asking(6)), "another flag");
+        Assert.IsFalse(ScrRepairs.Fits(new ScrRepair(700, 1, _ => false, line), Asking(5)), "a row without a condition is for a line that always runs");
+    }
+
+    [TestMethod]
     public void The_stored_script_does_not_change_and_the_repaired_one_is_made_once()
     {
         var stored = Talk();

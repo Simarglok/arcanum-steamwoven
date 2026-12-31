@@ -101,8 +101,8 @@ A merchant whose stock is made keeps it: only the next [restock](../world/barter
 ## Scripts
 
 `ScrRepairs.Installed` (`Arcanum.Scripting`) holds one row for each installed script that runs with corrected lines: its number, its count of lines, the switch of `ScrRuleProfile` that keeps it as installed, and for each corrected line the
-action the installed script always runs there and the whole line that runs in its place. The interpreter asks the table when a run begins, so an event, a call, a call-ex and the run after a reply all see the corrected script, and the
-switch is read at each run. A row applies only while the script has that many lines and every named action; the copy of a patch or a mod runs as it stands. Neither the player's files nor `ScriptContent` change, and a save holds script
+action the installed script runs there, its condition when it has one, and the whole line that runs in its place. The interpreter asks the table when a run begins, so an event, a call, a call-ex and the run after a reply all see the corrected script, and the
+switch is read at each run. A row applies only while the script has that many lines and every named condition and action; the copy of a patch or a mod runs as it stands. Neither the player's files nor `ScriptContent` change, and a save holds script
 numbers only. A row can also name dialog scripts that this script's change script leaves in the dialog slot (`KeptDialogs`).
 
 A new case is a row, and a switch of its own name with its line in the [rule modes](../world/rule-modes.md). Two older repairs, of a jump and of a call whose line is computed or passed on (`CreatureRunTileNeverRuns`,
