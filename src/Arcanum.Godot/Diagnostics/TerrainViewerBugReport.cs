@@ -93,7 +93,7 @@ public partial class TerrainViewerApp
         QuarantineWorld(); _quickKeys.Reset();
         StopWorldRoute("BUG_REPORT");
         _bugReportPanel.Open(string.Join(" ", new[] { screenshotMissing is null ? null : "No screenshot: " + screenshotMissing + ".", saveMissing is null ? null : "No save: " + saveMissing + "." }
-            .Where(part => part is not null)), BugReportActiveCheck());
+            .Where(part => part is not null)), ViewerBugReportFiles.ActiveCheck());
         GD.Print($"ARC-DEV-051 bug report open screenshot={screenshot?.Length ?? 0} save={save is not null} saveMissing={saveMissing ?? "none"} lines={log.Count}");
         RefreshReadyStatus();
     }
@@ -208,32 +208,6 @@ public partial class TerrainViewerApp
             + (BugReportOpen ? " +bug report" : "") + $" rev={session?.Version.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none"}");
     }
 
-    /// <summary>ARC-DEV-2189: the owner check the QA page has open (best effort: any problem is "none"); an automated run reads only
-    /// the ARC_QA_ACTIVE_CHECK file. ARC-DEV-3130: a check of a stale list, of a list that no longer has the step, or one already answered is "none".</summary>
-    private static string? BugReportActiveCheck()
-    {
-        try
-        {
-            return OwnerQaFiles.CheckForReport(BugReportActiveCheckFile(), DateTime.UtcNow);
-        }
-        catch (Exception error) when (error is ArgumentException or InvalidOperationException or NotSupportedException)
-        {
-            return null;
-        }
-    }
-
-    private static string? BugReportActiveCheckFile() => BugReportCheck.FindActiveFile(
-        [BugReportLocation.LaunchFolder(OS.GetExecutablePath()), ProjectSettings.GlobalizePath("res://")],
-        ViewerAutomatedStorage.Automated, System.Environment.GetEnvironmentVariable(BugReportCheck.FileVariable));
-
-    private protected static BugReportPlaces BugReportPlacesNow()
-    {
-        // An automated run never writes beside the game or into the player's folder.
-        if (ViewerAutomatedStorage.Automated) return new(null, null, System.IO.Path.Combine(ViewerAutomatedStorage.Folder(), BugReportLocation.FolderName));
-        return BugReportLocation.Places(OS.HasFeature("steamwoven_package"), OS.GetExecutablePath(),
-            ProjectSettings.GlobalizePath("user://" + BugReportLocation.FolderName));
-    }
-
     private void SendBugReport()
     {
         if (!BugReportOpen || _bugReport is not { } moment || _bugReportPanel!.Finished) return;
@@ -264,7 +238,7 @@ public partial class TerrainViewerApp
         if (check is null || result.Folder is null) return;
         try
         {
-            var file = BugReportActiveCheckFile();
+            var file = ViewerBugReportFiles.ActiveCheckFile();
             var folder = file is null ? null : System.IO.Path.GetDirectoryName(file);
             if (folder is null || !System.IO.Directory.Exists(folder)) return;
             var build = ViewerBuild.Current;
@@ -283,7 +257,7 @@ public partial class TerrainViewerApp
     {
         var result = BugReportWriter.Write(new(text, moment.Facts, moment.Log, moment.Dropped, moment.TakenUtc, moment.TakenLocal, moment.Screenshot?.Png,
             moment.ScreenshotMissing, moment.Save, moment.SaveMissing, check, Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Entries(),
-            Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Dropped, moment.Watchdog), BugReportPlacesNow(),
+            Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Dropped, moment.Watchdog), ViewerBugReportFiles.Places(),
             // ARC-DEV-2947: the copy of the save goes into the list Load Game shows (an automated run's own folder, never the player's).
             moment.Save is null ? null : SaveLibrary);
         _bugReportResult = result;

@@ -773,6 +773,7 @@ Godot,ViewerBodiesTrait.cs,Animation
 Godot,ViewerBodiesWading.cs,Animation
 Godot,ViewerBodiesWorn.cs,Animation
 Godot,ViewerBodiesWornCompanion.cs,Party
+Godot,ViewerBugReportFiles.cs,Diagnostics
 Godot,ViewerBuild.cs,Launcher
 Godot,ViewerCheckout.cs,Diagnostics
 Godot,ViewerComposition.cs,Hd
@@ -782,6 +783,7 @@ Godot,ViewerEngineTeardown.cs,Launcher
 Godot,ViewerEyeCandy.cs,Animation
 Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerFallenBodies.cs,Animation
+Godot,ViewerFaultTrace.cs,Diagnostics
 Godot,ViewerHeroItems.cs,Items
 Godot,ViewerFollowerSkills.cs,Skills
 Godot,ViewerHeroThrow.cs,Combat

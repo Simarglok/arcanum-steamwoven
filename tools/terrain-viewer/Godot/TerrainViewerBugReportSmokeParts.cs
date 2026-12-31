@@ -72,7 +72,7 @@ public partial class ViewerToolsApp
             _worldFocused = true;
             if (WorldModal && PaletteOpen) ToggleWorldSettings();
             Require(!WorldModal, "no window is open before the report: " + BugReportWindows());
-            var reports = BugReportPlacesNow().Fallback;
+            var reports = ViewerBugReportFiles.Places().Fallback;
             var before = System.IO.Directory.Exists(reports) ? System.IO.Directory.GetDirectories(reports).Length : 0;
             // ARC-DEV-2189: an active owner check (the QA page's file, here in the run's isolated folder) tags the report.
             checkFile = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(reports.TrimEnd('/', '\\'))!, "qa-active-check-smoke.txt");
