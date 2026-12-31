@@ -875,7 +875,7 @@ public partial class TerrainViewerApp
             _rightPressTaken = true;
             WorldObservation(() => WorldRouteClick(ctrlClick.Position, true, ctrlClick.AltPressed, ctrlClick.ShiftPressed));
         }
-        else if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) _rightPressTaken = false;
+        else if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) { _rightPressTaken = false; ForgetBarRightPress(); }
         // ARC-COMBAT-022: the right release closes an open target cursor, else leaves combat mode or concealment, unless its press was taken above.
         else if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } rightRelease)
         {
@@ -1081,6 +1081,7 @@ public partial class TerrainViewerApp
         if (HandleHeroDeathInput(input)) { GetViewport().SetInputAsHandled(); return; }
         // ARC-DEV-201: a right press on a bar closes the window the bar handler pops; the release that follows is part of that press.
         if (input is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } rightPress) _rightPressPoppedWindow = HandleRightPressOverWindow(rightPress.Position, rightPress.CtrlPressed);
+        if (input is InputEventMouseButton { ButtonIndex: MouseButton.Right } rightButton) PassBarRightButton(rightButton);
         if (input is InputEventKey modifierKey) { TrackAttackModifiers(modifierKey); TrackSpellModifiers(modifierKey); _followerSkills.Track(modifierKey); }
         // ARC-INPUT-003: the reserved-key notice in the sticky HUD header lasts until the next key press.
         if (input is InputEventKey { Pressed: true, Echo: false } pressedKey)

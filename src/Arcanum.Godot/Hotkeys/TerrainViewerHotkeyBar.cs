@@ -82,7 +82,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-3928: a shown control that takes the pointer, on a canvas layer above <paramref name="layer"/>, holds the window
     /// point. Walked only on a release.</summary>
-    private static bool WindowAboveCovers(Node node, int layer, Vector2 point, bool above = false)
+    internal static bool WindowAboveCovers(Node node, int layer, Vector2 point, bool above = false)
     {
         if (node is CanvasLayer canvas) { if (!canvas.Visible) return false; above = canvas.Layer > layer; }
         if (above && node is Control { MouseFilter: Control.MouseFilterEnum.Stop } control && control.IsVisibleInTree()

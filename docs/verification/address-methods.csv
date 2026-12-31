@@ -786,6 +786,7 @@ Arcanum.TerrainViewer,OpenInventoryForSpell,,exempt,host
 Arcanum.TerrainViewer,OpenSpellTargeting,,pending,
 Arcanum.TerrainViewer,OpenTeleportWorldMap,,pending,
 Arcanum.TerrainViewer,OpenerDoorScript,,exempt,host
+Arcanum.TerrainViewer,PassBarRightButton,,exempt,host
 Arcanum.TerrainViewer,PickPocketAttempt,,exempt,reference
 Arcanum.TerrainViewer,PickPocketOn,,exempt,reference
 Arcanum.TerrainViewer,PlayAmmunitionRefusalSound,,exempt,host
