@@ -1313,6 +1313,7 @@ Arcanum.World,SpellStopFleeing,,pending,
 Arcanum.World,SquareAround,,pending,
 Arcanum.World,StandOf,AreaAiMovers,exempt,host
 Arcanum.World,StandOf,AreaCompanionGroup,exempt,host
+Arcanum.World,StandUp,,exempt,reference
 Arcanum.World,StandardReaction,,pending,
 Arcanum.World,Start,AreaPickPocket,pending,
 Arcanum.World,Start,AreaShopSession,pending,
