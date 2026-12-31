@@ -152,6 +152,19 @@ public sealed class AreaHeroKnockdownHost
         return _risesForOrder ? HeroOrderRise.Rising : HeroOrderRise.Stands;
     }
 
+    /// <summary>
+    /// What a stun's step finds: with the fall's art on a conscious hero the stun asks for the get-up first (0x426F10), whose begin refuses a stunned critter (0x42E590); the run ends there, so the stun is lost and he stands (ledger R6881-1; the Original
+    /// setting, <c>CombatAnomalyProfile.RefusedGetUpStands</c>). In Steamwoven the stun lasts and he lies until it ends. True when he stood up: the caller ends the stun.
+    /// </summary>
+    public bool LosesStun()
+    {
+        if (_live.Session is not { } session || !session.Rules.Combat.RefusedGetUpStands || session.QueryHeroLife()?.Status is not { IsDead: false, IsUnconscious: false } status
+            || _knockdown.Stage is not (AreaKnockdownStage.Falling or AreaKnockdownStage.Down)) return false;
+        StandAtOnce();
+        LogStage(status, _live.Body?.Profile, "stun lost");
+        return true;
+    }
+
     private void StandAtOnce() { _knockdown.Rebase(false, null); _risesForOrder = false; _live.GotUp(); }
 
     /// <summary>
@@ -187,6 +200,8 @@ public sealed class AreaHeroKnockdownHost
     {
         if (status.IsDead || status.IsUnconscious || _knockdown.Stage != AreaKnockdownStage.Down || _live.Session?.Rules.Combat.RefusedGetUpStands != true) _lainMs = null;
         if (_lainMs is not { } lain) return null;
+        // A stun has ended the goal that waits; its first step asks instead (LosesStun).
+        if (_live.Session!.QueryGoals().RunsOf(AiSchedulerRules.Pc).Any(AreaHeroRunsHost.IsHeroStun)) return false;
         _lainMs = lain += elapsed;
         if (down || lain < AiExecutorRules.KnockDownGetUpWaitMs) return false;
         _lainMs = null;

@@ -41,6 +41,8 @@ public interface IAreaHeroRunsViewer
     bool HeroStandsUp { get; }
     /// <summary>The hero lies in a fall its sheet cut: the order's run waits while it gets up (<see cref="AreaHeroKnockdownHost.RisesForOrder"/>).</summary>
     HeroOrderRise HeroRisesForOrder() => HeroOrderRise.Stands;
+    /// <summary>A stun's step found the hero in the fall of a conscious knock-down and he stood up: the stun is lost (<see cref="AreaHeroKnockdownHost.LosesStun"/>).</summary>
+    bool HeroLosesStun() => false;
     /// <summary>The walk's end node: stops the route that follows <paramref name="destination"/> or the step the walk gave it (nothing when it follows another goal or none).</summary>
     void StopWalking(CellCoord destination, string why);
     /// <summary><see cref="StopWalking"/> for a far walk stopped under way (<see cref="IAiHeroWalkWorld.StopRoute"/>): no window move hands the far goal on afterwards.</summary>
@@ -943,7 +945,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         if (IsHeroStun(run))
         {
             Steps++;
-            if (_viewer.StepHeroStun(run) is { NextDelayMs: not null } playing) return playing;
+            if (!_viewer.HeroLosesStun() && _viewer.StepHeroStun(run) is { NextDelayMs: not null } playing) return playing;
             _restartAfterStep = true; _viewer.HeroStunEnds();
             return SessionGoalStepAnswer.End;
         }

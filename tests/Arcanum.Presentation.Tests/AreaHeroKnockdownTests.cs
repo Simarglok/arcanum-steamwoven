@@ -446,32 +446,85 @@ public sealed class AreaHeroKnockdownTests
     [DataRow(Arcanum.Session.RuleMode.Original, true)]
     [DataRow(Arcanum.Session.RuleMode.Steamwoven, false)]
     [DataRow(Arcanum.Session.RuleMode.Steamwoven, true)]
-    public void InRealTimeTheOneGetUpWaitsAndARefusedOneStandsInOriginalOnly(Arcanum.Session.RuleMode mode, bool stunned)
+    public void InRealTimeTheOneGetUpWaitsAndARefusedOneStandsInOriginalOnly(Arcanum.Session.RuleMode mode, bool paralysed)
     {
         using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
         var (live, host, tick) = Felled(session, mode, round: false);
-        if (stunned) Stun(session);
+        if (paralysed) Paralyse(session, true);
         if (mode == Arcanum.Session.RuleMode.Original)
         {
             tick(199);
             Assert.AreEqual((AreaKnockdownStage.Down, true), (host.Stage, host.LyingDown), "the wait of 200 ms");
             tick(1);
-            Assert.AreEqual((stunned ? AreaKnockdownStage.Standing : AreaKnockdownStage.GettingUp, stunned ? 1 : 0), (host.Stage, live.GotUps));
+            Assert.AreEqual((paralysed ? AreaKnockdownStage.Standing : AreaKnockdownStage.GettingUp, paralysed ? 1 : 0), (host.Stage, live.GotUps));
         }
         else
         {
             tick(1);
-            Assert.AreEqual(stunned ? AreaKnockdownStage.Down : AreaKnockdownStage.GettingUp, host.Stage);
-            if (stunned)
+            Assert.AreEqual(paralysed ? AreaKnockdownStage.Down : AreaKnockdownStage.GettingUp, host.Stage);
+            if (paralysed)
             {
                 tick(60_000);
                 Assert.AreEqual((AreaKnockdownStage.Down, 0), (host.Stage, live.GotUps));
-                host.StunEnds();
+                Paralyse(session, false);
                 tick(1);
                 Assert.AreEqual(AreaKnockdownStage.GettingUp, host.Stage);
             }
         }
         Assert.AreEqual(0, live.Charges, "nothing is paid outside a round");
+    }
+
+    private static void Paralyse(Arcanum.Session.GameSessionOwner session, bool on)
+    {
+        session.WriteObjectFlag(session.Version, Arcanum.Session.SessionSpellCaster.Hero, Arcanum.Session.SessionObjectFlagField.Critter, Arcanum.Session.SessionSpellCaster.ParalysedCritterFlag, on);
+        Assert.AreEqual(!on, session.QueryHeroLife()!.Status.IsActive);
+    }
+
+    // Ledger R6881-1 (GT36, GT37 e): the stun's step finds the fall's art on a conscious hero and its get-up is refused: he stands for nothing, in a round and in real time, however long the wait after the fall would still last. Steamwoven lets the stun last and him lie.
+    [TestMethod]
+    [DataRow(Arcanum.Session.RuleMode.Original, true)]
+    [DataRow(Arcanum.Session.RuleMode.Original, false)]
+    [DataRow(Arcanum.Session.RuleMode.Steamwoven, true)]
+    [DataRow(Arcanum.Session.RuleMode.Steamwoven, false)]
+    public void AStunOnALyingHeroIsLostInOriginalOnly(Arcanum.Session.RuleMode mode, bool round)
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var (live, host, tick) = Felled(session, mode, round: round);
+        Stun(session);
+        tick(60_000);
+        Assert.AreEqual((AreaKnockdownStage.Down, 0), (host.Stage, live.GotUps), "the stun has ended the goal that waits: only its own step answers");
+        var original = mode == Arcanum.Session.RuleMode.Original;
+        Assert.AreEqual(original, host.LosesStun());
+        Assert.AreEqual((original ? AreaKnockdownStage.Standing : AreaKnockdownStage.Down, original ? 1 : 0, 0), (host.Stage, live.GotUps, live.Charges));
+        host.StunEnds();
+        Assert.IsTrue(session.QueryHeroLife()!.Status.IsActive);
+        tick(1);
+        Assert.AreEqual(original ? AreaKnockdownStage.Standing : round ? AreaKnockdownStage.Down : AreaKnockdownStage.GettingUp, host.Stage);
+    }
+
+    // The stun of a hero who stands or gets up plays (the art is not the fall's), and a faint or a death keeps the hero down.
+    [TestMethod]
+    [DataRow("stands")]
+    [DataRow("falls")]
+    [DataRow("gets up")]
+    [DataRow("faint")]
+    [DataRow("death")]
+    public void OnlyTheFallOfAConsciousHeroLosesTheStun(string what)
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        session.SelectRules(Arcanum.Session.RuleMode.Original);
+        var live = new Live(session, Profile(true, true));
+        var host = new AreaHeroKnockdownHost(live);
+        void Tick(long ms) { live.Ms += ms; host.Tick(); }
+        host.Tick();
+        if (what != "stands") { host.ForceDown(true); Tick(0); Tick(50); host.ForceDown(false); }
+        if (what == "gets up") { Tick(60_000); Tick(200); }
+        if (what == "faint") session.ApplyDamage(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { Fatigue = session.QueryHeroLife()!.Status.Fatigue + 3 });
+        if (what == "death") session.Kill(session.Version, Arcanum.Session.SessionLifeTarget.Hero);
+        var stage = host.Stage;
+        Assert.AreEqual(what switch { "stands" => AreaKnockdownStage.Standing, "gets up" => AreaKnockdownStage.GettingUp, _ => AreaKnockdownStage.Falling }, stage);
+        Assert.AreEqual(what == "falls", host.LosesStun());
+        Assert.AreEqual(what == "falls" ? AreaKnockdownStage.Standing : stage, host.Stage);
     }
 
     private static void Stun(Arcanum.Session.GameSessionOwner session)

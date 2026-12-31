@@ -55,6 +55,33 @@ public partial class ViewerToolsApp
             if (_hud is not null) _hud.Visible = hudWas;
             Require(image is not null && image.SavePng($"{capture}-{name}.png") == Error.Ok, "the view was not saved: " + name);
         }
+        // Ledger R6881-1: a stun on a hero lying in a conscious knock-down is lost at once in Original, and he is drawn standing; in Steamwoven he is drawn lying while it lasts. Only this stage has the AI host that plays the hero's stun.
+        async Task StunOnTheLyingHero()
+        {
+            var (mode, testTime, ms) = (session.Rules, _worldTestTime, WorldMilliseconds());
+            async Task Step() { _worldTestTime = SimulationTime.At((ms += 50) / 50, 20); await Settle(1); }
+            async Task Until(Func<bool> done, string what) { for (var i = 0; i < 200 && !done(); i++) await Step(); Require(done(), $"{what}: {_heroKnockdown.Stage}"); }
+            SyncHeroBody();
+            _camera!.ResetWorld(WorldAnchor, WorldViewport, 2);
+            try
+            {
+                foreach (var original in new[] { true, false })
+                {
+                    session.SelectRules(original ? RuleMode.Original : RuleMode.Steamwoven);
+                    session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Knockdown });
+                    await Until(() => _heroKnockdown.Stage == AreaKnockdownStage.Down, "the hero lies");
+                    var stun = session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Stun });
+                    Require(stun.Outcome?.Events.HasFlag(LifeEvents.Stunned) == true, $"the hero's stun landed: {stun.Disposition} {stun.Failure}");
+                    for (var i = 0; i < 10; i++) await Step();
+                    await Shot($"lying-hero-{(original ? "original" : "steamwoven")}");
+                    var stunned = HeroRunsHost()?.StunRun is not null;
+                    Require((stunned, _heroKnockdown.Lying, _worldActor.DownPose is null) == (!original, !original, original), $"original={original}: stunned {stunned}, {_heroKnockdown.Stage} {_worldActor.DownPose}");
+                    HeroRunsHost()?.Interrupt(GoalInterruptRules.MaxLevel, "SMOKE_DONE");
+                    await Until(() => !_heroKnockdown.Lying && session.QueryHeroLife()!.Status.IsActive, "the hero stands");
+                }
+            }
+            finally { session.SelectRules(mode); RestoreWorldTestTime(testTime); }
+        }
         SessionCreatedObject? made = null;
         try
         {
@@ -100,6 +127,12 @@ public partial class ViewerToolsApp
             await Settle(1);
             Require(host.ArtOf(npc.Entity) is not { Animation: AreaFallenPoses.Stunned }, "the stunned art was left");
             await Shot("after");
+            // The lizard man goes first: it would attack the hero.
+            session.DestroyCreatedObject(session.Version, npc.Entity);
+            host.Movers.Remove(npc.Entity);
+            SyncAreaInventory();
+            await Settle(2);
+            await StunOnTheLyingHero();
             GD.Print("ARC-COMBAT-5605 native-smoke stun-stand PASS " + $"{_readyMapName} proto={npc.Row.PrototypeNumber} frames={frames.Count} npc={host.Tile(npc.Entity)} hero={HeroWorldCell()}");
         }
         finally
