@@ -119,6 +119,26 @@ public partial class ViewerToolsApp
         }
         Case("stick-after-click");
 
+        // A mouse button is held and repeats its press; the stick pushed after it takes him, and the button repeats no more, also when the stick is let go.
+        Prepare();
+        try
+        {
+            var under = (AreaWorldScreenForSelfTest(new(14, 5)), false);
+            HeldMouseForSelfTest(true, 10_000, under);
+            NoteLeftPress(); WorldRouteClick(under.Item1);
+            HeldMouseForSelfTest(true, 10_251, under); Run(1);
+            Require(_heldRepeats > 0 && HeroWalkGoal == new CellCoord(14, 5), "the held button repeats its press: " + Walk());
+            var repeats = _heldRepeats;
+            // One more is due in the very frame the push begins in.
+            HeldMouseForSelfTest(true, 10_502, under); Stick(true, Key.S, Key.D); Run(1);
+            Require(_heldRepeats == repeats + 1 && _stickHeld, "the push that begins is later than the repeat of its frame");
+            for (var ms = 10_753UL; ms < 11_600; ms += 251) { HeldMouseForSelfTest(true, ms, under); Run(1); Require(_heldRepeats == repeats + 1 && _stickHeld && HeroWalkGoal != new CellCoord(14, 5), "the stick steers him alone: " + Walk()); }
+            Stick(false, Key.S, Key.D); Run(1); HeldMouseForSelfTest(true, 12_000, under); Run(12);
+            Require(_heldRepeats == repeats + 1 && Over() && State().Phase == MovementPhase.Settled, "he stands, the button still down: " + Walk());
+        }
+        finally { HeldMouseForSelfTest(null, null, null); NoteLeftRelease(); }
+        Case("stick-over-held-button");
+
         // The palette (a quarantine) stops the route; the started step ends at its cell centre.
         Prepare(); Click(new(14, 1)); Run(6);
         var stepping = State().Segment ?? throw new InvalidOperationException("AREA route: palette case needs a step in progress");

@@ -15,7 +15,7 @@ public sealed class StickSilenceTests
     {
         var stick = new StickSilence();
         Assert.IsTrue(Hears(stick, degrees, tilt));
-        stick.Order();
+        stick.Order(steers: true);
         Assert.IsTrue(stick.Silent);
         return stick;
     }
@@ -25,7 +25,7 @@ public sealed class StickSilenceTests
     {
         var stick = new StickSilence();
         stick.Heard(default, 0);
-        stick.Order();
+        stick.Order(steers: true);
         Assert.IsFalse(stick.Silent);
         Assert.IsTrue(Hears(stick, 0, .01), "a light push walks him as ever");
     }
@@ -51,12 +51,52 @@ public sealed class StickSilenceTests
     }
 
     [TestMethod]
-    public void Frames_the_world_does_not_listen_to_change_nothing_and_a_second_order_counts_from_where_the_stick_is()
+    public void A_second_order_counts_from_where_the_stick_is()
     {
         var stick = Ordered();
-        Assert.IsFalse(Hears(stick, 60, 1), "after a window it is still the same push");
-        stick.Order();
+        Assert.IsFalse(Hears(stick, 60, 1));
+        stick.Order(steers: false);
         Assert.IsFalse(Hears(stick, 100, 1));
         Assert.IsTrue(Hears(stick, 105, 1));
+    }
+
+    [TestMethod]
+    public void Under_a_window_nothing_wakes_it_but_letting_it_go_counts()
+    {
+        var stick = Ordered();
+        stick.Seen(At(200, 1));
+        Assert.IsFalse(Hears(stick, 20, 1), "after the window it is still the same push");
+        stick.Seen(default);
+        Assert.IsTrue(stick.Silent);
+        Assert.IsTrue(Hears(stick, 20, 1), "let go under the window and pushed again");
+    }
+
+    [TestMethod]
+    public void An_order_given_in_a_window_silences_the_stick_that_is_pushed_there_and_no_other()
+    {
+        var stick = new StickSilence();
+        stick.Seen(At(20, 1));
+        stick.Order(steers: false);
+        Assert.IsFalse(Hears(stick, 20, 1), "pushed before the order");
+        stick = new();
+        Assert.IsTrue(Hears(stick, 20, 1));
+        stick.Seen(default);
+        stick.Order(steers: false);
+        Assert.IsTrue(Hears(stick, 20, 1), "pushed after it");
+    }
+
+    [TestMethod]
+    public void A_push_is_later_than_what_the_game_repeats_in_its_first_frame()
+    {
+        var stick = new StickSilence();
+        stick.Heard(default, 0);
+        Assert.IsTrue(Hears(stick, 20, 1));
+        stick.Order(steers: false);
+        Assert.IsTrue(Hears(stick, 20, 1));
+        stick.Order(steers: false);
+        Assert.IsTrue(stick.Silent, "from the next frame on every order counts");
+        Assert.IsTrue(Hears(stick, 110, 1), "turned");
+        stick.Order(steers: false);
+        Assert.IsFalse(stick.Silent, "a turn that wakes it is a push that begins");
     }
 }

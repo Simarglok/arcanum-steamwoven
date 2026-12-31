@@ -435,12 +435,12 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public void EndSteering()
     {
-        // A repeat of a held mouse button is no new decision: a stick pushed after the press goes on.
-        if (HeldTraps.Repeats) return;
-        Stick.Order();
+        // An attempt at a spell lets nothing take its place, so the order will be refused.
+        if (Runs?.HighestPriority > 3) return;
+        Stick.Order(_live.StickHeld);
         if (!_live.StickHeld) return;
-        // The stick's walk ends as a run, so the order is not its retarget: that would keep the straight way and the gait of the stick.
-        EndHeldWalk();
+        // What the stick made of him, a walk or the use of a door, ends as a run. The order is not a retarget of that walk, which would keep the straight way and the gait of the stick, and a round does not turn it away.
+        Runs?.Interrupt(GoalInterruptRules.OrdinaryActions, "ROUTE_STOPPED_BY_STICK");
         _live.StickHeld = false;
     }
 

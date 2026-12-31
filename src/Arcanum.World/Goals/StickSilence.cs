@@ -23,17 +23,26 @@ public sealed class StickSilence
 
     private State _state;
     private Vec2 _last, _ordered;
+    private bool _walks, _begins;
 
     /// <summary>The stick does not walk the hero, however it is pushed.</summary>
     public bool Silent => _state != State.Heard;
 
-    /// <summary>The player gave an order: a stick that is pushed now is silent.</summary>
-    public void Order()
+    /// <summary>The hero got an order: a stick that is pushed now is silent. One whose push begins in this frame and does not steer yet (<paramref name="steers"/>) is the later wish: what is asked before it is a repeat
+    /// of the mouse button or the next blow of a fight.</summary>
+    public void Order(bool steers)
     {
-        if (_last != default) (_state, _ordered) = (State.Silent, _last);
+        if (_last != default && (steers || !_begins)) (_state, _ordered, _walks) = (State.Silent, _last, false);
     }
 
-    /// <summary>One frame of the stick, pushed by <paramref name="tilt"/>, in which the world listens to it: what of <paramref name="stick"/> walks the hero. A frame of a window or a talk is none and changes nothing.</summary>
+    /// <summary>One frame in which a window or a talk has the input: <paramref name="push"/> is the stick itself. It wakes no silent stick, but one that is let go here was let go.</summary>
+    public void Seen(Vec2 push)
+    {
+        (_last, _walks, _begins) = (push, false, false);
+        if (_state == State.Silent && push == default) _state = State.LetGo;
+    }
+
+    /// <summary>One frame of the stick, pushed by <paramref name="tilt"/>, in which the world listens to it: what of <paramref name="stick"/> walks the hero.</summary>
     public Vec2 Heard(Vec2 stick, double tilt)
     {
         _last = tilt > 0 ? stick : default;
@@ -44,6 +53,8 @@ public sealed class StickSilence
             State.LetGo when tilt >= NewPush => State.Heard,
             var same => same,
         };
+        var walks = !Silent && _last != default;
+        (_walks, _begins) = (walks, walks && !_walks);
         return Silent ? default : stick;
     }
 
