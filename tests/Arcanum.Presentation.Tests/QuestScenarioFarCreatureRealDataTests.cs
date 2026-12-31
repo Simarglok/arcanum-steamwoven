@@ -133,9 +133,10 @@ public sealed class QuestScenarioFarCreatureRealDataTests
         var ask = double.MaxValue; var with = launch;
         for (var i = 0; i < 100; i++) { clock.Restart(); with = AreaRecordedPlaces.For(launch, session); ask = Math.Min(ask, clock.Elapsed.TotalMilliseconds); }
         // The two loads take turns, so other work on the machine meets both, and the best of each counts. Each further turn only brings the two nearer to their own cost, so a busy machine gets more of them.
+        // The plain load comes last: a machine that falls quiet during a turn would else show the places' load quiet, the plain one still busy, and end the turns there.
         (double Ms, AreaSnapshot Shown) plain = (double.MaxValue, null!), told = plain;
         var turns = 0;
-        do { plain = Load(launch, plain.Ms); told = Load(with, told.Ms); } while (++turns < LeastTurns || turns < MostTurns && !Little());
+        do { told = Load(with, told.Ms); plain = Load(launch, plain.Ms); } while (++turns < LeastTurns || turns < MostTurns && !Little());
         Assert.AreEqual(40, told.Shown.Objects.Count(o => guests.Contains(AreaUseScriptHost.EntityId(o))), "the far ones are in the window");
         Console.WriteLine($"window load without places {plain.Ms:F0} ms, with {npcs.Length} places and 40 guests {told.Ms:F0} ms, rows {plain.Shown.Objects.Count}/{told.Shown.Objects.Count}, {turns} turns; asking the session {ask:F2} ms");
         Assert.IsTrue(ask < 20 && Little(), $"{plain.Ms} {told.Ms} {ask}, {turns} turns");
