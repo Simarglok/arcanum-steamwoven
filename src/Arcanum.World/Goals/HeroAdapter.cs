@@ -146,7 +146,7 @@ public interface IHeroPorts
     bool HeroStandsUp => true;
     /// <summary>An order's run waits for a hero that gets up from a cut fall.</summary>
     HeroOrderRise HeroRisesForOrder() => HeroOrderRise.Stands;
-    /// <summary>A stun is lost on a hero lying in a conscious knock-down, who stands up.</summary>
+    /// <summary>A stun is lost on a conscious hero in his fall, who stands up.</summary>
     bool HeroLosesStun() => false;
     bool HeroStateMayWait(bool getUp) => false;
     void HeroDyingEnded() { }

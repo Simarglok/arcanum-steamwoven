@@ -260,13 +260,13 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
         scene.Until(() => !hero.Lying && scene.Runs.DownRun is null, 200, "the hero stands");
     }
 
-    /// <summary>Ledger R6881-1 (GT36, GT37 e): a stun that finds the hero in the fall of a conscious knock-down is lost at once in Original, and he stands with no get-up; in Steamwoven it lasts its plays while he lies, and he gets up after it.</summary>
+    /// <summary>Ledger R6881-1, R6881-2 (GT36, GT37 e): a stun that finds the hero in the fall of a conscious knock-down is lost at once in Original, and he stands with no get-up; in the 200 ms after the fall he stands at once and the stun plays. In Steamwoven it lasts its plays while he lies, and he gets up after it.</summary>
     [TestMethod, TestCategory("RealData")]
     [DataRow(RuleMode.Original, false)]
     [DataRow(RuleMode.Original, true)]
     [DataRow(RuleMode.Steamwoven, false)]
     [DataRow(RuleMode.Steamwoven, true)]
-    public void A_stun_on_a_hero_lying_in_a_knock_down_is_lost_at_once_in_Original_only(RuleMode mode, bool falling)
+    public void A_stun_on_a_hero_in_his_fall_is_lost_at_once_in_Original_only(RuleMode mode, bool falling)
     {
         using var scene = Open();
         if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
@@ -277,29 +277,36 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
         else
         {
             scene.Until(() => hero.Stage == AreaKnockdownStage.Down, 200, "the fall's end");
-            // The last frame of the 200 ms: the stun has taken the get-up's place.
+            // The last frame of the 200 ms: the stun interrupts the get-up's goal.
             if (mode == RuleMode.Original) world.Frames(3);
         }
         Assert.AreEqual(falling ? AreaKnockdownStage.Falling : AreaKnockdownStage.Down, hero.Stage);
         var hit = session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Stun });
         Assert.IsTrue(hit.Outcome?.Events.HasFlag(LifeEvents.Stunned) == true && scene.Runs.StunRun is not null, $"the stun landed: {hit.Disposition} {hit.Failure}");
         var plays = scene.Runs.StunRun!.Bottom.Count;
-        var (frames, rose) = (0, false);
-        scene.Until(() => scene.Runs.StunRun is null, 2000, "the stun's end", () => { frames++; rose |= scene.Runs.StunRun is not null && hero.Stage == AreaKnockdownStage.GettingUp; });
+        var (frames, rose, lay) = (0, false, 0);
+        scene.Until(() => scene.Runs.StunRun is null, 2000, "the stun's end", () => { frames++; if (hero.Lying) lay++; rose |= scene.Runs.StunRun is not null && hero.Stage == AreaKnockdownStage.GettingUp; });
         world.Frames(1);
         Assert.IsTrue(!rose && scene.Life.IsActive, $"no get-up while he is stunned, and he can act after it: {scene.Life}");
         if (mode == RuleMode.Original)
         {
-            Assert.IsTrue(frames <= 2, $"the stun is lost at once: {frames} frames of {plays} plays");
+            Assert.IsTrue(lay <= 2, $"he stands at once: {lay} frames");
+            if (falling) Assert.IsTrue(frames <= 2, $"the stun is lost at once: {frames} frames of {plays} plays");
+            else StunLasts();
             Assert.AreEqual((AreaKnockdownStage.Standing, false), (hero.Stage, hero.LyingDown), "he stands, with no animation");
             Assert.IsNull(hero.Pose);
             return;
         }
-        var art = scene.World.HeroProfile.StunArt.Resource;
-        var constitution = session.QueryHeroStats(new(0))!.Value.Snapshot!.GetEffective(CharacterStat.Constitution);
-        Assert.IsTrue(frames >= StunFrames(constitution, art.FramesPerGroup, art.RawFramesPerSecond), $"the stun lasts its {plays} plays: {frames} frames");
+        StunLasts();
         scene.Until(() => hero.Stage == AreaKnockdownStage.GettingUp, 3, "the get-up after the stun");
         scene.Until(() => !hero.Lying, 200, "the hero stands");
+
+        void StunLasts()
+        {
+            var art = scene.World.HeroProfile.StunArt.Resource;
+            var constitution = session.QueryHeroStats(new(0))!.Value.Snapshot!.GetEffective(CharacterStat.Constitution);
+            Assert.IsTrue(frames >= StunFrames(constitution, art.FramesPerGroup, art.RawFramesPerSecond), $"the stun lasts its {plays} plays: {frames} frames");
+        }
     }
 
     /// <summary>Ledger R6875-3 (0x42E590, 0x423560): in a round the get-up of an order is paid; with too few points and no fatigue to pay with the order ends, the hero stands, and the round goes on.</summary>

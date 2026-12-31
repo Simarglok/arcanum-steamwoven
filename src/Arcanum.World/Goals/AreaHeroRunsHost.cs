@@ -41,7 +41,7 @@ public interface IAreaHeroRunsViewer
     bool HeroStandsUp { get; }
     /// <summary>The hero lies in a fall its sheet cut: the order's run waits while it gets up (<see cref="AreaHeroKnockdownHost.RisesForOrder"/>).</summary>
     HeroOrderRise HeroRisesForOrder() => HeroOrderRise.Stands;
-    /// <summary>A stun's step found the hero in the fall of a conscious knock-down and he stood up: the stun is lost (<see cref="AreaHeroKnockdownHost.LosesStun"/>).</summary>
+    /// <summary>A stun's step found a conscious hero in his fall and he stood up: the stun is lost (<see cref="AreaHeroKnockdownHost.LosesStun"/>).</summary>
     bool HeroLosesStun() => false;
     /// <summary>The walk's end node: stops the route that follows <paramref name="destination"/> or the step the walk gave it (nothing when it follows another goal or none).</summary>
     void StopWalking(CellCoord destination, string why);

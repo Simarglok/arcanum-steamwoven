@@ -55,11 +55,12 @@ public partial class ViewerToolsApp
             if (_hud is not null) _hud.Visible = hudWas;
             Require(image is not null && image.SavePng($"{capture}-{name}.png") == Error.Ok, "the view was not saved: " + name);
         }
-        // Ledger R6881-1: a stun on a hero lying in a conscious knock-down is lost at once in Original, and he is drawn standing; in Steamwoven he is drawn lying while it lasts. Only this stage has the AI host that plays the hero's stun.
+        // Ledger R6881-1: a stun on a hero in the fall of a conscious knock-down is lost at once in Original, and he is drawn standing; in Steamwoven he is drawn lying while it lasts. Only this stage has the AI host that plays the hero's stun.
         async Task StunOnTheLyingHero()
         {
             var (mode, testTime, ms) = (session.Rules, _worldTestTime, WorldMilliseconds());
             async Task Step() { _worldTestTime = SimulationTime.At((ms += 50) / 50, 20); await Settle(1); }
+            // frames: the synthetic world clock steps 50 ms per iteration, so the count bounds the simulated time.
             async Task Until(Func<bool> done, string what) { for (var i = 0; i < 200 && !done(); i++) await Step(); Require(done(), $"{what}: {_heroKnockdown.Stage}"); }
             SyncHeroBody();
             _camera!.ResetWorld(WorldAnchor, WorldViewport, 2);
@@ -69,10 +70,11 @@ public partial class ViewerToolsApp
                 {
                     session.SelectRules(original ? RuleMode.Original : RuleMode.Steamwoven);
                     session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Knockdown });
-                    await Until(() => _heroKnockdown.Stage == AreaKnockdownStage.Down, "the hero lies");
+                    await Until(() => _heroKnockdown is { Stage: AreaKnockdownStage.Falling, Pose.Frame: > 1 }, "the hero falls");
                     var stun = session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Stun });
                     Require(stun.Outcome?.Events.HasFlag(LifeEvents.Stunned) == true, $"the hero's stun landed: {stun.Disposition} {stun.Failure}");
-                    for (var i = 0; i < 10; i++) await Step();
+                    // frames: 1.2 s of the same clock, past the end of the fall and the 200 ms after it.
+                    for (var i = 0; i < 24; i++) await Step();
                     await Shot($"lying-hero-{(original ? "original" : "steamwoven")}");
                     var stunned = HeroRunsHost()?.StunRun is not null;
                     Require((stunned, _heroKnockdown.Lying, _worldActor.DownPose is null) == (!original, !original, original), $"original={original}: stunned {stunned}, {_heroKnockdown.Stage} {_worldActor.DownPose}");

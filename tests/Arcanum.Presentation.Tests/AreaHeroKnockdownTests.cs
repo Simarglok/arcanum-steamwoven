@@ -480,26 +480,55 @@ public sealed class AreaHeroKnockdownTests
         Assert.AreEqual(!on, session.QueryHeroLife()!.Status.IsActive);
     }
 
-    // Ledger R6881-1 (GT36, GT37 e): the stun's step finds the fall's art on a conscious hero and its get-up is refused: he stands for nothing, in a round and in real time, however long the wait after the fall would still last. Steamwoven lets the stun last and him lie.
+    // Ledger R6881-1, R6881-2 (GT36, GT37 e): a stun in the fall is lost, also when the fall ends before the stun's first step, and he stands for nothing; in the 200 ms after the fall it interrupts the get-up's goal: he stands and it plays.
+    // Steamwoven lets the stun last and him lie.
     [TestMethod]
-    [DataRow(Arcanum.Session.RuleMode.Original, true)]
-    [DataRow(Arcanum.Session.RuleMode.Original, false)]
-    [DataRow(Arcanum.Session.RuleMode.Steamwoven, true)]
-    [DataRow(Arcanum.Session.RuleMode.Steamwoven, false)]
-    public void AStunOnALyingHeroIsLostInOriginalOnly(Arcanum.Session.RuleMode mode, bool round)
+    [DataRow(Arcanum.Session.RuleMode.Original, true, true)]
+    [DataRow(Arcanum.Session.RuleMode.Original, true, false)]
+    [DataRow(Arcanum.Session.RuleMode.Original, false, true)]
+    [DataRow(Arcanum.Session.RuleMode.Original, false, false)]
+    [DataRow(Arcanum.Session.RuleMode.Steamwoven, true, true)]
+    [DataRow(Arcanum.Session.RuleMode.Steamwoven, true, false)]
+    [DataRow(Arcanum.Session.RuleMode.Steamwoven, false, true)]
+    [DataRow(Arcanum.Session.RuleMode.Steamwoven, false, false)]
+    public void AStunOnALyingHeroIsLostInTheFallInOriginalOnly(Arcanum.Session.RuleMode mode, bool inTheFall, bool round)
     {
         using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
-        var (live, host, tick) = Felled(session, mode, round: round);
+        session.SelectRules(mode);
+        var live = new Live(session, Profile(true, true)) { InTurnBasedRound = round };
+        var host = new AreaHeroKnockdownHost(live);
+        void Tick(long ms) { live.Ms += ms; host.Tick(); }
+        host.Tick();
+        host.ForceDown(true);
+        Tick(0); Tick(50);
+        if (!inTheFall) Tick(60_000);
+        Assert.AreEqual(inTheFall ? AreaKnockdownStage.Falling : AreaKnockdownStage.Down, host.Stage);
         Stun(session);
-        tick(60_000);
+        host.ForceDown(false);
+        Tick(60_000); Tick(60_000);
         Assert.AreEqual((AreaKnockdownStage.Down, 0), (host.Stage, live.GotUps), "the stun has ended the goal that waits: only its own step answers");
         var original = mode == Arcanum.Session.RuleMode.Original;
-        Assert.AreEqual(original, host.LosesStun());
+        Assert.AreEqual(original && inTheFall, host.LosesStun());
         Assert.AreEqual((original ? AreaKnockdownStage.Standing : AreaKnockdownStage.Down, original ? 1 : 0, 0), (host.Stage, live.GotUps, live.Charges));
+        Assert.IsFalse(host.LosesStun(), "a later step of the stun finds him standing, or lying in Steamwoven");
         host.StunEnds();
         Assert.IsTrue(session.QueryHeroLife()!.Status.IsActive);
-        tick(1);
+        Tick(1);
         Assert.AreEqual(original ? AreaKnockdownStage.Standing : round ? AreaKnockdownStage.Down : AreaKnockdownStage.GettingUp, host.Stage);
+    }
+
+    // Ledger R6878-4, R6881-1: a hero who fainted and came round on another's subturn lies with no goal, in the fall's art: a stun is lost on him.
+    [TestMethod]
+    public void AStunOnAHeroWhoCameRoundOnAnothersSubturnIsLost()
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var (_, host, tick) = Felled(session, Arcanum.Session.RuleMode.Original, faint: true);
+        session.Heal(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { Fatigue = 1000 });
+        tick(1);
+        Assert.AreEqual(AreaKnockdownStage.Down, host.Stage);
+        Stun(session);
+        Assert.IsTrue(host.LosesStun());
+        Assert.AreEqual(AreaKnockdownStage.Standing, host.Stage);
     }
 
     // The stun of a hero who stands or gets up plays (the art is not the fall's), and a faint or a death keeps the hero down.

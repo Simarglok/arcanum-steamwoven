@@ -448,7 +448,7 @@ fatigue −3 kept standing and acting.
   getting up (once conscious, UC2–UC3) → standing. A hero that goes down again while getting up falls from the start. A new
   session or map (a load, a transfer, a window move) rebases: a hero down already lies, none falls. The drawn pose is
   `DiagnosticGridActor.DownPose` (action, facing octant at the fall, frame), which wins over the attack pose on a settled actor.
-- **Getting up** needs an active hero (UC3): a conscious hero that is stunned, paralysed or stoned stays down until it is active; in Original, when he was knocked down conscious, he stands at once (below), and a stun that finds him in that fall is lost with it ([R6881-1](../research/ledger/ARC-COMBAT-6881.md)).
+- **Getting up** needs an active hero (UC3): a conscious hero that is stunned, paralysed or stoned stays down until it is active; in Original, when he was knocked down conscious, he stands at once (below), and a stun that finds him in the fall is lost, one in the 200 ms after it plays on him standing ([R6881-1, R6881-2](../research/ledger/ARC-COMBAT-6881.md)).
 - **Turn-based round.** The get-up waits for the hero's own subturn and pays `TurnBasedRules.GetUpCost` (5) through the hero's
   charge (A3, CT3, UC3); a refused charge keeps the hero down and passes the subturn as any refused charge. In Original
   (`RefusedGetUpStands`, [R6878](../research/ledger/ARC-COMBAT-6878.md)) a hero whose fall ended conscious is asked once, 200 ms after it, in a round and in real time, and stands at once when he is refused. An unconscious hero
