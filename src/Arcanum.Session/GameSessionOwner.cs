@@ -2483,7 +2483,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     };
 
     // The record and facts of a target: the hero's own, or an NPC's record (else its loaded state) under the host's facts.
-    private GameSessionFailure Resolve(SessionLifeTarget target, out SessionLifeRecord record, out LifeFacts? facts, out bool recorded)
+    internal GameSessionFailure Resolve(SessionLifeTarget target, out SessionLifeRecord record, out LifeFacts? facts, out bool recorded)
     {
         record = default;
         facts = null;

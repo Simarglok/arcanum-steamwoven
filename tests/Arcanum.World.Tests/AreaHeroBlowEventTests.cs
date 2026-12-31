@@ -217,6 +217,48 @@ public sealed class AreaHeroBlowEventTests
         Assert.IsFalse(facts.TargetPerceivesAttacker(), "asked before the event woke it");
     }
 
+    // The event comes before the damage (0x4B3170): an idle victim has turned when the blow fells it, one that cannot turn lies as it stood.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_critter_felled_by_one_blow_lies_facing_the_hero_unless_it_was_busy(bool busy)
+    {
+        for (var attempt = 0; attempt < 300; attempt++)
+        {
+            using var scene = new Scene(RuleMode.Steamwoven, Far, Beside);
+            var a = scene.F.A;
+            scene.Host.Movers.Face(a, scene.F.RowA.Key, Beside, new(Beside.X + 1, Beside.Y));
+            if (busy) scene.Host.Movers.Step(a, scene.F.RowA.Key, Beside, Beside, scene.Host.NowMs, 100_000, keepFacing: true);
+            var away = scene.Host.FacingOf(a);
+            var toward = AreaCombatHost.Facing(Beside, Hero);
+            Assert.AreNotEqual(away, toward);
+            var target = scene.F.Combat.Target(scene.F.Session, a)!.Build.Combat!.Target;
+            var left = scene.F.Session.QueryLife(target).View!.Status.HitPoints;
+            Assert.AreEqual(GameSessionDisposition.Changed, scene.F.Session.ApplyDamage(scene.F.Session.Version, target, new LifeDamage { HitPoints = left - 1 }).Disposition);
+            for (var spent = 0; spent < attempt; spent++) scene.F.Session.Roll("test.spend", 1, 100);
+            scene.Wield(CombatSkill.Melee);
+            scene.BlowAtA();
+            if (!scene.F.Session.QueryNpcDeadByLife(a)) continue;
+            Assert.AreEqual(busy ? away : toward, scene.Host.FacingOf(a));
+            return;
+        }
+        Assert.Fail("no killing blow within the bounded run");
+    }
+
+    [TestMethod]
+    public void The_turn_to_the_hero_comes_after_what_decides_the_backstab()
+    {
+        using var scene = new Scene(RuleMode.Steamwoven, Far, Beside);
+        var a = scene.F.A;
+        scene.Host.Movers.Face(a, scene.F.RowA.Key, Beside, new(Beside.X + 1, Beside.Y));
+        var toward = AreaCombatHost.Facing(Beside, Hero);
+
+        var facts = scene.Host.WokenBeforeHeroCheck(a, new(() => scene.Host.FacingOf(a) == toward, () => scene.Host.FacingOf(a) == toward))!;
+
+        Assert.AreEqual(toward, scene.Host.FacingOf(a));
+        Assert.AreEqual((false, false), (facts.TargetFacesAttacker(), facts.TargetPerceivesAttacker()), "asked before the turn");
+    }
+
     [TestMethod]
     public void A_shot_that_flies_meets_the_sleeper_asleep_in_the_check()
     {

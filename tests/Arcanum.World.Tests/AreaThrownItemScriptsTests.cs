@@ -186,6 +186,9 @@ public sealed class AreaThrownItemScriptsTests
         public AreaUseScriptHost? Use { get; private set; }
         /// <summary>ARC-SCRIPT-3658: the script a new critter's prototype holds at <see cref="MadePoint"/> (0: no element); null: the world answers no critter record.</summary>
         public int? CritterScript { get; set; }
+        /// <summary>The hit points of the gadget's prototype; null: none are known.</summary>
+        public ItemCondition? Condition { get; set; }
+        public Func<string, int, int, bool>? Carry { get; set; }
         public AreaThrownItemRun Run(int point = ScrPoint.Hit, string? target = null)
         {
             AreaObjectRecord Critter(string entity, CellCoord at)
@@ -199,7 +202,7 @@ public sealed class AreaThrownItemScriptsTests
             var world = new AreaThrownItemWorld(_ => CritterPrototypes, (_, _) => Near, () => PcCell, entity => Made.Add(entity), (attacker, victim) => { Attacks.Add((attacker, victim)); return "None"; },
                 CritterScript is null ? null : _ => Critter("oid:critter:1", cell), Tile);
             var items = AreaScriptEmptyWorld.World with { PcCell = () => PcCell ?? new(cell.X + 1, cell.Y),
-                Item = prototype => prototype == GadgetScriptNumber - AreaPrototypeItems.PrototypeOffset ? new AreaPrototypeItem(Gadget, 0x1234, new(1)) : null, DropMap = () => new OpenMap(),
+                Item = prototype => prototype == GadgetScriptNumber - AreaPrototypeItems.PrototypeOffset ? new AreaPrototypeItem(Gadget, 0x1234, new(1)) { Condition = Condition } : null, CarryVitals = Carry, DropMap = () => new OpenMap(),
                 HeroTeleportRefusal = _ => null, RequestHeroTeleport = Teleported.Add, Critter = _ => CritterPrototypes, Vitals = _ => new AreaScriptVitals(40, 40, 20, 20, 0), Kill = obj => { Killed.Add(obj); OnKill?.Invoke(obj); return true; },
                 CreatedRow = entity => session.QueryCreatedObject(entity) is { } made ? Critter(entity, made.Cell) : null };
             Use ??= new AreaUseScriptHost(session, Map, Npcs, [], content, items) { PrototypeComplexity = _ => 0 };
@@ -217,6 +220,24 @@ public sealed class AreaThrownItemScriptsTests
             Assert.AreEqual(GameSessionDisposition.Changed, created.Disposition, created.Failure.ToString());
             return test(session, new Rig(session, content, created.Item!, session.QueryPlacedItems().Single().Cell));
         });
+
+    // The share of the item's hit points goes to the creature at full fatigue (0x4AB400, 0x43D530); a whole item asks for nothing.
+    [TestMethod]
+    [DataRow(0, null), DataRow(5, 75), DataRow(19, 5)]
+    public void The_critter_has_the_items_share_of_hit_points(int damage, int? percent)
+    {
+        WithRig(PetScript, (session, rig) =>
+        {
+            var carried = new List<(string, int, int)>();
+            rig.Condition = new(20, 0, 0, false);
+            rig.Carry = (entity, hitPoints, fatigue) => { carried.Add((entity, hitPoints, fatigue)); return true; };
+            if (damage > 0) Assert.AreEqual(GameSessionDisposition.Changed, session.DamageItem(session.Version, session.QueryPlacedItems().Single().Entity, rig.Condition.Value, damage).Disposition);
+            var ran = rig.Run();
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            CollectionAssert.AreEqual(percent is { } share ? new[] { (ran.Critter!, share, 100) } : [], carried);
+            return 0;
+        });
+    }
 
     [TestMethod]
     public void A_pet_item_becomes_a_critter_on_its_cell_that_follows_the_PC_with_no_follow_check()

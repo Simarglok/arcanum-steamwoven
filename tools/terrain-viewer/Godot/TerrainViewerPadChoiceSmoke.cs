@@ -496,7 +496,7 @@ public partial class ViewerToolsApp
     // A key as the keyboard sends it: Godot's own state of the keys and the client's input see it.
     private void PadChoiceKey(Key key, bool down)
     {
-        using var input = new InputEventKey { Keycode = key, PhysicalKeycode = key, Location = key == Key.Alt ? KeyLocation.Left : KeyLocation.Unspecified, Pressed = down, ShiftPressed = down && key == Key.Shift, AltPressed = down && key == Key.Alt };
+        using var input = new InputEventKey { Device = AutomatedPointerGate.TestDevice, Keycode = key, PhysicalKeycode = key, Location = key == Key.Alt ? KeyLocation.Left : KeyLocation.Unspecified, Pressed = down, ShiftPressed = down && key == Key.Shift, AltPressed = down && key == Key.Alt };
         Godot.Input.ParseInputEvent(input);
         Godot.Input.FlushBufferedEvents();
     }

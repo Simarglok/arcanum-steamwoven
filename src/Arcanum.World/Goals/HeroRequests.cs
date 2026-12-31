@@ -17,8 +17,9 @@ public abstract record HeroRequest;
 /// the original, the stick of the gamepad: ARC-DEV-147, Q7): the walk is the same starter, and the run it asks for is marked as a held walk. <paramref name="Shift"/> is either Shift key at the press: the original's
 /// tile press does nothing then (0x54DE50, mode 0 and 3, GT107, SA47; ARC-INPUT-1936), so the request is <see cref="HeroRequestOutcome.Ignored"/> and sets no walk and no held flag.
 /// <paramref name="Runs"/> is the gait a gamepad's stick chose: it stands in place of the always-run rule, and unlike a walk click it also slows a run under way. Null for every other input.
+/// <paramref name="Repeat"/>: a repeat of the held mouse button asks, the first one on the ground too, which <paramref name="Held"/> does not mark (the hold began on a thing).
 /// </summary>
-public sealed record WalkRequest(CellCoord Tile, bool Ctrl, bool Held = false, bool Shift = false, bool? Runs = null) : HeroRequest;
+public sealed record WalkRequest(CellCoord Tile, bool Ctrl, bool Held = false, bool Shift = false, bool? Runs = null, bool Repeat = false) : HeroRequest;
 
 /// <summary>The right button's release (0x54DE50, subtype 3), after its combat-mode or concealment part: interrupts the hero at level 3, restarts its idle fidget (ARC-COMBAT-4100) and turns it toward <paramref name="Pointer"/>, the tile under the pointer (null when the pointer is off the game view or off the map).</summary>
 public sealed record StopRequest(CellCoord? Pointer) : HeroRequest;
@@ -68,7 +69,7 @@ public sealed record LockpickRequest(string Portal, string Item, bool Ctrl = fal
 /// <summary>
 /// ARC-DEV-365 (T-g, ledger IA8): the item cursor's apply on an object that needs a walk first (out of the spell's range, or an item with <c>OIF_NO_RANGED_USE</c>): the item use goal 39 starts with the item and the target.
 /// It runs like the click on an object, whatever Ctrl says. <paramref name="Skill"/>: the use is a skill of the original (a healing kit on somebody else), whose walk goes by the always-run rule and <paramref name="Ctrl"/>, the
-/// Ctrl key at the press, and Shift changes nothing. <paramref name="Shift"/> sets the no-walk flag otherwise (the hero acts from where it stands).
+/// Ctrl key at the press, and Shift changes nothing. <paramref name="Shift"/> sets the no-walk flag otherwise (out of reach the hero neither walks nor uses the item).
 /// </summary>
 public sealed record UseItemRequest(string Item, string Target, bool Ctrl, bool Shift, bool Skill = false) : HeroRequest;
 
@@ -149,6 +150,8 @@ public interface IHeroActions
     HeroInputOptions Options();
     /// <summary>Sets the hero's walk goal to <paramref name="tile"/>, running when <paramref name="run"/>, replacing a walk already under way (retarget in place); false when the same goal was kept. <paramref name="held"/>: a repeat of a held input (see <see cref="WalkRequest.Held"/>). <paramref name="slows"/>: a run under way becomes a walk (<see cref="WalkRequest.Runs"/>).</summary>
     bool SetWalkTarget(CellCoord tile, bool run, bool held, bool slows);
+    /// <summary>An order is about to be given: by a repeat of the held mouse button (<paramref name="repeat"/>), or by a new decision of the player.</summary>
+    void Ordered(bool repeat) { }
     /// <summary>Interrupts the hero's runs at level 3 (its walk, its approach intents, its attack); the caller has checked that none refuses.</summary>
     void InterruptOrdinary(string why);
     /// <summary>Starts goal 53, turning the hero to <paramref name="rotation"/> 45 degrees at a time.</summary>
@@ -191,8 +194,8 @@ public interface IHeroActions
     bool StartPickPocket(string victim, string item, bool plant, bool run) => false;
     /// <summary>ARC-DEV-185: starts the hero's skill goal 33 for a lock pick (skill 14), running when <paramref name="run"/>; false when the gate or a run's refusal stopped it.</summary>
     bool StartLockpick(string portal, string item, bool run) => false;
-    /// <summary>ARC-DEV-365: starts the hero's item use goal 39 on <paramref name="target"/>, running when <paramref name="run"/>, with the no-walk flag when <paramref name="noWalk"/>; false when the gate or a run's refusal stopped it.</summary>
-    bool StartUseItem(string item, string target, bool run, bool noWalk) => false;
+    /// <summary>ARC-DEV-365: starts the hero's item use goal 39 on <paramref name="target"/>, running when <paramref name="run"/>, with the no-walk flag when <paramref name="noWalk"/>, as the healing skill when <paramref name="skill"/>; false when the gate or a run's refusal stopped it.</summary>
+    bool StartUseItem(string item, string target, bool run, bool noWalk, bool skill) => false;
     /// <summary>ARC-DEV-365: starts the hero's item use goal 41 of <paramref name="item"/> on <paramref name="tile"/>, running when <paramref name="run"/> and the rules let it; false when the gate or a run's refusal stopped it.</summary>
     bool StartUseItemOnTile(string item, CellCoord tile, bool run) => false;
 }
@@ -207,6 +210,8 @@ public sealed class HeroRequestHost
     public HeroRequestResult Apply(HeroRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        // An armed cursor takes one press and none of its repeats, and the gamepad's orders have none.
+        if (request is UseItemRequest or UseItemOnTileRequest or LockpickRequest or PickPocketRequest) _hero.Ordered(repeat: false);
         return request switch
         {
             WalkRequest walk => Walk(walk),
@@ -230,6 +235,7 @@ public sealed class HeroRequestHost
         // GT107: after the can-act test a Shift key (scan codes 0x2A, 0x36) returns at once: no walk, no run choice, no held flag.
         if (request.Shift) return new(HeroRequestOutcome.Ignored);
         var run = request.Runs ?? _hero.Options().Runs(request.Ctrl);
+        _hero.Ordered(request.Repeat);
         return new(_hero.SetWalkTarget(request.Tile, run, request.Held, slows: request.Runs == false) ? HeroRequestOutcome.Done : HeroRequestOutcome.Unchanged, run);
     }
 
@@ -261,7 +267,7 @@ public sealed class HeroRequestHost
         if (!_hero.Facts().Active) return new(HeroRequestOutcome.Ignored);
         // The starter takes the always-run rule, and without Shift the item cursor (0x571CB0) turns running on after it. The original misses the right Ctrl there, with Always Run and Num Lock both on: ledger R6718-1.
         var run = !request.Skill && !request.Shift || _hero.Options().Runs(request.Ctrl);
-        return new(_hero.StartUseItem(request.Item, request.Target, run, request.Shift && !request.Skill) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run);
+        return new(_hero.StartUseItem(request.Item, request.Target, run, request.Shift && !request.Skill, request.Skill) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run);
     }
 
     private HeroRequestResult UseItemOnTile(UseItemOnTileRequest request)

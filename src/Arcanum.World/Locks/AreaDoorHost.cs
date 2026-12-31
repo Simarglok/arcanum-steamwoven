@@ -64,6 +64,8 @@ public sealed class AreaDoorHost : IAiDoorWorld, IGoalStepHost
 
     /// <summary>Whether the hero has noticed a trap on the door. Null: he knows of none.</summary>
     public Func<AreaPortal, bool>? HeroKnowsTrap { get; set; }
+    /// <summary>Whether the hero's walk leaves the door shut without a try (<see cref="HeroAdapter.HeldWalkStopsAt"/>). Null: never.</summary>
+    public Func<AreaPortal, bool>? HeroHoldsBack { get; set; }
 
     /// <summary>The door (no window) of that object that still bars a way: neither destroyed nor broken, and able to open.</summary>
     public AreaPortal? StandingDoor(AreaObjectKey key) =>
@@ -202,6 +204,8 @@ public sealed class AreaDoorHost : IAiDoorWorld, IGoalStepHost
     public bool DoorRefusesOpen(string opener, string door)
     {
         if (Portal(door) is not { } portal) return true;
+        // Nothing is told: the repeats of the held button come here four times a second.
+        if (opener == AreaHeroRunsHost.Hero && HeroHoldsBack?.Invoke(portal) == true) return true;
         // A portal with no open frame (a one-frame ART) cannot open: the attempt refuses it, as the viewer's open decision did (AreaPortals.Decide), so nothing is charged and nothing starts.
         // ARC-AI-4170: the hero's own attempt asks the leaving case too, from the tile it stands on (ledger LV2, LV4).
         var leaving = Leaving?.Invoke(opener, portal) == true;

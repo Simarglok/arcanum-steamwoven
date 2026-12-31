@@ -1020,17 +1020,18 @@ public partial class TerrainViewerApp
     private void WorldRouteClickMode0(Vector2 screen, bool ctrl, bool alt, bool shift, bool repeat = false)
     {
         if (_pressFromInput) NoteLeftPress();
-        // ARC-INPUT-1938 (GT108, 0x54E05E): while the held flag is 1 (a tile walk press, the button still down) a press on an object is ignored: dragging over an object does nothing.
-        // ARC-INPUT-1937 (0x551F80, 0x4F28A0): the pick sees through the followers and the dead in combat mode without Alt.
+        // ARC-INPUT-1938 (GT108, 0x54E05E): while the held flag is 1 (a tile walk press, the button still down) a press on an object is ignored: dragging over an object does nothing. ARC-INPUT-1937 (0x551F80, 0x4F28A0): the pick sees through the followers and the dead in combat mode without Alt.
         var pressed = AreaObjectAtScreen(screen, spared: PressPickSpared(alt));
-        if (_heldWalkFlag && pressed is not null)
+        var noticed = repeat && KnownTrapOf(pressed) is { } trapped && HeroAdapter.HeldPressStops(AreaUseScriptHost.EntityId(trapped));
+        if (noticed || _heldWalkFlag && pressed is not null)
         {
-            DropWorldClick("ignored (held walk over an object)", repeat);
+            DropWorldClick(noticed ? "ignored (its trap was noticed during the hold)" : "ignored (held walk over an object)", repeat);
             return;
         }
         // The object under the pointer takes the press by its key (AreaObjectPress: an attacker's combat mode, attack, talk, use, door, inventory); one that takes none leaves it to the ground.
         if (pressed is { } key)
         {
+            HeroAdapter.Ordered(repeat);
             var outcome = _objectPress.Press(key, new(alt, LeftAltHeld, shift, ctrl, HeldAim()));
             if (outcome == ObjectPressOutcome.WaitsForTurn) HeroTurnAwaited(repeat);
             if (outcome != ObjectPressOutcome.NotTaken) return;
@@ -1042,10 +1043,8 @@ public partial class TerrainViewerApp
             // ARC-INPUT-3133: the pick answers null only for a non-finite or out-of-reach chart point.
             DropWorldClick($"ignored (no cell picked at chart {chart.X:0.#},{chart.Y:0.#})", repeat); return;
         }
-        // ARC-DEV-145: the click is a WalkRequest; the host decides the gait (0x4304C0) and the port replaces the approach intents and the route.
-        // ARC-INPUT-1936 (GT107): with a Shift key held the tile press does nothing; the host answers Ignored and the hero stays as it was.
-        // ARC-INPUT-1938 (GT109): the first press does not mark the run 0x400, every repeat (a press while the held flag is 1) does; the tail sets the flag whether the starter succeeded or not.
-        var walk = HeroRequests.Apply(new WalkRequest(cell, ctrl, Held: _heldWalkFlag, Shift: shift));
+        // ARC-DEV-145: the click is a WalkRequest; the host decides the gait (0x4304C0) and the port replaces the approach intents and the route. ARC-INPUT-1936 (GT107): with a Shift key held the tile press does nothing; the host answers Ignored and the hero stays as it was. ARC-INPUT-1938 (GT109): the first press does not mark the run 0x400, every repeat (a press while the held flag is 1) does; the tail sets the flag whether the starter succeeded or not.
+        var walk = HeroRequests.Apply(new WalkRequest(cell, ctrl, Held: _heldWalkFlag, Shift: shift, Repeat: repeat));
         if (!shift && _leftStampMs is not null) _heldWalkFlag = true;
         var accepted = walk.Outcome == HeroRequestOutcome.Done;
         _worldRouteDiagnostic = DescribeWorldRoute(WorldRoute(_worldActor.Session!)!);
