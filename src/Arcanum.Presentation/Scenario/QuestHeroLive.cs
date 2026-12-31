@@ -244,6 +244,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public bool HeroFellDown => Knockdown?.FellDown == true;
     public bool HeroStandsUp => Knockdown?.StandsUp != false;
     public HeroOrderRise HeroRisesForOrder() => Knockdown?.RisesForOrder() ?? HeroOrderRise.Stands;
+    public bool HeroLosesStun() => Knockdown?.LosesStun() == true;
     public bool HeroStateMayWait(bool getUp) => Knockdown?.MayWait(getUp) == true;
 
     /// <summary>The targets of the uses, loots and pickups that a Shift click ended out of reach (the viewer's status line says so).</summary>

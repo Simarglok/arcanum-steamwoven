@@ -324,6 +324,8 @@ installed ARTs of its body (a monster body's on a second call); the AI host, sta
 | `A_killed_hero_plays_the_dying_animation_its_blow_names_and_a_lying_one_keeps_its_fall` | ARC-COMBAT-1793 | head, torso, leg and plain kills play the dying animation goal 31 names; a knocked-out hero keeps its fall |
 | `A_hero_in_a_monster_body_plays_its_stun_and_deaths_with_that_bodys_arts` | ARC-COMBAT-1865 | the same stun and deaths with a monster body's own ARTs |
 | `A_hero_felled_on_anothers_subturn_stands_at_once_in_Original_and_gets_up_on_his_own_in_Steamwoven` | ARC-COMBAT-6878 | a round with four hostile creatures: the hero's knock-down on one's subturn ends standing and unpaid in Original, in a get-up of 5 action points on his own subturn in Steamwoven |
+| `In_real_time_a_felled_hero_waits_and_a_paralysed_one_stands_at_once_in_Original_only` | ARC-COMBAT-6880 | outside a round the get-up after a knock-down begins 200 ms after the fall in Original, and a hero paralysed in the fall stands then with no animation; in Steamwoven it begins at once, and a paralysed hero lies until he can act |
+| `A_stun_on_a_hero_in_his_fall_is_lost_at_once_in_Original_only` | ARC-COMBAT-6881 | in Original a stun in the fall of a conscious knock-down ends at its first step and the hero stands with no get-up, and one in the 200 ms after the fall plays on him standing; in Steamwoven it lasts its plays while he lies, and he gets up after it |
 
 The windowed stage `knockdown` stays as a stub: the fall and get-up drawn, the status line, and the viewer's own press and stick gates for a lying hero. The viewer's swap of the drawn body to a monster body is not
 observed by this stage any more.

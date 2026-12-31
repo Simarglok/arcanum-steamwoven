@@ -598,10 +598,11 @@ a budget or a regression gate. Other optimisations are shown with it: run before
   `--zones`; the step's timeout and estimate follow it). Before each cycle a full collection runs and the counters are read (the same reading as the
   viewer's resource line, below); at the end the stage prints `ARC-DEV-2279 soak summary: ...` (each counter's first and last reading after the first
   120 s, the change, the maximum and the largest rise) and fails when a counter grew past its allowance (`ViewerSoakLimits` in
-  `src/Arcanum.Presentation/ViewerSoak.cs`: live .NET heap 19 MiB, Godot static memory 2 MiB, video memory 12 MiB, working set 190 MiB, objects,
+  `src/Arcanum.Presentation/ViewerSoak.cs`: live .NET heap 19 MiB, Godot static memory 2 MiB, video memory 12 MiB, working set 253 MiB, objects,
   resources, nodes and orphan nodes 2, threads 8, open files 4; derived from a measured run, [soak
   allowances](mac-crash-forensics.md#soak-allowances-arc-dev-2734); the texture counter is not judged, #3333; video memory is judged on its
-  [floors of 90 s](mac-crash-forensics.md#video-memory-between-two-levels-arc-dev-6403)). Limits: the counters of this stage are read
+  [floors of 90 s](mac-crash-forensics.md#video-memory-between-two-levels-arc-dev-6403), the working set on its
+  [floors of 120 s](mac-crash-forensics.md#working-set-that-jumps-arc-dev-6883)). Limits: the counters of this stage are read
   once a cycle, after the two map loads, so what a window move retains only until the next map unload is not seen here, and the AI host is off, as in
   every native smoke; `soak-moves` covers both. The zone runs only when named: a
   diff never selects it and `complete` (the daily build) leaves it out. A headless run prints `NONE`. The viewer's own log carries the resource line

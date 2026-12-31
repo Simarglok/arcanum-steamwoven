@@ -31,6 +31,8 @@ public sealed class AreaHeroRunsHostTests
         // ARC-COMBAT-1741: how many more steps the stun nodes play before the stun ends (0: no stunned ART, the stun ends at its first step).
         public int StunPlays, StunSteps;
         public SessionGoalStepAnswer? StepHeroStun(GoalRun run) { StunSteps++; return StunPlays-- > 0 ? SessionGoalStepAnswer.After(100) : null; }
+        public bool LosesStun;
+        public bool HeroLosesStun() => LosesStun;
         public bool Forced, FellDown, StandsUp;
         public void HeroFalls(bool on) => Forced = on;
         public bool HeroFellDown => FellDown;
@@ -2046,6 +2048,18 @@ public sealed class AreaHeroRunsHostTests
         Assert.IsNull(f.Host.StunRun, "the stun ended after its plays");
         Assert.AreEqual(4, f.Feet.StunSteps, "three playing steps and the step that ended it");
         Assert.AreEqual(1, f.Feet.StunEnds);
+    }
+
+    // Ledger R6881-1: a stun lost on a lying hero ends at its first step with its bit, and none of its nodes plays.
+    [TestMethod]
+    public void AStunLostOnALyingHeroEndsAtItsFirstStep()
+    {
+        using var f = new Fixture();
+        (f.Feet.StunPlays, f.Feet.LosesStun) = (3, true);
+        Assert.IsTrue(f.Session.StartGoal(new("pc", GoalStarters.Stun, AiExecutorRules.StunFrame(8)), new StunPorts()).Started);
+        f.Run(120);
+        Assert.IsNull(f.Host.StunRun);
+        Assert.AreEqual((0, 1), (f.Feet.StunSteps, f.Feet.StunEnds));
     }
 
     [TestMethod]
