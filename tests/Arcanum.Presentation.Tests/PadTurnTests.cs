@@ -30,7 +30,7 @@ public sealed partial class PadTurnTests
     // What stands on the ground: blocked cells, and pieces on the edges of cells.
     private sealed record Ground(CellCoord[]? Blocked = null, (CellCoord Cell, int Edge, AreaStepEdgeRule Rule)[]? Pieces = null, AreaPortalPassage? Passage = null)
     {
-        private static AreaObjectKey Key(int index) => new("s", 1, AreaSourceKind.Static, 0, index, index + 1, "piece" + index, 1);
+        public static AreaObjectKey Key(int index) => new("s", 1, AreaSourceKind.Static, 0, index, index + 1, "piece" + index, 1);
 
         public IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? Doors => Passage is { } p ? Pieces!.Select((_, i) => i).ToDictionary(Key, _ => p) : null;
 
@@ -46,7 +46,7 @@ public sealed partial class PadTurnTests
         }
     }
 
-    private sealed class Fight : IDisposable, IHeroCombatLive, IHeroPorts, IAreaHeroPushLive
+    private sealed partial class Fight : IDisposable, IHeroCombatLive, IHeroPorts, IAreaHeroPushLive
     {
         private readonly AreaAiHostRebindTests.Fixture _f;
         private readonly DiagnosticGridActor _actor = new();
@@ -94,7 +94,7 @@ public sealed partial class PadTurnTests
             _live.UseGait(run ? MovementGait.Run : MovementGait.Walk);
             // Num Lock leaves a walk with Ctrl what it is, a run.
             _live.Input = new(false, NumLockRun: run);
-            _step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => null), null, null, null, null, () => Glow, () => _live.Runs) };
+            _step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => Doors, new AreaAiGoalSteps(() => null), null, null, null, null, () => Glow, () => _live.Runs) };
             _world = new(AreaAiHostRebindTests.Map, () => AreaCombatScan.Order([new(SessionCombatant.Hero, Start, 0, null), new(Foe, Cells(2), 0, FoeKey)]),
                 entity => entity == Foe.Entity ? new SessionCombatantFacts { Speed = 7, Life = new LifeFacts() } : null);
             // The kit has 20 frames a second and its body is one frame behind the goals: slow steps keep that under half a step, as the client's frames do.
@@ -216,8 +216,9 @@ public sealed partial class PadTurnTests
 
         private void PlayFrame()
         {
-            _step.AdvanceHost(50);
+            _step.AdvanceHost(50 - Late);
             _live.Frame(++_frame);
+            if (Late > 0) _step.AdvanceHost(Late);
         }
 
         public void Dispose() => _f.Dispose();

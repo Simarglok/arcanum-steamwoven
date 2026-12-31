@@ -253,8 +253,8 @@ ARC-RES-049 test), `Blocked` blocks, and `Unresolved` keeps the T0 rule. A
 portal whose T0 evaluation is Unknown has no edge and stays a gap. Every whole-map
 portal keeps its raw rotation for that test; the evidence digest still writes it
 only for a Leaving rule, so digests are unchanged. `AreaStepAssessment.Portals`
-lists the portals on the step's legs in leg order, which the viewer opens when
-the step passes ([doors and windows](../rendering/area-map-mode.md#doors-and-windows-arc-world-051)).
+lists the portals on the step's legs in leg order, which the walker opens
+before the step ([doors and windows](../rendering/area-map-mode.md#doors-and-windows-arc-world-051)).
 
 ## Windows (ARC-DATA-034)
 
