@@ -125,7 +125,8 @@ opt-in test). Neither is executed by Data.
   (`InputChangedDuringRead`). Another system is
   refused (`PlatformNotSupportedException`). Stream-only inputs bind bytes, not a
   filesystem path. The Windows binding is tested on macOS (its managed calls are
-  the same there) and has not yet run on Windows.
+  the same there). On Windows itself it has run in play on one Windows 11 device, where
+  maps opened (owner, 2026-12-30); a file changed during the read was not tried there.
 - `AreaDataOwner.Open(inputs, plan, limits)` authenticates every input against the
   explicit length/SHA-256 plan and creates owned archive indexes. Constructor
   `AreaSourcePlan` values produce `structural-file-effective-v1`, **not** proof of
