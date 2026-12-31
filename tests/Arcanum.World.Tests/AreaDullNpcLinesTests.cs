@@ -3,6 +3,7 @@ using System.Text;
 using Arcanum.Data.Area;
 using Arcanum.Data.Characters;
 using Arcanum.Data.Messages;
+using Arcanum.Data.Objects;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
