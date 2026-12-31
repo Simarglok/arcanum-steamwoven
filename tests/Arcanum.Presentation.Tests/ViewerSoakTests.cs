@@ -154,6 +154,47 @@ public sealed class ViewerSoakTests
         Assert.AreEqual(0, VideoVerdict(Series(i => 140 + 2.5 * i + (i < 7 ? 28.5 : 0))).Count);
     }
 
+    // One reading every 8 s from the end of the warm-up to the end of a run of 6 minutes, as the stage gave them on 2026-12-31; the working set in MiB.
+    private static double[] WorkingSet(Func<double, double> atMinute) => [.. Enumerable.Range(0, 31).Select(i => atMinute(i * 8 / 60.0))];
+
+    private static IReadOnlyList<string> WorkingSetVerdict(IEnumerable<(int Second, double Mib)> readings)
+        => ViewerSoakLimits.Exceeded([.. readings.Select(x => Sample(x.Second, 1, objects: 5000, workingSet: (long)(x.Mib * 1024 * 1024)))]);
+
+    private static IReadOnlyList<string> WorkingSetVerdict(IEnumerable<double> mib) => WorkingSetVerdict(mib.Select((value, i) => (120 + 8 * i, value)));
+
+    // The readings after the warm-up of the queue run 174531, whose live memory was flat and which failed with "workingSet grew by 243761152".
+    private static readonly (int Second, double Mib)[] JumpingWorkingSet =
+    [
+        (122, 1006.2), (132, 1069.4), (142, 943.9), (152, 875.3), (163, 924.9), (173, 965.1), (183, 1098.3), (196, 1040.7), (208, 962.8), (216, 1188.0),
+        (225, 1189.7), (234, 1081.8), (244, 912.8), (252, 1062.3), (261, 1007.9), (270, 971.8), (280, 1019.4), (288, 1227.9), (295, 1178.2), (302, 1254.6),
+        (310, 1233.3), (317, 1131.5), (323, 1219.5), (330, 1278.8), (336, 1319.9), (343, 1204.9), (349, 1216.6), (356, 1269.0), (362, 1238.7),
+    ];
+
+    [TestMethod]
+    public void AWorkingSetThatJumpsWhileTheLiveMemoryIsFlatPasses()
+    {
+        Assert.AreEqual(0, WorkingSetVerdict(JumpingWorkingSet).Count, string.Join("; ", WorkingSetVerdict(JumpingWorkingSet)));
+        // A single high reading at the end is no growth.
+        Assert.AreEqual(0, WorkingSetVerdict(WorkingSet(t => t >= 4 ? 1700 : 1000)).Count);
+    }
+
+    [TestMethod]
+    public void AWorkingSetThatRisesSteadilyFails()
+    {
+        static void Fails(string what, IReadOnlyList<string> problems) => StringAssert.Contains(problems.SingleOrDefault() ?? "passed: " + what, "workingSet grew by", what);
+        // The floors of a run of 6 minutes lie two minutes apart, so the allowance of 253 MiB is passed from 127 MiB a minute.
+        foreach (var leak in new[] { 127.0, 150, 300 }) Fails($"{leak} MiB a minute", WorkingSetVerdict(WorkingSet(t => 1000 + leak * t)));
+        Fails("145 MiB a minute under the jumps of run 174531", WorkingSetVerdict(JumpingWorkingSet.Select(x => (x.Second, x.Mib + 145 * (x.Second - 122) / 60.0))));
+        Fails("a step that stays", WorkingSetVerdict(WorkingSet(t => t < 1.9 ? 1000 : 1254)));
+        // A longer run finds a slower leak: 30 minutes, 10 MiB a minute.
+        Fails("10 MiB a minute for 30 minutes", WorkingSetVerdict(Enumerable.Range(0, 211).Select(i => (120 + 8 * i, 1000 + 10 * i * 8 / 60.0))));
+        // The shortest stage takes floors of half its readings, one minute apart.
+        Fails("260 MiB a minute for 4 minutes", WorkingSetVerdict(WorkingSet(t => 1000 + 260 * t).Take(16)));
+        // The limits named in docs/workflow/mac-crash-forensics.md: a slower leak in 6 minutes, and a step in the last 120 s.
+        Assert.AreEqual(0, WorkingSetVerdict(WorkingSet(t => 1000 + 126 * t)).Count);
+        Assert.AreEqual(0, WorkingSetVerdict(WorkingSet(t => t < 2.1 ? 1000 : 1700)).Count);
+    }
+
     [TestMethod]
     public void TheTextureCounterIsNotReadOnMetal()
     {
@@ -174,7 +215,7 @@ public sealed class ViewerSoakTests
         Assert.AreEqual(2, ViewerSoakLimits.FromRise(0.3, 1));
         Assert.AreEqual(19, ViewerSoakLimits.FromRise(9.1, 1));
         const long mib = 1024 * 1024;
-        CollectionAssert.AreEqual(new[] { "gcLive=19", "godotStatic=2", "video=12", "workingSet=190", "objects=2", "resources=2", "nodes=2", "orphanNodes=2", "threads=8", "openFiles=4" },
+        CollectionAssert.AreEqual(new[] { "gcLive=19", "godotStatic=2", "video=12", "workingSet=253", "objects=2", "resources=2", "nodes=2", "orphanNodes=2", "threads=8", "openFiles=4" },
             ViewerSoakLimits.Allowances.Select(a => $"{a.Name}={(a.Allowed >= mib ? a.Allowed / mib : a.Allowed)}").ToArray());
     }
 

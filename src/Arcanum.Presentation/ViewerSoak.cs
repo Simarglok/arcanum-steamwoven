@@ -256,8 +256,9 @@ public static class ViewerSoakReport
 
 /// <summary>
 /// ARC-DEV-1398: the verdict of a scripted soak (the <c>soak</c> smoke stage). A counter that grows by more than its allowance between
-/// the first and the last reading after the warm-up fails the run (video memory: between its first and last floor). ARC-DEV-2734: every allowance is derived by <see cref="FromRise"/> from the
-/// largest rise of the counter in a measured 45-minute run on the Mac (205 cycles, 1,020 window moves; the table and the way to measure again
+/// the first and the last reading after the warm-up fails the run (video memory and the working set: between their first and last floor). ARC-DEV-2734: every allowance is derived by <see cref="FromRise"/> from the
+/// largest rise of the counter in a measured 45-minute run on the Mac (205 cycles, 1,020 window moves), that of the working set from the largest rise
+/// of its floor in one of 30 minutes (271 cycles, 1,350 window moves; the table and the way to measure again
 /// are in docs/workflow/mac-crash-forensics.md, "Soak allowances"). The render texture counter is not judged: on Metal it is no growth signal
 /// (#3333), and the video memory, which holds the textures, is judged.
 /// </summary>
@@ -274,7 +275,7 @@ public static class ViewerSoakLimits
     public static IReadOnlyList<(string Name, long Allowed, Func<ViewerSoakSample, long> Read)> Allowances { get; } =
     [
         ("gcLive", FromRise(9.1, Mib), x => x.GcLiveBytes), ("godotStatic", FromRise(0.3, Mib), x => x.GodotStaticBytes),
-        ("video", FromRise(5.8, Mib), x => x.VideoBytes), ("workingSet", FromRise(94.6, Mib), x => x.WorkingSetBytes),
+        ("video", FromRise(5.8, Mib), x => x.VideoBytes), ("workingSet", FromRise(126.3, Mib), x => x.WorkingSetBytes),
         ("objects", FromRise(1, 1), x => x.Objects), ("resources", FromRise(0, 1), x => x.Resources), ("nodes", FromRise(0, 1), x => x.Nodes),
         ("orphanNodes", FromRise(0, 1), x => x.OrphanNodes), ("threads", FromRise(4, 1), x => x.Threads), ("openFiles", FromRise(2, 1), x => x.OpenFiles),
     ];
@@ -292,8 +293,8 @@ public static class ViewerSoakLimits
 
     /// <summary>The counters that grew past their allowance between the first and last reading at or after the warm-up; the single entry
     /// "too few readings after the warm-up" when fewer than two readings are left (a run that short proves nothing). Empty: the soak holds.
-    /// A counter the system cannot read (open files -1) is left out. Video memory is judged by its floors
-    /// (<see cref="VideoGrowth"/>).</summary>
+    /// A counter the system cannot read (open files -1) is left out. Video memory and the working set are judged by their floors
+    /// (<see cref="VideoGrowth"/>, <see cref="WorkingSetGrowth"/>).</summary>
     public static IReadOnlyList<string> Exceeded(IReadOnlyList<ViewerSoakSample> samples, int warmupSeconds = ViewerSoakReport.WarmupSeconds) =>
         Exceeded(samples, Allowances, warmupSeconds);
 
@@ -307,8 +308,25 @@ public static class ViewerSoakLimits
     public static (long From, long To) VideoGrowth(IReadOnlyList<ViewerSoakSample> steady)
     {
         ArgumentNullException.ThrowIfNull(steady);
-        var floors = ViewerSoakReport.Floors(steady, x => x.VideoBytes, VideoFloorSeconds);
-        return floors.Count > 0 ? (floors[0], floors[^1]) : (steady[0].VideoBytes, steady[^1].VideoBytes);
+        return FloorGrowth(steady, x => x.VideoBytes, VideoFloorSeconds);
+    }
+
+    /// <summary>The longest span of a floor of the working set in the <c>soak</c> stage: what the system leaves resident jumps by 300 MiB within ten
+    /// seconds and may stay high for a minute and a half, while the live memory is flat (the run of issue 6883).</summary>
+    public const int WorkingSetFloorSeconds = 120;
+
+    /// <summary>The growth of the working set over readings after the warm-up: the last floor against the first, each of
+    /// <see cref="WorkingSetFloorSeconds"/> or, in a run too short for two of them, of half the readings' span.</summary>
+    public static (long From, long To) WorkingSetGrowth(IReadOnlyList<ViewerSoakSample> steady)
+    {
+        ArgumentNullException.ThrowIfNull(steady);
+        return FloorGrowth(steady, x => x.WorkingSetBytes, Math.Min(WorkingSetFloorSeconds, (steady[^1].ElapsedSeconds - steady[0].ElapsedSeconds) / 2));
+    }
+
+    private static (long From, long To) FloorGrowth(IReadOnlyList<ViewerSoakSample> steady, Func<ViewerSoakSample, long> read, int seconds)
+    {
+        var floors = ViewerSoakReport.Floors(steady, read, seconds);
+        return floors.Count > 0 ? (floors[0], floors[^1]) : (read(steady[0]), read(steady[^1]));
     }
 
     /// <summary>ARC-DEV-3845: the verdict on floors: a counter whose last floor (<see cref="ViewerSoakReport.Floors"/>) after the warm-up stands more than
@@ -340,7 +358,12 @@ public static class ViewerSoakLimits
         var problems = new List<string>();
         foreach (var (name, allowed, read) in allowances)
         {
-            var (from, to) = name == "video" ? VideoGrowth(steady) : (read(steady[0]), read(steady[^1]));
+            var (from, to) = name switch
+            {
+                "video" => VideoGrowth(steady),
+                "workingSet" => WorkingSetGrowth(steady),
+                _ => (read(steady[0]), read(steady[^1])),
+            };
             if (from < 0 || to < 0) continue;
             if (to - from > allowed) problems.Add($"{name} grew by {(to - from).ToString(CultureInfo.InvariantCulture)} (allowed {allowed.ToString(CultureInfo.InvariantCulture)}): {from.ToString(CultureInfo.InvariantCulture)} -> {to.ToString(CultureInfo.InvariantCulture)}");
         }
