@@ -3,6 +3,9 @@ namespace Arcanum.Simulation.Magic;
 /// <summary>When a component of a spell strikes: with the cast, with each upkeep, or when the spell ends.</summary>
 public enum SpellAmountTime { AtOnce, Upkeep, End }
 
+/// <summary>Whom a component strikes: the target, all in an area, all in it but the caster's own party, or that party.</summary>
+public enum SpellAmountReach { Target, Area, AreaSparingParty, Party }
+
 /// <summary>A component whose effect is no number: <see cref="All"/> is the whole of what it takes or gives (it kills, knocks out, heals or cures wholly).</summary>
 public enum SpellAmountWhole { None, All, Raises, Reanimates }
 
@@ -13,8 +16,7 @@ public enum SpellAmountWhole { None, All, Raises, Reanimates }
 public sealed record SpellAmountPart(bool Heals, int DamageType, SpellAmountWhole Whole, int Least, int Most, int RangeLeast, int RangeMost)
 {
     public SpellAmountTime Time { get; init; }
-    /// <summary>It strikes all in an area, not one target.</summary>
-    public bool Area { get; init; }
+    public SpellAmountReach Reach { get; init; }
 }
 
 /// <summary>
@@ -44,5 +46,13 @@ public static class SpellAmountRules
         else if (full) return part with { Whole = SpellAmountWhole.All };
         if (least >= WholeFrom) return part with { DamageType = !heals && component.DamageType is not ((int)Combat.DamageType.Poison or (int)Combat.DamageType.Fatigue) ? 0 : component.DamageType, Whole = SpellAmountWhole.All };
         return part.RangeMost <= 0 ? null : part;
+    }
+
+    /// <summary>Whom a component strikes: those its action's area gathers (0x4F40B0) and its own area lets through (0x4F2D20).</summary>
+    public static SpellAmountReach ReachOf(SpellTargetArea action, SpellTargetArea component)
+    {
+        if ((action.Targets & SpellTargetRules.SourceParty) != 0) return SpellAmountReach.Party;
+        if (SpellTargetRules.Form(action, 0) == default) return SpellAmountReach.Target;
+        return ((action.Targets | component.Targets) & SpellTargetRules.NonParty) != 0 ? SpellAmountReach.AreaSparingParty : SpellAmountReach.Area;
     }
 }

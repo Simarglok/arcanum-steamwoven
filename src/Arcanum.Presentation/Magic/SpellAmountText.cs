@@ -31,7 +31,12 @@ public static class SpellAmountText
             }
             if (end is not null) lines.Add(kind.Key is (false, not (int)DamageType.Fatigue, SpellAmountWhole.All) ? ("At its end", "the target dies") : ($"{name}, at its end", end));
         }
-        if (forecast.Parts.Any(part => part.Area)) lines.Add(("Falls on", "all in the area"));
+        switch (forecast.Parts.Max(part => part.Reach))
+        {
+            case SpellAmountReach.Area: lines.Add(("Falls on", "all in the area")); break;
+            case SpellAmountReach.AreaSparingParty: lines.Add(("Falls on", "all in the area but your party")); break;
+            case SpellAmountReach.Party: lines.Add(("Falls on", "your whole party")); break;
+        }
         var numbers = forecast.Parts.Where(part => part is { Heals: false, Whole: SpellAmountWhole.None }).ToArray();
         // The difficulty changes only the hit points the hero's harm takes (DH6), not poison or fatigue.
         if (numbers.Any(part => part.DamageType is not ((int)DamageType.Poison or (int)DamageType.Fatigue)))

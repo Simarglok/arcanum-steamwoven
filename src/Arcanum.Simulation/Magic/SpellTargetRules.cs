@@ -97,6 +97,8 @@ public static class SpellTargetRules
     /// helpers do not check the bound; here further entries are dropped, in both modes (MG24, no-crash rule).</summary>
     public const int Capacity = 256;
     public const ulong NotInvulnerable = 0x2000UL << 32;
+    /// <summary>The bits by which an area gathers the source's whole party, and by which it spares it.</summary>
+    public const ulong SourceParty = 0x4000000UL << 32, NonParty = 0x10000000UL << 32;
 
     /// <summary>
     /// The area test (0x4F2D20): whether the candidate object (or, without one, the candidate tile) satisfies the area. A mask

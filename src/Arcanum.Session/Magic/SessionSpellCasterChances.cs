@@ -13,16 +13,17 @@ public readonly record struct SpellCastForecast(SpellCastAttemptOutcome Outcome,
 /// <summary>What a spell would do in numbers: its components in the order they strike, the seconds between two upkeeps (0 for a spell without one), and the difficulty, whose share comes on or off after the target's resistance.</summary>
 public sealed record SpellAmountForecast(ImmutableArray<SpellAmountPart> Parts, int UpkeepPeriod, GameDifficulty Difficulty)
 {
-    /// <summary>The amounts of a record for this caster, of the components a press starts and not of those that wait for an event of an item; null when it has none.</summary>
+    /// <summary>The amounts of a record for this caster, null when it has none. Left out are the components no press starts, which wait for an event of an item,
+    /// and those that strike only a target in a state of its own (<c>AoE_SF:</c>: the harm of Call Winds needs a Body of Air), since the target is not known yet.</summary>
     public static SpellAmountForecast? Of(SessionSpellRecord record, SpellRunObject caster, GameDifficulty difficulty)
     {
         ArgumentNullException.ThrowIfNull(record);
         var parts = ImmutableArray.CreateBuilder<SpellAmountPart>();
         foreach (var component in record.Components.OrderBy(component => TimeOf(component.Action)))
         {
-            if (component.Damage is not { } damage || !SpellTargetRules.TriggersAllow(record.Run.ItemTriggers, component.ItemTriggers, 0)) continue;
+            if (component.Damage is not { } damage || component.Area.RequiredSpellFlags != 0 || !SpellTargetRules.TriggersAllow(record.Run.ItemTriggers, component.ItemTriggers, 0)) continue;
             if (SpellAmountRules.Of(damage, component.Type == SpellComponentType.Heal, caster) is not { } part) continue;
-            parts.Add(part with { Time = TimeOf(component.Action), Area = record.Areas.Length > (int)component.Action && SpellTargetRules.Form(record.Areas[(int)component.Action], 0) != default });
+            parts.Add(part with { Time = TimeOf(component.Action), Reach = record.Areas.Length > (int)component.Action ? SpellAmountRules.ReachOf(record.Areas[(int)component.Action], component.Area) : SpellAmountReach.Target });
         }
         return parts.Count == 0 ? null : new(parts.ToImmutable(), record.Data.MaintainPeriod, difficulty);
     }
