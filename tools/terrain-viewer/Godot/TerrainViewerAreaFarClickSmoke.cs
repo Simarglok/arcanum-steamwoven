@@ -74,6 +74,8 @@ public partial class ViewerToolsApp
             Require(route.Corridor is { Outcome: RouteCorridorOutcome.Found }, "Steamwoven walks it along a corridor");
             steamwoven = new { Frames = frames, Waypoints = route.Corridor!.Waypoints.Count, route.Corridor.Cells };
             AreaSmokePlace(map, start);
+            await RunFarTownRouteSmokeAsync(session, grid, routes, start, target, exits, Require);
+            AreaSmokePlace(map, start);
         }
         finally
         {
@@ -86,5 +88,39 @@ public partial class ViewerToolsApp
             Map = _readyMapName, From = grid.Chart.ToWorld(start), Goal = grid.Chart.ToWorld(target),
             Distance = Math.Max(Math.Abs((long)target.X - start.X), Math.Abs((long)target.Y - start.Y)), Original = original, Steamwoven = steamwoven,
             Parity = "NOT_VERIFIED (rule read in the original executable, LR4/LR7; no original-runtime run)" }));
+    }
+
+    // ARC-WORLD-6809: a route of the town map (as Travel begins it) whose first waypoint is the far cell and whose second is near it. The list outlives a travel, so a second Travel from the route's end begins so.
+    private async Task RunFarTownRouteSmokeAsync(GameSessionOwner session, AreaGridSession shown, AreaRouteSource routes, CellCoord start, CellCoord far, HashSet<Arcanum.Data.Traversal.AreaStepCell> exits, Action<bool, string> require)
+    {
+        CellCoord? beyond = null; var from = far;
+        foreach (var direction in Enum.GetValues<NeighborDirection>())
+        {
+            var at = far; var steps = 0;
+            for (; steps < 3 && routes.Contains(RoutePlanner.Neighbor(at, direction)) && routes.Assess(at, direction) == RouteStepVerdict.Open && !exits.Contains(shown.Chart.ToWorld(RoutePlanner.Neighbor(at, direction))); steps++)
+                at = RoutePlanner.Neighbor(at, direction);
+            if (steps == 3) { beyond = at; break; }
+        }
+        require(beyond is not null, $"a second waypoint three steps from {far}");
+        var second = beyond!.Value;
+        var (one, two) = (shown.Chart.ToWorld(far), shown.Chart.ToWorld(second));
+        HeroRunsHost()?.LoseAll("ARC-WORLD-6809 smoke");
+        // Short frames: the goals look at the walk again while the last step toward the first waypoint is under way.
+        _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
+        BeginTownRoute([(one.X, one.Y), (two.X, two.Y)]);
+        require(HeroRunsHost()?.WalkRun is { Depth: 2 }, "one run holds both waypoints");
+        CellCoord At() => ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
+        var (frames, reached) = (0, false);
+        for (; frames < 40 * FarClickFrames && (HeroWalking || ((AreaGridSession)_worldActor.Session!).State.Phase != MovementPhase.Settled); frames++)
+        {
+            _areaSmokeTime++;
+            TickAreaClock(_talkSmokeHostMs = Math.Max(_talkSmokeHostMs, _spellSmokeHostMs) + 50);
+            WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
+            reached |= At() == far;
+            if (frames % 8 == 0) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        require(reached && At() == second, $"the route goes on from its far first waypoint {far} to the second {second}: at {At()}, first reached {reached}, frames {frames}, {DescribeWorldRoute(WorldRoute((AreaGridSession)_worldActor.Session!)!)}");
+        if (_camera is not null) _camera.TravelFollow = false;
+        GD.Print($"ARC-WORLD-6809 native-smoke far town route PASS map={_readyMapName} from={start} first={far} second={second} frames={frames} mode={session.Rules.Mode}");
     }
 }

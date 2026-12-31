@@ -433,6 +433,18 @@ public sealed class HeroWalkGoalsTests
     }
 
     [TestMethod]
+    public void AFarWalkIsOverWhenItsRoutesLastStepIs()
+    {
+        var w = new World { Far = true };
+        var run = AiExecutorRules.StepHeroWalk(Run(new(90, 10)), w).Run!;
+        (w.At, w.Settled) = (new(90, 10), false);
+        var waiting = AiExecutorRules.StepHeroWalk(run, w);
+        Assert.AreEqual((false, AiExecutorRules.HeroRoutePollMs), (waiting.Ended, waiting.DelayMs), "the last step toward the tile is under way");
+        (w.Settled, w.Following) = (true, false);
+        Assert.IsTrue(AiExecutorRules.StepHeroWalk(waiting.Run!, w).Ended);
+    }
+
+    [TestMethod]
     public void NoWalkRunOpensTheClosedDoorOnItsFirstStepBeforeItEnds()
     {
         // ARC-COMBAT-5060 (0x42E9B0 nodes 7 and 8 run before the 0x100 test of node 9): goal 11 is pushed for the door, no step begins.
