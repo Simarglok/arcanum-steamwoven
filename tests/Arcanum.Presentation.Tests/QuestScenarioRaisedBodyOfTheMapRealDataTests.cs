@@ -54,7 +54,7 @@ public sealed class QuestScenarioRaisedBodyOfTheMapRealDataTests
             // The art it stands with from the raise on (0x4B58C0), and its cell while it lives and has not moved.
             var npc = world.Ai.Scene.Npcs.Single(n => n.Entity == body);
             var stands = !dead || raised.Contains(body);
-int Animation(uint art) => Arcanum.Simulation.Equipment.WeaponArtRules.AnimationOf(art);
+            int Animation(uint art) => Arcanum.Simulation.Equipment.WeaponArtRules.AnimationOf(art);
             var stored = Animation(unchecked((uint)npc.Row.EffectiveFields.Single(f => f.Slot == 0).Number!.Value));
             Assert.AreEqual(stands ? 0 : stored, Animation(AreaNpcWornArt.Now(npc.Row, body, world.Session, _ => null)!.Value), $"{when}: its art");
             if (world.Ai.Movers.Of(body) is null) Assert.AreEqual(!dead, world.Ai.StandingWithoutBlocker().Any(n => n.Entity == body), $"{when}: its cell");

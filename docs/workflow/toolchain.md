@@ -1198,7 +1198,7 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 | `s969x1025-scenery-use` | 13.2 | `scenery-use` | start sector |
 | `s972x1025-door-talk` | 10.8 | `door-talk` | start sector (its doors are outside the window of `scenery-use`) |
 | `crash-site-cave` | 4.7 | `tile-ghost`, `surround`, `bed`, `bed-blow`, `pad-covered`, `relight`, `tech-craft`, `tech-products` | map |
-| `bmc-raised-body` | 6 | `raised-body` | map (bodies the map data holds dead that can be raised) |
+| `bmc` | 6 | `raised-body` | map (bodies the map data holds dead that can be raised) |
 | `tarant-sewers-02` | 5.4 | `junk`, `press-ladder` | map |
 | `tarant-city-hall-downstairs-guard-witness` | 5.3 | `guard-witness` | map |
 | `tulla-interior-battle-conveyance` | 4.6 | `critter-light`, `worldmap-interior` (its time is not in the number) | map |
