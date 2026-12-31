@@ -307,6 +307,7 @@ public sealed class AreaAiHostRebindTests
     {
         using var f = Open(standpointA: (40, 40));
         var host = f.Build(f.Scene(0, Sector(0, 0), [NpcA(f), NpcB(f)]));
+        host.ScheduleTicks();
         host.RunStandpoints(f.A);
         host.PerformAttack(f.B, AiSchedulerRules.Pc);
         var run = host.RunOf(f.B);
@@ -325,6 +326,28 @@ public sealed class AreaAiHostRebindTests
         Assert.AreEqual(0, host.RunCompanions.Count);
         CollectionAssert.AreEquivalent(new[] { f.A, f.B }, host.Scene.Npcs.Select(n => n.Entity).ToArray());
         Assert.AreSame(run, host.RunOf(f.B), "no other run ends at a leave");
+    }
+
+    // ARC-WORLD-6822: the heartbeat of a follower ends beyond the window (0x4AD4D0: its sector is not loaded and it is not caught up); back in the group he needs one again, as the callers schedule ticks for a count above 0.
+    [TestMethod]
+    public void A_follower_back_in_the_companion_group_without_a_tick_is_counted_and_gets_one()
+    {
+        using var f = Open(standpointA: (40, 40));
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.A).Disposition);
+        var away = f.Scene(0, Sector(0, 0), [NpcB(f)]) with { LedOut = [f.A] };
+        var back = f.Scene(0, Sector(0, 0), [NpcB(f)]) with { Shared = AreaAiEmptyScene.Shared with { Followers = new Group(NpcA(f)) } };
+        var host = f.Build(away);
+        host.ScheduleTicks();
+        Assert.IsNull(f.Session.QueryAiTick(f.A), "the host does not run one beyond the window");
+
+        Assert.AreEqual(1, host.Regroup(back));
+        Assert.AreEqual(0, host.ScheduleTicks());
+        var tick = f.Session.QueryAiTick(f.A);
+        Assert.IsNotNull(tick, "his heartbeat goes on");
+
+        Assert.AreEqual(0, host.Regroup(away));
+        Assert.AreEqual(0, host.Regroup(back), "one whose tick still waits needs none");
+        Assert.AreEqual(tick, f.Session.QueryAiTick(f.A));
     }
 
     [TestMethod]

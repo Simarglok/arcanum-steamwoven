@@ -130,6 +130,7 @@ public sealed class QuestScenarioGeneratedSectorsRealDataTests
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
         const int ToTheHall = 2563; var hall = new CellCoord(812, 368);
         var world = QuestWorld.Open(root, KnaTha, KnaThaArrival);
+        world.UseResidency(); // as the viewer, so a sector out of the hero's view is not loaded
         world.StartRound(); world.StartAi(); world.Frames(5);
         world.UseRules(mode);
         var session = world.Session; var map = world.MapNumber;
@@ -168,6 +169,14 @@ public sealed class QuestScenarioGeneratedSectorsRealDataTests
         CollectionAssert.Contains(world.Ai.Scene.LedOut.ToArray(), friend);
         Assert.IsFalse(world.Ai.Scene.Npcs.Any(n => n.Entity == friend), "the AI host runs no NPC of him");
         Assert.AreEqual(hall, AreaCompanionPlacement.StandingCell(session, new(map), friend), "one who waits does not come");
+        // His heartbeat ended there. Asked to follow again he comes back, and it goes on without a window move.
+        Assert.IsNull(session.QueryAiTick(friend), "no heartbeat in a sector that is not loaded");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, friend).Disposition);
+        world.Frames(110);
+        Assert.IsNotNull(world.Group()!.Companions.FirstOrDefault(c => c.Entity == friend), "back in the group");
+        Assert.IsNotNull(session.QueryAiTick(friend), "with a heartbeat");
+        Send();
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WaitParty(session.Version, friend, null).Disposition);
         var there = world.StreamWindow(KnaTha, new(hall.X >> 6, hall.Y >> 6));
         Assert.AreEqual(hall, there.CellOf(friend), "he stands on the script's cell in the window that holds it");
         Assert.IsTrue(session.QueryCompanion(friend).LedByPc, "still the hero's");
