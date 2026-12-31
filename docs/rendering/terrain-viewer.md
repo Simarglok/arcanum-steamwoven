@@ -85,7 +85,7 @@ untrusted: at most 1 MB, 8 nested blocks, 32,768 entries and 64 libraries; a dam
 `SteamLibraryListStatus` that gives no library, and the Steam folder's own copy is still looked for. A network, relative
 or `..` path is passed over. A copy is offered on the launcher screen only when `GameFolderLocator.Check` finds it ready,
 under the labels the GOG folders have ("default folder", "CrossOver bottle"), after them; it is opened where it is and
-never copied. Synthetic tests only: not run on Windows or with a real Steam library
+never copied. Synthetic tests only: no try with a real Steam library, on Windows or macOS, is reported
 ([#3516](https://github.com/Simarglok/arcanum-steamwoven/issues/3516)).
 
 ### Launcher screen (ARC-UI-014)
@@ -164,7 +164,8 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   is `update-result.txt` in the user folder, renamed into place whole (ARC-DEV-6648) and shown by the next launcher. "Look for new builds" on the page Advanced (`lookForUpdates` of the `launcher` line, on by default, stored at once)
   turns every look off. A source run, an automated run, a [candidate](../workflow/packaging.md#candidate-build-arc-dev-3856) and a profiling package never look. The parts without Godot are `LauncherUpdate*.cs` in
   `src/Arcanum.Session/Launcher` and `LauncherUpdateScreen` (the words) in `src/Arcanum.Presentation`. Checked by `LauncherUpdate*Tests` (a local server, temporary folders, the real helper of the system)
-  and the launcher self-test. **Not tried:** a Windows 11 device, SmartScreen after an update, macOS App Management for an app in `/Applications`.
+  and the launcher self-test. Seen on one Windows 11 device (owner, 2026-12-30): the button updated the build,
+  and Windows asked about the unknown publisher once, at the first start, and not after the update. **Not tried:** another Windows PC, macOS App Management for an app in `/Applications`.
 - **Updates at every start (ARC-DEV-6423, owner 2026-12-27).** A start that goes straight to the game asks once too, behind the game (`LauncherStartUpdate`). A newer build is kept as `updateFound` of the
   `launcher` line (`answered`, and `build` in the form of `build.json` with this system's package); the next start then opens the screen (`LauncherShowReason.NewBuild`) and shows the offer at once, before the screen's own look
   confirms or replaces it. Play or Quit with the offer on the screen answers it: only a build newer than that one opens the screen again. A running build that is no longer older, or an answer without a newer build, clears the memory;
