@@ -12,7 +12,7 @@ public partial class ViewerToolsApp
 {
     /// <summary>R6892-1 to R6892-3: while another participant has the turn the six rows of a follower's menu that need no target act at once; Walk and Attack open their cursor, whose press waits for the hero's turn;
     /// the keys F1 to F6 and the typed line stay refused. The stage ends the turns itself, so the others do not act.</summary>
-    private async Task PortraitRowsOnAnothersTurnAsync(GameSessionOwner session, string follower, Func<Task> openMenu, Func<FollowerMenuItem, Task> press, Func<Task> rightOnPortrait, Action<string, bool, string> fact)
+    private async Task PortraitRowsOnAnothersTurnAsync(GameSessionOwner session, AreaMapRuntime map, string follower, Func<Task> openMenu, Func<FollowerMenuItem, Task> press, Func<Task> rightOnPortrait, Action<string, bool, string> fact)
     {
         // The step before left him waiting, and one who waits has no portrait.
         void Follows() { if (session.QueryCompanion(follower).Standing != CompanionStanding.Following) { session.ForceJoinParty(session.Version, follower); BindAreaCompanions(); } }
@@ -35,7 +35,18 @@ public partial class ViewerToolsApp
             RefreshFollowerPortraits();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             _companionNotice = null;
-            await openMenu(); await press(item);
+            var hero = session.QueryCombatRound() is { Actor.IsHero: true } && HeroInCombatMode && !TargetCursorOpen;
+            await openMenu();
+            // R6917-4: the release that opens the menu on the hero's turn reaches the game view, which leaves combat mode, and the round ends with it. The steps go on in a new one.
+            if (hero)
+            {
+                fact($"a right click on the portrait opens the menu of {item} and leaves combat mode", _followerPortraits!.MenuShown && !HeroInCombatMode, Seen());
+                if (session.QueryCombatRound() is null) session.StartCombatRound(session.Version, world);
+                Turn(hero: true);
+                RefreshFollowerPortraits();
+                if (!_followerPortraits.MenuShown) await openMenu();
+            }
+            await press(item);
         }
         void Fact(string name, bool holds) => fact("another's turn: " + name, holds && AnotherHasTheTurnForSmoke, Seen());
         bool Told(CompanionOrderEffect effect) => _companionNotice?.StartsWith("portrait: ", StringComparison.Ordinal) == true && _companionNotice.Contains(effect.ToString(), StringComparison.Ordinal);
@@ -161,7 +172,7 @@ public partial class ViewerToolsApp
                 fact($"prowling from the number row closes {cursor}", opened && !armed() && !TargetModeOpen(mode) && TargetsMatchStack, $"opened {opened} page {_pad.Layers.Top?.GetType().Name} pad {_pad.Plays} {Seen()} '{_hotkeyNotice}'");
             }
 
-            await RightClickOnBarAsync(session, Turn, fact);
+            await RightClickOnBarAsync(session, map, Turn, fact);
 
             Turn(hero: false);
             await Row(FollowerMenuItem.Wait); Fact("Wait acts", session.QueryCompanion(follower).Standing == CompanionStanding.Waiting);

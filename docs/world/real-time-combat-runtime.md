@@ -85,7 +85,7 @@ incompatible version" and the next F7 overwrites it. No host kept combat mode be
   window (type 6: no sound, not stored, 0x54EBF0; the pad tells the line beside its prompts instead); it never enters
   combat mode. Out of combat mode it ends the idle hero's prowling. A right press that was a macOS
   Ctrl+click (on every platform a Ctrl+right press, ARC-WORLD-020), an open target cursor (a spell, a skill, an item, lockpicks or a follower's
-  order, which the release closes, [R6910](../research/ledger/ARC-UI-6910.md)), a follower's open menu and a window or bar that took the press take the release instead (one on the bar closes an open target cursor too, [R6913](../research/ledger/ARC-UI-6913.md)). After the release (ARC-DEV-145,
+  order, which the release closes, [R6910](../research/ledger/ARC-UI-6910.md)), a follower's open menu and a window that took the press take the release instead. One on the bar or a portrait does the same as over the world, without the turn below ([R6917](../research/ledger/ARC-UI-6917.md)). After the release (ARC-DEV-145,
   RR5) the hero's walk, its approach to talk, use, loot or pick up and its attack are interrupted at level 3 (a casting hero refuses it and
   nothing below happens), and the hero turns toward the tile under the pointer (the rotate goal, 30 ms a 45-degree step; a turn the hero
   already shows is not started). Native smoke: the turn-based stage (`./arcanum smoke pr --stages turn-based
