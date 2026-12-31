@@ -74,7 +74,7 @@ Decisions kept small, all invisible in play:
 
 ## What slice 3 builds
 
-The viewer's target states are modes on the same stack. The state each keeps (the targeting spell, the armed lockpicks, the question, the pending order) is set after the stack took the mode and is cleared only by the mode's leave step, so "is a target open" is one question to the stack (`TargetsMatchStack` in the self-tests says each state is set exactly when its mode is on the stack). A window that opens, another target, a click, a right release (`RightReleaseClosesTarget`, on the hero's turn) or a map change reaches the same leave step.
+The viewer's target states are modes on the same stack. The state each keeps (the targeting spell, the armed lockpicks, the question, the pending order) is set after the stack took the mode and is cleared only by the mode's leave step, so "is a target open" is one question to the stack (`TargetsMatchStack` in the self-tests says each state is set exactly when its mode is on the stack). A window that opens, another target, a click, a right release (`RightReleaseClosesTarget`, on the hero's turn; one on the bar through `PassBarRightButton`) or a map change reaches the same leave step.
 
 | Part | Where | What |
 | --- | --- | --- |

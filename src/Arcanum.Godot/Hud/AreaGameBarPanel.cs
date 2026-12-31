@@ -489,6 +489,9 @@ public partial class AreaGameBarPanel : CanvasLayer
     /// above the strip's art and buttons.</summary>
     public void AddPart(AreaBarStrip strip, Control part) => _strips[strip].AddChild(part ?? throw new ArgumentNullException(nameof(part)));
 
+    /// <summary>A control of the shown strips takes the pointer at the window point; the black beside and above them is no strip.</summary>
+    internal bool StripTakesPointer(Vector2 at) => Visible && _strips.Values.Any(strip => TerrainViewerApp.WindowAboveCovers(strip, int.MinValue, at, above: true));
+
     /// <summary>ARC-UI-053: puts <paramref name="part"/> on the bottom strip under the message window's drawing (a pane's name is written
     /// over it) and above the strip's art.</summary>
     public void AddPartUnderMessageLog(Control part)

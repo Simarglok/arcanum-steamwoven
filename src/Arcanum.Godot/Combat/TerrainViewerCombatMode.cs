@@ -57,14 +57,38 @@ public partial class TerrainViewerApp
     private protected bool WorldRightRelease(Vector2 screen)
     {
         if (!CombatModeActive || _areaSession is null) return false;
-        if (TargetOverInventory && _worldFocused && !PanelOutsideStackOpen && RightReleaseClosesTarget()) return true;
+        if (GameViewReleaseClosesTarget()) return true;
         if (!WorldClickInputOpen || AreaTransferPending) return false;
-        if (RightReleaseClosesTarget()) return true;
         if (TargetCursorOpen || _followerPortraits is { MenuShown: true }) return false;
         var chart = _canvas is null ? default : _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
         HeroCombat.RightRelease(_canvas is null ? null : AreaCellPicking.Pick(new(chart.X, chart.Y)), ToggleCombatMode);
         return false;
     }
+
+    // The gate of the world's presses, which a cursor over the inventory window keeps closed though the release beside the window counts.
+    private bool GameViewReleaseClosesTarget() => (TargetOverInventory ? _worldFocused && !PanelOutsideStackOpen : WorldClickInputOpen && !AreaTransferPending) && RightReleaseClosesTarget();
+
+    // The right button went down over the bar, whose controls take the press and with it the release (Godot sends both to one control). A press that reaches the world clears it.
+    private bool _rightPressOnBar;
+
+    /// <summary>
+    /// R6913-1: the bar, its buttons and the windows of the hidden bar do not consume a right release, so the game view closes the open target cursor there too (0x54DE50). The bar's controls stop the mouse, so the
+    /// release is passed on here. Only the cursor: without one nothing changes. A release that ends a hotkey drag never comes here (<see cref="AreaHotkeyBarView"/> takes it, 0x57E8D0), nor does a Ctrl+click of macOS, a left click.
+    /// </summary>
+    private void PassBarRightButton(InputEventMouseButton right)
+    {
+        if (right.Pressed) { _rightPressOnBar = !right.CtrlPressed && BarTakesPointer(right.Position); return; }
+        if (!_rightPressOnBar) return;
+        _rightPressOnBar = false;
+        if (!CombatModeActive || _areaSession is null || !TargetCursorOpen) return;
+        // As over the world: a follower's open menu takes the release and closes (0x56AC47).
+        if (_followerPortraits is { MenuShown: true } menu) menu.CloseMenu();
+        else GameViewReleaseClosesTarget();
+    }
+
+    // The shown bar's strips with their parts, and what stands over them or in their place: the combat panel, the hidden bar's hotkey window, message popup and compact gauges.
+    private protected bool BarTakesPointer(Vector2 at) => _gameBarPanel?.StripTakesPointer(at) == true
+        || new CanvasLayer?[] { _combatHud, _hiddenHotkeys, _messagePopupView, _heroGauges }.Any(window => window is not null && WindowAboveCovers(window, int.MinValue, at));
 
     private protected bool LeaveCombatModeForDialog() => HeroCombat.LeaveForDialog();
 

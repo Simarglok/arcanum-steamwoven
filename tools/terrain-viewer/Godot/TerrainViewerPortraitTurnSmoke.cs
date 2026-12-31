@@ -161,6 +161,8 @@ public partial class ViewerToolsApp
                 fact($"prowling from the number row closes {cursor}", opened && !armed() && !TargetModeOpen(mode) && TargetsMatchStack, $"opened {opened} page {_pad.Layers.Top?.GetType().Name} pad {_pad.Plays} {Seen()} '{_hotkeyNotice}'");
             }
 
+            await RightClickOnBarAsync(session, Turn, fact);
+
             Turn(hero: false);
             await Row(FollowerMenuItem.Wait); Fact("Wait acts", session.QueryCompanion(follower).Standing == CompanionStanding.Waiting);
         }
