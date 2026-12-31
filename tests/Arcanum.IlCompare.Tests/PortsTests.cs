@@ -123,6 +123,23 @@ public sealed partial class PortsTests
         Assert.AreEqual($"  passed, 3 by Run(port): IPort: {Kept}", report[1]);
     }
 
+    /// <summary>A static class is never made: all it is given comes with calls of its static methods.</summary>
+    [TestMethod]
+    [DataRow("static", "public static void Run(IPort port, Func<int> count) { port.Revise(); count(); }", 0, 4, DisplayName = "used by the call")]
+    [DataRow("static", "private static IPort? _p; private static Func<int>? _c; public static void Run(IPort port, Func<int> count) { _p = port; _c = count; }", 4, 0, DisplayName = "put into static fields")]
+    [DataRow("static", "private static Action? _a; public static void Run(IPort port, Func<int> count) => _a = () => { port.Revise(); count(); };", 4, 0, DisplayName = "in a lambda in a static field")]
+    [DataRow("static", "private static IPort? _p; public static void Run(IPort port, Func<int> count) { _p = port; try { count(); } finally { _p = null; } }", 0, 4, DisplayName = "in a static field that a finally sets back")]
+    [DataRow("static", "private static void Run(IPort port, Func<int> count) { port.Revise(); count(); }", 0, 0, DisplayName = "a private one is nobody's to call")]
+    [DataRow("sealed", "public static void Run(IPort port, Func<int> count) { port.Revise(); count(); }", 0, 4, DisplayName = "a static method of a class that is made")]
+    [DataRow("sealed", "private int _n; private IPort? _p; private Func<int>? _c; public static void Run(Part part, IPort port, Func<int> count) { part._p = port; part._c = count; }", 4, 0, DisplayName = "put into an object of the class that it is given")]
+    public void What_a_static_method_is_given_counts(string kind, string members, int kept, int passed)
+    {
+        using var code = Fixture.Code([new("A.cs", $"{Ports}public {kind} class Part {{ {members} }}")]);
+        var report = new Ports([code], Path.GetTempPath()).Report("Game.Part", 10);
+        Assert.AreEqual((kept, passed), Both(report), string.Join('\n', report));
+        if (kept + passed > 0) Assert.AreEqual($"  {(kept > 0 ? "kept" : "passed")}, 3 by Run(port): IPort: {Kept}", report[1]);
+    }
+
     [TestMethod]
     [DataRow("public sealed class Old : IPort { public int Cell => 1; public void Revise() { } public void Say(string text) { } }", " (leads back to Old)", DisplayName = "the old class answers it")]
     [DataRow("public sealed class Old { } public interface IOld { } public sealed class Mid(Old old) : IOld { public Old O => old; } public sealed class Host(IOld mid) : IPort { public int Cell => mid.GetHashCode(); public void Revise() { } public void Say(string text) { } }", " (leads back to Old through Host, Mid)", DisplayName = "through what answers it")]

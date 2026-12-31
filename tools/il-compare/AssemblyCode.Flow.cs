@@ -81,7 +81,7 @@ internal sealed partial class AssemblyCode
             }
         }
 
-        /// <summary>The parameters that a method keeps: puts, itself or by what it calls, into its object or a static field of its class, also something that the parameter hands out. What a finally takes out again is not kept. A method without code here keeps all, in doubt.</summary>
+        /// <summary>The parameters that a method keeps: puts, itself or by what it calls, into its object, another object of its class that it is given or a static field of its class, also something that the parameter hands out. What a finally takes out again is not kept. A method without code here keeps all, in doubt.</summary>
         public IReadOnlyList<string> KeptOf(Method method)
         {
             var kept = LeftBy(method);
@@ -99,7 +99,10 @@ internal sealed partial class AssemblyCode
 
         private IReadOnlyList<string> LeftBy(Method method) => method.Code._md.GetMethodDefinition(method.Handle).RelativeVirtualAddress == 0
             ? [.. method.Code.ParametersOf(method.Handle).Select((_, i) => method.Code.ParameterName(method.Handle, i + 1))]
-            : [.. Of(method).Left.Where(k => int.TryParse(k.What.At, out var at) && at > 0).Select(k => method.Code.ParameterName(method.Handle, int.Parse(k.What.At))).Distinct()];
+            : [.. Of(method) is var of ? of.Left.Select(k => k.What.At).Concat(of.Kept.Where(k => Number(k.Into) is > 0 and var into && NameOnly(method.Code.ParametersOf(method.Handle)[into - 1].TrimEnd('&')) == focus).Select(k => k.What.At))
+                .Select(Number).Where(n => n > 0).Distinct().Select(n => method.Code.ParameterName(method.Handle, n)) : []];
+
+        private static int Number(string at) => int.TryParse(at, out var number) ? number : 0;
 
         /// <summary>The types of this repository that are, at any depth, below a class or an interface.</summary>
         public IReadOnlyList<string> AllBelow(string type)
