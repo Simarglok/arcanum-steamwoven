@@ -80,6 +80,11 @@ public sealed class RouteFollower
     public Func<CellCoord, NeighborDirection, bool>? NewPieceOn { get; set; }
     /// <summary>What ends the walk before its next step, asked once where the step is chosen (true: it needs a new plan), a given step excepted: a stop reason, or null to walk on. Null: nothing does.</summary>
     public Func<bool, string?>? EndsWalk { get; set; }
+    /// <summary>Whether something has to be done before a step of this follower's own goal (from a cell in a direction): the actor stops on the cell, the route stays following and asks again (<see cref="WaitingStep"/>). A given step is
+    /// never asked. Null: every step goes.</summary>
+    public Func<CellCoord, NeighborDirection, bool>? WaitsBefore { get; set; }
+    /// <summary>The step <see cref="WaitsBefore"/> holds back now; null when none.</summary>
+    public (CellCoord From, CellCoord To)? WaitingStep { get; private set; }
     private readonly bool _straightRetry;
     // Whether the current goal may follow a corridor: the host's answer when the goal was set.
     private bool _farCorridorForGoal;
@@ -297,6 +302,7 @@ public sealed class RouteFollower
 
     private ActorIntent Desired(CellCoord cell)
     {
+        WaitingStep = null;
         if (Status == RouteFollowStatus.Following && _lead is { } led && SegmentOver(cell)) { Target = led; _lead = null; }
         if (Status != RouteFollowStatus.Following || Target is not { } goal || Reached(cell)) return ActorIntent.Neutral;
         if (Held?.Invoke() == true) return ActorIntent.Neutral;
@@ -353,6 +359,11 @@ public sealed class RouteFollower
         // LR5: before a segment's last step the cell it enters is checked for a living critter (Original ends the walk there).
         if (!Given && _segmentNext == _segment.Length - 1 && _segmentEndCritter?.Invoke() == true && _source.StepEntersCritter(cell, _segment[_segmentNext]))
         { Finish(RouteFollowStatus.Stopped, "ROUTE_SEGMENT_END_CRITTER"); return ActorIntent.Neutral; }
+        if (!Given && WaitsBefore?.Invoke(cell, _segment[_segmentNext]) == true)
+        {
+            WaitingStep = (cell, RoutePlanner.Neighbor(cell, _segment[_segmentNext]));
+            return ActorIntent.Neutral;
+        }
         return ActorIntent.Toward(_segment[_segmentNext]);
     }
 
@@ -383,7 +394,7 @@ public sealed class RouteFollower
         Math.Max(Math.Abs((long)goal.X - cell.X), Math.Abs((long)goal.Y - cell.Y)) <= Range &&
         (!Beside || SegmentOver(cell) && _source.RangeStepClear(cell, goal, passesDoors: true));
 
-    private void Finish(RouteFollowStatus status, string reason) { Status = status; StopReason = reason; ResetSegment(); }
+    private void Finish(RouteFollowStatus status, string reason) { WaitingStep = null; Status = status; StopReason = reason; ResetSegment(); }
     private void ResetSegment() { _segment = []; _segmentNext = 0; _segmentCell = null; }
 
     private static bool Admissible(MovementState state, SimulationTime time) =>

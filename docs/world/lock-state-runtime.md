@@ -71,11 +71,9 @@ whether it is a junk pile.
 
 ## Limits (NOT READY)
 
-- **Keys.** Since ARC-WORLD-123 `AttemptOpen` passes the hero's key list (`QueryHeroKeys`, ledger LK9, KY4), so a lock whose key
-  the list holds opens (the match rule is `KeyFits`). The list is filled by `AddHeroKey` and by the hero taking a key item
-  ([inventory](inventory-runtime.md#key-items-arc-world-123)). Since ARC-WORLD-5755 the key items in the lists of the hero's whole
-  follower tree open it too, for the hero and every critter it leads (ledger R5755-1); the key stays with its holder, and one that waits, left or is dead opens nothing.
-  NOT READY: the key-ring item and a key that stays loose ([#6249](https://github.com/Simarglok/arcanum-steamwoven/issues/6249)).
+- **Keys.** `AttemptOpen` reads every key and key ring in the hero's list and in the lists of its whole follower tree, for the hero and every critter it leads
+  (ledger LK9, KY4, R5755-1; the match rule is `KeyFits`), and those of a free NPC at its own always locked door; the key stays with its holder, and one that waits, left or is dead opens nothing.
+  What a key and a ring do in a list: [key items](inventory-runtime.md#key-items-arc-world-123).
 - **Bust and magic.** `SetOpenableBusted` (test seam, ARC-WORLD-051) sets the busted bit on frame 0, as the
   original busts a window; its busted ART (bit 0x200) is not stored but follows from the bit (`AreaPortals.ChangedArts`, ARC-RENDER-5758). A door the original destroys instead
   is destroyed in the [object damage](object-damage-runtime.md) domain (ARC-COMBAT-008, condition `Destroyed`),

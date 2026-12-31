@@ -86,7 +86,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
         var grid = Grid;
         return _route = new RouteFollower(Source(grid), corridorLimits: new RouteCorridorLimits(), corridorAllowed: () => _session.Rules.Navigation.FarClickDoesNotMove != true, straightRetry: true,
             segmentEndCritterEndsWalk: () => _session.Rules.Navigation.SegmentEndCritterEndsWalk == true, replanOnDenial: true,
-            refusedStepEndsWalk: () => _session.Rules.Navigation.RefusedStepEndsWalk == true && Runs.Approaching != true) { NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(grid.Occupancy?.Invoke()?.Pieces, from, direction) };
+            refusedStepEndsWalk: () => _session.Rules.Navigation.RefusedStepEndsWalk == true && Runs.Approaching != true) { WaitsBefore = (cell, way) => Adapter.WaitsAtDoor(cell, way), NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(grid.Occupancy?.Invoke()?.Pieces, from, direction) };
     }
 
     /// <summary>One frame of the hero's body, as the viewer's world frame spends it: the route drives the grid actor to the frame's time, and the committed cell is written as the hero's location.</summary>
@@ -244,15 +244,15 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
 
     /// <summary>The targets of the uses, loots and pickups that a Shift click ended out of reach (the viewer's status line says so).</summary>
     public List<string> NoWalkEnds { get; } = [];
-    void IHeroPorts.HeroClickNoWalkEnds(GoalType goal, string target) => NoWalkEnds.Add(target);
+    void IHeroPorts.HeroClickNoWalkEnds(GoalType goal, string target) { NoWalkEnds.Add(target); if (goal == GoalType.UseItem) _itemAim?.Invoke()?.NotReached(behindWindow: false); }
+    void IHeroPorts.HeroClickWindowEnds(GoalType goal, string target) { if (goal == GoalType.UseItem) _itemAim?.Invoke()?.NotReached(behindWindow: true); }
 
-    // ---- IHeroPorts: the doors and windows on a no-walk run's step, as the viewer's ports; null until the world's AI host stands ----
-    internal Func<(AreaDoorHost Doors, AreaAiHost Ai)?>? Openings { get; set; }
+    // ---- IHeroPorts: the doors and windows on a step, as the viewer's ports; null until the world's AI host stands ----
+    internal Func<(AreaDoorHost Doors, AreaAiHost? Ai)?>? Openings { get; set; }
     IAiDoorWorld? IHeroPorts.Doors => Openings?.Invoke()?.Doors;
     // A door or window of the shown map, named by its session entity, as the viewer's ports and click facts know it.
     private AreaPortal? DoorOf(string target) => Openings?.Invoke()?.Doors.PortalOf(target);
-    string? IHeroPorts.ClosedDoorOn(CellCoord from, CellCoord next) => Openings?.Invoke()?.Ai.ClosedDoorBetween(AiSchedulerRules.Pc, from, next);
-    bool IHeroPorts.WindowOn(CellCoord from, CellCoord next) => Openings?.Invoke()?.Ai.WindowBetween(from, next) == true || AttackPorts?.WindowOn(from, next) == true;
+    bool IHeroPorts.WindowOn(CellCoord from, CellCoord next) => Openings?.Invoke()?.Ai?.WindowBetween(from, next) == true || AttackPorts?.WindowOn(from, next) == true;
 
     // ---- IHeroPorts: the throw goal 37 (ARC-DEV-4552); null until the world asks for a throw ----
     internal Arcanum.Simulation.Ai.AiAttackSwing? ThrowSwing { get; set; }

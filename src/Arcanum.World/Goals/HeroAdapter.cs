@@ -154,7 +154,6 @@ public interface IHeroPorts
     /// <summary>The target's own rule for a use from the hero's cell; null when it has none (<see cref="HeroAdapter.StepTowardClear"/> then tests the step).</summary>
     bool? UsableFromHere(string target) => null;
     IAiDoorWorld? Doors => null;
-    string? ClosedDoorOn(CellCoord from, CellCoord next) => null;
     /// <summary>ARC-COMBAT-5212: <see cref="IAiHeroWalkWorld.WindowOn"/>.</summary>
     bool WindowOn(CellCoord from, CellCoord next) => false;
     AiHeroAttackTarget? AttackTarget(string target) => null;
@@ -402,7 +401,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public bool StartLockpick(string portal, string item, bool run) => Begin("ROUTE_REPLACED_BY_SKILL", host => host.PickLock(portal, item, run), gate: false, farGoal: false);
 
-    public bool StartUseItem(string item, string target, bool run, bool noWalk) => Begin("ROUTE_REPLACED_BY_ITEM_USE", host => host.UseItem(item, target, run, noWalk));
+    public bool StartUseItem(string item, string target, bool run, bool noWalk, bool skill) => Begin("ROUTE_REPLACED_BY_ITEM_USE", host => host.UseItem(item, target, run, noWalk, skill));
 
     public bool StartUseItemOnTile(string item, CellCoord tile, bool run) => Begin("ROUTE_REPLACED_BY_ITEM_USE", host => host.UseItemOnTile(item, tile, run));
 
@@ -426,6 +425,23 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public void ApplyClickFlags(bool shift, bool nearOccupied) => Runs?.ApplyClickFlags(shift, nearOccupied);
 
     public bool StartInterruptRefused => Runs?.LastStartInterruptRefused ?? false;
+
+    /// <summary>The traps noticed while a button is held, which its repeats leave alone.</summary>
+    public HeldPressTraps HeldTraps { get; } = new();
+
+    public void Ordered(bool repeat) => HeldTraps.Ordered(repeat);
+
+    /// <summary>Whether a repeat of a held press leaves the thing alone because its trap was noticed during the hold.</summary>
+    public bool HeldPressStops(string entity) => _live.Session?.Rules.Navigation.HeldPressSpringsNoticedTrap != true && HeldTraps.Noticed(entity);
+
+    /// <summary>Whether the hero leaves this door shut on his way: a repeat of the held button gave the order (a walk, or the way to a talk, a use, a search or an attack) and the trap of the door was noticed during the hold. A run that is
+    /// the use of the door itself is nobody's way.</summary>
+    public bool HeldWalkStopsAt(AreaPortal door)
+    {
+        ArgumentNullException.ThrowIfNull(door);
+        return HeldTraps.Repeats && HeldPressStops(door.Entity) && (Ports.Doors as AreaDoorHost)?.HeroKnowsTrap?.Invoke(door) == true
+            && _live.Session?.QueryGoals().MainRunOf(AreaHeroRunsHost.Hero) is { Bottom.Goal: not (GoalType.OpenDoor or GoalType.AttemptOpenDoor) };
+    }
 
     public bool SetWalkTarget(CellCoord tile, bool run, bool held, bool slows)
     {
@@ -699,15 +715,34 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     {
         if (Ports.UsableFromHere(target) is { } usable) return usable;
         if (Grid is not { } grid || Ports.ObjectTarget(target) is not { } known) return false;
-        return ReachStepClear(_live.RouteSource(grid), grid.State.CommittedCell, Chart(grid, known.Tile), known.Portal);
+        return StepClear(grid, grid.State.CommittedCell, known.Tile, known.Portal);
     }
+    /// <summary>The step half of the range test from the chart cell <paramref name="from"/> toward the world tile <paramref name="target"/>.</summary>
+    public bool StepClear(AreaGridSession grid, CellCoord from, CellCoord target, bool portal) => ReachStepClear(_live.RouteSource(grid), from, Chart(grid, target), portal);
     /// <summary>The goal a click builds on <paramref name="target"/> would act from the hero's cell, without a step (<see cref="AiExecutorRules.HeroActsFrom"/>).</summary>
     public bool ActsFromHere(HeroClickGoal goal, string target) => Grid is { } grid && Ports.ObjectTarget(target) is { } there && goal switch
     {
         HeroClickGoal.Talk => GoalType.Talk, HeroClickGoal.Pickup => GoalType.PickupItem, HeroClickGoal.UseObject => GoalType.UseObject, HeroClickGoal.UseContainer => GoalType.UseContainer, _ => (GoalType?)null,
     } is { } built && AiExecutorRules.HeroActsFrom(built, WorldTile(grid, grid.State.CommittedCell), there, () => StepTowardClear(target));
     public IAiDoorWorld? Doors => Ports.Doors;
-    public string? ClosedDoorOn(CellCoord from, CellCoord next) => Ports.ClosedDoorOn(from, next);
+    // By the hero's own route source, so a lock he opened or a creature he walks past hides no door.
+    public string? ClosedDoorOn(CellCoord from, CellCoord next) => Grid is { } grid ? ClosedDoorOn(_live.RouteSource(grid), Chart(grid, from), Chart(grid, next)) : null;
+
+    /// <summary>The same between two cells of the chart, on the ground of <paramref name="source"/>.</summary>
+    public string? ClosedDoorOn(AreaRouteSource source, CellCoord from, CellCoord next) =>
+        (Ports.Doors as AreaDoorHost)?.ShutOn(source, from, next, _live.Session?.Rules.Navigation.MiddleStepPassesCritters == true);
+
+    /// <summary>Whether the route of the hero waits before a step for his door goal (<see cref="RouteFollower.WaitsBefore"/>): only while a run of his asks at the doors.</summary>
+    public bool WaitsAtDoor(CellCoord cell, NeighborDirection way) =>
+        Runs?.FollowsRoute == true && Grid is { } grid && ClosedDoorOn(_live.RouteSource(grid), cell, RoutePlanner.Neighbor(cell, way)) is not null;
+
+    public string? ClosedDoorOnRoute(CellCoord destination)
+    {
+        if (Grid is not { } grid || !Walking(destination) || _live.FollowedRoute is not { } route) return null;
+        return grid.State.Phase == MovementPhase.Settled && route.WaitingStep is { } step && step.From == grid.State.CommittedCell ? ClosedDoorOn(WorldTile(grid, step.From), WorldTile(grid, step.To)) : null;
+    }
+
+    public bool HeldWalkerOpensDoor => _live.Session?.Rules.Combat.HeldWalkerOpensDoor == true;
     public bool WindowOn(CellCoord from, CellCoord next) => Ports.WindowOn(from, next);
     public AiHeroAttackTarget? AttackTarget(string target) => Ports.AttackTarget(target);
     public bool AttackPossible(string target) => Ports.AttackPossible(target);

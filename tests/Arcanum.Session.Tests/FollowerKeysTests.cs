@@ -102,7 +102,7 @@ public sealed class FollowerKeysTests
         Assert.AreEqual(Locked, Asked(alone));
         // The hero's own list still answers beside a follower that holds another key.
         using var both = Party(RuleMode.Original, (Follower, 5));
-        Assert.AreEqual(GameSessionDisposition.Changed, both.AddHeroKey(both.Version, 12).Disposition);
+        GiveRing(both, 12);
         Assert.AreEqual(Opens, Asked(both));
     }
 }

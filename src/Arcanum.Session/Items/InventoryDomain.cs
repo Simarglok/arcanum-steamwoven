@@ -137,6 +137,7 @@ internal sealed partial class InventoryDomain
             LastDrops = Hero.LastDrops.Select(pair => new SessionItemDrop(pair.Key, pair.Value)).ToArray(),
             NpcBodyArt = _npcBodyArt.ToArray(),
             NpcWornLight = _npcWornLight.ToArray(),
+            KeyRings = CaptureKeyRings(),
             HolderSlots = CaptureHolderSlots(),
         };
 
@@ -219,9 +220,15 @@ internal sealed partial class InventoryDomain
                 : []);
     }
 
-    /// <summary>Gold merges into the PC's gold and a key goes onto the PC's key ring when it has one; neither is modelled. Since
-    /// ARC-WORLD-066 ammunition is admitted: it merges into a held stack of the same prototype (<see cref="SessionAmmoRecord"/>).</summary>
-    internal static bool Admitted(SessionItemType type) => type is not (SessionItemType.Gold or SessionItemType.Key or SessionItemType.KeyRing);
+    /// <summary>Gold merges into the PC's gold. Since ARC-WORLD-066 ammunition is admitted: it merges into a held stack of the same prototype
+    /// (<see cref="SessionAmmoRecord"/>); keys and key rings are items like any other, which fold when a critter gets them (<c>GameSessionOwner.FoldKeys</c>).</summary>
+    internal static bool Admitted(SessionItemType type) => type is not SessionItemType.Gold;
+
+    /// <summary>What a starting kit holds: no key and no key ring either (no pre-made hero starts with one, ledger KY5).</summary>
+    internal static bool StartAdmitted(SessionItemType type) => KitAdmitted(type) && type is not (SessionItemType.Key or SessionItemType.KeyRing);
+
+    /// <summary>What the session makes from a prototype alone: no key, whose number only a placed one has (no installed script, inventory source or schematic makes a key).</summary>
+    internal static bool MadeAdmitted(SessionItemType type) => Admitted(type) && type != SessionItemType.Key;
 
     /// <summary>A starting kit or a save's kit holds no ammunition: a kit item carries no unit count (no pre-made hero starts with
     /// ammunition).</summary>

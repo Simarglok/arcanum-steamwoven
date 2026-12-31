@@ -140,6 +140,8 @@ public sealed partial class AreaAiHost
     // The insert check for an NPC (0x466510): the item's weight with the NPC as holder against its carry weight, then the room in its grid (ARC-AI-1654); the PC-only Technophobia does not apply to an NPC's list.
     private SessionInsertVerdict NpcInsertVerdict(string npc, SessionMapInventory? view, SessionInventoryItem item, bool room = true)
     {
+        // A key for the holder of a ring needs neither weight nor room (KY3).
+        if (item.Facts.Kind.Type == SessionItemType.Key && _session.HoldsKeyRing(npc)) return SessionInsertVerdict.Accepted;
         if (Build(npc) is not { } build || LifeState(npc) is not { } state) return SessionInsertVerdict.TooHeavy;
         // The NPC's whole list: the shown map's view lists it, and a companion carried here from another map lists on its home map's seed, which the session's holder query finds (ARC-AI-1486).
         var held = view?.Holders.FirstOrDefault(listed => listed.Entity == npc)?.Items ?? _session.QueryHolderItems(npc) ?? [];

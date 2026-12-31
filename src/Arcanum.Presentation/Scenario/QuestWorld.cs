@@ -282,9 +282,9 @@ public sealed partial class QuestWorld : IDisposable
         (_portals, _doors) = WorldAssembly.Doors(session, Area.Snapshot, Area.Plan, () => _ai, CritterTiles, (_, _) => { }, (portals, doors) =>
         {
             portals.UnlockScripts = (entity, opener) => UnlockRefused(entity, opener);
-            doors.HeroUse = _ => true; doors.HeroScript = portal => DoorUseStops(portal, Use.Pc); doors.HeroNotice = (portal, used) => Note(new("door", portal.Entity, used.ToString()));
+            doors.HeroUse = _ => RoundHost?.ChargeAction(TurnBasedRules.UseObjectCost, "use") ?? true; doors.HeroScript = portal => DoorUseStops(portal, Use.Pc); doors.HeroNotice = (portal, used) => Note(new("door", portal.Entity, used.ToString()));
             doors.OpenerScript = (opener, portal) => DoorUseStops(portal, new(CompanionHomeMap(opener) ?? MapNumber, opener));
-        });
+        }, hero: () => Hero.Session as AreaGridSession);
         var heroPortals = _portals; var heroDoors = _doors;
         WorldAssembly.BindHeroPassages((AreaGridSession)Hero.Session!, heroPortals, session);
         Actions = new QuestHeroLive(session, Hero, entity => CellOf(entity), key => PcOverlay.CritterDead(key), itemAim: () => _itemAim, targetCells: TargetCells, lockpickAsked: (target, item) => LockpickAsked = (target, item),

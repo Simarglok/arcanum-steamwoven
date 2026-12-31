@@ -88,6 +88,24 @@ public sealed class BodyDecayStateTests
         Assert.IsTrue(owner.QueryItemDecays().Count >= 2 || owner.QueryJunkPiles().Count > 0, "the dropped items decay as any drop");
     }
 
+    [TestMethod]
+    public void A_key_ring_of_a_dead_critter_lies_on_the_ground_with_its_keys()
+    {
+        using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        owner.AttachMapInventory(Exterior, new([], []));
+        var critter = Critter(owner);
+        var ring = GiveRing(owner, 7, 9);
+        Assert.AreEqual(GameSessionFailure.None, owner.GiveItemToNpc(owner.Version, critter, ring, _ => SessionInsertVerdict.Accepted).Failure);
+        owner.Kill(owner.Version, Target(critter));
+        Advance(owner, BloodPoolRules.CritterDecayDelayMs);
+        Assert.AreEqual((SessionBodyDecayOutcome.Removed, 1, 0), owner.ProcessEvents(new World(Body)).BodyDecays.Select(fired => (fired.Outcome, fired.Dropped, fired.Destroyed)).Single());
+        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
+        using var restored = Restore(Decode(text));
+        Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
+        Assert.AreEqual(ring, restored.QueryPlacedItems().Single().Entity);
+        CollectionAssert.AreEqual(new[] { 7, 9 }, restored.QueryRingKeys(ring).ToArray());
+    }
+
     private static string MarkedFor(GameSessionOwner owner, string holder, int itemFlags = SessionItemWeight.NoDropItemFlag)
     {
         var entity = owner.NextObjectEntity(SessionObjectOrigin.Made)!;

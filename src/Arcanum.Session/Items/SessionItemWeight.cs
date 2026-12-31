@@ -8,16 +8,16 @@ namespace Arcanum.Session;
 /// come from its seed's facts when the hero takes it; an object the session creates (a made item, a new stack) has its prototype's
 /// (<see cref="GameSessionOwner.AttachItemWeights"/>); a kit item's come with the hero definition.
 /// </summary>
-public readonly record struct SessionItemWeight(int Weight, int MagicWeight = 0, int Complexity = 0, bool Hexed = false, int UnknownDescription = 0, int SpellFlags = 0, int ItemFlags = 0)
+public readonly record struct SessionItemWeight(int Weight, int MagicWeight = 0, int Complexity = 0, bool Hexed = false, int UnknownDescription = 0, int SpellFlags = 0, int ItemFlags = 0, int? KeyId = null)
 {
     /// <summary>Weight and adjustment within ±<see cref="CarryLimits.MaxWeight"/>; any 32-bit complexity; a non-negative unknown description number.</summary>
     public bool IsValid => Weight is >= -CarryLimits.MaxWeight and <= CarryLimits.MaxWeight &&
-        MagicWeight is >= -CarryLimits.MaxWeight and <= CarryLimits.MaxWeight && UnknownDescription >= 0 && SpellFlags >= 0 && ItemFlags >= 0;
+        MagicWeight is >= -CarryLimits.MaxWeight and <= CarryLimits.MaxWeight && UnknownDescription >= 0 && SpellFlags >= 0 && ItemFlags >= 0 && KeyId is null or >= 0;
 
     /// <summary>ARC-WORLD-4191: whether the row says anything besides weight: a hexed item (item flag 0x40), or the unknown description (field 0x62) of an item that is
-    /// magickal (positive complexity), which a map instance can set apart from its prototype's. The pack keeps these two facts of an item so that an item carried
+    /// magickal (positive complexity), which a map instance can set apart from its prototype's, or the number of a key (field 0xBA, schema 117). The pack keeps these two facts of an item so that an item carried
     /// away from the map that holds its row still shows as the original does while it is not identified.</summary>
-    public bool HasItemTraits => Hexed || (Complexity > 0 && UnknownDescription != 0) || SpellFlags != 0 || ItemFlags != 0;
+    public bool HasItemTraits => Hexed || (Complexity > 0 && UnknownDescription != 0) || SpellFlags != 0 || ItemFlags != 0 || KeyId is not null;
 
     /// <summary>ARC-MAGIC-1834 (schema 111): the item's spell flag 0x4000 (field 0x14, "summoned") that the Summon effect's whole-inventory mark (0x463630) sets on every item a summoned critter carries.</summary>
     public const int SummonedSpellFlag = 0x4000;

@@ -467,6 +467,7 @@ public sealed partial class GameSessionOwner
         }
         else if (_inventory.AddedTo(npc).Count + SeedItemCount(npc, kind) >= SessionMapInventorySeed.MaxListLength || _inventory.NpcHeld >= _limits.MaxNpcItems)
             return RejectItem(GameSessionFailure.BudgetExceeded);
+        if (kind == SessionHolderKind.Npc && KeyFoldRefusal(npc, item, held.Kind.Type) is not GameSessionFailure.None and var unfolded) return RejectItem(unfolded);
         if (identify && into is null && !_inventory.Identified.Contains(item) && _inventory.Identified.Count >= SessionInventoryState.MaxIdentified)
             return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
@@ -511,6 +512,7 @@ public sealed partial class GameSessionOwner
             if (identify) _inventory.Identify(item);
         }
         if (into is not null) DestroyObject(item);
+        if (kind == SessionHolderKind.Npc) FoldKeys(npc, item);
         Revise();
         spells?.AfterWieldOff(destroyed: into is not null);
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, into?.Entity ?? item, verdict, Version) { ItemSpells = spells?.Steps ?? [] };
@@ -524,7 +526,7 @@ public sealed partial class GameSessionOwner
     /// insert-item script, the ammunition merge), without its dead-holder and use-script conditions. Refused before any effect: an invalid
     /// input, the version, no seed for the actor's map (<see cref="GameSessionFailure.InventoryUnavailable"/>), a holder that is not an NPC of
     /// it (<see cref="GameSessionFailure.UnknownHolder"/>), an item not in its current list (<see cref="GameSessionFailure.ItemNotAvailable"/>),
-    /// gold (<see cref="TakeGoldFromNpc"/>) or, for a session without a hero, a key (<see cref="GameSessionFailure.ItemTypeUnsupported"/>; a key otherwise folds into the hero's key list, ARC-WORLD-123), and the rules of
+    /// gold (<see cref="TakeGoldFromNpc"/>) (<see cref="GameSessionFailure.ItemTypeUnsupported"/>), and the rules of
     /// <see cref="LootItem"/>. One revision. ARC-UI-1926: a worn item is refused unless <paramref name="unwield"/> takes it off its slot as the loot of a body does (the barter window's doll
     /// view: 0x575200 → 0x5788C0 → 0x461CA0, whose removal 0x466E00 → 0x467860 unwields; ARC-DEV-1338: the pick-pocket steal), over the NPC's own wield context when <paramref name="npcWearer"/> gives it. ARC-MAGIC-022: with <paramref name="triggers"/> the pickup executor runs after the move
     /// (<see cref="InventoryMutationResult.ItemSpells"/>); the item's runs, its unwear and its drop are the removal's (<see cref="NpcTakeSpells"/>, over <see cref="StandingItemTriggers"/>).

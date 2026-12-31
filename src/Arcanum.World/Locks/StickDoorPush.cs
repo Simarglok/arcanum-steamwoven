@@ -77,7 +77,7 @@ public sealed class StickDoorPush
             _tried = false;
             return Answer(push.Way == direction ? StickDoorMove.Walks : StickDoorMove.Through, push.Way);
         }
-        // Only the walk that ends before the door goes on. One asked for in another direction, or while the door stood open, would take the step and open the door past its lock, its trap and its script.
+        // Only the walk that ends before the door goes on. One asked for in another direction, or while the door stood open, would open the door by its own goal, for a tap as well and also one whose trap he knows.
         if (hero.WalkDestination is { } goal && goal != HeroAdapter.WorldTile(grid, at)) requests.Apply(new ReleaseWalkRequest());
         if (grid.State.Phase == MovementPhase.Settled && !doors.DoorBusy(push.Door.Entity)) Push(push.Door, RoutePlanner.Neighbor(at, push.Way), doors, hero, requests, now);
         return Answer(StickDoorMove.Stands, push.Way);

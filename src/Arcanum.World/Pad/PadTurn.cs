@@ -122,7 +122,7 @@ public sealed class PadTurnSearch
 /// <param name="unseen">The creatures the player does not see, with their cells of the chart; null: none.</param>
 public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive strikes, Func<IReadOnlyCollection<(AreaObjectKey Key, CellCoord Cell)>>? unseen = null)
 {
-    private readonly record struct Leg(CellCoord To, bool NewSegment, bool Window, bool InRow, bool Refused = false);
+    private readonly record struct Leg(CellCoord To, bool NewSegment, bool Window, bool InRow, bool Refused = false, bool Door = false);
 
     // The way as the goals of the hero walk it. A refused leg: the cell that stops the row of a fast walk, which is paid before it is tested and not entered.
     private sealed class Route(CellCoord from)
@@ -131,7 +131,7 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         public CellCoord At = from;
     }
 
-    private readonly Dictionary<(CellCoord From, NeighborDirection Direction), (bool Open, bool Window)> _steps = [];
+    private readonly Dictionary<(CellCoord From, NeighborDirection Direction), (bool Open, bool Window, bool Shut)> _steps = [];
 
     // The gait of a skill's walk, the pad's presses having no Ctrl (HeroRequestHost asks the same for the order).
     private bool RunsBySetting => hero.Options().Runs(ctrl: false);
@@ -180,9 +180,10 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
     public PadTurnPlan? UseSkill(string name)
     {
         if (Begin() is not { } turn || adapter.ObjectTarget(name) is not { } there) return null;
-        var (route, at) = (new Route(Grid.State.CommittedCell), World(Grid.State.CommittedCell));
-        var here = Math.Max(Math.Abs(at.X - there.Tile.X), Math.Abs(at.Y - there.Tile.Y)) <= AiExecutorRules.HeroSkillRange;
-        return Price(turn, route, here ? PadTurnEnd.Strikes : WalkBeside(route, name, AiExecutorRules.HeroSkillRange), TurnBasedRules.UseSkillCost, RunsBySetting);
+        var route = new Route(Grid.State.CommittedCell);
+        var end = Reaches(route.At, there.Tile, AiExecutorRules.HeroSkillRange, there.Portal) ? PadTurnEnd.Strikes
+            : BehindAWall(route, WalkBeside(route, name, AiExecutorRules.HeroSkillRange), there.Tile, there.Portal);
+        return Price(turn, route, end, TurnBasedRules.UseSkillCost, RunsBySetting);
     }
 
     /// <summary>A thing used on somebody, on something or on a place: he walks up beside it first, or uses it from where he stands. Null when it is not his turn to act.</summary>
@@ -192,9 +193,18 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         if (Begin() is not { } turn) return null;
         var (route, range) = (new Route(Grid.State.CommittedCell), AiExecutorRules.HeroItemUseRange);
         var run = use.OnGround ? RunsBySetting && hero.Session?.Rules.Navigation.TileUseWalks != true : !use.Skill || RunsBySetting;
-        return Price(turn, route, AiExecutorRules.Distance(World(Grid.State.CommittedCell), there) <= range ? PadTurnEnd.Strikes
-            : WalkUp(route, use.OnGround ? adapter.ApproachCell(Grid, there.X, there.Y, range) : adapter.ReachCell(Grid, there.X, there.Y, range, use.Portal)), use.Cost, run);
+        var end = use.OnGround
+            ? AiExecutorRules.Distance(World(route.At), there) <= range ? PadTurnEnd.Strikes : WalkUp(route, adapter.ApproachCell(Grid, there.X, there.Y, range))
+            : Reaches(route.At, there, range, use.Portal) ? PadTurnEnd.Strikes : BehindAWall(route, WalkUp(route, adapter.ReachCell(Grid, there.X, there.Y, range, use.Portal)), there, use.Portal);
+        return Price(turn, route, end, use.Cost, run);
     }
+
+    // The range test of the hero's skill and item goals (ledger R6350) from a cell of the chart.
+    private bool Reaches(CellCoord from, CellCoord there, int range, bool portal) => AiExecutorRules.Distance(World(from), there) <= range && adapter.StepClear(Grid, from, there, portal);
+
+    // Where no cell without a wall is reached the hero walks up all the same, and his order ends there with nothing done.
+    private PadTurnEnd BehindAWall(Route route, PadTurnEnd end, CellCoord there, bool portal) =>
+        end != PadTurnEnd.Strikes || adapter.StepClear(Grid, route.At, there, portal) ? end : route.Legs.Count == 0 ? PadTurnEnd.NoWay : PadTurnEnd.Blocked;
 
     /// <summary>One theft from a pocket. To look into it takes no step and no points, but each theft walks up and takes its own.</summary>
     public PadTurnPlan? Steal(AreaObjectKey victim) => strikes.TargetOf(victim) is { } target ? UseSkill(hero.PickPocketTarget(target.Entity)) : null;
@@ -278,12 +288,12 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         var start = Grid.State.CommittedCell;
         var hidden = Hidden().Where(creature => Math.Max(Math.Abs(creature.Cell.X - start.X), Math.Abs(creature.Cell.Y - start.Y)) <= turn.Points + 1).ToArray();
         var step = running is null ? TurnBasedRules.WalkStepCost : TurnBasedRules.RunStepCost;
-        foreach (var (cell, paid) in Near(turn.Points, step, hidden.Length == 0 ? hero.RouteSource(Grid) : Seen(hidden)))
+        foreach (var (cell, paid, doors) in Near(turn.Points, step, hidden.Length == 0 ? hero.RouteSource(Grid) : Seen(hidden)))
         {
             if (hidden.Length > 0)
             {
                 // The hero's own walk would leave a hole in the shade where somebody stands unseen, so the open steps alone are counted.
-                var walk = paid / step * TurnBasedRules.WalkStepCost;
+                var walk = (paid - doors) / step * TurnBasedRules.WalkStepCost + doors;
                 if (walk <= turn.Points) walking.TryAdd(cell, walk);
                 running?.TryAdd(cell, paid);
             }
@@ -327,24 +337,29 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
     private CellCoord World(CellCoord cell) => HeroAdapter.WorldTile(Grid, cell);
 
     // The cells a way of open steps leads to for these points, the nearest first: no more than that, since the walk may choose a longer way.
-    private IEnumerable<(CellCoord Cell, int Paid)> Near(int points, int step, AreaRouteSource source)
+    private IEnumerable<(CellCoord Cell, int Paid, int Doors)> Near(int points, int step, AreaRouteSource source)
     {
         var start = Grid.State.CommittedCell;
         var free = hero.Session!.Rules.Combat.WindowJumpIsFree;
-        var costs = new Dictionary<CellCoord, int> { [start] = 0 };
+        // The points of the way there, and how many of them its shut doors take.
+        var costs = new Dictionary<CellCoord, (int Paid, int Doors)> { [start] = (0, 0) };
         var open = new PriorityQueue<CellCoord, int>();
         open.Enqueue(start, 0);
         while (open.TryDequeue(out var cell, out var paid))
         {
-            if (paid > costs[cell]) continue;
-            if (cell != start) yield return (cell, paid);
+            if (paid > costs[cell].Paid) continue;
+            var doors = costs[cell].Doors;
+            if (cell != start) yield return (cell, paid, doors);
             foreach (var direction in Enum.GetValues<NeighborDirection>())
             {
                 if (source.Assess(cell, direction) != RouteStepVerdict.Open) continue;
                 var next = RoutePlanner.Neighbor(cell, direction);
-                var cost = paid + (free && Step(cell, direction).Window ? 0 : step);
-                if (cost > points || costs.TryGetValue(next, out var known) && known <= cost) continue;
-                costs[next] = cost;
+                var window = Step(cell, direction).Window;
+                // By the ground the player knows, as the step itself.
+                var door = adapter.ClosedDoorOn(source, cell, next) is not null ? TurnBasedRules.UseObjectCost : 0;
+                var cost = paid + door + (free && window ? 0 : step);
+                if (cost > points || costs.TryGetValue(next, out var known) && known.Paid <= cost) continue;
+                costs[next] = (cost, doors + door);
                 open.Enqueue(next, cost);
             }
         }
@@ -400,20 +415,20 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
             for (var i = 0; i < count; i++)
             {
                 var direction = RoutePlanner.Toward(route.At, cells[i]);
-                var (open, window) = Step(route.At, direction);
+                var (open, window, shut) = Step(route.At, direction);
                 var last = i == count - 1;
                 var firstOfRow = jump && !window && !row;
                 row |= firstOfRow;
-                bool Shut() => adapter.ClosedDoorOn(World(route.At), World(cells[i])) is not null;
                 // A planned cell is not tested again for a creature before the segment's last, under the Original rules; a row tests its last cell alone.
                 if (!open && (last || straight || !row && !(rules.MiddleStepPassesCritters && hero.RouteSource(Grid).StepPastCritters(route.At, direction).Open))
                     // A row on the straight line goes through no window and no closed door but one before its first cell, which is opened first.
-                    || row && straight && !firstOfRow && (window || Shut()))
+                    || row && straight && !firstOfRow && (window || shut))
                 {
-                    if (row && !(firstOfRow && Shut())) route.Legs.Add(new(cells[i], i == 0, window, true, Refused: true));
+                    if (row && !(firstOfRow && shut)) route.Legs.Add(new(cells[i], i == 0, window, true, Refused: true));
                     return PadTurnEnd.Blocked;
                 }
-                route.Legs.Add(new(cells[i], i == 0, window, row));
+                // The doors a row passes behind its first cell are not asked.
+                route.Legs.Add(new(cells[i], i == 0, window, row, Door: shut && (!row || firstOfRow)));
                 route.At = cells[i];
                 if (last && window && !row && hero.Session.Rules.Combat.WindowJumpEndsOrder) return ownWalk && route.At == goal ? PadTurnEnd.Arrives : PadTurnEnd.WindowOver;
                 if (!row && stopsAt?.Invoke(route.At) == true) return PadTurnEnd.Arrives;
@@ -437,9 +452,9 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
                 if (plan is null) return PadTurnEnd.Blocked;
                 foreach (var cell in plan.Cells.Take(plan.Segment.Count))
                 {
-                    var (open, window) = Step(route.At, RoutePlanner.Toward(route.At, cell));
+                    var (open, window, shut) = Step(route.At, RoutePlanner.Toward(route.At, cell));
                     if (!open) return PadTurnEnd.Blocked;
-                    route.Legs.Add(new(cell, (route.Legs.Count - begun) % RealTimeCombatRules.RunSegmentTiles == 0, window, false));
+                    route.Legs.Add(new(cell, (route.Legs.Count - begun) % RealTimeCombatRules.RunSegmentTiles == 0, window, false, Door: shut));
                     route.At = cell;
                     if (oneSegment && stopsAt?.Invoke(cell) == true) return PadTurnEnd.Arrives;
                 }
@@ -448,11 +463,11 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         return corridor.Outcome == RouteCorridorOutcome.Found ? PadTurnEnd.Arrives : corridor.Waypoints.Count == 0 ? PadTurnEnd.NoWay : PadTurnEnd.Blocked;
     }
 
-    private (bool Open, bool Window) Step(CellCoord from, NeighborDirection direction)
+    private (bool Open, bool Window, bool Shut) Step(CellCoord from, NeighborDirection direction)
     {
         if (_steps.TryGetValue((from, direction), out var known)) return known;
         var to = RoutePlanner.Neighbor(from, direction);
-        return _steps[(from, direction)] = (Grid.StepOpen(from, to), Grid.JumpsWindow(from, to, direction));
+        return _steps[(from, direction)] = (Grid.StepOpen(from, to), Grid.JumpsWindow(from, to, direction), adapter.ClosedDoorOn(World(from), World(to)) is not null);
     }
 
     // The fast walk of the Original rules: a row of cells at once.
@@ -480,6 +495,13 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         foreach (var leg in route.Legs)
         {
             var free = freeJump && leg.Window && !leg.InRow;
+            // The shut door before the cell is opened first, for the points of a use.
+            if (leg.Door)
+            {
+                cost += TurnBasedRules.UseObjectCost;
+                at = walked;
+                if (refusedAt is null && turn.Active) Pay(TurnBasedRules.UseObjectCost);
+            }
             if (refusedAt is not null || !turn.Active) { cost += free ? 0 : Cost(leg); continue; }
             at = walked;
             if (leg.InRow)

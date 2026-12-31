@@ -134,6 +134,10 @@ public interface IAiHeroWalkWorld
     IAiDoorWorld? Doors => null;
     /// <summary>ARC-COMBAT-5060: the closed, idle door the step <paramref name="from"/> → <paramref name="next"/> crosses (its entity), or null; the door ports (<see cref="Doors"/>) open it.</summary>
     string? ClosedDoorOn(CellCoord from, CellCoord next) => null;
+    /// <summary>The closed, idle door before which the route follower stands and waits on its way to <paramref name="destination"/>; null while it walks or waits for nothing.</summary>
+    string? ClosedDoorOnRoute(CellCoord destination) => null;
+    /// <summary>A hero who cannot move (paralysis, stone) still opens the door on his next step (<see cref="Combat.CombatAnomalyProfile.HeldWalkerOpensDoor"/>).</summary>
+    bool HeldWalkerOpensDoor => false;
     // ARC-COMBAT-5212 (0x427640 node 6, 0x4288A0 node 11, GT229).
     /// <summary>ARC-COMBAT-5212: the step <paramref name="from"/> → <paramref name="next"/> jumps a window (an open cardinal step over a window piece without a portal); a no-walk run jumps it (goal 14) before its step start refuses.</summary>
     bool WindowOn(CellCoord from, CellCoord next) => false;
@@ -248,7 +252,7 @@ public static partial class AiExecutorRules
         var frames = run.Frames.ToBuilder();
         var state = new HeroWalkState(run.Flags, run.PathFlags)
         {
-            Approach = run.Bottom.Goal is GoalType.UseObject or GoalType.UseContainer or GoalType.PickupItem,
+            Approach = run.Bottom.Goal is GoalType.UseObject or GoalType.UseContainer or GoalType.PickupItem || run.Bottom is { Goal: GoalType.UseItem, Skill: null },
             OwnWalk = run.Bottom.Goal is GoalType.MoveToTile or GoalType.RunToTile,
         };
         var reason = AiExecutorReason.None;
@@ -273,6 +277,13 @@ public static partial class AiExecutorRules
                     frames[^1] = top with { Node = t.Node };
                     break;
                 case Move.Push:
+                    // A town route may fill the frames with its walks (the original writes past its stack): the door goal then takes the place of the step goal, and the walk plans again when it pops.
+                    if (frames.Count == MaxDepth && top.Goal == GoalType.AttemptMove && t.Frame!.Goal == GoalType.OpenDoor)
+                    {
+                        state.PathFlags |= GoalPathFlags.Replan;
+                        frames[^1] = t.Frame;
+                        break;
+                    }
                     if (frames.Count >= MaxDepth) return new(null, 0, AiRunEnd.Overflow, nodes, reason);
                     frames[^1] = top with { Node = 1 };
                     frames.Add(t.Frame!);
@@ -331,6 +342,12 @@ public static partial class AiExecutorRules
                     frames[^1] = top with { Node = 1 };
                     return new(run.WithFrames(frames.ToImmutable()) with { Flags = state.Flags, PathFlags = state.PathFlags }, Math.Max(t.Delay, 0), AiRunEnd.Running, nodes, reason);
                 case Move.End:
+                    if (IsDoorGoal(top.Goal))
+                    {
+                        reason = AiExecutorReason.DoorStaysShut;
+                        // The follower that waits before the door has no walk any more.
+                        foreach (var frame in frames) if ((frame.Flags & GoalFrameFlags.RouteFollow) != 0 && frame.Tile is { } followed) world.StopRoute(followed);
+                    }
                     Ends(0);
                     return new(null, 0, AiRunEnd.EndStep, nodes, reason);
                 default:
@@ -345,7 +362,7 @@ public static partial class AiExecutorRules
     {
         public GoalRunFlags Flags = flags;
         public GoalPathFlags PathFlags = pathFlags;
-        /// <summary>ARC-COMBAT-2736: the walk is the approach of a use (38), loot (81) or pickup (15) run (the original's goals 8 and 61); the hero's own walk goals 3 and 4 and the walks of other goals (attack, cast, skills) are not covered (not read).</summary>
+        /// <summary>The walk is the approach of a use (38), loot (81), pickup (15) or item use (39) run, but not of a healing kit on somebody else, a skill's walk (goals 33 and 5) in the original (the original's goals 8 and 61); the hero's own walk goals 3 and 4 and the walks of other goals (attack, cast, skills) are not covered (not read).</summary>
         public bool Approach;
         /// <summary>The frame of the goal 8 under which the walk step on top runs (<see cref="ReplanningApproach"/>), null under any other goal.</summary>
         public GoalFrame? Near;
@@ -389,7 +406,7 @@ public static partial class AiExecutorRules
         GoalType.Attack => HeroAttackNode(goal, world),
         GoalType.AttemptAttack => HeroAttemptAttackNode(goal, world),
         GoalType.ThrowItem => HeroThrowNode(goal, world),
-        GoalType.UseItem => HeroUseItemNode(goal, state, world),
+        GoalType.UseItem => HeroUseItemNode(goal, world),
         GoalType.UseItemOnTile => HeroUseItemOnTileNode(goal, world),
         GoalType.CastSpell => HeroCastNode(goal, world),
         GoalType.UseSkill => HeroUseSkillNode(goal, world),
@@ -442,7 +459,11 @@ public static partial class AiExecutorRules
             }
             if ((state.Flags & GoalRunFlags.NoWalk) != 0) return FarWalkRefused(goal, tile, state, world);
             StepRunning(state, world); // the follower's steps take the run's gait too (ARC-WORLD-5393)
+            // The follower's last step ends and it reports the arrival before the walk is over: until then the feet are the follower's, and the walk behind it (the next waypoint) would get no step.
+            if (at == tile && !world.Down && world.RouteFollowing(tile)) return new(Move.Restart, Delay: HeroRoutePollMs);
             if (at == tile || !world.RouteFollowing(tile)) return new(Move.RouteStopped, Reason: AiExecutorReason.RunToTile);
+            // The door nodes of goal 5 for the follower's step: it waits before the door and goes on when the door goal pops.
+            if (world.Doors is not null && world.ClosedDoorOnRoute(tile) is { } ahead) return new(Move.Push, Frame: OpenDoorFrame(ahead), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);
             return new(Move.Restart, Delay: HeroRoutePollMs);
         }
         switch (node)
@@ -570,7 +591,7 @@ public static partial class AiExecutorRules
         if ((state.Flags & GoalRunFlags.NoWalk) != 0 && world.WindowOn(from, next))
             return new(Move.Push, Frame: goal with { Goal = GoalType.JumpWindow, Node = 1 }, Reason: AiExecutorReason.WindowPush);
         // ARC-COMBAT-5060 (0x42E9B0 nodes 7 and 8, F1): the door nodes run before the 0x100 test of node 9, so a no-walk run (a Shift approach out of reach) opens the closed door on its next step (goal 11, delay 50) and
-        // ends at the step start once the door goal pops. The normal walk is untouched: its doors open by the body's crossing (the route follower). The window (node 6, goal 14) is ARC-COMBAT-5060's open tail.
+        // ends at the step start once the door goal pops.
         if ((state.Flags & GoalRunFlags.NoWalk) != 0 && world.Doors is not null && world.ClosedDoorOn(from, next) is { } door)
             return new(Move.Push, Frame: OpenDoorFrame(door), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);
         // ARC-COMBAT-2736 (GT148): an approach's step start refuses run flag 0x100 before anything else, so a held or blocked first step ends the same way (the status line hears of it).
@@ -581,6 +602,9 @@ public static partial class AiExecutorRules
         // ARC-DEV-302 (GT148, D8): a held hero takes no step; the walk asks again in a frame and goes on to its destination when the hold ends.
         // ARC-COMBAT-2633 (0x42E9B0, one reader): the step start tests run flag 0x100 before the held test (a door or window on the step is handled before both, which StepBlocked covers), so a no-walk run with a held hero ends at once instead of waiting.
         if (block == AiStepBlock.Held && (state.Flags & GoalRunFlags.NoWalk) != 0) return NoWalkRefused(goal, state, world);
+        // Ledger R5882-4: the door nodes ask for no hold; in Steamwoven who cannot move opens no door.
+        if (block == AiStepBlock.Held && world.HeldWalkerOpensDoor && world.HeroSettled && world.Doors is not null && world.ClosedDoorOn(from, next) is { } reached)
+            return new(Move.Push, Frame: OpenDoorFrame(reached), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);
         if (block == AiStepBlock.Held) return new(Move.Restart, Delay: HeroRoutePollMs, Reason: AiExecutorReason.StepHeld);
         // ARC-COMBAT-5524: a window is vaulted as on any walk (node 6, 0x427640), in Original the row's first tile alone.
         var fast = world.FastWalk && (state.Flags & GoalRunFlags.NoWalk) == 0 && !world.WindowOn(from, next);
@@ -595,6 +619,10 @@ public static partial class AiExecutorRules
         if (block is not (AiStepBlock.Clear or AiStepBlock.Replan)) return BlockedWalk(goal, state);
         // ARC-COMBAT-2561 (GT148, GT213): the step start 0x42E9B0 answers false at once while run flag 0x100 (no-walk, a Shift click) is set, and a refusal ends the whole run (a click that added the flag to a walk run in a round stops it at its next step).
         if ((state.Flags & GoalRunFlags.NoWalk) != 0) return NoWalkRefused(goal, state, world);
+        // Nodes 7 and 8 (0x4272E0, 0x4284F0, GT49): a closed idle door on the step is opened by the hero's own door goal, whose refusal ends the run; when it pops the walk goes on through the opening door. The body is a
+        // frame behind the table, so the goal waits until he stands before the door.
+        if (block == AiStepBlock.Clear && world.Doors is not null && world.ClosedDoorOn(from, next) is { } closed)
+            return world.HeroSettled ? new(Move.Push, Frame: OpenDoorFrame(closed), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush) : new(Move.Restart, Delay: HeroRoutePollMs);
         // Ledger R6352-3 (0x42F140): a window that is the path's last step is jumped by goal 14, which ends the whole run in Original. Any other window is the body's vault step.
         if (index == goal.Path.Length - 1 && world.WindowJumpEndsOrder && world.WindowOn(from, next))
             return new(Move.Push, Frame: goal with { Goal = GoalType.JumpWindow, Node = 1 }, Reason: AiExecutorReason.WindowPush);

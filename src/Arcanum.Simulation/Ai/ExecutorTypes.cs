@@ -110,6 +110,8 @@ public enum AiExecutorReason
     WindowPush,
     /// <summary>A window jump was the last step of the walk's stored path and ended the whole run (0x42F140, ledger R6352-3).</summary>
     WindowEndsRun,
+    /// <summary>The door on the hero's way stays shut (its open attempt refused, a trap or a script stopped the use, the points were not paid): the whole run ends (0x4284F0, GT39).</summary>
+    DoorStaysShut,
 }
 
 /// <summary>

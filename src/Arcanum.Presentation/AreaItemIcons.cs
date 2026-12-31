@@ -78,12 +78,12 @@ public sealed class AreaItemIcons : IDisposable
     }
 
     /// <summary>The icon of an item of <paramref name="kind"/>: from <paramref name="rowFields"/> (its object row's, when a map holds it),
-    /// else its prototype's; <paramref name="identifiedMark"/> is the session's identification mark.</summary>
-    public AreaItemIcon Icon(SessionItemKind kind, CombatFields? rowFields, bool identifiedMark, SessionItemWeight? tracked = null)
+    /// else its prototype's; <paramref name="identifiedMark"/> is the session's identification mark, <paramref name="ringWithKeys"/> says that a key ring holds a key.</summary>
+    public AreaItemIcon Icon(SessionItemKind kind, CombatFields? rowFields, bool identifiedMark, SessionItemWeight? tracked = null, bool ringWithKeys = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if ((rowFields ?? AreaItemNames.Tracked(Prototype(kind.Prototype), tracked)) is not { Item: { } item } fields) return new(AreaItemIconStatus.NoIcon, null, null, $"prototype {kind.Prototype}: no item fields");
-        var (frame, detail) = InventoryArt(item.InventoryArt);
+        var (frame, detail) = InventoryArt(CombatItemArt.KeyRing(kind.Type == SessionItemType.KeyRing, item.InventoryArt, ringWithKeys));
         if (frame is not null && HotkeyBarRules.ItemShowsInventoryArt(frame.Width, frame.Height)) return new(AreaItemIconStatus.InventoryArt, frame, null, detail);
         return HotkeyBarRules.ItemTypeIcon(Facts(fields, identifiedMark)) is { } icon
             ? new(AreaItemIconStatus.TypeIcon, null, icon, $"type icon {icon} ({detail})")
@@ -91,12 +91,12 @@ public sealed class AreaItemIcons : IDisposable
     }
 
     /// <summary>ARC-UI-051: the frame of an item's inventory art (field 0x5D) at any size, as the inventory window draws it on the grid and
-    /// the doll (IW22); null with the reason when the fields or the art do not read.</summary>
-    public (AreaInterfaceFrame? Frame, string Detail) InventoryFrame(SessionItemKind kind, CombatFields? rowFields)
+    /// the doll (IW22); null with the reason when the fields or the art do not read. A key ring has two pictures, empty and with keys (<paramref name="ringWithKeys"/>).</summary>
+    public (AreaInterfaceFrame? Frame, string Detail) InventoryFrame(SessionItemKind kind, CombatFields? rowFields, bool ringWithKeys = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if ((rowFields ?? Prototype(kind.Prototype)) is not { Item: { } item }) return (null, $"prototype {kind.Prototype}: no item fields");
-        return InventoryArt(item.InventoryArt);
+        return InventoryArt(CombatItemArt.KeyRing(kind.Type == SessionItemType.KeyRing, item.InventoryArt, ringWithKeys));
     }
 
     /// <summary>The frame a worn item has on the doll (ledger IW22, R6179-1): a weapon's or a piece of armour's paper-doll art, any other item's inventory art. A paper-doll art that does not read
@@ -154,6 +154,7 @@ public sealed class AreaItemIcons : IDisposable
             lines = AreaItemWindowLines.Build(new(fields, facts.Identified, window.Viewer)
             {
                 EffectsText = EffectsText(item.EffectsDescription), Units = units, GoldQuantity = window.GoldCoins ?? item.GoldQuantity, Charges = charges, Condition = condition,
+                RingKeys = window is { Session: { } keeper, Entity: { Length: > 0 } ring } ? keeper.QueryRingKeys(ring).Count : 0,
             }, window.Texts.Text, AmmoName);
         }
         return new(HotkeyBarRules.ItemTypeIcon(facts), name ?? fallbackName, colour) { Lines = lines };

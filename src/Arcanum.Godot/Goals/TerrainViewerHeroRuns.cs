@@ -143,8 +143,8 @@ public partial class TerrainViewerApp
         public bool HeroFiresOn(string target) => app.HeroFiresOn(target);
         public bool HeroAttackRepeats(string target) => app.HeroAttackRepeats(target);
         public void AttackEnds(string target, AiExecutorReason reason) => app.HeroAttackEnds(target, reason);
-        public void HeroClickNoWalkEnds(GoalType goal, string target) => app.HeroClickNoWalkEnds(goal, target);
-        public void HeroClickWindowEnds(GoalType goal, string target) => app.HeroClickNoWalkEnds(goal, target, "the walk ended behind the window");
+        public void HeroClickNoWalkEnds(GoalType goal, string target) { if (goal == GoalType.UseItem) app.ItemAimHost.NotReached(behindWindow: false); else app.HeroClickNoWalkEnds(goal, target); }
+        public void HeroClickWindowEnds(GoalType goal, string target) { if (goal == GoalType.UseItem) app.ItemAimHost.NotReached(behindWindow: true); else app.HeroClickNoWalkEnds(goal, target, "the walk ended behind the window"); }
         public AiAttackSwing? HeroBeginThrow(string item, CellCoord tile) => app.HeroBeginThrow(item, tile);
         public bool HeroThrowItem(string item, CellCoord tile) => app.HeroThrowItem(item, tile);
         public void HeroThrowEnds(string item, AiExecutorReason reason) => app.HeroThrowEnds(item, reason);
@@ -167,7 +167,6 @@ public partial class TerrainViewerApp
 
         // ARC-DEV-176: the door goals' ports are the shown map's door host.
         public IAiDoorWorld? Doors => app._areaDoors;
-        public string? ClosedDoorOn(CellCoord from, CellCoord next) => app._aiHost?.ClosedDoorBetween(AiSchedulerRules.Pc, from, next);
         public bool WindowOn(CellCoord from, CellCoord next) => app._aiHost?.WindowBetween(from, next) == true;
 
         public void OpenDialog(string target) => app.RequestTalkDialog(target);

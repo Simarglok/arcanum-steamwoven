@@ -170,7 +170,7 @@ pictures and sounds are unpacked, inside their readers' limits (`ArtDecoderOptio
 
 ## What a save remembers
 
-**Today: nothing.** The snapshot (schema 116) holds the ids of world and module, which say
+**Today: nothing.** The snapshot (schema 117) holds the ids of world and module, which say
 nothing about files. `GameSessionOwner.Restore` checks that numbers lie in their ranges, not
 that a prototype or script exists. An item of a missing pack would load and then have no
 picture, no stored fields and no right price; a missing script would not run. Its root section
