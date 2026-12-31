@@ -29,7 +29,6 @@ public partial class ViewerToolsApp
         void Move(Vector2 at) => GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
         async Task Click(Vector2 at, MouseButton button = MouseButton.Left)
         {
-            await FreeVoicesAsync(4); // before the motion: no frame runs between it and the press
             Move(at);
             foreach (var pressed in new[] { true, false })
             {
@@ -102,6 +101,7 @@ public partial class ViewerToolsApp
         var paned = false;
         if (SpellMapActive)
         {
+            await FreeVoicesAsync(4);
             await Click(panel.ButtonCentreForSelfTest(AreaBarButton.Spells));
             await Frames(1);
             Require(_spellPane?.Shown == true && _messageLog.PaneMode && view.ShownTextForSelfTest() == "" && !view.BackgroundShownForSelfTest(), "Spells took the window");
@@ -120,6 +120,7 @@ public partial class ViewerToolsApp
             Require(!_messageLog.PaneMode && panel.HoverTextForSelfTest() == "" && view.ShownTextForSelfTest() == Line(4), "the rest on the clock gave the window to the log without the clock's line");
             Move(empty + new Vector2(0, 30) * panel.Factor); Rest();
             Require(_messageLog.PaneMode, "and back over the strip to the pane");
+            await FreeVoicesAsync(4);
             await Click(panel.ButtonCentreForSelfTest(AreaBarButton.Spells));
             await Frames(1);
             Require(!_messageLog.PaneMode && view.ShownTextForSelfTest() == Line(4), "Spells up: the entry shows again");
