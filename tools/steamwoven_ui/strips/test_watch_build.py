@@ -36,10 +36,12 @@ def cut() -> np.ndarray:
 
 
 def original() -> np.ndarray:
-    """The original's case in its own pixels: gold above, brown at the sides, black below with a silver gleam."""
+    """The original's case in its own pixels: gold above, brown at the sides, black below with a silver gleam; the left a little darker than the right,
+    the inner edge brighter than the outer one, and a grey line inside the metal."""
     yy, xx = np.mgrid[:50, :40] + 0.5
     far, turn = np.hypot(xx - 20, yy - 30), np.degrees(np.arctan2(np.abs(xx - 20), 30 - yy))
     rgb = np.stack([np.interp(turn, (0, 30, 60, 90, 130, 165, 175), v) for v in ((250, 230, 130, 60, 10, 20, 130), (230, 150, 85, 38, 5, 20, 125), (150, 30, 14, 6, 0, 20, 120))], -1)
+    rgb = rgb * np.where(xx < 20, 0.6, 1.0)[..., None] * np.interp(far, (18.2, 19.8), (1.0, 0.5))[..., None]
     rgb[far < 18] = 80
     return np.dstack([rgb, np.where(far < 20, 255.0, 0.0)])
 
@@ -80,8 +82,11 @@ class WatchTests(unittest.TestCase):
         return frame[int(y) - 1:int(y) + 2, int(x) - 1:int(x) + 2, :3].mean((0, 1))
 
     def test_the_metal_follows_the_original_by_angle(self) -> None:
-        for angle, wanted in ((0, (250, 230, 150)), (45, (180, 117, 22)), (-90, (60, 38, 6)), (130, (10, 5, 0))):
-            np.testing.assert_allclose(self.ring(self.frames[0], angle, 18.9), wanted, atol=32, err_msg=str(angle))
+        for angle, wanted in ((45, (133, 87, 16)), (-45, (80, 52, 10)), (90, (44, 28, 4)), (130, (7, 4, 0))):
+            np.testing.assert_allclose(self.ring(self.frames[0], angle, 18.9), wanted, atol=20, err_msg=str(angle))
+        light = {at: self.ring(self.frames[0], *at) @ b.LUMA for at in ((60, 18.9), (-60, 18.9), (45, 18.4), (45, 19.4))}
+        self.assertGreater(light[60, 18.9], 1.3 * light[-60, 18.9])      # not mirrored
+        self.assertGreater(light[45, 18.4], 1.2 * light[45, 19.4])       # not inside out
         self.assertLess(self.ring(self.frames[0], 130, 19.2).max(), 30)
         self.assertGreater(self.ring(self.frames[0], 180, 18.6).min(), 70)      # the gleam at the bottom
 
@@ -94,6 +99,30 @@ class WatchTests(unittest.TestCase):
     def test_the_gap_above_is_dark_and_the_dial_below_is_not(self) -> None:
         self.assertLess(self.ring(self.frames[0], 20, 17).max(), 40)
         self.assertGreater(self.ring(self.frames[0], 160, 17).min(), 90)
+
+    def test_a_grey_line_lies_between_the_metal_and_the_dial(self) -> None:
+        line = self.ring(self.frames[0], 45, 17.75)
+        self.assertLess(line.max() - line.min(), 45)
+        self.assertGreater(line.max(), 50)
+        metal = self.ring(self.frames[0], 45, 18.6)
+        self.assertGreater(metal.max() - metal.min(), 80)
+
+    def test_the_crown_stands_on_the_case_and_its_neck_is_steel(self) -> None:
+        frame = self.frames[0]
+        for y, half in ((4.5, 2.0), (6.5, 2.85), (8.5, 1.05)):
+            self.assertAlmostEqual((frame[round(y * b.MASTER), 60:84, 3] / 255).sum() / b.MASTER, 2 * half, delta=0.6, msg=str(y))
+        cap, neck = (frame[round(y * b.MASTER), 72, :3] for y in (4.5, 8.5))
+        self.assertGreater(cap[0] - cap[2], 100)
+        self.assertLess(neck[0] - neck[2], 70)
+
+    def test_the_metal_has_the_wear_of_the_cut(self) -> None:
+        x, y = b.grid()
+        rng = np.random.default_rng(1)
+        worn = cut()
+        worn[..., :3] *= (1 + 0.5 * b.ndi.gaussian_filter(rng.standard_normal(worn.shape[:2]), 3) * 6)[..., None].clip(0.6, 1.4)
+        ring = np.abs(np.hypot(x - b.AXIS[0], y - b.AXIS[1]) - 19) < 0.8
+        self.assertGreater(b.wear(worn, x, y)[ring].std(), 0.02)
+        self.assertLess(b.wear(cut(), x, y)[ring].std(), 0.02)
 
     def test_the_bow_is_a_thin_wire(self) -> None:
         alpha = self.frames[0][round(3 * b.MASTER), :, 3] / 255

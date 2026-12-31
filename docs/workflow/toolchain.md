@@ -2896,7 +2896,7 @@ Small parts drawn as clean shapes (ARC-UI-6768), with the private venv of `schem
 "$SCHEM_PY" -B tools/steamwoven_ui/strips/pointer_build.py build --out <dir>               # gauge.timepnts, gauge.mt_apt, gauge.scrllslidet, gauge.scrllslideb; the only writer of the four
 "$SCHEM_PY" -B tools/steamwoven_ui/strips/pointer_build.py compare <dir>                   # light and colour distance against the original
 "$SCHEM_PY" -B tools/steamwoven_ui/strips/slider_end.py build --out <dir>                  # gauge.skilgauge and hardware.optionslider without the dark band at the level's left end
-"$SCHEM_PY" -B tools/steamwoven_ui/strips/watch_build.py build --pack <frames> --out <dir>  # hardware.loadwatch, the 30 frames of art 601 in one picture: the pack's dial and hands in one even case; <frames>: the pack's loadindicator folder
+"$SCHEM_PY" -B tools/steamwoven_ui/strips/watch_build.py build --pack <frames> --rim plain|seen --out <dir>  # hardware.loadwatch, the 30 frames of art 601 in one picture: the pack's dial and hands in one even case; <frames>: the pack's loadindicator folder; the metal is read off census/frames/601-loadindicator; --rim seen: a faint brown edge below
 "$SCHEM_PY" -B tools/steamwoven_ui/strips/watch_build.py check <dir>                       # dial and case still in all frames, hands at the original's angles
 ```
 
