@@ -1,7 +1,7 @@
 """ARC-DEV-4431: moves outdated local data into local/trash/ (rules R4, R5, R6 and R8 of docs/workflow/local-data.md).
 
 Dry run by default. --apply renames each listed path to local/trash/<same relative path> and adds one row to
-local/trash/MANIFEST.tsv; the image registry then notes the rows of moved images. A rename never copies and never leaves the disk; nothing is ever deleted (R10). The end of a
+local/trash/MANIFEST.tsv; the image registry then notes the rows of moved images. A rename never copies and never leaves the disk; the sweep deletes nothing (`./arcanum tidy --trash` empties the trash, R10). The end of a
 task is the closing of its GitHub issue; a period runs from the later of that and the newest write below the path.
 A path stays when it is or holds protected data (ARC-DEV-6941, protected_data.json), is open in a process, named by an open issue, an open workspace or a tracked file, or cannot be
 judged. work/<TASK> is not handled here: `./arcanum tidy --task` removes it (T1, which replaced R1).
@@ -32,7 +32,7 @@ UI = "steamwoven-ui"
 TRASH = "trash"
 MANIFEST = "MANIFEST.tsv"
 HEADER = image_archive.TRASH_HEADER
-RULE_DAYS = {"R4": 30, "R5": 30, "R6": 14, "R8": 14}
+RULE_DAYS = {"R4": 14, "R5": 14, "R6": 14, "R8": 14}
 BATCH_FOLDERS = ("inbox", "outbox", "codex-work")
 TASK_CODE = re.compile(r"ARC-[A-Z]+-(\d+)(?:-[A-Za-z0-9]+)?")
 TASK_FOLDER = re.compile(r"(?:arc-[a-z]+-(\d+)(?:-.*)?|res(\d{4,}))", re.IGNORECASE)
