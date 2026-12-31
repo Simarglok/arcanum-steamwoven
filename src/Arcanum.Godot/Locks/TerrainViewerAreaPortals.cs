@@ -115,7 +115,7 @@ public partial class TerrainViewerApp
     // The opener of the viewer's door starts (the hero's click and step): the hero's goal run is the slices S10 and S11's.
     private const string DoorOpener = AreaPortalSteps.HeroOpener;
 
-    /// <summary>Per advance: the shut portals a started step crosses although no door goal opened them: the second leaf of a double door, and those of a body that moves without the goal table (<see cref="AreaPortalSteps.OpenCrossed"/>):
+    /// <summary>Per advance: the shut portals a started step crosses although no door goal opened them: the other leaf of a double door (in Steamwoven), and those of a body that moves without the goal table (<see cref="AreaPortalSteps.OpenCrossed"/>):
     /// the hero's walks open a door by his own goal 11 before the step.</summary>
     private void NoteMapPortals(GridAdvance advance)
     {
@@ -125,7 +125,7 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-WORLD-051 portal opened by step entity={portal.Entity} frame={portal.OpenFrame} run={started}");
     }
 
-    /// <summary>ARC-AI-4169 (ledger DN3): a follower's own walk starts a step: each closed door the step crosses is used by the follower (the door's trap and use script, 0x428A10) and starts
+    /// <summary>ARC-AI-4169 (ledger DN3): a follower's own walk starts a step: the first shut door the step crosses is used by the follower (the door's trap and use script, 0x428A10) and starts
     /// its opening run, as an NPC's opener goals do; false when a use refuses, so the step does not go. A door already running is left to its run.</summary>
     private bool OpenCompanionDoors(string entity, Arcanum.Data.Traversal.AreaStepAssessment step)
     {

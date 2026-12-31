@@ -277,36 +277,45 @@ public sealed partial class AreaAiHost
     {
         if (Tile(id) is not { } from) return null;
         var passes = PlansPastCritters(id, scripted);
-        var door = ClosedDoorBetween(from, next, passes, PassagesFor(id));
+        var door = ClosedDoorBetween(id, from, next, passes);
         // ARC-SCRIPT-4144: asked at every step, so the route question comes last: only for a door that a critter of the map data alone hides.
-        if (door is null && !passes && MayPassWithoutWayAround(id) && ClosedDoorBetween(from, next, passesCritters: true, PassagesFor(id)) is { } past && NoWayAround(id, next)) door = past;
+        if (door is null && !passes && MayPassWithoutWayAround(id) && ClosedDoorBetween(id, from, next, passesCritters: true) is { } past && NoWayAround(id, next)) door = past;
         return door;
     }
 
-    /// <summary>ARC-DEV-209: the closed, idle door the open step from <paramref name="from"/> to the neighbour <paramref name="next"/> crosses (its entity), or null: the step is not a
-    /// neighbour step, is not open at T0, crosses no door or only doors that are open or busy.</summary>
-    public string? ClosedDoorBetween(CellCoord from, CellCoord next) => ClosedDoorBetween(from, next, passesCritters: false);
+    /// <summary>ARC-DEV-209: the closed, idle door the open step from <paramref name="from"/> to the neighbour <paramref name="next"/> uses (its entity), or null: the step is not a
+    /// neighbour step, is not open at T0, crosses no door or only doors that are open, or the first shut one has a run (<see cref="AreaDoorHost.FirstShut"/>).</summary>
+    public string? ClosedDoorBetween(CellCoord from, CellCoord next) => ClosedDoorBetween(null, from, next, passesCritters: false);
 
     /// <summary>ARC-AI-4169: <see cref="ClosedDoorBetween(CellCoord, CellCoord)"/> as <paramref name="walker"/> asks the doors: with its live passages, so a locked door it passes is found.</summary>
-    public string? ClosedDoorBetween(string walker, CellCoord from, CellCoord next) => ClosedDoorBetween(from, next, passesCritters: false, PassagesFor(walker));
+    public string? ClosedDoorBetween(string walker, CellCoord from, CellCoord next) => ClosedDoorBetween(walker, from, next, passesCritters: false);
 
-    private string? ClosedDoorBetween(CellCoord from, CellCoord next, bool passesCritters, Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>?>? passages = null)
+    private string? ClosedDoorBetween(string? walker, CellCoord from, CellCoord next, bool passesCritters)
     {
-        if (_scene.Shared.DoorWorld() is not { } doors) return null;
+        if (_scene.Shared.DoorWorld() is null) return null;
         if (AiExecutorRules.Distance(from, next) != 1) return null;
-        var source = new AreaRouteSource(Steps, _scene.Chart, MovedRecords);
-        var chart = ToChart(from);
-        var direction = RoutePlanner.Toward(chart, ToChart(next));
         // ARC-AI-4169: with the walker's live passages the step through a door that is locked on the map but opens for this walker names it too.
-        var assessment = source.Snapshot.Assess(source.Snapshot.Request(source.Chart.ToWorld(chart), source.Chart.ToWorld(ToChart(next)), GridReplay.MapDirection(direction)), passages?.Invoke());
+        var (assessment, chart, direction) = DoorStep(from, next, walker is null ? null : PassagesFor(walker)?.Invoke());
         // ARC-AI-3997: a walker whose plan passes critters finds the door of a step that only a critter of the map data would otherwise close.
         var open = passesCritters
             ? AreaOccupancyRules.ApplyPassingCritters(assessment, chart, direction, MovedRecords()).Disposition == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open
             : assessment.Disposition == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open;
-        if (!open) return null;
-        foreach (var door in _scene.Shared.ClosedPortalsOf(assessment))
-            if (doors.DoorValid(door) && !doors.DoorOpen(door) && !doors.DoorBusy(door)) return door;
-        return null;
+        return open ? _scene.Shared.ShutDoorOf(walker ?? "", assessment) : null;
+    }
+
+    private (AreaStepAssessment Step, CellCoord From, NeighborDirection Direction) DoorStep(CellCoord from, CellCoord next, IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>? passages)
+    {
+        var source = new AreaRouteSource(Steps, _scene.Chart, MovedRecords);
+        var chart = ToChart(from);
+        var direction = RoutePlanner.Toward(chart, ToChart(next));
+        return (source.Snapshot.Assess(source.Snapshot.Request(source.Chart.ToWorld(chart), source.Chart.ToWorld(ToChart(next)), GridReplay.MapDirection(direction)), passages), chart, direction);
+    }
+
+    // The step goes, so its doors are only listed: no lock is asked again (an unlock script would run once more).
+    private void OpenRestOnStep(string id, CellCoord from, CellCoord next)
+    {
+        if (id == Pc || _session.Rules.Navigation.OtherLeafStaysShut || _scene.Shared.DoorWorld() is null || AiExecutorRules.Distance(from, next) != 1) return;
+        _scene.Shared.OpenRestOf(id, DoorStep(from, next, null).Step);
     }
 
     // ARC-COMBAT-5212 (0x427640 node 6, 0x4288A0 node 11, GT229).
