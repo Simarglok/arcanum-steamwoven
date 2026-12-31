@@ -7,7 +7,7 @@ using Arcanum.World;
 namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
-/// ARC-DEV-4761 (viewer rules slice S3 remainder (f2)): the kit's attack goal of the hero on an object or a wall. The click, the goal table's steps and the hit are the viewer's own
+/// ARC-DEV-4761 (viewer rules slice S3 remainder (f2)): the kit's attack goal of the hero on an object. The click, the goal table's steps and the hit are the viewer's own
 /// (<see cref="AreaHeroObjectClick"/>, <see cref="AreaHeroAttackSteps"/>, <see cref="AreaHeroBlows"/>); the kit has no attack animation, so the swing is a fixed time.
 /// </summary>
 public sealed partial class QuestWorld

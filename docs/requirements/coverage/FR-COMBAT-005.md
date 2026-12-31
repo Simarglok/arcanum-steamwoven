@@ -24,7 +24,7 @@ Every resolved hit tells the host before its damage step, which runs the weapon'
 
 The hero attacks in melee, with a bow and a firearm, throws a throwing weapon, a boomerang (ARC-COMBAT-019) and any item (ARC-COMBAT-023, ARC-UI-063); a thrown item rolls against a struck critter that is dead at the roll like any critter (50 easier, no dodge, no damage; ARC-COMBAT-2392), while the original's line of fire never names a corpse, so the viewer's struck-critter choice and the NPC throw never do (ARC-COMBAT-2416, TW9);
 
-ARC-COMBAT-2735: the Alt attack on a door, window, container, scenery or wall with a "default throws" weapon throws at the object's tile and strikes no object (ledger RH2/TW1);
+ARC-COMBAT-2735: the Alt attack on a door, window, container or scenery with a "default throws" weapon throws at the object's tile and strikes no object (ledger RH2/TW1);
 
 ARC-COMBAT-2415 checks the ammunition of a thrown weapon with an ammunition type (hero pack throw, NPC throw of its wielded weapon: enough units are spent, too few leave the item switched off on the thrower's tile, nothing rolled after the hit location; ARC-COMBAT-2699: an NPC throw whose rolls the bounded stream cannot give spends the ammunition too, and a bow or firearm an NPC wields is thrown, so it reaches the check).
 
