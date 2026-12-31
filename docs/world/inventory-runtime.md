@@ -28,6 +28,23 @@ there, distinct script points 0..35 (`SAP_EXAMINE`..`SAP_CRITICAL_MISS`); at mos
 copied; at most `MaxMaps` seeds are attached (`BudgetExceeded`). Attaching moves no revision, is never saved, and is
 repeated after every restore.
 
+**Kept lists (ARC-DEV-5578).** `AreaCombatHost` keeps the lists of the NPCs and containers of each map, and the holder of each item, and
+reads them again only when `GameSessionOwner.QueryHolderListVersion` moves or the resolver gets other created critters (`RecordResolver.SetCreated`
+counts a set only when a critter or its map differs: the hosts give it in every frame the session moved). The version counts, after each write
+that changes one: the seeds, the taken items, the added lists, the origin of items the hero gave away, what NPCs wear, the slots, the units
+of a stack, the coins of a pile, the number of a key and those on a key ring (`InventoryDomain.HolderWrites`), a critter's death or return to life (`LifeDomain.CritterDeathWrites`) and the recorded
+drop of an item and condition of an object (`SessionMapChanges.DropWrites`). Whatever `InventoryDomain.HolderView` reads in future counts its writes there. Items on
+the ground and all other facts are not in it. A map whose seed is not attached is asked again after every change of the session. Before, every
+change of the session dropped the lists, and an NPC's heartbeat is such a change. Measured with a stopwatch in optimized code, headless
+(the client's share is not measured):
+
+| One run each, before and after | Readings of a map's lists | Time in them |
+| --- | --- | --- |
+| `QuestScenarioNpcThrowRealDataTests` whole | 23,773 → 4 | 3.9 s of 65 s → 1.4 ms |
+| Tarant harbour, 283 NPCs, one game minute, 12 of them fight and are wounded | 417 → 2 | 294 ms of 3.2 s → 2 ms |
+| The same without wounds | 110 → 1 | 64 ms of 2.3 s → 1 ms |
+| Tarant harbour, one calm minute | not asked | - |
+
 **Window seeds (ARC-COMBAT-024).** A streamed main map is shown as a window of sectors (ARC-RENDER-024), and the viewer builds
 its seed from that window only, marked `Window` (`AreaInventoryMap.Build` sets it for a window snapshot). Such a seed need not
 list an item the session took from the map (a taken, placed or given item, or an item of a junk pile on the map) that lies

@@ -25,16 +25,10 @@ public partial class TerrainViewerApp
     private static readonly bool WindowArtWarmDisabled = System.Environment.GetEnvironmentVariable("ARC_WINDOW_ART_WARMUP") == "0";
     private static readonly string[] WarmStepNames = ["inventory", "sheet", "logbook"];
 
-    /// <summary>The windows' art content of one module, each read once by whoever asks first (the warm-up's worker or the window's opening).</summary>
-    private sealed record WindowArtSlots(string Module, Lazy<AreaInventoryArtContent> Inventory, Lazy<AreaCharacterSheetArtContent> Sheet, Lazy<AreaLogbookArtContent> Logbook);
-
-    /// <summary>What a worker step did: the frames it prepared HD images for (to drop what no texture took) and its timings.</summary>
-    private sealed record WarmWorkerResult(IReadOnlyList<AreaInterfaceFrame> Frames, double ContentMilliseconds, double HdMilliseconds, int HdPrepared);
-
-    private WindowArtSlots? _windowArtSlots;
+    private WindowArtWorker.Slots? _windowArtSlots;
     private int _warmStep;
     private int _warmDelay;
-    private Task<WarmWorkerResult>? _warmTask;
+    private Task<WindowArtWorker.Result>? _warmTask;
     private (HdPack? Pack, bool Enabled) _warmKey;
     private bool _warmBuilt;
     private double _warmBuildMilliseconds;
@@ -43,7 +37,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The module's art content of a window when the warm-up holds it (waiting for its worker when that is reading it right now); null when it does not,
     /// so the caller reads it as it always did.</summary>
-    private T? WarmedWindowArt<T>(string module, Func<WindowArtSlots, Lazy<T>> pick) where T : class
+    private T? WarmedWindowArt<T>(string module, Func<WindowArtWorker.Slots, Lazy<T>> pick) where T : class
     {
         if (_windowArtSlots is not { } slots || slots.Module != module) return null;
         try { return pick(slots).Value; }
@@ -81,11 +75,11 @@ public partial class TerrainViewerApp
                 var (slots, step) = (_windowArtSlots!, _warmStep);
                 // ARC-RENDER-3095: at a scale the inventory's frames are drawn from area copies the copies are made ahead (TickDirectFrameWarm), not the mip chains nothing would draw.
                 if (step == 0 && DirectWarmScale(pack) is not null) enabled = false;
-                _warmTask = ViewerEngineTeardown.Work.Track(Task.Run(() => WarmWorker(slots, step, enabled ? pack : null)));
+                _warmTask = ViewerEngineTeardown.Work.Track(Task.Run(() => WindowArtWorker.Read(slots, step, enabled ? pack : null)));
                 return;
             }
             if (!_warmTask.IsCompleted) return;
-            var result = _warmTask.IsCompletedSuccessfully ? _warmTask.Result : new WarmWorkerResult([], 0, 0, 0);
+            var result = _warmTask.IsCompletedSuccessfully ? _warmTask.Result : new WindowArtWorker.Result([], 0, 0, 0);
             if (!_warmTask.IsCompletedSuccessfully)
                 GD.Print($"ARC-DEV-369 window art warm {WarmStepNames[_warmStep]} worker failed: {_warmTask.Exception?.GetBaseException().GetType().Name ?? "cancelled"}");
             if (WarmLookBuilt(_warmStep, module) && !_warmBuilt)
@@ -196,33 +190,6 @@ public partial class TerrainViewerApp
         (_warmStep, _warmTask, _warmBuilt, _warmDelay) = (0, null, false, WarmStartFrames);
     }
 
-    /// <summary>The worker side of a step: reads the window's art, then resolves its HD frames when <paramref name="hdPack"/> is given.</summary>
-    private static WarmWorkerResult WarmWorker(WindowArtSlots slots, int step, HdPack? hdPack)
-    {
-        var started = Stopwatch.GetTimestamp();
-        IEnumerable<(AreaInterfaceFrame Frame, bool Premultiplied)> frames;
-        switch (step)
-        {
-            case 0:
-                var inventory = slots.Inventory.Value;
-                frames = inventory.ArtReady ? InventoryLookLoads(inventory).SelectMany(load => (Arcanum.World.AreaArtButtonFrames.ButtonArts.Contains(load.Number) ? load.Frames : load.Frames.Take(1)).Select(frame => (frame, false))) : [];
-                break;
-            case 1:
-                var sheet = slots.Sheet.Value;
-                frames = sheet.ArtReady ? SheetLookLoads(sheet).SelectMany(load => load.Frames.Select(frame => (frame, true))) : [];
-                break;
-            default:
-                var logbook = slots.Logbook.Value;
-                frames = logbook.ArtReady ? LogbookLookLoads(logbook).SelectMany(load => load.Frames.Select(frame => (frame, true))) : [];
-                break;
-        }
-        var list = frames.ToArray();
-        var content = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        var hdStarted = Stopwatch.GetTimestamp();
-        var prepared = hdPack is null ? 0 : InterfaceHd.Prepare(list, hdPack, Math.Max(1, System.Environment.ProcessorCount / 2));
-        return new([.. list.Select(entry => entry.Frame)], content, Stopwatch.GetElapsedTime(hdStarted).TotalMilliseconds, prepared);
-    }
-
     // ARC-UI-3419: the first opening of the inventory still built its panel, asked for the first view and made the held items' pictures inside the key press and the
     // frame after it. With the art ready, no window open and a hero in play, the same work is done ahead, once per session: one frame builds the panel, one asks for the
     // hero's view, and the following ones make the pictures (with their HD redraws) of what the grid and the doll show, a few milliseconds a frame. Nothing is shown,
@@ -273,7 +240,7 @@ public partial class TerrainViewerApp
         }
     }
 
-    private void FinishWarmStep(WarmWorkerResult result, bool joined)
+    private void FinishWarmStep(WindowArtWorker.Result result, bool joined)
     {
         GD.Print($"ARC-DEV-369 window art warm {WarmStepNames[_warmStep]}: " + (joined
             ? $"opened by the player meanwhile; worker content {result.ContentMilliseconds:F0} ms, hd {result.HdPrepared} frames {result.HdMilliseconds:F0} ms"

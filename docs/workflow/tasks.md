@@ -617,13 +617,14 @@ committed files. Do not copy the game or the full vault into each worktree.
   scripts, tests, project, build or configuration files. Markdown that a test
   reads is not docs-only (for example the size/SHA-256 tables in
   `docs/research/area-inventory.md` and `docs/research/dat-evidence.md`
-  that `tools/local_dev/test_launcher_sync.py` checks). The root checks and the
+  that `tools/local_dev/test_launcher_sync.py` checks); `verify-pr` then names the file and the test
+  and asks for the runs and the merge turn of a code change (`tools/local_dev/markdown_reads.py`, ARC-DEV-5861). The root checks and the
   task checks are not run, except `python3 -B tools/docs_check.py` (Python
   only, the link and path check of ARC-DEV-406, which also compares the root
   check blocks with the daily's steps, ARC-DEV-3821), which every docs-only PR runs;
   the PR says "docs-only, no checks run except docs_check". The
-  independent review still applies: it confirms that the diff is docs-only (no
-  changed file name appears in `tests/` or `tools/`). Such a PR can run in a cloud checkout
+  independent review still applies: it confirms that the diff is docs-only
+  (`./arcanum smoke verify-pr` says so). Such a PR can run in a cloud checkout
   without .NET or Godot.
 - A code change merges in its [merge turn](#merge-turn): take it after the review
   passed and before the last merge of `origin/main`, give it back after the merge

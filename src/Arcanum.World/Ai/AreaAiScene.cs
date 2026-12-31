@@ -182,8 +182,10 @@ public sealed record AreaAiSharedPorts
 {
     /// <summary>ARC-DEV-209 (MIG14 S3, GT49): the door ports the walkers' opener goals run over (the shown map's door host), or null while the map has none.</summary>
     public required Func<IAiDoorWorld?> DoorWorld { get; init; }
-    /// <summary>ARC-DEV-209: the closed portals a step the walker may take crosses (ARC-AI-4169: asked with the walker's live passages; the shown map's portals read in the session); the host keeps the first that is closed and idle.</summary>
-    public required Func<AreaStepAssessment, IReadOnlyList<string>> ClosedPortalsOf { get; init; }
+    /// <summary>The door a walker uses on a step it may take (<see cref="AreaDoorHost.FirstShut"/>): its entity, or null.</summary>
+    public required Func<string, AreaStepAssessment, string?> ShutDoorOf { get; init; }
+    /// <summary>A walker's step starts: the shut doors it crosses without a use open, where the rules let them (<see cref="AreaPortalSteps.OpenRest"/>).</summary>
+    public required Action<string, AreaStepAssessment> OpenRestOf { get; init; }
     /// <summary>ARC-SCRIPT-2860 (TQ11, UL3): the live passage of every door and window of the shown map as one walker asks it, which the planners and the step tests read in place of the T0 edge rules (<see cref="AreaPortals.Passages(GameSessionOwner, string)"/>): a portal's unlock script runs for that walker as the triggerer at the step test. Null: the map has no portals, and the T0 rules hold.</summary>
     public required Func<string, IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>?> PassagesOf { get; init; }
     /// <summary>The companions standing here: their session entity, the T0 record they were made from (a visitor's is a row of its home map) and

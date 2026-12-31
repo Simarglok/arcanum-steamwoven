@@ -453,7 +453,8 @@ overlapped production reloads follow: the cancelled first generation must not
 publish, and the successor must show the same fresh-owner usage counters. After
 the replaced generation the retired load result and its frame repository must
 be unreachable (weak references after a forced collection), file descriptors
-must not grow and the post-GC managed heap must grow by less than 1 MiB per reload
+must not grow, apart from the two the runtime keeps for each assembly it loads late (the stage prints
+what was opened and closed), and the post-GC managed heap must grow by less than 1 MiB per reload
 (the mean of the last four of five further reloads, a shrink counted as zero) (ARC-DEV-5644,
 [map mode](area-map-mode.md); each sample the least of three post-GC samples a
 frame apart, since ARC-RENDER-018). The smoke releases its own result reference before this stage.

@@ -140,7 +140,7 @@ public sealed class NightSceneryTests
     public void Installed_night_scenery_stored_off_has_a_body()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in check; this is not a synthetic pass."); return; }
-        var snapshot = InteriorLoads.Load(root, "tulla interior - battle - conveyance")!.Snapshot;
+        var snapshot = InteriorLoads.Whole(root, "tulla interior - battle - conveyance")!;
         var night = snapshot.Objects.Where(NightScenery.Is).ToArray();
         Assert.AreEqual(4, night.Length);
         Assert.IsTrue(night.All(AreaObjectTargets.DataOff));

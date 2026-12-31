@@ -1,10 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>false</IsPackable>
-    <!-- ARC-DEV-2404: the opt-in real-data tests load whole interiors and keep the censuses' shared loads (about 2 GB); under the workstation
+    <!-- ARC-DEV-2404: the opt-in real-data tests load whole interiors and keep the censuses' shared loads (about 1.4 GB); under the workstation
          GC those tests ran 2-3 times longer. -->
     <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- The server GC of a long run reserves several times what is alive (26 GB on a Mac with 24 GB): at most 6 GB of heap. A run that keeps
+         more alive ends in an OutOfMemoryException instead of swapping: find what holds it (docs/workflow/toolchain.md). -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="6442450944" />
+  </ItemGroup>
   <ItemGroup>
     <None Include="ScriptTriggerRefusalBaseline.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

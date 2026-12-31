@@ -1,0 +1,3 @@
+# [FR-LIGHT-009](FR-LIGHT-009.md), ARC-DEV-5816
+
+The hero's pixel offset inside its tile ([ARC-WORLD-5697](FR-LIGHT-009.md), ledger [WO10](../../research/ledger/world.md)) is checked on every way of a load and on a change of map, each time where the hero stands and where its body is drawn and lit. Stage `transfer`: a save made off the centre and loaded from another map brings the offset back, and an exit to another map stands the hero on the centre. Stage `menu` (`failed-load-over-scene`): a load whose map does not load leaves the running game's hero at its offset. The load on the shown map stays with stage `walked-offset`.

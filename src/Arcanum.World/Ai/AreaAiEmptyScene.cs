@@ -42,7 +42,7 @@ internal static class AreaAiEmptyScene
     /// <summary>The shared part of the empty map.</summary>
     public static AreaAiSharedPorts Shared { get; } = new()
     {
-        DoorWorld = () => null, ClosedPortalsOf = _ => [], PassagesOf = _ => null,
+        DoorWorld = () => null, ShutDoorOf = (_, _) => null, OpenRestOf = (_, _) => { }, PassagesOf = _ => null,
         Companions = () => [], Followers = null, FollowFacts = _ => null,
         Removed = () => NoObjects, IsRemoved = _ => false, SwitchedOn = () => [], Pieces = () => AreaOccupancy.None.Pieces, KnownTraps = () => AreaTrapCells.None, Fires = _ => null,
         // Without the table every NPC reads row values 0; without timing a step takes the live step's time.
