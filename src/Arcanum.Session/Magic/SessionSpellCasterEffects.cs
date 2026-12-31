@@ -55,8 +55,7 @@ public sealed partial class SessionSpellCaster
     {
         if (component.Effect is not { } data) return false;
         if (target.Object is not { } obj) return true;
-        var count = data.Count;
-        if (data.Scaled > 0 && run.Parent is { IsCritter: true } parent) count = unchecked(count + data.Scaled * parent.Aptitude / 100);
+        var count = SpellEffectRules.Count(data.Count, data.Scaled, run.Parent);
         if (count <= 0) return true;
         var isHero = obj.Id == Hero;
         // ARC-MAGIC-027 (MA-2): an NPC target has its own list since ARC-DEV-348; an object that is no critter takes nothing (the effect functions test the critter themselves).

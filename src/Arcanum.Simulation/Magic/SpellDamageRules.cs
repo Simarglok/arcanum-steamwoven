@@ -71,7 +71,7 @@ public static class SpellDamageRules
         ArgumentNullException.ThrowIfNull(profile);
         if (component.DamageType is < 0 or > 5) throw new ArgumentOutOfRangeException(nameof(component), "DmgType is 0..5.");
         var flags = component.Flags;
-        var (min, max) = Scale(component, run, ref flags);
+        var (min, max) = Scale(component, run.Parent, ref flags);
         var type = component.DamageType;
         var damage = DamageByType.Zero;
         if ((flags & SpellDamageFlags.Full) == 0)
@@ -111,7 +111,7 @@ public static class SpellDamageRules
         int hitPoints = 0, poison = 0, fatigue = 0;
         if ((flags & SpellDamageFlags.Full) == 0)
         {
-            var (min, max) = Scale(component, run, ref flags);
+            var (min, max) = Scale(component, run.Parent, ref flags);
             var amount = Math.Clamp(Roll(rolls, SpellRollPurpose.Heal, min, max), 0, LifeLimits.MaxAmount);
             switch (component.DamageType)
             {
@@ -176,12 +176,12 @@ public static class SpellDamageRules
         | ((flags & SpellDamageFlags.Scars) != 0 ? CriticalHitEffects.Scar : 0)
         | ((flags & SpellDamageFlags.DropWeapon) != 0 ? CriticalHitEffects.DropWeapon : 0);
 
-    // Scaled (both components): a critter parent's captured aptitude fixes the amount, no roll; the flag is cleared.
-    private static (int Min, int Max) Scale(SpellDamageComponent component, SpellRun run, ref int flags)
+    // Scaled (both components, and the forecast of SpellAmountRules): a critter parent's captured aptitude fixes the amount, no roll; the flag is cleared.
+    internal static (int Min, int Max) Scale(SpellDamageComponent component, SpellRunObject? caster, ref int flags)
     {
         int min = component.Minimum, max = component.Maximum;
         if ((flags & SpellDamageFlags.Scaled) == 0) return (min, max);
-        if (run.Parent is { IsCritter: true } parent)
+        if (caster is { IsCritter: true } parent)
         {
             var value = parent.Aptitude > 0 ? (int)(min + (long)(max - min) * parent.Aptitude / 100) : min;
             (min, max) = (value, value);
