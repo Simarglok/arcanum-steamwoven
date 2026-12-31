@@ -24,7 +24,7 @@ public partial class TerrainViewerApp
             if (node is not null && IsShown(node))
             {
                 // A CanvasLayer's Visible reaches no nested CanvasLayer (a window's round view, a fade layer): those are hidden on their own.
-                var nested = node.FindChildren("*", "CanvasLayer", true, false).Where(IsShown).ToList();
+                var nested = node.Descendants<CanvasLayer>().Where(IsShown).ToList();
                 SetShown(node, false); hidden.Add(node);
                 foreach (var layer in nested) { SetShown(layer, false); hidden.Add(layer); }
             }

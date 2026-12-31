@@ -585,6 +585,7 @@ Godot,AreaWorldMap*.cs,Travel
 Godot,AutomatedPointerGate.cs,Diagnostics
 Godot,BarTurnKeys.cs,Input
 Godot,BugReportLogger.cs,Diagnostics
+Godot,ChildNodes.cs,Rendering
 Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd
 Godot,FateWindow.cs,Character

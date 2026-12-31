@@ -269,7 +269,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
     {
         _drawnScale = DeviceScale();
         foreach (var root in new Control?[] { _root, _menu })
-            if (root is not null) foreach (var node in root.FindChildren("*", "TextureRect", true, false)) (node as CanvasItem)?.QueueRedraw();
+            if (root is not null) foreach (var picture in root.Descendants<TextureRect>()) picture.QueueRedraw();
     }
 
     /// <summary>Gives the frames their interface art (frame 0 of 503, 504, 505 and 616 by number, and the panel's); missing numbers draw the fallback. <paramref name="held"/> is frame 1 of the arts that have
@@ -321,7 +321,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
             _signature = signature;
             // The button the pointer rested on is freed with the rebuild, and a freed button sends no exit.
             if (_hovered is not null) { _hovered = null; PortraitHoverLeft?.Invoke(); }
-            foreach (var child in _root.GetChildren()) { _root.RemoveChild(child); child.QueueFree(); }
+            foreach (var child in _root.ChildList()) { _root.RemoveChild(child); child.QueueFree(); }
             _entries.Clear(); _kitButtons.Clear();
             _toggle = _up = _down = null; _toggleArt = _upArt = _downArt = null;
             EntitiesForSelfTest = shown.Select(f => f.Entity).ToArray();
@@ -522,7 +522,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
         if (_inert || !_entries.TryGetValue(entity, out var entry)) return;
         if (_menu.Visible && _menuEntity == entity) { CloseMenu(); return; }
         _menuEntity = entity;
-        foreach (var child in _menu.GetChildren()) { _menu.RemoveChild(child); child.QueueFree(); }
+        foreach (var child in _menu.ChildList()) { _menu.RemoveChild(child); child.QueueFree(); }
         _menuRows.Clear();
         var (mind, canOpen) = MenuFacts?.Invoke(entity) ?? (false, true);
         var art = _art.GetValueOrDefault(AreaFollowerPanelRules.MenuArt);

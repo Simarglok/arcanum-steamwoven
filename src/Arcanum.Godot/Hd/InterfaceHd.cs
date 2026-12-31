@@ -395,7 +395,7 @@ public static class InterfaceHd
     public static void RedrawAll(Node node)
     {
         if (node is CanvasItem item) item.QueueRedraw();
-        foreach (var child in node.GetChildren()) RedrawAll(child);
+        foreach (var child in node.ChildList()) RedrawAll(child);
     }
 
     /// <summary>The Legacy pixels of an interface texture as an image (a scripted texture has no <c>GetImage</c> of its own).</summary>
