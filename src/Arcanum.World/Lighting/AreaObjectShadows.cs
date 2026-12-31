@@ -148,7 +148,7 @@ public sealed class AreaObjectShadows
     /// <summary>The grey as drawn: out of the table, and for a critter that stands in water times the alpha of the rows in it (0x43B390).</summary>
     public static int Drawn(int grey, int pastTable, bool wades) => AreaShadowRules.Shown(grey, pastTable) is var shown && wades ? shown * AreaScenePlan.WadingAlpha / byte.MaxValue : shown;
 
-    /// <summary>The rectangle of a picture about the anchor (0x443620): the scale, rounded, then the half of a small object, for the size and the hotspot alike. A shadow is never mirrored.</summary>
+    /// <summary>The rectangle of a picture about the anchor (<see cref="AreaBodyStyleRules.Sized"/>): the scale, rounded, then the half of a small object, for the size and the hotspot alike. A shadow is never mirrored.</summary>
     public static TerrainRect Place(AreaVisualRecord picture, long x, long y, int scale, bool shrunk)
     {
         ArgumentNullException.ThrowIfNull(picture);
