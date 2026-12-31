@@ -318,7 +318,7 @@ The hero's character sheet, inventory, carry weight and equipment now read the s
 
 Known differences (documented, not bugs):
 
-- Only the hero reads the ground. An NPC's aptitude does not follow its sector here. (The hero's attack and backgrounds 66–68 read the ground since ARC-SKILLS-6861.)
+- An NPC's aptitude follows its sector since ARC-WORLD-3975; only the hero has a background that reads the ground, his attack and backgrounds 66–68 too since ARC-SKILLS-6861.
 - The ground comes from the shown window of the map: at the very edge of a window move, or on a cell the window holds no tile for, the hero has the neutral ground until the window moves.
 
 
