@@ -151,15 +151,14 @@ public sealed class AreaViewerRulesTests
     }
 
     [TestMethod]
-    public void The_quick_save_closes_the_inventory_family_and_what_stands_over_it()
+    public void The_quick_save_closes_every_window_but_the_dialog_and_what_stands_over_it()
     {
-        InterfaceMode[] family = [InterfaceMode.Inventory, InterfaceMode.Barter, InterfaceMode.Loot, InterfaceMode.Steal, InterfaceMode.InventoryKind5, InterfaceMode.InventoryKind6];
         foreach (var window in Enum.GetValues<InterfaceMode>().Where(InterfaceModes.IsWindow))
         {
             var windows = new AreaInterfaceWindows();
             Assert.IsFalse(windows.QuickSaveCloses);
             Assert.AreEqual(AreaWindowOpen.Opened, windows.Open(window, () => { }, () => { }), window.ToString());
-            Assert.AreEqual(family.Contains(window), windows.QuickSaveCloses, window.ToString());
+            Assert.AreEqual(window != InterfaceMode.Dialog, windows.QuickSaveCloses, window.ToString());
         }
         // A cursor or a question over the window: the stack's top is not the window, and the window's close takes both.
         foreach (var (window, over) in new[] { (InterfaceMode.Inventory, InterfaceMode.ItemTarget), (InterfaceMode.Inventory, InterfaceMode.SpellTarget),

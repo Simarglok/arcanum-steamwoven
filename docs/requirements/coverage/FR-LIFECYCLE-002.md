@@ -14,7 +14,7 @@ The save and load windows have the original's look, list rows, picture, details,
 
 ## Left
 
-F7 does nothing over the world map, logbook, sheet, schematics, reading and sleep windows; the original closes the world map and saves, the others are not read ([#6918](https://github.com/Simarglok/arcanum-steamwoven/issues/6918)). Over the inventory family it saves ([FR-UI-003](FR-UI-003.ARC-UI-6914.md)).
+F7 closes every open window but the dialog and saves ([FR-UI-003](FR-UI-003.ARC-UI-6918.md)); on a journey the party lands first.
 
 ## Documents
 

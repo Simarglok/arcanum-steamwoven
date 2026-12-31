@@ -94,7 +94,7 @@ public static class AreaInterfaceRules
         if (key == AreaOverKey.Escape) return AreaOverKeyStep.Menu;
         // ARC-UI-2026 (SA43): the dialog's handler lets the release of O through; the options window opens over any window.
         if (facts.OptionsKey && !facts.OptionsTried && !facts.Asking) return AreaOverKeyStep.Options;
-        // ARC-DEV-323 (SL12; 0x401834): no window of the inventory family takes F7, so the quick save goes on over it, a cursor or a question over the window included.
+        // ARC-DEV-323 (SL12; 0x401834): no window but the dialog takes F7 (R6918-1), so the quick save goes on over it, a cursor or a question over the window included.
         if (key == AreaOverKey.QuickSave && !facts.Conversation && facts.QuickSaveCloses)
             return AreaOverKeyStep.QuickSave;
         if (facts.Conversation || !facts.Pressed || facts.Echo || facts.Silenced) return AreaOverKeyStep.NotTaken;

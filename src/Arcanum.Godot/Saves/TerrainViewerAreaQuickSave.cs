@@ -41,6 +41,7 @@ public partial class TerrainViewerApp
     private protected GameSaveLibrary? _saveLibraryForSelfTest;
     private protected readonly QuickKeyGate _quickKeys = new();
     private protected string? _quickSaveStatus;
+    private protected readonly QuickSaveAfterLanding _landingSave = new();
 
     // ARC-DEV-407: the folder follows the launch map, so the menu's Load Game before the start map has loaded reads the map saves.
     private protected GameSaveLibrary SaveLibrary => _saveLibraryForSelfTest ?? (AreaSaveFolder.UsesMapFolder(_readyMapName, _launchArguments?.AreaMapName)
@@ -75,7 +76,7 @@ public partial class TerrainViewerApp
         return true;
     }
 
-    /// <summary>F7 with a window of the inventory family open (SL12, R6914-1), with or without a cursor or a question over it. The key acts on its release as everywhere
+    /// <summary>F7 with a window open that lets the key through (SL12, R6914-1, R6918-1), with or without a cursor or a question over it. The key acts on its release as everywhere
     /// (<see cref="QuickKeyGate"/>); the window is no text focus, as the original's F7 has no such guard.</summary>
     private void RouteQuickSaveOverWindow(WorldKeyDecision decision)
     {
@@ -87,9 +88,10 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// The player's quick save, by F7 or by the pad's line of the in-play menu: the refusals, then the open modes close, then the save (R6914-1, R6914-6). A refusal
-    /// leaves every window and cursor open; one inside the save itself comes after the close, as the original closes before it saves.
+    /// leaves every window and cursor open, but for the world map in Original on another's turn (R6918-5); one inside the save itself comes after the close, as the original closes before
+    /// it saves. A journey that ends by the close lands first (<see cref="SyncLandingSave"/>).
     /// </summary>
-    private void QuickSaveByPlayer()
+    private void QuickSaveByPlayer(bool landed = false)
     {
         var busy = QuickBusyReason();
         var refusal = AreaQuickSave.KeyRefusal(HeroDownState().Dead, AnotherHasTheTurn, busy);
@@ -97,21 +99,46 @@ public partial class TerrainViewerApp
         {
             SetQuickStatus("F7 save refused: " + AreaQuickSave.Describe(refusal, busy));
             if (refusal == QuickSaveRefusal.AnotherTurn) PostMessage(AreaSaveMessages.Note(SaveMessageTexts(), AreaSaveMessages.SaveRefusedInRound), "save note");
+            if (refusal == QuickSaveRefusal.AnotherTurn && _areaSession!.Rules.Interface.RefusedQuickSaveClosesMap) CloseWorldMapByPlayer();
             return;
         }
-        CloseModesForQuickSave();
+        var session = _areaSession!; // a landing puts it away at once
+        CloseModesForQuickSave(landed);
+        // Nothing was under way before the close (the refusals), so this is the landing the close asked for.
+        if (AreaTransferPending) { _landingSave.Ask(session); SetQuickStatus("F7 quick save waits for the landing"); return; }
         QuickSave();
     }
 
-    /// <summary>What the original's two mode pops take off: a window of the inventory family with what stands over it, or a target cursor over the world. Each window ends by its own
-    /// close, so an open question moves nothing, finished trades stay, the lid of a container closes and a theft that walks goes on (<see cref="EndInventory"/>). An item held in a
-    /// window never left its holder; one on the game cursor goes back in the save (<see cref="SaveGame"/>). The windows are not saved.</summary>
-    private void CloseModesForQuickSave()
+    /// <summary>Per frame: the quick save that ended a journey is made in the first frame the party stands on the start map (R6918-3), or where it set out when the map did not load.</summary>
+    private void SyncLandingSave()
     {
-        var window = _interfaceWindows.QuickSaveCloses;
+        switch (_landingSave.Take(_areaSession, AreaTransferPending || _mapHandoff is not null))
+        {
+            case LandingSaveStep.Drop: SetQuickStatus("F7 quick save dropped: another game is running"); return;
+            case not LandingSaveStep.Save: return;
+        }
+        // An arrival's script may have begun a talk, in which F7 does nothing.
+        if (ConversationOpen) { SetQuickStatus("F7 save refused: " + AreaQuickSave.TileScriptOpenedConversation); return; }
+        QuickSaveByPlayer(landed: true);
+    }
+
+    /// <summary>What the original's two mode pops take off: a window with what stands over it, or a target cursor over the world. Each window ends by its own close: a journey lands where the
+    /// party is, a rest ends with the hours that passed, points spent on the sheet stay spent (R6918-3, R6918-6, R6918-7), an open question moves nothing, finished trades stay, the lid of a
+    /// container closes and a theft that walks goes on (<see cref="EndInventory"/>). An item held in a window never left its holder; one on the game cursor goes back in the save
+    /// (<see cref="SaveGame"/>). The windows are not saved.</summary>
+    /// <param name="landed">The frame on screen still shows the landing's black screen.</param>
+    private void CloseModesForQuickSave(bool landed)
+    {
+        var window = _interfaceWindows.QuickSaveCloses || landed;
         if (InventoryOpen) EndInventory();
         if (BarterOpen) EndBarter();
         if (ItemServiceOpen) EndItemService();
+        if (SheetOpen) EndSheet();
+        if (LogbookOpen) CloseLogbookByPlayer();
+        if (SchematicsOpen) CloseSchematicsByPlayer();
+        if (ReadingOpen) CloseReadingByPlayer();
+        if (SleepOpen) EndSleep();
+        if (WorldMapOpen) CloseWorldMapByPlayer();
         CloseTargetCursor("a quick save");
         // The save's preview is the game view (SL8): the frame on screen still shows the closed window.
         if (window && DisplayServer.GetName() != "headless") RenderingServer.ForceDraw(false);

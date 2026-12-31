@@ -17,4 +17,4 @@ The barter handler's own test of its partner (0x5746F4) could take F7 when the p
 
 The gamepad's quick save (project: a line of the in-play menu, which closes the inventory family when it opens) now also closes a target cursor over the world.
 
-Not read for F7: the logbook, sheet, schematic, reading and sleep windows; not built: these and the world map ([#6918](https://github.com/Simarglok/arcanum-steamwoven/issues/6918)).
+The other full windows and the world map: [R6918](ARC-UI-6918.md).

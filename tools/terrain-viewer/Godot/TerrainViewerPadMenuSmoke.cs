@@ -72,6 +72,17 @@ public partial class ViewerToolsApp
                 await press(JoyButton.A);
                 await Until(() => _mainMenu is null && saves.AutoSlot.Exists, $"{look}: the quick save over a cursor is made: {_quickSaveStatus}");
                 require(!TargetCursorOpen && StackText() == "Game", $"{look}: the quick save closed the cursor: {StackText()}");
+                // A full window that the menu leaves open closes the same way (R6918-1).
+                System.IO.File.Delete(saves.AutoSlot.Path);
+                OpenSheet();
+                await frames(3);
+                await press(JoyButton.Start);
+                require(MainMenuOpen && SheetOpen, $"{look}: the menu leaves the sheet: menu {MainMenuOpen}, {StackText()}, {_mainMenuStatus}, layer {_pad.Layers.Top.GetType().Name}");
+                // frames: counts presses, one line of the menu each, not time
+                for (var i = 0; i < 6 && PadMenuFocus != AreaMainMenuTexts.QuickSaveLine; i++) await press(JoyButton.DpadDown);
+                await press(JoyButton.A);
+                await Until(() => _mainMenu is null && saves.AutoSlot.Exists, $"{look}: the quick save over the sheet is made: {_quickSaveStatus}");
+                require(!SheetOpen && StackText() == "Game", $"{look}: the quick save closed the sheet: {StackText()}");
                 var before = saves.List().Entries.Count;
                 await Presses(JoyButton.Start, JoyButton.A);
                 await Until(() => SaveListOpen, $"{look}: the list to save is open");

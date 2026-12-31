@@ -46,6 +46,28 @@ public sealed class AreaQuickSaveTests
         Assert.AreEqual("another participant has the turn", AreaQuickSave.Describe(QuickSaveRefusal.AnotherTurn, QuickBusy.None));
     }
 
+    // R6918-3: the original's extra frame lands the party before the save.
+    [TestMethod]
+    public void AQuickSaveOnAJourneyWaitsForTheLandingInItsOwnGameOnly()
+    {
+        var (game, other, save) = (new object(), new object(), new QuickSaveAfterLanding());
+        Assert.AreEqual(LandingSaveStep.None, save.Take(game, landing: false));
+        save.Ask(game);
+        // The session is away while the map loads.
+        Assert.AreEqual(LandingSaveStep.Wait, save.Take(null, landing: true));
+        Assert.AreEqual(LandingSaveStep.Wait, save.Take(game, landing: true));
+        Assert.IsTrue(save.Waits);
+        Assert.AreEqual(LandingSaveStep.Save, save.Take(game, landing: false));
+        Assert.IsFalse(save.Waits);
+        Assert.AreEqual(LandingSaveStep.None, save.Take(game, landing: false));
+        foreach (var running in new[] { other, null })
+        {
+            save.Ask(game);
+            Assert.AreEqual(LandingSaveStep.Drop, save.Take(running, landing: false));
+            Assert.IsFalse(save.Waits);
+        }
+    }
+
     // ARC-UI-011: the main menu's placeholder session has no hero tables; a hero save loaded from the menu takes the game-wide
     // experience data of a ready hero load, a save without a hero does not, and a running session's own tables win.
     [TestMethod]

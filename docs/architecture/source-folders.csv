@@ -273,6 +273,7 @@ World,OriginalScroll.cs,Input
 World,Pad*.cs,Pad
 World,PerfProbe.cs,Diagnostics
 World,PickHideRules.cs,Interface
+World,QuickSaveAfterLanding.cs,Saves
 World,RecordResolver.cs,Maps
 World,RelitTuning.cs,Lighting
 World,Scr*.cs,Scripts

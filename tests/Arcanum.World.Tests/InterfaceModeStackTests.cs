@@ -114,8 +114,9 @@ public sealed class InterfaceModeStackTests
         var second = stack.Pop();
         Assert.AreEqual(InterfaceModeStatus.Applied, second.Status);
         CollectionAssert.AreEqual(new[] { InterfaceMode.Game }, Of(stack));
-        // The whole inventory family lets the key through; the dialog takes it, and the other windows are not read for F7.
-        CollectionAssert.AreEquivalent(new[] { InterfaceMode.Inventory, InterfaceMode.Barter, InterfaceMode.Loot, InterfaceMode.Steal, InterfaceMode.InventoryKind5, InterfaceMode.InventoryKind6 },
+        // Every window lets the key through but the dialog, which takes it (R6918-1).
+        CollectionAssert.AreEquivalent(new[] { InterfaceMode.Inventory, InterfaceMode.Barter, InterfaceMode.Loot, InterfaceMode.Steal, InterfaceMode.InventoryKind5, InterfaceMode.InventoryKind6,
+                InterfaceMode.WorldMap, InterfaceMode.Sleep, InterfaceMode.Logbook, InterfaceMode.Character, InterfaceMode.Schematic, InterfaceMode.Book },
             Enum.GetValues<InterfaceMode>().Where(InterfaceModes.QuickSaveClosesWindow).ToArray());
         // Two pops clear every stack of a window and what stands over it: a spell or skill cursor in one pop, an item cursor or the quantity question in two.
         foreach (var (over, pops) in new[] { (InterfaceMode.SpellTarget, 1), (InterfaceMode.SkillTarget, 1), (InterfaceMode.ItemTarget, 2), (InterfaceMode.QuantityPicker, 2) })

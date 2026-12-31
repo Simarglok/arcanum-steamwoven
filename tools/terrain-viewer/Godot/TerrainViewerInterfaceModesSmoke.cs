@@ -365,6 +365,7 @@ public partial class ViewerToolsApp
             await RunInventoryItemStepsAsync(steps);
             await RunQuantityStillStepsAsync(steps);
             await RunQuickSaveWindowStepsAsync(steps);
+            await RunQuickSaveFullWindowStepsAsync(steps);
 
             GD.Print("ARC-DEV-111 native-smoke inv-ui PASS " + System.Text.Json.JsonSerializer.Serialize(new { Steps = steps }));
         }
