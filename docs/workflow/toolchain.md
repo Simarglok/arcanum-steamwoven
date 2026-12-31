@@ -104,6 +104,8 @@ Known pitfalls:
 
 ## Smoke runner (ARC-DEV-061)
 
+Which checks a change needs and how to read them: the skill [`arc-checks`](../../.claude/skills/arc-checks/SKILL.md). This page holds the detail.
+
 The viewer's smokes on the original data run through one shared runner; do not write a scratch smoke script (the queue
 history held about 500 runs of such copies of one template).
 
