@@ -32,6 +32,22 @@ class MarkdownReadsTests(unittest.TestCase):
             self.assertEqual(sorted(markdown_reads.readers(files, root)), ["notes/a/joined.md", "notes/b/end.md", "notes/whole.md"])
             self.assertEqual(len(markdown_reads.unnamed(root)), 3)
 
+    def test_a_quote_inside_a_string_or_a_character_hides_no_page(self) -> None:
+        lines = ('Read("say \\"hi", "notes/a.md");', """Split('"'); Read("notes/a.md");""", """Split('\\''); Split('"'); Read("notes/a.md");""",
+                 'Read(@"C:\\", "notes/a.md");', 'Read(@"a ""b""", "notes/a.md");', 'Read("""say "hi" """, "notes/a.md");', 'Read($"{a["k"]}", "notes/a.md");')
+        for line in lines:
+            with self.subTest(line=line):
+                self.assertIn("notes/a.md", list(markdown_reads._names(line)))
+                self.assertIn(["*.md"], [run[-1:] for run in markdown_reads._literals(line.replace("notes/a.md", "*.md"))])
+
+    def test_a_module_without_a_test_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "holds_no_test.py").write_text("import unittest\n")
+            run = subprocess.run([sys.executable, "-B", "-c", f"import sys; sys.path.insert(0, {folder!r})\n"
+                                  "from tools.local_dev import markdown_reads as m; raise SystemExit(m.main(['holds_no_test']))"],
+                                 cwd=markdown_reads.ROOT, capture_output=True, text=True, check=False)
+            self.assertNotEqual(run.returncode, 0, run.stderr)
+
     def test_the_list_names_files_and_modules_that_exist(self) -> None:
         for path, module in markdown_reads.TOOLING.items():
             self.assertTrue((markdown_reads.ROOT / path).exists(), path)

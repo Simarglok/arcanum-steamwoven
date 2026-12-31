@@ -43,7 +43,8 @@ EXEMPT = {
     ("tools.local_dev.test_gamepad_export_gates", EVERY): "it hashes every tracked file and expects nothing of the text",
 }
 UNTRACKED = ("local/", "artifacts/")
-_LITERALS = re.compile(r'"[^"\n]*"(?:\s*,\s*"[^"\n]*")*')
+# A raw, a verbatim and a plain C# string, and a character, whose quote must not open a string.
+_LITERALS = re.compile(r'''"""+(?P<raw>.*?)"""+|(?:@\$?|\$@)"(?P<verbatim>(?:[^"]|"")*)"|"(?P<plain>(?:[^"\\\n]|\\.)*)"|'(?:[^'\\\n]|\\[^\n']+|\\')''' + "'", re.DOTALL)
 _COMMENT = re.compile(r"^\s*//.*$", re.MULTILINE)
 
 
@@ -57,10 +58,27 @@ def _sources(root: Path) -> Iterator[tuple[str, str]]:
             yield path.relative_to(root).as_posix(), _COMMENT.sub("", path.read_text(encoding="utf-8-sig"))
 
 
+def _literals(text: str) -> Iterator[list[str]]:
+    """The strings of a C# source, those that follow each other in one argument list together."""
+    run: list[str] = []
+    end = 0
+    for found in _LITERALS.finditer(text):
+        if run and text[end:found.start()].strip() != ",":
+            yield run
+            run = []
+        end = found.end()
+        if found.lastgroup:
+            run = [*run, found[found.lastgroup]]
+        elif run:
+            yield run
+            run = []
+    if run:
+        yield run
+
+
 def _names(text: str) -> Iterator[str]:
     """Each literal that ends in .md, alone and joined with the literals before it in the same argument list."""
-    for run in _LITERALS.finditer(text):
-        parts = re.findall(r'"([^"\n]*)"', run[0])
+    for parts in _literals(text):
         for end, part in enumerate(parts):
             if part.endswith(".md"):
                 yield from ("/".join(parts[start:end + 1]) for start in range(end + 1))
@@ -82,8 +100,8 @@ def readers(files: Iterable[str], root: Path = ROOT) -> dict[str, str]:
 
 def unnamed(root: Path = ROOT) -> list[str]:
     """The C# test literals that stand for Markdown files `readers` cannot name."""
-    return [f"{source}: {literal}" for source, text in _sources(root) for literal in re.findall(r'"[^"\n]*"', text)
-            if re.search(r'(?:^"|[*?}])\.md"$', literal)]
+    return [f"{source}: {literal}" for source, text in _sources(root) for run in _literals(text) for literal in run
+            if re.search(r"(?:^|[*?}])\.md$", literal)]
 
 
 def unlisted(opened: Iterable[str], names: Sequence[str]) -> list[str]:
@@ -112,11 +130,15 @@ def record(opened: set[str], root: Path = ROOT) -> None:
 def main(names: Sequence[str]) -> int:
     opened: set[str] = set()
     record(opened)
-    passed = unittest.main(module=None, argv=["python -m unittest", *names], exit=False).result.wasSuccessful()
+    try:
+        unittest.main(module=None, argv=["python -m unittest", *names])
+        code = 0
+    except SystemExit as end:  # unittest's own code: also 5 when no test ran
+        code = int(end.code or 0)
     missing = unlisted(opened, names)
     for page in missing:
         print(f"{page} is read by this test and not in TOOLING of tools/local_dev/markdown_reads.py: its diff would merge as docs-only", file=sys.stderr)
-    return 0 if passed and not missing else 1
+    return code or int(bool(missing))
 
 
 if __name__ == "__main__":
