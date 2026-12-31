@@ -36,6 +36,7 @@ World,AreaConversation.cs,Dialog
 World,AreaCreated*.cs,Objects
 World,AreaCreationEditor.cs,Character
 World,AreaCreationGround.cs,Character
+World,AreaCreatureNames.cs,Objects
 World,AreaCritterArtFiles.cs,Animation
 World,AreaCritterFlags.cs,Objects
 World,AreaCritterLights.cs,Lighting
@@ -517,6 +518,7 @@ Session,SessionThrow*.cs,Combat
 Session,SessionTraitArt.cs,Magic
 Session,SoundDomain.cs,Sound
 Session,SoundRuleProfile.cs,Sound
+Session,SpellAmountForecast.cs,Magic
 Session,SpellRunDomain*.cs,Magic
 Session,StaleGoldHandles.cs,Items
 Session,BarterTrades.cs,Items
