@@ -59,6 +59,21 @@ public sealed class GreetingOfTheDead6912Tests
         Assert.AreEqual((AreaConversationStartStatus.GenericGreeting, Dead), (start.Status, start.GreetingLine), start.Detail);
     });
 
+    // Poison lowers the maximum under the damage carried alive: no death runs, so nothing marks this one dead.
+    [TestMethod]
+    public void One_whose_maximum_fell_under_its_damage_is_dead() => On(world =>
+    {
+        var session = world.Session;
+        var life = Life(world, Greeter);
+        session.NpcLifeTarget = entity => entity == life.Entity ? life : null;
+        var max = session.QueryLife(life).View!.Status.MaxHitPoints;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyDamage(session.Version, life, new LifeDamage { HitPoints = max - 1 }).Disposition);
+        Assert.AreEqual((Neutral, false), world.Talk(), "one hit point left");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetPoisonLevel(session.Version, life, 500).Disposition);
+        Assert.IsFalse(session.QueryNpcDead(life.Entity!), "no death ran, so no mark");
+        Assert.AreEqual(Dead, world.Talk().Line);
+    });
+
     [TestMethod]
     public void An_unconscious_one_is_not_dead() => On(world =>
     {
