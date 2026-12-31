@@ -10,6 +10,7 @@ import time
 import unittest
 
 from tools.local_dev import run_queue, start_check
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
 ARCANUM = REPO / "arcanum"
@@ -97,10 +98,11 @@ class WrapperStartTests(unittest.TestCase):
 
     def run_wrapper(self, code: str, *extra: str, kind: str = "headless",
                     args: tuple[str, ...] = ()) -> tuple[subprocess.CompletedProcess, float]:
+        # The `--start-within` and `--timeout` numbers of these tests are limits they check, not hang guards.
         began = time.monotonic()
         result = subprocess.run([sys.executable, "-B", str(ARCANUM), "run", "--kind", kind, *extra, "--",
                                  sys.executable, "-c", code, *args], capture_output=True, text=True, env=self.env,
-                                timeout=90)
+                                timeout=2 * HANG_GUARD_SECONDS)
         return result, time.monotonic() - began
 
     def test_a_run_that_started_runs_to_its_end(self) -> None:
@@ -112,10 +114,10 @@ class WrapperStartTests(unittest.TestCase):
         self.assertRegex(result.stderr, r"ARCANUM_QUEUE started ticket=\d+ after=\d+s line=ARC-DEV-059 viewer start mode=")
 
     def test_no_start_line_in_time_is_stopped(self) -> None:
-        result, took = self.run_wrapper("import time; print('Godot Engine v4.7.2', flush=True); time.sleep(60)",
+        result, took = self.run_wrapper("import time; print('Godot Engine v4.7.2', flush=True); time.sleep(120)",
                                         "--start-within", "1")
         self.assertEqual(result.returncode, start_check.FAILED_START_EXIT, result.stdout)
-        self.assertLess(took, 30)
+        self.assertLess(took, HANG_GUARD_SECONDS)
         out = result.stdout.splitlines()
         self.assertTrue(out[0].startswith("FAIL exit=125 "), out)
         self.assertTrue(out[1].startswith("start check: no start line within 1s ("), out)
@@ -125,9 +127,9 @@ class WrapperStartTests(unittest.TestCase):
 
     def test_a_usage_error_that_stays_open_is_stopped_after_the_grace(self) -> None:
         # The viewer draws its usage failure and keeps its window open.
-        result, took = self.run_wrapper(f"import time; print({USAGE!r}, flush=True); time.sleep(60)")
+        result, took = self.run_wrapper(f"import time; print({USAGE!r}, flush=True); time.sleep(120)")
         self.assertEqual(result.returncode, start_check.FAILED_START_EXIT, result.stdout)
-        self.assertLess(took, start_check.GRACE_SECONDS + 20)
+        self.assertLess(took, start_check.GRACE_SECONDS + HANG_GUARD_SECONDS)
         out = result.stdout.splitlines()
         self.assertTrue(out[1].startswith("start check: the command did not start: ARC-DEV-059 viewer failure"), out)
         self.assertTrue(out[1].endswith("stopped it"), out)

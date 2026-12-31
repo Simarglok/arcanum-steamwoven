@@ -201,7 +201,7 @@ public partial class TerrainViewerApp
             // ARC-DEV-137 (MIG13 S6): the critter-state goals time the fall, the get-up and the dying animation by the NPC's ART.
             AnimationClip = NpcAnimationClip,
             // ARC-DEV-118 (MIG9 S5b): a window of the main map reads the sectors its session's cache has loaded, not the window.
-            LoadedSteps = area.Snapshot.Window is not null ? () => _sectorChart?.Steps : null,
+            ShowsWindow = area.Snapshot.Window is not null, LoadedSteps = area.Snapshot.Window is not null ? () => _sectorChart?.Steps : null,
             SectorsTouched = area.Snapshot.Window is not null ? RequestSectorChart : null,
             // ARC-AI-1605 (AW18, VBG9): the hero's and a companion's sight and sound lines start at the rest of the step they are walking (their anchor's offset inside the committed cell).
             ObserverStep = id => id == Arcanum.Simulation.Ai.AiSchedulerRules.Pc
@@ -681,6 +681,7 @@ public partial class TerrainViewerApp
                         GD.Print($"ARC-COMBAT-1776 ai-pick-lock npc={notice.Npc} target={notice.Target} disposition={pick.Disposition} failure={pick.Failure} success={pick.Check?.Success} result={pick.Outcome?.Result} locked={pick.State?.Locked}");
                         // ARC-AI-2084 (PL6, 0x4C7160): the guards near the lock see or hear a follower's pick; silent, mode 0 for the opened lock, mode 1 for a failed attempt.
                         if (notice.Target is { } pickTarget) WitnessesOfNpcLockPick(notice.Npc, pickTarget, pick);
+                        if (_areaSession?.QueryCompanion(notice.Npc).LedByPc == true) TellSkill(AreaSkillLines.PickLock(pick, hero: false), notice.Npc);
                     }
                     break;
                 case AreaAiNoticeKind.Throw:

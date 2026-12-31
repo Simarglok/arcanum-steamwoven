@@ -28,6 +28,8 @@ public interface IAreaAiFollowers
     bool Push(string entity, CellCoord cell) => Jump(entity, cell);
     /// <summary>Breaks off the companion's window jump under way: it stands on the tile it is on (<see cref="AreaAiMovers.BreakJump"/>); false when none is.</summary>
     bool BreakJump(string entity) => false;
+    /// <summary>Ends the companion's own walk (after its leader or to an ordered tile) as a round's start does; a started step still ends at its cell's centre.</summary>
+    void EndWalk(string entity) { }
     /// <summary>ARC-RENDER-5384: writes the companion's pixel offset 0, 0 (<see cref="IAiGoalWorld.CentreOnTile"/>).</summary>
     void Centre(string entity) { }
     /// <summary>ARC-RENDER-5551: a push of the companion was cut half way: <paramref name="offset"/> is added to its pixel offset (<see cref="AreaAiHost.PushInterrupted"/>).</summary>

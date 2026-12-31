@@ -57,6 +57,16 @@ public sealed class SchematicRealDataTests
         Assert.AreEqual(258, catalog.TextCount);
         Assert.AreEqual(0, records.Count(r => catalog.Text(r.NameText) is null || catalog.Text(r.DescriptionText) is null));
         Assert.IsTrue(records.All(r => r.Quantity >= 1));
+
+        // DF8: the installed line of the Medical Arachnid still names the twin, and the catalogue makes the working one; no other record is changed.
+        Assert.AreEqual(TechnologyDataStatus.Read, TechnologyFiles.Load(stack, SchematicCatalog.Path, new(), out var rules) is { } refused ? refused.Status : TechnologyDataStatus.Read);
+        int[] Stored(int number) => [.. SchematicCatalog.ParseAlternatives(System.Text.Encoding.Latin1.GetString(rules!.Find(number + (int)SchematicLine.Product)!.Bytes.Span)).Alternatives!.Bases];
+        CollectionAssert.AreEqual(new[] { 15176, 15176, 15176 }, Stored(5040));
+        CollectionAssert.AreEqual(new[] { 15212, 15212, 15212 }, catalog.Read(5040).Record!.Product.Bases.ToArray());
+        // DF9: the Illuminated Decoy's schematic named the same twin.
+        CollectionAssert.AreEqual(new[] { 15176, 15176, 15176 }, Stored(5050));
+        CollectionAssert.AreEqual(new[] { 15170, 15170, 15170 }, catalog.Read(5050).Record!.Product.Bases.ToArray());
+        CollectionAssert.AreEqual(new[] { 5040, 5050 }, records.Where(r => !r.Product.Bases.SequenceEqual(Stored(r.Number))).Select(r => r.Number).ToArray());
     }
 
     private static int? NoPrototype(int prototype) => null;

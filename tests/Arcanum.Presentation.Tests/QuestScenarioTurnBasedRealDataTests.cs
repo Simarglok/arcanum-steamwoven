@@ -2,6 +2,7 @@ using Arcanum.Data.Magic;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
@@ -322,6 +323,60 @@ public sealed class QuestScenarioTurnBasedRealDataTests
             }
             Assert.IsTrue(refused, $"{mode}: a container out of reach in {things.Length}");
         }
+    }
+
+    // Ledger R6302: an item whose spell reaches less far than its target, and one that is never used from afar, in the hero's own turn of a real round.
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Original, false)]
+    public void An_item_used_with_shift_out_of_reach_stays_unused_and_costs_the_turn_under_Original_only(RuleMode mode, bool magic)
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, combat) = (scene.World, scene.Combat);
+        world.UseSpells();
+        // A potion for somebody else, which reaches 2 tiles, or a trap device, which has to be set from beside its target.
+        bool Short(int value) => value >= 0 && value < world.SpellRecords.Length && world.SpellRecords[value] is { } r && r.Data.Enabled && r.Data.Range < 10 && r.Areas.Length > 0
+            && (r.Areas[0].Targets & 0x40) != 0 && !SpellUiRules.CastsAtOnce(r.Areas[0].Targets) && !SpellUiRules.TargetsInventory(r.Areas[0].Targets);
+        string Potion()
+        {
+            foreach (var number in Enumerable.Range(10079, 100))
+                if (world.Barter.Prototype(number) is { Item: { SpellManaStore: not 0 } food } fields && fields.Object.Type == SessionItemSpells.FoodType && (food.Flags & AreaItemUseFacts.NeedsTargetFlag) != 0 && Short(food.Spells[0]))
+                    return world.Give(number, new SessionItemKind(SessionItemType.Food, number, fields.Object.Name, fields.Object.Description));
+            throw new AssertFailedException("no installed potion with a short reach");
+        }
+        var item = magic ? Potion() : world.Give(15100);
+        var reach = magic ? world.SpellRecords[world.AimLive.ItemSpells(item)!.Spells[0]].Data.Range : 1;
+        var stands = from distance in Enumerable.Range(reach + 1, 5) from i in Enumerable.Range(0, 8)
+            select new CellCoord(scene.NpcCell.X + distance * new[] { -1, 0, 1, 1, 1, 0, -1, -1 }[i], scene.NpcCell.Y + distance * new[] { -1, -1, -1, 0, 1, 1, 1, 0 }[i]);
+        scene.Session.SelectRules(mode);
+        combat.ToggleTurnBased();
+        combat.ToggleCombatMode();
+        // The first cell with a way to the NPC: an order with none ends without the refusal of a step.
+        foreach (var stand in stands)
+        {
+            scene.Subturn("the hero's subturn");
+            if (!world.Actions.Place(stand)) continue;
+            world.Frames(2);
+            scene.Subturn("the hero's subturn");
+            world.AimLive.WindowIsOpen = true;
+            world.ItemAim.Open(item, world.Inventory.UseFacts(world.Session, item, null)!);
+            Assert.IsNotNull(world.ItemAim.Current, world.ItemAim.Last);
+            var (starts, points) = (scene.Session.QueryCombatSubturnStarts(), scene.Round.ActionPoints);
+            world.ItemAim.Apply(world.ItemAim.Current!, scene.Npc, SpellLocation.None, ctrl: false, shift: true);
+            Assert.AreEqual(GoalType.UseItem, world.Actions.Runs.ItemUseRun?.Bottom.Goal, world.ItemAim.Last);
+            scene.Until(() => world.Actions.Runs.ItemUseRun is null, 60, "the order ended");
+            Assert.AreEqual((true, stand), (world.Held().Contains(item), world.HeroCell), "the item is kept and no step taken");
+            Assert.IsNull(world.AimLive.LastUse, "the item was not used");
+            var refused = world.ItemAim.Last!.Contains("not in reach", StringComparison.Ordinal);
+            Assert.AreEqual(refused && mode == RuleMode.Original, scene.Session.QueryCombatSubturnStarts() > starts, "the turn passed on");
+            if (!refused) continue;
+            if (mode == RuleMode.Steamwoven) Assert.AreEqual((true, points), (scene.HeroTurn, scene.Round.ActionPoints), "the turn and its points are kept");
+            return;
+        }
+        Assert.Fail($"no cell more than {reach} tiles from the NPC with a way to it");
     }
 
     // GT148, ledger R6263: a Shift click on a walk of the route follower in the hero's own turn of a real round, and outside a round, where the click's own goal takes the walk's place.

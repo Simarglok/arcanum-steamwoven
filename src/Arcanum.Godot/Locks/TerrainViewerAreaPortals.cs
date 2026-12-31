@@ -63,8 +63,8 @@ public partial class TerrainViewerApp
             var (builtPortals, builtDoors) = WorldAssembly.Doors(session, area.Snapshot, area.Plan, () => _aiHost, DoorCritterCells, PlayDoorSound, (portals, doors) =>
             {
                 portals.UnlockScripts = PortalUnlockScript;
-                doors.HeroUse = HeroDoorUse; doors.HeroScript = HeroDoorScript; doors.HeroNotice = HeroDoorNotice; doors.OpenerScript = OpenerDoorScript;
-            }, PreparedFor(area)?.TakePortals());
+                doors.HeroUse = HeroDoorUse; doors.HeroScript = HeroDoorScript; doors.HeroNotice = HeroDoorNotice; doors.OpenerScript = OpenerDoorScript; doors.HeroKnowsTrap = portal => KnownTrapOf(portal.Key) is not null; doors.HeroHoldsBack = HeroAdapter.HeldWalkStopsAt;
+            }, PreparedFor(area)?.TakePortals(), () => _worldActor.Session as AreaGridSession);
             _areaPortals = builtPortals;
             _areaPortalsStamp = stamp; _portalBodies = []; _lockpickPending = null; _lockpickTrying = false;
             if (_areaDoorHosts.Last is { } replaced) { _retiredDoors.Set(replaced.Session, replaced); _retiredDoorsAge = 0; }
@@ -115,8 +115,8 @@ public partial class TerrainViewerApp
     // The opener of the viewer's door starts (the hero's click and step): the hero's goal run is the slices S10 and S11's.
     private const string DoorOpener = AreaPortalSteps.HeroOpener;
 
-    /// <summary>Per advance: the closed portals every started step crosses and may pass start their opening run (the open sound plays at its begin). ARC-DEV-138: the original starts the
-    /// same goals 11, 12 and 70 for a walker (GT49, Q5 answered); the hero's walk is not a goal run yet (S10), so the viewer starts the door's run for it and charges nothing.</summary>
+    /// <summary>Per advance: the shut portals a started step crosses although no door goal opened them: the second leaf of a double door, and those of a body that moves without the goal table (<see cref="AreaPortalSteps.OpenCrossed"/>):
+    /// the hero's walks open a door by his own goal 11 before the step.</summary>
     private void NoteMapPortals(GridAdvance advance)
     {
         if (_areaPortals is not { } portals || _areaSession is not { } session || _areaDoors is not { } doors) return;
@@ -303,6 +303,7 @@ public partial class TerrainViewerApp
         // ARC-AI-2084 (0x4C7160 → 0x4AEE50): the guards near the portal see or hear the hero's pick, silent (mode 0: the lock opened, mode 1: it failed).
         if (result.Disposition != Arcanum.Session.GameSessionDisposition.Rejected && ObjectRowByEntity(portal.Entity) is { } portalRow)
             WitnessesOfLockPick(portal.Entity, portalRow, Arcanum.Simulation.Ai.AiSchedulerRules.Pc, result.Outcome);
+        TellSkill(AreaSkillLines.PickLock(result, hero: true));
         RefreshAreaStatus();
     }
 

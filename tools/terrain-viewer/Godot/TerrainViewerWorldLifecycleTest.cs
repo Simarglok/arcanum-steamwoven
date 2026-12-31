@@ -186,7 +186,7 @@ public partial class ViewerToolsApp
             WorldSettleForSelfTest(pad); position = _worldActor.State.Position;
             Require(!_worldActor.IsPlaying && _worldActor.State.Action == ActorDiagnosticAction.Idle && _worldActor.CurrentFrame == 0
                 && _camera.State == center, failure + " accepted return/finish did not settle independently");
-            QuarantineWorld();
+            QuarantineWorld(sticksGoOn: false);
             WorldFrameForSelfTest(none, new[] { moving }, .1); WorldFrameForSelfTest(none, new[] { moving }, .1);
             WorldFrameForSelfTest(none, new[] { pad }, .1); WorldFrameForSelfTest(none, new[] { moving }, .1);
             Require(_worldActor.State.Position == position && _camera.State == center && !_worldGate.IsOpen, "held or single neutral reopened");

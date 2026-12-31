@@ -4,7 +4,7 @@ namespace Arcanum.Presentation.Pad;
 
 /// <summary>
 /// A finger on the pad's interface. It finds what lies under it among the prompts, the elements of the top layer and those that stand beside it, all in the places they are drawn, and does what the pad would: an element
-/// takes the focus and A, a sign is its button, and a place where nothing stands is the page's own (<see cref="IPadPage.Touch"/>). Nothing happens before the finger is lifted, and one that slid off, a second one beside it, or a
+/// takes the focus and A, a sign is its button, and a place where nothing stands is the page's own (<see cref="IPadPage.Touch"/>). Nothing happens before the finger is lifted, except on a sign it has to hold (<see cref="PromptEntry.FingerHolds"/>), and one that slid off, a second one beside it, or a
 /// layer that came meanwhile takes the touch back. No Godot, no clock.
 /// </summary>
 /// <param name="beside">What stands on the screen besides the top layer, such as the HUD over the world.</param>
@@ -44,15 +44,16 @@ public sealed class PadTouch(PadStack layers, PadMeasure measure, Func<IReadOnly
     {
         _down.Add(finger);
         // Two fingers mean nothing here, neither the first nor the second.
-        if (_down.Count > 1) { _held = null; return; }
+        if (_down.Count > 1) { LetGo(); return; }
         var again = _last is { } last && now - last.At < PadStack.QuietAfterA && Math.Abs(x - last.X) < Least && Math.Abs(y - last.Y) < Least;
         var window = layers.Top.Window;
         _held = (finger, new(layers.Top, Find(x, y, family, holds), x, y, again) { Window = window, Elsewhere = again && !(ReferenceEquals(_last!.Value.Page, layers.Top) && Equals(_last.Value.Window, window)) });
+        if (_held.Value.Touch.Spot.Tap is { Element: null, Action: null } sign && layers.FingerHolds(sign.Button, holds)) layers.Finger = sign.Button;
     }
 
     public void Move(int finger, double x, double y)
     {
-        if (_held is { } held && held.Finger == finger && !Holds(held.Touch.Spot.Box, x, y)) _held = null;
+        if (_held is { } held && held.Finger == finger && !Holds(held.Touch.Spot.Box, x, y)) LetGo();
     }
 
     /// <summary>The finger is lifted. What it touched is done with the next <see cref="Play"/>.</summary>
@@ -62,12 +63,14 @@ public sealed class PadTouch(PadStack layers, PadMeasure measure, Func<IReadOnly
         Move(finger, x, y);
         _down.Remove(finger);
         if (_held is not { } held || held.Finger != finger) return;
-        _held = null;
+        if (cancelled) LetGo(); else { _held = null; layers.LiftFinger(); }
         if (!cancelled) _lifted.Enqueue(held.Touch with { X = x, Y = y });
     }
 
+    private void LetGo() => (_held, layers.Finger) = (null, ControllerButtons.None);
+
     /// <summary>Nothing touched until now is done any more.</summary>
-    public void Forget() { _down.Clear(); _lifted.Clear(); (_held, _next, _last) = (null, null, null); }
+    public void Forget() { LetGo(); _down.Clear(); _lifted.Clear(); (_next, _last) = (null, null); }
 
     /// <summary>Once a frame, after the pad: does what the lifted fingers touched, on the layer they touched it on.</summary>
     /// <param name="click">A click on the original's picture under a page that has none of its own.</param>

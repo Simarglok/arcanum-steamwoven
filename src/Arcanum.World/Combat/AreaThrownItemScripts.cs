@@ -16,7 +16,11 @@ namespace Arcanum.World;
 /// before the critter is made; without it a call script ex of the made critter refuses the run. <see cref="CritterTile"/> (ARC-SCRIPT-2975) answers the tile of a listed critter; with it the vicinity list puts the hero and a made critter at their place of the original's sector order, without it they come last. <see cref="SectorEntries"/> (ARC-MAGIC-5646) answers the shown map's record of sector entries, which orders the critters of a sector; without it the hero is before the listed ones.
 /// </summary>
 public sealed record AreaThrownItemWorld(Func<int, bool>? Critter, Func<CellCoord, int, IReadOnlyList<string>>? CrittersNear, Func<CellCoord?> PcCell, Action<string>? CritterMade = null,
-    Func<string, string, string>? Attack = null, Func<int, AreaObjectRecord?>? CritterRow = null, Func<string, CellCoord?>? CritterTile = null, Func<AreaSectorEntries?>? SectorEntries = null);
+    Func<string, string, string>? Attack = null, Func<int, AreaObjectRecord?>? CritterRow = null, Func<string, CellCoord?>? CritterTile = null, Func<AreaSectorEntries?>? SectorEntries = null)
+{
+    /// <summary>The creature a run makes of an item, by prototype file numbers (the item's, the one its script names): <see cref="Arcanum.Data.Objects.OwnPrototypes.Made"/>; null: always the one the script names.</summary>
+    public Func<int, int, int>? Made { get; init; }
+}
 
 /// <summary>What a run of a thrown item's hit or miss script came to: the item has no script at the point (<see cref="NoScript"/>, nothing happened), the host has no script content (<see cref="ContentUnavailable"/>), the dispatcher
 /// or the host refused the run (<see cref="Refused"/>, nothing applied: a script outside the admitted set, a request the host cannot take, an effect the host does not keep), or it ran and its requests were applied in order
@@ -48,7 +52,7 @@ public sealed record AreaThrownItemRun(AreaThrownItemOutcome Outcome, int Point,
 /// <para>ARC-SCRIPT-4373 (ledger IAT20): the run is an immediate run of the use host (<see cref="AreaUseScriptHost.BeginThrownRun"/>): the effect groups before the run's transform apply at their line, in action order; the transform and every later line stay collected and go on as above. A run refused after lines applied is <see cref="AreaThrownItemOutcome.Stopped"/>.</para>
 /// <para>ARC-SCRIPT-3658 (ledger TZ11–TZ16): the run calls scripts (7), runs another slot (81) and changes one (99). Slots of the item at other points are kept as its own write-back is (<see cref="AreaUseScriptHost.ApplyThrownRun"/>), slots of the made
 /// critter, read from its prototype before it exists (<see cref="AreaThrownItemWorld.CritterRow"/>), are kept once it is made; a destroy script the run writes on the item counts as one it has (#3659). Not built: the item's dialog (#3670).</para>
-/// <para>Limits: the old art's rotation and the hit-point share are not carried (<see cref="GameSessionOwner.TransformPlacedItem"/>); only a critter prototype is made (the original makes any basic prototype); only
+/// <para>Limits: the old art's rotation is not carried (<see cref="GameSessionOwner.TransformPlacedItem"/>); only a critter prototype is made (the original makes any basic prototype); only
 /// the hero's throw lands here; the created critter's own scripts (points 9, 19 and 26) are not run; a follower made this way has no companion body: it is in the party (led by the PC) but the AI host does not walk it after the hero. Caller-serialized; no Godot.</para>
 /// </summary>
 public sealed class AreaThrownItemScripts
@@ -135,11 +139,13 @@ public sealed class AreaThrownItemScripts
         if (run.Stop == ScrStop.NoScript) return new(AreaThrownItemOutcome.NoScript, point, item, run, "no script");
         if (run.Stop is ScrStop.UnreadableScript or ScrStop.MissingScript)
             return new(Refusal(), point, item, run, $"script {run.Script} {run.Stop}");
-        return Apply(point, item, itemRef, run, tile, immediate, loaded, placed.Map);
+        return Apply(point, item, itemRef, run, tile, immediate, loaded, placed);
     }
 
-    private AreaThrownItemRun Apply(int point, string item, ScrObjectRef itemRef, ScrRunResult run, CellCoord tile, AreaUseScriptHost.ThrownImmediate immediate, ScrSlot? loaded, SessionMapId lain)
+    private AreaThrownItemRun Apply(int point, string item, ScrObjectRef itemRef, ScrRunResult run, CellCoord tile, AreaUseScriptHost.ThrownImmediate immediate, ScrSlot? loaded, SessionPlacedItem placed)
     {
+        // The prototype file a transform makes: the script's number, or our own creature in its place.
+        int Made(int number) => _world.Made?.Invoke(placed.Kind.Prototype, number + AreaPrototypeItems.PrototypeOffset) ?? number + AreaPrototypeItems.PrototypeOffset;
         AreaThrownItemRun Refused(string why) => new(immediate.Scope.Applied ? AreaThrownItemOutcome.Stopped : AreaThrownItemOutcome.Refused, point, item, run, $"script {run.Script}: {why}");
         // The requests of this host: the transform of the attachee into a critter prototype, then every object-state request that names the made critter (the interpreter's placeholder). The rest are the use host's.
         var placeholder = ScrTransformedObject.Placeholder(itemRef.Map, 1);
@@ -155,7 +161,7 @@ public sealed class AreaThrownItemScripts
                 if (transformed || request.Object != itemRef) return Refused("a transform of any other object, or a second one, is not modelled");
                 // TZ2: the original runs the old object's destroy point first and keeps the item on its refusal (0x43CCA0); a lying item's destroy point is not run here (#3659).
                 if (destroyScript) return Refused("the transform runs the item's destroy script, which is not modelled");
-                if (_world.Critter is not { } critter || !critter(request.Value)) return Refused($"prototype {request.Value} is no critter prototype the session can create");
+                if (_world.Critter is not { } critter || !critter(Made(request.Value) - AreaPrototypeItems.PrototypeOffset)) return Refused($"prototype {request.Value} is no critter prototype the session can create");
                 transformed = true;
             }
             else if (request.Object != placeholder && request.Other != placeholder) continue;
@@ -180,12 +186,13 @@ public sealed class AreaThrownItemScripts
         {
             if (request.Change == ScrObjectStateChange.Transform)
             {
-                var prototype = request.Value + AreaPrototypeItems.PrototypeOffset;
+                var prototype = Made(request.Value);
+                var share = _session.IsItemDestroyed(item) ? 100 : _effects.ItemShare(placed);
                 SessionCreatedObject? created; string failure;
                 // ARC-SCRIPT-3657 (ledger TZ7, 0x447220 case 0x28 tests no destroyed flag): an item that destroyed itself earlier in the run still becomes the critter where it landed; the second destroy does nothing.
                 if (_session.IsItemDestroyed(item))
                 {
-                    var result = _session.CreateObject(_session.Version, SessionCreatedKind.Critter, prototype, lain, tile);
+                    var result = _session.CreateObject(_session.Version, SessionCreatedKind.Critter, prototype, placed.Map, tile);
                     (created, failure) = (result.Object, $"{result.Disposition} {result.Failure}");
                 }
                 else
@@ -196,6 +203,7 @@ public sealed class AreaThrownItemScripts
                 if (created is null) { stopped = $"the transform did not happen ({failure})"; return false; }
                 made = created.Entity;
                 _world.CritterMade?.Invoke(made);
+                if (!_effects.CarryItemShare(made, share)) leftOut.Add($"the item's {share} % of hit points could not be carried to the made critter");
                 // ARC-SCRIPT-3658 (TZ13): the slots call script ex and change script wrote on the made critter are kept at once, as the original writes them before its later actions.
                 foreach (var write in madeSlots)
                     if (!_effects.WriteObjectSlot(write with { Attachee = new ScrObjectRef(_shownMap, made) })) leftOut.Add($"the point {write.Point} slot of the made critter could not be kept (a point the host does not keep, no element there, or the session refused)");

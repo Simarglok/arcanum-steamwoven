@@ -17,6 +17,9 @@ public sealed class PadLayer
     /// <summary>The id of the lowest layer: the world and what the hero can do in it.</summary>
     public const string World = "world";
 
+    /// <summary>The seconds of a hold for what must not happen by accident or is seldom meant: the end of a turn with points left, the bag put in order (docs/ui/console-interface/rules.md, holds).</summary>
+    public const double LongHold = 1;
+
     public PadLayer(string id, params IReadOnlyList<PromptEntry> rows)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);

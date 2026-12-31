@@ -82,7 +82,7 @@ public sealed class PadChoicePage(IPadChoicePort port, PadSlotsPage? slots = nul
         for (var i = 0; i < view.Area.Count; i++) elements.Add(new("ground " + (i + 1), PadElementKind.Ground, view.Area[i]));
         if (view.Target is { } target)
         {
-            if (!view.OnGround) elements.Add(new("mark", PadElementKind.Ring, target.Ground));
+            if (!view.OnGround && !target.Ringed) elements.Add(new("mark", PadElementKind.Ring, target.Ground));
             elements.AddRange(_plate.Elements(target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, port.KeepInView, port.Free, port.Family, port.Measure, port.Look));
         }
         else _plate.Forget();

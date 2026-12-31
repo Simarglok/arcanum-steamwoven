@@ -167,6 +167,8 @@ STAGE_PASS = {
     "npc-tile": "ARC-DEV-206 native-smoke npc-tile PASS",
     "npc-wander": "ARC-AI-1313 native-smoke npc-wander PASS",
     "door-close": "ARC-DEV-138 native-smoke door-close PASS",
+    "stick-door": "native-smoke stick-door PASS",
+    "stick-door-inside": "native-smoke stick-door-inside PASS",
     "tile-ghost": "ARC-DEV-298 native-smoke tile-ghost PASS",
     "surround": "ARC-RENDER-3179 native-smoke surround PASS",
     "container-click": "ARC-DEV-299 native-smoke container-click PASS",
@@ -190,12 +192,14 @@ STAGE_PASS = {
     "placement-census": "ARC-DEV-308 native-smoke placement-census PASS",
     "inv-carry": "ARC-DEV-305 native-smoke inv-carry PASS",
     "take-return": "ARC-WORLD-3122 native-smoke take-return PASS",
+    "fallen-place": "ARC-WORLD-6786 native-smoke fallen-place PASS",
     "hold-hero": "ARC-DEV-304 native-smoke hold-hero PASS",
     "hd-text": "ARC-UI-4283 native-smoke hd-text PASS",
     "interface-fonts": "ARC-UI-6533 native-smoke interface-fonts PASS",
     "pad": "ARC-GPAD-6639 native-smoke pad PASS",
     "pad-map": "native-smoke pad-map PASS",
     "pad-town": "native-smoke pad-town PASS",
+    "stick-walk": "native-smoke stick-walk PASS",
     "direct-warm": "ARC-RENDER-3095 native-smoke direct-warm PASS",
     "sleep": "ARC-WORLD-1160 native-smoke sleep PASS",
     "bed": "ARC-WORLD-1162 native-smoke bed PASS",
@@ -212,6 +216,7 @@ STAGE_PASS = {
     "pad-slots": "native-smoke pad-slots PASS",
     "pad-start": "native-smoke pad-start PASS",
     "pad-turn": "native-smoke pad-turn PASS",
+    "pad-covered": "native-smoke pad-covered PASS",
     "pad-target": "native-smoke pad-target PASS",
     "pad-target-menu": "native-smoke pad-target-menu PASS",
     "press-ladder": "native-smoke press-ladder PASS",
@@ -245,6 +250,7 @@ STAGE_PASS = {
 # carried companion after its own PASS line (a NONE line of the follow smoke there means no companion was carried), so the stage
 # counts as run only with both. (ARC-DEV-4527: the visitor's checks and the led NPC's are headless quest scenarios.)
 STAGE_ALSO_PASS = {
+    "ai-follower": ("round-walk native-smoke PASS",),
     "follow-town": ("ARC-WORLD-5873 native-smoke joiner-place PASS", "ARC-COMBAT-6228 native-smoke fallen-home PASS", "ARC-COMBAT-6497 native-smoke raised-home PASS", "ARC-COMBAT-6500 native-smoke refused-raise PASS", "ARC-AI-6761 native-smoke dominated-speaker PASS"),
     "transfer": (
         "ARC-WORLD-037 native-smoke carry PASS",
@@ -324,6 +330,7 @@ HERO_STAGES = frozenset({
     "eat-food",
     "encounters",
     "eye-light",
+    "fallen-place",
     "fidget",
     "fire-order",
     "floaters",
@@ -356,6 +363,7 @@ HERO_STAGES = frozenset({
     "object-art",
     "pad",
     "pad-choice",
+    "pad-covered",
     "pad-map",
     "pad-slots",
     "pad-target",
@@ -382,6 +390,9 @@ HERO_STAGES = frozenset({
     "slot-use",
     "soak",
     "soak-moves",
+    "stick-door",
+    "stick-door-inside",
+    "stick-walk",
     "stream",
     "stun-stand",
     "summon-flash",
@@ -462,6 +473,7 @@ ALONE_STAGES = frozenset({
     "options",
     "pad",
     "pad-choice",
+    "pad-covered",
     "pad-map",
     "pad-slots",
     "pad-start",
@@ -490,6 +502,8 @@ ALONE_STAGES = frozenset({
     "slot-use",
     "soak",
     "soak-moves",
+    "stick-door",
+    "stick-door-inside",
     "stun-stand",
     "summon-flash",
     "summon-undead",
@@ -507,11 +521,12 @@ ALONE_STAGES = frozenset({
     "worn-light",
     "wreck",
 })
-# ARC-DEV-5513: stages that leave the first window (`dead-window` with the hero dead) and are dispatched among the LATE ones, which move the
+# ARC-DEV-5513: stages that leave the first window (`dead-window` with the hero dead, `stick-walk` by a window move) and are dispatched among the LATE ones, which move the
 # window themselves (`dead-window` prints NONE after `stream`) or need a living hero (`worldmap`): never in one process with those. Beside
 # `map` they go with the ALONE_STAGES, else into a process of their own.
 AWAY_STAGES = frozenset({
     "dead-window",
+    "stick-walk",
     "teleport-follow",
 })
 LATE_STAGES = frozenset({
@@ -568,6 +583,7 @@ RUINS = "elven ruins"
 SEWERS = "tarant sewers-02"  # a container with two items (`junk`) and a ladder (`press-ladder`)
 LIGHT_MAP = "tulla interior - battle - conveyance"  # an NPC there carries a light (`critter-light`; NONE on the main map, town, ruins, cave)
 GUARD_MAP = "tarant-city hall downstairs"  # guards and notify NPCs within 10 tiles of containers and doors (`guard-witness`)
+INN = "roseborough inn2"  # shut doors that are not locked (`stick-door-inside`)
 SCENE_MAP = "crematorium-lev 1"  # a map that is not the start map: `scene` offers a new game only there
 
 
@@ -664,6 +680,8 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "report": _needs(portable=True),
     "hover": _needs(),
     "door-close": _needs(sector=TOWN, only_sector=True),
+    "stick-door": _needs(sector=TOWN, only_sector=True),  # the gamepad's stick at a door of the town; places the hero and walks a few steps
+    "stick-door-inside": _needs(map=INN, not_maps=(MAIN_MAP, SCENE_MAP, LIGHT_MAP)),  # the same at a door of an interior
     "dead-window": _needs(**_MAIN_ONLY, only_sector=True),  # ends with the hero dead in a moved window; NONE after `stream` (the viewer runs it after the cheap stages, ARC-DEV-5513)
     "follower-far": _needs(**_MAIN_ONLY, debug=True),
     "teleport-follow": _needs(**_MAIN_ONLY),
@@ -682,6 +700,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "pad-target": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the same targets with a simulated pad; kills one NPC
     "pad-target-menu": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the menu of a target there; traps a chest, attacks one NPC
     "pad-town": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the map of the town with a simulated pad; walks a few steps
+    "stick-walk": _needs(**_MAIN_ONLY),  # the left stick held through the bushes and over a window move; leaves the hero far away
     "press-ladder": _needs(map=SEWERS),  # an exit that is a ladder
     "door-talk": _needs(**_MAIN_ONLY, sector=DOORS, only_sector=True, own=True),  # ARC-SCRIPT-3934: ends with the conversation closed and the hero moved
     "scenery-use": _needs(**_MAIN_ONLY, sector=SCENERY, only_sector=True, own=True),  # ARC-SCRIPT-3930: ends with the conversation closed and the hero moved
@@ -699,6 +718,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "npc-throw": _needs(sector=TOWN),
     "please-move": _needs(),
     "placement-census": _needs(),  # passes after the other AI stages (ARC-DEV-1187: baseline loads at the stage boundaries, a companion is no NPC row)
+    "fallen-place": _needs(debug=True),  # creatures the AI walked die, uses the cave exit and back (ARC-WORLD-6786)
     "take-return": _needs(debug=True),  # takes ground items at the Crash Site, uses the cave exit and back (ARC-WORLD-3122)
     "inv-carry": _needs(debug=True),  # a dead body with an item; NONE at the Crash Site was seen
     "hold-hero": _needs(),
@@ -708,6 +728,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "interface-fonts": _needs(),  # no hero: the installed texts and the HD fonts of the eight places (ARC-UI-6533)
     "hd-text": _needs(),  # no hero: the installed texts and the HD text font (ARC-UI-4283)
     "direct-warm": _needs(**_MAIN_ONLY, own=True),  # ARC-RENDER-3095: resizes the window; SKIP without --env ARC_HD_PACK=...
+    "pad-covered": _needs(map=CAVE, only_map=True),  # foes behind a companion and behind the walls of the cave, with a simulated pad; a made critter joins the hero and goes
     "bed-blow": _needs(map=CAVE, only_map=True),  # ARC-COMBAT-2167: a cave NPC seated in a bed, the hero's blow on it; moves the clock
     "bed": _needs(map=CAVE, only_map=True),  # the cave's one scripted bed: the sleep window through it, kind-2 heal; moves the clock
     "created-scenery": _needs(portable=True),
@@ -1222,6 +1243,16 @@ def log_watchdog_hits(log: Path | None) -> list[log_watchdog.Hit]:
         return []
 
 
+def fence_timeouts(hits: Sequence[log_watchdog.Hit]) -> list[log_watchdog.Hit]:
+    """ARC-DEV-6725: the failing hits for the engine's fence timeouts: no stage of such a process counts as passed."""
+    return [hit for hit in hits if hit.rule == log_watchdog.FENCE_TIMEOUT and hit.severity == log_watchdog.FAIL]
+
+
+def only_fence_timeouts(code: int, log: Path | None) -> bool:
+    """ARC-DEV-6725: whether a step passed but for the engine's fence timeouts, its only failing hits in the watchdog."""
+    return code == WATCHDOG_FAIL and {hit.rule for hit in log_watchdog_hits(log) if hit.severity == log_watchdog.FAIL} == {log_watchdog.FENCE_TIMEOUT}
+
+
 def run_log_crash(log: Path) -> bool:
     """ARC-DEV-2412: whether the step's log ends in the finalizer-thread crash of Godot's .NET runtime."""
     try:
@@ -1411,12 +1442,15 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             if stopped:
                 say(f"  {step.name}: {stopped}")
                 why = [run_log.excerpt_line(stopped), *why][:run_log.EXCERPT_LINES]
+        fenced = fence_timeouts(hits)
+        if fenced and code != WATCHDOG_FAIL:  # a stage failed too: the fence timeouts may be its cause
+            why = [*(run_log.excerpt_line(f"log watchdog: {hit.rule} x{hit.count}") for hit in fenced), *why][:run_log.EXCERPT_LINES]
         if why:
             reasons_by_step[step.name] = why
         else:
             reasons_by_step.pop(step.name, None)
         known_only = False
-        if known and 0 != code < STOPPED and not step.gate:
+        if known and 0 != code < STOPPED and not step.gate and not fenced:
             hits, others = known_on_main(known, step, logs[-1] if logs else None)
             if hits:
                 say("  known on main, not this PR: " + ", ".join(f"{entry.stage} ({entry.task}, since {entry.since})"
@@ -1436,7 +1470,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
                     record["sleep"] = warning
                 if why:  # ARC-DEV-3170: the log is removed after 200 newer runs, this line stays
                     record["failure"] = why
-                if code not in (0, WATCHDOG_FAIL) and step.requires:  # a watchdog failure credits no stage (ARC-DEV-4150); the stages a failed process still passed before it stopped (smoke_verify credits them)
+                if code not in (0, WATCHDOG_FAIL) and step.requires and not fenced:  # a watchdog failure credits no stage (ARC-DEV-4150); the stages a failed process still passed before it stopped (smoke_verify credits them)
                     missing = stages_not_run(logs[-1] if logs else None, step.requires)[0]
                     record["passed"] = [stage for stage in step.requires if stage not in missing]
 
@@ -1448,7 +1482,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
         return code, logs[-1] if logs else None
 
     order_dependent: dict[str, list[str]] = {}  # ARC-DEV-396: a failed group whose every unfinished stage passed alone
-    engine_retried: list[tuple[str, int, int]] = []  # ARC-DEV-2412: (step, first exit, exit of the one more run)
+    engine_retried: list[tuple[str, str, int, int]] = []  # ARC-DEV-2412, ARC-DEV-6725: (step, what the engine did, first exit, exit of the one more run)
     place: dict[str, int] = {}  # the plan's place of each step that ran, a retry's is its step's
     done: set[int] = set()
 
@@ -1461,15 +1495,22 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
         done.add(index)
         # ARC-DEV-2412: a step that died in the finalizer thread of Godot's .NET runtime (an engine crash under load, none of
         # its stages failed) runs once more; the summary names it, and a second crash is a failure like any other.
+        # ARC-DEV-6725: so does a step that passed but for fence timeouts (a loaded GPU may cause one; a defect of ours causes them again).
         crashed_twice = False
+        engine: str | None = None
         if 0 != code < STOPPED and code != run_queue.TIMEOUT_EXIT and log is not None and run_log_crash(log):
+            engine = "engine crash: {} died in Godot's finalizer thread (exit={}, ARC-DEV-2412)"
             say(f"  {step.name}: Godot crashed in a type's Finalize on the .NET finalizer thread (ARC-DEV-2412, exit={code}); running the step once more")
+        elif only_fence_timeouts(code, log):
+            engine = "fence timeout: {} drew on after the engine stopped waiting for the GPU (exit={}, ARC-DEV-6725)"
+            say(f"  {step.name}: the engine stopped waiting for the GPU (ARC-DEV-6725, exit={code}); running the step once more")
+        if engine is not None:
             results.remove((step.name, code))  # the first run's result is replaced by the second's (its record stays in the history and the times)
             if step.name in only_known:
                 only_known.remove(step.name)
             first = code
             code, log = run_step(step)
-            engine_retried.append((step.name, first, code))
+            engine_retried.append((step.name, engine, first, code))
             crashed_twice = code != 0 and log is not None and run_log_crash(log)  # a second crash is the step's result: no per-stage retry hides it as order dependence
         if code >= STOPPED or (code != 0 and step.gate):
             return False
@@ -1493,7 +1534,8 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             if code >= STOPPED:
                 return False
             # a timeout is not a sign of order: the hung stage would pass alone only by luck (and the retry is not counted then)
-            if unfinished and not alone_failed and code != run_queue.TIMEOUT_EXIT:
+            # ARC-DEV-6725: nor are fence timeouts: the stages that passed in that process cannot be trusted
+            if unfinished and not alone_failed and code != run_queue.TIMEOUT_EXIT and not fence_timeouts(log_watchdog_hits(log)):
                 order_dependent[step.name] = list(unfinished)
         return True
 
@@ -1510,8 +1552,8 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
     say("SMOKE summary")
     for name, code in results:
         say(f"  {name:<{width}}  {'ORDER' if name in order_dependent else 'PASS' if code == 0 else 'FAIL'} exit={code}")
-    for name, first, again_code in engine_retried:  # ARC-DEV-2412: said in the summary, never hidden
-        say(f"  engine crash: {name} died in Godot's finalizer thread (exit={first}, ARC-DEV-2412) and ran once more: "
+    for name, engine, first, again_code in engine_retried:  # ARC-DEV-2412, ARC-DEV-6725: said in the summary, never hidden
+        say(f"  {engine.format(name, first)} and ran once more: "
             + ("PASS" if again_code == 0 else f"FAIL exit={again_code}"))
     for name, warning in slept:  # ARC-DEV-3777: said in the summary, it qualifies the step's result and times
         say(f"  sleep: {name}: {warning}")

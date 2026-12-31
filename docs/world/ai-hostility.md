@@ -17,6 +17,7 @@ distance, faction-same (0x45D110, the reputation owner's `FactionSame`), the AI 
 will-kos script's verdict (point 22; the viewer runs it through `AreaUseScriptHost.RunWillKos`, ARC-AI-2821), the AI parameters 4, 10, 11 and 12, sight and hearing (`AwarenessRules`, slice I2), an
 NPC's danger record, its mind controller (0x459040) and the scan's rectangle query in the map's order. A stored handle the
 world no longer knows (a focus, source or enemy that left the map) counts as none.
+The decoy is the critter whose record holds the name number 6719 (`HostilityRules.DecoyName`, [the decoy as the AI sees it](../research/ledger/ARC-AI-6800.md)).
 
 | Rule | Original | What it decides |
 | --- | --- | --- |
@@ -54,6 +55,7 @@ hero (leave, the leader check's leave, the expired wait) loses NO_ATTACK (FO7). 
 | ID | Original 1.0.7.4 (switch on) | Steamwoven | Switch |
 | --- | --- | --- | --- |
 | HS9 | Upset counts a leaderless target as the party of a leaderless NPC. | PARTY needs a non-null leader: leaderless townspeople help allies against the PC and guards turn on leaderless aggressors, while they have a clear line or a way to it ([R6739-3](../research/ledger/ARC-AI-6739.md)). | `CombatAnomalyProfile.UpsetPartyMatchesMissingLeader` |
+| R6772 | In the ally step a fleeing or surrendered ally calls the scanner against its danger source, whoever that source fought. | Only when the source hit the ally last, stands on its enemy list or has it as its combat focus ([R6772-4](../research/ledger/ARC-AI-6772.md)). An ally in COMBAT_FOCUS, kill on sight and avenge are unchanged. | `CombatAnomalyProfile.FrightenedBystanderCallsHelp` |
 | AW16 | An NPC in both alert squares is handled twice (its reaction and target roll repeat). | Handled once, at its first place. | `CombatAnomalyProfile.WitnessHandledTwice` |
 | SP16 | The enemy-list path passes the pass record's target, which a summon or self-aimed spell made the NPC itself. | The pick is passed. | `CombatAnomalyProfile.EnemyListFocusTakesSpellTarget` |
 | FO7 | No leave clears NO_ATTACK. | Leaving the hero clears it. | `CombatAnomalyProfile.NoAttackSurvivesLeaving` |

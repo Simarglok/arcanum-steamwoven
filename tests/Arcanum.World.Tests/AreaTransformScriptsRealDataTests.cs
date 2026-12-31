@@ -146,12 +146,16 @@ public sealed class AreaTransformScriptsRealDataTests
         Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, raised.Single().Outcome, raised[0].Detail);
         Assert.AreEqual(becomes, host.LastTransformed?.Prototype);
         Assert.IsTrue(AreaUseScriptHost.Destroyed(session, 1, entity));
-        // The blow's own damage step asks point 23 of the old critter again, under Original (ledger R6517-3): the script runs, its second transform is refused.
+        // The blow's own damage step asks point 23 of the old critter again (ledger ARC-SCRIPT-6633): one more in the Original setting, refused in Steamwoven's (which never asks it: R6517-3).
         if (point != ScrPoint.TakingDamage) return;
-        var first = host.LastTransformed;
+        var first = host.LastTransformed!.Entity;
+        host.RunTakingDamage(entity, host.Pc, session.Rules.Scripts);
+        Assert.AreEqual(first, host.LastTransformed?.Entity);
+        session.SelectRules(RuleMode.Original);
         var again = host.RunTakingDamage(entity, host.Pc, session.Rules.Scripts);
         Assert.AreEqual(script, again.Run?.Script);
-        Assert.AreEqual(first?.Entity, host.LastTransformed?.Entity, again.Detail);
+        Assert.AreNotEqual(first, host.LastTransformed?.Entity, again.Detail);
+        Assert.AreEqual(becomes, host.LastTransformed?.Prototype);
     }
 
     private sealed class AnyStart : IGoalStartPorts

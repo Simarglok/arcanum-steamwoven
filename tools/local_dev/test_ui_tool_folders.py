@@ -12,6 +12,8 @@ import sys
 import tempfile
 import unittest
 
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
+
 ROOT = Path(__file__).resolve().parents[2]
 UI = ROOT / "tools" / "steamwoven_ui"
 PAGE = ROOT / "docs" / "ui" / "steamwoven-tool-folders.md"
@@ -92,7 +94,7 @@ class UiToolFolderTests(unittest.TestCase):
         load = ("import importlib, sys\nsys.path.insert(0, sys.argv[1])\nfor name in sys.argv[2:]:\n    try:\n        importlib.import_module(name)\n"
                 "    except Exception as error:\n        print(f'{name}: {type(error).__name__}: {error}')")
         with tempfile.TemporaryDirectory() as folder:
-            run = subprocess.run([sys.executable, "-B", "-c", load, str(ROOT), *map(dotted, MODULES)], cwd=folder, capture_output=True, text=True, timeout=120)
+            run = subprocess.run([sys.executable, "-B", "-c", load, str(ROOT), *map(dotted, MODULES)], cwd=folder, capture_output=True, text=True, timeout=2 * HANG_GUARD_SECONDS)
         self.assertEqual("", run.stdout, "\n" + run.stdout)
         self.assertEqual(0, run.returncode, run.stderr[-300:])
 

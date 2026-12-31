@@ -202,6 +202,10 @@ public sealed partial class QuestWorld : IDisposable
     private void BindSession()
     {
         var session = Session; var map = Area.Snapshot.RuntimeMap;
+        // As the viewer's AttachAreaPrototypeScripts: a loaded session too reads the scripts and the weights of the items it made from their prototypes.
+        var made = _scriptItems ??= new AreaPrototypeItems(_stack);
+        session.AttachItemScripts(prototype => made.Item(prototype)?.Scripts);
+        session.AttachItemWeights(prototype => made.Item(prototype)?.Weight);
         if (_effects is { } rules) AreaSpellCasterHost.AttachNpcEffectRules(session, rules); // a loaded session; the first one gets them when the tables are read
         var aiHooks = WorldAssembly.ScriptAi(() => _ai); // ARC-SCRIPT-4292: the viewer's own AI-forwarding hooks
         var world = AreaScriptEmptyWorld.World with { PcCell = () => HeroCell,
@@ -221,7 +225,7 @@ public sealed partial class QuestWorld : IDisposable
             CreatedRow = entity => _created?.Row(new SessionMapId(MapNumber), entity), // ARC-SCRIPT-4626: the viewer's CreatedCrittersRow
             // ARC-DEV-4758: a script's create and transform of a critter, as the viewer's: the prototype's row, the new critter's queued inventory and the transformed one handed to the AI host.
             Critter = number => ScriptCritterRow(number) is not null,
-            Item = number => (_scriptItems ??= new AreaPrototypeItems(_stack)).ScriptItem(number), DropMap = DropMap, // the items a script makes, as the viewer gives them
+            Item = number => (_scriptItems ??= new AreaPrototypeItems(_stack)).ScriptItem(number), TakenBack = (creature, item) => Arcanum.Data.Objects.OwnPrototypes.TakenBack(ReadPrototypes(), creature, item), DropMap = DropMap, // the items a script makes, as the viewer gives them
             CritterMade = entity => QueuedInventories.Add(entity),
             TransformMade = _ => SyncCreatedCritters(),
             CritterCell = critter => CellOf(critter.Code), SectorEntries = SectorEntriesNow,
@@ -277,9 +281,9 @@ public sealed partial class QuestWorld : IDisposable
         (_portals, _doors) = WorldAssembly.Doors(session, Area.Snapshot, Area.Plan, () => _ai, CritterTiles, (_, _) => { }, (portals, doors) =>
         {
             portals.UnlockScripts = (entity, opener) => UnlockRefused(entity, opener);
-            doors.HeroUse = _ => true; doors.HeroScript = portal => DoorUseStops(portal, Use.Pc); doors.HeroNotice = (portal, used) => Note(new("door", portal.Entity, used.ToString()));
+            doors.HeroUse = _ => RoundHost?.ChargeAction(TurnBasedRules.UseObjectCost, "use") ?? true; doors.HeroScript = portal => DoorUseStops(portal, Use.Pc); doors.HeroNotice = (portal, used) => Note(new("door", portal.Entity, used.ToString()));
             doors.OpenerScript = (opener, portal) => DoorUseStops(portal, new(CompanionHomeMap(opener) ?? MapNumber, opener));
-        });
+        }, hero: () => Hero.Session as AreaGridSession);
         var heroPortals = _portals; var heroDoors = _doors;
         WorldAssembly.BindHeroPassages((AreaGridSession)Hero.Session!, heroPortals, session);
         Actions = new QuestHeroLive(session, Hero, entity => CellOf(entity), key => PcOverlay.CritterDead(key), itemAim: () => _itemAim, targetCells: TargetCells, lockpickAsked: (target, item) => LockpickAsked = (target, item),
@@ -401,7 +405,7 @@ public sealed partial class QuestWorld : IDisposable
         // ARC-SCRIPT-4323: the shared part of the scene and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay. What the kit does not play stays as on an empty map.
         var scene = WithRound(WithHeroPush(WithSpells(WithKnockdown(WithProjectiles(WithScriptHooks(AreaAiEmptyScene.On(MapNumber, Chart, Steps, npcs, Combat, () => HeroCell) with { Shared = AreaAiAssembly.Shared(new KitAiSceneLive(this), Session, Chart) }))))));
         // ARC-DEV-4418 (ARC-DEV-116): the maps an NPC's change of place can name: the shown one and the destinations of its exits (the viewer's MapListedNow).
-        return scene with { LedOut = AreaAiAssembly.LedOut(Session, Map, (_bodies.Group?.Companions.Select(c => c.Entity) ?? []).ToHashSet(StringComparer.Ordinal), held), ConversationPartner = () => _current.Value?.ConversationPartner(), ConversationEnded = npc => _current.Value?.Dialog.Flow.EndAccepted(npc), HeroSwitchedOff = () => Travelling, MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
+        return scene with { ShowsWindow = Area.Snapshot.Window is not null, LedOut = AreaAiAssembly.LedOut(Session, Map, (_bodies.Group?.Companions.Select(c => c.Entity) ?? []).ToHashSet(StringComparer.Ordinal), held), ConversationPartner = () => _current.Value?.ConversationPartner(), ConversationEnded = npc => _current.Value?.Dialog.Flow.EndAccepted(npc), HeroSwitchedOff = () => Travelling, MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
     }
 
     private AreaAiHostStamp AiStamp() => AreaAiHostStamp.Of(Session, MapNumber, Area);

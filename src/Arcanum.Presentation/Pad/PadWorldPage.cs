@@ -12,6 +12,8 @@ public sealed record PadWorldTarget(AreaObjectKey Key, string Name, IReadOnlyLis
 {
     /// <summary>The thing is a person itself, and not a bed with one in it.</summary>
     public bool Person { get; init; } = true;
+    /// <summary>The world draws the original's rings at it, so the pad draws no ring of its own.</summary>
+    public bool Ringed { get; init; }
 }
 
 /// <summary>What the page of the world asks of the running game and orders there.</summary>
@@ -114,7 +116,8 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
     public IReadOnlyList<PadElement> Elements()
     {
         if (port.Target is not { } target) { _plate.Forget(); return []; }
-        var elements = new List<PadElement> { new("mark", PadElementKind.Ring, target.Ground) };
+        var elements = new List<PadElement>();
+        if (!target.Ringed) elements.Add(new("mark", PadElementKind.Ring, target.Ground));
         // The menu names the target itself, and at the names his stands there already.
         if (port.MenuOpen || port.NamesStand) return elements;
         // With the six others A is one of them.

@@ -231,22 +231,23 @@ public partial class TerrainViewerApp
         InvertCameraY: _worldSettings.InvertCameraY, Modal: WorldModal || WorldUiFocus, AdvanceTime: advance)
     { WorldZoomEnabled = true, KeyboardCameraFixedSign = true, ScrollUnderModal = WorldModal && WorldScrollsGameView });
 
-    private protected void QuarantineWorld() => WorldObservation(() => QuarantineWorldObserved(true));
+    /// <param name="sticksGoOn">A stick still held walks and looks on afterwards (<see cref="InputStateReducer.Quarantine"/>); not after a change of the device, its settings or the scene.</param>
+    private protected void QuarantineWorld(bool sticksGoOn = true) => WorldObservation(() => QuarantineWorldObserved(true, sticksGoOn));
     /// <summary>ARC-RENDER-3362: the frame of a window without complete input (no focus): quarantine, then the frame's neutral advance, with one publication of the
     /// selection (the advance's own, or one after it when it published none).</summary>
     private void QuarantineAndAdvanceWorld()
     {
-        WorldObservation(() => QuarantineWorldObserved(false));
+        WorldObservation(() => QuarantineWorldObserved(false, sticksGoOn: !_worldFocused));
         var published = _worldPublications;
         AdvanceWorldGrid(default);
         if (_worldPublications == published && _readyMode is not null && _readyActorPlan is not null) PublishWorldSelection();
     }
     private long _worldPublications;
-    private void QuarantineWorldObserved(bool publish)
+    private void QuarantineWorldObserved(bool publish, bool sticksGoOn)
     {
         TraceWorldInput("Quarantine");
         _gameMenuEscapeArmed = false; _optionsKeyArmed = false; // ARC-INPUT-1124: a held Escape (ARC-UI-2026: O) whose release another owner may take opens nothing later.
-        _worldGate.Close(); _worldReducer.Quarantine();
+        _worldGate.Close(); _worldReducer.Quarantine(sticksGoOn);
         // Palette, focus loss, device change, reset/reload and faults all pass here:
         // the route stops, and the step already started still ends at its cell centre.
         StopWorldRoute("ROUTE_STOPPED_QUARANTINE");
@@ -259,7 +260,7 @@ public partial class TerrainViewerApp
     private protected void ResetWorldScene() => WorldObservation(() => RequestWorldLifecycle(false));
     private protected void RequestWorldLifecycle(bool reload)
     {
-        QuarantineWorld();
+        QuarantineWorld(sticksGoOn: false);
         if (_worldActor.Session is null) return;
         _worldLifecycleSession = _worldActor.Session;
         _worldReloadPending |= reload; _worldResetPending = !_worldReloadPending;
@@ -269,7 +270,7 @@ public partial class TerrainViewerApp
     private protected void ToggleWorldSettings()
     {
         if (!_worldInitialized || !IsWorld || _worldPanel is null || ConversationOpen || InventoryOpen || SheetOpen || LogbookOpen || SchematicsOpen || BarterOpen || ItemServiceOpen || ReadingOpen || SleepOpen || WorldMapOpen || SaveListOpen || MainMenuOpen) return;
-        QuarantineWorld();
+        QuarantineWorld(sticksGoOn: false);
         if (_worldPanel.IsOpen) { _worldPanel.Hide(); GetViewport().GuiReleaseFocus(); }
         else { _worldPanel.Open(_worldSettings); BindWorldZoom(); BindWorldPaletteSummary(); BindAreaAmbientPalette(); _overlayPanelState = null; SyncPassabilityOverlay(); }
         _worldAdapter.PaletteOpen = _worldPanel.IsOpen;
@@ -278,7 +279,7 @@ public partial class TerrainViewerApp
     private protected void SaveWorldSettings(InputSettings settings)
     {
         TraceWorldInput("Save:before");
-        _worldSettings = settings.Validated(DiagnosticWorldPolicy.DefaultInputSettings); QuarantineWorld();
+        _worldSettings = settings.Validated(DiagnosticWorldPolicy.DefaultInputSettings); QuarantineWorld(sticksGoOn: false);
         try { _worldStore.Save(_worldSettings); _worldPanel?.SetSaveStatus(true); }
         catch (InvalidOperationException) { _worldPanel?.SetSaveStatus(false); }
         TraceWorldInput("Save:after");
@@ -398,7 +399,7 @@ public partial class TerrainViewerApp
         {
             var active = _worldReducer.ActiveDevice == device;
             _worldAdapter.ForgetDevice(device); _worldReducer.Disconnect(device);
-            if (active) QuarantineWorld();
+            if (active) QuarantineWorld(sticksGoOn: false);
         }
         // A notification is never a complete neutral observation. Active reconnect
         // and meaningful acquisition close the gate on the next frame below.
@@ -539,13 +540,13 @@ public partial class TerrainViewerApp
         var intents = new List<IntentFrame> { keyboardIntent };
         foreach (var raw in controllers) intents.Add(_pad.Sticks(_worldReducer.Reduce(raw, context with { AdvanceTime = raw.DeviceId == priorActive }, provenance)));
         _worldReducer.EndFrame();
-        if (priorActive != _worldReducer.ActiveDevice) QuarantineWorld();
+        if (priorActive != _worldReducer.ActiveDevice) QuarantineWorld(sticksGoOn: false);
         for (var i = 0; i < intents.Count; i++)
             HandleWorldPulse(intents[i], i == 0 ? _worldReducer.ActiveDevice is null : controllers[i - 1].DeviceId == _worldReducer.ActiveDevice);
         var active = _worldReducer.ActiveDevice;
         complete &= active is null || controllers.Any(raw => raw.DeviceId == active);
-        var neutral = !InputStateReducer.HasAnyLevel(keyboard, context)
-            && controllers.Where(raw => raw.DeviceId == active).All(raw => !InputStateReducer.HasAnyLevel(raw, context)) && !_dragging;
+        var neutral = !_worldReducer.MustRest(keyboard, context)
+            && controllers.Where(raw => raw.DeviceId == active).All(raw => !_worldReducer.MustRest(raw, context)) && !_dragging;
         var wasOpen = _worldGate.IsOpen;
         _worldGate.ObserveCompleteFrame(_worldFocused, WorldModal || WorldUiFocus || _worldLifecycleSession is not null, complete, neutral);
         if (!wasOpen || !_worldGate.IsOpen || _readyActorPlan is null || _readyMode is null)
@@ -561,7 +562,7 @@ public partial class TerrainViewerApp
         var pan = intents.Aggregate(default(Vec2), (sum, intent) => sum + intent.CameraPan);
         var actorActive = intents.Any(intent => intent.ActorActive);
         var cameraActive = intents.Any(intent => intent.CameraActive);
-        if (!double.IsFinite(pan.X) || !double.IsFinite(pan.Y)) { QuarantineWorld(); return; }
+        if (!double.IsFinite(pan.X) || !double.IsFinite(pan.Y)) { QuarantineWorld(sticksGoOn: false); return; }
         try
         {
             AdvanceWorldGrid(actor, _pad.StickRuns(intents.Max(intent => intent.StickTilt)));
@@ -827,7 +828,7 @@ public partial class TerrainViewerApp
                 refusedStepEndsWalk: () => _areaSession?.Rules.Navigation.RefusedStepEndsWalk == true && ShownHeroRunsHost?.Approaching != true)
             {
                 // ARC-DEV-302 (GT148, D8): a held hero's route (a far goal the follower walks itself) asks for no step while the hold lasts.
-                Held = HeroStepsHeld,
+                Held = HeroStepsHeld, WaitsBefore = HeroAdapter.WaitsAtDoor,
                 NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(area.Occupancy?.Invoke()?.Pieces, from, direction),
             };
             _worldRouteSession = session; _worldRouteDiagnostic = "no click yet"; _worldRouteClick = "none";
@@ -836,8 +837,8 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The same live occupancy, portals, critter rule and death state for route planning and object approach selection.</summary>
-    private protected AreaRouteSource RouteSourceFor(AreaGridSession area) => new(area.Snapshot, area.Chart, area.Occupancy,
-        () => area.Portals?.Invoke(), () => !HeroInCombatMode, AreaCritterDeadNow, area.KnownTraps, area.Fires);
+    private protected AreaRouteSource RouteSourceFor(AreaGridSession area, Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, Arcanum.Data.Traversal.AreaPortalPassage>?>? portals = null) => new(area.Snapshot, area.Chart, area.Occupancy,
+        portals ?? (() => area.Portals?.Invoke()), () => !HeroInCombatMode, AreaCritterDeadNow, area.KnownTraps, area.Fires);
 
     // ARC-DEV-323: set while the steal window's close quarantines the input gate: the route stops, the hero's goal runs (a walking theft) are not interrupted.
     private bool _quarantineKeepsRuns;
@@ -1019,17 +1020,18 @@ public partial class TerrainViewerApp
     private void WorldRouteClickMode0(Vector2 screen, bool ctrl, bool alt, bool shift, bool repeat = false)
     {
         if (_pressFromInput) NoteLeftPress();
-        // ARC-INPUT-1938 (GT108, 0x54E05E): while the held flag is 1 (a tile walk press, the button still down) a press on an object is ignored: dragging over an object does nothing.
-        // ARC-INPUT-1937 (0x551F80, 0x4F28A0): the pick sees through the followers and the dead in combat mode without Alt.
+        // ARC-INPUT-1938 (GT108, 0x54E05E): while the held flag is 1 (a tile walk press, the button still down) a press on an object is ignored: dragging over an object does nothing. ARC-INPUT-1937 (0x551F80, 0x4F28A0): the pick sees through the followers and the dead in combat mode without Alt.
         var pressed = AreaObjectAtScreen(screen, spared: PressPickSpared(alt));
-        if (_heldWalkFlag && pressed is not null)
+        var noticed = repeat && KnownTrapOf(pressed) is { } trapped && HeroAdapter.HeldPressStops(AreaUseScriptHost.EntityId(trapped));
+        if (noticed || _heldWalkFlag && pressed is not null)
         {
-            DropWorldClick("ignored (held walk over an object)", repeat);
+            DropWorldClick(noticed ? "ignored (its trap was noticed during the hold)" : "ignored (held walk over an object)", repeat);
             return;
         }
         // The object under the pointer takes the press by its key (AreaObjectPress: an attacker's combat mode, attack, talk, use, door, inventory); one that takes none leaves it to the ground.
         if (pressed is { } key)
         {
+            HeroAdapter.Ordered(repeat);
             var outcome = _objectPress.Press(key, new(alt, LeftAltHeld, shift, ctrl, HeldAim()));
             if (outcome == ObjectPressOutcome.WaitsForTurn) HeroTurnAwaited(repeat);
             if (outcome != ObjectPressOutcome.NotTaken) return;
@@ -1041,10 +1043,8 @@ public partial class TerrainViewerApp
             // ARC-INPUT-3133: the pick answers null only for a non-finite or out-of-reach chart point.
             DropWorldClick($"ignored (no cell picked at chart {chart.X:0.#},{chart.Y:0.#})", repeat); return;
         }
-        // ARC-DEV-145: the click is a WalkRequest; the host decides the gait (0x4304C0) and the port replaces the approach intents and the route.
-        // ARC-INPUT-1936 (GT107): with a Shift key held the tile press does nothing; the host answers Ignored and the hero stays as it was.
-        // ARC-INPUT-1938 (GT109): the first press does not mark the run 0x400, every repeat (a press while the held flag is 1) does; the tail sets the flag whether the starter succeeded or not.
-        var walk = HeroRequests.Apply(new WalkRequest(cell, ctrl, Held: _heldWalkFlag, Shift: shift));
+        // ARC-DEV-145: the click is a WalkRequest; the host decides the gait (0x4304C0) and the port replaces the approach intents and the route. ARC-INPUT-1936 (GT107): with a Shift key held the tile press does nothing; the host answers Ignored and the hero stays as it was. ARC-INPUT-1938 (GT109): the first press does not mark the run 0x400, every repeat (a press while the held flag is 1) does; the tail sets the flag whether the starter succeeded or not.
+        var walk = HeroRequests.Apply(new WalkRequest(cell, ctrl, Held: _heldWalkFlag, Shift: shift, Repeat: repeat));
         if (!shift && _leftStampMs is not null) _heldWalkFlag = true;
         var accepted = walk.Outcome == HeroRequestOutcome.Done;
         _worldRouteDiagnostic = DescribeWorldRoute(WorldRoute(_worldActor.Session!)!);

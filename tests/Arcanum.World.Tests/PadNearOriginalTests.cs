@@ -32,6 +32,7 @@ public sealed class PadNearOriginalTests
         public IReadOnlyList<AreaDrawCommand>? Moving { get; set; }
         public IAreaPickLive Pick => this;
         public bool Accepts(AreaObjectKey creature, ulong mask) => true;
+        public bool? HeroSees(AreaObjectKey creature) => false;
         public (long X, long Y) HeroCell { get; set; }
         public bool InPick(AreaDrawCommand body) => true;
         public bool Shown(AreaDrawCommand body) => true;

@@ -77,7 +77,7 @@ public partial class ViewerToolsApp
 
     private static void StripShift(bool down)
     {
-        Godot.Input.ParseInputEvent(new InputEventKey { Keycode = Key.Shift, PhysicalKeycode = Key.Shift, Pressed = down, ShiftPressed = down });
+        Godot.Input.ParseInputEvent(new InputEventKey { Device = AutomatedPointerGate.TestDevice, Keycode = Key.Shift, PhysicalKeycode = Key.Shift, Pressed = down, ShiftPressed = down });
         Godot.Input.FlushBufferedEvents();
     }
 

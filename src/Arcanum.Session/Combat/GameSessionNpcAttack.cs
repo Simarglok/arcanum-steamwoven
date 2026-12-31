@@ -484,9 +484,8 @@ public sealed partial class GameSessionOwner
         if (throwFlies) { flies = true; projectiles = 1; }
         // ARC-DEV-283 (RA3, AM4, 0x4B65D0): a shot of an NPC led by a PC (a companion) spends its weapon's ammunition from the NPC's own stack, right after the location roll and before every
         // other roll, all or nothing; too few units refuse the attack (the resolver's out-of-ammunition refusal). An NPC with no PC leader spends nothing. Spent at the shot, not at the strike. ARC-COMBAT-2415 (TW8): a thrown weapon is checked the same (ThrowNpcPlanned leaves the refused one on the thrower's tile).
-        var ammunition = arrow is null && weapon.Kind == WeaponKind.Weapon && weapon.AmmoType is { } ammoType && weapon.AmmoConsumption > 0 && PcLeads(attacker.Entity!)
-            ? (Holder: new SessionAmmoHolder(attacker.Entity), Type: ammoType, Count: weapon.AmmoConsumption) : ((SessionAmmoHolder Holder, int Type, int Count)?)null;
-        var unsupplied = ammunition is { } need && (need.Type is < 0 or >= SessionAmmoRecord.AmmoTypes || (NpcStackOfType(attacker.Entity!, need.Type)?.Units ?? 0) < need.Count);
+        var ammunition = arrow is null ? NpcShotSupply.Need(this, attacker.Entity!, weapon) : null;
+        var unsupplied = NpcShotSupply.Short(this, attacker.Entity!, ammunition);
         var striker = values.Combatant;
         // ARC-COMBAT-3848 (0x4B24F0: weapon flag 0x40): a boomerang stays in the hand and is checked with the thrown range of its weight (BR7); its reach and flight keep the weapon's range.
         var boomerang = arrow is null && throwing is null && IsBoomerang(values);

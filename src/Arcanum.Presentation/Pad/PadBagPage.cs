@@ -71,7 +71,7 @@ public interface IPadBagPort : IPadThingsPort
 /// <summary>
 /// The bag: at the left the body with its nine places, in the middle the cells of the original's window with the same things in the same places, at the right what the game says of the thing in focus
 /// and of what is worn where it would go. The focus goes from thing to thing by where they lie (<see cref="PadWalk"/>). LT and RT choose a filter: what does not fit is dim and passed over, nothing
-/// leaves its place. No place, name, refusal or use is decided here. The button under the body puts the bag in order at one press, the left stick pushed in does so after <see cref="SortAfter"/>.
+/// leaves its place. No place, name, refusal or use is decided here. The button under the body puts the bag in order at one press, the left stick pushed in does so after <see cref="PadLayer.LongHold"/>.
 /// </summary>
 /// <param name="choice">The page while a spell or an item waits for a thing: only what fits is lit, A gives it, B drops the choice.</param>
 /// <param name="layers">The layers the page is one of.</param>
@@ -80,8 +80,6 @@ public interface IPadBagPort : IPadThingsPort
 public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice, Func<IPadLayers> layers, PadPutPage? put = null, Func<PadHoldMode>? holds = null) : IPadPage
 {
     public const string Main = "main", More = "more", Take = "take up", ToButton = "to a button", Sort = "sort", SortRow = "sort row", ShowAll = "show all", Menu = "bag menu", SortWord = "Put in order", ThrowWord = "Throw";
-    /// <summary>The seconds the left stick is held until the bag is put in order (the owner, 2026-12-29).</summary>
-    public const double SortAfter = 1.5;
     /// <summary>The row under the body, beside the lowest cells.</summary>
     public static readonly PadBox ButtonRow = new(Left, 888, 3 * PlacePitchX - PlaceGap, 58);
 
@@ -117,7 +115,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
     public PadLayer Layer { get; } = choice
         ? new(PadPages.BagChoice, PadLayer.Row(Main, "Choose", ControllerButtons.A), PadLayer.Row(PadLayer.Back, "Cancel", ControllerButtons.B)) { CoversWorld = true, StopsWorld = true }
         : PadPageFrame.Layer(PadTab.Inventory, parts: true, PadLayer.Row(Main, "Use", ControllerButtons.A), PadLayer.Row(More, "More", ControllerButtons.X), PadLayer.Row(ToButton, "To a button", ControllerButtons.Y), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B),
-            PadLayer.Row(SortRow, SortWord, ControllerButtons.L3, Sort, SortWord) with { HeldAfter = SortAfter, HeldToggles = true, Quiet = true }, PadLayer.Row(Take, "Move", ControllerButtons.R3));
+            PadLayer.Row(SortRow, SortWord, ControllerButtons.L3, Sort, SortWord) with { HeldAfter = PadLayer.LongHold, HeldToggles = true, Quiet = true }, PadLayer.Row(Take, "Move", ControllerButtons.R3));
 
     private string? Held => layers().Held(Layer.Id);
 

@@ -3,7 +3,7 @@
 Scope: how Steamwoven fixes defects in the installed game data that make the
 retail 1.0.7.4 game lose content, without editing the player's files and without
 storing game text in this repository. Status: mechanism for DLG files and the
-three fixes found by ARC-SCRIPT-012, DF6 (ARC-SCRIPT-5426) and DF7 (ARC-SCRIPT-5437). Godot-independent (`Arcanum.Data.Fixes`).
+three fixes found by ARC-SCRIPT-012, DF6 (ARC-SCRIPT-5426) and DF7 (ARC-SCRIPT-5437), for products of `rules/schematic.mes` (DF8, ARC-TECHNOLOGY-6774; DF9, ARC-TECHNOLOGY-6636) and for stock lists of `rules/InvenSource.mes` (DF10, ARC-TECHNOLOGY-6636). Godot-independent (`Arcanum.Data.Fixes`).
 
 Owner decision (2026-10-17, option B of the
 [analysis of the 38 strict DLG refusals](dlg-reader.md#the-38-strict-refusals-arc-script-012)):
@@ -46,7 +46,7 @@ the item script runs apply (`ItemWieldOffFix` names the installed numbers; the r
   `GameRules.Data`: one boolean per ledger row, named after the original's
   behaviour, `true` in Original. `Applies(ledgerId)` says whether a row's fixes
   apply. A row in `BothModesRows` has no switch and is fixed in both modes: DF6 is a technical bug
-  ([owner rule](../world/rule-modes.md#what-is-a-mode-difference)), DF7 an owner decision for that one reply.
+  ([owner rule](../world/rule-modes.md#what-is-a-mode-difference)), DF7 to DF10 are owner decisions for one reply, two schematics and one paper.
 - **Where it applies.** `ScriptContent.Dialog(number, rules)` applies the fixes
   of the given profile after reading the winning copy; without a profile it reads
   the file as the retail game does, with no fix at all (a tool's view), so a caller in a game session
@@ -71,6 +71,33 @@ The digests are in the catalogue; every file has one copy in the installed game,
 `01957game_of_witt` (IQ fields `N, -N`) is not a fix: the game reads the first
 number and the second one's meaning is unknown.
 
+## Schematic products (DF8)
+
+`SchematicProductFix.Table` holds one row for each schematic whose product line names the wrong item: the ledger row, the schematic, the installed base
+number and the corrected one (a base number is the prototype file's number less 20). `SchematicCatalog` applies it when it reads a record of
+`rules/schematic.mes`, so the crafting window, the gamepad's page, the assembly and a schematic's discipline all see the corrected product. A row
+applies only while every alternative of the line is the installed number; a table of a patch or a mod that names another item is read as it stands. The
+player's files are not changed. Every row is one of `DataFixProfile.BothModesRows`, so the reader asks for no rule mode.
+
+| Ledger | Switch | Schematic | Original behaviour | Both modes |
+| --- | --- | --- | --- | --- |
+| DF8 | none (both modes) | 5040, Medical Arachnid | The product is 15176, a twin without a script or a spell: thrown, it lies on the ground ([R6636-6, R6636-8](../research/ledger/ARC-TECHNOLOGY-6636.md)). | The product is 15212, the one Hieronymous Maxim gives: thrown, it follows the party and heals. It is also 100 stone lighter, worth 4000 instead of 4200, and named by the game's own text for it, "Medical Arachinid". By the owner's decision of 2026-12-30 in Original too: "для Original тоже исправить" (ARC-TECHNOLOGY-6774). |
+| DF9 | none (both modes) | 5050, Illuminated Decoy | The product is the same 15176, another item than the schematic names; its own item, 15170, is made by nothing ([R6636-9](../research/ledger/ARC-TECHNOLOGY-6636.md)). | The product is 15170, the Illuminated Decoy, which works by [our own prototypes](own-prototypes.md). By the same decision of 2026-12-30, "для Original тоже исправить" (ARC-TECHNOLOGY-6636). |
+
+A twin made before the correction stays what it is: the save names its prototype, and no loaded item is turned into another one.
+
+## Stock lists (DF10)
+
+`InventoryStockFix.Table` holds one row for each line a stock list lacks: the ledger row, the list, the paper that stands beside it and the paper that is added. `InventorySourceRules` applies it when it reads a list, so
+the restock and everything else that reads the list see it. The line is the last one and has the rate of the paper beside. A list without the paper beside, or one that has the added one already (a patch, a mod), is read as it
+stands. The player's files are not changed.
+
+| Ledger | Switch | Lists | Original behaviour | Both modes |
+| --- | --- | --- | --- | --- |
+| DF10 | none (both modes) | 7 (Inventor), 115 (Multi-Inventor) | The paper of schematic 5050, 14114, is in no list and lies nowhere ([R6636-9](../research/ledger/ARC-TECHNOLOGY-6636.md)). | Rate 10, as the paper of schematic 5040, 14113. By the owner's decision of 2026-12-30 (ARC-TECHNOLOGY-6636). |
+
+A merchant whose stock is made keeps it: only the next [restock](../world/barter-runtime.md) rolls the new line. `rules/InvenSourceBuy.mes` is read as it stands, so these merchants sell the paper and do not buy it back.
+
 ## Coverage
 
 - [`DataFixTests`](../../tests/Arcanum.Data.Tests/Fixes/DataFixTests.cs)
@@ -82,10 +109,13 @@ number and the second one's meaning is unknown.
   (`RealData`, `DAT_ROOT`): every installed fix matches its file and applies in
   Steamwoven only, DF6 and DF7 in both modes with no other field changed; DF1 turns an empty file into one record, DF2 and DF3 keep
   every record and move exactly the response bytes. Structure only.
+- [`SchematicProductFixTests`](../../tests/Arcanum.Data.Tests/Fixes/SchematicProductFixTests.cs) (synthetic) and `SchematicRealDataTests` (installed table: only 5040 and 5050 change): DF8 and DF9;
+  `QuestScenarioCraftedArachnidRealDataTests` (`RealData`): made in the bag, thrown, it follows and heals the hero in both modes.
+- [`InventoryStockFixTests`](../../tests/Arcanum.Data.Tests/Fixes/InventoryStockFixTests.cs) (synthetic) and `IlluminatedDecoyPaperRealDataTests` (`RealData`): DF10.
 
 ## Limits and NOT READY
 
-- Only DLG files; other formats get operations when a defect needs one.
+- Only DLG files, schematic products and stock lists; other formats get operations when a defect needs one.
 - The viewer runs neither print line nor float line (dispatcher set S3), so DF1
   has no visible effect there yet. Its dialog grammar does not admit `xp` in NPC
   effects, so under Steamwoven a conversation that reaches Gershwin's line 315

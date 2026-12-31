@@ -36,6 +36,8 @@ public sealed record AreaSpellCasterHooks
     public required Func<int, SessionEffectDefinition?>? EffectDefinitions { get; init; }
     /// <summary>The item script host (the TraitIdx rewield).</summary>
     public required Func<ISessionItemScriptHost?>? ItemScripts { get; init; }
+    /// <summary>The module's prototype reader as of now (null while none is open): the death charges of our own creatures.</summary>
+    public required Func<Func<int, Arcanum.Data.Characters.PrototypeFile>?> Prototypes { get; init; }
     /// <summary>Gives the host what the Summon component needs on this map.</summary>
     public required Action<SessionSpellCaster>? Summon { get; init; }
 }
@@ -86,6 +88,8 @@ public static class AreaSpellCasterHost
         caster.Teleport = hooks.Teleport; // ARC-MAGIC-038
         caster.EffectDefinitions = hooks.EffectDefinitions; // ARC-DEV-303 (EF9)
         caster.ItemScripts = hooks.ItemScripts; // ARC-MAGIC-1644
+        Func<int, SessionDeathCharge?> charges = prototype => AreaDeathCharges.Of(hooks.Prototypes(), prototype);
+        caster.DeathCharges = () => hooks.Prototypes() is null ? null : charges;
         hooks.Summon?.Invoke(caster); // ARC-DEV-352 (E1-b)
     }
 

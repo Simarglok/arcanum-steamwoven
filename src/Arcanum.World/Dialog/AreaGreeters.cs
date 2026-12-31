@@ -79,7 +79,7 @@ public sealed class AreaGreeters
     /// <summary>Whether <paramref name="speaker"/> is one of these NPCs.</summary>
     public bool Holds(AreaSpeaker speaker) => StateOf(speaker) is not null;
 
-    /// <summary>An NPC at a known cell that holds no dialog script (<see cref="AreaConversationHost.FindSpeakers"/> lists the others).</summary>
+    /// <summary>An NPC at a known cell that holds no dialog script (<see cref="AreaConversationHost.FindSpeakers"/> lists the others). One of the sectors around a window is one too: a click finds it only when it stands in the window.</summary>
     public static bool IsGreeter(AreaObjectRecord row) =>
-        row is { Type: 16, Scope: AreaScope.Core, WorldX: not null, WorldY: not null } && !AreaConversationHost.HasDialogScript(row);
+        row is { Type: 16, Scope: AreaScope.Core or AreaScope.Context, WorldX: not null, WorldY: not null } && !AreaConversationHost.HasDialogScript(row);
 }

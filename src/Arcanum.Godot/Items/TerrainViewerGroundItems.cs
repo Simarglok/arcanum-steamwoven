@@ -52,6 +52,7 @@ public partial class TerrainViewerApp
             _extraArt = new(stack);
             // ARC-DEV-347: the prototype reader of the created scenery and eye-candy objects (their art and flags are read by prototype number, once).
             _createdPrototypeRead = prototypes.Read; _createdPrototypeNumbers = prototypes.Numbers; _createdPrototypes.Clear();
+            if (Arcanum.Data.Objects.OwnPrototypes.Clashes(prototypes.Read) is { Count: > 0 } held) GD.PrintErr($"own-prototypes clash: installed files hold {string.Join(",", held)}; they are read, our own creatures of these numbers are not there");
         }
         else _extraArtFailure = "content stack did not open";
         GD.Print($"ARC-RENDER-033 extra-art {(_extraArt is null ? "unavailable " + _extraArtFailure : "ready")}");
@@ -239,6 +240,8 @@ public partial class TerrainViewerApp
         // ARC-DEV-370 (E1-c2): the critters the session created, drawn from their prototypes' art and picked like map NPCs.
         lap?.Step("critters");
         AddCreatedCritterBodies(area, frames, bodies, only);
+        // A creature that lies when its body is first read is posed by the next sync of the fallen bodies.
+        if (_bodies.AddOutsideBodies(area, session, bodies)) _fallen.RecheckFallenBodies();
         _groundBodies = bodies; _groundOnly = only;
         // A placed item without a row of this map is named and picked under its own key.
         if (_hoverIndex is { } index && ReferenceEquals(_hoverIndexArea, area)) foreach (var placed in only.Values) index.Admit(placed.Item3, placed.Item1);

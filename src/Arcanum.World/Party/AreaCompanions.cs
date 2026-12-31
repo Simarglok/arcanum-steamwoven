@@ -75,6 +75,14 @@ public static class AreaCompanionPlacement
         ];
     }
 
+    /// <summary>The cell of one NPC's entry of <see cref="StandingPlaces"/>, asked for it alone; null when none is recorded there or it is away on another map.</summary>
+    internal static CellCoord? StandingCell(GameSessionOwner session, SessionMapId map, string entity)
+    {
+        if (session.QueryMapChange(map, MapKey(entity)) is { } away && away != map.RuntimeMap) return null;
+        if (session.QueryNpcPlace(entity) is { } place) return place.Map == map ? place.World : null;
+        return session.QueryMapChange(map, Key(entity)) is { } value ? Decode(value)?.World : null;
+    }
+
     /// <summary>ARC-WORLD-017: on the NPC's home map, the runtime map it stands on while it is elsewhere (absent = home).</summary>
     public const string MapProperty = Arcanum.World.EntityHomes.AwayProperty;
 
@@ -547,6 +555,13 @@ public sealed class AreaCompanionGroup
     public bool EndWalkOnTrap(string entity) =>
         _companions.FirstOrDefault(c => c.Entity == entity) is { } companion && companion.Follow.EndWalkOnTrap(companion.Grid.State.Time);
 
+    /// <summary>The start of a turn-based round ends the companion's own walk, which is no run of the goal table (ledger TH6): its goal stops, a started step still ends at its cell centre as the hero's
+    /// and the NPCs' do, and after the round the follow decision begins anew.</summary>
+    public void EndWalk(string entity)
+    {
+        if (_companions.FirstOrDefault(c => c.Entity == entity) is { } companion) companion.Follow.Interrupt(companion.Grid.State.Time, CompanionFollower.RoundReason);
+    }
+
     /// <summary>ARC-WORLD-115: the AI host's turn of a settled companion toward the chart cell <paramref name="toward"/> (its grid stands
     /// again on its cell with the new facing; a companion mid-step keeps its facing).</summary>
     public void FaceTo(string entity, CellCoord toward)
@@ -555,8 +570,7 @@ public sealed class AreaCompanionGroup
         var grid = companion.Grid;
         var state = grid.State;
         if (state.Phase != MovementPhase.Settled || state.CommittedCell == toward) return;
-        var facing = RoutePlanner.Toward(state.CommittedCell, toward);
-        if (facing == state.Facing) return;
+        if (AreaCombatHost.Facing(state.CommittedCell, toward) is not { } facing || facing == state.Facing) return;
         companion.Grid = Rebuilt(grid, state.Time, state.CommittedCell, facing);
         companion.Cycle.Turn();
     }
@@ -681,8 +695,8 @@ public sealed class AreaCompanionGroup
     /// following companion decides and drives to the same boundary. A jump stands it settled on the PC's cell (the
     /// next decision steps it off). Returns every companion advance's results in order (for logging).
     /// </summary>
-    /// <param name="heldOnly">ARC-WORLD-115: drive only the companions the AI host holds (a turn-based round: a companion moves only on
-    /// its own subturn, by its AI).</param>
+    /// <param name="heldOnly">ARC-WORLD-115: a turn-based round: a companion moves only on its own subturn, by its AI, so one the AI host does not hold
+    /// only ends the step under way and stands.</param>
     public IReadOnlyList<(AreaCompanion Companion, GridAdvance Advance)> Drive(GameSessionOwner session, MovementState pc, SimulationTime frontier,
         bool heldOnly = false)
     {
@@ -699,14 +713,21 @@ public sealed class AreaCompanionGroup
             if (frontier.Value <= grid.State.Time.Value) continue;
             // ARC-WORLD-115: a companion the AI host holds makes no follow decision; its walk drives only the host's steps.
             var held = HeldByAi?.Invoke(companion.Entity) == true;
-            if (heldOnly && !held) continue;
-            var update = held ? new CompanionFollowUpdate(companion.AiRunning ? FollowAction.Run : FollowAction.Walk, null)
+            var stands = heldOnly && !held;
+            // In a round no follow decision is made: a walk that still has a way ends, and the step under way (the follower's own or the last one of its turn) goes on to its cell in the gait it began with.
+            if (stands)
+            {
+                if (companion.Follow.Route is { Status: RouteFollowStatus.Following, Given: false }) companion.Follow.Interrupt(grid.State.Time, CompanionFollower.RoundReason);
+                companion.FollowRunning = false;
+            }
+            var update = stands ? grid.State.Phase == MovementPhase.Settled ? new(FollowAction.Hold, null) : new(companion.LastUpdate.Action, null)
+                : held ? new CompanionFollowUpdate(companion.AiRunning ? FollowAction.Run : FollowAction.Walk, null)
                 : FollowDecision(session, companion, record, pc, frontier);
             // ARC-COMBAT-5726: whether the companion ran up to this frame by its own follow decision (a run under way, for the Original setting).
             var ran = companion.FollowRunning;
             companion.LastUpdate = update;
             companion.FollowRunning = false;
-            if (!held)
+            if (!held && !stands)
             {
                 // ARC-RENDER-2564 (0x42EDC0): the gait function reads the concealment flag and the prowling training for every critter, the AI host's or not.
                 var prowling = session.IsConcealed(SessionCombatant.Critter(companion.Entity));

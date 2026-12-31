@@ -83,7 +83,7 @@ public partial class ViewerToolsApp
     private async Task PreparePocketLineViewAsync()
     {
         _gameBarForSelfTest = true;
-        if (System.Environment.GetEnvironmentVariable("ARC_POCKET_LINE_CAPTURE") is { Length: > 0 })
+        if (System.Environment.GetEnvironmentVariable("ARC_POCKET_LINE_CAPTURE") is { Length: > 0 } || System.Environment.GetEnvironmentVariable("ARC_SKILL_LINE_CAPTURE") is { Length: > 0 })
         {
             GetWindow().Size = new(1280, 800);
             if (_hud is not null) _hud.Visible = false;

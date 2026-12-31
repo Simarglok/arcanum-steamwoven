@@ -14,8 +14,8 @@ public static class AreaPortalSteps
     public const string HeroOpener = "hero";
 
     /// <summary>
-    /// ARC-DEV-138: per advance, the closed portals every started step crosses and may pass start their opening run (the open sound plays at its begin); the original starts the same goals 11, 12 and 70 for a walker
-    /// (GT49), and the hero's walk is not a goal run yet (S10), so the door's run is started for it and nothing is charged. A start the table refuses must not leave the actor crossing a shut portal: the door opens at once instead.
+    /// The doors a started step crosses while they are still shut and no run of theirs is on: the hero's walks open every door by his own goal 11 before the step (<see cref="AreaDoorHost.ShutOn"/>), which takes one door for
+    /// a step, so this is left for the second leaf of a double door and for a body that moves without the goal table. The door's run is started for it and nothing is charged; a start the table refuses must not leave the actor crossing a shut portal: the door opens at once instead.
     /// Returns the portals it opened and whether their run started.
     /// </summary>
     public static IReadOnlyList<(AreaPortal Portal, bool Started)> OpenCrossed(AreaPortals portals, GameSessionOwner session, AreaDoorHost doors, GridAdvance advance, string opener = HeroOpener)
@@ -27,6 +27,7 @@ public static class AreaPortalSteps
             if ((evidence.Live?.Disposition ?? evidence.Assessment.Disposition) != CardinalTraversalDisposition.Open) continue;
             foreach (var portal in portals.CrossedClosed(session, evidence.Assessment))
             {
+                if (doors.DoorBusy(portal.Entity)) continue;
                 var started = doors.Open(portal, opener);
                 if (!started) doors.OpenNow(portal);
                 opened.Add((portal, started));

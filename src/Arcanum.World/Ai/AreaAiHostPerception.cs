@@ -146,6 +146,8 @@ public sealed partial class AreaAiHost
             MindControlled = (SpellFlagsOf(id, fields.Object.SpellFlags) & MindControlledSpell) != 0, Enshrouded = (SpellFlagsOf(id, fields.Object.SpellFlags) & EnshroudedSpell) != 0,
             AttemptingAttack = RunOf(id)?.Top.Goal is GoalType.AttemptAttack or GoalType.AttemptSpell or GoalType.AttemptSpellWithAnimation,
             InCombatMode = _session.QueryCombatMode(SessionCombatant.Critter(id)),
+            // The name number of the record itself (field 22): held with its fields, so the heartbeat looks nothing up for it.
+            Decoy = fields.Object.Name == HostilityRules.DecoyName,
             Guard = npc.SocialClass == GuardClass, WaitingHere = (npc.Flags & WaitingHereNpc) != 0 || Waiting(id),
             KillOnSight = (npc.Flags & KillOnSightNpc) != 0, KosOverride = (NpcFlagsOf(id, npc.Flags) & KosOverrideNpc) != 0,
             Perception = mind.First, Intelligence = mind.Second,
@@ -163,6 +165,9 @@ public sealed partial class AreaAiHost
     /// turns it toward the critter it picks the pocket of).</summary>
     public AwarenessResult SeeToward(string observer, string target) =>
         Tile(observer) is { } from && Tile(target) is { } to ? SeeFacing(observer, target, AreaCombatHost.Facing(from, to)) : See(observer, target);
+
+    /// <summary>Whether the hero, turned toward the creature, sees it (<see cref="SeeToward"/>). Null for one that prowls, as its margin against the hero is not built (<see cref="HeroSeesProwler"/>), and for an id the host holds no facts of.</summary>
+    public bool? HeroSees(string npc) => Find(npc) is { } target && !HeroSeesProwler(npc, target) ? SeeToward(Pc, npc).Perceived : null;
 
     /// <summary>
     /// ARC-SCRIPT-1733 / ARC-SCRIPT-1773 (CS5, exe 0x4451B0 case 28 → 0x4AF260): whether a script's obj can see obj holds: the sight check of an NPC or the hero this host holds sight facts of toward an NPC or the hero, which needs nothing more than the observer's own

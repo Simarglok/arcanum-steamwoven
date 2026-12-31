@@ -125,6 +125,8 @@ public partial class ViewerToolsApp
                         // Only when named, a whole turn-based fight with a simulated pad in both rule modes, normal and fast (--hero, a map with a monstrous NPC).
                         if (only?.Contains("pad-start") == true) await RunPadStartStageAsync();
                         if (only?.Contains("pad-turn") == true) await RunPadTurnStageAsync();
+                        // Only when named, foes whom a companion or the walls cover, with a simulated pad (--hero, the Crash Site cave).
+                        if (only?.Contains("pad-covered") == true) await RunPadCoveredStageAsync();
                         // Only when named, the ten slots and the two last actions with a simulated pad (--hero, a whole map).
                         if (only?.Contains("pad-slots") == true) await RunPadSlotsStageAsync();
                         // Only when named, the menu of a target in the same window (--hero): held A, its entries and their orders.
@@ -221,7 +223,7 @@ public partial class ViewerToolsApp
                         // ARC-UI-4560: only when named, the hero sheet's three tabs in the kit's look, idle, hovered and pressed, over a synthetic kit (--hero).
                         if (only?.Contains("sheet-tabs") == true) await RunAreaSheetTabsSmokeAsync();
                         // ARC-WORLD-115: only when named, a joined speaker fights beside the hero (AI on, start map, --hero).
-                        if (only?.Contains("ai-follower") == true) await RunAreaAiFollowerSmokeAsync(result);
+                        if (only?.Contains("ai-follower") == true) { await RunAreaAiFollowerSmokeAsync(result); await RunRoundWalkSmokeAsync(result); }
                         // ARC-DEV-203 (B46, SM19): only when named, the fire of an animated scenery is drawn over its background.
                         if (only?.Contains("fire-order") == true) await RunFireOrderSmokeAsync();
                         // ARC-DEV-203 (B45, SM18): only when named, the hero's shade through a vault out of a window.
@@ -260,6 +262,9 @@ public partial class ViewerToolsApp
                         // ARC-RENDER-3063: the town-map render's capture (ARC_TOWNCAP names its job; the door-close stage selects the run).
                         if (TownCaptureJob(only!) is { } towncap) await RunTownCaptureAsync(towncap);
                         if (Stage("door-close") && !_townCaptured) RunAreaDoorCloseSmoke();
+                        // Only when named: the stick leads the hero through a shut door, in the town and on an interior map.
+                        if (only?.Contains("stick-door") == true) RunStickDoorSmoke("stick-door");
+                        if (only?.Contains("stick-door-inside") == true) RunStickDoorSmoke("stick-door-inside");
                         // ARC-UI-057: the hovered object's highlight and message-window description alone (the map battery runs it too).
                         if (Stage("hover")) await RunAreaHoverWindowSmokeAsync();
                         // ARC-DEV-051: the bug report alone (the map battery runs it last).
@@ -311,6 +316,8 @@ public partial class ViewerToolsApp
                 if (_readyMapName is not null && only?.Contains("talk-teleport") == true) { await ReturnToSmokeBaselineWindowAsync("talk-teleport"); await RunAreaTalkTeleportSmokeAsync(); }
                 // The map of the town and the notes with the pad (only when named, with --hero, the town): it walks a few steps there.
                 if (_readyMapName is not null && only?.Contains("pad-town") == true) { await ReturnToSmokeBaselineWindowAsync("pad-town"); await RunPadTownStageAsync(); }
+                // The left stick held over long ways (only when named, with --hero): it walks the hero away over the windows of the map.
+                if (_readyMapName is not null && only?.Contains("stick-walk") == true) { await ReturnToSmokeBaselineWindowAsync("stick-walk"); await RunStickWalkStageAsync(); }
                 // The follow smoke of the transfer stage in the town window (ARC-DEV-6265), only when named (with --hero, the town): its own NPC, its own view, so a PR meets what the daily town battery would.
                 if (_readyMapName is not null && only?.Contains("follow-town") == true) { await ReturnToSmokeBaselineWindowAsync("follow-town"); await RunAreaMapCompanionSmokeAsync(); await CheckFallenCompanionHomeSmokeAsync(); await CheckDominatedSpeakerSmokeAsync(); }
                 // ARC-SCRIPT-4144: only when named (with --hero, the town), the first talk with the doctor ends with his walk to the bank.
@@ -318,6 +325,8 @@ public partial class ViewerToolsApp
                 if (_readyMapName is not null && only?.Contains("inv-carry") == true) { await ReturnToSmokeBaselineWindowAsync("inv-carry"); await RunAreaInvCarrySmokeAsync(); }
                 // ARC-WORLD-3122: only when named (with --hero, a main-map window with an exit), the items the hero took stay hidden and unpickable after a map exit and the exit back.
                 if (_readyMapName is not null && only?.Contains("take-return") == true) { await ReturnToSmokeBaselineWindowAsync("take-return"); await RunAreaTakeReturnSmokeAsync(); }
+                // Only when named (with --hero, a main-map window with an exit), creatures killed off their first cells lie there after a map exit and the exit back.
+                if (_readyMapName is not null && only?.Contains("fallen-place") == true) { await ReturnToSmokeBaselineWindowAsync("fallen-place"); await RunAreaFallenPlaceSmokeAsync(); }
                 // ARC-RENDER-027: only when named, every map of the catalogue in turn (last: it leaves the last map shown).
                 if (only?.Contains("census") == true) await RunAreaMapCensusAsync();
                 stageClock.Finish();

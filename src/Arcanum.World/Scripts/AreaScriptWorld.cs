@@ -22,6 +22,8 @@ public sealed record AreaScriptWorld
     public required Func<AreaObjectRecord, bool> Gone { get; init; }
     /// <summary>The item a script's prototype number names (<see cref="AreaPrototypeItems.ScriptItem"/>); null when it names none.</summary>
     public required Func<int, AreaPrototypeItem?> Item { get; init; }
+    /// <summary>The item file a creature becomes, by prototype file numbers (the creature's, the item its script names): <see cref="Arcanum.Data.Objects.OwnPrototypes.TakenBack"/>.</summary>
+    public required Func<int, int, int> TakenBack { get; init; }
     /// <summary>The shown map as the placement of a create object reads it; null when no map is shown: nothing can be created.</summary>
     public required Func<IDropMap?> DropMap { get; init; }
     /// <summary>The shown map's map-list area and whether it is the start map, for get area (84); null when the map has no map-list row (outside map mode): get area is not answered. (ARC-SCRIPT-050.)</summary>

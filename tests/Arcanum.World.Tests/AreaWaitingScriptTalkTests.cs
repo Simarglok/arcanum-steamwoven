@@ -362,6 +362,41 @@ public sealed class AreaWaitingScriptTalkTests
     }
 
     [TestMethod]
+    public void A_word_handed_to_a_companion_waits_past_the_limit_and_holds_back_the_scripts_of_these_two_alone()
+    {
+        using var s = new Scene(RuleMode.Steamwoven, foe: true);
+        Assert.AreEqual(GameSessionDisposition.Changed, s.Session.ForceJoinParty(s.Session.Version, s.Npc).Disposition);
+        ScrDialogStart Talk(string npc) => new(new(AreaAiHostRebindTests.Map, AreaScriptHost.PcCode), new(AreaAiHostRebindTests.Map, npc), 7, 2, 5);
+        // The blow holds him; the frames of this test do not end it.
+        s.Blow();
+        s.Flow.Waiting.Add(Talk(s.Npc), s.Live.CanSpeak.WorldMs, from: s.Foe);
+        s.Flow.AskTalk(Talk(s.Foe));
+        Assert.IsNull(s.Flow.HeartbeatDialog, "the one who handed it over does not begin anew");
+        s.Flow.AskTalk(Talk(s.Npc));
+        Assert.IsNull(s.Flow.HeartbeatDialog, "nor does the companion");
+        s.Flow.Waiting.Pass(s.Live.CanSpeak.WorldMs + 10 * AreaWaitingTalks.LimitMs, held: false);
+        s.Flow.OpenHeartbeatConversation();
+        Assert.AreEqual(1, s.Flow.Waiting.Count, "the scene cannot go on without him");
+        s.Flow.AskTalk(Talk("npc:stranger"));
+        Assert.AreEqual("npc:stranger", s.Flow.HeartbeatDialog?.Npc?.Code, "nobody else is held back");
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, true, true)]
+    [DataRow(RuleMode.Steamwoven, false, false)]
+    [DataRow(RuleMode.Original, true, false)]
+    public void Only_a_follower_of_the_hero_keeps_a_handed_word(RuleMode mode, bool follows, bool kept)
+    {
+        using var s = new Scene(mode, foe: true);
+        if (follows) Assert.AreEqual(GameSessionDisposition.Changed, s.Session.ForceJoinParty(s.Session.Version, s.Npc).Disposition);
+        s.Blow();
+        s.Flow.Waiting.Add(new ScrDialogStart(new(AreaAiHostRebindTests.Map, AreaScriptHost.PcCode), new(AreaAiHostRebindTests.Map, s.Npc), 7, 2, 5), s.Live.CanSpeak.WorldMs, from: s.Foe);
+        s.Flow.OpenHeartbeatConversation();
+        Assert.AreEqual(kept ? 1 : 0, s.Flow.Waiting.Count);
+        Assert.IsFalse(s.Opened);
+    }
+
+    [TestMethod]
     public void One_talk_waits_for_an_npc_and_a_second_request_renews_it()
     {
         var talks = new AreaWaitingTalks();

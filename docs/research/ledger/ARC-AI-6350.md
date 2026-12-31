@@ -27,7 +27,7 @@ distance only; neither changes.
 
 ## The hero
 
-The hero asks the same function (`HeroAdapter.StepTowardClear`) at the start of a use or a loot (goals 38 and 81), at each test of its approach (goal 8, ARC-AI-6476) and at a refused step of a Shift approach (ARC-AI-6448, R6303-2 in [ARC-COMBAT-6303](ARC-COMBAT-6303.md)): a thing or a critter between does not
+The hero asks the same function (`HeroAdapter.StepTowardClear`) at the start of a use or a loot (goals 38 and 81), of a skill or an item on a target (goals 33 and 39, [R6491](ARC-AI-6491.md)), at each test of its approach (goal 8, ARC-AI-6476) and at a refused step of a Shift approach (ARC-AI-6448, R6303-2 in [ARC-COMBAT-6303](ARC-COMBAT-6303.md)): a thing or a critter between does not
 count, a wall does, beside the target too, and in Original so does blocked terrain under the target; Steamwoven leaves that out (`HeroRangeTestRefusesBlockedGround`). The switch is the same; its exception holds for the target door on a neighbouring tile alone, where an NPC's still passes any door when the target is one ([#6477](https://github.com/Simarglok/arcanum-steamwoven/issues/6477)). A plain object's use still asks its own rule first. The cell the
 approach walks to passes the same test (`HeroAdapter.ReachCell`), so the hero goes round to a target behind a wall. When no such cell is reached he walks up to the target all the same and the order ends there, as the second plan of 0x427990 does whatever is on the target's tile
 ([R6276-2](ARC-AI-6276.md)); a talk then begins on the next click, since goal 21 itself asks only for a distance below 5.

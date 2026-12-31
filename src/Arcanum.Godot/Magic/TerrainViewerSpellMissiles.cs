@@ -139,7 +139,7 @@ public partial class TerrainViewerApp
     {
         if (facing is not { Kind: SpellFacingKind.Turned } turned || _worldActor.Session is not AreaGridSession grid) return;
         var octant = DiagnosticGridActor.Octant((NeighborDirection)turned.Rotation);
-        _worldActor.TurnedFacing = (octant, grid.State.Facing);
+        _worldActor.TurnInPlace(octant);
         GD.Print($"ARC-MAGIC-018 caster-turn rotation={turned.Rotation} octant={octant}");
         PublishWorldSelection();
     }

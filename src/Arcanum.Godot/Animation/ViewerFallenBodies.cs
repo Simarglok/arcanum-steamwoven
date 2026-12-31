@@ -42,8 +42,8 @@ internal interface IFallenBodiesPort
     AreaVisualRecord? BodyVisualOf(AreaLoadResult area, string entity);
     /// <summary>The row of an NPC or a created critter of the shown map, with the map that holds it.</summary>
     (AreaInventoryMap Map, AreaObjectRecord Row)? NpcRowOf(AreaLoadResult area, string entity);
-    /// <summary>Reads the pose of an animation in the art of a body.</summary>
-    AreaFallenLoad ReadFallenPose(AreaLoadResult area, AreaVisualRecord visual, int animation);
+    /// <summary>Reads the pose of an animation in the art of a body, in a facing.</summary>
+    AreaFallenLoad ReadFallenPose(AreaLoadResult area, AreaVisualRecord visual, int animation, NeighborDirection facing);
     /// <summary>The bodies are redressed for what their NPCs wear now.</summary>
     void SyncWornBodies(AreaLoadResult area, GameSessionOwner session, IEnumerable<(AreaInventoryMap Map, SessionSeedHolder Holder)> holders);
 
@@ -107,17 +107,24 @@ internal sealed class ViewerFallenBodies(ViewerScene scene, IFallenBodiesPort cl
     internal void RetireFallenBodies() { _fallenBodies = []; _fallenStamp = null; }
 
     /// <summary>The pose a body of the shown map lies in for an animation, kept until another game runs or the look of the body changes.</summary>
-    internal AreaFallenLoad FallenPoseOf(AreaLoadResult area, string entity, AreaVisualRecord visual, int animation)
+    internal AreaFallenLoad FallenPoseOf(AreaLoadResult area, string entity, AreaVisualRecord visual, int animation) => FallenPoseOf(area, entity, visual, animation, FacingOf(entity, visual));
+
+    // The frames kept are those of one facing: a body that turned since is read again.
+    private AreaFallenLoad FallenPoseOf(AreaLoadResult area, string entity, AreaVisualRecord visual, int animation, NeighborDirection facing)
     {
         var key = (area.Snapshot.RuntimeMap, entity, animation);
-        if (!_fallenPoses.TryGetValue(key, out var load))
+        if (!_fallenPoses.TryGetValue(key, out var load) || load.Facing != facing)
         {
-            load = _client.ReadFallenPose(area, visual, animation);
+            load = _client.ReadFallenPose(area, visual, animation, facing);
             _fallenPoses[key] = load;
-            GD.Print($"ARC-COMBAT-005 fallen-pose entity={entity} animation={animation} status={load.Status} used={load.Pose?.Animation} detail={load.Detail}");
+            GD.Print($"ARC-COMBAT-005 fallen-pose entity={entity} animation={animation} facing={(int)facing} status={load.Status} used={load.Pose?.Animation} detail={load.Detail}");
         }
         return load;
     }
+
+    // The facing a body falls and lies in: the one the rules know the critter by, else the one its art is drawn in.
+    private NeighborDirection FacingOf(string entity, AreaVisualRecord visual) =>
+        _scene.Session is { } session && AreaBodyFacing.Of(_client.AiHost, session, _scene.CurrentMap, entity) is { } facing ? facing : (NeighborDirection)visual.NominalFacing;
 
     /// <summary>ARC-UI-1737 (OH2): the dying animation a kill keeps: the fall-down for every death with the violence filter on (<see cref="DyingAnimationRules.Chosen"/>), else the kill's own.</summary>
     internal int DeathAnimationOf(DeathAnimation death) => DyingAnimationRules.Chosen(AreaFallenPoses.Animation(death), _client.GameSettings.ViolenceFilter);
@@ -175,6 +182,8 @@ internal sealed class ViewerFallenBodies(ViewerScene scene, IFallenBodiesPort cl
         {
             if (show.Playing(now)) stamp += $"{key.Map}:{key.Entity}:{show.FrameAt(now)}|";
             if (show.Dead && !LiesFlat(key, show, now)) stamp += key.Entity + ":dying|";
+            // A body that lies in another facing than it is drawn in: it was turned, or the host that knows its facing came after the first drawing.
+            if (_scene.Session is { } session && AreaBodyFacing.Of(_client.AiHost, session, _scene.CurrentMap, key.Entity) is { } facing && facing != show.Load.Facing) stamp += $"{key.Entity}:turned{(int)facing}|";
         }
         // ARC-DEV-137: a frame the critter-state goals' steps show is a write of the host's art.
         return _client.AiHost is { } host ? stamp + $"art{host.ArtRevision}" : stamp;
@@ -218,7 +227,7 @@ internal sealed class ViewerFallenBodies(ViewerScene scene, IFallenBodiesPort cl
     {
         foreach (var stale in _fallenPoses.Keys.Where(k => k.Entity == entity).ToArray()) _fallenPoses.Remove(stale);
         if (!_lyingShows.TryGetValue((runtimeMap, entity), out var show) || _client.BodyVisualOf(area, entity) is not { } visual) return;
-        var load = _client.ReadFallenPose(area, visual, asWanted ? show.Wanted : show.Load.Pose!.Animation);
+        var load = _client.ReadFallenPose(area, visual, asWanted ? show.Wanted : show.Load.Pose!.Animation, FacingOf(entity, visual));
         if (load.Pose is null) { GD.Print($"ARC-RENDER-4167 worn-body entity={entity} fallen pose not read, kept: {load.Detail}"); return; }
         _lyingShows[(runtimeMap, entity)] = show with { Load = load };
     }
@@ -288,23 +297,21 @@ internal sealed class ViewerFallenBodies(ViewerScene scene, IFallenBodiesPort cl
             var visual = visitor?.Visual;
             var command = visitor?.Command ?? _client.NpcT0Body(row.Key);
             if (animation is not { } anim || command is null || (visual is null && !_client.TryBodyVisual(command.Visual, out visual))) continue;
-            if (!_fallenPoses.TryGetValue((runtimeMap, entity, anim), out var load))
-            {
-                load = _client.ReadFallenPose(area, visual, anim);
-                _fallenPoses[(runtimeMap, entity, anim)] = load;
-                GD.Print($"ARC-COMBAT-005 fallen-pose entity={entity} animation={anim} status={load.Status} used={load.Pose?.Animation} detail={load.Detail}");
-            }
+            var facing = FacingOf(entity, visual);
+            var load = FallenPoseOf(area, entity, visual, anim, facing);
             if (load.Pose is null) continue;
             var deathMs = session.QueryLifeRecord(entity)?.DeathTimeMs;
             // ARC-SCRIPT-4924 (CW14, CW16): a visitor body that shows for the first time lies at once unless its companion was alive in the group before (it died in view).
             var holdsBody = firstSight || (visitor is not null && !_lyingShows.ContainsKey((runtimeMap, entity)) && !_client.LivingBeforeRebind.Contains(entity));
             var show = ObserveLying((runtimeMap, entity), anim, life.Status.IsDead, deathMs, load, now, holdsBody, () => _client.PlayDyingBark(entity, row, anim, deathMs));
             lying.Add((runtimeMap, entity));
+            // A show keeps its frames while it lasts; a turned body goes on with those of its new facing.
+            if (show.Load.Facing != facing && FallenPoseOf(area, entity, visual, show.Load.Pose!.Animation, facing) is { Pose: not null } turned) _lyingShows[(runtimeMap, entity)] = show = show with { Load = turned };
             // The frame the goal's step shows; a body no goal sets the art of keeps the show's own clock (a body first seen, a pose the goal's animation has left).
             var pose = show.Load.Frames[art is { } at && at.Animation == anim ? Math.Clamp(at.Frame, 0, show.Frames - 1) : show.FrameAt(now)];
             frames.Add(pose.Key, pose.Frame);
             if (visitor is not null) _fallenVisitorVisuals[visual.Key] = visual;
-            fallen[row.Key] = AreaScenePlan.Repose(LiesFlat((runtimeMap, entity), show, now) ? AreaFlatBodies.LieFlat(command) : command, row, visual, pose.Key, pose.Frame.Width, pose.Frame.Height, pose.HotX, pose.HotY);
+            fallen[row.Key] = AreaFallenPoses.Place(LiesFlat((runtimeMap, entity), show, now) ? AreaFlatBodies.LieFlat(command) : command, row, visual, pose);
         }
         foreach (var key in _lyingShows.Keys.Where(k => k.Map == map0.RuntimeMap && !lying.Contains(k)).ToArray()) _lyingShows.Remove(key);
         // The shows this sync started are in the stamp, so the next frame does not draw the same frames again.

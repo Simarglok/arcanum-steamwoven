@@ -12,8 +12,15 @@ internal static class PrototypeRecords
     private static readonly StaticObjectLoaderOptions Limits = new() { MaxPrototypeBytes = MaxPrototypeBytes, MaxArrayElements = 4096, MaxStringBytes = 4096 };
 
     /// <summary>Found with a record, or the lookup's status; a file that is not a complete v119 prototype record of that
-    /// number is <see cref="PrototypeFileStatus.Unreadable"/>.</summary>
+    /// number is <see cref="PrototypeFileStatus.Unreadable"/>. A row of <see cref="OwnPrototypes"/> answers first where it applies.</summary>
     internal static PrototypeFileStatus Read(Func<int, PrototypeFile> lookup, int number, out ObjectWireRecord? record)
+    {
+        record = OwnPrototypes.Read(lookup, number);
+        return record is not null ? PrototypeFileStatus.Found : ReadFile(lookup, number, out record);
+    }
+
+    /// <summary>The installed file alone, without the table of our own prototypes.</summary>
+    internal static PrototypeFileStatus ReadFile(Func<int, PrototypeFile> lookup, int number, out ObjectWireRecord? record)
     {
         record = null;
         var file = lookup(number);

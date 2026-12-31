@@ -213,6 +213,8 @@ public partial class ViewerToolsApp
             Require(AreaAiHostNow() is { } standing && !standing.Knows(made.Entity) && !standing.RunCompanions.Contains(made.Entity) && standing.Scene.Npcs.All(n => n.Entity != made.Entity), "the standing AI host dropped it");
             await CreatedCritterSizeAsync(session, cell, read, extra, area, () => Settle(6), Require);
             await CreatedCritterArrowAsync(session, new(hero.Cell.X, hero.Cell.Y), read, () => Settle(6), Require);
+            await ExplosiveDecoyGoesOffAsync(session, new(hero.Cell.X, hero.Cell.Y), found.Number, () => Settle(6), Require);
+            await IlluminatedDecoyShinesAsync(session, new(hero.Cell.X, hero.Cell.Y), () => Settle(6), Require);
             GD.Print("ARC-DEV-370 native-smoke created-critter PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Prototype = found.Number, Art = $"0x{found.Art:X8}" }));
         }
         finally
@@ -282,7 +284,7 @@ public partial class ViewerToolsApp
                 require(_areaSession!.QueryMapChange(map, AreaCompanionPlacement.Key(corpse.Entity)) is null, $"{when}: no cell of the replaced game's companion is recorded for the dead critter");
                 require(HitPoints(corpse.Entity) == points, $"{when}: the hit points are the dead critter's own ({HitPoints(corpse.Entity)}, not {points})");
                 require(_lyingShows.TryGetValue((map.RuntimeMap, corpse.Entity), out var show) && show is { Dead: true, StartMs: null }, $"{when}: the dead critter lies, it does not fall again");
-                require(show!.Load.Pose is { } pose && ReadFallenPose(area, visual, pose.Animation).Pose?.Key == pose.Key, $"{when}: it lies in its own art");
+                require(show!.Load.Pose is { } pose && ReadFallenPose(area, visual, pose.Animation, show.Load.Facing).Pose?.Key == pose.Key, $"{when}: it lies in its own art");
             }
         }
         finally

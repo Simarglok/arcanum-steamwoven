@@ -140,13 +140,12 @@ public sealed partial class AreaAiHost
     // The insert check for an NPC (0x466510): the item's weight with the NPC as holder against its carry weight, then the room in its grid (ARC-AI-1654); the PC-only Technophobia does not apply to an NPC's list.
     private SessionInsertVerdict NpcInsertVerdict(string npc, SessionMapInventory? view, SessionInventoryItem item, bool room = true)
     {
+        // A key for the holder of a ring needs neither weight nor room (KY3).
+        if (item.Facts.Kind.Type == SessionItemType.Key && _session.HoldsKeyRing(npc)) return SessionInsertVerdict.Accepted;
         if (Build(npc) is not { } build || LifeState(npc) is not { } state) return SessionInsertVerdict.TooHeavy;
-        var aptitude = Math.Clamp(build.EffectiveStat(CharacterStat.MagickTechAptitude, state), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
-        var carry = build.EffectiveStat(CharacterStat.CarryWeight, state);
         // The NPC's whole list: the shown map's view lists it, and a companion carried here from another map lists on its home map's seed, which the session's holder query finds (ARC-AI-1486).
         var held = view?.Holders.FirstOrDefault(listed => listed.Entity == npc)?.Items ?? _session.QueryHolderItems(npc) ?? [];
-        var total = CarryRules.TotalWeight(held.Select(CarriedBy), CarryHolder.Critter, aptitude);
-        if (!CarryRules.Fits(total, CarryRules.ItemWeight(CarriedBy(item), CarryHolder.Critter, aptitude), carry)) return SessionInsertVerdict.TooHeavy;
+        if (!AreaNpcWeightTest.Fits(_session, build, state, held, item)) return SessionInsertVerdict.TooHeavy;
         // ARC-AI-1654: then the room (code 2): a free place in the NPC's 10 x 12 grid, an ammunition stack of the same prototype needing none.
         return !room || _session.QueryHolderRoom(npc, item) ? SessionInsertVerdict.Accepted : SessionInsertVerdict.NoRoom;
     }
@@ -164,14 +163,6 @@ public sealed partial class AreaAiHost
     /// </summary>
     public SessionInsertCheck? GridInsertCheck(string npc) =>
         Build(npc) is null || LifeState(npc) is null ? null : item => NpcInsertVerdict(npc, null, item);
-
-    // An item as the weight reads it: the session's tracked weight facts first, else its listed facts; ammunition by its units.
-    private CarriedItem CarriedBy(SessionInventoryItem item)
-    {
-        var weight = _session.QueryItemWeight(item.Entity) ?? item.Facts.WeightFacts;
-        var units = item.Facts.Kind.Type == SessionItemType.Ammo ? _session.QueryAmmo(item.Entity)?.Units ?? item.Facts.Quantity ?? 0 : 0;
-        return new((int)item.Facts.Kind.Type, weight.Weight, weight.MagicWeight, weight.Complexity, units);
-    }
 
     /// <summary>ARC-AI-1309 (0x4356C0): the pickup starter for the search: goal 15 with the item through <see cref="AiExecutorRules.StartPickup"/> (the start gate with the item-use cost, the pickup switch, the level-3
     /// interrupt). True when the run is in the table.</summary>

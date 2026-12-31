@@ -114,11 +114,11 @@ public sealed class PadTouchTests
                 var none = Play(open, null, (_, _) => { });
                 var pressed = Play(open, null, (pad, _) =>
                 {
-                    // Where only the held action acts, the finger need not hold.
+                    // Where only the held action acts, the finger need not hold, unless the row says so.
                     if (row.Trigger != PromptTrigger.None) pad.Triggers(left, right).Wait(.02).Triggers(0, 0).Wait(.02);
                     else if (prompt.Text.Length == 0) pad.Hold(row.Button, row.HeldAfter + .05); else pad.Press(row.Button);
                 });
-                var touched = Play(open, null, (_, finger) => { var box = finger.Prompt(prompt.Id); finger.Tap(box.X + 10, box.CentreY); });
+                var touched = Play(open, null, (_, finger) => { var box = finger.Prompt(prompt.Id); finger.Down(box.X + 10, box.CentreY).Frames(row.FingerHolds ? (int)(row.HeldAfter * 60) + 3 : 0).Up(box.X + 10, box.CentreY); });
                 if (none != pressed) acted++;
                 if (pressed != touched) wrong.Add($"{first.Name}, {prompt.Line}:\n  {Cut(pressed)}\n  {Cut(touched)}");
             }

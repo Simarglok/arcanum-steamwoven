@@ -98,7 +98,14 @@ public static class AreaPickSparing
     {
         ArgumentNullException.ThrowIfNull(live);
         // The armed cursors and skills are other interface modes (the open spell and item cursors, lockpicks, pick pocket, disarm): they keep their own mask.
-        if (altHeld || !live.AttackMapActive || !live.HeroInCombatMode || live.OtherCursorArmed) return null;
+        return altHeld || live.OtherCursorArmed ? null : InCombat(live);
+    }
+
+    /// <summary>What the plain press in combat mode sees through, whatever cursor is armed now; null out of combat mode. Whom that press would name the pad names under an armed cursor too.</summary>
+    public static Func<AreaObjectKey, bool>? InCombat(IAreaPickLive live)
+    {
+        ArgumentNullException.ThrowIfNull(live);
+        if (!live.AttackMapActive || !live.HeroInCombatMode) return null;
         // ARC-INPUT-2517 (0x441260, 0x4411C0): the whole follower tree is hidden (a follower of a follower waiting under its NPC leader is no entry of the leader's array).
         var tree = live.FollowerTree();
         var box = live.DeadBox();

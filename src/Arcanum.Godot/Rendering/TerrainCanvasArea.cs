@@ -627,14 +627,17 @@ public partial class TerrainCanvas
         var ringUnder = ringBody is not null && _areaRing!.Under is { } underFrame ? AreaHoverRingRules.Command(ringBody, underFrame) : null;
         var ringOver = ringBody is not null && _areaRing!.Over is { } overFrame ? AreaHoverRingRules.Command(ringBody, overFrame) : null;
         _areaRingDrawn = (ringUnder, ringOver);
+        // The target of the pad may be hidden behind other bodies: then its under ring lies over them, right under the over one.
+        var raised = ringUnder is not null && _areaRing!.OverBodies;
+        AreaDrawCommand[] ringLow = ringUnder is null || raised ? [] : [ringUnder], ringHigh = raised ? [ringUnder!] : [];
         var underlays = draw.Skip(terrainCount).TakeWhile(command => command.Place == AreaPartPlace.UnderAll).Count();
-        draw = draw.Take(terrainCount).Concat(masks).Concat(draw.Skip(terrainCount).Take(underlays)).Concat(ringUnder is null ? Array.Empty<AreaDrawCommand>() : new[] { ringUnder }).Concat(draw.Skip(terrainCount + underlays))
-            .Concat(highlight is null ? Array.Empty<AreaDrawCommand>() : new[] { highlight }).Concat(ringOver is null ? Array.Empty<AreaDrawCommand>() : new[] { ringOver })
+        draw = draw.Take(terrainCount).Concat(masks).Concat(draw.Skip(terrainCount).Take(underlays)).Concat(ringLow).Concat(draw.Skip(terrainCount + underlays))
+            .Concat(highlight is null ? Array.Empty<AreaDrawCommand>() : new[] { highlight }).Concat(ringHigh).Concat(ringOver is null ? Array.Empty<AreaDrawCommand>() : new[] { ringOver })
             .Concat(roofs.Select(roof => roof.Command)).ToArray();
         var maskStart = terrainCount; var maskEnd = terrainCount + masks.Length; var roofStart = draw.Length - roofs.Length;
         var ringOverIndex = ringOver is null ? -1 : roofStart - 1;
-        var highlightIndex = highlight is null ? -1 : roofStart - 1 - (ringOver is null ? 0 : 1);
-        var ringUnderIndex = ringUnder is null ? -1 : maskEnd + underlays;
+        var highlightIndex = highlight is null ? -1 : roofStart - 1 - (ringOver is null ? 0 : 1) - ringHigh.Length;
+        var ringUnderIndex = ringUnder is null ? -1 : raised ? roofStart - 1 - (ringOver is null ? 0 : 1) : maskEnd + underlays;
         var ringTint = _areaRing is { } tint ? Color.Color8(tint.Colour.R, tint.Colour.G, tint.Colour.B) : Colors.White;
         _areaVisibleRoofFrames = masks.Concat(roofs.Select(roof => roof.Command)).Select(command => command.Frame).ToHashSet();
         // A roof faded out at all four corners leaves the pixels beneath it as they are.
@@ -714,6 +717,7 @@ public partial class TerrainCanvas
         TrimAreaPool();
         _areaVisibleCommands = Array.AsReadOnly(logical.Where(command => command.Identity != ActorSentinel).ToArray());
         _areaVisibleCount = _areaVisibleCommands.Count;
+        (_areaDrawnBodies, _areaDrawnView) = (Array.FindAll(logical, command => command.Identity is not null), world);
         _areaView = state;
         if (rebuildStart != 0) LightAnimationProbe.Shared.Rebuild(System.Diagnostics.Stopwatch.GetElapsedTime(rebuildStart).TotalMilliseconds);
     }
@@ -785,7 +789,7 @@ public partial class TerrainCanvas
         // ARC-RENDER-1355: the hover ring's frames live in the repository of the scene just cleared; the viewer sets the ring again from the next scene's own repository.
         _areaRing = null;
         foreach (var item in _areaItems) { item.FrameTexture = null; RemoveChild(item); item.Free(); }
-        _areaItems.Clear(); _areaSlots.Reset(); _areaVisibleCount = 0; _areaVisibleCommands = Array.Empty<AreaDrawCommand>(); _areaVisibleCovers = AreaVisibleCovers.None;
+        _areaItems.Clear(); _areaSlots.Reset(); _areaVisibleCount = 0; _areaVisibleCommands = Array.Empty<AreaDrawCommand>(); _areaDrawnBodies = []; _areaVisibleCovers = AreaVisibleCovers.None;
         _areaMappings.Clear(); // after the items stopped sampling the rows
         _areaChunkTextures.Clear(); _areaChunks = null; _areaChunkCommands.Clear(); _areaChunkParts.Clear(); _areaChunkSplit = false; _areaChunkCount = 0; _areaChunkChannels.Clear();
         ReleaseAreaHd(); // after the items stopped sampling HD textures

@@ -172,6 +172,27 @@ public sealed class ActorGaitTests
     }
 
     [TestMethod]
+    public void AnActsTurnStaysAfterItsPoseUntilTheNextStep()
+    {
+        var actor = new DiagnosticGridActor { AreaGaitTiming = GaitTiming.HumanFixed, AreaGait = () => MovementGait.Walk };
+        actor.Configure(Steps(), SimulationTime.At(0));
+        var at = actor.Session!.State.CommittedCell;
+        Assert.AreEqual(NeighborDirection.XPlus, actor.StandingDirection);
+        actor.TurnToward(new(at.X - 9, at.Y + 1));
+        actor.AttackPose = (ActorDiagnosticAction.Attack, actor.StandingFacing, 3);
+        Assert.AreEqual((1, NeighborDirection.XMinus), (actor.State.Facing, actor.StandingDirection), "a far target one tile to the side is straight ahead");
+        actor.AttackPose = null;
+        actor.Advance(SimulationTime.At(1, 10), []);
+        Assert.AreEqual((1, NeighborDirection.XMinus), (actor.State.Facing, actor.StandingDirection), "the swing's end leaves the turn");
+        actor.TurnToward(at);
+        Assert.AreEqual(5, actor.State.Facing, "the actor's own tile is direction 5");
+        actor.TurnToward(new(at.X, at.Y - 1));
+        var walked = actor.Advance(SimulationTime.At(2, 10), [new InputBatch(SimulationTime.At(3, 20), [MovementInput.Set(0, ActorIntent.Toward(NeighborDirection.XPlus))])]);
+        Assert.IsTrue(walked.Movement.Events.Any(e => e.Kind == MovementEventKind.StepStarted));
+        Assert.AreEqual(NeighborDirection.XPlus, actor.StandingDirection, "a step faces its own way");
+    }
+
+    [TestMethod]
     public void AHeroBodySwapChangesTheProfileTheSessionTimingAndThePlaybackRate()
     {
         // ARC-UI-039: a dwarf or halfling body steps and plays its walk at 17 + 4 frames per second.

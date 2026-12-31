@@ -141,7 +141,7 @@ public partial class TerrainViewerApp
         // ARC-DEV-318 (MIG14 S9c): the hero's casting goal and the casts queued beneath it are saved with their runs (the gate ARC-MAGIC-015 set is gone).
         var grid = (AreaGridSession)_worldActor.Session!;
         var cell = grid.Chart.ToWorld(grid.State.CommittedCell);
-        var placement = new ActorPlacement(new(CurrentAreaMap), new(checked((int)cell.X), checked((int)cell.Y)), grid.State.Facing);
+        var placement = new ActorPlacement(new(CurrentAreaMap), new(checked((int)cell.X), checked((int)cell.Y)), _worldActor.StandingDirection);
         // ARC-WORLD-016: the companions' cells are session state too; a refused placement refuses the save.
         if (!RecordAreaCompanions("save")) { SetQuickStatus(prefix + "save refused: " + _companionNotice); return null; }
         // ARC-DEV-168 (B34): F7 says it is saving before the save is made (0x5496E0, message 5060).
@@ -417,7 +417,7 @@ public partial class TerrainViewerApp
         var origin = _arguments!;
         AreaHeroOffset.Record(_areaSession!, _worldActor, ShownKnockbackHost); // ARC-WORLD-5697: the running game comes back with it when the other map does not load
         _mapHandoff = new(loaded, _readyArea!.Snapshot.RuntimeMap, map.Name, actor.Facing, origin, grid.Chart.ToWorld(grid.State.CommittedCell), map.Name,
-            Previous: _areaSession, Kind: MapHandoffKind.QuickLoad, OriginFacing: grid.State.Facing, LoadMessages: messages);
+            Previous: _areaSession, Kind: MapHandoffKind.QuickLoad, OriginFacing: _worldActor.StandingDirection, LoadMessages: messages);
         var next = origin with { AreaMapName = map.Name, AreaMapArrival = new(actor.Cell.X, actor.Cell.Y), AreaMapSector = null };
         GD.Print("ARC-WORLD-038 quick-load map " + System.Text.Json.JsonSerializer.Serialize(new { From = _readyArea.Snapshot.RuntimeMap, To = map, actor.Cell }));
         SetQuickStatus($"{status}; loading '{map.Name}'");

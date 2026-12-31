@@ -1129,7 +1129,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
     {
         TellGoneObjects();
         RunDeferredItemSteps();
-        var fired = FireItemLoop();
+        var fired = SetOffDeathCharges(FireItemLoop());
         RunDeferredItemSteps();
         // A firing's runs may have destroyed objects (a grenade's item event): their runs hear of it once the firing is over.
         TellGoneObjects();
