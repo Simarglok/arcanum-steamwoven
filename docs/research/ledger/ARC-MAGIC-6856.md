@@ -11,4 +11,4 @@ Installed records (census `SpellRaiseCensusRealDataTests`): seven raise (58, 64,
 
 Difference: the cast host tells the runs after the outer action, so after the join and the heal amounts; the END comes with the event 1 ms later in both, so nothing between them reads it.
 
-Open by reading only: Create Undead (58) on a body whose flags or script refuse the raise still lies on it, as a refusal does not stop the run. A later Resurrect that passes then ends that run, and its END kills the raised critter again, in the original as here.
+Open by reading only: Create Undead (58) on a body whose raise script refuses still lies on it, as a refusal does not stop the run (a body with the unrevivifiable flag is no target of 58, so nothing stays there). A later Resurrect that passes then ends that run, and its END kills the raised critter again, in the original as here.
