@@ -129,7 +129,7 @@ A talk request whose dialog point ran default (a dead NPC whose script file lack
 said as a floating line over the NPC; no dialog window opens (the slot text is passed only for an NPC that follows the PC, `DialogGreetingFacts.NpcLedByPc`; any other NPC has every slot on). A corpse says an NPC line 1500..1599 (its own override record 12014 first), a
 surrendered NPC 3000..3099, any other NPC the reputation greeting or its reaction line. `DialogGenericGreeting.Say` returns the line (or
 `NoLine`, `FactsUnknown`, `Failed`); `AreaConversationHost` queues it on `AreaScriptHost.TakeFloats` and the viewer floats it. It has no voice, as in the original.
-A follower of a companion is taken for a stranger here (#6958). The can-speak refusal of 0x4132A0
+The flight of a surrendered NPC in 0x57CC70 is the network game's alone (R6938-12). A follower of a companion is taken for a stranger here (#6958). The can-speak refusal of 0x4132A0
 is built (ARC-SCRIPT-4156): the empty line replaces the bubble and turns an idle NPC.
 
 **An NPC without a dialog script** (ARC-SCRIPT-6390). The original's click builds the talk goal for every living NPC, whatever scripts it has (0x54ED30, GT115), so the hero
