@@ -98,6 +98,20 @@ stands. The player's files are not changed.
 
 A merchant whose stock is made keeps it: only the next [restock](../world/barter-runtime.md) rolls the new line. `rules/InvenSourceBuy.mes` is read as it stands, so these merchants sell the paper and do not buy it back.
 
+## Scripts
+
+`ScrRepairs.Installed` (`Arcanum.Scripting`) holds one row for each installed script that runs with corrected lines: its number, its count of lines, the switch of `ScrRuleProfile` that keeps it as installed, and for each corrected line the
+action the installed script runs there, its condition when it has one, and the whole line that runs in its place. The interpreter asks the table when a run begins, so an event, a call, a call-ex and the run after a reply all see the corrected script, and the
+switch is read at each run. A row applies only while the script has that many lines and every named condition and action; the copy of a patch or a mod runs as it stands. Neither the player's files nor `ScriptContent` change, and a save holds script
+numbers only. A row can also name dialog scripts that this script's change script leaves in the dialog slot (`KeptDialogs`).
+
+A new case is a row, and a switch of its own name with its line in the [rule modes](../world/rule-modes.md). Two older repairs, of a jump and of a call whose line is computed or passed on (`CreatureRunTileNeverRuns`,
+`HelmetUnwieldKeepsEffect`), are in `ScrInterpreter` itself.
+
+| Ledger | Switch (Original `true`) | Scripts | Original behaviour | Steamwoven |
+| --- | --- | --- | --- | --- |
+| [R6934](../research/ledger/ARC-SCRIPT-6934.md) | `RaisedVirgilLosesHisWords` | 1801 line 2, 1849 lines 9 and 10, 1997 (kept dialogs 1841, 1847, 1849) | Virgil's thanks after a raise are a missing line, his later self loses its dialog, a fight takes the talk away. | The thanks are said, the later self has its own words and dialog, the talk outlasts a fight (ARC-SCRIPT-6934). |
+
 ## Coverage
 
 - [`DataFixTests`](../../tests/Arcanum.Data.Tests/Fixes/DataFixTests.cs)
@@ -112,10 +126,11 @@ A merchant whose stock is made keeps it: only the next [restock](../world/barter
 - [`SchematicProductFixTests`](../../tests/Arcanum.Data.Tests/Fixes/SchematicProductFixTests.cs) (synthetic) and `SchematicRealDataTests` (installed table: only 5040 and 5050 change): DF8 and DF9;
   `QuestScenarioCraftedArachnidRealDataTests` (`RealData`): made in the bag, thrown, it follows and heals the hero in both modes.
 - [`InventoryStockFixTests`](../../tests/Arcanum.Data.Tests/Fixes/InventoryStockFixTests.cs) (synthetic) and `IlluminatedDecoyPaperRealDataTests` (`RealData`): DF10.
+- [`ScrRepairsTests`](../../tests/Arcanum.Scripting.Tests/Scr/ScrRepairsTests.cs) (synthetic, and `RealData`: every row fits its installed script); `QuestScenarioCompanionsAfterDeathRealDataTests` plays Virgil's rows in both modes.
 
 ## Limits and NOT READY
 
-- Only DLG files, schematic products and stock lists; other formats get operations when a defect needs one.
+- Only DLG files, scripts, schematic products and stock lists; other formats get operations when a defect needs one.
 - The viewer runs neither print line nor float line (dispatcher set S3), so DF1
   has no visible effect there yet. Its dialog grammar does not admit `xp` in NPC
   effects, so under Steamwoven a conversation that reaches Gershwin's line 315
