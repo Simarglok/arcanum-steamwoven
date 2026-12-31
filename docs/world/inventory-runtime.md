@@ -857,7 +857,7 @@ shows no weight yet (the inventory window is alpha-gap N6).
 
 **Not ready.** The level's consequences are [ARC-WORLD-087](#encumbrance-consequences-arc-world-087); the weight test of a wear move (the session does not weigh an item taken off or swapped: the original's
 unwield runs the insert check, which was not read for an item already in the list, so a hero above its carry weight can still take
-an item off); the key-ring exception (the session admits no keys); an NPC's weight and level; a sector's aptitude adjustment.
+an item off); an NPC's weight and level; a sector's aptitude adjustment.
 
 ## Encumbrance consequences (ARC-WORLD-087)
 

@@ -66,6 +66,20 @@ public sealed class GeneratorItemCopyTests
         Assert.AreEqual(0, plain.Capture().Inventory.NpcBodyArt.Count);
     }
 
+    // The raw copy runs no insertion (GS5), so a loose key beside a ring stays loose in the copy and the ring has the generator's numbers.
+    [TestMethod]
+    public void A_key_and_a_key_ring_are_copied_as_they_are()
+    {
+        var seed = new SessionMapInventorySeed([new(Generator, SessionHolderKind.Npc, false, false, [], ["g-key", "g-ring", "g-empty"])],
+            [new("g-key", new(Key, 1, 0, -1, null, []) { KeyId = 5 }, null), Item("g-ring", RingKind), Item("g-empty", RingKind)]);
+        using var first = Create();
+        using var owner = Restore(Decode(GameSessionSnapshotCodec.Encode(first.Capture()).Replace("\"keyRings\":[]", "\"keyRings\":[{\"entity\":\"g-ring\",\"keys\":[7]}]", StringComparison.Ordinal)));
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, seed).Failure);
+        var items = View(owner, owner.RunGenerator(owner.Version, Run()).Made.Single().Entity).Items;
+        CollectionAssert.AreEqual(new[] { Key, RingKind, RingKind }, items.Select(item => item.Facts.Kind).ToArray());
+        Assert.AreEqual((5, 7, 0), (items[0].Facts.KeyId!.Value, items[1].Facts.RingKeys.Single(), items[2].Facts.RingKeys.Count));
+    }
+
     // The generator's light fields go to the copy too, also when it wears nothing any more (ARC-RENDER-6242).
     [TestMethod]
     public void The_copy_of_a_generator_that_wore_a_light_item_is_noted()

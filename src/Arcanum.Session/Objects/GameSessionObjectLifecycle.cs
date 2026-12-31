@@ -21,7 +21,11 @@ internal enum SessionCreatePlace
 /// place: a holder for the lists, a map, a cell and the placed item's source for the ground.
 /// </summary>
 internal readonly record struct SessionMadeCreation(string Entity, SessionItemKind Kind, SessionCreatePlace Place, SessionItemWeight Weight, int Complexity = 0,
-    string? Holder = null, SessionMapId Map = default, CellCoord Cell = default, SessionPlacedSource Source = SessionPlacedSource.Created);
+    string? Holder = null, SessionMapId Map = default, CellCoord Cell = default, SessionPlacedSource Source = SessionPlacedSource.Created)
+{
+    /// <summary>A copy of another object's item: it enters the list as it is, no insertion runs, so a key ring folds nothing.</summary>
+    public bool Copied { get; init; }
+}
 
 public sealed partial class GameSessionOwner
 {
@@ -91,8 +95,8 @@ public sealed partial class GameSessionOwner
                 throw new ArgumentOutOfRangeException(nameof(creation));
         }
         _inventory.Weigh(creation.Entity, creation.Weight);
-        // A new ring takes the loose keys of the critter that gets it (0x466AA0). No key is made from a prototype (InventoryDomain.MadeAdmitted), and a generator's copy of one stays loose, so the caller's new item always stands.
-        if (creation is { Kind.Type: SessionItemType.KeyRing, Place: SessionCreatePlace.HeroList or SessionCreatePlace.NpcList }) FoldKeys(creation.Holder ?? SessionEventKinds.PlayerEntity, item.Entity);
+        // A new ring takes the loose keys of the critter that gets it (0x466AA0). No key is made from a prototype (InventoryDomain.MadeAdmitted), so the caller's new item always stands.
+        if (creation is { Copied: false, Kind.Type: SessionItemType.KeyRing, Place: SessionCreatePlace.HeroList or SessionCreatePlace.NpcList }) FoldKeys(creation.Holder ?? SessionEventKinds.PlayerEntity, item.Entity);
         return item;
     }
 

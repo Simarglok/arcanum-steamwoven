@@ -33,7 +33,7 @@ public sealed partial class GameSessionOwner
             if (_inventory.AddedTo(copy).Count + SeedItemCount(copy) >= SessionMapInventorySeed.MaxListLength || _inventory.NpcHeld >= _limits.MaxNpcItems ||
                 ammo && AmmoRecordCount >= _limits.MaxAmmoRecords || gold && GoldRecordCount >= _limits.MaxGoldRecords) break;
             if (NextObjectEntity(SessionObjectOrigin.Made) is not { } entity) break;
-            var made = CreateMadeItem(new(entity, facts.Kind, SessionCreatePlace.NpcList, _inventory.Weights.TryGetValue(source.Entity, out var tracked) ? tracked : facts.WeightFacts, facts.Complexity, Holder: copy));
+            var made = CreateMadeItem(new(entity, facts.Kind, SessionCreatePlace.NpcList, _inventory.Weights.TryGetValue(source.Entity, out var tracked) ? tracked : facts.WeightFacts, facts.Complexity, Holder: copy) { Copied = true });
             if (ammo) _inventory.AddStack(new(made.Entity, facts.AmmoType!.Value, facts.Quantity!.Value));
             if (gold) _inventory.AddPile(made.Entity, facts.Quantity!.Value);
             CopyItemRecords(source.Entity, made.Entity);

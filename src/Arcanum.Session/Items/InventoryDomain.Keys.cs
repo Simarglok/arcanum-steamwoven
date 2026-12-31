@@ -34,10 +34,10 @@ internal sealed partial class InventoryDomain
         _keyRings.Remove(ring);
     }
 
-    /// <summary>A copied ring holds the same numbers.</summary>
+    /// <summary>A copied ring holds the same numbers, while the store has room for one more ring.</summary>
     internal void CopyRing(string from, string to)
     {
-        if (KeysOn(from) is { Count: > 0 } keys) _keyRings[to] = [.. keys];
+        if (KeysOn(from) is { Count: > 0 } keys && _keyRings.Count < SessionInventoryState.MaxKeyRings) _keyRings[to] = [.. keys];
     }
 
     /// <summary>The item's facts with the number of a key and the numbers of a ring, as the session keeps them.</summary>

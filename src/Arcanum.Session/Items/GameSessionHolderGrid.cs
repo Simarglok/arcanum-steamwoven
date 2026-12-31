@@ -88,6 +88,7 @@ public sealed partial class GameSessionOwner
         var kind = item.Facts.Kind;
         if (SessionJunkPile.Number(holder) is not null) return _drops.HasRoomFor(item, holder);
         var container = _inventory.Seeds.Values.Any(seed => seed.Holders.TryGetValue(holder, out var row) && row.Kind == SessionHolderKind.Container);
+        if (kind.Type == SessionItemType.Key && !container && HoldsKeyRing(holder)) return true;
         // 0x462930 finds another item of the list with the item's prototype (never the item itself).
         if (kind.Type == SessionItemType.Ammo && (container ? ContainerStacks(holder) : NpcStacks(holder)).Any(pair => pair.Prototype == kind.Prototype && pair.Stack.Entity != item.Entity)) return true;
         if (kind.Type == SessionItemType.Gold && (QueryHolderItems(holder) ?? []).Any(listed => listed.Facts.Kind.Type == SessionItemType.Gold && listed.Facts.Kind.Prototype == kind.Prototype && listed.Entity != item.Entity)) return true;

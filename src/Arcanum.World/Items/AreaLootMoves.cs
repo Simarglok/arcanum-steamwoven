@@ -76,13 +76,11 @@ public static class AreaLootMoves
         HolderCheck(session, host, holder)(new(item, new(kind, 0, 0, -1, null, [])));
 
     // The insert check of the shown holder (0x466510): the weight and the room of a body, dead or alive, the room alone of a container or a junk pile. A body the host has no combat values of answers its room.
-    // A key for a critter that holds a key ring needs neither (0x4631A0).
     internal static SessionInsertCheck HolderCheck(GameSessionOwner session, AreaInventoryHost host, string holder)
     {
         if (host.NpcGridInsertCheck?.Invoke(holder) is not { } critter)
             return item => session.QueryHolderRoom(holder, item) ? SessionInsertVerdict.Accepted : SessionInsertVerdict.NoRoom;
-        return item => item.Facts.Kind.Type == SessionItemType.Key && session.HoldsKeyRing(holder)
-            ? SessionInsertVerdict.Accepted : critter(item);
+        return critter;
     }
 
     /// <summary>

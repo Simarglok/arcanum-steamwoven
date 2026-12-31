@@ -14,7 +14,7 @@ the Esc pause stops the run; a door held by magic cannot be closed.
 
 Since ARC-DEV-176 (S11d) a click on a door is the hero's goal 38 in the goal table: it leads the hero within range 2 (goal 8), turns into goal 11 (open) or 49 (close) and then into 12 or 50, which starts the door's own run; 2 action points for opening are charged in the use node; a click with lockpicks taken stays the previous intent (the skill is S12).
 
-The hero's keys (ARC-WORLD-123, the `heroKeys` list in the session) are read by the open attempt; Since ARC-DEV-209 (MIG14 S3) NPCs open a closed door on their path the same way as the hero, by GT49: goal 11 with a 50 ms delay, then 12 and door run 70 (headless `QuestScenarioNpcDoorRealDataTests`); the NPC's route and step check read the live door state of the session.
+The hero's keys (ARC-WORLD-123) are read by the open attempt; Since ARC-DEV-209 (MIG14 S3) NPCs open a closed door on their path the same way as the hero, by GT49: goal 11 with a 50 ms delay, then 12 and door run 70 (headless `QuestScenarioNpcDoorRealDataTests`); the NPC's route and step check read the live door state of the session.
 
 Door runs are saved in the save since ARC-DEV-208 (MIG14 S2).
 
