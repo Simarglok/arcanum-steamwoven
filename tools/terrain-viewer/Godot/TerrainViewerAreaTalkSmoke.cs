@@ -171,7 +171,7 @@ public partial class ViewerToolsApp
                 if (_audio is not null && speech?.Status == Arcanum.Data.Audio.SpeechStatus.Found)
                     Require(_voicesPlayed == played + 1 && _voiceHandle is not null, $"script {speaker.ScriptId}: the voiced line played its voice ({_voiceNotice})");
                 var voice = speech is null ? "none" : $"{speech.Folder}/{speech.Line} {speech.Status}";
-                var turns = 0; var phrases = 0;
+                var turns = 0; var phrases = 0; var lastLineStarts = _finalLineStartsForSelfTest;
                 // ARC-UI-2027 (0x5684C0, 0x567E30, 0x5678D0): the NPC's line is a persistent bubble over the speaker, the panel does not repeat it, a reply replaces it, the end gives it its default life.
                 var bubbleOwner = AreaConversationState.EntityId(speaker.Row);
                 var bubbleChecks = 0;
@@ -224,7 +224,8 @@ public partial class ViewerToolsApp
                 // Close; a dialog script that opens the next conversation is closed again.
                 for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel._leave.EmitSignal(BaseButton.SignalName.Pressed);
                 Require(!ConversationOpen && !WorldModal, "Close ends the modal panel");
-                RequireViewOn(WorldAnchor, "after the end");
+                // A resumed script may have started a talk that ended on its first line: that one leaves the view on the pair.
+                if (_finalLineStartsForSelfTest == lastLineStarts) RequireViewOn(WorldAnchor, "after the end");
                 Require(_floaters?.Bubbles.Of(bubbleOwner) is not { Persistent: true }, $"script {speaker.ScriptId}: the end left no persistent bubble");
                 Require(!awaitingAtClose || _floaters?.Bubbles.Of(bubbleOwner) is { Persistent: false } kept && kept.Text == lastLine, $"script {speaker.ScriptId}: the line stays as a timed bubble after the end");
                 // ARC-WORLD-043: every close ends the NPC's reaction conversation, so a started talk leaves it remembering the PC.
