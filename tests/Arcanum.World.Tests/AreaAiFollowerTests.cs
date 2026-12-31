@@ -1237,9 +1237,9 @@ public sealed class AreaAiFollowerTests
     public void A_preset_of_a_hero_who_is_out_leaves_the_follower_only_its_AI_pass(bool unconscious, bool sleeping)
     {
         var scene = Open();
-        var words = new BroadcastKeywords([("stop", CompanionOrderType.BackOff)]) { Presets = ["#stop"] };
+        var words = new BroadcastKeywords([("stop", CompanionOrderType.BackOff)]) { Presets = ["", "", "", "", "#stop", ""] };
         var voice = new AreaOrderVoice(_ => (AreaBroadcastKeywordsStatus.Ready, words, ""), _ => (AreaSleepFilterStatus.Ready, new SleepSpeechFilter("z", []), ""));
-        var spoken = voice.Speak("module", new(CompanionOrderType.BackOff, CompanionOrderAddressing.All, []), unconscious, sleeping, _ => null).Request!;
+        var spoken = voice.Speak("module", new(CompanionOrderType.BackOff, CompanionOrderAddressing.All, []), unconscious, sleeping, CompanionOrderRuleProfile.Original, _ => null).Request!;
         var facts = new CompanionOrderFacts(scene.Companion, "companion", 1, false, Consent(50), Combat: scene.Host.OrderFacts(scene.Companion));
         var outcome = AreaCompanionOrders.Send(scene.Session, spoken with { Followers = [facts] }, scene.Host).Outcomes.Single();
         Assert.AreEqual(CompanionOrderEffect.NoOrder, outcome.Effect);

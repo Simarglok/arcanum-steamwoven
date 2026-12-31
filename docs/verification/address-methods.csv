@@ -596,6 +596,7 @@ Arcanum.Simulation,Restart,,pending,
 Arcanum.Simulation,RightReleaseTailOf,,pending,
 Arcanum.Simulation,Rotation,,pending,
 Arcanum.Simulation,RunsOf,,pending,
+Arcanum.Simulation,SaidText,,exempt,reference
 Arcanum.Simulation,SameAction,,pending,
 Arcanum.Simulation,ScatterTiles,,pending,
 Arcanum.Simulation,SceneryFrame,,pending,
@@ -823,7 +824,7 @@ Arcanum.TerrainViewer,RouteQuickSaveOverWindow,,pending,
 Arcanum.TerrainViewer,RouteSkillKey,,exempt,host
 Arcanum.TerrainViewer,RunMapEnteredSteps,,pending,
 Arcanum.TerrainViewer,SayFollowerLine,,exempt,host
-Arcanum.TerrainViewer,SayTypedLine,,exempt,host
+Arcanum.TerrainViewer,SayOrder,,exempt,host
 Arcanum.TerrainViewer,SchematicSlotEntry,,pending,
 Arcanum.TerrainViewer,ScrollLimitDistance,,pending,
 Arcanum.TerrainViewer,SetNoteText,,exempt,host
