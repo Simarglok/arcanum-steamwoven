@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    /// <summary>ARC-UI-6769: the set holds the pressed face (the lamp lit) of the Zoom and Whole map buttons; a missing one would show the idle face without a word (<see cref="AreaKitFlatFaces.Face"/>).</summary>
+    /// <summary>The set holds the pressed face (the lamp lit) of the Zoom and Whole map buttons; a missing one would show the idle face without a word (<see cref="AreaKitFlatFaces.Face"/>).</summary>
     private static void RequireMapButtonsLit(string tag, AreaWorldMapArtView view, Action<bool, string> require)
     {
         var viewport = view.GetViewportRect().Size;
