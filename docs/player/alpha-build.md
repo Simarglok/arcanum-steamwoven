@@ -17,6 +17,10 @@ Every key and mouse control of the game, grouped by purpose, is in the repositor
 [Hotkeys](https://github.com/Simarglok/arcanum-steamwoven/blob/main/docs/player/hotkeys.md) (a web link, as this instruction is also copied
 beside the build). The sections below name only the keys of their own steps.
 
+A **gamepad** plays the game too, with an interface of its own that shows as soon as you use the pad and names its buttons at the lower edge of
+the screen; the mouse or a key brings the original interface back. It is new: its look is still plain, and nobody has played the whole game
+with it yet. The bug report (section 9) needs a keyboard.
+
 ## 1. Get the build
 
 The builds are published on GitHub, the newest first: [Releases](https://github.com/Simarglok/arcanum-steamwoven/releases). Take the
@@ -90,8 +94,8 @@ The Windows build is **not signed** (a code-signing certificate costs money), so
    block an unsigned app outright, with no "Run anyway" button. Smart App Control has no per-app exception; the build
    cannot start there unless you turn it off, which is your own decision for the whole PC.
 
-These steps follow Microsoft's documentation. The game has been started on one Windows 11 device, a handheld PC, where Windows asked about the
-unknown publisher once, at the first start. Smart App Control and other PCs have not been tried yet.
+These steps follow Microsoft's documentation. The game has been played on one Windows 11 device, a handheld PC, where Windows asked about the
+unknown publisher once, at the first start. How Smart App Control treats this build has not been reported yet.
 
 ## 4. Point the game at your Arcanum files
 
@@ -116,7 +120,7 @@ The launcher never asks for your Steam password. This route has not been tried w
 at the install folder GOG records in the registry (the GOG game key of Arcanum), then at `C:\GOG Games\Arcanum` (the
 offline installer's default) and `C:\Program Files (x86)\GOG Galaxy\Games\Arcanum` (GOG Galaxy's default). A game
 installed elsewhere is found through the registry; if it is not, press **Choose folder…** (page Game, **Game folder**) and pick the folder that holds
-`Arcanum.exe`. This detection has so far been tested only with synthetic folders, not on a Windows PC.
+`Arcanum.exe`. This detection has so far been tested only with synthetic folders; how it works on a real Windows PC has not been reported yet.
 
 **From GOG on a Mac**: GOG sells Arcanum for Windows only, so use one of these:
 

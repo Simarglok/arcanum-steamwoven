@@ -440,21 +440,19 @@ public sealed class AreaHeroRunsHostTests
     }
 
     [TestMethod]
-    public void ARunnersFirstWaypointKeepsItsGaitForTheQueuedWalksAndAFullStackRefusesTheNinthWaypoint()
+    public void ARunnersFirstWaypointKeepsItsGaitForTheQueuedWalksAndTheEighthWaypointIsRefused()
     {
         using var f = new Fixture();
         Assert.AreEqual(HeroWalkRunResult.Started, f.Host.Walk(Wp0, true));
         Assert.AreEqual(HeroWalkAppendResult.Appended, f.Host.AppendWalk(Wp1), "the finder takes a run of goal 4 for goal 3 (aliases)");
         Assert.IsTrue(f.Walk.Flags.HasFlag(GoalRunFlags.Running), "the gait is the run's");
         Assert.AreEqual(GoalType.MoveToTile, f.Walk.Bottom.Goal);
-        for (var i = 0; i < 6; i++) Assert.AreEqual(HeroWalkAppendResult.Appended, f.Host.AppendWalk(new CellCoord(110 + i, 100)));
-        Assert.AreEqual(8, f.Walk.Depth);
-        Assert.AreEqual(HeroWalkAppendResult.StackFull, f.Host.AppendWalk(new CellCoord(120, 100)), "the ninth is refused, not written past the stack");
-        Assert.AreEqual(8, f.Walk.Depth);
-        // A run of eight goals with goal 3 on top cannot push goal 5 or the turn: the engine's own guard ends the route.
-        f.Run(5000);
-        Assert.AreEqual(0, f.Session.QueryGoals().InUseCount);
-        Assert.AreEqual(0, f.Feet.Steps.Count, "the very first push of goal 5 or the turn found no free place: the hero never moved");
+        for (var i = 0; i < 5; i++) Assert.AreEqual(HeroWalkAppendResult.Appended, f.Host.AppendWalk(new CellCoord(110 + i, 100)));
+        Assert.AreEqual(7, f.Walk.Depth);
+        Assert.AreEqual(HeroWalkAppendResult.StackFull, f.Host.AppendWalk(new CellCoord(120, 100)), "one place stays free for the step or a door");
+        Assert.AreEqual(7, f.Walk.Depth);
+        f.Run(500);
+        Assert.IsTrue(f.Feet.Steps.Count > 0, "the full route walks");
     }
 
     [TestMethod]
@@ -1616,7 +1614,10 @@ public sealed class AreaHeroRunsHostTests
         f.Run(400);
         Assert.IsTrue(f.Host.Pickup("obj:2", run: false, noWalk: true));
         f.Run(400);
-        CollectionAssert.AreEqual(new[] { (GoalType.UseObject, "obj:1"), (GoalType.UseContainer, "obj:1"), (GoalType.PickupItem, "obj:2") }, f.Feet.NoWalkEnds);
+        Assert.IsTrue(f.Host.UseItem("item:1", "obj:1", run: false, noWalk: true));
+        f.Run(400);
+        Assert.IsNull(f.Host.ItemUseRun, "the item's run ended");
+        CollectionAssert.AreEqual(new[] { (GoalType.UseObject, "obj:1"), (GoalType.UseContainer, "obj:1"), (GoalType.PickupItem, "obj:2"), (GoalType.UseItem, "obj:1") }, f.Feet.NoWalkEnds);
         Assert.AreEqual(0, f.Feet.Steps.Count);
         Assert.AreEqual(0, f.Feet.Uses.Count + f.Feet.Pickups.Count);
         // Without Shift the same click walks and acts, and the viewer is told nothing.
@@ -1652,6 +1653,18 @@ public sealed class AreaHeroRunsHostTests
         f.Run(1500);
         Assert.IsNull(f.Host.AttackRun, "the Shift flag ended the walk");
         Assert.AreEqual(ends, f.Feet.TurnEnds, "a melee attack's walk");
+
+        // An item's walk (goal 39) goes by goals 8 and 61, a healing kit's, a skill in the original, by goal 5, which ends the order alone.
+        foreach (var skill in new[] { false, true })
+        {
+            f.Feet.TurnEnds = 0;
+            Assert.IsTrue(f.Host.UseItem("item:1", "obj:1", run: false, noWalk: false, skill));
+            f.Run(60);
+            f.Host.ApplyClickFlags(shift: true, nearOccupied: false);
+            f.Run(1500);
+            Assert.IsNull(f.Host.ItemUseRun, "the Shift flag ended the walk");
+            Assert.AreEqual(skill ? 0 : ends, f.Feet.TurnEnds, skill ? "a healing kit's walk" : "an item's walk");
+        }
     }
 
     // ARC-COMBAT-2560: a priority-4 run (the attempt spell 27) refuses the click's level-3 interrupt; the click's Shift then sets 0x100 on that run.

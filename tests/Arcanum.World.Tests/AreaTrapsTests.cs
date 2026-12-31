@@ -383,6 +383,29 @@ public sealed partial class AreaTrapsTests
     }
 
     [TestMethod]
+    public void A_notice_on_a_use_is_told_for_the_hero_and_his_companion_and_not_for_a_free_npc()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var effects = new Effects(Detect);
+            var rows = Enumerable.Range(1, 4).Select(i => Row(i, Scenery, i == 4 ? 700 : 30001)).ToArray();
+            var host = new AreaUseScriptHost(session, 1, rows, [], content);
+            List<string> told = [];
+            var traps = new AreaTraps(session, host, rows, _ => false, () => effects.Side) { Noticed = told.Add };
+            string[] Ids(params int[] at) => [.. at.Select(i => AreaUseScriptHost.EntityId(rows[i]))];
+
+            Assert.AreEqual(SessionTrapOutcome.Spotted, traps.Use(rows[0])!.Outcome);
+            CollectionAssert.AreEqual(Ids(0), told);
+            Assert.AreEqual(SessionTrapOutcome.Fired, traps.Use(rows[0])!.Outcome);
+            Assert.AreEqual(SessionTrapOutcome.Spotted, traps.UseNpc(rows[1], new("oid:companion", LedByPc: true, null))!.Outcome);
+            traps.UseNpc(rows[2], new("oid:npc", LedByPc: false, null));
+            traps.Use(rows[3]);
+            CollectionAssert.AreEqual(Ids(0, 1), told, "neither a trap that goes off, nor a free NPC, nor an ordinary script");
+        });
+    }
+
+    [TestMethod]
     public void The_detect_traps_flag_spots_a_trap_on_a_use_and_then_it_fires()
     {
         WithContent(content =>

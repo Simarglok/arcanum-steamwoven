@@ -646,7 +646,7 @@ Since ARC-AI-4169 both rule modes follow DN1-DN3. A free NPC's own keys for an a
 Rule: LK7 and LK9 (0x4AEB70, 0x463370): for an always locked portal the NPC without a PC leader skips its free pass and the party-key search runs
 with the holder = its direct NPC leader, else itself, plus that holder's follower tree. Ours since ARC-AI-4171 (both rule modes, original behaviour,
 no gameplay switch): the key items (field 0xBA) in the session lists of those holders, `GameSessionOwner.AttemptOpen(..., walkerEntity)`; key rings are
-not listed (the census found none on an NPC). A critter the hero leads searches the hero's list and follower tree since ARC-WORLD-5755 ([R5755-1](ARC-WORLD-5755.md)). Before: a free NPC had no keys (reconstruction slip).
+read too since ARC-WORLD-6249 (the census found none on an NPC at the start). A critter the hero leads searches the hero's list and follower tree since ARC-WORLD-5755 ([R5755-1](ARC-WORLD-5755.md)). Before: a free NPC had no keys (reconstruction slip).
 
 Census (`--lock-key-census`, opt-in local, retail module, numbers only, starting placement, one reader F1): 81 maps, 2107 placed portals, 108 always
 locked on 13 maps (32 with a key id, 19 distinct ids); 3792 NPCs, 64 hold a key item (65 items, 0 rings), all free; 11 free NPCs hold a key that fits an

@@ -1,6 +1,6 @@
 # [FR-ITEM-004](../items-economy.md#fr-item-004) — Keys, rings and item access actions
 
-Status: Partial — in the viewer
+Status: Implemented
 
 ## Implemented
 
@@ -20,7 +20,7 @@ A follower's key items open a door and a container for the hero and the whole pa
 
 ## Left
 
-A key ring is no item: it cannot be taken, and a key is never loose, given or dropped ([#6249](https://github.com/Simarglok/arcanum-steamwoven/issues/6249)). A filled ring in map data refuses its window's inventory; no installed map has one ([#6250](https://github.com/Simarglok/arcanum-steamwoven/issues/6250)).
+A filled ring in map data refuses its window's inventory; parked, no installed map has one ([#6250](https://github.com/Simarglok/arcanum-steamwoven/issues/6250)).
 
 The hero plays no lock-picking animation (no issue, FR-CHAR-019).
 
