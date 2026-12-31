@@ -26,7 +26,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.steamwoven_ui.controls import button_kit, hardware_kit, popup_kit, ring_kit, disc_kit, flat_button_kit, ring_button_kit, round_kit, small_kit  # noqa: E402
-from tools.steamwoven_ui.kit import census as census_mod, fixtures, kit_check  # noqa: E402
+from tools.steamwoven_ui.kit import census as census_mod, fixtures, kit_check, production_check  # noqa: E402
 from tools.steamwoven_ui.inventory import doll_rim, follower_plate, window_parts, parchment_kit  # noqa: E402
 from tools.steamwoven_ui.sheet import label_parts, sheet_parts, school_kit  # noqa: E402
 from tools.steamwoven_ui.shared import fit  # noqa: E402
@@ -44,7 +44,7 @@ MANIFEST = Path(__file__).resolve().parents[1] / "kit.json"
 # `magic-tech-penalty` (the audit #3144 looked them up by name and listed them as frameless), and its redraws are better than a rule's. Art numbers of the census.
 ICON_RULE_ARTS = frozenset({"350", "351", "475", "476", "614", "615", "672", "673", "678", "679", "680", "681", "682", "683", "684", "685", "686"})
 # ARC-UI-2486 (B-SCHEMATIC): the record pictures with a constructor ink layer (a Codex drawing through `schematic.py`, TRD "Schematic record constructor"). They are
-# `generated`: they come from a Codex drawing, whether accepted or not. Slice 1; arts 520 and 526 were refused and are not here; 510 was redrawn and accepted with slice 2 (#4494).
+# masters: every one is accepted by the owner and installed (ARC-UI-6869). Slice 1; arts 520 and 526 were refused and are not here; 510 was redrawn and accepted with slice 2 (#4494).
 # Slice 2 (ARC-UI-4240), accepted by the owner on 2026-12-26; arts 534, 540, 544 and 552 were refused by the picture service and are not here.
 # Slice 3 (ARC-UI-4241), accepted by the owner on 2026-12-27; arts 600, 618, 621, 622 and 659 were refused and are not here, 562 is blank, 592 is the picture of 513 (one part).
 # Slice 4 (ARC-UI-4242), accepted by the owner on 2026-12-27; 692 and 699 equal picture 598 pixel by pixel and take its layer (slice 3); 697, 701, 704 and 708 were refused and are not here.
@@ -743,7 +743,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
                             "HD frames at x4 of each original frame (ARC-UI-2485)")
         if batch == "B-SCHEMATIC" and SCHEMATIC_GENERATED_ARTS.intersection(part["source_arts"]):
             maker = "other-service" if SCHEMATIC_OTHER_SERVICE_ARTS.intersection(part["source_arts"]) else "codex"
-            part["provenance"], part["status"] = f"{maker}:schematic:{ident}", "generated"
+            part["provenance"], part["status"] = f"{maker}:schematic:{ident}", "master"
         if ident in SQUARE_HUD_PLATES:
             part["status"], part["provenance"] = "master", f"fit:{ident}"
             part["note"] = "the empty square plate: one Codex item (plate-square-hud), fitted to this part; the symbol, its states and the lit faces are made by rule (button_kit.py, ARC-UI-2482)"
@@ -945,6 +945,10 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = f"{STONE_SIGNS[base]}; the sign a shape with the original's own cells as even squares (rule E); opaque (stone_sign.py, ARC-UI-3356)"
         if base.replace("glyph.", "plate.", 1) in STONE_SIGNS and part["kind"] == "glyph":
             part["note"] = "EMPTY: the sign is in the plate (stone_sign.py, ARC-UI-3356); small_kit.py, so the size is open"
+    not_made = production_check.load(production_check.NOT_MADE)
+    for part in parts:  # ARC-UI-6869: no kit picture is made for these; a gap stays planned
+        if part["status"] == "planned" and not_made.get(part["id"], {}).get("verdict") in production_check.NOT_MADE_VERDICTS:
+            part["status"] = "not-made"
     parts.sort(key=lambda p: (kit_check.KINDS.index(p["kind"]), p["id"]))
     return {"schema": kit_check.SCHEMA,
             "windows": {w.ident: {"name": w.name, "anchor": classes[w.ident]} for w in windows},

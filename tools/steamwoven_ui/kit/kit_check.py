@@ -44,7 +44,7 @@ STRIP_ANCHORS = ("top-strip", "bottom-strip")
 CAP_ANCHORS = ("top-strip-left-end", "top-strip-right-end", "bottom-strip-left-end", "bottom-strip-right-end")
 ANCHORS = STRIP_ANCHORS + CAP_ANCHORS + ("window-edge", "zone", "composition", "world", "overlay", "cursor", "window", "none")
 STATES = ("idle", "hover", "pressed", "disabled")
-STATUSES = ("planned", "generated", "master", "baked")
+STATUSES = ("planned", "not-made", "generated", "master", "baked")  # not-made: no kit picture is made for it, the reason is its row in docs/ui/steamwoven-kit-not-made.tsv (production_check.py)
 FAMILIES = ("BOARD", "BD-A", "BD-B", "BD-C", "BD-D", "BD-E", "BD-F", "BD-G", "BD-H")
 BATCHES = ("B-BOARD", "BD-A", "BD-B", "BD-C", "BD-D", "BD-E", "BD-F", "BD-G", "BD-H", "B-HARDWARE", "B-BUTTONS", "B-GAUGES",
            "B-ICONS-SPELL", "B-ICONS", "B-SCHEMATIC", "B-CURSORS")
@@ -288,9 +288,9 @@ def _check_part(part: dict, where: str, known_windows: set[str], errors: list[st
     status, provenance = part.get("status"), part.get("provenance")
     if status not in STATUSES:
         errors.append(f"{where}: status must be one of {list(STATUSES)}")
-    elif status == "planned" and provenance is not None:
+    elif status in ("planned", "not-made") and provenance is not None:
         errors.append(f"{where}: a planned part has no provenance record yet")
-    elif status != "planned" and not (isinstance(provenance, str) and provenance):
+    elif status not in ("planned", "not-made") and not (isinstance(provenance, str) and provenance):
         errors.append(f"{where}: a {status} part needs its provenance record id (SWI-GEN-6)")
     if provenance is not None and not isinstance(provenance, str):
         errors.append(f"{where}: provenance must be a record id or null")
