@@ -11,8 +11,8 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
 
 1. **Checks and records.** Load the skill `arc-checks` (`.claude/skills/arc-checks/SKILL.md`) and do its sections "While you
    write" and "Before the review". Docs-only: `python3 -B tools/docs_check.py` is all.
-2. **Commit** named files, the task code first in the subject, on a branch named `ARC-TYPE-N-slug` (GitHub tests no other
-   name), and push: GitHub tests while the review reads.
+2. **Commit** named files, the task code first in the subject, on a branch named `ARC-TYPE-N-slug` (GitHub tests only names
+   that begin with `ARC-` or `arc-`), and push: GitHub tests while the review reads.
 3. **Review** of the exact base and head, by the [review model](../../../docs/workflow/tasks.md#review-model): in Orca one
    [review worker](../../../docs/workflow/orca.md#review-worker), else the `arc-reviewer` subagent. Repair the findings and send
    the new head to the same reviewer, also for an optional suggestion you took. A real defect or missing check you do not repair
@@ -29,7 +29,8 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    2. `git fetch origin main && git merge origin/main`; no conflict markers are left, and `git diff origin/main...HEAD --stat`
       lists only the task's files. Push.
    3. The section "The final head" of `arc-checks`, with `verify-pr` last.
-   4. A red check, or a change to the task's own diff: `./arcanum merge-turn return`, back to step 3, take it again.
+   4. A red check that is yours, or a change to the task's own diff: `./arcanum merge-turn return`, repair, review the changed
+      diff (step 3), take it again. The rerun of a run that was cut off keeps the turn.
 7. **Merge**, as a command of its own after you have read `SMOKE verify-pr PASS`; any edit since needs a new `verify-pr`:
    ```sh
    gh pr view P --json baseRefName,closingIssuesReferences      # base main, only your issue

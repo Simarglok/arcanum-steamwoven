@@ -18,7 +18,7 @@ section: `arc-finish` (a task that merges alone) or the joining worker (`arc-gro
 | Code in `src/`, `tests/` | build, own tests, guard tests | the same, and the smoke `--auto` selects |
 | A rule several callers share | also the whole test projects of the layers that call it, in one ticket, although GitHub runs them too | the same |
 | Client or smoke code | also the build of the tools project | the same |
-| What reads original data | also the data classes that read it | the same, `data-checks` (`verify-pr` does not ask for it) and your data classes it leaves out |
+| What reads original data | also the data classes that read it | the same, and your data classes again; the joining worker, and a change to a check or a rule `data-checks` covers, runs all of `data-checks` (`verify-pr` does not ask for it) |
 | The hero's walking or clicks on the world | also `--stages map` and the windowed self-test | the same, both again |
 | Camera, view, drawing | also the windowed self-test and the stage that shows it | the same |
 | A function `./arcanum oracle --help` lists | also `./arcanum oracle --function ADDR`; commit its receipts | the same |
@@ -97,14 +97,14 @@ Only after the review's PASS: any later edit, a comment too, makes the smoke sta
 
 | Command | Time | Good end |
 | --- | --- | --- |
-| `./arcanum smoke github-tests` | 5 to 10 min | `GITHUB-TESTS PASS <head>` |
+| `./arcanum smoke github-tests` | 7 to 10 min | `GITHUB-TESTS PASS <head>` |
 | `./arcanum smoke mac-tests` | 1 min | `LOCAL_DEV TESTS PASS` |
 | `./arcanum smoke pr --auto` | 5 to 15 min | `SMOKE PASS` |
 | `./arcanum smoke data-checks` | 3 to 14 min | `DATA-CHECKS PASS` |
 | `./arcanum smoke verify-pr` | seconds, runs nothing | `SMOKE verify-pr PASS` |
 
 GitHub runs the root, viewer and tooling tests, the headless self-test and `docs_check` for each push of a branch named
-`ARC-...`: do not repeat them on the Mac. Only when it gives [no answer](../../../docs/workflow/toolchain.md#tests-on-github-arc-dev-5855):
+`ARC-...` or `arc-...`: do not repeat them on the Mac. Only when it gives [no answer](../../../docs/workflow/toolchain.md#tests-on-github-arc-dev-5855):
 `./arcanum smoke root-tests`, `viewer-tests`, `tooling-tests` and `self-test --headless`. The first two rows may run beside the smoke.
 
 ## Read the result
@@ -112,9 +112,11 @@ GitHub runs the root, viewer and tooling tests, the headless self-test and `docs
 - **Green that is none.** `PASS exit=0` says only that the command ended well. Open the log your own run named (never the newest
   file, other lanes write there too) and read the numbers of passed and skipped tests: a filter that matches nothing passes, a
   skipped data test proves nothing. After you edited a smoke step, find its own PASS line. A background task's exit code is that of its last command.
-- **Red.** Read the first error in the log. `known on main, not this PR` is not yours: name it in the PR. Everything else is, until
+- **Red.** Read the first error in the log. `known on main, not this PR` and a stage in the line
+  `SMOKE red on main since SHA, #N` are not yours: name them with the issue in the PR, without a run on main. Everything else is, until
   the same check is red on a clean `origin/main`; then name it and [file it](../../../docs/workflow/tasks.md#backlog-in-github-issues).
 - **Red by the dice.** The dice of a smoke are fixed for a head: a rerun rolls the same. Repair the stage. A quest scenario that
   turned red after a correct change: [try other seeds](../../../docs/workflow/quest-scenarios.md) on main and on your branch.
-- **Rerun once** only what was cut off (sleep, timeout, `cancelled`) or [named as a crash of the engine](../../../docs/workflow/pitfalls.md#runs-and-their-results).
+- **Rerun once** only what was cut off (sleep, timeout, `cancelled`) or has a cause outside of the change that
+  [pitfalls](../../../docs/workflow/pitfalls.md#runs-and-their-results) names: a crash of the engine, the original game running, a connected gamepad.
 - **Report** each check with its command, its commit and its result, and what you did not run and why.

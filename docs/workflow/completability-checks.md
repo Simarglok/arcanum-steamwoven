@@ -43,7 +43,7 @@ one `dotnet` place of the launch queue: one build, then three test processes and
 - **Host errors.** Each error of a host the session caught and went on from in these tests prints `DATA-CHECKS HOST-ERROR xN ...` with its place, first message and one test. It is a warning and never fails the run
   ([log watchdog](toolchain.md#log-watchdog-arc-dev-4150)).
 - **Place: `./arcanum daily`** ([daily package build](packaging.md#daily-package-build-arc-dev-062)), not the merge gate. Measured on 2026-12-24 with other
-  lanes' runs beside it: the whole command, with an up-to-date build, takes about 3 minutes (2:33 to 3:08; 3:03 with the lane of the area inputs). A
+  lanes' runs beside it: the whole command, with an up-to-date build, takes about 3 minutes (2:33 to 3:08; 3:03 with the lane of the area inputs); on 2026-12-31, with more scenarios, 3 to 14. A
   merge gate may add at most about two minutes to a PR, and the zones these checks cover (Data, Scripting, Session, World and Presentation) are touched by nearly every code PR. The three generated
   checks alone would fit, but they stay with the scenarios: one command, one verdict and one known list. A PR that changes a check, or a rule one of them covers, runs that class or the whole command by hand.
 

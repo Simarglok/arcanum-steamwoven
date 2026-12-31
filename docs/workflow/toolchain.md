@@ -1872,7 +1872,7 @@ so a docs-only PR cannot change a block alone; `tools.local_dev.test_daily` hold
 
 Owner decision 2026-12-25 ([decisions](../architecture/decisions.md)): what GitHub can test, GitHub tests for a merge, after a trial with faults made on
 purpose (its table is in the PR of [#5855](https://github.com/Simarglok/arcanum-steamwoven/issues/5855)). `.github/workflows/tests.yml` runs on GitHub's own
-machines for every push to `main` and to a task branch (`ARC-*`, `arc-*`), `ubuntu-latest`, in four parallel jobs, 3 to 5 minutes together:
+machines for every push to `main` and to a task branch (`ARC-*`, `arc-*`), `ubuntu-latest`, in four parallel jobs, 7 to 10 minutes together (16 runs of 2026-12-31):
 
 | Job | Check of `verify-pr` | What it runs |
 | --- | --- | --- |

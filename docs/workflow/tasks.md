@@ -254,10 +254,8 @@ the cost.
 
 ### Review model
 
-Every independent review and re-review runs on Claude Opus until the owner says otherwise. Owner decision 2026-12-26,
-relayed by the coordinator, word for word: "Давай пока не тратить лимиты Codex на ревью, заменим на Claude по общим
-правилам fallback" ("Let us not spend the Codex limits on reviews for now; replace it with Claude by the general fallback
-rules"). It amends the decisions of 2026-12-12 (ARC-DEV-4576) and 2026-12-22 (ARC-DEV-5348):
+Every independent review and re-review runs on Claude Opus until the owner says otherwise
+([owner decision 2026-12-26](../architecture/decisions.md)):
 
 - Effort `low`; effort `medium` for a diff over about 800 changed lines, or one that changes original-game
   mechanics, the save schema or threading.

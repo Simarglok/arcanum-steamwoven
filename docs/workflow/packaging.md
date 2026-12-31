@@ -397,8 +397,8 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    because the owner played, a stop) leaves it to the day after. It uploads nothing while the owner plays. A package held because the owner played is
    published by the run that installs it.
 
-**Schedule** (ARC-DEV-3784). The repository starts nothing; the owner's launchd agent runs the daily at 03:00 from its
-own fresh worktree of `origin/main` under `caffeinate`, and logs to `~/Library/Logs/arcanum-daily.log`. Print it from an
+**Schedule** (ARC-DEV-3784). The repository starts nothing; the owner's launchd agent runs the daily at 03:00 (it has the launch queue until about
+04:45, so other sessions queue nothing then) from its own fresh worktree of `origin/main` under `caffeinate`, and logs to `~/Library/Logs/arcanum-daily.log`. Print it from an
 up-to-date checkout in a plain terminal (the agent keeps that shell's `PATH`) into a temporary file, so that a failed print
 leaves the installed plist as it was, and load it:
 

@@ -10,7 +10,7 @@ and merges ([groups and stacks](../../../docs/workflow/tasks.md#groups-and-stack
 `smoke pr --auto`, `smoke data-checks`, `smoke mac-tests` or `smoke verify-pr`, take no merge turn and open no PR.
 A task that merges alone: `arc-finish`.
 
-1. **Branch name.** `git branch --show-current` begins with `ARC-`, without a `Simarglok/` prefix: GitHub tests no other name.
+1. **Branch name.** `git branch --show-current` begins with `ARC-` or `arc-`, without a `Simarglok/` prefix: GitHub tests no other name.
    Rename before the first push: `git branch -m ARC-TYPE-N-slug`.
 2. **Checks.** Load the skill `arc-checks` (`.claude/skills/arc-checks/SKILL.md`) and do its sections "While you write" and
    "Before the review". Its "How to run" holds the hours of the night build and how to wait. What you leave out there, the
@@ -25,7 +25,7 @@ A task that merges alone: `arc-finish`.
 6. **Findings.** Repair them, run the tests they touch and the guard tests again, commit, push, and send the new head to the same
    review worker, also for an optional suggestion you took. A real defect or missing check you do not repair becomes an
    [issue](../../../docs/workflow/tasks.md#backlog-in-github-issues) with its parent epic.
-7. **GitHub's result** for exactly the last head, 5 to 10 minutes, one blocking command:
+7. **GitHub's result** for exactly the last head, 7 to 10 minutes, one blocking command:
    ```sh
    ./arcanum smoke github-tests     # GITHUB-TESTS PASS <head>
    ```
