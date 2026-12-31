@@ -809,6 +809,7 @@ public partial class ViewerToolsApp
         AreaAiHostNow();
         // Asked before the frames of the drawing, in which the companion may start to walk to the hero.
         var marked = TownFollowerLocations();
+        view.Redraw();
         await draw();
         require(marked.SequenceEqual([first.Cell, second.Cell]), $"both have a marker where they stand: {string.Join(" ", marked)}, expected {first.Cell} {second.Cell}");
         foreach (var (entity, _, _) in new[] { second, first }) require(session.LeaveParty(session.Version, entity, new PartyLeave(Force: true)).Disposition == GameSessionDisposition.Changed, "the NPC leaves");
