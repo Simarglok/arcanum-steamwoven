@@ -33,16 +33,19 @@ LISTS = "tidy-lists"
 LIST_HEAD = "path\tbytes\tsha256\twhy\n"
 BATCHES = ("outbox", "inbox", "codex-work")  # judged in this order: of equal files the first one stays
 SWEEP_RULES = ("R4", "R5", "R8")
-TASK = re.compile(r"ARC-[A-Z]+-(\d{4,})(?:-[A-Za-z0-9]+)?")
+TASK = re.compile(r"ARC-[A-Z]+-(\d{4,})")
 CODE = re.compile(r"(?<![A-Za-z0-9])ARC-[A-Z]+-(\d{4,})(?![A-Za-z0-9])", re.IGNORECASE)
 BARE = re.compile(r"(?<![A-Za-z0-9])\d{4,}(?![A-Za-z0-9])")
+# Numbers that are an issue only with a task code before them: a date in the name, a year, a picture or screen size.
+DATE = re.compile(r"(?<!\d)20\d\d[-_.]\d\d(?:[-_.]\d\d)?(?!\d)")
+NO_ISSUES = {*range(2020, 2040), 1024, 1080, 1152, 1200, 1280, 1366, 1440, 1536, 1600, 1680, 1920, 2048, 2160, 2560, 3072, 3200, 3440, 3840, 4096}
 JUNK = ".DS_Store"
 RUN_LOG = re.compile(r"(?:prompt|stderr)-.+\.txt|events-.+\.jsonl|result-.+\.json|summary\.json")  # codex_batch.py, in every run folder
 RECORD = re.compile(r".+\.provenance(?:\..+)?\.json")
 # What item_batch.py draws from the game's own files alone; `ORIGINAL 2` is the second item of a sheet.
 GAME_SLOT = re.compile(r"(?:ORIGINAL|SOFT|WORN|INVENTORY|SCHEMATIC-ITEM|GROUND|RECORD)(?: \d+)?")
-# T1: captures, renders and variants (the project's tools write PNG), logs and measured numbers
-WORK_DRAFTS = {".png", ".log", ".txt", ".json", ".jsonl", ".tsv", ".csv", ".pyc"}
+# T1 in work/: captures, renders and variants (the project's tools write PNG), logs and measured numbers. A text of another name may be somebody's notes.
+WORK_DRAFT = re.compile(r".+\.(?:png|log|jsonl|pyc)|(?:.*[-_.])?(?:log|stdout|stderr|metrics|numbers|measured?|measurements|sizes|hashes)(?:[-_.0-9].*)?\.(?:json|txt|tsv|csv)", re.IGNORECASE)
 OPEN_FILES_AGE = 5.0  # seconds one answer of lsof is used during a deletion
 Stamp = tuple[int, int, int]
 
@@ -94,12 +97,13 @@ class Going:
     sha256: str
     why: str
     kept_by: Path | None = None
+    last: bool = False  # it describes the other files, so it goes only when all of them went
 
 
 @dataclass
 class Place:
     rel: str  # below local/
-    task: str
+    issues: tuple[int, ...] = ()  # all of them must be closed
     refused: list[str] = field(default_factory=list)  # nothing of it goes
     goes: dict[str, Going] = field(default_factory=dict)
     stays: dict[str, str] = field(default_factory=dict)
@@ -124,10 +128,10 @@ class Survey:
 def owners(name: str, issues: dict[int, local_sweep.Issue]) -> tuple[set[int], set[int]]:
     """(the issues whose folder this is, further issues that hold it back) by its name.
 
-    A task code decides. Without one a number that stands alone counts when there is such an issue. Every other number of an
+    A task code decides. Without one a number that stands alone counts when there is such an issue and it is no date, year or usual size. Every other number of an
     issue, also one grown together with letters (`i9138b` is an item), makes nobody the owner but holds the folder while that issue is open."""
     codes = {int(number) for number in CODE.findall(name)}
-    mine = codes or {int(number) for number in BARE.findall(name) if int(number) in issues}
+    mine = codes or {int(number) for number in BARE.findall(DATE.sub("", name)) if int(number) in issues and int(number) not in NO_ISSUES}
     every = {int(number) for number in local_sweep.ISSUE_IN_NAME.findall(name)}
     return mine, {number for number in every - mine if number in issues and issues[number].open}
 
@@ -177,8 +181,9 @@ class Search:
                     kept.append((rel, "a copy of the kit goes by ./arcanum tidy --kit-copies"))
                 else:
                     kept.append((rel, "no rule of this command covers it"))
-        if (final := self.local / UI / "archive" / self.task / "final").is_dir():
-            kept.append((final.relative_to(self.local).as_posix(), "the owner's record (R3)"))
+        for name in local_sweep._names(self.local / UI / "archive"):
+            if self.number in owners(name, self.world.issues)[0] and (self.local / UI / "archive" / name / "final").is_dir():
+                kept.append((f"{UI}/archive/{name}/final", "the owner's record (R3)"))
         return kept
 
 
@@ -217,10 +222,10 @@ class Judge:
                 return ""
         return "the image registry lists it here, and no archive file has its content"
 
-    def place(self, rel: str, task: str) -> Place:
+    def place(self, rel: str, issues: tuple[int, ...]) -> Place:
         """The files of a folder; the caller has the reasons why all of it stays."""
         root = self.search.local / rel
-        place = Place(rel, task)
+        place = Place(rel, issues)
         files: dict[str, Path] = {}
         def fail(error: OSError) -> None:
             place.refused.append(f"cannot be read ({error.strerror})")
@@ -245,6 +250,8 @@ class Judge:
         for name in place.goes:
             if reason := self._registered(f"{rel}/{name}", plain[name]):
                 place.stays[name] = reason
+        if any(name not in place.goes or not place.goes[name].last for name in place.stays):
+            place.stays |= {name: "describes the files that stay" for name, item in place.goes.items() if item.last and name not in place.stays}
         for name in place.stays:
             place.goes.pop(name, None)
             if name in plain:
@@ -270,7 +277,7 @@ class Judge:
                 place.goes[name] = Going(stamps[name], digest, "of a candidate set whose accepted pictures are kept (T1)")
             elif self._proven(place, name, digest, stamps[name]):
                 continue
-            elif Path(name).suffix.lower() in WORK_DRAFTS or Path(name).name == JUNK:
+            elif WORK_DRAFT.fullmatch(Path(name).name) or Path(name).name == JUNK:
                 place.goes[name] = Going(stamps[name], digest, "a capture, render or log of the task (T1)")
                 single += name.lower().endswith(".png")
             else:
@@ -318,7 +325,6 @@ class Judge:
         if self._refusal_kept(batch):
             place.refused.append("a record in outbox/ says that a picture of it was refused or failed, or does not say how it ended: it is repeated from here")
         drawn, texts, known = self._batch(batch)
-        described = []
         for name, digest in files.items():
             if Path(name).name == JUNK:
                 place.goes[name] = Going(stamps[name], digest, "a file of the Finder")
@@ -327,14 +333,9 @@ class Judge:
                 if not place.refused:
                     self.redrawn.add(digest)
             elif known and (name in ("batch.json", "layout.json") or texts.get(name) == digest):
-                described.append(name)
+                place.goes[name] = Going(stamps[name], digest, "item_batch.py writes it again", last=True)
             elif not self._proven(place, name, digest, stamps[name]):
                 self._unproven(place, name, digest)
-        for name in described:  # they describe the pictures, so they go last
-            if place.stays:
-                place.stays[name] = "describes the files that stay"
-            else:
-                place.goes[name] = Going(stamps[name], files[name], "item_batch.py writes it again")
 
     def _codex_work(self, place: Place, files: dict[str, str], stamps: dict[str, Stamp]) -> None:
         for name, digest in files.items():
@@ -403,12 +404,19 @@ def _whole(search: Search, rel: str, issues: tuple[int, ...], tracked: str) -> l
     if named := local_sweep.named_by(_item(rel, issues), search.world, tracked, workspaces=not work):
         reasons.append(named)
     if work:
-        name = rel.rpartition("/")[2]
-        task = name if (search.local / UI / "archive" / name).is_dir() else search.task
-        reasons += tidy.work_refusals(search.main, search.local / rel, task)[0]
+        try:
+            reasons += _work_rules(search, rel)[0]
+        except OSError as error:
+            reasons.append(f"cannot be read ({error.strerror})")
     if search.registry is None and (search.local / UI / "archive/registry.jsonl").exists():
         reasons.append("the image registry cannot be read")
     return reasons
+
+
+def _work_rules(search: Search, rel: str) -> tuple[list[str], list[str]]:
+    """What T1 says of a work folder; `work/<TASK>-idol` has the archive folder of its own name, else its task's."""
+    name = rel.rpartition("/")[2]
+    return tidy.work_refusals(search.main, search.local / rel, name if (search.local / UI / "archive" / name).is_dir() else search.task)
 
 
 def _item(rel: str, issues: tuple[int, ...]) -> local_sweep.Item:
@@ -434,18 +442,22 @@ def survey(search: Search, rules: local_audit.Rules) -> Survey:
     judge = Judge(search, [move.item.rel for move in found.sweep.moves])
     held = search.world.open_paths()
     whole = {rel: _whole(search, rel, issues, tracked) for rel, issues in owned}
-    for rel, _ in sorted(owned, key=lambda pair: [f"{UI}/outbox", f"{UI}/inbox", f"{UI}/codex-work", f"{UI}/work", PACK_OUT].index(pair[0].rpartition("/")[0])):
+    for rel, issues in sorted(owned, key=lambda pair: [f"{UI}/outbox", f"{UI}/inbox", f"{UI}/codex-work", f"{UI}/work", PACK_OUT].index(pair[0].rpartition("/")[0])):
         root = search.local / rel
         if not local_sweep._plain(search.local, rel) or not root.is_dir():
-            found.places.append(Place(rel, search.task, whole[rel]))
+            found.places.append(Place(rel, issues, whole[rel]))
             continue
-        place = judge.place(rel, search.task)
+        place = judge.place(rel, issues)
         place.refused = whole[rel] + place.refused
         if busy := _open_file(root, held):
             place.refused.append(busy)
         if rel.startswith(f"{UI}/work/") and not place.refused:
-            place.notes = tidy.work_refusals(search.main, root, search.task)[1] + place.notes
+            place.notes = _work_rules(search, rel)[1] + place.notes
         found.places.append(place)
+    if any(tidy.candidate_sets(search.local / place.rel) for place in found.places if place.goes and not place.refused and place.rel.startswith(f"{UI}/work/")):
+        waiting = [move for move in found.sweep.moves if move.item.rule == "R4"]  # these drafts may be what proves a set
+        found.kept += [(move.item.rel, "R4 lets it go in the next run: this one removes a candidate set, which the archive may prove") for move in waiting]
+        found.sweep.moves = [move for move in found.sweep.moves if move not in waiting]
     handled = {rel for rel, _ in owned} | {rel for rel, _ in found.kept}
     handled |= {move.item.rel for move in found.sweep.moves} | {rel for rel, _, _ in found.sweep.refused + found.sweep.later}
     found.kept += search.by_other_rules(handled)
@@ -469,19 +481,39 @@ class _OpenFiles:
 def _changed(root: Path, name: str, item: Going) -> str:
     """Why a judged file does not go after all; '' when it is what was judged and its copy is still there."""
     path = root / name
-    if not local_sweep._plain(root, name) or _stamp(path) != item.stamp or tidy._sha256(path) != item.sha256:
-        return "changed since it was judged"
-    if item.kept_by is not None:
-        kept = _stamp(item.kept_by)
-        if kept is None or kept[1] != item.stamp[1] or tidy._sha256(item.kept_by) != item.sha256:
-            return "the copy that keeps its content is gone or changed"
+    try:
+        if not local_sweep._plain(root, name) or _stamp(path) != item.stamp or tidy._sha256(path) != item.sha256:
+            return "changed since it was judged"
+        if item.kept_by is not None:
+            kept = _stamp(item.kept_by)
+            if kept is None or kept[1] != item.stamp[1] or tidy._sha256(item.kept_by) != item.sha256:
+                return "the copy that keeps its content is gone or changed"
+    except OSError as error:
+        return f"it or its copy cannot be read ({error.strerror})"
     return ""
 
 
-def _delete(search: Search, place: Place, tracked: str, issues: tuple[int, ...], listing: int, open_files: _OpenFiles) -> tuple[int, int, list[str]]:
+def _unlink(path: Path, row: str, listing: int) -> None:
+    """Row first, file second, and no stop request between them: no file goes that the list does not name."""
+    with local_sweep._uninterrupted():
+        length = os.fstat(listing).st_size
+        try:
+            local_sweep._add_row(listing, row)
+        except OSError as error:
+            with contextlib.suppress(OSError):
+                os.ftruncate(listing, length)
+            raise tidy.TidyError(f"the list of removed files cannot be written ({error.strerror}): stopped, {path.name} stays; run the command again") from error
+        try:
+            path.unlink()
+        except OSError:
+            os.ftruncate(listing, length)
+            raise
+
+
+def _delete(search: Search, place: Place, tracked: str, listing: int, open_files: _OpenFiles) -> tuple[int, int, list[str]]:
     """(files removed, bytes, what went wrong). The folder is judged again first; a file that came since stays, and so does its folder."""
     root = search.local / place.rel
-    again = _whole(search, place.rel, issues, tracked)
+    again = _whole(search, place.rel, place.issues, tracked)
     if busy := _open_file(root, search.world.open_paths()):
         again.append(busy)
     if not again and place.rel.startswith(PACK_OUT + "/"):  # all or nothing
@@ -489,34 +521,34 @@ def _delete(search: Search, place: Place, tracked: str, issues: tuple[int, ...],
     if again:
         return 0, 0, [f"kept local/{place.rel}, just before the removal: {reason}" for reason in again]
     count, freed, problems = 0, 0, []
-    for name, item in place.goes.items():
+    for name, item in sorted(place.goes.items(), key=lambda pair: pair[1].last):
         path = root / name
         try:
-            reason = open_files.reason(path) or _changed(root, name, item)
+            reason = "it describes a file that stays" if item.last and problems else open_files.reason(path) or _changed(root, name, item)
             if reason:
                 problems.append(f"kept local/{place.rel}/{name}: {reason}")
                 continue
-            path.unlink()
+            _unlink(path, "\t".join(map(local_sweep._cell, [f"local/{place.rel}/{name}", str(item.stamp[1]), item.sha256, item.why])) + "\n", listing)
         except OSError as error:
             problems.append(f"FAILED local/{place.rel}/{name}: {error.strerror}")
             continue
         count, freed = count + 1, freed + item.stamp[1]
-        local_sweep._add_row(listing, "\t".join(map(local_sweep._cell, [f"local/{place.rel}/{name}", str(item.stamp[1]), item.sha256, item.why])) + "\n")
     for base, _, _ in os.walk(root, topdown=False):
         with contextlib.suppress(OSError):  # not empty
             os.rmdir(base)
     return count, freed, problems
 
 
-def _forget_rows(search: Search) -> list[str]:
-    """Drops the registry rows of batch files that are gone and that the archive holds, also those a stopped run left; returns what it could not do."""
+def _forget_rows(search: Search) -> tuple[list[str], bool]:
+    """Drops the registry rows of batch files that are gone and that the archive holds, also those a stopped run left: (report lines, did it fail).
+    A row that is final, or whose content the archive lacks, was not left by this command: it is told and stays."""
     archive = search.local / UI / "archive"
     gone = [row for rows in search.rows.values() for row in rows if row["file"].split("/")[0] in BATCHES and not image_archive.is_quarantined(row)
             and search.number in owners(row["file"].split("/")[1], search.world.issues)[0] | search.batch_owners.get(row["file"].split("/")[1].casefold(), set())
             and not os.path.lexists(search.local / UI / row["file"])]
     if not gone:
-        return []
-    problems: list[str] = []
+        return [], False
+    lines: list[str] = []
     try:
         with image_archive.writing(archive) as registry:
             for task in sorted({row["task"] for row in gone}):
@@ -527,12 +559,12 @@ def _forget_rows(search: Search) -> list[str]:
                             image_archive.plan_forget(registry, task, [row["file"]], pipeline=True)
                             names.append(row["file"])
                         except (KeyError, ValueError) as error:
-                            problems.append(f"the registry row stays: {error.args[0]}")
+                            lines.append(f"the registry row of a file that is gone stays: {error.args[0]}")
                 if names:
                     image_archive.forget(registry, task, names, pipeline=True)
     except (OSError, ValueError, KeyError, TypeError) as error:
-        problems.append(f"FAILED to drop the registry rows of the removed files ({type(error).__name__}): run the command again")
-    return problems
+        return [*lines, f"FAILED to drop the registry rows of the removed files ({type(error).__name__}): run the command again"], True
+    return lines, False
 
 
 def _apply(search: Search, found: Survey) -> tuple[int, int, list[str], bool]:
@@ -542,8 +574,7 @@ def _apply(search: Search, found: Survey) -> tuple[int, int, list[str], bool]:
         raise tidy.TidyError(f"local/{LISTS} is a link")
     lists.mkdir(exist_ok=True)
     going = [place for place in found.places if place.goes and not place.refused]
-    issues = dict(search.owned()[0])
-    tracked = search.world.tracked({needle for place in going for needle in _item(place.rel, issues[place.rel]).needles})
+    tracked = search.world.tracked({needle for place in going for needle in _item(place.rel, place.issues).needles})
     count, freed, lines, wrong = 0, 0, [], False
     with (lists / ".lock").open("a") as lock:
         try:
@@ -558,17 +589,17 @@ def _apply(search: Search, found: Survey) -> tuple[int, int, list[str], bool]:
                     local_sweep._add_row(listing, LIST_HEAD)
                 open_files = _OpenFiles(search.world.open_paths)
                 for place in going:
-                    done, size, problems = _delete(search, place, tracked, issues[place.rel], listing, open_files)
+                    done, size, problems = _delete(search, place, tracked, listing, open_files)
                     count, freed, wrong = count + done, freed + size, wrong or bool(problems)
                     lines += problems
             finally:
                 os.close(listing)
             lines.append(f"the list of the removed files: local/{LISTS}/{name}")
-        problems = _forget_rows(search)
-        lines, wrong = lines + problems, wrong or bool(problems)
+        more, failed = _forget_rows(search)
+        lines, wrong = lines + more, wrong or failed
         if found.sweep.moves:
-            moved, failed = local_sweep.move(search.main, found.sweep, search.world, search.now)
-            lines, wrong = lines + moved, wrong or bool(failed)
+            moved, broken = local_sweep.move(search.main, found.sweep, search.world, search.now)
+            lines, wrong = lines + moved, wrong or bool(broken)
     return count, freed, lines, wrong
 
 
@@ -615,7 +646,7 @@ def tidy_task(start: Path, task: str, apply: bool, strict: bool = False, *, worl
               packs: Path = hd_pack.DEFAULT_INSTALLED.parent, backups: Path = hd_pack.DEFAULT_BACKUPS, rules: local_audit.Rules | None = None) -> tuple[int, list[str]]:
     """(exit code, lines). 1: something went wrong during --apply, or with --strict a folder of work/ was refused. 2: no task code."""
     if not TASK.fullmatch(task):
-        return 2, [f"REFUSED: {task!r} is no task code with an issue number (ARC-UI-1234)"]
+        return 2, [f"REFUSED: {task!r} is no plain task code with an issue number (ARC-UI-1234, without an ending: the command takes all folders of the issue)"]
     root = tidy.worktree_root(start)
     main = tidy.main_checkout_of(root)
     if (main / "local").is_symlink():

@@ -108,10 +108,11 @@ class CleanupCase(unittest.TestCase):
 
 class WhoseFolderTests(CleanupCase):
     def test_owners_by_name(self):
-        self.issues |= {9138: Issue(True, 0, "2026-12-20")}
+        self.issues |= {9138: Issue(True, 0, "2026-12-20"), 2026: self.issues[NUMBER], 2048: self.issues[NUMBER]}
         cases = {"ARC-UI-7001": ({7001}, set()), "ARC-UI-7001-i7002b": ({7001}, set()), "arc-ui-7001-f": ({7001}, set()), "interface-items-7001": ({7001}, set()),
                  "ARC-UI-7001-ARC-DEV-7002": ({7001, 7002}, set()), "7001-7002": ({7001, 7002}, set()), "ARC-UI-7001-i9138b": ({7001}, {9138}), "ARC-UI-7001-9138": ({7001}, {9138}),
-                 "i7001b": (set(), set()), "statue-9999": (set(), set()), "fonts-20270011": (set(), set()), "ARC-UI-70010": ({70010}, set())}
+                 "i7001b": (set(), set()), "statue-9999": (set(), set()), "fonts-20270011": (set(), set()), "ARC-UI-70010": ({70010}, set()),
+                 "captures-2026-12-25": (set(), set()), "look-2048": (set(), set()), "ARC-UI-2048-a": ({2048}, set()), "7001-2026-12-25": ({7001}, set())}
         self.assertEqual(cases, {name: task_cleanup.owners(name, self.issues) for name in cases})
 
     def test_a_folder_of_two_tasks_waits_for_both(self):
@@ -128,6 +129,13 @@ class WhoseFolderTests(CleanupCase):
         self.register(("pipeline", f"ARC-UI-{OTHER}", f"outbox/{TASK}-a/a.png", "intermediate"))
         self.issues[OTHER] = Issue(True, 0, "2026-12-20")
         self.refused(f"{UI}/codex-work/{TASK}-a", f"#{OTHER} is open")
+
+    def test_a_date_makes_nobody_the_owner(self):
+        self.issues[2026] = self.issues[NUMBER]
+        path = self.put(f"{UI}/work/captures-2026-12-25/a.log")
+        code, text = self.clean(True, task="ARC-UI-" + "2026")
+        self.assertEqual((0, True), (code, path.is_file()))
+        self.assertIn(f"keep local/{UI}/work/captures-2026-12-25", text)
 
     def test_an_unclear_folder_is_named_and_stays(self):
         self.put(f"{UI}/codex-work/x7001b/r/summary.json")
@@ -151,7 +159,7 @@ class WhoseFolderTests(CleanupCase):
 
     def test_names_that_are_no_task_code(self):
         self.put(f"{UI}/work/item-pictures/a.log")
-        for name in ("item-pictures", "../x", "ARC-UI-1", "7001", ""):
+        for name in ("item-pictures", "../x", "ARC-UI-1", "7001", "", "ARC-UI-7001-a"):
             self.assertEqual(2, self.clean(True, task=name)[0])
         self.assertTrue((self.local / UI / "work/item-pictures/a.log").is_file())
 
@@ -212,6 +220,27 @@ class BatchTests(CleanupCase):
         self.assertEqual(set(), self.removed())
         self.assertIn(f"stays refs/i/original.png: {NOWHERE}", self.report[1])
         self.assertIn("stay 3 files: describes the files that stay", self.report[1])
+
+    def test_the_lists_stay_with_a_picture_the_registry_holds(self):
+        inbox = self.item_batch()
+        self.put(f"{UI}/archive/registry.jsonl", json.dumps({"location": "pipeline", "task": TASK, "file": f"inbox/{TASK}-a/originals/i.png", "status": "intermediate", "sha256": sha("originals/i.png")}) + "\n")
+        self.assertEqual({f"{inbox}/refs/i/original.png"}, self.removed())
+        self.assertIn("stay 3 files: describes the files that stay", self.report[1])
+
+    def test_the_lists_stay_with_a_picture_that_changed_at_the_last_moment(self):
+        inbox = self.item_batch()
+        apply = task_cleanup._apply
+        with mock.patch.object(task_cleanup, "_apply", lambda *arguments: (self.put(f"{inbox}/originals/i.png", "new"), apply(*arguments))[1]):
+            self.assertEqual({f"{inbox}/refs/i/original.png"}, self.removed())
+        self.assertEqual(1, self.report[0])
+
+    def test_a_row_this_command_did_not_leave_is_told_and_no_failure(self):
+        path = self.put(f"{UI}/outbox/{TASK}-a/a.png", "a")
+        self.register(("pipeline", TASK, f"outbox/{TASK}-a/a.png", "final"))
+        path.unlink()
+        code, text = self.clean(True)
+        self.assertEqual((0, {f"outbox/{TASK}-a/a.png"}), (code, self.rows()))
+        self.assertIn("the registry row of a file that is gone stays", text)
 
     def test_the_inbox_of_a_refused_picture_stays(self):
         for outcome in ("refused", "failed"):
@@ -293,13 +322,26 @@ class WorkTests(CleanupCase):
         self.put(f"{UI}/archive/{TASK}/composite/a.png", "a")
         for name in ("cap1/shot.png", "run.log", "metrics.json"):
             self.put(f"{self.WORK}/{name}", name)
-        for name in ("make.py", "photo.jpg", "notes.md"):
+        for name in ("make.py", "photo.jpg", "notes.md", "notes.v1.json", "chosen.v2.json", "prompt.txt", "todo.txt", "a.provenance.json", "catalog.txt"):
             self.put(f"{self.WORK}/{name}", name)
         self.put(f"{UI}/work/{TASK}-idol/look.log")
         self.assertEqual({f"{self.WORK}/{name}" for name in ("cap1/shot.png", "run.log", "metrics.json")} | {f"{UI}/work/{TASK}-idol/look.log"}, self.removed(strict=True))
         self.assertEqual(0, self.report[0])
-        self.assertIn(f"stays photo.jpg: {NOWHERE}", self.report[1])
+        for name in ("photo.jpg", "notes.v1.json", "todo.txt", "a.provenance.json"):
+            self.assertIn(f"stays {name}: {NOWHERE}", self.report[1])
         self.assertIn("1 of the pictures are captures, renders and variants that are nowhere else", self.report[1])
+        self.assertEqual(set(), self.removed(strict=True))
+
+    def test_archive_drafts_wait_while_a_candidate_set_goes(self):
+        draft = self.put(f"{UI}/archive/{TASK}/raw-codex/r.png", "r")
+        self.register(("archive", TASK, "raw-codex/r.png", "rejected"))
+        os.utime(draft, (self.now - 50 * DAY,) * 2)
+        self.issues[NUMBER] = Issue(False, self.now - 40 * DAY, "2026-11-20")
+        self.put(f"{self.WORK}/masters/r.png", "r")
+        self.assertEqual({f"{self.WORK}/masters/r.png"}, self.removed())
+        self.assertIn("R4 lets it go in the next run", self.report[1])
+        with mock.patch.object(local_sweep, "_rename", os.rename):  # macOS alone has the rename that never replaces
+            self.assertEqual({f"{UI}/archive/{TASK}/raw-codex/r.png"}, self.removed())
 
     def test_strict_fails_only_for_a_refused_work_folder(self):
         self.put(f"{UI}/codex-work/{TASK}/r/summary.json")
@@ -334,6 +376,7 @@ class PackOutTests(CleanupCase):
         self.backup(1, b="b")
         self.assertEqual(4, len(self.removed()))
         self.assertFalse((self.local / self.STAGE).exists())
+        self.assertEqual((0, set()), (self.clean(True)[0], self.removed()))
 
     def test_a_backup_that_may_go_proves_nothing(self):
         self.pack(self.packs / "p", a="a")
@@ -364,6 +407,9 @@ class OtherPlacesTests(CleanupCase):
     def setUp(self):
         super().setUp()
         self.put(f"{UI}/archive/registry.jsonl", "")
+        rename = mock.patch.object(local_sweep, "_rename", os.rename)  # macOS alone has the rename that never replaces
+        rename.start()
+        self.addCleanup(rename.stop)
 
     def test_old_archive_drafts_go_to_the_trash_and_final_stays(self):
         draft, final = self.put(f"{UI}/archive/{TASK}/composite/a.png", "a"), self.put(f"{UI}/archive/{TASK}/final/a.png", "a")
@@ -376,6 +422,7 @@ class OtherPlacesTests(CleanupCase):
         self.assertEqual({f"{UI}/archive/{TASK}/composite/a.png"}, self.removed())
         self.assertEqual("a", (self.local / f"trash/{UI}/archive/{TASK}/composite/a.png").read_text())
         self.assertTrue(final.is_file() and other.is_file())
+        self.assertEqual((set(), 0), (self.removed(), self.report[0]))
 
     def test_a_draft_that_leaves_in_the_same_run_keeps_nothing(self):
         path = self.put(f"{UI}/archive/{TASK}/composite/a.png", "a")
@@ -442,6 +489,27 @@ class RemovalTests(CleanupCase):
         path, copy = self.put(f"{UI}/outbox/{TASK}/a.png", "a"), self.put(f"{UI}/masters/a.png", "a")
         code, _ = self.late(copy.unlink)
         self.assertEqual((1, True), (code, path.is_file()))
+
+    def test_no_file_goes_that_the_list_cannot_name(self):
+        path = self.put(f"{self.RUN}/summary.json", "text")
+        add = local_sweep._add_row
+
+        def full(listing, row):
+            if row != task_cleanup.LIST_HEAD:
+                os.write(listing, row[:5].encode())
+                raise OSError(28, "No space left on device")
+            add(listing, row)
+        with mock.patch.object(local_sweep, "_add_row", full), self.assertRaisesRegex(tidy.TidyError, "list of removed files cannot be written"):
+            self.clean(True)
+        self.assertTrue(path.is_file())
+        (listing,) = (self.local / "tidy-lists").glob("*.tsv")
+        self.assertEqual(task_cleanup.LIST_HEAD, listing.read_text())
+
+    def test_a_folder_that_vanished_since_is_no_crash(self):
+        path = self.put(f"{self.RUN}/summary.json")
+        code, text = self.late(lambda: (path.unlink(), path.parent.rmdir(), path.parent.parent.rmdir()))
+        self.assertEqual(1, code)
+        self.assertIn("is not a plain folder", text)
 
     def test_only_one_run_at_a_time(self):
         import fcntl

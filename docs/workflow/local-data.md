@@ -312,11 +312,11 @@ again; `lsof` failing (exit above 1) refuses the whole sweep. It prints the coun
 
 Owner decision 2027-01-01 («да, удаляй всё из списка и заводи задачи по улучшениям. И будь аккуратнее чтобы не зацепить что-то важное. Перепроверяй
 перед удалением»). `./arcanum tidy --task TASK` lists every place of the main checkout's `local/` that belongs to one finished task, with its size, what
-would happen to it and why. It runs from any worktree and is a dry run; only `--apply` changes anything. `TASK` is a code with an issue number.
+would happen to it and why. It runs from any worktree and is a dry run; only `--apply` changes anything. `TASK` is a plain code with an issue number; the command takes every folder of that issue, those with an ending too.
 
 | Place | What goes | What is named and stays |
 | --- | --- | --- |
-| `work/<TASK>` | deleted by [T1](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128): PNG captures, renders and variants, logs, text and measured numbers, checked candidate sets | a file of another kind (a script, a photo, notes) whose content is nowhere else |
+| `work/<TASK>` | deleted by [T1](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128): PNG captures, renders and variants, logs and measured numbers told by their names (`*.log`, `log.txt`, `metrics.json`), checked candidate sets | any other file whose content is nowhere else: a script, a photo, notes, a prompt, a provenance record |
 | `outbox/` | a picture whose content stays elsewhere | every other picture; the records of how pictures were made |
 | `inbox/` | a picture whose content stays elsewhere; what `item_batch.py` draws again from the game's files, with the prompts and lists when no picture stays | the rest; the whole folder when a picture of it was refused or failed |
 | `codex-work/` | the logs of the runs; a picture whose content stays elsewhere, also in the task's own `outbox/` or `inbox/` | the rest |
@@ -326,9 +326,9 @@ would happen to it and why. It runs from any worktree and is a dry run; only `--
 | any other folder with the task's number, two levels deep | nothing | named |
 
 - **"Elsewhere"** is a file with the same SHA-256 in `masters/`, `baked/`, `masters-rejected/`, `archive/` or the installed HD pack, or a copy the same run leaves.
-  A copy of the kit, a pack backup (but for `pack-out/`) and what goes to the trash in the same run prove nothing. What stays in a batch folder goes to the trash by R6.
+  A copy of the kit, a pack backup (but for `pack-out/`) and what goes to the trash in the same run prove nothing; while a candidate set goes, the archive drafts wait for the next run. What stays in a batch folder goes to the trash by R6.
 - **A file the image registry lists where it lies** goes only when it is not `final` and an archive file has its content; its row is dropped.
-- **Whose folder:** the task code in its name, also with an ending (`ARC-UI-6216-i9138b`), or a number of an issue that stands alone (`interface-items-6216`), or
+- **Whose folder:** the task code in its name, also with an ending (`ARC-UI-6216-i9138b`), or a number of an issue that stands alone (`interface-items-6216`; not a date, a year or a usual picture size), or
   the registry's rows of a batch. A folder of two tasks stays until both are closed, and so does one with the number of any other open issue in its name. When
   the number is there but the owner is not clear, the folder is named and stays.
 - **Refused whole, with the reason:** its issue is open or unknown; it is or holds [protected data](#protected-working-data-arc-dev-6941); a file in it is open; a link is on
