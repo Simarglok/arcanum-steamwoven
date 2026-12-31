@@ -285,6 +285,8 @@ public partial class ViewerToolsApp
             }
             CheckSecondLine(companion.Speaker.Row.Key, CompanionLife(companion)!.Value, "follower");
             await Capture("bars");
+            var barArts = _hoverWindowBars!.ArtsForSelfTest();
+            Require(barArts.SequenceEqual(AreaWindowLifeBarsProbes.ArtsOf(CompanionLife(companion)!.Value)), $"the follower's bars are the original's arts: {string.Join(",", barArts)} for {CompanionLife(companion)}");
             // ARC-UI-5750 (0x553F70 through the stat getter 0x4B0490): a hero who detects alignment reads the follower's alignment with its effects (the Dark Helm's -50 three times), number and image.
             {
                 AreaMessageEntry? Rehover() { HoverAtForSelfTest(null); HoverAtForSelfTest(barsPoint); return HoverWindowForSelfTest; }

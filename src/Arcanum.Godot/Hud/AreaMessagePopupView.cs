@@ -75,6 +75,13 @@ public partial class AreaMessagePopupView : CanvasLayer
         on.DrawRect(new Rect2(.5f, .5f, width - 1, height - 1), outline, filled: false, width: 1);
     }
 
+    /// <summary>The log and the popup's own textures of the interface arts, for the message and the hovered critter's bars. (ARC-UI-6793)</summary>
+    internal void Bind(AreaMessageLog log, IReadOnlyDictionary<int, Texture2D[]> art)
+    {
+        _message.Bind(log, art);
+        _bars.Art = art.GetValueOrDefault;
+    }
+
     /// <summary>ARC-UI-3912: a hovered critter's portrait in the popup (null hides it).</summary>
     public void ShowHoverPortrait(Texture2D? portrait)
     {
