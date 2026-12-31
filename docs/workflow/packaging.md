@@ -509,10 +509,10 @@ macOS packages (player, candidate, profiling) carry the icon for that beside God
 
 ## Not done
 
-- A start of the Windows build on a Windows 11 PC: the launcher, the GOG detection (registry and default folders, so far
-  synthetic tests only), the main menu, the SmartScreen steps of the player instruction, a new game reaching the map and a
-  save and load are still to be confirmed by the owner (map files are read on Windows since ARC-DEV-049, tested on macOS
-  only); the Windows build is not signed (a free signature would need a free certificate route, none chosen).
+- A wider try of the Windows build. The owner started, updated and played it on one Windows 11 device, a handheld PC
+  (2026-12-30, [what was seen](../requirements/coverage/FR-PRODUCT-005.md)). Not reported from there: the GOG detection
+  (registry and default folders, so far synthetic tests only) and a save and load; no other PC has been tried. The Windows
+  build is not signed (a free signature would need a free certificate route, none chosen).
 - An import of a real Steam download (**Install from Steam…**, ARC-DEV-3515, ARC-DEV-3519, synthetic tests only) on macOS or Windows,
   including whether its `Arcanum.exe` lets the first Play prepare the game data, is the owner's check ([#3516](https://github.com/Simarglok/arcanum-steamwoven/issues/3516)).
 - The search for an installed Steam copy (ARC-DEV-3517, synthetic tests only) on a Windows 11 PC is part of the same owner's check.
