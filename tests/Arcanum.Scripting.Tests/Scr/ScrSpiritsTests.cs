@@ -94,13 +94,16 @@ public sealed class ScrSpiritsTests
     [TestMethod]
     public void A_called_line_of_the_dead_stays_refused()
     {
-        foreach (var rules in ScrRuleProfile.All)
+        foreach (var (rules, state) in ScrRuleProfile.All.SelectMany(rules => new[] { (rules, ScrDialogState.Dead), (rules, ScrDialogState.Normal) }))
         {
-            var host = new FakeHost { Dialog = ScrDialogState.Dead };
+            var host = new FakeHost { Dialog = state };
             host.Attach(Npc, ScrPoint.Dialog, Raven, Companion());
             host.Attach(Npc, ScrPoint.Dying, 700, Program(Do(C(ScrCatalogue.Action.CallScriptEx, (Attachee, 0), N(ScrPoint.Dialog), N(9), (Player, 0))), Do(Skip)));
             var run = Run(host, ScrPoint.Dying, rules);
-            Assert.IsTrue(run.Effects.Floats.Count == 0 && run.Effects.SlotWrites.Count == 0, rules.Name);
+            Assert.AreEqual(ScrStop.ReturnSkipDefault, run.Stop, "the calling script goes on to its end");
+            // The living one shows that the call itself works.
+            CollectionAssert.AreEqual(state == ScrDialogState.Dead ? [] : new[] { 17 }, run.Effects.Floats.Select(f => f.Line).ToArray(), $"{rules.Name}, {state}");
+            CollectionAssert.AreEqual(state == ScrDialogState.Dead ? [] : new[] { RavenAlive }, run.Effects.SlotWrites.Select(w => w.Slot.Script).ToArray(), $"{rules.Name}, {state}");
         }
     }
 
