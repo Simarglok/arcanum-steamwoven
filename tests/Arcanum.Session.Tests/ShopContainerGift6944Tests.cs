@@ -7,8 +7,8 @@ using static Arcanum.Session.Tests.SessionFixtures;
 
 namespace Arcanum.Session.Tests;
 
-// ARC-SCRIPT-6944 (ledger DAC5, 0x415BA0): the dialog's negative IN of an NPC with a shop container. The merchant of InventoryStateTests' seed carries a locket 5700 here and its chest two more, a bell 5701 whose
-// remove-item and insert-item scripts run, and a no-drop relic 5702. Entities and numbers are invented.
+// The dialog's negative IN of an NPC with a shop container. The merchant of InventoryStateTests' seed carries a locket 5700 here and its chest two more, a bell 5701 whose
+// remove-item and insert-item scripts run, and a no-drop relic 5702. Entities and numbers are invented (ledger DAC5, 0x415BA0).
 [TestClass]
 public sealed class ShopContainerGift6944Tests
 {

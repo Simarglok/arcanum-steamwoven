@@ -73,7 +73,7 @@ public sealed class AreaItemHoldConversationTests
             port.Execute(new Arcanum.Scripting.Dialog.TakeItemCommand(new(901), AreaConversationState.PcParticipant, 4242)), "an NPC the viewer does not map");
     }
 
-    // ARC-SCRIPT-6944 (ledger DAC5): the action looks where the condition looked, and an item nobody holds does not stop the talk.
+    // The give action looks where the condition looked, and an item nobody holds does not stop the talk (ledger DAC5).
     [TestMethod]
     public void The_give_action_takes_the_item_from_the_container_within_reach_and_changes_nothing_without_one()
     {
