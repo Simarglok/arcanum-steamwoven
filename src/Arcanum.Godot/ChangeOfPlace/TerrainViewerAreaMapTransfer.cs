@@ -275,7 +275,8 @@ public partial class TerrainViewerApp
         {
             PcCell = () => _plantSmokePcCell ?? (_worldActor.Session is AreaGridSession grid ? LiveCell(grid) : null),
             Gone = row => _areaSession is { } now && ObjectTargets()?.Gone(now).Contains(row.Key) == true,
-            Item = number => PrototypeItems()?.ScriptItem(number), DropMap = AreaDropMapNow,
+            Item = number => PrototypeItems()?.ScriptItem(number),
+            TakenBack = (creature, item) => _createdPrototypeRead is { } read ? Arcanum.Data.Objects.OwnPrototypes.TakenBack(read, creature, item) : item, DropMap = AreaDropMapNow,
             // ARC-WORLD-114: a heartbeat script's kill, checked before the run applies anything.
             Kill = KillByScript, CanKill = CanKillByScript, HeroKilled = ScriptWrites.HeroKilled,
             // ARC-SCRIPT-047: the critters in a run's vicinity stand where the AI or the party walked them.
@@ -392,7 +393,7 @@ public partial class TerrainViewerApp
             ObjectName = AreaDialogNames.ObjectNameSource(() => _hoverNames?.Catalog),
         };
         // ARC-WORLD-110: a use meets the object's trap first; the walk and the steps meet the same host's traps.
-        host.Traps = _areaTraps.Set(owner, new(owner, host, snapshot.Objects, world.Gone, AreaTrapEffectsNow, AreaRowLightLevel, () => _createdPrototypeRead)).Use;
+        host.Traps = _areaTraps.Set(owner, new(owner, host, snapshot.Objects, world.Gone, AreaTrapEffectsNow, AreaRowLightLevel, () => _createdPrototypeRead) { Noticed = HeroAdapter.HeldTraps.Notice }).Use;
         // ARC-DEV-371: creations a replaced host had not handed over yet keep their tile notification when it is the same map's.
         if (_useScriptHost is { } replaced && replaced.Snapshot.RuntimeMap == snapshot.RuntimeMap && ReferenceEquals(replaced.Session, owner)) NoteScriptCreations(replaced.Host.TakeCreations());
         _useScriptHost = (snapshot, owner, content, _inventoryHost, host);

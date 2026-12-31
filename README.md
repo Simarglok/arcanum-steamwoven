@@ -10,8 +10,8 @@ cast, build, steal, trade, travel. You will also meet bugs and missing pieces, s
 
 - Your own copy of Arcanum, from GOG or Steam; the launcher can import both. We test with the GOG release, version 1.0.7.4.
   The Steam copy is less tried: its import has not met a real Steam download yet.
-- A Mac with Apple Silicon (M1 or later) and macOS 13 or later, or a PC with Windows 11 (x64). So far the game has run only on
-  macOS 27 and on one Windows 11 device, a handheld PC; no other PC has been tried yet.
+- A Mac with Apple Silicon (M1 or later) and macOS 13 or later, or a PC with Windows 11 (x64). So far the game has been
+  played on macOS 27 and on one Windows 11 device, a handheld PC.
 - A build of the game from the [releases page](https://github.com/Simarglok/arcanum-steamwoven/releases).
   [How to start it](#get-it-running) is below.
 
@@ -34,7 +34,8 @@ without your own copy there is nothing to play.
 
 ## What is missing
 
-- **A gamepad does not play the game yet.** It is mouse and keyboard only ([plan](https://github.com/Simarglok/arcanum-steamwoven/issues/1371)).
+- **The gamepad interface is new and still plain.** Nobody has played the whole game with it yet, and its finished pictures
+  [come last](https://github.com/Simarglok/arcanum-steamwoven/issues/6417).
 - **No multiplayer.** It comes [after the single-player game](https://github.com/Simarglok/arcanum-steamwoven/issues/3868).
 - **Saves of the original game do not load**, and you cannot choose another module, such as Vormantown.
 - **Small things differ from the original.** For example, a key ring cannot be picked up and objects
@@ -61,7 +62,11 @@ The mouse and the keys are those of the original: click to walk, talk, use or at
 character, **L** for the logbook, **W** for the world map, **R** for combat, **Space** for turn-based, **F7** and **F8** for quick save
 and quick load. All of them are in [Hotkeys](docs/player/hotkeys.md).
 
-If something looks wrong, press **Ctrl+B**. The game writes a report with a picture, a log and a save into a folder on your
+**A gamepad** plays the game too, with an interface of its own: pick it up and the screen changes, and the lower edge names the
+buttons. Touch the mouse or a key and the original interface is back. A new game begun with the gamepad starts with turn-based
+combat, unless you have chosen a mode before.
+
+If something looks wrong, press **Ctrl+B** on a keyboard. The game writes a report with a picture, a log and a save into a folder on your
 computer. It sends nothing anywhere, and the report holds pieces of your game, so do not publish it.
 
 ## HD

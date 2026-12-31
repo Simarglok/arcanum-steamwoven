@@ -45,15 +45,15 @@ python3 -B tools/steamwoven_ui/items/item_census.py sheets --game "$GAME" --out 
 | --- | ---: | ---: | ---: |
 | Numbers in the table | 712 | 415 | 1,127 |
 | Different file names | 652 | 369 | |
-| **To draw** (`draw`) | 527 | 177 | **704** |
+| **To draw** (`draw`) | 528 | 177 | **705** |
 | Made by a rule from another picture: `recolour` | 13 | 5 | 18 |
 | Made by a rule from another picture: `size` | 31 | 26 | 57 |
 | Further colours by palette, made by a rule | 43 | 31 | 74 |
 | The same picture as another number (`same`) | 17 | 122 | 139 |
-| Not needed (`none`) | 124 | 85 | 209 |
+| Not needed (`none`) | 123 | 85 | 208 |
 
-Most worn pictures of helmets, boots, gloves, rings, amulets, shields and plate armour are the inventory picture itself. Of the 704 drawings 118
-have a long side of at most 32 px, 214 of 33 to 64, 280 of 65 to 128 and 92 more (the largest 234).
+Most worn pictures of helmets, boots, gloves, rings, amulets, shields and plate armour are the inventory picture itself. Of the 705 drawings 118
+have a long side of at most 32 px, 215 of 33 to 64, 280 of 65 to 128 and 92 more (the largest 234).
 
 **Images.** Measured on the schematic drawings #4240 (2026-12-26, provenance records of its 44 batches): 77 images for 23 pictures, 3.3 a picture,
 and 5 refusals among 82 requests; this includes the search for the style. The same rate gives about 2,300 images for 701 drawings; at 2 a picture,
@@ -68,11 +68,12 @@ A bounded reading of the installed data, one answer per picture with its stronge
 placed, encountered or scripted critter or container carries (rate above 0), the critters of `wmap_rnd.mes`, the backgrounds, the items the executable
 makes itself (`BUILT_IN`), the schematic table, the actions of 2,399 scripts and the dialogs.
 
-- `yes` (917): placed on a map, in a met stock list, on an encounter, in the new hero's kit, the product of a learned schematic or of a found one
-  whose paper is met, or made by a script that something met carries or calls.
+- `yes` (918): placed on a map, in a met stock list, on an encounter, in the new hero's kit, the product of a learned schematic or of a found one
+  whose paper is met, or made by a script that something met carries or calls. One picture has no prototype of its own: 7000, the key ring that holds a key,
+  which the client sets instead of the empty ring's 7001 ([R6249-5](../research/ledger/ARC-WORLD-6249.md)).
 - `unsure` (1): 9135, the noise maker decoy: the product of a found schematic whose paper nothing gives. It is drawn last in its group.
-- `no-user` (209), kept in the table with the reason: 84 pictures of broken items (numbers from 10000: neither the original's name function 0x4EC290
-  nor the client asks for them), 96 that no prototype and no placed item uses, 29 used only by items that nothing gives.
+- `no-user` (208), kept in the table with the reason: 84 pictures of broken items (numbers from 10000: neither the original's name function 0x4EC290
+  nor the client asks for them), 95 that no prototype and no placed item uses, 29 used only by items that nothing gives.
 
 Limits: what a script makes is counted when the script is carried or called by a literal number, whether or not its line is reached; seven
 actions make an object whose number is computed. The scripts of the dialog lines and `change art number` (action 59) are not followed.
@@ -161,7 +162,7 @@ contact sheets are in the image archive of ARC-RES-6176 as `ARC-RES-6176-<group>
 | 26 | `helmets-boots` | #6196 | 28 | 27 | 1 | 0 | - |
 | 27 | `shields-gloves` | #6197 | 25 | 24 | 1 | 3 | - |
 | 28 | `plate` | #6198 | 23 | 11 | 12 | 0 | - |
-| 29 | `devices` | #6213 | 17 | 17 | 0 | 0 | the lockpicks by name |
+| 29 | `devices` | #6213, 7000 in #6825 | 18 | 18 | 0 | 0 | the lockpicks by name |
 | 30 | `swords-2h` | #6207 | 26 | 26 | 0 | 0 | blades: seldom |
 | 31 | `staffs` | #6208 | 16 | 16 | 0 | 0 | - |
 | 32 | `suits` | #6195 | 24 | 5 | 19 | 0 | - |

@@ -1277,6 +1277,7 @@ Arcanum.World,ShooterTrace,,exempt,host
 Arcanum.World,Showing,,exempt,reference
 Arcanum.World,ShownPortrait,,exempt,host
 Arcanum.World,ShownWeapon,,pending,
+Arcanum.World,ShutOn,,exempt,host
 Arcanum.World,SlotInsertCheck,,exempt,host
 Arcanum.World,SnapFacing,,pending,
 Arcanum.World,SneakExcess,,pending,
@@ -1343,6 +1344,7 @@ Arcanum.World,TileCritters,,exempt,host
 Arcanum.World,TraitArt,,pending,
 Arcanum.World,TransferFacts,,pending,
 Arcanum.World,TransformDamage,,exempt,reference
+Arcanum.World,TransformGone,,exempt,host
 Arcanum.World,TrapMetByUse,,exempt,host
 Arcanum.World,TrapMetOn,,exempt,host
 Arcanum.World,TrapName,,exempt,host

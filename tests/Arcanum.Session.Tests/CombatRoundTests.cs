@@ -686,6 +686,17 @@ public sealed class CombatRoundTests
     }
 
     [TestMethod]
+    public void A_save_of_schema_116_made_in_a_round_keeps_the_round_and_the_heros_keys()
+    {
+        using var owner = Owner();
+        Ok(owner.StartCombatRound(owner.Version, Fight()), owner);
+        var text = GameSessionSnapshotCodec.Encode(owner.Capture()).BeforeKeyRings().Replace("\"heroKeys\":[]", "\"heroKeys\":[3]", StringComparison.Ordinal);
+        using var restored = Restore(Decode(text), RestoreOptions());
+        StringAssert.Contains(GameSessionSnapshotCodec.Encode(restored.Capture()), "\"participants\":[\"oid:wolf\",\"oid:bandit\",null]");
+        CollectionAssert.AreEqual(new[] { 3 }, restored.QueryHeroKeys()!.ToArray());
+    }
+
+    [TestMethod]
     public void TheRoundSurvivesCanonicalTextAndRestore()
     {
         using var owner = Owner();

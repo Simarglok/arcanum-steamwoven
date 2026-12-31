@@ -14,7 +14,7 @@ public partial class ViewerToolsApp
 {
     /// <summary>
     /// The native stages "stick-door" (the town) and "stick-door-inside" (an interior), only when named, with a hero: the stick of a simulated pad leads the hero through a shut door that is not locked, walking, running and prowling,
-    /// straight and aslant from the tile before it. A push along the wall and a tap open nothing, a locked door tells it once and stays shut, a round takes 2 points for the door, and the walk of a click opens it by the step as before.
+    /// straight and aslant from the tile before it. A push along the wall and a tap open nothing, a locked door tells it once and stays shut, a round takes 2 points for the door. The walk of a click opens it by the same goal.
     /// </summary>
     private void RunStickDoorSmoke(string stage)
     {
@@ -157,11 +157,11 @@ public partial class ViewerToolsApp
             }
             finally { if (HeroInCombatMode) ToggleCombatMode(); session.EndCombatRound(session.Version); _turnBasedSetting = turns; }
 
-            // The walk of a mouse click is the one from before: the step opens the door.
+            // The walk of a mouse click opens the door by the hero's own goal.
             Place(far);
             Require(HeroRequests.Apply(new WalkRequest(Next(stand, toward), Ctrl: false)).Outcome == HeroRequestOutcome.Done, "a click walks him through");
             for (var i = 0; i < 80 && !Beyond(); i++) Frame(default);
-            Require(Beyond() && !_portalNotice.EndsWith(": Opened", StringComparison.Ordinal), $"the walk of a click goes through by the step: {Cell()}, '{_portalNotice}'");
+            Require(Beyond() && _portalNotice.EndsWith(": Opened", StringComparison.Ordinal), $"the walk of a click goes through by the hero's door goal: {Cell()}, '{_portalNotice}'");
             done.Add("click");
             Place(far);
             GD.Print((stage == "stick-door" ? "native-smoke stick-door PASS " : "native-smoke stick-door-inside PASS ") + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, door.Entity, Way = toward.ToString(), Aslant = slanting.ToString(), Done = done }));

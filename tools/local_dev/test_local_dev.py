@@ -16,6 +16,7 @@ import socket
 from unittest.mock import patch
 
 from tools.local_dev import config, export_endpoint, launch, manifests, retention
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 
 class LocalDevTests(unittest.TestCase):
@@ -127,7 +128,7 @@ class LocalDevTests(unittest.TestCase):
             manifests.resolve_current(self.root / "artifacts", tool, root_id="test")
         cli = Path(__file__).resolve().parents[1] / "arcanum-local"
         result = subprocess.run([sys.executable, "-B", str(cli), "launch", tool, "--dry-run"],
-                                capture_output=True, text=True, timeout=5)
+                                capture_output=True, text=True, timeout=HANG_GUARD_SECONDS)
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         self.assertEqual(result.stdout, "")
         self.assertNotIn(str(self.root), result.stderr)
@@ -227,7 +228,7 @@ class LocalDevTests(unittest.TestCase):
         pointer = self.authority_fixture()
         cli = Path(__file__).resolve().parents[1] / "arcanum-local"
         before = self.authority_snapshot()
-        control = subprocess.run([sys.executable, "-B", str(cli), "launch", "gamepad", "--dry-run"], capture_output=True, text=True, timeout=5)
+        control = subprocess.run([sys.executable, "-B", str(cli), "launch", "gamepad", "--dry-run"], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS)
         self.assertEqual(control.returncode, 0); self.assertFalse(json.loads(control.stdout)["started"])
         self.assertEqual(before, self.authority_snapshot())
         sibling = pointer.parent / "current-v2.json"
@@ -256,7 +257,7 @@ class LocalDevTests(unittest.TestCase):
                 before = self.authority_snapshot()
                 with self.assertRaises(ValueError): loader()
                 for command in (["launch", "gamepad", "--dry-run"], ["builds", "inventory"]):
-                    result = subprocess.run([sys.executable, "-B", str(cli), *command], capture_output=True, text=True, timeout=5)
+                    result = subprocess.run([sys.executable, "-B", str(cli), *command], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS)
                     self.assertEqual(result.returncode, 2); self.assertEqual(result.stdout, "")
                     self.assertNotIn(str(self.root), result.stderr)
                 with patch.object(config, "registry_lock"):
@@ -273,7 +274,7 @@ class LocalDevTests(unittest.TestCase):
             else: local.write_bytes(b"not-directory")
             before = self.authority_snapshot()
             with self.assertRaises(ValueError): config.load_config()
-            result = subprocess.run([sys.executable, "-B", str(cli), "builds", "inventory"], capture_output=True, text=True, timeout=5)
+            result = subprocess.run([sys.executable, "-B", str(cli), "builds", "inventory"], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS)
             self.assertEqual(result.returncode, 2); self.assertEqual(before, self.authority_snapshot())
             local.unlink()
         moved.rename(local)
@@ -374,7 +375,7 @@ class LocalDevTests(unittest.TestCase):
         path.write_text(json.dumps(plan), encoding="utf-8")
         cli = Path(__file__).resolve().parents[1] / "arcanum-local"
         return subprocess.run([sys.executable, "-B", str(cli), "builds", "apply", "--plan", str(path),
-            "--accept-plan=" + plan["id"]], capture_output=True, text=True, timeout=3)
+            "--accept-plan=" + plan["id"]], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS)
 
     def unsafe_node(self, path: Path, kind: str) -> socket.socket | None:
         if kind == "dangling": path.symlink_to(self.root / "missing-sentinel")
@@ -539,7 +540,7 @@ class LocalDevTests(unittest.TestCase):
         env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2])}
         def check(expected: int):
             before = self.authority_snapshot()
-            result = subprocess.run([sys.executable, "-B", str(probe), str(path)], capture_output=True, text=True, env=env, timeout=3)
+            result = subprocess.run([sys.executable, "-B", str(probe), str(path)], capture_output=True, text=True, env=env, timeout=HANG_GUARD_SECONDS)
             self.assertEqual(result.returncode, expected, result.stderr)
             self.assertEqual(before, self.authority_snapshot())
             return result
@@ -575,7 +576,7 @@ class LocalDevTests(unittest.TestCase):
         result = subprocess.run([sys.executable, "-B", "-m", "tools.local_dev.export_endpoint", "--tool", "gamepad",
             "--root-id", "test", "--task", "ARC-GPAD-003", "--candidate", args.candidate, "--manifest", args.manifest,
             "--temporary-root", args.temporary_root, "--output-bytes", "7", "--estimate-manifest", args.estimate_manifest,
-            "--", *args.command], capture_output=True, text=True, timeout=5)
+            "--", *args.command], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS)
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         # ARC-DEV-041: each phase names itself on stdout (the launch queue's run log) as it starts.
         self.assertIn("export-endpoint: validate ARC-GPAD-003 ", result.stdout)
@@ -1052,11 +1053,11 @@ class LocalDevTests(unittest.TestCase):
         config.save_registry(registry)
         cli = Path(__file__).resolve().parents[1] / "arcanum-local"
         before = (config.config_path().read_bytes(), config.registry_path().read_bytes())
-        dry = subprocess.run([sys.executable, "-B", str(cli), "builds", "repair-registry"], capture_output=True, text=True, timeout=10)
+        dry = subprocess.run([sys.executable, "-B", str(cli), "builds", "repair-registry"], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS)
         self.assertEqual(dry.returncode, 0, dry.stderr)
         self.assertEqual(json.loads(dry.stdout)["droppedBuilds"], ["test:ARC-DEV-015:" + "e" * 40])
         self.assertEqual((config.config_path().read_bytes(), config.registry_path().read_bytes()), before)
-        applied = subprocess.run([sys.executable, "-B", str(cli), "builds", "repair-registry", "--apply"], capture_output=True, text=True, timeout=10)
+        applied = subprocess.run([sys.executable, "-B", str(cli), "builds", "repair-registry", "--apply"], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS)
         self.assertEqual(applied.returncode, 0, applied.stderr)
         self.assertEqual((config.load_registry()["builds"], config.load_config()["launchSelection"]), ({}, {}))
 

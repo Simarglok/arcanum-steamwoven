@@ -14,8 +14,6 @@ public sealed record PadWorldTarget(AreaObjectKey Key, string Name, IReadOnlyLis
     public bool Person { get; init; } = true;
     /// <summary>The world draws the original's rings at it, so the pad draws no ring of its own.</summary>
     public bool Ringed { get; init; }
-    /// <summary>Other bodies hide its whole picture, so its rings are drawn over them.</summary>
-    public bool Covered { get; init; }
 }
 
 /// <summary>What the page of the world asks of the running game and orders there.</summary>

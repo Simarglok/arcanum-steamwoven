@@ -7,7 +7,7 @@ public static partial class AiExecutorRules
     /// <summary>The range of goal 33 (node 1, 0x42BEA0): the skill is used on a target next to the user.</summary>
     public const int HeroSkillRange = 1;
 
-    // The hero's skill goals (ARC-DEV-184, MIG13 S12d). Goal 33 `ag_use_skill_on` (GT142): node 1 writes range 1, node 2 tests the distance and the access, nodes 3-4 walk (the original plans itself and walks with goal 5, never
+    // The hero's skill goals (ARC-DEV-184, MIG13 S12d). Goal 33 `ag_use_skill_on` (GT142): node 1 writes range 1, node 2 tests the distance and the first step (0x425130, ledger R6350), nodes 3-4 walk (the original plans itself and walks with goal 5, never
     // pushing goal 8; the hero's walk is the approach goal 8, as the talk's, S11a), node 7 (0x42A440) replaces the goal by goal 86 `ag_attempt_use_pickpocket_skill_on` for skill 5. Skill 14 (pick locks) replaces it by goal 67 (ARC-DEV-185); the generic skill 34 is not modelled. There is no sight test in goals 33 and 86 (GT142).
     private static Transition HeroUseSkillNode(GoalFrame goal, IAiHeroWalkWorld world)
     {
@@ -18,8 +18,8 @@ public static partial class AiExecutorRules
             case 1:
                 return new(Move.Next, 2, Top: goal with { Range = HeroSkillRange });
             default:
-                if (target is null || world.ObjectTarget(target) is not { } there || world.Tile() is not { } at) return End(AiExecutorReason.ObjectGone);
-                return Distance(at, there.Tile) <= goal.Range
+                if (target is null || NearReached(goal, world) is not { } reached) return End(AiExecutorReason.ObjectGone);
+                return reached
                     // Node 5 (0x42A490) takes skill 14 to goal 67, node 7 (0x42A440) skill 5 to goal 86 (GT142).
                     ? new(Move.Replace, Frame: Child(goal.Skill == PickLocksSkill ? GoalType.AttemptPickLocks : GoalType.AttemptPickpocket, goal) with { Flags = goal.Flags }, Reason: AiExecutorReason.ActionApproach)
                     : new(Move.Push, Frame: new GoalFrame(GoalType.MoveNear, target) { Range = goal.Range }, Reason: AiExecutorReason.ActionApproach);

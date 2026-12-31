@@ -11,6 +11,9 @@ of a rule that hits on clean main is lowered to `warn` in WARN_ONLY, with the is
 Limits: a rule sees only what the log prints. A heartbeat is logged only when it changes object states; a log that holds a
 save load may show an object destroyed before the load and alive after it (the object-destroyed memory is reset at a process
 start line, `ARC-DEV-047 build`, and at a built AI host line, `ARC-WORLD-092 ai-host map=`, not at a load).
+
+Most rules are shared with the game's session counters (RULES, from the rules file). The game's counters see only the game's own
+lines, so a rule over the engine's errors is a log rule (LOG_RULES): it lives here alone, and the rules file does not name it.
 """
 from __future__ import annotations
 
@@ -145,17 +148,33 @@ def swallowed_host_error(lines: Sequence[str], threshold: int, severity: str) ->
             for (hook, caller, error, at), numbers in found.items() if len(numbers) >= threshold]
 
 
+FENCE_TIMEOUT = "engine-fence-timeout"
+_FENCE = re.compile(r"ERROR: timeout waiting for fence")
+
+
+def engine_fence_timeout(lines: Sequence[str], threshold: int, severity: str) -> list[Hit]:
+    """Rule `engine-fence-timeout` (fail, threshold 1): Godot's Metal driver stopped waiting for the GPU and went on (#6725). It then
+    writes over uploads the GPU has not read, so no picture or texture after the first such line can be trusted (#6722: torn ground)."""
+    found = tuple(n for n, line in enumerate(lines, 1) if _FENCE.search(line))
+    return [Hit(FENCE_TIMEOUT, severity, len(found), "timeout waiting for fence: pictures and textures after the first line cannot be trusted",
+                found)] if len(found) >= threshold else []
+
+
 _CHECKS: dict[str, Callable[[Sequence[str], int, str], list[Hit]]] = {
     "heartbeat-after-destroy": heartbeat_after_destroy, "repeated-destroy": repeated_destroy,
     "repeated-refused-talk": repeated_refused_talk, "dialog-without-node": dialog_without_node,
     "swallowed-host-error": swallowed_host_error}
 # Severity, threshold and doc of each rule come from the shared rules file; the check of each is the function above.
 RULES: tuple[Rule, ...] = tuple(Rule(r["name"], r["severity"], r["threshold"], _CHECKS[r["name"]], r["doc"]) for r in _SPEC["rules"])
+# The rules only a log file can answer (ARC-DEV-6725): the engine's own errors, which the game's session counters do not see.
+LOG_RULES: tuple[Rule, ...] = (
+    Rule(FENCE_TIMEOUT, FAIL, 1, engine_fence_timeout, "the GPU was not waited for, what is drawn after it cannot be trusted (#6725)"),)
+ALL_RULES = RULES + LOG_RULES
 # Rules lowered from fail to warn because a stage hits them on clean main: rule name -> issue (empty at the start).
 WARN_ONLY: dict[str, str] = {}
 
 
-def check(lines: Iterable[str], rules: Sequence[Rule] = RULES, warn_only: dict[str, str] | None = None) -> list[Hit]:
+def check(lines: Iterable[str], rules: Sequence[Rule] = ALL_RULES, warn_only: dict[str, str] | None = None) -> list[Hit]:
     """The hits of every rule over the log's lines, in the rules' order."""
     warn_only = WARN_ONLY if warn_only is None else warn_only
     text = list(lines)
@@ -168,7 +187,7 @@ def check(lines: Iterable[str], rules: Sequence[Rule] = RULES, warn_only: dict[s
     return hits
 
 
-def check_file(path: Path, rules: Sequence[Rule] = RULES) -> list[Hit]:
+def check_file(path: Path, rules: Sequence[Rule] = ALL_RULES) -> list[Hit]:
     """The hits of a log file; an unreadable log raises OSError (a smoke step without a log has no file to pass)."""
     return check(path.read_text(encoding="utf-8", errors="replace").splitlines(), rules)
 
@@ -250,7 +269,7 @@ def _main_checkout() -> Path | None:
 
 def run(args: argparse.Namespace) -> int:
     if args.rules:
-        for rule in RULES:
+        for rule in ALL_RULES:
             print(f"{WARN if rule.name in WARN_ONLY else rule.severity:<4} {rule.name} threshold={rule.threshold}: {rule.doc}")
         return 0
     default = newest_report_log()

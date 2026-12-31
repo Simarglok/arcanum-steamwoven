@@ -143,6 +143,7 @@ World,AreaOpeningShop.cs,Character
 World,AreaOptionsPage.cs,Menus
 World,AreaPcOverlay.cs,Movement
 World,AreaEducator.cs,Skills
+World,AreaNpcWeightTest.cs,Items
 World,AreaPadPause.cs,Interface
 World,AreaPickPocket.cs,Skills
 World,AreaPointerPick.cs,Interface
@@ -186,7 +187,9 @@ World,AreaSectorChart.cs,Residency
 World,AreaSectorEntries.cs,Residency
 World,AreaSheet*.cs,Character
 World,AreaShopMerchant.cs,Items
+World,AreaShopWearer.cs,Items
 World,AreaShotEndScripts.cs,Combat
+World,AreaSkillLines.cs,Skills
 World,AreaSkillsPage.cs,Character
 World,AreaSleepSpeechFilter.cs,Dialog
 World,AreaSlideScripts.cs,Movies
@@ -239,6 +242,7 @@ World,GoalStepper.cs,Goals
 World,GridActorMath.cs,Movement
 World,GridInputQueue.cs,Movement
 World,HdPresentation.cs,Hd
+World,HeldPressTraps.cs,Locks
 World,HeldStickWalk.cs,Goals
 World,HeroAdapter.cs,Goals
 World,HeroBody.cs,Animation

@@ -171,6 +171,18 @@ class Rows(unittest.TestCase):
         self.assertIn("the file is missing", rows["inventory:2302"]["reason"])
         self.assertEqual((rows["inventory:2302"]["reach"], rows["inventory:2303"]["reach"]), ("yes", "no-user"))
 
+    def test_a_filled_key_ring_is_used_when_the_empty_one_is(self):
+        for placed in (True, False):
+            prototypes = {101: sources.read_record(prototype(10, 101, {sources.INVENTORY_ART: item_art(7, 0, 1)}), prototype=True)}
+            found = sources.Sources(prototypes)
+            if placed:
+                found.place("town", sources.read_record(record(10, 0, 101, {})))
+            picture = census.Picture(art(4, 4, self.COAT, self.RED), None)
+            tables = {"inventory": {7000: "Full.ART", 7001: "Empty.ART"}, "paper": {}, "ground": {}, "schematic": {}}
+            rows = census.build_rows(tables, found, {81: "Key Ring"}, {"full.art": picture, "empty.art": picture}, {}, (set(), set()))
+            full = next(r for r in rows if r["number"] == 7000)
+            self.assertEqual((full["reach"], full["items"], "0x466BD0" in full["reason"]), ("yes", ["101 Key Ring"], True) if placed else ("no-user", [], False))
+
     def test_only_listed_rules_make_a_size_and_a_listed_file_is_drawn(self):
         rows = {census.name_of(r): r["make"] for r in self.rows(sizes=(), drawn=("i_blue_m.art",))}
         self.assertEqual((rows["inventory:2021"], rows["inventory:2023"]), ("draw", "draw"))

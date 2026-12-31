@@ -17,7 +17,7 @@ public sealed class AreaItemWindowQuantityTests
 {
     private const int Arrows = 7058, Bullets = 7059, Map = 14, PrototypeUnits = 10;
     private static readonly AreaGameBarTexts Texts = AreaGameBarTexts.Project("test");
-    private static readonly SessionItemViewer Viewer = new(0, [SkillTraining.None, SkillTraining.None, SkillTraining.None, SkillTraining.None], 0);
+    private static readonly SessionItemViewer Viewer = new(0, [SkillTraining.None, SkillTraining.None, SkillTraining.None, SkillTraining.None]);
 
     private static SessionItemKind Kind(int prototype) => new(SessionItemType.Ammo, prototype, 100, 200);
     private static SessionItemFacts Stack(int prototype, int type, int units) => new(Kind(prototype), 0, 0, 0, units, []) { AmmoType = type };

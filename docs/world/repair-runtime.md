@@ -45,11 +45,15 @@ record over the hero load's or the object row's baseline) and runs `RepairWithSk
 for an undamaged one; the viewer lists only items that need it. A made item (ARC-TECHNOLOGY-004) gets no button: the viewer has no
 condition for it, although `RepairWithSkill` accepts one the hero holds.
 
+How it ended is told by a line in the message window and over the hero, on the gamepad's bag page by the page's own words
+(`AreaSkillLines.Repair`, [R6770-2](../research/ledger/ARC-UI-6770.md)). "Nothing to repair" is reached here by a broken thing without
+damage whose repairer is no master.
+
 ## Boundaries (NOT READY)
 
 - **Paid service (ARC-UI-1731):** the NPC's paid repair is `RepairForService` with the window of [item service runtime](item-service-runtime.md) (the quote, the NPC's forced run, the payment).
 - **Not modelled:** AI
-  and script uses of the skill, repairing an item an NPC holds or one in a container, the floating text and its messages, the
+  and script uses of the skill, repairing an item an NPC holds or one in a container, the
   multiplayer records.
 - The broken bit of the inventory art stays set after a master's mending, as in the original; the viewer draws no item art.
 

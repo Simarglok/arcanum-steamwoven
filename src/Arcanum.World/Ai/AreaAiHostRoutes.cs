@@ -528,14 +528,14 @@ public sealed partial class AreaAiHost
 
     // The original's relocation (0x424070 at priority 4, then 0x43E770 with no offset): the run ends and the NPC stands on the target. A mover that
     // exists keeps its facing; an NPC that never moved is given the mover's default (+x), as after any first step or turn of the host (the original
-    // keeps the object's own rotation: NOT READY, the rows' rotation is not read here). A target the map cannot hold (off the map, not admitted on a map shown whole, the hero's own cell) leaves the NPC where it stands.
+    // keeps the object's own rotation: NOT READY, the rows' rotation is not read here). A target the shown map cannot hold (outside the chart, not admitted, the hero's own cell) leaves the NPC where it stands.
     private string Relocate(string npc, RouteLocation target, NpcRouteFacts facts)
     {
         InterruptRuns(npc, FarPathLevel);
         if (target.X > int.MaxValue || target.Y > int.MaxValue) return $"target {target.X},{target.Y} outside the cell range";
         var cell = new CellCoord((int)target.X, (int)target.Y);
         if (Tile(npc) == cell) return $"already on {cell.X},{cell.Y}";
-        if (!RecordedPlaceHeld(cell, heroCellHeld: false)) return $"target {cell.X},{cell.Y} not held by the shown map";
+        if (!PlaceHeld(cell)) return $"target {cell.X},{cell.Y} not held by the shown map";
         Place(npc, _npcs[npc], cell);
         return $"{facts.Location.X},{facts.Location.Y} -> {cell.X},{cell.Y}";
     }
@@ -546,19 +546,20 @@ public sealed partial class AreaAiHost
         if (Tile(npc) is not { } from) return "no tile";
         if (from == cell) return $"already on {cell.X},{cell.Y}";
         if (!RecordedPlaceHeld(cell, heroCellHeld: false)) return $"target {cell.X},{cell.Y} not held by the shown map";
-        if (!Stand(npc, cell)) return "the companion's walk refused the jump";
+        if (!Stand(npc, cell, byScript: true)) return "the companion's walk refused the jump";
         return $"{from.X},{from.Y} -> {cell.X},{cell.Y}";
     }
 
     // ARC-SCRIPT-4225: stands either kind of body on a cell: a map NPC by its mover, a companion body by its own walk's jump. Both notify like any move, so the cell's tile script runs (0x4ACBB0, 0x43E770; ARC-DEV-328, ledger TG2, TG9).
-    private bool Stand(string npc, CellCoord cell)
+    // Only a script's teleport takes a companion out of the loaded window; a route's forced step and the step off a bed do not.
+    private bool Stand(string npc, CellCoord cell, bool byScript = false)
     {
         if (!_followers.ContainsKey(npc))
         {
             Place(npc, _npcs[npc], cell);
             return true;
         }
-        if (_scene.Shared.Followers is not { } followers || !followers.Jump(npc, cell) && !(_scene.ShowsWindow && followers.SendBeyond(_session, npc, cell))) return false;
+        if (_scene.Shared.Followers is not { } followers || !followers.Jump(npc, cell) && !(byScript && _scene.ShowsWindow && followers.SendBeyond(_session, npc, cell))) return false;
         _notices.Add(new(AreaAiNoticeKind.Entered, npc, null) { Cell = cell });
         return true;
     }
@@ -644,7 +645,7 @@ public sealed partial class AreaAiHost
     private bool PlaceHeld(CellCoord world, bool heroCellHeld = false) =>
         (_scene.LoadedSteps is not null || _scene.Chart.Contains(ToChart(world))) && Admitted(new AreaStepCell(world.X, world.Y)) && (heroCellHeld || _scene.HeroCell() != world);
 
-    // Whether an NPC is stood on the place the session recorded for it (ARC-WORLD-6786), or can be put on a cell far from where it is (a route's jump, a script's teleport: 0x43E770 has one object and no window). A window shows nine sectors of the one map the NPC stands on, and the hero may come back to another window than the one
+    // Whether an NPC is stood on the place the session recorded for it (ARC-WORLD-6786), or a script's teleport can put it on (0x43E770 has one object and no window). A window shows nine sectors of the one map the NPC stands on, and the hero may come back to another window than the one
     // he left: a place in a sector that is not loaded is as good as any (the session recorded it when the NPC stood there), and an NPC put on its first cell instead would stay there. A map shown whole has the evidence of every cell.
     // Only a damaged value names a cell off the map; a host built with the map comes before the session's sector cache, which knows the extent, so the size of the main map, the largest shown as windows, stands in for it.
     private bool RecordedPlaceHeld(CellCoord world, bool heroCellHeld)

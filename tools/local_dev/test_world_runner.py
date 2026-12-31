@@ -100,7 +100,7 @@ class WorldRunnerFailureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as owned:
             child = Path(owned) / "child.py"
             child.write_text('import time\nprint("ARC-WORLD-003 observation-failure=PUBLIC_TIMEOUT_CONTROL", flush=True)\ntime.sleep(10)\n', encoding="utf-8")
-            code, output = runner.run_child([sys.executable, str(child)], dict(os.environ), 1)
+            code, output = runner.run_child([sys.executable, str(child)], dict(os.environ), 1)  # the limit this test checks, not a hang guard
             self.assertEqual(124, code)
             self.assertIn("ARC-WORLD-003 observation-failure=PUBLIC_TIMEOUT_CONTROL", output)
 

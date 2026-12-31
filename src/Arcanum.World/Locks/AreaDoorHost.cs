@@ -1,11 +1,14 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Locks;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
 
 namespace Arcanum.World;
 
@@ -61,10 +64,36 @@ public sealed class AreaDoorHost : IAiDoorWorld, IGoalStepHost
 
     /// <summary>Whether the hero has noticed a trap on the door. Null: he knows of none.</summary>
     public Func<AreaPortal, bool>? HeroKnowsTrap { get; set; }
+    /// <summary>Whether the hero's walk leaves the door shut without a try (<see cref="HeroAdapter.HeldWalkStopsAt"/>). Null: never.</summary>
+    public Func<AreaPortal, bool>? HeroHoldsBack { get; set; }
 
     /// <summary>The door (no window) of that object that still bars a way: neither destroyed nor broken, and able to open.</summary>
     public AreaPortal? StandingDoor(AreaObjectKey key) =>
         _portals.TryGet(key, out var portal) && portal.Art.Door && portal.OpenFrame != 0 && (State(portal).Flags & LockRules.BustedBit) == 0 && DoorValid(portal.Entity) ? portal : null;
+
+    /// <summary>
+    /// The closed, idle door or window (its entity) on a step of the hero who may take that step (the walker's door test 0x440700 and the node 0x4284F0, for the hero); null when there is none, and when the step is shut to him: he does not try what his way does not lead through.
+    /// A step uses one door: the original names the first shut one alone (0x43FE00), and when the walker's goal pops that one still stands at its first frame while its run is on, so a second leaf on the same step is not asked.
+    /// <paramref name="source"/> holds his own passages and rule for critters; <paramref name="pastCritters"/>: a creature in the way hides no door.
+    /// </summary>
+    public string? ShutOn(AreaRouteSource source, CellCoord from, CellCoord next, bool pastCritters)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (AiExecutorRules.Distance(from, next) != 1) return null;
+        var direction = RoutePlanner.Toward(from, next);
+        AreaPortal? shut = null;
+        // The doors come first: most steps cross none, and then nothing else is asked.
+        if (!source.ShutDoorOn(from, direction, step => (shut = FirstShut(step)) is not null) || shut is null) return null;
+        return source.Assess(from, direction) == RouteStepVerdict.Open || pastCritters && source.StepPastCritters(from, direction).Open ? shut.Entity : null;
+    }
+
+    private AreaPortal? FirstShut(AreaStepAssessment step)
+    {
+        // The leaf he has just used has perhaps left its first frame already; one that somebody else opens is passed over there.
+        foreach (var key in step.Portals)
+            if (_portals.TryGet(key, out var portal) && RunsOf(portal).FirstOrDefault()?.Top is { Goal: GoalType.AnimateDoorOpen, Target: AreaHeroRunsHost.Hero }) return null;
+        return _portals.CrossedClosed(_session, step, open: true).FirstOrDefault(door => DoorValid(door.Entity)) is { } first && !DoorBusy(first.Entity) ? first : null;
+    }
 
     /// <summary>ARC-AI-4169 (ledger LV4, DN2): whether an opener (the hero too, ARC-AI-4170) stands where its open attempt on the portal counts as leaving a building. Null: never.</summary>
     public Func<string, AreaPortal, bool>? Leaving { get; set; }
@@ -175,6 +204,8 @@ public sealed class AreaDoorHost : IAiDoorWorld, IGoalStepHost
     public bool DoorRefusesOpen(string opener, string door)
     {
         if (Portal(door) is not { } portal) return true;
+        // Nothing is told: the repeats of the held button come here four times a second.
+        if (opener == AreaHeroRunsHost.Hero && HeroHoldsBack?.Invoke(portal) == true) return true;
         // A portal with no open frame (a one-frame ART) cannot open: the attempt refuses it, as the viewer's open decision did (AreaPortals.Decide), so nothing is charged and nothing starts.
         // ARC-AI-4170: the hero's own attempt asks the leaving case too, from the tile it stands on (ledger LV2, LV4).
         var leaving = Leaving?.Invoke(opener, portal) == true;

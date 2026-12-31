@@ -681,6 +681,7 @@ public partial class TerrainViewerApp
                         GD.Print($"ARC-COMBAT-1776 ai-pick-lock npc={notice.Npc} target={notice.Target} disposition={pick.Disposition} failure={pick.Failure} success={pick.Check?.Success} result={pick.Outcome?.Result} locked={pick.State?.Locked}");
                         // ARC-AI-2084 (PL6, 0x4C7160): the guards near the lock see or hear a follower's pick; silent, mode 0 for the opened lock, mode 1 for a failed attempt.
                         if (notice.Target is { } pickTarget) WitnessesOfNpcLockPick(notice.Npc, pickTarget, pick);
+                        if (_areaSession?.QueryCompanion(notice.Npc).LedByPc == true) TellSkill(AreaSkillLines.PickLock(pick, hero: false), notice.Npc);
                     }
                     break;
                 case AreaAiNoticeKind.Throw:

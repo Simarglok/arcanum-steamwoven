@@ -104,6 +104,7 @@ public sealed partial class GameSessionOwner
         if (runs.Failure == GameSessionFailure.None && points.InsertOwn && !IsItemDestroyed(item)) insertRun = runs.Run(SessionScriptPoint.InsertItem, item, npc, null);
         ThrowIfDisposed();
         if (into is not null && !IsItemDestroyed(item)) DestroyObject(item);
+        if (kind == SessionHolderKind.Npc && FoldKeys(npc, item)) Revise();
         var ended = AtLineEnded(runs, into?.Entity ?? item, verdict, insertRun, moved);
         return removal is null ? ended : ended with { Scripts = [.. removal.Runs, .. ended.Scripts], Messages = [.. removal.Messages, .. ended.Messages] };
     }

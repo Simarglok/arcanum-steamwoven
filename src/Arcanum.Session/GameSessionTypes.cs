@@ -542,13 +542,12 @@ public sealed class SessionStoryState
 {
     internal SessionStoryState(SessionQuest[] quests, SessionGlobalQuest[] globalQuests, SessionRumor[] rumors, int[] quelledRumors,
         int[] knownAreas, int lastArea, SessionReputation[] reputations, int storyState = 0, int[]? revealedTownMaps = null,
-        SessionTownMapCells[]? townMapCells = null, int[]? heroKeys = null, SessionKillLog? killLog = null, SessionTownNotes[]? townNotes = null,
+        SessionTownMapCells[]? townMapCells = null, SessionKillLog? killLog = null, SessionTownNotes[]? townNotes = null,
         SessionMapNotes[]? mapNotes = null)
     {
         MapNotes = Array.AsReadOnly(mapNotes ?? []);
         TownNotes = Array.AsReadOnly(townNotes ?? []);
         KillLog = killLog ?? SessionKillLog.Empty;
-        HeroKeys = Array.AsReadOnly(heroKeys ?? []);
         TownMapCells = Array.AsReadOnly(townMapCells ?? []);
         StoryState = storyState;
         RevealedTownMaps = Array.AsReadOnly(revealedTownMaps ?? []);
@@ -582,11 +581,6 @@ public sealed class SessionStoryState
 
     /// <summary>ARC-UI-110 (schema 82): the notes of the world map's views that have any, ascending by view (Steamwoven rules).</summary>
     public IReadOnlyList<SessionMapNotes> MapNotes { get; }
-
-    /// <summary>ARC-UI-081 (schema 77): the key numbers of the PC's key ring in the order they were added (the original's ring is an item of the PC's
-    /// inventory holding a list of key numbers, ledger LB20; the session keeps the list, not the ring item), each 0..<see cref="int.MaxValue"/>, at
-    /// most <see cref="SessionStoryLimits.MaxKeys"/>; a number may repeat.</summary>
-    public IReadOnlyList<int> HeroKeys { get; }
 
     /// <summary>ARC-UI-082 (schema 78): the PC's kill statistics and injuries (ledger LB21); empty at a new game.</summary>
     public SessionKillLog KillLog { get; }
@@ -708,8 +702,9 @@ public sealed class GameSessionSnapshot
     /// Schema 113 adds the object field <c>npc.offset</c>, the pixel offset an NPC stands at inside its tile (<see cref="SessionNpcOffset"/>, ARC-RENDER-5384).
     /// Schema 114 adds the spell pane's chosen college (<see cref="SpellCollege"/>, ARC-MAGIC-5785).
     /// Schema 115 adds the hero's pixel offset inside its tile (<see cref="HeroOffset"/>, ARC-WORLD-5697).
-    /// Schema 116 adds the NPCs that wore a light item (<see cref="SessionInventoryState.NpcWornLight"/>, ARC-RENDER-6242).</summary>
-    public const int CurrentSchemaVersion = 116;
+    /// Schema 116 adds the NPCs that wore a light item (<see cref="SessionInventoryState.NpcWornLight"/>, ARC-RENDER-6242).
+    /// Schema 117 makes the hero's key list a key ring item: it drops the story's key list and adds the numbers of each ring (<see cref="SessionInventoryState.KeyRings"/>) and of a loose key (its weight row).</summary>
+    public const int CurrentSchemaVersion = 117;
 
     internal GameSessionSnapshot(int schemaVersion, GlobalFlagIdentity identity, long revision,
         SessionClockState clock, SessionFlagState flags, ActorPlacement actor, SessionMapState[] maps, SessionStoryState story,

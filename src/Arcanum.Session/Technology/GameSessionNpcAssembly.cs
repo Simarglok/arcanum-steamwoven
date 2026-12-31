@@ -115,7 +115,7 @@ public sealed partial class GameSessionOwner
         var product = productKind(prototype);
         ThrowIfDisposed();
         if (Stale()) return RejectAssembly(GameSessionFailure.StaleVersion);
-        if (product is not { } kind || kind.Prototype != prototype || !Enum.IsDefined(kind.Type) || !InventoryDomain.Admitted(kind.Type))
+        if (product is not { } kind || kind.Prototype != prototype || !Enum.IsDefined(kind.Type) || !InventoryDomain.MadeAdmitted(kind.Type))
             return RejectAssembly(GameSessionFailure.ItemTypeUnsupported, plan);
         (int AmmoType, int Units)? ammo = null;
         if (kind.Type == SessionItemType.Ammo)
