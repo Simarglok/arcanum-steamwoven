@@ -19,26 +19,26 @@ address,name,score,writes,reach,smoke,slice,row
 0x441C70,race and gender set,5,2,1,0,1,R6848-18
 0x4F51B0,fate undo,5,2,1,0,1,R6848-19
 0x4F52D0,fate full heal,5,2,1,0,1,R6848-20
-0x4F5270,fate use,6,2,1,1,2,VQ1
-0x55D3A0,editor skill buttons,6,2,1,1,2,VQ2
-0x55F5F0,character editor minus button dispatch,6,2,1,1,2,VQ3
-0x589A20,editor degree buy,6,2,1,1,2,VQ4
-0x589AF0,editor degree sell,6,2,1,1,2,VQ5
-0x45DA20,kill experience award,5,2,1,0,2,VQ6
-0x45EC80,cancel body decay event,5,2,0,1,2,VQ7
-0x4A6F00,level set,5,2,1,0,2,VQ8
-0x4B58C0,record heal applier,5,2,1,0,2,VQ9
-0x4C3E40,curse add,5,2,1,0,2,VQ10
-0x4C3FA0,curse removal,5,2,1,0,2,VQ11
-0x4C42F0,blessing add,5,2,1,0,2,VQ12
-0x4C4450,blessing removal,5,2,1,0,2,VQ13
-0x4EA200,typed effect removal of all,5,2,0,1,2,VQ14
-0x4EA3C0,effect removal of all by cause,5,2,0,1,2,VQ15
-0x4F50C0,fate arm,5,2,1,0,2,VQ16
-0x545550,creation race change,5,2,1,0,2,VQ17
-0x545780,creation accept,5,2,1,0,2,VQ18
-0x545B60,pre-made hero start action,5,2,1,0,2,VQ19
-0x55A5C0,editor stat buttons,5,2,1,0,2,VQ20
+0x4F5270,fate use,6,2,1,1,2,R6854-1
+0x55D3A0,editor skill buttons,6,2,1,1,2,R6854-2
+0x55F5F0,character editor minus button dispatch,6,2,1,1,2,R6854-3
+0x589A20,editor degree buy,6,2,1,1,2,R6854-4
+0x589AF0,editor degree sell,6,2,1,1,2,R6854-5
+0x45DA20,kill experience award,5,2,1,0,2,R6854-6
+0x45EC80,cancel body decay event,5,2,0,1,2,R6854-7
+0x4A6F00,level set,5,2,1,0,2,R6854-8
+0x4B58C0,record heal applier,5,2,1,0,2,R6854-9
+0x4C3E40,curse add,5,2,1,0,2,R6854-10
+0x4C3FA0,curse removal,5,2,1,0,2,R6854-11
+0x4C42F0,blessing add,5,2,1,0,2,R6854-12
+0x4C4450,blessing removal,5,2,1,0,2,R6854-13
+0x4EA200,typed effect removal of all,5,2,0,1,2,R6854-14
+0x4EA3C0,effect removal of all by cause,5,2,0,1,2,R6854-15
+0x4F50C0,fate arm,5,2,1,0,2,R6854-16
+0x545550,creation race change,5,2,1,0,2,R6854-17
+0x545780,creation accept,5,2,1,0,2,R6854-18
+0x545B60,pre-made hero start action,5,2,1,0,2,R6854-19
+0x55A5C0,editor stat buttons,5,2,1,0,2,R6854-20
 0x45F2D0,sleeper into bed,5,2,1,0,3,VU1
 0x45F3A0,sleeper out of bed,5,2,1,0,3,VU2
 0x4A6D90,auto-level scheme setter,5,2,1,0,3,VU3
