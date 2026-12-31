@@ -37,7 +37,7 @@ public partial class TerrainViewerApp
         if (!ReferenceEquals(_messagePopupArt, _gameBarContent) || _messagePopupArt is null)
         {
             _messagePopupArt = _gameBarContent;
-            popup.Message.Bind(_messageLog, _gameBarContent is { } content ? GameBarTextures(content) : new Dictionary<int, Godot.Texture2D[]>());
+            popup.Bind(_messageLog, _gameBarContent is { } content ? GameBarTextures(content) : new Dictionary<int, Godot.Texture2D[]>());
         }
         popup.Message.SetFonts(TextFonts());
         popup.Bars.SetFont(TextFonts()?.Text);

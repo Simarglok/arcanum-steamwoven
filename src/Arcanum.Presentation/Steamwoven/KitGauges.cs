@@ -15,6 +15,9 @@ public static class KitGauges
     /// <summary>The bars of the hovered critter in the message window, full and empty: health, fatigue, poisoned health.</summary>
     public const int HealthFull = 463, HealthEmpty = 464, FatigueFull = 465, FatigueEmpty = 466, PoisonedFull = 665, PoisonedEmpty = 666;
 
+    /// <summary>The six arts of those bars.</summary>
+    public static IReadOnlyList<int> HoverBars { get; } = [HealthFull, HealthEmpty, FatigueFull, FatigueEmpty, PoisonedFull, PoisonedEmpty];
+
     /// <summary>The size of a hover bar's art.</summary>
     public const int HoverBarWidth = 235, HoverBarHeight = 11;
 
@@ -42,7 +45,7 @@ public static class KitGauges
         [PoisonedEmpty] = new("gauge.mespoisonedbar_empty", 846, 42),
     };
 
-    public static IReadOnlyList<IReadOnlyList<int>> Groups { get; } = [Thumb, Vials, [HealthFull, HealthEmpty, FatigueFull, FatigueEmpty, PoisonedFull, PoisonedEmpty]];
+    public static IReadOnlyList<IReadOnlyList<int>> Groups { get; } = [Thumb, Vials, HoverBars];
 
     /// <summary>The set's part for <paramref name="art"/>, or null when the art is no gauge or the set lacks it, or one of its group, at the table's size.</summary>
     public static SteamwovenKitPart? Of(SteamwovenKitSet set, int art)

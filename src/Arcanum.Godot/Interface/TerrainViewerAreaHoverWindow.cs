@@ -101,7 +101,7 @@ public partial class TerrainViewerApp
             if (popup) _hoverWindowBars = _messagePopupView?.Bars;
             else
             {
-                if (_hoverStripBars is null || !IsInstanceValid(_hoverStripBars)) { _hoverStripBars = new AreaWindowLifeBars(); panel!.AddPart(AreaBarStrip.Bottom, _hoverStripBars); }
+                if (_hoverStripBars is null || !IsInstanceValid(_hoverStripBars)) { _hoverStripBars = new AreaWindowLifeBars { Art = panel!.ArtFrames }; panel!.AddPart(AreaBarStrip.Bottom, _hoverStripBars); }
                 _hoverWindowBars = _hoverStripBars;
             }
             _hoverWindowBars?.SetFont(TextFonts()?.Text);

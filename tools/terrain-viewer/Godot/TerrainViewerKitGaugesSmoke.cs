@@ -102,7 +102,7 @@ public partial class ViewerToolsApp
         }
         else require(false, $"[{tag}] the hero has his vials");
 
-        var bars = new AreaWindowLifeBars();
+        var bars = new AreaWindowLifeBars { Art = panel.ArtFrames };
         panel.AddPart(AreaBarStrip.Bottom, bars);
         try
         {
@@ -123,7 +123,13 @@ public partial class ViewerToolsApp
                     }
                     Same($"the hovered critter's bars at {percent} %{(poisoned ? ", poisoned" : "")}", bars._kitBars._items,
                         [.. Bar(percent, 546 - AreaGameBarLayout.BottomTop, full, empty), .. Bar(100 - percent, 564 - AreaGameBarLayout.BottomTop, KitGauges.FatigueFull, KitGauges.FatigueEmpty)]);
-                    require(bars._health.Visible == !kit && bars._fatigue.Visible == !kit, $"[{tag}] the plain bars {(kit ? "give way to" : "stand without")} the kit's");
+                    // Without the kit the art's own frames stand there, cut in the art's pixels. (ARC-UI-6793)
+                    (int, Rect2, (float, float, float)?)[] own = kit ? [] : [.. Bar(percent, 546 - AreaGameBarLayout.BottomTop, full, empty), .. Bar(100 - percent, 564 - AreaGameBarLayout.BottomTop, KitGauges.FatigueFull, KitGauges.FatigueEmpty)];
+                    var drawn = bars._artBars._items;
+                    require(drawn.Length == own.Length && drawn.Zip(own).All(pair => pair.First.Art == pair.Second.Item1 && pair.First.Texture == panel.ArtFrame(pair.First.Art) && pair.First.Texture.GetSize() == new Vector2(235, 11)
+                        && pair.First.Rect == pair.Second.Item2 && pair.Second.Item3 is var (from, to, _) && pair.First.Part == new Rect2(from, 0, to - from, 11)),
+                        $"[{tag}] the hovered critter's bars at {percent} % are {(kit ? "not " : "")}the arts' own frames: {Said(drawn)}");
+                    require(!bars._health.Visible && !bars._fatigue.Visible, $"[{tag}] the plain bars give way to the pictures");
                     if (percent == 37) await CaptureHudAsync($"gauges-{tag}-hover{(poisoned ? "-poisoned" : "")}", frames);
                 }
         }
