@@ -9,7 +9,7 @@ namespace Arcanum.World;
 /// <summary>
 /// ARC-UI-036: the kit the opening shop made for the new character: its background (the block the money and items came from), the
 /// gold, the items in creation order (basic prototype numbers, <see cref="OpeningKitRules.Items"/>), the clothes it made (the suit,
-/// or the jacket when the wear check refused the suit), how many items it skipped (a missing prototype, as the original's failed
+/// or the jacket when the wear check refused the suit; null when the background gives body armour), how many items it skipped (a missing prototype, as the original's failed
 /// creation) and the hero load that starts the game with it (<see cref="AreaStartingHero.WithKit"/>).
 /// </summary>
 public sealed record AreaOpeningKit(int Background, int Gold, ImmutableArray<int> Items, int? Clothes, bool Jacket, int Skipped, AreaHeroLoad Hero)
@@ -24,7 +24,7 @@ public sealed record AreaOpeningKit(int Background, int Gold, ImmutableArray<int
     /// <summary>
     /// The original's <c>item_generate_inventory</c> (0x460FF0, ledger OS3, OS4) for the character of <paramref name="editor"/> as
     /// its draft stands: the money and items of the background the character holds (block 0 when no background button was pressed:
-    /// the shop reads the PC's field, 0), the clothes for its gender and race (kept when the draft's wear check allows them in the
+    /// the shop reads the PC's field, 0), the clothes for its gender and race unless one of those items is body armour (kept when the draft's wear check allows them in the
     /// body-armour slot, else the size's jacket; the art lookup is <see cref="AreaHeroWearArt"/>'s, over <paramref name="artExists"/>), crude lockpicks
     /// for any pick-locks points and bandages for any heal points the editor bought. Null with the reason when the background block
     /// does not read or an item is refused.
@@ -39,8 +39,10 @@ public sealed record AreaOpeningKit(int Background, int Gold, ImmutableArray<int
         if (creation.Generic.Backgrounds is not { } table) { detail = "the background table did not read: " + creation.Generic.BackgroundsDetail; return null; }
         if (table.Block(creation.Background) is not { Block: { } block }) { detail = $"background {creation.Background} does not read ({table.Block(creation.Background).Status})"; return null; }
         if (block.Money < 0) { detail = $"background {creation.Background} has negative money {block.Money}"; return null; }
+        // The background's items alone: the kit asks them for body armour before it makes any item of its own.
+        if (AreaStartingHero.WithKit(hero, block.Money, block.Items, out _, out detail) is not { } given) return null;
         var size = EquipmentRules.ArmorSize(creation.Race);
-        var clothes = OpeningKitRules.Clothes(creation.Gender, size);
+        var clothes = OpeningKitRules.HoldsBodyArmor(given.KitWear!.Select(wear => wear?.Item)) ? null : OpeningKitRules.Clothes(creation.Gender, size);
         var jacket = false;
         if (clothes is { } suit && AreaStartingHero.WithKit(hero, 0, [suit], out var suitSkipped, out _) is { KitWear: [{ } wearable] } && suitSkipped == 0
             && editor.Draft.CheckHeroWear(wearable, EquipmentSlot.Armor, AreaHeroWearArt.Wear(editor.Draft, _ => null, artExists)) is { } refusal && refusal != EquipmentRefusal.None)

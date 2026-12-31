@@ -2983,7 +2983,8 @@ Accept starts the game, its Back returns to the editor.
 
 - **The kit** (`AreaOpeningKit.Make`, `OpeningKitRules`, OS3, OS4), made from the editor's draft each time the shop opens: the money
   and items of the background the character holds (block 0, 400 gold installed, when no background button was pressed: the shop
-  reads the PC's field), then the clothes for its gender and armour size (men 8065, 8049, 8069; women 8134, 8133, 8135), kept
+  reads the PC's field), then the clothes for its gender and armour size (men 8065, 8049, 8069; women 8134, 8133, 8135), unless one
+  of the background's items is body armour, worn or not and whether or not the race can wear it (five installed backgrounds), kept
   when the draft's wear check allows them in the body-armour slot (`GameSessionOwner.CheckHeroWear`; the art lookup answered
   yes, as the viewer's start answers it), else the size's jacket (8118, 8110, 8126); then crude lockpicks (15178) for any
   pick-locks points and bandages (15179) for any heal points the editor bought. An item whose prototype is missing is skipped,
@@ -2996,10 +2997,11 @@ Accept starts the game, its Back returns to the editor.
   Return accepts, Escape goes back (CM5, MM6).
 - **Accept** (or Return) starts the game with the kit: the session's hero is the new character with the kit's gold and items
   (`AreaNewCharacter.StartHero`, the kit's tables with it), the window's choices and the editor's presses are applied, then the
-  start wields the best weapon and the best body armour, each only into an empty slot (`AreaNewCharacter.WieldStart`,
+  start wields the best weapon and the best body armour (its wield scripts run by the shop's item script host, as the armour of
+  backgrounds 57 and 58 has some; without a shop such an item stays in the pack), each only into an empty slot (`AreaNewCharacter.WieldStart`,
   `GameSessionOwner.WieldStartBest`, the original's 0x5412E0, OS5; the art lookup and insert check answered yes); no other
-  slot, unlike a pre-made hero's start, which wields every slot (WB1–WB8). The suit is worn unless it has a move script or item
-  spells (then it stays in the pack, as the best-items policy keeps such an item).
+  slot, unlike a pre-made hero's start, which wields every slot (WB1–WB8). An item with item spells
+  stays in the pack, as the best-items policy keeps it.
 - **Back** (or Escape) returns to the editor with the same draft: every point spent before the shop can still be taken back
   down to the character's start (the original reopens the editor on the snapshot it took when the character was made, CM4, OS6;
   owner decision 2026-10-28: points stay free until the game starts, in both rule modes). The kit goes; the next opening makes

@@ -29,7 +29,16 @@ public sealed class OpeningKitRulesTests
     {
         CollectionAssert.AreEqual(new[] { 6049, 7001, 8049 }, OpeningKitRules.Items([6049, 7001], 8049, 0, 0).ToArray());
         CollectionAssert.AreEqual(new[] { 8110, OpeningKitRules.Lockpicks, OpeningKitRules.Bandages }, OpeningKitRules.Items([], 8110, 1, 1).ToArray());
-        CollectionAssert.AreEqual(new[] { OpeningKitRules.Bandages }, OpeningKitRules.Items([], null, 0, 3).ToArray(), "no clothes for a size the table lacks");
+        CollectionAssert.AreEqual(new[] { OpeningKitRules.Bandages }, OpeningKitRules.Items([], null, 0, 3).ToArray(), "no clothes: no suit in the kit");
         Assert.AreEqual((15178, 15179), (OpeningKitRules.Lockpicks, OpeningKitRules.Bandages));
+    }
+
+    [TestMethod]
+    public void Only_body_armour_among_the_background_s_items_leaves_the_clothes_out()
+    {
+        static EquipmentItem Armour(ArmorCoverage coverage) => new() { Kind = EquipmentItemKind.Armor, Armor = new() { Coverage = coverage } };
+        Assert.IsFalse(OpeningKitRules.HoldsBodyArmor([]));
+        Assert.IsFalse(OpeningKitRules.HoldsBodyArmor([null, Armour(ArmorCoverage.Helmet), Armour(ArmorCoverage.Shield), Armour(ArmorCoverage.Boots)]));
+        Assert.IsTrue(OpeningKitRules.HoldsBodyArmor([null, Armour(ArmorCoverage.Helmet), Armour(ArmorCoverage.Torso)]), "the last item counts too");
     }
 }

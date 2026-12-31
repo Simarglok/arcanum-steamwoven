@@ -1,11 +1,13 @@
 using System.Buffers.Binary;
 using Arcanum.Data.Characters;
+using Arcanum.Data.Content;
 using Arcanum.Data.StaticObjects;
 using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Equipment;
 using Arcanum.World;
+using Arcanum.World.Tests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Presentation.Tests.AreaNewCharacterTests;
 
@@ -95,6 +97,26 @@ public sealed class AreaOpeningShopTests
         using var dressing = Editor(fitting, load);
         Assert.IsFalse(AreaOpeningKit.Make(dressing, out _, _ => true)!.Jacket);
         Assert.IsTrue(AreaOpeningKit.Make(dressing, out _, _ => false)!.Jacket);
+    }
+
+    [TestMethod]
+    public void Body_armour_from_the_background_leaves_out_clothes_and_jacket_and_is_worn_at_the_start()
+    {
+        // The background's second item (7000) as body armour (its art's coverage bits are 0, EQ6).
+        static Func<int, PrototypeFile> With(int sizes) => number => number == 7020
+            ? new(PrototypeFileStatus.Found, Prototype(7020, 7, new() { [21] = 2900, [22] = 7000, [59] = sizes })) : KitFiles()(number);
+        foreach (var sizes in new[] { (int)ArmorSizes.Medium, (int)ArmorSizes.Small })
+        {
+            var (creation, hero) = ElfWoman(With(sizes));
+            using var editor = Editor(creation, hero);
+            var kit = AreaOpeningKit.Make(editor, out var detail) ?? throw new AssertFailedException(detail ?? "kit");
+            Assert.AreEqual((null, false, 0), (kit.Clothes, kit.Jacket, kit.Skipped), "no suit, also when the armour is not her size: the original asks only the item");
+            CollectionAssert.AreEqual(new[] { 6069, 7020 }, kit.Kit.Select(item => item.Kind.Prototype).ToArray());
+            using var started = AreaNewCharacterTests.Session(kit.Hero);
+            Assert.IsNull(creation.Apply(started, Effect));
+            Assert.IsNull(AreaNewCharacter.WieldStart(started, kit.Hero.KitWear!));
+            Assert.AreEqual(sizes == (int)ArmorSizes.Medium ? "kit:2" : null, started.QueryEquipment().Worn.SingleOrDefault(worn => worn.Slot == EquipmentSlot.Armor)?.Entity);
+        }
     }
 
     [TestMethod]
@@ -235,6 +257,57 @@ public sealed class AreaOpeningShopTests
         Assert.AreEqual("", string.Join(' ', spelled), "nothing a hero can wear from a kit has a spell, which the shop before a new game could not run");
         Assert.AreEqual(0, skipped, "no background item prototype is missing");
         Assert.IsTrue(read >= withItems, $"{read} background items read");
+    }
+
+    // The installed original (opt-in): the shop's kit of every background the new-character window offers to a race and gender: only the
+    // backgrounds that give body armour have no clothes, and the start from the installed shop wears that armour, the wield scripts of 8096 and 8104 run.
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_backgrounds_with_body_armour_have_no_clothes_in_the_kit()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required.");
+        var module = Path.Combine(root, "modules", "Arcanum.dat");
+        var load = AreaStartingHero.Load(module, AreaStartingHero.NewCharacter);
+        Assert.AreEqual(AreaHeroStatus.Ready, load.Status, load.Detail);
+        var given = Enumerable.Range(0, load.Backgrounds!.Count).Where(block =>
+            OpeningKitRules.HoldsBodyArmor(AreaStartingHero.WithKit(load, 0, load.Backgrounds.Block(block).Block!.Items, out _, out _)!.KitWear!.Select(wear => wear?.Item)));
+        Assert.AreEqual("3 53 54 57 58", string.Join(' ', given), "every block of the table");
+
+        var map = AreaShopMap.Load(TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", module, "--resource", Path.Combine(root, "arcanum2.dat"),
+            "--source-id", "map-test", "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", "Arcanum1-024-fixed"])).Map!;
+        var data = AreaBarterData.Load(module).Data!;
+        using var content = AreaContentRoot.OpenScripts(module).Content;
+        using var prototypes = new AreaPrototypeItems(ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!);
+        var armoured = new SortedDictionary<int, string>();
+        foreach (var gender in new[] { CharacterGender.Male, CharacterGender.Female })
+            foreach (var race in Enum.GetValues<CharacterRace>().Where(race => CharacterCreationRules.Allows(race, gender)))
+            {
+                var creation = new AreaNewCharacter(load);
+                if (gender == CharacterGender.Female) creation.Press(AreaNewCharacterButton.GenderNext, CharacterCreationRuleProfile.Steamwoven);
+                for (var i = 0; creation.Race != race && i < 32; i++) creation.Press(AreaNewCharacterButton.RaceNext, CharacterCreationRuleProfile.Steamwoven);
+                Assert.AreEqual((race, gender), (creation.Race, creation.Gender));
+                var offered = new HashSet<int>();
+                do
+                {
+                    using var editor = new AreaCreationEditor(creation, AreaNewCharacterTests.Session(creation.Hero(out _)!));
+                    var kit = AreaOpeningKit.Make(editor, out var detail) ?? throw new AssertFailedException($"{race} {gender} {creation.Background}: {detail}");
+                    if (kit.Clothes is { } made) Assert.IsTrue(kit.Items.Contains(made));
+                    else
+                    {
+                        var armour = kit.Kit.Select((item, i) => (Entity: $"kit:{i + 1}", item.Kind)).Single(item => item.Kind.Type == SessionItemType.Armor);
+                        armoured[kit.Background] = $"{kit.Background}:{armour.Kind.Prototype - PremadeHeroReader.PrototypeOffset}";
+                        var owner = AreaTransitionCoordinator.CreateSession(ConversationSessionFixture.Clock, Guid.NewGuid(), Guid.NewGuid(), new(map.Start.X, map.Start.Y), map.RuntimeMap, kit.Hero).Owner!;
+                        owner.AttachItemScripts(prototype => prototypes.Item(prototype)?.Scripts);
+                        using var shop = AreaShopSession.Open(owner, map, data, (entity, _) => entity, "merchant", out var refused, effects: load.Effects, scriptContent: () => content)
+                            ?? throw new AssertFailedException(refused ?? "refused");
+                        Assert.IsNull(shop.Start(kit.Hero.KitWear!, new(1), new(500, 600)));
+                        Assert.AreEqual(armour.Entity, owner.QueryEquipment().Worn.SingleOrDefault(item => item.Slot == EquipmentSlot.Armor)?.Entity, $"{race} {gender} background {kit.Background}");
+                    }
+                    creation.Press(AreaNewCharacterButton.BackgroundNext, CharacterCreationRuleProfile.Steamwoven);
+                }
+                while (offered.Add(creation.Background));
+            }
+        Assert.AreEqual("3:8157 53:8117 54:8142 57:8096 58:8104", string.Join(' ', armoured.Values), "each of the five is offered to a character");
     }
 
     /// <summary>A v119 prototype (the Data tests' builder): every slot of the type in order; an int value for an int32 slot, a key→script
