@@ -127,7 +127,7 @@ public static partial class TerrainViewerSelfTest
             var crowd = AreaScenePlan.Create([], bodies, visuals);
             viewport.CanvasTransform=new Transform2D(0,new Vector2(1,1),0,new Vector2(100,100));
             canvas.PublishArea(crowd,frames,actor,input,cache); await Settle();
-            int Shown() => canvas.GetChildren().OfType<AreaDrawItem>().Count(item => item.Visible);
+            int Shown() => canvas.ChildList().OfType<AreaDrawItem>().Count(item => item.Visible);
             var shownActor = Shown() - canvas.AreaVisibleCount;
             if (canvas.AreaVisibleCount != 600 || canvas.AreaPoolCount != 600 + shownActor || shownActor is < 0 or > 1)
                 throw new InvalidOperationException("AREA crowd submission");

@@ -87,7 +87,7 @@ public partial class TerrainViewerApp
         if (node is CanvasLayer canvas) { if (!canvas.Visible) return false; above = canvas.Layer > layer; }
         if (above && node is Control { MouseFilter: Control.MouseFilterEnum.Stop } control && control.IsVisibleInTree()
             && new Rect2(Vector2.Zero, control.Size).HasPoint(control.GetGlobalTransformWithCanvas().AffineInverse() * point)) return true;
-        foreach (var child in node.GetChildren()) if (WindowAboveCovers(child, layer, point, above)) return true;
+        foreach (var child in node.ChildList()) if (WindowAboveCovers(child, layer, point, above)) return true;
         return false;
     }
 

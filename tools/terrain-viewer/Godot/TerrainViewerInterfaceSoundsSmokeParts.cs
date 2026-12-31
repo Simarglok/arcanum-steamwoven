@@ -50,7 +50,7 @@ public partial class ViewerToolsApp
             Require(far is not null, "a positional effect three tiles from the PC");
             var setting = before.Effects == 3 ? 4 : 3;
             // Through the palette's own control when it exists, else the handler it calls.
-            if (_worldPanel?.FindChildren("Effectsvolume", "SpinBox", true, false).OfType<SpinBox>().SingleOrDefault() is { } control) { _worldPanel.BindVolumes(_audioVolumes); control.Value = setting; }
+            if (_worldPanel?.Descendants<SpinBox>().SingleOrDefault(box => box.Name == "Effectsvolume") is { } control) { _worldPanel.BindVolumes(_audioVolumes); control.Value = setting; }
             else PaletteVolumeChanged(AudioChannel.Effects, setting);
             var channel = AudioVolumeRules.ChannelVolume(_audioVolumes, AudioChannel.Effects);
             Require(_audioVolumes.Effects == setting, "the setting changed");

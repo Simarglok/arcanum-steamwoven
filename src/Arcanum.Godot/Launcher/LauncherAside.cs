@@ -53,7 +53,7 @@ public partial class LauncherAside : MarginContainer
         look.Dress(_status, LauncherLook.Label, waits.Problem ? LauncherLook.Red : LauncherLook.Light);
         if (_stagesDrawn == (look, waits.StepAt, waits.Problem)) return;
         _stagesDrawn = (look, waits.StepAt, waits.Problem);
-        foreach (var old in _stages.GetChildren()) { _stages.RemoveChild(old); old.QueueFree(); }
+        foreach (var old in _stages.ChildList()) { _stages.RemoveChild(old); old.QueueFree(); }
         foreach (var side in new[] { "h_separation", "v_separation" }) _stages.AddThemeConstantOverride(side, (int)look.Px(8));
         for (var at = 0; at < waits.Steps.Count; at++)
         {

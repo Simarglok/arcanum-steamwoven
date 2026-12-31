@@ -57,7 +57,7 @@ public partial class ViewerToolsApp
     private static IEnumerable<T> VisibleNodes<T>(Node from) where T : CanvasItem
     {
         if (from is T item && item.IsVisibleInTree()) yield return item;
-        foreach (var child in from.GetChildren())
+        foreach (var child in from.ChildList())
             foreach (var found in VisibleNodes<T>(child)) yield return found;
     }
 
@@ -84,7 +84,7 @@ public partial class ViewerToolsApp
     private (Control Carrier, Func<Vector2, Vector2> To, string Kind) RoundCarrier(AreaKitRoundPartsLayer layer, int art)
     {
         var view = layer.GetParent<Control>();
-        foreach (var child in view.GetChildren())
+        foreach (var child in view.ChildList())
             if (child is TextureRect { Texture: not null } ground && ground.Visible && (ground is AreaKitSheetView || ground.Name == "Background")) return (ground, at => at - ground.Position, ground.Name);
         if (art == AreaSchematicWindowLayout.AssembleArt || (view is AreaInventoryGridArea && art is 757 or 758)) return (view, at => at, "fixture");
         var unit = view is AreaInventoryGridArea area ? area._scale : 1f;
@@ -195,7 +195,7 @@ public partial class ViewerToolsApp
             }
             var texture = parts.Select(part => new CanvasTexture { DiffuseTexture = RoundRing(part.Part), TextureFilter = CanvasItem.TextureFilterEnum.Linear }).ToList();
             var carriers = parts.Select(part => part.Carrier).Distinct().ToList();
-            var others = view.GetChildren().OfType<CanvasItem>().Where(child => !carriers.Contains(child)).Select(child => (Item: child, child.Modulate)).ToList();
+            var others = view.ChildList().OfType<CanvasItem>().Where(child => !carriers.Contains(child)).Select(child => (Item: child, child.Modulate)).ToList();
             var (viewModulate, viewZ, viewRelative) = (view.Modulate, view.ZIndex, view.ZAsRelative);
             var saved = carriers.Select(carrier => (Carrier: carrier, carrier.ZIndex, carrier.ZAsRelative, carrier.Material, carrier.Modulate)).ToList();
             // A layer of the check's own beside the window's, with the same places: a window that redraws itself every frame does not put its faces back into it. The green lies under it.

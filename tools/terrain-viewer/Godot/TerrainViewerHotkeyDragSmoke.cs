@@ -44,7 +44,7 @@ public partial class ViewerToolsApp
     {
         // Nothing the game draws may cover the icon: the followers' portraits and their menu, the gauges, a change of place's veil, a window.
         require(view._ghost.GetParent() == view._ghostLayer && view._ghostLayer.Visible && view._ghostLayer.Layer == AreaPointerLayer.Number, $"the {name}'s icon is on its own layer (shown {view._ghostLayer.Visible}, layer {view._ghostLayer.Layer})");
-        var above = GetTree().Root.FindChildren("*", nameof(CanvasLayer), true, false).OfType<CanvasLayer>().Where(layer => layer.Visible && layer != view._ghostLayer
+        var above = GetTree().Root.Descendants<CanvasLayer>().Where(layer => layer.Visible && layer != view._ghostLayer
             && layer.Layer >= AreaPointerLayer.Number && layer is (AreaFollowerPortraits or AreaHeroGauges or AreaMessagePopupView or AreaTransitionPanel or AreaInventoryPanel or AreaGameBarPanel)).ToArray();
         require(above.Length == 0, $"no layer of the game is over the {name}'s icon: {string.Join(",", above.Select(layer => layer.Name))}");
     }

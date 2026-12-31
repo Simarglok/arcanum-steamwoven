@@ -19,13 +19,13 @@ public partial class ViewerToolsApp
         var oldMode = window.Mode;
         var records = new List<string>();
         var outcomes = new List<string>();
-        var toggles = _worldPanel!.FindChildren("*", "CheckButton", true, false).Cast<CheckButton>().ToArray();
+        var toggles = _worldPanel!.Descendants<CheckButton>().ToArray();
         if (toggles.Length != 4 || toggles[0].Name != "CameraimageXinversion")
             throw new InvalidOperationException("MAIN_SETTINGS_CONTROL_IDENTITY");
         var none = new RawInputFrame(-1, default);
         var baseline = new InputSettings(InvertCameraX: false, InvertCameraY: false, InvertActorX: false, InvertActorY: false);
         _worldInputTraceForSelfTest = line => records.Add($"frame={Engine.GetProcessFrames()} {line}");
-        _worldPanel.InputTraceForSelfTest = TraceWorldInput;
+        _worldPanel!.InputTraceForSelfTest = TraceWorldInput;
         async Task<bool> ObserveFocus(bool focused)
         {
             // Native frames, not elapsed sleeps or forced flags; the window system answers in real time, so the wait is bounded by the clock and the first frames are traced.

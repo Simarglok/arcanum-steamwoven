@@ -87,7 +87,7 @@ public static partial class TerrainViewerSelfTest
             // Marker (250,150,50) at world (11.5,-48.5) of the body at destination (0,-60,160,160):
             // t = 11.5 / 159 → tint (236.56, 0, 18.44) → (231.92, 0, 3.62).
             Pixel("gradient", 111, 81, (231.92, 0, 3.62));
-            var actorItem = canvas.GetChildren().OfType<AreaDrawItem>().Single(node => node.Visible && node.Actor is not null);
+            var actorItem = canvas.ChildList().OfType<AreaDrawItem>().Single(node => node.Visible && node.Actor is not null);
             if (actorItem.Ambient != new Color(10 / 255f, 20 / 255f, 30 / 255f) || actorItem.Lattice is not null)
                 throw new InvalidOperationException("AREA_LOCAL_LIGHT_ACTOR_COLOR");
             canvas.SetAreaAmbient(null);

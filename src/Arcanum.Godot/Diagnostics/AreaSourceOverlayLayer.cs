@@ -135,7 +135,7 @@ internal sealed partial class AreaSourceOverlayLayer : CanvasLayer
                 }
             }
         }
-        foreach (var child in node.GetChildren()) Walk(child, viewport, panel, inHud, backdrop, drawn, screens);
+        foreach (var child in node.ChildList()) Walk(child, viewport, panel, inHud, backdrop, drawn, screens);
     }
 
     // A panel is named by its class: AreaInventoryPanel is "Inventory", AreaDialogBoxView's layer likewise.

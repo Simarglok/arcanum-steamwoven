@@ -56,7 +56,7 @@ internal sealed partial class MenuMessageWindow : Control
         var below = KitFrame?.Invoke() == true;
         _hole.ClipContents = !below;
         // The pane takes the bar's bottom window from the message: beside the hole nothing of the message shows.
-        _view.Visible = below || !PanePlace.GetChildren().OfType<Control>().Any(pane => pane.Visible);
+        _view.Visible = below || !PanePlace.ChildList().OfType<Control>().Any(pane => pane.Visible);
         if (_view._kit.FrameBelow != below) { _view._kit.FrameBelow = below; _view.Render(); }
         if (AreaGameBarPanel.TwoStripScreen(GetViewportRect().Size) is null) { Release(); return; }
         _scale ??= new(this);

@@ -144,7 +144,7 @@ public partial class ViewerToolsApp
             require(MainMenuOpen && _pad.Layers.Top is PadMenuPage, "the game menu is open: " + StackText());
             var menu = _mainMenu!.Window;
             // The row of the options is pressed where the original's window has it.
-            var view = _mainMenuPanel!.FindChildren("*", recursive: true, owned: false).OfType<AreaMenuArtView>().First(shown => shown.IsVisibleInTree());
+            var view = _mainMenuPanel!.Descendants<AreaMenuArtView>().First(shown => shown.IsVisibleInTree());
             var (x, y, width, height) = view._buttons[Array.FindIndex([.. _mainMenu.Shown], button => button.Target == AreaMenuWindow.Options)];
             var row = view.GetGlobalTransformWithCanvas() * new Vector2(x + width / 2f, y + height / 2f);
             var (scale, left, top) = PadPicture.Place(GetViewport().GetVisibleRect().Size.X, GetViewport().GetVisibleRect().Size.Y);

@@ -449,6 +449,41 @@ agent checks while the game is open) is [#3496](https://github.com/Simarglok/arc
 - Mitigation to decide (owner): hold shell-heavy agent work (Claude Code and Codex threads) while the owner plays, not only the
   queue's own runs; the queue's playing mode covers only our queue (#3115 AC3, open).
 
+## A crash in Array::size (ARC-DEV-6801)
+
+One smoke process ended by SIGBUS on 2026-12-31 at 01:47, 5 s after its start, while `tarant sewers-02` loaded. The report fits a
+known fault of Godot 4.7.2 .NET that a call of ours ran into; no other kept Godot report on this Mac (2026-12-24 to 2026-12-31) holds
+its two frames.
+
+- **The two engine frames**, read from the arm64 code of the installed editor (the run used the editor, not the release template;
+  same image UUID as in the report) against the public 4.7.2 source: 0x4afb054 is the first instruction of `Array::size()`, called
+  from 0x133c820 in `godotsharp_array_size`, the last entry (237th) of the table of calls the C# side is given.
+- **The fault.** C# `Array.Count` passes that function the address of a field of the managed wrapper and does not pin it. During the
+  call the garbage collector may move the wrapper. The report fits it: the address read is the argument itself, in a region of
+  memory with no access rights, right after a region that has them, as the collector leaves memory it gave back. The move
+  itself is inferred: the report shows no collection.
+- **Our call:** `AreaFollowerPortraits.RedrawTextures`, a `foreach` over `FindChildren`, from the panel's `_Ready` (`Place`,
+  `PlaceMenu`) when the viewer adds the panel. The report has no managed names. One ordinary run of the same process with
+  .NET's method map gave them: the methods lie in the order of their first call, and after one common shift ten of the 13
+  managed frames between the two engine calls fall inside that chain, from the panel's `InvokeGodotClassMethod` to the native call. The other three lie
+  in other areas of memory and are not named.
+- **Upstream:** [godot#124016](https://github.com/godotengine/godot/issues/124016), open, the same function;
+  [godot#125385](https://github.com/godotengine/godot/issues/125385), closed for its form, explains the mechanism. Godot 4.8 no longer calls
+  the engine for the count ([godot#121334](https://github.com/godotengine/godot/pull/121334)). The release of `Array`, `Dictionary`, `StringName`, `NodePath` and `Variant`
+  passes such a pointer too, writes through it and is not repaired in 4.8. That fits the crashes on the finalizer thread
+  ([#2680](https://github.com/Simarglok/arcanum-steamwoven/issues/2680)), which is a hypothesis: none of those was read this way.
+- **What we avoid.** `Count` is what fails, and with it every `foreach`, LINQ call, index, `Contains` and `IndexOf` of an `Array`. `Dictionary` and
+  the array's `Add`, `Clear`, `Max` pass the engine a copy on the stack and are safe
+  from the move; the typed `Array<T>.Max` never releases the entry it is given, so ask the untyped array. The client and the smoke and test code walk nodes with `ChildNodes`
+  (`ChildList`, `Descendants`), which makes no engine array. The connected pads, which the world asks for in every frame, are kept in `ConnectedPads`: read once
+  at the start, then changed by the engine's connection signal. The HD font reader (`AreaHdFontRaster.Shape`) takes the one glyph out of
+  `ShapedTextGetGlyphs` with `Max`, after `ShapedTextGetGlyphCount` said there is one ([#6845](https://github.com/Simarglok/arcanum-steamwoven/issues/6845)).
+- **What is left.** One count of the pads at the start, and in the self-test the engine's own lists the client's are held against and the number of a signal's
+  connections. `GodotArrayReadTests` names each and fails on a new `GetChildren`, `FindChildren` or another method of its list in `src/Arcanum.Godot` and `tools/terrain-viewer`.
+- **Reading such a report again.** Set `DOTNET_PerfMapEnabled=3` and `DOTNET_PerfMapJitDumpPath=FOLDER` in the shell before the smoke command
+  (`--env` takes upper-case names only); `perf-PID.map` then lists each method's address and size. Compare distances between
+  frames, not addresses. It works for methods called for the first time shortly before the crash.
+
 ## How to read the next incident
 
 System reports (`.WindowServer-*.ips` is hidden, so `-A`; also `panic-full-*`

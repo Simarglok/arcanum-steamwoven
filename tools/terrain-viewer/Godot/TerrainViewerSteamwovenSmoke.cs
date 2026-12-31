@@ -899,7 +899,7 @@ public partial class ViewerToolsApp
             require(!bounds.Intersects(Window()) && bounds.Position.X >= 0 && bounds.Position.Y >= AreaGameBarPanel.TopInset && bounds.End.Y <= visible.Y - AreaGameBarPanel.BottomInset + 1
                 && (beside ? bounds.End.X <= Window().Position.X + 1 : bounds.Position.Y <= AreaGameBarPanel.TopInset + 8 * block.Scale.Y),
                 $"[{tag}] the {name} debug block stands between the strips off the window ({(beside ? "beside it" : "at the top left")}): {bounds} window {Window()}");
-            require(new Control[] { block }.Concat(block.GetChildren().OfType<Control>()).All(control => control.MouseFilter == Control.MouseFilterEnum.Ignore), $"[{tag}] the {name} debug block takes no pointer");
+            require(new Control[] { block }.Concat(block.ChildList().OfType<Control>()).All(control => control.MouseFilter == Control.MouseFilterEnum.Ignore), $"[{tag}] the {name} debug block takes no pointer");
             AreaDebugBlock.KeyHint = false;
             await frames(2);
             require(block.KeyTextForSelfTest().Length == 0 && block.IsVisibleInTree() == block.MessageTextForSelfTest().Length > 0, $"[{tag}] the {name} player's block names no key and shows only with a message");
