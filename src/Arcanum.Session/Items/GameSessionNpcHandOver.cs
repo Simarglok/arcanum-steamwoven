@@ -11,7 +11,7 @@ public sealed partial class GameSessionOwner
     /// it is worn, and to the end of the recipient's, unworn, both marked to re-wield (flag 0x40), then the item's scripts at their lines: wield off 25 (a worn item) and remove item 28 with the giver as the triggerer, insert item 21 with
     /// the recipient. The item's spell steps go through <see cref="StandingItemTriggers"/>: the unwear of a worn item before it leaves, the removal after the move.
     /// Refused before any effect: an invalid input or the same NPC twice (<see cref="GameSessionFailure.InvalidItem"/>), the version, an NPC the session does not know (<see cref="GameSessionFailure.UnknownHolder"/>), an item not in the giver's list
-    /// (<see cref="GameSessionFailure.ItemNotAvailable"/>), gold, ammunition or a key, which merge or fold in the recipient's list and which no installed reply takes (<see cref="GameSessionFailure.ItemTypeUnsupported"/>), a script without a host
+    /// (<see cref="GameSessionFailure.ItemNotAvailable"/>), gold or ammunition, which merges in the recipient's list and which no installed reply takes (<see cref="GameSessionFailure.ItemTypeUnsupported"/>), a script without a host
     /// that runs it, an item with spell runs and no trigger host, a full list or store, the revision. One revision when no script runs.
     /// </summary>
     /// <param name="npcWearer">The giver as the wearer of a worn item's wield-off script (<see cref="TakeItemFromNpc"/>'s).</param>
@@ -34,7 +34,7 @@ public sealed partial class GameSessionOwner
         if (!KnownNpc(to) || !NpcHolderSeed(from, out _, out var seed, out _)) return RejectItem(GameSessionFailure.UnknownHolder);
         SessionInventoryItem? Held() => QueryHolderItems(from)?.FirstOrDefault(listed => listed.Entity == item) is { Entity: not null } listed ? listed : null;
         if (Held() is not { } held) return RejectItem(GameSessionFailure.ItemNotAvailable);
-        if (held.Facts.Kind.Type is SessionItemType.Gold or SessionItemType.Ammo or SessionItemType.Key or SessionItemType.KeyRing) return RejectItem(GameSessionFailure.ItemTypeUnsupported);
+        if (held.Facts.Kind.Type is SessionItemType.Gold or SessionItemType.Ammo) return RejectItem(GameSessionFailure.ItemTypeUnsupported);
         var transfer = HolderHasScript(to, SessionHolderKind.Npc, SessionScriptPoint.Transfer);
         if (transfer && (scripts is null || !HostAnswersHolderScript(scripts, to, SessionHolderKind.Npc, SessionScriptPoint.Transfer))) return RejectItem(GameSessionFailure.HolderScriptUnsupported);
         var worn = held.Facts.Worn;
@@ -46,7 +46,7 @@ public sealed partial class GameSessionOwner
         if (scripted && (scripts is null || RowUnread(item, _actor.Map, scripts))) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         var triggers = Asked(StandingItemTriggers, nameof(StandingItemTriggers));
         if (triggers is null && HasItemRuns(item)) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
-        if (HolderMoveBudget(from, to, SessionHolderKind.Npc, item, worn) is { } full) return RejectItem(full);
+        if (HolderMoveBudget(from, to, SessionHolderKind.Npc, item, held.Facts.Kind.Type, worn) is { } full) return RejectItem(full);
         // The revisions of the item's spell steps and scripts stay free, so the move never ends half made.
         if (_revision >= long.MaxValue - (scripted || transfer || triggers is not null ? 64 + TransferMoveRevisions : 1)) return RejectItem(GameSessionFailure.RevisionExhausted);
         var map = _actor.Map;
@@ -65,7 +65,7 @@ public sealed partial class GameSessionOwner
             if (runs.Failure != GameSessionFailure.None) return RejectItem(runs.Failure) with { Scripts = runs.Runs };
             if (answer?.Outcome == ScrOutcome.SkipDefault) return Declined(SessionScriptPoint.Transfer, runs);
             // A gate that took the item away or moved the hero to another map ends the move.
-            if (Held() is not { } still || still.Facts.Worn != worn || _actor.Map != map || HolderMoveBudget(from, to, SessionHolderKind.Npc, item, worn) is not null) return RejectItem(GameSessionFailure.ItemNotAvailable) with { Scripts = runs.Runs };
+            if (Held() is not { } still || still.Facts.Worn != worn || _actor.Map != map || HolderMoveBudget(from, to, SessionHolderKind.Npc, item, held.Facts.Kind.Type, worn) is not null) return RejectItem(GameSessionFailure.ItemNotAvailable) with { Scripts = runs.Runs };
         }
         InventoryMutationResult Refuse(GameSessionFailure failure, SessionInsertVerdict? verdict = null) => RejectItem(failure, verdict) with { Scripts = runs?.Runs ?? [] };
         if (HolderItemNoDrop(ItemRows(item, seed), held)) return Refuse(GameSessionFailure.ItemNotDroppable);
@@ -174,7 +174,8 @@ public sealed partial class GameSessionOwner
 
     // The budgets of a move between two holders neither of which is the hero: the new holder's list, the store of added items (a seed item takes a new entry, an added one moves its own) and, for a worn item of an NPC the session never
     // dressed, the worn record its take-off needs.
-    private GameSessionFailure? HolderMoveBudget(string from, string to, SessionHolderKind kind, string item, bool worn) =>
+    private GameSessionFailure? HolderMoveBudget(string from, string to, SessionHolderKind kind, string item, SessionItemType type, bool worn) =>
+        kind == SessionHolderKind.Npc && KeyFoldRefusal(to, item, type) is not GameSessionFailure.None and var unfolded ? unfolded :
         _inventory.AddedTo(to).Count + SeedItemCount(to, kind) >= SessionMapInventorySeed.MaxListLength
         || _inventory.NpcOf(item) is null && _inventory.NpcHeld >= _limits.MaxNpcItems
         || worn && !_inventory.CanDress(from)
@@ -198,6 +199,9 @@ public sealed partial class GameSessionOwner
         StoreInsertPlace(to, item, container: kind == SessionHolderKind.Container);
         _mapPiles.Entered(to, item);
         MarkCheckWield(from);
-        if (kind == SessionHolderKind.Npc) MarkCheckWield(to);
+        if (kind != SessionHolderKind.Npc) return;
+        MarkCheckWield(to);
+        // Bound: the original folds a key after the item's scripts; no installed key that is handed over has a remove-item or insert-item script.
+        FoldKeys(to, item);
     }
 }

@@ -44,9 +44,7 @@ internal static partial class SessionRestore
         if (failure != GameSessionFailure.None) return Rejected(failure);
         failure = ImportHero(snapshot.Hero, out var hero);
         if (failure != GameSessionFailure.None) return Rejected(failure);
-        // ARC-UI-081: the PC's key numbers need a PC (a session without a hero has no key ring).
-        if (hero is null && snapshot.Story.HeroKeys.Count > 0) return Rejected(GameSessionFailure.InvalidSnapshot);
-        // ARC-UI-082: the PC's kill log needs a PC too.
+        // ARC-UI-082: the PC's kill log needs a PC.
         if (hero is null && !snapshot.Story.KillLog.IsEmpty) return Rejected(GameSessionFailure.InvalidSnapshot);
         failure = GameSessionOwner.ImportScripts(snapshot.Scripts, hero, out var scripts);
         if (failure != GameSessionFailure.None) return Rejected(failure);

@@ -42,7 +42,7 @@ whether the hero summoned it), the direction, the item (a listed item of the vic
 for ammunition, the kind of a new stack. Refused before anything is charged or rolled: no hero or a dead one (`PickPocketUnavailable`),
 victim facts out of bounds or a victim that is no living NPC standing on the actor's map (`InvalidPickPocketVictim`), the version, no seed
 (`InventoryUnavailable`), an item the side does not hold (`ItemNotAvailable`; coins when the hero has none), a plant of coins without a gold kind for a new pile (`InvalidItem`), a gold pile
-with an insert-item script (`ItemScriptUnsupported`), ammunition without a stack kind (`InvalidAmmo`), a key or key ring (`ItemTypeUnsupported`). With a world in a turn-based round, another's subturn or an inactive
+with an insert-item script (`ItemScriptUnsupported`), ammunition without a stack kind (`InvalidAmmo`). With a world in a turn-based round, another's subturn or an inactive
 hero is `PickPocketOutOfTurn`; in the hero's subturn it charges 4 action points first (its own revision), and a charge the hero
 cannot pay ends its subturn and refuses the attempt (`PickPocketOutOfTurn` with the charge). The draws come from the session generator: the check's two d100, then the
 perception die when it is rolled. On a success the move runs through `TakeGoldFromNpc`, `TakeAmmoFromNpc`, `TakeItemFromNpc`,

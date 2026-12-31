@@ -16,7 +16,6 @@ internal sealed class Story
     private readonly Dictionary<int, byte[]> _townMapCells = [];
     private readonly Dictionary<int, SessionTownNotes> _townNotes = [];
     private readonly Dictionary<int, SessionMapNotes> _mapNotes = [];
-    private readonly List<int> _heroKeys = [];
     private readonly SessionKillRecord[] _killRecords = new SessionKillRecord[6];
     private readonly List<SessionInjury> _injuries = [];
 
@@ -154,17 +153,12 @@ internal sealed class Story
         else _mapNotes[notes.View] = notes;
     }
 
-    // ---- the hero's keys and kill log ----
+    // ---- the hero's kill log ----
 
-    /// <summary>The numbers on the PC's key ring in the order added (ARC-UI-081).</summary>
-    internal IReadOnlyList<int> HeroKeys => _heroKeys;
     /// <summary>The PC's kill statistics (ARC-UI-082): all kills, and the victims with the highest and lowest level, the most positive and most negative alignment, the highest and lowest aptitude.</summary>
     internal int KillTotal { get; private set; }
     internal IReadOnlyList<SessionKillRecord> KillRecords => _killRecords;
     internal IReadOnlyList<SessionInjury> Injuries => _injuries;
-
-    /// <summary>A key goes onto the ring, at its end, also when the same number hangs there already.</summary>
-    internal void PutKeyOnRing(int key) => _heroKeys.Add(key);
 
     /// <summary>The hero killed someone: one kill more, and the victim takes each of the six places it reaches.</summary>
     internal void RecordKill(int nameId, int level, int alignment, int aptitude)
@@ -190,7 +184,7 @@ internal sealed class Story
         _rumors.OrderBy(pair => pair.Key).Select(pair => new SessionRumor(pair.Key, pair.Value)).ToArray(),
         _quelledRumors.Order().ToArray(), _knownAreas.Order().ToArray(), LastArea,
         _reputations.ToArray(), StoryState, _revealedTownMaps.Order().ToArray(),
-        _townMapCells.OrderBy(pair => pair.Key).Select(pair => new SessionTownMapCells(pair.Key, Trim(pair.Value))).ToArray(), _heroKeys.ToArray(),
+        _townMapCells.OrderBy(pair => pair.Key).Select(pair => new SessionTownMapCells(pair.Key, Trim(pair.Value))).ToArray(),
         new SessionKillLog(KillTotal, _killRecords[0], _killRecords[1], _killRecords[2], _killRecords[3], _killRecords[4], _killRecords[5], _injuries.ToArray()),
         _townNotes.OrderBy(pair => pair.Key).Select(pair => pair.Value).ToArray(), _mapNotes.OrderBy(pair => pair.Key).Select(pair => pair.Value).ToArray());
 
@@ -269,8 +263,6 @@ internal sealed class Story
             story._mapNotes[notes.View] = notes;
         }
         // ARC-UI-081: the PC's key numbers, in the stored order, within the policy limit.
-        if (saved.HeroKeys.Count > SessionStoryLimits.MaxKeys || saved.HeroKeys.Any(key => !SessionStoryLimits.IsKey(key))) return GameSessionFailure.InvalidSnapshot;
-        story._heroKeys.AddRange(saved.HeroKeys);
         // ARC-UI-082: the PC's kill log, the numbers non-negative, the injuries within the policy limit and of a known kind.
         var log = saved.KillLog;
         var records = new[] { log.HighestLevel, log.LowestLevel, log.MostPositiveAlignment, log.MostNegativeAlignment, log.HighestAptitude, log.LowestAptitude };

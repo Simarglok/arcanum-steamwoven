@@ -320,11 +320,11 @@ public sealed partial class GameSessionOwner : IRestockPlanPort, IRestockPort
     }
 
     // One line's item (0x4ED8B0 and 0x4617F0): a new made item at the end of the holder's list, or the units of ammunition joining the
-    // holder's stack as the insertion merges them (its first stack of the prototype, an NPC's as AddItemToNpc, a container's too, R5773-2). Gold, keys and key rings are no item the lists admit (Not ready).
+    // holder's stack as the insertion merges them (its first stack of the prototype, an NPC's as AddItemToNpc, a container's too, R5773-2). Gold comes with the coins line, and a key has no number of its own (no installed line names one); a key ring is an item like any other.
     private RestockCreation RestockItem(SessionRestockItem? made, RestockPlan plan, SessionInsertCheck insert, out string? entity, ISessionItemScriptHost? scripts, CreatedScripts report)
     {
         entity = null;
-        if (made is not { } item || !Enum.IsDefined(item.Kind.Type) || !InventoryDomain.Admitted(item.Kind.Type)) return RestockCreation.Skipped;
+        if (made is not { } item || !Enum.IsDefined(item.Kind.Type) || !InventoryDomain.MadeAdmitted(item.Kind.Type)) return RestockCreation.Skipped;
         var ammo = item.Kind.Type == SessionItemType.Ammo;
         if (ammo ? item.AmmoType is not (>= 0 and < SessionAmmoRecord.AmmoTypes) || item.Units is not >= 0 : item.AmmoType is not null || item.Units is not null)
             return RestockCreation.Skipped;

@@ -44,6 +44,8 @@ public sealed partial class PadTurnTests
 
         /// <summary>The part of a frame, in milliseconds, that the goals get only after the body moved, as the client's short frames do.</summary>
         public int Late { get; set; }
+        /// <summary>How many twentieths of a second a frame takes.</summary>
+        public int Length { get; init; } = 1;
 
         public void SomebodyOpens(string leaf)
         {
@@ -52,11 +54,28 @@ public sealed partial class PadTurnTests
         }
 
         /// <summary>A route of the town map: a walk and the waypoints behind it.</summary>
-        public void Route(params CellCoord[] waypoints)
+        public void Route(params CellCoord[] waypoints) => RouteVia([], waypoints);
+
+        /// <summary><see cref="Route"/>, with the cells he stood on.</summary>
+        public void RouteVia(List<CellCoord> passed, params CellCoord[] waypoints)
+        {
+            Begin(waypoints);
+            UntilStillOr(() => { if (passed.Count == 0 || passed[^1] != At) passed.Add(At); return false; });
+        }
+
+        public void Begin(params CellCoord[] waypoints)
         {
             Order(new WalkRequest(waypoints[0], Ctrl: false));
             foreach (var next in waypoints[1..]) Assert.AreEqual(HeroWalkAppendResult.Appended, _live.Runs.AppendWalk(next));
-            UntilStill();
+        }
+
+        /// <summary>As the client's new map window leaves him in the middle of a step: he stands on the cell he had entered, and the route is set to its goal again.</summary>
+        public void WindowMoves(CellCoord goal)
+        {
+            Assert.IsTrue(_actor.Relocate(At));
+            _live.StopRoute("the window moved");
+            Assert.IsTrue(_live.RouteOf(Grid)!.SetTarget(goal, _live.Now));
+            Assert.AreEqual(MovementPhase.Settled, Grid.State.Phase);
         }
 
         public Fight Peace()
@@ -133,11 +152,14 @@ public sealed partial class PadTurnTests
     }
 
     [TestMethod]
-    public void A_full_route_with_a_far_first_walk_uses_the_door_too()
+    [DataRow(0)]
+    [DataRow(10)]
+    [DataRow(40)] // the goals see the last step begin, and look again before it ends
+    public void A_full_route_with_a_far_first_walk_goes_through_the_door_to_its_last_waypoint(int late)
     {
-        using var fight = new Fight(ground: Passage).Shut().Peace();
+        using var fight = new Fight(ground: Passage) { Late = late }.Shut().Peace();
         fight.Route([.. Enumerable.Range(33, 7).Select(Cells)]);
-        Assert.AreEqual((true, 1), (fight.At.X >= Cells(33).X, fight.Uses.Count));
+        Assert.AreEqual((Cells(39), 1), (fight.At, fight.Uses.Count));
     }
 
     [TestMethod]

@@ -455,6 +455,8 @@ public static partial class AiExecutorRules
             }
             if ((state.Flags & GoalRunFlags.NoWalk) != 0) return FarWalkRefused(goal, tile, state, world);
             StepRunning(state, world); // the follower's steps take the run's gait too (ARC-WORLD-5393)
+            // The follower's last step ends and it reports the arrival before the walk is over: until then the feet are the follower's, and the walk behind it (the next waypoint) would get no step.
+            if (at == tile && !world.Down && world.RouteFollowing(tile)) return new(Move.Restart, Delay: HeroRoutePollMs);
             if (at == tile || !world.RouteFollowing(tile)) return new(Move.RouteStopped, Reason: AiExecutorReason.RunToTile);
             // The door nodes of goal 5 for the follower's step: it waits before the door and goes on when the door goal pops.
             if (world.Doors is not null && world.ClosedDoorOnRoute(tile) is { } ahead) return new(Move.Push, Frame: OpenDoorFrame(ahead), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);
