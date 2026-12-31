@@ -44,7 +44,7 @@ class Arcanum.TerrainViewer.ViewerEyeCandy: 22 ways back kept (limit 40), 1 pass
   through it the class does reach the rest of the game.
 - **Set back in a `finally`** is passed too: a field that takes the parameter for the length of the call (`_activeSpellSystem` of the spell runs), when the same method sets it to null in a
   `finally` that no condition, no way out and no call before the `try` can skip, and no method of the class copies the field. Set back in any other way counts as kept.
-- What is kept in one place and passed in another counts once, as kept. In doubt a parameter is kept: a method without code here, an `async` method that puts it into a field, a lambda that does.
+- What is kept in one place and passed in another counts once, as kept. In doubt a parameter is kept: one that goes into another object of the class (or of a class above or below it, or in a list of them), also when a `finally` takes it out again or the field holds only numbers; a method without code here, an `async` method that puts it into a field, a lambda that does.
   A field whose type has no place for a way back, at any depth, keeps none: numbers, or a list of them.
 - `(leads back to GameSessionOwner through SessionSpellCaster)` marks a passed interface behind which the old class stands: a type of this repository that answers it is the old class or holds it in its fields, at any
   depth; the shortest way is named. For a slice the old class is its owner, for a class every owner in the list. No mark does not mean that there is no way: a delegate is not followed, nor what stands in
@@ -99,7 +99,7 @@ its base classes. Which of them are kept and which are passed: [the two numbers]
   Whether one may be there is a question of the order of the classes: the old class itself in that line is the cut not made. Lists,
   arrays and objects of other libraries that are given stand in a line of their own: shared state, to be looked at.
 
-It cannot see a way back through a static field of another class, a parameter that the class hands on to another object it was given with the same call, or through `object` and a cast. Nor does it see work that
+It cannot see a way back through a static field of another class, one put into an object of the class that comes as `object`, as an interface or inside an object of another class, a parameter that the class hands on to another object it was given with the same call, or through `object` and a cast. Nor does it see work that
 is stored to run later without a delegate in the field: a kept `Task` of an `async` method, a lazy sequence (`_all.Select(x => x + port.Cell)`), a callback registered with another library
 (`token.Register(port.Revise)`); such a parameter is reported as passed.
 

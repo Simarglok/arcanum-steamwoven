@@ -123,6 +123,16 @@ public sealed partial class PortsTests
         Assert.AreEqual($"  passed, 3 by Run(port): IPort: {Kept}", report[1]);
     }
 
+    [TestMethod]
+    [DataRow("private static IPort? _s; public static void Run(IPort port) => _s = port;", DisplayName = "in a static field of the base")]
+    [DataRow("private int _n; private IPort? _o; public static void Run(Up up, IPort port) => up._o = port;", DisplayName = "in an object by the type of the base")]
+    public void What_a_static_method_of_the_base_class_keeps_counts(string members)
+    {
+        using var code = Fixture.Code([new("A.cs", $"{Ports}public class Up {{ {members} }} public sealed class Part : Up {{ }}")]);
+        var report = new Ports([code], Path.GetTempPath()).Report("Game.Part", 10);
+        Assert.AreEqual((3, 0), Both(report), string.Join('\n', report));
+    }
+
     /// <summary>A static class is never made: all it is given comes with calls of its static methods.</summary>
     [TestMethod]
     [DataRow("static", "public static void Run(IPort port, Func<int> count) { port.Revise(); count(); }", 0, 4, DisplayName = "used by the call")]
@@ -132,6 +142,11 @@ public sealed partial class PortsTests
     [DataRow("static", "private static void Run(IPort port, Func<int> count) { port.Revise(); count(); }", 0, 0, DisplayName = "a private one is nobody's to call")]
     [DataRow("sealed", "public static void Run(IPort port, Func<int> count) { port.Revise(); count(); }", 0, 4, DisplayName = "a static method of a class that is made")]
     [DataRow("sealed", "private int _n; private IPort? _p; private Func<int>? _c; public static void Run(Part part, IPort port, Func<int> count) { part._p = port; part._c = count; }", 4, 0, DisplayName = "put into an object of the class that it is given")]
+    [DataRow("sealed", "private int _n; private IPort? _p; private Func<int>? _c; public static void Run(IReadOnlyList<Part> parts, IPort port, Func<int> count) { parts[0]._p = port; parts[0]._c = count; }", 4, 0, DisplayName = "put into one of a list of them")]
+    [DataRow("sealed", "private int _n; private IPort? _p; private Func<int>? _c; public static void Run(Part[] parts, IPort port, Func<int> count) { parts[0]._p = port; parts[0]._c = count; }", 4, 0, DisplayName = "put into one of an array of them")]
+    [DataRow("", "private int _n; private IPort? _p; private Func<int>? _c; public sealed class Sub : Part { } public static void Run(Sub part, IPort port, Func<int> count) { ((Part)part)._p = port; ((Part)part)._c = count; }", 4, 0, DisplayName = "put into an object of a class below")]
+    [DataRow("", "private int _n; private IPort? _p; private Func<int>? _c; public static void Run<T>(T part, IPort port, Func<int> count) where T : Part { part._p = port; part._c = count; }", 4, 0, DisplayName = "put into an object by a type parameter")]
+    [DataRow("sealed", "private int _n; private IPort? _p; private Func<int>? _c; public static void Run(Part part, IPort port, Func<int> count) { part._p = port; part._c = count; try { port.Revise(); } finally { part._p = null; part._c = null; } }", 4, 0, DisplayName = "taken out of the given object by a finally: kept, in doubt")]
     public void What_a_static_method_is_given_counts(string kind, string members, int kept, int passed)
     {
         using var code = Fixture.Code([new("A.cs", $"{Ports}public {kind} class Part {{ {members} }}")]);
