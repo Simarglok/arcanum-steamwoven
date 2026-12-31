@@ -17,8 +17,10 @@ and run the commands of the evidence page:
 
 ```sh
 git worktree add --detach "$OLD_CHECKOUT" e68cd81c8
-PROBES="$OLD_CHECKOUT/tools/research"
+PROBES="$(cd "$OLD_CHECKOUT" && pwd -P)/tools/research"
 ```
+
+`pwd -P` matters: below a symbolic link (macOS's `$TMPDIR` is one) the programs build without their packages and fail at start.
 
 Remove that worktree afterwards (`git worktree remove`).
 
