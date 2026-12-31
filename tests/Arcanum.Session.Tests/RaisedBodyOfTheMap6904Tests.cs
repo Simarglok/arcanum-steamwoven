@@ -1,3 +1,5 @@
+using Arcanum.Data.Characters;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.InventoryStateTests;
@@ -9,14 +11,21 @@ namespace Arcanum.Session.Tests;
 [TestClass]
 public sealed class RaisedBodyOfTheMap6904Tests
 {
-    private const string Corpse = "corpse";
+    // An effect asks for an id of the map's data, so the seed's two critters get one here.
+    private const string Corpse = "oid:corpse", Virgil = "oid:virgil";
     private static readonly SessionInsertCheck Accept = _ => SessionInsertVerdict.Accepted;
     private static readonly SessionLifeTarget Body = SessionLifeTarget.Critter(Corpse, new LifeFacts(), LifeState.Unharmed with { HitPointDamage = LifeLimits.DeathHitPointDamage });
+
+    private static SessionMapInventorySeed Bodies()
+    {
+        var seed = Seed();
+        return seed with { Holders = [.. seed.Holders.Select(holder => holder.Entity is "corpse" or "virgil" ? holder with { Entity = "oid:" + holder.Entity } : holder)] };
+    }
 
     private static GameSessionOwner Session()
     {
         var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
-        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, Seed()).Failure);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, Bodies()).Failure);
         return owner;
     }
 
@@ -36,7 +45,7 @@ public sealed class RaisedBodyOfTheMap6904Tests
     private static GameSessionOwner Loaded(GameSessionOwner owner)
     {
         var loaded = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
-        Assert.AreEqual(GameSessionFailure.None, loaded.AttachMapInventory(Exterior, Seed()).Failure);
+        Assert.AreEqual(GameSessionFailure.None, loaded.AttachMapInventory(Exterior, Bodies()).Failure);
         return loaded;
     }
 
@@ -61,6 +70,36 @@ public sealed class RaisedBodyOfTheMap6904Tests
         Assert.AreEqual(GameSessionDisposition.Changed, owner.SetBlinded(owner.Version, Body, true).Disposition);
         Assert.IsNotNull(owner.QueryLifeRecord(Corpse));
         Dead(true, owner, "blinded");
+    }
+
+    // Gloves put on a body run their wield-on script on it, and an effect that lowers the maximum moves the stored damage with it.
+    [TestMethod]
+    [DataRow(LifeLimits.DeathHitPointDamage)]
+    [DataRow(45, DisplayName = "a body that stores less than the damage of a death")]
+    public void An_effect_that_lowers_the_maximum_of_a_body_leaves_it_dead(int stored)
+    {
+        using var owner = Session();
+        var body = SessionLifeTarget.Critter(Corpse, new LifeFacts(), LifeState.Unharmed with { HitPointDamage = stored });
+        var weak = new SessionEffectDefinition(125, [new(EffectAttributeKind.Special, 0, EffectChangeOperator.Add, -5)]);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddNpcEffect(owner.Version, body, weak, EffectCause.Item).Disposition);
+        Dead(true, owner, "weakened");
+        using (var loaded = Loaded(owner)) Dead(true, loaded, "weakened and loaded");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.LootItem(owner.Version, Corpse, "note", Accept).Disposition);
+        Raise(owner);
+        Dead(false, owner, "raised");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddNpcEffect(owner.Version, body, weak, EffectCause.Item).Disposition);
+        Dead(false, owner, "weakened alive");
+    }
+
+    [TestMethod]
+    public void An_effect_that_lowers_the_maximum_of_one_the_session_killed_leaves_it_dead()
+    {
+        using var owner = Session();
+        var virgil = SessionLifeTarget.Critter(Virgil, new LifeFacts(), LifeState.Unharmed);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, virgil).Disposition);
+        var weak = new SessionEffectDefinition(125, [new(EffectAttributeKind.Special, 0, EffectChangeOperator.Add, -5)]);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddNpcEffect(owner.Version, virgil, weak, EffectCause.Item).Disposition);
+        Assert.IsTrue(owner.QueryNpcDead(Virgil));
     }
 
     [TestMethod]

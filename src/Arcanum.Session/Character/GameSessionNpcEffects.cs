@@ -381,6 +381,8 @@ public sealed partial class GameSessionOwner
             };
             facts = next;
         }
+        // A dead one stays dead when its maximum falls (gloves put on a body): its record is what tells, so it keeps the damage of a death.
+        if (NpcDead(entity)) state = state with { HitPointDamage = Math.Max(state.HitPointDamage, LifeLimits.DeathHitPointDamage) };
         var definitionsBefore = new Dictionary<int, SessionEffectDefinition>(definitions);
         var used = entries.Select(e => e.Number).ToHashSet();
         foreach (var number in definitions.Keys.Where(n => !used.Contains(n)).ToArray()) definitions.Remove(number);
