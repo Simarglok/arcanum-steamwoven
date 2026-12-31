@@ -26,6 +26,12 @@ public sealed partial class SessionSpellCaster
     /// <summary>The object field numbers of the object flags (19, 0x13), the spell flags (20, 0x14) and the critter flags (218, 0xDA).</summary>
     public const int ObjectFlagsField = 19, SpellFlagsField = SpellComponentTables.SpellFlagsField, CritterFlagsField = 218;
 
+    /// <summary>The object field number of the NPC flags (280, 0x118).</summary>
+    public const int NpcFlagsField = 280;
+
+    /// <summary>The flags of Familiar (XR10): the mark on the caster among the spell flags (<c>OSF_FAMILIAR</c>), which refuses him a second cast, and the creature's NPC flag (<c>ONF_FAMILIAR</c>).</summary>
+    public const int FamiliarSpellFlag = 0x40000000, FamiliarNpcFlag = 0x8000;
+
     /// <summary>The hold flags (GT145): entangled and stoned among the spell flags, paralysed among the critter flags.</summary>
     public const int EntangledSpellFlag = 0x1000000, StonedSpellFlag = 0x10000, ParalysedCritterFlag = 0x40, SleepingCritterFlag = 0x1000;
 
@@ -66,6 +72,8 @@ public sealed partial class SessionSpellCaster
         var mask = unchecked((int)data.Flag);
         if (FieldOf(data.Field) is not { } which) return false;
         var id = obj.Id;
+        // The hero has no NPC flags.
+        if (which == SessionObjectFlagField.Npc && id == Hero) return false;
         if (SocialHostMissing(which, mask, id) && IsSocialFlag(which, mask)) return false;
         // A set needs the critter here; a clear needs it here or a change the session already holds for it (the change is kept by the critter's identity, and a run's END may come after
         // its critter left the map; an object the session wrote nothing on and the map does not know is no critter this host may clear a bit on).
@@ -115,6 +123,7 @@ public sealed partial class SessionSpellCaster
         SpellFlagsField => SessionObjectFlagField.Spell,
         CritterFlagsField => SessionObjectFlagField.Critter,
         ObjectFlagsField => SessionObjectFlagField.Object,
+        NpcFlagsField => SessionObjectFlagField.Npc,
         _ => null,
     };
 

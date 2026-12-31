@@ -102,7 +102,7 @@ public sealed partial class GameSessionOwner
         {
             LeaveConcealment(next.Entity);
             ClearNoAttackOnLeave(next.Entity);
-            ClearTempusFugitOnLeave(next.Entity);
+            _followerFlags.Leave(next.Entity, SessionSpellCaster.Hero);
         }
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, step, Version);

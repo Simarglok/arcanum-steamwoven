@@ -30,6 +30,21 @@ public static class AreaHeroWearArt
         return (slot, item) => check(slot, item, worn);
     }
 
+    /// <summary>
+    /// The armour part of the art the hero is shown with (0x504030 of its current art): 0 bare, 1..8 in a body armour, 0 in a Trait component's monster body, whose art id is made with that part 0. Null without a hero, for a
+    /// race without a body and for a worn body armour whose facts do not read: an unread armour is no bare hero.
+    /// </summary>
+    /// <param name="facts">The wear facts of an item the hero holds.</param>
+    public static int? ArmorPart(GameSessionOwner session, SessionWearableLookup facts)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(facts);
+        if (session.QueryHero() is not { } hero || HeroBody.For(hero.Race, hero.Gender) is not { } bare) return null;
+        if (session.QueryTraitArt(SessionSpellCaster.Hero) is { IsValid: true } trait) return HeroBody.Monster(trait.Species, trait.Palette).Armor;
+        if (session.QueryEquipment().Worn.FirstOrDefault(item => item.Slot == EquipmentSlot.Armor) is not { } worn) return bare.Armor;
+        return facts(worn.Entity) is { } known ? bare.Wearing(known.UseArt)?.Armor : null;
+    }
+
     private static bool Holds(HeroBody body, EquipmentSlot slot, SessionWearableItem item, IReadOnlyDictionary<EquipmentSlot, SessionWearableItem> worn, Func<uint, bool>? exists)
     {
         const uint stand = BodyArmorArtRules.CritterArt << 28;

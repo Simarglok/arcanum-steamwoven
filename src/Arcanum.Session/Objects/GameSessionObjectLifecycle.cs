@@ -186,6 +186,7 @@ public sealed partial class GameSessionOwner
                     _party.Put(following with { Standing = CompanionStanding.Free, Forced = false, WaitFlag = false }, false);
                     LeaveConcealment(entity);
                     ClearNoAttackOnLeave(entity);
+                    if (following.Standing != CompanionStanding.Free) _followerFlags.Leave(entity, SessionSpellCaster.Hero);
                     if (following.WaitBit) CancelWaitTimers(entity);
                 }
                 // ARC-DEV-371: the flags written on it (the encounter flag every script-made critter carries) go with it, so a long run of created critters does not fill the written-flags bound; its other state records stay (E1-c1).

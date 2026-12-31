@@ -14,6 +14,9 @@ public static class SummonLists
     /// <summary>The number of lists.</summary>
     public const int Count = 6;
 
+    /// <summary>The list of the creatures Familiar (spell 74) makes; its prototypes stand in no other list.</summary>
+    public const int Familiar = 3;
+
     private static readonly (bool ByAptitude, Entry[] Entries)[] Lists =
     [
         (false, [new(20, 28319), new(1, 28360), new(19, 28329), new(20, 28330), new(20, 28332), new(20, 28334)]),

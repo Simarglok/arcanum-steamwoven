@@ -97,6 +97,41 @@ public sealed class DialogGreetingRealDataTests
             "every neutral, not-met line exists");
     }
 
+    /// <summary>What the installed <c>g:</c> nodes say of the states of the player (slots 1 to 4 and 6 to 8): a node that switches a slot off or names a node for it keeps its talk, any other answers with the
+    /// generated line, which ends the talk in slots 1 to 4 unless the NPC's social class is 2.</summary>
+    [TestMethod, TestCategory("RealData"), TestCategory("DlgRealData")]
+    public void The_installed_greetings_answer_the_states_of_the_player()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the opt-in greeting check; this is not a synthetic pass.");
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var kinds = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+        var nodes = 0;
+        foreach (var key in stack.Keys().Where(k => k.EndsWith(".dlg", StringComparison.Ordinal)))
+        {
+            var document = DlgReader.Read(stack.Read(stack.Resolve(key).Winner!).Bytes!, new DlgReaderOptions { Mode = DlgReadMode.Original });
+            foreach (var record in document.Records.Where(record => record.Role == DlgRecordRole.Npc && record.Text.Bytes.Count >= 2
+                && record.Text.Bytes[0] is (byte)'g' or (byte)'G' && record.Text.Bytes[1] == (byte)':'))
+            {
+                nodes++;
+                var slots = DialogGreeting.ParseSlots(Encoding.Latin1.GetString([.. record.Text.Bytes])[2..]);
+                foreach (var slot in new[] { 1, 2, 3, 4, 6, 7, 8 })
+                {
+                    var name = $"{slot} {slots[slot].Kind}";
+                    if (!kinds.TryGetValue(name, out var set)) kinds[name] = set = new(StringComparer.Ordinal);
+                    set.Add($"{Path.GetFileNameWithoutExtension(key.Replace('\\', '/'))}:{record.Id}");
+                }
+            }
+        }
+        foreach (var (name, set) in kinds) Console.WriteLine($"slot {name}: {set.Count} {string.Join(' ', set)}");
+        Assert.AreEqual(246, nodes);
+        CollectionAssert.AreEqual(new[]
+        {
+            "1 Default 234", "1 Jump 11", "1 Off 1", "2 Default 234", "2 Jump 11", "2 Off 1", "3 Default 234", "3 Jump 11", "3 Off 1", "4 Default 241", "4 Float 2", "4 Jump 3",
+            "6 Default 234", "6 Jump 11", "6 Off 1", "7 Default 235", "7 Jump 10", "7 Off 1", "8 Default 236", "8 Jump 8", "8 Off 2",
+        }, kinds.Select(kind => $"{kind.Key} {kind.Value.Count}").ToArray());
+    }
+
     private static readonly DlgDocument Synthetic = Read("{10}{g:}{}{}{}{}{}{11}{reply}{}{1}{}{0}{}");
 
     private static DialogConversation Start(DlgDocument document, IDialogGreetingPort port) => Start(document, 10, port);

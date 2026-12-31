@@ -99,6 +99,9 @@ while an NPC leads it.
   a cycle of leaders is refused (`InvalidCompanion`): the original's chain query would not end on one. The script follow (0x447220)
   and mind control join with force 1; a follower is unforced after an unwait by the follow check (`UnwaitNpcLed`) or a raise
   (`RaisedFollowers`), and a save holds and loads both ([R6902-1](../research/ledger/ARC-WORLD-6902.md)).
+- Every leave, under the hero or an NPC, runs `FollowerSpellFlags.Leave` (0x459EA0): the leaver loses Tempus Fugit, and a familiar takes
+  the mark off its caster, who may cast the spell again ([XR10](../research/ledger/spell-runs.md)). A wait, a death, a destroy and a join
+  of one that has a leader are leaves (but a forced join of the last forced follower under its own leader is no change); an unwait is not. A load mends a save that holds the mark without a familiar.
 - `LeaveParty` leaves an NPC leader too: out of its array, the Tempus Fugit flag cleared, the concealment ended; an unforced leave
   reads `PartyLeave.LeaderCharisma` and `MindControlled` (the session does not hold an NPC's charisma). No jilted mark is written.
 - A destroyed critter (a created one) leaves its NPC leader (0x45E180), and the followers it led lose their leader without a leave of

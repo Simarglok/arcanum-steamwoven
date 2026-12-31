@@ -365,6 +365,7 @@ public sealed class AreaConversationHost
         host.GiveHeroItem = GiveHeroItem;
         host.WorldMapAvailable = WorldMapAvailable;
         host.SpeakerCell = SpeakerCell;
+        host.PcArtCode = PcArtCode;
         return host;
     }
 
@@ -954,7 +955,7 @@ public sealed class AreaConversationHost
         // The override dialog is read with the session's current data-fix rules, as the conversation's own DLG.
         var overrides = AreaGreeting.OverrideScript(speaker) is { } script && _content!.Dialog(script, _session.Rules.Data) is { Status: ScriptContentStatus.Read } read
             ? read.Document : null;
-        return new AreaGreeting(_session, speaker, Greeters.StateOf(speaker) ?? State, listener ?? Profile.Pc, _greetingTexts, overrides);
+        return new AreaGreeting(_session, speaker, Greeters.StateOf(speaker) ?? State, listener ?? Profile.Pc, _greetingTexts, overrides) { BadAssociates = Scripts.PcHasBadAssociates, PcArtCode = PcArtCode };
     }
 
     /// <summary>ARC-DEV-195: the companion port of a speaker: the party record of its entity in the session; a wait timer is scheduled for a roster speaker (its wait index and the hero's side; ARC-WORLD-2127: the NPC leader's side
@@ -1034,6 +1035,9 @@ public sealed class AreaConversationHost
     /// <summary>ARC-SCRIPT-1135 (CF4): the spread-out goal's start for the NPC with the given entity (<see cref="AreaAiHost.StartSpreadOut"/>), run when an <c>so</c> action newly set the flag;
     /// null: only the flag is set (no AI host).</summary>
     public Func<string, bool>? SpreadOutStart { get; set; }
+
+    /// <summary>The armour part of the art the PC is shown with now, for the greeting (<see cref="AreaHeroWearArt.ArmorPart"/>); null: the greeting does not ask.</summary>
+    public Func<int?>? PcArtCode { get; set; }
 
     /// <summary>ARC-DEV-193, ARC-AI-5477: whether the NPC with the given entity is alive and kill-on-sight toward the hero now, asked at a talk's start and at a picked reply (<see cref="AreaAiHost.HostileToHero"/>);
     /// read by the reply step after an action string (HR1–HR3). Offered with <see cref="HeroAttackAvailable"/> (the AI host exists); without it the

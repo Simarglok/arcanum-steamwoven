@@ -332,11 +332,11 @@ public sealed partial class GameSessionOwner
         if (concealed) NoteConcealmentOfGroup(critter, false);
     }
 
-    // The death's forced leave (0x45DA20, 0x45E040): the speed flag goes, and a concealed one is hidden no more, nor is who follows it. The array is FollowerArrays' matter, the leader stays, and the kill has ended the runs, so no interrupt is told.
+    // The death's forced leave (0x45DA20, 0x45E040): the flags it shares with its leader go, and a concealed one is hidden no more, nor is who follows it. The array is FollowerArrays' matter, the leader stays, and the kill has ended the runs, so no interrupt is told.
     private void LeaveOnDeath(string entity)
     {
         if (_followers.LeaderOf(entity) is null) return;
-        ClearTempusFugitOnLeave(entity);
+        LeaveFlagsOfLeader(entity);
         if (!_combat.Concealed.Contains(entity)) return;
         DropConcealmentOfSubtree(entity);
         foreach (var follower in _followers.TreeOf(entity)) NoteConcealment(follower, false);
