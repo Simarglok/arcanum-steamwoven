@@ -225,6 +225,8 @@ public sealed partial class QuestWorld : IDisposable
             HealFatigue = (obj, amount) => ScriptWrites.HealFatigue(obj, amount),
             ScriptHealLife = (victim, fatigue, poison) => ScriptWrites.HealLife(victim, fatigue, poison),
             Vitals = npc => ScriptWrites.Vitals(npc),
+            // A script's get stat of an NPC, as the viewer's ScriptNpcStats and ScriptSectorAptitude.
+            NpcStats = npc => Combat.Critter(npc)?.Target is { } target && Combat.StoredStats(npc) is { } stats ? new(target, stats) : null, SectorAptitude = cell => AreaHeroGround.SectorAptitude(Area.Snapshot, cell),
             CarryVitals = (entity, hitPointPercent, fatiguePercent) => ScriptWrites.CarryTransformVitals(Session, entity, hitPointPercent, fatiguePercent),
             MapArea = () => _mapArea, StartMapAreaAt = cell => _worldMap.Data is null ? null : AreaStartMapAreas.AreaAt(_worldMap.Data, Area.Snapshot.Sectors, cell),
             Companions = () => _bodies?.ScriptRows() ?? [],
@@ -546,8 +548,13 @@ public sealed partial class QuestWorld : IDisposable
         {
             if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport || ran.Dialog is not null || ran.Lines.Count > 0)
                 world.Note(new("tile-script", world.ScriptOf(companion.Entity), $"{cell.X},{cell.Y} {ran.Outcome}"));
+            if (ran.Dialog is { } dialog) world.Dialog.Flow.BeginScriptedConversation(dialog); // as the viewer's: a companion's step may start its talk
         }
-        public void NpcRan(string npc, int? homeMap, AreaStepCell at, AreaScriptedUse ran) => world.Note(new("tile-script", world.ScriptOf(npc), $"{at.X},{at.Y} {ran.Outcome}"));
+        public void NpcRan(string npc, int? homeMap, AreaStepCell at, AreaScriptedUse ran)
+        {
+            world.Note(new("tile-script", world.ScriptOf(npc), $"{at.X},{at.Y} {ran.Outcome}"));
+            if (ran.Dialog is { } dialog) world.Dialog.Flow.BeginScriptedConversation(dialog);
+        }
         public bool NpcGone(string npc, bool carried) => world._ai is not { } ai || (!carried && ai.Gone(npc));
         public bool NpcGoneOrDead(string npc, bool carried) => world._ai is not { } ai || (carried ? world.Session.QueryNpcDead(npc) : ai.Gone(npc) || ai.DeadCritter(npc));
     }
