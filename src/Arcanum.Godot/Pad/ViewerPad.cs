@@ -389,8 +389,9 @@ internal sealed class ViewerPad
     /// <summary>The object the pad means in the world now, for the ring and the light it gets there; null without one and at a cell of the ground.</summary>
     internal AreaObjectKey? MarkedTarget => _choice.Marked ?? _world.Target?.Key;
 
-    /// <summary>Other bodies hide that object.</summary>
-    internal bool TargetCovered => (_choice.View?.Target ?? _world.Target)?.Covered == true;
+    /// <summary>What is drawn over that object hides it, the hero too, or did a moment ago.</summary>
+    internal bool TargetCovered(TerrainCanvas? canvas) => _ringCover.Over(MarkedTarget, ControllerNow, key => canvas?.AreaBodyHidden(key) == true);
+    private readonly PadRingCover _ringCover = new();
 
     /// <summary>The scene on screen goes away, for another window of the same map or for another map.</summary>
     internal void LeaveMap(bool windowMove)
