@@ -16,6 +16,8 @@ The Educator background (51) teaches the followers (ARC-SKILLS-5772, [FR-CHAR-01
 
 ## Left
 
+The changes of the backgrounds 62 to 68 do not reach the attack, the maximum hit points and fatigue, the skills, the tech degrees and the dialog tests ([#6861](https://github.com/Simarglok/arcanum-steamwoven/issues/6861)).
+
 The hero with background 55, 74 or 75 does not speak as an idiot in dialogs, and background 78 gives no dark sight (BG5; no issue).
 
 ## Documents

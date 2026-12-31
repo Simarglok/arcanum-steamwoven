@@ -39,23 +39,23 @@ address,name,score,writes,reach,smoke,slice,row
 0x545780,creation accept,5,2,1,0,2,R6854-18
 0x545B60,pre-made hero start action,5,2,1,0,2,R6854-19
 0x55A5C0,editor stat buttons,5,2,1,0,2,R6854-20
-0x45F2D0,sleeper into bed,5,2,1,0,3,VU1
-0x45F3A0,sleeper out of bed,5,2,1,0,3,VU2
-0x4A6D90,auto-level scheme setter,5,2,1,0,3,VU3
-0x55DF90,auto-level scheme page handler,5,2,1,0,3,VU4
-0x433020,hit blood eye candy,4,1,2,0,3,VU5
-0x4377C0,weapon hit eye candy,4,1,2,0,3,VU6
-0x4B02B0,degree intelligence check,4,1,1,1,3,VU7
-0x4B0490,stat getter,4,1,2,0,3,VU8
-0x4B0740,stat base level,4,1,1,1,3,VU9
-0x4B0FC0,stat minimum,4,1,2,0,3,VU10
-0x4B0FD0,stat maximum,4,1,2,0,3,VU11
-0x4C24B0,background description number,4,1,1,1,3,VU12
-0x4C2690,background of an object,4,1,1,1,3,VU13
-0x4C2A70,background base money,4,1,1,1,3,VU14
-0x4E9C20,effect parse,4,1,2,0,3,VU15
-0x545350,creation first gender button,4,1,1,1,3,VU16
-0x545440,creation second gender button,4,1,1,1,3,VU17
+0x45F2D0,sleeper into bed,5,2,1,0,3,R6858-1
+0x45F3A0,sleeper out of bed,5,2,1,0,3,R6858-2
+0x4A6D90,auto-level scheme setter,5,2,1,0,3,R6858-3
+0x55DF90,auto-level scheme page handler,5,2,1,0,3,R6858-4
+0x433020,hit blood eye candy,4,1,2,0,3,R6858-5
+0x4377C0,weapon hit eye candy,4,1,2,0,3,R6858-6
+0x4B02B0,degree intelligence check,4,1,1,1,3,R6858-7
+0x4B0490,stat getter,4,1,2,0,3,R6858-8
+0x4B0740,stat base level,4,1,1,1,3,R6858-9
+0x4B0FC0,stat minimum,4,1,2,0,3,R6858-10
+0x4B0FD0,stat maximum,4,1,2,0,3,R6858-11
+0x4C24B0,background description number,4,1,1,1,3,R6858-12
+0x4C2690,background of an object,4,1,1,1,3,R6858-13
+0x4C2A70,background base money,4,1,1,1,3,R6858-14
+0x4E9C20,effect parse,4,1,2,0,3,R6858-15
+0x545350,creation first gender button,4,1,1,1,3,R6858-16
+0x545440,creation second gender button,4,1,1,1,3,R6858-17
 0x4243E0,remove animated eye candy,3,1,1,0,4,VW1
 0x4298D0,fidget continue node,3,1,1,0,4,VW2
 0x44C7A0,script eye candy add,3,1,1,0,4,VW3
