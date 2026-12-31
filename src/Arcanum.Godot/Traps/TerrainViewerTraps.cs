@@ -135,7 +135,14 @@ public partial class TerrainViewerApp
     private string? HeroTrapWalkCheck(AreaGridSession grid, CellCoord to)
     {
         if (AreaTrapsNow() is not { } traps) return null;
-        var walk = traps.WalkCheck(WorldCellOf(grid, to));
+        var next = WorldCellOf(grid, to);
+        if (HeroAdapter.HeldWalkStopsBefore(next))
+        {
+            // The route of a far walk comes here; a near walk's goal gives no such step.
+            StopWorldRoute("ROUTE_STOPPED_BY_TRAP");
+            return "TRAP_NOTICED_IN_HOLD";
+        }
+        var walk = traps.WalkCheck(next);
         if (walk.Mark is { Disposition: GameSessionDisposition.Rejected } refused)
             GD.Print($"ARC-WORLD-110 trap walk-check {to.X},{to.Y} mark refused failure={refused.Failure}: the step goes");
         if (walk.Spotted is not { } row)
