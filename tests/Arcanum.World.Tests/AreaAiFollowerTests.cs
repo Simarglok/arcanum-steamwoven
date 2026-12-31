@@ -222,6 +222,13 @@ public sealed class AreaAiFollowerTests
         return (scene.Session, scene.Host, scene.Companion, Key(1), scene.Inventory);
     }
 
+    // The same scene for a talk whose speaker's state changes under it: the enemy (free) and the companion with their combat facts.
+    internal static (GameSessionOwner Session, AreaAiHost Host, AreaCombatHost Combat, AreaInventoryHost Inventory, (string Entity, AreaObjectKey Key) Free, (string Entity, AreaObjectKey Key) Companion) OpenTalkScene(RuleMode mode)
+    {
+        var scene = Open(healer: true, mode: mode);
+        return (scene.Session, scene.Host, scene.Combat, scene.Inventory, (scene.Enemy, Key(0)), (scene.Companion, Key(1)));
+    }
+
     // Steps the host frame by frame (50 ms) until the run of the NPC ends (a fidget run it then holds in combat mode counts as ended, ARC-COMBAT-4061); the notices it gave.
     private static List<AreaAiNotice> Run(AreaAiHost host, string npc)
     {

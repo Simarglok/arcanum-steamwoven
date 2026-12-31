@@ -323,6 +323,22 @@ With the optional `IDialogStatPort` (`DialogConversationPorts.Stats`) Player con
 - **Installed data.** `CH` 478, `MA` 418, `TA` 88, `NA` 69, `LE` 44, `AL` 31 and `PE` 11 Player condition fields; all parse, none stops on these codes. Both rule settings behave
   the same.
 
+## Can-speak test of a reply
+
+With the optional `IDialogSpeechPort` (`DialogConversationPorts.Speech`) `DialogConversation.Select` first asks whether the NPC can still speak, as the reply step 0x413130 asks 0x4AD800
+at mode 0 before anything else ([R6888-3](../research/ledger/ARC-RES-6888.md)). Built by ARC-SCRIPT-6894; both rule modes are the same.
+
+- **When.** At every offered reply that is picked, before its conditions are read again: a DLG reply, the generated way out and every reply of a generated screen (trainer, healer, rumor, directions, newspaper, the
+  yes to a price). A token that is no longer offered is not asked.
+- **Refused** (dead without the spoken-with-dead flag, unconscious, asleep, stunned, paralysed, mute, stoned, fighting, fleeing, a run that does not yield): no action runs, no gold moves, no line follows and the
+  hostile check is not made. The talk ends as `Ended(ReturnToScript)` at the line after the caller's dialog action, whatever the reply's own response is. A dead NPC's script goes on only with the death-speech file
+  flag (the interpreter's own rule, SU15).
+- **Can speak.** The test has ended the NPC's low runs (level 2, a companion's follow goal too), as at the start of a talk; the reply goes on.
+- **Hosts.** `AreaConversationHost.SpeakerCanSpeak` is `AreaCanSpeak.DialogStart` in the viewer, the quest kit and the dialog stage; `Rebind` keeps it. Without it the test is not made; a throwing port fails the
+  conversation (`QueryException`).
+- **Installed data.** One talk goes on after its own action silenced the speaker (1655, node 216, `nk`), and all its replies are plain exits (`DialogSilentReplyCensusRealDataTests`). Everything else is met only when the
+  world changes the NPC while the window is open.
+
 ## Hostile check after a reply (ARC-DEV-193)
 
 With the optional `IDialogHostilePort` (`DialogConversationPorts.Hostile`) the reply step makes the check the original makes after a picked reply's action string
@@ -338,7 +354,7 @@ With the optional `IDialogHostilePort` (`DialogConversationPorts.Hostile`) the r
   of an `i:` reply comes after the check (DR5), so a hostile NPC ends the talk before the reaction change. A throwing port fails the conversation (`QueryException`).
 - **AREA viewer.** `AreaConversationHost.NpcHostile` is set by the viewer to the shown map's AI host (`AreaAiHost.HostileToHero`: the speaker is a known critter that is not dead and
   `HostilityRules.KillOnSight` toward the hero is not `No`); like `CO` it needs the AI host (`HeroAttackAvailable`), without it the port is not offered. `Rebind` keeps it.
-- **Not modelled.** The can-speak refusal of the pick (SU9), the stored response (state 3) and the barter option's second check.
+- **Not modelled.** The stored response (state 3) and the barter option's second check.
 - **At the start (ARC-AI-5477).** `DialogConversation.Start` asks the same port before it reads the entry node's step (0x412FD0,
   [DSH1](../research/ledger/social.md#hostile-answer-at-the-dialog-start-arc-ai-5477)): true ends the talk as `Ended(HostileRefusal)` with the race line 1000, no turn, no
   effect and no reply; the viewer floats the line and opens no window. Without the greeting port there is no line. Both rule modes are the same.

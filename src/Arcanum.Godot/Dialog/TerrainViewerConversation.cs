@@ -71,6 +71,8 @@ public partial class TerrainViewerApp
             _conversationHost.GiveHeroItem = prototype => ReferenceEquals(_readyArea?.Snapshot, snapshot) && _inventoryHost is { } stock ? UseScriptHost(snapshot)?.GiveHeroPrototypeItem(prototype, stock.InsertCheck) : null;
             // ARC-DEV-193, ARC-AI-5477: the hostile check of a talk's start and of the reply step is asked of the same AI host (alive and kill-on-sight toward the hero).
             _conversationHost.NpcHostile = entity => AreaAiHostNow() is { } hostileAi && hostileAi.HostileToHero(entity);
+            // A picked reply first asks whether the speaker can still speak (0x413130), the test of the talk's start.
+            _conversationHost.SpeakerCanSpeak = speaker => DialogStartCanSpeak(speaker) == Arcanum.Simulation.Reaction.CanSpeakRules.Free;
             // ARC-SCRIPT-1732: the h: reply's healer menu reads the speaker's facts and starts its service and spells on the shown map's AI host; the spell names are the loaded spell data's.
             _conversationHost.HealerHost = AreaAiHostNow;
             _conversationHost.SpellName = spell => { AdoptSpellData(); return Arcanum.World.AreaSpellsPage.SpellName(_spellData?.Data, spell); };

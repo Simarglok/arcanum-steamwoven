@@ -209,6 +209,10 @@ public sealed partial class DialogConversation
         {
             return new(DialogConversationSelectStatus.NotOffered);
         }
+        if (!NpcStillSpeaks())
+        {
+            return Result();
+        }
         if (_talk is not null)
         {
             return SelectTalk(offer);
