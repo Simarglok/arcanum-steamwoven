@@ -5,8 +5,8 @@ Slice 1 of epic [#3864](https://github.com/Simarglok/arcanum-steamwoven/issues/3
 4.7.2. All trial edits were made on a local branch and in a scratch worktree and are not in git. Of the .NET 10 epic
 #3853, two items were still open: #3857 (new performance base line) and #5624 (the owner plays the .NET 10 package).
 
-**Answer: the game builds, starts, plays, saves and loads on Godot 4.8 as on 4.7.2, and its pictures are the same, with
-the original look and in HD. Nothing found forbids the switch. It brings little that the game does not already have, and Godot has
+**Answer: the game builds, starts, plays, saves and loads on Godot 4.8 as on 4.7.2, and its pictures show no visible change,
+in the original look and in HD. Nothing found forbids the switch. It brings little that the game does not already have, and Godot has
 corrections for touch buttons and the rendering thread waiting for a later 4.8 release. Advice: go, but wait for 4.8.1, then
 do slice 2. All of this is from one Mac; Windows was packaged and not run.**
 
@@ -19,7 +19,7 @@ do slice 2. All of this is from one Mac; Windows was packaged and not run.**
 | Does it save and load? | Yes, with the real game's data: quick save and load, the save list, the load after death, saves in the middle of a throw, an attack or a pickup |
 | What gets better for the player? | By Godot's change list several faults of the Metal driver are repaired; by our runs also one cause of rare crashes (the count of a C# array), which our client already avoids |
 | What gets worse? | The launcher can freeze in one layout until our side is changed; Alt+Enter gets a second meaning; a finger moves the launcher's lists twice, once by Godot and once by us |
-| Which pixels change? | None of the game's that we found. Only the developer's diagnostic panel differs: the rounded ends of its scroll bar ([below](#pictures)) |
+| Which pixels change? | Nothing the eye can see. Two spell pages differ by at most 1 of 255 in about 0.2 % of their pixels, and the developer's diagnostic panel has other rounded ends on its scroll bar ([below](#pictures)) |
 | How big are the packages? | Mac 244.0 MB against 252.0 MB on 4.7.2 (3 % less), Windows 262.6 MB against 263.2 MB, unpacked and without the movie programs the packager adds |
 | Frame times | Not measured: such a run needs the owner's word. To measure: idle, walk and the 180 fps load scenario on the packaged build, and the memory after a long walk |
 
@@ -31,7 +31,7 @@ do slice 2. All of this is from one Mac; Windows was packaged and not run.**
 | The complete smoke run gives the same checks as 4.7.2, real saves and loads among them | run on both, one commit |
 | The pictures of the game are the same, original look and HD | run on both, with a second 4.7.2 run as the measure of chance |
 | The exported Mac game (Apple Silicon) starts; the Windows export is complete and carries .NET 10.0.16 | Mac: run on both. Windows: the files checked, never started |
-| The headless self-test passes on 4.8 after the changes [below](#what-had-to-change) | run on 4.8 |
+| The headless self-test passes on 4.8 after the changes [below](#what-had-to-change) | run on 4.8, two full passes; the single corrections were tried in more runs |
 | The scroll bar's place and the finger's order do no harm on 4.7.2 | run: 3 of 3 self-tests pass |
 | The launcher can end in an endless layout loop | run: 2 of 8 self-tests on 4.8, 0 of 5 on 4.7.2, 0 of 12 on 4.8 with the correction |
 | Releasing a `StringName`, and an image under the rendering thread, still breaks | run on both with a [stress project](#known-crashes) |
@@ -48,7 +48,11 @@ do slice 2. All of this is from one Mac; Windows was packaged and not run.**
 `./arcanum smoke complete`, one version after the other, both at `11de03760`. Each has 33 of 34 steps green and the same
 768 lines `PASS`. The red step is `town` on both: the attack finds no route to a target three cells away. That was a fault of
 the smoke run itself (#6871) and is repaired on main since. 4.8 wrote no error or warning of the engine that 4.7.2 does not write, and no
-layout loop.
+layout loop. Because of the red step the stage `resources` did not run in `town` on either version; it passed in the three other
+steps that hold it, and alone.
+
+**Speed, not a measurement.** In the complete run `resources` took 22 to 35 s on 4.8 and 10 to 16 s on 4.7.2. Run again alone,
+twice on each version in turn, it took 12.5 s on 4.8 and 13.0 s on 4.7.2, so the difference did not come back.
 
 **Memory, from the same logs and not a measurement.** The engine's own static memory is about 22 MiB higher at the start on
 4.8 (58 against 36). The reported video memory is much higher too (Crash Site 610 against 232 MiB), but the old number was
@@ -64,7 +68,7 @@ Each set was taken twice on 4.7.2 and once on 4.8; a difference counts only when
 | --- | --- |
 | HD at 2560 x 1440 with the interface kit, 44 pictures: dialogue, bubble, messages, logbook, schematics, inventory, loot, barter, sheet, maps | 43 the same in every pixel. In the other one the top bar differs in every pair of runs, also within one version |
 | World, original look: map changes, object art, outside light, a lamp, object shadows by the hour | the same in every pixel |
-| Menu, bar, sheet and text, original look, 52 pictures | the diagnostic panel (its changing numbers, the ends of its scroll bar), and two spell pages by at most 1 of 255 |
+| Menu, bar, sheet and text, original look, 52 pictures | the diagnostic panel (its changing numbers, the ends of its scroll bar), and two spell pages by at most 1 of 255, in 0.21 % and 0.26 % of the pixels |
 
 The Crash Site run with its picture switch on ends with `AREA_SOURCE_PIXEL_MISMATCH` on both versions; without the switch the
 step passes on both.
@@ -84,7 +88,8 @@ callback` 1,392,623 times, and ends or hangs. In the run that was traced it bega
 text gets narrower, its height changes, the bar goes again. Godot 4.8 changed how containers share their space, and the
 same fault in scroll areas is open there
 ([126906](https://github.com/godotengine/godot/issues/126906), list
-[126235](https://github.com/godotengine/godot/issues/126235)). With the place of the bar kept, 12 of 12 runs had no loop;
+[126235](https://github.com/godotengine/godot/issues/126235)). With the place of the bar kept, 12 of 12 runs had no loop
+(they still ended at the finger test, which was corrected later);
 at the earlier rate of 2 in 8, chance alone would give that in about 3 of 100 cases. Other scroll areas of the game
 (inventory, barter, item service, character sheet, diagnostics) were not tested for it.
 
@@ -114,15 +119,15 @@ same was seen on both versions.
 
 | Issue | On 4.8 | Evidence |
 | --- | --- | --- |
-| #2680, crash on the finalizer thread | **unchanged** for the likely cause | `Array.cs`, `StringName.cs` and `DisposablesTracker.cs` are identical in both versions; the release of a `StringName` breaks on both. The finalizer case itself did not break in three runs. Open at Godot: [124016](https://github.com/godotengine/godot/issues/124016) |
-| #6801 and #6845, reading an array's count | **fixed** in the engine, as far as the runs show | 4.8 reads the count itself ([121334](https://github.com/godotengine/godot/pull/121334)); 0 of 13 runs fail against 4 of 13. Our crash was in the engine's own code and the one of the stress project that was looked at in the garbage collector, so it is the same call, not proved to be the same crash |
+| #2680, crash on the finalizer thread | **unchanged** for the likely cause | `Array.cs`, `StringName.cs` and `DisposablesTracker.cs` are identical in both versions; the release of a `StringName` breaks on both. The finalizer case itself did not break in three runs |
+| #6801 and #6845, reading an array's count | **fixed** in the engine, as far as the runs show | 4.8 reads the count itself ([121334](https://github.com/godotengine/godot/pull/121334)); 0 of 13 runs fail against 4 of 13. Our crash was in the engine's own code and the one of the stress project that was looked at in the garbage collector, so it is the same call, not proved to be the same crash. The upstream report, [124016](https://github.com/godotengine/godot/issues/124016), is still open |
 | #5686, image and rendering thread | **unchanged** | the engine function is identical; 3 of 3 runs abort. `HeldImage` has to stay |
 | #6655, separate rendering thread with OpenGL | **half repaired**, not checkable on the Mac | the ANGLE crash is repaired ([122122](https://github.com/godotengine/godot/pull/122122)); the crash while new letters are uploaded is open ([126109](https://github.com/godotengine/godot/issues/126109)). The refusal has to stay |
-| #3479, remote debugger lost at the restart | not checked on 4.8 | closed; our own restart passes the argument on |
+| #3479, remote debugger lost at the restart | **unchanged**: stays repaired | run on both without a window, on Vulkan because our restart is refused with Metal: the restarted game keeps `--remote-debug` and connects to a listener again |
 | #3485, smoke window keeps its old size | **unchanged**: not seen on either version | closed; its zoom floor stage passes on both. It was seen once, so one run says little |
-| #6403, video memory of the soak stage | not checked | closed; no soak run on 4.8, and the number it reads [changes its meaning](#the-large-comparison) |
+| #6403, video memory of the soak stage | **not checkable** before the limit is set again | closed; no soak run on 4.8, because the number it reads [changes its meaning](#the-large-comparison) |
 | #3496, #5326, macOS hang when processes start | not checkable | a fault of macOS itself, not of Godot |
-| #5329, comparison of garbage collectors | not checked | waits for the owner's go |
+| #5329, comparison of garbage collectors | **not checkable** now | the batch waits for the owner's go |
 
 ## macOS and Windows
 
@@ -143,7 +148,8 @@ Alt+Enter switched off (`display/window/size/enable_toggle_fullscreen_shortcut`)
 scrolling. The scroll bar's place and the order of the test's finger can go in before the switch: with both, 4.7.2
 passes the self-test 3 of 3.
 
-**Slice 3 (#3867), small for the pictures, the rest is measuring.** No picture of the game moved, so no look needs explaining.
+**Slice 3 (#3867), small for the pictures, the rest is measuring.** No picture of the game changed visibly, so no look
+needs explaining.
 What is left: the frame times above with `--kind solo`, the memory and the limits that read it, and the owner's play on the
 Mac and on the Ally X, where touch, pads, Direct3D 12 and Vulkan are seen for the first time.
 
