@@ -62,7 +62,7 @@ public static class AiSupportRules
         var leader = n.PcLeader ?? n.Leader;
         var targets = new List<string> { npc };
         if (leader is not null) targets.Add(leader);
-        targets.AddRange(world.Followers(leader ?? npc).Where(f => f != npc));
+        targets.AddRange(world.FollowerTree(leader ?? npc).Where(f => f != npc));
         foreach (var target in targets)
         {
             if (world.Find(target) is null) continue;

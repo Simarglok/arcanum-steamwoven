@@ -291,10 +291,10 @@ public sealed partial class GameSessionOwner
         if (record.Flags.HasFlag(DangerFlags.TargetLocked)) _danger.Put(record with { Flags = record.Flags & ~DangerFlags.TargetLocked });
     }
 
-    // The hero entering combat mode allows its followers to attack (the toggle's call 0x4B42B2).
+    // The hero entering combat mode allows its whole follower tree to attack (the toggle's call 0x4B42B2 of 0x4AA580).
     private void AllowFollowersOnCombatModeEntry()
     {
-        foreach (var follower in _followers.Hero)
+        foreach (var follower in _followers.TreeOf(SessionEventKinds.PlayerEntity))
         {
             var record = _danger.Get(follower);
             if (record.Flags.HasFlag(DangerFlags.NoAttack)) _danger.Put(record with { Flags = record.Flags & ~DangerFlags.NoAttack });

@@ -218,7 +218,7 @@ public static class MoraleRules
     private static PartyStrength PartyOf(IMoraleWorld world, HostilityCritter root)
     {
         int size = 1, levels = root.Level;
-        foreach (var follower in world.Followers(root.Id))
+        foreach (var follower in world.FollowerTree(root.Id))
         {
             size++;
             levels = unchecked(levels + Get(world, follower).Level);

@@ -943,6 +943,38 @@ public sealed class AreaAiFollowerTests
         Assert.AreEqual((0, 0), (host.AlignmentOf(enemy), host.Find(enemy)?.Alignment), "an NPC with no effect keeps its stored alignment");
     }
 
+    // 0x4AE0A0 over 0x441260: who follows a companion counts for the hero's party with its level, and stands on the town map (0x566130).
+    [TestMethod]
+    public void An_npc_led_by_the_heros_companion_counts_in_the_heros_party_and_has_its_marker_on_the_town_map()
+    {
+        var (session, host, _, enemy, companion) = Open();
+        PartyStrength Heros() => MoraleRules.Party(host, Pc, session.Rules.Combat);
+        IReadOnlyList<(long X, long Y)> Markers(int map = 1) => AreaTownFollowers.Cells(session, map, null, host);
+        Assert.AreEqual(2, Heros().Size);
+        CollectionAssert.AreEqual(new[] { (13L, 21L) }, Markers().ToArray());
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, enemy, companion).Disposition);
+        CollectionAssert.AreEqual(new[] { companion, enemy }, host.FollowerTree(Pc).ToArray());
+        CollectionAssert.AreEqual(new[] { companion }, host.Followers(Pc).ToArray());
+        Assert.AreEqual(new PartyStrength(3, host.Find(Pc)!.Level + host.Find(companion)!.Level + host.Find(enemy)!.Level), Heros());
+        CollectionAssert.AreEqual(new[] { (13L, 21L), (10L, 20L) }, Markers().ToArray(), "in the order of the tree");
+        Assert.AreEqual(0, Markers(2).Count, "another map");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WaitParty(session.Version, enemy).Disposition);
+        Assert.AreEqual(2, Heros().Size, "one that waits left the array");
+        Assert.AreEqual(1, Markers().Count);
+    }
+
+    // 0x4A8940: the healer's targets hold who follows another companion, and its own follower.
+    [TestMethod]
+    public void A_companion_heals_who_follows_it()
+    {
+        var (session, host, _, enemy, companion) = Open(healer: true);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, enemy, companion).Disposition);
+        var life = host.FollowerLifeTargets().Single(target => target.Entity == enemy);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyDamage(session.Version, life, new LifeDamage { HitPoints = session.QueryLife(life).View!.Status.MaxHitPoints / 3 }).Disposition);
+        Assert.IsTrue(host.Heal(companion));
+        StringAssert.Contains(host.TraceOf(companion)!.Item, $"heal {enemy} ");
+    }
+
     // ARC-WORLD-1840 (#1322): an NPC leads followers as in the original: the host answers the direct leader (0x45DE00), the chain's player character (0x45DDA0) and the followers of any
     // critter, one faction holds a leader and its followers, and a leave of an NPC leader ends the follower's run as the hero's leave does.
     [TestMethod]

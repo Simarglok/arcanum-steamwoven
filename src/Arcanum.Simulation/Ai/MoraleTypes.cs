@@ -8,14 +8,14 @@ public readonly record struct MoraleParameters(int FleeHpPercent, int FleeOutnum
 
 /// <summary>
 /// What the morale rules ask of the world besides the hostility questions. <see cref="MoraleParameters"/> is the NPC's AI row;
-/// <see cref="Followers"/> is a critter's recursive follower list (0x441260): its follower array with each follower's own list
+/// <see cref="FollowerTree"/> is a critter's recursive follower list (0x441260): its follower array with each follower's own list
 /// appended, followers of followers included, unfiltered. Only the count and the members' levels are read, so the order does not
 /// matter; every id it returns must be known to <see cref="IHostilityWorld.Find"/>.
 /// </summary>
 public interface IMoraleWorld : IHostilityWorld
 {
     MoraleParameters MoraleParameters(string npc);
-    IReadOnlyList<string> Followers(string id);
+    IReadOnlyList<string> FollowerTree(string id);
 }
 
 /// <summary>A party as the flee test counts it (0x4AE020): its size and the sum of each member's own level (stat 17).</summary>
