@@ -7,6 +7,7 @@
   "520": {
    "slug": "elephant-gun",
    "title": "Elephant Gun",
+   "done": "ARC-UI-6347",
    "what": "A heavy single-barrelled hunting rifle of the 19th century: a wooden stock, an old-fashioned hammer lock, and a very thick round barrel. In the game it is made of a hunting rifle and a large iron pipe.",
    "item": "The third picture on the sheet is the same gun seen from the same side: brown stock, brass lock with a tall hammer, steel barrel with thicker rings.",
    "parts": [
@@ -30,6 +31,7 @@
   "526": {
    "slug": "fancy-pistol",
    "title": "Fancy Pistol",
+   "done": "ARC-UI-6347",
    "what": "A richly decorated antique pistol with a flared muzzle, pointing to the right. The file of the picture calls it the Fine Pistol.",
    "item": "The game's pistol of the same name: dark steel, a flared mouth, a grip with a wide metal foot. It differs on top: LAYOUT has a drum of round tubes there and no brass hammers, and LAYOUT counts.",
    "parts": [
@@ -54,6 +56,7 @@
   "529": {
    "slug": "folding-rifle",
    "title": "Folding Rifle",
+   "done": "ARC-UI-6347",
    "what": "A rifle that folds in the middle, shown half folded: the barrel hangs down at the left, a short body lies across the top, the shoulder stock hangs down at the right.",
    "item": "There is no picture of this item in the game. The item sheet shows a different rifle, only as a sample of the game's metal and wood. Take no part from it.",
    "parts": [
@@ -105,6 +108,7 @@
   "540": {
    "slug": "mechanized-gun",
    "title": "Mechanized Gun",
+   "done": "ARC-UI-6347",
    "what": "A fast-firing hand-held gun with a wooden pistol grip at the back, a second handle in front and a long barrel, pointing to the upper right. In the game it is made of a repeater rifle and a box that loads it by itself.",
    "item": "The same gun from its other side, lying level: a round grey barrel, a worn box, the front drum, two brown wooden handles.",
    "parts": [
@@ -128,6 +132,7 @@
   "544": {
    "slug": "repeater-rifle",
    "title": "Repeater Rifle",
+   "done": "ARC-UI-6347",
    "what": "A long hand-held gun with a revolving drum, a wooden pistol grip at the back and a second handle in front, pointing to the upper right. In the game it is made of a hunting rifle and a revolver chamber.",
    "item": "The same gun from its other side, lying level: a round black barrel, the drum, an open frame, two dark handles.",
    "parts": [
@@ -192,6 +197,7 @@
   "618": {
    "slug": "hushed-revolver",
    "title": "Hushed Revolver",
+   "done": "ARC-UI-6347",
    "what": "A revolver with a big round engine muffler on its barrel, pointing to the right. In the game it is made of a fine revolver and an engine muffler.",
    "item": "The third picture on the sheet is the same revolver from the same side: brown grip, dark steel, the muffler with its spoked end.",
    "parts": [
@@ -214,6 +220,7 @@
   "621": {
    "slug": "fine-revolver",
    "title": "Fine Revolver",
+   "done": "ARC-UI-6347",
    "what": "A well-made 19th-century revolver, pointing to the upper right. In the game it is made of revolver parts and a revolver chamber.",
    "item": "The third picture on the sheet is the same revolver from the same side: brown grip, bright steel frame, drum and long round barrel with a rod below it.",
    "parts": [
@@ -234,6 +241,7 @@
   "622": {
    "slug": "hand-crafted-flintlock",
    "title": "Hand Crafted Flintlock",
+   "done": "ARC-UI-6347",
    "what": "A crude home-made flintlock pistol, put together from a broken pistol and a small metal tube and bound with cord, pointing to the right.",
    "item": "The third picture on the sheet is the same pistol from the same side: black wood and iron, pale yellow cord, a pale ringed foot.",
    "parts": [
@@ -343,6 +351,7 @@
   "708": {
    "slug": "grenade-launcher",
    "title": "Grenade Launcher",
+   "done": "ARC-UI-6347",
    "what": "A heavy hand-held gun with a wide cup-shaped mouth, a round riveted drum and a spade handle at the back; it points to the upper left. In the game it is made of an elephant gun and an explosive grenade.",
    "item": "The same gun from the same side: copper cup and drum, a dark riveted plate, a grey perforated grip, the spade handle.",
    "parts": [
@@ -429,6 +438,7 @@
   "717": {
    "slug": "pyrotechnic-gun",
    "title": "Pyrotechnic Gun",
+   "done": "ARC-UI-6347",
    "what": "A gun that shoots burning bullets: a pierced round muzzle on a thin barrel, four small copper flasks on its back, a wooden stock; it points to the upper left. In the game it is made of a long range pistol and magnesium.",
    "item": "The same gun from the same side: steel muzzle, four copper flasks, the copper lock, the pink lever with its ring, the red-brown stock.",
    "parts": [
@@ -449,6 +459,7 @@
   "718": {
    "slug": "blade-launcher",
    "title": "Blade Launcher",
+   "done": "ARC-UI-6347",
    "what": "A tube that shoots a dagger blade, drawn loaded: the long leaf-shaped blade stands out of its front, to the upper left. In the game it is made of an elephant gun and a fine steel dagger.",
    "item": "The same item from the same side: polished blade, black iron tube, brown rail with a looped lever, small brown grip.",
    "parts": [
@@ -469,6 +480,7 @@
   "719": {
    "slug": "high-velocity-pistol",
    "title": "High Velocity Pistol",
+   "done": "ARC-UI-6347",
    "what": "A crude pistol of riveted iron plates with a flared muzzle and a dark wooden grip, pointing to the upper left. In the game it is made of an accelerator gun and a fancy pistol.",
    "item": "The same pistol turned the other way: riveted black plates, a bright worn box, two tubes, the flared mouth, the brown grip.",
    "parts": [
@@ -491,6 +503,7 @@
   "720": {
    "slug": "schrecks-pistol",
    "title": "Schreck's Multi-Barreled Pistol",
+   "done": "ARC-UI-6347",
    "what": "A pistol with six barrels in one thick bundle and an engraved lock, pointing to the left. In the game it is made of a hand cannon and a self-loading chamber.",
    "item": "The third picture on the sheet is the same pistol turned the other way: blue steel barrels with wavy bright rims, a brass engraved lock, a brown grip, a looped lever.",
    "parts": [
@@ -512,6 +525,7 @@
   "722": {
    "slug": "long-range-pistol",
    "title": "Long Range Pistol",
+   "done": "ARC-UI-6347",
    "what": "An elegant pistol with a very long barrel and a curved lever that ends in a ball, pointing to the upper left. In the game it is made of a rifle with a telescopic sight and a gun chassis.",
    "item": "The third picture on the sheet is the same pistol turned the other way: black fluted barrel, a brass collar, the round boss, the long steel lever with its ball, the ornamented grip.",
    "parts": [
@@ -534,6 +548,7 @@
   "723": {
    "slug": "tranquilizer-gun",
    "title": "Tranquilizer Gun",
+   "done": "ARC-UI-6347",
    "what": "A long gun that shoots sleeping darts, pointing to the upper left; three darts, small glass vials with feather ends, are kept in its wooden stock. In the game it is made of a marksman rifle and a sleeping medicine.",
    "item": "The same gun from the same side: black tube and casing, brass lock, dark stock with three glass vials and red feather ends.",
    "parts": [
@@ -555,6 +570,7 @@
   "725": {
    "slug": "compound-bow",
    "title": "Compound Bow",
+   "done": "ARC-UI-6347",
    "what": "A mechanical bow, shown without its string: two bent limbs, a pierced metal bracket, a wound grip and a small spoked wheel at each end. In the game it is made of a long bow and boat pulleys.",
    "item": "The first picture on the sheet is the same bow, standing upright: spoked wheels, the bracket with round holes, the red wound grip, the horn, the thin rod. It has two strings there; LAYOUT has none, and LAYOUT counts.",
    "parts": [
@@ -627,6 +643,7 @@
   "736": {
    "slug": "rifled-cannon",
    "title": "Rifled Cannon",
+   "done": "ARC-UI-6347",
    "what": "A short, very wide-barrelled gun with a wooden butt, pointing to the upper left. In the game it is made of an accelerator gun and pure ore.",
    "item": "The same gun from the same side: bright steel barrel, brown fore-end, green side plate, the ring lever, brass hammer, the butt of wood and steel.",
    "parts": [
@@ -647,6 +664,7 @@
   "741": {
    "slug": "flame-thrower",
    "title": "Flame Thrower",
+   "done": "ARC-UI-6347",
    "what": "A hand-held flame thrower with a round fuel tank on its back, pointing to the upper left, without a flame. In the game it is made of a repeater rifle and a fire device.",
    "item": "The same gun from the same side: pierced black muzzle, red-brown wood, the tank, the round slotted cover, the curled hose, the butt.",
    "parts": [
@@ -670,6 +688,7 @@
   "743": {
    "slug": "hand-cannon",
    "title": "Hand Cannon",
+   "done": "ARC-UI-6347",
    "what": "A very short and thick pistol with a barrel built of iron bands and a curved wooden grip, pointing to the left. In the game it is made of a Clarington rifle and a fancy pistol.",
    "item": "The same pistol turned the other way: a barrel of steel bands, a brass ring on top, the round trigger guard, a red-brown grip with brass inlay and a wide foot.",
    "parts": [
