@@ -43,7 +43,7 @@ public partial class TerrainViewerApp
     /// <summary>The window centre of the published map-mode load (null for a whole map).</summary>
     private void NoteMapWindow(TerrainLoadResult result)
     {
-        _mapWindow.Show(result.AreaMapWindowCentre);
+        _mapWindow.Show(result.AreaMapWindowCentre, result.Area!.Snapshot.RuntimeMap);
         if (_mapWindowCentre is null) _mapStreamStatus = null;
     }
 

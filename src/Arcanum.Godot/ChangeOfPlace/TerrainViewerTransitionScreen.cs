@@ -139,6 +139,12 @@ public partial class TerrainViewerApp
         DrawTransitionScreen();
     }
 
+    private void FadeInTransition()
+    {
+        _transitionScreen.BeginFadeIn();
+        DrawTransitionScreen();
+    }
+
     /// <summary>A refused or abandoned change, a reset: no fade, no veil, no change waiting.</summary>
     private void ClearTransition()
     {
@@ -177,8 +183,7 @@ public partial class TerrainViewerApp
                 GD.Print($"ARC-DEV-204 movie {(step == ChangeOfPlaceStep.PlayFirstMovie ? fade?.Movie.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "first" : "second")} not shown (NOT READY: no Bink playback)");
                 break;
             case ChangeOfPlaceStep.FadeInScreen:
-                _transitionScreen.BeginFadeIn();
-                DrawTransitionScreen();
+                FadeInTransition();
                 break;
         }
         return true;

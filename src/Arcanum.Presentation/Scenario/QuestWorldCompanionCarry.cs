@@ -117,6 +117,7 @@ public sealed partial class QuestWorld
         var placed = AreaMapChange.PlaceArrival(Session, new(start, facing, false, landed.Leaving, landed.Bodyless), null, here, cell);
         if (placed.Disposition == GameSessionDisposition.Rejected) throw new InvalidOperationException("QUEST_ARRIVAL_REFUSED " + placed.Failure);
         next.TakeMarks(here);
+        foreach (var notice in AreaMapChange.LandedNotices(Session, landed.Travelled, here, cell)) next.TeleportedNotices.Add(notice);
         next.BindCompanions();
         next.Note(new("landed", "hero", $"{next.HeroCell.X},{next.HeroCell.Y}"));
         return next;

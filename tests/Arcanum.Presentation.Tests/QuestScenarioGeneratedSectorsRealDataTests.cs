@@ -103,6 +103,8 @@ public sealed class QuestScenarioGeneratedSectorsRealDataTests
         Assert.IsNull(world.Ai.ScriptTeleportRefusal(sent, map, far));
         world.Ai.RequestScriptTeleport(sent, map, far, ChangeOfPlaceFlags.None, 0);
         Assert.AreEqual(AreaMapChange.NpcChangeKind.PlacedByScript, world.PingNpcChange().Kind);
+        var beyondTheMap = new Arcanum.Scripting.Scr.ScrTeleport(new(map, SessionEventKinds.PlayerEntity), 4998, 1600, 800);
+        Assert.AreEqual("ARRIVAL_NOT_ADMITTED", world.Transfers!.QueueScriptTeleport(beyondTheMap).Reason, "the map is 1600 cells wide: refused at once");
         Assert.AreEqual(far, session.QueryNpcPlace(sent)!.Value.World);
 
         var pc = new SessionScriptRole(new(map), SessionEventKinds.PlayerEntity);
@@ -113,6 +115,7 @@ public sealed class QuestScenarioGeneratedSectorsRealDataTests
         Assert.AreEqual((map, hall), (world.MapNumber, world.HeroCell));
         Assert.AreEqual(new AreaSectorCoordinate(hall.X >> 6, hall.Y >> 6), world.WindowCentre);
         Assert.AreEqual(hall, session.QueryActor().Cell);
+        Assert.IsTrue(world.TeleportedNotices.Any(notice => notice.Entity == friend && notice.Cell == hall), "the follower's arrival is told, so the cell's script runs for it as for the hero");
         world.StartRound(); world.StartAi(); world.Frames(5);
         Assert.AreEqual(far, world.Ai.Tile(sent), "the one the script sent stands there");
         Assert.IsTrue(world.CellOf(friend) is { } beside && Math.Max(Math.Abs(beside.X - hall.X), Math.Abs(beside.Y - hall.Y)) <= 4, $"the follower came along: {world.CellOf(friend)}");

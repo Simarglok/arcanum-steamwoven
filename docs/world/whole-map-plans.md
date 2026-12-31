@@ -398,9 +398,10 @@ work as in a window of the main map, and the load does not grow with the forest.
 - **Cost of the question**, on the owner's Mac, 2026-12-31: 0.0 to 0.1 ms for a house and for Tarant's sewers, 3 to 6 ms for K'na Tha, 23 to 32 ms for T'sen-Ang, 50 ms for Drog's cave (the most,
   first read). It reads what the plan reads next. K'na Tha's load after it: 0.5 to 1.5 s, 5.5 to 8.6 s when it loaded whole.
 - **A teleport on the same map** whose arrival is outside the loaded window loads the window around the arrival (`AreaMapTransfer.BeyondWindow`, `AreaMapChange.Land`), as a landing does.
+  The followers who travel run the arrival cell's script as the hero does (on a landing of the main map too), and a fade-in waits for the window.
   An NPC a script sends there is recorded there and stands there when a window holds the place.
 - **Saves** hold no sign of how the map was loaded, so one made while K'na Tha loaded whole opens in the window around the hero.
-- **Not ready.** A companion a script sends alone to a place outside the window stays where it is ([#6822](https://github.com/Simarglok/arcanum-steamwoven/issues/6822)). Seen from far (zoomed out) the parts of the map outside the 3×3 sectors are the flat
+- **Not ready.** The inventory, barter, loot and dialog windows close on such a teleport, as on a change of map (the original keeps them on the same map); the menu and the save list stay. A companion a script sends alone to a place outside the window stays where it is ([#6822](https://github.com/Simarglok/arcanum-steamwoven/issues/6822)). Seen from far (zoomed out) the parts of the map outside the 3×3 sectors are the flat
   [terrain overview](../rendering/area-map-mode.md#the-main-world-map-arc-render-024), as on the main map.
 - **Tests:** `AreaWindowPlanTests.A_map_opens_as_a_window_when_two_open_cells_face_each_other_over_the_border_of_its_own_sectors` (synthetic), `QuestScenarioGeneratedSectorsRealDataTests` (the walk
   out and back on both maps, the end of the map, teleports) and `TemplateSectorPlantsOriginalTests` (the script on entry).

@@ -1,3 +1,4 @@
+using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
@@ -71,6 +72,7 @@ public partial class ViewerToolsApp
         for (long until = 0; !InventoryActive && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         OpenInventory();
         require(WindowOpen(InterfaceMode.Inventory), $"the inventory opened: {StackText()}");
+        var left = ((AreaGridSession)_worldActor.Session!).Chart.ToWorld(((AreaGridSession)_worldActor.Session!).State.CommittedCell);
         var pc = new SessionScriptRole(new SessionMapId(map.RuntimeMap), SessionEventKinds.PlayerEntity);
         require(_conversationHost!.RunCall(new(TalkTeleportOnKnaTha, 0, pc, pc), out var detail), $"script {TalkTeleportOnKnaTha} ran as a deferred call: {detail}");
         require(_mapTransfers.Pending is { SameMap: true, BeyondWindow: true }, $"its teleport queued to a cell of this map outside the window around {from} ({detail})");
@@ -81,8 +83,25 @@ public partial class ViewerToolsApp
         require(_mapWindowCentre is { } centre && centre != from && centre.X == arrival.X >> 6 && centre.Y == arrival.Y >> 6, $"the window opened around the arrival {arrival}: {_mapWindowCentre}");
         var grid = (AreaGridSession)_worldActor.Session!;
         require(grid.Chart.ToWorld(grid.State.CommittedCell) == arrival && session.QueryActor().Cell == new CellCoord(checked((int)arrival.X), checked((int)arrival.Y)), $"the hero stands on the arrival cell {arrival}: {grid.Chart.ToWorld(grid.State.CommittedCell)}");
+        var to = _mapWindowCentre;
         require(!AnyWindowOpen && WindowPanelsMatchStack, $"the inventory closed with the scene under it: {StackText()}");
-        return new { Script = TalkTeleportOnKnaTha, From = from, To = _mapWindowCentre, Arrival = arrival };
+        // The way back, with the options screen up and a fade: the screen is put aside over the load and stays, and the new place fades in.
+        OpenMainMenu(MainMenuTexts(_arguments ?? _launchArguments!), AreaMenuWindow.InPlay);
+        MainMenuCommand(() => _mainMenu!.Activate(2));
+        require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options, "the options screen is open");
+        var back = _mapTransfers.QueueScriptTeleport(new(new(map.RuntimeMap, SessionEventKinds.PlayerEntity), 4998, checked((int)left.X), checked((int)left.Y), new(0, 0, 0)));
+        require(_mapTransfers.Pending is { BeyondWindow: true, Fade: not null }, $"a fading teleport back to {left} queued: {back.Outcome} {back.Reason}");
+        for (long until = 0; _mapHandoff is null && SmokeWaiting(ref until);) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        await (_lastLoad ?? Task.CompletedTask);
+        require(_transitionScreen.FadingIn, $"the new place fades in: {_transitionScreen.Shade}");
+        var home = (AreaGridSession)_worldActor.Session!;
+        require(home.Chart.ToWorld(home.State.CommittedCell) == left, $"the hero is back on {left}: {home.Chart.ToWorld(home.State.CommittedCell)}");
+        require(MainMenuOpen && _mainMenu is { Window: AreaMenuWindow.Options }, $"the options screen stays open over the new place: {_mainMenu?.Window}");
+        await SettleAfterTeleportAsync();
+        MainMenuCommand(() => { _mainMenu!.Back(); return AreaMenuCommand.Nothing; });
+        EndMainMenu("the beyond-window step is done");
+        require(!AnyWindowOpen && !MainMenuOpen, $"the menu closed: {StackText()}");
+        return new { Script = TalkTeleportOnKnaTha, From = from, To = to, Arrival = arrival, OptionsScreenKept = true, FadedIn = true };
     }
 
     /// <summary>

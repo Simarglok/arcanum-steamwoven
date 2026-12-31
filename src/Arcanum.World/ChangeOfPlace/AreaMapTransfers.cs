@@ -350,8 +350,11 @@ public sealed class AreaMapTransfers
     {
         ArgumentNullException.ThrowIfNull(site);
         if (!_destinations.TryGetValue(site.DestinationRuntime, out var destination)) return $"DESTINATION_NOT_OPENED_IN_MAP_MODE {site.DestinationCatalogue}";
-        return destination.Runtime == Map.RuntimeMap && !Loaded(site) && (Map.Snapshot.Window is null || site.Arrival.X < 0 || site.Arrival.Y < 0) ? "ARRIVAL_NOT_ADMITTED" : null;
+        return destination.Runtime == Map.RuntimeMap && !Loaded(site) && (Map.Snapshot.Window is null || !OnTheMap(site)) ? "ARRIVAL_NOT_ADMITTED" : null;
     }
+
+    private bool OnTheMap(MapTransitionSite site) =>
+        site.Arrival.X >= 0 && site.Arrival.Y >= 0 && site.Arrival.X < Transitions.Map.Properties.WidthTiles && site.Arrival.Y < Transitions.Map.Properties.HeightTiles;
 
     private bool Loaded(MapTransitionSite site)
     {

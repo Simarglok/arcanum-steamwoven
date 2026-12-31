@@ -73,8 +73,9 @@ public partial class TerrainViewerApp
             effects => { if ((effects & ChangeOfPlaceRequestEffects.BlankScreen) != 0) { _transitionScreen.Blank(); DrawTransitionScreen(); } }, LogChangeOfPlace);
         if (landed.Status != AreaMapChange.SubmitStatus.Completed) return RefuseMapChange(transfer, landed.Refusal ?? landed.Status.ToString());
         AfterScriptTeleportAccepted(transfer);
+        if (transfer.ByTalkScript) CarryMenuSurfacesAcrossLoad();
         var origin = _arguments!;
-        BeginLandingLoad(grid, origin, origin with { AreaMapArrival = new(transfer.Arrival.X, transfer.Arrival.Y), AreaMapSector = null }, _readyMapName!, landed.Leaving, changeOfPlace: false, bodyless: landed.Bodyless);
+        BeginLandingLoad(grid, origin, origin with { AreaMapArrival = new(transfer.Arrival.X, transfer.Arrival.Y), AreaMapSector = null }, _readyMapName!, landed.Leaving, changeOfPlace: false, bodyless: landed.Bodyless, travelled: landed.Travelled);
         return true;
     }
 
@@ -112,7 +113,7 @@ public partial class TerrainViewerApp
         if (landed.Status == AreaMapChange.SubmitStatus.Refused) { RefuseLanding(landed.Refusal!); return; }
         if (landed.Status == AreaMapChange.SubmitStatus.Awaiting) return;
         // The start map is the map shown: the session wrote the landing; the window loads around it (the viewer's stand-up, CD8).
-        BeginLandingLoad(grid, origin, next, target, landed.Leaving, changeOfPlace: false, bodyless: landed.Bodyless);
+        BeginLandingLoad(grid, origin, next, target, landed.Leaving, changeOfPlace: false, bodyless: landed.Bodyless, travelled: landed.Travelled);
     }
 
     /// <summary>
@@ -192,12 +193,15 @@ public partial class TerrainViewerApp
     // The load of the start map around the landing. With changeOfPlace the session's change waits for it (the arrival resumes it,
     // ResumeMapChange); without, the change already ran on this map and the load stands the actor on the cell the window admits.
     private void BeginLandingLoad(AreaGridSession grid, TerrainViewerArguments origin, TerrainViewerArguments next, string target,
-        IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)>? companions, bool changeOfPlace, IReadOnlyList<AreaBodylessFollower>? bodyless = null)
+        IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)>? companions, bool changeOfPlace, IReadOnlyList<AreaBodylessFollower>? bodyless = null,
+        IReadOnlyList<string>? travelled = null)
     {
+        // A change that has run began its fade-in; the load blacks the screen again, and the fade-in goes when the window is there.
+        var fadesIn = !changeOfPlace && _transitionScreen.FadingIn;
         PutBackGameCursorItem("the hero was teleported"); // the area portal opens no window that would have done it
         BeginTransitionLoad();
         _mapHandoff = new(_areaSession, CurrentAreaMap, target, _worldActor.StandingDirection, origin, grid.Chart.ToWorld(grid.State.CommittedCell), target,
-            Companions: companions, MoveList: null, ChangeOfPlace: changeOfPlace, WithinMap: !changeOfPlace, Bodyless: bodyless);
+            Companions: companions, MoveList: null, ChangeOfPlace: changeOfPlace, WithinMap: !changeOfPlace, Bodyless: bodyless, Travelled: travelled, FadesIn: fadesIn);
         _lastLoad = LoadTransferAsync(next);
     }
 
