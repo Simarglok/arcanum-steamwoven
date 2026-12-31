@@ -1589,7 +1589,6 @@ Moved here from the owner test checklist of 2026-11-14 (item B2).
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
 | 1 | In combat mode press Shift+Alt on a door, window, container or scenery. | Shift+Alt is the attempt attack without a walk or a run. | open |
-| 2 | In combat mode press Alt on a wall (the Crash Site cave has walls). | The hero walks up and swings at the wall (it used to walk to the ground tile). The wall takes no damage. | open |
 
 ## ARC-COMBAT-1930 — A missed shot alerts nobody, the weapon's loudness (PR #1974, 2026-11-14)
 

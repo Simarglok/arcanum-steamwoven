@@ -223,7 +223,7 @@ public sealed class AreaObjectPress
         if (answer.Branch == ObjectPressBranch.Attack)
         {
             if (answer.Goal == HeroClickGoal.None) return false;
-            return answer.Throws || (_port.Foe(key)?.Row ?? (_port.ThingAttack(key) is var thing ? thing.Target?.Row ?? thing.Wall : null)) is { } row && _port.StrikesFromHere(row);
+            return answer.Throws || (_port.Foe(key)?.Row ?? _port.ThingAttack(key).Target?.Row) is { } row && _port.StrikesFromHere(row);
         }
         return NameOf(key, answer.Branch) is { } name && _port.ActsFromHere(answer.Goal, name);
     }
@@ -257,7 +257,7 @@ public sealed class AreaObjectPress
             AreaHeroObjectClickKind.Silent => Refused(ObjectPressRefusal.OtherShape),
             AreaHeroObjectClickKind.BodyOfAir => Refused(ObjectPressRefusal.BodyOfAir),
             AreaHeroObjectClickKind.Refused => Refused(ObjectPressRefusal.CannotBeAttacked),
-            _ => new(ObjectPressBranch.Attack, AttackDecision(click.Target is null ? HeroClickTarget.Wall : HeroClickTarget.Scenery, keys with { Alt = true }).Goal,
+            _ => new(ObjectPressBranch.Attack, AttackDecision(HeroClickTarget.Scenery, keys with { Alt = true }).Goal,
                 Throws: click.Kind == AreaHeroObjectClickKind.DefaultThrow),
         };
     }

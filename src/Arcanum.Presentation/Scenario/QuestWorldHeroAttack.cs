@@ -22,12 +22,12 @@ public sealed partial class QuestWorld
 
     private const int AttackSwingMs = 200;
 
-    /// <summary>The viewer's Alt click on the object or wall <paramref name="key"/> in combat mode (Shift: no walk): the attack goal starts, and <see cref="Frames"/> plays it. The click's decision is returned.</summary>
+    /// <summary>The viewer's Alt click on the object <paramref name="key"/> in combat mode (Shift: no walk): the attack goal starts, and <see cref="Frames"/> plays it. The click's decision is returned.</summary>
     public AreaHeroObjectClick AttackClick(AreaObjectKey key, bool shift = false)
     {
         PrepareAttack();
         var click = AreaHeroObjectClick.Decide(HeroPorts, Session, key, bodyOfAir: false, polymorphed: false, TakesDefaultThrow);
-        if (click.Kind == AreaHeroObjectClickKind.DefaultThrow) TryDefaultThrow(click.Target?.Row ?? click.Wall!, critter: false, starter: false);
+        if (click.Kind == AreaHeroObjectClickKind.DefaultThrow) TryDefaultThrow(click.Target!.Row, critter: false, starter: false);
         if (click.Kind != AreaHeroObjectClickKind.Attack) return click;
         _heroAttack = click.Goal(null);
         _heroAttack.NoWalk = shift;

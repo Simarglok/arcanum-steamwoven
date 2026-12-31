@@ -289,7 +289,7 @@ public partial class TerrainViewerApp
             app.PlayHeroAmmunitionRefusalSound(result.Resolution?.Refusal);
             app.HeroOutOfAmmunition(result.Resolution?.Refusal, wall, false);
         }
-        public void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine, AreaStrikeWeapon? weapon) => app.FinishWallHit(wall, result, byLine, weapon);
+        public void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, AreaStrikeWeapon? weapon) => app.FinishWallHit(wall, result, weapon);
         public void ShotPending(SessionAttackResult? critter)
         {
             if (critter is not null) app._lastCritterAttackForSelfTest = critter;

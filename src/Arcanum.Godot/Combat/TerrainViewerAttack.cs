@@ -44,7 +44,6 @@ public partial class TerrainViewerApp
         public AttackGoal(AreaObjectRecord row, string entity, HitLocation? aim) : base(row, entity, aim) { }
         public AttackGoal(AreaCombatTarget target, SessionCritterCombat combat, HitLocation? aim) : base(target, combat, aim) { }
         public AttackGoal(AreaObjectAttackTarget target, HitLocation? aim) : base(target, aim) { }
-        public AttackGoal(AreaObjectRecord wall, HitLocation? aim) : base(wall, aim) { }
 
         public AreaAttackPlayer? Player { get; set; }
         /// <summary>ARC-RENDER-039: the playing animation (20 attack, 21 low attack, 14 throw) and the action that draws it (the attack
@@ -240,7 +239,7 @@ public partial class TerrainViewerApp
     /// </summary>
     private void RepeatAttackClick(AttackGoal running, bool shift)
     {
-        var request = HeroRequests.Apply(new ObjectClickRequest(AttackTargetOf(running), Alt: running.Object is not null || running.Wall, Shift: shift));
+        var request = HeroRequests.Apply(new ObjectClickRequest(AttackTargetOf(running), Alt: running.Object is not null, Shift: shift));
         GD.Print($"ARC-COMBAT-1949 attack-repeat outcome={request.Outcome} start={request.Start} target={running.Entity}");
         if (request.BodyOfAirMessage) ShowBodyOfAirMessage(); // ARC-COMBAT-1943: the hero turned into air under a running attack: the repeated click shows line 25.
         // A run the click started again carries the click's Shift and begins from nothing (as StartAttackGoal sets the goal up); a queued attack or an ignored click leaves the goal as it is.
@@ -287,7 +286,7 @@ public partial class TerrainViewerApp
         return AreaHeroObjectClick.Decide(HeroAttackPorts, _areaSession!, key, bodyOfAir, polymorphed, HeroTakesDefaultThrow());
     }
 
-    /// <summary>ARC-COMBAT-008: a press with Alt in combat mode on a door, window, container, scenery or (ARC-COMBAT-1941) a wall, Shift picking the attempt attack without a walk: the original's click
+    /// <summary>ARC-COMBAT-008: a press with Alt in combat mode on a door, window, container or scenery, Shift picking the attempt attack without a walk: the original's click
     /// gives these the attack goal (ledger OD14; an item on the ground is picked up and a trap walked to, as without combat mode): true
     /// when the press belongs to combat.</summary>
     private protected bool AreaObjectAttackClick(AreaObjectKey key, bool shift, HitLocation? aim = null)
@@ -304,7 +303,7 @@ public partial class TerrainViewerApp
             case AreaHeroObjectClickKind.Silent: return true;
             case AreaHeroObjectClickKind.BodyOfAir: ShowBodyOfAirMessage(); return true;
             case AreaHeroObjectClickKind.DefaultThrow:
-                ClickDefaultThrow(TryDefaultThrowObjectClick(click.Target?.Row ?? click.Wall!, click.Entity), click.Entity);
+                ClickDefaultThrow(TryDefaultThrowObjectClick(click.Target!.Row, click.Entity), click.Entity);
                 return true;
             case AreaHeroObjectClickKind.Refused:
                 _attackNotice = $"cannot attack: {click.Target!.Refusal}";
@@ -316,7 +315,7 @@ public partial class TerrainViewerApp
         // ARC-COMBAT-1949 (VC62): the same target clicked again goes through the start branch of 0x54ED30, as for a creature.
         if (_attack is { } running && running.Entity == click.Entity && !running.Stop) { RepeatAttackClick(running, shift); return true; }
         CancelAreaAttack(null);
-        _attack = click.Target is { } thing ? new(thing, aim) { NoWalk = shift } : new(click.Wall!, aim) { NoWalk = shift };
+        _attack = new(click.Target!, aim) { NoWalk = shift };
         StartAttackGoal(_attack);
         return true;
     }
@@ -434,7 +433,7 @@ public partial class TerrainViewerApp
         if (_worldActor.Session is not AreaGridSession || _areaSession is null || HeroRunsHost() is null) { CancelAreaAttack("no actor"); return; }
         _attackOwner = ObjectMark.Of(_areaSession);
         goal.ClearShotStop = false; goal.TestedCell = null;
-        var request = HeroRequests.Apply(new ObjectClickRequest(AttackTargetOf(goal), Alt: goal.Object is not null || goal.Wall, Shift: goal.NoWalk));
+        var request = HeroRequests.Apply(new ObjectClickRequest(AttackTargetOf(goal), Alt: goal.Object is not null, Shift: goal.NoWalk));
         GD.Print($"ARC-DEV-181 attack-click outcome={request.Outcome} goal={request.Click} target={goal.Entity}");
         if (request.Outcome != HeroRequestOutcome.Done) CancelAreaAttack(request.Click is Arcanum.Simulation.Goals.HeroClickGoal.Attack or Arcanum.Simulation.Goals.HeroClickGoal.AttemptAttack ? "the click was refused" : $"the click is {request.Click}");
     }
@@ -497,7 +496,7 @@ public partial class TerrainViewerApp
     private ObjectMark? _attackOwner;
 
     /// <summary>
-    /// ARC-DEV-317 (MIG14 S9b): the attack a load restored. The run's target string names the session entity; the viewer's attack is rebuilt from it (an NPC with its combat values, an attackable object or a wall), with no aim (the
+    /// ARC-DEV-317 (MIG14 S9b): the attack a load restored. The run's target string names the session entity; the viewer's attack is rebuilt from it (an NPC with its combat values, or an attackable object), with no aim (the
     /// held aim is the click's) and the Shift click's no-walk from the run's flag. A swing the save cut between its start and its hit (goal 19 at node 2) replays from its first frame without charging again: the hit comes at the
     /// restored step. A session the viewer has held an attack in adopts nothing (an attack it cancelled is not taken up again).
     /// </summary>
@@ -508,9 +507,7 @@ public partial class TerrainViewerApp
         _attackOwner = ObjectMark.Of(owner);
         var entity = target["atk:".Length..];
         AttackGoal? goal = _combatHost?.Target(owner, entity) is { Build.Combat: { } combat } npc ? new(npc, combat, null)
-            : ObjectTargets() is { } objects && objects.KeyOfEntity(entity) is { } key && objects.Target(owner, key, AreaTrapped) is { Refusal: null } thing ? new(thing, null)
-            // ARC-COMBAT-1941: a wall the attack run names (its entity names the wall's sector and source index).
-            : _readyArea?.Snapshot.Objects.Where(o => o.Type == 0 && o.WorldX is not null && o.WorldY is not null && AttackGoal.WallEntity(o) == entity).ToArray() is [{ } wall] ? new(wall, null) : null;
+            : ObjectTargets() is { } objects && objects.KeyOfEntity(entity) is { } key && objects.Target(owner, key, AreaTrapped) is { Refusal: null } thing ? new(thing, null) : null;
         if (goal is null) { GD.Print($"ARC-DEV-317 attack-adopt target={entity} refused (no target here)"); return null; }
         goal.NoWalk = (run.Flags & Arcanum.Simulation.Goals.GoalRunFlags.NoWalk) != 0;
         _attack = goal;
@@ -811,9 +808,9 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>What follows a blow on a wall that is not still flying.</summary>
-    private void FinishWallHit(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine, AreaStrikeWeapon? weapon)
+    private void FinishWallHit(AreaObjectRecord wall, SessionObjectAttackResult result, AreaStrikeWeapon? weapon)
     {
-        _attackNotice = (byLine ? "the line of fire struck a wall: " : "the wall: ") + AreaObjectTargets.Describe(result);
+        _attackNotice = "the line of fire struck a wall: " + AreaObjectTargets.Describe(result);
         FloatObjectAttack(result, AttackGoal.WallFloaterId(wall), null);
         PlayObjectStrikeSounds(null, weapon, wall, result);
         GD.Print($"ARC-COMBAT-015 wall-hit disposition={result.Disposition} failure={result.Failure} outcome={result.Resolution?.Outcome}"

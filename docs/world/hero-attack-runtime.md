@@ -197,7 +197,7 @@ shot (`ARC-COMBAT-015 clear-shot stop`). The hit passes the line to the struck N
 rate (since [ARC-RENDER-037](#weapon-art-arc-render-037)).
 
 Since ARC-DEV-4761 the goal's decisions are `Arcanum.World`'s, called by the viewer and the quest kit alike (`AreaHeroBlows.cs`): the
-goal's state (`AreaHeroAttackGoal`), the object or wall click (`AreaHeroObjectClick.Decide`), the reach, target, approach and repeat
+goal's state (`AreaHeroAttackGoal`), the object click (`AreaHeroObjectClick.Decide`), the reach, target, approach and repeat
 tests (`AreaHeroAttackSteps`) and the blow on a critter, object, wall or the line's blocker (`AreaHeroBlows`); the viewer keeps the
 animation, the status lines, the floaters and the break steps (`IHeroStrikeLive`).
 
@@ -207,7 +207,7 @@ bow's values (range 10, no ammunition) and restores it; it keeps the drawn arrow
 the boomerang's throw ART and the throws from the cursor. The shot, the approach and the Shift click, the arrow's flight and arrival, the
 saved flight, the expert bow, the trap's shot and the boomerang's flight are headless (`QuestScenarioHeroShotRealDataTests`, ARC-DEV-4762,
 ARC-DEV-4774), as are the critical hit and the line of fire
-(`QuestScenarioHeroStrikeRealDataTests`) and the object, Shift+Alt and wall attacks
+(`QuestScenarioHeroStrikeRealDataTests`) and the object and Shift+Alt attacks
 (`QuestScenarioHeroAttackRealDataTests`). A wall struck on the line has no
 native observation: the goal's reach test admits only a clear line, so the viewer meets a wall blocker only when the line changed
 after it; the session tests cover the wall's shot.
