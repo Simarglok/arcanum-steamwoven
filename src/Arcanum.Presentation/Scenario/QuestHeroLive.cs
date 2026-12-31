@@ -244,7 +244,8 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
 
     /// <summary>The targets of the uses, loots and pickups that a Shift click ended out of reach (the viewer's status line says so).</summary>
     public List<string> NoWalkEnds { get; } = [];
-    void IHeroPorts.HeroClickNoWalkEnds(GoalType goal, string target) { NoWalkEnds.Add(target); if (goal == GoalType.UseItem) _itemAim?.Invoke()?.NotReached(); }
+    void IHeroPorts.HeroClickNoWalkEnds(GoalType goal, string target) { NoWalkEnds.Add(target); if (goal == GoalType.UseItem) _itemAim?.Invoke()?.NotReached(behindWindow: false); }
+    void IHeroPorts.HeroClickWindowEnds(GoalType goal, string target) { if (goal == GoalType.UseItem) _itemAim?.Invoke()?.NotReached(behindWindow: true); }
 
     // ---- IHeroPorts: the doors and windows on a step, as the viewer's ports; null until the world's AI host stands ----
     internal Func<(AreaDoorHost Doors, AreaAiHost? Ai)?>? Openings { get; set; }

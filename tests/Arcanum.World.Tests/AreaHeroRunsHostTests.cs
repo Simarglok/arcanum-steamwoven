@@ -1653,6 +1653,18 @@ public sealed class AreaHeroRunsHostTests
         f.Run(1500);
         Assert.IsNull(f.Host.AttackRun, "the Shift flag ended the walk");
         Assert.AreEqual(ends, f.Feet.TurnEnds, "a melee attack's walk");
+
+        // An item's walk (goal 39) goes by goals 8 and 61, a healing kit's, a skill in the original, by goal 5, which ends the order alone.
+        foreach (var skill in new[] { false, true })
+        {
+            f.Feet.TurnEnds = 0;
+            Assert.IsTrue(f.Host.UseItem("item:1", "obj:1", run: false, noWalk: false, skill));
+            f.Run(60);
+            f.Host.ApplyClickFlags(shift: true, nearOccupied: false);
+            f.Run(1500);
+            Assert.IsNull(f.Host.ItemUseRun, "the Shift flag ended the walk");
+            Assert.AreEqual(skill ? 0 : ends, f.Feet.TurnEnds, skill ? "a healing kit's walk" : "an item's walk");
+        }
     }
 
     // ARC-COMBAT-2560: a priority-4 run (the attempt spell 27) refuses the click's level-3 interrupt; the click's Shift then sets 0x100 on that run.

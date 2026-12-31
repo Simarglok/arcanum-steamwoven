@@ -248,7 +248,7 @@ public static partial class AiExecutorRules
         var frames = run.Frames.ToBuilder();
         var state = new HeroWalkState(run.Flags, run.PathFlags)
         {
-            Approach = run.Bottom.Goal is GoalType.UseObject or GoalType.UseContainer or GoalType.PickupItem or GoalType.UseItem,
+            Approach = run.Bottom.Goal is GoalType.UseObject or GoalType.UseContainer or GoalType.PickupItem || run.Bottom is { Goal: GoalType.UseItem, Skill: null },
             OwnWalk = run.Bottom.Goal is GoalType.MoveToTile or GoalType.RunToTile,
         };
         var reason = AiExecutorReason.None;
@@ -358,7 +358,7 @@ public static partial class AiExecutorRules
     {
         public GoalRunFlags Flags = flags;
         public GoalPathFlags PathFlags = pathFlags;
-        /// <summary>The walk is the approach of a use (38), loot (81), pickup (15) or item use (39) run (the original's goals 8 and 61); the hero's own walk goals 3 and 4 and the walks of other goals (attack, cast, skills) are not covered (not read).</summary>
+        /// <summary>The walk is the approach of a use (38), loot (81), pickup (15) or item use (39) run, but not of a healing kit on somebody else, a skill's walk (goals 33 and 5) in the original (the original's goals 8 and 61); the hero's own walk goals 3 and 4 and the walks of other goals (attack, cast, skills) are not covered (not read).</summary>
         public bool Approach;
         /// <summary>The frame of the goal 8 under which the walk step on top runs (<see cref="ReplanningApproach"/>), null under any other goal.</summary>
         public GoalFrame? Near;

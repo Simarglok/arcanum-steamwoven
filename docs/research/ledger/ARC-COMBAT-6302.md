@@ -10,5 +10,6 @@
 | R6302-4 | no way to the target (0x427990, 0x4246D0) | The run ends through the wait goal 6, in a round at once, and the turn stays. | Original, both modes (F2) |
 | R6302-5 | the key test at 0x571F5B | Only the left Shift (0x2A) counts here; the click on an object (0x54ED30) asks for both. With the right one the hero walks up and uses the item. | A slip of the original, as the right Ctrl of [R6718-1](ARC-WORLD-6718.md): both keys count in both modes |
 | R6302-6 | a start that is refused | The cursor does not look at the starter's answer and sets the flag on the run started last, if that one still lives. | Technical slip, not repeated: ours sets the flag with the start (F1) |
+| R6302-7 | a healing kit on somebody else ([IA14](items.md), 0x4352C0) | A skill (goal 33), whose walk is goal 5: a click with Shift on another thing during that walk stops it at the next step, ends the run alone and keeps the turn (R6263-3). | Original, both modes: ours plays the kit with goal 39, whose frame names the healing skill, and leaves the guard out |
 
 Installed data: of the items that ask for a target, most potions and serums for somebody else reach 2 tiles (prototype 10079 and on), one scroll (11162) reaches 2 and the others 99. So the case a player meets is a potion for a companion more than two tiles away, and a trap device on a door or a chest.
