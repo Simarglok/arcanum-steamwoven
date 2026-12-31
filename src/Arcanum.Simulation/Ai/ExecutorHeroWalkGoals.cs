@@ -248,7 +248,7 @@ public static partial class AiExecutorRules
         var frames = run.Frames.ToBuilder();
         var state = new HeroWalkState(run.Flags, run.PathFlags)
         {
-            Approach = run.Bottom.Goal is GoalType.UseObject or GoalType.UseContainer or GoalType.PickupItem,
+            Approach = run.Bottom.Goal is GoalType.UseObject or GoalType.UseContainer or GoalType.PickupItem || run.Bottom is { Goal: GoalType.UseItem, Skill: null },
             OwnWalk = run.Bottom.Goal is GoalType.MoveToTile or GoalType.RunToTile,
         };
         var reason = AiExecutorReason.None;
@@ -358,7 +358,7 @@ public static partial class AiExecutorRules
     {
         public GoalRunFlags Flags = flags;
         public GoalPathFlags PathFlags = pathFlags;
-        /// <summary>ARC-COMBAT-2736: the walk is the approach of a use (38), loot (81) or pickup (15) run (the original's goals 8 and 61); the hero's own walk goals 3 and 4 and the walks of other goals (attack, cast, skills) are not covered (not read).</summary>
+        /// <summary>The walk is the approach of a use (38), loot (81), pickup (15) or item use (39) run, but not of a healing kit on somebody else, a skill's walk (goals 33 and 5) in the original (the original's goals 8 and 61); the hero's own walk goals 3 and 4 and the walks of other goals (attack, cast, skills) are not covered (not read).</summary>
         public bool Approach;
         /// <summary>The frame of the goal 8 under which the walk step on top runs (<see cref="ReplanningApproach"/>), null under any other goal.</summary>
         public GoalFrame? Near;
@@ -402,7 +402,7 @@ public static partial class AiExecutorRules
         GoalType.Attack => HeroAttackNode(goal, world),
         GoalType.AttemptAttack => HeroAttemptAttackNode(goal, world),
         GoalType.ThrowItem => HeroThrowNode(goal, world),
-        GoalType.UseItem => HeroUseItemNode(goal, state, world),
+        GoalType.UseItem => HeroUseItemNode(goal, world),
         GoalType.UseItemOnTile => HeroUseItemOnTileNode(goal, world),
         GoalType.CastSpell => HeroCastNode(goal, world),
         GoalType.UseSkill => HeroUseSkillNode(goal, world),
@@ -455,6 +455,8 @@ public static partial class AiExecutorRules
             }
             if ((state.Flags & GoalRunFlags.NoWalk) != 0) return FarWalkRefused(goal, tile, state, world);
             StepRunning(state, world); // the follower's steps take the run's gait too (ARC-WORLD-5393)
+            // The follower's last step ends and it reports the arrival before the walk is over: until then the feet are the follower's, and the walk behind it (the next waypoint) would get no step.
+            if (at == tile && !world.Down && world.RouteFollowing(tile)) return new(Move.Restart, Delay: HeroRoutePollMs);
             if (at == tile || !world.RouteFollowing(tile)) return new(Move.RouteStopped, Reason: AiExecutorReason.RunToTile);
             // The door nodes of goal 5 for the follower's step: it waits before the door and goes on when the door goal pops.
             if (world.Doors is not null && world.ClosedDoorOnRoute(tile) is { } ahead) return new(Move.Push, Frame: OpenDoorFrame(ahead), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);

@@ -168,7 +168,10 @@ public sealed class QuestScenarioFallenCompanionRealDataTests
                 : again.Session.LootItem(again.Session.Version, pile.Entity, key.Entity, AreaInventoryHost.DiagnosticInsertCheck, scripts);
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (took.Disposition, took.Failure));
         }
-        CollectionAssert.AreEqual(shown.Select(key => key.Facts.KeyId!.Value).ToArray(), again.Session.QueryHeroKeys()!.ToArray(), "each key is on the ring once");
+        Assert.AreEqual(0, again.Session.QueryHeroKeys()!.Count, "no ring");
+        var grid = again.Session.QueryHeroGrid();
+        var held = grid.Items.Select(item => item.Entity).ToHashSet();
+        Assert.IsTrue(shown.All(key => held.Contains(key.Entity)), "each key is a thing in the bag");
         Assert.IsFalse(again.Session.QueryPlacedItems().Any(item => item.Kind.Type == SessionItemType.Key));
     }
 

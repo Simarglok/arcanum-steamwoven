@@ -11,7 +11,7 @@ public sealed partial class GameSessionOwner
     /// (field 0x3B/0x3C, type 2) copies nothing here (the generator is a critter and a critter's list holds items only). Each copy is a new made item (<c>made:n</c>) of the same kind in the copy's list, with the facts the original's copy
     /// carries and the session keeps for a made item: its weight facts (weight, magic weight, complexity), the coins of a gold pile, the type and units of an ammunition stack, and the slot it is worn in (a worn item is worn by the
     /// copy: the copy's worn record is the generator's). The raw field-array store 0x4077b0 (then the item's parent field 0x58 by 0x406F20) runs no insert check and no transfer script. The restock of the copy's inventory source runs after the copy (0x442260, RK16), as for any created critter.
-    /// Limits: a key or key ring is not copied (the lists do not admit them, <see cref="InventoryDomain.Admitted"/>); an item beyond the list, store or number budgets ends the copy there (the original has no bound); item fields the
+    /// Limits: an item beyond the list, store or number budgets ends the copy there (the original has no bound); item fields the
     /// session keeps no record of (an instance override of the item's own content fields, scripts or flags of the instance) are the prototype's: the census of the installed generators (ARC-WORLD-1707, ledger GS5) finds one such override, the
     /// armor class (slot 25 of one armor, which no reader asks of an item), and no item flag the session reads (0x10, 0x20, 0x2000, 0x20000). What the session did record for the item travels (<see cref="CopyItemRecords"/>). A made
     /// item of the generator's list (restocked, scripted) keeps its tracked weight facts. Part of the caller's revision. Returns the items copied.
@@ -33,7 +33,7 @@ public sealed partial class GameSessionOwner
             if (_inventory.AddedTo(copy).Count + SeedItemCount(copy) >= SessionMapInventorySeed.MaxListLength || _inventory.NpcHeld >= _limits.MaxNpcItems ||
                 ammo && AmmoRecordCount >= _limits.MaxAmmoRecords || gold && GoldRecordCount >= _limits.MaxGoldRecords) break;
             if (NextObjectEntity(SessionObjectOrigin.Made) is not { } entity) break;
-            var made = CreateMadeItem(new(entity, facts.Kind, SessionCreatePlace.NpcList, _inventory.Weights.TryGetValue(source.Entity, out var tracked) ? tracked : facts.WeightFacts, facts.Complexity, Holder: copy));
+            var made = CreateMadeItem(new(entity, facts.Kind, SessionCreatePlace.NpcList, _inventory.Weights.TryGetValue(source.Entity, out var tracked) ? tracked : facts.WeightFacts, facts.Complexity, Holder: copy) { Copied = true });
             if (ammo) _inventory.AddStack(new(made.Entity, facts.AmmoType!.Value, facts.Quantity!.Value));
             if (gold) _inventory.AddPile(made.Entity, facts.Quantity!.Value);
             CopyItemRecords(source.Entity, made.Entity);
@@ -57,6 +57,7 @@ public sealed partial class GameSessionOwner
     private void CopyItemRecords(string from, string to)
     {
         _inventory.CopyMarks(from, to);
+        _inventory.CopyRing(from, to);
         _durability.CopyWear(from, to, _limits);
     }
 

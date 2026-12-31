@@ -100,6 +100,10 @@ public static class CombatItemArt
 
     [OriginalFunction(0x5045A0, OriginalFunctionScope.Partial)]
     public static bool Destroyed(uint art) => IsItemArt(art) && (art & 0x400) != 0;
+
+    /// <summary>The inventory art of a key ring: number 0 when it holds a key, number 1 when it is empty (bits 17 to 27 of the art id); the art as it is when the item is no ring.</summary>
+    [OriginalFunction(0x466BD0, OriginalFunctionScope.Partial)]
+    public static uint KeyRing(bool ring, uint art, bool withKeys) => !ring || !IsItemArt(art) ? art : art & ~0x0FFE0000u | (withKeys ? 0u : 0x20000u);
 }
 
 /// <summary>

@@ -66,7 +66,7 @@ public sealed partial class GameSessionOwner
     /// victim no attached map lists as an NPC, one that stands on another map or a dead one (<see cref="GameSessionFailure.InvalidPickPocketVictim"/>), the version, no
     /// seed for the actor's map (<see cref="GameSessionFailure.InventoryUnavailable"/>), an item the victim (steal) or the hero (plant) does
     /// not hold, or coins when it has none (<see cref="GameSessionFailure.ItemNotAvailable"/>), a gold pile with an insert-item script
-    /// (<see cref="GameSessionFailure.ItemScriptUnsupported"/>), a key or key ring (<see cref="GameSessionFailure.ItemTypeUnsupported"/>),
+    /// (<see cref="GameSessionFailure.ItemScriptUnsupported"/>),
     /// an ammunition move without an ammunition kind for a new stack (<see cref="GameSessionFailure.InvalidAmmo"/>), a plant of coins without a gold kind (<see cref="GameSessionFailure.InvalidItem"/>). A move refused for any reason but the insert check (a script the session does not
     /// run, a budget, the revision) refuses the attempt after the charge, with nothing rolled or moved.
     /// </summary>
@@ -133,8 +133,6 @@ public sealed partial class GameSessionOwner
             kind = facts.Kind.Type == SessionItemType.Gold ? PickPocketItemKind.Gold : facts.AmmoType is not null ? PickPocketItemKind.Ammunition : PickPocketItemKind.Item;
             insertScript = kind == PickPocketItemKind.Gold && facts.HasScript(SessionScriptPoint.InsertItem);
             // ARC-DEV-1338 (PP12): the original steals a worn item too (PP3, its slot only raises the difficulty); the move takes it off its slot.
-            // Keys and key rings are not modelled here: the steal inserts the item itself, and a stolen key would fold into the ring (ARC-WORLD-123, KY2) as a taken one does.
-            if (kind == PickPocketItemKind.Item && !InventoryDomain.Admitted(facts.Kind.Type)) return GameSessionFailure.ItemTypeUnsupported;
             quantity = kind == PickPocketItemKind.Ammunition ? QueryAmmo(item)?.Units ?? facts.Quantity ?? 0 : facts.Quantity ?? 1;
             location = facts.InventoryLocation;
             // ARC-UI-055: its inventory art's cells (0x461780) when the art source answers, else the seed's size.

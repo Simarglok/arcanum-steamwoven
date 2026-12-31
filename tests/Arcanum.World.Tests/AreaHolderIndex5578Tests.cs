@@ -15,24 +15,25 @@ public sealed class AreaHolderIndex5578Tests
 {
     private static readonly SessionMapId Home = new(1), Far = new(9);
     private static readonly SessionInsertCheck Accept = _ => SessionInsertVerdict.Accepted;
-    private static readonly SessionItemKind Coins = new(SessionItemType.Gold, 9056, 3200, 33200), Arrows = new(SessionItemType.Ammo, 1500, 1500, 31500), Junk = new(SessionItemType.Generic, 15199, 6000, 6001);
+    private static readonly SessionItemKind Coins = new(SessionItemType.Gold, 9056, 3200, 33200), Arrows = new(SessionItemType.Ammo, 1500, 1500, 31500), Junk = new(SessionItemType.Generic, 15199, 6000, 6001),
+        Rings = new(SessionItemType.KeyRing, 10057, 7000, 7001), Keys = new(SessionItemType.Key, 10056, 7002, 7003);
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, index.ToString("x64"), 100);
     private static string Id(int index) => "oid:" + Key(index).ObjectIdSha256;
 
-    // The home map: an archer with a bow in its hand, arrows and a club, a smith with coins and a cog, a chest with a crate and an apple, a stone and more arrows on the ground. The far map: a guard with a key-like trinket and a box.
+    // The home map: an archer with a bow in its hand, arrows and a club, a smith with coins and a cog, a chest with a crate and an apple, a stone, a key and more arrows on the ground, a key ring with the smith. The far map: a guard with a key-like trinket and a box.
     private static readonly string Archer = Id(1), Smith = Id(2), Chest = Id(3), Bow = Id(4), Quiver = Id(5), Club = Id(6), Purse = Id(7), Cog = Id(8), Crate = Id(9), Apple = Id(10), Stone = Id(11), Loose = Id(12),
-        Guard = Id(13), Box = Id(14), Trinket = Id(15), Tin = Id(16), Stranger = Id(17);
+        Guard = Id(13), Box = Id(14), Trinket = Id(15), Tin = Id(16), Stranger = Id(17), Ring = Id(18), Key7 = Id(19);
 
     private static AreaObjectRecord Row(int index, int type) => new(Key(index), 0, type, 1000 + index, "p", "p", "r", "s", AreaScope.Core, null, 10 + index, 20, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], [], true, true, true);
 
     private static SessionSeedItem Item(string entity, SessionItemKind kind, CellCoord? cell = null, int location = 0, int? units = null, int width = 1) =>
-        new(entity, new(kind, 1, 2, location, units, []) { AmmoType = kind.Type == SessionItemType.Ammo ? 0 : null, InventoryWidth = width }, cell);
+        new(entity, new(kind, 1, 2, location, units, []) { AmmoType = kind.Type == SessionItemType.Ammo ? 0 : null, InventoryWidth = width, KeyId = kind.Type == SessionItemType.Key ? 7 : null }, cell);
 
     private static AreaInventoryMap Map(SessionMapId map, SessionSeedHolder[] holders, SessionSeedItem[] items, bool window = false)
     {
         var rows = new Dictionary<string, AreaObjectRecord>();
-        for (var index = 1; index <= 17; index++)
+        for (var index = 1; index <= 19; index++)
         {
             var entity = Id(index);
             if (holders.FirstOrDefault(holder => holder.Entity == entity) is { } holder) rows[entity] = Row(index, (int)holder.Kind);
@@ -44,10 +45,11 @@ public sealed class AreaHolderIndex5578Tests
     private static SessionSeedHolder Holder(string entity, SessionHolderKind kind, params string[] items) => new(entity, kind, false, false, [], items);
 
     private static AreaInventoryMap HomeMap() => Map(Home,
-        [Holder(Archer, SessionHolderKind.Npc, Bow, Quiver, Club), Holder(Smith, SessionHolderKind.Npc, Purse, Cog), Holder(Chest, SessionHolderKind.Container, Crate, Apple)],
+        [Holder(Archer, SessionHolderKind.Npc, Bow, Quiver, Club), Holder(Smith, SessionHolderKind.Npc, Purse, Cog, Ring), Holder(Chest, SessionHolderKind.Container, Crate, Apple)],
         [
             Item(Bow, new(SessionItemType.Weapon, 3901, 2901, 32901), location: (int)EquipmentSlot.Weapon), Item(Quiver, Arrows, units: 20), Item(Club, new(SessionItemType.Weapon, 3001, 2001, 32001), location: 5),
             Item(Purse, Coins, units: 50), Item(Cog, Junk, location: 7), Item(Crate, Junk, location: 40, width: 2), Item(Apple, Junk, location: 3), Item(Stone, Junk, new CellCoord(30, 30)), Item(Loose, Arrows, new CellCoord(31, 30), units: 9),
+            Item(Ring, Rings, location: 11), Item(Key7, Keys, new CellCoord(32, 30)),
         ], window: true);
 
     private static AreaInventoryMap FarMap() => Map(Far, [Holder(Guard, SessionHolderKind.Npc, Trinket), Holder(Box, SessionHolderKind.Container, Tin)], [Item(Trinket, Junk, location: 9), Item(Tin, Junk, location: 9)]);
@@ -74,7 +76,7 @@ public sealed class AreaHolderIndex5578Tests
     }
 
     private static string Listed(SessionHolderInventory? holder) => holder is null ? "none"
-        : $"{holder.Entity} {holder.Kind} dead={holder.Dead}: {string.Join(" ", holder.Items.Select(item => $"{item.Entity}@{item.Facts.InventoryLocation}x{item.Facts.Quantity}/{item.Facts.AmmoType}/{item.Facts.Complexity}/{item.Facts.Kind}"))}";
+        : $"{holder.Entity} {holder.Kind} dead={holder.Dead}: {string.Join(" ", holder.Items.Select(item => $"{item.Entity}@{item.Facts.InventoryLocation}x{item.Facts.Quantity}/{item.Facts.AmmoType}/{item.Facts.Complexity}/{item.Facts.KeyId}/{string.Join("+", item.Facts.RingKeys)}/{item.Facts.Kind}"))}";
 
     // The kept answers of the two hosts (one keeps whole maps, one single holders) against those of a host that never kept any.
     private static void SameAsAFullReading(AreaCombatHost whole, AreaCombatHost single, GameSessionOwner session, string why)
@@ -128,6 +130,8 @@ public sealed class AreaHolderIndex5578Tests
         yield return ("given to a container", PickStone, s => s.GiveItemToContainer(s.Version, Chest, Stone, Accept));
         yield return ("handed between NPCs", None, s => s.HandItemBetweenNpcs(s.Version, Smith, Archer, Cog, Accept));
         yield return ("picked up by an NPC", None, s => s.PickUpItemByNpc(s.Version, Smith, Stone, Accept));
+        yield return ("a key put on an NPC's ring", None, s => s.PickUpItemByNpc(s.Version, Smith, Key7, Accept));
+        yield return ("a key given with no ring", s => s.PickUpItem(s.Version, Key7, Accept), s => s.GiveItemToNpc(s.Version, Archer, Key7, Accept));
         yield return ("made for an NPC", None, s => s.AddItemToNpc(s.Version, Smith, Junk, Accept));
         yield return ("destroyed in an NPC's list", None, s => s.RemoveItemFromNpc(s.Version, Smith, Cog));
         yield return ("arrows spent", None, s => s.SpendAmmo(s.Version, new SessionAmmoHolder(Archer), 0, 3));
@@ -183,7 +187,18 @@ public sealed class AreaHolderIndex5578Tests
         Counts("its origin forgotten", () => items.Hero.TakeGiven(Cog));
         Counts("taken from the NPC", () => items.RemoveFromNpc(Cog));
         Counts("taken from the container", () => items.RemoveFromNpc(Apple));
+        Counts("a key's number kept", () => items.Weigh(Key7, new SessionItemWeight(1, 0) { KeyId = 7 }));
+        Counts("another number", () => items.Weigh(Key7, new SessionItemWeight(1, 0) { KeyId = 8 }));
+        Counts("the number forgotten", () => items.ForgetScriptsAndWeight(Key7));
+        Counts("a key on a ring", () => items.PutOnRing(Ring, 7));
+        Counts("a second one", () => items.PutOnRing(Ring, 7));
+        Counts("the ring copied", () => items.CopyRing(Ring, Stone));
+        Counts("the ring gone", () => items.ForgetStack(Stone));
+        items.EmptyRingInto(Ring, Stone);
+        Assert.AreEqual((0, 2), (items.KeysOn(Ring).Count, items.KeysOn(Stone).Count));
         var none = items.HolderWrites;
+        items.Weigh(Cog, new SessionItemWeight(5, 0));
+        items.ForgetScriptsAndWeight(Cog);
         Assert.IsFalse(items.RemoveFromNpc(Cog));
         Assert.IsNull(items.Hero.TakeGiven(Cog));
         items.ForgetSlot(Cog);

@@ -11,12 +11,12 @@ internal sealed partial class InventoryDomain
     private readonly SortedDictionary<string, SortedDictionary<string, int>> _holderSlots = new(StringComparer.Ordinal);
     private readonly HashSet<SessionGeneratedContainer> _generated = [];
 
-    // Counts the changes of what a list shows of an item beside its place in it: the slot it lies in, what an NPC wears, the units of a stack and the coins of a pile.
+    // Counts the changes of what a list shows of an item beside its place in it: the slot it lies in, what an NPC wears, the units of a stack, the coins of a pile, a key's number and the numbers on a ring.
     private long _listedFactWrites;
 
     /// <summary>
     /// Moves after every change of the attached seeds and of what the session records about the lists of the NPCs and containers: which items are taken from a map's list or added to a holder's, the origin of an
-    /// item the hero gave away (its complexity), worn items, slots, units and coins. While two values are equal, <see cref="HolderView"/> answers as before, but for what it asks its caller (who is dead, which
+    /// item the hero gave away (its complexity), worn items, slots, units, coins and keys. While two values are equal, <see cref="HolderView"/> answers as before, but for what it asks its caller (who is dead, which
     /// container spilled, which item was dropped). A new store that <see cref="HolderView"/> reads counts its writes here.
     /// </summary>
     internal long HolderWrites => SeedGeneration + Taken.Writes + Lists.Writes + Hero.GivenWrites + _listedFactWrites;

@@ -56,6 +56,9 @@ public sealed record SessionItemFacts(SessionItemKind Kind, int Weight, int Comp
     /// <summary>ARC-WORLD-123: the key number (field 0xBA) of a key item, which the key ring lists and a lock compares; null for any other item.</summary>
     public int? KeyId { get; init; }
 
+    /// <summary>The key numbers (field 0xC2) of a key ring in stored order, as the session keeps them; empty for an empty ring and any other item.</summary>
+    public IReadOnlyList<int> RingKeys { get; init; } = [];
+
     /// <summary>ARC-WORLD-062: the item flag 0x20000 (field 0x57) that keeps a dropped item from decaying.</summary>
     public bool NoDecay { get; init; }
 
@@ -75,7 +78,7 @@ public sealed record SessionItemFacts(SessionItemKind Kind, int Weight, int Comp
     public int MagicWeight { get; init; }
 
     /// <summary>ARC-WORLD-085: the weight facts the session keeps for the item once it tracks it.</summary>
-    public SessionItemWeight WeightFacts => new(Weight, MagicWeight, Complexity, Hexed, UnknownDescription);
+    public SessionItemWeight WeightFacts => new(Weight, MagicWeight, Complexity, Hexed, UnknownDescription, KeyId: KeyId is >= 0 ? KeyId : null);
 
     /// <summary>ARC-WORLD-4191: item flag 0x40 (hexed) of the item's map record, kept with its weight facts so the pack still knows it away from the map.</summary>
     public bool Hexed { get; init; }
@@ -316,6 +319,12 @@ public sealed class SessionInventoryState
     /// <summary>The NPCs the session dressed in an item with light flags, by entity in ordinal order: the light recalculation 0x467E80 wrote their light fields
     /// then, so an NPC that wears no light item any more is dark and does not get the light of its map data back (ARC-RENDER-6242, schema 116, ledger RM3d). An older save holds none.</summary>
     public IReadOnlyList<string> NpcWornLight { get; init; } = [];
+
+    /// <summary>The key rings that hold a key, wherever they are, by entity in ordinal order (schema 117, ledger LB20): a ring without a row is empty.</summary>
+    public IReadOnlyList<SessionKeyRingRecord> KeyRings { get; init; } = [];
+
+    /// <summary>How many key rings with keys a session keeps (the installed data places 9 at most, many times over).</summary>
+    public const int MaxKeyRings = 1024;
 
     /// <summary>ARC-RES-1441 (schema 95): the slots the arrangement at the open of a loot, steal or See Contents window gave the items of seed holders, by holder entity in ordinal order
     /// (<c>InventoryDomain.SlotsOf</c>); no row is empty.</summary>

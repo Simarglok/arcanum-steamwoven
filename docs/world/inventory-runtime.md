@@ -32,7 +32,7 @@ repeated after every restore.
 reads them again only when `GameSessionOwner.QueryHolderListVersion` moves or the resolver gets other created critters (`RecordResolver.SetCreated`
 counts a set only when a critter or its map differs: the hosts give it in every frame the session moved). The version counts, after each write
 that changes one: the seeds, the taken items, the added lists, the origin of items the hero gave away, what NPCs wear, the slots, the units
-of a stack and the coins of a pile (`InventoryDomain.HolderWrites`), a critter's death or return to life (`LifeDomain.CritterDeathWrites`) and the recorded
+of a stack, the coins of a pile, the number of a key and those on a key ring (`InventoryDomain.HolderWrites`), a critter's death or return to life (`LifeDomain.CritterDeathWrites`) and the recorded
 drop of an item and condition of an object (`SessionMapChanges.DropWrites`). Whatever `InventoryDomain.HolderView` reads in future counts its writes there. Items on
 the ground and all other facts are not in it. A map whose seed is not attached is asked again after every change of the session. Before, every
 change of the session dropped the lists, and an NPC's heartbeat is such a change. Measured with a stopwatch in optimized code, headless
@@ -88,8 +88,8 @@ Refusals, in order, after input (`InvalidItem`), version (`StaleVersion`) and se
   (not in that holder's current list);
 - IN: `UnknownHolder` (not an NPC of that map), then no own match: NoChange, or `SubstituteInventoryUnsupported` when the
   NPC has a substitute inventory;
-- then the shared item rules: `ItemTypeUnsupported` (gold merges into the PC's gold; a key goes onto the hero's key ring since
-  ARC-WORLD-123, [below](#key-items-arc-world-123), a key ring item and a key for a session without a hero stay refused; since ARC-WORLD-066 ammunition is admitted and merges into a held stack, [below](#ammunition-arc-world-066)), `WornItemUnsupported` (a parented item in slots 1000..1008, except the loot of a body, [below](#worn-items-of-a-looted-body-arc-dev-202)),
+- then the shared item rules: `ItemTypeUnsupported` (gold merges into the PC's gold; a key and a key ring are items that fold,
+  [below](#key-items-arc-world-123); since ARC-WORLD-066 ammunition is admitted and merges into a held stack, [below](#ammunition-arc-world-066)), `WornItemUnsupported` (a parented item in slots 1000..1008, except the loot of a body, [below](#worn-items-of-a-looted-body-arc-dev-202)),
 `ItemScriptUnsupported` (an item `SAP_GET` for pickup, `SAP_REMOVE_ITEM` for loot and IN or `SAP_INSERT_ITEM` when the
 caller passes no script host; with a host they run, [item events](#item-events-arc-script-041); other attachments such as
 examine and use do not run on a transfer), `BudgetExceeded` (`GameSessionLimits.MaxPcItems`, at most 512), `RevisionExhausted`, then `InsertRefused` (not for the dialog's `IN`, ARC-WORLD-1131: its insert-check refusal lays the item on the PC's tile, [room of a take](#room-of-a-take-arc-dev-333)), and
@@ -266,7 +266,7 @@ the host replaces the owner, like the party port.
 
 Decoding keeps the list order and refuses an entity listed twice, in either list (`NotCanonical`), an unknown type name or a map below
 1 (`OutOfRange`), missing or unknown fields and more than 512 items (`BudgetExceeded`). `Restore` refuses a type a
-transfer cannot produce (gold, key, key ring: `InvalidItem`; ammunition without its stack record: `InvalidSnapshot`, ARC-WORLD-066), a repeated entity (`InvalidSnapshot`) and the
+transfer cannot produce (gold: `InvalidItem`; a key number at an item that is no key or ring: `InvalidSnapshot`; ammunition without its stack record: `InvalidSnapshot`, ARC-WORLD-066), a repeated entity (`InvalidSnapshot`) and the
 caller's lower limit, kit and taken items together (`BudgetExceeded`); gold or a kit item without a hero, and a kit
 item that is not the next `kit:n`, are `InvalidSnapshot`. After a restore no seed is attached; `AttachMapInventory` then refuses
 (`InventoryMismatch`) a seed that lacks an item the PC took from that map (a window seed may, see above), gives it another kind, or lists an item the
@@ -325,7 +325,7 @@ The list is the follower's own at every map change (`CrossMapBarterStateTests`: 
 
 The NPC must be known to the session: an NPC holder of an attached seed, a party record, or an NPC that already holds added items
 (else `UnknownHolder`). Refusals, before any effect: `InvalidItem` (an invalid id, a `made:` id as the NPC, an undefined type),
-`StaleVersion`, `UnknownHolder`, then for an addition `ItemTypeUnsupported` (gold, keys and key rings, as for the PC; ammunition since
+`StaleVersion`, `UnknownHolder`, then for an addition `ItemTypeUnsupported` (gold, and a key made from a prototype alone, which has no number; ammunition since
 ARC-WORLD-066, with its type and units: `InvalidAmmo` without them),
 `BudgetExceeded` (the NPC's list at 512 with its seed items, the store at `GameSessionLimits.MaxNpcItems` = 4,096, or no free made
 number), `RevisionExhausted` and last `InsertRefused` (the host's insert check for the NPC; a call back into the owner from it, a seed
@@ -349,7 +349,7 @@ not migrated.
 | A reference to an item no longer found is kept as a null list element with the count unchanged (NI2). | The list holds only items it has; a deleted item is gone from it. |
 | Closing a barter window restocks a non-follower NPC with an inventory source after 12–24 game hours, destroying items without the persistent flag (NI6, F1; corrected by BT4 and RK2: the timer is set at every open). | The restock event (ARC-WORLD-094, [barter runtime](barter-runtime.md#restock-event-arc-world-094)); the AREA viewer schedules it at every barter and loot open (ARC-WORLD-096). |
 | A teleport clears an NPC's substitute-inventory link; an insert makes the NPC re-equip its best items (NI7, F1). | Not modelled. |
-| Any object type can enter an NPC's list. | Gold, keys and key rings are refused, as for the PC's lists; ammunition merges into the NPC's stack of its prototype (ARC-WORLD-066). |
+| Any object type can enter an NPC's list. | Gold is refused, as for the PC's lists; a key or a ring folds when the NPC gets it ([key items](#key-items-arc-world-123)); ammunition merges into the NPC's stack of its prototype (ARC-WORLD-066). |
 
 Not modelled: moving a seed item from one NPC to another (no caller yet), giving an NPC an item from the PC (barter, drop on a
 follower), NPC worn slots, gold, and a visiting companion's items in the map-bound calls of a map whose seed does not list it (the barter window excepted, ARC-WORLD-3118).
@@ -874,7 +874,7 @@ shows no weight yet (the inventory window is alpha-gap N6).
 
 **Not ready.** The level's consequences are [ARC-WORLD-087](#encumbrance-consequences-arc-world-087); the weight test of a wear move (the session does not weigh an item taken off or swapped: the original's
 unwield runs the insert check, which was not read for an item already in the list, so a hero above its carry weight can still take
-an item off); the key-ring exception (the session admits no keys); an NPC's weight and level; a sector's aptitude adjustment.
+an item off); an NPC's weight and level; a sector's aptitude adjustment.
 
 ## Encumbrance consequences (ARC-WORLD-087)
 
@@ -1093,22 +1093,22 @@ slot (wield-off event 25, then remove-item 28). A model gap, not a rule of the g
 
 ## Key items (ARC-WORLD-123)
 
-Status: **Implemented** for the paths that end in `Take` (pickup, loot of a body, container or junk pile, a dialog's item, a purchase and a steal from a merchant). Ledger [KY1–KY5](../research/ledger/items.md#keys-on-the-heros-ring-arc-world-123).
-The original's item insert (0x466640) ends with the key fold (0x466A00): a key item (type 11) inserted into a holder that is not a container
-and holds a key ring is destroyed and its number (field 0xBA) is appended to the ring's list (0x466A50); the insert check (0x466510) skips the
-weight and the room for it. With no ring the key stays an ordinary item. The session keeps the hero's list as the story section's
-`heroKeys` (ARC-UI-081) and its hero always holds the one ring (`HeroHoldsKeyRing`; a session without a hero holds none).
+Status: **Implemented** (ARC-WORLD-123, and the ring as an item with ARC-WORLD-6249). Ledger [KY1–KY5](../research/ledger/items.md#keys-on-the-heros-ring-arc-world-123),
+[R6249-1 to R6249-7](../research/ledger/ARC-WORLD-6249.md).
+A key (type 11) carries one number, a key ring (type 12) a list of them. Both lie in the hero's, an NPC's or a container's list and on the ground like any item, with a place and a weight.
 
-- **Seed.** `SessionItemFacts.KeyId` is the key's number (the data view's `KeyId`, set by `AreaInventoryMap` for a key item only); a seed
-  item that is not a key and carries one is refused (`InvalidInventorySeed`).
-- **Transfers.** `PickUpItem`, `LootItem`, `GiveItemToPc`, `TakeItemFromNpc`, `BarterBuy` and the container and junk-pile loot fold a key item: the host's insert check is not asked, the Technophobia refusal
-  of a negative complexity still applies, the item's get, transfer, remove-item and insert-item scripts run as for any item, then the item
-  is destroyed (`DestroyObject`, as an ammunition stack merged into a held one) and its number goes to the end of the list, one revision.
-  The item takes no place in the list, so `MaxPcItems` does not count it.
-- **Refusals,** nothing changed: `InvalidItem` (no number, or a negative one), `KeyRingFull` (3000 numbers, project policy),
-  `ItemTypeUnsupported` for a session without a hero. A number may repeat in the list.
-- **Not modelled:** the key ring item (`ItemTypeUnsupported`), a key that stays loose while the PC holds no ring, the ring merge (0x466AA0),
-  keys in NPC lists, the pick-pocket steal, assembly and a script's created items (still refused): the ring as an item is [#6249](https://github.com/Simarglok/arcanum-steamwoven/issues/6249). The lock check reads the followers' key items since ARC-WORLD-5755 ([lock state](lock-state-runtime.md)).
+- **Numbers.** A key's number comes from the seed (`SessionItemFacts.KeyId`) and stays with the item in its weight row (`keyId`) when it leaves the seed's list; a ring's numbers are the
+  session's (`InventoryDomain.KeysOn`, `QueryRingKeys`, saved as `inventory.keyRings`), whoever holds the ring. A seed item that is not a key and carries a number is refused (`InvalidInventorySeed`).
+- **Folding** (`GameSessionOwner.FoldKeys`, the end of every insertion into a critter's list, the hero's and an NPC's alike; a container or a junk pile folds nothing): a key goes onto the ring the
+  critter holds and is destroyed; a ring takes the loose keys, the last in the list first, or, when another ring is held, gives its numbers to that one, the last first, and stays in the list, empty.
+  The ring is the finder's (`KeyRingOf`): the first with a key, else the last empty one.
+- **Checks.** Only a key for the holder of a ring skips the weight and the room; the Technophobia refusal holds for it too. The item's get, transfer, remove-item and insert-item scripts run as for any item.
+- **Refusals,** nothing changed: `InvalidItem` (a key without a number, or with a negative one, that would go onto a ring), `KeyRingFull` (3000 numbers, project policy), `BudgetExceeded` (1024 rings with keys).
+  A number may repeat in a list. A key made from its prototype alone has no number and stays refused (`ItemTypeUnsupported`); a starting kit holds neither.
+- **Moving a ring inside the bag** while another one is held gives its numbers to that one under Original; in Steamwoven it keeps them ([rule modes](rule-modes.md)).
+- **Windows.** A ring has one inventory picture without keys and one with them (`CombatItemArt.KeyRing`), its item window says "Keys: N" of that very ring, and the logbook's keys tab lists the finder's ring.
+- **Limits.** The hero's list is the kit, then what it took, then what was made for it, so of two empty rings the finder can name another one than the original. A key's destroy script is not asked at the fold (VP15).
+  A ring of the map data that already holds keys refuses the window's inventory ([#6250](https://github.com/Simarglok/arcanum-steamwoven/issues/6250); no installed map has one).
 
 ## No-drop items in transfers (ARC-WORLD-1283)
 

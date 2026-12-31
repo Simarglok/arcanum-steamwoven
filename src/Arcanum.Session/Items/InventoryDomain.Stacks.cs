@@ -92,20 +92,20 @@ internal sealed partial class InventoryDomain
     private SessionAmmoRecord? AmmoRecordOf(string entity, SessionItemFacts? facts) =>
         _ammo.TryGetValue(entity, out var tracked) ? tracked : facts is { AmmoType: { } type, Quantity: { } units } ? new(entity, type, units) : null;
 
-    /// <summary>A gold pile or an ammunition stack is gone, with what it held.</summary>
+    /// <summary>A gold pile, an ammunition stack or a key ring is gone, with what it held.</summary>
     internal void ForgetStack(string entity)
     {
-        if (_ammo.Remove(entity) | _piles.Remove(entity)) _listedFactWrites++;
+        if (_ammo.Remove(entity) | _piles.Remove(entity) | _keyRings.Remove(entity)) _listedFactWrites++;
     }
 
     // ---- reading ----
 
     /// <summary>ARC-WORLD-066: an item's facts with its tracked ammunition units (a made or placed stack's type and units, a seed
-    /// stack's changed units); any other item's facts unchanged.</summary>
+    /// stack's changed units), a gold pile's coins, a key's number or a ring's; any other item's facts unchanged.</summary>
     internal SessionItemFacts WithAmmo(string entity, SessionItemFacts facts) =>
         _ammo.TryGetValue(entity, out var stack) ? facts with { AmmoType = stack.AmmoType, Quantity = stack.Units }
         // ARC-WORLD-071: a tracked gold pile's coins too.
-        : _piles.TryGetValue(entity, out var coins) ? facts with { Quantity = coins } : facts;
+        : _piles.TryGetValue(entity, out var coins) ? facts with { Quantity = coins } : WithKeys(entity, facts);
 
     // ---- restore ----
 

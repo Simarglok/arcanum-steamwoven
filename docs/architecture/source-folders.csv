@@ -236,6 +236,7 @@ World,GoalStepper.cs,Goals
 World,GridActorMath.cs,Movement
 World,GridInputQueue.cs,Movement
 World,HdPresentation.cs,Hd
+World,HeldPressTraps.cs,Locks
 World,HeldStickWalk.cs,Goals
 World,HeroAdapter.cs,Goals
 World,HeroBody.cs,Animation
