@@ -657,15 +657,14 @@ Read in the retail executable (F1, ARC-DEV-302): the ObjFlag component 0x454A10 
   nothing. No goal starts and no turn ends.
 - **The hold's effect.** The step start refuses a paralysed or stoned mover (GT148): an NPC's run ends there
   (`AiStepBlock.Held`; ARC-AI-5882, [R5882](../research/ledger/ARC-AI-5882.md)): goals 5 and 80 through node 10 with its 2 action points, goal 61 as the node guard ends it, with the
-  subturn; in Original a closed door on that step is opened first (`HeldWalkerOpensDoor`, ARC-AI-6262). The movement gate starts no new walk while the NPC is held (`AreaAiHost.StartGatePasses`), so its next goal comes from its first AI pass after the hold. The hero's step node asks
-  again in a frame, and its run resumes toward its old destination when the hold ends, where the original ends it too ([#6267](https://github.com/Simarglok/arcanum-steamwoven/issues/6267)). The
+  subturn; in Original a closed door on that step is opened first (`HeldWalkerOpensDoor`, ARC-AI-6262). The movement gate starts no new walk while the NPC is held (`AreaAiHost.StartGatePasses`), so its next goal comes from its first AI pass after the hold. The hero's
+  run ends there too, a far route, a step the body was given but has not begun and a jump through a window with it, and nothing of it is left when the hold ends ([R6267](../research/ledger/ARC-COMBAT-6267.md)). The
   path request set-up refuses an entangled PC or NPC (GT149), so a new walk of an entangled critter fails at its plan. An entangled hero
   already running keeps running in **Original** and has its steps held in **Steamwoven** (owner decision D8 of 2026-11-07,
   `NavigationRuleProfile.EntangledPcKeepsMoving`); a Steamwoven far route (the follower walks the goal itself) gives no step while the hero
-  is held either. A paralysed or stoned hero cannot act, so its clicks are dropped (GT150), but it is not down: its walk run stays (the
-  walk ports' `HeldOnly`; the route stops the viewer makes for a hero that went down after a hit or a spell skip a hero only held), while its
-  attack is cancelled and its attack and talk goals end as for a hero that is down. The route follower asks for no step while the hero is
-  held (`RouteFollower.Held`), so a far route waits and goes on too.
+  is held either. A paralysed or stoned hero cannot act, so its clicks are dropped (GT150), but it is not down: it finishes the tile under way (the
+  walk ports' `HeldOnly`), and the refused step ends its run; its attack is cancelled. The start of a paralysis or an entanglement also interrupts its way to a use, loot, pickup, talk, item use or melee attack, which is goal 61 in
+  the original (`AiExecutorRules.HeroWalksByGoal61`). The route follower asks for no step while the hero is held (`RouteFollower.Held`).
 
 | Original | Steamwoven | Switch |
 | --- | --- | --- |
