@@ -1,7 +1,7 @@
 # The companions after their death: spirit, raise, offer (ARC-SCRIPT-6925)
 
 Source: the installed scripts and dialogs, read by the kit's own readers, and one opt-in scenario over a table, `QuestScenarioCompanionsAfterDeathRealDataTests` (`DAT_ROOT`; 26 rows for the 24 companions of #6919, Virgil in three
-states; since ARC-SCRIPT-6934 his three rows run in both rule modes, since ARC-SCRIPT-6935 those of Magnus, Raven, Waromon, Dante and Torian Kel too). Nothing new was read in the executable: the raise 0x4B58C0 with its follow check is [R6500-1](ARC-COMBAT-6500.md), the float of a line FL4 in [scripts](scripts.md). Steamwoven rules; the rows below of Virgil and of the five of #6935 are the installed behaviour, which is now that of the Original rules (what Steamwoven does: [Virgil](ARC-SCRIPT-6934.md), [the five](ARC-SCRIPT-6935.md)). Ids only.
+states; since ARC-SCRIPT-6934 his three rows run in both rule modes, since ARC-SCRIPT-6935 those of Magnus, Raven, Waromon, Dante and Torian Kel too, since ARC-SCRIPT-6933 that of Loghaire). Nothing new was read in the executable: the raise 0x4B58C0 with its follow check is [R6500-1](ARC-COMBAT-6500.md), the float of a line FL4 in [scripts](scripts.md). Steamwoven rules; the rows below of Virgil, of the five of #6935 and of Loghaire are the installed behaviour, which is now that of the Original rules (what Steamwoven does: [Virgil](ARC-SCRIPT-6934.md), [the five](ARC-SCRIPT-6935.md), [Loghaire](ARC-SCRIPT-6933.md)). Ids only.
 
 **What each row does.** The companion joins, dies in the party (its dying script gives it the dialog script of the dead), Conjure Spirit is cast and it is talked to twice; Resurrect is cast with room in the party, it follows, says its
 thanks and has its own dialog again; it dies again and is raised when the hero may lead no more, so it stays behind and shows the offer; the reply is refused, the next talk begins at the second node; with room it joins, and
@@ -49,7 +49,7 @@ said. "b" is: the same, but it keeps the dialog of the dead, and the thanks come
 
 ## Doubtful in the original, to be split by rule mode
 
-Each has its issue: Loghaire's mark (#6933), Virgil's thanks and his return after Caladon ([split by ARC-SCRIPT-6934](ARC-SCRIPT-6934.md)), the slips of Magnus, Raven, Waromon, Dante and Torian Kel ([split by ARC-SCRIPT-6935](ARC-SCRIPT-6935.md)).
+Each has its issue: Loghaire's mark ([split by ARC-SCRIPT-6933](ARC-SCRIPT-6933.md)), Virgil's thanks and his return after Caladon ([split by ARC-SCRIPT-6934](ARC-SCRIPT-6934.md)), the slips of Magnus, Raven, Waromon, Dante and Torian Kel ([split by ARC-SCRIPT-6935](ARC-SCRIPT-6935.md)).
 
 ## How the stages are set
 

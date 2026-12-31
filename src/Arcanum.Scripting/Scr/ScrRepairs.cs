@@ -42,6 +42,8 @@ internal static class ScrRepairs
     /// <summary>The flag of the Virgil who came back from Caladon.</summary>
     private const int CameBack = 2449;
     private const int Dante = 1013, DeadDante = 2461, DeadWaromon = 2277, DeadTorian = 1844;
+    /// <summary>The flag of Loghaire's death, which his dying script sets and the slides of the Wheel Clan ask.</summary>
+    private const int LoghaireDead = 2690;
     /// <summary>The local flag of one that was asked to come back; the dialog script is replaced later, its flags stay with the slot.</summary>
     private const int Asked = 30;
 
@@ -70,6 +72,9 @@ internal static class ScrRepairs
         // Torian Kel's thanks float over him alone.
         new(DeadTorian, 12, rules => rules.RaisedCompanionOfferSlips,
             new ScrLineRepair(3, Clause(ScrCatalogue.Action.FloatLine, Number(Thanks), (Focus(ScrFocusKind.AnyoneInVicinity), 0)), Always, Say(Thanks), Nothing)),
+        // Loghaire's raise takes the flag of his death off, as the raise scripts of the others do.
+        new(3054, 2, rules => rules.RaisedLoghaireCountsAsDead,
+            new ScrLineRepair(0, SetFlag(LoghaireDead, 1), Always, SetFlag(LoghaireDead, 0), Nothing)),
     ];
 
     private static readonly Dictionary<int, ScrRepair> ByScript = Installed.ToDictionary(repair => repair.Script);
@@ -105,6 +110,7 @@ internal static class ScrRepairs
     private static ScrClause Always => Clause(ScrCatalogue.Condition.True);
     private static ScrClause Nothing => Clause(ScrCatalogue.Action.DoNothing);
     private static ScrClause IsSet(int flag) => Clause(ScrCatalogue.Condition.Equal, (ScrValueKind.GlobalFlag, flag), (ScrValueKind.Number, 1));
+    private static ScrClause SetFlag(int flag, int value) => Clause(ScrCatalogue.Action.Assign, (ScrValueKind.GlobalFlag, flag), Number(value));
     /// <summary>The attachee gets the dialog script.</summary>
     private static ScrClause SetDialog(int script) => Clause(ScrCatalogue.Action.ChangeScript, Attachee, (ScrValueKind.Number, ScrPoint.Dialog), (ScrValueKind.Number, script));
     /// <summary>The attachee says the line of its dialog over its head.</summary>
