@@ -54,7 +54,8 @@ You choose the rules at the first start and can switch them later in the options
   logical and a few improvements.
 - **Original** keeps the rules of version 1.0.7.4, odd ones included. Crashes and other purely technical bugs are fixed here too.
 
-Every difference between the two is [written down](docs/world/rule-modes.md).
+[How the two sets of rules differ](docs/player/rule-differences.md) lists every difference in plain words, one line each, with a
+proposal to keep it or not. Developers find the exact description in the [registry of rule modes](docs/world/rule-modes.md).
 
 ## Controls
 

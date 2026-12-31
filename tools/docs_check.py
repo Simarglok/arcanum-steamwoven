@@ -39,6 +39,8 @@ Findings (each is an error, the exit code is 1 when there is one):
 * ``reconstruction`` a line of a page that names the source reconstruction the project does not use; the root test
               ``NoTrackedFileNamesTheReconstruction`` refuses it in every tracked file, by the same list
               (``tools/reconstruction_names.json``, ARC-DEV-6831).
+* ``rules``   a switch of the registry in ``docs/world/rule-modes.md`` without its line on the player's page
+              ``docs/player/rule-differences.md``, a switch that page names and the registry does not have, or a number there used twice (ARC-DEV-6976).
 * ``one-file`` AGENTS.md above its size limit, or a CLAUDE.md or CLAUDE.local.md that would hide it (the same module, ARC-DEV-6171).
 
 Links inside fenced code blocks and inline code are examples, not links.
@@ -89,6 +91,7 @@ OWNER_LIST = "docs/project/owner-recheck-list.md"
 OWNER_FOLDER = "docs/project/owner-rechecks"
 COVERAGE_FOLDER = "docs/requirements/coverage"
 LEDGER_FOLDER = "docs/research/ledger"
+RULE_REGISTRY, RULE_PAGE = "docs/world/rule-modes.md", "docs/player/rule-differences.md"
 CAUSES_FOLDER = "docs/workflow/completability-causes"
 TASK_FILE_FOLDERS = (OWNER_FOLDER, COVERAGE_FOLDER, LEDGER_FOLDER, CAUSES_FOLDER)
 COVERAGE_STATUSES = ("Implemented", "Partial — in the viewer", "Partial — no host", "Researched", "Not started")
@@ -176,6 +179,27 @@ def ledger_problems(pages: dict[str, str], area_lines: int) -> list[str]:
         problems.append(f"{LEDGER_FOLDER}: record: the area files hold {held - area_lines} new heading or table lines; "
                         "a task's rows go into its own file, ARC-TYPE-NNN.md")
     return problems
+
+
+def rule_problems(pages: dict[str, str]) -> list[str]:
+    """Where the registry of the rule modes and the player's page differ. The registry names a switch in the third cell of the table
+    under ``## Registry``, the page in the last cell of its numbered lines."""
+    if RULE_REGISTRY not in pages:
+        return []
+    table = pages[RULE_REGISTRY].partition("\n## Registry\n")[2].partition("\n| Domain | Profile | Switch |")[2].split("\n\n")[0]
+    switches = re.findall(r"^\|[^|]*\|[^|]*\| *`(\w+)` *\|", table, re.MULTILINE)
+    if not switches:
+        return [f"{RULE_REGISTRY}: rules: the table of the switches was not found"]
+    problems, numbers, named = [], set(), set()
+    for number, line in enumerate(pages.get(RULE_PAGE, "").split("\n"), 1):
+        if row := re.match(r"\| *(\d+) *\|.*\|([^|]*)\| *$", line):
+            if row[1] in numbers:
+                problems.append(f"{RULE_PAGE}:{number}: rules: the number {row[1]} is used twice")
+            numbers.add(row[1])
+            held = re.findall(r"`(\w+)`", row[2])
+            named.update(held)
+            problems += [f"{RULE_PAGE}:{number}: rules: {name} is not in the registry of {RULE_REGISTRY}" for name in held if name not in switches]
+    return problems + [f"{RULE_PAGE}: rules: {name} of {RULE_REGISTRY} has no line" for name in switches if name not in named]
 
 
 def import_from_repository() -> None:
@@ -357,7 +381,7 @@ def check(root: Path, files: list[str], known_orphans: tuple[str, ...] | None = 
         problems.extend(owner_check_problems(owner_pages))
 
     records = {page: texts[page] for page in pages if page in texts}
-    problems += reconstruction_problems(records)
+    problems += reconstruction_problems(records) + rule_problems(records)
     problems += coverage_problems(records) + ledger_problems(records, LEDGER_AREA_LINES if known_orphans is None else 0)
 
     problems += [f"{page}: empty: the page has no text" for page in pages
@@ -586,6 +610,20 @@ def self_test() -> int:
         _write(root, {task: ledger[task] + "| A2 | x |\n", f"{page}.ARC-DEV-2.md": task_page})
         if sum(": record:" in line for line in check(root, walk_files(root), ())) != 2:
             print("self-test: check() does not report the record files")
+            return 1
+    rules = {RULE_REGISTRY: "# R\n\n[p](../player/rule-differences.md)\n\n## Registry\n\n| Domain | Profile | Switch | ID |\n| --- | --- | --- | --- |\n"
+             "| A | `P` | `One` | x `Other` |\n| A | `P` | `Two` | x |\n| A | `P` | `Three` | x |\n\n| Note | `P` | `Later` | x |\n",
+             RULE_PAGE: "# D\n\n| No. | Original | Switch |\n| --- | --- | --- |\n| 1 | a | `One` |\n| 2 | b `c` | `Two`, `Three` |\n| 3 | d | #7 |\n",
+             "docs/README.md": "# I\n\n[r](world/rule-modes.md)\n"}
+    for change, wanted in (({}, []), ({RULE_PAGE: rules[RULE_PAGE].replace(", `Three`", "")}, ["Three of"]),
+                           ({RULE_PAGE: rules[RULE_PAGE].replace("#7", "`Gone`")}, ["Gone is not"]),
+                           ({RULE_PAGE: rules[RULE_PAGE].replace("| 3 |", "| 1 |")}, ["number 1 is used twice"]),
+                           ({RULE_REGISTRY: rules[RULE_REGISTRY].replace("| Domain |", "| Area |")}, ["was not found"])):
+        with tempfile.TemporaryDirectory() as tmp:
+            _write(Path(tmp), rules | change)
+            found = check(Path(tmp), walk_files(Path(tmp)), ())
+        if len(found) != len(wanted) or any(": rules: " not in line or part not in line for line, part in zip(found, wanted)):
+            print("self-test: the comparison of the rule differences is wrong:", found)
             return 1
     short = "C" + "E"  # the same lines as in FunctionRegistryTests.TheListRefusesEachNameAndAllowsTheKeywordInItsPage
     refused = ["see Arcanum-" + "ce", "commit a7ff41" + "b0", f"as {short} does", f"{short}_name", "[text][" + "ce]", f"`{short}:2`"]
