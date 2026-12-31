@@ -30,7 +30,7 @@ public static class LifeRules
     }
 
     /// <summary>Maximum hit points: <c>4 × points + adjustment + WP + 2 × (ST + level) + 4</c>, then the maximum's effects over
-    /// that whole sum (ARC-WORLD-029; 0x43D5A0, checked in the original executable). Facts that fail
+    /// that whole sum (ARC-WORLD-029; 0x43D5A0, checked in the original executable). The points and the sum have no lower bound: negative points lower the maximum, and one of 0 or less is a dead critter. Facts that fail
     /// <see cref="IsValid(LifeFacts)"/> may throw <see cref="ArgumentOutOfRangeException"/> (an undefined operator, a divide by 0).</summary>
     [OriginalFunction(0x43D5A0, OriginalFunctionScope.Full)]
     public static int MaxHitPoints(LifeFacts facts, int poisonLevel) => EffectModifiers.Apply(
@@ -376,8 +376,8 @@ public static class LifeRules
 
     /// <summary>True when every fact is within <see cref="LifeLimits"/>, the traits are defined and the poisoned strengths, when given, are three.</summary>
     public static bool IsValid(LifeFacts? facts) =>
-        facts is not null && facts.HitPointPoints is >= 0 and <= LifeLimits.MaxPoolPoints &&
-        facts.FatiguePoints is >= 0 and <= LifeLimits.MaxPoolPoints &&
+        facts is not null && Math.Abs((long)facts.HitPointPoints) <= LifeLimits.MaxPoolPoints &&
+        Math.Abs((long)facts.FatiguePoints) <= LifeLimits.MaxPoolPoints &&
         Math.Abs((long)facts.HitPointAdjustment) <= LifeLimits.MaxPoolAdjustment &&
         Math.Abs((long)facts.FatigueAdjustment) <= LifeLimits.MaxPoolAdjustment &&
         facts.Level is >= 0 and <= LifeLimits.MaxLevel && Stat(facts.Strength) && Stat(facts.Constitution) && Stat(facts.Willpower) &&

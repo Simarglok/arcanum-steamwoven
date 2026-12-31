@@ -498,14 +498,15 @@ public sealed partial class AreaAiHost
     /// <summary>The critters of the square of half-size <paramref name="halfSize"/> around the object, in the map's scan order.</summary>
     public IReadOnlyList<string> Square(string npc, int halfSize) => Tile(npc) is { } center ? SquareAt(center, halfSize) : [];
 
-    /// <summary>The critters of the square of half-size <paramref name="halfSize"/> around a tile, in the map's scan order (the hero included).</summary>
+    /// <summary>The critters of the square of half-size <paramref name="halfSize"/> around a tile, in the map's scan order (the hero included), as the original's list 0x440B40 has them (<see cref="Listed"/>):
+    /// a dead one is in it, one destroyed or switched off and one of a sector that is not loaded are not.</summary>
     public IReadOnlyList<string> SquareAt(CellCoord center, int halfSize)
     {
         bool Inside(CellCoord cell) => Math.Abs((long)cell.X - center.X) <= halfSize && Math.Abs((long)cell.Y - center.Y) <= halfSize;
         var critters = new List<AreaScanCritter>();
-        if (Tile(Pc) is { } hero && Inside(hero)) critters.Add(new(SessionCombatant.Hero, hero, 0, null));
+        if (Tile(Pc) is { } hero && Inside(hero) && Listed(Pc)) critters.Add(new(SessionCombatant.Hero, hero, 0, null));
         foreach (var other in _scene.Npcs.Concat(_followers.Values))
-            if (Tile(other.Entity) is { } cell && Inside(cell) && !Unresolved(other.Entity)) critters.Add(new(SessionCombatant.Critter(other.Entity), cell, 0, other.Row.Key));
+            if (Tile(other.Entity) is { } cell && Inside(cell) && !Unresolved(other.Entity) && Listed(other.Entity)) critters.Add(new(SessionCombatant.Critter(other.Entity), cell, 0, other.Row.Key));
         return AreaCombatScan.Order(critters).Select(c => Id(c.Combatant)).ToArray();
     }
 
