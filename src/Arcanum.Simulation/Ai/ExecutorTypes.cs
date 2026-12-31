@@ -475,7 +475,7 @@ public interface IAiGoalWorld : IItemUseWorld
     void Hit(string id, string target);
     /// <summary>How the playing swing of <paramref name="id"/> fires on after its hit (<see cref="RealTimeCombatRules.FireOn(AttackClip)"/>); null when its weapon does not, or no swing plays (a restored one).</summary>
     AttackFireOn? FireOnTiming(string id) => null;
-    /// <summary>The attacker still wields the weapon of its swing, with ammunition for one more shot (0x432CF0; an enemy's own store counts, though it spends nothing).</summary>
+    /// <summary>The attacker still wields the weapon of its swing, with ammunition for one more shot (ledger R6797-3; an enemy's own store counts, though it spends nothing).</summary>
     bool SuppliedToFireOn(string id) => false;
     /// <summary>The NPC backs off (its flag 0x10000000).</summary>
     bool BacksOff(string id) => false;

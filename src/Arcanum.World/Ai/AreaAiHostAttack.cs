@@ -136,7 +136,7 @@ public sealed partial class AreaAiHost
 
     public bool BacksOff(string id) => (DangerBits(id) & DangerFlags.BackingOff) != 0;
 
-    /// <summary>The swing goes back three frames (0x432990) and the NPC turns to the target's tile of this moment; the begin effect and the bark are the swing's start alone.</summary>
+    /// <summary>The swing goes back three frames (ledger R6797-2) and the NPC turns to the target's tile of this moment; the begin effect and the bark are the swing's start alone.</summary>
     public void FireOn(string id, string target)
     {
         if (!_attackPlays.TryGetValue(id, out var play)) return;

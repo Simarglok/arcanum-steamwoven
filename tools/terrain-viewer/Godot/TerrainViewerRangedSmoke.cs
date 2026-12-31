@@ -208,7 +208,8 @@ public partial class ViewerToolsApp
                         {
                             at.Add((_areaSmokeTime - began) * 50L);
                             var (shownFrame, action) = (goal.Player?.Playback.Frame ?? -1, goal.Player?.Clip.ActionFrame ?? -1);
-                            Require(Math.Abs(shownFrame - action) <= 1 && _worldActor.AttackPose?.Frame is { } posed && Math.Abs(posed - action) <= 1, $"shot {goal.Attacks} is drawn on the action frame ({shownFrame}, pose {_worldActor.AttackPose}, action {action})");
+                            // A critical miss that stuns the hero ends the attack and its pose in the same frame.
+                            Require(_attack != goal || Math.Abs(shownFrame - action) <= 1 && _worldActor.AttackPose?.Frame is { } posed && Math.Abs(posed - action) <= 1, $"shot {goal.Attacks} is drawn on the action frame ({shownFrame}, pose {_worldActor.AttackPose}, action {action})");
                             if (!held) { _worldActor.TurnInPlace((HeroOctantToward(pick.Target.Row) + 4) % 8); away = true; }
                         }
                         if (string.IsNullOrWhiteSpace(capture) || frames >= 60) continue;

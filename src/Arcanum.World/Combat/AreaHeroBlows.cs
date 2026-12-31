@@ -438,7 +438,7 @@ public static class AreaHeroAttackSteps
     }
 
     /// <summary>
-    /// The test of a swing that may fire on (0x432990 with 0x4294F0): real time, the weapon the swing began with still wielded and supplied, a hero that can act, a target neither gone nor dead, and past an object in the line
+    /// The test of a swing that may fire on (ledger R6797-1, R6797-4): real time, the weapon the swing began with still wielded and supplied, a hero that can act, a target neither gone nor dead, and past an object in the line
     /// a way to the target. The auto-attack option is not asked: a bow, pistol or rifle fires on without it.
     /// </summary>
     public static bool FiresOn(IHeroStrikeLive live, GameSessionOwner owner, AreaGridSession grid, AreaHeroAttackGoal goal)

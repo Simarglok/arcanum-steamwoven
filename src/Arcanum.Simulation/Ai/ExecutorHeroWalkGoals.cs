@@ -164,7 +164,7 @@ public interface IAiHeroWalkWorld
     void HeroAttackHit(string target) { }
     /// <summary>How the hero's playing swing fires on after its hit; null when its weapon does not, or the swing was ended (<see cref="IAiGoalWorld.FireOnTiming"/>).</summary>
     AttackFireOn? HeroFireOnTiming(string target) => null;
-    /// <summary>The test of a swing that may fire on (0x432990): true after the swing went back and the hero turned to where the target stands now.</summary>
+    /// <summary>The test of a swing that may fire on (ledger R6797-1): true after the swing went back and the hero turned to where the target stands now.</summary>
     bool HeroFiresOn(string target) => false;
     /// <summary>The repeat test (0x429760) after the swing: true when the hero attacks the target again.</summary>
     bool HeroAttackRepeats(string target) => false;
