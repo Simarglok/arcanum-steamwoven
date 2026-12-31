@@ -160,14 +160,17 @@ public sealed class ScrRepairsTests
         const int dead = 2690;
         var raise = Program(Do(C(ScrCatalogue.Action.Assign, (GlobalFlag, dead), N(1))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
         var set = new ScrAdmissionSet("test-raise", Commands.Conditions, Commands.Actions.Append(ScrCatalogue.Action.ReturnRunDefault), Commands.ValueKinds, Commands.FocusKinds);
+        // Only a changed flag is reported: the installed script is seen from a clear flag, the repaired one from a set flag.
         foreach (var rules in ScrRuleProfile.All)
+        foreach (var before in new[] { true, false })
         {
             var host = new FakeHost();
-            host.Flags.Add(dead);
+            if (before) host.Flags.Add(dead);
             host.Attach(Npc, ScrPoint.Raise, 3054, raise);
             var run = ScrDispatcher.RunObject(new(ScrPoint.Raise, Npc, Pc, null), new ScrTalkCommandTests.TalkHost(host) { Critters = { Npc, Pc } }, new() { Admission = set, Rules = rules });
             Assert.AreEqual(0, run.LineFailures.Count, string.Join("; ", run.LineFailures));
-            Assert.AreEqual(new ScrFlagWrite(dead, rules.RaisedLoghaireCountsAsDead), run.Effects.GlobalFlags.Single(), rules.Name);
+            var after = rules.RaisedLoghaireCountsAsDead;
+            CollectionAssert.AreEqual(before == after ? Array.Empty<ScrFlagWrite>() : [new ScrFlagWrite(dead, after)], run.Effects.GlobalFlags.ToArray(), $"{rules.Name}, flag {before} before");
         }
     }
 
