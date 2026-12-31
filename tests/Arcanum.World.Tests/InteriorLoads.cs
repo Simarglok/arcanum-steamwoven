@@ -13,8 +13,9 @@ internal sealed record InteriorLoad(AreaSnapshot Snapshot, AreaStepSnapshot? Ste
 /// ARC-DEV-2404: the opt-in censuses over every interior of the installation share one viewer load of each map per test run. A load takes over a second in a Debug build and a census
 /// walks about 79 maps, so each census that loaded for itself added about two minutes to the real-data run. The first census to ask for a map pays for it; a filtered run of one census
 /// costs what it did before. A test that needs the plan, the frames or its own arguments (a sector, data rules) calls <see cref="AreaLoadOperation.Execute"/> itself.
-/// The loads stay in memory until the test process ends (about 1.4 GB for all interiors). The tile records of the snapshots were more than half of the 3.9 GB they held before
-/// (7.5 million records, 2026-12-31) and no census reads them, so they are dropped; the step evidence keeps its own terrain.
+/// The loads stay in memory until the test process ends (about 1.4 GB for all interiors). The tile records of the snapshots were more than half of the 3.6 GB they held before
+/// (7.5 million records, 2026-12-31) and no census needs them, so they are dropped; the step evidence keeps its own terrain.
+/// What reads the tiles of a snapshot, also inside src (<c>NightScenery.OutdoorOf</c>, the <c>Outdoor</c> of <c>ObjectLightReader.Describe</c>, <c>AreaHeroGround</c>), takes <see cref="Whole"/>.
 /// </summary>
 internal static class InteriorLoads
 {
@@ -24,13 +25,19 @@ internal static class InteriorLoads
     internal static InteriorLoad? Load(string root, string map) =>
         Loads.GetOrAdd((root, map.ToLowerInvariant()), _ => new(() => Execute(root, map))).Value;
 
+    /// <summary>The snapshot of one interior with its tile records, loaded for this call and kept by nobody else.</summary>
+    internal static AreaSnapshot? Whole(string root, string map) => Run(root, map).Area?.Snapshot;
+
     private static InteriorLoad? Execute(string root, string map)
     {
-        var result = AreaLoadOperation.Execute(1, TerrainViewerArguments.Parse(["--mode", "crash-site-area",
-            "--module", Path.Combine(root, "modules", "Arcanum.dat"), "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
-            "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", map]), default);
+        var result = Run(root, map);
         return result.Area is { } area ? new(WithoutTerrain(area.Snapshot), result.AreaStepSnapshot, area.Plan.Chart, result.MapTransitions, result.MapDestinations) : null;
     }
+
+    private static TerrainLoadResult Run(string root, string map) =>
+        AreaLoadOperation.Execute(1, TerrainViewerArguments.Parse(["--mode", "crash-site-area",
+            "--module", Path.Combine(root, "modules", "Arcanum.dat"), "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
+            "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", map]), default);
 
     /// <summary>The same published snapshot without its tile records; a pinned profile, which a plan cannot name here, stays whole.</summary>
     private static AreaSnapshot WithoutTerrain(AreaSnapshot whole)

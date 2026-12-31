@@ -2833,7 +2833,7 @@ Only the tests of the World project that walk the whole installation (105 on 202
 Measured 2026-12-31 (ARC-DEV-6752) on the M4 Pro with 24 GB, macOS memory footprint read every 3 s: 6 min 55 s, at most 6.6 GB, all 105 passed. The day before,
 beside other lanes' runs, the same tests took 25.7 min and the process held 26 GB. What held it, by a count of the objects by type and by dropping the shared loads at the end of a run:
 
-- The shared loads were the only large holder: 3.6 GB alive for all interiors, more than half of it 7.5 million tile records that no census reads. Without those they hold 1.4 GB; everything else alive
+- The shared loads were the only large holder: about 3.6 GB alive for all interiors, more than half of it 7.5 million tile records that no census needs. Without those they hold 1.4 GB; everything else alive
   at the end is 0.4 GB.
 - The rest was not alive: the server GC kept more than twice the live size reserved (8.8 GB for 4 GB alive after nine of the tests).
 
@@ -2850,9 +2850,9 @@ beside other lanes' runs, the same tests took 25.7 min and the process held 26 G
 What keeps it bounded:
 
 - A test that reads every interior's objects, step evidence or transitions takes the load from [`InteriorLoads`](../../tests/Arcanum.World.Tests/InteriorLoads.cs), which loads each map once per test run. A test that needs the plan or the frames, or other load arguments, loads for itself.
-- Both test projects run under the server GC (`ServerGarbageCollection`): with the shared loads in memory (about 2 GB) the workstation GC made the other heavy tests 1.7 times slower or more.
-- The World project's heap has a hard limit of 6 GB (`System.GC.HeapHardLimit` in its project file). A run that keeps more alive fails with an `OutOfMemoryException`: look for a new holder before raising it.
-- The snapshots of `InteriorLoads` have no tile records (`Terrain` is empty); a test that needs them loads for itself.
+- Both test projects run under the server GC (`ServerGarbageCollection`): with the shared loads in memory (then about 2 GB) the workstation GC made the other heavy tests 1.7 times slower or more.
+- The World project's heap has a hard limit of 6 GB (`System.GC.HeapHardLimit` in its project file). A run that keeps more alive fails with an `OutOfMemoryException`: look for a new holder before raising it. Measured under it: the 105 tests above; the command for everything was not run again.
+- The snapshots of `InteriorLoads` have no tile records (`Terrain` is empty); a test that needs them, also through a reader in `src/`, takes `InteriorLoads.Whole`.
 - A test that walks the whole installation (over about 20 seconds alone) carries `TestCategory("WholeInstall")` besides `RealData`.
 
 To see where the time goes, add `--logger "trx;LogFileName=viewer.trx" --results-directory artifacts/viewer-times` and read each result's `duration`.
