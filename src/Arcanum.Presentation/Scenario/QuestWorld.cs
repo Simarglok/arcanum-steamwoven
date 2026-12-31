@@ -280,6 +280,7 @@ public sealed partial class QuestWorld : IDisposable
         WorldAssembly.LinkInventoryScripts(Inventory, () => Use);
         session.DyingScript = request => DyingGoesOn(request);
         WorldAssembly.LinkNpcLives(session, () => Combat); // ARC-WORLD-4665
+        WorldAssembly.LinkRaisedPools(session, () => Use);
         session.DangerHookScript = hook => RunDangerHook(hook);
         BindScriptHooks(session);
         // The viewer's SpellCasterForEvents: a timed spell event runs through the cast host, built for it when the session holds runs (a scenario that asked for spells).

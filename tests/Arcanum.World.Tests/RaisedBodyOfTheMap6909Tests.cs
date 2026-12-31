@@ -130,7 +130,7 @@ public sealed class RaisedBodyOfTheMap6909Tests
         }
     }
 
-    private static GameSessionOwner Loaded(GameSessionOwner session)
+    internal static GameSessionOwner Loaded(GameSessionOwner session)
     {
         var snapshot = GameSessionSnapshotCodec.TryDecode(GameSessionSnapshotCodec.Encode(session.Capture())).Snapshot!;
         return GameSessionOwner.Restore(snapshot, new(snapshot.Identity, snapshot.Clock.Profile, new Arcanum.Scripting.GlobalFlags.OwnerEpoch(Guid.NewGuid()))).Owner!;
