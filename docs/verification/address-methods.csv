@@ -1347,6 +1347,7 @@ Arcanum.World,TakeSoundBegins,,exempt,host
 Arcanum.World,TakeSoundCycles,,exempt,reference
 Arcanum.World,TakingDamageStops,,exempt,host
 Arcanum.World,TakingDamageVetoes,,pending,
+Arcanum.World,TalksToHero,AreaAiHost,exempt,host
 Arcanum.World,TargetClass,,exempt,host
 Arcanum.World,TellFollowers,,pending,
 Arcanum.World,ThrowPress,,exempt,host

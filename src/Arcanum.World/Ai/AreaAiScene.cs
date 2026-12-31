@@ -95,7 +95,7 @@ public sealed record AreaAiScene
     /// <summary>ARC-DEV-177 (MIG13 S11e): the dialog-end callback the AI gate calls (0x5678D0 through 0x5F848C): the viewer ends the PC's conversation with this NPC at its next safe point (in the viewer a barter has already closed the dialog, so nothing is open to end).</summary>
     public required Action<string> ConversationEnded { get; init; }
     /// <summary>Whether the end of the hero's dialog with this NPC was asked for and its window only waits for the safe point to close: <see cref="ConversationPartner"/> still names the NPC then, the original's partner is empty already.</summary>
-    public Func<string, bool> ConversationEnding { get; init; } = _ => false;
+    public required Func<string, bool> ConversationEnding { get; init; }
     /// <summary>The context the hero enters combat mode with when attacked (the viewer's turn-based setting and round world).</summary>
     public required Func<SessionCombatModeContext> HeroCombatMode { get; init; }
     /// <summary>ARC-COMBAT-3667: whether the turn-based option is on (the combat-mode entry then starts no fidget, ledger ATB10).</summary>
