@@ -128,6 +128,7 @@ public partial class ViewerToolsApp
             var place = AreaCompanionPlacement.Where(session, new(runtimeMap), who!).Placement?.World;
             var grid = (AreaGridSession)_worldActor.Session!;
             require(!GroupHolds(who!) && place is { } cell && !grid.Chart.Contains(grid.Chart.ToChart(new(cell.X, cell.Y))), $"his body left the window, the session has him on {place}");
+            require(_areaCompanions!.Absent.Any(key => "oid:" + key.ObjectIdSha256 == who), "and his map row in the shown window is no second body of him");
             require(session.ForceJoinParty(session.Version, who!).Disposition == GameSessionDisposition.Changed, "he follows again");
             for (long until = 0; !GroupHolds(who!) && SmokeWaiting(ref until);) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             grid = (AreaGridSession)_worldActor.Session!;

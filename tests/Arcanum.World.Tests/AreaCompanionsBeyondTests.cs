@@ -59,6 +59,7 @@ public sealed class AreaCompanionsBeyondTests
             Assert.AreEqual(Far, Stands, "a record of the old group leaves the place alone");
             Bind();
             Assert.AreEqual(0, Group.Companions.Count, "no body of it here");
+            CollectionAssert.AreEqual(new[] { _template.Key }, Group.Absent.ToArray(), "nor is its map row, whose cell this window has, a body");
         }
 
         public void Dispose() => Session.Dispose();
@@ -101,6 +102,9 @@ public sealed class AreaCompanionsBeyondTests
         Assert.AreEqual(GameSessionDisposition.Changed, world.Session.WaitParty(world.Session.Version, world.Entity).Disposition);
         for (var i = 0; i < 40; i++) Assert.IsFalse(world.Frame(out _));
         Assert.AreEqual(Far, world.Stands, "who waits is not caught up");
+        Assert.AreEqual(GameSessionDisposition.Changed, world.Session.LeaveParty(world.Session.Version, world.Entity, new PartyLeave(Force: true)).Disposition);
+        world.Bind();
+        Assert.AreEqual(0, world.Group.Absent.Count, "one the hero leads no more is the AI host's, who has him where he stands");
     }
 
     [TestMethod]

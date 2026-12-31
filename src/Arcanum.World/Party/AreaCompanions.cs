@@ -370,7 +370,7 @@ public sealed class AreaCompanionGroup
     }
 
     public SessionMapId Map => _map;
-    /// <summary>Companions whose home is this map and who stand on another one, or whose recorded placement here cannot
+    /// <summary>Companions whose home is this map and who stand on another one or, led by the hero, outside the loaded window, or whose recorded placement here cannot
     /// be read: their T0 record is not in the world here (not drawn, picked, talked to or blocking).</summary>
     public IReadOnlySet<AreaObjectKey> Absent => _absent;
     /// <summary>Companions the session places here that could not stand on this map's chart (cell not admitted, outside the
@@ -419,7 +419,13 @@ public sealed class AreaCompanionGroup
             // A refused write leaves only the record out: it stands there all the same, and the group's next record tries again.
             if (joined is not null) AreaCompanionPlacement.SeedFromNpcPlace(session, template, map);
             if ((where.Placement ?? joined) is { } placed) { start = Chart(chart, placed.World.X, placed.World.Y); facing = placed.Facing; }
-            if (!Admitted(steps, chart, start)) { skipped.Add(entity + " cell not admitted"); continue; }
+            if (!Admitted(steps, chart, start))
+            {
+                skipped.Add(entity + " cell not admitted");
+                // One the hero leads that stands outside the loaded window: its map row, when this window has it, is no body of anyone. A free one is the AI host's, whose mover takes the row there.
+                if (map == template.Home && !template.Created && session.QueryCompanion(entity).Standing != CompanionStanding.Free) absent.Add(template.Key);
+                continue;
+            }
             var index = list.Count;
             // Every companion and route source reads the group's live overlay at assessment time.
             AreaOccupancy Admission() => Windows(group!.WithExtra(group.OccupancyFor(index, leader: true)));

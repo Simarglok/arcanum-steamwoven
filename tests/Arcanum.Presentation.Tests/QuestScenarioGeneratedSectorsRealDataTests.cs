@@ -162,10 +162,37 @@ public sealed class QuestScenarioGeneratedSectorsRealDataTests
         Send();
         Assert.AreEqual(GameSessionDisposition.Changed, session.WaitParty(session.Version, friend, null).Disposition);
         world.Frames(200);
+        // His map row is in the shown window: nobody stands there, for the round's scan and the AI host either.
+        CollectionAssert.Contains(world.Group()!.Absent.Select(key => key.ObjectIdSha256).ToArray(), friend["oid:".Length..]);
+        Assert.IsFalse(AreaRoundScan.Critters((AreaGridSession)world.Hero.Session!, world.Map, new HashSet<AreaObjectKey>(), world.Group(), world.Ai, new AreaSectorEntries()).Any(c => c.Combatant.Entity == friend), "no second body on his first cell");
+        CollectionAssert.Contains(world.Ai.Scene.LedOut.ToArray(), friend);
+        Assert.IsFalse(world.Ai.Scene.Npcs.Any(n => n.Entity == friend), "the AI host runs no NPC of him");
         Assert.AreEqual(hall, AreaCompanionPlacement.StandingCell(session, new(map), friend), "one who waits does not come");
         var there = world.StreamWindow(KnaTha, new(hall.X >> 6, hall.Y >> 6));
         Assert.AreEqual(hall, there.CellOf(friend), "he stands on the script's cell in the window that holds it");
         Assert.IsTrue(session.QueryCompanion(friend).LedByPc, "still the hero's");
+    }
+
+    /// <summary>One who leaves the hero while he is away is an NPC of the map again, where he was sent.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_follower_sent_out_of_the_window_of_knatha_who_leaves_the_hero_there_is_the_maps_again()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var hall = new CellCoord(812, 368);
+        var world = QuestWorld.Open(root, KnaTha, KnaThaArrival);
+        world.StartRound(); world.StartAi(); world.Frames(5);
+        var session = world.Session; var map = world.MapNumber;
+        var friend = world.Ai.Scene.Npcs.Select(n => n.Entity).First(n => world.Ai.Tile(n) is not null && !session.QueryNpcDeadByLife(n));
+        session.ForceJoinParty(session.Version, friend); world.Frames(5);
+        var who = new SessionScriptRole(new(map), friend);
+        Assert.IsTrue(world.Talk.RunCall(new(2563, 0, who, who), out var detail), detail);
+        Assert.IsTrue(world.PingNpcChange().LeftWindow);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WaitParty(session.Version, friend, null).Disposition);
+        world.Frames(5);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.LeaveParty(session.Version, friend, new PartyLeave(Force: true)).Disposition);
+        world.Frames(1);
+        Assert.IsTrue(world.Ai.Scene.Npcs.Any(n => n.Entity == friend) && !world.Group()!.Absent.Any(key => key.ObjectIdSha256 == friend["oid:".Length..]), "the AI host has him");
+        Assert.AreEqual(hall, world.Ai.Tile(friend), "where he was sent, not on his first cell");
     }
 
     /// <summary>One sent in his own turn of a round stays there while the round goes on; a save made meanwhile keeps his place, and a hero who goes after him takes him along like any follower.</summary>

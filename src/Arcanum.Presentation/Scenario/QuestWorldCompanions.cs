@@ -44,7 +44,7 @@ public sealed partial class QuestWorld
         var templates = _bodies.Living(Session, [.. _ownTemplates, .. visitors.Bodies, .. CreatedPartyTemplates(grid), .. led], SpeakerDead);
         // A destroyed companion keeps its template (the group keeps its map row out of the scene) but has no body, nor has one that stands outside the window: the set of bodies changed.
         bool Beyond(string entity) => AreaCompanionPlacement.StandingCell(Session, new(map), entity) is { } at && !grid.Chart.Contains(grid.Chart.ToChart(new(at.X, at.Y)));
-        var stamp = string.Join(",", templates.Select(t => AreaUseScriptHost.Destroyed(Session, t.Home.RuntimeMap, t.Entity) ? "gone " + t.Entity : Beyond(t.Entity) ? "beyond " + t.Entity : t.Entity));
+        var stamp = string.Join(",", templates.Select(t => AreaUseScriptHost.Destroyed(Session, t.Home.RuntimeMap, t.Entity) ? "gone " + t.Entity : Beyond(t.Entity) ? (Session.QueryCompanion(t.Entity).LedByPc ? "beyond " : "free beyond ") + t.Entity : t.Entity));
         if (_bodies.Group is not null && stamp == _bodiesStamp) return false;
         _bodiesStamp = stamp;
         // The viewer's NoteFallenCompanions: a companion that died is recorded where it fell before the group goes on without it.

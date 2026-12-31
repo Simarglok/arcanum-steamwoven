@@ -1269,6 +1269,7 @@ Arcanum.World,ScrollsView,,pending,
 Arcanum.World,SearchItems,,exempt,host
 Arcanum.World,SeeToward,,pending,
 Arcanum.World,SellOnSlot,,exempt,host
+Arcanum.World,SendBeyond,AreaCompanionGroup,exempt,host
 Arcanum.World,Set,,pending,
 Arcanum.World,SetNoFlee,,exempt,host
 Arcanum.World,Settle,AreaBarter,exempt,reference
