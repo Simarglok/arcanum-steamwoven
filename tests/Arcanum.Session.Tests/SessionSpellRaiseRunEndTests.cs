@@ -188,4 +188,76 @@ public sealed class SessionSpellRaiseRunEndTests
         Pass(restored, again);
         Assert.IsTrue(restored.QuerySpellRuns()[onRat] is null && !Marked(restored, Rat) && !Dead(restored, again, Rat));
     }
+
+    // The items of one firing cast one after another: the raise first, then a spell on the raised critter. The endings are told when the firing is over.
+    private sealed class Casts(Func<string, int> cast) : ISessionItemTriggers
+    {
+        public List<int> Runs { get; } = [];
+        public bool Supports(string item) => true;
+        public SessionItemTriggerResult Fire(uint eventMask, string item, string holder, string? other = null, SpellLocation tile = default, string? runOther = null)
+        {
+            Runs.Add(cast(item));
+            return SessionItemTriggerResult.None;
+        }
+        public SessionItemTriggerResult Withdraw(uint eventMask, string item, string holder) => SessionItemTriggerResult.None;
+        public SessionItemTriggerResult Remove(string item, string holder) => SessionItemTriggerResult.None;
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original, 0)]
+    [DataRow(RuleMode.Steamwoven, 0)]
+    [DataRow(RuleMode.Original, 1000)]
+    [DataRow(RuleMode.Steamwoven, 1000)]
+    public void A_spell_cast_on_the_raised_critter_in_the_same_firing_goes_on(RuleMode mode, int lasts)
+    {
+        const string raiserItem = "oid:raiser", spiritItem = "oid:spirit";
+        // A raise that is over at once leaves its slot to the next run, which the guard of that slot spares by itself; one that lasts does not.
+        var raise = Raise(lasts);
+        var (owner, caster) = Session(raise);
+        using var _ = owner;
+        owner.SelectRules(mode);
+        Kill(owner, caster, Rat);
+        var stood = Cast(owner, caster, Conjure, Hero, Rat);
+        var casts = new Casts(item => Cast(owner, caster, item == raiserItem ? raise : Conjure, Hero, Rat));
+        caster.ItemTriggers = casts;
+        caster.FireItemEvents([.. new[] { raiserItem, spiritItem }.Select(item => new SessionItemEvent(ItemTriggerEvent.ParentAttacksLocation, Hero, null) { Item = item, Tile = RatTile })]);
+        Pass(owner, caster);
+        Assert.IsFalse(Dead(owner, caster, Rat));
+        Assert.AreEqual(2, casts.Runs.Count);
+        Assert.AreEqual(1, Ends(caster, stood, Spirit), "the run that lay on the body ended");
+        Assert.AreEqual(0, Ends(caster, casts.Runs[1], Spirit), "the run that started after the raise did not");
+        Assert.IsNotNull(owner.QuerySpellRuns()[casts.Runs[1]]);
+    }
+
+    // The ending a life step outside the cast host calls for waits for the host's next action: a run started before that is spared, also in the slot of a run that stood, and as target, parent or source alike.
+    [TestMethod]
+    public void An_ending_told_late_touches_only_the_runs_that_stood_when_it_was_called_for()
+    {
+        var (owner, caster) = Session(Raise(0));
+        using var _ = owner;
+        Kill(owner, caster, Rat);
+        var (reused, stood) = (Cast(owner, caster, Conjure, Hero, Rat), Cast(owner, caster, Conjure, Hero, Rat));
+        Pass(owner, caster);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Heal(owner.Version, caster.LifeTarget(Rat)!, new LifeHeal { Full = true, Resurrect = true }).Disposition);
+        int Start(string source, string target)
+        {
+            var (by, to) = (caster.Facts(source)!, caster.Facts(target)!);
+            var started = owner.StartSpellRun(owner.Version, new(new(Spirit, by, by, to, to.Location), Free: true), Conjure.Run, caster.InvocationWorld(), owner.SpellRolls);
+            Assert.AreEqual(GameSessionDisposition.Changed, started.Disposition, $"{started.Failure} {started.Creation?.Status}");
+            return started.Creation!.Run!.Id;
+        }
+        // The slot of a run that stood is free again before the ending is told.
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ActOnSpellRun(owner.Version, caster, new(SessionSpellRunActionKind.Free, reused)).Disposition);
+        var onRat = Start(Hero, Rat);
+        var byRat = Start(Rat, Thug);
+        Assert.AreEqual(reused, onRat);
+        caster.Act(new(SessionSpellRunActionKind.Begin, onRat));
+        caster.Act(new(SessionSpellRunActionKind.Begin, byRat));
+        Pass(owner, caster);
+        var runs = owner.QuerySpellRuns();
+        Assert.IsNull(runs[stood]);
+        Assert.IsNotNull(runs[onRat], "target");
+        Assert.IsTrue(runs[byRat]?.Source?.Id == Rat, "parent and source");
+        Assert.AreEqual(0, Ends(caster, onRat, Spirit) + Ends(caster, byRat, Spirit));
+    }
 }
