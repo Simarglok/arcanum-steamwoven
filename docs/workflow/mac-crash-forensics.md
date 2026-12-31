@@ -180,6 +180,34 @@ goal before the move after it had begun) showed the same ranges for these counte
 each counter's `rise` from the `ARC-DEV-2279 soak summary` line, put it into `ViewerSoakLimits.Allowances` (the number `FromRise` is given)
 and replace this table; `ViewerSoakTests` pins the results.
 
+### Video memory between two levels (ARC-DEV-6403)
+
+On 2026-12-27 the `soak` stage failed with "video grew by 29868032" in a run that drew at 400 to 990 fps in most cycles. Its video memory went
+between 140 and 168.5 MiB from the third cycle to the last and did not rise; the first reading after the warm-up stood on the lower level, the last
+on the upper. The repeat at about 100 fps stood at 140 MiB.
+
+**The cause of the step is not known.** It was thought to be two more screen buffers of 2560 x 1440, but that is the monitor: the stage's window is
+1280 x 800, about 4 MiB a buffer. A trial of 2026-12-31 (4 minutes, display sync switched every second cycle) read 141.5 to 145.7 MiB with sync
+on and off alike, at about 100 fps, and never the step. So no size of step is excused.
+
+`ViewerSoakLimits.VideoGrowth` compares **floors** instead of two single readings: the least reading of the first 90 s after the warm-up with that of
+the last 90 s, against the same 12 MiB. In the failed run the lower level stayed away for at most about 80 s.
+
+| Series after the warm-up (default 6 minutes, a cycle of 13 s) | Verdict |
+| --- | --- |
+| two levels of any distance in any order, the lower one seen in the last 90 s | pass |
+| a level that rises once for a while and falls again | pass |
+| a steady leak of 1.5 MiB or more a cycle, also under two levels of which the lower one returns at least every fifth cycle | fail |
+| a step of more than 12 MiB that stays, seen in the whole of the last 90 s | fail |
+
+A step that stays cannot be told from a leak of that size, so it fails; a run that moves to the upper level for its last 90 s would be a false red.
+The cycle lines show which it is: run the stage again, longer. What the check does not see: growth that has not added 12 MiB by 90 s before the end,
+so in the default 6 minutes a steady leak below about 5 MiB a minute (it was 3; a longer run, `ARC_SOAK_STAGE_MINUTES`, narrows it), and growth up
+to the distance of the levels plus the 12 MiB when the first 90 s stand wholly on the upper one, less of it when the lower level comes late in them.
+A run of 4 minutes, the shortest, keeps about 120 s after the warm-up, so its two floors lie only about 30 s apart: it sees no leak below about 24
+MiB a minute and no step in its last 90 s. Use 6 minutes or more to judge video memory. The other counters are judged as before, and `soak-moves` keeps
+its own floors of 60 s.
+
 ### Soak of window moves (ARC-DEV-3845)
 
 The `soak` stage reads its counters after two whole map loads, so what a map unload frees is never judged, and it runs without the AI host.
