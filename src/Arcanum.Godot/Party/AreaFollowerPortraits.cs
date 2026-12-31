@@ -174,7 +174,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
     public event Action<string>? PortraitClicked;
 
     /// <summary>The right button was released on a portrait with no menu open: the strip leaves that release to the game view too (RB4). One that closes the open menu is the strip's own.</summary>
-    public event Action? PortraitRightReleased;
+    public event Action<Vector2>? PortraitRightReleased;
 
     /// <summary>ARC-UI-1281 (ledger HK26, callback 0x56A9D0, strip message type 1, code 2): the pointer entered a follower's portrait button while no
     /// order menu is open; the viewer's handler adds the dialog test (0x567400) and runs the examine.</summary>
@@ -369,7 +369,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
             if (_inert) return;
             if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } release) return;
             if (_menu.Visible) { CloseMenu(); return; }
-            PortraitRightReleased?.Invoke();
+            PortraitRightReleased?.Invoke(button.GetGlobalTransformWithCanvas() * release.Position);
             if (new Rect2(Vector2.Zero, button.Size).HasPoint(release.Position)) OpenMenu(entity);
         };
         // ARC-UI-1281 (HK26): entering a portrait with no menu open is the follower's hover; leaving it clears (0x550720).
@@ -480,6 +480,8 @@ public partial class AreaFollowerPortraits : CanvasLayer
     {
         var size = new Vector2(rect.Width, rect.Height);
         var button = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None, Position = new Vector2(rect.X, rect.Y), Size = size, CustomMinimumSize = size, ClipContents = true };
+        // The strip answers no right release on these buttons, so the game view gets it (0x56A9D0, R6917-4).
+        button.GuiInput += input => { if (!_inert && input is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } release) PortraitRightReleased?.Invoke(button.GetGlobalTransformWithCanvas() * release.Position); };
         var texture = _art.GetValueOrDefault(art);
         var picture = new TextureRect
         {

@@ -32,6 +32,7 @@ public partial class TerrainViewerApp : ICursorItemPort, IHeroThrowPort, IHeroIt
     bool ICursorItemPort.AnotherHasTheTurn => AnotherHasTheTurn;
     bool ICursorItemPort.WorldClickInputOpen => WorldClickInputOpen;
     bool ICursorItemPort.OnGameView(Vector2 at) => OnGameView(at);
+    void ICursorItemPort.TakeRightRelease() => TakeRightRelease();
     void ICursorItemPort.ShowSameKindOnBar() => ShowSameKindOnBar();
     bool ICursorItemPort.OnMessageScroll(Vector2 at) => GameBarActive && _gameBarPanel!.MessageLog.ScrollAreaAt(at);
     bool ICursorItemPort.OutsideGameViewWindow(Vector2 at) => OutsideGameViewWindow(at);

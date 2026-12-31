@@ -20,10 +20,8 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private protected string _combatModeNotice = "R toggles combat mode, a right click leaves it";
-    // A right press the world took (a macOS Ctrl+click): its release does nothing more.
+    // A macOS Ctrl+click, or a right release something else took: the release does nothing more.
     private bool _rightPressTaken;
-    // ARC-DEV-201: the right press closed a window on a bar, so its release is no game-view release.
-    private bool _rightPressPoppedWindow;
     private (ObjectMark Session, long Revision, string Text)? _combatModeStatus;
 
     private protected bool CombatModeActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
@@ -49,19 +47,30 @@ public partial class TerrainViewerApp
 
     private protected string UnderAttackLine() => (_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).Text(AreaGameBarTexts.UnderAttackMessage);
 
+    /// <summary>The game view's right release (0x54DE50) over the world, the bar and the portraits, whose windows do not consume it: a follower's open menu takes it and closes (ARC-DEV-280, 0x56AC47), else it acts (<see cref="WorldRightRelease"/>); one that closed no cursor puts a held item back.</summary>
+    private void GameViewRightRelease(Vector2 screen)
+    {
+        if (_followerPortraits is { MenuShown: true } menu) menu.CloseMenu();
+        else WorldObservation(() => { if (!WorldRightRelease(screen)) GameCursorRightRelease(); });
+        _rightPressClosedWindow = false;
+    }
+
+    // The portraits' strip keeps the release of its own press; one of a Ctrl+click (macOS' left click) or one a hotkey slot took is none here.
+    private void PortraitRightRelease(Vector2 screen) { if (!_rightPressTaken) GameViewRightRelease(screen); }
+
     /// <summary>
     /// The game view's mouse right release under the world press's guards: it closes an open target cursor and does nothing else (<see cref="RightReleaseClosesTarget"/>, then true); a follower's open menu takes no release.
     /// A cursor over the inventory window keeps the world's gate closed; the release beside the window closes it all the same.
-    /// The rest is <see cref="AreaHeroCombatHost.RightRelease"/>.
+    /// The rest is <see cref="AreaHeroCombatHost.RightRelease"/>. The hero turns only toward a point of the view itself: under the bar, a portrait or another window there is no tile to turn to (0x5517A0, R6917-2).
     /// </summary>
     private protected bool WorldRightRelease(Vector2 screen)
     {
         if (!CombatModeActive || _areaSession is null) return false;
         if (GameViewReleaseClosesTarget()) return true;
-        if (!WorldClickInputOpen || AreaTransferPending) return false;
-        if (TargetCursorOpen || _followerPortraits is { MenuShown: true }) return false;
-        var chart = _canvas is null ? default : _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
-        HeroCombat.RightRelease(_canvas is null ? null : AreaCellPicking.Pick(new(chart.X, chart.Y)), ToggleCombatMode);
+        // The gate opens two frames after a window closed; a quick click whose own press closed it does not wait for that.
+        if (!(_rightPressClosedWindow ? WorldOwnsClick : WorldClickInputOpen) || AreaTransferPending || TargetCursorOpen || _followerPortraits is { MenuShown: true }) return false;
+        var chart = _canvas is null || WindowAboveCovers(this, int.MinValue, screen) ? (Vector2?)null : _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
+        HeroCombat.RightRelease(chart is { } at ? AreaCellPicking.Pick(new(at.X, at.Y)) : null, ToggleCombatMode);
         return false;
     }
 
@@ -69,25 +78,24 @@ public partial class TerrainViewerApp
     private bool GameViewReleaseClosesTarget() => (TargetOverInventory ? _worldFocused && !PanelOutsideStackOpen : WorldClickInputOpen && !AreaTransferPending) && RightReleaseClosesTarget();
 
     // The right button went down over the bar, whose controls take the press and with it the release (Godot sends both to one control). A press that reaches the world or the black clears it.
-    private bool _rightPressOnBar;
-
-    private void FollowerPortraitRightReleased() => RightReleaseClosesTarget();
+    private bool _rightPressOnBar, _rightPressClosedWindow;
 
     private void ForgetBarRightPress() => _rightPressOnBar = false;
 
+    // The right release under way is no game view's, wherever its press was: a hotkey slot took the held item with it, or its drag ended before it in a throw (R6526-2).
+    private void TakeRightRelease() => (_rightPressOnBar, _rightPressTaken) = (false, true);
+
     /// <summary>
-    /// R6913-1: the bar, its buttons and the windows of the hidden bar do not consume a right release, so the game view closes the open target cursor there too (0x54DE50). The bar's controls stop the mouse, so the
-    /// release is passed on here. Only the cursor: without one nothing changes. A release that ends a hotkey drag never comes here (<see cref="AreaHotkeyBarView"/> takes it, 0x57E8D0), nor does a Ctrl+click of macOS, a left click.
+    /// R6913-1, R6917-1: the bar, its buttons and the windows of the hidden bar do not consume a right release, so the game view acts on it as on one over the world. The bar's controls stop the mouse, so the release is passed on here.
+    /// The press may first close a window (<see cref="HandleRightPressOverWindow"/>); the release after it finds the game view's own mode and acts (R6917-3).
+    /// A release that ends a hotkey drag never comes here (<see cref="AreaHotkeyBarView"/> takes it, 0x57E8D0), nor does a Ctrl+click of macOS, a left click.
     /// </summary>
     private void PassBarRightButton(InputEventMouseButton right)
     {
-        if (right.Pressed) { _rightPressOnBar = !right.CtrlPressed && BarTakesPointer(right.Position); return; }
-        if (!_rightPressOnBar) return;
-        _rightPressOnBar = false;
-        if (!CombatModeActive || _areaSession is null || !TargetCursorOpen) return;
-        // As over the world: a follower's open menu takes the release and closes (0x56AC47).
-        if (_followerPortraits is { MenuShown: true } menu) menu.CloseMenu();
-        else GameViewReleaseClosesTarget();
+        var passes = !right.Pressed && _rightPressOnBar;
+        if (right.Pressed) (_rightPressTaken, _rightPressClosedWindow) = (right.CtrlPressed, HandleRightPressOverWindow(right.Position, right.CtrlPressed));
+        _rightPressOnBar = right.Pressed && (_rightPressClosedWindow || !right.CtrlPressed && BarTakesPointer(right.Position));
+        if (passes) GameViewRightRelease(right.Position);
     }
 
     // The shown bar's strips with their parts, and what stands over them or in their place: the combat panel, the hidden bar's hotkey window, message popup and compact gauges.

@@ -270,7 +270,7 @@ public partial class TerrainViewerApp
         _hiddenHotkeys?.View.SetDrag(false, null);
         var dragged = drag.Kind == HotkeyDragSourceKind.Entry ? session.QueryHotkeys().Entries[drag.Entry] : drag.Payload!;
         // The world gets the same release (0x54DE50): its own action first, then the item goes back to its entry (0x57F260).
-        if (drop.Kind == HotkeyDropKind.PutBack && OnGameView(at)) WorldObservation(() => WorldRightRelease(at));
+        if (drop.Kind == HotkeyDropKind.PutBack && (OnGameView(at) || BarTakesPointer(at))) WorldObservation(() => WorldRightRelease(at));
         GameSessionMutationResult? result = drop.Kind switch
         {
             HotkeyDropKind.Move => session.MoveHotkey(session.Version, drop.Source, drop.Target),
@@ -291,13 +291,14 @@ public partial class TerrainViewerApp
         if (_hotkeyDrag is not { } drag || !_hotkeyDragsItem || !OnGameView(press.Position) || _areaSession is not { } session
             || session.QueryHotkeys().Entries[drag.Entry].Item is not { } item) return false;
         if (!_cursorItem.ThrowDragged(item, () => WorldRouteClick(press.Position, press.CtrlPressed, press.AltPressed, press.ShiftPressed))) return true;
+        TakeRightRelease();
         HideHotkeyBar();
         if (GameCursorThrowPending) session.ClearHotkey(session.Version, drag.Entry);
         return true;
     }
 
     // The point is the game view's own: no bar, window or other control takes a button there (the bar's view sees the mouse before them).
-    private bool OnGameView(Vector2 at) => WorldClickInputOpen && GetViewport().GetVisibleRect().HasPoint(at) && !OutsideGameViewWindow(at) && !WindowAboveCovers(this, int.MinValue, at);
+    private protected bool OnGameView(Vector2 at) => WorldClickInputOpen && GetViewport().GetVisibleRect().HasPoint(at) && !OutsideGameViewWindow(at) && !WindowAboveCovers(this, int.MinValue, at);
 
     private protected void ShowSameKindOnBar() => PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover,
         (_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).Text(AreaGameBarTexts.SameKindOnBarMessage)), "same kind on the bar");

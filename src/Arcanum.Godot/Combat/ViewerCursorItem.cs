@@ -41,6 +41,8 @@ internal interface ICursorItemPort : IInventoryWindowPort
 
     /// <summary>Whether the point is the game view's own: no bar, window or black takes a button there.</summary>
     bool OnGameView(Vector2 at);
+    /// <summary>A hotkey slot took the held item with a right release, which the game view then does not get.</summary>
+    void TakeRightRelease();
 
     /// <summary>The hero's goal runs; null without them.</summary>
     AreaHeroRunsHost? HeroRunsHost();
@@ -219,7 +221,11 @@ internal sealed class ViewerCursorItem(ViewerScene scene, ICursorItemPort client
         var (counted, twin) = (held.Count is not null, held.Owner.QueryHotkeyHoldsSameKind(held.Item));
         var kind = HeldCursorRelease.Decide(counted, twin, left, overBar, slot is not null, clicked, _client.AnotherHasTheTurn);
         if (kind == HeldCursorReleaseKind.Drag) _gameCursorItem = held with { Dragged = true };
-        else if (kind == HeldCursorReleaseKind.Put) PutOnEntry(held, slot!.Value);
+        else if (kind == HeldCursorReleaseKind.Put)
+        {
+            if (!left) _client.TakeRightRelease();
+            PutOnEntry(held, slot!.Value);
+        }
         else if (kind == HeldCursorReleaseKind.PutBack)
         {
             if (twin && !counted) _client.ShowSameKindOnBar();
@@ -268,7 +274,7 @@ internal sealed class ViewerCursorItem(ViewerScene scene, ICursorItemPort client
     /// <summary>ARC-UI-063 (TT7): a right release in the game view puts a held item back (0x54E228, after the release's own action).</summary>
     internal void GameCursorRightRelease()
     {
-        if (_client.WorldClickInputOpen && !GameCursorThrowPending) PutBackGameCursorItem("a right click");
+        if (_client.WorldClickInputOpen && !_client.AnotherHasTheTurn && !GameCursorThrowPending) PutBackGameCursorItem("a right click");
     }
 
     // The item as the lift put it on the cursor: the units the throw's frame carries (a partial lift of a stack), or the whole pile of ammunition or coin, or null when its facts do not read (the throw then refuses and says so).
