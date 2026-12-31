@@ -61,7 +61,7 @@ def _check_new(path: object) -> None:
     if folder is None or folder.name.startswith("."):  # a hidden name is a folder in the making: its last name is judged at the rename
         return
     here = folder.parent
-    beside = [here.parent / name / folder.name for name in folder_names.BATCHES] if here.name in folder_names.BATCHES else []
+    beside = [here.parent / name / folder.name for name in folder_names.BATCHES] if here.name in folder_names.WORKING else []  # an old batch goes on, in work/ too
     known = str(folder) in REPLACED or any(place.exists() for place in (folder, *beside))
     if why := folder_names.refusal(folder, known):
         raise FolderNameError(why)

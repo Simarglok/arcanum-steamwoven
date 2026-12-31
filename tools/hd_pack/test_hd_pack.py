@@ -429,6 +429,25 @@ class HdPackTests(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn("pack-out", err)
 
+    def test_stage_keeps_the_old_build_until_a_new_one_is_there(self):  # ARC-DEV-6951
+        plan = self.tmp / "plan.json"
+        plan.write_text("{}")
+        stage = make_pack(self.tmp / "local" / "pack-out" / "interface-old", [("a", "interface", "v1")])
+        before = tree(stage)
+        args = ("stage", "--plan", plan, "--staging", stage, "--fresh")
+        with mock.patch.object(hp.subprocess, "run", return_value=mock.Mock(returncode=1)):
+            self.assertEqual(run(*args)[0], 1)
+            self.assertEqual(run(*args)[0], 1)  # the old name is not refused at the retry
+        self.assertEqual(tree(stage), before)
+        def importer(*_, **__):
+            self.assertFalse(stage.exists())
+            stage.mkdir()
+            return mock.Mock(returncode=0)
+        with mock.patch.object(hp.subprocess, "run", side_effect=importer):
+            self.assertEqual(run(*args)[0], 0)
+        self.assertEqual(([], [stage]), (list(stage.iterdir()), [p for p in stage.parent.iterdir() if "interface-old" in p.name]))
+        self.assertEqual(["interface-redraw-4x", "interface-maps-ARC-UI-NNNN", "x-arc-ui-7001"], [hp.folder_names.staging_name(i) for i in ("interface-redraw-4x", "interface-maps", "x-arc-ui-7001")])
+
     def test_interrupted_apply_is_rolled_back_from_the_old_manifest(self):
         before = tree(self.inst)
         real = hp.atomic_write

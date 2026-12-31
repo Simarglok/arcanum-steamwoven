@@ -95,7 +95,7 @@ directly in `steamwoven-ui/inbox/`, `outbox/`, `codex-work/`, `work/` and in `re
 - **The name holds a task code**, anywhere in it: `ARC-UI-6951`, `ARC-UI-6951-buttons`, `interface-items-ARC-UI-6951`. A number alone is not enough for a new folder.
 - **The tools refuse another name** and make nothing: every tool of `tools/steamwoven_ui` at the moment it makes the folder (`kit_guard.py`), `codex_batch.py run` before anything is sent, and
   `hd_pack.py stage`. A folder made by hand, by a shell command or by another program is not stopped: the same rule holds, and the sweep lists it.
-- **An old folder goes on:** a tool reads and writes a folder that exists. An old batch also goes on in the other two batch folders, but `codex_batch.py run` needs its `outbox/` or `codex-work/`
+- **An old folder goes on:** a tool reads and writes a folder that exists. An old batch also goes on in the other batch folders and in `work/`, but `codex_batch.py run` needs its `outbox/` or `codex-work/`
   folder; a dry run always works. When the folder is gone, the old name (also one written in a tool or in the prompt library) is refused: give the batch a new name, or `--out work/<TASK>/...`.
 - **One standing name:** `pack-out/interface-redraw-4x`, the staging build of the HD pack, belongs to no task.
 - **Whose a folder is** (`tools/local_dev/folder_names.py`, for the sweep and `tidy --task`): the task code decides, whatever other numbers follow (`ARC-UI-6216-a9095` is 6216's). Without a code, a number that

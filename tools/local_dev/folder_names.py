@@ -38,6 +38,11 @@ def task_code(name: str) -> str | None:
     return found[0].upper() if found else None
 
 
+def staging_name(pack_id: str) -> str:
+    """The folder a printed `stage` command names for a pack: the pack's id, with the place of a task code when it has none."""
+    return pack_id if pack_id in STANDING or task_code(pack_id) else f"{pack_id}-ARC-UI-NNNN"
+
+
 def refusal(folder: Path, exists: bool | None = None) -> str:
     """Why this working folder may not be made; '' when it may. An existing one goes on; `exists` is the caller's own answer to that."""
     if task_code(folder.name) or folder.name in STANDING and folder.parent.name == PACK_OUT or (folder.exists() if exists is None else exists):

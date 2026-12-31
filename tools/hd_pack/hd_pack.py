@@ -1525,10 +1525,17 @@ def cmd_stage(a) -> int:
     if a.dry_run:
         print("DRY-RUN: nothing run")
         return 0
+    aside = staging.with_name(f".{staging.name}.old")  # the old build goes only when the importer made a new folder (ARC-DEV-6951)
+    if aside.exists():
+        raise PackError(f"{aside} is left of a stopped run: look at it, then give it its name back or remove it")
     if staging.exists():
-        shutil.rmtree(staging)
+        staging.rename(aside)
     staging.parent.mkdir(parents=True, exist_ok=True)
-    rc = subprocess.run(cmd, cwd=REPO).returncode
+    try:
+        rc = subprocess.run(cmd, cwd=REPO).returncode
+    finally:
+        if aside.exists():
+            shutil.rmtree(aside) if staging.exists() else aside.rename(staging)
     print(f"{'PASS' if rc == 0 else 'FAIL'} stage (importer exit {rc}); next: plan --installed ... --staged {staging}")
     return rc
 
@@ -1624,7 +1631,7 @@ def cmd_fonts_plan(a) -> int:
         return 0
     real.parent.mkdir(parents=True, exist_ok=True)
     atomic_write(real, (json.dumps(plan, indent=1) + "\n").encode())
-    print(f"PASS fonts-plan; next: stage --plan {out} --staging local/res095/pack-out/{a.pack_id} --dry-run")
+    print(f"PASS fonts-plan; next: stage --plan {out} --staging local/res095/pack-out/{folder_names.staging_name(a.pack_id)} --dry-run")
     return 0
 
 
@@ -1711,7 +1718,7 @@ def cmd_portraits_plan(a) -> int:
         return 0
     real.parent.mkdir(parents=True, exist_ok=True)
     atomic_write(real, (json.dumps(plan, indent=1) + "\n").encode())
-    print(f"PASS portraits-plan; next: stage --plan {out} --staging local/res095/pack-out/{a.pack_id} --dry-run")
+    print(f"PASS portraits-plan; next: stage --plan {out} --staging local/res095/pack-out/{folder_names.staging_name(a.pack_id)} --dry-run")
     return 0
 
 
@@ -1793,7 +1800,7 @@ def cmd_maps_plan(a) -> int:
         return 0
     real.parent.mkdir(parents=True, exist_ok=True)
     atomic_write(real, (json.dumps(plan, indent=1) + "\n").encode())
-    print(f"PASS maps-plan; next: stage --plan {out} --staging local/res095/pack-out/{a.pack_id} --dry-run")
+    print(f"PASS maps-plan; next: stage --plan {out} --staging local/res095/pack-out/{folder_names.staging_name(a.pack_id)} --dry-run")
     return 0
 
 
@@ -1923,7 +1930,7 @@ def cmd_items_plan(a) -> int:
         return 0
     real.parent.mkdir(parents=True, exist_ok=True)
     atomic_write(real, (json.dumps(plan, indent=1) + "\n").encode())
-    print(f"PASS items-plan; next: stage --plan {out} --staging local/res095/pack-out/{a.pack_id} --dry-run")
+    print(f"PASS items-plan; next: stage --plan {out} --staging local/res095/pack-out/{folder_names.staging_name(a.pack_id)} --dry-run")
     return 0
 
 
@@ -1993,7 +2000,7 @@ def cmd_townmap_plan(a) -> int:
         return 0
     real.parent.mkdir(parents=True, exist_ok=True)
     atomic_write(real, (json.dumps(plan, indent=1) + "\n").encode())
-    print(f"PASS townmap-plan; next: stage --plan {out} --staging local/res095/pack-out/{a.pack_id} --dry-run")
+    print(f"PASS townmap-plan; next: stage --plan {out} --staging local/res095/pack-out/{folder_names.staging_name(a.pack_id)} --dry-run")
     return 0
 
 

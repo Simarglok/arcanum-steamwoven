@@ -560,7 +560,7 @@ class InstallPartsTests(unittest.TestCase):
     def test_no_tool_makes_a_working_folder_without_a_task(self) -> None:  # ARC-DEV-6951
         local = self.root.parent / "main/local"
         ui, pack_out = local / "steamwoven-ui", local / "res095/pack-out"
-        for name in ("work/B-OLD", "inbox/B-OLD", "work/new", "archive"):
+        for name in ("work/B-OLD", "inbox/B-OLD", "outbox/B-OLD-2", "work/new", "archive"):
             (ui / name).mkdir(parents=True)
         pack_out.mkdir(parents=True)
         with mock.patch.object(kit_guard, "_main_checkout", return_value=os.path.realpath(self.root.parent / "main")):
@@ -570,7 +570,7 @@ class InstallPartsTests(unittest.TestCase):
                 with self.assertRaisesRegex(kit_guard.FolderNameError, "task code"):
                     make()
             self.assertEqual((["B-OLD", "new"], ["B-OLD"], []), (sorted(os.listdir(ui / "work")), os.listdir(ui / "inbox"), os.listdir(pack_out)))
-            for good in ("work/ARC-UI-7001/baked", "inbox/ARC-UI-7001-a", "outbox/arc-ui-7001-a", "work/B-OLD/fitted", "outbox/B-OLD", "codex-work/B-OLD/run", "archive/_new", "refs/new"):
+            for good in ("work/ARC-UI-7001/baked", "inbox/ARC-UI-7001-a", "outbox/arc-ui-7001-a", "work/B-OLD/fitted", "outbox/B-OLD", "codex-work/B-OLD/run", "work/B-OLD-2/placed", "archive/_new", "refs/new"):
                 (ui / good).mkdir(parents=True)
             (pack_out / "ARC-UI-7001-items").mkdir()
             (pack_out / "interface-redraw-4x").mkdir()
