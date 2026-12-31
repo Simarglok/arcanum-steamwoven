@@ -412,7 +412,7 @@ def _whole(search: Search, rel: str, issues: tuple[int, ...], tracked: str) -> l
             reasons += _work_rules(search, rel)[0]
         except OSError as error:
             reasons.append(f"cannot be read ({error.strerror})")
-    if search.registry is None and (search.local / UI / "archive/registry.jsonl").exists():
+    if search.registry is None and image_archive.has_registry(search.local / UI / "archive"):
         reasons.append("the image registry cannot be read")
     return reasons
 
