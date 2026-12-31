@@ -435,8 +435,10 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public void EndSteering()
     {
-        // An attempt at a spell lets nothing take its place, so the order will be refused.
-        if (Runs?.HighestPriority > 3) return;
+        // A hero who cannot act is given no order, and his stun is no run of the stick; an attempt at a spell lets nothing take its place.
+        if (_live.Session is not null && !_live.Acting || Runs?.HighestPriority > 3) return;
+        // A repeat of a held mouse button is the same order still: a turn of the stick counts from where it was at the press.
+        if (HeldTraps.Repeats && Stick.Silent) return;
         Stick.Order(_live.StickHeld);
         if (!_live.StickHeld) return;
         // What the stick made of him, a walk or the use of a door, ends as a run. The order is not a retarget of that walk, which would keep the straight way and the gait of the stick, and a round does not turn it away.
