@@ -69,6 +69,15 @@ public sealed partial class PadTurnTests
             foreach (var next in waypoints[1..]) Assert.AreEqual(HeroWalkAppendResult.Appended, _live.Runs.AppendWalk(next));
         }
 
+        /// <summary>As the client's new map window leaves him in the middle of a step: he stands on the cell he had entered, and the route is set to its goal again.</summary>
+        public void WindowMoves(CellCoord goal)
+        {
+            Assert.IsTrue(_actor.Relocate(At));
+            _live.StopRoute("the window moved");
+            Assert.IsTrue(_live.RouteOf(Grid)!.SetTarget(goal, _live.Now));
+            Assert.AreEqual(MovementPhase.Settled, Grid.State.Phase);
+        }
+
         public Fight Peace()
         {
             Session.EndCombatRound(Session.Version);

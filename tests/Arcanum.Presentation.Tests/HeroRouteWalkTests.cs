@@ -66,6 +66,19 @@ public sealed partial class PadTurnTests
     }
 
     [TestMethod]
+    [DataRow(0)]
+    [DataRow(40)]
+    public void A_window_that_moves_during_the_last_step_of_a_far_walk_keeps_the_route(int late)
+    {
+        using var fight = new Fight() { Late = late }.Peace();
+        fight.Begin(Aside(33, 0), Aside(36, 0));
+        fight.UntilStepFrom(Aside(33, 0));
+        fight.WindowMoves(Aside(33, 0));
+        fight.Finish();
+        Assert.AreEqual((Aside(36, 0), (GoalType?)null), (fight.At, fight.Main));
+    }
+
+    [TestMethod]
     public void Original_walks_to_no_far_waypoint_and_ends_the_route()
     {
         using var fight = new Fight(RuleMode.Original).Peace();
