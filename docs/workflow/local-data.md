@@ -53,6 +53,7 @@ clean-up command removes or moves, each entry with its reason. `./arcanum tidy -
   Case does not count.
 - **What is protected:** the entry, everything below it, and the folder that holds it from going whole. The command names what it
   found and why. A folder that cannot be read counts as protected. The check runs again right before a removal or a move.
+  A listed path that is not there is told in a `WARNING` line: moved data is protected no more.
 - **The list is missing, broken or empty:** the command refuses its whole run with exit 1, also `--scratch` and `--temp` given
   together with `--task` or `--kit-copies`.
 - **Its limits:** a command reads the list of its own checkout, so a workspace older than an entry (or than this list) does not know it:

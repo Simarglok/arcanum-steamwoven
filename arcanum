@@ -400,7 +400,9 @@ def tidy_command(args: argparse.Namespace) -> int:
     try:
         if args.task or args.scratch or args.temp or args.kit_copies:  # ARC-DEV-5128: shared data of a finished task and orphan scratch, instead of the caches
             if args.task or args.kit_copies:
-                protected_data.load()  # ARC-DEV-6941: a list that cannot be used refuses the whole command, the other modes too
+                listed = protected_data.load()  # ARC-DEV-6941: a list that cannot be used refuses the whole command, the other modes too
+                for line in listed.missing(main_checkout() / "local"):
+                    print(line)
             runs = []
             if args.task:
                 runs.append(lambda: tidy.tidy_task(Path.cwd(), args.task, args.apply, args.strict))
@@ -442,7 +444,9 @@ def local_sweep_command(args: argparse.Namespace) -> int:
     """ARC-DEV-4431: outdated data of local/ goes to local/trash/ (docs/workflow/local-data.md, R4-R6 and R8)."""
     main = main_checkout()
     try:
-        protected_data.load()  # ARC-DEV-6941: refuse before the slow questions to GitHub
+        listed = protected_data.load()  # ARC-DEV-6941: refuse before the slow questions to GitHub
+        for line in listed.missing(main / "local"):
+            print(line)
         code, lines = local_sweep.sweep(main, local_audit.load_rules(), local_sweep.gather(main, args.apply), time.time(), args.apply)
     except (local_audit.AuditError, local_sweep.SweepError, protected_data.ProtectedDataError) as error:
         print(f"LOCAL-SWEEP FAIL: {error}")

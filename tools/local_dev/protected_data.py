@@ -38,6 +38,11 @@ class ProtectedData:
                 return why
         return ""
 
+    def missing(self, local: Path) -> list[str]:
+        """A line for each listed path that is not there: moved, or written with a slip, it is protected no more."""
+        return [f"WARNING: protected_data.json names local/{rel}, which is not there: moved data is protected no more, tell the owner"
+                for rel in self.paths if not os.path.lexists(local / rel)]
+
     def reasons(self, local: Path, rel: str) -> list[str]:
         """Why local/<rel> may not go: it is protected, or the outermost protected entries in it. Empty: nothing protected.
 
@@ -83,7 +88,8 @@ def _entries(rows: object, key: str) -> dict[str, str]:
             raise ValueError(f"an entry needs exactly a {key} and a why: {row}")
         value = row[key]
         parts = value.split("/")
-        if any(part in ("", ".", "..") for part in parts) or "\\" in value or "*" in value or (key == "name" and len(parts) != 1) or parts[0] == "local":
+        if (any(part in ("", ".", "..") or part.strip() != part for part in parts) or not value.isprintable() or "\\" in value or "*" in value
+                or (key == "name" and len(parts) != 1) or _fold(parts[0]) in ("local", "~")):  # such an entry would protect nothing
             raise ValueError(f"not a plain {key} below local/: {value!r}")
         if _fold(value) in found:
             raise ValueError(f"{value!r} stands twice")
@@ -98,5 +104,5 @@ def load(path: Path | None = None) -> ProtectedData:
         if not isinstance(data, dict) or set(data) != {"comment", "names", "paths"}:
             raise ValueError("it needs exactly comment, names and paths")
         return ProtectedData(_entries(data["names"], "name"), _entries(data["paths"], "path"))
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, RecursionError) as error:
         raise ProtectedDataError(f"the list of protected data {path.name} cannot be used, so nothing is removed or moved: {error}") from error

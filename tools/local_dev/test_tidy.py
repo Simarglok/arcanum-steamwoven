@@ -253,6 +253,11 @@ class TaskAndScratchTests(unittest.TestCase):
             self.assertIn(said, "\n".join(lines))
             self.assertTrue(any((self.work / task).rglob("a.txt")))
 
+    def test_task_names_protected_data_beside_another_refusal(self):
+        put(self.work / "T1/backup-1/a.txt")
+        put(self.work / "T1/other-service/a.txt")
+        self.refused("holds other-service/, which is protected (", "holds backup-1/ (a backup is never deleted)")
+
     def test_task_looks_for_protected_data_again_before_the_removal(self):
         put(self.work / "T1/log.txt")
         size_of = tidy.size_of

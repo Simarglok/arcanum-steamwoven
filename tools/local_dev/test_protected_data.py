@@ -71,13 +71,19 @@ class ProtectedDataTests(unittest.TestCase):
         self.assertIn("cannot be read", self.reasons("res1")[0])
         self.assertIn("cannot be read", self.reasons("res1/closed")[0])
 
+    def test_a_listed_path_that_is_not_there_is_told(self):
+        listed = protected_data.load(self.list)
+        self.assertIn("names local/ui/work/t1/tools, which is not there", listed.missing(self.local)[0])
+        self.put("ui/work/t1/tools/a.txt")
+        self.assertEqual([], listed.missing(self.local))
+
     def test_a_list_that_cannot_be_used_raises(self):
         name, path = GOOD["names"][0], GOOD["paths"][0]
         broken = ["", "{", "[]", "{}", {**GOOD, "names": []}, {**GOOD, "paths": []}, {"comment": "c", "names": [name]}, {**GOOD, "extra": 1},
                   {**GOOD, "names": {"keep-me": "a"}}, {**GOOD, "names": ["keep-me"]}, {**GOOD, "names": [{"name": "keep-me"}]}, {**GOOD, "names": [{"name": "keep-me", "why": " "}]},
                   {**GOOD, "names": [{"name": "a/b", "why": "w"}]}, {**GOOD, "names": [name, {**name, "name": "KEEP-ME"}]}, {**GOOD, "paths": [path, path]},
-                  *({**GOOD, "paths": [{"path": value, "why": "w"}]} for value in ("/a", "a/", "a//b", "../a", "a/./b", "local/a", "a/*", "a\\b", "", 1)),
-                  json.dumps(GOOD)[:-1] + ', "names": []}']
+                  *({**GOOD, "paths": [{"path": value, "why": "w"}]} for value in ("/a", "a/", "a//b", "../a", "a/./b", "local/a", "a/*", "a\\b", "", 1, "LOCAL/a", "~/a", "a /b", "a/ b", "a\u200b/b", "a\nb")),
+                  json.dumps(GOOD)[:-1] + ', "names": []}', "[" * 200000]
         for data in broken:
             self.write(data)
             with self.assertRaises(ProtectedDataError, msg=str(data)):
