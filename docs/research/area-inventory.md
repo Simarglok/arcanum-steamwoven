@@ -264,16 +264,19 @@ Use the pinned SDK from [toolchain](../workflow/toolchain.md). Public fixtures a
 synthetic; all opt-in output should remain in ignored task-owned evidence.
 The original installation stays external and read-only.
 
+`area_topology_probe.py` left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
+`$PROBES` in its commands is that commit's `tools/research` ([removed probes](method.md#removed-probes)).
+
 ```sh
 "$DOTNET" restore tools/research/Arcanum.CrashSiteProbe/Arcanum.CrashSiteProbe.csproj --locked-mode
 "$DOTNET" build tools/research/Arcanum.CrashSiteProbe/Arcanum.CrashSiteProbe.csproj --no-restore
 "$DOTNET" run --project tools/research/Arcanum.CrashSiteProbe --no-build -- --self-test
 "$DOTNET" run --project tools/research/Arcanum.CrashSiteProbe --no-build -- --area-self-test
-python3 -B tools/research/area_topology_probe.py --self-test
+python3 -B "$PROBES/area_topology_probe.py" --self-test
 "$DOTNET" run --project tools/research/Arcanum.CrashSiteProbe --no-build -- \
   --area-inventory --module "$MODULE" --prototype-root "$PROTOTYPES" \
   --resource "$RESOURCE2" --mobile "$GAME_MOBILE" > "$PRIVATE_AREA_REPORT"
-python3 -B tools/research/area_topology_probe.py --inventory "$PRIVATE_AREA_REPORT" \
+python3 -B "$PROBES/area_topology_probe.py" --inventory "$PRIVATE_AREA_REPORT" \
   --archive "$MODULE" --archive "$RESOURCE1" --archive "$RESOURCE2" \
   --archive "$RESOURCE3" --archive "$RESOURCE4" > "$PRIVATE_TOPOLOGY_REPORT"
 ```

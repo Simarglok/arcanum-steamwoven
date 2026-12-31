@@ -16,7 +16,8 @@ Area loader, NPC conversation and viewer are **not** rewired by this work.
   library are named in words, without an address); level F0 (not checked in the
   executable) unless a ledger row or check is cited. It is not an observation of
   the running original.
-- **Local observation**: measured by `tools/research/Arcanum.ContentProbe` on the
+- **Local observation**: measured by `Arcanum.ContentProbe`
+  (removed, at commit `e68cd81c8`: [removed probes](method.md#removed-probes)) on the
   owner's unchanged installation (GOG files). The probe prints paths, member
   names, sizes and SHA-256 digests only, never payload bytes.
 - **Project policy**: a choice made here where the source leaves a decision open or
@@ -225,9 +226,13 @@ Future loaders should resolve names through the stack instead of fixed archive r
 
 ## Reproduce
 
+`Arcanum.ContentProbe` left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
+`$PROBES` in its commands is that commit's `tools/research` ([removed probes](method.md#removed-probes)).
+The test is in the project.
+
 ```bash
-dotnet run --project tools/research/Arcanum.ContentProbe/Arcanum.ContentProbe.csproj -- --self-test
-dotnet run --project tools/research/Arcanum.ContentProbe/Arcanum.ContentProbe.csproj -- --game-root "$DAT_ROOT"
+dotnet run --project "$PROBES/Arcanum.ContentProbe/Arcanum.ContentProbe.csproj" -- --self-test
+dotnet run --project "$PROBES/Arcanum.ContentProbe/Arcanum.ContentProbe.csproj" -- --game-root "$DAT_ROOT"
 DAT_ROOT="$DAT_ROOT" dotnet test tests/Arcanum.Data.Tests --filter "FullyQualifiedName~ContentStackRealData"
 ```
 
