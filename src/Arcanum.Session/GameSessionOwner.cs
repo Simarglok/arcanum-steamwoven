@@ -1409,9 +1409,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         var valid = heal.HitPoints is >= 0 and <= LifeLimits.MaxAmount && heal.Fatigue is >= 0 and <= LifeLimits.MaxAmount &&
             heal.Poison is >= 0 and <= LifeLimits.MaxAmount;
         var healed = Life(expected, target, valid, (state, facts, _) => LifeRules.Heal(state, facts, heal, raiseScript));
-        if (healed.Outcome is not { } outcome || !outcome.Events.HasFlag(LifeEvents.Resurrected)) return healed;
-        RaisedPools.Take(target.Entity ?? SessionEventKinds.PlayerEntity, (target.IsHero ? _life.Hero : _life.Critters.GetValueOrDefault(target.Entity!))?.DeathTimeMs);
-        if (!target.IsHero) RaisedFollowers.Return(target.Entity!, healer == SessionSpellCaster.Hero);
+        if (target.IsHero || healed.Outcome is not { } outcome || !outcome.Events.HasFlag(LifeEvents.Resurrected)) return healed;
+        RaisedFollowers.Return(target.Entity!, healer == SessionSpellCaster.Hero);
         return healed with { Version = Version };
     }
 
@@ -2397,6 +2396,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         if (npcDied) EmptySummonedAtDeath(target.Entity!, new SessionMapId(map));
         // ARC-MAGIC-1146 (0x45EC80, the callers of the cancel): a body healed back to life no longer decays, so its pending Decay Dead Bodies event goes.
         if (outcome.Events.HasFlag(LifeEvents.Resurrected) && !target.IsHero) { CancelBodyDecay(target.Entity!); _life.CritterRaised(); }
+        if (outcome.Events.HasFlag(LifeEvents.Resurrected)) RaisedPools.Take(target.Entity ?? SessionEventKinds.PlayerEntity, record.DeathTimeMs);
         Revise();
         if (npcDied && KillNotice is { } notice)
         {

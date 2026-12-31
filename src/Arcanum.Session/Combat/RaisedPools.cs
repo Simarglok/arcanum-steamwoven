@@ -26,6 +26,7 @@ public sealed class RaisedPools
     /// </summary>
     public void Bind(Func<string, CellCoord?>? tile, Func<CellCoord, bool>? takeOfTheMap) => (_tile, _takeOfTheMap) = (tile, takeOfTheMap);
 
+    /// <summary>Part of the life step of the raise, which counts the change.</summary>
     [OriginalFunction(0x4B5E90, OriginalFunctionScope.Partial)]
     internal void Take(string critter, long? deathTimeMs)
     {
@@ -36,13 +37,10 @@ public sealed class RaisedPools
             if (tile is { } under && _takeOfTheMap?.Invoke(under) == true) return;
         }
         catch (Exception error) when (SessionHostErrors.Caught(error, nameof(RaisedPools))) { }
-        if (_core.Revision == long.MaxValue) return;
         var (map, now) = (_core.Actor.Map, _clock.QueryClockSnapshot().GameTimestampMs);
         var first = _inventory.Objects.Pools.FirstOrDefault(pool => tile is { } at
             ? pool.Map == map && pool.Cell == at && !BloodPoolRules.Decayed(pool.CreatedMs, now)
             : pool.Critter == critter && pool.DeathTimeMs == deathTimeMs);
-        if (first is null) return;
-        _destroy(first.Entity);
-        _core.Revise();
+        if (first is not null) _destroy(first.Entity);
     }
 }
