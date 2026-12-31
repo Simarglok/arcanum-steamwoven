@@ -71,7 +71,7 @@ public static class AiSchedulerRules
 
     /// <summary>
     /// One AI tick of <paramref name="npc"/> (0x4AD200). A wake-up of a living NPC sets "check wield", runs a leaderless NPC's
-    /// waypoints outside combat mode (its standpoints when the waypoints did nothing) and the first heartbeat; anything but
+    /// waypoints outside combat mode (its standpoints when the waypoints did nothing; <see cref="GoesHome"/>) and the first heartbeat; anything but
     /// "continue" goes to the far path. Near (<see cref="IsNear"/>): the heartbeat, and on "continue" a generator's spawner (its
     /// delay schedules the next tick; a refusal destroys an encounter creature outside a round and schedules nothing) or one
     /// <see cref="Pass"/>. Far: outside a round a living NPC's animations are interrupted, then the catch-up
@@ -91,7 +91,7 @@ public static class AiSchedulerRules
         {
             steps |= AiTickSteps.WakeUp;
             world.WriteDangerBits(npc, DangerFlags.CheckWield, DangerFlags.None);
-            if (world.Leader(npc) is null && !world.InCombatMode(npc))
+            if (world.Leader(npc) is null && !world.InCombatMode(npc) && GoesHome(world, npc, profile))
             {
                 steps |= AiTickSteps.Waypoints;
                 if (!world.RunWaypoints(npc))
@@ -138,6 +138,11 @@ public static class AiSchedulerRules
 
     private static AiTickResult Next(IAiSchedulerWorld world, string npc, bool wakeUp, IAiRollSource rolls, AiTickSteps steps, AiPassResult? pass) =>
         new(steps, AiTickNext.Delay, NextTickDelayMs(world.DistanceToPc(npc), wakeUp, rolls), pass);
+
+    // What the original does not ask before it puts an NPC on its place (ledger R6844-3, R6844-4): Steamwoven leaves one that hunts a living enemy and one that lies unconscious where they are.
+    private static bool GoesHome(IAiSchedulerWorld world, string npc, CombatAnomalyProfile profile) =>
+        (profile.HunterGoesHome || world.Danger(npc) is not (DangerState.CombatFocus, { } prey) || world.IsDead(prey))
+        && (profile.UnconsciousGoesHome || !world.IsUnconscious(npc));
 
     // No next tick: an encounter creature is destroyed outside a round.
     private static AiTickResult Unscheduled(IAiSchedulerWorld world, string npc, AiTickSteps steps, AiPassResult? pass)
