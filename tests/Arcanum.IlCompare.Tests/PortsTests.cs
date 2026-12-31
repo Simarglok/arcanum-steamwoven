@@ -136,10 +136,10 @@ public sealed partial class PortsTests
 
     [TestMethod]
     [DataRow("public interface INode<T> { void Hold(IPort p); }", "public static void Run<T>(T node, IPort port) where T : INode<T> => node.Hold(port);", DisplayName = "a type parameter bound by itself")]
-    [DataRow("", "public static void Run(System.IO.MemoryStream node, IPort port) => node.BeginRead([], 0, 0, _ => port.Revise(), null);", DisplayName = "an object of a base class of another library")]
+    [DataRow("", "public static void Run(List<Action> node, IPort port) => node.Add(port.Revise);", DisplayName = "an object of a base class of another library")]
     public void What_goes_into_an_object_of_another_class_is_passed(string others, string members)
     {
-        using var code = Fixture.Code([new("A.cs", $"{Ports}{others} public class Part : System.IO.MemoryStream {{ {members} }}")]);
+        using var code = Fixture.Code([new("A.cs", $"{Ports}{others} public class Part : List<Action> {{ {members} }}")]);
         var report = new Ports([code], Path.GetTempPath()).Report("Game.Part", 10);
         Assert.Contains($"  passed, 3 by Run(port): IPort: {Kept}", report, string.Join('\n', report));
     }
