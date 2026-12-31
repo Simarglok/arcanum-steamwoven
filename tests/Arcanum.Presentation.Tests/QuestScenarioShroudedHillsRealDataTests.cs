@@ -264,7 +264,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
         bool Hunted() => world.Ai.Scene.Npcs.Any(n => world.Ai.Danger(n.Entity) is { State: DangerState.CombatFocus, Focus: { } focus } && focus == doc);
         world.TalkTo(Doc);
         world.Converse(HeartbeatReplies);
-        if (mode == RuleMode.Steamwoven) Assert.IsTrue(world.WaitUntil(Hunted, 300), "set-up: with this seed the beast is after Doc");
+        Assert.IsTrue(world.WaitUntil(Hunted, 300), "set-up: with this seed the beast is after Doc");
         Assert.AreEqual(DangerState.None, world.Ai.ReadDanger(doc), "he stays calm");
         world.TalkTo(Doc);
         Assert.IsTrue(world.Log.Of("dialog-open").Any(e => e.Subject == "1280"), "the first talk opens");
@@ -322,16 +322,18 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     }
 
     /// <summary>
-    /// Issue #6772, the original's side: a townsman who saw Virgil strike a robber flees from him (set up here: few rolls bring it about), so after the fight a guard of the townsman's origin takes Virgil for his foe. Under the Original rules, taken here
-    /// once the robbers are dead, that is right; the chain above, under the Steamwoven rules, must pass with any seed.
+    /// Issue #6772: a townsman who saw Virgil strike a robber flees from him (set up here: few rolls bring it about), so after the fight a guard of the townsman's origin takes Virgil for his foe. Under the Original rules, taken here
+    /// once the robbers are dead, that is right; under the Steamwoven rules no guard does.
     /// </summary>
     [TestMethod, TestCategory("RealData")]
-    public void With_a_frightened_townsman_the_guards_of_the_original_turn_on_Virgil()
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    public void With_a_frightened_townsman_the_guards_of_the_original_turn_on_Virgil(RuleMode mode, bool turn)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required."); return; }
         using var world = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
         foreach (var step in Prefix(TalkWaits)[..^1]) step.Act(world);
-        // The fight itself runs with the Steamwoven rules: the original's draw other rolls in it, and the townsman may then not see the blow.
+        // The fight itself runs with the Steamwoven rules in both rows, so that the same scene stands after it.
         Fight(world, () => world.Flag(2108));
         Assert.IsTrue(world.Flag(2108), "the robbers are dead");
         var virgil = world.EntityOf(Virgil);
@@ -340,7 +342,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
             .OrderBy(n => world.Ai.Tile(n.Entity) is { } tile ? Math.Max(Math.Abs(tile.X - at.X), Math.Abs(tile.Y - at.Y)) : int.MaxValue).First().Entity;
         Assert.AreEqual(GameSessionDisposition.Changed, world.Session.SetDangerState(world.Session.Version, new() { Entity = townsman, State = DangerState.Flee, Target = SessionCombatant.Critter(virgil) }).Disposition);
         Assert.IsTrue(world.Ai.Danger(townsman) is { State: DangerState.Flee, Source: { } source } && source == virgil, "set-up: the townsman runs from Virgil");
-        world.UseRules(RuleMode.Original);
+        world.UseRules(mode);
         // The guard's fight with him, not a blow that lands: that is the luck of the rolls.
         bool Fought() => world.Ai.Scene.Npcs.Any(n => world.ScriptOf(n.Entity) == "1934" && world.Ai.Danger(n.Entity) is { State: DangerState.CombatFocus, Focus: { } focus } && focus == virgil);
         Assert.IsFalse(Fought(), "set-up: no guard fights him yet");
@@ -352,8 +354,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
                 && HostilityRules.FindTarget(world.Ai, n.Entity, world.Session.Rules.Combat) is { Step: ScanStep.AllyHelp } scan && scan.Target == virgil);
             return Fought();
         }, 400);
-        Assert.IsTrue(chosen, "a guard takes Virgil for his foe on the townsman's behalf");
-        Assert.IsTrue(Fought(), "a guard fights Virgil");
+        Assert.AreEqual((turn, turn), (chosen, Fought()), "a guard takes Virgil for his foe on the townsman's behalf, and fights him");
     }
 
     [TestMethod, TestCategory("RealData")]

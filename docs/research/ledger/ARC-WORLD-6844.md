@@ -12,6 +12,6 @@ Sources: the exports of the retail 1.0.7.4 executable, one Opus reader, 2026-12-
 | R6844-6 | the walk home without the hero's return | An NPC out of a fight walks to its place by itself (WS14) only within 30 tiles of the hero, and only over a path the planner finds: it gives up from 32 tiles on (0x41F840, 0x41F9F0; F1 for the conclusion). So one led farther waits for a flagged tick. | Original |
 | R6844-7 | limits | The hero's own cell is still refused as a target (the original stacks them). The move does not load the target's sector, so nobody else there gets a first tick from it, and an encounter creature sent into a sector that is not loaded is destroyed at once instead of when the sector leaves the cache ([#6846](https://github.com/Simarglok/arcanum-steamwoven/issues/6846)). A companion's body goes only to a place the shown window holds. | Project limits |
 
-The seeds of three set-ups in `QuestScenarioShroudedHillsRealDataTests` moved: one patrolling creature of the town now stands on a waypoint in a sector that was not loaded, which shifts the rolls.
+Two seeds of `QuestScenarioShroudedHillsRealDataTests` moved, and its frightened townsman is set by hand instead of by a rare seed: one patrolling creature of the town now stands on a waypoint in a sector that was not loaded, which shifts the rolls.
 
 Tests: `SchedulerRulesTests`, `AreaAiHostRebindTests`, `QuestScenarioLedCreatureRealDataTests` (opt-in: at peace, hunting, unconscious and dead, in both modes, after the cave and after a load); native stage `fallen-place` (the one that hunts stays).
