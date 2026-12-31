@@ -239,10 +239,10 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
     // The flags of a leave (0x459EA0) for one that still names its leader. A death (0x45DA20 → 0x45DFC0 with force 1) comes here through LeaveOnDeath: the dead one keeps its leader.
     private void LeaveFlagsOfLeader(string entity)
     {
-        if (LeaderOf(entity) is { } leader) _followerFlags.Leave(entity, leader);
+        if (_followers.LeaderOf(entity) is { } leader) _followerFlags.Leave(entity, leader);
     }
 
-    private void MendFamiliarsOfRestore() => _followerFlags.MendFamiliars(_inventory.Objects.Created, FollowersOf, NpcDead);
+    private void MendFamiliarsOfRestore() => _followerFlags.MendFamiliars(_inventory.Objects.Created, _followers.Of, NpcDead);
 
     // The forced leave of a follower of an NPC (LeaveParty for a critter the hero does not lead): NoChange without an NPC leader; an unforced leave is refused under an extraordinary-charisma leader
     // or a mind-controlled follower, as the hero's (the caller supplies both for an NPC leader).
