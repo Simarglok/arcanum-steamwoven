@@ -22,7 +22,7 @@ Living means the array without the dead.
 | Script lists (focus kinds 2, 3, 13, 14), bad associates | no (changed) | 0x4411C0, 0x45F460 |
 | New-sector script, leader-sleeping script of the followers | no (changed) | the direct follower array |
 | Leader-killing scripts | the victim only, at its place | it leaves after the loop (LK2) |
-| AI host: told followers, comment draw, count of the flee test, life targets of the rest, skill users | no (changed) | 0x4411C0, 0x441260 |
+| AI host: told followers, comment draw, count of the flee test, the healer's targets, the summon choice of any leader, life targets of the rest, skill users | no (changed) | 0x4411C0, 0x441260 |
 | Stop and allow attacking, the team on an enemy list, the peace of an NPC with a group, the followers allowed to attack as the hero enters combat mode | no (changed) | tree 0x441260, array |
 | Exit from combat mode: an enemy whose focus is a follower | no (changed) | RT2 reads the arrays |
 | Concealment of a group | no (changed) | 0x45EE30 walks the tree; the dead one is hidden no more since its death (R6896-3) |
@@ -39,4 +39,5 @@ Living means the array without the dead.
 | Change of place asked for a member by anybody but a script | yes | stays refused (NOT READY) |
 | Destroy of an NPC that leads somebody | yes | the link of a dead follower would name nobody |
 
-The walk over followers of followers for the readers of the direct array is [#6898](https://github.com/Simarglok/arcanum-steamwoven/issues/6898).
+The walk over followers of followers for the readers of the direct array is [#6898](https://github.com/Simarglok/arcanum-steamwoven/issues/6898). The spell side asks no array: it takes every NPC whose chain of
+leaders reaches the hero, the dead too ([#6901](https://github.com/Simarglok/arcanum-steamwoven/issues/6901)).
