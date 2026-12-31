@@ -112,7 +112,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     """) + _in("steamwoven_ui.schematics", """
     schem_rounds scroll_arrow_build slot_overlay tab_kit wide_button_kit
     """) + _in("steamwoven_ui.shared", """
-    image_archive pinned_source tone_check venv_guard
+    image_archive pinned_source registry_split tone_check venv_guard
     """) + _in("steamwoven_ui.sheet", """
     page_plate page_sockets school_align school_draw school_kit sheet_parts sheet_sockets sheet_tab_signs
     """) + _in("steamwoven_ui.strips", """

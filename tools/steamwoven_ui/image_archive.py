@@ -14,7 +14,10 @@ A pipeline file that stays where the batch pipeline wrote it (outbox, codex-work
 A `retask` that was stopped or failed part way is completed by running the same command again (ARC-DEV-3653).
 `replaced` notes on an accepted (`final`) picture that a later task's accepted picture took its place in the shared kit; the row stays
 `final` (ARC-UI-6090). `close` closes a row whose registered bytes are gone for good, with the reason (ARC-UI-5952).
-Parallel sessions share the registry: its writers (`add`, `mark`, `replaced`, `scan`, `pipeline`, `remove`, `retask`, `forget`, `close`, `quarantine`) take turns
+`split` (ARC-DEV-6952) puts the rows of quarantined and closed files, the history, into `registry-history.jsonl` beside the rows of the other
+files, `registry-files.jsonl`; a write that changes no history leaves that file alone. `registry.jsonl` then holds only a text that says so: a
+tool older than the split cannot read it and stops before it changes anything. A registry that is not split works as before.
+Parallel sessions share the registry: its writers (`add`, `mark`, `replaced`, `scan`, `pipeline`, `remove`, `retask`, `forget`, `close`, `quarantine`, `split`) take turns
 (`registry.lock`), and a write applies only what its session added, changed or removed to the rows on disk, where
 another session's newer status stays (ARC-DEV-3439).
 
@@ -33,6 +36,7 @@ another session's newer status stays (ARC-DEV-3439).
     image_archive.py show ARC-UI-3040 composite/A.png    # open a saved image as an Orca tab of the main checkout's workspace
     image_archive.py index [TASK]                    # counts per task, kind and status
     image_archive.py quarantine                      # note the rows whose files `./arcanum local-sweep` moved to local/trash/, clear those that are back
+    image_archive.py split [--apply]                 # history rows into a file of their own; without --apply it only counts
     image_archive.py verify                          # every row's file exists and still has its hash; a noted move is counted, not missing
 """
 from __future__ import annotations
@@ -65,6 +69,15 @@ TASK_RE = re.compile(r"(ARC-[A-Z]+-\d+(?:-[A-Za-z0-9]+)?|_unsorted/(?!\.+$)[A-Za
 FINAL_DIR = "final"
 SUPERSEDED_DIR = "superseded"
 REGISTRY_NAME = "registry.jsonl"
+FILES_NAME = "registry-files.jsonl"  # of a split registry: the rows of files that exist (every row that is no history)
+HISTORY_NAME = "registry-history.jsonl"  # of a split registry: the rows of quarantined and closed files
+PENDING_NAME = "registry-pending.json"  # of a split registry: a write that changes both files, until both are written
+SPLIT_MARK = "The image registry is split into two files (ARC-DEV-6952)"  # `registry.jsonl` starts with it; no JSON, so an older tool stops
+SPLIT_TEXT = f"""{SPLIT_MARK}.
+{FILES_NAME}: the rows of files that exist. {HISTORY_NAME}: the rows of quarantined and closed files.
+A tool that stops at this file is older than the split: merge a fresh origin/main into its working copy.
+Do not delete or change this file; tools/steamwoven_ui/image_archive.py is the only writer.
+"""
 SCAN_NOTE = "found in the folder by scan"
 MOVING = "retask_moving"  # basis key of a row whose move started: the task and path `retask` is taking its file to
 PIPELINE_FOLDERS = ("masters", "outbox", "codex-work")  # under local/steamwoven-ui: images registered where they are
@@ -157,12 +170,126 @@ def writing(root: Path | None = None):
             registry._write()
 
 
+def is_quarantined(row: dict) -> bool:
+    """The row notes a move of the content it stands for (a new file under the same name is another content)."""
+    note = row.get(QUARANTINED)
+    return bool(note) and note["sha256"] == row["sha256"]
+
+
+def is_history(row: dict) -> bool:
+    """The row's file went to the quarantine or its bytes are gone: a split registry keeps it in the history."""
+    return is_quarantined(row) or bool(row.get(CLOSED))
+
+
+def has_registry(root: Path) -> bool:
+    """There is a registry, readable or not."""
+    return any(os.path.lexists(root / name) for name in (REGISTRY_NAME, FILES_NAME, HISTORY_NAME))
+
+
+def _parse(text: str) -> list[dict]:
+    return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+
+def _body(rows) -> str:
+    return "".join(json.dumps(row, sort_keys=True, ensure_ascii=False) + "\n" for row in sorted(rows, key=Registry.key))
+
+
+def _replace_file(path: Path, body: str | bytes) -> None:
+    """`path` holds all of `body` or, after a stop, what it held before."""
+    part = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        with part.open("wb") as out:
+            out.write(body.encode("utf-8") if isinstance(body, str) else body)
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(part, path)
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def _is_split(root: Path) -> bool:
+    """`registry.jsonl` holds the text of a split registry. Without it the two files are no registry and nobody may start a new one."""
+    try:
+        with (root / REGISTRY_NAME).open("rb") as registry:
+            return registry.read(len(SPLIT_MARK)) == SPLIT_MARK.encode()
+    except FileNotFoundError:
+        left = [name for name in (FILES_NAME, HISTORY_NAME) if (root / name).exists()]
+        if left:
+            raise ValueError(f"{root / REGISTRY_NAME} is gone, but {' and '.join(left)} are there: put the file back that says the registry is split") from None
+        return False
+
+
+class Stored(NamedTuple):
+    rows: list[dict]
+    split: bool = False
+    history: frozenset[tuple[str, str, str]] = frozenset()  # the keys of the rows that the history file holds
+    pending: bool = False  # a write of both files was stopped; `rows` has what it was writing
+
+
+def _stored_now(root: Path) -> Stored | None:
+    if not _is_split(root):
+        path = root / REGISTRY_NAME
+        return Stored(_parse(path.read_text(encoding="utf-8"))) if path.is_file() else None
+    files, history = (_parse((root / name).read_text(encoding="utf-8")) for name in (FILES_NAME, HISTORY_NAME))
+    pending = None
+    with contextlib.suppress(FileNotFoundError):
+        pending = json.loads((root / PENDING_NAME).read_text(encoding="utf-8"))
+    changed = {tuple(key) for key in pending["drop"]} | {Registry.key(row) for row in pending["put"]} if pending else set()
+    rows = {Registry.key(row): row for row in pending["put"]} if pending else {}
+    for row in [*files, *history]:
+        key = Registry.key(row)
+        if key in changed:
+            continue
+        if key in rows:
+            raise ValueError(f"the split registry has two rows of {row['task']}/{row['file']}")
+        rows[key] = row
+    return Stored([rows[key] for key in sorted(rows)], True, frozenset(map(Registry.key, history)), pending is not None)
+
+
+def _signature(root: Path) -> tuple:
+    """Changes with every write: each one puts a new file in the place of the old one."""
+    found = []
+    for name in (REGISTRY_NAME, FILES_NAME, HISTORY_NAME, PENDING_NAME):
+        try:
+            st = (root / name).stat()
+            found.append((st.st_ino, st.st_size, st.st_mtime_ns))
+        except OSError:
+            found.append(None)
+    return tuple(found)
+
+
+def _stored(root: Path) -> tuple[Stored | None, tuple]:
+    """What the registry holds (None: there is none) with its signature. A reader takes no lock, so it reads again when a write came between."""
+    for _ in range(100):
+        before = _signature(root)
+        try:
+            stored = _stored_now(root)
+        except (OSError, ValueError):
+            if _signature(root) == before:
+                raise
+            continue
+        if _signature(root) == before:
+            return stored, before
+    raise ValueError(f"the registry in {root} was rewritten again and again while it was read; run the command again")
+
+
+def read_rows(root: Path) -> list[dict]:
+    """Every row of the registry, split or not, for the tools that only read it. Raises OSError, ValueError, KeyError, TypeError or
+    AttributeError when there is none or it cannot be read; never a part of the rows."""
+    stored, _ = _stored(root)
+    if stored is None:
+        raise FileNotFoundError(f"there is no {root / REGISTRY_NAME}")
+    return stored.rows
+
+
 class Registry:
-    """The rows of `registry.jsonl`, keyed by (location, task, file)."""
+    """The rows of the registry, keyed by (location, task, file); of a split one the rows of both files."""
 
     def __init__(self, root: Path | None = None) -> None:
         self.root = root or archive_root()
         self.path = self.root / REGISTRY_NAME
+        self.seen: tuple = ()  # the registry's signature when it was last read or written
+        self.stored: Stored | None = None  # and where its rows lay
         self.loaded = self._read() or {}  # the rows as last read or written: what this session changed is the difference
         self.rows: dict[tuple[str, str, str], dict] = copy.deepcopy(self.loaded)
         self.put_keys: set[tuple[str, str, str]] = set()  # written by `put`, ours even when equal to the loaded row
@@ -170,10 +297,9 @@ class Registry:
 
     def _read(self) -> dict[tuple[str, str, str], dict] | None:
         """The rows on disk; None when there is no registry file."""
-        if not self.path.is_file():
-            return None
-        rows = (json.loads(line) for line in self.path.read_text(encoding="utf-8").splitlines() if line.strip())
-        return {self.key(row): row for row in rows}
+        stored, self.seen = _stored(self.root)
+        self.stored = stored and stored._replace(rows=[])
+        return None if stored is None else {self.key(row): row for row in stored.rows}
 
     @staticmethod
     def key(row: dict) -> tuple[str, str, str]:
@@ -230,12 +356,15 @@ class Registry:
         """Apply this session's changes to the rows on disk. Only `writing()` calls it, under the lock; there is no
         public save, so no caller can write unlocked from a stale load (ARC-DEV-3500)."""
         self.root.mkdir(parents=True, exist_ok=True)
-        disk = self._read()
-        merged = self._merged(self.loaded if disk is None else disk)
-        body = "".join(json.dumps(r, sort_keys=True, ensure_ascii=False) + "\n" for _, r in sorted(merged.items()))
-        tmp = self.path.with_name(f"{REGISTRY_NAME}.{os.getpid()}.tmp")
-        tmp.write_text(body, encoding="utf-8")
-        os.replace(tmp, self.path)
+        disk = self.loaded if _signature(self.root) == self.seen else self._read()  # unchanged since: the loaded rows are the ones on disk
+        disk = self.loaded if disk is None else disk
+        merged = self._merged(disk)
+        if self.stored is not None and self.stored.split:
+            self._write_split(disk, merged)
+        else:
+            _replace_file(self.path, _body(merged.values()))
+            self.stored = Stored([])
+        self.seen = _signature(self.root)
         for key in [k for k in self.rows if k not in merged]:
             del self.rows[key]
         for key, row in merged.items():
@@ -246,6 +375,117 @@ class Registry:
         self.loaded = copy.deepcopy(self.rows)
         self.put_keys.clear()
         self.removed.clear()
+
+    def _write_split(self, disk: dict, merged: dict) -> None:
+        """Write the file or files whose rows changed. When both do, `registry-pending.json` holds the change until both are written:
+        a reader sees all of it or nothing, and the next write finishes a stopped one."""
+        if self.stored.pending:
+            _write_both(self.root, disk)
+        history = {key for key, row in merged.items() if is_history(row)}
+        changed = {key for key in disk.keys() | merged.keys() if disk.get(key) != merged.get(key)}
+        lay = {key for key, row in disk.items() if is_history(row)} if self.stored.pending else self.stored.history
+        moved = history ^ lay
+        touched = changed | moved
+        in_history = bool(moved) or any(key in history for key in changed)
+        in_files = bool(moved) or any(key in merged and key not in history or key in disk and not is_history(disk[key]) for key in changed)
+        if in_history and in_files:
+            pending = {"put": [merged[key] for key in sorted(touched) if key in merged], "drop": [list(key) for key in sorted(touched) if key not in merged]}
+            _replace_file(self.root / PENDING_NAME, json.dumps(pending, ensure_ascii=False))
+            _write_both(self.root, merged)
+        elif in_history or in_files:
+            _replace_file(self.root / (HISTORY_NAME if in_history else FILES_NAME), _body(row for key, row in merged.items() if (key in history) == in_history))
+        self.stored = Stored([], True, frozenset(history))
+
+
+def _write_both(root: Path, rows: dict[tuple[str, str, str], dict]) -> None:
+    """Write both files of a split registry, whose pending change is then done."""
+    _replace_file(root / FILES_NAME, _body(row for row in rows.values() if not is_history(row)))
+    _replace_file(root / HISTORY_NAME, _body(row for row in rows.values() if is_history(row)))
+    (root / PENDING_NAME).unlink(missing_ok=True)
+
+
+# ------------------------------------------------------- the split (ARC-DEV-6952)
+
+class SplitReport(NamedTuple):
+    before: list[dict]
+    files: list[dict]
+    history: list[dict]
+    done: bool  # the registry was split before this run
+    copy: Path | None = None  # the old registry, kept
+    aside: tuple[Path, ...] = ()  # files of an earlier split that hold rows the registry lacks
+
+
+def _spare(path: Path) -> Path:
+    """`path`, or the first numbered name beside it that nothing has."""
+    found, n = path, 1
+    while os.path.lexists(found):
+        n += 1
+        found = path.with_name(f"{path.stem}-{n}{path.suffix}")
+    return found
+
+
+def _keep_copy(root: Path, body: bytes) -> Path:
+    """The old registry in `registry-backups/` beside the archive; the copy a stopped run left is used again. Never overwrites a file."""
+    path = root.parent / "registry-backups/registry.before-split.jsonl"
+    path.parent.mkdir(exist_ok=True)
+    for held in sorted(path.parent.glob(f"{path.stem}*{path.suffix}")):
+        if held.is_file() and held.read_bytes() == body:
+            return held
+    path = _spare(path)
+    _replace_file(path, body)
+    if path.read_bytes() != body:
+        raise ValueError(f"{path} is not the registry it was copied from; nothing is split")
+    return path
+
+
+def _set_aside(root: Path, keys: set[tuple[str, str, str]]) -> list[Path]:
+    """Rename the files of an earlier split that hold more than the registry does; those a stopped run left are written again."""
+    aside = []
+    for name in (FILES_NAME, HISTORY_NAME, PENDING_NAME):
+        path = root / name
+        if not os.path.lexists(path):
+            continue
+        try:
+            spare = name != PENDING_NAME and {Registry.key(row) for row in _parse(path.read_text(encoding="utf-8"))} <= keys
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            spare = False
+        if not spare:
+            target = _spare(path.with_name(f"{path.stem}.left{path.suffix}"))
+            os.rename(path, target)
+            aside.append(target)
+    return aside
+
+
+def split(root: Path, *, apply: bool = False) -> SplitReport:
+    """Split the registry of `root`; without `apply` only read it. The lock is held for the whole step. `registry.jsonl` stays the
+    registry until both files are written, read back and equal to it; then the text takes its place in one step. A run
+    stopped before that is done again from the start, one stopped after it finds the split done."""
+    with _lock(root) if apply else contextlib.nullcontext():
+        stored, _ = _stored(root)
+        if stored is None:
+            raise ValueError(f"there is no registry in {root}")
+        rows = {Registry.key(row): row for row in stored.rows}
+        if len(rows) != len(stored.rows):
+            raise ValueError(f"the registry has {len(stored.rows) - len(rows)} rows of a file that has another row; nothing is split")
+        files, history = ([row for row in stored.rows if is_history(row) == past] for past in (False, True))
+        if stored.split or not apply:
+            if stored.pending and apply:
+                _write_both(root, rows)
+            return SplitReport(stored.rows, files, history, stored.split)
+        body = (root / REGISTRY_NAME).read_bytes()
+        if _parse(body.decode("utf-8")) != stored.rows:
+            raise ValueError("the registry changed while it was read; nothing is split")
+        kept = _keep_copy(root, body)
+        aside = _set_aside(root, set(rows))
+        _write_both(root, rows)
+        files, history = (_parse((root / name).read_text(encoding="utf-8")) for name in (FILES_NAME, HISTORY_NAME))
+        after = {Registry.key(row): row for row in [*files, *history]}
+        if after != rows or len(files) + len(history) != len(rows):
+            raise ValueError("the two files do not hold the rows of the registry; it stays as it was")
+        if (root / REGISTRY_NAME).read_bytes() != body:
+            raise ValueError("the registry was changed by a tool that takes no lock; it stays as it is")
+        _replace_file(root / REGISTRY_NAME, SPLIT_TEXT)
+        return SplitReport(stored.rows, files, history, False, kept, tuple(aside))
 
 
 def _row(task, rel, kind, status, sources, digest, size_bytes, size, mtime, note, basis, location="archive"):
@@ -275,6 +515,8 @@ def add_file(registry: Registry, task: str, src: Path, *, kind: str, status: str
             clone_copy(src, stored)
         if existing.get(CLOSED):  # its bytes are back
             existing[CLOSED] = None
+        if existing.get(QUARANTINED):
+            existing[QUARANTINED] = None
         if kind != "unknown" and existing["kind"] == "unknown":
             existing["kind"] = kind
         if status != "unknown":
@@ -835,12 +1077,6 @@ class BeforeMoves(NamedTuple):
     trashed: frozenset[str] = frozenset()  # the destinations that earlier moves hold
 
 
-def is_quarantined(row: dict) -> bool:
-    """The row notes a move of the content it stands for (a new file under the same name is another content)."""
-    note = row.get(QUARANTINED)
-    return bool(note) and note["sha256"] == row["sha256"]
-
-
 def _trash_moves(local: Path) -> dict[str, list[tuple[Path, str, str]]]:
     """The moves of the sweep's manifest: old path (the disk ignores case) -> (new path, its name in the manifest, date)."""
     path = local / TRASH_MANIFEST
@@ -1151,6 +1387,38 @@ def cmd_quarantine(args) -> int:
     return 0
 
 
+def _count(rows: list[dict], *keys: str) -> dict[tuple, int]:
+    counts: dict[tuple, int] = {}
+    for row in rows:
+        key = tuple(row.get(k, "archive") for k in keys)
+        counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
+def cmd_split(args) -> int:
+    root = archive_root()
+    report = split(root, apply=args.apply)
+    after = [*report.files, *report.history]
+    print(f"{'location':9} {'status':12} {'before':>7} {'files':>7} {'history':>8} {'after':>7}")
+    parts = [_count(rows, "location", "status") for rows in (report.before, report.files, report.history, after)]
+    for key in sorted(parts[0].keys() | parts[3].keys()):
+        before, files, history, total = (part.get(key, 0) for part in parts)
+        print(f"{key[0]:9} {key[1]:12} {before:7} {files:7} {history:8} {total:7}" + ("" if before == total else "  DIFFERS"))
+    print(f"{'all':22} {len(report.before):7} {len(report.files):7} {len(report.history):8} {len(after):7}")
+    tasks, now = (_count(rows, "task", "status") for rows in (report.before, after))
+    differ = sorted({key[0] for key in tasks.keys() | now.keys() if tasks.get(key) != now.get(key)})
+    print(f"tasks: {len({key[0] for key in tasks})} compared by status, {len(differ)} differ" + (f": {', '.join(differ)}" if differ else ""))
+    if report.copy:
+        print(f"the old registry is kept: {report.copy}")
+    for path in report.aside:
+        print(f"set aside, it holds rows the registry lacks: {path}")
+    for path in sorted(root.glob(f"{REGISTRY_NAME}.bak*")):
+        print(f"old copy no tool reads, the owner decides: {path.name}  {path.stat().st_size} bytes")
+    state = "was split before" if report.done else "done" if args.apply else "dry run, nothing is changed (--apply splits)"
+    print(f"split: {state}")
+    return 1 if differ else 0
+
+
 def cmd_verify(args) -> int:
     reg = Registry()
     bad = moved = closed = 0
@@ -1252,6 +1520,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--status", choices=PIPELINE_STATUSES, help="status of every new row (default: from the folder and the fit records)")
     s.add_argument("--note", default="")
     s.set_defaults(func=cmd_pipeline)
+    s = sub.add_parser("split", help="put the rows of quarantined and closed files into a history file of their own; without --apply only count")
+    s.add_argument("--apply", action="store_true", help="split; run it again after a stop")
+    s.set_defaults(func=cmd_split)
     s = sub.add_parser("verify", help="every registered file exists and has its hash")
     s.set_defaults(func=cmd_verify)
     return p
