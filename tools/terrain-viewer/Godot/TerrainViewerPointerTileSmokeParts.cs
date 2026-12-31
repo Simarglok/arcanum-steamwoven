@@ -63,7 +63,7 @@ public partial class ViewerToolsApp
     private async Task<string> WallPictureAsync(Action<bool, string> require)
     {
         var index = HoverIndex()!;
-        int points = 0, behind = 0, presses = 0;
+        int walls = 0, points = 0, behind = 0, presses = 0;
         require(!HeroInCombatMode, "the stage starts out of combat mode");
         ToggleCombatMode();
         try
@@ -72,15 +72,16 @@ public partial class ViewerToolsApp
             foreach (var body in index.Bodies.Where(body => body.Identity is { } id && index.Row(id).Type == AreaHoverIndex.WallType).Take(60).ToArray())
             {
                 if (behind > 0 && presses > 0) break;
+                walls++;
                 _camera!.ResetWorld(new(body.Destination.X + body.Destination.Width / 2d, body.Destination.Y + body.Destination.Height / 2d), WorldViewport, 1);
                 HoverAtForSelfTest(null);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 if (_spellCastMap is not { } map || _worldActor.Session is not AreaGridSession grid) continue;
-                var from = _canvas!.GetGlobalTransformWithCanvas() * new Vector2((float)body.Destination.X, (float)body.Destination.Y);
+                var toScreen = _canvas!.GetGlobalTransformWithCanvas();
                 for (var y = 2; y < body.Destination.Height; y += 8)
                     for (var x = 2; x < body.Destination.Width; x += 8)
                     {
-                        var p = from + new Vector2(x, y);
+                        var p = toScreen * new Vector2((float)body.Destination.X + x, (float)body.Destination.Y + y);
                         if (_hud!.Rect.HasPoint(p) || !GetViewport().GetVisibleRect().Grow(-170).HasPoint(p) || AreaObjectAtScreen(p, mask: 0) != body.Identity || CellUnder(p) is not { } cell) continue;
                         points++;
                         var tile = grid.Chart.ToWorld(cell);
@@ -90,6 +91,7 @@ public partial class ViewerToolsApp
                         require(pressed is null || pressed != body.Identity && listed.Contains(pressed), $"the picture of a wall at {p} over tile {cell} names {pressed}, the tile holds {string.Join(",", listed)}");
                         if (pressed is not null) behind++;
                         if (presses > 0 || listed.Length > 0) continue;
+                        for (var settle = 0; settle < 10 && !WorldClickInputOpen; settle++) AreaSmokeFrame();
                         _worldRouteClick = "none";
                         _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = p, GlobalPosition = p, AltPressed = true });
                         _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = p, GlobalPosition = p, AltPressed = true });
@@ -99,10 +101,13 @@ public partial class ViewerToolsApp
                     }
             }
         }
-        finally { CancelAreaAttack(null); if (HeroInCombatMode) ToggleCombatMode(); HoverAtForSelfTest(null); }
-        // The generated wilderness has no wall.
-        require(points == 0 || presses > 0, $"an Alt press on a wall over an empty tile was made: wall points {points}");
-        return $"points={points} things-behind={behind} alt-presses={presses}";
+        finally
+        {
+            CancelAreaAttack(null); if (HeroInCombatMode) ToggleCombatMode();
+            HoverAtForSelfTest(null); _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom);
+        }
+        require(presses > 0 && behind > 0, $"a wall with an empty tile under the pointer and one with a thing on it were in view: walls {walls}, points {points}, presses {presses}, things behind {behind}");
+        return $"walls={walls} points={points} things-behind={behind} alt-presses={presses}";
     }
 
     private CellCoord? CellUnder(Vector2 screen)

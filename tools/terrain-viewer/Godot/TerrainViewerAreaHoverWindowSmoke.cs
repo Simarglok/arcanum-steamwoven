@@ -303,7 +303,6 @@ public partial class ViewerToolsApp
             var through = area.Plan.Commands.FirstOrDefault(c => c.Identity is { } id && index.Contains(id) && AreaHoverIndex.ClickThrough(index.Row(id)));
             Require(through is null || index.Bodies.All(c => c.Identity != through.Identity), "click-through bodies are not pickable");
             GD.Print($"ARC-INPUT-6271 native-smoke pointer-tile {await PointerTileAsync(Require)}");
-            GD.Print($"ARC-COMBAT-6835 native-smoke wall-picture {await WallPictureAsync(Require)}");
             GD.Print($"ARC-UI-057 native-smoke hover-window PASS map={_readyMapName} {string.Join(" ", seen)} click-through={(through is null ? "none" : "skipped")} ring={ringSeen} {portraitSeen} {groundSeen}");
         }
         finally
