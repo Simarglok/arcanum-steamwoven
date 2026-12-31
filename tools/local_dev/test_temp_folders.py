@@ -12,6 +12,7 @@ import unittest
 from unittest import mock
 
 from tools.local_dev import focus_guard, own_home, run_tests, smoke, temp_folders
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
 OLD = 3 * 86400
@@ -101,7 +102,7 @@ class MakerTests(TempCase):
         with child.stdout:
             self.assertEqual(child.stdout.readline(), "ready\n")
             child.send_signal(number)
-            return child.wait(30)
+            return child.wait(HANG_GUARD_SECONDS)
 
     def test_a_stopped_run_removes_its_folder_and_a_killed_ones_goes_with_the_next(self) -> None:
         body = ("import time\nfrom tools.local_dev import temp_folders as t\n"

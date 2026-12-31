@@ -13,6 +13,7 @@ import unittest
 import unittest.mock
 
 from tools.local_dev import crash_report, run_log, run_queue
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
 STARTED, ENDED = 1_800_000_000.0, 1_800_000_010.0
@@ -111,7 +112,7 @@ class WrapperTests(unittest.TestCase):
             environment.pop("ARCANUM_QUEUE_TICKET", None)
             result = subprocess.run([sys.executable, "-B", str(REPO / "arcanum"), "run", "--kind", "headless",
                                      "--start-within", "0", "--", sys.executable, "-c", code],
-                                    capture_output=True, text=True, env=environment, timeout=60)
+                                    capture_output=True, text=True, env=environment, timeout=HANG_GUARD_SECONDS)
             lines = result.stdout.splitlines()
             self.assertTrue(lines[0].startswith("FAIL exit=134 "), result.stdout + result.stderr)
             self.assertTrue(lines[-1].startswith("crash report: "), lines)
@@ -130,7 +131,7 @@ class WrapperTests(unittest.TestCase):
                            run_queue.SLEEP_WATCH_ENV: "0"}
             environment.pop("ARCANUM_QUEUE_TICKET", None)
             result = subprocess.run([sys.executable, "-B", "-c", caller], capture_output=True, text=True,
-                                    env=environment, timeout=60)
+                                    env=environment, timeout=HANG_GUARD_SECONDS)
             self.assertIn("FAIL exit=134 ", result.stdout, result.stderr)
             self.assertNotIn("NEXT STEP", result.stdout)
             self.assertIn("KeyboardInterrupt", result.stderr)

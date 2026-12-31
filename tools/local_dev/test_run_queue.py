@@ -18,6 +18,7 @@ import unittest
 from unittest.mock import patch
 
 from tools.local_dev import run_queue, sleep_state
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
 ARCANUM = REPO / "arcanum"
@@ -50,7 +51,6 @@ SIGNAL_IN_QUEUE_LOCK = ("import fcntl, os, runpy, signal, sys; sys.path.insert(0
                         "            and getattr(signal.getsignal(signal.SIGTERM), '__name__', '') == 'stop'):\n"
                         "        fired.append(fd); signal.raise_signal(signal.SIGTERM)\n"
                         "fcntl.flock = patched; sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')")
-HANG_GUARD_SECONDS = 60.0  # how long a test waits for something that must happen before it fails: a guard, not a measure
 
 
 def ticket(seq: int, kind: str, started: bool = False, priority: int = run_queue.NORMAL, at: float | None = None,
@@ -585,7 +585,7 @@ class OwnerCapTests(unittest.TestCase):
         environment = {**os.environ}
         def run(*args: str) -> subprocess.CompletedProcess:
             return subprocess.run([sys.executable, "-B", str(ARCANUM), "queue", *args], capture_output=True, text=True,
-                                  env=environment, cwd=REPO, timeout=60)
+                                  env=environment, cwd=REPO, timeout=HANG_GUARD_SECONDS)
         done = run("--set-lanes", "1", "--set-max-load", "12")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads((run_queue.folder() / run_queue.SETTINGS_FILE).read_text()), {"maxLoad": 12.0, "shortLanes": 1})
@@ -1043,7 +1043,7 @@ class GameDetectionTests(unittest.TestCase):
         os.environ[run_queue.GAME_ROOTS_ENV] = str(self.root / "game")
         self.start_game()
         done = subprocess.run([sys.executable, "-B", str(ARCANUM), "queue", "--not-playing"], capture_output=True, text=True,
-                              cwd=REPO, timeout=60)
+                              cwd=REPO, timeout=HANG_GUARD_SECONDS)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("was not playing", done.stdout)
         self.assertIn("the packaged game is running: window and solo runs still wait until it quits", done.stdout)
@@ -1319,12 +1319,12 @@ class OwnTemporaryTests(unittest.TestCase):
         code = self.LEAVE + "; import time; time.sleep(60)"
         wrapper = subprocess.Popen([sys.executable, "-B", "-c", self.WRAP, "dotnet", "-c", code, str(self.note)], cwd=REPO, stdout=subprocess.DEVNULL)
         self.addCleanup(wrapper.kill)
-        deadline = time.time() + 30
+        deadline = time.time() + HANG_GUARD_SECONDS
         while not self.note.exists() and time.time() < deadline:
             time.sleep(0.05)
         self.assertEqual(len(os.listdir(self.base)), 1)
         wrapper.terminate()
-        self.assertEqual(wrapper.wait(40), 128 + signal.SIGTERM)
+        self.assertEqual(wrapper.wait(HANG_GUARD_SECONDS), 128 + signal.SIGTERM)
         self.assertEqual(os.listdir(self.base), [])
 
     def test_a_dotnet_run_inside_another_run_has_its_own_folder_too(self) -> None:
@@ -1379,7 +1379,7 @@ class QueueRunTests(unittest.TestCase):
         stuck = []
         for process in self.processes:
             try:
-                process.wait(run_queue.KILL_GRACE_SECONDS + 30)
+                process.wait(run_queue.KILL_GRACE_SECONDS + HANG_GUARD_SECONDS)
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait()
@@ -1471,7 +1471,7 @@ class QueueRunTests(unittest.TestCase):
 
     def finish(self) -> None:
         for process in self.processes:
-            process.wait(60)
+            process.wait(HANG_GUARD_SECONDS)
 
     def test_godot_runs_start_one_at_a_time_in_arrival_order(self) -> None:
         self.held("window", "a")  # held until the others are queued: a fixed length ran out on a loaded Mac (ARC-DEV-2254)
@@ -2065,7 +2065,7 @@ class QueueRunTests(unittest.TestCase):
         self.started("b")  # beside a, held until released
         self.queued("window", "c", 0.2, cwd=self.folder("c"))
         self.queued("window", "heavy", 0.2, cwd=self.folder("d"), estimate=500.0)
-        self.until(lambda: "end heavy " in self.log.read_text(), 60.0)  # the heavy lane runs while a and b hold both short places
+        self.until(lambda: "end heavy " in self.log.read_text())  # the heavy lane runs while a and b hold both short places
         self.assertNotIn("start c ", self.log.read_text())
         self.release()
         self.finish()
@@ -2310,7 +2310,7 @@ class QueueRunTests(unittest.TestCase):
     def test_the_command_turns_the_mode_on_and_off_and_refuses_bad_combinations(self) -> None:
         def run(*args: str) -> subprocess.CompletedProcess:
             return subprocess.run([sys.executable, "-B", str(ARCANUM), "queue", *args], capture_output=True, text=True,
-                                  cwd=REPO, timeout=60)
+                                  cwd=REPO, timeout=HANG_GUARD_SECONDS)
         try:
             asked = time.time()
             on = run("--playing", "--for", "30m")
@@ -2342,7 +2342,7 @@ class QueueRunTests(unittest.TestCase):
         run_queue.set_playing(True, 60.0, "test")
         try:
             done = subprocess.run([sys.executable, "-B", str(ARCANUM), "queue", "--wait"], capture_output=True, text=True,
-                                  cwd=REPO, timeout=60)
+                                  cwd=REPO, timeout=HANG_GUARD_SECONDS)
             self.assertEqual((done.returncode, done.stdout.strip()), (0, "queue empty"))
         finally:
             run_queue.set_playing(False)
@@ -2377,7 +2377,7 @@ class QueueRunTests(unittest.TestCase):
         seq = self.runs()[0]["seq"]
         threading.Timer(1.0, self.release).start()
         done = subprocess.run([sys.executable, "-B", str(ARCANUM), "queue", "--wait", str(seq)], capture_output=True, text=True,
-                              cwd=REPO, timeout=60)
+                              cwd=REPO, timeout=HANG_GUARD_SECONDS)
         run.wait(HANG_GUARD_SECONDS)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertTrue(done.stdout.startswith("PASS exit=0"), done.stdout)
@@ -2395,14 +2395,14 @@ class QueueRunTests(unittest.TestCase):
         self.assertIn("queue empty", out)
         self.assertEqual(self.runs(), [])
         done = subprocess.run([sys.executable, "-B", str(ARCANUM), "queue", "--all"], capture_output=True, text=True,
-                              cwd=REPO, timeout=60)
+                              cwd=REPO, timeout=HANG_GUARD_SECONDS)
         self.assertEqual((done.returncode, done.stdout.strip()), (0, "queue empty"))
 
     def test_wait_ignores_the_pause(self) -> None:
         run_queue.set_paused(True, "test")
         try:
             done = subprocess.run([sys.executable, "-B", str(ARCANUM), "queue", "--wait"], capture_output=True, text=True,
-                                  cwd=REPO, timeout=60)
+                                  cwd=REPO, timeout=HANG_GUARD_SECONDS)
             self.assertEqual((done.returncode, done.stdout.strip()), (0, "queue empty"))
         finally:
             run_queue.set_paused(False)
@@ -2411,7 +2411,7 @@ class QueueRunTests(unittest.TestCase):
         run = self.held("window", "slow")
         seq = self.runs()[0]["seq"]
         done = subprocess.run([sys.executable, "-B", str(ARCANUM), "queue", "--wait", str(seq), "--timeout", "0.01"],
-                              capture_output=True, text=True, cwd=REPO, timeout=60)
+                              capture_output=True, text=True, cwd=REPO, timeout=HANG_GUARD_SECONDS)
         self.assertEqual(done.returncode, run_queue.WAIT_TIMEOUT_EXIT, done.stdout + done.stderr)
         self.assertIn("TIMEOUT", done.stdout)
         self.assertNotIn(done.returncode, (0, run_queue.TIMEOUT_EXIT, run_queue.WAIT_UNKNOWN_EXIT))
@@ -2423,7 +2423,7 @@ class QueueRunTests(unittest.TestCase):
     def test_wait_for_an_unknown_run_and_bad_arguments(self) -> None:
         def run(*args: str) -> subprocess.CompletedProcess:
             return subprocess.run([sys.executable, "-B", str(ARCANUM), "queue", *args], capture_output=True, text=True,
-                                  cwd=REPO, timeout=60)
+                                  cwd=REPO, timeout=HANG_GUARD_SECONDS)
         self.assertEqual(run("--wait", "424242").returncode, run_queue.WAIT_UNKNOWN_EXIT)
         self.assertNotEqual(run("--wait", "abc").returncode, 0)
         self.assertNotEqual(run("--wait", "0").returncode, 0)

@@ -18,6 +18,7 @@ import unittest
 from unittest.mock import patch
 
 from tools.local_dev import run_queue, smoke, smoke_pair
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 LONG = run_queue.HEAVY_SECONDS + 30
 
@@ -327,7 +328,7 @@ class PairRunTests(QueueCase):
         self.until(lambda: len(self.events()) == 2, "two steps to run")
         return child
 
-    def until(self, done, what: str, seconds: float = 40.0) -> None:
+    def until(self, done, what: str, seconds: float = HANG_GUARD_SECONDS) -> None:
         limit = time.monotonic() + seconds
         while not done():
             self.assertLess(time.monotonic(), limit, f"waited too long for {what}")
@@ -341,7 +342,7 @@ class PairRunTests(QueueCase):
         child = self.driver()
         pids = [item["childPid"] for item in self.live()]
         child.send_signal(signal.SIGTERM)
-        out, _ = child.communicate(timeout=40)
+        out, _ = child.communicate(timeout=HANG_GUARD_SECONDS)
         self.assertEqual(child.returncode, 128 + signal.SIGTERM, out)
         self.assertEqual(self.live(), [])
         for pid in pids:
