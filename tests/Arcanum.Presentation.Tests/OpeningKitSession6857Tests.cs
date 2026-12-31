@@ -11,8 +11,8 @@ using static Arcanum.Presentation.Tests.AreaNewCharacterTests;
 
 namespace Arcanum.Presentation.Tests;
 
-/// <summary>ARC-WORLD-6857 (FR-CHAR-007, ledger OS4, AM1–AM3): a background's ammunition is one pile of its prototype in the opening kit, and
-/// the session of the kit holds its units, also after a save.</summary>
+/// <summary>A background's ammunition is one pile of its prototype in the opening kit, and the session of the kit holds its units, also after a
+/// save (FR-CHAR-007, ledger OS4, AM1–AM3; ARC-WORLD-6857).</summary>
 [TestClass]
 public sealed class OpeningKitSession6857Tests
 {

@@ -5,8 +5,8 @@ using static Arcanum.Session.Tests.SessionFixtures;
 
 namespace Arcanum.Session.Tests;
 
-// ARC-WORLD-6857 (ledger OS4, AM1): a new character's background gives ammunition, so a starting kit holds a pile with its units, which
-// lives on like any other pile the hero has. Entities, prototypes and numbers are invented.
+// A new character's background gives ammunition, so a starting kit holds a pile with its units, which lives on like any other pile the hero
+// has (ledger OS4, AM1; ARC-WORLD-6857). Entities, prototypes and numbers are invented.
 [TestClass]
 public sealed class HeroKitAmmunitionTests
 {
