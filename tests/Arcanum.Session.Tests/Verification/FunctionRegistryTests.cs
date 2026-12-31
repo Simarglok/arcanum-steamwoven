@@ -196,7 +196,7 @@ public sealed partial class FunctionRegistryTests
             Assert.IsFalse(names.Refuses("page.md", line), line);
         Assert.IsFalse(names.Refuses(names.AllowedFile, $"`{Short}:2` and `{Short}:2`"));
         Assert.IsTrue(names.Refuses(names.AllowedFile, $"`{Short}:2` and {Short}"));
-        StringAssert.Contains(File.ReadAllText(Path.Combine(Root(), "tools", "docs_check.py")), Path.GetFileName(ReconstructionNames.File), "docs_check.py no longer reads the shared list");
+        StringAssert.Contains(File.ReadAllText(Path.Combine(Root(), "tools", "docs_check.py")), $"\"{Path.GetFileName(ReconstructionNames.File)}\"", "docs_check.py no longer reads the shared list");
     }
 
     private static IEnumerable<string> TrackedFiles(string root, string[] paths)
