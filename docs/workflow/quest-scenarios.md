@@ -498,3 +498,8 @@ The kit wires what these need and the viewer shares: a script's cast (`WorldAsse
 
 The kit answers the dialog's hero-down and combat-mode questions from the session (`QuestDialogLive`), names the talk partner to the AI host and hands the healer replies the AI host. Click facts for a body and for a dead speaker are the shared `AreaHeroClickFacts`; `QuestWorld.ClickBody` is the viewer's click on a picked body. The greeting's bubble over a corpse is drawing (`TextBubblesTests`).
 
+## Spirits of the story NPCs (`QuestScenarioStorySpiritsRealDataTests`, ARC-SCRIPT-6924)
+
+The called spirits of 18 town and story NPCs, each at its stage of the story: first line, every reply on the way with what it changes, second call. The table is in the [ledger](../research/ledger/ARC-SCRIPT-6924.md). `CalledSpiritScene` (tests) is the hero beside one
+NPC over [`QuestAfterDeath`](#parts-srcarcanumpresentationscenario-godot-free): `Talk` is a real click on the body, `Say` gives `reply>node [changes]`, where the changes are the difference of the session, so an effect nobody expected fails too. For these scenes the kit opens the talk a deferred
+script call asks for and stops a spell by a script (action 130), as the viewer does.

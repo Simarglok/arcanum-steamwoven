@@ -163,7 +163,8 @@ public sealed partial class QuestWorld : IDisposable
         var worldMap = AreaWorldMap.LoadData(module);
         var entry = MapList.Read(stack).ByRuntime(area.Snapshot.RuntimeMap);
         var mapArea = entry is null ? ((int, bool)?)null : (entry.Area, MapList.Read(stack).OfType(MapListType.Start)?.Runtime == entry.Runtime);
-        var events = new AreaEventWorld(() => current.Value!.Combat, () => current.Value!.Talk, ai: () => current.Value?._ai, encounter: () => current.Value?._encounterHost);
+        var events = new AreaEventWorld(() => current.Value!.Combat, () => current.Value!.Talk, ai: () => current.Value?._ai, encounter: () => current.Value?._encounterHost,
+            callDialog: asked => current.Value!.Dialog.Flow.AskTalk(asked)); // the talk of a deferred call, as the viewer's
         // The tile scripts an AI-host mover enters run with it as the triggerer, as the viewer's StartMapTransfers wires them (ARC-SCRIPT-046): Doc Roberts' own exit tiles send him to the bank.
         var transfers = load.MapTransitions is { } transitions && load.MapDestinations is { } destinations
             ? new AreaMapTransfers(new(area.Snapshot, steps, area.Plan.Chart), transitions, destinations, load.MapTemplateScripts) : null;
@@ -257,6 +258,7 @@ public sealed partial class QuestWorld : IDisposable
                 return $"{ai.ScriptAttack(attacker, victim)}";
             },
             ScriptReaction = aiHooks.Reaction,
+            ScriptStopSpell = (obj, spell) => _ai?.ScriptStopSpell(obj, spell) ?? "no AI host",
             CanSee = aiHooks.CanSee, CanHear = aiHooks.CanHear, StandardReaction = aiHooks.StandardReaction,
             // A script's teleport of an NPC alone waits in the AI host for the next ping (PingNpcChange), as the viewer's does.
             NpcTeleportRefusal = teleport => _ai is { } ai ? ai.ScriptTeleportRefusal(teleport.Object.Code, teleport.RuntimeMap, new(teleport.X, teleport.Y)) : "no AI host",
