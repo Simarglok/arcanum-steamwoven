@@ -93,6 +93,7 @@ public partial class ViewerToolsApp
             // 3. The trap known: a fated press removes it in one revision.
             Require(session.MarkTrapSpotted(session.Version, AreaUseScriptHost.Trapped(target), host.TrapBaseline(target)!.Value, TrapObserver.Player).Disposition == GameSessionDisposition.Changed, "the spot mark");
             Require(traps.KnownTrap(target), "the hero knows the trap now");
+            HeldPressOnNoticedTrap(entity, point, traps, Require);
             Require(session.GrantHeroFatePoint(session.Version).Disposition == GameSessionDisposition.Changed, "a fate point");
             Require(session.ArmHeroFate(session.Version, FateKind.DisarmTraps).Disposition == GameSessionDisposition.Changed, "the disarm fate armed");
             ActivateHotkey(hotkey, "smoke");
@@ -123,6 +124,28 @@ public partial class ViewerToolsApp
             _worldFocused = focused; RestoreWorldTestTime(testTime);
             PublishWorldSelection();
         }
+    }
+
+    // ARC-WORLD-6823: a trap noticed while the button is held: the repeat leaves the container alone, and a new press forgets the notice. The door's side of the rule is wired to the shown map's door host.
+    private void HeldPressOnNoticedTrap(string entity, Vector2 point, AreaTraps traps, Action<bool, string> require)
+    {
+        require(_areaDoors is { HeroHoldsBack: not null, HeroKnowsTrap: not null }, "the door host asks the held press");
+        try
+        {
+            _pointerInWindow = true;
+            HeldMouseForSelfTest(true, 10_000, (point, false));
+            NoteLeftPress();
+            traps.Noticed!(entity);
+            HeldMouseForSelfTest(true, 10_251, (point, false));
+            var (repeats, revision) = (HeldMouseRepeats, _areaSession!.Version.Revision);
+            PollHeldMouse();
+            require(HeldMouseRepeats == repeats + 1 && _worldRouteClick.Contains("noticed during the hold", StringComparison.Ordinal) && _areaSession.Version.Revision == revision && !InventoryOpen,
+                $"the repeat leaves the container alone: {_worldRouteClick}");
+            NoteLeftPress();
+            require(!HeroAdapter.HeldPressStops(entity), "a new press uses it");
+            GD.Print("ARC-WORLD-6823 held press on a noticed trap: left alone");
+        }
+        finally { HeldMouseForSelfTest(null, null, null); NoteLeftRelease(); }
     }
 
     // ARC-COMBAT-1777: the hand-over step of the disarm stage (see the call). It uses a second container (the first one's trap was removed by step 3, and a removal cannot be undone): trapped and known to the hero, a following NPC of the map that

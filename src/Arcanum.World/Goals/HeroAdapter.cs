@@ -423,6 +423,21 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public bool StartInterruptRefused => Runs?.LastStartInterruptRefused ?? false;
 
+    /// <summary>The traps noticed while a button is held, which its repeats leave alone.</summary>
+    public HeldPressTraps HeldTraps { get; } = new();
+
+    public void WalkAsked(bool repeat) => HeldTraps.WalkAsked(repeat);
+
+    /// <summary>Whether a repeat of a held press leaves the thing alone because its trap was noticed during the hold.</summary>
+    public bool HeldPressStops(string entity) => _live.Session?.Rules.Navigation.HeldPressSpringsNoticedTrap != true && HeldTraps.Noticed(entity);
+
+    /// <summary>Whether the hero's walk leaves this door shut: a held button asked for it and the trap of the door was noticed during the hold.</summary>
+    public bool HeldWalkStopsAt(AreaPortal door)
+    {
+        ArgumentNullException.ThrowIfNull(door);
+        return HeldTraps.WalkRepeats && HeldPressStops(door.Entity) && Runs?.WalkRun is not null && (Ports.Doors as AreaDoorHost)?.HeroKnowsTrap?.Invoke(door) == true;
+    }
+
     public bool SetWalkTarget(CellCoord tile, bool run, bool held, bool slows)
     {
         if (Grid is not { } grid || _live.RouteOf(grid) is not { } route) return false;
