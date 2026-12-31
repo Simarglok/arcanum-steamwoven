@@ -188,6 +188,7 @@ World,AreaSheet*.cs,Character
 World,AreaShopMerchant.cs,Items
 World,AreaShopWearer.cs,Items
 World,AreaShotEndScripts.cs,Combat
+World,AreaSkillLines.cs,Skills
 World,AreaSkillsPage.cs,Character
 World,AreaSleepSpeechFilter.cs,Dialog
 World,AreaSlideScripts.cs,Movies

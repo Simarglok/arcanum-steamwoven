@@ -303,6 +303,7 @@ public partial class TerrainViewerApp
         // ARC-AI-2084 (0x4C7160 → 0x4AEE50): the guards near the portal see or hear the hero's pick, silent (mode 0: the lock opened, mode 1: it failed).
         if (result.Disposition != Arcanum.Session.GameSessionDisposition.Rejected && ObjectRowByEntity(portal.Entity) is { } portalRow)
             WitnessesOfLockPick(portal.Entity, portalRow, Arcanum.Simulation.Ai.AiSchedulerRules.Pc, result.Outcome);
+        TellSkill(AreaSkillLines.PickLock(result, hero: true));
         RefreshAreaStatus();
     }
 
