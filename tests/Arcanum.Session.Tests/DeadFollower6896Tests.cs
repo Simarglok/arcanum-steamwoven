@@ -90,8 +90,11 @@ public sealed class DeadFollower6896Tests
         owner.RunLeaderKilling("oid:rat");
         CollectionAssert.AreEqual(new[] { Virgil, Dog }, asked);
 
+        CollectionAssert.AreEqual(new[] { Virgil, Dog }, owner.QueryTransferMoveList(new()).Travelling.ToArray(), "the move list walks the array");
+
         goesOn = true;
         Kill(owner, Dog);
+        CollectionAssert.AreEqual(new[] { Dog }, owner.QueryTransferMoveList(new()).Left.ToArray());
         CollectionAssert.AreEqual(new[] { Virgil, Dog }, during);
         CollectionAssert.AreEqual(new[] { Virgil }, Living(owner));
         asked.Clear();
