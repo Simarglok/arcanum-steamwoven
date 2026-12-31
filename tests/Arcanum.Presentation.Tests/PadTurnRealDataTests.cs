@@ -69,7 +69,7 @@ public sealed class PadTurnRealDataTests
             Assert.AreEqual(at, world.HeroCell, "the place, " + what);
             var paid = charges.Where(c => c.Charge != AreaHeroCharge.Refused).ToArray();
             if (told.Payment == ActionPointChargeKind.Paid) Assert.AreEqual((told.Points - told.Left, told.Points - told.Left), (told.WayCost + (told.End == PadTurnEnd.Strikes ? told.BlowCost : 0), paid.Sum(c => c.Cost)), "the points, " + what);
-            else Assert.AreEqual(told.Walked + (told.End == PadTurnEnd.Strikes ? 1 : 0), paid.Length + Free(told, start), "the payments, " + what);
+            else Assert.AreEqual(told.Walked + (told.End == PadTurnEnd.Strikes ? 1 : 0), paid.Count(c => c.What != "use") + Free(told, start), "the payments beside those for a door on the way, " + what);
             Assert.AreEqual(told.ExertsAt is not null, paid.Any(c => c.Charge == AreaHeroCharge.Overexerted), "fatigue for points, " + what);
             if (told.Left > 0) Assert.AreEqual(starts, world.Session.QueryCombatSubturnStarts(), "his turn goes on, " + what);
             ends[told.End] = ends.GetValueOrDefault(told.End) + 1;
