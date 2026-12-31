@@ -169,9 +169,9 @@ internal static class SteamwovenKitStore
     /// <summary>ARC-UI-4215: the meta of a loaded texture that holds its kit part id.</summary>
     public static readonly StringName KitPartMeta = "arc_kit_part";
 
-    /// <summary>ARC-UI-4215: the kit part id of a texture this store loaded (or a canvas texture over one), or null.</summary>
+    /// <summary>ARC-UI-4215: the kit part id of a texture this store loaded (or a canvas texture over one, or a cell of one), or null.</summary>
     public static string? PartOf(Texture2D? texture) =>
-        texture is CanvasTexture { DiffuseTexture: { } inner } ? PartOf(inner) : texture is ImageTexture image && image.HasMeta(KitPartMeta) ? image.GetMeta(KitPartMeta).AsString() : null;
+        texture is CanvasTexture { DiffuseTexture: { } inner } ? PartOf(inner) : texture is AtlasTexture { Atlas: { } sheet } ? PartOf(sheet) : texture is ImageTexture image && image.HasMeta(KitPartMeta) ? image.GetMeta(KitPartMeta).AsString() : null;
 
     /// <summary>ARC-UI-4215: why the runtime skipped the part (its ARC-DEV-3475 line), or null.</summary>
     public static string? SkipReason(string id, SteamwovenStep step) => _skips.ReasonOf(id, step);

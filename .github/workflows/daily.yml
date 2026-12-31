@@ -1,11 +1,12 @@
 # ARC-DEV-5856: what is too long, or waits too long for a machine, for every push runs for main once a day: the .NET tests on Windows, a player's
-# system, and the tooling tests that need macOS. It counts for no merge; `./arcanum daily` names its last results
-# (docs/workflow/toolchain.md#tests-on-github-arc-dev-5855). The only workflow with a schedule.
+# system, the window of the exported Windows game (ARC-DEV-6656), and the tooling tests that need macOS. It counts for no merge; `./arcanum daily` names its last results
+# (docs/workflow/toolchain.md#tests-on-github-arc-dev-5855). The only workflow with a schedule; by hand: `gh workflow run daily.yml --ref BRANCH`.
 name: daily
 
 on:
   schedule:
     - cron: '23 2 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -66,3 +67,31 @@ jobs:
           persist-credentials: false
       - name: Tooling tests
         run: python3.14 -B tools/local_dev/run_tests.py --on daily-macos
+
+  windows-window:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Fetch Godot
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_mono_win64.zip
+          echo "a2a48473a7414c5f19fab690518caebb738c09ef9601f6bd2388676a7f53b3c0  $RUNNER_TEMP/godot.zip" | sha256sum -c -
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/templates.zip" https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_mono_export_templates.tpz
+          echo "92f8681e349ef1f90891b792da95e3b2b0bd1ed610b78018c58feb2d87e15a9d  $RUNNER_TEMP/templates.zip" | sha256sum -c -
+      - name: Export the game
+        run: python3 -B tools/local_dev/windows_export.py
+      - name: Check the window
+        run: python3 -B tools/local_dev/windows_window.py
+      - name: Keep the report and the game's logs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-window
+          path: artifacts/windows-window
+          retention-days: 14

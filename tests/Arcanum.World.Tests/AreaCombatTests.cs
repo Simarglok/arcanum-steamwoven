@@ -63,6 +63,25 @@ public sealed class AreaCombatTests
         Assert.AreEqual(3, new AreaAttackPlayer(clip, 0).Advance(1_000_000, () => true, limit: 3).Count, "a stall plays a bounded number of frames");
     }
 
+    [TestMethod]
+    public void ASwingDrawnToItsEndByALateFrameStillFiresOnAndAnAbortedOneDoesNot()
+    {
+        // The common bow: 8 frames, action frame 6.
+        var clip = new AttackClip(8, 6, 100, AttackArtWeapon.Bow);
+        var player = new AreaAttackPlayer(clip, 0);
+        player.Advance(5_000, () => true);
+        Assert.IsFalse(player.Playing);
+        Assert.IsNotNull(player.FireOnTiming);
+        player.FireOn(5_000);
+        Assert.AreEqual((3, true, 5_100L), (player.Playback.Frame, player.Playing, player.NextUpdateMs));
+        var hit = player.Advance(5_300, () => true).Single(u => u.Update.Kind == AttackUpdateKind.Hit);
+        Assert.AreEqual((5_300L, 6), (hit.AtMs, hit.Update.Playback.Frame));
+        player.Abort();
+        Assert.IsNull(player.FireOnTiming, "the target was out of reach");
+        player.FireOn(6_000);
+        Assert.IsFalse(player.Playing);
+    }
+
     private static AttackResolution Resolution(AttackOutcome outcome, AttackMissCause cause = AttackMissCause.None, bool aimed = false,
         DamagePrevention prevented = DamagePrevention.None, DamageRecipient recipient = DamageRecipient.Target) =>
         new(AttackRefusal.None, outcome, cause, HitLocation.Head, aimed, false, null, null, null, FateUse.None, false,

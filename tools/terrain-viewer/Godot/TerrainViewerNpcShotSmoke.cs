@@ -104,9 +104,11 @@ public partial class ViewerToolsApp
             Require(_audio is not null, "an audio backend, without which no sound of the strike is judged");
             bool Struck() => _npcShotStrikesForSelfTest.Any(strike => strike.Shot == first.Shot && strike.Struck == Arcanum.Simulation.Ai.AiSchedulerRules.Pc && strike.Disposition != GameSessionDisposition.Rejected);
             // The sounds of the frame of the strike alone: another NPC's blow in an earlier or later frame does not pass for the arrow's.
-            var sounded = 0;
+            var sounded = 0; var free = true;
+            // frames: steps of the stage's own clock, one an iteration; only the wait for the voices is real time
             for (var f = 0; f < 3000 && Flying(); f++)
             {
+                if (free) free = await FreeVoicesAsync(4);
                 var (before, played) = (Struck(), _cuePlays.GetValueOrDefault("npc attack"));
                 Frame();
                 if (!before && Struck()) sounded = _cuePlays.GetValueOrDefault("npc attack") - played;

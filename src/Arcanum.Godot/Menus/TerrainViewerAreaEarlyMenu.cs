@@ -213,7 +213,7 @@ public partial class TerrainViewerApp
             return;
         }
         GD.Print($"ARC-DEV-387 save's map found: {next.AreaMapName} (runtime map {resolved.RuntimeMap}) loads now");
-        _sceneFlow = flow with { Map = next.AreaMapName };
+        _sceneFlow = flow with { Map = next.AreaMapName, Places = resolved.Places };
         await LoadSceneFlowAsync(next);
     }
 

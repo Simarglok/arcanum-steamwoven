@@ -22,9 +22,25 @@ public sealed class PointerRestTests
         Assert.IsNull(rest.Take(2000), "told once");
         Assert.IsNull(rest.MovedAt, "no rest is waited for any more");
         rest.Move(3000, 1, 2);
-        Assert.AreEqual((1, 2), rest.Take(3500), "a late frame tells it all the same");
+        Assert.IsNull(rest.Take(3500), "the poll that finds the move tells no rest, however late it comes");
+        Assert.AreEqual((1, 2), rest.Take(3501), "a late frame tells it all the same");
         rest.Move(4000, 1, 2); rest.Reset();
-        Assert.IsNull(rest.Take(5000));
+        Assert.IsNull(rest.Take(5000)); Assert.IsNull(rest.Take(5001));
+    }
+
+    [TestMethod]
+    public void A_pointer_that_moves_in_every_frame_never_rests_however_slow_the_frames_are()
+    {
+        var rest = new PointerRest();
+        long now = 0;
+        for (var frame = 0; frame < 20; frame++)
+        {
+            rest.Move(now, frame, 0);
+            now += 3 * PointerRest.RestMilliseconds;
+            Assert.IsNull(rest.Take(now), $"frame {frame}");
+            now += 16;
+        }
+        Assert.AreEqual((19, 0), rest.Take(now), "the first frame without a move tells the rest");
     }
 
     [TestMethod]
@@ -47,7 +63,7 @@ public sealed class PointerRestTests
         Poll(52);
         CollectionAssert.AreEqual(new[] { 1007 }, names);
         Assert.IsFalse(log.PaneMode, "the rest gave the window to the log"); Assert.IsNull(log.Shown, "the name came before that and was dropped");
-        rest.Move(100, 91, 10); Poll(136);
+        rest.Move(100, 91, 10); Poll(116); Poll(136);
         Assert.AreEqual("name", log.Shown?.Title, "the next rest writes it");
     }
 }

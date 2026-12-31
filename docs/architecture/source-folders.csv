@@ -38,6 +38,7 @@ World,AreaCreationEditor.cs,Character
 World,AreaCritterArtFiles.cs,Animation
 World,AreaCritterFlags.cs,Objects
 World,AreaCritterLights.cs,Lighting
+World,AreaDarkCreatures.cs,Lighting
 World,AreaDeathCharges.cs,Combat
 World,AreaDefaultThrow.cs,Combat
 World,AreaDialog*.cs,Dialog
@@ -55,6 +56,7 @@ World,AreaFallenPoses.cs,Animation
 World,AreaFlatBodies.cs,Animation
 World,AreaOpenGroundMap.cs,Travel
 World,AreaOutsideBodies.cs,Animation
+World,AreaOutsideLights.cs,Lighting
 World,AreaOverlayPartRules.cs,Animation
 World,AreaPartOrder.cs,Animation
 World,AreaFireBurner.cs,Combat
@@ -159,6 +161,7 @@ World,AreaRandomSeed.cs,Randomness
 World,AreaReactionFacts.cs,Reaction
 World,AreaReading.cs,Story
 World,AreaRealSteps.cs,Clock
+World,AreaRecordedPlaces.cs,Maps
 World,AreaReputations.cs,Reputation
 World,AreaResidency.cs,Residency
 World,AreaResidentFrames.cs,Rendering
@@ -210,6 +213,7 @@ World,AreaTech*.cs,Character
 World,AreaTerrain*.cs,Rendering
 World,AreaThrowAtBed.cs,Combat
 World,AreaThrownItemScripts.cs,Combat
+World,AreaTileList.cs,Maps
 World,AreaTimedFidget.cs,Ai
 World,AreaTooHeavyLine.cs,Items
 World,AreaTownWaypoints.cs,Travel
@@ -295,6 +299,7 @@ Session,EffectDomain.cs,Character
 Session,EncounterSpots.cs,Travel
 Session,EquipBestStepRecord.cs,Equipment
 Session,EquipmentDomain.cs,Equipment
+Session,FireOnSupply.cs,Combat
 Session,FlightDomain*.cs,Combat
 Session,GameRules.cs,Settings
 Session,GameSaveLibrary.cs,Saves
@@ -771,6 +776,7 @@ Godot,ViewerBodiesTrait.cs,Animation
 Godot,ViewerBodiesWading.cs,Animation
 Godot,ViewerBodiesWorn.cs,Animation
 Godot,ViewerBodiesWornCompanion.cs,Party
+Godot,ViewerBugReportFiles.cs,Diagnostics
 Godot,ViewerBuild.cs,Launcher
 Godot,ViewerCheckout.cs,Diagnostics
 Godot,ViewerComposition.cs,Hd
@@ -780,6 +786,7 @@ Godot,ViewerEngineTeardown.cs,Launcher
 Godot,ViewerEyeCandy.cs,Animation
 Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerFallenBodies.cs,Animation
+Godot,ViewerFaultTrace.cs,Diagnostics
 Godot,ViewerHeroItems.cs,Items
 Godot,ViewerFollowerSkills.cs,Skills
 Godot,ViewerHeroThrow.cs,Combat

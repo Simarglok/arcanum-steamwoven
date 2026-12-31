@@ -143,7 +143,7 @@ public sealed class QuestWindowWalk
         if (_window.Due(Cell) is not { } sector) return;
         var started = System.Diagnostics.Stopwatch.StartNew();
         var at = Cell;
-        var next = AreaMapWindow.Load(_shown, sector, at) with { DataRules = Session.Rules.Data };
+        var next = AreaRecordedPlaces.For(AreaMapWindow.Load(_shown, sector, at), Session);
         var load = AreaLoadOperation.Execute(Frames + 1, next, default);
         var loadMs = started.ElapsedMilliseconds;
         // The actor walks on while the window loads: the smoke's frame a second of wall time.
@@ -156,7 +156,7 @@ public sealed class QuestWindowWalk
         if (route is { Status: RouteFollowStatus.Following or RouteFollowStatus.Arrived, Target: { } target })
             goal = AreaMapStreamPolicy.HandOnGoal(_window.FarGoal, Grid.Chart.ToWorld(target), route.Status == RouteFollowStatus.Following);
         var facing = Grid.State.Facing; var from = Centre;
-        _shown = AreaMapWindow.Load(_shown, sector, now) with { DataRules = Session.Rules.Data };
+        _shown = AreaRecordedPlaces.For(AreaMapWindow.Load(_shown, sector, now), Session);
         Stand(load, now, facing);
         _window.FarGoal = null;
         var placed = Grid; var resumed = false;

@@ -139,7 +139,7 @@ public partial class ViewerToolsApp
         GD.Print($"ARC-UI-5204 big button {tag} {target.Window} {target.Name}: {rows.Count} pictures");
     }
 
-    /// <summary>ARC-UI-5204: the world map's Travel and compass buttons, open now over the kit background: the kit's face in the layer in every state, then the three looks of each.</summary>
+    /// <summary>ARC-UI-5204, ARC-UI-6769: the world map's Travel, compass, Zoom and Whole map buttons, open now over the kit background: the kit's face in the layer in every state, then the three looks of each.</summary>
     private async Task CheckKitWorldMapBigButtonsAsync(string tag, Vector2I size, AreaGameBarPanel panel, AreaWorldMapArtView view, Func<int, Task> frames, Action<bool, string> require)
     {
         // The smoke's map is no start map, where the game shows no Travel button: the check shows it, as the walkable map does.
@@ -148,16 +148,18 @@ public partial class ViewerToolsApp
         await frames(3);
         try
         {
-        foreach (var (button, name, art, units) in new[] { (AreaWorldMapArtButton.Travel, "travel", AreaWorldMapArtLayout.TravelArt, 57), (AreaWorldMapArtButton.Compass, "compass", AreaWorldMapArtLayout.CompassArt, 45) })
+        foreach (var (button, name, art, units) in new[] { (AreaWorldMapArtButton.Travel, "travel", AreaWorldMapArtLayout.TravelArt, new Vector2(57, 57)), (AreaWorldMapArtButton.Compass, "compass", AreaWorldMapArtLayout.CompassArt, new Vector2(45, 45)),
+            (AreaWorldMapArtButton.Zoom, "zoom", AreaWorldMapArtLayout.ZoomArt, new Vector2(111, 56)), (AreaWorldMapArtButton.Whole, "whole", AreaWorldMapArtLayout.WholeArt, new Vector2(106, 56)) })
         {
             if (!view.Shown(button)) { GD.Print($"ARC-UI-5204 {tag} the world map does not show the {name} button here (not captured)"); continue; }
             var (_, x, y) = AreaWorldMapArtLayout.Button(button);
-            var target = new BigButtonTarget("map", name, art, new Rect2(x, y, units, units), point => view.WindowPointForSelfTest(point.X, point.Y),
+            var target = new BigButtonTarget("map", name, art, new Rect2(new Vector2(x, y), units), point => view.WindowPointForSelfTest(point.X, point.Y),
                 at => view.PointerForSelfTest(at), (at, on) => view.LeftForSelfTest(at, on), () => view.Redraw());
             await frames(3);
-            require(view._rings._shown.Contains(art), $"[{tag}] the world map draws the {name} button (art {art}) from the kit's face (the layer shows {string.Join(",", view._rings._shown)})");
+            bool FromKit() => view._rings._shown.Contains(art) || view._faces._items.Any(item => item.Art == art);
+            require(FromKit(), $"[{tag}] the world map draws the {name} button (art {art}) from the kit's face (the layers show {string.Join(",", view._rings._shown.Concat(view._faces._items.Select(item => item.Art)))})");
             await CaptureBigButtonStatesAsync(tag, size, panel, target, frames, require);
-            require(view._rings._shown.Contains(art), $"[{tag}] the world map's {name} button is the kit's face again after the looks");
+            require(FromKit(), $"[{tag}] the world map's {name} button is the kit's face again after the looks");
         }
         }
         finally { view._travelShownForSelfTest = null; view.Redraw(); }

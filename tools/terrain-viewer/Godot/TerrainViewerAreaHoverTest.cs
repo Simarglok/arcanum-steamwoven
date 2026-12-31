@@ -360,7 +360,7 @@ public partial class ViewerToolsApp
                 {
                     if (AreaAlphaAt(tree, _readyArea.Frames, transform, x, y) == 0) continue;
                     hits++;
-                    var picked = AreaObjectAtScreen(new(x + .5f, y + .5f));
+                    var picked = AreaObjectAtScreen(new(x + .5f, y + .5f), mask: 0);
                     Require(picked != tree.Identity && picked == Expected(x, y), "a click-through body is passed through");
                     if (picked is not null) behind++;
                 }
