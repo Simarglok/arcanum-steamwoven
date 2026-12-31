@@ -129,7 +129,7 @@ public sealed class DataFixTests
         }
     }
 
-    // ARC-SCRIPT-6942
+    // The masters in Tulla (DF11)
     [TestMethod]
     public void Every_reply_to_an_offer_asks_for_the_five_spells_of_the_masters_college_in_both_modes()
     {

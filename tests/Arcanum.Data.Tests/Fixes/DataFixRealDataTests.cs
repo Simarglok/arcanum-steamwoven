@@ -99,7 +99,7 @@ public sealed class DataFixRealDataTests
         }
     }
 
-    // ARC-SCRIPT-6942 (DF11)
+    // The masters in Tulla (DF11)
     [TestMethod, TestCategory("RealData")]
     public void No_master_gives_the_medallion_without_the_five_spells_of_the_college_in_both_modes()
     {
