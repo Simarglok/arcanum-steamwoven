@@ -38,7 +38,7 @@ public partial class ViewerToolsApp
                 // The hero stands on the tile: the pointer looks past any other body.
                 for (var y = -60; y <= 60 && point is null; y += 2)
                     for (var x = -60; x <= 60 && point is null; x += 2)
-                        if (AreaObjectAtScreen(centre + new Vector2(x, y), roofs: false, spared: other => other != key) == key) point = centre + new Vector2(x, y);
+                        if (AreaObjectAtScreen(centre + new Vector2(x, y), roofs: false, spared: other => other != key, mask: 0) == key) point = centre + new Vector2(x, y);
                 require(point is not null, $"a pixel of {entity} is picked");
                 require(SpellPickId(key) == entity, $"the pointer names {entity}: {SpellPickId(key)}");
                 var pick = caster.PickTarget(SessionSpellCaster.Hero, DisintegrateSpell, mask, entity, null);

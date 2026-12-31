@@ -421,13 +421,12 @@ public static class AreaHeroAttackSteps
 
     /// <summary>
     /// ARC-COMBAT-015 (EX9): on the ranged path, Steamwoven stops the walk to the target at the first cell the hero commits to from which the reach test passes (the started step still ends at its cell centre); the Original setting
-    /// (<see cref="CombatAnomalyProfile.RangedApproachSkipsClearShot"/>) walks on to the approach's tile, as the original's callback does while the attack is possible. Asked by the attack's walk at each cell; true when it first stops here.
+    /// (<see cref="CombatAnomalyProfile.RangedApproachSkipsClearShot"/>) walks on to the approach's tile, as the original's callback does while the attack is possible. Asked by the attack's walk at each <paramref name="cell"/> of the chart, the far walk of the route follower included; true when it first stops here.
     /// </summary>
-    public static bool WalkInReach(IProjectileLive live, GameSessionOwner owner, AreaGridSession grid, AreaHeroAttackGoal goal, out bool firstStop)
+    public static bool WalkInReach(IProjectileLive live, GameSessionOwner owner, AreaGridSession grid, AreaHeroAttackGoal goal, CellCoord cell, out bool firstStop)
     {
         firstStop = false;
         if (owner.Rules.Combat.RangedApproachSkipsClearShot || owner.QueryHeroAttack() is not { } hero || !AreaHeroBlows.RangedPath(hero)) return false;
-        var cell = grid.State.CommittedCell;
         if (goal.TestedCell == cell) return goal.ClearShotStop;
         goal.TestedCell = cell;
         var world = grid.Chart.ToWorld(cell);

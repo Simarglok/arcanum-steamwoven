@@ -147,7 +147,7 @@ public sealed class AreaTraps
     // The rows of the laid markers met so far, by entity (a marker never changes its cell or its prototype).
     private readonly Dictionary<string, AreaObjectRecord> _markers = new(StringComparer.Ordinal);
 
-    /// <summary>Told of the entity of a used thing (a door, a container) whose trap the hero or a companion of his has just noticed.</summary>
+    /// <summary>Told of the entity whose trap the hero or a companion of his has just noticed: a used thing (a door, a container) or a trap object on the ground.</summary>
     public Action<string>? Noticed { get; init; }
 
     /// <param name="shown">The shown map's rows (its snapshot's): its trap objects (type 17) in snapshot order are the ones a step meets.</param>
@@ -267,17 +267,38 @@ public sealed class AreaTraps
                 case TrapSpotGate.Detected:
                     // A mark the session refuses (a full budget) blocks nothing: the trap would stay unknown and block the tile for good.
                     var mark = _session.MarkTrapSpotted(_session.Version, trapped, baseline, observer);
-                    return new(mark.Disposition == GameSessionDisposition.Rejected ? null : row, mark, rolls);
+                    return Spotted(row, mark);
                 case TrapSpotGate.Roll:
                     var spotRoll = roll(trapped, baseline, row, effects.PlayerSpellFlags);
                     if (spotRoll.Disposition == GameSessionDisposition.Rejected) break;
                     rolls++;
                     if (!spotRoll.Spotted) break;
                     var marked = _session.MarkTrapSpotted(_session.Version, trapped, baseline, observer);
-                    return new(marked.Disposition == GameSessionDisposition.Rejected ? null : row, marked, rolls);
+                    return Spotted(row, marked);
             }
         }
         return new(null, null, rolls);
+
+        AreaTrapWalk Spotted(AreaObjectRecord row, GameSessionMutationResult mark)
+        {
+            if (mark.Disposition == GameSessionDisposition.Rejected) return new(null, mark, rolls);
+            TellNoticed(row, observer);
+            return new(row, mark, rolls);
+        }
+    }
+
+    // A free NPC's notice tells the player nothing (TT4).
+    private void TellNoticed(AreaObjectRecord row, TrapObserver observer)
+    {
+        if (observer != TrapObserver.FreeNpc) Noticed?.Invoke(AreaUseScriptHost.EntityId(row));
+    }
+
+    /// <summary>Whether a trap object the player knows and <paramref name="noticed"/> names lies on <paramref name="next"/>, and the hero would not step over it: a held button leads him no further onto it
+    /// (<see cref="HeldPressTraps"/>).</summary>
+    public bool HoldsHeroBack(CellCoord next, Func<string, bool> noticed)
+    {
+        ArgumentNullException.ThrowIfNull(noticed);
+        return TrapObjectsOn(next).Any(row => noticed(AreaUseScriptHost.EntityId(row)) && KnownTrap(row)) && StepEndsWalk(next);
     }
 
     /// <summary>
@@ -497,8 +518,7 @@ public sealed class AreaTraps
         var result = _session.TriggerTrap(_session.Version, trapped, baseline, observer, cause, spotted, cause == SessionTrapCause.Step ? moverFlags : 0);
         var effect = result.Outcome == SessionTrapOutcome.Fired && result.Run is { Effect: not NativeTrapEffect.None } run ? apply(row, run, baseline.Counters, result.State.ObjectFlags) : null;
         EndMarker(row, result.State.Removed);
-        // A free NPC's notice tells the player nothing (TT4).
-        if (cause == SessionTrapCause.Use && result.Outcome == SessionTrapOutcome.Spotted && observer != TrapObserver.FreeNpc) Noticed?.Invoke(AreaUseScriptHost.EntityId(row));
+        if (result.Outcome == SessionTrapOutcome.Spotted) TellNoticed(row, observer);
         return new(row, cause, result, effect);
     }
 }

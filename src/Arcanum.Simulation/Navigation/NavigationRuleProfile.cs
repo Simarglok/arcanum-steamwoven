@@ -156,8 +156,8 @@ public sealed record NavigationRuleProfile
 
     /// <summary>
     /// The original's repeats of a held left button (every 250 ms) know nothing of what the hero has just noticed: he stops before a door or a container because he noticed its trap, and the next repeat uses it again and sets the trap
-    /// off. Original keeps it; in Steamwoven the repeats leave a thing alone whose trap was noticed during the hold, and only a new press uses it. The owner's rule for doubtful behaviour of 2026-12-27. Read at each repeat and at the
-    /// door on a held walk's step (ledger R6823-1, 0x428A10 and 0x54DE50).
+    /// off; a trap on the ground before him he steps onto. Original keeps it; in Steamwoven the repeats leave a thing alone whose trap was noticed during the hold and lead him onto no such trap, and only a new press does. The owner's rule
+    /// for doubtful behaviour of 2026-12-27. Read at each repeat and on a held walk's step, at a door and before a trap (ledger R6823-1, 0x428A10 and 0x54DE50; R6828-1, 0x427110).
     /// </summary>
     public bool HeldPressSpringsNoticedTrap { get; init; }
 

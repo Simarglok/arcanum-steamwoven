@@ -1,3 +1,4 @@
+// smoke zones: as src/Arcanum.Godot/TerrainViewerWorld.cs
 namespace Arcanum.TerrainViewer;
 
 /// <summary>The one log line of a fault in a frame: the exception's type and the methods it passed.</summary>

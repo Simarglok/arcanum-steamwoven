@@ -1,5 +1,6 @@
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Steamwoven;
 using Arcanum.World;
 using Godot;
 
@@ -81,6 +82,8 @@ public partial class LauncherStripSample : HBoxContainer
             || AreaGameBarPanel.LoadKit(set, [strip.Board, .. strip.Layers]) is not { } boards || SteamwovenKitComposer.ExperienceSections(plan, set).Value is not { } sections
             || AreaGameBarPanel.LoadKit(set, sections.Values) is not { } lit) return;
         _strip.Set([.. boards.Where(board => board.Draw.Place is null)], Screen);
+        _kitVials = KitGauges.Vials.ToDictionary(number => number, number => KitGauges.Of(set, number) is { } part ? SteamwovenKitStore.Texture(set, part.Id) : null);
+        if (_kitVials.Values.Contains(null)) _kitVials = [];
         _lamps.Kit = sections.Keys.Zip(lit).ToDictionary(pair => pair.First, pair => pair.Second);
         var unit = (float)plan.StripScale;
         (_units.Position, _units.Scale) = (new(plan.StripLeft, plan.BottomStripY), new(unit, unit));
@@ -94,14 +97,19 @@ public partial class LauncherStripSample : HBoxContainer
         Turn(atOnce: true);
     }
 
+    private Dictionary<int, Texture2D?> _kitVials = [];
+
+    // As in the game: the kit's vials when it has them all, else the pack's.
+    private Texture2D Vial(int number) => _kitVials.GetValueOrDefault(number) ?? _art[number][0];
+
     internal void Turn(bool atOnce)
     {
         _age = 0;
         var (health, fatigue, progress) = Turns[_turn];
         atOnce |= !StripGlow.Smooth;
-        var empty = _art[AreaGameBarLayout.EmptyVialArt][0];
-        _health.Set((int)(health * LifeBarRules.GaugeHeight), AreaGameBarLayout.HealthVialArt, _art[AreaGameBarLayout.HealthVialArt][0], empty, AreaLifeBar.HealthColor, atOnce);
-        _fatigue.Set((int)(fatigue * LifeBarRules.GaugeHeight), AreaGameBarLayout.FatigueVialArt, _art[AreaGameBarLayout.FatigueVialArt][0], empty, AreaLifeBar.FatigueColor, atOnce);
+        var empty = Vial(AreaGameBarLayout.EmptyVialArt);
+        _health.Set((int)(health * LifeBarRules.GaugeHeight), AreaGameBarLayout.HealthVialArt, Vial(AreaGameBarLayout.HealthVialArt), empty, AreaLifeBar.HealthColor, atOnce);
+        _fatigue.Set((int)(fatigue * LifeBarRules.GaugeHeight), AreaGameBarLayout.FatigueVialArt, Vial(AreaGameBarLayout.FatigueVialArt), empty, AreaLifeBar.FatigueColor, atOnce);
         // The way back to the first turn is no gain.
         _lamps.Set(progress, _art, atOnce || _turn == 0);
         Light();

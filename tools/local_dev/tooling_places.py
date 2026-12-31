@@ -104,7 +104,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     """) + _in("steamwoven_ui.kit", """
     assemble pack_plan
     """) + _in("steamwoven_ui.maps", """
-    map_backdrop map_cover marker_faces
+    map_backdrop map_buttons map_cover marker_faces
     """) + _in("steamwoven_ui.materials", """
     brass cutouts rag_paper surface_compose
     """) + _in("steamwoven_ui.menus", """
@@ -117,7 +117,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     page_plate page_sockets school_align school_draw school_kit sheet_parts sheet_sockets sheet_tab_signs
     """) + _in("steamwoven_ui.strips", """
     bar_icons board_build bottom_strip_build clock_fresco column_kit follower_frame hardware_build hud_ring_build iron_panes lens_ring_build message_frame_build
-    strip_details strip_panes top_round_build top_strip_build top_strip_parts weapon_ring
+    pointer_build slider_end strip_details strip_panes top_round_build top_strip_build top_strip_parts watch_build weapon_ring
     """),
     MAC: tuple(MAC_ONLY),
 }

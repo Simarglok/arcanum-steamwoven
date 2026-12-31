@@ -581,13 +581,13 @@ public partial class TerrainViewerApp
     private string? _attackBlockedNotice;
 
     /// <summary>ARC-COMBAT-015 (EX9): the walk's stop at the first clear shot (<see cref="AreaHeroAttackSteps.WalkInReach"/>), asked by the attack's walk at each cell.</summary>
-    internal bool HeroAttackWalkInReach(string target)
+    internal bool HeroAttackWalkInReach(string target, CellCoord cell)
     {
         if (AttackGoalOf(target) is not { } goal || _areaSession is not { } owner || _worldActor.Session is not AreaGridSession session) return false;
-        var stops = AreaHeroAttackSteps.WalkInReach(HeroAttackPorts, owner, session, goal, out var first);
+        var stops = AreaHeroAttackSteps.WalkInReach(HeroAttackPorts, owner, session, goal, cell, out var first);
         if (first)
         {
-            var world = session.Chart.ToWorld(session.State.CommittedCell);
+            var world = session.Chart.ToWorld(cell);
             GD.Print($"ARC-COMBAT-015 clear-shot stop at={world.X},{world.Y} target={goal.Entity}");
         }
         return stops;
@@ -1005,7 +1005,7 @@ public partial class TerrainViewerApp
         var area = _readyArea ?? throw new InvalidOperationException("AREA_NOT_PUBLISHED");
         if (_areaOverlays.Of(area) is not { } overlay)
         {
-            _groundBodies = []; _groundOnly = []; _groundStamp = null; _extraVisuals = [];
+            _groundBodies = []; _groundOnly = []; _unseenBodies.Clear(); _groundStamp = null; _extraVisuals = [];
             var lookups = PreparedFor(area)?.Bodies ?? AreaBodyLookups.Build(area.Plan, area.Snapshot.Visuals);
             overlay = _areaOverlays.Set(area, new(new(area.Frames), lookups.Bodies, lookups.Visuals));
             RetireFallenBodies();

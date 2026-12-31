@@ -150,7 +150,7 @@ public partial class ViewerToolsApp
                     for (var x = Math.Max(0, left); x < right; x += 4)
                     {
                         var probe = new Vector2(x + .5f, y + .5f);
-                        if (AreaAlphaAt(command, AreaFrames(), transform, x, y) != 0) { bodyOpaque++; if (AreaRoofHit(probe)) roofPixels++; if (AreaObjectAtScreen(probe, roofs: false) == row.Key) bodyUnderRoof++; }
+                        if (AreaAlphaAt(command, AreaFrames(), transform, x, y) != 0) { bodyOpaque++; if (AreaRoofHit(probe)) roofPixels++; if (AreaObjectAtScreen(probe, roofs: false, mask: 0) == row.Key) bodyUnderRoof++; }
                         if (AreaObjectAtScreen(probe) is { } hit)
                         {
                             var hitRow = area.Snapshot.Objects.FirstOrDefault(o => o.Key == hit);

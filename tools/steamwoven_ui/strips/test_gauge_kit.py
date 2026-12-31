@@ -276,6 +276,35 @@ class RuleTests(unittest.TestCase):
             self.assertEqual(ramp.pixel(0, 0)[:3], (146, 0, 0))
 
 
+class EmptyGlassTests(unittest.TestCase):
+    def test_the_caps_shadow_is_one_even_edge_and_the_columns_keep_their_colour(self) -> None:
+        image = solid(34, 90, (120, 110, 130, 255))
+        for x, y in ((3, 0), (20, 1), (20, 2), (25, 4)):      # the original's pixel steps
+            image.data[(y * 34 + x) * 4:(y * 34 + x) * 4 + 3] = bytes(3)
+        made = gk.empty_glass(image, (120, 324))
+        self.assertEqual({made.pixel(x, y)[:3] for x in range(120) for y in range(20, 324, 40)}, {(120, 110, 130)})
+        edge = [next(y for y in range(324) if made.pixel(x, y)[0] >= 60) for x in range(120)]
+        self.assertTrue(all(0 <= b - a <= 1 for a, b in zip(edge, edge[1:])), edge)
+        self.assertLessEqual(edge[-1] - edge[0], 3)
+
+
+class GrainedGlassTests(unittest.TestCase):
+    def test_the_grain_is_as_strong_as_told_even_and_the_same_every_time(self) -> None:
+        image = solid(34, 90, (120, 110, 130, 255))
+        for y in range(90):      # an uneven left half, a clean right one
+            for x in range(17):
+                image.data[(y * 34 + x) * 4:(y * 34 + x) * 4 + 3] = bytes((c + (8 if (x + y) % 2 else -8)) for c in (120, 110, 130))
+        made = gk.empty_glass(image, (120, 324))
+        self.assertEqual(made.data, gk.empty_glass(image, (120, 324)).data)
+        def spread(x: int) -> float:
+            values = [made.pixel(x, y)[1] for y in range(20, 324)]
+            mean = sum(values) / len(values)
+            return (sum((v - mean) ** 2 for v in values) / len(values)) ** 0.5
+        left = sum(spread(x) for x in range(8, 50)) / 42
+        self.assertAlmostEqual(left, 8 * gk.GLASS_GRAIN[0], delta=1.5)
+        self.assertLess(max(spread(x) for x in range(72, 118)), 0.6)
+
+
 class LitSectionTests(unittest.TestCase):
     """ARC-UI-5805: the lit sections of the experience strip are clear layers, so no edge of one can show on the strip."""
 

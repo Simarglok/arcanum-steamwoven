@@ -309,7 +309,12 @@ public partial class AreaMenuArtView : Control
             {
                 var filled = AreaOptionsControlLayout.Filled(Math.Clamp(control.Value, 0, control.Top), control.Top, bar.GetWidth());
                 var (x, y) = AreaOptionsControlLayout.Field(point);
-                if (filled > 0) DrawTextureRectRegion(bar, new Rect2(x, y, filled, bar.GetHeight()), new Rect2(0, 0, filled, bar.GetHeight()));
+                if (filled > 0 && AreaKitGauges.Item(AreaMenuArtLayout.BarArt, new Rect2(x, y, filled, bar.GetHeight()), this, (0, filled, bar.GetWidth())) is { Part: { } part } level)
+                {
+                    DrawTextureRectRegion(level.Texture, level.Rect, part);
+                    if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, level.Rect, level.Texture);
+                }
+                else if (filled > 0) DrawTextureRectRegion(bar, new Rect2(x, y, filled, bar.GetHeight()), new Rect2(0, 0, filled, bar.GetHeight()));
             }
             else
             {

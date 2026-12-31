@@ -49,7 +49,7 @@ public partial class AreaSaveListArtView : Control
     private Vector2 _pointer;
     // ARC-UI-3511: the shared scroll bar widget (OF5, ALP10) beside the list; its value is the scroll top.
     internal AreaSheetScrollBar? _bar;
-    private AreaSheetScrollBar.Part _hoverPart;
+    internal AreaSheetScrollBar.Part _hoverPart;
     private int _dragOffset;
     // ARC-UI-3038: the kit's three parts of the screen (the shared two-strip layer, ARC-UI-3039).
     internal readonly AreaKitTwoStripLayer _kit = new(SteamwovenKitScreen.SaveLoad, "twostrip-saveload");
@@ -255,7 +255,8 @@ public partial class AreaSaveListArtView : Control
             AreaArtTextDraw.Text(this, _face, AreaSaveListArtLayout.Fit(_font, _rows[row], width), x, y,
                 row == _selected ? AreaSaveListArtLayout.SelectedColour : AreaSaveListArtLayout.RowColour);
         }
-        if (_bar is { } bar) DrawBar(bar);
+        var scroll = new List<AreaKitFaceLayer.Item>();
+        if (_bar is { } bar) DrawBar(bar, scroll);
         // MW24: the hero's name, then the portrait at its own size (PO3, size 0), then the other texts.
         var texts = InfoTexts();
         for (var i = 0; i < texts.Count; i++)
@@ -304,6 +305,7 @@ public partial class AreaSaveListArtView : Control
         _rings.Show(rings);
         var info = _kit.OnBody(AreaSaveListArtLayout.ToggleArt, [SteamwovenMenuParts.Toggle(ToggleFrame())], Position, Scale);
         faces.AddRange(info);
+        faces.AddRange(scroll);
         _faces.Show(faces);
         if (info.Count == 0 && Art(AreaSaveListArtLayout.ToggleArt, ToggleFrame()) is { } toggle)
             DrawTextureRect(toggle, new Rect2(AreaSaveListArtLayout.Toggle.X, AreaSaveListArtLayout.Toggle.Y, toggle.GetWidth(), toggle.GetHeight()), false);
@@ -322,21 +324,31 @@ public partial class AreaSaveListArtView : Control
     }
 
     /// <summary>OF5 (0x5807F0): no track art (the window's background is the track); the thumb's cap, one-pixel middle strips and foot stretched to the bar's width, then the arrows.</summary>
-    private void DrawBar(AreaSheetScrollBar bar)
+    private void DrawBar(AreaSheetScrollBar bar, List<AreaKitFaceLayer.Item> faces)
     {
         var top = bar.DrawnThumbTop(bar.Dragging ? _dragOffset : 0);
         var x = bar.X;
         var width = bar.Width;
         const int capHeight = 5, footHeight = 7;
-        DrawArt(Art(AreaSaveListArtLayout.ThumbTopArt), x, top, width, capHeight);
-        var y = top + capHeight;
-        for (var rest = (float)bar.ThumbLength - capHeight; rest > footHeight; rest -= 1f, y++)
-            DrawArt(Art(AreaSaveListArtLayout.ThumbMiddleArt), x, y, width, 1);
-        DrawArt(Art(AreaSaveListArtLayout.ThumbBottomArt), x, y, width, footHeight);
-        var (ux, uy) = bar.UpArrow;
-        var (dx, dy) = bar.DownArrow;
-        DrawArt(Art(AreaSaveListArtLayout.UpArrowArt, ArrowFrame(AreaSaveListArtLayout.UpArrowArt, AreaSheetScrollBar.Part.Up)), ux, uy);
-        DrawArt(Art(AreaSaveListArtLayout.DownArrowArt, ArrowFrame(AreaSaveListArtLayout.DownArrowArt, AreaSheetScrollBar.Part.Down)), dx, dy);
+        if (AreaKitGauges.Thumb(this, x, top, width, bar.ThumbLength) is { Count: > 0 } thumb) faces.AddRange(thumb);
+        else
+        {
+            DrawArt(Art(AreaSaveListArtLayout.ThumbTopArt), x, top, width, capHeight);
+            var y = top + capHeight;
+            for (var rest = (float)bar.ThumbLength - capHeight; rest > footHeight; rest -= 1f, y++)
+                DrawArt(Art(AreaSaveListArtLayout.ThumbMiddleArt), x, y, width, 1);
+            DrawArt(Art(AreaSaveListArtLayout.ThumbBottomArt), x, y, width, footHeight);
+        }
+        DrawArrow(AreaSaveListArtLayout.UpArrowArt, AreaSheetScrollBar.Part.Up, bar.UpArrow, faces);
+        DrawArrow(AreaSaveListArtLayout.DownArrowArt, AreaSheetScrollBar.Part.Down, bar.DownArrow, faces);
+    }
+
+    private void DrawArrow(int art, AreaSheetScrollBar.Part part, (int X, int Y) at, List<AreaKitFaceLayer.Item> faces)
+    {
+        var frame = ArrowFrame(art, part);
+        if (Art(art, frame) is not { } own) return;
+        var kit = AreaKitGauges.Arrow(art, frame, new Rect2(at.X, at.Y, own.GetSize()), this);
+        if (kit.Count > 0) faces.AddRange(kit); else DrawArt(own, at.X, at.Y);
     }
 
     private AreaSaveListArtButton? ButtonAt(Vector2 at)
