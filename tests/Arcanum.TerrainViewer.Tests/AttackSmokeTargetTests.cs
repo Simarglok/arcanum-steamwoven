@@ -4,7 +4,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.TerrainViewer.Tests;
 
-/// <summary>ARC-DEV-6871: the attack smoke fights the weakest NPC the hero can see and walk to, wherever the map's window lies.</summary>
+/// <summary>The attack smoke fights the weakest NPC the hero can see and walk to, wherever the map's window lies (ARC-DEV-6871).</summary>
 [TestClass]
 public sealed class AttackSmokeTargetTests
 {
