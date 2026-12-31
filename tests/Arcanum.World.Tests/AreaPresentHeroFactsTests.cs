@@ -7,7 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
 
-/// <summary>ARC-SCRIPT-6927: the conversation host asks the session's hero anew, so the replies follow an intelligence that changed on the shown map, between two talks and within one. Invented dialog and script.</summary>
+/// <summary>The conversation host asks the session's hero anew, so the replies follow an intelligence that changed on the shown map, between two talks and within one. Invented dialog and script (ARC-SCRIPT-6927).</summary>
 [TestClass]
 public sealed class AreaPresentHeroFactsTests
 {

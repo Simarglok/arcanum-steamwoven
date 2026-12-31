@@ -7,7 +7,7 @@ using static Arcanum.Scripting.Tests.Dialog.DialogConversationTests;
 
 namespace Arcanum.Scripting.Tests.Dialog;
 
-/// <summary>ARC-SCRIPT-6927 (ledger IQ1, R6927-1 to R6927-4): a talk reads its PC's facts anew for every reply list and every generated phrase, and a picked reply is not measured against them again. Invented dialog records.</summary>
+/// <summary>A talk reads its PC's facts anew for every reply list and every generated phrase, and a picked reply is not measured against them again (ledger IQ1, R6927-1 to R6927-4). Invented dialog records.</summary>
 [TestClass]
 public sealed class DialogPresentPcFactsTests
 {
