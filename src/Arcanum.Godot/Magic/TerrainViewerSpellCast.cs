@@ -126,6 +126,7 @@ public partial class TerrainViewerApp
         var sceneries = new AreaCreatedSceneryTargets(owner, number, () => _createdPrototypeRead);
         map.CreatedTarget = entity => AreaTrapsNow()?.LaidTarget(entity) ?? sceneries.Target(entity);
         (map.Prototypes, map.Trapped) = (() => _createdPrototypeRead, AreaTrapped);
+        map.Inventory = () => AreaMapInventoryNow(owner, number);
         map.DrawnEntityOfKey = key => _groundOnly.TryGetValue(key, out var drawn) ? drawn.Entity : null;
         map.DrawnKeyOfEntity = entity => PlacedKey(number, entity) is var key && _groundOnly.ContainsKey(key) ? key : null;
         // ARC-COMBAT-1934 (0x4ADE00): an NPC caster's line of fire starts at its pixel offset, as the AI host reads it for sight.

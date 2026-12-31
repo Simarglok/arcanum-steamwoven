@@ -65,7 +65,7 @@ public partial class ViewerToolsApp
                 if (AreaObjectAtScreen(point, roofs: false) is not null) overBody = point;
             }
             if (drawnOutside == 0 || roofPixel is null) throw new InvalidOperationException($"AREA_ROOF_NOT_DRAWN drawn={drawnOutside}");
-            if (overBody is { } pixel && AreaObjectAtScreen(pixel) is not null) throw new InvalidOperationException("AREA_ROOF_PICKED_THROUGH");
+            if (overBody is { } pixel && AreaObjectAtScreen(pixel, mask: 0) is not null) throw new InvalidOperationException("AREA_ROOF_PICKED_THROUGH");
             var hiddenBefore = _areaRoofGrid.Records.Count(r => _areaRoofGrid.State(r).Fill);
             AreaSmokePlace(map, under); PublishWorldSelection();
             var hiddenInside = _areaRoofGrid.Records.Count(r => _areaRoofGrid.State(r).Fill);

@@ -22,6 +22,8 @@ public partial class TerrainViewerApp
     private protected Dictionary<AreaObjectKey, AreaDrawCommand> _groundBodies = [];
     private Dictionary<AreaVisualKey, AreaVisualRecord> _extraVisuals = [];
     private protected Dictionary<AreaObjectKey, (string Entity, CellCoord Cell, AreaObjectRecord Row)> _groundOnly = [];
+    // ARC-INPUT-6271: the summoned creatures that stand on the shown map and are not drawn yet; only the pick reads them.
+    private readonly Dictionary<AreaObjectKey, (AreaDrawCommand Command, AreaObjectRecord Row)> _unseenBodies = [];
     private protected object? _groundStamp;
     // The rows of what lies here without a row of map data, from the prototypes of the module's content.
     private AreaGroundRows? _groundRows;
@@ -125,7 +127,7 @@ public partial class TerrainViewerApp
         {
             _groundStamp = null;
             if (_groundBodies.Count == 0) return false;
-            _groundBodies = []; _groundOnly = [];
+            _groundBodies = []; _groundOnly = []; _unseenBodies.Clear();
             return true;
         }
         // The inventory host (its attached seeds), the kit's art and the object targets change without a session revision.
@@ -239,10 +241,11 @@ public partial class TerrainViewerApp
         AddCreatedObjectBodies(area, bodies, only, Frame);
         // ARC-DEV-370 (E1-c2): the critters the session created, drawn from their prototypes' art and picked like map NPCs.
         lap?.Step("critters");
+        _unseenBodies.Clear();
         AddCreatedCritterBodies(area, frames, bodies, only);
         _groundBodies = bodies; _groundOnly = only;
         // A placed item without a row of this map is named and picked under its own key.
-        if (_hoverIndex is { } index && ReferenceEquals(_hoverIndexArea, area)) foreach (var placed in only.Values) index.Admit(placed.Item3, placed.Item1);
+        if (_hoverIndex is { } index && ReferenceEquals(_hoverIndexArea, area)) { foreach (var placed in only.Values) index.Admit(placed.Item3, placed.Item1); foreach (var unseen in _unseenBodies.Values) index.Admit(unseen.Row); }
         _groundStamp = stamp;
         return true;
     }

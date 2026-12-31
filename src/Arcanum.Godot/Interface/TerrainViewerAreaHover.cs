@@ -97,6 +97,7 @@ public partial class TerrainViewerApp
             };
             // ARC-RENDER-033: the placed items drawn under keys of their own.
             foreach (var row in _groundOnly.Values) _hoverIndex.Admit(row.Row, row.Entity);
+            foreach (var unseen in _unseenBodies.Values) _hoverIndex.Admit(unseen.Row);
             _hoverIndexArea = area; _hoverStamp = null;
         }
         return _hoverIndex;
@@ -148,21 +149,29 @@ public partial class TerrainViewerApp
         if (_readyArea is not { } area || HoverIndex() is not { } index) return null;
         spared ??= _pressSpared;
         // ARC-RENDER-022: a drawn roof pixel picks nothing (RF10's hit test); the pick does not test the roof cover.
-        if (roofs && AreaRoofHit(screen)) return null;
+        // Like empty ground it leaves the pointer to its tile (0x4F28A0): what stands under the roof there is named and pressed.
+        var underRoof = roofs && AreaRoofHit(screen);
         var transform = AreaDrawItem.RasterTransform(GetViewport());
         var sx = (int)Math.Floor(screen.X); var sy = (int)Math.Floor(screen.Y);
         // ARC-UI-004: an item the PC took is no longer in the world.
         // ARC-WORLD-016: a companion is picked where it is drawn now, never on its T0 cell.
         // ARC-WORLD-017: a companion standing on another map is not picked on its T0 cell here.
-        var found = index.Pick(command => !AreaTakenByPc(command) && _areaCompanions?.Absent.Contains(command.Identity!.Value) != true
+        // ARC-INPUT-6271: a body that is not drawn at all (a trap nobody spotted, a summoned creature before it shows) is found as any other, and then refused.
+        var found = underRoof ? null : index.Pick(command => (!AreaTakenByPc(command) || StandsUndrawn(command.Identity!.Value)) && _areaCompanions?.Absent.Contains(command.Identity!.Value) != true
             // ARC-INPUT-5724: a body a spell shrank is picked at the size it is drawn.
             && AreaAlphaAt(_canvas?.AreaPickedBody(command) ?? command, AreaFrames(), transform, sx, sy) != 0
             && _canvas?.AreaWallFadeOf(command) is null or AreaWallFade.None
-            && spared?.Invoke(command.Identity!.Value) != true, AreaMovingCommands());
+            && spared?.Invoke(command.Identity!.Value) != true, WithUnseen(AreaMovingCommands()));
+        if (found is { } undrawn && StandsUndrawn(undrawn)) found = null;
         // Only a critter is hidden at run time. An item that left its tile is no object of the tile.
-        return found is not { } body || mask == 0 || index.Row(body).Type != AreaHoverIndex.NpcType ? found
-            : AreaPointerPick.Settle(found, _areaSession, ShownCastMapNow(), PointedTile(screen), mask, key => index.Contains(key) && _canvas?.AreaHidden?.Contains(key) != true && spared?.Invoke(key) != true);
+        return mask == 0 || found is { } body && index.Row(body).Type != AreaHoverIndex.NpcType ? found
+            : AreaPointerPick.Settle(found, _areaSession, ShownCastMapNow(), PointedTile(screen), mask,
+                key => index.Contains(key) && _canvas?.AreaHidden?.Contains(key) != true && _areaCompanions?.Absent.Contains(key) != true && spared?.Invoke(key) != true, heroEnds: !HeroInCombatMode);
     }
+
+    private bool StandsUndrawn(AreaObjectKey key) => _unseenBodies.ContainsKey(key) || _areaSession is { } session && ObjectTargets()?.StandsUndrawn(session, key) == true;
+
+    private IReadOnlyList<AreaDrawCommand>? WithUnseen(IReadOnlyList<AreaDrawCommand>? moving) => _unseenBodies.Count == 0 ? moving : [.. moving ?? [], .. _unseenBodies.Values.Select(unseen => unseen.Command)];
 
     /// <summary>Per-frame entry from _Process: cheap unless something the decision reads has changed.</summary>
     private protected void UpdateAreaHover()

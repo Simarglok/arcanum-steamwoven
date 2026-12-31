@@ -58,6 +58,23 @@ public sealed partial class AreaTrapsTests
         return (host, traps, map, caster);
     }
 
+    // ARC-INPUT-6271: a laid marker is no row of the map, and a pointer on its tile finds it.
+    [TestMethod]
+    public void The_marker_is_an_object_of_its_tile_that_blocks_nothing()
+    {
+        WithContent(content =>
+        {
+            using var session = LayingHero();
+            var marker = Lay(session);
+            var (_, _, map, _) = Damageable(session, content, null);
+            SpellTargetObject[] On(int x, int types) => [.. map.ObjectsAt(new((uint)x, (uint)LaidCell.Y), types)];
+            Assert.AreEqual(marker.Entity, On(LaidCell.X, SpellUiRules.PickTileTypes).Single().Id);
+            Assert.IsEmpty(On(LaidCell.X + 1, SpellUiRules.PickTileTypes), "the next tile");
+            Assert.IsEmpty(On(LaidCell.X, 1 << SpellTargetObject.Container), "the type mask");
+            Assert.AreEqual(SpellTargetObject.NoBlock, On(LaidCell.X, SpellUiRules.PickTileTypes).Single().ObjectFlags & (SpellTargetObject.NoBlock | SpellTargetObject.DontDraw), "spotted, and no obstacle for a summoned creature");
+        });
+    }
+
     [TestMethod]
     public void Damage_adds_up_on_a_laid_trap_and_at_zero_hit_points_it_goes_off_with_no_triggerer_and_is_destroyed()
     {

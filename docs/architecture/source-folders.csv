@@ -204,6 +204,7 @@ World,AreaTech*.cs,Character
 World,AreaTerrain*.cs,Rendering
 World,AreaThrowAtBed.cs,Combat
 World,AreaThrownItemScripts.cs,Combat
+World,AreaTileList.cs,Maps
 World,AreaTimedFidget.cs,Ai
 World,AreaTooHeavyLine.cs,Items
 World,AreaTownWaypoints.cs,Travel

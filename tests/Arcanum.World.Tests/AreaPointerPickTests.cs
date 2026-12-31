@@ -59,7 +59,8 @@ public sealed class AreaPointerPickTests
     {
         using var f = AreaAiHostRebindTests.Open();
         Hide(f, f.A, true);
-        Assert.IsNull(AreaPointerPick.Settle(null, f.Session, Map(f), TileOfB, AreaPointerPick.PressMask, _ => true), "the tile alone is not tried");
+        Assert.IsNull(AreaPointerPick.Settle(null, f.Session, Map(f), Bare, AreaPointerPick.PressMask, _ => true), "bare ground");
+        Assert.IsNull(AreaPointerPick.Settle(null, f.Session, null, TileOfB, AreaPointerPick.PressMask, _ => true), "no map of objects and no picture");
         Assert.AreEqual(f.RowA.Key, AreaPointerPick.Settle(f.RowA.Key, f.Session, null, Bare, AreaPointerPick.PressMask, _ => true), "no map of objects");
         Assert.AreEqual(f.RowA.Key, AreaPointerPick.Settle(f.RowA.Key, null, Map(f), Bare, AreaPointerPick.PressMask, _ => true), "no session");
     }
@@ -75,4 +76,52 @@ public sealed class AreaPointerPickTests
         Assert.AreEqual(f.RowB.Key, Pick(AreaPointerPick.PressMask), "the mask of a press names no wall");
         Assert.AreEqual(wall.Key, Pick(AreaPointerPick.HoverMask), "the hover's mask has no such bit");
     }
+
+    [TestMethod]
+    public void With_no_picture_under_the_pointer_its_tile_answers()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var map = Map(f);
+        AreaObjectKey? Pick(SpellLocation? tile, Func<AreaObjectKey, bool>? passable = null) => AreaPointerPick.Settle(null, f.Session, map, tile, AreaPointerPick.PressMask, passable ?? (_ => true));
+        Assert.AreEqual(f.RowB.Key, Pick(TileOfB));
+        Assert.IsNull(Pick(null), "no tile under the pointer");
+        Assert.IsNull(Pick(TileOfB, _ => false), "an object the pick sees through");
+        Hide(f, f.B, true);
+        Assert.IsNull(Pick(TileOfB), "hidden and awake");
+    }
+
+    [TestMethod]
+    public void Out_of_combat_mode_the_hero_ends_the_search_of_his_tile()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var at = AreaAiHostRebindTests.HeroCell;
+        // The portal's offset puts it before or behind who stands in the middle of the tile, by the rotation of its art.
+        AreaObjectRecord Door(int rotation) => Standing(f, 1, 1, [(0, (3L << 28) | ((long)rotation << 11))]) with { WorldX = at.X, WorldY = at.Y };
+        AreaObjectKey? Pick(AreaObjectRecord door, bool heroEnds) => AreaPointerPick.Settle(null, f.Session, Map(f, door), new((uint)at.X, (uint)at.Y), AreaPointerPick.PressMask, _ => true, heroEnds);
+        var (behind, before) = (Door(0), Door(3));
+        Assert.AreEqual(behind.Key, Pick(behind, true), "it comes before him");
+        Assert.IsNull(Pick(before, true), "he comes before it");
+        Assert.AreEqual(before.Key, Pick(before, false), "in combat mode he is stepped over");
+    }
+
+    [TestMethod]
+    public void The_tile_is_searched_from_what_lies_flat_and_from_its_back()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        AreaObjectRecord At(int index, int type, params (int, long)[] fields) => Standing(f, index, type, fields) with { WorldX = 20, WorldY = 20 };
+        var near = At(1, 2, (2, 0), (3, 10)); var far = At(2, 2, (2, 0), (3, -10)); var flat = At(3, 3, (18, 0x4)); var under = At(4, 3, (18, 0x4), (36, 0x200)); var through = At(5, 3, (18, 0x804), (36, 0x200));
+        var map = Map(f, near, far, flat, under, through);
+        CollectionAssert.AreEqual(new[] { through, under, flat, far, near }.Select(map.Id).ToArray(), map.ObjectsAt(Bare, SpellUiRules.PickTileTypes).Select(o => o.Id).ToArray());
+        AreaObjectKey? Pick(params AreaObjectRecord[] spared) => AreaPointerPick.Settle(null, f.Session, map, Bare, AreaPointerPick.HoverMask, key => spared.All(row => row.Key != key));
+        Assert.AreEqual(under.Key, Pick(), "a click-through object is stepped over");
+        Assert.AreEqual(flat.Key, Pick(under));
+        Assert.AreEqual(far.Key, Pick(under, flat), "the object at the back, not the first of the map's rows");
+    }
+
+    // A row of its own beside the fixture's NPCs, with these fields.
+    private static AreaObjectRecord Standing(AreaAiHostRebindTests.Fixture f, int index, int type, (int Slot, long Number)[] fields) => f.RowB with
+    {
+        Key = new(new string('a', 64), AreaAiHostRebindTests.Map, AreaSourceKind.Mobile, 1, 70 + index, 700 + index, new string((char)('0' + index), 64), 100), Type = type,
+        EffectiveFields = [.. fields.Select(field => new AreaFieldValue(field.Slot, AreaPresence.Value, default, field.Number, [], null))],
+    };
 }

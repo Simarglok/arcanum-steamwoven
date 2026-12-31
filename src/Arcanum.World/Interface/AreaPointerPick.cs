@@ -17,22 +17,31 @@ public static class AreaPointerPick
     public const ulong PressMask = HoverMask | 0x200UL << 32;
 
     /// <summary>
-    /// The object the pointer names: <paramref name="found"/> when the target test passes it. Behind a refused body the original looks for no other picture: it takes the first object of the pointer's
-    /// <paramref name="tile"/> that passes, else none (a press then goes to the tile). The hero is not taken there, as nowhere in this pick.
+    /// The object the pointer names: <paramref name="found"/> when the target test passes it. With no picture under the pointer, and behind a refused body, the original looks for no other picture: it takes the first object of the
+    /// pointer's <paramref name="tile"/> that passes, in the order of the tile's list (<see cref="AreaTileList"/>: what lies flat, then from the back), else none; a press then goes to the tile.
     /// </summary>
-    /// <param name="found">The body the screen pick found. Null stays null: the tile's objects are not tried without a refused body (not built, ledger R5830-3).</param>
-    /// <param name="map">The shown map's objects; null: nothing is known of the body, it stays.</param>
+    /// <param name="found">The body the screen pick found; null for none, also under a roof's pixel, and for one that is not drawn at all.</param>
+    /// <param name="map">The shown map's objects; null: nothing is known of the body or the tile, <paramref name="found"/> stays.</param>
     /// <param name="mask">What the pointer asks of an object: <see cref="HoverMask"/> or <see cref="PressMask"/>.</param>
     /// <param name="passable">Whether the pick may name an object of the tile: one the view knows and does not see through.</param>
-    public static AreaObjectKey? Settle(AreaObjectKey? found, GameSessionOwner? session, AreaSpellCastMap? map, SpellLocation? tile, ulong mask, Func<AreaObjectKey, bool> passable)
+    /// <param name="heroEnds">The pointer asks for the hero too (out of combat mode): he is an object of his tile there, a press on him does nothing (0x54ED30), and what the list holds after him is not reached. This pick names him nowhere, so
+    /// it then answers none.</param>
+    public static AreaObjectKey? Settle(AreaObjectKey? found, GameSessionOwner? session, AreaSpellCastMap? map, SpellLocation? tile, ulong mask, Func<AreaObjectKey, bool> passable, bool heroEnds = false)
     {
         ArgumentNullException.ThrowIfNull(passable);
-        // Asked first, as nearly every body stands unhidden: a body its map data hides is not drawn and so never found, and what else the test refuses (destroyed, switched off) the view does not pick.
-        if (found is not { } body || session is null || map?.IdOf(body) is not { } id || (AreaObjectFlags.Of(session, id, 0u) & SpellTargetObject.DontDraw) == 0) return found;
-        if (map.Object(id) is not { } candidate || Accepts(session, map, candidate, mask)) return found;
+        if (session is null || map is null) return found;
+        if (found is { } body)
+        {
+            // Asked first, as nearly every body stands unhidden; what else the test refuses (destroyed, switched off) the view does not pick.
+            if (map.IdOf(body) is not { } id || (AreaObjectFlags.Of(session, id, 0u) & SpellTargetObject.DontDraw) == 0) return found;
+            if (map.Object(id) is not { } candidate || Accepts(session, map, candidate, mask)) return found;
+        }
         if (tile is not { } at) return null;
         foreach (var listed in map.ObjectsAt(at, SpellUiRules.PickTileTypes))
-            if (listed.Type != SpellTargetObject.Pc && (listed.ObjectFlags & SpellUiRules.ClickThrough) == 0 && Accepts(session, map, listed, mask) && map.KeyOf(listed.Id) is { } key && passable(key)) return key;
+        {
+            if (listed.Type == SpellTargetObject.Pc) { if (heroEnds) return null; continue; }
+            if ((listed.ObjectFlags & SpellUiRules.ClickThrough) == 0 && Accepts(session, map, listed, mask) && map.KeyOf(listed.Id) is { } key && passable(key)) return key;
+        }
         return null;
     }
 
