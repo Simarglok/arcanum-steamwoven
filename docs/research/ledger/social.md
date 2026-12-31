@@ -136,7 +136,7 @@ branch and jump table read stays inside `.text`. The files and the line pick are
 Anomalies (classification for D8):
 
 - GD-A1 (RG6, RG9): a pick that lands in a block's gap shows the missing-line text, and the block's later entries are never
-  said. Installed: the class group 8000 for social class 2 in all four gender pairs, and group 17000 (slot 8, not modelled).
+  said. Installed: the class group 8000 for social class 2 in all four gender pairs, and group 17000 (slot 8).
   Steamwoven picks among the stored entries, Original keeps the original's pick (switch `GeneratedLinePickSpansGaps`;
   owner decision 2026-10-21, option a: the switch, Original showing a project-worded missing-line text).
 - RG2: an index of 10 or more corrupts the stack: both fixed (ignored), no installed slot text has one.

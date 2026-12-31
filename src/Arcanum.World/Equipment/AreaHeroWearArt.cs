@@ -31,7 +31,7 @@ public static class AreaHeroWearArt
     }
 
     /// <summary>
-    /// The armour part of the art the hero is shown with (0x504030 of its current art): 0 bare, 1..8 in a body armour, 0 in a Trait component's monster body, whose art id has none. Null without a hero, for a
+    /// The armour part of the art the hero is shown with (0x504030 of its current art): 0 bare, 1..8 in a body armour, 0 in a Trait component's monster body, whose art id is made with that part 0. Null without a hero, for a
     /// race without a body and for a worn body armour whose facts do not read: an unread armour is no bare hero.
     /// </summary>
     /// <param name="facts">The wear facts of an item the hero holds.</param>

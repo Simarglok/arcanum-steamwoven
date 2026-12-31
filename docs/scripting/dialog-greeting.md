@@ -167,7 +167,7 @@ AREA map census (`AreaMapConversationOriginalTests`, `DAT_ROOT`): the 35 convers
   the text load and the voice of override and generated lines (the host's lazy load and its rebind are covered by the map census); `AreaMapConversationOriginalTests`: the map census.
 - `Arcanum.World.Tests/GreetingPlayerStates6903Tests`: each state of the player through a talk, its line, whether it ends, the order, social class 2, a node with its slots off, a familiar, an
   animal and a companion. `DialogGreetingRealDataTests`: what the installed nodes do with slots 1 to 8. `Arcanum.Presentation.Tests/QuestScenarioGreetingStates6903RealDataTests`: a townsman of Shrouded Hills
-  and the creatures the installed summonings make.
+  and the creatures the installed summonings make. The greeter part of the smoke stage `map`: the armour part is the drawn body's, and an invisible hero gets his line.
 - `Arcanum.Session.Tests/RuleModeTests`: the dialog profile of each mode.
 
 ## Not ready

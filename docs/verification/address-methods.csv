@@ -909,6 +909,7 @@ Arcanum.World,ApproachCell,,pending,
 Arcanum.World,AreaOf,,pending,
 Arcanum.World,Armed,AreaCritterArtFiles,exempt,host
 Arcanum.World,Armed,HeroBody,pending,
+Arcanum.World,ArmorPart,AreaHeroWearArt,exempt,host
 Arcanum.World,ArmourScripts,,exempt,host
 Arcanum.World,Arrange,,pending,
 Arcanum.World,ArtHolds,,exempt,host
@@ -1018,7 +1019,6 @@ Arcanum.World,GoesBack,,exempt,host
 Arcanum.World,Gone,,exempt,reference
 Arcanum.World,Grenade,,pending,
 Arcanum.World,GridInsertCheck,,exempt,host
-Arcanum.World,HasBadAssociates,,exempt,host
 Arcanum.World,HasCritter,,pending,
 Arcanum.World,HasSkillArt,,pending,
 Arcanum.World,HasThrowingPoints,,pending,
@@ -1172,6 +1172,7 @@ Arcanum.World,PassMissesLoyalty,,exempt,host
 Arcanum.World,Passages,,exempt,host
 Arcanum.World,Passes,,exempt,host
 Arcanum.World,Path,,pending,
+Arcanum.World,PcHasBadAssociates,AreaScriptHost,exempt,host
 Arcanum.World,PcLeader,,exempt,host
 Arcanum.World,Perform,,pending,
 Arcanum.World,PerformAttack,,pending,
@@ -1193,6 +1194,7 @@ Arcanum.World,PlacesFree,,pending,
 Arcanum.World,PlainSkillAttempt,,exempt,host
 Arcanum.World,Play,,pending,
 Arcanum.World,PlayTrapFired,,exempt,host
+Arcanum.World,PlayerStates,AreaGreeting,exempt,host
 Arcanum.World,Portal,,pending,
 Arcanum.World,Press,,pending,
 Arcanum.World,PressedSleeper,,exempt,host
