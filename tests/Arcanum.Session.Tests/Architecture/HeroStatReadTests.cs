@@ -23,7 +23,7 @@ public sealed class HeroStatReadTests
         ["AreaPremadeBrowserArtLayout.StatValues"] = "a character not made yet, on the creation's ground",
         ["SessionCritterCombat.WithLifeStats"] = "an NPC", ["SessionCritterCombat.SectorValues"] = "an NPC", ["SessionCritterCombat.ClonedStats"] = "an NPC", ["SessionCritterCombat.FromWorn"] = "an NPC",
         ["SessionCritterCombat.Chooser"] = "an NPC", ["SessionCritterCombat.EffectiveStat"] = "an NPC", ["SessionCritterCombat.Stats"] = "an NPC", ["SessionCritterCombat.EffectiveStats"] = "an NPC",
-        ["SessionCritterCombat.MaxFollowers"] = "an NPC", ["SessionCritterCombat.Combatant"] = "an NPC", ["SessionCritterCombat.DollValues"] = "an NPC", ["SessionCritterCombat.SkillValues"] = "an NPC",
+        ["SessionCritterCombat.AttackValues"] = "an NPC", ["SessionCritterCombat.MaxFollowers"] = "an NPC", ["SessionCritterCombat.Combatant"] = "an NPC", ["SessionCritterCombat.DollValues"] = "an NPC", ["SessionCritterCombat.SkillValues"] = "an NPC",
         ["GameSessionOwner.QueryNpcEffectiveStat"] = "an NPC", ["GameSessionOwner.WithStatEffects"] = "an NPC", ["GameSessionOwner.NpcScriptSnapshot"] = "an NPC", ["GameSessionOwner.NpcCarryStats"] = "an NPC",
     };
 
