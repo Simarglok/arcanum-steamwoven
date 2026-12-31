@@ -187,7 +187,7 @@ public partial class ViewerToolsApp
                 // no-reply farewell) shows a phrase from the generated-dialog files, never the placeholder.
                 // A speaker whose stored fields give no greeting facts keeps empty phrases.
                 var textsReady = host.GreetingTexts?.Status == AreaGreetingTextsStatus.Ready
-                    && AreaGreeting.FactsFor(Arcanum.Data.Combat.CombatFieldReader.Read(speaker.Row).Fields, host.Profile.Pc, 0, false, false) is not null;
+                    && AreaGreeting.FactsFor(Arcanum.Data.Combat.CombatFieldReader.Read(speaker.Row).Fields, 8, host.Profile.Pc, 0, false, false) is not null;
                 void CountPhrases()
                 {
                     foreach (var shown in conversation!.Options.Where(o => o.TextKind == DialogOptionTextKind.Fallback
