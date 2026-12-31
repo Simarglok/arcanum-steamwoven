@@ -1,0 +1,69 @@
+address,name,score,writes,reach,smoke,slice,row
+0x415BA0,dialogue action,6,2,2,0,1,R6938-1
+0x413130,dialogue reply step,6,2,2,0,1,R6938-2
+0x414810,dialog reply state dispatch,6,2,2,0,1,R6938-3
+0x416840,dialogue npc line,6,2,2,0,1,R6938-4
+0x413A30,speak dialog node with can-speak gate,6,2,1,1,1,R6938-5
+0x418B30,dialog pay request,6,2,1,1,1,R6938-6
+0x4190E0,tell one rumor and log it,6,2,1,1,1,R6938-7
+0x4C51C0,quest global state set,6,2,1,1,1,R6938-8
+0x4C5690,rumor quell,6,2,1,1,1,R6938-9
+0x412FD0,dialog start,5,2,1,0,1,R6938-10
+0x567460,dialog start,5,2,1,0,1,R6938-11
+0x57CC70,talk request default,5,2,1,0,1,R6938-12
+0x4C4D20,quest state set,5,2,1,0,1,R6938-13
+0x4C4E60,quest state set internal,5,2,1,0,1,R6938-14
+0x4C5070,quest unbotch,5,2,0,1,1,R6938-15
+0x4150D0,dialogue condition,4,1,2,0,1,R6938-16
+0x414F50,dialog reply eligibility scan,4,1,2,0,1,R6938-17
+0x45FC00,dumb test,4,1,2,0,1,R6938-18
+0x4C4CB0,quest state get,4,1,2,0,1,R6938-19
+0x4C4C00,quest reply chooser,4,1,1,1,1,R6938-20
+0x4BF270,newspaper daily event,6,2,1,1,2,1
+0x4BF2C0,newspaper pop,6,2,1,1,2,2
+0x5678D0,dialog end callback,5,2,1,0,2,3
+0x413280,dialog end,5,2,1,0,2,4
+0x5679C0,dialog slot close,5,2,0,1,2,5
+0x41A8C0,newspaper issue given,5,2,0,1,2,6
+0x4BF210,written item kind test,5,2,0,1,2,7
+0x414E60,dialogue reply list,4,1,2,0,2,8
+0x416C10,dialogue option builder,4,1,2,0,2,9
+0x419260,greeting builder,4,1,2,0,2,10
+0x4197D0,greeting slot override applied,4,1,2,0,2,11
+0x568540,speech display,4,1,2,0,2,12
+0x418A40,dialog money request,4,1,1,1,2,13
+0x418FC0,tell rumors from list,4,1,1,1,2,14
+0x4191E0,dialogue insult,4,1,1,1,2,15
+0x568480,dialog script resume,4,1,1,1,2,16
+0x417F90,number list expand,3,1,0,1,2,17
+0x4BF330,newspaper random choice,4,1,1,1,3,1
+0x41A880,newspaper price step,3,1,0,1,3,2
+0x4C4860,quest reply table fill,3,1,0,1,3,3
+0x4F69D0,speech text filter,3,1,0,1,3,4
+0x417720,dialog record loop,3,1,1,0,3,5
+0x4C4670,quest list module load,2,1,0,0,3,6
+0x418C40,dialog no money refusal,2,0,1,1,3,7
+0x416AB0,dialog entry lookup by number,2,0,2,0,3,8
+0x412E10,dialog file load,1,0,1,0,3,9
+0x4C52E0,quest logbook list,1,0,1,0,3,10
+0x4C5A40,rumor logbook list,1,0,1,0,3,11
+0x41A3E0,story news reply,1,0,0,1,3,12
+0x41A520,newspaper menu,1,0,0,1,3,13
+0x41A620,newspaper current headline,1,0,0,1,3,14
+0x41A700,newspaper older issues list,1,0,0,1,3,15
+0x4F6BB0,speech text filter,1,0,0,1,3,16
+0x4182D0,generated pc line,2,0,2,0,4,1
+0x418780,generated npc line,2,0,2,0,4,2
+0x416B00,dialogue name substitution,2,0,2,0,4,3
+0x45F970,critter description as known,2,0,2,0,4,4
+0x4D43A0,mes entry fetch,2,0,2,0,4,5
+0x418250,generated dialog file open,2,1,0,0,4,6
+0x418390,generated pc class line,2,0,1,1,4,7
+0x418870,greeting override line,2,0,1,1,4,8
+0x418480,generated class line,1,0,1,0,4,9
+0x4185F0,generated race line,1,0,1,0,4,10
+0x4132A0,generic greeting text,1,0,1,0,4,11
+0x5681C0,generic greeting show,1,0,1,0,4,12
+0x418460,story state player phrase,1,0,0,1,4,13
+0x419190,dialogue insult option,1,0,0,1,4,14
+0x41A440,story news line,1,0,0,1,4,15
