@@ -42,6 +42,7 @@ public partial class TerrainViewerApp
     private protected readonly QuickKeyGate _quickKeys = new();
     private protected string? _quickSaveStatus;
     private protected readonly QuickSaveAfterLanding _landingSave = new();
+    private const string LandingSaveWaits = "F7 quick save waits for the landing";
 
     // ARC-DEV-407: the folder follows the launch map, so the menu's Load Game before the start map has loaded reads the map saves.
     private protected GameSaveLibrary SaveLibrary => _saveLibraryForSelfTest ?? (AreaSaveFolder.UsesMapFolder(_readyMapName, _launchArguments?.AreaMapName)
@@ -93,6 +94,7 @@ public partial class TerrainViewerApp
     /// </summary>
     private void QuickSaveByPlayer(bool landed = false)
     {
+        if (_landingSave.Waits) { SetQuickStatus(LandingSaveWaits); return; }
         var busy = QuickBusyReason();
         var refusal = AreaQuickSave.KeyRefusal(HeroDownState().Dead, AnotherHasTheTurn, busy);
         if (refusal != QuickSaveRefusal.None)
@@ -105,7 +107,7 @@ public partial class TerrainViewerApp
         var session = _areaSession!; // a landing puts it away at once
         CloseModesForQuickSave(landed);
         // Nothing was under way before the close (the refusals), so this is the landing the close asked for.
-        if (AreaTransferPending) { _landingSave.Ask(session); SetQuickStatus("F7 quick save waits for the landing"); return; }
+        if (AreaTransferPending) { _landingSave.Ask(session); SetQuickStatus(LandingSaveWaits); return; }
         QuickSave();
     }
 
@@ -114,10 +116,10 @@ public partial class TerrainViewerApp
     {
         switch (_landingSave.Take(_areaSession, AreaTransferPending || _mapHandoff is not null))
         {
-            case LandingSaveStep.Drop: SetQuickStatus("F7 quick save dropped: another game is running"); return;
+            case LandingSaveStep.Drop: SetQuickStatus("F7 quick save dropped: the game it was asked in is no longer shown"); return;
             case not LandingSaveStep.Save: return;
         }
-        // An arrival's script may have begun a talk, in which F7 does nothing.
+        // An arrival's script may have begun a talk; it is kept and the save dropped, where the original's pops would end the talk (docs/research/ledger/ARC-UI-6918.md).
         if (ConversationOpen) { SetQuickStatus("F7 save refused: " + AreaQuickSave.TileScriptOpenedConversation); return; }
         QuickSaveByPlayer(landed: true);
     }

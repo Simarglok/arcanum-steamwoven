@@ -115,7 +115,8 @@ public partial class ViewerToolsApp
         var rested = _areaSession!.QueryClockSnapshot().GameTimestampMs - restBegan;
         RequireFullWindowSave(rested >= AreaRestRules.StepGameMs && rested < 23 * AreaRestRules.StepGameMs && RestFlow.Run is null && !RestFlow.Dark, $"the hours passed stay and the rest is over: {rested} ms");
 
-        if (WorldMapActive) await Saves("world map", InterfaceMode.WorldMap, Opens(OpenWorldMap));
+        RequireFullWindowSave(WorldMapActive, "the stage runs on a map with the world map");
+        await Saves("world map", InterfaceMode.WorldMap, Opens(OpenWorldMap));
         steps.Add("F7 closes the logbook, schematics, reading, sheet, sleep and world map windows and saves");
     }
 
@@ -153,6 +154,8 @@ public partial class ViewerToolsApp
                 await CaptureQuickSaveAsync(name, "1-before-key");
                 QuickKey(Key.F7);
                 RequireFullWindowSave(!WorldMapOpen && _landingSave.Waits && !slot.Exists && map.Landing is not null, $"{name}: F7 ended the journey and the save waits for the landing: {FullWindowSaveState()}");
+                QuickKey(Key.F7);
+                RequireFullWindowSave(_landingSave.Waits && !slot.Exists, $"{name}: a second F7 leaves the save to the landing: {FullWindowSaveState()}");
                 await Landed();
                 RequireFullWindowSave(slot.Exists && _quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) == true && StackText() == "Game" && ReferenceEquals(session, _areaSession), $"{name}: saved after the landing: {FullWindowSaveState()}");
                 var landing = map.Landing!.Value;
