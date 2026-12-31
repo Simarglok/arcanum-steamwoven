@@ -431,7 +431,7 @@ public sealed partial class GameSessionOwner
     // The party order keeps a dead companion, but nobody leads it: its body is the AI host's. The host records a pull as the companion cell (ARC-COMBAT-6696); a walked place of a body is one of an older save or of a refused write (ARC-COMBAT-6537).
     private CellCoord? NpcRowCell(SessionMapId map, string entity, SessionResidentRow row) =>
         Placed(map, entity, CompanionCellProperty)
-        ?? (Placed(map, entity, SessionNpcPlacement.Property) is { } walked && (!_party.Order.Contains(entity) || QueryNpcDeadByLife(entity)) ? walked : row.Cell);
+        ?? (Placed(map, entity, SessionNpcPlacement.Property) is { } walked && (!_party.OrderWithDead.Contains(entity) || QueryNpcDeadByLife(entity)) ? walked : row.Cell);
 
     // The cell a push left a map-data item on (an item of this map: the record names it).
     private CellCoord? Moved(SessionMapId map, string entity) =>

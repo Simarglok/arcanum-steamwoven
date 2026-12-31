@@ -350,6 +350,7 @@ Session,GameSessionExperience.cs,Character
 Session,GameSessionFate.cs,Character
 Session,GameSessionFlights.cs,Combat
 Session,GameSessionFocusWipe.cs,Ai
+Session,FollowerArrays.cs,Party
 Session,FollowerTeaching.cs,Skills
 Session,GameSessionFollowerSkills.cs,Skills
 Session,GameSessionFollowers.cs,Party

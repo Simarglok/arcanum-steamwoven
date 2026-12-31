@@ -220,10 +220,10 @@ public sealed partial class GameSessionOwner
                     // ARC-SCRIPT-4278: a script's teleport moves a member of the hero's party alone, as the original does (the link stays; the hero's own change leaves a member
                     // that stands elsewhere, SessionTransferFacts.Elsewhere). Any other caller's request for a member stays refused (NOT READY).
                     // ARC-SCRIPT-4281 (ledger STF1, FM1): a script's teleport takes the mover's non-waiting followers, recursively, with it (the original's move list 0x4D3760); the host's body edits name each, or the change stops.
-                    if (_party.Order.Contains(request.Entity) && request.Caller != ChangeOfPlaceCaller.Script ||
+                    if (_party.OrderWithDead.Contains(request.Entity) && request.Caller != ChangeOfPlaceCaller.Script ||
                         request.Caller != ChangeOfPlaceCaller.Script && (host.TransferFacts(request) ?? new()).FollowersOf?.Invoke(request.Entity) is { Count: > 0 })
                         return EndChange(flight, ChangeOfPlaceRunStatus.Stopped, step, GameSessionFailure.ChangeOfPlaceStopped);
-                    flight.MoveList = new([], request.Caller == ChangeOfPlaceCaller.Script ? [request.Entity, .. FollowerTreeOf(request.Entity)] : [request.Entity]);
+                    flight.MoveList = new([], request.Caller == ChangeOfPlaceCaller.Script ? [request.Entity, .. _followers.TreeOf(request.Entity)] : [request.Entity]);
                     break;
                 case ChangeOfPlaceStep.BuildMoveList:
                     flight.MoveList = QueryTransferMoveList((host.TransferFacts(request) ?? new()) with

@@ -1006,7 +1006,7 @@ CHW24, IF12, CH4, RT8, CW3, CR13, CR14, LK2, LK7, LK8, GT39 to GT42, OH10, PL1, 
 [magic audit](../magic-audit-res-103.md#not-read-not-verified) for MA-7 (Identify), MA-9 (Tempus Fugit), MA-4 (illusion and familiar), E6 (detecting traps),
 MA-6 (magically held), MA-2 (speed) and Disarm. Not read: what happens on arrival to a
 summoned follower the travel hide left shown (XR10), and whether the familiar's death or dismissal reaches 0x45E040 (so whether the caster's
-`OSF_FAMILIAR` is cleared when a familiar dies).
+`OSF_FAMILIAR` is cleared when a familiar dies): answered by [R6887-10](ARC-RES-6887.md), it does and it is.
 
 ## ObjFlag component of the cast host (ARC-DEV-358)
 

@@ -8,7 +8,7 @@ namespace Arcanum.World;
 public static class AreaEducator
 {
     /// <summary>
-    /// Teaches every direct follower of an Educator hero (<see cref="GameSessionOwner.TeachFollower"/>), in the order of the follower array, a dead one included, as the original has no death test here. A follower
+    /// Teaches every direct follower of an Educator hero (<see cref="GameSessionOwner.TeachFollower"/>), in the order of the follower array, which a dead one has left. A follower
     /// told to wait is not in the array and learns at the next lesson after it is back. One whose sheet <paramref name="npc"/> cannot read now is passed over. Returns the lessons that taught something.
     /// </summary>
     public static IReadOnlyList<SessionTeachingResult> Teach(GameSessionOwner session, Func<string, (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers)?>? npc)

@@ -125,9 +125,9 @@ public static class AreaAdvancement
             if (result.Disposition == GameSessionDisposition.Changed) raised.Add(result);
         }
         // ARC-COMBAT-5703: the step reads the sheet again: a rewield of the missed steps can have changed the effect list.
-        // The original's array loop has no death test (A5): a follower gets the step; a dead one never gets its missed steps.
+        // The original's array loop has no death test (A5) and needs none: the death took the dead one out of the array.
         foreach (var entity in party.Followers.Select(f => f.Entity))
-            if (npc(entity) is { } input && (session.QueryNpcDead(entity) || Missed(input))) Step(npc(entity) ?? input);
+            if (npc(entity) is { } input && Missed(input)) Step(npc(entity) ?? input);
         foreach (var entity in party.Others.Where(o => o.Standing == CompanionStanding.Waiting).Select(o => o.Entity))
         {
             var where = place(entity);

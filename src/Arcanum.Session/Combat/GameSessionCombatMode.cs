@@ -352,7 +352,7 @@ public sealed partial class GameSessionOwner
     {
         var status = HeroStatus();
         var threatened = exit.Threats.Any(threat => threat.Active && threat.Fighting &&
-            (threat.Focus.IsHero || _party.Get(threat.Focus.Entity!).Standing == CompanionStanding.Following));
+            (threat.Focus.IsHero || _followers.Hero.Contains(threat.Focus.Entity!)));
         return RealTimeCombatRules.CanExitCombatMode(_combat.HeroCombatMode, status.IsActive, exit.AttemptingAttack, threatened);
     }
 

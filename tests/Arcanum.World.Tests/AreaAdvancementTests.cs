@@ -257,9 +257,9 @@ public sealed class AreaAdvancementTests
     }
 
     [TestMethod]
-    public void ADeadFollowerInTheArrayGetsTheStepButNotItsMissedSteps()
+    public void ADeadFollowerGetsNoStepAndNoMissedStepsUntilItIsRaised()
     {
-        // The original's array loop has no death test (A5): a dead follower gets the new step; its missed steps are never applied.
+        // The original's array loop has no death test (A5), but the death took the follower out of the array.
         using var session = Session();
         Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, "virgil").Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, session.WaitParty(session.Version, "virgil").Disposition);
@@ -269,9 +269,15 @@ public sealed class AreaAdvancementTests
             session.Kill(session.Version, SessionLifeTarget.Critter("virgil", new Arcanum.Simulation.Combat.LifeFacts(), default)).Disposition);
         Assert.IsTrue(session.QueryNpcDead("virgil"));
         var report = AreaAdvancement.LevelFollowers(session, new SessionExperienceAward(2100, 1, 1, new(3, 4)), Sheet, _ => new(false, null));
-        Assert.AreEqual((0, 1), (report.MissedApplied.Count, report.Raised.Count));
-        Assert.AreEqual(2, session.QueryNpcAdvancement("virgil")!.Sheet.Level, "level 1 keeps its gap below 3: 4 + 1 − 3 = 2");
+        Assert.AreEqual((0, 0), (report.MissedApplied.Count, report.Raised.Count));
+        Assert.IsNull(session.QueryNpcAdvancement("virgil"));
         CollectionAssert.AreEqual(new[] { "virgil" }, session.QueryMissedLevelEntities().ToArray());
         Assert.AreEqual(0, AreaAdvancement.ApplyMissed(session, Sheet).Count, "a dead NPC never gets its missed steps");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Heal(session.Version, SessionLifeTarget.Critter("virgil", new Arcanum.Simulation.Combat.LifeFacts(), default),
+            new Arcanum.Simulation.Combat.LifeHeal { Full = true, Resurrect = true }).Disposition);
+        report = AreaAdvancement.LevelFollowers(session, new SessionExperienceAward(2100, 1, 1, new(4, 5)), Sheet, _ => new(false, null));
+        Assert.AreEqual((1, 1), (report.MissedApplied.Count, report.Raised.Count), "the raised one is levelled again, its missed step first; the step of its death stays lost");
+        Assert.AreEqual(4, session.QueryNpcAdvancement("virgil")!.Sheet.Level);
     }
 }

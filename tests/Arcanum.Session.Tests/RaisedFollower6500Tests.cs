@@ -61,11 +61,13 @@ public sealed class RaisedFollower6500Tests
         Kill(owner, Virgil);
         Assert.IsTrue(owner.QueryCompanion(Virgil).Forced, "the death's forced unwait leaves the mark on the record");
         Join(owner, Dog);
-        CollectionAssert.AreEqual(new[] { Sogg, Virgil, Dog }, Order(owner));
+        CollectionAssert.AreEqual(new[] { Sogg, Dog }, Order(owner));
+        CollectionAssert.AreEqual(new[] { Sogg, Virgil, Dog }, owner.QueryParty().FollowersWithDead.Select(f => f.Entity).ToArray());
 
         Kill(owner, Dog);
         Raise(owner, Virgil);
-        CollectionAssert.AreEqual(new[] { Sogg, Dog, Virgil }, Order(owner));
+        CollectionAssert.AreEqual(new[] { Sogg, Virgil }, Order(owner));
+        CollectionAssert.AreEqual(new[] { Sogg, Dog, Virgil }, owner.QueryParty().FollowersWithDead.Select(f => f.Entity).ToArray());
         Assert.AreEqual(new SessionCompanion(Virgil, CompanionStanding.Following, false, false, false), owner.QueryCompanion(Virgil));
         Assert.AreEqual(0, refusals.Count);
     }

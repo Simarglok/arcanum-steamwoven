@@ -253,7 +253,7 @@ public sealed partial class GameSessionOwner
         if (_hero is not { } hero) return GameSessionFailure.None;
         if (_inventory.Objects.CreatedObject(victim.Entity) is { Summoner: SessionEventKinds.PlayerEntity } made && (made.SpellFlags & SessionCreatedObject.SummonedFlag) != 0) return GameSessionFailure.None;
         if (Simulation.Skills.PickPocketRules.AlignmentAfterKill(KillAlignment(victim), HeroStepAlignment(), hero.State.Alignment) is not { } next) return GameSessionFailure.None;
-        var changed = ChangeHeroAlignment(Version, next);
+        var changed = _followers.BeforeTheLeave(victim.Entity, () => ChangeHeroAlignment(Version, next));
         return changed.Disposition == GameSessionDisposition.Rejected ? changed.Failure : GameSessionFailure.None;
     }
 
@@ -266,13 +266,16 @@ public sealed partial class GameSessionOwner
     {
         if (LeaderKillingScript is not { } script) return;
         var map = _actor.Map.RuntimeMap;
-        // The original's array holds the living only (a follower that died earlier left it in its own kill step, 0x45DFC0); the session keeps a dead follower in its party order, so one with a death time is left out. The victim itself
-        // is still in the array when the loop runs (its party leave follows), so it is asked too.
-        foreach (var follower in FollowersOf(SessionEventKinds.PlayerEntity).Where(entity => entity == victim || !(_life.Critters.TryGetValue(entity, out var record) && record.DeathTimeMs is not null)).ToArray())
+        // The victim itself is still in the original's array when the loop runs (its party leave follows), so it is asked too, in its place; one that died earlier has left the array.
+        _followers.BeforeTheLeave(victim, () =>
         {
-            try { script(new(victim, map, follower)); }
-            catch (Exception error) when (SessionHostErrors.Caught(error, nameof(LeaderKillingScript))) { return; }
-        }
+            foreach (var follower in _followers.Hero)
+            {
+                try { script(new(victim, map, follower)); }
+                catch (Exception error) when (SessionHostErrors.Caught(error, nameof(LeaderKillingScript))) { return false; }
+            }
+            return true;
+        });
     }
 
     /// <summary>

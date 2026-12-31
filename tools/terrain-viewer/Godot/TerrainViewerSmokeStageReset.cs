@@ -181,7 +181,7 @@ public partial class ViewerToolsApp
     private static HashSet<string> PartyLedByPc(GameSessionOwner session)
     {
         var party = session.QueryParty();
-        return party.Followers.Concat(party.Others).Where(c => c.LedByPc).Select(c => c.Entity).ToHashSet(StringComparer.Ordinal);
+        return party.FollowersWithDead.Concat(party.Others).Where(c => c.LedByPc).Select(c => c.Entity).ToHashSet(StringComparer.Ordinal);
     }
 
     private bool SmokeSaveBaseline()

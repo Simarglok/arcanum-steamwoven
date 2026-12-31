@@ -150,7 +150,7 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        var armed = _party.Order.Select(entity => _party.Records[entity])
+        var armed = _followers.Hero.Select(entity => _party.Records[entity])
             .Select(record => record with { Loyalty = CompanionLoyaltyRules.ArmAlignment(record.Loyalty, previous, current) })
             .Where(record => record != _party.Records[record.Entity]).ToArray();
         if (armed.Length == 0) return NoChange();

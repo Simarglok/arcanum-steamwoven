@@ -250,7 +250,7 @@ condition code 10 and action code 0 ([GM1–GM6](../research/ledger/scripts.md#d
   (a condition is a frontier, an action blocks its reply). A new pile of an NPC without one is of the gold prototype with the stored name once the barter data has loaded.
 - **Installed data.** 1,576 Player condition fields (81 files) and 1,388 action fields (139 files) parse; `$$ - 500` (two fields) reads 0, as in the source.
 - **Not modelled.** The event the source fires on the destination before a transfer from a pile (0x441980; a source pile with an insert-item script is refused),
-  a follower whose list the session does not hold, a gold pile of a dead follower, and the global mode byte that makes the transfer do nothing (0x62AC6C, not identified).
+  a follower whose list the session does not hold, and the global mode byte that makes the transfer do nothing (0x62AC6C, not identified).
 
 ## Quest log conditions (ARC-DEV-180)
 

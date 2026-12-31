@@ -28,7 +28,7 @@ public sealed class AreaFollowerItemsAcrossMapsRealDataTests
         string[] WornOf(string npc) => [.. savedInventory.GetProperty("npcWorn").EnumerateArray().Where(n => n.GetProperty("npc").GetString() == npc)
             .SelectMany(n => n.GetProperty("worn").EnumerateArray().Select(w => w.GetProperty("item").GetString()!))];
         var snapshot0 = GameSessionSnapshotCodec.TryDecode(File.ReadAllText(savePath)).Snapshot!;
-        var followers = snapshot0.Party.Followers.Select(f => f.Entity).Where(entity => Held(entity).Length > 0).ToArray();
+        var followers = snapshot0.Party.FollowersWithDead.Select(f => f.Entity).Where(entity => Held(entity).Length > 0).ToArray();
         Assert.IsTrue(followers.Length > 0, "the save holds a follower with items");
         var data = AreaBarterData.Load(Path.Combine(root, "modules", "Arcanum.dat")).Data!;
 

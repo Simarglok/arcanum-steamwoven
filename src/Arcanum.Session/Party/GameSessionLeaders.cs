@@ -26,7 +26,7 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(critter)) throw new ArgumentException("Invalid entity id.", nameof(critter));
-        return LeaderOf(critter);
+        return _followers.LeaderOf(critter);
     }
 
     /// <summary>
@@ -38,7 +38,7 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(critter)) throw new ArgumentException("Invalid entity id.", nameof(critter));
-        return PcLeaderOf(critter);
+        return _followers.PcLeaderOf(critter);
     }
 
     /// <summary>ARC-WORLD-2130: the NPC-leader link of <paramref name="critter"/> (its leader and the forced bit, field 0x118 bit 0x400), or null when no NPC leads it (the hero's followers are in <see cref="QueryParty"/>). An invalid id throws.</summary>
@@ -49,12 +49,12 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
         return _party.NpcLed.TryGetValue(critter, out var link) ? link : null;
     }
 
-    /// <summary>The follower array of <paramref name="leader"/> in order (field 0xF1): the hero's party array for the hero, the NPC followers of an NPC leader; empty for a critter that leads no one. An invalid id throws.</summary>
+    /// <summary>The follower array of <paramref name="leader"/> in order (field 0xF1): the hero's party array for the hero, the NPC followers of an NPC leader, without the waiting ones and without the dead, whom their death takes out of it (<see cref="FollowerArrays"/>); empty for a critter that leads no one. An invalid id throws.</summary>
     public IReadOnlyList<string> QueryFollowers(string leader)
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(leader)) throw new ArgumentException("Invalid entity id.", nameof(leader));
-        return FollowersOf(leader);
+        return _followers.Of(leader);
     }
 
     /// <summary>The follower tree of <paramref name="leader"/> as the original's tree walk builds it (ARC-WORLD-2119): its direct followers in array order, then each follower's own tree after them. An invalid id throws.</summary>
@@ -62,7 +62,18 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(leader)) throw new ArgumentException("Invalid entity id.", nameof(leader));
-        return FollowerTreeOf(leader);
+        return _followers.TreeOf(leader);
+    }
+
+    /// <summary>
+    /// <see cref="QueryFollowerTree"/> with the dead, and those who follow a dead one: everyone whose stored leaders lead up to <paramref name="leader"/>, the waiting left out. For the bodies and the links that outlast a death; who is
+    /// in the party is <see cref="QueryFollowers"/>. An invalid id throws.
+    /// </summary>
+    public IReadOnlyList<string> QueryFollowerTreeWithDead(string leader)
+    {
+        ThrowIfDisposed();
+        if (!SessionValidation.Entity(leader)) throw new ArgumentException("Invalid entity id.", nameof(leader));
+        return _followers.TreeWithDeadOf(leader);
     }
 
     /// <summary>
@@ -78,9 +89,9 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
         if (!SessionValidation.Entity(entity) || !SessionValidation.Entity(leader) || entity == SessionEventKinds.PlayerEntity) return RejectParty(GameSessionFailure.InvalidCompanion);
         if (leader == SessionEventKinds.PlayerEntity) return ForceJoinParty(expected, entity);
         if (!IsCurrent(expected)) return RejectParty(GameSessionFailure.StaleVersion);
-        if (entity == leader || LeadsUpTo(leader, entity)) return RejectParty(GameSessionFailure.InvalidCompanion);
+        if (entity == leader || _followers.LeadsUpTo(leader, entity)) return RejectParty(GameSessionFailure.InvalidCompanion);
         var linked = _party.NpcLed.TryGetValue(entity, out var current);
-        if (linked && current.Leader == leader && current.Forced && FollowersOf(leader).LastOrDefault() == entity)
+        if (linked && current.Leader == leader && current.Forced && _followers.WithDeadOf(leader).LastOrDefault() == entity)
             return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, new(_identity, _revision));
         if (!linked && _party.NpcLed.Count >= MaxNpcFollowers) return RejectParty(GameSessionFailure.BudgetExceeded);
         var copyTempus = JoinCopiesTempusFugit(entity, leader);
@@ -102,39 +113,11 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, null, new(_identity, _revision));
     }
 
-    private string? LeaderOf(string critter) =>
-        critter == SessionEventKinds.PlayerEntity ? null
-        : _party.Get(critter).LedByPc ? SessionEventKinds.PlayerEntity
-        : _party.NpcLed.TryGetValue(critter, out var led) ? led.Leader : null;
-
-    private string? PcLeaderOf(string critter)
-    {
-        var at = critter;
-        // Each step climbs one leader; the session holds no cycle, so the chain is at most every NPC-led follower long and then reaches the hero or a critter with no leader.
-        for (var step = 0; step <= _party.NpcLed.Count + 1; step++)
-        {
-            if (LeaderOf(at) is not { } next) return null;
-            if (next == SessionEventKinds.PlayerEntity) return next;
-            at = next;
-        }
-        return null;
-    }
-
     // ARC-WORLD-1864: whether the chain of leaders of `critter` reaches the hero (0x45DDA0 not null), the test of the original's "PC leader" sites; LedByPc is the direct test (0x45DE00 names the hero).
-    internal bool PcLeads(string critter) => PcLeaderOf(critter) is not null;
+    internal bool PcLeads(string critter) => _followers.PcLeaderOf(critter) is not null;
 
-    // The follower tree of `leader` as 0x441260 builds it: its direct followers in array order, then each follower's own tree (recursively, in the same order) after them.
-    private List<string> FollowerTreeOf(string leader)
-    {
-        var tree = FollowersOf(leader).ToList();
-        foreach (var follower in tree.ToArray()) tree.AddRange(FollowerTreeOf(follower));
-        return tree;
-    }
-
-    // ARC-WORLD-2116: a follower that waits under its NPC leader (the wait flag on its record) has left the leader's array (0x4AA7A0's forced leave) and kept the leader handle.
-    private IReadOnlyList<string> FollowersOf(string leader) =>
-        leader == SessionEventKinds.PlayerEntity ? _party.Order.ToArray()
-        : _party.NpcFollowersOf(leader) is { } array ? array.Where(entity => !_party.Get(entity).WaitFlag).ToArray() : [];
+    // The death of the array's leave (0x45DA20): the time is written once the dying script let it go on, and stays after a raise, so both are asked. Without a life record the map's data tells.
+    private bool DeathGoneThrough(string entity) => _life.Critters.TryGetValue(entity, out var life) ? life.DeathTimeMs is not null && KilledNpc(entity) : NpcDead(entity);
 
     // Whether the critter waits under an NPC leader: the wait flag with an NPC leader kept (the hero's waiting NPC is a standing, a leaderless one has no leader).
     private bool WaitsUnderNpcLeader(string entity) => _party.NpcLed.ContainsKey(entity) && _party.Get(entity).WaitFlag;
@@ -219,27 +202,13 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
     private FollowConsent NpcLeaderConsent(string entity, string leader, NpcLeaderUnwaitFacts facts, bool mindControlAccepted, string? except = null)
     {
         var onEnemyList = _danger.Get(entity).Enemies.Contains(SessionCombatant.Critter(leader));
-        var nonForced = _party.NpcFollowersOf(leader) is { } array
-            ? array.Count(member => member != except && !NpcDead(member) && !_party.NpcLed[member].Forced && !_party.Get(member).WaitFlag) : 0;
+        var nonForced = _followers.Of(leader).Count(member => member != except && !_party.NpcLed[member].Forced);
         return FollowConsentRules.Evaluate(new(mindControlAccepted, facts.LeaderPersuasion, 0, facts.LeaderAlignment, facts.LeaderLevel, null, false,
             onEnemyList ? 0 : NpcLeaderFixedReaction, facts.Thresholds, facts.NpcAlignment, facts.NpcLevel, facts.MaxFollowers, nonForced, false));
     }
 
     /// <summary>ARC-WORLD-2127 (0x4C0D00): the reaction toward a leader that is no player character, when it is not on the follower's enemy list.</summary>
     private const int NpcLeaderFixedReaction = 50;
-
-    // Whether `critter`'s chain of leaders reaches `ancestor` (a join of `ancestor` under `critter` would close a cycle).
-    private bool LeadsUpTo(string critter, string ancestor)
-    {
-        var at = critter;
-        for (var step = 0; step <= _party.NpcLed.Count + 1; step++)
-        {
-            if (LeaderOf(at) is not { } next) return false;
-            if (next == ancestor) return true;
-            at = next;
-        }
-        return false;
-    }
 
     // The leave half of a join under another leader for a critter the hero leads (0x45DFC0 with force 1, the forced unwait 0x4AA8C0 first): the record goes free (forced and the WAIT bit cleared),
     // its concealment ends, the hero's no-attack order goes with it, the Tempus Fugit flag is cleared and a waiting NPC's wait timer is removed (OL25). The caller's revision covers the writes.
@@ -294,9 +263,9 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
         }
     }
 
-    /// <summary>The followers that count against the hero's max followers: neither a forced one nor a dead one, which the party order keeps and the original's array does not (ledger CW12).</summary>
+    /// <summary>The followers that count against the hero's max followers: neither a forced one nor a dead one.</summary>
     [OriginalFunction(0x45E3F0, OriginalFunctionScope.Partial)]
-    public int QueryCountedFollowers(string? except = null) => _party.Order.Count(entity => entity != except && !_party.Records[entity].Forced && !NpcDead(entity));
+    public int QueryCountedFollowers(string? except = null) => _followers.Hero.Count(entity => entity != except && !_party.Records[entity].Forced);
 
     Arcanum.Simulation.Reaction.ReactionNpcFacts IRaisedFollowerPort.Listed(string entity, Arcanum.Simulation.Reaction.ReactionNpcFacts npc) => Listed(entity, npc);
     bool IRaisedFollowerPort.PcLeads(string entity) => PcLeads(entity);

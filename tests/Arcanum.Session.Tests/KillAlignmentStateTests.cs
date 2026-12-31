@@ -70,6 +70,21 @@ public sealed class KillAlignmentStateTests
         Assert.IsTrue(owner.QueryNpcKilled(rat.Entity));
     }
 
+    /// <summary>The step (0x45DC90) comes before the victim's forced leave in 0x45DA20: a companion the hero kills is still in the array for the setter's marks.</summary>
+    [TestMethod]
+    public void AKilledCompanionIsMarkedByTheStepOfItsOwnDeath()
+    {
+        using var owner = Owner();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Rat).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, Combat(200).Target).Disposition);
+        Assert.AreEqual(0, owner.QueryParty().Followers.Count);
+        var before = Alignment(owner);
+        Assert.AreEqual(GameSessionFailure.None, owner.RunKillAlignment(Combat(200)));
+        Assert.AreNotEqual(before, Alignment(owner));
+        Assert.AreNotEqual(Arcanum.Simulation.Party.CompanionLoyalty.None, owner.QueryCompanion(Rat).Loyalty);
+        Assert.AreEqual(0, owner.QueryParty().Followers.Count, "for that step only");
+    }
+
     // ARC-WORLD-5086: 0x45DC90 reads the victim's alignment through the getter 0x4B0490, as the kill log does: a script-written stored value, under the effect list, clamped.
     [TestMethod]
     public void TheVictimsAlignmentIsTheScriptWrittenOneUnderItsEffects()
