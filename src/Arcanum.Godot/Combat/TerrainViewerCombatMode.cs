@@ -68,8 +68,10 @@ public partial class TerrainViewerApp
     // The gate of the world's presses, which a cursor over the inventory window keeps closed though the release beside the window counts.
     private bool GameViewReleaseClosesTarget() => (TargetOverInventory ? _worldFocused && !PanelOutsideStackOpen : WorldClickInputOpen && !AreaTransferPending) && RightReleaseClosesTarget();
 
-    // The right button went down over the bar, whose controls take the press and with it the release (Godot sends both to one control). A press that reaches the world clears it.
+    // The right button went down over the bar, whose controls take the press and with it the release (Godot sends both to one control). A press that reaches the world or the black clears it.
     private bool _rightPressOnBar;
+
+    private void ForgetBarRightPress() => _rightPressOnBar = false;
 
     /// <summary>
     /// R6913-1: the bar, its buttons and the windows of the hidden bar do not consume a right release, so the game view closes the open target cursor there too (0x54DE50). The bar's controls stop the mouse, so the

@@ -875,7 +875,7 @@ public partial class TerrainViewerApp
             _rightPressTaken = true;
             WorldObservation(() => WorldRouteClick(ctrlClick.Position, true, ctrlClick.AltPressed, ctrlClick.ShiftPressed));
         }
-        else if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) _rightPressTaken = _rightPressOnBar = false;
+        else if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) { _rightPressTaken = false; ForgetBarRightPress(); }
         // ARC-COMBAT-022: the right release closes an open target cursor, else leaves combat mode or concealment, unless its press was taken above.
         else if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } rightRelease)
         {
