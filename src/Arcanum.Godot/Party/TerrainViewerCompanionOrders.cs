@@ -188,6 +188,7 @@ public partial class TerrainViewerApp
             _followerPortraits = new AreaFollowerPortraits(); AddChild(_followerPortraits);
             _followerPortraits.ItemChosen += FollowerMenuChosen;
             _followerPortraits.PortraitClicked += FollowerPortraitClick;
+            _followerPortraits.PortraitRightReleased += () => RightReleaseClosesTarget();
             _followerPortraits.PortraitHovered += FollowerPortraitHovered;
             _followerPortraits.PortraitHoverLeft += FollowerPortraitHoverLeft;
             _followerPortraits.MenuFacts = FollowerMenuFacts;

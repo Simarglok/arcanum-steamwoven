@@ -84,8 +84,8 @@ incompatible version" and the next F7 overwrites it. No host kept combat mode be
   under attack it is refused, for the key R, the Combat button and the release alike, with line 24 of `mes\intgame.mes` in the message
   window (type 6: no sound, not stored, 0x54EBF0; the pad tells the line beside its prompts instead); it never enters
   combat mode. Out of combat mode it ends the idle hero's prowling. A right press that closed the spell cursor or was a macOS
-  Ctrl+click (on every platform a Ctrl+right press, ARC-WORLD-020), an armed targeting (lockpicks, pick pocket, a
-  follower's walk order or its open menu) and a window or bar that took the press take the release instead. After the release (ARC-DEV-145,
+  Ctrl+click (on every platform a Ctrl+right press, ARC-WORLD-020), an armed targeting (lockpicks; the pick pocket's cursor and the
+  cursor of a follower's order, which the release closes, [R6906](../research/ledger/ARC-UI-6906.md); a follower's open menu) and a window or bar that took the press take the release instead. After the release (ARC-DEV-145,
   RR5) the hero's walk, its approach to talk, use, loot or pick up and its attack are interrupted at level 3 (a casting hero refuses it and
   nothing below happens), and the hero turns toward the tile under the pointer (the rotate goal, 30 ms a 45-degree step; a turn the hero
   already shows is not started). Native smoke: the turn-based stage (`./arcanum smoke pr --stages turn-based

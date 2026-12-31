@@ -889,7 +889,7 @@ public partial class TerrainViewerApp
             if (_rightPressTaken || _rightPressPoppedWindow) { _rightPressTaken = false; _rightPressPoppedWindow = false; }
             // ARC-DEV-280 (0x56AC47): a mouse release that no menu button takes closes the follower order menu (the original's left or right release).
             else if (_followerPortraits is { MenuShown: true } openMenu) openMenu.CloseMenu();
-            else WorldObservation(() => { WorldRightRelease(rightRelease.Position); GameCursorRightRelease(); });
+            else WorldObservation(() => { if (!WorldRightRelease(rightRelease.Position)) GameCursorRightRelease(); });
         }
     }
     /// <summary>The guards a world left press passes (ARC-UI-005 hover shows the same answer).</summary>
@@ -1093,13 +1093,12 @@ public partial class TerrainViewerApp
         if (input is InputEventKey { Pressed: true, Echo: false } pressedKey)
         {
             _hud?.SetNotice(null);
-            // A bare modifier is not a key press that cancels a pending walk order (ARC-WORLD-046).
+            // A bare modifier is not a key press that cancels the armed lockpicks (ARC-WORLD-046). No key closes the cursor of a follower's order (R6906-3); a window that a key opens does.
             static bool Modifier(Key key) => key is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta or Key.Capslock;
             // ARC-DEV-111 (SA51): Escape is no target mode's key (it opens the menu, which leaves the mode as it is).
             if (!Modifier(pressedKey.Keycode) && !Modifier(pressedKey.PhysicalKeycode) && pressedKey.Keycode != Key.Escape && pressedKey.PhysicalKeycode != Key.Escape
                 && !MainMenuOpen && !SaveListOpen)
             {
-                if (!AnotherHasTheTurn) CancelPendingOrder("a key was pressed"); // R6892-2: on another's turn no key reaches the target cursor.
                 CancelArmedLockpicks("a key was pressed");
                 _followerPortraits?.CloseMenu();
                 // Disarms an F1–F6 whose release was lost (a modifier held, a window that took it); a bare F1–F6 in an open world

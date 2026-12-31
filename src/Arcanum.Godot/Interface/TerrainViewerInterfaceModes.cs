@@ -240,6 +240,17 @@ public partial class TerrainViewerApp : IFateWindowPort
         CancelPendingOrder(why);
     }
 
+    /// <summary>R6906-1, R6906-2: the right release closes the target cursor of a follower's Walk or Attack order (0x56B280) or of the pick pocket (0x57A1A0) without an order or a theft. While another participant has the
+    /// turn the game view drops the release and the cursor stays. True when it closed one.</summary>
+    private bool RightReleaseClosesTarget()
+    {
+        if (AnotherHasTheTurn || !PickPocketArmed && _pendingOrder is null) return false;
+        if (PickPocketArmed) CancelPickPocket("right click");
+        CancelPendingOrder("right click");
+        RefreshAreaStatus();
+        return true;
+    }
+
     /// <summary>ARC-DEV-110: opens a target mode (1, 2 or 16) through the stack, which replaces the top (a target already open is left
     /// first and its leave step clears its state). <paramref name="onLeave"/> clears the viewer's state for the mode and runs from the leave
     /// step. False (and logged) when a window is open or the stack did not take it; nothing changed then.</summary>

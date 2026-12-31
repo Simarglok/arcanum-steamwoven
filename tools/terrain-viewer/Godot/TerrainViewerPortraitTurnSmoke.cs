@@ -9,7 +9,7 @@ public partial class ViewerToolsApp
 {
     /// <summary>R6892-1 to R6892-3: while another participant has the turn the six rows of a follower's menu that need no target act at once; Walk and Attack open their cursor, whose press waits for the hero's turn;
     /// the keys F1 to F6 and the typed line stay refused. The stage ends the turns itself, so the others do not act.</summary>
-    private async Task PortraitRowsOnAnothersTurnAsync(GameSessionOwner session, string follower, Func<Task> openMenu, Func<FollowerMenuItem, Task> press, Action<string, bool, string> fact)
+    private async Task PortraitRowsOnAnothersTurnAsync(GameSessionOwner session, string follower, Func<Task> openMenu, Func<FollowerMenuItem, Task> press, Func<Task> rightOnPortrait, Action<string, bool, string> fact)
     {
         // The step before left him waiting, and one who waits has no portrait.
         void Follows() { if (session.QueryCompanion(follower).Standing != CompanionStanding.Following) { session.ForceJoinParty(session.Version, follower); BindAreaCompanions(); } }
@@ -72,6 +72,18 @@ public partial class ViewerToolsApp
 
             var centre = AreaCellPicking.Center(((AreaGridSession)_worldActor.Session!).State.CommittedCell);
             var place = _canvas!.GetGlobalTransformWithCanvas() * new Vector2((float)centre.X, (float)centre.Y);
+            void RightClick()
+            {
+                foreach (var down in new[] { true, false }) _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = down, Position = place, GlobalPosition = place });
+            }
+            // R6906-1: on the hero's turn the right release closes the cursor and does nothing else: no order, no end of combat mode.
+            void Closes(string cursor, Func<bool> closed)
+            {
+                for (var frame = 0; frame < 20 && !WorldClickInputOpen; frame++) AreaSmokeFrame();
+                var (before, ready) = (session.Version, HeroInCombatMode);
+                RightClick();
+                fact($"a right click closes {cursor} and does nothing else", ready && HeroInCombatMode && session.Version == before && closed() && TargetsMatchStack, $"ready {ready}/{HeroInCombatMode} {Seen()}");
+            }
             foreach (var (item, type, effect) in new[] { (FollowerMenuItem.Walk, CompanionOrderType.WalkHere, CompanionOrderEffect.WalkRequested), (FollowerMenuItem.Attack, CompanionOrderType.Attack, CompanionOrderEffect.NoTarget) })
             {
                 // The windows closed the world's gate; it opens in neutral frames, which run on the hero's turn, where nobody else acts.
@@ -83,14 +95,32 @@ public partial class ViewerToolsApp
                 Fact($"{item} opens the target cursor", _pendingOrder == (follower, type) && TargetModeOpen(InterfaceMode.FollowerOrder));
                 InventoryKey(Key.F4);
                 Fact($"a key leaves the cursor of {item} open", _pendingOrder == (follower, type) && TargetModeOpen(InterfaceMode.FollowerOrder) && _companionNotice?.StartsWith("F4 ignored", StringComparison.Ordinal) == true);
+                RightClick();
+                Fact($"a right click leaves the cursor of {item} open", _pendingOrder == (follower, type) && TargetModeOpen(InterfaceMode.FollowerOrder));
                 AreaSmokeClick(place);
                 Fact($"the press for {item} waits", _worldRouteClick?.Contains("another participant's turn", StringComparison.Ordinal) == true && _pendingOrder == (follower, type) && TargetModeOpen(InterfaceMode.FollowerOrder));
                 var came = Turn(hero: true);
                 fact($"the cursor of {item} is still open when the hero's turn comes", came && _pendingOrder == (follower, type) && TargetModeOpen(InterfaceMode.FollowerOrder), Seen());
+                InventoryKey(Key.J);
+                fact($"a key that opens nothing leaves the cursor of {item} open on the hero's turn", _pendingOrder == (follower, type) && TargetModeOpen(InterfaceMode.FollowerOrder), Seen());
+                Closes($"the cursor of {item}", () => _pendingOrder is null && !TargetModeOpen(InterfaceMode.FollowerOrder) && _companionNotice?.Contains("cancelled: right click", StringComparison.Ordinal) == true);
+                await Row(item);
+                await rightOnPortrait();
+                fact($"a right click on the portrait closes the cursor of {item} and opens the menu", _pendingOrder is null && TargetsMatchStack && _followerPortraits!.MenuShown, Seen());
+                _followerPortraits!.CloseMenu();
+                await Row(item);
+                for (var frame = 0; frame < 20 && !WorldClickInputOpen; frame++) AreaSmokeFrame();
                 _companionNotice = null;
                 AreaSmokeClick(place);
                 fact($"and the press gives {item}", _pendingOrder is null && !TargetModeOpen(InterfaceMode.FollowerOrder) && Told(effect), Seen());
             }
+
+            // R6906-2: the armed pick pocket, the same two ways.
+            Turn(hero: false);
+            Fact("the pick pocket's cursor opens", OpenTargetMode(InterfaceMode.SkillTarget) && PickPocketArmed);
+            RightClick(); Fact("a right click leaves the pick pocket's cursor open", PickPocketArmed);
+            Turn(hero: true);
+            Closes("the pick pocket's cursor", () => !PickPocketArmed && !TargetModeOpen(InterfaceMode.SkillTarget));
 
             Turn(hero: false);
             await Row(FollowerMenuItem.Wait); Fact("Wait acts", session.QueryCompanion(follower).Standing == CompanionStanding.Waiting);
@@ -98,6 +128,7 @@ public partial class ViewerToolsApp
         finally
         {
             CancelPendingOrder("the smoke ended");
+            if (PickPocketArmed) CancelPickPocket("the smoke ended");
             if (session.QueryCombatRound() is not null) session.EndCombatRound(session.Version);
             Follows();
             for (var frame = 0; frame < 40; frame++) AreaSmokeFrame();
