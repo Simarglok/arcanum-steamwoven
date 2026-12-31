@@ -1,0 +1,99 @@
+using Arcanum.Session;
+using Arcanum.Simulation.Party;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+public partial class ViewerToolsApp
+{
+    /// <summary>R6892-1 to R6892-3: while another participant has the turn the six rows of a follower's menu that need no target act at once; Walk and Attack open their cursor, whose press waits for the hero's turn;
+    /// the keys F1 to F6 and the typed line stay refused. The stage ends the turns itself, so the others do not act.</summary>
+    private async Task PortraitRowsOnAnothersTurnAsync(GameSessionOwner session, string follower, Func<Task> openMenu, Func<FollowerMenuItem, Task> press, Action<string, bool, string> fact)
+    {
+        // The step before left him waiting, and one who waits has no portrait.
+        void Follows() { if (session.QueryCompanion(follower).Standing != CompanionStanding.Following) { session.ForceJoinParty(session.Version, follower); BindAreaCompanions(); } }
+        Follows();
+        var world = AreaCombatWorldNow();
+        if (session.QueryCombatRound() is not null || session.StartCombatRound(session.Version, world).Disposition != GameSessionDisposition.Changed)
+        {
+            fact("a round starts for the rows on another's turn", false, "no round");
+            return;
+        }
+        bool Turn(bool hero)
+        {
+            for (var i = 0; i < 64 && session.QueryCombatRound() is { } round && round.Actor.IsHero != hero; i++) session.EndCombatTurn(session.Version, round.Actor, world);
+            return session.QueryCombatRound() is { } now && now.Actor.IsHero == hero && AnotherHasTheTurnForSmoke == !hero;
+        }
+        string Seen() => $"actor {session.QueryCombatRound()?.Actor} notice '{_companionNotice}' stack {string.Join(",", _interfaceWindows.Stack.Modes)}";
+        async Task Row(FollowerMenuItem item)
+        {
+            // The strip follows a window that closed or a group bound anew at the next frame.
+            RefreshFollowerPortraits();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            _companionNotice = null;
+            await openMenu(); await press(item);
+        }
+        void Fact(string name, bool holds) => fact("another's turn: " + name, holds && AnotherHasTheTurnForSmoke, Seen());
+        bool Told(CompanionOrderEffect effect) => _companionNotice?.StartsWith("portrait: ", StringComparison.Ordinal) == true && _companionNotice.Contains(effect.ToString(), StringComparison.Ordinal);
+        try
+        {
+            fact("another's turn came", Turn(hero: false), Seen());
+            var spread = session.QueryCompanion(follower).SpreadOut;
+            await Row(FollowerMenuItem.SpreadOut); Fact("Spread Out acts", session.QueryCompanion(follower).SpreadOut);
+            await Row(FollowerMenuItem.StayClose); Fact("Stay Close acts", !session.QueryCompanion(follower).SpreadOut);
+            if (spread) session.SetSpreadOut(session.Version, follower, true);
+            await Row(FollowerMenuItem.BackOff); Fact("Back Off acts", Told(CompanionOrderEffect.Stopped));
+            await Row(FollowerMenuItem.CharacterSheet); Fact("Character Sheet opens", SheetOpen && _sheetNpc?.Entity == follower);
+            if (SheetOpen) CloseWindowMode(InterfaceMode.Character);
+            if (((IViewerPadCompanionsHost)this).FollowerMenuFacts(follower).CanOpenInventory)
+            {
+                await Row(FollowerMenuItem.Inventory);
+                TakeDialogBarter();
+                Fact("Inventory opens", BarterOpen && _barter!.Merchant.Entity == follower);
+                if (BarterOpen) EndBarter();
+            }
+
+            foreach (var key in new[] { Key.F1, Key.F2, Key.F3, Key.F4, Key.F5, Key.F6, Key.Enter })
+            {
+                var (before, was) = (session.Version, session.QueryCompanion(follower));
+                _companionNotice = null;
+                InventoryKey(key);
+                Fact($"{key} does nothing", session.Version == before && session.QueryCompanion(follower) == was && _pendingOrder is null && !_orderLine.IsOpen
+                    && (key == Key.Enter || _companionNotice?.StartsWith($"{key} ignored", StringComparison.Ordinal) == true));
+            }
+
+            var centre = AreaCellPicking.Center(((AreaGridSession)_worldActor.Session!).State.CommittedCell);
+            var place = _canvas!.GetGlobalTransformWithCanvas() * new Vector2((float)centre.X, (float)centre.Y);
+            foreach (var (item, type, effect) in new[] { (FollowerMenuItem.Walk, CompanionOrderType.WalkHere, CompanionOrderEffect.WalkRequested), (FollowerMenuItem.Attack, CompanionOrderType.Attack, CompanionOrderEffect.NoTarget) })
+            {
+                // The windows closed the world's gate; it opens in neutral frames, which run on the hero's turn, where nobody else acts.
+                Turn(hero: true);
+                for (var frame = 0; frame < 20 && !WorldClickInputOpen; frame++) AreaSmokeFrame();
+                fact($"the world takes a press before {item}", WorldClickInputOpen, Seen());
+                Turn(hero: false);
+                await Row(item);
+                Fact($"{item} opens the target cursor", _pendingOrder == (follower, type) && TargetModeOpen(InterfaceMode.FollowerOrder));
+                AreaSmokeClick(place);
+                Fact($"the press for {item} waits", _worldRouteClick?.Contains("another participant's turn", StringComparison.Ordinal) == true && _pendingOrder == (follower, type) && TargetModeOpen(InterfaceMode.FollowerOrder));
+                var came = Turn(hero: true);
+                fact($"the cursor of {item} is still open when the hero's turn comes", came && _pendingOrder == (follower, type) && TargetModeOpen(InterfaceMode.FollowerOrder), Seen());
+                _companionNotice = null;
+                AreaSmokeClick(place);
+                fact($"and the press gives {item}", _pendingOrder is null && !TargetModeOpen(InterfaceMode.FollowerOrder) && Told(effect), Seen());
+            }
+
+            Turn(hero: false);
+            await Row(FollowerMenuItem.Wait); Fact("Wait acts", session.QueryCompanion(follower).Standing == CompanionStanding.Waiting);
+        }
+        finally
+        {
+            CancelPendingOrder("the smoke ended");
+            if (session.QueryCombatRound() is not null) session.EndCombatRound(session.Version);
+            Follows();
+            for (var frame = 0; frame < 40; frame++) AreaSmokeFrame();
+        }
+    }
+
+    private bool AnotherHasTheTurnForSmoke => HeroCombat.AnotherHasTheTurn;
+}

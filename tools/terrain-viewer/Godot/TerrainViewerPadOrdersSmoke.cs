@@ -250,7 +250,17 @@ public partial class ViewerToolsApp
             for (var i = 0; i < 40 && !Another(); i++) Step();
             require(Another(), "the companion has a turn too: " + all());
             await frames(1); _pad.OpenCompanions(one);
-            require(Another() && _pad.Layers.Top is PadCompanionsPage && _pad.Layers.Top.Elements().Where(element => element.List == "orders").All(element => element is { Grey: true, Detail: "not your turn" }), "in another's turn every order is grey: " + all());
+            PadElement[] Listed() => [.. _pad.Layers.Top.Elements().Where(element => element.List == "orders")];
+            if (System.Environment.GetEnvironmentVariable("ARC_PAD_ORDERS_CAPTURE") is { Length: > 0 } prefix)
+            {
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var image = GetViewport().GetTexture().GetImage();
+                var path = System.IO.Path.GetFullPath(prefix + "-anothers-turn.png");
+                require(image.SavePng(path) == Error.Ok, "saved " + path);
+            }
+            require(Another() && _pad.Layers.Top is PadCompanionsPage && Listed().Length == 8 && Listed().All(element => element.Detail != "not your turn") && Listed().Any(element => !element.Grey), "in another's turn one companion takes orders, as in the menu of the portrait: " + all());
+            _pad.Layers.Close(PadCompanionsPage.Id); _pad.OpenCompanions(null);
+            require(Another() && _pad.Layers.Top is PadCompanionsPage && Listed().Length > 0 && Listed().All(element => element.Grey) && Listed().Any(element => element.Detail == "not your turn"), "and everyone does not, as the keys: " + all());
             _pad.Layers.Close(PadCompanionsPage.Id);
             // frames: the turns before the hero's own, each step on the stage's own clock
             for (var i = 0; i < 120 && !Heros(); i++) Step();

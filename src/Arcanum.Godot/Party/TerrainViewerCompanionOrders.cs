@@ -27,8 +27,11 @@ public partial class TerrainViewerApp
     private ulong? _portraitLifeRetry;
     private const ulong PortraitLifeRetryFrames = 30;
 
-    /// <summary>Orders are taken only while the world owns input: focused, no modal window or control focus, no transfer pending.</summary>
-    private protected bool OrderInputOpen => _worldFocused && !PanelOutsideStackOpen && _interfaceWindows.FollowerOrderKeys(AnotherHasTheTurn) && !WorldUiFocus && !AreaTransferPending;
+    /// <summary>The keys F1 to F6 and the typed line order only while the world owns input (<see cref="FollowerRowsOpen"/>) and no other participant has the turn.</summary>
+    private protected bool OrderInputOpen => FollowerRowsOpen && _interfaceWindows.FollowerOrderKeys(AnotherHasTheTurn);
+
+    /// <summary>A row of a follower's menu acts while the world owns input: focused, no modal window or control focus, no transfer pending. Whose turn it is is not asked (R6892-1).</summary>
+    private protected bool FollowerRowsOpen => _worldFocused && !PanelOutsideStackOpen && _interfaceWindows.FollowerMenuRows && !WorldUiFocus && !AreaTransferPending;
 
     // The F1–F6 key pressed while the world owned input; its release sends the preset (the original acts on key up).
     private WorldKey? _orderKeyArmed;
@@ -317,9 +320,9 @@ public partial class TerrainViewerApp
     {
         // A new choice replaces a walk or attack order still waiting for its target.
         CancelPendingOrder("another menu choice");
-        if (!OrderInputOpen)
+        if (!FollowerRowsOpen)
         {
-            _companionNotice = "follower order ignored: the mode or a window owns the input, another has the turn, the world has no input focus or a map change is pending";
+            _companionNotice = "follower order ignored: the mode or a window owns the input, the world has no input focus or a map change is pending";
             RefreshReadyStatus();
             return;
         }

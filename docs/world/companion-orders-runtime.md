@@ -89,7 +89,8 @@ facts' `MindControlled`); the host keeps them consistent. No new saved state: no
   asks for an object the same way (ARC-WORLD-117): the next left press's object is the target (none on an empty spot), and with the
   AI host the orders run each follower's AI pass ([AI host](ai-host.md#followers-in-combat-arc-world-115)); F2's target is
   the hovered one at the release, whatever set it: the pointer, a follower's portrait or a maintain slot, [R6319](../research/ledger/ARC-UI-6319.md). The strip is hidden and its menu closed
-  while a modal window is open, and a menu choice is refused unless the world owns input (as for F1–F6). The menu's rows draw the
+  while a modal window is open, and a menu choice is refused unless the world owns input. Unlike F1–F6 it is taken on another participant's turn too
+  ([below](#the-menu-on-another-participants-turn-arc-ui-6892)). The menu's rows draw the
   words of `mes\follower_ui.mes` (ARC-UI-1786); the label an order sends and the Original name addressing compares is the same message (`AreaCompanionOrders.OrderLabel`,
   ARC-UI-1975; the original joins the follower's name with the file's text, FP10): a row whose message is missing sends no order, and without the file the project's English words stand
   in. `AreaCompanionOrders.Label` stays the viewer's own lower-case word for its notices and log only.
@@ -190,6 +191,17 @@ The viewer's one way out is `IssueAreaOrder`: the typed line, F1 to F6, the port
 
 **Not ready:** the hero says only the typed line as a bubble (#6895); F6 of the Original rules, which names nobody, ends before this entry, so its text does not move the counter.
 The gamepad's walk and attack for everybody wait for a target, which an unconscious hero cannot pick (OL1), so they send nothing.
+
+## The menu on another participant's turn (ARC-UI-6892)
+
+The portrait strip gets the mouse before the turn test of the game view, so the menu's rows act whoever has the turn ([R6892](../research/ledger/ARC-UI-6892.md)). Both rule modes alike.
+
+- **Two answers**: `InterfaceModes.FollowerOrderKeys` for F1 to F6, Home and the typed line (not on another's turn) and `InterfaceModes.FollowerMenuRows` for a row of the menu (no turn asked). The client's `OrderInputOpen` and `FollowerRowsOpen` add the focus, the windows and a change of map.
+- **Six rows act at once**: Stay Close, Spread Out, Back Off, Wait, Inventory, Character Sheet.
+- **Walk and Attack** open the target cursor (mode 18). Its press is the world's and waits for the hero's turn (`GameViewActs`); the cursor stays open over the change of turn.
+- **The follower's own turn**: Back Off, Spread Out and Wait end the attack it is making, Stay Close does not; the AI pass after the order may choose again. A follower who has no turn starts nothing and pays nothing.
+- **Gamepad**: the page of the companions follows the menu for one companion and the keys for "Everyone" (`PadCompanionFacts.HeldBy`).
+- **Tests**: `InterfaceModeStackTests`, `AreaInterfaceWindowsTests`, `AreaAiFollowerTests`, `PadCompanionsPageTests`; the stages `companion-click` (its last part) and `pad`.
 
 ## Typed order line (ARC-UI-2305)
 

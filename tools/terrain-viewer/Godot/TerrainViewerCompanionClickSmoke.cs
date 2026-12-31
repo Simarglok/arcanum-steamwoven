@@ -392,6 +392,9 @@ public partial class ViewerToolsApp
             // 13. ARC-UI-2305 (BM5): the typed order line, with the joined companion this stage has.
             await OrderLineSmokePartAsync(follower, CompanionName(companion), Fact);
 
+            // 14. The rows of his menu on another participant's turn (R6892-1 to R6892-3).
+            await PortraitRowsOnAnothersTurnAsync(session, follower, () => ClickPortraitAsync(MouseButton.Right), item => ReleaseAtAsync(portraits.MenuItemCentreForSelfTest(item), MouseButton.Left), Fact);
+
             var summary = string.Join("; ", facts);
             GD.Print("ARC-DEV-263 companion-click " + summary);
             if (failures.Count > 0)

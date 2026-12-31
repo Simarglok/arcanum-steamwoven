@@ -83,6 +83,12 @@ public static class InterfaceModes
     public static bool FollowerOrderKeys(InterfaceMode mode, bool anotherHasTheTurn = false) => !anotherHasTheTurn
         && mode is InterfaceMode.Game or InterfaceMode.SpellTarget or InterfaceMode.SkillTarget or InterfaceMode.FollowerOrder;
 
+    /// <summary>True when a row of a follower's portrait menu acts (R6892-1): the portrait strip is a window of its own that gets the mouse before the
+    /// turn test of the game view and asks for no mode, so its rows act on another participant's turn too and in every mode that leaves the strip in sight (R6892-4). Only the press that gives Walk and Attack their
+    /// target is the game view's and waits for the hero's turn (<see cref="GameViewActs"/>).</summary>
+    public static bool FollowerMenuRows(InterfaceMode mode) =>
+        mode is InterfaceMode.Game or InterfaceMode.SpellTarget or InterfaceMode.SkillTarget or InterfaceMode.ItemTarget or InterfaceMode.FollowerOrder;
+
     /// <summary>True for the window modes that bring the interface bar back when F10 had hidden it, and hide it again on leave
     /// (the note under the mode table): 4, 5, 7–11, 14, 15, 19 and 20. <see cref="InterfaceBarVisibility"/> asks it.</summary>
     internal static bool RestoresHiddenBar(InterfaceMode mode) => mode is InterfaceMode.Barter or InterfaceMode.WorldMap or InterfaceMode.Logbook

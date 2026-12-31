@@ -583,7 +583,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 | Talk | a click on the portrait | | A at the companion in the world |
 
 - **No rule of its own.** An order to one is the press on the entry of the original's menu (`FollowerMenuChosen`), one to everyone the preset of the key (`OrderEveryone`, `CompanionOrderRules.Preset`). An order that waits for its target (`_pendingOrder`) may now be for everyone; the mouse never makes such a one. F1 to F6 are as they were.
-- **Grey** with its reason: another's turn, a hero who is down (walk and attack), a mind held by a spell (wait), belongings that do not open, and an order nobody would hear, which `CompanionOrderRules.PortraitReceiver` and `AllInReach` answer.
+- **Grey** with its reason: another's turn (for "Everyone" only: an order to one is the menu's and is taken then, its walk or attack waits for the hero's turn to choose the target, [R6892](../research/ledger/ARC-UI-6892.md)), a hero who is down (walk and attack), a mind held by a spell (wait), belongings that do not open, and an order nobody would hear, which `CompanionOrderRules.PortraitReceiver` and `AllInReach` answer.
 - **After an order** the companion answers as always, and the pad tells beside the prompts what was ordered.
 - **Check:** `PadCompanionsPageTests`, `./arcanum smoke pr --stages pad`; `--env ARC_PAD_ORDERS_CAPTURE=PREFIX` saves pictures.
 
