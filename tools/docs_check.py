@@ -36,6 +36,9 @@ Findings (each is an error, the exit code is 1 when there is one):
               nobody has (``tools/local_dev/docs_instructions.py``, ARC-DEV-5911).
 * ``notice`` a font folder, package reference or pinned tool without its row in THIRD-PARTY-NOTICES.md, or an incomplete row
               (``tools/local_dev/notices.py``, ARC-DEV-6525).
+* ``reconstruction`` a line of a page that names the source reconstruction the project does not use; the root test
+              ``NoTrackedFileNamesTheReconstruction`` refuses it in every tracked file, by the same list
+              (``tools/reconstruction_names.json``, ARC-DEV-6831).
 * ``one-file`` AGENTS.md above its size limit, or a CLAUDE.md or CLAUDE.local.md that would hide it (the same module, ARC-DEV-6171).
 
 Links inside fenced code blocks and inline code are examples, not links.
@@ -45,6 +48,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import importlib.util
+import json
 import os
 from pathlib import Path
 import re
@@ -94,6 +98,8 @@ COVERAGE_HEADINGS = ("## Implemented", "## Left", "## Documents")
 LEDGER_AREA_LINES = 8155
 CONFLICT_MARKER = re.compile(r"^(?:<{7}|>{7})(?: |$)")
 OWNER_PARSER = Path(__file__).resolve().parent / "local_dev" / "owner_checks.py"
+RECONSTRUCTION_NAMES = Path(__file__).resolve().parent / "reconstruction_names.json"
+RECONSTRUCTION_TEST = Path(__file__).resolve().parents[1] / "tests/Arcanum.Session.Tests/Verification/FunctionRegistryTests.cs"
 # the pages that hold a copy of the root check block, each with the text its ```sh block follows in the same section
 ROOT_CHECK_BLOCKS = {"AGENTS.md": r"accepted task's checks and the root checks",
                      "docs/workflow/toolchain.md": r"(?m)^## Root solution synthetic checks$"}
@@ -210,6 +216,21 @@ def root_check_problems(pages: dict[str, str]) -> list[str]:
         problems += [f"{page}: root-checks: the daily does not run: {command}" for command in (held - wanted).elements()]
         problems += [f"{page}: root-checks: the block lacks what the daily runs: {command}"
                      for command in (wanted - held).elements()]
+    return problems
+
+
+def reconstruction_problems(pages: dict[str, str]) -> list[str]:
+    """The lines of the pages that the root test NoTrackedFileNamesTheReconstruction refuses, fenced code included."""
+    listed = json.loads(RECONSTRUCTION_NAMES.read_text(encoding="utf-8"))
+    names, allowed = re.compile("|".join(listed["names"])), listed["allowed"]
+    keyword = re.compile(allowed["keyword"])
+    problems = []
+    for page, text in pages.items():
+        for number, line in enumerate(text.split("\n"), 1):
+            found = list(names.finditer(line))
+            if found and not (page == allowed["file"] and all(keyword.match(line, match.start()) for match in found)):
+                problems.append(f"{page}:{number}: reconstruction: the line names the source reconstruction the project does not use; "
+                                "cite the executable address instead")
     return problems
 
 
@@ -336,6 +357,7 @@ def check(root: Path, files: list[str], known_orphans: tuple[str, ...] | None = 
         problems.extend(owner_check_problems(owner_pages))
 
     records = {page: texts[page] for page in pages if page in texts}
+    problems += reconstruction_problems(records)
     problems += coverage_problems(records) + ledger_problems(records, LEDGER_AREA_LINES if known_orphans is None else 0)
 
     problems += [f"{page}: empty: the page has no text" for page in pages
@@ -565,6 +587,21 @@ def self_test() -> int:
         if sum(": record:" in line for line in check(root, walk_files(root), ())) != 2:
             print("self-test: check() does not report the record files")
             return 1
+    short = "C" + "E"  # the same lines as in FunctionRegistryTests.TheListRefusesEachNameAndAllowsTheKeywordInItsPage
+    refused = ["see Arcanum-" + "ce", "commit a7ff41" + "b0", f"as {short} does", f"{short}_name", "[text][" + "ce]", f"`{short}:2`"]
+    study = "docs/research/dialog-evidence.md"
+    named = {"docs/a.md": "\n".join([*refused, "ONCE", f"X{short}", f"{short}2", "ce"]),
+             study: f"`{short}:2` and `{short}:2`\n`{short}:2` and {short}\n"}
+    wanted = [f"docs/a.md:{number}" for number in range(1, len(refused) + 1)] + [f"{study}:2"]
+    with tempfile.TemporaryDirectory() as tmp:
+        _write(Path(tmp), named)
+        found = [line.split(": reconstruction:")[0] for line in check(Path(tmp), walk_files(Path(tmp)), ()) if ": reconstruction:" in line]
+    if found != wanted:
+        print("self-test: the lines that name the reconstruction are wrong:", found)
+        return 1
+    if RECONSTRUCTION_NAMES.name not in RECONSTRUCTION_TEST.read_text(encoding="utf-8"):
+        print(f"self-test: {RECONSTRUCTION_TEST.name} no longer reads {RECONSTRUCTION_NAMES.name}")
+        return 1
     if slug("A `title` with [code](x.md) and link, 1") != "a-title-with-code-and-link-1":
         print("self-test: slug")
         return 1
