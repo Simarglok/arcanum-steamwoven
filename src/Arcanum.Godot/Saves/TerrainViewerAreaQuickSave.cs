@@ -384,6 +384,9 @@ public partial class TerrainViewerApp
             return false;
         }
         var talk = adopted.Talk;
+        // A creature of the save that stands in the shown window without a row there (its first cell is far away) needs the window opened for this game, as a save beyond it does.
+        if (elsewhere is null && _readyMapName is not null && AreaRecordedPlaces.Missing(_readyArea!.Snapshot, result.Owner)
+            && _mapTransfers?.Destinations.TryGetValue(result.Owner.QueryActor().Map.RuntimeMap, out var again) == true) elsewhere = again;
         // The shown map's seeds and dialog state are checked above; the other map binds its own when it is published.
         var from = " from " + System.IO.Path.GetFileNameWithoutExtension(slot.Path);
         if (heroTables is not null) AdoptHeroTables(LoadedMenuHero(result.Owner));

@@ -283,7 +283,7 @@ public partial class ViewerToolsApp
                 require(_areaSession!.QueryMapChange(map, AreaCompanionPlacement.Key(corpse.Entity)) is null, $"{when}: no cell of the replaced game's companion is recorded for the dead critter");
                 require(HitPoints(corpse.Entity) == points, $"{when}: the hit points are the dead critter's own ({HitPoints(corpse.Entity)}, not {points})");
                 require(_lyingShows.TryGetValue((map.RuntimeMap, corpse.Entity), out var show) && show is { Dead: true, StartMs: null }, $"{when}: the dead critter lies, it does not fall again");
-                require(show!.Load.Pose is { } pose && ReadFallenPose(area, visual, pose.Animation).Pose?.Key == pose.Key, $"{when}: it lies in its own art");
+                require(show!.Load.Pose is { } pose && ReadFallenPose(area, visual, pose.Animation, show.Load.Facing).Pose?.Key == pose.Key, $"{when}: it lies in its own art");
             }
         }
         finally

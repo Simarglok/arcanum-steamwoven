@@ -47,11 +47,6 @@ public partial class TerrainViewerApp
         if (_mapWindowCentre is null) _mapStreamStatus = null;
     }
 
-    /// <summary>ARC-DATA-037: the arguments with the data rules of the session a load carries (a transfer, a window move, a quick
-    /// load), so a map opens under the session's mode; without one the default rules (no rules kept from an earlier load).</summary>
-    private static TerrainViewerArguments WithSessionDataRules(TerrainViewerArguments arguments, Arcanum.Session.GameSessionOwner? session) =>
-        arguments with { DataRules = session?.Rules.Data };
-
     private protected bool MapStreamInFlight => _mapHandoff is { Kind: MapHandoffKind.Stream };
 
     /// <summary>Per frame in map mode: starts the load of the window around the actor's sector when the actor has left the
@@ -121,7 +116,7 @@ public partial class TerrainViewerApp
         _generation = _coordinator.BeginGeneration();
         var generation = _generation;
         TerrainLoadResult result;
-        next = WithSessionDataRules(next, handoff.Session);
+        next = AreaRecordedPlaces.For(next, handoff.Session);
         try { result = await PrepareAreaPlanIndexesAsync(await _coordinator.LoadAsync(generation, next, token)); }
         catch (OperationCanceledException) { EndMapStream(handoff); return; }
         catch (Exception exception)

@@ -4,6 +4,7 @@ using Arcanum.Data;
 using Arcanum.Data.Area;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
 
 namespace Arcanum.World;
 
@@ -22,8 +23,12 @@ public enum AreaFallenStatus
     PoseUnreadable,
 }
 
-/// <summary>One frame of a fallen pose's animation: its frame key, the decoded frame and its geometry, and the animation it shows.</summary>
-public sealed record AreaFallenFrame(AreaFrameKey Key, DecodedAreaFrame Frame, int HotX, int HotY, int Animation);
+/// <summary>One frame of a fallen pose's animation: its frame key, the decoded frame and its geometry (the hotspot it is placed by, mirrored for a mirrored facing), and the animation it shows.</summary>
+public sealed record AreaFallenFrame(AreaFrameKey Key, DecodedAreaFrame Frame, int HotX, int HotY, int Animation)
+{
+    /// <summary>Whether the facing draws the frame mirrored, as a walking body's (<see cref="AreaBodyArt.Pose"/>).</summary>
+    public bool FlipX { get; init; }
+}
 
 /// <summary>A pose read: <see cref="Pose"/> is the last frame the critter keeps; ARC-RENDER-040: <see cref="Frames"/> holds every frame of
 /// the animation for the body's facing, frame 0 first, and <see cref="FramesPerSecond"/> the ART's rate, so the fall can be played.</summary>
@@ -31,6 +36,8 @@ public sealed record AreaFallenLoad(AreaFallenStatus Status, AreaFallenFrame? Po
 {
     public IReadOnlyList<AreaFallenFrame> Frames { get; init; } = [];
     public int FramesPerSecond { get; init; }
+    /// <summary>The facing the frames were read for.</summary>
+    public NeighborDirection Facing { get; init; }
 }
 
 /// <summary>
@@ -63,16 +70,24 @@ public static class AreaFallenPoses
     /// <summary>The animation the original keeps a critter in: the dying animation of a death, the fall of a knockout.</summary>
     public static int Animation(DeathAnimation death) => AiExecutorRules.DyingAnimationOf(death);
 
-    /// <summary>Reads the frames of <paramref name="animation"/> for <paramref name="visual"/>'s facing from the archive at
-    /// <paramref name="archivePath"/> (the source of the visual's entry); the pose is the last.</summary>
+    /// <summary>Reads the frames of <paramref name="animation"/> for <paramref name="facing"/> (none: the one the visual itself is drawn in) from the archive at
+    /// <paramref name="archivePath"/> (the source of the visual's entry); the pose is the last. A facing gives the group and the mirror as it does for a walking body (<see cref="AreaBodyArt.GroupOf"/>).</summary>
     /// <remarks>ARC-RENDER-5117: with <paramref name="archives"/> the archive is the held one (its directory parsed once, the pose names looked up
     /// in a table); without it the archive is opened and parsed for this call. The probe times the call (<c>fallen.load</c>).</remarks>
-    public static AreaFallenLoad Load(AreaVisualRecord visual, string? archivePath, int animation, AreaArtArchives? archives = null)
+    public static AreaFallenLoad Load(AreaVisualRecord visual, string? archivePath, int animation, AreaArtArchives? archives = null, NeighborDirection? facing = null)
     {
-        using (PerfProbe.Span("fallen.load")) return LoadCore(visual, archivePath, animation, archives);
+        using (PerfProbe.Span("fallen.load")) return LoadCore(visual, archivePath, animation, archives, facing) with { Facing = facing ?? (NeighborDirection)visual.NominalFacing };
     }
 
-    private static AreaFallenLoad LoadCore(AreaVisualRecord visual, string? archivePath, int animation, AreaArtArchives? archives)
+    /// <summary><paramref name="command"/> (the body of <paramref name="body"/> drawn from <paramref name="visual"/>, moved where it lies) with a frame of a fallen pose, placed as <see cref="AreaBodyMoveArt.Animate"/> places a
+    /// move frame: at the same anchor, mirrored by the frame's facing and not the body's first one; the object's own flip stays.</summary>
+    public static AreaDrawCommand Place(AreaDrawCommand command, AreaObjectRecord body, AreaVisualRecord visual, AreaFallenFrame frame)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        return AreaBodyMoveArt.Place(command, body, visual, new(frame.Key, frame.Frame, frame.HotX, frame.HotY, frame.FlipX)).Command;
+    }
+
+    private static AreaFallenLoad LoadCore(AreaVisualRecord visual, string? archivePath, int animation, AreaArtArchives? archives, NeighborDirection? facing)
     {
         ArgumentNullException.ThrowIfNull(visual);
         if (visual.RawArt >> 28 is not (2 or 12 or 13) || visual.Policy.Contains("badart", StringComparison.Ordinal))
@@ -103,9 +118,10 @@ public static class AreaFallenPoses
             var options = new ArtDecoderOptions { MaxInputBytes = AreaArtArchives.MaxArtBytes, MaxFrameCount = 8 * 64 };
             var metadata = ArtDecoder.Inspect(bytes, options);
             // A pose ART with a single rotation serves every facing (the original's rotation rule for one-group art).
-            var group = metadata.Header.PhysicalGroupCount == 1 ? 0 : visual.PhysicalGroup;
+            var (turned, mirror) = facing is { } way ? AreaBodyArt.GroupOf((int)way) : (visual.PhysicalGroup, visual.Mirrored);
+            var group = metadata.Header.PhysicalGroupCount == 1 ? 0 : turned;
             if (group >= metadata.Header.PhysicalGroupCount || metadata.Header.FramesPerGroup < 1)
-                return Refused(AreaFallenStatus.PoseUnreadable, $"group {visual.PhysicalGroup}");
+                return Refused(AreaFallenStatus.PoseUnreadable, $"group {turned}");
             var last = metadata.Header.FramesPerGroup - 1;
             var identity = new AreaEntryIdentity(visual.Entry.Source, entry.Ordinal, entry.Flags, entry.StoredSize, entry.DeclaredOutputSize, entry.Offset,
                 Digest(entry.RawNameBytes.ToArray()));
@@ -116,7 +132,7 @@ public static class AreaFallenPoses
                 var decoded = ArtDecoder.Decode(bytes, new ArtFrameSelection(group, index, visual.RequestedPalette), options);
                 var rgba = decoded.Rgba.ToArray();
                 var key = new AreaFrameKey(identity, decoded.EffectivePaletteSlot, group, index, Policy, artDigest, bytes.Length, Digest(rgba));
-                frames[index] = new(key, new(decoded.Width, decoded.Height, rgba), decoded.Frame.HotX, decoded.Frame.HotY, used);
+                frames[index] = new(key, new(decoded.Width, decoded.Height, rgba), mirror ? decoded.Width - decoded.Frame.HotX - 1 : decoded.Frame.HotX, decoded.Frame.HotY, used) { FlipX = mirror };
             }
             return new(AreaFallenStatus.Ready, frames[last], $"{Name(entry)} frame {last}")
                 { Frames = frames, FramesPerSecond = metadata.Header.FramesPerSecond };
