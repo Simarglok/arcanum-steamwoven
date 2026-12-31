@@ -76,12 +76,12 @@ public partial class ViewerToolsApp
                 owner.WriteObjectFlag(owner.Version, SessionSpellCaster.Hero, SessionObjectFlagField.Spell, SessionSpellCaster.InvisibleSpellFlag, true);
                 var unseen = host.Begin(greeter, greetingRefused: _ => false);
                 owner.WriteObjectFlag(owner.Version, SessionSpellCaster.Hero, SessionObjectFlagField.Spell, SessionSpellCaster.InvisibleSpellFlag, false);
-                Require(unseen.GreetingLine is not null && (unseen.Detail.Contains("Generated 22", StringComparison.Ordinal) || unseen.Detail.Contains("Override 10021", StringComparison.Ordinal)),
+                Require(unseen.GreetingLine is not null && System.Text.RegularExpressions.Regex.IsMatch(unseen.Detail, @"Generated 22\d{3}\b|Override 10021\b"),
                     $"prototype {row.PrototypeNumber}: an invisible hero's greeting ({unseen.Detail})");
                 for (long until = 0; _floaters?.Bubbles.Of(AreaConversationState.EntityId(row))?.Text != unseen.GreetingLine && SmokeWaiting(ref until, 5_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(_floaters?.Bubbles.Of(AreaConversationState.EntityId(row))?.Text == unseen.GreetingLine, $"prototype {row.PrototypeNumber}: the invisible hero's line is a bubble over the NPC");
                 await CaptureGreeterAsync("invisible");
-                passed = new { Prototype = row.PrototypeNumber, Hover = hover.ToString(), Frames = frames, Status = answered.Status.ToString() };
+                passed = new { Prototype = row.PrototypeNumber, Hover = hover.ToString(), Frames = frames, Status = answered.Status.ToString(), Invisible = "greeted" };
                 break;
             }
             GD.Print($"{GreeterTalkCode} native-smoke greeter-talk {(passed is not null ? "PASS" : "NONE")} " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Greeters = rows.Length, Passed = passed, Tried = tried }));
