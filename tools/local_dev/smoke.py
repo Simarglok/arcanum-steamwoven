@@ -194,6 +194,7 @@ STAGE_PASS = {
     "take-return": "ARC-WORLD-3122 native-smoke take-return PASS",
     "fallen-place": "ARC-WORLD-6786 native-smoke fallen-place PASS",
     "outside-light": "ARC-RENDER-6805 native-smoke outside-light PASS",
+    "waiting-inventory": "ARC-WORLD-6874 native-smoke waiting-inventory PASS",
     "hold-hero": "ARC-DEV-304 native-smoke hold-hero PASS",
     "hd-text": "ARC-UI-4283 native-smoke hd-text PASS",
     "interface-fonts": "ARC-UI-6533 native-smoke interface-fonts PASS",
@@ -413,6 +414,7 @@ HERO_STAGES = frozenset({
     "transfer",
     "turn-based",
     "wading",
+    "waiting-inventory",
     "walked-offset",
     "weapon-art",
     "weapon-hit",
@@ -726,6 +728,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "placement-census": _needs(),  # passes after the other AI stages (ARC-DEV-1187: baseline loads at the stage boundaries, a companion is no NPC row)
     "fallen-place": _needs(debug=True),  # creatures the AI walked die, uses the cave exit and back (ARC-WORLD-6786)
     "outside-light": _needs(debug=True),  # two landings far from the start and a load each (ARC-RENDER-6805)
+    "waiting-inventory": _needs(debug=True),  # a creature made in the frame of the cave exit keeps its goods, and the game is saved in the cave (ARC-WORLD-6874)
     "take-return": _needs(debug=True),  # takes ground items at the Crash Site, uses the cave exit and back (ARC-WORLD-3122)
     "inv-carry": _needs(debug=True),  # a dead body with an item; NONE at the Crash Site was seen
     "hold-hero": _needs(),

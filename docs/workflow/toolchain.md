@@ -1189,7 +1189,7 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 | `main-menu-launcher-menu` | 10.8 | `launcher`, `menu` | starts without inputs; Play ends in the main menu, where `menu` runs, so `menu` alone was a second run of the same check |
 | `main` | 8.6 | `map`, `resources`, `transfer`, `stream`, `cast` and the others the viewer runs beside `map` | the viewer runs these beside `map`; ends in a moved window |
 | `main-alone` | 12.3 | the 37 stages the viewer runs only without `map`, `critter-fall`, `fidget`, `dead-window`, `teleport-follow` | the viewer skips most of them beside `map` |
-| `main-debug` | 8.2 | `debug-travel`, `fallen-place`, `follower-far`, `inv-carry`, `outside-light`, `take-return` | debug mode |
+| `main-debug` | 8.2 | `debug-travel`, `fallen-place`, `follower-far`, `inv-carry`, `outside-light`, `take-return`, `waiting-inventory` | debug mode |
 | `town` | 8.6 | `door-close`, `stick-door`, `indoor-fade`, `roof-walls`, `sheet-cycle`, `npc-shot`, `item-aim`, `npc-throw`, `fire-order`, `talk-teleport`, `follow-town`, `wading`, `press-key`, `pad-target`, `pad-target-menu`, `pad-choice`, `pad-slots` | start sector |
 | `wild` | 7.2 | `plants`, `sleep`, `encounters` | start sector |
 | `shrine` | 8.9 | `altar`, `npc-tile`, `npc-wander` | start sector |
@@ -1212,7 +1212,7 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 - **What the reasons that did not hold were.** "Moves the clock", "replaces the session", "leaves state behind", "fails in a longer
   list" are older than the baseline load at each stage boundary (ARC-DEV-1187, ARC-DEV-5001), which puts the session and its clock
   back. "Moves the window" holds, so the viewer now undoes it: before `dead-window`, `debug-travel`, `follower-far`,
-  `teleport-follow`, `talk-teleport`, `follow-town`, `inv-carry`, `take-return`, `fallen-place` and `outside-light` it loads the baseline save if the first window is no longer
+  `teleport-follow`, `talk-teleport`, `follow-town`, `inv-carry`, `take-return`, `fallen-place`, `outside-light` and `waiting-inventory` it loads the baseline save if the first window is no longer
   shown (`ReturnToSmokeBaselineWindowAsync`, line `ARC-DEV-5513 stage-return before NAME`, about 1.2 s; a return that fails fails
   the run). `fire-order` finds the same fireplaces in the town window, one sector away.
 - **The return does not cover every stage.** `transfer`, `stream`, `movies`, `npc-shot`, `worldmap` and the others of `LATE_STAGES` move
