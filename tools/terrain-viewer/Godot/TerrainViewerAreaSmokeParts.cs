@@ -189,7 +189,7 @@ public partial class ViewerToolsApp
             // ordered list; a pixel one of them covers shows the cover, not the target.
             if (covers is { } over && ((command.Identity is null && over.Masks.Any(cover => CoverAt(cover, frames, transform, sx, sy)))
                 || over.Roofs.Any(cover => CoverAt(cover, frames, transform, sx, sy)))) { diagnostics.Reject("cover"); continue; }
-            // ARC-RENDER-6237: a critter's shadow is taken off what lies on the ground, so a pixel under one is darker than its source. The upright bodies (phase 4) are drawn over it.
+            // A critter's shadow is taken off what lies on the ground, so a pixel under one is darker than its source. The upright bodies (phase 4) are drawn over it.
             if (command.Phase != 4 && shadows?.Any(shadow => shadow.Command.Destination is var on && actualWorld.X >= on.X && actualWorld.Y >= on.Y && actualWorld.X < on.X + on.Width && actualWorld.Y < on.Y + on.Height) == true) { diagnostics.Reject("shadow"); continue; }
             if (actor is { } a && a.HasPoint(actualWorld)) { diagnostics.Reject("actor-guide"); continue; }
             var observed = image.GetPixel(sx, sy);

@@ -17,7 +17,7 @@ public partial class ViewerToolsApp
     private async Task RunObjectShadowsSmokeAsync(TerrainLoadResult? mapMode)
     {
         if (_areaSession is not { } session || session.QueryHero() is null || _worldActor.Session is not AreaGridSession || _canvas is not { } canvas || _areaAmbient is not { } driver || _readyArea is not { Lighting.Local: { } local })
-        { GD.Print($"{ObjectShadowsCode} native-smoke object-shadows NONE map={_readyMapName} (needs a hero on a lit map)"); return; }
+        { GD.Print($"ARC-RENDER-6237 native-smoke object-shadows NONE map={_readyMapName} (needs a hero on a lit map)"); return; }
         static void Require(bool value, string why)
         {
             if (value) return;
@@ -142,7 +142,7 @@ public partial class ViewerToolsApp
             GD.Print($"{ObjectShadowsCode} object-shadows night shadows={lit} away={away}");
             if (capture is { Length: > 0 }) await Crowd();
             await WindowMoves();
-            GD.Print($"{ObjectShadowsCode} native-smoke object-shadows PASS map={_readyMapName} pixels={taken} critters={others} night={lit}");
+            GD.Print($"ARC-RENDER-6237 native-smoke object-shadows PASS map={_readyMapName} pixels={taken} critters={others} night={lit}");
         }
         finally
         {
@@ -217,6 +217,7 @@ public partial class ViewerToolsApp
             {
                 AreaSmokePlace(map, start); TickAreaClock(clock += 60);
                 HeroRequests.Apply(new WalkRequest(new CellCoord(start.X + dx, start.Y + dy), Ctrl: false));
+                // frames: each iteration steps the synthetic world clock
                 for (var f = 0; f < 60 && Walks() && seen < 3; f++)
                 {
                     await Step();
