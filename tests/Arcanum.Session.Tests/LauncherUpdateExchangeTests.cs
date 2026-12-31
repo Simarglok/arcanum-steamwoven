@@ -32,11 +32,28 @@ public sealed class LauncherUpdateExchangeTests
     [TestCleanup]
     public void Remove() => Remove(_root);
 
-    private static void Remove(string folder)
+    private void Remove(string folder)
     {
+        _helper?.WaitForExit(TimeSpan.FromSeconds(30)); // after a step that failed it answers first and starts the old build then
         for (var tries = 0; ; tries++)
-            try { Directory.Delete(folder, recursive: true); return; }
-            catch (Exception error) when (tries < 40 && error is IOException or UnauthorizedAccessException) { Thread.Sleep(250); } // the started program may still end
+            try { EndStarted(); Directory.Delete(folder, recursive: true); return; }
+            catch (Exception error) when (tries < 40 && error is IOException or UnauthorizedAccessException) { Thread.Sleep(250); } // a virus scanner may hold a file for a moment
+    }
+
+    /// <summary>Ends the build the helper started: on Windows a console program, which waits for its window longer than any clock here on a busy machine,
+    /// and a running program cannot be deleted. Only a program of this test's own folder: the player's game has the same name. (ARC-DEV-6266)</summary>
+    private void EndStarted()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        foreach (var started in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Exe)))
+            using (started)
+                try
+                {
+                    if (started.MainModule?.FileName.Contains(Path.GetFileName(_root), StringComparison.OrdinalIgnoreCase) != true) continue;
+                    started.Kill();
+                    started.WaitForExit(TimeSpan.FromSeconds(10));
+                }
+                catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception) { } // it has just ended
     }
 
     private static void Write(string path, string text) { Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.WriteAllText(path, text); }
@@ -288,8 +305,7 @@ public sealed class LauncherUpdateExchangeTests
             var after = Snapshot();
             CollectionAssert.AreEquivalent(before.Keys, after.Keys, what);
             foreach (var (name, text) in before) Assert.AreEqual(text, after[name], what + ": " + name);
-            await Task.Delay(500, TestContext.CancellationToken);
-            Remove(_game); // Windows may still hold the program it refused to start
+            Remove(_game);
             Directory.CreateDirectory(_game);
         }
     }
