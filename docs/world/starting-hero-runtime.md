@@ -86,7 +86,8 @@ host maps the reader's result (the mapping lives in the real-data test until the
 the 17 primary/derived stats and magick/tech points are kept; since ARC-SKILLS-002 the changes on basic and tech skills are
 kept too, as the hero's innate skill changes (`InnateSkills`, [hero skills](hero-skills-runtime.md)); changes on resistances, tech disciplines,
 special values, level, alignment, age, gender and race are not modelled and dropped (for the pre-made heroes: resistances,
-critical-hit chance, the bad-reaction adjustment and age, SH-09).
+critical-hit chance, the bad-reaction adjustment and age, SH-09). The resistances and the age are read later from the rules the host
+attaches (`AttachInnateEffects`, `QueryHeroEffectiveAge`).
 
 `Create` refuses (`InvalidHero`, before any component is built) a prototype below 1, an undefined race or gender, a
 stats list that is not ten values, a stored value outside the race's range (strict, as `SetBase`), level outside
