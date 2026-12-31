@@ -158,8 +158,12 @@ public sealed class SessionSpellForecastTests
             1 => new(1, [new(EffectAttributeKind.Stat, 11, EffectChangeOperator.Add, -5), new(EffectAttributeKind.Resistance, 0, EffectChangeOperator.Minimum, 50)]),
             2 => new(2, [new(EffectAttributeKind.Stat, 11, EffectChangeOperator.Add, 2), new(EffectAttributeKind.Resistance, 0, EffectChangeOperator.Minimum, 90), new(EffectAttributeKind.Stat, 9, EffectChangeOperator.Maximum, 1)]),
             3 => new(3, [new(EffectAttributeKind.Stat, 9, EffectChangeOperator.Maximum, 0), new(EffectAttributeKind.Stat, 9, EffectChangeOperator.Percent, -50)]),
+            5 => new(5, [new(EffectAttributeKind.Resistance, 3, EffectChangeOperator.Minimum, 97)]),
             _ => null,
         };
+        SpellAmountForecast Scaled(int aptitude) => Told(Mage(aptitude, effects: Rule), Plain(90, 0, 0, 0, Effect(SpellAction.Begin, true, 5, 0, 1)));
+        Assert.IsEmpty(Scaled(99).Effects, "a bound the cast does not set");
+        Assert.AreEqual(new SpellEffectPart(EffectAttributeKind.Resistance, 3, EffectChangeOperator.Minimum, 95, 95), Scaled(100).Effects.Single(), "and no resistance counts above 95");
         var told = Told(Mage(0, effects: Rule), Plain(90, 0, 0, 0, Effect(SpellAction.Begin, true, 1, 1, 0), Effect(SpellAction.Callback, true, 2, 1, 0), Effect(SpellAction.Begin, true, 3, 1, 0), Effect(SpellAction.Begin, false, 1, 9, 0),
             Effect(SpellAction.Begin, true, 4, 1, 0), Effect(SpellAction.End, true, 2, 9, 0)));
         CollectionAssert.AreEquivalent(new[]
@@ -269,7 +273,8 @@ public sealed class SessionSpellForecastTests
                             .Select(change => (change.Value, Count: Math.Max(0, effect.Count + effect.Scaled * aptitude / 100), Full: effect.Count + effect.Scaled))).ToArray();
                     if (data.Number == 79) { Assert.AreEqual((0, 10), (expected.Length, part.Now)); continue; }
                     var bound = part.Operator is EffectChangeOperator.Minimum or EffectChangeOperator.Maximum;
-                    Assert.AreEqual((expected.Sum(one => bound ? one.Value : one.Value * one.Count), expected.Sum(one => bound ? one.Value : one.Value * one.Full)), (part.Now, part.Most), $"spell {data.Number} at {aptitude}: {part}");
+                    if (bound) Assert.IsTrue(expected.All(one => one.Count > 0), $"spell {data.Number} at {aptitude} sets its bound");
+                    Assert.AreEqual((expected.Sum(one => bound ? Math.Min(one.Value, 95) : one.Value * one.Count), expected.Sum(one => bound ? Math.Min(one.Value, 95) : one.Value * one.Full)), (part.Now, part.Most), $"spell {data.Number} at {aptitude}: {part}");
                     checks++;
                 }
                 if (aptitude != 50) continue;

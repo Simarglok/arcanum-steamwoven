@@ -16,7 +16,7 @@ spent or changed.
 | Number | Function of the cast it asks | Notes |
 | --- | --- | --- |
 | An effect now, and the most | `SpellEffectRules.Count` (EF9: count + scaled x aptitude / 100), which `EffectComponent` asks too, times the rule of the effect (`rules\effect.mes`) | The most is at aptitude 100. Below 0 the aptitude takes entries away: Shield of Protection adds nothing at -100 |
-| Several changes of one value | - | Points and shares add up as in EF6; of two bounds the tighter one counts |
+| Several changes of one value | - | Points and shares add up as in EF6; of two bounds the tighter one counts. A bound of a resistance is told up to 95, the most that counts for the hero and an ordinary person (Body of Fire asks 97 against poison) |
 | A blow of the bare hand | `UnarmedBodyRules`, which the attack asks too | Hardened Hands +2, Body of Stone +5, Body of Fire +15 fire, Body of Water +15 fatigue |
 | Tempus Fugit | `CharacterStatRules.TempusFugitShift` | +10 speed for the party, -10 for everybody else |
 | Cost of the hero's cast | `SpellCostRules.RunCost`, what BEGIN pays | An odd cost in the mastered college is halved **upwards**: 3 of 5. The original's windows show `CastCost`, 2 of 5. Teleportation pays the same on the map (`PayTeleportCost`) |
@@ -26,7 +26,7 @@ spent or changed.
 | Radius | `SpellTargetRules.Form` of the BEGIN area | In tiles. A wall has a length instead and tells none |
 | The creature | `SummonLists.Pick` at the aptitude now and at 100; the prototype's description | A thing of the place (wall, cloud, flash) is no creature |
 
-**Left out:** what the target takes off (resistance, save, an effect it already carries, `No_Stack:`), the dearer upkeep on a target that
+**Left out:** what the target takes off (resistance, save, an effect it already carries, `No_Stack:`, the 0 to 95 its resistances stay within), the dearer upkeep on a target that
 resisted in part, components that wait for an event of an item (`ItemTriggers:`) or need a state of the target (`AoE_SF:`), and
 mana stores of worn items, which pay before the hero's fatigue does.
 
@@ -69,7 +69,7 @@ upkeep. The radius is not on the page.
 | 20 | Agility of Fire | Dexterity +4 | 5; 1 in 10 s | - |
 | 21 | Wall of Fire | *nothing: a wall* | 10; 1 in 10 s | - |
 | 22 | Fireflash | Fire damage 30 (max 45) | 15 | 2 |
-| 23 | Body of Fire | Resists fire at least 95; Resists electricity +8; Resists poison at least 97; Unarmed fire damage +15 | 25; 10 in 10 s | - |
+| 23 | Body of Fire | Resists fire, poison at least 95; Resists electricity +8; Unarmed fire damage +15 | 25; 10 in 10 s | - |
 | 24 | Call Fire Elemental | Brings Fire Elemental | 50; 5 in 10 s | - |
 | 25 | Purity of Water | Beauty +4 | 5; 1 in 10 s | - |
 | 26 | Call Fog | *nothing: a cloud* | 10; 1 in 10 s | 1 |

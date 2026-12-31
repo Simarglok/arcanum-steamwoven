@@ -82,9 +82,12 @@ public sealed record SpellAmountForecast(ImmutableArray<SpellAmountPart> Parts, 
         var list = new List<SpellEffectPart>();
         void Change(EffectChange change, int now, int most)
         {
-            if (now <= 0 && most <= 0 || change.Operator is EffectChangeOperator.Multiply or EffectChangeOperator.Divide) return;
             var adds = change.Operator is EffectChangeOperator.Add or EffectChangeOperator.Percent;
-            var part = new SpellEffectPart(change.Kind, change.Attribute, change.Operator, adds ? change.Value * Math.Max(0, now) : change.Value, adds ? change.Value * Math.Max(0, most) : change.Value);
+            // A bound stands or does not: one that this caster does not set is not told.
+            if ((adds ? Math.Max(now, most) : now) <= 0 || change.Operator is EffectChangeOperator.Multiply or EffectChangeOperator.Divide) return;
+            // No resistance of the hero or of an ordinary person counts above the limit, whatever the effect asks (Body of Fire: 97 against poison).
+            var bound = change is { Kind: EffectAttributeKind.Resistance, Operator: EffectChangeOperator.Minimum } ? Math.Min(change.Value, CombatantRules.MaxResistance) : change.Value;
+            var part = new SpellEffectPart(change.Kind, change.Attribute, change.Operator, adds ? change.Value * Math.Max(0, now) : bound, adds ? change.Value * Math.Max(0, most) : bound);
             var at = list.FindIndex(known => (known.Kind, known.Attribute, known.Operator) == (part.Kind, part.Attribute, part.Operator));
             if (at < 0) { list.Add(part); return; }
             var before = list[at];
