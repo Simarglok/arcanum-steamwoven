@@ -40,6 +40,8 @@ public static class AreaSaveMessages
     public const int SaveCompleted = 5062;
     /// <summary>F8 after the load (type 6).</summary>
     public const int LoadCompleted = 5063;
+    /// <summary>F7 in a round while another participant has the turn: nothing is saved (type 6).</summary>
+    public const int SaveRefusedInRound = 5065;
 
     /// <summary>The numbers this class posts, with the project's own wording used when the installed <c>MainMenu.mes</c> does not read.</summary>
     public static IReadOnlyDictionary<int, string> ProjectText { get; } = new Dictionary<int, string>
@@ -47,6 +49,7 @@ public static class AreaSaveMessages
         [LoadDone] = "Game loaded.", [LoadFailed] = "The save is damaged. Load failed.",
         [SaveDone] = "Game saved.", [SaveFailed] = "The save could not be written. Save failed.",
         [Saving] = "Saving...", [Loading] = "Loading...", [SaveCompleted] = "Save completed.", [LoadCompleted] = "Load completed.",
+        [SaveRefusedInRound] = "The game can be saved only on your own turn.",
     };
 
     /// <summary>A result entry (type 4, stored, with a sound) of the message.</summary>

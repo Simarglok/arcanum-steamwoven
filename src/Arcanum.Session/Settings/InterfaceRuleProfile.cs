@@ -122,11 +122,17 @@ public sealed record InterfaceRuleProfile
     /// </summary>
     public bool SheetEndsHeroFall { get; init; }
 
+    /// <summary>
+    /// Ledger R6918-5 (ARC-UI-6918): F7 on another participant's turn saves nothing, but the original has closed an open world map before it asks whose turn it is (0x401560), so a journey ends there without a save.
+    /// Steamwoven's refused quick save leaves the map open and the journey on its way, as every other window (doubtful behaviour, owner rule 2026-12-27); Original closes the map.
+    /// </summary>
+    public bool RefusedQuickSaveClosesMap { get; init; }
+
     /// <summary>The original with every recorded fix and addition; the default setting.</summary>
     public static readonly InterfaceRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
-    public static readonly InterfaceRuleProfile Original = new() { Name = "original", SheetEndsHeroFall = true, CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true, HeldListPressRepeats = true, QuantityAskedInHiddenBar = true, EscapeLeavesAskingShop = true, ActionChancesHidden = true, FollowerCycleButtonsSilent = true, QuickSlotClickIgnoresTurn = true, QuickSlotPackTargetUnseen = true, MapQuillUnreachable = true };
+    public static readonly InterfaceRuleProfile Original = new() { Name = "original", RefusedQuickSaveClosesMap = true, SheetEndsHeroFall = true, CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true, HeldListPressRepeats = true, QuantityAskedInHiddenBar = true, EscapeLeavesAskingShop = true, ActionChancesHidden = true, FollowerCycleButtonsSilent = true, QuickSlotClickIgnoresTurn = true, QuickSlotPackTargetUnseen = true, MapQuillUnreachable = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<InterfaceRuleProfile> All { get; } = new[] { Steamwoven, Original };

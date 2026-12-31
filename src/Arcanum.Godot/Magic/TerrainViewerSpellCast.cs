@@ -407,7 +407,7 @@ public partial class TerrainViewerApp
     /// <summary>ARC-DEV-110 (MIG16 S3): the targeting cursor opens as interface mode 1 on the viewer's stack (the original's 0x57BC70 pushes
     /// it). ARC-MAGIC-1128: with <paramref name="overInventory"/> (the BEGIN area has the inventory bit) it is pushed over the inventory window, which stays and picks the target (<see cref="InventoryItemPicked"/>);
     /// without it the mode replaces the top. A window open takes the place the cursor would open in: the cursor does not open, as the per-frame window guard used to close it at once.</summary>
-    private bool OpenSpellTargeting(SpellTargeting targeting, bool overInventory = false)
+    private protected bool OpenSpellTargeting(SpellTargeting targeting, bool overInventory = false)
     {
         if (AnyWindowOpen && !overInventory)
         {

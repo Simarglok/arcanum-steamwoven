@@ -380,7 +380,7 @@ public partial class TerrainViewerApp : IFateWindowPort
         var modifiers = KeyModifiers(key);
         var facts = new AreaOverKeyFacts(true, false, _interfaceWindows.Stack.Current, ConversationOpen, key.Pressed, key.Echo,
             OptionsKey: routed == Key.O || key.PhysicalKeycode == Key.O, Silenced: OriginalWorldKeyboard.CharacterKeySilenced(world, modifiers),
-            Asking: _inventoryPanel?.Asking == true, InventoryOpen: InventoryOpen, SleepOpen: SleepOpen, SleepActive: SleepActive,
+            Asking: _inventoryPanel?.Asking == true, QuickSaveCloses: _interfaceWindows.QuickSaveCloses, SleepOpen: SleepOpen, SleepActive: SleepActive,
             WindowOwn: own, WindowActive: active, WindowRefusedForHero: AreaInterfaceRules.WindowOf(over) is { } window && WindowRefusedForHero(window),
             Focused: _worldFocused && !WorldUiFocus);
         var step = AreaInterfaceRules.OverKey(over, facts);
