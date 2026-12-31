@@ -404,7 +404,7 @@ public sealed partial class QuestWorld : IDisposable
     private AreaAiScene AiScene()
     {
         // As the viewer's: a companion that stands on another map is no NPC of this one.
-        var held = (_bodies.Group?.Companions.Select(c => c.Key) ?? []).Concat(_bodies.Group?.Absent ?? new HashSet<AreaObjectKey>()).ToHashSet();
+        var held = _bodies.Group?.HeldRows(Session) ?? [];
         var npcs = WorldAssembly.AiRoster(Session, Map, held);
         // ARC-SCRIPT-4323: the shared part of the scene and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay. What the kit does not play stays as on an empty map.
         var scene = WithRound(WithHeroPush(WithSpells(WithKnockdown(WithProjectiles(WithScriptHooks(AreaAiEmptyScene.On(MapNumber, Chart, Steps, npcs, Combat, () => HeroCell) with { Shared = AreaAiAssembly.Shared(new KitAiSceneLive(this), Session, Chart) }))))));

@@ -102,7 +102,10 @@ public sealed class AreaCompanionsBeyondTests
         Assert.AreEqual(GameSessionDisposition.Changed, world.Session.WaitParty(world.Session.Version, world.Entity).Disposition);
         for (var i = 0; i < 40; i++) Assert.IsFalse(world.Frame(out _));
         Assert.AreEqual(Far, world.Stands, "who waits is not caught up");
+        CollectionAssert.AreEqual(world.Group.Absent.ToArray(), world.Group.HeldRows(world.Session).ToArray(), "his row is none of the AI host's");
         Assert.AreEqual(GameSessionDisposition.Changed, world.Session.LeaveParty(world.Session.Version, world.Entity, new PartyLeave(Force: true)).Disposition);
+        Assert.AreEqual(1, world.Group.Absent.Count, "the group is not built again yet");
+        Assert.AreEqual(0, world.Group.HeldRows(world.Session).Count, "but the AI host, asked before that, gets his row back");
         world.Bind();
         Assert.AreEqual(0, world.Group.Absent.Count, "one the hero leads no more is the AI host's, who has him where he stands");
     }

@@ -124,11 +124,17 @@ public partial class ViewerToolsApp
             require(_conversationHost!.RunCall(new(TalkTeleportOnKnaTha, 0, npc, npc), out var detail), $"script {TalkTeleportOnKnaTha} ran for him: {detail}");
             // He waits there, or the catch-up brings him back within the frame that sends him.
             require(session.WaitParty(session.Version, who!).Disposition == GameSessionDisposition.Changed, "he was told to wait");
-            for (long until = 0; GroupHolds(who!) && SmokeWaiting(ref until);) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            // A smoke's own frames leave out the ping of an NPC's change of place, so it is asked here.
+            for (long until = 0; GroupHolds(who!) && SmokeWaiting(ref until);) { ProcessNpcChangeOfPlace(AreaAiHostNow()!); AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             var place = AreaCompanionPlacement.Where(session, new(runtimeMap), who!).Placement?.World;
             var grid = (AreaGridSession)_worldActor.Session!;
             require(!GroupHolds(who!) && place is { } cell && !grid.Chart.Contains(grid.Chart.ToChart(new(cell.X, cell.Y))), $"his body left the window, the session has him on {place}");
             require(_areaCompanions!.Absent.Any(key => "oid:" + key.ObjectIdSha256 == who), "and his map row in the shown window is no second body of him");
+            // Freed there he is the map's again. The AI host is asked first, over the group from before, as each frame of play asks it.
+            require(session.LeaveParty(session.Version, who!, new PartyLeave(Force: true)).Disposition == GameSessionDisposition.Changed, "he left the hero there");
+            _ = AreaAiHostNow();
+            AreaSmokeFrame();
+            require(AreaAiHostNow()!.Scene.Npcs.Any(n => n.Entity == who) && AreaAiHostNow()!.Tile(who!) is { } free && place is { } sentTo && (free.X, free.Y) == (sentTo.X, sentTo.Y), $"the AI host has him on {place}: {AreaAiHostNow()!.Tile(who!)}");
             require(session.ForceJoinParty(session.Version, who!).Disposition == GameSessionDisposition.Changed, "he follows again");
             for (long until = 0; !GroupHolds(who!) && SmokeWaiting(ref until);) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             grid = (AreaGridSession)_worldActor.Session!;

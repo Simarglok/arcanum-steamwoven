@@ -265,7 +265,7 @@ public partial class TerrainViewerApp
     private IReadOnlyList<AreaAiNpc> MapNpcs()
     {
         if (_areaSession is not { } session || _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is not { } map) return [];
-        var companions = (_areaCompanions?.Companions.Select(c => c.Key) ?? []).Concat(_areaCompanions?.Absent ?? new HashSet<AreaObjectKey>()).ToHashSet();
+        var companions = _areaCompanions?.HeldRows(session) ?? [];
         return [.. WorldAssembly.AiRoster(session, map, companions), .. _createdPrototypeRead is { } read ? CreatedCrittersOf(session, read).Npcs(new SessionMapId(CurrentAreaMap)) : []];
     }
 

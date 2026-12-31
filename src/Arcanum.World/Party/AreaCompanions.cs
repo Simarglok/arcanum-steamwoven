@@ -373,6 +373,20 @@ public sealed class AreaCompanionGroup
     /// <summary>Companions whose home is this map and who stand on another one or, led by the hero, outside the loaded window, or whose recorded placement here cannot
     /// be read: their T0 record is not in the world here (not drawn, picked, talked to or blocking).</summary>
     public IReadOnlySet<AreaObjectKey> Absent => _absent;
+
+    // The absent ones that stood on this map outside the loaded window when the group was built, by their map rows.
+    private IReadOnlyDictionary<AreaObjectKey, string> _outside = new Dictionary<AreaObjectKey, string>();
+
+    /// <summary>The map rows that are none of the AI host's now: the companions' and the <see cref="Absent"/> ones, without the row of one outside the loaded window whom the hero leads no more since the
+    /// group was built. The viewer asks its AI host before it builds the group again, and the host takes a leaver back only in the scene that first names him no follower.</summary>
+    public HashSet<AreaObjectKey> HeldRows(GameSessionOwner session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return [.. _companions.Select(c => c.Key), .. _absent.Where(key => !_outside.TryGetValue(key, out var entity) || !IsTheMaps(entity))];
+
+        bool IsTheMaps(string entity) => session.QueryCompanion(entity).Standing == CompanionStanding.Free
+            && !AreaUseScriptHost.Destroyed(session, Map.RuntimeMap, entity) && !AreaCompanionPlacement.StandsElsewhere(session, Map, entity);
+    }
     /// <summary>Companions the session places here that could not stand on this map's chart (cell not admitted, outside the
     /// chart, unreadable or missing placement).</summary>
     public IReadOnlyList<string> Skipped { get; private init; } = [];
@@ -388,7 +402,7 @@ public sealed class AreaCompanionGroup
     {
         ArgumentNullException.ThrowIfNull(templates); ArgumentNullException.ThrowIfNull(steps);
         ArgumentNullException.ThrowIfNull(chart); ArgumentNullException.ThrowIfNull(session);
-        var list = new List<AreaCompanion>(); var skipped = new List<string>(); var absent = new HashSet<AreaObjectKey>(); var away = new List<string>();
+        var list = new List<AreaCompanion>(); var skipped = new List<string>(); var absent = new HashSet<AreaObjectKey>(); var away = new List<string>(); var outside = new Dictionary<AreaObjectKey, string>();
         AreaCompanionGroup? group = null;
         foreach (var template in templates)
         {
@@ -423,7 +437,7 @@ public sealed class AreaCompanionGroup
             {
                 skipped.Add(entity + " cell not admitted");
                 // One the hero leads that stands outside the loaded window: its map row, when this window has it, is no body of anyone. A free one is the AI host's, whose mover takes the row there.
-                if (map == template.Home && !template.Created && session.QueryCompanion(entity).Standing != CompanionStanding.Free) absent.Add(template.Key);
+                if (map == template.Home && !template.Created && session.QueryCompanion(entity).Standing != CompanionStanding.Free) { absent.Add(template.Key); outside[template.Key] = entity; }
                 continue;
             }
             var index = list.Count;
@@ -467,7 +481,7 @@ public sealed class AreaCompanionGroup
             companion.Follow.Route.NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(Planning().Pieces, from, direction);
             list.Add(companion);
         }
-        group = new(steps, chart, map, list.ToArray(), absent, away.AsReadOnly()) { Skipped = skipped.AsReadOnly() };
+        group = new(steps, chart, map, list.ToArray(), absent, away.AsReadOnly()) { Skipped = skipped.AsReadOnly(), _outside = outside };
         group.Refresh(session);
         return group;
     }

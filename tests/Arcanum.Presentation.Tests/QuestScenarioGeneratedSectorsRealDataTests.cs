@@ -190,6 +190,9 @@ public sealed class QuestScenarioGeneratedSectorsRealDataTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.WaitParty(session.Version, friend, null).Disposition);
         world.Frames(5);
         Assert.AreEqual(GameSessionDisposition.Changed, session.LeaveParty(session.Version, friend, new PartyLeave(Force: true)).Disposition);
+        // The viewer's order: its AI host is asked over the old group, and only then the group is built again.
+        var held = world.Group()!.HeldRows(session);
+        Assert.AreEqual(1, world.Ai.Reroster(WorldAssembly.AiRoster(session, world.Map, held), AreaAiAssembly.LedOut(session, world.Map, new HashSet<string>(), held)), "he is the host's at once");
         world.Frames(1);
         Assert.IsTrue(world.Ai.Scene.Npcs.Any(n => n.Entity == friend) && !world.Group()!.Absent.Any(key => key.ObjectIdSha256 == friend["oid:".Length..]), "the AI host has him");
         Assert.AreEqual(hall, world.Ai.Tile(friend), "where he was sent, not on his first cell");
