@@ -1,7 +1,7 @@
 """ARC-DEV-4431: moves outdated local data into local/trash/ (rules R4, R5, R6 and R8 of docs/workflow/local-data.md).
 
 Dry run by default. --apply renames each listed path to local/trash/<same relative path> and adds one row to
-local/trash/MANIFEST.tsv; the image registry then notes the rows of moved images. A rename never copies and never leaves the disk; nothing is ever deleted (R10). The end of a
+local/trash/MANIFEST.tsv; the image registry then notes the rows of moved images. A rename never copies and never leaves the disk; the sweep deletes nothing (`./arcanum tidy --trash` empties the trash, R10). The end of a
 task is the closing of its GitHub issue; a period runs from the later of that and the newest write below the path.
 A path stays when it is or holds protected data (ARC-DEV-6941, protected_data.json), is open in a process, named by an open issue, an open workspace or a tracked file, or cannot be
 judged. work/<TASK> is not handled here: `./arcanum tidy --task` removes it (T1, which replaced R1).
@@ -32,7 +32,7 @@ UI = "steamwoven-ui"
 TRASH = "trash"
 MANIFEST = "MANIFEST.tsv"
 HEADER = image_archive.TRASH_HEADER
-RULE_DAYS = {"R4": 30, "R5": 30, "R6": 14, "R8": 14}
+RULE_DAYS = {"R4": 14, "R5": 14, "R6": 14, "R8": 14}
 BATCH_FOLDERS = ("inbox", "outbox", "codex-work")
 TASK_CODE = re.compile(r"ARC-[A-Z]+-(\d+)(?:-[A-Za-z0-9]+)?")
 TASK_FOLDER = re.compile(r"(?:arc-[a-z]+-(\d+)(?:-.*)?|res(\d{4,}))", re.IGNORECASE)
@@ -86,7 +86,11 @@ class Plan:
     moves: list[Move] = field(default_factory=list)
     refused: list[tuple[str, str, str]] = field(default_factory=list)  # rel, rule, reason
     unknown: list[str] = field(default_factory=list)
-    waiting: int = 0
+    later: list[tuple[str, str, float]] = field(default_factory=list)  # rel, rule, when its period ends (0: its task is open)
+
+    @property
+    def waiting(self) -> int:
+        return len(self.later)
 
 
 # ---- the facts outside the folders --------------------------------------------------------------------------------------
@@ -169,12 +173,11 @@ def _names(folder: Path) -> list[str]:
 def load_registry(local: Path) -> list[dict] | None:
     """The rows of the image archive (tools/steamwoven_ui/image_archive.py, its only writer); None: not readable."""
     try:
-        with (local / UI / "archive/registry.jsonl").open(encoding="utf-8") as lines:
-            rows = [json.loads(line) for line in lines if line.strip()]
+        rows = image_archive.read_rows(local / UI / "archive")
         for row in rows:
             row["task"], row["file"], row["status"], row["sha256"]
         return rows
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
 
 
@@ -265,6 +268,17 @@ def _closed(item: Item, world: World) -> tuple[str, float]:
     return "", last
 
 
+def named_by(item: Item, world: World, tracked: str, workspaces: bool = True) -> str:
+    """Who still names the path: an open issue, an open workspace (when asked) or a tracked file; '' when nobody does."""
+    for number, text in world.open_issue_texts.items():
+        if item.named.search(text):
+            return f"open issue #{number} names it"
+    for name in world.workspaces if workspaces else ():
+        if item.named.search(name) or any(re.search(rf"(?<!\d){number}(?!\d)", name) for number in item.issues):
+            return f"open workspace {name}"
+    return "a tracked file on origin/main names it" if item.named.search(tracked) else ""
+
+
 def _refusal(item: Item, local: Path, world: World, tracked: str, accepted: set[str], registry: bool) -> str:
     if not _plain(local, item.rel):
         return "a link is on the way or the path itself is one"
@@ -272,14 +286,8 @@ def _refusal(item: Item, local: Path, world: World, tracked: str, accepted: set[
         return "; ".join(held)
     if item.rel.startswith(UI + "/") and not registry:
         return "the image registry cannot be read"
-    for number, text in world.open_issue_texts.items():
-        if item.named.search(text):
-            return f"open issue #{number} names it"
-    for name in world.workspaces:
-        if item.named.search(name) or any(re.search(rf"(?<!\d){number}(?!\d)", name) for number in item.issues):
-            return f"open workspace {name}"
-    if item.named.search(tracked):
-        return "a tracked file on origin/main names it"
+    if named := named_by(item, world, tracked):
+        return named
     for path in accepted:
         if (path + "/").startswith(item.rel.casefold() + "/"):
             return "holds the only copy of an image marked final (R3)"
@@ -288,20 +296,25 @@ def _refusal(item: Item, local: Path, world: World, tracked: str, accepted: set[
     return ""
 
 
-def make_plan(main: Path, rules: local_audit.Rules, world: World, now: float) -> Plan:
+def make_plan(main: Path, rules: local_audit.Rules, world: World, now: float, only: Callable[[Item], bool] | None = None) -> Plan:
+    """What the rules let go; with `only`, of the paths it picks (`./arcanum tidy --task` asks for one task's)."""
     local = main / "local"
     plan = Plan()
     if local.is_symlink():
         raise SweepError("local/ is a link")
     registry = load_registry(local)
-    items, plan.unknown = candidates(local, rules, registry)
+    items, unknown = candidates(local, rules, registry)
+    if only is None:
+        plan.unknown = unknown
+    else:
+        items = [item for item in items if only(item)]
     over: list[tuple[Item, float]] = []
     for item in items:
         state, closed = _closed(item, world)
         if state == "unknown":
             plan.unknown.append(item.rel)
         elif state == "open" or now - closed < RULE_DAYS[item.rule] * DAY:
-            plan.waiting += 1
+            plan.later.append((item.rel, item.rule, closed and closed + RULE_DAYS[item.rule] * DAY))
         else:
             over.append((item, closed))
     tracked = world.tracked({needle for item, _ in over for needle in item.needles})
@@ -325,7 +338,7 @@ def make_plan(main: Path, rules: local_audit.Rules, world: World, now: float) ->
         elif str(local / item.rel).casefold() in busy:
             plan.refused.append((item.rel, item.rule, "a process has it open"))
         elif now - usage.last_write < RULE_DAYS[item.rule] * DAY:
-            plan.waiting += 1
+            plan.later.append((item.rel, item.rule, usage.last_write + RULE_DAYS[item.rule] * DAY))
         else:
             numbers = ", ".join(f"#{number}" for number in item.issues)
             day = time.strftime("%Y-%m-%d", time.localtime(closed))
@@ -484,6 +497,18 @@ def _note_images(local: Path, before: image_archive.BeforeMoves) -> str:
     return ""
 
 
+def move(main: Path, plan: Plan, world: World, now: float) -> tuple[list[str], int]:
+    """The moves of the plan and the registry's notes on the moved images: (report lines, how many steps failed)."""
+    before = _before_moves(main / "local")
+    try:
+        lines, failed = apply_moves(main, plan, world, now)
+    except SweepError as error:
+        problem = _note_images(main / "local", before)  # the moves before the stop count too
+        raise SweepError(f"{error}; {problem}" if problem else str(error)) from error
+    problem = _note_images(main / "local", before)
+    return (lines + [problem], failed + 1) if problem else (lines, failed)
+
+
 def sweep(main: Path, rules: local_audit.Rules, world: World, now: float, apply: bool) -> tuple[int, list[str]]:
     main = main.resolve()
     plan = make_plan(main, rules, world, now)
@@ -494,14 +519,7 @@ def sweep(main: Path, rules: local_audit.Rules, world: World, now: float, apply:
     summary = f"LOCAL-SWEEP {len(plan.moves)} moves, {total:.2f} GB; {len(plan.refused)} refused, {plan.waiting} not due, {len(plan.unknown)} without a known task"
     if not apply:
         return 0, lines + [summary + " (dry run: nothing was moved; --apply moves into local/trash/)"]
-    before = _before_moves(main / "local")
-    try:
-        moved, failed = apply_moves(main, plan, world, now)
-    except SweepError as error:
-        problem = _note_images(main / "local", before)  # the moves before the stop count too
-        raise SweepError(f"{error}; {problem}" if problem else str(error)) from error
-    problem = _note_images(main / "local", before)
-    if problem:
-        moved.append(problem)
+    moved, failed = move(main, plan, world, now)
     done = sum(line.startswith("moved ") for line in moved)
-    return (1 if failed or problem else 0), lines + moved + [f"{summary}; moved {done}, failed {failed}; nothing was deleted"]
+    broken = sum(line.startswith("FAILED local/") for line in moved)
+    return (1 if failed else 0), lines + moved + [f"{summary}; moved {done}, failed {broken}; nothing was deleted"]

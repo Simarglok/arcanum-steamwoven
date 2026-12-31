@@ -18,7 +18,7 @@ import time
 ROOT = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True  # ARC-DEV-5019: no __pycache__ after `tidy --apply` (it keeps an Orca workspace)
 sys.path.insert(0, str(ROOT))
-from tools.local_dev import clean, config, daily, follow_main, il_compare, kit_copies_tidy, launch, local_audit, local_sweep, log_watchdog, main_smoke, manifests, memory_state, menubar, merge_turn, package, port_report, protected_data, qa, release, run_queue, sdk, session_trace, smoke, start_check, temp_folders, tidy  # noqa: E402
+from tools.local_dev import clean, config, daily, follow_main, il_compare, kit_copies_tidy, launch, local_audit, local_sweep, log_watchdog, main_smoke, manifests, memory_state, menubar, merge_turn, package, port_report, protected_data, qa, release, run_queue, sdk, session_trace, smoke, start_check, task_cleanup, temp_folders, tidy, trash_cleanup  # noqa: E402
 from tools.hd_pack import hd_archive  # noqa: E402
 
 LOCAL = ROOT / "tools" / "arcanum-local"
@@ -398,20 +398,22 @@ def tidy_command(args: argparse.Namespace) -> int:
     """ARC-DEV-4427, ARC-DEV-4541: the regenerable ignored caches of this worktree; removes only with --apply, never in the main checkout."""
     code = 0
     try:
-        if args.task or args.scratch or args.temp or args.kit_copies:  # ARC-DEV-5128: shared data of a finished task and orphan scratch, instead of the caches
-            if args.task or args.kit_copies:
+        if args.task or args.scratch or args.temp or args.kit_copies or args.trash:  # ARC-DEV-5128: shared data of a finished task and orphan scratch, instead of the caches
+            if args.task or args.kit_copies or args.trash:
                 listed = protected_data.load()  # ARC-DEV-6941: a list that cannot be used refuses the whole command, the other modes too
                 for line in listed.missing(main_checkout() / "local"):
                     print(line)
             runs = []
             if args.task:
-                runs.append(lambda: tidy.tidy_task(Path.cwd(), args.task, args.apply, args.strict))
+                runs.append(lambda: task_cleanup.tidy_task(Path.cwd(), args.task, args.apply, args.strict))
             if args.scratch:
                 runs.append(lambda: tidy.tidy_scratch(Path.cwd(), args.apply))
             if args.temp:  # ARC-DEV-6400
                 runs.append(lambda: temp_folders.sweep(Path(tempfile.gettempdir()), args.apply, tidy.open_paths))
             if args.kit_copies:  # ARC-DEV-6405
                 runs.append(lambda: kit_copies_tidy.tidy_kit_copies(Path.cwd(), args.apply))
+            if args.trash:  # ARC-DEV-6950
+                runs.append(lambda: trash_cleanup.tidy_trash(main_checkout(), args.apply))
         else:
             runs = [lambda: tidy.tidy(Path.cwd(), args.apply, args.strict)]
         for run in runs:
@@ -536,10 +538,11 @@ def parser() -> argparse.ArgumentParser:
     command = commands.add_parser("tidy", help="list the regenerable git-ignored caches of this worktree (bin/obj, .godot, __pycache__, tool venvs, a copied .claude/settings.json) as a dry run; --apply removes only those and reports every other ignored path as blocking Orca cleanup; refuses in the main checkout (ARC-DEV-4427, ARC-DEV-4541)")
     command.add_argument("--apply", action="store_true", help="remove the listed paths")
     command.add_argument("--strict", action="store_true", help="exit 1 when an ignored path stays that tidy does not remove")
-    command.add_argument("--task", metavar="TASK", help="remove the main checkout's local/steamwoven-ui/work/TASK/ of a finished task (dry run without --apply); refuses when it holds protected data (tools/local_dev/protected_data.json), a file is open, backup* is inside, a masters*/baked* candidate set has a picture not in the shared masters or images lack archive/TASK/ (exit 1 with --strict) (ARC-DEV-5128)")
+    command.add_argument("--task", metavar="TASK", help="list every folder of the main checkout's local/ that belongs to a finished task, with its size, what would happen to it and why (dry run); --apply deletes what is kept elsewhere or is made again, moves old archive drafts to local/trash/ and names every file that stays; with --strict exit 1 when work/TASK is refused (ARC-DEV-6949)")
     command.add_argument("--scratch", action="store_true", help="remove the Claude scratch folders under /private/tmp/claude-<uid>/ of workspaces that no longer exist; skips a folder changed in the last 24 hours or held open (ARC-DEV-5128)")
     command.add_argument("--temp", action="store_true", help="remove our own stale folders in $TMPDIR by exact names, idle for 24 hours and used by no process (ARC-DEV-6400)")
     command.add_argument("--kit-copies", action="store_true", help="remove old copies of the shared Steamwoven kit: full ones beyond the last three, those of a run after 14 days; a master or record that exists nowhere else stays (ARC-DEV-6405)")
+    command.add_argument("--trash", action="store_true", help="empty local/trash/ of files whose MANIFEST.tsv row is 14 days old; names and keeps a file without a row, one the image registry does not know, an accepted picture without another copy and protected data (ARC-DEV-6950)")
     command.set_defaults(func=tidy_command)
     command = commands.add_parser("local-audit", help="read-only inventory of the main checkout's local/ and the project data outside it: size, 30-day growth, last write and class of each folder (ARC-DEV-4430)")
     command.add_argument("--outside", action="store_true", help="only the places outside the checkout, the monthly report of rule R9 (ARC-DEV-4435)")

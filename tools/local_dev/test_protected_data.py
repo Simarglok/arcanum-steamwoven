@@ -108,13 +108,13 @@ class ProtectedDataTests(unittest.TestCase):
         launcher = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
         loader.exec_module(launcher)
         never = mock.Mock(side_effect=AssertionError("a command went on without the list"))
-        parts = [(launcher.tidy, "tidy_task"), (launcher.tidy, "tidy_scratch"), (launcher.temp_folders, "sweep"), (launcher.kit_copies_tidy, "tidy_kit_copies"),
+        parts = [(launcher.task_cleanup, "tidy_task"), (launcher.tidy, "tidy_scratch"), (launcher.temp_folders, "sweep"), (launcher.kit_copies_tidy, "tidy_kit_copies"), (launcher.trash_cleanup, "tidy_trash"),
                  (launcher.local_sweep, "gather"), (launcher.local_sweep, "sweep")]
         with contextlib.ExitStack() as stack:
             for module, name in parts:
                 stack.enter_context(mock.patch.object(module, name, never))
             stack.enter_context(mock.patch.object(protected_data, "LIST_PATH", self.local / "none.json"))
-            for command in (["tidy", "--task", "T1", "--scratch", "--temp"], ["tidy", "--kit-copies", "--scratch"], ["local-sweep"]):
+            for command in (["tidy", "--task", "T1", "--scratch", "--temp"], ["tidy", "--kit-copies", "--scratch"], ["tidy", "--trash", "--temp"], ["local-sweep"]):
                 for more in ([], ["--apply"]):
                     out = io.StringIO()
                     with contextlib.redirect_stdout(out):
