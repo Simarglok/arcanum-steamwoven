@@ -63,6 +63,8 @@ public partial class ViewerToolsApp
             Require(AreaAiHostNow() is not null, "the AI host runs");
             Frames(100);
             var host = AreaAiHostNow()!;
+            GameSessionSaveSlot early = new(System.IO.Path.Combine(saves, "early.json"));
+            Require(early.Write(session.Capture()).Saved, "the game before the fights is saved");
             // One from three sectors to the south, seen from a window one to the south, comes as far as the sector next to the start's: no window from here on holds its first cell or the sectors next to it, so only the recorded place
             // brings it there. It is killed with the rest.
             var (startX, startY) = (_mapWindowCentre.Value.X, _mapWindowCentre.Value.Y);
@@ -160,6 +162,14 @@ public partial class ViewerToolsApp
                 Require(_mapWindowMoves == moves + 1 && _mapWindowCentre!.Value.X == sectorX && _mapWindowCentre.Value.Y == sectorY, $"{when}: the window moved to sector {sectorX},{sectorY}: {_mapWindowCentre} {_mapStreamStatus}");
                 Frames(5);
             }
+            async Task LoadedGame(string when, GameSessionSaveSlot slot)
+            {
+                Require(LoadGame(slot, "Smoke load "), $"{when} loads: {_quickSaveStatus}");
+                if (_mapHandoff is not null) await (_lastLoad ?? Task.CompletedTask);
+                Require(_mapHandoff is null && !ReferenceEquals(_areaSession, session), $"{when} is there: {_quickSaveStatus}");
+                session = _areaSession!;
+                Frames(5);
+            }
             var before = Lie("at the death");
             var pool = session.QueryBloodPools(new(home)).Any(p => p.Cell == died[led.Entity]);
             Require(pool, $"a pool of blood lies under the led creature {led.Entity} on {died[led.Entity]}: {string.Join(" ", session.QueryBloodPools(new(home)).Select(p => p.Cell))}");
@@ -197,6 +207,17 @@ public partial class ViewerToolsApp
             await Moved("the window to the west", west);
             Require(Lie("after the window moved back") == after, "the window moved back draws the same bodies");
             Lives("after the window moved back", fromOutside: true);
+            // A load that finds the save's cell in the shown window keeps that window, unless a creature of the save stands in it that the window knows nothing of: a game from before the fights is played here, then the one with them comes back.
+            GameSessionSaveSlot far = new(System.IO.Path.Combine(saves, "far.json"));
+            QuickSave();
+            Require(far.Write(_areaSession!.Capture()).Saved, "the game with the far creature is saved");
+            await LoadedGame("the game from before", early);
+            if (_mapWindowCentre!.Value.X == west) await Moved("the game from before, to the east", west + 1);
+            await Moved("the game from before, back", west, startY);
+            Require(!_inventoryHost!.Map(home)!.TryGetRow(stranger.Entity, out _), "the window of the game from before knows nothing of the far creature");
+            await LoadedGame("the game with the far creature", far);
+            Require(Lie("after a load over another game") == after, "the load over another game draws the same bodies");
+            await Picked("after a load over another game", stranger.Entity);
             GD.Print($"ARC-WORLD-6786 native-smoke fallen-place PASS bodies={died.Count} turned={turned} drawn={before.Drawn}/{after.Drawn}/{east.Drawn} fromOutside={before.FromOutside}/{after.FromOutside}/{east.FromOutside} led={led.Origin.X},{led.Origin.Y}->{died[led.Entity].X},{died[led.Entity].Y} stranger={stranger.Origin.X},{stranger.Origin.Y}->{died[stranger.Entity].X},{died[stranger.Entity].Y} outsideWindow={outside}");
         }
         finally

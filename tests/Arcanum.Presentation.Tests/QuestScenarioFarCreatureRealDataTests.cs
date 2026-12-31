@@ -66,6 +66,13 @@ public sealed class QuestScenarioFarCreatureRealDataTests
         try
         {
             var slot = back.QuickSave(saves.FullName);
+            // The window a menu opens for the save, before there is a session, and one opened without its places, which the load then opens again.
+            var here = back.Launch with { AreaMapArrival = new(back.HeroCell.X, back.HeroCell.Y) };
+            Assert.IsTrue(AreaRecordedPlaces.Missing(AreaLoadOperation.Execute(1, here, default).Area!.Snapshot, back.Session), "a window opened for another game lacks them");
+            Assert.IsFalse(AreaRecordedPlaces.Missing(back.Area.Snapshot, back.Session));
+            var resolved = AreaSaveLaunch.Resolve(back.Launch, slot);
+            Assert.IsNotNull(resolved.Arguments, resolved.Refusal);
+            Assert.IsFalse(AreaRecordedPlaces.Missing(AreaLoadOperation.Execute(1, AreaRecordedPlaces.For(resolved.Arguments, null, resolved.Places), default).Area!.Snapshot, back.Session), "the window the menu opens for the save has them");
             var loaded = back.LoadInto(Map, back.HeroCell, slot);
             loaded.StartRound(); loaded.StartAi();
             All(loaded, far: true, "after a load");
@@ -108,25 +115,31 @@ public sealed class QuestScenarioFarCreatureRealDataTests
         Assert.IsTrue(followed.Count > 0, "an animal followed by itself from beyond the sectors around the window");
     }
 
-    /// <summary>What the places cost a window's load: the plan of the window with the recorded places of every NPC of the main map against the one without. Numbers only.</summary>
+    /// <summary>What the places cost a window's load: a place for every NPC of the main map, 40 of them from far away in the window with what they hold, against none. Numbers only.</summary>
     [TestMethod, TestCategory("RealData")]
     public void The_recorded_places_add_little_to_a_windows_load()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
         var launch = QuestWorld.Open(root, Map, CrashSite).Launch with { AreaMapArrival = new(CrashSite.X, CrashSite.Y) };
+        using var stack = Arcanum.Data.Content.ContentStack.Open(Arcanum.Data.Content.ContentMountPlan.Discover(root).Plan!).Stack!;
+        var catalog = WorldCatalog.Open(stack);
+        var npcs = WholeMapMobileRows.Read(catalog, catalog.Find(Map)!).Facts.Where(f => f.Type == 16 && f.Location is not null).Select(f => (f.Entity, Cell: new CellCoord((int)f.Location!.Value, (int)(f.Location.Value >> 32)))).ToArray();
         using var session = QuestSession.Create(1, new(CrashSite.X, CrashSite.Y), 8);
-        var npcs = AreaLoadOperation.Execute(1, launch, default).Area!.Snapshot.Objects.Where(o => o.Type == 16).ToArray();
-        for (var i = 0; i < 1600; i++)
-        {
-            var entity = i < npcs.Length ? AreaUseScriptHost.EntityId(npcs[i]) : "oid:" + i.ToString("x64");
-            Assert.AreEqual(GameSessionDisposition.Changed, session.RecordNpcPlace(session.Version, new(1), entity, new(CrashSite.X + i % 60, CrashSite.Y), NeighborDirection.XPlus).Disposition);
-        }
+        var guests = npcs.Where(npc => Math.Abs(npc.Cell.X - CrashSite.X) > 1000).Take(40).Select(npc => npc.Entity).ToHashSet(StringComparer.Ordinal);
+        foreach (var (entity, cell) in npcs)
+            Assert.AreEqual(GameSessionDisposition.Changed, session.RecordNpcPlace(session.Version, new(1), entity, guests.Contains(entity) ? CrashSite : cell, NeighborDirection.XPlus).Disposition);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         for (var i = 0; i < 100; i++) _ = AreaRecordedPlaces.For(launch, session);
         var ask = clock.Elapsed.TotalMilliseconds / 100;
-        double Load(TerrainViewerArguments of) { var best = double.MaxValue; for (var i = 0; i < 5; i++) { clock.Restart(); _ = AreaLoadOperation.Execute(1, of, default); best = Math.Min(best, clock.Elapsed.TotalMilliseconds); } return best; }
+        (double Ms, AreaSnapshot Shown) Load(TerrainViewerArguments of)
+        {
+            var best = double.MaxValue; AreaSnapshot? shown = null;
+            for (var i = 0; i < 5; i++) { clock.Restart(); shown = AreaLoadOperation.Execute(1, of, default).Area!.Snapshot; best = Math.Min(best, clock.Elapsed.TotalMilliseconds); }
+            return (best, shown!);
+        }
         var (plain, told) = (Load(launch), Load(AreaRecordedPlaces.For(launch, session)));
-        Console.WriteLine($"window load without places {plain:F0} ms, with 1600 places {told:F0} ms; asking the session {ask:F2} ms");
-        Assert.IsTrue(ask < 20 && told < plain * 1.5 + 50, $"{plain} {told} {ask}");
+        Assert.AreEqual(40, told.Shown.Objects.Count(o => guests.Contains(AreaUseScriptHost.EntityId(o))), "the far ones are in the window");
+        Console.WriteLine($"window load without places {plain.Ms:F0} ms, with {npcs.Length} places and 40 guests {told.Ms:F0} ms, rows {plain.Shown.Objects.Count}/{told.Shown.Objects.Count}; asking the session {ask:F2} ms");
+        Assert.IsTrue(ask < 20 && told.Ms < plain.Ms * 1.5 + 50, $"{plain.Ms} {told.Ms} {ask}");
     }
 }

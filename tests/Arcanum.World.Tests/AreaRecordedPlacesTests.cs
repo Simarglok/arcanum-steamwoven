@@ -20,6 +20,8 @@ public sealed class AreaRecordedPlacesTests
         var told = AreaRecordedPlaces.For(new TerrainViewerArguments(TerrainViewerMode.Area, "m", "r", "s", null, null, null, null, null, null), session);
         CollectionAssert.AreEquivalent(new Arcanum.Data.Area.AreaObjectPlace[] { new(1, "walker", 700, 80), new(2, "elsewhere", 702, 80) }, told.AreaMapPlaces!.ToArray());
         Assert.AreSame(session.Rules.Data, told.DataRules);
+        CollectionAssert.AreEqual(told.AreaMapPlaces!.ToArray(), AreaRecordedPlaces.Of(session.Capture()).ToArray(), "a save says the same before it is restored");
+        CollectionAssert.AreEqual(told.AreaMapPlaces!.ToArray(), AreaRecordedPlaces.For(told, null, told.AreaMapPlaces).AreaMapPlaces!.ToArray(), "a scene opened for a save is told the save's");
 
         var plain = AreaRecordedPlaces.For(told, null);
         Assert.IsNull(plain.AreaMapPlaces); Assert.IsNull(plain.DataRules);
