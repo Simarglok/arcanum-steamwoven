@@ -30,6 +30,11 @@ public sealed record PadCompanionFacts(bool Everyone, AreaFollowerMenuTexts Word
 {
     /// <summary>Something holds every order back, such as another's turn; null when nothing does.</summary>
     public string? Held { get; init; }
+    /// <summary>What holds every order back: one to everyone is a key F1 to F6, which another's turn refuses; one to a companion is an entry of the original's menu, which asks for no turn (R6892-1).</summary>
+    /// <param name="keysOpen">The keys would order now.</param>
+    /// <param name="rowsOpen">An entry of a follower's menu would act now.</param>
+    public static string? HeldBy(bool everyone, bool anotherHasTheTurn, bool keysOpen, bool rowsOpen) =>
+        everyone && anotherHasTheTurn ? PadTargetWords.NotYourTurn.Text : (everyone ? keysOpen : rowsOpen) ? null : "not now";
     /// <summary>The order would reach somebody.</summary>
     public bool Hears { get; init; }
     /// <summary>The rules of this game have the order "follow" for everyone, and whether it would reach somebody: those who wait hear it too.</summary>

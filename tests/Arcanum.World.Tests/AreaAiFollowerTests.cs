@@ -1223,6 +1223,23 @@ public sealed class AreaAiFollowerTests
         return AreaCompanionOrders.Send(scene.Session, new(type, CompanionOrderAddressing.All, [facts]) { Target = target }, withHost ? scene.Host : null, goals, speak);
     }
 
+    // The original: an order of no type is only the follower's AI pass (0x4C31A0, call 0x4C389D), which is all that is left of a preset said by a hero who is out.
+    [TestMethod]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    public void A_preset_of_a_hero_who_is_out_leaves_the_follower_only_its_AI_pass(bool unconscious, bool sleeping)
+    {
+        var scene = Open();
+        var words = new BroadcastKeywords([("stop", CompanionOrderType.BackOff)]) { Presets = ["#stop"] };
+        var voice = new AreaOrderVoice(_ => (AreaBroadcastKeywordsStatus.Ready, words, ""), _ => (AreaSleepFilterStatus.Ready, new SleepSpeechFilter("z", []), ""));
+        var spoken = voice.Speak("module", new(CompanionOrderType.BackOff, CompanionOrderAddressing.All, []), unconscious, sleeping, _ => null).Request!;
+        var facts = new CompanionOrderFacts(scene.Companion, "companion", 1, false, Consent(50), Combat: scene.Host.OrderFacts(scene.Companion));
+        var outcome = AreaCompanionOrders.Send(scene.Session, spoken with { Followers = [facts] }, scene.Host).Outcomes.Single();
+        Assert.AreEqual(CompanionOrderEffect.NoOrder, outcome.Effect);
+        Assert.IsNull(outcome.Stop);
+        Assert.IsNotNull(outcome.Pass, "its AI pass ran");
+    }
+
     [TestMethod]
     public void The_attack_orders_target_is_the_highlighted_objects_entity()
     {
@@ -1481,6 +1498,45 @@ public sealed class AreaAiFollowerTests
         Assert.IsNull(host.RunOf(companion));
         Assert.AreEqual((concealed, concealed ? AiExecutorRules.ConcealedAnimation : 0), (session.QueryCombatMode(SessionCombatant.Critter(companion)), host.ShownAnimation(companion)));
         Assert.IsTrue(session.QueryDanger(companion) is { State: DangerState.None, Focus: null } danger && danger.Flags.HasFlag(DangerFlags.NoAttack));
+    }
+
+    // R6892-3: an order of the portrait menu given while the follower itself has the turn, in the middle of its attack: Stay Close interrupts nothing, Back Off, Spread Out and Wait end the attack; while another has it no order starts a run or costs a point.
+    [TestMethod]
+    [DataRow(CompanionOrderType.StayClose, true, true)]
+    [DataRow(CompanionOrderType.SpreadOut, true, false)]
+    [DataRow(CompanionOrderType.BackOff, true, false)]
+    [DataRow(CompanionOrderType.Wait, true, false)]
+    [DataRow(CompanionOrderType.StayClose, false, false)]
+    [DataRow(CompanionOrderType.SpreadOut, false, false)]
+    [DataRow(CompanionOrderType.BackOff, false, false)]
+    [DataRow(CompanionOrderType.Wait, false, false)]
+    public void An_order_on_the_followers_own_turn_ends_its_attack_as_the_original_does_and_on_anothers_starts_nothing(CompanionOrderType order, bool own, bool goesOn)
+    {
+        var start = new CellCoord(EnemyCell.X + 1, EnemyCell.Y);
+        var critter = SessionCombatant.Critter(Entity(1));
+        var world = new AreaCombatWorld(1, () => [new(SessionCombatant.Hero, HeroCell, 0, null), new(critter, start, 0, null), new(SessionCombatant.Critter(Entity(0)), EnemyCell, 0, null)],
+            entity => new SessionCombatantFacts { Speed = entity == Entity(1) ? 20 : 7, Life = new LifeFacts() });
+        var scene = Open(companionAt: start, round: world);
+        var (session, host, _, enemy, companion) = scene;
+        Fights(scene, concealed: false);
+        Assert.AreEqual(GameSessionFailure.None, session.StartCombatRound(session.Version, world).Failure);
+        for (var i = 0; i < 6 && session.QueryCombatRound()!.Actor == critter != own; i++) session.EndCombatTurn(session.Version, session.QueryCombatRound()!.Actor, world);
+        Assert.AreEqual(own, session.QueryCombatRound()!.Actor == critter);
+        host.ObserveRound();
+        if (own) host.PerformAttack(companion, enemy);
+        Assert.AreEqual(own, ActsOn(host, companion), "setup: it attacks in its own turn alone");
+        var (run, points, actor) = (host.RunOf(companion)?.Handle, session.QueryCombatRound()!.ActionPoints, session.QueryCombatRound()!.Actor);
+
+        var outcome = Order(scene, order).Outcomes.Single();
+
+        Assert.AreEqual(GameSessionFailure.None, outcome.Failure);
+        var after = host.RunOf(companion);
+        Assert.AreEqual(goesOn, run is not null && after?.Handle == run && ActsOn(host, companion), $"{after?.Bottom.Goal} {host.TraceOf(companion)?.Perform}");
+        if (!own) Assert.IsFalse(ActsOn(host, companion), $"{after?.Bottom.Goal}");
+        Assert.AreEqual((actor, points), (session.QueryCombatRound()!.Actor, session.QueryCombatRound()!.ActionPoints), "the order itself costs nothing and passes no turn");
+        if (order == CompanionOrderType.BackOff) Assert.IsFalse(session.QueryCombatMode(critter), "it leaves combat mode, whoever has the turn");
+        if (order == CompanionOrderType.Wait) Assert.AreEqual(CompanionStanding.Waiting, session.QueryCompanion(companion).Standing);
+        if (order == CompanionOrderType.SpreadOut) Assert.AreEqual((true, true), (session.QueryCompanion(companion).SpreadOut, outcome.StartSpreadGoal), "the AI pass after the order (0x4A84F0) may choose over the spread-out goal, whose priority is 2");
     }
 
     // 0x4D3E20: the interrupt at level 5 (0x4D3D60) comes before the combat-mode exit too.

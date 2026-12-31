@@ -19,19 +19,19 @@ address,name,score,writes,reach,smoke,slice,row
 0x441260,all followers list,4,1,2,0,1,R6887-18
 0x4ADB50,check leader,4,1,2,0,1,R6887-19
 0x45E3F0,follower count,3,1,1,0,1,R6887-20
-0x42BF40,follow range node,4,1,2,0,2,s2-1
-0x4AA0D0,area alert against a user,4,2,0,0,2,s2-2
-0x4AD800,can speak head,4,1,2,0,2,s2-3
-0x4C1CB0,reputation held,4,1,1,1,2,s2-4
-0x45D080,faction,3,0,2,1,2,s2-5
-0x45D290,origin,3,0,2,1,2,s2-6
-0x4C1020,conversation start reaction,3,1,1,0,2,s2-7
-0x4C1150,buy price reaction scale,3,1,1,0,2,s2-8
-0x4C3BE0,order preset,3,1,1,0,2,s2-9
-0x56A9D0,follower portrait menu,3,1,1,0,2,s2-10
-0x571950,typed order submit,3,1,1,0,2,s2-11
-0x4AAA60,ai parameters of an object,2,0,2,0,2,s2-12
-0x4C0C40,met before,1,0,1,0,2,s2-13
+0x42BF40,follow range node,4,1,2,0,2,R6888-1
+0x4AA0D0,area alert against a user,4,2,0,0,2,R6888-2
+0x4AD800,can speak head,4,1,2,0,2,R6888-3
+0x4C1CB0,reputation held,4,1,1,1,2,R6888-4
+0x45D080,faction,3,0,2,1,2,R6888-5
+0x45D290,origin,3,0,2,1,2,R6888-6
+0x4C1020,conversation start reaction,3,1,1,0,2,R6888-7
+0x4C1150,buy price reaction scale,3,1,1,0,2,R6888-8
+0x4C3BE0,order preset,3,1,1,0,2,R6888-9
+0x56A9D0,follower portrait menu,3,1,1,0,2,R6888-10
+0x571950,typed order submit,3,1,1,0,2,R6888-11
+0x4AAA60,ai parameters of an object,2,0,2,0,2,R6888-12
+0x4C0C40,met before,1,0,1,0,2,R6888-13
 0x4A8320,ai init,3,1,0,1,3,s3-1
 0x4C1620,reputation module load,3,1,0,1,3,s3-2
 0x4C1730,reputation table parse,3,1,0,1,3,s3-3

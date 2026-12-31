@@ -1,5 +1,6 @@
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Party;
 using Godot;
 
@@ -39,8 +40,34 @@ public partial class ViewerToolsApp
             if (image.SavePng($"{capture}-order-line-{label}.png") != Error.Ok) GD.Print("ARC-UI-2305 capture not saved: " + label);
         }
         await Frames();
+        // An unconscious hero's F4 reaches the follower as an order of no type, his menu row nobody (0x4C2F00, the sleeping filter 0x4F6840); on his feet again F4 and F3 are obeyed.
+        async Task OrdersOfAnUnconsciousHeroAsync()
+        {
+            var session = _areaSession!;
+            var spread = session.QueryCompanion(follower).SpreadOut;
+            session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = session.QueryHeroLife()!.Status.Fatigue + 3 });
+            var down = session.QueryHeroLife()!.Status.IsUnconscious;
+            var key = spread ? Key.F3 : Key.F4;
+            await Press(key);
+            var byKey = _companionNotice;
+            FollowerMenuChosen(follower, spread ? FollowerMenuItem.StayClose : FollowerMenuItem.SpreadOut);
+            var byMenu = _companionNotice;
+            FollowerMenuChosen(follower, FollowerMenuItem.Wait);
+            var after = session.QueryCompanion(follower);
+            fact("an unconscious hero's key gives the follower no order and his menu rows reach nobody",
+                down && after.SpreadOut == spread && after.Standing == CompanionStanding.Following && byKey?.Contains("None -> NoOrder", StringComparison.Ordinal) == true
+                && byMenu?.Contains("reached no follower", StringComparison.Ordinal) == true, $"down {down} spread {spread}->{after.SpreadOut} {after.Standing} key '{byKey}' menu '{byMenu}'");
+            session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
+            for (long until = 0; (HeroLyingDown || HeroRunsHost() is { DownRun: not null }) && SmokeWaiting(ref until);) await Frames(1);
+            await Press(key);
+            var obeyed = session.QueryCompanion(follower).SpreadOut;
+            await Press(spread ? Key.F4 : Key.F3);
+            fact("on his feet again he is obeyed", obeyed != spread && session.QueryCompanion(follower).SpreadOut == spread, $"spread {spread}->{obeyed}->{session.QueryCompanion(follower).SpreadOut} {_companionNotice}");
+        }
         await Shot("before");
         fact("the order line is closed at first", !_orderLine.IsOpen && OrderLineViewForSelfTest is null, $"open {_orderLine.IsOpen}");
+
+        await OrdersOfAnUnconsciousHeroAsync();
 
         await Press(Key.Enter);
         await Frames();

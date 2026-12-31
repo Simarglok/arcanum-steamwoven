@@ -223,6 +223,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     // The portraits of the original read them too, but may not have stood on screen yet.
     AreaFollowerMenuTexts IViewerPadCompanionsHost.FollowerMenuTexts { get { if (_portraitContent is null) LoadPortraits([]); return _portraitContent?.Menu ?? AreaFollowerMenuTexts.Project("no texts read"); } }
     bool IViewerPadCompanionsHost.OrderInputOpen => OrderInputOpen;
+    bool IViewerPadCompanionsHost.FollowerRowsOpen => FollowerRowsOpen;
     void IViewerPadCompanionsHost.OrderFollower(string entity, FollowerMenuItem item) => FollowerMenuChosen(entity, item);
     void IViewerPadCompanionsHost.OrderEveryone(int preset) => OrderEveryone(preset);
     AreaMessageLog IViewerPadHudPort.MessageLog => _messageLog;

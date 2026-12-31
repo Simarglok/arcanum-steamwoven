@@ -27,8 +27,11 @@ public partial class TerrainViewerApp
     private ulong? _portraitLifeRetry;
     private const ulong PortraitLifeRetryFrames = 30;
 
-    /// <summary>Orders are taken only while the world owns input: focused, no modal window or control focus, no transfer pending.</summary>
-    private protected bool OrderInputOpen => _worldFocused && !PanelOutsideStackOpen && _interfaceWindows.FollowerOrderKeys(AnotherHasTheTurn) && !WorldUiFocus && !AreaTransferPending;
+    /// <summary>The keys F1 to F6 and the typed line order only while the world owns input (<see cref="FollowerRowsOpen"/>) and no other participant has the turn.</summary>
+    private protected bool OrderInputOpen => FollowerRowsOpen && _interfaceWindows.FollowerOrderKeys(AnotherHasTheTurn);
+
+    /// <summary>A row of a follower's menu acts while the world owns input: focused, no modal window or control focus, no transfer pending. Whose turn it is is not asked (R6892-1).</summary>
+    private protected bool FollowerRowsOpen => _worldFocused && !PanelOutsideStackOpen && _interfaceWindows.FollowerMenuRows && !WorldUiFocus && !AreaTransferPending;
 
     // The F1–F6 key pressed while the world owned input; its release sends the preset (the original acts on key up).
     private WorldKey? _orderKeyArmed;
@@ -78,10 +81,23 @@ public partial class TerrainViewerApp
     private protected SessionCombatant? OrderTarget(Arcanum.Data.Area.AreaObjectKey? key) =>
         _combatHost is { } combat && _areaSession is { } session ? AreaCompanionOrders.Target(combat, session, CurrentAreaMap, key, SpellCasterNow() is null ? null : _spellCastMap!.IdOf, TerrainCanvas.ActorSentinel) : null;
 
-    /// <summary>Sends an order (its followers' facts are gathered here) and shows its outcomes. ARC-WORLD-117: through the shown map's
+    /// <summary>The one way out of every order (0x4C2F00): the typed line, F1 to F6, the portrait menu and the gamepad's orders. The hero says it first (<see cref="AreaOrderVoice"/>:
+    /// an unconscious or sleeping hero's text passes the sleeping filter, BM5f), then it goes out (its followers' facts are gathered here) and its outcomes are shown. ARC-WORLD-117: through the shown map's
     /// AI host when it runs (the followers' combat facts, the attack event's world, each follower's AI pass).</summary>
     private protected SessionCompanionOrderResult? IssueAreaOrder(string source, CompanionOrderRequest request)
     {
+        var typed = request.Addressing == CompanionOrderAddressing.Text;
+        var (unconscious, sleeping) = HeroSpeechState();
+        var spoken = _orderVoice.Speak(_arguments?.ModulePath, request, unconscious, sleeping,
+            entity => _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion ? CompanionName(companion) : null);
+        if (spoken.Request is null)
+        {
+            _companionNotice = $"{source}: order not sent ({spoken.Refusal})";
+            RefreshReadyStatus();
+            return null;
+        }
+        request = spoken.Request;
+        if (typed) SayTypedLine(spoken.Text!);
         if (_areaSession is not { } session || _areaCompanions is not { } group || _conversationHost is not { } host
             || _worldActor.Session is not AreaGridSession pc)
         {
@@ -100,7 +116,7 @@ public partial class TerrainViewerApp
             + (request.Type == CompanionOrderType.Attack || request.Addressing == CompanionOrderAddressing.Text ? $" | target={request.Target?.Entity ?? "none"} ai={ai is not null}" : ""));
         SayOrderAcknowledgements(result);
         _companionNotice = result.Failure != GameSessionFailure.None ? $"{source}: order refused ({result.Failure})"
-            : result.Outcomes.Count == 0 ? $"{source}: {(request.Addressing == CompanionOrderAddressing.Text ? "the typed text" : request.Type)} reached no follower within {CompanionOrderRules.Reach} tiles"
+            : result.Outcomes.Count == 0 ? $"{source}: {(request.Addressing == CompanionOrderAddressing.Text ? (typed ? "the typed text" : "the text of a hero who is out") : request.Type)} reached no follower within {CompanionOrderRules.Reach} tiles"
             : $"{source}: " + string.Join("; ", result.Outcomes.Select(AreaCompanionOrders.Describe))
                 + (noGoal.Count == 0 ? "" : $" (no goal started for {noGoal.Count}: tile off the map)");
         RefreshFollowerPortraits();
@@ -304,9 +320,9 @@ public partial class TerrainViewerApp
     {
         // A new choice replaces a walk or attack order still waiting for its target.
         CancelPendingOrder("another menu choice");
-        if (!OrderInputOpen)
+        if (!FollowerRowsOpen)
         {
-            _companionNotice = "follower order ignored: the mode or a window owns the input, another has the turn, the world has no input focus or a map change is pending";
+            _companionNotice = "follower order ignored: the mode or a window owns the input, the world has no input focus or a map change is pending";
             RefreshReadyStatus();
             return;
         }

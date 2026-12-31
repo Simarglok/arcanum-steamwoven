@@ -11,7 +11,7 @@ the order part of [FR-SOCIAL-004](../requirements/story-social-ai.md#fr-social-0
 The combat orders (attack, back off/stop, curse) are the NPC AI's slice I9 (ARC-WORLD-091, [AI followers](ai-followers.md)) through
 the same entry.
 
-**NOT READY:** without the AI host (the AI off) the attack order is sent without a target (it does nothing) and no AI pass runs after an order; the typed order text is the bottom strip's order line ([ARC-UI-2305](#typed-order-line-arc-ui-2305)) without the no-name fallback, which only logs in single player (#2310); the move order's "please move" goal
+**NOT READY:** without the AI host (the AI off) the attack order is sent without a target (it does nothing) and no AI pass runs after an order; the typed order text is the bottom strip's order line ([ARC-UI-2305](#typed-order-line-arc-ui-2305)), without the no-name fallback, which only logs in single player (BM5f); the move order's "please move" goal
 is not run by the viewer; lines are named by their message range, no line text or speech
 is loaded; the spread-out step is a project approximation (below). Owner decisions D1–D4 (2026-10-21): the Steamwoven setting fixes each
 bug, the Original setting keeps it. Parity of the viewer's goals NOT_VERIFIED.
@@ -89,7 +89,8 @@ facts' `MindControlled`); the host keeps them consistent. No new saved state: no
   asks for an object the same way (ARC-WORLD-117): the next left press's object is the target (none on an empty spot), and with the
   AI host the orders run each follower's AI pass ([AI host](ai-host.md#followers-in-combat-arc-world-115)); F2's target is
   the hovered one at the release, whatever set it: the pointer, a follower's portrait or a maintain slot, [R6319](../research/ledger/ARC-UI-6319.md). The strip is hidden and its menu closed
-  while a modal window is open, and a menu choice is refused unless the world owns input (as for F1–F6). The menu's rows draw the
+  while a modal window is open, and a menu choice is refused unless the world owns input. Unlike F1–F6 it is taken on another participant's turn too
+  ([below](#the-menu-on-another-participants-turn-arc-ui-6892)). The menu's rows draw the
   words of `mes\follower_ui.mes` (ARC-UI-1786); the label an order sends and the Original name addressing compares is the same message (`AreaCompanionOrders.OrderLabel`,
   ARC-UI-1975; the original joins the follower's name with the file's text, FP10): a row whose message is missing sends no order, and without the file the project's English words stand
   in. `AreaCompanionOrders.Label` stays the viewer's own lower-case word for its notices and log only.
@@ -176,6 +177,32 @@ follower module; its Godot-free rules are `AreaFollowerPanelRules` (tools/terrai
 "$DOTNET" test tests/Arcanum.TerrainViewer.Tests --no-build --filter "FullyQualifiedName~AreaCompanionOrder"
 ```
 
+## One entry for every order (ARC-WORLD-6891)
+
+The original sends every order as one text through 0x4C2F00 into 0x4C31A0, which first passes it through the sleeping speech filter (0x4F6840, [BM5f](../research/ledger/ui-audio.md)).
+The viewer's one way out is `IssueAreaOrder`: the typed line, F1 to F6, the portrait menu and the gamepad's orders. It asks `AreaOrderVoice.Speak` (`Arcanum.World`) first:
+
+- **Awake hero**: a preset or a menu row goes on unchanged; a typed line gets its order words.
+- **Unconscious or sleeping hero**: the order becomes the text the original would send (the preset of `mes\broadcast.mes` 500 to 505 with that meaning; for F6 of Steamwoven `#` and the
+  keyword of "follow"; for a menu row the follower's name and the row's label), passes the filter and is read as typed text. With the installed words a preset then gives each follower in
+  reach an order of no type (its AI pass only), and a menu row reaches nobody. Both rule modes alike; F6 no longer calls waiting followers.
+- **One counter**: the filter's letters go on from one order to the next, whoever sent it.
+- Without a needed file (order words, sleep words) such an order is not sent and the HUD says why.
+
+**Not ready:** the hero says only the typed line as a bubble (#6895); F6 of the Original rules, which names nobody, ends before this entry, so its text does not move the counter.
+The gamepad's walk and attack for everybody wait for a target, which an unconscious hero cannot pick (OL1), so they send nothing.
+
+## The menu on another participant's turn (ARC-UI-6892)
+
+The portrait strip gets the mouse before the turn test of the game view, so the menu's rows act whoever has the turn ([R6892](../research/ledger/ARC-UI-6892.md)). Both rule modes alike.
+
+- **Two answers**: `InterfaceModes.FollowerOrderKeys` for F1 to F6, Home and the typed line (not on another's turn) and `InterfaceModes.FollowerMenuRows` for a row of the menu (no turn asked). The client's `OrderInputOpen` and `FollowerRowsOpen` add the focus, the windows and a change of map.
+- **Six rows act at once**: Stay Close, Spread Out, Back Off, Wait, Inventory, Character Sheet.
+- **Walk and Attack** open the target cursor (mode 18). Its press is the world's and waits for the hero's turn (`GameViewActs`); the cursor stays open over the change of turn. No key closes it while another has the turn; on the hero's turn any key but a bare modifier or Escape does, a rule of the project ([#6906](https://github.com/Simarglok/arcanum-steamwoven/issues/6906)).
+- **The follower's own turn**: Back Off, Spread Out and Wait end the attack it is making, Stay Close does not; the AI pass after the order may choose again. A follower who has no turn starts nothing and pays nothing.
+- **Gamepad**: the page of the companions follows the menu for one companion and the keys for "Everyone" (`PadCompanionFacts.HeldBy`).
+- **Tests**: `InterfaceModeStackTests`, `AreaInterfaceWindowsTests`, `AreaAiFollowerTests`, `PadCompanionsPageTests`; the stages `companion-click` (its last part) and `pad`.
+
 ## Typed order line (ARC-UI-2305)
 
-Enter in the world (the order-input gate of F1–F6 holds, the bars show, no quantity pane) opens the bottom strip's mode 7 (ledger BM5a–BM5g): art 291 over the strip, a black text rectangle (220, 503, 350 × 82) with the text in the entry's colour and a `*` mark after its end. The text is `OrderLine` (`Arcanum.Presentation.Hud`), the original's entry 0x566F00: up to 125 characters (typing at the end stops at 124), the caret by Home, Left, Right, Up and Down (±40), Insert, Delete and Backspace, no selection. Enter accepts: the hero says the text (a green bubble, OL2), `CompanionOrderAddressing.Text` reads it (`CompanionOrderRules.TypedReceivers`): a text starting with `#` reaches every follower within 10 tiles, any other the first follower whose known name prefixes it, and the rest after the name or `#` (spaces skipped) is looked up whole and case-insensitively in `BroadcastKeywords` (`mes\broadcast.mes` from 100 up, each with the type `Rules\BroadCastRules.mes` names; read from the player's game folder at the first Enter, never committed). A word that is no keyword is type none and the follower still gets its AI pass. The line carries the highlighted object (the attack target) and the pointer's tile (walk here) as F1–F6 do. Escape (the menu), a window, the bars hiding or a change of the strip's mode close it and drop the text; all hotkeys stand down while it is open. The sleeping speech transform is built (ARC-WORLD-2310); the no-name fallback is not, as it only logs in single player; no slide-in; the art's generated recipe is #1870's. Tests: `OrderLineTests`, `BroadcastKeywordsTests`, `AreaBroadcastKeywordsTests`, `CompanionOrderStateTests`; the `companion-click` stage's last part drives the line.
+Enter in the world (the order-input gate of F1–F6 holds, the bars show, no quantity pane) opens the bottom strip's mode 7 (ledger BM5a–BM5g): art 291 over the strip, a black text rectangle (220, 503, 350 × 82) with the text in the entry's colour and a `*` mark after its end. The text is `OrderLine` (`Arcanum.Presentation.Hud`), the original's entry 0x566F00: up to 125 characters (typing at the end stops at 124), the caret by Home, Left, Right, Up and Down (±40), Insert, Delete and Backspace, no selection. Enter accepts: the hero says the text (a green bubble, OL2), `CompanionOrderAddressing.Text` reads it (`CompanionOrderRules.TypedReceivers`): a text starting with `#` reaches every follower within 10 tiles, any other the first follower whose known name prefixes it, and the rest after the name or `#` (spaces skipped) is looked up whole and case-insensitively in `BroadcastKeywords` (`mes\broadcast.mes` from 100 up, each with the type `Rules\BroadCastRules.mes` names; read from the player's game folder at the first Enter, never committed). A word that is no keyword is type none and the follower still gets its AI pass. The line carries the highlighted object (the attack target) and the pointer's tile (walk here) as F1–F6 do. Escape (the menu), a window, the bars hiding or a change of the strip's mode close it and drop the text; all hotkeys stand down while it is open. The sleeping speech transform is [the entry's](#one-entry-for-every-order-arc-world-6891); the field 0x14F gate and the no-name fallback change nothing in single player and are not built (BM5f); no slide-in; the art's generated recipe is #1870's. Tests: `OrderLineTests`, `BroadcastKeywordsTests`, `AreaBroadcastKeywordsTests`, `CompanionOrderStateTests`; the `companion-click` stage's last part drives the line.

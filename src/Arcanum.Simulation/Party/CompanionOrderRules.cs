@@ -83,6 +83,9 @@ public static class CompanionOrderRules
         return followers.Where(InReach).Select(f => f.Entity).ToArray();
     }
 
+    /// <summary>The text a portrait menu's row sends (0x56B180): the follower's known name, a space and the row's label.</summary>
+    public static string PortraitText(string knownName, string label) => knownName + " " + label;
+
     /// <summary>
     /// Who a portrait order for <paramref name="clicked"/> reaches, and with which type (OL15). In the Original setting the menu sends
     /// the text "name label" (its format is two strings with a space) and the walk gives it to the first follower in reach, in array
@@ -100,7 +103,7 @@ public static class CompanionOrderRules
         var target = followers.FirstOrDefault(f => f.Entity == clicked);
         if (target.Entity is null) return null;
         if (!profile.PortraitAddressesByNamePrefix) return InReach(target) ? (target.Entity, type) : null;
-        var text = target.KnownName + " " + label;
+        var text = PortraitText(target.KnownName, label);
         foreach (var follower in followers.Where(InReach))
         {
             if (!text.StartsWith(follower.KnownName, StringComparison.OrdinalIgnoreCase)) continue;

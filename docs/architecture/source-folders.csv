@@ -149,6 +149,7 @@ World,AreaPcOverlay.cs,Movement
 World,AreaEducator.cs,Skills
 World,AreaObjectShadows.cs,Lighting
 World,AreaNpcWeightTest.cs,Items
+World,AreaOrderVoice.cs,Party
 World,AreaPadPause.cs,Interface
 World,AreaPickPocket.cs,Skills
 World,AreaPointerPick.cs,Interface
