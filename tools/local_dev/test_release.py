@@ -17,6 +17,7 @@ from unittest import mock
 import zipfile
 
 from tools.local_dev import licences, package, release, release_check
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 NOBODY = release_check.Identity(("/Users/somebody", "some.body@example.org"))
 PASSED = "PASS (crash-site, main)"
@@ -276,7 +277,7 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(release.gh("good"), "answer\n")
             for word, reason in (("bad", "HTTP 502"), ("slow", "no answer in 0.2 s")):
                 with self.assertRaisesRegex(release.ReleaseError, reason):
-                    release.gh(word, seconds=0.2 if word == "slow" else 20)
+                    release.gh(word, seconds=0.2 if word == "slow" else HANG_GUARD_SECONDS)  # 0.2 s is the limit this test checks
         with mock.patch.dict(os.environ, {"PATH": str(self.root)}), self.assertRaisesRegex(release.ReleaseError, "cannot be started"):
             release.gh("good")
 

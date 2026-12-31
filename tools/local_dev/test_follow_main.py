@@ -15,9 +15,9 @@ import unittest
 from unittest.mock import patch
 
 from tools.local_dev import follow_main, merge_turn, run_queue
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
-GUARD_SECONDS = 60.0  # a wait for something that must happen, not a measure
 
 
 def git(folder: Path, *arguments: str) -> str:
@@ -239,7 +239,7 @@ class FollowMainTests(unittest.TestCase):
         (self.main / "arcanum").write_text(f"import sys; sys.path.insert(0, {str(REPO)!r}); from pathlib import Path\n"
                                            f"from tools.local_dev import follow_main; follow_main.sync(Path({str(self.main)!r}))\n")
         self.assertTrue(follow_main.start_sync(self.main))
-        deadline = time.monotonic() + GUARD_SECONDS
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while "last move: none yet" in "\n".join(follow_main.status(self.two)):
             self.assertLess(time.monotonic(), deadline, "it never moved")
             time.sleep(0.05)
@@ -247,7 +247,7 @@ class FollowMainTests(unittest.TestCase):
 
     def test_the_launcher_has_the_command(self) -> None:
         done = subprocess.run([sys.executable, "-B", str(REPO / "arcanum"), "follow-main", "--help"], capture_output=True, text=True,
-                              timeout=GUARD_SECONDS)
+                              timeout=HANG_GUARD_SECONDS)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("{status,on,off,sync}", done.stdout)
 

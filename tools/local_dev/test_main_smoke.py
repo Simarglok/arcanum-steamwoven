@@ -23,6 +23,7 @@ import unittest
 from unittest import mock
 
 from tools.local_dev import daily, main_smoke, own_home, package, red_flag, run_queue, smoke
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 own_home.use()  # ARC-DEV-5658: never the machine's playing mode, queue or settings
 
@@ -490,7 +491,6 @@ if [ "$4" = add ] && [ "$HANG" = add ]; then
 fi
 exec {git} "$@"
 """
-LAUNCHD_WAIT = 60.0  # only for a failing test; a passing one waits for the marks and the shell's end
 
 
 @unittest.skipUnless(Path("/bin/zsh").exists() and Path("/usr/bin/caffeinate").exists(), "the launchd agent is macOS only")
@@ -528,7 +528,7 @@ class LaunchdStopTests(unittest.TestCase):
         def end() -> None:
             with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.killpg(shell.pid, signal.SIGKILL)
-            shell.wait(LAUNCHD_WAIT)
+            shell.wait(HANG_GUARD_SECONDS)
         self.addCleanup(end)
         return shell
 
@@ -536,7 +536,7 @@ class LaunchdStopTests(unittest.TestCase):
         return self.marks.read_text(encoding="utf-8").splitlines() if self.marks.exists() else []
 
     def wait_for_mark(self, shell: subprocess.Popen[bytes]) -> None:
-        deadline = time.monotonic() + LAUNCHD_WAIT
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while not self.marked():
             self.assertIsNone(shell.poll(), "the shell ended before the step started")
             self.assertLess(time.monotonic(), deadline, "the step did not start")
@@ -549,7 +549,7 @@ class LaunchdStopTests(unittest.TestCase):
         self.assertEqual(listed.count("worktree "), 1, listed)
 
     def test_a_run_that_ends_by_itself_keeps_its_exit_code(self) -> None:
-        self.assertEqual(self.start(QUICK="3").wait(LAUNCHD_WAIT), 3)
+        self.assertEqual(self.start(QUICK="3").wait(HANG_GUARD_SECONDS), 3)
         self.assertEqual(self.marked(), ["started sigint-ignored=False"])
         self.assert_nothing_left()
 
@@ -557,7 +557,7 @@ class LaunchdStopTests(unittest.TestCase):
         shell = self.start()
         self.wait_for_mark(shell)
         shell.send_signal(signal.SIGTERM)
-        self.assertEqual(shell.wait(LAUNCHD_WAIT), 7, "the exit code of the stopped command")
+        self.assertEqual(shell.wait(HANG_GUARD_SECONDS), 7, "the exit code of the stopped command")
         self.assertEqual(self.marked(), ["started sigint-ignored=False", "stopped"], "the shell ended after the command")
         self.assert_nothing_left()
 
@@ -570,7 +570,7 @@ class LaunchdStopTests(unittest.TestCase):
                 self.wait_for_mark(shell)
                 shell.send_signal(signal.SIGTERM)
                 Path(f"{self.marks}.stopped").touch()  # the checkout writes on only now that the stop is out
-                self.assertNotEqual(shell.wait(LAUNCHD_WAIT), 0)
+                self.assertNotEqual(shell.wait(HANG_GUARD_SECONDS), 0)
                 self.assertEqual(self.marked(), marks, "a started checkout ends before its folder is removed")
                 self.assert_nothing_left()
 
