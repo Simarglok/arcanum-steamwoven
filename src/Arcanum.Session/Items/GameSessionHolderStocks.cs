@@ -13,6 +13,9 @@ public sealed partial class GameSessionOwner : IHolderStocksPort
     private bool KnownNpc(string npc) => _stocks.KnownNpc(npc);
     private bool KnownContainer(string container) => _stocks.KnownContainer(container);
     private bool ShownContainer(string container) => _stocks.ShownContainer(container);
+    /// <summary>The first item of that name (0x462480) in the list of a container of the actor's map; null when it has none or is no container standing there.</summary>
+    private SessionInventoryItem? StockedNamed(string container, int name) =>
+        ShownContainer(container) ? QueryHolderItems(container)!.FirstOrDefault(item => QueryItemName(item.Entity, item.Facts.Kind.Name) == name) : null;
     private int SeedItemCount(string npc, SessionHolderKind kind = SessionHolderKind.Npc) => _stocks.SeedItemCount(npc, kind);
     private SessionSeedItem? SeedListing(string npc, string item) => _stocks.SeedListing(npc, item);
     private (string Entity, int Quantity, SessionItemFacts? Facts)? NpcPile(string npc, SessionHolderKind kind = SessionHolderKind.Npc) => _stocks.NpcPile(npc, kind);

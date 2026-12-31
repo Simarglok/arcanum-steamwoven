@@ -72,4 +72,30 @@ public sealed class AreaItemHoldConversationTests
         Assert.AreEqual(Arcanum.Scripting.Dialog.DialogCommandResult.Rejected,
             port.Execute(new Arcanum.Scripting.Dialog.TakeItemCommand(new(901), AreaConversationState.PcParticipant, 4242)), "an NPC the viewer does not map");
     }
+
+    // ARC-SCRIPT-6944 (ledger DAC5): the action looks where the condition looked, and an item nobody holds does not stop the talk.
+    [TestMethod]
+    public void The_give_action_takes_the_item_from_the_container_within_reach_and_changes_nothing_without_one()
+    {
+        using var session = ConversationSessionFixture.CreateWithHero(14);
+        var host = new AreaInventoryHost([Map()]);
+        Assert.AreEqual(GameSessionFailure.None, host.Attach(session));
+        var (near, far) = (new Arcanum.Scripting.Dialog.DialogParticipantId(900), new Arcanum.Scripting.Dialog.DialogParticipantId(902));
+        var port = host.DialogPort(session, participant => participant == near ? Entity(0) : participant == far ? Entity(2) : null);
+        Arcanum.Scripting.Dialog.DialogCommandResult Give(Arcanum.Scripting.Dialog.DialogParticipantId npc, int name) => port.Execute(new Arcanum.Scripting.Dialog.GiveItemCommand(npc, AreaConversationState.PcParticipant, name));
+        var before = session.Version;
+
+        Assert.AreEqual(Arcanum.Scripting.Dialog.DialogCommandResult.Applied, Give(near, 4242), "neither the merchant nor its chest has it");
+        Assert.AreEqual(Arcanum.Scripting.Dialog.DialogCommandResult.Applied, Give(far, 4207), "the far merchant does not reach a chest");
+        Assert.AreEqual(before, session.Version, "nothing changed");
+        host.NpcLiveCell = _ => new(31, 60);
+        Assert.AreEqual(Arcanum.Scripting.Dialog.DialogCommandResult.Applied, Give(near, 4207));
+        Assert.AreEqual(before, session.Version, "the merchant walked away from its chest");
+        host.NpcLiveCell = null;
+
+        Assert.AreEqual(Arcanum.Scripting.Dialog.DialogCommandResult.Applied, Give(near, 4207));
+        Assert.AreEqual(Entity(4), port.LastResult!.Value.Item);
+        Assert.AreEqual(Entity(4), session.QueryPcInventory().Single().Entity);
+        Assert.AreEqual(0, session.QueryHolderItems(Entity(1))!.Count);
+    }
 }

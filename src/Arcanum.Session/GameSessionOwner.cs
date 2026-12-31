@@ -1223,8 +1223,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     /// <summary>
     /// Negative dialog <c>IN -name</c> (the dialog <c>IN</c> action, ARC-RES-021): the first item in the NPC's current list
     /// whose name class is <paramref name="name"/> goes to the end of the PC's list, under the item rules of
-    /// <see cref="LootItem"/>. No such item and no substitute inventory changes nothing, as in the source; an NPC with a
-    /// substitute inventory then is <see cref="GameSessionFailure.SubstituteInventoryUnsupported"/>. ARC-WORLD-1131: the source drops an item
+    /// <see cref="LootItem"/>. When the NPC has none, the first one in the list of <paramref name="substitute"/> goes the same way (ledger DAC5: the NPC's
+    /// substitute container, 0x45F650, the host's to name); when neither has one nothing changes, as in the source. ARC-WORLD-1131: the source drops an item
     /// the PC cannot take at the PC's location (0x415BA0: 0x466E00 then 0x466E50, into a junk pile when items lie there, then the decay timer), and so does
     /// the session: a refusal of <paramref name="insertCheck"/>, or of the hero's room test (<see cref="SessionInsertVerdict.NoRoom"/>) or Technophobia, is
     /// <see cref="GameSessionDisposition.Changed"/> with the refusing verdict in <see cref="InventoryMutationResult.Verdict"/>; the item leaves the NPC's list, joins the
@@ -1237,11 +1237,11 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     /// ARC-MAGIC-022: with <paramref name="triggers"/> the pickup executor (0x4CBAA0) runs after the move.
     /// </summary>
     public InventoryMutationResult GiveItemToPc(GameSessionVersion expected, string npc, int name, SessionInsertCheck insertCheck,
-        ISessionItemScriptHost? scripts = null, ISessionItemTriggers? triggers = null, SessionNpcWieldScripts? npcWearer = null) =>
-        PickedUp(NoteHeroTransferRefusal(GiveToPc(expected, npc, name, insertCheck, scripts, npcWearer)), triggers);
+        ISessionItemScriptHost? scripts = null, ISessionItemTriggers? triggers = null, SessionNpcWieldScripts? npcWearer = null, string? substitute = null) =>
+        PickedUp(NoteHeroTransferRefusal(GiveToPc(expected, npc, name, insertCheck, scripts, npcWearer, substitute)), triggers);
 
     private InventoryMutationResult GiveToPc(GameSessionVersion expected, string npc, int name, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts,
-        SessionNpcWieldScripts? npcWearer = null)
+        SessionNpcWieldScripts? npcWearer, string? substitute)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(insertCheck);
@@ -1250,7 +1250,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         // ARC-DEV-087 (MIG6e): the holder is the NPC's wherever it stands: a companion carried here lists on its home map's seed.
         if (!NpcHolderSeed(npc, out var map, out var seed, out var row)) return RejectItem(UnseededHolder());
         if (_inventory.Current(seed, row, entry => DroppedCell(map, seed, entry)).FirstOrDefault(entry => QueryItemName(entry.Entity, entry.Facts.Kind.Name) == name) is not { } found)
-            return row.HasSubstituteInventory ? RejectItem(GameSessionFailure.SubstituteInventoryUnsupported)
+            return substitute is not null && StockedNamed(substitute, name) is { } stocked ? Take(_inventory.Seeds[_actor.Map], stocked, substitute, insertCheck, scripts, toFeet: true)
                 : new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, new(_identity, _revision));
         // ARC-WORLD-1131: the dialog's IN runs the room test like every take; an item the insert check refuses (room, weight, Technophobia) is laid on the PC's tile (0x415BA0).
         // ARC-SCRIPT-1987 (WL3): the transfer tests no worn state of its source (0x461CA0), and the removal it runs (0x466E00 → 0x467860) takes a worn item off its slot (wield-off 25, then remove-item 28), so a
