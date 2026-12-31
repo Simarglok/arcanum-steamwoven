@@ -1,0 +1,245 @@
+part	arts	batch	verdict	drawn_from	issue	why
+material.brass	-	-	not needed	none	#2456	the approved material sheet is a set of cut-outs that the tools read; no window draws it
+material.dark_wood	-	-	not needed	none	#2456	the approved material sheet is a set of cut-outs that the tools read; no window draws it
+material.iron	-	-	not needed	none	#2456	the approved material sheet is a set of cut-outs that the tools read; no window draws it
+material.paper	-	-	not needed	none	#2456	the approved material sheet is a set of cut-outs that the tools read; no window draws it
+material.parchment	-	-	not needed	none	#2456	the approved material sheet is a set of cut-outs that the tools read; no window draws it
+material.wood	-	-	not needed	none	#2456	the approved material sheet is a set of cut-outs that the tools read; no window draws it
+backdrop.black	2	BD-H	not needed	none	#2935	a plain black fill needs no picture
+backdrop.intrface	3	BD-H	not needed	none	#2935	no window of the game draws art 3
+backdrop.mainmenuback	329	BD-H	elsewhere	HD pack	#3483	the pack's 16:9 menu picture, the owner's choice of 2026-11-28
+backdrop.multiplayerback	330	BD-H	not needed	none	#3868	the network lobby is not built; multiplayer comes after the single-player game
+backdrop.optionsbase	669	BD-H	not needed	none	#2935	the game draws art 556 for the options, never this one
+backdrop.singleplayerback	331	BD-H	elsewhere	HD pack	#3483	the pack's 16:9 menu picture, the owner's choice of 2026-11-28
+backdrop.splash2	file:splash2	BD-H	elsewhere	HD pack	#3501	the start draws the pack's 16:9 loading pictures, the owner's choice of 2026-11-28
+picture.ammo_icon_mana	469	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.animalicon	385	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.ap_bar	294	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.ap_green	295	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.ap_orange	296	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.ap_red	315	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.arrows_icon	398	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.blank_scheme	562	B-SCHEMATIC	elsewhere	kit	#3152	the bare sheet: the kit's own parchment and ruling are drawn, the art is only compared with to find the ink
+picture.blessicon	441	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.blockedshot	845	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.booksicon	428	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.bulletsicon	399	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.chargesicon	400	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.chemical_icon	421	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.cmps_bse	196	B-ICONS	not needed	none	#2451	no window of the game draws it (census: no window row)
+picture.coinsicon	417	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.combaticon	799	B-ICONS	not needed	none	#2451	no window of the game draws it (census: no window row)
+picture.compassn	197	B-ICONS	not needed	none	#2451	no window of the game draws it (census: no window row)
+picture.cont_altar_evil	839	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.cont_altar_good	837	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.cont_altar_neutral	838	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.cont_body	833	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.cont_junk	832	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.cont_plant	836	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.cont_safe	834	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.cont_trash	835	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.containericon	435	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.conveyanceicon	446	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.divinationicon	447	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.door_icon	436	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.e_airicon	448	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.e_earthicon	449	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.e_fireicon	450	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.e_watericon	451	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.empty	132	B-ICONS	not needed	none	#2451	no window of the game draws it (census: no window row)
+picture.exclaimation_icon	442	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.food_icon	423	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.forceicon	452	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.fuelicon	401	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.generalbowsicon	395	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.generalclothes_icon	402	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.generalmedalionicon	414	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.generalmeleeicon	391	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.generalringicon	411	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.generaltechicon	434	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.hoverattack	555	B-ICONS	elsewhere	original	#2173	the ring under a creature is a world picture; those stay the original's, the owner's decision of 2026-11-15
+picture.hovercompass	file:hovercompass	B-ICONS	not needed	none	#2451	no window of the game draws it (census: no window row)
+picture.hoverover	468	B-ICONS	elsewhere	original	#2173	the ring under a creature is a world picture; those stay the original's, the owner's decision of 2026-11-15
+picture.hoverunder	467	B-ICONS	elsewhere	original	#2173	the ring under a creature is a world picture; those stay the original's, the owner's decision of 2026-11-15
+picture.icon_chaotic	389	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.icon_evil	390	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.icon_good	387	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.icon_lawful	388	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.icon_lawfulevil	634	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.icon_lawfulgood	386	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.icon_totalattack	674	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.icon_totaldefens	675	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.iconherbal	420	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.iconpoison	424	B-ICONS	not needed	none	#2451	no window of the game draws it (census: no window row)
+picture.iconpotions	418	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.icontherapeutics	419	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.iconwindow	786	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.keyicon	426	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.keyring_icon	427	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.levelupicon	432 437 438 444 445	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.magic_tech_penalty	846	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.magicbowsicon	396	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.magicclothes_icon	403	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.magicksicon	433	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.magicmedalionicon	415	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.magicmeleeicon	392	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.magicringicon	412	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.mentalicon	453	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.metaicon	454	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.monstericon	383	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.morphicon	455	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.natureicon	456	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.necro_evilicon	457	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.necro_goodicon	458	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.newpaper_icon	431	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.note_icon	429	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.pen_bullseye	582	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.pen_cover	583	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.pen_injury	584	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.pen_light	585	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.pen_msr	586	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.pen_perception	587	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.pen_range	588	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.phantasmicon	459	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.poisoned_icon	439	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.question_icon	443	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.racedarkelficon	file:racedarkelficon	B-ICONS	not needed	none	#2451	no window of the game draws it (census: no window row)
+picture.racedwarficon	378	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.raceelficon	376	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.racegnomeicon	379	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.racehalflingicon	380	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.racehelficon	377	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.racehogreicon	382	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.racehorcicon	381	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.racehumanicon	375	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.raceogreicon	file:raceogreicon	B-ICONS	not needed	none	#2451	no window of the game draws it (census: no window row)
+picture.raceorcicon	file:raceorcicon	B-ICONS	not needed	none	#2451	no window of the game draws it (census: no window row)
+picture.robegeneralicon	408	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.robemagicalicon	409	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.robetechicon	410	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.s_air1	39	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_air2	40	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_air3	41	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_air4	42	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_air5	43	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_conveyance1	12	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_conveyance2	13	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_conveyance3	14	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_conveyance4	15	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_conveyance5	16	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_divination1	45	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_divination2	46	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_divination3	47	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_divination4	48	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_divination5	49	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_earth1	93	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_earth2	94	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_earth3	95	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_earth4	96	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_earth5	97	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_evilnecro1	105	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_evilnecro2	106	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_evilnecro3	107	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_evilnecro4	108	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_evilnecro5	109	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_fire1	51	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_fire2	52	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_fire3	53	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_fire4	54	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_fire5	55	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_force1	57	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_force2	58	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_force3	59	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_force4	60	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_force5	61	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_goodnecro1	111	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_goodnecro2	112	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_goodnecro3	113	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_goodnecro4	114	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_goodnecro5	115	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_mental1	99	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_mental2	100	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_mental3	101	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_mental4	102	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_mental5	103	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_meta1	63	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_meta2	64	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_meta3	65	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_meta4	66	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_meta5	67	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_morph1	69	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_morph2	70	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_morph3	71	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_morph4	72	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_morph5	73	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_nature1	75	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_nature2	76	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_nature3	77	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_nature4	78	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_nature5	79	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_phantasm1	81	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_phantasm2	82	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_phantasm3	83	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_phantasm4	84	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_phantasm5	85	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_summoning1	117	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_summoning2	118	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_summoning3	119	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_summoning4	120	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_summoning5	121	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_temporal1	123	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_temporal2	124	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_temporal3	125	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_temporal4	126	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_temporal5	127	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_water1	87	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_water2	88	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_water3	89	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_water4	90	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.s_water5	91	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.schematic_icon	462	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.scrollicon	425	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.shieldgeneralicon	405	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.shieldmagicalicon	406	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.shieldtechicon	407	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.skl_conceal	279	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.skl_pickpocket	280	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.skl_repair	278	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.skl_traps	282	B-ICONS-SPELL	elsewhere	HD pack	#3144	spell and skill icons from the pack as they are, the owner's decision of 2026-11-24
+picture.socialicon	801	B-ICONS	not needed	none	#2451	no window of the game draws it (census: no window row)
+picture.sommoningicon	460	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.spirits_icon	422	B-ICONS	not needed	none	#2451	no window of the game draws it (census: no window row)
+picture.techbowsicon	397	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.techclothes_icon	404	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.techgunsicon	394	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.techmedalionicon	416	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.techmeleeicon	393	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.techringicon	413	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.techskillicon	802	B-ICONS	not needed	none	#2451	no window of the game draws it (census: no window row)
+picture.telegram_icon	430	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.tempicon	file:tempicon	B-ICONS	not needed	none	#2451	no window of the game draws it (census: no window row)
+picture.temporalicon	461	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.thievingicon	800	B-ICONS	not needed	none	#2451	no window of the game draws it (census: no window row)
+picture.tti_chem	649	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.tti_electric	650	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.tti_explosives	651	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.tti_gun	652	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.tti_herb	653	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.tti_mechanical	654	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.tti_smithy	655	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.tti_theru	656	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+picture.undead	384	B-ICONS	elsewhere	HD pack	#3144	item, critter and status icons from the pack with fixes, the owner's decision of 2026-11-24
+decor.corner_piece	-	B-HARDWARE	not needed	none	#2481	no window has a place for it; the rivets and corners of the original are in the strips and panels
+decor.rivet	-	B-HARDWARE	not needed	none	#2481	no window has a place for it; the rivets and corners of the original are in the strips and panels
+cursor.battlecur	353	B-CURSORS	elsewhere	original	#3144	cursors stay the original's pictures, the owner's decision of 2026-11-24
+cursor.cur_del	1	B-CURSORS	not needed	none	#3144	no window of the game shows this cursor, and cursors stay the original's pictures
+cursor.cursor	0	B-CURSORS	elsewhere	original	#3144	cursors stay the original's pictures, the owner's decision of 2026-11-24
+cursor.cursor_called_arm	820	B-CURSORS	elsewhere	original	#3144	cursors stay the original's pictures, the owner's decision of 2026-11-24
+cursor.cursor_called_head	818	B-CURSORS	elsewhere	original	#3144	cursors stay the original's pictures, the owner's decision of 2026-11-24
+cursor.cursor_called_leg	819	B-CURSORS	elsewhere	original	#3144	cursors stay the original's pictures, the owner's decision of 2026-11-24
+cursor.cursor_dwn	499	B-CURSORS	elsewhere	original	#3144	cursors stay the original's pictures, the owner's decision of 2026-11-24
+cursor.cursor_identify_item	file:cursor-identify-item	B-CURSORS	not needed	none	#3144	no window of the game shows this cursor, and cursors stay the original's pictures
+cursor.cursor_up	498	B-CURSORS	elsewhere	original	#3144	cursors stay the original's pictures, the owner's decision of 2026-11-24
+cursor.skillcur	352	B-CURSORS	elsewhere	original	#3144	cursors stay the original's pictures, the owner's decision of 2026-11-24
+cursor.spellcur	21	B-CURSORS	elsewhere	original	#3144	cursors stay the original's pictures, the owner's decision of 2026-11-24
+cursor.techcur	620	B-CURSORS	not needed	none	#3144	no window of the game shows this cursor, and cursors stay the original's pictures
