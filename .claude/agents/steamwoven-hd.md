@@ -103,7 +103,7 @@ playbook's review checklist and fix what you can.
   names the task, and the size left in `work/<TASK>` as the dry run
   `./arcanum tidy --task <TASK>` prints it. The caller repeats both before its
   `worker_done`. Never run `local-sweep --apply`: it needs the owner's OK.
-- End of task: the caller (or the task worker) runs `./arcanum tidy --task <TASK> --apply --strict` once the PR merged and the images are archived, so `work/<TASK>` goes ([T1](../../docs/workflow/local-data.md#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)); keep temporary files only in the scratchpad or `work/<TASK>/`, and a kit backup in `backup-pre-<TASK>/`, never inside `work/`.
+- End of task: the caller (or the task worker) runs `./arcanum tidy --task <TASK> --apply --strict` once the PR merged and the images are archived: of `work/<TASK>` it deletes captures, logs and what is kept elsewhere; a render or another file that exists nowhere else is named and stays, so archive it or remove it yourself first ([what goes](../../docs/workflow/local-data.md#what-a-finished-task-leaves-arc-dev-6949)); keep temporary files only in the scratchpad or `work/<TASK>/`, and a kit backup in `backup-pre-<TASK>/`, never inside `work/`.
 
 ## Lessons
 

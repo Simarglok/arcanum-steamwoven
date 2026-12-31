@@ -17,7 +17,7 @@ It writes a *staging folder* (the repaired PNG at its installed path and a copy 
 entry's SHA-256 and byte count changed) and never writes into a pack; install it with `hd_pack.py apply --staged ... --base
 <installed pack>` as every repair ([workflow](../../../docs/workflow/hd-pack.md)). No frame is in git.
 
-    <res094 venv>/bin/python tools/hd_pack/res095/lens_ring.py --pack PACK --staging local/res095/pack-out/ui136 [--dry-run]
+    <res094 venv>/bin/python tools/hd_pack/res095/lens_ring.py --pack PACK --staging local/res095/pack-out/ARC-UI-NNNN-lens [--dry-run]
 """
 from __future__ import annotations
 
@@ -30,6 +30,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter1d, map_coordinates
+
+sys.path.append(str(Path(__file__).resolve().parents[3]))
+from tools.local_dev import folder_names  # noqa: E402
 
 MAPMAIN = "interface/world-map/panels/mapmain-f000.png"
 COVER = "interface/character-sheet/panels/pcwincvr-f000.png"
@@ -220,6 +223,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"changed texels: {changed}; alpha unchanged")
     if args.dry_run:
         return 0
+    if staging.resolve().parent.name == folder_names.PACK_OUT and (why := folder_names.refusal(staging.resolve())):
+        print(f"refusing: {why}", file=sys.stderr)
+        return 2
     target = staging / MAPMAIN
     target.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(result).save(target, optimize=False)

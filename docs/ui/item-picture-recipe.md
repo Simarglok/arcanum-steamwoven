@@ -201,7 +201,7 @@ All below the ignored `local/steamwoven-ui/` of the main checkout, never in git:
 | --- | --- |
 | batch: prompts, references, `layout.json`, the originals | `inbox/<batch>/` |
 | results and their records | `outbox/<batch>/` |
-| masters and `metrics.json` | `work/<TASK>/...` with `--out`, by default `work/item-pictures/<batch>/` |
+| masters and `metrics.json` | `work/<TASK>/...` with `--out`, by default `work/<TASK of the batch>/item-pictures/<batch>/` |
 | refused pictures, one folder each, and `list.tsv` | `work/ARC-UI-6175/other-service/` |
 | accepted masters in the game | the HD pack, `interface/items/pictures/`, put there from `archive/<TASK>/final/` only as [this section](../workflow/hd-pack.md#item-pictures-arc-ui-6180) says |
 | every image of the task, the accepted ones as `final` | `archive/<TASK>/` ([image archive](steamwoven-hd-playbook.md#how-a-look-is-approved)) |

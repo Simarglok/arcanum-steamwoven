@@ -19,7 +19,7 @@ def frame(path: Path, w: int, h: int, colour: tuple[int, int, int, int]) -> None
     pngio.write(path, img)
 
 
-DESC = {"batch": "t-batch", "after": None, "parts": [
+DESC = {"batch": "ARC-UI-7001-t", "after": None, "parts": [
     {"id": "plate-x", "kind": "plate", "note": "a plate", "size": [60, 30],
      "references": [{"slot": "original", "name": "orig", "gap": 2,
                      "cells": [{"file": "frames/a/f0.png", "scale": 3}, {"file": "frames/a/f1.png", "crop": [1, 1, 4, 4], "to": [6, 6]}]},
@@ -40,13 +40,13 @@ class PartBatchTests(unittest.TestCase):
 
     def test_build_writes_inbox_batch_json_and_prompts(self) -> None:
         info = pb.build(DESC, self.root)
-        inbox = self.root / "inbox" / "t-batch"
+        inbox = self.root / "inbox" / "ARC-UI-7001-t"
         self.assertEqual(2, info["items"])
         data = json.loads((inbox / "batch.json").read_text())
         self.assertEqual(["plate-x", "glyph-x"], [i["id"] for i in data["items"]])
         item = data["items"][0]
         self.assertEqual([60, 30], item["size"])
-        self.assertEqual("outbox/t-batch/plate-x.png", item["outbox_file"])
+        self.assertEqual("outbox/ARC-UI-7001-t/plate-x.png", item["outbox_file"])
         text = (inbox / item["prompt_file"]).read_text()
         self.assertIn("KIND: PLATE", text)
         self.assertIn("plate-x - a plate", text)
@@ -58,7 +58,7 @@ class PartBatchTests(unittest.TestCase):
 
     def test_cells_are_cut_scaled_and_laid_side_by_side(self) -> None:
         pb.build(DESC, self.root)
-        sheet = pngio.read(self.root / "inbox/t-batch/refs/plate-x/orig.png")
+        sheet = pngio.read(self.root / "inbox/ARC-UI-7001-t/refs/plate-x/orig.png")
         self.assertEqual((15 + 2 + 6, 12), (sheet.w, sheet.h))  # 5x4 at 3x = 15x12; 4x4 crop to 6x6; gap 2
         self.assertEqual((1, 2, 3, 255), sheet.pixel(0, 0))  # first cell marker, nearest scaled
         self.assertEqual((0, 0, 0, 0), sheet.pixel(15, 0))  # the gap is transparent
@@ -67,7 +67,7 @@ class PartBatchTests(unittest.TestCase):
 
     def test_rebuild_is_byte_identical_and_replaces_the_inbox(self) -> None:
         pb.build(DESC, self.root)
-        inbox = self.root / "inbox/t-batch"
+        inbox = self.root / "inbox/ARC-UI-7001-t"
         first = {p.name: lib.sha256_file(p) for p in sorted(inbox.rglob("*")) if p.is_file()}
         (inbox / "stale.txt").write_text("x")
         pb.build(DESC, self.root)
@@ -80,9 +80,18 @@ class PartBatchTests(unittest.TestCase):
         bad["parts"][1]["references"][0]["file"] = "frames/none.png"
         with self.assertRaises(FileNotFoundError):
             pb.build(bad, self.root)
-        self.assertTrue((self.root / "inbox/t-batch/batch.json").is_file())
+        self.assertTrue((self.root / "inbox/ARC-UI-7001-t/batch.json").is_file())
         self.assertEqual([], [p.name for p in (self.root / "inbox").iterdir() if p.name.startswith(".")])
         self.assertTrue(pb.check(bad, self.root))
+
+    def test_a_new_batch_needs_a_task_and_an_old_one_is_rebuilt(self) -> None:  # ARC-DEV-6951
+        old = {**copy.deepcopy(DESC), "batch": "B-OLD"}
+        with self.assertRaisesRegex(pb.PartBatchError, "task code"):
+            pb.build(old, self.root)
+        self.assertFalse((self.root / "inbox/B-OLD").exists())
+        (self.root / "inbox/B-OLD").mkdir(parents=True)
+        pb.build(old, self.root)
+        self.assertTrue((self.root / "inbox/B-OLD/batch.json").is_file())
 
     def test_check_passes_a_good_description(self) -> None:
         self.assertEqual([], pb.check(DESC, self.root))
