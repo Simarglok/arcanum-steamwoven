@@ -779,7 +779,7 @@ Godot,TerrainViewerTrap*.cs,Traps
 Godot,TerrainViewerTurnBased.cs,Combat
 Godot,TerrainViewerWeaponBar.cs,Magic
 Godot,TerrainViewerWindowArtWarm.cs,Interface
-Godot,TerrainViewerWispGlow.cs,Lighting
+Godot,TerrainViewerWispGlowPort.cs,Lighting
 Godot,TerrainViewerWorld*Validation.cs,Diagnostics
 Godot,TerrainViewerWorld.cs,.
 Godot,TerrainViewerWorldReadbackScope.cs,Diagnostics
@@ -857,5 +857,6 @@ Godot,ViewerSoundTravelMusic.cs,Sound
 Godot,ViewerSoundWorldEvents.cs,Sound
 Godot,ViewerWindows.cs,Interface
 Godot,ViewerWindowMode.cs,Launcher
+Godot,ViewerWispGlow.cs,Lighting
 Godot,WindowArtWorker.cs,Interface
 Godot,WorldMapHd.cs,Hd

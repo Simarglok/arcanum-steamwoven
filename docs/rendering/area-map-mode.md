@@ -132,8 +132,8 @@ ARC-DEV-1426 (issue #1426, rechecked, no defect): `ClearPublishedScene` does ret
 through the host's scene): `ClearReadyMetrics` reaches `RetireAiHost` through `StopAreaTransitions`, `UnbindAreaInventory` and `UnbindAreaCombat`; a window move keeps
 it on purpose (`_aiKeepAcrossWindowMove`). `RetireAiHost` also drops the line-of-fire and occupancy caches (`_aiLineOfFire`, `_aiPcOccupancy`), which the review found outliving a clear. The resources stage now pins this (`AI_HOST_HELD_AFTER_CLEAR`, when the run has a hero), because the chain is indirect and
 no area frame follows a clear to retire the host later.
-ARC-DEV-5503 (issue #5503): the next holder was the wisp glow's row cache (`_wispRowsFor`), which only a relit submission of the new map replaced, so the retired
-map stayed alive until then, and for as long as the relit look was off. `ClearPublishedScene` now retires it (`RetireWispGlow`), and the resources stage checks after a
+ARC-DEV-5503 (issue #5503): the next holder was the wisp glow's row cache (`ViewerWispGlow`), which only a relit submission of the new map replaced, so the retired
+map stayed alive until then, and for as long as the relit look was off. `ClearPublishedScene` now retires it (`ViewerWispGlow.Retire`), and the resources stage checks after a
 full clear that no field of the client holds a map's load result, plan or AI scene (`MAP_HELD_AFTER_CLEAR`, which names the fields).
 ARC-DEV-5897: that check and the self-test's check of decoded textures go through every object of the project the viewer owns, at any depth
 (`OwnedObjectWalk`, `tools/terrain-viewer/Core`: fields, arrays and collections, tuples, tasks, what a lambda captured), so a map held by a class

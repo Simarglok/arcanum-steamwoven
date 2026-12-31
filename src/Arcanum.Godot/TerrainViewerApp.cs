@@ -376,7 +376,7 @@ public partial class TerrainViewerApp : Node
         _hoverRing.RetireHoverRing(); _pad.LeaveMap(windowMove);
         RetireSceneryArt();
         RetireTraitBodies();
-        RetireWispGlow();
+        _wispGlow.Retire();
         lap.Step("cache");
         if (heroTextures is null) _cache.Clear(); else _cache.ClearForWindowMove(heroTextures);
     }
