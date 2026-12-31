@@ -1313,6 +1313,7 @@ Arcanum.World,StartRefused,,exempt,host
 Arcanum.World,StartSkillWithItem,,exempt,host
 Arcanum.World,StartSpreadOut,,exempt,host
 Arcanum.World,StartTurn,,exempt,host
+Arcanum.World,StartWhole,,exempt,host
 Arcanum.World,Step,AreaDropMap,pending,
 Arcanum.World,Step,AreaLineOfFire,pending,
 Arcanum.World,Step,AreaTraps,pending,
