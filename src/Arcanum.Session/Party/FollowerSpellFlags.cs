@@ -52,7 +52,7 @@ internal sealed class FollowerSpellFlags(ObjectFlagDomain flags)
 
     /// <summary>
     /// Mends a save made while no leave took the mark off and the creature got no flag of its own: each creature of the spell gets its NPC flag, then a leader who holds the mark with no living familiar among
-    /// <paramref name="followersOf"/> loses it. A save made since then holds neither fault and stays as it is.
+    /// <paramref name="followersOf"/> loses it. A save made since then stays as it is, but for a mark whose creature could not be made: that goes too.
     /// </summary>
     internal void MendFamiliars(IEnumerable<SessionCreatedObject> created, Func<string, IEnumerable<string>> followersOf, Func<string, bool> dead)
     {
