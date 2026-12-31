@@ -100,7 +100,7 @@ Since ARC-SCRIPT-043 the same port also gives the phrases of generated Player op
 | NPC social class | its NPC field 0x128 |
 | PC gender and race | the conversation's PC (the session hero, else the diagnostic profile) |
 | category, met before | the speaker's effective reaction (`ReactionRules.Category`) and the session's met before |
-| `NpcDown` | the session holds a death time for the NPC |
+| `NpcDown` | the session's dead test (`GameSessionOwner.QueryNpcDeadByLife`, 0x45D8D0, ledger [LR12](../research/ledger/world.md)): the life record, and without one the map's data. The time of a death is not asked, because a raise keeps it. An unconscious NPC has hit points left and is not down |
 | `NpcSurrendered` | the NPC's danger state is surrender (0x4AF210; ARC-SCRIPT-6390) |
 | `BadAssociates` | the test the scripts' condition 11 asks too (0x45F460, `AreaUseScriptHost.HasBadAssociates` of the shown map, ledger CS12): anybody of the PC's follower tree with the summoned spell flag 0x4000, without the familiar's NPC flag 0x8000, the animal critter flag 0x8 and the object flags 0x102. A follower the host cannot read, and a talk without a use host of its map, count as none |
 | `PcInvisible`, `PcElementalBody`, `PcPolymorphed`, `PcShrunk` | the PC's spell flags (field 0x14) as the session has them: 0x1, 0x3C, 0x20000, 0x80000. Who cast the spell is not asked |
@@ -168,6 +168,8 @@ AREA map census (`AreaMapConversationOriginalTests`, `DAT_ROOT`): the 35 convers
 - `Arcanum.World.Tests/GreetingPlayerStates6903Tests`: each state of the player through a talk, its line, whether it ends, the order, social class 2, a node with its slots off, a familiar, an
   animal and a companion. `DialogGreetingRealDataTests`: what the installed nodes do with slots 1 to 8. `Arcanum.Presentation.Tests/QuestScenarioGreetingStates6903RealDataTests`: a townsman of Shrouded Hills
   and the creatures the installed summonings make. The greeter part of the smoke stage `map`: the armour part is the drawn body's, and an invisible hero gets his line.
+- `Arcanum.World.Tests/GreetingOfTheDead6912Tests`: the line of the dead for one killed and for a body of the map's data, at a `g:` node and as the generic greeting; a raised one and an unconscious one
+  greet like the living. `Arcanum.Presentation.Tests/QuestScenarioGreetingOfTheDead6912RealDataTests`: the same for the townsmen of Shrouded Hills and the bodies of the Black Mountain Clan mines.
 - `Arcanum.Session.Tests/RuleModeTests`: the dialog profile of each mode.
 
 ## Not ready

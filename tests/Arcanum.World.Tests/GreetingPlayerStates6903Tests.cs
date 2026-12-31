@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
@@ -15,9 +16,11 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class GreetingPlayerStates6903Tests
 {
-    private const int Summoned = 0x4000, Animal = 0x8, Barbarian = 7, Leather = 2, Greeter = 901, SlotsOff = 902;
+    private const int Summoned = 0x4000, Animal = 0x8, Barbarian = 7, Leather = 2;
+    /// <summary>The dialog scripts of the two speakers: a node <c>g:</c> alone, and one with its slots 1 to 8 switched off. Only the first file has the death-speech flag, so a dead one of the second gets the generic greeting.</summary>
+    internal const int Greeter = 901, SlotsOff = 902;
     // The reaction line of a neutral NPC, met before (group 13000) or not (group 10000).
-    private const string Neutral = "Hello";
+    internal const string Neutral = "Hello";
 
     [TestMethod]
     [DataRow(0x1, "L22000")]
@@ -106,10 +109,11 @@ public sealed class GreetingPlayerStates6903Tests
         Assert.IsNull(AreaHeroWearArt.ArmorPart(nobody, _ => facts), "no hero");
     }
 
-    private sealed class World(AreaConversationHost host, GameSessionOwner session, IReadOnlyDictionary<int, AreaSpeaker> speakers, IReadOnlyList<AreaObjectRecord> followers)
+    internal sealed class TalkWorld(AreaConversationHost host, GameSessionOwner session, IReadOnlyDictionary<int, AreaSpeaker> speakers, IReadOnlyList<AreaObjectRecord> followers)
     {
         public AreaConversationHost Host => host;
         public GameSessionOwner Session => session;
+        public AreaSpeaker Speaker(int script) => speakers[script];
         public AreaObjectRecord Companion => followers[0];
         public AreaObjectRecord SummonedAnimal => followers[1];
         public AreaObjectRecord Summon => followers[2];
@@ -148,7 +152,7 @@ public sealed class GreetingPlayerStates6903Tests
         };
     }
 
-    private static void On(Action<World> test, int socialClass = 0)
+    internal static void On(Action<TalkWorld> test, int socialClass = 0)
     {
         var root = Directory.CreateTempSubdirectory("arc-script-6903-");
         try
@@ -166,11 +170,14 @@ public sealed class GreetingPlayerStates6903Tests
             foreach (var file in new[] { "m2m", "m2f", "f2f", "f2m" })
             {
                 Write($"modules/Syn/mes/gd_cls_{file}.mes", [.. Encoding.ASCII.GetBytes($"{{10000}}{{{Neutral}}}{{13000}}{{{Neutral}}}"), .. Lines("L", [.. new[] { 16000, 17000, 18000, 19000, 20000, 22000 }.SelectMany(group => new[] { group, group + 100 })])]);
+                Write($"modules/Syn/mes/gd_npc_{file}.mes", Lines("N", 1500));
                 Write($"modules/Syn/mes/gd_rce_{file}.mes", Lines("R", [.. Enumerable.Range(0, 10).Select(block => 6000 + 50 * block)]));
             }
             foreach (var (number, text) in new[] { (Greeter, "g:"), (SlotsOff, "g:1 0, 2 0, 3 0, 4 0, 6 0, 7 0, 8 0") })
             {
-                Write($"modules/Syn/scr/00{number}talk.scr", AreaScriptTeleportCallTests.Program((ScrCatalogue.Action.Dialog, [(3, 1)]), (ScrCatalogue.Action.ReturnSkipDefault, [])));
+                var program = AreaScriptTeleportCallTests.Program((ScrCatalogue.Action.Dialog, [(3, 1)]), (ScrCatalogue.Action.ReturnSkipDefault, []));
+                if (number == Greeter) BinaryPrimitives.WriteUInt32LittleEndian(program.AsSpan(48), ScrCatalogue.FileFlag.DeathSpeech);
+                Write($"modules/Syn/scr/00{number}talk.scr", program);
                 Write($"modules/Syn/dlg/00{number}talk.dlg", Encoding.ASCII.GetBytes($"{{1}}{{{text}}}{{}}{{}}{{}}{{}}{{}}{{2}}{{Bye.}}{{}}{{1}}{{}}{{0}}{{}}"));
             }
             Write("modules/Syn/rules/gamerep.mes", Encoding.ASCII.GetBytes("{1000}{0 0 0, 5 0 0}"));
