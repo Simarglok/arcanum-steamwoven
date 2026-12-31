@@ -2,8 +2,8 @@
 
     python3 -B tools/local_dev/windows_window.py [-- ARGUMENT...]    (the arguments go to the game's start as they are)
 
-.github/workflows/daily.yml runs it on what windows_export.py exported. Three moments are checked: a first start (no settings file), Play after
-Escape made it a window, and the return from another program. At each the window must have no title bar, reach every edge of the screen and
+.github/workflows/daily.yml runs it on what windows_export.py exported. The moments checked: a first start (no settings file), the
+way back from a window with F11, Play, and the return from another program. At each the window must have no title bar, reach every edge of the screen and
 lie above the taskbar. The folder artifacts/windows-window keeps the report (report.txt, with the game's exit codes) and the game's logs, with
 every path taken out, because anyone can read an artifact of a public repository.
 """
@@ -33,7 +33,7 @@ WINDOW_CLASS = "Engine"  # Godot's
 CAPTION = 0xC00000  # WS_CAPTION
 MENU_OPEN = "ARC-UI-011 main menu open"  # the game's log line that says Play has led into the game
 PASS = "windows_window: PASS"  # github_tests.py looks for it in the job's log
-ESCAPE, ENTER, ALT, TAB = 0x1B, 0x0D, 0x12, 0x09
+F11, ENTER, ALT, TAB = 0x7A, 0x0D, 0x12, 0x09
 Rect = tuple[int, int, int, int]
 
 
@@ -216,14 +216,16 @@ class Check:
         self.settings.write_text("launcher=" + json.dumps({"schema": 1, "gameRoot": str(folder), "gameSource": "other", "showAtStart": True}) + "\n", encoding="utf-8")
         self.start("play")
         self.covers("the launcher's start")
-        self.desktop.press(ESCAPE)
+        self.desktop.press(F11)
         if not wait(lambda: self.desktop.see().caption, 10):
-            self.fail("Escape did not make it a window, so Play would show nothing")
+            self.fail("F11 did not make it a window, so the way back would show nothing")
         time.sleep(HOLD_SECONDS)
+        self.desktop.press(F11)
+        self.covers("F11 back from a window")
         self.desktop.press(ENTER)
         if not wait(lambda: MENU_OPEN in self.log.read_text(encoding="utf-8", errors="replace")):
             self.fail("Play did not open the main menu")
-        self.covers("Escape and Play")
+        self.covers("Play")
 
         other = subprocess.Popen(["notepad"])
         if not wait(lambda: self.desktop.see().foreground not in ("", WINDOW_CLASS), 20):

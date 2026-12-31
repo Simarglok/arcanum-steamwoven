@@ -10,7 +10,7 @@ from unittest import mock
 from tools.local_dev import package, windows_export, windows_window
 from tools.local_dev.windows_window import Seen, faults, without_paths
 
-# As GitHub's machine showed the game on 2026-12-29: without borders two pixels higher than the screen, and as a window after Escape.
+# As GitHub's machine showed the game on 2026-12-29: without borders two pixels higher than the screen, and as a window after a key.
 COVERS = Seen((1920, 1080), (0, 0, 1920, 1082), 0x96000000, "Engine", ("Engine",) * 4)
 WINDOW = Seen((1920, 1080), (312, 85, 1608, 924), 0x16CF0000, "Engine", ("Progman", "Shell_TrayWnd", "Shell_TrayWnd", "Shell_TrayWnd"))
 
@@ -28,7 +28,7 @@ class FaultTests(unittest.TestCase):
             self.assertEqual(len(found), 1, found)
             self.assertIn(words, found[0])
 
-    def test_the_window_after_escape_does_not_pass(self) -> None:
+    def test_an_ordinary_window_does_not_pass(self) -> None:
         self.assertEqual(len(faults(WINDOW)), 3)
 
 
