@@ -213,8 +213,7 @@ native observation: the goal's reach test admits only a clear line, so the viewe
 after it; the session tests cover the wall's shot.
 
 Not ready: boomerangs (RH3, RH4,
-ARC-COMBAT-019), the out-of-ammunition refusal's sound, flag and auto-switch (RA3), the firearms' and
-bows' repeat shot (RT rows), and the NPCs' ranged attacks (no AI).
+ARC-COMBAT-019), the out-of-ammunition refusal's sound, flag and auto-switch (RA3), and the NPCs' ranged attacks (no AI).
 
 ## Projectiles in flight (ARC-COMBAT-016)
 

@@ -37,7 +37,7 @@ public partial class ViewerToolsApp
                     new { id = "ARC-DEV-9002#1", section = "ARC-DEV-9002 - second", step = "Walk to the well", expected = "The hero walks", status = "same" },
                 },
             }));
-            var reports = BugReportPlacesNow().Fallback;
+            var reports = ViewerBugReportFiles.Places().Fallback;
             var before = System.IO.Directory.Exists(reports) ? System.IO.Directory.GetDirectories(reports).Length : 0;
             void Press(Key key, bool ctrl = false, bool shift = false)
             {

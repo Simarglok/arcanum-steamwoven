@@ -189,6 +189,42 @@ public sealed class QuestScenarioHeroShotRealDataTests
         Assert.IsTrue(approached || tried == 0, $"an approach ran from one of {tried} far cells");
     }
 
+    // Ledger ARC-COMBAT-6797: the hero's bow fires on within one swing with the auto-attack option off, each shot with its own hit step, and stops when the target dies.
+    [TestMethod, TestCategory("RealData")]
+    public void A_bow_fires_on_within_one_swing_until_the_target_is_dead()
+    {
+        if (Open() is not { } scene) return;
+        var (world, target, hero) = scene;
+        var session = world.Session;
+        world.AutoAttack = false;
+        var life = target.Build.Combat!.Target;
+        // One frame of the kit is 50 ms: a bow's clip with a pause of 100 ms shoots every 8 frames.
+        world.HeroAttackClip = new(12, 5, 100, AttackArtWeapon.Bow);
+        var fired = 0;
+        for (var tries = 0; tries < 12 && fired == 0; tries++)
+        {
+            if (session.QueryHeroAttack() is not { Skill: CombatSkill.Bow }) break; // a critical miss took the bow
+            Heal(scene);
+            Stand(scene, hero);
+            var goal = world.AttackCritter(target);
+            Assert.IsNotNull(goal);
+            for (var frames = 0; frames < 400 && world.HeroAttack is not null && goal.Attacks < 3; frames++) { world.Frames(1); session.Heal(session.Version, life, new LifeHeal { Full = true, Fatigue = 1000 }); }
+            if (goal.Attacks < 3) { world.CancelAttack(); world.Actions.Runs.LoseAll("TEST_STUN_CUT"); continue; } // a critical miss stunned the hero
+            fired = goal.Attacks;
+            session.ApplyDamage(session.Version, life, new LifeDamage { HitPoints = 100_000 });
+            for (var frames = 0; frames < 60 && world.HeroAttack is not null; frames++) world.Frames(1);
+            Assert.AreEqual((fired, true), (goal.Attacks, world.HeroAttack is null), "the swing plays to its end without another shot at the dead");
+            // Without a bow's clip one swing is one shot.
+            Heal(scene);
+            Stand(scene, hero);
+            world.HeroAttackClip = new(12, 5, 100, AttackArtWeapon.Sword);
+            if (world.AttackCritter(target) is not { } blow) break;
+            for (var frames = 0; frames < 200 && world.HeroAttack is not null; frames++) world.Frames(1);
+            Assert.IsTrue(blow.Attacks <= 1, $"{blow.Attacks} blows of one swing");
+        }
+        Assert.AreEqual(3, fired, "three shots of one swing");
+    }
+
     // ARC-COMBAT-016, ARC-COMBAT-1766: the hit decided at the shot deals nothing until the arrow arrives; a missed arrow flies on; an end without a strike runs the weapon's end points once.
     [TestMethod, TestCategory("RealData")]
     public void The_arrow_flies_and_a_hit_strikes_on_arrival()

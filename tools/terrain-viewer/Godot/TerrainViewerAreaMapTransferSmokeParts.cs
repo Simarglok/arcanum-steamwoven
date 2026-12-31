@@ -93,7 +93,7 @@ public partial class ViewerToolsApp
                 From = from, To = pending.To.Name, pending.To.Catalogue, site.Script, Arrival = pending.Arrival, SameMap = pending.SameMap,
                 Session = _areaSession?.Version.Revision, Carried = session is not null, Exits = exits.Length, Visible = _canvas.AreaVisibleCount }));
             ReportAreaMapCarry(from!, pending.SameMap);
-            if (_areaSession is not null && !pending.SameMap) RunAreaTransitionFadeSmoke(pending);
+            if (_areaSession is not null && !pending.SameMap) await RunAreaTransitionFadeSmokeAsync(pending);
             await RunAreaMapJumpSmokeAsync();
             // ARC-DEV-116 (MIG11 S5, B09): only when named, the companion carried here is released and goes home on the fold's forced pass.
             if (MapSmokeStages()?.Contains("follower-home") == true) await SendAreaMapFormerFollowerHomeAsync();
@@ -156,9 +156,10 @@ public partial class ViewerToolsApp
     // ARC-DEV-204 (B16, SM13): a script's fade-and-teleport on the shown map (the flags 0x6: the fade-out and the fade-in), made from the transfer
     // just taken but to the map shown, so it is a relocation onto the arrival cell: the fade-out starts at the request and holds the change
     // for its 2 s (20 smoke frames), the screen is black when it runs, the fade-in takes 2 s more, and nothing else of the hero moves meanwhile.
-    private void RunAreaTransitionFadeSmoke(AreaMapTransfer taken)
+    private async Task RunAreaTransitionFadeSmokeAsync(AreaMapTransfer taken)
     {
         static void Require(bool value, string why) { if (value) return; GD.Print("ARC-DEV-204 fade smoke: FAIL " + why); throw new InvalidOperationException("ARC-DEV-204 fade smoke: " + why); }
+        await FreeVoicesAsync(8); // the smoke frames of the fade-out run in one frame of the engine, so none of their sounds ends before the teleport sound
         for (var i = 0; i < 3; i++) AreaSmokeFrame();
         var owner = _areaSession!; var grid = (AreaGridSession)_worldActor.Session!;
         var transfer = taken with { FromMap = taken.To.Runtime, Fade = new Arcanum.Scripting.Scr.ScrTeleportFade(0, InterfaceSoundIds[0], 1) };

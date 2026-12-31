@@ -139,6 +139,8 @@ public partial class TerrainViewerApp
         public AiAttackSwing? HeroBeginAttack(string target) => app.HeroBeginAttack(target);
         public void HeroFaceAttack(string target) => app.HeroFaceAttack(target);
         public void HeroAttackHit(string target) => app.HeroAttackHit(target);
+        public Arcanum.Simulation.Combat.AttackFireOn? HeroFireOnTiming(string target) => app.HeroFireOnTiming(target);
+        public bool HeroFiresOn(string target) => app.HeroFiresOn(target);
         public bool HeroAttackRepeats(string target) => app.HeroAttackRepeats(target);
         public void AttackEnds(string target, AiExecutorReason reason) => app.HeroAttackEnds(target, reason);
         public void HeroClickNoWalkEnds(GoalType goal, string target) { if (goal == GoalType.UseItem) app.ItemAimHost.NotReached(behindWindow: false); else app.HeroClickNoWalkEnds(goal, target); }

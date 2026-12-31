@@ -101,6 +101,7 @@ public partial class ViewerToolsApp
         var paned = false;
         if (SpellMapActive)
         {
+            await FreeVoicesAsync(6); // both clicks and the entry between them: a wait after that entry could outlast its quiet time
             await Click(panel.ButtonCentreForSelfTest(AreaBarButton.Spells));
             await Frames(1);
             Require(_spellPane?.Shown == true && _messageLog.PaneMode && view.ShownTextForSelfTest() == "" && !view.BackgroundShownForSelfTest(), "Spells took the window");
@@ -148,7 +149,7 @@ public partial class ViewerToolsApp
             using var image = GetViewport().GetTexture().GetImage();
             Require(image.SavePng($"{scriptCapture}-{name}.png") == Error.Ok, "capture saved");
         }
-        await FreeVoicesAsync(3);
+        await FreeVoicesAsync(6);
         var scriptCount = _messageLog.Count; var scriptPlayed = _interfaceSoundsPlayed;
         ScriptShot("before");
         foreach (var (type, name, drawn) in new[] { (1, "type1", 2), (2, "type2", 1), (3, "type3", 1) })
@@ -210,7 +211,7 @@ public partial class ViewerToolsApp
         {
             if (session.QueryHeroBlessings(kind)!.Any(held => held.Number == number)) continue;
             var rule = BlessingEffectOf(kind, number) ?? throw new InvalidOperationException($"ARC-UI-023 message log smoke: no rule of {name} {number}");
-            await FreeVoicesAsync();
+            await FreeVoicesAsync(4); // frames run before the count is read, and a sound of the world may take a voice in them
             var count = _messageLog.Count; var messages = _blessingMessagesPosted; var sounds = _interfaceSoundsPlayed;
             shot(name + "-before");
             require(session.AddHeroBlessing(session.Version, kind, number, rule).Disposition == GameSessionDisposition.Changed, "add a " + name);
@@ -244,7 +245,7 @@ public partial class ViewerToolsApp
             ClearLevelMessages();
             _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
             await frames(2);
-            await FreeVoicesAsync();
+            await FreeVoicesAsync(4);
             var count = _messageLog.Count; var messages = _itemRefusalMessagesPosted; var sounds = _interfaceSoundsPlayed;
             shot(name + "-before");
             var made = host!.GiveHeroPrototypeItem(AreaConversationHost.NewspaperPrototype, _ => verdict);

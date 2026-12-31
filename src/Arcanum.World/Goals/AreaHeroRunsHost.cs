@@ -155,6 +155,10 @@ public interface IAreaHeroRunsViewer
     void HeroFaceAttack(string target) { }
     /// <summary>The hit step at the action frame.</summary>
     void HeroAttackHit(string target) { }
+    /// <summary>How the hero's playing swing fires on after its hit; null when it does not.</summary>
+    AttackFireOn? HeroFireOnTiming(string target) => null;
+    /// <summary>The test of a swing that may fire on; true after it went back and the hero turned.</summary>
+    bool HeroFiresOn(string target) => false;
     /// <summary>The repeat test after the swing: the hero attacks again.</summary>
     bool HeroAttackRepeats(string target) => false;
     /// <summary>An attack goal ends the run (the viewer clears the attack).</summary>
@@ -1097,6 +1101,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public AiAttackSwing? HeroBeginAttack(string target) => host._viewer.HeroBeginAttack(target);
         public void HeroFaceAttack(string target) => host._viewer.HeroFaceAttack(target);
         public void HeroAttackHit(string target) => host._viewer.HeroAttackHit(target);
+        public AttackFireOn? HeroFireOnTiming(string target) => host._viewer.HeroFireOnTiming(target);
+        public bool HeroFiresOn(string target) => host._viewer.HeroFiresOn(target);
         public bool HeroAttackRepeats(string target) => host._viewer.HeroAttackRepeats(target);
         public void AttackEnds(string target, AiExecutorReason reason) => host._viewer.AttackEnds(target, reason);
         public AiAttackSwing? HeroBeginThrow(string item, CellCoord tile) => host._viewer.HeroBeginThrow(item, tile);

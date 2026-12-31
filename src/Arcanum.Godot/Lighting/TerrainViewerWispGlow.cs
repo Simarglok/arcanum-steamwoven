@@ -12,6 +12,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private AreaLoadResult? _wispRowsFor;
+    private (int Outside, ObjectMark? Group) _wispRowsOf;
     private IReadOnlyList<(AreaObjectRecord Row, WispGlow Glow)> _wispRows = [];
     private Func<IReadOnlyList<AreaRelight.Light>>? _wispSource;
     private readonly List<AreaRelight.Light> _wispLights = [];
@@ -26,7 +27,10 @@ public partial class TerrainViewerApp
     private protected IReadOnlyList<AreaRelight.Light> WispRelitLights()
     {
         if (!WispGlowOn || _readyArea is not { } area || area.Lighting?.Local is not { } local) return [];
-        if (!ReferenceEquals(_wispRowsFor, area)) { _wispRows = AreaWispGlows.Rows(area.Snapshot.Objects); _wispRowsFor = area; }
+        // A creature that came in from outside the window, and a group built again, change the rows.
+        var (outside, group) = (_bodies.OutsideCount, ObjectMark.Of(_areaCompanions));
+        if (!ReferenceEquals(_wispRowsFor, area) || _wispRowsOf.Outside != outside || !ReferenceEquals(_wispRowsOf.Group, group))
+        { _wispRows = AreaWispGlows.Rows(area.Snapshot.Objects, AreaOutsideLights.Rows(_bodies.OutsideRows, _areaCompanions)); _wispRowsFor = area; _wispRowsOf = (outside, group); }
         if (_wispRows.Count == 0) return [];
         var poses = CritterPoses(_critterPosesWisps);
         var absent = _areaCompanions?.Absent;
@@ -50,22 +54,23 @@ public partial class TerrainViewerApp
         return lights;
     }
 
-    // The AI host's entity of each wisp row (built again when the host's scene changes; a duplicate key keeps the first).
-    private AreaAiScene? _wispEntitiesScene;
+    // The AI host's entity of each wisp row (built again when the host's scene or the group changes; a duplicate key keeps the first).
+    private (AreaAiScene Scene, ObjectMark? Group)? _wispEntitiesOf;
     private Dictionary<AreaObjectKey, string> _wispEntities = [];
     private Dictionary<AreaObjectKey, string> WispEntities(AreaAiHost host)
     {
-        if (ReferenceEquals(_wispEntitiesScene, host.Scene)) return _wispEntities;
+        var group = ObjectMark.Of(_areaCompanions);
+        if (_wispEntitiesOf is { } of && ReferenceEquals(of.Scene, host.Scene) && ReferenceEquals(of.Group, group)) return _wispEntities;
         var map = new Dictionary<AreaObjectKey, string>();
-        foreach (var npc in host.Scene.Npcs) map.TryAdd(npc.Row.Key, npc.Entity);
-        _wispEntitiesScene = host.Scene; return _wispEntities = map;
+        foreach (var npc in AreaCompanionGroup.WithCarried(host.Scene.Npcs, _areaCompanions)) map.TryAdd(npc.Row.Key, npc.Entity);
+        _wispEntitiesOf = (host.Scene, group); return _wispEntities = map;
     }
 
     /// <summary>ARC-DEV-5503: a cleared scene forgets the wisps' rows and entities with the map and the AI scene they were read from. Only the next relit submission replaced them, so the retired map's
     /// load result (its frames with it) stayed alive until then, and for as long as the relit look was off.</summary>
     private void RetireWispGlow()
     {
-        _wispRowsFor = null; _wispRows = []; _wispEntitiesScene = null; _wispEntities = [];
+        _wispRowsFor = null; _wispRowsOf = default; _wispRows = []; _wispEntitiesOf = null; _wispEntities = [];
     }
 
     /// <summary>Per frame: gives the canvas the wisps' glow source (a no-op once it has it).</summary>
