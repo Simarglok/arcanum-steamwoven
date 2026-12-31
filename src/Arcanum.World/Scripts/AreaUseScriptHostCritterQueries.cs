@@ -2,6 +2,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Magic;
 
 namespace Arcanum.World;
@@ -398,6 +399,7 @@ public sealed partial class AreaUseScriptHost
     /// is summoned (spell flag 0x4000), has no NPC flag 0x8000 and no animal critter flag and has neither object flag 0x102; a follower with 0x102 only logs a warning and the walk goes on. A follower this host cannot read (it has no row on the shown map) is unknown and the answer is null unless
     /// another follower decides it. The followers of a follower (0x441260 recurses) are not held by the session and are not walked.
     /// </summary>
+    [OriginalFunction(0x45F460, OriginalFunctionScope.Partial)]
     public bool? HasBadAssociates(ScrObjectRef obj)
     {
         if (IsPc(obj)) { if (_session.QueryHero() is null) return null; }

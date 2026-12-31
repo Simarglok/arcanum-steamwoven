@@ -58,6 +58,8 @@ public partial class TerrainViewerApp
             _conversationHost.GoldKindSource = () => { AdoptBarterData(); return _barterData?.Data?.GoldKind(); };
             // ARC-DEV-190: a co action is the hero's attack event on the speaker, run by the shown map's AI host (none without AI: the action stays unadmitted).
             _conversationHost.HeroAttackAvailable = () => AreaAiHostNow() is not null;
+            // The greeting names a hero who stands there bare or in a barbarian's armour.
+            _conversationHost.PcArtCode = () => _areaSession is { } shown ? AreaHeroWearArt.ArmorPart(shown, entity => _inventoryHost?.Wearable(shown, entity, _areaKitWear)) : null;
             // ARC-SCRIPT-1358: an l: reply ends the talk and opens the world map; only in map mode, where the bar's Map button has one.
             _conversationHost.WorldMapAvailable = () => WorldMapActive;
             // ARC-SCRIPT-1533, ARC-SCRIPT-1601: a d: or x: reply measures from where the speaker stands now (a companion's live cell, else the cell the shown map's AI host has the NPC on, else its T0 cell).

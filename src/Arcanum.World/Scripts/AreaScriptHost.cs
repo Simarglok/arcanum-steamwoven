@@ -124,6 +124,9 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
     /// or when it cannot answer (outside map mode, the start map's sector unread); the dialog's <c>ia</c> condition.</summary>
     public int? PcMapArea() => Queries is { } host ? host.AreaOf(host.Pc) : null;
 
+    /// <summary>Whether the PC leads a bad associate (0x45F460) as the shown map's use host answers it, for the greeting; null without such a host of this map or when it cannot answer.</summary>
+    public bool? PcHasBadAssociates() => Queries is { } host ? host.HasBadAssociates(host.Pc) : null;
+
     /// <summary>ARC-SCRIPT-3526: every other question of the interpreter is the shown map's use host's, the world service.</summary>
     protected override IScrWorldService World => Answering;
 
