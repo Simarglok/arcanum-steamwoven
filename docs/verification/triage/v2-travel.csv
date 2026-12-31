@@ -56,19 +56,19 @@ address,name,score,writes,reach,smoke,slice,row
 0x558B80,random encounter chart load,2,1,0,0,3,15
 0x4CA9B0,area module load,2,1,0,0,3,16
 0x4CAE90,area name,1,0,1,0,3,17
-0x41A290,town reveal line and learn,6,2,1,1,4,1
-0x41A230,town reveal step,4,1,1,1,4,2
-0x41A0F0,town directions step,4,1,1,1,4,3
-0x41A150,town direction line,4,1,1,1,4,4
-0x419E70,town directions page,4,1,1,1,4,5
-0x419E20,drop known towns from list,4,1,1,1,4,6
-0x4D1A30,game sector load,4,1,2,0,4,7
-0x4F1350,sector object list load,4,1,2,0,4,8
-0x4E84C0,terrain template path,3,1,1,0,4,9
-0x4127A0,map list find by name,3,1,1,0,4,10
-0x4F72C0,sector light list load,2,0,2,0,4,11
-0x4125C0,map list load,2,1,0,0,4,12
-0x411880,map patch token reader,2,1,0,0,4,13
-0x404A20,base archive mount,2,1,0,0,4,14
-0x404C10,module mount,2,1,0,0,4,15
-0x4E8F40,terrain type count,0,0,0,0,4,16
+0x41A290,town reveal line and learn,6,2,1,1,4,R6967-1
+0x41A230,town reveal step,4,1,1,1,4,R6967-2
+0x41A0F0,town directions step,4,1,1,1,4,R6967-3
+0x41A150,town direction line,4,1,1,1,4,R6967-4
+0x419E70,town directions page,4,1,1,1,4,R6967-5
+0x419E20,drop known towns from list,4,1,1,1,4,R6967-6
+0x4D1A30,game sector load,4,1,2,0,4,R6967-7
+0x4F1350,sector object list load,4,1,2,0,4,R6967-8
+0x4E84C0,terrain template path,3,1,1,0,4,R6967-9
+0x4127A0,map list find by name,3,1,1,0,4,R6967-10
+0x4F72C0,sector light list load,2,0,2,0,4,R6967-11
+0x4125C0,map list load,2,1,0,0,4,R6967-12
+0x411880,map patch token reader,2,1,0,0,4,R6967-13
+0x404A20,base archive mount,2,1,0,0,4,R6967-14
+0x404C10,module mount,2,1,0,0,4,R6967-15
+0x4E8F40,terrain type count,0,0,0,0,4,R6967-16
