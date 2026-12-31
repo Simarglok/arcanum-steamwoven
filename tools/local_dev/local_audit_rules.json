@@ -15,6 +15,7 @@
     {"pattern": "res095", "class": "in use", "why": "source and staging of the pack update (hd-pack.md)"},
     {"pattern": "res2992", "class": "keep", "why": "owner decision 2026-12-10; hd-world-town-map.md cites it"},
     {"pattern": "steamwoven-ui", "class": "in use", "why": "kit work, split in the next table"},
+    {"pattern": "tidy-lists", "class": "keep", "why": "what ./arcanum tidy --task removed, one list a run"},
     {"pattern": "trash", "class": "legacy", "why": "the quarantine; R10: nothing goes without the owner's OK"},
     {"pattern": "steamwoven-ui/archive", "class": "keep", "why": "image archive; final/ forever (R3), the rest R4"},
     {"pattern": "steamwoven-ui/backup-pre-*", "class": "keep", "why": "what a run replaced in the kit; old ones go with ./arcanum tidy --kit-copies"},

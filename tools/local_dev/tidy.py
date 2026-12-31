@@ -7,9 +7,9 @@ __pycache__/ and .pytest_cache/, the worktree-local tool folders a command rebui
 as "blocks Orca cleanup" (--strict: exit 1). Never the main checkout; never artifacts/, research-private/, toolkit/,
 .worktrees/ or the rest of local/.
 
-ARC-DEV-5128 adds two modes that act on shared data and run from any worktree (rules T1-T5 in docs/workflow/local-data.md):
-tidy_task removes the main checkout's local/steamwoven-ui/work/<TASK>/ of a finished task and tidy_scratch removes the Claude
-scratch folders of workspaces that no longer exist. Both are dry runs without apply, and both refuse instead of guessing.
+tidy_scratch (ARC-DEV-5128, rule T3 in docs/workflow/local-data.md) removes the Claude scratch folders of workspaces that no longer
+exist, from any worktree; a dry run without apply, and it refuses instead of guessing. work_refusals says why the work folder of a
+finished task may not go; task_cleanup.py removes that folder and the task's other data.
 """
 from __future__ import annotations
 
@@ -22,7 +22,6 @@ import shutil
 import subprocess
 import time
 
-from tools.local_dev import protected_data
 from tools.steamwoven_ui import image_archive
 
 TARGET_NAMES = {"bin", "obj"}
@@ -264,7 +263,6 @@ ITEM_FREE_NAME = re.compile(r"^(?:[a-z]+-)?(?:inventory|paper)-\d+(?:-[0-9A-Za-z
 CANDIDATE_PREFIXES = ("masters", "baked")  # a task's own candidate set (ARC-DEV-5388)
 SHOWN_REFUSALS = 20
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff"}
-TASK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 RECENT_SECONDS = 24 * 3600
 
 
@@ -480,7 +478,7 @@ def judge_candidates(main: Path, task: str, target: Path, sets: list[Path]) -> t
     return problems, list(notes.values())
 
 
-def _candidate_sets(target: Path) -> list[Path]:
+def candidate_sets(target: Path) -> list[Path]:
     """The outermost masters*/baked* folders at any depth of a task folder."""
     found = []
     for base, dirs, _ in os.walk(target):
@@ -490,59 +488,25 @@ def _candidate_sets(target: Path) -> list[Path]:
     return sorted(found)
 
 
-def tidy_task(start: Path, task: str, apply: bool, strict: bool = False, held: set[str] | None | bool = False) -> tuple[int, list[str]]:
-    """T1: remove the main checkout's local/steamwoven-ui/work/<TASK>/ of a finished task. Refuses when it is or holds protected
-    data (ARC-DEV-6941; a list that cannot be used raises ProtectedDataError), a file is open, a
-    backup* folder or file is inside, a masters*/baked* candidate set is not safe to delete (judge_candidates), or images are
-    inside and archive/<TASK>/ is missing or empty."""
-    protected = protected_data.load()
-    if not TASK_NAME.fullmatch(task):
-        return 2, [f"REFUSED: {task!r} is not a task folder name"]
-    main = main_checkout_of(worktree_root(start))
-    work = main / WORK_REL
-    target = work / task
-    if not target.exists() and not target.is_symlink():
-        return 0, [f"TIDY task {task}: no {WORK_REL}/{task}/, nothing to remove"]
-    # every step down from the main checkout is a real folder, so the resolved path is the plain one
-    chain = [main / "local", main / "local/steamwoven-ui", work, target]
-    if any(item.is_symlink() for item in chain) or not target.is_dir() or target.resolve() != main.resolve() / WORK_REL / task:
-        return 1 if strict else 0, [f"REFUSED task {task}: {WORK_REL}/{task} is not a plain folder of work/ (a symlink on the way or no folder)"]
-    rel_target = target.relative_to(main / "local").as_posix()
-    refusals = protected.reasons(main / "local", rel_target)
+def work_refusals(main: Path, target: Path, task: str) -> tuple[list[str], list[str]]:
+    """T1: (why a finished task's folder of work/ may not go, what goes of its candidate sets and why). It stays when it holds a
+    backup* folder or file, when a masters*/baked* candidate set is not safe to delete (judge_candidates), or when it holds images
+    and archive/<TASK>/ is missing or holds none. Protected data and open files are the caller's check."""
+    refusals = []
     keep = sorted(
         Path(base, d).relative_to(target).as_posix() + ("/" if d in dirs else "")
         for base, dirs, files in os.walk(target) for d in dirs + files if d.lower().startswith(KEEP_PREFIXES))
     for rel in keep:
         refusals.append(f"holds {rel} (a backup is never deleted): move it to local/steamwoven-ui/backup-pre-{task}/ first")
-    sets = _candidate_sets(target)
+    sets = candidate_sets(target)
     problems, notes = judge_candidates(main, task, target, sets) if sets else ([], [])
     refusals += problems
     has_images = any(f.suffix.lower() in IMAGE_SUFFIXES for f in _walk_files(target))
-    archive = main / ARCHIVE_REL / task
-    if has_images and not _archive_holds_image(main, archive, target):
+    if has_images and not _archive_holds_image(main, main / ARCHIVE_REL / task, target):
         refusals.append(f"holds images and {ARCHIVE_REL}/{task}/ is missing or holds no image of its own: archive them first (tools/steamwoven_ui/image_archive.py)")
-    open_set = open_paths() if held is False else held
-    if open_set is None:
-        refusals.append("lsof cannot say which files are open: not removed")
-    else:
-        hit = _held(target, open_set)
-        if hit:
-            refusals.append(f"a file is open: {Path(hit).relative_to(target).as_posix() if hit != str(target) else '.'}")
-    size = size_of(target)
-    why = [f"candidate set {item.relative_to(target).as_posix()}/ ({size_of(item) / 1e6:.1f} MB) {'goes' if not apply else 'went'} too: every "
-           f"accepted picture is in {MASTERS_REL}/ or kept in the archive" for item in sets] + notes
-    if not refusals:  # again, last before the removal: the checks above can take minutes
-        refusals = protected.reasons(main / "local", rel_target)
-    if refusals:
-        lines = [f"REFUSED task {task} ({size / 1e6:.1f} MB stays): {item}" for item in refusals]
-        return (1 if strict else 0), lines
-    if apply:
-        try:
-            shutil.rmtree(target)
-        except OSError as error:
-            raise TidyError(f"removal failed: {error}") from error
-    verb = "removed" if apply else "would remove"
-    return 0, why + [f"TIDY task {task} {verb} {WORK_REL}/{task}/, {size / 1e6:.1f} MB freed" + ("" if apply else " (dry run; --apply removes)")]
+    why = [f"candidate set {item.relative_to(target).as_posix()}/ ({size_of(item) / 1e6:.1f} MB) goes too: every accepted picture is in "
+           f"{MASTERS_REL}/ or kept in the archive" for item in sets] + notes
+    return refusals, why
 
 
 def scratch_name(path: str) -> str:
