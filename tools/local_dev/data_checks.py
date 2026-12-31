@@ -50,6 +50,7 @@ PARTS = 3  # test processes side by side; each held up to 2.2 GB on 2026-12-24
 # are out of balance prints the new rows.
 SECONDS: dict[str, float] = {
     "QuestScenarioWindowWalkRealDataTests": 50,
+    "QuestScenarioVoidByKillRealDataTests": 85,
     "DeadEndsRealDataTests": 28,
     "QuestScenarioCompanionCarryRealDataTests": 23,
     "QuestScenarioAiCastPassRealDataTests": 20,
