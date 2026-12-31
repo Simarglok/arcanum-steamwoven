@@ -159,7 +159,7 @@ public interface IHeroPorts
     bool AttackPossible(string target) => false;
     bool InAttackReach(string target) => false;
     CellCoord? AttackApproachTile(string target) => null;
-    bool AttackWalkInReach(string target) => false;
+    bool AttackWalkInReach(string target, CellCoord cell) => false;
     AiAttackSwing? HeroBeginAttack(string target) => null;
     /// <summary>The attempt attack's turn (node 3 of goal 19): the settled hero faces the target at once and goes on facing it.</summary>
     void HeroFaceAttack(string target) { }
@@ -733,6 +733,9 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public bool WaitsAtDoor(CellCoord cell, NeighborDirection way) =>
         Runs?.FollowsRoute == true && Grid is { } grid && ClosedDoorOn(_live.RouteSource(grid), cell, RoutePlanner.Neighbor(cell, way)) is not null;
 
+    /// <summary>What ends the far walk of the hero on <paramref name="cell"/> (<see cref="RouteFollower.EndsWalk"/>): a clear shot at what he walks to attack, as it ends a walk of the table's own steps.</summary>
+    public string? RouteEnds(CellCoord cell) => Runs?.RouteTarget is { } target && Ports.AttackWalkInReach(target, cell) ? "ROUTE_CLEAR_SHOT" : null;
+
     public string? ClosedDoorOnRoute(CellCoord destination)
     {
         if (Grid is not { } grid || !Walking(destination) || _live.FollowedRoute is not { } route) return null;
@@ -745,7 +748,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public bool AttackPossible(string target) => Ports.AttackPossible(target);
     public bool InAttackReach(string target) => Ports.InAttackReach(target);
     public CellCoord? AttackApproachTile(string target) => Ports.AttackApproachTile(target);
-    public bool AttackWalkInReach(string target) => Ports.AttackWalkInReach(target);
+    public bool AttackWalkInReach(string target) => Grid is { } grid && Ports.AttackWalkInReach(target, grid.State.CommittedCell);
     public AiAttackSwing? HeroBeginAttack(string target) => Ports.HeroBeginAttack(target);
     public void HeroFaceAttack(string target) => Ports.HeroFaceAttack(target);
     public void HeroAttackHit(string target) => Ports.HeroAttackHit(target);

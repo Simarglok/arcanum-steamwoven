@@ -78,8 +78,8 @@ public sealed class RouteFollower
 
     /// <summary>ARC-MAGIC-5460: whether a created piece holds the refused step (from a cell in a direction): the walk of this follower's own goal is then planned again from there. Null: such a step is refused as any other.</summary>
     public Func<CellCoord, NeighborDirection, bool>? NewPieceOn { get; set; }
-    /// <summary>What ends the walk before its next step, asked once where the step is chosen (true: it needs a new plan), a given step excepted: a stop reason, or null to walk on. Null: nothing does.</summary>
-    public Func<bool, string?>? EndsWalk { get; set; }
+    /// <summary>What ends the walk before its next step, asked where the step is chosen, of the cell it begins from (true: it needs a new plan), a given step excepted: a stop reason, or null to walk on. Null: nothing does.</summary>
+    public Func<CellCoord, bool, string?>? EndsWalk { get; set; }
     /// <summary>Whether something has to be done before a step of this follower's own goal (from a cell in a direction): the actor stops on the cell, the route stays following and asks again (<see cref="WaitingStep"/>). A given step is
     /// never asked. Null: every step goes.</summary>
     public Func<CellCoord, NeighborDirection, bool>? WaitsBefore { get; set; }
@@ -306,7 +306,7 @@ public sealed class RouteFollower
         if (Status == RouteFollowStatus.Following && _lead is { } led && SegmentOver(cell)) { Target = led; _lead = null; }
         if (Status != RouteFollowStatus.Following || Target is not { } goal || Reached(cell)) return ActorIntent.Neutral;
         if (Held?.Invoke() == true) return ActorIntent.Neutral;
-        if (!Given && EndsWalk?.Invoke(SegmentOver(cell)) is { } ended) { Finish(RouteFollowStatus.Stopped, ended); return ActorIntent.Neutral; }
+        if (!Given && EndsWalk?.Invoke(cell, SegmentOver(cell)) is { } ended) { Finish(RouteFollowStatus.Stopped, ended); return ActorIntent.Neutral; }
         if (Given && SegmentOver(cell))
         {
             // The given step's cell is not where the actor stands (it was displaced) or the step is taken: nothing of the follower's own to plan; the table decides next.

@@ -95,7 +95,7 @@ public sealed class CompanionFollower
     public CompanionFollower(IRouteStepSource source, RouteLimits? limits = null, Func<bool>? segmentEndCritterCheck = null)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
-        Route = new RouteFollower(source, limits, segmentEndCritterEndsWalk: segmentEndCritterCheck) { EndsWalk = HoldEnds };
+        Route = new RouteFollower(source, limits, segmentEndCritterEndsWalk: segmentEndCritterCheck) { EndsWalk = (_, plans) => HoldEnds(plans) };
     }
 
     // The facts of the last update: the route asks the hold of them at each step it is about to begin.
