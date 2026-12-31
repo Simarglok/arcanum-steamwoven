@@ -49,7 +49,8 @@ public sealed class AreaOutsideLightsTests
         Assert.AreEqual(0, lit.Count);
         CollectionAssert.AreEqual(new[] { f.B }, dark.ToArray());
         (lit, dark) = AreaOutsideLights.Part([own, ring], [ring.Row], null, entity => entity == f.B);
-        Assert.AreEqual((0, 0), (lit.Count, dark.Count), "destroyed or switched off");
+        Assert.AreEqual(0, lit.Count, "destroyed or switched off");
+        CollectionAssert.AreEqual(new[] { f.B }, dark.ToArray(), "its recalculated light goes too");
         (lit, dark) = AreaOutsideLights.Part([own], [], null, _ => false);
         Assert.AreEqual((0, 0), (lit.Count, dark.Count));
     }

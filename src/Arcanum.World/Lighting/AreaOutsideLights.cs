@@ -10,8 +10,8 @@ namespace Arcanum.World;
 public static class AreaOutsideLights
 {
     /// <summary>
-    /// The creatures of <paramref name="scene"/> (the AI host's) from outside the window's sectors, in two parts: <c>Lit</c>, whose light is here (<paramref name="named"/>, or a companion of <paramref name="group"/>), without those that are
-    /// <paramref name="gone"/> (a destroy frees the light, the off flag switches it off), and <c>Dark</c>, those that stay outside. This runs at every revision of the session, so a row of the window's own costs one comparison.
+    /// The creatures of <paramref name="scene"/> (the AI host's) from outside the window's sectors, in two parts: <c>Lit</c>, whose light is here (<paramref name="named"/>, or a companion of <paramref name="group"/>), and <c>Dark</c>, whose light is not,
+    /// saved or recalculated: those that stay outside or are <paramref name="gone"/> (a destroy frees the light, the off flag switches it off). This runs at every revision of the session, so a row of the window's own costs one comparison.
     /// </summary>
     public static (IReadOnlyList<AreaAiNpc> Lit, IReadOnlySet<string> Dark) Part(IReadOnlyList<AreaAiNpc> scene, IEnumerable<AreaObjectRecord> named, AreaCompanionGroup? group, Func<string, bool> gone)
     {
@@ -23,8 +23,8 @@ public static class AreaOutsideLights
         {
             if (scene[i].Row.Scope != AreaScope.Context) continue;
             here ??= [.. named.Select(row => row.Key), .. group?.Companions.Select(companion => companion.Speaker.Row.Key) ?? []];
-            if (!here.Contains(scene[i].Row.Key)) (dark ??= new(StringComparer.Ordinal)).Add(scene[i].Entity);
-            else if (!gone(scene[i].Entity)) (lit ??= []).Add(scene[i]);
+            if (here.Contains(scene[i].Row.Key) && !gone(scene[i].Entity)) (lit ??= []).Add(scene[i]);
+            else (dark ??= new(StringComparer.Ordinal)).Add(scene[i].Entity);
         }
         return (lit ?? (IReadOnlyList<AreaAiNpc>)[], dark ?? (IReadOnlySet<string>)System.Collections.Frozen.FrozenSet<string>.Empty);
     }
