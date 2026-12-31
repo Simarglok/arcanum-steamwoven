@@ -450,7 +450,8 @@ fatigue −3 kept standing and acting.
   `DiagnosticGridActor.DownPose` (action, facing octant at the fall, frame), which wins over the attack pose on a settled actor.
 - **Getting up** needs an active hero (UC3): a conscious hero that is stunned, paralysed or stoned stays down until it is active.
 - **Turn-based round.** The get-up waits for the hero's own subturn and pays `TurnBasedRules.GetUpCost` (5) through the hero's
-  charge (A3, CT3, UC3); a refused charge keeps the hero down and passes the subturn as any refused charge. An unconscious hero
+  charge (A3, CT3, UC3); a refused charge keeps the hero down and passes the subturn as any refused charge. In Original
+  (`RefusedGetUpStands`, [R6878](../research/ledger/ARC-COMBAT-6878.md)) a hero whose fall ended conscious is asked once, 200 ms after it, and stands at once when he is refused. An unconscious hero
   is skipped by the round (ARC-COMBAT-020).
 - **Input.** Going down stops the walk, the attack, the talk, use, inventory and door approaches and closes the spell's target
   cursor. While the hero lies (falling, down, getting up) or is dead, a world press does nothing (`ignored (the hero is down)`,

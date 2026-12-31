@@ -63,7 +63,8 @@ public sealed class AreaHeroKnockdownTests
         public (int Animation, int Frame)? HeroArt => null;
         public bool InTurnBasedRound { get; set; }
         public int Charges;
-        public bool ChargeGetUp(int actionPoints) { Charges++; return true; }
+        public bool Pays = true;
+        public bool ChargeGetUp(int actionPoints) { Charges++; return Pays; }
         public void StopHeroForKnockdown() { }
         public void ClearHeroArt() { }
         public void GotUp() => GotUps++;
@@ -327,6 +328,69 @@ public sealed class AreaHeroKnockdownTests
         session.Kill(session.Version, Arcanum.Session.SessionLifeTarget.Hero);
         live.Ms += 1; host.Tick();
         Assert.AreEqual((AreaKnockdownStage.Down, false), (host.Stage, host.FallCut));
+    }
+
+    /// <summary>A hero whose fall ended a moment ago, conscious or fainted, in a round on another's subturn (the fixture has no round of its own).</summary>
+    private static (Live Live, AreaHeroKnockdownHost Host, Action<long> Tick) Felled(Arcanum.Session.GameSessionOwner session, Arcanum.Session.RuleMode mode, bool faint = false)
+    {
+        session.SelectRules(mode);
+        var live = new Live(session, Profile(true, true));
+        var host = new AreaHeroKnockdownHost(live);
+        void Tick(long ms) { live.Ms += ms; host.Tick(); }
+        host.Tick();
+        live.InTurnBasedRound = true;
+        if (faint) session.ApplyDamage(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { Fatigue = session.QueryHeroLife()!.Status.Fatigue + 3 });
+        else host.ForceDown(true);
+        Tick(0); Tick(60_000);
+        Assert.AreEqual((AreaKnockdownStage.Down, 0), (host.Stage, live.GotUps));
+        host.ForceDown(false);
+        return (live, host, Tick);
+    }
+
+    // Ledger R6878-1 to R6878-3 (0x42E460, 0x42E590, 0x42B090): the get-up of a conscious hero is asked for once, 200 ms after his fall; refused on another's subturn, he stands at once for nothing. Steamwoven lets him lie until his own.
+    [TestMethod]
+    [DataRow(Arcanum.Session.RuleMode.Original)]
+    [DataRow(Arcanum.Session.RuleMode.Steamwoven)]
+    public void AConsciousHeroFelledOnAnothersSubturnStandsAtOnceInOriginalAndLiesInSteamwoven(Arcanum.Session.RuleMode mode)
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var (live, host, tick) = Felled(session, mode);
+        tick(199);
+        Assert.AreEqual((AreaKnockdownStage.Down, true), (host.Stage, host.LyingDown), "the wait of 200 ms");
+        tick(1);
+        if (mode == Arcanum.Session.RuleMode.Original)
+        {
+            Assert.AreEqual((AreaKnockdownStage.Standing, 0, 1, false), (host.Stage, live.Charges, live.GotUps, host.LyingDown), "no animation, nothing paid");
+            Assert.IsNull(host.Pose);
+            return;
+        }
+        tick(60_000);
+        Assert.AreEqual((AreaKnockdownStage.Down, 0, 0), (host.Stage, live.Charges, live.GotUps));
+        live.InTurnBasedRound = false;
+        tick(1);
+        Assert.AreEqual(AreaKnockdownStage.GettingUp, host.Stage);
+    }
+
+    [TestMethod]
+    public void ARoundThatEndsInTheWaitAfterTheFallLetsTheHeroGetUpAsInRealTime()
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var (live, host, tick) = Felled(session, Arcanum.Session.RuleMode.Original);
+        tick(100);
+        live.InTurnBasedRound = false;
+        tick(1);
+        Assert.AreEqual((AreaKnockdownStage.GettingUp, 0), (host.Stage, live.GotUps));
+    }
+
+    // Ledger R6878-4 (0x434DE0, 0x4348E0): a faint ends the knock-down's run, so a hero who comes round on another's subturn lies on, in Original too.
+    [TestMethod]
+    public void AFaintedHeroWhoComesRoundOnAnothersSubturnLiesOnInOriginalToo()
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var (live, host, tick) = Felled(session, Arcanum.Session.RuleMode.Original, faint: true);
+        session.Heal(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { Fatigue = 1000 });
+        tick(1); tick(60_000);
+        Assert.AreEqual((AreaKnockdownStage.Down, 0, 0), (host.Stage, live.Charges, live.GotUps));
     }
 
     [TestMethod]

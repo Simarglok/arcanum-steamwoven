@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 // (fatigue at or below 0, 0x45D800) and gets up when the recovery brings it round, as the original (ledger UC1–UC4; AreaHeroKnockdown).
 // Going down stops the walk, the attack, the approaches and the spell's target cursor; while the hero lies (falling, down, getting up)
 // world presses and the walk keys and stick do nothing (the original's world press handler 0x54ED30 returns at once for a PC that is
-// not active, 0x45D790). In a turn-based round the hero gets up only on its own subturn, paying the get-up's 5 action points (A3, CT3).
+// not active, 0x45D790). In a turn-based round the hero gets up only on its own subturn, paying the get-up's 5 action points (A3, CT3); in Original a refused get-up stands him up at once (R6878-3).
 // ARC-DEV-4516: the drive is AreaHeroKnockdownHost (Arcanum.World), shared with the quest kit; this file is the viewer's side of it.
 public partial class TerrainViewerApp
 {
