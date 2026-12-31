@@ -96,6 +96,21 @@ public partial class ViewerToolsApp
         button(ground, MouseButton.Right, false);
         require(!HeroInCombatMode && On(5) && _hotkeyDrag is null, $"the release ended combat mode and the item is on its entry: {_combatModeNotice}");
         RequireHeardItemSounds("a drag that ended over the world in combat mode", $"drop {item}");
+        // R6917-5: let go over the bar beside the slots, dragged or held, the item goes back and the game view acts too; a slot that takes it keeps the release.
+        var beside = slot + new Vector2(0, 40) * _gameBarPanel!.Factor;
+        PressR();
+        button(view.SlotCentreForSelfTest(5), MouseButton.Right, true);
+        button(beside, MouseButton.Right, false);
+        require(!HeroInCombatMode && On(5) && _hotkeyDrag is null, $"a dragged item let go over the bar ended combat mode and is on its entry: {_combatModeNotice}");
+        PressR();
+        require(HeroInCombatMode && HoldItemOnGameCursor(item, "smoke") is null, $"the item is held in combat mode: {_heldThrowNotice}");
+        await Release(view.SlotCentreForSelfTest(5), MouseButton.Right);
+        require(HeroInCombatMode && _gameCursorItem is null && On(5), $"a slot that takes the held item keeps the release: {_combatModeNotice}");
+        require(HoldItemOnGameCursor(item, "smoke") is null, $"the item is held again: {_heldThrowNotice}");
+        await Release(beside, MouseButton.Right);
+        require(!HeroInCombatMode && _gameCursorItem is null, $"a held item let go over the bar went back and combat mode ended: {_combatModeNotice}");
+        if (!On(5)) session.AssignHotkey(session.Version, 5, entry);
+        await frames(1);
         _itemSounds.Clear();
         button(view.SlotCentreForSelfTest(5), MouseButton.Right, true);
         button(ground, MouseButton.Left, true);

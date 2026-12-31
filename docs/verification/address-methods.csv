@@ -729,6 +729,7 @@ Arcanum.TerrainViewer,FollowerPortraitClick,,pending,
 Arcanum.TerrainViewer,FollowerPortraitHoverLeft,,exempt,host
 Arcanum.TerrainViewer,Gamble,,exempt,host
 Arcanum.TerrainViewer,GameCursorPress,,pending,
+Arcanum.TerrainViewer,GameViewRightRelease,,exempt,host
 Arcanum.TerrainViewer,Greyed,,pending,
 Arcanum.TerrainViewer,HandOverLockpick,,exempt,host
 Arcanum.TerrainViewer,HandleEncounterNotices,,exempt,host
@@ -880,6 +881,7 @@ Arcanum.TerrainViewer,WeaponBarSlotEntered,,exempt,host
 Arcanum.TerrainViewer,WeaponBarSlotReleased,,exempt,host
 Arcanum.TerrainViewer,WeaponPaneNow,,pending,
 Arcanum.TerrainViewer,WorldMapTravelCheck,,pending,
+Arcanum.TerrainViewer,WorldRightRelease,,exempt,host
 Arcanum.TerrainViewer.Tools,AreaBarterWornGambleForSelfTestAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,ArtsOf,AreaWindowLifeBarsProbes,exempt,reference
 Arcanum.TerrainViewer.Tools,BarterCoinsStepAsync,,exempt,reference
