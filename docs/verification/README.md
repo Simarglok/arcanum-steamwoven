@@ -161,6 +161,7 @@ other state than the original becomes an issue.
 | Party 3 (ARC-RES-6889) | the 12 of slice 3 of party, reaction and reputation compared (4 read again, 8 held by two earlier readings): 4 from F1 to F2, reasons made exact, gap #6890 (a refusal line under an NPC leader is said to the hero), built since | [`triage/v2-party.csv`](triage/v2-party.csv) (slice 3) | [ARC-RES-6889](../research/ledger/ARC-RES-6889.md) |
 | Dialogue 1 (ARC-RES-6938) | 68 ranked (dialogue, quests, rumors) in four slices, 20 compared (8 read again and 2 given their missing second reading, 10 held by two earlier readings): 8 from F1 to F2, reasons made exact, gaps #6943, #6944, #6945 and #6946 | [`triage/v2-dialogue.csv`](triage/v2-dialogue.csv) | [ARC-RES-6938](../research/ledger/ARC-RES-6938.md) |
 | Dialogue 2 (ARC-RES-6939) | the 17 of slice 2 of dialogue, quests and rumors compared (13 read again, 4 held by two earlier readings): 13 from F1 to F2, reasons made exact, gaps #6947 (a half-ogre dulled by its race speaks the lines of a clever NPC) and #6948 (a talk stays open when its NPC is destroyed) | [`triage/v2-dialogue.csv`](triage/v2-dialogue.csv) (slice 2) | [ARC-RES-6939](../research/ledger/ARC-RES-6939.md) |
+| Dialogue 3 (ARC-RES-6940) | the 16 of slice 3 of dialogue, quests and rumors compared (12 read again, 4 held by two earlier readings): 12 from F1 to F2, reasons made exact, no gap | [`triage/v2-dialogue.csv`](triage/v2-dialogue.csv) (slice 3) | [ARC-RES-6940](../research/ledger/ARC-RES-6940.md) |
 
 ## Address-named methods
 
