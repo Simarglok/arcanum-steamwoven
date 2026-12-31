@@ -194,14 +194,15 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
         var (world, combat, hero, _) = OpenRound(root, mode, foes: 4);
         using var opened = world;
         var session = world.Session;
-        var tried = 0;
+        var (tried, full) = (0, 0);
         for (var i = 0; i < 6000 && tried < 20; i++)
         {
             world.Frames(1);
             session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { HitPoints = 1000, Fatigue = 1000 });
             if (session.QueryCombatRound() is not { } round) continue;
-            if (round.Actor.IsHero) { if (combat.HeroIdle && !hero.Lying) combat.EndSubturn(); continue; }
-            if (hero.Lying) continue;
+            if (round.Actor.IsHero) { full = Math.Max(full, round.ActionPoints); if (combat.HeroIdle && !hero.Lying) combat.EndSubturn(); continue; }
+            // The points of a whole subturn of his are known first.
+            if (hero.Lying || full == 0) continue;
             tried++;
             session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Knockdown });
             for (var j = 0; j < 200 && hero.Stage != AreaKnockdownStage.Down; j++) world.Frames(1);
@@ -220,7 +221,8 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
                 return;
             }
             Assert.IsTrue(after.Actor.IsHero, "a get-up that plays is his own subturn's");
-            if (own) Assert.AreEqual(points - 5, after.ActionPoints, "and is paid");
+            // A get-up that starts in the frame of the subturn's start is paid from the whole of its points.
+            Assert.AreEqual((own ? points : full) - 5, after.ActionPoints, "and is paid");
             if (mode == RuleMode.Steamwoven) return;
         }
         Assert.Fail($"no creature's subturn outlasted the hero's fall in {tried} tries");

@@ -371,6 +371,59 @@ public sealed class AreaHeroKnockdownTests
         Assert.AreEqual(AreaKnockdownStage.GettingUp, host.Stage);
     }
 
+    private sealed class Alone : Arcanum.Session.ISessionCombatWorld
+    {
+        public IReadOnlyList<Arcanum.Session.SessionCombatCandidate> ScanCombatants(Arcanum.Session.SessionMapId map) => [new(Arcanum.Session.SessionCombatant.Hero, new(0, 0))];
+        public Arcanum.Session.SessionCombatantFacts? CombatantFacts(Arcanum.Session.SessionMapId map, string entity) => null;
+    }
+
+    // Ledger R6878-2, R6878-3: on his own subturn the begin is paid after the same 200 ms; points he cannot pay refuse it, and he stands. Steamwoven asks at once and lets him lie.
+    [TestMethod]
+    [DataRow(Arcanum.Session.RuleMode.Original, true, AreaKnockdownStage.GettingUp)]
+    [DataRow(Arcanum.Session.RuleMode.Original, false, AreaKnockdownStage.Standing)]
+    [DataRow(Arcanum.Session.RuleMode.Steamwoven, true, AreaKnockdownStage.GettingUp)]
+    [DataRow(Arcanum.Session.RuleMode.Steamwoven, false, AreaKnockdownStage.Down)]
+    public void OnHisOwnSubturnTheHeroPaysOrIsRefused(Arcanum.Session.RuleMode mode, bool pays, AreaKnockdownStage then)
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        Assert.AreEqual(Arcanum.Session.GameSessionDisposition.Changed, session.StartCombatRound(session.Version, new Alone()).Disposition);
+        Assert.IsTrue(session.QueryCombatRound() is { Actor.IsHero: true });
+        var (live, host, tick) = Felled(session, mode);
+        live.Pays = pays;
+        if (mode == Arcanum.Session.RuleMode.Original)
+        {
+            tick(199);
+            Assert.AreEqual((AreaKnockdownStage.Down, 0), (host.Stage, live.Charges), "nothing is asked in the wait");
+        }
+        tick(1);
+        Assert.AreEqual((then, 1), (host.Stage, live.Charges), "asked once");
+        Assert.AreEqual(then == AreaKnockdownStage.Standing ? 1 : 0, live.GotUps);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AnotherBodyInTheFallOrInTheWaitKeepsTheOneGetUp(bool inTheWait)
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        session.SelectRules(Arcanum.Session.RuleMode.Original);
+        var live = new Live(session, Profile(true, true)) { InTurnBasedRound = true };
+        var host = new AreaHeroKnockdownHost(live);
+        void Tick(long ms) { live.Ms += ms; host.Tick(); }
+        host.Tick();
+        host.ForceDown(true);
+        Tick(0); Tick(50);
+        Assert.AreEqual(AreaKnockdownStage.Falling, host.Stage);
+        if (inTheWait) Tick(60_000);
+        live.Body2 = Profile(true, true);
+        Tick(0);
+        host.ForceDown(false);
+        Tick(199);
+        Assert.AreEqual(AreaKnockdownStage.Down, host.Stage);
+        Tick(1);
+        Assert.AreEqual((AreaKnockdownStage.Standing, 0, 1), (host.Stage, live.Charges, live.GotUps));
+    }
+
     [TestMethod]
     public void ARoundThatEndsInTheWaitAfterTheFallLetsTheHeroGetUpAsInRealTime()
     {

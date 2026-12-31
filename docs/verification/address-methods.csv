@@ -991,6 +991,7 @@ Arcanum.World,FallenStands,,exempt,reference
 Arcanum.World,Finish,,pending,
 Arcanum.World,FinishTurnedAtOnce,,exempt,reference
 Arcanum.World,FireShotEnd,,pending,
+Arcanum.World,FirstGetUp,AreaHeroKnockdownHost,exempt,host
 Arcanum.World,FirstLockpicks,AreaAiHost,exempt,host
 Arcanum.World,FirstLockpicks,AreaInventoryHost,exempt,reference
 Arcanum.World,FirstStepClear,,exempt,host
