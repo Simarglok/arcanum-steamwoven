@@ -112,7 +112,7 @@ effects, and so do the waiting followers by the rule setting (ARC-WORLD-047, led
   they cannot be applied, the new step is kept with them, or skipped for a follower in the array, never applied out of order).
   Death is the session's (`QueryNpcDead`: its life record or a seed that marks it dead, wherever it waits). Missed steps belong
   to the NPC, not to its standing: one that leaves the party keeps them until its sheet can be read; a dead one never gets them
-  (a dead follower in the array still gets the new step, as the original's array loop has no death test, A5, and its missed
+  (a dead follower in the array still gets the new step, as the original's array loop has no death test, A5; but the original's death takes it out of the array: [#6896](https://github.com/Simarglok/arcanum-steamwoven/issues/6896); and its missed
   steps stay stored: no revival is modelled; were one added, they would have to be dropped or applied first).
 
 The conversation reads a levelled follower's level from the session. The smoke log prints `ARC-WORLD-036 follower-level`,
