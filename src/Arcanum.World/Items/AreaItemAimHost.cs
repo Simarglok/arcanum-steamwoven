@@ -477,6 +477,9 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         Notice(Use(asked.Item, facts, asked.Target, asked.Tile is { } t ? new SpellLocation(checked((uint)t.X), checked((uint)t.Y)) : null));
     }
 
+    /// <summary>The item use with Shift ended because its target is out of reach: goal 39 takes no step and uses nothing (ledger R6302). The original says nothing.</summary>
+    public void NotReached() => Notice("not used: Shift: the target is not in reach from here");
+
     // ---- the healing kit (ARC-SKILLS-005, ARC-UI-1127) ----
 
     /// <summary>

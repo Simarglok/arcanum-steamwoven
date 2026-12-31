@@ -1614,7 +1614,10 @@ public sealed class AreaHeroRunsHostTests
         f.Run(400);
         Assert.IsTrue(f.Host.Pickup("obj:2", run: false, noWalk: true));
         f.Run(400);
-        CollectionAssert.AreEqual(new[] { (GoalType.UseObject, "obj:1"), (GoalType.UseContainer, "obj:1"), (GoalType.PickupItem, "obj:2") }, f.Feet.NoWalkEnds);
+        Assert.IsTrue(f.Host.UseItem("item:1", "obj:1", run: false, noWalk: true));
+        f.Run(400);
+        Assert.IsNull(f.Host.ItemUseRun, "the item's run ended");
+        CollectionAssert.AreEqual(new[] { (GoalType.UseObject, "obj:1"), (GoalType.UseContainer, "obj:1"), (GoalType.PickupItem, "obj:2"), (GoalType.UseItem, "obj:1") }, f.Feet.NoWalkEnds);
         Assert.AreEqual(0, f.Feet.Steps.Count);
         Assert.AreEqual(0, f.Feet.Uses.Count + f.Feet.Pickups.Count);
         // Without Shift the same click walks and acts, and the viewer is told nothing.

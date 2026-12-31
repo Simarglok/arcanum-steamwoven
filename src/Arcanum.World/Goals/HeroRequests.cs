@@ -68,7 +68,7 @@ public sealed record LockpickRequest(string Portal, string Item, bool Ctrl = fal
 /// <summary>
 /// ARC-DEV-365 (T-g, ledger IA8): the item cursor's apply on an object that needs a walk first (out of the spell's range, or an item with <c>OIF_NO_RANGED_USE</c>): the item use goal 39 starts with the item and the target.
 /// It runs like the click on an object, whatever Ctrl says. <paramref name="Skill"/>: the use is a skill of the original (a healing kit on somebody else), whose walk goes by the always-run rule and <paramref name="Ctrl"/>, the
-/// Ctrl key at the press, and Shift changes nothing. <paramref name="Shift"/> sets the no-walk flag otherwise (the hero acts from where it stands).
+/// Ctrl key at the press, and Shift changes nothing. <paramref name="Shift"/> sets the no-walk flag otherwise (out of reach the hero neither walks nor uses the item).
 /// </summary>
 public sealed record UseItemRequest(string Item, string Target, bool Ctrl, bool Shift, bool Skill = false) : HeroRequest;
 
